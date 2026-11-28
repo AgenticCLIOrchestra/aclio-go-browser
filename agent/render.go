@@ -208,25 +208,14 @@ NumpadAdd reads to the end. At the edges NVDA says "Top", "Bottom", "Left" or
 mode NVDA was in, and the review cursor follows focus and the browse mode
 cursor. Set another mode to leave it.`, action.NVDAModeReview)
 	}
-	var other []string
-	for _, m := range allowed {
-		switch m {
-		case action.NVDAModeFocus, action.NVDAModeBrowse, action.NVDAModeOneKeyPass, action.NVDAModeInputHelp,
-			action.NVDAModeReview, action.NVDAModeNativeSelection:
-		default:
-			other = append(other, fmt.Sprintf("%q", m))
-		}
-	}
-	if len(other) > 0 {
-		verb, them := "only turn", "them"
-		if len(other) == 1 {
-			verb, them = "only turns", "it"
-		}
+	if slices.Contains(allowed, action.NVDAModeSleep) {
 		text += fmt.Sprintf(`
 
-%s %s VoiceOver off: what NVDA does differently in %s isn't
-simulated, so NVDA goes on speaking as in focus mode there, and you can't draw
-conclusions about it from that.`, strings.Join(other, ", "), verb, them)
+%q (or pressing NVDA+Shift+S) puts NVDA to sleep: it says "Sleep mode
+on" and then ignores the page entirely, saying nothing, and every key reaches
+the page, until NVDA+Shift+S (or setting another mode) wakes it: "Sleep mode
+off", the focused element is announced again, and NVDA is back in the mode it
+was in.`, action.NVDAModeSleep)
 	}
 	return text
 }

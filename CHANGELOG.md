@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.31.0] - 2026-11-28
+
+### Added
+- NVDA's sleep mode. The `Sleep` mode, or NVDA+Shift+S (as NVDA's `toggleCurrentAppSleepMode`), makes NVDA say "Sleep mode on" and then ignore the page entirely: it says nothing about it (and VoiceOver is off), and every key reaches the page, browse mode's and NVDA's commands included, except NVDA+Shift+S, the one command NVDA allows in sleep mode. NVDA+Shift+S, or `nvdaChangeMode`, wakes it: "Sleep mode off", the focused element is announced again in full (wherever keys moved focus while asleep), and NVDA is back in the mode it was in. Every NVDA mode is now simulated
+- Input help describes NVDA+Shift+S ("Toggles sleep mode on and off for the active application.")
+
+### Changed
+- `DefaultInitialPrompt` explains sleep mode to a preset that allows it, and no longer names any mode as only turning VoiceOver off. `Blind()` still leaves `Sleep` out
+
 ## [0.30.0] - 2026-11-28
 
 ### Added
@@ -322,6 +331,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.31.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.27.0...v0.28.0

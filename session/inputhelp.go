@@ -24,6 +24,7 @@ const (
 	// The selection keys and Control+C have none in NVDA's source.
 	inputHelpNativeSelectionDoc = "Toggles native selection mode on and off"
 	inputHelpSpeechModeDoc      = "Cycles between speech modes."
+	inputHelpSleepDoc           = "Toggles sleep mode on and off for the active application."
 )
 
 // enterInputHelp turns input help on, remembering the mode NVDA was in. NVDA
@@ -85,6 +86,8 @@ func commandDoc(k key, mode action.NVDAMode) string {
 		return inputHelpPassNextKeyDoc
 	case k.nvda && !k.shift && !k.ctrl && !k.alt && strings.ToLower(k.base) == "s":
 		return inputHelpSpeechModeDoc
+	case isSleepKey(k):
+		return inputHelpSleepDoc
 	case k.nvda && k.base == "ArrowDown" && !k.ctrl && !k.alt:
 		return inputHelpSayAllDoc
 	case mode == action.NVDAModeBrowse && k.nvda && k.shift && k.base == "F10":

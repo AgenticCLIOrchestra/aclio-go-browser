@@ -127,16 +127,16 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 	if !strings.Contains(text, `"Native selection" is browse mode with NVDA's native selection mode on`) || !strings.Contains(text, "Control+C copies the selection") {
 		t.Error("blind preset's prompt doesn't explain selection and native selection")
 	}
-	// Every mode Blind allows is simulated now; Speech and Sleep are only
-	// named for presets that allow them.
-	if strings.Contains(text, "only turn VoiceOver off") {
-		t.Error("blind preset's prompt names modes that aren't simulated, but it allows none")
+	// Every mode is simulated; Sleep is explained only to presets that allow
+	// it, which Blind doesn't.
+	if strings.Contains(text, "VoiceOver off: what NVDA does differently") || strings.Contains(text, "NVDA+Shift+S") {
+		t.Error("blind preset's prompt explains a mode it doesn't allow, or names one as unsimulated")
 	}
 	open := preset.Blind()
 	open.Name = "open"
 	open.NVDAModes = nil
-	if text, err := RenderInitial(initial(t, open)); err != nil || !strings.Contains(text, `"Sleep" only turns VoiceOver off`) {
-		t.Errorf("a preset allowing every mode should be told Sleep isn't simulated (err %v)", err)
+	if text, err := RenderInitial(initial(t, open)); err != nil || !strings.Contains(text, `"Sleep" (or pressing NVDA+Shift+S) puts NVDA to sleep`) {
+		t.Errorf("a preset allowing every mode should be told about sleep mode (err %v)", err)
 	}
 	// NVDA+S: Blind cycles between talk and on-demand only.
 	if !strings.Contains(text, `NVDA+S cycles NVDA's speech mode, whatever mode NVDA is in: "talk", "on-demand"`) {
