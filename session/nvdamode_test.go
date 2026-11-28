@@ -292,3 +292,44 @@ func TestSpeechFilter(t *testing.T) {
 		}
 	}
 }
+
+// Sleep mode: "Sleep mode on", then nothing is said and every key but
+// NVDA+Shift+S reaches the page; NVDA+Shift+S wakes NVDA into the mode it
+// was in, "Sleep mode off".
+func TestSleepMode(t *testing.T) {
+	b := &Browser{}
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	if err := setNVDAMode(b, action.NVDAModeBrowse); err != nil {
+		t.Fatal(err)
+	}
+	b.announcer.said = nil
+	if handled, _, _ := nvdaKey(b, "NVDA+Shift+S"); !handled || NVDAMode(b) != action.NVDAModeSleep {
+		t.Fatalf("NVDA+Shift+S: handled %v, mode %q", handled, NVDAMode(b))
+	}
+	if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, []string{"Sleep mode on"}) {
+		t.Errorf("falling asleep: %q", got)
+	}
+	b.announcer.said = nil
+	for _, k := range []string{"h", "ArrowDown", "NVDA+Space", "NVDA+s", "NVDA+1"} {
+		if handled, _, _ := nvdaKey(b, k); handled {
+			t.Errorf("asleep, %s was handled by NVDA", k)
+		}
+	}
+	appendSaid(b.announcer, preset.Announcement{Text: "Save", VoiceOver: true, NVDA: true})
+	if len(b.announcer.said) != 0 || NVDAMode(b) != action.NVDAModeSleep {
+		t.Errorf("asleep: said %+v, mode %q", b.announcer.said, NVDAMode(b))
+	}
+	if handled, _, _ := nvdaKey(b, "NVDA+Shift+S"); !handled || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("waking: handled %v, mode %q, want Browse", handled, NVDAMode(b))
+	}
+	if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, []string{"Sleep mode off"}) {
+		t.Errorf("waking: %q", got)
+	}
+	// nvdaChangeMode puts it to sleep and wakes it too.
+	if err := setNVDAMode(b, action.NVDAModeSleep); err != nil || NVDAMode(b) != action.NVDAModeSleep {
+		t.Errorf("nvdaChangeMode Sleep: mode %q, err %v", NVDAMode(b), err)
+	}
+	if err := setNVDAMode(b, action.NVDAModeFocus); err != nil || NVDAMode(b) != action.NVDAModeFocus {
+		t.Errorf("nvdaChangeMode Focus: mode %q, err %v", NVDAMode(b), err)
+	}
+}

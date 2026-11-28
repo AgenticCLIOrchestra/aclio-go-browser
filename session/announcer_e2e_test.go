@@ -611,18 +611,20 @@ func TestE2ENVDAModeTurnsVoiceOverOff(t *testing.T) {
 	mode := func(m action.NVDAMode) action.Action {
 		return action.Action{Type: action.TypeNVDAChangeMode, Data: action.NVDAChangeMode{Mode: m}}
 	}
-	// Sleep: the one mode whose own behaviour isn't simulated (Browse and
-	// Native selection switch to focus mode by themselves in a text field,
-	// see TestE2EBrowseModeSwitching; Review says "Document review").
-	do(t, b, press("Tab"), mode(action.NVDAModeSleep), press("Tab"))
+	// Review from focus mode: Tab still moves focus as in focus mode and NVDA
+	// speaks it, but VoiceOver is off (Browse and Native selection switch to
+	// focus mode by themselves in a text field, see
+	// TestE2EBrowseModeSwitching; Sleep silences NVDA too, see
+	// TestE2ESleepMode).
+	do(t, b, press("Tab"), mode(action.NVDAModeReview), press("Tab"))
 	vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
 	if want := []string{"main", "Prefs", "form", "First", "edit text"}; !reflect.DeepEqual(vo, want) {
-		t.Errorf("VoiceOver said %q, want only what it said before Sleep %q", vo, want)
+		t.Errorf("VoiceOver said %q, want only what it said before Review %q", vo, want)
 	}
-	if want := []string{"main landmark", "Prefs", "form", "First", "edit", "Second", "edit"}; !reflect.DeepEqual(nvda, want) {
+	if want := []string{"main landmark", "Prefs", "form", "First", "edit", "Document review", "Second", "edit"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("NVDA said %q, want %q", nvda, want)
 	}
-	if got := NVDAMode(b); got != action.NVDAModeSleep {
+	if got := NVDAMode(b); got != action.NVDAModeReview {
 		t.Errorf("mode = %q", got)
 	}
 	do(t, b, mode(action.NVDAModeFocus), press("Tab"))

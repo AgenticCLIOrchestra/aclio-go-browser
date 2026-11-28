@@ -130,6 +130,9 @@ func NVDAMode(b *Browser) action.NVDAMode {
 // is kept, as NVDA's alone; NVDA's share then goes through its speech mode
 // (speechFilter).
 func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcement {
+	if modeOf(a.nvda) == action.NVDAModeSleep {
+		return a.said // asleep, NVDA says nothing (and VoiceOver is off)
+	}
 	off := modeOf(a.nvda) != action.NVDAModeFocus || (a.nvda != nil && a.nvda.inReview)
 	kept := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
@@ -201,6 +204,8 @@ func setNVDAMode(b *Browser, m action.NVDAMode) error {
 			enterReview(nil, st)
 		case action.NVDAModeNativeSelection:
 			st.mode, st.auto, st.native = action.NVDAModeBrowse, false, true
+		case action.NVDAModeSleep:
+			enterSleep(nil, st)
 		default:
 			if st.inReview {
 				leaveReview(st)
@@ -228,8 +233,13 @@ func setNVDAMode(b *Browser, m action.NVDAMode) error {
 	case m == action.NVDAModeReview:
 		enterReview(a, a.nvda)
 		return nil
+	case m == action.NVDAModeSleep:
+		enterSleep(a, a.nvda)
+		return nil
 	case modeOf(a.nvda) == action.NVDAModeInputHelp:
 		leaveInputHelp(a, a.nvda) // then on to the mode asked for
+	case modeOf(a.nvda) == action.NVDAModeSleep:
+		leaveSleep(a, a.nvda) // then on to the mode asked for
 	}
 	if a.nvda.inReview && modeOf(a.nvda) == action.NVDAModeReview {
 		leaveReview(a.nvda) // then on to the mode asked for
@@ -552,6 +562,19 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		passThroughDone(st)
 		msg := fmt.Sprintf("NVDA passed this key straight through to the page; it is back in %q mode.", modeOf(st))
 		return false, &msg, nil
+	}
+	// Sleep mode: every key reaches the page, except NVDA+Shift+S, which
+	// wakes NVDA (and puts it to sleep from any other mode).
+	if mode == action.NVDAModeSleep {
+		if isSleepKey(k) {
+			leaveSleep(a, st)
+			return handled(fmt.Sprintf("NVDA woke up, back in %q mode.", modeOf(st)))
+		}
+		return false, nil, nil
+	}
+	if isSleepKey(k) && mode != action.NVDAModeInputHelp {
+		enterSleep(a, st)
+		return handled("NVDA went to sleep: it ignores the page and every key reaches the page, until NVDA+Shift+S wakes it.")
 	}
 	// Input help: every key says what it would do instead of doing it.
 	if mode == action.NVDAModeInputHelp {

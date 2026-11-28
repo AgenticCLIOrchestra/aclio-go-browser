@@ -366,3 +366,35 @@ func TestE2ESpeechMode(t *testing.T) {
 		t.Errorf("back to talk: %q", NVDASpeechMode(b))
 	}
 }
+
+// Sleep mode (NVDA+Shift+S, or nvdaChangeMode): NVDA says nothing about the
+// page and every key reaches it, browse mode's included, until NVDA+Shift+S
+// wakes NVDA, which announces focus again, back in its mode.
+func TestE2ESleepMode(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	keys := func() string {
+		v, _ := b.active.Evaluate(`() => window.keys.join(",")`)
+		s, _ := v.(string)
+		return s
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+Shift+S")); !reflect.DeepEqual(nvda, []string{"Sleep mode on"}) || len(vo) != 0 || NVDAMode(b) != action.NVDAModeSleep {
+		t.Errorf("NVDA+Shift+S: NVDA %q, VoiceOver %q, mode %q", nvda, vo, NVDAMode(b))
+	}
+	nvda, vo, results := browseStep(t, b, press("h"), press("Tab"))
+	if len(nvda) != 0 || len(vo) != 0 || len(results) != 0 {
+		t.Errorf("asleep: NVDA %q, VoiceOver %q, results %q, want silence", nvda, vo, results)
+	}
+	if keys() != "h,Tab" {
+		t.Errorf("asleep, the page got %q, want h,Tab", keys())
+	}
+	nvda, _, _ = browseStep(t, b, press("NVDA+Shift+S"))
+	if len(nvda) < 2 || nvda[0] != "Sleep mode off" || NVDAMode(b) == action.NVDAModeSleep {
+		t.Errorf("waking: NVDA %q, mode %q, want Sleep mode off and focus announced", nvda, NVDAMode(b))
+	}
+	// Tab moved focus to the link while asleep: waking announces it.
+	if !strings.Contains(strings.Join(nvda, "|"), "terms") {
+		t.Errorf("waking: NVDA %q, want the focused link announced", nvda)
+	}
+}
