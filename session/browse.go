@@ -40,6 +40,12 @@ type nvdaState struct {
 	// focus mode and back, as NVDA's does.
 	sel    *selection
 	native bool
+	// speech is NVDA's speech mode ("" means talk), speechCycle the modes
+	// NVDA+S cycles through (nil: all), and onDemand is set while a command
+	// that reports something speaks (see speech.go).
+	speech      preset.NVDASpeechMode
+	speechCycle []preset.NVDASpeechMode
+	onDemand    bool
 	// The reading cursor: a line of the virtual buffer and a character
 	// offset in it. anchor (the backendDOMNodeId of the line's first node)
 	// finds the line again in a rebuilt buffer; url resets it on another
@@ -119,10 +125,13 @@ func NVDAMode(b *Browser) action.NVDAMode {
 	return modeOf(b.nvda)
 }
 
-// appendSaid adds items to what a has said. While VoiceOver is off (NVDA's
-// mode isn't Focus), only what NVDA says is kept, as NVDA's alone.
+// appendSaid adds items, the announcements of one utterance, to what a has
+// said. While VoiceOver is off (NVDA's mode isn't Focus), only what NVDA says
+// is kept, as NVDA's alone; NVDA's share then goes through its speech mode
+// (speechFilter).
 func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcement {
 	off := modeOf(a.nvda) != action.NVDAModeFocus || (a.nvda != nil && a.nvda.inReview)
+	kept := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
 		if off {
 			if !it.NVDA {
@@ -130,17 +139,25 @@ func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcemen
 			}
 			it.VoiceOver = false
 		}
-		a.said = append(a.said, it)
+		kept = append(kept, it)
 	}
+	if a.nvda != nil {
+		kept = speechFilter(a.nvda, kept)
+	}
+	a.said = append(a.said, kept...)
 	return a.said
 }
 
-// sayNVDA adds what NVDA alone says.
+// sayNVDA adds what NVDA alone says, as one utterance.
 func sayNVDA(a *announcer, items ...string) {
+	var said []preset.Announcement
 	for _, t := range items {
 		if t != "" {
-			appendSaid(a, preset.Announcement{Text: t, NVDA: true})
+			said = append(said, preset.Announcement{Text: t, NVDA: true})
 		}
+	}
+	if len(said) > 0 {
+		appendSaid(a, said...)
 	}
 }
 
@@ -538,11 +555,17 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	// Input help: every key says what it would do instead of doing it.
 	if mode == action.NVDAModeInputHelp {
-		return handled(inputHelpKey(a, st, k))
+		var msg string
+		onDemand(st, func() { msg = inputHelpKey(a, st, k) })
+		return handled(msg)
 	}
 	if k.nvda && k.base == "1" {
-		enterInputHelp(a, st)
+		onDemand(st, func() { enterInputHelp(a, st) })
 		return handled("NVDA turned input help on: each key now says what it would do instead of doing it.")
+	}
+	if k.nvda && !k.shift && !k.ctrl && !k.alt && strings.ToLower(k.base) == "s" {
+		cycleSpeech(a, st)
+		return handled("NVDA changed its speech mode.")
 	}
 	if k.nvda && k.base == "F2" {
 		enterPassThrough(a, st)
@@ -635,10 +658,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	switch {
 	case k.nvda && k.base == "ArrowDown" && !k.ctrl && !k.alt:
 		n := 0
-		for l := st.line; l <= last && n < nvdaSayAllLimit; l++ {
-			speakLine(a, buf, l)
-			n++
-		}
+		onDemand(st, func() {
+			for l := st.line; l <= last && n < nvdaSayAllLimit; l++ {
+				speakLine(a, buf, l)
+				n++
+			}
+		})
 		msg := fmt.Sprintf("NVDA read %d lines with say all.", n)
 		if st.line < last {
 			msg = fmt.Sprintf("NVDA read %d lines with say all (the simulation stops at %d; press it again to read on).", n, nvdaSayAllLimit)

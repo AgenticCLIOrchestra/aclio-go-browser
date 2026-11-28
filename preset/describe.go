@@ -34,6 +34,27 @@ func DescribeFocused(s State) string {
 // what VoiceOver said before it was turned off, if anything, then NVDA's
 // feed in full.
 func DescribeAnnouncement(s State) string {
+	if note := speechModeNote(s.NVDASpeechMode); note != "" {
+		return note + "\n" + describeAnnouncement(s)
+	}
+	return describeAnnouncement(s)
+}
+
+// speechModeNote reminds the agent how NVDA speaks when it isn't talking
+// normally, as the user who set it would know; "" for talk.
+func speechModeNote(m NVDASpeechMode) string {
+	switch m {
+	case NVDASpeechOff:
+		return `NVDA's speech mode is "off" (NVDA+S changes it): NVDA says nothing.`
+	case NVDASpeechBeeps:
+		return `NVDA's speech mode is "beeps" (NVDA+S changes it): NVDA beeps instead of speaking, shown as "(beep)".`
+	case NVDASpeechOnDemand:
+		return `NVDA's speech mode is "on-demand" (NVDA+S changes it): NVDA speaks only when you ask it to report something (say all, the review cursor's current line, word or character, input help).`
+	}
+	return ""
+}
+
+func describeAnnouncement(s State) string {
 	vo, nvda := VoiceOverSaid(s.Announcement), NVDASaid(s.Announcement)
 	if s.NVDAMode != "" && s.NVDAMode != action.NVDAModeFocus {
 		out := fmt.Sprintf("VoiceOver is off because NVDA's mode is set to %q, not %q. Set it back to %q with %s to hear VoiceOver again.",

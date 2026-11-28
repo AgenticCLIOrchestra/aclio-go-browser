@@ -235,3 +235,60 @@ func TestReviewMode(t *testing.T) {
 		t.Errorf("leaving: mode %q, inReview %v", NVDAMode(b), st.inReview)
 	}
 }
+
+// NVDA+S cycles NVDA's speech mode in NVDA's order, from talk to on-demand,
+// off, beeps and talk again, announcing each in talk mode, without changing
+// NVDA's mode; a preset's cycle skips the modes it leaves out.
+func TestSpeechModeCycle(t *testing.T) {
+	b := &Browser{}
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	if err := setNVDAMode(b, action.NVDAModeBrowse); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []preset.NVDASpeechMode{preset.NVDASpeechOnDemand, preset.NVDASpeechOff, preset.NVDASpeechBeeps, preset.NVDASpeechTalk} {
+		b.announcer.said = nil
+		if handled, _, _ := nvdaKey(b, "NVDA+s"); !handled {
+			t.Fatal("NVDA+S not handled")
+		}
+		if got := NVDASpeechMode(b); got != want {
+			t.Errorf("speech mode = %q, want %q", got, want)
+		}
+		if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, []string{"Speech mode " + string(want)}) {
+			t.Errorf("announced %q", got)
+		}
+		if NVDAMode(b) != action.NVDAModeBrowse {
+			t.Errorf("NVDA's mode changed to %q", NVDAMode(b))
+		}
+	}
+	SetNVDASpeechModes(b, []preset.NVDASpeechMode{preset.NVDASpeechTalk, preset.NVDASpeechOnDemand})
+	nvdaKey(b, "NVDA+s")
+	nvdaKey(b, "NVDA+s")
+	if got := NVDASpeechMode(b); got != preset.NVDASpeechTalk {
+		t.Errorf("Blind's cycle: after two presses %q, want talk", got)
+	}
+}
+
+// The speech mode changes only what NVDA says: off drops it, beeps beeps
+// once per utterance, on-demand drops it unless a reporting command speaks;
+// VoiceOver's share and NVDA's mode sounds stay.
+func TestSpeechFilter(t *testing.T) {
+	both := preset.Announcement{Text: "Save", VoiceOver: true, NVDA: true}
+	nvda := preset.Announcement{Text: "not checked", NVDA: true}
+	sound := preset.Announcement{Text: "(sound: focus mode)", NVDA: true}
+	for _, c := range []struct {
+		mode     preset.NVDASpeechMode
+		onDemand bool
+		want     []preset.Announcement
+	}{
+		{preset.NVDASpeechTalk, false, []preset.Announcement{both, nvda, sound}},
+		{preset.NVDASpeechOff, false, []preset.Announcement{{Text: "Save", VoiceOver: true}, sound}},
+		{preset.NVDASpeechBeeps, false, []preset.Announcement{{Text: "Save", VoiceOver: true}, sound, {Text: "(beep)", NVDA: true}}},
+		{preset.NVDASpeechOnDemand, false, []preset.Announcement{{Text: "Save", VoiceOver: true}, sound}},
+		{preset.NVDASpeechOnDemand, true, []preset.Announcement{both, nvda, sound}},
+	} {
+		st := &nvdaState{speech: c.mode, onDemand: c.onDemand}
+		if got := speechFilter(st, []preset.Announcement{both, nvda, sound}); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s (on demand %v): %+v, want %+v", c.mode, c.onDemand, got, c.want)
+		}
+	}
+}

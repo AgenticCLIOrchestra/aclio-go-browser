@@ -135,8 +135,18 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 	open := preset.Blind()
 	open.Name = "open"
 	open.NVDAModes = nil
-	if text, err := RenderInitial(initial(t, open)); err != nil || !strings.Contains(text, `"Speech", "Sleep" only turn VoiceOver off`) {
-		t.Errorf("a preset allowing every mode should be told Speech and Sleep aren't simulated (err %v)", err)
+	if text, err := RenderInitial(initial(t, open)); err != nil || !strings.Contains(text, `"Sleep" only turns VoiceOver off`) {
+		t.Errorf("a preset allowing every mode should be told Sleep isn't simulated (err %v)", err)
+	}
+	// NVDA+S: Blind cycles between talk and on-demand only.
+	if !strings.Contains(text, `NVDA+S cycles NVDA's speech mode, whatever mode NVDA is in: "talk", "on-demand"`) {
+		t.Error("blind preset's prompt doesn't explain NVDA+S with talk and on-demand")
+	}
+	talkOnly := preset.Blind()
+	talkOnly.Name = "talk-only"
+	talkOnly.NVDASpeechModes = []preset.NVDASpeechMode{preset.NVDASpeechTalk}
+	if text, err := RenderInitial(initial(t, talkOnly)); err != nil || strings.Contains(text, "NVDA+S cycles") {
+		t.Errorf("a preset that only talks shouldn't be told about NVDA+S (err %v)", err)
 	}
 	// A preset that hears the screen readers but can't change NVDA's mode
 	// isn't told about the action.

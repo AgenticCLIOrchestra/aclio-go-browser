@@ -122,6 +122,9 @@ func screenReaderText(p preset.Preset) string {
 	if preset.Allows(p, action.TypeNVDAChangeMode) {
 		text += "\n\n" + nvdaModeGuide(p)
 	}
+	if g := nvdaSpeechGuide(p); g != "" && preset.Allows(p, action.TypePress) {
+		text += "\n\n" + g
+	}
 	return text
 }
 
@@ -215,13 +218,36 @@ cursor. Set another mode to leave it.`, action.NVDAModeReview)
 		}
 	}
 	if len(other) > 0 {
+		verb, them := "only turn", "them"
+		if len(other) == 1 {
+			verb, them = "only turns", "it"
+		}
 		text += fmt.Sprintf(`
 
-%s only turn VoiceOver off: what NVDA does differently in them isn't
+%s %s VoiceOver off: what NVDA does differently in %s isn't
 simulated, so NVDA goes on speaking as in focus mode there, and you can't draw
-conclusions about those modes from it.`, strings.Join(other, ", "))
+conclusions about it from that.`, strings.Join(other, ", "), verb, them)
 	}
 	return text
+}
+
+// nvdaSpeechGuide explains NVDA+S and the speech modes p lets it cycle
+// through, or is empty when p allows only talk.
+func nvdaSpeechGuide(p preset.Preset) string {
+	allowed := preset.AllowedNVDASpeechModes(p)
+	if len(allowed) < 2 {
+		return ""
+	}
+	modes := make([]string, len(allowed))
+	for i, m := range allowed {
+		modes[i] = fmt.Sprintf("%q", m)
+	}
+	return fmt.Sprintf(`NVDA+S cycles NVDA's speech mode, whatever mode NVDA is in: %s
+("talk" is the default; NVDA says "Speech mode on-demand", …). "on-demand"
+speaks only when you ask NVDA to report something (say all, the review
+cursor's current line, word or character, input help), "beeps" beeps instead
+of speaking (shown as "(beep)"), "off" says nothing. It affects only NVDA, not
+VoiceOver, and every turn it isn't "talk" you are reminded.`, strings.Join(modes, ", "))
 }
 
 // artifactsGuide explains the artifact actions p allows, or is empty when it

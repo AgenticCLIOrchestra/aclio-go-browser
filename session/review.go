@@ -132,6 +132,18 @@ func reviewCommandOf(k key) reviewCommand {
 // start / end of the line by character, then what is under the cursor
 // again.
 func reviewKey(a *announcer, st *nvdaState, cmd reviewCommand) (string, error) {
+	switch cmd {
+	case reviewCurrentLine, reviewCurrentWord, reviewCurrentCharacter, reviewSayAll:
+		// Commands that report something: spoken in on-demand speech mode too.
+		var result string
+		var err error
+		onDemand(st, func() { result, err = reviewMove(a, st, cmd) })
+		return result, err
+	}
+	return reviewMove(a, st, cmd)
+}
+
+func reviewMove(a *announcer, st *nvdaState, cmd reviewCommand) (string, error) {
 	var err error
 	result := "NVDA's review cursor read this: focus, the page and the browse mode cursor didn't move."
 	withReview(st, func() {

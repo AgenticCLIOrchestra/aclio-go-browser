@@ -23,6 +23,7 @@ const (
 	inputHelpActivateDoc    = "Activates the current object in the document"
 	// The selection keys and Control+C have none in NVDA's source.
 	inputHelpNativeSelectionDoc = "Toggles native selection mode on and off"
+	inputHelpSpeechModeDoc      = "Cycles between speech modes."
 )
 
 // enterInputHelp turns input help on, remembering the mode NVDA was in. NVDA
@@ -82,6 +83,8 @@ func commandDoc(k key, mode action.NVDAMode) string {
 		return inputHelpPassThroughDoc
 	case k.nvda && k.base == "F2":
 		return inputHelpPassNextKeyDoc
+	case k.nvda && !k.shift && !k.ctrl && !k.alt && strings.ToLower(k.base) == "s":
+		return inputHelpSpeechModeDoc
 	case k.nvda && k.base == "ArrowDown" && !k.ctrl && !k.alt:
 		return inputHelpSayAllDoc
 	case mode == action.NVDAModeBrowse && k.nvda && k.shift && k.base == "F10":

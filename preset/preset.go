@@ -47,6 +47,38 @@ type Preset struct {
 	// must include action.NVDAModeFocus, the default, so VoiceOver can always
 	// be turned back on.
 	NVDAModes []action.NVDAMode
+	// NVDASpeechModes are the speech modes NVDA+S cycles through, for a
+	// preset that perceives the focused element, as NVDA's
+	// excludedSpeechModes setting limits them; nil means all of them
+	// (NVDASpeechModes()). When set, it must include NVDASpeechTalk, the
+	// default.
+	NVDASpeechModes []NVDASpeechMode
+}
+
+// NVDASpeechMode is how the simulated NVDA speaks (NVDA's speech.SpeechMode),
+// in whatever mode it is in. NVDA+S cycles through them.
+type NVDASpeechMode string
+
+const (
+	NVDASpeechOff      NVDASpeechMode = "off"       // NVDA says nothing
+	NVDASpeechBeeps    NVDASpeechMode = "beeps"     // a beep instead of each utterance
+	NVDASpeechTalk     NVDASpeechMode = "talk"      // the default
+	NVDASpeechOnDemand NVDASpeechMode = "on-demand" // speech only for commands that report something
+)
+
+// NVDASpeechModes returns every NVDASpeechMode, in NVDA's order (the order
+// NVDA+S cycles in).
+func NVDASpeechModes() []NVDASpeechMode {
+	return []NVDASpeechMode{NVDASpeechOff, NVDASpeechBeeps, NVDASpeechTalk, NVDASpeechOnDemand}
+}
+
+// AllowedNVDASpeechModes are the speech modes NVDA+S cycles through under p:
+// p.NVDASpeechModes, or all of them when it is nil.
+func AllowedNVDASpeechModes(p Preset) []NVDASpeechMode {
+	if p.NVDASpeechModes == nil {
+		return NVDASpeechModes()
+	}
+	return slices.Clone(p.NVDASpeechModes)
 }
 
 // Perception selects which page state is captured each turn.
@@ -85,6 +117,16 @@ func Validate(p Preset) error {
 		}
 		if !slices.Contains(p.NVDAModes, action.NVDAModeFocus) {
 			errs = append(errs, fmt.Errorf("NVDAModes must include %q, the default", action.NVDAModeFocus))
+		}
+	}
+	if p.NVDASpeechModes != nil {
+		for _, m := range p.NVDASpeechModes {
+			if !slices.Contains(NVDASpeechModes(), m) {
+				errs = append(errs, fmt.Errorf("NVDASpeechModes: unknown speech mode %q", m))
+			}
+		}
+		if !slices.Contains(p.NVDASpeechModes, NVDASpeechTalk) {
+			errs = append(errs, fmt.Errorf("NVDASpeechModes must include %q, the default", NVDASpeechTalk))
 		}
 	}
 	if err := errors.Join(errs...); err != nil {
