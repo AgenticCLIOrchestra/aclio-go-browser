@@ -20,7 +20,11 @@ type State struct {
 	// (session.NVDAMode), filled with Announcement. VoiceOver is off, and
 	// says nothing, while it isn't action.NVDAModeFocus. "" means Focus.
 	NVDAMode action.NVDAMode
-	Tabs     []Tab // in browser order, if Perceive.Tabs
+	// NVDASpeechMode is how the simulated NVDA speaks when the snapshot was
+	// taken (session.NVDASpeechMode), filled with Announcement. "" means
+	// NVDASpeechTalk.
+	NVDASpeechMode NVDASpeechMode
+	Tabs           []Tab // in browser order, if Perceive.Tabs
 }
 
 // Announcement is one item a screen reader spoke, and which of the two

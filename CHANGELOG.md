@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.0] - 2026-11-28
+
+### Added
+- NVDA's speech mode, as its own setting next to the mode, as NVDA's `speech.SpeechMode` is. NVDA+S (with the `press` action, in any NVDA mode) cycles it in NVDA's order, as its `script_speechMode` does: `off`, `beeps`, `talk` (the default), `on-demand`. NVDA says "Speech mode on-demand" and so on in talk mode as it switches, and browse, focus or review mode stays as it was:
+  - `off` records nothing from NVDA
+  - `beeps` records one `(beep)` per utterance instead
+  - `on-demand` records NVDA only for the commands that report something (`speakOnDemand` in NVDA's source: say all, the review cursor's current line, word and character and its say all, input help)
+- It changes only NVDA: VoiceOver goes on talking, and NVDA's browse / focus mode sounds play in any speech mode
+- `preset.NVDASpeechMode` (`NVDASpeechOff`, `NVDASpeechBeeps`, `NVDASpeechTalk`, `NVDASpeechOnDemand`) with `preset.NVDASpeechModes`, `session.NVDASpeechMode` and `State.NVDASpeechMode`. While it isn't `talk`, `DescribeAnnouncement` reminds the agent first, every turn (`NVDA's speech mode is "on-demand" (NVDA+S changes it): …`)
+- `Preset.NVDASpeechModes` limits the speech modes NVDA+S cycles through, as NVDA's `excludedSpeechModes` setting does (nil: all of them; it must include `talk`), with `preset.AllowedNVDASpeechModes`; `Run` and `Loop` pass it to the session through the new `session.SetNVDASpeechModes`
+- Input help describes NVDA+S ("Cycles between speech modes.")
+
+### Changed
+- **Breaking:** `Speech` is no longer an NVDA mode: `action.NVDAModeSpeech` is gone, and `nvdaChangeMode` refuses `"Speech"`. Use NVDA+S
+- `Blind()` cycles NVDA's speech mode between `talk` and `on-demand` only, as `off` and `beeps` leave a blind user nothing to hear. It still leaves out the `Sleep` mode
+- `DefaultInitialPrompt` explains NVDA+S to a preset that can cycle to more than `talk`. Of the modes, only `Sleep` is now named as only turning VoiceOver off
+
 ## [0.29.0] - 2026-11-28
 
 ### Added
@@ -305,6 +322,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.30.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.26.0...v0.27.0

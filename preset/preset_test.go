@@ -223,6 +223,31 @@ func TestDescribeAnnouncementVoiceOverOff(t *testing.T) {
 	}
 }
 
+// When NVDA isn't talking normally, the agent is reminded of its speech mode
+// first, every turn.
+func TestDescribeAnnouncementSpeechMode(t *testing.T) {
+	for m, want := range map[NVDASpeechMode]string{
+		NVDASpeechOnDemand: `NVDA's speech mode is "on-demand" (NVDA+S changes it): NVDA speaks only when you ask it to report something`,
+		NVDASpeechBeeps:    `NVDA's speech mode is "beeps" (NVDA+S changes it): NVDA beeps instead of speaking, shown as "(beep)".`,
+		NVDASpeechOff:      `NVDA's speech mode is "off" (NVDA+S changes it): NVDA says nothing.`,
+	} {
+		got := DescribeAnnouncement(State{NVDASpeechMode: m})
+		if !strings.HasPrefix(got, want) || !strings.HasSuffix(got, "VoiceOver and NVDA said nothing this turn.") {
+			t.Errorf("%s: %q", m, got)
+		}
+	}
+	for _, m := range []NVDASpeechMode{"", NVDASpeechTalk} {
+		if got := DescribeAnnouncement(State{NVDASpeechMode: m}); got != "VoiceOver and NVDA said nothing this turn." {
+			t.Errorf("%q: %q", m, got)
+		}
+	}
+	bad := Blind()
+	bad.NVDASpeechModes = []NVDASpeechMode{NVDASpeechOnDemand}
+	if err := Validate(bad); err == nil {
+		t.Error("Validate should require talk in NVDASpeechModes")
+	}
+}
+
 func TestSaidFeeds(t *testing.T) {
 	said := []Announcement{{Text: "a", VoiceOver: true, NVDA: true}, {Text: "b", NVDA: true}, {Text: "c", VoiceOver: true}}
 	if got := VoiceOverSaid(said); !reflect.DeepEqual(got, []string{"a", "c"}) {
@@ -244,7 +269,7 @@ func TestNVDAModesRestriction(t *testing.T) {
 		return action.Action{Type: action.TypeNVDAChangeMode, Data: action.NVDAChangeMode{Mode: m}}
 	}
 	blind := Blind()
-	for _, m := range []action.NVDAMode{action.NVDAModeSleep, action.NVDAModeSpeech} {
+	for _, m := range []action.NVDAMode{action.NVDAModeSleep, "Speech"} { // Speech is no longer a mode at all
 		if err := Check(blind, mode(m)); err == nil {
 			t.Errorf("blind allows %q", m)
 		}

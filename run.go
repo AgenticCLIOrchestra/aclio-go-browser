@@ -172,6 +172,7 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 		if err := session.StartAnnouncing(b, p.Language); err != nil {
 			return res, err
 		}
+		session.SetNVDASpeechModes(b, preset.AllowedNVDASpeechModes(p))
 	}
 	// One session for the whole task: with Claude, one CLI process serves
 	// every turn rather than a resumed process per turn.
@@ -383,6 +384,7 @@ func snapshot(b *session.Browser, p preset.Preset, turnsDir string, r aclio.Requ
 	if p.Perceive.Focused {
 		st.Announcement = session.TakeAnnouncements(b)
 		st.NVDAMode = session.NVDAMode(b)
+		st.NVDASpeechMode = session.NVDASpeechMode(b)
 	}
 	if p.Perceive.DOM {
 		return st, nil

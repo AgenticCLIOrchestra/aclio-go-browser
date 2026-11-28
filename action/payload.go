@@ -105,7 +105,7 @@ type TabClose struct {
 // means NVDAModeFocus. Any mode but Focus turns VoiceOver off until the mode
 // is set back to Focus.
 type NVDAChangeMode struct {
-	Mode NVDAMode `json:"mode,omitempty" enum:"Focus,Browse,One-key pass-through,Speech,Sleep,Input help,Review,Native selection" description:"nvdaChangeMode: NVDA's mode; Focus (the default) keeps VoiceOver on, any other mode turns VoiceOver off"`
+	Mode NVDAMode `json:"mode,omitempty" enum:"Focus,Browse,One-key pass-through,Sleep,Input help,Review,Native selection" description:"nvdaChangeMode: NVDA's mode; Focus (the default) keeps VoiceOver on, any other mode turns VoiceOver off"`
 }
 
 // Javascript evaluates Code in the active page.

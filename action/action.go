@@ -46,16 +46,14 @@ const (
 
 // NVDAMode is a mode of the simulated NVDA screen reader, set with
 // TypeNVDAChangeMode. Only NVDAModeFocus keeps VoiceOver on: VoiceOver has no
-// such modes, so any other mode turns it off. The simulation records the mode
-// and turns VoiceOver off; it doesn't simulate what NVDA itself does
-// differently in each mode yet, so NVDA speaks as in focus mode.
+// such modes, so any other mode turns it off. How NVDA speaks (its speech
+// mode, cycled with NVDA+S) isn't a mode: it applies in all of them.
 type NVDAMode string
 
 const (
 	NVDAModeFocus           NVDAMode = "Focus" // the default
 	NVDAModeBrowse          NVDAMode = "Browse"
 	NVDAModeOneKeyPass      NVDAMode = "One-key pass-through"
-	NVDAModeSpeech          NVDAMode = "Speech"
 	NVDAModeSleep           NVDAMode = "Sleep"
 	NVDAModeInputHelp       NVDAMode = "Input help"
 	NVDAModeReview          NVDAMode = "Review"
@@ -64,7 +62,7 @@ const (
 
 // NVDAModes returns every NVDAMode, NVDAModeFocus first.
 func NVDAModes() []NVDAMode {
-	return []NVDAMode{NVDAModeFocus, NVDAModeBrowse, NVDAModeOneKeyPass, NVDAModeSpeech,
+	return []NVDAMode{NVDAModeFocus, NVDAModeBrowse, NVDAModeOneKeyPass,
 		NVDAModeSleep, NVDAModeInputHelp, NVDAModeReview, NVDAModeNativeSelection}
 }
 

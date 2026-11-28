@@ -126,7 +126,7 @@ Every action has exactly one payload shape, and every JSON name is camelCase.
 | Page          | `wait`, `goTo`, `javascript`                                                                                                                                                                                                                                                                                                                                        |
 | Tabs          | `tabOpen`, `tabSwitch`, `tabClose`                                                                                                                                                                                                                                                                                                                                  |
 | Artifacts     | `screenshot`, `createArtifact`, `readArtifact`, `listArtifacts`: create-only files in the artifacts directory (never edited or overwritten)                                                                                                                                                                                                                         |
-| Screen reader | `nvdaChangeMode`: sets the simulated NVDA's mode (`mode`: `Focus`, the default, `Browse`, `One-key pass-through`, `Speech`, `Sleep`, `Input help`, `Review` or `Native selection`). Any mode but `Focus` turns VoiceOver off. Only for a preset that perceives the focused element (`preset.Validate` refuses it otherwise); `action.IsScreenReader` tells it apart |
+| Screen reader | `nvdaChangeMode`: sets the simulated NVDA's mode (`mode`: `Focus`, the default, `Browse`, `One-key pass-through`, `Sleep`, `Input help`, `Review` or `Native selection`; NVDA's speech mode isn't one of them, see NVDA+S below). Any mode but `Focus` turns VoiceOver off. Only for a preset that perceives the focused element (`preset.Validate` refuses it otherwise); `action.IsScreenReader` tells it apart |
 
 Elements are picked with a `Target`: a CSS `selector` **or** a viewport `point`, never both.
 
@@ -173,7 +173,7 @@ type Preset struct {
 |-------------|-------------------------------------------------------------------------------------|-----------------|-------------------------------------------------------------------------|
 | `Default()` | everything except the artifact actions and `nvdaChangeMode` (`javascript` included) | selector, point | screenshot, DOM, tabs                                                   |
 | `Full()`    | everything except `nvdaChangeMode`                                                  | selector, point | screenshot, DOM, tabs                                                   |
-| `Blind()`   | `type`, `press`, `wait`, tabs, `nvdaChangeMode` (not `Sleep` or `Speech`)           | none            | what two screen readers say, VoiceOver and NVDA (focused element), tabs |
+| `Blind()`   | `type`, `press`, `wait`, tabs, `nvdaChangeMode` (not `Sleep`), NVDA+S: talk / on-demand | none            | what two screen readers say, VoiceOver and NVDA (focused element), tabs |
 | `Motor()`   | `Blind`'s actions plus `goTo`                                                       | none            | screenshot, DOM, tabs                                                   |
 
 **`Blind()` runs on Chromium only.** Any preset that perceives the focused element (`Blind()` and every copy of it, renamed or not) is refused on Firefox: its screen-reader view comes partly from Chromium's own accessibility tree (the computed `role`, the accessible `name`, the `value`, the `description`, the states and properties and the `context`), which Firefox doesn't expose. `Run` refuses before creating any directory or launching the browser; `Loop` refuses before the first turn. `Default()`, `Full()` and `Motor()` run on either browser.
@@ -234,11 +234,24 @@ native selection mode on (also NVDA+Shift+F10 in browse mode, as NVDA's `toggleN
 buffer supports): NVDA says "Native app selection mode enabled" / "disabled", mirrors its text selection (see Browse
 mode below) into the page's own selection, and lets Control+C reach the page, which copies the selection itself (its
 copy handlers run). It lasts across switches to focus mode and back, as NVDA's does; setting `Browse` turns it off.
-`Speech` and `Sleep` only turn VoiceOver off, NVDA going on speaking as in focus mode there, and the prompt tells
+`Sleep` only turns VoiceOver off, NVDA going on speaking as in focus mode there, and the prompt tells
 the agent so. `Preset.NVDAModes` limits the modes a preset may set (nil: all
 of them; it must include `Focus`); `preset.Check` refuses the others and the schema doesn't offer them. `Blind()` leaves
-out `Sleep` and `Speech`: both silence NVDA, which, with VoiceOver off, would leave a blind user with no speech at all.
+out `Sleep`: it silences NVDA, which, with VoiceOver off, would leave a blind user with no speech at all.
 `Default()`, `Full()` and `Motor()` hear no screen reader, so they don't get the action.
+
+**NVDA's speech mode.** How NVDA speaks isn't a mode: it applies in all of them, as NVDA's `speech.SpeechMode` does.
+NVDA+S (a key, with the `press` action) cycles it in NVDA's order, as its `script_speechMode` does: `off`, `beeps`,
+`talk` (the default), `on-demand`, saying "Speech mode on-demand" and so on in talk mode as it switches; browse, focus
+or review mode stays as it was. `off` records nothing from NVDA; `beeps` records one `(beep)` per utterance instead;
+`on-demand` records NVDA only for the commands that report something (`speakOnDemand` in NVDA's source: say all, the
+review cursor's current line, word and character and its say all, input help). It changes only NVDA: VoiceOver, a
+separate screen reader, goes on talking, and NVDA's browse / focus mode sounds play in any speech mode.
+`session.NVDASpeechMode` reads it, `State.NVDASpeechMode` carries it each turn, and while it isn't `talk`,
+`DescribeAnnouncement` reminds the agent first (`NVDA's speech mode is "on-demand" (NVDA+S changes it): …`).
+`Preset.NVDASpeechModes` limits the modes NVDA+S cycles through, as NVDA's `excludedSpeechModes` setting does (nil:
+all of them; it must include `talk`), and `Run` passes it to the session (`session.SetNVDASpeechModes`). `Blind()`
+cycles between `talk` and `on-demand` only: `off` and `beeps` leave a blind user nothing to hear.
 
 **Browse mode.** In `Browse`, NVDA reads the page as NVDA users do, following NVDA's own source (`browseMode`,
 `cursorManager`, the speech and presentation rules) with its defaults:

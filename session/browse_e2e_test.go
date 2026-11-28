@@ -332,3 +332,37 @@ func TestE2ESelection(t *testing.T) {
 		t.Errorf("native selection off: NVDA %q, mode %q, page selection %q", nvda, NVDAMode(b), pageSelection())
 	}
 }
+
+// NVDA+S cycles NVDA's speech mode in any NVDA mode. In on-demand, moving
+// around is silent and say all speaks; in beeps, NVDA beeps instead of
+// speaking; VoiceOver is unaffected.
+func TestE2ESpeechMode(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+s")); !reflect.DeepEqual(nvda, []string{"Speech mode on-demand"}) || NVDASpeechMode(b) != preset.NVDASpeechOnDemand || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("NVDA+S: NVDA %q, speech %q, mode %q", nvda, NVDASpeechMode(b), NVDAMode(b))
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); len(nvda) != 0 {
+		t.Errorf("on-demand, moving: NVDA %q, want silence", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowDown")); len(nvda) == 0 || nvda[0] != "Read the" {
+		t.Errorf("on-demand, say all: NVDA %q, want it read", nvda)
+	}
+	browseStep(t, b, press("NVDA+s")) // off
+	if nvda, _, _ := browseStep(t, b, press("NVDA+s")); !reflect.DeepEqual(nvda, []string{"Speech mode beeps"}) {
+		t.Errorf("NVDA+S to beeps: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Control+Home")); !reflect.DeepEqual(nvda, []string{"(beep)"}) {
+		t.Errorf("beeps: NVDA %q, want one beep", nvda)
+	}
+	// VoiceOver keeps talking in focus mode whatever NVDA's speech mode.
+	nvda, vo, _ := browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	if len(vo) == 0 || !strings.Contains(strings.Join(nvda, "|"), "(beep)") || strings.Contains(strings.Join(nvda, "|"), "link") {
+		t.Errorf("focus mode in beeps: VoiceOver %q, NVDA %q", vo, nvda)
+	}
+	browseStep(t, b, press("NVDA+s"))
+	if NVDASpeechMode(b) != preset.NVDASpeechTalk {
+		t.Errorf("back to talk: %q", NVDASpeechMode(b))
+	}
+}
