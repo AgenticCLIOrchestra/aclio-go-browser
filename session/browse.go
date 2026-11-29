@@ -130,6 +130,33 @@ func NVDAMode(b *Browser) action.NVDAMode {
 // is kept, as NVDA's alone; NVDA's share then goes through its speech mode
 // (speechFilter).
 func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcement {
+	return appendUtterances(a, 1, items...)
+}
+
+// appendFocus adds what the screen readers say for fe, focused now (or
+// changed) after a.last: VoiceOver's and NVDA's wording, merged, made of
+// NVDA's separate utterances (one per ancestor focus enters, the element,
+// its active descendant).
+func appendFocus(a *announcer, fe *preset.FocusedElement) {
+	appendUtterances(a, preset.NVDAUtterances(fe, a.last), preset.AnnounceAll(fe, a.last, a.lang)...)
+}
+
+// sayFocusNVDA adds what NVDA alone says for fe, as NVDA's separate
+// utterances.
+func sayFocusNVDA(a *announcer, fe *preset.FocusedElement) {
+	var said []preset.Announcement
+	for _, t := range preset.AnnounceNVDA(fe, a.last) {
+		said = append(said, preset.Announcement{Text: t, NVDA: true})
+	}
+	if len(said) > 0 {
+		appendUtterances(a, preset.NVDAUtterances(fe, a.last), said...)
+	}
+}
+
+// appendUtterances is appendSaid for items that NVDA speaks as n separate
+// utterances (n speak calls), which matters in beeps speech mode: one beep
+// each.
+func appendUtterances(a *announcer, n int, items ...preset.Announcement) []preset.Announcement {
 	if modeOf(a.nvda) == action.NVDAModeSleep {
 		return a.said // asleep, NVDA says nothing (and VoiceOver is off)
 	}
@@ -145,7 +172,7 @@ func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcemen
 		kept = append(kept, it)
 	}
 	if a.nvda != nil {
-		kept = speechFilter(a.nvda, kept)
+		kept = speechFilter(a.nvda, kept, n)
 	}
 	a.said = append(a.said, kept...)
 	return a.said
@@ -286,17 +313,17 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 	case mode == action.NVDAModeBrowse && same:
 		// The focused element changed in place (e.g. a check box ticked):
 		// NVDA says what changed.
-		sayNVDA(a, preset.AnnounceNVDA(fe, a.last)...)
+		sayFocusNVDA(a, fe)
 	case mode == action.NVDAModeBrowse && pass:
 		switchMode(a, st, action.NVDAModeFocus, true)
-		appendSaid(a, preset.AnnounceAll(fe, a.last, a.lang)...)
+		appendFocus(a, fe)
 	case mode == action.NVDAModeBrowse || (mode == action.NVDAModeFocus && st.auto && !pass):
 		switchMode(a, st, action.NVDAModeBrowse, false)
 		if !browseFocus(a, fe) {
-			sayNVDA(a, preset.AnnounceNVDA(fe, a.last)...)
+			sayFocusNVDA(a, fe)
 		}
 	default:
-		appendSaid(a, preset.AnnounceAll(fe, a.last, a.lang)...)
+		appendFocus(a, fe)
 	}
 }
 

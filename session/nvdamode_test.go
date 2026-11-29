@@ -287,9 +287,34 @@ func TestSpeechFilter(t *testing.T) {
 		{preset.NVDASpeechOnDemand, true, []preset.Announcement{both, nvda, sound}},
 	} {
 		st := &nvdaState{speech: c.mode, onDemand: c.onDemand}
-		if got := speechFilter(st, []preset.Announcement{both, nvda, sound}); !reflect.DeepEqual(got, c.want) {
+		if got := speechFilter(st, []preset.Announcement{both, nvda, sound}, 1); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s (on demand %v): %+v, want %+v", c.mode, c.onDemand, got, c.want)
 		}
+	}
+	// In beeps, one beep per speak call: a focus change into a landmark and
+	// a form is three utterances (two ancestors entered, then the element).
+	st := &nvdaState{speech: preset.NVDASpeechBeeps}
+	got := speechFilter(st, []preset.Announcement{nvda}, 3)
+	if want := []preset.Announcement{{Text: "(beep)", NVDA: true}, {Text: "(beep)", NVDA: true}, {Text: "(beep)", NVDA: true}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("three utterances in beeps: %+v", got)
+	}
+}
+
+// NVDA speaks a focus change as separate utterances, as its focusEntered
+// and gainFocus events do: one per ancestor focus enters, the element, and
+// its active descendant.
+func TestNVDAUtterances(t *testing.T) {
+	field := &preset.FocusedElement{Role: strPtr("textbox"), Name: strPtr("First"), NodeID: 1,
+		Context: []preset.ContextItem{{Role: "main"}, {Role: "form", Name: "Prefs"}}}
+	if got := preset.NVDAUtterances(field, nil); got != 3 {
+		t.Errorf("into main and a form = %d, want 3", got)
+	}
+	next := &preset.FocusedElement{Role: strPtr("textbox"), Name: strPtr("Second"), NodeID: 2, Context: field.Context}
+	if got := preset.NVDAUtterances(next, field); got != 1 {
+		t.Errorf("within the form = %d, want 1", got)
+	}
+	if got := preset.NVDAUtterances(next, next); got != 0 {
+		t.Errorf("unchanged = %d, want 0", got)
 	}
 }
 

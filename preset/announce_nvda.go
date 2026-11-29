@@ -92,10 +92,34 @@ func hasPopup(e element) bool {
 // item or tree item, says "not selected" for one that isn't selected, and
 // leaves out unnamed groupings it passes through.
 func AnnounceNVDA(cur, prev *FocusedElement) []string {
-	if cur == nil || cur.Ignored {
-		return []string{}
-	}
 	out := []string{}
+	for _, u := range utterancesNVDA(cur, prev) {
+		out = append(out, u...)
+	}
+	return out
+}
+
+// NVDAUtterances is how many separate utterances (NVDA speak calls) make up
+// AnnounceNVDA(cur, prev): one for each ancestor focus enters (NVDA's
+// focusEntered event), one for the element (gainFocus, or the change), and
+// one for its active descendant. In beeps speech mode, NVDA beeps once for
+// each.
+func NVDAUtterances(cur, prev *FocusedElement) int {
+	return len(utterancesNVDA(cur, prev))
+}
+
+// utterancesNVDA is AnnounceNVDA split into NVDA's speak calls, each
+// non-empty.
+func utterancesNVDA(cur, prev *FocusedElement) [][]string {
+	if cur == nil || cur.Ignored {
+		return nil
+	}
+	var out [][]string
+	add := func(items []string) {
+		if len(items) > 0 {
+			out = append(out, items)
+		}
+	}
 	if prev == nil || cur.NodeID == 0 || cur.NodeID != prev.NodeID {
 		var prevCtx []ContextItem
 		var before *element
@@ -105,21 +129,22 @@ func AnnounceNVDA(cur, prev *FocusedElement) []string {
 			before = &b
 		}
 		for _, c := range enteredContext(cur.Context, prevCtx) {
-			out = append(out, contextNVDA(c)...)
+			add(contextNVDA(c))
 		}
 		now := elementOf(cur)
-		out = append(out, announceElementNVDA(now, before)...)
+		add(announceElementNVDA(now, before))
 		if ad := cur.ActiveDescendant; ad != nil {
-			out = append(out, announceElementNVDA(descendantOf(ad), &now)...)
+			add(announceElementNVDA(descendantOf(ad), &now))
 		}
 		return out
 	}
 
 	now, before := elementOf(cur), elementOf(prev)
+	var changed []string
 	if now.name != before.name {
-		out = appendNonEmpty(out, now.name)
+		changed = appendNonEmpty(changed, now.name)
 	}
-	out = append(out, changedItemsNVDA(now, before)...)
+	add(append(changed, changedItemsNVDA(now, before)...))
 	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
 	case ad == nil:
 	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID:
@@ -128,13 +153,14 @@ func AnnounceNVDA(cur, prev *FocusedElement) []string {
 			b := descendantOf(pad)
 			was = &b
 		}
-		out = append(out, announceElementNVDA(descendantOf(ad), was)...)
+		add(announceElementNVDA(descendantOf(ad), was))
 	default:
 		a, b := descendantOf(ad), descendantOf(pad)
+		var items []string
 		if a.name != b.name {
-			out = appendNonEmpty(out, a.name)
+			items = appendNonEmpty(items, a.name)
 		}
-		out = append(out, changedItemsNVDA(a, b)...)
+		add(append(items, changedItemsNVDA(a, b)...))
 	}
 	return out
 }

@@ -246,7 +246,9 @@ out `Sleep`: it silences NVDA, which, with VoiceOver off, would leave a blind us
 **NVDA's speech mode.** How NVDA speaks isn't a mode: it applies in all of them, as NVDA's `speech.SpeechMode` does.
 NVDA+S (a key, with the `press` action) cycles it in NVDA's order, as its `script_speechMode` does: `off`, `beeps`,
 `talk` (the default), `on-demand`, saying "Speech mode on-demand" and so on in talk mode as it switches; browse, focus
-or review mode stays as it was. `off` records nothing from NVDA; `beeps` records one `(beep)` per utterance instead;
+or review mode stays as it was. `off` records nothing from NVDA; `beeps` records one `(beep)` instead of each utterance,
+NVDA's speak calls (a focus change is one per ancestor focus enters, as NVDA's `focusEntered` events, plus one for the
+element and one for its active descendant; a line, a quick navigation jump or a message is one);
 `on-demand` records NVDA only for the commands that report something (`speakOnDemand` in NVDA's source: say all, the
 review cursor's current line, word and character and its say all, input help). It changes only NVDA: VoiceOver, a
 separate screen reader, goes on talking, and NVDA's browse / focus mode sounds play in any speech mode.

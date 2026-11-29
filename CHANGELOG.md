@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.32.0] - 2026-11-28
+
+### Added
+- `preset.NVDAUtterances(cur, prev)`: how many separate utterances (NVDA speak calls) make up `AnnounceNVDA(cur, prev)`. That is one for each ancestor focus enters (NVDA's `focusEntered` events), one for the element (its `gainFocus`, or the change), and one for its active descendant
+
+### Changed
+- In NVDA's `beeps` speech mode, NVDA now beeps once per speak call, as NVDA's `speech.speak` does, instead of once per announcement: a focus change into a field inside a main landmark and a form is three `(beep)`s (the two ancestors entered, then the field). A line, a quick navigation jump or a message is still one
+
 ## [0.31.0] - 2026-11-28
 
 ### Added
@@ -331,6 +339,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.32.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.28.0...v0.29.0

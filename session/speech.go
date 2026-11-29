@@ -80,12 +80,12 @@ func onDemand(st *nvdaState, fn func()) {
 	fn()
 }
 
-// speechFilter applies NVDA's speech mode to items, the announcements of one
-// utterance: off says nothing; beeps beeps once instead (recorded as
-// "(beep)"); on-demand says nothing unless a reporting command speaks; talk
-// says them. Only NVDA's share is affected: what VoiceOver says stays, and
+// speechFilter applies NVDA's speech mode to items, which NVDA speaks as
+// utterances separate utterances (speak calls): off says nothing; beeps
+// beeps once per utterance instead (recorded as "(beep)"); on-demand says
+// nothing unless a reporting command speaks; talk says them. Only NVDA's share is affected: what VoiceOver says stays, and
 // NVDA's sounds (the browse / focus mode sounds) play in any speech mode.
-func speechFilter(st *nvdaState, items []preset.Announcement) []preset.Announcement {
+func speechFilter(st *nvdaState, items []preset.Announcement, utterances int) []preset.Announcement {
 	mode := speechOf(st)
 	if mode == preset.NVDASpeechTalk || (mode == preset.NVDASpeechOnDemand && st.onDemand) {
 		return items
@@ -104,7 +104,10 @@ func speechFilter(st *nvdaState, items []preset.Announcement) []preset.Announcem
 		}
 	}
 	if spoke && mode == preset.NVDASpeechBeeps {
-		out = append(out, preset.Announcement{Text: "(beep)", NVDA: true})
+		// NVDA beeps once per speak call (speech.speak in beeps mode).
+		for range max(utterances, 1) {
+			out = append(out, preset.Announcement{Text: "(beep)", NVDA: true})
+		}
 	}
 	return out
 }
