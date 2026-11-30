@@ -350,6 +350,17 @@ func TestSleepMode(t *testing.T) {
 	if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, []string{"Sleep mode off"}) {
 		t.Errorf("waking: %q", got)
 	}
+	// NVDA+Shift+Z, the laptop layout's key, toggles it too.
+	b.announcer.said = nil
+	if handled, _, _ := nvdaKey(b, "CapsLock+Shift+Z"); !handled || NVDAMode(b) != action.NVDAModeSleep {
+		t.Errorf("CapsLock+Shift+Z: handled %v, mode %q, want Sleep", handled, NVDAMode(b))
+	}
+	if handled, _, _ := nvdaKey(b, "NVDA+Shift+z"); !handled || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("NVDA+Shift+z waking: handled %v, mode %q, want Browse", handled, NVDAMode(b))
+	}
+	if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, []string{"Sleep mode on", "Sleep mode off"}) {
+		t.Errorf("NVDA+Shift+Z: %q", got)
+	}
 	// nvdaChangeMode puts it to sleep and wakes it too.
 	if err := setNVDAMode(b, action.NVDAModeSleep); err != nil || NVDAMode(b) != action.NVDAModeSleep {
 		t.Errorf("nvdaChangeMode Sleep: mode %q, err %v", NVDAMode(b), err)

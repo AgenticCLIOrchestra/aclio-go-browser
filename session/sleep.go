@@ -4,10 +4,11 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
 
-// The simulated NVDA's sleep mode (NVDA+Shift+S, globalCommands'
-// toggleCurrentAppSleepMode): NVDA says "Sleep mode on" and then ignores the
-// page entirely, saying nothing about it, and every key reaches the page,
-// except NVDA+Shift+S, the one command allowed in sleep mode (allowInSleepMode),
+// The simulated NVDA's sleep mode (NVDA+Shift+S, or the laptop layout's
+// NVDA+Shift+Z, globalCommands' toggleCurrentAppSleepMode): NVDA says "Sleep
+// mode on" and then ignores the page entirely, saying nothing about it, and
+// every key reaches the page, except that command, the one allowed in sleep
+// mode (allowInSleepMode),
 // which wakes NVDA: "Sleep mode off", then the focused element is announced
 // again (NVDA's gainFocus on waking), and NVDA is back in the mode it was in.
 
@@ -44,7 +45,16 @@ func leaveSleep(a *announcer, st *nvdaState) {
 	}
 }
 
-// isSleepKey reports whether k is NVDA+Shift+S, which toggles sleep mode.
+// isSleepKey reports whether k toggles sleep mode: NVDA+Shift+S, or
+// NVDA+Shift+Z, the laptop layout's key for it (both are the script's
+// gestures; nothing else is bound to NVDA+Shift+Z in the desktop layout).
 func isSleepKey(k key) bool {
-	return k.nvda && k.shift && !k.ctrl && !k.alt && !k.meta && (k.base == "s" || k.base == "S")
+	if !k.nvda || !k.shift || k.ctrl || k.alt || k.meta {
+		return false
+	}
+	switch k.base {
+	case "s", "S", "z", "Z":
+		return true
+	}
+	return false
 }

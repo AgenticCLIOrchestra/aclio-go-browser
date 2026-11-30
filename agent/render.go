@@ -213,7 +213,8 @@ cursor. Set another mode to leave it.`, action.NVDAModeReview)
 
 %q (or pressing NVDA+Shift+S) puts NVDA to sleep: it says "Sleep mode
 on" and then ignores the page entirely, saying nothing, and every key reaches
-the page, until NVDA+Shift+S (or setting another mode) wakes it: "Sleep mode
+the page, until NVDA+Shift+S or NVDA+Shift+Z (or setting another mode) wakes
+it: "Sleep mode
 off", the focused element is announced again, and NVDA is back in the mode it
 was in.`, action.NVDAModeSleep)
 	}

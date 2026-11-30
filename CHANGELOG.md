@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.0] - 2026-11-29
+
+### Added
+- NVDA+Shift+Z, the laptop layout's sleep key (NVDA's `toggleCurrentAppSleepMode` gesture), now toggles sleep mode just as NVDA+Shift+S does, and also wakes NVDA from sleep mode. Input help describes it too. The simulated keyboard layout is otherwise still desktop
+
 ## [0.32.0] - 2026-11-28
 
 ### Added
@@ -339,6 +344,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.33.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.29.0...v0.30.0
