@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.36.0] - 2026-11-30
+
+### Added
+- Native `<select>` parity on macOS. In Chromium on macOS, a native single-choice `<select>` now behaves as Chromium does on Linux and Windows, so a check gives the same result wherever it runs. Before, macOS's Chromium opened a native menu on the arrow keys, Space, Enter and a click. In an automated browser that menu isn't shown and gets no keys, so the agent heard nothing, nothing changed, and it reported a working control as broken. Now:
+  - **Closed:** the arrow keys, Home / End and Page Up / Page Down change the value, skipping disabled options, and fire `input` and `change`. Both readers say the new value. Space, Enter, F4, Alt+ArrowDown / ArrowUp and a click open the dropdown, silently
+  - **Open:** the dropdown takes every key, so the page gets none. The arrow keys, Home / End, Page Up / Page Down and letters move the highlight, silently. Enter, Escape, Tab, Shift+Tab and Alt+ArrowUp / ArrowDown choose the highlighted option and close the dropdown, with focus staying on the `<select>`. Space does nothing. Moving focus away, or a click, closes it unchanged
+  - **What the readers see:** while the dropdown is open, the focused element is `expanded`, with the highlighted option as its value, as in Linux's accessibility tree
+  - **Not affected:** list boxes (`multiple`, or `size` over 1), custom combo boxes, Firefox and other platforms
+- `Options.NativeSelectMenus` and `session.Opts.NativeSelectMenus` turn this off, keeping macOS's own menus
+- `TestE2ENativeSelect`, with its Linux recording `session/testdata/select_linux.golden`, checks a native `<select>`'s keys, speech, values, events and accessibility state step by step. `TestE2ENativeSelectEmulated` checks the emulation against the same recording on any platform, and on Linux that means against Chromium's own behaviour
+
 ## [0.35.0] - 2026-11-30
 
 ### Added
@@ -360,6 +371,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.36.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.32.0...v0.33.0

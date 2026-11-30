@@ -84,6 +84,13 @@ type Opts struct {
 	NetworkLog string
 	// Network configures the network log. The zero value records failures.
 	Network NetworkLogOpts
+	// NativeSelectMenus keeps macOS's own native <select> menus in Chromium.
+	// By default, on macOS, a native single-choice <select> behaves with the
+	// keyboard and the mouse as Chromium's does on Linux and Windows (see
+	// selectmenu.go), so a check gives the same result wherever it runs: a
+	// native macOS menu isn't shown in an automated browser and gets no keys.
+	// It changes nothing elsewhere, nor in Firefox.
+	NativeSelectMenus bool
 }
 
 // Browser is one live browser session. Its fields are private: use the
@@ -99,6 +106,7 @@ type Browser struct {
 	announcer    *announcer // nil unless StartAnnouncing was called
 	nvda         *nvdaState // the simulated NVDA's mode and reading cursor; nil until first needed
 	logs         *debugLogs // nil unless Opts.ConsoleLog or NetworkLog is set (and could be opened)
+	selectMenus  bool       // native <select> menus behave as on Linux (see selectmenu.go)
 }
 
 // Engine reports which browser b is.
@@ -136,6 +144,10 @@ func Open(opts Opts) (*Browser, error) {
 	if b.logs != nil {
 		// Before any page loads, so the first document's events are kept.
 		listenLogs(b.logs, b.context)
+	}
+	if err := installSelectMenus(b, opts); err != nil {
+		_ = Close(b)
+		return nil, fmt.Errorf("session: installing the <select> menus: %w", err)
 	}
 
 	// A persistent context opens with a page already; reuse it.

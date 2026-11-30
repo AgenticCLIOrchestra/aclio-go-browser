@@ -1,0 +1,235 @@
+package session
+
+import (
+	"runtime"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/engine"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
+)
+
+// Native <select> menus on macOS. Chromium on macOS shows a closed native
+// <select>'s dropdown as a native macOS menu, drawn outside the page: the
+// arrow keys, Home / End, Page Up / Page Down, Space, Enter and Alt+arrows
+// open it instead of changing the value, and in an automated browser the
+// menu isn't shown, isn't in the accessibility tree the screen readers read,
+// and gets none of the keys sent afterwards. So a check run on macOS hears
+// nothing and sees nothing change. On Linux and Windows, Chromium draws the
+// dropdown itself and those keys work.
+//
+// selectMenuJS makes a native single-choice <select> behave as on Linux,
+// key for key, as recorded in testdata/select_linux.golden: closed, the
+// arrow keys, Home / End and Page Up / Page Down change the value (input,
+// then change), and Space, Enter, F4 and Alt+ArrowDown / ArrowUp open the
+// dropdown (as does a click); open, it takes every key (the page gets none):
+// the arrow keys, Home / End, Page Up / Page Down and letters move the
+// highlight, Enter, Escape, Tab (and Shift+Tab, focus staying put) and
+// Alt+ArrowUp / ArrowDown choose the highlighted option and close it, Space
+// does nothing; focus leaving or a
+// click closes it unchanged. Opening and moving are silent and fire nothing,
+// as on Linux; while it is open, the focused element's accessibility view
+// is expanded, with the highlighted option as its value, as Linux's
+// accessibility tree has it (see selectMenuView).
+
+// emulateSelectMenus reports whether Open installs selectMenuJS for Chromium
+// (unless Opts.NativeSelectMenus): on macOS. Tests set it elsewhere to check
+// the emulation against Linux's own behaviour.
+var emulateSelectMenus = runtime.GOOS == "darwin"
+
+const selectMenuJS = `(() => {
+  const KEY = Symbol.for('aclio.selectMenu');
+  if (window[KEY]) return;
+  // A native single-choice <select> that can take keys.
+  const isMenu = (el) => el instanceof HTMLSelectElement && !el.multiple && el.size <= 1 && !el.matches(':disabled');
+  // items are the <select>'s list items, as Chromium counts them: options,
+  // groups and separators, in order.
+  const items = (el) => {
+    const out = [];
+    for (const c of el.children) {
+      if (c.tagName === 'OPTGROUP') {
+        out.push(c);
+        for (const o of c.children) if (o.tagName === 'OPTION') out.push(o);
+      } else if (c.tagName === 'OPTION' || c.tagName === 'HR') out.push(c);
+    }
+    return out;
+  };
+  const valid = (it) => it.tagName === 'OPTION' && !it.disabled && !(it.parentElement && it.parentElement.tagName === 'OPTGROUP' && it.parentElement.disabled);
+  // nextValid is Chromium's HTMLSelectElement::NextValidOption: from item i,
+  // in direction dir, the valid option skip items away, or the last valid one
+  // before the edge; -1 when there is none.
+  const nextValid = (list, i, dir, skip) => {
+    let good = -1;
+    for (i += dir; i >= 0 && i < list.length; i += dir) {
+      skip--;
+      if (valid(list[i])) { good = i; if (skip <= 0) break; }
+    }
+    return good;
+  };
+  // pageAway is NextSelectableOptionPageAway: a page of pageSize items away.
+  const pageAway = (list, start, dir, pageSize) => {
+    const edge = dir > 0 ? 0 : list.length - 1;
+    return nextValid(list, edge, dir, pageSize + (dir > 0 ? start : edge - start));
+  };
+  // step is the item a navigation key moves to from cur (-1: none), with
+  // pageSize items to a page; -1 when the key doesn't navigate or can't move.
+  const step = (list, cur, key, pageSize) => {
+    switch (key) {
+      case 'ArrowDown': case 'ArrowRight': return nextValid(list, cur, 1, 1);
+      case 'ArrowUp': case 'ArrowLeft': return nextValid(list, cur < 0 ? list.length : cur, -1, 1);
+      case 'Home': return nextValid(list, -1, 1, 1);
+      case 'End': return nextValid(list, list.length, -1, 1);
+      case 'PageDown': return pageAway(list, cur, 1, pageSize);
+      case 'PageUp': return pageAway(list, cur < 0 ? list.length : cur, -1, pageSize);
+    }
+    return -1;
+  };
+  const fire = (el) => {
+    el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const choose = (el, opt) => {
+    if (!opt || opt.selected || !valid(opt) || !el.contains(opt)) return;
+    opt.selected = true;
+    fire(el);
+  };
+
+  // The open dropdown: its <select> and highlighted option.
+  let open = null;
+  let typed = '', typedAt = 0;
+  const openMenu = (el) => {
+    const list = items(el);
+    const cur = list.indexOf(el.selectedOptions[0]);
+    open = { el, hi: list[cur >= 0 ? cur : nextValid(list, -1, 1, 1)] || null };
+    typed = '';
+  };
+  const close = (commit) => {
+    const o = open;
+    open = null;
+    if (commit && o.el.isConnected) choose(o.el, o.hi);
+  };
+  const live = () => {
+    if (open && (!open.el.isConnected || !open.el.matches(':focus'))) open = null;
+    return open;
+  };
+  // typeAhead moves the highlight to the option starting with what was
+  // typed in the last second, or, typing one letter again, the next one.
+  const typeAhead = (list, cur, ch) => {
+    const now = Date.now();
+    if (now - typedAt > 1000) typed = '';
+    typedAt = now;
+    typed += ch.toLowerCase();
+    const same = [...typed].every((c) => c === typed[0]);
+    const prefix = same ? typed[0] : typed;
+    const from = same ? cur + 1 : Math.max(cur, 0);
+    for (let n = 0; n < list.length; n++) {
+      const i = (from + n) % list.length;
+      if (valid(list[i]) && list[i].label.trim().toLowerCase().startsWith(prefix)) return i;
+    }
+    return -1;
+  };
+  const openKey = (e) => {
+    const list = items(open.el);
+    const cur = list.indexOf(open.hi);
+    const k = e.key;
+    if (k === 'Enter' || k === 'Escape' || k === 'Tab' || (e.altKey && (k === 'ArrowUp' || k === 'ArrowDown'))) {
+      close(true);
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    let to = step(list, cur, k, 20); // the dropdown shows up to 20 rows
+    if (to < 0 && k.length === 1 && k !== ' ') to = typeAhead(list, cur, k);
+    if (to >= 0) open.hi = list[to];
+  };
+
+  // While the dropdown is open, it takes every key: the page gets none.
+  const capture = (e) => {
+    if (!live()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.type === 'keydown') openKey(e);
+  };
+  for (const t of ['keydown', 'keypress', 'keyup']) window.addEventListener(t, capture, true);
+  // Closed, after the page's own listeners (unless it handled the key): the
+  // keys Linux's Chromium uses change the value or open the dropdown, and
+  // none reaches macOS's native menu.
+  window.addEventListener('keydown', (e) => {
+    const el = e.composedPath()[0];
+    if (open || e.defaultPrevented || !isMenu(el) || !el.matches(':focus') || e.ctrlKey || e.metaKey) return;
+    const k = e.key;
+    if (e.altKey) {
+      if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); openMenu(el); }
+      return;
+    }
+    if (k === 'Enter' || k === ' ' || k === 'F4') { e.preventDefault(); openMenu(el); return; }
+    const list = items(el);
+    const cur = list.indexOf(el.selectedOptions[0]);
+    if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End', 'PageDown', 'PageUp'].includes(k)) return;
+    e.preventDefault();
+    const to = step(list, cur, k, 3); // a closed <select>'s page: Chromium's default list box size (4) less one
+    if (to >= 0 && to !== cur) choose(el, list[to]);
+  });
+  // A click opens the dropdown (focusing the <select>); a click while it is
+  // open closes it unchanged.
+  window.addEventListener('mousedown', (e) => {
+    const el = e.composedPath()[0];
+    if (live()) {
+      const same = open.el === el;
+      close(false);
+      if (same) e.preventDefault();
+      return;
+    }
+    if (e.button !== 0 || e.defaultPrevented || !isMenu(el)) return;
+    e.preventDefault();
+    el.focus();
+    openMenu(el);
+  });
+  window.addEventListener('focusout', (e) => {
+    if (open && e.composedPath()[0] === open.el) open = null;
+  }, true);
+  window[KEY] = {
+    // label is the highlighted option's label while el's dropdown is open,
+    // else null.
+    label: (el) => (live() && open.el === el && open.hi ? open.hi.label.trim() : null),
+  };
+})()`
+
+// installSelectMenus installs selectMenuJS on b's pages when b is Chromium
+// on macOS, unless opts.NativeSelectMenus keeps macOS's own menus.
+func installSelectMenus(b *Browser, opts Opts) error {
+	if b.engine != engine.Chromium || !emulateSelectMenus || opts.NativeSelectMenus {
+		return nil
+	}
+	script := selectMenuJS
+	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
+		return err
+	}
+	b.selectMenus = true
+	return nil
+}
+
+// selectMenuView makes fe, the element with object id id, look as Linux's
+// accessibility tree has an open dropdown: expanded, with the highlighted
+// option as its value. Only a combo box can have one.
+func selectMenuView(s playwright.CDPSession, id string, fe *preset.FocusedElement) error {
+	if fe.Role == nil || *fe.Role != "combobox" {
+		return nil
+	}
+	var res struct {
+		Result struct {
+			Value *string `json:"value"`
+		} `json:"result"`
+	}
+	if err := cdpSend(s, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            id,
+		"functionDeclaration": `function () { const m = window[Symbol.for('aclio.selectMenu')]; return m ? m.label(this) : null; }`,
+		"returnByValue":       true,
+	}, &res); err != nil {
+		return err
+	}
+	if res.Result.Value == nil {
+		return nil
+	}
+	expanded := true
+	fe.Value, fe.Expanded = res.Result.Value, &expanded
+	return nil
+}
