@@ -173,6 +173,7 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 			return res, err
 		}
 		session.SetNVDASpeechModes(b, preset.AllowedNVDASpeechModes(p))
+		session.SetNVDAModes(b, preset.AllowedNVDAModes(p))
 	}
 	// One session for the whole task: with Claude, one CLI process serves
 	// every turn rather than a resumed process per turn.

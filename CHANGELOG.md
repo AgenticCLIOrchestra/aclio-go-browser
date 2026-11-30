@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-11-30
+
+### Added
+- `session.SetNVDAModes(b, modes)`: the NVDA modes a key may put the simulated NVDA in (nil: all of them). `Run` passes the preset's (`preset.AllowedNVDAModes`), so a key can't enter a mode the preset leaves out, just as `nvdaChangeMode` can't. Under `Blind()`, NVDA+Shift+S and NVDA+Shift+Z no longer put NVDA to sleep: they do nothing, say nothing and don't reach the page
+
+### Fixed
+- `NVDA+S`, written with a capital S as NVDA and the prompt write it, now cycles NVDA's speech mode instead of putting NVDA to sleep. A capital letter after a modifier was read as Shift plus the letter. Now Shift applies only when written, or to a capital letter on its own (`H` is still Shift+H). The same fix makes `Control+C` copy browse mode's selection, where it was read as Control+Shift+C
+
 ## [0.33.0] - 2026-11-29
 
 ### Added
@@ -344,6 +352,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.34.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.30.0...v0.31.0
