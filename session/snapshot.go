@@ -163,6 +163,9 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 	if err := addAX(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("accessibility node: %w", err)
 	}
+	if err := selectMenuView(s, id, &fe); err != nil {
+		return nil, fmt.Errorf("select menu: %w", err)
+	}
 	return &fe, nil
 }
 

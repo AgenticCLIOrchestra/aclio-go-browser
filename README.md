@@ -386,6 +386,7 @@ type Options struct {
     NoConsoleLog bool            // don't keep the console log in the debug dir
     NoNetworkLog bool            // don't keep the network log in the debug dir
     NetworkLogAll bool           // the network log records every request, not just failures
+    NativeSelectMenus bool       // keep macOS's own <select> menus in Chromium
 }
 ```
 
@@ -396,6 +397,19 @@ type Options struct {
 - **`Viewport`** is the page size in CSS pixels, and also the size of the recorded video.
 - **`NoConsoleLog`** turns off the [console log](#console-log), which `Run` otherwise keeps whenever there is a debug dir.
 - **`NoNetworkLog`** turns off the [network log](#network-log), kept the same way; **`NetworkLogAll`** makes it record every request instead of only failures.
+- **`NativeSelectMenus`** keeps macOS's own native `<select>` menus. By default, Chromium on macOS makes a native
+  single-choice `<select>` behave as Chromium does on Linux and Windows, so a check gives the same result wherever it
+  runs. Without this, macOS's Chromium opens a native menu on the arrow keys, Space, Enter and a click, and in an
+  automated browser that menu isn't shown, isn't in the accessibility tree and gets no keys: nothing is said and nothing
+  changes. With it, a closed `<select>` changes value on the arrow keys, Home / End and Page Up / Page Down (firing
+  `input` and `change`, and both readers say the new value), and Space, Enter, F4, Alt+ArrowDown / ArrowUp and a click
+  open the dropdown. While the dropdown is open it takes every key, so the page gets none. The arrow keys, Home / End,
+  Page Up / Page Down and letters move the highlight, silently. Enter, Escape, Tab, Shift+Tab and Alt+ArrowUp /
+  ArrowDown choose the highlighted option and close the dropdown, with focus staying on the `<select>`. Space does
+  nothing. Moving focus away, or a click, closes it unchanged. While the dropdown is open, the focused element is
+  `expanded`, with the highlighted option as its value, as in Linux's accessibility tree. This is checked key for key
+  against a recording of Linux's behaviour (`session/testdata/select_linux.golden`). List boxes (`multiple`, or `size`
+  over 1), custom combo boxes and Firefox are left alone (`session.Opts.NativeSelectMenus`).
 - **Nothing is ever deleted.** Working directories, artifacts and recordings all stay after the run; cleaning them up is your call.
 
 Set a path field to choose it, or leave it nil for the default. A pointer to `""` is an error, not a default. `browser.ResolveDirs(opts)` returns the absolute paths a run will use.
@@ -494,6 +508,11 @@ ACLIO_BROWSER_E2E=1 go test ./session/...
 ```
 
 They need `browserinstall.Ensure` to have installed both browsers. CI doesn't run them.
+
+`TestE2ENativeSelect` compares a native `<select>`'s behaviour with `session/testdata/select_linux.golden`, recorded on
+Linux. To record it again, run it on Linux with `ACLIO_SELECT_RECORD=$PWD/session/testdata/select_linux.golden`, for
+example in a `golang` container after `go run github.com/mxschmitt/playwright-go/cmd/playwright install --with-deps
+chromium`.
 
 ## Requirements
 

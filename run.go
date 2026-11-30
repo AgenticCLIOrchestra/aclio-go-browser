@@ -333,12 +333,13 @@ func checkBrowserOptions(o Options) error {
 
 func sessionOpts(o Options, dirs Dirs) session.Opts {
 	return session.Opts{
-		Browser:      o.Browser,
-		Headed:       o.Headed,
-		Viewport:     o.Viewport,
-		UserDataDir:  dirs.UserData,
-		VideoDir:     filepath.Join(dirs.Working, videoSubdir),
-		ArtifactsDir: dirs.Artifacts,
+		Browser:           o.Browser,
+		Headed:            o.Headed,
+		Viewport:          o.Viewport,
+		UserDataDir:       dirs.UserData,
+		VideoDir:          filepath.Join(dirs.Working, videoSubdir),
+		ArtifactsDir:      dirs.Artifacts,
+		NativeSelectMenus: o.NativeSelectMenus,
 	}
 }
 
