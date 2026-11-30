@@ -386,7 +386,7 @@ type Options struct {
     NoConsoleLog bool            // don't keep the console log in the debug dir
     NoNetworkLog bool            // don't keep the network log in the debug dir
     NetworkLogAll bool           // the network log records every request, not just failures
-    NativeSelectMenus bool       // keep macOS's own <select> menus in Chromium
+    NativeSelectMenus bool       // keep Chromium's own <select> dropdowns
 }
 ```
 
@@ -397,19 +397,27 @@ type Options struct {
 - **`Viewport`** is the page size in CSS pixels, and also the size of the recorded video.
 - **`NoConsoleLog`** turns off the [console log](#console-log), which `Run` otherwise keeps whenever there is a debug dir.
 - **`NoNetworkLog`** turns off the [network log](#network-log), kept the same way; **`NetworkLogAll`** makes it record every request instead of only failures.
-- **`NativeSelectMenus`** keeps macOS's own native `<select>` menus. By default, Chromium on macOS makes a native
-  single-choice `<select>` behave as Chromium does on Linux and Windows, so a check gives the same result wherever it
-  runs. Without this, macOS's Chromium opens a native menu on the arrow keys, Space, Enter and a click, and in an
-  automated browser that menu isn't shown, isn't in the accessibility tree and gets no keys: nothing is said and nothing
-  changes. With it, a closed `<select>` changes value on the arrow keys, Home / End and Page Up / Page Down (firing
-  `input` and `change`, and both readers say the new value), and Space, Enter, F4, Alt+ArrowDown / ArrowUp and a click
-  open the dropdown. While the dropdown is open it takes every key, so the page gets none. The arrow keys, Home / End,
-  Page Up / Page Down and letters move the highlight, silently. Enter, Escape, Tab, Shift+Tab and Alt+ArrowUp /
-  ArrowDown choose the highlighted option and close the dropdown, with focus staying on the `<select>`. Space does
-  nothing. Moving focus away, or a click, closes it unchanged. While the dropdown is open, the focused element is
-  `expanded`, with the highlighted option as its value, as in Linux's accessibility tree. This is checked key for key
-  against a recording of Linux's behaviour (`session/testdata/select_linux.golden`). List boxes (`multiple`, or `size`
-  over 1), custom combo boxes and Firefox are left alone (`session.Opts.NativeSelectMenus`).
+- **`NativeSelectMenus`** keeps Chromium's own native `<select>` dropdowns. Chromium draws a native `<select>`'s
+  dropdown outside the page, so the simulated readers, which follow the page, hear nothing of it, where real screen
+  readers read it. On macOS it's worse: the dropdown is a native menu that opens on the arrow keys, Space, Enter and a
+  click, and in an automated browser that menu isn't shown and gets no keys, so nothing is said and nothing changes. By
+  default, on every platform, Chromium's native single-choice `<select>` instead behaves for the page exactly as
+  Chromium's own does on Linux, and the readers hear its dropdown:
+  - **Closed:** the arrow keys, Home / End and Page Up / Page Down change the value, firing `input` and `change`, and
+    both readers say the new value. Space, Enter, F4, Alt+ArrowDown / ArrowUp and a click open the dropdown: VoiceOver
+    says "expanded, Apples, selected, 1 of 6", NVDA "expanded, Apples, 1 of 6".
+  - **Open:** the dropdown takes every key, so the page gets none. The arrow keys, Home / End, Page Up / Page Down and
+    letters move the highlight, and each highlighted option is announced the same way ("Dates, 4 of 6"). Enter, Escape,
+    Tab, Shift+Tab and Alt+ArrowUp / ArrowDown choose the highlighted option and close the dropdown, with focus staying
+    on the `<select>`: "Dates, collapsed", or just "collapsed" when the value didn't change. Space does nothing. Moving
+    focus away, or a click, closes it unchanged.
+  - **What the readers see:** while the dropdown is open, the focused element is `expanded`, and the highlighted option
+    is its active descendant (role `option`, selected, with its position).
+
+  The page's side is checked step by step against a recording of Chromium's own `<select>` on Linux
+  (`session/testdata/select_linux.golden`), and both readers' speech against `session/testdata/select.golden`, which is
+  the same on every platform. List boxes (`multiple`, or `size` over 1), custom combo boxes and Firefox are left alone
+  (`session.Opts.NativeSelectMenus`).
 - **Nothing is ever deleted.** Working directories, artifacts and recordings all stay after the run; cleaning them up is your call.
 
 Set a path field to choose it, or leave it nil for the default. A pointer to `""` is an error, not a default. `browser.ResolveDirs(opts)` returns the absolute paths a run will use.
@@ -509,10 +517,13 @@ ACLIO_BROWSER_E2E=1 go test ./session/...
 
 They need `browserinstall.Ensure` to have installed both browsers. CI doesn't run them.
 
-`TestE2ENativeSelect` compares a native `<select>`'s behaviour with `session/testdata/select_linux.golden`, recorded on
-Linux. To record it again, run it on Linux with `ACLIO_SELECT_RECORD=$PWD/session/testdata/select_linux.golden`, for
-example in a `golang` container after `go run github.com/mxschmitt/playwright-go/cmd/playwright install --with-deps
-chromium`.
+Two end-to-end tests compare a native `<select>`'s behaviour with recordings in `session/testdata`.
+`TestE2ENativeSelect` checks it against `select.golden` on any platform. `TestE2ENativeSelectLinux` runs on Linux only:
+it turns the emulation off and checks Chromium's own `<select>` against `select_linux.golden`.
+`TestSelectGoldensSamePage`, which needs no browser, checks that the two recordings give the page the same values,
+focus and events at every step. To record them again, set `ACLIO_SELECT_RECORD` to a directory, such as
+`$PWD/session/testdata`. Record `select_linux.golden` on Linux, for example in a `golang` container after
+`go run github.com/mxschmitt/playwright-go/cmd/playwright install --with-deps chromium`.
 
 ## Requirements
 

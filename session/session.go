@@ -84,12 +84,14 @@ type Opts struct {
 	NetworkLog string
 	// Network configures the network log. The zero value records failures.
 	Network NetworkLogOpts
-	// NativeSelectMenus keeps macOS's own native <select> menus in Chromium.
-	// By default, on macOS, a native single-choice <select> behaves with the
-	// keyboard and the mouse as Chromium's does on Linux and Windows (see
-	// selectmenu.go), so a check gives the same result wherever it runs: a
-	// native macOS menu isn't shown in an automated browser and gets no keys.
-	// It changes nothing elsewhere, nor in Firefox.
+	// NativeSelectMenus keeps Chromium's own native <select> dropdowns. By
+	// default, a native single-choice <select> in Chromium behaves with the
+	// keyboard and the mouse as Chromium's own does on Linux, on every
+	// platform, and the screen readers hear its dropdown open, move and
+	// close (see selectmenu.go). Chromium's own dropdown is drawn outside the
+	// page, so the readers hear nothing of it, and on macOS it is a native
+	// menu that, in an automated browser, isn't shown and gets no keys. It
+	// changes nothing in Firefox.
 	NativeSelectMenus bool
 }
 
