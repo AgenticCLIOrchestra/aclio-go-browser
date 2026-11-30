@@ -74,3 +74,21 @@ func TestNVDAShouldPassThrough(t *testing.T) {
 		t.Error("a read-only text field should switch")
 	}
 }
+
+// Activating in browse mode switches to focus mode for fields and widgets
+// NVDA can't operate there; a radio button, tab, menu item or option, or a
+// button in a toolbar (focus-change-only roles), is clicked instead.
+func TestNVDAShouldPassThroughOnActivate(t *testing.T) {
+	for role, want := range map[string]bool{
+		"textbox": true, "combobox": true, "listbox": true, "slider": true, "spinbutton": true, "tree": true,
+		"radio": false, "tab": false, "menuitem": false, "link": false, "button": false, "checkbox": false,
+	} {
+		if got := NVDAShouldPassThroughOnActivate(&FocusedElement{Role: ptr(role)}); got != want {
+			t.Errorf("%s: %v, want %v", role, got, want)
+		}
+	}
+	inToolbar := &FocusedElement{Role: ptr("button"), Context: []ContextItem{{Role: "toolbar"}}}
+	if NVDAShouldPassThroughOnActivate(inToolbar) {
+		t.Error("a button in a toolbar should be clicked")
+	}
+}

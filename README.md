@@ -289,7 +289,8 @@ cycles between `talk` and `on-demand` only: `off` and `beeps` leave a blind user
   ("Copied to clipboard: …", the number of characters past 1024, "No selection" or "Unable to copy"), so pasting in a
   field later pastes it; in native selection mode the selection is the page's and Control+C reaches it instead.
 - **Keys kept from the page:** every key above, Enter and Space (which activate what the cursor is on: a link or button
-  is clicked, a field is focused), and any other character key, as NVDA traps keys with no command. So `type` in
+  is clicked; a field or a widget NVDA can't operate in browse mode, a combo box say, is focused and NVDA switches to
+  focus mode, even when it already had focus, as NVDA's `_activatePosition` does), and any other character key, as NVDA traps keys with no command. So `type` in
   browse mode sends each character to NVDA: letters jump around instead of typing, and the action's result says how
   many characters NVDA took. Tab, Escape, function keys and Control/Alt shortcuts still reach the page.
 - **Switching:** like NVDA, it switches to focus mode by itself when focus lands on a text field or a widget it can't

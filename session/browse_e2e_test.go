@@ -121,6 +121,12 @@ func TestE2EBrowseModeSwitching(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("Escape")); NVDAMode(b) != action.NVDAModeBrowse || !reflect.DeepEqual(nvda, []string{"(sound: browse mode)"}) {
 		t.Errorf("Escape: mode %q, NVDA %q", NVDAMode(b), nvda)
 	}
+	// Enter on the field that already has focus switches to focus mode too
+	// (NVDA's _activatePosition), with just the sound: focus doesn't move.
+	if nvda, _, results := browseStep(t, b, press("Enter")); NVDAMode(b) != action.NVDAModeFocus || !reflect.DeepEqual(nvda, []string{"(sound: focus mode)"}) || len(results) != 1 || !strings.Contains(results[0], "switched to focus mode") {
+		t.Errorf("Enter on the focused field: mode %q, NVDA %q, results %q", NVDAMode(b), nvda, results)
+	}
+	browseStep(t, b, press("Escape"))
 	browseStep(t, b, press("NVDA+Space"))
 	if NVDAMode(b) != action.NVDAModeFocus {
 		t.Errorf("NVDA+Space: mode %q", NVDAMode(b))
