@@ -778,6 +778,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		if err := activate(a, buf); err != nil {
 			return true, nil, err
 		}
+		if modeOf(st) == action.NVDAModeFocus {
+			return handled("NVDA focused the element under its reading cursor and switched to focus mode: keys reach the page.")
+		}
 		return handled("NVDA activated the element under its reading cursor.")
 	case k.isChar():
 		if name := strings.ToLower(k.base); quickNavKeys[name].match != nil {
@@ -1148,8 +1151,9 @@ const activateJS = `function () {
 }`
 
 // activate activates the element under the reading cursor (Enter or Space in
-// browse mode). Focusing a field there makes NVDA switch to focus mode, as
-// any focus change does.
+// browse mode), as browseMode's _activatePosition does: a field or widget
+// NVDA can't operate in browse mode is focused and NVDA switches to focus
+// mode, even when it already had focus; anything else is clicked.
 func activate(a *announcer, buf *vbuf) error {
 	s, ok := segAt(buf, a.nvda.line, a.nvda.offset)
 	if !ok {
@@ -1170,9 +1174,45 @@ func activate(a *announcer, buf *vbuf) error {
 	if err := cdpSend(a.cdp, "DOM.resolveNode", map[string]any{"backendNodeId": buf.nodes[n].ax.BackendNodeID}, &res); err != nil {
 		return err
 	}
+	// A field or widget NVDA can't operate in browse mode is focused, and
+	// NVDA switches to focus mode (with its sound) instead of clicking it.
+	// Focus mode it entered this way ends by itself, as the automatic one
+	// does, when focus moves on.
+	fe, err := focusedOf(a.cdp, res.Object.ObjectID)
+	if err != nil {
+		return err
+	}
+	if preset.NVDAShouldPassThroughOnActivate(fe) {
+		var focused struct {
+			Result struct {
+				Value bool `json:"value"`
+			} `json:"result"`
+		}
+		if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+			"objectId":            res.Object.ObjectID,
+			"functionDeclaration": focusJS,
+			"returnByValue":       true,
+		}, &focused); err != nil {
+			return err
+		}
+		if focused.Result.Value {
+			switchMode(a, a.nvda, action.NVDAModeFocus, true)
+			return nil
+		}
+	}
 	var out map[string]any
 	return cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
 		"objectId":            res.Object.ObjectID,
 		"functionDeclaration": activateJS,
 	}, &out)
 }
+
+// focusJS focuses an element, reporting whether it took focus (an element
+// that can't is clicked instead, as NVDA's shouldPassThrough refuses
+// one that isn't focusable).
+const focusJS = `function () {
+  const el = this.nodeType === 1 ? this : this.parentElement;
+  if (!el || !el.focus) return false;
+  el.focus();
+  return document.activeElement === el;
+}`

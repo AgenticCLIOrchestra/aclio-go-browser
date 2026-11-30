@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.0] - 2026-11-30
+
+### Added
+- `preset.NVDAShouldPassThroughOnActivate(fe)`: whether activating `fe` in browse mode focuses it and switches to focus mode instead of clicking it. This is NVDA's `shouldPassThrough` with no reason: an editable field, or a widget NVDA can't operate in browse mode (a combo box, list box, slider, tree, …). Radio buttons, tabs, menu items, options and buttons in a toolbar are clicked, since NVDA only switches to focus mode for them when focus lands on them
+
+### Fixed
+- Enter or Space in NVDA's browse mode on a field or widget NVDA can't operate there now focuses it and switches to focus mode, with the focus mode sound, as NVDA's `_activatePosition` does. Before, it only focused the element, so nothing happened when the element already had focus, and the action's result still said NVDA had activated it. The result now says NVDA switched to focus mode. Focus mode entered this way ends when focus moves on, or with Escape, as the automatic one does
+
 ## [0.34.0] - 2026-11-30
 
 ### Added
@@ -352,6 +360,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.35.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.31.0...v0.32.0

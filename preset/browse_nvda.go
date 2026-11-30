@@ -190,6 +190,23 @@ func NVDABrowseExit(f BrowseField) []string {
 // button, grid cell, …), a radio button, tab, menu item or option, or
 // anything inside a toolbar.
 func NVDAShouldPassThrough(fe *FocusedElement) bool {
+	return shouldPassThroughNVDA(fe, true)
+}
+
+// NVDAShouldPassThroughOnActivate reports whether activating fe in browse
+// mode (Enter or Space on it) focuses it and switches to focus mode instead
+// of clicking it, as browseMode's _activatePosition does when
+// shouldPassThrough (with no reason) holds: an editable field, or a widget
+// NVDA can't operate in browse mode (a combo box, list box, slider, tab list,
+// menu, tree, spin button, grid cell, …). Unlike on a focus change, a radio
+// button, tab, menu item or option, or anything inside a toolbar, is clicked.
+func NVDAShouldPassThroughOnActivate(fe *FocusedElement) bool {
+	return shouldPassThroughNVDA(fe, false)
+}
+
+// shouldPassThroughNVDA is browseMode.shouldPassThrough for fe: on a focus
+// change (focus) or a manual activation.
+func shouldPassThroughNVDA(fe *FocusedElement, focus bool) bool {
 	if fe == nil || fe.Ignored {
 		return false
 	}
@@ -208,7 +225,13 @@ func NVDAShouldPassThrough(fe *FocusedElement) bool {
 	if r.kind == "LIST" && fe.Role != nil && *fe.Role == "list" {
 		return false // a plain list is read-only to NVDA
 	}
-	if slices.Contains(always, r.kind) || slices.Contains(onFocus, r.kind) {
+	if slices.Contains(always, r.kind) {
+		return true
+	}
+	if !focus {
+		return false
+	}
+	if slices.Contains(onFocus, r.kind) {
 		return true
 	}
 	for _, c := range fe.Context {
