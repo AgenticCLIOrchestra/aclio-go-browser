@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.37.0] - 2026-11-30
+
+### Added
+- **The readers now hear a native `<select>`'s dropdown.** Before, opening it and moving through it were silent, because Chromium draws the dropdown outside the page and the simulated readers follow the page. Real screen readers read it, so a check could flag a working native `<select>` for that silence. Now:
+  - **Opening:** VoiceOver says "expanded, Apples, selected, 1 of 6" and NVDA says "expanded, Apples, 1 of 6"
+  - **Moving:** each highlighted option is announced the same way
+  - **Closing:** "Dates, collapsed", or just "collapsed" when the value didn't change
+  - **What the readers see:** while the dropdown is open, the focused element is `expanded`, and the highlighted option is its active descendant (role `option`, selected, with its position among the options)
+- `session/testdata/select.golden` records both readers on a native `<select>`, the same on every platform. `TestE2ENativeSelect` now checks against it. `TestE2ENativeSelectLinux` (on Linux only) checks Chromium's own `<select>` against `select_linux.golden`. `TestSelectGoldensSamePage`, which needs no browser, checks that the two give the page the same values, focus and events at every step
+
+### Changed
+- The native `<select>` emulation from 0.36.0 now runs for Chromium on every platform, not only macOS, so the dropdown sounds the same everywhere. For the page, a `<select>` still behaves exactly as Chromium's own does on Linux. `NativeSelectMenus` now keeps Chromium's own dropdowns on every platform
+- In the emulation, the focused `<select>`'s value no longer follows the highlighted option while the dropdown is open: the highlighted option is the active descendant instead
+- `TestE2ENativeSelectEmulated` is removed: `TestE2ENativeSelect` now checks the emulation on every platform
+
 ## [0.36.0] - 2026-11-30
 
 ### Added
@@ -371,6 +386,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.37.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.33.0...v0.34.0

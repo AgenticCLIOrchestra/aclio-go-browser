@@ -86,6 +86,9 @@ const announcerJS = `(() => {
     return el && el !== document.body && el !== document.documentElement ? el : null;
   };
   const record = () => { const el = focused(); if (el) push({ kind: 'focus', el }); };
+  // The <select> emulation (selectmenu.go) calls it when its dropdown opens,
+  // moves or closes, which no DOM event shows.
+  window[Symbol.for('aclio.announceFocus')] = record;
   document.addEventListener('focusin', record, true);
   document.addEventListener('focusout', (e) => {
     if (!e.relatedTarget) setTimeout(() => { if (!focused()) push({ kind: 'focus', el: document }); }, 0);

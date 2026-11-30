@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -202,44 +203,47 @@ func recordSelect(t *testing.T) string {
 	return out.String()
 }
 
-// compareSelect compares this platform's transcript with Linux's.
-func compareSelect(t *testing.T) {
+// compareSelect compares this platform's transcript with testdata/golden.
+// ACLIO_SELECT_RECORD=dir writes it to dir/golden instead.
+func compareSelect(t *testing.T, golden string) {
 	t.Helper()
 	got := recordSelect(t)
-	if path := os.Getenv("ACLIO_SELECT_RECORD"); path != "" {
+	if dir := os.Getenv("ACLIO_SELECT_RECORD"); dir != "" {
+		path := filepath.Join(dir, golden)
 		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		t.Logf("wrote %s", path)
 		return
 	}
-	want, err := os.ReadFile(filepath.Join("testdata", "select_linux.golden"))
+	want, err := os.ReadFile(filepath.Join("testdata", golden))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got != string(want) {
-		t.Errorf("the native <select> transcript differs from Linux's (testdata/select_linux.golden); record it with ACLIO_SELECT_RECORD=path and diff:\n%s", got)
+		t.Errorf("the native <select> transcript differs from testdata/%s; record it with ACLIO_SELECT_RECORD=dir and diff:\n%s", golden, got)
 	}
 }
 
-// The ground truth for native <select> parity: the keys a closed and an open
-// native <select> gets, recorded on Linux (Chromium's own behaviour) into
-// testdata/select_linux.golden. On macOS the emulation (selectmenu.go) must
-// give the same transcript. ACLIO_SELECT_RECORD=path writes this platform's
-// transcript to path instead of comparing it with the golden file.
+// A native <select> with the emulation (selectmenu.go), on any platform:
+// testdata/select.golden. It behaves for the page as Chromium's own does on
+// Linux (TestSelectGoldensSamePage), and the readers hear the dropdown.
 func TestE2ENativeSelect(t *testing.T) {
 	e2e(t)
-	compareSelect(t)
+	compareSelect(t, "select.golden")
 }
 
-// The emulation, turned on wherever the test runs, gives Linux's transcript
-// too: on Linux, this checks it against Chromium's own behaviour.
-func TestE2ENativeSelectEmulated(t *testing.T) {
+// Chromium's own native <select> on Linux, without the emulation:
+// testdata/select_linux.golden, the ground truth for what the page gets.
+func TestE2ENativeSelectLinux(t *testing.T) {
 	e2e(t)
+	if runtime.GOOS != "linux" {
+		t.Skip("Chromium's own <select> behaves as recorded on Linux only")
+	}
 	was := emulateSelectMenus
-	emulateSelectMenus = true
+	emulateSelectMenus = false
 	t.Cleanup(func() { emulateSelectMenus = was })
-	compareSelect(t)
+	compareSelect(t, "select_linux.golden")
 }
 
 // otherSelectsPage has the elements the emulation leaves alone: list boxes
@@ -265,9 +269,6 @@ window.addEventListener('keydown', (e) => { if (e.defaultPrevented) log.push(e.t
 // Opts.NativeSelectMenus turns it off.
 func TestE2ESelectMenusLeaveOthersAlone(t *testing.T) {
 	e2e(t)
-	was := emulateSelectMenus
-	emulateSelectMenus = true
-	t.Cleanup(func() { emulateSelectMenus = was })
 	b, _ := open(t, engine.Chromium)
 	if !b.selectMenus {
 		t.Fatal("the emulation isn't installed")

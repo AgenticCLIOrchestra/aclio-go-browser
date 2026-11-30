@@ -63,9 +63,9 @@ type Options struct {
 	// NetworkLogAll makes the network log also record a one-line summary of
 	// every response, and the duration of every request.
 	NetworkLogAll bool
-	// NativeSelectMenus keeps macOS's own native <select> menus in Chromium,
-	// turning off what makes a native <select> behave on macOS as on Linux
-	// (see session.Opts.NativeSelectMenus).
+	// NativeSelectMenus keeps Chromium's own native <select> dropdowns,
+	// turning off what makes a native <select> behave as on Linux everywhere
+	// and its dropdown heard (see session.Opts.NativeSelectMenus).
 	NativeSelectMenus bool
 }
 
