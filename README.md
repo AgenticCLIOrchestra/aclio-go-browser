@@ -239,8 +239,11 @@ copy handlers run). It lasts across switches to focus mode and back, as NVDA's d
 VoiceOver is off), and every key reaches the page, browse mode's and NVDA's commands included, except NVDA+Shift+S and
 NVDA+Shift+Z, the one command NVDA allows in sleep mode. Either key (or `nvdaChangeMode`) wakes it: "Sleep mode off", the focused element is announced again in full (wherever keys moved focus
 while asleep), and NVDA is back in the mode it was in. `Preset.NVDAModes` limits the modes a preset may set (nil: all
-of them; it must include `Focus`); `preset.Check` refuses the others and the schema doesn't offer them. `Blind()` leaves
-out `Sleep`: it silences NVDA, which, with VoiceOver off, would leave a blind user with no speech at all.
+of them; it must include `Focus`); `preset.Check` refuses the others and the schema doesn't offer them. `Run` passes
+them to the session too (`session.SetNVDAModes`), so a key can't enter a mode the preset leaves out either: NVDA+Shift+S
+then does nothing. `Blind()` leaves out `Sleep`: it silences NVDA, which, with VoiceOver off, would leave a blind user
+with no speech at all. In key names, a capital letter after a modifier is just the key (`NVDA+S` is speech mode,
+`Control+C` is copy); Shift applies only when written, or to a capital letter on its own (`H`).
 `Default()`, `Full()` and `Motor()` hear no screen reader, so they don't get the action.
 
 **NVDA's speech mode.** How NVDA speaks isn't a mode: it applies in all of them, as NVDA's `speech.SpeechMode` does.

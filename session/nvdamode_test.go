@@ -350,6 +350,13 @@ func TestSleepMode(t *testing.T) {
 	if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, []string{"Sleep mode off"}) {
 		t.Errorf("waking: %q", got)
 	}
+	// NVDA+S, written with a capital as NVDA writes it, is speech mode, not
+	// sleep.
+	b.announcer.said = nil
+	if handled, _, _ := nvdaKey(b, "NVDA+S"); !handled || NVDAMode(b) != action.NVDAModeBrowse || NVDASpeechMode(b) != preset.NVDASpeechOnDemand {
+		t.Errorf("NVDA+S: handled %v, mode %q, speech %q", handled, NVDAMode(b), NVDASpeechMode(b))
+	}
+	b.nvda.speech = ""
 	// NVDA+Shift+Z, the laptop layout's key, toggles it too.
 	b.announcer.said = nil
 	if handled, _, _ := nvdaKey(b, "CapsLock+Shift+Z"); !handled || NVDAMode(b) != action.NVDAModeSleep {
@@ -367,5 +374,22 @@ func TestSleepMode(t *testing.T) {
 	}
 	if err := setNVDAMode(b, action.NVDAModeFocus); err != nil || NVDAMode(b) != action.NVDAModeFocus {
 		t.Errorf("nvdaChangeMode Focus: mode %q, err %v", NVDAMode(b), err)
+	}
+}
+
+// A preset that leaves out Sleep (Blind) can't reach it with the key either:
+// NVDA+Shift+S does nothing, says nothing and doesn't reach the page.
+func TestSleepKeyNotAllowed(t *testing.T) {
+	b := &Browser{}
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	SetNVDAModes(b, preset.AllowedNVDAModes(preset.Blind()))
+	for _, k := range []string{"NVDA+Shift+S", "NVDA+Shift+Z"} {
+		handled, result, _ := nvdaKey(b, k)
+		if !handled || NVDAMode(b) != action.NVDAModeFocus || result == nil || !strings.Contains(*result, "isn't available") {
+			t.Errorf("%s: handled %v, mode %q, result %v", k, handled, NVDAMode(b), result)
+		}
+	}
+	if len(b.announcer.said) != 0 {
+		t.Errorf("said %+v", b.announcer.said)
 	}
 }

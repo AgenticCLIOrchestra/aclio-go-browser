@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -46,6 +47,9 @@ type nvdaState struct {
 	speech      preset.NVDASpeechMode
 	speechCycle []preset.NVDASpeechMode
 	onDemand    bool
+	// modes are the modes the preset allows (nil: all, see SetNVDAModes):
+	// a key doesn't enter one it leaves out, as nvdaChangeMode can't.
+	modes []action.NVDAMode
 	// The reading cursor: a line of the virtual buffer and a character
 	// offset in it. anchor (the backendDOMNodeId of the line's first node)
 	// finds the line again in a rebuilt buffer; url resets it on another
@@ -123,6 +127,24 @@ func NVDAMode(b *Browser) action.NVDAMode {
 		return action.NVDAModeNativeSelection // browse mode, with native selection on
 	}
 	return modeOf(b.nvda)
+}
+
+// SetNVDAModes sets the NVDA modes a key may put b's simulated NVDA in (nil:
+// all of them), the ones the preset's nvdaChangeMode may set. Run sets the
+// preset's (preset.AllowedNVDAModes), so a Blind agent can't put NVDA to
+// sleep with NVDA+Shift+S either.
+func SetNVDAModes(b *Browser, modes []action.NVDAMode) {
+	st := nvdaOf(b)
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+	}
+	st.modes = slices.Clone(modes)
+}
+
+// modeAllowed reports whether a key may put NVDA in m.
+func modeAllowed(st *nvdaState, m action.NVDAMode) bool {
+	return st.modes == nil || slices.Contains(st.modes, m)
 }
 
 // appendSaid adds items, the announcements of one utterance, to what a has
@@ -601,6 +623,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return false, nil, nil
 	}
 	if isSleepKey(k) && mode != action.NVDAModeInputHelp {
+		if !modeAllowed(st, action.NVDAModeSleep) {
+			return handled("NVDA's sleep mode isn't available: nothing happened, and the key didn't reach the page.")
+		}
 		enterSleep(a, st)
 		return handled("NVDA went to sleep: it ignores the page and every key reaches the page, until NVDA+Shift+S (or NVDA+Shift+Z) wakes it.")
 	}
@@ -874,8 +899,13 @@ func parseKey(s string) key {
 	if k.base == " " {
 		k.base = "Space"
 	}
+	// A capital letter on its own ("H") is typed with Shift. After another
+	// modifier it is just the key's name, as NVDA and Playwright write them
+	// ("NVDA+S", "Control+C"): Shift is only there when it is written.
 	if r, _ := utf8.DecodeRuneInString(k.base); utf8.RuneCountInString(k.base) == 1 && unicode.IsUpper(r) {
-		k.shift = true
+		if !k.ctrl && !k.alt && !k.meta && !k.nvda {
+			k.shift = true
+		}
 		k.base = strings.ToLower(k.base)
 	}
 	return k
