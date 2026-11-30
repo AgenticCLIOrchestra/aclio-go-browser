@@ -590,8 +590,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		msg := fmt.Sprintf("NVDA passed this key straight through to the page; it is back in %q mode.", modeOf(st))
 		return false, &msg, nil
 	}
-	// Sleep mode: every key reaches the page, except NVDA+Shift+S, which
-	// wakes NVDA (and puts it to sleep from any other mode).
+	// Sleep mode: every key reaches the page, except NVDA+Shift+S (or
+	// NVDA+Shift+Z), which wakes NVDA (and puts it to sleep from any other
+	// mode).
 	if mode == action.NVDAModeSleep {
 		if isSleepKey(k) {
 			leaveSleep(a, st)
@@ -601,7 +602,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	if isSleepKey(k) && mode != action.NVDAModeInputHelp {
 		enterSleep(a, st)
-		return handled("NVDA went to sleep: it ignores the page and every key reaches the page, until NVDA+Shift+S wakes it.")
+		return handled("NVDA went to sleep: it ignores the page and every key reaches the page, until NVDA+Shift+S (or NVDA+Shift+Z) wakes it.")
 	}
 	// Input help: every key says what it would do instead of doing it.
 	if mode == action.NVDAModeInputHelp {

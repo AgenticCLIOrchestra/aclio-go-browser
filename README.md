@@ -234,10 +234,10 @@ native selection mode on (also NVDA+Shift+F10 in browse mode, as NVDA's `toggleN
 buffer supports): NVDA says "Native app selection mode enabled" / "disabled", mirrors its text selection (see Browse
 mode below) into the page's own selection, and lets Control+C reach the page, which copies the selection itself (its
 copy handlers run). It lasts across switches to focus mode and back, as NVDA's does; setting `Browse` turns it off.
-`Sleep` puts NVDA to sleep (also NVDA+Shift+S, as NVDA's `toggleCurrentAppSleepMode`): NVDA says "Sleep mode on" and
-then ignores the page entirely, saying nothing about it (and VoiceOver is off), and every key reaches the page, browse
-mode's and NVDA's commands included, except NVDA+Shift+S, the one command NVDA allows in sleep mode. NVDA+Shift+S (or
-`nvdaChangeMode`) wakes it: "Sleep mode off", the focused element is announced again in full (wherever keys moved focus
+`Sleep` puts NVDA to sleep (also NVDA+Shift+S, or the laptop layout's NVDA+Shift+Z, as NVDA's
+`toggleCurrentAppSleepMode`): NVDA says "Sleep mode on" and then ignores the page entirely, saying nothing about it (and
+VoiceOver is off), and every key reaches the page, browse mode's and NVDA's commands included, except NVDA+Shift+S and
+NVDA+Shift+Z, the one command NVDA allows in sleep mode. Either key (or `nvdaChangeMode`) wakes it: "Sleep mode off", the focused element is announced again in full (wherever keys moved focus
 while asleep), and NVDA is back in the mode it was in. `Preset.NVDAModes` limits the modes a preset may set (nil: all
 of them; it must include `Focus`); `preset.Check` refuses the others and the schema doesn't offer them. `Blind()` leaves
 out `Sleep`: it silences NVDA, which, with VoiceOver off, would leave a blind user with no speech at all.
