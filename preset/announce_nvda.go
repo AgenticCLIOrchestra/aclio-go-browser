@@ -231,11 +231,50 @@ func announceElementNVDAAs(e element, before *element, query bool) []string {
 	out = appendNonEmpty(out, value)
 	out = append(out, stateWordsNVDA(e, r, false)...)
 	out = appendNonEmpty(out, e.description, deref(e.state.KeyShortcuts))
+	out = appendNonEmpty(out, currentNVDA(e.state.Current))
+	out = append(out, detailsNVDA(e.state.Details)...)
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}
 	if r.kind == "HEADING" && e.state.Level != nil {
 		out = append(out, "level "+strconv.Itoa(*e.state.Level))
+	}
+	if e.state.Invalid != nil {
+		out = appendNonEmpty(out, deref(e.state.ErrorMessage))
+	}
+	// The placeholder only while the field is empty, after the rest
+	// (speech's _getPlaceholderSpeechIfTextEmpty).
+	if e.value == "" {
+		out = appendNonEmpty(out, deref(e.state.Placeholder))
+	}
+	return out
+}
+
+// currentNVDA is NVDA's word for an aria-current value (controlTypes'
+// IsCurrent): "current page", "current step", …, "current" for true, and ""
+// for none.
+func currentNVDA(c *string) string {
+	switch v := deref(c); v {
+	case "page", "step", "location", "date", "time":
+		return "current " + v
+	case "true":
+		return "current"
+	}
+	return ""
+}
+
+// detailsNVDA is NVDA's "has …" for each kind of aria-details target
+// (speech's hasDetails with Chrome's details-roles): "has comment", "has
+// foot note", and "has details" for any other, once each.
+func detailsNVDA(kinds []string) []string {
+	var out []string
+	for _, k := range []struct{ kind, word string }{{"comment", "has comment"}, {"doc-footnote", "has foot note"}, {"", "has details"}} {
+		for _, d := range kinds {
+			if d == k.kind || (k.kind == "" && d != "comment" && d != "doc-footnote") {
+				out = append(out, k.word)
+				break
+			}
+		}
 	}
 	return out
 }
@@ -266,6 +305,11 @@ func changedItemsNVDA(e, before element) []string {
 		if !slices.Contains(was, s) {
 			out = append(out, s)
 		}
+	}
+	// A changed aria-current is reported (ia2Web's IA2AttributeChange); none
+	// at all says nothing.
+	if deref(e.state.Current) != deref(before.state.Current) {
+		out = appendNonEmpty(out, currentNVDA(e.state.Current))
 	}
 	return out
 }
@@ -365,6 +409,23 @@ func stateWordsNVDA(e element, r nvdaRole, change bool) []string {
 	}
 	if st.Autocomplete != nil {
 		add(19, "has auto complete")
+	}
+	// A link's visited and same page states (NVDA drops both on other
+	// roles); a password field's protected and a multi-line field's multi
+	// line states.
+	if r.kind == "LINK" {
+		if st.Visited {
+			add(11, "visited")
+		}
+		if st.SamePage {
+			add(51, "same page")
+		}
+	}
+	if st.Protected {
+		add(14, "protected")
+	}
+	if st.Multiline {
+		add(20, "multi line")
 	}
 	slices.SortStableFunc(ss, func(a, b nvdaState) int { return a.order - b.order })
 	out := make([]string, len(ss))

@@ -1,0 +1,67 @@
+package preset
+
+import (
+	"reflect"
+	"testing"
+)
+
+// NVDA's field properties in focus speech, in its order: name, role, value,
+// states (visited 11, protected 14, multi line 20), description, current,
+// has details, position, level, the error message while invalid, and the
+// placeholder while empty.
+func TestAnnounceNVDAFieldProperties(t *testing.T) {
+	for _, c := range []struct {
+		fe   *FocusedElement
+		want []string
+	}{
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Visited: true, SamePage: true, Current: ptr("page")}},
+			[]string{"Home", "link", "visited", "same page", "current page"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Step 2"), AXState: AXState{Current: ptr("true")}}, []string{"Step 2", "button", "current"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("PIN"), AXState: AXState{Protected: true, Required: true}}, []string{"PIN", "edit", "protected", "required"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), AXState: AXState{Multiline: true}}, []string{"Notes", "edit", "multi line"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), AXState: AXState{Placeholder: ptr("name@example.com")}}, []string{"Email", "edit", "name@example.com"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), Value: ptr("a"), AXState: AXState{Placeholder: ptr("name@example.com")}}, []string{"Email", "edit", "a"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Code"), AXState: AXState{Invalid: ptr("true"), ErrorMessage: ptr("Too short")}}, []string{"Code", "edit", "invalid entry", "Too short"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Code"), AXState: AXState{ErrorMessage: ptr("Too short")}}, []string{"Code", "edit"}}, // valid: no message
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Save"), AXState: AXState{Details: []string{"", "comment", "doc-footnote", "comment"}}},
+			[]string{"Save", "button", "has comment", "has foot note", "has details"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Visit"), AXState: AXState{Visited: true}}, []string{"Visit", "button"}}, // links only
+	} {
+		if got := AnnounceNVDA(c.fe, nil); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("AnnounceNVDA(%s) = %q, want %q", *c.fe.Name, got, c.want)
+		}
+	}
+	// A change of aria-current is spoken; losing it says nothing.
+	tab := func(cur *string) *FocusedElement {
+		return &FocusedElement{Role: ptr("link"), Name: ptr("Two"), NodeID: 5, AXState: AXState{Current: cur}}
+	}
+	if got := AnnounceNVDA(tab(ptr("step")), tab(nil)); !reflect.DeepEqual(got, []string{"current step"}) {
+		t.Errorf("becoming current = %q", got)
+	}
+	if got := AnnounceNVDA(tab(nil), tab(ptr("step"))); len(got) != 0 {
+		t.Errorf("no longer current = %q", got)
+	}
+	// VoiceOver says none of them.
+	if got := Announce(&FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Visited: true, Current: ptr("page")}}, nil, ""); !reflect.DeepEqual(got, []string{"Home", "link"}) {
+		t.Errorf("VoiceOver = %q", got)
+	}
+}
+
+// In browse mode a link's states come before its role, and an empty
+// field's placeholder takes its value's place.
+func TestNVDABrowseEnterFieldProperties(t *testing.T) {
+	for _, c := range []struct {
+		f    BrowseField
+		want []string
+	}{
+		{BrowseField{Role: "link", Content: "Skip", AXState: AXState{SamePage: true, Visited: true}}, []string{"visited", "same page", "link", "Skip"}},
+		{BrowseField{Role: "textbox", Name: "Email", AXState: AXState{Placeholder: ptr("name@example.com")}}, []string{"Email", "edit", "name@example.com"}},
+		{BrowseField{Role: "textbox", Name: "Code", Value: "12", AXState: AXState{Invalid: ptr("true"), ErrorMessage: ptr("Too short")}},
+			[]string{"Code", "edit", "invalid entry", "12", "Too short"}},
+		{BrowseField{Role: "button", Content: "Save", AXState: AXState{Details: []string{"comment"}, Current: ptr("step")}}, []string{"button", "current step", "has comment", "Save"}},
+	} {
+		if got := NVDABrowseEnter(c.f, BrowseCaret); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("NVDABrowseEnter(%+v) = %q, want %q", c.f, got, c.want)
+		}
+	}
+}

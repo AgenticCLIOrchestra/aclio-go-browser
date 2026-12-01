@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.43.0] - 2026-12-01
+
+### Added
+- The simulated NVDA now speaks seven field properties it left out, in focus and browse mode, in NVDA's wording and order (from its `getPropertiesSpeech` / `getControlFieldSpeech`):
+  - **Visited links:** "visited", for a link to a page in the tab's navigation history ("Other link visited")
+  - **Same page links (browse mode only):** "same page", for a link into the page it is on, by NVDA's `isSamePageURL` rule: the same address but for the scheme and fragment ("visited same page link Home")
+  - **`aria-current`:** "current page", "current step", "current location", "current date", "current time" or "current". A change while focused is spoken too
+  - **`aria-details`:** "has comment", "has foot note" or "has details", by the target's kind, as Chrome's `details-roles` gives them
+  - **`aria-errormessage`:** the target's text, after "invalid entry", while the field is invalid
+  - **Placeholder:** read while the field is empty ("Email edit name@example.com"), in the value's place in browse mode, and silent once a value is typed. It isn't read twice when it is also the field's name
+  - **Protected and multi line:** "protected" for a password field, "multi line" for a `<textarea>` or other multi-line field
+- `preset.AXState` (and so `Focused`, `State.Focused` and `BrowseField`) has `current`, `placeholder`, `errorMessage`, `details`, `multiline`, `protected`, `visited` and `samePage`. `aria-current` moved there from `aria`
+- `TestE2EFieldProperties`, `TestAnnounceNVDAFieldProperties`, `TestNVDABrowseEnterFieldProperties`, `TestIsSamePage`
+
+### Changed
+- Browse mode reads an empty `<textarea>` where it is ("Notes edit multi line"). Before, it had no line and was skipped
+- The `/doc` test page's `#terms` link is now read as a "same page link", as NVDA reads it
+- `BrowseField.Multiline` is now `AXState.Multiline`
+
 ## [0.42.0] - 2026-12-01
 
 ### Added
@@ -457,6 +476,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.43.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.39.1...v0.40.0
