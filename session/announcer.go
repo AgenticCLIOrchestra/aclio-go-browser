@@ -64,7 +64,10 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // (except alerts) stay silent; a busy region is spoken once when it stops
 // being busy; replacing text with identical text (compared exactly) is
 // silent for VoiceOver, while NVDA, which reads every node inserted into a
-// live region, speaks it (an entry flagged nvdaOnly). A removed node can't be
+// live region, speaks it (an entry flagged nvdaOnly); a region outside the
+// active aria-modal dialog is silent for VoiceOver, since Chromium on macOS
+// prunes everything outside it, while NVDA on Windows still speaks it
+// (nvdaOnly too). A removed node can't be
 // styled, so stylesheet-hidden text removed from a region that lists
 // removals is spoken.
 //
@@ -170,6 +173,47 @@ const announcerJS = `(() => {
     const s = getComputedStyle(el);
     return s.display === 'none' || s.visibility === 'hidden';
   };
+  // VoiceOver: Chromium on macOS prunes its accessibility tree to the active
+  // aria-modal dialog (Blink's ariaModalPrunesAXTree, set on Mac and Android
+  // only), so a live region outside it is silent to VoiceOver. NVDA, on
+  // Windows, still hears it. As Blink's UpdateActiveAriaModalDialog: focus
+  // moving inside a modal dialog (role dialog or alertdialog with
+  // aria-modal="true", or a native modal <dialog>) makes it the active one;
+  // focus on the dialog itself keeps it only if it already was; focus moving
+  // anywhere else ends it, unless onto an element containing the dialog (the
+  // body when focus is lost), as does the dialog leaving the page, being
+  // hidden or no longer being modal.
+  let activeModal = null;
+  const parentOf = (x) => x.parentNode || x.host || null; // across shadow roots
+  const within = (n, root) => { for (let x = n; x; x = parentOf(x)) if (x === root) return true; return false; };
+  const isModal = (el) => el.nodeType === 1 && (
+    (el.tagName === 'DIALOG' && el.matches(':modal'))
+    || ((roleOf(el) === 'dialog' || roleOf(el) === 'alertdialog')
+      && (el.getAttribute('aria-modal') || '').trim().toLowerCase() === 'true'));
+  const modalNow = () => {
+    if (activeModal && (!activeModal.isConnected || !isModal(activeModal) || hidden(activeModal))) activeModal = null;
+    return activeModal;
+  };
+  const focusMoved = (f) => {
+    modalNow();
+    if (!f) return;
+    let m = null;
+    for (let x = f; x && !m; x = parentOf(x)) if (isModal(x)) m = x;
+    if (m) {
+      if (m !== f) activeModal = m;
+      else if (activeModal !== m) activeModal = null;
+    } else if (activeModal && !within(activeModal, f)) {
+      activeModal = null;
+    }
+  };
+  document.addEventListener('focusin', (e) => focusMoved(e.composedPath()[0]), true);
+  {
+    let f = document.activeElement;
+    while (f && f.shadowRoot && f.shadowRoot.activeElement) f = f.shadowRoot.activeElement;
+    if (f && f !== document.body) focusMoved(f);
+  }
+  // prunedForVoiceOver: n is outside the active aria-modal dialog.
+  const prunedForVoiceOver = (n) => { const m = modalNow(); return !!m && !within(n, m); };
   const SKIP = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT']);
   // textOf is n's rendered text as a screen reader reads it, hidden parts
   // left out. It is raw: norm collapses its whitespace for speaking, but
@@ -208,12 +252,14 @@ const announcerJS = `(() => {
     if (c >= 0xd800 && c <= 0xdbff) end--; // don't split a surrogate pair
     return s.slice(0, end) + '…';
   };
-  // nvdaOnly marks what NVDA speaks and VoiceOver doesn't: nodes replaced by
-  // nodes with identical text (NVDA reads every node inserted into a live
-  // region; VoiceOver skips a change whose text is identical).
-  const say = (politeness, raw, nvdaOnly = false) => {
+  // say speaks a change to the live region whose root is root. nvdaOnly marks
+  // what NVDA speaks and VoiceOver doesn't: nodes replaced by nodes with
+  // identical text (NVDA reads every node inserted into a live region;
+  // VoiceOver skips a change whose text is identical), and anything outside
+  // the active aria-modal dialog.
+  const say = (root, politeness, raw, nvdaOnly = false) => {
     const text = norm(raw);
-    if (text) push({ kind: 'live', politeness, text: cap(text), nvdaOnly });
+    if (text) push({ kind: 'live', politeness, text: cap(text), nvdaOnly: nvdaOnly || prunedForVoiceOver(root) });
   };
   // sayInserted speaks the alerts inserted (or revealed) with n: n itself
   // when it is an alert's root, else the alerts inside it. Other regions
@@ -224,7 +270,7 @@ const announcerJS = `(() => {
       : Array.from(n.querySelectorAll('[role~="alert" i]')).filter((el) => roleOf(el) === 'alert');
     for (const el of alerts) {
       const r = regionOf(el);
-      if (r && r.root === el && r.politeness !== 'off' && !hidden(el) && !busy(el)) say(r.politeness, textOf(el));
+      if (r && r.root === el && r.politeness !== 'off' && !hidden(el) && !busy(el)) say(el, r.politeness, textOf(el));
     }
   };
   const busyRegions = new Set(); // regions changed while busy, spoken when it ends
@@ -329,7 +375,7 @@ const announcerJS = `(() => {
         busyRegions.delete(root);
         spoken.add(root);
         const r = regionOf(root);
-        if (r && r.politeness !== 'off' && !hidden(root)) say(r.politeness, textOf(root));
+        if (r && r.politeness !== 'off' && !hidden(root)) say(root, r.politeness, textOf(root));
       }
     }
     const join = (a) => a.join(' ');
@@ -343,9 +389,9 @@ const announcerJS = `(() => {
       // apps that just reset the same text, narrow it here.
       const nvdaOnly = !u.textChanged && join(u.added) === join(u.removed);
       if (u.atomic) {
-        if (!hidden(u.atomic)) say(u.region.politeness, textOf(u.atomic), nvdaOnly);
+        if (!hidden(u.atomic)) say(u.region.root, u.region.politeness, textOf(u.atomic), nvdaOnly);
       } else {
-        say(u.region.politeness, join(u.pieces), nvdaOnly);
+        say(u.region.root, u.region.politeness, join(u.pieces), nvdaOnly);
       }
     }
   }).observe(document, {
@@ -468,7 +514,8 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 // and forgets it. Each item says whether VoiceOver, NVDA or both spoke it:
 // the two hear the same events, each in its own wording and order (see
 // preset.AnnounceAll), and only NVDA reads what a live region re-inserted
-// with identical text (preset.VoiceOverSaid / preset.NVDASaid give each feed).
+// with identical text, or a live region outside an open aria-modal dialog
+// that focus is in (preset.VoiceOverSaid / preset.NVDASaid give each feed).
 // It is empty when nothing was said, and nil when b isn't announcing.
 func TakeAnnouncements(b *Browser) []preset.Announcement {
 	if b == nil || b.announcer == nil {
