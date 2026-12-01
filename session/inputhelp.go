@@ -11,22 +11,6 @@ import (
 // is and what it would do, in the mode NVDA was in, instead of doing it, and
 // nothing reaches the page. NVDA+1 turns it off again.
 
-// Descriptions of the simulated NVDA commands, word for word from NVDA's
-// source (their script descriptions). The cursor movement commands (arrows,
-// Home / End, Page Up / Down, Control+Home / End) have none there, so input
-// help says only the key's name for them.
-const (
-	inputHelpToggleDoc      = "Turns input help on or off. When on, any input such as pressing a key on the keyboard will tell you what script is associated with that input, if any."
-	inputHelpPassThroughDoc = "Toggles between browse mode and focus mode. When in focus mode, keys will pass straight through to the application, allowing you to interact directly with a control. When in browse mode, you can navigate the document with the cursor, quick navigation keys, etc."
-	inputHelpPassNextKeyDoc = "The next key that is pressed will not be handled at all by NVDA, it will be passed directly through to Windows."
-	inputHelpSayAllDoc      = "Reads from the system caret up to the end of the text, moving the caret as it goes"
-	inputHelpActivateDoc    = "Activates the current object in the document"
-	// The selection keys and Control+C have none in NVDA's source.
-	inputHelpNativeSelectionDoc = "Toggles native selection mode on and off"
-	inputHelpSpeechModeDoc      = "Cycles between speech modes."
-	inputHelpSleepDoc           = "Toggles sleep mode on and off for the active application."
-)
-
 // enterInputHelp turns input help on, remembering the mode NVDA was in. NVDA
 // says "input help on. Press insert+1 again to turn it off." a is nil when b
 // doesn't announce.
@@ -73,34 +57,19 @@ func inputHelpKey(a *announcer, st *nvdaState, k key) string {
 	return "NVDA input help described this key instead of performing it: nothing happened, and it didn't reach the page."
 }
 
-// commandDoc is the description of the simulated NVDA command bound to k in
-// mode (the mode input help was turned on from), or "" when k has none: no
-// command, or a command NVDA's source gives no description.
+// commandDoc is the description of NVDA's command bound to k in mode (the
+// mode input help was turned on from), or "" when k has none: no command, or
+// a command NVDA's source gives no description. It covers NVDA's commands
+// whether or not the simulation performs them (nvdaGlobalCommandDocs).
 func commandDoc(k key, mode action.NVDAMode) string {
-	switch {
-	case k.nvda && k.base == "1":
-		return inputHelpToggleDoc
-	case k.nvda && k.base == "Space":
-		return inputHelpPassThroughDoc
-	case k.nvda && k.base == "F2":
-		return inputHelpPassNextKeyDoc
-	case k.nvda && !k.shift && !k.ctrl && !k.alt && strings.ToLower(k.base) == "s":
-		return inputHelpSpeechModeDoc
-	case isSleepKey(k):
-		return inputHelpSleepDoc
-	case k.nvda && k.base == "ArrowDown" && !k.ctrl && !k.alt:
-		return inputHelpSayAllDoc
-	case mode == action.NVDAModeBrowse && k.nvda && k.shift && k.base == "F10":
-		return inputHelpNativeSelectionDoc
-	case mode != action.NVDAModeBrowse || k.nvda || k.ctrl || k.alt || k.meta:
-		return ""
-	case k.base == "Enter" || k.base == "Space":
-		return inputHelpActivateDoc
+	browse := mode == action.NVDAModeBrowse
+	if isSleepKey(k) { // NVDA+Shift+Z too, which the simulation takes
+		return nvdaGlobalCommandDocs["NVDA+shift+s"]
 	}
-	if name := strings.ToLower(k.base); quickNavKeys[name].match != nil && k.isChar() {
+	if name := strings.ToLower(k.base); browse && k.isChar() && quickNavKeys[name].match != nil {
 		return quickNavDoc(name, !k.shift)
 	}
-	return ""
+	return commandDocOf(k, browse)
 }
 
 // keyLabels are NVDA's spoken names of keys (keyLabels.localizedKeyLabels),
@@ -111,6 +80,12 @@ var keyLabels = map[string]string{
 	"Escape": "escape", "Space": "space", "Tab": "tab", "Backspace": "backspace", "Delete": "delete",
 	"Insert": "insert", "CapsLock": "caps lock", "NumLock": "num lock", "ScrollLock": "scroll lock",
 	"PrintScreen": "print screen", "ContextMenu": "applications", "Pause": "break",
+	// The numpad with NumLock off, as NVDA's review keys assume.
+	"Numpad0": "numpad insert", "Numpad1": "numpad 1", "Numpad2": "numpad 2", "Numpad3": "numpad 3",
+	"Numpad4": "numpad 4", "Numpad5": "numpad 5", "Numpad6": "numpad 6", "Numpad7": "numpad 7",
+	"Numpad8": "numpad 8", "Numpad9": "numpad 9", "NumpadAdd": "numpad plus", "NumpadSubtract": "numpad minus",
+	"NumpadMultiply": "numpad multiply", "NumpadDivide": "numpad divide", "NumpadDecimal": "numpad delete",
+	"NumpadEnter": "numpad enter",
 }
 
 // keyDisplayName is k's name as NVDA's input help says it: the modifiers,

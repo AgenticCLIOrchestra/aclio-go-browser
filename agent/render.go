@@ -182,7 +182,9 @@ page), and NVDA is then back in the mode it was in.`, action.NVDAModeOneKeyPass)
 %q (or pressing NVDA+1) makes every key say what it would do instead of
 doing it: its name, the character it would type, and what the NVDA command
 bound to it does in the mode NVDA was in (e.g. "h", "moves to the next
-heading"; a key NVDA has no description for says only its name). Nothing
+heading"; a key NVDA has no description for says only its name). It
+describes every NVDA command, including some this simulation doesn't perform
+(the elements list, find, object navigation, NVDA's settings, ...). Nothing
 happens and no key reaches the page until you press NVDA+1 again (or set
 another mode), and NVDA is back in the mode it was in.`, action.NVDAModeInputHelp)
 	}

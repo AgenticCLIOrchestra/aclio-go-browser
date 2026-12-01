@@ -121,9 +121,17 @@ func TestInputHelp(t *testing.T) {
 		{"Control+Home", []string{"ctrl+home"}},
 		{"Tab", []string{"tab"}},
 		{"z", []string{"z"}},
-		{"NVDA+Space", []string{"insert+space", inputHelpPassThroughDoc}},
-		{"NVDA+F2", []string{"insert+f2", inputHelpPassNextKeyDoc}},
-		{"NVDA+ArrowDown", []string{"insert+down arrow", inputHelpSayAllDoc}},
+		{"NVDA+Space", []string{"insert+space", nvdaGlobalCommandDocs["NVDA+space"]}},
+		{"NVDA+F2", []string{"insert+f2", nvdaGlobalCommandDocs["NVDA+f2"]}},
+		{"NVDA+ArrowDown", []string{"insert+down arrow", nvdaGlobalCommandDocs["NVDA+downArrow"]}},
+		// NVDA's commands the simulation doesn't perform are described too.
+		{"NVDA+F7", []string{"insert+f7", "Lists various types of elements in this document"}},
+		{"NVDA+Control+f", []string{"insert+ctrl+f", "find a text string from the current cursor position"}},
+		{"<", []string{"<", "Moves to the start of the container element, such as a list or table"}},
+		{"NVDA+Tab", []string{"insert+tab", "Reports the object with focus. If pressed twice, spells the information. Pressing three times spells it using character descriptions."}},
+		{"Shift+Numpad7", []string{"shift+numpad 7", "Moves the review cursor to the top line of the current navigator object and speaks it"}},
+		{"NumpadAdd", []string{"numpad plus", "Reads from the review cursor up to the end of the current text, moving the review cursor as it goes"}},
+		{"NVDA+Shift+Z", []string{"insert+shift+z", nvdaGlobalCommandDocs["NVDA+shift+s"]}},
 	} {
 		b.announcer.said = nil
 		handled, result, err := nvdaKey(b, c.key)
@@ -151,10 +159,22 @@ func TestInputHelp(t *testing.T) {
 	if err := setNVDAMode(b, action.NVDAModeInputHelp); err != nil {
 		t.Fatal(err)
 	}
-	b.announcer.said = nil
-	nvdaKey(b, "h")
-	if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, []string{"h"}) {
-		t.Errorf("h from focus mode: NVDA said %q", got)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"h", []string{"h"}},
+		{"Enter", []string{"enter"}},
+		{"NVDA+F3", []string{"insert+f3"}},
+		// The elements list works in focus mode too, and global commands do.
+		{"NVDA+F7", []string{"insert+f7", "Lists various types of elements in this document"}},
+		{"Numpad8", []string{"numpad 8", nvdaGlobalCommandDocs["numpad8"]}},
+	} {
+		b.announcer.said = nil
+		nvdaKey(b, c.key)
+		if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s from focus mode: NVDA said %q, want %q", c.key, got, c.want)
+		}
 	}
 	// Setting another mode turns it off.
 	b.announcer.said = nil
