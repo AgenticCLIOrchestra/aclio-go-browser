@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.42.0] - 2026-12-01
+
+### Added
+- `session.ActionDelay` (default 150 ms): the pause `Perform` gives the page after each action that touches it, before the screen readers announce what happened and the next action runs. The pause also waits for at least two animation frames. Set it to 0 to send actions back to back, as before, or raise it for slow apps
+- `TestE2EActionDelay`: two Tabs round a modal trapped by floating-ui-style focus guards
+
+### Changed
+- `Perform` no longer sends actions back to back. Before, a second key could arrive before the page had reacted to the first, which a person never outpaces. For example, a focus guard that passes focus on in the next animation frame was skipped, and the second Tab left the modal. The readers also announced the state the page hadn't settled from yet. `wait` gets no extra pause, nor do the artifact actions and `nvdaChangeMode`, which don't touch the page. A turn now takes up to 150 ms longer per action
+
 ## [0.41.0] - 2026-12-01
 
 ### Added
@@ -448,6 +457,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.42.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.39.1...v0.40.0
 [0.39.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.39.0...v0.39.1
