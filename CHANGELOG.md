@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.52.2] - 2026-12-01
+
+### Added
+- The page records each batch of DOM changes (one MutationObserver delivery) that touches a live region, inserts or reveals an alert, or ends an `aria-busy`, as data with no screen reader's rules in it, for Go to apply the rules to next. It holds the change records, with nodes by ids that last as long as the document, and old text and attribute values. It also holds a copy of each affected region or alert as it is (tags, the attributes the rules read, editability, focusability, computed display and visibility, whether it's rendered or a modal dialog, text), the removed subtrees, the ancestors, and the focused element. Go decodes it (`liveBatch`) and doesn't use it yet. No change in behaviour
+- `TestE2ELiveBatch`, `TestDecodeLiveBatch`
+
 ## [0.52.1] - 2026-12-01
 
 ### Changed
@@ -620,6 +626,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.52.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.1...v0.52.2
 [0.52.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.0...v0.52.1
 [0.52.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.51.0...v0.52.0
 [0.51.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.50.0...v0.51.0

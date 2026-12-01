@@ -44,11 +44,14 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // announcerJS installs the page side. Its queue holds, in the order they
 // happen, {kind: "focus", el} entries, {kind: "live", politeness, text, who}
 // entries (who: 'v' VoiceOver, 'n' NVDA, 'b' both), {kind: "alert", el,
-// parts} entries (an alert NVDA reports) and {kind: "clip", text} entries
+// parts} entries (an alert NVDA reports), {kind: "batch", json} entries (a
+// delivery's DOM changes as data, liveBatch, queued before what the
+// delivery made the screen readers say) and {kind: "clip", text} entries
 // (text the page put on the clipboard, for NVDA+C); next() hands over a
 // focus entry's element (the document when focus was lost), a live entry's
 // text behind its who, an alert as 'a' and its parts' kinds (the elements
-// then from alertPart) and a clipboard entry's text behind 'c'.
+// then from alertPart), a batch's JSON behind 'd' and a clipboard entry's
+// text behind 'c'.
 //
 // Focus: it queues the focused element on every focusin, on input / change
 // events of the focused element, and on changes to the attributes of the
@@ -506,8 +509,111 @@ const announcerJS = `(() => {
     walk(alert);
     return out;
   };
+  // The batch: one delivery's changes as data, with no screen reader's rules
+  // in it, for Go (liveBatch). Kept are the records inside a live region
+  // (an element with aria-live or a live role, "off" included), those that
+  // insert or reveal an alert, and those that end an aria-busy. Recorded
+  // with them, each node by an id that stays the same while the document
+  // lives: the whole subtree of each such region, alert, and the regions in
+  // or around an element no longer busy; the subtrees the records removed
+  // (detached, so with no styles); the ancestors of all those, and of the
+  // focused element (attributes alone, "partial"); and the records' other
+  // nodes. Each element has its attributes that matter to the rules
+  // (BATCH_ATTRS), its tag, editability, focusability, and, while attached,
+  // its computed display and visibility, whether it is rendered
+  // (checkVisibility) and whether it is a modal dialog (:modal); each text
+  // node its data. Old text and attribute values are in the records.
+  const BATCH_ATTRS = ['role', 'aria-live', 'aria-atomic', 'aria-relevant', 'aria-busy', 'aria-hidden', 'hidden',
+    'aria-label', 'aria-description', 'aria-modal', 'alt', 'title'];
+  const BATCH_NODES = 5000; // nodes recorded in one batch, at most
+  const ids = new WeakMap();
+  let lastID = 0;
+  const idOf = (n) => {
+    if (!n) return 0;
+    let id = ids.get(n);
+    if (!id) { id = ++lastID; ids.set(n, id); }
+    return id;
+  };
+  const batchOf = (ms) => {
+    const roots = new Set();
+    const regionAt = (n) => { const r = regionOf(n); if (r) roots.add(r.root); return !!r; };
+    const alertsAt = (n) => { const a = n.isConnected ? alertsIn(n) : []; a.forEach((el) => roots.add(el)); return a.length > 0; };
+    const kept = ms.filter((m) => {
+      let keep = regionAt(m.target);
+      if (m.type === 'childList') m.addedNodes.forEach((n) => { if (alertsAt(n)) keep = true; });
+      if (m.type !== 'attributes') return keep;
+      const el = m.target;
+      if (m.attributeName === 'aria-busy') {
+        const ended = (m.oldValue || '').trim().toLowerCase() === 'true' && (el.getAttribute('aria-busy') || '').trim().toLowerCase() !== 'true';
+        if (!ended) return keep;
+        el.querySelectorAll('[aria-live], [role]').forEach((x) => { const r = regionOf(x); if (r && r.root === x) roots.add(x); });
+        return true;
+      }
+      if (m.attributeName === 'hidden' || m.attributeName === 'aria-hidden' || m.attributeName === 'role') {
+        if (alertsAt(el)) keep = true;
+      }
+      return keep;
+    });
+    if (!kept.length) return null;
+    const nodes = {};
+    let count = 0, truncated = false;
+    const record = (n, partial) => {
+      const id = idOf(n);
+      const had = nodes[id];
+      if (had && (partial || !had.partial)) return id;
+      if (!had && count >= BATCH_NODES) { truncated = true; return id; }
+      if (!had) count++;
+      const p = n.parentNode;
+      const x = { t: n.nodeType, parent: p && p.nodeType === 1 ? idOf(p) : 0, connected: n.isConnected };
+      if (n.nodeType === 3) x.data = n.data;
+      if (n.nodeType === 1) {
+        x.tag = n.tagName;
+        x.attrs = {};
+        for (const a of BATCH_ATTRS) if (n.hasAttribute(a)) x.attrs[a] = n.getAttribute(a);
+        x.editable = n.isContentEditable;
+        x.focusable = n.matches(FOCUSABLE) && !n.matches(':disabled');
+        if (n.isConnected) {
+          const s = getComputedStyle(n);
+          x.display = s.display;
+          x.visibility = s.visibility;
+          x.visible = n.checkVisibility ? n.checkVisibility({ visibilityProperty: true }) : s.display !== 'none' && s.visibility !== 'hidden';
+          try { x.modal = n.matches(':modal'); } catch (e) { x.modal = false; }
+        }
+      }
+      if (partial) x.partial = true;
+      else x.children = Array.from(n.childNodes, idOf);
+      nodes[id] = x;
+      return id;
+    };
+    const subtree = (n) => { record(n, false); n.childNodes.forEach(subtree); };
+    const ancestors = (n) => { for (let p = n && n.parentNode; p && p.nodeType === 1; p = p.parentNode) record(p, true); };
+    for (const root of roots) { subtree(root); ancestors(root); }
+    const records = kept.map((m) => {
+      m.removedNodes.forEach(subtree);
+      for (const n of [m.target, ...m.addedNodes, m.previousSibling, m.nextSibling]) {
+        if (n) { record(n, true); ancestors(n); }
+      }
+      const r = { type: m.type, target: idOf(m.target) };
+      if (m.type === 'childList') {
+        r.added = Array.from(m.addedNodes, idOf);
+        r.removed = Array.from(m.removedNodes, idOf);
+        r.prev = idOf(m.previousSibling);
+        r.next = idOf(m.nextSibling);
+      } else {
+        if (m.type === 'attributes') r.attr = m.attributeName;
+        r.old = m.oldValue;
+      }
+      return r;
+    });
+    const f = focused();
+    if (f) { record(f, true); ancestors(f); }
+    return JSON.stringify({ records, nodes, focus: idOf(f), truncated });
+  };
+
   const busyRegions = new Set(); // regions changed while busy, spoken when it ends
   const observeLive = () => new MutationObserver((ms) => {
+    const batch = batchOf(ms);
+    if (batch) push({ kind: 'batch', json: batch });
     const units = new Map(); // per region (or atomic element), in the order first changed
     const unitOf = (n, region) => {
       const atomic = atomicOf(n, region);
@@ -686,12 +792,14 @@ const announcerJS = `(() => {
     // A live entry comes out as its text behind one character: 'n' when
     // only NVDA speaks it, 'v' when only VoiceOver does, 'b' when both do; a
     // clipboard entry as its text behind 'c'; an alert NVDA reports as 'a'
-    // and its parts' kinds, the alert and its parts then given by alertPart.
+    // and its parts' kinds, the alert and its parts then given by alertPart;
+    // a batch as its JSON behind 'd'.
     next: () => {
       const e = q.shift();
       if (!e) return e;
       if (e.kind === 'clip') return 'c' + e.text;
       if (e.kind === 'live') return e.who + e.text;
+      if (e.kind === 'batch') return 'd' + e.json;
       if (e.kind === 'alert') {
         parts = [e.el, ...e.parts.map((p) => p[1])];
         return 'a' + e.parts.map((p) => p[0]).join('');
@@ -842,6 +950,10 @@ func processLocked(a *announcer) {
 				if a.nvda != nil {
 					a.nvda.clipboard = v[1:]
 				}
+				continue
+			}
+			if v != "" && v[0] == 'd' { // a batch of DOM changes, not used yet
+				_, _ = decodeLiveBatch(v[1:])
 				continue
 			}
 			if v != "" && v[0] == 'a' { // NVDA reports an alert
