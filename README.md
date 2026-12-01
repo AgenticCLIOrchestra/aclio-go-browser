@@ -331,8 +331,14 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
     spell checker's underlines aren't visible to the page, so they aren't reported.
   - **Background:** blends ancestors' backgrounds down to the white canvas.
   - **`<mark>`:** not a formatting attribute to NVDA but highlighted content (see browse mode).
-- **NVDA+D** (`reportDetailsSummary`) reads the text of the first `aria-details` target of the element at the cursor,
-  else of the focused element, or "No additional details".
+- **NVDA+D** (`reportDetailsSummary`) reads the summary of an `aria-details` target of the element at the cursor, else
+  of the focused element, or "No additional details".
+  - **Cycling:** the first target first. Pressed again with the same element there (whatever came between, as NVDA's
+    `_annotationNav` remembers it), the next one, and after the last the first again. Another element starts over.
+  - **The summary:** NVDA's (`summarizeInProcess`: nvdaHelper's `getTextFromIAccessible`), computed over Chromium's
+    accessibility tree. That's the target's text with each object in it replaced by that object's text, so an image is
+    read by its alt text and a field by its value. An object with no text of its own is read by its name and
+    description, and an `aria-live="off"` part is left out ("First chart note, total 42").
 - **NVDA+C** (`reportClipboardText`) reads the clipboard: what NVDA copied (Control+C in browse mode) or the page did
   last. That's a copy or cut, with the page's own `clipboardData` if a handler set it, else the selection; or
   `navigator.clipboard.writeText`. Otherwise it says "There is no text on the clipboard", or from 1024 characters on,

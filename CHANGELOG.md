@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.49.0] - 2026-12-01
+
+### Added
+- NVDA+D cycles through an element's `aria-details` targets, as NVDA's `_annotationNav` does. Pressed again with the same element at the cursor, it reports the next target, and after the last the first again, whatever came between. Another element starts over
+- `TestE2EDetailsCycling`
+
+### Changed
+- NVDA+D's summary of a target is now NVDA's (`summarizeInProcess`: nvdaHelper's `getTextFromIAccessible`), computed over Chromium's accessibility tree. It's the target's text, each object in it replaced by that object's text, so an image is read by its alt text and a field by its value. An object with no text of its own is read by its name and description, and an `aria-live="off"` part is left out (Chromium gives NVDA `live:off` for it). Before, it was the target's `innerText`
+- The targets are Chromium's details relation, in its order, rather than the `aria-details` IDs read from the page
+
 ## [0.48.0] - 2026-12-01
 
 ### Added
@@ -565,6 +575,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.49.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.48.0...v0.49.0
 [0.48.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.47.0...v0.48.0
 [0.47.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.45.1...v0.46.0

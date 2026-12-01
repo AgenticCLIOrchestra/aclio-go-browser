@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
 )
 
 // The simulated NVDA's report commands (globalCommands), in any mode NVDA
@@ -359,22 +360,147 @@ func platformFont(a *announcer, id string) string {
 // reportDetailsSummary speaks the summary of the details (aria-details) of
 // the element at the caret, else of the focused element (NVDA+D): the text of
 // its first target, or "No additional details".
+//
+// Pressed again with the same element at the caret (NVDA's _annotationNav,
+// whatever came between), it reports the next target, after the last the
+// first again. A target's summary is NVDA's (summarizeInProcess, its
+// getTextFromIAccessible over Chrome's tree, see summarizeAX).
 func reportDetailsSummary(a *announcer, browse bool) error {
-	var summary *string
-	if err := callOnCaret(a, browse, detailsJS, &summary); err != nil {
+	id, err := caretObject(a, browse)
+	if err != nil {
 		return err
 	}
-	if summary == nil && browse {
-		if err := callOnFocus(a, detailsJS, &summary); err != nil {
+	origin, targets := detailsOf(a, id)
+	if len(targets) == 0 && browse {
+		if id, err = focusObject(a); err != nil {
 			return err
 		}
+		origin, targets = detailsOf(a, id)
 	}
-	if summary == nil {
+	st := a.nvda
+	if len(targets) == 0 {
 		sayNVDA(a, "No additional details")
 		return nil
 	}
-	sayNVDA(a, *summary)
+	next := 0
+	if st.detailsOrigin == origin && st.detailsIndex >= 0 {
+		next = (st.detailsIndex + 1) % len(targets)
+	}
+	st.detailsOrigin, st.detailsIndex = origin, next
+	budget := 500
+	if summary := summarizeAX(a.cdp, targets[next], &budget); summary != "" {
+		sayNVDA(a, summary)
+	}
 	return nil
+}
+
+// detailsOf is the element at object id (a text node's parent) and its
+// aria-details targets, by backendDOMNodeId, in Chromium's order (its
+// details relation, which only names targets that exist).
+func detailsOf(a *announcer, id string) (int, []int) {
+	var el struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	if id == "" || cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId": id, "objectGroup": reportGroup,
+		"functionDeclaration": `function () { return this.nodeType === 1 ? this : this.parentElement; }`,
+	}, &el) != nil || el.Result.ObjectID == "" {
+		return 0, nil
+	}
+	var tree struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(a.cdp, "Accessibility.getPartialAXTree", map[string]any{"objectId": el.Result.ObjectID, "fetchRelatives": false}, &tree) != nil || len(tree.Nodes) == 0 {
+		return 0, nil
+	}
+	var ax axInfo
+	axRelations(tree.Nodes[0], &ax)
+	return tree.Nodes[0].BackendNodeID, ax.DetailsIDs
+}
+
+// summarizeAX is NVDA's text of the object with backendDOMNodeId id
+// (nvdaHelper's getTextFromIAccessible, recursing): its text, each object in
+// it replaced by that object's text and a space (an aria-live="off" one left
+// out), and an object with no text of its own by its name and description.
+// budget caps the nodes read.
+func summarizeAX(s playwright.CDPSession, id int, budget *int) string {
+	var b strings.Builder
+	summarizeInto(s, id, budget, &b)
+	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+// attributeOf is the (trimmed, lower-cased) value of attribute name on the
+// element with backendNodeId id, "" without it.
+func attributeOf(s playwright.CDPSession, id int, name string) string {
+	var desc struct {
+		Node struct {
+			Attributes []string `json:"attributes"`
+		} `json:"node"`
+	}
+	if id == 0 || cdpSend(s, "DOM.describeNode", map[string]any{"backendNodeId": id}, &desc) != nil {
+		return ""
+	}
+	for i := 0; i+1 < len(desc.Node.Attributes); i += 2 {
+		if desc.Node.Attributes[i] == name {
+			return strings.ToLower(strings.TrimSpace(desc.Node.Attributes[i+1]))
+		}
+	}
+	return ""
+}
+
+func summarizeInto(s playwright.CDPSession, id int, budget *int, b *strings.Builder) bool {
+	var self struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(s, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": id, "fetchRelatives": false}, &self) != nil || len(self.Nodes) == 0 {
+		return false
+	}
+	node := self.Nodes[0]
+	got := false
+	if v := axFromNode(node).Value; v != nil && strings.TrimSpace(*v) != "" && (axFromNode(node).State.Editable || len(node.ChildIDs) == 0) {
+		b.WriteString(*v) // a field's text is its value
+		got = true
+	} else {
+		for _, c := range axChildren(s, id, budget) {
+			internal := ""
+			if c.Role != nil && c.Role.Type == "internalRole" {
+				internal = c.Role.Value
+			}
+			switch internal {
+			case "StaticText", "LineBreak", "ListMarker":
+				if c.Name != nil {
+					b.WriteString(c.Name.Value)
+					got = got || strings.TrimSpace(c.Name.Value) != ""
+				}
+				continue
+			case "InlineTextBox":
+				continue
+			}
+			// Chromium gives NVDA live:off for an aria-live="off" element
+			// (Blink's LiveRegionStatus), which CDP leaves out: read it off
+			// the element.
+			if attributeOf(s, c.BackendNodeID, "aria-live") == "off" {
+				continue
+			}
+			got = summarizeInto(s, c.BackendNodeID, budget, b) || got
+		}
+	}
+	b.WriteString(" ")
+	if !got {
+		// appendNameDescription: its name and description.
+		ax := axFromNode(node)
+		if ax.Name != nil && strings.TrimSpace(*ax.Name) != "" {
+			b.WriteString(*ax.Name + " ")
+			got = true
+		}
+		if ax.Description != nil && strings.TrimSpace(*ax.Description) != "" {
+			b.WriteString(*ax.Description)
+			got = true
+		}
+	}
+	return got
 }
 
 // reportClipboardText speaks the text on the clipboard (NVDA+C): what NVDA or
@@ -569,18 +695,6 @@ const (
   if (typeof link.href === 'string') return link.href;
   if (link.href && typeof link.href.baseVal === 'string') return new URL(link.href.baseVal, document.baseURI).href;
   return '';
-}`
-
-	// detailsJS is the summary of the first target of this element's
-	// aria-details (its text), or null when it has none.
-	detailsJS = `function () {
-  const el = this.nodeType === 1 ? this : this.parentElement;
-  if (!el) return null;
-  for (const id of (el.getAttribute('aria-details') || '').split(/\s+/).filter(Boolean)) {
-    const target = document.getElementById(id);
-    if (target) return (target.innerText || target.textContent || '').replace(/\s+/g, ' ').trim();
-  }
-  return null;
 }`
 
 	// formatJS is the formatting of the text this is in, as Chromium gives
