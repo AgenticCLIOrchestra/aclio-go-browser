@@ -13,6 +13,12 @@ import (
 type liveBatch struct {
 	Records []liveRecord     `json:"records"`
 	Nodes   map[int]liveNode `json:"nodes"` // by id, the same for a node while its document lives
+	// Added are the ids of every node the delivery added, its records kept
+	// or not (a change inside one is part of the addition).
+	Added []int `json:"added"`
+	// VO is what VoiceOver says for the delivery, by the page's rules, in
+	// order.
+	VO []liveSpoken `json:"vo"`
 	// Focus is the focused element's id, 0 for none (the body or nothing).
 	Focus int `json:"focus"`
 	// Truncated says nodes were left out, past the page's limit for a batch.
