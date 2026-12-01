@@ -129,8 +129,9 @@ func TestAXState(t *testing.T) {
 		{"name":"editable","value":{"type":"token","value":"plaintext"}}]}`), &n); err != nil {
 		t.Fatal(err)
 	}
-	if got := axState(n); !reflect.DeepEqual(got, preset.AXState{}) {
-		t.Errorf("axState = %+v, want zero", got)
+	// Only editable is kept (NVDA echoes typing in editable fields).
+	if got := axState(n); !reflect.DeepEqual(got, preset.AXState{Editable: true}) {
+		t.Errorf("axState = %+v, want only editable", got)
 	}
 }
 

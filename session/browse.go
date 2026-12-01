@@ -876,7 +876,7 @@ func typeThroughNVDA(b *Browser, text string) (*string, error) {
 	kept := 0
 	for i, r := range text {
 		if !nvdaTakesKeys(b) {
-			return keptResult(kept), b.active.Keyboard().Type(text[i:])
+			return keptResult(kept), typeInField(b, text[i:])
 		}
 		ch := string(r)
 		if r == '\n' {
@@ -888,7 +888,7 @@ func typeThroughNVDA(b *Browser, text string) (*string, error) {
 		}
 		if handled {
 			kept++
-		} else if err := b.active.Keyboard().Type(string(r)); err != nil {
+		} else if err := typeInField(b, string(r)); err != nil {
 			return nil, err
 		}
 		processAnnouncements(b.announcer)
@@ -1042,7 +1042,7 @@ func charName(text []rune, off int) string {
 	if unicode.IsSpace(text[off]) {
 		return "space"
 	}
-	return symbolName(string(text[off]))
+	return spellName(string(text[off]))
 }
 
 // quickNavKey is one quick navigation command: what it looks for, and the

@@ -96,10 +96,60 @@ func TestAnnounceNVDASameElement(t *testing.T) {
 	if got := AnnounceNVDA(ticked, ticked); len(got) != 0 {
 		t.Errorf("unchanged = %q, want nothing", got)
 	}
+	// An edit field's value change is silent (its typed characters are
+	// echoed instead, see session); a slider's is spoken.
 	typed := &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 4, Value: ptr("a@b")}
 	empty := &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 4}
-	if got, want := AnnounceNVDA(typed, empty), []string{"a@b"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("typed = %q, want %q", got, want)
+	if got := AnnounceNVDA(typed, empty); len(got) != 0 {
+		t.Errorf("typed = %q, want nothing", got)
+	}
+	combo := func(v string) *FocusedElement {
+		return &FocusedElement{Role: ptr("combobox"), Name: ptr("City"), NodeID: 6, Value: ptr(v), AXState: AXState{Editable: true}}
+	}
+	if got := AnnounceNVDA(combo("Pa"), combo("P")); len(got) != 0 {
+		t.Errorf("editable combo box = %q, want nothing", got)
+	}
+	slider := func(v string) *FocusedElement {
+		return &FocusedElement{Role: ptr("slider"), Name: ptr("Vol"), NodeID: 5, Value: ptr(v)}
+	}
+	if got, want := AnnounceNVDA(slider("40"), slider("30")), []string{"40"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("slider = %q, want %q", got, want)
+	}
+	if !NVDAEditable(typed) || NVDAEditable(&FocusedElement{Role: ptr("textbox"), AXState: AXState{ReadOnly: true}}) || NVDAEditable(slider("1")) || !NVDAEditable(combo("")) {
+		t.Error("NVDAEditable: edit fields and editable elements, not read-only ones")
+	}
+}
+
+// Groups around an active descendant (inside the focused element) are
+// announced as NVDA enters them, and context descriptions after the name
+// and role.
+func TestAnnounceNVDADescendantContext(t *testing.T) {
+	opt := func(id int, name, group string) *ActiveDescendant {
+		ad := &ActiveDescendant{Role: ptr("option"), Name: ptr(name), NodeID: id}
+		if group != "" {
+			ad.Context = []ContextItem{{Role: "group", Name: group}}
+		}
+		return ad
+	}
+	lb := func(ad *ActiveDescendant) *FocusedElement {
+		return &FocusedElement{Role: ptr("listbox"), Name: ptr("Food"), NodeID: 10, ActiveDescendant: ad}
+	}
+	if got, want := AnnounceNVDA(lb(opt(11, "Apple", "Fruit")), nil), []string{"Food", "list", "Fruit", "grouping", "Apple", "not selected"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("entering = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(lb(opt(12, "Pear", "Fruit")), lb(opt(11, "Apple", "Fruit"))), []string{"Pear", "not selected"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("same group = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(lb(opt(13, "Leek", "Vegetables")), lb(opt(12, "Pear", "Fruit"))), []string{"Vegetables", "grouping", "Leek", "not selected"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("next group = %q, want %q", got, want)
+	}
+	// VoiceOver is unchanged: the same with or without the groups.
+	if with, without := Announce(lb(opt(13, "Leek", "Vegetables")), lb(opt(12, "Pear", "Fruit")), ""), Announce(lb(opt(13, "Leek", "")), lb(opt(12, "Pear", "")), ""); !reflect.DeepEqual(with, without) {
+		t.Errorf("VoiceOver with groups %q, without %q", with, without)
+	}
+	dlg := &FocusedElement{Role: ptr("button"), Name: ptr("OK"), Context: []ContextItem{{Role: "alertdialog", Name: "Delete?", Description: "This can't be undone."}}}
+	if got, want := AnnounceNVDA(dlg, nil), []string{"Delete?", "dialog", "This can't be undone.", "OK", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("dialog = %q, want %q", got, want)
 	}
 }
 

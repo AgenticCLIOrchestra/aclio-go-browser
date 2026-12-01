@@ -632,3 +632,18 @@ func symbolName(t string) string {
 	}
 	return t
 }
+
+// spellName is how NVDA spells a single character (speakSpelling): its
+// symbol name from NVDA's symbols ("comma", "star", "bullet"), the character
+// itself otherwise.
+func spellName(t string) string {
+	if name, ok := nvdaSymbols[t]; ok {
+		return name
+	}
+	if r := []rune(t); len(r) == 1 {
+		if name := brailleSymbol(r[0]); name != "" {
+			return name
+		}
+	}
+	return t
+}

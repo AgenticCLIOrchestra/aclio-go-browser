@@ -210,6 +210,7 @@ type AXState struct {
 	ErrorMessage    *string  `json:"errorMessage,omitempty"`    // the text of the aria-errormessage target, while invalid
 	Details         []string `json:"details,omitempty"`         // each aria-details target's kind: "comment", "doc-footnote" or "" (other)
 	Multiline       bool     `json:"multiline,omitempty"`       // a multi-line text field (a <textarea>, …)
+	Editable        bool     `json:"editable,omitempty"`        // takes typed text (a text field, a contenteditable, an editable combo box)
 	Protected       bool     `json:"protected,omitempty"`       // a password field
 	Visited         bool     `json:"visited,omitempty"`         // a link to a page this tab has been to
 	SamePage        bool     `json:"samePage,omitempty"`        // a link into the page it is on (NVDA's browse mode only)
@@ -222,6 +223,10 @@ type AXState struct {
 type ContextItem struct {
 	Role string `json:"role"`
 	Name string `json:"name,omitempty"`
+	// Description is what NVDA reads after the name and role as focus enters
+	// it: its accessible description, or for a dialog NVDA reads the text
+	// of (a native <dialog>, an alertdialog), that text.
+	Description string `json:"description,omitempty"`
 }
 
 // ActiveDescendant is the item a focused composite widget designates via
@@ -243,4 +248,8 @@ type ActiveDescendant struct {
 	AXState
 	Aria    map[string]string `json:"aria,omitempty"`
 	Missing bool              `json:"missing,omitempty"`
+	// Context is its ancestors inside the focused element, outermost first,
+	// as FocusedElement.Context (e.g. a named group of options in a list
+	// box).
+	Context []ContextItem `json:"context,omitempty"`
 }

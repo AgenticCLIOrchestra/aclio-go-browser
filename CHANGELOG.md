@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.45.0] - 2026-12-01
+
+### Added
+- In an editable field in focus mode, the simulated NVDA now speaks for the keys, as NVDA's `editableText` scripts and `speakTypedCharacters` do with its defaults. The field's text and caret are read before and after each key, so what is spoken is what the browser did. VoiceOver is unaffected. Now:
+  - **Typing:** each typed character is spoken ("a", "space", "comma"), and "star" in a password field. Typed-word echo is off, as NVDA's default is
+  - **Moving the caret:** the arrows and Home / End speak the character at the caret ("blank" past the end), Control+ArrowLeft / ArrowRight the word, and ArrowUp / ArrowDown, Page Up / Page Down and Control+Home / End the line
+  - **Deleting:** Backspace speaks the character it deleted and Delete the character now at the caret. Control+Backspace and Control+Delete speak words
+  - **Selecting:** Shift with those keys, and Control+A, speak the selection change ("b selected")
+- NVDA announces the groups around a list box's (or other widget's) active descendant as it enters them ("Vegetables grouping Leek"): `ActiveDescendant.Context`
+- NVDA reads a dialog's text as focus enters it, for a native `<dialog>` and `role="alertdialog"` ("Delete file? dialog This can't be undone."). A `role="dialog"` stays without it, as NVDA's Chrome support drops it for ARIA dialogs. The text is the dialog's static text, labels, links and read-only fields, not its headings or controls
+- `ContextItem.Description`: an entered ancestor's accessible description (or dialog text), which NVDA speaks after its name and role
+- `AXState.Editable`, from Chromium's tree, and `preset.NVDAEditable`
+- NVDA spells single characters by its English symbol names (its `symbols.dic`: "comma", "dot", "star", "bang", braille patterns by their dots). This covers typing, moving by character and the review cursor's characters
+- `TestE2EFocusModeEditing`, `TestEditKindOf`, `TestCaretUnits`, `TestAnnounceNVDADescendantContext`
+
+### Changed
+- NVDA no longer speaks an editable field's value as it changes, as NVDA's `EditableTextWithAutoSelectDetection` ignores those changes. Its typed characters are spoken instead. Other values, such as a slider's, are spoken as before
+
 ## [0.44.0] - 2026-12-01
 
 ### Added
@@ -494,6 +512,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.45.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.44.0...v0.45.0
 [0.44.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.41.0...v0.42.0
