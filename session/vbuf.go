@@ -41,6 +41,11 @@ type vbufSeg struct {
 
 type vbufLine struct {
 	segs []vbufSeg
+	// wraps is set when the line was cut at the maximum line length, so the
+	// next line goes on with the same paragraph: NVDA's browse mode
+	// paragraph is a line without that limit (virtualBuffers'
+	// _getParagraphOffsets).
+	wraps bool
 }
 
 // vbufMaxLineLength is NVDA's default maximum line length in browse mode
@@ -305,8 +310,18 @@ type vbufWalker struct {
 func (w *vbufWalker) flush() {
 	if len(w.cur.segs) > 0 {
 		w.b.lines = append(w.b.lines, w.cur)
+	} else if n := len(w.b.lines); n > 0 && !w.cur.wraps {
+		// A block ending right after a wrap ends the paragraph there.
+		w.b.lines[n-1].wraps = false
 	}
 	w.cur, w.n = vbufLine{}, 0
+}
+
+// wrap ends the current line at the maximum line length: the next line goes
+// on with its paragraph.
+func (w *vbufWalker) wrap() {
+	w.cur.wraps = true
+	w.flush()
 }
 
 func (w *vbufWalker) add(s vbufSeg) {
@@ -314,7 +329,7 @@ func (w *vbufWalker) add(s vbufSeg) {
 		w.cur.segs = append(w.cur.segs, s)
 		w.n += utf8.RuneCountInString(s.text) + 1
 		if w.n > vbufMaxLineLength {
-			w.flush()
+			w.wrap()
 		}
 		return
 	}
@@ -329,7 +344,7 @@ func (w *vbufWalker) add(s vbufSeg) {
 			if runLen > 0 {
 				w.cur.segs = append(w.cur.segs, vbufSeg{node: s.node, text: strings.Join(run, " ")})
 			}
-			w.flush()
+			w.wrap()
 			run, runLen = nil, 0
 		}
 		run = append(run, word)

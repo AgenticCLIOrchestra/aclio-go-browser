@@ -315,12 +315,16 @@ cycles between `talk` and `on-demand` only: `off` and `beeps` leave a blind user
   as "bullet". A field's name isn't repeated when its label was just read on the same line.
 - **Selecting and copying** (NVDA's cursorManager and `speech.speakSelectionChange`): Shift+ArrowRight / Shift+ArrowLeft
   select by character, Shift+Control+ArrowRight / ArrowLeft by word, Shift+ArrowDown / Shift+ArrowUp by line,
-  Shift+PageDown / Shift+PageUp by 25 lines, Shift+Home / Shift+End to the line's start / end, Shift+Control+Home /
+  Shift+Control+ArrowDown / Shift+Control+ArrowUp by paragraph (NVDA's browse mode paragraph: a line without the
+  100-character wrapping, so a long paragraph is selected whole), Shift+PageDown / Shift+PageUp by 25 lines,
+  Shift+Home / Shift+End to the line's start / end, Shift+Control+Home /
   Shift+Control+End to the top / bottom, and Control+A everything. NVDA says what became selected ("ead selected") or
   unselected ("ad unselected"), spelling a single character ("space selected"). Moving the cursor without Shift drops
   the selection ("Read unselected", after reading where it moved). Control+C copies the selection to the clipboard
   ("Copied to clipboard: …", the number of characters past 1024, "No selection" or "Unable to copy"), so pasting in a
-  field later pastes it; in native selection mode the selection is the page's and Control+C reaches it instead.
+  field later pastes it; in native selection mode the selection is the page's and Control+C reaches it instead. The
+  page's selection covers exactly the text NVDA selected, even where the DOM's whitespace differs from what is read
+  (runs of spaces and line breaks collapsed, whitespace at a line's start dropped).
 - **Keys kept from the page:** every key above, Enter and Space (which activate what the cursor is on: a link or button
   is clicked; a field or a widget NVDA can't operate in browse mode, a combo box say, is focused and NVDA switches to
   focus mode, even when it already had focus, as NVDA's `_activatePosition` does), and any other character key, as NVDA traps keys with no command. So `type` in
@@ -334,7 +338,8 @@ cycles between `talk` and `on-demand` only: `off` and `beeps` leave a blind user
   feed as `(sound: focus mode)` / `(sound: browse mode)`. In browse mode a focus change reads the focused element
   content first and moves the reading cursor to it.
 
-It doesn't yet read table cell coordinates and headers, reach into iframes, select by paragraph, or speak the page on
+It doesn't yet read table cell coordinates and headers, reach into iframes, move by paragraph (Control+ArrowDown /
+ArrowUp reach the page), or speak the page on
 load (NVDA's say all on page load); NVDA's elements list (NVDA+F7) and the quick navigation keys for frames, embedded
 objects, annotations, errors, visited / unvisited links, paragraphs and links blocks aren't simulated (letters with no
 simulated command are kept from the page, as unbound keys are).

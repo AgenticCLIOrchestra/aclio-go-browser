@@ -112,4 +112,12 @@ func TestVbufLines(t *testing.T) {
 	if items, _ := speakSegs(buf, buf.lines[2].segs, stack, preset.BrowseCaret); len(items) == 0 || items[0] != "out of list" {
 		t.Errorf("line 3 = %q, want out of list first", items)
 	}
+	// Only the wrapped line goes on with its paragraph on the next line.
+	var wraps []bool
+	for _, l := range buf.lines {
+		wraps = append(wraps, l.wraps)
+	}
+	if want := []bool{false, false, true, false}; !reflect.DeepEqual(wraps, want) {
+		t.Errorf("wraps = %v, want %v", wraps, want)
+	}
 }

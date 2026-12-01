@@ -92,6 +92,13 @@ lb.addEventListener('keydown', (e) => {
 <p id="out"></p>
 </main>
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`,
+		"/spaces": `<!doctype html><title>Spaces</title>
+<p>
+    Hello     big
+    world
+</p>
+<p>Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega.</p>
+<p>End.</p>`,
 		"/frame": `<!doctype html><title>Frame</title><button id="go">Go</button>
 <iframe srcdoc="<div role=status id=s></div>"></iframe>`,
 		"/alert": `<!doctype html><title>Alert</title><button id="go" onclick="

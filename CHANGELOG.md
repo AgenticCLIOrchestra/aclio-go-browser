@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.40.0] - 2026-12-01
+
+### Added
+- NVDA's browse mode now selects by paragraph with Shift+Control+ArrowDown / Shift+Control+ArrowUp, in browse and native selection mode, as NVDA's `selectParagraph_forward` / `selectParagraph_back` do. A paragraph is NVDA's browse mode paragraph: a line without the 100-character wrapping (virtualBuffers' `_getParagraphOffsets`), so a long paragraph is selected whole where Shift+ArrowDown selects one wrapped line. NVDA says "… selected" / "… unselected", and native selection mode mirrors it into the page
+- `TestE2ESelectionWhitespaceAndParagraphs` and its `/spaces` test page, plus a wrapped-line check in `TestVbufLines`
+
+### Fixed
+- In native selection mode, the page's selection now covers exactly the text NVDA selected. Before, its ends could drift by a few characters where the DOM's whitespace differs from the accessibility text (runs of spaces and line breaks collapsed, whitespace at a line's start dropped). Selecting "big" in `<p>\n    Hello     big …</p>` selected "ell" in the page. Each end is now mapped onto the DOM's text
+
 ## [0.39.1] - 2026-12-01
 
 ### Fixed
@@ -424,6 +433,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.40.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.39.1...v0.40.0
 [0.39.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.39.0...v0.39.1
 [0.39.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.37.0...v0.38.0
