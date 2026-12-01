@@ -118,19 +118,20 @@ document.body.append(a)">Submit</button>`,
 	return srv
 }
 
-// liveEntry is a queue entry as the page-side rules produce it.
+// liveEntry is a queue entry as the page-side rules produce it. An alert NVDA
+// reports (kind "alert") carries the alert's text.
 type liveEntry struct {
 	Kind       string `json:"kind"`
 	Politeness string `json:"politeness,omitempty"`
 	Text       string `json:"text,omitempty"`
-	nvdaOnly   bool
+	who        string // 'v', 'n' or 'b'
 }
 
 // TestE2ELiveRegionRules checks the page-side rules on their own: the page
 // script is installed without StartAnnouncing, so nothing drains its queue,
 // and each case's queue entries are read straight from it. want is the
-// VoiceOver feed (the entries not flagged NVDA-only); the NVDA feed (every
-// entry) is the same, except for the cases in nvdaDiffers.
+// VoiceOver feed (the entries not NVDA's alone); the NVDA feed (the entries
+// not VoiceOver's alone) is the same, except for the cases in nvdaDiffers.
 func TestE2ELiveRegionRules(t *testing.T) {
 	e2e(t)
 	srv := liveServer(t)
@@ -270,6 +271,22 @@ func TestE2ELiveRegionRules(t *testing.T) {
 			`x.focus(); y.textContent = 'hint'`, []liveEntry{{Kind: "focus"}, live("polite", "hint")}},
 		{"capped", `<div aria-live="polite" id="x"></div>`, `x.textContent = 'a'.repeat(5000)`,
 			[]liveEntry{live("polite", strings.Repeat("a", 1024)+"…")}},
+
+		// Where NVDA's rules differ (see nvdaDiffers).
+		{"aria-atomic=false inside an atomic region", `<div role="status">Page <span aria-atomic="false" id="x">2</span> of 5</div>`,
+			`x.textContent = '3'`, []liveEntry{live("polite", "3")}},
+		{"atomic element inside a region", `<div aria-live="polite"><div aria-atomic="true">Page <b id="x">2</b> of 5</div></div>`,
+			`x.textContent = '3'`, []liveEntry{live("polite", "Page 3 of 5")}},
+		{"text appended to text", `<div aria-live="polite" id="x">Hello</div>`, `x.append(' world')`,
+			[]liveEntry{live("polite", "world")}},
+		{"additions only, text added", `<div aria-live="polite" aria-relevant="additions" id="x"></div>`,
+			`x.textContent = 'New'`, []liveEntry{live("polite", "New")}},
+		{"aria-label changed", `<div aria-live="polite"><button id="x" aria-label="Play">▶</button></div>`,
+			`x.setAttribute('aria-label', 'Pause')`, nil},
+		{"editable region", `<div aria-live="polite" contenteditable id="x"></div>`, `x.textContent = 'typed'`,
+			[]liveEntry{live("polite", "typed")}},
+		{"alert with a button", `<div id="x"></div>`,
+			`x.innerHTML = '<div role="alert"><p>Saved</p><button>Undo</button></div>'`, []liveEntry{live("assertive", "Saved Undo")}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -282,19 +299,21 @@ func TestE2ELiveRegionRules(t *testing.T) {
   q.length = 0;
   await (new Function('tick', 'return (async () => {' + change + '})()'))(tick);
   await tick(); await tick();
-  return q.map((e) => e.kind === 'live' ? e : { kind: e.kind });
+  return q.map((e) => e.kind === 'live' ? e : e.kind === 'alert' ? { kind: 'alert', text: e.text, who: 'n' } : { kind: e.kind, who: 'b' });
 }`, []string{c.setup, withIDs(c.setup, c.change)})
 			if err != nil {
 				t.Fatal(err)
 			}
-			all := toEntries(got)
 			var vo, nvda []liveEntry
-			for _, e := range all {
-				if !e.nvdaOnly {
+			for _, e := range toEntries(got) {
+				who := e.who
+				e.who = ""
+				if who != "n" {
 					vo = append(vo, e)
 				}
-				e.nvdaOnly = false
-				nvda = append(nvda, e)
+				if who != "v" {
+					nvda = append(nvda, e)
+				}
 			}
 			if !reflect.DeepEqual(vo, c.want) {
 				t.Errorf("VoiceOver entries = %+v, want %+v", vo, c.want)
@@ -311,16 +330,51 @@ func TestE2ELiveRegionRules(t *testing.T) {
 }
 
 // nvdaDiffers is the NVDA feed for the rules cases where it differs from
-// VoiceOver's: nodes replaced by nodes with identical text, which NVDA reads.
+// VoiceOver's, by NVDA's live region support over Chromium's IA2 text events
+// (see announcerJS):
+//   - an element replaced by one with identical text is new to NVDA (text
+//     set to what it was isn't);
+//   - removals are never spoken, but text left in a run something was
+//     removed from is, as Chromium reports the whole run inserted, and text
+//     added to a run speaks the whole run;
+//   - only the region root's aria-busy silences it, and busy ending says
+//     nothing;
+//   - the aria-atomic element is the changed object or, when the root is
+//     atomic, its nearest atomic ancestor, whatever aria-atomic="false" is
+//     in between;
+//   - "additions" alone speaks the elements added, not text, and an
+//     aria-label change in a region is spoken;
+//   - an editable object's changes aren't;
+//   - an alert inserted is reported as an object (Go words it), not read as
+//     a live region.
 var nvdaDiffers = map[string][]liveEntry{
-	"identical text node replaced":             {liveAs("polite", "Saved")},
-	"identical re-render with CSS-hidden text": {liveAs("polite", "Saved")},
-	"log message remounted":                    {liveAs("polite", "Hello")},
-	"log message remounted in 3 tasks":         {liveAs("polite", "Hello"), liveAs("polite", "Hello"), liveAs("polite", "Hello")},
-	"two messages remounted in one commit":     {liveAs("polite", "Q A")},
-	"remounted inside an atomic element":       {liveAs("polite", "Page 2 of 5")},
-	"remount and a real change":                {liveAs("polite", "Q"), liveAs("polite", "A")},
+	"log message remounted":                                      {liveAs("polite", "Hello")},
+	"log message remounted in 3 tasks":                           {liveAs("polite", "Hello"), liveAs("polite", "Hello"), liveAs("polite", "Hello")},
+	"two messages remounted in one commit":                       {liveAs("polite", "Q A")},
+	"remounted inside an atomic element":                         {liveAs("polite", "Page 2 of 5")},
+	"remount and a real change":                                  {liveAs("polite", "Q"), liveAs("polite", "A")},
+	"identical re-render with CSS-hidden text":                   {liveAs("polite", "Saved")},
+	"removals when relevant":                                     nil,
+	"all":                                                        nil,
+	"known limit: CSS-hidden removal when removals are relevant": nil,
+	"removal from an atomic region isn't relevant by default":    {liveAs("polite", "Page 3")},
+	"busy ancestor is silent":                                    {liveAs("polite", "loading")},
+	"busy ends: spoken once":                                     nil,
+	"aria-atomic=false inside an atomic region":                  {liveAs("polite", "Page 3 of 5")},
+	"atomic element inside a region":                             {liveAs("polite", "3")},
+	"text appended to text":                                      {liveAs("polite", "Hello world")},
+	"additions only, text added":                                 nil,
+	"aria-label changed":                                         {liveAs("polite", "Pause")},
+	"editable region":                                            nil,
+	"alert inserted filled is spoken":                            {alertAs("Error: required")},
+	"alert inside an inserted wrapper":                           {alertAs("Failed")},
+	"alert revealed":                                             {alertAs("Shown")},
+	"role becomes alert":                                         {alertAs("Now an alert")},
+	"alert in a fallback role list":                              {alertAs("Failed")},
+	"alert with a button":                                        {alertAs("Saved Undo")},
 }
+
+func alertAs(text string) liveEntry { return liveEntry{Kind: "alert", Text: text} }
 
 func liveAs(politeness, text string) liveEntry {
 	return liveEntry{Kind: "live", Politeness: politeness, Text: text}
@@ -347,7 +401,7 @@ func toEntries(v any) []liveEntry {
 		e.Kind, _ = m["kind"].(string)
 		e.Politeness, _ = m["politeness"].(string)
 		e.Text, _ = m["text"].(string)
-		e.nvdaOnly, _ = m["nvdaOnly"].(bool)
+		e.who, _ = m["who"].(string)
 		out = append(out, e)
 	}
 	return out
@@ -566,6 +620,37 @@ func TestE2ELiveRegionNVDA(t *testing.T) {
 	if want := []string{"Q A", "Ask", "button", "Q A", "New", "Q A New"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("NVDA said %q, want %q", nvda, want)
 	}
+}
+
+// NVDA's live region rules, as heard: an inserted alert reported as an object
+// (its text as its description, then its focusable parts), and a region's
+// changes as NVDA's support for Chromium's text events reads them.
+func TestE2ELiveRegionNVDARules(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	expect := func(label, code string, wantVO, wantNVDA []string) {
+		t.Helper()
+		do(t, b, js(code))
+		vo, nvda := heardBoth(t, b, "", 700*time.Millisecond)
+		if !reflect.DeepEqual(vo, wantVO) && !(len(vo) == 0 && len(wantVO) == 0) {
+			t.Errorf("%s: VoiceOver %q, want %q", label, vo, wantVO)
+		}
+		if !reflect.DeepEqual(nvda, wantNVDA) && !(len(nvda) == 0 && len(wantNVDA) == 0) {
+			t.Errorf("%s: NVDA %q, want %q", label, nvda, wantNVDA)
+		}
+	}
+	expect("alert", `document.body.insertAdjacentHTML('beforeend', '<div role="alert">Error: name is required</div>')`,
+		[]string{"Error: name is required"}, []string{"alert", "Error: name is required"})
+	expect("named alert with a button", `document.body.insertAdjacentHTML('beforeend', '<div role="alert" aria-label="Upload"><p>Saved</p><button>Undo</button></div>')`,
+		[]string{"Saved Undo"}, []string{"Upload", "alert", "Saved", "Undo", "button"})
+	expect("alert with a heading alone", `document.body.insertAdjacentHTML('beforeend', '<div role="alert"><h2>Failed</h2></div>')`,
+		[]string{"Failed"}, []string{"alert", "Failed", "heading", "level 2"})
+	expect("region set up", `document.body.insertAdjacentHTML('beforeend', '<div aria-live="polite" id="r">Hello</div>')`, nil, nil)
+	expect("text appended", `document.getElementById('r').append(' world')`, []string{"world"}, []string{"Hello world"})
+	// One text node for two with the same text: no change to NVDA.
+	expect("same text, one node", `document.getElementById('r').textContent = 'Hello world'`, []string{"Hello world"}, nil)
+	expect("same text again", `document.getElementById('r').textContent = 'Hello world'`, nil, nil)
+	expect("removed", `document.getElementById('r').replaceChildren()`, nil, nil)
 }
 
 // In a real multi-select listbox, NVDA says "not selected" for an unselected

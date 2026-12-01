@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.52.0] - 2026-12-01
+
+### Added
+- NVDA reports an inserted or revealed `alert` (or an element given the role) as its alert event does (IAccessible's `event_alert` on Chromium's `EVENT_SYSTEM_ALERT`). It speaks the alert as an object: its name, "alert", and its text as its description (NVDA's dialog text, which Chrome's alerts keep). Then it speaks its focusable parts ("Undo", "button"), or, for an alert with no text of its own, its headings, lists and list items too. It's spoken even under `aria-busy` or `aria-live="off"`, and not when focus is in it. Before, NVDA read the alert's text as a live region
+- NVDA speaks a changed `aria-label` or `aria-description` in a live region whose `aria-relevant` covers text (`EVENT_OBJECT_NAMECHANGE`, `DESCRIPTIONCHANGE`)
+- `TestE2ELiveRegionNVDARules`, and `TestE2ELiveRegionRules` cases for each rule where the two readers differ
+
+### Changed
+- NVDA's live regions follow NVDA's own rules (nvdaHelper's `ia2LiveRegions` over Chromium's IA2 text events, `ComputeHypertextRemovedAndInserted`), no longer VoiceOver's plus remounts:
+  - Removals are never spoken, whatever `aria-relevant` says. Text left in or added to a run of text is spoken as the whole run, as Chromium reports it inserted ("Hello world" when " world" is appended to "Hello")
+  - "text" in `aria-relevant` speaks text inserted and "additions" elements inserted, so "additions" alone ignores bare text. The region root's value applies
+  - The atomic element is the changed element when it's atomic itself, or, when the region root is atomic, its nearest atomic ancestor, ignoring `aria-atomic="false"` in between. An atomic element inside a region that isn't atomic doesn't apply
+  - Only the region root's `aria-busy` silences a change, and a region that stops being busy isn't spoken
+  - A change to an editable element (`contenteditable`) isn't spoken
+- Repeats, verified against Chromium: NVDA re-reads an element replaced by one with identical text (a new object to Chromium), but not text set to what it already reads, even as a new text node. Before, both were spoken
+- Live queue entries say which reader speaks them (`who`: VoiceOver, NVDA or both), replacing the `nvdaOnly` flag
+
 ## [0.51.0] - 2026-12-01
 
 ### Added
@@ -598,6 +615,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.52.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.51.0...v0.52.0
 [0.51.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.50.0...v0.51.0
 [0.50.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.49.0...v0.50.0
 [0.49.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.48.0...v0.49.0
