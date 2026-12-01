@@ -19,9 +19,12 @@ type liveBatch struct {
 	// Doc names the document the batch is from: node ids are its own, and
 	// start again in another.
 	Doc string `json:"doc"`
-	// Modal is the active aria-modal dialog's id, 0 for none: focus moved
-	// into it, and it is still modal and shown (announcerJS's modalNow).
-	Modal int `json:"modal"`
+	// Dialogs are the facts on the dialogs focus has moved into, to tell
+	// whether the active modal dialog still is (livemodal.go).
+	Dialogs []liveDialog `json:"dialogs"`
+	// Modal is the active aria-modal dialog's id when the batch happened, 0
+	// for none: not the page's, but Go's tracking of it (livemodal.go).
+	Modal int `json:"-"`
 	// Focus is the focused element's id, 0 for none (the body or nothing).
 	Focus int `json:"focus"`
 	// Truncated says nodes were left out, past the page's limit for a batch.

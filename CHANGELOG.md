@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.52.7] - 2026-12-01
+
+### Changed
+- The active `aria-modal` dialog, which VoiceOver's live regions are confined to, is tracked in Go (`livemodal.go`), per document, by Blink's rules, instead of in the page. On every `focusin`, the page records where focus moved and the nearest modal dialog around it. It also records the facts on each dialog focus has moved into: still modal, hidden or gone, and inside the newly focused element. Each batch carries those facts too. The page no longer keeps any state for a screen reader. No change in behaviour
+
+### Added
+- `TestE2EAriaModalRules`: focus inside a dialog, on the dialog itself, on its container and elsewhere; `aria-modal` taken away; a dialog removed; a native `<dialog>` shown modal, then closed; a dialog in a shadow root, then hidden
+- `TestLiveModalAfterFocus`
+
 ## [0.52.6] - 2026-12-01
 
 ### Changed
@@ -664,6 +673,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.52.7]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.6...v0.52.7
 [0.52.6]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.5...v0.52.6
 [0.52.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.4...v0.52.5
 [0.52.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.3...v0.52.4
