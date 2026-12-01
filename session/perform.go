@@ -123,6 +123,9 @@ func perform(b *Browser, a action.Action) (*string, error) {
 	page := b.active
 	mouse := page.Mouse()
 	keyboard := page.Keyboard()
+	if _, ok := a.Data.(action.Press); !ok {
+		resetRepeats(b) // a repeated press is the same key with nothing else between
+	}
 
 	switch d := a.Data.(type) {
 	case action.Click:

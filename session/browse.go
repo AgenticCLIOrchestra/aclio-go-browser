@@ -45,8 +45,10 @@ type nvdaState struct {
 	reviewStale bool
 	mark        *reviewMark
 	// lastKey is the gestureID of the key NVDA was given last: the same key
-	// again is a repeated press (getLastScriptRepeatCount).
+	// again is a repeated press, and repeats counts them
+	// (getLastScriptRepeatCount: 0 for the first press, 1 for the second, …).
 	lastKey string
+	repeats int
 	// layout is NVDA's keyboard layout ("" means desktop, see laptop.go).
 	layout preset.NVDAKeyboardLayout
 	// sel is browse mode's text selection, nil when nothing is selected;
@@ -631,9 +633,16 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	processLocked(a)
 	st := a.nvda
 	pressed := parseKey(key)
-	// The same key as just before is a repeated press (NVDA+F10 twice).
-	repeat := gestureID(pressed) == st.lastKey
+	// The same key as just before, with no other key between, is a repeated
+	// press (NVDA+F10 twice, NVDA+T three times): an agent's presses never
+	// come within NVDA's half second, so the gap isn't counted.
+	if gestureID(pressed) == st.lastKey {
+		st.repeats++
+	} else {
+		st.repeats = 0
+	}
 	st.lastKey = gestureID(pressed)
+	repeats := st.repeats
 	// In the laptop layout a laptop key is read as its desktop key, and a
 	// desktop-only key does nothing (see laptop.go).
 	k, unbound := layoutKey(st.layout, pressed)
@@ -690,7 +699,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	// The review cursor and object navigation, in every mode (see review.go).
 	if cmd := reviewCommandOf(k); cmd != reviewNone {
-		result, err := reviewKey(a, st, cmd, repeat)
+		result, err := reviewKey(a, st, cmd, repeats)
 		if err != nil {
 			return true, nil, err
 		}
@@ -706,7 +715,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	// The report commands (see report.go), in browse and focus mode alike.
 	if cmd := reportCommandOf(k); cmd != reportNone {
-		result, err := report(a, cmd, mode == action.NVDAModeBrowse)
+		result, err := report(a, cmd, mode == action.NVDAModeBrowse, repeats)
 		if err != nil {
 			return true, nil, err
 		}

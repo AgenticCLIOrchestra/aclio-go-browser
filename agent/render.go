@@ -153,7 +153,9 @@ says it, NVDA+NumpadSubtract moves it back to focus, NVDA+Shift+NumpadSubtract
 moves focus to it, and NVDA+NumpadEnter activates what is at the review
 cursor. NVDA+F9 marks the start of text to copy, NVDA+F10 selects from there to
 the review cursor and, pressed again right after, copies it; NVDA+Shift+F
-reports the formatting at the review cursor.`
+reports the formatting at the review cursor. Pressed again right away,
+Numpad8 and Numpad5 spell the line or word (a third time with character
+descriptions), and Numpad2 gives the character's description, then its value.`
 
 // nvdaLaptopGuide tells an agent whose preset uses NVDA's laptop keyboard
 // layout where the keys above are.
@@ -188,7 +190,11 @@ text ("… selected" or "No selection"), NVDA+Tab the focused element ("Report
 document" when nothing is), NVDA+T the window title, NVDA+K the destination of
 the link at the cursor ("Not a link."), NVDA+F the formatting (font, size,
 colors, bold, …), NVDA+D the details (aria-details) of the element at the
-cursor ("No additional details"), and NVDA+C the text on the clipboard.`
+cursor ("No additional details"), and NVDA+C the text on the clipboard. Press
+one again right away (no other action between) and NVDA+ArrowUp, NVDA+Shift+ArrowUp,
+NVDA+Tab, NVDA+T and NVDA+C spell it, character by character ("D", "o",
+"space"); a third time with character descriptions ("Delta", "Oscar"), except
+NVDA+T, which then copies the title.`
 
 // nvdaModeGuide explains the nvdaChangeMode action and the modes p allows,
 // for a preset that allows it.

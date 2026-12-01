@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"sync"
 	"unicode"
 	"unicode/utf8"
@@ -202,12 +203,13 @@ func reviewCommandOf(k key) reviewCommand {
 }
 
 // reviewKey performs review command cmd and returns the result to report.
-// repeat is set when the same key was pressed just before (NVDA+F10's second
-// press copies).
-func reviewKey(a *announcer, st *nvdaState, cmd reviewCommand, repeat bool) (string, error) {
+// repeats counts the presses of the same key just before (NVDA+F10's second
+// press copies; the current line, word and character are spelled on the
+// second and third).
+func reviewKey(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (string, error) {
 	var result string
 	var err error
-	run := func() { result, err = reviewRun(a, st, cmd, repeat) }
+	run := func() { result, err = reviewRun(a, st, cmd, repeats) }
 	switch cmd {
 	case reviewCurrentLine, reviewCurrentWord, reviewCurrentCharacter, reviewSayAll, navCurrent, reviewFormatting:
 		// Commands that report something: spoken in on-demand speech mode too.
@@ -218,7 +220,7 @@ func reviewKey(a *announcer, st *nvdaState, cmd reviewCommand, repeat bool) (str
 	return result, err
 }
 
-func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeat bool) (string, error) {
+func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (string, error) {
 	const moved = "NVDA's review cursor read this: focus, the page and the browse mode cursor didn't move."
 	const navMoved = "NVDA's navigator object moved: focus, the page and the browse mode cursor didn't move."
 	full, err := vbufFor(a)
@@ -241,7 +243,7 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeat bool) (str
 	case reviewActivate:
 		return activateReview(a, st, full)
 	case reviewMarkStart, reviewMoveToMark, reviewCopy:
-		return reviewCopyCommand(a, st, full, cmd, repeat)
+		return reviewCopyCommand(a, st, full, cmd, repeats > 0)
 	case reviewFormatting:
 		var f *preset.TextFormat
 		if err := callOnNode(a, full, reviewNodeAt(a, st, full), formatJS, &f); err != nil {
@@ -272,7 +274,11 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeat bool) (str
 				speakLine(a, buf, st.line-1)
 			}
 		case reviewCurrentLine:
-			speakLine(a, buf, st.line)
+			if repeats > 0 { // spelled, with character descriptions from the third press
+				saySpelling(a, string(text), repeats > 1)
+			} else {
+				speakLine(a, buf, st.line)
+			}
 		case reviewNextLine:
 			if st.line == last {
 				sayNVDA(a, "Bottom")
@@ -292,7 +298,16 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeat bool) (str
 			}
 			sayNVDA(a, charName(text, st.offset))
 		case reviewCurrentCharacter:
-			sayNVDA(a, charName(text, st.offset))
+			switch {
+			case repeats == 0 || st.offset >= len(text):
+				sayNVDA(a, charName(text, st.offset))
+			case repeats == 1: // its character description
+				saySpelling(a, string(text[st.offset]), true)
+			default: // its value: "97," then the hexadecimal spelled ("0", "x", "6", "1")
+				c := text[st.offset]
+				sayNVDA(a, strconv.Itoa(int(c))+",")
+				saySpelling(a, "0x"+strconv.FormatInt(int64(c), 16), false)
+			}
 		case reviewNextCharacter:
 			if st.offset+1 >= len(text) {
 				sayNVDA(a, "Right")
@@ -307,7 +322,11 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeat bool) (str
 			st.offset = max(0, len(text)-1)
 			sayNVDA(a, charName(text, st.offset))
 		case reviewCurrentWord:
-			sayNVDA(a, wordAt(text, wordStartAt(text, st.offset)))
+			if word := wordAt(text, wordStartAt(text, st.offset)); repeats > 0 {
+				saySpelling(a, word, repeats > 1)
+			} else {
+				sayNVDA(a, word)
+			}
 		case reviewPreviousWord, reviewNextWord:
 			reviewWord(a, buf, cmd == reviewNextWord)
 		case reviewPreviousPage, reviewNextPage:

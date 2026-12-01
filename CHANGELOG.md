@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.47.0] - 2026-12-01
+
+### Added
+- Pressing NVDA's commands twice or three times, as NVDA's `getLastScriptRepeatCount`: the same key again, with no other action between, is a repeated press. Now:
+  - **Second press:** NVDA+Up arrow, NVDA+Shift+Up arrow (a selection under 512 characters), NVDA+Tab (the focused element's name), NVDA+T, NVDA+C and the review cursor's current line and word spell what they report. Each character is its own utterance, by NVDA's symbol names ("D", "o", "c", "space", "dash")
+  - **Third press:** the same with NVDA's English character descriptions ("Whiskey", "Echo", "Lima"; letters only, other characters by name)
+  - **Review cursor's character (Numpad2):** its description on the second press, its value on the third ("87,", then "0", "x", "5", "7")
+  - **NVDA+T:** the third press copies the title ("Copied to clipboard: …")
+  - **NVDA+Shift+Up arrow:** the fourth press shows the selection in a window, saying nothing (the action's result says so)
+- The agent prompt explains the repeated presses
+- `TestE2ERepeatedPresses`, `TestSpellItems`
+
+### Changed
+- An action other than a key press between two presses of the same key makes the second a first press again (NVDA+F10's copy included)
+
 ## [0.46.0] - 2026-12-01
 
 ### Changed
@@ -537,6 +552,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.47.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.45.1...v0.46.0
 [0.45.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.45.0...v0.45.1
 [0.45.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.44.0...v0.45.0
