@@ -70,19 +70,30 @@ func reportCommandOf(k key) reportCommand {
 const reportGroup = "aclio-report"
 
 // report runs cmd, in browse mode or not, and returns what to report back.
-func report(a *announcer, cmd reportCommand, browse bool) (string, error) {
+//
+// repeats counts the presses of the same key just before: pressed a second
+// time, NVDA+ArrowUp, NVDA+Shift+ArrowUp, NVDA+Tab, NVDA+T and NVDA+C spell
+// what they report, and a third time with character descriptions (NVDA+T
+// copies the title instead, NVDA+Shift+ArrowUp shows the selection in a
+// window).
+func report(a *announcer, cmd reportCommand, browse bool, repeats int) (string, error) {
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
 	var err error
+	result := "NVDA reported this; nothing changed, and the key didn't reach the page."
 	onDemand(a.nvda, func() {
 		switch cmd {
 		case reportLine:
-			err = reportCurrentLine(a, browse)
+			err = reportCurrentLine(a, browse, repeats)
 		case reportSelection:
-			err = reportCurrentSelection(a, browse)
+			var shown bool
+			shown, err = reportCurrentSelection(a, browse, repeats)
+			if shown {
+				result = "NVDA showed the selection in a window of its own (a browseable message), saying nothing; the key didn't reach the page."
+			}
 		case reportFocus:
-			err = reportCurrentFocus(a)
+			err = reportCurrentFocus(a, repeats)
 		case reportTitle:
-			err = reportTitleBar(a)
+			err = reportTitleBar(a, repeats)
 		case reportLink:
 			err = reportLinkDestination(a, browse)
 		case reportFormatting:
@@ -90,21 +101,22 @@ func report(a *announcer, cmd reportCommand, browse bool) (string, error) {
 		case reportDetails:
 			err = reportDetailsSummary(a, browse)
 		case reportClipboard:
-			reportClipboardText(a)
+			reportClipboardText(a, repeats)
 		}
 	})
 	if err != nil {
 		return "", err
 	}
-	return "NVDA reported this; nothing changed, and the key didn't reach the page.", nil
+	return result, nil
 }
 
 // reportCurrentLine speaks the line at the caret (NVDA+Up arrow): in browse
 // mode the browse mode cursor's line, as moving to it would read it (fields
 // and containers included); otherwise the focused element's line: the line of
 // a text field the caret is on, or the start of the element's text. An empty
-// line is "blank". The cursor doesn't move.
-func reportCurrentLine(a *announcer, browse bool) error {
+// line is "blank". The cursor doesn't move. Pressed again it spells the line,
+// a third time with character descriptions (spellTextInfo).
+func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 	st := a.nvda
 	if browse {
 		buf, err := vbufFor(a)
@@ -116,6 +128,10 @@ func reportCurrentLine(a *announcer, browse bool) error {
 			return nil
 		}
 		l := min(max(st.line, 0), len(buf.lines)-1)
+		if repeats > 0 {
+			saySpelling(a, lineText(buf.lines[l]), repeats > 1)
+			return nil
+		}
 		items, stack := speakSegs(buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret)
 		if len(items) == 0 {
 			items = []string{"blank"}
@@ -128,6 +144,10 @@ func reportCurrentLine(a *announcer, browse bool) error {
 	if err := callOnFocus(a, focusLineJS, &line); err != nil {
 		return err
 	}
+	if repeats > 0 {
+		saySpelling(a, line, repeats > 1)
+		return nil
+	}
 	if strings.TrimSpace(line) == "" {
 		line = "blank"
 	}
@@ -137,14 +157,17 @@ func reportCurrentLine(a *announcer, browse bool) error {
 
 // reportCurrentSelection speaks the selection (NVDA+Shift+Up arrow): browse
 // mode's, or otherwise the focused text field's or the page's, "… selected"
-// (the number of characters from 512 on), or "No selection".
-func reportCurrentSelection(a *announcer, browse bool) error {
+// (the number of characters from 512 on), or "No selection". Pressed again
+// it spells a short selection, a third time with character descriptions,
+// and a fourth time shows it in a window (shown is then set: NVDA says
+// nothing).
+func reportCurrentSelection(a *announcer, browse bool, repeats int) (shown bool, err error) {
 	var text []rune
 	if browse {
 		if sel := a.nvda.sel; sel != nil {
 			buf, err := vbufFor(a)
 			if err != nil {
-				return err
+				return false, err
 			}
 			all, _ := flatText(buf)
 			s, e := selectionBounds(*sel)
@@ -153,16 +176,21 @@ func reportCurrentSelection(a *announcer, browse bool) error {
 	} else {
 		var s string
 		if err := callOnFocus(a, focusSelectionJS, &s); err != nil {
-			return err
+			return false, err
 		}
 		text = []rune(s)
 	}
-	if len(text) == 0 {
+	switch {
+	case len(text) == 0:
 		sayNVDA(a, "No selection")
-		return nil
+	case repeats == 3:
+		return true, nil
+	case repeats > 0 && len(text) < 512:
+		saySpelling(a, string(text), repeats > 1)
+	default:
+		sayNVDA(a, selectedMessage(text))
 	}
-	sayNVDA(a, selectedMessage(text))
-	return nil
+	return false, nil
 }
 
 // selectedMessage is NVDA's "… selected" for text (speech's
@@ -177,27 +205,48 @@ func selectedMessage(text []rune) string {
 
 // reportCurrentFocus speaks the focused element (NVDA+Tab) alone, its role
 // always (preset.NVDAReportFocus); with nothing focused, the document.
-func reportCurrentFocus(a *announcer) error {
+// Pressed again it spells the element's name, a third time with character
+// descriptions.
+func reportCurrentFocus(a *announcer, repeats int) error {
+	name, query := "", []string(nil)
 	if a.last != nil {
-		sayNVDA(a, preset.NVDAReportFocus(a.last)...)
+		if a.last.Name != nil {
+			name = *a.last.Name
+		}
+		query = preset.NVDAReportFocus(a.last)
+	} else {
+		var title string
+		if err := evalValue(a, `document.title`, &title); err != nil {
+			return err
+		}
+		name = strings.TrimSpace(title)
+		query = []string{name, "document"}
+	}
+	if repeats > 0 {
+		saySpelling(a, name, repeats > 1)
 		return nil
 	}
-	var title string
-	if err := evalValue(a, `document.title`, &title); err != nil {
-		return err
-	}
-	sayNVDA(a, strings.TrimSpace(title), "document")
+	sayNVDA(a, query...)
 	return nil
 }
 
 // reportTitleBar speaks the window's title (NVDA+T): Chrome's, the page's
 // title followed by " - Google Chrome", or its address when it has none.
-func reportTitleBar(a *announcer) error {
+// Pressed again it spells it, and a third time copies it to the clipboard.
+func reportTitleBar(a *announcer, repeats int) error {
 	var title string
 	if err := evalValue(a, windowTitleJS, &title); err != nil {
 		return err
 	}
-	sayNVDA(a, title+" - Google Chrome")
+	title += " - Google Chrome"
+	switch repeats {
+	case 0:
+		sayNVDA(a, title)
+	case 1:
+		saySpelling(a, title, false)
+	default:
+		return copyText(a, title)
+	}
 	return nil
 }
 
@@ -260,13 +309,15 @@ func reportDetailsSummary(a *announcer, browse bool) error {
 // reportClipboardText speaks the text on the clipboard (NVDA+C): what NVDA or
 // the page copied last (see announcerJS), "There is no text on the
 // clipboard", or from 1024 characters on, how many.
-func reportClipboardText(a *announcer) {
+func reportClipboardText(a *announcer, repeats int) {
 	text := a.nvda.clipboard
 	switch n := utf8.RuneCountInString(text); {
 	case strings.TrimSpace(text) == "":
 		sayNVDA(a, "There is no text on the clipboard")
 	case n >= 1024:
 		sayNVDA(a, fmt.Sprintf("The clipboard contains a large amount of text. It is %d characters long", n))
+	case repeats > 0: // spelled, a third time with character descriptions
+		saySpelling(a, text, repeats > 1)
 	default:
 		sayNVDA(a, text)
 	}

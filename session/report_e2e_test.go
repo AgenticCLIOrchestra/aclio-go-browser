@@ -81,6 +81,7 @@ func TestE2EReportCommands(t *testing.T) {
 	step([]string{"hello world"}, press("NVDA+ArrowUp"))
 	step([]string{"No selection"}, press("NVDA+Shift+ArrowUp"))
 	b.active.Evaluate(`() => document.getElementById('q').setSelectionRange(6, 11)`)
+	resetRepeats(b) // the page changed between the presses: not a repeated press
 	step([]string{"world selected"}, press("NVDA+Shift+ArrowUp"))
 	browseStep(t, b, press("ControlOrMeta+c")) // the page copies its own selection
 	step([]string{"world"}, press("NVDA+c"))

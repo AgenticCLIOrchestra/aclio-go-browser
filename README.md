@@ -328,9 +328,20 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
   `navigator.clipboard.writeText`. Otherwise it says "There is no text on the clipboard", or from 1024 characters on,
   how many. The system clipboard itself is never read.
 
-Pressing a report command two or three times in a row (spelling, character descriptions, a browseable message) isn't
-simulated: an agent's presses never come close enough together to count as repeats. In beeps speech mode a report
-beeps once; in on-demand mode it speaks.
+**Pressing twice or three times**, as NVDA's `getLastScriptRepeatCount`: the same key again, with no other action
+between, is a repeated press. An agent's presses never come within NVDA's half second, so the gap isn't timed.
+- **Second press:** NVDA+Up arrow, NVDA+Shift+Up arrow (a selection under 512 characters), NVDA+Tab (the focused
+  element's name), NVDA+T, NVDA+C and the review cursor's current line and word (Numpad8, Numpad5) spell what they
+  report. Each character is its own utterance, by its symbol name: "D", "o", "c", "space", "dash".
+- **Third press:** the same with character descriptions (NVDA's English `characterDescriptions.dic`, letters only:
+  "Whiskey", "Echo", "Lima"; other characters by name).
+- **The review cursor's character (Numpad2):** the second press gives its description ("Whiskey"), the third its value
+  ("87,", then "0", "x", "5", "7").
+- **NVDA+T:** the third press copies the title ("Copied to clipboard: Doc - Google Chrome").
+- **NVDA+Shift+Up arrow:** the fourth press shows the selection in a window of its own, saying nothing (the action's
+  result says so).
+
+In beeps speech mode a report beeps once (a spelling once per character); in on-demand mode it speaks.
 
 **NVDA's speech mode.** How NVDA speaks isn't a mode: it applies in all of them, as NVDA's `speech.SpeechMode` does.
 NVDA+S (a key, with the `press` action) cycles it in NVDA's order, as its `script_speechMode` does: `off`, `beeps`,
