@@ -40,6 +40,12 @@ type announcer struct {
 	// modals are, per document, the active aria-modal dialog's id
 	// (livemodal.go), which VoiceOver's live regions are confined to.
 	modals map[string]int
+	// A batch of actions running (Perform): what NVDA said in it from
+	// a.said[batchFrom] on may be cut off, and focusSpans are the parts focus
+	// moving spoke (interrupt.go).
+	batching   bool
+	batchFrom  int
+	focusSpans []focusSpan
 
 	signal chan struct{} // the page has queued something
 	done   chan struct{} // closed by Close
@@ -464,6 +470,7 @@ func TakeAnnouncements(b *Browser) []preset.Announcement {
 		said = []preset.Announcement{}
 	}
 	a.said = nil
+	a.batchFrom, a.focusSpans = 0, nil // what was taken can't be cut off any more
 	return said
 }
 
@@ -577,7 +584,10 @@ func processLocked(a *announcer) {
 			// its context too.
 			fe.Context = append(frameContext(a.cdp, frames, src.frame, contexts), fe.Context...)
 		}
+		moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
+		from := len(a.said)
 		announceFocus(a, fe)
+		noteFocusSpeech(a, fe.NodeID, from, moved)
 		a.last = fe
 	}
 }

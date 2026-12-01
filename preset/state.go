@@ -36,10 +36,16 @@ type State struct {
 // follow each reader's own rules, so a change one speaks the other may not
 // (NVDA re-reads an element remounted with identical text, never speaks a
 // removal, and reports an inserted alert as an object).
+//
+// NVDACutOff marks an item NVDA cut itself off from: a key it got, or focus
+// moving away, came straight after (in the same batch of actions), so it was
+// still being said or waiting to be. It stays in the feed, as what the page
+// tried to say, but a user wouldn't have heard it in full.
 type Announcement struct {
-	Text      string `json:"text"`
-	VoiceOver bool   `json:"voiceOver"`
-	NVDA      bool   `json:"nvda"`
+	Text       string `json:"text"`
+	VoiceOver  bool   `json:"voiceOver"`
+	NVDA       bool   `json:"nvda"`
+	NVDACutOff bool   `json:"nvdaCutOff,omitempty"`
 }
 
 // VoiceOverSaid is VoiceOver's feed: the text of the items it spoke, in

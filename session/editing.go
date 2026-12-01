@@ -294,10 +294,28 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 	a.mu.Lock()
 	typing := nvdaTyping(a)
 	a.mu.Unlock()
+	// Each key cuts NVDA off (interrupt.go), unless nvdaKey had it already.
+	cut := func(r rune) {
+		if !commandKeys {
+			return
+		}
+		switch r {
+		case '\n':
+			cutOffForKey(b, "Enter")
+		case '\t':
+			cutOffForKey(b, "Tab")
+		default:
+			cutOffForKey(b, string(r))
+		}
+	}
 	if !typing {
+		if text != "" {
+			cut([]rune(text)[0]) // what NVDA said before; the rest go at once
+		}
 		return keyboard.Type(text)
 	}
 	for _, r := range text {
+		cut(r)
 		a.mu.Lock()
 		switch r {
 		case '\n':

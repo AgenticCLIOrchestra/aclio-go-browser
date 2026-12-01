@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.53.0] - 2026-12-01
+
+### Added
+- NVDA cuts its own speech off, as its source has it, and the feed marks what it cut (`preset.Announcement`'s `NVDACutOff`, shown to the agent as "(cut off)"). The item stays, as what the page tried to say. It applies within one batch of actions (one `Perform`), where events come milliseconds apart; speech from before the batch, or before a `wait` in it, counts as heard in full. Two things cut it off:
+  - **A key NVDA gets** cancels all its speech (`speechEffectWhenExecuted`, with `speechInterruptForCharacters` and `speechInterruptForEnter` on by default). That covers every pressed key, every typed character (so typing echoes only the last character in full) and a mode change, as NVDA+Space would. A modifier alone (Shift pauses instead), a volume key, or any key in sleep mode doesn't
+  - **Focus moving to another element** cancels the focus speech of the elements it left (`removeCancelledSpeechCommands`). Live region speech isn't cut off by it
+- Assertive live regions and alerts don't cut anything off: NVDA puts an assertive region before the speech waiting (`Spri.NEXT`), and what an alert interrupts (`Spri.NOW`) resumes afterwards
+- The agent prompt explains "(cut off)"
+- `TestE2ESpeechCutOff`, `TestCancelsSpeech`
+
 ## [0.52.8] - 2026-12-01
 
 ### Changed
@@ -679,6 +689,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.53.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.8...v0.53.0
 [0.52.8]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.7...v0.52.8
 [0.52.7]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.6...v0.52.7
 [0.52.6]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.5...v0.52.6

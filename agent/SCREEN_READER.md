@@ -20,6 +20,12 @@ feed when nothing new happened is what NVDA users hear, so it is a real
 finding. VoiceOver says nothing for an unselected item, so its silence there
 is not a defect, and a difference in wording alone is not a finding.
 
+A line in NVDA's feed ending "(cut off)" is speech NVDA cut itself off from,
+as it does when it gets a key or focus moves on: the next key or focus move
+came straight after it, in the same batch of actions, so a user wouldn't have
+heard it in full. That is the pace of your actions, not a defect of the page;
+put a wait between actions to hear each one out.
+
 A focused element, when given, is a screen-reader view of where keyboard focus is: `role`
 and `name` are what a screen reader announces it as (`name` is "" when it has
 none), `nameSources` lists where its name could come from and which one won

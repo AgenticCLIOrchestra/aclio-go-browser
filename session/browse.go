@@ -978,6 +978,7 @@ func typeThroughNVDA(b *Browser, text string) (*string, error) {
 		if r == '\n' {
 			ch = "Enter"
 		}
+		cutOffForKey(b, ch)
 		handled, _, err := nvdaKey(b, ch)
 		if err != nil {
 			return nil, err
