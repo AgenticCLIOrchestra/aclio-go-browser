@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.45.1] - 2026-12-01
+
+### Fixed
+- The simulated VoiceOver no longer hears a live region behind an open `aria-modal="true"` dialog that focus is in. Chromium on macOS removes everything outside the active modal dialog from what VoiceOver gets (`ariaModalPrunesAXTree`, on for Mac and Android only), so real VoiceOver doesn't hear it either. NVDA still does: on Windows nothing is removed, and NVDA has no `aria-modal` handling of its own. The dialog's activity follows Blink's rules:
+  - **Becomes active:** when focus moves inside it
+  - **Stays active:** while focus is on the dialog or on an element containing it
+  - **Stops:** when focus moves elsewhere, or the dialog is removed, hidden or no longer modal
+  - **Also covered:** native modal `<dialog>` elements
+
+  NVDA's browse mode still reaches the content behind the dialog, as real NVDA's does.
+
+### Added
+- `TestE2EAriaModalLiveRegions`
+
 ## [0.45.0] - 2026-12-01
 
 ### Added
@@ -512,6 +526,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.45.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.45.0...v0.45.1
 [0.45.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.44.0...v0.45.0
 [0.44.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.42.0...v0.43.0
