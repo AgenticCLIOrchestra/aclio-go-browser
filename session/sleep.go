@@ -45,16 +45,9 @@ func leaveSleep(a *announcer, st *nvdaState) {
 	}
 }
 
-// isSleepKey reports whether k toggles sleep mode: NVDA+Shift+S, or
-// NVDA+Shift+Z, the laptop layout's key for it (both are the script's
-// gestures; nothing else is bound to NVDA+Shift+Z in the desktop layout).
+// isSleepKey reports whether k, a desktop key, toggles sleep mode:
+// NVDA+Shift+S (the laptop layout's NVDA+Shift+Z is read as it, see
+// laptop.go).
 func isSleepKey(k key) bool {
-	if !k.nvda || !k.shift || k.ctrl || k.alt || k.meta {
-		return false
-	}
-	switch k.base {
-	case "s", "S", "z", "Z":
-		return true
-	}
-	return false
+	return k.nvda && k.shift && !k.ctrl && !k.alt && !k.meta && (k.base == "s" || k.base == "S")
 }

@@ -53,7 +53,22 @@ type Preset struct {
 	// (NVDASpeechModes()). When set, it must include NVDASpeechTalk, the
 	// default.
 	NVDASpeechModes []NVDASpeechMode
+	// NVDAKeyboardLayout is the simulated NVDA's keyboard layout, for a
+	// preset that perceives the focused element: NVDAKeyboardDesktop (the
+	// zero value) or NVDAKeyboardLaptop, as NVDA's keyboardLayout setting.
+	NVDAKeyboardLayout NVDAKeyboardLayout
 }
+
+// NVDAKeyboardLayout is which of NVDA's keyboard layouts its keys follow:
+// the desktop one (the numpad for the review cursor and objects) or the
+// laptop one (the same commands on letters and arrows, for keyboards with no
+// numpad).
+type NVDAKeyboardLayout string
+
+const (
+	NVDAKeyboardDesktop NVDAKeyboardLayout = "desktop"
+	NVDAKeyboardLaptop  NVDAKeyboardLayout = "laptop"
+)
 
 // NVDASpeechMode is how the simulated NVDA speaks (NVDA's speech.SpeechMode),
 // in whatever mode it is in. NVDA+S cycles through them.
@@ -118,6 +133,11 @@ func Validate(p Preset) error {
 		if !slices.Contains(p.NVDAModes, action.NVDAModeFocus) {
 			errs = append(errs, fmt.Errorf("NVDAModes must include %q, the default", action.NVDAModeFocus))
 		}
+	}
+	switch p.NVDAKeyboardLayout {
+	case "", NVDAKeyboardDesktop, NVDAKeyboardLaptop:
+	default:
+		errs = append(errs, fmt.Errorf("NVDAKeyboardLayout: unknown layout %q", p.NVDAKeyboardLayout))
 	}
 	if p.NVDASpeechModes != nil {
 		for _, m := range p.NVDASpeechModes {

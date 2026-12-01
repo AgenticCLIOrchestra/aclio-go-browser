@@ -123,13 +123,51 @@ func screenReaderText(p preset.Preset) string {
 		text += "\n\n" + nvdaModeGuide(p)
 	}
 	if preset.Allows(p, action.TypePress) {
-		text += "\n\n" + nvdaReportGuide
+		text += "\n\n" + nvdaReportGuide + "\n\n" + nvdaReviewGuide
 		if g := nvdaSpeechGuide(p); g != "" {
 			text += "\n\n" + g
+		}
+		if p.NVDAKeyboardLayout == preset.NVDAKeyboardLaptop {
+			text += "\n\n" + nvdaLaptopGuide
 		}
 	}
 	return text
 }
+
+// nvdaReviewGuide explains NVDA's review cursor and object navigation, for a
+// preset that allows pressing keys.
+const nvdaReviewGuide = `NVDA's review cursor reads the page without moving focus, the page or the
+browse mode cursor, in every mode (its numpad keys don't reach the page):
+Numpad7 / Numpad8 / Numpad9 the previous / current / next line, Numpad4 / 5 / 6
+the word, Numpad1 / 2 / 3 the character, Shift+Numpad7 / Shift+Numpad9 the top
+/ bottom line, Shift+Numpad1 / Shift+Numpad3 the start / end of the line,
+NumpadAdd reads to the end ("Top", "Bottom", "Left", "Right" at the edges). It
+reviews the navigator object's text (object review, the default: the focused
+element) or the whole page (document review, which moving the browse mode
+cursor switches to); NVDA+Numpad7 / NVDA+Numpad1 switch to the next / previous
+review mode ("Document review", "Object review", "Screen review", which in a
+browser reads nothing). The navigator object follows focus; NVDA+Numpad8 /
+NVDA+Numpad2 / NVDA+Numpad4 / NVDA+Numpad6 move it to the parent / first
+child / previous / next object (layout objects are skipped), NVDA+Numpad5
+says it, NVDA+NumpadSubtract moves it back to focus, NVDA+Shift+NumpadSubtract
+moves focus to it, and NVDA+NumpadEnter activates what is at the review
+cursor. NVDA+F9 marks the start of text to copy, NVDA+F10 selects from there to
+the review cursor and, pressed again right after, copies it; NVDA+Shift+F
+reports the formatting at the review cursor.`
+
+// nvdaLaptopGuide tells an agent whose preset uses NVDA's laptop keyboard
+// layout where the keys above are.
+const nvdaLaptopGuide = `NVDA uses its laptop keyboard layout here: the numpad and these desktop keys
+do nothing, and the same commands are on other keys. Review cursor:
+NVDA+ArrowUp / NVDA+Shift+. / NVDA+ArrowDown the previous / current / next line,
+NVDA+Control+ArrowLeft / NVDA+Control+. / NVDA+Control+ArrowRight the word,
+NVDA+ArrowLeft / NVDA+. / NVDA+ArrowRight the character, NVDA+Control+Home /
+NVDA+Control+End the top / bottom, NVDA+Home / NVDA+End the start / end of the
+line, NVDA+Shift+A reads to the end. Review modes: NVDA+PageUp / NVDA+PageDown.
+Objects: NVDA+Shift+ArrowUp / ArrowDown / ArrowLeft / ArrowRight for parent /
+first child / previous / next, NVDA+Shift+O the current one, NVDA+Backspace to
+focus, NVDA+Enter activates. Say all is NVDA+A, the current line NVDA+L, the
+selection NVDA+Shift+S, and sleep mode NVDA+Shift+Z.`
 
 // nvdaReportGuide explains NVDA's report commands, for a preset that allows
 // pressing keys.
@@ -215,24 +253,17 @@ handlers run), instead of NVDA copying it. Everything else is as in "Browse".`, 
 	if slices.Contains(allowed, action.NVDAModeReview) {
 		text += fmt.Sprintf(`
 
-%q turns on NVDA's review cursor (document review: NVDA says "Document
-review"), which reads the page without moving focus, the page or the browse
-mode cursor, with NVDA's numpad review keys: Numpad7 / Numpad8 / Numpad9 the
-previous / current / next line, Numpad4 / Numpad5 / Numpad6 the word, Numpad1 /
-Numpad2 / Numpad3 the character, Shift+Numpad7 / Shift+Numpad9 the top /
-bottom line, Shift+Numpad1 / Shift+Numpad3 the start / end of the line, and
-NumpadAdd reads to the end. At the edges NVDA says "Top", "Bottom", "Left" or
-"Right" and reads what's there again. Every other key does what it did in the
-mode NVDA was in, and the review cursor follows focus and the browse mode
-cursor. Set another mode to leave it.`, action.NVDAModeReview)
+%q puts NVDA's review cursor in document review (NVDA says "Document
+review") with VoiceOver off; the review keys (below) work in every mode, this
+just fixes the review mode. Every other key does what it did in the mode NVDA
+was in. Set another mode to leave it.`, action.NVDAModeReview)
 	}
 	if slices.Contains(allowed, action.NVDAModeSleep) {
 		text += fmt.Sprintf(`
 
 %q (or pressing NVDA+Shift+S) puts NVDA to sleep: it says "Sleep mode
 on" and then ignores the page entirely, saying nothing, and every key reaches
-the page, until NVDA+Shift+S or NVDA+Shift+Z (or setting another mode) wakes
-it: "Sleep mode
+the page, until NVDA+Shift+S (or setting another mode) wakes it: "Sleep mode
 off", the focused element is announced again, and NVDA is back in the mode it
 was in.`, action.NVDAModeSleep)
 	}

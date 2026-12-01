@@ -121,8 +121,18 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 	if !strings.Contains(text, `"Input help" (or pressing NVDA+1) makes every key say what it would do`) {
 		t.Error("blind preset's prompt doesn't explain input help")
 	}
-	if !strings.Contains(text, `"Review" turns on NVDA's review cursor`) || !strings.Contains(text, "Numpad7") {
-		t.Error("blind preset's prompt doesn't explain review mode")
+	if !strings.Contains(text, `"Review" puts NVDA's review cursor in document review`) || !strings.Contains(text, "NVDA's review cursor reads the page") ||
+		!strings.Contains(text, "NVDA+Numpad8") || !strings.Contains(text, "NVDA+F9 marks the start") {
+		t.Error("blind preset's prompt doesn't explain review mode, the review cursor and object navigation")
+	}
+	if strings.Contains(text, "laptop keyboard layout") {
+		t.Error("a desktop layout preset's prompt explains the laptop layout")
+	}
+	laptop := preset.Blind()
+	laptop.Name = "laptop"
+	laptop.NVDAKeyboardLayout = preset.NVDAKeyboardLaptop
+	if text, err := RenderInitial(initial(t, laptop)); err != nil || !strings.Contains(text, "NVDA uses its laptop keyboard layout here") || !strings.Contains(text, "Say all is NVDA+A") {
+		t.Errorf("a laptop layout preset's prompt should explain its keys (err %v)", err)
 	}
 	if !strings.Contains(text, `"Native selection" is browse mode with NVDA's native selection mode on`) || !strings.Contains(text, "Control+C copies the selection") {
 		t.Error("blind preset's prompt doesn't explain selection and native selection")

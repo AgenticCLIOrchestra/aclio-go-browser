@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.44.0] - 2026-12-01
+
+### Added
+- NVDA's review cursor and navigator object now work in every mode NVDA takes keys in, as in NVDA, not only in `Review` mode. Their numpad keys are NVDA's (NumLock off), so they no longer reach the page in focus mode. Now:
+  - **Review modes:** object review (the default) reads the navigator object's text, such as a field's own text ("cats"). Document review reads the whole page. Screen review reads "blank", which is what NVDA's display model gets from Chrome's window. NVDA+Numpad7 / NVDA+Numpad1 switch to the next / previous mode ("Document review", "No next review mode"), then read the line there
+  - **Following:** a browse mode movement key puts the review cursor where the browse mode cursor is, in document review, as NVDA's `handleCaretMove` does. A focus change makes the focused element the navigator object
+  - **Object navigation, in NVDA's simple review mode:** layout objects (unnamed sections, paragraphs, groupings, empty text) are skipped. NVDA+Numpad8 / 2 / 4 / 6 move to the parent / first child / previous / next object, NVDA+Numpad3 / 9 to the next / previous in a flattened view, and NVDA+Numpad5 says the current one. NVDA+NumpadSubtract goes back to focus ("Move to focus"), NVDA+Shift+NumpadSubtract moves focus to the navigator object ("Move focus"), and NVDA+NumpadEnter activates what is at the review cursor ("Activate"). At the ends NVDA says "No containing object", "No objects inside", "No previous" or "No next"
+  - **Copying:** NVDA+F9 marks the start ("Start marked"), and NVDA+Shift+F9 goes back to it. NVDA+F10 selects from the mark to the review cursor ("Wel selected"); pressed again right after, it copies ("Copied to clipboard: Wel"). A mark set in another review mode or object counts as none ("No start marker set")
+  - **Formatting:** NVDA+Shift+F reports the formatting at the review cursor
+- NVDA's laptop keyboard layout: `Preset.NVDAKeyboardLayout` (`desktop`, the default, or `laptop`), `session.SetNVDAKeyboardLayout` and `session.NVDAKeyboardLayout`. In the laptop layout, each laptop key from NVDA's source is read as its command's desktop key, and desktop-only keys do nothing. The review cursor moves on NVDA+arrows, objects on NVDA+Shift+arrows; say all is NVDA+A, the current line NVDA+L and sleep mode NVDA+Shift+Z. Input help describes the laptop keys, and the agent prompt lists them for a laptop preset
+- The agent prompt explains the review cursor and object navigation to presets that allow `press`
+- `TestE2EReviewEverywhere`, `TestLayoutKey`, `TestSimpleReview`
+
+### Changed
+- The `Review` mode now just fixes document review, with VoiceOver off. The review keys work without it
+- NVDA+Shift+Z no longer toggles sleep mode in the desktop layout. It is the laptop layout's key, as in NVDA
+- NVDA's copy from browse mode (Control+C) and from the review cursor share one implementation
+
 ## [0.43.0] - 2026-12-01
 
 ### Added
@@ -476,6 +494,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.44.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.40.0...v0.41.0

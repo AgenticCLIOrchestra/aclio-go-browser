@@ -246,6 +246,15 @@ func TestDescribeAnnouncementSpeechMode(t *testing.T) {
 	if err := Validate(bad); err == nil {
 		t.Error("Validate should require talk in NVDASpeechModes")
 	}
+	layout := Blind()
+	layout.NVDAKeyboardLayout = NVDAKeyboardLaptop
+	if err := Validate(layout); err != nil {
+		t.Errorf("Validate laptop layout: %v", err)
+	}
+	layout.NVDAKeyboardLayout = "tablet"
+	if err := Validate(layout); err == nil {
+		t.Error("Validate should refuse an unknown NVDAKeyboardLayout")
+	}
 }
 
 func TestSaidFeeds(t *testing.T) {

@@ -1,8 +1,6 @@
 package session
 
 import (
-	"encoding/json"
-	"fmt"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -291,28 +289,7 @@ func copySelection(a *announcer, buf *vbuf) error {
 	text, _ := flatText(buf)
 	s, e := selectionBounds(*a.nvda.sel)
 	e = min(e, len(text))
-	copied := string(text[s:e])
-	var res struct {
-		Result struct {
-			Value bool `json:"value"`
-		} `json:"result"`
-	}
-	arg, _ := json.Marshal(copied)
-	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
-		"expression":    "(" + copyJS + ")(" + string(arg) + ")",
-		"userGesture":   true,
-		"returnByValue": true,
-	}, &res); err != nil || !res.Result.Value {
-		sayNVDA(a, "Unable to copy")
-		return nil
-	}
-	a.nvda.clipboard = copied
-	spoken := copied
-	if n := utf8.RuneCountInString(copied); n >= 1024 {
-		spoken = fmt.Sprintf("%d characters", n)
-	}
-	sayNVDA(a, "Copied to clipboard: "+spoken)
-	return nil
+	return copyText(a, string(text[s:e]))
 }
 
 // toggleNativeSelection turns native selection mode on or off (NVDA+Shift+
