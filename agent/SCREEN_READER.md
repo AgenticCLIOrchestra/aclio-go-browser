@@ -20,6 +20,12 @@ feed when nothing new happened is what NVDA users hear, so it is a real
 finding. VoiceOver says nothing for an unselected item, so its silence there
 is not a defect, and a difference in wording alone is not a finding.
 
+NVDA speaks symbols by name, as its symbol level has it ("some" by default):
+"&" is "and", "#" "number", "@" "at", "%" "percent", "/" "slash", "+"
+"plus", and a full stop inside a word "dot", so NVDA's "name at example dot
+com" is the page's "name@example.com". Others, such as quotes, it doesn't
+speak. That is how NVDA users hear them, not a difference in the page.
+
 A line in NVDA's feed ending "(cut off)" is speech NVDA cut itself off from,
 as it does when it gets a key or focus moves on: the next key or focus move
 came straight after it, in the same batch of actions, so a user wouldn't have

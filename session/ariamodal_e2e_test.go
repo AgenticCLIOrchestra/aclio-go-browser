@@ -99,17 +99,18 @@ func TestE2EAriaModalLiveRegions(t *testing.T) {
 		label, code string
 		nvda, vo    []string
 	}{
-		{"behind the modal", "zoom(110)", []string{"Zoom 110%"}, nil},
+		// NVDA says "%" "percent" (its symbol level, "some").
+		{"behind the modal", "zoom(110)", []string{"Zoom 110 percent"}, nil},
 		{"inside the modal", "inner('Saved')", []string{"Saved"}, []string{"Saved"}},
-		{"after closing", "document.getElementById('close').click(); zoom(120)", nil, []string{"Zoom 120%"}},
-		{"behind a non-modal dialog", "document.getElementById('plain').click(); zoom(130)", nil, []string{"Zoom 130%"}},
+		{"after closing", "document.getElementById('close').click(); zoom(120)", []string{"Zoom 120 percent"}, []string{"Zoom 120%"}},
+		{"behind a non-modal dialog", "document.getElementById('plain').click(); zoom(130)", []string{"Zoom 130 percent"}, []string{"Zoom 130%"}},
 	} {
 		nvda, vo, _ := browseStep(t, b, js(c.code))
 		// Only the live region's words are compared: focus moves say more.
 		live := func(said []string) []string {
 			var out []string
 			for _, s := range said {
-				if s == "Zoom 110%" || s == "Zoom 120%" || s == "Zoom 130%" || s == "Saved" {
+				if strings.HasPrefix(s, "Zoom 1") || s == "Saved" {
 					out = append(out, s)
 				}
 			}

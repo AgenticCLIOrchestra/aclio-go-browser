@@ -114,5 +114,6 @@ func TestE2EFocusModeEditing(t *testing.T) {
 	b.active.Evaluate(`() => document.getElementById('d').close()`)
 	browseStep(t, b)
 	focus("#ab", []string{"Settings", "dialog", "Close", "button"}) // role="dialog": no text
-	focus("#alb", []string{"Session expiring", "dialog", "You will be signed out .", "Stay", "button"})
+	// A full stop after a space doesn't end a sentence to NVDA: it's a "dot".
+	focus("#alb", []string{"Session expiring", "dialog", "You will be signed out dot", "Stay", "button"})
 }

@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.54.0] - 2026-12-01
+
+### Added
+- NVDA's symbol processing: everything NVDA says goes through it, as NVDA's own does (`characterProcessing`'s `SpeechSymbolProcessor`, over its English `symbols.dic`), at its symbol level, `some` by default. A symbol at or below the level is spoken by its name ("Q&A #1" is "Q and A number 1", "name@example.com" "name at example dot com", "50%" "50 percent"). One above it is dropped, unless NVDA keeps it for the synthesiser to pause on (a sentence's full stop, a phrase's colon, commas, brackets, dashes, a word's apostrophe). NVDA's complex symbols (sentence and phrase endings, decimal points, negative numbers, runs of dots), its runs of four or more of a symbol and its trailing spaces are applied too. NVDA's CLDR symbols (emoji names) aren't modelled
+- **NVDA+P** cycles the symbol level in every mode, as `script_cycleSpeechSymbolLevel` does: `most`, `all`, `none`, then `some` again ("Symbol level most")
+- The agent prompt explains NVDA speaking symbols by name, and NVDA+P
+- `TestE2ESymbolLevel`, `TestProcessSymbols`, `TestSymbolGroupsNamed`, `TestSpeakSymbols`, `TestSymbolLevelKey`
+
+### Changed
+- NVDA's feed now has symbols as NVDA speaks them at its level, so an item whose text this changes is NVDA's alone, beside VoiceOver's, which keeps the page's text. Input help and command key names are spoken "insert plus t", not "insert+t", as `+` is a symbol NVDA names at `some`
+
 ## [0.53.0] - 2026-12-01
 
 ### Added
@@ -689,6 +700,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.54.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.53.0...v0.54.0
 [0.53.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.8...v0.53.0
 [0.52.8]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.7...v0.52.8
 [0.52.7]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.6...v0.52.7

@@ -78,7 +78,9 @@ func TestE2EReportCommands(t *testing.T) {
 	step([]string{"There is no text on the clipboard"}, press("Insert+c"))
 
 	browseStep(t, b, press("k"))
-	step([]string{srv.URL + "/dest?x=1"}, press("NVDA+k"))
+	// The destination, as NVDA's symbol level ("some") speaks it: slashes and
+	// "=" named, the colons and the address's dots kept, the "?" dropped.
+	step([]string{"http: slash slash " + strings.TrimPrefix(srv.URL, "http://") + " slash dest x equals 1"}, press("NVDA+k"))
 	step([]string{"<font> 12 pt bright blue on white underlined align left"}, press("NVDA+f"))
 	browseStep(t, b, press("k"))
 	step([]string{"Link has no apparent destination"}, press("NVDA+k"))

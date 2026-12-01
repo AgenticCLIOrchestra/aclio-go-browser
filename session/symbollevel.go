@@ -1,0 +1,303 @@
+package session
+
+import (
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// NVDA's symbol processing (characterProcessing's SpeechSymbolProcessor, over
+// its English symbols.dic): everything NVDA speaks goes through it at the
+// symbol level (speech's processText), set with NVDA+P (globalCommands'
+// cycleSpeechSymbolLevel): "none", "some" (the default), "most" or "all". A
+// symbol at or below the level is spoken by its name ("&" "and", "#"
+// "number"); one above it is dropped, unless the symbol is preserved, which
+// leaves it in the text (a sentence's full stop, a comma, a bracket), as
+// for the synthesiser to pause on. NVDA's CLDR symbols (emoji names) aren't
+// modelled.
+
+// symbolLevel is a speech symbol level (characterProcessing.SymbolLevel).
+type symbolLevel int
+
+const (
+	symbolNone symbolLevel = 0
+	symbolSome symbolLevel = 100
+	symbolMost symbolLevel = 200
+	symbolAll  symbolLevel = 300
+	symbolChar symbolLevel = 1000
+)
+
+// symbolLevels are the levels NVDA+P cycles through, in order, with their
+// names.
+var symbolLevels = []struct {
+	level symbolLevel
+	name  string
+}{{symbolNone, "none"}, {symbolSome, "some"}, {symbolMost, "most"}, {symbolAll, "all"}}
+
+// symbolPreserve is when a symbol is kept in the text (SYMPRES_*): never,
+// always, or only when the level is below its own (not replaced).
+type symbolPreserve int
+
+const (
+	preserveNever symbolPreserve = iota
+	preserveAlways
+	preserveNorep
+)
+
+// speechSymbol is a symbol's replacement, level and preserve.
+type speechSymbol struct {
+	replacement string
+	level       symbolLevel
+	preserve    symbolPreserve
+}
+
+// symbolGroups are the symbols whose level or preserve isn't the default
+// (all, never), from symbols.dic; every other symbol nvdaSymbols names, and
+// the braille patterns, has the default.
+var symbolGroups = []struct {
+	level    symbolLevel
+	preserve symbolPreserve
+	chars    string
+}{
+	{symbolNone, preserveNever, "\f⁃‣✗⊕⊖⇄⇒⨯∖⊍\U0001d4ab\U0001d513℘∁∅⊂⊄⊃⊅⊆⊈⊇⊉⊌≃≄≅≆≈≌≍≭≎≑≚≬≠≡≣≢∼≙≟≤≦≪≥≧≫≶≷≮≯∘∂∇⃗△▭∟∠∥∦⊥⟂‖̂∿∡∢∀∃∄⇏⇐∈∉∊∋∌∍∎∏∐∑√∛∜∝∞∧∨¬∩∪∫∬∭∮∯∰∱∲∳∴∵∶∷∹∺≀≏≐∙∣∤≔≕≺≻⊀⊁¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞\U0001d538ℂℑℍℕ\U0001d541ℚℝℜℤℵℶ⌘⌥"},
+	{symbolSome, preserveNever, "#%‰&*.．/@¡¿′″‴•■▪◾□◦⇨➔➢❖♣♦◆°µ⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁼⁽⁾ⁿ₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎®™©℠←↑→↓✓✔\U0001f87a†‡♩♪♫+−×⋅∕⁄÷∓±=<>⁻"},
+	{symbolSome, preserveNorep, "₹"},
+	{symbolMost, preserveNever, "\";؛；[]\\^_`{}|¦~·‚„“”‘’­●○¨¯´¸¶"},
+	{symbolMost, preserveAlways, "()-‐–—«»"},
+	{symbolMost, preserveNorep, ":："},
+	{symbolAll, preserveAlways, ",、،…"},
+	{symbolAll, preserveNorep, "$£€¢¥ƒ¤"},
+	{symbolChar, preserveNever, "\x00\n\r  ‎‏"},
+}
+
+// multiSymbols are the symbols of more than one character, longest first.
+var multiSymbols = []struct {
+	text string
+	sym  speechSymbol
+}{
+	{"...", speechSymbol{"dot dot dot", symbolAll, preserveAlways}},
+	{"♬ ", speechSymbol{"beamed sixteenth notes", symbolSome, preserveNever}},
+}
+
+// symbolRules are the single-character symbols' levels and preserves that
+// aren't the default.
+var symbolRules = func() map[rune]speechSymbol {
+	out := map[rune]speechSymbol{}
+	for _, g := range symbolGroups {
+		for _, r := range g.chars {
+			out[r] = speechSymbol{level: g.level, preserve: g.preserve}
+		}
+	}
+	return out
+}()
+
+// singleSymbol is the symbol r is, if any: its name (nvdaSymbols, or a
+// braille pattern's), level and preserve.
+func singleSymbol(r rune) (speechSymbol, bool) {
+	name, ok := nvdaSymbols[string(r)]
+	if !ok {
+		if name = brailleSymbol(r); name == "" {
+			return speechSymbol{}, false
+		}
+	}
+	s, ok := symbolRules[r]
+	if !ok {
+		s = speechSymbol{level: symbolAll, preserve: preserveNever}
+	}
+	s.replacement = name
+	return s, true
+}
+
+// complexSymbol is one of symbols.dic's complex symbols: its replacement,
+// level and preserve, and whether it matches at rs[i] (and how long).
+type complexSymbol struct {
+	sym   speechSymbol
+	match func(rs []rune, i int) int
+}
+
+// complexSymbols are symbols.dic's complex symbols, in its order (the first
+// that matches wins), their regular expressions (which use lookarounds)
+// written out.
+var complexSymbols = []complexSymbol{
+	{speechSymbol{"dot", symbolAll, preserveAlways}, sentenceEnding('.')},
+	{speechSymbol{"bang", symbolAll, preserveAlways}, sentenceEnding('!')},
+	{speechSymbol{"question", symbolAll, preserveAlways}, sentenceEnding('?')},
+	{speechSymbol{"semi", symbolMost, preserveAlways}, phraseEnding(';')},
+	{speechSymbol{"colon", symbolMost, preserveAlways}, phraseEnding(':')},
+	// multiple .: \.{4,}
+	{speechSymbol{"multiple dots", symbolAll, preserveAlways}, func(rs []rune, i int) int {
+		n := 0
+		for i+n < len(rs) && rs[i+n] == '.' {
+			n++
+		}
+		if n >= 4 {
+			return n
+		}
+		return 0
+	}},
+	// decimal point: (?<![^\d -])\.(?=\d)
+	{speechSymbol{"", symbolNone, preserveAlways}, func(rs []rune, i int) int {
+		if rs[i] == '.' && i+1 < len(rs) && unicode.Is(unicode.Nd, rs[i+1]) &&
+			(i == 0 || unicode.Is(unicode.Nd, rs[i-1]) || rs[i-1] == ' ' || rs[i-1] == '-') {
+			return 1
+		}
+		return 0
+	}},
+	// in-word ': (?<=[^\W_])['’]
+	{speechSymbol{"tick", symbolAll, preserveNorep}, func(rs []rune, i int) int {
+		if (rs[i] == '\'' || rs[i] == '’') && i > 0 && pyWord(rs[i-1]) && rs[i-1] != '_' {
+			return 1
+		}
+		return 0
+	}},
+	// negative number: (?<!\w)[-−]{1}(?=[$£€¥.]?\d)
+	{speechSymbol{"minus", symbolNone, preserveNorep}, func(rs []rune, i int) int {
+		if rs[i] != '-' && rs[i] != '−' || (i > 0 && pyWord(rs[i-1])) {
+			return 0
+		}
+		j := i + 1
+		if j < len(rs) && strings.ContainsRune("$£€¥.", rs[j]) {
+			j++
+		}
+		if j < len(rs) && unicode.Is(unicode.Nd, rs[j]) {
+			return 1
+		}
+		return 0
+	}},
+}
+
+// sentenceEnding matches c ending a sentence:
+// (?<=[^\s c])c(?=["'”’)\s]|$).
+func sentenceEnding(c rune) func([]rune, int) int {
+	return func(rs []rune, i int) int {
+		if rs[i] != c || i == 0 || pySpace(rs[i-1]) || rs[i-1] == c {
+			return 0
+		}
+		if i+1 == len(rs) || strings.ContainsRune("\"'”’)", rs[i+1]) || pySpace(rs[i+1]) {
+			return 1
+		}
+		return 0
+	}
+}
+
+// phraseEnding matches c ending a phrase: (?<=[^\s c])c(?=\s|$).
+func phraseEnding(c rune) func([]rune, int) int {
+	return func(rs []rune, i int) int {
+		if rs[i] != c || i == 0 || pySpace(rs[i-1]) || rs[i-1] == c {
+			return 0
+		}
+		if i+1 == len(rs) || pySpace(rs[i+1]) {
+			return 1
+		}
+		return 0
+	}
+}
+
+// pySpace is Python's \s: Unicode white space and the separators U+001C to
+// U+001F.
+func pySpace(r rune) bool { return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f) }
+
+// pyWord is Python's \w: a letter, a number or the underscore.
+func pyWord(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) || r == '_' }
+
+// processSymbols is NVDA's processText for text at level: each symbol it
+// finds, scanning from the start (a complex symbol first, then two or more
+// spaces ending the text, then a symbol repeated four times or more, then a
+// symbol), replaced as SpeechSymbolProcessor._regexpRepl does.
+func processSymbols(text string, level symbolLevel) string {
+	rs := []rune(text)
+	var out strings.Builder
+	replace := func(s speechSymbol, matched string) {
+		suffix := " "
+		if s.preserve == preserveAlways || (s.preserve == preserveNorep && level < s.level) {
+			suffix = matched
+		}
+		if level >= s.level && s.replacement != "" {
+			out.WriteString(" " + s.replacement + suffix)
+		} else {
+			out.WriteString(suffix)
+		}
+	}
+next:
+	for i := 0; i < len(rs); {
+		for _, c := range complexSymbols {
+			if n := c.match(rs, i); n > 0 {
+				replace(c.sym, string(rs[i:i+n]))
+				i += n
+				continue next
+			}
+		}
+		if rs[i] == ' ' { // spaces ending the text (or its last line break) are dropped
+			j := i
+			for j < len(rs) && rs[j] == ' ' {
+				j++
+			}
+			if j-i >= 2 && (j == len(rs) || (j == len(rs)-1 && rs[j] == '\n')) {
+				i = j
+				continue
+			}
+		}
+		if s, ok := singleSymbol(rs[i]); ok {
+			n := 1
+			for i+n < len(rs) && rs[i+n] == rs[i] {
+				n++
+			}
+			if n >= 4 { // repeated
+				switch {
+				case level >= s.level:
+					out.WriteString("  " + strconv.Itoa(n) + " " + s.replacement + " ")
+				case s.preserve == preserveAlways || s.preserve == preserveNorep:
+					out.WriteString(string(rs[i : i+n]))
+				default:
+					out.WriteString(" ")
+				}
+				i += n
+				continue
+			}
+		}
+		for _, m := range multiSymbols {
+			if strings.HasPrefix(string(rs[i:]), m.text) {
+				replace(m.sym, m.text)
+				i += utf8.RuneCountInString(m.text)
+				continue next
+			}
+		}
+		if s, ok := singleSymbol(rs[i]); ok {
+			replace(s, string(rs[i]))
+		} else {
+			out.WriteRune(rs[i])
+		}
+		i++
+	}
+	return out.String()
+}
+
+// speakSymbols puts NVDA's items through its symbol processing at level, as
+// it speaks them: an item that changes is NVDA's alone from then on (with
+// VoiceOver's own item kept, as it was, before it), its white space
+// collapsed; one left blank isn't spoken. Its sounds and beeps aren't
+// speech, and stay as they are.
+func speakSymbols(items []preset.Announcement, level symbolLevel) []preset.Announcement {
+	out := make([]preset.Announcement, 0, len(items))
+	for _, it := range items {
+		if !it.NVDA || strings.HasPrefix(it.Text, "(sound: ") || it.Text == "(beep)" {
+			out = append(out, it)
+			continue
+		}
+		processed := processSymbols(it.Text, level)
+		if processed == it.Text {
+			out = append(out, it)
+			continue
+		}
+		if it.VoiceOver {
+			out = append(out, preset.Announcement{Text: it.Text, VoiceOver: true})
+		}
+		if text := strings.Join(strings.Fields(processed), " "); text != "" {
+			out = append(out, preset.Announcement{Text: text, NVDA: true, NVDACutOff: it.NVDACutOff})
+		}
+	}
+	return out
+}
