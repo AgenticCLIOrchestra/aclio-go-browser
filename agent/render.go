@@ -122,11 +122,25 @@ func screenReaderText(p preset.Preset) string {
 	if preset.Allows(p, action.TypeNVDAChangeMode) {
 		text += "\n\n" + nvdaModeGuide(p)
 	}
-	if g := nvdaSpeechGuide(p); g != "" && preset.Allows(p, action.TypePress) {
-		text += "\n\n" + g
+	if preset.Allows(p, action.TypePress) {
+		text += "\n\n" + nvdaReportGuide
+		if g := nvdaSpeechGuide(p); g != "" {
+			text += "\n\n" + g
+		}
 	}
 	return text
 }
+
+// nvdaReportGuide explains NVDA's report commands, for a preset that allows
+// pressing keys.
+const nvdaReportGuide = `NVDA's report commands work in browse and focus mode alike (press them; they
+look at the browse mode cursor in "Browse", else at the focused element, and
+change nothing): NVDA+ArrowUp the current line, NVDA+Shift+ArrowUp the selected
+text ("… selected" or "No selection"), NVDA+Tab the focused element ("Report
+document" when nothing is), NVDA+T the window title, NVDA+K the destination of
+the link at the cursor ("Not a link."), NVDA+F the formatting (font, size,
+colors, bold, …), NVDA+D the details (aria-details) of the element at the
+cursor ("No additional details"), and NVDA+C the text on the clipboard.`
 
 // nvdaModeGuide explains the nvdaChangeMode action and the modes p allows,
 // for a preset that allows it.
@@ -237,8 +251,9 @@ func nvdaSpeechGuide(p preset.Preset) string {
 	}
 	return fmt.Sprintf(`NVDA+S cycles NVDA's speech mode, whatever mode NVDA is in: %s
 ("talk" is the default; NVDA says "Speech mode on-demand", …). "on-demand"
-speaks only when you ask NVDA to report something (say all, the review
-cursor's current line, word or character, input help), "beeps" beeps instead
+speaks only when you ask NVDA to report something (say all, the report
+commands, the review cursor's current line, word or character, input help),
+"beeps" beeps instead
 of speaking (shown as "(beep)"), "off" says nothing. It affects only NVDA, not
 VoiceOver, and every turn it isn't "talk" you are reminded.`, strings.Join(modes, ", "))
 }

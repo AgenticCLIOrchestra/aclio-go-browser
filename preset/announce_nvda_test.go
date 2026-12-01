@@ -145,3 +145,21 @@ func TestAnnounceNVDASilence(t *testing.T) {
 		t.Errorf("ignored = %q", got)
 	}
 }
+
+// NVDA+Tab speaks the focus object alone (its active descendant when it has
+// one), and its role even where focus leaves it unspoken.
+func TestNVDAReportFocus(t *testing.T) {
+	opt := &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 11, AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(1), SetSize: ptr(3)}
+	lb := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 10, ActiveDescendant: opt,
+		Context: []ContextItem{{Role: "main"}}}
+	if got, want := NVDAReportFocus(lb), []string{"Apple", "list item", "1 of 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("listbox = %q, want %q", got, want)
+	}
+	item := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), Context: []ContextItem{{Role: "menu", Name: "File"}}}
+	if got, want := NVDAReportFocus(item), []string{"Open", "menu item"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("menu item = %q, want %q", got, want)
+	}
+	if got := NVDAReportFocus(nil); got != nil {
+		t.Errorf("nil = %q", got)
+	}
+}

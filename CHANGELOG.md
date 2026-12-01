@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.39.0] - 2026-12-01
+
+### Added
+- NVDA's report commands now work in browse and focus mode alike (and in review mode, as in the mode NVDA was in). In browse mode they look at the browse mode cursor, otherwise at the focused element. They change nothing, the key doesn't reach the page, and they speak in on-demand speech mode. Before, each was "NVDA command not simulated". Now:
+  - **NVDA+Up arrow:** the current line, or "blank"
+  - **NVDA+Shift+Up arrow:** "… selected", "N characters selected" from 512 characters on, or "No selection"
+  - **NVDA+Tab:** the focused element alone, or its active descendant, with its role always spoken. "<title> document" when nothing is focused
+  - **NVDA+T:** "<title> - Google Chrome"
+  - **NVDA+K:** the link's address, "Link has no apparent destination" or "Not a link."
+  - **NVDA+F:** one message in NVDA's order, such as "Times New Roman 12 pt black on white bold align left"
+  - **NVDA+D:** the text of the first `aria-details` target, or "No additional details"
+  - **NVDA+C:** the last text NVDA or the page copied, "There is no text on the clipboard", or the character count from 1024 on. The system clipboard itself is never read
+- `preset.NVDAReportFocus`: what NVDA says on NVDA+Tab
+- `preset.NVDAFormatting`, `preset.TextFormat`, `preset.RGB` and `preset.NVDAColorName`: NVDA's formatting report and its color names, ported from NVDA's `colors.py`
+- The announcer records text the page puts on the clipboard: a copy or cut event, with the page's own `clipboardData` if a handler set it, else the selection; or `navigator.clipboard.writeText`
+- The agent prompt explains the report commands to presets that allow `press`
+- `TestE2EReportCommands`, `TestNVDAColorName`, `TestNVDAFormatting`, `TestNVDAReportFocus`, `TestReportCommandOf` and `TestSelectedMessage`
+
 ## [0.38.0] - 2026-12-01
 
 ### Added
@@ -398,6 +416,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.39.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.37.0...v0.38.0
 [0.37.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.35.0...v0.36.0

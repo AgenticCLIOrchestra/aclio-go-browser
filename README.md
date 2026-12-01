@@ -249,6 +249,36 @@ with no speech at all. In key names, a capital letter after a modifier is just t
 `Control+C` is copy); Shift applies only when written, or to a capital letter on its own (`H`).
 `Default()`, `Full()` and `Motor()` hear no screen reader, so they don't get the action.
 
+**NVDA's report commands.** NVDA's `globalCommands` that report something work in browse and focus mode alike (and
+in review mode, as in the mode NVDA was in). In browse mode they look at the browse mode cursor, otherwise at the
+focused element, as NVDA does. They change nothing, and the key doesn't reach the page.
+- **NVDA+Up arrow** (`reportCurrentLine`) reads the line. In browse mode that's the cursor's line, read as moving to it
+  reads it. Otherwise it's the line of the focused text field the caret is on, or the start of the element's text.
+  An empty line is "blank".
+- **NVDA+Shift+Up arrow** (`reportCurrentSelection`) reads the selection: browse mode's, or the focused field's or
+  the page's. It says "… selected", or from 512 characters on "N characters selected" (NVDA's
+  `maxSelectionReportingLength`), or "No selection".
+- **NVDA+Tab** (`reportCurrentFocus`) reads the focused element alone, or its active descendant, with its role always
+  spoken (`preset.NVDAReportFocus`). With nothing focused it reads "<title> document".
+- **NVDA+T** (`title`) reads Chrome's window title, "<title> - Google Chrome", or the page's address when it has no
+  title.
+- **NVDA+K** (`reportLinkDestination`) reads the link's address, "Link has no apparent destination" or "Not a link.".
+- **NVDA+F** (`reportFormattingAtCaret`) reads one message in NVDA's format field order (`preset.NVDAFormatting`), with
+  colors named as NVDA names them (`preset.NVDAColorName`): font, size in points, "{color} on {background}", bold,
+  italic, strikethrough, underlined, superscript / subscript and alignment. Example: "Times New Roman 12 pt black on
+  white align left". The font is the one a Windows Chrome would use: a web font the page loaded, a font Windows ships,
+  else the generic family's Windows default. The background blends ancestors' backgrounds down to the white canvas.
+- **NVDA+D** (`reportDetailsSummary`) reads the text of the first `aria-details` target of the element at the cursor,
+  else of the focused element, or "No additional details".
+- **NVDA+C** (`reportClipboardText`) reads the clipboard: what NVDA copied (Control+C in browse mode) or the page did
+  last. That's a copy or cut, with the page's own `clipboardData` if a handler set it, else the selection; or
+  `navigator.clipboard.writeText`. Otherwise it says "There is no text on the clipboard", or from 1024 characters on,
+  how many. The system clipboard itself is never read.
+
+Pressing a report command two or three times in a row (spelling, character descriptions, a browseable message) isn't
+simulated: an agent's presses never come close enough together to count as repeats. In beeps speech mode a report
+beeps once; in on-demand mode it speaks.
+
 **NVDA's speech mode.** How NVDA speaks isn't a mode: it applies in all of them, as NVDA's `speech.SpeechMode` does.
 NVDA+S (a key, with the `press` action) cycles it in NVDA's order, as its `script_speechMode` does: `off`, `beeps`,
 `talk` (the default), `on-demand`, saying "Speech mode on-demand" and so on in talk mode as it switches; browse, focus
@@ -256,7 +286,7 @@ or review mode stays as it was. `off` records nothing from NVDA; `beeps` records
 NVDA's speak calls (a focus change is one per ancestor focus enters, as NVDA's `focusEntered` events, plus one for the
 element and one for its active descendant; a line, a quick navigation jump or a message is one);
 `on-demand` records NVDA only for the commands that report something (`speakOnDemand` in NVDA's source: say all, the
-review cursor's current line, word and character and its say all, input help). It changes only NVDA: VoiceOver, a
+report commands, the review cursor's current line, word and character and its say all, input help). It changes only NVDA: VoiceOver, a
 separate screen reader, goes on talking, and NVDA's browse / focus mode sounds play in any speech mode.
 `session.NVDASpeechMode` reads it, `State.NVDASpeechMode` carries it each turn, and while it isn't `talk`,
 `DescribeAnnouncement` reminds the agent first (`NVDA's speech mode is "on-demand" (NVDA+S changes it): …`).

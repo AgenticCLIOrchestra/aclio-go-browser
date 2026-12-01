@@ -235,12 +235,16 @@ func prevWordStart(text []rune, pos int) int {
 
 // copyJS copies its argument to the clipboard as the system clipboard NVDA
 // writes to: through a copy event it answers first, so the page's own copy
-// handlers don't run.
+// handlers don't run. It marks the copy as NVDA's, so the announcer doesn't
+// record it as the page's (copySelection records it).
 const copyJS = `function (text) {
   const onCopy = (e) => { e.clipboardData.setData('text/plain', text); e.preventDefault(); e.stopImmediatePropagation(); };
+  const mark = Symbol.for('aclio.nvdaCopy');
   window.addEventListener('copy', onCopy, { capture: true, once: true });
+  window[mark] = true;
   let ok = false;
   try { ok = document.execCommand('copy'); } catch (e) {}
+  window[mark] = false;
   window.removeEventListener('copy', onCopy, { capture: true });
   return ok;
 }`
@@ -272,6 +276,7 @@ func copySelection(a *announcer, buf *vbuf) error {
 		sayNVDA(a, "Unable to copy")
 		return nil
 	}
+	a.nvda.clipboard = copied
 	spoken := copied
 	if n := utf8.RuneCountInString(copied); n >= 1024 {
 		spoken = fmt.Sprintf("%d characters", n)

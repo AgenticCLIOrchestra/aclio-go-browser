@@ -42,10 +42,11 @@ type announcer struct {
 const announcerSignal = "__aclioAnnouncerSignal"
 
 // announcerJS installs the page side. Its queue holds, in the order they
-// happen, {kind: "focus", el} entries and {kind: "live", politeness, text,
-// nvdaOnly} entries; next() hands over a focus entry's element (the document
-// when focus was lost) and a live entry's text behind 'n' (NVDA only) or 'b'
-// (both screen readers).
+// happen, {kind: "focus", el} entries, {kind: "live", politeness, text,
+// nvdaOnly} entries and {kind: "clip", text} entries (text the page put on
+// the clipboard, for NVDA+C); next() hands over a focus entry's element (the
+// document when focus was lost), a live entry's text behind 'n' (NVDA only)
+// or 'b' (both screen readers) and a clipboard entry's text behind 'c'.
 //
 // Focus: it queues the focused element on every focusin, on input / change
 // events of the focused element, and on changes to the attributes of the
@@ -344,12 +345,57 @@ const announcerJS = `(() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', observeLive, { once: true });
   else observeLive();
 
+  // The clipboard: the text the page puts there, by a copy or cut (its own
+  // clipboardData when a handler set it, else the selection, read after the
+  // page's handlers ran) or navigator.clipboard.writeText. NVDA's own copy is
+  // recorded in Go instead.
+  const clip = (text) => push({ kind: 'clip', text: String(text).slice(0, 100000) });
+  const selected = () => {
+    const el = document.activeElement;
+    try {
+      if ((el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && el.selectionEnd > el.selectionStart) {
+        return el.value.slice(el.selectionStart, el.selectionEnd);
+      }
+    } catch (e) {}
+    const sel = getSelection();
+    return sel ? sel.toString() : '';
+  };
+  for (const type of ['copy', 'cut']) {
+    window.addEventListener(type, (e) => {
+      if (window[Symbol.for('aclio.nvdaCopy')]) return;
+      let seen = false;
+      const late = (ev) => {
+        seen = true;
+        if (ev.defaultPrevented) clip(ev.clipboardData ? ev.clipboardData.getData('text/plain') : '');
+        else { const t = selected(); if (t) clip(t); }
+      };
+      window.addEventListener(type, late, { once: true });
+      setTimeout(() => {
+        window.removeEventListener(type, late);
+        if (!seen && !e.defaultPrevented) { const t = selected(); if (t) clip(t); }
+      }, 0);
+    }, true);
+  }
+  try {
+    const cb = navigator.clipboard;
+    if (cb && cb.writeText) {
+      const write = cb.writeText.bind(cb);
+      cb.writeText = (t) => write(t).then((r) => { clip(t); return r; });
+    }
+  } catch (e) {}
+
   window.__aclioAnnouncer = {
     q,
     now: record,
     // A live entry comes out as its text behind one character: 'n' when
-    // only NVDA speaks it, 'b' when both screen readers do.
-    next: () => { const e = q.shift(); return e && (e.kind === 'live' ? (e.nvdaOnly ? 'n' : 'b') + e.text : e.el); },
+    // only NVDA speaks it, 'b' when both screen readers do; a clipboard
+    // entry as its text behind 'c'.
+    next: () => {
+      const e = q.shift();
+      if (!e) return e;
+      if (e.kind === 'clip') return 'c' + e.text;
+      return e.kind === 'live' ? (e.nvdaOnly ? 'n' : 'b') + e.text : e.el;
+    },
   };
 })()`
 
@@ -474,8 +520,16 @@ func processLocked(a *announcer) {
 			return
 		}
 		switch {
-		case ev.Result.Type == "string": // a live region spoke, which leaves focus as it was
-			if v, ok := ev.Result.Value.(string); ok && len(v) > 1 {
+		case ev.Result.Type == "string":
+			v, _ := ev.Result.Value.(string)
+			if v != "" && v[0] == 'c' { // the page put text on the clipboard
+				if a.nvda != nil {
+					a.nvda.clipboard = v[1:]
+				}
+				continue
+			}
+			// a live region spoke, which leaves focus as it was
+			if len(v) > 1 {
 				a.said = appendSaid(a, preset.Announcement{Text: v[1:], VoiceOver: v[0] != 'n', NVDA: true})
 			}
 			continue

@@ -1,0 +1,533 @@
+package session
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// The simulated NVDA's report commands (globalCommands), in any mode NVDA
+// takes keys in: NVDA+Up arrow the current line, NVDA+Shift+Up arrow the
+// selection, NVDA+Tab the focus, NVDA+T the window title, NVDA+K a link's
+// destination, NVDA+F the formatting, NVDA+D an annotation's details and
+// NVDA+C the clipboard. In browse mode they look at the browse mode cursor,
+// otherwise at the focused element, as NVDA does (its tree interceptor
+// unless it passes keys through). Each speaks even in on-demand speech mode
+// (speakOnDemand). Pressing one twice or three times (spelling, character
+// descriptions, a browseable message) isn't simulated: an agent's presses are
+// never close enough together to count as repeats.
+
+type reportCommand int
+
+const (
+	reportNone reportCommand = iota
+	reportLine
+	reportSelection
+	reportFocus
+	reportTitle
+	reportLink
+	reportFormatting
+	reportDetails
+	reportClipboard
+)
+
+// reportCommandOf is the report command k is, in the desktop layout.
+func reportCommandOf(k key) reportCommand {
+	if !k.nvda || k.ctrl || k.alt || k.meta {
+		return reportNone
+	}
+	if k.base == "ArrowUp" {
+		if k.shift {
+			return reportSelection
+		}
+		return reportLine
+	}
+	if k.shift {
+		return reportNone
+	}
+	switch strings.ToLower(k.base) {
+	case "tab":
+		return reportFocus
+	case "t":
+		return reportTitle
+	case "k":
+		return reportLink
+	case "f":
+		return reportFormatting
+	case "d":
+		return reportDetails
+	case "c":
+		return reportClipboard
+	}
+	return reportNone
+}
+
+// reportGroup is the CDP object group the report commands' element references
+// are held in.
+const reportGroup = "aclio-report"
+
+// report runs cmd, in browse mode or not, and returns what to report back.
+func report(a *announcer, cmd reportCommand, browse bool) (string, error) {
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+	var err error
+	onDemand(a.nvda, func() {
+		switch cmd {
+		case reportLine:
+			err = reportCurrentLine(a, browse)
+		case reportSelection:
+			err = reportCurrentSelection(a, browse)
+		case reportFocus:
+			err = reportCurrentFocus(a)
+		case reportTitle:
+			err = reportTitleBar(a)
+		case reportLink:
+			err = reportLinkDestination(a, browse)
+		case reportFormatting:
+			err = reportFormattingAtCaret(a, browse)
+		case reportDetails:
+			err = reportDetailsSummary(a, browse)
+		case reportClipboard:
+			reportClipboardText(a)
+		}
+	})
+	if err != nil {
+		return "", err
+	}
+	return "NVDA reported this; nothing changed, and the key didn't reach the page.", nil
+}
+
+// reportCurrentLine speaks the line at the caret (NVDA+Up arrow): in browse
+// mode the browse mode cursor's line, as moving to it would read it (fields
+// and containers included); otherwise the focused element's line: the line of
+// a text field the caret is on, or the start of the element's text. An empty
+// line is "blank". The cursor doesn't move.
+func reportCurrentLine(a *announcer, browse bool) error {
+	st := a.nvda
+	if browse {
+		buf, err := vbufFor(a)
+		if err != nil {
+			return err
+		}
+		if len(buf.lines) == 0 {
+			sayNVDA(a, "blank")
+			return nil
+		}
+		l := min(max(st.line, 0), len(buf.lines)-1)
+		items, stack := speakSegs(buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret)
+		if len(items) == 0 {
+			items = []string{"blank"}
+		}
+		sayNVDA(a, items...)
+		st.stack = backendIDs(buf, stack)
+		return nil
+	}
+	var line string
+	if err := callOnFocus(a, focusLineJS, &line); err != nil {
+		return err
+	}
+	if strings.TrimSpace(line) == "" {
+		line = "blank"
+	}
+	sayNVDA(a, line)
+	return nil
+}
+
+// reportCurrentSelection speaks the selection (NVDA+Shift+Up arrow): browse
+// mode's, or otherwise the focused text field's or the page's, "… selected"
+// (the number of characters from 512 on), or "No selection".
+func reportCurrentSelection(a *announcer, browse bool) error {
+	var text []rune
+	if browse {
+		if sel := a.nvda.sel; sel != nil {
+			buf, err := vbufFor(a)
+			if err != nil {
+				return err
+			}
+			all, _ := flatText(buf)
+			s, e := selectionBounds(*sel)
+			text = all[min(s, len(all)):min(e, len(all))]
+		}
+	} else {
+		var s string
+		if err := callOnFocus(a, focusSelectionJS, &s); err != nil {
+			return err
+		}
+		text = []rune(s)
+	}
+	if len(text) == 0 {
+		sayNVDA(a, "No selection")
+		return nil
+	}
+	sayNVDA(a, selectedMessage(text))
+	return nil
+}
+
+// selectedMessage is NVDA's "… selected" for text (speech's
+// _getSelectionMessageSpeech): the text, or from maxSelectionReportingLength
+// (512 by default) characters on, how many.
+func selectedMessage(text []rune) string {
+	if len(text) >= 512 {
+		return fmt.Sprintf("%d characters selected", len(text))
+	}
+	return selectionText(text) + " selected"
+}
+
+// reportCurrentFocus speaks the focused element (NVDA+Tab) alone, its role
+// always (preset.NVDAReportFocus); with nothing focused, the document.
+func reportCurrentFocus(a *announcer) error {
+	if a.last != nil {
+		sayNVDA(a, preset.NVDAReportFocus(a.last)...)
+		return nil
+	}
+	var title string
+	if err := evalValue(a, `document.title`, &title); err != nil {
+		return err
+	}
+	sayNVDA(a, strings.TrimSpace(title), "document")
+	return nil
+}
+
+// reportTitleBar speaks the window's title (NVDA+T): Chrome's, the page's
+// title followed by " - Google Chrome", or its address when it has none.
+func reportTitleBar(a *announcer) error {
+	var title string
+	if err := evalValue(a, windowTitleJS, &title); err != nil {
+		return err
+	}
+	sayNVDA(a, title+" - Google Chrome")
+	return nil
+}
+
+// reportLinkDestination speaks the destination of the link at the caret
+// (NVDA+K), "Link has no apparent destination" for a link without one, or
+// "Not a link.".
+func reportLinkDestination(a *announcer, browse bool) error {
+	var link *string
+	if err := callOnCaret(a, browse, linkJS, &link); err != nil {
+		return err
+	}
+	switch {
+	case link == nil:
+		sayNVDA(a, "Not a link.")
+	case *link == "":
+		sayNVDA(a, "Link has no apparent destination")
+	default:
+		sayNVDA(a, *link)
+	}
+	return nil
+}
+
+// reportFormattingAtCaret speaks the formatting of the text at the caret
+// (NVDA+F), as one message (preset.NVDAFormatting), or "No formatting
+// information".
+func reportFormattingAtCaret(a *announcer, browse bool) error {
+	var f *preset.TextFormat
+	if err := callOnCaret(a, browse, formatJS, &f); err != nil {
+		return err
+	}
+	if f == nil {
+		sayNVDA(a, "No formatting information")
+		return nil
+	}
+	sayNVDA(a, preset.NVDAFormatting(*f))
+	return nil
+}
+
+// reportDetailsSummary speaks the summary of the details (aria-details) of
+// the element at the caret, else of the focused element (NVDA+D): the text of
+// its first target, or "No additional details".
+func reportDetailsSummary(a *announcer, browse bool) error {
+	var summary *string
+	if err := callOnCaret(a, browse, detailsJS, &summary); err != nil {
+		return err
+	}
+	if summary == nil && browse {
+		if err := callOnFocus(a, detailsJS, &summary); err != nil {
+			return err
+		}
+	}
+	if summary == nil {
+		sayNVDA(a, "No additional details")
+		return nil
+	}
+	sayNVDA(a, *summary)
+	return nil
+}
+
+// reportClipboardText speaks the text on the clipboard (NVDA+C): what NVDA or
+// the page copied last (see announcerJS), "There is no text on the
+// clipboard", or from 1024 characters on, how many.
+func reportClipboardText(a *announcer) {
+	text := a.nvda.clipboard
+	switch n := utf8.RuneCountInString(text); {
+	case strings.TrimSpace(text) == "":
+		sayNVDA(a, "There is no text on the clipboard")
+	case n >= 1024:
+		sayNVDA(a, fmt.Sprintf("The clipboard contains a large amount of text. It is %d characters long", n))
+	default:
+		sayNVDA(a, text)
+	}
+}
+
+// evalValue evaluates expr in the active tab's page into out.
+func evalValue(a *announcer, expr string, out any) error {
+	var res struct {
+		Result struct {
+			Value json.RawMessage `json:"value"`
+		} `json:"result"`
+	}
+	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{"expression": expr, "returnByValue": true}, &res); err != nil {
+		return err
+	}
+	return unmarshalValue(res.Result.Value, out)
+}
+
+// callOnFocus calls fn on the focused element (the body when none is) into
+// out.
+func callOnFocus(a *announcer, fn string, out any) error {
+	var res struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+		"expression":  `document.activeElement || document.body || document.documentElement`,
+		"objectGroup": reportGroup,
+	}, &res); err != nil {
+		return err
+	}
+	return callOn(a, res.Result.ObjectID, fn, out)
+}
+
+// callOnCaret calls fn on the node at the caret into out: in browse mode the
+// node under the browse mode cursor, otherwise (or with an empty buffer) the
+// focused element.
+func callOnCaret(a *announcer, browse bool, fn string, out any) error {
+	if browse {
+		buf, err := vbufFor(a)
+		if err != nil {
+			return err
+		}
+		if len(buf.lines) > 0 {
+			if s, ok := segAt(buf, a.nvda.line, a.nvda.offset); ok {
+				n := s.node
+				for n >= 0 && buf.nodes[n].ax.BackendNodeID == 0 {
+					n = buf.nodes[n].parent
+				}
+				if n >= 0 {
+					var res struct {
+						Object struct {
+							ObjectID string `json:"objectId"`
+						} `json:"object"`
+					}
+					if err := cdpSend(a.cdp, "DOM.resolveNode", map[string]any{
+						"backendNodeId": buf.nodes[n].ax.BackendNodeID, "objectGroup": reportGroup,
+					}, &res); err != nil {
+						return err
+					}
+					return callOn(a, res.Object.ObjectID, fn, out)
+				}
+			}
+		}
+	}
+	return callOnFocus(a, fn, out)
+}
+
+// callOn calls fn with the object id as this into out.
+func callOn(a *announcer, id, fn string, out any) error {
+	if id == "" {
+		return nil
+	}
+	var res struct {
+		Result struct {
+			Value json.RawMessage `json:"value"`
+		} `json:"result"`
+		ExceptionDetails any `json:"exceptionDetails"`
+	}
+	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId": id, "functionDeclaration": fn, "returnByValue": true,
+	}, &res); err != nil {
+		return err
+	}
+	if res.ExceptionDetails != nil {
+		return fmt.Errorf("session: report: %v", res.ExceptionDetails)
+	}
+	return unmarshalValue(res.Result.Value, out)
+}
+
+func unmarshalValue(v json.RawMessage, out any) error {
+	if len(v) == 0 {
+		return nil
+	}
+	return json.Unmarshal(v, out)
+}
+
+// The page side of the report commands. A password field's characters are
+// bullets, as Chromium exposes them.
+const (
+	// focusLineJS is the line at the caret of this, the focused element: a
+	// text field's line, or the first line of its text.
+	focusLineJS = `function () {
+  const el = this;
+  const field = el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'range', 'color', 'hidden'].includes(el.type));
+  if (field) {
+    const value = el.type === 'password' ? '•'.repeat(el.value.length) : el.value;
+    let caret = value.length;
+    try { if (typeof el.selectionStart === 'number') caret = el.selectionStart; } catch (e) {}
+    const start = value.lastIndexOf('\n', caret - 1) + 1;
+    const end = value.indexOf('\n', caret);
+    return value.slice(start, end < 0 ? value.length : end);
+  }
+  let node = el;
+  if (el.isContentEditable) {
+    const sel = getSelection();
+    if (sel && sel.focusNode && el.contains(sel.focusNode)) {
+      node = sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentElement;
+      for (let p = node; p && p !== el; p = p.parentElement) {
+        if (!getComputedStyle(p).display.startsWith('inline')) { node = p; break; }
+      }
+    }
+  }
+  const text = (node.innerText || node.textContent || '').split('\n').map((s) => s.trim()).find((s) => s) || '';
+  return text;
+}`
+
+	// focusSelectionJS is the selected text: in this, the focused text
+	// field, or the page's.
+	focusSelectionJS = `function () {
+  const el = this;
+  if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) {
+    try {
+      if (typeof el.selectionStart === 'number' && el.selectionEnd > el.selectionStart) {
+        const text = el.value.slice(el.selectionStart, el.selectionEnd);
+        return el.type === 'password' ? '•'.repeat(text.length) : text;
+      }
+    } catch (e) {}
+  }
+  const sel = getSelection();
+  return sel ? sel.toString() : '';
+}`
+
+	// windowTitleJS is the title Chrome gives the window, without its own
+	// name: the page's title, else its address without the scheme.
+	windowTitleJS = `(() => {
+  const t = document.title.replace(/\s+/g, ' ').trim();
+  if (t) return t;
+  if (location.protocol === 'http:' || location.protocol === 'https:') {
+    return location.host + (location.pathname === '/' ? '' : location.pathname) + location.search;
+  }
+  return location.href;
+})()`
+
+	// linkJS is the destination of the link this is in (an element or text
+	// node): its address, "" for a link without one, null for no link.
+	linkJS = `function () {
+  const el = this.nodeType === 1 ? this : this.parentElement;
+  const link = el && el.closest('a[href], area[href], [role~="link"]');
+  if (!link) return null;
+  if (typeof link.href === 'string') return link.href;
+  if (link.href && typeof link.href.baseVal === 'string') return new URL(link.href.baseVal, document.baseURI).href;
+  return '';
+}`
+
+	// detailsJS is the summary of the first target of this element's
+	// aria-details (its text), or null when it has none.
+	detailsJS = `function () {
+  const el = this.nodeType === 1 ? this : this.parentElement;
+  if (!el) return null;
+  for (const id of (el.getAttribute('aria-details') || '').split(/\s+/).filter(Boolean)) {
+    const target = document.getElementById(id);
+    if (target) return (target.innerText || target.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+  return null;
+}`
+
+	// formatJS is the formatting of the text this is in, as Chromium gives
+	// it to NVDA: the font (the first family a Windows Chrome would use:
+	// a web font the page loaded, a font Windows ships, else the generic
+	// family's default), its size in points, the text color on the
+	// background (ancestors' blended down to the white canvas), bold (weight
+	// from 600, Blink's threshold), italic, underline and line-through (also
+	// from ancestors), superscript / subscript, and the paragraph's
+	// alignment.
+	formatJS = `function () {
+  const el = this.nodeType === 1 ? this : this.parentElement;
+  if (!el) return null;
+  const cs = getComputedStyle(el);
+  const rgba = (s) => {
+    const m = /rgba?\(([^)]*)\)/.exec(s || '');
+    if (!m) return null;
+    const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat);
+    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+  };
+  const layers = [];
+  for (let e = el; e; e = e.parentElement) {
+    const c = rgba(getComputedStyle(e).backgroundColor);
+    if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break; }
+  }
+  let bg = { r: 255, g: 255, b: 255 };
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const c = layers[i];
+    bg = { r: c.r * c.a + bg.r * (1 - c.a), g: c.g * c.a + bg.g * (1 - c.a), b: c.b * c.a + bg.b * (1 - c.a) };
+  }
+  const color = rgba(cs.color) || { r: 0, g: 0, b: 0 };
+  const rgb = (c) => ({ R: Math.round(c.r), G: Math.round(c.g), B: Math.round(c.b) });
+  const generic = { serif: 'Times New Roman', 'sans-serif': 'Arial', monospace: 'Consolas', cursive: 'Comic Sans MS',
+    fantasy: 'Impact', 'system-ui': 'Segoe UI', 'ui-serif': 'Times New Roman', 'ui-sans-serif': 'Arial', 'ui-monospace': 'Consolas',
+    emoji: 'Segoe UI Emoji', math: 'Cambria Math' };
+  const windows = ['Arial', 'Arial Black', 'Bahnschrift', 'Calibri', 'Cambria', 'Cambria Math', 'Candara', 'Cascadia Code',
+    'Cascadia Mono', 'Comic Sans MS', 'Consolas', 'Constantia', 'Corbel', 'Courier New', 'Ebrima', 'Franklin Gothic Medium',
+    'Gabriola', 'Gadugi', 'Georgia', 'Impact', 'Ink Free', 'Javanese Text', 'Leelawadee UI', 'Lucida Console',
+    'Lucida Sans Unicode', 'Malgun Gothic', 'Microsoft Himalaya', 'Microsoft JhengHei', 'Microsoft New Tai Lue',
+    'Microsoft PhagsPa', 'Microsoft Sans Serif', 'Microsoft Tai Le', 'Microsoft YaHei', 'Microsoft Yi Baiti', 'MingLiU-ExtB',
+    'Mongolian Baiti', 'MS Gothic', 'MV Boli', 'Myanmar Text', 'Nirmala UI', 'Palatino Linotype', 'Segoe MDL2 Assets',
+    'Segoe Print', 'Segoe Script', 'Segoe UI', 'Segoe UI Emoji', 'Segoe UI Historic', 'Segoe UI Symbol', 'SimSun', 'Sitka',
+    'Sylfaen', 'Symbol', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana', 'Webdings', 'Wingdings', 'Yu Gothic'];
+  const loaded = new Set();
+  try { document.fonts.forEach((f) => { if (f.status === 'loaded') loaded.add(f.family.replace(/^["']|["']$/g, '').toLowerCase()); }); } catch (e) {}
+  let family = 'Times New Roman';
+  for (const raw of cs.fontFamily.split(',')) {
+    const name = raw.trim().replace(/^["']|["']$/g, '');
+    const lower = name.toLowerCase();
+    if (generic[lower]) { family = generic[lower]; break; }
+    if (loaded.has(lower)) { family = name; break; }
+    const win = windows.find((w) => w.toLowerCase() === lower);
+    if (win) { family = win; break; }
+  }
+  let underline = false, strike = false;
+  for (let e = el; e; e = e.parentElement) {
+    const s = getComputedStyle(e);
+    const line = s.textDecorationLine || '';
+    if (line.includes('underline')) underline = true;
+    if (line.includes('line-through')) strike = true;
+    if (e !== el && (s.display.startsWith('inline-') || s.float !== 'none' || s.position === 'absolute' || s.position === 'fixed')) break;
+  }
+  let position = '';
+  let block = el;
+  for (let e = el; e; e = e.parentElement) {
+    const s = getComputedStyle(e);
+    if (!position && (s.verticalAlign === 'super' || s.verticalAlign === 'sub')) position = s.verticalAlign;
+    block = e;
+    if (s.display !== 'inline' && s.display !== 'contents') break;
+  }
+  const bs = getComputedStyle(block);
+  const rtl = bs.direction === 'rtl';
+  const align = { start: rtl ? 'right' : 'left', end: rtl ? 'left' : 'right', left: 'left', right: 'right', center: 'center',
+    justify: 'justify', '-webkit-left': 'left', '-webkit-right': 'right', '-webkit-center': 'center' }[bs.textAlign] || '';
+  return {
+    FontFamily: family,
+    FontSizePt: parseFloat(cs.fontSize) * 0.75,
+    Color: rgb(color),
+    Background: rgb(bg),
+    Bold: parseInt(cs.fontWeight, 10) >= 600,
+    Italic: cs.fontStyle === 'italic',
+    Underline: underline,
+    Strike: strike,
+    Position: position,
+    Align: align,
+  };
+}`
+)

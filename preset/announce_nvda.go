@@ -108,6 +108,23 @@ func NVDAUtterances(cur, prev *FocusedElement) int {
 	return len(utterancesNVDA(cur, prev))
 }
 
+// NVDAReportFocus is what NVDA says for cur on NVDA+Tab (globalCommands'
+// reportCurrentFocus, speaking the focus object with OutputReason.QUERY): the
+// focused element alone, without the ancestors focus entered, or its active
+// descendant when it has one (the object NVDA treats as focused), with its
+// role always spoken. It is nil for nil or an ignored element.
+func NVDAReportFocus(cur *FocusedElement) []string {
+	if cur == nil || cur.Ignored {
+		return nil
+	}
+	if ad := cur.ActiveDescendant; ad != nil {
+		if d := descendantOf(ad); !d.ignored {
+			return announceElementNVDAAs(d, nil, true)
+		}
+	}
+	return announceElementNVDAAs(elementOf(cur), nil, true)
+}
+
 // utterancesNVDA is AnnounceNVDA split into NVDA's speak calls, each
 // non-empty.
 func utterancesNVDA(cur, prev *FocusedElement) [][]string {
@@ -182,6 +199,13 @@ func contextNVDA(c ContextItem) []string {
 // element announced just before, if any: a tree item's level is spoken
 // first, and only when it differs from before's.
 func announceElementNVDA(e element, before *element) []string {
+	return announceElementNVDAAs(e, before, false)
+}
+
+// announceElementNVDAAs is announceElementNVDA, for a query (NVDA's
+// OutputReason.QUERY, as NVDA+Tab asks) when query is set: the role is then
+// always spoken, even for the roles NVDA leaves unspoken on focus.
+func announceElementNVDAAs(e element, before *element, query bool) []string {
 	if e.ignored {
 		return nil
 	}
@@ -196,7 +220,7 @@ func announceElementNVDA(e element, before *element) []string {
 	if slices.Contains(nvdaSilentValueRoles, r.kind) || value == e.name {
 		value = ""
 	}
-	if !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (e.name == "" && value == "") {
+	if query || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (e.name == "" && value == "") {
 		out = appendNonEmpty(out, roleWordNVDA(e, r))
 	}
 	out = appendNonEmpty(out, value)
