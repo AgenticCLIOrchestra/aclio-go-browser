@@ -14,14 +14,16 @@ import (
 // focus change and every change to the focused element is heard, not just
 // the state the page ends a turn in, and so is what the page announces in
 // its live regions. The page queues the element focused at each such event,
-// and the text each live region change speaks (announcerJS); Go turns each
-// focus entry into announcements for both screen readers with
-// preset.AnnounceAll (VoiceOver's wording from preset.Announce, NVDA's from
-// preset.AnnounceNVDA), against the one before, takes each live entry as
-// spoken by the readers whose rules speak it, and words an alert NVDA
-// reports (sayAlertNVDA). Each item is marked with which screen readers say
-// it. The queue is processed in the background when the page signals, after
-// each action Perform runs, and when the announcements are taken.
+// and each batch of DOM changes to live regions as data, with no screen
+// reader's rules in it (announcerJS). Go turns each focus entry into
+// announcements for both screen readers with preset.AnnounceAll
+// (VoiceOver's wording from preset.Announce, NVDA's from
+// preset.AnnounceNVDA), against the one before, and applies each reader's
+// live region rules to each batch (liveSaid, nvdaLiveAlerts, keeping the
+// regions busy and the active modal dialog per document). Each item is
+// marked with which screen readers say it. The queue is processed in the
+// background when the page signals, after each action Perform runs, and
+// when the announcements are taken.
 type announcer struct {
 	mu   sync.Mutex
 	lang preset.Language
@@ -190,17 +192,18 @@ const announcerJS = `(() => {
   // (an element with aria-live or a live role, "off" included), those that
   // insert or reveal an alert, and those that end an aria-busy. Recorded
   // with them, each node by an id that stays the same while the document
-  // lives: the whole subtree of each such region, alert, and the regions in
-  // or around an element no longer busy; the subtrees the records removed
-  // (detached, so with no styles); the ancestors of all those, and of the
-  // focused element (attributes alone, "partial"); and the records' other
-  // nodes. Each element has its attributes that matter to the rules
-  // (BATCH_ATTRS), its tag, editability, focusability, and, while attached,
-  // its computed display and visibility, whether it is rendered
+  // lives: the whole subtree of each such region and alert (and, when an
+  // aria-busy ends, of every region in the document); the elements between
+  // an alert and the node inserted or revealed with it; the subtrees the
+  // records removed (detached, so with no styles); the ancestors of all
+  // those, and of the focused element (attributes alone, "partial"); and the
+  // records' other nodes. Each element has its attributes that matter to the
+  // rules (BATCH_ATTRS), its tag, editability, focusability, and, while
+  // attached, its computed display and visibility, whether it is rendered
   // (checkVisibility) and whether it is a modal dialog (:modal); each text
-  // node its data. Old text and attribute values are in the records, and
-  // the ids of every node the delivery added, kept records or not, beside
-  // them. flush adds what VoiceOver says for the delivery (vo).
+  // node its data. Old text and attribute values are in the records; beside
+  // them, the ids of every node the delivery added, kept records or not, the
+  // document (DOC) and the facts on the dialogs focus has moved into.
   const BATCH_ATTRS = ['role', 'aria-live', 'aria-atomic', 'aria-relevant', 'aria-busy', 'aria-hidden', 'hidden',
     'aria-label', 'aria-description', 'aria-modal', 'alt', 'title'];
   const BATCH_NODES = 50000; // nodes recorded in one batch, at most
