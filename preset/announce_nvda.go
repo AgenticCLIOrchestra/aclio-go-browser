@@ -155,6 +155,9 @@ func utterancesNVDA(cur, prev *FocusedElement) [][]string {
 		now := elementOf(cur)
 		add(announceElementNVDA(now, before))
 		if ad := cur.ActiveDescendant; ad != nil {
+			for _, c := range ad.Context {
+				add(contextNVDA(c))
+			}
 			add(announceElementNVDA(descendantOf(ad), &now))
 		}
 		return out
@@ -169,10 +172,16 @@ func utterancesNVDA(cur, prev *FocusedElement) [][]string {
 	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
 	case ad == nil:
 	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID:
+		// NVDA treats the active descendant as focused: the groups around it
+		// it moved into are announced first, as focus ancestors entered.
 		var was *element
+		var wasCtx []ContextItem
 		if pad != nil {
 			b := descendantOf(pad)
-			was = &b
+			was, wasCtx = &b, pad.Context
+		}
+		for _, c := range enteredContext(ad.Context, wasCtx) {
+			add(contextNVDA(c))
 		}
 		add(announceElementNVDA(descendantOf(ad), was))
 	default:
@@ -197,7 +206,7 @@ func contextNVDA(c ContextItem) []string {
 	if r.label == "" || slices.Contains(silent, r.kind) || ((r.kind == "GROUPING" || r.kind == "INTERNALFRAME") && c.Name == "") {
 		return nil
 	}
-	return appendNonEmpty(nil, c.Name, r.label)
+	return appendNonEmpty(nil, c.Name, r.label, c.Description)
 }
 
 // announceElementNVDA is e announced in full, in NVDA's order. before is the
@@ -250,6 +259,23 @@ func announceElementNVDAAs(e element, before *element, query bool) []string {
 	return out
 }
 
+// editableNVDA reports whether NVDA treats e as editable text: an edit field
+// or anything editable.
+func editableNVDA(e element, r nvdaRole) bool {
+	return r.kind == "EDITABLETEXT" || e.state.Editable
+}
+
+// NVDAEditable reports whether fe is an editable field NVDA echoes typing in
+// and speaks the caret of (speech.isFocusEditable): editable and not read
+// only.
+func NVDAEditable(fe *FocusedElement) bool {
+	if fe == nil || fe.Ignored {
+		return false
+	}
+	e := elementOf(fe)
+	return editableNVDA(e, roleOfNVDA(e)) && !fe.ReadOnly
+}
+
 // currentNVDA is NVDA's word for an aria-current value (controlTypes'
 // IsCurrent): "current page", "current step", …, "current" for true, and ""
 // for none.
@@ -297,7 +323,9 @@ func changedItemsNVDA(e, before element) []string {
 	}
 	r := roleOfNVDA(e)
 	var out []string
-	if e.value != before.value && !slices.Contains(nvdaSilentValueRoles, r.kind) {
+	// An editable field's value change isn't spoken
+	// (EditableTextWithAutoSelectDetection): its typed characters are.
+	if e.value != before.value && !slices.Contains(nvdaSilentValueRoles, r.kind) && !editableNVDA(e, r) {
 		out = appendNonEmpty(out, e.value)
 	}
 	was := stateWordsNVDA(before, roleOfNVDA(before), true)

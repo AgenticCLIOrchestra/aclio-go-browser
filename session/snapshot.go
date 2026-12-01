@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
@@ -195,6 +196,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	fe.Required = fe.Required || domRequired
 	fe.Current, fe.Protected = current, protected
 	fe.Context, fe.NodeID = ax.Context, ax.NodeID
+	dialogDescriptions(s, fe.Context, ax.ContextIDs)
 	axExtras(s, ax, &fe.AXState)
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing {
 		current := ad.Current
@@ -202,7 +204,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		if err != nil || adID == "" {
 			return err
 		}
-		if ax, err = axNode(s, adID, false); err != nil {
+		if ax, err = axNode(s, adID, true); err != nil {
 			return err
 		}
 		if ax.State.Ignored {
@@ -211,9 +213,159 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		}
 		ad.Role, ad.Name, ad.NameSources, ad.Value, ad.Description, ad.AXState = ax.Role, ax.Name, ax.NameSources, ax.Value, ax.Description, ax.State
 		ad.NodeID, ad.Current = ax.NodeID, current
+		// Its ancestors inside the focused element (a group of options, say).
+		if i := slices.Index(ax.ContextIDs, fe.NodeID); i >= 0 {
+			ad.Context = slices.Clone(ax.Context[i+1:])
+		}
 		axExtras(s, ax, &ad.AXState)
 	}
 	return nil
+}
+
+// dialogDescriptions gives each dialog in ctx (with backendDOMNodeIds ids)
+// that NVDA reads the text of, and has no description of its own, that text
+// as its description: NVDA's Dialog behaviour, which its Chrome support
+// keeps for a native <dialog> and role="alertdialog" but drops for
+// role="dialog" (ia2Web, "#2390: Don't try to calculate text for ARIA
+// dialogs").
+func dialogDescriptions(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
+	for i := range ctx {
+		if ctx[i].Description != "" || (ctx[i].Role != "dialog" && ctx[i].Role != "alertdialog") || i >= len(ids) {
+			continue
+		}
+		if ctx[i].Role == "dialog" && explicitRole(s, ids[i], "dialog") {
+			continue
+		}
+		budget := 200
+		ctx[i].Description = strings.Join(dialogText(s, ids[i], &budget), " ")
+	}
+}
+
+// explicitRole reports whether the element with backendNodeId id has role
+// among the tokens of its role attribute.
+func explicitRole(s playwright.CDPSession, id int, role string) bool {
+	var desc struct {
+		Node struct {
+			Attributes []string `json:"attributes"`
+		} `json:"node"`
+	}
+	if cdpSend(s, "DOM.describeNode", map[string]any{"backendNodeId": id}, &desc) != nil {
+		return false
+	}
+	for i := 0; i+1 < len(desc.Node.Attributes); i += 2 {
+		if desc.Node.Attributes[i] == "role" {
+			return slices.Contains(strings.Fields(strings.ToLower(desc.Node.Attributes[i+1])), role)
+		}
+	}
+	return false
+}
+
+// dialogText is NVDA's Dialog.getDialogText over Chromium's accessibility
+// tree: the text of the dialog's static text, labels, links and read-only
+// single-line fields, looking into its layout children (sections,
+// paragraphs, groupings, property pages), and skipping text right after a
+// grouping and a name the next sibling repeats. Headings, buttons and other
+// controls aren't its text. budget caps the nodes read.
+func dialogText(s playwright.CDPSession, id int, budget *int) []string {
+	children := axChildren(s, id, budget)
+	var out []string
+	for i, c := range children {
+		role, internal := "", ""
+		if c.Role != nil {
+			if c.Role.Type == "internalRole" {
+				internal = c.Role.Value
+			} else {
+				role = c.Role.Value
+			}
+		}
+		ax := axFromNode(c)
+		if ax.State.Disabled {
+			continue
+		}
+		roleOf := func(n cdpAXNode) string {
+			if n.Role == nil {
+				return ""
+			}
+			return n.Role.Value
+		}
+		switch {
+		case role == "" && internal != "StaticText" && internal != "LabelText" || role == "generic" || role == "paragraph" || role == "group" || role == "tabpanel":
+			out = append(out, dialogText(s, c.BackendNodeID, budget)...)
+			continue
+		case internal == "StaticText" || internal == "LabelText" || role == "link" || (role == "textbox" && ax.State.ReadOnly && !ax.State.Multiline):
+		default:
+			continue
+		}
+		if i > 0 && roleOf(children[i-1]) == "group" {
+			continue
+		}
+		if i > 1 && roleOf(children[i-1]) == "image" && roleOf(children[i-2]) == "group" {
+			continue
+		}
+		name := ""
+		if ax.Name != nil {
+			name = strings.TrimSpace(*ax.Name)
+		}
+		if name != "" && i < len(children)-1 {
+			next := children[i+1]
+			if r := roleOf(next); r != "image" && r != "StaticText" && r != "separator" && r != "button" &&
+				next.Name != nil && strings.TrimSpace(next.Name.Value) == name {
+				continue
+			}
+		}
+		if role == "link" { // its name, then its text (the same, for most)
+			out = appendNonEmptyText(out, name)
+		}
+		if internal == "StaticText" || internal == "LabelText" || role == "link" {
+			out = appendNonEmptyText(out, name)
+		} else if ax.Value != nil {
+			out = appendNonEmptyText(out, *ax.Value)
+		}
+	}
+	return out
+}
+
+func appendNonEmptyText(out []string, s string) []string {
+	if s = strings.Join(strings.Fields(s), " "); s != "" {
+		out = append(out, s)
+	}
+	return out
+}
+
+// axChildren are the accessibility children of the node with backendNodeId
+// id, in order, ignored nodes' children in their place.
+func axChildren(s playwright.CDPSession, id int, budget *int) []cdpAXNode {
+	if *budget <= 0 || id == 0 {
+		return nil
+	}
+	*budget--
+	var rel struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(s, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": id, "fetchRelatives": true}, &rel) != nil {
+		return nil
+	}
+	byID := map[string]cdpAXNode{}
+	self := ""
+	for _, n := range rel.Nodes {
+		byID[n.NodeID] = n
+		if n.BackendNodeID == id && self == "" {
+			self = n.NodeID
+		}
+	}
+	var out []cdpAXNode
+	for _, c := range byID[self].ChildIDs {
+		n, ok := byID[c]
+		if !ok {
+			continue
+		}
+		if n.Ignored {
+			out = append(out, axChildren(s, n.BackendNodeID, budget)...)
+			continue
+		}
+		out = append(out, n)
+	}
+	return out
 }
 
 // axExtras fills in st's properties the session works out from ax's
@@ -378,6 +530,7 @@ type axInfo struct {
 	// which the session turns into State.Details and State.ErrorMessage.
 	URL                  string
 	DetailsIDs, ErrorIDs []int
+	ContextIDs           []int // each Context item's backendDOMNodeId
 }
 
 // axFromNode picks the role, name, name sources, value, description and states
@@ -588,6 +741,8 @@ func axState(n cdpAXNode) preset.AXState {
 			st.Modal = isBool && b
 		case "multiline":
 			st.Multiline = isBool && b
+		case "editable":
+			st.Editable = isStr && str != "" && str != "false"
 		}
 	}
 	return st
@@ -598,11 +753,18 @@ func axState(n cdpAXNode) preset.AXState {
 // not ignored, not a generic wrapper or role "none", and not one of
 // Chromium's internal roles (which include the document root).
 func axContext(nodes []cdpAXNode, id string) []preset.ContextItem {
+	ctx, _ := axContextNodes(nodes, id)
+	return ctx
+}
+
+// axContextNodes is axContext with each item's backendDOMNodeId.
+func axContextNodes(nodes []cdpAXNode, id string) ([]preset.ContextItem, []int) {
 	byID := make(map[string]cdpAXNode, len(nodes))
 	for _, n := range nodes {
 		byID[n.NodeID] = n
 	}
 	var ctx []preset.ContextItem
+	var ids []int
 	seen := map[string]bool{id: true}
 	for n, ok := byID[byID[id].ParentID]; ok && !seen[n.NodeID]; n, ok = byID[n.ParentID] {
 		seen[n.NodeID] = true
@@ -613,10 +775,15 @@ func axContext(nodes []cdpAXNode, id string) []preset.ContextItem {
 		if n.Name != nil {
 			item.Name = n.Name.Value
 		}
+		if n.Description != nil {
+			item.Description = n.Description.Value
+		}
 		ctx = append(ctx, item)
+		ids = append(ids, n.BackendNodeID)
 	}
 	slices.Reverse(ctx)
-	return ctx
+	slices.Reverse(ids)
+	return ctx, ids
 }
 
 // axNode returns what the node in Chromium's accessibility tree of the
@@ -650,7 +817,7 @@ func axNode(s playwright.CDPSession, id string, withContext bool) (axInfo, error
 	}, &rel); err != nil {
 		return axInfo{}, err
 	}
-	ax.Context = axContext(rel.Nodes, tree.Nodes[0].NodeID)
+	ax.Context, ax.ContextIDs = axContextNodes(rel.Nodes, tree.Nodes[0].NodeID)
 	return ax, nil
 }
 

@@ -163,7 +163,7 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			processAnnouncements(b.announcer)
 		}
 		if !nvdaTakesKeys(b) {
-			return nil, keyboard.Type(d.Text)
+			return nil, typeInField(b, d.Text)
 		}
 		return typeThroughNVDA(b, d.Text)
 	case action.Fill:
@@ -180,7 +180,9 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		if handled {
 			return result, err
 		}
-		return result, keyboard.Press(d.Key) // result: e.g. NVDA passed it through
+		// result: e.g. NVDA passed it through. In an editable field NVDA
+		// speaks for the key (see editing.go).
+		return result, pressInField(b, d.Key, func() error { return keyboard.Press(d.Key) })
 	case action.Wait:
 		page.WaitForTimeout(float64(d.Milliseconds))
 		return nil, nil

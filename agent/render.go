@@ -123,7 +123,7 @@ func screenReaderText(p preset.Preset) string {
 		text += "\n\n" + nvdaModeGuide(p)
 	}
 	if preset.Allows(p, action.TypePress) {
-		text += "\n\n" + nvdaReportGuide + "\n\n" + nvdaReviewGuide
+		text += "\n\n" + nvdaEditingGuide + "\n\n" + nvdaReportGuide + "\n\n" + nvdaReviewGuide
 		if g := nvdaSpeechGuide(p); g != "" {
 			text += "\n\n" + g
 		}
@@ -168,6 +168,16 @@ Objects: NVDA+Shift+ArrowUp / ArrowDown / ArrowLeft / ArrowRight for parent /
 first child / previous / next, NVDA+Shift+O the current one, NVDA+Backspace to
 focus, NVDA+Enter activates. Say all is NVDA+A, the current line NVDA+L, the
 selection NVDA+Shift+S, and sleep mode NVDA+Shift+Z.`
+
+// nvdaEditingGuide explains what NVDA says in an editable field in focus
+// mode, for a preset that allows pressing keys.
+const nvdaEditingGuide = `In an editable field in focus mode, NVDA doesn't read the field's value as it
+changes: it speaks each character you type ("c", "space", "comma"; "star" in a
+password field), and what the caret lands on when you move it: the character
+(ArrowLeft / ArrowRight, Home / End; "blank" past the end), the word
+(Control+ArrowLeft / ArrowRight) or the line (ArrowUp / ArrowDown). Backspace
+says the character it deleted, Delete the character now at the caret, and Shift
+with those keys says what became selected. NVDA+ArrowUp reads the whole line.`
 
 // nvdaReportGuide explains NVDA's report commands, for a preset that allows
 // pressing keys.

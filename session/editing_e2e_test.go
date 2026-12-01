@@ -1,0 +1,108 @@
+package session
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+)
+
+const editingPage = `<!doctype html><title>Edit</title>
+<label for="t">Name</label> <input id="t">
+<label for="pw">PIN</label> <input id="pw" type="password">
+<label for="ta">Notes</label> <textarea id="ta"></textarea>
+<div role="listbox" tabindex="0" id="lb" aria-label="Food" aria-activedescendant="o1">
+  <div role="group" aria-label="Fruit"><div role="option" id="o1">Apple</div><div role="option" id="o2">Pear</div></div>
+  <div role="group" aria-label="Vegetables"><div role="option" id="o3">Leek</div></div>
+</div>
+<button id="open" onclick="document.getElementById('d').showModal(); document.getElementById('ok').focus()">Open</button>
+<dialog id="d" aria-labelledby="dh"><h2 id="dh">Delete file?</h2><p>This can't be undone.</p><button id="ok">OK</button></dialog>
+<div role="dialog" aria-label="Settings" id="ad"><p>Some text</p><button id="ab">Close</button></div>
+<div role="alertdialog" aria-labelledby="ah" id="al"><h2 id="ah">Session expiring</h2><p>You will be <b>signed out</b>.</p><button id="alb">Stay</button></div>
+<script>
+const lb = document.getElementById('lb');
+const ids = ['o1', 'o2', 'o3'];
+lb.addEventListener('keydown', (e) => {
+  const i = ids.indexOf(lb.getAttribute('aria-activedescendant'));
+  if (e.key === 'ArrowDown' && i < ids.length - 1) { lb.setAttribute('aria-activedescendant', ids[i + 1]); e.preventDefault(); }
+  if (e.key === 'ArrowUp' && i > 0) { lb.setAttribute('aria-activedescendant', ids[i - 1]); e.preventDefault(); }
+});
+</script>`
+
+func editingServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, editingPage)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// NVDA in focus mode: typing is echoed character by character (not the
+// field's value), moving the caret speaks the character, word or line at it,
+// Backspace the character it deleted, Delete the one now at the caret,
+// Shift-selecting the selection change; a group around a list box's active
+// descendant is announced as it's entered; a native <dialog> and an
+// alertdialog have their text read on entry, a role="dialog" doesn't.
+func TestE2EFocusModeEditing(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, editingServer(t), "/edit")
+	expect := func(label string, want []string, as ...action.Action) {
+		t.Helper()
+		if nvda, _, _ := browseStep(t, b, as...); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("%s: NVDA %q, want %q", label, nvda, want)
+		}
+	}
+	focus := func(sel string, want []string) {
+		t.Helper()
+		if err := b.active.Focus(sel); err != nil {
+			t.Fatal(err)
+		}
+		expect("focus "+sel, want)
+	}
+
+	focus("#t", []string{"Name", "edit"})
+	expect("typing", []string{"a", "b", "space", "c"}, typeText("#t", "ab c"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"ArrowLeft", []string{"c"}},
+		{"ArrowLeft", []string{"space"}},
+		{"Home", []string{"a"}},
+		{"End", []string{"blank"}},
+		{"Backspace", []string{"c"}}, // the character deleted
+		{"ArrowLeft", []string{"space"}},
+		{"Delete", []string{"blank"}}, // the character now at the caret
+		{"Shift+ArrowLeft", []string{"b selected"}},
+		{"Shift+Home", []string{"a selected"}},
+		{"ArrowRight", []string{"blank"}},
+		{"Control+ArrowLeft", []string{"ab"}},
+		{"x", []string{"x"}},
+		{"!", []string{"bang"}}, // NVDA's symbol name
+	} {
+		expect(c.key, c.want, press(c.key))
+	}
+	if v, _ := b.active.Evaluate(`() => document.getElementById('t').value`); v != "x!ab" {
+		t.Errorf("value %q, want x!ab", v)
+	}
+	expect("password", []string{"PIN", "edit", "protected", "star", "star"}, typeText("#pw", "12"))
+	expect("textarea", []string{"Notes", "edit", "multi line", "o", "n", "e", "t", "w", "o"}, typeText("#ta", "one\ntwo"))
+	expect("ArrowUp", []string{"one"}, press("ArrowUp"))
+	expect("ArrowDown", []string{"two"}, press("ArrowDown"))
+
+	focus("#lb", []string{"Food", "list", "Fruit", "grouping", "Apple", "1 of 2"})
+	expect("ArrowDown", []string{"Pear", "2 of 2"}, press("ArrowDown"))
+	expect("ArrowDown", []string{"Vegetables", "grouping", "Leek", "1 of 1"}, press("ArrowDown"))
+	expect("ArrowUp", []string{"Fruit", "grouping", "Pear", "2 of 2"}, press("ArrowUp"))
+
+	expect("native dialog", []string{"Delete file?", "dialog", "This can't be undone.", "OK", "button"}, click("#open"))
+	b.active.Evaluate(`() => document.getElementById('d').close()`)
+	browseStep(t, b)
+	focus("#ab", []string{"Settings", "dialog", "Close", "button"}) // role="dialog": no text
+	focus("#alb", []string{"Session expiring", "dialog", "You will be signed out .", "Stay", "button"})
+}
