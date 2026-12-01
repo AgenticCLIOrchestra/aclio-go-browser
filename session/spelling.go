@@ -6,7 +6,7 @@ import (
 )
 
 // NVDA's spelling (speech.speakSpelling), as its commands do on a second or
-// third press: each character separately (one utterance each), by its symbol
+// third press: each character separately (in one speak call), by its symbol
 // name ("space", "comma", see spellName), or with character descriptions by
 // its description, which English has for the letters only (NVDA's
 // characterDescriptions.dic: the NATO alphabet as NVDA spells it), other
@@ -56,9 +56,8 @@ func resetRepeats(b *Browser) {
 	b.nvda.lastKey, b.nvda.repeats = "", 0
 }
 
-// saySpelling says text spelled, each character its own utterance.
+// saySpelling says text spelled: one speak call (speakSpelling), each
+// character its own item.
 func saySpelling(a *announcer, text string, descriptions bool) {
-	for _, item := range spellItems(text, descriptions) {
-		sayNVDA(a, item)
-	}
+	sayNVDA(a, spellItems(text, descriptions)...)
 }
