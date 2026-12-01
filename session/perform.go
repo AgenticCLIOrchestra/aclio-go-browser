@@ -34,9 +34,12 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 		return performed
 	}
 
-	// What the screen reader said before this batch is heard first; then,
-	// after each action, what it set off, before the next action can move on.
+	// What the screen reader said before this batch is heard first, in full;
+	// then, after each action, what it set off, before the next action can
+	// move on (and cut NVDA off, interrupt.go).
 	processAnnouncements(b.announcer)
+	startBatch(b.announcer)
+	defer endBatch(b.announcer)
 	for i := range performed {
 		p := &performed[i]
 		p.Attempted = true
@@ -53,6 +56,9 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 			}
 		}
 		processAnnouncements(b.announcer)
+		if p.Type == action.TypeWait {
+			startBatch(b.announcer) // time to finish speaking
+		}
 		if err != nil {
 			setReason(p, err)
 			break
@@ -179,6 +185,7 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		}
 		return nil, el.Fill(d.Value)
 	case action.Press:
+		cutOffForKey(b, d.Key)
 		handled, result, err := nvdaKey(b, d.Key)
 		if handled {
 			return result, err
@@ -219,6 +226,7 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		}
 		return &content, nil
 	case action.NVDAChangeMode:
+		cutOffForKey(b, "NVDA+Space") // as the keys that change the mode would
 		return nil, setNVDAMode(b, d.Mode)
 	case action.ListArtifacts:
 		names, err := listArtifacts(b.artifactsDir)

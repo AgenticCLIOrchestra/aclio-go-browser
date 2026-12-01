@@ -55,7 +55,7 @@ func speechModeNote(m NVDASpeechMode) string {
 }
 
 func describeAnnouncement(s State) string {
-	vo, nvda := VoiceOverSaid(s.Announcement), NVDASaid(s.Announcement)
+	vo, nvda := VoiceOverSaid(s.Announcement), nvdaLines(s.Announcement)
 	if s.NVDAMode != "" && s.NVDAMode != action.NVDAModeFocus {
 		out := fmt.Sprintf("VoiceOver is off because NVDA's mode is set to %q, not %q. Set it back to %q with %s to hear VoiceOver again.",
 			s.NVDAMode, action.NVDAModeFocus, action.NVDAModeFocus, action.TypeNVDAChangeMode)
@@ -75,6 +75,22 @@ func describeNVDA(vo, nvda []string) string {
 		return "NVDA said the same."
 	}
 	return describeSaid("NVDA", nvda)
+}
+
+// nvdaLines is NVDA's feed as the agent reads it: an item NVDA cut itself
+// off from marked "(cut off)".
+func nvdaLines(as []Announcement) []string {
+	lines := []string{}
+	for _, a := range as {
+		switch {
+		case !a.NVDA:
+		case a.NVDACutOff:
+			lines = append(lines, a.Text+" (cut off)")
+		default:
+			lines = append(lines, a.Text)
+		}
+	}
+	return lines
 }
 
 func describeSaid(reader string, said []string) string {
