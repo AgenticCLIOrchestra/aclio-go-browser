@@ -219,34 +219,69 @@ when that's different ("H"), and the description of the command bound to it in t
 from NVDA's source ("moves to the next heading", "Activates the current object in the document"; the cursor movement
 keys have none there, so only their name). It covers all of NVDA's keyboard commands in the desktop layout, global
 ones in every mode and browse mode's in browse mode (the elements list, NVDA+F7, in focus mode too), including those
-the simulation doesn't perform (the elements list, find, object navigation, NVDA's settings dialogs, ...), plus
-NVDA+Shift+Z for sleep mode. Numpad keys get NVDA's names, with NumLock off ("numpad 8"). Nothing happens and no key reaches the page until NVDA+1 again (or
-`nvdaChangeMode`) turns it off ("input help off"), back in the mode NVDA was in. `Review` turns on NVDA's review cursor
-in document review (NVDA says "Document review"): it reads the virtual buffer without moving focus, the page or the
-browse mode cursor, with NVDA's review commands on its desktop layout (globalCommands' `script_review_*`): Numpad7 /
-Numpad8 / Numpad9 the previous / current / next line, Numpad4 / 5 / 6 the word, Numpad1 / 2 / 3 the character,
-Shift+Numpad7 / Shift+Numpad9 the top / bottom line, Shift+Numpad1 / Shift+Numpad3 the start / end of the line,
-NumpadAdd say all, NVDA+PageUp / NVDA+PageDown "Movement by page not supported" (a virtual buffer has no page unit).
-At the edges NVDA says "Top" / "Bottom" (lines, words) or "Left" / "Right" (characters) and reads what's there again;
-characters stay on the line, words cross lines. Other keys do what they did in the mode NVDA was in (browse mode's
-quick navigation, say, or keys reaching the page), and the review cursor follows focus and the browse mode cursor, as
-NVDA's `followFocus` / `followCaret` (on by default) do. Setting another mode leaves it. Real NVDA has the review keys in
-every mode; here they are review mode's, so the numpad still reaches the page elsewhere, and object and screen review,
-spelling on a double press, and the laptop layout aren't simulated. `Native selection` is browse mode with NVDA's
+the simulation doesn't perform (the elements list, find, NVDA's settings dialogs, ...). In the laptop layout it
+describes the laptop keys (see below). Numpad keys get NVDA's names, with NumLock off ("numpad 8"). Nothing happens and no key reaches the page until NVDA+1 again (or
+`nvdaChangeMode`) turns it off ("input help off"), back in the mode NVDA was in. `Review` puts the review cursor (see
+below) in document review, with VoiceOver off (NVDA says "Document review"); other keys do what they did in the mode
+NVDA was in (browse mode's quick navigation, say, or keys reaching the page). Setting another mode leaves it, the
+review cursor staying in document review. `Native selection` is browse mode with NVDA's
 native selection mode on (also NVDA+Shift+F10 in browse mode, as NVDA's `toggleNativeAppSelectionMode`, which its Chrome
 buffer supports): NVDA says "Native app selection mode enabled" / "disabled", mirrors its text selection (see Browse
 mode below) into the page's own selection, and lets Control+C reach the page, which copies the selection itself (its
 copy handlers run). It lasts across switches to focus mode and back, as NVDA's does; setting `Browse` turns it off.
-`Sleep` puts NVDA to sleep (also NVDA+Shift+S, or the laptop layout's NVDA+Shift+Z, as NVDA's
+`Sleep` puts NVDA to sleep (also NVDA+Shift+S, NVDA+Shift+Z in the laptop layout, as NVDA's
 `toggleCurrentAppSleepMode`): NVDA says "Sleep mode on" and then ignores the page entirely, saying nothing about it (and
-VoiceOver is off), and every key reaches the page, browse mode's and NVDA's commands included, except NVDA+Shift+S and
-NVDA+Shift+Z, the one command NVDA allows in sleep mode. Either key (or `nvdaChangeMode`) wakes it: "Sleep mode off", the focused element is announced again in full (wherever keys moved focus
+VoiceOver is off), and every key reaches the page, browse mode's and NVDA's commands included, except that key, the one
+command NVDA allows in sleep mode. It (or `nvdaChangeMode`) wakes NVDA: "Sleep mode off", the focused element is announced again in full (wherever keys moved focus
 while asleep), and NVDA is back in the mode it was in. `Preset.NVDAModes` limits the modes a preset may set (nil: all
 of them; it must include `Focus`); `preset.Check` refuses the others and the schema doesn't offer them. `Run` passes
 them to the session too (`session.SetNVDAModes`), so a key can't enter a mode the preset leaves out either: NVDA+Shift+S
 then does nothing. `Blind()` leaves out `Sleep`: it silences NVDA, which, with VoiceOver off, would leave a blind user
 with no speech at all. In key names, a capital letter after a modifier is just the key (`NVDA+S` is speech mode,
 `Control+C` is copy); Shift applies only when written, or to a capital letter on its own (`H`).
+
+**NVDA's review cursor and navigator object** (NVDA's `review.py` and globalCommands' `script_review_*` /
+`script_navigatorObject_*`) work in every mode NVDA takes keys in, as in NVDA. Their numpad keys are NVDA's (NumLock
+off), so they don't reach the page.
+- **Review keys:** Numpad7 / Numpad8 / Numpad9 the previous / current / next line, Numpad4 / 5 / 6 the word, Numpad1 /
+  2 / 3 the character, Shift+Numpad7 / Shift+Numpad9 the top / bottom line, Shift+Numpad1 / Shift+Numpad3 the start /
+  end of the line, NumpadAdd say all. NVDA+PageUp / NVDA+PageDown say "Movement by page not supported" (a virtual
+  buffer has no page unit). At the edges NVDA says "Top" / "Bottom" (lines, words) or "Left" / "Right" (characters)
+  and reads what's there again; characters stay on the line, words cross lines.
+- **Review modes:** object review (the default) reads the navigator object's text: a field or link's own text
+  ("cats"), a container's lines. Document review reads the whole virtual buffer. Screen review reads what NVDA's
+  display model gets from Chrome's window, which draws its text without it: "blank". NVDA+Numpad7 / NVDA+Numpad1 switch
+  to the next / previous mode, saying its name and the line there ("Document review", "No next review mode").
+- **Following:** moving the browse mode cursor (any movement key) puts the review cursor there, in document review
+  (NVDA's `handleCaretMove` switches object review to it; screen review doesn't follow). Moving focus makes the focused
+  element the navigator object, with the review cursor on it (`followFocus` / `followCaret`, on by default). It moves
+  when a review key next needs it, so focus changes cost nothing extra.
+- **Object navigation** (simple review mode, on by default: layout objects such as unnamed sections, paragraphs and
+  groupings, and empty text, are passed through, as their content isn't):
+  - NVDA+Numpad8 / NVDA+Numpad2 / NVDA+Numpad4 / NVDA+Numpad6 move to the parent / first child / previous / next object.
+    At the end NVDA says "No containing object", "No objects inside", "No previous" or "No next". The document is the
+    top: Chrome's window objects above it aren't simulated.
+  - NVDA+Numpad3 / NVDA+Numpad9 move to the next / previous object in a flattened view.
+  - NVDA+Numpad5 says the current object, its role always.
+  - NVDA+NumpadSubtract moves back to focus ("Move to focus").
+  - NVDA+Shift+NumpadSubtract moves focus to it ("Move focus").
+  - NVDA+NumpadEnter activates what is at the review cursor ("Activate").
+  - Each object is spoken as NVDA speaks an object (name, role, value, states, …), and the review cursor moves to it.
+- **Copying:**
+  - NVDA+F9 marks the start ("Start marked"). NVDA+Shift+F9 goes back to it ("No start marker set" when there's none,
+    or it was marked in another review mode or object).
+  - NVDA+F10 selects from it up to and including the review cursor ("Wel selected", in document review; elsewhere
+    "Can't select text, press twice to copy"). Pressed again right after (the same key with no other key between, the
+    simulation's double press), it copies it ("Copied to clipboard: Wel") and clears the mark.
+- **Formatting:** NVDA+Shift+F reports the formatting at the review cursor, as NVDA+F does at the caret.
+
+**NVDA's keyboard layout.** `Preset.NVDAKeyboardLayout` (`session.SetNVDAKeyboardLayout`, which `Run` calls) is
+`desktop` (the default) or `laptop`, as NVDA's keyboard layout setting. In the laptop layout, each laptop key from
+NVDA's source is read as its command's desktop key, and a desktop-only key does nothing. The review cursor is on
+NVDA+arrows, NVDA+Shift+. / NVDA+Control+. / NVDA+. and NVDA+Home / End. Objects are on NVDA+Shift+arrows,
+NVDA+Shift+O and NVDA+Backspace; review modes on NVDA+PageUp / PageDown. Say all is NVDA+A, the current line NVDA+L,
+the selection NVDA+Shift+S, and sleep mode NVDA+Shift+Z. The numpad keys work in both layouts. The agent's prompt
+lists the laptop keys when its preset uses that layout.
 `Default()`, `Full()` and `Motor()` hear no screen reader, so they don't get the action.
 
 **NVDA's report commands.** NVDA's `globalCommands` that report something work in browse and focus mode alike (and
@@ -286,7 +321,7 @@ or review mode stays as it was. `off` records nothing from NVDA; `beeps` records
 NVDA's speak calls (a focus change is one per ancestor focus enters, as NVDA's `focusEntered` events, plus one for the
 element and one for its active descendant; a line, a quick navigation jump or a message is one);
 `on-demand` records NVDA only for the commands that report something (`speakOnDemand` in NVDA's source: say all, the
-report commands, the review cursor's current line, word and character and its say all, input help). It changes only NVDA: VoiceOver, a
+report commands, the review cursor's current line, word and character, its say all and formatting, the current navigator object, input help). It changes only NVDA: VoiceOver, a
 separate screen reader, goes on talking, and NVDA's browse / focus mode sounds play in any speech mode.
 `session.NVDASpeechMode` reads it, `State.NVDASpeechMode` carries it each turn, and while it isn't `talk`,
 `DescribeAnnouncement` reminds the agent first (`NVDA's speech mode is "on-demand" (NVDA+S changes it): …`).

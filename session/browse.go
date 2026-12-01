@@ -33,8 +33,22 @@ type nvdaState struct {
 	// inReview is set while in review mode, also while its other keys are
 	// handled as in the mode NVDA was in (VoiceOver stays off).
 	inReview bool
-	// review is the review cursor (see review.go).
-	review cursorState
+	// review is the review cursor, in reviewMode's text ("object", the
+	// default, "document" or "screen"); nav is the navigator object's
+	// backendDOMNodeId (0: the object at the review cursor, or the focus);
+	// reviewStale is set when focus moved (followFocus) and the review
+	// cursor is to move to it before it is next used; mark is the start
+	// marked for copying (NVDA+F9); see review.go.
+	review      cursorState
+	reviewMode  string
+	nav         int
+	reviewStale bool
+	mark        *reviewMark
+	// lastKey is the gestureID of the key NVDA was given last: the same key
+	// again is a repeated press (getLastScriptRepeatCount).
+	lastKey string
+	// layout is NVDA's keyboard layout ("" means desktop, see laptop.go).
+	layout preset.NVDAKeyboardLayout
 	// sel is browse mode's text selection, nil when nothing is selected;
 	// native is set while native selection mode mirrors it into the page
 	// (see selection.go). Native selection mode lasts across switches to
@@ -328,12 +342,24 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 		announceFocus(a, fe)
 		st.before, st.mode = modeOf(st), action.NVDAModeReview
 		a.last = fe
-		reviewToFocus(a)
 		return
 	}
 	mode := modeOf(st)
 	pass := preset.NVDAShouldPassThrough(fe)
 	same := a.last != nil && fe.NodeID != 0 && fe.NodeID == a.last.NodeID
+	if !same {
+		// The review cursor follows: to the browse mode cursor, now on fe, in
+		// browse mode (followCaret), else to fe (followFocus).
+		defer func() {
+			if modeOf(st) == action.NVDAModeBrowse {
+				reviewFollow(st)
+			}
+			reviewToFocus(st, fe)
+			if modeOf(st) == action.NVDAModeBrowse {
+				st.reviewStale = false
+			}
+		}()
+	}
 	switch {
 	case mode == action.NVDAModeBrowse && same:
 		// The focused element changed in place (e.g. a check box ticked):
@@ -604,7 +630,13 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	processLocked(a)
 	st := a.nvda
-	k := parseKey(key)
+	pressed := parseKey(key)
+	// The same key as just before is a repeated press (NVDA+F10 twice).
+	repeat := gestureID(pressed) == st.lastKey
+	st.lastKey = gestureID(pressed)
+	// In the laptop layout a laptop key is read as its desktop key, and a
+	// desktop-only key does nothing (see laptop.go).
+	k, unbound := layoutKey(st.layout, pressed)
 	mode := modeOf(st)
 	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
 
@@ -615,9 +647,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		msg := fmt.Sprintf("NVDA passed this key straight through to the page; it is back in %q mode.", modeOf(st))
 		return false, &msg, nil
 	}
-	// Sleep mode: every key reaches the page, except NVDA+Shift+S (or
-	// NVDA+Shift+Z), which wakes NVDA (and puts it to sleep from any other
-	// mode).
+	// Sleep mode: every key reaches the page, except NVDA+Shift+S
+	// (NVDA+Shift+Z in the laptop layout), which wakes NVDA (and puts it to
+	// sleep from any other mode).
 	if mode == action.NVDAModeSleep {
 		if isSleepKey(k) {
 			leaveSleep(a, st)
@@ -630,13 +662,16 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return handled("NVDA's sleep mode isn't available: nothing happened, and the key didn't reach the page.")
 		}
 		enterSleep(a, st)
-		return handled("NVDA went to sleep: it ignores the page and every key reaches the page, until NVDA+Shift+S (or NVDA+Shift+Z) wakes it.")
+		return handled("NVDA went to sleep: it ignores the page and every key reaches the page, until the same key wakes it.")
 	}
 	// Input help: every key says what it would do instead of doing it.
 	if mode == action.NVDAModeInputHelp {
 		var msg string
-		onDemand(st, func() { msg = inputHelpKey(a, st, k) })
+		onDemand(st, func() { msg = inputHelpKey(a, st, pressed, k, unbound) })
 		return handled(msg)
+	}
+	if unbound {
+		return false, nil, nil // a desktop-only key, unbound in the laptop layout
 	}
 	if k.nvda && k.base == "1" {
 		onDemand(st, func() { enterInputHelp(a, st) })
@@ -653,23 +688,19 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	if a.cdp == nil {
 		return false, nil, nil
 	}
-	// Review mode: the review commands move the review cursor; any other key
-	// does what it did in the mode NVDA was in, and the review cursor then
-	// follows the browse mode cursor.
-	if mode == action.NVDAModeReview {
-		if cmd := reviewCommandOf(k); cmd != reviewNone {
-			result, err := reviewKey(a, st, cmd)
-			if err != nil {
-				return true, nil, err
-			}
-			return handled(result)
+	// The review cursor and object navigation, in every mode (see review.go).
+	if cmd := reviewCommandOf(k); cmd != reviewNone {
+		result, err := reviewKey(a, st, cmd, repeat)
+		if err != nil {
+			return true, nil, err
 		}
+		return handled(result)
+	}
+	// Review mode: any other key does what it did in the mode NVDA was in.
+	if mode == action.NVDAModeReview {
 		st.mode = st.before
 		defer func() {
 			st.before, st.mode = modeOf(st), action.NVDAModeReview
-			if st.before == action.NVDAModeBrowse {
-				reviewFollow(st)
-			}
 		}()
 		mode = modeOf(st)
 	}
@@ -706,6 +737,15 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	if err != nil {
 		return true, nil, err
 	}
+	// The review cursor follows the browse mode cursor (followCaret) when it
+	// moves, or a movement key puts it where it was.
+	from := saveCursor(st)
+	defer func() {
+		caretKey := browseKeys[k.base] && k.base != "Enter" && k.base != "Space" && !k.nvda
+		if modeOf(st) == action.NVDAModeBrowse && (st.line != from.line || st.offset != from.offset || caretKey) {
+			reviewFollow(st)
+		}
+	}()
 	if len(buf.lines) == 0 {
 		if k.nvda || k.isChar() || browseKeys[k.base] {
 			sayNVDA(a, "blank")

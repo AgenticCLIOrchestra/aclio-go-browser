@@ -131,7 +131,7 @@ func TestInputHelp(t *testing.T) {
 		{"NVDA+Tab", []string{"insert+tab", "Reports the object with focus. If pressed twice, spells the information. Pressing three times spells it using character descriptions."}},
 		{"Shift+Numpad7", []string{"shift+numpad 7", "Moves the review cursor to the top line of the current navigator object and speaks it"}},
 		{"NumpadAdd", []string{"numpad plus", "Reads from the review cursor up to the end of the current text, moving the review cursor as it goes"}},
-		{"NVDA+Shift+Z", []string{"insert+shift+z", nvdaGlobalCommandDocs["NVDA+shift+s"]}},
+		{"NVDA+Shift+Z", []string{"insert+shift+z"}}, // the laptop layout's sleep key: nothing in the desktop layout
 	} {
 		b.announcer.said = nil
 		handled, result, err := nvdaKey(b, c.key)
@@ -377,8 +377,14 @@ func TestSleepMode(t *testing.T) {
 		t.Errorf("NVDA+S: handled %v, mode %q, speech %q", handled, NVDAMode(b), NVDASpeechMode(b))
 	}
 	b.nvda.speech = ""
-	// NVDA+Shift+Z, the laptop layout's key, toggles it too.
+	// NVDA+Shift+Z is the laptop layout's key for it; in the desktop layout
+	// it's no command.
 	b.announcer.said = nil
+	if handled, _, _ := nvdaKey(b, "NVDA+Shift+Z"); handled || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("desktop NVDA+Shift+Z: handled %v, mode %q", handled, NVDAMode(b))
+	}
+	SetNVDAKeyboardLayout(b, preset.NVDAKeyboardLaptop)
+	defer SetNVDAKeyboardLayout(b, preset.NVDAKeyboardDesktop)
 	if handled, _, _ := nvdaKey(b, "CapsLock+Shift+Z"); !handled || NVDAMode(b) != action.NVDAModeSleep {
 		t.Errorf("CapsLock+Shift+Z: handled %v, mode %q, want Sleep", handled, NVDAMode(b))
 	}
@@ -403,10 +409,11 @@ func TestSleepKeyNotAllowed(t *testing.T) {
 	b := &Browser{}
 	b.announcer = &announcer{nvda: nvdaOf(b)}
 	SetNVDAModes(b, preset.AllowedNVDAModes(preset.Blind()))
-	for _, k := range []string{"NVDA+Shift+S", "NVDA+Shift+Z"} {
+	for layout, k := range map[preset.NVDAKeyboardLayout]string{preset.NVDAKeyboardDesktop: "NVDA+Shift+S", preset.NVDAKeyboardLaptop: "NVDA+Shift+Z"} {
+		SetNVDAKeyboardLayout(b, layout)
 		handled, result, _ := nvdaKey(b, k)
 		if !handled || NVDAMode(b) != action.NVDAModeFocus || result == nil || !strings.Contains(*result, "isn't available") {
-			t.Errorf("%s: handled %v, mode %q, result %v", k, handled, NVDAMode(b), result)
+			t.Errorf("%s (%s): handled %v, mode %q, result %v", k, layout, handled, NVDAMode(b), result)
 		}
 	}
 	if len(b.announcer.said) != 0 {

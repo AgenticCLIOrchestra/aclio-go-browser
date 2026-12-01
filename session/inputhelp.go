@@ -41,17 +41,21 @@ func leaveInputHelp(a *announcer, st *nvdaState) {
 // character it would type when that's different, and the description of the
 // command bound to it in the mode NVDA was in, if any. Nothing else happens,
 // except for NVDA+1, which turns input help off.
-func inputHelpKey(a *announcer, st *nvdaState, k key) string {
-	name := keyDisplayName(k)
+//
+// pressed is the key as pressed, k as its keyboard layout reads it (the
+// desktop key of a laptop key's command); unbound is set for a key the
+// layout leaves without a command.
+func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound bool) string {
+	name := keyDisplayName(pressed)
 	sayNVDA(a, name)
 	if k.nvda && k.base == "1" {
 		leaveInputHelp(a, st)
 		return "NVDA turned input help off."
 	}
-	if c := inputHelpCharacter(k); c != "" && c != name {
+	if c := inputHelpCharacter(pressed); c != "" && c != name {
 		sayNVDA(a, c)
 	}
-	if doc := commandDoc(k, st.before); doc != "" {
+	if doc := commandDoc(k, st.before); doc != "" && !unbound {
 		sayNVDA(a, doc)
 	}
 	return "NVDA input help described this key instead of performing it: nothing happened, and it didn't reach the page."
@@ -63,9 +67,6 @@ func inputHelpKey(a *announcer, st *nvdaState, k key) string {
 // whether or not the simulation performs them (nvdaGlobalCommandDocs).
 func commandDoc(k key, mode action.NVDAMode) string {
 	browse := mode == action.NVDAModeBrowse
-	if isSleepKey(k) { // NVDA+Shift+Z too, which the simulation takes
-		return nvdaGlobalCommandDocs["NVDA+shift+s"]
-	}
 	if name := strings.ToLower(k.base); browse && k.isChar() && quickNavKeys[name].match != nil {
 		return quickNavDoc(name, !k.shift)
 	}
