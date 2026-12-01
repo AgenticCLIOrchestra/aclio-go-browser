@@ -35,6 +35,9 @@ type announcer struct {
 	// busyRegions are, per document (a batch's Doc), the live regions
 	// changed while busy, which VoiceOver speaks when they stop being busy.
 	busyRegions map[string][]int
+	// modals are, per document, the active aria-modal dialog's id
+	// (livemodal.go), which VoiceOver's live regions are confined to.
+	modals map[string]int
 
 	signal chan struct{} // the page has queued something
 	done   chan struct{} // closed by Close
@@ -45,11 +48,12 @@ type announcer struct {
 const announcerSignal = "__aclioAnnouncerSignal"
 
 // announcerJS installs the page side. Its queue holds, in the order they
-// happen, {kind: "focus", el} entries, {kind: "batch", json} entries (a
-// delivery's DOM changes as data, liveBatch, with what VoiceOver says for
-// them) and {kind: "clip", text} entries (text the page put on the
-// clipboard, for NVDA+C); next() hands over a focus entry's element (the
-// document when focus was lost), a batch's JSON behind 'd' and a clipboard
+// happen, {kind: "focus", el} entries, {kind: "focusin", json} entries (where
+// focus moved, for tracking the modal dialog, liveFocusMove), {kind: "batch",
+// json} entries (a delivery's DOM changes as data, liveBatch) and {kind:
+// "clip", text} entries (text the page put on the clipboard, for NVDA+C);
+// next() hands over a focus entry's element (the document when focus was
+// lost), a focusin's JSON behind 'm', a batch's behind 'd' and a clipboard
 // entry's text behind 'c'; node(id) the node a batch calls id.
 //
 // Focus: it queues the focused element on every focusin, on input / change
@@ -60,9 +64,9 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // Live regions (from DOMContentLoaded on, so the parser filling the page is
 // silent): it records each MutationObserver delivery (one microtask
 // checkpoint) that changes an aria-live / alert / status / log region,
-// inserts or reveals an alert, or ends an aria-busy, as a batch (batchOf),
-// with the active aria-modal dialog VoiceOver is confined to (modalNow). Go
-// applies each screen reader's rules to it: VoiceOver's (livevoiceover.go),
+// inserts or reveals an alert, or ends an aria-busy, as a batch (batchOf).
+// Go applies each screen reader's rules to it: VoiceOver's
+// (livevoiceover.go, confined to the active aria-modal dialog, livemodal.go),
 // NVDA's (livenvda.go) and the alerts NVDA reports as objects
 // (livealert.go).
 //
@@ -143,45 +147,37 @@ const announcerJS = `(() => {
     const s = getComputedStyle(el);
     return s.display === 'none' || s.visibility === 'hidden';
   };
-  // VoiceOver: Chromium on macOS prunes its accessibility tree to the active
-  // aria-modal dialog (Blink's ariaModalPrunesAXTree, set on Mac and Android
-  // only), so a live region outside it is silent to VoiceOver. NVDA, on
-  // Windows, still hears it. As Blink's UpdateActiveAriaModalDialog: focus
-  // moving inside a modal dialog (role dialog or alertdialog with
-  // aria-modal="true", or a native modal <dialog>) makes it the active one;
-  // focus on the dialog itself keeps it only if it already was; focus moving
-  // anywhere else ends it, unless onto an element containing the dialog (the
-  // body when focus is lost), as does the dialog leaving the page, being
-  // hidden or no longer being modal.
-  let activeModal = null;
+  // Modal dialogs, for Go to track the active one (livemodal.go): on every
+  // focusin it queues the element focus moved to (across shadow roots), the
+  // nearest modal dialog around it (role dialog or alertdialog with
+  // aria-modal="true", or a native modal <dialog>; itself included) and the
+  // facts on each dialog focus has moved into (dialogFacts).
   const parentOf = (x) => x.parentNode || x.host || null; // across shadow roots
   const within = (n, root) => { for (let x = n; x; x = parentOf(x)) if (x === root) return true; return false; };
   const isModal = (el) => el.nodeType === 1 && (
     (el.tagName === 'DIALOG' && el.matches(':modal'))
     || ((roleOf(el) === 'dialog' || roleOf(el) === 'alertdialog')
       && (el.getAttribute('aria-modal') || '').trim().toLowerCase() === 'true'));
-  const modalNow = () => {
-    if (activeModal && (!activeModal.isConnected || !isModal(activeModal) || hidden(activeModal))) activeModal = null;
-    return activeModal;
+  const dialogs = new Set(); // WeakRefs to the modal dialogs focus has moved into
+  // dialogFacts are, for each dialog focus has moved into, whether it is
+  // modal, whether it is hidden or gone, and whether it is inside f (the
+  // element focus moved to, if any).
+  const dialogFacts = (f) => {
+    const out = [];
+    for (const r of Array.from(dialogs)) {
+      const el = r.deref();
+      if (!el) { dialogs.delete(r); continue; }
+      out.push({ id: idOf(el), modal: isModal(el), hidden: hidden(el), inFocused: !!f && within(el, f) });
+    }
+    return out;
   };
   const focusMoved = (f) => {
-    modalNow();
-    if (!f) return;
     let m = null;
     for (let x = f; x && !m; x = parentOf(x)) if (isModal(x)) m = x;
-    if (m) {
-      if (m !== f) activeModal = m;
-      else if (activeModal !== m) activeModal = null;
-    } else if (activeModal && !within(activeModal, f)) {
-      activeModal = null;
-    }
+    if (m && !Array.from(dialogs).some((r) => r.deref() === m)) dialogs.add(new WeakRef(m));
+    push({ kind: 'focusin', json: JSON.stringify({ doc: DOC, focus: idOf(f), modal: idOf(m), dialogs: dialogFacts(f) }) });
   };
   document.addEventListener('focusin', (e) => focusMoved(e.composedPath()[0]), true);
-  {
-    let f = document.activeElement;
-    while (f && f.shadowRoot && f.shadowRoot.activeElement) f = f.shadowRoot.activeElement;
-    if (f && f !== document.body) focusMoved(f);
-  }
   // alertsIn are the alerts at n: n itself when it is one, then those
   // inside it.
   const alertsIn = (n) => n.nodeType !== 1 ? []
@@ -312,7 +308,7 @@ const announcerJS = `(() => {
     // one is part of the addition.
     const added = [];
     for (const m of ms) m.addedNodes.forEach((n) => added.push(idOf(n)));
-    return { doc: DOC, records, nodes, added, focus: idOf(f), modal: idOf(modalNow()), truncated };
+    return { doc: DOC, records, nodes, added, focus: idOf(f), dialogs: dialogFacts(null), truncated };
   };
 
   const observeLive = () => new MutationObserver((ms) => {
@@ -324,6 +320,12 @@ const announcerJS = `(() => {
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', observeLive, { once: true });
   else observeLive();
+  // Where focus already is, as if it had just moved there.
+  {
+    let f = document.activeElement;
+    while (f && f.shadowRoot && f.shadowRoot.activeElement) f = f.shadowRoot.activeElement;
+    if (f && f !== document.body) focusMoved(f);
+  }
 
   // The clipboard: the text the page puts there, by a copy or cut (its own
   // clipboardData when a handler set it, else the selection, read after the
@@ -370,12 +372,13 @@ const announcerJS = `(() => {
     // peek is the time of the first entry, undefined when there is none.
     peek: () => (q.length ? q[0].t : undefined),
     // A clipboard entry comes out as its text behind 'c', a batch as its
-    // JSON behind 'd'.
+    // JSON behind 'd', a focusin as its JSON behind 'm'.
     next: () => {
       const e = q.shift();
       if (!e) return e;
       if (e.kind === 'clip') return 'c' + e.text;
       if (e.kind === 'batch') return 'd' + e.json;
+      if (e.kind === 'focusin') return 'm' + e.json;
       return e.el;
     },
     // node is the node a batch calls id, undefined once it is gone.
@@ -525,8 +528,16 @@ func processLocked(a *announcer) {
 				}
 				continue
 			}
+			if v != "" && v[0] == 'm' { // focus moved: the active modal dialog may change
+				if f, err := decodeLiveFocusMove(v[1:]); err == nil {
+					setModal(a, f.Doc, liveModalAfterFocus(a.modals[f.Doc], f))
+				}
+				continue
+			}
 			if v != "" && v[0] == 'd' { // alerts and live regions spoke, which leaves focus as it was
 				if lb, err := decodeLiveBatch(v[1:]); err == nil {
+					lb.Modal = liveModalNow(a.modals[lb.Doc], lb.Dialogs)
+					setModal(a, lb.Doc, lb.Modal)
 					for _, al := range nvdaLiveAlerts(lb) {
 						sayAlertNVDA(a, src, al)
 					}
@@ -566,6 +577,18 @@ func processLocked(a *announcer) {
 		announceFocus(a, fe)
 		a.last = fe
 	}
+}
+
+// setModal records doc's active modal dialog (0 for none).
+func setModal(a *announcer, doc string, modal int) {
+	if modal == 0 {
+		delete(a.modals, doc)
+		return
+	}
+	if a.modals == nil {
+		a.modals = map[string]int{}
+	}
+	a.modals[doc] = modal
 }
 
 // sayAlertNVDA is what NVDA says for an alert the page inserted or revealed

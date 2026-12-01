@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -28,6 +29,62 @@ $('plain').onclick = () => { $('nonmodal').hidden = false; $('tool').focus(); };
 window.zoom = (z) => { $('zoom').textContent = 'Zoom ' + z + '%'; };
 window.inner = (t) => { $('inner').textContent = t; };
 </script>`
+
+// modalRulesPage has a status region behind three kinds of modal dialog: an
+// ARIA one in a wrapper, a native <dialog>, and an ARIA one in a shadow root.
+const modalRulesPage = `<!doctype html><title>Modal rules</title>
+<p id="zoom" role="status">Zoom 100%</p>
+<button id="out">Out</button>
+<div id="wrap" tabindex="-1">
+  <div id="dlg" role="dialog" aria-modal="true" aria-label="Settings" tabindex="-1"><button id="close">Close</button></div>
+</div>
+<dialog id="nd"><button id="ndb">OK</button></dialog>
+<div id="host"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const root = $('host').attachShadow({ mode: 'open' });
+root.innerHTML = '<div id="sd" role="dialog" aria-modal="true" aria-label="Shadow"><button id="sdb">Go</button></div>';
+let n = 100;
+window.zoom = () => { n++; $('zoom').textContent = 'Zoom ' + n + '%'; };
+</script>`
+
+// Blink's rules for the active modal dialog, as VoiceOver hears a region
+// behind it: focus inside makes it active; focus on the dialog keeps it only
+// if it was; focus on an element containing it keeps it; focus elsewhere,
+// aria-modal taken away, the dialog closed, removed or hidden, end it. A
+// dialog in a shadow root counts.
+func TestE2EAriaModalRules(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, modalRulesPage), "/")
+	for _, c := range []struct {
+		label, code string
+		heard       bool // VoiceOver hears the region
+	}{
+		{"focus inside", "$('close').focus()", false},
+		{"focus on the active dialog", "$('dlg').focus()", false},
+		{"focus on its container", "$('wrap').focus()", false},
+		{"aria-modal taken away", "$('dlg').removeAttribute('aria-modal')", true},
+		{"focus on a dialog that wasn't active", "$('dlg').setAttribute('aria-modal', 'true'); $('dlg').focus()", true},
+		{"focus inside again", "$('close').focus()", false},
+		{"focus elsewhere", "$('out').focus()", true},
+		{"inside, then removed", "$('close').focus(); $('wrap').remove()", true},
+		{"native dialog shown modal", "$('nd').showModal()", false},
+		{"native dialog closed", "$('nd').close()", true},
+		{"a dialog in a shadow root", "$('host').shadowRoot.getElementById('sdb').focus()", false},
+		{"which is hidden", "$('host').shadowRoot.getElementById('sd').hidden = true", true},
+	} {
+		_, vo, _ := browseStep(t, b, js(c.code), js("zoom()"))
+		heard := false
+		for _, s := range vo {
+			if strings.HasPrefix(s, "Zoom ") {
+				heard = true
+			}
+		}
+		if heard != c.heard {
+			t.Errorf("%s: VoiceOver %q, heard the region %v, want %v", c.label, vo, heard, c.heard)
+		}
+	}
+}
 
 // Chromium on macOS prunes everything outside an open aria-modal dialog that
 // focus is in, so VoiceOver doesn't hear a live region behind it; NVDA, on
