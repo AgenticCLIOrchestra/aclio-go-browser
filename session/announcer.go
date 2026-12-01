@@ -81,18 +81,28 @@ const announcerJS = `(() => {
       if (p && p.catch) p.catch(() => {});
     } catch (e) {}
   };
-  const push = (x) => { if (q.length >= MAX) q.shift(); q.push(x); signal(); };
+  // Each entry is stamped with the time, so the queues of a page's frames
+  // are read in the order things happened.
+  const push = (x) => { x.t = performance.timeOrigin + performance.now(); if (q.length >= MAX) q.shift(); q.push(x); signal(); };
   const focused = () => {
     const el = document.activeElement;
     return el && el !== document.body && el !== document.documentElement ? el : null;
   };
-  const record = () => { const el = focused(); if (el) push({ kind: 'focus', el }); };
+  // Focus inside an iframe is recorded by the iframe's own document: its
+  // <iframe> element, which is the parent's active element then, isn't.
+  const isFrame = (el) => el.tagName === 'IFRAME' || el.tagName === 'FRAME';
+  const record = () => { const el = focused(); if (el && !isFrame(el)) push({ kind: 'focus', el }); };
   // The <select> emulation (selectmenu.go) calls it when its dropdown opens,
   // moves or closes, which no DOM event shows.
   window[Symbol.for('aclio.announceFocus')] = record;
   document.addEventListener('focusin', record, true);
+  // Focus is lost when nothing in the page has it any more. In an iframe,
+  // focus that moved out of the frame (to the page around it) isn't lost.
   document.addEventListener('focusout', (e) => {
-    if (!e.relatedTarget) setTimeout(() => { if (!focused()) push({ kind: 'focus', el: document }); }, 0);
+    if (!e.relatedTarget) setTimeout(() => {
+      if (window.top !== window && !document.hasFocus()) return;
+      if (!focused()) push({ kind: 'focus', el: document });
+    }, 0);
   }, true);
   for (const type of ['input', 'change']) {
     document.addEventListener(type, (e) => { if (e.target === document.activeElement) record(); }, true);
@@ -387,6 +397,8 @@ const announcerJS = `(() => {
   window.__aclioAnnouncer = {
     q,
     now: record,
+    // peek is the time of the first entry, undefined when there is none.
+    peek: () => (q.length ? q[0].t : undefined),
     // A live entry comes out as its text behind one character: 'n' when
     // only NVDA speaks it, 'b' when both screen readers do; a clipboard
     // entry as its text behind 'c'.
@@ -407,7 +419,7 @@ const announcerGroup = "aclio-announcer"
 // value meaning preset.DefaultLanguage), as it happens: every focus change,
 // every change to the focused element or its active descendant, and what
 // the live regions (aria-live, alert, status, log) announce, in the active
-// tab's main frame, including what the page's own scripts do. Take what was said
+// tab and its iframes, including what the page's own scripts do. Take what was said
 // with TakeAnnouncements. The element focused when it starts is announced
 // first. Calling it again only changes the language. It needs Chromium, like
 // Focused.
@@ -504,7 +516,20 @@ func processLocked(a *announcer) {
 		return
 	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": announcerGroup}) //nolint:errcheck // best-effort cleanup
+	// The queues: the top document's, then each iframe's (see frames.go).
+	sources := []queueSource{{}}
+	frames, _ := childFrames(a.cdp)
+	for i := range frames {
+		if obj, err := resolveBackend(a.cdp, frames[i].doc, announcerGroup); err == nil && obj != "" {
+			sources = append(sources, queueSource{frame: &frames[i], doc: obj})
+		}
+	}
+	contexts := map[string][]preset.ContextItem{} // each iframe's context, when needed
 	for range 1000 {
+		src, ok := oldestQueue(a, sources)
+		if !ok {
+			return
+		}
 		var ev struct {
 			Result struct {
 				Type      string `json:"type"`
@@ -513,10 +538,7 @@ func processLocked(a *announcer) {
 				ObjectID  string `json:"objectId"`
 			} `json:"result"`
 		}
-		if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
-			"expression":  `window.__aclioAnnouncer ? window.__aclioAnnouncer.next() : undefined`,
-			"objectGroup": announcerGroup,
-		}, &ev); err != nil {
+		if err := callQueue(a, src, "next", announcerGroup, &ev); err != nil {
 			return
 		}
 		switch {
@@ -534,7 +556,10 @@ func processLocked(a *announcer) {
 			}
 			continue
 		case ev.Result.Type == "undefined" || ev.Result.ObjectID == "":
-			return
+			if len(sources) == 1 {
+				return // the only queue is empty
+			}
+			continue
 		case ev.Result.ClassName == "HTMLDocument": // focus was lost
 			a.last = nil
 			continue
@@ -542,6 +567,11 @@ func processLocked(a *announcer) {
 		fe, err := focusedOf(a.cdp, ev.Result.ObjectID)
 		if err != nil || fe == nil {
 			continue
+		}
+		if src.frame != nil {
+			// Focus inside an iframe: the page around it and the frame are
+			// its context too.
+			fe.Context = append(frameContext(a.cdp, frames, src.frame, contexts), fe.Context...)
 		}
 		announceFocus(a, fe)
 		a.last = fe
@@ -566,6 +596,13 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 	if _, err := p.Evaluate(announcerJS); err != nil {
 		cdp.Detach() //nolint:errcheck
 		return fmt.Errorf("session: attaching the announcer: %w", err)
+	}
+	// Its iframes' documents too (the init script covers those loaded
+	// later); one that can't take it (gone, or mid-navigation) stays silent.
+	for _, f := range p.Frames() {
+		if f != p.MainFrame() {
+			_, _ = f.Evaluate(announcerJS)
+		}
 	}
 	if _, err := p.Evaluate(`() => window.__aclioAnnouncer.now()`); err != nil {
 		cdp.Detach() //nolint:errcheck

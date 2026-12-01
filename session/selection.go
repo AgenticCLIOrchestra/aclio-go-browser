@@ -432,12 +432,26 @@ const setPageSelectionJS = `function (focusNode, anchorOffset, focusOffset, anch
 }`
 
 // setPageSelection sets the page's selection to sel, or clears it for nil.
+// Each of the page's documents (its iframes' too) has a selection of its
+// own: all are cleared first, so only the one sel is in stays selected.
 func setPageSelection(a *announcer, buf *vbuf, sel *selection) error {
+	var out map[string]any
+	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+		"expression": "window.getSelection().removeAllRanges()",
+	}, &out); err != nil {
+		return err
+	}
+	frames, _ := childFrames(a.cdp)
+	for _, f := range frames {
+		if obj, err := resolveBackend(a.cdp, f.doc, ""); err == nil && obj != "" {
+			_ = cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+				"objectId":            obj,
+				"functionDeclaration": `function () { const s = this.defaultView && this.defaultView.getSelection(); if (s) s.removeAllRanges(); }`,
+			}, &out)
+		}
+	}
 	if sel == nil {
-		var out map[string]any
-		return cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
-			"expression": "window.getSelection().removeAllRanges()",
-		}, &out)
+		return nil
 	}
 	_, starts := flatText(buf)
 	anchorID, anchorOff, anchorText, ok1 := domPoint(buf, starts, sel.anchor)
@@ -462,7 +476,8 @@ func setPageSelection(a *announcer, buf *vbuf, sel *selection) error {
 	if err != nil {
 		return err
 	}
-	var out map[string]any
+	// Run in the anchor's document (its frame's window); a selection whose
+	// ends are in different documents can't be set, and the page keeps none.
 	return cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
 		"objectId":            anchorObj,
 		"functionDeclaration": setPageSelectionJS,

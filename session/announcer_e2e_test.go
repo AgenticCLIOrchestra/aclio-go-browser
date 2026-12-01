@@ -481,8 +481,8 @@ func TestE2ELiveRegionAlertAndOrder(t *testing.T) {
 	}
 }
 
-// Live regions speak in the active tab only: not in a background tab, nor
-// in an iframe (not supported yet); after a switch, the new tab's do.
+// Live regions speak in the active tab only, iframes' included: not in a
+// background tab; after a switch, the new tab's do.
 func TestE2ELiveRegionTabsAndFrames(t *testing.T) {
 	e2e(t)
 	srv := liveServer(t)
@@ -512,8 +512,8 @@ func TestE2ELiveRegionTabsAndFrames(t *testing.T) {
 
 	b = openAnnouncing(t, srv, "/frame")
 	do(t, b, js(`document.querySelector('iframe').contentDocument.getElementById('s').textContent = 'in a frame'`))
-	if said := heard(t, b, "", time.Second); len(said) != 0 {
-		t.Errorf("iframe said %q", said)
+	if vo, nvda := heardBoth(t, b, "in a frame", 3*time.Second); !reflect.DeepEqual(vo, []string{"in a frame"}) || !reflect.DeepEqual(nvda, []string{"in a frame"}) {
+		t.Errorf("iframe: VoiceOver %q, NVDA %q, want both to say in a frame", vo, nvda)
 	}
 }
 

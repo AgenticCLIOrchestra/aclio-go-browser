@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.41.0] - 2026-12-01
+
+### Added
+- The screen readers now reach into iframes (same-origin, cross-origin and `srcdoc` alike). Before, an iframe's content was missing from NVDA's browse mode buffer, focus inside it wasn't heard, and its live regions were silent. Now:
+  - **Browse mode:** the buffer includes each iframe's document inside its `<iframe>`, as NVDA's Chrome buffer does. An iframe is a frame container: "Pay frame" (named by its `title`) on entering it and "out of frame" on leaving. Its document is layout. Reading, quick navigation, activation, selection and the report commands all work in it. In native selection mode, the frame's own document gets the selection, and every other document's selection is cleared
+  - **Focus:** each frame's document queues its own focus changes, and the frames' queues are read together in the order things happened. Moving focus into a frame, NVDA announces the frame and its document as ancestors it enters ("Pay frame", "Card document"). VoiceOver has no word for either
+  - **Live regions:** an iframe's live regions speak, like the page's
+  - **`Focused`:** with focus inside an iframe, it returns the element focused in the frame's document. Its `context` goes on through the page: the `<iframe>`'s context, then `iframe` and `frameDocument`
+  - **Report commands:** NVDA+Tab, NVDA+Up arrow and the rest look at the element focused inside the frame
+- `TestE2EFrames`, `TestGraftFrame`
+
+### Changed
+- `TestE2ELiveRegionTabsAndFrames` now expects a `srcdoc` iframe's live region to be heard by both screen readers
+- An announcer attached to a tab installs itself in the iframes already loaded there too, not only in the top document
+
 ## [0.40.0] - 2026-12-01
 
 ### Added
@@ -433,6 +448,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.41.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.39.1...v0.40.0
 [0.39.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.39.0...v0.39.1
 [0.39.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.38.0...v0.39.0

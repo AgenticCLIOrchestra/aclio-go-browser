@@ -1,6 +1,8 @@
 package session
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -8,8 +10,8 @@ import (
 	"github.com/mxschmitt/playwright-go"
 )
 
-// vbuf is NVDA's browse mode virtual buffer of a page's main frame: its
-// content as lines of segments, built from Chromium's accessibility tree
+// vbuf is NVDA's browse mode virtual buffer of a page, its iframes' documents
+// included: its content as lines of segments, built from Chromium's accessibility tree
 // (what NVDA reads, through Chrome) and each element's CSS display (where a
 // line breaks).
 type vbuf struct {
@@ -71,11 +73,51 @@ func buildVbuf(s playwright.CDPSession) (*vbuf, error) {
 	if err := cdpSend(s, "Accessibility.getFullAXTree", map[string]any{}, &tree); err != nil {
 		return nil, err
 	}
+	nodes := tree.Nodes
+	// Each iframe's document, as NVDA's Chrome buffer has it: inside the
+	// <iframe>'s node, where the frame's own tree (fetched by frame) goes.
+	frames, _ := childFrames(s)
+	for i, f := range frames {
+		var sub struct {
+			Nodes []cdpAXNode `json:"nodes"`
+		}
+		if err := cdpSend(s, "Accessibility.getFullAXTree", map[string]any{"frameId": f.id}, &sub); err != nil || len(sub.Nodes) == 0 {
+			continue // out of reach: the frame stays empty
+		}
+		nodes = graftFrame(nodes, sub.Nodes, f.owner, "f"+strconv.Itoa(i)+":")
+	}
 	display, err := displays(s)
 	if err != nil {
 		return nil, err
 	}
-	return vbufFromNodes(tree.Nodes, display), nil
+	return vbufFromNodes(nodes, display), nil
+}
+
+// graftFrame adds an iframe's accessibility nodes (its document's root
+// first) to nodes, under the node of its <iframe> element (backendDOMNodeId
+// owner). The frame's node ids are given prefix, as each tree numbers its
+// own.
+func graftFrame(nodes, frame []cdpAXNode, owner int, prefix string) []cdpAXNode {
+	host := slices.IndexFunc(nodes, func(n cdpAXNode) bool { return n.BackendNodeID == owner && !n.Ignored })
+	if host < 0 {
+		return nodes // its <iframe> isn't in the tree (hidden): neither is its document
+	}
+	for _, n := range frame {
+		n.NodeID = prefix + n.NodeID
+		if n.ParentID != "" {
+			n.ParentID = prefix + n.ParentID
+		}
+		ids := make([]string, len(n.ChildIDs))
+		for j, c := range n.ChildIDs {
+			ids[j] = prefix + c
+		}
+		n.ChildIDs = ids
+		nodes = append(nodes, n)
+	}
+	root := len(nodes) - len(frame)
+	nodes[root].ParentID = nodes[host].NodeID
+	nodes[host].ChildIDs = append(slices.Clone(nodes[host].ChildIDs), nodes[root].NodeID)
+	return nodes
 }
 
 // displays maps each element's backendDOMNodeId to its CSS display, from a
@@ -100,13 +142,16 @@ func displays(s playwright.CDPSession) (map[int]string, error) {
 	if len(snap.Documents) == 0 {
 		return out, nil
 	}
-	doc := snap.Documents[0]
-	for i, ni := range doc.Layout.NodeIndex {
-		if ni >= len(doc.Nodes.BackendNodeID) || i >= len(doc.Layout.Styles) || len(doc.Layout.Styles[i]) == 0 {
-			continue
-		}
-		if si := doc.Layout.Styles[i][0]; si >= 0 && si < len(snap.Strings) {
-			out[doc.Nodes.BackendNodeID[ni]] = snap.Strings[si]
+	// Every document: the top one and its iframes' (backend ids are unique
+	// across a tab's frames).
+	for _, doc := range snap.Documents {
+		for i, ni := range doc.Layout.NodeIndex {
+			if ni >= len(doc.Nodes.BackendNodeID) || i >= len(doc.Layout.Styles) || len(doc.Layout.Styles[i]) == 0 {
+				continue
+			}
+			if si := doc.Layout.Styles[i][0]; si >= 0 && si < len(snap.Strings) {
+				out[doc.Nodes.BackendNodeID[ni]] = snap.Strings[si]
+			}
 		}
 	}
 	return out, nil
@@ -196,6 +241,9 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	f := preset.BrowseField{AXState: ax.State}
 	if ax.Role != nil {
 		f.Role = *ax.Role
+	}
+	if b.nodes[i].internal == "Iframe" {
+		f.Role = "iframe" // NVDA's frame (an internal frame), a container
 	}
 	if ax.Name != nil {
 		f.Name = strings.TrimSpace(*ax.Name)
