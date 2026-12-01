@@ -150,6 +150,7 @@ type FocusedElement struct {
 	PosInSet         *int              `json:"posInSet,omitempty"`     // its position in its set ("2" of 5), see below
 	SetSize          *int              `json:"setSize,omitempty"`      // the size of that set
 	NodeID           int               `json:"-"`                      // Chromium's DOM node id, to tell whether focus moved
+	ChromeRole       string            `json:"-"`                      // Chromium's internal role (Video, Canvas, …) when Role stands in for one
 	AXState                            // states and properties, from Chromium's accessibility tree
 	Aria             map[string]string `json:"aria,omitempty"`             // aria-* attributes no other field covers
 	ActiveDescendant *ActiveDescendant `json:"activeDescendant,omitempty"` // element aria-activedescendant points at
@@ -245,6 +246,7 @@ type ActiveDescendant struct {
 	PosInSet    *int         `json:"posInSet,omitempty"`
 	SetSize     *int         `json:"setSize,omitempty"`
 	NodeID      int          `json:"-"`
+	ChromeRole  string       `json:"-"`
 	AXState
 	Aria    map[string]string `json:"aria,omitempty"`
 	Missing bool              `json:"missing,omitempty"`

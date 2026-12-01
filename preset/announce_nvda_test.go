@@ -49,7 +49,12 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("treeitem"), Name: ptr("Music"), AXState: AXState{Checked: ptr("false")}}, []string{"Music", "not checked"}},
 		{&FocusedElement{Role: ptr("treeitem"), Name: ptr("Photos"), AXState: AXState{Checked: ptr("mixed")}}, []string{"Photos", "half checked"}},
 		{&FocusedElement{Role: ptr("option"), Name: ptr("Red"), AXState: AXState{Selected: ptr(false), Checked: ptr("true")}}, []string{"Red", "not selected", "checked"}},
-		{&FocusedElement{Role: ptr("generic"), Name: ptr("")}, []string{}},
+		// A focusable generic element is Chrome's IA2_ROLE_SECTION: "section".
+		{&FocusedElement{Role: ptr("generic"), Name: ptr("")}, []string{"section"}},
+		{&FocusedElement{Role: ptr("generic"), Name: ptr("Copier")}, []string{"Copier", "section"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Video", Name: ptr("Intro")}, []string{"Intro", "grouping"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("Chart")}, []string{"Chart", "canvas"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "LabelText", Name: ptr("Name")}, []string{"Name", "label"}},
 		{&FocusedElement{Role: ptr("radio"), Name: ptr("Desc"), AXState: AXState{Checked: ptr("false")}}, []string{"Desc", "radio button", "not checked"}},
 	} {
 		if got := AnnounceNVDA(c.fe, nil); !reflect.DeepEqual(got, c.want) {
