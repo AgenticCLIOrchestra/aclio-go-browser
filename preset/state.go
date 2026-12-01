@@ -32,10 +32,10 @@ type State struct {
 // own wording and order (Announce for VoiceOver, AnnounceNVDA for NVDA,
 // merged by AnnounceAll), so an item both say (a name, a live region's text)
 // is marked for both, and a word only one uses (e.g. NVDA's "not selected"
-// for a selectable item that isn't selected) for that one. NVDA alone also
-// speaks what a live region re-inserts with identical text (it reads every
-// node inserted into a live region, while VoiceOver skips a change whose
-// text is identical).
+// for a selectable item that isn't selected) for that one. Live regions
+// follow each reader's own rules, so a change one speaks the other may not
+// (NVDA re-reads an element remounted with identical text, never speaks a
+// removal, and reports an inserted alert as an object).
 type Announcement struct {
 	Text      string `json:"text"`
 	VoiceOver bool   `json:"voiceOver"`
