@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.52.4] - 2026-12-01
+
+### Changed
+- NVDA's live region rules run in Go (`livenvda.go`), over each batch of DOM changes the page records, instead of in the page. They cover each element's text before and after, Chromium's guess at what was inserted, and NVDA's atomic, relevant, busy, editable and name-change rules. Matching VoiceOver's entries with NVDA's, so that what both say alike is one item for both, runs in Go too, per batch. The page no longer runs any of NVDA's live region rules: it sends VoiceOver's entries inside the batch, and the separate live entries are gone. The alerts NVDA reports are still found in the page. No change in behaviour
+- A batch also lists every node its delivery added, and holds up to 50,000 nodes (5,000 before)
+
+### Added
+- `TestLiveInserted`, `TestLiveMerge`, `TestNVDALiveSpoken`
+
 ## [0.52.3] - 2026-12-01
 
 ### Added
@@ -637,6 +646,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.52.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.3...v0.52.4
 [0.52.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.2...v0.52.3
 [0.52.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.1...v0.52.2
 [0.52.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.0...v0.52.1

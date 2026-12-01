@@ -42,16 +42,14 @@ type announcer struct {
 const announcerSignal = "__aclioAnnouncerSignal"
 
 // announcerJS installs the page side. Its queue holds, in the order they
-// happen, {kind: "focus", el} entries, {kind: "live", politeness, text, who}
-// entries (who: 'v' VoiceOver, 'n' NVDA, 'b' both), {kind: "alert", el,
-// parts} entries (an alert NVDA reports), {kind: "batch", json} entries (a
-// delivery's DOM changes as data, liveBatch, queued before what the
-// delivery made the screen readers say) and {kind: "clip", text} entries
-// (text the page put on the clipboard, for NVDA+C); next() hands over a
-// focus entry's element (the document when focus was lost), a live entry's
-// text behind its who, an alert as 'a' and its parts' kinds (the elements
-// then from alertPart), a batch's JSON behind 'd' and a clipboard entry's
-// text behind 'c'.
+// happen, {kind: "focus", el} entries, {kind: "alert", el, parts} entries
+// (an alert NVDA reports), {kind: "batch", json} entries (a delivery's DOM
+// changes as data, liveBatch, with what VoiceOver says for them) and
+// {kind: "clip", text} entries (text the page put on the clipboard, for
+// NVDA+C); next() hands over a focus entry's element (the document when
+// focus was lost), an alert as 'a' and its parts' kinds (the elements then
+// from alertPart), a batch's JSON behind 'd' and a clipboard entry's text
+// behind 'c'.
 //
 // Focus: it queues the focused element on every focusin, on input / change
 // events of the focused element, and on changes to the attributes of the
@@ -59,10 +57,10 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // it queues the document when focus is lost.
 //
 // Live regions (from DOMContentLoaded on, so the parser filling the page is
-// silent): it queues what a screen reader speaks for each change inside an
-// aria-live / alert / status / log region, coalesced per region over one
-// MutationObserver delivery (one microtask checkpoint), following the
-// screen-reader rules, VoiceOver's: only a change aria-relevant covers
+// silent): it records each MutationObserver delivery (one microtask
+// checkpoint) that changes an aria-live / alert / status / log region as a
+// batch, and with it what VoiceOver speaks for it, coalesced per region,
+// following VoiceOver's rules: only a change aria-relevant covers
 // (additions / text changes / removals) that changes what is rendered is
 // spoken, as the whole region when aria-atomic, else as the change alone;
 // hidden content, blank text, busy regions, aria-live="off" and regions
@@ -71,9 +69,9 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // (compared exactly) is silent; a region outside the active aria-modal
 // dialog is silent, since Chromium on macOS prunes everything outside it. A
 // removed node can't be styled, so stylesheet-hidden text removed from a
-// region that lists removals is spoken. NVDA's are its own (nvdaPass,
-// nvdaAlerts): what its live region support makes of Chromium's IA2 events
-// on Windows.
+// region that lists removals is spoken. Go works out NVDA's from the batch
+// (livenvda.go); the alerts NVDA reports as objects are still found here
+// (nvdaAlerts).
 //
 // It runs in every new document (an init script) and in the active tab's
 // current one.
@@ -256,20 +254,16 @@ const announcerJS = `(() => {
     if (c >= 0xd800 && c <= 0xdbff) end--; // don't split a surrogate pair
     return s.slice(0, end) + '…';
   };
-  // What one MutationObserver delivery makes each screen reader say: vo is
-  // VoiceOver's (the rules above), nv NVDA's (nvdaPass), alerts the alerts
-  // NVDA reports as objects (nvdaAlerts). flush queues them: an entry both
-  // say alike once, for both.
-  let vo = [], nv = [], alerts = [];
+  // What one MutationObserver delivery makes VoiceOver say (vo, by the rules
+  // above) and the alerts NVDA reports as objects (alerts, nvdaAlerts).
+  // flush queues them: the alerts, then the delivery's batch with
+  // VoiceOver's entries in it, from which Go works out NVDA's (livenvda.go).
+  let vo = [], alerts = [];
   // say speaks, for VoiceOver, a change to the live region whose root is
   // root; nothing outside the active aria-modal dialog.
   const say = (root, politeness, raw) => {
     const text = norm(raw);
     if (text && !prunedForVoiceOver(root)) vo.push({ politeness, text: cap(text) });
-  };
-  const sayNVDA = (politeness, raw) => {
-    const text = norm(raw);
-    if (text) nv.push({ politeness, text: cap(text) });
   };
   const alertsIn = (n) => n.nodeType !== 1 ? []
     : (roleOf(n) === 'alert' ? [n] : []).concat(
@@ -283,193 +277,19 @@ const announcerJS = `(() => {
       if (r && r.root === el && r.politeness !== 'off' && !hidden(el) && !busy(el)) say(el, r.politeness, textOf(el));
     }
   };
-  const flush = () => {
+  // flush queues the delivery's alerts, then its batch (batchOf's, null when
+  // it kept nothing) with VoiceOver's entries in it.
+  const flush = (batch) => {
     for (const a of alerts) push(a);
-    let j = 0;
-    for (const v of vo) {
-      let k = j;
-      while (k < nv.length && nv[k].text !== v.text) k++;
-      if (k === nv.length) { push({ kind: 'live', who: 'v', ...v }); continue; }
-      for (; j < k; j++) push({ kind: 'live', who: 'n', ...nv[j] });
-      push({ kind: 'live', who: 'b', ...v });
-      j = k + 1;
+    if (batch || vo.length) {
+      const b = batch || { records: [], nodes: {}, added: [], focus: 0, truncated: false };
+      b.vo = vo;
+      push({ kind: 'batch', json: JSON.stringify(b) });
     }
-    for (; j < nv.length; j++) push({ kind: 'live', who: 'n', ...nv[j] });
-    vo = []; nv = []; alerts = [];
+    vo = []; alerts = [];
   };
-
-  // NVDA, as its in-process live region support (nvdaHelper's
-  // ia2LiveRegions) hears Chromium on Windows. Chromium fires
-  // IA2_EVENT_TEXT_INSERTED on each object whose hypertext changed (its text,
-  // each child object one embedded character), for the range it guesses
-  // changed (ComputeHypertextRemovedAndInserted): from the first difference
-  // to the last, widened to whole runs of text, as the text isn't editable;
-  // an embedded object is the same only when it is the same object, so a
-  // remounted element is new even with the same text, while text set to what
-  // it was is no change at all. NVDA speaks it when the object's region
-  // (container-live) is polite or assertive, its root isn't aria-busy
-  // (container-busy, the root's alone) and the object isn't editable: the
-  // inserted text itself when the root's aria-relevant has "text" (or is
-  // unset or "all"), the inserted objects' text when it has "additions";
-  // or, when the object is aria-atomic (its own aria-atomic, or the role's)
-  // or the root is and the object has an atomic ancestor, that ancestor's
-  // whole text instead (findAriaAtomic). Removals are never spoken. An
-  // aria-label or aria-description change speaks the new name or description
-  // (EVENT_OBJECT_NAMECHANGE, DESCRIPTIONCHANGE) when "text" is relevant.
-  // Busy ending says nothing. Inserted alerts are NVDA's event_alert
-  // (nvdaAlerts), apart from all this.
-  const ownAtomic = (el) => {
-    const a = (el.getAttribute('aria-atomic') || '').trim().toLowerCase();
-    if (a && a !== 'undefined') return a !== 'false'; // Blink's AriaBooleanAttribute
-    const role = roleOf(el);
-    return role === 'alert' || role === 'status';
-  };
-  const nvdaAtomic = (obj, root) => {
-    const rootAtomic = ownAtomic(root);
-    for (let el = obj; el; el = el.parentElement) {
-      if (ownAtomic(el)) return el;
-      if (!rootAtomic || el === root) return null;
-    }
-    return null;
-  };
-  const liveOff = (el) => (el.getAttribute('aria-live') || '').trim().toLowerCase() === 'off';
   const nameOf = (el) => [el.getAttribute('aria-label') || (el.tagName === 'IMG' && el.getAttribute('alt')) || el.getAttribute('title') || '',
     el.getAttribute('aria-description') || ''].filter((s) => s.trim()).join(' ');
-  // The hypertext of obj, before this delivery (old) or now: characters, and
-  // {o: element} for each child object. Before is found by undoing the
-  // delivery's records.
-  const hypertexts = (ms) => {
-    const oldData = new Map(), oldAttrs = new Map(), lists = new Map();
-    for (const m of ms) {
-      if (m.type === 'characterData') {
-        if (!oldData.has(m.target)) oldData.set(m.target, m.oldValue);
-      } else if (m.type === 'attributes') {
-        let a = oldAttrs.get(m.target);
-        if (!a) oldAttrs.set(m.target, (a = new Map()));
-        if (!a.has(m.attributeName)) a.set(m.attributeName, m.oldValue);
-      } else {
-        let l = lists.get(m.target);
-        if (!l) lists.set(m.target, (l = []));
-        l.push(m);
-      }
-    }
-    const attr = (el, name, old) => {
-      const a = old && oldAttrs.get(el);
-      return a && a.has(name) ? a.get(name) : el.getAttribute(name);
-    };
-    const kids = (n, old) => {
-      const out = Array.from(n.childNodes);
-      const l = old && lists.get(n);
-      if (l) {
-        for (let i = l.length - 1; i >= 0; i--) {
-          const m = l[i];
-          m.addedNodes.forEach((x) => { const j = out.indexOf(x); if (j >= 0) out.splice(j, 1); });
-          let at = 0;
-          if (m.previousSibling) {
-            at = out.indexOf(m.previousSibling) + 1;
-            if (at === 0) { const k = m.nextSibling ? out.indexOf(m.nextSibling) : -1; at = k >= 0 ? k : out.length; }
-          }
-          out.splice(at, 0, ...m.removedNodes);
-        }
-      }
-      return out;
-    };
-    const hiddenEl = (el, old) => (attr(el, 'aria-hidden', old) || '').trim().toLowerCase() === 'true'
-      || attr(el, 'hidden', old) !== null || (el.isConnected && getComputedStyle(el).display === 'none');
-    return (obj, old) => {
-      const out = [];
-      for (const c of kids(obj, old)) {
-        if (c.nodeType === 3) {
-          const p = c.parentElement;
-          if (c.isConnected && p && getComputedStyle(p).visibility === 'hidden') continue;
-          for (const ch of (old && oldData.has(c) ? oldData.get(c) : c.data)) out.push(ch);
-        } else if (c.nodeType === 1 && !SKIP.has(c.tagName) && !hiddenEl(c, old)) {
-          out.push(c.tagName === 'BR' ? '\n' : { o: c });
-        }
-      }
-      // Laid out, white space collapses (not a no-break or thin space).
-      const ht = [];
-      for (const t of out) {
-        const space = typeof t === 'string' && /[ \t\n\r\f]/.test(t);
-        if (space && (!ht.length || ht[ht.length - 1] === ' ')) continue;
-        ht.push(space ? ' ' : t);
-      }
-      if (ht[ht.length - 1] === ' ') ht.pop();
-      return ht;
-    };
-  };
-  // inserted is the part of hypertext n Chromium reports inserted over o.
-  const inserted = (o, n) => {
-    const same = (a, b) => (typeof a === 'string' ? a === b : typeof b !== 'string' && a.o === b.o);
-    const text = (h, i) => i < h.length && typeof h[i] === 'string';
-    const textEnd = (h, i) => i < h.length && typeof h[h.length - 1 - i] === 'string';
-    let p = 0, prefix = 0;
-    while (p < o.length && p < n.length && same(o[p], n[p])) {
-      p++;
-      if (!text(o, p) && !text(n, p)) prefix = p;
-    }
-    let s = 0, suffix = 0;
-    while (prefix + s < o.length && prefix + s < n.length && same(o[o.length - 1 - s], n[n.length - 1 - s])) {
-      s++;
-      if (!textEnd(o, s) && !textEnd(n, s)) suffix = s;
-    }
-    return n.slice(prefix, n.length - suffix);
-  };
-  // nvdaPass speaks, for NVDA, the changes of delivery ms.
-  const nvdaPass = (ms, insideAdded) => {
-    const hyper = hypertexts(ms);
-    // objText is nvdaHelper's getTextFromIAccessible: the object's text,
-    // each child object read by its own (an aria-live="off" one left out);
-    // with none, its name and description.
-    const objText = (el) => {
-      let s = '', got = false;
-      for (const t of hyper(el, false)) {
-        if (typeof t === 'string') { s += t; if (/\S/.test(t)) got = true; }
-        else if (!liveOff(t.o)) { const x = objText(t.o); if (x) { s += x; got = true; } }
-      }
-      return got ? s + ' ' : nameOf(el);
-    };
-    const objs = [];
-    const event = (n) => { if (n && n.isConnected && !objs.includes(n)) objs.push(n); };
-    const named = [];
-    for (const m of ms) {
-      if (m.type === 'childList') event(m.target.nodeType === 1 ? m.target : null);
-      else if (m.type === 'characterData') event(m.target.parentElement);
-      else if (m.attributeName === 'hidden' || m.attributeName === 'aria-hidden') event(m.target.parentElement);
-      else if (m.attributeName === 'aria-label' || m.attributeName === 'aria-description') named.push(m);
-    }
-    const speakable = (obj) => {
-      if (insideAdded(obj) || hidden(obj) || obj.isContentEditable || obj.tagName === 'INPUT' || obj.tagName === 'TEXTAREA') return null;
-      const r = regionOf(obj);
-      if (!r || r.politeness === 'off' || (r.root.getAttribute('aria-busy') || '').trim().toLowerCase() === 'true') return null;
-      const rel = (r.root.getAttribute('aria-relevant') || '').trim().toLowerCase();
-      const all = !rel || rel === 'all';
-      return { r, text: all || rel.includes('text'), additions: all || rel.includes('additions') };
-    };
-    for (const obj of objs) {
-      const s = speakable(obj);
-      if (!s || (!s.text && !s.additions)) continue;
-      const ins = inserted(hyper(obj, true), hyper(obj, false));
-      if (!ins.length) continue;
-      const atomic = nvdaAtomic(obj, s.r.root);
-      if (atomic) { sayNVDA(s.r.politeness, objText(atomic)); continue; }
-      let text = '';
-      for (const t of ins) {
-        if (typeof t === 'string') { if (s.text) text += t; }
-        else if (s.additions && !liveOff(t.o)) text += objText(t.o);
-      }
-      sayNVDA(s.r.politeness, text);
-    }
-    for (const m of named) {
-      const el = m.target;
-      const now = el.getAttribute(m.attributeName) || '';
-      if (now === (m.oldValue || '') || !now.trim() || (roleOf(el) === '' && (el.tagName === 'DIV' || el.tagName === 'SPAN'))) continue;
-      const s = speakable(el);
-      if (!s || !s.text) continue;
-      const atomic = nvdaAtomic(el, s.r.root);
-      sayNVDA(s.r.politeness, atomic ? objText(atomic) : now);
-    }
-  };
   // nvdaAlerts are NVDA's event_alert for the alerts inserted or revealed
   // with each of ns (Chromium's ALERT event, EVENT_SYSTEM_ALERT): an alert
   // with content, unless focus is in it. Go words it as NVDA does: the
@@ -522,10 +342,12 @@ const announcerJS = `(() => {
   // (BATCH_ATTRS), its tag, editability, focusability, and, while attached,
   // its computed display and visibility, whether it is rendered
   // (checkVisibility) and whether it is a modal dialog (:modal); each text
-  // node its data. Old text and attribute values are in the records.
+  // node its data. Old text and attribute values are in the records, and
+  // the ids of every node the delivery added, kept records or not, beside
+  // them. flush adds what VoiceOver says for the delivery (vo).
   const BATCH_ATTRS = ['role', 'aria-live', 'aria-atomic', 'aria-relevant', 'aria-busy', 'aria-hidden', 'hidden',
     'aria-label', 'aria-description', 'aria-modal', 'alt', 'title'];
-  const BATCH_NODES = 5000; // nodes recorded in one batch, at most
+  const BATCH_NODES = 50000; // nodes recorded in one batch, at most
   const ids = new WeakMap();
   let lastID = 0;
   const idOf = (n) => {
@@ -607,13 +429,16 @@ const announcerJS = `(() => {
     });
     const f = focused();
     if (f) { record(f, true); ancestors(f); }
-    return JSON.stringify({ records, nodes, focus: idOf(f), truncated });
+    // Every node the delivery added, kept records or not: a change inside
+    // one is part of the addition.
+    const added = [];
+    for (const m of ms) m.addedNodes.forEach((n) => added.push(idOf(n)));
+    return { records, nodes, added, focus: idOf(f), truncated };
   };
 
   const busyRegions = new Set(); // regions changed while busy, spoken when it ends
   const observeLive = () => new MutationObserver((ms) => {
     const batch = batchOf(ms);
-    if (batch) push({ kind: 'batch', json: batch });
     const units = new Map(); // per region (or atomic element), in the order first changed
     const unitOf = (n, region) => {
       const atomic = atomicOf(n, region);
@@ -735,8 +560,7 @@ const announcerJS = `(() => {
       }
     }
     nvdaAlerts(shown);
-    nvdaPass(ms, insideAdded);
-    flush();
+    flush(batch);
   }).observe(document, {
     childList: true, characterData: true, characterDataOldValue: true, subtree: true, attributes: true,
     attributeOldValue: true, attributeFilter: ['aria-busy', 'hidden', 'aria-hidden', 'role', 'aria-label', 'aria-description'],
@@ -789,16 +613,13 @@ const announcerJS = `(() => {
     now: record,
     // peek is the time of the first entry, undefined when there is none.
     peek: () => (q.length ? q[0].t : undefined),
-    // A live entry comes out as its text behind one character: 'n' when
-    // only NVDA speaks it, 'v' when only VoiceOver does, 'b' when both do; a
-    // clipboard entry as its text behind 'c'; an alert NVDA reports as 'a'
-    // and its parts' kinds, the alert and its parts then given by alertPart;
-    // a batch as its JSON behind 'd'.
+    // A clipboard entry comes out as its text behind 'c'; an alert NVDA
+    // reports as 'a' and its parts' kinds, the alert and its parts then
+    // given by alertPart; a batch as its JSON behind 'd'.
     next: () => {
       const e = q.shift();
       if (!e) return e;
       if (e.kind === 'clip') return 'c' + e.text;
-      if (e.kind === 'live') return e.who + e.text;
       if (e.kind === 'batch') return 'd' + e.json;
       if (e.kind === 'alert') {
         parts = [e.el, ...e.parts.map((p) => p[1])];
@@ -952,17 +773,16 @@ func processLocked(a *announcer) {
 				}
 				continue
 			}
-			if v != "" && v[0] == 'd' { // a batch of DOM changes, not used yet
-				_, _ = decodeLiveBatch(v[1:])
-				continue
-			}
 			if v != "" && v[0] == 'a' { // NVDA reports an alert
 				sayAlertNVDA(a, src, v[1:])
 				continue
 			}
-			// a live region spoke, which leaves focus as it was
-			if len(v) > 1 {
-				a.said = appendSaid(a, preset.Announcement{Text: v[1:], VoiceOver: v[0] != 'n', NVDA: v[0] != 'v'})
+			if v != "" && v[0] == 'd' { // live regions spoke, which leaves focus as it was
+				if lb, err := decodeLiveBatch(v[1:]); err == nil {
+					for _, it := range liveSaid(lb) {
+						a.said = appendSaid(a, it)
+					}
+				}
 			}
 			continue
 		case ev.Result.Type == "undefined" || ev.Result.ObjectID == "":

@@ -1,0 +1,163 @@
+package session
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// hyper builds a hypertext: each rune of s a character, except '#', which
+// stands for the next of objs.
+func hyper(s string, objs ...int) []hyperChar {
+	var out []hyperChar
+	for _, r := range s {
+		if r == '#' {
+			out = append(out, hyperChar{obj: objs[0]})
+			objs = objs[1:]
+			continue
+		}
+		out = append(out, hyperChar{ch: r})
+	}
+	return out
+}
+
+// Chromium's guess at what was inserted: from the first difference to the
+// last, widened to whole runs of text.
+func TestLiveInserted(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		was, now []hyperChar
+		want     []hyperChar
+	}{
+		{"text set to what it was", hyper("Saved"), hyper("Saved"), nil},
+		{"appended text: the whole run", hyper("Hello"), hyper("Hello world"), hyper("Hello world")},
+		{"text changed: the whole run", hyper("Page 2 of 5"), hyper("Page 3 of 5"), hyper("Page 3 of 5")},
+		{"an object appended", hyper("#", 1), hyper("##", 1, 2), hyper("#", 2)},
+		{"an object remounted", hyper("#", 1), hyper("#", 2), hyper("#", 2)},
+		// The prefix ends where neither side has text next, so text added
+		// after an object takes the object with it.
+		{"text after an object", hyper("#", 1), hyper("#ab", 1), hyper("#ab", 1)},
+		{"an object removed", hyper("#a#", 1, 2), hyper("#a", 1), nil},
+		{"an object removed after text", hyper("a#", 1), hyper("a"), nil},
+		{"inserted at both ends", hyper("#", 1), hyper("##", 2, 1), hyper("#", 2)},
+		{"everything removed", hyper("ab"), nil, nil},
+	} {
+		if got := liveInserted(c.was, c.now); !reflect.DeepEqual(got, c.want) && !(len(got) == 0 && len(c.want) == 0) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// Each of VoiceOver's entries is matched with the next of NVDA's with the
+// same text, NVDA's unmatched ones before it.
+func TestLiveMerge(t *testing.T) {
+	s := func(texts ...string) []liveSpoken {
+		var out []liveSpoken
+		for _, x := range texts {
+			out = append(out, liveSpoken{Politeness: "polite", Text: x})
+		}
+		return out
+	}
+	vo := func(x string) preset.Announcement { return preset.Announcement{Text: x, VoiceOver: true} }
+	nv := func(x string) preset.Announcement { return preset.Announcement{Text: x, NVDA: true} }
+	both := func(x string) preset.Announcement { return preset.Announcement{Text: x, VoiceOver: true, NVDA: true} }
+	for _, c := range []struct {
+		name   string
+		vo, nv []liveSpoken
+		want   []preset.Announcement
+	}{
+		{"alike", s("Saved"), s("Saved"), []preset.Announcement{both("Saved")}},
+		{"VoiceOver alone", s("gone"), nil, []preset.Announcement{vo("gone")}},
+		{"NVDA alone", nil, s("Hello"), []preset.Announcement{nv("Hello")}},
+		{"NVDA's first", s("A"), s("Q", "A"), []preset.Announcement{nv("Q"), both("A")}},
+		{"different", s("world"), s("Hello world"), []preset.Announcement{vo("world"), nv("Hello world")}},
+		{"in order", s("c", "b"), s("c", "b"), []preset.Announcement{both("c"), both("b")}},
+	} {
+		if got := liveMerge(c.vo, c.nv); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
+// NVDA's rules on hand-built batches; TestE2ELiveRegionRules runs them on a
+// page.
+func TestNVDALiveSpoken(t *testing.T) {
+	str := func(s string) *string { return &s }
+	t.Run("appended text speaks the run", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		addText(tb, root, "Hello")
+		w := addText(tb, root, " world")
+		tb.b.Records = []liveRecord{{Type: "childList", Target: root, Added: []int{w}, Prev: 2}}
+		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{"polite", "Hello world"}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+	})
+	t.Run("removal is silent, remount is new", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "role", "log", "aria-relevant", "additions")
+		p := addEl(tb, root, "P", "block")
+		addText(tb, p, "Hello")
+		old := addEl(tb, 0, "P", "")
+		setNode(tb, old, func(n *liveNode) { n.Connected = false })
+		addText(tb, old, "Hello")
+		tb.b.Records = []liveRecord{{Type: "childList", Target: root, Removed: []int{old}}, {Type: "childList", Target: root, Added: []int{p}}}
+		tb.b.Added = []int{p}
+		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{"polite", "Hello"}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("remount: %+v, want %+v", got, want)
+		}
+		tb.b.Records, tb.b.Added = tb.b.Records[:1], nil
+		setNode(tb, root, func(n *liveNode) { n.Children = nil })
+		if got := nvdaLiveSpoken(tb.b); got != nil {
+			t.Errorf("removal: %+v, want nothing", got)
+		}
+	})
+	t.Run("atomic root, aria-atomic=false in between", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "role", "status")
+		addText(tb, root, "Page ")
+		span := addEl(tb, root, "SPAN", "inline", "aria-atomic", "false")
+		three := addText(tb, span, "3")
+		addText(tb, root, " of 5")
+		tb.b.Records = []liveRecord{{Type: "characterData", Target: three, Old: str("2")}}
+		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{"polite", "Page 3 of 5"}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+	})
+	t.Run("busy root, editable, off", func(t *testing.T) {
+		for _, attrs := range [][]string{
+			{"aria-live", "polite", "aria-busy", "true"},
+			{"aria-live", "off"},
+		} {
+			tb := newTestBatch()
+			root := addEl(tb, 0, "DIV", "block", attrs...)
+			x := addText(tb, root, "now")
+			tb.b.Records = []liveRecord{{Type: "characterData", Target: x, Old: str("was")}}
+			if got := nvdaLiveSpoken(tb.b); got != nil {
+				t.Errorf("%v: %+v, want nothing", attrs, got)
+			}
+		}
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		setNode(tb, root, func(n *liveNode) { n.Editable = true })
+		x := addText(tb, root, "typed")
+		tb.b.Records = []liveRecord{{Type: "characterData", Target: x, Old: str("")}}
+		if got := nvdaLiveSpoken(tb.b); got != nil {
+			t.Errorf("editable: %+v, want nothing", got)
+		}
+	})
+	t.Run("a name change", func(t *testing.T) {
+		tb := newTestBatch()
+		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		button := addEl(tb, root, "BUTTON", "inline-block", "aria-label", "Pause")
+		div := addEl(tb, root, "DIV", "block", "aria-label", "Ignored")
+		tb.b.Records = []liveRecord{
+			{Type: "attributes", Target: button, Attr: "aria-label", Old: str("Play")},
+			{Type: "attributes", Target: div, Attr: "aria-label", Old: str("Was")},
+		}
+		if got, want := nvdaLiveSpoken(tb.b), []liveSpoken{{"polite", "Pause"}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v (a generic div's name isn't spoken)", got, want)
+		}
+	})
+}
