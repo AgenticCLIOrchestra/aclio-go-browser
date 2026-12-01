@@ -317,10 +317,20 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
   title.
 - **NVDA+K** (`reportLinkDestination`) reads the link's address, "Link has no apparent destination" or "Not a link.".
 - **NVDA+F** (`reportFormattingAtCaret`) reads one message in NVDA's format field order (`preset.NVDAFormatting`), with
-  colors named as NVDA names them (`preset.NVDAColorName`): font, size in points, "{color} on {background}", bold,
-  italic, strikethrough, underlined, superscript / subscript and alignment. Example: "Times New Roman 12 pt black on
-  white align left". The font is the one a Windows Chrome would use: a web font the page loaded, a font Windows ships,
-  else the generic family's Windows default. The background blends ancestors' backgrounds down to the white canvas.
+  colors named as NVDA names them (`preset.NVDAColorName`): font, size in points, "{color} on {background}", "marked",
+  bold, italic, strikethrough, underlined, superscript / subscript, alignment, and "spelling error" / "grammar error".
+  Example: "Times New Roman 12 pt black on white align left".
+  - **Font:** the one Chrome rendered the text in, from its own font lookup (`CSS.getPlatformFontsForNode`), which is
+    what Blink gives NVDA (its primary font). So it is this machine's font ("Times" on macOS where Windows has "Times
+    New Roman"). When Chrome reports none, it's the one a Windows Chrome would use: a web font the page loaded, a font
+    Windows ships, else the generic family's Windows default.
+  - **Alignment:** as Blink computes it: `start` is left and `end` right whatever the direction.
+  - **Text markers:** Chromium gives NVDA a spelling error, a grammar error or a highlight from the text's markers. Here
+    they come from the page's CSS Custom Highlight API ranges: type `spelling-error`, `grammar-error`, or any other
+    ("marked"). Both errors at once is Chromium's `spelling,grammar`, which NVDA reads as neither. The browser's own
+    spell checker's underlines aren't visible to the page, so they aren't reported.
+  - **Background:** blends ancestors' backgrounds down to the white canvas.
+  - **`<mark>`:** not a formatting attribute to NVDA but highlighted content (see browse mode).
 - **NVDA+D** (`reportDetailsSummary`) reads the text of the first `aria-details` target of the element at the cursor,
   else of the focused element, or "No additional details".
 - **NVDA+C** (`reportClipboardText`) reads the clipboard: what NVDA copied (Control+C in browse mode) or the page did
@@ -367,7 +377,9 @@ cycles between `talk` and `on-demand` only: `off` and `beeps` leave a blind user
   (same-origin, cross-origin and `srcdoc` alike) are in it, inside their `<iframe>`, as in NVDA's Chrome buffer: an
   iframe is a frame container ("Pay frame" entering it, named by its `title`, "out of frame" leaving), and its
   document is layout. Reading, quick navigation, selection (native selection selects in the frame's own document),
-  activation and the report commands all reach into them.
+  activation and the report commands all reach into them. Highlighted text (`<mark>`, Chrome's IA2_ROLE_MARK, NVDA's
+  marked content, with `reportHighlight` on by default) is a container read within its line: "Read the highlighted
+  noted out of highlighted text".
 - **Reading keys** (the `press` action): ArrowDown / ArrowUp read the next / previous line (at either end, the same line
   again), ArrowRight / ArrowLeft a character, Control+ArrowRight / Control+ArrowLeft a word, Home / End the line's
   first / last character, PageDown / PageUp move 25 lines, Control+Home / Control+End go to the top / bottom, and

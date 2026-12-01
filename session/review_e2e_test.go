@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -30,7 +31,11 @@ func TestE2EReviewEverywhere(t *testing.T) {
 	}) {
 		t.Helper()
 		for _, s := range steps {
-			if nvda, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
+			nvda, vo, _ := browseStep(t, b, press(s.key))
+			if len(s.want) == 1 && strings.HasPrefix(s.want[0], fontPlaceholder) {
+				nvda = withoutFont(nvda)
+			}
+			if !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
 				t.Errorf("%s: NVDA %q (VoiceOver %q), want NVDA %q", s.key, nvda, vo, s.want)
 			}
 		}
@@ -78,7 +83,7 @@ func TestE2EReviewEverywhere(t *testing.T) {
 		{"NVDA+F10", []string{"Copied to clipboard: Wel"}},
 		{"NVDA+c", []string{"Wel"}},
 		{"NVDA+Shift+F9", []string{"No start marker set"}}, // copying clears it
-		{"NVDA+Shift+f", []string{"Times New Roman 24 pt black on white bold align left"}},
+		{"NVDA+Shift+f", []string{"<font> 24 pt black on white bold align left"}},
 	})
 	// A start marked in document review isn't one in object review.
 	check([]step{

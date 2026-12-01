@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.48.0] - 2026-12-01
+
+### Added
+- NVDA+F (and NVDA+Shift+F) reports the text markers Chromium gives NVDA (its "mark" and "invalid" text attributes): "marked" for a highlight, "spelling error" and "grammar error". They come from the page's CSS Custom Highlight API ranges (types `spelling-error`, `grammar-error`, others "marked"), which is what the page can see. Both errors at once is Chromium's `spelling,grammar`, which NVDA reads as neither
+- Highlighted text (`<mark>`: Chrome's IA2_ROLE_MARK, NVDA's marked content) is a container in browse mode, read within its line: "highlighted noted out of highlighted". It is also "highlighted" as focus context
+- `preset.TextFormat.Marked`, `SpellingError` and `GrammarError`
+- `TestE2EFormattingMarkers`
+
+### Changed
+- NVDA+F's font is now the one Chrome rendered the text in, from its own font lookup (`CSS.getPlatformFontsForNode`), as Blink gives NVDA its primary font. So it is this machine's font ("Times" on macOS). Windows defaults are only the fallback when Chrome reports none
+- NVDA+F's alignment follows Blink: `start` is "align left" and `end` "align right" whatever the text direction. Before, right-to-left text's `start` said "align right"
+- The font in NVDA+F expectations in the e2e tests is machine-independent
+
 ## [0.47.0] - 2026-12-01
 
 ### Added
@@ -552,6 +565,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.48.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.47.0...v0.48.0
 [0.47.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.45.1...v0.46.0
 [0.45.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.45.0...v0.45.1

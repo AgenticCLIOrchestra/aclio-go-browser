@@ -56,6 +56,8 @@ var nvdaRoles = map[string]nvdaRole{
 	// document inside it, as the session names them in browse fields and
 	// focus context.
 	"iframe": {"INTERNALFRAME", "frame"}, "frameDocument": {"DOCUMENT", "document"},
+	// <mark>: Chrome's IA2_ROLE_MARK, NVDA's MARKED_CONTENT.
+	"mark": {"MARKED_CONTENT", "highlighted"},
 }
 
 // nvdaSilentRolesOnFocus are the roles NVDA doesn't speak on focus when the
