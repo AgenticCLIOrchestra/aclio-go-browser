@@ -49,6 +49,10 @@ type nvdaState struct {
 	// (getLastScriptRepeatCount: 0 for the first press, 1 for the second, …).
 	lastKey string
 	repeats int
+	// detailsOrigin is the backendDOMNodeId of the element NVDA+D last
+	// reported the details of, detailsIndex the target it reported (NVDA's
+	// _annotationNav.lastReported).
+	detailsOrigin, detailsIndex int
 	// layout is NVDA's keyboard layout ("" means desktop, see laptop.go).
 	layout preset.NVDAKeyboardLayout
 	// sel is browse mode's text selection, nil when nothing is selected;

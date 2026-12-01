@@ -190,7 +190,8 @@ text ("… selected" or "No selection"), NVDA+Tab the focused element ("Report
 document" when nothing is), NVDA+T the window title, NVDA+K the destination of
 the link at the cursor ("Not a link."), NVDA+F the formatting (font, size,
 colors, bold, …), NVDA+D the details (aria-details) of the element at the
-cursor ("No additional details"), and NVDA+C the text on the clipboard. Press
+cursor ("No additional details"; pressed again on the same element, its next
+details target), and NVDA+C the text on the clipboard. Press
 one again right away (no other action between) and NVDA+ArrowUp, NVDA+Shift+ArrowUp,
 NVDA+Tab, NVDA+T and NVDA+C spell it, character by character ("D", "o",
 "space"); a third time with character descriptions ("Delta", "Oscar"), except
