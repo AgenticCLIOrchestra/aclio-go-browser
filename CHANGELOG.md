@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.52.3] - 2026-12-01
+
+### Added
+- The live region rules both screen readers share, ported from the page to Go as pure functions over a batch of DOM changes, to match the page's exactly. They are not used yet. No change in behaviour. They cover:
+  - finding a node's region and its politeness, and what `aria-relevant` covers there;
+  - whether a node is under `aria-busy`, and whether it's hidden;
+  - reading text as a screen reader does, collapsing white space as JavaScript sees it, and the 1024-character cap, counted as JavaScript does, in UTF-16 units;
+  - reading the state before the batch (children, text and attributes, with its records undone);
+  - what the batch added, and the alerts at a node.
+- Table tests for each
+
 ## [0.52.2] - 2026-12-01
 
 ### Added
@@ -626,6 +637,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.52.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.2...v0.52.3
 [0.52.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.1...v0.52.2
 [0.52.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.0...v0.52.1
 [0.52.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.51.0...v0.52.0
