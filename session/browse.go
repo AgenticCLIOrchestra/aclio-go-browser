@@ -56,6 +56,12 @@ type nvdaState struct {
 	// lastSpeech is the text of NVDA's last utterance (its _lastSpeech),
 	// which NVDA+X repeats and NVDA+Control+X copies.
 	lastSpeech []string
+	// NVDA's typing echo (see editing.go): typedChars and typedWords are
+	// TypingEcho values (NVDA+2, NVDA+3), speakCommandKeys NVDA+4's
+	// setting, and typedWord the word being typed.
+	typedChars, typedWords int
+	speakCommandKeys       bool
+	typedWord              []rune
 	// layout is NVDA's keyboard layout ("" means desktop, see laptop.go).
 	layout preset.NVDAKeyboardLayout
 	// sel is browse mode's text selection, nil when nothing is selected;
@@ -99,7 +105,7 @@ const (
 
 func nvdaOf(b *Browser) *nvdaState {
 	if b.nvda == nil {
-		b.nvda = &nvdaState{}
+		b.nvda = &nvdaState{typedChars: echoEditControls} // NVDA's defaults (words off)
 	}
 	return b.nvda
 }
@@ -381,6 +387,7 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 	pass := preset.NVDAShouldPassThrough(fe)
 	same := a.last != nil && fe.NodeID != 0 && fe.NodeID == a.last.NodeID
 	if !same {
+		st.typedWord = nil // focus moved: the word being typed is forgotten (event_loseFocus)
 		// The review cursor follows: to the browse mode cursor, now on fe, in
 		// browse mode (followCaret), else to fe (followFocus).
 		defer func() {
@@ -710,8 +717,32 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		onDemand(st, func() { msg = inputHelpKey(a, st, pressed, k, unbound) })
 		return handled(msg)
 	}
+	// Speak command keys (NVDA+4): a command key's name, before it does
+	// anything.
+	speakCommandKey(a, pressed)
 	if unbound {
 		return false, nil, nil // a desktop-only key, unbound in the laptop layout
+	}
+	// Typing echo and command keys (NVDA+2, NVDA+3, NVDA+4).
+	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta {
+		switch k.base {
+		case "2":
+			st.typedChars = (st.typedChars + 1) % len(echoLabels)
+			sayNVDA(a, "Speak typed characters "+echoLabels[st.typedChars])
+			return handled("NVDA changed whether it speaks typed characters.")
+		case "3":
+			st.typedWords = (st.typedWords + 1) % len(echoLabels)
+			sayNVDA(a, "Speak typed words "+echoLabels[st.typedWords])
+			return handled("NVDA changed whether it speaks typed words.")
+		case "4":
+			st.speakCommandKeys = !st.speakCommandKeys
+			if st.speakCommandKeys {
+				sayNVDA(a, "speak command keys on")
+			} else {
+				sayNVDA(a, "speak command keys off")
+			}
+			return handled("NVDA changed whether it speaks command keys.")
+		}
 	}
 	if k.nvda && k.base == "1" {
 		onDemand(st, func() { enterInputHelp(a, st) })
@@ -953,7 +984,7 @@ func typeThroughNVDA(b *Browser, text string) (*string, error) {
 		}
 		if handled {
 			kept++
-		} else if err := typeInField(b, string(r)); err != nil {
+		} else if err := typeIn(b, string(r), false); err != nil {
 			return nil, err
 		}
 		processAnnouncements(b.announcer)

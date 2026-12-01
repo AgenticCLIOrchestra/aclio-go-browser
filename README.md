@@ -292,6 +292,16 @@ read before and after each key, so what's spoken is what the browser did. VoiceO
   default, `speakTypedWords` off): "c", "space", "comma", by NVDA's symbol names (its `symbols.dic`). In a password
   field every character is "star" (`PROTECTED_CHAR`). `type` types character by character there; `press` of a
   character key echoes it too.
+- **Typing echo settings,** in every mode, as NVDA's `speech.speakTypedCharacters` applies them:
+  - **NVDA+2** cycles typed characters through "Off", "Only in edit controls" and "Always" ("Speak typed characters
+    Always"). With "Always", a character typed with focus on anything in focus mode (a button, say) is spoken too.
+  - **NVDA+3** cycles typed words the same way ("Speak typed words Only in edit controls"). A word is letters, marks
+    and digits, and Backspace takes one off. It's spoken as soon as anything else is typed: a space, punctuation,
+    Enter or Tab ("h", "i", "hi", "space"). Moving the caret or focus forgets the word, and in a password field words
+    aren't spoken.
+  - **NVDA+4** turns "speak command keys" on and off ("speak command keys on"). When on, NVDA says the name of every
+    key that isn't a typed character ("tab", "home", "insert+t"), as input help names it, before the key does
+    anything. Modifiers on their own and Caps Lock, Num Lock and Scroll Lock aren't named.
 - **Moving the caret:** the arrows and Home / End speak the character at the caret ("blank" past the end or on a line
   break). Control+ArrowLeft / ArrowRight speak the word, and a space after a word belongs to it. ArrowUp / ArrowDown,
   Page Up / Page Down, Control+Home / End and Control+ArrowUp / ArrowDown speak the line ("blank" when it's empty).
