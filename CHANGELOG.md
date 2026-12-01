@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.52.1] - 2026-12-01
+
+### Changed
+- `TestE2ELiveRegionRules` checks what each screen reader says (`TakeAnnouncements`, one item per line spoken), with announcing on, instead of reading the page's queue entries. So it keeps holding while the live region rules move from the page into Go. A live region's politeness, which nothing in Go uses, is no longer checked. No change in behaviour
+
 ## [0.52.0] - 2026-12-01
 
 ### Added
@@ -615,6 +620,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.52.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.0...v0.52.1
 [0.52.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.51.0...v0.52.0
 [0.51.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.50.0...v0.51.0
 [0.50.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.49.0...v0.50.0

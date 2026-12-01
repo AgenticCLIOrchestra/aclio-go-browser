@@ -118,70 +118,53 @@ document.body.append(a)">Submit</button>`,
 	return srv
 }
 
-// liveEntry is a queue entry as the page-side rules produce it. An alert NVDA
-// reports (kind "alert") carries the alert's text.
-type liveEntry struct {
-	Kind       string `json:"kind"`
-	Politeness string `json:"politeness,omitempty"`
-	Text       string `json:"text,omitempty"`
-	who        string // 'v', 'n' or 'b'
-}
-
-// TestE2ELiveRegionRules checks the page-side rules on their own: the page
-// script is installed without StartAnnouncing, so nothing drains its queue,
-// and each case's queue entries are read straight from it. want is the
-// VoiceOver feed (the entries not NVDA's alone); the NVDA feed (the entries
-// not VoiceOver's alone) is the same, except for the cases in nvdaDiffers.
+// TestE2ELiveRegionRules checks the live region rules by what each screen
+// reader says: every case runs with announcing on, and its setup's speech is
+// taken before its change runs. want is VoiceOver's feed, one item per line
+// spoken; NVDA's is the same, except for the cases in nvdaDiffers.
 func TestE2ELiveRegionRules(t *testing.T) {
 	e2e(t)
-	srv := liveServer(t)
-	b, _ := open(t, engine.Chromium)
-	if err := Navigate(b, srv.URL+"/blank"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := b.active.Evaluate(announcerJS); err != nil {
-		t.Fatal(err)
-	}
-	live := func(p, text string) liveEntry { return liveEntry{Kind: "live", Politeness: p, Text: text} }
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	said := func(items ...string) []string { return items }
 	cases := []struct {
 		name, setup, change string
-		want                []liveEntry
+		want                []string
 	}{
 		{"polite inherited", `<div aria-live="polite"><p id="x"></p></div>`,
-			`x.textContent = 'Saved'`, []liveEntry{live("polite", "Saved")}},
+			`x.textContent = 'Saved'`, said("Saved")},
 		{"assertive", `<div aria-live="assertive" id="x"></div>`,
 			`const p = document.createElement('p'); p.textContent = 'Error: name is required'; x.append(p)`,
-			[]liveEntry{live("assertive", "Error: name is required")}},
-		{"alert", `<div role="alert" id="x"></div>`, `x.textContent = 'Oops'`, []liveEntry{live("assertive", "Oops")}},
+			said("Error: name is required")},
+		{"alert", `<div role="alert" id="x"></div>`, `x.textContent = 'Oops'`, said("Oops")},
 		{"status", `<div role="status" id="x"></div>`, `x.textContent = '3 results available'`,
-			[]liveEntry{live("polite", "3 results available")}},
+			said("3 results available")},
 		{"log", `<ul role="log" id="x"><li>one</li></ul>`,
-			`const li = document.createElement('li'); li.textContent = 'two'; x.append(li)`, []liveEntry{live("polite", "two")}},
+			`const li = document.createElement('li'); li.textContent = 'two'; x.append(li)`, said("two")},
 		{"explicit aria-live beats the role", `<div role="status" aria-live="assertive" id="x"></div>`,
-			`x.textContent = 'Now'`, []liveEntry{live("assertive", "Now")}},
+			`x.textContent = 'Now'`, said("Now")},
 		{"off", `<div aria-live="off" id="x"></div>`, `x.textContent = 'quiet'`, nil},
 		{"off beats the role", `<div role="status" aria-live="off" id="x"></div>`, `x.textContent = 'quiet'`, nil},
 		{"not a region", `<div id="x"></div>`, `x.textContent = 'quiet'`, nil},
 		{"timer is off", `<div role="timer" id="x"></div>`, `x.textContent = '0:01'`, nil},
 
 		{"atomic speaks the whole region", `<div role="status">Page <span id="x">2</span> of 5</div>`,
-			`x.textContent = '3'`, []liveEntry{live("polite", "Page 3 of 5")}},
+			`x.textContent = '3'`, said("Page 3 of 5")},
 		{"atomic text node", `<div aria-live="polite" aria-atomic="true" id="x">Page 2 of 5</div>`,
-			`x.firstChild.data = 'Page 3 of 5'`, []liveEntry{live("polite", "Page 3 of 5")}},
+			`x.firstChild.data = 'Page 3 of 5'`, said("Page 3 of 5")},
 		{"non-atomic speaks the change", `<div aria-live="polite">Page <span id="x">2</span> of 5</div>`,
-			`x.textContent = '3'`, []liveEntry{live("polite", "3")}},
+			`x.textContent = '3'`, said("3")},
 		{"aria-atomic=false on a status", `<div role="status" aria-atomic="false">Page <span id="x">2</span> of 5</div>`,
-			`x.textContent = '3'`, []liveEntry{live("polite", "3")}},
+			`x.textContent = '3'`, said("3")},
 		{"removals not relevant by default", `<div aria-live="polite" id="x"><p>gone</p></div>`,
 			`x.firstChild.remove()`, nil},
 		{"removals when relevant", `<div aria-live="polite" aria-relevant="removals" id="x"><p>gone</p></div>`,
-			`x.firstChild.remove()`, []liveEntry{live("polite", "gone")}},
+			`x.firstChild.remove()`, said("gone")},
 		{"additions only skips text changes", `<div aria-live="polite" aria-relevant="additions" id="x">a</div>`,
 			`x.firstChild.data = 'b'`, nil},
 		{"text only skips additions", `<div aria-live="polite" aria-relevant="text" id="x"></div>`,
 			`x.append(document.createElement('p')); x.lastChild.textContent = 'new'`, nil},
 		{"all", `<div aria-live="polite" aria-relevant="all" id="x"><p>old</p></div>`,
-			`x.firstChild.remove()`, []liveEntry{live("polite", "old")}},
+			`x.firstChild.remove()`, said("old")},
 
 		{"aria-hidden", `<div aria-live="polite"><div aria-hidden="true" id="x"></div></div>`, `x.textContent = 'hidden'`, nil},
 		{"display none", `<div aria-live="polite"><div style="display:none" id="x"></div></div>`, `x.textContent = 'hidden'`, nil},
@@ -189,31 +172,31 @@ func TestE2ELiveRegionRules(t *testing.T) {
 		{"hidden region", `<div role="status" hidden id="x"></div>`, `x.textContent = 'hidden'`, nil},
 		{"hidden parts left out", `<div aria-live="polite" id="x"></div>`,
 			`x.innerHTML = '<p>seen <span aria-hidden="true">unseen</span><span style="display:none">gone</span></p>'`,
-			[]liveEntry{live("polite", "seen")}},
+			said("seen")},
 
 		{"busy is silent", `<div role="status" aria-busy="true" id="x"></div>`, `x.textContent = 'loading'`, nil},
 		{"busy ancestor is silent", `<section aria-busy="true"><div role="status" id="x"></div></section>`,
 			`x.textContent = 'loading'`, nil},
 		{"busy ends: spoken once", `<div aria-live="polite" aria-busy="true" id="x"></div>`,
 			`x.textContent = 'step 1'; await tick(); x.append(' and 2'); await tick(); x.setAttribute('aria-busy', 'false')`,
-			[]liveEntry{live("polite", "step 1 and 2")}},
+			said("step 1 and 2")},
 		{"busy ends with a change", `<div role="status" aria-busy="true" id="x"></div>`,
 			`x.textContent = 'a'; await tick(); x.textContent = 'done'; x.removeAttribute('aria-busy')`,
-			[]liveEntry{live("polite", "done")}},
+			said("done")},
 
 		{"status inserted filled is silent", `<div id="x"></div>`,
 			`x.innerHTML = '<div role="status">Already here</div>'`, nil},
 		{"alert inserted filled is spoken", `<div id="x"></div>`,
-			`x.innerHTML = '<div role="alert">Error: required</div>'`, []liveEntry{live("assertive", "Error: required")}},
+			`x.innerHTML = '<div role="alert">Error: required</div>'`, said("Error: required")},
 		{"alert inside an inserted wrapper", `<div id="x"></div>`,
-			`x.innerHTML = '<section><p role="alert">Failed</p></section>'`, []liveEntry{live("assertive", "Failed")}},
+			`x.innerHTML = '<section><p role="alert">Failed</p></section>'`, said("Failed")},
 		{"hidden alert inserted", `<div id="x"></div>`, `x.innerHTML = '<div role="alert" hidden>no</div>'`, nil},
 		{"alert revealed", `<div role="alert" hidden id="x">Shown</div>`, `x.hidden = false`,
-			[]liveEntry{live("assertive", "Shown")}},
+			said("Shown")},
 		{"content revealed in a region", `<div aria-live="polite"><p hidden id="x">Revealed</p></div>`, `x.hidden = false`,
-			[]liveEntry{live("polite", "Revealed")}},
+			said("Revealed")},
 		{"role becomes alert", `<div id="x">Now an alert</div>`, `x.setAttribute('role', 'alert')`,
-			[]liveEntry{live("assertive", "Now an alert")}},
+			said("Now an alert")},
 
 		{"blank", `<div aria-live="polite" id="x"></div>`, `x.textContent = '   '`, nil},
 		{"identical text node replaced", `<div role="status" id="x">Saved</div>`, `x.textContent = 'Saved'`, nil},
@@ -227,17 +210,17 @@ func TestE2ELiveRegionRules(t *testing.T) {
 			`x.querySelector('span').replaceWith(Object.assign(document.createElement('span'), {textContent: '2'}))`, nil},
 		{"remount and a real change", `<div role="log" aria-relevant="additions" id="x"><p>Q</p></div>`,
 			`x.innerHTML = '<p>Q</p>'; await tick(); x.insertAdjacentHTML('beforeend', '<p>A</p>')`,
-			[]liveEntry{live("polite", "A")}},
+			said("A")},
 		{"identical data", `<div aria-live="polite" id="x">Saved</div>`, `x.firstChild.data = 'Saved'`, nil},
 		{"NBSP forces a repeat", `<div role="status" id="x">Saved</div>`, `x.textContent = 'Saved\u00a0'`,
-			[]liveEntry{live("polite", "Saved")}},
+			said("Saved")},
 		{"thin space forces a repeat", `<div aria-live="polite" id="x"><span>Copied</span></div>`,
 			`x.replaceChildren(document.createElement('span')); x.firstChild.textContent = 'Copied\u2009'`,
-			[]liveEntry{live("polite", "Copied")}},
+			said("Copied")},
 		{"NBSP alone is blank", `<div aria-live="polite" id="x"></div>`, `x.textContent = '\u00a0'`, nil},
 		{"alert in a fallback role list", `<div id="x"></div>`,
 			`x.innerHTML = '<div><p role="alert status">Failed</p><p role="status alert">Not an alert</p></div>'`,
-			[]liveEntry{live("assertive", "Failed")}},
+			said("Failed")},
 		{"identical re-render with CSS-hidden text", `<style>.sr-skip{display:none}</style><div role="status" id="x"><p>Saved<span class="sr-skip"> (hidden)</span></p></div>`,
 			`x.innerHTML = '<p>Saved<span class="sr-skip"> (hidden)</span></p>'`, nil},
 		{"CSS-hidden addition is silent", `<style>.sr-skip{display:none}</style><div aria-live="polite" id="x"></div>`,
@@ -254,76 +237,70 @@ func TestE2ELiveRegionRules(t *testing.T) {
 		// remembering rendered text that goes stale and silences a real one.
 		{"known limit: CSS-hidden removal when removals are relevant",
 			`<style>.sr-skip{display:none}</style><div aria-live="polite" aria-relevant="all" id="x">Saved<span class="sr-skip">x</span></div>`,
-			`x.lastChild.remove()`, []liveEntry{live("polite", "x")}},
+			`x.lastChild.remove()`, said("x")},
 		{"removal from an atomic region isn't relevant by default", `<div role="status" id="x">Page 3 <span>of 5</span></div>`,
 			`x.lastChild.remove()`, nil},
 		{"removal from an atomic region when relevant", `<div role="status" aria-relevant="additions removals" id="x">Page 3 <span>of 5</span></div>`,
-			`x.lastChild.remove()`, []liveEntry{live("polite", "Page 3")}},
+			`x.lastChild.remove()`, said("Page 3")},
 		{"clear then set repeats", `<div role="status" id="x">Saved</div>`,
-			`x.textContent = ''; await tick(); x.textContent = 'Saved'`, []liveEntry{live("polite", "Saved")}},
+			`x.textContent = ''; await tick(); x.textContent = 'Saved'`, said("Saved")},
 		{"coalesced re-render", `<div aria-live="polite" id="x"><span>1</span> <span>result</span></div>`,
 			`x.replaceChildren(); for (const w of ['3', 'results', 'available']) { const s = document.createElement('span'); s.textContent = w; x.append(s, ' ') }`,
-			[]liveEntry{live("polite", "3 results available")}},
+			said("3 results available")},
 		{"one entry per region", `<div role="status" id="x"></div><div role="alert" id="y"></div>`,
 			`x.textContent = 'a'; y.textContent = 'b'; x.textContent = 'c'`,
-			[]liveEntry{live("polite", "c"), live("assertive", "b")}},
+			said("c", "b")},
 		{"focus and live in order", `<input id="x"><div role="status" id="y"></div>`,
-			`x.focus(); y.textContent = 'hint'`, []liveEntry{{Kind: "focus"}, live("polite", "hint")}},
+			`x.focus(); y.textContent = 'hint'`, said("edit text", "hint")},
 		{"capped", `<div aria-live="polite" id="x"></div>`, `x.textContent = 'a'.repeat(5000)`,
-			[]liveEntry{live("polite", strings.Repeat("a", 1024)+"…")}},
+			said(strings.Repeat("a", 1024) + "…")},
 
 		// Where NVDA's rules differ (see nvdaDiffers).
 		{"aria-atomic=false inside an atomic region", `<div role="status">Page <span aria-atomic="false" id="x">2</span> of 5</div>`,
-			`x.textContent = '3'`, []liveEntry{live("polite", "3")}},
+			`x.textContent = '3'`, said("3")},
 		{"atomic element inside a region", `<div aria-live="polite"><div aria-atomic="true">Page <b id="x">2</b> of 5</div></div>`,
-			`x.textContent = '3'`, []liveEntry{live("polite", "Page 3 of 5")}},
+			`x.textContent = '3'`, said("Page 3 of 5")},
 		{"text appended to text", `<div aria-live="polite" id="x">Hello</div>`, `x.append(' world')`,
-			[]liveEntry{live("polite", "world")}},
+			said("world")},
 		{"additions only, text added", `<div aria-live="polite" aria-relevant="additions" id="x"></div>`,
-			`x.textContent = 'New'`, []liveEntry{live("polite", "New")}},
+			`x.textContent = 'New'`, said("New")},
 		{"aria-label changed", `<div aria-live="polite"><button id="x" aria-label="Play">▶</button></div>`,
 			`x.setAttribute('aria-label', 'Pause')`, nil},
 		{"editable region", `<div aria-live="polite" contenteditable id="x"></div>`, `x.textContent = 'typed'`,
-			[]liveEntry{live("polite", "typed")}},
+			said("typed")},
 		{"alert with a button", `<div id="x"></div>`,
-			`x.innerHTML = '<div role="alert"><p>Saved</p><button>Undo</button></div>'`, []liveEntry{live("assertive", "Saved Undo")}},
+			`x.innerHTML = '<div role="alert"><p>Saved</p><button>Undo</button></div>'`, said("Saved Undo")},
+	}
+	run := func(code string, arg string) {
+		t.Helper()
+		if _, err := b.active.Evaluate(code, arg); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := b.active.Evaluate(`async ([setup, change]) => {
+			run(`async (setup) => {
   const tick = () => new Promise((r) => setTimeout(r, 0));
   document.activeElement && document.activeElement.blur && document.activeElement.blur();
   document.body.innerHTML = setup;
   await tick(); await tick();
-  const q = window.__aclioAnnouncer.q;
-  q.length = 0;
+}`, c.setup)
+			TakeAnnouncements(b)
+			run(`async (change) => {
+  const tick = () => new Promise((r) => setTimeout(r, 0));
   await (new Function('tick', 'return (async () => {' + change + '})()'))(tick);
   await tick(); await tick();
-  return q.map((e) => e.kind === 'live' ? e : e.kind === 'alert' ? { kind: 'alert', text: e.text, who: 'n' } : { kind: e.kind, who: 'b' });
-}`, []string{c.setup, withIDs(c.setup, c.change)})
-			if err != nil {
-				t.Fatal(err)
-			}
-			var vo, nvda []liveEntry
-			for _, e := range toEntries(got) {
-				who := e.who
-				e.who = ""
-				if who != "n" {
-					vo = append(vo, e)
-				}
-				if who != "v" {
-					nvda = append(nvda, e)
-				}
-			}
-			if !reflect.DeepEqual(vo, c.want) {
-				t.Errorf("VoiceOver entries = %+v, want %+v", vo, c.want)
+}`, withIDs(c.setup, c.change))
+			got := TakeAnnouncements(b)
+			if vo := preset.VoiceOverSaid(got); !reflect.DeepEqual(vo, c.want) && !(len(vo) == 0 && len(c.want) == 0) {
+				t.Errorf("VoiceOver said %q, want %q", vo, c.want)
 			}
 			want, ok := nvdaDiffers[c.name]
 			if !ok {
 				want = c.want
 			}
-			if !reflect.DeepEqual(nvda, want) {
-				t.Errorf("NVDA entries = %+v, want %+v", nvda, want)
+			if nvda := preset.NVDASaid(got); !reflect.DeepEqual(nvda, want) && !(len(nvda) == 0 && len(want) == 0) {
+				t.Errorf("NVDA said %q, want %q", nvda, want)
 			}
 		})
 	}
@@ -345,39 +322,36 @@ func TestE2ELiveRegionRules(t *testing.T) {
 //   - "additions" alone speaks the elements added, not text, and an
 //     aria-label change in a region is spoken;
 //   - an editable object's changes aren't;
-//   - an alert inserted is reported as an object (Go words it), not read as
-//     a live region.
-var nvdaDiffers = map[string][]liveEntry{
-	"log message remounted":                                      {liveAs("polite", "Hello")},
-	"log message remounted in 3 tasks":                           {liveAs("polite", "Hello"), liveAs("polite", "Hello"), liveAs("polite", "Hello")},
-	"two messages remounted in one commit":                       {liveAs("polite", "Q A")},
-	"remounted inside an atomic element":                         {liveAs("polite", "Page 2 of 5")},
-	"remount and a real change":                                  {liveAs("polite", "Q"), liveAs("polite", "A")},
-	"identical re-render with CSS-hidden text":                   {liveAs("polite", "Saved")},
+//   - an alert inserted is reported as an object ("alert", its text, then
+//     its focusable parts), not read as a live region.
+//
+// Focus is in NVDA's words too.
+var nvdaDiffers = map[string][]string{
+	"log message remounted":                                      {"Hello"},
+	"log message remounted in 3 tasks":                           {"Hello", "Hello", "Hello"},
+	"two messages remounted in one commit":                       {"Q A"},
+	"remounted inside an atomic element":                         {"Page 2 of 5"},
+	"remount and a real change":                                  {"Q", "A"},
+	"identical re-render with CSS-hidden text":                   {"Saved"},
 	"removals when relevant":                                     nil,
 	"all":                                                        nil,
 	"known limit: CSS-hidden removal when removals are relevant": nil,
-	"removal from an atomic region isn't relevant by default":    {liveAs("polite", "Page 3")},
-	"busy ancestor is silent":                                    {liveAs("polite", "loading")},
+	"removal from an atomic region isn't relevant by default":    {"Page 3"},
+	"busy ancestor is silent":                                    {"loading"},
 	"busy ends: spoken once":                                     nil,
-	"aria-atomic=false inside an atomic region":                  {liveAs("polite", "Page 3 of 5")},
-	"atomic element inside a region":                             {liveAs("polite", "3")},
-	"text appended to text":                                      {liveAs("polite", "Hello world")},
+	"aria-atomic=false inside an atomic region":                  {"Page 3 of 5"},
+	"atomic element inside a region":                             {"3"},
+	"text appended to text":                                      {"Hello world"},
 	"additions only, text added":                                 nil,
-	"aria-label changed":                                         {liveAs("polite", "Pause")},
+	"aria-label changed":                                         {"Pause"},
 	"editable region":                                            nil,
-	"alert inserted filled is spoken":                            {alertAs("Error: required")},
-	"alert inside an inserted wrapper":                           {alertAs("Failed")},
-	"alert revealed":                                             {alertAs("Shown")},
-	"role becomes alert":                                         {alertAs("Now an alert")},
-	"alert in a fallback role list":                              {alertAs("Failed")},
-	"alert with a button":                                        {alertAs("Saved Undo")},
-}
-
-func alertAs(text string) liveEntry { return liveEntry{Kind: "alert", Text: text} }
-
-func liveAs(politeness, text string) liveEntry {
-	return liveEntry{Kind: "live", Politeness: politeness, Text: text}
+	"alert inserted filled is spoken":                            {"alert", "Error: required"},
+	"alert inside an inserted wrapper":                           {"alert", "Failed"},
+	"alert revealed":                                             {"alert", "Shown"},
+	"role becomes alert":                                         {"alert", "Now an alert"},
+	"alert in a fallback role list":                              {"alert", "Failed"},
+	"alert with a button":                                        {"alert", "Saved", "Undo", "button"},
+	"focus and live in order":                                    {"edit", "hint"},
 }
 
 // withIDs binds the setup's x and y ids as variables for change, since
@@ -390,21 +364,6 @@ func withIDs(setup, change string) string {
 		}
 	}
 	return pre + change
-}
-
-func toEntries(v any) []liveEntry {
-	list, _ := v.([]any)
-	var out []liveEntry
-	for _, x := range list {
-		m, _ := x.(map[string]any)
-		e := liveEntry{}
-		e.Kind, _ = m["kind"].(string)
-		e.Politeness, _ = m["politeness"].(string)
-		e.Text, _ = m["text"].(string)
-		e.who, _ = m["who"].(string)
-		out = append(out, e)
-	}
-	return out
 }
 
 // openAnnouncing opens Chromium on path, announcing, with what the start
