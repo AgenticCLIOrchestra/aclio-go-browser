@@ -169,7 +169,8 @@ box, R radio button, C combo box, L list, I list item, G graphic, D landmark,
 T table, S separator, Q block quote; "no next heading" means there is none.
 Enter or Space activates what the cursor is on (on a field or a widget such as
 a combo box, NVDA switches to focus mode instead). Shift with the arrow keys
-(Shift+Control with ArrowLeft / ArrowRight for words), Home / End or Page Up /
+(Shift+Control with ArrowLeft / ArrowRight for words, with ArrowDown / ArrowUp
+for paragraphs), Home / End or Page Up /
 Page Down selects text ("… selected", "… unselected"), Control+A selects all,
 and Control+C copies the selection ("Copied to clipboard: …", or "No
 selection"). Any other character key is

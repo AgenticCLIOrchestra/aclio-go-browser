@@ -125,8 +125,9 @@ func speakSelectionChange(a *announcer, text []rune, old, new selection) {
 }
 
 // selectKey handles the selection keys of browse mode: Shift with the arrow
-// keys, Home / End and Page Up / Down, Shift+Control with the arrows and
-// Home / End, and Control+A. It reports false for any other key.
+// keys, Home / End and Page Up / Down, Shift+Control with the arrows (words
+// left and right, paragraphs up and down) and Home / End, and Control+A. It
+// reports false for any other key.
 func selectKey(a *announcer, buf *vbuf, k key) (bool, error) {
 	st := a.nvda
 	text, starts := flatText(buf)
@@ -148,6 +149,31 @@ func selectKey(a *announcer, buf *vbuf, k key) (bool, error) {
 		}
 		return starts[max(0, l-n)]
 	}
+	// A paragraph is a run of lines, each but the last cut at the maximum
+	// line length (vbufLine.wraps).
+	paraStart := func(l int) int {
+		for l > 0 && buf.lines[l-1].wraps {
+			l--
+		}
+		return l
+	}
+	nextPara := func() int {
+		p := l
+		for p < len(starts)-1 && buf.lines[p].wraps {
+			p++
+		}
+		if p+1 >= len(starts) {
+			return len(text)
+		}
+		return starts[p+1]
+	}
+	prevPara := func() int {
+		p := paraStart(l)
+		if old.active > starts[p] {
+			return starts[p]
+		}
+		return starts[paraStart(max(0, p-1))]
+	}
 	new := old
 	switch {
 	case k.ctrl && !k.shift && !k.alt && !k.nvda && strings.ToLower(k.base) == "a":
@@ -162,6 +188,10 @@ func selectKey(a *announcer, buf *vbuf, k key) (bool, error) {
 		new.active = 0
 	case k.ctrl && k.base == "End":
 		new.active = len(text)
+	case k.ctrl && k.base == "ArrowDown":
+		new.active = nextPara()
+	case k.ctrl && k.base == "ArrowUp":
+		new.active = prevPara()
 	case k.ctrl:
 		return false, nil
 	case k.base == "ArrowRight":
@@ -316,10 +346,11 @@ func syncAppSelection(a *announcer, buf *vbuf) error {
 	return setPageSelection(a, buf, a.nvda.sel)
 }
 
-// domPoint is the DOM text position of flat position pos: the backend id of
-// a text node and an offset in it (approximate where the accessibility
-// tree's text differs from the DOM's whitespace).
-func domPoint(buf *vbuf, starts []int, pos int) (int, int, bool) {
+// domPoint is the text position of flat position pos: the backend id of a
+// text node, an offset in the accessibility tree's text of it (in
+// characters), and that text, which setPageSelectionJS maps onto the DOM's
+// text ("" when the offset is the DOM's already).
+func domPoint(buf *vbuf, starts []int, pos int) (int, int, string, bool) {
 	l := lineAt(starts, pos)
 	off := pos - starts[l]
 	at := 0
@@ -335,19 +366,21 @@ func domPoint(buf *vbuf, starts []int, pos int) (int, int, bool) {
 			}
 			id := buf.nodes[node].ax.BackendNodeID
 			if id == 0 {
-				return 0, 0, false
+				return 0, 0, "", false
 			}
 			within := min(max(off-at, 0), n)
+			name := ""
 			if full := buf.nodes[node].ax.Name; full != nil && !s.field {
+				name = full.Value
 				if idx := strings.Index(full.Value, s.text); idx >= 0 {
 					within += utf8.RuneCountInString(full.Value[:idx])
 				}
 			}
-			return id, within, true
+			return id, within, name, true
 		}
 		at += n + 1
 	}
-	return 0, 0, false
+	return 0, 0, "", false
 }
 
 // firstText is node n's first static text descendant, or -1.
@@ -363,13 +396,39 @@ func firstText(buf *vbuf, n int) int {
 	return -1
 }
 
-// setPageSelectionJS selects from (anchor node, offset) to (focus node,
-// offset) in the page, or clears the selection without arguments.
-const setPageSelectionJS = `function (focusNode, anchorOffset, focusOffset) {
+// setPageSelectionJS selects from (this, the anchor node, offset) to (focus
+// node, offset) in the page. A text node's offset is in the accessibility
+// tree's text of it (anchorText / focusText, in characters) when that is
+// given: Chromium collapses the DOM's runs of whitespace into one space and
+// drops whitespace at a line's start, so the offset is mapped onto the DOM's
+// text by walking both, a whitespace run in the DOM matching one space (or
+// nothing) in the accessibility text.
+const setPageSelectionJS = `function (focusNode, anchorOffset, focusOffset, anchorText, focusText) {
   const s = window.getSelection();
   if (!focusNode) { s.removeAllRanges(); return; }
+  const ws = (c) => /\s/.test(c);
+  const toDom = (node, text, k) => {
+    if (node.nodeType !== 3 || !text) return k;
+    const d = node.data;
+    const name = Array.from(text);
+    let i = 0;
+    const step = () => { i += d.codePointAt(i) > 0xffff ? 2 : 1; };
+    const skipSpace = () => { while (i < d.length && ws(d[i])) i++; };
+    for (let j = 0; j < name.length && j < k; j++) {
+      if (ws(name[j])) {
+        if (i < d.length && ws(d[i])) i++;
+        if (j + 1 >= name.length || !ws(name[j + 1])) skipSpace();
+      } else {
+        skipSpace();
+        if (i < d.length) step();
+      }
+    }
+    if (k < name.length && !ws(name[k])) skipSpace();
+    return i;
+  };
   const clamp = (n, o) => Math.min(o, n.nodeType === 3 ? n.data.length : n.childNodes.length);
-  s.setBaseAndExtent(this, clamp(this, anchorOffset), focusNode, clamp(focusNode, focusOffset));
+  s.setBaseAndExtent(this, clamp(this, toDom(this, anchorText, anchorOffset)),
+    focusNode, clamp(focusNode, toDom(focusNode, focusText, focusOffset)));
 }`
 
 // setPageSelection sets the page's selection to sel, or clears it for nil.
@@ -381,8 +440,8 @@ func setPageSelection(a *announcer, buf *vbuf, sel *selection) error {
 		}, &out)
 	}
 	_, starts := flatText(buf)
-	anchorID, anchorOff, ok1 := domPoint(buf, starts, sel.anchor)
-	focusID, focusOff, ok2 := domPoint(buf, starts, sel.active)
+	anchorID, anchorOff, anchorText, ok1 := domPoint(buf, starts, sel.anchor)
+	focusID, focusOff, focusText, ok2 := domPoint(buf, starts, sel.active)
 	if !ok1 || !ok2 {
 		return nil
 	}
@@ -407,6 +466,7 @@ func setPageSelection(a *announcer, buf *vbuf, sel *selection) error {
 	return cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
 		"objectId":            anchorObj,
 		"functionDeclaration": setPageSelectionJS,
-		"arguments":           []map[string]any{{"objectId": focusObj}, {"value": anchorOff}, {"value": focusOff}},
+		"arguments": []map[string]any{{"objectId": focusObj}, {"value": anchorOff}, {"value": focusOff},
+			{"value": anchorText}, {"value": focusText}},
 	}, &out)
 }

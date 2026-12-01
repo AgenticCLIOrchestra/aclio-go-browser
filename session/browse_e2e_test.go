@@ -339,6 +339,51 @@ func TestE2ESelection(t *testing.T) {
 	}
 }
 
+// Native selection mode puts exactly the selected text into the page's
+// selection where the DOM's whitespace differs from what is read (runs
+// collapsed, line-start whitespace dropped), and Shift+Control+ArrowDown /
+// ArrowUp select by paragraph: a line without the 100-character wrapping.
+func TestE2ESelectionWhitespaceAndParagraphs(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/spaces")
+	pageSelection := func() string {
+		v, _ := b.active.Evaluate(`() => window.getSelection().toString()`)
+		s, _ := v.(string)
+		return s
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeNativeSelection), press("Control+Home"), press("Control+ArrowRight"))
+	browseStep(t, b, press("Shift+ArrowRight"), press("Shift+ArrowRight"), press("Shift+ArrowRight"))
+	if got := pageSelection(); got != "big" {
+		t.Errorf("page selection = %q, want big", got)
+	}
+	browseStep(t, b, press("Shift+Control+ArrowRight"))
+	if got := pageSelection(); got != "big " {
+		t.Errorf("page selection by word = %q, want %q", got, "big ")
+	}
+
+	const para = "Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega."
+	browseStep(t, b, press("ArrowDown"))
+	if nvda, _, _ := browseStep(t, b, press("Shift+ArrowDown")); len(nvda) != 1 || strings.Contains(nvda[0], "omega") {
+		t.Errorf("Shift+ArrowDown selects one line of the wrapped paragraph: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Shift+ArrowUp"))
+	if nvda, _, _ := browseStep(t, b, press("Shift+Control+ArrowDown")); !reflect.DeepEqual(nvda, []string{para + " selected"}) {
+		t.Errorf("Shift+Control+ArrowDown: NVDA %q, want the whole paragraph selected", nvda)
+	}
+	if got := strings.TrimSpace(pageSelection()); got != para {
+		t.Errorf("page selection by paragraph = %q, want %q", got, para)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Shift+Control+ArrowDown")); !reflect.DeepEqual(nvda, []string{"End. selected"}) {
+		t.Errorf("the next paragraph: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Shift+Control+ArrowUp")); !reflect.DeepEqual(nvda, []string{"End. unselected"}) {
+		t.Errorf("Shift+Control+ArrowUp: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Shift+Control+ArrowUp")); !reflect.DeepEqual(nvda, []string{para + " unselected"}) {
+		t.Errorf("Shift+Control+ArrowUp again: NVDA %q", nvda)
+	}
+}
+
 // NVDA+S cycles NVDA's speech mode in any NVDA mode. In on-demand, moving
 // around is silent and say all speaks; in beeps, NVDA beeps instead of
 // speaking; VoiceOver is unaffected.
