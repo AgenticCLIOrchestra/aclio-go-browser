@@ -7,6 +7,30 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
+// NVDA's same page link: the page's address but for the scheme and
+// fragment, on the web or a file, with no "/" in the fragment.
+func TestIsSamePage(t *testing.T) {
+	for link, want := range map[string]bool{
+		"https://a.test/p#top":     true,
+		"http://a.test/p":          true, // the scheme doesn't count
+		"https://a.test/p":         true,
+		"https://a.test/p?q=1#top": false,
+		"https://a.test/other#top": false,
+		"https://a.test/p#/route":  false,
+		"mailto:x@a.test":          false,
+		"":                         false,
+	} {
+		if got := isSamePage(link, "https://a.test/p#intro"); got != want {
+			t.Errorf("isSamePage(%q) = %v, want %v", link, got, want)
+		}
+	}
+	for v, want := range map[string]string{"page": "page", " STEP ": "step", "true": "true", "yes": "true", "false": "", "": ""} {
+		if got := ariaCurrent(v); got != want {
+			t.Errorf("ariaCurrent(%q) = %q, want %q", v, got, want)
+		}
+	}
+}
+
 // An iframe's tree goes inside its <iframe>'s node, its ids prefixed so they
 // don't clash with the page's; the buffer reads it as a frame container,
 // whose document is layout.
@@ -38,7 +62,7 @@ func TestGraftFrame(t *testing.T) {
 	}
 
 	display := map[int]string{10: "block", 12: "inline", 21: "inline-block"}
-	buf := vbufFromNodes(nodes, display)
+	buf := vbufFromNodes(nodes, pageDOM{display: display})
 	var lines []string
 	for _, l := range buf.lines {
 		lines = append(lines, lineText(l))

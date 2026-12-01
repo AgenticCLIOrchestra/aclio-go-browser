@@ -1,6 +1,7 @@
 package session
 
 import (
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ type vbuf struct {
 	lineOf    map[int]int // node index -> the first line with content inside it
 	order     []int       // node indexes in document order
 	orderOf   map[int]int // node index -> its position in order
+	dom       pageDOM     // what the accessibility tree leaves out
 }
 
 type vbufNode struct {
@@ -86,11 +88,24 @@ func buildVbuf(s playwright.CDPSession) (*vbuf, error) {
 		}
 		nodes = graftFrame(nodes, sub.Nodes, f.owner, "f"+strconv.Itoa(i)+":")
 	}
-	display, err := displays(s)
+	dom, err := pageDOMOf(s)
 	if err != nil {
 		return nil, err
 	}
-	return vbufFromNodes(nodes, display), nil
+	return vbufFromNodes(nodes, dom), nil
+}
+
+// pageDOM is what the buffer takes from the page besides its accessibility
+// tree, which leaves these out: each element's CSS display, aria-current (as
+// Chromium reads it) and password inputs, by backendDOMNodeId; the
+// addresses the tab has been to (for visited links); and the top
+// document's address (for same page links).
+type pageDOM struct {
+	display  map[int]string
+	current  map[int]string
+	password map[int]bool
+	visited  map[string]bool
+	url      string
 }
 
 // graftFrame adds an iframe's accessibility nodes (its document's root
@@ -120,13 +135,16 @@ func graftFrame(nodes, frame []cdpAXNode, owner int, prefix string) []cdpAXNode 
 	return nodes
 }
 
-// displays maps each element's backendDOMNodeId to its CSS display, from a
-// DOM snapshot of the main document.
-func displays(s playwright.CDPSession) (map[int]string, error) {
+// pageDOMOf reads s's page into a pageDOM: a DOM snapshot of every document
+// (the top one and its iframes'; backend ids are unique across a tab's
+// frames) and the tab's navigation history.
+func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 	var snap struct {
 		Documents []struct {
 			Nodes struct {
-				BackendNodeID []int `json:"backendNodeId"`
+				BackendNodeID []int   `json:"backendNodeId"`
+				NodeName      []int   `json:"nodeName"`
+				Attributes    [][]int `json:"attributes"`
 			} `json:"nodes"`
 			Layout struct {
 				NodeIndex []int   `json:"nodeIndex"`
@@ -136,35 +154,102 @@ func displays(s playwright.CDPSession) (map[int]string, error) {
 		Strings []string `json:"strings"`
 	}
 	if err := cdpSend(s, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{"display"}}, &snap); err != nil {
-		return nil, err
+		return pageDOM{}, err
 	}
-	out := map[int]string{}
-	if len(snap.Documents) == 0 {
-		return out, nil
+	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{}}
+	str := func(i int) string {
+		if i >= 0 && i < len(snap.Strings) {
+			return snap.Strings[i]
+		}
+		return ""
 	}
-	// Every document: the top one and its iframes' (backend ids are unique
-	// across a tab's frames).
 	for _, doc := range snap.Documents {
 		for i, ni := range doc.Layout.NodeIndex {
 			if ni >= len(doc.Nodes.BackendNodeID) || i >= len(doc.Layout.Styles) || len(doc.Layout.Styles[i]) == 0 {
 				continue
 			}
-			if si := doc.Layout.Styles[i][0]; si >= 0 && si < len(snap.Strings) {
-				out[doc.Nodes.BackendNodeID[ni]] = snap.Strings[si]
+			if v := str(doc.Layout.Styles[i][0]); v != "" {
+				dom.display[doc.Nodes.BackendNodeID[ni]] = v
+			}
+		}
+		for i, attrs := range doc.Nodes.Attributes {
+			if i >= len(doc.Nodes.BackendNodeID) {
+				break
+			}
+			id := doc.Nodes.BackendNodeID[i]
+			input := i < len(doc.Nodes.NodeName) && strings.EqualFold(str(doc.Nodes.NodeName[i]), "input")
+			for j := 0; j+1 < len(attrs); j += 2 {
+				name, value := strings.ToLower(str(attrs[j])), str(attrs[j+1])
+				switch {
+				case name == "aria-current":
+					if c := ariaCurrent(value); c != "" {
+						dom.current[id] = c
+					}
+				case name == "type" && input && strings.EqualFold(strings.TrimSpace(value), "password"):
+					dom.password[id] = true
+				}
 			}
 		}
 	}
-	return out, nil
+	var h struct {
+		CurrentIndex int `json:"currentIndex"`
+		Entries      []struct {
+			URL string `json:"url"`
+		} `json:"entries"`
+	}
+	dom.visited = map[string]bool{}
+	if cdpSend(s, "Page.getNavigationHistory", map[string]any{}, &h) == nil {
+		for i, e := range h.Entries {
+			dom.visited[e.URL] = true
+			if i == h.CurrentIndex {
+				dom.url = e.URL
+			}
+		}
+	}
+	return dom, nil
+}
+
+// ariaCurrent is an aria-current value as Chromium reads it: one of its
+// tokens, "true" for any other value but "false", and "" for none.
+func ariaCurrent(v string) string {
+	switch v = strings.ToLower(strings.TrimSpace(v)); v {
+	case "", "false":
+		return ""
+	case "page", "step", "location", "date", "time":
+		return v
+	}
+	return "true"
+}
+
+// isSamePage reports whether link goes to the page at page: the same address
+// but for the scheme and the fragment, both http(s) or file, and a fragment
+// with no "/" (NVDA's urlUtils.isSamePageURL).
+func isSamePage(link, page string) bool {
+	l, err1 := url.Parse(link)
+	p, err2 := url.Parse(page)
+	if err1 != nil || err2 != nil || link == "" || page == "" {
+		return false
+	}
+	web := func(u *url.URL) bool { return u.Scheme == "http" || u.Scheme == "https" || u.Scheme == "file" }
+	if !web(l) || !web(p) || strings.Contains(l.Fragment, "/") {
+		return false
+	}
+	strip := func(u *url.URL) string {
+		c := *u
+		c.Scheme, c.Fragment, c.RawFragment = "", "", ""
+		return c.String()
+	}
+	return strip(l) == strip(p)
 }
 
 // vbufFromNodes builds the buffer from accessibility nodes (the root first,
-// as Chromium sends them) and the elements' CSS display.
-func vbufFromNodes(nodes []cdpAXNode, display map[int]string) *vbuf {
-	b := &vbuf{byBackend: map[int]int{}, lineOf: map[int]int{}, orderOf: map[int]int{}}
+// as Chromium sends them) and what it takes from the page's DOM.
+func vbufFromNodes(nodes []cdpAXNode, dom pageDOM) *vbuf {
+	b := &vbuf{byBackend: map[int]int{}, lineOf: map[int]int{}, orderOf: map[int]int{}, dom: dom}
 	index := make(map[string]int, len(nodes))
 	for i, n := range nodes {
 		index[n.NodeID] = i
-		vn := vbufNode{ax: n, parent: -1, display: display[n.BackendNodeID]}
+		vn := vbufNode{ax: n, parent: -1, display: dom.display[n.BackendNodeID]}
 		if n.Role != nil && n.Role.Type == "internalRole" {
 			vn.internal = n.Role.Value
 		}
@@ -255,13 +340,28 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 		f.Description = *ax.Description
 	}
 	for _, p := range n.Properties {
-		switch p.Name {
-		case "editable":
+		if p.Name == "editable" {
 			s, _ := p.Value.Value.(string)
 			f.Editable = s != "" && s != "false"
-		case "multiline":
-			v, _ := p.Value.Value.(bool)
-			f.Multiline = v
+		}
+	}
+	// What the tree leaves out (see pageDOM), and its relations' targets.
+	if c, ok := b.dom.current[n.BackendNodeID]; ok {
+		f.Current = &c
+	}
+	f.Protected = b.dom.password[n.BackendNodeID]
+	if ax.URL != "" {
+		f.Visited = b.dom.visited[ax.URL]
+		f.SamePage = isSamePage(ax.URL, b.dom.url)
+	}
+	for _, id := range ax.DetailsIDs {
+		f.Details = append(f.Details, b.detailsKind(id))
+	}
+	if f.Invalid != nil && len(ax.ErrorIDs) > 0 {
+		if t, ok := b.byBackend[ax.ErrorIDs[0]]; ok {
+			if msg := strings.Join(strings.Fields(b.textOf(t)), " "); msg != "" {
+				f.ErrorMessage = &msg
+			}
 		}
 	}
 	switch f.Role {
@@ -276,6 +376,41 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	}
 	f.Content = strings.TrimSpace(b.textOf(i))
 	return f
+}
+
+// detailsKind is the kind of the aria-details target with backendDOMNodeId
+// id, as Chrome's details-roles has it: "comment" for a comment (or a group
+// or region with one within 4 levels), "doc-footnote" for a footnote, ""
+// for any other.
+func (b *vbuf) detailsKind(id int) string {
+	t, ok := b.byBackend[id]
+	if !ok {
+		return ""
+	}
+	roleOf := func(i int) string {
+		if r := ariaRole(b.nodes[i].ax); r != nil {
+			return *r
+		}
+		return ""
+	}
+	switch r := roleOf(t); r {
+	case "comment", "doc-footnote":
+		return r
+	case "group", "region":
+		var has func(i, depth int) bool
+		has = func(i, depth int) bool {
+			for _, c := range b.nodes[i].children {
+				if roleOf(c) == "comment" || (depth < 4 && has(c, depth+1)) {
+					return true
+				}
+			}
+			return false
+		}
+		if has(t, 1) {
+			return "comment"
+		}
+	}
+	return ""
 }
 
 // countDescendants counts i's descendants with role, not looking inside
@@ -444,6 +579,11 @@ func (w *vbufWalker) visit(i int) {
 		w.markVisited(i)
 	case n.cat == preset.BrowseMarker && len(n.children) == 0:
 		w.add(vbufSeg{node: i, field: true})
+	case n.cat == preset.BrowseContainer && n.field.Editable && strings.TrimSpace(n.field.Content) == "":
+		// An empty multi-line field has no lines of its own: NVDA still
+		// reads it where it is ("Notes edit multi line").
+		w.add(vbufSeg{node: i, field: true})
+		w.markVisited(i)
 	case n.internal == "StaticText":
 		if n.ax.Name != nil {
 			if t := strings.TrimSpace(n.ax.Name.Value); t != "" {

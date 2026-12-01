@@ -45,7 +45,7 @@ func TestE2EBrowseModeReading(t *testing.T) {
 		want []string
 	}{
 		{"Control+Home", []string{"main landmark", "heading", "level 1", "Welcome"}},
-		{"ArrowDown", []string{"Read the", "link", "terms", "first."}},
+		{"ArrowDown", []string{"Read the", "same page", "link", "terms", "first."}}, // href="#terms"
 		{"ArrowDown", []string{"list", "with 2 items", "bullet", "Apples"}},
 		{"ArrowDown", []string{"bullet", "Pears"}},
 		{"ArrowDown", []string{"out of list", "heading", "level 2", "Search"}},
@@ -56,7 +56,7 @@ func TestE2EBrowseModeReading(t *testing.T) {
 		{"h", []string{"no next heading"}},
 		{"Shift+H", []string{"Welcome", "heading", "level 1"}},
 		{"2", []string{"Search", "heading", "level 2"}},
-		{"Shift+K", []string{"terms", "link"}},
+		{"Shift+K", []string{"terms", "same page", "link"}},
 		{"i", []string{"list", "with 2 items", "bullet", "Apples"}},
 		{"ArrowRight", []string{"space"}},
 		{"Control+ArrowRight", []string{"Apples"}},
@@ -137,7 +137,7 @@ func TestE2EBrowseModeSwitching(t *testing.T) {
 	}
 	// Back in browse mode, say all reads to the end.
 	nvda, _, results = browseStep(t, b, press("NVDA+Space"), press("Control+Home"), press("NVDA+ArrowDown"))
-	if len(nvda) == 0 || !strings.Contains(strings.Join(nvda, "|"), "Read the|link|terms|first.") || !strings.Contains(results[len(results)-1], "say all") {
+	if len(nvda) == 0 || !strings.Contains(strings.Join(nvda, "|"), "Read the|same page|link|terms|first.") || !strings.Contains(results[len(results)-1], "say all") {
 		t.Errorf("say all: NVDA %q, results %q", nvda, results)
 	}
 }
@@ -242,7 +242,7 @@ func TestE2EReviewMode(t *testing.T) {
 	}{
 		{"Numpad8", []string{"heading", "level 1", "Welcome"}},
 		{"Numpad7", []string{"Top", "heading", "level 1", "Welcome"}},
-		{"Numpad9", []string{"Read the", "link", "terms", "first."}},
+		{"Numpad9", []string{"Read the", "same page", "link", "terms", "first."}},
 		{"Numpad6", []string{"the"}},
 		{"Numpad5", []string{"the"}},
 		{"Numpad1", []string{"space"}},

@@ -20,13 +20,12 @@ type BrowseField struct {
 	AXState
 	// Content is the field's text, for a field read as one piece (a link, a
 	// button, a heading, …).
-	Content   string
-	Items     int  // a list: its items
-	Rows      int  // a table: its rows
-	Columns   int  // a table: its columns
-	Editable  bool // takes typed text (a text field, a contenteditable)
-	Multiline bool // a multi-line text field
-	Nested    bool // inside another browse field (a dialog that is, say, a marker)
+	Content  string
+	Items    int  // a list: its items
+	Rows     int  // a table: its rows
+	Columns  int  // a table: its columns
+	Editable bool // takes typed text (a text field, a contenteditable)
+	Nested   bool // inside another browse field (a dialog that is, say, a marker)
 }
 
 // BrowseCategory is how NVDA presents a field in browse mode.
@@ -138,13 +137,21 @@ func NVDABrowseEnter(f BrowseField, reason BrowseReason) []string {
 			out = appendNonEmpty(out, role)
 			out = append(out, states...)
 		}
+		out = appendNonEmpty(out, currentNVDA(f.Current))
+		out = append(out, detailsNVDA(f.Details)...)
 		value := f.Value
 		if value == f.Name || value == f.Content || slices.Contains(nvdaSilentValueRoles, r.kind) {
 			value = ""
 		}
+		if f.Value == "" && f.Content == "" {
+			value = deref(f.Placeholder) // an empty field's placeholder, in its value's place
+		}
 		out = appendNonEmpty(out, value, f.Description, level, deref(f.KeyShortcuts))
 		if !contentFirst {
 			out = appendNonEmpty(out, f.Content)
+		}
+		if f.Invalid != nil {
+			out = appendNonEmpty(out, deref(f.ErrorMessage))
 		}
 		return out
 	case BrowseContainer:
@@ -159,6 +166,8 @@ func NVDABrowseEnter(f BrowseField, reason BrowseReason) []string {
 		case r.kind == "LIST" && f.Items > 0:
 			out = append(out, "with "+plural(f.Items, "item"))
 		}
+		out = appendNonEmpty(out, currentNVDA(f.Current))
+		out = append(out, detailsNVDA(f.Details)...)
 		return appendNonEmpty(out, f.Description, level)
 	case BrowseMarker:
 		out := appendNonEmpty(nil, f.Name, role)

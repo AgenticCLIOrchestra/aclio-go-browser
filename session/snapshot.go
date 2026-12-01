@@ -190,11 +190,14 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	}
 	// The DOM's required (see focusedElementJS) stands in when the tree leaves
 	// it out, as it does for a required checkbox.
-	domRequired := fe.Required
+	domRequired, current, protected := fe.Required, fe.Current, fe.Protected
 	fe.Role, fe.Name, fe.NameSources, fe.Value, fe.Description, fe.AXState = ax.Role, ax.Name, ax.NameSources, ax.Value, ax.Description, ax.State
 	fe.Required = fe.Required || domRequired
+	fe.Current, fe.Protected = current, protected
 	fe.Context, fe.NodeID = ax.Context, ax.NodeID
+	axExtras(s, ax, &fe.AXState)
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing {
+		current := ad.Current
 		adID, err := callForObject(s, id, activeDescendantJS)
 		if err != nil || adID == "" {
 			return err
@@ -207,9 +210,84 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 			return nil
 		}
 		ad.Role, ad.Name, ad.NameSources, ad.Value, ad.Description, ad.AXState = ax.Role, ax.Name, ax.NameSources, ax.Value, ax.Description, ax.State
-		ad.NodeID = ax.NodeID
+		ad.NodeID, ad.Current = ax.NodeID, current
+		axExtras(s, ax, &ad.AXState)
 	}
 	return nil
+}
+
+// axExtras fills in st's properties the session works out from ax's
+// relations: the kind of each aria-details target ("comment" for a comment,
+// or a group or region with one inside, "doc-footnote" for a footnote, ""
+// for any other, as Chrome's details-roles has them), the text of the
+// aria-errormessage target while the element is invalid, and whether a link
+// goes to a page the tab has been to (its navigation history).
+func axExtras(s playwright.CDPSession, ax axInfo, st *preset.AXState) {
+	for _, id := range ax.DetailsIDs {
+		var tree struct {
+			Nodes []cdpAXNode `json:"nodes"`
+		}
+		if cdpSend(s, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": id, "fetchRelatives": false}, &tree) != nil || len(tree.Nodes) == 0 {
+			continue
+		}
+		kind := ""
+		switch r := tree.Nodes[0].Role; {
+		case r == nil:
+		case r.Value == "comment" || r.Value == "doc-footnote":
+			kind = r.Value
+		case r.Value == "group" || r.Value == "region":
+			if obj, err := resolveBackend(s, id, ""); err == nil && obj != "" {
+				var res struct {
+					Result struct {
+						Value bool `json:"value"`
+					} `json:"result"`
+				}
+				if cdpSend(s, "Runtime.callFunctionOn", map[string]any{
+					"objectId": obj, "returnByValue": true,
+					"functionDeclaration": `function () { return !!this.querySelector('[role~="comment"]'); }`,
+				}, &res) == nil && res.Result.Value {
+					kind = "comment"
+				}
+			}
+		}
+		st.Details = append(st.Details, kind)
+	}
+	if st.Invalid != nil && len(ax.ErrorIDs) > 0 {
+		if obj, err := resolveBackend(s, ax.ErrorIDs[0], ""); err == nil && obj != "" {
+			var res struct {
+				Result struct {
+					Value string `json:"value"`
+				} `json:"result"`
+			}
+			if cdpSend(s, "Runtime.callFunctionOn", map[string]any{
+				"objectId": obj, "returnByValue": true,
+				"functionDeclaration": `function () { return (this.innerText || this.textContent || '').replace(/\s+/g, ' ').trim(); }`,
+			}, &res) == nil && res.Result.Value != "" {
+				st.ErrorMessage = &res.Result.Value
+			}
+		}
+	}
+	if ax.URL != "" {
+		st.Visited = visitedURLs(s)[ax.URL]
+	}
+}
+
+// visitedURLs are the addresses the tab has been to: its navigation
+// history, as Chrome's visited links are (a link Chrome hasn't seen visited
+// in another tab counts as unvisited here).
+func visitedURLs(s playwright.CDPSession) map[string]bool {
+	var h struct {
+		Entries []struct {
+			URL string `json:"url"`
+		} `json:"entries"`
+	}
+	out := map[string]bool{}
+	if cdpSend(s, "Page.getNavigationHistory", map[string]any{}, &h) == nil {
+		for _, e := range h.Entries {
+			out[e.URL] = true
+		}
+	}
+	return out
 }
 
 // callForObject calls fn on the object with id and returns the object id of
@@ -275,7 +353,10 @@ type cdpAXNode struct {
 	Properties []struct {
 		Name  string `json:"name"`
 		Value struct {
-			Value any `json:"value"`
+			Value        any `json:"value"`
+			RelatedNodes []struct {
+				BackendDOMNodeID int `json:"backendDOMNodeId"`
+			} `json:"relatedNodes"` // a relation's targets (details, errormessage, …)
 		} `json:"value"`
 	} `json:"properties"`
 }
@@ -292,6 +373,11 @@ type axInfo struct {
 	State       preset.AXState
 	Context     []preset.ContextItem
 	NodeID      int // Chromium's DOM node id (backendDOMNodeId)
+	// URL is a link's destination; DetailsIDs and ErrorIDs are the
+	// backendDOMNodeIds of its aria-details and aria-errormessage targets,
+	// which the session turns into State.Details and State.ErrorMessage.
+	URL                  string
+	DetailsIDs, ErrorIDs []int
 }
 
 // axFromNode picks the role, name, name sources, value, description and states
@@ -321,6 +407,7 @@ func axFromNode(n cdpAXNode) axInfo {
 		ax.Description = &n.Description.Value
 	}
 	ax.State = axState(n)
+	axRelations(n, &ax)
 	if n.Name == nil {
 		return ax
 	}
@@ -344,7 +431,41 @@ func axFromNode(n cdpAXNode) axInfo {
 		seen[key] = true
 		ax.NameSources = append(ax.NameSources, ns)
 	}
+	// The placeholder is its own property only when the name came from
+	// elsewhere: Chromium doesn't expose it twice.
+	named := false
+	for _, ns := range ax.NameSources {
+		if ns.From == "placeholder" || ns.From == "aria-placeholder" {
+			if named && ns.Value != "" {
+				v := ns.Value
+				ax.State.Placeholder = &v
+			}
+			break
+		}
+		named = named || !ns.Superseded
+	}
 	return ax
+}
+
+// axRelations fills in what axFromNode leaves to the session: n's link
+// destination and its aria-details / aria-errormessage targets.
+func axRelations(n cdpAXNode, ax *axInfo) {
+	for _, p := range n.Properties {
+		var ids []int
+		for _, r := range p.Value.RelatedNodes {
+			if r.BackendDOMNodeID != 0 {
+				ids = append(ids, r.BackendDOMNodeID)
+			}
+		}
+		switch p.Name {
+		case "url":
+			ax.URL, _ = p.Value.Value.(string)
+		case "details":
+			ax.DetailsIDs = ids
+		case "errormessage":
+			ax.ErrorIDs = ids
+		}
+	}
 }
 
 // internalRoleARIA maps the internal roles Chromium gives some elements (no
@@ -465,6 +586,8 @@ func axState(n cdpAXNode) preset.AXState {
 			}
 		case "modal":
 			st.Modal = isBool && b
+		case "multiline":
+			st.Multiline = isBool && b
 		}
 	}
 	return st
@@ -599,7 +722,8 @@ const focusedElementJS = `function () {
   // aria-* attributes another field already covers: the name and its sources,
   // the value, the states and properties from the accessibility tree (incl.
   // ignored, which is what aria-hidden does when it takes effect),
-  // the description and activeDescendant. The rest (aria-current, aria-valuetext,
+  // the description and activeDescendant (and current, details, errorMessage
+  // and placeholder, see addAX). The rest (aria-valuetext,
   // aria-setsize, aria-controls, …) the tree doesn't report, so they stay.
   const COVERED = new Set([
     'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-activedescendant',
@@ -608,7 +732,15 @@ const focusedElementJS = `function () {
     'aria-haspopup', 'aria-multiselectable', 'aria-orientation', 'aria-valuemin',
     'aria-valuemax', 'aria-autocomplete', 'aria-keyshortcuts', 'aria-roledescription',
     'aria-modal', 'aria-hidden', 'aria-description', 'aria-posinset', 'aria-setsize',
+    'aria-current', 'aria-details', 'aria-errormessage', 'aria-placeholder',
   ]);
+  // aria-current as Chromium reads it: one of its tokens, true for any other
+  // value but false.
+  const currentOf = (n) => {
+    const v = (n.getAttribute('aria-current') || '').trim().toLowerCase();
+    if (!v || v === 'false') return undefined;
+    return ['page', 'step', 'location', 'date', 'time'].includes(v) ? v : 'true';
+  };
   // Position in a set ("2 of 5"), which the accessibility tree doesn't give:
   // the page's aria-posinset / aria-setsize, otherwise counted the way
   // Chromium does: radios sharing a name in the same form, or visible
@@ -662,6 +794,10 @@ const focusedElementJS = `function () {
   // Chromium's accessibility tree leaves required out for some controls (e.g.
   // a required checkbox); this stands in for it then (see addAX).
   if (el.required === true || el.getAttribute('aria-required') === 'true') out.required = true;
+  // What the accessibility tree CDP gives doesn't carry: aria-current, and
+  // a password field's protected state (see addAX).
+  if (currentOf(el)) out.current = currentOf(el);
+  if (el.tagName === 'INPUT' && el.type === 'password') out.protected = true;
   addPos(el, out);
   const aria = ariaOf(el);
   if (aria) out.aria = aria;
@@ -674,6 +810,7 @@ const focusedElementJS = `function () {
     } else {
       const a = {};
       const t = srText(ad); if (t) a.text = t;
+      if (currentOf(ad)) a.current = currentOf(ad);
       addPos(ad, a);
       const aa = ariaOf(ad); if (aa) a.aria = aa;
       out.activeDescendant = a;
