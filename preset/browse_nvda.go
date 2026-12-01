@@ -98,7 +98,7 @@ func NVDABrowseCategory(f BrowseField) BrowseCategory {
 			return BrowseLayout
 		}
 		return BrowseContainer
-	case "BLOCKQUOTE", "FIGURE", "TOOLBAR", "MENUBAR", "POPUPMENU", "TABLE", "ARTICLE", "LANDMARK":
+	case "BLOCKQUOTE", "FIGURE", "TOOLBAR", "MENUBAR", "POPUPMENU", "TABLE", "ARTICLE", "LANDMARK", "INTERNALFRAME":
 		return BrowseContainer
 	}
 	if f.Editable {

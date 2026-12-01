@@ -122,13 +122,17 @@ func Focused(b *Browser) (*preset.FocusedElement, error) {
 		return nil, fmt.Errorf("session: reading the focused element: %w", err)
 	}
 	defer s.Detach()
-	id, err := objectID(s, `document.activeElement`)
+	// Focus inside an iframe is the focused element in the frame's document.
+	id, in, frames, err := deepFocus(s, "")
 	if err != nil || id == "" {
 		return nil, err
 	}
 	fe, err := focusedOf(s, id)
 	if err != nil {
 		return nil, fmt.Errorf("session: reading the focused element: %w", err)
+	}
+	if fe != nil && in != nil {
+		fe.Context = append(frameContext(s, frames, in, map[string][]preset.ContextItem{}), fe.Context...)
 	}
 	return fe, nil
 }
@@ -167,20 +171,6 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		return nil, fmt.Errorf("select menu: %w", err)
 	}
 	return &fe, nil
-}
-
-// objectID evaluates expr in the page and returns the CDP object id of the
-// element it gives, "" when it gives none.
-func objectID(s playwright.CDPSession, expr string) (string, error) {
-	var ev struct {
-		Result struct {
-			ObjectID string `json:"objectId"`
-		} `json:"result"`
-	}
-	if err := cdpSend(s, "Runtime.evaluate", map[string]any{"expression": expr}, &ev); err != nil {
-		return "", err
-	}
-	return ev.Result.ObjectID, nil
 }
 
 // addAX fills in the role, the accessible name and its sources, the value, the

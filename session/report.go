@@ -285,21 +285,29 @@ func evalValue(a *announcer, expr string, out any) error {
 	return unmarshalValue(res.Result.Value, out)
 }
 
-// callOnFocus calls fn on the focused element (the body when none is) into
-// out.
+// callOnFocus calls fn on the focused element, inside the iframe that has
+// focus if one does, into out; with nothing focused, on the top document's
+// body.
 func callOnFocus(a *announcer, fn string, out any) error {
-	var res struct {
-		Result struct {
-			ObjectID string `json:"objectId"`
-		} `json:"result"`
-	}
-	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
-		"expression":  `document.activeElement || document.body || document.documentElement`,
-		"objectGroup": reportGroup,
-	}, &res); err != nil {
+	id, _, _, err := deepFocus(a.cdp, reportGroup)
+	if err != nil {
 		return err
 	}
-	return callOn(a, res.Result.ObjectID, fn, out)
+	if id == "" {
+		var res struct {
+			Result struct {
+				ObjectID string `json:"objectId"`
+			} `json:"result"`
+		}
+		if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+			"expression":  `document.body || document.documentElement`,
+			"objectGroup": reportGroup,
+		}, &res); err != nil {
+			return err
+		}
+		id = res.Result.ObjectID
+	}
+	return callOn(a, id, fn, out)
 }
 
 // callOnCaret calls fn on the node at the caret into out: in browse mode the

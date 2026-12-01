@@ -52,6 +52,10 @@ var nvdaRoles = map[string]nvdaRole{
 	"textbox": {"EDITABLETEXT", "edit"}, "toolbar": {"TOOLBAR", "tool bar"},
 	"tooltip": {"TOOLTIP", "tool tip"}, "tree": {"TREEVIEW", "tree view"},
 	"treegrid": {"TREEVIEW", "tree view"}, "treeitem": {"TREEVIEWITEM", "tree view item"},
+	// Not ARIA roles: an <iframe> (Chrome's IA2_ROLE_INTERNAL_FRAME) and the
+	// document inside it, as the session names them in browse fields and
+	// focus context.
+	"iframe": {"INTERNALFRAME", "frame"}, "frameDocument": {"DOCUMENT", "document"},
 }
 
 // nvdaSilentRolesOnFocus are the roles NVDA doesn't speak on focus when the
@@ -189,7 +193,8 @@ func utterancesNVDA(cur, prev *FocusedElement) [][]string {
 func contextNVDA(c ContextItem) []string {
 	r := nvdaRoles[c.Role]
 	silent := []string{"LISTITEM", "TABLEROW", "TABLECELL", "TREEVIEWITEM"}
-	if r.label == "" || slices.Contains(silent, r.kind) || (r.kind == "GROUPING" && c.Name == "") {
+	// An unnamed grouping or frame is layout (NVDAObject.presentationType).
+	if r.label == "" || slices.Contains(silent, r.kind) || ((r.kind == "GROUPING" || r.kind == "INTERNALFRAME") && c.Name == "") {
 		return nil
 	}
 	return appendNonEmpty(nil, c.Name, r.label)
