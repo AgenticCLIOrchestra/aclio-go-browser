@@ -64,6 +64,11 @@ type Preset struct {
 	// files for it (see nvdalocale.Load). nil is NVDA's own English. It is
 	// separate from Language, which words VoiceOver.
 	NVDALocale *nvdalocale.Locale
+	// NVDASettings are the simulated NVDA's verbosity settings, for a preset
+	// that perceives the focused element, as NVDA's settings dialog has
+	// them; nil is NVDA's defaults (NVDADefaults). To change a few, start
+	// from NVDADefaults().
+	NVDASettings *NVDASettings
 }
 
 // NVDAKeyboardLayout is which of NVDA's keyboard layouts its keys follow:
@@ -154,6 +159,11 @@ func Validate(p Preset) error {
 		}
 		if !slices.Contains(p.NVDASpeechModes, NVDASpeechTalk) {
 			errs = append(errs, fmt.Errorf("NVDASpeechModes must include %q, the default", NVDASpeechTalk))
+		}
+	}
+	if p.NVDASettings != nil {
+		if err := validateNVDASettings(*p.NVDASettings); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	if err := errors.Join(errs...); err != nil {

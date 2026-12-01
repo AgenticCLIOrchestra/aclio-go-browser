@@ -62,7 +62,7 @@ func TestGraftFrame(t *testing.T) {
 	}
 
 	display := map[int]string{10: "block", 12: "inline", 21: "inline-block"}
-	buf := vbufFromNodes(nodes, pageDOM{display: display})
+	buf := vbufFromNodes(nodes, pageDOM{display: display}, nil)
 	var lines []string
 	for _, l := range buf.lines {
 		lines = append(lines, lineText(l))

@@ -66,7 +66,7 @@ func TestSimpleReview(t *testing.T) {
 	for i := range nodes {
 		nodes[i].BackendNodeID = i + 1
 	}
-	buf := vbufFromNodes(nodes, pageDOM{display: map[int]string{2: "block", 3: "block", 4: "block", 6: "block", 7: "block"}})
+	buf := vbufFromNodes(nodes, pageDOM{display: map[int]string{2: "block", 3: "block", 4: "block", 6: "block", 7: "block"}}, nil)
 	at := func(id string) int {
 		for i, n := range buf.nodes {
 			if n.ax.NodeID == id {

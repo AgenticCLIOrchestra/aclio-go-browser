@@ -24,6 +24,9 @@ type vbuf struct {
 	order     []int       // node indexes in document order
 	orderOf   map[int]int // node index -> its position in order
 	dom       pageDOM     // what the accessibility tree leaves out
+	// settings are NVDA's settings the buffer was built under (nil: its
+	// defaults): which fields it announces.
+	settings *preset.NVDASettings
 }
 
 type vbufNode struct {
@@ -68,8 +71,9 @@ func lineText(l vbufLine) string {
 	return strings.Join(parts, " ")
 }
 
-// buildVbuf builds the virtual buffer of the page s is attached to.
-func buildVbuf(s playwright.CDPSession) (*vbuf, error) {
+// buildVbuf builds the virtual buffer of the page s is attached to, under
+// NVDA's settings set (nil: its defaults).
+func buildVbuf(s playwright.CDPSession, set *preset.NVDASettings) (*vbuf, error) {
 	var tree struct {
 		Nodes []cdpAXNode `json:"nodes"`
 	}
@@ -93,7 +97,7 @@ func buildVbuf(s playwright.CDPSession) (*vbuf, error) {
 	if err != nil {
 		return nil, err
 	}
-	return vbufFromNodes(nodes, dom), nil
+	return vbufFromNodes(nodes, dom, set), nil
 }
 
 // pageDOM is what the buffer takes from the page besides its accessibility
@@ -244,9 +248,10 @@ func isSamePage(link, page string) bool {
 }
 
 // vbufFromNodes builds the buffer from accessibility nodes (the root first,
-// as Chromium sends them) and what it takes from the page's DOM.
-func vbufFromNodes(nodes []cdpAXNode, dom pageDOM) *vbuf {
-	b := &vbuf{byBackend: map[int]int{}, lineOf: map[int]int{}, orderOf: map[int]int{}, dom: dom}
+// as Chromium sends them) and what it takes from the page's DOM, under
+// NVDA's settings set (nil: its defaults).
+func vbufFromNodes(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings) *vbuf {
+	b := &vbuf{byBackend: map[int]int{}, lineOf: map[int]int{}, orderOf: map[int]int{}, dom: dom, settings: set}
 	index := make(map[string]int, len(nodes))
 	for i, n := range nodes {
 		index[n.NodeID] = i
@@ -276,7 +281,7 @@ func vbufFromNodes(nodes []cdpAXNode, dom pageDOM) *vbuf {
 	// are worked out once fields know whether they are nested.
 	for i := range b.nodes {
 		b.nodes[i].field.Nested = b.hasFieldAncestor(i)
-		b.nodes[i].cat = preset.NVDABrowseCategory(b.nodes[i].field)
+		b.nodes[i].cat = preset.NVDABrowseCategory(set, b.nodes[i].field)
 	}
 	root := -1
 	for i := range b.nodes {

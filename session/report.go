@@ -217,7 +217,7 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 		if a.last.Name != nil {
 			name = *a.last.Name
 		}
-		query = preset.NVDAReportFocus(localeOf(a), a.last)
+		query = preset.NVDAReportFocus(localeOf(a), settingsOf(a), a.last)
 	} else {
 		var title string
 		if err := evalValue(a, `document.title`, &title); err != nil {

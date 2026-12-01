@@ -70,6 +70,13 @@ type nvdaState struct {
 	// locale is the language NVDA speaks in, nil for its own English
 	// (SetNVDALocale).
 	locale *nvdalocale.Locale
+	// settings are NVDA's verbosity settings (SetNVDASettings), NVDA's
+	// defaults until set; NVDA+5, NVDA+6, NVDA+7 and NVDA+U change them.
+	settings preset.NVDASettings
+	// progress is what NVDA last reported of each progress bar (by
+	// backendDOMNodeId), by beep and by speech (behaviors.ProgressBar's
+	// progressValueCache).
+	progressBeep, progressSpeech map[int]float64
 	// layout is NVDA's keyboard layout ("" means desktop, see laptop.go).
 	layout preset.NVDAKeyboardLayout
 	// sel is browse mode's text selection, nil when nothing is selected;
@@ -113,7 +120,7 @@ const (
 
 func nvdaOf(b *Browser) *nvdaState {
 	if b.nvda == nil {
-		b.nvda = &nvdaState{typedChars: echoEditControls} // NVDA's defaults (words off)
+		b.nvda = &nvdaState{typedChars: echoEditControls, settings: preset.NVDADefaults()} // NVDA's defaults (words off)
 	}
 	return b.nvda
 }
@@ -201,13 +208,13 @@ func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcemen
 // its active descendant).
 func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	rememberFocusSpeech(a, fe)
-	appendUtterances(a, preset.NVDAUtterances(fe, a.last), preset.AnnounceAll(fe, a.last, a.lang, localeOf(a))...)
+	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), preset.AnnounceAll(fe, a.last, a.lang, localeOf(a), settingsOf(a))...)
 }
 
 // rememberFocusSpeech keeps the last of NVDA's utterances for fe (focused or
 // changed after a.last) as its last speech (see appendUtterances).
 func rememberFocusSpeech(a *announcer, fe *preset.FocusedElement) {
-	if u := preset.NVDAUtteranceList(localeOf(a), fe, a.last); len(u) > 0 && a.nvda != nil && modeOf(a.nvda) != action.NVDAModeSleep {
+	if u := preset.NVDAUtteranceList(localeOf(a), settingsOf(a), fe, a.last); len(u) > 0 && a.nvda != nil && modeOf(a.nvda) != action.NVDAModeSleep {
 		a.nvda.lastSpeech = u[len(u)-1]
 	}
 }
@@ -216,12 +223,12 @@ func rememberFocusSpeech(a *announcer, fe *preset.FocusedElement) {
 // utterances.
 func sayFocusNVDA(a *announcer, fe *preset.FocusedElement) {
 	var said []preset.Announcement
-	for _, t := range preset.AnnounceNVDA(localeOf(a), fe, a.last) {
+	for _, t := range preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, a.last) {
 		said = append(said, preset.Announcement{Text: t, NVDA: true})
 	}
 	if len(said) > 0 {
 		rememberFocusSpeech(a, fe)
-		appendUtterances(a, preset.NVDAUtterances(fe, a.last), said...)
+		appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), said...)
 	}
 }
 
@@ -288,18 +295,24 @@ func sayNVDA(a *announcer, items ...string) {
 
 // switchMode sets st's mode. Between browse and focus mode NVDA plays a
 // sound (its default, virtualBuffers.passThroughAudioIndication), recorded
-// as "(sound: focus mode)" / "(sound: browse mode)".
+// as "(sound: focus mode)" / "(sound: browse mode)", or with that setting
+// off says "Focus mode" / "Browse mode" (browseMode.reportPassThrough).
 func switchMode(a *announcer, st *nvdaState, m action.NVDAMode, auto bool) {
 	old := modeOf(st)
 	st.mode, st.auto = m, auto
 	if a == nil || old == m {
 		return
 	}
+	sound := nvdaSettingsOf(st).PassThroughAudioIndication
 	switch {
-	case old == action.NVDAModeBrowse && m == action.NVDAModeFocus:
+	case old == action.NVDAModeBrowse && m == action.NVDAModeFocus && sound:
 		sayNVDA(a, "(sound: focus mode)")
-	case old == action.NVDAModeFocus && m == action.NVDAModeBrowse:
+	case old == action.NVDAModeBrowse && m == action.NVDAModeFocus:
+		sayNVDA(a, tr(a, "Focus mode"))
+	case old == action.NVDAModeFocus && m == action.NVDAModeBrowse && sound:
 		sayNVDA(a, "(sound: browse mode)")
+	case old == action.NVDAModeFocus && m == action.NVDAModeBrowse:
+		sayNVDA(a, tr(a, "Browse mode"))
 	}
 }
 
@@ -402,6 +415,11 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 	}
 	mode := modeOf(st)
 	pass := preset.NVDAShouldPassThrough(fe)
+	if !nvdaSettingsOf(st).AutoPassThroughOnFocusChange {
+		// Auto pass-through off: focus leaves the mode as it is
+		// (shouldPassThrough returns passThrough).
+		pass = mode == action.NVDAModeFocus
+	}
 	same := a.last != nil && fe.NodeID != 0 && fe.NodeID == a.last.NodeID
 	if !same {
 		st.typedWord = nil // focus moved: the word being typed is forgotten (event_loseFocus)
@@ -412,8 +430,8 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 				reviewFollow(st)
 			}
 			reviewToFocus(st, fe)
-			if modeOf(st) == action.NVDAModeBrowse {
-				st.reviewStale = false
+			if modeOf(st) == action.NVDAModeBrowse && nvdaSettingsOf(st).FollowCaret {
+				st.reviewStale = false // the review cursor is at the browse mode cursor already
 			}
 		}()
 	}
@@ -477,7 +495,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 	if a.cdp == nil {
 		return nil, fmt.Errorf("session: no page to read")
 	}
-	buf, err := buildVbuf(a.cdp)
+	buf, err := buildVbuf(a.cdp, settingsOf(a))
 	if err != nil {
 		return nil, err
 	}
@@ -541,6 +559,22 @@ func localeOf(a *announcer) *nvdalocale.Locale {
 	return a.nvda.locale
 }
 
+// settingsOf is a's NVDA's settings, nil for NVDA's defaults.
+func settingsOf(a *announcer) *preset.NVDASettings {
+	if a == nil || a.nvda == nil {
+		return nil
+	}
+	return &a.nvda.settings
+}
+
+// nvdaSettingsOf is st's settings, NVDA's defaults for nil.
+func nvdaSettingsOf(st *nvdaState) preset.NVDASettings {
+	if st == nil {
+		return preset.NVDADefaults()
+	}
+	return st.settings
+}
+
 // transition is what NVDA says (in loc) as the cursor moves from inside the
 // containers from to inside the containers to: "out of …" for each one left,
 // innermost first, then each one entered.
@@ -551,10 +585,10 @@ func transition(loc *nvdalocale.Locale, buf *vbuf, from, to []int, reason preset
 	}
 	var out []string
 	for i := len(from) - 1; i >= k; i-- {
-		out = append(out, preset.NVDABrowseExit(loc, buf.nodes[from[i]].field)...)
+		out = append(out, preset.NVDABrowseExit(loc, buf.settings, buf.nodes[from[i]].field)...)
 	}
 	for _, n := range to[k:] {
-		out = append(out, preset.NVDABrowseEnter(loc, buf.nodes[n].field, reason)...)
+		out = append(out, preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[n].field, reason)...)
 	}
 	return out
 }
@@ -575,7 +609,7 @@ func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, re
 			if f.Name != "" && f.Name == prevText {
 				f.Name = "" // its label was just read (approximates NVDA not repeating a label)
 			}
-			out = append(out, preset.NVDABrowseEnter(loc, f, reason)...)
+			out = append(out, preset.NVDABrowseEnter(loc, buf.settings, f, reason)...)
 			prevText = ""
 		case buf.nodes[s.node].internal == "ListMarker":
 			out = append(out, symbolName(loc, s.text))
@@ -609,7 +643,7 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 	var items []string
 	switch cat := buf.nodes[n].cat; {
 	case cat == preset.BrowseSingleLine || (cat == preset.BrowseMarker && len(buf.nodes[n].children) == 0):
-		items = append(transition(localeOf(a), buf, from, to, preset.BrowseQuickNav), preset.NVDABrowseEnter(localeOf(a), buf.nodes[n].field, preset.BrowseQuickNav)...)
+		items = append(transition(localeOf(a), buf, from, to, preset.BrowseQuickNav), preset.NVDABrowseEnter(localeOf(a), buf.settings, buf.nodes[n].field, preset.BrowseQuickNav)...)
 	default:
 		if cat == preset.BrowseContainer || cat == preset.BrowseMarker {
 			to = append(to, n)
@@ -787,6 +821,8 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 				sayNVDA(a, tr(a, "speak command keys off"))
 			}
 			return handled("NVDA changed whether it speaks command keys.")
+		case "5", "6", "7", "u", "U":
+			return handled(toggleSetting(a, st, strings.ToLower(k.base)))
 		}
 	}
 	if k.nvda && k.base == "1" {
@@ -978,6 +1014,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		if name := strings.ToLower(k.base); quickNavKeys[name].match != nil {
 			quickNav(a, buf, name, !k.shift)
 			return handled(nvdaHandled)
+		}
+		if !nvdaSettingsOf(st).TrapNonCommandGestures {
+			return false, nil, nil // trapNonCommandGestures off: the key reaches the page
 		}
 		return handled(nvdaTrapped)
 	default:

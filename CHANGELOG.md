@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.56.0] - 2026-12-02
+
+### Added
+- NVDA's verbosity settings: `Preset.NVDASettings` (and `session.SetNVDASettings` / `session.NVDASettings`), as NVDA's settings dialog has them; nil is NVDA's defaults (`preset.NVDADefaults`). They cover:
+  - **Object presentation:** descriptions, position information and keyboard shortcuts in what NVDA says of an element
+  - **Live regions:** `ReportDynamicContentChanges`; off, NVDA doesn't speak live regions, but still speaks alerts
+  - **Progress bars:** `ProgressBarOutput` (`preset.NVDAProgressBarOutput`): beep, speak, both or off
+  - **Document formatting:** links, graphics, headings, lists, tables, block quotes, groupings, landmarks, articles, figures, frames and highlights; one turned off is read as plain text in browse mode
+  - **Browse mode:** auto pass-through on focus change, the mode sounds, and trapping keys with no command
+  - **Review cursor:** following focus and the browse mode cursor
+- NVDA+5 toggles live regions, NVDA+6 whether the browse mode cursor moves the review cursor, NVDA+7 whether focus moves the navigator object, and NVDA+U cycles progress bar updates, each saying its new state as NVDA does
+- Progress bar updates: when a `progressbar` or `meter` value changes, NVDA beeps once it moved a percent ("(sound: progress beep 40%)"), or speaks every 10 percent ("40 percent"), as its `ProgressBar` behaviour does. The page queues the elements whose `aria-valuenow`, `aria-valuetext` or `value` changed, and Go reads their values from the accessibility tree
+- `preset.NVDAProgressValue`
+- The agent prompt explains the setting keys and progress beeps, and says how a preset's settings differ from NVDA's defaults
+- `TestE2EReportDynamicContentChanges`, `TestE2EProgressBarUpdates`, `TestE2EDocumentFormattingSettings`, `TestE2EBrowseModeSettings`, `TestE2EFocusMovesNavigatorObject`, and unit tests for the settings and keys
+
+### Changed
+- `preset.AnnounceNVDA`, `NVDAReportFocus`, `NVDAUtteranceList`, `NVDABrowseEnter` and `NVDABrowseExit` take the settings after the locale; `NVDAUtterances` and `NVDABrowseCategory` take them first; `AnnounceAll` takes them last (nil: NVDA's defaults)
+
+### Fixed
+- An article is no longer announced in browse mode ("article", "out of article"): NVDA's `reportArticles` is off by default
+
 ## [0.55.0] - 2026-12-01
 
 ### Added
@@ -722,6 +744,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.56.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.55.0...v0.56.0
 [0.55.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.54.0...v0.55.0
 [0.54.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.53.0...v0.54.0
 [0.53.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.8...v0.53.0

@@ -1,0 +1,182 @@
+package preset
+
+import "fmt"
+
+// NVDASettings are the simulated NVDA's verbosity settings, as NVDA's
+// settings dialog has them (its config.conf): what it reports of objects,
+// which fields of a document it announces in browse mode, how browse mode
+// behaves, and what the review cursor follows. NVDADefaults has NVDA's own
+// defaults. NVDA+5, NVDA+6, NVDA+7 and NVDA+U change the ones they toggle
+// while the session runs, as they do in NVDA.
+type NVDASettings struct {
+	// Object presentation (config.conf["presentation"]).
+
+	// ReportObjectDescriptions: an element's description is spoken
+	// (reportObjectDescriptions). Off, an alert's text, which NVDA takes as
+	// its description, isn't either.
+	ReportObjectDescriptions bool
+	// ReportPositionInfo: "2 of 5" and a focused heading's or tree item's
+	// level are spoken (reportObjectPositionInformation).
+	ReportPositionInfo bool
+	// ReportKeyboardShortcuts: an element's aria-keyshortcuts is spoken
+	// (reportKeyboardShortcuts).
+	ReportKeyboardShortcuts bool
+	// ReportDynamicContentChanges: live regions are spoken
+	// (reportDynamicContentChanges; NVDA+5 toggles it). Off, an alert the
+	// page inserts or reveals still is.
+	ReportDynamicContentChanges bool
+	// ProgressBarOutput is how a progress bar's value changes are reported
+	// (progressBarUpdates.progressBarOutputMode; NVDA+U cycles it).
+	ProgressBarOutput NVDAProgressBarOutput
+
+	// Document formatting (config.conf["documentFormatting"]): with one off,
+	// NVDA reads those fields in browse mode as plain content
+	// (ControlField.getPresentationCategory's layout), without their role,
+	// states or "out of …".
+
+	ReportLinks       bool // links
+	ReportGraphics    bool // graphics
+	ReportHeadings    bool // headings
+	ReportLists       bool // read-only lists (a list box isn't one)
+	ReportTables      bool // tables; off, a focused unnamed table isn't announced either
+	ReportBlockQuotes bool // block quotes
+	ReportGroupings   bool // named groupings (an unnamed one never is)
+	// ReportLandmarks: landmarks and named regions. Off, NVDA doesn't
+	// announce them as focus moves into them either.
+	ReportLandmarks bool
+	ReportArticles  bool // articles: off in NVDA by default
+	ReportFigures   bool // figures
+	ReportFrames    bool // frames (iframes)
+	ReportHighlight bool // highlighted (marked) text
+
+	// Browse mode (config.conf["virtualBuffers"]).
+
+	// AutoPassThroughOnFocusChange: NVDA switches to focus mode by itself
+	// when focus lands on a field or widget in browse mode, and back when
+	// it leaves (autoPassThroughOnFocusChange).
+	AutoPassThroughOnFocusChange bool
+	// PassThroughAudioIndication: switching between browse and focus mode
+	// plays a sound ("(sound: focus mode)"); off, NVDA says "Focus mode" /
+	// "Browse mode" (passThroughAudioIndication).
+	PassThroughAudioIndication bool
+	// TrapNonCommandGestures: in browse mode, a key that isn't one of
+	// NVDA's commands is kept from the page (trapNonCommandGestures).
+	TrapNonCommandGestures bool
+
+	// Review cursor (config.conf["reviewCursor"]).
+
+	// FollowFocus: the navigator object follows focus (followFocus; NVDA+7
+	// toggles it).
+	FollowFocus bool
+	// FollowCaret: the review cursor follows the browse mode cursor
+	// (followCaret; NVDA+6 toggles it).
+	FollowCaret bool
+}
+
+// NVDAProgressBarOutput is how NVDA reports a progress bar's value changes
+// (its progressBarOutputMode).
+type NVDAProgressBarOutput string
+
+const (
+	NVDAProgressBeep  NVDAProgressBarOutput = "beep"  // a beep for each percent (the default)
+	NVDAProgressSpeak NVDAProgressBarOutput = "speak" // "40 percent" every 10 percent
+	NVDAProgressBoth  NVDAProgressBarOutput = "both"  // both
+	NVDAProgressOff   NVDAProgressBarOutput = "off"   // nothing
+)
+
+// NVDADefaults are NVDA's own default settings (its configSpec).
+func NVDADefaults() NVDASettings {
+	return NVDASettings{
+		ReportObjectDescriptions:     true,
+		ReportPositionInfo:           true,
+		ReportKeyboardShortcuts:      true,
+		ReportDynamicContentChanges:  true,
+		ProgressBarOutput:            NVDAProgressBeep,
+		ReportLinks:                  true,
+		ReportGraphics:               true,
+		ReportHeadings:               true,
+		ReportLists:                  true,
+		ReportTables:                 true,
+		ReportBlockQuotes:            true,
+		ReportGroupings:              true,
+		ReportLandmarks:              true,
+		ReportArticles:               false,
+		ReportFigures:                true,
+		ReportFrames:                 true,
+		ReportHighlight:              true,
+		AutoPassThroughOnFocusChange: true,
+		PassThroughAudioIndication:   true,
+		TrapNonCommandGestures:       true,
+		FollowFocus:                  true,
+		FollowCaret:                  true,
+	}
+}
+
+// settingsOrDefaults is *s, or NVDA's defaults for nil.
+func settingsOrDefaults(s *NVDASettings) NVDASettings {
+	if s == nil {
+		return NVDADefaults()
+	}
+	return *s
+}
+
+// layoutNVDA reports whether NVDA presents a field of kind (an nvdaRole
+// kind) named name as layout under s: one whose report setting is off
+// (ControlField.getPresentationCategory's verbosity check, for the caret,
+// say all, focus and quick navigation). readOnlyList is set for a list
+// that is read-only (a plain list, not a list box).
+func layoutNVDA(s NVDASettings, kind, name string, readOnlyList bool) bool {
+	switch kind {
+	case "LINK":
+		return !s.ReportLinks
+	case "GRAPHIC":
+		return !s.ReportGraphics
+	case "HEADING":
+		return !s.ReportHeadings
+	case "BLOCKQUOTE":
+		return !s.ReportBlockQuotes
+	case "GROUPING":
+		return name == "" || !s.ReportGroupings
+	case "TABLE", "TABLECELL", "TABLEROWHEADER", "TABLECOLUMNHEADER":
+		return !s.ReportTables
+	case "LIST", "LISTITEM":
+		return readOnlyList && !s.ReportLists
+	case "ARTICLE":
+		return !s.ReportArticles
+	case "MARKED_CONTENT":
+		return !s.ReportHighlight
+	case "FRAME", "INTERNALFRAME":
+		return !s.ReportFrames
+	case "LANDMARK", "FORM": // a named form is a landmark to NVDA
+		return !s.ReportLandmarks
+	case "REGION":
+		return name == "" || !s.ReportLandmarks
+	case "FIGURE", "CAPTION":
+		return !s.ReportFigures
+	}
+	return false
+}
+
+// NVDAProgressValue is fe's value as NVDA reads it for a progress bar
+// update (its IAccessible value: Chromium's aria-valuetext, else the
+// number), and whether fe is a progress bar to NVDA (a progressbar or a
+// meter) that isn't hidden.
+func NVDAProgressValue(fe *FocusedElement) (string, bool) {
+	if fe == nil || fe.Ignored {
+		return "", false
+	}
+	e := elementOf(fe)
+	if roleOfNVDA(e).kind != "PROGRESSBAR" {
+		return "", false
+	}
+	return spokenValue(fe.Value, fe.ValueText, fe.Aria), true
+}
+
+// validateNVDASettings is what is wrong with s, nil when nothing is.
+func validateNVDASettings(s NVDASettings) error {
+	switch s.ProgressBarOutput {
+	case NVDAProgressBeep, NVDAProgressSpeak, NVDAProgressBoth, NVDAProgressOff:
+		return nil
+	}
+	return fmt.Errorf("NVDASettings.ProgressBarOutput: unknown output %q", s.ProgressBarOutput)
+}

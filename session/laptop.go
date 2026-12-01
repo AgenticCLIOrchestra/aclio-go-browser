@@ -152,6 +152,30 @@ func SetNVDALocale(b *Browser, l *nvdalocale.Locale) {
 	st.locale = l
 }
 
+// SetNVDASettings sets b's simulated NVDA's verbosity settings, as NVDA's
+// settings dialog does; nil puts back NVDA's defaults (preset.NVDADefaults).
+func SetNVDASettings(b *Browser, s *preset.NVDASettings) {
+	st := nvdaOf(b)
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+	}
+	if s == nil {
+		st.settings = preset.NVDADefaults()
+		return
+	}
+	st.settings = *s
+}
+
+// NVDASettings are b's simulated NVDA's verbosity settings now, NVDA+5,
+// NVDA+6, NVDA+7 and NVDA+U's changes included.
+func NVDASettings(b *Browser) preset.NVDASettings {
+	if b == nil || b.nvda == nil {
+		return preset.NVDADefaults()
+	}
+	return b.nvda.settings
+}
+
 // NVDALocale is the language b's simulated NVDA speaks in, nil for NVDA's
 // own English.
 func NVDALocale(b *Browser) *nvdalocale.Locale {

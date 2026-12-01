@@ -328,14 +328,14 @@ func TestSpeechFilter(t *testing.T) {
 func TestNVDAUtterances(t *testing.T) {
 	field := &preset.FocusedElement{Role: strPtr("textbox"), Name: strPtr("First"), NodeID: 1,
 		Context: []preset.ContextItem{{Role: "main"}, {Role: "form", Name: "Prefs"}}}
-	if got := preset.NVDAUtterances(field, nil); got != 3 {
+	if got := preset.NVDAUtterances(nil, field, nil); got != 3 {
 		t.Errorf("into main and a form = %d, want 3", got)
 	}
 	next := &preset.FocusedElement{Role: strPtr("textbox"), Name: strPtr("Second"), NodeID: 2, Context: field.Context}
-	if got := preset.NVDAUtterances(next, field); got != 1 {
+	if got := preset.NVDAUtterances(nil, next, field); got != 1 {
 		t.Errorf("within the form = %d, want 1", got)
 	}
-	if got := preset.NVDAUtterances(next, next); got != 0 {
+	if got := preset.NVDAUtterances(nil, next, next); got != 0 {
 		t.Errorf("unchanged = %d, want 0", got)
 	}
 }

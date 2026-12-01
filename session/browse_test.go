@@ -82,7 +82,7 @@ func TestVbufLines(t *testing.T) {
 		nodes[i].BackendNodeID = i + 1
 	}
 	display := map[int]string{2: "block", 5: "inline", 6: "block", 7: "list-item", 8: "inline", 9: "block"}
-	buf := vbufFromNodes(nodes, pageDOM{display: display})
+	buf := vbufFromNodes(nodes, pageDOM{display: display}, nil)
 	var lines []string
 	for _, l := range buf.lines {
 		lines = append(lines, lineText(l))

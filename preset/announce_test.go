@@ -139,27 +139,27 @@ func TestAnnounceAllNotSelected(t *testing.T) {
 	}
 	apple, banana := opt(11, "Apple", ptr(true)), opt(12, "Banana", ptr(false))
 
-	if got, want := AnnounceAll(lb(banana), lb(apple), "", nil), []Announcement{both("Banana"), nvda("not selected"), both("2 of 3")}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceAll(lb(banana), lb(apple), "", nil, nil), []Announcement{both("Banana"), nvda("not selected"), both("2 of 3")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("arrive on an unselected option = %v, want %v", got, want)
 	}
 	vo := func(text string) Announcement { return Announcement{Text: text, VoiceOver: true} }
-	if got, want := AnnounceAll(lb(apple), lb(banana), "", nil), []Announcement{both("Apple"), vo("selected"), both("1 of 3")}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceAll(lb(apple), lb(banana), "", nil, nil), []Announcement{both("Apple"), vo("selected"), both("1 of 3")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("arrive on a selected option = %v, want %v", got, want)
 	}
 	deselected := opt(11, "Apple", ptr(false))
-	if got, want := AnnounceAll(lb(deselected), lb(apple), "", nil), []Announcement{nvda("not selected")}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceAll(lb(deselected), lb(apple), "", nil, nil), []Announcement{nvda("not selected")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("deselect in place = %v, want %v", got, want)
 	}
-	if got, want := AnnounceAll(lb(apple), lb(deselected), "", nil), []Announcement{both("selected")}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceAll(lb(apple), lb(deselected), "", nil, nil), []Announcement{both("selected")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("select in place = %v, want %v", got, want)
 	}
 	// Single-select lists too: NVDA's rule doesn't depend on multiselectable.
 	single := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 10, ActiveDescendant: banana}
-	if got := NVDASaid(AnnounceAll(single, nil, "", nil)); !slices.Contains(got, "not selected") {
+	if got := NVDASaid(AnnounceAll(single, nil, "", nil, nil)); !slices.Contains(got, "not selected") {
 		t.Errorf("single-select unselected option, NVDA = %q", got)
 	}
 	// An option with no aria-selected is "not selected" to NVDA too.
-	if got, want := AnnounceAll(lb(opt(13, "Cherry", nil)), lb(banana), "", nil), []Announcement{both("Cherry"), nvda("not selected"), both("3 of 3")}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceAll(lb(opt(13, "Cherry", nil)), lb(banana), "", nil, nil), []Announcement{both("Cherry"), nvda("not selected"), both("3 of 3")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("option with no aria-selected = %v, want %v", got, want)
 	}
 	// Not selectable (no selected state on a non-option), or a role NVDA
@@ -170,7 +170,7 @@ func TestAnnounceAllNotSelected(t *testing.T) {
 		{Role: ptr("tab"), Name: ptr("Home"), NodeID: 20, AXState: AXState{Selected: ptr(false)}},
 		{Role: ptr("radio"), Name: ptr("Asc"), NodeID: 21, AXState: AXState{Checked: ptr("false")}},
 	} {
-		if got := NVDASaid(AnnounceAll(fe, nil, "", nil)); slices.Contains(got, "not selected") {
+		if got := NVDASaid(AnnounceAll(fe, nil, "", nil, nil)); slices.Contains(got, "not selected") {
 			t.Errorf("%s: NVDA %q, want no not selected", deref(fe.Name), got)
 		}
 	}
