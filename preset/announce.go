@@ -210,6 +210,7 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 type element struct {
 	ignored     bool
 	role        string
+	chromeRole  string // Chromium's internal role, when role stands in for one
 	name        string
 	value       string
 	description string
@@ -220,7 +221,7 @@ type element struct {
 
 func elementOf(fe *FocusedElement) element {
 	return element{
-		ignored: fe.Ignored, role: deref(fe.Role), name: deref(fe.Name),
+		ignored: fe.Ignored, role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name),
 		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
 	}
@@ -231,7 +232,7 @@ func descendantOf(ad *ActiveDescendant) element {
 		return element{ignored: true}
 	}
 	return element{
-		ignored: ad.Ignored, role: deref(ad.Role), name: deref(ad.Name),
+		ignored: ad.Ignored, role: deref(ad.Role), chromeRole: ad.ChromeRole, name: deref(ad.Name),
 		value: spokenValue(ad.Value, ad.ValueText, ad.Aria), description: deref(ad.Description),
 		state: ad.AXState, posInSet: derefInt(ad.PosInSet), setSize: derefInt(ad.SetSize),
 	}

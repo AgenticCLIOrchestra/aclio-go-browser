@@ -18,6 +18,7 @@ const editingPage = `<!doctype html><title>Edit</title>
   <div role="group" aria-label="Fruit"><div role="option" id="o1">Apple</div><div role="option" id="o2">Pear</div></div>
   <div role="group" aria-label="Vegetables"><div role="option" id="o3">Leek</div></div>
 </div>
+<div id="card" tabindex="0" aria-label="Card">Card body</div>
 <button id="open" onclick="document.getElementById('d').showModal(); document.getElementById('ok').focus()">Open</button>
 <dialog id="d" aria-labelledby="dh"><h2 id="dh">Delete file?</h2><p>This can't be undone.</p><button id="ok">OK</button></dialog>
 <div role="dialog" aria-label="Settings" id="ad"><p>Some text</p><button id="ab">Close</button></div>
@@ -99,6 +100,15 @@ func TestE2EFocusModeEditing(t *testing.T) {
 	expect("ArrowDown", []string{"Pear", "2 of 2"}, press("ArrowDown"))
 	expect("ArrowDown", []string{"Vegetables", "grouping", "Leek", "1 of 1"}, press("ArrowDown"))
 	expect("ArrowUp", []string{"Fruit", "grouping", "Pear", "2 of 2"}, press("ArrowUp"))
+
+	// A focusable <div> is a section to NVDA (Chrome's IA2_ROLE_SECTION);
+	// VoiceOver says no role for it.
+	if err := b.active.Focus("#card"); err != nil {
+		t.Fatal(err)
+	}
+	if nvda, vo, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"Card", "section"}) || !reflect.DeepEqual(vo, []string{"Card"}) {
+		t.Errorf("focusable div: NVDA %q VoiceOver %q", nvda, vo)
+	}
 
 	expect("native dialog", []string{"Delete file?", "dialog", "This can't be undone.", "OK", "button"}, click("#open"))
 	b.active.Evaluate(`() => document.getElementById('d').close()`)

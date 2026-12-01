@@ -195,7 +195,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	fe.Role, fe.Name, fe.NameSources, fe.Value, fe.Description, fe.AXState = ax.Role, ax.Name, ax.NameSources, ax.Value, ax.Description, ax.State
 	fe.Required = fe.Required || domRequired
 	fe.Current, fe.Protected = current, protected
-	fe.Context, fe.NodeID = ax.Context, ax.NodeID
+	fe.Context, fe.NodeID, fe.ChromeRole = ax.Context, ax.NodeID, ax.ChromeRole
 	dialogDescriptions(s, fe.Context, ax.ContextIDs)
 	axExtras(s, ax, &fe.AXState)
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing {
@@ -212,7 +212,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 			return nil
 		}
 		ad.Role, ad.Name, ad.NameSources, ad.Value, ad.Description, ad.AXState = ax.Role, ax.Name, ax.NameSources, ax.Value, ax.Description, ax.State
-		ad.NodeID, ad.Current = ax.NodeID, current
+		ad.NodeID, ad.Current, ad.ChromeRole = ax.NodeID, current, ax.ChromeRole
 		// Its ancestors inside the focused element (a group of options, say).
 		if i := slices.Index(ax.ContextIDs, fe.NodeID); i >= 0 {
 			ad.Context = slices.Clone(ax.Context[i+1:])
@@ -531,6 +531,9 @@ type axInfo struct {
 	URL                  string
 	DetailsIDs, ErrorIDs []int
 	ContextIDs           []int // each Context item's backendDOMNodeId
+	// ChromeRole is Chromium's internal role when Role stands in for one
+	// (see internalRoleARIA).
+	ChromeRole string
 }
 
 // axFromNode picks the role, name, name sources, value, description and states
@@ -561,6 +564,9 @@ func axFromNode(n cdpAXNode) axInfo {
 	}
 	ax.State = axState(n)
 	axRelations(n, &ax)
+	if n.Role != nil && n.Role.Type == "internalRole" {
+		ax.ChromeRole = n.Role.Value
+	}
 	if n.Name == nil {
 		return ax
 	}

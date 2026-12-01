@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.46.0] - 2026-12-01
+
+### Changed
+- The simulated NVDA now says "section" for a focusable generic element, such as a `<div tabindex>` ("Card section", or "section" unnamed). Chrome gives it IA2_ROLE_SECTION, which NVDA names "section" and doesn't leave unspoken on focus. Before, NVDA said no role for it. VoiceOver is unchanged
+- Elements Chromium has its own role for (reported as `generic`) get NVDA's word for their Windows role: "grouping" for `<video>` / `<audio>`, "canvas", "label", "text frame" for `<abbr>`, "embedded object" for `<object>` / `<embed>`
+- `TestAnnounceNVDARoles` expects "section" for an unnamed generic element
+
+### Added
+- `FocusedElement.ChromeRole` and `ActiveDescendant.ChromeRole` (not in the JSON): Chromium's internal role, when `Role` stands in for one
+- A focusable `<div>` case in `TestE2EFocusModeEditing`
+
 ## [0.45.1] - 2026-12-01
 
 ### Fixed
@@ -526,6 +537,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.46.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.45.1...v0.46.0
 [0.45.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.45.0...v0.45.1
 [0.45.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.44.0...v0.45.0
 [0.44.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.43.0...v0.44.0

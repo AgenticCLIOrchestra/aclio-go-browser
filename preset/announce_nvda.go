@@ -69,6 +69,27 @@ var (
 // roleOfNVDA is e's role as NVDA sees it in Chrome: a button with
 // aria-pressed is a toggle button, one with a popup a menu button.
 func roleOfNVDA(e element) nvdaRole {
+	if e.role == "generic" && !e.state.Editable {
+		// Chrome's IA2 roles for what has no ARIA role: a generic container
+		// (a <div> or <span>) is an IA2_ROLE_SECTION, "section" to NVDA;
+		// Chromium's internal roles map as its MSAA / IA2 roles do.
+		switch e.chromeRole {
+		case "":
+			return nvdaRole{"SECTION", "section"}
+		case "Video", "Audio":
+			return nvdaRole{"GROUPING", "grouping"}
+		case "Canvas":
+			return nvdaRole{"CANVAS", "canvas"}
+		case "Abbr":
+			return nvdaRole{"TEXTFRAME", "text frame"}
+		case "LabelText":
+			return nvdaRole{"LABEL", "label"}
+		case "EmbeddedObject", "PluginObject":
+			return nvdaRole{"EMBEDDEDOBJECT", "embedded object"}
+		case "Iframe":
+			return nvdaRoles["iframe"]
+		}
+	}
 	if e.role == "button" {
 		switch {
 		case e.state.Pressed != nil:
