@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.50.0] - 2026-12-01
+
+### Added
+- NVDA's last speech: the text of its last utterance (speak call), its sounds and beeps left out, kept even in "off" or "beeps" speech mode, as NVDA keeps it. A focus change's last utterance is the element, not the containers it entered first. Now:
+  - **NVDA+X** (`repeatLastSpokenInformation`, spoken on demand too) says it again. Pressed again right after, NVDA shows it in a window, saying nothing (the action's result says so)
+  - **NVDA+Control+X** (`copyLastSpokenInformation`) copies it, its pieces joined by two spaces ("Copied to clipboard: main landmark  heading  level 1  Welcome"), or says "Nothing to copy"
+- `preset.NVDAUtteranceList`: NVDA's utterances for a focus change, in order
+- The agent prompt explains NVDA+X and NVDA+Control+X
+- `TestE2ELastSpeech`
+
+### Fixed
+- A spelling (a repeated report command's second or third press) is one speak call, as NVDA's `speakSpelling` is, so in beeps speech mode it beeps once, not once per character
+
 ## [0.49.0] - 2026-12-01
 
 ### Added
@@ -575,6 +588,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.50.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.49.0...v0.50.0
 [0.49.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.48.0...v0.49.0
 [0.48.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.47.0...v0.48.0
 [0.47.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.46.0...v0.47.0

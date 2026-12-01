@@ -152,6 +152,12 @@ func NVDAReportFocus(cur *FocusedElement) []string {
 	return announceElementNVDAAs(elementOf(cur), nil, true)
 }
 
+// NVDAUtteranceList is AnnounceNVDA(cur, prev) split into NVDA's separate
+// utterances (speak calls), in order.
+func NVDAUtteranceList(cur, prev *FocusedElement) [][]string {
+	return utterancesNVDA(cur, prev)
+}
+
 // utterancesNVDA is AnnounceNVDA split into NVDA's speak calls, each
 // non-empty.
 func utterancesNVDA(cur, prev *FocusedElement) [][]string {

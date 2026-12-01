@@ -53,6 +53,9 @@ type nvdaState struct {
 	// reported the details of, detailsIndex the target it reported (NVDA's
 	// _annotationNav.lastReported).
 	detailsOrigin, detailsIndex int
+	// lastSpeech is the text of NVDA's last utterance (its _lastSpeech),
+	// which NVDA+X repeats and NVDA+Control+X copies.
+	lastSpeech []string
 	// layout is NVDA's keyboard layout ("" means desktop, see laptop.go).
 	layout preset.NVDAKeyboardLayout
 	// sel is browse mode's text selection, nil when nothing is selected;
@@ -183,7 +186,16 @@ func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcemen
 // NVDA's separate utterances (one per ancestor focus enters, the element,
 // its active descendant).
 func appendFocus(a *announcer, fe *preset.FocusedElement) {
+	rememberFocusSpeech(a, fe)
 	appendUtterances(a, preset.NVDAUtterances(fe, a.last), preset.AnnounceAll(fe, a.last, a.lang)...)
+}
+
+// rememberFocusSpeech keeps the last of NVDA's utterances for fe (focused or
+// changed after a.last) as its last speech (see appendUtterances).
+func rememberFocusSpeech(a *announcer, fe *preset.FocusedElement) {
+	if u := preset.NVDAUtteranceList(fe, a.last); len(u) > 0 && a.nvda != nil && modeOf(a.nvda) != action.NVDAModeSleep {
+		a.nvda.lastSpeech = u[len(u)-1]
+	}
 }
 
 // sayFocusNVDA adds what NVDA alone says for fe, as NVDA's separate
@@ -194,6 +206,7 @@ func sayFocusNVDA(a *announcer, fe *preset.FocusedElement) {
 		said = append(said, preset.Announcement{Text: t, NVDA: true})
 	}
 	if len(said) > 0 {
+		rememberFocusSpeech(a, fe)
 		appendUtterances(a, preset.NVDAUtterances(fe, a.last), said...)
 	}
 }
@@ -204,6 +217,20 @@ func sayFocusNVDA(a *announcer, fe *preset.FocusedElement) {
 func appendUtterances(a *announcer, n int, items ...preset.Announcement) []preset.Announcement {
 	if modeOf(a.nvda) == action.NVDAModeSleep {
 		return a.said // asleep, NVDA says nothing (and VoiceOver is off)
+	}
+	if n == 1 && a.nvda != nil {
+		// NVDA keeps its last speech (speech's _setLastSpeechString, before
+		// the speech mode applies) for NVDA+X: the text it spoke, not its
+		// sounds. A focus change's utterances are kept by rememberFocusSpeech.
+		var text []string
+		for _, it := range items {
+			if it.NVDA && !strings.HasPrefix(it.Text, "(sound: ") && it.Text != "(beep)" {
+				text = append(text, it.Text)
+			}
+		}
+		if len(text) > 0 {
+			a.nvda.lastSpeech = text
+		}
 	}
 	off := modeOf(a.nvda) != action.NVDAModeFocus || (a.nvda != nil && a.nvda.inReview)
 	kept := make([]preset.Announcement, 0, len(items))
@@ -698,6 +725,21 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		enterPassThrough(a, st)
 		return handled("NVDA will pass the next key straight through to the page, whatever its mode.")
 	}
+	// NVDA+X repeats NVDA's last speech (repeatLastSpokenInformation,
+	// spoken on demand too); pressed again, NVDA shows it in a window.
+	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta && strings.EqualFold(k.base, "x") {
+		switch {
+		case st.lastSpeech == nil:
+			return handled("NVDA has said nothing yet, so there was nothing to repeat.")
+		case repeats == 1:
+			return handled("NVDA showed its last speech in a window of its own (a browseable message), saying nothing; the key didn't reach the page.")
+		case repeats > 1:
+			return handled("NVDA did nothing more.")
+		}
+		last := slices.Clone(st.lastSpeech)
+		onDemand(st, func() { sayNVDA(a, last...) })
+		return handled("NVDA repeated the last thing it said; the key didn't reach the page.")
+	}
 	if a.cdp == nil {
 		return false, nil, nil
 	}
@@ -716,6 +758,16 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			st.before, st.mode = modeOf(st), action.NVDAModeReview
 		}()
 		mode = modeOf(st)
+	}
+	// NVDA+Control+X copies NVDA's last speech (copyLastSpokenInformation),
+	// its pieces joined by two spaces (speech's CHUNK_SEPARATOR).
+	if k.nvda && k.ctrl && !k.shift && !k.alt && !k.meta && strings.EqualFold(k.base, "x") {
+		if st.lastSpeech == nil {
+			sayNVDA(a, "Nothing to copy")
+		} else if err := copyText(a, strings.Join(st.lastSpeech, "  ")); err != nil {
+			return true, nil, err
+		}
+		return handled("NVDA handled this; the key didn't reach the page.")
 	}
 	// The report commands (see report.go), in browse and focus mode alike.
 	if cmd := reportCommandOf(k); cmd != reportNone {
