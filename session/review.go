@@ -245,14 +245,14 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 	case reviewMarkStart, reviewMoveToMark, reviewCopy:
 		return reviewCopyCommand(a, st, full, cmd, repeats > 0)
 	case reviewFormatting:
-		var f *preset.TextFormat
-		if err := callOnNode(a, full, reviewNodeAt(a, st, full), formatJS, &f); err != nil {
-			return "", err
-		}
-		if f == nil {
+		defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+		n := reviewNodeAt(a, st, full)
+		if n < 0 || full.nodes[n].ax.BackendNodeID == 0 {
 			sayNVDA(a, "No formatting information")
-		} else {
-			sayNVDA(a, preset.NVDAFormatting(*f))
+		} else if id, err := resolveBackend(a.cdp, full.nodes[n].ax.BackendNodeID, reportGroup); err != nil {
+			return "", err
+		} else if err := sayFormatting(a, id); err != nil {
+			return "", err
 		}
 		return "NVDA reported this; nothing changed, and the key didn't reach the page.", nil
 	}

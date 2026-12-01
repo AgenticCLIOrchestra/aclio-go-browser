@@ -1,0 +1,61 @@
+package session
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+)
+
+const formattingPage = `<!doctype html><title>Formatting</title>
+<p id="sp">Speling</p>
+<p id="gr">grammer</p>
+<p id="mk">noted</p>
+<p dir="rtl">שלום</p>
+<p style="font-family: 'No Such Font', monospace">code</p>
+<script>
+for (const [id, type] of [['sp', 'spelling-error'], ['gr', 'grammar-error'], ['mk', 'highlight']]) {
+  const r = new Range();
+  r.selectNodeContents(document.getElementById(id));
+  const h = new Highlight(r);
+  h.type = type;
+  CSS.highlights.set(id, h);
+}
+</script>`
+
+// NVDA+F with the text markers Chromium gives NVDA (the page's highlights:
+// spelling and grammar errors, and a highlight that is "marked"), Blink's
+// alignment (start is left even right to left), and the font Chrome
+// rendered with, from its own font lookup.
+func TestE2EFormattingMarkers(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, formattingPage)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/fmt")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for _, want := range []string{
+		"<font> 12 pt black on white align left spelling error",
+		"<font> 12 pt black on white align left grammar error",
+		"<font> 12 pt black on white marked align left",
+		"<font> 12 pt black on white align left", // right to left, start: left
+	} {
+		if nvda, _, _ := browseStep(t, b, press("NVDA+f")); !reflect.DeepEqual(withoutFont(nvda), []string{want}) {
+			t.Errorf("NVDA+f: %q, want %q", nvda, want)
+		}
+		browseStep(t, b, press("ArrowDown"))
+	}
+	// The font is the one Chrome drew the text in: the first family it has
+	// ("No Such Font" isn't installed), not the CSS's.
+	nvda, _, _ := browseStep(t, b, press("NVDA+f"))
+	if len(nvda) != 1 || strings.HasPrefix(nvda[0], "No Such Font") || strings.HasPrefix(nvda[0], "monospace") || strings.HasPrefix(nvda[0], " ") {
+		t.Errorf("monospace text: %q", nvda)
+	}
+	t.Logf("fonts here: %q", nvda)
+}

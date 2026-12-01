@@ -543,7 +543,10 @@ func (w *vbufWalker) add(s vbufSeg) {
 // CSS display isn't inline, or a container or marker NVDA announces.
 func (w *vbufWalker) isBlock(i int) bool {
 	n := w.b.nodes[i]
-	if n.cat == preset.BrowseContainer || n.cat == preset.BrowseMarker {
+	// A highlight (<mark>) is a container read within its line ("highlighted
+	// … out of highlighted"), as its display has it (NVDA's isBlockElement
+	// goes by the display attribute).
+	if (n.cat == preset.BrowseContainer && n.field.Role != "mark") || n.cat == preset.BrowseMarker {
 		return true
 	}
 	switch n.internal {

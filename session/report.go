@@ -273,8 +273,18 @@ func reportLinkDestination(a *announcer, browse bool) error {
 // (NVDA+F), as one message (preset.NVDAFormatting), or "No formatting
 // information".
 func reportFormattingAtCaret(a *announcer, browse bool) error {
-	var f *preset.TextFormat
-	if err := callOnCaret(a, browse, formatJS, &f); err != nil {
+	id, err := caretObject(a, browse)
+	if err != nil {
+		return err
+	}
+	return sayFormatting(a, id)
+}
+
+// sayFormatting says the formatting of the text node or element with object
+// id (preset.NVDAFormatting), or "No formatting information".
+func sayFormatting(a *announcer, id string) error {
+	f, err := formatAt(a, id)
+	if err != nil {
 		return err
 	}
 	if f == nil {
@@ -283,6 +293,67 @@ func reportFormattingAtCaret(a *announcer, browse bool) error {
 	}
 	sayNVDA(a, preset.NVDAFormatting(*f))
 	return nil
+}
+
+// formatAt is the formatting of the text node or element with object id
+// (formatJS), with the font Chrome rendered its text in (platformFont),
+// which is what Chromium gives NVDA: Blink's primary font, the first family
+// of the font list the machine has.
+func formatAt(a *announcer, id string) (*preset.TextFormat, error) {
+	var f *preset.TextFormat
+	if err := callOn(a, id, formatJS, &f); err != nil || f == nil {
+		return nil, err
+	}
+	if family := platformFont(a, id); family != "" {
+		f.FontFamily = family
+	}
+	return f, nil
+}
+
+// platformFont is the font Chrome rendered the text of the element with
+// object id (a text node's parent) in, from its font lookup
+// (CSS.getPlatformFontsForNode: the font most of the glyphs were drawn in),
+// or "" when Chrome gives none.
+func platformFont(a *announcer, id string) string {
+	var el struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	if cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId": id, "objectGroup": reportGroup,
+		"functionDeclaration": `function () { return this.nodeType === 1 ? this : this.parentElement; }`,
+	}, &el) != nil || el.Result.ObjectID == "" {
+		return ""
+	}
+	var out map[string]any
+	if cdpSend(a.cdp, "DOM.enable", map[string]any{}, &out) != nil || cdpSend(a.cdp, "CSS.enable", map[string]any{}, &out) != nil {
+		return ""
+	}
+	var doc map[string]any
+	_ = cdpSend(a.cdp, "DOM.getDocument", map[string]any{"depth": 0}, &doc)
+	var node struct {
+		NodeID int `json:"nodeId"`
+	}
+	if cdpSend(a.cdp, "DOM.requestNode", map[string]any{"objectId": el.Result.ObjectID}, &node) != nil || node.NodeID == 0 {
+		return ""
+	}
+	var fonts struct {
+		Fonts []struct {
+			FamilyName string `json:"familyName"`
+			GlyphCount int    `json:"glyphCount"`
+		} `json:"fonts"`
+	}
+	if cdpSend(a.cdp, "CSS.getPlatformFontsForNode", map[string]any{"nodeId": node.NodeID}, &fonts) != nil {
+		return ""
+	}
+	best, most := "", -1
+	for _, f := range fonts.Fonts {
+		if f.GlyphCount > most && f.FamilyName != "" {
+			best, most = f.FamilyName, f.GlyphCount
+		}
+	}
+	return best
 }
 
 // reportDetailsSummary speaks the summary of the details (aria-details) of
@@ -340,35 +411,53 @@ func evalValue(a *announcer, expr string, out any) error {
 // focus if one does, into out; with nothing focused, on the top document's
 // body.
 func callOnFocus(a *announcer, fn string, out any) error {
-	id, _, _, err := deepFocus(a.cdp, reportGroup)
+	id, err := focusObject(a)
 	if err != nil {
 		return err
 	}
-	if id == "" {
-		var res struct {
-			Result struct {
-				ObjectID string `json:"objectId"`
-			} `json:"result"`
-		}
-		if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
-			"expression":  `document.body || document.documentElement`,
-			"objectGroup": reportGroup,
-		}, &res); err != nil {
-			return err
-		}
-		id = res.Result.ObjectID
-	}
 	return callOn(a, id, fn, out)
+}
+
+// focusObject is the CDP object id of the focused element, inside the iframe
+// that has focus if one does; with nothing focused, the top document's body.
+func focusObject(a *announcer) (string, error) {
+	id, _, _, err := deepFocus(a.cdp, reportGroup)
+	if err != nil || id != "" {
+		return id, err
+	}
+	var res struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+		"expression":  `document.body || document.documentElement`,
+		"objectGroup": reportGroup,
+	}, &res); err != nil {
+		return "", err
+	}
+	return res.Result.ObjectID, nil
 }
 
 // callOnCaret calls fn on the node at the caret into out: in browse mode the
 // node under the browse mode cursor, otherwise (or with an empty buffer) the
 // focused element.
 func callOnCaret(a *announcer, browse bool, fn string, out any) error {
+	id, err := caretObject(a, browse)
+	if err != nil {
+		return err
+	}
+	return callOn(a, id, fn, out)
+}
+
+// caretObject is the CDP object id of the node at the caret: in browse mode
+// the node under the browse mode cursor, otherwise (or with an empty buffer)
+// the focused element (see focusObject).
+func caretObject(a *announcer, browse bool) (string, error) {
 	if browse {
 		buf, err := vbufFor(a)
 		if err != nil {
-			return err
+			return "", err
 		}
 		if len(buf.lines) > 0 {
 			if s, ok := segAt(buf, a.nvda.line, a.nvda.offset); ok {
@@ -377,22 +466,12 @@ func callOnCaret(a *announcer, browse bool, fn string, out any) error {
 					n = buf.nodes[n].parent
 				}
 				if n >= 0 {
-					var res struct {
-						Object struct {
-							ObjectID string `json:"objectId"`
-						} `json:"object"`
-					}
-					if err := cdpSend(a.cdp, "DOM.resolveNode", map[string]any{
-						"backendNodeId": buf.nodes[n].ax.BackendNodeID, "objectGroup": reportGroup,
-					}, &res); err != nil {
-						return err
-					}
-					return callOn(a, res.Object.ObjectID, fn, out)
+					return resolveBackend(a.cdp, buf.nodes[n].ax.BackendNodeID, reportGroup)
 				}
 			}
 		}
 	}
-	return callOnFocus(a, fn, out)
+	return focusObject(a)
 }
 
 // callOn calls fn with the object id as this into out.
@@ -572,10 +651,27 @@ const (
     block = e;
     if (s.display !== 'inline' && s.display !== 'contents') break;
   }
+  // Blink's GetTextAlign: start is left and end right whatever the
+  // direction; only match-parent follows it.
   const bs = getComputedStyle(block);
-  const rtl = bs.direction === 'rtl';
-  const align = { start: rtl ? 'right' : 'left', end: rtl ? 'left' : 'right', left: 'left', right: 'right', center: 'center',
-    justify: 'justify', '-webkit-left': 'left', '-webkit-right': 'right', '-webkit-center': 'center' }[bs.textAlign] || '';
+  const align = { start: 'left', end: 'right', left: 'left', right: 'right', center: 'center', justify: 'justify',
+    '-webkit-left': 'left', '-webkit-right': 'right', '-webkit-center': 'center',
+    'match-parent': bs.direction === 'rtl' ? 'right' : 'left' }[bs.textAlign] || '';
+  // Text markers, as Chromium gives them to NVDA: the page's highlights
+  // (the CSS Custom Highlight API) over this text, of type spelling-error,
+  // grammar-error or another ("mark"). The browser's own spell checker's
+  // markers aren't visible to the page.
+  let marked = false, spelling = false, grammar = false;
+  try {
+    const node = this.nodeType === 3 ? this : el;
+    for (const h of CSS.highlights.values()) {
+      if (![...h].some((r) => r.intersectsNode(node))) continue;
+      if (h.type === 'spelling-error') spelling = true;
+      else if (h.type === 'grammar-error') grammar = true;
+      else marked = true;
+    }
+  } catch (e) {}
+  if (spelling || grammar) marked = false;
   return {
     FontFamily: family,
     FontSizePt: parseFloat(cs.fontSize) * 0.75,
@@ -587,6 +683,9 @@ const (
     Strike: strike,
     Position: position,
     Align: align,
+    Marked: marked,
+    SpellingError: spelling,
+    GrammarError: grammar,
   };
 }`
 )

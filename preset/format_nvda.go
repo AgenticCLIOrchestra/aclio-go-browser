@@ -19,6 +19,12 @@ type TextFormat struct {
 	Strike     bool   // line-through
 	Position   string // "super", "sub" or ""
 	Align      string // "left", "center", "right", "justify" or ""
+	// Marked, SpellingError and GrammarError are Chromium's text markers at
+	// the text (its "mark" and "invalid" text attributes): a highlight, a
+	// spelling error, a grammar error.
+	Marked        bool
+	SpellingError bool
+	GrammarError  bool
 }
 
 // RGB is a color.
@@ -27,9 +33,10 @@ type RGB struct{ R, G, B uint8 }
 // NVDAFormatting is what NVDA+F (globalCommands' reportFormattingAtCaret)
 // says for f: one message of NVDA's format field speech (speech's
 // getFormatFieldSpeech) with every reported attribute, in its order: font,
-// size, "{color} on {background}", bold, italic, strikethrough, underlined,
-// superscript / subscript, alignment. Attributes that are off aren't
-// spoken, as nothing is compared against.
+// size, "{color} on {background}", "marked", bold, italic, strikethrough,
+// underlined, superscript / subscript, alignment, "spelling error" /
+// "grammar error". Attributes that are off aren't spoken, as nothing is
+// compared against.
 func NVDAFormatting(f TextFormat) string {
 	var out []string
 	out = appendNonEmpty(out, f.FontFamily)
@@ -37,6 +44,9 @@ func NVDAFormatting(f TextFormat) string {
 		out = append(out, strconv.FormatFloat(float64(float32(f.FontSizePt)), 'g', -1, 32)+" pt")
 	}
 	out = append(out, NVDAColorName(f.Color)+" on "+NVDAColorName(f.Background))
+	if f.Marked {
+		out = append(out, "marked")
+	}
 	for _, a := range []struct {
 		on   bool
 		word string
@@ -54,6 +64,15 @@ func NVDAFormatting(f TextFormat) string {
 	switch f.Align {
 	case "left", "center", "right", "justify":
 		out = append(out, "align "+f.Align)
+	}
+	// Both at once is Chromium's "invalid:spelling,grammar", which NVDA
+	// reads as neither.
+	if f.SpellingError != f.GrammarError {
+		if f.SpellingError {
+			out = append(out, "spelling error")
+		} else {
+			out = append(out, "grammar error")
+		}
 	}
 	return strings.Join(out, " ")
 }

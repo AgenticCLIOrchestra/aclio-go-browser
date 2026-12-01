@@ -36,6 +36,12 @@ func TestNVDAFormatting(t *testing.T) {
 			"Arial 9.75 pt bright red on white bold italic strikethrough underlined superscript align center"},
 		{TextFormat{FontFamily: "Consolas", FontSizePt: 10.5, Color: RGB{}, Background: RGB{51, 51, 51}, Position: "sub"},
 			"Consolas 10.5 pt black on very dark grey subscript"},
+		{TextFormat{FontFamily: "Arial", FontSizePt: 12, Background: RGB{255, 255, 255}, Marked: true, Bold: true, Align: "left", SpellingError: true},
+			"Arial 12 pt black on white marked bold align left spelling error"},
+		{TextFormat{FontFamily: "Arial", FontSizePt: 12, Background: RGB{255, 255, 255}, GrammarError: true},
+			"Arial 12 pt black on white grammar error"},
+		{TextFormat{FontFamily: "Arial", FontSizePt: 12, Background: RGB{255, 255, 255}, SpellingError: true, GrammarError: true},
+			"Arial 12 pt black on white"}, // "spelling,grammar": neither, to NVDA
 	} {
 		if got := NVDAFormatting(c.f); got != c.want {
 			t.Errorf("NVDAFormatting(%+v) = %q, want %q", c.f, got, c.want)

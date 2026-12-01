@@ -97,7 +97,8 @@ func NVDABrowseCategory(f BrowseField) BrowseCategory {
 			return BrowseLayout
 		}
 		return BrowseContainer
-	case "BLOCKQUOTE", "FIGURE", "TOOLBAR", "MENUBAR", "POPUPMENU", "TABLE", "ARTICLE", "LANDMARK", "INTERNALFRAME":
+	case "BLOCKQUOTE", "FIGURE", "TOOLBAR", "MENUBAR", "POPUPMENU", "TABLE", "ARTICLE", "LANDMARK", "INTERNALFRAME",
+		"MARKED_CONTENT": // reportHighlight is on by default
 		return BrowseContainer
 	}
 	if f.Editable {

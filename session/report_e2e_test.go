@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -23,6 +25,23 @@ two</textarea>
 <div id="copier" tabindex="0" aria-label="Copier" oncopy="event.clipboardData.setData('text/plain', 'custom'); event.preventDefault()">copier</div>
 </main>`
 
+// fontPlaceholder stands for the font in an expected NVDA+F message: the font
+// is the one Chrome rendered with, which depends on the machine's fonts.
+const fontPlaceholder = "<font>"
+
+// withoutFont replaces the font (everything before the size) in NVDA+F
+// messages with fontPlaceholder, as long as there is one.
+func withoutFont(said []string) []string {
+	out := make([]string, len(said))
+	for i, s := range said {
+		out[i] = s
+		if m := regexp.MustCompile(`^(\S.*?) (\d+(\.\d+)? pt .*)$`).FindStringSubmatch(s); m != nil {
+			out[i] = fontPlaceholder + " " + m[2]
+		}
+	}
+	return out
+}
+
 // NVDA's report commands: the line, selection, focus, title, link
 // destination, formatting, details and clipboard, at the browse mode cursor
 // in browse mode and at the focus in focus mode; nothing reaches the page.
@@ -37,6 +56,9 @@ func TestE2EReportCommands(t *testing.T) {
 	step := func(want []string, as ...action.Action) {
 		t.Helper()
 		nvda, vo, results := browseStep(t, b, as...)
+		if len(want) == 1 && strings.HasPrefix(want[0], fontPlaceholder) {
+			nvda = withoutFont(nvda)
+		}
 		if !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
 			t.Errorf("%v: NVDA %q (VoiceOver %q), want NVDA %q", as, nvda, vo, want)
 		}
@@ -49,7 +71,7 @@ func TestE2EReportCommands(t *testing.T) {
 	step([]string{"Report - Google Chrome"}, press("NVDA+t"))
 	step([]string{"Report", "document"}, press("NVDA+Tab")) // nothing is focused
 	step([]string{"heading", "level 1", "Report"}, press("NVDA+ArrowUp"))
-	step([]string{"Times New Roman 24 pt black on white bold align left"}, press("NVDA+f"))
+	step([]string{"<font> 24 pt black on white bold align left"}, press("NVDA+f"))
 	step([]string{"Not a link."}, press("NVDA+k"))
 	step([]string{"No additional details"}, press("NVDA+d"))
 	step([]string{"No selection"}, press("NVDA+Shift+ArrowUp"))
@@ -57,15 +79,16 @@ func TestE2EReportCommands(t *testing.T) {
 
 	browseStep(t, b, press("k"))
 	step([]string{srv.URL + "/dest?x=1"}, press("NVDA+k"))
-	step([]string{"Times New Roman 12 pt bright blue on white underlined align left"}, press("NVDA+f"))
+	step([]string{"<font> 12 pt bright blue on white underlined align left"}, press("NVDA+f"))
 	browseStep(t, b, press("k"))
 	step([]string{"Link has no apparent destination"}, press("NVDA+k"))
 
 	browseStep(t, b, press("ArrowDown"))
-	step([]string{"noted", "text"}, press("NVDA+ArrowUp"))
+	// <mark> is a highlighted container (Chrome's IA2_ROLE_MARK), read inline.
+	step([]string{"highlighted", "has details", "noted", "out of highlighted", "text"}, press("NVDA+ArrowUp"))
 	step([]string{"A note about it"}, press("NVDA+d"))
 	browseStep(t, b, press("ArrowDown"), press("ArrowDown"))
-	step([]string{"Arial 9 pt bright red on white bold align center"}, press("NVDA+f"))
+	step([]string{"<font> 9 pt bright red on white bold align center"}, press("NVDA+f"))
 	browseStep(t, b, press("ArrowUp"), press("ArrowUp"), press("Shift+ArrowRight"), press("Shift+ArrowRight"))
 	step([]string{"no selected"}, press("NVDA+Shift+ArrowUp"))
 	browseStep(t, b, press("Control+c"))
