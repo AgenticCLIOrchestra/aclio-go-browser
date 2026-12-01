@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/mxschmitt/playwright-go"
@@ -17,8 +18,9 @@ import (
 // The first failure stops the run: that action carries the Reason, and the
 // ones after it stay Attempted=false. Failures are reported in the result,
 // not as an error, so they can go straight back to the agent. After each
-// action that touches the page, Perform waits for the page's load event so
-// the next action (and the next Snapshot) sees a settled page.
+// action that touches the page, Perform waits for the page's load event and
+// then ActionDelay (at least two animation frames), so the screen readers,
+// the next action and the next Snapshot see a settled page.
 func Perform(b *Browser, actions []action.Action) []action.Performed {
 	performed := make([]action.Performed, len(actions))
 	for i, a := range actions {
@@ -46,6 +48,9 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 		result, err := perform(b, p.Action)
 		if err == nil && touchesPage(p.Type) {
 			err = waitForLoad(b)
+			if err == nil && p.Type != action.TypeWait {
+				settle(b, ActionDelay)
+			}
 		}
 		processAnnouncements(b.announcer)
 		if err != nil {
@@ -71,6 +76,33 @@ func touchesPage(t action.Type) bool {
 		return false // only the simulated screen reader changes
 	}
 	return !action.IsArtifact(t)
+}
+
+// ActionDelay is how long Perform gives the page after each action that
+// touches it (except wait, which is a pause already) before the screen
+// readers announce what happened and the next action runs. A person can't
+// press Tab twice within a frame; without the pause, keys sent back to back
+// can arrive before the page has reacted to the last one (e.g. a focus guard
+// that passes focus on in the next animation frame). Set it to 0 to send
+// actions back to back; raise it for slow apps.
+var ActionDelay = 150 * time.Millisecond
+
+// settle waits until at least two animation frames have run in the active
+// page and d has passed since it was called. The frame wait is cut short
+// after d, and failing to run it (a page mid-navigation) only leaves the
+// plain pause.
+func settle(b *Browser, d time.Duration) {
+	if d <= 0 {
+		return
+	}
+	start := time.Now()
+	_, _ = b.active.Evaluate(`(ms) => Promise.race([
+  new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+  new Promise((r) => setTimeout(r, ms)),
+])`, d.Milliseconds())
+	if rest := d - time.Since(start); rest > 0 {
+		time.Sleep(rest)
+	}
 }
 
 // waitForLoad waits for the "load" event. Not "networkidle": apps with
