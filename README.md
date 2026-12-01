@@ -420,6 +420,42 @@ level most").
 An item whose text this changes is NVDA's alone, beside VoiceOver's, which keeps the page's text. NVDA's CLDR symbol
 names (emoji) aren't modelled.
 
+**NVDA's language.** NVDA speaks English unless `Preset.NVDALocale` (or `session.SetNVDALocale`) gives it another of its
+locales, as NVDA's language setting does. VoiceOver, worded by `Preset.Language`, is separate. A locale is loaded with
+`nvdalocale.Load` from NVDA's own files for it: its message catalogue (`nvda.po`), symbols (`symbols.dic`) and character
+descriptions (`characterDescriptions.dic`). This library carries none of NVDA's text. NVDA's files are GPL-2, as NVDA is,
+and [aclio-go-browser-nvda-locales](https://github.com/AgenticCLIOrchestra/aclio-go-browser-nvda-locales) has all 73 of
+its locales, from one of its releases. A program that imports it takes on the GPL:
+
+```go
+import (
+	nvdalocales "github.com/agenticcliorchestra/aclio-go-browser-nvda-locales"
+	_ "github.com/agenticcliorchestra/aclio-go-browser-nvda-locales/locales/de"
+	_ "github.com/agenticcliorchestra/aclio-go-browser-nvda-locales/locales/en"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+)
+
+files := func(code string) nvdalocale.Files {
+	l, _ := nvdalocales.Get(code)
+	return nvdalocale.Files{Code: l.Code, Messages: l.Messages, Symbols: l.Symbols, CharacterDescriptions: l.CharacterDescriptions}
+}
+// The locale, then its language for a regional one ("de_CH", then "de"), English last, as NVDA falls back.
+loc, err := nvdalocale.Load(files("de"), files("en"))
+p.NVDALocale = loc
+```
+
+In a locale, NVDA follows that locale's files, as NVDA does:
+- **Wording:** roles, states, landmarks, positions ("{number} of {total}"), levels, table and list sizes (its plural
+  forms), formatting and colour names, its messages and command descriptions, and key names are all looked up in its
+  catalogue by NVDA's own English text and context. A message the catalogue lacks stays English, as in NVDA.
+- **Symbols:** processed with its symbols, over English's, its complex symbols included, which run on `regexp2` for the
+  lookarounds NVDA's regular expressions use.
+- **Spelling:** spelled with its symbol names and character descriptions, English's where it has none. A lone
+  character takes all its descriptions, joined by an ideographic comma.
+
+The agent's prompt says that NVDA speaks another language. The page's own text is as the page has it.
+
 **Browse mode.** In `Browse`, NVDA reads the page as NVDA users do, following NVDA's own source (`browseMode`,
 `cursorManager`, the speech and presentation rules) with its defaults:
 

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
 
 // Language is the language and spelling a screen reader's announcement is
@@ -122,9 +124,10 @@ func Announce(cur, prev *FocusedElement, lang Language) []string {
 // says (Announce) and what NVDA says (AnnounceNVDA) for the same event,
 // merged into one list, each item marked with who says it. What both say
 // (e.g. the name) is one item for both; a word only one of them uses is its
-// alone, before the next shared item, VoiceOver's first.
-func AnnounceAll(cur, prev *FocusedElement, lang Language) []Announcement {
-	return mergeFeeds(Announce(cur, prev, lang), AnnounceNVDA(cur, prev))
+// alone, before the next shared item, VoiceOver's first. lang words
+// VoiceOver, nvda NVDA (nil for NVDA's own English).
+func AnnounceAll(cur, prev *FocusedElement, lang Language, nvda *nvdalocale.Locale) []Announcement {
+	return mergeFeeds(Announce(cur, prev, lang), AnnounceNVDA(nvda, cur, prev))
 }
 
 // mergeFeeds marks each item of voiceOver and nvda with who says it, keeping

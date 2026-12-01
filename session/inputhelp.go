@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
 
 // The simulated NVDA's input help mode (NVDA+1, as globalCommands'
@@ -20,7 +21,8 @@ func enterInputHelp(a *announcer, st *nvdaState) {
 	}
 	st.mode = action.NVDAModeInputHelp
 	if a != nil {
-		sayNVDA(a, "input help on. Press insert+1 again to turn it off.")
+		sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "input help on. Press {gestureKeys} again to turn it off.",
+			map[string]string{"gestureKeys": keyDisplayName(localeOf(a), key{base: "1", nvda: true})}))
 	}
 }
 
@@ -33,7 +35,7 @@ func leaveInputHelp(a *announcer, st *nvdaState) {
 	}
 	st.before = ""
 	if a != nil {
-		sayNVDA(a, "input help off")
+		sayNVDA(a, tr(a, "input help off"))
 	}
 }
 
@@ -46,7 +48,7 @@ func leaveInputHelp(a *announcer, st *nvdaState) {
 // desktop key of a laptop key's command); unbound is set for a key the
 // layout leaves without a command.
 func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound bool) string {
-	name := keyDisplayName(pressed)
+	name := keyDisplayName(localeOf(a), pressed)
 	sayNVDA(a, name)
 	if k.nvda && k.base == "1" {
 		leaveInputHelp(a, st)
@@ -55,7 +57,7 @@ func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound bool) str
 	if c := inputHelpCharacter(pressed); c != "" && c != name {
 		sayNVDA(a, c)
 	}
-	if doc := commandDoc(k, st.before); doc != "" && !unbound {
+	if doc := commandDoc(localeOf(a), k, st.before); doc != "" && !unbound {
 		sayNVDA(a, doc)
 	}
 	return "NVDA input help described this key instead of performing it: nothing happened, and it didn't reach the page."
@@ -64,13 +66,17 @@ func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound bool) str
 // commandDoc is the description of NVDA's command bound to k in mode (the
 // mode input help was turned on from), or "" when k has none: no command, or
 // a command NVDA's source gives no description. It covers NVDA's commands
-// whether or not the simulation performs them (nvdaGlobalCommandDocs).
-func commandDoc(k key, mode action.NVDAMode) string {
+// whether or not the simulation performs them (nvdaGlobalCommandDocs), in
+// loc: each description is its own message in NVDA's catalogue.
+func commandDoc(loc *nvdalocale.Locale, k key, mode action.NVDAMode) string {
 	browse := mode == action.NVDAModeBrowse
 	if name := strings.ToLower(k.base); browse && k.isChar() && quickNavKeys[name].match != nil {
-		return quickNavDoc(name, !k.shift)
+		return quickNavDoc(loc, name, !k.shift)
 	}
-	return commandDocOf(k, browse)
+	if doc := commandDocOf(k, browse); doc != "" {
+		return nvdalocale.T(loc, "", doc)
+	}
+	return ""
 }
 
 // keyLabels are NVDA's spoken names of keys (keyLabels.localizedKeyLabels),
@@ -91,26 +97,35 @@ var keyLabels = map[string]string{
 
 // keyDisplayName is k's name as NVDA's input help says it: the modifiers,
 // then the key, joined with "+" ("insert+f2", "ctrl+home", "shift+h",
-// "down arrow"). NVDA's modifier is the Insert key.
-func keyDisplayName(k key) string {
+// "down arrow"), each a key label in loc (keyLabels.localizedKeyLabels; the
+// tab key's in context "keyLabel"). NVDA's modifier is the Insert key.
+func keyDisplayName(loc *nvdalocale.Locale, k key) string {
+	label := func(s string) string {
+		if s == "tab" {
+			return nvdalocale.T(loc, "keyLabel", s)
+		}
+		return nvdalocale.T(loc, "", s)
+	}
 	var parts []string
 	if k.nvda {
-		parts = append(parts, "insert")
+		parts = append(parts, label("insert"))
 	}
 	if k.ctrl {
-		parts = append(parts, "ctrl")
+		parts = append(parts, label("ctrl"))
 	}
 	if k.alt {
-		parts = append(parts, "alt")
+		parts = append(parts, label("alt"))
 	}
 	if k.shift {
-		parts = append(parts, "shift")
+		parts = append(parts, label("shift"))
 	}
 	if k.meta {
-		parts = append(parts, "windows")
+		parts = append(parts, label("windows"))
 	}
 	base, ok := keyLabels[k.base]
-	if !ok {
+	if ok {
+		base = label(base)
+	} else {
 		base = strings.ToLower(k.base)
 	}
 	return strings.Join(append(parts, base), "+")

@@ -9,6 +9,7 @@ import (
 
 	aclio "github.com/agenticcliorchestra/aclio-go"
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/agenticcliorchestra/aclio-go/claude"
 	"github.com/agenticcliorchestra/aclio-go/codex"
@@ -133,6 +134,19 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 	laptop.NVDAKeyboardLayout = preset.NVDAKeyboardLaptop
 	if text, err := RenderInitial(initial(t, laptop)); err != nil || !strings.Contains(text, "NVDA uses its laptop keyboard layout here") || !strings.Contains(text, "Say all is NVDA+A") {
 		t.Errorf("a laptop layout preset's prompt should explain its keys (err %v)", err)
+	}
+	if strings.Contains(text, "NVDA speaks in its user's language") {
+		t.Error("an English NVDA's prompt says it speaks another language")
+	}
+	german := preset.Blind()
+	german.Name = "german"
+	loc, err := nvdalocale.Load(nvdalocale.Files{Code: "de"}, nvdalocale.Files{Code: "en", Symbols: []byte("symbols:\n&\tand\tsome\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	german.NVDALocale = loc
+	if text, err := RenderInitial(initial(t, german)); err != nil || !strings.Contains(text, `NVDA speaks in its user's language here (NVDA's "de" locale)`) {
+		t.Errorf("a German NVDA's prompt should say NVDA speaks German (err %v)", err)
 	}
 	if !strings.Contains(text, `"Native selection" is browse mode with NVDA's native selection mode on`) || !strings.Contains(text, "Control+C copies the selection") {
 		t.Error("blind preset's prompt doesn't explain selection and native selection")

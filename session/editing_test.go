@@ -83,22 +83,22 @@ func TestCaretUnits(t *testing.T) {
 		{14, "comma", "three,", "three, four"},
 		{len(text), "blank", "blank", "three, four"},
 	} {
-		if got := charAtCaret(text, c.caret); got != c.char {
+		if got := charAtCaret(nil, text, c.caret); got != c.char {
 			t.Errorf("char at %d = %q, want %q", c.caret, got, c.char)
 		}
-		if got := wordAtCaret(text, c.caret); got != c.word {
+		if got := wordAtCaret(nil, text, c.caret); got != c.word {
 			t.Errorf("word at %d = %q, want %q", c.caret, got, c.word)
 		}
-		if got := lineAtCaret(text, c.caret); got != c.line {
+		if got := lineAtCaret(nil, text, c.caret); got != c.line {
 			t.Errorf("line at %d = %q, want %q", c.caret, got, c.line)
 		}
 	}
 	for r, want := range map[rune]string{'a': "a", ' ': "space", ',': "comma", '*': "star", '#': "number", '⠃': "braille 1 2"} {
-		if got := typedEcho(r, false); got != want {
+		if got := typedEcho(nil, r, false); got != want {
 			t.Errorf("typedEcho(%q) = %q, want %q", r, got, want)
 		}
 	}
-	if got := typedEcho('x', true); got != "star" {
+	if got := typedEcho(nil, 'x', true); got != "star" {
 		t.Errorf("typed in a password field = %q, want star", got)
 	}
 }

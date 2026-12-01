@@ -4,6 +4,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
 
 // Text selection in the simulated NVDA's browse mode, as NVDA's
@@ -70,14 +72,15 @@ func moveCaretTo(st *nvdaState, buf *vbuf, starts []int, pos int) {
 }
 
 // selectionText is how NVDA says a selected or unselected piece of text: a
-// single character spelled, blank text as "blank", line breaks as spaces.
-func selectionText(t []rune) string {
+// single character spelled, blank text as "blank", line breaks as spaces,
+// in loc.
+func selectionText(loc *nvdalocale.Locale, t []rune) string {
 	if len(t) == 1 {
-		return charName(t, 0)
+		return charName(loc, t, 0)
 	}
 	s := strings.Join(strings.Fields(string(t)), " ")
 	if s == "" {
-		return "blank"
+		return nvdalocale.T(loc, "", "blank")
 	}
 	return s
 }
@@ -115,10 +118,10 @@ func speakSelectionChange(a *announcer, text []rune, old, new selection) {
 		}
 	}
 	for _, t := range selected {
-		sayNVDA(a, selectionText(t)+" selected")
+		sayNVDA(a, nvdalocale.TF(localeOf(a), "", "%s selected", selectionText(localeOf(a), t)))
 	}
 	for _, t := range unselected {
-		sayNVDA(a, selectionText(t)+" unselected")
+		sayNVDA(a, nvdalocale.TF(localeOf(a), "", "%s unselected", selectionText(localeOf(a), t)))
 	}
 }
 
@@ -235,7 +238,7 @@ func unselect(a *announcer, buf *vbuf, old selection) error {
 		e = len(text)
 	}
 	if s < e {
-		sayNVDA(a, selectionText(text[s:e])+" unselected")
+		sayNVDA(a, nvdalocale.TF(localeOf(a), "", "%s unselected", selectionText(localeOf(a), text[s:e])))
 	}
 	a.nvda.sel = nil
 	return syncAppSelection(a, buf)
@@ -283,7 +286,7 @@ const copyJS = `function (text) {
 // copy".
 func copySelection(a *announcer, buf *vbuf) error {
 	if a.nvda.sel == nil {
-		sayNVDA(a, "No selection")
+		sayNVDA(a, tr(a, "No selection"))
 		return nil
 	}
 	text, _ := flatText(buf)
@@ -300,9 +303,9 @@ func toggleNativeSelection(a *announcer, on bool) error {
 	st := a.nvda
 	st.native = on
 	if on {
-		sayNVDA(a, "Native app selection mode enabled")
+		sayNVDA(a, tr(a, "Native app selection mode enabled"))
 	} else {
-		sayNVDA(a, "Native app selection mode disabled")
+		sayNVDA(a, tr(a, "Native app selection mode disabled"))
 	}
 	buf, err := vbufFor(a)
 	if err != nil {

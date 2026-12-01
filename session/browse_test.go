@@ -101,15 +101,15 @@ func TestVbufLines(t *testing.T) {
 	if stack := buf.stackOf(buf.lines[1].segs[0].node); len(stack) != 1 || buf.nodes[stack[0]].field.Role != "list" || buf.nodes[stack[0]].field.Items != 1 {
 		t.Errorf("Apples' stack = %v", stack)
 	}
-	items, _ := speakSegs(buf, buf.lines[0].segs, nil, preset.BrowseCaret)
+	items, _ := speakSegs(nil, buf, buf.lines[0].segs, nil, preset.BrowseCaret)
 	if want := []string{"Read the", "link", "terms"}; !reflect.DeepEqual(items, want) {
 		t.Errorf("line 1 = %q, want %q", items, want)
 	}
-	items, stack := speakSegs(buf, buf.lines[1].segs, nil, preset.BrowseCaret)
+	items, stack := speakSegs(nil, buf, buf.lines[1].segs, nil, preset.BrowseCaret)
 	if want := []string{"list", "with 1 item", "Apples"}; !reflect.DeepEqual(items, want) {
 		t.Errorf("line 2 = %q, want %q", items, want)
 	}
-	if items, _ := speakSegs(buf, buf.lines[2].segs, stack, preset.BrowseCaret); len(items) == 0 || items[0] != "out of list" {
+	if items, _ := speakSegs(nil, buf, buf.lines[2].segs, stack, preset.BrowseCaret); len(items) == 0 || items[0] != "out of list" {
 		t.Errorf("line 3 = %q, want out of list first", items)
 	}
 	// Only the wrapped line goes on with its paragraph on the next line.

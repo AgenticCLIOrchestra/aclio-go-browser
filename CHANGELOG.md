@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.55.0] - 2026-12-01
+
+### Added
+- NVDA speaks in any of its locales: `Preset.NVDALocale` (and `session.SetNVDALocale` / `session.NVDALocale`), as NVDA's language setting; nil is its own English. VoiceOver, worded by `Preset.Language`, is separate
+- `nvdalocale`, which loads a locale from NVDA's own files for it, handed over by the caller (`nvdalocale.Load`, falling back as NVDA does: the locale, its language, then English). This library carries none of NVDA's text: [aclio-go-browser-nvda-locales](https://github.com/AgenticCLIOrchestra/aclio-go-browser-nvda-locales), GPL-2 as NVDA, has every locale's files. It covers:
+  - **Catalogues:** `nvda.po` messages, by NVDA's English text and context, and its plural forms (the catalogue's `Plural-Forms` rule, C's syntax)
+  - **Messages:** `T`, `TF` (printf placeholders), `TN` (plurals), `TNamed` and `TNNamed` (named placeholders, wherever a translation puts them)
+  - **Symbols:** NVDA's symbol processing for a locale, its `symbols.dic` over English's, complex symbols included (`ProcessSymbols`, `SymbolName`), run on `github.com/dlclark/regexp2` for the lookarounds NVDA's regular expressions use; all 73 of NVDA's locales load
+  - **Character descriptions:** `Describe`, the locale's, English's for a character it doesn't describe
+- In a locale, NVDA's wording is its catalogue's:
+  - **Elements:** roles, states, landmarks, positions, levels, table and list sizes, current and details
+  - **Browse mode:** "out of …"
+  - **Formatting:** colours and formatting
+  - **Messages:** speech mode, symbol level, typing echo, command keys, sleep, selection, the report commands, the review cursor and its marks, quick navigation, clipboard, input help with its key names and command descriptions
+  - **Symbols and spelling:** its symbols are the locale's, and spelling uses the locale's symbol names and character descriptions (a lone character all of them, joined by an ideographic comma)
+- The agent prompt says when NVDA speaks another language
+- `TestE2ENVDALocale`, `TestSpellItemsLocale`, and `nvdalocale`'s tests, on made-up locales
+
+### Changed
+- `preset.AnnounceNVDA`, `NVDAReportFocus`, `NVDAUtteranceList`, `NVDABrowseEnter`, `NVDABrowseExit`, `NVDAFormatting` and `NVDAColorName` take the locale first, and `AnnounceAll` takes it last (nil: NVDA's own English, as before)
+- `github.com/dlclark/regexp2` is a direct dependency (it was an indirect one)
+
 ## [0.54.0] - 2026-12-01
 
 ### Added
@@ -700,6 +722,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.55.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.54.0...v0.55.0
 [0.54.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.53.0...v0.54.0
 [0.53.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.8...v0.53.0
 [0.52.8]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.7...v0.52.8

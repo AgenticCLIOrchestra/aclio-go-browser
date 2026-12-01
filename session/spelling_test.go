@@ -20,7 +20,7 @@ func TestSpellItems(t *testing.T) {
 		{"  ", false, []string{"space", "space"}},
 		{"", true, []string{"blank"}},
 	} {
-		if got := spellItems(c.text, c.desc); !reflect.DeepEqual(got, c.want) {
+		if got := spellItems(nil, c.text, c.desc); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("spellItems(%q, %v) = %q, want %q", c.text, c.desc, got, c.want)
 		}
 	}

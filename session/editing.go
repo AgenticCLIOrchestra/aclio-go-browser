@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -181,7 +182,7 @@ func typedCharacter(a *announcer, r rune) {
 		}
 	}
 	if r >= 0x20 && echoes(st.typedChars, editable) {
-		sayNVDA(a, typedEcho(r, protected))
+		sayNVDA(a, typedEcho(localeOf(a), r, protected))
 	}
 }
 
@@ -356,31 +357,32 @@ func speakCommandKey(a *announcer, k key) {
 	}
 	character := !k.ctrl && !k.alt && !k.meta && !k.nvda && (utf8.RuneCountInString(k.base) == 1 || k.base == "Space")
 	if !character {
-		sayNVDA(a, keyDisplayName(k))
+		sayNVDA(a, keyDisplayName(localeOf(a), k))
 	}
 }
 
 // typedEcho is how NVDA speaks typed character r (speakSpelling): its name
 // ("a", "space", "comma"), or "star" for every character in a password
-// field.
-func typedEcho(r rune, protected bool) string {
+// field, in loc.
+func typedEcho(loc *nvdalocale.Locale, r rune, protected bool) string {
 	if protected {
 		r = '*'
 	}
-	return charName([]rune{r}, 0)
+	return charName(loc, []rune{r}, 0)
 }
 
 // speakEdit says what NVDA says after a key of kind moved the caret or
 // changed the field from before to after.
 func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 	text := []rune(after.Text)
+	loc := localeOf(a)
 	switch kind {
 	case editMoveChar, editDelete:
-		sayNVDA(a, charAtCaret(text, after.Start))
+		sayNVDA(a, charAtCaret(loc, text, after.Start))
 	case editMoveWord, editDeleteWord:
-		sayNVDA(a, wordAtCaret(text, after.Start))
+		sayNVDA(a, wordAtCaret(loc, text, after.Start))
 	case editMoveLine:
-		sayNVDA(a, lineAtCaret(text, after.Start))
+		sayNVDA(a, lineAtCaret(loc, text, after.Start))
 	case editBackspace, editBackspaceWord:
 		// The text before the caret that went, as NVDA reads it before
 		// sending the key: the character (or its word) before the caret.
@@ -403,7 +405,7 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 		if utf8.RuneCountInString(del) > 1 {
 			sayNVDA(a, del)
 		} else {
-			sayNVDA(a, charAtCaret([]rune(del), 0))
+			sayNVDA(a, charAtCaret(loc, []rune(del), 0))
 		}
 	case editSelect:
 		speakSelectionChange(a, text, selection{before.Start, before.End}, selection{after.Start, after.End})
@@ -411,20 +413,20 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 }
 
 // charAtCaret is the character at caret as NVDA reads it moving by
-// character: its name, "blank" past the end or on a line break.
-func charAtCaret(text []rune, caret int) string {
+// character: its name, "blank" past the end or on a line break, in loc.
+func charAtCaret(loc *nvdalocale.Locale, text []rune, caret int) string {
 	if caret < 0 || caret >= len(text) || text[caret] == '\n' {
-		return "blank"
+		return nvdalocale.T(loc, "", "blank")
 	}
-	return charName(text, caret)
+	return charName(loc, text, caret)
 }
 
-// wordAtCaret is the word at caret, "blank" for none. Spaces after a word
-// belong to it (Chromium's word boundaries), so on one the word before is
-// read.
-func wordAtCaret(text []rune, caret int) string {
+// wordAtCaret is the word at caret, "blank" for none (in loc). Spaces after
+// a word belong to it (Chromium's word boundaries), so on one the word
+// before is read.
+func wordAtCaret(loc *nvdalocale.Locale, text []rune, caret int) string {
 	if caret >= len(text) || text[caret] == '\n' {
-		return "blank"
+		return nvdalocale.T(loc, "", "blank")
 	}
 	i := caret
 	for i > 0 && text[i] == ' ' {
@@ -436,11 +438,12 @@ func wordAtCaret(text []rune, caret int) string {
 	if w := strings.TrimSpace(wordAt(text, wordStartAt(text, i))); w != "" {
 		return w
 	}
-	return "blank"
+	return nvdalocale.T(loc, "", "blank")
 }
 
-// lineAtCaret is the line the caret is on, "blank" for an empty one.
-func lineAtCaret(text []rune, caret int) string {
+// lineAtCaret is the line the caret is on, "blank" for an empty one (in
+// loc).
+func lineAtCaret(loc *nvdalocale.Locale, text []rune, caret int) string {
 	caret = min(max(caret, 0), len(text))
 	start, end := caret, caret
 	for start > 0 && text[start-1] != '\n' {
@@ -451,7 +454,7 @@ func lineAtCaret(text []rune, caret int) string {
 	}
 	line := string(text[start:end])
 	if strings.TrimSpace(line) == "" {
-		return "blank"
+		return nvdalocale.T(loc, "", "blank")
 	}
 	return line
 }

@@ -3,9 +3,11 @@ package session
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
 )
@@ -125,7 +127,7 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 			return err
 		}
 		if len(buf.lines) == 0 {
-			sayNVDA(a, "blank")
+			sayNVDA(a, tr(a, "blank"))
 			return nil
 		}
 		l := min(max(st.line, 0), len(buf.lines)-1)
@@ -133,9 +135,9 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 			saySpelling(a, lineText(buf.lines[l]), repeats > 1)
 			return nil
 		}
-		items, stack := speakSegs(buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret)
+		items, stack := speakSegs(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret)
 		if len(items) == 0 {
-			items = []string{"blank"}
+			items = []string{nvdalocale.T(localeOf(a), "", "blank")}
 		}
 		sayNVDA(a, items...)
 		st.stack = backendIDs(buf, stack)
@@ -183,13 +185,13 @@ func reportCurrentSelection(a *announcer, browse bool, repeats int) (shown bool,
 	}
 	switch {
 	case len(text) == 0:
-		sayNVDA(a, "No selection")
+		sayNVDA(a, tr(a, "No selection"))
 	case repeats == 3:
 		return true, nil
 	case repeats > 0 && len(text) < 512:
 		saySpelling(a, string(text), repeats > 1)
 	default:
-		sayNVDA(a, selectedMessage(text))
+		sayNVDA(a, selectedMessage(localeOf(a), text))
 	}
 	return false, nil
 }
@@ -197,11 +199,12 @@ func reportCurrentSelection(a *announcer, browse bool, repeats int) (shown bool,
 // selectedMessage is NVDA's "… selected" for text (speech's
 // _getSelectionMessageSpeech): the text, or from maxSelectionReportingLength
 // (512 by default) characters on, how many.
-func selectedMessage(text []rune) string {
+func selectedMessage(loc *nvdalocale.Locale, text []rune) string {
 	if len(text) >= 512 {
-		return fmt.Sprintf("%d characters selected", len(text))
+		n := len(text)
+		return nvdalocale.TF(loc, "", "%s selected", nvdalocale.TN(loc, "", "%d character", "%d characters", n, n))
 	}
-	return selectionText(text) + " selected"
+	return nvdalocale.TF(loc, "", "%s selected", selectionText(loc, text))
 }
 
 // reportCurrentFocus speaks the focused element (NVDA+Tab) alone, its role
@@ -214,7 +217,7 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 		if a.last.Name != nil {
 			name = *a.last.Name
 		}
-		query = preset.NVDAReportFocus(a.last)
+		query = preset.NVDAReportFocus(localeOf(a), a.last)
 	} else {
 		var title string
 		if err := evalValue(a, `document.title`, &title); err != nil {
@@ -261,9 +264,9 @@ func reportLinkDestination(a *announcer, browse bool) error {
 	}
 	switch {
 	case link == nil:
-		sayNVDA(a, "Not a link.")
+		sayNVDA(a, tr(a, "Not a link."))
 	case *link == "":
-		sayNVDA(a, "Link has no apparent destination")
+		sayNVDA(a, tr(a, "Link has no apparent destination"))
 	default:
 		sayNVDA(a, *link)
 	}
@@ -289,10 +292,10 @@ func sayFormatting(a *announcer, id string) error {
 		return err
 	}
 	if f == nil {
-		sayNVDA(a, "No formatting information")
+		sayNVDA(a, tr(a, "No formatting information"))
 		return nil
 	}
-	sayNVDA(a, preset.NVDAFormatting(*f))
+	sayNVDA(a, preset.NVDAFormatting(localeOf(a), *f))
 	return nil
 }
 
@@ -379,7 +382,7 @@ func reportDetailsSummary(a *announcer, browse bool) error {
 	}
 	st := a.nvda
 	if len(targets) == 0 {
-		sayNVDA(a, "No additional details")
+		sayNVDA(a, tr(a, "No additional details"))
 		return nil
 	}
 	next := 0
@@ -510,9 +513,10 @@ func reportClipboardText(a *announcer, repeats int) {
 	text := a.nvda.clipboard
 	switch n := utf8.RuneCountInString(text); {
 	case strings.TrimSpace(text) == "":
-		sayNVDA(a, "There is no text on the clipboard")
+		sayNVDA(a, tr(a, "There is no text on the clipboard"))
 	case n >= 1024:
-		sayNVDA(a, fmt.Sprintf("The clipboard contains a large amount of text. It is %d characters long", n))
+		sayNVDA(a, nvdalocale.TN(localeOf(a), "", "The clipboard contains a large amount of text. It is %s character long",
+			"The clipboard contains a large amount of text. It is %s characters long", n, strconv.Itoa(n)))
 	case repeats > 0: // spelled, a third time with character descriptions
 		saySpelling(a, text, repeats > 1)
 	default:

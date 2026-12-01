@@ -49,10 +49,10 @@ func TestSelectionWords(t *testing.T) {
 	if got := prevWordStart(text, 3); got != 0 {
 		t.Errorf("previous word from 3 = %d, want 0", got)
 	}
-	if got := selectionText([]rune("  \n ")); got != "blank" {
+	if got := selectionText(nil, []rune("  \n ")); got != "blank" {
 		t.Errorf("blank = %q", got)
 	}
-	if got := selectionText([]rune("Apples\nPears")); got != "Apples Pears" {
+	if got := selectionText(nil, []rune("Apples\nPears")); got != "Apples Pears" {
 		t.Errorf("across lines = %q", got)
 	}
 }

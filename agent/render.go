@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/agenticcliorchestra/aclio-go/prompt"
 )
@@ -119,6 +120,9 @@ func screenReaderText(p preset.Preset) string {
 		return ""
 	}
 	text := strings.TrimSpace(screenReaderGuide)
+	if code := nvdalocale.Code(p.NVDALocale); code != "en" {
+		text += "\n\n" + fmt.Sprintf(nvdaLocaleGuide, code)
+	}
 	if preset.Allows(p, action.TypeNVDAChangeMode) {
 		text += "\n\n" + nvdaModeGuide(p)
 	}
@@ -133,6 +137,13 @@ func screenReaderText(p preset.Preset) string {
 	}
 	return text
 }
+
+// nvdaLocaleGuide tells an agent whose preset has NVDA speak another language
+// (its code filled in) that NVDA's words aren't the English ones quoted.
+const nvdaLocaleGuide = `NVDA speaks in its user's language here (NVDA's %q locale): its roles,
+states, messages, key names and symbol names are that language's, not the
+English words quoted here, which only name them. VoiceOver speaks English. The
+page's own text is as the page has it, in either.`
 
 // nvdaReviewGuide explains NVDA's review cursor and object navigation, for a
 // preset that allows pressing keys.

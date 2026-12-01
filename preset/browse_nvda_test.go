@@ -30,7 +30,7 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{"separator", BrowseField{Role: "separator"}, BrowseCaret, []string{"separator"}},
 		{"paragraph", BrowseField{Role: "paragraph"}, BrowseCaret, nil},
 	} {
-		if got := NVDABrowseEnter(c.f, c.reason); !reflect.DeepEqual(got, c.want) {
+		if got := NVDABrowseEnter(nil, c.f, c.reason); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -43,7 +43,7 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{BrowseField{Role: "main"}, nil},
 		{BrowseField{Role: "link"}, nil},
 	} {
-		if got := NVDABrowseExit(c.f); !reflect.DeepEqual(got, c.want) {
+		if got := NVDABrowseExit(nil, c.f); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("exit %s: %q, want %q", c.f.Role, got, c.want)
 		}
 	}
