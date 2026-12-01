@@ -127,6 +127,9 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 	if !strings.Contains(text, `"Native selection" is browse mode with NVDA's native selection mode on`) || !strings.Contains(text, "Control+C copies the selection") {
 		t.Error("blind preset's prompt doesn't explain selection and native selection")
 	}
+	if !strings.Contains(text, "NVDA's report commands work in browse and focus mode alike") || !strings.Contains(text, "NVDA+K the destination") {
+		t.Error("blind preset's prompt doesn't explain NVDA's report commands")
+	}
 	// Every mode is simulated; Sleep is explained only to presets that allow
 	// it, which Blind doesn't.
 	if strings.Contains(text, "VoiceOver off: what NVDA does differently") || strings.Contains(text, "NVDA+Shift+S") {

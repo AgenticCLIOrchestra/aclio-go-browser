@@ -1,0 +1,156 @@
+package preset
+
+import (
+	"math"
+	"strconv"
+	"strings"
+)
+
+// TextFormat is the formatting of the text at a position, as Chromium gives
+// it to NVDA (IAccessible2 text attributes, plus the paragraph's alignment).
+type TextFormat struct {
+	FontFamily string  // the font used
+	FontSizePt float64 // in points; 0 when unknown
+	Color      RGB     // the text's color
+	Background RGB     // the background behind it, ancestors' blended in
+	Bold       bool
+	Italic     bool
+	Underline  bool
+	Strike     bool   // line-through
+	Position   string // "super", "sub" or ""
+	Align      string // "left", "center", "right", "justify" or ""
+}
+
+// RGB is a color.
+type RGB struct{ R, G, B uint8 }
+
+// NVDAFormatting is what NVDA+F (globalCommands' reportFormattingAtCaret)
+// says for f: one message of NVDA's format field speech (speech's
+// getFormatFieldSpeech) with every reported attribute, in its order: font,
+// size, "{color} on {background}", bold, italic, strikethrough, underlined,
+// superscript / subscript, alignment. Attributes that are off aren't
+// spoken, as nothing is compared against.
+func NVDAFormatting(f TextFormat) string {
+	var out []string
+	out = appendNonEmpty(out, f.FontFamily)
+	if f.FontSizePt > 0 {
+		out = append(out, strconv.FormatFloat(float64(float32(f.FontSizePt)), 'g', -1, 32)+" pt")
+	}
+	out = append(out, NVDAColorName(f.Color)+" on "+NVDAColorName(f.Background))
+	for _, a := range []struct {
+		on   bool
+		word string
+	}{{f.Bold, "bold"}, {f.Italic, "italic"}, {f.Strike, "strikethrough"}, {f.Underline, "underlined"}} {
+		if a.on {
+			out = append(out, a.word)
+		}
+	}
+	switch f.Position {
+	case "super":
+		out = append(out, "superscript")
+	case "sub":
+		out = append(out, "subscript")
+	}
+	switch f.Align {
+	case "left", "center", "right", "justify":
+		out = append(out, "align "+f.Align)
+	}
+	return strings.Join(out, " ")
+}
+
+// NVDAColorName is NVDA's name for c (colors.RGB.name, _calcColorName): a
+// shade of grey for an unsaturated color, else the nearest of its hues
+// qualified by brightness and saturation ("dark pale blue", "bright red",
+// "brown").
+func NVDAColorName(c RGB) string {
+	h, s, v := rgbToHSV(float64(c.R)/255, float64(c.G)/255, float64(c.B)/255)
+	if s*v < 0.02 {
+		return nearest(nvdaShades, v*100, absDist).name
+	}
+	h, s, v = h*360, s*100, v*100
+	hue := nearest(nvdaHues, h, func(a, b float64) float64 { return 180 - math.Abs(math.Abs(a-b)-180) })
+	labels := nearest(nvdaBrightnessBySaturation, s, absDist).labels
+	nv := nearest(labels, v, absDist).key
+	name := hue.name
+	if brown := nearest(nvdaBrownHues, hue.key, absDist); brown.key == hue.key {
+		if to, ok := map[float64]float64{44: 72, 16: 44}[nv]; ok {
+			nv, name = to, brown.name
+		}
+	}
+	for _, l := range labels {
+		if l.key == nv {
+			return strings.ReplaceAll(l.name, "{color}", name)
+		}
+	}
+	return name
+}
+
+type colorLabel struct {
+	key    float64
+	name   string
+	labels []colorLabel
+}
+
+// nearest is the label whose key is nearest x by dist, the first of equals,
+// as Python's min over NVDA's dicts picks.
+func nearest(ls []colorLabel, x float64, dist func(a, b float64) float64) colorLabel {
+	best := ls[0]
+	for _, l := range ls[1:] {
+		if dist(l.key, x) < dist(best.key, x) {
+			best = l
+		}
+	}
+	return best
+}
+
+func absDist(a, b float64) float64 { return math.Abs(a - b) }
+
+// rgbToHSV is Python's colorsys.rgb_to_hsv.
+func rgbToHSV(r, g, b float64) (h, s, v float64) {
+	maxc, minc := max(r, g, b), min(r, g, b)
+	v = maxc
+	if minc == maxc {
+		return 0, 0, v
+	}
+	s = (maxc - minc) / maxc
+	rc, gc, bc := (maxc-r)/(maxc-minc), (maxc-g)/(maxc-minc), (maxc-b)/(maxc-minc)
+	switch {
+	case r == maxc:
+		h = bc - gc
+	case g == maxc:
+		h = 2 + rc - bc
+	default:
+		h = 4 + gc - rc
+	}
+	h = math.Mod(h/6, 1)
+	if h < 0 {
+		h++
+	}
+	return h, s, v
+}
+
+// NVDA's color tables (colors.py), in its order.
+var (
+	nvdaShades = []colorLabel{
+		{key: 100, name: "white"}, {key: 84, name: "very light grey"}, {key: 66, name: "light grey"},
+		{key: 50, name: "grey"}, {key: 34, name: "dark grey"}, {key: 16, name: "very dark grey"}, {key: 0, name: "black"},
+	}
+	nvdaHues = []colorLabel{
+		{key: 0, name: "red"}, {key: 15, name: "red-orange"}, {key: 30, name: "orange"}, {key: 45, name: "orange-yellow"},
+		{key: 60, name: "yellow"}, {key: 90, name: "yellow-green"}, {key: 120, name: "green"}, {key: 150, name: "green-aqua"},
+		{key: 180, name: "aqua"}, {key: 210, name: "aqua-blue"}, {key: 240, name: "blue"}, {key: 270, name: "blue-purple"},
+		{key: 300, name: "purple"}, {key: 312, name: "purple-pink"}, {key: 324, name: "pink"}, {key: 342, name: "pink-red"},
+	}
+	nvdaBrightnessBySaturation = []colorLabel{
+		{key: 100, labels: []colorLabel{
+			{key: 100, name: "bright {color}"}, {key: 72, name: "{color}"}, {key: 44, name: "dark {color}"}, {key: 16, name: "very dark {color}"},
+		}},
+		{key: 60, labels: []colorLabel{
+			{key: 100, name: "light pale {color}"}, {key: 72, name: "pale {color}"}, {key: 44, name: "dark pale {color}"}, {key: 16, name: "very dark pale {color}"},
+		}},
+		{key: 10, labels: []colorLabel{
+			{key: 100, name: "{color} white"}, {key: 72, name: "{color} grey"}, {key: 44, name: "dark {color} grey"}, {key: 16, name: "very dark {color} grey"},
+		}},
+	}
+	nvdaBrownHues = []colorLabel{{key: 15, name: "red-brown"}, {key: 30, name: "brown"}, {key: 45, name: "brown-yellow"}}
+)

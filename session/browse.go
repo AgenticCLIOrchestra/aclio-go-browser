@@ -41,6 +41,9 @@ type nvdaState struct {
 	// focus mode and back, as NVDA's does.
 	sel    *selection
 	native bool
+	// clipboard is the text on the clipboard, as NVDA+C reads it: what NVDA
+	// or the page copied last (see announcerJS); "" until something is.
+	clipboard string
 	// speech is NVDA's speech mode ("" means talk), speechCycle the modes
 	// NVDA+S cycles through (nil: all), and onDemand is set while a command
 	// that reports something speaks (see speech.go).
@@ -669,6 +672,14 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			}
 		}()
 		mode = modeOf(st)
+	}
+	// The report commands (see report.go), in browse and focus mode alike.
+	if cmd := reportCommandOf(k); cmd != reportNone {
+		result, err := report(a, cmd, mode == action.NVDAModeBrowse)
+		if err != nil {
+			return true, nil, err
+		}
+		return handled(result)
 	}
 
 	switch {
