@@ -305,6 +305,9 @@ func stateWordsNVDA(e element, r nvdaRole, change bool) []string {
 			add(4, "not pressed")
 		}
 	}
+	// Chromium gives a checked state (and NVDA the CHECKABLE state) to any
+	// element that can be checked, including tree items and options with
+	// aria-checked, and NVDA speaks it on all of them, "not checked" too.
 	if st.Checked != nil {
 		switch c := *st.Checked; r.kind {
 		case "SWITCH":
@@ -313,7 +316,7 @@ func stateWordsNVDA(e element, r nvdaRole, change bool) []string {
 			} else {
 				add(46, "off")
 			}
-		case "CHECKBOX", "RADIOBUTTON", "CHECKMENUITEM", "RADIOMENUITEM":
+		default:
 			switch c {
 			case "true":
 				add(5, "checked")
