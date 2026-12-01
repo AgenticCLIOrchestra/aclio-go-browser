@@ -217,7 +217,10 @@ key (and every character of a `type` action) says what it would do instead of do
 does: the key's name as NVDA says it ("shift+h", "ctrl+home", "down arrow", "insert+f2"), the character it would type
 when that's different ("H"), and the description of the command bound to it in the mode NVDA was in, word for word
 from NVDA's source ("moves to the next heading", "Activates the current object in the document"; the cursor movement
-keys have none there, so only their name). Nothing happens and no key reaches the page until NVDA+1 again (or
+keys have none there, so only their name). It covers all of NVDA's keyboard commands in the desktop layout, global
+ones in every mode and browse mode's in browse mode (the elements list, NVDA+F7, in focus mode too), including those
+the simulation doesn't perform (the elements list, find, object navigation, NVDA's settings dialogs, ...), plus
+NVDA+Shift+Z for sleep mode. Numpad keys get NVDA's names, with NumLock off ("numpad 8"). Nothing happens and no key reaches the page until NVDA+1 again (or
 `nvdaChangeMode`) turns it off ("input help off"), back in the mode NVDA was in. `Review` turns on NVDA's review cursor
 in document review (NVDA says "Document review"): it reads the virtual buffer without moving focus, the page or the
 browse mode cursor, with NVDA's review commands on its desktop layout (globalCommands' `script_review_*`): Numpad7 /

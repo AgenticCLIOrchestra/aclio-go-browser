@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.38.0] - 2026-12-01
+
+### Added
+- NVDA's input help mode now describes every NVDA keyboard command in the desktop layout, word for word from NVDA's source, including the ones the simulation doesn't perform. Before, it described only the simulated commands, and any other key got just its name. Now:
+  - **Global commands:** described in every mode, such as NVDA+Tab "Reports the object with focus…", NVDA+T for the title, the numpad review and navigator keys, and NVDA's settings dialogs
+  - **Browse mode commands:** described when input help was turned on from browse mode, ahead of the global ones as in NVDA, such as NVDA+F7 for the elements list, NVDA+Control+F / NVDA+F3 for find, `,` / `<` for containers, and NVDA+F5 for refreshing the document. NVDA+F7 is described in focus mode too, as NVDA runs it there
+  - **Not performed:** a command input help describes but the simulation doesn't perform still does nothing when pressed outside input help. The agent prompt says so
+- `TestCommandDocIndex` checks that every gesture in the tables has its own key, and that Playwright's key names match NVDA's
+
+### Changed
+- Input help says numpad keys by NVDA's names, with NumLock off: "numpad 8", "numpad plus", "numpad delete", instead of "numpad8"
+
 ## [0.37.0] - 2026-11-30
 
 ### Added
@@ -386,6 +398,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.38.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.37.0...v0.38.0
 [0.37.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.34.0...v0.35.0
