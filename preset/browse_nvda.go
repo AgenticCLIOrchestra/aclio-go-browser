@@ -63,9 +63,14 @@ func browseElement(f BrowseField) element {
 	return element{role: f.Role, name: f.Name, value: f.Value, description: f.Description, state: f.AXState}
 }
 
-// NVDABrowseCategory is how NVDA presents f in browse mode.
-func NVDABrowseCategory(f BrowseField) BrowseCategory {
+// NVDABrowseCategory is how NVDA presents f in browse mode under settings s
+// (nil for NVDA's defaults): a field whose document formatting setting is off
+// (reportLinks, reportHeadings, …, reportArticles, off by default) is layout.
+func NVDABrowseCategory(s *NVDASettings, f BrowseField) BrowseCategory {
 	r := roleOfNVDA(browseElement(f))
+	if layoutNVDA(settingsOrDefaults(s), r.kind, f.Name, f.Role != "listbox") {
+		return BrowseLayout
+	}
 	switch r.kind {
 	case "LINK", "HEADING", "BUTTON", "RADIOBUTTON", "CHECKBOX", "SWITCH", "GRAPHIC", "MENUITEM", "TAB",
 		"COMBOBOX", "SLIDER", "SPINBUTTON", "PROGRESSBAR", "TOGGLEBUTTON", "MENUBUTTON", "TREEVIEW",
@@ -99,7 +104,7 @@ func NVDABrowseCategory(f BrowseField) BrowseCategory {
 		}
 		return BrowseContainer
 	case "BLOCKQUOTE", "FIGURE", "TOOLBAR", "MENUBAR", "POPUPMENU", "TABLE", "ARTICLE", "LANDMARK", "INTERNALFRAME",
-		"MARKED_CONTENT": // reportHighlight is on by default
+		"MARKED_CONTENT":
 		return BrowseContainer
 	}
 	if f.Editable {
@@ -109,10 +114,12 @@ func NVDABrowseCategory(f BrowseField) BrowseCategory {
 }
 
 // NVDABrowseEnter is what NVDA says when the reading cursor enters f in
-// browse mode, for reason, in locale loc (nil for NVDA's own English). A
-// single-line field is read whole, its content included; a container or
-// marker says what it is; a layout field says nothing.
-func NVDABrowseEnter(loc *nvdalocale.Locale, f BrowseField, reason BrowseReason) []string {
+// browse mode, for reason, in locale loc (nil for NVDA's own English) under
+// settings s (nil for NVDA's defaults). A single-line field is read whole,
+// its content included; a container or marker says what it is; a layout
+// field says nothing.
+func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, reason BrowseReason) []string {
+	set := settingsOrDefaults(s)
 	e := browseElement(f)
 	r := roleOfNVDA(e)
 	role := roleWordNVDA(loc, e, r)
@@ -121,7 +128,11 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, f BrowseField, reason BrowseReason)
 	if f.Level != nil && r.kind == "HEADING" {
 		level = levelNVDA(loc, *f.Level)
 	}
-	switch NVDABrowseCategory(f) {
+	shortcut := deref(f.KeyShortcuts)
+	if !set.ReportKeyboardShortcuts {
+		shortcut = ""
+	}
+	switch NVDABrowseCategory(&set, f) {
 	case BrowseSingleLine:
 		contentFirst := reason == BrowseQuickNav && !f.Editable &&
 			r.kind != "EDITABLETEXT" && r.kind != "COMBOBOX" && r.kind != "TREEVIEW" && r.kind != "LIST"
@@ -148,7 +159,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, f BrowseField, reason BrowseReason)
 		if f.Value == "" && f.Content == "" {
 			value = deref(f.Placeholder) // an empty field's placeholder, in its value's place
 		}
-		out = appendNonEmpty(out, value, f.Description, level, deref(f.KeyShortcuts))
+		out = appendNonEmpty(out, value, f.Description, level, shortcut)
 		if !contentFirst {
 			out = appendNonEmpty(out, f.Content)
 		}
@@ -187,11 +198,11 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, f BrowseField, reason BrowseReason)
 
 // NVDABrowseExit is what NVDA says when the reading cursor leaves f in browse
 // mode: "out of list", "out of table", …, for a container that isn't a
-// landmark, and nothing otherwise, in loc.
-func NVDABrowseExit(loc *nvdalocale.Locale, f BrowseField) []string {
+// landmark, and nothing otherwise, in loc under settings s.
+func NVDABrowseExit(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField) []string {
 	e := browseElement(f)
 	r := roleOfNVDA(e)
-	if NVDABrowseCategory(f) != BrowseContainer || r.kind == "LANDMARK" {
+	if NVDABrowseCategory(s, f) != BrowseContainer || r.kind == "LANDMARK" {
 		return nil
 	}
 	role := roleWordNVDA(loc, e, r)

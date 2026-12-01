@@ -148,6 +148,21 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 	if text, err := RenderInitial(initial(t, german)); err != nil || !strings.Contains(text, `NVDA speaks in its user's language here (NVDA's "de" locale)`) {
 		t.Errorf("a German NVDA's prompt should say NVDA speaks German (err %v)", err)
 	}
+	if !strings.Contains(text, "NVDA+5 turns NVDA's reporting of live") || !strings.Contains(text, `"(sound: progress beep 40%)"`) {
+		t.Error("blind preset's prompt doesn't explain NVDA's setting keys and progress beeps")
+	}
+	if strings.Contains(text, "NVDA's settings here differ") {
+		t.Error("a preset with NVDA's default settings says they differ")
+	}
+	tuned := preset.Blind()
+	tuned.Name = "tuned"
+	s := preset.NVDADefaults()
+	s.ReportLinks, s.ReportArticles, s.TrapNonCommandGestures = false, true, false
+	tuned.NVDASettings = &s
+	if got, err := RenderInitial(initial(t, tuned)); err != nil || !strings.Contains(got, "NVDA doesn't announce links in browse mode") ||
+		!strings.Contains(got, "NVDA announces articles in browse mode too") || !strings.Contains(got, "a key with no NVDA command reaches the page") {
+		t.Errorf("a preset with changed NVDA settings should say how they differ (err %v)", err)
+	}
 	if !strings.Contains(text, `"Native selection" is browse mode with NVDA's native selection mode on`) || !strings.Contains(text, "Control+C copies the selection") {
 		t.Error("blind preset's prompt doesn't explain selection and native selection")
 	}

@@ -456,6 +456,39 @@ In a locale, NVDA follows that locale's files, as NVDA does:
 
 The agent's prompt says that NVDA speaks another language. The page's own text is as the page has it.
 
+**NVDA's settings.** `Preset.NVDASettings` (or `session.SetNVDASettings`) holds the settings NVDA's settings dialog has
+for what it says; nil is NVDA's own defaults (`preset.NVDADefaults()`, from its `configSpec`). To change a few, start from
+the defaults. `session.NVDASettings` reads them as they are now.
+- **Object presentation:** descriptions, positions ("2 of 5", and a focused heading's or tree item's level) and keyboard
+  shortcuts can each be turned off (`reportObjectDescriptions`, `reportObjectPositionInformation`,
+  `reportKeyboardShortcuts`). With descriptions off, an alert's text isn't spoken either, as NVDA takes it as the alert's
+  description.
+- **Live regions** (`reportDynamicContentChanges`): off, NVDA says nothing for live regions, and VoiceOver goes on. An
+  alert the page inserts or reveals is NVDA's alert event, so it is still spoken.
+- **Progress bars** (`progressBarOutputMode`): when a `progressbar` or `meter` value changes, NVDA beeps once it has moved
+  a percent ("(sound: progress beep 40%)"), as its `ProgressBar` behaviour does with the value Chromium gives it
+  (`aria-valuetext` if any, else the number, taken as a percentage). It can also speak ("40 percent", every 10 percent),
+  do both, or say nothing. A value that isn't a number gets nothing.
+- **Document formatting:** with links, graphics, headings, lists, tables, block quotes, groupings, landmarks (and
+  regions), figures, frames or highlights turned off, NVDA reads those fields in browse mode as plain text, with no role,
+  states or "out of …" (`ControlField.getPresentationCategory`'s layout). Articles are off by default, so an article
+  isn't announced unless `ReportArticles` is on. Landmarks off also leaves out the landmarks focus moves into, and tables
+  off an unnamed table.
+- **Browse mode:** with `AutoPassThroughOnFocusChange` off, focus moving doesn't switch between browse and focus mode.
+  With `PassThroughAudioIndication` off, NVDA says "Focus mode" / "Browse mode" instead of playing its sounds. With
+  `TrapNonCommandGestures` off, a character key with no command reaches the page in browse mode.
+- **Review cursor:** `FollowCaret` (the browse mode cursor moves the review cursor) and `FollowFocus` (focus moves the
+  navigator object).
+
+Four keys toggle settings in every mode, as NVDA's `globalCommands` do:
+- **NVDA+5:** live regions ("report dynamic content changes off").
+- **NVDA+6:** whether the browse mode cursor moves the review cursor ("caret moves review cursor off").
+- **NVDA+7:** whether focus moves the navigator object ("focus moves navigator object off").
+- **NVDA+U:** cycles progress bar updates: beeps (the default), then beeps and speech, none, and speech ("Beep and speak
+  progress bar updates").
+
+The agent's prompt explains the keys and progress beeps, and says how a preset's settings differ from NVDA's defaults.
+
 **Browse mode.** In `Browse`, NVDA reads the page as NVDA users do, following NVDA's own source (`browseMode`,
 `cursorManager`, the speech and presentation rules) with its defaults:
 

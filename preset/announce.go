@@ -125,9 +125,10 @@ func Announce(cur, prev *FocusedElement, lang Language) []string {
 // merged into one list, each item marked with who says it. What both say
 // (e.g. the name) is one item for both; a word only one of them uses is its
 // alone, before the next shared item, VoiceOver's first. lang words
-// VoiceOver, nvda NVDA (nil for NVDA's own English).
-func AnnounceAll(cur, prev *FocusedElement, lang Language, nvda *nvdalocale.Locale) []Announcement {
-	return mergeFeeds(Announce(cur, prev, lang), AnnounceNVDA(nvda, cur, prev))
+// VoiceOver, nvda NVDA (nil for NVDA's own English); s are NVDA's settings
+// (nil for its defaults).
+func AnnounceAll(cur, prev *FocusedElement, lang Language, nvda *nvdalocale.Locale, s *NVDASettings) []Announcement {
+	return mergeFeeds(Announce(cur, prev, lang), AnnounceNVDA(nvda, s, cur, prev))
 }
 
 // mergeFeeds marks each item of voiceOver and nvda with who says it, keeping

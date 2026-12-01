@@ -478,7 +478,7 @@ func reviewAt(a *announcer, st *nvdaState, buf *vbuf, n int) {
 // (followCaret), switching object review to document review as NVDA's
 // handleCaretMove does; screen review doesn't follow.
 func reviewFollow(st *nvdaState) {
-	if reviewModeOf(st) == reviewScreen {
+	if reviewModeOf(st) == reviewScreen || !nvdaSettingsOf(st).FollowCaret {
 		return
 	}
 	st.reviewMode, st.review, st.nav, st.reviewStale = reviewDocument, saveCursor(st), 0, false
@@ -487,7 +487,7 @@ func reviewFollow(st *nvdaState) {
 // reviewToFocus makes the focused element the navigator object, the review
 // cursor going to it when next used (followFocus).
 func reviewToFocus(st *nvdaState, fe *preset.FocusedElement) {
-	if fe == nil || fe.NodeID == 0 {
+	if fe == nil || fe.NodeID == 0 || !nvdaSettingsOf(st).FollowFocus {
 		return
 	}
 	st.nav, st.reviewStale = fe.NodeID, true
@@ -678,7 +678,7 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 	to := -1
 	switch cmd {
 	case navCurrent:
-		sayNVDA(a, preset.NVDAReportFocus(localeOf(a), objectElement(buf, cur))...)
+		sayNVDA(a, preset.NVDAReportFocus(localeOf(a), settingsOf(a), objectElement(buf, cur))...)
 		return
 	case navToFocus:
 		sayNVDA(a, tr(a, "Move to focus"))
@@ -734,7 +734,7 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 	}
 	reviewAt(a, st, buf, to)
 	fe := objectElement(buf, to)
-	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), fe, nil)...)
+	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, nil)...)
 }
 
 // objectElement is object n as an element NVDA speaks: its role, name, value,

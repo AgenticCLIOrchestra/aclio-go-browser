@@ -58,11 +58,13 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // announcerJS installs the page side. Its queue holds, in the order they
 // happen, {kind: "focus", el} entries, {kind: "focusin", json} entries (where
 // focus moved, for tracking the modal dialog, liveFocusMove), {kind: "batch",
-// json} entries (a delivery's DOM changes as data, liveBatch) and {kind:
-// "clip", text} entries (text the page put on the clipboard, for NVDA+C);
-// next() hands over a focus entry's element (the document when focus was
-// lost), a focusin's JSON behind 'm', a batch's behind 'd' and a clipboard
-// entry's text behind 'c'; node(id) the node a batch calls id.
+// json} entries (a delivery's DOM changes as data, liveBatch), {kind:
+// "value", json} entries (the elements whose range value changed,
+// valueChange) and {kind: "clip", text} entries (text the page put on the
+// clipboard, for NVDA+C); next() hands over a focus entry's element (the
+// document when focus was lost), a focusin's JSON behind 'm', a batch's
+// behind 'd', a value entry's behind 'v' and a clipboard entry's text behind
+// 'c'; node(id) the node a batch or value entry calls id.
 //
 // Focus: it queues the focused element on every focusin, on input / change
 // events of the focused element, and on changes to the attributes of the
@@ -329,6 +331,15 @@ const announcerJS = `(() => {
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', observeLive, { once: true });
   else observeLive();
+  // Range values: the ids of the elements whose aria-valuenow,
+  // aria-valuetext or value attribute changed in one delivery (a
+  // <progress>'s value reflects to its attribute), for Go to read their
+  // value from the accessibility tree (progress bar updates).
+  new MutationObserver((ms) => {
+    const els = new Set();
+    for (const m of ms) if (m.target.nodeType === 1 && m.target.isConnected) els.add(m.target);
+    if (els.size) push({ kind: 'value', json: JSON.stringify({ ids: Array.from(els, idOf) }) });
+  }).observe(document, { attributes: true, subtree: true, attributeFilter: ['aria-valuenow', 'aria-valuetext', 'value'] });
   // Where focus already is, as if it had just moved there.
   {
     let f = document.activeElement;
@@ -381,13 +392,15 @@ const announcerJS = `(() => {
     // peek is the time of the first entry, undefined when there is none.
     peek: () => (q.length ? q[0].t : undefined),
     // A clipboard entry comes out as its text behind 'c', a batch as its
-    // JSON behind 'd', a focusin as its JSON behind 'm'.
+    // JSON behind 'd', a focusin as its JSON behind 'm', a value entry as
+    // its JSON behind 'v'.
     next: () => {
       const e = q.shift();
       if (!e) return e;
       if (e.kind === 'clip') return 'c' + e.text;
       if (e.kind === 'batch') return 'd' + e.json;
       if (e.kind === 'focusin') return 'm' + e.json;
+      if (e.kind === 'value') return 'v' + e.json;
       return e.el;
     },
     // node is the node a batch calls id, undefined once it is gone.
@@ -538,6 +551,10 @@ func processLocked(a *announcer) {
 				}
 				continue
 			}
+			if v != "" && v[0] == 'v' { // range values changed: progress bar updates
+				valueChange(a, src, v[1:])
+				continue
+			}
 			if v != "" && v[0] == 'm' { // focus moved: the active modal dialog may change
 				if f, err := decodeLiveFocusMove(v[1:]); err == nil {
 					setModal(a, f.Doc, liveModalAfterFocus(a.modals[f.Doc], f))
@@ -561,6 +578,13 @@ func processLocked(a *announcer) {
 						delete(a.busyRegions, lb.Doc)
 					}
 					for _, it := range said {
+						// With dynamic content changes off (NVDA+5), NVDA
+						// doesn't speak live regions (reportLiveRegion).
+						if it.NVDA && a.nvda != nil && !a.nvda.settings.ReportDynamicContentChanges {
+							if it.NVDA, it.NVDACutOff = false, false; !it.VoiceOver {
+								continue
+							}
+						}
 						a.said = appendSaid(a, it)
 					}
 				}
@@ -618,7 +642,7 @@ func sayAlertNVDA(a *announcer, src queueSource, al nvdaAlert) {
 	asObject := func(fe *preset.FocusedElement) []string {
 		alone := *fe
 		alone.Context, alone.ActiveDescendant = nil, nil
-		return preset.AnnounceNVDA(localeOf(a), &alone, nil)
+		return preset.AnnounceNVDA(localeOf(a), settingsOf(a), &alone, nil)
 	}
 	obj := liveNodeObject(a, src, al.id)
 	if obj == "" {

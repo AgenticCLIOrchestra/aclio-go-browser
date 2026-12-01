@@ -9,7 +9,7 @@ import (
 // name, role, value, states, description, position, level.
 
 func TestAnnounceNVDAFull(t *testing.T) {
-	got := AnnounceNVDA(nil, radioAsc(), nil)
+	got := AnnounceNVDA(nil, nil, radioAsc(), nil)
 	want := []string{"main landmark", "Prefs", "form", "Sort by", "grouping", "Ascending", "radio button", "checked", "1 of 2"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("AnnounceNVDA =\n%q\nwant\n%q", got, want)
@@ -57,7 +57,7 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "LabelText", Name: ptr("Name")}, []string{"Name", "label"}},
 		{&FocusedElement{Role: ptr("radio"), Name: ptr("Desc"), AXState: AXState{Checked: ptr("false")}}, []string{"Desc", "radio button", "not checked"}},
 	} {
-		if got := AnnounceNVDA(nil, c.fe, nil); !reflect.DeepEqual(got, c.want) {
+		if got := AnnounceNVDA(nil, nil, c.fe, nil); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("AnnounceNVDA(%s) = %q, want %q", deref(c.fe.Name), got, c.want)
 		}
 	}
@@ -69,19 +69,19 @@ func TestAnnounceNVDAContext(t *testing.T) {
 	prev := radioAsc()
 	next := radioAsc()
 	next.NodeID, next.Name, next.Checked, next.PosInSet = 8, ptr("Descending"), ptr("false"), ptr(2)
-	if got, want := AnnounceNVDA(nil, next, prev), []string{"Descending", "radio button", "not checked", "2 of 2"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, next, prev), []string{"Descending", "radio button", "not checked", "2 of 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("same group = %q, want %q", got, want)
 	}
 
 	nav := &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 9,
 		Context: []ContextItem{{Role: "navigation", Name: "Primary"}, {Role: "group"}, {Role: "list"}, {Role: "listitem"}}}
-	if got, want := AnnounceNVDA(nil, nav, prev), []string{"Primary", "navigation landmark", "list", "Home", "link"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, nav, prev), []string{"Primary", "navigation landmark", "list", "Home", "link"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("into nav = %q, want %q", got, want)
 	}
 	for role, want := range map[string]string{"banner": "banner landmark", "contentinfo": "content info landmark",
 		"complementary": "complementary landmark", "search": "search landmark", "dialog": "dialog", "toolbar": "tool bar"} {
 		fe := &FocusedElement{Role: ptr("button"), Name: ptr("Go"), NodeID: 1, Context: []ContextItem{{Role: role}}}
-		if got := AnnounceNVDA(nil, fe, nil); len(got) == 0 || got[0] != want {
+		if got := AnnounceNVDA(nil, nil, fe, nil); len(got) == 0 || got[0] != want {
 			t.Errorf("%s context = %q, want %q first", role, got, want)
 		}
 	}
@@ -92,32 +92,32 @@ func TestAnnounceNVDAContext(t *testing.T) {
 func TestAnnounceNVDASameElement(t *testing.T) {
 	unticked := &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), NodeID: 3, AXState: AXState{Checked: ptr("false")}}
 	ticked := &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), NodeID: 3, AXState: AXState{Checked: ptr("true")}}
-	if got, want := AnnounceNVDA(nil, ticked, unticked), []string{"checked"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, ticked, unticked), []string{"checked"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ticked = %q, want %q", got, want)
 	}
-	if got, want := AnnounceNVDA(nil, unticked, ticked), []string{"not checked"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, unticked, ticked), []string{"not checked"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("unticked = %q, want %q", got, want)
 	}
-	if got := AnnounceNVDA(nil, ticked, ticked); len(got) != 0 {
+	if got := AnnounceNVDA(nil, nil, ticked, ticked); len(got) != 0 {
 		t.Errorf("unchanged = %q, want nothing", got)
 	}
 	// An edit field's value change is silent (its typed characters are
 	// echoed instead, see session); a slider's is spoken.
 	typed := &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 4, Value: ptr("a@b")}
 	empty := &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 4}
-	if got := AnnounceNVDA(nil, typed, empty); len(got) != 0 {
+	if got := AnnounceNVDA(nil, nil, typed, empty); len(got) != 0 {
 		t.Errorf("typed = %q, want nothing", got)
 	}
 	combo := func(v string) *FocusedElement {
 		return &FocusedElement{Role: ptr("combobox"), Name: ptr("City"), NodeID: 6, Value: ptr(v), AXState: AXState{Editable: true}}
 	}
-	if got := AnnounceNVDA(nil, combo("Pa"), combo("P")); len(got) != 0 {
+	if got := AnnounceNVDA(nil, nil, combo("Pa"), combo("P")); len(got) != 0 {
 		t.Errorf("editable combo box = %q, want nothing", got)
 	}
 	slider := func(v string) *FocusedElement {
 		return &FocusedElement{Role: ptr("slider"), Name: ptr("Vol"), NodeID: 5, Value: ptr(v)}
 	}
-	if got, want := AnnounceNVDA(nil, slider("40"), slider("30")), []string{"40"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, slider("40"), slider("30")), []string{"40"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("slider = %q, want %q", got, want)
 	}
 	if !NVDAEditable(typed) || NVDAEditable(&FocusedElement{Role: ptr("textbox"), AXState: AXState{ReadOnly: true}}) || NVDAEditable(slider("1")) || !NVDAEditable(combo("")) {
@@ -139,13 +139,13 @@ func TestAnnounceNVDADescendantContext(t *testing.T) {
 	lb := func(ad *ActiveDescendant) *FocusedElement {
 		return &FocusedElement{Role: ptr("listbox"), Name: ptr("Food"), NodeID: 10, ActiveDescendant: ad}
 	}
-	if got, want := AnnounceNVDA(nil, lb(opt(11, "Apple", "Fruit")), nil), []string{"Food", "list", "Fruit", "grouping", "Apple", "not selected"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, lb(opt(11, "Apple", "Fruit")), nil), []string{"Food", "list", "Fruit", "grouping", "Apple", "not selected"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("entering = %q, want %q", got, want)
 	}
-	if got, want := AnnounceNVDA(nil, lb(opt(12, "Pear", "Fruit")), lb(opt(11, "Apple", "Fruit"))), []string{"Pear", "not selected"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, lb(opt(12, "Pear", "Fruit")), lb(opt(11, "Apple", "Fruit"))), []string{"Pear", "not selected"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("same group = %q, want %q", got, want)
 	}
-	if got, want := AnnounceNVDA(nil, lb(opt(13, "Leek", "Vegetables")), lb(opt(12, "Pear", "Fruit"))), []string{"Vegetables", "grouping", "Leek", "not selected"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, lb(opt(13, "Leek", "Vegetables")), lb(opt(12, "Pear", "Fruit"))), []string{"Vegetables", "grouping", "Leek", "not selected"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("next group = %q, want %q", got, want)
 	}
 	// VoiceOver is unchanged: the same with or without the groups.
@@ -153,7 +153,7 @@ func TestAnnounceNVDADescendantContext(t *testing.T) {
 		t.Errorf("VoiceOver with groups %q, without %q", with, without)
 	}
 	dlg := &FocusedElement{Role: ptr("button"), Name: ptr("OK"), Context: []ContextItem{{Role: "alertdialog", Name: "Delete?", Description: "This can't be undone."}}}
-	if got, want := AnnounceNVDA(nil, dlg, nil), []string{"Delete?", "dialog", "This can't be undone.", "OK", "button"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, dlg, nil), []string{"Delete?", "dialog", "This can't be undone.", "OK", "button"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("dialog = %q, want %q", got, want)
 	}
 }
@@ -168,17 +168,17 @@ func TestAnnounceNVDAActiveDescendant(t *testing.T) {
 		return &ActiveDescendant{Role: ptr("option"), Name: ptr(name), NodeID: id, AXState: AXState{Selected: ptr(selected)}, PosInSet: ptr(pos), SetSize: ptr(3)}
 	}
 	a, b := opt(11, "Apple", true, 1), opt(12, "Banana", false, 2)
-	if got, want := AnnounceNVDA(nil, lb(a), nil), []string{"Fruit", "list", "Apple", "1 of 3"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, lb(a), nil), []string{"Fruit", "list", "Apple", "1 of 3"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("enter = %q, want %q", got, want)
 	}
-	if got, want := AnnounceNVDA(nil, lb(b), lb(a)), []string{"Banana", "not selected", "2 of 3"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, lb(b), lb(a)), []string{"Banana", "not selected", "2 of 3"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("arrow = %q, want %q", got, want)
 	}
-	if got, want := AnnounceNVDA(nil, lb(opt(12, "Banana", true, 2)), lb(b)), []string{"selected"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, lb(opt(12, "Banana", true, 2)), lb(b)), []string{"selected"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("select = %q, want %q", got, want)
 	}
 	hidden := &ActiveDescendant{NodeID: 13, AXState: AXState{Ignored: true}}
-	if got := AnnounceNVDA(nil, lb(hidden), lb(a)); len(got) != 0 {
+	if got := AnnounceNVDA(nil, nil, lb(hidden), lb(a)); len(got) != 0 {
 		t.Errorf("hidden item = %q, want nothing", got)
 	}
 }
@@ -188,19 +188,19 @@ func TestAnnounceNVDATreeLevel(t *testing.T) {
 	item := func(id, level int, name string) *FocusedElement {
 		return &FocusedElement{Role: ptr("treeitem"), Name: ptr(name), NodeID: id, AXState: AXState{Level: ptr(level)}}
 	}
-	if got, want := AnnounceNVDA(nil, item(2, 1, "lib"), item(1, 1, "src")), []string{"lib"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, item(2, 1, "lib"), item(1, 1, "src")), []string{"lib"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("same level = %q, want %q", got, want)
 	}
-	if got, want := AnnounceNVDA(nil, item(3, 2, "a.go"), item(2, 1, "lib")), []string{"level 2", "a.go"}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceNVDA(nil, nil, item(3, 2, "a.go"), item(2, 1, "lib")), []string{"level 2", "a.go"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("deeper = %q, want %q", got, want)
 	}
 }
 
 func TestAnnounceNVDASilence(t *testing.T) {
-	if got := AnnounceNVDA(nil, nil, radioAsc()); got == nil || len(got) != 0 {
+	if got := AnnounceNVDA(nil, nil, nil, radioAsc()); got == nil || len(got) != 0 {
 		t.Errorf("nothing focused = %#v, want empty non-nil", got)
 	}
-	if got := AnnounceNVDA(nil, &FocusedElement{AXState: AXState{Ignored: true}}, nil); len(got) != 0 {
+	if got := AnnounceNVDA(nil, nil, &FocusedElement{AXState: AXState{Ignored: true}}, nil); len(got) != 0 {
 		t.Errorf("ignored = %q", got)
 	}
 }
@@ -211,14 +211,14 @@ func TestNVDAReportFocus(t *testing.T) {
 	opt := &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 11, AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(1), SetSize: ptr(3)}
 	lb := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 10, ActiveDescendant: opt,
 		Context: []ContextItem{{Role: "main"}}}
-	if got, want := NVDAReportFocus(nil, lb), []string{"Apple", "list item", "1 of 3"}; !reflect.DeepEqual(got, want) {
+	if got, want := NVDAReportFocus(nil, nil, lb), []string{"Apple", "list item", "1 of 3"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("listbox = %q, want %q", got, want)
 	}
 	item := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), Context: []ContextItem{{Role: "menu", Name: "File"}}}
-	if got, want := NVDAReportFocus(nil, item), []string{"Open", "menu item"}; !reflect.DeepEqual(got, want) {
+	if got, want := NVDAReportFocus(nil, nil, item), []string{"Open", "menu item"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu item = %q, want %q", got, want)
 	}
-	if got := NVDAReportFocus(nil, nil); got != nil {
+	if got := NVDAReportFocus(nil, nil, nil); got != nil {
 		t.Errorf("nil = %q", got)
 	}
 }

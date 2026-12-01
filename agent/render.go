@@ -123,11 +123,15 @@ func screenReaderText(p preset.Preset) string {
 	if code := nvdalocale.Code(p.NVDALocale); code != "en" {
 		text += "\n\n" + fmt.Sprintf(nvdaLocaleGuide, code)
 	}
+	text += "\n\n" + nvdaProgressGuide
+	if g := nvdaSettingsDiffGuide(p); g != "" {
+		text += "\n\n" + g
+	}
 	if preset.Allows(p, action.TypeNVDAChangeMode) {
 		text += "\n\n" + nvdaModeGuide(p)
 	}
 	if preset.Allows(p, action.TypePress) {
-		text += "\n\n" + nvdaEditingGuide + "\n\n" + nvdaReportGuide + "\n\n" + nvdaReviewGuide
+		text += "\n\n" + nvdaEditingGuide + "\n\n" + nvdaReportGuide + "\n\n" + nvdaReviewGuide + "\n\n" + nvdaSettingsKeysGuide
 		if g := nvdaSpeechGuide(p); g != "" {
 			text += "\n\n" + g
 		}
@@ -144,6 +148,91 @@ const nvdaLocaleGuide = `NVDA speaks in its user's language here (NVDA's %q loca
 states, messages, key names and symbol names are that language's, not the
 English words quoted here, which only name them. VoiceOver speaks English. The
 page's own text is as the page has it, in either.`
+
+// nvdaProgressGuide explains NVDA's progress bar updates.
+const nvdaProgressGuide = `When a progress bar's value changes, NVDA beeps, its pitch rising with the
+percentage: shown as "(sound: progress beep 40%)", one for each percent it
+moved.`
+
+// nvdaSettingsKeysGuide explains the keys that toggle NVDA's settings, for a
+// preset that allows pressing keys.
+const nvdaSettingsKeysGuide = `NVDA's setting keys, in every mode: NVDA+5 turns NVDA's reporting of live
+regions off and on ("report dynamic content changes off"; an alert is still
+spoken), NVDA+6 whether moving the browse mode cursor moves the review cursor,
+NVDA+7 whether focus moves the navigator object, and NVDA+U cycles progress
+bar updates: beeps (the default), beeps and speech ("40 percent", every 10
+percent), none, speech.`
+
+// nvdaSettingDiffs name the settings NVDA reads differently from its
+// defaults, for nvdaSettingsDiffGuide: each with what it means when off.
+var nvdaSettingDiffs = []struct {
+	on   func(preset.NVDASettings) bool
+	name string
+}{
+	{func(s preset.NVDASettings) bool { return s.ReportObjectDescriptions }, "descriptions"},
+	{func(s preset.NVDASettings) bool { return s.ReportPositionInfo }, `positions ("2 of 5") and a focused element's level`},
+	{func(s preset.NVDASettings) bool { return s.ReportKeyboardShortcuts }, "keyboard shortcuts"},
+	{func(s preset.NVDASettings) bool { return s.ReportDynamicContentChanges }, "live regions"},
+	{func(s preset.NVDASettings) bool { return s.ReportLinks }, "links in browse mode"},
+	{func(s preset.NVDASettings) bool { return s.ReportGraphics }, "graphics in browse mode"},
+	{func(s preset.NVDASettings) bool { return s.ReportHeadings }, "headings in browse mode"},
+	{func(s preset.NVDASettings) bool { return s.ReportLists }, "lists in browse mode"},
+	{func(s preset.NVDASettings) bool { return s.ReportTables }, "tables in browse mode"},
+	{func(s preset.NVDASettings) bool { return s.ReportBlockQuotes }, "block quotes in browse mode"},
+	{func(s preset.NVDASettings) bool { return s.ReportGroupings }, "groupings in browse mode"},
+	{func(s preset.NVDASettings) bool { return s.ReportLandmarks }, "landmarks and regions"},
+	{func(s preset.NVDASettings) bool { return s.ReportArticles }, "articles in browse mode"},
+	{func(s preset.NVDASettings) bool { return s.ReportFigures }, "figures in browse mode"},
+	{func(s preset.NVDASettings) bool { return s.ReportFrames }, "frames in browse mode"},
+	{func(s preset.NVDASettings) bool { return s.ReportHighlight }, "highlighted text in browse mode"},
+}
+
+// nvdaSettingsDiffGuide tells the agent how p's NVDA settings differ from
+// NVDA's defaults, or is empty when they don't.
+func nvdaSettingsDiffGuide(p preset.Preset) string {
+	if p.NVDASettings == nil || *p.NVDASettings == preset.NVDADefaults() {
+		return ""
+	}
+	s, d := *p.NVDASettings, preset.NVDADefaults()
+	var on, off []string
+	for _, x := range nvdaSettingDiffs {
+		switch {
+		case x.on(s) && !x.on(d):
+			on = append(on, x.name)
+		case !x.on(s) && x.on(d):
+			off = append(off, x.name)
+		}
+	}
+	var lines []string
+	if len(off) > 0 {
+		lines = append(lines, "NVDA doesn't announce "+strings.Join(off, ", ")+" (its settings turn them off): their text is read as plain text.")
+	}
+	if len(on) > 0 {
+		lines = append(lines, "NVDA announces "+strings.Join(on, ", ")+" too (on in its settings, off by default).")
+	}
+	if s.ProgressBarOutput != d.ProgressBarOutput {
+		lines = append(lines, fmt.Sprintf("NVDA's progress bar updates are %q.", s.ProgressBarOutput))
+	}
+	if !s.PassThroughAudioIndication {
+		lines = append(lines, `NVDA says "Focus mode" / "Browse mode" instead of playing its mode sounds.`)
+	}
+	if !s.AutoPassThroughOnFocusChange {
+		lines = append(lines, "NVDA doesn't switch between browse and focus mode by itself when focus moves.")
+	}
+	if !s.TrapNonCommandGestures {
+		lines = append(lines, "In browse mode, a key with no NVDA command reaches the page.")
+	}
+	if !s.FollowCaret {
+		lines = append(lines, "Moving the browse mode cursor doesn't move the review cursor (NVDA+6 turns it on).")
+	}
+	if !s.FollowFocus {
+		lines = append(lines, "Focus doesn't move the navigator object (NVDA+7 turns it on).")
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "NVDA's settings here differ from its defaults. " + strings.Join(lines, " ")
+}
 
 // nvdaReviewGuide explains NVDA's review cursor and object navigation, for a
 // preset that allows pressing keys.

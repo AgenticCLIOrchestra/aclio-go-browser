@@ -112,7 +112,8 @@ func hasPopup(e element) bool {
 
 // AnnounceNVDA is Announce as NVDA says it in Chrome: the same events and the
 // same rules about what is spoken when, in NVDA's wording and order, in
-// locale loc (nil for NVDA's own English, as these docs give it).
+// locale loc (nil for NVDA's own English, as these docs give it), under
+// settings s (nil for NVDA's defaults).
 //
 // Within an element, NVDA's order is name, role, value, states, description,
 // keyboard shortcut, position ("2 of 5") and level ("level 2"). Its words
@@ -121,49 +122,51 @@ func hasPopup(e element) bool {
 // "main landmark", …. It doesn't speak the role of a named list item, menu
 // item or tree item, says "not selected" for one that isn't selected, and
 // leaves out unnamed groupings it passes through.
-func AnnounceNVDA(loc *nvdalocale.Locale, cur, prev *FocusedElement) []string {
+func AnnounceNVDA(loc *nvdalocale.Locale, s *NVDASettings, cur, prev *FocusedElement) []string {
 	out := []string{}
-	for _, u := range utterancesNVDA(loc, cur, prev) {
+	for _, u := range utterancesNVDA(loc, settingsOrDefaults(s), cur, prev) {
 		out = append(out, u...)
 	}
 	return out
 }
 
 // NVDAUtterances is how many separate utterances (NVDA speak calls) make up
-// AnnounceNVDA(cur, prev): one for each ancestor focus enters (NVDA's
-// focusEntered event), one for the element (gainFocus, or the change), and
-// one for its active descendant. In beeps speech mode, NVDA beeps once for
-// each.
-func NVDAUtterances(cur, prev *FocusedElement) int {
-	return len(utterancesNVDA(nil, cur, prev))
+// AnnounceNVDA(loc, s, cur, prev): one for each ancestor focus enters
+// (NVDA's focusEntered event), one for the element (gainFocus, or the
+// change), and one for its active descendant. In beeps speech mode, NVDA
+// beeps once for each.
+func NVDAUtterances(s *NVDASettings, cur, prev *FocusedElement) int {
+	return len(utterancesNVDA(nil, settingsOrDefaults(s), cur, prev))
 }
 
 // NVDAReportFocus is what NVDA says for cur on NVDA+Tab (globalCommands'
 // reportCurrentFocus, speaking the focus object with OutputReason.QUERY): the
 // focused element alone, without the ancestors focus entered, or its active
 // descendant when it has one (the object NVDA treats as focused), with its
-// role always spoken, in locale loc. It is nil for nil or an ignored element.
-func NVDAReportFocus(loc *nvdalocale.Locale, cur *FocusedElement) []string {
+// role always spoken, in locale loc under settings s. It is nil for nil or
+// an ignored element.
+func NVDAReportFocus(loc *nvdalocale.Locale, s *NVDASettings, cur *FocusedElement) []string {
 	if cur == nil || cur.Ignored {
 		return nil
 	}
+	set := settingsOrDefaults(s)
 	if ad := cur.ActiveDescendant; ad != nil {
 		if d := descendantOf(ad); !d.ignored {
-			return announceElementNVDAAs(loc, d, nil, true)
+			return announceElementNVDAAs(loc, set, d, nil, true)
 		}
 	}
-	return announceElementNVDAAs(loc, elementOf(cur), nil, true)
+	return announceElementNVDAAs(loc, set, elementOf(cur), nil, true)
 }
 
-// NVDAUtteranceList is AnnounceNVDA(loc, cur, prev) split into NVDA's
+// NVDAUtteranceList is AnnounceNVDA(loc, s, cur, prev) split into NVDA's
 // separate utterances (speak calls), in order.
-func NVDAUtteranceList(loc *nvdalocale.Locale, cur, prev *FocusedElement) [][]string {
-	return utterancesNVDA(loc, cur, prev)
+func NVDAUtteranceList(loc *nvdalocale.Locale, s *NVDASettings, cur, prev *FocusedElement) [][]string {
+	return utterancesNVDA(loc, settingsOrDefaults(s), cur, prev)
 }
 
 // utterancesNVDA is AnnounceNVDA split into NVDA's speak calls, each
 // non-empty.
-func utterancesNVDA(loc *nvdalocale.Locale, cur, prev *FocusedElement) [][]string {
+func utterancesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElement) [][]string {
 	if cur == nil || cur.Ignored {
 		return nil
 	}
@@ -182,15 +185,15 @@ func utterancesNVDA(loc *nvdalocale.Locale, cur, prev *FocusedElement) [][]strin
 			before = &b
 		}
 		for _, c := range enteredContext(cur.Context, prevCtx) {
-			add(contextNVDA(loc, c))
+			add(contextNVDA(loc, s, c))
 		}
 		now := elementOf(cur)
-		add(announceElementNVDA(loc, now, before))
+		add(announceElementNVDA(loc, s, now, before))
 		if ad := cur.ActiveDescendant; ad != nil {
 			for _, c := range ad.Context {
-				add(contextNVDA(loc, c))
+				add(contextNVDA(loc, s, c))
 			}
-			add(announceElementNVDA(loc, descendantOf(ad), &now))
+			add(announceElementNVDA(loc, s, descendantOf(ad), &now))
 		}
 		return out
 	}
@@ -213,9 +216,9 @@ func utterancesNVDA(loc *nvdalocale.Locale, cur, prev *FocusedElement) [][]strin
 			was, wasCtx = &b, pad.Context
 		}
 		for _, c := range enteredContext(ad.Context, wasCtx) {
-			add(contextNVDA(loc, c))
+			add(contextNVDA(loc, s, c))
 		}
-		add(announceElementNVDA(loc, descendantOf(ad), was))
+		add(announceElementNVDA(loc, s, descendantOf(ad), was))
 	default:
 		a, b := descendantOf(ad), descendantOf(pad)
 		var items []string
@@ -227,18 +230,26 @@ func utterancesNVDA(loc *nvdalocale.Locale, cur, prev *FocusedElement) [][]strin
 	return out
 }
 
-// contextNVDA is what NVDA says entering ancestor c: its name and role. An
-// unnamed grouping is layout to NVDA, and the items it passes through (list
-// items, rows, cells, tree items) aren't announced as context, so it says
-// nothing for them.
-func contextNVDA(loc *nvdalocale.Locale, c ContextItem) []string {
+// contextNVDA is what NVDA says entering ancestor c under s: its name, role
+// and description. An unnamed grouping is layout to NVDA, and the items it
+// passes through (list items, rows, cells, tree items) aren't announced as
+// context, so it says nothing for them.
+func contextNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem) []string {
 	r := nvdaRoles[c.Role]
 	silent := []string{"LISTITEM", "TABLEROW", "TABLECELL", "TREEVIEWITEM"}
-	// An unnamed grouping or frame is layout (NVDAObject.presentationType).
-	if r.label == "" || slices.Contains(silent, r.kind) || ((r.kind == "GROUPING" || r.kind == "INTERNALFRAME") && c.Name == "") {
+	// Layout to NVDA (NVDAObject.presentationType): an unnamed grouping or
+	// frame, a landmark or region with reportLandmarks off, and an unnamed
+	// table with reportTables off.
+	if r.label == "" || slices.Contains(silent, r.kind) || ((r.kind == "GROUPING" || r.kind == "INTERNALFRAME") && c.Name == "") ||
+		(!s.ReportLandmarks && (r.kind == "LANDMARK" || r.kind == "REGION" || (r.kind == "FORM" && c.Name != ""))) ||
+		(!s.ReportTables && r.kind == "TABLE" && c.Name == "" && c.Description == "") {
 		return nil
 	}
-	return appendNonEmpty(nil, c.Name, roleLabelNVDA(loc, r), c.Description)
+	description := c.Description
+	if !s.ReportObjectDescriptions {
+		description = ""
+	}
+	return appendNonEmpty(nil, c.Name, roleLabelNVDA(loc, r), description)
 }
 
 // roleLabelNVDA is r's label in loc: NVDA's role label (controlTypes'
@@ -262,23 +273,25 @@ func levelNVDA(loc *nvdalocale.Locale, level int) string {
 	return nvdalocale.TF(loc, "", "level %s", strconv.Itoa(level))
 }
 
-// announceElementNVDA is e announced in full, in NVDA's order. before is the
-// element announced just before, if any: a tree item's level is spoken
-// first, and only when it differs from before's.
-func announceElementNVDA(loc *nvdalocale.Locale, e element, before *element) []string {
-	return announceElementNVDAAs(loc, e, before, false)
+// announceElementNVDA is e announced in full, in NVDA's order, under s.
+// before is the element announced just before, if any: a tree item's level
+// is spoken first, and only when it differs from before's.
+func announceElementNVDA(loc *nvdalocale.Locale, s NVDASettings, e element, before *element) []string {
+	return announceElementNVDAAs(loc, s, e, before, false)
 }
 
 // announceElementNVDAAs is announceElementNVDA, for a query (NVDA's
 // OutputReason.QUERY, as NVDA+Tab asks) when query is set: the role is then
-// always spoken, even for the roles NVDA leaves unspoken on focus.
-func announceElementNVDAAs(loc *nvdalocale.Locale, e element, before *element, query bool) []string {
+// always spoken, even for the roles NVDA leaves unspoken on focus. The
+// description, keyboard shortcut and position (index and level) are left
+// out when s turns them off (getObjectPropertiesSpeech's allowProperties).
+func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, before *element, query bool) []string {
 	if e.ignored {
 		return nil
 	}
 	r := roleOfNVDA(e)
 	var out []string
-	if r.kind == "TREEVIEWITEM" && e.state.Level != nil &&
+	if s.ReportPositionInfo && r.kind == "TREEVIEWITEM" && e.state.Level != nil &&
 		(before == nil || before.state.Level == nil || *before.state.Level != *e.state.Level) {
 		out = append(out, levelNVDA(loc, *e.state.Level))
 	}
@@ -292,14 +305,19 @@ func announceElementNVDAAs(loc *nvdalocale.Locale, e element, before *element, q
 	}
 	out = appendNonEmpty(out, value)
 	out = append(out, stateWordsNVDA(loc, e, r, false)...)
-	out = appendNonEmpty(out, e.description, deref(e.state.KeyShortcuts))
+	if s.ReportObjectDescriptions {
+		out = appendNonEmpty(out, e.description)
+	}
+	if s.ReportKeyboardShortcuts {
+		out = appendNonEmpty(out, deref(e.state.KeyShortcuts))
+	}
 	out = appendNonEmpty(out, currentNVDA(loc, e.state.Current))
 	out = append(out, detailsNVDA(loc, e.state.Details)...)
-	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
+	if s.ReportPositionInfo && setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, nvdalocale.TNamed(loc, "", "{number} of {total}",
 			map[string]string{"number": strconv.Itoa(e.posInSet), "total": strconv.Itoa(e.setSize)}))
 	}
-	if r.kind == "HEADING" && e.state.Level != nil {
+	if s.ReportPositionInfo && r.kind == "HEADING" && e.state.Level != nil {
 		out = append(out, levelNVDA(loc, *e.state.Level))
 	}
 	if e.state.Invalid != nil {
