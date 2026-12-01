@@ -528,6 +528,12 @@ func TestE2ELiveRegionTabsAndFrames(t *testing.T) {
 	if vo, nvda := heardBoth(t, b, "in a frame", 3*time.Second); !reflect.DeepEqual(vo, []string{"in a frame"}) || !reflect.DeepEqual(nvda, []string{"in a frame"}) {
 		t.Errorf("iframe: VoiceOver %q, NVDA %q, want both to say in a frame", vo, nvda)
 	}
+	// An alert in a frame, which NVDA reads from the frame's document.
+	do(t, b, js(`document.querySelector('iframe').contentDocument.body.insertAdjacentHTML('beforeend', '<div role="alert"><p>Frame error</p><button>Retry</button></div>')`))
+	if vo, nvda := heardBoth(t, b, "button", 3*time.Second); !reflect.DeepEqual(vo, []string{"Frame error Retry"}) ||
+		!reflect.DeepEqual(nvda, []string{"alert", "Frame error", "Retry", "button"}) {
+		t.Errorf("alert in an iframe: VoiceOver %q, NVDA %q", vo, nvda)
+	}
 }
 
 // Focus announcements are unchanged and carry no stray live entries, and a
@@ -604,6 +610,10 @@ func TestE2ELiveRegionNVDARules(t *testing.T) {
 		[]string{"Saved Undo"}, []string{"Upload", "alert", "Saved", "Undo", "button"})
 	expect("alert with a heading alone", `document.body.insertAdjacentHTML('beforeend', '<div role="alert"><h2>Failed</h2></div>')`,
 		[]string{"Failed"}, []string{"alert", "Failed", "heading", "level 2"})
+	// Focus moved into the alert as it was inserted: NVDA reports the focus
+	// (entering the alert), not the alert with its text.
+	expect("alert with focus in it", `document.body.insertAdjacentHTML('beforeend', '<div role="alert" id="fa"><p>Unsaved</p><button>Save</button></div>'); document.querySelector('#fa button').focus()`,
+		[]string{"alert", "Save", "button", "Unsaved Save"}, []string{"alert", "Save", "button"})
 	expect("region set up", `document.body.insertAdjacentHTML('beforeend', '<div aria-live="polite" id="r">Hello</div>')`, nil, nil)
 	expect("text appended", `document.getElementById('r').append(' world')`, []string{"world"}, []string{"Hello world"})
 	// One text node for two with the same text: no change to NVDA.
