@@ -1,6 +1,11 @@
 package session
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
 
 func TestEditKindOf(t *testing.T) {
 	for k, want := range map[string]editKind{
@@ -18,6 +23,50 @@ func TestEditKindOf(t *testing.T) {
 		}
 	}
 }
+
+// NVDA's speakTypedCharacters: words build up from letters, marks and
+// digits, Backspace takes one off, anything else ends the word (spoken when
+// typed words are on); the character itself as typed characters say.
+func TestTypedCharacter(t *testing.T) {
+	type run struct {
+		chars, words int
+		editable     bool
+		typed        string
+		want         []string
+	}
+	for _, c := range []run{
+		{echoEditControls, echoOff, true, "hi you", []string{"h", "i", "space", "y", "o", "u"}},
+		{echoEditControls, echoEditControls, true, "hi you\r", []string{"h", "i", "hi", "space", "y", "o", "u", "you"}},
+		{echoOff, echoAlways, false, "ab\bc,", []string{"ac"}},
+		{echoEditControls, echoEditControls, false, "ab ", []string{}},
+		{echoAlways, echoOff, false, "a\x01", []string{"a"}}, // a control character isn't spoken
+	} {
+		b := &Browser{}
+		a := &announcer{nvda: nvdaOf(b)}
+		a.nvda.typedChars, a.nvda.typedWords = c.chars, c.words
+		if c.editable {
+			a.last = &preset.FocusedElement{Role: ptrStr("textbox")}
+		}
+		for _, r := range c.typed {
+			typedCharacter(a, r)
+		}
+		if got := preset.NVDASaid(a.said); !reflect.DeepEqual(got, c.want) && !(len(got) == 0 && len(c.want) == 0) {
+			t.Errorf("%+v: said %q, want %q", c, got, c.want)
+		}
+	}
+	for k, want := range map[string]rune{"a": 'a', "Shift+a": 'A', "Space": ' ', "Enter": '\r', "Tab": '\t', "Backspace": '\b', "Control+c": 3} {
+		if got, ok := typedRune(parseKey(k)); !ok || got != want {
+			t.Errorf("typedRune(%q) = %q, %v, want %q", k, got, ok, want)
+		}
+	}
+	for _, k := range []string{"NVDA+a", "Alt+a", "ArrowLeft", "F5"} {
+		if _, ok := typedRune(parseKey(k)); ok {
+			t.Errorf("typedRune(%q) typed something", k)
+		}
+	}
+}
+
+func ptrStr(s string) *string { return &s }
 
 // What NVDA reads at the caret by character, word and line.
 func TestCaretUnits(t *testing.T) {

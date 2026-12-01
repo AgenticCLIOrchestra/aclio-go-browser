@@ -2,6 +2,7 @@ package session
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -117,19 +118,107 @@ const fieldCaretJS = `function () {
 // nvdaEditing reports whether NVDA speaks for keys in a's focused field: in
 // focus mode, on an editable field that isn't read-only.
 func nvdaEditing(a *announcer) bool {
+	return nvdaTyping(a) && preset.NVDAEditable(a.last)
+}
+
+// nvdaTyping reports whether keys reach the page with NVDA listening: focus
+// mode (or review mode over it). Typed characters are echoed then, as NVDA's
+// typing echo settings say.
+func nvdaTyping(a *announcer) bool {
 	if a == nil || a.nvda == nil || a.cdp == nil {
 		return false
 	}
 	switch modeOf(a.nvda) {
 	case action.NVDAModeFocus:
+		return true
 	case action.NVDAModeReview:
-		if a.nvda.before != action.NVDAModeFocus {
-			return false
-		}
-	default:
-		return false
+		return a.nvda.before == action.NVDAModeFocus
 	}
-	return preset.NVDAEditable(a.last)
+	return false
+}
+
+// NVDA's typing echo settings (config's TypingEcho): speakTypedCharacters is
+// "Only in edit controls" by default, speakTypedWords "Off". NVDA+2 and
+// NVDA+3 cycle them.
+const (
+	echoOff = iota
+	echoEditControls
+	echoAlways
+)
+
+var echoLabels = []string{"Off", "Only in edit controls", "Always"}
+
+// echoes reports whether echo setting mode speaks, for a focused element
+// that is editable or not.
+func echoes(mode int, editable bool) bool {
+	return mode == echoAlways || (mode == echoEditControls && editable)
+}
+
+// typedCharacter is NVDA's speech.speakTypedCharacters for r, a character
+// the page was typed: a letter, mark or digit goes into the word being typed,
+// a backspace takes one out, anything else ends the word, which is spoken
+// when speakTypedWords says so; then r itself is spoken (a printable one)
+// when speakTypedCharacters says so. In a password field a word isn't
+// spoken, and every character is "star".
+func typedCharacter(a *announcer, r rune) {
+	st := a.nvda
+	editable := preset.NVDAEditable(a.last)
+	protected := a.last != nil && a.last.Protected
+	switch {
+	case unicode.IsLetter(r) || unicode.IsMark(r) || unicode.IsNumber(r):
+		st.typedWord = append(st.typedWord, r)
+	case r == '\b':
+		if len(st.typedWord) > 0 {
+			st.typedWord = st.typedWord[:len(st.typedWord)-1]
+		}
+	case r == 0x7f:
+		return
+	case len(st.typedWord) > 0:
+		word := string(st.typedWord)
+		st.typedWord = nil
+		if echoes(st.typedWords, editable) && !protected {
+			sayNVDA(a, word)
+		}
+	}
+	if r >= 0x20 && echoes(st.typedChars, editable) {
+		sayNVDA(a, typedEcho(r, protected))
+	}
+}
+
+// typedRune is the character pressing k types (Windows' WM_CHAR): a
+// character key's, the space, Enter's carriage return, Tab, Backspace,
+// Escape, and Control with a letter its control character; false for a key
+// that types none.
+func typedRune(k key) (rune, bool) {
+	if k.nvda || k.alt || k.meta {
+		return 0, false
+	}
+	if k.ctrl {
+		if r := []rune(strings.ToLower(k.base)); len(r) == 1 && r[0] >= 'a' && r[0] <= 'z' {
+			return r[0] - 'a' + 1, true
+		}
+		return 0, false
+	}
+	switch k.base {
+	case "Space":
+		return ' ', true
+	case "Enter":
+		return '\r', true
+	case "Tab":
+		return '\t', true
+	case "Backspace":
+		return '\b', true
+	case "Escape":
+		return 0x1b, true
+	}
+	if !k.isChar() {
+		return 0, false
+	}
+	r, _ := utf8.DecodeRuneInString(k.base)
+	if k.shift {
+		r, _ = utf8.DecodeRuneInString(strings.ToUpper(k.base))
+	}
+	return r, true
 }
 
 // caretOf reads a's focused field.
@@ -151,23 +240,22 @@ func pressInField(b *Browser, key string, press func() error) error {
 	}
 	processAnnouncements(a)
 	a.mu.Lock()
+	k := parseKey(key)
 	kind := editNone
 	if nvdaEditing(a) {
-		kind = editKindOf(parseKey(key))
+		kind = editKindOf(k)
 	}
 	var before fieldCaret
 	if kind != editNone {
 		before = caretOf(a)
-		if kind == editChar && before.OK {
-			k := parseKey(key)
-			r, _ := utf8.DecodeRuneInString(k.base)
-			switch {
-			case k.base == "Space":
-				r = ' '
-			case k.shift:
-				r, _ = utf8.DecodeRuneInString(strings.ToUpper(k.base))
-			}
-			sayNVDA(a, typedEcho(r, before.Protected))
+	}
+	if nvdaTyping(a) {
+		switch kind {
+		case editMoveChar, editMoveWord, editMoveLine, editSelect:
+			a.nvda.typedWord = nil // the caret moved: the word being typed is forgotten
+		}
+		if r, ok := typedRune(k); ok {
+			typedCharacter(a, r)
 		}
 	}
 	a.mu.Unlock()
@@ -188,24 +276,42 @@ func pressInField(b *Browser, key string, press func() error) error {
 }
 
 // typeInField types text on the page, character by character with NVDA's
-// echo when NVDA is in an editable field in focus mode, otherwise at once.
+// typing echo when keys reach the page with NVDA listening (focus mode),
+// otherwise at once. A line break is Enter and a tab Tab, which NVDA's
+// "speak command keys" names.
 func typeInField(b *Browser, text string) error {
+	return typeIn(b, text, true)
+}
+
+// typeIn is typeInField; commandKeys is unset for a character nvdaKey has
+// already had (and named, as a command key).
+func typeIn(b *Browser, text string, commandKeys bool) error {
 	keyboard := b.active.Keyboard()
 	a := b.announcer
 	if a == nil {
 		return keyboard.Type(text)
 	}
 	a.mu.Lock()
-	editing := nvdaEditing(a)
+	typing := nvdaTyping(a)
 	a.mu.Unlock()
-	if !editing {
+	if !typing {
 		return keyboard.Type(text)
 	}
 	for _, r := range text {
 		a.mu.Lock()
-		c := caretOf(a)
-		if r != '\n' && r != '\t' {
-			sayNVDA(a, typedEcho(r, c.Protected))
+		switch r {
+		case '\n':
+			if commandKeys {
+				speakCommandKey(a, key{base: "Enter"})
+			}
+			typedCharacter(a, '\r')
+		case '\t':
+			if commandKeys {
+				speakCommandKey(a, key{base: "Tab"})
+			}
+			typedCharacter(a, '\t')
+		default:
+			typedCharacter(a, r)
 		}
 		a.mu.Unlock()
 		if err := keyboard.Type(string(r)); err != nil {
@@ -214,6 +320,26 @@ func typeInField(b *Browser, text string) error {
 		processAnnouncements(a)
 	}
 	return nil
+}
+
+// speakCommandKey says k's name ("tab", "insert+t", "ctrl+home") when NVDA's
+// "speak command keys" is on (NVDA+4; off by default) and k is a command key
+// (inputCore, KeyboardInputGesture.shouldReportAsCommand): not a character
+// (a single character, or the space, with Shift at most), not a modifier on
+// its own and not a toggle (Caps Lock, Num Lock, Scroll Lock). NVDA says it
+// before the key does anything.
+func speakCommandKey(a *announcer, k key) {
+	if a.nvda == nil || !a.nvda.speakCommandKeys {
+		return
+	}
+	switch k.base {
+	case "Shift", "Control", "Alt", "Meta", "Insert", "CapsLock", "NumLock", "ScrollLock":
+		return
+	}
+	character := !k.ctrl && !k.alt && !k.meta && !k.nvda && (utf8.RuneCountInString(k.base) == 1 || k.base == "Space")
+	if !character {
+		sayNVDA(a, keyDisplayName(k))
+	}
 }
 
 // typedEcho is how NVDA speaks typed character r (speakSpelling): its name

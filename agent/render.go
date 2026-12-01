@@ -179,7 +179,10 @@ password field), and what the caret lands on when you move it: the character
 (ArrowLeft / ArrowRight, Home / End; "blank" past the end), the word
 (Control+ArrowLeft / ArrowRight) or the line (ArrowUp / ArrowDown). Backspace
 says the character it deleted, Delete the character now at the caret, and Shift
-with those keys says what became selected. NVDA+ArrowUp reads the whole line.`
+with those keys says what became selected. NVDA+ArrowUp reads the whole line.
+NVDA+2 and NVDA+3 cycle whether NVDA speaks typed characters and typed words
+("Off", "Only in edit controls", "Always"), and NVDA+4 whether it names each
+command key you press ("speak command keys on").`
 
 // nvdaReportGuide explains NVDA's report commands, for a preset that allows
 // pressing keys.

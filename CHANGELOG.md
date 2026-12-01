@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.51.0] - 2026-12-01
+
+### Added
+- NVDA's typing echo settings, in every mode:
+  - **NVDA+2** cycles speak typed characters through "Off", "Only in edit controls" (the default) and "Always" ("Speak typed characters Always"). With "Always", a character typed in focus mode with focus on something other than an edit control, a button say, is spoken too
+  - **NVDA+3** cycles speak typed words the same way (off by default). As in NVDA's `speakTypedCharacters`, a word is letters, marks and digits, Backspace takes one off, and anything else typed (a space, punctuation, Enter, Tab) speaks it ("h", "i", "hi", "space"). Moving the caret or focus forgets the word, and in a password field words aren't spoken
+  - **NVDA+4** turns speak command keys on and off ("speak command keys on"). When on, each key that isn't a typed character is named first ("home", "insert+t"), as input help names it, before it does anything. Modifiers alone and the lock keys aren't named
+- The agent prompt explains NVDA+2, NVDA+3 and NVDA+4
+- `TestE2ETypingEchoSettings`
+
 ## [0.50.0] - 2026-12-01
 
 ### Added
@@ -588,6 +598,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.51.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.50.0...v0.51.0
 [0.50.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.49.0...v0.50.0
 [0.49.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.48.0...v0.49.0
 [0.48.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.47.0...v0.48.0
