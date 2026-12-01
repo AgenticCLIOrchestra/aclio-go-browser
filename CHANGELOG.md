@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.52.6] - 2026-12-01
+
+### Changed
+- VoiceOver's live region rules run in Go (`livevoiceover.go`), over each batch of DOM changes, instead of in the page. That covers grouping changes per region or atomic element, the added-versus-removed check for identical text, inserted regions and revealed content. It also covers the regions changed while busy, remembered from one batch to the next, which Go now keeps per document (the top page and each iframe). The page keeps no live region rules for either screen reader: it records each batch, and nothing else. No change in behaviour
+- A batch also names its document (`doc`, as node ids are each document's own) and gives the active `aria-modal` dialog VoiceOver is confined to (`modal`). When an `aria-busy` ends, it records every live region in the document, so any region remembered as busy can be spoken
+
+### Added
+- `TestVoiceOverLiveSpoken`; a `TestE2ELiveRegionRules` case for a region spoken when an ancestor's `aria-busy` ends, after another element's ends
+
 ## [0.52.5] - 2026-12-01
 
 ### Changed
@@ -655,6 +664,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.52.6]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.5...v0.52.6
 [0.52.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.4...v0.52.5
 [0.52.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.3...v0.52.4
 [0.52.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.2...v0.52.3

@@ -44,10 +44,13 @@ type hyperChar struct {
 }
 
 // liveSaid is what a batch makes the screen readers say, in order:
-// VoiceOver's entries (the page's, b.VO) and NVDA's (nvdaLiveSpoken) matched
-// up, so an entry both say alike is one item for both (liveMerge).
-func liveSaid(b liveBatch) []preset.Announcement {
-	return liveMerge(b.VO, nvdaLiveSpoken(b))
+// VoiceOver's entries (voiceOverLiveSpoken, with the document's busy
+// regions busy) and NVDA's (nvdaLiveSpoken) matched up, so an entry both say
+// alike is one item for both (liveMerge); and the document's busy regions
+// after it.
+func liveSaid(b liveBatch, busy []int) ([]preset.Announcement, []int) {
+	vo, busy := voiceOverLiveSpoken(b, busy)
+	return liveMerge(vo, nvdaLiveSpoken(b)), busy
 }
 
 // liveMerge puts VoiceOver's entries vo and NVDA's nv in one order: each of

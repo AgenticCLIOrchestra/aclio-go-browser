@@ -183,6 +183,9 @@ func TestE2ELiveRegionRules(t *testing.T) {
 		{"busy ends with a change", `<div role="status" aria-busy="true" id="x"></div>`,
 			`x.textContent = 'a'; await tick(); x.textContent = 'done'; x.removeAttribute('aria-busy')`,
 			said("done")},
+		{"busy ends on an ancestor, later", `<section aria-busy="true" id="x"><div role="status" id="y"></div></section><div aria-busy="true" id="z"></div>`,
+			`y.textContent = 'loaded'; await tick(); document.getElementById('z').removeAttribute('aria-busy'); await tick(); x.removeAttribute('aria-busy')`,
+			said("loaded")},
 
 		{"status inserted filled is silent", `<div id="x"></div>`,
 			`x.innerHTML = '<div role="status">Already here</div>'`, nil},
@@ -339,6 +342,7 @@ var nvdaDiffers = map[string][]string{
 	"removal from an atomic region isn't relevant by default":    {"Page 3"},
 	"busy ancestor is silent":                                    {"loading"},
 	"busy ends: spoken once":                                     nil,
+	"busy ends on an ancestor, later":                            {"loaded"},
 	"aria-atomic=false inside an atomic region":                  {"Page 3 of 5"},
 	"atomic element inside a region":                             {"3"},
 	"text appended to text":                                      {"Hello world"},
