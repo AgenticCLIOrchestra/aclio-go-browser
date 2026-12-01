@@ -45,6 +45,10 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("menuitemcheckbox"), Name: ptr("Wrap"), AXState: AXState{Checked: ptr("false")}}, []string{"Wrap", "not checked"}},
 		{&FocusedElement{Role: ptr("menuitemradio"), Name: ptr("Small"), AXState: AXState{Checked: ptr("true")}}, []string{"Small", "radio menu item", "checked"}},
 		{&FocusedElement{Role: ptr("treeitem"), Name: ptr("src"), AXState: AXState{Level: ptr(1), Expanded: ptr(false)}}, []string{"level 1", "src", "collapsed"}},
+		{&FocusedElement{Role: ptr("treeitem"), Name: ptr("Docs"), AXState: AXState{Checked: ptr("true")}}, []string{"Docs", "checked"}},
+		{&FocusedElement{Role: ptr("treeitem"), Name: ptr("Music"), AXState: AXState{Checked: ptr("false")}}, []string{"Music", "not checked"}},
+		{&FocusedElement{Role: ptr("treeitem"), Name: ptr("Photos"), AXState: AXState{Checked: ptr("mixed")}}, []string{"Photos", "half checked"}},
+		{&FocusedElement{Role: ptr("option"), Name: ptr("Red"), AXState: AXState{Selected: ptr(false), Checked: ptr("true")}}, []string{"Red", "not selected", "checked"}},
 		{&FocusedElement{Role: ptr("generic"), Name: ptr("")}, []string{}},
 		{&FocusedElement{Role: ptr("radio"), Name: ptr("Desc"), AXState: AXState{Checked: ptr("false")}}, []string{"Desc", "radio button", "not checked"}},
 	} {
