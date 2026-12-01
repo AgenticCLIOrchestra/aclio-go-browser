@@ -201,10 +201,10 @@ func TestQuickNavWording(t *testing.T) {
 		{"3", false, "No previous heading at level 3", "Moves to the previous heading at level 3"},
 		{"e", true, "no next edit field", "moves to the next edit field"},
 	} {
-		if got := quickNavError(c.key, c.forward); got != c.err {
+		if got := quickNavError(nil, c.key, c.forward); got != c.err {
 			t.Errorf("error %s %v = %q, want %q", c.key, c.forward, got, c.err)
 		}
-		if got := quickNavDoc(c.key, c.forward); got != c.doc {
+		if got := quickNavDoc(nil, c.key, c.forward); got != c.doc {
 			t.Errorf("doc %s %v = %q, want %q", c.key, c.forward, got, c.doc)
 		}
 	}

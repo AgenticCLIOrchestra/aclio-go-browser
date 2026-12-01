@@ -37,7 +37,7 @@ func TestSelectedMessage(t *testing.T) {
 		strings.Repeat("x", 511): strings.Repeat("x", 511) + " selected",
 		strings.Repeat("x", 512): "512 characters selected",
 	} {
-		if got := selectedMessage([]rune(text)); got != want {
+		if got := selectedMessage(nil, []rune(text)); got != want {
 			t.Errorf("selectedMessage(%.20q) = %.40q, want %.40q", text, got, want)
 		}
 	}

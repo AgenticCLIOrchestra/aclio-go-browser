@@ -27,7 +27,7 @@ func TestAnnounceNVDAFieldProperties(t *testing.T) {
 			[]string{"Save", "button", "has comment", "has foot note", "has details"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Visit"), AXState: AXState{Visited: true}}, []string{"Visit", "button"}}, // links only
 	} {
-		if got := AnnounceNVDA(c.fe, nil); !reflect.DeepEqual(got, c.want) {
+		if got := AnnounceNVDA(nil, c.fe, nil); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("AnnounceNVDA(%s) = %q, want %q", *c.fe.Name, got, c.want)
 		}
 	}
@@ -35,10 +35,10 @@ func TestAnnounceNVDAFieldProperties(t *testing.T) {
 	tab := func(cur *string) *FocusedElement {
 		return &FocusedElement{Role: ptr("link"), Name: ptr("Two"), NodeID: 5, AXState: AXState{Current: cur}}
 	}
-	if got := AnnounceNVDA(tab(ptr("step")), tab(nil)); !reflect.DeepEqual(got, []string{"current step"}) {
+	if got := AnnounceNVDA(nil, tab(ptr("step")), tab(nil)); !reflect.DeepEqual(got, []string{"current step"}) {
 		t.Errorf("becoming current = %q", got)
 	}
-	if got := AnnounceNVDA(tab(nil), tab(ptr("step"))); len(got) != 0 {
+	if got := AnnounceNVDA(nil, tab(nil), tab(ptr("step"))); len(got) != 0 {
 		t.Errorf("no longer current = %q", got)
 	}
 	// VoiceOver says none of them.
@@ -60,7 +60,7 @@ func TestNVDABrowseEnterFieldProperties(t *testing.T) {
 			[]string{"Code", "edit", "invalid entry", "12", "Too short"}},
 		{BrowseField{Role: "button", Content: "Save", AXState: AXState{Details: []string{"comment"}, Current: ptr("step")}}, []string{"button", "current step", "has comment", "Save"}},
 	} {
-		if got := NVDABrowseEnter(c.f, BrowseCaret); !reflect.DeepEqual(got, c.want) {
+		if got := NVDABrowseEnter(nil, c.f, BrowseCaret); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("NVDABrowseEnter(%+v) = %q, want %q", c.f, got, c.want)
 		}
 	}

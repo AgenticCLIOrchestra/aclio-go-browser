@@ -4,6 +4,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -138,6 +139,26 @@ func SetNVDAKeyboardLayout(b *Browser, layout preset.NVDAKeyboardLayout) {
 		defer a.mu.Unlock()
 	}
 	st.layout = layout
+}
+
+// SetNVDALocale sets the language b's simulated NVDA speaks in (nil: NVDA's
+// own English), as NVDA's language setting.
+func SetNVDALocale(b *Browser, l *nvdalocale.Locale) {
+	st := nvdaOf(b)
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+	}
+	st.locale = l
+}
+
+// NVDALocale is the language b's simulated NVDA speaks in, nil for NVDA's
+// own English.
+func NVDALocale(b *Browser) *nvdalocale.Locale {
+	if b == nil || b.nvda == nil {
+		return nil
+	}
+	return b.nvda.locale
 }
 
 // NVDAKeyboardLayout is b's simulated NVDA's keyboard layout.

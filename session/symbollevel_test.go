@@ -68,7 +68,7 @@ func TestSymbolGroupsNamed(t *testing.T) {
 // An item NVDA's processing changes becomes NVDA's alone, VoiceOver's kept as
 // it was; one left blank isn't spoken; sounds and beeps are left alone.
 func TestSpeakSymbols(t *testing.T) {
-	got := speakSymbols([]preset.Announcement{
+	got := speakSymbols(nil, []preset.Announcement{
 		{Text: "Q&A", VoiceOver: true, NVDA: true},
 		{Text: "Saved.", VoiceOver: true, NVDA: true},
 		{Text: `""`, NVDA: true},

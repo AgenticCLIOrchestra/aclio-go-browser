@@ -3,6 +3,9 @@ package preset
 import (
 	"slices"
 	"strconv"
+	"strings"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
 
 // NVDA's wording, from its own source (controlTypes role and state labels,
@@ -108,8 +111,8 @@ func hasPopup(e element) bool {
 }
 
 // AnnounceNVDA is Announce as NVDA says it in Chrome: the same events and the
-// same rules about what is spoken when, in NVDA's wording and order. NVDA has
-// one English locale, so it takes no Language.
+// same rules about what is spoken when, in NVDA's wording and order, in
+// locale loc (nil for NVDA's own English, as these docs give it).
 //
 // Within an element, NVDA's order is name, role, value, states, description,
 // keyboard shortcut, position ("2 of 5") and level ("level 2"). Its words
@@ -118,9 +121,9 @@ func hasPopup(e element) bool {
 // "main landmark", …. It doesn't speak the role of a named list item, menu
 // item or tree item, says "not selected" for one that isn't selected, and
 // leaves out unnamed groupings it passes through.
-func AnnounceNVDA(cur, prev *FocusedElement) []string {
+func AnnounceNVDA(loc *nvdalocale.Locale, cur, prev *FocusedElement) []string {
 	out := []string{}
-	for _, u := range utterancesNVDA(cur, prev) {
+	for _, u := range utterancesNVDA(loc, cur, prev) {
 		out = append(out, u...)
 	}
 	return out
@@ -132,35 +135,35 @@ func AnnounceNVDA(cur, prev *FocusedElement) []string {
 // one for its active descendant. In beeps speech mode, NVDA beeps once for
 // each.
 func NVDAUtterances(cur, prev *FocusedElement) int {
-	return len(utterancesNVDA(cur, prev))
+	return len(utterancesNVDA(nil, cur, prev))
 }
 
 // NVDAReportFocus is what NVDA says for cur on NVDA+Tab (globalCommands'
 // reportCurrentFocus, speaking the focus object with OutputReason.QUERY): the
 // focused element alone, without the ancestors focus entered, or its active
 // descendant when it has one (the object NVDA treats as focused), with its
-// role always spoken. It is nil for nil or an ignored element.
-func NVDAReportFocus(cur *FocusedElement) []string {
+// role always spoken, in locale loc. It is nil for nil or an ignored element.
+func NVDAReportFocus(loc *nvdalocale.Locale, cur *FocusedElement) []string {
 	if cur == nil || cur.Ignored {
 		return nil
 	}
 	if ad := cur.ActiveDescendant; ad != nil {
 		if d := descendantOf(ad); !d.ignored {
-			return announceElementNVDAAs(d, nil, true)
+			return announceElementNVDAAs(loc, d, nil, true)
 		}
 	}
-	return announceElementNVDAAs(elementOf(cur), nil, true)
+	return announceElementNVDAAs(loc, elementOf(cur), nil, true)
 }
 
-// NVDAUtteranceList is AnnounceNVDA(cur, prev) split into NVDA's separate
-// utterances (speak calls), in order.
-func NVDAUtteranceList(cur, prev *FocusedElement) [][]string {
-	return utterancesNVDA(cur, prev)
+// NVDAUtteranceList is AnnounceNVDA(loc, cur, prev) split into NVDA's
+// separate utterances (speak calls), in order.
+func NVDAUtteranceList(loc *nvdalocale.Locale, cur, prev *FocusedElement) [][]string {
+	return utterancesNVDA(loc, cur, prev)
 }
 
 // utterancesNVDA is AnnounceNVDA split into NVDA's speak calls, each
 // non-empty.
-func utterancesNVDA(cur, prev *FocusedElement) [][]string {
+func utterancesNVDA(loc *nvdalocale.Locale, cur, prev *FocusedElement) [][]string {
 	if cur == nil || cur.Ignored {
 		return nil
 	}
@@ -179,15 +182,15 @@ func utterancesNVDA(cur, prev *FocusedElement) [][]string {
 			before = &b
 		}
 		for _, c := range enteredContext(cur.Context, prevCtx) {
-			add(contextNVDA(c))
+			add(contextNVDA(loc, c))
 		}
 		now := elementOf(cur)
-		add(announceElementNVDA(now, before))
+		add(announceElementNVDA(loc, now, before))
 		if ad := cur.ActiveDescendant; ad != nil {
 			for _, c := range ad.Context {
-				add(contextNVDA(c))
+				add(contextNVDA(loc, c))
 			}
-			add(announceElementNVDA(descendantOf(ad), &now))
+			add(announceElementNVDA(loc, descendantOf(ad), &now))
 		}
 		return out
 	}
@@ -197,7 +200,7 @@ func utterancesNVDA(cur, prev *FocusedElement) [][]string {
 	if now.name != before.name {
 		changed = appendNonEmpty(changed, now.name)
 	}
-	add(append(changed, changedItemsNVDA(now, before)...))
+	add(append(changed, changedItemsNVDA(loc, now, before)...))
 	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
 	case ad == nil:
 	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID:
@@ -210,16 +213,16 @@ func utterancesNVDA(cur, prev *FocusedElement) [][]string {
 			was, wasCtx = &b, pad.Context
 		}
 		for _, c := range enteredContext(ad.Context, wasCtx) {
-			add(contextNVDA(c))
+			add(contextNVDA(loc, c))
 		}
-		add(announceElementNVDA(descendantOf(ad), was))
+		add(announceElementNVDA(loc, descendantOf(ad), was))
 	default:
 		a, b := descendantOf(ad), descendantOf(pad)
 		var items []string
 		if a.name != b.name {
 			items = appendNonEmpty(items, a.name)
 		}
-		add(append(items, changedItemsNVDA(a, b)...))
+		add(append(items, changedItemsNVDA(loc, a, b)...))
 	}
 	return out
 }
@@ -228,27 +231,48 @@ func utterancesNVDA(cur, prev *FocusedElement) [][]string {
 // unnamed grouping is layout to NVDA, and the items it passes through (list
 // items, rows, cells, tree items) aren't announced as context, so it says
 // nothing for them.
-func contextNVDA(c ContextItem) []string {
+func contextNVDA(loc *nvdalocale.Locale, c ContextItem) []string {
 	r := nvdaRoles[c.Role]
 	silent := []string{"LISTITEM", "TABLEROW", "TABLECELL", "TREEVIEWITEM"}
 	// An unnamed grouping or frame is layout (NVDAObject.presentationType).
 	if r.label == "" || slices.Contains(silent, r.kind) || ((r.kind == "GROUPING" || r.kind == "INTERNALFRAME") && c.Name == "") {
 		return nil
 	}
-	return appendNonEmpty(nil, c.Name, r.label, c.Description)
+	return appendNonEmpty(nil, c.Name, roleLabelNVDA(loc, r), c.Description)
+}
+
+// roleLabelNVDA is r's label in loc: NVDA's role label (controlTypes'
+// displayString), a landmark's being its landmark word (aria's, "main")
+// and "landmark", as speech puts them together.
+func roleLabelNVDA(loc *nvdalocale.Locale, r nvdaRole) string {
+	switch {
+	case r.label == "":
+		return ""
+	case r.kind == "LANDMARK":
+		word := strings.TrimSuffix(r.label, " landmark")
+		return nvdalocale.T(loc, "aria", word) + " " + nvdalocale.T(loc, "", "landmark")
+	case r.label == "tab":
+		return nvdalocale.T(loc, "controlType", r.label)
+	}
+	return nvdalocale.T(loc, "", r.label)
+}
+
+// levelNVDA is NVDA's "level 2", in loc.
+func levelNVDA(loc *nvdalocale.Locale, level int) string {
+	return nvdalocale.TF(loc, "", "level %s", strconv.Itoa(level))
 }
 
 // announceElementNVDA is e announced in full, in NVDA's order. before is the
 // element announced just before, if any: a tree item's level is spoken
 // first, and only when it differs from before's.
-func announceElementNVDA(e element, before *element) []string {
-	return announceElementNVDAAs(e, before, false)
+func announceElementNVDA(loc *nvdalocale.Locale, e element, before *element) []string {
+	return announceElementNVDAAs(loc, e, before, false)
 }
 
 // announceElementNVDAAs is announceElementNVDA, for a query (NVDA's
 // OutputReason.QUERY, as NVDA+Tab asks) when query is set: the role is then
 // always spoken, even for the roles NVDA leaves unspoken on focus.
-func announceElementNVDAAs(e element, before *element, query bool) []string {
+func announceElementNVDAAs(loc *nvdalocale.Locale, e element, before *element, query bool) []string {
 	if e.ignored {
 		return nil
 	}
@@ -256,7 +280,7 @@ func announceElementNVDAAs(e element, before *element, query bool) []string {
 	var out []string
 	if r.kind == "TREEVIEWITEM" && e.state.Level != nil &&
 		(before == nil || before.state.Level == nil || *before.state.Level != *e.state.Level) {
-		out = append(out, "level "+strconv.Itoa(*e.state.Level))
+		out = append(out, levelNVDA(loc, *e.state.Level))
 	}
 	out = appendNonEmpty(out, e.name)
 	value := e.value
@@ -264,18 +288,19 @@ func announceElementNVDAAs(e element, before *element, query bool) []string {
 		value = ""
 	}
 	if query || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (e.name == "" && value == "") {
-		out = appendNonEmpty(out, roleWordNVDA(e, r))
+		out = appendNonEmpty(out, roleWordNVDA(loc, e, r))
 	}
 	out = appendNonEmpty(out, value)
-	out = append(out, stateWordsNVDA(e, r, false)...)
+	out = append(out, stateWordsNVDA(loc, e, r, false)...)
 	out = appendNonEmpty(out, e.description, deref(e.state.KeyShortcuts))
-	out = appendNonEmpty(out, currentNVDA(e.state.Current))
-	out = append(out, detailsNVDA(e.state.Details)...)
+	out = appendNonEmpty(out, currentNVDA(loc, e.state.Current))
+	out = append(out, detailsNVDA(loc, e.state.Details)...)
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
-		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
+		out = append(out, nvdalocale.TNamed(loc, "", "{number} of {total}",
+			map[string]string{"number": strconv.Itoa(e.posInSet), "total": strconv.Itoa(e.setSize)}))
 	}
 	if r.kind == "HEADING" && e.state.Level != nil {
-		out = append(out, "level "+strconv.Itoa(*e.state.Level))
+		out = append(out, levelNVDA(loc, *e.state.Level))
 	}
 	if e.state.Invalid != nil {
 		out = appendNonEmpty(out, deref(e.state.ErrorMessage))
@@ -307,26 +332,31 @@ func NVDAEditable(fe *FocusedElement) bool {
 
 // currentNVDA is NVDA's word for an aria-current value (controlTypes'
 // IsCurrent): "current page", "current step", …, "current" for true, and ""
-// for none.
-func currentNVDA(c *string) string {
+// for none, in loc.
+func currentNVDA(loc *nvdalocale.Locale, c *string) string {
 	switch v := deref(c); v {
 	case "page", "step", "location", "date", "time":
-		return "current " + v
+		return nvdalocale.T(loc, "", "current "+v)
 	case "true":
-		return "current"
+		return nvdalocale.T(loc, "", "current")
 	}
 	return ""
 }
 
 // detailsNVDA is NVDA's "has …" for each kind of aria-details target
 // (speech's hasDetails with Chrome's details-roles): "has comment", "has
-// foot note", and "has details" for any other, once each.
-func detailsNVDA(kinds []string) []string {
+// foot note" ("has %s" with the role's label), and "has details" for any
+// other, once each, in loc.
+func detailsNVDA(loc *nvdalocale.Locale, kinds []string) []string {
 	var out []string
-	for _, k := range []struct{ kind, word string }{{"comment", "has comment"}, {"doc-footnote", "has foot note"}, {"", "has details"}} {
+	for _, k := range []struct{ kind, role string }{{"comment", "comment"}, {"doc-footnote", "foot note"}, {"", ""}} {
 		for _, d := range kinds {
 			if d == k.kind || (k.kind == "" && d != "comment" && d != "doc-footnote") {
-				out = append(out, k.word)
+				if k.role == "" {
+					out = append(out, nvdalocale.T(loc, "", "has details"))
+				} else {
+					out = append(out, nvdalocale.TF(loc, "", "has %s", nvdalocale.T(loc, "", k.role)))
+				}
 				break
 			}
 		}
@@ -335,18 +365,18 @@ func detailsNVDA(kinds []string) []string {
 }
 
 // roleWordNVDA is e's role as NVDA speaks it: its aria-roledescription if it
-// has one, otherwise NVDA's label.
-func roleWordNVDA(e element, r nvdaRole) string {
+// has one, otherwise NVDA's label, in loc.
+func roleWordNVDA(loc *nvdalocale.Locale, e element, r nvdaRole) string {
 	if d := deref(e.state.RoleDescription); d != "" {
 		return d
 	}
-	return r.label
+	return roleLabelNVDA(loc, r)
 }
 
 // changedItemsNVDA is what NVDA says when e is still focused but has changed
 // since before: its new value, then the state words it didn't have
 // (including the negative ones, e.g. "not checked").
-func changedItemsNVDA(e, before element) []string {
+func changedItemsNVDA(loc *nvdalocale.Locale, e, before element) []string {
 	if e.ignored {
 		return nil
 	}
@@ -357,8 +387,8 @@ func changedItemsNVDA(e, before element) []string {
 	if e.value != before.value && !slices.Contains(nvdaSilentValueRoles, r.kind) && !editableNVDA(e, r) {
 		out = appendNonEmpty(out, e.value)
 	}
-	was := stateWordsNVDA(before, roleOfNVDA(before), true)
-	for _, s := range stateWordsNVDA(e, r, true) {
+	was := stateWordsNVDA(loc, before, roleOfNVDA(before), true)
+	for _, s := range stateWordsNVDA(loc, e, r, true) {
 		if !slices.Contains(was, s) {
 			out = append(out, s)
 		}
@@ -366,7 +396,7 @@ func changedItemsNVDA(e, before element) []string {
 	// A changed aria-current is reported (ia2Web's IA2AttributeChange); none
 	// at all says nothing.
 	if deref(e.state.Current) != deref(before.state.Current) {
-		out = appendNonEmpty(out, currentNVDA(e.state.Current))
+		out = appendNonEmpty(out, currentNVDA(loc, e.state.Current))
 	}
 	return out
 }
@@ -380,8 +410,8 @@ type nvdaState struct {
 // stateWordsNVDA are e's states as NVDA speaks them, ordered by NVDA's State
 // values, following its processAndLabelStates. change is set when the
 // element changed while focused (NVDA's OutputReason.CHANGE) rather than
-// gained focus.
-func stateWordsNVDA(e element, r nvdaRole, change bool) []string {
+// gained focus. The words are NVDA's state labels, in loc.
+func stateWordsNVDA(loc *nvdalocale.Locale, e element, r nvdaRole, change bool) []string {
 	st := e.state
 	var ss []nvdaState
 	add := func(order int, word string) { ss = append(ss, nvdaState{order, word}) }
@@ -487,7 +517,7 @@ func stateWordsNVDA(e element, r nvdaRole, change bool) []string {
 	slices.SortStableFunc(ss, func(a, b nvdaState) int { return a.order - b.order })
 	out := make([]string, len(ss))
 	for i, s := range ss {
-		out[i] = s.word
+		out[i] = nvdalocale.T(loc, "", s.word)
 	}
 	return out
 }

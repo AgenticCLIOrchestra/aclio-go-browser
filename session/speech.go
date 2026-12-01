@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -65,7 +66,8 @@ func cycleSpeech(a *announcer, st *nvdaState) {
 		}
 	}
 	st.speech = preset.NVDASpeechTalk
-	sayNVDA(a, "Speech mode "+string(next))
+	sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Speech mode {mode}",
+		map[string]string{"mode": nvdalocale.T(localeOf(a), "speechModes", string(next))}))
 	st.speech = next
 }
 

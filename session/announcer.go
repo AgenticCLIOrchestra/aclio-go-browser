@@ -618,7 +618,7 @@ func sayAlertNVDA(a *announcer, src queueSource, al nvdaAlert) {
 	asObject := func(fe *preset.FocusedElement) []string {
 		alone := *fe
 		alone.Context, alone.ActiveDescendant = nil, nil
-		return preset.AnnounceNVDA(&alone, nil)
+		return preset.AnnounceNVDA(localeOf(a), &alone, nil)
 	}
 	obj := liveNodeObject(a, src, al.id)
 	if obj == "" {

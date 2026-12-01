@@ -19,7 +19,7 @@ func enterSleep(a *announcer, st *nvdaState) {
 		return
 	}
 	if a != nil {
-		sayNVDA(a, "Sleep mode on") // said as it falls asleep
+		sayNVDA(a, tr(a, "Sleep mode on")) // said as it falls asleep
 	}
 	st.before = modeOf(st)
 	st.mode = action.NVDAModeSleep
@@ -37,7 +37,7 @@ func leaveSleep(a *announcer, st *nvdaState) {
 	if a == nil {
 		return
 	}
-	sayNVDA(a, "Sleep mode off")
+	sayNVDA(a, tr(a, "Sleep mode off"))
 	if fe := a.last; fe != nil {
 		a.last = nil // a full announcement, as on gaining focus
 		announceFocus(a, fe)

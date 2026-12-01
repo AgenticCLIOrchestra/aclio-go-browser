@@ -19,7 +19,7 @@ func TestNVDAColorName(t *testing.T) {
 		{102, 51, 0}:    "brown",
 		{200, 180, 170}: "red-orange grey",
 	} {
-		if got := NVDAColorName(c); got != want {
+		if got := NVDAColorName(nil, c); got != want {
 			t.Errorf("NVDAColorName(%v) = %q, want %q", c, got, want)
 		}
 	}
@@ -43,7 +43,7 @@ func TestNVDAFormatting(t *testing.T) {
 		{TextFormat{FontFamily: "Arial", FontSizePt: 12, Background: RGB{255, 255, 255}, SpellingError: true, GrammarError: true},
 			"Arial 12 pt black on white"}, // "spelling,grammar": neither, to NVDA
 	} {
-		if got := NVDAFormatting(c.f); got != c.want {
+		if got := NVDAFormatting(nil, c.f); got != c.want {
 			t.Errorf("NVDAFormatting(%+v) = %q, want %q", c.f, got, c.want)
 		}
 	}

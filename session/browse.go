@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -66,6 +67,9 @@ type nvdaState struct {
 	// symbolLevelSet; "some" before.
 	symbolLevel    symbolLevel
 	symbolLevelSet bool
+	// locale is the language NVDA speaks in, nil for its own English
+	// (SetNVDALocale).
+	locale *nvdalocale.Locale
 	// layout is NVDA's keyboard layout ("" means desktop, see laptop.go).
 	layout preset.NVDAKeyboardLayout
 	// sel is browse mode's text selection, nil when nothing is selected;
@@ -132,7 +136,7 @@ func enterPassThrough(a *announcer, st *nvdaState) {
 	}
 	st.mode = action.NVDAModeOneKeyPass
 	if a != nil {
-		sayNVDA(a, "Pass next key through")
+		sayNVDA(a, tr(a, "Pass next key through"))
 	}
 }
 
@@ -197,13 +201,13 @@ func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcemen
 // its active descendant).
 func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	rememberFocusSpeech(a, fe)
-	appendUtterances(a, preset.NVDAUtterances(fe, a.last), preset.AnnounceAll(fe, a.last, a.lang)...)
+	appendUtterances(a, preset.NVDAUtterances(fe, a.last), preset.AnnounceAll(fe, a.last, a.lang, localeOf(a))...)
 }
 
 // rememberFocusSpeech keeps the last of NVDA's utterances for fe (focused or
 // changed after a.last) as its last speech (see appendUtterances).
 func rememberFocusSpeech(a *announcer, fe *preset.FocusedElement) {
-	if u := preset.NVDAUtteranceList(fe, a.last); len(u) > 0 && a.nvda != nil && modeOf(a.nvda) != action.NVDAModeSleep {
+	if u := preset.NVDAUtteranceList(localeOf(a), fe, a.last); len(u) > 0 && a.nvda != nil && modeOf(a.nvda) != action.NVDAModeSleep {
 		a.nvda.lastSpeech = u[len(u)-1]
 	}
 }
@@ -212,7 +216,7 @@ func rememberFocusSpeech(a *announcer, fe *preset.FocusedElement) {
 // utterances.
 func sayFocusNVDA(a *announcer, fe *preset.FocusedElement) {
 	var said []preset.Announcement
-	for _, t := range preset.AnnounceNVDA(fe, a.last) {
+	for _, t := range preset.AnnounceNVDA(localeOf(a), fe, a.last) {
 		said = append(said, preset.Announcement{Text: t, NVDA: true})
 	}
 	if len(said) > 0 {
@@ -253,7 +257,7 @@ func appendUtterances(a *announcer, n int, items ...preset.Announcement) []prese
 		}
 		kept = append(kept, it)
 	}
-	kept = speakSymbols(kept, symbolLevelOf(a.nvda))
+	kept = speakSymbols(localeOf(a), kept, symbolLevelOf(a.nvda))
 	if a.nvda != nil {
 		kept = speechFilter(a.nvda, kept, n)
 	}
@@ -523,33 +527,47 @@ func nodesOf(buf *vbuf, ids []int) []int {
 	return out
 }
 
-// transition is what NVDA says as the cursor moves from inside the
+// tr is NVDA's message id (one with no context) in the language a's NVDA
+// speaks.
+func tr(a *announcer, id string) string {
+	return nvdalocale.T(localeOf(a), "", id)
+}
+
+// localeOf is the language a's NVDA speaks in, nil for its own English.
+func localeOf(a *announcer) *nvdalocale.Locale {
+	if a == nil || a.nvda == nil {
+		return nil
+	}
+	return a.nvda.locale
+}
+
+// transition is what NVDA says (in loc) as the cursor moves from inside the
 // containers from to inside the containers to: "out of …" for each one left,
 // innermost first, then each one entered.
-func transition(buf *vbuf, from, to []int, reason preset.BrowseReason) []string {
+func transition(loc *nvdalocale.Locale, buf *vbuf, from, to []int, reason preset.BrowseReason) []string {
 	k := 0
 	for k < len(from) && k < len(to) && from[k] == to[k] {
 		k++
 	}
 	var out []string
 	for i := len(from) - 1; i >= k; i-- {
-		out = append(out, preset.NVDABrowseExit(buf.nodes[from[i]].field)...)
+		out = append(out, preset.NVDABrowseExit(loc, buf.nodes[from[i]].field)...)
 	}
 	for _, n := range to[k:] {
-		out = append(out, preset.NVDABrowseEnter(buf.nodes[n].field, reason)...)
+		out = append(out, preset.NVDABrowseEnter(loc, buf.nodes[n].field, reason)...)
 	}
 	return out
 }
 
-// speakSegs is what NVDA says reading segs from inside the containers from,
-// and the containers it ends up in.
-func speakSegs(buf *vbuf, segs []vbufSeg, from []int, reason preset.BrowseReason) ([]string, []int) {
+// speakSegs is what NVDA says (in loc) reading segs from inside the
+// containers from, and the containers it ends up in.
+func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, reason preset.BrowseReason) ([]string, []int) {
 	stack := from
 	var out []string
 	prevText := ""
 	for _, s := range segs {
 		to := buf.stackOf(s.node)
-		out = append(out, transition(buf, stack, to, reason)...)
+		out = append(out, transition(loc, buf, stack, to, reason)...)
 		stack = to
 		switch {
 		case s.field:
@@ -557,10 +575,10 @@ func speakSegs(buf *vbuf, segs []vbufSeg, from []int, reason preset.BrowseReason
 			if f.Name != "" && f.Name == prevText {
 				f.Name = "" // its label was just read (approximates NVDA not repeating a label)
 			}
-			out = append(out, preset.NVDABrowseEnter(f, reason)...)
+			out = append(out, preset.NVDABrowseEnter(loc, f, reason)...)
 			prevText = ""
 		case buf.nodes[s.node].internal == "ListMarker":
-			out = append(out, symbolName(s.text))
+			out = append(out, symbolName(loc, s.text))
 			prevText = ""
 		case s.text != "":
 			out = append(out, s.text)
@@ -574,7 +592,7 @@ func speakSegs(buf *vbuf, segs []vbufSeg, from []int, reason preset.BrowseReason
 // say all do.
 func speakLine(a *announcer, buf *vbuf, l int) {
 	st := a.nvda
-	items, stack := speakSegs(buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret)
+	items, stack := speakSegs(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret)
 	sayNVDA(a, items...)
 	st.stack = backendIDs(buf, stack)
 	setCursor(st, buf, l, 0)
@@ -591,14 +609,14 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 	var items []string
 	switch cat := buf.nodes[n].cat; {
 	case cat == preset.BrowseSingleLine || (cat == preset.BrowseMarker && len(buf.nodes[n].children) == 0):
-		items = append(transition(buf, from, to, preset.BrowseQuickNav), preset.NVDABrowseEnter(buf.nodes[n].field, preset.BrowseQuickNav)...)
+		items = append(transition(localeOf(a), buf, from, to, preset.BrowseQuickNav), preset.NVDABrowseEnter(localeOf(a), buf.nodes[n].field, preset.BrowseQuickNav)...)
 	default:
 		if cat == preset.BrowseContainer || cat == preset.BrowseMarker {
 			to = append(to, n)
 		}
-		items = transition(buf, from, to, preset.BrowseQuickNav)
+		items = transition(localeOf(a), buf, from, to, preset.BrowseQuickNav)
 		var rest []string
-		rest, to = speakSegs(buf, segsIn(buf, l, n), to, preset.BrowseQuickNav)
+		rest, to = speakSegs(localeOf(a), buf, segsIn(buf, l, n), to, preset.BrowseQuickNav)
 		items = append(items, rest...)
 	}
 	sayNVDA(a, items...)
@@ -751,22 +769,22 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 				}
 			}
 			st.symbolLevel, st.symbolLevelSet = level, true
-			sayNVDA(a, "Symbol level "+name)
+			sayNVDA(a, nvdalocale.TF(localeOf(a), "", "Symbol level %s", nvdalocale.T(localeOf(a), "symbolLevel", name)))
 			return handled("NVDA changed which symbols it speaks.")
 		case "2":
 			st.typedChars = (st.typedChars + 1) % len(echoLabels)
-			sayNVDA(a, "Speak typed characters "+echoLabels[st.typedChars])
+			sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Speak typed characters {mode}", map[string]string{"mode": tr(a, echoLabels[st.typedChars])}))
 			return handled("NVDA changed whether it speaks typed characters.")
 		case "3":
 			st.typedWords = (st.typedWords + 1) % len(echoLabels)
-			sayNVDA(a, "Speak typed words "+echoLabels[st.typedWords])
+			sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Speak typed words {mode}", map[string]string{"mode": tr(a, echoLabels[st.typedWords])}))
 			return handled("NVDA changed whether it speaks typed words.")
 		case "4":
 			st.speakCommandKeys = !st.speakCommandKeys
 			if st.speakCommandKeys {
-				sayNVDA(a, "speak command keys on")
+				sayNVDA(a, tr(a, "speak command keys on"))
 			} else {
-				sayNVDA(a, "speak command keys off")
+				sayNVDA(a, tr(a, "speak command keys off"))
 			}
 			return handled("NVDA changed whether it speaks command keys.")
 		}
@@ -821,7 +839,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// its pieces joined by two spaces (speech's CHUNK_SEPARATOR).
 	if k.nvda && k.ctrl && !k.shift && !k.alt && !k.meta && strings.EqualFold(k.base, "x") {
 		if st.lastSpeech == nil {
-			sayNVDA(a, "Nothing to copy")
+			sayNVDA(a, tr(a, "Nothing to copy"))
 		} else if err := copyText(a, strings.Join(st.lastSpeech, "  ")); err != nil {
 			return true, nil, err
 		}
@@ -871,7 +889,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}()
 	if len(buf.lines) == 0 {
 		if k.nvda || k.isChar() || browseKeys[k.base] {
-			sayNVDA(a, "blank")
+			sayNVDA(a, tr(a, "blank"))
 			return handled(nvdaHandled)
 		}
 		return false, nil, nil
@@ -947,7 +965,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		if k.base == "End" && len(text) > 0 {
 			st.offset = len(text) - 1
 		}
-		sayNVDA(a, charName(text, st.offset))
+		sayNVDA(a, charName(localeOf(a), text, st.offset))
 	case k.base == "Enter" || k.base == "Space":
 		if err := activate(a, buf); err != nil {
 			return true, nil, err
@@ -1105,7 +1123,7 @@ func moveChar(a *announcer, buf *vbuf, forward bool) {
 		setCursor(st, buf, st.line-1, 0)
 		st.offset = max(0, utf8.RuneCountInString(lineText(buf.lines[st.line]))-1)
 	}
-	sayNVDA(a, charName([]rune(lineText(buf.lines[st.line])), st.offset))
+	sayNVDA(a, charName(localeOf(a), []rune(lineText(buf.lines[st.line])), st.offset))
 }
 
 // moveWord moves the cursor to the next or previous word and says it.
@@ -1158,15 +1176,15 @@ func wordAt(text []rune, off int) string {
 	return string(text[off:end])
 }
 
-// charName is the character at off as NVDA says it.
-func charName(text []rune, off int) string {
+// charName is the character at off as NVDA says it, in loc.
+func charName(loc *nvdalocale.Locale, text []rune, off int) string {
 	if off < 0 || off >= len(text) {
-		return "blank"
+		return nvdalocale.T(loc, "", "blank")
 	}
 	if unicode.IsSpace(text[off]) {
-		return "space"
+		return spellName(loc, " ")
 	}
-	return spellName(string(text[off]))
+	return spellName(loc, string(text[off]))
 }
 
 // quickNavKey is one quick navigation command: what it looks for, and the
@@ -1188,30 +1206,30 @@ func headingLevel(k string) int {
 // quickNavError is what NVDA says when there's no next (or previous)
 // element for quick navigation key k: "no next heading", or, for a heading
 // level, "No next heading at level 2" (browseMode.py's nextError /
-// prevError).
-func quickNavError(k string, forward bool) string {
+// prevError), in loc: each its own message in NVDA's catalogue.
+func quickNavError(loc *nvdalocale.Locale, k string, forward bool) string {
 	dir := "next"
 	if !forward {
 		dir = "previous"
 	}
 	if l := headingLevel(k); l > 0 {
-		return "No " + dir + " heading at level " + strconv.Itoa(l)
+		return nvdalocale.TNamed(loc, "", "No "+dir+" heading at level {i}", map[string]string{"i": strconv.Itoa(l)})
 	}
-	return "no " + dir + " " + quickNavKeys[k].what
+	return nvdalocale.T(loc, "", "no "+dir+" "+quickNavKeys[k].what)
 }
 
 // quickNavDoc is quick navigation key k's command description, as input
 // help says it: "moves to the next heading", or "Moves to the next heading
-// at level 2" (browseMode.py's nextDoc / prevDoc).
-func quickNavDoc(k string, forward bool) string {
+// at level 2" (browseMode.py's nextDoc / prevDoc), in loc.
+func quickNavDoc(loc *nvdalocale.Locale, k string, forward bool) string {
 	dir := "next"
 	if !forward {
 		dir = "previous"
 	}
 	if l := headingLevel(k); l > 0 {
-		return "Moves to the " + dir + " heading at level " + strconv.Itoa(l)
+		return nvdalocale.TNamed(loc, "", "Moves to the "+dir+" heading at level {i}", map[string]string{"i": strconv.Itoa(l)})
 	}
-	return "moves to the " + dir + " " + quickNavKeys[k].what
+	return nvdalocale.T(loc, "", "moves to the "+dir+" "+quickNavKeys[k].what)
 }
 
 func roleIn(roles ...string) func(preset.BrowseField) bool {
@@ -1298,7 +1316,7 @@ func quickNav(a *announcer, buf *vbuf, name string, forward bool) {
 		}
 	}
 	if found < 0 {
-		sayNVDA(a, quickNavError(name, forward))
+		sayNVDA(a, quickNavError(localeOf(a), name, forward))
 		return
 	}
 	speakNode(a, buf, found)

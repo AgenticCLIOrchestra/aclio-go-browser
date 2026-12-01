@@ -21,6 +21,7 @@ import (
 	"slices"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
 
 // Preset is an agent persona. A preset shapes what the agent is offered (its
@@ -57,6 +58,12 @@ type Preset struct {
 	// preset that perceives the focused element: NVDAKeyboardDesktop (the
 	// zero value) or NVDAKeyboardLaptop, as NVDA's keyboardLayout setting.
 	NVDAKeyboardLayout NVDAKeyboardLayout
+	// NVDALocale is the language the simulated NVDA speaks in, for a preset
+	// that perceives the focused element, as NVDA's language setting: its
+	// wording, symbol names and character descriptions from NVDA's own
+	// files for it (see nvdalocale.Load). nil is NVDA's own English. It is
+	// separate from Language, which words VoiceOver.
+	NVDALocale *nvdalocale.Locale
 }
 
 // NVDAKeyboardLayout is which of NVDA's keyboard layouts its keys follow:

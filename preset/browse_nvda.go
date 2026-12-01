@@ -1,9 +1,10 @@
 package preset
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
 
 // NVDA's browse mode wording, from its source (speech.getControlFieldSpeech
@@ -108,17 +109,17 @@ func NVDABrowseCategory(f BrowseField) BrowseCategory {
 }
 
 // NVDABrowseEnter is what NVDA says when the reading cursor enters f in
-// browse mode, for reason. A single-line field is read whole, its content
-// included; a container or marker says what it is; a layout field says
-// nothing.
-func NVDABrowseEnter(f BrowseField, reason BrowseReason) []string {
+// browse mode, for reason, in locale loc (nil for NVDA's own English). A
+// single-line field is read whole, its content included; a container or
+// marker says what it is; a layout field says nothing.
+func NVDABrowseEnter(loc *nvdalocale.Locale, f BrowseField, reason BrowseReason) []string {
 	e := browseElement(f)
 	r := roleOfNVDA(e)
-	role := roleWordNVDA(e, r)
-	states := stateWordsNVDA(e, r, false)
+	role := roleWordNVDA(loc, e, r)
+	states := stateWordsNVDA(loc, e, r, false)
 	level := ""
 	if f.Level != nil && r.kind == "HEADING" {
-		level = "level " + strconv.Itoa(*f.Level)
+		level = levelNVDA(loc, *f.Level)
 	}
 	switch NVDABrowseCategory(f) {
 	case BrowseSingleLine:
@@ -138,8 +139,8 @@ func NVDABrowseEnter(f BrowseField, reason BrowseReason) []string {
 			out = appendNonEmpty(out, role)
 			out = append(out, states...)
 		}
-		out = appendNonEmpty(out, currentNVDA(f.Current))
-		out = append(out, detailsNVDA(f.Details)...)
+		out = appendNonEmpty(out, currentNVDA(loc, f.Current))
+		out = append(out, detailsNVDA(loc, f.Details)...)
 		value := f.Value
 		if value == f.Name || value == f.Content || slices.Contains(nvdaSilentValueRoles, r.kind) {
 			value = ""
@@ -163,12 +164,19 @@ func NVDABrowseEnter(f BrowseField, reason BrowseReason) []string {
 		out = append(out, states...)
 		switch {
 		case r.kind == "TABLE" && f.Rows > 0 && f.Columns > 0:
-			out = append(out, fmt.Sprintf("with %s and %s", plural(f.Rows, "row"), plural(f.Columns, "column")))
+			// speech's table info: "with {rowCountTranslation} and
+			// {colCountTranslation}", each its own plural.
+			rows := nvdalocale.TNNamed(loc, "", "{rowCount} row", "{rowCount} rows", f.Rows,
+				map[string]string{"rowCount": strconv.Itoa(f.Rows)})
+			cols := nvdalocale.TNNamed(loc, "", "{columnCount} column", "{columnCount} columns", f.Columns,
+				map[string]string{"columnCount": strconv.Itoa(f.Columns)})
+			out = append(out, nvdalocale.TNamed(loc, "", "with {rowCountTranslation} and {colCountTranslation}",
+				map[string]string{"rowCountTranslation": rows, "colCountTranslation": cols}))
 		case r.kind == "LIST" && f.Items > 0:
-			out = append(out, "with "+plural(f.Items, "item"))
+			out = append(out, nvdalocale.TN(loc, "", "with %s item", "with %s items", f.Items, strconv.Itoa(f.Items)))
 		}
-		out = appendNonEmpty(out, currentNVDA(f.Current))
-		out = append(out, detailsNVDA(f.Details)...)
+		out = appendNonEmpty(out, currentNVDA(loc, f.Current))
+		out = append(out, detailsNVDA(loc, f.Details)...)
 		return appendNonEmpty(out, f.Description, level)
 	case BrowseMarker:
 		out := appendNonEmpty(nil, f.Name, role)
@@ -179,18 +187,18 @@ func NVDABrowseEnter(f BrowseField, reason BrowseReason) []string {
 
 // NVDABrowseExit is what NVDA says when the reading cursor leaves f in browse
 // mode: "out of list", "out of table", …, for a container that isn't a
-// landmark, and nothing otherwise.
-func NVDABrowseExit(f BrowseField) []string {
+// landmark, and nothing otherwise, in loc.
+func NVDABrowseExit(loc *nvdalocale.Locale, f BrowseField) []string {
 	e := browseElement(f)
 	r := roleOfNVDA(e)
 	if NVDABrowseCategory(f) != BrowseContainer || r.kind == "LANDMARK" {
 		return nil
 	}
-	role := roleWordNVDA(e, r)
+	role := roleWordNVDA(loc, e, r)
 	if role == "" {
 		return nil
 	}
-	return []string{"out of " + role}
+	return []string{nvdalocale.TF(loc, "", "out of %s", role)}
 }
 
 // NVDAShouldPassThrough reports whether NVDA switches from browse mode to
@@ -250,11 +258,4 @@ func shouldPassThroughNVDA(fe *FocusedElement, focus bool) bool {
 		}
 	}
 	return false
-}
-
-func plural(n int, word string) string {
-	if n == 1 {
-		return "1 " + word
-	}
-	return strconv.Itoa(n) + " " + word + "s"
 }

@@ -4,6 +4,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
 
 // TextFormat is the formatting of the text at a position, as Chromium gives
@@ -36,42 +38,45 @@ type RGB struct{ R, G, B uint8 }
 // size, "{color} on {background}", "marked", bold, italic, strikethrough,
 // underlined, superscript / subscript, alignment, "spelling error" /
 // "grammar error". Attributes that are off aren't spoken, as nothing is
-// compared against.
-func NVDAFormatting(f TextFormat) string {
+// compared against. Its words are NVDA's, in loc (nil for NVDA's own
+// English).
+func NVDAFormatting(loc *nvdalocale.Locale, f TextFormat) string {
 	var out []string
+	t := func(word string) string { return nvdalocale.T(loc, "", word) }
 	out = appendNonEmpty(out, f.FontFamily)
 	if f.FontSizePt > 0 {
-		out = append(out, strconv.FormatFloat(float64(float32(f.FontSizePt)), 'g', -1, 32)+" pt")
+		out = append(out, nvdalocale.TF(loc, "font size", "%s pt", strconv.FormatFloat(float64(float32(f.FontSizePt)), 'g', -1, 32)))
 	}
-	out = append(out, NVDAColorName(f.Color)+" on "+NVDAColorName(f.Background))
+	out = append(out, nvdalocale.TNamed(loc, "", "{color} on {backgroundColor}",
+		map[string]string{"color": NVDAColorName(loc, f.Color), "backgroundColor": NVDAColorName(loc, f.Background)}))
 	if f.Marked {
-		out = append(out, "marked")
+		out = append(out, t("marked"))
 	}
 	for _, a := range []struct {
 		on   bool
 		word string
 	}{{f.Bold, "bold"}, {f.Italic, "italic"}, {f.Strike, "strikethrough"}, {f.Underline, "underlined"}} {
 		if a.on {
-			out = append(out, a.word)
+			out = append(out, t(a.word))
 		}
 	}
 	switch f.Position {
 	case "super":
-		out = append(out, "superscript")
+		out = append(out, t("superscript"))
 	case "sub":
-		out = append(out, "subscript")
+		out = append(out, t("subscript"))
 	}
 	switch f.Align {
 	case "left", "center", "right", "justify":
-		out = append(out, "align "+f.Align)
+		out = append(out, t("align "+f.Align))
 	}
 	// Both at once is Chromium's "invalid:spelling,grammar", which NVDA
 	// reads as neither.
 	if f.SpellingError != f.GrammarError {
 		if f.SpellingError {
-			out = append(out, "spelling error")
+			out = append(out, t("spelling error"))
 		} else {
-			out = append(out, "grammar error")
+			out = append(out, t("grammar error"))
 		}
 	}
 	return strings.Join(out, " ")
@@ -80,11 +85,12 @@ func NVDAFormatting(f TextFormat) string {
 // NVDAColorName is NVDA's name for c (colors.RGB.name, _calcColorName): a
 // shade of grey for an unsaturated color, else the nearest of its hues
 // qualified by brightness and saturation ("dark pale blue", "bright red",
-// "brown").
-func NVDAColorName(c RGB) string {
+// "brown"), in loc: hues and shades in its "color hue" context, the
+// qualified forms in "color variation".
+func NVDAColorName(loc *nvdalocale.Locale, c RGB) string {
 	h, s, v := rgbToHSV(float64(c.R)/255, float64(c.G)/255, float64(c.B)/255)
 	if s*v < 0.02 {
-		return nearest(nvdaShades, v*100, absDist).name
+		return nvdalocale.T(loc, "color hue", nearest(nvdaShades, v*100, absDist).name)
 	}
 	h, s, v = h*360, s*100, v*100
 	hue := nearest(nvdaHues, h, func(a, b float64) float64 { return 180 - math.Abs(math.Abs(a-b)-180) })
@@ -96,9 +102,10 @@ func NVDAColorName(c RGB) string {
 			nv, name = to, brown.name
 		}
 	}
+	name = nvdalocale.T(loc, "color hue", name)
 	for _, l := range labels {
 		if l.key == nv {
-			return strings.ReplaceAll(l.name, "{color}", name)
+			return nvdalocale.TNamed(loc, "color variation", l.name, map[string]string{"color": name})
 		}
 	}
 	return name

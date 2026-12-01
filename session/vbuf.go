@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
 )
@@ -623,8 +624,14 @@ func (w *vbufWalker) markVisited(i int) {
 }
 
 // symbolName is how NVDA says a list marker's symbol: a bullet as "bullet"
-// (its symbol name), anything else (a number) as it is.
-func symbolName(t string) string {
+// (its symbol name, in loc), anything else (a number) as it is.
+func symbolName(loc *nvdalocale.Locale, t string) string {
+	if loc != nil {
+		if name, ok := nvdalocale.SymbolName(loc, t); ok && strings.ContainsAny(t, "•◦▪■") {
+			return name
+		}
+		return t
+	}
 	switch t {
 	case "•":
 		return "bullet"
@@ -637,9 +644,15 @@ func symbolName(t string) string {
 }
 
 // spellName is how NVDA spells a single character (speakSpelling): its
-// symbol name from NVDA's symbols ("comma", "star", "bullet"), the character
-// itself otherwise.
-func spellName(t string) string {
+// symbol name from NVDA's symbols ("comma", "star", "bullet"; loc's, or
+// English's for nil), the character itself otherwise.
+func spellName(loc *nvdalocale.Locale, t string) string {
+	if loc != nil {
+		if name, ok := nvdalocale.SymbolName(loc, t); ok {
+			return name
+		}
+		return t
+	}
 	if name, ok := nvdaSymbols[t]; ok {
 		return name
 	}
