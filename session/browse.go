@@ -62,6 +62,10 @@ type nvdaState struct {
 	typedChars, typedWords int
 	speakCommandKeys       bool
 	typedWord              []rune
+	// symbolLevel is the symbol level NVDA+P set (symbollevel.go), once
+	// symbolLevelSet; "some" before.
+	symbolLevel    symbolLevel
+	symbolLevelSet bool
 	// layout is NVDA's keyboard layout ("" means desktop, see laptop.go).
 	layout preset.NVDAKeyboardLayout
 	// sel is browse mode's text selection, nil when nothing is selected;
@@ -249,11 +253,20 @@ func appendUtterances(a *announcer, n int, items ...preset.Announcement) []prese
 		}
 		kept = append(kept, it)
 	}
+	kept = speakSymbols(kept, symbolLevelOf(a.nvda))
 	if a.nvda != nil {
 		kept = speechFilter(a.nvda, kept, n)
 	}
 	a.said = append(a.said, kept...)
 	return a.said
+}
+
+// symbolLevelOf is NVDA's symbol level: what NVDA+P set, else "some".
+func symbolLevelOf(st *nvdaState) symbolLevel {
+	if st == nil || !st.symbolLevelSet {
+		return symbolSome
+	}
+	return st.symbolLevel
 }
 
 // sayNVDA adds what NVDA alone says, as one utterance.
@@ -723,9 +736,23 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	if unbound {
 		return false, nil, nil // a desktop-only key, unbound in the laptop layout
 	}
-	// Typing echo and command keys (NVDA+2, NVDA+3, NVDA+4).
+	// Typing echo and command keys (NVDA+2, NVDA+3, NVDA+4), and the symbol
+	// level (NVDA+P).
 	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta {
 		switch k.base {
+		case "p", "P":
+			// The next level up from the one set, after "all" "none"
+			// (cycleSpeechSymbolLevel).
+			level, name := symbolNone, "none"
+			for _, l := range symbolLevels {
+				if l.level > symbolLevelOf(st) {
+					level, name = l.level, l.name
+					break
+				}
+			}
+			st.symbolLevel, st.symbolLevelSet = level, true
+			sayNVDA(a, "Symbol level "+name)
+			return handled("NVDA changed which symbols it speaks.")
 		case "2":
 			st.typedChars = (st.typedChars + 1) % len(echoLabels)
 			sayNVDA(a, "Speak typed characters "+echoLabels[st.typedChars])

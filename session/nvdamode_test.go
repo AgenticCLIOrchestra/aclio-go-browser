@@ -114,24 +114,26 @@ func TestInputHelp(t *testing.T) {
 		want []string
 	}{
 		{"h", []string{"h", "moves to the next heading"}},
-		{"Shift+H", []string{"shift+h", "H", "moves to the previous heading"}},
+		// Key names are spoken through NVDA's symbol processing ("some"), so
+		// "insert+t" is said "insert plus t", and "<" "less".
+		{"Shift+H", []string{"shift plus h", "H", "moves to the previous heading"}},
 		{"2", []string{"2", "Moves to the next heading at level 2"}},
 		{"Enter", []string{"enter", "Activates the current object in the document"}},
 		{"ArrowDown", []string{"down arrow"}}, // no description in NVDA's source
-		{"Control+Home", []string{"ctrl+home"}},
+		{"Control+Home", []string{"ctrl plus home"}},
 		{"Tab", []string{"tab"}},
 		{"z", []string{"z"}},
-		{"NVDA+Space", []string{"insert+space", nvdaGlobalCommandDocs["NVDA+space"]}},
-		{"NVDA+F2", []string{"insert+f2", nvdaGlobalCommandDocs["NVDA+f2"]}},
-		{"NVDA+ArrowDown", []string{"insert+down arrow", nvdaGlobalCommandDocs["NVDA+downArrow"]}},
+		{"NVDA+Space", []string{"insert plus space", nvdaGlobalCommandDocs["NVDA+space"]}},
+		{"NVDA+F2", []string{"insert plus f2", nvdaGlobalCommandDocs["NVDA+f2"]}},
+		{"NVDA+ArrowDown", []string{"insert plus down arrow", nvdaGlobalCommandDocs["NVDA+downArrow"]}},
 		// NVDA's commands the simulation doesn't perform are described too.
-		{"NVDA+F7", []string{"insert+f7", "Lists various types of elements in this document"}},
-		{"NVDA+Control+f", []string{"insert+ctrl+f", "find a text string from the current cursor position"}},
-		{"<", []string{"<", "Moves to the start of the container element, such as a list or table"}},
-		{"NVDA+Tab", []string{"insert+tab", "Reports the object with focus. If pressed twice, spells the information. Pressing three times spells it using character descriptions."}},
-		{"Shift+Numpad7", []string{"shift+numpad 7", "Moves the review cursor to the top line of the current navigator object and speaks it"}},
+		{"NVDA+F7", []string{"insert plus f7", "Lists various types of elements in this document"}},
+		{"NVDA+Control+f", []string{"insert plus ctrl plus f", "find a text string from the current cursor position"}},
+		{"<", []string{"less", "Moves to the start of the container element, such as a list or table"}},
+		{"NVDA+Tab", []string{"insert plus tab", "Reports the object with focus. If pressed twice, spells the information. Pressing three times spells it using character descriptions."}},
+		{"Shift+Numpad7", []string{"shift plus numpad 7", "Moves the review cursor to the top line of the current navigator object and speaks it"}},
 		{"NumpadAdd", []string{"numpad plus", "Reads from the review cursor up to the end of the current text, moving the review cursor as it goes"}},
-		{"NVDA+Shift+Z", []string{"insert+shift+z"}}, // the laptop layout's sleep key: nothing in the desktop layout
+		{"NVDA+Shift+Z", []string{"insert plus shift plus z"}}, // the laptop layout's sleep key: nothing in the desktop layout
 	} {
 		b.announcer.said = nil
 		handled, result, err := nvdaKey(b, c.key)
@@ -149,7 +151,7 @@ func TestInputHelp(t *testing.T) {
 	if handled, _, _ := nvdaKey(b, "NVDA+1"); !handled || NVDAMode(b) != action.NVDAModeBrowse {
 		t.Errorf("NVDA+1 again: handled %v, mode %q, want Browse", handled, NVDAMode(b))
 	}
-	if got, want := preset.NVDASaid(b.announcer.said), []string{"insert+1", "input help off"}; !reflect.DeepEqual(got, want) {
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"insert plus 1", "input help off"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("turning it off: NVDA said %q, want %q", got, want)
 	}
 	// From focus mode, a browse mode key has no command to describe.
@@ -165,9 +167,9 @@ func TestInputHelp(t *testing.T) {
 	}{
 		{"h", []string{"h"}},
 		{"Enter", []string{"enter"}},
-		{"NVDA+F3", []string{"insert+f3"}},
+		{"NVDA+F3", []string{"insert plus f3"}},
 		// The elements list works in focus mode too, and global commands do.
-		{"NVDA+F7", []string{"insert+f7", "Lists various types of elements in this document"}},
+		{"NVDA+F7", []string{"insert plus f7", "Lists various types of elements in this document"}},
 		{"Numpad8", []string{"numpad 8", nvdaGlobalCommandDocs["numpad8"]}},
 	} {
 		b.announcer.said = nil

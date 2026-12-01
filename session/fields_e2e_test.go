@@ -49,8 +49,8 @@ func TestE2EFieldProperties(t *testing.T) {
 	for _, c := range []struct{ nvda, vo []string }{
 		{[]string{"main landmark", "Skip", "link"}, []string{"main", "Skip", "link"}},
 		{[]string{"Other", "link", "visited"}, []string{"Other", "link"}},
-		{[]string{"Home", "link", "visited", "current page"}, []string{"Home", "link"}}, // the page itself is visited
-		{[]string{"Email", "edit", "name@example.com"}, []string{"Email", "edit text"}},
+		{[]string{"Home", "link", "visited", "current page"}, []string{"Home", "link"}},        // the page itself is visited
+		{[]string{"Email", "edit", "name at example dot com"}, []string{"Email", "edit text"}}, // NVDA's symbol level, "some"
 		{[]string{"Password", "edit", "protected"}, []string{"Password", "edit text"}},
 		{[]string{"Notes", "edit", "multi line"}, []string{"Notes", "edit text"}},
 		{[]string{"Code", "edit", "12", "invalid entry", "Code must be 6 digits"}, []string{"Code", "12", "invalid data", "edit text"}},
@@ -93,7 +93,7 @@ func TestE2EFieldProperties(t *testing.T) {
 		// A link's states come before its role in browse mode; a link to the
 		// page itself is same page too, fragment or not.
 		{"Control+Home", []string{"same page", "link", "Skip", "visited", "link", "Other", "visited", "same page", "link", "current page", "Home"}},
-		{"ArrowDown", []string{"Email", "edit", "name@example.com", "Password", "edit", "protected", "Notes"}},
+		{"ArrowDown", []string{"Email", "edit", "name at example dot com", "Password", "edit", "protected", "Notes"}},
 		{"ArrowDown", []string{"Notes", "edit", "multi line"}},
 		{"ArrowDown", []string{"Code", "edit", "invalid entry", "12", "Code must be 6 digits", "Code must be 6 digits", "button", "has comment", "Save"}},
 	} {

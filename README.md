@@ -404,6 +404,22 @@ separate screen reader, goes on talking, and NVDA's browse / focus mode sounds p
 all of them; it must include `talk`), and `Run` passes it to the session (`session.SetNVDASpeechModes`). `Blind()`
 cycles between `talk` and `on-demand` only: `off` and `beeps` leave a blind user nothing to hear.
 
+**NVDA's symbol level.** Everything NVDA says goes through its symbol processing, as NVDA's own
+(`characterProcessing`, over its English `symbols.dic`) does, at its symbol level: `some` by default. NVDA+P cycles the
+level, in every mode, as its `script_cycleSpeechSymbolLevel` does: `most`, `all`, `none`, then `some` again ("Symbol
+level most").
+- **At or below the level:** a symbol is spoken by its name. At `some`, "Q&A #1" is "Q and A number 1",
+  "name@example.com" is "name at example dot com" and "50%" is "50 percent", and in input help "insert+t" is "insert
+  plus t".
+- **Above the level:** a symbol is dropped, unless NVDA keeps it in the text, as for the synthesiser to pause on. A full
+  stop ending a sentence, the colon ending a phrase, commas, brackets, dashes and a word's apostrophe are kept. So
+  "Close (Esc)", "Saved." and "don't" are unchanged at `some`, and quotes are dropped.
+- **NVDA's special cases** apply too: a decimal point, a negative number's minus ("minus 2" at every level) and runs of
+  four or more of a symbol ("4 star").
+
+An item whose text this changes is NVDA's alone, beside VoiceOver's, which keeps the page's text. NVDA's CLDR symbol
+names (emoji) aren't modelled.
+
 **Browse mode.** In `Browse`, NVDA reads the page as NVDA users do, following NVDA's own source (`browseMode`,
 `cursorManager`, the speech and presentation rules) with its defaults:
 

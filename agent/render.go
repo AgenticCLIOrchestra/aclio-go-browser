@@ -308,7 +308,9 @@ speaks only when you ask NVDA to report something (say all, the report
 commands, the review cursor's current line, word or character, input help),
 "beeps" beeps instead
 of speaking (shown as "(beep)"), "off" says nothing. It affects only NVDA, not
-VoiceOver, and every turn it isn't "talk" you are reminded.`, strings.Join(modes, ", "))
+VoiceOver, and every turn it isn't "talk" you are reminded. NVDA+P cycles how
+many symbols NVDA speaks by name, its symbol level ("some", the default, then
+"most", "all", "none"; NVDA says "Symbol level most").`, strings.Join(modes, ", "))
 }
 
 // artifactsGuide explains the artifact actions p allows, or is empty when it

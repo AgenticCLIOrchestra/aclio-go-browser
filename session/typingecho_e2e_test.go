@@ -49,13 +49,13 @@ func TestE2ETypingEchoSettings(t *testing.T) {
 
 	// Speak command keys: a command key's name first, a character not.
 	expect("NVDA+4", []string{"speak command keys on"}, press("NVDA+4"))
-	expect("NVDA+t", []string{"insert+t", "Edit - Google Chrome"}, press("NVDA+t"))
+	expect("NVDA+t", []string{"insert plus t", "Edit - Google Chrome"}, press("NVDA+t"))
 	if err := b.active.Focus("#t"); err != nil {
 		t.Fatal(err)
 	}
 	browseStep(t, b)
 	expect("typed", []string{"z"}, typeText("#t", "z"))
 	expect("Home", []string{"home", "h"}, press("Home")) // the field starts "hi you…"
-	expect("NVDA+4 off", []string{"insert+4", "speak command keys off"}, press("NVDA+4"))
+	expect("NVDA+4 off", []string{"insert plus 4", "speak command keys off"}, press("NVDA+4"))
 	expect("Home again", []string{"h"}, press("Home"))
 }
