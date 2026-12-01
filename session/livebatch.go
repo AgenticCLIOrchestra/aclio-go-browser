@@ -1,0 +1,70 @@
+package session
+
+import (
+	"encoding/json"
+	"fmt"
+)
+
+// liveBatch is one MutationObserver delivery as the page records it
+// (announcerJS's batchOf), with no screen reader's rules in it: the
+// MutationRecords kept (those inside a live region, those that insert or
+// reveal an alert, and those that end an aria-busy) and the nodes the rules
+// read, as they are when the delivery runs.
+type liveBatch struct {
+	Records []liveRecord     `json:"records"`
+	Nodes   map[int]liveNode `json:"nodes"` // by id, the same for a node while its document lives
+	// Focus is the focused element's id, 0 for none (the body or nothing).
+	Focus int `json:"focus"`
+	// Truncated says nodes were left out, past the page's limit for a batch.
+	Truncated bool `json:"truncated"`
+}
+
+// liveRecord is one MutationRecord, its nodes by id (0 for none).
+type liveRecord struct {
+	Type    string `json:"type"` // "childList", "characterData" or "attributes"
+	Target  int    `json:"target"`
+	Added   []int  `json:"added"`   // childList
+	Removed []int  `json:"removed"` // childList
+	Prev    int    `json:"prev"`    // childList: the previous sibling of the nodes added or removed
+	Next    int    `json:"next"`    // childList: the next sibling
+	Attr    string `json:"attr"`    // attributes: the attribute's name
+	// Old is the attribute's value or the text node's data before the
+	// change, nil for an attribute that wasn't there.
+	Old *string `json:"old"`
+}
+
+// liveNode is a node as a batch records it.
+type liveNode struct {
+	Type      int  `json:"t"`         // the DOM nodeType: 1 element, 3 text, 8 comment, …
+	Parent    int  `json:"parent"`    // its parent element's id, 0 for none (detached, or the document's)
+	Connected bool `json:"connected"` // in the document
+	// Partial marks a node recorded for its own facts alone, an ancestor say:
+	// its children aren't listed.
+	Partial  bool   `json:"partial"`
+	Children []int  `json:"children"` // its child nodes, in order, unless Partial
+	Data     string `json:"data"`     // a text node's text
+
+	// An element's.
+	Tag string `json:"tag"` // upper case, as tagName
+	// Attrs are the attributes the rules read (announcerJS's BATCH_ATTRS)
+	// that it has, by name.
+	Attrs     map[string]string `json:"attrs"`
+	Editable  bool              `json:"editable"`  // isContentEditable
+	Focusable bool              `json:"focusable"` // natively or by tabindex, and not disabled
+	// While connected: its computed display and visibility, whether it is
+	// rendered (checkVisibility, visibility included), and whether it is a
+	// modal dialog (:modal).
+	Display    string `json:"display"`
+	Visibility string `json:"visibility"`
+	Visible    bool   `json:"visible"`
+	Modal      bool   `json:"modal"`
+}
+
+// decodeLiveBatch decodes a batch from the JSON the page queued.
+func decodeLiveBatch(s string) (liveBatch, error) {
+	var b liveBatch
+	if err := json.Unmarshal([]byte(s), &b); err != nil {
+		return liveBatch{}, fmt.Errorf("live batch: %w", err)
+	}
+	return b, nil
+}
