@@ -42,14 +42,12 @@ type announcer struct {
 const announcerSignal = "__aclioAnnouncerSignal"
 
 // announcerJS installs the page side. Its queue holds, in the order they
-// happen, {kind: "focus", el} entries, {kind: "alert", el, parts} entries
-// (an alert NVDA reports), {kind: "batch", json} entries (a delivery's DOM
-// changes as data, liveBatch, with what VoiceOver says for them) and
-// {kind: "clip", text} entries (text the page put on the clipboard, for
-// NVDA+C); next() hands over a focus entry's element (the document when
-// focus was lost), an alert as 'a' and its parts' kinds (the elements then
-// from alertPart), a batch's JSON behind 'd' and a clipboard entry's text
-// behind 'c'.
+// happen, {kind: "focus", el} entries, {kind: "batch", json} entries (a
+// delivery's DOM changes as data, liveBatch, with what VoiceOver says for
+// them) and {kind: "clip", text} entries (text the page put on the
+// clipboard, for NVDA+C); next() hands over a focus entry's element (the
+// document when focus was lost), a batch's JSON behind 'd' and a clipboard
+// entry's text behind 'c'; node(id) the node a batch calls id.
 //
 // Focus: it queues the focused element on every focusin, on input / change
 // events of the focused element, and on changes to the attributes of the
@@ -70,8 +68,7 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // dialog is silent, since Chromium on macOS prunes everything outside it. A
 // removed node can't be styled, so stylesheet-hidden text removed from a
 // region that lists removals is spoken. Go works out NVDA's from the batch
-// (livenvda.go); the alerts NVDA reports as objects are still found here
-// (nvdaAlerts).
+// (livenvda.go), and the alerts NVDA reports as objects (livealert.go).
 //
 // It runs in every new document (an init script) and in the active tab's
 // current one.
@@ -254,11 +251,10 @@ const announcerJS = `(() => {
     if (c >= 0xd800 && c <= 0xdbff) end--; // don't split a surrogate pair
     return s.slice(0, end) + '…';
   };
-  // What one MutationObserver delivery makes VoiceOver say (vo, by the rules
-  // above) and the alerts NVDA reports as objects (alerts, nvdaAlerts).
-  // flush queues them: the alerts, then the delivery's batch with
-  // VoiceOver's entries in it, from which Go works out NVDA's (livenvda.go).
-  let vo = [], alerts = [];
+  // What one MutationObserver delivery makes VoiceOver say, by the rules
+  // above. flush queues it in the delivery's batch, from which Go works out
+  // NVDA's (livenvda.go, livealert.go).
+  let vo = [];
   // say speaks, for VoiceOver, a change to the live region whose root is
   // root; nothing outside the active aria-modal dialog.
   const say = (root, politeness, raw) => {
@@ -277,58 +273,18 @@ const announcerJS = `(() => {
       if (r && r.root === el && r.politeness !== 'off' && !hidden(el) && !busy(el)) say(el, r.politeness, textOf(el));
     }
   };
-  // flush queues the delivery's alerts, then its batch (batchOf's, null when
-  // it kept nothing) with VoiceOver's entries in it.
+  // flush queues the delivery's batch (batchOf's, null when it kept
+  // nothing) with VoiceOver's entries in it.
   const flush = (batch) => {
-    for (const a of alerts) push(a);
     if (batch || vo.length) {
       const b = batch || { records: [], nodes: {}, added: [], focus: 0, truncated: false };
       b.vo = vo;
       push({ kind: 'batch', json: JSON.stringify(b) });
     }
-    vo = []; alerts = [];
+    vo = [];
   };
-  const nameOf = (el) => [el.getAttribute('aria-label') || (el.tagName === 'IMG' && el.getAttribute('alt')) || el.getAttribute('title') || '',
-    el.getAttribute('aria-description') || ''].filter((s) => s.trim()).join(' ');
-  // nvdaAlerts are NVDA's event_alert for the alerts inserted or revealed
-  // with each of ns (Chromium's ALERT event, EVENT_SYSTEM_ALERT): an alert
-  // with content, unless focus is in it. Go words it as NVDA does: the
-  // alert as an object, then those of its descendants it reads (see
-  // alertParts).
-  const nvdaAlerts = (ns) => {
-    const seen = new Set();
-    for (const n of ns) {
-      for (const el of alertsIn(n)) {
-        if (seen.has(el) || hidden(el) || el.contains(document.activeElement)) continue;
-        seen.add(el);
-        if (!el.children.length && !norm(el.textContent) && !nameOf(el)) continue;
-        alerts.push({ kind: 'alert', el, text: norm(textOf(el)), parts: alertParts(el) });
-      }
-    }
-  };
-  // alertParts are the descendants of an alert NVDA reads after it, each
-  // with its kind: 'f' focusable, 's' a heading, list or list item, 't' the
-  // static text of a paragraph (a string). Go keeps the focusable ones
-  // alone when the alert has a description (its text).
+  // FOCUSABLE matches the elements focusable natively or by tabindex.
   const FOCUSABLE = 'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]:not([contenteditable="false" i])';
-  const alertParts = (alert) => {
-    const out = [];
-    const walk = (el) => {
-      for (const c of el.children) {
-        if (SKIP.has(c.tagName) || hidden(c)) continue;
-        const role = roleOf(c);
-        if (c.matches(FOCUSABLE) && !c.matches(':disabled')) out.push(['f', c]);
-        else if (/^H[1-6]$/.test(c.tagName) || c.tagName === 'UL' || c.tagName === 'OL' || c.tagName === 'LI'
-          || role === 'heading' || role === 'list' || role === 'listitem') out.push(['s', c]);
-        else if (c.tagName === 'P' || role === 'paragraph') {
-          for (const t of c.childNodes) if (t.nodeType === 3 && norm(t.data)) out.push(['t', norm(t.data)]);
-        }
-        walk(c);
-      }
-    };
-    walk(alert);
-    return out;
-  };
   // The batch: one delivery's changes as data, with no screen reader's rules
   // in it, for Go (liveBatch). Kept are the records inside a live region
   // (an element with aria-live or a live role, "off" included), those that
@@ -348,18 +304,32 @@ const announcerJS = `(() => {
   const BATCH_ATTRS = ['role', 'aria-live', 'aria-atomic', 'aria-relevant', 'aria-busy', 'aria-hidden', 'hidden',
     'aria-label', 'aria-description', 'aria-modal', 'alt', 'title'];
   const BATCH_NODES = 50000; // nodes recorded in one batch, at most
-  const ids = new WeakMap();
+  // Node ids, both ways: nodeOf gives Go the node behind an id while it
+  // lives, to read from the accessibility tree.
+  const ids = new WeakMap(), byID = new Map();
+  const forget = new FinalizationRegistry((id) => byID.delete(id));
   let lastID = 0;
   const idOf = (n) => {
     if (!n) return 0;
     let id = ids.get(n);
-    if (!id) { id = ++lastID; ids.set(n, id); }
+    if (!id) {
+      id = ++lastID;
+      ids.set(n, id);
+      byID.set(id, new WeakRef(n));
+      forget.register(n, id);
+    }
     return id;
   };
+  const nodeOf = (id) => { const r = byID.get(id); return r ? r.deref() : undefined; };
   const batchOf = (ms) => {
     const roots = new Set();
+    const paths = []; // [alert, the node it was inserted or revealed with]
     const regionAt = (n) => { const r = regionOf(n); if (r) roots.add(r.root); return !!r; };
-    const alertsAt = (n) => { const a = n.isConnected ? alertsIn(n) : []; a.forEach((el) => roots.add(el)); return a.length > 0; };
+    const alertsAt = (n) => {
+      const a = n.isConnected ? alertsIn(n) : [];
+      a.forEach((el) => { roots.add(el); paths.push([el, n]); });
+      return a.length > 0;
+    };
     const kept = ms.filter((m) => {
       let keep = regionAt(m.target);
       if (m.type === 'childList') m.addedNodes.forEach((n) => { if (alertsAt(n)) keep = true; });
@@ -410,6 +380,11 @@ const announcerJS = `(() => {
     const subtree = (n) => { record(n, false); n.childNodes.forEach(subtree); };
     const ancestors = (n) => { for (let p = n && n.parentNode; p && p.nodeType === 1; p = p.parentNode) record(p, true); };
     for (const root of roots) { subtree(root); ancestors(root); }
+    // The elements between an alert and the node inserted or revealed with
+    // it, with their children listed, so the alert can be found from it.
+    for (const [el, top] of paths) {
+      for (let x = el; x !== top && x.parentNode && x.parentNode.nodeType === 1; x = x.parentNode) record(x.parentNode, false);
+    }
     const records = kept.map((m) => {
       m.removedNodes.forEach(subtree);
       for (const n of [m.target, ...m.addedNodes, m.previousSibling, m.nextSibling]) {
@@ -462,9 +437,6 @@ const announcerJS = `(() => {
       for (let x = n; x; x = x.parentNode) if (added.has(x)) return true;
       return false;
     };
-    // What NVDA hears an alert event for: the nodes inserted (outermost) and
-    // revealed.
-    const shown = Array.from(added).filter((n) => n.isConnected && !insideAdded(n.parentNode));
     for (const m of ms) {
       if (m.type === 'attributes') {
         const el = m.target;
@@ -483,7 +455,6 @@ const announcerJS = `(() => {
           : m.attributeName === 'hidden' ? m.oldValue !== null && !el.hasAttribute('hidden')
           : was === 'true' && now !== 'true'; // aria-hidden
         if (!revealed || hidden(el)) continue;
-        shown.push(el);
         const r = regionOf(el);
         if (!r || r.root === el || m.attributeName === 'role') { sayInserted(el); continue; }
         if (r.politeness === 'off' || busy(el)) { if (busy(el)) busyRegions.add(r.root); continue; }
@@ -559,7 +530,6 @@ const announcerJS = `(() => {
         say(u.region.root, u.region.politeness, join(u.pieces));
       }
     }
-    nvdaAlerts(shown);
     flush(batch);
   }).observe(document, {
     childList: true, characterData: true, characterDataOldValue: true, subtree: true, attributes: true,
@@ -607,27 +577,22 @@ const announcerJS = `(() => {
     }
   } catch (e) {}
 
-  let parts = []; // the alert next handed over, then its parts
   window.__aclioAnnouncer = {
     q,
     now: record,
     // peek is the time of the first entry, undefined when there is none.
     peek: () => (q.length ? q[0].t : undefined),
-    // A clipboard entry comes out as its text behind 'c'; an alert NVDA
-    // reports as 'a' and its parts' kinds, the alert and its parts then
-    // given by alertPart; a batch as its JSON behind 'd'.
+    // A clipboard entry comes out as its text behind 'c', a batch as its
+    // JSON behind 'd'.
     next: () => {
       const e = q.shift();
       if (!e) return e;
       if (e.kind === 'clip') return 'c' + e.text;
       if (e.kind === 'batch') return 'd' + e.json;
-      if (e.kind === 'alert') {
-        parts = [e.el, ...e.parts.map((p) => p[1])];
-        return 'a' + e.parts.map((p) => p[0]).join('');
-      }
       return e.el;
     },
-    alertPart: () => parts.shift(),
+    // node is the node a batch calls id, undefined once it is gone.
+    node: nodeOf,
   };
 })()`
 
@@ -773,12 +738,11 @@ func processLocked(a *announcer) {
 				}
 				continue
 			}
-			if v != "" && v[0] == 'a' { // NVDA reports an alert
-				sayAlertNVDA(a, src, v[1:])
-				continue
-			}
-			if v != "" && v[0] == 'd' { // live regions spoke, which leaves focus as it was
+			if v != "" && v[0] == 'd' { // alerts and live regions spoke, which leaves focus as it was
 				if lb, err := decodeLiveBatch(v[1:]); err == nil {
+					for _, al := range nvdaLiveAlerts(lb) {
+						sayAlertNVDA(a, src, al)
+					}
 					for _, it := range liveSaid(lb) {
 						a.said = appendSaid(a, it)
 					}
@@ -811,28 +775,12 @@ func processLocked(a *announcer) {
 // sayAlertNVDA is what NVDA says for an alert the page inserted or revealed
 // (IAccessible's event_alert): the alert as an object, as on focus (its
 // name, "alert", and its text as its description: NVDA's Dialog behaviour,
-// which Chrome's alerts keep), then each part (alertParts, whose kinds are
-// kinds) it reads after: with that description, the focusable ones alone;
-// without, headings, lists, list items and a paragraph's text too. Each is
-// its own utterance.
-func sayAlertNVDA(a *announcer, src queueSource, kinds string) {
-	part := func() (obj, text string, ok bool) {
-		var ev struct {
-			Result struct {
-				Type     string `json:"type"`
-				Value    any    `json:"value"`
-				ObjectID string `json:"objectId"`
-			} `json:"result"`
-		}
-		if callQueue(a, src, "alertPart", announcerGroup, &ev) != nil {
-			return "", "", false
-		}
-		if ev.Result.Type == "string" {
-			s, _ := ev.Result.Value.(string)
-			return "", s, true
-		}
-		return ev.Result.ObjectID, "", ev.Result.ObjectID != ""
-	}
+// which Chrome's alerts keep), then each of its parts (nvdaAlertParts) it
+// reads after: with that description, the focusable ones alone; without,
+// headings, lists, list items and a paragraph's text too. Each is its own
+// utterance. The alert and its parts are read from the accessibility tree
+// by their ids in src's document, while they are there.
+func sayAlertNVDA(a *announcer, src queueSource, al nvdaAlert) {
 	// asObject is what NVDA says speaking fe as an object on focus, alone:
 	// without the ancestors focus would enter.
 	asObject := func(fe *preset.FocusedElement) []string {
@@ -840,8 +788,8 @@ func sayAlertNVDA(a *announcer, src queueSource, kinds string) {
 		alone.Context, alone.ActiveDescendant = nil, nil
 		return preset.AnnounceNVDA(&alone, nil)
 	}
-	obj, _, ok := part()
-	if !ok {
+	obj := liveNodeObject(a, src, al.id)
+	if obj == "" {
 		return
 	}
 	alert, err := focusedOf(a.cdp, obj)
@@ -856,17 +804,17 @@ func sayAlertNVDA(a *announcer, src queueSource, kinds string) {
 	}
 	described := alert.Description != nil && *alert.Description != ""
 	sayNVDA(a, asObject(alert)...)
-	for _, kind := range kinds {
-		obj, text, ok := part()
-		if !ok {
+	for _, p := range al.parts {
+		if described && p.kind != 'f' {
+			continue
+		}
+		if p.kind == 't' {
+			sayNVDA(a, p.text)
+			continue
+		}
+		obj := liveNodeObject(a, src, p.id)
+		if obj == "" {
 			return
-		}
-		if described && kind != 'f' {
-			continue
-		}
-		if text != "" {
-			sayNVDA(a, text)
-			continue
 		}
 		if fe, err := focusedOf(a.cdp, obj); err == nil && fe != nil {
 			sayNVDA(a, asObject(fe)...)

@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.52.5] - 2026-12-01
+
+### Changed
+- The alerts NVDA reports as objects are found in Go (`livealert.go`), from each batch of DOM changes, instead of in the page. That covers the alerts inserted or revealed, their parts NVDA reads after them, and leaving out an alert with focus in it, as before. The parts are still taken as the page was when the change happened. Go reads the alert and its parts from the accessibility tree by their batch ids, which the page now resolves to its nodes (`node(id)`, while they exist). The page no longer queues alert entries. No change in behaviour
+- A batch also lists the children of the elements between each alert and the node it was inserted or revealed with, so Go can find it
+
+### Added
+- `TestNVDALiveAlerts`, `TestLiveRevealed`; alert cases in `TestE2ELiveRegionTabsAndFrames` (an alert in an iframe) and `TestE2ELiveRegionNVDARules` (focus moved into an alert as it's inserted)
+
 ## [0.52.4] - 2026-12-01
 
 ### Changed
@@ -646,6 +655,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.52.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.4...v0.52.5
 [0.52.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.3...v0.52.4
 [0.52.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.2...v0.52.3
 [0.52.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.52.1...v0.52.2
