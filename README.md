@@ -527,7 +527,27 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   counts that grid too. A column header heads each column it spans and a row header each row, never itself. Explicit
   `aria-rowindex` (on the cell or its row), `aria-colindex`, `aria-rowcount` and `aria-colcount` give the numbers NVDA
   says, as its presentational ones. `NVDASettings.ReportTableHeaders` (rows and columns, rows, columns, or off) and
-  `ReportTableCellCoords` (on) choose what's said, as NVDA's `reportTableHeaders` and `reportTableCellCoords` do.
+  `ReportTableCellCoords` (on) choose what's said, as NVDA's `reportTableHeaders` and `reportTableCellCoords` do. An
+  empty cell is a space in NVDA's buffer, so it has a line too, read "blank".
+- **Table navigation** (NVDA's `DocumentWithTableNavigation`, with its virtual buffer's cell lookup), from the cell the
+  cursor is in, reading the whole cell it lands on as above:
+  - **Moving:** Control+Alt+ArrowDown / ArrowUp go to the next / previous row, Control+Alt+ArrowRight / ArrowLeft the
+    next / previous column, Control+Alt+PageUp / PageDown the first / last row, Control+Alt+Home / End the first /
+    last column.
+  - **Reading:** NVDA+Control+Alt+ArrowRight / ArrowDown read on along the row / column, moving the cursor.
+    NVDA+Control+Alt+ArrowLeft / ArrowUp read the whole row / column without moving it. These speak in on-demand
+    speech mode.
+  - **Finding the cell:** cells go by their place in the grid, not `aria-rowindex` / `aria-colindex`. The cell at the
+    destination is taken, else one covering it, searching in the direction of travel. Moving on along one axis keeps
+    the column (or row) the movement started in, so a cell spanning several doesn't shift it (`_lastTableSelection`).
+  - **Messages:** "Edge of table" past the edge, then the cell again; "Not in a table cell" outside one.
+  - **NVDA's quirks, kept:**
+    - Moving to the next column never reaches a cell spanning down from an earlier row. NVDA's search back for it only
+      checks the table itself.
+    - The first / last row or column is looked up exactly at row (or column) 1 or the last, then walked back from. A
+      cell spanning into that position from elsewhere is missed.
+    - At the edge, if the remembered starting row or column isn't where the current cell starts, NVDA can't find the
+      cell again and says only "Edge of table".
 - **Selecting and copying** (NVDA's cursorManager and `speech.speakSelectionChange`): Shift+ArrowRight / Shift+ArrowLeft
   select by character, Shift+Control+ArrowRight / ArrowLeft by word, Shift+ArrowDown / Shift+ArrowUp by line,
   Shift+Control+ArrowDown / Shift+Control+ArrowUp by paragraph (NVDA's browse mode paragraph: a line without the
@@ -553,7 +573,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   feed as `(sound: focus mode)` / `(sound: browse mode)`. In browse mode a focus change reads the focused element
   content first and moves the reading cursor to it.
 
-It doesn't yet move by table cell (Control+Alt+arrows), move by paragraph (Control+ArrowDown /
+It doesn't yet move by paragraph (Control+ArrowDown /
 ArrowUp reach the page), or speak the page on
 load (NVDA's say all on page load); NVDA's elements list (NVDA+F7) and the quick navigation keys for frames, embedded
 objects, annotations, errors, visited / unvisited links, paragraphs and links blocks aren't simulated (letters with no

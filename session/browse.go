@@ -81,6 +81,8 @@ type nvdaState struct {
 	// (speech's _speechState): a cell says its row and column only when
 	// they changed.
 	cell preset.NVDATableCellState
+	// tableSel is where table navigation last moved (see tablenav.go).
+	tableSel tableSelection
 	// layout is NVDA's keyboard layout ("" means desktop, see laptop.go).
 	layout preset.NVDAKeyboardLayout
 	// sel is browse mode's text selection, nil when nothing is selected;
@@ -612,6 +614,16 @@ func transition(loc *nvdalocale.Locale, buf *vbuf, from, to []int, reason preset
 	return out
 }
 
+// segStack is the containers segment s is in: its node's, and the node
+// itself for an empty table cell's space, which is the cell's own.
+func segStack(buf *vbuf, s vbufSeg) []int {
+	stack := buf.stackOf(s.node)
+	if buf.nodes[s.node].cat == preset.BrowseCell {
+		stack = append(stack, s.node)
+	}
+	return stack
+}
+
 // speakSegs is what NVDA says (in loc) reading segs from inside the
 // containers from, and the containers it ends up in; cs is the table cell
 // NVDA spoke last (see transition).
@@ -619,7 +631,18 @@ func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, re
 	stack := from
 	var out []string
 	prevText := ""
+	// Text that is all whitespace (an empty table cell's space) is
+	// "blank", when nothing else on the way is read.
+	blank := len(segs) > 0
 	for _, s := range segs {
+		if s.field || buf.nodes[s.node].internal == "ListMarker" || strings.TrimSpace(s.text) != "" {
+			blank = false
+		} else if s.text != "" {
+			to := segStack(buf, s)
+			out = append(out, transition(loc, buf, stack, to, reason, cs)...)
+			stack = to
+			continue
+		}
 		to := buf.stackOf(s.node)
 		out = append(out, transition(loc, buf, stack, to, reason, cs)...)
 		stack = to
@@ -638,6 +661,9 @@ func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, re
 			out = append(out, s.text)
 			prevText = s.text
 		}
+	}
+	if blank {
+		out = append(out, nvdalocale.T(loc, "", "blank"))
 	}
 	return out, stack
 }
@@ -979,6 +1005,35 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		dropped = st.sel
 	}
 	last := len(buf.lines) - 1
+	// Table navigation: Control+Alt+arrows, Page Up / Page Down, Home / End
+	// move by cell; with NVDA, the arrows read a row or column.
+	if k.ctrl && k.alt && !k.shift && !k.meta {
+		type tk struct {
+			move tableMove
+			axis tableAxis
+		}
+		moves := map[string]tk{
+			"ArrowDown": {moveNext, axisRow}, "ArrowUp": {movePrevious, axisRow},
+			"ArrowRight": {moveNext, axisColumn}, "ArrowLeft": {movePrevious, axisColumn},
+			"PageUp": {moveFirst, axisRow}, "PageDown": {moveLast, axisRow},
+			"Home": {moveFirst, axisColumn}, "End": {moveLast, axisColumn},
+		}
+		reads := map[string]struct {
+			axis  tableAxis
+			first bool
+		}{
+			"ArrowRight": {axisColumn, false}, "ArrowDown": {axisRow, false},
+			"ArrowLeft": {axisColumn, true}, "ArrowUp": {axisRow, true},
+		}
+		if m, ok := moves[k.base]; ok && !k.nvda {
+			return handled(tableMoveKey(a, buf, m.move, m.axis))
+		}
+		if r, ok := reads[k.base]; ok && k.nvda {
+			var msg string
+			onDemand(st, func() { msg = tableReadKey(a, buf, r.axis, r.first) }) // speakOnDemand scripts
+			return handled(msg)
+		}
+	}
 	switch {
 	case k.nvda && k.base == "ArrowDown" && !k.ctrl && !k.alt:
 		n := 0

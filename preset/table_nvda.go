@@ -22,6 +22,10 @@ type BrowseTableCell struct {
 	// aria-rowindex / aria-colindex when it has one (NVDA's presentational
 	// number), else its place in the table's grid.
 	Row, Column int
+	// GridRow and GridColumn are its place in the table's grid, from 1,
+	// whatever its aria-rowindex / aria-colindex (NVDA's table-rownumber /
+	// table-columnnumber): table navigation goes by them.
+	GridRow, GridColumn int
 	// RowSpan and ColumnSpan are how many rows and columns it spans (1 or
 	// more).
 	RowSpan, ColumnSpan int
