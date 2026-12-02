@@ -563,6 +563,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   ("list", "with 2 items", "main landmark", "Prefs", "form", tables "with 3 rows and 4 columns") and, except landmarks,
   when it leaves them ("out of list"). Unnamed groupings and regions are layout and say nothing. List bullets are read
   as "bullet".
+- **Links and graphics without a name** (NVDA's `getNameForURL`): a link with no name and no text reads a name from its
+  address, and so does an image without alt text in a link; a focusable image without alt text, from its `src`. The
+  name is the last part of the path without its extension ("annual-report" for `/files/annual-report.pdf`, "docs" for
+  `/docs/`), then the query and the anchor, cut to 30 characters; a `mailto:` or `javascript:` address is read after
+  its colon, and a `data:image/` one gives nothing.
 - **Names and labels** (speech's `alwaysReportName`, which NVDA's Chromium buffer sets). By line and in say all, NVDA
   says a field's name only when the reader won't meet it as text:
   - **Said:** an explicit name (Chromium's `explicit-name`: `aria-label`, `aria-labelledby`, `<label>`, `<legend>`,
