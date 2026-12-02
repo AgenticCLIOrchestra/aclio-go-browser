@@ -474,6 +474,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   states or "out of …" (`ControlField.getPresentationCategory`'s layout). Articles are off by default, so an article
   isn't announced unless `ReportArticles` is on. Landmarks off also leaves out the landmarks focus moves into, and tables
   off an unnamed table.
+- **Page load:** `EnableOnPageLoad` (a page that loads starts in browse mode) and `AutoSayAllOnPageLoad` (it is read
+  through), both on; see browse mode's page load.
 - **Browse mode:** with `AutoPassThroughOnFocusChange` off, focus moving doesn't switch between browse and focus mode.
   With `PassThroughAudioIndication` off, NVDA says "Focus mode" / "Browse mode" instead of playing its sounds. With
   `TrapNonCommandGestures` off, a character key with no command reaches the page in browse mode.
@@ -572,10 +574,24 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   until changed, and Escape then reaches the page. Each switch between the two plays NVDA's sound, recorded in the NVDA
   feed as `(sound: focus mode)` / `(sound: browse mode)`. In browse mode a focus change reads the focused element
   content first and moves the reading cursor to it.
+- **Page load** (NVDA's `event_treeInterceptor_gainFocus`, the first time a new document's browse mode gains focus).
+  When the active tab's page finishes loading (its `load` event), whatever the mode was:
+  - **Focus on a field** or a widget NVDA can't operate in browse mode: focus mode, as for any focus change.
+  - **Otherwise:** browse mode, with its sound if the mode changed (`enableOnPageLoad`). The cursor goes to the focused
+    element; or, on a web address NVDA left before, where it was then (NVDA's remembered caret positions: a reload
+    keeps it too); else the top. NVDA says the page's title and reads from the cursor to the end (say all,
+    `autoSayAllOnPageLoad`). A key pressed in the same `Perform` cuts it off, as any NVDA speech.
+  - **Settings:** with `NVDASettings.AutoSayAllOnPageLoad` off, it says "<title> document" and the cursor's line
+    instead. With `EnableOnPageLoad` off, it goes to focus mode and says "<title> document".
+
+  Only loads after `StartAnnouncing` count, so `Run`'s start pages don't, and a tab that loaded in the background
+  counts when it becomes active. Nothing happens in sleep, review or input help mode, or for a preset whose modes
+  leave out browse mode. `Run` gives a preset with neither `nvdaChangeMode` nor `press` focus mode alone, since it
+  couldn't leave browse mode. An `autofocus` field is focused after the load event, so its page is read first and then
+  focus mode takes over.
 
 It doesn't yet move by paragraph (Control+ArrowDown /
-ArrowUp reach the page), or speak the page on
-load (NVDA's say all on page load); NVDA's elements list (NVDA+F7) and the quick navigation keys for frames, embedded
+ArrowUp reach the page); NVDA's elements list (NVDA+F7) and the quick navigation keys for frames, embedded
 objects, annotations, errors, visited / unvisited links, paragraphs and links blocks aren't simulated (letters with no
 simulated command are kept from the page, as unbound keys are).
 

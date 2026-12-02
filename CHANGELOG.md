@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.59.0] - 2026-12-02
+
+### Added
+- Page load, as NVDA's browse mode meets a new document: when the active tab's page finishes loading, NVDA switches to browse mode (with its sound), says the page's title and reads it from the top (say all); with focus on a field, it goes to focus mode instead
+- NVDA remembers where its cursor was on each web address it leaves, and a page loading there again is read from that place; a reload keeps the cursor where it was
+- `NVDASettings.EnableOnPageLoad` and `AutoSayAllOnPageLoad` (both on, as in NVDA): off, a page loads in focus mode / NVDA says "<title> document" and the cursor's line instead of reading through
+- The page side queues the top document's `load` event, with whether an element has focus
+- The agent prompt explains what NVDA does when a page loads, and when a preset's page load settings differ
+- `TestE2EPageLoad`, `TestE2EPageLoadFocusedField`
+
+### Changed
+- A page that loads after announcing started puts NVDA in browse mode, which turns VoiceOver off until NVDA is back in focus mode. `Run`'s start pages load before, so the first turn is unchanged. A preset that allows neither `nvdaChangeMode` nor `press` gets focus mode alone, as it couldn't leave browse mode
+
+### Fixed
+- NVDA+Tab with nothing focused says "document" in NVDA's locale
+
 ## [0.58.0] - 2026-12-02
 
 ### Added
@@ -778,6 +794,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.59.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.58.0...v0.59.0
 [0.58.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.57.0...v0.58.0
 [0.57.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.56.0...v0.57.0
 [0.56.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.55.0...v0.56.0

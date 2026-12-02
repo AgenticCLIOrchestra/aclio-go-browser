@@ -60,11 +60,13 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // focus moved, for tracking the modal dialog, liveFocusMove), {kind: "batch",
 // json} entries (a delivery's DOM changes as data, liveBatch), {kind:
 // "value", json} entries (the elements whose range value changed,
-// valueChange) and {kind: "clip", text} entries (text the page put on the
+// valueChange), {kind: "load", json} entries (the top document loaded,
+// pageLoad) and {kind: "clip", text} entries (text the page put on the
 // clipboard, for NVDA+C); next() hands over a focus entry's element (the
 // document when focus was lost), a focusin's JSON behind 'm', a batch's
-// behind 'd', a value entry's behind 'v' and a clipboard entry's text behind
-// 'c'; node(id) the node a batch or value entry calls id.
+// behind 'd', a value entry's behind 'v', a load entry's behind 'l' and a
+// clipboard entry's text behind 'c'; node(id) the node a batch or value
+// entry calls id.
 //
 // Focus: it queues the focused element on every focusin, on input / change
 // events of the focused element, and on changes to the attributes of the
@@ -331,6 +333,12 @@ const announcerJS = `(() => {
   });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', observeLive, { once: true });
   else observeLive();
+  // The top document finishing loading (its load event), with whether an
+  // element has focus then, for Go (page load). A document the page side is
+  // installed in after it loaded didn't load now, so it queues nothing.
+  if (window.top === window && document.readyState !== 'complete') {
+    window.addEventListener('load', () => push({ kind: 'load', json: JSON.stringify({ focused: !!focused() }) }), { once: true });
+  }
   // Range values: the ids of the elements whose aria-valuenow,
   // aria-valuetext or value attribute changed in one delivery (a
   // <progress>'s value reflects to its attribute), for Go to read their
@@ -401,6 +409,7 @@ const announcerJS = `(() => {
       if (e.kind === 'batch') return 'd' + e.json;
       if (e.kind === 'focusin') return 'm' + e.json;
       if (e.kind === 'value') return 'v' + e.json;
+      if (e.kind === 'load') return 'l' + e.json;
       return e.el;
     },
     // node is the node a batch calls id, undefined once it is gone.
@@ -549,6 +558,10 @@ func processLocked(a *announcer) {
 				if a.nvda != nil {
 					a.nvda.clipboard = v[1:]
 				}
+				continue
+			}
+			if v != "" && v[0] == 'l' && src.frame == nil { // the page loaded: NVDA's browse mode starts on it
+				pageLoad(a, v[1:])
 				continue
 			}
 			if v != "" && v[0] == 'v' { // range values changed: progress bar updates

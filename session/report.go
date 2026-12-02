@@ -224,7 +224,7 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 			return err
 		}
 		name = strings.TrimSpace(title)
-		query = []string{name, "document"}
+		query = []string{name, nvdalocale.T(localeOf(a), "", "document")}
 	}
 	if repeats > 0 {
 		saySpelling(a, name, repeats > 1)

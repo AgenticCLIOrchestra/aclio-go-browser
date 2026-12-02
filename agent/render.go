@@ -217,6 +217,12 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	if s.ProgressBarOutput != d.ProgressBarOutput {
 		lines = append(lines, fmt.Sprintf("NVDA's progress bar updates are %q.", s.ProgressBarOutput))
 	}
+	if !s.EnableOnPageLoad {
+		lines = append(lines, "A page that loads starts in focus mode, not browse mode.")
+	}
+	if !s.AutoSayAllOnPageLoad {
+		lines = append(lines, `A page that loads in browse mode isn't read through: NVDA says "<title> document" and the first line.`)
+	}
 	if !s.PassThroughAudioIndication {
 		lines = append(lines, `NVDA says "Focus mode" / "Browse mode" instead of playing its mode sounds.`)
 	}
@@ -319,6 +325,12 @@ you are told so.`,
 		action.TypeNVDAChangeMode, strings.Join(modes, ", "), action.NVDAModeFocus, action.NVDAModeFocus)
 	if slices.Contains(allowed, action.NVDAModeBrowse) {
 		text += `
+
+When a new page loads (after goTo, a link, a reload), NVDA switches to
+"Browse" mode by itself, as it does for every page: it says the page's title
+and reads the page from the top (say all; a key you press cuts it off), or
+goes to "Focus" mode if the page put focus in a field. Back on a page you
+left, it reads from where its cursor was.
 
 In "Browse" mode NVDA reads the page as NVDA users do, with its own reading
 cursor, and keeps these keys from the page (use the press action):
