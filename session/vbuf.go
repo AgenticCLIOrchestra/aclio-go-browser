@@ -708,6 +708,23 @@ func (w *vbufWalker) isBlock(i int) bool {
 	return d != "" && !strings.HasPrefix(d, "inline") && d != "contents" && d != "none"
 }
 
+// newLineAt reports whether, with screen layout off (useScreenLayout), a
+// new line starts at inline element i: NVDA's line search
+// (VBufStorage_buffer_t::getLineOffsets) then stops before any element
+// with content of its own, a link, a button, a field, an image, … (text
+// and list markers flow on).
+func newLineAt(w *vbufWalker, i int) bool {
+	if w.b.settings == nil || w.b.settings.UseScreenLayout {
+		return false
+	}
+	n := w.b.nodes[i]
+	switch n.internal {
+	case "StaticText", "InlineTextBox", "ListMarker", "LineBreak", "RootWebArea":
+		return false
+	}
+	return n.cat == preset.BrowseSingleLine || len(n.children) > 0
+}
+
 func (w *vbufWalker) visit(i int) {
 	b := w.b
 	b.orderOf[i] = len(b.order)
@@ -720,7 +737,7 @@ func (w *vbufWalker) visit(i int) {
 		return
 	}
 	block := w.isBlock(i)
-	if block {
+	if block || newLineAt(w, i) {
 		w.flush()
 	}
 	added := w.added

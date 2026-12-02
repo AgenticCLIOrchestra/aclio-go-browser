@@ -484,7 +484,10 @@ the defaults. `session.NVDASettings` reads them as they are now.
   through), both on; see browse mode's page load.
 - **Browse mode:** with `AutoPassThroughOnFocusChange` off, focus moving doesn't switch between browse and focus mode.
   With `PassThroughAudioIndication` off, NVDA says "Focus mode" / "Browse mode" instead of playing its sounds. With
-  `TrapNonCommandGestures` off, a character key with no command reaches the page in browse mode.
+  `TrapNonCommandGestures` off, a character key with no command reaches the page in browse mode. With
+  `UseScreenLayout` off (NVDA's `useScreenLayout`), a new line starts at each link, button, field and other inline
+  element, as NVDA's line search stops before any element with content of its own: "Read the" then "link terms
+  first.".
 - **Review cursor:** `FollowCaret` (the browse mode cursor moves the review cursor) and `FollowFocus` (focus moves the
   navigator object).
 
@@ -494,6 +497,9 @@ Four keys toggle settings in every mode, as NVDA's `globalCommands` do:
 - **NVDA+7:** whether focus moves the navigator object ("focus moves navigator object off").
 - **NVDA+U:** cycles progress bar updates: beeps (the default), then beeps and speech, none, and speech ("Beep and speak
   progress bar updates").
+
+In browse mode only (they're browse mode scripts), NVDA+V toggles `UseScreenLayout` ("Use screen layout off" / "on"),
+and NVDA+F5 refreshes the buffer (`refreshBuffer`): "Refreshed", then the top line, the cursor there.
 
 The agent's prompt explains the keys and progress beeps, and says how a preset's settings differ from NVDA's defaults.
 

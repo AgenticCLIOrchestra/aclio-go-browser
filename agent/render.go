@@ -245,6 +245,9 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	if !s.EnableOnPageLoad {
 		lines = append(lines, "A page that loads starts in focus mode, not browse mode.")
 	}
+	if !s.UseScreenLayout {
+		lines = append(lines, "NVDA's browse mode starts a new line at each link, button, field and other inline element (screen layout off).")
+	}
 	if !s.AutoSayAllOnPageLoad {
 		lines = append(lines, `A page that loads in browse mode isn't read through: NVDA says "<title> document" and the first line.`)
 	}

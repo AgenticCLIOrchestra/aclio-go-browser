@@ -69,6 +69,12 @@ type NVDASettings struct {
 
 	// Browse mode (config.conf["virtualBuffers"]).
 
+	// UseScreenLayout: links, buttons, fields and other inline elements
+	// stay on the line with the text around them, as on screen
+	// (useScreenLayout, NVDA+V toggles it); off, a new line starts at each
+	// one.
+	UseScreenLayout bool
+
 	// EnableOnPageLoad: a page that loads starts in browse mode
 	// (enableOnPageLoad); off, in focus mode.
 	EnableOnPageLoad bool
@@ -144,6 +150,7 @@ func NVDADefaults() NVDASettings {
 		ReportFrames:                 true,
 		ReportHighlight:              true,
 		ReportClickable:              true,
+		UseScreenLayout:              true,
 		EnableOnPageLoad:             true,
 		AutoSayAllOnPageLoad:         true,
 		AutoPassThroughOnFocusChange: true,
