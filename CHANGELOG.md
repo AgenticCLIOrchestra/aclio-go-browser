@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.64.0] - 2026-12-02
+
+### Added
+- NVDA's browse mode find: NVDA+Control+F opens NVDA's Find dialog (the "Type the text you wish to find" combo box with the last text selected and the search history on ArrowDown / ArrowUp, the "Case sensitive" check box on Alt+S, OK and Cancel), whose keys don't reach the page. Enter searches the buffer's text from the cursor as NVDA's `OffsetsTextInfo.find` does, moves the cursor to the match and reads from there to the end of its line; NVDA+F3 and NVDA+Shift+F3 search again forwards and backwards, opening the dialog when nothing was searched for yet. With no match, NVDA's "0 matches" message box opens ('text "…" not found') until Enter, Space or Escape closes it
+- The agent prompt explains find
+- `TestE2EFind`, `TestE2EFindFocusMode`, `TestFindIn`, `TestStoryText` and `TestAddFindHistory`
+
+### Fixed
+- Typing a capital letter into the Elements List's filter field adds the capital, not the lower-case letter
+- A `type` action into NVDA's Elements List no longer reports that browse mode took the characters as its own keys
+
 ## [0.63.0] - 2026-12-02
 
 ### Added
@@ -849,6 +860,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.64.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.63.0...v0.64.0
 [0.63.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.62.0...v0.63.0
 [0.62.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.61.0...v0.62.0
 [0.61.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.60.0...v0.61.0

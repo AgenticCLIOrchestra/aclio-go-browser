@@ -1,0 +1,105 @@
+package session
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+)
+
+// NVDA+Control+F opens NVDA's Find dialog; typing and Enter search from the
+// cursor, reading from the match to the end of its line; NVDA+F3 and
+// NVDA+Shift+F3 search again; not found, NVDA's "0 matches" message box
+// opens. The dialog opens again on the last text, selected, with the search
+// history in its drop down.
+func TestE2EFind(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	dialog := []string{"Find", "dialog", "Type the text you wish to find", "combo box", "Type the text you wish to find", "edit"}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F")); !reflect.DeepEqual(nvda, dialog) {
+		t.Errorf("NVDA+Control+F: NVDA %q", nvda)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode = %q", got)
+	}
+	if nvda, _, _ := browseStep(t, b, typeKeys("the")); !reflect.DeepEqual(nvda, []string{"t", "h", "e"}) {
+		t.Errorf("typing: NVDA %q", nvda)
+	}
+	// "the" first after the cursor: "Read the terms first."
+	if nvda, _, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{"the", "same page", "link", "terms", "first."}) {
+		t.Errorf("Enter: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowRight")); !reflect.DeepEqual(nvda, []string{"h"}) {
+		t.Errorf("ArrowRight after the match: NVDA %q", nvda)
+	}
+	// No "the" further on: the message box (its quotes are below the symbol
+	// level), closed by Enter.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+F3")); !reflect.DeepEqual(nvda, []string{"0 matches", "dialog", "text the not found", "OK", "button"}) {
+		t.Errorf("NVDA+F3: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Tab")); len(nvda) != 0 {
+		t.Errorf("Tab in the message box: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{"Doc", "document", "Read the", "same page", "link", "terms", "first."}) {
+		t.Errorf("Enter on the message box: NVDA %q", nvda)
+	}
+
+	// The dialog again: the last text, selected; typing replaces it. A match
+	// inside a link reads the link from there.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F")); !reflect.DeepEqual(nvda, append(dialog, "selected the")) {
+		t.Errorf("NVDA+Control+F again: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, typeKeys("s"), press("Enter")); !reflect.DeepEqual(nvda, []string{"s", "same page", "link", "s", "first."}) {
+		t.Errorf("s: NVDA %q", nvda)
+	}
+	// Backwards, a match must end before the cursor: none.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+F3")); !reflect.DeepEqual(nvda, []string{"0 matches", "dialog", "text s not found", "OK", "button"}) {
+		t.Errorf("NVDA+Shift+F3: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Escape"))
+	// Case ignored, "E" finds the "e" of "Apples", read from there.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F"), typeKeys("E"), press("Enter")); !reflect.DeepEqual(nvda, append(append(dialog, "selected s"), "E", "list", "with 2 items", "es")) {
+		t.Errorf("E: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+F3")); !reflect.DeepEqual(nvda, []string{"out of list", "same page", "link", "erms", "first."}) {
+		t.Errorf("NVDA+Shift+F3 for e: NVDA %q", nvda)
+	}
+
+	// The history, most recent first; Case sensitive (Alt+S) makes "e" miss
+	// "E"… and Escape leaves the document as it was.
+	browseStep(t, b, press("NVDA+Control+F"))
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"s"}) {
+		t.Errorf("ArrowDown in the field: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"the"}) {
+		t.Errorf("ArrowDown again: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Alt+S")); !reflect.DeepEqual(nvda, []string{"Case sensitive", "check box", "checked", "Alt plus S"}) {
+		t.Errorf("Alt+S: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Shift+Tab"), typeKeys("WELCOME"), press("Enter")); !reflect.DeepEqual(nvda[len(nvda)-5:], []string{"0 matches", "dialog", "text WELCOME not found", "OK", "button"}) {
+		t.Errorf("WELCOME, case sensitive: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Escape"))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F"), press("Escape")); !reflect.DeepEqual(nvda, append(append(dialog, "selected WELCOME"), "Doc", "document", "Read the", "same page", "link", "terms", "first.")) {
+		t.Errorf("Escape: NVDA %q", nvda)
+	}
+}
+
+// The find keys are browse mode's: in focus mode NVDA doesn't simulate
+// them, and the dialog takes no keys of the page's while it is open.
+func TestE2EFindFocusMode(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if _, _, results := browseStep(t, b, press("NVDA+Control+F")); len(results) != 1 || results[0] != "NVDA command not simulated: nothing happened, and the key didn't reach the page." {
+		t.Errorf("NVDA+Control+F in focus mode: %q", results)
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	b.active.Evaluate(`() => window.keys.splice(0)`)
+	browseStep(t, b, press("NVDA+Control+F"), typeKeys("x"), press("Escape"))
+	if v, err := b.active.Evaluate(`() => window.keys.length`); err != nil || v != 0 {
+		t.Errorf("the page got keys: %v (%v)", v, err)
+	}
+}

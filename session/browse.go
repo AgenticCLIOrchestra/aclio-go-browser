@@ -96,6 +96,16 @@ type nvdaState struct {
 	// activated or moved to; ElementsListDialog.lastSelectedElementType).
 	dialog       *elementsList
 	elementsType int
+	// find is NVDA's Find dialog while it is open, and notFound the text of
+	// its "0 matches" message box while that is (see find.go); findText,
+	// findCase and findHistory are the text searched for last, its case
+	// sensitivity and the search history, most recent first (NVDA's, kept
+	// across documents).
+	find        *findDialog
+	notFound    string
+	findText    string
+	findCase    bool
+	findHistory []string
 	// typingBurst is set while the type action types its second character
 	// on: keys come within NVDA's timers then (the Elements List's
 	// type-ahead search), as an agent's separate presses never do.
@@ -876,6 +886,21 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return handled(elementsListKey(a, buf, k))
 	}
+	// So do its Find dialog and "0 matches" message box (see find.go).
+	if st.find != nil || st.notFound != "" {
+		if a.cdp == nil {
+			st.find, st.notFound = nil, ""
+			return handled("NVDA's Find dialog closed: there is no page.")
+		}
+		buf, err := vbufFor(a)
+		if err != nil {
+			return true, nil, err
+		}
+		if st.notFound != "" {
+			return handled(notFoundKey(a, buf, k))
+		}
+		return handled(findKey(a, buf, k))
+	}
 	// Typing echo and command keys (NVDA+2, NVDA+3, NVDA+4), and the symbol
 	// level (NVDA+P).
 	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta {
@@ -1036,6 +1061,15 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			reviewFollow(st)
 		}
 	}()
+	// Find (see find.go): NVDA+Control+F opens NVDA's Find dialog; NVDA+F3
+	// and NVDA+Shift+F3 search again, forwards and backwards.
+	switch {
+	case k.nvda && k.ctrl && !k.shift && !k.alt && strings.EqualFold(k.base, "f"):
+		openFind(a, false)
+		return handled("NVDA opened its Find dialog: keys go to it (type the text, Tab to the Case sensitive check box and the buttons; Enter searches from the cursor, Escape closes it).")
+	case k.nvda && !k.ctrl && !k.alt && k.base == "F3":
+		return handled(findAgain(a, buf, k.shift))
+	}
 	if len(buf.lines) == 0 {
 		if k.nvda || k.isChar() || browseKeys[k.base] {
 			sayNVDA(a, tr(a, "blank"))
@@ -1188,8 +1222,8 @@ func nvdaTakesKeys(b *Browser) bool {
 	if b.announcer == nil {
 		return false
 	}
-	if b.nvda != nil && b.nvda.dialog != nil {
-		return true // NVDA's Elements List has the keys
+	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.find != nil || b.nvda.notFound != "") {
+		return true // NVDA's Elements List, Find dialog or message box has the keys
 	}
 	switch NVDAMode(b) {
 	case action.NVDAModeBrowse, action.NVDAModeNativeSelection, action.NVDAModeOneKeyPass, action.NVDAModeInputHelp:
@@ -1217,6 +1251,18 @@ func typeThroughNVDA(b *Browser, text string) (*string, error) {
 			ch = "Enter"
 		}
 		cutOffForKey(b, ch)
+		if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.find != nil) {
+			// NVDA's own dialog takes the typing: what it made of it is
+			// spoken, and none of it is the page's.
+			setTypingBurst(b, i > 0)
+			_, _, err := nvdaKey(b, ch)
+			setTypingBurst(b, false)
+			if err != nil {
+				return nil, err
+			}
+			processAnnouncements(b.announcer)
+			continue
+		}
 		setTypingBurst(b, i > 0)
 		handled, _, err := nvdaKey(b, ch)
 		setTypingBurst(b, false)
