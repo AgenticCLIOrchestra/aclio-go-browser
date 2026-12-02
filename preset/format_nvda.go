@@ -41,6 +41,12 @@ type RGB struct{ R, G, B uint8 }
 // compared against. Its words are NVDA's, in loc (nil for NVDA's own
 // English).
 func NVDAFormatting(loc *nvdalocale.Locale, f TextFormat) string {
+	return strings.Join(NVDAFormattingItems(loc, f), " ")
+}
+
+// NVDAFormattingItems are NVDAFormatting's parts, one per attribute: what
+// NVDA+F pressed twice shows in its "Formatting" window, one per line.
+func NVDAFormattingItems(loc *nvdalocale.Locale, f TextFormat) []string {
 	var out []string
 	t := func(word string) string { return nvdalocale.T(loc, "", word) }
 	out = appendNonEmpty(out, f.FontFamily)
@@ -79,7 +85,7 @@ func NVDAFormatting(loc *nvdalocale.Locale, f TextFormat) string {
 			out = append(out, t("grammar error"))
 		}
 	}
-	return strings.Join(out, " ")
+	return out
 }
 
 // NVDAColorName is NVDA's name for c (colors.RGB.name, _calcColorName): a

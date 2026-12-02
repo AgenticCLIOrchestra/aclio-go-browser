@@ -91,14 +91,18 @@ func report(a *announcer, cmd reportCommand, browse bool, repeats int) (string, 
 			var shown bool
 			shown, err = reportCurrentSelection(a, browse, repeats)
 			if shown {
-				result = "NVDA showed the selection in a window of its own (a browseable message), saying nothing; the key didn't reach the page."
+				result = browseableResult("the selection")
 			}
 		case reportFocus:
 			err = reportCurrentFocus(a, repeats)
 		case reportTitle:
 			err = reportTitleBar(a, repeats)
 		case reportLink:
-			err = reportLinkDestination(a, browse)
+			var shown bool
+			shown, err = reportLinkDestination(a, browse, repeats)
+			if shown {
+				result = browseableResult("the link's destination")
+			}
 		case reportFormatting:
 			var shown bool
 			shown, err = reportFormattingAtCaret(a, browse, repeats)
@@ -189,6 +193,7 @@ func reportCurrentSelection(a *announcer, browse bool, repeats int) (shown bool,
 	case len(text) == 0:
 		sayNVDA(a, tr(a, "No selection"))
 	case repeats == 3:
+		openBrowseable(a, tr(a, "NVDA Message"), string(text)) // ui.browseableMessage's default title
 		return true, nil
 	case repeats > 0 && len(text) < 512:
 		saySpelling(a, string(text), repeats > 1)
@@ -253,20 +258,32 @@ func reportTitleBar(a *announcer, repeats int) error {
 // reportLinkDestination speaks the destination of the link at the caret
 // (NVDA+K), "Link has no apparent destination" for a link without one, or
 // "Not a link.".
-func reportLinkDestination(a *announcer, browse bool) error {
+func reportLinkDestination(a *announcer, browse bool, repeats int) (shown bool, err error) {
 	var link *string
 	if err := callOnCaret(a, browse, linkJS, &link); err != nil {
-		return err
+		return false, err
 	}
 	switch {
 	case link == nil:
 		sayNVDA(a, tr(a, "Not a link."))
 	case *link == "":
 		sayNVDA(a, tr(a, "Link has no apparent destination"))
-	default:
+	case repeats == 0:
 		sayNVDA(a, *link)
+	case repeats == 1:
+		// Pressed twice: a window titled with the link's text ("Graphic"
+		// for a link with none).
+		var text string
+		if err := callOnCaret(a, browse, linkTextJS, &text); err != nil {
+			return false, err
+		}
+		if text == "" {
+			text = tr(a, "Graphic")
+		}
+		openBrowseable(a, nvdalocale.TNamed(localeOf(a), "", "Destination of: {name}", map[string]string{"name": text}), *link)
+		return true, nil
 	}
-	return nil
+	return false, nil
 }
 
 // reportFormattingAtCaret speaks the formatting of the text at the caret
@@ -301,6 +318,7 @@ func reportOrShowFormatting(a *announcer, id string, repeats int) (shown bool, e
 		}
 		return false, err
 	}
+	openBrowseable(a, tr(a, "Formatting"), strings.Join(preset.NVDAFormattingItems(localeOf(a), *f), "\n"))
 	return true, nil
 }
 
@@ -309,7 +327,7 @@ func reportOrShowFormatting(a *announcer, id string, repeats int) (shown bool, e
 func formattingResult(shown bool, repeats int) string {
 	switch {
 	case shown:
-		return "NVDA showed the formatting in a window of its own (a browseable message titled \"Formatting\"), saying nothing; the key didn't reach the page."
+		return browseableResult("the formatting")
 	case repeats > 1:
 		return "NVDA did nothing more; the key didn't reach the page."
 	}
@@ -724,6 +742,14 @@ const (
 
 	// linkJS is the destination of the link this is in (an element or text
 	// node): its address, "" for a link without one, null for no link.
+	// linkTextJS is the text of the link this is in, "" for a link with
+	// none (a graphic).
+	linkTextJS = `function () {
+  const el = this.nodeType === 1 ? this : this.parentElement;
+  const link = el && el.closest('a[href], area[href], [role~="link"]');
+  return link ? (link.innerText || '').replace(/\s+/g, ' ').trim() : '';
+}`
+
 	linkJS = `function () {
   const el = this.nodeType === 1 ? this : this.parentElement;
   const link = el && el.closest('a[href], area[href], [role~="link"]');

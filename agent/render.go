@@ -337,7 +337,10 @@ one again right away (no other action between) and NVDA+ArrowUp, NVDA+Shift+Arro
 NVDA+Tab, NVDA+T and NVDA+C spell it, character by character ("D", "o",
 "space"); a third time with character descriptions ("Delta", "Oscar"), except
 NVDA+T, which then copies the title. NVDA+X repeats the last thing NVDA said,
-and NVDA+Control+X copies it ("Copied to clipboard: …").`
+and NVDA+Control+X copies it ("Copied to clipboard: …"). Pressed twice, NVDA+X,
+NVDA+F and NVDA+K (NVDA+Shift+ArrowUp four times) open a window of NVDA's own
+that it reads aloud; it takes your keys (arrows read its lines, Alt+C copies)
+until Escape closes it.`
 
 // nvdaModeGuide explains the nvdaChangeMode action and the modes p allows,
 // for a preset that allows it.
