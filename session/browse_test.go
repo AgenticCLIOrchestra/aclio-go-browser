@@ -42,18 +42,7 @@ func axn(id, parent string, role string, internal bool, name string, children ..
 		Value string `json:"value"`
 	}{typ, role}
 	if name != "" {
-		n.Name = &struct {
-			Value   string `json:"value"`
-			Sources []struct {
-				Type         string `json:"type"`
-				Attribute    string `json:"attribute"`
-				NativeSource string `json:"nativeSource"`
-				Superseded   bool   `json:"superseded"`
-				Value        *struct {
-					Value string `json:"value"`
-				} `json:"value"`
-			} `json:"sources"`
-		}{Value: name}
+		n.Name = &cdpName{Value: name}
 	}
 	return n
 }

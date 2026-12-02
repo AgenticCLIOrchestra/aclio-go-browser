@@ -543,7 +543,22 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them
   ("list", "with 2 items", "main landmark", "Prefs", "form", tables "with 3 rows and 4 columns") and, except landmarks,
   when it leaves them ("out of list"). Unnamed groupings and regions are layout and say nothing. List bullets are read
-  as "bullet". A field's name isn't repeated when its label was just read on the same line.
+  as "bullet".
+- **Names and labels** (speech's `alwaysReportName`, which NVDA's Chromium buffer sets). By line and in say all, NVDA
+  says a field's name only when the reader won't meet it as text:
+  - **Said:** an explicit name (Chromium's `explicit-name`: `aria-label`, `aria-labelledby`, `<label>`, `<legend>`,
+    a placeholder, a title) when the element it came from isn't visible: "Search edit" for an `aria-label`, the same
+    for an `aria-labelledby` target that is hidden. Landmarks and regions always say theirs.
+  - **Not said:** a name from a visible `<label>`, `<legend>` or `aria-labelledby` target (the first one, as the
+    `labelled-by` relation's): it is read once, as text, wherever it is on the page, so `<label>Query</label> <input>`
+    is "Query", "edit", and a `<fieldset>` is "grouping", then its legend.
+  - **Name as text:** links, buttons, headings, graphics, tabs and menu items show their name as their text, not
+    beside it. So do check boxes and radio buttons without a visible label ("check box", "not checked",
+    "Subscribe"), and an icon button with only an `aria-label` reads "button", "Close".
+  - **Tables:** a table never says its name, but one without a visible `<caption>` (an `aria-label`, say) reads it as
+    its summary text after "with 2 rows and 1 column".
+  - **Quick navigation and focus** (including the container keys) always say the name, label or not, so a field
+    whose label is on its line can be heard twice ("Query", "Query edit"), as in NVDA.
 - **Table cells** (NVDA's `PRESCAT_CELL`, as `getControlFieldSpeech` and `getPropertiesSpeech` speak it). A cell is a
   line of its own, as its `table-cell` display makes it a block in NVDA's buffer. Entering one, NVDA says:
   - **Row:** the text of the row's header cells and "row 2", only when the row changed since the last cell it spoke.

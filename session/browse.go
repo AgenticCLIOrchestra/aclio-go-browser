@@ -659,7 +659,6 @@ func segStack(buf *vbuf, s vbufSeg) []int {
 func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, reason preset.BrowseReason, cs *preset.NVDATableCellState) ([]string, []int) {
 	stack := from
 	var out []string
-	prevText := ""
 	// Text that is all whitespace (an empty table cell's space) is
 	// "blank", when nothing else on the way is read.
 	blank := len(segs) > 0
@@ -677,18 +676,11 @@ func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, re
 		stack = to
 		switch {
 		case s.field:
-			f := buf.nodes[s.node].field
-			if f.Name != "" && f.Name == prevText {
-				f.Name = "" // its label was just read (approximates NVDA not repeating a label)
-			}
-			out = append(out, preset.NVDABrowseEnter(loc, buf.settings, f, reason)...)
-			prevText = ""
+			out = append(out, preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[s.node].field, reason)...)
 		case buf.nodes[s.node].internal == "ListMarker":
 			out = append(out, symbolName(loc, s.text))
-			prevText = ""
 		case s.text != "":
 			out = append(out, s.text)
-			prevText = s.text
 		}
 	}
 	if blank {

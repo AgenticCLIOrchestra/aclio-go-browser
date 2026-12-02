@@ -18,10 +18,10 @@ func TestE2EContainerKeys(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"<", []string{"bullet", "Apples"}},                            // still in the list: not announced again
-		{",", []string{"out of list", "Search", "heading", "level 2"}}, // read as a focus change: content first
-		{",", []string{"Bottom", "Query", "edit", "Go", "button"}},     // the main landmark ends the page
-		{"Shift+,", []string{"Welcome", "heading", "level 1"}},         // the main landmark's start
+		{"<", []string{"bullet", "Apples"}},                                 // still in the list: not announced again
+		{",", []string{"out of list", "Search", "heading", "level 2"}},      // read as a focus change: content first
+		{",", []string{"Bottom", "Query", "Query", "edit", "Go", "button"}}, // the main landmark ends the page; a focus read says the field's name too
+		{"Shift+,", []string{"Welcome", "heading", "level 1"}},              // the main landmark's start
 	} {
 		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
 			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)

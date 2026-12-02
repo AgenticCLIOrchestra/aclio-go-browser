@@ -55,8 +55,8 @@ func TestNVDABrowseEnterFieldProperties(t *testing.T) {
 		want []string
 	}{
 		{BrowseField{Role: "link", Content: "Skip", AXState: AXState{SamePage: true, Visited: true}}, []string{"visited", "same page", "link", "Skip"}},
-		{BrowseField{Role: "textbox", Name: "Email", AXState: AXState{Placeholder: ptr("name@example.com")}}, []string{"Email", "edit", "name@example.com"}},
-		{BrowseField{Role: "textbox", Name: "Code", Value: "12", AXState: AXState{Invalid: ptr("true"), ErrorMessage: ptr("Too short")}},
+		{BrowseField{Role: "textbox", Name: "Email", NameExplicit: true, AXState: AXState{Placeholder: ptr("name@example.com")}}, []string{"Email", "edit", "name@example.com"}},
+		{BrowseField{Role: "textbox", Name: "Code", NameExplicit: true, Value: "12", AXState: AXState{Invalid: ptr("true"), ErrorMessage: ptr("Too short")}},
 			[]string{"Code", "edit", "invalid entry", "12", "Too short"}},
 		{BrowseField{Role: "button", Content: "Save", AXState: AXState{Details: []string{"comment"}, Current: ptr("step")}}, []string{"button", "current step", "has comment", "Save"}},
 	} {

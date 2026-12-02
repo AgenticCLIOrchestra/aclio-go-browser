@@ -375,6 +375,7 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	if ax.Name != nil {
 		f.Name = strings.TrimSpace(*ax.Name)
 	}
+	f.NameExplicit, f.LabelVisible = nameFrom(b, n)
 	if ax.Value != nil {
 		f.Value = *ax.Value
 	}
@@ -414,6 +415,34 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	// the whole table (assignTableCells).
 	f.Content = strings.TrimSpace(b.textOf(i))
 	return f
+}
+
+// nameFrom is where n's name came from, as NVDA's buffer sees it: whether
+// it is explicit (Chromium's explicit-name: from any source but the
+// content), and whether the element it came from (the first related node of
+// the source used, Chromium's labelled-by relation: a <label>, <legend>,
+// aria-labelledby target) is visible, that is in the tree, not ignored,
+// with text (the backend's getLabelInfo).
+func nameFrom(b *vbuf, n cdpAXNode) (explicit, labelVisible bool) {
+	if n.Name == nil || n.Name.Value == "" {
+		return false, false
+	}
+	for _, src := range n.Name.Sources {
+		if src.Superseded || src.Value == nil || src.Value.Value == "" {
+			continue
+		}
+		explicit = src.Type != "contents"
+		for _, rel := range []*cdpRelatedNodes{src.AttributeValue, src.NativeSourceValue} {
+			if rel == nil || len(rel.RelatedNodes) == 0 {
+				continue
+			}
+			t, ok := b.byBackend[rel.RelatedNodes[0].BackendDOMNodeID]
+			labelVisible = ok && !b.nodes[t].ax.Ignored && strings.TrimSpace(b.textOf(t)) != ""
+			break
+		}
+		return explicit, labelVisible
+	}
+	return false, false
 }
 
 // detailsKind is the kind of the aria-details target with backendDOMNodeId

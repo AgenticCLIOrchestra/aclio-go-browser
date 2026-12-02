@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.68.0] - 2026-12-02
+
+### Added
+- `preset.BrowseField.NameExplicit` and `LabelVisible`: where a field's name came from (Chromium's `explicit-name`) and whether the element it came from (the first `<label>`, `<legend>` or `aria-labelledby` target, from the name's CDP sources) is rendered with text
+- `preset.NVDAAlwaysReportName`
+- A `/labels` test page, `TestE2EBrowseLabels`
+
+### Changed
+- Browse mode says a field's name by line and in say all as NVDA does (speech's `alwaysReportName`, set by its Chromium buffer), replacing the approximation that dropped a name only when the text just before matched it. An explicit name whose label isn't visible (an `aria-label`, a hidden `aria-labelledby` target) is said; one from a visible `<label>`, `<legend>` or `aria-labelledby` target isn't, wherever that label is; landmarks and regions always say theirs. Quick navigation and focus always say the name
+- A check box or radio button without a visible label, and a link, button, heading, graphic, tab or menu item with no text of its own, reads its name as its text ("check box", "not checked", "Subscribe"; "button", "Close")
+- A table's name isn't said by line; a table without a visible caption reads it as its summary after its size
+- A `<fieldset>` reads "grouping" and then its legend, not "Ship grouping" and the legend again
+
 ## [0.67.0] - 2026-12-02
 
 ### Added
@@ -892,6 +905,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.68.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.67.0...v0.68.0
 [0.67.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.66.0...v0.67.0
 [0.66.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.64.0...v0.65.0
