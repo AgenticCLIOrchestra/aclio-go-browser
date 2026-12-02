@@ -247,15 +247,25 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 		return reviewCopyCommand(a, st, full, cmd, repeats > 0)
 	case reviewFormatting:
 		defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+		// Pressed twice, a browseable message; three times, nothing
+		// (script_reportFormatting).
+		if repeats > 1 {
+			return formattingResult(false, repeats), nil
+		}
 		n := reviewNodeAt(a, st, full)
 		if n < 0 || full.nodes[n].ax.BackendNodeID == 0 {
 			sayNVDA(a, tr(a, "No formatting information"))
-		} else if id, err := resolveBackend(a.cdp, full.nodes[n].ax.BackendNodeID, reportGroup); err != nil {
-			return "", err
-		} else if err := sayFormatting(a, id); err != nil {
+			return formattingResult(false, repeats), nil
+		}
+		id, err := resolveBackend(a.cdp, full.nodes[n].ax.BackendNodeID, reportGroup)
+		if err != nil {
 			return "", err
 		}
-		return "NVDA reported this; nothing changed, and the key didn't reach the page.", nil
+		shown, err := reportOrShowFormatting(a, id, repeats)
+		if err != nil {
+			return "", err
+		}
+		return formattingResult(shown, repeats), nil
 	}
 	result := moved
 	withReview(st, func() {
@@ -336,7 +346,7 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 			sayNVDA(a, tr(a, "Movement by page not supported"))
 		case reviewSayAll:
 			n := 0
-			for l := st.line; l <= last && n < nvdaSayAllLimit; l++ {
+			for l := st.line; l <= last; l++ {
 				speakLine(a, buf, l)
 				n++
 			}

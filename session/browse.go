@@ -141,8 +141,6 @@ type nvdaState struct {
 }
 
 const (
-	// nvdaSayAllLimit caps how many lines say all reads in one key press.
-	nvdaSayAllLimit = 200
 	// nvdaLinesPerPage is how far Page Up / Page Down move
 	// (virtualBuffers.linesPerPage).
 	nvdaLinesPerPage = 25
@@ -690,10 +688,12 @@ func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, re
 }
 
 // sayAll reads from the cursor's line on, moving the cursor along, as NVDA's
-// say all does, up to nvdaSayAllLimit lines, and returns how many it read.
+// say all does, to the end of the document, and returns how many lines it
+// read. NVDA reads on until a key stops it; a key in the same batch marks
+// what it hadn't got to as cut off (see interrupt.go).
 func sayAll(a *announcer, buf *vbuf) int {
 	n := 0
-	for l := a.nvda.line; l < len(buf.lines) && n < nvdaSayAllLimit; l++ {
+	for l := a.nvda.line; l < len(buf.lines); l++ {
 		speakLine(a, buf, l)
 		n++
 	}
@@ -1131,11 +1131,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	case k.nvda && k.base == "ArrowDown" && !k.ctrl && !k.alt:
 		n := 0
 		onDemand(st, func() { n = sayAll(a, buf) })
-		msg := fmt.Sprintf("NVDA read %d lines with say all.", n)
-		if st.line < last {
-			msg = fmt.Sprintf("NVDA read %d lines with say all (the simulation stops at %d; press it again to read on).", n, nvdaSayAllLimit)
-		}
-		return handled(msg)
+		return handled(fmt.Sprintf("NVDA read %d lines with say all, to the end of the page.", n))
 	case k.nvda:
 		return handled("NVDA command not simulated: nothing happened, and the key didn't reach the page.")
 	case k.alt && !k.ctrl && !k.shift && !k.meta && (k.base == "ArrowDown" || k.base == "ArrowUp"):
