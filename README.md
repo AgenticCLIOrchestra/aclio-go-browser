@@ -509,6 +509,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **Reading keys** (the `press` action): ArrowDown / ArrowUp read the next / previous line (at either end, the same line
   again), ArrowRight / ArrowLeft a character, Control+ArrowRight / Control+ArrowLeft a word, Home / End the line's
   first / last character, PageDown / PageUp move 25 lines, Control+Home / Control+End go to the top / bottom, and
+  Moving by character or word says, before the character or word, the fields it leaves and enters (speech's
+  `extraDetail`): "out of link" or "out of main landmark" for each one left, then what each one entered is, without
+  its text ("same page link", "list with 2 items"). A list item counts here as it doesn't by line: "list item",
+  "level 2" in a nested list.
   NVDA+ArrowDown reads to the end of the page (say all, however long). A key pressed in the same `Perform` marks it
   cut off, but the cursor still ends on the page's last line, where real NVDA would stop where speech got to. NVDA's
   modifier is written `NVDA+`,

@@ -8,6 +8,45 @@ import (
 // Browse mode wording: single-line fields read whole (role first when moving
 // by line, content first for quick navigation and focus), containers
 // announced on entry and left with "out of …" (but not landmarks).
+// By character or word (BrowseDetail), a field entered says what it is but
+// not its text, a list item is a marker with its level, and leaving a
+// single-line field or any container (a landmark too) says "out of …".
+func TestNVDABrowseDetail(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		f    BrowseField
+		want []string
+	}{
+		{"link", BrowseField{Role: "link", Name: "terms", Content: "terms"}, []string{"link"}},
+		{"list item", BrowseField{Role: "listitem", AXState: AXState{Level: ptr(2)}}, []string{"list item", "level 2"}},
+		{"list", BrowseField{Role: "list", Items: 2}, []string{"list", "with 2 items"}},
+		{"edit with a label", BrowseField{Role: "textbox", Name: "Query", NameExplicit: true, LabelVisible: true}, []string{"edit"}},
+	} {
+		if got := NVDABrowseEnter(nil, nil, c.f, BrowseDetail); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("enter %s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	noLists := NVDADefaults()
+	noLists.ReportLists = false
+	if got := NVDABrowseEnter(nil, &noLists, BrowseField{Role: "listitem", AXState: AXState{Level: ptr(2)}}, BrowseDetail); got != nil {
+		t.Errorf("list item, lists off: %q", got)
+	}
+	for _, c := range []struct {
+		f    BrowseField
+		want []string
+	}{
+		{BrowseField{Role: "link", Content: "terms"}, []string{"out of link"}},
+		{BrowseField{Role: "main"}, []string{"out of main landmark"}},
+		{BrowseField{Role: "list", Items: 2}, []string{"out of list"}},
+		{BrowseField{Role: "listitem"}, nil},
+		{BrowseField{Role: "separator"}, nil},
+	} {
+		if got := NVDABrowseExitDetail(nil, nil, c.f); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("exit %s: %q, want %q", c.f.Role, got, c.want)
+		}
+	}
+}
+
 func TestNVDABrowseEnter(t *testing.T) {
 	for _, c := range []struct {
 		name   string
