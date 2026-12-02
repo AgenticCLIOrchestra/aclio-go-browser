@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.79.0] - 2026-12-02
+
+### Added
+- NVDA's global information commands: NVDA+End ("No status line found", as Chrome has no status bar object), NVDA+F12 (the time; pressed twice, the date), Shift+Numpad2 (the focused element's shortcut key, or "No shortcut key"), NVDA+Numpad Delete and NVDA+Shift+Numpad Delete (where the text at the caret or review cursor is on screen, "Positioned at x, y", or an object's edges as parts of the screen), with their laptop keys, spoken on demand too
+- NVDA+B says in its result why it isn't simulated (it reads Chrome's own window controls)
+- `TestE2EGlobalInfoCommands` and `TestLocationMessages`
+
 ## [0.78.0] - 2026-12-02
 
 ### Added
@@ -988,6 +995,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.79.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.78.0...v0.79.0
 [0.78.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.77.0...v0.78.0
 [0.77.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.76.0...v0.77.0
 [0.76.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.75.0...v0.76.0

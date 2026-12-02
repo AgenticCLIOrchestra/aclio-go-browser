@@ -365,6 +365,20 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
   last. That's a copy or cut, with the page's own `clipboardData` if a handler set it, else the selection; or
   `navigator.clipboard.writeText`. Otherwise it says "There is no text on the clipboard", or from 1024 characters on,
   how many. The system clipboard itself is never read.
+- **NVDA+End** (`reportStatusLine`; laptop NVDA+Shift+End): "No status line found", as Chrome's window has no status
+  bar object for NVDA to find.
+- **NVDA+F12** (`dateTime`): the time ("3:04 PM", no seconds, as Windows' clock shows by default); pressed twice, the
+  date ("Wednesday, December 2, 2026"), in US English formats.
+- **Shift+Numpad2** (`reportFocusObjectAccelerator`; laptop NVDA+Control+Shift+.): the focused element's shortcut key
+  (`aria-keyshortcuts`, "Alt plus Q") or "No shortcut key".
+- **NVDA+Numpad Delete** (`reportCaretLocation`; laptop NVDA+Delete): where the text at the caret is on screen,
+  "Positioned at 120, 340" in screen pixels: in browse mode the top left of the element the cursor is in (a virtual
+  buffer's point is its field's object's location), otherwise of the focused element. **NVDA+Shift+Numpad Delete**
+  (`reportReviewCursorLocation`) gives the review cursor's, or, reviewing an object, its edges as parts of the screen
+  ("Object edges positioned 2.0 percent from left edge of screen, …"). Screen pixels are the page's CSS pixels offset
+  by the window's place and frame, times the device pixel ratio. With no location, "No location information".
+- **NVDA+B** (`speakForeground`) isn't simulated: it reads every object in the browser window, Chrome's own toolbars
+  and tabs included, which the simulation doesn't have.
 
 **NVDA's last speech** (its `_lastSpeech`):
 - **What's kept:** the text of NVDA's last utterance (speak call), its sounds and beeps left out. It's kept before the
