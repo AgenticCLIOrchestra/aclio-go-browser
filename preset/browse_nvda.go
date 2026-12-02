@@ -31,6 +31,11 @@ type BrowseField struct {
 	// content (Chromium's explicit-name: aria-label, aria-labelledby, a
 	// <label>, <legend> or <caption>, a placeholder, a title, …).
 	NameExplicit bool
+	// Clickable is set when Chromium gives the field the "click" action
+	// (NVDA's CLICKABLE state): it responds to mouse clicks itself and its
+	// role has no other action (a link jumps, a button presses, a check box
+	// checks, a text field activates), as a div with onclick.
+	Clickable bool
 	// LabelVisible is set when the element the name came from (the first of
 	// a <label>, <legend> or aria-labelledby target, Chromium's labelled-by
 	// relation) is rendered and has text, so the reader meets it as text.

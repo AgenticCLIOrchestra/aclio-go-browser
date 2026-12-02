@@ -100,6 +100,13 @@ lb.addEventListener('keydown', (e) => {
 </p>
 <p>Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega.</p>
 <p>End.</p>`,
+		"/clickable": `<!doctype html><title>Clickable</title>
+<div onclick="1">Open settings</div>
+<div onclick="1"><span onclick="1">Nested</span> card</div>
+<p>Plain <span onmousedown="1">tap</span> text</p>
+<h2 onclick="1">Heading</h2>
+<button onclick="1">Button</button>
+<ul><li onclick="1">Item</li></ul>`,
 		"/labels": `<!doctype html><title>Labels</title>
 <p><label for="a">Query</label> <input id="a"></p>
 <p><input aria-label="Search"></p>

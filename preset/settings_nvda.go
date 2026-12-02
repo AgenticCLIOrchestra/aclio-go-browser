@@ -57,6 +57,11 @@ type NVDASettings struct {
 	ReportFigures   bool // figures
 	ReportFrames    bool // frames (iframes)
 	ReportHighlight bool // highlighted (marked) text
+	// ReportClickable: "clickable" as the cursor enters an element with
+	// Chromium's click action (a mouse listener on an element that is
+	// otherwise layout, a div with onclick), outermost only
+	// (reportClickable).
+	ReportClickable bool
 
 	// Browse mode (config.conf["virtualBuffers"]).
 
@@ -134,6 +139,7 @@ func NVDADefaults() NVDASettings {
 		ReportFigures:                true,
 		ReportFrames:                 true,
 		ReportHighlight:              true,
+		ReportClickable:              true,
 		EnableOnPageLoad:             true,
 		AutoSayAllOnPageLoad:         true,
 		AutoPassThroughOnFocusChange: true,

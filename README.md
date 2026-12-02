@@ -476,7 +476,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
   regions), figures, frames or highlights turned off, NVDA reads those fields in browse mode as plain text, with no role,
   states or "out of …" (`ControlField.getPresentationCategory`'s layout). Articles are off by default, so an article
   isn't announced unless `ReportArticles` is on. Landmarks off also leaves out the landmarks focus moves into, and tables
-  off an unnamed table.
+  off an unnamed table. `ReportClickable` off leaves out "clickable".
 - **Page load:** `EnableOnPageLoad` (a page that loads starts in browse mode) and `AutoSayAllOnPageLoad` (it is read
   through), both on; see browse mode's page load.
 - **Browse mode:** with `AutoPassThroughOnFocusChange` off, focus moving doesn't switch between browse and focus mode.
@@ -506,6 +506,13 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   activation and the report commands all reach into them. Highlighted text (`<mark>`, Chrome's IA2_ROLE_MARK, NVDA's
   marked content, with `reportHighlight` on by default) is a container read within its line: "Read the highlighted
   noted out of highlighted text".
+- **Clickable** (speech's `reportClickable`, on by default): entering an element Chromium gives the "click" action
+  says "clickable" before its text ("clickable", "Open settings" for a `<div onclick>`). Chromium gives it to an
+  element that responds to mouse clicks itself (a click, mousedown or mouseup listener, contenteditable; DOMSnapshot's
+  `isClickable`) when its role has no action of its own: a link jumps, a button presses, a check box checks, a text
+  field activates, so those never say it, and a `<label>` has no action. Only the outermost clickable entered speaks,
+  until text breaks the run, and
+  only when it is otherwise layout: a clickable heading says "heading" and keeps those inside it quiet.
 - **Reading keys** (the `press` action): ArrowDown / ArrowUp read the next / previous line (at either end, the same line
   again), ArrowRight / ArrowLeft a character, Control+ArrowRight / Control+ArrowLeft a word, Home / End the line's
   first / last character, PageDown / PageUp move 25 lines, Control+Home / Control+End go to the top / bottom, and

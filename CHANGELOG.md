@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.71.0] - 2026-12-02
+
+### Added
+- "clickable" in browse mode, as NVDA's `reportClickable`: entering an element with Chromium's click action (it responds to mouse clicks itself, from DOMSnapshot's `isClickable`, and its role has no action of its own) says "clickable" when it is otherwise layout, the outermost only until text breaks the run; by line, in say all and by character or word
+- `preset.NVDASettings.ReportClickable` (on by default) and `preset.BrowseField.Clickable`
+- The agent prompt names `ReportClickable` when a preset turns it off
+- A `/clickable` test page, `TestE2EClickable`, `TestClickAction` and `TestClickableSpeech`
+
 ## [0.70.0] - 2026-12-02
 
 ### Added
@@ -921,6 +929,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.71.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.70.0...v0.71.0
 [0.70.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.69.0...v0.70.0
 [0.69.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.68.0...v0.69.0
 [0.68.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.67.0...v0.68.0

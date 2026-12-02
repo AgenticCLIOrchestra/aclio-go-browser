@@ -209,6 +209,7 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool { return s.ReportFigures }, "figures in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportFrames }, "frames in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportHighlight }, "highlighted text in browse mode"},
+	{func(s preset.NVDASettings) bool { return s.ReportClickable }, `"clickable" in browse mode`},
 }
 
 // nvdaSettingsDiffGuide tells the agent how p's NVDA settings differ from
