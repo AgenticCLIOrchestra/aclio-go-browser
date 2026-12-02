@@ -334,7 +334,7 @@ func tableReadKey(a *announcer, buf *vbuf, axis tableAxis, first bool) string {
 			speakCell(a, buf, cur, true)
 			n++
 			next, _, nsel, edge, ok := findCell(buf, st, moveNext, axis)
-			if !ok || edge || n >= nvdaSayAllLimit {
+			if !ok || edge {
 				break
 			}
 			st.tableSel = nsel

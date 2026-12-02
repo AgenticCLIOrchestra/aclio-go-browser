@@ -386,6 +386,9 @@ between, is a repeated press. An agent's presses never come within NVDA's half s
 - **NVDA+T:** the third press copies the title ("Copied to clipboard: Doc - Google Chrome").
 - **NVDA+Shift+Up arrow:** the fourth press shows the selection in a window of its own, saying nothing (the action's
   result says so).
+- **NVDA+F and NVDA+Shift+F** (`reportOrShowFormattingAtCaret`, `reportFormatting`): the second press shows the
+  formatting in a browseable message titled "Formatting", saying nothing (the action's result says so); with no
+  formatting it says "No formatting information" again. A third press does nothing.
 
 In beeps speech mode a report beeps once, a spelling too; in on-demand mode it speaks.
 
@@ -506,7 +509,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **Reading keys** (the `press` action): ArrowDown / ArrowUp read the next / previous line (at either end, the same line
   again), ArrowRight / ArrowLeft a character, Control+ArrowRight / Control+ArrowLeft a word, Home / End the line's
   first / last character, PageDown / PageUp move 25 lines, Control+Home / Control+End go to the top / bottom, and
-  NVDA+ArrowDown reads to the end (say all, up to 200 lines per key press). NVDA's modifier is written `NVDA+`,
+  NVDA+ArrowDown reads to the end of the page (say all, however long). A key pressed in the same `Perform` marks it
+  cut off, but the cursor still ends on the page's last line, where real NVDA would stop where speech got to. NVDA's
+  modifier is written `NVDA+`,
   `Insert+` or `CapsLock+`.
 - **Paragraphs and sentences** (cursorManager's `moveByParagraph` and `moveBySentence`): Control+ArrowDown /
   Control+ArrowUp go to the start of the next / previous paragraph and read all of it. NVDA's default paragraph style

@@ -19,9 +19,9 @@ import (
 // NVDA+C the clipboard. In browse mode they look at the browse mode cursor,
 // otherwise at the focused element, as NVDA does (its tree interceptor
 // unless it passes keys through). Each speaks even in on-demand speech mode
-// (speakOnDemand). Pressing one twice or three times (spelling, character
-// descriptions, a browseable message) isn't simulated: an agent's presses are
-// never close enough together to count as repeats.
+// (speakOnDemand). Pressing one again (see report's repeats) spells what it
+// reported, with character descriptions, or shows it in a browseable
+// message, as NVDA does.
 
 type reportCommand int
 
@@ -100,7 +100,9 @@ func report(a *announcer, cmd reportCommand, browse bool, repeats int) (string, 
 		case reportLink:
 			err = reportLinkDestination(a, browse)
 		case reportFormatting:
-			err = reportFormattingAtCaret(a, browse)
+			var shown bool
+			shown, err = reportFormattingAtCaret(a, browse, repeats)
+			result = formattingResult(shown, repeats)
 		case reportDetails:
 			err = reportDetailsSummary(a, browse)
 		case reportClipboard:
@@ -268,14 +270,50 @@ func reportLinkDestination(a *announcer, browse bool) error {
 }
 
 // reportFormattingAtCaret speaks the formatting of the text at the caret
-// (NVDA+F), as one message (preset.NVDAFormatting), or "No formatting
-// information".
-func reportFormattingAtCaret(a *announcer, browse bool) error {
+// (NVDA+F, reportOrShowFormattingAtCaret), as one message
+// (preset.NVDAFormatting), or "No formatting information". Pressed a
+// second time, NVDA shows it in a browseable message instead and reports
+// shown, speaking nothing ("No formatting information" is spoken either
+// way); a third time, it does nothing.
+func reportFormattingAtCaret(a *announcer, browse bool, repeats int) (shown bool, err error) {
+	if repeats > 1 {
+		return false, nil
+	}
 	id, err := caretObject(a, browse)
 	if err != nil {
-		return err
+		return false, err
 	}
-	return sayFormatting(a, id)
+	return reportOrShowFormatting(a, id, repeats)
+}
+
+// reportOrShowFormatting is NVDA's _reportFormattingHelper for the text
+// node or element with object id: the first press speaks the formatting,
+// the second shows it in a browseable message ("Formatting") and reports
+// shown. "No formatting information" is spoken either way.
+func reportOrShowFormatting(a *announcer, id string, repeats int) (shown bool, err error) {
+	if repeats == 0 {
+		return false, sayFormatting(a, id)
+	}
+	f, err := formatAt(a, id)
+	if err != nil || f == nil {
+		if err == nil {
+			sayNVDA(a, tr(a, "No formatting information"))
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+// formattingResult is what a formatting report returns: shown in a
+// browseable message, nothing more (a third press), or reported.
+func formattingResult(shown bool, repeats int) string {
+	switch {
+	case shown:
+		return "NVDA showed the formatting in a window of its own (a browseable message titled \"Formatting\"), saying nothing; the key didn't reach the page."
+	case repeats > 1:
+		return "NVDA did nothing more; the key didn't reach the page."
+	}
+	return "NVDA reported this; nothing changed, and the key didn't reach the page."
 }
 
 // sayFormatting says the formatting of the text node or element with object

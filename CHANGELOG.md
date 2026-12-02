@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.69.0] - 2026-12-02
+
+### Added
+- NVDA+F and NVDA+Shift+F pressed twice show the formatting in a browseable message titled "Formatting", saying nothing (the action's result says so; "No formatting information" is still spoken), and a third press does nothing, as NVDA's `reportOrShowFormattingAtCaret` and `reportFormatting` do
+- `TestE2ESayAllToEnd` and `TestE2EFormattingTwice`
+
+### Changed
+- Say all reads to the end of the page, however long: the 200-line limit per key press is gone, from NVDA+ArrowDown, page load, the review cursor's say all and NVDA+Control+Alt+ArrowRight / ArrowDown in a table
+
 ## [0.68.0] - 2026-12-02
 
 ### Added
@@ -905,6 +914,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.69.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.68.0...v0.69.0
 [0.68.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.67.0...v0.68.0
 [0.67.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.66.0...v0.67.0
 [0.66.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.65.0...v0.66.0
