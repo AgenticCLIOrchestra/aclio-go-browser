@@ -1002,8 +1002,38 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		onDemand(st, func() { sayNVDA(a, last...) })
 		return handled("NVDA repeated the last thing it said; the key didn't reach the page.")
 	}
+	// The global information commands (see globalinfo.go).
+	switch gestureID(k) {
+	case gestureID(parseKey("NVDA+end")):
+		onDemand(st, func() { sayNVDA(a, tr(a, "No status line found")) })
+		return handled("NVDA found no status bar in the browser window; the key didn't reach the page.")
+	case gestureID(parseKey("NVDA+f12")):
+		onDemand(st, func() { sayDateTime(a, repeats) })
+		return handled("NVDA said the time (pressed again, the date); the key didn't reach the page.")
+	case gestureID(parseKey("NVDA+b")):
+		return handled("NVDA command not simulated: NVDA+B reads every object in the browser window, Chrome's own toolbars and tabs included, which the simulation doesn't have. Nothing happened, and the key didn't reach the page.")
+	}
 	if a.cdp == nil {
 		return false, nil, nil
+	}
+	switch gestureID(k) {
+	case gestureID(parseKey("shift+numpad2")):
+		onDemand(st, func() { sayShortcutKey(a) })
+		return handled("NVDA reported the focused element's shortcut key; the key didn't reach the page.")
+	case gestureID(parseKey("NVDA+numpadDelete")):
+		var err error
+		onDemand(st, func() { err = sayCaretLocation(a, mode == action.NVDAModeBrowse) })
+		if err != nil {
+			return true, nil, err
+		}
+		return handled("NVDA reported where the text at its cursor is on screen; the key didn't reach the page.")
+	case gestureID(parseKey("NVDA+shift+numpadDelete")):
+		var err error
+		onDemand(st, func() { err = sayReviewLocation(a, st) })
+		if err != nil {
+			return true, nil, err
+		}
+		return handled("NVDA reported where its review cursor is on screen; the key didn't reach the page.")
 	}
 	// NVDA+F7 opens the Elements List, in any mode with a document.
 	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta && k.base == "F7" {
