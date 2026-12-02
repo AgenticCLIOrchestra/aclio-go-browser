@@ -111,7 +111,18 @@ type pageDOM struct {
 	password map[int]bool
 	visited  map[string]bool
 	url      string
+	// table holds each element's table attributes, by backendDOMNodeId:
+	// rowspan / colspan (a <td> or <th>), aria-rowspan / aria-colspan,
+	// aria-rowindex / aria-colindex and aria-rowcount / aria-colcount, by
+	// lower-case name (see tableAttrs).
+	table map[int]map[string]string
+	// cellTag is set for a <td> or <th>: its spans are its rowspan and
+	// colspan, not its aria-rowspan and aria-colspan.
+	cellTag map[int]bool
 }
+
+// tableAttrs are the attributes pageDOM.table keeps.
+var tableAttrs = []string{"rowspan", "colspan", "aria-rowspan", "aria-colspan", "aria-rowindex", "aria-colindex", "aria-rowcount", "aria-colcount"}
 
 // graftFrame adds an iframe's accessibility nodes (its document's root
 // first) to nodes, under the node of its <iframe> element (backendDOMNodeId
@@ -161,7 +172,8 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 	if err := cdpSend(s, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{"display"}}, &snap); err != nil {
 		return pageDOM{}, err
 	}
-	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{}}
+	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{},
+		table: map[int]map[string]string{}, cellTag: map[int]bool{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
 			return snap.Strings[i]
@@ -182,10 +194,22 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 				break
 			}
 			id := doc.Nodes.BackendNodeID[i]
-			input := i < len(doc.Nodes.NodeName) && strings.EqualFold(str(doc.Nodes.NodeName[i]), "input")
+			tag := ""
+			if i < len(doc.Nodes.NodeName) {
+				tag = strings.ToLower(str(doc.Nodes.NodeName[i]))
+			}
+			input := tag == "input"
+			if tag == "td" || tag == "th" {
+				dom.cellTag[id] = true
+			}
 			for j := 0; j+1 < len(attrs); j += 2 {
 				name, value := strings.ToLower(str(attrs[j])), str(attrs[j+1])
 				switch {
+				case slices.Contains(tableAttrs, name):
+					if dom.table[id] == nil {
+						dom.table[id] = map[string]string{}
+					}
+					dom.table[id][name] = value
 				case name == "aria-current":
 					if c := ariaCurrent(value); c != "" {
 						dom.current[id] = c
@@ -277,6 +301,7 @@ func vbufFromNodes(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings) *vb
 	for i := range b.nodes {
 		b.nodes[i].field = browseField(b, i)
 	}
+	assignTableCells(b)
 	// A dialog or application inside another field is a marker; categories
 	// are worked out once fields know whether they are nested.
 	for i := range b.nodes {
@@ -373,13 +398,9 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	switch f.Role {
 	case "list":
 		f.Items = b.countDescendants(i, "listitem", "list")
-	case "table", "grid", "treegrid":
-		for _, r := range b.descendantsWithRole(i, "row", "table") {
-			f.Rows++
-			f.Columns = max(f.Columns, len(b.descendantsWithRole(r, "cell", "row"))+len(b.descendantsWithRole(r, "gridcell", "row"))+
-				len(b.descendantsWithRole(r, "columnheader", "row"))+len(b.descendantsWithRole(r, "rowheader", "row")))
-		}
 	}
+	// A table's rows and columns, and its cells' places, are worked out for
+	// the whole table (assignTableCells).
 	f.Content = strings.TrimSpace(b.textOf(i))
 	return f
 }
@@ -475,11 +496,11 @@ func (b *vbuf) textOf(i int) string {
 }
 
 // stackOf is node i's ancestors that NVDA announces as context when the
-// cursor enters them (containers and markers), outermost first.
+// cursor enters them (containers, markers and table cells), outermost first.
 func (b *vbuf) stackOf(i int) []int {
 	var out []int
 	for p := b.nodes[i].parent; p >= 0; p = b.nodes[p].parent {
-		if c := b.nodes[p].cat; c == preset.BrowseContainer || c == preset.BrowseMarker {
+		if c := b.nodes[p].cat; c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell {
 			out = append(out, p)
 		}
 	}

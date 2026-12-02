@@ -522,7 +522,7 @@ func switchReviewMode(a *announcer, st *nvdaState, buf *vbuf, next bool) string 
 			sayNVDA(a, tr(a, "blank"))
 			return
 		}
-		items, _ := speakSegs(localeOf(a), text, text.lines[st.line].segs, nodesOf(text, st.stack), preset.BrowseCaret)
+		items, _ := speakSegs(localeOf(a), text, text.lines[st.line].segs, nodesOf(text, st.stack), preset.BrowseCaret, &st.cell)
 		sayNVDA(a, items...)
 	})
 	return fmt.Sprintf("NVDA's review cursor is in %s now.", reviewModeLabels[i].label)

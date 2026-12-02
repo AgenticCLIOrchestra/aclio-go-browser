@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.57.0] - 2026-12-02
+
+### Added
+- NVDA's browse mode reads table cells as NVDA does: each cell is a line of its own, and entering one says:
+  - **Row:** its row's header text and "row 2", when the row changed since the last cell NVDA spoke
+  - **Column:** its column's header text and "column 3", when the column changed
+  - **Spans:** "through 4" for a cell spanning rows or columns, "through row 4 column 5" for both
+  - **States:** then its states, `aria-current` and details; entering a table makes NVDA forget the last cell
+- Tables follow Chromium's grid: rows in document order, each cell in the first free column of its row, spanning its `rowspan` / `colspan` (or `aria-rowspan` / `aria-colspan`). A column header heads each column it spans, a row header each row, never itself. Explicit `aria-rowindex`, `aria-colindex`, `aria-rowcount` and `aria-colcount` give the numbers NVDA says
+- `NVDASettings.ReportTableHeaders` (`preset.NVDATableHeaders`: rows and columns, rows, columns or off) and `ReportTableCellCoords`, as NVDA's `reportTableHeaders` and `reportTableCellCoords`
+- `preset.BrowseTableCell` (`BrowseField.Cell`), the `preset.BrowseCell` category, `preset.NVDABrowseCell`, `preset.NVDATableCellState` and `preset.NVDAEnterTable`
+- The agent prompt explains table cells in browse mode
+- `TestE2EBrowseTableCells`, `TestTableGrid`, `TestTableLines`, `TestTableAriaIndexes`, `TestNVDABrowseCell`
+
+### Fixed
+- "Table with N rows and M columns" counts Chromium's grid: a cell spanning columns no longer counts as one column
+
 ## [0.56.0] - 2026-12-02
 
 ### Added
@@ -744,6 +761,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.57.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.56.0...v0.57.0
 [0.56.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.55.0...v0.56.0
 [0.55.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.54.0...v0.55.0
 [0.54.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.53.0...v0.54.0

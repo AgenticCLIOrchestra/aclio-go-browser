@@ -70,11 +70,11 @@ func TestGraftFrame(t *testing.T) {
 	if want := []string{"Before", "Pay now", "After"}; !reflect.DeepEqual(lines, want) {
 		t.Fatalf("lines = %q, want %q", lines, want)
 	}
-	if items, _ := speakSegs(nil, buf, buf.lines[1].segs, nil, preset.BrowseCaret); !reflect.DeepEqual(items, []string{"Pay", "frame", "button", "Pay now"}) {
+	if items, _ := speakSegs(nil, buf, buf.lines[1].segs, nil, preset.BrowseCaret, nil); !reflect.DeepEqual(items, []string{"Pay", "frame", "button", "Pay now"}) {
 		t.Errorf("into the frame = %q", items)
 	}
-	_, stack := speakSegs(nil, buf, buf.lines[1].segs, nil, preset.BrowseCaret)
-	if items, _ := speakSegs(nil, buf, buf.lines[2].segs, stack, preset.BrowseCaret); !reflect.DeepEqual(items, []string{"out of frame", "After"}) {
+	_, stack := speakSegs(nil, buf, buf.lines[1].segs, nil, preset.BrowseCaret, nil)
+	if items, _ := speakSegs(nil, buf, buf.lines[2].segs, stack, preset.BrowseCaret, nil); !reflect.DeepEqual(items, []string{"out of frame", "After"}) {
 		t.Errorf("out of the frame = %q", items)
 	}
 }

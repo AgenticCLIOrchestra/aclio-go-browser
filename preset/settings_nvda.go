@@ -1,6 +1,9 @@
 package preset
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 // NVDASettings are the simulated NVDA's verbosity settings, as NVDA's
 // settings dialog has them (its config.conf): what it reports of objects,
@@ -34,13 +37,19 @@ type NVDASettings struct {
 	// (ControlField.getPresentationCategory's layout), without their role,
 	// states or "out of …".
 
-	ReportLinks       bool // links
-	ReportGraphics    bool // graphics
-	ReportHeadings    bool // headings
-	ReportLists       bool // read-only lists (a list box isn't one)
-	ReportTables      bool // tables; off, a focused unnamed table isn't announced either
-	ReportBlockQuotes bool // block quotes
-	ReportGroupings   bool // named groupings (an unnamed one never is)
+	ReportLinks    bool // links
+	ReportGraphics bool // graphics
+	ReportHeadings bool // headings
+	ReportLists    bool // read-only lists (a list box isn't one)
+	ReportTables   bool // tables; off, a focused unnamed table isn't announced either
+	// ReportTableHeaders is which header cells' text NVDA says as the cursor
+	// enters a table cell (reportTableHeaders): rows and columns by default.
+	ReportTableHeaders NVDATableHeaders
+	// ReportTableCellCoords: "row 2", "column 3" as the cursor enters a
+	// table cell (reportTableCellCoords).
+	ReportTableCellCoords bool
+	ReportBlockQuotes     bool // block quotes
+	ReportGroupings       bool // named groupings (an unnamed one never is)
 	// ReportLandmarks: landmarks and named regions. Off, NVDA doesn't
 	// announce them as focus moves into them either.
 	ReportLandmarks bool
@@ -84,6 +93,17 @@ const (
 	NVDAProgressOff   NVDAProgressBarOutput = "off"   // nothing
 )
 
+// NVDATableHeaders is which table headers NVDA reports (its
+// ReportTableHeaders).
+type NVDATableHeaders string
+
+const (
+	NVDATableHeadersRowsAndColumns NVDATableHeaders = "rowsAndColumns" // the default
+	NVDATableHeadersRows           NVDATableHeaders = "rows"
+	NVDATableHeadersColumns        NVDATableHeaders = "columns"
+	NVDATableHeadersOff            NVDATableHeaders = "off"
+)
+
 // NVDADefaults are NVDA's own default settings (its configSpec).
 func NVDADefaults() NVDASettings {
 	return NVDASettings{
@@ -97,6 +117,8 @@ func NVDADefaults() NVDASettings {
 		ReportHeadings:               true,
 		ReportLists:                  true,
 		ReportTables:                 true,
+		ReportTableHeaders:           NVDATableHeadersRowsAndColumns,
+		ReportTableCellCoords:        true,
 		ReportBlockQuotes:            true,
 		ReportGroupings:              true,
 		ReportLandmarks:              true,
@@ -174,9 +196,16 @@ func NVDAProgressValue(fe *FocusedElement) (string, bool) {
 
 // validateNVDASettings is what is wrong with s, nil when nothing is.
 func validateNVDASettings(s NVDASettings) error {
+	var errs []error
 	switch s.ProgressBarOutput {
 	case NVDAProgressBeep, NVDAProgressSpeak, NVDAProgressBoth, NVDAProgressOff:
-		return nil
+	default:
+		errs = append(errs, fmt.Errorf("NVDASettings.ProgressBarOutput: unknown output %q", s.ProgressBarOutput))
 	}
-	return fmt.Errorf("NVDASettings.ProgressBarOutput: unknown output %q", s.ProgressBarOutput)
+	switch s.ReportTableHeaders {
+	case NVDATableHeadersRowsAndColumns, NVDATableHeadersRows, NVDATableHeadersColumns, NVDATableHeadersOff:
+	default:
+		errs = append(errs, fmt.Errorf("NVDASettings.ReportTableHeaders: unknown value %q", s.ReportTableHeaders))
+	}
+	return errors.Join(errs...)
 }

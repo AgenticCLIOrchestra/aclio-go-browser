@@ -135,7 +135,7 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 			saySpelling(a, lineText(buf.lines[l]), repeats > 1)
 			return nil
 		}
-		items, stack := speakSegs(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret)
+		items, stack := speakSegs(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell)
 		if len(items) == 0 {
 			items = []string{nvdalocale.T(localeOf(a), "", "blank")}
 		}
