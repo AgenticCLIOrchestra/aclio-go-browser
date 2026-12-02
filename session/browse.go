@@ -1385,6 +1385,12 @@ func quickNavError(loc *nvdalocale.Locale, k string, forward bool) string {
 	if l := headingLevel(k); l > 0 {
 		return nvdalocale.TNamed(loc, "", "No "+dir+" heading at level {i}", map[string]string{"i": strconv.Itoa(l)})
 	}
+	if k == "n" {
+		if forward {
+			return nvdalocale.T(loc, "", "no more text after a block of links")
+		}
+		return nvdalocale.T(loc, "", "no more text before a block of links")
+	}
 	return nvdalocale.T(loc, "", "no "+dir+" "+quickNavKeys[k].what)
 }
 
@@ -1398,6 +1404,12 @@ func quickNavDoc(loc *nvdalocale.Locale, k string, forward bool) string {
 	}
 	if l := headingLevel(k); l > 0 {
 		return nvdalocale.TNamed(loc, "", "Moves to the "+dir+" heading at level {i}", map[string]string{"i": strconv.Itoa(l)})
+	}
+	if k == "n" {
+		if forward {
+			return nvdalocale.T(loc, "", "skips forward past a block of links")
+		}
+		return nvdalocale.T(loc, "", "skips backward past a block of links")
 	}
 	return nvdalocale.T(loc, "", "moves to the "+dir+" "+quickNavKeys[k].what)
 }
@@ -1454,11 +1466,35 @@ var quickNavKeys = map[string]quickNavKey{
 	"t": {"table", roleIn("table", "grid", "treegrid")},
 	"s": {"separator", roleIn("separator")},
 	"q": {"block quote", roleIn("blockquote")},
+	"m": {"frame", roleIn("iframe")},
+	"a": {"annotation", roleIn("deletion", "insertion")}, // Chrome's buffer: inserted and deleted content
+	"v": {"visited link", func(f preset.BrowseField) bool { return f.Role == "link" && f.Visited }},
+	"u": {"unvisited link", func(f preset.BrowseField) bool { return f.Role == "link" && !f.Visited }},
+	// Embedded objects match by tag too (see embeddedObject); text paragraphs
+	// and blocks past links aren't elements (see rarequicknav.go), and
+	// errors aren't searchable in Chrome's buffer.
+	"o": {"embedded object", roleIn("application", "dialog", "alertdialog")},
+	"p": {"text paragraph", func(preset.BrowseField) bool { return false }},
+	"n": {"block of links", func(preset.BrowseField) bool { return false }},
+	"w": {"error", func(preset.BrowseField) bool { return false }},
 }
 
 // quickNav moves to the next (or previous) element quick navigation key name
 // matches and reads it, or says there is none ("no next heading").
 func quickNav(a *announcer, buf *vbuf, name string, forward bool) {
+	switch name {
+	case "p":
+		textParagraphNav(a, buf, forward)
+		return
+	case "n":
+		notLinkBlockNav(a, buf, forward)
+		return
+	case "w":
+		// Chrome's buffer has no search for errors (gecko_ia2's
+		// _searchableAttribsForNodeType): NVDA's NotImplementedError message.
+		sayNVDA(a, tr(a, "Not supported in this document"))
+		return
+	}
 	q := quickNavKeys[name]
 	st := a.nvda
 	cur := -1
@@ -1498,6 +1534,9 @@ func quickNavMatch(buf *vbuf, n int, q quickNavKey) bool {
 	}
 	if _, ok := buf.lineOf[n]; !ok {
 		return false
+	}
+	if q.what == "embedded object" && embeddedTags[buf.dom.tag[buf.nodes[n].ax.BackendNodeID]] {
+		return true
 	}
 	return q.match(buf.nodes[n].field)
 }

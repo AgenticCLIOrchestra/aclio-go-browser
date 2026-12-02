@@ -119,7 +119,15 @@ type pageDOM struct {
 	// cellTag is set for a <td> or <th>: its spans are its rowspan and
 	// colspan, not its aria-rowspan and aria-colspan.
 	cellTag map[int]bool
+	// tag is the tag name (lower case) of each element whose tag NVDA
+	// searches by: embeddedTags.
+	tag map[int]string
 }
+
+// embeddedTags are the tags of embedded objects to NVDA's Chrome buffer
+// (quick navigation's O; gecko_ia2's embeddedObject), beside the
+// application and dialog roles.
+var embeddedTags = map[string]bool{"embed": true, "object": true, "applet": true, "audio": true, "video": true, "figure": true}
 
 // tableAttrs are the attributes pageDOM.table keeps.
 var tableAttrs = []string{"rowspan", "colspan", "aria-rowspan", "aria-colspan", "aria-rowindex", "aria-colindex", "aria-rowcount", "aria-colcount"}
@@ -173,7 +181,7 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 		return pageDOM{}, err
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{},
-		table: map[int]map[string]string{}, cellTag: map[int]bool{}}
+		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
 			return snap.Strings[i]
@@ -201,6 +209,9 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 			input := tag == "input"
 			if tag == "td" || tag == "th" {
 				dom.cellTag[id] = true
+			}
+			if embeddedTags[tag] {
+				dom.tag[id] = tag
 			}
 			for j := 0; j+1 < len(attrs); j += 2 {
 				name, value := strings.ToLower(str(attrs[j])), str(attrs[j+1])
