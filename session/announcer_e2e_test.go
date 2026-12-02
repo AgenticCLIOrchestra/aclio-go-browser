@@ -100,6 +100,10 @@ lb.addEventListener('keydown', (e) => {
 </p>
 <p>Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega.</p>
 <p>End.</p>`,
+		"/icons": `<!doctype html><title>Icons</title>
+<p><button aria-label="Close"><span>&#xe5cd;</span></button></p>
+<p><a href="/home" aria-label="Home"><span>&#xe88a;</span></a></p>
+<p><a href="/x" aria-label="Close dialog">X</a></p>`,
 		"/unlabelled": `<!doctype html><title>Unlabelled</title>
 <p><a href="/files/annual-report.pdf"></a></p>
 <p><a href="/docs/"><img src="/img/arrow.png"></a></p>

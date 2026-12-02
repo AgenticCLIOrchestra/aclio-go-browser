@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.74.0] - 2026-12-02
+
+### Added
+- `preset.NVDAUsefulContent` (NVDA's `nodeHasUsefulContent`)
+- An `/icons` test page, `TestE2EIconFontNames` and `TestNVDAUsefulContent`
+
+### Changed
+- A link, button, heading, graphic, tab or menu item whose only text isn't useful content to NVDA's buffer (white space, or an icon font's private use glyphs, up to 3 characters) reads its name as its text, as NVDA does: "button", "Close" for an icon font button with an `aria-label`, instead of the glyph
+
+### Removed
+- `TestUsefulContent`, now `TestNVDAUsefulContent` with the check moved to preset
+
 ## [0.73.0] - 2026-12-02
 
 ### Added
@@ -942,6 +954,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.74.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.73.0...v0.74.0
 [0.73.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.72.0...v0.73.0
 [0.72.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.71.0...v0.72.0
 [0.71.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.70.0...v0.71.0

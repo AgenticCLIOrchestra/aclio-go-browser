@@ -25,11 +25,3 @@ func TestNameForURL(t *testing.T) {
 		}
 	}
 }
-
-func TestUsefulContent(t *testing.T) {
-	for text, want := range map[string]bool{"": false, "  ": false, "": false, "a": true, "    ": true} {
-		if got := usefulContent(text); got != want {
-			t.Errorf("usefulContent(%q) = %v, want %v", text, got, want)
-		}
-	}
-}

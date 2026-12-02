@@ -577,8 +577,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     `labelled-by` relation's): it is read once, as text, wherever it is on the page, so `<label>Query</label> <input>`
     is "Query", "edit", and a `<fieldset>` is "grouping", then its legend.
   - **Name as text:** links, buttons, headings, graphics, tabs and menu items show their name as their text, not
-    beside it. So do check boxes and radio buttons without a visible label ("check box", "not checked",
-    "Subscribe"), and an icon button with only an `aria-label` reads "button", "Close".
+    beside it, when they have no useful text of their own (NVDA's `nodeHasUsefulContent`: none, white space, or an
+    icon font's private use glyphs, up to 3 characters). So do check boxes and radio buttons without a visible label
+    ("check box", "not checked", "Subscribe"), and an icon button with only an `aria-label`, or an icon font glyph,
+    reads "button", "Close". With real text, the text stays: `<a aria-label="Close dialog">X</a>` reads "link", "X",
+    and quick navigation says "X", "Close dialog", "link".
   - **Tables:** a table never says its name, but one without a visible `<caption>` (an `aria-label`, say) reads it as
     its summary text after "with 2 rows and 1 column".
   - **Quick navigation and focus** (including the container keys) always say the name, label or not, so a field

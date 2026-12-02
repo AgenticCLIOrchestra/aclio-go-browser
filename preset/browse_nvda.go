@@ -3,6 +3,8 @@ package preset
 import (
 	"slices"
 	"strconv"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
@@ -158,6 +160,22 @@ func nameIsContentNVDA(kind string, f BrowseField) bool {
 	return false
 }
 
+// NVDAUsefulContent reports whether text is content NVDA's buffer counts
+// (nodeHasUsefulContent): more than 3 characters, or one that isn't white
+// space or a private use character (an icon font's glyph). A field whose
+// name is its content shows its name instead of text that isn't.
+func NVDAUsefulContent(text string) bool {
+	if utf8.RuneCountInString(text) > 3 {
+		return true
+	}
+	for _, r := range text {
+		if !unicode.IsSpace(r) && !unicode.Is(unicode.Co, r) {
+			return true
+		}
+	}
+	return false
+}
+
 // NVDAAlwaysReportName reports whether NVDA says f's name as the reading
 // cursor enters it by line or in say all (speech's alwaysReportName; quick
 // navigation and focus always say it): a landmark or region's, and an
@@ -213,10 +231,10 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	case reason == BrowseDetail:
 		// The character or word read next is the text.
 		f.Content = ""
-	case f.Content == "" && !f.Editable && nameIsContentNVDA(r.kind, f):
-		// A field whose name is its content, with no text of its own (an
-		// icon button, a check box with an aria-label), shows its name as
-		// its text.
+	case !NVDAUsefulContent(f.Content) && f.Name != "" && !f.Editable && nameIsContentNVDA(r.kind, f):
+		// A field whose name is its content, with no useful text of its
+		// own (an icon button, its glyph a private use character; a check
+		// box with an aria-label), shows its name as its text.
 		f.Content = f.Name
 	}
 	// By line or in say all, the name only when NVDA always reports it. A

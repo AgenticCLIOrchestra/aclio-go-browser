@@ -2,7 +2,6 @@ package session
 
 import (
 	"strings"
-	"unicode"
 	"unicode/utf8"
 )
 
@@ -74,19 +73,4 @@ func truncateURLName(name string) string {
 		return string([]rune(name)[:30]) + "…"
 	}
 	return name
-}
-
-// usefulContent reports whether text is content NVDA's buffer counts
-// (nodeHasUsefulContent): more than 3 characters, or one that isn't white
-// space or a private use character.
-func usefulContent(text string) bool {
-	if utf8.RuneCountInString(text) > 3 {
-		return true
-	}
-	for _, r := range text {
-		if !unicode.IsSpace(r) && !unicode.Is(unicode.Co, r) {
-			return true
-		}
-	}
-	return false
 }

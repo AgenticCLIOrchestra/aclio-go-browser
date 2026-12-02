@@ -8,6 +8,16 @@ import (
 // Browse mode wording: single-line fields read whole (role first when moving
 // by line, content first for quick navigation and focus), containers
 // announced on entry and left with "out of …" (but not landmarks).
+// Useful content as NVDA's nodeHasUsefulContent counts it: more than 3
+// characters, or one that isn't white space or private use.
+func TestNVDAUsefulContent(t *testing.T) {
+	for text, want := range map[string]bool{"": false, "  ": false, "": false, "": false, "a": true, "    ": true, "X": true} {
+		if got := NVDAUsefulContent(text); got != want {
+			t.Errorf("NVDAUsefulContent(%q) = %v, want %v", text, got, want)
+		}
+	}
+}
+
 // By character or word (BrowseDetail), a field entered says what it is but
 // not its text, a list item is a marker with its level, and leaving a
 // single-line field or any container (a landmark too) says "out of …".
@@ -68,6 +78,9 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{"edit, label", BrowseField{Role: "textbox", Name: "Query", NameExplicit: true, LabelVisible: true, Value: "cats"}, BrowseCaret, []string{"edit", "cats"}},
 		{"link, aria-label", BrowseField{Role: "link", Name: "Close", NameExplicit: true, Content: "X"}, BrowseCaret, []string{"link", "X"}},
 		{"icon button", BrowseField{Role: "button", Name: "Close", NameExplicit: true}, BrowseCaret, []string{"button", "Close"}},
+		{"icon font button", BrowseField{Role: "button", Name: "Close", NameExplicit: true, Content: ""}, BrowseCaret, []string{"button", "Close"}},
+		{"icon font button by B", BrowseField{Role: "button", Name: "Close", NameExplicit: true, Content: ""}, BrowseQuickNav, []string{"Close", "button"}},
+		{"link with text and aria-label", BrowseField{Role: "link", Name: "Close", NameExplicit: true, Content: "X"}, BrowseQuickNav, []string{"X", "Close", "link"}},
 		{"named group, legend", BrowseField{Role: "group", Name: "Ship", NameExplicit: true, LabelVisible: true}, BrowseCaret, []string{"grouping"}},
 		{"named group, aria-label", BrowseField{Role: "group", Name: "Ship", NameExplicit: true}, BrowseCaret, []string{"Ship", "grouping"}},
 		{"plain list", BrowseField{Role: "list", Items: 3}, BrowseCaret, []string{"list", "with 3 items"}},
