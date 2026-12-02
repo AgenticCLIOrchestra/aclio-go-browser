@@ -372,6 +372,9 @@ last row and Control+Alt+Home / End to the first / last column, reading the
 cell ("Edge of table" past the edge, "Not in a table cell" outside one);
 NVDA+Control+Alt+ArrowRight / ArrowDown read on along the row / column, and
 NVDA+Control+Alt+ArrowLeft / ArrowUp read the whole row / column.
+NVDA+Shift+Space turns single letter navigation off (and on): while it's off,
+letters, digits, punctuation and Space reach the page in "Browse" mode, the
+other keys staying NVDA's; each new page starts with it on.
 Enter or Space activates what the cursor is on (on a field or a widget such as
 a combo box, NVDA switches to focus mode instead). Shift with the arrow keys
 (Shift+Control with ArrowLeft / ArrowRight for words, with ArrowDown / ArrowUp

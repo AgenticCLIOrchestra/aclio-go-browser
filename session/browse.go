@@ -81,6 +81,10 @@ type nvdaState struct {
 	// (speech's _speechState): a cell says its row and column only when
 	// they changed.
 	cell preset.NVDATableCellState
+	// letterNavOff is set while single letter navigation is off
+	// (NVDA+Shift+Space; singleLetterNavEnabled): in browse mode, character
+	// keys reach the page. Each new document starts with it on.
+	letterNavOff bool
 	// tableSel is where table navigation last moved (see tablenav.go).
 	tableSel tableSelection
 	// caretAt is where the reading cursor was in each web document NVDA
@@ -523,6 +527,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 		rememberCaret(st)
 		resetCursor(st)
 		st.url = url
+		st.letterNavOff = false // another document: single letter navigation is on again
 	}
 	if st.anchor != 0 {
 		if n, ok := buf.byBackend[st.anchor]; ok {
@@ -983,7 +988,17 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 
 	switch {
-	case k.nvda && k.base == "Space":
+	case k.nvda && k.shift && !k.ctrl && !k.alt && k.base == "Space" && mode == action.NVDAModeBrowse:
+		// Single letter navigation (browseMode's toggleSingleLetterNav), a
+		// browse mode command: off, character keys reach the page.
+		st.letterNavOff = !st.letterNavOff
+		if st.letterNavOff {
+			sayNVDA(a, tr(a, "Single letter navigation off"))
+			return handled("NVDA turned single letter navigation off: in browse mode, character keys (letters, digits, punctuation, Space) now reach the page.")
+		}
+		sayNVDA(a, tr(a, "Single letter navigation on"))
+		return handled("NVDA turned single letter navigation on: in browse mode, letters jump to elements again.")
+	case k.nvda && !k.shift && k.base == "Space":
 		if mode == action.NVDAModeBrowse {
 			switchMode(a, st, action.NVDAModeFocus, false)
 			return handled("NVDA switched to focus mode: keys reach the page.")
@@ -999,6 +1014,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		if k.nvda {
 			return handled("NVDA command not simulated: nothing happened, and the key didn't reach the page.")
 		}
+		return false, nil, nil
+	}
+	// Single letter navigation off: a character key (one character, or
+	// Space, with no modifier but Shift; NVDA's isCharacter) goes to the page
+	// (browseMode's getAlternativeScript).
+	if st.letterNavOff && !k.ctrl && !k.alt && !k.meta && !k.nvda && (singleChar(k) || k.base == "Space") {
 		return false, nil, nil
 	}
 
