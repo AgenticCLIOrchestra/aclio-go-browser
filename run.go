@@ -173,7 +173,13 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 			return res, err
 		}
 		session.SetNVDASpeechModes(b, preset.AllowedNVDASpeechModes(p))
-		session.SetNVDAModes(b, preset.AllowedNVDAModes(p))
+		modes := preset.AllowedNVDAModes(p)
+		if !preset.Allows(p, action.TypeNVDAChangeMode) && !preset.Allows(p, action.TypePress) {
+			// No way out of browse mode (no nvdaChangeMode, no NVDA+Space):
+			// NVDA stays in focus mode, even as a page loads.
+			modes = []action.NVDAMode{action.NVDAModeFocus}
+		}
+		session.SetNVDAModes(b, modes)
 		session.SetNVDAKeyboardLayout(b, p.NVDAKeyboardLayout)
 		session.SetNVDALocale(b, p.NVDALocale)
 		session.SetNVDASettings(b, p.NVDASettings)

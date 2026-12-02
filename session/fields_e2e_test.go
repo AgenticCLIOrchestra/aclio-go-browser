@@ -46,6 +46,9 @@ func TestE2EFieldProperties(t *testing.T) {
 		t.Fatal(err)
 	}
 	browseStep(t, b)
+	// The page loading put NVDA in browse mode (and read it): back to focus
+	// mode, where VoiceOver speaks too.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	for _, c := range []struct{ nvda, vo []string }{
 		{[]string{"main landmark", "Skip", "link"}, []string{"main", "Skip", "link"}},
 		{[]string{"Other", "link", "visited"}, []string{"Other", "link"}},

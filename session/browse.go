@@ -83,6 +83,10 @@ type nvdaState struct {
 	cell preset.NVDATableCellState
 	// tableSel is where table navigation last moved (see tablenav.go).
 	tableSel tableSelection
+	// caretAt is where the reading cursor was in each web document NVDA
+	// left, by URL (line and offset; NVDA's _browseModeRememberedCaretPositions):
+	// the document loading again starts there (see pageload.go).
+	caretAt map[string][2]int
 	// layout is NVDA's keyboard layout ("" means desktop, see laptop.go).
 	layout preset.NVDAKeyboardLayout
 	// sel is browse mode's text selection, nil when nothing is selected;
@@ -507,6 +511,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 	}
 	st := a.nvda
 	if url := a.page.URL(); url != st.url {
+		rememberCaret(st)
 		resetCursor(st)
 		st.url = url
 	}
@@ -666,6 +671,17 @@ func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, re
 		out = append(out, nvdalocale.T(loc, "", "blank"))
 	}
 	return out, stack
+}
+
+// sayAll reads from the cursor's line on, moving the cursor along, as NVDA's
+// say all does, up to nvdaSayAllLimit lines, and returns how many it read.
+func sayAll(a *announcer, buf *vbuf) int {
+	n := 0
+	for l := a.nvda.line; l < len(buf.lines) && n < nvdaSayAllLimit; l++ {
+		speakLine(a, buf, l)
+		n++
+	}
+	return n
 }
 
 // speakLine moves the cursor to line l and reads it, as moving by line and
@@ -1037,12 +1053,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	switch {
 	case k.nvda && k.base == "ArrowDown" && !k.ctrl && !k.alt:
 		n := 0
-		onDemand(st, func() {
-			for l := st.line; l <= last && n < nvdaSayAllLimit; l++ {
-				speakLine(a, buf, l)
-				n++
-			}
-		})
+		onDemand(st, func() { n = sayAll(a, buf) })
 		msg := fmt.Sprintf("NVDA read %d lines with say all.", n)
 		if st.line < last {
 			msg = fmt.Sprintf("NVDA read %d lines with say all (the simulation stops at %d; press it again to read on).", n, nvdaSayAllLimit)

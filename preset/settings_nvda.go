@@ -60,6 +60,14 @@ type NVDASettings struct {
 
 	// Browse mode (config.conf["virtualBuffers"]).
 
+	// EnableOnPageLoad: a page that loads starts in browse mode
+	// (enableOnPageLoad); off, in focus mode.
+	EnableOnPageLoad bool
+	// AutoSayAllOnPageLoad: a page that loads in browse mode is read from
+	// the top, after its title (autoSayAllOnPageLoad); off, NVDA says
+	// "<title> document" and the first line.
+	AutoSayAllOnPageLoad bool
+
 	// AutoPassThroughOnFocusChange: NVDA switches to focus mode by itself
 	// when focus lands on a field or widget in browse mode, and back when
 	// it leaves (autoPassThroughOnFocusChange).
@@ -126,6 +134,8 @@ func NVDADefaults() NVDASettings {
 		ReportFigures:                true,
 		ReportFrames:                 true,
 		ReportHighlight:              true,
+		EnableOnPageLoad:             true,
+		AutoSayAllOnPageLoad:         true,
 		AutoPassThroughOnFocusChange: true,
 		PassThroughAudioIndication:   true,
 		TrapNonCommandGestures:       true,
