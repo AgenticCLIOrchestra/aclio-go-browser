@@ -589,9 +589,33 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   leave out browse mode. `Run` gives a preset with neither `nvdaChangeMode` nor `press` focus mode alone, since it
   couldn't leave browse mode. An `autofocus` field is focused after the load event, so its page is read first and then
   focus mode takes over.
+- **Elements List** (NVDA+F7; browseMode's `ElementsListDialog`), in any mode with a document, as NVDA's script
+  ignores pass-through. NVDA's own dialog, so keys go to it and not the page, and VoiceOver hears none of it:
+  - **Controls,** in tab order: the "Type:" radio buttons (Links, Headings, Form fields, Buttons, Landmarks), the tree
+    of elements, the "Filter by:" field, and Activate, Move to and Cancel. A disabled button (Activate, for anything
+    but links and buttons; both, with nothing listed) is skipped. Alt plus a label's access key, from NVDA's catalogue
+    in its language, goes to that control, and Alt+M presses Move to.
+  - **The tree:** the type's elements in document order, as its quick navigation key finds them. Headings nest by
+    level, the others inside the one containing them, all expanded. Each is labelled as NVDA labels it
+    (`preset.NVDAElementsListLabel`): a heading's text; "Primary; navigation"; "terms; visited"; "Query; edit;
+    cats"; "Go; button". It opens on the type last activated or moved to, focus in the tree, on the element at or
+    before the cursor.
+  - **In the tree:** ArrowUp / ArrowDown, Home / End; ArrowLeft / ArrowRight collapse / expand, or go to the parent /
+    first child. A typed letter selects the next element starting with it (the same letter again, the one after),
+    and letters typed together in one `type` action search for what they spell.
+  - **Filtering:** typing in the filter field (echoed as NVDA echoes typing; Backspace too) keeps the elements whose
+    label contains the text, ignoring case. An element whose parent is filtered out moves to the top level, and the
+    selection stays when it still matches, else goes to the first.
+  - **Closing:** Enter presses the default button (Activate for links and buttons, else Move to). Activate activates
+    the element. Move to reads it as quick navigation does and moves the cursor there; in focus mode it focuses a
+    focusable element instead, or reads it and switches to browse mode. Escape or Cancel goes back to the document:
+    "<title> document" and the cursor's line in browse mode, the focused element in focus mode.
+  - **Speech:** NVDA speaks the controls as it speaks any object ("Elements List dialog tree view level 1 terms;
+    same page 1 of 1", "Type: grouping Links radio button checked Alt plus K 1 of 5"). Other NVDA commands do
+    nothing while it's open, and renaming (F2) isn't simulated.
 
 It doesn't yet move by paragraph (Control+ArrowDown /
-ArrowUp reach the page); NVDA's elements list (NVDA+F7) and the quick navigation keys for frames, embedded
+ArrowUp reach the page); the quick navigation keys for frames, embedded
 objects, annotations, errors, visited / unvisited links, paragraphs and links blocks aren't simulated (letters with no
 simulated command are kept from the page, as unbound keys are).
 

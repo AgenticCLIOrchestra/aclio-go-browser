@@ -1,0 +1,68 @@
+package preset
+
+import (
+	"strings"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+)
+
+// NVDAElementsListLabel is how NVDA's Elements List (NVDA+F7) labels f, an
+// element of kind ("link", "heading", "formField", "button" or "landmark"),
+// whose text in the virtual buffer is content, in locale loc
+// (TextInfoQuickNavItem._getLabelForProperties), its parts joined by "; ":
+//   - heading: its text;
+//   - landmark: its name and landmark word ("Primary; navigation");
+//   - link and button: its text, else its name, else "Unlabeled", and its
+//     states ("terms; visited");
+//   - formField: a button's text (else name, else "Unlabeled"), role and
+//     states ("Go; button"); any other field's name (else "Unlabeled"),
+//     role, states and text ("Query; edit; cats").
+func NVDAElementsListLabel(loc *nvdalocale.Locale, kind string, f BrowseField, content string) string {
+	content = strings.TrimSpace(content)
+	if kind == "heading" {
+		return content
+	}
+	e := browseElement(f)
+	r := roleOfNVDA(e)
+	var parts []string
+	switch kind {
+	case "landmark":
+		word := strings.TrimSuffix(r.label, " landmark")
+		if r.kind == "LANDMARK" {
+			word = nvdalocale.T(loc, "aria", word)
+		} else {
+			word = nvdalocale.T(loc, "aria", f.Role) // a named form or region
+		}
+		parts = []string{f.Name, word}
+	default:
+		unlabeled := nvdalocale.T(loc, "", "Unlabeled")
+		states := strings.Join(stateWordsNVDA(loc, e, r, false), " ")
+		first := func(s ...string) string {
+			for _, x := range s {
+				if x != "" {
+					return x
+				}
+			}
+			return ""
+		}
+		role := roleLabelNVDA(loc, r)
+		switch {
+		case kind == "formField" && (r.kind == "BUTTON" || r.kind == "TOGGLEBUTTON" || r.kind == "MENUBUTTON"):
+			parts = []string{first(content, f.Name, unlabeled), role, states}
+		case kind == "formField":
+			parts = []string{first(f.Name, unlabeled), role, states, content}
+		default: // link, button
+			parts = []string{first(content, f.Name, unlabeled), states}
+		}
+	}
+	var kept []string
+	for _, p := range parts {
+		if p != "" {
+			kept = append(kept, p)
+		}
+	}
+	if len(kept) == 0 {
+		return content
+	}
+	return strings.Join(kept, "; ")
+}
