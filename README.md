@@ -476,7 +476,10 @@ the defaults. `session.NVDASettings` reads them as they are now.
   regions), figures, frames or highlights turned off, NVDA reads those fields in browse mode as plain text, with no role,
   states or "out of …" (`ControlField.getPresentationCategory`'s layout). Articles are off by default, so an article
   isn't announced unless `ReportArticles` is on. Landmarks off also leaves out the landmarks focus moves into, and tables
-  off an unnamed table. `ReportClickable` off leaves out "clickable".
+  off an unnamed table. `ReportClickable` off leaves out "clickable". A table Chromium guesses is only for layout (its
+  `LayoutTable` role: no headers, one row, …) is layout too, as in NVDA by default: its cells read as plain lines, T
+  skips it and table navigation says "Not in a table cell". `IncludeLayoutTables` (NVDA's `includeLayoutTables`, off)
+  reads it as a table.
 - **Page load:** `EnableOnPageLoad` (a page that loads starts in browse mode) and `AutoSayAllOnPageLoad` (it is read
   through), both on; see browse mode's page load.
 - **Browse mode:** with `AutoPassThroughOnFocusChange` off, focus moving doesn't switch between browse and focus mode.
