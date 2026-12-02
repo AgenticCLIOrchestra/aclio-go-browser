@@ -286,6 +286,10 @@ off), so they don't reach the page.
     "Can't select text, press twice to copy"). Pressed again right after (the same key with no other key between, the
     simulation's double press), it copies it ("Copied to clipboard: Wel") and clears the mark.
 - **Formatting:** NVDA+Shift+F reports the formatting at the review cursor, as NVDA+F does at the caret.
+- **To the selection:** NVDA+Alt+Home / NVDA+Alt+End (`review_startOfSelection` / `review_endOfSelection`) move the
+  review cursor to the first / last character of the selection and say it ("No selection" with none). In browse mode
+  that is browse mode's selection, the review cursor then in document review; in focus mode the focused field's, the
+  review cursor then reviewing the field, as NVDA makes it the navigator object.
 
 **NVDA's keyboard layout.** `Preset.NVDAKeyboardLayout` (`session.SetNVDAKeyboardLayout`, which `Run` calls) is
 `desktop` (the default) or `laptop`, as NVDA's keyboard layout setting. In the laptop layout, each laptop key from
