@@ -1084,6 +1084,19 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled("NVDA opened its Find dialog: keys go to it (type the text, Tab to the Case sensitive check box and the buttons; Enter searches from the cursor, Escape closes it).")
 	case k.nvda && !k.ctrl && !k.alt && k.base == "F3":
 		return handled(findAgain(a, buf, k.shift))
+	// NVDA+V toggles screen layout (virtualBuffers' toggleScreenLayout);
+	// NVDA+F5 rebuilds the buffer (refreshBuffer): "Refreshed", then the
+	// line at the new buffer's caret, the top.
+	case k.nvda && !k.ctrl && !k.alt && !k.shift && strings.EqualFold(k.base, "v"):
+		return handled(toggleSetting(a, st, "v"))
+	case k.nvda && !k.ctrl && !k.alt && !k.shift && k.base == "F5":
+		sayNVDA(a, tr(a, "Refreshed"))
+		// The same document: only the cursor starts over.
+		st.line, st.offset, st.anchor, st.stack, st.sel = 0, 0, 0, nil, nil
+		if len(buf.lines) > 0 {
+			speakLine(a, buf, 0)
+		}
+		return handled("NVDA refreshed its browse mode copy of the page: its cursor is back at the top.")
 	}
 	if len(buf.lines) == 0 {
 		if k.nvda || k.isChar() || browseKeys[k.base] {

@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.75.0] - 2026-12-02
+
+### Added
+- `preset.NVDASettings.UseScreenLayout` (NVDA's `useScreenLayout`, on by default): off, browse mode starts a new line at each link, button, field and other inline element, as NVDA's line search stops before any element with content of its own
+- NVDA+V in browse mode toggles it ("Use screen layout off" / "on"), and NVDA+F5 refreshes the buffer ("Refreshed", then the top line, the cursor there), as NVDA's browse mode scripts do
+- The agent prompt says when a preset turns screen layout off
+- `TestE2EScreenLayoutAndRefresh`
+
 ## [0.74.0] - 2026-12-02
 
 ### Added
@@ -954,6 +962,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.75.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.74.0...v0.75.0
 [0.74.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.73.0...v0.74.0
 [0.73.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.72.0...v0.73.0
 [0.72.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.71.0...v0.72.0

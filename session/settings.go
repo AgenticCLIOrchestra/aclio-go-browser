@@ -13,11 +13,12 @@ import (
 // NVDA's verbosity settings (preset.NVDASettings) that its keys toggle, and
 // the progress bar updates one of them governs.
 
-// toggleSetting toggles the setting key (NVDA+key: "5", "6", "7" or "u")
-// changes, saying its new state as NVDA does (globalCommands'
-// toggleReportDynamicContentChanges, toggleCaretMovesReviewCursor,
-// toggleFocusMovesNavigatorObject and toggleProgressBarOutput), and returns
-// the result for the agent.
+// toggleSetting toggles the setting key (NVDA+key: "5", "6", "7", "u", or
+// "v" in browse mode) changes, saying its new state as NVDA does
+// (globalCommands' toggleReportDynamicContentChanges,
+// toggleCaretMovesReviewCursor, toggleFocusMovesNavigatorObject and
+// toggleProgressBarOutput; virtualBuffers' _toggleScreenLayout), and
+// returns the result for the agent.
 func toggleSetting(a *announcer, st *nvdaState, key string) string {
 	s := &st.settings
 	onOff := func(on bool, off, onMsg string) {
@@ -40,6 +41,13 @@ func toggleSetting(a *announcer, st *nvdaState, key string) string {
 		s.FollowFocus = !s.FollowFocus
 		onOff(s.FollowFocus, "focus moves navigator object off", "focus moves navigator object on")
 		return "NVDA changed whether focus moves the navigator object."
+	case "v":
+		s.UseScreenLayout = !s.UseScreenLayout
+		onOff(s.UseScreenLayout, "Use screen layout off", "Use screen layout on")
+		if s.UseScreenLayout {
+			return "NVDA's browse mode keeps links, buttons and fields on the line with their text again."
+		}
+		return "NVDA's browse mode now starts a new line at each link, button, field and other inline element."
 	}
 	// NVDA+U: beep, then both, off, speak, and beep again.
 	switch s.ProgressBarOutput {
