@@ -131,7 +131,8 @@ func screenReaderText(p preset.Preset) string {
 		text += "\n\n" + nvdaModeGuide(p)
 	}
 	if preset.Allows(p, action.TypePress) {
-		text += "\n\n" + nvdaEditingGuide + "\n\n" + nvdaReportGuide + "\n\n" + nvdaReviewGuide + "\n\n" + nvdaSettingsKeysGuide
+		text += "\n\n" + nvdaEditingGuide + "\n\n" + nvdaReportGuide + "\n\n" + nvdaReviewGuide + "\n\n" + nvdaSettingsKeysGuide +
+			"\n\n" + nvdaElementsListGuide
 		if g := nvdaSpeechGuide(p); g != "" {
 			text += "\n\n" + g
 		}
@@ -162,6 +163,19 @@ spoken), NVDA+6 whether moving the browse mode cursor moves the review cursor,
 NVDA+7 whether focus moves the navigator object, and NVDA+U cycles progress
 bar updates: beeps (the default), beeps and speech ("40 percent", every 10
 percent), none, speech.`
+
+// nvdaElementsListGuide explains NVDA's Elements List, for a preset that
+// allows pressing keys.
+const nvdaElementsListGuide = `NVDA+F7 opens NVDA's Elements List, a dialog of NVDA's own that gets your keys
+until it closes: focus starts in a tree of the page's links (or the type you
+used last), on the one at or before NVDA's cursor. Shift+Tab reaches the
+"Type:" radio buttons (arrows choose Links, Headings, Form fields, Buttons or
+Landmarks; Alt+K, Alt+H, Alt+F, Alt+B, Alt+D too), Tab the "Filter by:" field
+(type to keep only the elements containing that text) and the Activate, Move to
+and Cancel buttons. In the tree, the arrows move (headings are nested by level)
+and typing a letter jumps to the next element starting with it. Enter
+activates a link or button, or moves NVDA's cursor to any other element and
+reads it; Escape closes the dialog.`
 
 // nvdaSettingDiffs name the settings NVDA reads differently from its
 // defaults, for nvdaSettingsDiffGuide: each with what it means when off.

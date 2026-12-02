@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.60.0] - 2026-12-02
+
+### Added
+- NVDA's Elements List (NVDA+F7), in any mode with a document, a dialog of NVDA's own that has the keys while it is open:
+  - **Types:** the "Type:" radio buttons choose links, headings, form fields, buttons or landmarks (arrows, or Alt and the label's access key in NVDA's language); it opens on the type last activated or moved to
+  - **Tree:** the elements in document order, headings nested by level and the others by containment, each labelled as NVDA labels it, the one at or before the cursor selected; arrows, Home / End, collapsing and expanding, and type-ahead search (letters typed together in one `type` action search for what they spell)
+  - **Filter:** "Filter by:" keeps the elements whose label contains the text, ignoring case, echoing what is typed
+  - **Buttons:** Activate (links and buttons), Move to (reads the element as quick navigation does and moves the cursor there; in focus mode, focuses it or switches to browse mode) and Cancel; Enter presses the default one, Escape cancels, going back to the document ("<title> document" and the cursor's line)
+  - **Speech:** NVDA speaks the dialog's controls as it speaks any object ("Elements List dialog tree view level 1 terms; same page 1 of 1")
+- `preset.NVDAElementsListLabel`
+- The agent prompt explains the Elements List
+- `TestE2EElementsList`, `TestE2EElementsListSearch`, `TestNVDAElementsListLabel`
+
+### Changed
+- NVDA+F7 opens the Elements List; it used to do nothing ("NVDA command not simulated")
+
 ## [0.59.0] - 2026-12-02
 
 ### Added
@@ -794,6 +810,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.60.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.59.0...v0.60.0
 [0.59.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.58.0...v0.59.0
 [0.58.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.57.0...v0.58.0
 [0.57.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.56.0...v0.57.0

@@ -1,0 +1,75 @@
+package session
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+)
+
+// NVDA's Elements List on /doc: it opens on links, in the tree; Shift+Tab
+// reaches the type radio buttons, the arrows choose headings (nested by
+// level); Enter moves to the selected heading; opened again, it is on
+// headings, at the cursor; typing in the filter field filters the tree;
+// Escape goes back to the document.
+func TestE2EElementsList(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for _, c := range []struct {
+		do   action.Action
+		want []string
+	}{
+		{press("NVDA+F7"), []string{"Elements List", "dialog", "tree view", "level 1", "terms; same page", "1 of 1"}},
+		// The access key is spoken as NVDA's getKeyboardShortcutsSpeech does,
+		// "+" through its symbol processing.
+		{press("Shift+Tab"), []string{"Type:", "grouping", "Links", "radio button", "checked", "Alt plus K", "1 of 5"}},
+		{press("ArrowDown"), []string{"Headings", "radio button", "checked", "Alt plus H", "2 of 5"}},
+		{press("Tab"), []string{"tree view", "level 1", "Welcome", "expanded", "1 of 1"}},
+		{press("ArrowDown"), []string{"level 2", "Search", "1 of 1"}},
+		// Read as quick navigation reads it, from the cursor's containers
+		// (the top line's: no list to leave).
+		{press("Enter"), []string{"Search", "heading", "level 2"}},
+		{press("NVDA+F7"), []string{"Elements List", "dialog", "tree view", "level 2", "Search", "1 of 1"}},
+		{press("Tab"), []string{"Filter by:", "edit", "Alt plus Y"}},
+		{typeKeys("wel"), []string{"w", "e", "l"}},
+		{press("Shift+Tab"), []string{"tree view", "level 1", "Welcome", "1 of 1"}},
+		{press("Escape"), []string{"Doc", "document", "heading", "level 2", "Search"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, c.do)
+		if !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
+			t.Errorf("%v %+v: NVDA %q (VoiceOver %q), want %q", c.do.Type, c.do.Data, nvda, vo, c.want)
+		}
+	}
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode = %q", got)
+	}
+}
+
+// typeKeys types text into whatever has the keys (no target).
+func typeKeys(text string) action.Action {
+	return action.Action{Type: action.TypeType, Data: action.Typing{Text: text}}
+}
+
+// In the tree, typing a letter selects the next element starting with it;
+// letters typed together search for what they spell.
+func TestE2EElementsListSearch(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	browseStep(t, b, press("NVDA+F7"), press("Alt+F")) // form fields: "Query; edit", "Go; button"
+	browseStep(t, b, press("Tab"))
+	if nvda, _, _ := browseStep(t, b, press("g")); !reflect.DeepEqual(nvda, []string{"Go; button", "2 of 2"}) {
+		t.Errorf("g: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, typeKeys("qu")); !reflect.DeepEqual(nvda, []string{"Query; edit", "1 of 2"}) {
+		t.Errorf("qu: NVDA %q", nvda)
+	}
+	// Enter on a form field moves to it; in browse mode the cursor goes there.
+	if nvda, _, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{"Query", "edit"}) {
+		t.Errorf("Enter: NVDA %q", nvda)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode after moving to the field = %q, want browse (moving doesn't focus it)", got)
+	}
+}

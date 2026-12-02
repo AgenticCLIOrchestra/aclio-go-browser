@@ -87,6 +87,15 @@ type nvdaState struct {
 	// left, by URL (line and offset; NVDA's _browseModeRememberedCaretPositions):
 	// the document loading again starts there (see pageload.go).
 	caretAt map[string][2]int
+	// dialog is NVDA's Elements List while it is open (see elementslist.go),
+	// and elementsType the element type it opens on (the one last
+	// activated or moved to; ElementsListDialog.lastSelectedElementType).
+	dialog       *elementsList
+	elementsType int
+	// typingBurst is set while the type action types its second character
+	// on: keys come within NVDA's timers then (the Elements List's
+	// type-ahead search), as an agent's separate presses never do.
+	typingBurst bool
 	// layout is NVDA's keyboard layout ("" means desktop, see laptop.go).
 	layout preset.NVDAKeyboardLayout
 	// sel is browse mode's text selection, nil when nothing is selected;
@@ -850,6 +859,18 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	if unbound {
 		return false, nil, nil // a desktop-only key, unbound in the laptop layout
 	}
+	// NVDA's Elements List has the keys while it is open.
+	if st.dialog != nil {
+		if a.cdp == nil {
+			st.dialog = nil
+			return handled("NVDA's Elements List closed: there is no page.")
+		}
+		buf, err := vbufFor(a)
+		if err != nil {
+			return true, nil, err
+		}
+		return handled(elementsListKey(a, buf, k))
+	}
 	// Typing echo and command keys (NVDA+2, NVDA+3, NVDA+4), and the symbol
 	// level (NVDA+P).
 	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta {
@@ -916,6 +937,15 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	if a.cdp == nil {
 		return false, nil, nil
+	}
+	// NVDA+F7 opens the Elements List, in any mode with a document.
+	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta && k.base == "F7" {
+		buf, err := vbufFor(a)
+		if err != nil {
+			return true, nil, err
+		}
+		openElementsList(a, buf)
+		return handled("NVDA opened its Elements List: keys go to it (Tab between its controls, arrows in the tree, type to search or, in the filter field, to filter; Enter activates or moves to the element, Escape closes it).")
 	}
 	// The review cursor and object navigation, in every mode (see review.go).
 	if cmd := reviewCommandOf(k); cmd != reviewNone {
@@ -1116,12 +1146,25 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	return handled(nvdaHandled)
 }
 
+// setTypingBurst sets whether the key b's NVDA is given next is typed right
+// after another (see nvdaState.typingBurst).
+func setTypingBurst(b *Browser, on bool) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+	}
+	nvdaOf(b).typingBurst = on
+}
+
 // nvdaTakesKeys reports whether NVDA's mode makes it look at typed
 // characters one by one (browse mode, one-key pass-through, input help) while
 // b announces; otherwise text is typed straight into the page.
 func nvdaTakesKeys(b *Browser) bool {
 	if b.announcer == nil {
 		return false
+	}
+	if b.nvda != nil && b.nvda.dialog != nil {
+		return true // NVDA's Elements List has the keys
 	}
 	switch NVDAMode(b) {
 	case action.NVDAModeBrowse, action.NVDAModeNativeSelection, action.NVDAModeOneKeyPass, action.NVDAModeInputHelp:
@@ -1149,7 +1192,9 @@ func typeThroughNVDA(b *Browser, text string) (*string, error) {
 			ch = "Enter"
 		}
 		cutOffForKey(b, ch)
+		setTypingBurst(b, i > 0)
 		handled, _, err := nvdaKey(b, ch)
+		setTypingBurst(b, false)
 		if err != nil {
 			return nil, err
 		}

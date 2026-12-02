@@ -1,0 +1,27 @@
+package preset
+
+import "testing"
+
+// The Elements List's labels, as NVDA's _getLabelForProperties builds them.
+func TestNVDAElementsListLabel(t *testing.T) {
+	for _, c := range []struct {
+		kind, content string
+		f             BrowseField
+		want          string
+	}{
+		{"heading", " Welcome ", BrowseField{Role: "heading", Name: "Welcome"}, "Welcome"},
+		{"landmark", "", BrowseField{Role: "navigation", Name: "Primary"}, "Primary; navigation"},
+		{"landmark", "", BrowseField{Role: "main"}, "main"},
+		{"link", "terms", BrowseField{Role: "link", Name: "terms", AXState: AXState{Visited: true}}, "terms; visited"},
+		{"link", "", BrowseField{Role: "link", Name: "Home"}, "Home"},
+		{"link", "", BrowseField{Role: "link"}, "Unlabeled"},
+		{"button", "Go", BrowseField{Role: "button", Name: "Go"}, "Go"},
+		{"formField", "Go", BrowseField{Role: "button", Name: "Go"}, "Go; button"},
+		{"formField", "cats", BrowseField{Role: "textbox", Name: "Query", Value: "cats"}, "Query; edit; cats"},
+		{"formField", "", BrowseField{Role: "checkbox", AXState: AXState{Checked: ptr("true")}}, "Unlabeled; check box; checked"},
+	} {
+		if got := NVDAElementsListLabel(nil, c.kind, c.f, c.content); got != c.want {
+			t.Errorf("%s %+v: %q, want %q", c.kind, c.f, got, c.want)
+		}
+	}
+}
