@@ -171,7 +171,8 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 	}
 	// Every mode is simulated; Sleep is explained only to presets that allow
 	// it, which Blind doesn't.
-	if strings.Contains(text, "VoiceOver off: what NVDA does differently") || strings.Contains(text, "NVDA+Shift+S") {
+	if strings.Contains(text, "VoiceOver off: what NVDA does differently") ||
+		strings.Contains(strings.ReplaceAll(text, "NVDA+Shift+Space", ""), "NVDA+Shift+S") { // the sleep key, not single letter navigation's
 		t.Error("blind preset's prompt explains a mode it doesn't allow, or names one as unsimulated")
 	}
 	open := preset.Blind()

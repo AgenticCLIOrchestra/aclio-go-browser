@@ -588,6 +588,12 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   focus mode, even when it already had focus, as NVDA's `_activatePosition` does), and any other character key, as NVDA traps keys with no command. So `type` in
   browse mode sends each character to NVDA: letters jump around instead of typing, and the action's result says how
   many characters NVDA took. Tab, Escape, function keys and Control/Alt shortcuts still reach the page.
+- **Single letter navigation** (NVDA+Shift+Space, in browse mode; browseMode's `toggleSingleLetterNav`): turned off
+  ("Single letter navigation off"), character keys reach the page, as NVDA's `getAlternativeScript` passes them on:
+  a single-character key or Space, with no modifier but Shift (NVDA's `isCharacter`). That covers the quick navigation
+  letters, `,` and `<`, and Space, which no longer activates. The arrows, Enter, NVDA's other commands and the
+  selection keys stay NVDA's, and NVDA stays in browse mode. Pressed again, it's on. It belongs to the document's
+  browse mode, so each new page starts with it on.
 - **Switching:** like NVDA, it switches to focus mode by itself when focus lands on a text field or a widget it can't
   operate in browse mode (combo box, list box, option, slider, tab list, menu, menu item, tree, tree item, spin button,
   grid cell, radio button, tab, or anything in a toolbar), with VoiceOver back on, and back to browse mode when focus

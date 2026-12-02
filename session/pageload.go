@@ -37,6 +37,7 @@ func pageLoad(a *announcer, js string) {
 		return
 	}
 	st := a.nvda
+	st.letterNavOff = false // a new document's browse mode starts with single letter navigation on
 	if !e.Focused {
 		a.last = nil // focus is on the document
 	}

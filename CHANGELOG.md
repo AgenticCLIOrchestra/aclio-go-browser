@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.63.0] - 2026-12-02
+
+### Added
+- Single letter navigation: NVDA+Shift+Space in browse mode turns it off ("Single letter navigation off") and on again. While it is off, character keys (one character, or Space, with no modifier but Shift: NVDA's `isCharacter`) reach the page, quick navigation letters, `,` / `<` and Space included; the other browse mode keys stay NVDA's. Each new page starts with it on
+- The agent prompt explains it
+- `TestE2ESingleLetterNavigation`
+
+### Fixed
+- NVDA+Shift+Space no longer switches between browse and focus mode, as NVDA+Space does; in focus mode it does nothing, as before for unsimulated commands
+
 ## [0.62.0] - 2026-12-02
 
 ### Added
@@ -839,6 +849,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.63.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.62.0...v0.63.0
 [0.62.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.61.0...v0.62.0
 [0.61.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.60.0...v0.61.0
 [0.60.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.59.0...v0.60.0
