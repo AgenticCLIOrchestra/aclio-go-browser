@@ -104,6 +104,13 @@ type nvdaState struct {
 	// sayAllMark is where the last say all started, while a key in the
 	// same batch could still cut it off (see interrupt.go).
 	sayAllMark *sayAllMark
+	// mouseX and mouseY are where the pointer is (in the page's CSS
+	// pixels), mouseChunk the chunk of text NVDA last spoke under it, and
+	// leftLocked / rightLocked whether NVDA holds a button down (see
+	// mouse.go).
+	mouseX, mouseY          float64
+	mouseChunk              string
+	leftLocked, rightLocked bool
 	// message is NVDA's browseable message window while it is open (see
 	// browseable.go).
 	message     *browseableMsg
@@ -969,7 +976,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 				sayNVDA(a, tr(a, "speak command keys off"))
 			}
 			return handled("NVDA changed whether it speaks command keys.")
-		case "5", "6", "7", "u", "U":
+		case "5", "6", "7", "u", "U", "m", "M":
 			return handled(toggleSetting(a, st, strings.ToLower(k.base)))
 		}
 	}
@@ -1015,6 +1022,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	if a.cdp == nil {
 		return false, nil, nil
+	}
+	if ok, msg, err := mouseButtonKey(a, k); ok {
+		if err != nil {
+			return true, nil, err
+		}
+		return handled(msg)
 	}
 	switch gestureID(k) {
 	case gestureID(parseKey("shift+numpad2")):

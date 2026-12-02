@@ -160,9 +160,11 @@ moved.`
 const nvdaSettingsKeysGuide = `NVDA's setting keys, in every mode: NVDA+5 turns NVDA's reporting of live
 regions off and on ("report dynamic content changes off"; an alert is still
 spoken), NVDA+6 whether moving the browse mode cursor moves the review cursor,
-NVDA+7 whether focus moves the navigator object, and NVDA+U cycles progress
+NVDA+7 whether focus moves the navigator object, NVDA+U cycles progress
 bar updates: beeps (the default), beeps and speech ("40 percent", every 10
-percent), none, speech.`
+percent), none, speech, and NVDA+M turns mouse tracking off and on (on, a
+hover action makes NVDA speak the text under the pointer). Numpad Slash /
+Numpad Star click the left / right mouse button where the pointer is.`
 
 // nvdaElementsListGuide explains NVDA's Elements List, for a preset that
 // allows pressing keys.
@@ -244,6 +246,9 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	}
 	if !s.EnableOnPageLoad {
 		lines = append(lines, "A page that loads starts in focus mode, not browse mode.")
+	}
+	if !s.MouseTracking {
+		lines = append(lines, "NVDA doesn't speak what is under the mouse pointer as it moves (mouse tracking off).")
 	}
 	if !s.UseScreenLayout {
 		lines = append(lines, "NVDA's browse mode starts a new line at each link, button, field and other inline element (screen layout off).")

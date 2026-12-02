@@ -13,12 +13,12 @@ import (
 // NVDA's verbosity settings (preset.NVDASettings) that its keys toggle, and
 // the progress bar updates one of them governs.
 
-// toggleSetting toggles the setting key (NVDA+key: "5", "6", "7", "u", or
-// "v" in browse mode) changes, saying its new state as NVDA does
+// toggleSetting toggles the setting key (NVDA+key: "5", "6", "7", "u", "m",
+// or "v" in browse mode) changes, saying its new state as NVDA does
 // (globalCommands' toggleReportDynamicContentChanges,
-// toggleCaretMovesReviewCursor, toggleFocusMovesNavigatorObject and
-// toggleProgressBarOutput; virtualBuffers' _toggleScreenLayout), and
-// returns the result for the agent.
+// toggleCaretMovesReviewCursor, toggleFocusMovesNavigatorObject,
+// toggleProgressBarOutput and toggleMouseTracking; virtualBuffers'
+// _toggleScreenLayout), and returns the result for the agent.
 func toggleSetting(a *announcer, st *nvdaState, key string) string {
 	s := &st.settings
 	onOff := func(on bool, off, onMsg string) {
@@ -41,6 +41,10 @@ func toggleSetting(a *announcer, st *nvdaState, key string) string {
 		s.FollowFocus = !s.FollowFocus
 		onOff(s.FollowFocus, "focus moves navigator object off", "focus moves navigator object on")
 		return "NVDA changed whether focus moves the navigator object."
+	case "m":
+		s.MouseTracking = !s.MouseTracking
+		onOff(s.MouseTracking, "Mouse tracking off", "Mouse tracking on")
+		return "NVDA changed whether it speaks what is under the mouse pointer as it moves."
 	case "v":
 		s.UseScreenLayout = !s.UseScreenLayout
 		onOff(s.UseScreenLayout, "Use screen layout off", "Use screen layout on")

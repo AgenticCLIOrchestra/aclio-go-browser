@@ -1,0 +1,80 @@
+package session
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+)
+
+func hover(sel string) action.Action {
+	return action.Action{Type: action.TypeHover, Data: action.Hover{Target: action.Target{Selector: &sel}}}
+}
+
+func hoverAt(x, y float64) action.Action {
+	return action.Action{Type: action.TypeHover, Data: action.Hover{Target: action.Target{Point: &action.Point{X: x, Y: y}}}}
+}
+
+// With mouse tracking on (NVDA's default), hovering speaks the text under
+// the pointer, cut at the objects inside its object ("Read the" before the
+// link, "terms" on it), only when that chunk changes; NVDA+M turns it off.
+// Numpad Slash clicks where the pointer is ("Left click"); Shift+Numpad
+// Slash holds the button down and lets it go.
+func TestE2EMouseTracking(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	// The middle of "Read" in "Read the terms first.".
+	v, err := b.active.Evaluate(`() => { const t = document.querySelector('p').firstChild; const r = document.createRange(); r.setStart(t, 0); r.setEnd(t, 4); const b = r.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pt := v.([]any)
+	x, y := toFloat(pt[0]), toFloat(pt[1])
+	steps := []struct {
+		do   action.Action
+		want []string
+	}{
+		{hover("h1"), []string{"Welcome"}},
+		{hoverAt(x, y), []string{"Read the"}},
+		{hover("a"), []string{"terms"}},
+		{hover("h2"), []string{"Search"}},
+		{hover("h2"), nil}, // the same chunk: nothing
+		{hover("#go"), []string{"Go"}},
+	}
+	for _, s := range steps {
+		if nvda, _, _ := browseStep(t, b, s.do); len(nvda)+len(s.want) > 0 && !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%+v: NVDA %q, want %q", s.do.Data, nvda, s.want)
+		}
+	}
+	// Numpad Slash: a left click where the pointer is (on Go).
+	if nvda, _, _ := browseStep(t, b, press("NumpadDivide")); len(nvda) == 0 || nvda[0] != "Left click" {
+		t.Errorf("NumpadDivide: NVDA %q", nvda)
+	}
+	if out, _ := b.active.Evaluate(`() => document.getElementById('out').textContent`); !strings.HasPrefix(out.(string), "Searched") {
+		t.Errorf("the click didn't reach Go: %q", out)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Shift+NumpadDivide")); !reflect.DeepEqual(nvda, []string{"Left mouse button lock"}) {
+		t.Errorf("Shift+NumpadDivide: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Shift+NumpadDivide")); !reflect.DeepEqual(nvda, []string{"Left mouse button unlock"}) {
+		t.Errorf("Shift+NumpadDivide again: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+m")); !reflect.DeepEqual(nvda, []string{"Mouse tracking off"}) {
+		t.Errorf("NVDA+M: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, hover("h1")); len(nvda) != 0 {
+		t.Errorf("tracking off: NVDA %q", nvda)
+	}
+}
+
+func toFloat(v any) float64 {
+	switch n := v.(type) {
+	case float64:
+		return n
+	case int:
+		return float64(n)
+	}
+	return 0
+}

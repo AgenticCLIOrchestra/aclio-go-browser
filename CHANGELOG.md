@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.82.0] - 2026-12-02
+
+### Added
+- NVDA's mouse tracking (`preset.NVDASettings.MouseTracking`, on by default): the hover action makes NVDA speak the text under the pointer, as its IAccessible2 mouse chunk is (the paragraph at the point in the object there, cut at the objects inside it: "Read the", "terms", "first."), only when that chunk changes, cutting off what it was saying
+- NVDA+M toggles mouse tracking ("Mouse tracking off" / "on")
+- Numpad Slash / Numpad Star click the left / right mouse button where the pointer is ("Left click" / "Right click"); with Shift they hold the button down or let it go ("Left mouse button lock" / "unlock", "Right mouse button locked" / "unlocked")
+- The agent prompt explains them, and says when a preset turns mouse tracking off
+- `TestE2EMouseTracking`
+
 ## [0.81.0] - 2026-12-02
 
 ### Added
@@ -1011,6 +1020,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.82.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.81.0...v0.82.0
 [0.81.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.80.0...v0.81.0
 [0.80.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.79.0...v0.80.0
 [0.79.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.78.0...v0.79.0
