@@ -172,6 +172,8 @@ const (
 	reviewMoveToMark
 	reviewCopy
 	reviewFormatting
+	reviewSelectionStart
+	reviewSelectionEnd
 )
 
 // reviewKeys are the commands' desktop keys, in NVDA's gesture notation.
@@ -191,7 +193,8 @@ var reviewKeys = sync.OnceValue(func() map[string]reviewCommand {
 		"NVDA+numpadMinus": navToFocus, "NVDA+shift+numpadMinus": navMoveFocus,
 		"NVDA+numpadEnter": reviewActivate,
 		"NVDA+f9":          reviewMarkStart, "NVDA+shift+f9": reviewMoveToMark, "NVDA+f10": reviewCopy,
-		"NVDA+shift+f": reviewFormatting,
+		"NVDA+shift+f":  reviewFormatting,
+		"NVDA+alt+home": reviewSelectionStart, "NVDA+alt+end": reviewSelectionEnd,
 	} {
 		m[gestureID(parseKey(g))] = c
 	}
@@ -245,6 +248,8 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 		return activateReview(a, st, full)
 	case reviewMarkStart, reviewMoveToMark, reviewCopy:
 		return reviewCopyCommand(a, st, full, cmd, repeats > 0)
+	case reviewSelectionStart, reviewSelectionEnd:
+		return reviewToSelection(a, st, full, cmd == reviewSelectionEnd)
 	case reviewFormatting:
 		defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
 		// Pressed twice, a browseable message; three times, nothing

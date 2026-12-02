@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.80.0] - 2026-12-02
+
+### Added
+- NVDA+Alt+Home / NVDA+Alt+End move the review cursor to the first / last character of the selection and say it, or "No selection", as NVDA's `review_startOfSelection` / `review_endOfSelection`: browse mode's selection in browse mode (document review), the focused field's in focus mode (the field reviewed, as NVDA makes it the navigator object)
+- The agent prompt lists them
+- `TestE2EReviewToSelection`
+
 ## [0.79.0] - 2026-12-02
 
 ### Added
@@ -995,6 +1002,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.80.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.79.0...v0.80.0
 [0.79.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.78.0...v0.79.0
 [0.78.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.77.0...v0.78.0
 [0.77.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.76.0...v0.77.0
