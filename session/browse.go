@@ -1090,7 +1090,14 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		sayNVDA(a, tr(a, "Single letter navigation on"))
 		return handled("NVDA turned single letter navigation on: in browse mode, letters jump to elements again.")
-	case k.nvda && !k.shift && k.base == "Space":
+	case k.nvda && k.ctrl && !k.shift && !k.alt && k.base == "Space":
+		// NVDA+Control+Space (moveToParentTreeInterceptor), see embedded.go.
+		msg, err := exitEmbedded(a)
+		if err != nil {
+			return true, nil, err
+		}
+		return handled(msg)
+	case k.nvda && !k.shift && !k.ctrl && k.base == "Space":
 		if mode == action.NVDAModeBrowse {
 			switchMode(a, st, action.NVDAModeFocus, false)
 			return handled("NVDA switched to focus mode: keys reach the page.")

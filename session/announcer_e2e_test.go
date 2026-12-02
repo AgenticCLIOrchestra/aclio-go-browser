@@ -100,6 +100,11 @@ lb.addEventListener('keydown', (e) => {
 </p>
 <p>Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega.</p>
 <p>End.</p>`,
+		"/app": `<!doctype html><title>App</title>
+<p>Before</p>
+<div role="application" aria-label="Editor"><button id="b">Bold</button></div>
+<div role="dialog" aria-label="Settings"><button id="d">OK</button></div>
+<p>After</p>`,
 		"/sorted": `<!doctype html><title>Sorted</title>
 <table><tr><th aria-sort="ascending">Name</th><th aria-sort="descending">Score</th><th aria-sort="other">Team</th><th aria-sort="none">Notes</th></tr>
 <tr><td>Ann</td><td>1</td><td>Red</td><td>-</td></tr></table>
