@@ -6,6 +6,7 @@ require (
 	github.com/agenticcliorchestra/aclio-go v0.13.0
 	github.com/dlclark/regexp2 v1.12.0
 	github.com/mxschmitt/playwright-go v0.6401.0
+	github.com/rivo/uniseg v0.4.7
 	github.com/yosssi/gohtml v0.0.0-20201013000340-ee4748c638f4
 )
 

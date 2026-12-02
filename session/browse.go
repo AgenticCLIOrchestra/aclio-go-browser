@@ -1146,6 +1146,8 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled(msg)
 	case k.nvda:
 		return handled("NVDA command not simulated: nothing happened, and the key didn't reach the page.")
+	case k.alt && !k.ctrl && !k.shift && !k.meta && (k.base == "ArrowDown" || k.base == "ArrowUp"):
+		moveSentence(a, buf, k.base == "ArrowDown") // see paragraph.go
 	case k.alt || k.meta:
 		return false, nil, nil
 	case k.ctrl && k.base == "Home":
@@ -1154,6 +1156,8 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		speakLine(a, buf, last)
 	case k.ctrl && (k.base == "ArrowRight" || k.base == "ArrowLeft"):
 		moveWord(a, buf, k.base == "ArrowRight")
+	case k.ctrl && (k.base == "ArrowDown" || k.base == "ArrowUp"):
+		moveParagraph(a, buf, k.base == "ArrowDown") // see paragraph.go
 	case k.ctrl:
 		return false, nil, nil // Control+… shortcuts reach the page
 	case k.base == "ArrowDown":

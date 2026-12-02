@@ -150,30 +150,20 @@ func selectKey(a *announcer, buf *vbuf, k key) (bool, error) {
 		}
 		return starts[max(0, l-n)]
 	}
-	// A paragraph is a run of lines, each but the last cut at the maximum
-	// line length (vbufLine.wraps).
-	paraStart := func(l int) int {
-		for l > 0 && buf.lines[l-1].wraps {
-			l--
-		}
-		return l
-	}
+	// Paragraphs as paragraph.go has them (paraFirst, paraLast).
 	nextPara := func() int {
-		p := l
-		for p < len(starts)-1 && buf.lines[p].wraps {
-			p++
-		}
+		p := paraLast(buf, l)
 		if p+1 >= len(starts) {
 			return len(text)
 		}
 		return starts[p+1]
 	}
 	prevPara := func() int {
-		p := paraStart(l)
+		p := paraFirst(buf, l)
 		if old.active > starts[p] {
 			return starts[p]
 		}
-		return starts[paraStart(max(0, p-1))]
+		return starts[paraFirst(buf, max(0, p-1))]
 	}
 	new := old
 	switch {
