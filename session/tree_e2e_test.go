@@ -38,9 +38,9 @@ func TestE2ECheckableTreeItems(t *testing.T) {
 		nvda, vo []string
 	}{
 		{"Tab", []string{"Files", "tree view", "level 1", "Docs", "checked", "1 of 3"}, nil},
-		{"ArrowDown", []string{"Music", "not checked", "2 of 3"}, nil},
+		{"ArrowDown", []string{"Music", "not checked", "2 of 3", "level 1"}, nil},
 		{"Space", []string{"checked"}, []string{"checked"}},
-		{"ArrowDown", []string{"Photos", "half checked", "3 of 3"}, nil},
+		{"ArrowDown", []string{"Photos", "half checked", "3 of 3", "level 1"}, nil},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
 		if !reflect.DeepEqual(nvda, c.nvda) || (c.vo != nil && !reflect.DeepEqual(vo, c.vo)) {

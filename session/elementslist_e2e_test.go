@@ -59,10 +59,10 @@ func TestE2EElementsListSearch(t *testing.T) {
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	browseStep(t, b, press("NVDA+F7"), press("Alt+F")) // form fields: "Query; edit", "Go; button"
 	browseStep(t, b, press("Tab"))
-	if nvda, _, _ := browseStep(t, b, press("g")); !reflect.DeepEqual(nvda, []string{"Go; button", "2 of 2"}) {
+	if nvda, _, _ := browseStep(t, b, press("g")); !reflect.DeepEqual(nvda, []string{"Go; button", "2 of 2", "level 1"}) {
 		t.Errorf("g: NVDA %q", nvda)
 	}
-	if nvda, _, _ := browseStep(t, b, typeKeys("qu")); !reflect.DeepEqual(nvda, []string{"Query; edit", "1 of 2"}) {
+	if nvda, _, _ := browseStep(t, b, typeKeys("qu")); !reflect.DeepEqual(nvda, []string{"Query; edit", "1 of 2", "level 1"}) {
 		t.Errorf("qu: NVDA %q", nvda)
 	}
 	// Enter on a form field moves to it; in browse mode the cursor goes there.

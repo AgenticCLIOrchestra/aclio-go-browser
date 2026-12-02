@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.67.0] - 2026-12-02
+
+### Added
+- A focused list item's level, from Chromium's hierarchical level (1 for a top-level item, 2 in a nested list): NVDA says "level 2" first when it differs from the item it spoke last, else last ("Pears 2 of 2 level 2"), as its `getPropertiesSpeech` does with `oldTreeLevel`
+- A `/nested` test page, `TestE2EListItemLevel`
+
+### Fixed
+- A tree item at the same level as the one before now ends with "level N", as in NVDA, instead of leaving the level out
+- A treegrid row's level is said last, as a heading's is
+
 ## [0.66.0] - 2026-12-02
 
 ### Added
@@ -882,6 +892,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.67.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.66.0...v0.67.0
 [0.66.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.63.0...v0.64.0
