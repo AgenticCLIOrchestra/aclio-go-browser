@@ -145,7 +145,7 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		}
 		return nil, mouse.Dblclick(d.Target.Point.X, d.Target.Point.Y)
 	case action.Hover:
-		return nil, moveTo(page, d.Target)
+		return nil, hoverTo(b, page, d.Target) // NVDA's mouse tracking hears it (see mouse.go)
 	case action.MouseDown:
 		if d.Target != nil {
 			if err := moveTo(page, *d.Target); err != nil {

@@ -67,6 +67,10 @@ type NVDASettings struct {
 	// (reportClickable).
 	ReportClickable bool
 
+	// MouseTracking: as the pointer moves (the hover action), NVDA speaks
+	// the text under it (mouse.enableMouseTracking; NVDA+M toggles it).
+	MouseTracking bool
+
 	// Browse mode (config.conf["virtualBuffers"]).
 
 	// UseScreenLayout: links, buttons, fields and other inline elements
@@ -151,6 +155,7 @@ func NVDADefaults() NVDASettings {
 		ReportHighlight:              true,
 		ReportClickable:              true,
 		UseScreenLayout:              true,
+		MouseTracking:                true,
 		EnableOnPageLoad:             true,
 		AutoSayAllOnPageLoad:         true,
 		AutoPassThroughOnFocusChange: true,

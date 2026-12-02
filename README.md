@@ -518,13 +518,26 @@ the defaults. `session.NVDASettings` reads them as they are now.
   first.".
 - **Review cursor:** `FollowCaret` (the browse mode cursor moves the review cursor) and `FollowFocus` (focus moves the
   navigator object).
+- **Mouse:** `MouseTracking` (NVDA's `enableMouseTracking`, on): hovering speaks the text under the pointer.
 
-Four keys toggle settings in every mode, as NVDA's `globalCommands` do:
+Five keys toggle settings in every mode, as NVDA's `globalCommands` do:
 - **NVDA+5:** live regions ("report dynamic content changes off").
 - **NVDA+6:** whether the browse mode cursor moves the review cursor ("caret moves review cursor off").
 - **NVDA+7:** whether focus moves the navigator object ("focus moves navigator object off").
 - **NVDA+U:** cycles progress bar updates: beeps (the default), then beeps and speech, none, and speech ("Beep and speak
   progress bar updates").
+- **NVDA+M:** mouse tracking ("Mouse tracking off").
+
+**The mouse** (NVDA's `mouseHandler` and `NVDAObject.event_mouseMove`). The `hover` action moves the pointer as a user
+moving the mouse would, and with mouse tracking on NVDA speaks the text under it, as plain text: in the object under the
+pointer (the nearest one Chromium doesn't ignore), the paragraph at the point, cut at the objects inside it, as NVDA's
+IAccessible2 mouse chunk is. Over "Read the terms first." that is "Read the" before the link, "terms" on it, and
+"first." after it; over a button, its text. It speaks only when that chunk changes, cutting off what NVDA was saying.
+The other mouse actions (`click`, `mouseDown`, …) don't move the pointer NVDA watches, as Chrome's injected input doesn't,
+so they say nothing of their own. Numpad Slash / Numpad Star (laptop NVDA+[ / NVDA+]) click the left / right button where
+the pointer is ("Left click" / "Right click"), and with Shift hold it down or let it go ("Left mouse button lock" /
+"unlock", "Right mouse button locked" / "unlocked"). Moving the pointer to the navigator object and the navigator object
+to the pointer (NVDA+Numpad Slash / Star) aren't simulated.
 
 In browse mode only (they're browse mode scripts), NVDA+V toggles `UseScreenLayout` ("Use screen layout off" / "on"),
 and NVDA+F5 refreshes the buffer (`refreshBuffer`): "Refreshed", then the top line, the cursor there.

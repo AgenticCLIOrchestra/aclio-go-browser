@@ -1,0 +1,203 @@
+package session
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+	"github.com/mxschmitt/playwright-go"
+)
+
+// NVDA's mouse tracking (mouseHandler, NVDAObject.event_mouseMove), on by
+// default (mouse.enableMouseTracking): as the pointer moves, NVDA speaks
+// the text under it, a paragraph by default (mouseTextUnit), as IAccessible2
+// text has it: the object under the pointer's text around the point, cut at
+// the objects inside it ("Read the" over the text before a link, "terms"
+// over the link, "first." after it), and only when that chunk changes,
+// cutting off what it was saying. The hover action moves the pointer, as a
+// user moving the mouse would. NVDA+M turns tracking off and on ("Mouse
+// tracking off"). Numpad Slash / Numpad Star click the left / right button
+// where the pointer is ("Left click" / "Right click"), and with Shift lock
+// or unlock it ("Left mouse button lock", "Right mouse button locked").
+
+// mouseAtJS is what is under the pointer at (x, y): the text node there
+// (caretRangeFromPoint), when it is in the element there.
+const mouseAtJS = `([x, y]) => {
+  const el = document.elementFromPoint(x, y);
+  if (!el) return null;
+  const r = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
+  const t = r && r.startContainer;
+  return t && t.nodeType === 3 && el.contains(t) ? t : el;
+}`
+
+// mouseMoved is the pointer moving to (x, y): NVDA speaks the chunk under
+// it if it changed (see above), unless tracking is off or NVDA sleeps.
+func mouseMoved(b *Browser, x, y float64) error {
+	st := nvdaOf(b)
+	st.mouseX, st.mouseY = x, y
+	a := b.announcer
+	if a == nil {
+		return nil
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.nvda == nil {
+		a.nvda = st
+	}
+	if !nvdaSettingsOf(st).MouseTracking || modeOf(st) == action.NVDAModeSleep || a.cdp == nil {
+		return nil
+	}
+	key, text, err := mouseChunk(a, x, y)
+	if err != nil || key == st.mouseChunk {
+		return err
+	}
+	st.mouseChunk = key
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	cutOffNVDA(a, a.batchFrom, len(a.said)) // speech.cancelSpeech
+	sayNVDA(a, text)
+	return nil
+}
+
+// mouseChunk is the chunk of text under the pointer at (x, y) and a key
+// telling chunks apart: the object under the pointer (the nearest node
+// Chromium doesn't ignore), and in its text the run around the point
+// between the objects inside it and line breaks; with no text there, the
+// object's text whole.
+func mouseChunk(a *announcer, x, y float64) (string, string, error) {
+	var res struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	arg, _ := json.Marshal([]float64{x, y})
+	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+		"expression": "(" + mouseAtJS + ")(" + string(arg) + ")", "objectGroup": reportGroup,
+	}, &res); err != nil || res.Result.ObjectID == "" {
+		return "", "", err
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+	var desc struct {
+		Node struct {
+			BackendNodeID int `json:"backendNodeId"`
+		} `json:"node"`
+	}
+	if err := cdpSend(a.cdp, "DOM.describeNode", map[string]any{"objectId": res.Result.ObjectID}, &desc); err != nil {
+		return "", "", err
+	}
+	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	if err != nil {
+		return "", "", err
+	}
+	n, ok := buf.byBackend[desc.Node.BackendNodeID]
+	if !ok {
+		return "", "", nil
+	}
+	obj := n
+	for obj >= 0 && (buf.nodes[obj].ax.Ignored || isTextNode(buf, obj)) {
+		obj = buf.nodes[obj].parent
+	}
+	if obj < 0 {
+		return "", "", nil
+	}
+	if !isTextNode(buf, n) {
+		return fmt.Sprint(obj), strings.Join(strings.Fields(buf.textOf(obj)), " "), nil
+	}
+	// The object's text as runs between the objects inside it.
+	var runs [][]int // each run's text nodes
+	cur := []int{}
+	var walk func(i int)
+	walk = func(i int) {
+		for _, c := range buf.nodes[i].children {
+			switch {
+			case buf.nodes[c].internal == "StaticText":
+				cur = append(cur, c)
+			case buf.nodes[c].internal == "LineBreak" || !buf.nodes[c].ax.Ignored:
+				runs, cur = append(runs, cur), []int{}
+			default:
+				walk(c) // an ignored node's text is the object's own
+			}
+		}
+	}
+	walk(obj)
+	runs = append(runs, cur)
+	for _, run := range runs {
+		for _, t := range run {
+			if t != n {
+				continue
+			}
+			var parts []string
+			for _, s := range run {
+				if name := buf.nodes[s].ax.Name; name != nil {
+					parts = append(parts, name.Value)
+				}
+			}
+			return fmt.Sprintf("%d:%d", obj, run[0]), strings.Join(strings.Fields(strings.Join(parts, "")), " "), nil
+		}
+	}
+	return fmt.Sprint(obj), "", nil
+}
+
+// isTextNode reports whether node i is text (Chromium's StaticText or an
+// inline text box in it).
+func isTextNode(buf *vbuf, i int) bool {
+	return buf.nodes[i].internal == "StaticText" || buf.nodes[i].internal == "InlineTextBox"
+}
+
+// hoverTo moves the pointer to target t, as the hover action does, and lets
+// NVDA's mouse tracking hear it.
+func hoverTo(b *Browser, page playwright.Page, t action.Target) error {
+	if err := moveTo(page, t); err != nil {
+		return err
+	}
+	x, y := 0.0, 0.0
+	if t.Selector != nil {
+		box, err := page.Locator(*t.Selector).First().BoundingBox()
+		if err != nil || box == nil {
+			return err
+		}
+		x, y = box.X+box.Width/2, box.Y+box.Height/2
+	} else {
+		x, y = t.Point.X, t.Point.Y
+	}
+	return mouseMoved(b, x, y)
+}
+
+// mouseButtonKey handles the numpad mouse keys (Numpad Slash and Numpad
+// Star, with Shift locking), and reports whether k was one.
+func mouseButtonKey(a *announcer, k key) (bool, string, error) {
+	st := a.nvda
+	id := gestureID(k)
+	mouse := a.page.Mouse()
+	loc := localeOf(a)
+	switch id {
+	case gestureID(parseKey("numpadDivide")):
+		sayNVDA(a, nvdalocale.T(loc, "", "Left click"))
+		return true, "NVDA clicked the left mouse button where the pointer is.", mouse.Click(st.mouseX, st.mouseY)
+	case gestureID(parseKey("numpadMultiply")):
+		sayNVDA(a, nvdalocale.T(loc, "", "Right click"))
+		return true, "NVDA clicked the right mouse button where the pointer is.",
+			mouse.Click(st.mouseX, st.mouseY, playwright.MouseClickOptions{Button: playwright.MouseButtonRight})
+	case gestureID(parseKey("shift+numpadDivide")):
+		st.leftLocked = !st.leftLocked
+		if st.leftLocked {
+			sayNVDA(a, nvdalocale.T(loc, "", "Left mouse button lock"))
+			return true, "NVDA is holding the left mouse button down.", mouse.Down()
+		}
+		sayNVDA(a, nvdalocale.T(loc, "", "Left mouse button unlock"))
+		return true, "NVDA released the left mouse button.", mouse.Up()
+	case gestureID(parseKey("shift+numpadMultiply")):
+		st.rightLocked = !st.rightLocked
+		right := playwright.MouseButtonRight
+		if st.rightLocked {
+			sayNVDA(a, nvdalocale.T(loc, "", "Right mouse button locked"))
+			return true, "NVDA is holding the right mouse button down.", mouse.Down(playwright.MouseDownOptions{Button: right})
+		}
+		sayNVDA(a, nvdalocale.T(loc, "", "Right mouse button unlocked"))
+		return true, "NVDA released the right mouse button.", mouse.Up(playwright.MouseUpOptions{Button: right})
+	}
+	return false, "", nil
+}
