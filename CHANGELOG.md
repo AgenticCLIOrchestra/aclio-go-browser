@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.65.0] - 2026-12-02
+
+### Added
+- Paragraph and sentence movement in browse mode: Control+ArrowDown / Control+ArrowUp go to the start of the next / previous paragraph (NVDA's buffer paragraph, a line without the maximum line length) and Alt+ArrowDown / Alt+ArrowUp to the next / previous sentence (UAX #29 within the paragraph, as NVDA's ICU segmentation), reading the whole unit; at either end of the document the cursor stays and NVDA reads its unit again. Moving drops a selection, as the other movement keys do
+- The agent prompt lists the paragraph and sentence keys
+- A dependency on `github.com/rivo/uniseg`, for sentence boundaries
+- `TestE2EParagraphAndSentence`, `TestE2EParagraphWrapped`, `TestSentences`, `TestSentenceAtAndParaPos` and `TestLineSegs`
+
+### Changed
+- Control+ArrowDown / ArrowUp and Alt+ArrowDown / ArrowUp no longer reach the page in browse mode
+- Selecting by paragraph (Shift+Control+ArrowDown / ArrowUp) shares the paragraph bounds with paragraph movement
+
 ## [0.64.0] - 2026-12-02
 
 ### Added
@@ -860,6 +872,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.65.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.63.0...v0.64.0
 [0.63.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.62.0...v0.63.0
 [0.62.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.61.0...v0.62.0

@@ -508,6 +508,13 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   first / last character, PageDown / PageUp move 25 lines, Control+Home / Control+End go to the top / bottom, and
   NVDA+ArrowDown reads to the end (say all, up to 200 lines per key press). NVDA's modifier is written `NVDA+`,
   `Insert+` or `CapsLock+`.
+- **Paragraphs and sentences** (cursorManager's `moveByParagraph` and `moveBySentence`): Control+ArrowDown /
+  Control+ArrowUp go to the start of the next / previous paragraph and read all of it. NVDA's default paragraph style
+  ("application") uses the buffer's paragraph: a line without the 100-character wrapping. From the middle of a
+  paragraph, Control+ArrowUp goes to the previous one, not this one's start. Alt+ArrowDown / Alt+ArrowUp do the same
+  by sentence. Sentences are ICU's (UAX #29, through `rivo/uniseg`) within each paragraph, so a heading or list item
+  is a sentence of its own, and "e.g. for" doesn't end one. At either end of the document, the cursor stays and NVDA
+  reads its paragraph or sentence again. A link a sentence starts or ends inside is read whole.
 - **Quick navigation:** H (heading), 1–6 (heading of that level), K (link), F (form field), E (edit field), B (button),
   X (check box), R (radio button), C (combo box), L (list), I (list item), G (graphic), D (landmark), T (table),
   S (separator), Q (block quote); with Shift, backwards. When there is none: "no next heading", "no previous link", ….
@@ -587,7 +594,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   is clicked; a field or a widget NVDA can't operate in browse mode, a combo box say, is focused and NVDA switches to
   focus mode, even when it already had focus, as NVDA's `_activatePosition` does), and any other character key, as NVDA traps keys with no command. So `type` in
   browse mode sends each character to NVDA: letters jump around instead of typing, and the action's result says how
-  many characters NVDA took. Tab, Escape, function keys and Control/Alt shortcuts still reach the page.
+  many characters NVDA took. Tab, Escape, function keys and the other Control/Alt shortcuts still reach the page.
 - **Single letter navigation** (NVDA+Shift+Space, in browse mode; browseMode's `toggleSingleLetterNav`): turned off
   ("Single letter navigation off"), character keys reach the page, as NVDA's `getAlternativeScript` passes them on:
   a single-character key or Space, with no modifier but Shift (NVDA's `isCharacter`). That covers the quick navigation
@@ -659,8 +666,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **Again:** NVDA+F3 searches forwards for the last text, with its case sensitivity, and NVDA+Shift+F3 backwards. With
     nothing searched for yet, either opens the dialog (Shift: searching backwards on OK).
 
-It doesn't yet move by paragraph (Control+ArrowDown /
-ArrowUp reach the page). Letters with no simulated command are kept from the page, as unbound keys are.
+Letters with no simulated command are kept from the page, as unbound keys are.
 
 It is recorded as it happens, not worked out from where the page ends up: `Run` and `Loop` call `session.StartAnnouncing` for a preset that perceives the focused element. From then on the page queues the element focused at every `focusin`, and at every change to the focused element or its active descendant (`input`, `change`, and the attributes a screen reader announces). Go turns each into an announcement, in the background as the page signals, after each action `Perform` runs, and when a turn takes them with `session.TakeAnnouncements`, which also empties the store. So a batch of actions (Tab, Tab, Space, …) is heard step by step, and so are changes the page makes by itself, such as a dialog taking focus while the agent is thinking. Switching tabs announces where focus is in the new one. Focus inside an iframe is heard too: each frame's document queues its own focus (its `<iframe>` element, the parent's active element then, isn't), and the frames' queues are read together in the order things happened. Its `context` includes the page's context of the `<iframe>`, then the frame (role `iframe`, named by its `title`) and its document (role `frameDocument`, named by its title): NVDA announces both as it enters them ("Pay frame", "Card document"), as presentable focus ancestors; VoiceOver has no word for either. Every iframe Chromium runs in the tab's process is reached, which in the browser Playwright drives is all of them, cross-origin ones included; one in another process would stay silent and empty.
 

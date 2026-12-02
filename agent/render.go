@@ -358,8 +358,10 @@ left, it reads from where its cursor was.
 In "Browse" mode NVDA reads the page as NVDA users do, with its own reading
 cursor, and keeps these keys from the page (use the press action):
 ArrowDown / ArrowUp read the next / previous line, ArrowRight / ArrowLeft a
-character, Control+ArrowRight / Control+ArrowLeft a word, PageDown / PageUp
-move 25 lines, Control+Home / Control+End go to the top / bottom, and
+character, Control+ArrowRight / Control+ArrowLeft a word, Control+ArrowDown /
+Control+ArrowUp the next / previous paragraph (read whole), Alt+ArrowDown /
+Alt+ArrowUp the next / previous sentence, PageDown / PageUp move 25 lines,
+Control+Home / Control+End go to the top / bottom, and
 NVDA+ArrowDown reads from the cursor to the end (say all). Single letters jump
 to the next element of a kind (with Shift, the previous one): H heading, 1-6
 heading of that level, K link, F form field, E edit field, B button, X check

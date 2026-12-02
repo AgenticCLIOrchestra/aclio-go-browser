@@ -100,6 +100,11 @@ lb.addEventListener('keydown', (e) => {
 </p>
 <p>Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega.</p>
 <p>End.</p>`,
+		"/prose": `<!doctype html><title>Prose</title>
+<h1>Story</h1>
+<p>It was late. The <a href="/doc">station</a> was empty. Nobody came.</p>
+<p>She waited, e.g. for a train. Then she left!</p>
+<p>The end</p>`,
 		"/frame": `<!doctype html><title>Frame</title><button id="go">Go</button>
 <iframe srcdoc="<div role=status id=s></div>"></iframe>`,
 		"/alert": `<!doctype html><title>Alert</title><button id="go" onclick="
