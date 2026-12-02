@@ -39,6 +39,43 @@ func TestE2ESayAllToEnd(t *testing.T) {
 	}
 }
 
+// A key in the same batch cuts say all off before any of it is heard, and
+// NVDA's cursor stays where say all started (say all moves it line by line
+// as it speaks); in a later batch, or after a wait, say all was heard to
+// the end and the cursor is on the last line.
+func TestE2ESayAllCutOff(t *testing.T) {
+	e2e(t)
+	var page strings.Builder
+	page.WriteString(`<!doctype html><title>Lines</title>`)
+	for i := 1; i <= 10; i++ {
+		fmt.Fprintf(&page, "<p>Line %d</p>", i)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, page.String())
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"), press("ArrowDown")) // Line 2
+	last := func(nvda []string) string {
+		if len(nvda) == 0 {
+			return ""
+		}
+		return nvda[len(nvda)-1]
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowDown"), press("ArrowDown")); last(nvda) != "Line 3" {
+		t.Errorf("say all cut off by ArrowDown: then %q, want Line 3 (the cursor stayed on Line 2)", last(nvda))
+	}
+	browseStep(t, b, press("NVDA+ArrowDown"))
+	if nvda, _, _ := browseStep(t, b, press("ArrowUp")); last(nvda) != "Line 9" {
+		t.Errorf("say all heard, then ArrowUp: %q, want Line 9", last(nvda))
+	}
+	wait := action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 10}}
+	if nvda, _, _ := browseStep(t, b, press("Control+Home"), press("NVDA+ArrowDown"), wait, press("ArrowUp")); last(nvda) != "Line 9" {
+		t.Errorf("say all, a wait, then ArrowUp: %q, want Line 9", last(nvda))
+	}
+}
+
 // NVDA+F pressed twice shows the formatting in a browseable message, saying
 // nothing; a third time does nothing. NVDA+Shift+F (at the review cursor)
 // does the same. Another key in between starts over.

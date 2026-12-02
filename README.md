@@ -529,9 +529,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   `extraDetail`): "out of link" or "out of main landmark" for each one left, then what each one entered is, without
   its text ("same page link", "list with 2 items"). A list item counts here as it doesn't by line: "list item",
   "level 2" in a nested list.
-  NVDA+ArrowDown reads to the end of the page (say all, however long). A key pressed in the same `Perform` marks it
-  cut off, but the cursor still ends on the page's last line, where real NVDA would stop where speech got to. NVDA's
-  modifier is written `NVDA+`,
+  NVDA+ArrowDown reads to the end of the page (say all, however long), leaving the cursor on the last line. NVDA moves
+  its cursor to each line as it starts saying it, so a key pressed in the same `Perform` cuts say all off before any
+  of it was heard and leaves the cursor where say all started (after a `wait`, or in a later `Perform`, it was heard
+  to the end). NVDA's modifier is written `NVDA+`,
   `Insert+` or `CapsLock+`.
 - **Paragraphs and sentences** (cursorManager's `moveByParagraph` and `moveBySentence`): Control+ArrowDown /
   Control+ArrowUp go to the start of the next / previous paragraph and read all of it. NVDA's default paragraph style
@@ -665,7 +666,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **Otherwise:** browse mode, with its sound if the mode changed (`enableOnPageLoad`). The cursor goes to the focused
     element; or, on a web address NVDA left before, where it was then (NVDA's remembered caret positions: a reload
     keeps it too); else the top. NVDA says the page's title and reads from the cursor to the end (say all,
-    `autoSayAllOnPageLoad`). A key pressed in the same `Perform` cuts it off, as any NVDA speech.
+    `autoSayAllOnPageLoad`). A key pressed in the same `Perform` cuts it off, as any NVDA speech, and the cursor stays
+    where say all started.
   - **Settings:** with `NVDASettings.AutoSayAllOnPageLoad` off, it says "<title> document" and the cursor's line
     instead. With `EnableOnPageLoad` off, it goes to focus mode and says "<title> document".
 

@@ -101,6 +101,9 @@ type nvdaState struct {
 	// findCase and findHistory are the text searched for last, its case
 	// sensitivity and the search history, most recent first (NVDA's, kept
 	// across documents).
+	// sayAllMark is where the last say all started, while a key in the
+	// same batch could still cut it off (see interrupt.go).
+	sayAllMark  *sayAllMark
 	find        *findDialog
 	notFound    string
 	findText    string
@@ -715,6 +718,8 @@ func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, re
 // read. NVDA reads on until a key stops it; a key in the same batch marks
 // what it hadn't got to as cut off (see interrupt.go).
 func sayAll(a *announcer, buf *vbuf) int {
+	st := a.nvda
+	st.sayAllMark = &sayAllMark{said: len(a.said), line: st.line, offset: st.offset, anchor: st.anchor, stack: slices.Clone(st.stack)}
 	n := 0
 	for l := a.nvda.line; l < len(buf.lines); l++ {
 		speakLine(a, buf, l)
