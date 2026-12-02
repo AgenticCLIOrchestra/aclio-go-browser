@@ -625,8 +625,10 @@ func transition(loc *nvdalocale.Locale, buf *vbuf, from, to []int, reason preset
 	for i := len(from) - 1; i >= k; i-- {
 		out = append(out, preset.NVDABrowseExit(loc, buf.settings, buf.nodes[from[i]].field)...)
 	}
+	inClickable := false
 	for _, n := range to[k:] {
 		f := buf.nodes[n].field
+		out = append(out, clickableSpeech(loc, buf, n, &inClickable)...)
 		if buf.nodes[n].cat == preset.BrowseCell {
 			var said []string
 			said, *cs = preset.NVDABrowseCell(loc, buf.settings, f, *cs)
@@ -639,6 +641,27 @@ func transition(loc *nvdalocale.Locale, buf *vbuf, from, to []int, reason preset
 		out = append(out, preset.NVDABrowseEnter(loc, buf.settings, f, reason)...)
 	}
 	return out
+}
+
+// clickableSpeech is "clickable" (in loc) as the cursor enters node n,
+// when n is clickable (Chromium's click action) and no clickable entered
+// with it is around it (*inClickable, set here; text between resets it):
+// said only for an element that is otherwise layout, and with
+// reportClickable on. A clickable field that isn't layout (a heading)
+// still keeps the clickables inside it quiet (speech's inClickable).
+func clickableSpeech(loc *nvdalocale.Locale, buf *vbuf, n int, inClickable *bool) []string {
+	if *inClickable || !buf.nodes[n].field.Clickable {
+		return nil
+	}
+	*inClickable = true
+	set := preset.NVDADefaults()
+	if buf.settings != nil {
+		set = *buf.settings
+	}
+	if !set.ReportClickable || buf.nodes[n].cat != preset.BrowseLayout {
+		return nil
+	}
+	return []string{nvdalocale.T(loc, "", "clickable")}
 }
 
 // segStack is the containers segment s is in: its node's, and the node
@@ -1381,8 +1404,14 @@ func detailTransition(a *announcer, buf *vbuf, fromLine, fromOffset int) []strin
 	for i := len(from) - 1; i >= k; i-- {
 		out = append(out, preset.NVDABrowseExitDetail(loc, buf.settings, buf.nodes[from[i]].field)...)
 	}
+	inClickable := false
 	for _, n := range to[k:] {
 		f := buf.nodes[n].field
+		if f.Role != "listitem" { // a marker here, not layout: it says "list item" instead
+			out = append(out, clickableSpeech(loc, buf, n, &inClickable)...)
+		} else if f.Clickable {
+			inClickable = true
+		}
 		switch cat := buf.nodes[n].cat; {
 		case cat == preset.BrowseCell:
 			var said []string
@@ -1418,7 +1447,7 @@ func detailStack(buf *vbuf, l, off int) []int {
 		case p == s.node && (s.field || c == preset.BrowseCell):
 			out = append(out, p)
 		case p != s.node && (c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell ||
-			buf.nodes[p].field.Role == "listitem"):
+			buf.nodes[p].field.Role == "listitem" || buf.nodes[p].field.Clickable):
 			out = append(out, p)
 		}
 	}

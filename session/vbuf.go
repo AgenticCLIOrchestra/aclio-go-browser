@@ -122,6 +122,10 @@ type pageDOM struct {
 	// tag is the tag name (lower case) of each element whose tag NVDA
 	// searches by: embeddedTags.
 	tag map[int]string
+	// clickable is set for each node Blink says responds to mouse clicks
+	// (DOMSnapshot's isClickable, WillRespondToMouseClickEvents: a mouse
+	// button listener, contenteditable, a link or form control).
+	clickable map[int]bool
 }
 
 // embeddedTags are the tags of embedded objects to NVDA's Chrome buffer
@@ -169,6 +173,9 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 				BackendNodeID []int   `json:"backendNodeId"`
 				NodeName      []int   `json:"nodeName"`
 				Attributes    [][]int `json:"attributes"`
+				IsClickable   struct {
+					Index []int `json:"index"`
+				} `json:"isClickable"`
 			} `json:"nodes"`
 			Layout struct {
 				NodeIndex []int   `json:"nodeIndex"`
@@ -181,7 +188,7 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 		return pageDOM{}, err
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{},
-		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}}
+		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
 			return snap.Strings[i]
@@ -189,6 +196,11 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 		return ""
 	}
 	for _, doc := range snap.Documents {
+		for _, i := range doc.Nodes.IsClickable.Index {
+			if i >= 0 && i < len(doc.Nodes.BackendNodeID) {
+				dom.clickable[doc.Nodes.BackendNodeID[i]] = true
+			}
+		}
 		for i, ni := range doc.Layout.NodeIndex {
 			if ni >= len(doc.Nodes.BackendNodeID) || i >= len(doc.Layout.Styles) || len(doc.Layout.Styles[i]) == 0 {
 				continue
@@ -376,6 +388,7 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 		f.Name = strings.TrimSpace(*ax.Name)
 	}
 	f.NameExplicit, f.LabelVisible = nameFrom(b, n)
+	f.Clickable = b.dom.clickable[n.BackendNodeID] && clickAction(f, b.nodes[i].internal)
 	if ax.Value != nil {
 		f.Value = *ax.Value
 	}
@@ -415,6 +428,28 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	// the whole table (assignTableCells).
 	f.Content = strings.TrimSpace(b.textOf(i))
 	return f
+}
+
+// clickAction reports whether Chromium's default action for a field f
+// that responds to mouse clicks (internal its internal role) is "click"
+// (Blink's AXObject::Action): not for the document, a disabled or editable
+// field, nor for a role with an action of its own (a text field activates,
+// a check box or radio button checks, a button or disclosure triangle
+// presses, an option or menu item selects, a link jumps, a select opens).
+// Its descendants get "click-ancestor", which NVDA doesn't count. A
+// <label> responds to clicks (DOMSnapshot's isClickable) but isn't
+// clickable to Blink's accessibility (AXNodeObject::IsClickable looks for
+// listeners, not WillRespondToMouseClickEvents), so it has no action.
+func clickAction(f preset.BrowseField, internal string) bool {
+	if f.Disabled || f.Editable || internal == "RootWebArea" || internal == "DisclosureTriangle" || internal == "LabelText" {
+		return false
+	}
+	switch f.Role {
+	case "textbox", "searchbox", "combobox", "checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio",
+		"button", "option", "menuitem", "link":
+		return false
+	}
+	return true
 }
 
 // nameFrom is where n's name came from, as NVDA's buffer sees it: whether
@@ -536,11 +571,12 @@ func (b *vbuf) textOf(i int) string {
 }
 
 // stackOf is node i's ancestors that NVDA announces as context when the
-// cursor enters them (containers, markers and table cells), outermost first.
+// cursor enters them (containers, markers and table cells, and clickable
+// elements: see clickableSpeech), outermost first.
 func (b *vbuf) stackOf(i int) []int {
 	var out []int
 	for p := b.nodes[i].parent; p >= 0; p = b.nodes[p].parent {
-		if c := b.nodes[p].cat; c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell {
+		if c := b.nodes[p].cat; c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell || b.nodes[p].field.Clickable {
 			out = append(out, p)
 		}
 	}
