@@ -42,6 +42,10 @@ type NVDASettings struct {
 	ReportHeadings bool // headings
 	ReportLists    bool // read-only lists (a list box isn't one)
 	ReportTables   bool // tables; off, a focused unnamed table isn't announced either
+	// IncludeLayoutTables: tables Chromium guesses are for layout (no
+	// headers, a single row, …) are read, navigated and found with T as
+	// tables (includeLayoutTables); off, by default, they are layout.
+	IncludeLayoutTables bool
 	// ReportTableHeaders is which header cells' text NVDA says as the cursor
 	// enters a table cell (reportTableHeaders): rows and columns by default.
 	ReportTableHeaders NVDATableHeaders

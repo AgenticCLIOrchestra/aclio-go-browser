@@ -206,6 +206,7 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool { return s.ReportGroupings }, "groupings in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportLandmarks }, "landmarks and regions"},
 	{func(s preset.NVDASettings) bool { return s.ReportArticles }, "articles in browse mode"},
+	{func(s preset.NVDASettings) bool { return s.IncludeLayoutTables }, "layout tables (tables Chrome guesses are only for layout) as tables"},
 	{func(s preset.NVDASettings) bool { return s.ReportFigures }, "figures in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportFrames }, "frames in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportHighlight }, "highlighted text in browse mode"},

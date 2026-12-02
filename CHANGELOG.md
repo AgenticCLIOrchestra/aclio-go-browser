@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.72.0] - 2026-12-02
+
+### Added
+- `preset.NVDASettings.IncludeLayoutTables` (NVDA's `includeLayoutTables`, off by default): on, a table Chromium guesses is for layout (its `LayoutTable`, `LayoutTableRow` and `LayoutTableCell` roles) is read, navigated and found with T as a data table
+- The agent prompt names it when a preset turns it on
+- A `/layout` test page, `TestE2ELayoutTable` (the default, layout tables read as layout, and the setting) and `TestAsDataTable`
+
 ## [0.71.0] - 2026-12-02
 
 ### Added
@@ -929,6 +936,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.72.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.71.0...v0.72.0
 [0.71.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.70.0...v0.71.0
 [0.70.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.69.0...v0.70.0
 [0.69.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.68.0...v0.69.0

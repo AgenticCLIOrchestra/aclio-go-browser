@@ -294,14 +294,37 @@ func isSamePage(link, page string) bool {
 	return strip(l) == strip(p)
 }
 
+// layoutTableRoles are the roles Chromium gives a table it guesses is for
+// layout (Blink's IsDataTable; NVDA's layout-guess) and its rows and cells,
+// with the data table roles they would otherwise have.
+var layoutTableRoles = map[string]string{"LayoutTable": "table", "LayoutTableRow": "row", "LayoutTableCell": "cell"}
+
+// asDataTable is n with a layout table's role made a data table's, as NVDA
+// reads layout tables with includeLayoutTables on.
+func asDataTable(n cdpAXNode) cdpAXNode {
+	if n.Role == nil || n.Role.Type != "internalRole" {
+		return n
+	}
+	if role, ok := layoutTableRoles[n.Role.Value]; ok {
+		r := *n.Role
+		r.Type, r.Value = "role", role
+		n.Role = &r
+	}
+	return n
+}
+
 // vbufFromNodes builds the buffer from accessibility nodes (the root first,
 // as Chromium sends them) and what it takes from the page's DOM, under
 // NVDA's settings set (nil: its defaults).
 func vbufFromNodes(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings) *vbuf {
 	b := &vbuf{byBackend: map[int]int{}, lineOf: map[int]int{}, orderOf: map[int]int{}, dom: dom, settings: set}
 	index := make(map[string]int, len(nodes))
+	includeLayout := set != nil && set.IncludeLayoutTables
 	for i, n := range nodes {
 		index[n.NodeID] = i
+		if includeLayout {
+			n = asDataTable(n)
+		}
 		vn := vbufNode{ax: n, parent: -1, display: dom.display[n.BackendNodeID]}
 		if n.Role != nil && n.Role.Type == "internalRole" {
 			vn.internal = n.Role.Value
