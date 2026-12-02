@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.73.0] - 2026-12-02
+
+### Added
+- Links and graphics without a name are named from a URL in browse mode, as NVDA's buffer does (`getNameForURL`): a link with no name and no text, or holding only an image without alt text, from its address; a focusable image without alt text, from its `src`. The last path part without its extension, then the query and the anchor, cut to 30 characters ("link", "annual-report")
+- A `/unlabelled` test page, `TestE2EUnlabelledLinks`, `TestNameForURL` and `TestUsefulContent`
+
 ## [0.72.0] - 2026-12-02
 
 ### Added
@@ -936,6 +942,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.73.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.72.0...v0.73.0
 [0.72.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.71.0...v0.72.0
 [0.71.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.70.0...v0.71.0
 [0.70.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.69.0...v0.70.0

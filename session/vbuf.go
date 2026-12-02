@@ -450,7 +450,30 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	// A table's rows and columns, and its cells' places, are worked out for
 	// the whole table (assignTableCells).
 	f.Content = strings.TrimSpace(b.textOf(i))
+	// A link with no name and no text, and an unlabelled graphic NVDA
+	// counts as interactive (in a link, or focusable), are named from a
+	// URL (gecko_ia2's getNameForURL): the link's, else the graphic's src.
+	switch {
+	case f.Role == "link" && f.Name == "" && !usefulContent(f.Content):
+		f.Content = nameForURL(ax.URL)
+	case (f.Role == "image" || f.Role == "img") && f.Name == "" && f.Content == "":
+		if l := linkAncestor(b, i); l >= 0 {
+			f.Content = nameForURL(axFromNode(b.nodes[l].ax).URL)
+		} else if isFocusable(b, i) {
+			f.Content = nameForURL(ax.URL)
+		}
+	}
 	return f
+}
+
+// linkAncestor is node i's nearest link ancestor, -1 for none.
+func linkAncestor(b *vbuf, i int) int {
+	for p := b.nodes[i].parent; p >= 0; p = b.nodes[p].parent {
+		if n := b.nodes[p].ax; !n.Ignored && n.Role != nil && n.Role.Value == "link" {
+			return p
+		}
+	}
+	return -1
 }
 
 // clickAction reports whether Chromium's default action for a field f

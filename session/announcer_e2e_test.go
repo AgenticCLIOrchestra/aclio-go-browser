@@ -100,6 +100,12 @@ lb.addEventListener('keydown', (e) => {
 </p>
 <p>Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega.</p>
 <p>End.</p>`,
+		"/unlabelled": `<!doctype html><title>Unlabelled</title>
+<p><a href="/files/annual-report.pdf"></a></p>
+<p><a href="/docs/"><img src="/img/arrow.png"></a></p>
+<p><img src="/img/team-photo.jpg" tabindex="0"></p>
+<p><a href="mailto:ann@example.com"> </a></p>
+<p><a href="/files/x.pdf">Read</a></p>`,
 		"/layout": `<!doctype html><title>Layout</title>
 <table><tr><td>Left</td><td>Right</td></tr></table>
 <table><tr><th>Name</th><th>Score</th></tr><tr><td>Ann</td><td>1</td></tr></table>
