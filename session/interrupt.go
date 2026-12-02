@@ -25,6 +25,16 @@ import "github.com/agenticcliorchestra/aclio-go-browser/action"
 // cut anything off: it goes before the speech waiting, and what it
 // interrupts resumes afterwards.
 
+// sayAllMark is where a say all started: where its speech starts in the
+// feed (a.said), and the cursor and its containers then. Say all moves
+// NVDA's caret to each line as its speech starts (sayAll's index
+// callbacks), so a key that cuts it off in the same batch, before any of it
+// was heard, leaves the cursor where say all started.
+type sayAllMark struct {
+	said, line, offset, anchor int
+	stack                      []int
+}
+
 // focusSpan is the part of the feed that focus moving to an element spoke.
 type focusSpan struct {
 	from, to int // a.said[from:to]
@@ -40,6 +50,9 @@ func startBatch(a *announcer) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.batching, a.batchFrom, a.focusSpans = true, len(a.said), nil
+	if a.nvda != nil {
+		a.nvda.sayAllMark = nil // say all before the batch was heard
+	}
 }
 
 // endBatch ends the batch of actions.
@@ -65,6 +78,17 @@ func cutOffForKey(b *Browser, k string) {
 		return
 	}
 	cutOffNVDA(a, a.batchFrom, len(a.said))
+	// A say all cut off before it was heard leaves the cursor where it
+	// started.
+	if st := a.nvda; st != nil && st.sayAllMark != nil {
+		if m := st.sayAllMark; a.batching && m.said >= a.batchFrom {
+			st.line, st.offset, st.anchor, st.stack = m.line, m.offset, m.anchor, m.stack
+			if modeOf(st) == action.NVDAModeBrowse {
+				reviewFollow(st)
+			}
+		}
+		st.sayAllMark = nil
+	}
 }
 
 // cancelsSpeech reports whether NVDA cancels its speech for key k: any but a

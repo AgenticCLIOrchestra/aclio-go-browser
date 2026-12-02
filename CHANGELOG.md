@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.76.0] - 2026-12-02
+
+### Added
+- `TestE2ESayAllCutOff`
+
+### Changed
+- A say all (NVDA+ArrowDown, or on page load) that a key in the same batch cuts off leaves NVDA's cursor where say all started, not on the last line, as NVDA moves its cursor to each line only as it starts saying it; after a `wait`, or in a later batch, say all was heard to the end and the cursor is on the last line
+
 ## [0.75.0] - 2026-12-02
 
 ### Added
@@ -962,6 +970,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.76.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.75.0...v0.76.0
 [0.75.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.74.0...v0.75.0
 [0.74.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.73.0...v0.74.0
 [0.73.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.72.0...v0.73.0
