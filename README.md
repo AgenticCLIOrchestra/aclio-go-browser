@@ -511,6 +511,21 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **Quick navigation:** H (heading), 1–6 (heading of that level), K (link), F (form field), E (edit field), B (button),
   X (check box), R (radio button), C (combo box), L (list), I (list item), G (graphic), D (landmark), T (table),
   S (separator), Q (block quote); with Shift, backwards. When there is none: "no next heading", "no previous link", ….
+  The rarer ones, as NVDA's Chrome buffer searches:
+  - **M (frame):** an iframe, read as the frame and its first line.
+  - **O (embedded object):** an `<embed>`, `<object>`, `<applet>`, `<audio>`, `<video>` or `<figure>`, or an
+    `application`, `dialog` or `alertdialog`.
+  - **A (annotation):** inserted and deleted content (`<ins>` / `<del>`, or the `insertion` / `deletion` roles), which
+    NVDA reads as "inserted" / "deleted" fields ("old", "deleted").
+  - **V / U:** a visited / unvisited link.
+  - **P (text paragraph):** the next paragraph whose text ends a sentence, by NVDA's default `textParagraphRegex`: a
+    full stop or ellipsis after a letter (not a digit), perhaps in quotes or brackets or before a "[3]", then a space,
+    line break or the end; a question or exclamation mark; or CJK full-width punctuation. It is read whole, as a caret
+    move reads it, and tested against the page's own text runs, so "new." is a sentence's end.
+  - **N (past a block of links):** the text after a link that runs at least 30 characters before the next link
+    (`NOT_LINK_BLOCK_MIN_LEN`), read from there to the end of its line ("no more text after a block of links").
+  - **W (error):** "Not supported in this document". Chrome's buffer has no search for errors, which are text markers
+    there, not elements.
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them
   ("list", "with 2 items", "main landmark", "Prefs", "form", tables "with 3 rows and 4 columns") and, except landmarks,
@@ -615,9 +630,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     nothing while it's open, and renaming (F2) isn't simulated.
 
 It doesn't yet move by paragraph (Control+ArrowDown /
-ArrowUp reach the page); the quick navigation keys for frames, embedded
-objects, annotations, errors, visited / unvisited links, paragraphs and links blocks aren't simulated (letters with no
-simulated command are kept from the page, as unbound keys are).
+ArrowUp reach the page). Letters with no simulated command are kept from the page, as unbound keys are.
 
 It is recorded as it happens, not worked out from where the page ends up: `Run` and `Loop` call `session.StartAnnouncing` for a preset that perceives the focused element. From then on the page queues the element focused at every `focusin`, and at every change to the focused element or its active descendant (`input`, `change`, and the attributes a screen reader announces). Go turns each into an announcement, in the background as the page signals, after each action `Perform` runs, and when a turn takes them with `session.TakeAnnouncements`, which also empties the store. So a batch of actions (Tab, Tab, Space, …) is heard step by step, and so are changes the page makes by itself, such as a dialog taking focus while the agent is thinking. Switching tabs announces where focus is in the new one. Focus inside an iframe is heard too: each frame's document queues its own focus (its `<iframe>` element, the parent's active element then, isn't), and the frames' queues are read together in the order things happened. Its `context` includes the page's context of the `<iframe>`, then the frame (role `iframe`, named by its `title`) and its document (role `frameDocument`, named by its title): NVDA announces both as it enters them ("Pay frame", "Card document"), as presentable focus ancestors; VoiceOver has no word for either. Every iframe Chromium runs in the tab's process is reached, which in the browser Playwright drives is all of them, cross-origin ones included; one in another process would stay silent and empty.
 

@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.61.0] - 2026-12-02
+
+### Added
+- The rarer quick navigation keys in browse mode, with Shift backwards, as NVDA's Chrome buffer searches:
+  - **M:** frames (iframes), read as the frame and its first line
+  - **O:** embedded objects (`<embed>`, `<object>`, `<applet>`, `<audio>`, `<video>`, `<figure>`, and the application and dialog roles)
+  - **A:** annotations, inserted and deleted content
+  - **V / U:** visited / unvisited links
+  - **P:** the next text paragraph, one ending a sentence by NVDA's default `textParagraphRegex` (run on `regexp2` for its lookbehinds), read whole
+  - **N:** the text past a block of links (at least 30 characters to the next link), read to the end of its line
+  - **W:** "Not supported in this document", as in Chrome, whose buffer can't search errors
+- NVDA's messages and input help for each ("no next frame", "no more text after a block of links", "skips forward past a block of links", …)
+- Inserted and deleted content (`insertion` / `deletion`) are NVDA's "inserted" / "deleted" single-line fields in browse mode
+- The agent prompt lists the new keys
+- `TestE2ERareQuickNav`
+
+### Changed
+- M, O, A, W, U, V, P and N (and with Shift) are no longer kept silently in browse mode
+
 ## [0.60.0] - 2026-12-02
 
 ### Added
@@ -810,6 +829,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.61.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.60.0...v0.61.0
 [0.60.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.59.0...v0.60.0
 [0.59.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.58.0...v0.59.0
 [0.58.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.57.0...v0.58.0
