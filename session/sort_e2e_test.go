@@ -1,0 +1,37 @@
+package session
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+)
+
+// A row or column header's aria-sort is a state to NVDA: "sorted
+// ascending", "sorted descending", "sorted" for any other value, nothing
+// for "none"; read with the header in browse mode and on focus.
+func TestE2ESortedHeaders(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/sorted")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if nvda, _, _ := browseStep(t, b, press("Control+Home")); !reflect.DeepEqual(nvda, []string{"table", "with 2 rows and 4 columns", "row 1", "column 1", "sorted ascending", "Name"}) {
+		t.Errorf("ascending: NVDA %q", nvda)
+	}
+	for _, want := range [][]string{
+		{"column 2", "sorted descending", "Score"},
+		{"column 3", "sorted", "Team"},
+		{"column 4", "Notes"},
+		{"row 2", "Name", "column 1", "Ann"}, // a data cell has no sort state
+	} {
+		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("ArrowDown: NVDA %q, want %q", nvda, want)
+		}
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if err := b.active.Focus("[role=columnheader]"); err != nil {
+		t.Fatal(err)
+	}
+	if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"table", "Date", "column header", "sorted ascending"}) {
+		t.Errorf("focus: NVDA %q", nvda)
+	}
+}

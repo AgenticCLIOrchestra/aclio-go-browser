@@ -174,6 +174,29 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 	return &fe, nil
 }
 
+// headerSort is the sort order of an element with role whose aria-sort
+// (sortOf in focusedElementJS, or ariaSort) is sort: Chromium exposes it only
+// on a row or column header (AXNodeObject::GetSortDirection).
+func headerSort(role *string, sort *string) *string {
+	if role == nil || (*role != "columnheader" && *role != "rowheader") {
+		return nil
+	}
+	return sort
+}
+
+// ariaSort is an aria-sort value as Chromium reads it: "ascending",
+// "descending", "other" for any other value, nil for none or "none".
+func ariaSort(v string) *string {
+	switch v = strings.ToLower(strings.TrimSpace(v)); v {
+	case "", "none":
+		return nil
+	case "ascending", "descending":
+		return &v
+	}
+	other := "other"
+	return &other
+}
+
 // addAX fills in the role, the accessible name and its sources, the value, the
 // description and the states and properties of the element with object id
 // id and of its active descendant, and the element's context (its announced
@@ -191,15 +214,15 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	}
 	// The DOM's required (see focusedElementJS) stands in when the tree leaves
 	// it out, as it does for a required checkbox.
-	domRequired, current, protected := fe.Required, fe.Current, fe.Protected
+	domRequired, current, protected, sort := fe.Required, fe.Current, fe.Protected, fe.Sort
 	fe.Role, fe.Name, fe.NameSources, fe.Value, fe.Description, fe.AXState = ax.Role, ax.Name, ax.NameSources, ax.Value, ax.Description, ax.State
 	fe.Required = fe.Required || domRequired
-	fe.Current, fe.Protected = current, protected
+	fe.Current, fe.Protected, fe.Sort = current, protected, headerSort(ax.Role, sort)
 	fe.Context, fe.NodeID, fe.ChromeRole = ax.Context, ax.NodeID, ax.ChromeRole
 	dialogDescriptions(s, fe.Context, ax.ContextIDs)
 	axExtras(s, ax, &fe.AXState)
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing {
-		current := ad.Current
+		current, sort := ad.Current, ad.Sort
 		adID, err := callForObject(s, id, activeDescendantJS)
 		if err != nil || adID == "" {
 			return err
@@ -212,7 +235,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 			return nil
 		}
 		ad.Role, ad.Name, ad.NameSources, ad.Value, ad.Description, ad.AXState = ax.Role, ax.Name, ax.NameSources, ax.Value, ax.Description, ax.State
-		ad.NodeID, ad.Current, ad.ChromeRole = ax.NodeID, current, ax.ChromeRole
+		ad.NodeID, ad.Current, ad.ChromeRole, ad.Sort = ax.NodeID, current, ax.ChromeRole, headerSort(ax.Role, sort)
 		// Its ancestors inside the focused element (a group of options, say).
 		if i := slices.Index(ax.ContextIDs, fe.NodeID); i >= 0 {
 			ad.Context = slices.Clone(ax.Context[i+1:])
@@ -921,8 +944,15 @@ const focusedElementJS = `function () {
     'aria-haspopup', 'aria-multiselectable', 'aria-orientation', 'aria-valuemin',
     'aria-valuemax', 'aria-autocomplete', 'aria-keyshortcuts', 'aria-roledescription',
     'aria-modal', 'aria-hidden', 'aria-description', 'aria-posinset', 'aria-setsize',
-    'aria-current', 'aria-details', 'aria-errormessage', 'aria-placeholder',
+    'aria-current', 'aria-details', 'aria-errormessage', 'aria-placeholder', 'aria-sort',
   ]);
+  // aria-sort as Chromium reads it (ariaSort in Go): kept for a header only
+  // (headerSort).
+  const sortOf = (n) => {
+    const v = (n.getAttribute('aria-sort') || '').trim().toLowerCase();
+    if (!v || v === 'none') return undefined;
+    return v === 'ascending' || v === 'descending' ? v : 'other';
+  };
   // aria-current as Chromium reads it: one of its tokens, true for any other
   // value but false.
   const currentOf = (n) => {
@@ -986,6 +1016,7 @@ const focusedElementJS = `function () {
   // What the accessibility tree CDP gives doesn't carry: aria-current, and
   // a password field's protected state (see addAX).
   if (currentOf(el)) out.current = currentOf(el);
+  if (sortOf(el)) out.sort = sortOf(el);
   if (el.tagName === 'INPUT' && el.type === 'password') out.protected = true;
   addPos(el, out);
   const aria = ariaOf(el);
@@ -1000,6 +1031,7 @@ const focusedElementJS = `function () {
       const a = {};
       const t = srText(ad); if (t) a.text = t;
       if (currentOf(ad)) a.current = currentOf(ad);
+      if (sortOf(ad)) a.sort = sortOf(ad);
       addPos(ad, a);
       const aa = ariaOf(ad); if (aa) a.aria = aa;
       out.activeDescendant = a;

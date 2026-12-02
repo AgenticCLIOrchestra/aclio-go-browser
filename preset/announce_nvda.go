@@ -537,6 +537,17 @@ func stateWordsNVDA(loc *nvdalocale.Locale, e element, r nvdaRole, change bool) 
 	if st.Protected {
 		add(14, "protected")
 	}
+	// A header's sort order (Chromium's sort attribute, NVDA's SORTED states).
+	if st.Sort != nil {
+		switch *st.Sort {
+		case "ascending":
+			add(32, "sorted ascending")
+		case "descending":
+			add(33, "sorted descending")
+		default:
+			add(31, "sorted")
+		}
+	}
 	if st.Multiline {
 		add(20, "multi line")
 	}

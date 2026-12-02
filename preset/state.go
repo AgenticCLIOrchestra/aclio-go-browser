@@ -213,6 +213,7 @@ type AXState struct {
 	RoleDescription *string  `json:"roleDescription,omitempty"` // aria-roledescription, spoken instead of the role
 	Modal           bool     `json:"modal,omitempty"`           // modal dialogs
 	Current         *string  `json:"current,omitempty"`         // aria-current: "page", "step", "location", "date", "time" or "true"
+	Sort            *string  `json:"sort,omitempty"`            // a row or column header's aria-sort: "ascending", "descending" or "other" (any other value but "none")
 	Placeholder     *string  `json:"placeholder,omitempty"`     // a field's placeholder, when its name came from elsewhere
 	ErrorMessage    *string  `json:"errorMessage,omitempty"`    // the text of the aria-errormessage target, while invalid
 	Details         []string `json:"details,omitempty"`         // each aria-details target's kind: "comment", "doc-footnote" or "" (other)

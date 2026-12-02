@@ -126,6 +126,8 @@ type pageDOM struct {
 	// (DOMSnapshot's isClickable, WillRespondToMouseClickEvents: a mouse
 	// button listener, contenteditable, a link or form control).
 	clickable map[int]bool
+	// sort is each element's aria-sort as Chromium reads it (ariaSort).
+	sort map[int]string
 }
 
 // embeddedTags are the tags of embedded objects to NVDA's Chrome buffer
@@ -188,7 +190,7 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 		return pageDOM{}, err
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{},
-		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}}
+		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
 			return snap.Strings[i]
@@ -236,6 +238,10 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 				case name == "aria-current":
 					if c := ariaCurrent(value); c != "" {
 						dom.current[id] = c
+					}
+				case name == "aria-sort":
+					if s := ariaSort(value); s != nil {
+						dom.sort[id] = *s
 					}
 				case name == "type" && input && strings.EqualFold(strings.TrimSpace(value), "password"):
 					dom.password[id] = true
@@ -427,6 +433,9 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	// What the tree leaves out (see pageDOM), and its relations' targets.
 	if c, ok := b.dom.current[n.BackendNodeID]; ok {
 		f.Current = &c
+	}
+	if s, ok := b.dom.sort[n.BackendNodeID]; ok {
+		f.Sort = headerSort(&f.Role, &s)
 	}
 	f.Protected = b.dom.password[n.BackendNodeID]
 	if ax.URL != "" {
