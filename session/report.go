@@ -196,15 +196,9 @@ func reportCurrentSelection(a *announcer, browse bool, repeats int) (shown bool,
 	return false, nil
 }
 
-// selectedMessage is NVDA's "… selected" for text (speech's
-// _getSelectionMessageSpeech): the text, or from maxSelectionReportingLength
-// (512 by default) characters on, how many.
+// selectedMessage is NVDA's "… selected" for text (see selectionMessage).
 func selectedMessage(loc *nvdalocale.Locale, text []rune) string {
-	if len(text) >= 512 {
-		n := len(text)
-		return nvdalocale.TF(loc, "", "%s selected", nvdalocale.TN(loc, "", "%d character", "%d characters", n, n))
-	}
-	return nvdalocale.TF(loc, "", "%s selected", selectionText(loc, text))
+	return selectionMessage(loc, "%s selected", text)
 }
 
 // reportCurrentFocus speaks the focused element (NVDA+Tab) alone, its role

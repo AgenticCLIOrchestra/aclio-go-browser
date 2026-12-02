@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.66.0] - 2026-12-02
+
+### Added
+- `TestE2ESelectAll`, `TestE2ESelectAllLong` and `TestSelectionMessage`: Control+A in browse mode selects the whole document, says it, copies with Control+C, and is dropped by moving
+- A `/long` test page
+
+### Changed
+- A selection change of 512 characters or more (NVDA's `maxSelectionReportingLength`) is spoken as its length ("539 characters selected" / "unselected"), as NVDA+Shift+ArrowUp's report already was, in browse mode, review and editable fields
+- The selection's text joins a line cut at the maximum line length to the next with a space instead of a line break, as NVDA's text does, so a copied long paragraph keeps its spaces and lengths count as NVDA counts them
+
 ## [0.65.0] - 2026-12-02
 
 ### Added
@@ -872,6 +882,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.66.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.63.0...v0.64.0
 [0.63.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.62.0...v0.63.0

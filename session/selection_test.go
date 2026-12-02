@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -54,5 +55,17 @@ func TestSelectionWords(t *testing.T) {
 	}
 	if got := selectionText(nil, []rune("Apples\nPears")); got != "Apples Pears" {
 		t.Errorf("across lines = %q", got)
+	}
+}
+
+// From maxSelectionReportingLength characters on, NVDA says how many, not
+// counting the line breaks between blocks (which NVDA's text hasn't).
+func TestSelectionMessage(t *testing.T) {
+	short := []rune(strings.Repeat("a", 511))
+	if got := selectionMessage(nil, "%s selected", short); got != string(short)+" selected" {
+		t.Errorf("511 characters = %q", got)
+	}
+	if got := selectionMessage(nil, "%s unselected", []rune(strings.Repeat("a", 300)+"\n"+strings.Repeat("b", 212))); got != "512 characters unselected" {
+		t.Errorf("512 characters = %q", got)
 	}
 }
