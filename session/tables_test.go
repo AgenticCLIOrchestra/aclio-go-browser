@@ -84,6 +84,7 @@ func TestTableGrid(t *testing.T) {
 		{17, preset.BrowseTableCell{Table: 2, Row: 3, Column: 3, RowSpan: 1, ColumnSpan: 1, RowHeaders: "Ann", ColumnHeaders: "Score"}},
 	} {
 		got := buf.nodes[c.node].field.Cell
+		c.want.GridRow, c.want.GridColumn = c.want.Row, c.want.Column // no aria-rowindex / aria-colindex here
 		if got == nil || *got != c.want {
 			t.Errorf("node %d cell = %+v, want %+v", c.node, got, c.want)
 		}
@@ -131,7 +132,7 @@ func TestTableAriaIndexes(t *testing.T) {
 	if got := buf.nodes[1].field.Rows; got != 100 {
 		t.Errorf("rows = %d, want 100", got)
 	}
-	if c := buf.nodes[10].field.Cell; c == nil || c.Row != 40 || c.Column != 2 {
+	if c := buf.nodes[10].field.Cell; c == nil || c.Row != 40 || c.Column != 2 || c.GridRow != 2 {
 		t.Errorf("row 2 cell = %+v, want row 40, column 2", c)
 	}
 	if c := buf.nodes[15].field.Cell; c == nil || c.Row != 3 || c.Column != 7 {

@@ -189,6 +189,7 @@ func assignTableCells(b *vbuf) {
 			cell := &preset.BrowseTableCell{
 				Table: b.nodes[t].ax.BackendNodeID,
 				Row:   c.row + 1, Column: c.column + 1,
+				GridRow: c.row + 1, GridColumn: c.column + 1,
 				RowSpan: c.rowSpan, ColumnSpan: c.columnSpan,
 				RowHeaders:    headerText(rowHeaders[c.row], c.node),
 				ColumnHeaders: headerText(colHeaders[c.column], c.node),

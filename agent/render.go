@@ -333,7 +333,13 @@ T table, S separator, Q block quote; "no next heading" means there is none.
 In a table each cell is a line of its own: entering a cell, NVDA says its
 row's header text and "row 2" when the row changed, then its column's header
 text and "column 3" when the column changed, before its text; a cell spanning
-rows or columns adds "through 4" ("through row 4 column 5" for both).
+rows or columns adds "through 4" ("through row 4 column 5" for both). In a
+table, Control+Alt+ArrowDown / ArrowUp / ArrowRight / ArrowLeft move to the
+next / previous row or column, Control+Alt+PageUp / PageDown to the first /
+last row and Control+Alt+Home / End to the first / last column, reading the
+cell ("Edge of table" past the edge, "Not in a table cell" outside one);
+NVDA+Control+Alt+ArrowRight / ArrowDown read on along the row / column, and
+NVDA+Control+Alt+ArrowLeft / ArrowUp read the whole row / column.
 Enter or Space activates what the cursor is on (on a field or a widget such as
 a combo box, NVDA switches to focus mode instead). Shift with the arrow keys
 (Shift+Control with ArrowLeft / ArrowRight for words, with ArrowDown / ArrowUp

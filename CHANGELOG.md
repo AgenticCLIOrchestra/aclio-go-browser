@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.58.0] - 2026-12-02
+
+### Added
+- NVDA's table navigation in browse mode, from the cell the cursor is in, reading the whole cell it lands on:
+  - **Moving:** Control+Alt+ArrowDown / ArrowUp to the next / previous row, Control+Alt+ArrowRight / ArrowLeft to the next / previous column, Control+Alt+PageUp / PageDown to the first / last row, Control+Alt+Home / End to the first / last column
+  - **Reading:** NVDA+Control+Alt+ArrowRight / ArrowDown read on along the row / column, moving the cursor; NVDA+Control+Alt+ArrowLeft / ArrowUp read the whole row / column without moving it (spoken in on-demand speech mode)
+  - **Finding cells:** by their place in the grid, the cell at the destination or one covering it, keeping the column (or row) a movement along one axis started in, as NVDA's virtual buffer and `_lastTableSelection` do, quirks included
+  - **Messages:** "Edge of table" (then the cell again) and "Not in a table cell"
+- Input help describes the twelve table keys
+- `preset.BrowseTableCell.GridRow` / `GridColumn`: a cell's place in the grid, whatever its `aria-rowindex` / `aria-colindex`
+- An empty table cell is a line of its own, read "blank", as NVDA's buffer renders it a space
+- The agent prompt explains the table keys
+- `TestTableNavigation`, `TestEmptyTableCell`, and table navigation in `TestE2EBrowseTableCells`
+
+### Changed
+- Control+Alt+arrows, Page Up / Page Down and Home / End no longer reach the page in browse mode, nor do NVDA+Control+Alt+arrows
+
 ## [0.57.0] - 2026-12-02
 
 ### Added
@@ -761,6 +778,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.58.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.57.0...v0.58.0
 [0.57.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.56.0...v0.57.0
 [0.56.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.55.0...v0.56.0
 [0.55.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.54.0...v0.55.0

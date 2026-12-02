@@ -512,9 +512,10 @@ func (b *vbuf) stackOf(i int) []int {
 
 // vbufWalker lays the tree out in lines.
 type vbufWalker struct {
-	b   *vbuf
-	cur vbufLine
-	n   int // characters on cur
+	b     *vbuf
+	cur   vbufLine
+	n     int // characters on cur
+	added int // segments laid out so far
 }
 
 func (w *vbufWalker) flush() {
@@ -535,6 +536,7 @@ func (w *vbufWalker) wrap() {
 }
 
 func (w *vbufWalker) add(s vbufSeg) {
+	w.added++
 	if s.field || utf8.RuneCountInString(s.text) <= vbufMaxLineLength-w.n {
 		w.cur.segs = append(w.cur.segs, s)
 		w.n += utf8.RuneCountInString(s.text) + 1
@@ -599,6 +601,17 @@ func (w *vbufWalker) visit(i int) {
 	if block {
 		w.flush()
 	}
+	added := w.added
+	defer func() {
+		// An empty table cell is a space, so the cursor can reach it
+		// (gecko_ia2's EMPTY_TEXT_NODE): read, it is "blank".
+		if n.cat == preset.BrowseCell && w.added == added {
+			w.add(vbufSeg{node: i, text: " "})
+			if block {
+				w.flush()
+			}
+		}
+	}()
 	switch {
 	case n.cat == preset.BrowseSingleLine:
 		text := n.field.Content
