@@ -493,10 +493,7 @@ func filterKey(a *announcer, d *elementsList, k key) string {
 		d.last = controlElement(localeOf(a), d)
 		return filterResult(d)
 	case (k.plain() || k.shift) && (singleChar(k) || k.base == "Space"):
-		r := ' '
-		if k.base != "Space" {
-			r, _ = utf8.DecodeRuneInString(k.base)
-		}
+		r, _ := typedRune(k)
 		d.filter = append(d.filter, r)
 		if st.typedChars != echoOff {
 			sayNVDA(a, charName(localeOf(a), []rune{r}, 0))

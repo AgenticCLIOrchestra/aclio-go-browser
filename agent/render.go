@@ -175,7 +175,16 @@ Landmarks; Alt+K, Alt+H, Alt+F, Alt+B, Alt+D too), Tab the "Filter by:" field
 and Cancel buttons. In the tree, the arrows move (headings are nested by level)
 and typing a letter jumps to the next element starting with it. Enter
 activates a link or button, or moves NVDA's cursor to any other element and
-reads it; Escape closes the dialog.`
+reads it; Escape closes the dialog.
+
+In browse mode, NVDA+Control+F opens NVDA's Find dialog, which also gets your
+keys: type the text (it replaces the text you searched for last, which the
+dialog shows selected; ArrowDown and ArrowUp go through earlier searches) and
+press Enter. NVDA searches from its cursor, ignoring case unless you check
+"Case sensitive" (Alt+S), moves its cursor to the match and reads from there
+to the end of the line; when nothing matches, its "0 matches" message box
+opens, and Enter closes it. NVDA+F3 finds the next match, NVDA+Shift+F3 the
+previous one.`
 
 // nvdaSettingDiffs name the settings NVDA reads differently from its
 // defaults, for nvdaSettingsDiffGuide: each with what it means when off.

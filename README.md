@@ -640,6 +640,24 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **Speech:** NVDA speaks the controls as it speaks any object ("Elements List dialog tree view level 1 terms;
     same page 1 of 1", "Type: grouping Links radio button checked Alt plus K 1 of 5"). Other NVDA commands do
     nothing while it's open, and renaming (F2) isn't simulated.
+- **Find** (NVDA+Control+F, NVDA+F3, NVDA+Shift+F3; cursorManager's `FindDialog` and `doFindText`), in browse mode
+  only, as the scripts are browse mode's (in focus mode they're unsimulated NVDA commands):
+  - **The dialog:** NVDA's own, so keys go to it, not the page. Its controls, in tab order: the "Type the text you
+    wish to find" combo box (editable, NVDA's search history being on by default), the "Case sensitive" check box
+    (Alt+S toggles it), OK and Cancel. It opens on the text searched for last, all selected so typing replaces it,
+    and NVDA says so ("Find dialog … edit selected terms"). Typing is echoed as NVDA echoes it, and ArrowDown /
+    ArrowUp go through the search history (most recent first, at most 20, kept across pages). Enter (or OK) searches,
+    Escape (or Cancel) goes back to the document.
+  - **The search:** over the browse mode buffer's text, as NVDA's `OffsetsTextInfo.find` does it, from the cursor:
+    forwards from one past it, backwards for the match ending last at or before it, ignoring case unless asked. A
+    block's text runs straight on into the next one's, as in NVDA's buffer. Found, the cursor moves to the match's
+    start and NVDA reads from there to the end of its line, announcing the containers it enters; a match inside a
+    link reads "link" and the link's text from the match on.
+  - **Not found:** NVDA's "0 matches" message box opens ('text "…" not found', its OK button focused), after "<title>
+    document" and the cursor's line when coming from the dialog. Enter, Space or Escape closes it, back in the
+    document.
+  - **Again:** NVDA+F3 searches forwards for the last text, with its case sensitivity, and NVDA+Shift+F3 backwards. With
+    nothing searched for yet, either opens the dialog (Shift: searching backwards on OK).
 
 It doesn't yet move by paragraph (Control+ArrowDown /
 ArrowUp reach the page). Letters with no simulated command are kept from the page, as unbound keys are.
