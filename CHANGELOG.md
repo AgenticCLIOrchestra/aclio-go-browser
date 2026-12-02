@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.70.0] - 2026-12-02
+
+### Added
+- Moving by character or word in browse mode says the fields it leaves and enters before the character or word, as NVDA's `extraDetail` speech does: "out of …" for each container (landmarks included) and single-line field left, innermost first, then each one entered without its text ("same page", "link"; "list", "with 2 items"), and a list item, a marker here, as "list item", "level 2"
+- `preset.BrowseDetail` and `preset.NVDABrowseExitDetail`
+- `TestE2EDetailMoves` and `TestNVDABrowseDetail`
+
 ## [0.69.0] - 2026-12-02
 
 ### Added
@@ -914,6 +921,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.70.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.69.0...v0.70.0
 [0.69.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.68.0...v0.69.0
 [0.68.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.67.0...v0.68.0
 [0.67.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.66.0...v0.67.0

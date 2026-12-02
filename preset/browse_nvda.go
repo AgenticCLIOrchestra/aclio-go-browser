@@ -71,6 +71,11 @@ const (
 	// BrowseQuickNav is a quick navigation key or a focus change: the
 	// content comes first.
 	BrowseQuickNav
+	// BrowseDetail is moving the reading cursor by character or word
+	// (speech's extraDetail): a field entered says what it is, not its
+	// text (the character or word follows), and a list item is announced
+	// ("list item", "level 2").
+	BrowseDetail
 )
 
 // browseElement is f as Announce's element, for the shared NVDA wording.
@@ -186,9 +191,27 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		shortcut = ""
 	}
 	cat := NVDABrowseCategory(&set, f)
-	// A field whose name is its content, with no text of its own (an icon
-	// button, a check box with an aria-label), shows its name as its text.
-	if f.Content == "" && !f.Editable && nameIsContentNVDA(r.kind, f) {
+	// By character or word, a list item is a marker
+	// (getPresentationCategory's extraDetail), its level after its role.
+	if reason == BrowseDetail && r.kind == "LISTITEM" && cat == BrowseLayout && set.ReportLists {
+		if !NVDAAlwaysReportName(f) {
+			f.Name = ""
+		}
+		out := appendNonEmpty(nil, f.Name, role)
+		out = append(out, states...)
+		if f.Level != nil && set.ReportPositionInfo {
+			out = append(out, levelNVDA(loc, *f.Level))
+		}
+		return out
+	}
+	switch {
+	case reason == BrowseDetail:
+		// The character or word read next is the text.
+		f.Content = ""
+	case f.Content == "" && !f.Editable && nameIsContentNVDA(r.kind, f):
+		// A field whose name is its content, with no text of its own (an
+		// icon button, a check box with an aria-label), shows its name as
+		// its text.
 		f.Content = f.Name
 	}
 	// By line or in say all, the name only when NVDA always reports it. A
@@ -278,6 +301,24 @@ func NVDABrowseExit(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField) []st
 	e := browseElement(f)
 	r := roleOfNVDA(e)
 	if NVDABrowseCategory(s, f) != BrowseContainer || r.kind == "LANDMARK" {
+		return nil
+	}
+	role := roleWordNVDA(loc, e, r)
+	if role == "" {
+		return nil
+	}
+	return []string{nvdalocale.TF(loc, "", "out of %s", role)}
+}
+
+// NVDABrowseExitDetail is what NVDA says when moving by character or word
+// takes the reading cursor out of f (getControlFieldSpeech's
+// speakExitForOther): "out of …" for a container, landmarks included, and
+// for a single-line field ("out of link"); nothing for a marker, a list
+// item or a cell.
+func NVDABrowseExitDetail(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField) []string {
+	e := browseElement(f)
+	r := roleOfNVDA(e)
+	if c := NVDABrowseCategory(s, f); c != BrowseContainer && c != BrowseSingleLine {
 		return nil
 	}
 	role := roleWordNVDA(loc, e, r)

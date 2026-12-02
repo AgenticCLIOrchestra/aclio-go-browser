@@ -1344,6 +1344,7 @@ func parseKey(s string) key {
 // line it goes on to the next one.
 func moveChar(a *announcer, buf *vbuf, forward bool) {
 	st := a.nvda
+	fromLine, fromOffset := st.line, st.offset
 	text := []rune(lineText(buf.lines[st.line]))
 	switch {
 	case forward && st.offset+1 < len(text):
@@ -1356,12 +1357,79 @@ func moveChar(a *announcer, buf *vbuf, forward bool) {
 		setCursor(st, buf, st.line-1, 0)
 		st.offset = max(0, utf8.RuneCountInString(lineText(buf.lines[st.line]))-1)
 	}
-	sayNVDA(a, charName(localeOf(a), []rune(lineText(buf.lines[st.line])), st.offset))
+	items := detailTransition(a, buf, fromLine, fromOffset)
+	sayNVDA(a, append(items, charName(localeOf(a), []rune(lineText(buf.lines[st.line])), st.offset))...)
+}
+
+// detailTransition is what NVDA says, before the character or word it
+// reads, for the fields a move by character or word took the cursor out of
+// and into (speech's extraDetail): compared with the fields where the
+// cursor was (fromLine, fromOffset), each one left, innermost first, says
+// "out of …" (NVDABrowseExitDetail), and each one entered what it is,
+// without its text (preset.BrowseDetail). The cursor's containers move on
+// with it.
+func detailTransition(a *announcer, buf *vbuf, fromLine, fromOffset int) []string {
+	st := a.nvda
+	from := detailStack(buf, fromLine, fromOffset)
+	to := detailStack(buf, st.line, st.offset)
+	k := 0
+	for k < len(from) && k < len(to) && from[k] == to[k] {
+		k++
+	}
+	loc := localeOf(a)
+	var out []string
+	for i := len(from) - 1; i >= k; i-- {
+		out = append(out, preset.NVDABrowseExitDetail(loc, buf.settings, buf.nodes[from[i]].field)...)
+	}
+	for _, n := range to[k:] {
+		f := buf.nodes[n].field
+		switch cat := buf.nodes[n].cat; {
+		case cat == preset.BrowseCell:
+			var said []string
+			said, st.cell = preset.NVDABrowseCell(loc, buf.settings, f, st.cell)
+			out = append(out, said...)
+			continue
+		case cat == preset.BrowseContainer && slices.Contains(tableRoles, f.Role):
+			st.cell = preset.NVDAEnterTable(st.cell)
+		}
+		out = append(out, preset.NVDABrowseEnter(loc, buf.settings, f, preset.BrowseDetail)...)
+	}
+	if s, ok := segAt(buf, st.line, st.offset); ok {
+		st.stack = backendIDs(buf, segStack(buf, s))
+	}
+	return out
+}
+
+// detailStack is the fields at offset off of line l that moving by
+// character or word announces as it enters and leaves them, outermost
+// first: the containers, markers and cells around the text there, list
+// items, and the single-line field (a link, a button) it is in.
+func detailStack(buf *vbuf, l, off int) []int {
+	if l < 0 || l >= len(buf.lines) {
+		return nil
+	}
+	s, ok := segAt(buf, l, off)
+	if !ok {
+		return nil
+	}
+	var out []int
+	for p := s.node; p >= 0; p = buf.nodes[p].parent {
+		switch c := buf.nodes[p].cat; {
+		case p == s.node && (s.field || c == preset.BrowseCell):
+			out = append(out, p)
+		case p != s.node && (c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell ||
+			buf.nodes[p].field.Role == "listitem"):
+			out = append(out, p)
+		}
+	}
+	slices.Reverse(out)
+	return out
 }
 
 // moveWord moves the cursor to the next or previous word and says it.
 func moveWord(a *announcer, buf *vbuf, forward bool) {
 	st := a.nvda
+	fromLine, fromOffset := st.line, st.offset
 	text := []rune(lineText(buf.lines[st.line]))
 	starts := wordStarts(text)
 	next := -1
@@ -1385,7 +1453,8 @@ func moveWord(a *announcer, buf *vbuf, forward bool) {
 			st.offset = s[len(s)-1]
 		}
 	}
-	sayNVDA(a, wordAt([]rune(lineText(buf.lines[st.line])), st.offset))
+	items := detailTransition(a, buf, fromLine, fromOffset)
+	sayNVDA(a, append(items, wordAt([]rune(lineText(buf.lines[st.line])), st.offset))...)
 }
 
 func wordStarts(text []rune) []int {
