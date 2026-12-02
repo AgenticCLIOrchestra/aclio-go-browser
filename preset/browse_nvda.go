@@ -27,6 +27,9 @@ type BrowseField struct {
 	Columns  int  // a table: its columns
 	Editable bool // takes typed text (a text field, a contenteditable)
 	Nested   bool // inside another browse field (a dialog that is, say, a marker)
+	// Cell is where a table cell is in its table, nil for anything else and
+	// for a cell outside a table with rows and columns.
+	Cell *BrowseTableCell
 }
 
 // BrowseCategory is how NVDA presents a field in browse mode.
@@ -44,6 +47,10 @@ const (
 	BrowseContainer
 	// BrowseMarker fields are announced on entry only (a separator).
 	BrowseMarker
+	// BrowseCell fields are table cells: entering one says where it is
+	// ("row 2", "column 3", its headers; see NVDABrowseCell), and leaving
+	// it says nothing.
+	BrowseCell
 )
 
 // BrowseReason is why NVDA reads a field in browse mode.
@@ -72,6 +79,11 @@ func NVDABrowseCategory(s *NVDASettings, f BrowseField) BrowseCategory {
 		return BrowseLayout
 	}
 	switch r.kind {
+	case "TABLECELL", "TABLEROWHEADER", "TABLECOLUMNHEADER":
+		if f.Cell != nil {
+			return BrowseCell
+		}
+		return BrowseLayout
 	case "LINK", "HEADING", "BUTTON", "RADIOBUTTON", "CHECKBOX", "SWITCH", "GRAPHIC", "MENUITEM", "TAB",
 		"COMBOBOX", "SLIDER", "SPINBUTTON", "PROGRESSBAR", "TOGGLEBUTTON", "MENUBUTTON", "TREEVIEW",
 		"CHECKMENUITEM", "RADIOMENUITEM":
@@ -192,6 +204,11 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	case BrowseMarker:
 		out := appendNonEmpty(nil, f.Name, role)
 		return append(out, states...)
+	case BrowseCell:
+		// As the first cell spoken in its table; NVDABrowseCell, given the
+		// cell spoken before, leaves out what didn't change.
+		out, _ := NVDABrowseCell(loc, &set, f, NVDATableCellState{})
+		return out
 	}
 	return nil
 }

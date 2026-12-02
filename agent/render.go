@@ -178,6 +178,7 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool { return s.ReportHeadings }, "headings in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportLists }, "lists in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportTables }, "tables in browse mode"},
+	{func(s preset.NVDASettings) bool { return s.ReportTableCellCoords }, `table cells' row and column numbers`},
 	{func(s preset.NVDASettings) bool { return s.ReportBlockQuotes }, "block quotes in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportGroupings }, "groupings in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportLandmarks }, "landmarks and regions"},
@@ -209,6 +210,9 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	}
 	if len(on) > 0 {
 		lines = append(lines, "NVDA announces "+strings.Join(on, ", ")+" too (on in its settings, off by default).")
+	}
+	if s.ReportTableHeaders != d.ReportTableHeaders {
+		lines = append(lines, fmt.Sprintf("NVDA's table header reporting is %q (rows and columns by default).", s.ReportTableHeaders))
 	}
 	if s.ProgressBarOutput != d.ProgressBarOutput {
 		lines = append(lines, fmt.Sprintf("NVDA's progress bar updates are %q.", s.ProgressBarOutput))
@@ -326,6 +330,10 @@ to the next element of a kind (with Shift, the previous one): H heading, 1-6
 heading of that level, K link, F form field, E edit field, B button, X check
 box, R radio button, C combo box, L list, I list item, G graphic, D landmark,
 T table, S separator, Q block quote; "no next heading" means there is none.
+In a table each cell is a line of its own: entering a cell, NVDA says its
+row's header text and "row 2" when the row changed, then its column's header
+text and "column 3" when the column changed, before its text; a cell spanning
+rows or columns adds "through 4" ("through row 4 column 5" for both).
 Enter or Space activates what the cursor is on (on a field or a widget such as
 a combo box, NVDA switches to focus mode instead). Shift with the arrow keys
 (Shift+Control with ArrowLeft / ArrowRight for words, with ArrowDown / ArrowUp

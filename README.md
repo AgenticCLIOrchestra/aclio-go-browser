@@ -514,6 +514,20 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   ("list", "with 2 items", "main landmark", "Prefs", "form", tables "with 3 rows and 4 columns") and, except landmarks,
   when it leaves them ("out of list"). Unnamed groupings and regions are layout and say nothing. List bullets are read
   as "bullet". A field's name isn't repeated when its label was just read on the same line.
+- **Table cells** (NVDA's `PRESCAT_CELL`, as `getControlFieldSpeech` and `getPropertiesSpeech` speak it). A cell is a
+  line of its own, as its `table-cell` display makes it a block in NVDA's buffer. Entering one, NVDA says:
+  - **Row:** the text of the row's header cells and "row 2", only when the row changed since the last cell it spoke.
+  - **Column:** the column's header text and "column 3", only when the column changed.
+  - **Spans:** "through 4" for a cell spanning rows or columns, and "through row 4 column 5" for one spanning both.
+  - **Then:** its states, `aria-current` and details. Leaving it says nothing.
+
+  Entering a table makes NVDA forget the last cell, so the first cell says both. The rows, columns and spans are
+  Chromium's table grid (`AXTableInfo`): rows in document order, each cell in the first free column of its row, spanning
+  its `rowspan` / `colspan` (a `<td>` or `<th>`) or `aria-rowspan` / `aria-colspan`. "Table with 3 rows and 4 columns"
+  counts that grid too. A column header heads each column it spans and a row header each row, never itself. Explicit
+  `aria-rowindex` (on the cell or its row), `aria-colindex`, `aria-rowcount` and `aria-colcount` give the numbers NVDA
+  says, as its presentational ones. `NVDASettings.ReportTableHeaders` (rows and columns, rows, columns, or off) and
+  `ReportTableCellCoords` (on) choose what's said, as NVDA's `reportTableHeaders` and `reportTableCellCoords` do.
 - **Selecting and copying** (NVDA's cursorManager and `speech.speakSelectionChange`): Shift+ArrowRight / Shift+ArrowLeft
   select by character, Shift+Control+ArrowRight / ArrowLeft by word, Shift+ArrowDown / Shift+ArrowUp by line,
   Shift+Control+ArrowDown / Shift+Control+ArrowUp by paragraph (NVDA's browse mode paragraph: a line without the
@@ -539,7 +553,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   feed as `(sound: focus mode)` / `(sound: browse mode)`. In browse mode a focus change reads the focused element
   content first and moves the reading cursor to it.
 
-It doesn't yet read table cell coordinates and headers, move by paragraph (Control+ArrowDown /
+It doesn't yet move by table cell (Control+Alt+arrows), move by paragraph (Control+ArrowDown /
 ArrowUp reach the page), or speak the page on
 load (NVDA's say all on page load); NVDA's elements list (NVDA+F7) and the quick navigation keys for frames, embedded
 objects, annotations, errors, visited / unvisited links, paragraphs and links blocks aren't simulated (letters with no

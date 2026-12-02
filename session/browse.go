@@ -77,6 +77,10 @@ type nvdaState struct {
 	// backendDOMNodeId), by beep and by speech (behaviors.ProgressBar's
 	// progressValueCache).
 	progressBeep, progressSpeech map[int]float64
+	// cell is the table cell NVDA spoke last, in browse mode or reviewing
+	// (speech's _speechState): a cell says its row and column only when
+	// they changed.
+	cell preset.NVDATableCellState
 	// layout is NVDA's keyboard layout ("" means desktop, see laptop.go).
 	layout preset.NVDAKeyboardLayout
 	// sel is browse mode's text selection, nil when nothing is selected;
@@ -577,8 +581,13 @@ func nvdaSettingsOf(st *nvdaState) preset.NVDASettings {
 
 // transition is what NVDA says (in loc) as the cursor moves from inside the
 // containers from to inside the containers to: "out of …" for each one left,
-// innermost first, then each one entered.
-func transition(loc *nvdalocale.Locale, buf *vbuf, from, to []int, reason preset.BrowseReason) []string {
+// innermost first, then each one entered. A table cell entered says only
+// what changed since the cell cs had NVDA speak last, and cs moves on to it;
+// a table entered makes NVDA forget the last table. cs may be nil.
+func transition(loc *nvdalocale.Locale, buf *vbuf, from, to []int, reason preset.BrowseReason, cs *preset.NVDATableCellState) []string {
+	if cs == nil {
+		cs = &preset.NVDATableCellState{}
+	}
 	k := 0
 	for k < len(from) && k < len(to) && from[k] == to[k] {
 		k++
@@ -588,20 +597,31 @@ func transition(loc *nvdalocale.Locale, buf *vbuf, from, to []int, reason preset
 		out = append(out, preset.NVDABrowseExit(loc, buf.settings, buf.nodes[from[i]].field)...)
 	}
 	for _, n := range to[k:] {
-		out = append(out, preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[n].field, reason)...)
+		f := buf.nodes[n].field
+		if buf.nodes[n].cat == preset.BrowseCell {
+			var said []string
+			said, *cs = preset.NVDABrowseCell(loc, buf.settings, f, *cs)
+			out = append(out, said...)
+			continue
+		}
+		if buf.nodes[n].cat == preset.BrowseContainer && slices.Contains(tableRoles, f.Role) {
+			*cs = preset.NVDAEnterTable(*cs)
+		}
+		out = append(out, preset.NVDABrowseEnter(loc, buf.settings, f, reason)...)
 	}
 	return out
 }
 
 // speakSegs is what NVDA says (in loc) reading segs from inside the
-// containers from, and the containers it ends up in.
-func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, reason preset.BrowseReason) ([]string, []int) {
+// containers from, and the containers it ends up in; cs is the table cell
+// NVDA spoke last (see transition).
+func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, reason preset.BrowseReason, cs *preset.NVDATableCellState) ([]string, []int) {
 	stack := from
 	var out []string
 	prevText := ""
 	for _, s := range segs {
 		to := buf.stackOf(s.node)
-		out = append(out, transition(loc, buf, stack, to, reason)...)
+		out = append(out, transition(loc, buf, stack, to, reason, cs)...)
 		stack = to
 		switch {
 		case s.field:
@@ -626,7 +646,7 @@ func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, re
 // say all do.
 func speakLine(a *announcer, buf *vbuf, l int) {
 	st := a.nvda
-	items, stack := speakSegs(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret)
+	items, stack := speakSegs(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell)
 	sayNVDA(a, items...)
 	st.stack = backendIDs(buf, stack)
 	setCursor(st, buf, l, 0)
@@ -643,14 +663,14 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 	var items []string
 	switch cat := buf.nodes[n].cat; {
 	case cat == preset.BrowseSingleLine || (cat == preset.BrowseMarker && len(buf.nodes[n].children) == 0):
-		items = append(transition(localeOf(a), buf, from, to, preset.BrowseQuickNav), preset.NVDABrowseEnter(localeOf(a), buf.settings, buf.nodes[n].field, preset.BrowseQuickNav)...)
+		items = append(transition(localeOf(a), buf, from, to, preset.BrowseQuickNav, &st.cell), preset.NVDABrowseEnter(localeOf(a), buf.settings, buf.nodes[n].field, preset.BrowseQuickNav)...)
 	default:
-		if cat == preset.BrowseContainer || cat == preset.BrowseMarker {
+		if cat == preset.BrowseContainer || cat == preset.BrowseMarker || cat == preset.BrowseCell {
 			to = append(to, n)
 		}
-		items = transition(localeOf(a), buf, from, to, preset.BrowseQuickNav)
+		items = transition(localeOf(a), buf, from, to, preset.BrowseQuickNav, &st.cell)
 		var rest []string
-		rest, to = speakSegs(localeOf(a), buf, segsIn(buf, l, n), to, preset.BrowseQuickNav)
+		rest, to = speakSegs(localeOf(a), buf, segsIn(buf, l, n), to, preset.BrowseQuickNav, &st.cell)
 		items = append(items, rest...)
 	}
 	sayNVDA(a, items...)

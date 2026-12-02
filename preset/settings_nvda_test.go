@@ -120,12 +120,16 @@ func TestNVDAProgressValue(t *testing.T) {
 // An unknown progress bar output is an error.
 func TestValidateNVDASettings(t *testing.T) {
 	p := Blind()
-	p.NVDASettings = &NVDASettings{ProgressBarOutput: NVDAProgressOff}
+	p.NVDASettings = with(func(s *NVDASettings) { s.ProgressBarOutput = NVDAProgressOff })
 	if err := Validate(p); err != nil {
 		t.Fatalf("Validate: %v", err)
 	}
 	p.NVDASettings = with(func(s *NVDASettings) { s.ProgressBarOutput = "loud" })
 	if err := Validate(p); err == nil || !strings.Contains(err.Error(), "ProgressBarOutput") {
 		t.Errorf("Validate = %v, want a ProgressBarOutput error", err)
+	}
+	p.NVDASettings = with(func(s *NVDASettings) { s.ReportTableHeaders = "" })
+	if err := Validate(p); err == nil || !strings.Contains(err.Error(), "ReportTableHeaders") {
+		t.Errorf("Validate = %v, want a ReportTableHeaders error", err)
 	}
 }
