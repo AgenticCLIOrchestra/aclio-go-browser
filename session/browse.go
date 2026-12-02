@@ -1127,6 +1127,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return handled("NVDA activated the element under its reading cursor.")
 	case k.isChar():
+		if start, ok := containerKeyOf(k); ok {
+			containerKey(a, buf, start)
+			return handled(nvdaHandled)
+		}
 		if name := strings.ToLower(k.base); quickNavKeys[name].match != nil {
 			quickNav(a, buf, name, !k.shift)
 			return handled(nvdaHandled)
