@@ -183,6 +183,16 @@ func TestAnnounceNVDAActiveDescendant(t *testing.T) {
 	}
 }
 
+// A header's sort order is a state, among the others in NVDA's order.
+func TestAnnounceNVDASort(t *testing.T) {
+	for sort, want := range map[string]string{"ascending": "sorted ascending", "descending": "sorted descending", "other": "sorted"} {
+		fe := &FocusedElement{Role: ptr("columnheader"), Name: ptr("Date"), AXState: AXState{Sort: ptr(sort)}}
+		if got := AnnounceNVDA(nil, nil, fe, nil); !reflect.DeepEqual(got, []string{"Date", "column header", want}) {
+			t.Errorf("%s: %q", sort, got)
+		}
+	}
+}
+
 // A tree or list item's level is said first when it changed, else last
 // (getPropertiesSpeech's oldTreeLevel); position info off, not at all.
 func TestAnnounceNVDATreeLevel(t *testing.T) {

@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.78.0] - 2026-12-02
+
+### Added
+- A row or column header's `aria-sort` as NVDA's states: "sorted ascending", "sorted descending", or "sorted" for any other value but "none", in browse mode (after the cell's coordinates, before its text) and on focus, as Chromium's `sort` attribute gives it (headers only)
+- `preset.AXState.Sort` (the focused element's `sort`); `aria-sort` no longer appears in its `aria` map
+- A `/sorted` test page, `TestE2ESortedHeaders`, `TestAriaSort` and `TestAnnounceNVDASort`
+
 ## [0.77.0] - 2026-12-02
 
 ### Added
@@ -981,6 +988,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.78.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.77.0...v0.78.0
 [0.77.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.76.0...v0.77.0
 [0.76.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.75.0...v0.76.0
 [0.75.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.74.0...v0.75.0
