@@ -292,9 +292,16 @@ func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, be
 	}
 	r := roleOfNVDA(e)
 	var out []string
-	if s.ReportPositionInfo && r.kind == "TREEVIEWITEM" && e.state.Level != nil &&
+	// The level ("level 2": Chromium's hierarchical level, of a tree item,
+	// a list item by the lists around it, a treegrid row, a heading) comes
+	// last; a tree or list item's comes first instead when it differs from
+	// the last one NVDA spoke (getPropertiesSpeech's oldTreeLevel, here
+	// before's).
+	levelLast := s.ReportPositionInfo && e.state.Level != nil
+	if levelLast && (r.kind == "TREEVIEWITEM" || r.kind == "LISTITEM") &&
 		(before == nil || before.state.Level == nil || *before.state.Level != *e.state.Level) {
 		out = append(out, levelNVDA(loc, *e.state.Level))
+		levelLast = false
 	}
 	out = appendNonEmpty(out, e.name)
 	value := e.value
@@ -318,7 +325,7 @@ func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, be
 		out = append(out, nvdalocale.TNamed(loc, "", "{number} of {total}",
 			map[string]string{"number": strconv.Itoa(e.posInSet), "total": strconv.Itoa(e.setSize)}))
 	}
-	if s.ReportPositionInfo && r.kind == "HEADING" && e.state.Level != nil {
+	if levelLast {
 		out = append(out, levelNVDA(loc, *e.state.Level))
 	}
 	if e.state.Invalid != nil {

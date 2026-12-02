@@ -183,16 +183,27 @@ func TestAnnounceNVDAActiveDescendant(t *testing.T) {
 	}
 }
 
-// A tree item's level is said first, and only when it changes.
+// A tree or list item's level is said first when it changed, else last
+// (getPropertiesSpeech's oldTreeLevel); position info off, not at all.
 func TestAnnounceNVDATreeLevel(t *testing.T) {
-	item := func(id, level int, name string) *FocusedElement {
-		return &FocusedElement{Role: ptr("treeitem"), Name: ptr(name), NodeID: id, AXState: AXState{Level: ptr(level)}}
-	}
-	if got, want := AnnounceNVDA(nil, nil, item(2, 1, "lib"), item(1, 1, "src")), []string{"lib"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("same level = %q, want %q", got, want)
-	}
-	if got, want := AnnounceNVDA(nil, nil, item(3, 2, "a.go"), item(2, 1, "lib")), []string{"level 2", "a.go"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("deeper = %q, want %q", got, want)
+	for _, role := range []string{"treeitem", "listitem"} {
+		item := func(id, level int, name string) *FocusedElement {
+			return &FocusedElement{Role: ptr(role), Name: ptr(name), NodeID: id, AXState: AXState{Level: ptr(level)}}
+		}
+		if got, want := AnnounceNVDA(nil, nil, item(2, 1, "lib"), item(1, 1, "src")), []string{"lib", "level 1"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s, same level = %q, want %q", role, got, want)
+		}
+		if got, want := AnnounceNVDA(nil, nil, item(3, 2, "a.go"), item(2, 1, "lib")), []string{"level 2", "a.go"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s, deeper = %q, want %q", role, got, want)
+		}
+		if got, want := AnnounceNVDA(nil, nil, item(3, 2, "a.go"), nil), []string{"level 2", "a.go"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s, first = %q, want %q", role, got, want)
+		}
+		off := NVDADefaults()
+		off.ReportPositionInfo = false
+		if got, want := AnnounceNVDA(nil, &off, item(3, 2, "a.go"), item(2, 1, "lib")), []string{"a.go"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s, position info off = %q, want %q", role, got, want)
+		}
 	}
 }
 

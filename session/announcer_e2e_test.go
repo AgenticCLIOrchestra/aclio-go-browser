@@ -100,6 +100,8 @@ lb.addEventListener('keydown', (e) => {
 </p>
 <p>Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega.</p>
 <p>End.</p>`,
+		"/nested": `<!doctype html><title>Nested</title>
+<ul><li tabindex="0">Fruit<ul><li tabindex="0">Apples</li><li tabindex="0">Pears</li></ul></li><li tabindex="0">Veg</li></ul>`,
 		"/long": `<!doctype html><title>Long</title>` +
 			strings.Repeat(`<p>This paragraph is fifty characters long, roughly.</p>`, 11),
 		"/prose": `<!doctype html><title>Prose</title>
