@@ -77,27 +77,74 @@ func TestE2ESayAllCutOff(t *testing.T) {
 }
 
 // NVDA+F pressed twice shows the formatting in a browseable message, saying
-// nothing; a third time does nothing. NVDA+Shift+F (at the review cursor)
-// does the same. Another key in between starts over.
+// and reads it as it opens: the dialog, its title as the document's name,
+// then a line per attribute. Escape closes it, back in the page. NVDA+Shift+F
+// (at the review cursor) does the same. Another key in between starts over.
 func TestE2EFormattingTwice(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/doc")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
-	shown := "NVDA showed the formatting in a window of its own (a browseable message titled \"Formatting\"), saying nothing; the key didn't reach the page."
 	for _, k := range []string{"NVDA+f", "NVDA+Shift+f"} {
-		if nvda, _, _ := browseStep(t, b, press(k)); len(nvda) != 1 {
-			t.Errorf("%s: NVDA %q, want the formatting", k, nvda)
+		nvda, _, _ := browseStep(t, b, press(k))
+		if len(nvda) != 1 {
+			t.Fatalf("%s: NVDA %q, want the formatting", k, nvda)
 		}
-		if nvda, _, results := browseStep(t, b, press(k)); len(nvda) != 0 || !reflect.DeepEqual(results, []string{shown}) {
-			t.Errorf("%s twice: NVDA %q, results %q", k, nvda, results)
+		said, _, results := browseStep(t, b, press(k))
+		if len(said) < 4 || !reflect.DeepEqual(said[:3], []string{"Formatting", "dialog", "Formatting"}) ||
+			strings.Join(said[3:], " ") != nvda[0] || len(results) != 1 || !strings.HasPrefix(results[0], "NVDA showed the formatting in a window") {
+			t.Errorf("%s twice: NVDA %q, results %q", k, said, results)
 		}
-		if nvda, _, results := browseStep(t, b, press(k)); len(nvda) != 0 || !reflect.DeepEqual(results, []string{"NVDA did nothing more; the key didn't reach the page."}) {
-			t.Errorf("%s three times: NVDA %q, results %q", k, nvda, results)
+		if said, _, _ := browseStep(t, b, press("Escape")); !reflect.DeepEqual(said, []string{"Doc", "document", "heading", "level 1", "Welcome"}) {
+			t.Errorf("Escape: NVDA %q", said)
 		}
 		browseStep(t, b, press("ArrowDown"))
 		if nvda, _, _ := browseStep(t, b, press(k)); len(nvda) != 1 {
 			t.Errorf("%s after another key: NVDA %q, want the formatting", k, nvda)
 		}
 		browseStep(t, b, press("Control+Home"))
+	}
+}
+
+// NVDA's other browseable messages: NVDA+X twice (titled "Last spoken
+// information"), NVDA+K twice ("Destination of: …") and NVDA+Shift+Up
+// arrow four times ("NVDA Message"). In the window the arrows read its
+// lines, Tab reaches its buttons and Alt+C copies.
+func TestE2EBrowseableMessages(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"), press("ArrowDown"), press("k")) // the terms link
+	if nvda, _, _ := browseStep(t, b, press("NVDA+x"), press("NVDA+x")); !reflect.DeepEqual(nvda, []string{
+		"terms", "same page", "link", // NVDA+X: the last speech again
+		"Last spoken information", "dialog", "Last spoken information", "terms  same page  link"}) {
+		t.Errorf("NVDA+X twice: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Copy", "button", "Alt plus C"}) {
+		t.Errorf("Tab: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Close", "button"}) {
+		t.Errorf("Tab again: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Enter")); len(nvda) < 2 || nvda[0] != "Doc" {
+		t.Errorf("Close: NVDA %q", nvda)
+	}
+
+	// NVDA+K: the destination (its symbols spoken), then twice the window,
+	// reading the destination, its one line.
+	nvda, _, _ := browseStep(t, b, press("NVDA+k"), press("NVDA+k"))
+	if len(nvda) != 5 || !strings.HasSuffix(nvda[0], "doc number terms") || !reflect.DeepEqual(nvda[1:4], []string{"Destination of: terms", "dialog", "Destination of: terms"}) || nvda[4] != nvda[0] {
+		t.Errorf("NVDA+K twice: NVDA %q", nvda)
+	}
+	if said, _, _ := browseStep(t, b, press("ArrowDown")); len(said) != 1 || said[0] != nvda[0] {
+		t.Errorf("ArrowDown in the window: NVDA %q", said)
+	}
+	if said, _, _ := browseStep(t, b, press("Alt+c")); !reflect.DeepEqual(said, []string{"Copied to clipboard"}) {
+		t.Errorf("Alt+C: NVDA %q", said)
+	}
+	browseStep(t, b, press("Escape"))
+
+	browseStep(t, b, press("Shift+ArrowRight"), press("Shift+ArrowRight"))
+	nvda, _, _ = browseStep(t, b, press("NVDA+Shift+ArrowUp"), press("NVDA+Shift+ArrowUp"), press("NVDA+Shift+ArrowUp"), press("NVDA+Shift+ArrowUp"))
+	if got := nvda[len(nvda)-4:]; !reflect.DeepEqual(got[:3], []string{"NVDA Message", "dialog", "NVDA Message"}) {
+		t.Errorf("NVDA+Shift+ArrowUp four times: NVDA %q", nvda)
 	}
 }

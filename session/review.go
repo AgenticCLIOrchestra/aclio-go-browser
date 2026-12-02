@@ -929,27 +929,36 @@ func reviewCopyCommand(a *announcer, st *nvdaState, full *vbuf, cmd reviewComman
 // clipboard: …", the number of characters from 1024 on, or "Unable to
 // copy").
 func copyText(a *announcer, copied string) error {
-	var res struct {
-		Result struct {
-			Value bool `json:"value"`
-		} `json:"result"`
-	}
-	arg, _ := json.Marshal(copied)
-	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
-		"expression":    "(" + copyJS + ")(" + string(arg) + ")",
-		"userGesture":   true,
-		"returnByValue": true,
-	}, &res); err != nil || !res.Result.Value {
+	if !writeClipboard(a, copied) {
 		sayNVDA(a, tr(a, "Unable to copy"))
 		return nil
 	}
-	a.nvda.clipboard = copied
 	spoken := copied
 	if n := utf8.RuneCountInString(copied); n >= 1024 {
 		spoken = fmt.Sprintf("%d characters", n)
 	}
 	sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Copied to clipboard: {text}", map[string]string{"text": spoken}))
 	return nil
+}
+
+// writeClipboard puts text on the clipboard as NVDA writes to it (copyJS),
+// and reports whether it could.
+func writeClipboard(a *announcer, text string) bool {
+	var res struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
+	arg, _ := json.Marshal(text)
+	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+		"expression":    "(" + copyJS + ")(" + string(arg) + ")",
+		"userGesture":   true,
+		"returnByValue": true,
+	}, &res); err != nil || !res.Result.Value {
+		return false
+	}
+	a.nvda.clipboard = text
+	return true
 }
 
 // reviewWord moves the review cursor to the next or previous word, across

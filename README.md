@@ -336,7 +336,8 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
   spoken (`preset.NVDAReportFocus`). With nothing focused it reads "<title> document".
 - **NVDA+T** (`title`) reads Chrome's window title, "<title> - Google Chrome", or the page's address when it has no
   title.
-- **NVDA+K** (`reportLinkDestination`) reads the link's address, "Link has no apparent destination" or "Not a link.".
+- **NVDA+K** (`reportLinkDestination`) reads the link's address, "Link has no apparent destination" or "Not a link.";
+  pressed twice, it shows the address in a browseable message.
 - **NVDA+F** (`reportFormattingAtCaret`) reads one message in NVDA's format field order (`preset.NVDAFormatting`), with
   colors named as NVDA names them (`preset.NVDAColorName`): font, size in points, "{color} on {background}", "marked",
   bold, italic, strikethrough, underlined, superscript / subscript, alignment, and "spelling error" / "grammar error".
@@ -370,7 +371,7 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
   speech mode applies, as NVDA does, so even in "off" or "beeps". A focus change's last utterance is the element (or
   its active descendant), not the containers it entered first.
 - **NVDA+X** (`repeatLastSpokenInformation`, spoken on demand too) says it again. Pressed again right after, NVDA
-  shows it in a window, saying nothing (the action's result says so).
+  shows it in its "Last spoken information" window (see browseable messages below).
 - **NVDA+Control+X** (`copyLastSpokenInformation`) copies it, its pieces joined by two spaces ("Copied to clipboard:
   main landmark  heading  level 1  Welcome"), or says "Nothing to copy".
 
@@ -384,11 +385,20 @@ between, is a repeated press. An agent's presses never come within NVDA's half s
 - **The review cursor's character (Numpad2):** the second press gives its description ("Whiskey"), the third its value
   ("87,", then "0", "x", "5", "7").
 - **NVDA+T:** the third press copies the title ("Copied to clipboard: Doc - Google Chrome").
-- **NVDA+Shift+Up arrow:** the fourth press shows the selection in a window of its own, saying nothing (the action's
-  result says so).
+- **NVDA+Shift+Up arrow:** the fourth press shows the selection in a browseable message ("NVDA Message").
 - **NVDA+F and NVDA+Shift+F** (`reportOrShowFormattingAtCaret`, `reportFormatting`): the second press shows the
-  formatting in a browseable message titled "Formatting", saying nothing (the action's result says so); with no
-  formatting it says "No formatting information" again. A third press does nothing.
+  formatting in a browseable message titled "Formatting", one attribute per line; with no formatting it says "No
+  formatting information" again. A third press does nothing.
+- **NVDA+K:** the second press shows the destination in a browseable message ("Destination of: terms", "Graphic" for a
+  link with no text).
+
+**Browseable messages** (`ui.browseableMessage`) are a dialog of NVDA's own, with the message in a web view NVDA reads
+in browse mode, and Copy and Close buttons. As it opens, NVDA says the dialog ("Formatting", "dialog") and, as on any
+page load, the document's name, then reads the message through, a line at a time (`autoSayAllOnPageLoad`). Keys go to
+it, not the page: ArrowDown / ArrowUp and Control+Home / End read its lines, Tab and Shift+Tab move between it and its
+buttons ("Copy", "button", "Alt plus C"; "Close", "button"; back in it, "<title> document" and its line), Alt+C or
+Copy copies the message ("Copied to clipboard"), and Escape or Close closes it, back in the page ("<title> document"
+and the cursor's line). Other commands aren't simulated while it is open.
 
 In beeps speech mode a report beeps once, a spelling too; in on-demand mode it speaks.
 

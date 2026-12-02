@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.77.0] - 2026-12-02
+
+### Added
+- NVDA's browseable messages as a dialog of its own (`ui.browseableMessage`): as it opens NVDA says it ("<title>", "dialog") and, as on a page load, the document's name, then reads the message line by line; keys go to it (the arrows and Control+Home / End read its lines, Tab reaches its Copy and Close buttons, Alt+C copies the message, "Copied to clipboard", Escape closes it, back in the page)
+- NVDA+K pressed twice shows the link's destination in one ("Destination of: …", "Graphic" for a link with no text)
+- `preset.NVDAFormattingItems`, NVDA+F's attributes one by one
+- `TestE2EBrowseableMessages`
+
+### Changed
+- NVDA+X pressed twice ("Last spoken information"), NVDA+F and NVDA+Shift+F pressed twice ("Formatting", an attribute per line) and NVDA+Shift+Up arrow pressed four times ("NVDA Message") open that window and read it, instead of saying nothing
+
 ## [0.76.0] - 2026-12-02
 
 ### Added
@@ -970,6 +981,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.77.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.76.0...v0.77.0
 [0.76.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.75.0...v0.76.0
 [0.75.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.74.0...v0.75.0
 [0.74.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.73.0...v0.74.0

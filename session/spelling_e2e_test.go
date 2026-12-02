@@ -74,7 +74,8 @@ func TestE2ERepeatedPresses(t *testing.T) {
 		{"NVDA+Shift+ArrowUp", spelled("cats")},
 		{"NVDA+Shift+ArrowUp", []string{"Charlie", "Alfa", "Tango", "Sierra"}},
 	})
-	if nvda, _, results := browseStep(t, b, press("NVDA+Shift+ArrowUp")); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "browseable message") {
+	// The fourth press: the selection in NVDA's message window, read as it opens.
+	if nvda, _, results := browseStep(t, b, press("NVDA+Shift+ArrowUp")); !reflect.DeepEqual(nvda, []string{"NVDA Message", "dialog", "NVDA Message", "cats"}) || len(results) != 1 || !strings.Contains(results[0], "browseable message") {
 		t.Errorf("fourth press: NVDA %q, results %q", nvda, results)
 	}
 }

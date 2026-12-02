@@ -103,7 +103,10 @@ type nvdaState struct {
 	// across documents).
 	// sayAllMark is where the last say all started, while a key in the
 	// same batch could still cut it off (see interrupt.go).
-	sayAllMark  *sayAllMark
+	sayAllMark *sayAllMark
+	// message is NVDA's browseable message window while it is open (see
+	// browseable.go).
+	message     *browseableMsg
 	find        *findDialog
 	notFound    string
 	findText    string
@@ -921,6 +924,18 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return handled(findKey(a, buf, k))
 	}
+	// And its browseable message windows (see browseable.go).
+	if st.message != nil {
+		if a.cdp == nil {
+			st.message = nil
+			return handled("NVDA's message window closed: there is no page.")
+		}
+		buf, err := vbufFor(a)
+		if err != nil {
+			return true, nil, err
+		}
+		return handled(browseableKey(a, buf, k))
+	}
 	// Typing echo and command keys (NVDA+2, NVDA+3, NVDA+4), and the symbol
 	// level (NVDA+P).
 	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta {
@@ -977,7 +992,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		case st.lastSpeech == nil:
 			return handled("NVDA has said nothing yet, so there was nothing to repeat.")
 		case repeats == 1:
-			return handled("NVDA showed its last speech in a window of its own (a browseable message), saying nothing; the key didn't reach the page.")
+			// Its strings, joined as speech's CHUNK_SEPARATOR does.
+			openBrowseable(a, tr(a, "Last spoken information"), strings.Join(st.lastSpeech, "  "))
+			return handled(browseableResult("its last speech"))
 		case repeats > 1:
 			return handled("NVDA did nothing more.")
 		}
@@ -1255,7 +1272,7 @@ func nvdaTakesKeys(b *Browser) bool {
 	if b.announcer == nil {
 		return false
 	}
-	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.find != nil || b.nvda.notFound != "") {
+	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.find != nil || b.nvda.notFound != "" || b.nvda.message != nil) {
 		return true // NVDA's Elements List, Find dialog or message box has the keys
 	}
 	switch NVDAMode(b) {
@@ -1284,7 +1301,7 @@ func typeThroughNVDA(b *Browser, text string) (*string, error) {
 			ch = "Enter"
 		}
 		cutOffForKey(b, ch)
-		if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.find != nil) {
+		if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.find != nil || b.nvda.message != nil) {
 			// NVDA's own dialog takes the typing: what it made of it is
 			// spoken, and none of it is the page's.
 			setTypingBurst(b, i > 0)
