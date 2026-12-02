@@ -100,6 +100,16 @@ lb.addEventListener('keydown', (e) => {
 </p>
 <p>Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega.</p>
 <p>End.</p>`,
+		"/labels": `<!doctype html><title>Labels</title>
+<p><label for="a">Query</label> <input id="a"></p>
+<p><input aria-label="Search"></p>
+<p><span id="l">Hidden by CSS</span><input aria-labelledby="h"><span id="h" hidden>Secret</span></p>
+<p><input type="checkbox" id="c"> <label for="c">Agree</label></p>
+<p><input type="checkbox" aria-label="Subscribe"></p>
+<p><button aria-label="Close"></button></p>
+<fieldset><legend>Ship</legend><p>Inside</p></fieldset>
+<div role="group" aria-label="Pay"><p>Card</p></div>
+<table aria-label="Prices"><tr><th>Item</th></tr><tr><td>Tea</td></tr></table>`,
 		"/nested": `<!doctype html><title>Nested</title>
 <ul><li tabindex="0">Fruit<ul><li tabindex="0">Apples</li><li tabindex="0">Pears</li></ul></li><li tabindex="0">Veg</li></ul>`,
 		"/long": `<!doctype html><title>Long</title>` +

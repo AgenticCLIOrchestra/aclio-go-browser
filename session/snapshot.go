@@ -471,6 +471,33 @@ const activeDescendantJS = `function () {
 }`
 
 // cdpAXNode is the part of a CDP Accessibility.AXNode we read.
+// cdpRelatedNodes is a CDP AXValue's related nodes, by backendDOMNodeId.
+type cdpRelatedNodes struct {
+	RelatedNodes []struct {
+		BackendDOMNodeID int `json:"backendDOMNodeId"`
+	} `json:"relatedNodes"`
+}
+
+// cdpName is a CDP AXNode's name and its sources, in precedence order.
+type cdpName struct {
+	Value   string          `json:"value"`
+	Sources []cdpNameSource `json:"sources"`
+}
+
+type cdpNameSource struct {
+	Type         string `json:"type"`
+	Attribute    string `json:"attribute"`
+	NativeSource string `json:"nativeSource"`
+	Superseded   bool   `json:"superseded"`
+	Value        *struct {
+		Value string `json:"value"`
+	} `json:"value"`
+	// The elements the name came from: aria-labelledby's targets
+	// (attributeValue), a <label>'s or <legend>'s (nativeSourceValue).
+	AttributeValue    *cdpRelatedNodes `json:"attributeValue"`
+	NativeSourceValue *cdpRelatedNodes `json:"nativeSourceValue"`
+}
+
 type cdpAXNode struct {
 	NodeID         string   `json:"nodeId"`
 	BackendNodeID  int      `json:"backendDOMNodeId"`
@@ -484,18 +511,7 @@ type cdpAXNode struct {
 		Type  string `json:"type"` // "role", or "internalRole" for Chromium's own
 		Value string `json:"value"`
 	} `json:"role"`
-	Name *struct {
-		Value   string `json:"value"`
-		Sources []struct {
-			Type         string `json:"type"`
-			Attribute    string `json:"attribute"`
-			NativeSource string `json:"nativeSource"`
-			Superseded   bool   `json:"superseded"`
-			Value        *struct {
-				Value string `json:"value"`
-			} `json:"value"`
-		} `json:"sources"`
-	} `json:"name"`
+	Name  *cdpName `json:"name"`
 	Value *struct {
 		Value any `json:"value"` // a string, or a number for e.g. a slider
 	} `json:"value"`

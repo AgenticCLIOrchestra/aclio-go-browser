@@ -97,7 +97,7 @@ func TestE2EFieldProperties(t *testing.T) {
 		// page itself is same page too, fragment or not.
 		{"Control+Home", []string{"same page", "link", "Skip", "visited", "link", "Other", "visited", "same page", "link", "current page", "Home"}},
 		{"ArrowDown", []string{"Email", "edit", "name at example dot com", "Password", "edit", "protected", "Notes"}},
-		{"ArrowDown", []string{"Notes", "edit", "multi line"}},
+		{"ArrowDown", []string{"edit", "multi line"}}, // its visible <label> was read as text, on the line before
 		{"ArrowDown", []string{"Code", "edit", "invalid entry", "12", "Code must be 6 digits", "Code must be 6 digits", "button", "has comment", "Save"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {

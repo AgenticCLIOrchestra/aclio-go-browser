@@ -49,6 +49,10 @@ func TestGraftFrame(t *testing.T) {
 	for i := range page {
 		page[i].BackendNodeID = 10 + i
 	}
+	// The <iframe>'s name is its title, an explicit name NVDA always says.
+	page[2].Name.Sources = []cdpNameSource{{Type: "attribute", Attribute: "title", Value: &struct {
+		Value string `json:"value"`
+	}{"Pay"}}}
 	for i := range frame {
 		frame[i].BackendNodeID = 20 + i
 	}

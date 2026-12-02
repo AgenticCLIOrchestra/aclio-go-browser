@@ -27,6 +27,14 @@ type BrowseField struct {
 	Columns  int  // a table: its columns
 	Editable bool // takes typed text (a text field, a contenteditable)
 	Nested   bool // inside another browse field (a dialog that is, say, a marker)
+	// NameExplicit is set when the name doesn't come from the field's
+	// content (Chromium's explicit-name: aria-label, aria-labelledby, a
+	// <label>, <legend> or <caption>, a placeholder, a title, …).
+	NameExplicit bool
+	// LabelVisible is set when the element the name came from (the first of
+	// a <label>, <legend> or aria-labelledby target, Chromium's labelled-by
+	// relation) is rendered and has text, so the reader meets it as text.
+	LabelVisible bool
 	// Cell is where a table cell is in its table, nil for anything else and
 	// for a cell outside a table with rows and columns.
 	Cell *BrowseTableCell
@@ -126,6 +134,38 @@ func NVDABrowseCategory(s *NVDASettings, f BrowseField) BrowseCategory {
 	return BrowseLayout
 }
 
+// nameIsContentNVDA reports whether NVDA's buffer takes f's name as its
+// content (the Gecko / Chromium backend's nameIsContent): a link, button,
+// toggle or menu button, menu item, graphic, heading or tab, and a check
+// box or radio button whose label isn't visible elsewhere.
+func nameIsContentNVDA(kind string, f BrowseField) bool {
+	switch kind {
+	case "LINK", "BUTTON", "TOGGLEBUTTON", "MENUBUTTON", "MENUITEM", "GRAPHIC", "HEADING", "TAB":
+		return true
+	case "CHECKBOX", "RADIOBUTTON":
+		return !f.LabelVisible
+	}
+	return false
+}
+
+// NVDAAlwaysReportName reports whether NVDA says f's name as the reading
+// cursor enters it by line or in say all (speech's alwaysReportName; quick
+// navigation and focus always say it): a landmark or region's, and an
+// explicit name (not taken from the field's content) that isn't its
+// content and whose label isn't visible elsewhere, as an aria-label on a
+// text field. A text field with a visible <label> doesn't repeat it: the
+// label was read as text.
+func NVDAAlwaysReportName(f BrowseField) bool {
+	kind := roleOfNVDA(browseElement(f)).kind
+	if kind == "LANDMARK" || kind == "REGION" {
+		return true
+	}
+	if !f.NameExplicit || nameIsContentNVDA(kind, f) || kind == "TABLE" {
+		return false
+	}
+	return f.Name == "" || !f.LabelVisible
+}
+
 // NVDABrowseEnter is what NVDA says when the reading cursor enters f in
 // browse mode, for reason, in locale loc (nil for NVDA's own English) under
 // settings s (nil for NVDA's defaults). A single-line field is read whole,
@@ -145,7 +185,24 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	if !set.ReportKeyboardShortcuts {
 		shortcut = ""
 	}
-	switch NVDABrowseCategory(&set, f) {
+	cat := NVDABrowseCategory(&set, f)
+	// A field whose name is its content, with no text of its own (an icon
+	// button, a check box with an aria-label), shows its name as its text.
+	if f.Content == "" && !f.Editable && nameIsContentNVDA(r.kind, f) {
+		f.Content = f.Name
+	}
+	// By line or in say all, the name only when NVDA always reports it. A
+	// table's never, but its buffer has the table's summary as text at its
+	// start: the description, else the name when no visible caption or
+	// label holds it.
+	summary := ""
+	if reason != BrowseQuickNav && r.kind == "TABLE" && f.Description == "" && !f.LabelVisible {
+		summary = f.Name
+	}
+	if reason != BrowseQuickNav && !NVDAAlwaysReportName(f) {
+		f.Name = ""
+	}
+	switch cat {
 	case BrowseSingleLine:
 		contentFirst := reason == BrowseQuickNav && !f.Editable &&
 			r.kind != "EDITABLETEXT" && r.kind != "COMBOBOX" && r.kind != "TREEVIEW" && r.kind != "LIST"
@@ -201,7 +258,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		}
 		out = appendNonEmpty(out, currentNVDA(loc, f.Current))
 		out = append(out, detailsNVDA(loc, f.Details)...)
-		return appendNonEmpty(out, f.Description, level)
+		return appendNonEmpty(out, f.Description, level, summary)
 	case BrowseMarker:
 		out := appendNonEmpty(nil, f.Name, role)
 		return append(out, states...)
