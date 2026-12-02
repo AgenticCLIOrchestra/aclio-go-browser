@@ -583,8 +583,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   Shift+Control+ArrowDown / Shift+Control+ArrowUp by paragraph (NVDA's browse mode paragraph: a line without the
   100-character wrapping, so a long paragraph is selected whole), Shift+PageDown / Shift+PageUp by 25 lines,
   Shift+Home / Shift+End to the line's start / end, Shift+Control+Home /
-  Shift+Control+End to the top / bottom, and Control+A everything. NVDA says what became selected ("ead selected") or
-  unselected ("ad unselected"), spelling a single character ("space selected"). Moving the cursor without Shift drops
+  Shift+Control+End to the top / bottom, and Control+A everything (cursorManager's `selectAll`: the cursor goes to the
+  end, and pressed again it says nothing, as nothing changed). NVDA says what became selected ("ead selected") or
+  unselected ("ad unselected"), spelling a single character ("space selected"). From 512 characters on
+  (`maxSelectionReportingLength`), it says how many instead ("539 characters selected"), counted in NVDA's text, which
+  has no line break between blocks and a space where a long line wraps. Moving the cursor without Shift drops
   the selection ("Read unselected", after reading where it moved). Control+C copies the selection to the clipboard
   ("Copied to clipboard: …", the number of characters past 1024, "No selection" or "Unable to copy"), so pasting in a
   field later pastes it; in native selection mode the selection is the page's and Control+C reaches it instead. The

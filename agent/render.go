@@ -390,8 +390,8 @@ Enter or Space activates what the cursor is on (on a field or a widget such as
 a combo box, NVDA switches to focus mode instead). Shift with the arrow keys
 (Shift+Control with ArrowLeft / ArrowRight for words, with ArrowDown / ArrowUp
 for paragraphs), Home / End or Page Up /
-Page Down selects text ("… selected", "… unselected"), Control+A selects all,
-and Control+C copies the selection ("Copied to clipboard: …", or "No
+Page Down selects text ("… selected", "… unselected"; from 512 characters,
+"539 characters selected"), Control+A selects the whole page, and Control+C copies the selection ("Copied to clipboard: …", or "No
 selection"). Any other character key is
 kept from the page, so typing letters in browse mode jumps around instead of
 typing: move focus into the field (Tab, or Enter on it) first. Tab, Escape and
