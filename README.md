@@ -511,6 +511,12 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **Quick navigation:** H (heading), 1–6 (heading of that level), K (link), F (form field), E (edit field), B (button),
   X (check box), R (radio button), C (combo box), L (list), I (list item), G (graphic), D (landmark), T (table),
   S (separator), Q (block quote); with Shift, backwards. When there is none: "no next heading", "no previous link", ….
+- **Container keys** (NVDA's `moveToStartOfContainer` / `movePastEndOfContainer`): `<` (Shift+,) moves to the start of
+  the innermost container around the cursor, and `,` just past its end. A container is a field NVDA presents as one (a
+  list, table, block quote, frame, named grouping or region, …; lists, tables, block quotes and frames even with their
+  reporting off) or a landmark. NVDA reads the line it lands on as a focus change does ("out of list", "Search",
+  "heading", "level 2"). Past a container that ends the page, it says "Bottom" and lands on the last character.
+  Outside any container, it says "Not in a container".
   The rarer ones, as NVDA's Chrome buffer searches:
   - **M (frame):** an iframe, read as the frame and its first line.
   - **O (embedded object):** an `<embed>`, `<object>`, `<applet>`, `<audio>`, `<video>` or `<figure>`, or an

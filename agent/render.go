@@ -359,7 +359,9 @@ T table, S separator, Q block quote, M frame, O embedded object (video, audio,
 figure, …), A annotation (inserted or deleted text), V visited link, U
 unvisited link, P the next paragraph of text that ends a sentence, N the text
 past the next block of links; "no next heading" means there is none (W, for
-errors, is "Not supported in this document" in Chrome).
+errors, is "Not supported in this document" in Chrome). "<" (Shift+,) moves
+to the start of the list, table, landmark or other container NVDA's cursor is
+in, and "," just past its end ("Bottom" at the end of the page).
 In a table each cell is a line of its own: entering a cell, NVDA says its
 row's header text and "row 2" when the row changed, then its column's header
 text and "column 3" when the column changed, before its text; a cell spanning

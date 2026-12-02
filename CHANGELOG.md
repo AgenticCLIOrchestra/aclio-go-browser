@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.62.0] - 2026-12-02
+
+### Added
+- NVDA's container keys in browse mode: `<` (Shift+,) moves to the start of the innermost container around the cursor (a list, table, block quote, frame, named grouping or region, landmark, …), `,` just past its end, reading the line there as a focus change does; "Bottom" past a container that ends the page, "Not in a container" outside one
+- The agent prompt explains the container keys
+- `TestE2EContainerKeys`
+
+### Changed
+- `,` and `<` are no longer kept silently in browse mode
+
 ## [0.61.0] - 2026-12-02
 
 ### Added
@@ -829,6 +839,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.62.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.61.0...v0.62.0
 [0.61.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.60.0...v0.61.0
 [0.60.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.59.0...v0.60.0
 [0.59.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.58.0...v0.59.0
