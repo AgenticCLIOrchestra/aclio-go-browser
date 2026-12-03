@@ -320,8 +320,12 @@ read before and after each key, so what's spoken is what the browser did. VoiceO
 - **Moving the caret:** the arrows and Home / End speak the character at the caret ("blank" past the end or on a line
   break). Control+ArrowLeft / ArrowRight speak the word, and a space after a word belongs to it. ArrowUp / ArrowDown,
   Page Up / Page Down, Control+Home / End and Control+ArrowUp / ArrowDown speak the line ("blank" when it's empty).
-- **Deleting:** Backspace speaks the character it deleted, Control+Backspace the word. Delete speaks the character now at
-  the caret, Control+Delete the word.
+- **Deleting:** Backspace speaks the character it deleted, Control+Backspace the word, before what the page did
+  meanwhile (a combo box collapsing, a live region), as NVDA's script speaks it before its queued events run. Delete
+  speaks the character now at the caret, Control+Delete the word.
+- **Suggestions:** a field whose suggestions open or close as you type (a combo box's `aria-expanded`) gets "expanded" /
+  "collapsed" after the character, NVDA speaking the focused element's state change. NVDA's suggestion sounds play
+  only for UI Automation's controllerFor event, which a browser's IA2 content never fires, so there are none.
 - **Selecting:** Shift with those keys, and Control+A, speak the selection change ("b selected", "a unselected").
 
 Moving by character, the review cursor's characters and the browse mode cursor spell characters by NVDA's symbol

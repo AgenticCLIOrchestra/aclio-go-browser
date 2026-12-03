@@ -259,6 +259,22 @@ func pressInField(b *Browser, key string, press func() error) error {
 			typedCharacter(a, r)
 		}
 	}
+	if (kind == editBackspace || kind == editBackspaceWord) && before.OK {
+		// NVDA's backspace script speaks what went before the page's events
+		// queued meanwhile run (a combo box collapsing, a live region): its
+		// _hasCaretMoved only queues them, even a focus change. Holding a.mu
+		// keeps the announcer from reading them until then (the page's
+		// signal only wakes it).
+		err := press()
+		if err == nil {
+			if after := caretOf(a); after.OK {
+				speakEdit(a, kind, before, after)
+			}
+		}
+		a.mu.Unlock()
+		processAnnouncements(a)
+		return err
+	}
 	a.mu.Unlock()
 	if err := press(); err != nil {
 		return err
