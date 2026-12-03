@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
@@ -102,6 +103,50 @@ func TestE2EFormattingTwice(t *testing.T) {
 			t.Errorf("%s after another key: NVDA %q, want the formatting", k, nvda)
 		}
 		browseStep(t, b, press("Control+Home"))
+	}
+}
+
+// In a message window NVDA's global commands work: those that don't look at
+// the page as anywhere (the time, the status line, the last speech), the
+// report commands at the window's own cursor (its line, its title, its
+// document, no selection). In on-demand speech mode the window opens
+// silently, but its reports speak.
+func TestE2EBrowseableGlobals(t *testing.T) {
+	e2e(t)
+	saved := clock
+	clock = func() time.Time { return time.Date(2026, 12, 3, 9, 5, 0, 0, time.Local) }
+	t.Cleanup(func() { clock = saved })
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	nvda, _, _ := browseStep(t, b, press("NVDA+f"), press("NVDA+f"))
+	lines := nvda[4:] // after the formatting, the window: "Formatting", "dialog", "Formatting", then its lines
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+ArrowUp", []string{lines[len(lines)-1]}}, // the cursor ends on its last line, read through
+		{"NVDA+t", []string{"Formatting"}},
+		{"NVDA+Tab", []string{"Formatting", "document"}},
+		{"NVDA+Shift+ArrowUp", []string{"No selection"}},
+		{"NVDA+F12", []string{"9:05 AM"}},
+		{"NVDA+End", []string{"No status line found"}},
+		{"NVDA+x", []string{"No status line found"}},
+		{"NVDA+h", nil}, // not simulated there
+	} {
+		if got, _, _ := browseStep(t, b, press(s.key)); len(got)+len(s.want) > 0 && !reflect.DeepEqual(got, s.want) {
+			t.Errorf("%s in the window: NVDA %q, want %q", s.key, got, s.want)
+		}
+	}
+	browseStep(t, b, press("Escape"))
+
+	// On-demand speech: the window opens silently; its reports speak.
+	browseStep(t, b, press("NVDA+s"))
+	browseStep(t, b, press("NVDA+f"))
+	if got, _, res := browseStep(t, b, press("NVDA+f")); len(got) != 0 || len(res) != 1 || !strings.Contains(res[0], "window") {
+		t.Errorf("NVDA+F twice, on demand: NVDA %q, results %q", got, res)
+	}
+	if got, _, _ := browseStep(t, b, press("NVDA+t")); !reflect.DeepEqual(got, []string{"Formatting"}) {
+		t.Errorf("NVDA+T in the window, on demand: NVDA %q", got)
 	}
 }
 
