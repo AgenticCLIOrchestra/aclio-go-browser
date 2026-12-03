@@ -320,6 +320,12 @@ read before and after each key, so what's spoken is what the browser did. VoiceO
 - **Moving the caret:** the arrows and Home / End speak the character at the caret ("blank" past the end or on a line
   break). Control+ArrowLeft / ArrowRight speak the word, and a space after a word belongs to it. ArrowUp / ArrowDown,
   Page Up / Page Down, Control+Home / End and Control+ArrowUp / ArrowDown speak the line ("blank" when it's empty).
+- **Rich text editors** (a contenteditable; NVDA's `Ia2Web` editor and its compound TextInfo) are read through their
+  fields, as browse mode reads them, with the editor's own containers and format cache: a line says the lists, links
+  and headings it enters and leaves ("list with 2 items bullet One", "out of list End"), and its lines are the
+  virtual buffer's, so a paragraph's margin isn't a blank line; a character or word move says the fields it enters
+  and leaves ("same page link t", "out of link space"). Everything inside the editor is content, not fields of its
+  own, and not clickable: only the contenteditable element gets Chromium's click action.
 - **Deleting:** Backspace speaks the character it deleted, Control+Backspace the word, before what the page did
   meanwhile (a combo box collapsing, a live region), as NVDA's script speaks it before its queued events run. Delete
   speaks the character now at the caret, Control+Delete the word.
@@ -586,8 +592,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   included. Moving by paragraph reads no spelling or grammar errors, as NVDA leaves them out there; highlights still.
 - **Clickable** (speech's `reportClickable`, on by default): entering an element Chromium gives the "click" action
   says "clickable" before its text ("clickable", "Open settings" for a `<div onclick>`). Chromium gives it to an
-  element that responds to mouse clicks itself (a click, mousedown or mouseup listener, contenteditable; DOMSnapshot's
-  `isClickable`) when its role has no action of its own: a link jumps, a button presses, a check box checks, a text
+  element that responds to mouse clicks itself (a click, mousedown or mouseup listener, the contenteditable element, not
+  its content; DOMSnapshot's `isClickable`) when its role has no action of its own: a link jumps, a button presses, a check box checks, a text
   field activates, so those never say it, and a `<label>` has no action. Only the outermost clickable entered speaks,
   until text breaks the run, and
   only when it is otherwise layout: a clickable heading says "heading" and keeps those inside it quiet.

@@ -494,6 +494,18 @@ func (b *vbuf) hasFieldAncestor(i int) bool {
 }
 
 // browseField is node i as a browse field.
+// axEditable reports whether Chromium marks n editable (its "editable"
+// property: plaintext or richtext).
+func axEditable(n cdpAXNode) bool {
+	for _, p := range n.Properties {
+		if p.Name == "editable" {
+			s, _ := p.Value.Value.(string)
+			return s != "" && s != "false"
+		}
+	}
+	return false
+}
+
 func browseField(b *vbuf, i int) preset.BrowseField {
 	n := b.nodes[i].ax
 	if n.Ignored {
@@ -511,17 +523,23 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 		f.Name = strings.TrimSpace(*ax.Name)
 	}
 	f.NameExplicit, f.LabelVisible = nameFrom(b, n)
-	f.Clickable = b.dom.clickable[n.BackendNodeID] && clickAction(f, b.nodes[i].internal)
+	// Blink's snapshot says everything editable responds to clicks;
+	// Chromium's click action is only the contenteditable element's.
+	f.Clickable = b.dom.clickable[n.BackendNodeID] && clickAction(f, b.nodes[i].internal) && !axEditable(n)
 	if ax.Value != nil {
 		f.Value = *ax.Value
 	}
 	if ax.Description != nil {
 		f.Description = *ax.Description
 	}
-	for _, p := range n.Properties {
-		if p.Name == "editable" {
-			s, _ := p.Value.Value.(string)
-			f.Editable = s != "" && s != "false"
+	// Editable: the field that takes the typing. Chromium marks everything
+	// inside a contenteditable editable too, but that's the editor's
+	// content, read as any (paragraphs, links, lists), not fields of their
+	// own.
+	f.Editable = axEditable(n)
+	for p := b.nodes[i].parent; f.Editable && p >= 0; p = b.nodes[p].parent {
+		if axEditable(b.nodes[p].ax) {
+			f.Editable = false
 		}
 	}
 	// What the tree leaves out (see pageDOM), and its relations' targets.

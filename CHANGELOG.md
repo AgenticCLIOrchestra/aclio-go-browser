@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.94.0] - 2026-12-03
+
+### Added
+- Rich text editors (a contenteditable) in focus mode read through their fields, as NVDA reads Chromium's: moving by line reads the virtual buffer's line with the lists, links and headings it enters and leaves, moving by character or word says the fields entered and left, with the editor's own speech state
+- `TestE2ERichEditor`
+
+### Fixed
+- Content inside a contenteditable was each an editable field of its own on its own line, and "clickable": it is the editor's content now, only the contenteditable element has Chromium's click action
+- In a contenteditable, Home / End and the arrows spoke characters from the wrong offset (its innerText, with blank lines for paragraph margins)
+
 ## [0.93.0] - 2026-12-03
 
 ### Added
@@ -1109,6 +1119,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.94.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.93.0...v0.94.0
 [0.93.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.92.0...v0.93.0
 [0.92.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.91.0...v0.92.0
 [0.91.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.90.0...v0.91.0

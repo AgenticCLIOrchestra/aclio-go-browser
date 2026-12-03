@@ -90,6 +90,9 @@ type nvdaState struct {
 	// format is the format where NVDA's speech in the document last ended
 	// (its formatFieldAttributesCache; see textmarks.go).
 	format formatCache
+	// edit is NVDA's speech state in the focused rich text editor (see
+	// richedit.go).
+	edit richEdit
 	// letterNavOff is set while single letter navigation is off
 	// (NVDA+Shift+Space; singleLetterNavEnabled): in browse mode, character
 	// keys reach the page. Each new document starts with it on.
@@ -1629,8 +1632,24 @@ func moveChar(a *announcer, buf *vbuf, forward bool) {
 // with it.
 func detailTransition(a *announcer, buf *vbuf, fromLine, fromOffset int) []string {
 	st := a.nvda
+	out := detailFields(a, buf, fromLine, fromOffset, st.line, st.offset, &st.cell)
+	if s, ok := segAt(buf, st.line, st.offset); ok {
+		st.stack = backendIDs(buf, segStack(buf, s))
+	}
+	// Then the text's format there, leaving an error said too
+	// (extraDetail).
+	if f, ok := segFormatAt(buf, st.line, st.offset); ok {
+		out = append(out, formatSpeech(localeOf(a), buf, &st.format, f, true)...)
+	}
+	return out
+}
+
+// detailFields is detailTransition's fields: what NVDA says for the fields
+// a move by character or word from (fromLine, fromOffset) to (line,
+// offset) left and entered; cs is the table cell NVDA spoke last.
+func detailFields(a *announcer, buf *vbuf, fromLine, fromOffset, line, offset int, cs *preset.NVDATableCellState) []string {
 	from := detailStack(buf, fromLine, fromOffset)
-	to := detailStack(buf, st.line, st.offset)
+	to := detailStack(buf, line, offset)
 	k := 0
 	for k < len(from) && k < len(to) && from[k] == to[k] {
 		k++
@@ -1651,21 +1670,13 @@ func detailTransition(a *announcer, buf *vbuf, fromLine, fromOffset int) []strin
 		switch cat := buf.nodes[n].cat; {
 		case cat == preset.BrowseCell:
 			var said []string
-			said, st.cell = preset.NVDABrowseCell(loc, buf.settings, f, st.cell)
+			said, *cs = preset.NVDABrowseCell(loc, buf.settings, f, *cs)
 			out = append(out, said...)
 			continue
 		case cat == preset.BrowseContainer && slices.Contains(tableRoles, f.Role):
-			st.cell = preset.NVDAEnterTable(st.cell)
+			*cs = preset.NVDAEnterTable(*cs)
 		}
 		out = append(out, preset.NVDABrowseEnter(loc, buf.settings, f, preset.BrowseDetail)...)
-	}
-	if s, ok := segAt(buf, st.line, st.offset); ok {
-		st.stack = backendIDs(buf, segStack(buf, s))
-	}
-	// Then the text's format there, leaving an error said too
-	// (extraDetail).
-	if f, ok := segFormatAt(buf, st.line, st.offset); ok {
-		out = append(out, formatSpeech(loc, buf, &st.format, f, true)...)
 	}
 	return out
 }
