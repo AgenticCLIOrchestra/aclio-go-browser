@@ -33,3 +33,39 @@ func TestE2ECapitals(t *testing.T) {
 		t.Errorf("typed Z: NVDA %q", nvda)
 	}
 }
+
+// Delayed character descriptions (delayedCharacterDescriptions): moving by
+// character, the character's description follows it, without "cap"; a
+// typed character gets none.
+func TestE2EDelayedDescriptions(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Desc</title><p>aB,</p><label>Name <input></label>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	set := preset.NVDADefaults()
+	set.DelayedCharacterDescriptions, set.SayCapForCapitals = true, true
+	SetNVDASettings(b, &set)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"ArrowRight", []string{"cap", "B", "Bravo"}},
+		{"ArrowRight", []string{"comma"}}, // no description
+		{"Home", []string{"a", "Alfa"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+	}
+	browseStep(t, b, press("Tab"))
+	if nvda, _, _ := browseStep(t, b, press("x")); !reflect.DeepEqual(nvda, []string{"x"}) {
+		t.Errorf("typed x: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowLeft")); !reflect.DeepEqual(nvda, []string{"x", "Xray"}) {
+		t.Errorf("ArrowLeft in the field: NVDA %q", nvda)
+	}
+}

@@ -104,6 +104,10 @@ type NVDASettings struct {
 
 	SayCapForCapitals bool // "cap" with it: "cap", "A" (sayCapForCapitals)
 	BeepForCapitals   bool // a beep before it: "(sound: capital beep)" (beepForCapitals)
+	// DelayedCharacterDescriptions: moving by character, a character with
+	// a description is followed, after a pause, by it: "b", "Bravo"
+	// (delayedCharacterDescriptions, off by default).
+	DelayedCharacterDescriptions bool
 
 	// Browse mode (config.conf["virtualBuffers"]).
 

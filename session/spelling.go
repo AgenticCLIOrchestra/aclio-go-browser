@@ -98,6 +98,28 @@ func spellChar(a *announcer, text []rune, off int) []string {
 	return capItems(localeOf(a), settingsOf(a), text[off], name)
 }
 
+// delayedDescription is what follows the character at off of text moved
+// onto by character with delayedCharacterDescriptions on in a's settings
+// (getSingleCharDescription, after its second's pause): its descriptions,
+// in loc (English's for one it lacks), joined by an ideographic comma; none
+// for a character without one, or with the setting off.
+func delayedDescription(a *announcer, text []rune, off int) []string {
+	set := settingsOf(a)
+	if set == nil || !set.DelayedCharacterDescriptions || off < 0 || off >= len(text) {
+		return nil
+	}
+	r := unicode.ToLower(text[off])
+	if loc := localeOf(a); loc != nil {
+		if d := nvdalocale.Describe(loc, string(r)); len(d) > 0 {
+			return []string{strings.Join(d, "、")}
+		}
+	}
+	if d, ok := nvdaCharDescriptions[r]; ok {
+		return []string{d}
+	}
+	return nil
+}
+
 // spellAtCaret is charAtCaret, a capital as a's settings have it.
 func spellAtCaret(a *announcer, text []rune, caret int) []string {
 	name := charAtCaret(localeOf(a), text, caret)

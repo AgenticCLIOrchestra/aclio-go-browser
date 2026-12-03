@@ -402,7 +402,7 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 	loc := localeOf(a)
 	switch kind {
 	case editMoveChar, editDelete:
-		sayNVDA(a, spellAtCaret(a, text, after.Start)...)
+		sayNVDA(a, append(spellAtCaret(a, text, after.Start), delayedDescription(a, text, after.Start)...)...)
 	case editMoveWord, editDeleteWord:
 		sayNVDA(a, wordAtCaret(loc, text, after.Start))
 	case editMoveLine:
