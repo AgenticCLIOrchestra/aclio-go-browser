@@ -164,7 +164,9 @@ NVDA+7 whether focus moves the navigator object, NVDA+U cycles progress
 bar updates: beeps (the default), beeps and speech ("40 percent", every 10
 percent), none, speech, and NVDA+M turns mouse tracking off and on (on, a
 hover action makes NVDA speak the text under the pointer). Numpad Slash /
-Numpad Star click the left / right mouse button where the pointer is.`
+Numpad Star click the left / right mouse button where the pointer is;
+NVDA+Numpad Slash moves the pointer to the review cursor, and NVDA+Numpad
+Star makes the object under the pointer the navigator object.`
 
 // nvdaElementsListGuide explains NVDA's Elements List, for a preset that
 // allows pressing keys.
@@ -246,6 +248,9 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	}
 	if !s.EnableOnPageLoad {
 		lines = append(lines, "A page that loads starts in focus mode, not browse mode.")
+	}
+	if s.ReportObjectRoleOnMouseEnter {
+		lines = append(lines, "As the mouse pointer enters an object, NVDA says its role and states before its text.")
 	}
 	if !s.MouseTracking {
 		lines = append(lines, "NVDA doesn't speak what is under the mouse pointer as it moves (mouse tracking off).")

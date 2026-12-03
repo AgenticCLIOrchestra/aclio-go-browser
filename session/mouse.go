@@ -7,6 +7,7 @@ import (
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
 )
 
@@ -46,20 +47,53 @@ func mouseMoved(b *Browser, x, y float64) error {
 	if a.nvda == nil {
 		a.nvda = st
 	}
+	return mouseMovedLocked(a, x, y)
+}
+
+// mouseMovedLocked is mouseMoved with a.mu held: with reportObjectRoleOnMouseEnter
+// on, an object the pointer enters is said first (its role and states,
+// preset.NVDAMouseObject), then the chunk under the pointer when it
+// changed, each cutting off what NVDA was saying.
+func mouseMovedLocked(a *announcer, x, y float64) error {
+	st := a.nvda
+	st.mouseX, st.mouseY = x, y
 	if !nvdaSettingsOf(st).MouseTracking || modeOf(st) == action.NVDAModeSleep || a.cdp == nil {
 		return nil
 	}
-	key, text, err := mouseChunk(a, x, y)
-	if err != nil || key == st.mouseChunk {
+	m, err := mouseChunk(a, x, y)
+	if err != nil || m.buf == nil {
 		return err
 	}
-	st.mouseChunk = key
-	if strings.TrimSpace(text) == "" {
+	canceled := false
+	if objID := m.buf.nodes[m.obj].ax.BackendNodeID; objID != st.mouseObj {
+		st.mouseObj = objID
+		if nvdaSettingsOf(st).ReportObjectRoleOnMouseEnter {
+			cutOffNVDA(a, a.batchFrom, len(a.said))
+			canceled = true
+			sayNVDA(a, preset.NVDAMouseObject(localeOf(a), settingsOf(a), objectElement(m.buf, m.obj))...)
+		}
+	}
+	if m.key == st.mouseChunk {
 		return nil
 	}
-	cutOffNVDA(a, a.batchFrom, len(a.said)) // speech.cancelSpeech
-	sayNVDA(a, text)
+	st.mouseChunk = m.key
+	if strings.TrimSpace(m.text) == "" {
+		return nil
+	}
+	if !canceled {
+		cutOffNVDA(a, a.batchFrom, len(a.said)) // speech.cancelSpeech
+	}
+	sayNVDA(a, m.text)
 	return nil
+}
+
+// mouseAt is what is under the pointer: the buffer, the object there (the
+// nearest node Chromium doesn't ignore), and the chunk of its text under
+// the pointer with a key telling chunks apart (see mouseChunk).
+type mouseAt struct {
+	buf       *vbuf
+	obj       int
+	key, text string
 }
 
 // mouseChunk is the chunk of text under the pointer at (x, y) and a key
@@ -67,7 +101,7 @@ func mouseMoved(b *Browser, x, y float64) error {
 // Chromium doesn't ignore), and in its text the run around the point
 // between the objects inside it and line breaks; with no text there, the
 // object's text whole.
-func mouseChunk(a *announcer, x, y float64) (string, string, error) {
+func mouseChunk(a *announcer, x, y float64) (mouseAt, error) {
 	var res struct {
 		Result struct {
 			ObjectID string `json:"objectId"`
@@ -77,7 +111,7 @@ func mouseChunk(a *announcer, x, y float64) (string, string, error) {
 	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
 		"expression": "(" + mouseAtJS + ")(" + string(arg) + ")", "objectGroup": reportGroup,
 	}, &res); err != nil || res.Result.ObjectID == "" {
-		return "", "", err
+		return mouseAt{}, err
 	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
 	var desc struct {
@@ -86,25 +120,27 @@ func mouseChunk(a *announcer, x, y float64) (string, string, error) {
 		} `json:"node"`
 	}
 	if err := cdpSend(a.cdp, "DOM.describeNode", map[string]any{"objectId": res.Result.ObjectID}, &desc); err != nil {
-		return "", "", err
+		return mouseAt{}, err
 	}
 	buf, err := buildVbuf(a.cdp, settingsOf(a))
 	if err != nil {
-		return "", "", err
+		return mouseAt{}, err
 	}
 	n, ok := buf.byBackend[desc.Node.BackendNodeID]
 	if !ok {
-		return "", "", nil
+		return mouseAt{}, nil
 	}
 	obj := n
 	for obj >= 0 && (buf.nodes[obj].ax.Ignored || isTextNode(buf, obj)) {
 		obj = buf.nodes[obj].parent
 	}
 	if obj < 0 {
-		return "", "", nil
+		return mouseAt{}, nil
 	}
+	m := mouseAt{buf: buf, obj: obj, key: fmt.Sprint(obj)}
 	if !isTextNode(buf, n) {
-		return fmt.Sprint(obj), strings.Join(strings.Fields(buf.textOf(obj)), " "), nil
+		m.text = strings.Join(strings.Fields(buf.textOf(obj)), " ")
+		return m, nil
 	}
 	// The object's text as runs between the objects inside it.
 	var runs [][]int // each run's text nodes
@@ -135,10 +171,11 @@ func mouseChunk(a *announcer, x, y float64) (string, string, error) {
 					parts = append(parts, name.Value)
 				}
 			}
-			return fmt.Sprintf("%d:%d", obj, run[0]), strings.Join(strings.Fields(strings.Join(parts, "")), " "), nil
+			m.key, m.text = fmt.Sprintf("%d:%d", obj, run[0]), strings.Join(strings.Fields(strings.Join(parts, "")), " ")
+			return m, nil
 		}
 	}
-	return fmt.Sprint(obj), "", nil
+	return m, nil
 }
 
 // isTextNode reports whether node i is text (Chromium's StaticText or an
@@ -166,6 +203,75 @@ func hoverTo(b *Browser, page playwright.Page, t action.Target) error {
 	return mouseMoved(b, x, y)
 }
 
+// cssRectJS is the element this is (or a text node's parent) in the page's
+// CSS pixels: [left, top, width, height], or null without a box.
+const cssRectJS = `function () {
+  const el = this.nodeType === 1 ? this : this.parentElement;
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return r.width || r.height ? [r.left, r.top, r.width, r.height] : null;
+}`
+
+// mouseToNavigator moves the pointer to the review position
+// (NVDA+Numpad Slash, moveMouseToNavigatorObject): its start
+// (pointAtStart), the top left of the object or element the review cursor
+// is in (a buffer's point is its field's object's location); NVDA's mouse
+// tracking then hears it. With no location, "Object has no location".
+func mouseToNavigator(a *announcer) (string, error) {
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+	st := a.nvda
+	full, err := vbufFor(a)
+	if err != nil {
+		return "", err
+	}
+	n := reviewNodeAt(a, st, full)
+	for n >= 0 && full.nodes[n].ax.BackendNodeID == 0 {
+		n = full.nodes[n].parent
+	}
+	var r []float64
+	if n >= 0 {
+		id, err := resolveBackend(a.cdp, full.nodes[n].ax.BackendNodeID, reportGroup)
+		if err != nil {
+			return "", err
+		}
+		if err := callOn(a, id, cssRectJS, &r); err != nil {
+			return "", err
+		}
+	}
+	if len(r) != 4 {
+		sayNVDA(a, tr(a, "Object has no location"))
+		return "NVDA found no location to move the mouse pointer to.", nil
+	}
+	// The review position's start (pointAtStart), just inside its top left.
+	x, y := r[0]+1, r[1]+1
+	if err := a.page.Mouse().Move(x, y); err != nil {
+		return "", err
+	}
+	return "NVDA moved the mouse pointer to its review position.", mouseMovedLocked(a, x, y)
+}
+
+// navigatorToMouse makes the object under the pointer the navigator object
+// and speaks it (NVDA+Numpad Star, moveNavigatorObjectToMouse).
+func navigatorToMouse(a *announcer) (string, error) {
+	st := a.nvda
+	sayNVDA(a, tr(a, "Move navigator object to mouse"))
+	m, err := mouseChunk(a, st.mouseX, st.mouseY)
+	if err != nil || m.buf == nil {
+		return "NVDA found no object under the mouse pointer.", err
+	}
+	full, err := vbufFor(a)
+	if err != nil {
+		return "", err
+	}
+	n, ok := full.byBackend[m.buf.nodes[m.obj].ax.BackendNodeID]
+	if !ok {
+		return "NVDA found no object under the mouse pointer.", nil
+	}
+	reviewAt(a, st, full, n)
+	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), objectElement(full, n), nil)...)
+	return "NVDA's navigator object is now the object under the mouse pointer.", nil
+}
+
 // mouseButtonKey handles the numpad mouse keys (Numpad Slash and Numpad
 // Star, with Shift locking), and reports whether k was one.
 func mouseButtonKey(a *announcer, k key) (bool, string, error) {
@@ -174,6 +280,12 @@ func mouseButtonKey(a *announcer, k key) (bool, string, error) {
 	mouse := a.page.Mouse()
 	loc := localeOf(a)
 	switch id {
+	case gestureID(parseKey("NVDA+numpadDivide")):
+		msg, err := mouseToNavigator(a)
+		return true, msg, err
+	case gestureID(parseKey("NVDA+numpadMultiply")):
+		msg, err := navigatorToMouse(a)
+		return true, msg, err
 	case gestureID(parseKey("numpadDivide")):
 		sayNVDA(a, nvdalocale.T(loc, "", "Left click"))
 		return true, "NVDA clicked the left mouse button where the pointer is.", mouse.Click(st.mouseX, st.mouseY)

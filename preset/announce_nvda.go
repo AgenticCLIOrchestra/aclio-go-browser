@@ -140,6 +140,23 @@ func NVDAUtterances(s *NVDASettings, cur, prev *FocusedElement) int {
 	return len(utterancesNVDA(nil, settingsOrDefaults(s), cur, prev))
 }
 
+// NVDAMouseObject is what NVDA says for obj as the mouse enters it, with
+// reportObjectRoleOnMouseEnter on (speakObject with OutputReason.MOUSE):
+// its role and states, current and details, but not its name, value,
+// description, keyboard shortcut or position, which that reason leaves out
+// (its text under the pointer follows), in loc under settings s.
+func NVDAMouseObject(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElement) []string {
+	if obj == nil || obj.Ignored {
+		return nil
+	}
+	e := elementOf(obj)
+	r := roleOfNVDA(e)
+	out := appendNonEmpty(nil, roleWordNVDA(loc, e, r))
+	out = append(out, stateWordsNVDA(loc, e, r, false)...)
+	out = appendNonEmpty(out, currentNVDA(loc, e.state.Current))
+	return append(out, detailsNVDA(loc, e.state.Details)...)
+}
+
 // NVDAReportFocus is what NVDA says for cur on NVDA+Tab (globalCommands'
 // reportCurrentFocus, speaking the focus object with OutputReason.QUERY): the
 // focused element alone, without the ancestors focus entered, or its active
