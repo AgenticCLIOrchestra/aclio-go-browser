@@ -1010,8 +1010,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return handled(findKey(a, buf, k))
 	}
-	// And its browseable message windows (see browseable.go).
-	if st.message != nil {
+	// And its browseable message windows (see browseable.go), but for the
+	// global commands that don't look at the page, which work there as
+	// anywhere.
+	if st.message != nil && !windowGlobal(k) {
 		if a.cdp == nil {
 			st.message = nil
 			return handled("NVDA's message window closed: there is no page.")

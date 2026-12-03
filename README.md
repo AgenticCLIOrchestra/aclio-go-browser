@@ -416,7 +416,11 @@ page load, the document's name, then reads the message through, a line at a time
 it, not the page: ArrowDown / ArrowUp and Control+Home / End read its lines, Tab and Shift+Tab move between it and its
 buttons ("Copy", "button", "Alt plus C"; "Close", "button"; back in it, "<title> document" and its line), Alt+C or
 Copy copies the message ("Copied to clipboard"), and Escape or Close closes it, back in the page ("<title> document"
-and the cursor's line). Other commands aren't simulated while it is open.
+and the cursor's line). NVDA's global commands work there: those that don't look at the page as anywhere (NVDA+X,
+NVDA+Control+X, NVDA+C, NVDA+End, NVDA+F12, NVDA+S and the setting keys), the report commands at the window's own
+cursor (NVDA+Up arrow its line, NVDA+Down arrow its lines on, NVDA+Shift+Up arrow "No selection", NVDA+Tab "<title>
+document", NVDA+T its title); other NVDA commands aren't simulated there. In on-demand speech mode the window opens
+silently, as its speech isn't a command's report, while its reports speak.
 
 In beeps speech mode a report beeps once, a spelling too; in on-demand mode it speaks.
 

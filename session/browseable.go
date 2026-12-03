@@ -49,12 +49,71 @@ func openBrowseable(a *announcer, title, text string) {
 		}
 	}
 	st.message = m
+	// The window's own speech isn't a command's report: in on-demand speech
+	// mode it is silent, even when the command that opened it speaks.
+	was := st.onDemand
+	st.onDemand = false
+	defer func() { st.onDemand = was }()
 	sayNVDA(a, title, tr(a, "dialog"))
 	sayNVDA(a, title) // the document's name, then say all
 	for i, l := range m.lines {
 		sayNVDA(a, l)
 		m.line = i
 	}
+}
+
+// windowReport runs report command k at message window m's own cursor and
+// returns what to report back, "" for a command it doesn't simulate:
+// NVDA+Up arrow its line, NVDA+Down arrow its lines from there on (say all),
+// NVDA+Shift+Up arrow "No selection", NVDA+Tab its document ("<title>
+// document"), NVDA+T its title.
+func windowReport(a *announcer, m *browseableMsg, k key) string {
+	const reported = "NVDA reported this in its message window; nothing changed."
+	switch {
+	case k.base == "ArrowUp" && !k.shift:
+		if len(m.lines) == 0 {
+			sayNVDA(a, tr(a, "blank"))
+		} else {
+			sayNVDA(a, m.lines[m.line])
+		}
+		return reported
+	case k.base == "ArrowDown" && !k.shift:
+		for ; m.line < len(m.lines); m.line++ {
+			sayNVDA(a, m.lines[m.line])
+		}
+		m.line = max(0, len(m.lines)-1)
+		return "NVDA read its message window to the end."
+	case k.base == "ArrowUp" && k.shift:
+		sayNVDA(a, tr(a, "No selection"))
+		return reported
+	case k.base == "Tab" && !k.shift:
+		sayNVDA(a, m.title, tr(a, "document"))
+		return reported
+	case strings.EqualFold(k.base, "t") && !k.shift:
+		sayNVDA(a, m.title)
+		return reported
+	}
+	return ""
+}
+
+// windowGlobalKeys are NVDA's global commands that don't look at the page
+// or the cursor, which work in a message window as anywhere: repeating and
+// copying the last speech, the clipboard, the status line, the time, the
+// speech mode and the setting keys.
+var windowGlobalKeys = []string{
+	"NVDA+x", "NVDA+control+x", "NVDA+c", "NVDA+end", "NVDA+f12", "NVDA+s",
+	"NVDA+2", "NVDA+3", "NVDA+4", "NVDA+5", "NVDA+6", "NVDA+7", "NVDA+p", "NVDA+u", "NVDA+m",
+}
+
+// windowGlobal reports whether k is one of windowGlobalKeys.
+func windowGlobal(k key) bool {
+	id := gestureID(k)
+	for _, g := range windowGlobalKeys {
+		if gestureID(parseKey(g)) == id {
+			return true
+		}
+	}
+	return false
 }
 
 // browseableResult is what an action that opened a message window reports.
@@ -117,6 +176,15 @@ func browseableKey(a *announcer, buf *vbuf, k key) string {
 			return copyIt()
 		}
 		return closeIt()
+	case k.nvda && !k.ctrl && !k.alt && m.focus == msgDocument:
+		// The report commands, at the window's own cursor (spoken on
+		// demand too).
+		msg := ""
+		onDemand(a.nvda, func() { msg = windowReport(a, m, k) })
+		if msg != "" {
+			return msg
+		}
+		return "NVDA's message window is open: that key isn't simulated there, and it didn't reach the page."
 	case k.nvda || k.meta || m.focus != msgDocument:
 		return "NVDA's message window is open: that key isn't simulated there, and it didn't reach the page."
 	}
