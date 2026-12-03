@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.95.0] - 2026-12-03
+
+### Added
+- Browse mode's passThrough keys (Control+Enter, Shift+Enter, Control+Shift+Enter, Alt+Enter, the Applications key, Shift+F10) focus the focusable element at NVDA's cursor, silently, before reaching the page
+- `TestE2EPassThroughKeys`
+
+### Fixed
+- Shift+Enter in browse mode activated the element at the cursor: NVDA passes it to the page
+
 ## [0.94.0] - 2026-12-03
 
 ### Added
@@ -1119,6 +1128,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.95.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.94.0...v0.95.0
 [0.94.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.93.0...v0.94.0
 [0.93.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.92.0...v0.93.0
 [0.92.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.91.0...v0.92.0
