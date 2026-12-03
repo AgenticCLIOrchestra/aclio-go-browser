@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.89.0] - 2026-12-03
+
+### Fixed
+- F2 in the Elements List's tree does nothing, silently, as NVDA vetoes renaming a web page's element (only Excel's can be renamed), and keeps the search typed so far
+
 ## [0.88.0] - 2026-12-03
 
 ### Added
@@ -1072,6 +1077,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.89.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.88.0...v0.89.0
 [0.88.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.87.0...v0.88.0
 [0.87.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.86.0...v0.87.0
 [0.86.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.85.0...v0.86.0

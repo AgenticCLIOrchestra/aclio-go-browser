@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -66,6 +67,10 @@ func TestE2EElementsListSearch(t *testing.T) {
 	}
 	if nvda, _, _ := browseStep(t, b, typeKeys("qu")); !reflect.DeepEqual(nvda, []string{"Query; edit", "1 of 2", "level 1"}) {
 		t.Errorf("qu: NVDA %q", nvda)
+	}
+	// F2: NVDA vetoes renaming a web page's element, silently.
+	if nvda, _, results := browseStep(t, b, press("F2")); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "renamed") {
+		t.Errorf("F2: NVDA %q, results %q", nvda, results)
 	}
 	// Enter on a form field moves to it; in browse mode the cursor goes there.
 	if nvda, _, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{"Query", "edit"}) {

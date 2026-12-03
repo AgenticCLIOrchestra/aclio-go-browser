@@ -776,7 +776,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     "<title> document" and the cursor's line in browse mode, the focused element in focus mode.
   - **Speech:** NVDA speaks the controls as it speaks any object ("Elements List dialog tree view level 1 terms;
     same page 1 of 1", "Type: grouping Links radio button checked Alt plus K 1 of 5"). Other NVDA commands do
-    nothing while it's open, and renaming (F2) isn't simulated.
+    nothing while it's open. F2 in the tree does nothing, silently, as NVDA vetoes the rename: only Excel's
+    elements can be renamed, never a web page's.
 - **Find** (NVDA+Control+F, NVDA+F3, NVDA+Shift+F3; cursorManager's `FindDialog` and `doFindText`), in browse mode
   only, as the scripts are browse mode's (in focus mode they're unsimulated NVDA commands):
   - **The dialog:** NVDA's own, so keys go to it, not the page. Its controls, in tab order: the "Type the text you

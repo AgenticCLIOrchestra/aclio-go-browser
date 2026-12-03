@@ -452,6 +452,11 @@ func treeKey(a *announcer, d *elementsList, k key, burst bool) string {
 	case "Backspace":
 		d.search = ""
 		return "NVDA's Elements List: nothing happened."
+	case "F2":
+		// NVDA starts editing the label, but vetoes it: only Excel's items
+		// allow renaming (isRenameAllowed), a web page's never. Silent, and
+		// the search typed so far stays.
+		return "NVDA's Elements List: F2 renames only in Excel; a web page's elements can't be renamed, so nothing happened."
 	}
 	if !singleChar(k) {
 		d.search = ""
