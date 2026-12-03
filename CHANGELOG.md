@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.84.0] - 2026-12-03
+
+### Added
+- A `/lists` test page and `TestE2ESelectedItemOnly`
+
+### Changed
+- In browse mode an interactive list box (`<select size>`, `role=listbox`) or a tree shows only its selected item (the first one; with none, its first item), as NVDA's buffer renders it (`renderSelectedItemOnly`), instead of every item or none
+- A read-only list box (`aria-readonly="true"`, read from the page as the tree CDP gives leaves it out) is a list container, "list with 2 items", its options on their own lines
+
 ## [0.83.0] - 2026-12-03
 
 ### Added
@@ -1030,6 +1039,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.84.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.83.0...v0.84.0
 [0.83.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.82.0...v0.83.0
 [0.82.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.81.0...v0.82.0
 [0.81.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.80.0...v0.81.0
