@@ -100,6 +100,13 @@ lb.addEventListener('keydown', (e) => {
 </p>
 <p>Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega.</p>
 <p>End.</p>`,
+		"/lists": `<!doctype html><title>Lists</title>
+<p>Start</p>
+<select size="3" aria-label="Fruit"><option>Apple</option><option selected>Banana</option><option>Cherry</option></select>
+<select size="3" aria-label="Veg"><option>Leek</option><option>Kale</option></select>
+<ul role="tree" aria-label="Files"><li role="treeitem" aria-selected="false">src</li><li role="treeitem" aria-selected="true">lib</li></ul>
+<div role="listbox" aria-readonly="true" aria-label="Fixed"><div role="option">One</div><div role="option">Two</div></div>
+<p>End</p>`,
 		"/app": `<!doctype html><title>App</title>
 <p>Before</p>
 <div role="application" aria-label="Editor"><button id="b">Bold</button></div>

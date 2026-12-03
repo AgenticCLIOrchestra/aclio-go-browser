@@ -137,6 +137,10 @@ type pageDOM struct {
 	clickable map[int]bool
 	// sort is each element's aria-sort as Chromium reads it (ariaSort).
 	sort map[int]string
+	// readonly is set for an element with aria-readonly="true", which the
+	// tree CDP gives leaves out for some roles (a list box), though
+	// Chromium gives NVDA the read-only state.
+	readonly map[int]bool
 }
 
 // embeddedTags are the tags of embedded objects to NVDA's Chrome buffer
@@ -199,7 +203,7 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 		return pageDOM{}, err
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{},
-		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}}
+		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
 			return snap.Strings[i]
@@ -248,6 +252,8 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 					if c := ariaCurrent(value); c != "" {
 						dom.current[id] = c
 					}
+				case name == "aria-readonly":
+					dom.readonly[id] = strings.EqualFold(strings.TrimSpace(value), "true")
 				case name == "aria-sort":
 					if s := ariaSort(value); s != nil {
 						dom.sort[id] = *s
@@ -502,6 +508,9 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	if s, ok := b.dom.sort[n.BackendNodeID]; ok {
 		f.Sort = headerSort(&f.Role, &s)
 	}
+	if b.dom.readonly[n.BackendNodeID] {
+		f.ReadOnly = true
+	}
 	f.Protected = b.dom.password[n.BackendNodeID]
 	if ax.URL != "" {
 		f.Visited = b.dom.visited[ax.URL]
@@ -520,12 +529,19 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	switch f.Role {
 	case "list":
 		f.Items = b.countDescendants(i, "listitem", "list")
+	case "listbox": // a read-only one is a list container to NVDA, its options its items
+		f.Items = b.countDescendants(i, "option", "listbox")
 	}
 	// A table's rows and columns, and its cells' places, are worked out for
 	// the whole table (assignTableCells).
 	f.Content = strings.TrimSpace(b.textOf(i))
 	if slices.Contains(embeddedAppRoles, f.Role) {
 		f.Content = f.Name // an embedded app's contents aren't its text; its name is (see embeddedApp)
+	}
+	// An interactive list box and a tree show only their selected item
+	// (gecko_ia2's renderSelectedItemOnly, getSelectedItem).
+	if (f.Role == "listbox" && !f.ReadOnly) || f.Role == "tree" || f.Role == "treegrid" {
+		f.Content = selectedItemText(b, i)
 	}
 	// A link with no name and no text, and an unlabelled graphic NVDA
 	// counts as interactive (in a link, or focusable), are named from a
@@ -541,6 +557,55 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 		}
 	}
 	return f
+}
+
+// selectedItemText is the text of the item NVDA's buffer renders for list
+// box or tree i (getSelectedItem): its first selected item (an option, tree
+// item or row with the selected state, in document order), else its first
+// child.
+func selectedItemText(b *vbuf, i int) string {
+	itemText := func(n int) string {
+		if t := strings.Join(strings.Fields(b.textOf(n)), " "); t != "" {
+			return t
+		}
+		if name := b.nodes[n].ax.Name; name != nil {
+			return strings.TrimSpace(name.Value)
+		}
+		return ""
+	}
+	var find func(n int) int
+	find = func(n int) int {
+		for _, c := range b.nodes[n].children {
+			if sel := axFromNode(b.nodes[c].ax).State.Selected; sel != nil && *sel && !b.nodes[c].ax.Ignored {
+				return c
+			}
+			if f := find(c); f >= 0 {
+				return f
+			}
+		}
+		return -1
+	}
+	if s := find(i); s >= 0 {
+		return itemText(s)
+	}
+	// The first child IAccessible2 has: ignored nodes (a <select>'s
+	// wrapper) are looked through.
+	var first func(n int) int
+	first = func(n int) int {
+		for _, c := range b.nodes[n].children {
+			if !b.nodes[c].ax.Ignored {
+				return c
+			}
+			if f := first(c); f >= 0 {
+				return f
+			}
+		}
+		return -1
+	}
+	if c := first(i); c >= 0 {
+		return itemText(c)
+	}
+	return ""
 }
 
 // linkAncestor is node i's nearest link ancestor, -1 for none.

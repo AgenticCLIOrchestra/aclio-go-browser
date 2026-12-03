@@ -95,7 +95,7 @@ func browseElement(f BrowseField) element {
 // (reportLinks, reportHeadings, …, reportArticles, off by default) is layout.
 func NVDABrowseCategory(s *NVDASettings, f BrowseField) BrowseCategory {
 	r := roleOfNVDA(browseElement(f))
-	if layoutNVDA(settingsOrDefaults(s), r.kind, f.Name, f.Role != "listbox") {
+	if layoutNVDA(settingsOrDefaults(s), r.kind, f.Name, f.Role != "listbox" || f.ReadOnly) {
 		return BrowseLayout
 	}
 	switch r.kind {
@@ -115,7 +115,7 @@ func NVDABrowseCategory(s *NVDASettings, f BrowseField) BrowseCategory {
 		}
 		return BrowseSingleLine
 	case "LIST":
-		if f.Role == "listbox" { // a list box takes focus; a plain list is read-only
+		if f.Role == "listbox" && !f.ReadOnly { // a list box takes focus; a plain (or read-only) list is a container
 			return BrowseSingleLine
 		}
 		return BrowseContainer
