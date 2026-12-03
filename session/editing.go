@@ -87,6 +87,7 @@ type fieldCaret struct {
 	Start, End int
 	Protected  bool `json:"protected"`
 	OK         bool `json:"ok"`
+	Rich       bool `json:"rich"` // a contenteditable: a rich text editor (see richedit.go)
 }
 
 // fieldCaretJS reads the focused field's text and selection: an input's or
@@ -111,7 +112,7 @@ const fieldCaretJS = `function () {
       return r.toString().length;
     };
     const a = offset(sel.anchorNode, sel.anchorOffset), f = offset(sel.focusNode, sel.focusOffset);
-    return { ok: true, text, Start: Math.min(a, f), End: Math.max(a, f), protected: false };
+    return { ok: true, text, Start: Math.min(a, f), End: Math.max(a, f), protected: false, rich: true };
   }
   return { ok: false };
 }`
@@ -254,6 +255,9 @@ func pressInField(b *Browser, key string, press func() error) error {
 		switch kind {
 		case editMoveChar, editMoveWord, editMoveLine, editSelect:
 			a.nvda.typedWord = nil // the caret moved: the word being typed is forgotten
+		case editNone:
+		default:
+			a.nvda.edit.at = false // the text changed: an editor's lines move on
 		}
 		if r, ok := typedRune(k); ok {
 			typedCharacter(a, r)
@@ -286,7 +290,11 @@ func pressInField(b *Browser, key string, press func() error) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	after := caretOf(a)
-	if after.OK {
+	switch {
+	case !after.OK:
+	case after.Rich && (kind == editMoveChar || kind == editMoveWord || kind == editMoveLine) && richEditSpeech(a, kind):
+		// A rich text editor's caret, read through its fields.
+	default:
 		speakEdit(a, kind, before, after)
 	}
 	return nil
