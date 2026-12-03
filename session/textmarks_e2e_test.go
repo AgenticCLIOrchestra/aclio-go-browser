@@ -8,7 +8,41 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
+
+// With NVDA's font settings on, reading says what formatting changed, in
+// NVDA's order, compared with where speech last ended; off (the default)
+// nothing.
+func TestE2EReadingFormat(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Format</title>
+<p>Plain <b>bold</b> and <i>italic</i> H<sub>2</sub>O</p>
+<p style="text-align:center">Centered</p>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if nvda, _, _ := browseStep(t, b, press("Control+Home")); !reflect.DeepEqual(nvda, []string{"Plain", "bold", "and", "italic", "H", "2", "O"}) {
+		t.Errorf("settings off: NVDA %q", nvda)
+	}
+	set := preset.NVDADefaults()
+	set.ReportFontAttributes, set.ReportSuperscriptsAndSubscripts, set.ReportAlignment = true, true, true
+	SetNVDASettings(b, &set)
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"Control+Home", []string{"align left", "Plain", "bold", "bold", "no bold", "and", "italic", "italic", "no italic", "H", "subscript", "2", "baseline", "O"}},
+		{"ArrowDown", []string{"align center", "Centered"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+	}
+}
 
 // Text markers read as NVDA reads them (getFormatFieldSpeech), here from the
 // page's CSS highlights: "spelling error" / "grammar error" entering one,

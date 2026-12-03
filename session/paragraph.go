@@ -206,7 +206,7 @@ func sayRange(a *announcer, buf *vbuf, l0, o0, l1, o1 int, errors bool) {
 		buf.settings = &set
 		defer func() {
 			buf.settings = saved
-			st.marks.spelling, st.marks.grammar = false, false
+			st.format.last.SpellingError, st.format.last.GrammarError = false, false
 		}()
 	}
 	var segs []vbufSeg
@@ -220,7 +220,7 @@ func sayRange(a *announcer, buf *vbuf, l0, o0, l1, o1 int, errors bool) {
 		}
 		segs = append(segs, lineSegs(buf, l, from, to)...)
 	}
-	items, stack := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell, &st.marks)
+	items, stack := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell, &st.format)
 	sayNVDA(a, items...)
 	st.stack = backendIDs(buf, stack)
 	setCursor(st, buf, l0, o0)

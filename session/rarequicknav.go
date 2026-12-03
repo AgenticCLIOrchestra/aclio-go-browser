@@ -103,7 +103,7 @@ func textParagraphNav(a *announcer, buf *vbuf, forward bool) {
 		for l := first; l <= last; l++ {
 			segs = append(segs, buf.lines[l].segs...)
 		}
-		items, stack := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell, &st.marks)
+		items, stack := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell, &st.format)
 		sayNVDA(a, items...)
 		st.stack = backendIDs(buf, stack)
 		setCursor(st, buf, first, 0)
@@ -224,7 +224,7 @@ func readFrom(a *announcer, buf *vbuf, from, to bufPos) {
 			pos += w + 1
 		}
 	}
-	items, stack := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, st.stack), preset.BrowseQuickNav, &st.cell, &st.marks)
+	items, stack := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, st.stack), preset.BrowseQuickNav, &st.cell, &st.format)
 	sayNVDA(a, items...)
 	st.stack = backendIDs(buf, stack)
 	setCursor(st, buf, l, off)

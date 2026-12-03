@@ -65,6 +65,18 @@ type NVDASettings struct {
 	// enters text with that marker (reportSpellingErrors2's speech, on by
 	// default).
 	ReportSpellingErrors bool
+
+	// Font formatting reported as reading enters text formatted otherwise
+	// (all off in NVDA by default; NVDA+F reports them whatever these say).
+
+	ReportFontName       bool // the font (reportFontName)
+	ReportFontSize       bool // its size, "12 pt" (reportFontSize)
+	ReportFontAttributes bool // bold, italic, strikethrough, underlined (fontAttributeReporting's speech)
+	// ReportSuperscriptsAndSubscripts: "superscript", "subscript", and
+	// "baseline" back from one (reportSuperscriptsAndSubscripts).
+	ReportSuperscriptsAndSubscripts bool
+	ReportColor                     bool // "{color} on {background}" (reportColor)
+	ReportAlignment                 bool // "align center" (reportAlignment)
 	// ReportClickable: "clickable" as the cursor enters an element with
 	// Chromium's click action (a mouse listener on an element that is
 	// otherwise layout, a div with onclick), outermost only

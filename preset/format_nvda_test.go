@@ -1,6 +1,9 @@
 package preset
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // The names NVDA's own colors._calcColorName gives these colors.
 func TestNVDAColorName(t *testing.T) {
@@ -46,5 +49,42 @@ func TestNVDAFormatting(t *testing.T) {
 		if got := NVDAFormatting(nil, c.f); got != c.want {
 			t.Errorf("NVDAFormatting(%+v) = %q, want %q", c.f, got, c.want)
 		}
+	}
+}
+
+// Reading reports what changed since speech last ended, under the
+// settings: everything the first time, then only changes, "no bold" and
+// "baseline" going back, the color alone or the background alone.
+func TestNVDAFormatChange(t *testing.T) {
+	set := NVDADefaults()
+	set.ReportFontName, set.ReportFontSize, set.ReportColor, set.ReportFontAttributes = true, true, true, true
+	set.ReportSuperscriptsAndSubscripts = true
+	plain := TextFormat{FontFamily: "Arial", FontSizePt: 12, Color: RGB{0, 0, 0}, Background: RGB{255, 255, 255}}
+	bold := plain
+	bold.Bold, bold.Position = true, "super"
+	red := plain
+	red.Color = RGB{255, 0, 0}
+	shaded := plain
+	shaded.Background = RGB{128, 128, 128}
+	join := func(s []string) string { return strings.Join(s, " ") }
+	for _, c := range []struct {
+		old  *TextFormat
+		f    TextFormat
+		want string
+	}{
+		{nil, plain, "Arial 12 pt black on white"},
+		{&plain, plain, ""},
+		{&plain, bold, "bold superscript"},
+		{&bold, plain, "no bold baseline"},
+		{&plain, red, "bright red"},
+		{&plain, shaded, "grey background"},
+	} {
+		if got := join(NVDAFormatChange(nil, &set, c.old, c.f, false)); got != c.want {
+			t.Errorf("NVDAFormatChange(%+v, %+v) = %q, want %q", c.old, c.f, got, c.want)
+		}
+	}
+	// Off by default: nothing but the markers.
+	if got := NVDAFormatChange(nil, nil, &plain, bold, false); len(got) != 0 {
+		t.Errorf("defaults: %q", got)
 	}
 }

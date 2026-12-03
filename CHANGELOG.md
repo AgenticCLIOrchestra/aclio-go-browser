@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.93.0] - 2026-12-03
+
+### Added
+- Font formatting while reading in browse mode, as NVDA's `getFormatFieldSpeech` reports it with its settings on: `NVDASettings.ReportFontName`, `ReportFontSize`, `ReportFontAttributes`, `ReportSuperscriptsAndSubscripts`, `ReportColor` and `ReportAlignment` (all off by default) say what changed as reading enters text formatted otherwise ("bold", "no bold", "subscript", "baseline", "align center", "bright red")
+- `preset.NVDAFormatChange`
+- `TestE2EReadingFormat`, `TestNVDAFormatChange`
+
+### Changed
+- Text markers share NVDA's format field cache with the font formatting
+
 ## [0.92.0] - 2026-12-03
 
 ### Added
@@ -1099,6 +1109,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.93.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.92.0...v0.93.0
 [0.92.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.91.0...v0.92.0
 [0.91.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.90.0...v0.91.0
 [0.90.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.89.0...v0.90.0

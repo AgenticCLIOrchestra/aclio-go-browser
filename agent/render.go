@@ -216,6 +216,12 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool { return s.ReportHighlight }, "highlighted text in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportClickable }, `"clickable" in browse mode`},
 	{func(s preset.NVDASettings) bool { return s.ReportSpellingErrors }, "spelling and grammar errors as text is read"},
+	{func(s preset.NVDASettings) bool { return s.ReportFontName }, "the font as text is read"},
+	{func(s preset.NVDASettings) bool { return s.ReportFontSize }, "the font size as text is read"},
+	{func(s preset.NVDASettings) bool { return s.ReportFontAttributes }, "bold, italic, strikethrough and underline as text is read"},
+	{func(s preset.NVDASettings) bool { return s.ReportSuperscriptsAndSubscripts }, "superscripts and subscripts as text is read"},
+	{func(s preset.NVDASettings) bool { return s.ReportColor }, "colors as text is read"},
+	{func(s preset.NVDASettings) bool { return s.ReportAlignment }, "alignment as text is read"},
 }
 
 // nvdaSettingsDiffGuide tells the agent how p's NVDA settings differ from
