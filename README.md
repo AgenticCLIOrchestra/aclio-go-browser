@@ -514,10 +514,16 @@ the defaults. `session.NVDASettings` reads them as they are now.
   states or "out of …" (`ControlField.getPresentationCategory`'s layout). Articles are off by default, so an article
   isn't announced unless `ReportArticles` is on. Landmarks off also leaves out the landmarks focus moves into, and tables
   off an unnamed table. `ReportClickable` off leaves out "clickable", `ReportSpellingErrors` off "spelling error" and
-  "grammar error" (highlights off, "marked" too). A table Chromium guesses is only for layout (its
-  `LayoutTable` role: no headers, one row, …) is layout too, as in NVDA by default: its cells read as plain lines, T
-  skips it and table navigation says "Not in a table cell". `IncludeLayoutTables` (NVDA's `includeLayoutTables`, off)
-  reads it as a table.
+  "grammar error" (highlights off, "marked" too). A table Chromium guesses is only for layout (its `LayoutTable` role:
+  no headers, one row, …) is layout too, as in NVDA by default: its cells read as plain lines, T skips it and table
+  navigation says "Not in a table cell". `IncludeLayoutTables` (NVDA's `includeLayoutTables`, off) reads it as a table.
+- **Font formatting while reading:** `ReportFontName`, `ReportFontSize`, `ReportFontAttributes` (bold, italic,
+  strikethrough, underlined), `ReportSuperscriptsAndSubscripts`, `ReportColor` and `ReportAlignment` (NVDA's
+  `reportFontName` and the rest, all off by default) have reading say what changed as it enters text formatted
+  otherwise, compared with where speech last ended and in NVDA's order: "Plain bold bold no bold and", "H subscript 2
+  baseline O", "bright red", "grey background", "align center". The formatting is NVDA+F's (the font Chrome rendered,
+  colors as NVDA names them), taken for every text node only while one of them is on. NVDA+F reports it all whatever
+  they say.
 - **Page load:** `EnableOnPageLoad` (a page that loads starts in browse mode) and `AutoSayAllOnPageLoad` (it is read
   through), both on; see browse mode's page load.
 - **Browse mode:** with `AutoPassThroughOnFocusChange` off, focus moving doesn't switch between browse and focus mode.

@@ -197,64 +197,63 @@ func marksAt(buf *vbuf, n, i int) textMarks {
 	return textMarks{}
 }
 
-// markPieces splits text segment s at its markers' edges: each piece's
-// text and markers.
-func markPieces(buf *vbuf, s vbufSeg) ([]string, []textMarks) {
+// formatCache is NVDA's format field cache for a document: the format
+// where its speech last ended, once anything was read (seen).
+type formatCache struct {
+	last preset.TextFormat
+	seen bool
+}
+
+// nodeFormatAt is the format of rune offset i of node n's text: the node's
+// formatting (see textformat.go; none unless a setting reports it) with
+// its markers there.
+func nodeFormatAt(buf *vbuf, n, i int) preset.TextFormat {
+	var f preset.TextFormat
+	if p := buf.nodes[n].format; p != nil {
+		f = *p
+	}
+	m := marksAt(buf, n, i)
+	f.Marked, f.SpellingError, f.GrammarError = m.marked, m.spelling, m.grammar
+	return f
+}
+
+// formatSpeech is what NVDA says (in loc) reading text formatted f after
+// the speech cached in fc, which moves on to f.
+func formatSpeech(loc *nvdalocale.Locale, buf *vbuf, fc *formatCache, f preset.TextFormat, extraDetail bool) []string {
+	var old *preset.TextFormat
+	if fc.seen {
+		old = &fc.last
+	}
+	out := preset.NVDAFormatChange(loc, buf.settings, old, f, extraDetail)
+	fc.last, fc.seen = f, true
+	return out
+}
+
+// formatPieces splits text segment s where its format changes: each
+// piece's text and format.
+func formatPieces(buf *vbuf, s vbufSeg) ([]string, []preset.TextFormat) {
 	runes := []rune(s.text)
-	if s.field || len(buf.nodes[s.node].marks) == 0 {
-		return []string{s.text}, []textMarks{{}}
+	if len(buf.nodes[s.node].marks) == 0 {
+		return []string{s.text}, []preset.TextFormat{nodeFormatAt(buf, s.node, s.at)}
 	}
 	var texts []string
-	var marks []textMarks
+	var formats []preset.TextFormat
 	start := 0
 	for i := 1; i <= len(runes); i++ {
 		if i == len(runes) || marksAt(buf, s.node, s.at+i) != marksAt(buf, s.node, s.at+start) {
 			texts = append(texts, string(runes[start:i]))
-			marks = append(marks, marksAt(buf, s.node, s.at+start))
+			formats = append(formats, nodeFormatAt(buf, s.node, s.at+start))
 			start = i
 		}
 	}
-	return texts, marks
+	return texts, formats
 }
 
-// marksSpeech is what NVDA says (in loc) as the markers change from old to
-// m, in its order: marked, then spelling, then grammar errors. Leaving an
-// error is said only with extraDetail (moving by character or word).
-func marksSpeech(loc *nvdalocale.Locale, set *preset.NVDASettings, old, m textMarks, extraDetail bool) []string {
-	s := preset.NVDADefaults()
-	if set != nil {
-		s = *set
-	}
-	var out []string
-	if s.ReportHighlight && m.marked != old.marked {
-		if m.marked {
-			out = append(out, nvdalocale.T(loc, "", "marked"))
-		} else {
-			out = append(out, nvdalocale.T(loc, "", "not marked"))
-		}
-	}
-	if s.ReportSpellingErrors {
-		switch {
-		case m.spelling && !old.spelling:
-			out = append(out, nvdalocale.T(loc, "", "spelling error"))
-		case !m.spelling && old.spelling && extraDetail:
-			out = append(out, nvdalocale.T(loc, "", "out of spelling error"))
-		}
-		switch {
-		case m.grammar && !old.grammar:
-			out = append(out, nvdalocale.T(loc, "", "grammar error"))
-		case !m.grammar && old.grammar && extraDetail:
-			out = append(out, nvdalocale.T(loc, "", "out of grammar error"))
-		}
-	}
-	return out
-}
-
-// segMarksAt is the markers at rune offset off of line l (none on a
-// field, or past the text).
-func segMarksAt(buf *vbuf, l, off int) textMarks {
+// segFormatAt is the format at rune offset off of line l, and whether
+// there is text there (not a field, nor past the text).
+func segFormatAt(buf *vbuf, l, off int) (preset.TextFormat, bool) {
 	if l < 0 || l >= len(buf.lines) {
-		return textMarks{}
+		return preset.TextFormat{}, false
 	}
 	pos := 0
 	for _, s := range buf.lines[l].segs {
@@ -264,11 +263,11 @@ func segMarksAt(buf *vbuf, l, off int) textMarks {
 		n := utf8.RuneCountInString(s.text)
 		if off >= pos && off < pos+n {
 			if s.field {
-				return textMarks{}
+				return preset.TextFormat{}, false
 			}
-			return marksAt(buf, s.node, s.at+off-pos)
+			return nodeFormatAt(buf, s.node, s.at+off-pos), true
 		}
 		pos += n + 1
 	}
-	return textMarks{}
+	return preset.TextFormat{}, false
 }

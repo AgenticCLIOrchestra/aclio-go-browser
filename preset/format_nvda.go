@@ -88,6 +88,93 @@ func NVDAFormattingItems(loc *nvdalocale.Locale, f TextFormat) []string {
 	return out
 }
 
+// NVDAFormatChange is what NVDA says (in loc) reading text formatted f,
+// where its speech last ended on text formatted *old (nil: nothing read
+// yet), under its settings set (speech's getFormatFieldSpeech with its
+// format field cache): each reported attribute that changed, in its order:
+// font, size, color, marked, bold, italic, strikethrough, underlined,
+// superscript / subscript / baseline, alignment, spelling and grammar
+// errors. A font attribute turned off says so ("no bold"), leaving marked
+// text "not marked"; leaving an error is said only with extraDetail (moving
+// by character or word): "out of spelling error".
+func NVDAFormatChange(loc *nvdalocale.Locale, set *NVDASettings, old *TextFormat, f TextFormat, extraDetail bool) []string {
+	s := settingsOrDefaults(set)
+	o := TextFormat{}
+	if old != nil {
+		o = *old
+	}
+	t := func(word string) string { return nvdalocale.T(loc, "", word) }
+	var out []string
+	if s.ReportFontName && f.FontFamily != "" && (old == nil || f.FontFamily != o.FontFamily) {
+		out = append(out, f.FontFamily)
+	}
+	if s.ReportFontSize && f.FontSizePt > 0 && (old == nil || f.FontSizePt != o.FontSizePt) {
+		out = append(out, nvdalocale.TF(loc, "font size", "%s pt", strconv.FormatFloat(float64(float32(f.FontSizePt)), 'g', -1, 32)))
+	}
+	if s.ReportColor {
+		color, bg := old == nil || f.Color != o.Color, old == nil || f.Background != o.Background
+		switch {
+		case color && bg:
+			out = append(out, nvdalocale.TNamed(loc, "", "{color} on {backgroundColor}",
+				map[string]string{"color": NVDAColorName(loc, f.Color), "backgroundColor": NVDAColorName(loc, f.Background)}))
+		case color:
+			out = append(out, NVDAColorName(loc, f.Color))
+		case bg:
+			out = append(out, nvdalocale.TNamed(loc, "", "{backgroundColor} background",
+				map[string]string{"backgroundColor": NVDAColorName(loc, f.Background)}))
+		}
+	}
+	// An on/off attribute: said when it changes, or first read when on.
+	toggle := func(on, was bool, yes, no string) {
+		switch {
+		case on && (old == nil || !was):
+			out = append(out, t(yes))
+		case !on && old != nil && was:
+			out = append(out, t(no))
+		}
+	}
+	if s.ReportHighlight {
+		toggle(f.Marked, o.Marked, "marked", "not marked")
+	}
+	if s.ReportFontAttributes {
+		toggle(f.Bold, o.Bold, "bold", "no bold")
+		toggle(f.Italic, o.Italic, "italic", "no italic")
+		toggle(f.Strike, o.Strike, "strikethrough", "no strikethrough")
+		toggle(f.Underline, o.Underline, "underlined", "not underlined")
+	}
+	if s.ReportSuperscriptsAndSubscripts && (old == nil || f.Position != o.Position) {
+		switch {
+		case f.Position == "super":
+			out = append(out, t("superscript"))
+		case f.Position == "sub":
+			out = append(out, t("subscript"))
+		case old != nil:
+			out = append(out, t("baseline"))
+		}
+	}
+	if s.ReportAlignment && (old == nil || f.Align != o.Align) {
+		switch f.Align {
+		case "left", "center", "right", "justify":
+			out = append(out, t("align "+f.Align))
+		}
+	}
+	if s.ReportSpellingErrors {
+		for _, e := range []struct {
+			on, was   bool
+			word, out string
+		}{{f.SpellingError, o.SpellingError, "spelling error", "out of spelling error"},
+			{f.GrammarError, o.GrammarError, "grammar error", "out of grammar error"}} {
+			switch {
+			case e.on && !e.was:
+				out = append(out, t(e.word))
+			case !e.on && e.was && extraDetail:
+				out = append(out, t(e.out))
+			}
+		}
+	}
+	return out
+}
+
 // NVDAColorName is NVDA's name for c (colors.RGB.name, _calcColorName): a
 // shade of grey for an unsaturated color, else the nearest of its hues
 // qualified by brightness and saturation ("dark pale blue", "bright red",

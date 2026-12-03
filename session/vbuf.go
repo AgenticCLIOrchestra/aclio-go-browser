@@ -40,8 +40,10 @@ type vbufNode struct {
 	field    preset.BrowseField
 	cat      preset.BrowseCategory
 	internal string // Chromium's internal role (StaticText, LineBreak, ListMarker, …), if any
-	// marks are a StaticText's text marker runs over its (trimmed) text.
-	marks []markRun
+	// marks are a StaticText's text marker runs over its (trimmed) text,
+	// format its formatting, when taken (see textformat.go).
+	marks  []markRun
+	format *preset.TextFormat
 }
 
 // vbufSeg is one piece of a line: a run of text, or a single-line field
@@ -112,6 +114,9 @@ func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp boo
 		return nil, err
 	}
 	dom.marks = textMarksOf(s)
+	if readingFormatOn(set) {
+		dom.formats = textFormatsOf(s)
+	}
 	return vbufFromNodesAt(nodes, dom, set, forceApp), nil
 }
 
@@ -150,6 +155,9 @@ type pageDOM struct {
 	// marks are the text nodes with text markers over them (see
 	// textmarks.go), by backendDOMNodeId.
 	marks map[int]markedText
+	// formats are the text nodes' formatting, by backendDOMNodeId, taken
+	// only when a setting reports it while reading (see textformat.go).
+	formats map[int]preset.TextFormat
 }
 
 // embeddedTags are the tags of embedded objects to NVDA's Chrome buffer
@@ -421,6 +429,9 @@ func vbufFromNodesAt(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, f
 		}
 		if mt, ok := dom.marks[n.BackendNodeID]; ok && vn.internal == "StaticText" && n.Name != nil {
 			vn.marks = alignMarks(mt, strings.TrimSpace(n.Name.Value))
+		}
+		if f, ok := dom.formats[n.BackendNodeID]; ok && vn.internal == "StaticText" {
+			vn.format = &f
 		}
 		b.nodes = append(b.nodes, vn)
 		if n.BackendNodeID != 0 {
