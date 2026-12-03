@@ -3,6 +3,7 @@ package session
 import (
 	"slices"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -41,6 +42,60 @@ func inEmbeddedApp(fe *preset.FocusedElement) bool {
 	return false
 }
 
+// innermostApp is the innermost embedded application, dialog or object fe
+// is in (or is): its role ("application", "dialog", …), or "" for none.
+func innermostApp(fe *preset.FocusedElement) (string, preset.ContextItem) {
+	if fe == nil || fe.Ignored {
+		return "", preset.ContextItem{}
+	}
+	if fe.Role != nil && slices.Contains(embeddedAppRoles, *fe.Role) {
+		name := ""
+		if fe.Name != nil {
+			name = *fe.Name
+		}
+		return *fe.Role, preset.ContextItem{Role: *fe.Role, Name: name}
+	}
+	for i := len(fe.Context) - 1; i >= 0; i-- {
+		if slices.Contains(embeddedAppRoles, fe.Context[i].Role) {
+			return fe.Context[i].Role, fe.Context[i]
+		}
+	}
+	return "", preset.ContextItem{}
+}
+
+// appFocus updates NVDA's state as focus moves to fe, for an application:
+// focus in one (innermost; a dialog in it is a document again) has no
+// browse mode document unless NVDA+Space made it one (appBrowse), so NVDA
+// passes every key to the page, as in focus mode, with no mode sound
+// (nothing reports pass-through for an object outside a tree interceptor).
+// Leaving it, NVDA is back in the mode it was in, silently. It reports
+// whether fe is in such an application.
+func appFocus(st *nvdaState, fe *preset.FocusedElement) bool {
+	role, _ := innermostApp(fe)
+	in := role == "application"
+	switch {
+	case in && !st.inApp:
+		st.inApp, st.appBrowse = true, false
+		st.appModeBefore, st.appAutoBefore = modeOf(st), st.auto
+		st.mode, st.auto = action.NVDAModeFocus, true
+	case !in && st.inApp:
+		leaveApp(st)
+	}
+	return in && !st.appBrowse
+}
+
+// leaveApp puts NVDA back in the mode it was in before focus went into an
+// application, silently.
+func leaveApp(st *nvdaState) {
+	if !st.inApp {
+		return
+	}
+	st.inApp, st.appBrowse = false, false
+	if m := st.appModeBefore; m == action.NVDAModeBrowse || m == action.NVDAModeFocus {
+		st.mode, st.auto = m, st.appAutoBefore
+	}
+}
+
 // blurJS takes focus off the focused element, as focusing the document does.
 const blurJS = `() => { const el = document.activeElement; if (el && el !== document.body) el.blur(); }`
 
@@ -54,6 +109,7 @@ func exitEmbedded(a *announcer) (string, error) {
 		return "", err
 	}
 	a.last = nil // the document has focus now
+	leaveApp(a.nvda)
 	buf, err := vbufFor(a)
 	if err != nil {
 		return "", err

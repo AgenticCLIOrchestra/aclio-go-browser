@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.83.0] - 2026-12-03
+
+### Added
+- Applications and dialogs outside the page's browse mode document, as NVDA's Chrome buffer has them: a dialog is a browse mode document of its own (focus entering it says "Settings dialog", browse mode then reads only inside it, with its own cursor, the page's kept); focus in an application has no browse mode document, so keys reach the page in focus mode with no mode sound, until NVDA+Space makes the application a document of its own; leaving it, NVDA is back in its mode silently
+- `TestE2EEmbeddedApps`
+
+### Changed
+- In the page's browse mode, a `role=application`, `role=dialog` / `alertdialog` and an embedded object are a marker, their name their text ("application", "Editor"; by O, "Settings", "dialog"), their contents no longer read inline
+- NVDA+Control+Space from an application leaves NVDA in the page's mode (browse mode, usually)
+
 ## [0.82.0] - 2026-12-02
 
 ### Added
@@ -1020,6 +1030,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.83.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.82.0...v0.83.0
 [0.82.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.81.0...v0.82.0
 [0.81.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.80.0...v0.81.0
 [0.80.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.79.0...v0.80.0

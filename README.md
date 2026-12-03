@@ -703,11 +703,22 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   until changed, and Escape then reaches the page. Each switch between the two plays NVDA's sound, recorded in the NVDA
   feed as `(sound: focus mode)` / `(sound: browse mode)`. In browse mode a focus change reads the focused element
   content first and moves the reading cursor to it.
+- **Applications and dialogs** (NVDA's Chrome buffer's embedded apps, browseMode's `APPLICATION_ROLES`): a
+  `role=application`, a `role=dialog` / `alertdialog` and an embedded object (`<embed>`, `<object>`) are outside the
+  page's browse mode document:
+  - **In the page:** each is a marker, its name its text and its contents left out: by line "application", "Editor";
+    by quick navigation (O) "Settings", "dialog".
+  - **A dialog** is a browse mode document of its own (NVDA gives a web dialog its own buffer): focus moving into it
+    says the dialog ("Settings", "dialog", an alert dialog's text too), then browse mode reads only inside it, with
+    its own cursor; back in the page, the page's cursor is where it was.
+  - **An application** has no browse mode document: with focus in it, NVDA passes every key to the page, in focus
+    mode but with no mode sound, as nothing reports pass-through outside a document. NVDA+Space makes it a browse mode
+    document of its own ("(sound: browse mode)"), reading only inside it. Leaving it, NVDA is back in the mode it was
+    in, silently.
 - **Leaving an application or dialog** (NVDA+Control+Space, NVDA's `moveToParentTreeInterceptor`): with focus in (or
-  on) a `role=application`, `role=dialog` / `alertdialog` or an embedded object, which are outside the page's browse
-  mode document to NVDA, focus moves to the page's document, and NVDA speaks it as focus coming back ("<title>
-  document" and the cursor's line in browse mode); the mode stays. Anywhere else there is no document around the
-  page's, so nothing happens.
+  on) one of them, focus moves to the page's document, and NVDA speaks it as focus coming back ("<title> document"
+  and the cursor's line in browse mode), in the page's mode. Anywhere else there is no document around the page's, so
+  nothing happens.
 - **Page load** (NVDA's `event_treeInterceptor_gainFocus`, the first time a new document's browse mode gains focus).
   When the active tab's page finishes loading (its `load` event), whatever the mode was:
   - **Focus on a field** or a widget NVDA can't operate in browse mode: focus mode, as for any focus change.
