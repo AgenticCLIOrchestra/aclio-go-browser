@@ -49,7 +49,7 @@ func reviewToSelection(a *announcer, st *nvdaState, full *vbuf, end bool) (strin
 			st.url = a.page.URL()
 			setCursor(st, full, l, pos-starts[l])
 		})
-		sayNVDA(a, charName(localeOf(a), []rune(lineText(full.lines[l])), pos-starts[l]))
+		sayNVDA(a, spellChar(a, []rune(lineText(full.lines[l])), pos-starts[l])...)
 		return "NVDA's review cursor moved to the selection and read its character: focus, the page and the browse mode cursor didn't move.", nil
 	}
 	var fs *struct {
@@ -76,6 +76,6 @@ func reviewToSelection(a *announcer, st *nvdaState, full *vbuf, end bool) (strin
 	st.reviewMode, st.nav, st.reviewStale = reviewObject, a.last.NodeID, false
 	st.review = cursorState{line: line, offset: off, url: a.page.URL()}
 	lines := strings.Split(fs.Value, "\n")
-	sayNVDA(a, charName(localeOf(a), []rune(lines[line]), off))
+	sayNVDA(a, spellChar(a, []rune(lines[line]), off)...)
 	return "NVDA's review cursor moved to the selection in the field and read its character: focus and the caret didn't move.", nil
 }

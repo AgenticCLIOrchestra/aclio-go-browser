@@ -183,7 +183,7 @@ func typedCharacter(a *announcer, r rune) {
 		}
 	}
 	if r >= 0x20 && echoes(st.typedChars, editable) {
-		sayNVDA(a, typedEcho(localeOf(a), r, protected))
+		sayNVDA(a, typedEcho(localeOf(a), settingsOf(a), r, protected)...)
 	}
 }
 
@@ -386,13 +386,13 @@ func speakCommandKey(a *announcer, k key) {
 }
 
 // typedEcho is how NVDA speaks typed character r (speakSpelling): its name
-// ("a", "space", "comma"), or "star" for every character in a password
-// field, in loc.
-func typedEcho(loc *nvdalocale.Locale, r rune, protected bool) string {
+// ("a", "space", "comma"), a capital as set has it (see capItems), or
+// "star" for every character in a password field, in loc.
+func typedEcho(loc *nvdalocale.Locale, set *preset.NVDASettings, r rune, protected bool) []string {
 	if protected {
 		r = '*'
 	}
-	return charName(loc, []rune{r}, 0)
+	return capItems(loc, set, r, charName(loc, []rune{r}, 0))
 }
 
 // speakEdit says what NVDA says after a key of kind moved the caret or
@@ -402,7 +402,7 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 	loc := localeOf(a)
 	switch kind {
 	case editMoveChar, editDelete:
-		sayNVDA(a, charAtCaret(loc, text, after.Start))
+		sayNVDA(a, spellAtCaret(a, text, after.Start)...)
 	case editMoveWord, editDeleteWord:
 		sayNVDA(a, wordAtCaret(loc, text, after.Start))
 	case editMoveLine:
@@ -429,7 +429,7 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 		if utf8.RuneCountInString(del) > 1 {
 			sayNVDA(a, del)
 		} else {
-			sayNVDA(a, charAtCaret(loc, []rune(del), 0))
+			sayNVDA(a, spellAtCaret(a, []rune(del), 0)...)
 		}
 	case editSelect:
 		speakSelectionChange(a, text, selection{before.Start, before.End}, selection{after.Start, after.End})

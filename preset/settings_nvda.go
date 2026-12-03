@@ -97,6 +97,14 @@ type NVDASettings struct {
 	// blank lines for "multiLineBreak".
 	ParagraphStyle NVDAParagraphStyle
 
+	// Speech (config.conf["speech"], the synthesizer's): how a capital
+	// letter is spelled, moving by character, typing or spelling. Both are
+	// off in NVDA by default; it raises the pitch instead (capPitchChange),
+	// which a transcript can't show.
+
+	SayCapForCapitals bool // "cap" with it: "cap", "A" (sayCapForCapitals)
+	BeepForCapitals   bool // a beep before it: "(sound: capital beep)" (beepForCapitals)
+
 	// Browse mode (config.conf["virtualBuffers"]).
 
 	// UseScreenLayout: links, buttons, fields and other inline elements

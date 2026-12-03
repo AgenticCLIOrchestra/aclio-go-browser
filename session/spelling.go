@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // NVDA's spelling (speech.speakSpelling), as its commands do on a second or
@@ -13,8 +14,9 @@ import (
 // name ("space", "comma", see spellName), or with character descriptions by
 // its description, which English has for the letters only (NVDA's
 // characterDescriptions.dic: the NATO alphabet as NVDA spells it), other
-// characters falling back to their name. Capitals are spoken as the letter
-// (NVDA's sayCapForCapitals is off by default; it raises the pitch instead).
+// characters falling back to their name. Capitals are spoken as the letter,
+// unless NVDASettings.SayCapForCapitals or BeepForCapitals say otherwise
+// (see capItems; by default NVDA raises the pitch instead).
 
 var nvdaCharDescriptions = map[rune]string{
 	'a': "Alfa", 'b': "Bravo", 'c': "Charlie", 'd': "Delta", 'e': "Echo", 'f': "Foxtrot", 'g': "Golf",
@@ -30,7 +32,7 @@ var nvdaCharDescriptions = map[rune]string{
 // getCharacterDescription falls back): a lone character by all its
 // descriptions, joined by an ideographic comma, one in longer text by its
 // first.
-func spellItems(loc *nvdalocale.Locale, text string, descriptions bool) []string {
+func spellItems(loc *nvdalocale.Locale, set *preset.NVDASettings, text string, descriptions bool) []string {
 	if text == "" {
 		return []string{nvdalocale.T(loc, "", "blank")}
 	}
@@ -44,20 +46,65 @@ func spellItems(loc *nvdalocale.Locale, text string, descriptions bool) []string
 			if loc != nil {
 				if d := nvdalocale.Describe(loc, string(unicode.ToLower(r))); len(d) > 0 {
 					if lone {
-						out = append(out, strings.Join(d, "、"))
+						out = append(out, capItems(loc, set, r, strings.Join(d, "、"))...)
 					} else {
-						out = append(out, d[0])
+						out = append(out, capItems(loc, set, r, d[0])...)
 					}
 					continue
 				}
 			} else if d, ok := nvdaCharDescriptions[unicode.ToLower(r)]; ok {
-				out = append(out, d)
+				out = append(out, capItems(loc, set, r, d)...)
 				continue
 			}
 		}
-		out = append(out, spellName(loc, string(r)))
+		out = append(out, capItems(loc, set, r, spellName(loc, string(r)))...)
 	}
 	return out
+}
+
+// capItems is character r, spoken as spoken, as NVDA spells it under set
+// (_getSpellingCharAddCapNotification): a capital letter gets a beep first
+// with beepForCapitals ("(sound: capital beep)"), and "cap" around it with
+// sayCapForCapitals (loc's "cap %s"). Anything else is spoken as it is.
+func capItems(loc *nvdalocale.Locale, set *preset.NVDASettings, r rune, spoken string) []string {
+	if set == nil || !unicode.IsUpper(r) || !set.SayCapForCapitals && !set.BeepForCapitals {
+		return []string{spoken}
+	}
+	var out []string
+	if set.BeepForCapitals {
+		out = append(out, "(sound: capital beep)")
+	}
+	if !set.SayCapForCapitals {
+		return append(out, spoken)
+	}
+	before, after, _ := strings.Cut(nvdalocale.T(loc, "", "cap %s"), "%s")
+	if b := strings.TrimSpace(before); b != "" {
+		out = append(out, b)
+	}
+	out = append(out, spoken)
+	if a := strings.TrimSpace(after); a != "" {
+		out = append(out, a)
+	}
+	return out
+}
+
+// spellChar is the character at off of text as NVDA speaks it moving by
+// character (charName), a capital as a's settings have it.
+func spellChar(a *announcer, text []rune, off int) []string {
+	name := charName(localeOf(a), text, off)
+	if off < 0 || off >= len(text) {
+		return []string{name}
+	}
+	return capItems(localeOf(a), settingsOf(a), text[off], name)
+}
+
+// spellAtCaret is charAtCaret, a capital as a's settings have it.
+func spellAtCaret(a *announcer, text []rune, caret int) []string {
+	name := charAtCaret(localeOf(a), text, caret)
+	if caret < 0 || caret >= len(text) || text[caret] == '\n' {
+		return []string{name}
+	}
+	return capItems(localeOf(a), settingsOf(a), text[caret], name)
 }
 
 // resetRepeats forgets the last key, so the next press isn't a repeat: an
@@ -76,5 +123,5 @@ func resetRepeats(b *Browser) {
 // saySpelling says text spelled: one speak call (speakSpelling), each
 // character its own item.
 func saySpelling(a *announcer, text string, descriptions bool) {
-	sayNVDA(a, spellItems(localeOf(a), text, descriptions)...)
+	sayNVDA(a, spellItems(localeOf(a), settingsOf(a), text, descriptions)...)
 }

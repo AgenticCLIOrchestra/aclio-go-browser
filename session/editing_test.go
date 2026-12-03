@@ -94,11 +94,27 @@ func TestCaretUnits(t *testing.T) {
 		}
 	}
 	for r, want := range map[rune]string{'a': "a", ' ': "space", ',': "comma", '*': "star", '#': "number", '⠃': "braille 1 2"} {
-		if got := typedEcho(nil, r, false); got != want {
+		if got := typedEcho(nil, nil, r, false); !reflect.DeepEqual(got, []string{want}) {
 			t.Errorf("typedEcho(%q) = %q, want %q", r, got, want)
 		}
 	}
-	if got := typedEcho(nil, 'x', true); got != "star" {
+	if got := typedEcho(nil, nil, 'x', true); !reflect.DeepEqual(got, []string{"star"}) {
 		t.Errorf("typed in a password field = %q, want star", got)
+	}
+	// Capitals as NVDA's speech settings have them: "cap" around the
+	// letter, a beep before it.
+	set := preset.NVDADefaults()
+	if got := typedEcho(nil, &set, 'A', false); !reflect.DeepEqual(got, []string{"A"}) {
+		t.Errorf("A, by default = %q", got)
+	}
+	set.SayCapForCapitals, set.BeepForCapitals = true, true
+	if got := typedEcho(nil, &set, 'A', false); !reflect.DeepEqual(got, []string{"(sound: capital beep)", "cap", "A"}) {
+		t.Errorf("A, cap and beep = %q", got)
+	}
+	if got := typedEcho(nil, &set, 'a', false); !reflect.DeepEqual(got, []string{"a"}) {
+		t.Errorf("a, cap and beep = %q", got)
+	}
+	if got := spellItems(nil, &set, "Hi", true); !reflect.DeepEqual(got, []string{"(sound: capital beep)", "cap", "Hotel", "India"}) {
+		t.Errorf("Hi spelled with descriptions = %q", got)
 	}
 }

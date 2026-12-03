@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.96.0] - 2026-12-03
+
+### Added
+- `NVDASettings.SayCapForCapitals` and `BeepForCapitals` (NVDA's synthesizer settings, off by default): a capital letter spelled (moving by character, typing echo, review and spelling commands) gets "cap" around it and "(sound: capital beep)" before it
+- `TestE2ECapitals`
+
 ## [0.95.0] - 2026-12-03
 
 ### Added
@@ -1128,6 +1134,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.96.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.95.0...v0.96.0
 [0.95.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.94.0...v0.95.0
 [0.94.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.93.0...v0.94.0
 [0.93.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.92.0...v0.93.0

@@ -192,7 +192,7 @@ func richEditSpeech(a *announcer, kind editKind) bool {
 			items = append(items, formatSpeech(loc, buf, &e.format, f, true)...)
 		}
 		if kind == editMoveChar {
-			items = append(items, charAtCaret(loc, text, off))
+			items = append(items, spellAtCaret(a, text, off)...)
 		} else {
 			items = append(items, wordAtCaret(loc, text, off))
 		}
