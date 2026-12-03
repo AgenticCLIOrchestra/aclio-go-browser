@@ -1382,6 +1382,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled(fmt.Sprintf("NVDA read %d lines with say all, to the end of the page.", n))
 	case k.nvda:
 		return handled("NVDA command not simulated: nothing happened, and the key didn't reach the page.")
+	case passThroughKey(k):
+		if err := passThrough(a, buf); err != nil {
+			return true, nil, err
+		}
+		msg := "NVDA passed this key to the page, after focusing the element at its cursor (as its passThrough command does)."
+		return false, &msg, nil
 	case k.alt && !k.ctrl && !k.shift && !k.meta && (k.base == "ArrowDown" || k.base == "ArrowUp"):
 		// A control at the cursor that takes the key itself (a combo box)
 		// gets it, focused first; otherwise NVDA moves by sentence.
@@ -2032,51 +2038,104 @@ func activate(a *announcer, buf *vbuf) error {
 // on it (event_gainFocus's currentExpandedControl), the list having closed.
 func collapseOrExpand(a *announcer, buf *vbuf) (bool, error) {
 	st := a.nvda
-	s, ok := segAt(buf, st.line, st.offset)
-	if !ok {
-		return false, nil
-	}
-	n := s.node
-	for n >= 0 && !(isFocusable(buf, n) && buf.nodes[n].ax.BackendNodeID != 0) {
-		n = buf.nodes[n].parent
-	}
-	if n < 0 {
-		return false, nil
+	n, obj, fe, err := focusableAtCursor(a, buf)
+	if err != nil || n < 0 || !preset.NVDAExpandableControl(fe) {
+		return false, err
 	}
 	id := buf.nodes[n].ax.BackendNodeID
-	var res struct {
-		Object struct {
-			ObjectID string `json:"objectId"`
-		} `json:"object"`
-	}
-	if err := cdpSend(a.cdp, "DOM.resolveNode", map[string]any{"backendNodeId": id}, &res); err != nil {
+	if err := focusSilently(a, id, obj); err != nil {
 		return false, err
-	}
-	fe, err := focusedOf(a.cdp, res.Object.ObjectID)
-	if err != nil {
-		return false, err
-	}
-	if !preset.NVDAExpandableControl(fe) {
-		return false, nil
-	}
-	if a.last == nil || a.last.NodeID != id {
-		st.pendingFocus = id
-		var out map[string]any
-		if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
-			"objectId":            res.Object.ObjectID,
-			"functionDeclaration": focusJS,
-			"returnByValue":       true,
-		}, &out); err != nil {
-			return false, err
-		}
-		processLocked(a) // the focus event, before the key
-		st.pendingFocus = 0
 	}
 	if fe.Expanded != nil && !*fe.Expanded {
 		switchMode(a, st, action.NVDAModeFocus, true)
 		st.expandedControl = id
 	}
 	return true, nil
+}
+
+// focusableAtCursor is the innermost focusable element at the browse mode
+// cursor (the buffer's focusableNVDAObjectAtStart): its node (-1 for
+// none), CDP object id and what Chromium says of it.
+func focusableAtCursor(a *announcer, buf *vbuf) (int, string, *preset.FocusedElement, error) {
+	st := a.nvda
+	s, ok := segAt(buf, st.line, st.offset)
+	if !ok {
+		return -1, "", nil, nil
+	}
+	n := s.node
+	for n >= 0 && !(isFocusable(buf, n) && buf.nodes[n].ax.BackendNodeID != 0) {
+		n = buf.nodes[n].parent
+	}
+	if n < 0 {
+		return -1, "", nil, nil
+	}
+	var res struct {
+		Object struct {
+			ObjectID string `json:"objectId"`
+		} `json:"object"`
+	}
+	if err := cdpSend(a.cdp, "DOM.resolveNode", map[string]any{"backendNodeId": buf.nodes[n].ax.BackendNodeID}, &res); err != nil {
+		return -1, "", nil, err
+	}
+	fe, err := focusedOf(a.cdp, res.Object.ObjectID)
+	if err != nil || fe == nil {
+		return -1, "", nil, err
+	}
+	return n, res.Object.ObjectID, fe, nil
+}
+
+// focusSilently focuses the element with backendDOMNodeId id (CDP object
+// obj) as NVDA focuses the element at its cursor itself: the focus overlaps
+// the cursor, so nothing is said. Already focused, nothing happens. Its
+// focus event is handled before the key that follows.
+func focusSilently(a *announcer, id int, obj string) error {
+	st := a.nvda
+	if a.last != nil && a.last.NodeID == id {
+		return nil
+	}
+	st.pendingFocus = id
+	defer func() { st.pendingFocus = 0 }()
+	var out map[string]any
+	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            obj,
+		"functionDeclaration": focusJS,
+		"returnByValue":       true,
+	}, &out); err != nil {
+		return err
+	}
+	processLocked(a)
+	return nil
+}
+
+// passThroughKey reports whether k is one of browse mode's passThrough
+// gestures, which NVDA sends to the page after focusing the element at its
+// cursor: Control, Shift, Control+Shift or Alt with Enter, the Applications
+// key (Shift too) and Shift+F10.
+func passThroughKey(k key) bool {
+	if k.nvda || k.meta {
+		return false
+	}
+	switch k.base {
+	case "Enter", "NumpadEnter":
+		return (k.ctrl || k.shift) && !k.alt || k.alt && !k.ctrl && !k.shift
+	case "ContextMenu":
+		return !k.ctrl && !k.alt
+	case "F10":
+		return k.shift && !k.ctrl && !k.alt
+	}
+	return false
+}
+
+// passThrough is browseMode's passThrough script: the focusable element at
+// the cursor (not an application, dialog or embedded object:
+// _shouldSetFocusToObj) is focused, silently, and the key goes on to the
+// page.
+func passThrough(a *announcer, buf *vbuf) error {
+	n, obj, _, err := focusableAtCursor(a, buf)
+	if err != nil || n < 0 || embeddedApp(buf, n) {
+		return err
+	}
+	return focusSilently(a, buf.nodes[n].ax.BackendNodeID, obj)
 }
 
 // focusJS focuses an element, reporting whether it took focus (an element
