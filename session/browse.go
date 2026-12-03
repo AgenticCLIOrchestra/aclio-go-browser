@@ -23,6 +23,12 @@ import (
 // nvdaState is the simulated NVDA's state.
 type nvdaState struct {
 	mode action.NVDAMode // "" means action.NVDAModeFocus
+	// pendingFocus is the element NVDA is focusing itself, at its browse
+	// mode cursor (see collapseOrExpand); expandedControl the one
+	// Alt+ArrowDown expanded, which focus landing on again returns to browse
+	// mode from (browseMode's currentExpandedControl). Both are
+	// backendDOMNodeIds, 0 for none.
+	pendingFocus, expandedControl int
 	// auto is set while in focus mode NVDA entered by itself (focus landed
 	// on a field or widget from browse mode): NVDA goes back to browse mode
 	// when focus moves on to something else, or on Escape. Focus mode set by
@@ -510,6 +516,27 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 		return
 	}
 	mode := modeOf(st)
+	moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
+	// A control Alt+ArrowDown expanded (see collapseOrExpand) taking focus
+	// again: its list closed, so NVDA is back in browse mode and speaks it.
+	// Any focus event forgets it (a change in place isn't one).
+	expanded := st.expandedControl
+	if moved {
+		st.expandedControl = 0
+	}
+	if moved && mode == action.NVDAModeFocus && fe.NodeID != 0 && fe.NodeID == expanded {
+		switchMode(a, st, action.NVDAModeBrowse, false)
+		appendFocus(a, fe)
+		reviewToFocus(st, fe)
+		return
+	}
+	// NVDA focusing the element at its cursor itself: the focus overlaps
+	// the cursor, so it says nothing and stays in browse mode.
+	if moved && mode == action.NVDAModeBrowse && fe.NodeID != 0 && fe.NodeID == st.pendingFocus {
+		st.typedWord = nil
+		reviewToFocus(st, fe)
+		return
+	}
 	pass := preset.NVDAShouldPassThrough(fe)
 	if !nvdaSettingsOf(st).AutoPassThroughOnFocusChange {
 		// Auto pass-through off: focus leaves the mode as it is
@@ -1332,6 +1359,20 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	case k.nvda:
 		return handled("NVDA command not simulated: nothing happened, and the key didn't reach the page.")
 	case k.alt && !k.ctrl && !k.shift && !k.meta && (k.base == "ArrowDown" || k.base == "ArrowUp"):
+		// A control at the cursor that takes the key itself (a combo box)
+		// gets it, focused first; otherwise NVDA moves by sentence.
+		passed, err := collapseOrExpand(a, buf)
+		if err != nil {
+			return true, nil, err
+		}
+		if passed {
+			msg := "NVDA handed the key to the control at its cursor (focused first), which expands or collapses it"
+			if modeOf(st) == action.NVDAModeFocus {
+				msg += "; it switched to focus mode"
+			}
+			msg += "."
+			return false, &msg, nil
+		}
 		moveSentence(a, buf, k.base == "ArrowDown") // see paragraph.go
 	case k.alt || k.meta:
 		return false, nil, nil
@@ -1942,6 +1983,63 @@ func activate(a *announcer, buf *vbuf) error {
 		"objectId":            res.Object.ObjectID,
 		"functionDeclaration": activateJS,
 	}, &out)
+}
+
+// collapseOrExpand is browseMode's collapseOrExpandControl, for
+// Alt+ArrowDown / Alt+ArrowUp in browse mode: the innermost focusable
+// element at the cursor, when it takes the key itself
+// (preset.NVDAExpandableControl), is focused, silently, as NVDA focuses it
+// (_focusLastFocusableObject; the focus overlaps the cursor), and gets the
+// key: it reports true for the key to go to the page. When it was collapsed
+// NVDA switches to focus mode, and back to browse mode when focus next lands
+// on it (event_gainFocus's currentExpandedControl), the list having closed.
+func collapseOrExpand(a *announcer, buf *vbuf) (bool, error) {
+	st := a.nvda
+	s, ok := segAt(buf, st.line, st.offset)
+	if !ok {
+		return false, nil
+	}
+	n := s.node
+	for n >= 0 && !(isFocusable(buf, n) && buf.nodes[n].ax.BackendNodeID != 0) {
+		n = buf.nodes[n].parent
+	}
+	if n < 0 {
+		return false, nil
+	}
+	id := buf.nodes[n].ax.BackendNodeID
+	var res struct {
+		Object struct {
+			ObjectID string `json:"objectId"`
+		} `json:"object"`
+	}
+	if err := cdpSend(a.cdp, "DOM.resolveNode", map[string]any{"backendNodeId": id}, &res); err != nil {
+		return false, err
+	}
+	fe, err := focusedOf(a.cdp, res.Object.ObjectID)
+	if err != nil {
+		return false, err
+	}
+	if !preset.NVDAExpandableControl(fe) {
+		return false, nil
+	}
+	if a.last == nil || a.last.NodeID != id {
+		st.pendingFocus = id
+		var out map[string]any
+		if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+			"objectId":            res.Object.ObjectID,
+			"functionDeclaration": focusJS,
+			"returnByValue":       true,
+		}, &out); err != nil {
+			return false, err
+		}
+		processLocked(a) // the focus event, before the key
+		st.pendingFocus = 0
+	}
+	if fe.Expanded != nil && !*fe.Expanded {
+		switchMode(a, st, action.NVDAModeFocus, true)
+		st.expandedControl = id
+	}
+	return true, nil
 }
 
 // focusJS focuses an element, reporting whether it took focus (an element

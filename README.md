@@ -600,6 +600,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   `singleLineBreak` moves the same in browse mode; `multiLineBreak` moves between runs of lines separated by a blank
   line (an empty table cell's, say), as NVDA's `moveToMultiLineBreakParagraph` does, reading the run as plain text
   ("B Three"), or says "No next paragraph" / "No previous paragraph" when there is none, as on most pages.
+- **Expanding a control** (browseMode's `collapseOrExpandControl`): when the innermost focusable element at the cursor
+  takes Alt+ArrowDown / Alt+ArrowUp itself (a widget NVDA can't operate in browse mode, such as a combo box, or one
+  that is collapsed or expanded, has auto complete or a popup), NVDA focuses it, silently as the focus is at its
+  cursor, and hands it the key instead of moving by sentence. A collapsed one puts NVDA in focus mode, with its sound,
+  and focus landing on it again (its list closed) brings NVDA back to browse mode.
 - **Quick navigation:** H (heading), 1–6 (heading of that level), K (link), F (form field), E (edit field), B (button),
   X (check box), R (radio button), C (combo box), L (list), I (list item), G (graphic), D (landmark), T (table),
   S (separator), Q (block quote); with Shift, backwards. When there is none: "no next heading", "no previous link", ….

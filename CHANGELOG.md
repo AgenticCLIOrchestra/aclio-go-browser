@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.91.0] - 2026-12-03
+
+### Added
+- Alt+ArrowDown / Alt+ArrowUp in browse mode on a control that takes them itself (a combo box, or anything collapsed, expanded, with auto complete or a popup), as NVDA's `collapseOrExpandControl`: NVDA focuses it silently and hands it the key; a collapsed one switches to focus mode, and focus landing on it again switches back to browse mode
+- `preset.NVDAExpandableControl`
+- `TestE2ECollapseOrExpand`
+
 ## [0.90.0] - 2026-12-03
 
 ### Added
@@ -1085,6 +1092,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.91.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.90.0...v0.91.0
 [0.90.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.89.0...v0.90.0
 [0.89.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.88.0...v0.89.0
 [0.88.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.87.0...v0.88.0
