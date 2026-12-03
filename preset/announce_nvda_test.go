@@ -193,6 +193,29 @@ func TestAnnounceNVDASort(t *testing.T) {
 	}
 }
 
+// Tracked (the session's oldTreeLevel), the level is compared with the
+// last one said first, not the element before; NVDATreeLevelAfter keeps it.
+func TestAnnounceNVDATrackedTreeLevel(t *testing.T) {
+	item := func(level int, name string, last *int) *FocusedElement {
+		return &FocusedElement{Role: ptr("treeitem"), Name: ptr(name), NodeID: level*10 + len(name), AXState: AXState{Level: ptr(level)},
+			TrackTreeLevel: true, LastTreeLevel: last}
+	}
+	button := &FocusedElement{Role: ptr("button"), Name: ptr("Go"), NodeID: 99}
+	// After a button (no level), a level 1 item when level 1 was last said: last.
+	if got, want := AnnounceNVDA(nil, nil, item(1, "lib", ptr(1)), button), []string{"lib", "level 1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("same as last said = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, nil, item(2, "a.go", ptr(1)), button), []string{"level 2", "a.go"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("changed = %q, want %q", got, want)
+	}
+	if got := NVDATreeLevelAfter(nil, item(2, "a.go", ptr(1)), ptr(1)); got == nil || *got != 2 {
+		t.Errorf("after a level 2 item: %v", got)
+	}
+	if got := NVDATreeLevelAfter(nil, button, ptr(3)); got == nil || *got != 3 {
+		t.Errorf("after a button: %v, want 3 kept", got)
+	}
+}
+
 // A tree or list item's level is said first when it changed, else last
 // (getPropertiesSpeech's oldTreeLevel); position info off, not at all.
 func TestAnnounceNVDATreeLevel(t *testing.T) {

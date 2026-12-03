@@ -283,7 +283,12 @@ func controlElement(loc *nvdalocale.Locale, d *elementsList) *preset.FocusedElem
 // what changed in it) since the control it spoke last.
 func sayControl(a *announcer, d *elementsList) {
 	cur := controlElement(localeOf(a), d)
+	// NVDA's last tree level (oldTreeLevel) is kept across all its speech.
+	cur.TrackTreeLevel, cur.LastTreeLevel = true, a.nvda.treeLevel
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), cur, d.last)...)
+	if d.last == nil || d.last.NodeID != cur.NodeID {
+		a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), cur, a.nvda.treeLevel)
+	}
 	d.last = cur
 }
 
