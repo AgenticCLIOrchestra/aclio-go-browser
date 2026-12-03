@@ -87,6 +87,9 @@ type nvdaState struct {
 	// (speech's _speechState): a cell says its row and column only when
 	// they changed.
 	cell preset.NVDATableCellState
+	// marks are the text markers where NVDA's speech in the document last
+	// ended (its formatFieldAttributesCache; see textmarks.go).
+	marks textMarks
 	// letterNavOff is set while single letter navigation is off
 	// (NVDA+Shift+Space; singleLetterNavEnabled): in browse mode, character
 	// keys reach the page. Each new document starts with it on.
@@ -225,7 +228,7 @@ func passThroughDone(st *nvdaState) {
 
 func resetCursor(st *nvdaState) {
 	st.line, st.offset, st.anchor, st.url, st.stack = 0, 0, 0, "", nil
-	st.sel = nil
+	st.sel, st.marks = nil, textMarks{}
 }
 
 // NVDAMode is b's simulated NVDA mode: action.NVDAModeFocus until an
@@ -797,6 +800,14 @@ func segStack(buf *vbuf, s vbufSeg) []int {
 // containers from, and the containers it ends up in; cs is the table cell
 // NVDA spoke last (see transition).
 func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, reason preset.BrowseReason, cs *preset.NVDATableCellState) ([]string, []int) {
+	return speakSegsMarks(loc, buf, segs, from, reason, cs, nil)
+}
+
+// speakSegsMarks is speakSegs with the text markers where NVDA's speech
+// last ended (*fm, moved on to where this ends; see textmarks.go): a run of
+// text whose markers differ says so first ("spelling error", "marked").
+// With fm nil, markers aren't read.
+func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, reason preset.BrowseReason, cs *preset.NVDATableCellState, fm *textMarks) ([]string, []int) {
 	stack := from
 	var out []string
 	// Text that is all whitespace (an empty table cell's space) is
@@ -819,6 +830,17 @@ func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, re
 			out = append(out, preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[s.node].field, reason)...)
 		case buf.nodes[s.node].internal == "ListMarker":
 			out = append(out, symbolName(loc, s.text))
+		case s.text != "" && fm != nil:
+			// Each run of text under other markers is a format field of its
+			// own, so its text is a speech item of its own.
+			texts, marks := markPieces(buf, s)
+			for i, t := range texts {
+				out = append(out, marksSpeech(loc, buf.settings, *fm, marks[i], false)...)
+				*fm = marks[i]
+				if t = strings.TrimSpace(t); t != "" {
+					out = append(out, t)
+				}
+			}
 		case s.text != "":
 			out = append(out, s.text)
 		}
@@ -848,7 +870,7 @@ func sayAll(a *announcer, buf *vbuf) int {
 // say all do.
 func speakLine(a *announcer, buf *vbuf, l int) {
 	st := a.nvda
-	items, stack := speakSegs(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell)
+	items, stack := speakSegsMarks(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell, &st.marks)
 	sayNVDA(a, items...)
 	st.stack = backendIDs(buf, stack)
 	setCursor(st, buf, l, 0)
@@ -872,7 +894,7 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 		}
 		items = transition(localeOf(a), buf, from, to, preset.BrowseQuickNav, &st.cell)
 		var rest []string
-		rest, to = speakSegs(localeOf(a), buf, segsIn(buf, l, n), to, preset.BrowseQuickNav, &st.cell)
+		rest, to = speakSegsMarks(localeOf(a), buf, segsIn(buf, l, n), to, preset.BrowseQuickNav, &st.cell, &st.marks)
 		items = append(items, rest...)
 	}
 	sayNVDA(a, items...)
@@ -1280,7 +1302,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	case k.nvda && !k.ctrl && !k.alt && !k.shift && k.base == "F5":
 		sayNVDA(a, tr(a, "Refreshed"))
 		// The same document: only the cursor starts over.
-		st.line, st.offset, st.anchor, st.stack, st.sel = 0, 0, 0, nil, nil
+		st.line, st.offset, st.anchor, st.stack, st.sel, st.marks = 0, 0, 0, nil, nil, textMarks{}
 		if len(buf.lines) > 0 {
 			speakLine(a, buf, 0)
 		}
@@ -1641,6 +1663,10 @@ func detailTransition(a *announcer, buf *vbuf, fromLine, fromOffset int) []strin
 	if s, ok := segAt(buf, st.line, st.offset); ok {
 		st.stack = backendIDs(buf, segStack(buf, s))
 	}
+	// Then the text markers there, leaving an error said too (extraDetail).
+	m := segMarksAt(buf, st.line, st.offset)
+	out = append(out, marksSpeech(loc, buf.settings, st.marks, m, true)...)
+	st.marks = m
 	return out
 }
 
