@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.90.0] - 2026-12-03
+
+### Added
+- `TestE2ESuggestions`: a field's suggestions opening and closing are spoken as the combo box's "expanded" / "collapsed" after the character, with no suggestion sounds (NVDA plays them only for UI Automation's controllerFor event, never over IA2)
+
+### Fixed
+- Backspace and Control+Backspace speak what they deleted before the page's events from meanwhile (a combo box collapsing, a live region), as NVDA's backspace script speaks it before its queued events run
+
 ## [0.89.0] - 2026-12-03
 
 ### Fixed
@@ -1077,6 +1085,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.90.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.89.0...v0.90.0
 [0.89.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.88.0...v0.89.0
 [0.88.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.87.0...v0.88.0
 [0.87.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.86.0...v0.87.0
