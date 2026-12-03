@@ -9,8 +9,9 @@ import (
 )
 
 // NVDA+Control+Space moves focus out of an application or dialog to the
-// page's document, which NVDA speaks as focus coming back; anywhere else
-// it does nothing. It isn't NVDA+Space: the mode stays.
+// page's document, which NVDA speaks as focus coming back, in the page's
+// browse mode (an application's focus mode was only its own); anywhere
+// else it does nothing. It isn't NVDA+Space.
 func TestE2EExitEmbedded(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/app")
@@ -26,7 +27,6 @@ func TestE2EExitEmbedded(t *testing.T) {
 			t.Fatal(err)
 		}
 		browseStep(t, b)
-		mode := NVDAMode(b)
 		nvda, _, _ := browseStep(t, b, press("NVDA+Control+Space"))
 		if len(nvda) < 2 || !reflect.DeepEqual(nvda[:2], []string{"App", "document"}) {
 			t.Errorf("%s: NVDA %q, want the document", sel, nvda)
@@ -34,8 +34,8 @@ func TestE2EExitEmbedded(t *testing.T) {
 		if active, err := b.active.Evaluate(`() => document.activeElement === document.body`); err != nil || active != true {
 			t.Errorf("%s: focus still on an element (%v, %v)", sel, active, err)
 		}
-		if got := NVDAMode(b); got != mode {
-			t.Errorf("%s: mode %q, want %q unchanged", sel, got, mode)
+		if got := NVDAMode(b); got != action.NVDAModeBrowse {
+			t.Errorf("%s: mode %q, want the page's browse mode", sel, got)
 		}
 	}
 }

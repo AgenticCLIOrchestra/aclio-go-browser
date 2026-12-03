@@ -104,6 +104,18 @@ type nvdaState struct {
 	// sayAllMark is where the last say all started, while a key in the
 	// same batch could still cut it off (see interrupt.go).
 	sayAllMark *sayAllMark
+	// docRoot is the backend id of the root of the browse mode document the
+	// cursor is in (the page's, or a dialog's: see docRoot), docCursors the
+	// cursors of the page's other documents, and appBrowse set when NVDA+Space
+	// gave the application focus is in a document of its own (see appFocus).
+	docRoot    int
+	docCursors map[int]cursorState
+	appBrowse  bool
+	// inApp is set while focus is in an application (see appFocus), and
+	// appModeBefore / appAutoBefore are the mode NVDA was in before.
+	inApp         bool
+	appModeBefore action.NVDAMode
+	appAutoBefore bool
 	// mouseX and mouseY are where the pointer is (in the page's CSS
 	// pixels), mouseChunk the chunk of text NVDA last spoke under it, and
 	// leftLocked / rightLocked whether NVDA holds a button down (see
@@ -457,6 +469,17 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 		a.last = fe
 		return
 	}
+	// Focus in an application: no browse mode document, NVDA passes keys
+	// (see appFocus); its focus is spoken as any object's.
+	if appFocus(st, fe) {
+		if a.last != nil && fe.NodeID != 0 && fe.NodeID == a.last.NodeID {
+			sayFocusNVDA(a, fe)
+		} else {
+			appendFocus(a, fe)
+		}
+		reviewToFocus(st, fe)
+		return
+	}
 	mode := modeOf(st)
 	pass := preset.NVDAShouldPassThrough(fe)
 	if !nvdaSettingsOf(st).AutoPassThroughOnFocusChange {
@@ -500,6 +523,7 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 // browseFocus reads fe as NVDA does in browse mode, moving the reading
 // cursor to it. It reports false when fe isn't in the virtual buffer.
 func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
+	prev := a.nvda.docRoot
 	buf, err := vbufFor(a)
 	if err != nil {
 		return false
@@ -510,6 +534,13 @@ func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 	}
 	if _, ok := buf.lineOf[n]; !ok {
 		return false
+	}
+	// Into a dialog's own document: the dialog first, as focus entering it
+	// (its name and role; an alert dialog's text too).
+	if a.nvda.docRoot != prev && buf.root >= 0 && embeddedApp(buf, buf.root) {
+		if _, d := innermostApp(fe); d.Role != "" {
+			sayNVDA(a, d.Name, tr(a, "dialog"), d.Description)
+		}
 	}
 	speakNode(a, buf, n)
 	return true
@@ -539,16 +570,35 @@ func vbufFor(a *announcer) (*vbuf, error) {
 	if a.cdp == nil {
 		return nil, fmt.Errorf("session: no page to read")
 	}
-	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	st := a.nvda
+	buf, err := buildVbufAt(a.cdp, settingsOf(a), st.appBrowse)
 	if err != nil {
 		return nil, err
 	}
-	st := a.nvda
+	doc := 0
+	if buf.root >= 0 {
+		doc = buf.nodes[buf.root].ax.BackendNodeID
+	}
 	if url := a.page.URL(); url != st.url {
 		rememberCaret(st)
 		resetCursor(st)
 		st.url = url
 		st.letterNavOff = false // another document: single letter navigation is on again
+		st.docRoot, st.docCursors = doc, nil
+	} else if doc != st.docRoot {
+		// Another browse mode document in the page (a dialog focus moved
+		// into, or out of): each keeps its own cursor, as NVDA's tree
+		// interceptors do.
+		if st.docCursors == nil {
+			st.docCursors = map[int]cursorState{}
+		}
+		st.docCursors[st.docRoot] = saveCursor(st)
+		c, ok := st.docCursors[doc]
+		if !ok {
+			c = cursorState{url: st.url}
+		}
+		loadCursor(st, c)
+		st.docRoot = doc
 	}
 	if st.anchor != 0 {
 		if n, ok := buf.byBackend[st.anchor]; ok {
@@ -758,7 +808,7 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 	to := buf.stackOf(n)
 	var items []string
 	switch cat := buf.nodes[n].cat; {
-	case cat == preset.BrowseSingleLine || (cat == preset.BrowseMarker && len(buf.nodes[n].children) == 0):
+	case cat == preset.BrowseSingleLine || (cat == preset.BrowseMarker && (len(buf.nodes[n].children) == 0 || embeddedApp(buf, n))):
 		items = append(transition(localeOf(a), buf, from, to, preset.BrowseQuickNav, &st.cell), preset.NVDABrowseEnter(localeOf(a), buf.settings, buf.nodes[n].field, preset.BrowseQuickNav)...)
 	default:
 		if cat == preset.BrowseContainer || cat == preset.BrowseMarker || cat == preset.BrowseCell {
@@ -1110,6 +1160,14 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return true, nil, err
 		}
 		return handled(msg)
+	case k.nvda && !k.shift && !k.ctrl && k.base == "Space" && st.inApp && !st.appBrowse:
+		// In an application, NVDA+Space makes it a browse mode document of
+		// its own (toggleVirtualBufferPassThrough forcing a tree
+		// interceptor), in browse mode.
+		st.appBrowse = true
+		switchMode(a, st, action.NVDAModeBrowse, false)
+		cursorToFocus(a)
+		return handled("NVDA made the application a browse mode document of its own, in browse mode: NVDA keeps the reading keys there.")
 	case k.nvda && !k.shift && !k.ctrl && k.base == "Space":
 		if mode == action.NVDAModeBrowse {
 			switchMode(a, st, action.NVDAModeFocus, false)

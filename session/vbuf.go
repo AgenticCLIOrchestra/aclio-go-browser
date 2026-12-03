@@ -27,6 +27,9 @@ type vbuf struct {
 	// settings are NVDA's settings the buffer was built under (nil: its
 	// defaults): which fields it announces.
 	settings *preset.NVDASettings
+	// root is the node the buffer's document starts at (docRoot): the
+	// page's root, or a dialog (or application) focus is in.
+	root int
 }
 
 type vbufNode struct {
@@ -74,6 +77,12 @@ func lineText(l vbufLine) string {
 // buildVbuf builds the virtual buffer of the page s is attached to, under
 // NVDA's settings set (nil: its defaults).
 func buildVbuf(s playwright.CDPSession, set *preset.NVDASettings) (*vbuf, error) {
+	return buildVbufAt(s, set, false)
+}
+
+// buildVbufAt is buildVbuf for the browse mode document focus is in
+// (docRoot; forceApp: an application NVDA+Space made one for).
+func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool) (*vbuf, error) {
 	var tree struct {
 		Nodes []cdpAXNode `json:"nodes"`
 	}
@@ -97,7 +106,7 @@ func buildVbuf(s playwright.CDPSession, set *preset.NVDASettings) (*vbuf, error)
 	if err != nil {
 		return nil, err
 	}
-	return vbufFromNodes(nodes, dom, set), nil
+	return vbufFromNodesAt(nodes, dom, set, forceApp), nil
 }
 
 // pageDOM is what the buffer takes from the page besides its accessibility
@@ -319,10 +328,70 @@ func asDataTable(n cdpAXNode) cdpAXNode {
 	return n
 }
 
+// embeddedApp reports whether node i is outside the browse mode document
+// it is in, as NVDA's Chrome buffer has it (gecko_ia2's isEmbeddedApp,
+// browseMode's APPLICATION_ROLES): an application, a dialog or an alert
+// dialog, or an embedded object (<embed>, <object>). The buffer shows it as
+// a marker, without its contents.
+func embeddedApp(b *vbuf, i int) bool {
+	n := b.nodes[i].ax
+	if n.Ignored || n.Role == nil {
+		return false
+	}
+	if n.Role.Type == "internalRole" {
+		return n.Role.Value == "EmbeddedObject" || n.Role.Value == "PluginObject"
+	}
+	return slices.Contains(embeddedAppRoles, n.Role.Value)
+}
+
+// docRoot is the root of the browse mode document focus is in: a dialog
+// around the focused node (the innermost; NVDA gives a web dialog a buffer
+// of its own), an application around it when NVDA+Space made one for it
+// (forceApp), else the page's root. An application gives no document of
+// its own otherwise (see appFocus).
+func docRoot(b *vbuf, forceApp bool) int {
+	page := -1
+	for i := range b.nodes {
+		if b.nodes[i].parent == -1 {
+			page = i
+			break
+		}
+	}
+	focused := -1
+	for i, n := range b.nodes {
+		for _, p := range n.ax.Properties {
+			if p.Name == "focused" && p.Value.Value == true {
+				focused = i
+			}
+		}
+	}
+	for p := focused; p >= 0 && p != page; p = b.nodes[p].parent {
+		if !embeddedApp(b, p) {
+			continue
+		}
+		switch b.nodes[p].ax.Role.Value {
+		case "dialog", "alertdialog":
+			return p
+		case "application":
+			if forceApp {
+				return p
+			}
+		}
+		return page
+	}
+	return page
+}
+
 // vbufFromNodes builds the buffer from accessibility nodes (the root first,
 // as Chromium sends them) and what it takes from the page's DOM, under
-// NVDA's settings set (nil: its defaults).
+// NVDA's settings set (nil: its defaults), for the page's document.
 func vbufFromNodes(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings) *vbuf {
+	return vbufFromNodesAt(nodes, dom, set, false)
+}
+
+// vbufFromNodesAt is vbufFromNodes for the browse mode document focus is
+// in (docRoot; forceApp: an application NVDA+Space made one for).
+func vbufFromNodesAt(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, forceApp bool) *vbuf {
 	b := &vbuf{byBackend: map[int]int{}, lineOf: map[int]int{}, orderOf: map[int]int{}, dom: dom, settings: set}
 	index := make(map[string]int, len(nodes))
 	includeLayout := set != nil && set.IncludeLayoutTables
@@ -354,18 +423,14 @@ func vbufFromNodes(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings) *vb
 		b.nodes[i].field = browseField(b, i)
 	}
 	assignTableCells(b)
-	// A dialog or application inside another field is a marker; categories
-	// are worked out once fields know whether they are nested.
+	root := docRoot(b, forceApp)
+	b.root = root
+	// A dialog or application inside the document (or inside another
+	// field) is a marker; categories are worked out once fields know
+	// whether they are nested.
 	for i := range b.nodes {
-		b.nodes[i].field.Nested = b.hasFieldAncestor(i)
+		b.nodes[i].field.Nested = b.hasFieldAncestor(i) || (i != root && embeddedApp(b, i))
 		b.nodes[i].cat = preset.NVDABrowseCategory(set, b.nodes[i].field)
-	}
-	root := -1
-	for i := range b.nodes {
-		if b.nodes[i].parent == -1 {
-			root = i
-			break
-		}
 	}
 	if root >= 0 {
 		w := &vbufWalker{b: b}
@@ -459,6 +524,9 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	// A table's rows and columns, and its cells' places, are worked out for
 	// the whole table (assignTableCells).
 	f.Content = strings.TrimSpace(b.textOf(i))
+	if slices.Contains(embeddedAppRoles, f.Role) {
+		f.Content = f.Name // an embedded app's contents aren't its text; its name is (see embeddedApp)
+	}
 	// A link with no name and no text, and an unlabelled graphic NVDA
 	// counts as interactive (in a link, or focusable), are named from a
 	// URL (gecko_ia2's getNameForURL): the link's, else the graphic's src.
@@ -748,6 +816,19 @@ func (w *vbufWalker) visit(i int) {
 	block := w.isBlock(i)
 	if block || newLineAt(w, i) {
 		w.flush()
+	}
+	// An embedded application, dialog or object is a marker, its name its
+	// text, its contents not in this document (gecko_ia2 doesn't render an
+	// embedded app's children).
+	if i != b.root && embeddedApp(b, i) {
+		name := ""
+		if n.ax.Name != nil {
+			name = strings.TrimSpace(n.ax.Name.Value)
+		}
+		w.add(vbufSeg{node: i, text: name, field: true})
+		w.markVisited(i)
+		w.flush()
+		return
 	}
 	added := w.added
 	defer func() {

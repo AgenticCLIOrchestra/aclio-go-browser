@@ -154,6 +154,8 @@ func nameIsContentNVDA(kind string, f BrowseField) bool {
 	switch kind {
 	case "LINK", "BUTTON", "TOGGLEBUTTON", "MENUBUTTON", "MENUITEM", "GRAPHIC", "HEADING", "TAB":
 		return true
+	case "APPLICATION", "DIALOG": // an embedded app (gecko_ia2's isEmbeddedApp), its contents not rendered
+		return f.Nested
 	case "CHECKBOX", "RADIOBUTTON":
 		return !f.LabelVisible
 	}
@@ -307,7 +309,13 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		return appendNonEmpty(out, f.Description, level, summary)
 	case BrowseMarker:
 		out := appendNonEmpty(nil, f.Name, role)
-		return append(out, states...)
+		out = append(out, states...)
+		// An embedded application or dialog shows its name as its text,
+		// after its role by line ("application", "Editor").
+		if (r.kind == "APPLICATION" || r.kind == "DIALOG") && reason != BrowseQuickNav && f.Name != f.Content {
+			out = appendNonEmpty(out, f.Content)
+		}
+		return out
 	case BrowseCell:
 		// As the first cell spoken in its table; NVDABrowseCell, given the
 		// cell spoken before, leaves out what didn't change.
