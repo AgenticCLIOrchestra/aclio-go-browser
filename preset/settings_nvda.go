@@ -61,6 +61,10 @@ type NVDASettings struct {
 	ReportFigures   bool // figures
 	ReportFrames    bool // frames (iframes)
 	ReportHighlight bool // highlighted (marked) text
+	// ReportSpellingErrors: "spelling error" / "grammar error" as reading
+	// enters text with that marker (reportSpellingErrors2's speech, on by
+	// default).
+	ReportSpellingErrors bool
 	// ReportClickable: "clickable" as the cursor enters an element with
 	// Chromium's click action (a mouse listener on an element that is
 	// otherwise layout, a div with onclick), outermost only
@@ -173,6 +177,7 @@ func NVDADefaults() NVDASettings {
 		ReportFigures:                true,
 		ReportFrames:                 true,
 		ReportHighlight:              true,
+		ReportSpellingErrors:         true,
 		ReportClickable:              true,
 		ParagraphStyle:               NVDAParagraphApplication,
 		UseScreenLayout:              true,

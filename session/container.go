@@ -72,7 +72,7 @@ func containerKey(a *announcer, buf *vbuf, start bool) {
 			sayNVDA(a, tr(a, "Bottom"))
 		}
 	}
-	items, stack := speakSegs(localeOf(a), buf, buf.lines[to.line].segs, nodesOf(buf, st.stack), preset.BrowseQuickNav, &st.cell)
+	items, stack := speakSegsMarks(localeOf(a), buf, buf.lines[to.line].segs, nodesOf(buf, st.stack), preset.BrowseQuickNav, &st.cell, &st.marks)
 	sayNVDA(a, items...)
 	st.stack = backendIDs(buf, stack)
 	setCursor(st, buf, to.line, to.offset)

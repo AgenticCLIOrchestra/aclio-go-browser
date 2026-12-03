@@ -81,7 +81,7 @@ func pageLoad(a *announcer, js string) {
 	if err != nil {
 		return
 	}
-	st.stack, st.sel = nil, nil // a new document: no containers read yet, nothing selected
+	st.stack, st.sel, st.marks = nil, nil, textMarks{} // a new document: no containers read yet, nothing selected
 	if pos, ok := st.caretAt[st.url]; ok && moved && a.last == nil && len(buf.lines) > 0 {
 		setCursor(st, buf, max(0, min(pos[0], len(buf.lines)-1)), pos[1])
 	}

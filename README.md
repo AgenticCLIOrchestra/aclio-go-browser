@@ -358,7 +358,8 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
   - **Text markers:** Chromium gives NVDA a spelling error, a grammar error or a highlight from the text's markers. Here
     they come from the page's CSS Custom Highlight API ranges: type `spelling-error`, `grammar-error`, or any other
     ("marked"). Both errors at once is Chromium's `spelling,grammar`, which NVDA reads as neither. The browser's own
-    spell checker's underlines aren't visible to the page, so they aren't reported.
+    spell checker's underlines aren't visible to the page, so they aren't reported. Reading reports them too (see
+    browse mode's text markers).
   - **Background:** blends ancestors' backgrounds down to the white canvas.
   - **`<mark>`:** not a formatting attribute to NVDA but highlighted content (see browse mode).
 - **NVDA+D** (`reportDetailsSummary`) reads the summary of an `aria-details` target of the element at the cursor, else
@@ -512,7 +513,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   regions), figures, frames or highlights turned off, NVDA reads those fields in browse mode as plain text, with no role,
   states or "out of …" (`ControlField.getPresentationCategory`'s layout). Articles are off by default, so an article
   isn't announced unless `ReportArticles` is on. Landmarks off also leaves out the landmarks focus moves into, and tables
-  off an unnamed table. `ReportClickable` off leaves out "clickable". A table Chromium guesses is only for layout (its
+  off an unnamed table. `ReportClickable` off leaves out "clickable", `ReportSpellingErrors` off "spelling error" and
+  "grammar error" (highlights off, "marked" too). A table Chromium guesses is only for layout (its
   `LayoutTable` role: no headers, one row, …) is layout too, as in NVDA by default: its cells read as plain lines, T
   skips it and table navigation says "Not in a table cell". `IncludeLayoutTables` (NVDA's `includeLayoutTables`, off)
   reads it as a table.
@@ -570,6 +572,12 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   activation and the report commands all reach into them. Highlighted text (`<mark>`, Chrome's IA2_ROLE_MARK, NVDA's
   marked content, with `reportHighlight` on by default) is a container read within its line: "Read the highlighted
   noted out of highlighted text".
+- **Text markers** (speech's `getFormatFieldSpeech`, with `reportSpellingErrors2` and `reportHighlight` on by default):
+  text under the page's CSS highlights (see NVDA+F) is read as NVDA reads Chromium's markers, compared with where its
+  speech last ended (its format field cache, kept with the document): entering a spelling or grammar error it says
+  "spelling error" / "grammar error" before the text ("I saw spelling error teh cat"), and leaving one "out of spelling
+  error" only moving by character or word; entering another highlight "marked", leaving it "not marked", the next line
+  included. Moving by paragraph reads no spelling or grammar errors, as NVDA leaves them out there; highlights still.
 - **Clickable** (speech's `reportClickable`, on by default): entering an element Chromium gives the "click" action
   says "clickable" before its text ("clickable", "Open settings" for a `<div onclick>`). Chromium gives it to an
   element that responds to mouse clicks itself (a click, mousedown or mouseup listener, contenteditable; DOMSnapshot's

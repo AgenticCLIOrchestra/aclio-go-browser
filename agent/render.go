@@ -215,6 +215,7 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool { return s.ReportFrames }, "frames in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportHighlight }, "highlighted text in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportClickable }, `"clickable" in browse mode`},
+	{func(s preset.NVDASettings) bool { return s.ReportSpellingErrors }, "spelling and grammar errors as text is read"},
 }
 
 // nvdaSettingsDiffGuide tells the agent how p's NVDA settings differ from

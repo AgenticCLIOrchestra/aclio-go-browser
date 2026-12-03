@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.92.0] - 2026-12-03
+
+### Added
+- Text markers while reading in browse mode, as NVDA's `getFormatFieldSpeech` reads Chromium's: "spelling error" / "grammar error" entering text under the page's spelling-error / grammar-error highlights, "out of spelling error" leaving one by character or word, "marked" / "not marked" for other highlights, compared with where speech last ended; moving by paragraph leaves spelling and grammar errors out
+- `NVDASettings.ReportSpellingErrors` (NVDA's `reportSpellingErrors2` speech, on by default)
+- `TestE2ETextMarks`
+
 ## [0.91.0] - 2026-12-03
 
 ### Added
@@ -1092,6 +1099,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.92.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.91.0...v0.92.0
 [0.91.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.90.0...v0.91.0
 [0.90.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.89.0...v0.90.0
 [0.89.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.88.0...v0.89.0

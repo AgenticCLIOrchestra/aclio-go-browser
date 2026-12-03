@@ -52,7 +52,7 @@ func moveParagraph(a *announcer, buf *vbuf, forward bool) {
 	case !forward && p > 0:
 		p = paraFirst(buf, p-1)
 	}
-	sayRange(a, buf, p, 0, paraLast(buf, p), -1)
+	sayRange(a, buf, p, 0, paraLast(buf, p), -1, false)
 }
 
 // paragraphSearchLines is how many lines NVDA searches for a paragraph
@@ -184,15 +184,31 @@ func moveSentence(a *announcer, buf *vbuf, forward bool) {
 	if o1 == 0 && l1 > l0 {
 		l1, o1 = l1-1, -1 // the sentence ends with line l1-1
 	}
-	sayRange(a, buf, l0, o0, l1, o1)
+	sayRange(a, buf, l0, o0, l1, o1, true)
 }
 
 // sayRange reads from offset o0 of line l0 to offset o1 of line l1 (-1:
 // its end), announcing the containers entered on the way, and moves the
 // cursor to its start. A field read as one piece (a link) is read whole
-// when any of it is in the range.
-func sayRange(a *announcer, buf *vbuf, l0, o0, l1, o1 int) {
+// when any of it is in the range. With errors false (a paragraph, which
+// NVDA reads without spelling errors: speakTextInfo's reportSpellingErrors2
+// at 0 for the caret moving by paragraph), spelling and grammar errors
+// aren't read, nor kept as where speech ended.
+func sayRange(a *announcer, buf *vbuf, l0, o0, l1, o1 int, errors bool) {
 	st := a.nvda
+	if !errors {
+		saved := buf.settings
+		set := preset.NVDADefaults()
+		if saved != nil {
+			set = *saved
+		}
+		set.ReportSpellingErrors = false
+		buf.settings = &set
+		defer func() {
+			buf.settings = saved
+			st.marks.spelling, st.marks.grammar = false, false
+		}()
+	}
 	var segs []vbufSeg
 	for l := l0; l <= l1; l++ {
 		from, to := 0, -1
@@ -204,7 +220,7 @@ func sayRange(a *announcer, buf *vbuf, l0, o0, l1, o1 int) {
 		}
 		segs = append(segs, lineSegs(buf, l, from, to)...)
 	}
-	items, stack := speakSegs(localeOf(a), buf, segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell)
+	items, stack := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell, &st.marks)
 	sayNVDA(a, items...)
 	st.stack = backendIDs(buf, stack)
 	setCursor(st, buf, l0, o0)
@@ -226,6 +242,7 @@ func lineSegs(buf *vbuf, l, from, to int) []vbufSeg {
 			}
 			if cutFrom > 0 || cutTo < n { // a whole one stays as it is (an empty cell's space)
 				s.text = strings.TrimRight(string([]rune(s.text)[cutFrom:cutTo]), " ")
+				s.at += cutFrom
 				in = s.text != ""
 			}
 		}

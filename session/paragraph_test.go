@@ -44,11 +44,12 @@ func TestSentenceAtAndParaPos(t *testing.T) {
 	}
 }
 
-// lineSegs cuts text at both ends of the range and keeps a field whole.
+// lineSegs cuts text at both ends of the range and keeps a field whole; a
+// cut text starts that much further into its node's text.
 func TestLineSegs(t *testing.T) {
 	buf := &vbuf{lines: []vbufLine{{segs: []vbufSeg{{text: "It was late. The"}, {text: "station", field: true}, {text: "was empty."}}}}}
 	got := lineSegs(buf, 0, 13, 35)
-	want := []vbufSeg{{text: "The"}, {text: "station", field: true}, {text: "was empty."}}
+	want := []vbufSeg{{text: "The", at: 13}, {text: "station", field: true}, {text: "was empty."}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("lineSegs(13, 35) = %+v", got)
 	}

@@ -40,14 +40,19 @@ type vbufNode struct {
 	field    preset.BrowseField
 	cat      preset.BrowseCategory
 	internal string // Chromium's internal role (StaticText, LineBreak, ListMarker, …), if any
+	// marks are a StaticText's text marker runs over its (trimmed) text.
+	marks []markRun
 }
 
 // vbufSeg is one piece of a line: a run of text, or a single-line field
-// (link, button, form field, …) or marker read as one.
+// (link, button, form field, …) or marker read as one. at is where a run
+// of text starts in its node's text, in runes (a long text wrapped over
+// lines goes on from there).
 type vbufSeg struct {
 	node  int
 	text  string
 	field bool
+	at    int
 }
 
 type vbufLine struct {
@@ -106,6 +111,7 @@ func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp boo
 	if err != nil {
 		return nil, err
 	}
+	dom.marks = textMarksOf(s)
 	return vbufFromNodesAt(nodes, dom, set, forceApp), nil
 }
 
@@ -141,6 +147,9 @@ type pageDOM struct {
 	// tree CDP gives leaves out for some roles (a list box), though
 	// Chromium gives NVDA the read-only state.
 	readonly map[int]bool
+	// marks are the text nodes with text markers over them (see
+	// textmarks.go), by backendDOMNodeId.
+	marks map[int]markedText
 }
 
 // embeddedTags are the tags of embedded objects to NVDA's Chrome buffer
@@ -409,6 +418,9 @@ func vbufFromNodesAt(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, f
 		vn := vbufNode{ax: n, parent: -1, display: dom.display[n.BackendNodeID]}
 		if n.Role != nil && n.Role.Type == "internalRole" {
 			vn.internal = n.Role.Value
+		}
+		if mt, ok := dom.marks[n.BackendNodeID]; ok && vn.internal == "StaticText" && n.Name != nil {
+			vn.marks = alignMarks(mt, strings.TrimSpace(n.Name.Value))
 		}
 		b.nodes = append(b.nodes, vn)
 		if n.BackendNodeID != 0 {
@@ -814,20 +826,37 @@ func (w *vbufWalker) add(s vbufSeg) {
 	words := strings.Fields(s.text)
 	var run []string
 	runLen := 0
+	// at is where each wrapped run starts in the node's text: its first
+	// word, found from where the last run ended.
+	text, pos, runAt := []rune(s.text), 0, s.at
+	wordAt := func(word string) int {
+		wr := []rune(word)
+		for i := pos; i+len(wr) <= len(text); i++ {
+			if string(text[i:i+len(wr)]) == word {
+				pos = i + len(wr)
+				return s.at + i
+			}
+		}
+		return s.at + pos
+	}
 	for _, word := range words {
 		l := utf8.RuneCountInString(word)
 		if w.n+runLen+l > vbufMaxLineLength && (runLen > 0 || w.n > 0) {
 			if runLen > 0 {
-				w.cur.segs = append(w.cur.segs, vbufSeg{node: s.node, text: strings.Join(run, " ")})
+				w.cur.segs = append(w.cur.segs, vbufSeg{node: s.node, text: strings.Join(run, " "), at: runAt})
 			}
 			w.wrap()
 			run, runLen = nil, 0
+		}
+		at := wordAt(word)
+		if len(run) == 0 {
+			runAt = at
 		}
 		run = append(run, word)
 		runLen += l + 1
 	}
 	if len(run) > 0 {
-		w.cur.segs = append(w.cur.segs, vbufSeg{node: s.node, text: strings.Join(run, " ")})
+		w.cur.segs = append(w.cur.segs, vbufSeg{node: s.node, text: strings.Join(run, " "), at: runAt})
 		w.n += runLen
 	}
 }
