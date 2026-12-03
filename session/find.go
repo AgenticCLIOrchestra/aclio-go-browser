@@ -205,7 +205,7 @@ func findFieldKey(a *announcer, d *findDialog, k key) string {
 		} else {
 			r := d.text[len(d.text)-1]
 			d.text = d.text[:len(d.text)-1]
-			sayNVDA(a, charName(localeOf(a), []rune{r}, 0))
+			sayNVDA(a, spellChar(a, []rune{r}, 0)...)
 		}
 		d.last = findElement(localeOf(a), d)
 		return "NVDA's Find dialog: deleted from the field."
@@ -216,7 +216,7 @@ func findFieldKey(a *announcer, d *findDialog, k key) string {
 		}
 		d.text = append(d.text, r)
 		if st.typedChars != echoOff {
-			sayNVDA(a, charName(localeOf(a), []rune{r}, 0))
+			sayNVDA(a, spellChar(a, []rune{r}, 0)...)
 		}
 		d.last = findElement(localeOf(a), d)
 		return "NVDA's Find dialog: typed into the field; Enter searches."

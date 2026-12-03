@@ -312,11 +312,11 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 			} else {
 				st.offset--
 			}
-			sayNVDA(a, charName(localeOf(a), text, st.offset))
+			sayNVDA(a, spellChar(a, text, st.offset)...)
 		case reviewCurrentCharacter:
 			switch {
 			case repeats == 0 || st.offset >= len(text):
-				sayNVDA(a, charName(localeOf(a), text, st.offset))
+				sayNVDA(a, spellChar(a, text, st.offset)...)
 			case repeats == 1: // its character description
 				saySpelling(a, string(text[st.offset]), true)
 			default: // its value: "97," then the hexadecimal spelled ("0", "x", "6", "1")
@@ -330,13 +330,13 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 			} else {
 				st.offset++
 			}
-			sayNVDA(a, charName(localeOf(a), text, st.offset))
+			sayNVDA(a, spellChar(a, text, st.offset)...)
 		case reviewStartOfLine:
 			st.offset = 0
-			sayNVDA(a, charName(localeOf(a), text, 0))
+			sayNVDA(a, spellChar(a, text, 0)...)
 		case reviewEndOfLine:
 			st.offset = max(0, len(text)-1)
-			sayNVDA(a, charName(localeOf(a), text, st.offset))
+			sayNVDA(a, spellChar(a, text, st.offset)...)
 		case reviewCurrentWord:
 			if word := wordAt(text, wordStartAt(text, st.offset)); repeats > 0 {
 				saySpelling(a, word, repeats > 1)
@@ -885,7 +885,7 @@ func reviewCopyCommand(a *announcer, st *nvdaState, full *vbuf, cmd reviewComman
 			_, starts := flatText(buf)
 			moveCaretTo(st, buf, starts, m.pos)
 		})
-		sayNVDA(a, charName(localeOf(a), text, min(m.pos, max(0, len(text)-1))))
+		sayNVDA(a, spellChar(a, text, min(m.pos, max(0, len(text)-1)))...)
 		return done, nil
 	}
 	if !valid {

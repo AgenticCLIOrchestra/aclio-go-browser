@@ -542,6 +542,11 @@ the defaults. `session.NVDASettings` reads them as they are now.
   navigator object).
 - **Mouse:** `MouseTracking` (NVDA's `enableMouseTracking`, on): hovering speaks the text under the pointer;
   `ReportObjectRoleOnMouseEnter` (off): an object the pointer enters says its role first.
+- **Capitals:** `SayCapForCapitals` and `BeepForCapitals` (NVDA's synthesizer settings `sayCapForCapitals` and
+  `beepForCapitals`, both off) spell a capital letter, wherever NVDA spells (moving by character, typing echo, review
+  and spelling commands), with "cap" around it ("cap", "B") and a beep before it ("(sound: capital beep)"), as
+  `_getSpellingCharAddCapNotification` does. By default NVDA only raises the pitch (`capPitchChange`), which a
+  transcript doesn't show, so a capital is its letter.
 
 Five keys toggle settings in every mode, as NVDA's `globalCommands` do:
 - **NVDA+5:** live regions ("report dynamic content changes off").

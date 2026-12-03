@@ -1432,7 +1432,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		if k.base == "End" && len(text) > 0 {
 			st.offset = len(text) - 1
 		}
-		sayNVDA(a, charName(localeOf(a), text, st.offset))
+		sayNVDA(a, spellChar(a, text, st.offset)...)
 	case k.base == "Enter" || k.base == "Space":
 		if err := activate(a, buf); err != nil {
 			return true, nil, err
@@ -1626,7 +1626,7 @@ func moveChar(a *announcer, buf *vbuf, forward bool) {
 		st.offset = max(0, utf8.RuneCountInString(lineText(buf.lines[st.line]))-1)
 	}
 	items := detailTransition(a, buf, fromLine, fromOffset)
-	sayNVDA(a, append(items, charName(localeOf(a), []rune(lineText(buf.lines[st.line])), st.offset))...)
+	sayNVDA(a, append(items, spellChar(a, []rune(lineText(buf.lines[st.line])), st.offset)...)...)
 }
 
 // detailTransition is what NVDA says, before the character or word it

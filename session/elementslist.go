@@ -498,7 +498,7 @@ func filterKey(a *announcer, d *elementsList, k key) string {
 		}
 		r := d.filter[len(d.filter)-1]
 		d.filter = d.filter[:len(d.filter)-1]
-		sayNVDA(a, charName(localeOf(a), []rune{r}, 0))
+		sayNVDA(a, spellChar(a, []rune{r}, 0)...)
 		applyFilter(d, false)
 		d.last = controlElement(localeOf(a), d)
 		return filterResult(d)
@@ -506,7 +506,7 @@ func filterKey(a *announcer, d *elementsList, k key) string {
 		r, _ := typedRune(k)
 		d.filter = append(d.filter, r)
 		if st.typedChars != echoOff {
-			sayNVDA(a, charName(localeOf(a), []rune{r}, 0))
+			sayNVDA(a, spellChar(a, []rune{r}, 0)...)
 		}
 		applyFilter(d, false)
 		d.last = controlElement(localeOf(a), d)

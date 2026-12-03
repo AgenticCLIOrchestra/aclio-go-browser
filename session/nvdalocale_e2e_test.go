@@ -91,13 +91,13 @@ func TestE2ENVDALocale(t *testing.T) {
 // joins them.
 func TestSpellItemsLocale(t *testing.T) {
 	loc := testLocale(t)
-	if got, want := spellItems(loc, "a", true), []string{"AACHEN、ANTON"}; !reflect.DeepEqual(got, want) {
+	if got, want := spellItems(loc, nil, "a", true), []string{"AACHEN、ANTON"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("a: %q, want %q", got, want)
 	}
-	if got, want := spellItems(loc, "", false), []string{"BLANK"}; !reflect.DeepEqual(got, want) {
+	if got, want := spellItems(loc, nil, "", false), []string{"BLANK"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("empty: %q, want %q", got, want)
 	}
-	if got, want := spellItems(loc, "a&", false), []string{"a", "UND"}; !reflect.DeepEqual(got, want) {
+	if got, want := spellItems(loc, nil, "a&", false), []string{"a", "UND"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("a&: %q, want %q", got, want)
 	}
 	if got := preset.NVDASaid([]preset.Announcement{{Text: charName(loc, []rune(" "), 0), NVDA: true}}); !reflect.DeepEqual(got, []string{"space"}) {
