@@ -71,6 +71,12 @@ type NVDASettings struct {
 	// the text under it (mouse.enableMouseTracking; NVDA+M toggles it).
 	MouseTracking bool
 
+	// ParagraphStyle is what Control+ArrowDown / ArrowUp move by
+	// (documentNavigation.paragraphStyle): NVDA's buffer paragraph for
+	// "application", the default, and "singleLineBreak" alike; lines between
+	// blank lines for "multiLineBreak".
+	ParagraphStyle NVDAParagraphStyle
+
 	// Browse mode (config.conf["virtualBuffers"]).
 
 	// UseScreenLayout: links, buttons, fields and other inline elements
@@ -131,6 +137,16 @@ const (
 	NVDATableHeadersOff            NVDATableHeaders = "off"
 )
 
+// NVDAParagraphStyle is NVDA's paragraph navigation style (its
+// ParagraphNavigationFlag).
+type NVDAParagraphStyle string
+
+const (
+	NVDAParagraphApplication     NVDAParagraphStyle = "application" // the default
+	NVDAParagraphSingleLineBreak NVDAParagraphStyle = "singleLineBreak"
+	NVDAParagraphMultiLineBreak  NVDAParagraphStyle = "multiLineBreak"
+)
+
 // NVDADefaults are NVDA's own default settings (its configSpec).
 func NVDADefaults() NVDASettings {
 	return NVDASettings{
@@ -154,6 +170,7 @@ func NVDADefaults() NVDASettings {
 		ReportFrames:                 true,
 		ReportHighlight:              true,
 		ReportClickable:              true,
+		ParagraphStyle:               NVDAParagraphApplication,
 		UseScreenLayout:              true,
 		MouseTracking:                true,
 		EnableOnPageLoad:             true,
@@ -238,6 +255,11 @@ func validateNVDASettings(s NVDASettings) error {
 	case NVDATableHeadersRowsAndColumns, NVDATableHeadersRows, NVDATableHeadersColumns, NVDATableHeadersOff:
 	default:
 		errs = append(errs, fmt.Errorf("NVDASettings.ReportTableHeaders: unknown value %q", s.ReportTableHeaders))
+	}
+	switch s.ParagraphStyle {
+	case "", NVDAParagraphApplication, NVDAParagraphSingleLineBreak, NVDAParagraphMultiLineBreak: // "" is the default
+	default:
+		errs = append(errs, fmt.Errorf("NVDASettings.ParagraphStyle: unknown style %q", s.ParagraphStyle))
 	}
 	return errors.Join(errs...)
 }

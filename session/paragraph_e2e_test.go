@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // Control+ArrowDown / ArrowUp move by paragraph and Alt+ArrowDown / ArrowUp
@@ -45,6 +46,32 @@ func TestE2EParagraphAndSentence(t *testing.T) {
 	browseStep(t, b, press("Shift+ArrowRight"))
 	if nvda, _, _ := browseStep(t, b, press("Control+ArrowUp")); !reflect.DeepEqual(nvda, []string{"She waited, e dot g. for a train. Then she left!", "h unselected"}) {
 		t.Errorf("Control+ArrowUp with a selection: NVDA %q", nvda)
+	}
+}
+
+// With NVDA's "multiple line breaks" paragraph style, Control+ArrowDown /
+// ArrowUp move between runs of lines with a blank line between them (here
+// an empty table cell's), read as plain text; with none left, "No next
+// paragraph".
+func TestE2EParagraphMultiLineBreak(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/paras")
+	set := preset.NVDADefaults()
+	set.ParagraphStyle = preset.NVDAParagraphMultiLineBreak
+	SetNVDASettings(b, &set)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"Control+ArrowDown", []string{"B Three"}}, // its lines, as spoken
+		{"Control+ArrowDown", []string{"No next paragraph"}},
+		{"Control+ArrowUp", []string{"One Two A"}},
+		{"Control+ArrowUp", []string{"No previous paragraph"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
 	}
 }
 

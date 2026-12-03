@@ -100,6 +100,10 @@ lb.addEventListener('keydown', (e) => {
 </p>
 <p>Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega.</p>
 <p>End.</p>`,
+		"/paras": `<!doctype html><title>Paras</title>
+<p>One</p><p>Two</p>
+<table><tr><th>A</th></tr><tr><td></td></tr><tr><td>B</td></tr></table>
+<p>Three</p>`,
 		"/lists": `<!doctype html><title>Lists</title>
 <p>Start</p>
 <select size="3" aria-label="Fruit"><option>Apple</option><option selected>Banana</option><option>Cherry</option></select>
