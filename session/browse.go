@@ -123,6 +123,9 @@ type nvdaState struct {
 	mouseX, mouseY          float64
 	mouseChunk              string
 	leftLocked, rightLocked bool
+	// treeLevel is the tree or list item level NVDA last said first
+	// (speech's oldTreeLevel), nil before any (see trackTreeLevel).
+	treeLevel *int
 	// message is NVDA's browseable message window while it is open (see
 	// browseable.go).
 	message     *browseableMsg
@@ -263,8 +266,30 @@ func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcemen
 // NVDA's separate utterances (one per ancestor focus enters, the element,
 // its active descendant).
 func appendFocus(a *announcer, fe *preset.FocusedElement) {
+	moved := trackTreeLevel(a, fe)
 	rememberFocusSpeech(a, fe)
 	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), preset.AnnounceAll(fe, a.last, a.lang, localeOf(a), settingsOf(a))...)
+	if moved {
+		a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), fe, a.nvda.treeLevel)
+	}
+}
+
+// trackTreeLevel gives fe (and its active descendant) the tree or list item
+// level NVDA last said first (speech's oldTreeLevel, kept across all its
+// speech), for its focus speech, and reports whether focus moved to fe (the
+// level is then updated after speaking: NVDATreeLevelAfter).
+func trackTreeLevel(a *announcer, fe *preset.FocusedElement) bool {
+	if fe == nil || a.nvda == nil {
+		return false
+	}
+	fe.TrackTreeLevel, fe.LastTreeLevel = true, a.nvda.treeLevel
+	if ad := fe.ActiveDescendant; ad != nil {
+		ad.TrackTreeLevel, ad.LastTreeLevel = true, a.nvda.treeLevel
+		if fe.Level != nil {
+			ad.LastTreeLevel = preset.NVDATreeLevelAfter(settingsOf(a), &preset.FocusedElement{Role: fe.Role, AXState: fe.AXState}, a.nvda.treeLevel)
+		}
+	}
+	return a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
 }
 
 // rememberFocusSpeech keeps the last of NVDA's utterances for fe (focused or
@@ -278,6 +303,9 @@ func rememberFocusSpeech(a *announcer, fe *preset.FocusedElement) {
 // sayFocusNVDA adds what NVDA alone says for fe, as NVDA's separate
 // utterances.
 func sayFocusNVDA(a *announcer, fe *preset.FocusedElement) {
+	if trackTreeLevel(a, fe) {
+		defer func() { a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), fe, a.nvda.treeLevel) }()
+	}
 	var said []preset.Announcement
 	for _, t := range preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, a.last) {
 		said = append(said, preset.Announcement{Text: t, NVDA: true})

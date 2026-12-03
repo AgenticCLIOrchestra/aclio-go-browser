@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.85.0] - 2026-12-03
+
+### Added
+- `preset.NVDATreeLevelAfter` and `FocusedElement.TrackTreeLevel` / `LastTreeLevel` (and the same on `ActiveDescendant`): NVDA's `oldTreeLevel`, the last tree or list item level it said first
+- `TestAnnounceNVDATrackedTreeLevel`
+
+### Changed
+- A tree or list item's level is said first when it differs from the last level NVDA said first, kept across all its focus speech and its Elements List, as NVDA's `oldTreeLevel` is, not when it differs from the element just before: after a button between two level 1 items, the second ends with "level 1"
+
 ## [0.84.0] - 2026-12-03
 
 ### Added
@@ -1039,6 +1048,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.85.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.84.0...v0.85.0
 [0.84.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.83.0...v0.84.0
 [0.83.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.82.0...v0.83.0
 [0.82.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.81.0...v0.82.0

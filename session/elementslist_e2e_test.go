@@ -25,12 +25,14 @@ func TestE2EElementsList(t *testing.T) {
 		// "+" through its symbol processing.
 		{press("Shift+Tab"), []string{"Type:", "grouping", "Links", "radio button", "checked", "Alt plus K", "1 of 5"}},
 		{press("ArrowDown"), []string{"Headings", "radio button", "checked", "Alt plus H", "2 of 5"}},
-		{press("Tab"), []string{"tree view", "level 1", "Welcome", "expanded", "1 of 1"}},
+		// Level 1 as last said (the link's, NVDA's oldTreeLevel, across the
+		// radio buttons): last.
+		{press("Tab"), []string{"tree view", "Welcome", "expanded", "1 of 1", "level 1"}},
 		{press("ArrowDown"), []string{"level 2", "Search", "1 of 1"}},
 		// Read as quick navigation reads it, from the cursor's containers
 		// (the top line's: no list to leave).
 		{press("Enter"), []string{"Search", "heading", "level 2"}},
-		{press("NVDA+F7"), []string{"Elements List", "dialog", "tree view", "level 2", "Search", "1 of 1"}},
+		{press("NVDA+F7"), []string{"Elements List", "dialog", "tree view", "Search", "1 of 1", "level 2"}}, // level 2 as last said
 		{press("Tab"), []string{"Filter by:", "edit", "Alt plus Y"}},
 		{typeKeys("wel"), []string{"w", "e", "l"}},
 		{press("Shift+Tab"), []string{"tree view", "level 1", "Welcome", "1 of 1"}},

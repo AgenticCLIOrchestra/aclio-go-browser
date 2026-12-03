@@ -277,6 +277,37 @@ func levelNVDA(loc *nvdalocale.Locale, level int) string {
 // announceElementNVDA is e announced in full, in NVDA's order, under s.
 // before is the element announced just before, if any: a tree item's level
 // is spoken first, and only when it differs from before's.
+// treeLevelChanged reports whether tree or list item e's level differs
+// from the one NVDA last said first (its oldTreeLevel, when tracked; else
+// the element before's).
+func treeLevelChanged(e element, before *element) bool {
+	if e.trackLevel {
+		return e.lastTreeLevel == nil || *e.lastTreeLevel != *e.state.Level
+	}
+	return before == nil || before.state.Level == nil || *before.state.Level != *e.state.Level
+}
+
+// NVDATreeLevelAfter is NVDA's oldTreeLevel after it speaks cur on focus
+// (or its active descendant), from last: a tree or list item's level when
+// NVDA said it first (it differed from last), else last.
+func NVDATreeLevelAfter(s *NVDASettings, cur *FocusedElement, last *int) *int {
+	if cur == nil || cur.Ignored || !settingsOrDefaults(s).ReportPositionInfo {
+		return last
+	}
+	update := func(e element) {
+		kind := roleOfNVDA(e).kind
+		if e.state.Level != nil && (kind == "TREEVIEWITEM" || kind == "LISTITEM") && (last == nil || *last != *e.state.Level) {
+			l := *e.state.Level
+			last = &l
+		}
+	}
+	update(elementOf(cur))
+	if ad := cur.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored {
+		update(descendantOf(ad))
+	}
+	return last
+}
+
 func announceElementNVDA(loc *nvdalocale.Locale, s NVDASettings, e element, before *element) []string {
 	return announceElementNVDAAs(loc, s, e, before, false)
 }
@@ -298,8 +329,7 @@ func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, be
 	// the last one NVDA spoke (getPropertiesSpeech's oldTreeLevel, here
 	// before's).
 	levelLast := s.ReportPositionInfo && e.state.Level != nil
-	if levelLast && (r.kind == "TREEVIEWITEM" || r.kind == "LISTITEM") &&
-		(before == nil || before.state.Level == nil || *before.state.Level != *e.state.Level) {
+	if levelLast && (r.kind == "TREEVIEWITEM" || r.kind == "LISTITEM") && treeLevelChanged(e, before) {
 		out = append(out, levelNVDA(loc, *e.state.Level))
 		levelLast = false
 	}

@@ -145,18 +145,24 @@ type Tab struct {
 // (e.g. aria-current, aria-valuetext, aria-setsize / aria-posinset,
 // aria-controls), since Chromium's accessibility tree doesn't report them.
 type FocusedElement struct {
-	Role             *string           `json:"role,omitempty"`         // computed role, from Chromium's accessibility tree
-	Name             *string           `json:"name,omitempty"`         // accessible name, from Chromium's accessibility tree; "" when none
-	NameSources      []NameSource      `json:"nameSources,omitempty"`  // the sources that had a value, in precedence order
-	Text             *string           `json:"text,omitempty"`         // screen-reader text content
-	Value            *string           `json:"value,omitempty"`        // value, from Chromium's accessibility tree
-	SelectedText     *string           `json:"selectedText,omitempty"` // a list-style <select>'s selected options, ", "-joined
-	Description      *string           `json:"description,omitempty"`  // accessible description, from Chromium's accessibility tree
-	Context          []ContextItem     `json:"context,omitempty"`      // ancestors a screen reader may announce, outermost first
-	PosInSet         *int              `json:"posInSet,omitempty"`     // its position in its set ("2" of 5), see below
-	SetSize          *int              `json:"setSize,omitempty"`      // the size of that set
-	NodeID           int               `json:"-"`                      // Chromium's DOM node id, to tell whether focus moved
-	ChromeRole       string            `json:"-"`                      // Chromium's internal role (Video, Canvas, …) when Role stands in for one
+	Role         *string       `json:"role,omitempty"`         // computed role, from Chromium's accessibility tree
+	Name         *string       `json:"name,omitempty"`         // accessible name, from Chromium's accessibility tree; "" when none
+	NameSources  []NameSource  `json:"nameSources,omitempty"`  // the sources that had a value, in precedence order
+	Text         *string       `json:"text,omitempty"`         // screen-reader text content
+	Value        *string       `json:"value,omitempty"`        // value, from Chromium's accessibility tree
+	SelectedText *string       `json:"selectedText,omitempty"` // a list-style <select>'s selected options, ", "-joined
+	Description  *string       `json:"description,omitempty"`  // accessible description, from Chromium's accessibility tree
+	Context      []ContextItem `json:"context,omitempty"`      // ancestors a screen reader may announce, outermost first
+	PosInSet     *int          `json:"posInSet,omitempty"`     // its position in its set ("2" of 5), see below
+	SetSize      *int          `json:"setSize,omitempty"`      // the size of that set
+	NodeID       int           `json:"-"`                      // Chromium's DOM node id, to tell whether focus moved
+	ChromeRole   string        `json:"-"`                      // Chromium's internal role (Video, Canvas, …) when Role stands in for one
+	// LastTreeLevel is the tree or list item level NVDA last said first
+	// (speech's oldTreeLevel, kept across all its speech), when
+	// TrackTreeLevel is set (by the session, see NVDATreeLevelAfter);
+	// otherwise the element before's level stands in for it.
+	LastTreeLevel    *int              `json:"-"`
+	TrackTreeLevel   bool              `json:"-"`
 	AXState                            // states and properties, from Chromium's accessibility tree
 	Aria             map[string]string `json:"aria,omitempty"`             // aria-* attributes no other field covers
 	ActiveDescendant *ActiveDescendant `json:"activeDescendant,omitempty"` // element aria-activedescendant points at
@@ -254,6 +260,9 @@ type ActiveDescendant struct {
 	SetSize     *int         `json:"setSize,omitempty"`
 	NodeID      int          `json:"-"`
 	ChromeRole  string       `json:"-"`
+	// LastTreeLevel and TrackTreeLevel are as FocusedElement's.
+	LastTreeLevel  *int `json:"-"`
+	TrackTreeLevel bool `json:"-"`
 	AXState
 	Aria    map[string]string `json:"aria,omitempty"`
 	Missing bool              `json:"missing,omitempty"`
