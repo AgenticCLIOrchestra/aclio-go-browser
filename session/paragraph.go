@@ -41,6 +41,10 @@ func paraLast(buf *vbuf, l int) int {
 // paragraph and reads it.
 func moveParagraph(a *announcer, buf *vbuf, forward bool) {
 	st := a.nvda
+	if nvdaSettingsOf(st).ParagraphStyle == preset.NVDAParagraphMultiLineBreak {
+		moveMultiLineBreakParagraph(a, buf, forward)
+		return
+	}
 	p := paraFirst(buf, st.line)
 	switch {
 	case forward && paraLast(buf, p)+1 < len(buf.lines):
@@ -49,6 +53,59 @@ func moveParagraph(a *announcer, buf *vbuf, forward bool) {
 		p = paraFirst(buf, p-1)
 	}
 	sayRange(a, buf, p, 0, paraLast(buf, p), -1)
+}
+
+// paragraphSearchLines is how many lines NVDA searches for a paragraph
+// before giving up (paragraphHelper's MAX_LINES).
+const paragraphSearchLines = 250
+
+// moveMultiLineBreakParagraph moves by NVDA's "multiple line breaks"
+// paragraph style (paragraphHelper's moveToMultiLineBreakParagraph): to
+// the next (or previous) run of lines after a blank line, read as plain
+// text, its lines up to the next blank line; with none, "No next
+// paragraph" / "No previous paragraph". A page's browse mode lines are
+// seldom blank (an empty table cell's are), so there is often none.
+func moveMultiLineBreakParagraph(a *announcer, buf *vbuf, forward bool) {
+	st := a.nvda
+	blank := func(l int) bool { return strings.TrimSpace(lineText(buf.lines[l])) == "" }
+	step := 1
+	if !forward {
+		step = -1
+	}
+	l, moved, lookingForBlank := st.line, false, true
+	for n := 0; n < paragraphSearchLines; n++ {
+		if lookingForBlank && blank(l) {
+			lookingForBlank = false
+		}
+		if !lookingForBlank && !blank(l) {
+			moved = true
+			break
+		}
+		if l+step < 0 || l+step >= len(buf.lines) {
+			break
+		}
+		l += step
+	}
+	if moved && !forward {
+		// To the top of the paragraph found.
+		for l > 0 && !blank(l-1) {
+			l--
+		}
+	}
+	if !moved {
+		if forward {
+			sayNVDA(a, tr(a, "No next paragraph"))
+		} else {
+			sayNVDA(a, tr(a, "No previous paragraph"))
+		}
+		return
+	}
+	setCursor(st, buf, l, 0)
+	var lines []string
+	for i := l; i < len(buf.lines) && i-l < paragraphSearchLines && !blank(i); i++ {
+		lines = append(lines, strings.TrimSpace(lineText(buf.lines[i])))
+	}
+	sayNVDA(a, strings.Join(lines, "\n"))
 }
 
 // sentences are the rune offsets where text's sentences start (UAX #29;

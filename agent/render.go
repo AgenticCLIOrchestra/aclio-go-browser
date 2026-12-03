@@ -250,6 +250,9 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	if !s.MouseTracking {
 		lines = append(lines, "NVDA doesn't speak what is under the mouse pointer as it moves (mouse tracking off).")
 	}
+	if s.ParagraphStyle == preset.NVDAParagraphMultiLineBreak {
+		lines = append(lines, `Control+ArrowDown / ArrowUp move between runs of lines separated by a blank line, read as plain text ("No next paragraph" when there's none), as NVDA's "multiple line breaks" paragraph style does.`)
+	}
 	if !s.UseScreenLayout {
 		lines = append(lines, "NVDA's browse mode starts a new line at each link, button, field and other inline element (screen layout off).")
 	}

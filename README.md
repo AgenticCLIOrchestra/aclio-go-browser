@@ -582,6 +582,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   by sentence. Sentences are ICU's (UAX #29, through `rivo/uniseg`) within each paragraph, so a heading or list item
   is a sentence of its own, and "e.g. for" doesn't end one. At either end of the document, the cursor stays and NVDA
   reads its paragraph or sentence again. A link a sentence starts or ends inside is read whole.
+  `NVDASettings.ParagraphStyle` (NVDA's `paragraphStyle`; no key cycles it) is `application` by default;
+  `singleLineBreak` moves the same in browse mode; `multiLineBreak` moves between runs of lines separated by a blank
+  line (an empty table cell's, say), as NVDA's `moveToMultiLineBreakParagraph` does, reading the run as plain text
+  ("B Three"), or says "No next paragraph" / "No previous paragraph" when there is none, as on most pages.
 - **Quick navigation:** H (heading), 1–6 (heading of that level), K (link), F (form field), E (edit field), B (button),
   X (check box), R (radio button), C (combo box), L (list), I (list item), G (graphic), D (landmark), T (table),
   S (separator), Q (block quote); with Shift, backwards. When there is none: "no next heading", "no previous link", ….
