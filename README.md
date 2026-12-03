@@ -518,7 +518,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   first.".
 - **Review cursor:** `FollowCaret` (the browse mode cursor moves the review cursor) and `FollowFocus` (focus moves the
   navigator object).
-- **Mouse:** `MouseTracking` (NVDA's `enableMouseTracking`, on): hovering speaks the text under the pointer.
+- **Mouse:** `MouseTracking` (NVDA's `enableMouseTracking`, on): hovering speaks the text under the pointer;
+  `ReportObjectRoleOnMouseEnter` (off): an object the pointer enters says its role first.
 
 Five keys toggle settings in every mode, as NVDA's `globalCommands` do:
 - **NVDA+5:** live regions ("report dynamic content changes off").
@@ -536,8 +537,13 @@ IAccessible2 mouse chunk is. Over "Read the terms first." that is "Read the" bef
 The other mouse actions (`click`, `mouseDown`, …) don't move the pointer NVDA watches, as Chrome's injected input doesn't,
 so they say nothing of their own. Numpad Slash / Numpad Star (laptop NVDA+[ / NVDA+]) click the left / right button where
 the pointer is ("Left click" / "Right click"), and with Shift hold it down or let it go ("Left mouse button lock" /
-"unlock", "Right mouse button locked" / "unlocked"). Moving the pointer to the navigator object and the navigator object
-to the pointer (NVDA+Numpad Slash / Star) aren't simulated.
+"unlock", "Right mouse button locked" / "unlocked"). NVDA+Numpad Slash (laptop NVDA+Shift+M,
+`moveMouseToNavigatorObject`) moves the pointer to the review position's start (the top left of the object or element
+the review cursor is in), which mouse tracking then hears; NVDA+Numpad Star (laptop NVDA+Shift+N,
+`moveNavigatorObjectToMouse`) says "Move navigator object to mouse" and makes the object under the pointer the navigator
+object, speaking it. With `ReportObjectRoleOnMouseEnter` on (NVDA's `reportObjectRoleOnMouseEnter`, off by default), an
+object the pointer enters says its role and states first, without its name, value or level (`OutputReason.MOUSE`):
+"heading", "Search".
 
 In browse mode only (they're browse mode scripts), NVDA+V toggles `UseScreenLayout` ("Use screen layout off" / "on"),
 and NVDA+F5 refreshes the buffer (`refreshBuffer`): "Refreshed", then the top line, the cursor there.

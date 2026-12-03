@@ -69,6 +69,48 @@ func TestE2EMouseTracking(t *testing.T) {
 	}
 }
 
+// NVDA+Numpad Star makes the object under the pointer the navigator object
+// and speaks it; NVDA+Numpad Slash moves the pointer to the review
+// position, which mouse tracking hears. With reportObjectRoleOnMouseEnter
+// on, an object the pointer enters says its role and states first (no
+// name, no level), then its text under the pointer.
+func TestE2EMouseNavigator(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	steps := []struct {
+		do   action.Action
+		want []string
+	}{
+		{hover("h1"), []string{"Welcome"}},
+		{press("NVDA+NumpadMultiply"), []string{"Move navigator object to mouse", "Welcome", "heading", "level 1"}},
+		{press("NVDA+Numpad6"), []string{"Read the"}},
+		{press("NVDA+NumpadDivide"), []string{"Read the"}},
+		{press("NVDA+Numpad6"), []string{"terms", "link"}},
+		{press("NVDA+NumpadDivide"), []string{"terms"}},
+	}
+	for _, s := range steps {
+		if nvda, _, _ := browseStep(t, b, s.do); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%v %+v: NVDA %q, want %q", s.do.Type, s.do.Data, nvda, s.want)
+		}
+	}
+	set := NVDASettings(b)
+	set.ReportObjectRoleOnMouseEnter = true
+	SetNVDASettings(b, &set)
+	for _, s := range []struct {
+		sel  string
+		want []string
+	}{
+		{"h2", []string{"heading", "Search"}},
+		{"#go", []string{"button", "Go"}},
+		{"#q", []string{"edit"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, hover(s.sel)); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("hover %s: NVDA %q, want %q", s.sel, nvda, s.want)
+		}
+	}
+}
+
 func toFloat(v any) float64 {
 	switch n := v.(type) {
 	case float64:

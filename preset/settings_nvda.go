@@ -70,6 +70,10 @@ type NVDASettings struct {
 	// MouseTracking: as the pointer moves (the hover action), NVDA speaks
 	// the text under it (mouse.enableMouseTracking; NVDA+M toggles it).
 	MouseTracking bool
+	// ReportObjectRoleOnMouseEnter: as the pointer enters an object, NVDA
+	// says its role and states first (mouse.reportObjectRoleOnMouseEnter,
+	// off by default).
+	ReportObjectRoleOnMouseEnter bool
 
 	// ParagraphStyle is what Control+ArrowDown / ArrowUp move by
 	// (documentNavigation.paragraphStyle): NVDA's buffer paragraph for

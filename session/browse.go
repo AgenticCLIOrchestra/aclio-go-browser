@@ -122,6 +122,7 @@ type nvdaState struct {
 	// mouse.go).
 	mouseX, mouseY          float64
 	mouseChunk              string
+	mouseObj                int // the backend id of the object under the pointer
 	leftLocked, rightLocked bool
 	// treeLevel is the tree or list item level NVDA last said first
 	// (speech's oldTreeLevel), nil before any (see trackTreeLevel).
