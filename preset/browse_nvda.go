@@ -380,6 +380,26 @@ func NVDAShouldPassThroughOnActivate(fe *FocusedElement) bool {
 	return shouldPassThroughNVDA(fe, false)
 }
 
+// alwaysPassThroughNVDA is browseMode's ALWAYS_SWITCH_TO_PASS_THROUGH_ROLES:
+// widgets NVDA can't operate in browse mode.
+var alwaysPassThroughNVDA = []string{"COMBOBOX", "EDITABLETEXT", "LIST", "LISTITEM", "SLIDER", "TABCONTROL", "MENUBAR",
+	"POPUPMENU", "TREEVIEW", "TREEVIEWITEM", "SPINBUTTON", "TABLEROW", "TABLECELL", "TABLEROWHEADER", "TABLECOLUMNHEADER"}
+
+// NVDAExpandableControl reports whether fe, the focusable element at the
+// browse mode cursor, takes Alt+ArrowDown / Alt+ArrowUp itself, so NVDA
+// hands it the key instead of moving by sentence (browseMode's
+// _isExpandableControlAtCaret): a widget NVDA can't operate in browse mode,
+// or one that is collapsed or expanded, has auto complete or a popup.
+func NVDAExpandableControl(fe *FocusedElement) bool {
+	if fe == nil || fe.Ignored {
+		return false
+	}
+	if slices.Contains(alwaysPassThroughNVDA, roleOfNVDA(elementOf(fe)).kind) {
+		return true
+	}
+	return fe.Expanded != nil || fe.HasPopup != nil || fe.Autocomplete != nil
+}
+
 // shouldPassThroughNVDA is browseMode.shouldPassThrough for fe: on a focus
 // change (focus) or a manual activation.
 func shouldPassThroughNVDA(fe *FocusedElement, focus bool) bool {
@@ -392,8 +412,7 @@ func shouldPassThroughNVDA(fe *FocusedElement, focus bool) bool {
 	if editable && !fe.Disabled {
 		return true
 	}
-	always := []string{"COMBOBOX", "EDITABLETEXT", "LIST", "LISTITEM", "SLIDER", "TABCONTROL", "MENUBAR",
-		"POPUPMENU", "TREEVIEW", "TREEVIEWITEM", "SPINBUTTON", "TABLEROW", "TABLECELL", "TABLEROWHEADER", "TABLECOLUMNHEADER"}
+	always := alwaysPassThroughNVDA
 	onFocus := []string{"LISTITEM", "RADIOBUTTON", "TAB", "MENUITEM", "RADIOMENUITEM", "CHECKMENUITEM"}
 	if fe.ReadOnly && !slices.Contains([]string{"EDITABLETEXT", "COMBOBOX", "TABLEROW", "TABLECELL", "TABLEROWHEADER", "TABLECOLUMNHEADER"}, r.kind) {
 		return false
