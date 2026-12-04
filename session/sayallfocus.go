@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -15,6 +16,54 @@ import (
 // all), and there is no indentation (that is by line). The caret moves to
 // each chunk as it is read, so it ends at the last one's start. A focus with
 // no caret (a button) makes no reader: nothing is said.
+
+// fieldSayAllMark is where a say all in the focused field started: where its
+// speech starts in the feed (a.said) and the rich text editor's speech
+// state then. The field's selection then is kept in the page (saveCaretJS).
+// A key cutting say all off in the same batch, before any of it was heard,
+// puts both back, as NVDA moves the caret only as each chunk's speech
+// starts.
+type fieldSayAllMark struct {
+	said int
+	edit richEdit
+}
+
+// saveCaretJS keeps the focused field's selection (this's) in the page, as
+// a function that puts it back, for restoreCaretJS.
+const saveCaretJS = `function () {
+  const el = this;
+  if (typeof el.setSelectionRange === 'function' && typeof el.selectionStart === 'number') {
+    const s = el.selectionStart, e = el.selectionEnd, d = el.selectionDirection;
+    globalThis.__aclioSayAllCaret = () => el.setSelectionRange(s, e, d);
+    return;
+  }
+  const sel = el.ownerDocument.defaultView.getSelection();
+  const an = sel.anchorNode, ao = sel.anchorOffset, fn = sel.focusNode, fo = sel.focusOffset;
+  globalThis.__aclioSayAllCaret = () => { if (an && fn) sel.setBaseAndExtent(an, ao, fn, fo); };
+}`
+
+// restoreCaretJS puts back the selection saveCaretJS kept.
+const restoreCaretJS = `function () {
+  const f = globalThis.__aclioSayAllCaret;
+  delete globalThis.__aclioSayAllCaret;
+  if (f) f();
+}`
+
+// markFieldSayAll records where a say all in the focused field starts.
+func markFieldSayAll(a *announcer) {
+	callOnFocus(a, saveCaretJS, nil) //nolint:errcheck // best effort: without it a cut-off say all leaves the caret moved
+	e := a.nvda.edit
+	e.stack = slices.Clone(e.stack)
+	a.nvda.fieldSayAllMark = &fieldSayAllMark{said: len(a.said), edit: e}
+}
+
+// restoreFieldSayAll puts the caret and the editor's speech state back where
+// say all in the field started, it having been cut off before it was heard.
+func restoreFieldSayAll(a *announcer, m *fieldSayAllMark) {
+	a.nvda.edit = m.edit
+	callOnFocus(a, restoreCaretJS, nil)                                                  //nolint:errcheck // best effort
+	a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+}
 
 // fieldChunks are the starts and ends of the reading chunks of text from
 // rune offset from on: the rest of the sentence there, then each sentence,
@@ -53,6 +102,7 @@ func fieldChunks(text []rune, from int) (starts, ends []int) {
 // returns how many chunks it read (0 with no caret to read from); a rich
 // text editor is read from the virtual buffer (see richSayAll).
 func fieldSayAll(a *announcer) int {
+	markFieldSayAll(a)
 	c := caretOf(a)
 	if c.Rich {
 		return richSayAll(a)

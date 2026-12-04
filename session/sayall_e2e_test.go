@@ -57,6 +57,39 @@ func TestE2ESayAllBySentence(t *testing.T) {
 	}
 }
 
+// Say all in a focused field, cut off by a key in the same batch before any
+// of it is heard, leaves the caret where it started (NVDA moves it to each
+// chunk as its speech starts); heard, in an earlier batch, the caret is at
+// the last chunk.
+func TestE2EFieldSayAllCutOff(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Field</title><textarea aria-label="Notes">One. Two.
+Three</textarea>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	b.active.Evaluate(`() => document.querySelector('textarea').setSelectionRange(0, 0)`)
+	last := func(nvda []string) string {
+		if len(nvda) == 0 {
+			return ""
+		}
+		return nvda[len(nvda)-1]
+	}
+	// Cut off: the caret is still at the start, so the arrow says "n".
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowDown"), press("ArrowRight")); last(nvda) != "n" {
+		t.Errorf("cut off: NVDA %q, want the arrow from the start", nvda)
+	}
+	// Heard: the caret is at "Three", so the arrow says "h".
+	b.active.Evaluate(`() => document.querySelector('textarea').setSelectionRange(0, 0)`)
+	browseStep(t, b, press("NVDA+ArrowDown"))
+	if nvda, _, _ := browseStep(t, b, press("ArrowRight")); last(nvda) != "h" {
+		t.Errorf("heard: NVDA %q, want the arrow from the last chunk", nvda)
+	}
+}
+
 // A key in the same batch cuts say all off before any of it is heard, and
 // NVDA's cursor stays where say all started (say all moves it line by line
 // as it speaks); in a later batch, or after a wait, say all was heard to
