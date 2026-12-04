@@ -26,7 +26,10 @@ func TestE2ERichEditor(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
-	browseStep(t, b, press("Tab"))
+	// Focus reads the caret's line with its fields, as a move by line does.
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda[len(nvda)-3:], []string{"heading", "level 2", "Notes"}) {
+		t.Errorf("focus: NVDA %q, want the first line with its heading", nvda)
+	}
 	for _, s := range []struct {
 		key  string
 		want []string

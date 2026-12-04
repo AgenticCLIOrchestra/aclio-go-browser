@@ -1040,14 +1040,8 @@ const focusedElementJS = `function () {
       const sel = getSelection();
       if (sel && sel.rangeCount && el.contains(sel.focusNode)) {
         const t = sel.toString();
-        if (t.trim()) out.caret = { selected: t.slice(0, MAX) };
-        else {
-          let n = sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentElement;
-          if (n === el && el.childNodes[sel.focusOffset] && el.childNodes[sel.focusOffset].nodeType === 1) n = el.childNodes[sel.focusOffset];
-          while (n && n !== el && getComputedStyle(n).display.startsWith('inline')) n = n.parentElement;
-          const lines = ((n || el).innerText || '').split('\n').map((s) => s.trim()).filter(Boolean);
-          out.caret = { line: (lines[0] || '').slice(0, MAX) };
-        }
+        // Its line is read with its fields by the session (rich).
+        out.caret = t.trim() ? { selected: t.slice(0, MAX), rich: true } : { rich: true };
       }
     }
   } catch (e) {}

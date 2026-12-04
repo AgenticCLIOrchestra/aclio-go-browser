@@ -241,10 +241,12 @@ type AXState struct {
 }
 
 // FieldCaret is an editable field's text at its caret: the text selected,
-// or, with none, the caret's line.
+// or, with none, the caret's line. Rich is set for a rich text editor (a
+// contenteditable), whose line the session reads with its fields instead.
 type FieldCaret struct {
 	Selected string `json:"selected,omitempty"`
 	Line     string `json:"line,omitempty"`
+	Rich     bool   `json:"rich,omitempty"`
 }
 
 // ContextItem is one ancestor in FocusedElement.Context: its role and, when it

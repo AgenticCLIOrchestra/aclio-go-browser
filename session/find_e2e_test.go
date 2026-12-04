@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -16,8 +17,9 @@ func TestE2EFind(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/doc")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	// The dialog, its field's text after it: "blank" while empty.
 	dialog := []string{"Find", "dialog", "Type the text you wish to find", "combo box", "Type the text you wish to find", "edit"}
-	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F")); !reflect.DeepEqual(nvda, dialog) {
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F")); !reflect.DeepEqual(nvda, append(slices.Clone(dialog), "blank")) {
 		t.Errorf("NVDA+Control+F: NVDA %q", nvda)
 	}
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {

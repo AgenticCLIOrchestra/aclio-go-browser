@@ -33,7 +33,7 @@ func TestE2ETypingEchoSettings(t *testing.T) {
 	expect("words only", []string{"ab"}, typeText("#t", "ab "))
 	expect("NVDA+2", []string{"Speak typed characters Only in edit controls"}, press("NVDA+2"))
 	// A password field's words aren't spoken; its characters are stars.
-	expect("password", []string{"PIN", "edit", "protected", "star", "star", "star"}, typeText("#pw", "12 "))
+	expect("password", []string{"PIN", "edit", "protected", "blank", "star", "star", "star"}, typeText("#pw", "12 "))
 	expect("NVDA+3", []string{"Speak typed words Always"}, press("NVDA+3"))
 	expect("NVDA+3", []string{"Speak typed words Off"}, press("NVDA+3"))
 

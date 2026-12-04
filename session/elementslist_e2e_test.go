@@ -34,7 +34,7 @@ func TestE2EElementsList(t *testing.T) {
 		// (the top line's: no list to leave).
 		{press("Enter"), []string{"Search", "heading", "level 2"}},
 		{press("NVDA+F7"), []string{"Elements List", "dialog", "tree view", "Search", "1 of 1", "level 2"}}, // level 2 as last said
-		{press("Tab"), []string{"Filter by:", "edit", "Alt plus Y"}},
+		{press("Tab"), []string{"Filter by:", "edit", "Alt plus Y", "blank"}},
 		{typeKeys("wel"), []string{"w", "e", "l"}},
 		{press("Shift+Tab"), []string{"tree view", "level 1", "Welcome", "1 of 1"}},
 		{press("Escape"), []string{"Doc", "document", "heading", "level 2", "Search"}},

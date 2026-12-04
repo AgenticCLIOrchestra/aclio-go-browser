@@ -216,6 +216,48 @@ func richEditSpeech(a *announcer, kind editKind) bool {
 	return true
 }
 
+// richFocusLine reads, after focus speech for rich text editor fe, the line
+// at its caret as NVDA's getObjectSpeech does (getTextInfoSpeech by line):
+// with the fields it is in inside the editor ("heading level 2 Notes"),
+// "blank" for an empty one. The editor's speech state starts there.
+func richFocusLine(a *announcer, fe *preset.FocusedElement) {
+	st := a.nvda
+	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	if err != nil {
+		return
+	}
+	ed, ok := buf.byBackend[fe.NodeID]
+	if !ok {
+		return
+	}
+	st.edit = richEdit{editor: fe.NodeID}
+	e := &st.edit
+	e.stack = backendIDs(buf, append(buf.stackOf(ed), ed))
+	l, off, ok := richCaret(a, buf)
+	if !ok {
+		// No caret in it yet: its first line (getObjectSpeech's
+		// POSITION_FIRST).
+		l, off = -1, 0
+		for i, ln := range buf.lines {
+			if slices.ContainsFunc(ln.segs, func(s vbufSeg) bool { return buf.isInside(s.node, ed) }) {
+				l = i
+				break
+			}
+		}
+		if l < 0 {
+			return
+		}
+	}
+	if strings.TrimSpace(lineText(buf.lines[l])) == "" {
+		sayNVDA(a, tr(a, "blank"))
+	} else {
+		items, stack := speakSegsMarks(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, e.stack), preset.BrowseCaret, &e.cell, &e.format)
+		sayNVDA(a, items...)
+		e.stack = backendIDs(buf, stack)
+	}
+	e.line, e.off, e.at = l, off, true
+}
+
 // richText is the focused editor's text as NVDA reads it, the virtual
 // buffer's lines in it each ending in a line break (so a paragraph's
 // margin isn't a blank line), and its selection there: the anchor and the

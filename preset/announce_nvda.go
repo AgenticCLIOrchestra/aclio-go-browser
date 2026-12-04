@@ -388,8 +388,12 @@ func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, be
 	if e.value == "" {
 		out = appendNonEmpty(out, deref(e.state.Placeholder))
 	}
-	if navigable && e.value != "" {
-		out = append(out, caretTextNVDA(loc, e))
+	switch {
+	case navigable && e.value != "":
+		out = appendNonEmpty(out, caretTextNVDA(loc, e))
+	case navigable:
+		// Its empty line, after the placeholder (getTextInfoSpeech's blank).
+		out = append(out, nvdalocale.T(loc, "", "blank"))
 	}
 	return out
 }
@@ -403,6 +407,9 @@ func caretTextNVDA(loc *nvdalocale.Locale, e element) string {
 	c := FieldCaret{Line: strings.SplitN(e.value, "\n", 2)[0]}
 	if e.caret != nil {
 		c = *e.caret
+	}
+	if c.Rich && c.Selected == "" {
+		return "" // a rich text editor's line, read with its fields by the session
 	}
 	if c.Selected != "" {
 		text := c.Selected

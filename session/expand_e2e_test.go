@@ -54,7 +54,7 @@ c.addEventListener('keydown', (e) => {
 	}
 	wait := action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 100}}
 	// The page collapses it, then focus leaves it and comes back.
-	if nvda, _, _ := browseStep(t, b, press("Enter"), wait); !reflect.DeepEqual(nvda, []string{"(sound: browse mode)", "City", "combo box", "collapsed"}) {
+	if nvda, _, _ := browseStep(t, b, press("Enter"), wait); !reflect.DeepEqual(nvda, []string{"(sound: browse mode)", "City", "combo box", "collapsed", "blank"}) { // an empty editable combo box
 		t.Errorf("Enter, focus back on it: NVDA %q", nvda)
 	}
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {
