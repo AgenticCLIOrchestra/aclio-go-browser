@@ -124,4 +124,9 @@ Second line</textarea><button>Go</button>`)
 	if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"Notes", "edit", "multi line", "Second line"}) {
 		t.Errorf("focus on the field: NVDA %q", nvda)
 	}
+	// NVDA+Tab reads it as it is now: the caret back on the first line.
+	b.active.Evaluate(`() => document.getElementById('n').setSelectionRange(0, 0)`)
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); !reflect.DeepEqual(nvda, []string{"Notes", "edit", "multi line", "First line"}) {
+		t.Errorf("NVDA+Tab: NVDA %q", nvda)
+	}
 }

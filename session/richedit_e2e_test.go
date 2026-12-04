@@ -49,6 +49,10 @@ func TestE2ERichEditor(t *testing.T) {
 			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
 		}
 	}
+	// NVDA+Tab: the editor, then its line at the caret now.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); !reflect.DeepEqual(nvda, []string{"Body", "edit", "multi line", "bullet", "Two"}) {
+		t.Errorf("NVDA+Tab: NVDA %q, want the line at the caret last", nvda)
+	}
 }
 
 // In a rich text editor, selecting and deleting read the editor's text as

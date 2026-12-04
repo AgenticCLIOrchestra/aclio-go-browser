@@ -221,6 +221,14 @@ func richEditSpeech(a *announcer, kind editKind) bool {
 // with the fields it is in inside the editor ("heading level 2 Notes"),
 // "blank" for an empty one. The editor's speech state starts there.
 func richFocusLine(a *announcer, fe *preset.FocusedElement) {
+	a.nvda.edit = richEdit{editor: fe.NodeID}
+	richObjectLine(a, fe)
+}
+
+// richObjectLine reads rich text editor fe's line at its caret with its
+// fields, as getObjectSpeech does (on focus, and NVDA+Tab), with the
+// editor's speech state (started anew for another editor).
+func richObjectLine(a *announcer, fe *preset.FocusedElement) {
 	st := a.nvda
 	buf, err := buildVbuf(a.cdp, settingsOf(a))
 	if err != nil {
@@ -230,9 +238,13 @@ func richFocusLine(a *announcer, fe *preset.FocusedElement) {
 	if !ok {
 		return
 	}
-	st.edit = richEdit{editor: fe.NodeID}
+	if st.edit.editor != fe.NodeID {
+		st.edit = richEdit{editor: fe.NodeID}
+	}
 	e := &st.edit
-	e.stack = backendIDs(buf, append(buf.stackOf(ed), ed))
+	if e.stack == nil {
+		e.stack = backendIDs(buf, append(buf.stackOf(ed), ed))
+	}
 	l, off, ok := richCaret(a, buf)
 	if !ok {
 		// No caret in it yet: its first line (getObjectSpeech's
