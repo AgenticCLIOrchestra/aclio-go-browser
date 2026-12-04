@@ -679,7 +679,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   of it was heard and leaves the cursor where say all started (after a `wait`, or in a later `Perform`, it was heard
   to the end). With `AllowSkimReadingInSayAll` on (NVDA's `allowSkimReadingInSayAll`, off), such a key that moves the
   cursor (by line, page, paragraph or sentence, quick navigation, the container keys, NVDA+F3) is made, and say all goes
-  on from there to the end, as NVDA's scripts with `resumeSayAllMode` do. NVDA's modifier is written `NVDA+`,
+  on from there to the end, as NVDA's scripts with `resumeSayAllMode` do. In focus mode say all reads the focused text
+  field instead (NVDA's caret object is then the focus): from its caret to its end, a sentence at a time (the default
+  `sayAllReadingUnit`), none running past a line, blank ones silent, with no indentation, the caret left at the last
+  chunk read. A focus with no text caret has nothing to read; a rich text editor's say all isn't simulated. NVDA's modifier is written `NVDA+`,
   `Insert+` or `CapsLock+`.
 - **Paragraphs and sentences** (cursorManager's `moveByParagraph` and `moveBySentence`): Control+ArrowDown /
   Control+ArrowUp go to the start of the next / previous paragraph and read all of it. NVDA's default paragraph style

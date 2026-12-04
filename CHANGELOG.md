@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.119.0] - 2026-12-04
+
+### Added
+- Say all (NVDA+Down arrow) in focus mode reads the focused text field from its caret to its end, a sentence at a time and none past a line, as NVDA's say all at the caret does, leaving the caret at the last chunk; it was not simulated
+
 ## [0.118.2] - 2026-12-04
 
 ### Changed
@@ -1297,6 +1302,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.119.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.118.2...v0.119.0
 [0.118.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.118.1...v0.118.2
 [0.118.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.118.0...v0.118.1
 [0.118.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.117.0...v0.118.0

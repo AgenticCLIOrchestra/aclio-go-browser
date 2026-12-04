@@ -1411,6 +1411,18 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		switchMode(a, st, action.NVDAModeBrowse, false)
 		cursorToFocus(a)
 		return handled("NVDA left the focus mode it entered by itself, back to browse mode.")
+	case mode != action.NVDAModeBrowse && k.nvda && k.base == "ArrowDown" && !k.ctrl && !k.alt && !k.shift:
+		// Say all at the caret: the focused field's, not the document's
+		// (see sayallfocus.go).
+		n := 0
+		onDemand(st, func() { n = fieldSayAll(a) })
+		switch n {
+		case -1:
+			return handled("NVDA command not simulated: say all in a rich text editor in focus mode; nothing happened.")
+		case 0:
+			return handled("NVDA's say all had nothing to read: in focus mode it reads the focused field from its caret, and the caret is at the field's end or the focus has no text caret.")
+		}
+		return handled(fmt.Sprintf("NVDA read %d chunks of the focused field with say all, from its caret to its end, and left its caret at the last.", n))
 	case mode != action.NVDAModeBrowse:
 		if k.nvda {
 			return handled("NVDA command not simulated: nothing happened, and the key didn't reach the page.")
