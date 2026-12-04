@@ -525,7 +525,8 @@ The agent's prompt says that NVDA speaks another language. The page's own text i
 
 **Text in another language** (NVDA's `autoLanguageSwitching`, on: `NVDASettings.AutoLanguageSwitching`): Chromium gives
 NVDA each text's language, its nearest `lang` attribute, and reading in browse mode (and in a rich text editor) follows
-it, as NVDA's speech does, the fields around the text staying in NVDA's own language:
+it, as NVDA's speech does, the fields around the text staying in NVDA's own language: a link's or button's text is
+read in its language, its role and states in NVDA's ("same page link Hilfe und Rat"):
 - **Symbols:** the text is processed with its language's symbols ("Fragen und Antworten" for `lang="de"`), from
   `Preset.NVDATextLocales` (or `session.SetNVDATextLocales`), a map of NVDA's language codes to locales loaded as above;
   a language without one gets English's. Languages compare by their root ("de-DE" is "de"), as NVDA's

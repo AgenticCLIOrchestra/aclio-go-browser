@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.109.0] - 2026-12-04
+
+### Added
+- A link's or button's text in another language is read in it (its symbols, "German (not supported)" before it), its role and states in NVDA's own, by line and by quick navigation
+
 ## [0.108.0] - 2026-12-04
 
 ### Added
@@ -1226,6 +1231,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.109.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.108.0...v0.109.0
 [0.108.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.107.0...v0.108.0
 [0.107.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.106.1...v0.107.0
 [0.106.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.106.0...v0.106.1

@@ -940,6 +940,8 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 		fields(transition(loc, buf, stack, to, reason, cs))
 		stack = to
 		switch {
+		case s.field && fc != nil:
+			fields(fieldLang(buf, s.node, preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[s.node].field, reason)))
 		case s.field:
 			fields(preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[s.node].field, reason))
 		case buf.nodes[s.node].internal == "ListMarker":
@@ -1007,7 +1009,8 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 	var items []string
 	switch cat := buf.nodes[n].cat; {
 	case cat == preset.BrowseSingleLine || (cat == preset.BrowseMarker && (len(buf.nodes[n].children) == 0 || embeddedApp(buf, n))):
-		items = append(transition(localeOf(a), buf, from, to, preset.BrowseQuickNav, &st.cell), preset.NVDABrowseEnter(localeOf(a), buf.settings, buf.nodes[n].field, preset.BrowseQuickNav)...)
+		items = append(transition(localeOf(a), buf, from, to, preset.BrowseQuickNav, &st.cell),
+			fieldLang(buf, n, preset.NVDABrowseEnter(localeOf(a), buf.settings, buf.nodes[n].field, preset.BrowseQuickNav))...)
 	default:
 		if cat == preset.BrowseContainer || cat == preset.BrowseMarker || cat == preset.BrowseCell {
 			to = append(to, n)
