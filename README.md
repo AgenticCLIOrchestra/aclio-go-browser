@@ -511,6 +511,18 @@ In a locale, NVDA follows that locale's files, as NVDA does:
 
 The agent's prompt says that NVDA speaks another language. The page's own text is as the page has it.
 
+**Text in another language** (NVDA's `autoLanguageSwitching`, on: `NVDASettings.AutoLanguageSwitching`): Chromium gives
+NVDA each text's language, its nearest `lang` attribute, and reading in browse mode (and in a rich text editor) follows
+it, as NVDA's speech does, the fields around the text staying in NVDA's own language:
+- **Symbols:** the text is processed with its language's symbols ("Fragen und Antworten" for `lang="de"`), from
+  `Preset.NVDATextLocales` (or `session.SetNVDATextLocales`), a map of NVDA's language codes to locales loaded as above;
+  a language without one gets English's. Languages compare by their root ("de-DE" is "de"), as NVDA's
+  `autoDialectSwitching` is off, so text in NVDA's own language is processed as any other.
+- **"(not supported)":** as reading switches to a language other than the one NVDA last reported, NVDA says "German
+  (not supported)" first when its synthesizer has no voice for it (`reportNotSupportedLanguage`, speech by default):
+  the synthesizer is OneCore with its English voices, so any language but English. With `ReportLanguage` on (NVDA's
+  `reportLanguage`, off), a supported language's name is said instead ("English"). Names are in NVDA's language.
+
 **NVDA's settings.** `Preset.NVDASettings` (or `session.SetNVDASettings`) holds the settings NVDA's settings dialog has
 for what it says; nil is NVDA's own defaults (`preset.NVDADefaults()`, from its `configSpec`). To change a few, start from
 the defaults. `session.NVDASettings` reads them as they are now.

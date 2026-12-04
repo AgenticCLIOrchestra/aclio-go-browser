@@ -44,6 +44,9 @@ type vbufNode struct {
 	// format its formatting, when taken (see textformat.go).
 	marks  []markRun
 	format *preset.TextFormat
+	// lang is the node's language, as Chromium gives it: the nearest lang
+	// attribute on it or around it ("" for none; see language.go).
+	lang string
 }
 
 // vbufSeg is one piece of a line: a run of text, or a single-line field
@@ -155,6 +158,9 @@ type pageDOM struct {
 	// marks are the text nodes with text markers over them (see
 	// textmarks.go), by backendDOMNodeId.
 	marks map[int]markedText
+	// lang is each element's lang attribute (NVDA's language code root:
+	// "de"), by backendDOMNodeId.
+	lang map[int]string
 	// formats are the text nodes' formatting, by backendDOMNodeId, taken
 	// only when a setting reports it while reading (see textformat.go).
 	formats map[int]preset.TextFormat
@@ -220,7 +226,8 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 		return pageDOM{}, err
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{},
-		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{}}
+		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{},
+		lang: map[int]string{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
 			return snap.Strings[i]
@@ -269,6 +276,8 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 					if c := ariaCurrent(value); c != "" {
 						dom.current[id] = c
 					}
+				case name == "lang" || name == "xml:lang":
+					dom.lang[id] = langRoot(value)
 				case name == "aria-readonly":
 					dom.readonly[id] = strings.EqualFold(strings.TrimSpace(value), "true")
 				case name == "aria-sort":
@@ -450,6 +459,7 @@ func vbufFromNodesAt(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, f
 	}
 	for i := range b.nodes {
 		b.nodes[i].field = browseField(b, i)
+		b.nodes[i].lang = nodeLang(b, i)
 	}
 	assignTableCells(b)
 	root := docRoot(b, forceApp)
@@ -494,6 +504,17 @@ func (b *vbuf) hasFieldAncestor(i int) bool {
 }
 
 // browseField is node i as a browse field.
+// nodeLang is node i's language: the lang attribute on it or the nearest
+// node around it that has one, "" for none.
+func nodeLang(b *vbuf, i int) string {
+	for p := i; p >= 0; p = b.nodes[p].parent {
+		if l, ok := b.dom.lang[b.nodes[p].ax.BackendNodeID]; ok && b.nodes[p].ax.BackendNodeID != 0 {
+			return l
+		}
+	}
+	return ""
+}
+
 // axEditable reports whether Chromium marks n editable (its "editable"
 // property: plaintext or richtext).
 func axEditable(n cdpAXNode) bool {

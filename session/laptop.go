@@ -152,6 +152,18 @@ func SetNVDALocale(b *Browser, l *nvdalocale.Locale) {
 	st.locale = l
 }
 
+// SetNVDATextLocales sets the locales b's simulated NVDA reads text in
+// another language with, by NVDA's language code ("de"): their symbols
+// (see preset.Preset.NVDATextLocales). nil: English's for every language.
+func SetNVDATextLocales(b *Browser, m map[string]*nvdalocale.Locale) {
+	st := nvdaOf(b)
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+	}
+	st.textLocales = m
+}
+
 // SetNVDASettings sets b's simulated NVDA's verbosity settings, as NVDA's
 // settings dialog does; nil puts back NVDA's defaults (preset.NVDADefaults).
 func SetNVDASettings(b *Browser, s *preset.NVDASettings) {

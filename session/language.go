@@ -1,0 +1,112 @@
+package session
+
+import (
+	"strings"
+
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// Text in another language (NVDA's autoLanguageSwitching, on by default):
+// Chromium gives NVDA each text's language (its lang attribute, inherited),
+// and NVDA's speech marks where it changes (LangChangeCommand), the fields
+// around it in NVDA's own language. NVDA then processes the text with that
+// language's symbols (speech.speak's processText), and its speech filter
+// (languageHandling.getSpeechSequenceWithLangs) says, as reading switches to
+// a language other than the one it last reported, "<language> (not
+// supported)" when the synthesizer has no voice for it
+// (reportNotSupportedLanguage, speech by default), else its name with
+// reportLanguage on. The synthesizer is OneCore with its English voices, so
+// English is all it supports. Languages compare by their root ("de" for
+// "de-CH"), as autoDialectSwitching is off by default.
+
+// langMark starts an item of speech that is a language change, not text:
+// langMark+"de" switches to German, langMark alone back to NVDA's own.
+const langMark = "\x00lang:"
+
+// langItem is the language change to code ("" for NVDA's own language).
+func langItem(code string) string { return langMark + code }
+
+// langRoot is NVDA's language code root of a lang attribute's value: "de"
+// for "de-DE", "" for none.
+func langRoot(v string) string {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if i := strings.IndexAny(v, "-_"); i >= 0 {
+		v = v[:i]
+	}
+	return v
+}
+
+// synthLanguages are the languages the synthesizer has voices for:
+// OneCore's English (United States) voices (see synthring.go).
+var synthLanguages = map[string]bool{"en": true}
+
+// languageName is the name of language code in loc's language
+// (languageHandler.getLanguageDescription, which asks Windows): "German".
+func languageName(loc *nvdalocale.Locale, code string) string {
+	ui, err := language.Parse(strings.ReplaceAll(nvdalocale.Code(loc), "_", "-"))
+	if err != nil {
+		ui = language.English
+	}
+	tag, err := language.Parse(code)
+	if err != nil {
+		return code
+	}
+	if n := display.Tags(ui).Name(tag); n != "" {
+		return n
+	}
+	return code
+}
+
+// languagesOn reports whether NVDA follows the text's language under set
+// (languageHandling.shouldMakeLangChangeCommand).
+func languagesOn(set preset.NVDASettings) bool {
+	return set.AutoLanguageSwitching || set.ReportLanguage
+}
+
+// languageReport is what NVDA's speech filter says (in loc) as reading
+// switches to language code (not NVDA's own), with text after it: nothing
+// for the language it reported last; "<language> (not supported)" for one
+// the synthesizer has no voice for; its name with reportLanguage.
+func languageReport(a *announcer, code string) []string {
+	st := a.nvda
+	set := nvdaSettingsOf(st)
+	if code == "" || code == st.lastLang || !languagesOn(set) {
+		return nil
+	}
+	st.lastLang = code
+	loc := localeOf(a)
+	name := languageName(loc, code)
+	switch {
+	case set.AutoLanguageSwitching && !synthLanguages[code]:
+		return []string{nvdalocale.TNamed(loc, "languageNotSupported", "{lang} (not supported)", map[string]string{"lang": name})}
+	case set.ReportLanguage:
+		return []string{name}
+	}
+	return nil
+}
+
+// textLanguage is the language text in language code is processed in:
+// "" (NVDA's own) for its own language, or with languages off.
+func textLanguage(a *announcer, code string) string {
+	if code == "" || !languagesOn(nvdaSettingsOf(a.nvda)) || code == langRoot(nvdalocale.Code(localeOf(a))) {
+		return ""
+	}
+	return code
+}
+
+// localeFor is the locale NVDA processes text in language code with: its
+// own for "", the one given for code (SetNVDATextLocales), else English's
+// (nil).
+func localeFor(a *announcer, code string) *nvdalocale.Locale {
+	if code == "" {
+		return localeOf(a)
+	}
+	if a.nvda != nil {
+		return a.nvda.textLocales[code]
+	}
+	return nil
+}

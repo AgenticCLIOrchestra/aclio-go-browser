@@ -225,6 +225,8 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool { return s.SayCapForCapitals }, `"cap" with a capital letter spelled`},
 	{func(s preset.NVDASettings) bool { return s.BeepForCapitals }, "a beep before a capital letter spelled"},
 	{func(s preset.NVDASettings) bool { return s.DelayedCharacterDescriptions }, `a character's description after it, moving by character ("b", "Bravo")`},
+	{func(s preset.NVDASettings) bool { return s.AutoLanguageSwitching }, `text in another language in that language ("German (not supported)" first)`},
+	{func(s preset.NVDASettings) bool { return s.ReportLanguage }, "the language as reading switches to another"},
 }
 
 // nvdaSettingsDiffGuide tells the agent how p's NVDA settings differ from

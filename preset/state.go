@@ -46,6 +46,10 @@ type Announcement struct {
 	VoiceOver  bool   `json:"voiceOver"`
 	NVDA       bool   `json:"nvda"`
 	NVDACutOff bool   `json:"nvdaCutOff,omitempty"`
+	// Lang is the language NVDA reads NVDA's text in, its language code
+	// ("de"), when it isn't NVDA's own: its symbols are that language's
+	// (NVDA's autoLanguageSwitching). Set by the session as it speaks.
+	Lang string `json:"-"`
 }
 
 // VoiceOverSaid is VoiceOver's feed: the text of the items it spoke, in

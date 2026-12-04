@@ -76,6 +76,11 @@ type nvdaState struct {
 	// locale is the language NVDA speaks in, nil for its own English
 	// (SetNVDALocale).
 	locale *nvdalocale.Locale
+	// textLocales are the locales for text in other languages
+	// (SetNVDATextLocales), lastLang the language NVDA last reported
+	// switching to (speech's lastReportedLanguage; see language.go).
+	textLocales map[string]*nvdalocale.Locale
+	lastLang    string
 	// settings are NVDA's verbosity settings (SetNVDASettings), NVDA's
 	// defaults until set; NVDA+5, NVDA+6, NVDA+7 and NVDA+U change them.
 	settings preset.NVDASettings
@@ -363,7 +368,7 @@ func appendUtterances(a *announcer, n int, items ...preset.Announcement) []prese
 		}
 		kept = append(kept, it)
 	}
-	kept = speakSymbols(localeOf(a), kept, symbolLevelOf(a.nvda))
+	kept = speakSymbols(func(code string) *nvdalocale.Locale { return localeFor(a, code) }, kept, symbolLevelOf(a.nvda))
 	if a.nvda != nil {
 		kept = speechFilter(a.nvda, kept, n)
 	}
@@ -382,9 +387,21 @@ func symbolLevelOf(st *nvdaState) symbolLevel {
 // sayNVDA adds what NVDA alone says, as one utterance.
 func sayNVDA(a *announcer, items ...string) {
 	var said []preset.Announcement
-	for _, t := range items {
+	lang := ""
+	for i, t := range items {
+		if code, ok := strings.CutPrefix(t, langMark); ok {
+			// A language change (see language.go): reported when text
+			// follows it.
+			if slices.ContainsFunc(items[i+1:], func(s string) bool { return s != "" && !strings.HasPrefix(s, langMark) }) {
+				for _, r := range languageReport(a, code) {
+					said = append(said, preset.Announcement{Text: r, NVDA: true})
+				}
+			}
+			lang = textLanguage(a, code)
+			continue
+		}
 		if t != "" {
-			said = append(said, preset.Announcement{Text: t, NVDA: true})
+			said = append(said, preset.Announcement{Text: t, NVDA: true, Lang: lang})
 		}
 	}
 	if len(said) > 0 {
@@ -815,6 +832,16 @@ func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, re
 func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, reason preset.BrowseReason, cs *preset.NVDATableCellState, fc *formatCache) ([]string, []int) {
 	stack := from
 	var out []string
+	// With fc, the text's language too (see language.go): a change marked
+	// before its text, fields said in NVDA's own language.
+	lang := ""
+	fields := func(items []string) {
+		if len(items) > 0 && lang != "" {
+			out = append(out, langItem(""))
+			lang = ""
+		}
+		out = append(out, items...)
+	}
 	// Text that is all whitespace (an empty table cell's space) is
 	// "blank", when nothing else on the way is read.
 	blank := len(segs) > 0
@@ -823,31 +850,38 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 			blank = false
 		} else if s.text != "" {
 			to := segStack(buf, s)
-			out = append(out, transition(loc, buf, stack, to, reason, cs)...)
+			fields(transition(loc, buf, stack, to, reason, cs))
 			stack = to
 			continue
 		}
 		to := buf.stackOf(s.node)
-		out = append(out, transition(loc, buf, stack, to, reason, cs)...)
+		fields(transition(loc, buf, stack, to, reason, cs))
 		stack = to
 		switch {
 		case s.field:
-			out = append(out, preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[s.node].field, reason)...)
+			fields(preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[s.node].field, reason))
 		case buf.nodes[s.node].internal == "ListMarker":
-			out = append(out, symbolName(loc, s.text))
+			fields([]string{symbolName(loc, s.text)})
 		case s.text != "" && fc != nil:
 			// Each run of text under other markers is a format field of its
 			// own, so its text is a speech item of its own.
 			texts, formats := formatPieces(buf, s)
 			for i, t := range texts {
-				out = append(out, formatSpeech(loc, buf, fc, formats[i], false)...)
+				fields(formatSpeech(loc, buf, fc, formats[i], false))
 				if t = strings.TrimSpace(t); t != "" {
+					if l := buf.nodes[s.node].lang; l != lang {
+						out = append(out, langItem(l))
+						lang = l
+					}
 					out = append(out, t)
 				}
 			}
 		case s.text != "":
 			out = append(out, s.text)
 		}
+	}
+	if lang != "" {
+		out = append(out, langItem(""))
 	}
 	if blank {
 		out = append(out, nvdalocale.T(loc, "", "blank"))
