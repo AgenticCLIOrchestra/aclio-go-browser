@@ -29,6 +29,9 @@ type nvdaState struct {
 	// mode from (browseMode's currentExpandedControl). Both are
 	// backendDOMNodeIds, 0 for none.
 	pendingFocus, expandedControl int
+	// indent is the focused field's indentation NVDA last read (see
+	// indentation.go).
+	indent string
 	// leftField is set while a key that couldn't move a field's caret runs
 	// again in browse mode (see leaveFieldAtEdge).
 	leftField bool
@@ -574,6 +577,7 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 	same := a.last != nil && fe.NodeID != 0 && fe.NodeID == a.last.NodeID
 	if !same {
 		st.typedWord = nil // focus moved: the word being typed is forgotten (event_loseFocus)
+		st.indent = ""     // and the new field's speech starts with no indentation read
 		// The review cursor follows: to the browse mode cursor, now on fe, in
 		// browse mode (followCaret), else to fe (followFocus).
 		defer func() {
