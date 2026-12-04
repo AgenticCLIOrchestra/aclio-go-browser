@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.121.1] - 2026-12-04
+
+### Fixed
+- Say all in a focused field cut off by a key in the same batch, before any of it was heard, left the caret at the last chunk: it stays where say all started, as NVDA moves it only as each chunk's speech starts
+
 ## [0.121.0] - 2026-12-04
 
 ### Added
@@ -1312,6 +1317,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.121.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.121.0...v0.121.1
 [0.121.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.120.0...v0.121.0
 [0.120.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.119.0...v0.120.0
 [0.119.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.118.2...v0.119.0

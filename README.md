@@ -685,7 +685,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   field instead (NVDA's caret object is then the focus): from its caret to its end, a sentence at a time (the default
   `sayAllReadingUnit`), none running past a line, blank ones silent, with no indentation, the caret left at the last
   chunk read. A rich text editor is read the same way from the virtual buffer, with the fields entered and left on the
-  way ("list with 2 items bullet One"), in the editor's speech state. A focus with no text caret has nothing to read. NVDA's modifier is written `NVDA+`,
+  way ("list with 2 items bullet One"), in the editor's speech state. A focus with no text caret has nothing to read.
+  Cut off by a key in the same `Perform`, say all leaves the field's caret (and the editor's speech state) where it
+  started, as in browse mode. NVDA's modifier is written `NVDA+`,
   `Insert+` or `CapsLock+`.
 - **Paragraphs and sentences** (cursorManager's `moveByParagraph` and `moveBySentence`): Control+ArrowDown /
   Control+ArrowUp go to the start of the next / previous paragraph and read all of it. NVDA's default paragraph style

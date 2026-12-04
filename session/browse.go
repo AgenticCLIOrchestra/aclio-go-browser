@@ -139,6 +139,9 @@ type nvdaState struct {
 	// sayAllMark is where the last say all started, while a key in the
 	// same batch could still cut it off (see interrupt.go).
 	sayAllMark *sayAllMark
+	// fieldSayAllMark is where the last say all in a focused field started
+	// (see sayallfocus.go), likewise.
+	fieldSayAllMark *fieldSayAllMark
 	// docRoot is the backend id of the root of the browse mode document the
 	// cursor is in (the page's, or a dialog's: see docRoot), docCursors the
 	// cursors of the page's other documents, and appBrowse set when NVDA+Space

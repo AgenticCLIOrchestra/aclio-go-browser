@@ -52,6 +52,7 @@ func startBatch(a *announcer) {
 	a.batching, a.batchFrom, a.focusSpans = true, len(a.said), nil
 	if a.nvda != nil {
 		a.nvda.sayAllMark = nil // say all before the batch was heard
+		a.nvda.fieldSayAllMark = nil
 	}
 }
 
@@ -89,6 +90,13 @@ func cutOffForKey(b *Browser, k string) {
 			st.sayAllCut = true // the key came during say all (see skimKey)
 		}
 		st.sayAllMark = nil
+	}
+	// Likewise a say all in a focused field: its caret goes back.
+	if st := a.nvda; st != nil && st.fieldSayAllMark != nil {
+		if m := st.fieldSayAllMark; a.batching && m.said >= a.batchFrom {
+			restoreFieldSayAll(a, m)
+		}
+		st.fieldSayAllMark = nil
 	}
 }
 
