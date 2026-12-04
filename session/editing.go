@@ -307,7 +307,6 @@ func pressInField(b *Browser, key string, press func() error) error {
 	}
 	processAnnouncements(a)
 	a.mu.Lock()
-	defer a.mu.Unlock()
 	after := caretNow()
 	switch {
 	case !after.OK:
@@ -315,6 +314,19 @@ func pressInField(b *Browser, key string, press func() error) error {
 		// A rich text editor's caret, read through its fields.
 	default:
 		speakEdit(a, kind, before, after)
+	}
+	// A caret that didn't move (an arrow at the field's edge), with
+	// autoPassThroughOnCaretMove: after the field's own speech, the key
+	// again in browse mode, from that edge (see leaveFieldAtEdge).
+	stuck := after.OK && after.Start == before.Start && after.End == before.End && after.Text == before.Text
+	left := stuck && (kind == editMoveChar || kind == editMoveLine) && leaveFieldAtEdge(a, k)
+	a.mu.Unlock()
+	if left {
+		_, _, err := nvdaKey(b, key)
+		a.mu.Lock()
+		finishLeavingField(a)
+		a.mu.Unlock()
+		return err
 	}
 	return nil
 }
