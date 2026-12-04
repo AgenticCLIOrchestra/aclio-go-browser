@@ -93,6 +93,8 @@ type nvdaState struct {
 	// edit is NVDA's speech state in the focused rich text editor (see
 	// richedit.go).
 	edit richEdit
+	// ring is the synth settings ring (see synthring.go).
+	ring synthRing
 	// letterNavOff is set while single letter navigation is off
 	// (NVDA+Shift+Space; singleLetterNavEnabled): in browse mode, character
 	// keys reach the page. Each new document starts with it on.
@@ -1140,6 +1142,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		last := slices.Clone(st.lastSpeech)
 		onDemand(st, func() { sayNVDA(a, last...) })
 		return handled("NVDA repeated the last thing it said; the key didn't reach the page.")
+	}
+	// The synth settings ring (see synthring.go).
+	if msg, ok := synthRingKey(a, gestureID(k)); ok {
+		return handled(msg)
 	}
 	// The global information commands (see globalinfo.go).
 	switch gestureID(k) {

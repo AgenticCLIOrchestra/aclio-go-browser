@@ -450,6 +450,15 @@ separate screen reader, goes on talking, and NVDA's browse / focus mode sounds p
 all of them; it must include `talk`), and `Run` passes it to the session (`session.SetNVDASpeechModes`). `Blind()`
 cycles between `talk` and `on-demand` only: `off` and `beeps` leave a blind user nothing to hear.
 
+**NVDA's synth settings ring** (`synthSettingsRing`; laptop NVDA+Shift+Control with the same keys): the settings of
+NVDA's default synthesizer on Windows 10 and 11, OneCore, that are in the ring: Voice, Rate, Rate boost, Pitch,
+Volume, starting on Rate. NVDA+Control+ArrowRight / ArrowLeft move to the next / previous one, NVDA+Control+ArrowUp /
+ArrowDown change it by its step (5), NVDA+Control+Page Up / Page Down by 20, each saying "<setting> <value>" ("Rate
+55", "Rate boost on", "Voice Microsoft David - English (United States)"). The numbers start at 50, within 0 to 100,
+and the voices are OneCore's English (United States) ones. Nothing else changes: the transcript has no rate, pitch
+or voice. NVDA's speech dictionaries (default, voice and temporary) are empty unless a user adds entries, so they
+change no wording and aren't simulated.
+
 **NVDA's symbol level.** Everything NVDA says goes through its symbol processing, as NVDA's own
 (`characterProcessing`, over its English `symbols.dic`) does, at its symbol level: `some` by default. NVDA+P cycles the
 level, in every mode, as its `script_cycleSpeechSymbolLevel` does: `most`, `all`, `none`, then `some` again ("Symbol
