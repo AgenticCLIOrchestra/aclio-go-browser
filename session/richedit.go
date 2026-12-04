@@ -30,6 +30,7 @@ type richEdit struct {
 	format    formatCache
 	line, off int
 	at        bool
+	indent    string // the indentation last read by line (NVDA's indentationCache)
 }
 
 // richCaretJS finds the text node of one end of the selection (which:
@@ -184,13 +185,7 @@ func richEditSpeech(a *announcer, kind editKind) bool {
 	text := []rune(lineText(buf.lines[l]))
 	switch kind {
 	case editMoveLine:
-		if strings.TrimSpace(string(text)) == "" {
-			sayNVDA(a, tr(a, "blank"))
-			break
-		}
-		items, stack := speakSegsMarks(loc, buf, buf.lines[l].segs, nodesOf(buf, e.stack), preset.BrowseCaret, &e.cell, &e.format)
-		sayNVDA(a, items...)
-		e.stack = backendIDs(buf, stack)
+		richLine(a, buf, l)
 	case editMoveChar, editMoveWord:
 		var items []string
 		if e.at {
@@ -260,14 +255,24 @@ func richObjectLine(a *announcer, fe *preset.FocusedElement) {
 			return
 		}
 	}
-	if strings.TrimSpace(lineText(buf.lines[l])) == "" {
-		sayNVDA(a, tr(a, "blank"))
-	} else {
-		items, stack := speakSegsMarks(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, e.stack), preset.BrowseCaret, &e.cell, &e.format)
-		sayNVDA(a, items...)
+	richLine(a, buf, l)
+	e.line, e.off, e.at = l, off, true
+}
+
+// richLine says the focused editor's line l read by line, with the
+// editor's speech state: its indentation first when it differs from the
+// last read there (see indentation.go), then the line with its fields, or
+// "blank".
+func richLine(a *announcer, buf *vbuf, l int) {
+	e := &a.nvda.edit
+	blank := strings.TrimSpace(lineText(buf.lines[l])) == ""
+	items := []string{tr(a, "blank")}
+	if !blank {
+		var stack []int
+		items, stack = speakSegsMarks(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, e.stack), preset.BrowseCaret, &e.cell, &e.format)
 		e.stack = backendIDs(buf, stack)
 	}
-	e.line, e.off, e.at = l, off, true
+	sayNVDA(a, append(indentationSpeech(a, buf.lines[l].indent, blank, &e.indent), items...)...)
 }
 
 // richText is the focused editor's text as NVDA reads it, the virtual
