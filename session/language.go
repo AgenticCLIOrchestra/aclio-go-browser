@@ -98,6 +98,34 @@ func textLanguage(a *announcer, code string) string {
 	return code
 }
 
+// fieldLang marks, in field node n's speech items, its text (its content,
+// or a name that is its text) with n's language, as NVDA reads a field's
+// text in it and its role and states in its own (getTextInfoSpeech's
+// LangChangeCommand before the text, fields in the default language).
+func fieldLang(buf *vbuf, n int, items []string) []string {
+	lang := buf.nodes[n].lang
+	if lang == "" {
+		return items
+	}
+	f := buf.nodes[n].field
+	text := strings.TrimSpace(f.Content)
+	if text == "" {
+		text = strings.TrimSpace(f.Name)
+	}
+	if text == "" {
+		return items
+	}
+	out := make([]string, 0, len(items)+2)
+	for _, it := range items {
+		if it == text {
+			out = append(out, langItem(lang), it, langItem(""))
+			continue
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
 // localeFor is the locale NVDA processes text in language code with: its
 // own for "", the one given for code (SetNVDATextLocales), else English's
 // (nil).

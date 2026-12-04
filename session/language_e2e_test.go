@@ -27,6 +27,7 @@ func TestE2ELanguageSwitching(t *testing.T) {
 <p lang="de">Noch &amp; mehr</p>
 <p>Back</p>
 <p lang="de">Wieder</p>
+<p lang="de"><a href="#h">Hilfe &amp; Rat</a></p>
 </html>`)
 	}))
 	t.Cleanup(srv.Close)
@@ -46,6 +47,14 @@ func TestE2ELanguageSwitching(t *testing.T) {
 		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
 			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
 		}
+	}
+	// A link's text in its language, its role in NVDA's: by line (German
+	// still the last reported) and by quick navigation (English between).
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"same page", "link", "Hilfe UND Rat"}) {
+		t.Errorf("the link's line: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Control+Home"), press("k")); !reflect.DeepEqual(nvda[len(nvda)-4:], []string{"German (not supported)", "Hilfe UND Rat", "same page", "link"}) {
+		t.Errorf("K to the link: NVDA %q", nvda)
 	}
 	set := preset.NVDADefaults()
 	set.AutoLanguageSwitching = false
