@@ -192,6 +192,10 @@ The two hear the same events, each in its own wording and order (see below), but
   - **`aria-busy`:** only the region root's silences it, and when busy ends NVDA says nothing.
   - **Names:** a changed `aria-label` or `aria-description` in a region is spoken (when "text" is relevant).
   - **Alerts:** an inserted or revealed `alert` (or an element given the role) is NVDA's alert event, not a live region change. NVDA speaks it as an object: its name, "alert", and its text as its description (NVDA's dialog text). Then it speaks its focusable parts ("Undo", "button"), or, for an alert with no text of its own, its headings, lists and list items too. It's spoken even if `aria-busy` or `aria-live="off"`, but not when focus is in it.
+  - **`ariaNotify`:** `document.ariaNotify(text)` (or an element's) is spoken by both readers. Chrome on Windows raises
+    it as a UI Automation notification, which NVDA speaks as a message whatever it reads Chrome with, and on macOS posts
+    it to VoiceOver as an announcement. `{ interrupt: "all" }` cuts off what NVDA was still saying first; `"none"` and
+    `"pending"` don't. (With Chrome's UI Automation provider off, Chrome puts it in hidden live regions instead.)
   - **Tooltips:** a `role="tooltip"` that appears isn't announced. NVDA reports a tooltip as it shows only for Windows'
     own tooltips (its `ToolTip` behaviour is for the `tooltips_class32` window class), and only with `reportTooltips`
     on, off by default. A tooltip that describes the focused element (`aria-describedby`) is read as its description.
