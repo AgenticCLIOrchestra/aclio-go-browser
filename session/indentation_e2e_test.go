@@ -44,6 +44,16 @@ func TestE2ELineIndentation(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("ArrowUp")); !reflect.DeepEqual(nvda, []string{"(sound: indent tone 247 Hz)", "w"}) {
 		t.Errorf("ArrowUp with tones: NVDA %q", nvda)
 	}
+	// NVDA+Up arrow reads by line too: down to "end" with the setting off,
+	// then on, it says its indentation, changed from the tab read last.
+	set.ReportLineIndentation = preset.NVDAIndentationOff
+	SetNVDASettings(b, &set)
+	browseStep(t, b, press("ArrowDown"))
+	set.ReportLineIndentation = preset.NVDAIndentationSpeech
+	SetNVDASettings(b, &set)
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp")); !reflect.DeepEqual(nvda, []string{"no indent", "end"}) {
+		t.Errorf("NVDA+Up arrow in the field: NVDA %q", nvda)
+	}
 }
 
 // In browse mode, a <pre>'s lines are lines of their own, as NVDA's buffer
@@ -77,5 +87,16 @@ func TestE2EBrowseIndentation(t *testing.T) {
 	}
 	if nvda, _, _ := browseStep(t, b, press("Control+Home"), press("NVDA+ArrowDown")); !reflect.DeepEqual(nvda[len(nvda)-6:], []string{"Intro", "if x:", "y equals 1", "z", "end", "Out"}) {
 		t.Errorf("say all: NVDA %q", nvda)
+	}
+	// NVDA+Up arrow reads by line too: moved to "y = 1" with the setting
+	// off (nothing read of indentation), then on, it says the indentation.
+	set.ReportLineIndentation = preset.NVDAIndentationOff
+	SetNVDASettings(b, &set)
+	browseStep(t, b, press("Control+Home"), press("ArrowDown"), press("ArrowDown"), press("ArrowDown"), press("ArrowDown")) // end
+	browseStep(t, b, press("ArrowUp"), press("ArrowUp"))                                                                    // y = 1
+	set.ReportLineIndentation = preset.NVDAIndentationSpeech
+	SetNVDASettings(b, &set)
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp")); !reflect.DeepEqual(nvda, []string{"4 space", "y equals 1"}) {
+		t.Errorf("NVDA+Up arrow: NVDA %q", nvda)
 	}
 }
