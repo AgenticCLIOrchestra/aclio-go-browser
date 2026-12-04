@@ -760,6 +760,9 @@ func axState(n cdpAXNode) preset.AXState {
 			}
 		case "multiselectable":
 			st.Multiselectable = isBool && b
+		case "busy":
+			// CDP gives it as the number 1, typed boolean.
+			st.Busy = isBool && b || isNum && num != 0
 		case "orientation":
 			if isStr {
 				st.Orientation = &str

@@ -544,6 +544,11 @@ func stateWordsNVDA(loc *nvdalocale.Locale, e element, r nvdaRole, change bool) 
 			add(2, "not selected")
 		}
 	}
+	// aria-busy: Chromium's STATE_SYSTEM_BUSY (not on a document with
+	// content), NVDA's busy.
+	if st.Busy && r.kind != "DOCUMENT" {
+		add(3, "busy")
+	}
 	if r.kind == "TOGGLEBUTTON" {
 		switch *st.Pressed {
 		case "true":

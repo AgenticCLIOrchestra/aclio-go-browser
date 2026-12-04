@@ -231,6 +231,7 @@ type AXState struct {
 	ReadOnly        bool     `json:"readOnly,omitempty"`        // read-only field
 	Required        bool     `json:"required,omitempty"`        // required field (also from the DOM, see above)
 	Multiselectable bool     `json:"multiselectable,omitempty"` // listboxes, grids, … that allow several selected
+	Busy            bool     `json:"busy,omitempty"`            // aria-busy: being updated
 	Modal           bool     `json:"modal,omitempty"`           // modal dialogs
 	Multiline       bool     `json:"multiline,omitempty"`       // a multi-line text field (a <textarea>, …)
 	Editable        bool     `json:"editable,omitempty"`        // takes typed text (a text field, a contenteditable, an editable combo box)
