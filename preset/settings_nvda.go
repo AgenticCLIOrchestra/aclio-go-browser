@@ -90,6 +90,10 @@ type NVDASettings struct {
 	// says its role and states first (mouse.reportObjectRoleOnMouseEnter,
 	// off by default).
 	ReportObjectRoleOnMouseEnter bool
+	// MouseTextUnit is how much text under the pointer NVDA speaks
+	// (mouse.mouseTextUnit): the paragraph by default ("" or
+	// NVDAMouseParagraph), or the line, word or character.
+	MouseTextUnit NVDAMouseTextUnit
 
 	// ParagraphStyle is what Control+ArrowDown / ArrowUp move by
 	// (documentNavigation.paragraphStyle): NVDA's buffer paragraph for
@@ -188,6 +192,17 @@ const (
 	NVDATableHeadersRows           NVDATableHeaders = "rows"
 	NVDATableHeadersColumns        NVDATableHeaders = "columns"
 	NVDATableHeadersOff            NVDATableHeaders = "off"
+)
+
+// NVDAMouseTextUnit is the text unit NVDA reads under the pointer (its
+// mouseTextUnit).
+type NVDAMouseTextUnit string
+
+const (
+	NVDAMouseParagraph NVDAMouseTextUnit = "paragraph" // the default
+	NVDAMouseLine      NVDAMouseTextUnit = "line"
+	NVDAMouseWord      NVDAMouseTextUnit = "word"
+	NVDAMouseCharacter NVDAMouseTextUnit = "character"
 )
 
 // NVDALineIndentation is how NVDA reports a line's indentation (its
@@ -326,6 +341,11 @@ func validateNVDASettings(s NVDASettings) error {
 	case "", NVDAParagraphApplication, NVDAParagraphSingleLineBreak, NVDAParagraphMultiLineBreak: // "" is the default
 	default:
 		errs = append(errs, fmt.Errorf("NVDASettings.ParagraphStyle: unknown style %q", s.ParagraphStyle))
+	}
+	switch s.MouseTextUnit {
+	case "", NVDAMouseParagraph, NVDAMouseLine, NVDAMouseWord, NVDAMouseCharacter: // "" is the paragraph
+	default:
+		errs = append(errs, fmt.Errorf("NVDASettings.MouseTextUnit: unknown unit %q", s.MouseTextUnit))
 	}
 	switch s.ReportLineIndentation {
 	case "", NVDAIndentationOff, NVDAIndentationSpeech, NVDAIndentationTones, NVDAIndentationBoth: // "" is off

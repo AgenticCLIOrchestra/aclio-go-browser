@@ -231,6 +231,9 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool {
 		return s.ReportLineIndentation != "" && s.ReportLineIndentation != preset.NVDAIndentationOff
 	}, `a line's indentation, moving by line in a text field ("4 space")`},
+	{func(s preset.NVDASettings) bool {
+		return s.MouseTextUnit != "" && s.MouseTextUnit != preset.NVDAMouseParagraph
+	}, "only a line, word or character of the text under the mouse, not its paragraph"},
 }
 
 // nvdaSettingsDiffGuide tells the agent how p's NVDA settings differ from

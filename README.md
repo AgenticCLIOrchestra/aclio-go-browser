@@ -570,7 +570,10 @@ the defaults. `session.NVDASettings` reads them as they are now.
 - **Review cursor:** `FollowCaret` (the browse mode cursor moves the review cursor) and `FollowFocus` (focus moves the
   navigator object).
 - **Mouse:** `MouseTracking` (NVDA's `enableMouseTracking`, on): hovering speaks the text under the pointer;
-  `ReportObjectRoleOnMouseEnter` (off): an object the pointer enters says its role first.
+  `ReportObjectRoleOnMouseEnter` (off): an object the pointer enters says its role first; `MouseTextUnit` (NVDA's
+  `mouseTextUnit`: `paragraph`, the default, `line`, `word` or `character`) is how much of the text under the pointer it
+  speaks: over "Read the terms first." by word "Read", then "the", by character "R". A line is the characters drawn on
+  the pointer's line in that text.
 - **Capitals:** `SayCapForCapitals` and `BeepForCapitals` (NVDA's synthesizer settings `sayCapForCapitals` and
   `beepForCapitals`, both off) spell a capital letter, wherever NVDA spells (moving by character, typing echo, review
   and spelling commands), with "cap" around it ("cap", "B") and a beep before it ("(sound: capital beep)"), as

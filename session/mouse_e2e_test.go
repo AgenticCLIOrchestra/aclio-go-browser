@@ -1,11 +1,13 @@
 package session
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 func hover(sel string) action.Action {
@@ -14,6 +16,42 @@ func hover(sel string) action.Action {
 
 func hoverAt(x, y float64) action.Action {
 	return action.Action{Type: action.TypeHover, Data: action.Hover{Target: action.Target{Point: &action.Point{X: x, Y: y}}}}
+}
+
+// mouseTextUnit: hovering speaks that unit of the text under the pointer,
+// a word ("Read", then "the"), a character ("R"), not the paragraph.
+func TestE2EMouseTextUnit(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	at := func(from, to int) action.Action {
+		v, err := b.active.Evaluate(fmt.Sprintf(`() => { const t = document.querySelector('p').firstChild; const r = document.createRange(); r.setStart(t, %d); r.setEnd(t, %d); const b = r.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }`, from, to))
+		if err != nil {
+			t.Fatal(err)
+		}
+		pt := v.([]any)
+		return hoverAt(toFloat(pt[0]), toFloat(pt[1]))
+	}
+	set := preset.NVDADefaults()
+	set.MouseTextUnit = preset.NVDAMouseWord
+	SetNVDASettings(b, &set)
+	for _, s := range []struct {
+		do   action.Action
+		want []string
+	}{
+		{at(0, 4), []string{"Read"}},
+		{at(5, 8), []string{"the"}},
+		{at(5, 8), nil}, // the same word
+	} {
+		if nvda, _, _ := browseStep(t, b, s.do); len(nvda)+len(s.want) > 0 && !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("word: NVDA %q, want %q", nvda, s.want)
+		}
+	}
+	set.MouseTextUnit = preset.NVDAMouseCharacter
+	SetNVDASettings(b, &set)
+	if nvda, _, _ := browseStep(t, b, at(0, 1)); !reflect.DeepEqual(nvda, []string{"R"}) {
+		t.Errorf("character: NVDA %q", nvda)
+	}
 }
 
 // With mouse tracking on (NVDA's default), hovering speaks the text under
