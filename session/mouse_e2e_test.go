@@ -54,6 +54,33 @@ func TestE2EMouseTextUnit(t *testing.T) {
 	}
 }
 
+// followMouse: the review cursor follows the pointer, to the character
+// under it; off (the default), it stays.
+func TestE2EFollowMouse(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	at := func(from, to int) action.Action {
+		v, err := b.active.Evaluate(fmt.Sprintf(`() => { const t = document.querySelector('p').firstChild; const r = document.createRange(); r.setStart(t, %d); r.setEnd(t, %d); const b = r.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }`, from, to))
+		if err != nil {
+			t.Fatal(err)
+		}
+		pt := v.([]any)
+		return hoverAt(toFloat(pt[0]), toFloat(pt[1]))
+	}
+	browseStep(t, b, at(2, 3)) // the "a" of "Read"
+	if nvda, _, _ := browseStep(t, b, press("Numpad2")); reflect.DeepEqual(nvda, []string{"a"}) {
+		t.Errorf("followMouse off: the review cursor moved to the pointer")
+	}
+	set := preset.NVDADefaults()
+	set.FollowMouse = true
+	SetNVDASettings(b, &set)
+	browseStep(t, b, at(0, 1), at(2, 3))
+	if nvda, _, _ := browseStep(t, b, press("Numpad2")); !reflect.DeepEqual(nvda, []string{"a"}) {
+		t.Errorf("followMouse on, Numpad2: NVDA %q, want the a under the pointer", nvda)
+	}
+}
+
 // With mouse tracking on (NVDA's default), hovering speaks the text under
 // the pointer, cut at the objects inside its object ("Read the" before the
 // link, "terms" on it), only when that chunk changes; NVDA+M turns it off.
