@@ -335,6 +335,9 @@ read before and after each key, so what's spoken is what the browser did. VoiceO
   the same text, the buffer's lines each ending in a line break, not the editor's `innerText` and the page source's
   white space: Shift+ArrowDown from the start of a paragraph is "One two selected". Everything inside the editor is
   content, not fields of its own, and not clickable: only the contenteditable element gets Chromium's click action.
+- **Enter** (editableText's `caret_newLine`): once the caret moved, the new line from its start to the caret, blank
+  left unsaid: so a plain Enter says nothing, and a line the page starts, an editor's continued numbering ("2."),
+  is read. In a field where Enter doesn't move the caret (a single-line one), nothing.
 - **Deleting:** Backspace speaks the character it deleted, Control+Backspace the word, before what the page did
   meanwhile (a combo box collapsing, a live region), as NVDA's script speaks it before its queued events run. Delete
   speaks the character now at the caret, Control+Delete the word.

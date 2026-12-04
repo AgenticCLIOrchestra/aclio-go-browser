@@ -16,7 +16,7 @@ func TestEditKindOf(t *testing.T) {
 		"Backspace": editBackspace, "Shift+Backspace": editBackspace, "Control+Backspace": editBackspaceWord,
 		"Delete": editDelete, "Control+Delete": editDeleteWord,
 		"Shift+ArrowLeft": editSelect, "Shift+Control+End": editSelect, "Control+a": editSelect,
-		"Tab": editNone, "Enter": editNone, "NVDA+a": editNone, "Alt+ArrowDown": editNone, "Control+c": editNone,
+		"Tab": editNone, "Enter": editNewLine, "Shift+Enter": editNone, "NVDA+a": editNone, "Alt+ArrowDown": editNone, "Control+c": editNone,
 	} {
 		if got := editKindOf(parseKey(k)); got != want {
 			t.Errorf("editKindOf(%q) = %v, want %v", k, got, want)
