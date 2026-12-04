@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -128,5 +129,38 @@ Second line</textarea><button>Go</button>`)
 	b.active.Evaluate(`() => document.getElementById('n').setSelectionRange(0, 0)`)
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); !reflect.DeepEqual(nvda, []string{"Notes", "edit", "multi line", "First line"}) {
 		t.Errorf("NVDA+Tab: NVDA %q", nvda)
+	}
+}
+
+// A field's caret is placed in its text by character, however the page
+// counts it: an emoji before the caret (two UTF-16 code units, one
+// character) doesn't shift what is read at it.
+func TestE2EFieldCaretPastEmoji(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, "<!doctype html><title>Emoji</title><textarea aria-label=\"Notes\">\U0001F600xy\n\U0001F600 Two</textarea>")
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	b.active.Evaluate(`() => document.querySelector('textarea').setSelectionRange(0, 0)`)
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"ArrowRight", []string{"x"}},
+		{"ArrowRight", []string{"y"}},
+		{"ArrowDown", []string{"\U0001F600 Two"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+	}
+	// Say all from the second line's start (four code units in, three
+	// characters) reads all of it.
+	b.active.Evaluate(`() => document.querySelector('textarea').setSelectionRange(4, 4)`)
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowDown")); len(nvda) != 1 || !strings.HasSuffix(nvda[0], "Two") || !strings.HasPrefix(nvda[0], "\U0001F600") {
+		t.Errorf("say all: NVDA %q", nvda)
 	}
 }

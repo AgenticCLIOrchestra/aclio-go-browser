@@ -118,7 +118,7 @@ func fieldSayAll(a *announcer) int {
 		}
 	}
 	if len(starts) > 0 {
-		last := starts[len(starts)-1]
+		last := utf16Offset(text, starts[len(starts)-1])
 		callOnFocus(a, fmt.Sprintf(`function () { if (typeof this.setSelectionRange === 'function') this.setSelectionRange(%d, %d); }`, last, last), nil) //nolint:errcheck // best effort: the caret only follows the reading
 		a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup})                                                              //nolint:errcheck // best-effort cleanup
 	}

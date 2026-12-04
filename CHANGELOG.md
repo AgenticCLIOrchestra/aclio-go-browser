@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.121.2] - 2026-12-04
+
+### Fixed
+- A text field's caret was placed in its text by UTF-16 code units, so a character outside the Basic Multilingual Plane (an emoji) before it shifted what was read at the caret (moving by character read the next one, say all started late): offsets are characters now, and say all puts the caret back in code units
+
 ## [0.121.1] - 2026-12-04
 
 ### Fixed
@@ -1317,6 +1322,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.121.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.121.1...v0.121.2
 [0.121.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.121.0...v0.121.1
 [0.121.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.120.0...v0.121.0
 [0.120.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.119.0...v0.120.0
