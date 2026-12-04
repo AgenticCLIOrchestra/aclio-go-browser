@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.99.0] - 2026-12-04
+
+### Added
+- Text in another language (a `lang` attribute), as NVDA's `autoLanguageSwitching` reads it: browse mode and rich text editor reading process it with that language's symbols, and say "German (not supported)" first as reading switches to a language the synthesizer (OneCore's English voices) has no voice for
+- `Preset.NVDATextLocales` and `session.SetNVDATextLocales`: the locales for text in other languages
+- `NVDASettings.AutoLanguageSwitching` (on by default) and `ReportLanguage` (off)
+- `preset.Announcement.Lang`
+- `TestE2ELanguageSwitching`
+
+### Changed
+- `golang.org/x/text` is a direct dependency (language names)
+
 ## [0.98.0] - 2026-12-03
 
 ### Added
@@ -1146,6 +1158,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.99.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.98.0...v0.99.0
 [0.98.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.97.0...v0.98.0
 [0.97.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.96.0...v0.97.0
 [0.96.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.95.0...v0.96.0

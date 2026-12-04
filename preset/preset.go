@@ -64,6 +64,12 @@ type Preset struct {
 	// files for it (see nvdalocale.Load). nil is NVDA's own English. It is
 	// separate from Language, which words VoiceOver.
 	NVDALocale *nvdalocale.Locale
+	// NVDATextLocales are the locales NVDA reads text in another language
+	// with (a page's lang attribute), by NVDA's language code ("de", "fr"):
+	// their symbols, as NVDA's autoLanguageSwitching processes such text
+	// with that language's. Text in a language not here is read with
+	// English's symbols. Like NVDALocale, they come from NVDA's own files.
+	NVDATextLocales map[string]*nvdalocale.Locale
 	// NVDASettings are the simulated NVDA's verbosity settings, for a preset
 	// that perceives the focused element, as NVDA's settings dialog has
 	// them; nil is NVDA's defaults (NVDADefaults). To change a few, start

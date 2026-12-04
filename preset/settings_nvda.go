@@ -104,6 +104,15 @@ type NVDASettings struct {
 
 	SayCapForCapitals bool // "cap" with it: "cap", "A" (sayCapForCapitals)
 	BeepForCapitals   bool // a beep before it: "(sound: capital beep)" (beepForCapitals)
+	// AutoLanguageSwitching: text in another language (its lang attribute)
+	// is read in it: with its symbols, and, as the synthesizer (OneCore's
+	// English voices) has no voice for it, "German (not supported)" first
+	// (autoLanguageSwitching with reportNotSupportedLanguage's speech, on
+	// by default).
+	AutoLanguageSwitching bool
+	// ReportLanguage: the language's name as reading switches to it
+	// ("French"; reportLanguage, off by default).
+	ReportLanguage bool
 	// DelayedCharacterDescriptions: moving by character, a character with
 	// a description is followed, after a pause, by it: "b", "Bravo"
 	// (delayedCharacterDescriptions, off by default).
@@ -202,6 +211,7 @@ func NVDADefaults() NVDASettings {
 		ReportFrames:                 true,
 		ReportHighlight:              true,
 		ReportSpellingErrors:         true,
+		AutoLanguageSwitching:        true,
 		ReportClickable:              true,
 		ParagraphStyle:               NVDAParagraphApplication,
 		UseScreenLayout:              true,

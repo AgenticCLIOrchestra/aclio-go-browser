@@ -280,15 +280,20 @@ next:
 // it speaks them: an item that changes is NVDA's alone from then on (with
 // VoiceOver's own item kept, as it was, before it), its white space
 // collapsed; one left blank isn't spoken. Its sounds and beeps aren't
-// speech, and stay as they are. A locale (loc) processes with its own
-// symbols, over English's (nvdalocale.ProcessSymbols); nil with NVDA's own
-// English.
-func speakSymbols(loc *nvdalocale.Locale, items []preset.Announcement, level symbolLevel) []preset.Announcement {
+// speech, and stay as they are. Each item is processed with the locale of
+// its language (locFor of its Lang, "" for NVDA's own; locFor nil: nil):
+// with its own symbols, over English's (nvdalocale.ProcessSymbols); nil
+// with NVDA's own English.
+func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announcement, level symbolLevel) []preset.Announcement {
 	out := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
 		if !it.NVDA || strings.HasPrefix(it.Text, "(sound: ") || it.Text == "(beep)" {
 			out = append(out, it)
 			continue
+		}
+		var loc *nvdalocale.Locale
+		if locFor != nil {
+			loc = locFor(it.Lang)
 		}
 		processed, ok := nvdalocale.ProcessSymbols(loc, it.Text, int(level))
 		if !ok {

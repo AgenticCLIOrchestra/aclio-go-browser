@@ -182,6 +182,7 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 		session.SetNVDAModes(b, modes)
 		session.SetNVDAKeyboardLayout(b, p.NVDAKeyboardLayout)
 		session.SetNVDALocale(b, p.NVDALocale)
+		session.SetNVDATextLocales(b, p.NVDATextLocales)
 		session.SetNVDASettings(b, p.NVDASettings)
 	}
 	// One session for the whole task: with Claude, one CLI process serves
