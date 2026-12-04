@@ -251,6 +251,25 @@ func pressInField(b *Browser, key string, press func() error) error {
 	if kind != editNone {
 		before = caretOf(a)
 	}
+	// In a rich text editor, selecting and deleting read its text as
+	// NVDA does, from the virtual buffer's lines (see richedit.go).
+	rich := false
+	switch kind {
+	case editSelect, editBackspace, editBackspaceWord, editDelete, editDeleteWord:
+		if before.Rich {
+			if c := richCaretOf(a); c.OK {
+				before, rich = c, true
+			}
+		}
+	}
+	caretNow := func() fieldCaret {
+		if rich {
+			if c := richCaretOf(a); c.OK {
+				return c
+			}
+		}
+		return caretOf(a)
+	}
 	if nvdaTyping(a) {
 		switch kind {
 		case editMoveChar, editMoveWord, editMoveLine, editSelect:
@@ -271,7 +290,7 @@ func pressInField(b *Browser, key string, press func() error) error {
 		// signal only wakes it).
 		err := press()
 		if err == nil {
-			if after := caretOf(a); after.OK {
+			if after := caretNow(); after.OK {
 				speakEdit(a, kind, before, after)
 			}
 		}
@@ -289,7 +308,7 @@ func pressInField(b *Browser, key string, press func() error) error {
 	processAnnouncements(a)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	after := caretOf(a)
+	after := caretNow()
 	switch {
 	case !after.OK:
 	case after.Rich && (kind == editMoveChar || kind == editMoveWord || kind == editMoveLine) && richEditSpeech(a, kind):

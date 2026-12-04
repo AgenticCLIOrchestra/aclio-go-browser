@@ -47,3 +47,38 @@ func TestE2ERichEditor(t *testing.T) {
 		}
 	}
 }
+
+// In a rich text editor, selecting and deleting read the editor's text as
+// NVDA does, its lines the virtual buffer's: a paragraph's margin and the
+// source's white space aren't text.
+func TestE2ERichEditorSelectDelete(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Editor</title>
+<div contenteditable="true" aria-label="Body" role="textbox" aria-multiline="true">
+<p>One two</p>
+<p>Three</p>
+</div>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, press("Tab"))
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"Shift+ArrowDown", []string{"One two selected"}},
+		{"Shift+ArrowRight", []string{"T selected"}},
+		{"Shift+ArrowLeft", []string{"T unselected"}},
+		{"ArrowDown", []string{"Three"}},
+		{"End", []string{"blank"}},
+		{"Backspace", []string{"e"}},
+		{"Home", []string{"T"}},
+		{"Delete", []string{"h"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+	}
+}

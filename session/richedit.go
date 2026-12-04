@@ -1,6 +1,7 @@
 package session
 
 import (
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -31,15 +32,18 @@ type richEdit struct {
 	at        bool
 }
 
-// richCaretJS finds the caret's text node in this, the focused editor: the
-// selection's focus, or for one between elements the text at (or, at the
-// end, before) that child. It keeps the caret's offset in the node's text,
-// whitespace collapsed, and that text on the node (__aclioCaret), and
-// returns the node, or null.
-const richCaretJS = `function () {
+// richCaretJS finds the text node of one end of the selection (which:
+// "focus", the caret, or "anchor") in this, the focused editor: that
+// end's node, or for one between elements the text at (or, at the end,
+// before) that child. It keeps the offset in the node's text, whitespace
+// collapsed, and that text on the node (__aclioCaret), and returns the
+// node, or null.
+const richCaretJS = `function (which) {
   const sel = this.ownerDocument.getSelection();
-  if (!sel || !sel.focusNode || !this.contains(sel.focusNode)) return null;
-  let n = sel.focusNode, off = sel.focusOffset;
+  const at0 = which === 'anchor' ? sel && sel.anchorNode : sel && sel.focusNode;
+  const off0 = which === 'anchor' ? sel && sel.anchorOffset : sel && sel.focusOffset;
+  if (!sel || !at0 || !this.contains(at0)) return null;
+  let n = at0, off = off0;
   const texts = (root) => {
     const out = [], w = this.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let t = w.nextNode(); t; t = w.nextNode()) if (/\S/.test(t.data)) out.push(t);
@@ -53,7 +57,7 @@ const richCaretJS = `function () {
     }
     if (n.nodeType !== 3) {
       const before = texts(this).filter((t) => {
-        const r = this.ownerDocument.createRange(); r.setStart(sel.focusNode, sel.focusOffset);
+        const r = this.ownerDocument.createRange(); r.setStart(at0, off0);
         return r.comparePoint(t, 0) < 0;
       });
       if (!before.length) return null;
@@ -77,6 +81,12 @@ const richCaretJS = `function () {
 // richCaret is where the caret of a's focused editor is in buf: its line
 // and offset there, and false when it can't be placed.
 func richCaret(a *announcer, buf *vbuf) (int, int, bool) {
+	return richPoint(a, buf, "focus")
+}
+
+// richPoint is richCaret for one end of the selection: "focus" (the caret)
+// or "anchor".
+func richPoint(a *announcer, buf *vbuf, which string) (int, int, bool) {
 	id, err := focusObject(a)
 	if err != nil || id == "" {
 		return 0, 0, false
@@ -88,6 +98,7 @@ func richCaret(a *announcer, buf *vbuf) (int, int, bool) {
 	}
 	if cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
 		"objectId": id, "functionDeclaration": richCaretJS, "objectGroup": reportGroup,
+		"arguments": []map[string]any{{"value": which}},
 	}, &res) != nil || res.Result.ObjectID == "" {
 		return 0, 0, false
 	}
@@ -203,4 +214,60 @@ func richEditSpeech(a *announcer, kind editKind) bool {
 	}
 	e.line, e.off, e.at = l, off, true
 	return true
+}
+
+// richText is the focused editor's text as NVDA reads it, the virtual
+// buffer's lines in it each ending in a line break (so a paragraph's
+// margin isn't a blank line), and its selection there: the anchor and the
+// caret (active). ok is false when the editor or either end can't be
+// placed.
+type richText struct {
+	text      []rune
+	sel       selection
+	ok        bool
+	lineStart map[int]int
+}
+
+// richCaretOf is the focused editor's text and selection (richTextOf) as a
+// field's (caretOf), not OK when it can't be read.
+func richCaretOf(a *announcer) fieldCaret {
+	rt := richTextOf(a)
+	if !rt.ok {
+		return fieldCaret{}
+	}
+	s, e := selectionBounds(rt.sel)
+	return fieldCaret{Text: string(rt.text), Start: s, End: e, OK: true, Rich: true}
+}
+
+// richTextOf reads a's focused editor (see richText).
+func richTextOf(a *announcer) richText {
+	if a.last == nil {
+		return richText{}
+	}
+	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	if err != nil {
+		return richText{}
+	}
+	ed, ok := buf.byBackend[a.last.NodeID]
+	if !ok {
+		return richText{}
+	}
+	rt := richText{lineStart: map[int]int{}}
+	for l, ln := range buf.lines {
+		if !slices.ContainsFunc(ln.segs, func(s vbufSeg) bool { return buf.isInside(s.node, ed) }) {
+			continue
+		}
+		rt.lineStart[l] = len(rt.text)
+		rt.text = append(rt.text, []rune(lineText(ln))...)
+		rt.text = append(rt.text, '\n')
+	}
+	at := func(which string) (int, bool) {
+		l, off, ok := richPoint(a, buf, which)
+		start, in := rt.lineStart[l]
+		return start + off, ok && in
+	}
+	active, ok1 := at("focus")
+	anchor, ok2 := at("anchor")
+	rt.sel, rt.ok = selection{anchor: anchor, active: active}, ok1 && ok2
+	return rt
 }
