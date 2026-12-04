@@ -556,7 +556,12 @@ the defaults. `session.NVDASettings` reads them as they are now.
 - **Page load:** `EnableOnPageLoad` (a page that loads starts in browse mode) and `AutoSayAllOnPageLoad` (it is read
   through), both on; see browse mode's page load.
 - **Browse mode:** with `AutoPassThroughOnFocusChange` off, focus moving doesn't switch between browse and focus mode.
-  With `PassThroughAudioIndication` off, NVDA says "Focus mode" / "Browse mode" instead of playing its sounds. With
+  With `AutoPassThroughOnCaretMove` on (NVDA's `autoPassThroughOnCaretMove`, off), a caret move (arrows, Home / End,
+  Page Up / Down, not quick navigation) onto a field or widget NVDA can't operate in browse mode focuses it, silently,
+  and switches to focus mode, its sound after the line ("Name edit ab", "(sound: focus mode)"); in focus mode an arrow
+  or Page key that can't move the field's caret reads the field as usual, then runs again in browse mode from the
+  field's edge, and the browse mode sound follows ("ab", "After", "(sound: browse mode)"), as `_set_selection` and
+  `event_caretMovementFailed` do. (NVDA 2026.3 has no `autoFocusFocusableElements` any more.) With `PassThroughAudioIndication` off, NVDA says "Focus mode" / "Browse mode" instead of playing its sounds. With
   `TrapNonCommandGestures` off, a character key with no command reaches the page in browse mode. With
   `UseScreenLayout` off (NVDA's `useScreenLayout`), a new line starts at each link, button, field and other inline
   element, as NVDA's line search stops before any element with content of its own: "Read the" then "link terms

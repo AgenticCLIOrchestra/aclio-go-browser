@@ -138,6 +138,11 @@ type NVDASettings struct {
 	// when focus lands on a field or widget in browse mode, and back when
 	// it leaves (autoPassThroughOnFocusChange).
 	AutoPassThroughOnFocusChange bool
+	// AutoPassThroughOnCaretMove: moving the browse mode cursor onto a
+	// field or widget focuses it and switches to focus mode, and an arrow
+	// that can't move further in it goes back to browse mode, on past it
+	// (autoPassThroughOnCaretMove, off by default).
+	AutoPassThroughOnCaretMove bool
 	// PassThroughAudioIndication: switching between browse and focus mode
 	// plays a sound ("(sound: focus mode)"); off, NVDA says "Focus mode" /
 	// "Browse mode" (passThroughAudioIndication).

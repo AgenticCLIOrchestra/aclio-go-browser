@@ -29,6 +29,9 @@ type nvdaState struct {
 	// mode from (browseMode's currentExpandedControl). Both are
 	// backendDOMNodeIds, 0 for none.
 	pendingFocus, expandedControl int
+	// leftField is set while a key that couldn't move a field's caret runs
+	// again in browse mode (see leaveFieldAtEdge).
+	leftField bool
 	// auto is set while in focus mode NVDA entered by itself (focus landed
 	// on a field or widget from browse mode): NVDA goes back to browse mode
 	// when focus moves on to something else, or on Escape. Focus mode set by
@@ -1327,6 +1330,14 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		if modeOf(st) == action.NVDAModeBrowse && (st.line != from.line || st.offset != from.offset || caretKey) {
 			reviewFollow(st)
 		}
+		// A caret move onto a field, with autoPassThroughOnCaretMove: focus
+		// mode (_set_selection's shouldPassThrough for the caret), its sound
+		// after what the move said.
+		if caretKey && !k.shift && modeOf(st) == action.NVDAModeBrowse && nvdaSettingsOf(st).AutoPassThroughOnCaretMove {
+			if err := caretPassThrough(a, buf); err != nil {
+				return
+			}
+		}
 	}()
 	// Find (see find.go): NVDA+Control+F opens NVDA's Find dialog; NVDA+F3
 	// and NVDA+Shift+F3 search again, forwards and backwards.
@@ -2147,6 +2158,101 @@ func focusSilently(a *announcer, id int, obj string) error {
 	}
 	processLocked(a)
 	return nil
+}
+
+// caretPassThrough is browseMode's _set_selection for a caret move with
+// autoPassThroughOnCaretMove on: when the focusable element at the cursor
+// is one NVDA can't operate in browse mode (shouldPassThrough with the
+// caret's reason: an editable field, a combo box, …; not the widgets only
+// focus switches for), it is focused, silently, and NVDA switches to
+// focus mode, by itself (so focus moving on brings it back).
+func caretPassThrough(a *announcer, buf *vbuf) error {
+	n, obj, fe, err := focusableAtCursor(a, buf)
+	if err != nil || n < 0 || embeddedApp(buf, n) || !preset.NVDAShouldPassThroughOnActivate(fe) {
+		return err
+	}
+	if err := focusSilently(a, buf.nodes[n].ax.BackendNodeID, obj); err != nil {
+		return err
+	}
+	if a.nvda.leftField {
+		// Out of one field onto another: still focus mode, nothing to report.
+		a.nvda.mode, a.nvda.auto, a.nvda.leftField = action.NVDAModeFocus, true, false
+		return nil
+	}
+	switchMode(a, a.nvda, action.NVDAModeFocus, true)
+	return nil
+}
+
+// leaveFieldAtEdge is browseMode's event_caretMovementFailed with
+// autoPassThroughOnCaretMove on: in focus mode, an arrow or Page Up / Down
+// that can't move the focused field's caret puts NVDA's cursor at that
+// edge of the field (its start going back, else its last character),
+// switches to browse mode and reports true, for the key to run again
+// there. Home and End never do.
+func leaveFieldAtEdge(a *announcer, k key) bool {
+	st := a.nvda
+	if modeOf(st) != action.NVDAModeFocus || !nvdaSettingsOf(st).AutoPassThroughOnCaretMove || k.shift || k.alt || a.last == nil {
+		return false
+	}
+	back := false
+	switch k.base {
+	case "ArrowLeft", "ArrowUp", "PageUp":
+		back = true
+	case "ArrowRight", "ArrowDown", "PageDown":
+	default:
+		return false
+	}
+	buf, err := vbufFor(a)
+	if err != nil {
+		return false
+	}
+	n, ok := buf.byBackend[a.last.NodeID]
+	if !ok {
+		return false
+	}
+	line, off, found := 0, 0, false
+	for l, ln := range buf.lines {
+		pos := 0
+		for _, s := range ln.segs {
+			c := utf8.RuneCountInString(s.text)
+			if s.node == n || buf.isInside(s.node, n) {
+				if back && !found {
+					line, off, found = l, pos, true
+				}
+				if !back {
+					line, off, found = l, pos+max(c-1, 0), true
+				}
+			}
+			if c > 0 {
+				pos += c + 1
+			}
+		}
+	}
+	if !found {
+		return false
+	}
+	setCursor(st, buf, line, off)
+	st.stack = backendIDs(buf, buf.stackOf(n))
+	// Browse mode, its sound left for after the key's speech (see
+	// finishLeavingField).
+	st.mode, st.auto, st.leftField = action.NVDAModeBrowse, false, true
+	return true
+}
+
+// finishLeavingField reports the mode once the key leaveFieldAtEdge passed
+// on has run in browse mode, as NVDA's reportPassThrough does after the
+// caret's speech: the browse mode sound, unless the move landed on another
+// field, back in focus mode (no change to report).
+func finishLeavingField(a *announcer) {
+	st := a.nvda
+	if !st.leftField {
+		return
+	}
+	st.leftField = false
+	if modeOf(st) == action.NVDAModeBrowse {
+		st.mode = action.NVDAModeFocus
+		switchMode(a, st, action.NVDAModeBrowse, false)
+	}
 }
 
 // passThroughKey reports whether k is one of browse mode's passThrough

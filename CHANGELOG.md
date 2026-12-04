@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.102.0] - 2026-12-04
+
+### Added
+- `NVDASettings.AutoPassThroughOnCaretMove` (NVDA's `autoPassThroughOnCaretMove`, off by default): a browse mode caret move onto a field focuses it and switches to focus mode, and an arrow that can't move the field's caret goes on in browse mode from the field's edge
+- `TestE2EAutoPassThroughOnCaretMove`
+
 ## [0.101.0] - 2026-12-04
 
 ### Added
@@ -1175,6 +1181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.102.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.101.0...v0.102.0
 [0.101.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.100.0...v0.101.0
 [0.100.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.99.0...v0.100.0
 [0.99.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.98.0...v0.99.0
