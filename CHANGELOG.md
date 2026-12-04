@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.108.0] - 2026-12-04
+
+### Added
+- Focus on a rich text editor (a contenteditable) reads the line at its caret with its fields, as NVDA's getObjectSpeech does ("heading level 2 Notes"); with no caret in it yet, its first line
+- `preset.FieldCaret.Rich`
+
+### Fixed
+- Focus on an empty edit field says "blank" after its properties and placeholder, as NVDA's getTextInfoSpeech reports the empty line
+
 ## [0.107.0] - 2026-12-04
 
 ### Added
@@ -1217,6 +1226,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.108.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.107.0...v0.108.0
 [0.107.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.106.1...v0.107.0
 [0.106.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.106.0...v0.106.1
 [0.106.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.105.0...v0.106.0

@@ -416,7 +416,7 @@ var nvdaDiffers = map[string][]string{
 	"role becomes alert":                                         {"alert", "Now an alert"},
 	"alert in a fallback role list":                              {"alert", "Failed"},
 	"alert with a button":                                        {"alert", "Saved", "Undo", "button"},
-	"focus and live in order":                                    {"edit", "hint"},
+	"focus and live in order":                                    {"edit", "blank", "hint"},
 }
 
 // withIDs binds the setup's x and y ids as variables for change, since
@@ -615,7 +615,7 @@ func TestE2EAnnouncerFocusRegression(t *testing.T) {
 		t.Errorf("said %q, want %q", said, want)
 	}
 	// The same steps in NVDA's wording and order.
-	if want := []string{"main landmark", "Prefs", "form", "First", "edit", "Second", "edit", "x"}; !reflect.DeepEqual(nvda, want) {
+	if want := []string{"main landmark", "Prefs", "form", "First", "edit", "blank", "Second", "edit", "blank", "x"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("NVDA said %q, want %q", nvda, want)
 	}
 
@@ -748,7 +748,7 @@ func TestE2ENVDAModeTurnsVoiceOverOff(t *testing.T) {
 	if want := []string{"main", "Prefs", "form", "First", "edit text"}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("VoiceOver said %q, want only what it said before Review %q", vo, want)
 	}
-	if want := []string{"main landmark", "Prefs", "form", "First", "edit", "Document review", "Second", "edit"}; !reflect.DeepEqual(nvda, want) {
+	if want := []string{"main landmark", "Prefs", "form", "First", "edit", "blank", "Document review", "Second", "edit", "blank"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("NVDA said %q, want %q", nvda, want)
 	}
 	if got := NVDAMode(b); got != action.NVDAModeReview {

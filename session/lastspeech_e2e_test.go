@@ -46,8 +46,8 @@ func TestE2ELastSpeech(t *testing.T) {
 	if err := b.active.Focus("#q"); err != nil {
 		t.Fatal(err)
 	}
-	if nvda, _, _ := browseStep(t, b); len(nvda) < 2 || nvda[len(nvda)-1] != "edit" {
+	if nvda, _, _ := browseStep(t, b); len(nvda) < 2 || nvda[len(nvda)-1] != "blank" {
 		t.Fatalf("focus: NVDA %q", nvda)
 	}
-	check("NVDA+x", []string{"Query", "edit"})
+	check("NVDA+x", []string{"Query", "edit", "blank"})
 }

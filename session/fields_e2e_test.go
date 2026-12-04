@@ -52,10 +52,10 @@ func TestE2EFieldProperties(t *testing.T) {
 	for _, c := range []struct{ nvda, vo []string }{
 		{[]string{"main landmark", "Skip", "link"}, []string{"main", "Skip", "link"}},
 		{[]string{"Other", "link", "visited"}, []string{"Other", "link"}},
-		{[]string{"Home", "link", "visited", "current page"}, []string{"Home", "link"}},        // the page itself is visited
-		{[]string{"Email", "edit", "name at example dot com"}, []string{"Email", "edit text"}}, // NVDA's symbol level, "some"
-		{[]string{"Password", "edit", "protected"}, []string{"Password", "edit text"}},
-		{[]string{"Notes", "edit", "multi line"}, []string{"Notes", "edit text"}},
+		{[]string{"Home", "link", "visited", "current page"}, []string{"Home", "link"}},                 // the page itself is visited
+		{[]string{"Email", "edit", "name at example dot com", "blank"}, []string{"Email", "edit text"}}, // NVDA's symbol level, "some"; then its empty text
+		{[]string{"Password", "edit", "protected", "blank"}, []string{"Password", "edit text"}},
+		{[]string{"Notes", "edit", "multi line", "blank"}, []string{"Notes", "edit text"}},
 		{[]string{"Code", "edit", "invalid entry", "Code must be 6 digits", "selected 12"}, []string{"Code", "12", "invalid data", "edit text"}}, // Tab selects its text; NVDA reads it last
 		{[]string{"Save", "button", "has comment"}, []string{"Save", "button"}},
 	} {

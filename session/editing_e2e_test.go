@@ -66,7 +66,7 @@ func TestE2EFocusModeEditing(t *testing.T) {
 		expect("focus "+sel, want)
 	}
 
-	focus("#t", []string{"Name", "edit"})
+	focus("#t", []string{"Name", "edit", "blank"}) // its empty text
 	expect("typing", []string{"a", "b", "space", "c"}, typeText("#t", "ab c"))
 	for _, c := range []struct {
 		key  string
@@ -91,8 +91,8 @@ func TestE2EFocusModeEditing(t *testing.T) {
 	if v, _ := b.active.Evaluate(`() => document.getElementById('t').value`); v != "x!ab" {
 		t.Errorf("value %q, want x!ab", v)
 	}
-	expect("password", []string{"PIN", "edit", "protected", "star", "star"}, typeText("#pw", "12"))
-	expect("textarea", []string{"Notes", "edit", "multi line", "o", "n", "e", "t", "w", "o"}, typeText("#ta", "one\ntwo"))
+	expect("password", []string{"PIN", "edit", "protected", "blank", "star", "star"}, typeText("#pw", "12"))
+	expect("textarea", []string{"Notes", "edit", "multi line", "blank", "o", "n", "e", "t", "w", "o"}, typeText("#ta", "one\ntwo"))
 	expect("ArrowUp", []string{"one"}, press("ArrowUp"))
 	expect("ArrowDown", []string{"two"}, press("ArrowDown"))
 

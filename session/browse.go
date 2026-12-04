@@ -303,6 +303,10 @@ func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	if moved {
 		a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), fe, a.nvda.treeLevel)
 	}
+	// A rich text editor's line at the caret, read with its fields.
+	if c := fe.Caret; c != nil && c.Rich && c.Selected == "" && moved && fe.Value != nil && strings.TrimSpace(*fe.Value) != "" {
+		richFocusLine(a, fe)
+	}
 }
 
 // trackTreeLevel gives fe (and its active descendant) the tree or list item

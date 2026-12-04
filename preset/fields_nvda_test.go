@@ -7,8 +7,8 @@ import (
 
 // NVDA's field properties in focus speech, in its order: name, role, value,
 // states (visited 11, protected 14, multi line 20), description, current,
-// has details, position, level, the error message while invalid, and the
-// placeholder while empty.
+// has details, position, level, the error message while invalid, the
+// placeholder while empty, and an edit field's text, "blank" when empty.
 func TestAnnounceNVDAFieldProperties(t *testing.T) {
 	for _, c := range []struct {
 		fe   *FocusedElement
@@ -17,12 +17,12 @@ func TestAnnounceNVDAFieldProperties(t *testing.T) {
 		{&FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Visited: true, SamePage: true, Current: ptr("page")}},
 			[]string{"Home", "link", "visited", "same page", "current page"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Step 2"), AXState: AXState{Current: ptr("true")}}, []string{"Step 2", "button", "current"}},
-		{&FocusedElement{Role: ptr("textbox"), Name: ptr("PIN"), AXState: AXState{Protected: true, Required: true}}, []string{"PIN", "edit", "protected", "required"}},
-		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), AXState: AXState{Multiline: true}}, []string{"Notes", "edit", "multi line"}},
-		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), AXState: AXState{Placeholder: ptr("name@example.com")}}, []string{"Email", "edit", "name@example.com"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("PIN"), AXState: AXState{Protected: true, Required: true}}, []string{"PIN", "edit", "protected", "required", "blank"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), AXState: AXState{Multiline: true}}, []string{"Notes", "edit", "multi line", "blank"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), AXState: AXState{Placeholder: ptr("name@example.com")}}, []string{"Email", "edit", "name@example.com", "blank"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), Value: ptr("a"), AXState: AXState{Placeholder: ptr("name@example.com")}}, []string{"Email", "edit", "a"}},
-		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Code"), AXState: AXState{Invalid: ptr("true"), ErrorMessage: ptr("Too short")}}, []string{"Code", "edit", "invalid entry", "Too short"}},
-		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Code"), AXState: AXState{ErrorMessage: ptr("Too short")}}, []string{"Code", "edit"}}, // valid: no message
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Code"), AXState: AXState{Invalid: ptr("true"), ErrorMessage: ptr("Too short")}}, []string{"Code", "edit", "invalid entry", "Too short", "blank"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Code"), AXState: AXState{ErrorMessage: ptr("Too short")}}, []string{"Code", "edit", "blank"}}, // valid: no message
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Save"), AXState: AXState{Details: []string{"", "comment", "doc-footnote", "comment"}}},
 			[]string{"Save", "button", "has comment", "has foot note", "has details"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Visit"), AXState: AXState{Visited: true}}, []string{"Visit", "button"}}, // links only
