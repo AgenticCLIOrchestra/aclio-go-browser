@@ -228,6 +228,9 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool { return s.AutoLanguageSwitching }, `text in another language in that language ("German (not supported)" first)`},
 	{func(s preset.NVDASettings) bool { return s.ReportLanguage }, "the language as reading switches to another"},
 	{func(s preset.NVDASettings) bool { return s.AutoPassThroughOnCaretMove }, "focus mode as the browse mode cursor moves onto a field (and back past its edge)"},
+	{func(s preset.NVDASettings) bool {
+		return s.ReportLineIndentation != "" && s.ReportLineIndentation != preset.NVDAIndentationOff
+	}, `a line's indentation, moving by line in a text field ("4 space")`},
 }
 
 // nvdaSettingsDiffGuide tells the agent how p's NVDA settings differ from

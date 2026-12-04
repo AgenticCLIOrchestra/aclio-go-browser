@@ -96,6 +96,13 @@ type NVDASettings struct {
 	// "application", the default, and "singleLineBreak" alike; lines between
 	// blank lines for "multiLineBreak".
 	ParagraphStyle NVDAParagraphStyle
+	// ReportLineIndentation: moving by line in a text field, a line
+	// indented otherwise than the last line read says so first, "4 space"
+	// ("no indent" back at none), as a tone, or both (reportLineIndentation,
+	// off by default: "" or NVDAIndentationOff). IgnoreBlankLinesForRLI
+	// leaves blank lines out of it (ignoreBlankLinesForRLI).
+	ReportLineIndentation  NVDALineIndentation
+	IgnoreBlankLinesForRLI bool
 
 	// Speech (config.conf["speech"], the synthesizer's): how a capital
 	// letter is spelled, moving by character, typing or spelling. Both are
@@ -181,6 +188,17 @@ const (
 	NVDATableHeadersRows           NVDATableHeaders = "rows"
 	NVDATableHeadersColumns        NVDATableHeaders = "columns"
 	NVDATableHeadersOff            NVDATableHeaders = "off"
+)
+
+// NVDALineIndentation is how NVDA reports a line's indentation (its
+// ReportLineIndentation).
+type NVDALineIndentation string
+
+const (
+	NVDAIndentationOff    NVDALineIndentation = "off"    // nothing (the default)
+	NVDAIndentationSpeech NVDALineIndentation = "speech" // "4 space", "tab", "no indent"
+	NVDAIndentationTones  NVDALineIndentation = "tones"  // a tone higher for each space
+	NVDAIndentationBoth   NVDALineIndentation = "both"   // both
 )
 
 // NVDAParagraphStyle is NVDA's paragraph navigation style (its
@@ -308,6 +326,11 @@ func validateNVDASettings(s NVDASettings) error {
 	case "", NVDAParagraphApplication, NVDAParagraphSingleLineBreak, NVDAParagraphMultiLineBreak: // "" is the default
 	default:
 		errs = append(errs, fmt.Errorf("NVDASettings.ParagraphStyle: unknown style %q", s.ParagraphStyle))
+	}
+	switch s.ReportLineIndentation {
+	case "", NVDAIndentationOff, NVDAIndentationSpeech, NVDAIndentationTones, NVDAIndentationBoth: // "" is off
+	default:
+		errs = append(errs, fmt.Errorf("NVDASettings.ReportLineIndentation: unknown value %q", s.ReportLineIndentation))
 	}
 	return errors.Join(errs...)
 }

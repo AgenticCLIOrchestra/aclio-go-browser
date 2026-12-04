@@ -576,6 +576,11 @@ the defaults. `session.NVDASettings` reads them as they are now.
   and spelling commands), with "cap" around it ("cap", "B") and a beep before it ("(sound: capital beep)"), as
   `_getSpellingCharAddCapNotification` does. By default NVDA only raises the pitch (`capPitchChange`), which a
   transcript doesn't show, so a capital is its letter.
+- **Line indentation:** `ReportLineIndentation` (NVDA's `reportLineIndentation`: `off`, the default, `speech`, `tones`
+  or `both`) has a line moved to in a text field in focus mode say its indentation first when it differs from the last
+  line read there: "4 space", "tab", "no indent" back at none, or a tone a quarter tone above 220 Hz for each space
+  (four for a tab), "(sound: indent tone 247 Hz)", as `getIndentationSpeech` does. `IgnoreBlankLinesForRLI` leaves
+  blank lines out. Browse mode reads its lines with their white space collapsed, so it isn't reported there.
 - **Delayed character descriptions:** `DelayedCharacterDescriptions` (NVDA's `delayedCharacterDescriptions`, off; it
   has no default key) follows a character moved onto by character (browse mode, a field, review) with its
   description, after NVDA's second's pause, which the transcript doesn't show: "b", "Bravo". It gets no "cap", and a

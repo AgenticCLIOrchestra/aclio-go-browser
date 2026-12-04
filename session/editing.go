@@ -437,7 +437,7 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 	case editMoveWord, editDeleteWord:
 		sayNVDA(a, wordAtCaret(loc, text, after.Start))
 	case editMoveLine:
-		sayNVDA(a, lineAtCaret(loc, text, after.Start))
+		sayNVDA(a, append(lineIndentation(a, text, after.Start), lineAtCaret(loc, text, after.Start))...)
 	case editBackspace, editBackspaceWord:
 		// The text before the caret that went, as NVDA reads it before
 		// sending the key: the character (or its word) before the caret.
