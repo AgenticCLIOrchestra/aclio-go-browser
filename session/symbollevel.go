@@ -284,7 +284,7 @@ next:
 // its language (locFor of its Lang, "" for NVDA's own; locFor nil: nil):
 // with its own symbols, over English's (nvdalocale.ProcessSymbols); nil
 // with NVDA's own English.
-func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announcement, level symbolLevel) []preset.Announcement {
+func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announcement, level symbolLevel, normalize bool) []preset.Announcement {
 	out := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
 		if !it.NVDA || strings.HasPrefix(it.Text, "(sound: ") || it.Text == "(beep)" {
@@ -298,6 +298,11 @@ func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announc
 		processed, ok := nvdalocale.ProcessSymbols(loc, it.Text, int(level))
 		if !ok {
 			processed = processSymbols(it.Text, level)
+		}
+		// Then Unicode normalization (unicodeNormalization; see
+		// normalize.go), as processText does after the symbols.
+		if normalize {
+			processed = unicodeNormalize(processed)
 		}
 		if processed == it.Text {
 			out = append(out, it)

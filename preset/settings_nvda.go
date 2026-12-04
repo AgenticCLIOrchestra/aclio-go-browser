@@ -142,6 +142,14 @@ type NVDASettings struct {
 	// FollowCaret: the review cursor follows the browse mode cursor
 	// (followCaret; NVDA+6 toggles it).
 	FollowCaret bool
+	// UnicodeNormalization: speech is Unicode-normalised (NFKC, and
+	// decorative letters NFKC keeps): "𝐁𝐨𝐥𝐝" is "Bold", "ﬁ" "fi"
+	// (speech.unicodeNormalization, on by default). Moving onto such a
+	// character spells what it normalises to, and with
+	// ReportNormalizedForCharacterNavigation (on by default) says
+	// "normalized" after it.
+	UnicodeNormalization                   bool
+	ReportNormalizedForCharacterNavigation bool
 	// FollowMouse: the review cursor follows the mouse pointer, to the
 	// character under it, as it moves (followMouse, off by default).
 	FollowMouse bool
@@ -204,38 +212,40 @@ const (
 // NVDADefaults are NVDA's own default settings (its configSpec).
 func NVDADefaults() NVDASettings {
 	return NVDASettings{
-		ReportObjectDescriptions:     true,
-		ReportPositionInfo:           true,
-		ReportKeyboardShortcuts:      true,
-		ReportDynamicContentChanges:  true,
-		ProgressBarOutput:            NVDAProgressBeep,
-		ReportLinks:                  true,
-		ReportGraphics:               true,
-		ReportHeadings:               true,
-		ReportLists:                  true,
-		ReportTables:                 true,
-		ReportTableHeaders:           NVDATableHeadersRowsAndColumns,
-		ReportTableCellCoords:        true,
-		ReportBlockQuotes:            true,
-		ReportGroupings:              true,
-		ReportLandmarks:              true,
-		ReportArticles:               false,
-		ReportFigures:                true,
-		ReportFrames:                 true,
-		ReportHighlight:              true,
-		ReportSpellingErrors:         true,
-		AutoLanguageSwitching:        true,
-		ReportClickable:              true,
-		ParagraphStyle:               NVDAParagraphApplication,
-		UseScreenLayout:              true,
-		MouseTracking:                true,
-		EnableOnPageLoad:             true,
-		AutoSayAllOnPageLoad:         true,
-		AutoPassThroughOnFocusChange: true,
-		PassThroughAudioIndication:   true,
-		TrapNonCommandGestures:       true,
-		FollowFocus:                  true,
-		FollowCaret:                  true,
+		ReportObjectDescriptions:               true,
+		ReportPositionInfo:                     true,
+		ReportKeyboardShortcuts:                true,
+		ReportDynamicContentChanges:            true,
+		ProgressBarOutput:                      NVDAProgressBeep,
+		ReportLinks:                            true,
+		ReportGraphics:                         true,
+		ReportHeadings:                         true,
+		ReportLists:                            true,
+		ReportTables:                           true,
+		ReportTableHeaders:                     NVDATableHeadersRowsAndColumns,
+		ReportTableCellCoords:                  true,
+		ReportBlockQuotes:                      true,
+		ReportGroupings:                        true,
+		ReportLandmarks:                        true,
+		ReportArticles:                         false,
+		ReportFigures:                          true,
+		ReportFrames:                           true,
+		ReportHighlight:                        true,
+		ReportSpellingErrors:                   true,
+		AutoLanguageSwitching:                  true,
+		UnicodeNormalization:                   true,
+		ReportNormalizedForCharacterNavigation: true,
+		ReportClickable:                        true,
+		ParagraphStyle:                         NVDAParagraphApplication,
+		UseScreenLayout:                        true,
+		MouseTracking:                          true,
+		EnableOnPageLoad:                       true,
+		AutoSayAllOnPageLoad:                   true,
+		AutoPassThroughOnFocusChange:           true,
+		PassThroughAudioIndication:             true,
+		TrapNonCommandGestures:                 true,
+		FollowFocus:                            true,
+		FollowCaret:                            true,
 	}
 }
 

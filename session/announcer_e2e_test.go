@@ -417,6 +417,7 @@ var nvdaDiffers = map[string][]string{
 	"alert in a fallback role list":                              {"alert", "Failed"},
 	"alert with a button":                                        {"alert", "Saved", "Undo", "button"},
 	"focus and live in order":                                    {"edit", "blank", "hint"},
+	"capped":                                                     {strings.Repeat("a", 1024) + "..."}, // NVDA's Unicode normalization: "…" is "..."
 }
 
 // withIDs binds the setup's x and y ids as variables for change, since
