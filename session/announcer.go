@@ -360,6 +360,18 @@ const announcerJS = `(() => {
   // page's handlers ran) or navigator.clipboard.writeText. NVDA's own copy is
   // recorded in Go instead.
   const clip = (text) => push({ kind: 'clip', text: String(text).slice(0, 100000) });
+  // ariaNotify (on the document or an element), where the browser has it:
+  // the announcement, its priority and interrupt, then the page's call.
+  for (const proto of [Document.prototype, Element.prototype]) {
+    const orig = proto.ariaNotify;
+    if (typeof orig !== 'function') continue;
+    proto.ariaNotify = function (text, opts) {
+      try {
+        push({ kind: 'notify', json: JSON.stringify({ text: String(text), priority: (opts && opts.priority) || 'normal', interrupt: (opts && opts.interrupt) || 'none' }) });
+      } catch (e) {}
+      return orig.apply(this, arguments);
+    };
+  }
   const selected = () => {
     const el = document.activeElement;
     try {
@@ -410,6 +422,7 @@ const announcerJS = `(() => {
       if (e.kind === 'focusin') return 'm' + e.json;
       if (e.kind === 'value') return 'v' + e.json;
       if (e.kind === 'load') return 'l' + e.json;
+      if (e.kind === 'notify') return 'n' + e.json;
       return e.el;
     },
     // node is the node a batch calls id, undefined once it is gone.
@@ -565,6 +578,10 @@ func processLocked(a *announcer) {
 			}
 			if v != "" && v[0] == 'l' && src.frame == nil { // the page loaded: NVDA's browse mode starts on it
 				pageLoad(a, v[1:])
+				continue
+			}
+			if v != "" && v[0] == 'n' { // the page called ariaNotify
+				ariaNotify(a, v[1:])
 				continue
 			}
 			if v != "" && v[0] == 'v' { // range values changed: progress bar updates
