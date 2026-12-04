@@ -45,6 +45,7 @@ const (
 	editDelete
 	editDeleteWord
 	editSelect
+	editNewLine
 )
 
 // editKindOf is what NVDA does with k in an editable field.
@@ -58,6 +59,8 @@ func editKindOf(k key) editKind {
 	move := map[string]bool{"ArrowLeft": true, "ArrowRight": true, "ArrowUp": true, "ArrowDown": true,
 		"Home": true, "End": true, "PageUp": true, "PageDown": true}
 	switch {
+	case (k.base == "Enter" || k.base == "NumpadEnter") && !k.ctrl && !k.shift:
+		return editNewLine // caret_newLine (kb:enter, kb:numpadEnter)
 	case k.ctrl && !k.shift && strings.EqualFold(k.base, "a"):
 		return editSelect
 	case k.shift && move[k.base]:
@@ -255,7 +258,7 @@ func pressInField(b *Browser, key string, press func() error) error {
 	// NVDA does, from the virtual buffer's lines (see richedit.go).
 	rich := false
 	switch kind {
-	case editSelect, editBackspace, editBackspaceWord, editDelete, editDeleteWord:
+	case editSelect, editBackspace, editBackspaceWord, editDelete, editDeleteWord, editNewLine:
 		if before.Rich {
 			if c := richCaretOf(a); c.OK {
 				before, rich = c, true
@@ -464,6 +467,23 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 		}
 	case editSelect:
 		speakSelectionChange(a, text, selection{before.Start, before.End}, selection{after.Start, after.End})
+	case editNewLine:
+		// editableText's caret_newLine: once the caret moved, the new line
+		// from its start to the caret (announceEntireNewLine is off), blank
+		// left unsaid: text the page put there (an editor's indentation or
+		// list bullet), its indentation as reportLineIndentation says.
+		if after.Start == before.Start && after.Text == before.Text {
+			return
+		}
+		start := min(max(after.Start, 0), len(text))
+		for start > 0 && text[start-1] != '\n' {
+			start--
+		}
+		items := lineIndentation(a, text, after.Start)
+		if s := strings.TrimSpace(string(text[start:min(max(after.Start, 0), len(text))])); s != "" {
+			items = append(items, s)
+		}
+		sayNVDA(a, items...)
 	}
 }
 
