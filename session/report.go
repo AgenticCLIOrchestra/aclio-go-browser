@@ -149,6 +149,14 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 		st.stack = backendIDs(buf, stack)
 		return nil
 	}
+	// A rich text editor's line, read with its fields as moving by line
+	// reads it (see richedit.go).
+	if repeats == 0 && a.last != nil {
+		if c := caretOf(a); c.OK && c.Rich {
+			richObjectLine(a, a.last)
+			return nil
+		}
+	}
 	var line string
 	if err := callOnFocus(a, focusLineJS, &line); err != nil {
 		return err

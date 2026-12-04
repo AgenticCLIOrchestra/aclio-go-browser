@@ -353,8 +353,8 @@ names too ("comma", "dot", "star").
 in review mode, as in the mode NVDA was in). In browse mode they look at the browse mode cursor, otherwise at the
 focused element, as NVDA does. They change nothing, and the key doesn't reach the page.
 - **NVDA+Up arrow** (`reportCurrentLine`) reads the line. In browse mode that's the cursor's line, read as moving to it
-  reads it. Otherwise it's the line of the focused text field the caret is on, or the start of the element's text.
-  An empty line is "blank".
+  reads it. Otherwise it's the line of the focused text field the caret is on, or the start of the element's text; in
+  a rich text editor, read with its fields as moving by line reads it. An empty line is "blank".
 - **NVDA+Shift+Up arrow** (`reportCurrentSelection`) reads the selection: browse mode's, or the focused field's or
   the page's. It says "… selected", or from 512 characters on "N characters selected" (NVDA's
   `maxSelectionReportingLength`), or "No selection".
