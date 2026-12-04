@@ -165,6 +165,12 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 	if err := json.Unmarshal(res.Result.Value, &fe); err != nil {
 		return nil, err
 	}
+	var caret struct {
+		Caret *preset.FieldCaret `json:"caret"`
+	}
+	if json.Unmarshal(res.Result.Value, &caret) == nil {
+		fe.Caret = caret.Caret
+	}
 	if err := addAX(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("accessibility node: %w", err)
 	}
@@ -1018,6 +1024,33 @@ const focusedElementJS = `function () {
   if (currentOf(el)) out.current = currentOf(el);
   if (sortOf(el)) out.sort = sortOf(el);
   if (el.tagName === 'INPUT' && el.type === 'password') out.protected = true;
+  // An editable field's text at the caret, as NVDA reads it on focus
+  // (getObjectSpeech's text content): what is selected, else the caret's
+  // line (a contenteditable's: the text of its block, as plain text).
+  try {
+    if ((el instanceof HTMLInputElement && typeof el.selectionStart === 'number') || el instanceof HTMLTextAreaElement) {
+      const v = el.type === 'password' ? '•'.repeat(el.value.length) : el.value;
+      const s = el.selectionStart, e = el.selectionEnd;
+      if (e > s) out.caret = { selected: v.slice(s, e).slice(0, MAX) };
+      else {
+        const start = v.lastIndexOf('\n', s - 1) + 1, end = v.indexOf('\n', s);
+        out.caret = { line: v.slice(start, end < 0 ? v.length : end).slice(0, MAX) };
+      }
+    } else if (el.isContentEditable) {
+      const sel = getSelection();
+      if (sel && sel.rangeCount && el.contains(sel.focusNode)) {
+        const t = sel.toString();
+        if (t.trim()) out.caret = { selected: t.slice(0, MAX) };
+        else {
+          let n = sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentElement;
+          if (n === el && el.childNodes[sel.focusOffset] && el.childNodes[sel.focusOffset].nodeType === 1) n = el.childNodes[sel.focusOffset];
+          while (n && n !== el && getComputedStyle(n).display.startsWith('inline')) n = n.parentElement;
+          const lines = ((n || el).innerText || '').split('\n').map((s) => s.trim()).filter(Boolean);
+          out.caret = { line: (lines[0] || '').slice(0, MAX) };
+        }
+      }
+    }
+  } catch (e) {}
   addPos(el, out);
   const aria = ariaOf(el);
   if (aria) out.aria = aria;

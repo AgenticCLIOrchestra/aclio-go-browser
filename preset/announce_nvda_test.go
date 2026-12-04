@@ -38,7 +38,7 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("switch"), Name: ptr("Wi-Fi"), AXState: AXState{Checked: ptr("true")}}, []string{"Wi-Fi", "switch", "on"}},
 		{&FocusedElement{Role: ptr("switch"), Name: ptr("Wi-Fi"), AXState: AXState{Checked: ptr("false")}}, []string{"Wi-Fi", "switch", "off"}},
 		{&FocusedElement{Role: ptr("slider"), Name: ptr("Vol"), Value: ptr("30"), Aria: map[string]string{"aria-valuetext": "30 percent"}}, []string{"Vol", "slider", "30 percent"}},
-		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), Value: ptr("a@b.c"), AXState: AXState{ReadOnly: true}}, []string{"Email", "edit", "a@b.c", "read only"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), Value: ptr("a@b.c"), AXState: AXState{ReadOnly: true}}, []string{"Email", "edit", "read only", "a@b.c"}}, // its text after the rest (getObjectSpeech's text content)
 		{&FocusedElement{Role: ptr("link"), Name: ptr("Home"), Value: ptr("https://example.com/")}, []string{"Home", "link"}},
 		{&FocusedElement{Role: ptr("tab"), Name: ptr("General"), AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(1), SetSize: ptr(3)}, []string{"General", "tab", "selected", "1 of 3"}},
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Copy"), PosInSet: ptr(2), SetSize: ptr(4)}, []string{"Copy", "2 of 4"}},

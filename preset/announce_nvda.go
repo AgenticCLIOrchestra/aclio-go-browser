@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
@@ -352,7 +353,11 @@ func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, be
 	}
 	out = appendNonEmpty(out, e.name)
 	value := e.value
-	if slices.Contains(nvdaSilentValueRoles, r.kind) || value == e.name {
+	// An editable field has navigable text: NVDA reads its text at the
+	// caret after the rest instead of its value (getObjectSpeech's
+	// shouldReportTextContent).
+	navigable := editableNVDA(e, r)
+	if slices.Contains(nvdaSilentValueRoles, r.kind) || value == e.name || navigable {
 		value = ""
 	}
 	if query || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (e.name == "" && value == "") {
@@ -383,7 +388,35 @@ func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, be
 	if e.value == "" {
 		out = appendNonEmpty(out, deref(e.state.Placeholder))
 	}
+	if navigable && e.value != "" {
+		out = append(out, caretTextNVDA(loc, e))
+	}
 	return out
+}
+
+// caretTextNVDA is what NVDA reads, in loc, of editable field e's text as
+// focus lands on it (getObjectSpeech's text content): its selected text,
+// "selected …" (getPreselectedTextSpeech; past 512 characters, how many),
+// else the line at its caret ("blank" for an empty one). Not knowing the
+// caret, its value's first line.
+func caretTextNVDA(loc *nvdalocale.Locale, e element) string {
+	c := FieldCaret{Line: strings.SplitN(e.value, "\n", 2)[0]}
+	if e.caret != nil {
+		c = *e.caret
+	}
+	if c.Selected != "" {
+		text := c.Selected
+		if n := utf8.RuneCountInString(text) - strings.Count(text, "\n"); n >= 512 {
+			text = nvdalocale.TN(loc, "", "%d character", "%d characters", n, n)
+		} else {
+			text = strings.Join(strings.Fields(text), " ")
+		}
+		return nvdalocale.TF(loc, "", "selected %s", text)
+	}
+	if strings.TrimSpace(c.Line) == "" {
+		return nvdalocale.T(loc, "", "blank")
+	}
+	return strings.TrimSpace(c.Line)
 }
 
 // editableNVDA reports whether NVDA treats e as editable text: an edit field

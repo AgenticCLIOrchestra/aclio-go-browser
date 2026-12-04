@@ -161,6 +161,10 @@ type FocusedElement struct {
 	SetSize      *int          `json:"setSize,omitempty"`      // the size of that set
 	NodeID       int           `json:"-"`                      // Chromium's DOM node id, to tell whether focus moved
 	ChromeRole   string        `json:"-"`                      // Chromium's internal role (Video, Canvas, …) when Role stands in for one
+	// Caret is an editable field's text at its caret, which NVDA reads on
+	// focus in place of its value (see NVDA's focus speech); nil when
+	// unknown.
+	Caret *FieldCaret `json:"-"`
 	// LastTreeLevel is the tree or list item level NVDA last said first
 	// (speech's oldTreeLevel, kept across all its speech), when
 	// TrackTreeLevel is set (by the session, see NVDATreeLevelAfter);
@@ -234,6 +238,13 @@ type AXState struct {
 	SamePage        bool     `json:"samePage,omitempty"`        // a link into the page it is on (NVDA's browse mode only)
 	Ignored         bool     `json:"ignored,omitempty"`         // left out of the tree: a screen reader gets nothing for it
 	IgnoredReasons  []string `json:"ignoredReasons,omitempty"`  // why, e.g. "ariaHiddenElement", "notRendered"
+}
+
+// FieldCaret is an editable field's text at its caret: the text selected,
+// or, with none, the caret's line.
+type FieldCaret struct {
+	Selected string `json:"selected,omitempty"`
+	Line     string `json:"line,omitempty"`
 }
 
 // ContextItem is one ancestor in FocusedElement.Context: its role and, when it

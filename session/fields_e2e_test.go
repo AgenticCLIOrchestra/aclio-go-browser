@@ -56,7 +56,7 @@ func TestE2EFieldProperties(t *testing.T) {
 		{[]string{"Email", "edit", "name at example dot com"}, []string{"Email", "edit text"}}, // NVDA's symbol level, "some"
 		{[]string{"Password", "edit", "protected"}, []string{"Password", "edit text"}},
 		{[]string{"Notes", "edit", "multi line"}, []string{"Notes", "edit text"}},
-		{[]string{"Code", "edit", "12", "invalid entry", "Code must be 6 digits"}, []string{"Code", "12", "invalid data", "edit text"}},
+		{[]string{"Code", "edit", "invalid entry", "Code must be 6 digits", "selected 12"}, []string{"Code", "12", "invalid data", "edit text"}}, // Tab selects its text; NVDA reads it last
 		{[]string{"Save", "button", "has comment"}, []string{"Save", "button"}},
 	} {
 		if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) {
@@ -103,5 +103,25 @@ func TestE2EFieldProperties(t *testing.T) {
 		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
 			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
 		}
+	}
+}
+
+// Focus on an editable field reads its text at the caret, after the rest
+// (NVDA's getObjectSpeech, which leaves out the value of an object with
+// navigable text): a multi-line field the caret's line, not all of it.
+func TestE2EFieldCaretText(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Caret</title>
+<label for="n">Notes</label><textarea id="n">First line
+Second line</textarea><button>Go</button>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	b.active.Evaluate(`() => { const n = document.getElementById('n'); n.focus(); n.setSelectionRange(15, 15); }`)
+	if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"Notes", "edit", "multi line", "Second line"}) {
+		t.Errorf("focus on the field: NVDA %q", nvda)
 	}
 }

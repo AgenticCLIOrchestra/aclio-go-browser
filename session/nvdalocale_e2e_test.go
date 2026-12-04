@@ -68,7 +68,7 @@ func TestE2ENVDALocale(t *testing.T) {
 			t.Errorf("%s: NVDA %q, want %q", label, nvda, want)
 		}
 	}
-	expect("a field", []string{"Email", "EDIT", "ab", "REQUIRED"}, press("Tab"))
+	expect("a field", []string{"Email", "EDIT", "REQUIRED", "selected ab"}, press("Tab"))
 	expect("a button", []string{"Go", "BUTTON"}, press("Tab"))
 	expect("a live region's symbols", []string{"Q UND A"}, js(`document.getElementById('s').textContent = 'Q&A'`))
 	expect("a message", []string{"SPEECH MODE ON DEMAND"}, press("NVDA+s"))
