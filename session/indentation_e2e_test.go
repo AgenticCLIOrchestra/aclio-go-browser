@@ -54,6 +54,15 @@ func TestE2ELineIndentation(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp")); !reflect.DeepEqual(nvda, []string{"no indent", "end"}) {
 		t.Errorf("NVDA+Up arrow in the field: NVDA %q", nvda)
 	}
+	// Say all in focus mode reads the field from its caret by reading
+	// chunk, with no indentation, and leaves the caret at the last.
+	b.active.Evaluate(`() => document.querySelector('textarea').setSelectionRange(6, 6)`) // the second line's start
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowDown")); !reflect.DeepEqual(nvda, []string{"y equals 1", "z equals 2", "w", "end"}) {
+		t.Errorf("say all in the field: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp")); len(nvda) < 1 || !reflect.DeepEqual(nvda[len(nvda)-1:], []string{"end"}) {
+		t.Errorf("after say all, the caret's line: NVDA %q", nvda)
+	}
 }
 
 // In browse mode, a <pre>'s lines are lines of their own, as NVDA's buffer
