@@ -145,6 +145,8 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 		if len(items) == 0 {
 			items = []string{nvdalocale.T(localeOf(a), "", "blank")}
 		}
+		// Read by line: its indentation first (see indentation.go).
+		items = append(indentationSpeech(a, buf.lines[l].indent, strings.TrimSpace(lineText(buf.lines[l])) == "", &st.browseIndent), items...)
 		sayNVDA(a, items...)
 		st.stack = backendIDs(buf, stack)
 		return nil
@@ -168,7 +170,12 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 	if strings.TrimSpace(line) == "" {
 		line = "blank"
 	}
-	sayNVDA(a, line)
+	// A text field's line, read by line: its indentation first.
+	var indent []string
+	if c := caretOf(a); c.OK && !c.Rich {
+		indent = lineIndentation(a, []rune(c.Text), c.Start)
+	}
+	sayNVDA(a, append(indent, line)...)
 	return nil
 }
 
