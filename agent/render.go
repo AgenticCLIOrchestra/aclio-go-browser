@@ -235,6 +235,7 @@ var nvdaSettingDiffs = []struct {
 		return s.MouseTextUnit != "" && s.MouseTextUnit != preset.NVDAMouseParagraph
 	}, "only a line, word or character of the text under the mouse, not its paragraph"},
 	{func(s preset.NVDASettings) bool { return s.FollowMouse }, "the review cursor following the mouse"},
+	{func(s preset.NVDASettings) bool { return s.AllowSkimReadingInSayAll }, "say all going on after a move during it (skim reading)"},
 	{func(s preset.NVDASettings) bool { return s.UnicodeNormalization }, `decorative Unicode text as plain text ("𝐁𝐨𝐥𝐝" as "Bold")`},
 }
 

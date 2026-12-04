@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.113.0] - 2026-12-04
+
+### Added
+- `NVDASettings.AllowSkimReadingInSayAll` (NVDA's `allowSkimReadingInSayAll`, off by default): a browse mode move during say all (by line, page, paragraph or sentence, quick navigation, the container keys, NVDA+F3) is made, then say all goes on from there
+- `TestE2ESkimReading`
+
 ## [0.112.0] - 2026-12-04
 
 ### Added
@@ -1253,6 +1259,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.113.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.112.0...v0.113.0
 [0.112.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.111.0...v0.112.0
 [0.111.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.110.0...v0.111.0
 [0.110.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.109.0...v0.110.0

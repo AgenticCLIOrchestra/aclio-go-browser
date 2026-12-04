@@ -86,6 +86,7 @@ func cutOffForKey(b *Browser, k string) {
 			if modeOf(st) == action.NVDAModeBrowse {
 				reviewFollow(st)
 			}
+			st.sayAllCut = true // the key came during say all (see skimKey)
 		}
 		st.sayAllMark = nil
 	}

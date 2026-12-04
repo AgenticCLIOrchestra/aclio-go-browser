@@ -150,6 +150,11 @@ type NVDASettings struct {
 	// "normalized" after it.
 	UnicodeNormalization                   bool
 	ReportNormalizedForCharacterNavigation bool
+	// AllowSkimReadingInSayAll: a browse mode move during say all (by line,
+	// paragraph, sentence or page, quick navigation) is made, then say
+	// all goes on from there (keyboard.allowSkimReadingInSayAll, off by
+	// default: the key stops say all).
+	AllowSkimReadingInSayAll bool
 	// FollowMouse: the review cursor follows the mouse pointer, to the
 	// character under it, as it moves (followMouse, off by default).
 	FollowMouse bool

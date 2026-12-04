@@ -672,7 +672,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   NVDA+ArrowDown reads to the end of the page (say all, however long), leaving the cursor on the last line. NVDA moves
   its cursor to each line as it starts saying it, so a key pressed in the same `Perform` cuts say all off before any
   of it was heard and leaves the cursor where say all started (after a `wait`, or in a later `Perform`, it was heard
-  to the end). NVDA's modifier is written `NVDA+`,
+  to the end). With `AllowSkimReadingInSayAll` on (NVDA's `allowSkimReadingInSayAll`, off), such a key that moves the
+  cursor (by line, page, paragraph or sentence, quick navigation, the container keys, NVDA+F3) is made, and say all goes
+  on from there to the end, as NVDA's scripts with `resumeSayAllMode` do. NVDA's modifier is written `NVDA+`,
   `Insert+` or `CapsLock+`.
 - **Paragraphs and sentences** (cursorManager's `moveByParagraph` and `moveBySentence`): Control+ArrowDown /
   Control+ArrowUp go to the start of the next / previous paragraph and read all of it. NVDA's default paragraph style
