@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
@@ -86,6 +87,9 @@ func mouseMovedLocked(a *announcer, x, y float64) error {
 	if err != nil || m.buf == nil {
 		return err
 	}
+	if nvdaSettingsOf(st).FollowMouse {
+		reviewToMouse(a, m)
+	}
 	canceled := false
 	if objID := m.buf.nodes[m.obj].ax.BackendNodeID; objID != st.mouseObj {
 		st.mouseObj = objID
@@ -116,6 +120,70 @@ type mouseAt struct {
 	buf       *vbuf
 	obj       int
 	key, text string
+	// textNode is the text node under the pointer (-1 for none) and
+	// textOff where the pointer is in its text, as Chromium names it.
+	textNode, textOff int
+}
+
+// mouseOffsetJS is where the pointer is (its offset there from mouseAtJS)
+// in this text node's text, whitespace collapsed as rendered, and that text.
+const mouseOffsetJS = `function () {
+  const off0 = this.__aclioMouseOffset || 0;
+  const ws = this.parentElement ? getComputedStyle(this.parentElement).whiteSpace : '';
+  const keep = /pre|break-spaces/.test(ws);
+  let text = '', at = -1, space = false, i = 0;
+  for (const ch of this.data) {
+    if (i >= off0 && at < 0) at = [...text].length;
+    i += ch.length;
+    if (!keep && /\s/.test(ch)) { if (space) continue; space = true; text += ' '; continue; }
+    space = false; text += ch;
+  }
+  if (at < 0) at = [...text].length;
+  return { off: at, text };
+}`
+
+// reviewToMouse moves the review cursor to the character under the pointer
+// (reviewCursor.followMouse): the navigator object the object there, the
+// review cursor at the character in its text, as NVDA's event_mouseMove
+// sets the review position.
+func reviewToMouse(a *announcer, m mouseAt) {
+	st := a.nvda
+	full, err := vbufFor(a)
+	if err != nil {
+		return
+	}
+	n, ok := full.byBackend[m.buf.nodes[m.obj].ax.BackendNodeID]
+	if !ok {
+		return
+	}
+	reviewAt(a, st, full, n)
+	if m.textNode < 0 {
+		return
+	}
+	text := m.buf.nodes[m.textNode].ax.BackendNodeID
+	place := func(buf *vbuf) {
+		for l, ln := range buf.lines {
+			pos := 0
+			for _, s := range ln.segs {
+				c := utf8.RuneCountInString(s.text)
+				if !s.field && buf.nodes[s.node].ax.BackendNodeID == text && m.textOff >= s.at && m.textOff < s.at+c {
+					setCursor(st, buf, l, pos+m.textOff-s.at)
+					return
+				}
+				if c > 0 {
+					pos += c + 1
+				}
+			}
+		}
+	}
+	withReview(st, func() {
+		switch reviewModeOf(st) {
+		case reviewObject:
+			place(objectText(full, n))
+		case reviewDocument:
+			place(full)
+		}
+	})
 }
 
 // mouseChunk is the chunk of text under the pointer at (x, y) and a key
@@ -159,7 +227,21 @@ func mouseChunk(a *announcer, x, y float64) (mouseAt, error) {
 	if obj < 0 {
 		return mouseAt{}, nil
 	}
-	m := mouseAt{buf: buf, obj: obj, key: fmt.Sprint(obj)}
+	m := mouseAt{buf: buf, obj: obj, key: fmt.Sprint(obj), textNode: -1}
+	if isTextNode(buf, n) && buf.nodes[n].ax.Name != nil {
+		var at struct {
+			Off  int    `json:"off"`
+			Text string `json:"text"`
+		}
+		if callOn(a, res.Result.ObjectID, mouseOffsetJS, &at) == nil {
+			name := strings.TrimSpace(buf.nodes[n].ax.Name.Value)
+			off := at.Off
+			if i := strings.Index(at.Text, name); i >= 0 {
+				off -= utf8.RuneCountInString(at.Text[:i])
+			}
+			m.textNode, m.textOff = n, max(0, min(off, utf8.RuneCountInString(name)-1))
+		}
+	}
 	if !isTextNode(buf, n) {
 		m.text = strings.Join(strings.Fields(buf.textOf(obj)), " ")
 		return m, nil

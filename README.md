@@ -579,7 +579,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   element, as NVDA's line search stops before any element with content of its own: "Read the" then "link terms
   first.".
 - **Review cursor:** `FollowCaret` (the browse mode cursor moves the review cursor) and `FollowFocus` (focus moves the
-  navigator object).
+  navigator object). `FollowMouse` (NVDA's `followMouse`, off) moves the navigator object to the object under the
+  pointer as it moves, and the review cursor to the character under it.
 - **Mouse:** `MouseTracking` (NVDA's `enableMouseTracking`, on): hovering speaks the text under the pointer;
   `ReportObjectRoleOnMouseEnter` (off): an object the pointer enters says its role first; `MouseTextUnit` (NVDA's
   `mouseTextUnit`: `paragraph`, the default, `line`, `word` or `character`) is how much of the text under the pointer it

@@ -142,6 +142,9 @@ type NVDASettings struct {
 	// FollowCaret: the review cursor follows the browse mode cursor
 	// (followCaret; NVDA+6 toggles it).
 	FollowCaret bool
+	// FollowMouse: the review cursor follows the mouse pointer, to the
+	// character under it, as it moves (followMouse, off by default).
+	FollowMouse bool
 }
 
 // NVDAProgressBarOutput is how NVDA reports a progress bar's value changes

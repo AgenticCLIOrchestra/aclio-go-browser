@@ -234,6 +234,7 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool {
 		return s.MouseTextUnit != "" && s.MouseTextUnit != preset.NVDAMouseParagraph
 	}, "only a line, word or character of the text under the mouse, not its paragraph"},
+	{func(s preset.NVDASettings) bool { return s.FollowMouse }, "the review cursor following the mouse"},
 }
 
 // nvdaSettingsDiffGuide tells the agent how p's NVDA settings differ from
