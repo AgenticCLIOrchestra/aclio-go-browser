@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
@@ -62,6 +63,9 @@ type vbufSeg struct {
 
 type vbufLine struct {
 	segs []vbufSeg
+	// indent is the line's indentation: the white space its text starts
+	// with, where the page keeps it (a <pre>'s; see indentation.go).
+	indent string
 	// wraps is set when the line was cut at the maximum line length, so the
 	// next line goes on with the same paragraph: NVDA's browse mode
 	// paragraph is a line without that limit (virtualBuffers'
@@ -161,6 +165,9 @@ type pageDOM struct {
 	// lang is each element's lang attribute (NVDA's language code root:
 	// "de"), by backendDOMNodeId.
 	lang map[int]string
+	// keepSpace is set for each node whose white space is kept (CSS
+	// white-space pre, pre-wrap or break-spaces), by backendDOMNodeId.
+	keepSpace map[int]bool
 	// formats are the text nodes' formatting, by backendDOMNodeId, taken
 	// only when a setting reports it while reading (see textformat.go).
 	formats map[int]preset.TextFormat
@@ -222,12 +229,12 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 		} `json:"documents"`
 		Strings []string `json:"strings"`
 	}
-	if err := cdpSend(s, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{"display"}}, &snap); err != nil {
+	if err := cdpSend(s, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{"display", "white-space"}}, &snap); err != nil {
 		return pageDOM{}, err
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{},
 		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{},
-		lang: map[int]string{}}
+		lang: map[int]string{}, keepSpace: map[int]bool{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
 			return snap.Strings[i]
@@ -246,6 +253,14 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 			}
 			if v := str(doc.Layout.Styles[i][0]); v != "" {
 				dom.display[doc.Nodes.BackendNodeID[ni]] = v
+			}
+			// White space kept as it is (pre, pre-wrap, break-spaces; not
+			// pre-line, which collapses spaces): a line's indentation is text.
+			if len(doc.Layout.Styles[i]) > 1 {
+				switch str(doc.Layout.Styles[i][1]) {
+				case "pre", "pre-wrap", "break-spaces":
+					dom.keepSpace[doc.Nodes.BackendNodeID[ni]] = true
+				}
 			}
 		}
 		for i, attrs := range doc.Nodes.Attributes {
@@ -1002,9 +1017,7 @@ func (w *vbufWalker) visit(i int) {
 		w.markVisited(i)
 	case n.internal == "StaticText":
 		if n.ax.Name != nil {
-			if t := strings.TrimSpace(n.ax.Name.Value); t != "" {
-				w.add(vbufSeg{node: i, text: t})
-			}
+			addTextLines(w, i, n.ax.Name.Value)
 		}
 	case n.internal == "LineBreak":
 		w.flush()
@@ -1022,6 +1035,30 @@ func (w *vbufWalker) visit(i int) {
 	}
 	if block {
 		w.flush()
+	}
+}
+
+// addTextLines adds text node i's text raw to the buffer: each of its lines (a
+// <pre>'s, whose line feeds Chromium keeps) a line of the buffer, as NVDA's
+// buffer breaks lines at them, each trimmed; where the page keeps white
+// space, the white space a line starts with is its indentation. A run's at
+// is where it starts in the node's text, trimmed.
+func addTextLines(w *vbufWalker, i int, raw string) {
+	keep := w.b.dom.keepSpace[w.b.nodes[i].ax.BackendNodeID]
+	base := utf8.RuneCountInString(raw) - utf8.RuneCountInString(strings.TrimLeftFunc(raw, unicode.IsSpace))
+	pos := 0 // where the line starts in raw, in runes
+	for k, part := range strings.Split(raw, "\n") {
+		if k > 0 {
+			w.flush()
+		}
+		if t := strings.TrimSpace(part); t != "" {
+			lead := utf8.RuneCountInString(part) - utf8.RuneCountInString(strings.TrimLeftFunc(part, unicode.IsSpace))
+			if keep && len(w.cur.segs) == 0 && lead > 0 {
+				w.cur.indent = strings.ReplaceAll(string([]rune(part)[:lead]), " ", " ")
+			}
+			w.add(vbufSeg{node: i, text: t, at: max(pos+lead-base, 0)})
+		}
+		pos += utf8.RuneCountInString(part) + 1
 	}
 }
 

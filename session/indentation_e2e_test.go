@@ -45,3 +45,37 @@ func TestE2ELineIndentation(t *testing.T) {
 		t.Errorf("ArrowUp with tones: NVDA %q", nvda)
 	}
 }
+
+// In browse mode, a <pre>'s lines are lines of their own, as NVDA's buffer
+// breaks them, and with reportLineIndentation one indented otherwise than
+// the last says so first; say all reads no indentation.
+func TestE2EBrowseIndentation(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, "<!doctype html><title>Code</title><p>Intro</p><pre>if x:\n    y = 1\n\tz\nend</pre><p>Out</p>")
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	set := preset.NVDADefaults()
+	set.ReportLineIndentation = preset.NVDAIndentationSpeech
+	SetNVDASettings(b, &set)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"ArrowDown", []string{"if x:"}},
+		{"ArrowDown", []string{"4 space", "y equals 1"}},
+		{"ArrowDown", []string{"tab", "z"}},
+		{"ArrowDown", []string{"no indent", "end"}},
+		{"ArrowDown", []string{"Out"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+	}
+	if nvda, _, _ := browseStep(t, b, press("Control+Home"), press("NVDA+ArrowDown")); !reflect.DeepEqual(nvda[len(nvda)-6:], []string{"Intro", "if x:", "y equals 1", "z", "end", "Out"}) {
+		t.Errorf("say all: NVDA %q", nvda)
+	}
+}
