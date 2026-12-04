@@ -61,6 +61,16 @@ func TestE2ERichEditor(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp")); !reflect.DeepEqual(nvda, []string{"See", "same page", "link", "the docs", "now"}) {
 		t.Errorf("NVDA+Up arrow: NVDA %q", nvda)
 	}
+	// Say all from the caret: to the editor's end by sentence, with the
+	// fields entered and left, the caret left at the last chunk.
+	b.active.Evaluate(`() => window.getSelection().collapse(document.querySelector('p').firstChild, 0)`) // the line's start
+	want := []string{"See", "same page", "link", "the docs", "now", "list", "with 2 items", "bullet", "One", "bullet", "Two", "out of list", "End"}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowDown")); !reflect.DeepEqual(nvda, want) {
+		t.Errorf("say all: NVDA %q, want %q", nvda, want)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp")); !reflect.DeepEqual(nvda, []string{"End"}) {
+		t.Errorf("after say all, the caret's line: NVDA %q", nvda)
+	}
 }
 
 // With reportLineIndentation, a rich text editor's line read by line says
