@@ -324,8 +324,10 @@ read before and after each key, so what's spoken is what the browser did. VoiceO
   fields, as browse mode reads them, with the editor's own containers and format cache: a line says the lists, links
   and headings it enters and leaves ("list with 2 items bullet One", "out of list End"), and its lines are the
   virtual buffer's, so a paragraph's margin isn't a blank line; a character or word move says the fields it enters
-  and leaves ("same page link t", "out of link space"). Everything inside the editor is content, not fields of its
-  own, and not clickable: only the contenteditable element gets Chromium's click action.
+  and leaves ("same page link t", "out of link space"). Selecting (Shift with the arrows), Backspace and Delete read
+  the same text, the buffer's lines each ending in a line break, not the editor's `innerText` and the page source's
+  white space: Shift+ArrowDown from the start of a paragraph is "One two selected". Everything inside the editor is
+  content, not fields of its own, and not clickable: only the contenteditable element gets Chromium's click action.
 - **Deleting:** Backspace speaks the character it deleted, Control+Backspace the word, before what the page did
   meanwhile (a combo box collapsing, a live region), as NVDA's script speaks it before its queued events run. Delete
   speaks the character now at the caret, Control+Delete the word.
