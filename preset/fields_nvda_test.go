@@ -25,7 +25,8 @@ func TestAnnounceNVDAFieldProperties(t *testing.T) {
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Code"), AXState: AXState{ErrorMessage: ptr("Too short")}}, []string{"Code", "edit", "blank"}}, // valid: no message
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Save"), AXState: AXState{Details: []string{"", "comment", "doc-footnote", "comment"}}},
 			[]string{"Save", "button", "has comment", "has foot note", "has details"}},
-		{&FocusedElement{Role: ptr("button"), Name: ptr("Visit"), AXState: AXState{Visited: true}}, []string{"Visit", "button"}}, // links only
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Visit"), AXState: AXState{Visited: true}}, []string{"Visit", "button"}},       // links only
+		{&FocusedElement{Role: ptr("grid"), Name: ptr("Results"), AXState: AXState{Busy: true}}, []string{"Results", "table", "busy"}}, // aria-busy
 	} {
 		if got := AnnounceNVDA(nil, nil, c.fe, nil); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("AnnounceNVDA(%s) = %q, want %q", *c.fe.Name, got, c.want)
