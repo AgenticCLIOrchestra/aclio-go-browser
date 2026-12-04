@@ -536,6 +536,8 @@ read in its language, its role and states in NVDA's ("same page link Hilfe und R
   (not supported)" first when its synthesizer has no voice for it (`reportNotSupportedLanguage`, speech by default):
   the synthesizer is OneCore with its English voices, so any language but English. With `ReportLanguage` on (NVDA's
   `reportLanguage`, off), a supported language's name is said instead ("English"). Names are in NVDA's language.
+- **Live regions:** NVDA speaks a live region's text as a message, so a region in another language is read in NVDA's
+  own language and symbols, with no language reported.
 
 **NVDA's settings.** `Preset.NVDASettings` (or `session.SetNVDASettings`) holds the settings NVDA's settings dialog has
 for what it says; nil is NVDA's own defaults (`preset.NVDADefaults()`, from its `configSpec`). To change a few, start from

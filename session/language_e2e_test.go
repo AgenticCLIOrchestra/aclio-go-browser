@@ -63,3 +63,25 @@ func TestE2ELanguageSwitching(t *testing.T) {
 		t.Errorf("switching off: NVDA %q", nvda)
 	}
 }
+
+// A live region in another language is spoken as NVDA speaks any live
+// region, a message (ui.message, or nvdaHelper's speakText): in NVDA's own
+// language and symbols, with no language reported, autoLanguageSwitching
+// on or not.
+func TestE2ELiveRegionLanguage(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><html lang="en"><title>Lang</title>
+<button onclick="document.getElementById('s').textContent = 'Fragen & Antworten'">Go</button>
+<div role="status" lang="de" id="s"></div>
+</html>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	SetNVDATextLocales(b, map[string]*nvdalocale.Locale{"de": testLocale(t)})
+	browseStep(t, b, press("Tab"))
+	if nvda, _, _ := browseStep(t, b, press("Space")); !reflect.DeepEqual(nvda, []string{"Fragen and Antworten"}) {
+		t.Errorf("live region: NVDA %q, want it in NVDA's language", nvda)
+	}
+}
