@@ -32,11 +32,28 @@ func TestE2ESayAllToEnd(t *testing.T) {
 	if len(nvda) != 250 || nvda[0] != "Line 1" || nvda[249] != "Line 250" {
 		t.Errorf("say all: %d items, %q … %q", len(nvda), nvda[0], nvda[len(nvda)-1])
 	}
-	if !reflect.DeepEqual(results, []string{"NVDA read 250 lines with say all, to the end of the page."}) {
+	if !reflect.DeepEqual(results, []string{"NVDA read 250 sentences with say all, to the end of the page."}) {
 		t.Errorf("results %q", results)
 	}
 	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp")); !reflect.DeepEqual(nvda, []string{"Line 250"}) {
 		t.Errorf("NVDA+ArrowUp after: %q", nvda)
+	}
+}
+
+// Say all reads by reading chunk, a sentence by default
+// (sayAllReadingUnit): the first from the cursor on, then each, none
+// running past its paragraph; the cursor ends at the last one's start.
+func TestE2ESayAllBySentence(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/prose")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	nvda, _, results := browseStep(t, b, press("Control+Home"), press("ArrowDown"), press("Control+ArrowRight"), press("NVDA+ArrowDown"))
+	want := []string{"was late.", "The", "link", "station", "was empty.", "Nobody came.", "She waited, e dot g. for a train.", "Then she left!", "The end"}
+	if len(nvda) < len(want) || !reflect.DeepEqual(nvda[len(nvda)-len(want):], want) {
+		t.Errorf("say all: NVDA %q, want it ending %q", nvda, want)
+	}
+	if !reflect.DeepEqual(results[len(results)-1:], []string{"NVDA read 6 sentences with say all, to the end of the page."}) {
+		t.Errorf("results %q", results)
 	}
 }
 

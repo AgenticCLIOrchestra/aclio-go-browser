@@ -987,10 +987,13 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 	return out, stack
 }
 
-// sayAll reads from the cursor's line on, moving the cursor along, as NVDA's
-// say all does, to the end of the document, and returns how many lines it
-// read. NVDA reads on until a key stops it; a key in the same batch marks
-// what it hadn't got to as cut off (see interrupt.go).
+// sayAll reads from the cursor on, moving the cursor along, as NVDA's say
+// all does, to the end of the document, and returns how many reading
+// chunks it read. A reading chunk is a sentence (sayAllReadingUnit's
+// default): OffsetsTextInfo's, over the paragraph (the buffer's line
+// without its length limit, so across wrapped lines), the first from the
+// cursor on. NVDA reads on until a key stops it; a key in the same batch
+// marks what it hadn't got to as cut off (see interrupt.go).
 func sayAll(a *announcer, buf *vbuf) int {
 	st := a.nvda
 	st.sayAllMark = &sayAllMark{said: len(a.said), line: st.line, offset: st.offset, anchor: st.anchor, stack: slices.Clone(st.stack)}
@@ -998,9 +1001,25 @@ func sayAll(a *announcer, buf *vbuf) int {
 	// Say all reads by reading chunk, not by line: no indentation.
 	st.sayingAll = true
 	defer func() { st.sayingAll = false }()
-	for l := a.nvda.line; l < len(buf.lines); l++ {
-		speakLine(a, buf, l)
-		n++
+	for l, off := st.line, max(st.offset, 0); l < len(buf.lines); n++ {
+		p, last := paraFirst(buf, l), paraLast(buf, l)
+		pOff := off // the cursor's offset in the paragraph's text
+		for i := p; i < l; i++ {
+			pOff += utf8.RuneCountInString(lineText(buf.lines[i])) + 1
+		}
+		_, end, text := sentenceAt(buf, p, pOff)
+		if end >= len(text) {
+			sayRange(a, buf, l, off, last, -1, true)
+			l, off = last+1, 0
+			continue
+		}
+		l1, o1 := paraPos(buf, p, end)
+		if o1 == 0 && l1 > l {
+			sayRange(a, buf, l, off, l1-1, -1, true) // the sentence ends with line l1-1
+		} else {
+			sayRange(a, buf, l, off, l1, o1, true)
+		}
+		l, off = l1, o1
 	}
 	return n
 }
@@ -1560,7 +1579,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	case k.nvda && k.base == "ArrowDown" && !k.ctrl && !k.alt:
 		n := 0
 		onDemand(st, func() { n = sayAll(a, buf) })
-		return handled(fmt.Sprintf("NVDA read %d lines with say all, to the end of the page.", n))
+		return handled(fmt.Sprintf("NVDA read %d sentences with say all, to the end of the page.", n))
 	case k.nvda:
 		return handled("NVDA command not simulated: nothing happened, and the key didn't reach the page.")
 	case k.base == "Tab" && !k.ctrl && !k.alt && !k.meta && !k.nvda:
