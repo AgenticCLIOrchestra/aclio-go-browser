@@ -95,6 +95,9 @@ func spellChar(a *announcer, text []rune, off int) []string {
 	if off < 0 || off >= len(text) {
 		return []string{name}
 	}
+	if items, ok := normalizedChar(localeOf(a), settingsOf(a), text[off]); ok {
+		return append(capItems(localeOf(a), settingsOf(a), text[off], items[0]), items[1:]...)
+	}
 	return capItems(localeOf(a), settingsOf(a), text[off], name)
 }
 
@@ -125,6 +128,9 @@ func spellAtCaret(a *announcer, text []rune, caret int) []string {
 	name := charAtCaret(localeOf(a), text, caret)
 	if caret < 0 || caret >= len(text) || text[caret] == '\n' {
 		return []string{name}
+	}
+	if items, ok := normalizedChar(localeOf(a), settingsOf(a), text[caret]); ok {
+		return append(capItems(localeOf(a), settingsOf(a), text[caret], items[0]), items[1:]...)
 	}
 	return capItems(localeOf(a), settingsOf(a), text[caret], name)
 }

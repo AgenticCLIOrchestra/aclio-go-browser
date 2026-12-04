@@ -598,6 +598,10 @@ the defaults. `session.NVDASettings` reads them as they are now.
   blank lines out. In browse mode the same goes for text whose white space the page keeps (CSS `white-space` `pre`,
   `pre-wrap` or `break-spaces`: a `<pre>`'s code), moving by line, compared with the last line read in the document;
   say all reads by reading chunk, with none.
+- **Unicode normalization:** `UnicodeNormalization` (NVDA's `unicodeNormalization`, on by default) normalises all of
+  NVDA's speech after its symbols, as `textUtils.unicodeNormalize` does (NFKC, and the decorative letters NFKC keeps):
+  "𝐁𝐨𝐥𝐝" is read "Bold", "ﬁ" "fi", "①" "1". Moving onto such a character spells what it normalises to, then
+  "normalized" (`ReportNormalizedForCharacterNavigation`, on): "f i", "normalized".
 - **Delayed character descriptions:** `DelayedCharacterDescriptions` (NVDA's `delayedCharacterDescriptions`, off; it
   has no default key) follows a character moved onto by character (browse mode, a field, review) with its
   description, after NVDA's second's pause, which the transcript doesn't show: "b", "Bravo". It gets no "cap", and a

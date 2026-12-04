@@ -74,16 +74,32 @@ func TestSpeakSymbols(t *testing.T) {
 		{Text: `""`, NVDA: true},
 		{Text: "(sound: focus mode)", NVDA: true},
 		{Text: "a#", NVDA: true, NVDACutOff: true},
-	}, symbolSome)
+		{Text: "𝐁𝐨𝐥𝐝 ﬁne", VoiceOver: true, NVDA: true},
+	}, symbolSome, true)
 	want := []preset.Announcement{
 		{Text: "Q&A", VoiceOver: true},
 		{Text: "Q and A", NVDA: true},
 		{Text: "Saved.", VoiceOver: true, NVDA: true},
 		{Text: "(sound: focus mode)", NVDA: true},
 		{Text: "a number", NVDA: true, NVDACutOff: true},
+		{Text: "𝐁𝐨𝐥𝐝 ﬁne", VoiceOver: true}, // Unicode normalization: NVDA's alone
+		{Text: "Bold fine", NVDA: true},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n%+v\nwant\n%+v", got, want)
+	}
+	// Normalization off: as it is.
+	if got := speakSymbols(nil, []preset.Announcement{{Text: "𝐁𝐨𝐥𝐝", NVDA: true}}, symbolSome, false); got[0].Text != "𝐁𝐨𝐥𝐝" {
+		t.Errorf("normalization off: %q", got[0].Text)
+	}
+	// Moving onto a normalised character: what it normalises to, then
+	// "normalized"; a plain one as it is.
+	set := preset.NVDADefaults()
+	if got, ok := normalizedChar(nil, &set, 'ﬁ'); !ok || !reflect.DeepEqual(got, []string{"f i", "normalized"}) {
+		t.Errorf("normalizedChar(ﬁ) = %q, %v", got, ok)
+	}
+	if _, ok := normalizedChar(nil, &set, 'a'); ok {
+		t.Errorf("normalizedChar(a) changed it")
 	}
 }
 

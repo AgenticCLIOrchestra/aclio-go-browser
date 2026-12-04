@@ -385,7 +385,7 @@ func appendUtterances(a *announcer, n int, items ...preset.Announcement) []prese
 		}
 		kept = append(kept, it)
 	}
-	kept = speakSymbols(func(code string) *nvdalocale.Locale { return localeFor(a, code) }, kept, symbolLevelOf(a.nvda))
+	kept = speakSymbols(func(code string) *nvdalocale.Locale { return localeFor(a, code) }, kept, symbolLevelOf(a.nvda), a.nvda != nil && nvdaSettingsOf(a.nvda).UnicodeNormalization)
 	if a.nvda != nil {
 		kept = speechFilter(a.nvda, kept, n)
 	}
