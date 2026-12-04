@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.115.0] - 2026-12-04
+
+### Fixed
+- NVDA+Tab on a rich text editor read no line: it reads the line at its caret with its fields, as focus does
+- NVDA+Tab on an edit field read its text at the caret as focus had found it: it reads the field as it is now
+
 ## [0.114.0] - 2026-12-04
 
 ### Added
@@ -1266,6 +1272,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.115.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.114.0...v0.115.0
 [0.114.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.113.0...v0.114.0
 [0.113.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.112.0...v0.113.0
 [0.112.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.111.0...v0.112.0

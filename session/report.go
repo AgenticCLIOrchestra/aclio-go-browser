@@ -214,11 +214,24 @@ func selectedMessage(loc *nvdalocale.Locale, text []rune) string {
 // descriptions.
 func reportCurrentFocus(a *announcer, repeats int) error {
 	name, query := "", []string(nil)
-	if a.last != nil {
-		if a.last.Name != nil {
-			name = *a.last.Name
+	fe := a.last
+	if fe != nil {
+		// Read as it is now (its value, its caret), not as focus found it.
+		if id, err := focusObject(a); err == nil && id != "" {
+			if now, err := focusedOf(a.cdp, id); err == nil && now != nil {
+				now.NodeID, now.LastTreeLevel, now.TrackTreeLevel = fe.NodeID, fe.LastTreeLevel, fe.TrackTreeLevel
+				if now.Context == nil {
+					now.Context = fe.Context
+				}
+				fe = now
+			}
 		}
-		query = preset.NVDAReportFocus(localeOf(a), settingsOf(a), a.last)
+	}
+	if fe != nil {
+		if fe.Name != nil {
+			name = *fe.Name
+		}
+		query = preset.NVDAReportFocus(localeOf(a), settingsOf(a), fe)
 	} else {
 		var title string
 		if err := evalValue(a, `document.title`, &title); err != nil {
@@ -232,6 +245,10 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 		return nil
 	}
 	sayNVDA(a, query...)
+	// A rich text editor's line at its caret, with its fields.
+	if fe != nil && fe.Caret != nil && fe.Caret.Rich && fe.Caret.Selected == "" && fe.Value != nil && strings.TrimSpace(*fe.Value) != "" {
+		richObjectLine(a, fe)
+	}
 	return nil
 }
 
