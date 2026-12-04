@@ -275,6 +275,64 @@ func richLine(a *announcer, buf *vbuf, l int) {
 	sayNVDA(a, append(indentationSpeech(a, buf.lines[l].indent, blank, &e.indent), items...)...)
 }
 
+// richSayAll reads the focused rich text editor from its caret to its end
+// as NVDA's say all at the caret does (see sayallfocus.go): by reading
+// chunk, a sentence within its paragraph, with the fields entered on the
+// way, in the editor's speech state; blank ones say nothing. The caret
+// moves to the last chunk's start. It returns how many chunks it read.
+func richSayAll(a *announcer) int {
+	st := a.nvda
+	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	if err != nil || a.last == nil {
+		return 0
+	}
+	ed, ok := buf.byBackend[a.last.NodeID]
+	if !ok {
+		return 0
+	}
+	first, last := -1, -1
+	for i, ln := range buf.lines {
+		if slices.ContainsFunc(ln.segs, func(s vbufSeg) bool { return buf.isInside(s.node, ed) }) {
+			if first < 0 {
+				first = i
+			}
+			last = i
+		}
+	}
+	if first < 0 {
+		return 0
+	}
+	l, off, ok := richCaret(a, buf)
+	if !ok {
+		l, off = first, 0
+	}
+	if st.edit.editor != a.last.NodeID {
+		st.edit = richEdit{editor: a.last.NodeID}
+	}
+	e := &st.edit
+	if e.stack == nil {
+		e.stack = backendIDs(buf, append(buf.stackOf(ed), ed))
+	}
+	chunks := readingChunks(buf, l, off, last)
+	for _, c := range chunks {
+		segs := rangeSegs(buf, c.l0, c.o0, c.l1, c.o1)
+		if !slices.ContainsFunc(segs, func(s vbufSeg) bool { return strings.TrimSpace(s.text) != "" }) {
+			continue // a blank chunk: nothing in say all
+		}
+		items, stack := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, e.stack), preset.BrowseCaret, &e.cell, &e.format)
+		sayNVDA(a, items...)
+		e.stack = backendIDs(buf, stack)
+	}
+	if len(chunks) > 0 {
+		c := chunks[len(chunks)-1]
+		e.line, e.off, e.at = c.l0, c.o0, true
+		_, starts := flatText(buf)
+		pos := starts[c.l0] + c.o0
+		_ = setPageSelection(a, buf, &selection{anchor: pos, active: pos}) // best effort: the caret only follows the reading
+	}
+	return len(chunks)
+}
+
 // richText is the focused editor's text as NVDA reads it, the virtual
 // buffer's lines in it each ending in a line break (so a paragraph's
 // margin isn't a blank line), and its selection there: the anchor and the

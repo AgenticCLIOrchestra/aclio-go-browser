@@ -187,6 +187,60 @@ func moveSentence(a *announcer, buf *vbuf, forward bool) {
 	sayRange(a, buf, l0, o0, l1, o1, true)
 }
 
+// chunkRange is a reading chunk: from offset o0 of line l0 to offset o1 of
+// line l1 (-1: its end).
+type chunkRange struct {
+	l0, o0, l1, o1 int
+}
+
+// readingChunks are say all's reading chunks from offset off of line l to
+// the end of line stop: sentences (sayAllReadingUnit's default) over each
+// paragraph (across wrapped lines, cut at stop), the first from off on.
+func readingChunks(buf *vbuf, l, off, stop int) []chunkRange {
+	var out []chunkRange
+	for l <= stop && l < len(buf.lines) {
+		p, last := paraFirst(buf, l), min(paraLast(buf, l), stop)
+		pOff := off // the offset in the paragraph's text
+		for i := p; i < l; i++ {
+			pOff += utf8.RuneCountInString(lineText(buf.lines[i])) + 1
+		}
+		_, end, text := sentenceAt(buf, p, pOff)
+		l1, o1 := last, -1
+		if end < len(text) {
+			l1, o1 = paraPos(buf, p, end)
+		}
+		if end >= len(text) || l1 > last {
+			out = append(out, chunkRange{l, off, last, -1})
+			l, off = last+1, 0
+			continue
+		}
+		if o1 == 0 && l1 > l {
+			out = append(out, chunkRange{l, off, l1 - 1, -1}) // the sentence ends with line l1-1
+		} else {
+			out = append(out, chunkRange{l, off, l1, o1})
+		}
+		l, off = l1, o1
+	}
+	return out
+}
+
+// rangeSegs are the segments from offset o0 of line l0 to offset o1 of
+// line l1 (-1: its end), cut as lineSegs cuts them.
+func rangeSegs(buf *vbuf, l0, o0, l1, o1 int) []vbufSeg {
+	var segs []vbufSeg
+	for l := l0; l <= l1; l++ {
+		from, to := 0, -1
+		if l == l0 {
+			from = o0
+		}
+		if l == l1 {
+			to = o1
+		}
+		segs = append(segs, lineSegs(buf, l, from, to)...)
+	}
+	return segs
+}
+
 // sayRange reads from offset o0 of line l0 to offset o1 of line l1 (-1:
 // its end), announcing the containers entered on the way, and moves the
 // cursor to its start. A field read as one piece (a link) is read whole
@@ -209,18 +263,7 @@ func sayRange(a *announcer, buf *vbuf, l0, o0, l1, o1 int, errors bool) {
 			st.format.last.SpellingError, st.format.last.GrammarError = false, false
 		}()
 	}
-	var segs []vbufSeg
-	for l := l0; l <= l1; l++ {
-		from, to := 0, -1
-		if l == l0 {
-			from = o0
-		}
-		if l == l1 {
-			to = o1
-		}
-		segs = append(segs, lineSegs(buf, l, from, to)...)
-	}
-	items, stack := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell, &st.format)
+	items, stack := speakSegsMarks(localeOf(a), buf, rangeSegs(buf, l0, o0, l1, o1), nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell, &st.format)
 	sayNVDA(a, items...)
 	st.stack = backendIDs(buf, stack)
 	setCursor(st, buf, l0, o0)

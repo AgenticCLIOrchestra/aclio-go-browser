@@ -1001,25 +1001,9 @@ func sayAll(a *announcer, buf *vbuf) int {
 	// Say all reads by reading chunk, not by line: no indentation.
 	st.sayingAll = true
 	defer func() { st.sayingAll = false }()
-	for l, off := st.line, max(st.offset, 0); l < len(buf.lines); n++ {
-		p, last := paraFirst(buf, l), paraLast(buf, l)
-		pOff := off // the cursor's offset in the paragraph's text
-		for i := p; i < l; i++ {
-			pOff += utf8.RuneCountInString(lineText(buf.lines[i])) + 1
-		}
-		_, end, text := sentenceAt(buf, p, pOff)
-		if end >= len(text) {
-			sayRange(a, buf, l, off, last, -1, true)
-			l, off = last+1, 0
-			continue
-		}
-		l1, o1 := paraPos(buf, p, end)
-		if o1 == 0 && l1 > l {
-			sayRange(a, buf, l, off, l1-1, -1, true) // the sentence ends with line l1-1
-		} else {
-			sayRange(a, buf, l, off, l1, o1, true)
-		}
-		l, off = l1, o1
+	for _, c := range readingChunks(buf, st.line, max(st.offset, 0), len(buf.lines)-1) {
+		sayRange(a, buf, c.l0, c.o0, c.l1, c.o1, true)
+		n++
 	}
 	return n
 }
@@ -1435,10 +1419,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		// (see sayallfocus.go).
 		n := 0
 		onDemand(st, func() { n = fieldSayAll(a) })
-		switch n {
-		case -1:
-			return handled("NVDA command not simulated: say all in a rich text editor in focus mode; nothing happened.")
-		case 0:
+		if n == 0 {
 			return handled("NVDA's say all had nothing to read: in focus mode it reads the focused field from its caret, and the caret is at the field's end or the focus has no text caret.")
 		}
 		return handled(fmt.Sprintf("NVDA read %d chunks of the focused field with say all, from its caret to its end, and left its caret at the last.", n))

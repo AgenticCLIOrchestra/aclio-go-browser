@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.121.0] - 2026-12-04
+
+### Added
+- Say all in focus mode in a rich text editor (a contenteditable) reads it from its caret to its end by sentence, with its fields, as NVDA does; it was not simulated
+
 ## [0.120.0] - 2026-12-04
 
 ### Changed
@@ -1307,6 +1312,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.121.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.120.0...v0.121.0
 [0.120.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.119.0...v0.120.0
 [0.119.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.118.2...v0.119.0
 [0.118.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.118.1...v0.118.2

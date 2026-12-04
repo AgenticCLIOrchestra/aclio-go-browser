@@ -50,12 +50,12 @@ func fieldChunks(text []rune, from int) (starts, ends []int) {
 
 // fieldSayAll reads the focused field from its caret to its end as NVDA's
 // say all does there, leaving its caret at the last chunk read, and
-// returns how many chunks it read (0 with no caret to read from), -1 for a
-// rich text editor, whose say all isn't simulated.
+// returns how many chunks it read (0 with no caret to read from); a rich
+// text editor is read from the virtual buffer (see richSayAll).
 func fieldSayAll(a *announcer) int {
 	c := caretOf(a)
 	if c.Rich {
-		return -1
+		return richSayAll(a)
 	}
 	if !c.OK {
 		return 0
