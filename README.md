@@ -376,8 +376,9 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
   - **Text markers:** Chromium gives NVDA a spelling error, a grammar error or a highlight from the text's markers. Here
     they come from the page's CSS Custom Highlight API ranges: type `spelling-error`, `grammar-error`, or any other
     ("marked"). Both errors at once is Chromium's `spelling,grammar`, which NVDA reads as neither. The browser's own
-    spell checker's underlines aren't visible to the page, so they aren't reported. Reading reports them too (see
-    browse mode's text markers).
+    spell checker's underlines aren't visible to the page, so they aren't reported. `aria-invalid="spelling"` or
+    `"grammar"` on text isn't a marker either: Chromium gives no text attribute for it, only a field's "invalid entry".
+    Reading reports them too (see browse mode's text markers).
   - **Background:** blends ancestors' backgrounds down to the white canvas.
   - **`<mark>`:** not a formatting attribute to NVDA but highlighted content (see browse mode).
 - **NVDA+D** (`reportDetailsSummary`) reads the summary of an `aria-details` target of the element at the cursor, else

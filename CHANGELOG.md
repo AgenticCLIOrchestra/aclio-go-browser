@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.118.1] - 2026-12-04
+
+### Changed
+- Verified and documented that `aria-invalid="spelling"` / `"grammar"` on text is no text marker for NVDA in Chromium (only document markers and highlights are), while a field so marked is an invalid entry; a test pins it
+
 ## [0.118.0] - 2026-12-04
 
 ### Added
@@ -1287,6 +1292,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.118.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.118.0...v0.118.1
 [0.118.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.117.0...v0.118.0
 [0.117.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.116.0...v0.117.0
 [0.116.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.115.0...v0.116.0
