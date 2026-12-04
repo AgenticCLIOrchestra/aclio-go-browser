@@ -29,6 +29,9 @@ type nvdaState struct {
 	// mode from (browseMode's currentExpandedControl). Both are
 	// backendDOMNodeIds, 0 for none.
 	pendingFocus, expandedControl int
+	// sayAllCut is set when the key NVDA gets now came during say all
+	// (cutOffForKey), for skim reading (see skimKey).
+	sayAllCut bool
 	// indent is the focused field's indentation NVDA last read, browseIndent
 	// the browse mode document's (see indentation.go); sayingAll is set
 	// during say all, which reports none.
@@ -1122,6 +1125,8 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	processLocked(a)
 	st := a.nvda
 	pressed := parseKey(key)
+	skim := st.sayAllCut // the key came during say all
+	st.sayAllCut = false
 	// The same key as just before, with no other key between, is a repeated
 	// press (NVDA+F10 twice, NVDA+T three times): an agent's presses never
 	// come within NVDA's half second, so the gap isn't counted.
@@ -1427,6 +1432,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// moves, or a movement key puts it where it was.
 	from := saveCursor(st)
 	focusMoves := st.focusMoves
+	defer func() {
+		// Skim reading: say all goes on from where the key moved.
+		if skim && modeOf(st) == action.NVDAModeBrowse && nvdaSettingsOf(st).AllowSkimReadingInSayAll && skimKey(k) {
+			sayAll(a, buf)
+		}
+	}()
 	defer func() {
 		// The cursor moved by the key, not by focus moving: Tab goes on
 		// from it (see tabOverride).
@@ -2369,6 +2380,27 @@ func finishLeavingField(a *announcer) {
 		st.mode = action.NVDAModeFocus
 		switchMode(a, st, action.NVDAModeBrowse, false)
 	}
+}
+
+// skimKey reports whether k is a browse mode command say all resumes after
+// with allowSkimReadingInSayAll (its script's resumeSayAllMode is the
+// caret's): moving by line, page, paragraph or sentence, quick navigation
+// and the container keys, and NVDA+F3 / NVDA+Shift+F3.
+func skimKey(k key) bool {
+	switch {
+	case k.nvda:
+		return k.base == "F3" && !k.ctrl && !k.alt
+	case k.base == "ArrowDown" || k.base == "ArrowUp":
+		return !k.shift && !(k.ctrl && k.alt)
+	case k.base == "PageDown" || k.base == "PageUp":
+		return !k.shift && !k.ctrl && !k.alt
+	case k.ctrl || k.alt || k.meta || !k.isChar():
+		return false
+	}
+	if _, ok := containerKeyOf(k); ok {
+		return true
+	}
+	return quickNavKeys[strings.ToLower(k.base)].match != nil || headingLevel(strings.ToLower(k.base)) > 0
 }
 
 // passThroughKey reports whether k is one of browse mode's passThrough
