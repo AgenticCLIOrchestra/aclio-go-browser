@@ -92,3 +92,33 @@ CSS.highlights.set('hl', new Highlight(at('c', 5, 13)));
 		}
 	}
 }
+
+// aria-invalid="spelling" or "grammar" on text isn't a text marker: the
+// only "invalid" text attribute Chromium gives NVDA comes from its document
+// markers and highlights (GetSpellingAndGrammarAttributes); a field so
+// marked is an invalid entry, as for any aria-invalid but "false".
+func TestE2EAriaInvalidSpelling(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Invalid</title>
+<p>I saw <span aria-invalid="spelling">teh</span> cat</p>
+<p>They <span aria-invalid="grammar">was</span> here</p>
+<input aria-label="Word" aria-invalid="spelling" value="teh">`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"Control+Home", []string{"I saw", "teh", "cat"}},
+		{"ArrowDown", []string{"They", "was", "here"}},
+		{"ArrowDown", []string{"Word", "edit", "invalid entry", "teh"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+	}
+}
