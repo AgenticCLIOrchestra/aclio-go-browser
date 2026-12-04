@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.107.0] - 2026-12-04
+
+### Added
+- Tab and Shift+Tab in browse mode, as NVDA's `_tabOverride`: with NVDA's cursor moved away from the focus by a reading key, focus goes to the next or previous focusable element from the cursor
+- `TestE2ETabOverride`
+
 ## [0.106.1] - 2026-12-04
 
 ### Changed
@@ -1211,6 +1217,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.107.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.106.1...v0.107.0
 [0.106.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.106.0...v0.106.1
 [0.106.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.105.0...v0.106.0
 [0.105.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.104.0...v0.105.0

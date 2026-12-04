@@ -32,6 +32,11 @@ type nvdaState struct {
 	// indent is the focused field's indentation NVDA last read (see
 	// indentation.go).
 	indent string
+	// caretByFocus is set when NVDA's browse mode cursor last moved because
+	// focus did (browseMode's _lastCaretMoveWasFocus), focusMoves counts
+	// those moves (see tabOverride).
+	caretByFocus bool
+	focusMoves   int
 	// leftField is set while a key that couldn't move a field's caret runs
 	// again in browse mode (see leaveFieldAtEdge).
 	leftField bool
@@ -631,6 +636,8 @@ func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 		}
 	}
 	speakNode(a, buf, n)
+	a.nvda.caretByFocus = true
+	a.nvda.focusMoves++
 	return true
 }
 
@@ -647,8 +654,72 @@ func cursorToFocus(a *announcer) {
 		if l, ok := buf.lineOf[n]; ok {
 			setCursor(a.nvda, buf, l, segOffset(buf, l, n))
 			a.nvda.stack = backendIDs(buf, buf.stackOf(n))
+			a.nvda.caretByFocus = true
+			a.nvda.focusMoves++
 		}
 	}
+}
+
+// tabOverride is browseMode's _tabOverride for Tab (Shift+Tab: back) in
+// browse mode: unless NVDA's cursor last moved because focus did, or it is
+// inside the focused element, focus goes to the next (previous) focusable
+// element from the cursor instead of from the focus, and it reports true;
+// that element already focused, the cursor moves to it and NVDA reads it as
+// focus. It reports false for the key to reach the page as it is.
+func tabOverride(a *announcer, buf *vbuf, back bool) (bool, error) {
+	st := a.nvda
+	if st.caretByFocus {
+		return false, nil
+	}
+	s, ok := segAt(buf, st.line, st.offset)
+	if !ok {
+		return false, nil
+	}
+	// The cursor inside the focused element: the page's own tab order.
+	if a.last != nil {
+		if f, ok := buf.byBackend[a.last.NodeID]; ok && f != buf.root && (s.node == f || buf.isInside(s.node, f)) {
+			return false, nil
+		}
+	}
+	at := buf.orderOf[s.node]
+	target := -1
+	for _, i := range buf.order {
+		if !isFocusable(buf, i) || buf.nodes[i].ax.BackendNodeID == 0 || i == buf.root {
+			continue
+		}
+		o := buf.orderOf[i]
+		if !back && o > at && (target < 0 || o < buf.orderOf[target]) {
+			target = i
+		}
+		if back && o < at && (target < 0 || o > buf.orderOf[target]) {
+			target = i
+		}
+	}
+	if target < 0 {
+		return false, nil
+	}
+	id := buf.nodes[target].ax.BackendNodeID
+	if a.last != nil && a.last.NodeID == id {
+		speakNode(a, buf, target)
+		st.caretByFocus = true
+		return true, nil
+	}
+	var res struct {
+		Object struct {
+			ObjectID string `json:"objectId"`
+		} `json:"object"`
+	}
+	if err := cdpSend(a.cdp, "DOM.resolveNode", map[string]any{"backendNodeId": id}, &res); err != nil {
+		return false, err
+	}
+	var out map[string]any
+	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId": res.Object.ObjectID, "functionDeclaration": focusJS, "returnByValue": true,
+	}, &out); err != nil {
+		return false, err
+	}
+	processLocked(a) // its focus event speaks it, as any focus change
+	return true, nil
 }
 
 // vbufFor builds the active tab's virtual buffer and fits the reading
@@ -1329,7 +1400,13 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// The review cursor follows the browse mode cursor (followCaret) when it
 	// moves, or a movement key puts it where it was.
 	from := saveCursor(st)
+	focusMoves := st.focusMoves
 	defer func() {
+		// The cursor moved by the key, not by focus moving: Tab goes on
+		// from it (see tabOverride).
+		if (st.line != from.line || st.offset != from.offset) && st.focusMoves == focusMoves {
+			st.caretByFocus = false
+		}
 		caretKey := browseKeys[k.base] && k.base != "Enter" && k.base != "Space" && !k.nvda
 		if modeOf(st) == action.NVDAModeBrowse && (st.line != from.line || st.offset != from.offset || caretKey) {
 			reviewFollow(st)
@@ -1437,6 +1514,15 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled(fmt.Sprintf("NVDA read %d lines with say all, to the end of the page.", n))
 	case k.nvda:
 		return handled("NVDA command not simulated: nothing happened, and the key didn't reach the page.")
+	case k.base == "Tab" && !k.ctrl && !k.alt && !k.meta && !k.nvda:
+		over, err := tabOverride(a, buf, k.shift)
+		if err != nil {
+			return true, nil, err
+		}
+		if !over {
+			return false, nil, nil // the page's tab order, from the focus
+		}
+		return handled("NVDA moved focus to the next focusable element after its cursor (its cursor wasn't on the focused element), as its browse mode Tab does.")
 	case passThroughKey(k):
 		if err := passThrough(a, buf); err != nil {
 			return true, nil, err

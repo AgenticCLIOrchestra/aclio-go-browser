@@ -793,6 +793,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   focus mode, even when it already had focus, as NVDA's `_activatePosition` does), and any other character key, as NVDA traps keys with no command. So `type` in
   browse mode sends each character to NVDA: letters jump around instead of typing, and the action's result says how
   many characters NVDA took. Tab, Escape, function keys and the other Control/Alt shortcuts still reach the page.
+- **Tab** (browseMode's `_tabOverride`): when NVDA's cursor is away from the focus, moved there by a reading key, not
+  by focus moving, Tab and Shift+Tab focus the next and previous focusable element from the cursor instead of from the
+  focus; one already focused, NVDA moves its cursor there and reads it. With the cursor on the focused element, or
+  right after focus moved, Tab is the page's own.
 - **Keys passed through** (browseMode's `passThrough`): Control+Enter, Shift+Enter, Control+Shift+Enter, Alt+Enter,
   the Applications key (Shift too) and Shift+F10 reach the page after NVDA focuses the focusable element at its cursor
   (not an application, dialog or embedded object), silently as the focus is at its cursor, so a shortcut or context
