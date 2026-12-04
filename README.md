@@ -594,7 +594,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
   or `both`) has a line moved to in a text field in focus mode say its indentation first when it differs from the last
   line read there: "4 space", "tab", "no indent" back at none, or a tone a quarter tone above 220 Hz for each space
   (four for a tab), "(sound: indent tone 247 Hz)", as `getIndentationSpeech` does. `IgnoreBlankLinesForRLI` leaves
-  blank lines out. Browse mode reads its lines with their white space collapsed, so it isn't reported there.
+  blank lines out. In browse mode the same goes for text whose white space the page keeps (CSS `white-space` `pre`,
+  `pre-wrap` or `break-spaces`: a `<pre>`'s code), moving by line, compared with the last line read in the document;
+  say all reads by reading chunk, with none.
 - **Delayed character descriptions:** `DelayedCharacterDescriptions` (NVDA's `delayedCharacterDescriptions`, off; it
   has no default key) follows a character moved onto by character (browse mode, a field, review) with its
   description, after NVDA's second's pause, which the transcript doesn't show: "b", "Bravo". It gets no "cap", and a
@@ -634,7 +636,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 
 - **The virtual buffer:** the active tab as lines, built from Chromium's accessibility tree (what NVDA
   reads through Chrome) and each element's CSS `display` (a block starts a new line, inline content stays on it),
-  wrapping at 100 characters. A link, button, heading or form field is read as one piece. Iframes' documents
+  wrapping at 100 characters. A text's own line feeds (a `<pre>`'s, which Chromium keeps) break lines too, as NVDA's
+  buffer does, so code reads line by line. A link, button, heading or form field is read as one piece. Iframes' documents
   (same-origin, cross-origin and `srcdoc` alike) are in it, inside their `<iframe>`, as in NVDA's Chrome buffer: an
   iframe is a frame container ("Pay frame" entering it, named by its `title`, "out of frame" leaving), and its
   document is layout. Reading, quick navigation, selection (native selection selects in the frame's own document),

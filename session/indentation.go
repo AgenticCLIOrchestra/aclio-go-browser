@@ -18,9 +18,10 @@ import (
 // symbol name, counted ("4 space", "tab"; "no indent" for none), and/or a
 // tone a quarter tone above 220 Hz for each space (four for a tab),
 // "(sound: indent tone 247 Hz)"; past 72 quarter tones it is spoken
-// instead. With ignoreBlankLinesForRLI, blank lines are left out. Browse
-// mode's lines are read with their white space collapsed, so it isn't
-// reported there.
+// instead. With ignoreBlankLinesForRLI, blank lines are left out. In browse
+// mode, the same for a line whose text keeps its white space (a <pre>),
+// moving by line, compared with the last line read in the document (say
+// all reads by reading chunk, with none).
 
 // lineIndentation is what NVDA says for the indentation of the line at
 // caret in text, before the line, as a's settings have it.
@@ -39,9 +40,6 @@ func lineIndentation(a *announcer, text []rune, caret int) []string {
 		end++
 	}
 	line := text[start:end]
-	if nvdaSettingsOf(st).IgnoreBlankLinesForRLI && strings.TrimSpace(string(line)) == "" {
-		return nil
-	}
 	// The leading white space, but line and page breaks
 	// (RE_INDENTATION_SPLIT's [^\S\r\n\f\v]).
 	n := 0
@@ -49,10 +47,23 @@ func lineIndentation(a *announcer, text []rune, caret int) []string {
 		n++
 	}
 	indent := strings.ReplaceAll(string(line[:n]), " ", " ")
-	if indent == st.indent {
+	return indentationSpeech(a, indent, strings.TrimSpace(string(line)) == "", &st.indent)
+}
+
+// indentationSpeech is what NVDA says for a line indented with indent (its
+// leading white space, a non-breaking space as a space; blank: the line has
+// nothing else), as a's settings have it, compared with the indentation
+// NVDA read last there (*cache, moved on to indent).
+func indentationSpeech(a *announcer, indent string, blank bool, cache *string) []string {
+	st := a.nvda
+	mode := nvdaSettingsOf(st).ReportLineIndentation
+	if mode == "" || mode == preset.NVDAIndentationOff || blank && nvdaSettingsOf(st).IgnoreBlankLinesForRLI {
 		return nil
 	}
-	st.indent = indent
+	if indent == *cache {
+		return nil
+	}
+	*cache = indent
 	speech := mode == preset.NVDAIndentationSpeech || mode == preset.NVDAIndentationBoth
 	tones := mode == preset.NVDAIndentationTones || mode == preset.NVDAIndentationBoth
 	var out []string

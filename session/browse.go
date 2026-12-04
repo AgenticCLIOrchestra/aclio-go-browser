@@ -29,9 +29,11 @@ type nvdaState struct {
 	// mode from (browseMode's currentExpandedControl). Both are
 	// backendDOMNodeIds, 0 for none.
 	pendingFocus, expandedControl int
-	// indent is the focused field's indentation NVDA last read (see
-	// indentation.go).
-	indent string
+	// indent is the focused field's indentation NVDA last read, browseIndent
+	// the browse mode document's (see indentation.go); sayingAll is set
+	// during say all, which reports none.
+	indent, browseIndent string
+	sayingAll            bool
 	// caretByFocus is set when NVDA's browse mode cursor last moved because
 	// focus did (browseMode's _lastCaretMoveWasFocus), focusMoves counts
 	// those moves (see tabOverride).
@@ -191,12 +193,12 @@ type nvdaState struct {
 	modes []action.NVDAMode
 	// The reading cursor: a line of the virtual buffer and a character
 	// offset in it. anchor (the backendDOMNodeId of the line's first node)
-	// finds the line again in a rebuilt buffer; url resets it on another
-	// document.
-	line, offset int
-	anchor       int
-	url          string
-	stack        []int // backendDOMNodeIds of the containers the cursor is in, outermost first
+	// and anchorAt (where the line starts in its text) find the line again
+	// in a rebuilt buffer; url resets it on another document.
+	line, offset     int
+	anchor, anchorAt int
+	url              string
+	stack            []int // backendDOMNodeIds of the containers the cursor is in, outermost first
 }
 
 const (
@@ -249,7 +251,7 @@ func passThroughDone(st *nvdaState) {
 
 func resetCursor(st *nvdaState) {
 	st.line, st.offset, st.anchor, st.url, st.stack = 0, 0, 0, "", nil
-	st.sel, st.format = nil, formatCache{}
+	st.sel, st.format, st.browseIndent = nil, formatCache{}, ""
 }
 
 // NVDAMode is b's simulated NVDA mode: action.NVDAModeFocus until an
@@ -768,6 +770,14 @@ func vbufFor(a *announcer) (*vbuf, error) {
 			if l, ok := buf.lineOf[n]; ok {
 				st.line = l
 			}
+			// A text over several lines (a <pre>'s, or wrapped): the line
+			// that starts where the cursor's did in it.
+			for l, ln := range buf.lines {
+				if len(ln.segs) > 0 && ln.segs[0].node == n && ln.segs[0].at == st.anchorAt {
+					st.line = l
+					break
+				}
+			}
 		}
 	}
 	st.line = max(0, min(st.line, len(buf.lines)-1))
@@ -778,9 +788,10 @@ func vbufFor(a *announcer) (*vbuf, error) {
 }
 
 func setCursor(st *nvdaState, buf *vbuf, line, offset int) {
-	st.line, st.offset, st.anchor = line, offset, 0
+	st.line, st.offset, st.anchor, st.anchorAt = line, offset, 0, 0
 	if line >= 0 && line < len(buf.lines) && len(buf.lines[line].segs) > 0 {
 		st.anchor = buf.nodes[buf.lines[line].segs[0].node].ax.BackendNodeID
+		st.anchorAt = buf.lines[line].segs[0].at
 	}
 }
 
@@ -981,6 +992,9 @@ func sayAll(a *announcer, buf *vbuf) int {
 	st := a.nvda
 	st.sayAllMark = &sayAllMark{said: len(a.said), line: st.line, offset: st.offset, anchor: st.anchor, stack: slices.Clone(st.stack)}
 	n := 0
+	// Say all reads by reading chunk, not by line: no indentation.
+	st.sayingAll = true
+	defer func() { st.sayingAll = false }()
 	for l := a.nvda.line; l < len(buf.lines); l++ {
 		speakLine(a, buf, l)
 		n++
@@ -993,6 +1007,11 @@ func sayAll(a *announcer, buf *vbuf) int {
 func speakLine(a *announcer, buf *vbuf, l int) {
 	st := a.nvda
 	items, stack := speakSegsMarks(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell, &st.format)
+	if !st.sayingAll {
+		// Its indentation first, where the page keeps white space (see
+		// indentation.go).
+		items = append(indentationSpeech(a, buf.lines[l].indent, strings.TrimSpace(lineText(buf.lines[l])) == "", &st.browseIndent), items...)
+	}
 	sayNVDA(a, items...)
 	st.stack = backendIDs(buf, stack)
 	setCursor(st, buf, l, 0)

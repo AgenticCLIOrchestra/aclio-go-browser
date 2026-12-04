@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.110.0] - 2026-12-04
+
+### Added
+- Line indentation in browse mode, for text whose white space the page keeps (a `<pre>`): with `ReportLineIndentation` on, moving by line says a changed indentation first; say all doesn't
+- `TestE2EBrowseIndentation`
+
+### Fixed
+- A text's own line feeds (a `<pre>`'s code) break lines in the virtual buffer, as in NVDA's: a code block read as one line before
+- The reading cursor found its line again in a rebuilt buffer by its text's first line only: on a text over several lines (wrapped, or a `<pre>`'s), ArrowDown stuck after the second
+
 ## [0.109.0] - 2026-12-04
 
 ### Added
@@ -1231,6 +1241,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.110.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.109.0...v0.110.0
 [0.109.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.108.0...v0.109.0
 [0.108.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.107.0...v0.108.0
 [0.107.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.106.1...v0.107.0
