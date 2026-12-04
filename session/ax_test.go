@@ -116,7 +116,8 @@ func TestAXState(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := json.Marshal(axState(n))
-	const want = `{"checked":"mixed","pressed":"false","selected":false,"expanded":false,"disabled":true,"required":true,"invalid":"spelling","level":3,"hasPopup":"menu","multiselectable":true,"orientation":"vertical","valueMin":0,"valueMax":100,"valueText":"30 percent","autocomplete":"list","keyShortcuts":"Alt+S","roleDescription":"slide","modal":true}`
+	// In AXState's field order: its pointers and slices, then its booleans.
+	const want = `{"checked":"mixed","pressed":"false","selected":false,"expanded":false,"invalid":"spelling","level":3,"hasPopup":"menu","orientation":"vertical","valueMin":0,"valueMax":100,"valueText":"30 percent","autocomplete":"list","keyShortcuts":"Alt+S","roleDescription":"slide","disabled":true,"required":true,"multiselectable":true,"modal":true}`
 	if string(got) != want {
 		t.Errorf("axState =\n%s\nwant\n%s", got, want)
 	}

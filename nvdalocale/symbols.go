@@ -33,8 +33,8 @@ const (
 // symbols.dic leaves out (or gives as "-") is unset.
 type speechSymbol struct {
 	identifier, pattern, replacement string
-	hasReplacement                   bool
 	level, preserve                  int
+	hasReplacement                   bool
 	hasLevel, hasPreserve            bool
 }
 

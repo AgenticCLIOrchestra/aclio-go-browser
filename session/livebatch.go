@@ -47,29 +47,28 @@ type liveRecord struct {
 
 // liveNode is a node as a batch records it.
 type liveNode struct {
-	Type      int  `json:"t"`         // the DOM nodeType: 1 element, 3 text, 8 comment, …
-	Parent    int  `json:"parent"`    // its parent element's id, 0 for none (detached, or the document's)
-	Connected bool `json:"connected"` // in the document
-	// Partial marks a node recorded for its own facts alone, an ancestor say:
-	// its children aren't listed.
-	Partial  bool   `json:"partial"`
-	Children []int  `json:"children"` // its child nodes, in order, unless Partial
-	Data     string `json:"data"`     // a text node's text
-
-	// An element's.
-	Tag string `json:"tag"` // upper case, as tagName
 	// Attrs are the attributes the rules read (announcerJS's BATCH_ATTRS)
 	// that it has, by name.
-	Attrs     map[string]string `json:"attrs"`
-	Editable  bool              `json:"editable"`  // isContentEditable
-	Focusable bool              `json:"focusable"` // natively or by tabindex, and not disabled
+	Attrs map[string]string `json:"attrs"`
+	Data  string            `json:"data"` // a text node's text
+	// An element's.
+	Tag string `json:"tag"` // upper case, as tagName
 	// While connected: its computed display and visibility, whether it is
 	// rendered (checkVisibility, visibility included), and whether it is a
 	// modal dialog (:modal).
 	Display    string `json:"display"`
 	Visibility string `json:"visibility"`
-	Visible    bool   `json:"visible"`
-	Modal      bool   `json:"modal"`
+	Children   []int  `json:"children"`  // its child nodes, in order, unless Partial
+	Type       int    `json:"t"`         // the DOM nodeType: 1 element, 3 text, 8 comment, …
+	Parent     int    `json:"parent"`    // its parent element's id, 0 for none (detached, or the document's)
+	Connected  bool   `json:"connected"` // in the document
+	// Partial marks a node recorded for its own facts alone, an ancestor say:
+	// its children aren't listed.
+	Partial   bool `json:"partial"`
+	Editable  bool `json:"editable"`  // isContentEditable
+	Focusable bool `json:"focusable"` // natively or by tabindex, and not disabled
+	Visible   bool `json:"visible"`
+	Modal     bool `json:"modal"`
 }
 
 // decodeLiveBatch decodes a batch from the JSON the page queued.

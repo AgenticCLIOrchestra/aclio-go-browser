@@ -98,17 +98,17 @@ type Opts struct {
 // Browser is one live browser session. Its fields are private: use the
 // functions in this package.
 type Browser struct {
-	engine       engine.Browser
-	pw           *playwright.Playwright
 	browser      playwright.Browser // nil for a persistent context
 	context      playwright.BrowserContext
 	active       playwright.Page
-	artifactsDir string
-	closed       bool
+	pw           *playwright.Playwright
 	announcer    *announcer // nil unless StartAnnouncing was called
 	nvda         *nvdaState // the simulated NVDA's mode and reading cursor; nil until first needed
 	logs         *debugLogs // nil unless Opts.ConsoleLog or NetworkLog is set (and could be opened)
-	selectMenus  bool       // native <select> menus behave as on Linux (see selectmenu.go)
+	engine       engine.Browser
+	artifactsDir string
+	closed       bool
+	selectMenus  bool // native <select> menus behave as on Linux (see selectmenu.go)
 }
 
 // Engine reports which browser b is.

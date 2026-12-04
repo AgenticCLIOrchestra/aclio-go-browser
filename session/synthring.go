@@ -21,10 +21,10 @@ import (
 
 // synthRing is the ring's position and its settings' values.
 type synthRing struct {
-	set                 bool // initialised (the zero value isn't NVDA's)
-	current             int  // index into ringSettings
-	voice               int  // index into ringVoices
+	current             int // index into ringSettings
+	voice               int // index into ringVoices
 	rate, pitch, volume int
+	set                 bool // initialised (the zero value isn't NVDA's)
 	rateBoost           bool
 }
 

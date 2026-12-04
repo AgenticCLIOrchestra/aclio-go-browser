@@ -14,8 +14,6 @@ import (
 // the artifacts and the recording stay on disk after the run for the caller to
 // keep or clean up.
 type Options struct {
-	// Browser is the browser to drive. The zero value means Chromium.
-	Browser Browser
 	// WorkingDir holds everything the run needs on disk: the agent's working
 	// directory with each turn's screenshot and DOM, debug dumps and
 	// Playwright's video recording of the browser context, which every run
@@ -36,11 +34,13 @@ type Options struct {
 	// nil runs an anonymous session: a fresh, non-persistent browser context
 	// with no profile directory anywhere, not even a temporary one.
 	UserDataDir *string
-	// Headed shows the browser window. The default is headless.
-	Headed bool
 	// Viewport is the page size in CSS pixels, which is also the size of the
 	// recorded video. nil means DefaultViewport() (1280x720).
 	Viewport *Size
+	// Browser is the browser to drive. The zero value means Chromium.
+	Browser Browser
+	// Headed shows the browser window. The default is headless.
+	Headed bool
 	// NoConsoleLog turns off the console log Run keeps in the debug dir:
 	// {stamp}-{name}-console.jsonl, one JSON record per line, written as it
 	// happens, of every console message, uncaught page error and page crash
