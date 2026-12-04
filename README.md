@@ -552,7 +552,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   otherwise, compared with where speech last ended and in NVDA's order: "Plain bold bold no bold and", "H subscript 2
   baseline O", "bright red", "grey background", "align center". The formatting is NVDA+F's (the font Chrome rendered,
   colors as NVDA names them), taken for every text node only while one of them is on. NVDA+F reports it all whatever
-  they say.
+  they say. NVDA's `reportEmphasis` has no setting here: only its Internet Explorer buffer (MSHTML) gives text the
+  "strong" / "emphasised" attributes it reads, so in Chrome `<em>` and `<strong>` say nothing either way.
 - **Page load:** `EnableOnPageLoad` (a page that loads starts in browse mode) and `AutoSayAllOnPageLoad` (it is read
   through), both on; see browse mode's page load.
 - **Browse mode:** with `AutoPassThroughOnFocusChange` off, focus moving doesn't switch between browse and focus mode.
