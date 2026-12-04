@@ -766,7 +766,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   `ReportTableCellCoords` (on) choose what's said, as NVDA's `reportTableHeaders` and `reportTableCellCoords` do. An
   empty cell is a space in NVDA's buffer, so it has a line too, read "blank".
 - **Table navigation** (NVDA's `DocumentWithTableNavigation`, with its virtual buffer's cell lookup), from the cell the
-  cursor is in, reading the whole cell it lands on as above:
+  cursor is in, reading the whole cell it lands on as above. It is browse mode's: in focus mode, an ARIA grid's
+  Control+Alt+arrows reach the page, as NVDA's table commands aren't run there (only UI Automation list rows get
+  them in focus mode, never Chrome's web content):
   - **Moving:** Control+Alt+ArrowDown / ArrowUp go to the next / previous row, Control+Alt+ArrowRight / ArrowLeft the
     next / previous column, Control+Alt+PageUp / PageDown the first / last row, Control+Alt+Home / End the first /
     last column.
