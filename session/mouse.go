@@ -30,7 +30,29 @@ const mouseAtJS = `([x, y]) => {
   if (!el) return null;
   const r = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
   const t = r && r.startContainer;
-  return t && t.nodeType === 3 && el.contains(t) ? t : el;
+  if (t && t.nodeType === 3 && el.contains(t)) { t.__aclioMouseOffset = r.startOffset; return t; }
+  return el;
+}`
+
+// mouseUnitJS is the unit of this text node's text at the pointer (unit:
+// "line", "word" or "character"; its offset there from mouseAtJS): its
+// start and end, and its text. A word runs between white space; a line is
+// the characters drawn on the pointer's line.
+const mouseUnitJS = `function (unit) {
+  const d = this.data, off = Math.min(this.__aclioMouseOffset || 0, Math.max(d.length - 1, 0));
+  delete this.__aclioMouseOffset;
+  let s = off, e = off + 1;
+  if (unit === 'word') {
+    if (/\s/.test(d[off] || '')) return { start: off, end: off + 1, text: '' };
+    while (s > 0 && !/\s/.test(d[s - 1])) s--;
+    while (e < d.length && !/\s/.test(d[e])) e++;
+  } else if (unit === 'line') {
+    const top = (i) => { const r = document.createRange(); r.setStart(this, i); r.setEnd(this, i + 1); return r.getBoundingClientRect().top; };
+    const t = top(off);
+    while (s > 0 && Math.abs(top(s - 1) - t) < 2) s--;
+    while (e < d.length && Math.abs(top(e) - t) < 2) e++;
+  }
+  return { start: s, end: e, text: d.slice(s, e) };
 }`
 
 // mouseMoved is the pointer moving to (x, y): NVDA speaks the chunk under
@@ -141,6 +163,30 @@ func mouseChunk(a *announcer, x, y float64) (mouseAt, error) {
 	if !isTextNode(buf, n) {
 		m.text = strings.Join(strings.Fields(buf.textOf(obj)), " ")
 		return m, nil
+	}
+	// A smaller unit than the paragraph (mouseTextUnit): that unit of the
+	// text at the point.
+	if unit := nvdaSettingsOf(a.nvda).MouseTextUnit; unit != "" && unit != preset.NVDAMouseParagraph {
+		var u struct {
+			Start int    `json:"start"`
+			End   int    `json:"end"`
+			Text  string `json:"text"`
+		}
+		var out struct {
+			Result struct {
+				Value json.RawMessage `json:"value"`
+			} `json:"result"`
+		}
+		if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+			"objectId": res.Result.ObjectID, "functionDeclaration": mouseUnitJS, "returnByValue": true,
+			"arguments": []map[string]any{{"value": string(unit)}},
+		}, &out); err != nil {
+			return mouseAt{}, err
+		}
+		if json.Unmarshal(out.Result.Value, &u) == nil {
+			m.key, m.text = fmt.Sprintf("%d:%d:%d", n, u.Start, u.End), strings.Join(strings.Fields(u.Text), " ")
+			return m, nil
+		}
 	}
 	// The object's text as runs between the objects inside it.
 	var runs [][]int // each run's text nodes
