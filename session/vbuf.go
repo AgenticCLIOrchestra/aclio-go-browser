@@ -1041,7 +1041,8 @@ func (w *vbufWalker) visit(i int) {
 // addTextLines adds text node i's text raw to the buffer: each of its lines (a
 // <pre>'s, whose line feeds Chromium keeps) a line of the buffer, as NVDA's
 // buffer breaks lines at them, each trimmed; where the page keeps white
-// space, the white space a line starts with is its indentation. A run's at
+// space, or it holds no-break spaces, the white space a line starts with
+// is its indentation. A run's at
 // is where it starts in the node's text, trimmed.
 func addTextLines(w *vbufWalker, i int, raw string) {
 	keep := w.b.dom.keepSpace[w.b.nodes[i].ax.BackendNodeID]
@@ -1053,7 +1054,9 @@ func addTextLines(w *vbufWalker, i int, raw string) {
 		}
 		if t := strings.TrimSpace(part); t != "" {
 			lead := utf8.RuneCountInString(part) - utf8.RuneCountInString(strings.TrimLeftFunc(part, unicode.IsSpace))
-			if keep && len(w.cur.segs) == 0 && lead > 0 {
+			// No-break spaces are kept anywhere: a rich text editor's
+			// typed leading spaces are those.
+			if len(w.cur.segs) == 0 && lead > 0 && (keep || strings.ContainsRune(string([]rune(part)[:lead]), ' ')) {
 				w.cur.indent = strings.ReplaceAll(string([]rune(part)[:lead]), " ", " ")
 			}
 			w.add(vbufSeg{node: i, text: t, at: max(pos+lead-base, 0)})

@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // A rich text editor (contenteditable) in focus mode is read through its
@@ -58,6 +60,43 @@ func TestE2ERichEditor(t *testing.T) {
 	browseStep(t, b, press("ArrowUp")) // See the docs now
 	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp")); !reflect.DeepEqual(nvda, []string{"See", "same page", "link", "the docs", "now"}) {
 		t.Errorf("NVDA+Up arrow: NVDA %q", nvda)
+	}
+}
+
+// With reportLineIndentation, a rich text editor's line read by line says
+// its indentation first when it differs from the last read in the editor:
+// the white space it keeps (pre-wrap) or the no-break spaces typed in it.
+func TestE2ERichEditorIndentation(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><title>Editor</title>
+<div contenteditable="true" aria-label="Code" role="textbox" aria-multiline="true" style="white-space: pre-wrap"><div>if x:</div><div>    y = 1</div><div>    z = 2</div><div>end</div></div>
+<div contenteditable="true" aria-label="Notes" role="textbox" aria-multiline="true"><p>Top</p><p>&nbsp;&nbsp;Sub</p></div>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	set := preset.NVDADefaults()
+	set.ReportLineIndentation = preset.NVDAIndentationSpeech
+	SetNVDASettings(b, &set)
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda[len(nvda)-1:], []string{"if x:"}) {
+		t.Errorf("focus: NVDA %q, want the first line, no indentation", nvda)
+	}
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"ArrowDown", []string{"4 space", "y equals 1"}},
+		{"ArrowDown", []string{"z equals 2"}}, // the same indentation
+		{"ArrowDown", []string{"no indent", "end"}},
+		{"Tab", nil}, // the next editor: its own cache
+		{"ArrowDown", []string{"2 space", "Sub"}},
+		{"ArrowUp", []string{"no indent", "Top"}},
+	} {
+		nvda, _, _ := browseStep(t, b, press(s.key))
+		if s.want != nil && !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
 	}
 }
 

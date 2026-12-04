@@ -598,6 +598,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   blank lines out. In browse mode the same goes for text whose white space the page keeps (CSS `white-space` `pre`,
   `pre-wrap` or `break-spaces`: a `<pre>`'s code), moving by line, compared with the last line read in the document;
   say all reads by reading chunk, with none. NVDA+Up arrow reads by line, so it says the indentation too, in either mode.
+  A rich text editor (contenteditable) keeps its own, read by line in it, and no-break spaces (what typed leading
+  spaces become there) are indentation wherever they start a line.
 - **Unicode normalization:** `UnicodeNormalization` (NVDA's `unicodeNormalization`, on by default) normalises all of
   NVDA's speech after its symbols, as `textUtils.unicodeNormalize` does (NFKC, and the decorative letters NFKC keeps):
   "𝐁𝐨𝐥𝐝" is read "Bold", "ﬁ" "fi", "①" "1". Moving onto such a character spells what it normalises to, then
