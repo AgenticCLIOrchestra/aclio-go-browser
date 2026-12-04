@@ -225,6 +225,8 @@ type element struct {
 	// (FocusedElement.LastTreeLevel), when the session tracks it.
 	lastTreeLevel *int
 	trackLevel    bool
+	// caret is an editable field's text at its caret (FocusedElement.Caret).
+	caret *FieldCaret
 }
 
 func elementOf(fe *FocusedElement) element {
@@ -232,7 +234,7 @@ func elementOf(fe *FocusedElement) element {
 		ignored: fe.Ignored, role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name),
 		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
-		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel,
+		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
 	}
 }
 

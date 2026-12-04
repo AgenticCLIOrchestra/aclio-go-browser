@@ -67,7 +67,7 @@ func TestE2ERepeatedPresses(t *testing.T) {
 	b.active.Evaluate(`() => { const q = document.getElementById('q'); q.value = 'cats'; q.focus(); q.setSelectionRange(0, 4); }`)
 	browseStep(t, b)
 	check([]step{
-		{"NVDA+Tab", []string{"Query", "edit", "cats"}},
+		{"NVDA+Tab", []string{"Query", "edit", "selected cats"}}, // its text at the caret: what is selected
 		{"NVDA+Tab", spelled("Query")},
 		{"NVDA+Tab", []string{"Quebec", "Uniform", "Echo", "Romeo", "Yankee"}},
 		{"NVDA+Shift+ArrowUp", []string{"cats selected"}},
