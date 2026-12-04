@@ -3,6 +3,7 @@ package session
 import (
 	"strings"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -226,14 +227,42 @@ func typedRune(k key) (rune, bool) {
 	return r, true
 }
 
-// caretOf reads a's focused field.
+// caretOf reads a's focused field, its selection in runes of its text (the
+// page's offsets count UTF-16 code units: a character outside the Basic
+// Multilingual Plane, an emoji, is two).
 func caretOf(a *announcer) fieldCaret {
 	var c fieldCaret
 	if err := callOnFocus(a, fieldCaretJS, &c); err != nil {
 		return fieldCaret{}
 	}
 	a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+	if !c.Protected { // a password's bullets are one per code unit already
+		c.Start, c.End = runeOffset(c.Text, c.Start), runeOffset(c.Text, c.End)
+	}
 	return c
+}
+
+// runeOffset is the rune offset in text of UTF-16 offset u (one inside a
+// surrogate pair is the character's).
+func runeOffset(text string, u int) int {
+	n, at := 0, 0
+	for _, r := range text {
+		if at >= u {
+			break
+		}
+		at += utf16.RuneLen(r)
+		n++
+	}
+	return n
+}
+
+// utf16Offset is the UTF-16 offset of rune offset n in text.
+func utf16Offset(text []rune, n int) int {
+	u := 0
+	for _, r := range text[:min(max(n, 0), len(text))] {
+		u += utf16.RuneLen(r)
+	}
+	return u
 }
 
 // pressInField presses key on the page as press does, with NVDA's speech for

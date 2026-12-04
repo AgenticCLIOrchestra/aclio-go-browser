@@ -5,6 +5,22 @@ import (
 	"testing"
 )
 
+// The page's UTF-16 offsets and the text's rune offsets: an emoji is two
+// code units, one rune.
+func TestRuneOffsets(t *testing.T) {
+	const text = "a😀b"
+	for u, want := range []int{0, 1, 2, 2, 3} {
+		if got := runeOffset(text, u); got != want {
+			t.Errorf("runeOffset(%d) = %d, want %d", u, got, want)
+		}
+	}
+	for n, want := range []int{0, 1, 3, 4} {
+		if got := utf16Offset([]rune(text), n); got != want {
+			t.Errorf("utf16Offset(%d) = %d, want %d", n, got, want)
+		}
+	}
+}
+
 // A field's reading chunks from the caret: the rest of its sentence, then
 // each sentence, none past a line break; an empty line is a chunk of its own.
 func TestFieldChunks(t *testing.T) {
