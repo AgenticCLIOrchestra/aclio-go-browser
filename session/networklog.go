@@ -73,20 +73,18 @@ type NetworkLogOpts struct {
 // netLog is the network log's state, next to its file.
 type netLog struct {
 	file        *logFile
-	all         bool
+	headers     map[string]bool              // the caller's extra allowlisted names
+	pending     map[playwright.Request]int64 // a recorded response's id, until its request ends
+	slots       chan struct{}                // one per body job queued or being fetched
+	jobs        chan bodyJob
+	done        chan struct{} // closed when the body worker exits
+	bodyURLs    []*regexp.Regexp
 	bodyCap     int
 	bodyTimeout time.Duration
-	headers     map[string]bool // the caller's extra allowlisted names
-	bodyURLs    []*regexp.Regexp
-
-	nextID atomic.Int64
-
-	mu        sync.Mutex
-	accepting bool                         // jobs may be queued (false once Close drains)
-	pending   map[playwright.Request]int64 // a recorded response's id, until its request ends
-	slots     chan struct{}                // one per body job queued or being fetched
-	jobs      chan bodyJob
-	done      chan struct{} // closed when the body worker exits
+	nextID      atomic.Int64
+	mu          sync.Mutex
+	all         bool
+	accepting   bool // jobs may be queued (false once Close drains)
 }
 
 // bodyJob is an error body to fetch, for the response record id.

@@ -12,15 +12,15 @@ import (
 // it to NVDA (IAccessible2 text attributes, plus the paragraph's alignment).
 type TextFormat struct {
 	FontFamily string  // the font used
+	Position   string  // "super", "sub" or ""
+	Align      string  // "left", "center", "right", "justify" or ""
 	FontSizePt float64 // in points; 0 when unknown
 	Color      RGB     // the text's color
 	Background RGB     // the background behind it, ancestors' blended in
 	Bold       bool
 	Italic     bool
 	Underline  bool
-	Strike     bool   // line-through
-	Position   string // "super", "sub" or ""
-	Align      string // "left", "center", "right", "justify" or ""
+	Strike     bool // line-through
 	// Marked, SpellingError and GrammarError are Chromium's text markers at
 	// the text (its "mark" and "invalid" text attributes): a highlight, a
 	// spelling error, a grammar error.

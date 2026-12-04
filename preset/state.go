@@ -211,13 +211,9 @@ type AXState struct {
 	Pressed         *string  `json:"pressed,omitempty"`         // "true", "false" or "mixed": toggle buttons
 	Selected        *bool    `json:"selected,omitempty"`        // options, tabs, rows, …
 	Expanded        *bool    `json:"expanded,omitempty"`        // comboboxes, menu buttons, disclosures, tree items, …
-	Disabled        bool     `json:"disabled,omitempty"`        // native or aria-disabled, incl. via a disabled fieldset
-	ReadOnly        bool     `json:"readOnly,omitempty"`        // read-only field
-	Required        bool     `json:"required,omitempty"`        // required field (also from the DOM, see above)
 	Invalid         *string  `json:"invalid,omitempty"`         // "true", "grammar" or "spelling"; omitted when valid
 	Level           *int     `json:"level,omitempty"`           // heading level; list / tree nesting depth
 	HasPopup        *string  `json:"hasPopup,omitempty"`        // "menu", "listbox", "tree", "grid", "dialog" or "true"
-	Multiselectable bool     `json:"multiselectable,omitempty"` // listboxes, grids, … that allow several selected
 	Orientation     *string  `json:"orientation,omitempty"`     // "horizontal" or "vertical"
 	ValueMin        *float64 `json:"valueMin,omitempty"`        // range widgets: sliders, spinbuttons, progress bars, …
 	ValueMax        *float64 `json:"valueMax,omitempty"`        // range widgets
@@ -225,19 +221,23 @@ type AXState struct {
 	Autocomplete    *string  `json:"autocomplete,omitempty"`    // "list", "inline" or "both"
 	KeyShortcuts    *string  `json:"keyShortcuts,omitempty"`    // aria-keyshortcuts, e.g. "Alt+S"
 	RoleDescription *string  `json:"roleDescription,omitempty"` // aria-roledescription, spoken instead of the role
-	Modal           bool     `json:"modal,omitempty"`           // modal dialogs
 	Current         *string  `json:"current,omitempty"`         // aria-current: "page", "step", "location", "date", "time" or "true"
 	Sort            *string  `json:"sort,omitempty"`            // a row or column header's aria-sort: "ascending", "descending" or "other" (any other value but "none")
 	Placeholder     *string  `json:"placeholder,omitempty"`     // a field's placeholder, when its name came from elsewhere
 	ErrorMessage    *string  `json:"errorMessage,omitempty"`    // the text of the aria-errormessage target, while invalid
 	Details         []string `json:"details,omitempty"`         // each aria-details target's kind: "comment", "doc-footnote" or "" (other)
+	IgnoredReasons  []string `json:"ignoredReasons,omitempty"`  // why, e.g. "ariaHiddenElement", "notRendered"
+	Disabled        bool     `json:"disabled,omitempty"`        // native or aria-disabled, incl. via a disabled fieldset
+	ReadOnly        bool     `json:"readOnly,omitempty"`        // read-only field
+	Required        bool     `json:"required,omitempty"`        // required field (also from the DOM, see above)
+	Multiselectable bool     `json:"multiselectable,omitempty"` // listboxes, grids, … that allow several selected
+	Modal           bool     `json:"modal,omitempty"`           // modal dialogs
 	Multiline       bool     `json:"multiline,omitempty"`       // a multi-line text field (a <textarea>, …)
 	Editable        bool     `json:"editable,omitempty"`        // takes typed text (a text field, a contenteditable, an editable combo box)
 	Protected       bool     `json:"protected,omitempty"`       // a password field
 	Visited         bool     `json:"visited,omitempty"`         // a link to a page this tab has been to
 	SamePage        bool     `json:"samePage,omitempty"`        // a link into the page it is on (NVDA's browse mode only)
 	Ignored         bool     `json:"ignored,omitempty"`         // left out of the tree: a screen reader gets nothing for it
-	IgnoredReasons  []string `json:"ignoredReasons,omitempty"`  // why, e.g. "ariaHiddenElement", "notRendered"
 }
 
 // FieldCaret is an editable field's text at its caret: the text selected,

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.106.1] - 2026-12-04
+
+### Changed
+- Struct fields reordered for memory layout (pointers and strings first, booleans last): `Options`, `preset.AXState`, `preset.NVDASettings`, `preset.TextFormat` and session internals. JSON follows field order, so a focused element's states now come after its other properties
+- `TestAXState` expects that order
+
 ## [0.106.0] - 2026-12-04
 
 ### Added
@@ -1205,6 +1211,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.106.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.106.0...v0.106.1
 [0.106.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.105.0...v0.106.0
 [0.105.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.104.0...v0.105.0
 [0.104.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.103.0...v0.104.0

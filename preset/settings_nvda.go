@@ -12,8 +12,27 @@ import (
 // defaults. NVDA+5, NVDA+6, NVDA+7 and NVDA+U change the ones they toggle
 // while the session runs, as they do in NVDA.
 type NVDASettings struct {
-	// Object presentation (config.conf["presentation"]).
-
+	// ProgressBarOutput is how a progress bar's value changes are reported
+	// (progressBarUpdates.progressBarOutputMode; NVDA+U cycles it).
+	ProgressBarOutput NVDAProgressBarOutput
+	// ReportTableHeaders is which header cells' text NVDA says as the cursor
+	// enters a table cell (reportTableHeaders): rows and columns by default.
+	ReportTableHeaders NVDATableHeaders
+	// MouseTextUnit is how much text under the pointer NVDA speaks
+	// (mouse.mouseTextUnit): the paragraph by default ("" or
+	// NVDAMouseParagraph), or the line, word or character.
+	MouseTextUnit NVDAMouseTextUnit
+	// ParagraphStyle is what Control+ArrowDown / ArrowUp move by
+	// (documentNavigation.paragraphStyle): NVDA's buffer paragraph for
+	// "application", the default, and "singleLineBreak" alike; lines between
+	// blank lines for "multiLineBreak".
+	ParagraphStyle NVDAParagraphStyle
+	// ReportLineIndentation: moving by line in a text field, a line
+	// indented otherwise than the last line read says so first, "4 space"
+	// ("no indent" back at none), as a tone, or both (reportLineIndentation,
+	// off by default: "" or NVDAIndentationOff). IgnoreBlankLinesForRLI
+	// leaves blank lines out of it (ignoreBlankLinesForRLI).
+	ReportLineIndentation NVDALineIndentation
 	// ReportObjectDescriptions: an element's description is spoken
 	// (reportObjectDescriptions). Off, an alert's text, which NVDA takes as
 	// its description, isn't either.
@@ -28,27 +47,15 @@ type NVDASettings struct {
 	// (reportDynamicContentChanges; NVDA+5 toggles it). Off, an alert the
 	// page inserts or reveals still is.
 	ReportDynamicContentChanges bool
-	// ProgressBarOutput is how a progress bar's value changes are reported
-	// (progressBarUpdates.progressBarOutputMode; NVDA+U cycles it).
-	ProgressBarOutput NVDAProgressBarOutput
-
-	// Document formatting (config.conf["documentFormatting"]): with one off,
-	// NVDA reads those fields in browse mode as plain content
-	// (ControlField.getPresentationCategory's layout), without their role,
-	// states or "out of …".
-
-	ReportLinks    bool // links
-	ReportGraphics bool // graphics
-	ReportHeadings bool // headings
-	ReportLists    bool // read-only lists (a list box isn't one)
-	ReportTables   bool // tables; off, a focused unnamed table isn't announced either
+	ReportLinks                 bool // links
+	ReportGraphics              bool // graphics
+	ReportHeadings              bool // headings
+	ReportLists                 bool // read-only lists (a list box isn't one)
+	ReportTables                bool // tables; off, a focused unnamed table isn't announced either
 	// IncludeLayoutTables: tables Chromium guesses are for layout (no
 	// headers, a single row, …) are read, navigated and found with T as
 	// tables (includeLayoutTables); off, by default, they are layout.
 	IncludeLayoutTables bool
-	// ReportTableHeaders is which header cells' text NVDA says as the cursor
-	// enters a table cell (reportTableHeaders): rows and columns by default.
-	ReportTableHeaders NVDATableHeaders
 	// ReportTableCellCoords: "row 2", "column 3" as the cursor enters a
 	// table cell (reportTableCellCoords).
 	ReportTableCellCoords bool
@@ -65,10 +72,6 @@ type NVDASettings struct {
 	// enters text with that marker (reportSpellingErrors2's speech, on by
 	// default).
 	ReportSpellingErrors bool
-
-	// Font formatting reported as reading enters text formatted otherwise
-	// (all off in NVDA by default; NVDA+F reports them whatever these say).
-
 	ReportFontName       bool // the font (reportFontName)
 	ReportFontSize       bool // its size, "12 pt" (reportFontSize)
 	ReportFontAttributes bool // bold, italic, strikethrough, underlined (fontAttributeReporting's speech)
@@ -82,7 +85,6 @@ type NVDASettings struct {
 	// otherwise layout, a div with onclick), outermost only
 	// (reportClickable).
 	ReportClickable bool
-
 	// MouseTracking: as the pointer moves (the hover action), NVDA speaks
 	// the text under it (mouse.enableMouseTracking; NVDA+M toggles it).
 	MouseTracking bool
@@ -90,31 +92,9 @@ type NVDASettings struct {
 	// says its role and states first (mouse.reportObjectRoleOnMouseEnter,
 	// off by default).
 	ReportObjectRoleOnMouseEnter bool
-	// MouseTextUnit is how much text under the pointer NVDA speaks
-	// (mouse.mouseTextUnit): the paragraph by default ("" or
-	// NVDAMouseParagraph), or the line, word or character.
-	MouseTextUnit NVDAMouseTextUnit
-
-	// ParagraphStyle is what Control+ArrowDown / ArrowUp move by
-	// (documentNavigation.paragraphStyle): NVDA's buffer paragraph for
-	// "application", the default, and "singleLineBreak" alike; lines between
-	// blank lines for "multiLineBreak".
-	ParagraphStyle NVDAParagraphStyle
-	// ReportLineIndentation: moving by line in a text field, a line
-	// indented otherwise than the last line read says so first, "4 space"
-	// ("no indent" back at none), as a tone, or both (reportLineIndentation,
-	// off by default: "" or NVDAIndentationOff). IgnoreBlankLinesForRLI
-	// leaves blank lines out of it (ignoreBlankLinesForRLI).
-	ReportLineIndentation  NVDALineIndentation
-	IgnoreBlankLinesForRLI bool
-
-	// Speech (config.conf["speech"], the synthesizer's): how a capital
-	// letter is spelled, moving by character, typing or spelling. Both are
-	// off in NVDA by default; it raises the pitch instead (capPitchChange),
-	// which a transcript can't show.
-
-	SayCapForCapitals bool // "cap" with it: "cap", "A" (sayCapForCapitals)
-	BeepForCapitals   bool // a beep before it: "(sound: capital beep)" (beepForCapitals)
+	IgnoreBlankLinesForRLI       bool
+	SayCapForCapitals            bool // "cap" with it: "cap", "A" (sayCapForCapitals)
+	BeepForCapitals              bool // a beep before it: "(sound: capital beep)" (beepForCapitals)
 	// AutoLanguageSwitching: text in another language (its lang attribute)
 	// is read in it: with its symbols, and, as the synthesizer (OneCore's
 	// English voices) has no voice for it, "German (not supported)" first
@@ -128,15 +108,11 @@ type NVDASettings struct {
 	// a description is followed, after a pause, by it: "b", "Bravo"
 	// (delayedCharacterDescriptions, off by default).
 	DelayedCharacterDescriptions bool
-
-	// Browse mode (config.conf["virtualBuffers"]).
-
 	// UseScreenLayout: links, buttons, fields and other inline elements
 	// stay on the line with the text around them, as on screen
 	// (useScreenLayout, NVDA+V toggles it); off, a new line starts at each
 	// one.
 	UseScreenLayout bool
-
 	// EnableOnPageLoad: a page that loads starts in browse mode
 	// (enableOnPageLoad); off, in focus mode.
 	EnableOnPageLoad bool
@@ -144,7 +120,6 @@ type NVDASettings struct {
 	// the top, after its title (autoSayAllOnPageLoad); off, NVDA says
 	// "<title> document" and the first line.
 	AutoSayAllOnPageLoad bool
-
 	// AutoPassThroughOnFocusChange: NVDA switches to focus mode by itself
 	// when focus lands on a field or widget in browse mode, and back when
 	// it leaves (autoPassThroughOnFocusChange).
@@ -161,9 +136,6 @@ type NVDASettings struct {
 	// TrapNonCommandGestures: in browse mode, a key that isn't one of
 	// NVDA's commands is kept from the page (trapNonCommandGestures).
 	TrapNonCommandGestures bool
-
-	// Review cursor (config.conf["reviewCursor"]).
-
 	// FollowFocus: the navigator object follows focus (followFocus; NVDA+7
 	// toggles it).
 	FollowFocus bool
