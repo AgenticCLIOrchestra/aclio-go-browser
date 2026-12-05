@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 )
@@ -82,5 +83,30 @@ func TestE2EFocusGridCells(t *testing.T) {
 	do(t, b, press("Enter"))
 	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); len(vo) != 0 || len(nvda) != 0 {
 		t.Errorf("Play to Pause: VoiceOver %q, NVDA %q, want nothing", vo, nvda)
+	}
+}
+
+// A grid's cell places are kept between focuses, but a row added to the
+// grid since moves the cells after it: NVDA says the row a cell is in now.
+func TestE2EFocusGridCellsAfterChange(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<div role="grid" aria-label="Mail" id="mail">'
+		+ '<div role="row"><span role="columnheader">Subject</span></div>'
+		+ '<div role="row"><span role="gridcell" tabindex="-1" id="hi">Hi</span></div>'
+		+ '<div role="row"><span role="gridcell" tabindex="-1" id="yo">Yo</span></div>'
+		+ '</div>'`))
+	TakeAnnouncements(b)
+	do(t, b, js(`document.getElementById('hi').focus()`))
+	if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !slices.Contains(nvda, "row 2") {
+		t.Errorf("first cell: NVDA %q, want \"row 2\"", nvda)
+	}
+	do(t, b, js(`const r = document.createElement('div'); r.setAttribute('role', 'row');
+		r.innerHTML = '<span role="gridcell">New</span>';
+		document.getElementById('mail').children[0].after(r)`))
+	TakeAnnouncements(b)
+	do(t, b, js(`document.getElementById('yo').focus()`))
+	if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !slices.Contains(nvda, "row 4") {
+		t.Errorf("after a row was added: NVDA %q, want \"row 4\"", nvda)
 	}
 }

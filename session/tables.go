@@ -293,15 +293,22 @@ func (c *placesCache) drop(k gridKey) {
 
 // tableChangedJS watches the table it is called on for any mutation inside
 // it (the first call starts the watch and counts as a change), and says
-// whether there was one since the last call.
+// whether there was one since the last call. The observer's callback gets
+// the records once the mutation's microtask runs, after which takeRecords
+// is empty, so the callback marks the table dirty; takeRecords still
+// catches a mutation whose records weren't delivered yet.
 const tableChangedJS = `function() {
   if (!this.__aclioGridWatch) {
-    const o = new MutationObserver(() => {});
+    const t = this;
+    const o = new MutationObserver(() => { t.__aclioGridDirty = true; });
     o.observe(this, { childList: true, characterData: true, attributes: true, subtree: true });
     this.__aclioGridWatch = o;
+    this.__aclioGridDirty = false;
     return true;
   }
-  return this.__aclioGridWatch.takeRecords().length > 0;
+  const changed = this.__aclioGridDirty || this.__aclioGridWatch.takeRecords().length > 0;
+  this.__aclioGridDirty = false;
+  return changed;
 }`
 
 // tableChanged is whether table (a backendDOMNodeId) changed inside since
