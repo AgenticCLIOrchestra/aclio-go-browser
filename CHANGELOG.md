@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.133.0] - 2026-12-05
+
+### Added
+- `NVDASettings.ReportNotSupportedLanguage` (NVDA's `reportNotSupportedLanguage`, speech by default): `beep` reports a language the synthesizer has no voice for by its name and a beep ("German", "(sound: language not supported beep)"), `off` not at all (its name only with `ReportLanguage`)
+- `TestE2EReportNotSupportedLanguage`
+
 ## [0.132.0] - 2026-12-05
 
 ### Added
@@ -1432,6 +1438,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.133.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.132.0...v0.133.0
 [0.132.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.131.0...v0.132.0
 [0.131.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.130.0...v0.131.0
 [0.130.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.129.0...v0.130.0
