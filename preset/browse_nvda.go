@@ -23,8 +23,9 @@ type BrowseField struct {
 	// DescriptionFromAria is set when the description came from
 	// aria-description (NVDA's _description-from ARIA_DESCRIPTION, which
 	// it tells, for Chromium, by the IA2 "description-from" object
-	// attribute, which Chromium sets to "aria-description" only then): spoken by line and in say all too, not just on focus
-	// and quick navigation (see NVDABrowseDescription).
+	// attribute, which Chromium sets to "aria-description" only then):
+	// spoken by line and in say all too, not just on focus and quick
+	// navigation (see NVDABrowseDescription).
 	DescriptionFromAria bool
 	AXState
 	// Content is the field's text, for a field read as one piece (a link, a

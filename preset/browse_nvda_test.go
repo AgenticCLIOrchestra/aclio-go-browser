@@ -87,6 +87,7 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{"one item", BrowseField{Role: "list", Items: 1}, BrowseCaret, []string{"list", "with 1 item"}},
 		{"table, aria-label", BrowseField{Role: "table", Name: "Prices", NameExplicit: true, Rows: 3, Columns: 4}, BrowseCaret, []string{"table", "with 3 rows and 4 columns", "Prices"}},
 		{"table, caption", BrowseField{Role: "table", Name: "Prices", NameExplicit: true, LabelVisible: true, Rows: 3, Columns: 4}, BrowseCaret, []string{"table", "with 3 rows and 4 columns"}},
+		{"table by T", BrowseField{Role: "table", Name: "Prices", NameExplicit: true, Rows: 3, Columns: 4}, BrowseQuickNav, []string{"Prices", "table", "with 3 rows and 4 columns"}},
 		{"main", BrowseField{Role: "main"}, BrowseCaret, []string{"main landmark"}},
 		{"named nav by D", BrowseField{Role: "navigation", Name: "Primary"}, BrowseQuickNav, []string{"Primary", "navigation landmark"}},
 		{"unnamed group", BrowseField{Role: "group"}, BrowseCaret, nil},
