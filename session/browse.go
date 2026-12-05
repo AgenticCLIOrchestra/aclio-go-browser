@@ -142,6 +142,10 @@ type nvdaState struct {
 	// fieldSayAllMark is where the last say all in a focused field started
 	// (see sayallfocus.go), likewise.
 	fieldSayAllMark *fieldSayAllMark
+	// sayAllChunks are where each reading chunk of the last say all starts
+	// in the feed (a.said), for live region speech that comes during it
+	// (see sayAllLiveAt).
+	sayAllChunks []int
 	// docRoot is the backend id of the root of the browse mode document the
 	// cursor is in (the page's, or a dialog's: see docRoot), docCursors the
 	// cursors of the page's other documents, and appBrowse set when NVDA+Space
@@ -1004,7 +1008,9 @@ func sayAll(a *announcer, buf *vbuf) int {
 	// Say all reads by reading chunk, not by line: no indentation.
 	st.sayingAll = true
 	defer func() { st.sayingAll = false }()
+	st.sayAllChunks = nil
 	for _, c := range readingChunks(buf, st.line, max(st.offset, 0), len(buf.lines)-1) {
+		st.sayAllChunks = append(st.sayAllChunks, len(a.said))
 		sayRange(a, buf, c.l0, c.o0, c.l1, c.o1, true)
 		n++
 	}

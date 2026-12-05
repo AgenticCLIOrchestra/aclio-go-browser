@@ -695,7 +695,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   chunk read. A rich text editor is read the same way from the virtual buffer, with the fields entered and left on the
   way ("list with 2 items bullet One"), in the editor's speech state. A focus with no text caret has nothing to read.
   Cut off by a key in the same `Perform`, say all leaves the field's caret (and the editor's speech state) where it
-  started, as in browse mode. NVDA's modifier is written `NVDA+`,
+  started, as in browse mode. A live region that speaks while say all is still being said (until the next `Perform`,
+  or a `wait`) is spoken within it, as NVDA's speech priorities have it: an assertive one after the sentence being
+  said, a polite one after the ten say all has queued ahead, say all going on after each. NVDA's modifier is written `NVDA+`,
   `Insert+` or `CapsLock+`.
 - **Paragraphs and sentences** (cursorManager's `moveByParagraph` and `moveBySentence`): Control+ArrowDown /
   Control+ArrowUp go to the start of the next / previous paragraph and read all of it. NVDA's default paragraph style

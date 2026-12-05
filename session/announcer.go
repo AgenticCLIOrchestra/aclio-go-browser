@@ -507,7 +507,7 @@ func TakeAnnouncements(b *Browser) []preset.Announcement {
 	a.said = nil
 	a.batchFrom, a.focusSpans = 0, nil // what was taken can't be cut off any more
 	if a.nvda != nil {
-		a.nvda.sayAllMark = nil
+		a.nvda.sayAllMark, a.nvda.fieldSayAllMark, a.nvda.sayAllChunks = nil, nil, nil
 	}
 	return said
 }
@@ -610,13 +610,33 @@ func processLocked(a *announcer) {
 					} else {
 						delete(a.busyRegions, lb.Doc)
 					}
+					// NVDA's items come in nvdaLiveSpoken's order, with its
+					// politeness.
+					nv, k := nvdaLiveSpoken(lb), 0
 					for _, it := range said {
+						politeness := ""
+						if it.NVDA && k < len(nv) {
+							politeness, k = nv[k].Politeness, k+1
+						}
 						// With dynamic content changes off (NVDA+5), NVDA
 						// doesn't speak live regions (reportLiveRegion).
 						if it.NVDA && a.nvda != nil && !a.nvda.settings.ReportDynamicContentChanges {
 							if it.NVDA, it.NVDACutOff = false, false; !it.VoiceOver {
 								continue
 							}
+						}
+						// During a say all of this batch NVDA speaks it within
+						// the say all (see sayAllLiveAt); VoiceOver, not
+						// reading the page, at once.
+						if pos, ok := sayAllLiveAt(a, politeness == "assertive"); ok && it.NVDA {
+							if it.VoiceOver {
+								vo := it
+								vo.NVDA = false
+								a.said = appendSaid(a, vo)
+							}
+							it.VoiceOver = false
+							insertSaid(a, pos, it)
+							continue
 						}
 						a.said = appendSaid(a, it)
 					}
