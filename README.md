@@ -692,14 +692,17 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   its cursor to each chunk as it starts saying it, so a key pressed in the same `Perform` cuts say all off before any
   of it was heard and leaves the cursor where say all started (after a `wait`, or in a later `Perform`, it was heard
   to the end). With `AllowSkimReadingInSayAll` on (NVDA's `allowSkimReadingInSayAll`, off), such a key that moves the
-  cursor (by line, page, paragraph or sentence, quick navigation, the container keys, NVDA+F3) is made, and say all goes
-  on from there to the end, as NVDA's scripts with `resumeSayAllMode` do. In focus mode say all reads the focused text
+  cursor (by line, page, paragraph or sentence, quick navigation, the container keys, NVDA+F3) is made without reading
+  where it went, and say all goes on from there to the end, as NVDA's scripts with `resumeSayAllMode` do (a key that
+  finds nothing still says so). In focus mode say all reads the focused text
   field instead (NVDA's caret object is then the focus): from its caret to its end, a sentence at a time (the default
   `sayAllReadingUnit`), none running past a line, blank ones silent, with no indentation, the caret left at the last
   chunk read. A rich text editor is read the same way from the virtual buffer, with the fields entered and left on the
   way ("list with 2 items bullet One"), in the editor's speech state. A focus with no text caret has nothing to read.
   Cut off by a key in the same `Perform`, say all leaves the field's caret (and the editor's speech state) where it
-  started, as in browse mode. A live region that speaks while say all is still being said (until the next `Perform`,
+  started, as in browse mode; with `AllowSkimReadingInSayAll`, a move by line, paragraph or page there (Up and Down
+  arrow, Page Up and Down, Control with Up, Down, Home or End) moves the caret unread and say all goes on from it.
+  A live region that speaks while say all is still being said (until the next `Perform`,
   or a `wait`) is spoken within it, as NVDA's speech priorities have it: an assertive one after the sentence being
   said, a polite one after the ten say all has queued ahead, say all going on after each. NVDA's modifier is written `NVDA+`,
   `Insert+` or `CapsLock+`.

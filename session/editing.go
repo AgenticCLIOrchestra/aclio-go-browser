@@ -280,6 +280,15 @@ func pressInField(b *Browser, key string, press func() error) error {
 	if nvdaEditing(a) {
 		kind = editKindOf(k)
 	}
+	// Skim reading (allowSkimReadingInSayAll): a move by line, paragraph or
+	// page (editMoveLine: the caret scripts whose resumeSayAllMode is the
+	// caret's) during say all in the field moves the caret without reading
+	// its line, and say all goes on from there.
+	skim := false
+	if st := a.nvda; st != nil {
+		skim = st.fieldSayAllCut && kind == editMoveLine && nvdaSettingsOf(st).AllowSkimReadingInSayAll
+		st.fieldSayAllCut = false
+	}
 	var before fieldCaret
 	if kind != editNone {
 		before = caretOf(a)
@@ -341,6 +350,11 @@ func pressInField(b *Browser, key string, press func() error) error {
 	processAnnouncements(a)
 	a.mu.Lock()
 	after := caretNow()
+	if skim && after.OK {
+		fieldSayAll(a)
+		a.mu.Unlock()
+		return nil
+	}
 	switch {
 	case !after.OK:
 	case after.Rich && (kind == editMoveChar || kind == editMoveWord || kind == editMoveLine) && richEditSpeech(a, kind):

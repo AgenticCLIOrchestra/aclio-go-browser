@@ -142,6 +142,9 @@ type nvdaState struct {
 	// fieldSayAllMark is where the last say all in a focused field started
 	// (see sayallfocus.go), likewise.
 	fieldSayAllMark *fieldSayAllMark
+	// fieldSayAllCut is set when the key the field gets now came during a
+	// say all in it (cutOffForKey), for skim reading (see pressInField).
+	fieldSayAllCut bool
 	// sayAllChunks are where each reading chunk of the last say all starts
 	// in the feed (a.said), for live region speech that comes during it
 	// (see sayAllLiveAt).
@@ -1453,9 +1456,15 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// moves, or a movement key puts it where it was.
 	from := saveCursor(st)
 	focusMoves := st.focusMoves
+	saidFrom := len(a.said)
 	defer func() {
-		// Skim reading: say all goes on from where the key moved.
+		// Skim reading: say all goes on from where the key moved, which
+		// isn't read itself (the scripts' willSayAllResume); a key that
+		// didn't move ("no next heading") keeps what it said.
 		if skim && modeOf(st) == action.NVDAModeBrowse && nvdaSettingsOf(st).AllowSkimReadingInSayAll && skimKey(k) {
+			if (st.line != from.line || st.offset != from.offset) && st.focusMoves == focusMoves && len(a.said) >= saidFrom {
+				a.said = a.said[:saidFrom]
+			}
 			sayAll(a, buf)
 		}
 	}()
