@@ -300,22 +300,30 @@ func dropPlaces(c *placesCache, k gridKey) {
 // starts the watch and counts as a change), and says whether there was one
 // since the last call. Only the attributes that can do that are watched, so
 // a grid's roving tabindex or selection moving doesn't make it read again
-// on every key. The observer's callback gets
-// the records once the mutation's microtask runs, after which takeRecords
-// is empty, so the callback marks the table dirty; takeRecords still
-// catches a mutation whose records weren't delivered yet.
+// on every key. A class or style can hide rows (a filtered grid), so those
+// count on the table, a row group or a row, not on a cell, where they
+// often follow the focus. The observer's callback gets the records once
+// the mutation's microtask runs, after which takeRecords is empty, so the
+// callback marks the table dirty; takeRecords still catches a mutation
+// whose records weren't delivered yet.
 const tableChangedJS = `function() {
   if (!this.__aclioGridWatch) {
     const t = this;
-    const o = new MutationObserver(() => { t.__aclioGridDirty = true; });
+    const rowish = (n) => n === t || ['TR', 'TBODY', 'THEAD', 'TFOOT'].includes(n.tagName) ||
+      ['row', 'rowgroup'].includes(n.getAttribute('role'));
+    const moves = (records) => records.some((m) =>
+      m.type !== 'attributes' || (m.attributeName !== 'class' && m.attributeName !== 'style') || rowish(m.target));
+    const o = new MutationObserver((records) => { if (moves(records)) t.__aclioGridDirty = true; });
     o.observe(this, { childList: true, characterData: true, subtree: true, attributeFilter: [
       'role', 'aria-rowindex', 'aria-colindex', 'aria-rowspan', 'aria-colspan', 'rowspan', 'colspan',
-      'headers', 'scope', 'aria-label', 'aria-labelledby', 'hidden', 'aria-hidden', 'aria-owns'] });
+      'headers', 'scope', 'aria-label', 'aria-labelledby', 'hidden', 'aria-hidden', 'aria-owns',
+      'class', 'style'] });
     this.__aclioGridWatch = o;
+    this.__aclioGridMoves = moves;
     this.__aclioGridDirty = false;
     return true;
   }
-  const changed = this.__aclioGridDirty || this.__aclioGridWatch.takeRecords().length > 0;
+  const changed = this.__aclioGridDirty || this.__aclioGridMoves(this.__aclioGridWatch.takeRecords());
   this.__aclioGridDirty = false;
   return changed;
 }`

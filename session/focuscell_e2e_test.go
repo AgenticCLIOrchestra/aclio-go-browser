@@ -159,6 +159,9 @@ func TestE2ETableChangedRovingTabindex(t *testing.T) {
 		{"nothing", ``, false},
 		{"roving tabindex and selection", `const a = document.getElementById('a'), b = document.getElementById('b');
 			a.tabIndex = -1; b.tabIndex = 0; b.setAttribute('aria-selected', 'true'); b.className = 'current'; b.focus()`, false},
+		{"cell style", `document.getElementById('a').style.outline = '1px solid'`, false},
+		{"row class", `document.querySelector('#mail [role=row]').className = 'gone'`, true},
+		{"table style", `document.getElementById('mail').style.color = 'red'`, true},
 		{"row index", `document.querySelector('#mail [role=row]').setAttribute('aria-rowindex', '5')`, true},
 		{"row added", `document.getElementById('mail').insertAdjacentHTML('beforeend', '<div role="row"><span role="gridcell">C</span></div>')`, true},
 	} {
@@ -168,6 +171,31 @@ func TestE2ETableChangedRovingTabindex(t *testing.T) {
 		if got := tableChanged(s, table); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// A row hidden by its class (a filtered grid) leaves the grid: the cell
+// after it moves up into the row the last cell spoken was in, so NVDA says
+// no row.
+func TestE2EFocusGridCellsAfterRowHidden(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.head.insertAdjacentHTML('beforeend', '<style>.gone { display: none }</style>');
+		document.body.innerHTML = '<div role="grid" aria-label="Mail">'
+		+ '<div role="row"><span role="columnheader">Subject</span></div>'
+		+ '<div role="row" id="hirow"><span role="gridcell" tabindex="-1" id="hi">Hi</span></div>'
+		+ '<div role="row"><span role="gridcell" tabindex="-1" id="yo">Yo</span></div>'
+		+ '</div>'`))
+	TakeAnnouncements(b)
+	do(t, b, js(`document.getElementById('hi').focus()`))
+	if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !slices.Contains(nvda, "row 2") {
+		t.Errorf("first cell: NVDA %q, want \"row 2\"", nvda)
+	}
+	do(t, b, js(`document.getElementById('hirow').className = 'gone'`))
+	TakeAnnouncements(b)
+	do(t, b, js(`document.getElementById('yo').focus()`))
+	if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(nvda, []string{"Mail", "table", "Yo"}) {
+		t.Errorf("after the row was hidden: NVDA %q, want [\"Mail\" \"table\" \"Yo\"]", nvda)
 	}
 }
 
