@@ -191,8 +191,18 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			return result, err
 		}
 		// result: e.g. NVDA passed it through. In an editable field NVDA
-		// speaks for the key (see editing.go).
-		return result, pressInField(b, d.Key, func() error { return keyboard.Press(d.Key) })
+		// speaks for the key (see editing.go). CapsLock toggles Caps Lock,
+		// with which a letter key types the other case (see
+		// typingalerts.go).
+		if isCapsLockKey(d.Key) {
+			err := pressInField(b, d.Key, func() error { return keyboard.Press(d.Key) })
+			if err == nil {
+				toggleCapsLock(b)
+			}
+			return result, err
+		}
+		key := capsLockKey(b, d.Key)
+		return result, pressInField(b, key, func() error { return keyboard.Press(key) })
 	case action.Wait:
 		page.WaitForTimeout(float64(d.Milliseconds))
 		return nil, nil

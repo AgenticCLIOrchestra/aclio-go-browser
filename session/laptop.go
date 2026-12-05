@@ -179,8 +179,9 @@ func SetNVDASettings(b *Browser, s *preset.NVDASettings) {
 	st.settings = *s
 }
 
-// NVDASettings are b's simulated NVDA's verbosity settings now, NVDA+5,
-// NVDA+6, NVDA+7 and NVDA+U's changes included.
+// NVDASettings are b's simulated NVDA's verbosity settings now, the changes of
+// the keys that toggle or cycle them (NVDA+2 to NVDA+7, NVDA+M, NVDA+P,
+// NVDA+U, NVDA+V) included.
 func NVDASettings(b *Browser) preset.NVDASettings {
 	if b == nil || b.nvda == nil {
 		return preset.NVDADefaults()

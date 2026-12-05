@@ -166,7 +166,11 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		return nil, err
 	}
 	var caret struct {
-		Caret *preset.FieldCaret `json:"caret"`
+		Caret           *preset.FieldCaret `json:"caret"`
+		AriaDescription string             `json:"ariaDescription"`
+		Descendant      *struct {
+			AriaDescription string `json:"ariaDescription"`
+		} `json:"activeDescendant"`
 	}
 	if json.Unmarshal(res.Result.Value, &caret) == nil {
 		fe.Caret = caret.Caret
@@ -174,10 +178,30 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 	if err := addAX(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("accessibility node: %w", err)
 	}
+	if fe.Description != nil {
+		fe.DescriptionFromAria = descriptionFromAria(*fe.Description, collapseSpace(caret.AriaDescription))
+	}
+	if ad := fe.ActiveDescendant; ad != nil && ad.Description != nil && caret.Descendant != nil {
+		ad.DescriptionFromAria = descriptionFromAria(*ad.Description, collapseSpace(caret.Descendant.AriaDescription))
+	}
 	if err := selectMenuView(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("select menu: %w", err)
 	}
 	return &fe, nil
+}
+
+// collapseSpace is s with its runs of white space one space, trimmed.
+func collapseSpace(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
+// descriptionFromAria reports whether an element's accessible description
+// desc is its aria-description ariaDesc (white space collapsed), as
+// Chromium's description-from "aria-description" says: Blink takes
+// aria-describedby first, aria-description only when that gives nothing,
+// then a title and the rest, and the tree CDP gives doesn't say which.
+func descriptionFromAria(desc, ariaDesc string) bool {
+	return ariaDesc != "" && collapseSpace(desc) == ariaDesc
 }
 
 // headerSort is the sort order of an element with role whose aria-sort
@@ -225,6 +249,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	fe.Required = fe.Required || domRequired
 	fe.Current, fe.Protected, fe.Sort = current, protected, headerSort(ax.Role, sort)
 	fe.Context, fe.NodeID, fe.ChromeRole = ax.Context, ax.NodeID, ax.ChromeRole
+	contextAriaDescriptions(s, fe.Context, ax.ContextIDs)
 	dialogDescriptions(s, fe.Context, ax.ContextIDs)
 	contextSorts(s, fe.Context, ax.ContextIDs)
 	axExtras(s, ax, &fe.AXState)
@@ -250,6 +275,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		if i := slices.Index(ax.ContextIDs, fe.NodeID); i >= 0 {
 			contextSorts(s, ax.Context[i+1:], ax.ContextIDs[i+1:])
 			ad.Context = slices.Clone(ax.Context[i+1:])
+			contextAriaDescriptions(s, ad.Context, ax.ContextIDs[i+1:])
 		}
 		axExtras(s, ax, &ad.AXState)
 		if t := cellTable(ax.Role, ax.Context, ax.ContextIDs); t != 0 {
@@ -1060,6 +1086,9 @@ const focusedElementJS = `function () {
   if (currentOf(el)) out.current = currentOf(el);
   if (sortOf(el)) out.sort = sortOf(el);
   if (el.tagName === 'INPUT' && el.type === 'password') out.protected = true;
+  // Its aria-description, to tell whether the description is it (see
+  // descriptionFromAria).
+  if (el.getAttribute('aria-description')) out.ariaDescription = el.getAttribute('aria-description');
   // An editable field's text at the caret, as NVDA reads it on focus
   // (getObjectSpeech's text content): what is selected, else the caret's
   // line (a contenteditable's: the text of its block, as plain text).
@@ -1095,6 +1124,7 @@ const focusedElementJS = `function () {
       const t = srText(ad); if (t) a.text = t;
       if (currentOf(ad)) a.current = currentOf(ad);
       if (sortOf(ad)) a.sort = sortOf(ad);
+      if (ad.getAttribute('aria-description')) a.ariaDescription = ad.getAttribute('aria-description');
       addPos(ad, a);
       const aa = ariaOf(ad); if (aa) a.aria = aa;
       out.activeDescendant = a;
@@ -1102,3 +1132,27 @@ const focusedElementJS = `function () {
   }
   return out;
 }`
+
+// contextAriaDescriptions marks each item of ctx (with backendDOMNodeIds
+// ids) whose description is its aria-description (see
+// descriptionFromAria), read from its attributes.
+func contextAriaDescriptions(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
+	for i := range ctx {
+		if ctx[i].Description == "" || i >= len(ids) || ids[i] == 0 {
+			continue
+		}
+		var desc struct {
+			Node struct {
+				Attributes []string `json:"attributes"`
+			} `json:"node"`
+		}
+		if cdpSend(s, "DOM.describeNode", map[string]any{"backendNodeId": ids[i]}, &desc) != nil {
+			continue
+		}
+		for j := 0; j+1 < len(desc.Node.Attributes); j += 2 {
+			if strings.EqualFold(desc.Node.Attributes[j], "aria-description") {
+				ctx[i].DescriptionFromAria = descriptionFromAria(ctx[i].Description, collapseSpace(desc.Node.Attributes[j+1]))
+			}
+		}
+	}
+}

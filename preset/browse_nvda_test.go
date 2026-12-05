@@ -121,7 +121,7 @@ func TestNVDABrowseDescription(t *testing.T) {
 	described := BrowseField{Role: "textbox", Name: "Name", NameExplicit: true, Description: "Enter your full name"}
 	aria := described
 	aria.DescriptionFromAria = true
-	span := BrowseField{Role: "generic", Content: "Paris", Description: "capital of France", DescriptionFromAria: true}
+	span := BrowseField{Role: "generic", Content: "Paris", Description: "capital of France", AXState: AXState{DescriptionFromAria: true}}
 	noDesc := NVDADefaults()
 	noDesc.ReportObjectDescriptions = false
 	for _, c := range []struct {
@@ -139,7 +139,7 @@ func TestNVDABrowseDescription(t *testing.T) {
 		{"aria-description by word", nil, aria, BrowseDetail, []string{"Name", "edit", "Enter your full name"}},
 		{"aria-description, descriptions off", &noDesc, aria, BrowseCaret, []string{"Name", "edit", "Enter your full name"}},
 		{"description is the name", nil, BrowseField{Role: "textbox", Name: "Name", NameExplicit: true, Description: "Name"}, BrowseQuickNav, []string{"Name", "edit", "Name"}},
-		{"description is the text", nil, BrowseField{Role: "button", Name: "Save", Content: "Save", Description: "Save", DescriptionFromAria: true}, BrowseCaret, []string{"button", "Save"}},
+		{"description is the text", nil, BrowseField{Role: "button", Name: "Save", Content: "Save", Description: "Save", AXState: AXState{DescriptionFromAria: true}}, BrowseCaret, []string{"button", "Save"}},
 		{"layout, aria-description", nil, span, BrowseCaret, []string{"capital of France"}},
 		{"layout, title", nil, BrowseField{Role: "generic", Content: "Paris", Description: "capital of France"}, BrowseQuickNav, nil},
 		{"list by L", nil, BrowseField{Role: "list", Items: 2, Description: "Steps"}, BrowseQuickNav, []string{"list", "with 2 items", "Steps"}},
@@ -201,5 +201,10 @@ func TestNVDABrowseTableDescriptionNotSpoken(t *testing.T) {
 		if s == "Sales" {
 			t.Errorf("table by T spoke its description")
 		}
+	}
+	// NVDA's table case (tableSeq) has no description at all.
+	named := BrowseField{Role: "table", Name: "Prices", NameExplicit: true, Rows: 2, Columns: 2, Description: "Sales"}
+	if got, want := NVDABrowseEnter(nil, nil, named, BrowseQuickNav), []string{"Prices", "table", "with 2 rows and 2 columns"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("named table by T: %q, want %q", got, want)
 	}
 }

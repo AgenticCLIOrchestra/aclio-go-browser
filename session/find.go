@@ -215,7 +215,7 @@ func findFieldKey(a *announcer, d *findDialog, k key) string {
 			d.text, d.selected = nil, false
 		}
 		d.text = append(d.text, r)
-		if st.typedChars != echoOff {
+		if preset.NVDATypedCharactersOf(st.settings) != preset.NVDAEchoOff {
 			sayNVDA(a, spellChar(a, []rune{r}, 0)...)
 		}
 		d.last = findElement(localeOf(a), d)

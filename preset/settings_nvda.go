@@ -178,7 +178,85 @@ type NVDASettings struct {
 	// FollowMouse: the review cursor follows the mouse pointer, to the
 	// character under it, as it moves (followMouse, off by default).
 	FollowMouse bool
+	// ReportLinkType: a link into the page it is on says "same page"
+	// (documentFormatting.reportLinkType, on by default: its link type
+	// states, processAndLabelStates' STATES_LINK_TYPE).
+	ReportLinkType bool
+	// ReportMultiSelect: a list box, tree, grid or other element that
+	// allows several items selected (Chromium's multiselectable, from
+	// aria-multiselectable or a <select multiple>) says "multi-select"
+	// (presentation.reportMultiSelect, off by default). Never on a list
+	// item, tree item, menu item, row, cell or check box.
+	ReportMultiSelect bool
+	// ReportDetails: an element with aria-details says "has details" ("has
+	// comment", "has foot note") as it is spoken as an object: on focus, in
+	// focus mode, NVDA+Tab and on mouse enter (annotations.reportDetails, on
+	// by default). NVDA's browse mode text speech doesn't check it, so
+	// reading by line, say all and quick navigation still say it.
+	ReportDetails bool
+	// ReportAriaDescription: an aria-description (not an aria-describedby
+	// or title description) is spoken as an annotation
+	// (annotations.reportAriaDescription, on by default): in browse mode by
+	// line, character, word and in say all, where no other description is,
+	// and on focus and quick navigation even with ReportObjectDescriptions
+	// off.
+	ReportAriaDescription bool
+	// AlertForSpellingErrors: typing a space or punctuation after a word
+	// with a spelling error marker (here: a CSS spelling-error highlight,
+	// as NVDA+F reports it) plays NVDA's error sound, "(sound: text error)"
+	// (keyboard.alertForSpellingErrors, on by default; not with
+	// ReportSpellingErrors off, nor in the off and on-demand speech modes).
+	AlertForSpellingErrors bool
+	// BeepForLowercaseWithCapsLock: a lowercase letter typed while Caps
+	// Lock is on (a CapsLock press toggles it: "caps lock on") beeps,
+	// "(sound: lowercase with caps lock beep)"
+	// (keyboard.beepForLowercaseWithCapslock, on by default).
+	BeepForLowercaseWithCapsLock bool
+	// SpeechInterruptForCharacters: a typed character (a character key,
+	// with Shift at most; Shift, Caps Lock, Num Lock and Scroll Lock alone)
+	// cuts NVDA's speech off (keyboard.speechInterruptForCharacters, on by
+	// default); off, only command keys do.
+	SpeechInterruptForCharacters bool
+	// SpeechInterruptForEnter: Enter cuts NVDA's speech off
+	// (keyboard.speechInterruptForEnter, on by default).
+	SpeechInterruptForEnter bool
+	// SymbolLevel is the symbols NVDA speaks by name (speech.symbolLevel;
+	// NVDA+P cycles it from here): "" or "some", the default, "none",
+	// "most" or "all".
+	SymbolLevel NVDASymbolLevel
+	// SpeakTypedCharacters is where NVDA speaks each typed character
+	// (keyboard.speakTypedCharacters; NVDA+2 cycles it from here): ""
+	// or "editControls", the default, "off" or "always".
+	SpeakTypedCharacters NVDATypingEcho
+	// SpeakTypedWords is where NVDA speaks each typed word as a non-word
+	// character ends it (keyboard.speakTypedWords; NVDA+3 cycles it from
+	// here): "" or "off", the default, "editControls" or "always".
+	SpeakTypedWords NVDATypingEcho
+	// SpeakCommandKeys: a command key's name is spoken before it does
+	// anything ("insert plus t"; keyboard.speakCommandKeys, off by default;
+	// NVDA+4 toggles it).
+	SpeakCommandKeys bool
 }
+
+// NVDASymbolLevel is the symbol level NVDA speaks at (its
+// characterProcessing.SymbolLevel).
+type NVDASymbolLevel string
+
+const (
+	NVDASymbolNone NVDASymbolLevel = "none"
+	NVDASymbolSome NVDASymbolLevel = "some" // the default
+	NVDASymbolMost NVDASymbolLevel = "most"
+	NVDASymbolAll  NVDASymbolLevel = "all"
+)
+
+// NVDATypingEcho is where NVDA echoes typing (its TypingEcho).
+type NVDATypingEcho string
+
+const (
+	NVDAEchoOff          NVDATypingEcho = "off"          // never (speakTypedWords' default)
+	NVDAEchoEditControls NVDATypingEcho = "editControls" // only in edit controls (speakTypedCharacters' default)
+	NVDAEchoAlways       NVDATypingEcho = "always"       // always
+)
 
 // NVDAProgressBarOutput is how NVDA reports a progress bar's value changes
 // (its progressBarOutputMode).
@@ -291,7 +369,44 @@ func NVDADefaults() NVDASettings {
 		TrapNonCommandGestures:                 true,
 		FollowFocus:                            true,
 		FollowCaret:                            true,
+		ReportLinkType:                         true,
+		ReportMultiSelect:                      false,
+		ReportDetails:                          true,
+		ReportAriaDescription:                  true,
+		AlertForSpellingErrors:                 true,
+		BeepForLowercaseWithCapsLock:           true,
+		SpeechInterruptForCharacters:           true,
+		SpeechInterruptForEnter:                true,
+		SymbolLevel:                            NVDASymbolSome,
+		SpeakTypedCharacters:                   NVDAEchoEditControls,
+		SpeakTypedWords:                        NVDAEchoOff,
+		SpeakCommandKeys:                       false,
 	}
+}
+
+// NVDASymbolLevelOf is s's symbol level, "" being "some".
+func NVDASymbolLevelOf(s NVDASettings) NVDASymbolLevel {
+	if s.SymbolLevel == "" {
+		return NVDASymbolSome
+	}
+	return s.SymbolLevel
+}
+
+// NVDATypedCharactersOf is s's SpeakTypedCharacters, "" being
+// "editControls".
+func NVDATypedCharactersOf(s NVDASettings) NVDATypingEcho {
+	if s.SpeakTypedCharacters == "" {
+		return NVDAEchoEditControls
+	}
+	return s.SpeakTypedCharacters
+}
+
+// NVDATypedWordsOf is s's SpeakTypedWords, "" being "off".
+func NVDATypedWordsOf(s NVDASettings) NVDATypingEcho {
+	if s.SpeakTypedWords == "" {
+		return NVDAEchoOff
+	}
+	return s.SpeakTypedWords
 }
 
 // settingsOrDefaults is *s, or NVDA's defaults for nil.
@@ -391,6 +506,21 @@ func validateNVDASettings(s NVDASettings) error {
 	case "", NVDASayAllSentence, NVDASayAllParagraph, NVDASayAllLine: // "" is the sentence
 	default:
 		errs = append(errs, fmt.Errorf("NVDASettings.SayAllReadingUnit: unknown unit %q", s.SayAllReadingUnit))
+	}
+	switch s.SymbolLevel {
+	case "", NVDASymbolNone, NVDASymbolSome, NVDASymbolMost, NVDASymbolAll: // "" is some
+	default:
+		errs = append(errs, fmt.Errorf("NVDASettings.SymbolLevel: unknown level %q", s.SymbolLevel))
+	}
+	for _, e := range []struct {
+		name string
+		v    NVDATypingEcho
+	}{{"SpeakTypedCharacters", s.SpeakTypedCharacters}, {"SpeakTypedWords", s.SpeakTypedWords}} {
+		switch e.v {
+		case "", NVDAEchoOff, NVDAEchoEditControls, NVDAEchoAlways: // "" is the default
+		default:
+			errs = append(errs, fmt.Errorf("NVDASettings.%s: unknown value %q", e.name, e.v))
+		}
 	}
 	return errors.Join(errs...)
 }

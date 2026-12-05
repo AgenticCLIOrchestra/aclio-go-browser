@@ -2,6 +2,7 @@ package session
 
 import (
 	"slices"
+	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -16,9 +17,11 @@ import (
 // has it:
 //
 //   - A key NVDA gets cancels all its speech (inputCore's executeGesture,
-//     KeyboardInputGesture.speechEffectWhenExecuted, with
-//     speechInterruptForCharacters and speechInterruptForEnter on, as by
-//     default): characters, Enter and commands alike. A modifier alone (Shift
+//     KeyboardInputGesture.speechEffectWhenExecuted): characters, Enter and
+//     commands alike, with speechInterruptForCharacters and
+//     speechInterruptForEnter on, as by default (NVDASettings'
+//     SpeechInterruptForCharacters and SpeechInterruptForEnter; off, a
+//     character or Enter doesn't; see cancelsSpeech). A modifier alone (Shift
 //     pauses speech instead) or a volume key doesn't, nor any key in sleep
 //     mode, which goes past NVDA.
 //   - Focus moving to another element cancels the focus speech of the
@@ -85,7 +88,7 @@ func cutOffForKey(b *Browser, k string) {
 	if a.nvda != nil {
 		a.nvda.fieldSayAllCut = false
 	}
-	if modeOf(a.nvda) == action.NVDAModeSleep || !cancelsSpeech(parseKey(k)) {
+	if modeOf(a.nvda) == action.NVDAModeSleep || !cancelsSpeech(nvdaSettingsOf(a.nvda), parseKey(k), modeOf(a.nvda) == action.NVDAModeInputHelp) {
 		return
 	}
 	cutOffNVDA(a, a.batchFrom, len(a.said))
@@ -170,15 +173,38 @@ func insertSaid(a *announcer, pos int, item preset.Announcement) {
 	}
 }
 
-// cancelsSpeech reports whether NVDA cancels its speech for key k: any but a
-// modifier on its own or a volume key.
-func cancelsSpeech(k key) bool {
+// cancelsSpeech reports whether NVDA cancels its speech for key k under
+// settings s (KeyboardInputGesture.speechEffectWhenExecuted): any but a
+// modifier on its own or a volume key. With speechInterruptForCharacters off,
+// a character key (with Shift at most, the space too) and a toggle key
+// (Caps Lock, Num Lock, Scroll Lock, with any modifiers:
+// shouldReportAsCommand returns False for one before it looks at them)
+// don't either; with speechInterruptForEnter off, Enter doesn't (with any
+// modifiers, the numpad's too). In input help every key does.
+func cancelsSpeech(s preset.NVDASettings, k key, inputHelp bool) bool {
+	if inputHelp {
+		return true
+	}
 	switch k.base {
 	case "", "Shift", "Control", "Alt", "Meta", "NVDA", "Insert",
 		"AudioVolumeMute", "AudioVolumeDown", "AudioVolumeUp":
 		return false
 	}
+	if !s.SpeechInterruptForCharacters && (isCharacterKey(k) ||
+		k.base == "CapsLock" || k.base == "NumLock" || k.base == "ScrollLock") {
+		return false
+	}
+	if !s.SpeechInterruptForEnter && (k.base == "Enter" || k.base == "NumpadEnter") {
+		return false
+	}
 	return true
+}
+
+// isCharacterKey reports whether k types a character to NVDA
+// (KeyboardInputGesture.isCharacter): a key with a one-character name, or
+// the space, with Shift at most.
+func isCharacterKey(k key) bool {
+	return !k.ctrl && !k.alt && !k.meta && !k.nvda && (utf8.RuneCountInString(k.base) == 1 || k.base == "Space")
 }
 
 // cutOffNVDA marks NVDA's items in a.said[from:to] as cut off, in a batch.

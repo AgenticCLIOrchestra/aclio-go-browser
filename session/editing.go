@@ -1,6 +1,7 @@
 package session
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf16"
@@ -215,21 +216,30 @@ func nvdaTyping(a *announcer) bool {
 	return false
 }
 
-// NVDA's typing echo settings (config's TypingEcho): speakTypedCharacters is
-// "Only in edit controls" by default, speakTypedWords "Off". NVDA+2 and
-// NVDA+3 cycle them.
-const (
-	echoOff = iota
-	echoEditControls
-	echoAlways
-)
+// NVDA's typing echo settings (config's TypingEcho; preset.NVDASettings'
+// SpeakTypedCharacters and SpeakTypedWords): speakTypedCharacters is "Only
+// in edit controls" by default, speakTypedWords "Off". NVDA+2 and NVDA+3
+// cycle them, off, only in edit controls, always.
+var echoOrder = []preset.NVDATypingEcho{preset.NVDAEchoOff, preset.NVDAEchoEditControls, preset.NVDAEchoAlways}
 
 var echoLabels = []string{"Off", "Only in edit controls", "Always"}
 
+// nextEcho is the echo setting NVDA+2 / NVDA+3 go to from mode.
+func nextEcho(mode preset.NVDATypingEcho) preset.NVDATypingEcho {
+	i := slices.Index(echoOrder, mode)
+	return echoOrder[(i+1)%len(echoOrder)]
+}
+
+// echoLabel is NVDA's name for echo setting mode (TypingEcho's
+// displayString).
+func echoLabel(mode preset.NVDATypingEcho) string {
+	return echoLabels[max(slices.Index(echoOrder, mode), 0)]
+}
+
 // echoes reports whether echo setting mode speaks, for a focused element
 // that is editable or not.
-func echoes(mode int, editable bool) bool {
-	return mode == echoAlways || (mode == echoEditControls && editable)
+func echoes(mode preset.NVDATypingEcho, editable bool) bool {
+	return mode == preset.NVDAEchoAlways || (mode == preset.NVDAEchoEditControls && editable)
 }
 
 // typedCharacter is NVDA's speech.speakTypedCharacters for r, a character
@@ -237,7 +247,8 @@ func echoes(mode int, editable bool) bool {
 // a backspace takes one out, anything else ends the word, which is spoken
 // when speakTypedWords says so; then r itself is spoken (a printable one)
 // when speakTypedCharacters says so. In a password field a word isn't
-// spoken, and every character is "star".
+// spoken, and every character is "star". A lowercase letter typed with Caps
+// Lock on beeps after (see typingalerts.go).
 func typedCharacter(a *announcer, r rune) {
 	st := a.nvda
 	editable := preset.NVDAEditable(a.last)
@@ -254,13 +265,14 @@ func typedCharacter(a *announcer, r rune) {
 	case len(st.typedWord) > 0:
 		word := string(st.typedWord)
 		st.typedWord = nil
-		if echoes(st.typedWords, editable) && !protected {
+		if echoes(preset.NVDATypedWordsOf(st.settings), editable) && !protected {
 			sayNVDA(a, word)
 		}
 	}
-	if r >= 0x20 && echoes(st.typedChars, editable) {
+	if r >= 0x20 && echoes(preset.NVDATypedCharactersOf(st.settings), editable) {
 		sayNVDA(a, typedEcho(localeOf(a), settingsOf(a), r, protected)...)
 	}
+	lowercaseWithCapsLock(a, r)
 }
 
 // typedRune is the character pressing k types (Windows' WM_CHAR): a
@@ -452,6 +464,14 @@ func pressInField(b *Browser, key string, press func() error) error {
 	if err := press(); err != nil {
 		return err
 	}
+	// A character that ends a word after a spelling error: NVDA's error
+	// sound (see typingalerts.go), once the page has had the key.
+	if r, ok := typedRune(k); ok && (kind == editChar || kind == editNewLine) {
+		processAnnouncements(a)
+		a.mu.Lock()
+		spellingErrorAlert(a, r)
+		a.mu.Unlock()
+	}
 	if kind == editNone || kind == editChar || !before.OK {
 		return nil
 	}
@@ -554,6 +574,9 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 			return err
 		}
 		processAnnouncements(a)
+		a.mu.Lock()
+		spellingErrorAlert(a, r)
+		a.mu.Unlock()
 	}
 	return nil
 }
@@ -565,7 +588,7 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 // its own and not a toggle (Caps Lock, Num Lock, Scroll Lock). NVDA says it
 // before the key does anything.
 func speakCommandKey(a *announcer, k key) {
-	if a.nvda == nil || !a.nvda.speakCommandKeys {
+	if a.nvda == nil || !a.nvda.settings.SpeakCommandKeys {
 		return
 	}
 	switch k.base {
