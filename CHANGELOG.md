@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.124.0] - 2026-12-05
+
+### Added
+- `NVDASettings.ReportParagraphIndentation` (NVDA's `reportParagraphIndentation`, off): a rich text editor's paragraphs say their first line indent (CSS `text-indent`) as it changes, "first line indent 1.00 inch", "no first line indent"; NVDA+F in focus mode reports it too, as NVDA's focused text has it (never in browse mode)
+
 ## [0.123.1] - 2026-12-05
 
 ### Fixed
@@ -1345,6 +1350,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.124.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.123.1...v0.124.0
 [0.123.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.123.0...v0.123.1
 [0.123.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.122.1...v0.123.0
 [0.122.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.122.0...v0.122.1

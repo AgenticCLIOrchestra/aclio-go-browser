@@ -33,6 +33,12 @@ type richEdit struct {
 	indent    string // the indentation last read by line (NVDA's indentationCache)
 }
 
+// newRichEdit is the speech state of editor (its backend id) anew: focused
+// text, whose formatting has paragraph indentation.
+func newRichEdit(editor int) richEdit {
+	return richEdit{editor: editor, format: formatCache{paraIndent: true}}
+}
+
 // richCaretJS finds the text node of one end of the selection (which:
 // "focus", the caret, or "anchor") in this, the focused editor: that
 // end's node, or for one between elements the text at (or, at the end,
@@ -171,7 +177,7 @@ func richEditSpeech(a *announcer, kind editKind) bool {
 		return false
 	}
 	if st.edit.editor != a.last.NodeID {
-		st.edit = richEdit{editor: a.last.NodeID}
+		st.edit = newRichEdit(a.last.NodeID)
 	}
 	l, off, ok := richCaret(a, buf)
 	if !ok {
@@ -216,7 +222,7 @@ func richEditSpeech(a *announcer, kind editKind) bool {
 // with the fields it is in inside the editor ("heading level 2 Notes"),
 // "blank" for an empty one. The editor's speech state starts there.
 func richFocusLine(a *announcer, fe *preset.FocusedElement) {
-	a.nvda.edit = richEdit{editor: fe.NodeID}
+	a.nvda.edit = newRichEdit(fe.NodeID)
 	richObjectLine(a, fe)
 }
 
@@ -234,7 +240,7 @@ func richObjectLine(a *announcer, fe *preset.FocusedElement) {
 		return
 	}
 	if st.edit.editor != fe.NodeID {
-		st.edit = richEdit{editor: fe.NodeID}
+		st.edit = newRichEdit(fe.NodeID)
 	}
 	e := &st.edit
 	if e.stack == nil {
@@ -307,7 +313,7 @@ func richSayAll(a *announcer) int {
 		l, off = first, 0
 	}
 	if st.edit.editor != a.last.NodeID {
-		st.edit = richEdit{editor: a.last.NodeID}
+		st.edit = newRichEdit(a.last.NodeID)
 	}
 	e := &st.edit
 	if e.stack == nil {

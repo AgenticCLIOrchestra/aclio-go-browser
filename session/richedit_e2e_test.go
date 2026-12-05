@@ -73,6 +73,37 @@ func TestE2ERichEditor(t *testing.T) {
 	}
 }
 
+// With reportParagraphIndentation, a rich text editor's paragraph with a
+// first line indent (CSS text-indent) says it as it changes, in inches, as
+// NVDA's focused text has it ("no first line indent" back at none).
+func TestE2ERichEditorParagraphIndent(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Editor</title>
+<div contenteditable="true" aria-label="Body" role="textbox" aria-multiline="true"><p style="text-indent: 1in">Indented</p><p>Plain</p></div>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	set := preset.NVDADefaults()
+	set.ReportParagraphIndentation = true
+	SetNVDASettings(b, &set)
+	if nvda, _, _ := browseStep(t, b, press("Tab")); len(nvda) < 2 || !reflect.DeepEqual(nvda[len(nvda)-2:], []string{"first line indent 1.00 inch", "Indented"}) {
+		t.Errorf("focus: NVDA %q", nvda)
+	}
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"ArrowDown", []string{"no first line indent", "Plain"}},
+		{"ArrowUp", []string{"first line indent 1.00 inch", "Indented"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+	}
+}
+
 // With reportLineIndentation, a rich text editor's line read by line says
 // its indentation first when it differs from the last read in the editor:
 // the white space it keeps (pre-wrap) or the no-break spaces typed in it.
