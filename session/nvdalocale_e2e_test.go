@@ -80,6 +80,11 @@ func TestE2ENVDALocale(t *testing.T) {
 	browseStep(t, b)
 	// The line, spelled, then with character descriptions: the locale's
 	// first in a longer text, English's for a character it doesn't describe.
+	// Languages off: followed, the page's text (en-US, the browser's
+	// language, as it has no lang) would be spelled in English's.
+	set := preset.NVDADefaults()
+	set.AutoLanguageSwitching = false
+	SetNVDASettings(b, &set)
 	expect("spelled", []string{"ab", "a", "b", "AACHEN", "bravo"}, press("NVDA+ArrowUp"), press("NVDA+ArrowUp"), press("NVDA+ArrowUp"))
 	// VoiceOver isn't NVDA.
 	if _, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(vo, []string{"Go", "button"}) {

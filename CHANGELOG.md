@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.132.0] - 2026-12-05
+
+### Added
+- The spelling commands spell in the text's language, as NVDA's `spellTextInfo` does: NVDA+ArrowUp pressed twice (in browse mode and in a text field) and the review cursor's line, word and character description pressed again use each run's symbols and character descriptions, with no language switch reported
+- `TestE2ESpellLineLanguage`
+
+### Changed
+- `TestE2ENVDALocale` spells with `AutoLanguageSwitching` off: its page has no `lang`, so its text is the browser's en-US, which NVDA would spell with English's descriptions
+
 ## [0.131.0] - 2026-12-05
 
 ### Added
@@ -1423,6 +1432,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.132.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.131.0...v0.132.0
 [0.131.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.130.0...v0.131.0
 [0.130.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.129.0...v0.130.0
 [0.129.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.128.0...v0.129.0

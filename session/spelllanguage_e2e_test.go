@@ -12,6 +12,28 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
+// Spelling a line (NVDA+ArrowUp pressed twice) spells it in its language,
+// as NVDA's spellTextInfo does, with no switch reported (it adds no
+// language change): in browse mode and in a focused text field.
+func TestE2ESpellLineLanguage(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html lang="en"><title>Spell</title><p lang="de">A&amp;B</p><input lang="de" aria-label="Feld" value="C&amp;D"></html>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	SetNVDATextLocales(b, map[string]*nvdalocale.Locale{"de": testLocale(t)})
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp"), press("NVDA+ArrowUp")); !reflect.DeepEqual(last(nvda, 3), []string{"A", "UND", "B"}) {
+		t.Errorf("browse mode line spelled: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Tab"), nvdaMode(action.NVDAModeFocus))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp"), press("NVDA+ArrowUp")); !reflect.DeepEqual(last(nvda, 3), []string{"C", "UND", "D"}) {
+		t.Errorf("field line spelled: NVDA %q", nvda)
+	}
+}
+
 // Moving by character spells in the text's language (getSpellingSpeech's
 // locale): its symbols, the switch to it reported as reading's is; a
 // dialect of NVDA's own language is its own unless autoDialectSwitching.
