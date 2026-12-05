@@ -113,6 +113,45 @@ func TestNVDABrowseEnter(t *testing.T) {
 	}
 }
 
+// A description is spoken as getControlFieldSpeech speaks it: any (a
+// title) by quick navigation, with reportObjectDescriptions on; an
+// aria-description by line, by character and on a layout field too; never
+// one that is the field's text, nor a table's (its summary is its text).
+func TestNVDABrowseDescription(t *testing.T) {
+	title := BrowseField{Role: "link", Name: "Report", Content: "Report", Description: "Opens PDF"}
+	aria := BrowseField{Role: "button", Name: "Go", Content: "Go", Description: "beta", DescriptionFrom: "aria-description"}
+	same := BrowseField{Role: "button", Name: "Send", Content: "Send", Description: "Send", DescriptionIsContent: true}
+	note := BrowseField{Role: "paragraph", Description: "note", DescriptionFrom: "aria-description"}
+	table := BrowseField{Role: "table", Rows: 2, Columns: 2, Description: "Totals", DescriptionFrom: "aria-description"}
+	noDesc := NVDADefaults()
+	noDesc.ReportObjectDescriptions = false
+	for _, c := range []struct {
+		name   string
+		s      *NVDASettings
+		f      BrowseField
+		reason BrowseReason
+		want   []string
+	}{
+		{"title by line", nil, title, BrowseCaret, []string{"link", "Report"}},
+		{"title by K", nil, title, BrowseQuickNav, []string{"Report", "link", "Opens PDF"}},
+		{"title by K, descriptions off", &noDesc, title, BrowseQuickNav, []string{"Report", "link"}},
+		{"title by character", nil, title, BrowseDetail, []string{"link"}},
+		{"aria-description by line", nil, aria, BrowseCaret, []string{"button", "beta", "Go"}},
+		{"aria-description by B", &noDesc, aria, BrowseQuickNav, []string{"Go", "button", "beta"}},
+		{"aria-description by character", nil, aria, BrowseDetail, []string{"button", "beta"}},
+		{"description is content by line", nil, same, BrowseCaret, []string{"button", "Send"}},
+		{"description is content by B", nil, same, BrowseQuickNav, []string{"Send", "button"}},
+		{"layout aria-description", nil, note, BrowseCaret, []string{"note"}},
+		{"layout title", nil, BrowseField{Role: "paragraph", Description: "tip"}, BrowseQuickNav, nil},
+		{"table by line", nil, table, BrowseCaret, []string{"table", "with 2 rows and 2 columns", "Totals"}},
+		{"table by T", nil, table, BrowseQuickNav, []string{"table", "with 2 rows and 2 columns", "Totals"}},
+	} {
+		if got := NVDABrowseEnter(nil, c.s, c.f, c.reason); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 // NVDA switches to focus mode by itself in fields and widgets it can't
 // operate in browse mode, not on links and buttons.
 func TestNVDAShouldPassThrough(t *testing.T) {

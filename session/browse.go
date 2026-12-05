@@ -224,7 +224,10 @@ const (
 	nvdaLinesPerPage = 25
 	// Results reported for keys NVDA keeps from the page.
 	nvdaHandled = "NVDA browse mode handled this key: it didn't reach the page."
-	nvdaTrapped = "NVDA browse mode kept this key (no command is bound to it): it didn't reach the page."
+	nvdaTrapped = "NVDA browse mode kept this key (no command is bound to it) and beeped: it didn't reach the page."
+	// nvdaTrapBeep is the sound NVDA plays for a character key it keeps
+	// from the page (script_trapNonCommandGesture's winsound.MessageBeep).
+	nvdaTrapBeep = "(sound: default beep)"
 )
 
 func nvdaOf(b *Browser) *nvdaState {
@@ -1666,6 +1669,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		if !nvdaSettingsOf(st).TrapNonCommandGestures {
 			return false, nil, nil // trapNonCommandGestures off: the key reaches the page
 		}
+		// browseMode's script_trapNonCommandGesture: winsound.MessageBeep(),
+		// Windows' default beep, kept in every speech mode as NVDA's other
+		// sounds are.
+		sayNVDA(a, nvdaTrapBeep)
 		return handled(nvdaTrapped)
 	default:
 		return false, nil, nil // Tab, Escape, F-keys, Backspace, … reach the page
@@ -1904,7 +1911,8 @@ func detailFields(a *announcer, buf *vbuf, fromLine, fromOffset, line, offset in
 // detailStack is the fields at offset off of line l that moving by
 // character or word announces as it enters and leaves them, outermost
 // first: the containers, markers and cells around the text there, list
-// items, and the single-line field (a link, a button) it is in.
+// items, fields with an aria-description (preset.NVDADescriptionAnnotation),
+// and the single-line field (a link, a button) it is in.
 func detailStack(buf *vbuf, l, off int) []int {
 	if l < 0 || l >= len(buf.lines) {
 		return nil
@@ -1919,7 +1927,7 @@ func detailStack(buf *vbuf, l, off int) []int {
 		case p == s.node && (s.field || c == preset.BrowseCell):
 			out = append(out, p)
 		case p != s.node && (c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell ||
-			buf.nodes[p].field.Role == "listitem" || buf.nodes[p].field.Clickable):
+			buf.nodes[p].field.Role == "listitem" || buf.nodes[p].field.Clickable || preset.NVDADescriptionAnnotation(buf.nodes[p].field)):
 			out = append(out, p)
 		}
 	}

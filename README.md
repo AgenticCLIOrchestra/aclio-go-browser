@@ -816,6 +816,16 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     its summary text after "with 2 rows and 1 column".
   - **Quick navigation and focus** (including the container keys) always say the name, label or not, so a field
     whose label is on its line can be heard twice ("Query", "Query edit"), as in NVDA.
+- **Descriptions** (speech's `getControlFieldSpeech`, with the source Chromium gives NVDA as `description-from`):
+  - **By quick navigation and focus**, with `ReportObjectDescriptions` on, any description is said after the role and
+    states: `<a href=x title="Opens PDF">Report</a>` by K is "Report", "link", "Opens PDF".
+  - **By line, by character or word and in say all**, only an `aria-description` (NVDA's
+    `_reportDescriptionAsAnnotation`, `reportAriaDescription` on as by default): `<button
+    aria-description="beta">Go</button>` reads "button", "beta", "Go", while a `title` or an `aria-describedby` hint
+    isn't read at all ("link", "Report"). An `aria-description` on an element that is otherwise layout (a paragraph)
+    is said as the cursor enters it.
+  - **Never:** a description that is the field's own text (gecko_ia2's `descriptionIsContent`: a describedby hint
+    saying "Send" on a button saying "Send"), nor a table's: its description is its summary text, read as text.
 - **Table cells** (NVDA's `PRESCAT_CELL`, as `getControlFieldSpeech` and `getPropertiesSpeech` speak it). A cell is a
   line of its own, as its `table-cell` display makes it a block in NVDA's buffer. Entering one, NVDA says:
   - **Row:** the text of the row's header cells and "row 2", only when the row changed since the last cell it spoke.
@@ -871,8 +881,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   (runs of spaces and line breaks collapsed, whitespace at a line's start dropped).
 - **Keys kept from the page:** every key above, Enter and Space (which activate what the cursor is on: a link or button
   is clicked; a field or a widget NVDA can't operate in browse mode, a combo box say, is focused and NVDA switches to
-  focus mode, even when it already had focus, as NVDA's `_activatePosition` does), and any other character key, as NVDA traps keys with no command. So `type` in
-  browse mode sends each character to NVDA: letters jump around instead of typing, and the action's result says how
+  focus mode, even when it already had focus, as NVDA's `_activatePosition` does), and any other character key, as NVDA traps keys with no command, playing Windows' default beep
+  (`winsound.MessageBeep`, "(sound: default beep)" in every speech mode). So `type` in browse mode sends each
+  character to NVDA: letters jump around (or beep) instead of typing, and the action's result says how
   many characters NVDA took. Tab, Escape, function keys and the other Control/Alt shortcuts still reach the page.
 - **Tab** (browseMode's `_tabOverride`): when NVDA's cursor is away from the focus, moved there by a reading key, not
   by focus moving, Tab and Shift+Tab focus the next and previous focusable element from the cursor instead of from the

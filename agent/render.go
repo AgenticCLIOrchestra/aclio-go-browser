@@ -443,9 +443,9 @@ for paragraphs), Home / End or Page Up /
 Page Down selects text ("… selected", "… unselected"; from 512 characters,
 "539 characters selected"), Control+A selects the whole page, and Control+C copies the selection ("Copied to clipboard: …", or "No
 selection"). Any other character key is
-kept from the page, so typing letters in browse mode jumps around instead of
-typing: move focus into the field (Tab, or Enter on it) first. Tab, Escape and
-other keys still reach the page. Like real NVDA, it switches to "Focus" mode by
+kept from the page with a beep, shown as "(sound: default beep)", so typing
+letters in browse mode jumps around and beeps instead of typing: move focus
+into the field (Tab, or Enter on it) first. Tab, Escape and other keys still reach the page. Like real NVDA, it switches to "Focus" mode by
 itself when focus lands in a text field or a widget it can't operate in browse
 mode (a combo box, list box, tree, menu, radio button, tab, …), and back to
 "Browse" when focus moves on to something else or you press Escape;

@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.0] - 2026-12-05
+
+### Changed
+- Browse mode reads a field's description only where NVDA's `getControlFieldSpeech` does: any description (a `title`, an `aria-describedby` hint) by quick navigation and focus with `ReportObjectDescriptions` on ("Report", "link", "Opens PDF"); by line, by character or word and in say all only an `aria-description` (Chromium's `description-from`, NVDA's `_reportDescriptionAsAnnotation`: "button", "beta", "Go"), which an element that is otherwise layout says on entry too; never a description that is the field's own text (gecko_ia2's `descriptionIsContent`), nor a table's beyond its summary text. `BrowseField` has `DescriptionFrom` and `DescriptionIsContent`
+- A character key browse mode keeps from the page (`TrapNonCommandGestures`) beeps as NVDA's `script_trapNonCommandGesture` does: "(sound: default beep)" in NVDA's feed, in every speech mode, for each key pressed or typed; the agent prompt and the key's result say so
+
+### Added
+- `TestNVDABrowseDescription`, `TestE2EBrowseDescriptions`, `TestE2EBrowseTrapBeep`
+
 ## [0.133.0] - 2026-12-05
 
 ### Added
