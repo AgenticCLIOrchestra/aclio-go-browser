@@ -104,3 +104,52 @@ func TestSimpleReview(t *testing.T) {
 		t.Error("presentation types: paragraph layout, text and document content")
 	}
 }
+
+// The navigator object has Chromium's focused state when it is the focus
+// (the focused element's active descendant, when it has one), or a selected
+// option whose single-selection list box is a child of the focus.
+func TestObjectFocused(t *testing.T) {
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "Doc", "2", "6"),
+		axn("2", "1", "combobox", false, "Fruit", "3"),
+		axn("3", "2", "listbox", false, "", "4", "5"),
+		axn("4", "3", "option", false, "Apple"),
+		axn("5", "3", "option", false, "Pear"),
+		axn("6", "1", "link", false, "Home"),
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+	}
+	buf := vbufFromNodes(nodes, pageDOM{}, nil)
+	at := func(id string) int {
+		for i, n := range buf.nodes {
+			if n.ax.NodeID == id {
+				return i
+			}
+		}
+		t.Fatalf("no node %s", id)
+		return -1
+	}
+	yes, no := true, false
+	buf.nodes[at("4")].field.Selected, buf.nodes[at("5")].field.Selected = &yes, &no
+	a := &announcer{}
+	if objectFocused(a, buf, at("6")) {
+		t.Error("nothing focused: focused")
+	}
+	a.last = &preset.FocusedElement{NodeID: 6}
+	if !objectFocused(a, buf, at("6")) || objectFocused(a, buf, at("2")) {
+		t.Error("the focused link: want only it focused")
+	}
+	a.last = &preset.FocusedElement{NodeID: 2}
+	if !objectFocused(a, buf, at("2")) || !objectFocused(a, buf, at("4")) || objectFocused(a, buf, at("5")) {
+		t.Error("focused combo box: want it and its list's selected option focused, not the other")
+	}
+	buf.nodes[at("3")].field.Multiselectable = true
+	if objectFocused(a, buf, at("4")) {
+		t.Error("a multi-selection list's option mirrors focus")
+	}
+	a.last = &preset.FocusedElement{NodeID: 3, ActiveDescendant: &preset.ActiveDescendant{NodeID: 5}}
+	if !objectFocused(a, buf, at("5")) || objectFocused(a, buf, at("3")) {
+		t.Error("active descendant: want it focused, not the list")
+	}
+}

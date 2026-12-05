@@ -206,7 +206,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	e := browseElement(f)
 	r := roleOfNVDA(e)
 	role := roleWordNVDA(loc, e, r)
-	states := stateWordsNVDA(loc, e, r, false)
+	states := stateWordsNVDA(loc, e, r, statesFocus)
 	level := ""
 	if f.Level != nil && r.kind == "HEADING" {
 		level = levelNVDA(loc, *f.Level)
@@ -293,14 +293,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		out = append(out, states...)
 		switch {
 		case r.kind == "TABLE" && f.Rows > 0 && f.Columns > 0:
-			// speech's table info: "with {rowCountTranslation} and
-			// {colCountTranslation}", each its own plural.
-			rows := nvdalocale.TNNamed(loc, "", "{rowCount} row", "{rowCount} rows", f.Rows,
-				map[string]string{"rowCount": strconv.Itoa(f.Rows)})
-			cols := nvdalocale.TNNamed(loc, "", "{columnCount} column", "{columnCount} columns", f.Columns,
-				map[string]string{"columnCount": strconv.Itoa(f.Columns)})
-			out = append(out, nvdalocale.TNamed(loc, "", "with {rowCountTranslation} and {colCountTranslation}",
-				map[string]string{"rowCountTranslation": rows, "colCountTranslation": cols}))
+			out = append(out, rowColumnCountNVDA(loc, f.Rows, f.Columns))
 		case r.kind == "LIST" && f.Items > 0:
 			out = append(out, nvdalocale.TN(loc, "", "with %s item", "with %s items", f.Items, strconv.Itoa(f.Items)))
 		}

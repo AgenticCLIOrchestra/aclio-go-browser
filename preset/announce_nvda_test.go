@@ -250,19 +250,103 @@ func TestAnnounceNVDASilence(t *testing.T) {
 }
 
 // NVDA+Tab speaks the focus object alone (its active descendant when it has
-// one), and its role even where focus leaves it unspoken.
+// one), and its role even where focus leaves it unspoken, with
+// OutputReason.QUERY's states: "focused" (Chromium's STATE_SYSTEM_FOCUSED on
+// the focus), a list item's "selected", ordered by NVDA's State values.
 func TestNVDAReportFocus(t *testing.T) {
 	opt := &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 11, AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(1), SetSize: ptr(3)}
 	lb := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 10, ActiveDescendant: opt,
 		Context: []ContextItem{{Role: "main"}}}
-	if got, want := NVDAReportFocus(nil, nil, lb), []string{"Apple", "list item", "1 of 3"}; !reflect.DeepEqual(got, want) {
+	if got, want := NVDAReportFocus(nil, nil, lb), []string{"Apple", "list item", "focused", "selected", "1 of 3"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("listbox = %q, want %q", got, want)
 	}
 	item := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), Context: []ContextItem{{Role: "menu", Name: "File"}}}
-	if got, want := NVDAReportFocus(nil, nil, item), []string{"Open", "menu item"}; !reflect.DeepEqual(got, want) {
+	if got, want := NVDAReportFocus(nil, nil, item), []string{"Open", "menu item", "focused"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu item = %q, want %q", got, want)
 	}
+	// A link: focused (1), visited (11), linked (12), in that order.
+	link := &FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Visited: true}}
+	if got, want := NVDAReportFocus(nil, nil, link), []string{"Home", "link", "focused", "visited", "linked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("link = %q, want %q", got, want)
+	}
+	// An unselected option: no "not selected" for a query.
+	other := &ActiveDescendant{Role: ptr("option"), Name: ptr("Pear"), NodeID: 12, AXState: AXState{Selected: ptr(false)}, PosInSet: ptr(2), SetSize: ptr(3)}
+	lb2 := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 10, ActiveDescendant: other}
+	if got, want := NVDAReportFocus(nil, nil, lb2), []string{"Pear", "list item", "focused", "2 of 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("unselected option = %q, want %q", got, want)
+	}
+	// "not checked" still is; a modal dialog is "modal", one off screen
+	// "off screen".
+	box := &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), AXState: AXState{Checked: ptr("false")}}
+	if got, want := NVDAReportFocus(nil, nil, box), []string{"Agree", "check box", "focused", "not checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("check box = %q, want %q", got, want)
+	}
+	dlg := &FocusedElement{Role: ptr("dialog"), Name: ptr("Settings"), Offscreen: true, AXState: AXState{Modal: true}}
+	if got, want := NVDAReportFocus(nil, nil, dlg), []string{"Settings", "dialog", "focused", "modal", "off screen"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("dialog = %q, want %q", got, want)
+	}
+	// A read-only edit field, and the document (Chromium's root web area,
+	// read only by default).
+	edit := &FocusedElement{Role: ptr("textbox"), Name: ptr("Code"), Value: ptr("42"), AXState: AXState{ReadOnly: true, Editable: true}}
+	if got, want := NVDAReportFocus(nil, nil, edit), []string{"Code", "edit", "focused", "read only", "42"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("read-only edit = %q, want %q", got, want)
+	}
+	doc := &FocusedElement{Role: ptr("document"), Name: ptr("Shop")}
+	if got, want := NVDAReportFocus(nil, nil, doc), []string{"Shop", "document", "focused", "read only"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("document = %q, want %q", got, want)
+	}
+	// Focus announcements are unchanged.
+	if got, want := AnnounceNVDA(nil, nil, link, nil), []string{"Home", "link", "visited"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus on link = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, nil, lb2, nil), []string{"Fruit", "list", "Pear", "not selected", "2 of 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus on listbox = %q, want %q", got, want)
+	}
 	if got := NVDAReportFocus(nil, nil, nil); got != nil {
+		t.Errorf("nil = %q", got)
+	}
+}
+
+// NVDA+Numpad5 speaks the navigator object with OutputReason.QUERY:
+// "focused" only when it is focused, "read only" on the roles Chromium
+// gives it by default, "linked" on a link, a list, tree or menu item's
+// "selected", and a table's row and column counts after its keyboard
+// shortcut.
+func TestNVDAReportObject(t *testing.T) {
+	table := &FocusedElement{Role: ptr("table"), Name: ptr("Prices"), TableRows: 3, TableColumns: 2,
+		AXState: AXState{KeyShortcuts: ptr("Alt+P"), Current: ptr("true")}}
+	if got, want := NVDAReportObject(nil, nil, table, false), []string{"Prices", "table", "Alt+P", "with 3 rows and 2 columns", "current"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("table = %q, want %q", got, want)
+	}
+	one := &FocusedElement{Role: ptr("table"), Name: ptr("Row"), TableRows: 1, TableColumns: 0}
+	if got, want := NVDAReportObject(nil, nil, one, false), []string{"Row", "table", "with 1 row"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("one row = %q, want %q", got, want)
+	}
+	// Focus never says the counts.
+	if got, want := AnnounceNVDA(nil, nil, table, nil), []string{"Prices", "table", "Alt+P", "current"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus on table = %q, want %q", got, want)
+	}
+	link := &FocusedElement{Role: ptr("link"), Name: ptr("Home")}
+	if got, want := NVDAReportObject(nil, nil, link, false), []string{"Home", "link", "linked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("link = %q, want %q", got, want)
+	}
+	if got, want := NVDAReportObject(nil, nil, link, true), []string{"Home", "link", "focused", "linked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focused link = %q, want %q", got, want)
+	}
+	li := &FocusedElement{Role: ptr("listitem"), Name: ptr("Milk"), PosInSet: ptr(1), SetSize: ptr(2)}
+	if got, want := NVDAReportObject(nil, nil, li, false), []string{"Milk", "list item", "read only", "1 of 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("list item = %q, want %q", got, want)
+	}
+	opt := &FocusedElement{Role: ptr("option"), Name: ptr("Banana"), PosInSet: ptr(2), SetSize: ptr(3), AXState: AXState{Selected: ptr(true)}}
+	if got, want := NVDAReportObject(nil, nil, opt, true), []string{"Banana", "list item", "focused", "selected", "2 of 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("selected option = %q, want %q", got, want)
+	}
+	// A menu item with a submenu keeps its expanded state.
+	sub := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Recent"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(false)}}
+	if got, want := NVDAReportObject(nil, nil, sub, false), []string{"Recent", "menu item", "collapsed", "subMenu"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("submenu item = %q, want %q", got, want)
+	}
+	if got := NVDAReportObject(nil, nil, nil, false); got != nil {
 		t.Errorf("nil = %q", got)
 	}
 }

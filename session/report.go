@@ -3,6 +3,7 @@ package session
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -259,6 +260,7 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 		if fe.Name != nil {
 			name = *fe.Name
 		}
+		fe = withQueryFacts(a, fe)
 		query = preset.NVDAReportFocus(localeOf(a), settingsOf(a), fe)
 	} else {
 		var title string
@@ -266,7 +268,10 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 			return err
 		}
 		name = strings.TrimSpace(title)
-		query = []string{name, nvdalocale.T(localeOf(a), "", "document")}
+		// Chromium's focus is then its root web area: focused, and read
+		// only by default.
+		role := "document"
+		query = preset.NVDAReportFocus(localeOf(a), settingsOf(a), &preset.FocusedElement{Role: &role, Name: &name})
 	}
 	if repeats > 0 {
 		saySpelling(a, name, repeats > 1)
@@ -278,6 +283,44 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 		richObjectLine(a, fe)
 	}
 	return nil
+}
+
+// withQueryFacts is focus fe (a copy) with what NVDA's query says of the
+// focus object besides its states: whether it (its active descendant, when
+// it has one) is off screen, and a focused table's row and column counts.
+func withQueryFacts(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement {
+	if a.cdp == nil {
+		return fe
+	}
+	q := *fe
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+	if ad := q.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored {
+		d := *ad
+		if d.NodeID != 0 {
+			if id, err := resolveBackend(a.cdp, d.NodeID, reportGroup); err == nil && id != "" {
+				var off bool
+				if callOn(a, id, offscreenJS, &off) == nil {
+					d.Offscreen = off
+				}
+			}
+		}
+		q.ActiveDescendant = &d
+		return &q
+	}
+	if id, err := focusObject(a); err == nil && id != "" {
+		var off bool
+		if callOn(a, id, offscreenJS, &off) == nil {
+			q.Offscreen = off
+		}
+	}
+	if q.Role != nil && slices.Contains(tableRoles, *q.Role) && q.NodeID != 0 {
+		if buf, err := buildVbufAt(a.cdp, settingsOf(a), a.nvda != nil && a.nvda.appBrowse, contentLangsOf(a)); err == nil {
+			if n, ok := buf.byBackend[q.NodeID]; ok {
+				q.TableRows, q.TableColumns = buf.nodes[n].rows, buf.nodes[n].columns
+			}
+		}
+	}
+	return &q
 }
 
 // reportTitleBar speaks the window's title (NVDA+T): Chrome's, the page's

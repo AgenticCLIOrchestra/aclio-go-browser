@@ -151,6 +151,7 @@ func assignTableCells(b *vbuf) {
 		cells, rows, columns := tableGrid(b, t)
 		f := &b.nodes[t].field
 		f.Rows, f.Columns = rows, columns
+		b.nodes[t].rows, b.nodes[t].columns = rows, columns
 		if n := positiveAttr(b, t, "aria-rowcount"); n > 0 {
 			f.Rows = n
 		}

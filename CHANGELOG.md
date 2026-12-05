@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.135.0] - 2026-12-05
+
+### Added
+- NVDA+Tab and NVDA+Numpad5 speak with NVDA's `OutputReason.QUERY` state rules (`processAndLabelStates`), in NVDA's State order: "focused" (Chromium's focused state: the focus object, or a selected option or menu item of a single-selection list box or menu inside the focus), "selected" on list, tree and menu items, "read only" on any role (an explicit read-only, or Chromium's by default on lists, list items, images, articles, tool bars, documents, …), "linked" on every link, "modal" (`aria-modal`), "off screen" (the box out of the viewport or of a clipping box around it), and a menu item's expanded or collapsed with its submenu; no "not selected" ("not checked" still). A link is "Home link focused linked", a selected option "Banana list item focused selected 2 of 3", and with nothing focused NVDA+Tab says "<title> document focused read only"
+- NVDA+Numpad5 on a table (and NVDA+Tab on a focused one) says its row and column counts as NVDA's query does ("with 3 rows and 2 columns", Chromium's DOM counts), after its keyboard shortcut
+- `preset.NVDAReportObject`, `FocusedElement.Offscreen`, `TableRows` and `TableColumns`, and `ActiveDescendant.Offscreen`
+- `TestNVDAReportObject`, `TestObjectFocused`, `TestE2EQueryStates`
+
+### Changed
+- NVDA+Numpad5 reports the navigator object with `preset.NVDAReportObject`, "focused" only when it is focused, not as if it were the focus; the object navigation moves keep NVDA's focus rules
+- `TestNVDAReportFocus`, `TestAnnounceNVDASettings` and the NVDA+Tab and NVDA+Numpad5 steps of the end-to-end tests expect the query states
+
 ## [0.134.0] - 2026-12-05
 
 ### Added
@@ -1455,6 +1467,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.135.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.134.0...v0.135.0
 [0.134.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.133.1...v0.134.0
 [0.133.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.133.0...v0.133.1
 [0.133.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.132.0...v0.133.0

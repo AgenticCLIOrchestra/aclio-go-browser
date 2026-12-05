@@ -105,7 +105,7 @@ func NVDABrowseCell(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, st N
 			"row": strconv.Itoa(c.Row + rowSpan - 1), "column": strconv.Itoa(c.Column + columnSpan - 1)}))
 	}
 	e := browseElement(f)
-	out = append(out, stateWordsNVDA(loc, e, roleOfNVDA(e), false)...)
+	out = append(out, stateWordsNVDA(loc, e, roleOfNVDA(e), statesFocus)...)
 	out = appendNonEmpty(out, currentNVDA(loc, f.Current))
 	return append(out, detailsNVDA(loc, f.Details)...), st
 }

@@ -36,7 +36,7 @@ func NVDAElementsListLabel(loc *nvdalocale.Locale, kind string, f BrowseField, c
 		parts = []string{f.Name, word}
 	default:
 		unlabeled := nvdalocale.T(loc, "", "Unlabeled")
-		states := strings.Join(stateWordsNVDA(loc, e, r, false), " ")
+		states := strings.Join(stateWordsNVDA(loc, e, r, statesFocus), " ")
 		first := func(s ...string) string {
 			for _, x := range s {
 				if x != "" {

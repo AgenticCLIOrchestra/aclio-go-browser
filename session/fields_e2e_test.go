@@ -69,7 +69,7 @@ func TestE2EFieldProperties(t *testing.T) {
 	if err := b.active.Focus("#e"); err != nil {
 		t.Fatal(err)
 	}
-	if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); !reflect.DeepEqual(nvda, []string{"Email", "edit", "a"}) {
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); !reflect.DeepEqual(nvda, []string{"Email", "edit", "focused", "a"}) {
 		t.Errorf("Email with text: NVDA %q", nvda)
 	}
 	// Focused carries them.
@@ -127,7 +127,7 @@ Second line</textarea><button>Go</button>`)
 	}
 	// NVDA+Tab reads it as it is now: the caret back on the first line.
 	b.active.Evaluate(`() => document.getElementById('n').setSelectionRange(0, 0)`)
-	if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); !reflect.DeepEqual(nvda, []string{"Notes", "edit", "multi line", "First line"}) {
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); !reflect.DeepEqual(nvda, []string{"Notes", "edit", "focused", "multi line", "First line"}) {
 		t.Errorf("NVDA+Tab: NVDA %q", nvda)
 	}
 }

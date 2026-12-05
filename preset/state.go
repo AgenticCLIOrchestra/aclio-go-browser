@@ -165,6 +165,16 @@ type FocusedElement struct {
 	// focus in place of its value (see NVDA's focus speech); nil when
 	// unknown.
 	Caret *FieldCaret `json:"-"`
+	// Offscreen is Chromium's offscreen state (STATE_SYSTEM_OFFSCREEN): its
+	// box is out of the viewport or of a box around it that clips. Set by
+	// the session for NVDA's queries (NVDAReportFocus, NVDAReportObject),
+	// which say it ("off screen").
+	Offscreen bool `json:"-"`
+	// TableRows and TableColumns are a table's row and column counts
+	// (IAccessibleTable2's nRows and nColumns), which NVDA's queries say
+	// ("with 3 rows and 2 columns"); 0 when unknown or not a table.
+	TableRows, TableColumns int `json:"-"`
+
 	// LastTreeLevel is the tree or list item level NVDA last said first
 	// (speech's oldTreeLevel, kept across all its speech), when
 	// TrackTreeLevel is set (by the session, see NVDATreeLevelAfter);
@@ -281,6 +291,8 @@ type ActiveDescendant struct {
 	// LastTreeLevel and TrackTreeLevel are as FocusedElement's.
 	LastTreeLevel  *int `json:"-"`
 	TrackTreeLevel bool `json:"-"`
+	// Offscreen is as FocusedElement's.
+	Offscreen bool `json:"-"`
 	AXState
 	Aria    map[string]string `json:"aria,omitempty"`
 	Missing bool              `json:"missing,omitempty"`

@@ -77,7 +77,7 @@ func TestE2EFrames(t *testing.T) {
 		{"Tab", []string{"Same", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button"}, "Same"},
 		{"Tab", []string{"Cross", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button"}, "Cross"},
 		{"Enter", []string{"Clicked cross"}, []string{"Clicked cross"}, "Cross"}, // its live region
-		{"NVDA+Tab", []string{"Inner button", "button"}, nil, "Cross"},
+		{"NVDA+Tab", []string{"Inner button", "button", "focused"}, nil, "Cross"},
 		{"NVDA+ArrowUp", []string{"Inner button"}, nil, "Cross"},
 		{"Shift+Tab", []string{"Same", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button"}, "Same"},
 		{"Shift+Tab", []string{"Before", "button"}, []string{"Before", "button"}, ""},

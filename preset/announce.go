@@ -227,6 +227,11 @@ type element struct {
 	trackLevel    bool
 	// caret is an editable field's text at its caret (FocusedElement.Caret).
 	caret *FieldCaret
+	// focused, offscreen, rows and columns are what NVDA's queries say
+	// besides: Chromium's STATE_SYSTEM_FOCUSED and STATE_SYSTEM_OFFSCREEN,
+	// and a table's row and column counts.
+	focused, offscreen bool
+	rows, columns      int
 }
 
 func elementOf(fe *FocusedElement) element {
@@ -235,6 +240,7 @@ func elementOf(fe *FocusedElement) element {
 		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
+		offscreen: fe.Offscreen, rows: fe.TableRows, columns: fe.TableColumns,
 	}
 }
 
@@ -246,7 +252,7 @@ func descendantOf(ad *ActiveDescendant) element {
 		ignored: ad.Ignored, role: deref(ad.Role), chromeRole: ad.ChromeRole, name: deref(ad.Name),
 		value: spokenValue(ad.Value, ad.ValueText, ad.Aria), description: deref(ad.Description),
 		state: ad.AXState, posInSet: derefInt(ad.PosInSet), setSize: derefInt(ad.SetSize),
-		lastTreeLevel: ad.LastTreeLevel, trackLevel: ad.TrackTreeLevel,
+		lastTreeLevel: ad.LastTreeLevel, trackLevel: ad.TrackTreeLevel, offscreen: ad.Offscreen,
 	}
 }
 

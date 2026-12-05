@@ -55,7 +55,7 @@ func TestE2EReviewEverywhere(t *testing.T) {
 		{"NVDA+Numpad1", []string{"Object review", "cats"}},
 		{"NVDA+Numpad1", []string{"No previous review mode"}},
 		// Object navigation, skipping layout (the paragraph).
-		{"NVDA+Numpad5", []string{"Query", "edit", "cats"}},
+		{"NVDA+Numpad5", []string{"Query", "edit", "focused", "cats"}}, // the focus: "focused"
 		{"NVDA+Numpad8", []string{"main landmark"}},
 		{"NVDA+Numpad2", []string{"Welcome", "heading", "level 1"}},
 		{"NVDA+Numpad6", []string{"Read the"}},

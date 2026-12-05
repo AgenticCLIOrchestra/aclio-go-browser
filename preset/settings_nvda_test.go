@@ -72,7 +72,7 @@ func TestAnnounceNVDASettings(t *testing.T) {
 	if got, want := AnnounceNVDA(nil, quiet, item, nil), []string{"Apple"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("all off = %q, want %q", got, want)
 	}
-	if got, want := NVDAReportFocus(nil, quiet, item), []string{"Apple", "list item"}; !reflect.DeepEqual(got, want) {
+	if got, want := NVDAReportFocus(nil, quiet, item), []string{"Apple", "list item", "focused", "selected"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA+Tab, all off = %q, want %q", got, want)
 	}
 	heading := &FocusedElement{Role: ptr("heading"), Name: ptr("Intro"), NodeID: 4, AXState: AXState{Level: ptr(2)}}

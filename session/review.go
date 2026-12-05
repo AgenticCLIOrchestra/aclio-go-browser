@@ -690,15 +690,23 @@ func simpleEdgeChild(buf *vbuf, n int, last bool) int {
 	return findSimpleNext(buf, c, true, false, last)
 }
 
-// navigate moves the navigator object (or reports it, navCurrent) and says
-// the object it lands on, as speakObject does with OutputReason.FOCUS, or
-// NVDA's message when there is nowhere to go.
+// navigate moves the navigator object and says the object it lands on, as
+// speakObject does with OutputReason.FOCUS, or NVDA's message when there is
+// nowhere to go; navCurrent reports it with OutputReason.QUERY
+// (preset.NVDAReportObject): whether it is focused, off screen, and a
+// table's counts too.
 func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 	cur := navNode(a, st, buf)
 	to := -1
 	switch cmd {
 	case navCurrent:
-		sayNVDA(a, preset.NVDAReportFocus(localeOf(a), settingsOf(a), objectElement(buf, cur))...)
+		fe := objectElement(buf, cur)
+		fe.TableRows, fe.TableColumns = buf.nodes[cur].rows, buf.nodes[cur].columns
+		var off bool
+		if err := callOnNode(a, buf, cur, offscreenJS, &off); err == nil {
+			fe.Offscreen = off
+		}
+		sayNVDA(a, preset.NVDAReportObject(localeOf(a), settingsOf(a), fe, objectFocused(a, buf, cur))...)
 		return
 	case navToFocus:
 		sayNVDA(a, tr(a, "Move to focus"))
@@ -779,6 +787,83 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	}
 	return fe
 }
+
+// focusNodeID is the backend node id of the object NVDA has as the focus
+// (Chromium's focus): the focused element's active descendant when it has
+// one, else the focused element; 0 with none.
+func focusNodeID(a *announcer) int {
+	fe := a.last
+	if fe == nil {
+		return 0
+	}
+	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored && ad.NodeID != 0 {
+		return ad.NodeID
+	}
+	return fe.NodeID
+}
+
+// objectFocused reports whether Chromium gives buf's object n the focused
+// state (STATE_SYSTEM_FOCUSED): it is the focus, or a selected list box
+// option or menu item whose single-selection list box or menu is a child of
+// the focus, which mirrors it.
+func objectFocused(a *announcer, buf *vbuf, n int) bool {
+	focus := focusNodeID(a)
+	if focus == 0 || n < 0 || n >= len(buf.nodes) {
+		return false
+	}
+	id := func(i int) int { return buf.nodes[i].ax.BackendNodeID }
+	if id(n) == focus {
+		return true
+	}
+	f := buf.nodes[n].field
+	// kListBoxOption, or a menu item (IsMenuItem).
+	items := []string{"option", "menuitem", "menuitemcheckbox", "menuitemradio"}
+	if !slices.Contains(items, roleOfNode(buf, n)) || f.Selected == nil || !*f.Selected {
+		return false
+	}
+	c := buf.nodes[n].parent
+	if c < 0 || buf.nodes[c].parent < 0 || id(buf.nodes[c].parent) != focus {
+		return false
+	}
+	role := roleOfNode(buf, c)
+	return (role == "listbox" || role == "menu") && !buf.nodes[c].field.Multiselectable
+}
+
+// offscreenJS is whether the element this is (or a text node's parent) is
+// off screen, as Chromium's offscreen state has it (AXTree's
+// RelativeToTreeBounds): its box (its children's, when it has no size)
+// doesn't overlap the viewport or a box around it that clips its content,
+// or it has no size at all.
+const offscreenJS = `function () {
+  const el = this.nodeType === 1 ? this : this.parentElement;
+  if (!el) return false;
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) {
+    // An empty box takes its children's; with them sized, Chromium
+    // stops there (not off screen), and with no size at all it is.
+    let u = null;
+    for (const c of el.children) {
+      const cr = c.getBoundingClientRect();
+      if (!cr.width && !cr.height) continue;
+      u = u ? { l: Math.min(u.l, cr.left), t: Math.min(u.t, cr.top), r: Math.max(u.r, cr.right), b: Math.max(u.b, cr.bottom) }
+        : { l: cr.left, t: cr.top, r: cr.right, b: cr.bottom };
+    }
+    if (u && u.r > u.l && u.b > u.t) return false;
+    if (!r.width && !r.height) return true;
+  }
+  const box = { l: r.left, t: r.top, r: r.right, b: r.bottom };
+  // gfx::RectF::Intersect: an empty intersection.
+  const outside = (c) => !(Math.max(box.l, c.l) < Math.min(box.r, c.r) && Math.max(box.t, c.t) < Math.min(box.b, c.b));
+  const view = el.ownerDocument.defaultView;
+  if (outside({ l: 0, t: 0, r: view.innerWidth, b: view.innerHeight })) return true;
+  for (let p = el.parentElement; p && p !== el.ownerDocument.documentElement && p !== el.ownerDocument.body; p = p.parentElement) {
+    const s = view.getComputedStyle(p);
+    if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+    const pr = p.getBoundingClientRect();
+    if (outside({ l: pr.left, t: pr.top, r: pr.right, b: pr.bottom })) return true;
+  }
+  return false;
+}`
 
 // moveFocusToNavigator focuses the navigator object
 // (navigatorObject_moveFocus): NVDA says "Move focus", and the focus change

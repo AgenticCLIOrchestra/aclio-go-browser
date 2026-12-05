@@ -282,11 +282,13 @@ off), so they don't reach the page.
     At the end NVDA says "No containing object", "No objects inside", "No previous" or "No next". The document is the
     top: Chrome's window objects above it aren't simulated.
   - NVDA+Numpad3 / NVDA+Numpad9 move to the next / previous object in a flattened view.
-  - NVDA+Numpad5 says the current object, its role always.
+  - NVDA+Numpad5 says the current object as NVDA+Tab does the focus (`preset.NVDAReportObject`, NVDA's query rules):
+    its role always, and "focused" only when it is the focus object (or a selected option mirroring it).
   - NVDA+NumpadSubtract moves back to focus ("Move to focus").
   - NVDA+Shift+NumpadSubtract moves focus to it ("Move focus").
   - NVDA+NumpadEnter activates what is at the review cursor ("Activate").
-  - Each object is spoken as NVDA speaks an object (name, role, value, states, …), and the review cursor moves to it.
+  - Each object moved to is spoken as NVDA speaks an object on focus (name, role, value, states, …; `OutputReason.FOCUS`,
+    as globalCommands has the moves), and the review cursor moves to it.
 - **Copying:**
   - NVDA+F9 marks the start ("Start marked"). NVDA+Shift+F9 goes back to it ("No start marker set" when there's none,
     or it was marked in another review mode or object).
@@ -375,7 +377,13 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
   the page's. It says "… selected", or from 512 characters on "N characters selected" (NVDA's
   `maxSelectionReportingLength`), or "No selection".
 - **NVDA+Tab** (`reportCurrentFocus`) reads the focused element alone, or its active descendant, with its role always
-  spoken (`preset.NVDAReportFocus`). With nothing focused it reads "<title> document".
+  spoken (`preset.NVDAReportFocus`), by NVDA's query rules (`OutputReason.QUERY` in `processAndLabelStates`): the states
+  focus leaves out are said too, in NVDA's State order: "focused" (Chromium's focused state on the focus), "selected"
+  on a list, tree or menu item, "read only" on any role (Chromium's on lists, list items, images, articles, tool bars,
+  the document, … by default), "linked" on every link, "modal" (`aria-modal`) and "off screen" (its box out of the
+  viewport or of a box around it that clips); "not selected" isn't, "not checked" still is. A table says its row and
+  column counts ("with 3 rows and 2 columns"). So a link is "Home link focused linked", a list box's selected option
+  "Banana list item focused selected 2 of 3". With nothing focused it reads "<title> document focused read only".
 - **NVDA+T** (`title`) reads Chrome's window title, "<title> - Google Chrome", or the page's address when it has no
   title.
 - **NVDA+K** (`reportLinkDestination`) reads the link's address, "Link has no apparent destination" or "Not a link.";

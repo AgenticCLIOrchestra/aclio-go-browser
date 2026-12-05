@@ -52,7 +52,7 @@ func TestE2ERichEditor(t *testing.T) {
 		}
 	}
 	// NVDA+Tab: the editor, then its line at the caret now.
-	if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); !reflect.DeepEqual(nvda, []string{"Body", "edit", "multi line", "bullet", "Two"}) {
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); !reflect.DeepEqual(nvda, []string{"Body", "edit", "focused", "multi line", "bullet", "Two"}) {
 		t.Errorf("NVDA+Tab: NVDA %q, want the line at the caret last", nvda)
 	}
 	// NVDA+Up arrow: the line with its fields, as moving by line reads it.

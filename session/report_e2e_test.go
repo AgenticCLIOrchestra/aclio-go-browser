@@ -69,7 +69,7 @@ func TestE2EReportCommands(t *testing.T) {
 
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	step([]string{"Report - Google Chrome"}, press("NVDA+t"))
-	step([]string{"Report", "document"}, press("NVDA+Tab")) // nothing is focused
+	step([]string{"Report", "document", "focused", "read only"}, press("NVDA+Tab")) // nothing is focused
 	step([]string{"heading", "level 1", "Report"}, press("NVDA+ArrowUp"))
 	step([]string{"<font> 24 pt black on white bold align left"}, press("NVDA+f"))
 	step([]string{"Not a link."}, press("NVDA+k"))
@@ -102,7 +102,7 @@ func TestE2EReportCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	browseStep(t, b)
-	step([]string{"Query", "edit", "hello world"}, press("NVDA+Tab"))
+	step([]string{"Query", "edit", "focused", "hello world"}, press("NVDA+Tab"))
 	step([]string{"hello world"}, press("NVDA+ArrowUp"))
 	step([]string{"No selection"}, press("NVDA+Shift+ArrowUp"))
 	b.active.Evaluate(`() => document.getElementById('q').setSelectionRange(6, 11)`)

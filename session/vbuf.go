@@ -48,6 +48,10 @@ type vbufNode struct {
 	// lang is the node's language, as Chromium gives it: the nearest lang
 	// attribute on it or around it ("" for none; see language.go).
 	lang string
+	// rows and columns are a table's own row and column counts, as
+	// Chromium's IAccessibleTable2 gives them (nRows, nColumns: no
+	// aria-rowcount or aria-colcount), which NVDA's queries say.
+	rows, columns int
 }
 
 // vbufSeg is one piece of a line: a run of text, or a single-line field
