@@ -20,6 +20,13 @@ type BrowseField struct {
 	Name        string // accessible name
 	Value       string
 	Description string
+	// DescriptionFromAria is set when the description came from
+	// aria-description (NVDA's _description-from ARIA_DESCRIPTION, which
+	// it tells, for Chromium, by the IA2 "description-from" object
+	// attribute, which Chromium sets to "aria-description" only then):
+	// spoken by line and in say all too, not just on focus and quick
+	// navigation (see NVDABrowseDescription).
+	DescriptionFromAria bool
 	AXState
 	// Content is the field's text, for a field read as one piece (a link, a
 	// button, a heading, …).
@@ -196,11 +203,29 @@ func NVDAAlwaysReportName(f BrowseField) bool {
 	return f.Name == "" || !f.LabelVisible
 }
 
+// NVDABrowseDescription is f's description as NVDA speaks it when the reading
+// cursor enters f in browse mode for reason, under settings s (nil for NVDA's
+// defaults; speech.getControlFieldSpeech): an aria-description for every
+// reason (annotations' reportAriaDescription, on by default), any other
+// (aria-describedby, title) only on quick navigation and focus, with
+// reportObjectDescriptions on. A description that is the field's text isn't
+// repeated (the buffer's descriptionIsContent); one equal to the name is
+// (only focus and object speech drop that).
+func NVDABrowseDescription(s *NVDASettings, f BrowseField, reason BrowseReason) string {
+	if f.Description == "" || f.Description == f.Content {
+		return ""
+	}
+	if f.DescriptionFromAria || (reason == BrowseQuickNav && settingsOrDefaults(s).ReportObjectDescriptions) {
+		return f.Description
+	}
+	return ""
+}
+
 // NVDABrowseEnter is what NVDA says when the reading cursor enters f in
 // browse mode, for reason, in locale loc (nil for NVDA's own English) under
 // settings s (nil for NVDA's defaults). A single-line field is read whole,
 // its content included; a container or marker says what it is; a layout
-// field says nothing.
+// field says nothing but its aria-description.
 func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, reason BrowseReason) []string {
 	set := settingsOrDefaults(s)
 	e := browseElement(f)
@@ -216,6 +241,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		shortcut = ""
 	}
 	cat := NVDABrowseCategory(&set, f)
+	description := NVDABrowseDescription(&set, f, reason)
 	// By character or word, a list item is a marker
 	// (getPresentationCategory's extraDetail), its level after its role.
 	if reason == BrowseDetail && r.kind == "LISTITEM" && cat == BrowseLayout && set.ReportLists {
@@ -224,6 +250,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		}
 		out := appendNonEmpty(nil, f.Name, role)
 		out = append(out, states...)
+		out = appendNonEmpty(out, description)
 		if f.Level != nil && set.ReportPositionInfo {
 			out = append(out, levelNVDA(loc, *f.Level))
 		}
@@ -244,8 +271,17 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	// start: the description, else the name when no visible caption or
 	// label holds it.
 	summary := ""
-	if reason != BrowseQuickNav && r.kind == "TABLE" && f.Description == "" && !f.LabelVisible {
-		summary = f.Name
+	if r.kind == "TABLE" {
+		// NVDA's table case has no description at all.
+		description = ""
+		if reason != BrowseQuickNav {
+			switch {
+			case f.Description != "":
+				summary = f.Description // its text, not a description
+			case !f.LabelVisible:
+				summary = f.Name
+			}
+		}
 	}
 	if reason != BrowseQuickNav && !NVDAAlwaysReportName(f) {
 		f.Name = ""
@@ -277,7 +313,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		if f.Value == "" && f.Content == "" {
 			value = deref(f.Placeholder) // an empty field's placeholder, in its value's place
 		}
-		out = appendNonEmpty(out, value, f.Description, level, shortcut)
+		out = appendNonEmpty(out, value, description, level, shortcut)
 		if !contentFirst {
 			out = appendNonEmpty(out, f.Content)
 		}
@@ -306,10 +342,11 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		}
 		out = appendNonEmpty(out, currentNVDA(loc, f.Current))
 		out = append(out, detailsNVDA(loc, f.Details)...)
-		return appendNonEmpty(out, f.Description, level, summary)
+		return appendNonEmpty(out, description, level, summary)
 	case BrowseMarker:
 		out := appendNonEmpty(nil, f.Name, role)
 		out = append(out, states...)
+		out = appendNonEmpty(out, description)
 		// An embedded application or dialog shows its name as its text,
 		// after its role by line ("application", "Editor").
 		if (r.kind == "APPLICATION" || r.kind == "DIALOG") && reason != BrowseQuickNav && f.Name != f.Content {
@@ -321,6 +358,11 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		// cell spoken before, leaves out what didn't change.
 		out, _ := NVDABrowseCell(loc, &set, f, NVDATableCellState{})
 		return out
+	}
+	// A field NVDA doesn't announce still says its aria-description as the
+	// cursor enters it (speech's _reportDescriptionAsAnnotation).
+	if f.DescriptionFromAria {
+		return appendNonEmpty(nil, description)
 	}
 	return nil
 }

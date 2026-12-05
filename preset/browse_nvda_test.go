@@ -113,6 +113,44 @@ func TestNVDABrowseEnter(t *testing.T) {
 	}
 }
 
+// A description (aria-describedby, title) is spoken on quick navigation and
+// focus only, with reportObjectDescriptions; an aria-description by line, in
+// say all and by character or word too, and entering a layout field. One
+// that is the field's text or name isn't repeated.
+func TestNVDABrowseDescription(t *testing.T) {
+	described := BrowseField{Role: "textbox", Name: "Name", NameExplicit: true, Description: "Enter your full name"}
+	aria := described
+	aria.DescriptionFromAria = true
+	span := BrowseField{Role: "generic", Content: "Paris", Description: "capital of France", DescriptionFromAria: true}
+	noDesc := NVDADefaults()
+	noDesc.ReportObjectDescriptions = false
+	for _, c := range []struct {
+		name   string
+		s      *NVDASettings
+		f      BrowseField
+		reason BrowseReason
+		want   []string
+	}{
+		{"describedby by line", nil, described, BrowseCaret, []string{"Name", "edit"}},
+		{"describedby by word", nil, described, BrowseDetail, []string{"Name", "edit"}},
+		{"describedby by F", nil, described, BrowseQuickNav, []string{"Name", "edit", "Enter your full name"}},
+		{"describedby by F, descriptions off", &noDesc, described, BrowseQuickNav, []string{"Name", "edit"}},
+		{"aria-description by line", nil, aria, BrowseCaret, []string{"Name", "edit", "Enter your full name"}},
+		{"aria-description by word", nil, aria, BrowseDetail, []string{"Name", "edit", "Enter your full name"}},
+		{"aria-description, descriptions off", &noDesc, aria, BrowseCaret, []string{"Name", "edit", "Enter your full name"}},
+		{"description is the name", nil, BrowseField{Role: "textbox", Name: "Name", NameExplicit: true, Description: "Name"}, BrowseQuickNav, []string{"Name", "edit", "Name"}},
+		{"description is the text", nil, BrowseField{Role: "button", Name: "Save", Content: "Save", Description: "Save", DescriptionFromAria: true}, BrowseCaret, []string{"button", "Save"}},
+		{"layout, aria-description", nil, span, BrowseCaret, []string{"capital of France"}},
+		{"layout, title", nil, BrowseField{Role: "generic", Content: "Paris", Description: "capital of France"}, BrowseQuickNav, nil},
+		{"list by L", nil, BrowseField{Role: "list", Items: 2, Description: "Steps"}, BrowseQuickNav, []string{"list", "with 2 items", "Steps"}},
+		{"list by line", nil, BrowseField{Role: "list", Items: 2, Description: "Steps"}, BrowseCaret, []string{"list", "with 2 items"}},
+	} {
+		if got := NVDABrowseEnter(nil, c.s, c.f, c.reason); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 // NVDA switches to focus mode by itself in fields and widgets it can't
 // operate in browse mode, not on links and buttons.
 func TestNVDAShouldPassThrough(t *testing.T) {
@@ -154,5 +192,14 @@ func TestNVDAShouldPassThroughOnActivate(t *testing.T) {
 	inToolbar := &FocusedElement{Role: ptr("button"), Context: []ContextItem{{Role: "toolbar"}}}
 	if NVDAShouldPassThroughOnActivate(inToolbar) {
 		t.Error("a button in a toolbar should be clicked")
+	}
+}
+
+func TestNVDABrowseTableDescriptionNotSpoken(t *testing.T) {
+	f := BrowseField{Role: "table", Rows: 2, Columns: 2, Description: "Sales"}
+	for _, s := range NVDABrowseEnter(nil, nil, f, BrowseQuickNav) {
+		if s == "Sales" {
+			t.Errorf("table by T spoke its description")
+		}
 	}
 }

@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.135.0] - 2026-12-05
+
+### Added
+- `BrowseField.DescriptionFromAria`, set when the description came from `aria-description` (the element's non-empty `aria-description` is its description, as NVDA tells by Chromium's IA2 `description-from` attribute), and `preset.NVDABrowseDescription`
+- Entering an element NVDA doesn't announce (a plain `<span aria-description=…>`) says its `aria-description` in browse mode ("Visit", "capital of France", "Paris"), as speech's `_reportDescriptionAsAnnotation` has it
+- `TestE2EBrowseDescription`, `TestNVDABrowseDescription`
+
+### Fixed
+- Browse mode speaks a description only where NVDA's `getControlFieldSpeech` does: an `aria-describedby` or `title` description on quick navigation and focus only, with `ReportObjectDescriptions` (an `<input aria-describedby>` by line or in say all is "Name edit", by F "Name edit Enter your full name"); an `aria-description` by line, in say all and by character or word too, whatever `ReportObjectDescriptions` says. A description that is the element's text isn't repeated (one equal to its name is). VoiceOver is unchanged
+
 ## [0.134.1] - 2026-12-05
 
 ### Changed
@@ -1460,6 +1470,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.135.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.134.1...v0.135.0
 [0.134.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.134.0...v0.134.1
 [0.134.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.133.1...v0.134.0
 [0.133.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.133.0...v0.133.1
