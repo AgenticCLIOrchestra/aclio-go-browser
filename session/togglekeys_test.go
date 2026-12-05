@@ -55,6 +55,11 @@ func TestNumLockKeys(t *testing.T) {
 			t.Errorf("%s: a review command with Num Lock on", c.key)
 		}
 	}
+	// Num Lock, a modifier, is named after the others, before the main key
+	// (KeyboardInputGesture._get_displayName).
+	if name := keyDisplayName(nil, numLockKey(st, parseKey("Control+NumpadAdd"))); name != "ctrl+num lock+numpad plus" {
+		t.Errorf("Control+NumpadAdd: name %q, want \"ctrl+num lock+numpad plus\"", name)
+	}
 	// Off, they are NVDA's review keys.
 	flipToggle(&st.keys, "NumLock")
 	if k := numLockKey(st, parseKey("Numpad8")); gestureID(k) != "numpad8" || reviewCommandOf(k) == reviewNone {

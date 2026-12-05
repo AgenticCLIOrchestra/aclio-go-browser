@@ -101,7 +101,9 @@ var keyLabels = map[string]string{
 // "down arrow"), each a key label in loc (keyLabels.localizedKeyLabels; the
 // tab key's in context "keyLabel"). NVDA's modifier is the Insert key. A
 // numpad key with Num Lock on is NVDA's Num Lock key ("numLock numpad 8",
-// "num lock+numpad plus").
+// "ctrl+num lock+numpad plus": Num Lock, as a modifier, comes after the
+// others, just before the main key, as KeyboardInputGesture._get_displayName
+// puts it).
 func keyDisplayName(loc *nvdalocale.Locale, k key) string {
 	label := func(s string) string {
 		if s == "tab" {
@@ -111,9 +113,6 @@ func keyDisplayName(loc *nvdalocale.Locale, k key) string {
 	}
 	var parts []string
 	numLockName := numLockKeyName(loc, k)
-	if k.numLock && numLockName == "" {
-		parts = append(parts, label("num lock"))
-	}
 	if k.nvda {
 		parts = append(parts, label("insert"))
 	}
@@ -128,6 +127,9 @@ func keyDisplayName(loc *nvdalocale.Locale, k key) string {
 	}
 	if k.meta {
 		parts = append(parts, label("windows"))
+	}
+	if k.numLock && numLockName == "" {
+		parts = append(parts, label("num lock"))
 	}
 	base, ok := keyLabels[k.base]
 	if numLockName != "" {
