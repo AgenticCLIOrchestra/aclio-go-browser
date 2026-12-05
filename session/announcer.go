@@ -34,6 +34,9 @@ type announcer struct {
 	// nvda is the simulated NVDA's state (mode, reading cursor), shared with
 	// the Browser; guarded by mu while a exists.
 	nvda *nvdaState
+	// vo is VoiceOver's own state (its cursor, rotor and menus, see
+	// voiceover.go); nil until a VO key is pressed. Guarded by mu.
+	vo *voState
 	// contentLangs are the Browser's record of the documents'
 	// Content-Language headers (see doclang.go); nil for none.
 	contentLangs *sync.Map
@@ -833,6 +836,9 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 	a.page, a.cdp, a.last = p, cdp, nil
 	if a.nvda != nil {
 		resetCursor(a.nvda) // another document: NVDA's reading cursor starts at its top
+	}
+	if a.vo != nil {
+		a.vo.cursor, a.vo.menu = 0, nil // and VoiceOver's follows focus there
 	}
 	return nil
 }

@@ -9,21 +9,25 @@ import (
 
 func TestParseKey(t *testing.T) {
 	for in, want := range map[string]key{
-		"h":                {base: "h"},
-		"H":                {base: "h", shift: true},
-		"Shift+H":          {base: "h", shift: true},
-		"NVDA+S":           {base: "s", nvda: true}, // speech mode, not NVDA+Shift+S
-		"NVDA+Shift+S":     {base: "s", nvda: true, shift: true},
-		"Control+C":        {base: "c", ctrl: true},
-		"Alt+F":            {base: "f", alt: true},
-		"Control+Home":     {base: "Home", ctrl: true},
-		"NVDA+Space":       {base: "Space", nvda: true},
-		"Insert+ArrowDown": {base: "ArrowDown", nvda: true},
-		"CapsLock+Space":   {base: "Space", nvda: true},
-		" ":                {base: "Space"},
-		"+":                {base: "+"},
-		"Shift++":          {base: "+", shift: true},
-		"Tab":              {base: "Tab"},
+		"h":                    {base: "h"},
+		"H":                    {base: "h", shift: true},
+		"Shift+H":              {base: "h", shift: true},
+		"NVDA+S":               {base: "s", nvda: true}, // speech mode, not NVDA+Shift+S
+		"NVDA+Shift+S":         {base: "s", nvda: true, shift: true},
+		"Control+C":            {base: "c", ctrl: true},
+		"Alt+F":                {base: "f", alt: true},
+		"Control+Home":         {base: "Home", ctrl: true},
+		"NVDA+Space":           {base: "Space", nvda: true},
+		"Insert+ArrowDown":     {base: "ArrowDown", nvda: true},
+		"CapsLock+Space":       {base: "Space", nvda: true},
+		" ":                    {base: "Space"},
+		"+":                    {base: "+"},
+		"Shift++":              {base: "+", shift: true},
+		"Tab":                  {base: "Tab"},
+		"VO+U":                 {base: "u", vo: true}, // VoiceOver's own modifier, not NVDA's
+		"VO+Shift+U":           {base: "u", vo: true, shift: true},
+		"VO+Command+ArrowDown": {base: "ArrowDown", vo: true, cmd: true},
+		"Fn+Tab":               {base: "Tab", fn: true},
 	} {
 		if got := parseKey(in); got != want {
 			t.Errorf("parseKey(%q) = %+v, want %+v", in, got, want)

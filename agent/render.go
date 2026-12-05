@@ -132,7 +132,7 @@ func screenReaderText(p preset.Preset) string {
 	}
 	if preset.Allows(p, action.TypePress) {
 		text += "\n\n" + nvdaEditingGuide + "\n\n" + nvdaReportGuide + "\n\n" + nvdaReviewGuide + "\n\n" + nvdaSettingsKeysGuide +
-			"\n\n" + nvdaElementsListGuide
+			"\n\n" + nvdaElementsListGuide + "\n\n" + voiceOverRotorGuide
 		if g := nvdaSpeechGuide(p); g != "" {
 			text += "\n\n" + g
 		}
@@ -189,6 +189,26 @@ press Enter. NVDA searches from its cursor, ignoring case unless you check
 to the end of the line; when nothing matches, its "0 matches" message box
 opens, and Enter closes it. NVDA+F3 finds the next match, NVDA+Shift+F3 the
 previous one.`
+
+// voiceOverRotorGuide explains VoiceOver's rotor and Item Chooser, for a
+// preset that allows pressing keys.
+const voiceOverRotorGuide = `VoiceOver has keys of its own, written with its VO+ modifier (never NVDA+ or
+CapsLock+, which are NVDA's). They work only while VoiceOver is on (NVDA in
+focus mode), only VoiceOver speaks for them, and they never reach NVDA or the
+page. VO+U opens VoiceOver's rotor menus, on the list used last (the first time
+Headings; then Links, Form Controls, Tables, Landmarks, Web Spots, and Visited
+Links, Images, Articles and Frames when the page has any): ArrowRight /
+ArrowLeft go to the next / previous list, saying its name, and ArrowUp /
+ArrowDown move through its items ("Welcome heading level 1"). Typing letters
+keeps only the items containing them; in Headings, a digit keeps only headings
+of that level. Backspace (Delete) shows all items again. Enter or Space jumps
+there: VoiceOver's cursor moves to the item, and focus too if it can take
+focus; Escape closes without moving. Keys go to the rotor, not the page, while
+it is open. VO+Command+ArrowRight / ArrowLeft turn the rotor to another list,
+and VO+Command+ArrowDown / ArrowUp then move to the next / previous item of
+that kind. VO+Shift+U speaks the address of the link VoiceOver's cursor is on.
+VO+I opens VoiceOver's Item Chooser, every item in the window in order, used
+as the rotor's lists are.`
 
 // nvdaSettingDiffs name the settings NVDA reads differently from its
 // defaults, for nvdaSettingsDiffGuide: each with what it means when off.

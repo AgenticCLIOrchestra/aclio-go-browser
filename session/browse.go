@@ -1855,6 +1855,11 @@ type key struct {
 	// togglekeys.go): its digit keys are NVDA's numLockNumpad0 … 9 and
 	// numpadDecimal, and Num Lock is a modifier of its / * - + keys.
 	numLock bool
+	// vo is VoiceOver's modifier, written VO+ (never NVDA's CapsLock+);
+	// cmd is the Mac's Command key, written Command+ or Cmd+, and fn its Fn
+	// key, written Fn+. Only VoiceOver's keys look at them (voiceover.go):
+	// a VO key never reaches NVDA or the page.
+	vo, cmd, fn bool
 }
 
 func (k key) plain() bool { return !k.shift && !k.ctrl && !k.alt && !k.meta && !k.nvda }
@@ -1889,6 +1894,12 @@ func parseKey(s string) key {
 			k.meta = true
 		case "nvda", "insert", "capslock":
 			k.nvda = true
+		case "vo":
+			k.vo = true
+		case "command", "cmd":
+			k.cmd = true
+		case "fn":
+			k.fn = true
 		}
 	}
 	if k.base == " " {
@@ -1898,7 +1909,7 @@ func parseKey(s string) key {
 	// modifier it is just the key's name, as NVDA and Playwright write them
 	// ("NVDA+S", "Control+C"): Shift is only there when it is written.
 	if r, _ := utf8.DecodeRuneInString(k.base); utf8.RuneCountInString(k.base) == 1 && unicode.IsUpper(r) {
-		if !k.ctrl && !k.alt && !k.meta && !k.nvda {
+		if !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo {
 			k.shift = true
 		}
 		k.base = strings.ToLower(k.base)

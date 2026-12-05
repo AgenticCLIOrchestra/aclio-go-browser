@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.139.0] - 2026-12-05
+
+### Added
+- VoiceOver's own keys, written with a `VO+` modifier (never NVDA's `CapsLock+`), VoiceOver's alone: they reach neither NVDA nor the page, and do nothing while VoiceOver is off (NVDA not in focus mode)
+- VoiceOver's rotor menus (VO+U): ArrowRight / ArrowLeft change list, saying its name; ArrowUp / ArrowDown move through its items ("Welcome heading level 1"); typing narrows a list to the items containing the letters, and a digit the Headings list to that level; Backspace / Delete shows all items again; Return or Space jumps there (VoiceOver's cursor, and focus when the item takes it); Escape or Fn+Tab closes without moving. Keys go to the rotor, not the page, while it is open. The lists are Headings, Links, Form Controls, Tables, Landmarks and Web Spots, then Visited Links, Images, Articles and Frames where present (medium confidence: Apple doesn't publish the default order)
+- VO+Command+ArrowRight / ArrowLeft turn the rotor, saying the list; VO+Command+ArrowDown / ArrowUp jump to the next / previous item of that kind
+- VO+Shift+U speaks the address of the link VoiceOver's cursor is on
+- VoiceOver's Item Chooser (VO+I): every item in the window, in order, filtered by typing, Return to go there, Escape to close
+- A minimal VoiceOver cursor for them: where the rotor took it, or keyboard focus once it moves
+- `preset.VoiceOverItem`; the agent prompt explains VoiceOver's keys
+- `TestE2EVoiceOverRotor`, `TestE2EVoiceOverRotorFilter`, `TestE2EVoiceOverRotorKeys`, `TestE2EVoiceOverItemChooser`, `TestE2EVoiceOverKeysOff`, `TestVoiceOverItem`
+
 ## [0.138.0] - 2026-12-05
 
 ### Added
@@ -1519,6 +1531,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.139.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.138.0...v0.139.0
 [0.138.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.137.0...v0.138.0
 [0.137.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.136.0...v0.137.0
 [0.136.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.135.0...v0.136.0
