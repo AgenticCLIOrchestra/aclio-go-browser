@@ -12,7 +12,7 @@ func TestEditKindOf(t *testing.T) {
 		"a": editChar, "Shift+A": editChar, " ": editChar, "!": editChar,
 		"ArrowLeft": editMoveChar, "End": editMoveChar, "Home": editMoveChar,
 		"Control+ArrowRight": editMoveWord, "ArrowDown": editMoveLine, "PageUp": editMoveLine,
-		"Control+Home": editMoveLine, "Control+ArrowUp": editMoveLine,
+		"Control+Home": editMoveLine, "Control+ArrowUp": editMoveParagraph,
 		"Backspace": editBackspace, "Shift+Backspace": editBackspace, "Control+Backspace": editBackspaceWord,
 		"Delete": editDelete, "Control+Delete": editDeleteWord,
 		"Shift+ArrowLeft": editSelect, "Shift+Control+End": editSelect, "Control+a": editSelect,

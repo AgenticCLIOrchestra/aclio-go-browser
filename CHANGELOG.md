@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.129.0] - 2026-12-05
+
+### Added
+- `NVDASettings.ParagraphStyle` in a focused text field: with `singleLineBreak` or `multiLineBreak`, Control+ArrowDown / ArrowUp move the caret by NVDA's own paragraphs (paragraphHelper's `moveToSingleLineBreakParagraph` / `moveToMultiLineBreakParagraph`), the key not reaching the page, and speak the paragraph, or "No next paragraph" / "No previous paragraph"; with skim reading, say all goes on from there
+- `TestFieldParagraphMoves`, `TestE2EFieldParagraphStyles`
+
+### Fixed
+- Control+ArrowDown / ArrowUp in a text field reported the line's indentation: NVDA reads the paragraph there, without it (indentation is reported only by line)
+
 ## [0.128.0] - 2026-12-05
 
 ### Added
@@ -1400,6 +1409,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.129.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.128.0...v0.129.0
 [0.128.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.127.1...v0.128.0
 [0.127.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.127.0...v0.127.1
 [0.127.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.126.3...v0.127.0
