@@ -300,59 +300,35 @@ func dropPlaces(c *placesCache, k gridKey) {
 // starts the watch and counts as a change), and says whether there was one
 // since the last call. Only the attributes that can do that are watched, so
 // a grid's roving tabindex or selection moving doesn't make it read again
-// on every key. A class or style can hide rows (a filtered grid), so one
-// on the table, a row group or a row counts when it showed or hid a row
-// under it: whether each row is rendered is kept from when the grid was
-// last read, so a "selected" class moving between rows with the focus
-// doesn't count. On a cell, where they often follow the focus, they never
-// count. The observer's callback gets the records once the mutation's
-// microtask runs, after which takeRecords is empty, so the callback marks
-// the table dirty; takeRecords still catches a mutation whose records
-// weren't delivered yet.
+// on every key. Rows can also be shown or hidden by CSS from anywhere (a
+// class on the table, a row or a wrapper around it, a :has() rule, a media
+// query), so each call also compares whether each row is rendered with
+// the last call: a "selected" class moving between rows with the focus
+// changes no row's rendering, so it doesn't count. The observer's callback
+// gets the records once the mutation's microtask runs, after which
+// takeRecords is empty, so the callback marks the table dirty; takeRecords
+// still catches a mutation whose records weren't delivered yet.
 const tableChangedJS = `function() {
-  if (!this.__aclioGridWatch) {
-    const t = this;
-    const rowSel = 'tr, [role=row]';
-    const shown = (r) => r.getClientRects().length > 0;
-    const seen = new WeakMap();
-    const snapshot = () => { for (const r of t.querySelectorAll(rowSel)) seen.set(r, shown(r)); };
-    const rowish = (n) => n === t || ['TR', 'TBODY', 'THEAD', 'TFOOT'].includes(n.tagName) ||
-      ['row', 'rowgroup'].includes(n.getAttribute('role'));
-    // Whether a class or style change on n showed or hid a row under it.
-    const toggled = (n) => {
-      const rows = n.matches(rowSel) ? [n] : [...n.querySelectorAll(rowSel)];
-      let any = false;
-      for (const r of rows) {
-        const now = shown(r);
-        if (seen.get(r) !== now) any = true;
-        seen.set(r, now);
-      }
-      return any;
-    };
-    const moves = (records) => {
-      let any = false;
-      for (const m of records) {
-        if (m.type !== 'attributes' || (m.attributeName !== 'class' && m.attributeName !== 'style')) any = true;
-        else if (rowish(m.target) && toggled(m.target)) any = true;
-      }
-      return any;
-    };
-    const o = new MutationObserver((records) => { if (moves(records)) t.__aclioGridDirty = true; });
-    o.observe(this, { childList: true, characterData: true, subtree: true, attributeFilter: [
+  const t = this;
+  const first = !t.__aclioGridWatch;
+  if (first) {
+    const o = new MutationObserver(() => { t.__aclioGridDirty = true; });
+    o.observe(t, { childList: true, characterData: true, subtree: true, attributeFilter: [
       'role', 'aria-rowindex', 'aria-colindex', 'aria-rowspan', 'aria-colspan', 'rowspan', 'colspan',
-      'headers', 'scope', 'aria-label', 'aria-labelledby', 'hidden', 'aria-hidden', 'aria-owns',
-      'class', 'style'] });
-    this.__aclioGridWatch = o;
-    this.__aclioGridMoves = moves;
-    this.__aclioGridSnapshot = snapshot;
-    this.__aclioGridDirty = false;
-    snapshot();
-    return true;
+      'headers', 'scope', 'aria-label', 'aria-labelledby', 'hidden', 'aria-hidden', 'aria-owns'] });
+    t.__aclioGridWatch = o;
+    t.__aclioGridRendered = new WeakMap();
   }
-  const changed = this.__aclioGridMoves(this.__aclioGridWatch.takeRecords()) || this.__aclioGridDirty;
-  this.__aclioGridDirty = false;
-  // The grid is read again: keep which rows it has rendered now.
-  if (changed) this.__aclioGridSnapshot();
+  // Whether any row's rendering changed since the last call (a row not
+  // seen before counts), keeping each row's now.
+  let toggled = false;
+  for (const r of t.querySelectorAll('tr, [role=row]')) {
+    const shown = r.getClientRects().length > 0;
+    if (t.__aclioGridRendered.get(r) !== shown) toggled = true;
+    t.__aclioGridRendered.set(r, shown);
+  }
+  const changed = first || t.__aclioGridWatch.takeRecords().length > 0 || t.__aclioGridDirty || toggled;
+  t.__aclioGridDirty = false;
   return changed;
 }`
 

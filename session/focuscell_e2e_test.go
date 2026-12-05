@@ -127,10 +127,10 @@ func TestE2ETableChangedRovingTabindex(t *testing.T) {
 	}
 	do(t, b, js(`document.head.insertAdjacentHTML('beforeend',
 			'<style>.gone, .filtered #r2 { display: none } .selected { background: yellow }</style>');
-		document.body.innerHTML = '<div role="grid" aria-label="Mail" id="mail">'
+		document.body.innerHTML = '<div id="wrap"><div role="grid" aria-label="Mail" id="mail">'
 		+ '<div role="row" id="r1"><span role="gridcell" tabindex="0" id="a">A</span><span role="gridcell" tabindex="-1" id="b">B</span></div>'
 		+ '<div role="row" id="r2"><span role="gridcell" tabindex="-1">C</span></div>'
-		+ '</div>'`))
+		+ '</div></div>'`))
 	s, err := b.context.NewCDPSession(b.active)
 	if err != nil {
 		t.Fatal(err)
@@ -171,6 +171,8 @@ func TestE2ETableChangedRovingTabindex(t *testing.T) {
 		{"row shown again", `document.getElementById('r2').classList.remove('gone')`, true},
 		{"row hidden by the table's class", `document.getElementById('mail').className = 'filtered'`, true},
 		{"row hidden by style", `document.getElementById('mail').className = ''; document.getElementById('r1').style.display = 'none'`, true},
+		{"row hidden by a wrapper's class", `document.getElementById('wrap').className = 'filtered'`, true},
+		{"wrapper's class hiding no other rows", `document.getElementById('wrap').classList.add('selected')`, false},
 		{"row index", `document.getElementById('r2').setAttribute('aria-rowindex', '5')`, true},
 		{"row added", `document.getElementById('mail').insertAdjacentHTML('beforeend', '<div role="row"><span role="gridcell">C</span></div>')`, true},
 	} {
@@ -183,28 +185,35 @@ func TestE2ETableChangedRovingTabindex(t *testing.T) {
 	}
 }
 
-// A row hidden by its class (a filtered grid) leaves the grid: the cell
-// after it moves up into the row the last cell spoken was in, so NVDA says
-// no row.
+// A row hidden by CSS (a filtered grid), by its own class or by a class on
+// a wrapper around the grid, leaves the grid: the cell after it moves up
+// into the row the last cell spoken was in, so NVDA says no row.
 func TestE2EFocusGridCellsAfterRowHidden(t *testing.T) {
 	e2e(t)
-	b := openAnnouncing(t, liveServer(t), "/blank")
-	do(t, b, js(`document.head.insertAdjacentHTML('beforeend', '<style>.gone { display: none }</style>');
-		document.body.innerHTML = '<div role="grid" aria-label="Mail">'
-		+ '<div role="row"><span role="columnheader">Subject</span></div>'
-		+ '<div role="row" id="hirow"><span role="gridcell" tabindex="-1" id="hi">Hi</span></div>'
-		+ '<div role="row"><span role="gridcell" tabindex="-1" id="yo">Yo</span></div>'
-		+ '</div>'`))
-	TakeAnnouncements(b)
-	do(t, b, js(`document.getElementById('hi').focus()`))
-	if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !slices.Contains(nvda, "row 2") {
-		t.Errorf("first cell: NVDA %q, want \"row 2\"", nvda)
-	}
-	do(t, b, js(`document.getElementById('hirow').className = 'gone'`))
-	TakeAnnouncements(b)
-	do(t, b, js(`document.getElementById('yo').focus()`))
-	if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(nvda, []string{"Mail", "table", "Yo"}) {
-		t.Errorf("after the row was hidden: NVDA %q, want [\"Mail\" \"table\" \"Yo\"]", nvda)
+	for _, c := range []struct{ name, hide string }{
+		{"row's class", `document.getElementById('hirow').className = 'gone'`},
+		{"wrapper's class", `document.getElementById('wrap').className = 'filtered'`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b := openAnnouncing(t, liveServer(t), "/blank")
+			do(t, b, js(`document.head.insertAdjacentHTML('beforeend', '<style>.gone, .filtered #hirow { display: none }</style>');
+				document.body.innerHTML = '<div id="wrap"><div role="grid" aria-label="Mail">'
+				+ '<div role="row"><span role="columnheader">Subject</span></div>'
+				+ '<div role="row" id="hirow"><span role="gridcell" tabindex="-1" id="hi">Hi</span></div>'
+				+ '<div role="row"><span role="gridcell" tabindex="-1" id="yo">Yo</span></div>'
+				+ '</div></div>'`))
+			TakeAnnouncements(b)
+			do(t, b, js(`document.getElementById('hi').focus()`))
+			if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !slices.Contains(nvda, "row 2") {
+				t.Errorf("first cell: NVDA %q, want \"row 2\"", nvda)
+			}
+			do(t, b, js(c.hide))
+			TakeAnnouncements(b)
+			do(t, b, js(`document.getElementById('yo').focus()`))
+			if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(nvda, []string{"Mail", "table", "Yo"}) {
+				t.Errorf("after the row was hidden: NVDA %q, want [\"Mail\" \"table\" \"Yo\"]", nvda)
+			}
+		})
 	}
 }
 
