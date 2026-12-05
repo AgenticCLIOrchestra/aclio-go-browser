@@ -256,6 +256,12 @@ type AXState struct {
 	Visited         bool     `json:"visited,omitempty"`         // a link to a page this tab has been to
 	SamePage        bool     `json:"samePage,omitempty"`        // a link into the page it is on (NVDA's browse mode only)
 	Ignored         bool     `json:"ignored,omitempty"`         // left out of the tree: a screen reader gets nothing for it
+	// DescriptionFromAria is set when the element's description comes from
+	// its aria-description (Chromium's description-from "aria-description",
+	// which it takes only when no aria-describedby gives one), not from
+	// aria-describedby, a title or another source: NVDA reads only that one
+	// as an annotation (reportAriaDescription). Not part of the JSON.
+	DescriptionFromAria bool `json:"-"`
 }
 
 // FieldCaret is an editable field's text at its caret: the text selected,
@@ -280,6 +286,9 @@ type ContextItem struct {
 	// tree (a header's aria-sort from the DOM, as on FocusedElement): NVDA
 	// speaks the states a focus ancestor gains (its event_stateChange).
 	State AXState `json:"-"`
+	// DescriptionFromAria is as AXState's: the description is its
+	// aria-description. Not part of the JSON.
+	DescriptionFromAria bool `json:"-"`
 }
 
 // ActiveDescendant is the item a focused composite widget designates via

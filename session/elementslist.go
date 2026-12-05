@@ -120,7 +120,7 @@ func initElementType(a *announcer, buf *vbuf, d *elementsList) {
 		}
 		f := buf.nodes[n].field
 		d.elements = append(d.elements, listElement{node: n, parent: parent,
-			label: preset.NVDAElementsListLabel(localeOf(a), et.kind, f, f.Content)})
+			label: preset.NVDAElementsListLabel(localeOf(a), settingsOf(a), et.kind, f, f.Content)})
 		if !afterCursor(buf, st, n) {
 			d.initial = len(d.elements) - 1
 		}
@@ -505,7 +505,7 @@ func filterKey(a *announcer, d *elementsList, k key) string {
 	case (k.plain() || k.shift) && (singleChar(k) || k.base == "Space"):
 		r, _ := typedRune(k)
 		d.filter = append(d.filter, r)
-		if st.typedChars != echoOff {
+		if preset.NVDATypedCharactersOf(st.settings) != preset.NVDAEchoOff {
 			sayNVDA(a, spellChar(a, []rune{r}, 0)...)
 		}
 		applyFilter(d, false)

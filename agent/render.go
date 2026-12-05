@@ -243,6 +243,13 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool { return s.SayAllReadingUnit == preset.NVDASayAllParagraph }, "say all reading a paragraph at a time, not a sentence"},
 	{func(s preset.NVDASettings) bool { return s.SayAllReadingUnit == preset.NVDASayAllLine }, "say all reading a line at a time, not a sentence"},
 	{func(s preset.NVDASettings) bool { return s.UnicodeNormalization }, `decorative Unicode text as plain text ("𝐁𝐨𝐥𝐝" as "Bold")`},
+	{func(s preset.NVDASettings) bool { return s.ReportLinkType }, `"same page" for a link into the page`},
+	{func(s preset.NVDASettings) bool { return s.ReportMultiSelect }, `"multi-select" for a list box, tree or grid that allows several selected`},
+	{func(s preset.NVDASettings) bool { return s.ReportDetails }, `"has details" ("has comment", "has foot note") for aria-details on focus`},
+	{func(s preset.NVDASettings) bool { return s.ReportAriaDescription }, "aria-descriptions while reading (and on focus with descriptions off)"},
+	{func(s preset.NVDASettings) bool { return s.AlertForSpellingErrors }, `an error sound ("(sound: text error)") for a word typed with a spelling error`},
+	{func(s preset.NVDASettings) bool { return s.BeepForLowercaseWithCapsLock }, "a beep for a lowercase letter typed with Caps Lock on"},
+	{func(s preset.NVDASettings) bool { return s.SpeakCommandKeys }, `command keys' names as they are pressed ("insert plus t"; NVDA+4 toggles it)`},
 }
 
 // nvdaSettingsDiffGuide tells the agent how p's NVDA settings differ from
@@ -306,6 +313,21 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	}
 	if !s.FollowFocus {
 		lines = append(lines, "Focus doesn't move the navigator object (NVDA+7 turns it on).")
+	}
+	if !s.SpeechInterruptForCharacters {
+		lines = append(lines, "A typed character doesn't cut NVDA's speech off; command keys still do.")
+	}
+	if !s.SpeechInterruptForEnter {
+		lines = append(lines, "Enter doesn't cut NVDA's speech off.")
+	}
+	if l := preset.NVDASymbolLevelOf(s); l != preset.NVDASymbolLevelOf(d) {
+		lines = append(lines, fmt.Sprintf("NVDA's symbol level is %q (some by default; NVDA+P cycles it).", l))
+	}
+	if c := preset.NVDATypedCharactersOf(s); c != preset.NVDATypedCharactersOf(d) {
+		lines = append(lines, fmt.Sprintf("NVDA's typed character echo is %q (only in edit controls by default; NVDA+2 cycles it).", c))
+	}
+	if w := preset.NVDATypedWordsOf(s); w != preset.NVDATypedWordsOf(d) {
+		lines = append(lines, fmt.Sprintf("NVDA's typed word echo is %q (off by default; NVDA+3 cycles it).", w))
 	}
 	if len(lines) == 0 {
 		return ""

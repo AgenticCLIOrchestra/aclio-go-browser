@@ -20,13 +20,12 @@ type BrowseField struct {
 	Name        string // accessible name
 	Value       string
 	Description string
-	// DescriptionFromAria is set when the description came from
+	// AXState's DescriptionFromAria is set when the description came from
 	// aria-description (NVDA's _description-from ARIA_DESCRIPTION, which
 	// it tells, for Chromium, by the IA2 "description-from" object
 	// attribute, which Chromium sets to "aria-description" only then):
-	// spoken by line and in say all too, not just on focus and quick
-	// navigation (see NVDABrowseDescription).
-	DescriptionFromAria bool
+	// with reportAriaDescription, spoken by line and in say all too, not
+	// just on focus and quick navigation (see NVDABrowseDescription).
 	AXState
 	// Content is the field's text, for a field read as one piece (a link, a
 	// button, a heading, …).
@@ -205,17 +204,20 @@ func NVDAAlwaysReportName(f BrowseField) bool {
 
 // NVDABrowseDescription is f's description as NVDA speaks it when the reading
 // cursor enters f in browse mode for reason, under settings s (nil for NVDA's
-// defaults; speech.getControlFieldSpeech): an aria-description for every
-// reason (annotations' reportAriaDescription, on by default), any other
-// (aria-describedby, title) only on quick navigation and focus, with
+// defaults; speech.getControlFieldSpeech): an aria-description, read as an
+// annotation, for every reason with reportAriaDescription (on by default;
+// _reportDescriptionAsAnnotation), any other (aria-describedby, title, or
+// an aria-description with it off) only on quick navigation and focus, with
 // reportObjectDescriptions on. A description that is the field's text isn't
-// repeated (the buffer's descriptionIsContent); one equal to the name is
-// (only focus and object speech drop that).
+// repeated (the buffer's descriptionIsContent, which an annotation too
+// requires); one equal to the name is (only focus and object speech drop
+// that).
 func NVDABrowseDescription(s *NVDASettings, f BrowseField, reason BrowseReason) string {
 	if f.Description == "" || f.Description == f.Content {
 		return ""
 	}
-	if f.DescriptionFromAria || (reason == BrowseQuickNav && settingsOrDefaults(s).ReportObjectDescriptions) {
+	set := settingsOrDefaults(s)
+	if (set.ReportAriaDescription && f.DescriptionFromAria) || (reason == BrowseQuickNav && set.ReportObjectDescriptions) {
 		return f.Description
 	}
 	return ""
@@ -231,7 +233,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	e := browseElement(f)
 	r := roleOfNVDA(e)
 	role := roleWordNVDA(loc, e, r)
-	states := stateWordsNVDA(loc, e, r, false)
+	states := stateWordsNVDA(loc, set, e, r, false)
 	level := ""
 	if f.Level != nil && r.kind == "HEADING" {
 		level = levelNVDA(loc, *f.Level)
@@ -360,8 +362,9 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		return out
 	}
 	// A field NVDA doesn't announce still says its aria-description as the
-	// cursor enters it (speech's _reportDescriptionAsAnnotation).
-	if f.DescriptionFromAria {
+	// cursor enters it, with reportAriaDescription (speech's
+	// _reportDescriptionAsAnnotation).
+	if set.ReportAriaDescription && f.DescriptionFromAria {
 		return appendNonEmpty(nil, description)
 	}
 	return nil

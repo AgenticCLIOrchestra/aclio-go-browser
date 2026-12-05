@@ -2,6 +2,7 @@ package preset
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -132,4 +133,234 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err == nil || !strings.Contains(err.Error(), "ReportTableHeaders") {
 		t.Errorf("Validate = %v, want a ReportTableHeaders error", err)
 	}
+}
+
+// NVDA's defaults for the settings added with reportLinkType and the rest,
+// as its configSpec has them: reportLinkType, reportDetails,
+// reportAriaDescription, alertForSpellingErrors,
+// beepForLowercaseWithCapslock, speechInterruptForCharacters and
+// speechInterruptForEnter on; reportMultiSelect and speakCommandKeys off;
+// symbolLevel 100 (some), speakTypedCharacters 1 (only in edit controls),
+// speakTypedWords 0 (off).
+func TestNVDADefaultsConfigSpec(t *testing.T) {
+	d := NVDADefaults()
+	for name, c := range map[string]struct{ got, want bool }{
+		"ReportLinkType":               {d.ReportLinkType, true},
+		"ReportMultiSelect":            {d.ReportMultiSelect, false},
+		"ReportDetails":                {d.ReportDetails, true},
+		"ReportAriaDescription":        {d.ReportAriaDescription, true},
+		"AlertForSpellingErrors":       {d.AlertForSpellingErrors, true},
+		"BeepForLowercaseWithCapsLock": {d.BeepForLowercaseWithCapsLock, true},
+		"SpeechInterruptForCharacters": {d.SpeechInterruptForCharacters, true},
+		"SpeechInterruptForEnter":      {d.SpeechInterruptForEnter, true},
+		"SpeakCommandKeys":             {d.SpeakCommandKeys, false},
+	} {
+		if c.got != c.want {
+			t.Errorf("NVDADefaults().%s = %v, want %v", name, c.got, c.want)
+		}
+	}
+	if d.SymbolLevel != NVDASymbolSome || d.SpeakTypedCharacters != NVDAEchoEditControls || d.SpeakTypedWords != NVDAEchoOff {
+		t.Errorf("NVDADefaults() symbol level %q, typed characters %q, typed words %q; want some, editControls, off",
+			d.SymbolLevel, d.SpeakTypedCharacters, d.SpeakTypedWords)
+	}
+	// "" stands for the default.
+	var zero NVDASettings
+	if NVDASymbolLevelOf(zero) != NVDASymbolSome || NVDATypedCharactersOf(zero) != NVDAEchoEditControls || NVDATypedWordsOf(zero) != NVDAEchoOff {
+		t.Error(`"" isn't the default symbol level and typing echo`)
+	}
+}
+
+// An unknown symbol level or typing echo is an error; "" is the default.
+func TestValidateNVDASymbolLevelAndEcho(t *testing.T) {
+	p := Blind()
+	p.NVDASettings = with(func(s *NVDASettings) {
+		s.SymbolLevel, s.SpeakTypedCharacters, s.SpeakTypedWords = NVDASymbolAll, NVDAEchoAlways, ""
+	})
+	if err := Validate(p); err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+	for field, set := range map[string]func(*NVDASettings){
+		"SymbolLevel":          func(s *NVDASettings) { s.SymbolLevel = "loud" },
+		"SpeakTypedCharacters": func(s *NVDASettings) { s.SpeakTypedCharacters = "1" },
+		"SpeakTypedWords":      func(s *NVDASettings) { s.SpeakTypedWords = "sometimes" },
+	} {
+		p.NVDASettings = with(set)
+		if err := Validate(p); err == nil || !strings.Contains(err.Error(), field) {
+			t.Errorf("Validate = %v, want a %s error", err, field)
+		}
+	}
+}
+
+// voiceOverUnchanged fails t when VoiceOver's share of AnnounceAll for cur
+// differs between settings on and off: they are NVDA's alone.
+func voiceOverUnchanged(t *testing.T, label string, cur *FocusedElement, on, off *NVDASettings) {
+	t.Helper()
+	a, b := VoiceOverSaid(AnnounceAll(cur, nil, DefaultLanguage, nil, on)), VoiceOverSaid(AnnounceAll(cur, nil, DefaultLanguage, nil, off))
+	if !reflect.DeepEqual(a, b) {
+		t.Errorf("%s: VoiceOver %q with the setting on, %q off", label, a, b)
+	}
+}
+
+// reportLinkType: a link into the page says "same page" in browse mode and
+// NVDA's Elements List; off, it doesn't.
+func TestNVDAReportLinkType(t *testing.T) {
+	off := with(func(s *NVDASettings) { s.ReportLinkType = false })
+	link := BrowseField{Role: "link", Name: "Top", Content: "Top", AXState: AXState{SamePage: true, Visited: true}}
+	for _, c := range []struct {
+		s      *NVDASettings
+		reason BrowseReason
+		want   []string
+	}{
+		{nil, BrowseCaret, []string{"visited", "same page", "link", "Top"}},
+		{off, BrowseCaret, []string{"visited", "link", "Top"}},
+		{nil, BrowseQuickNav, []string{"Top", "visited", "same page", "link"}},
+		{off, BrowseQuickNav, []string{"Top", "visited", "link"}},
+	} {
+		if got := NVDABrowseEnter(nil, c.s, link, c.reason); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("link type %v, reason %v: %q, want %q", c.s == nil, c.reason, got, c.want)
+		}
+	}
+	if got, want := NVDAElementsListLabel(nil, nil, "link", link, "Top"), "Top; visited same page"; got != want {
+		t.Errorf("Elements List = %q, want %q", got, want)
+	}
+	if got, want := NVDAElementsListLabel(nil, off, "link", link, "Top"), "Top; visited"; got != want {
+		t.Errorf("Elements List, link type off = %q, want %q", got, want)
+	}
+	fe := &FocusedElement{Role: ptr("link"), Name: ptr("Top"), NodeID: 1, AXState: AXState{SamePage: true}}
+	voiceOverUnchanged(t, "same page link", fe, nil, off)
+}
+
+// reportMultiSelect: off by default; on, a multi-selectable list box, tree
+// or grid says "multi-select", in focus and browse mode, but never an
+// item, row, cell or check box.
+func TestNVDAReportMultiSelect(t *testing.T) {
+	on := with(func(s *NVDASettings) { s.ReportMultiSelect = true })
+	list := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 1, AXState: AXState{Multiselectable: true}}
+	if got, want := AnnounceNVDA(nil, nil, list, nil), []string{"Fruit", "list"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("default = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, on, list, nil), []string{"Fruit", "list", "multi-select"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("on = %q, want %q", got, want)
+	}
+	tree := &FocusedElement{Role: ptr("tree"), Name: ptr("Files"), NodeID: 2, AXState: AXState{Multiselectable: true}}
+	if got, want := NVDAReportFocus(nil, on, tree), []string{"Files", "tree view", "multi-select"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("tree, NVDA+Tab = %q, want %q", got, want)
+	}
+	// Chromium doesn't give an option the state; one given it says nothing.
+	item := &FocusedElement{Role: ptr("treeitem"), Name: ptr("a.txt"), NodeID: 3, AXState: AXState{Multiselectable: true, Selected: ptr(false)}}
+	if got := AnnounceNVDA(nil, on, item, nil); slices.Contains(got, "multi-select") {
+		t.Errorf("tree item = %q, want no multi-select", got)
+	}
+	f := BrowseField{Role: "listbox", Name: "Fruit", Content: "Apple", AXState: AXState{Multiselectable: true}}
+	if got, want := NVDABrowseEnter(nil, on, f, BrowseCaret), []string{"list", "multi-select", "Apple"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("browse mode, on = %q, want %q", got, want)
+	}
+	if got, want := NVDABrowseEnter(nil, nil, f, BrowseCaret), []string{"list", "Apple"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("browse mode, default = %q, want %q", got, want)
+	}
+	voiceOverUnchanged(t, "multi-selectable list box", list, on, nil)
+}
+
+// reportDetails: NVDA's object speech says "has details" / "has comment" /
+// "has foot note" for aria-details only with it on; its browse mode text
+// speech (getControlFieldSpeech) doesn't check it.
+func TestNVDAReportDetails(t *testing.T) {
+	off := with(func(s *NVDASettings) { s.ReportDetails = false })
+	btn := &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 1, AXState: AXState{Details: []string{"comment", ""}}}
+	if got, want := AnnounceNVDA(nil, nil, btn, nil), []string{"Save", "button", "has comment", "has details"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus, default = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, off, btn, nil), []string{"Save", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus, off = %q, want %q", got, want)
+	}
+	if got, want := NVDAReportFocus(nil, off, btn), []string{"Save", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA+Tab, off = %q, want %q", got, want)
+	}
+	if got, want := NVDAMouseObject(nil, nil, btn), []string{"button", "has comment", "has details"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("mouse, default = %q, want %q", got, want)
+	}
+	if got, want := NVDAMouseObject(nil, off, btn), []string{"button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("mouse, off = %q, want %q", got, want)
+	}
+	f := BrowseField{Role: "button", Name: "Save", Content: "Save", AXState: AXState{Details: []string{"doc-footnote"}}}
+	for _, s := range []*NVDASettings{nil, off} {
+		if got, want := NVDABrowseEnter(nil, s, f, BrowseCaret), []string{"button", "has foot note", "Save"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("browse mode (off %v) = %q, want %q", s != nil, got, want)
+		}
+	}
+	voiceOverUnchanged(t, "details", btn, nil, off)
+}
+
+// reportAriaDescription: in browse mode by line, character, word and in say
+// all, only an aria-description is spoken (an aria-describedby or title
+// description only on quick navigation, with reportObjectDescriptions); on
+// focus and quick navigation an aria-description is spoken with
+// reportObjectDescriptions off too. Off, an aria-description is as any
+// other.
+func TestNVDAReportAriaDescription(t *testing.T) {
+	off := with(func(s *NVDASettings) { s.ReportAriaDescription = false })
+	noDesc := with(func(s *NVDASettings) { s.ReportObjectDescriptions = false })
+	neither := with(func(s *NVDASettings) { s.ReportObjectDescriptions, s.ReportAriaDescription = false, false })
+	aria := BrowseField{Role: "button", Name: "Save", Content: "Save", Description: "Saves the draft", AXState: AXState{DescriptionFromAria: true}}
+	describedBy := aria
+	describedBy.DescriptionFromAria = false
+	for _, c := range []struct {
+		label  string
+		s      *NVDASettings
+		f      BrowseField
+		reason BrowseReason
+		want   []string
+	}{
+		{"aria, line", nil, aria, BrowseCaret, []string{"button", "Saves the draft", "Save"}},
+		{"aria, line, off", off, aria, BrowseCaret, []string{"button", "Save"}},
+		{"aria, word", nil, aria, BrowseDetail, []string{"button", "Saves the draft"}},
+		{"aria, word, off", off, aria, BrowseDetail, []string{"button"}},
+		{"aria, quick nav, descriptions off", noDesc, aria, BrowseQuickNav, []string{"Save", "button", "Saves the draft"}},
+		{"aria, quick nav, both off", neither, aria, BrowseQuickNav, []string{"Save", "button"}},
+		{"aria, quick nav, off", off, aria, BrowseQuickNav, []string{"Save", "button", "Saves the draft"}},
+		{"describedby, line", nil, describedBy, BrowseCaret, []string{"button", "Save"}},
+		{"describedby, quick nav", nil, describedBy, BrowseQuickNav, []string{"Save", "button", "Saves the draft"}},
+		{"describedby, quick nav, descriptions off", noDesc, describedBy, BrowseQuickNav, []string{"Save", "button"}},
+	} {
+		if got := NVDABrowseEnter(nil, c.s, c.f, c.reason); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.label, got, c.want)
+		}
+	}
+	// A layout element's aria-description, as the cursor enters it.
+	span := BrowseField{Role: "generic", Description: "Note", AXState: AXState{DescriptionFromAria: true}}
+	if got, want := NVDABrowseEnter(nil, nil, span, BrowseCaret), []string{"Note"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("layout, on = %q, want %q", got, want)
+	}
+	if got := NVDABrowseEnter(nil, off, span, BrowseCaret); got != nil {
+		t.Errorf("layout, off = %q, want nothing", got)
+	}
+	// Focus mode: with descriptions off, the aria-description still.
+	fe := &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 1, Description: ptr("Saves the draft"), AXState: AXState{DescriptionFromAria: true}}
+	if got, want := AnnounceNVDA(nil, noDesc, fe, nil), []string{"Save", "button", "Saves the draft"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus, descriptions off = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, neither, fe, nil), []string{"Save", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus, both off = %q, want %q", got, want)
+	}
+	if got, want := NVDAMouseObject(nil, nil, fe), []string{"button", "Saves the draft"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("mouse = %q, want %q", got, want)
+	}
+	if got, want := NVDAMouseObject(nil, off, fe), []string{"button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("mouse, off = %q, want %q", got, want)
+	}
+	other := *fe
+	other.DescriptionFromAria = false
+	if got, want := AnnounceNVDA(nil, noDesc, &other, nil), []string{"Save", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus, describedby, descriptions off = %q, want %q", got, want)
+	}
+	// A group focus enters: its aria-description with descriptions off.
+	inGroup := &FocusedElement{Role: ptr("button"), Name: ptr("Go"), NodeID: 2,
+		Context: []ContextItem{{Role: "group", Name: "Shipping", Description: "Pick one", DescriptionFromAria: true}}}
+	if got, want := AnnounceNVDA(nil, noDesc, inGroup, nil), []string{"Shipping", "grouping", "Pick one", "Go", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("context, descriptions off = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, neither, inGroup, nil), []string{"Shipping", "grouping", "Go", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("context, both off = %q, want %q", got, want)
+	}
+	voiceOverUnchanged(t, "aria-description", fe, nil, neither)
 }

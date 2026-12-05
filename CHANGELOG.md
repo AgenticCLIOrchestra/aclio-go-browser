@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.137.0] - 2026-12-05
+
+### Added
+- `NVDASettings.ReportLinkType` (NVDA's `reportLinkType`, on): off, a link into the page doesn't say "same page", in browse mode and the Elements List
+- `NVDASettings.ReportMultiSelect` (NVDA's `reportMultiSelect`, off): on, an element Chromium gives the multiselectable state (`aria-multiselectable`, `<select multiple>`) says "multi-select" on focus and in browse mode, never an item, row, cell or check box
+- `NVDASettings.ReportDetails` (NVDA's `reportDetails`, on): off, an object NVDA speaks (on focus, NVDA+Tab, the mouse entering it) doesn't say "has details" / "has comment" / "has foot note"; browse mode's text speech still does, as NVDA's doesn't check it
+- `NVDASettings.ReportAriaDescription` (NVDA's `reportAriaDescription`, on): an `aria-description` (Chromium's description-from, told from the element's attribute) is read as an annotation, in browse mode by line, character, word and in say all, a layout element's too, and on focus, quick navigation, a focus ancestor and mouse enter with `ReportObjectDescriptions` off
+- `NVDASettings.AlertForSpellingErrors` (NVDA's `alertForSpellingErrors`, on): a space or punctuation typed in an editable field after a word whose last character is under a CSS spelling-error highlight plays "(sound: text error)", not with `ReportSpellingErrors` off nor in the off and on-demand speech modes
+- `NVDASettings.BeepForLowercaseWithCapsLock` (NVDA's `beepForLowercaseWithCapslock`, on): a lowercase letter typed with Caps Lock on beeps, "(sound: lowercase with caps lock beep)". Caps Lock is modelled: a `CapsLock` press on its own toggles it ("caps lock on" / "caps lock off", not in sleep mode), and while it is on a pressed letter key types the other case
+- `NVDASettings.SpeechInterruptForCharacters` and `SpeechInterruptForEnter` (NVDA's, both on): off, a typed character (and Caps Lock, Num Lock, Scroll Lock) or Enter doesn't cut NVDA's speech off; command keys still do, and every key in input help
+- `NVDASettings.SymbolLevel`, `SpeakTypedCharacters`, `SpeakTypedWords` and `SpeakCommandKeys` (NVDA's `symbolLevel`, `speakTypedCharacters`, `speakTypedWords`, `speakCommandKeys`): a preset can start with them changed; NVDA+P, NVDA+2, NVDA+3 and NVDA+4 cycle them from there, and `session.NVDASettings` reads them as they are now
+- `preset.NVDASymbolLevel`, `preset.NVDATypingEcho`, `preset.NVDASymbolLevelOf`, `preset.NVDATypedCharactersOf`, `preset.NVDATypedWordsOf`; `AXState.DescriptionFromAria` and `ContextItem.DescriptionFromAria` (not in the JSON)
+- The agent's prompt lists these settings when a preset changes them
+- `TestNVDADefaultsConfigSpec`, `TestValidateNVDASymbolLevelAndEcho`, `TestNVDAReportLinkType`, `TestNVDAReportMultiSelect`, `TestNVDAReportDetails`, `TestNVDAReportAriaDescription`, `TestCancelsSpeechSettings`, `TestCapsLockTyping`, `TestNVDAKeyboardAndAnnotationSettingsInPrompt`, `TestE2EReportLinkType`, `TestE2EReportMultiSelect`, `TestE2EReportDetails`, `TestE2EReportAriaDescription`, `TestE2ESpeechInterruptSettings`, `TestE2ETypingEchoAndSymbolLevelSettings`, `TestE2ECapsLockBeep`, `TestE2EAlertForSpellingErrors`
+
+### Changed
+- `preset.NVDAElementsListLabel` takes NVDA's settings, after the locale
+- `BrowseField.DescriptionFromAria` is now `AXState.DescriptionFromAria`, which `BrowseField` embeds, so browse mode and focus speech share one flag: `f.DescriptionFromAria` reads as before, a composite literal sets it with `AXState: preset.AXState{DescriptionFromAria: true}`
+- `preset.NVDABrowseDescription` reads an `aria-description` as an annotation only with `ReportAriaDescription`; with it off, the description follows `ReportObjectDescriptions` like any other
+
 ## [0.136.0] - 2026-12-05
 
 ### Added
@@ -1485,6 +1505,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.137.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.136.0...v0.137.0
 [0.136.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.135.0...v0.136.0
 [0.135.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.134.1...v0.135.0
 [0.134.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.134.0...v0.134.1

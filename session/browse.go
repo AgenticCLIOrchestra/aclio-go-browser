@@ -86,16 +86,12 @@ type nvdaState struct {
 	// lastSpeech is the text of NVDA's last utterance (its _lastSpeech),
 	// which NVDA+X repeats and NVDA+Control+X copies.
 	lastSpeech []string
-	// NVDA's typing echo (see editing.go): typedChars and typedWords are
-	// TypingEcho values (NVDA+2, NVDA+3), speakCommandKeys NVDA+4's
-	// setting, and typedWord the word being typed.
-	typedChars, typedWords int
-	speakCommandKeys       bool
-	typedWord              []rune
-	// symbolLevel is the symbol level NVDA+P set (symbollevel.go), once
-	// symbolLevelSet; "some" before.
-	symbolLevel    symbolLevel
-	symbolLevelSet bool
+	// typedWord is the word being typed (see editing.go); NVDA's typing
+	// echo settings (NVDA+2, NVDA+3, NVDA+4) and symbol level (NVDA+P) are
+	// in settings. capsLock is set while Caps Lock is on (a CapsLock press
+	// toggles it).
+	typedWord []rune
+	capsLock  bool
 	// locale is the language NVDA speaks in, nil for its own English
 	// (SetNVDALocale).
 	locale *nvdalocale.Locale
@@ -105,7 +101,8 @@ type nvdaState struct {
 	textLocales map[string]*nvdalocale.Locale
 	lastLang    string
 	// settings are NVDA's verbosity settings (SetNVDASettings), NVDA's
-	// defaults until set; NVDA+5, NVDA+6, NVDA+7 and NVDA+U change them.
+	// defaults until set; NVDA+2, NVDA+3, NVDA+4, NVDA+5, NVDA+6, NVDA+7,
+	// NVDA+P and NVDA+U change them.
 	settings preset.NVDASettings
 	// progress is what NVDA last reported of each progress bar (by
 	// backendDOMNodeId), by beep and by speech (behaviors.ProgressBar's
@@ -235,7 +232,7 @@ const (
 
 func nvdaOf(b *Browser) *nvdaState {
 	if b.nvda == nil {
-		b.nvda = &nvdaState{typedChars: echoEditControls, settings: preset.NVDADefaults()} // NVDA's defaults (words off)
+		b.nvda = &nvdaState{settings: preset.NVDADefaults()}
 	}
 	return b.nvda
 }
@@ -459,12 +456,16 @@ func appendUtterances(a *announcer, n int, items ...preset.Announcement) []prese
 	return a.said
 }
 
-// symbolLevelOf is NVDA's symbol level: what NVDA+P set, else "some".
+// symbolLevelOf is NVDA's symbol level: its settings' (NVDA+P cycles it),
+// "some" by default.
 func symbolLevelOf(st *nvdaState) symbolLevel {
-	if st == nil || !st.symbolLevelSet {
-		return symbolSome
+	level := preset.NVDASymbolLevelOf(nvdaSettingsOf(st))
+	for _, l := range symbolLevels {
+		if l.name == string(level) {
+			return l.level
+		}
 	}
-	return st.symbolLevel
+	return symbolSome
 }
 
 // sayNVDA adds what NVDA alone says, as one utterance.
@@ -1296,27 +1297,27 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		case "p", "P":
 			// The next level up from the one set, after "all" "none"
 			// (cycleSpeechSymbolLevel).
-			level, name := symbolNone, "none"
+			name := "none"
 			for _, l := range symbolLevels {
 				if l.level > symbolLevelOf(st) {
-					level, name = l.level, l.name
+					name = l.name
 					break
 				}
 			}
-			st.symbolLevel, st.symbolLevelSet = level, true
+			st.settings.SymbolLevel = preset.NVDASymbolLevel(name)
 			sayNVDA(a, nvdalocale.TF(localeOf(a), "", "Symbol level %s", nvdalocale.T(localeOf(a), "symbolLevel", name)))
 			return handled("NVDA changed which symbols it speaks.")
 		case "2":
-			st.typedChars = (st.typedChars + 1) % len(echoLabels)
-			sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Speak typed characters {mode}", map[string]string{"mode": tr(a, echoLabels[st.typedChars])}))
+			st.settings.SpeakTypedCharacters = nextEcho(preset.NVDATypedCharactersOf(st.settings))
+			sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Speak typed characters {mode}", map[string]string{"mode": tr(a, echoLabel(st.settings.SpeakTypedCharacters))}))
 			return handled("NVDA changed whether it speaks typed characters.")
 		case "3":
-			st.typedWords = (st.typedWords + 1) % len(echoLabels)
-			sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Speak typed words {mode}", map[string]string{"mode": tr(a, echoLabels[st.typedWords])}))
+			st.settings.SpeakTypedWords = nextEcho(preset.NVDATypedWordsOf(st.settings))
+			sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Speak typed words {mode}", map[string]string{"mode": tr(a, echoLabel(st.settings.SpeakTypedWords))}))
 			return handled("NVDA changed whether it speaks typed words.")
 		case "4":
-			st.speakCommandKeys = !st.speakCommandKeys
-			if st.speakCommandKeys {
+			st.settings.SpeakCommandKeys = !st.settings.SpeakCommandKeys
+			if st.settings.SpeakCommandKeys {
 				sayNVDA(a, tr(a, "speak command keys on"))
 			} else {
 				sayNVDA(a, tr(a, "speak command keys off"))

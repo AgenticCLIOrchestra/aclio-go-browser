@@ -343,3 +343,39 @@ func TestRenderExamples(t *testing.T) {
 		t.Errorf("RenderExamples =\n%s\nwant\n%s", got, want)
 	}
 }
+
+// The prompt lists the link type, multi-select, details, aria-description,
+// typing alerts, speech interrupt, symbol level and typing echo settings a
+// preset changes from NVDA's defaults.
+func TestNVDAKeyboardAndAnnotationSettingsInPrompt(t *testing.T) {
+	p := preset.Blind()
+	p.Name = "tuned"
+	s := preset.NVDADefaults()
+	s.ReportLinkType, s.ReportDetails, s.ReportAriaDescription = false, false, false
+	s.AlertForSpellingErrors, s.BeepForLowercaseWithCapsLock = false, false
+	s.SpeechInterruptForCharacters, s.SpeechInterruptForEnter = false, false
+	s.ReportMultiSelect, s.SpeakCommandKeys = true, true
+	s.SymbolLevel, s.SpeakTypedCharacters, s.SpeakTypedWords = preset.NVDASymbolAll, preset.NVDAEchoOff, preset.NVDAEchoAlways
+	p.NVDASettings = &s
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"same page" for a link into the page`, `"has details"`, "aria-descriptions while reading",
+		`an error sound ("(sound: text error)")`, "a beep for a lowercase letter typed with Caps Lock on",
+		`NVDA announces "multi-select" for a list box`, "command keys' names as they are pressed",
+		"A typed character doesn't cut NVDA's speech off", "Enter doesn't cut NVDA's speech off",
+		`NVDA's symbol level is "all"`, `NVDA's typed character echo is "off"`, `NVDA's typed word echo is "always"`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("prompt doesn't say %q", want)
+		}
+	}
+	d := preset.NVDADefaults()
+	d.SymbolLevel, d.SpeakTypedCharacters, d.SpeakTypedWords = "", "", "" // the defaults, written as ""
+	p.NVDASettings = &d
+	if got, err := RenderInitial(initial(t, p)); err != nil || strings.Contains(got, "NVDA's settings here differ") {
+		t.Errorf(`"" settings said to differ (err %v)`, err)
+	}
+}

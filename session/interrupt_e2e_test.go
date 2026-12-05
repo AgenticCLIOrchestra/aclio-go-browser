@@ -94,8 +94,39 @@ func TestCancelsSpeech(t *testing.T) {
 		"Tab": true, "a": true, "Enter": true, "NVDA+t": true, "Control+c": true, "Shift+Tab": true,
 		"Shift": false, "Control": false, "NVDA": false, "AudioVolumeUp": false,
 	} {
-		if got := cancelsSpeech(parseKey(k)); got != want {
+		if got := cancelsSpeech(preset.NVDADefaults(), parseKey(k), false); got != want {
 			t.Errorf("cancelsSpeech(%q) = %v, want %v", k, got, want)
 		}
+	}
+}
+
+// With speechInterruptForCharacters off, a character key (Shift at most)
+// and a toggle key don't cancel NVDA's speech, a command key still does;
+// with speechInterruptForEnter off, Enter doesn't. In input help every key
+// does.
+func TestCancelsSpeechSettings(t *testing.T) {
+	noChars := preset.NVDADefaults()
+	noChars.SpeechInterruptForCharacters = false
+	noEnter := preset.NVDADefaults()
+	noEnter.SpeechInterruptForEnter = false
+	for _, c := range []struct {
+		s    preset.NVDASettings
+		key  string
+		want bool
+	}{
+		{noChars, "a", false}, {noChars, "Shift+a", false}, {noChars, "Space", false}, {noChars, ",", false},
+		{noChars, "CapsLock", false}, {noChars, "NumLock", false}, {noChars, "Shift+CapsLock", false}, {noChars, "Control+NumLock", false},
+		{noChars, "Alt+ScrollLock", false}, {preset.NVDADefaults(), "Shift+CapsLock", true},
+		{noChars, "Tab", true}, {noChars, "Enter", true}, {noChars, "Control+c", true}, {noChars, "NVDA+t", true}, {noChars, "ArrowDown", true},
+		{noEnter, "Enter", false}, {noEnter, "Shift+Enter", false}, {noEnter, "NumpadEnter", false},
+		{noEnter, "a", true}, {noEnter, "Tab", true},
+	} {
+		if got := cancelsSpeech(c.s, parseKey(c.key), false); got != c.want {
+			t.Errorf("cancelsSpeech(characters %v, Enter %v, %q) = %v, want %v",
+				c.s.SpeechInterruptForCharacters, c.s.SpeechInterruptForEnter, c.key, got, c.want)
+		}
+	}
+	if !cancelsSpeech(noChars, parseKey("a"), true) {
+		t.Error("a key in input help doesn't cancel speech")
 	}
 }

@@ -29,21 +29,21 @@ func TestEditKindOf(t *testing.T) {
 // typed words are on); the character itself as typed characters say.
 func TestTypedCharacter(t *testing.T) {
 	type run struct {
-		chars, words int
+		chars, words preset.NVDATypingEcho
 		editable     bool
 		typed        string
 		want         []string
 	}
 	for _, c := range []run{
-		{echoEditControls, echoOff, true, "hi you", []string{"h", "i", "space", "y", "o", "u"}},
-		{echoEditControls, echoEditControls, true, "hi you\r", []string{"h", "i", "hi", "space", "y", "o", "u", "you"}},
-		{echoOff, echoAlways, false, "ab\bc,", []string{"ac"}},
-		{echoEditControls, echoEditControls, false, "ab ", []string{}},
-		{echoAlways, echoOff, false, "a\x01", []string{"a"}}, // a control character isn't spoken
+		{preset.NVDAEchoEditControls, preset.NVDAEchoOff, true, "hi you", []string{"h", "i", "space", "y", "o", "u"}},
+		{preset.NVDAEchoEditControls, preset.NVDAEchoEditControls, true, "hi you\r", []string{"h", "i", "hi", "space", "y", "o", "u", "you"}},
+		{preset.NVDAEchoOff, preset.NVDAEchoAlways, false, "ab\bc,", []string{"ac"}},
+		{preset.NVDAEchoEditControls, preset.NVDAEchoEditControls, false, "ab ", []string{}},
+		{preset.NVDAEchoAlways, preset.NVDAEchoOff, false, "a\x01", []string{"a"}}, // a control character isn't spoken
 	} {
 		b := &Browser{}
 		a := &announcer{nvda: nvdaOf(b)}
-		a.nvda.typedChars, a.nvda.typedWords = c.chars, c.words
+		a.nvda.settings.SpeakTypedCharacters, a.nvda.settings.SpeakTypedWords = c.chars, c.words
 		if c.editable {
 			a.last = &preset.FocusedElement{Role: ptrStr("textbox")}
 		}
@@ -116,5 +116,42 @@ func TestCaretUnits(t *testing.T) {
 	}
 	if got := spellItems(nil, &set, "Hi", true); !reflect.DeepEqual(got, []string{"(sound: capital beep)", "cap", "Hotel", "India"}) {
 		t.Errorf("Hi spelled with descriptions = %q", got)
+	}
+}
+
+// With Caps Lock on, a letter key types the other case and a lowercase
+// letter typed beeps (beepForLowercaseWithCapslock); a space or punctuation
+// ends a word NVDA checks for a spelling error, a letter or apostrophe
+// doesn't.
+func TestCapsLockTyping(t *testing.T) {
+	b := &Browser{}
+	a := &announcer{nvda: nvdaOf(b)}
+	b.announcer = a
+	if got := capsLockKey(b, "a"); got != "a" {
+		t.Errorf("Caps Lock off: a is %q", got)
+	}
+	a.nvda.capsLock = true
+	for key, want := range map[string]string{"a": "A", "Shift+a": "a", "B": "b", "1": "1", "Control+a": "Control+a", "ArrowLeft": "ArrowLeft"} {
+		if got := capsLockKey(b, key); got != want {
+			t.Errorf("Caps Lock on: capsLockKey(%q) = %q, want %q", key, got, want)
+		}
+	}
+	a.last = &preset.FocusedElement{Role: ptrStr("textbox")}
+	for _, r := range "aB" {
+		typedCharacter(a, r)
+	}
+	if got, want := preset.NVDASaid(a.said), []string{"a", lowercaseCapsBeep, "B"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("typed aB with Caps Lock: %q, want %q", got, want)
+	}
+	a.said = nil
+	a.nvda.settings.BeepForLowercaseWithCapsLock = false
+	typedCharacter(a, 'a')
+	if got, want := preset.NVDASaid(a.said), []string{"a"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("typed a, beep off: %q, want %q", got, want)
+	}
+	for r, want := range map[rune]bool{' ': true, ',': true, '.': true, '1': true, '\r': true, 'a': false, '\'': false, 0x7f: false, 'é': false} {
+		if got := endsWord(r); got != want {
+			t.Errorf("endsWord(%q) = %v, want %v", r, got, want)
+		}
 	}
 }

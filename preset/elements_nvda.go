@@ -9,7 +9,8 @@ import (
 // NVDAElementsListLabel is how NVDA's Elements List (NVDA+F7) labels f, an
 // element of kind ("link", "heading", "formField", "button" or "landmark"),
 // whose text in the virtual buffer is content, in locale loc
-// (TextInfoQuickNavItem._getLabelForProperties), its parts joined by "; ":
+// (TextInfoQuickNavItem._getLabelForProperties) under settings s (nil for
+// NVDA's defaults), its parts joined by "; ":
 //   - heading: its text;
 //   - landmark: its name and landmark word ("Primary; navigation");
 //   - link and button: its text, else its name, else "Unlabeled", and its
@@ -17,7 +18,7 @@ import (
 //   - formField: a button's text (else name, else "Unlabeled"), role and
 //     states ("Go; button"); any other field's name (else "Unlabeled"),
 //     role, states and text ("Query; edit; cats").
-func NVDAElementsListLabel(loc *nvdalocale.Locale, kind string, f BrowseField, content string) string {
+func NVDAElementsListLabel(loc *nvdalocale.Locale, s *NVDASettings, kind string, f BrowseField, content string) string {
 	content = strings.TrimSpace(content)
 	if kind == "heading" {
 		return content
@@ -36,7 +37,7 @@ func NVDAElementsListLabel(loc *nvdalocale.Locale, kind string, f BrowseField, c
 		parts = []string{f.Name, word}
 	default:
 		unlabeled := nvdalocale.T(loc, "", "Unlabeled")
-		states := strings.Join(stateWordsNVDA(loc, e, r, false), " ")
+		states := strings.Join(stateWordsNVDA(loc, settingsOrDefaults(s), e, r, false), " ")
 		first := func(s ...string) string {
 			for _, x := range s {
 				if x != "" {
