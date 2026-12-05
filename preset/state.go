@@ -177,6 +177,11 @@ type FocusedElement struct {
 	// giving its row and column (NVDA's presentational numbers), its
 	// headers' text their accessible names; nil for anything else.
 	TableCell *BrowseTableCell `json:"-"`
+	// TableRows and TableColumns are the element's row and column counts
+	// when it is a table (a table, grid or treegrid), as Chromium gives
+	// VoiceOver (aria-rowcount / aria-colcount when positive, else its
+	// grid's): VoiceOver says them as focus lands on it. 0 otherwise.
+	TableRows, TableColumns int `json:"-"`
 	// LastTableCell is the table cell NVDA last spoke (speech's
 	// _speechState, kept across all its speech, browse mode's too), when
 	// TrackTableCell is set (by the session, see NVDATableCellAfter);
@@ -289,6 +294,10 @@ type ContextItem struct {
 	// DescriptionFromAria is as AXState's: the description is its
 	// aria-description. Not part of the JSON.
 	DescriptionFromAria bool `json:"-"`
+	// TableRows and TableColumns are its row and column counts when it is a
+	// table (as FocusedElement's): VoiceOver says them as focus enters it.
+	// Not part of the JSON.
+	TableRows, TableColumns int `json:"-"`
 }
 
 // ActiveDescendant is the item a focused composite widget designates via

@@ -1,0 +1,109 @@
+package preset
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// VoiceOver's tables on Chrome. Chromium's Mac mapping gives a table and a
+// grid the AXTable role ("table"), a cell and a grid cell AXCell, and gives
+// VoiceOver each cell's row and column index ranges (AXRowIndexRange /
+// AXColumnIndexRange), its header cells (AXColumnHeaderUIElements /
+// AXRowHeaderUIElements) and the table's row and column counts
+// (ax_platform_node_cocoa.mm). VoiceOver Utility's Web > Navigation has
+// "Speak column and row numbers" on by default. So, in VoiceOver's feed:
+//   - Focus entering a table (or landing on one): its name, "table", and its
+//     size ("3 rows, 2 columns").
+//   - Focus (or the active descendant) landing on a cell or grid cell: its
+//     content, then its column's header text when the column changed and
+//     its row's when the row changed (since the cell before, in the same
+//     table), then its coordinates ("row 2 of 3, column 2 of 2").
+//
+// No primary source gives Chrome's exact strings: the phrasing here is
+// medium confidence, from bug reports ("Row 2 of 7", WebKit bug 235740;
+// "Column 2, row 1", Mozilla bug 1628236), and is kept in
+// tableSizeVoiceOver and cellCoordsVoiceOver so it is easy to correct.
+
+// voiceOverSpeaksTableNumbers is VoiceOver Utility's "Speak column and row
+// numbers" (Web > Navigation), on by default, as the simulated VoiceOver
+// has VoiceOver's defaults.
+const voiceOverSpeaksTableNumbers = true
+
+// tableRolesVoiceOver are the roles VoiceOver says a table's size for.
+var tableRolesVoiceOver = []string{"table", "grid", "treegrid"}
+
+// cellRolesVoiceOver are the roles VoiceOver gives a table cell's headers
+// and coordinates for.
+var cellRolesVoiceOver = []string{"cell", "gridcell"}
+
+// tableSizeVoiceOver is a table's size as VoiceOver says it: "3 rows, 2
+// columns", "1 row, 1 column"; "" when either count is unknown.
+func tableSizeVoiceOver(role string, rows, columns int) string {
+	if !slices.Contains(tableRolesVoiceOver, role) || rows < 1 || columns < 1 {
+		return ""
+	}
+	return plural(rows, "row", "rows") + ", " + plural(columns, "column", "columns")
+}
+
+// cellCoordsVoiceOver is cell c's place as VoiceOver says it with "Speak
+// column and row numbers" on: "row 2 of 3, column 2 of 2", "of …" left out
+// for a count that isn't known.
+func cellCoordsVoiceOver(c BrowseTableCell) string {
+	if c.Row < 1 || c.Column < 1 {
+		return ""
+	}
+	of := func(n int) string {
+		if n < 1 {
+			return ""
+		}
+		return " of " + strconv.Itoa(n)
+	}
+	return "row " + strconv.Itoa(c.Row) + of(c.TableRows) + ", column " + strconv.Itoa(c.Column) + of(c.TableColumns)
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return strconv.Itoa(n) + " " + many
+}
+
+// cellSpeechVoiceOver is what VoiceOver says of where e, a cell or grid
+// cell, is, after its content: its column's header text when the column
+// changed since before (the cell spoken before, nil for none) or before was
+// in another table, its row's header text likewise, and its coordinates.
+// Anything else says nothing.
+func cellSpeechVoiceOver(e element, before *BrowseTableCell) []string {
+	c := e.cell
+	if c == nil || e.ignored || !slices.Contains(cellRolesVoiceOver, e.role) {
+		return nil
+	}
+	same := before != nil && c.Table != 0 && before.Table == c.Table
+	var out []string
+	if !same || c.Column != before.Column || c.ColumnSpan != before.ColumnSpan {
+		out = appendNonEmpty(out, strings.Split(c.ColumnHeaders, "\n")...)
+	}
+	if !same || c.Row != before.Row || c.RowSpan != before.RowSpan {
+		out = appendNonEmpty(out, strings.Split(c.RowHeaders, "\n")...)
+	}
+	if voiceOverSpeaksTableNumbers {
+		out = appendNonEmpty(out, cellCoordsVoiceOver(*c))
+	}
+	return out
+}
+
+// spokenCellVoiceOver is the table cell VoiceOver last spoke for fe: its
+// active descendant's when it has one, else its own; nil for none.
+func spokenCellVoiceOver(fe *FocusedElement) *BrowseTableCell {
+	if fe == nil {
+		return nil
+	}
+	if ad := fe.ActiveDescendant; ad != nil {
+		if ad.Missing || ad.Ignored {
+			return nil
+		}
+		return ad.TableCell
+	}
+	return fe.TableCell
+}

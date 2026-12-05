@@ -46,13 +46,15 @@ type wording struct {
 
 // roleWords are the spoken roles both English variants share. A role that
 // isn't here, or maps to "", isn't spoken (generic, paragraph, listitem, …).
+// A grid is "table": Chromium's Mac mapping gives it AXTable, as a table. A
+// cell's place is spoken instead of a role (see table_voiceover.go).
 var roleWords = map[string]string{
 	"alert": "alert", "alertdialog": "alert dialog", "application": "application",
 	"article": "article", "banner": "banner", "button": "button",
 	"cell": "", "columnheader": "column header", "combobox": "combo box",
 	"complementary": "complementary", "contentinfo": "content information",
 	"definition": "definition", "dialog": "dialog", "document": "document",
-	"feed": "feed", "figure": "figure", "form": "form", "grid": "grid",
+	"feed": "feed", "figure": "figure", "form": "form", "grid": "table",
 	"gridcell": "", "group": "group", "heading": "heading", "image": "image",
 	"img": "image", "link": "link", "list": "list", "listbox": "list box",
 	"listitem": "", "log": "log", "main": "main", "marquee": "marquee",
@@ -102,11 +104,13 @@ var setRoles = map[string]bool{
 // Like a real screen reader, it only speaks about what happened:
 //   - Focus moved to another element (or nothing was focused before): the
 //     context focus has entered (landmarks, groups, … not shared with prev's
-//     context), then the element (name, value, states, role, position,
+//     context; a table with its size), then the element (name, value,
+//     states, role, a table cell's headers and coordinates, position,
 //     description), then its active descendant if it has one.
 //   - Focus stayed on the same element: only what changed (its name, value
 //     or states, e.g. "checked" after Space on a checkbox), and its active
-//     descendant if that moved (in full) or changed (only the change).
+//     descendant if that moved (in full, a cell's headers only for the row
+//     or column it moved to) or changed (only the change).
 //   - Nothing changed, nothing is focused, or the element is ignored:
 //     nothing (an empty slice).
 //
@@ -189,12 +193,13 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 		}
 		for _, c := range enteredContext(cur.Context, prevCtx) {
 			if word := w.roles[c.Role]; word != "" {
-				out = appendNonEmpty(out, c.Name, word)
+				out = appendNonEmpty(out, c.Name, word, tableSizeVoiceOver(c.Role, c.TableRows, c.TableColumns))
 			}
 		}
-		out = append(out, announceElement(elementOf(cur), w)...)
+		before := spokenCellVoiceOver(prev)
+		out = append(out, announceElement(elementOf(cur), w, before)...)
 		if ad := cur.ActiveDescendant; ad != nil {
-			out = append(out, announceElement(descendantOf(ad), w)...)
+			out = append(out, announceElement(descendantOf(ad), w, before)...)
 		}
 		return out
 	}
@@ -207,7 +212,7 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
 	case ad == nil:
 	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID:
-		out = append(out, announceElement(descendantOf(ad), w)...)
+		out = append(out, announceElement(descendantOf(ad), w, spokenCellVoiceOver(prev))...)
 	default:
 		a, b := descendantOf(ad), descendantOf(pad)
 		if a.name != b.name {
@@ -240,6 +245,8 @@ type element struct {
 	nameFromContents bool
 	// cell is where it is in its table, when it is a table cell.
 	cell *BrowseTableCell
+	// tableRows and tableColumns are its size, when it is a table.
+	tableRows, tableColumns int
 }
 
 // nameFromContents reports whether the name sources give a name that comes
@@ -260,6 +267,7 @@ func elementOf(fe *FocusedElement) element {
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
 		nameFromContents: nameFromContents(fe.NameSources), cell: fe.TableCell,
+		tableRows: fe.TableRows, tableColumns: fe.TableColumns,
 	}
 }
 
@@ -288,9 +296,11 @@ func spokenValue(value, valueText *string, aria map[string]string) string {
 	return deref(value)
 }
 
-// announceElement is e announced in full: name, value, states, role,
-// position, description. An ignored element says nothing.
-func announceElement(e element, w wording) []string {
+// announceElement is e announced in full: name, value, states, role, a
+// table's size, a table cell's headers and coordinates (after before, the
+// cell spoken before it, nil for none: see cellSpeechVoiceOver), position,
+// description. An ignored element says nothing.
+func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if e.ignored {
 		return nil
 	}
@@ -299,7 +309,8 @@ func announceElement(e element, w wording) []string {
 		out = appendNonEmpty(out, e.value)
 	}
 	out = append(out, stateWords(e, w)...)
-	out = appendNonEmpty(out, roleWord(e, w))
+	out = appendNonEmpty(out, roleWord(e, w), tableSizeVoiceOver(e.role, e.tableRows, e.tableColumns))
+	out = append(out, cellSpeechVoiceOver(e, before)...)
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}

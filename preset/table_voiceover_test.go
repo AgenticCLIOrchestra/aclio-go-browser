@@ -1,0 +1,78 @@
+package preset
+
+import (
+	"reflect"
+	"testing"
+)
+
+// voCell is a focused grid cell named name at row, column of a 3 by 2 grid
+// named "People" (table 100), headed by its column's and row's headers.
+func voCell(id, row, column int, name, colHeader, rowHeader string) *FocusedElement {
+	return &FocusedElement{Role: ptr("gridcell"), Name: ptr(name), NodeID: id,
+		Context: []ContextItem{{Role: "grid", Name: "People", TableRows: 3, TableColumns: 2}, {Role: "row"}},
+		TableCell: &BrowseTableCell{Table: 100, Row: row, Column: column, GridRow: row, GridColumn: column,
+			RowSpan: 1, ColumnSpan: 1, ColumnHeaders: colHeader, RowHeaders: rowHeader, TableRows: 3, TableColumns: 2}}
+}
+
+// VoiceOver says a table's name, "table" and size as focus enters it, then
+// a cell's content, its column header when the column changed, its row
+// header when the row changed, and its coordinates.
+func TestAnnounceVoiceOverTableCell(t *testing.T) {
+	ann := voCell(1, 2, 1, "Ann", "Name", "")
+	age := voCell(2, 2, 2, "30", "Age", "Ann")
+	bob := voCell(3, 3, 2, "41", "Age", "Bob")
+	for _, c := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		want      []string
+	}{
+		{"into the grid", age, nil, []string{"People", "table", "3 rows, 2 columns", "30", "Age", "Ann", "row 2 of 3, column 2 of 2"}},
+		{"next column", age, ann, []string{"30", "Age", "row 2 of 3, column 2 of 2"}},
+		{"next row", bob, age, []string{"41", "Bob", "row 3 of 3, column 2 of 2"}},
+		{"back", ann, bob, []string{"Ann", "Name", "row 2 of 3, column 1 of 2"}},
+	} {
+		if got := Announce(c.cur, c.prev, ""); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+
+	// Another table's cell says both headers again.
+	other := voCell(4, 2, 2, "x", "Age", "Ann")
+	other.TableCell.Table = 200
+	if got, want := Announce(other, age, ""), []string{"x", "Age", "Ann", "row 2 of 3, column 2 of 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("another table: %q, want %q", got, want)
+	}
+
+	// A single row and column, and a table with no size known.
+	if got, want := tableSizeVoiceOver("table", 1, 1), "1 row, 1 column"; got != want {
+		t.Errorf("size: %q, want %q", got, want)
+	}
+	if got := tableSizeVoiceOver("table", 0, 2); got != "" {
+		t.Errorf("unknown size: %q", got)
+	}
+
+	// A column header has its role and no coordinates.
+	head := &FocusedElement{Role: ptr("columnheader"), Name: ptr("Age"), NodeID: 7,
+		TableCell: &BrowseTableCell{Table: 100, Row: 1, Column: 2, RowSpan: 1, ColumnSpan: 1, TableRows: 3, TableColumns: 2}}
+	if got, want := Announce(head, nil, ""), []string{"Age", "column header"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("column header: %q, want %q", got, want)
+	}
+}
+
+// A focused grid says its size; its active descendant cell its headers and
+// coordinates, as it moves only what changed.
+func TestAnnounceVoiceOverActiveDescendantCell(t *testing.T) {
+	grid := func(id int, name, header string, column int) *FocusedElement {
+		return &FocusedElement{Role: ptr("grid"), Name: ptr("Scores"), NodeID: 10, TableRows: 1, TableColumns: 2,
+			ActiveDescendant: &ActiveDescendant{Role: ptr("gridcell"), Name: ptr(name), NodeID: id,
+				TableCell: &BrowseTableCell{Table: 10, Row: 1, Column: column, RowSpan: 1, ColumnSpan: 1,
+					ColumnHeaders: header, TableRows: 1, TableColumns: 2}}}
+	}
+	first, second := grid(11, "1", "A", 1), grid(12, "2", "B", 2)
+	if got, want := Announce(first, nil, ""), []string{"Scores", "table", "1 row, 2 columns", "1", "A", "row 1 of 1, column 1 of 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus: %q, want %q", got, want)
+	}
+	if got, want := Announce(second, first, ""), []string{"2", "B", "row 1 of 1, column 2 of 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("moved: %q, want %q", got, want)
+	}
+}
