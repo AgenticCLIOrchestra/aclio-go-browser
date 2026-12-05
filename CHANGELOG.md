@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.127.0] - 2026-12-05
+
+### Added
+- Moving by character in browse mode and with the review cursor spells in the text's language (`getSpellingSpeech`'s locale): its symbols and delayed character descriptions, dialects as NVDA has them (`AutoDialectSwitching`), the switch to it reported ("German (not supported)") as reading reports it
+- `TestE2ESpellingLanguage`
+
 ## [0.126.3] - 2026-12-05
 
 ### Added
@@ -1383,6 +1389,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.127.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.126.3...v0.127.0
 [0.126.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.126.2...v0.126.3
 [0.126.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.126.1...v0.126.2
 [0.126.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.126.0...v0.126.1
