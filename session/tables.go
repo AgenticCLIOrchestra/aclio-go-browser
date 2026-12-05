@@ -239,13 +239,13 @@ func tableCellPlaces(b *vbuf, t int, cells []tableCellOf, rows, columns int, hea
 // the grid.
 func focusedCell(s playwright.CDPSession, table, cell int) *preset.BrowseTableCell {
 	key := gridKey{s, table}
-	grid, changed := gridCache.get(key), tableChanged(s, table)
+	grid, changed := cachedPlaces(gridCache, key), tableChanged(s, table)
 	if grid == nil || changed {
 		if grid = tableGridPlaces(s, table); grid == nil {
-			gridCache.drop(key)
+			dropPlaces(gridCache, key)
 			return nil
 		}
-		gridCache.put(key, grid)
+		cachePlaces(gridCache, key, grid)
 	}
 	if c := grid[cell]; c != nil {
 		cp := *c
@@ -270,13 +270,16 @@ type placesCache struct {
 	m  map[gridKey]map[int]*preset.BrowseTableCell
 }
 
-func (c *placesCache) get(k gridKey) map[int]*preset.BrowseTableCell {
+// cachedPlaces is table k's cell places in c; nil when it holds none.
+func cachedPlaces(c *placesCache, k gridKey) map[int]*preset.BrowseTableCell {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.m[k]
 }
 
-func (c *placesCache) put(k gridKey, v map[int]*preset.BrowseTableCell) {
+// cachePlaces keeps v as table k's cell places in c, emptying c first when
+// it holds 32 tables.
+func cachePlaces(c *placesCache, k gridKey, v map[int]*preset.BrowseTableCell) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if len(c.m) >= 32 {
@@ -285,7 +288,8 @@ func (c *placesCache) put(k gridKey, v map[int]*preset.BrowseTableCell) {
 	c.m[k] = v
 }
 
-func (c *placesCache) drop(k gridKey) {
+// dropPlaces forgets table k's cell places in c.
+func dropPlaces(c *placesCache, k gridKey) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.m, k)
