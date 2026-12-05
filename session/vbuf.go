@@ -165,6 +165,12 @@ type pageDOM struct {
 	// lang is each element's lang attribute (NVDA's language code root:
 	// "de"), by backendDOMNodeId.
 	lang map[int]string
+	// rootLang is the document's own language, for text no lang attribute
+	// covers, as Blink gives its root (AXObject::Language): the <html>
+	// element's lang, else the first of a <meta http-equiv=content-language>
+	// (not the HTTP header, which the page can't read), else the browser's
+	// first accept language (navigator.languages, "en-US").
+	rootLang string
 	// keepSpace is set for each node whose white space is kept (CSS
 	// white-space pre, pre-wrap or break-spaces), by backendDOMNodeId.
 	keepSpace map[int]bool
@@ -320,8 +326,27 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 			}
 		}
 	}
+	var lang struct {
+		Result struct {
+			Value string `json:"value"`
+		} `json:"result"`
+	}
+	if cdpSend(s, "Runtime.evaluate", map[string]any{"expression": rootLangJS, "returnByValue": true}, &lang) == nil {
+		dom.rootLang = normalizeLang(lang.Result.Value)
+	}
 	return dom, nil
 }
+
+// rootLangJS is the document's root language as Blink computes it (see
+// pageDOM.rootLang), "" for none.
+const rootLangJS = `(() => {
+  const html = document.documentElement && document.documentElement.getAttribute('lang');
+  if (html) return html;
+  const meta = [...document.querySelectorAll('meta[http-equiv]')].find(m => m.httpEquiv.toLowerCase() === 'content-language');
+  const first = meta ? meta.content.split(',')[0].trim() : '';
+  if (first) return first;
+  return (navigator.languages && navigator.languages[0]) || '';
+})()`
 
 // ariaCurrent is an aria-current value as Chromium reads it: one of its
 // tokens, "true" for any other value but "false", and "" for none.
@@ -520,14 +545,15 @@ func (b *vbuf) hasFieldAncestor(i int) bool {
 
 // browseField is node i as a browse field.
 // nodeLang is node i's language: the lang attribute on it or the nearest
-// node around it that has one, "" for none.
+// node around it that has one, else the document's (pageDOM.rootLang), ""
+// for none.
 func nodeLang(b *vbuf, i int) string {
 	for p := i; p >= 0; p = b.nodes[p].parent {
 		if l, ok := b.dom.lang[b.nodes[p].ax.BackendNodeID]; ok && b.nodes[p].ax.BackendNodeID != 0 {
 			return l
 		}
 	}
-	return ""
+	return b.dom.rootLang
 }
 
 // axEditable reports whether Chromium marks n editable (its "editable"

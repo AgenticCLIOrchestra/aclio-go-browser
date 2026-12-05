@@ -101,6 +101,49 @@ func TestE2EDialectSwitching(t *testing.T) {
 	read(t, [][]string{{"English (United Kingdom)", "Colour"}, {"German (Switzerland) (not supported)", "Gruezi"}, {"German (Germany) (not supported)", "Hallo"}})
 }
 
+// A page with no lang attribute has a language all the same, as Chromium
+// gives its text the root's (AXObject::Language): a <meta
+// http-equiv=content-language>'s, else the browser's accept language
+// (en-US). NVDA's last reported language is only ever replaced by another
+// it reports, so the root's English between two German paragraphs has
+// German reported again, and with reportLanguage "English" is said.
+func TestE2ERootLanguage(t *testing.T) {
+	e2e(t)
+	pages := map[string]string{
+		"/":     `<!doctype html><title>Lang</title><p>Start</p><p lang="de">Hallo</p><p>Back</p><p lang="de">Wieder</p>`,
+		"/meta": `<!doctype html><meta http-equiv="Content-Language" content="de, en"><title>Lang</title><p>Start</p>`,
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, pages[r.URL.Path])
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	set := preset.NVDADefaults()
+	set.ReportLanguage = true
+	SetNVDASettings(b, &set)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"Control+Home", []string{"English", "Start"}},
+		{"ArrowDown", []string{"German (not supported)", "Hallo"}},
+		{"ArrowDown", []string{"English", "Back"}},
+		{"ArrowDown", []string{"German (not supported)", "Wieder"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+	}
+	b = openAnnouncing(t, srv, "/meta")
+	SetNVDASettings(b, &set)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if nvda, _, _ := browseStep(t, b, press("Control+Home")); !reflect.DeepEqual(nvda, []string{"German (not supported)", "Start"}) {
+		t.Errorf("content-language de: NVDA %q", nvda)
+	}
+}
+
 // A live region in another language is spoken as NVDA speaks any live
 // region, a message (ui.message, or nvdaHelper's speakText): in NVDA's own
 // language and symbols, with no language reported, autoLanguageSwitching

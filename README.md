@@ -535,7 +535,9 @@ In a locale, NVDA follows that locale's files, as NVDA does:
 The agent's prompt says that NVDA speaks another language. The page's own text is as the page has it.
 
 **Text in another language** (NVDA's `autoLanguageSwitching`, on: `NVDASettings.AutoLanguageSwitching`): Chromium gives
-NVDA each text's language, its nearest `lang` attribute, and reading in browse mode (and in a rich text editor) follows
+NVDA each text's language, its nearest `lang` attribute, else the document's (Blink's root language: a
+`<meta http-equiv="content-language">`'s first, else the browser's accept language, "en-US"; an HTTP
+`Content-Language` header isn't read), and reading in browse mode (and in a rich text editor) follows
 it, as NVDA's speech does, the fields around the text staying in NVDA's own language: a link's or button's text is
 read in its language, its role and states in NVDA's ("same page link Hilfe und Rat"):
 - **Symbols:** the text is processed with its language's symbols ("Fragen und Antworten" for `lang="de"`), from
@@ -550,6 +552,8 @@ read in its language, its role and states in NVDA's ("same page link Hilfe und R
   (not supported)" first when its synthesizer has no voice for it (`reportNotSupportedLanguage`, speech by default):
   the synthesizer is OneCore with its English voices, so any language but English. With `ReportLanguage` on (NVDA's
   `reportLanguage`, off), a supported language's name is said instead ("English"). Names are in NVDA's language.
+  NVDA never forgets the language it last reported, only replacing it with the next it reports, and the page's own
+  English counts as one: German after English text is said again, German after German isn't.
 - **Live regions:** NVDA speaks a live region's text as a message, so a region in another language is read in NVDA's
   own language and symbols, with no language reported.
 
