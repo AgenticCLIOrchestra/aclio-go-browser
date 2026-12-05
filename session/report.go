@@ -259,6 +259,7 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 		if fe.Name != nil {
 			name = *fe.Name
 		}
+		trackCell(a, fe)
 		query = preset.NVDAReportFocus(localeOf(a), settingsOf(a), fe)
 	} else {
 		var title string
@@ -273,6 +274,9 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 		return nil
 	}
 	sayNVDA(a, query...)
+	if fe != nil && a.nvda != nil {
+		a.nvda.cell = preset.NVDAReportFocusCellAfter(settingsOf(a), fe)
+	}
 	// A rich text editor's line at its caret, with its fields.
 	if fe != nil && fe.Caret != nil && fe.Caret.Rich && fe.Caret.Selected == "" && fe.Value != nil && strings.TrimSpace(*fe.Value) != "" {
 		richObjectLine(a, fe)

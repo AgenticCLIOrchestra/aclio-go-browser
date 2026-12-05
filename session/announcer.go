@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
@@ -663,8 +664,14 @@ func processLocked(a *announcer) {
 		}
 		moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
 		from := len(a.said)
+		// Focus entering a menu bar, menu or menu item: NVDA cancels all its
+		// speech (event_focusEntered's cancelSpeech), what focus left too.
+		cancels := preset.NVDAFocusCancelsSpeech(fe, a.last) && modeOf(a.nvda) != action.NVDAModeSleep
 		announceFocus(a, fe)
 		noteFocusSpeech(a, fe.NodeID, from, moved)
+		if cancels {
+			cutOffNVDA(a, a.batchFrom, from)
+		}
 		a.last = fe
 	}
 }

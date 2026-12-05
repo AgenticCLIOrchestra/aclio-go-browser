@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.0] - 2026-12-05
+
+### Added
+- Focus mode table cells, as NVDA's `getPropertiesSpeech` says them on focus: a cell focus lands on or enters (the unnamed cell around a button or field, presented while `ReportTables` and `ReportTableCellCoords` are on; never a row) says its row's header text and "row 2" when the row changed, and its column's header text and "column 3" when the column did, after its keyboard shortcut ("Subject column 2" arrowing right in a grid), with browse mode's numbers (Chromium's table grid, `aria-rowindex` / `aria-colindex` first) and the header cells' names, sharing browse mode's last spoken cell. A cell with a row or column has no role said. `FocusedElement.Cell`, `ActiveDescendant.Cell`, `ContextItem.Cell`, `FocusedElement.TrackCell` / `LastCell`, `preset.NVDAFocusCellAfter` and `preset.NVDAReportFocusCellAfter`
+- Focus entering a menu bar, menu or menu item says nothing for it and cancels NVDA's speech, what focus left included (`event_focusEntered`; `preset.NVDAFocusCancelsSpeech`)
+- In a rich text editor: Alt+ArrowDown / ArrowUp move by sentence, read with its fields; `ParagraphStyle` `singleLineBreak` / `multiLineBreak` move by its lines; its text is read in each run's language by character and word, and Backspace, Delete and Enter at the caret's
+- `ReportParagraphIndentation` in a plain text field: its first line indent before its line as focus reads it, then as it changes moving the caret (`FieldCaret.FirstLineIndentMM`)
+- `TestE2EFocusTableCells`, `TestE2ERichEditorSentences`, `TestE2ERichEditorParagraphStyles`, `TestE2ERichEditorLanguage`, `TestE2EFieldParagraphIndent`
+
+### Changed
+- NVDA leaves out a description that is the element's (or focus ancestor's) name, as `getObjectPropertiesSpeech` does but on a change
+- The README no longer says NVDA's focus speech lacks table coordinates or list item counts: NVDA says list item counts only in browse mode
+
 ## [0.133.0] - 2026-12-05
 
 ### Added

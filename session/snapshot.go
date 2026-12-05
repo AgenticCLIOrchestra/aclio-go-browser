@@ -227,6 +227,9 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	fe.Context, fe.NodeID, fe.ChromeRole = ax.Context, ax.NodeID, ax.ChromeRole
 	dialogDescriptions(s, fe.Context, ax.ContextIDs)
 	axExtras(s, ax, &fe.AXState)
+	ctxIDs := ax.ContextIDs
+	var adIDs []int
+	defer func() { addTableCells(s, fe, ctxIDs, adIDs) }()
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing {
 		current, sort := ad.Current, ad.Sort
 		adID, err := callForObject(s, id, activeDescendantJS)
@@ -245,6 +248,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		// Its ancestors inside the focused element (a group of options, say).
 		if i := slices.Index(ax.ContextIDs, fe.NodeID); i >= 0 {
 			ad.Context = slices.Clone(ax.Context[i+1:])
+			adIDs = slices.Clone(ax.ContextIDs[i+1:])
 		}
 		axExtras(s, ax, &ad.AXState)
 	}
@@ -1039,6 +1043,9 @@ const focusedElementJS = `function () {
         const start = v.lastIndexOf('\n', s - 1) + 1, end = v.indexOf('\n', s);
         out.caret = { line: v.slice(start, end < 0 ? v.length : end).slice(0, MAX) };
       }
+      // Its first line indent (fieldIndentJS).
+      const mm = (` + fieldIndentJS + `)(el);
+      if (mm) out.caret.indent = mm;
     } else if (el.isContentEditable) {
       const sel = getSelection();
       if (sel && sel.rangeCount && el.contains(sel.focusNode)) {

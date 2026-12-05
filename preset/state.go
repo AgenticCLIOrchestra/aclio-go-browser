@@ -169,11 +169,21 @@ type FocusedElement struct {
 	// (speech's oldTreeLevel, kept across all its speech), when
 	// TrackTreeLevel is set (by the session, see NVDATreeLevelAfter);
 	// otherwise the element before's level stands in for it.
-	LastTreeLevel    *int              `json:"-"`
-	TrackTreeLevel   bool              `json:"-"`
-	AXState                            // states and properties, from Chromium's accessibility tree
-	Aria             map[string]string `json:"aria,omitempty"`             // aria-* attributes no other field covers
-	ActiveDescendant *ActiveDescendant `json:"activeDescendant,omitempty"` // element aria-activedescendant points at
+	LastTreeLevel  *int `json:"-"`
+	TrackTreeLevel bool `json:"-"`
+	// Cell is where the element is in its table when it is a table cell (a
+	// cell, grid cell, row header or column header), as Chromium gives NVDA
+	// (see BrowseTableCell); nil otherwise. Only NVDA says it.
+	Cell *BrowseTableCell `json:"-"`
+	// LastCell is the table cell NVDA spoke last (its _speechState, shared
+	// with browse mode), when TrackCell is set (by the session, see
+	// NVDAFocusCellAfter); otherwise the cells of the element before stand
+	// in for it.
+	LastCell         NVDATableCellState `json:"-"`
+	TrackCell        bool               `json:"-"`
+	AXState                             // states and properties, from Chromium's accessibility tree
+	Aria             map[string]string  `json:"aria,omitempty"`             // aria-* attributes no other field covers
+	ActiveDescendant *ActiveDescendant  `json:"activeDescendant,omitempty"` // element aria-activedescendant points at
 }
 
 // NameSource is one source of an element's accessible name that had a value,
@@ -244,10 +254,14 @@ type AXState struct {
 // FieldCaret is an editable field's text at its caret: the text selected,
 // or, with none, the caret's line. Rich is set for a rich text editor (a
 // contenteditable), whose line the session reads with its fields instead.
+// FirstLineIndentMM is a plain field's first line indent (its CSS
+// text-indent, in millimetres, as Chromium gives its text), which NVDA says
+// before its line with ReportParagraphIndentation on.
 type FieldCaret struct {
-	Selected string `json:"selected,omitempty"`
-	Line     string `json:"line,omitempty"`
-	Rich     bool   `json:"rich,omitempty"`
+	Selected          string  `json:"selected,omitempty"`
+	Line              string  `json:"line,omitempty"`
+	Rich              bool    `json:"rich,omitempty"`
+	FirstLineIndentMM float64 `json:"indent,omitempty"`
 }
 
 // ContextItem is one ancestor in FocusedElement.Context: its role and, when it
@@ -259,6 +273,10 @@ type ContextItem struct {
 	// it: its accessible description, or for a dialog NVDA reads the text
 	// of (a native <dialog>, an alertdialog), that text.
 	Description string `json:"description,omitempty"`
+	// Cell is where it is in its table when it is a table cell (a cell,
+	// grid cell, row header or column header), as FocusedElement.Cell; the
+	// zero value otherwise. Only NVDA says it.
+	Cell BrowseTableCell `json:"-"`
 }
 
 // ActiveDescendant is the item a focused composite widget designates via
@@ -281,6 +299,8 @@ type ActiveDescendant struct {
 	// LastTreeLevel and TrackTreeLevel are as FocusedElement's.
 	LastTreeLevel  *int `json:"-"`
 	TrackTreeLevel bool `json:"-"`
+	// Cell is as FocusedElement's.
+	Cell *BrowseTableCell `json:"-"`
 	AXState
 	Aria    map[string]string `json:"aria,omitempty"`
 	Missing bool              `json:"missing,omitempty"`

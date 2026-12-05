@@ -41,6 +41,10 @@ type nvdaState struct {
 	// during say all, which reports none.
 	indent, browseIndent string
 	sayingAll            bool
+	// fieldIndent is the first line indent NVDA's format cache has for
+	// the focused plain text field, nil before it read any (see
+	// fieldIndentSpeech).
+	fieldIndent *float64
 	// caretByFocus is set when NVDA's browse mode cursor last moved because
 	// focus did (browseMode's _lastCaretMoveWasFocus), focusMoves counts
 	// those moves (see tabOverride).
@@ -317,10 +321,13 @@ func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcemen
 // its active descendant).
 func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	moved := trackTreeLevel(a, fe)
+	trackCell(a, fe)
 	rememberFocusSpeech(a, fe)
 	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), preset.AnnounceAll(fe, a.last, a.lang, localeOf(a), settingsOf(a))...)
+	cellAfter(a, fe)
 	if moved {
 		a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), fe, a.nvda.treeLevel)
+		focusFieldIndent(a, fe)
 	}
 	// A rich text editor's line at the caret, read with its fields.
 	if c := fe.Caret; c != nil && c.Rich && c.Selected == "" && moved && fe.Value != nil && strings.TrimSpace(*fe.Value) != "" {
@@ -346,6 +353,22 @@ func trackTreeLevel(a *announcer, fe *preset.FocusedElement) bool {
 	return a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
 }
 
+// trackCell gives fe the table cell NVDA spoke last (speech's _speechState,
+// shared with browse mode), for its focus speech.
+func trackCell(a *announcer, fe *preset.FocusedElement) {
+	if fe != nil && a.nvda != nil {
+		fe.TrackCell, fe.LastCell = true, a.nvda.cell
+	}
+}
+
+// cellAfter moves the table cell NVDA spoke last on to the last one its
+// focus speech for fe (after a.last) said (preset.NVDAFocusCellAfter).
+func cellAfter(a *announcer, fe *preset.FocusedElement) {
+	if fe != nil && a.nvda != nil && modeOf(a.nvda) != action.NVDAModeSleep {
+		a.nvda.cell = preset.NVDAFocusCellAfter(settingsOf(a), fe, a.last)
+	}
+}
+
 // rememberFocusSpeech keeps the last of NVDA's utterances for fe (focused or
 // changed after a.last) as its last speech (see appendUtterances).
 func rememberFocusSpeech(a *announcer, fe *preset.FocusedElement) {
@@ -357,7 +380,10 @@ func rememberFocusSpeech(a *announcer, fe *preset.FocusedElement) {
 // sayFocusNVDA adds what NVDA alone says for fe, as NVDA's separate
 // utterances.
 func sayFocusNVDA(a *announcer, fe *preset.FocusedElement) {
+	trackCell(a, fe)
+	defer cellAfter(a, fe)
 	if trackTreeLevel(a, fe) {
+		focusFieldIndent(a, fe)
 		defer func() { a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), fe, a.nvda.treeLevel) }()
 	}
 	var said []preset.Announcement

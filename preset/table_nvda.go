@@ -65,9 +65,35 @@ func NVDABrowseCell(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, st N
 	if c == nil || NVDABrowseCategory(&set, f) != BrowseCell {
 		return nil, st
 	}
+	out, st := cellCoordsNVDA(loc, set, *c, true, true, st)
+	e := browseElement(f)
+	out = append(out, stateWordsNVDA(loc, e, roleOfNVDA(e), false)...)
+	out = appendNonEmpty(out, currentNVDA(loc, f.Current))
+	return append(out, detailsNVDA(loc, f.Details)...), st
+}
+
+// cellCoordsNVDA is getPropertiesSpeech's table cell part for cell c under
+// set, after st, and the state after it: its row's header text and "row 2"
+// when the row changed (with "through 4" for a cell spanning rows), its
+// column's header text and "column 3" when the column changed (with
+// "through 5"), "through row 4 column 5" for one spanning both; the
+// numbers only with reportTableCellCoords, the header texts as
+// reportTableHeaders has them. withRow and withColumn are set when the row
+// (rowNumber, rowSpan) and the column (columnNumber, columnSpan) are given
+// at all: a row or column left out is neither said nor remembered.
+func cellCoordsNVDA(loc *nvdalocale.Locale, set NVDASettings, c BrowseTableCell, withRow, withColumn bool, st NVDATableCellState) ([]string, NVDATableCellState) {
 	coords := set.ReportTableCellCoords
 	rowHeaders := set.ReportTableHeaders == NVDATableHeadersRowsAndColumns || set.ReportTableHeaders == NVDATableHeadersRows
 	columnHeaders := set.ReportTableHeaders == NVDATableHeadersRowsAndColumns || set.ReportTableHeaders == NVDATableHeadersColumns
+	if !withRow {
+		c.Row, c.RowSpan = 0, 0
+	}
+	if !withColumn {
+		c.Column, c.ColumnSpan = 0, 0
+	}
+	if c.Row <= 0 && c.Column <= 0 {
+		return nil, st
+	}
 	rowSpan, columnSpan := max(c.RowSpan, 1), max(c.ColumnSpan, 1)
 	same := c.Table != 0 && c.Table == st.Table
 	if c.Table != 0 {
@@ -104,8 +130,5 @@ func NVDABrowseCell(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, st N
 		out = append(out, nvdalocale.TNamed(loc, "", "through row {row} column {column}", map[string]string{
 			"row": strconv.Itoa(c.Row + rowSpan - 1), "column": strconv.Itoa(c.Column + columnSpan - 1)}))
 	}
-	e := browseElement(f)
-	out = append(out, stateWordsNVDA(loc, e, roleOfNVDA(e), false)...)
-	out = appendNonEmpty(out, currentNVDA(loc, f.Current))
-	return append(out, detailsNVDA(loc, f.Details)...), st
+	return out, st
 }

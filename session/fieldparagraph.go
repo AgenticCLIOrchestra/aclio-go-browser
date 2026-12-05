@@ -17,8 +17,9 @@ import (
 // moveToMultiLineBreakParagraph): a paragraph ends with a line ending in a
 // line break, or is a run of lines between blank lines. The paragraph is
 // spoken as a message, its lines joined; with none to go to, "No next
-// paragraph" / "No previous paragraph". A rich text editor isn't moved by
-// these yet: the key goes to the page.
+// paragraph" / "No previous paragraph". A rich text editor is moved by its
+// lines (moveRichParagraph): each ends in a line break but one a long
+// paragraph wraps onto the next, and its last.
 
 // fieldLine is a line of a field's text: its rune offsets, end before its
 // line break, and whether one ends it.

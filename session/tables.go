@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
 )
 
 // Tables in NVDA's browse mode: each table's grid, as Chromium's table info
@@ -210,6 +211,84 @@ func assignTableCells(b *vbuf) {
 				cell.Column = n
 			}
 			b.nodes[c.node].field.Cell = cell
+			b.nodes[c.node].rowHeaders, b.nodes[c.node].columnHeaders = rowHeaders[c.row], colHeaders[c.column]
+		}
+	}
+}
+
+// focusCell is where the cell, grid cell, row header or column header
+// with backendDOMNodeId id is in its table, as Chromium gives NVDA for a
+// focused object (IAccessibleTableCell): its place as browse mode has it
+// (assignTableCells), its header texts its row's and column's header
+// cells' names (IAccessible's _tableHeaderTextHelper: each header's
+// accName, itself left out, one per line). false when it has no place.
+func focusCell(b *vbuf, id int) (preset.BrowseTableCell, bool) {
+	n, ok := b.byBackend[id]
+	if !ok || b.nodes[n].field.Cell == nil {
+		return preset.BrowseTableCell{}, false
+	}
+	c := *b.nodes[n].field.Cell
+	names := func(headers []int) string {
+		var parts []string
+		for _, h := range headers {
+			if h == n || b.nodes[h].ax.Name == nil {
+				continue // Chromium gives a cell as its own header: NVDA leaves it out
+			}
+			if s := b.nodes[h].ax.Name.Value; s != "" {
+				parts = append(parts, s)
+			}
+		}
+		return strings.Join(parts, "\n")
+	}
+	c.RowHeaders, c.ColumnHeaders = names(b.nodes[n].rowHeaders), names(b.nodes[n].columnHeaders)
+	return c, true
+}
+
+// addTableCells gives focused element fe, its active descendant and the
+// cells among their ancestors (fe.Context's backendDOMNodeIds ctxIDs, its
+// active descendant's adIDs) their places in their tables (focusCell),
+// from the virtual buffer of the page s is attached to, built only when
+// one of them is a cell.
+func addTableCells(s playwright.CDPSession, fe *preset.FocusedElement, ctxIDs, adIDs []int) {
+	isCell := func(r *string) bool { return r != nil && slices.Contains(cellRoles, *r) }
+	inCell := func(ctx []preset.ContextItem) bool {
+		return slices.ContainsFunc(ctx, func(c preset.ContextItem) bool { return slices.Contains(cellRoles, c.Role) })
+	}
+	ad := fe.ActiveDescendant
+	if ad != nil && (ad.Missing || ad.Ignored) {
+		ad = nil
+	}
+	if !isCell(fe.Role) && !inCell(fe.Context) && (ad == nil || !isCell(ad.Role) && !inCell(ad.Context)) {
+		return
+	}
+	buf, err := buildVbuf(s, nil)
+	if err != nil {
+		return
+	}
+	cellsOf := func(ctx []preset.ContextItem, ids []int) {
+		// ids line up with the end of ctx (frames' context may come first).
+		off := len(ctx) - len(ids)
+		for i := range ctx {
+			if i-off < 0 || !slices.Contains(cellRoles, ctx[i].Role) {
+				continue
+			}
+			if c, ok := focusCell(buf, ids[i-off]); ok {
+				ctx[i].Cell = c
+			}
+		}
+	}
+	cellsOf(fe.Context, ctxIDs)
+	if isCell(fe.Role) {
+		if c, ok := focusCell(buf, fe.NodeID); ok {
+			fe.Cell = &c
+		}
+	}
+	if ad != nil {
+		cellsOf(ad.Context, adIDs)
+		if isCell(ad.Role) {
+			if c, ok := focusCell(buf, ad.NodeID); ok {
+				ad.Cell = &c
+			}
 		}
 	}
 }

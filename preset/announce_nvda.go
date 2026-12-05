@@ -162,19 +162,36 @@ func NVDAMouseObject(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElemen
 // reportCurrentFocus, speaking the focus object with OutputReason.QUERY): the
 // focused element alone, without the ancestors focus entered, or its active
 // descendant when it has one (the object NVDA treats as focused), with its
-// role always spoken, in locale loc under settings s. It is nil for nil or
-// an ignored element.
+// role always spoken, in locale loc under settings s. A table cell's row
+// and column are said as they are on focus, when they differ from the cell
+// NVDA spoke last (cur.LastCell, when tracked). It is nil for nil or an
+// ignored element.
 func NVDAReportFocus(loc *nvdalocale.Locale, s *NVDASettings, cur *FocusedElement) []string {
+	out, _ := reportFocusNVDA(loc, s, cur)
+	return out
+}
+
+// NVDAReportFocusCellAfter is NVDA's last spoken table cell (_speechState)
+// after NVDAReportFocus(loc, s, cur), from cur.LastCell.
+func NVDAReportFocusCellAfter(s *NVDASettings, cur *FocusedElement) NVDATableCellState {
+	_, st := reportFocusNVDA(nil, s, cur)
+	return st
+}
+
+func reportFocusNVDA(loc *nvdalocale.Locale, s *NVDASettings, cur *FocusedElement) ([]string, NVDATableCellState) {
 	if cur == nil || cur.Ignored {
-		return nil
+		return nil, NVDATableCellState{}
 	}
 	set := settingsOrDefaults(s)
+	st := cur.LastCell
+	e := elementOf(cur)
 	if ad := cur.ActiveDescendant; ad != nil {
 		if d := descendantOf(ad); !d.ignored {
-			return announceElementNVDAAs(loc, set, d, nil, true)
+			e = d
 		}
 	}
-	return announceElementNVDAAs(loc, set, elementOf(cur), nil, true)
+	out := announceElementNVDAAs(loc, set, e, nil, true, &st)
+	return out, st
 }
 
 // NVDAUtteranceList is AnnounceNVDA(loc, s, cur, prev) split into NVDA's
@@ -183,12 +200,98 @@ func NVDAUtteranceList(loc *nvdalocale.Locale, s *NVDASettings, cur, prev *Focus
 	return utterancesNVDA(loc, settingsOrDefaults(s), cur, prev)
 }
 
+// NVDAFocusCellAfter is the table cell NVDA spoke last (its _speechState's
+// oldTableID, oldRowNumber, …) once it has said AnnounceNVDA(nil, s, cur,
+// prev): the last cell said on the way (an ancestor cell focus entered,
+// the element, its active descendant), else the one before
+// (cur.LastCell, when tracked).
+func NVDAFocusCellAfter(s *NVDASettings, cur, prev *FocusedElement) NVDATableCellState {
+	_, st := utterancesCellNVDA(nil, settingsOrDefaults(s), cur, prev)
+	return st
+}
+
+// NVDAFocusCancelsSpeech reports whether NVDA cancels all its speech as
+// focus moves from prev to cur: focus entered a menu bar, a menu or a menu
+// item (NVDAObject.event_focusEntered's speech.cancelSpeech for MENUBAR,
+// POPUPMENU and MENUITEM), which says nothing itself.
+func NVDAFocusCancelsSpeech(cur, prev *FocusedElement) bool {
+	if cur == nil || cur.Ignored {
+		return false
+	}
+	var entered []ContextItem
+	switch {
+	case prev == nil || cur.NodeID == 0 || cur.NodeID != prev.NodeID:
+		var prevCtx []ContextItem
+		if prev != nil {
+			prevCtx = prev.Context
+		}
+		entered = enteredContextNVDA(cur.Context, prevCtx)
+		if ad := cur.ActiveDescendant; ad != nil {
+			entered = append(slices.Clone(entered), ad.Context...)
+		}
+	case cur.ActiveDescendant != nil:
+		ad, pad := cur.ActiveDescendant, prev.ActiveDescendant
+		if pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID {
+			var wasCtx []ContextItem
+			if pad != nil {
+				wasCtx = pad.Context
+			}
+			entered = enteredContextNVDA(ad.Context, wasCtx)
+		}
+	}
+	return slices.ContainsFunc(entered, func(c ContextItem) bool { return nvdaMenuRoles[c.Role] })
+}
+
+// nvdaMenuRoles are the ARIA roles of the focus ancestors NVDA says nothing
+// for, cancelling its speech instead (event_focusEntered): a menu bar, a
+// menu and a menu item (and its checkable kinds).
+var nvdaMenuRoles = map[string]bool{"menubar": true, "menu": true, "menuitem": true, "menuitemcheckbox": true, "menuitemradio": true}
+
+// enteredContextNVDA is enteredContext as NVDA tells its focus ancestors
+// apart: two table cells differ by their place in their tables too.
+func enteredContextNVDA(cur, prev []ContextItem) []ContextItem {
+	i := 0
+	for i < len(cur) && i < len(prev) && cur[i] == prev[i] {
+		i++
+	}
+	return cur[i:]
+}
+
 // utterancesNVDA is AnnounceNVDA split into NVDA's speak calls, each
 // non-empty.
 func utterancesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElement) [][]string {
-	if cur == nil || cur.Ignored {
-		return nil
+	out, _ := utterancesCellNVDA(loc, s, cur, prev)
+	return out
+}
+
+// startCellNVDA is the table cell NVDA spoke last as it speaks cur, after
+// prev: cur.LastCell when the session tracks it, else the last cell said
+// speaking prev (from none).
+func startCellNVDA(s NVDASettings, cur, prev *FocusedElement) NVDATableCellState {
+	if cur.TrackCell || prev == nil || prev.Ignored {
+		return cur.LastCell
 	}
+	var st NVDATableCellState
+	say := func(ctx []ContextItem, e element) {
+		for _, c := range ctx {
+			contextNVDA(nil, s, c, &st)
+		}
+		announceElementNVDAAs(nil, s, e, nil, false, &st)
+	}
+	say(prev.Context, elementOf(prev))
+	if ad := prev.ActiveDescendant; ad != nil {
+		say(ad.Context, descendantOf(ad))
+	}
+	return st
+}
+
+// utterancesCellNVDA is utterancesNVDA with the table cell NVDA spoke last
+// after them.
+func utterancesCellNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElement) ([][]string, NVDATableCellState) {
+	if cur == nil || cur.Ignored {
+		return nil, NVDATableCellState{}
+	}
+	st := startCellNVDA(s, cur, prev)
 	var out [][]string
 	add := func(items []string) {
 		if len(items) > 0 {
@@ -203,18 +306,18 @@ func utterancesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedEl
 			b := elementOf(prev)
 			before = &b
 		}
-		for _, c := range enteredContext(cur.Context, prevCtx) {
-			add(contextNVDA(loc, s, c))
+		for _, c := range enteredContextNVDA(cur.Context, prevCtx) {
+			add(contextNVDA(loc, s, c, &st))
 		}
 		now := elementOf(cur)
-		add(announceElementNVDA(loc, s, now, before))
+		add(announceElementNVDA(loc, s, now, before, &st))
 		if ad := cur.ActiveDescendant; ad != nil {
 			for _, c := range ad.Context {
-				add(contextNVDA(loc, s, c))
+				add(contextNVDA(loc, s, c, &st))
 			}
-			add(announceElementNVDA(loc, s, descendantOf(ad), &now))
+			add(announceElementNVDA(loc, s, descendantOf(ad), &now, &st))
 		}
-		return out
+		return out, st
 	}
 
 	now, before := elementOf(cur), elementOf(prev)
@@ -234,10 +337,10 @@ func utterancesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedEl
 			b := descendantOf(pad)
 			was, wasCtx = &b, pad.Context
 		}
-		for _, c := range enteredContext(ad.Context, wasCtx) {
-			add(contextNVDA(loc, s, c))
+		for _, c := range enteredContextNVDA(ad.Context, wasCtx) {
+			add(contextNVDA(loc, s, c, &st))
 		}
-		add(announceElementNVDA(loc, s, descendantOf(ad), was))
+		add(announceElementNVDA(loc, s, descendantOf(ad), was, &st))
 	default:
 		a, b := descendantOf(ad), descendantOf(pad)
 		var items []string
@@ -246,29 +349,69 @@ func utterancesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedEl
 		}
 		add(append(items, changedItemsNVDA(loc, a, b)...))
 	}
-	return out
+	return out, st
 }
 
-// contextNVDA is what NVDA says entering ancestor c under s: its name, role
-// and description. An unnamed grouping is layout to NVDA, and the items it
-// passes through (list items, rows, cells, tree items) aren't announced as
-// context, so it says nothing for them.
-func contextNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem) []string {
+// contextNVDA is what NVDA says entering ancestor c under s, after the
+// table cell st (moved on to c, when it is one): its name, role and
+// description, and a table cell's row and column as they changed. An
+// unnamed grouping is layout to NVDA, and the items it passes through
+// (list items, rows, tree items) aren't announced as context, so it says
+// nothing for them; a menu bar, menu or menu item cancels NVDA's speech
+// instead (see NVDAFocusCancelsSpeech).
+func contextNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem, st *NVDATableCellState) []string {
 	r := nvdaRoles[c.Role]
-	silent := []string{"LISTITEM", "TABLEROW", "TABLECELL", "TREEVIEWITEM"}
+	// Not presentable focus ancestors (isPresentableFocusAncestor: list
+	// items and tree items, and in Chrome table rows).
+	silent := []string{"LISTITEM", "TABLEROW", "TREEVIEWITEM"}
 	// Layout to NVDA (NVDAObject.presentationType): an unnamed grouping or
-	// frame, a landmark or region with reportLandmarks off, and an unnamed
-	// table with reportTables off.
-	if r.label == "" || slices.Contains(silent, r.kind) || ((r.kind == "GROUPING" || r.kind == "INTERNALFRAME") && c.Name == "") ||
+	// frame, a landmark or region with reportLandmarks off, an unnamed
+	// table with reportTables off, and an unnamed cell with reportTables or
+	// reportTableCellCoords off.
+	unnamed := c.Name == "" && c.Description == ""
+	if r.label == "" || nvdaMenuRoles[c.Role] || slices.Contains(silent, r.kind) || ((r.kind == "GROUPING" || r.kind == "INTERNALFRAME") && c.Name == "") ||
 		(!s.ReportLandmarks && (r.kind == "LANDMARK" || r.kind == "REGION" || (r.kind == "FORM" && c.Name != ""))) ||
-		(!s.ReportTables && r.kind == "TABLE" && c.Name == "" && c.Description == "") {
+		(!s.ReportTables && r.kind == "TABLE" && unnamed) ||
+		(r.kind == "TABLECELL" && unnamed && (!s.ReportTables || !s.ReportTableCellCoords)) {
 		return nil
 	}
 	description := c.Description
-	if !s.ReportObjectDescriptions {
+	if !s.ReportObjectDescriptions || description == c.Name {
 		description = ""
 	}
-	return appendNonEmpty(nil, c.Name, roleLabelNVDA(loc, r), description)
+	var cell *BrowseTableCell
+	if c.Cell != (BrowseTableCell{}) {
+		cell = &c.Cell
+	}
+	withRow, withColumn := cellPropsNVDA(s, cell)
+	out := appendNonEmpty(nil, c.Name)
+	// Focus entered speaks as focus does: a cell's role is left out when it
+	// has a name or a row or column number.
+	if !(r.kind == "TABLECELL" && (c.Name != "" || withRow || withColumn)) {
+		out = appendNonEmpty(out, roleLabelNVDA(loc, r))
+	}
+	out = appendNonEmpty(out, description)
+	if cell != nil {
+		var coords []string
+		coords, *st = cellCoordsNVDA(loc, s, *cell, withRow, withColumn, *st)
+		out = append(out, coords...)
+	}
+	return out
+}
+
+// cellPropsNVDA reports whether NVDA gives table cell c's row (rowNumber
+// and rowSpan) and its column (columnNumber and columnSpan) to its speech
+// under s (_objectSpeech_calculateAllowedProps): not with reportTables off,
+// nor with reportTableCellCoords off unless reportTableHeaders says that
+// axis's headers. Both are false for no cell.
+func cellPropsNVDA(s NVDASettings, c *BrowseTableCell) (row, column bool) {
+	if c == nil || !s.ReportTables {
+		return false, false
+	}
+	h := s.ReportTableHeaders
+	row = c.Row > 0 && (s.ReportTableCellCoords || h == NVDATableHeadersRowsAndColumns || h == NVDATableHeadersRows)
+	column = c.Column > 0 && (s.ReportTableCellCoords || h == NVDATableHeadersRowsAndColumns || h == NVDATableHeadersColumns)
+	return row, column
 }
 
 // roleLabelNVDA is r's label in loc: NVDA's role label (controlTypes'
@@ -326,16 +469,22 @@ func NVDATreeLevelAfter(s *NVDASettings, cur *FocusedElement, last *int) *int {
 	return last
 }
 
-func announceElementNVDA(loc *nvdalocale.Locale, s NVDASettings, e element, before *element) []string {
-	return announceElementNVDAAs(loc, s, e, before, false)
+// announceElementNVDA is e announced on focus; st is the table cell NVDA
+// spoke last, moved on to e when it is a cell (see announceElementNVDAAs).
+func announceElementNVDA(loc *nvdalocale.Locale, s NVDASettings, e element, before *element, st *NVDATableCellState) []string {
+	return announceElementNVDAAs(loc, s, e, before, false, st)
 }
 
 // announceElementNVDAAs is announceElementNVDA, for a query (NVDA's
 // OutputReason.QUERY, as NVDA+Tab asks) when query is set: the role is then
 // always spoken, even for the roles NVDA leaves unspoken on focus. The
 // description, keyboard shortcut and position (index and level) are left
-// out when s turns them off (getObjectPropertiesSpeech's allowProperties).
-func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, before *element, query bool) []string {
+// out when s turns them off (getObjectPropertiesSpeech's allowProperties),
+// and a description that is the name always is. A table cell's row and
+// column follow its keyboard shortcut, each only when it differs from the
+// cell NVDA spoke last (*st, moved on to e's; see cellCoordsNVDA), and
+// with either its role isn't spoken on focus.
+func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, before *element, query bool, st *NVDATableCellState) []string {
 	if e.ignored {
 		return nil
 	}
@@ -360,16 +509,24 @@ func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, be
 	if slices.Contains(nvdaSilentValueRoles, r.kind) || value == e.name || navigable {
 		value = ""
 	}
-	if query || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (e.name == "" && value == "") {
+	withRow, withColumn := cellPropsNVDA(s, e.cell)
+	if query || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (e.name == "" && value == "" && !withRow && !withColumn) {
 		out = appendNonEmpty(out, roleWordNVDA(loc, e, r))
 	}
 	out = appendNonEmpty(out, value)
 	out = append(out, stateWordsNVDA(loc, e, r, false)...)
-	if s.ReportObjectDescriptions {
+	// A description that is the name is left out (getObjectPropertiesSpeech:
+	// "prevent duplicate speech due to description matching name").
+	if s.ReportObjectDescriptions && e.description != e.name {
 		out = appendNonEmpty(out, e.description)
 	}
 	if s.ReportKeyboardShortcuts {
 		out = appendNonEmpty(out, deref(e.state.KeyShortcuts))
+	}
+	if e.cell != nil && st != nil {
+		var coords []string
+		coords, *st = cellCoordsNVDA(loc, s, *e.cell, withRow, withColumn, *st)
+		out = append(out, coords...)
 	}
 	out = appendNonEmpty(out, currentNVDA(loc, e.state.Current))
 	out = append(out, detailsNVDA(loc, e.state.Details)...)
@@ -390,6 +547,12 @@ func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, be
 	}
 	switch {
 	case navigable && e.value != "":
+		// A plain field's first line indent before its line, as its text's
+		// format is first read on focus (reportParagraphIndentation); a
+		// query reads the field NVDA has read already, nothing new.
+		if s.ReportParagraphIndentation && !query {
+			out = appendNonEmpty(out, fieldIndentNVDA(loc, e))
+		}
 		out = appendNonEmpty(out, caretTextNVDA(loc, e))
 	case navigable:
 		// Its empty line, after the placeholder (getTextInfoSpeech's blank).
@@ -424,6 +587,18 @@ func caretTextNVDA(loc *nvdalocale.Locale, e element) string {
 		return nvdalocale.T(loc, "", "blank")
 	}
 	return strings.TrimSpace(c.Line)
+}
+
+// fieldIndentNVDA is what NVDA says, in loc, of editable field e's first
+// line indent as focus reads its line: "first line indent 0.50 inches",
+// when it has one and the line has text (not its selection, nor a rich
+// text editor's line, which the session reads with its format).
+func fieldIndentNVDA(loc *nvdalocale.Locale, e element) string {
+	c := e.caret
+	if c == nil || c.Rich || c.Selected != "" || c.FirstLineIndentMM == 0 || strings.TrimSpace(c.Line) == "" {
+		return ""
+	}
+	return firstLineIndent(loc, TextFormat{FirstLineIndentMM: c.FirstLineIndentMM})
 }
 
 // editableNVDA reports whether NVDA treats e as editable text: an edit field

@@ -108,7 +108,18 @@ type fieldCaret struct {
 	// nearest lang attribute, else the document's (fieldLangJS), as
 	// Chromium gives its text NVDA.
 	Lang string `json:"lang"`
+	// Indent is a plain field's first line indent, in millimetres (see
+	// fieldIndentJS).
+	Indent float64 `json:"indent"`
 }
+
+// fieldIndentJS is field el's first line indent as Chromium gives its text
+// (the text-indent attribute): its CSS text-indent, a fixed length only, in
+// millimetres to two places; 0 for none.
+const fieldIndentJS = `(el) => {
+  const ti = getComputedStyle(el).textIndent;
+  return /px$/.test(ti) ? Math.round(parseFloat(ti) / (96 / 25.4) * 100) / 100 : 0;
+}`
 
 // fieldLangJS is element el's language as Blink gives its text
 // (AXObject::Language, inherited): its nearest non-empty lang attribute,
@@ -171,7 +182,7 @@ const fieldCaretJS = `function () {
     let start = el.value.length, end = start;
     try { if (typeof el.selectionStart === 'number') { start = el.selectionStart; end = el.selectionEnd; } } catch (e) {}
     const text = protectedField ? '•'.repeat(el.value.length) : el.value;
-    return { ok: true, text, Start: start, End: end, protected: protectedField, wraps: (` + wrapsJS + `)(el), lang: (` + fieldLangJS + `)(el) };
+    return { ok: true, text, Start: start, End: end, protected: protectedField, wraps: (` + wrapsJS + `)(el), lang: (` + fieldLangJS + `)(el), indent: (` + fieldIndentJS + `)(el) };
   }
   if (el.isContentEditable) {
     const text = el.innerText;
@@ -434,11 +445,26 @@ func pressInField(b *Browser, key string, press func() error) error {
 	}
 	// A paragraph style of NVDA's own moves the caret itself, the key not
 	// reaching the page (see fieldparagraph.go).
-	if style := nvdaSettingsOf(a.nvda).ParagraphStyle; kind == editMoveParagraph && before.OK && !before.Rich &&
+	if style := nvdaSettingsOf(a.nvda).ParagraphStyle; kind == editMoveParagraph && before.OK &&
 		(style == preset.NVDAParagraphSingleLineBreak || style == preset.NVDAParagraphMultiLineBreak) {
-		moveFieldParagraph(a, before, style, k.base == "ArrowDown", skim)
-		a.mu.Unlock()
-		return nil
+		// A rich text editor's by its lines (see richedit.go), the key
+		// going to the page when its caret can't be placed.
+		handled := true
+		if before.Rich {
+			handled = moveRichParagraph(a, style, k.base == "ArrowDown", skim)
+		} else {
+			moveFieldParagraph(a, before, style, k.base == "ArrowDown", skim)
+		}
+		if handled {
+			a.mu.Unlock()
+			return nil
+		}
+	}
+	// A rich text editor's caret before a sentence move, in its buffer's
+	// text (see richMoveBySentence).
+	richAt, richOK := 0, false
+	if kind == editMoveSentence && before.OK && before.Rich {
+		richAt, richOK = richSentenceCaret(a)
 	}
 	a.mu.Unlock()
 	if err := press(); err != nil {
@@ -450,7 +476,11 @@ func pressInField(b *Browser, key string, press func() error) error {
 	processAnnouncements(a)
 	a.mu.Lock()
 	if kind == editMoveSentence {
-		moveBySentence(a, before, k.base == "ArrowDown", skim)
+		if richOK {
+			richMoveBySentence(a, richAt, k.base == "ArrowDown", skim)
+		} else {
+			moveBySentence(a, before, k.base == "ArrowDown", skim)
+		}
 		a.mu.Unlock()
 		return nil
 	}
@@ -588,16 +618,19 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 	switch kind {
 	case editMoveChar, editDelete:
 		floc := fieldLocale(a, after)
-		sayNVDA(a, inFieldLang(after, append(spellAtCaretIn(a, floc, text, after.Start), delayedDescriptionIn(a, floc, text, after.Start)...)...)...)
+		sayNVDA(a, append(fieldIndentSpeech(a, after), inFieldLang(after, append(spellAtCaretIn(a, floc, text, after.Start), delayedDescriptionIn(a, floc, text, after.Start)...)...)...)...)
 	case editMoveWord, editDeleteWord:
-		sayNVDA(a, inFieldLang(after, wordAtCaret(loc, text, after.Start))...)
+		sayNVDA(a, append(fieldIndentSpeech(a, after), inFieldLang(after, wordAtCaret(loc, text, after.Start))...)...)
 	case editMoveLine:
-		sayNVDA(a, append(lineIndentation(a, text, after.Wraps, after.Start), inFieldLang(after, lineAtCaret(loc, text, after.Wraps, after.Start))...)...)
+		// Its line indentation, then its format (paragraph indentation),
+		// then the line, as getTextInfoSpeech has them.
+		items := append(lineIndentation(a, text, after.Wraps, after.Start), fieldIndentSpeech(a, after)...)
+		sayNVDA(a, append(items, inFieldLang(after, lineAtCaret(loc, text, after.Wraps, after.Start))...)...)
 	case editMoveParagraph:
 		// The paragraph (the text between line breaks, however it wraps),
 		// with no indentation: NVDA reports that only by line
 		// (getTextInfoSpeech's reportIndentation).
-		sayNVDA(a, inFieldLang(after, lineAtCaret(loc, text, nil, after.Start))...)
+		sayNVDA(a, append(fieldIndentSpeech(a, after), inFieldLang(after, lineAtCaret(loc, text, nil, after.Start))...)...)
 	case editBackspace, editBackspaceWord:
 		// The text before the caret that went, as NVDA reads it before
 		// sending the key: the character (or its word) before the caret.

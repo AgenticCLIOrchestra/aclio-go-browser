@@ -48,6 +48,9 @@ type vbufNode struct {
 	// lang is the node's language, as Chromium gives it: the nearest lang
 	// attribute on it or around it ("" for none; see language.go).
 	lang string
+	// rowHeaders and columnHeaders are a table cell's row's and column's
+	// header cells (see assignTableCells).
+	rowHeaders, columnHeaders []int
 }
 
 // vbufSeg is one piece of a line: a run of text, or a single-line field

@@ -225,6 +225,8 @@ type element struct {
 	// (FocusedElement.LastTreeLevel), when the session tracks it.
 	lastTreeLevel *int
 	trackLevel    bool
+	// cell is where a table cell is in its table (FocusedElement.Cell).
+	cell *BrowseTableCell
 	// caret is an editable field's text at its caret (FocusedElement.Caret).
 	caret *FieldCaret
 }
@@ -234,7 +236,7 @@ func elementOf(fe *FocusedElement) element {
 		ignored: fe.Ignored, role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name),
 		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
-		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
+		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret, cell: fe.Cell,
 	}
 }
 
@@ -246,7 +248,7 @@ func descendantOf(ad *ActiveDescendant) element {
 		ignored: ad.Ignored, role: deref(ad.Role), chromeRole: ad.ChromeRole, name: deref(ad.Name),
 		value: spokenValue(ad.Value, ad.ValueText, ad.Aria), description: deref(ad.Description),
 		state: ad.AXState, posInSet: derefInt(ad.PosInSet), setSize: derefInt(ad.SetSize),
-		lastTreeLevel: ad.LastTreeLevel, trackLevel: ad.TrackTreeLevel,
+		lastTreeLevel: ad.LastTreeLevel, trackLevel: ad.TrackTreeLevel, cell: ad.Cell,
 	}
 }
 
@@ -371,10 +373,12 @@ func roleWord(e element, w wording) string {
 }
 
 // enteredContext is the part of cur not shared with prev, counted from the
-// outermost: the contexts focus has just moved into.
+// outermost: the contexts focus has just moved into. An item is compared
+// by its role, name and description, as VoiceOver tells them apart
+// (enteredContextNVDA compares its table cell too).
 func enteredContext(cur, prev []ContextItem) []ContextItem {
 	i := 0
-	for i < len(cur) && i < len(prev) && cur[i] == prev[i] {
+	for i < len(cur) && i < len(prev) && cur[i].Role == prev[i].Role && cur[i].Name == prev[i].Name && cur[i].Description == prev[i].Description {
 		i++
 	}
 	return cur[i:]

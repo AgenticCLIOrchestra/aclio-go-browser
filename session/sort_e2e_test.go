@@ -9,7 +9,8 @@ import (
 
 // A row or column header's aria-sort is a state to NVDA: "sorted
 // ascending", "sorted descending", "sorted" for any other value, nothing
-// for "none"; read with the header in browse mode and on focus.
+// for "none"; read with the header in browse mode and on focus (its place
+// after, as a focused cell says it).
 func TestE2ESortedHeaders(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/sorted")
@@ -31,7 +32,7 @@ func TestE2ESortedHeaders(t *testing.T) {
 	if err := b.active.Focus("[role=columnheader]"); err != nil {
 		t.Fatal(err)
 	}
-	if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"table", "Date", "column header", "sorted ascending"}) {
+	if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"table", "Date", "column header", "sorted ascending", "row 1", "column 1"}) { // its place, as any cell
 		t.Errorf("focus: NVDA %q", nvda)
 	}
 }

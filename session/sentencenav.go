@@ -18,7 +18,9 @@ import (
 // past either end of the text nothing moves, and the sentence at the caret
 // is read again. The move is taken from the caret before the key, as on
 // Windows (Playwright on macOS makes Option+Up arrow a move to the
-// paragraph's start). A rich text editor isn't moved yet.
+// paragraph's start). A rich text editor is moved over its text as NVDA's
+// compound TextInfo has it, the sentence read with its fields
+// (richMoveBySentence).
 
 // sentenceMove is where moving by sentence from rune offset off of text
 // puts the caret, forward or back, and whether it moved.
@@ -79,5 +81,5 @@ func moveBySentence(a *announcer, before fieldCaret, forward, skim bool) {
 		fieldSayAll(a)
 		return
 	}
-	sayNVDA(a, inFieldLang(before, fieldSentenceAt(localeOf(a), text, to))...)
+	sayNVDA(a, append(fieldIndentSpeech(a, before), inFieldLang(before, fieldSentenceAt(localeOf(a), text, to))...)...)
 }

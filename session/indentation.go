@@ -103,3 +103,48 @@ func indentationSpeech(a *announcer, indent string, blank bool, cache *string) [
 	}
 	return out
 }
+
+// Paragraph indentation in a plain text field (NVDA's
+// reportParagraphIndentation, off by default): its text's format has the
+// field's first line indent (Chromium's text-indent attribute), which NVDA
+// says as it changes from the one its format cache for the field has
+// (getFormatFieldSpeech): "first line indent 0.50 inches" when the field
+// has one and it hadn't, "no first line indent" when it no longer has. The
+// cache is the focused field's, filled as focus reads its line (see
+// preset.AnnounceNVDA) and moving its caret reads its text.
+
+// focusFieldIndent starts the format cache of fe, focus having moved to
+// it: what reading its line on focus put there (nothing when no line was
+// read: its text selected, or none).
+func focusFieldIndent(a *announcer, fe *preset.FocusedElement) {
+	st := a.nvda
+	if st == nil {
+		return
+	}
+	st.fieldIndent = nil
+	c := fe.Caret
+	if c == nil || c.Rich || c.Selected != "" || strings.TrimSpace(c.Line) == "" || !nvdaSettingsOf(st).ReportParagraphIndentation {
+		return
+	}
+	v := c.FirstLineIndentMM
+	st.fieldIndent = &v
+}
+
+// fieldIndentSpeech is what NVDA says of plain field c's first line indent
+// reading its text at the caret, before the text, after its format cache,
+// which moves on to it.
+func fieldIndentSpeech(a *announcer, c fieldCaret) []string {
+	st := a.nvda
+	if st == nil || c.Rich || !nvdaSettingsOf(st).ReportParagraphIndentation {
+		return nil
+	}
+	old, v := st.fieldIndent, c.Indent
+	st.fieldIndent = &v
+	switch {
+	case old == nil && v == 0, old != nil && *old == v:
+		return nil
+	case v == 0:
+		return []string{tr(a, "no first line indent")}
+	}
+	return []string{tr(a, "first line indent") + " " + preset.NVDALength(localeOf(a), v)}
+}
