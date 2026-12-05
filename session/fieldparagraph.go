@@ -27,11 +27,20 @@ type fieldLine struct {
 	brk        bool
 }
 
-// fieldLines are text's lines.
-func fieldLines(text []rune) []fieldLine {
+// fieldLines are text's lines as laid out: broken at its line breaks, and
+// where it wraps (wraps: the rune offsets wrapped lines start at, see
+// fieldCaret.Wraps), a wrapped line ending with no break.
+func fieldLines(text []rune, wraps []int) []fieldLine {
 	var out []fieldLine
-	start := 0
+	start, w := 0, 0
 	for i, r := range text {
+		for w < len(wraps) && wraps[w] <= start {
+			w++
+		}
+		if w < len(wraps) && wraps[w] == i {
+			out = append(out, fieldLine{start, i, false})
+			start = i
+		}
 		if r == '\n' {
 			out = append(out, fieldLine{start, i, true})
 			start = i + 1
@@ -40,14 +49,23 @@ func fieldLines(text []rune) []fieldLine {
 	return append(out, fieldLine{start, len(text), false})
 }
 
-// fieldLineAt is the index of the line of lines with rune offset off.
+// fieldLineAt is the index of the line of lines with rune offset off: at a
+// wrap, the wrapped line's (the caret is drawn at its start).
 func fieldLineAt(lines []fieldLine, off int) int {
 	for i, l := range lines {
-		if off <= l.end {
+		if off < l.end || off == l.end && (l.brk || i == len(lines)-1) {
 			return i
 		}
 	}
 	return len(lines) - 1
+}
+
+// fieldLineText is the text of the line of text at rune offset off, as laid
+// out (wraps), its line break left out.
+func fieldLineText(text []rune, wraps []int, off int) string {
+	lines := fieldLines(text, wraps)
+	l := lines[fieldLineAt(lines, min(max(off, 0), len(text)))]
+	return string(text[l.start:l.end])
 }
 
 // singleBreakMove is the line moving to the next (or previous) single line
@@ -160,7 +178,7 @@ func paragraphSpeech(a *announcer, text []rune, lines []fieldLine, l int, multi 
 // instead.
 func moveFieldParagraph(a *announcer, c fieldCaret, style preset.NVDAParagraphStyle, forward, skim bool) {
 	text := []rune(c.Text)
-	lines := fieldLines(text)
+	lines := fieldLines(text, c.Wraps)
 	from := fieldLineAt(lines, c.End)
 	multi := style == preset.NVDAParagraphMultiLineBreak
 	var to int

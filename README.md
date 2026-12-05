@@ -329,8 +329,12 @@ read before and after each key, so what's spoken is what the browser did. VoiceO
     anything. Modifiers on their own and Caps Lock, Num Lock and Scroll Lock aren't named.
 - **Moving the caret:** the arrows and Home / End speak the character at the caret ("blank" past the end or on a line
   break). Control+ArrowLeft / ArrowRight speak the word, and a space after a word belongs to it. ArrowUp / ArrowDown,
-  Page Up / Page Down and Control+Home / End speak the line ("blank" when it's empty). Control+ArrowUp / ArrowDown
-  speak the paragraph the page moved to (a line of the field, with no indentation, which NVDA reports only by line);
+  Page Up / Page Down and Control+Home / End speak the line ("blank" when it's empty). A textarea's lines are the
+  lines drawn, as Chromium gives them (its IA2 line boundary): a long line it wraps is read a drawn line at a time,
+  by line, NVDA+ArrowUp, indentation and say all by line, the wraps found by laying its text out again with its
+  font and width (up to 10000 characters). Control+ArrowUp / ArrowDown
+  speak the paragraph the page moved to (the text between line breaks, however it wraps, with no indentation, which
+  NVDA reports only by line);
   with `ParagraphStyle` `singleLineBreak` or `multiLineBreak` NVDA moves the caret itself instead, the key not
   reaching the page, to the next or previous line after a line break or run of lines after a blank line, speaking it
   ("No next paragraph" / "No previous paragraph" when there is none). Not yet in a rich text editor.

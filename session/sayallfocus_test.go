@@ -25,11 +25,13 @@ func TestRuneOffsets(t *testing.T) {
 
 // A field's reading chunks from the caret: the rest of its sentence, then
 // each sentence, none past a line break; an empty line is a chunk of its own.
-// By paragraph or line, the rest of the line, then each line.
+// By paragraph or line, the rest of the line, then each line; by line, cut
+// where the text wraps too.
 func TestFieldChunks(t *testing.T) {
+	wraps := []int(nil)
 	chunkBy := func(text string, from int, unit preset.NVDASayAllUnit) []string {
 		r := []rune(text)
-		starts, ends := fieldChunks(r, from, unit)
+		starts, ends := fieldChunks(r, wraps, from, unit)
 		var out []string
 		for i := range starts {
 			out = append(out, string(r[starts[i]:ends[i]]))
@@ -42,6 +44,14 @@ func TestFieldChunks(t *testing.T) {
 			t.Errorf("by %s: %q, want %q", unit, got, want)
 		}
 	}
+	wraps = []int{5} // "Two." wrapped
+	if got, want := chunkBy("One. Two.\nThree", 0, preset.NVDASayAllLine), []string{"One. ", "Two.\n", "Three"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("by line, wrapped: %q, want %q", got, want)
+	}
+	if got, want := chunkBy("One. Two.\nThree", 0, preset.NVDASayAllParagraph), []string{"One. Two.\n", "Three"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("by paragraph, wrapped: %q, want %q", got, want)
+	}
+	wraps = nil
 	for _, c := range []struct {
 		text string
 		from int

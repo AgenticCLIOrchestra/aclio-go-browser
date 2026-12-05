@@ -82,9 +82,10 @@ func sayAllUnits(set preset.NVDASettings) string {
 
 // fieldChunks are the starts and ends of the reading chunks of text from
 // rune offset from on, by unit: the rest of the sentence there, then each
-// sentence, none running on past a line break; by paragraph or line, the
-// rest of the line (a field's paragraph is its line), then each line.
-func fieldChunks(text []rune, from int, unit preset.NVDASayAllUnit) (starts, ends []int) {
+// sentence, none running on past a line break; by paragraph, the rest of
+// the text up to a line break, then each such paragraph; by line, the same
+// cut where the text wraps too (wraps, see fieldLines).
+func fieldChunks(text []rune, wraps []int, from int, unit preset.NVDASayAllUnit) (starts, ends []int) {
 	pos := min(max(from, 0), len(text))
 	for pos < len(text) {
 		lineStart, lineEnd := pos, pos
@@ -94,6 +95,14 @@ func fieldChunks(text []rune, from int, unit preset.NVDASayAllUnit) (starts, end
 		for lineEnd < len(text) && text[lineEnd] != '\n' {
 			lineEnd++
 		}
+		if unit == preset.NVDASayAllLine {
+			for _, w := range wraps {
+				if w > pos && w < lineEnd {
+					lineEnd = w
+					break
+				}
+			}
+		}
 		end := lineEnd
 		byLine := unit == preset.NVDASayAllParagraph || unit == preset.NVDASayAllLine
 		for _, b := range sentences(string(text[lineStart:lineEnd])) {
@@ -102,7 +111,7 @@ func fieldChunks(text []rune, from int, unit preset.NVDASayAllUnit) (starts, end
 				break
 			}
 		}
-		if end == lineEnd && lineEnd < len(text) {
+		if end == lineEnd && lineEnd < len(text) && text[lineEnd] == '\n' {
 			end++ // the line break ends the line's last chunk
 		}
 		if end == pos {
@@ -128,7 +137,7 @@ func fieldSayAll(a *announcer) int {
 		return 0
 	}
 	text := []rune(c.Text)
-	starts, ends := fieldChunks(text, c.End, nvdaSettingsOf(a.nvda).SayAllReadingUnit)
+	starts, ends := fieldChunks(text, c.Wraps, c.End, nvdaSettingsOf(a.nvda).SayAllReadingUnit)
 	for i := range starts {
 		if chunk := strings.TrimSpace(string(text[starts[i]:ends[i]])); chunk != "" {
 			a.nvda.sayAllChunks = append(a.nvda.sayAllChunks, len(a.said))

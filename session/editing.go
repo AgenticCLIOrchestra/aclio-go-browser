@@ -99,7 +99,53 @@ type fieldCaret struct {
 	Protected  bool `json:"protected"`
 	OK         bool `json:"ok"`
 	Rich       bool `json:"rich"` // a contenteditable: a rich text editor (see richedit.go)
+	// Wraps are where a textarea's text wraps onto another line as it is
+	// laid out, not at a line break: the offsets the wrapped lines start at
+	// (Chromium's IA2 line boundary is the line drawn, its inline text
+	// boxes'). See wrapsJS.
+	Wraps []int `json:"wraps"`
 }
+
+// wrapsJS finds where textarea el's text wraps, as the offsets (UTF-16)
+// its wrapped lines start at: its text laid out again in a hidden element
+// with its font, spacing and width, each character's line from its box's
+// top. White space hanging at a line's end stays on it, as Chrome's line
+// boxes keep it. None for a textarea that doesn't wrap, or past
+// maxWrapChars characters (the cost of a box per character).
+const wrapsJS = `(el) => {
+  if (!(el instanceof HTMLTextAreaElement)) return [];
+  const v = el.value;
+  if (!v || v.length > ` + maxWrapChars + `) return [];
+  const cs = getComputedStyle(el);
+  if (cs.whiteSpace === 'pre' || cs.whiteSpace === 'nowrap' || (el.getAttribute('wrap') || '').toLowerCase() === 'off') return [];
+  const m = document.createElement('div');
+  for (const p of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontVariant', 'fontStretch', 'letterSpacing', 'wordSpacing',
+    'lineHeight', 'textIndent', 'textTransform', 'tabSize', 'wordBreak', 'overflowWrap', 'hyphens', 'direction', 'whiteSpace']) m.style[p] = cs[p];
+  Object.assign(m.style, { position: 'absolute', visibility: 'hidden', top: '0', left: '-99999px', padding: '0', border: '0', boxSizing: 'content-box',
+    width: (el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) + 'px' });
+  const t = document.createTextNode(v);
+  m.appendChild(t);
+  document.body.appendChild(m);
+  const r = document.createRange(), out = [];
+  let top = null;
+  for (let i = 0; i < v.length; i++) {
+    if (v[i] === '\n') { top = null; continue; }
+    const c = v.charCodeAt(i);
+    if (c >= 0xDC00 && c <= 0xDFFF) continue;
+    r.setStart(t, i); r.setEnd(t, i + (c >= 0xD800 && c <= 0xDBFF ? 2 : 1));
+    const rects = r.getClientRects();
+    if (!rects.length) continue;
+    const y = rects[0].top;
+    if (top !== null && y > top + 1) out.push(i);
+    top = y;
+  }
+  m.remove();
+  return out;
+}`
+
+// maxWrapChars is the longest textarea text wrapsJS lays out (as a string,
+// for the script).
+const maxWrapChars = "10000"
 
 // fieldCaretJS reads the focused field's text and selection: an input's or
 // textarea's value, or a contenteditable's text up to the selection.
@@ -110,7 +156,7 @@ const fieldCaretJS = `function () {
     let start = el.value.length, end = start;
     try { if (typeof el.selectionStart === 'number') { start = el.selectionStart; end = el.selectionEnd; } } catch (e) {}
     const text = protectedField ? '•'.repeat(el.value.length) : el.value;
-    return { ok: true, text, Start: start, End: end, protected: protectedField };
+    return { ok: true, text, Start: start, End: end, protected: protectedField, wraps: (` + wrapsJS + `)(el) };
   }
   if (el.isContentEditable) {
     const text = el.innerText;
@@ -246,6 +292,9 @@ func caretOf(a *announcer) fieldCaret {
 	// A password's bullets are one per code unit already.
 	if !c.Protected {
 		c.Start, c.End = runeOffset(c.Text, c.Start), runeOffset(c.Text, c.End)
+		for i, w := range c.Wraps {
+			c.Wraps[i] = runeOffset(c.Text, w)
+		}
 	}
 	return c
 }
@@ -510,11 +559,12 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 	case editMoveWord, editDeleteWord:
 		sayNVDA(a, wordAtCaret(loc, text, after.Start))
 	case editMoveLine:
-		sayNVDA(a, append(lineIndentation(a, text, after.Start), lineAtCaret(loc, text, after.Start))...)
+		sayNVDA(a, append(lineIndentation(a, text, after.Wraps, after.Start), lineAtCaret(loc, text, after.Wraps, after.Start))...)
 	case editMoveParagraph:
-		// The paragraph (a line of the field), with no indentation: NVDA
-		// reports that only by line (getTextInfoSpeech's reportIndentation).
-		sayNVDA(a, lineAtCaret(loc, text, after.Start))
+		// The paragraph (the text between line breaks, however it wraps),
+		// with no indentation: NVDA reports that only by line
+		// (getTextInfoSpeech's reportIndentation).
+		sayNVDA(a, lineAtCaret(loc, text, nil, after.Start))
 	case editBackspace, editBackspaceWord:
 		// The text before the caret that went, as NVDA reads it before
 		// sending the key: the character (or its word) before the caret.
@@ -553,7 +603,7 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 		for start > 0 && text[start-1] != '\n' {
 			start--
 		}
-		items := lineIndentation(a, text, after.Start)
+		items := lineIndentation(a, text, after.Wraps, after.Start)
 		if s := strings.TrimSpace(string(text[start:min(max(after.Start, 0), len(text))])); s != "" {
 			items = append(items, s)
 		}
@@ -590,18 +640,10 @@ func wordAtCaret(loc *nvdalocale.Locale, text []rune, caret int) string {
 	return nvdalocale.T(loc, "", "blank")
 }
 
-// lineAtCaret is the line the caret is on, "blank" for an empty one (in
-// loc).
-func lineAtCaret(loc *nvdalocale.Locale, text []rune, caret int) string {
-	caret = min(max(caret, 0), len(text))
-	start, end := caret, caret
-	for start > 0 && text[start-1] != '\n' {
-		start--
-	}
-	for end < len(text) && text[end] != '\n' {
-		end++
-	}
-	line := string(text[start:end])
+// lineAtCaret is the line the caret is on, as the text is laid out (wraps,
+// see fieldLines), "blank" for an empty one (in loc).
+func lineAtCaret(loc *nvdalocale.Locale, text []rune, wraps []int, caret int) string {
+	line := fieldLineText(text, wraps, caret)
 	if strings.TrimSpace(line) == "" {
 		return nvdalocale.T(loc, "", "blank")
 	}

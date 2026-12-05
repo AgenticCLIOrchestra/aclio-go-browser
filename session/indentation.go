@@ -24,22 +24,16 @@ import (
 // all reads by reading chunk, with none).
 
 // lineIndentation is what NVDA says for the indentation of the line at
-// caret in text, before the line, as a's settings have it.
-func lineIndentation(a *announcer, text []rune, caret int) []string {
+// caret in text, as laid out (wraps, see fieldLines: a wrapped line's own
+// leading white space, mostly none), before the line, as a's settings
+// have it.
+func lineIndentation(a *announcer, text []rune, wraps []int, caret int) []string {
 	st := a.nvda
 	mode := nvdaSettingsOf(st).ReportLineIndentation
 	if mode == "" || mode == preset.NVDAIndentationOff {
 		return nil
 	}
-	caret = min(max(caret, 0), len(text))
-	start, end := caret, caret
-	for start > 0 && text[start-1] != '\n' {
-		start--
-	}
-	for end < len(text) && text[end] != '\n' {
-		end++
-	}
-	line := text[start:end]
+	line := []rune(fieldLineText(text, wraps, caret))
 	// The leading white space, but line and page breaks
 	// (RE_INDENTATION_SPLIT's [^\S\r\n\f\v]).
 	n := 0
