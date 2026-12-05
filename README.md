@@ -573,6 +573,11 @@ read in its language, its role and states in NVDA's ("same page link Hilfe und R
   NVDA's `getSpellingSpeech` takes it: its symbols and character descriptions (a dialect falling back to its
   language's, NVDA's own language's dialects its own unless `AutoDialectSwitching`), the switch to it reported as
   reading's is ("German (not supported)", "und").
+- **Text fields:** a focused text field's text has its language too (its nearest `lang`, else the document's), as
+  Chromium gives NVDA a field's text: moving by character, word, line or sentence, NVDA+ArrowUp, Backspace and
+  Delete, and say all in it read it with that language's symbols, the switch reported. Typed characters stay in
+  NVDA's own language (`speakTypedCharacters` spells with none), as do the paragraph styles' messages. Not yet in a
+  rich text editor's focus mode speech.
 - **Live regions:** NVDA speaks a live region's text as a message, so a region in another language is read in NVDA's
   own language and symbols, with no language reported.
 

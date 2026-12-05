@@ -104,7 +104,22 @@ type fieldCaret struct {
 	// (Chromium's IA2 line boundary is the line drawn, its inline text
 	// boxes'). See wrapsJS.
 	Wraps []int `json:"wraps"`
+	// Lang is the field's language (normalized, see normalizeLang): its
+	// nearest lang attribute, else the document's (fieldLangJS), as
+	// Chromium gives its text NVDA.
+	Lang string `json:"lang"`
 }
+
+// fieldLangJS is element el's language as Blink gives its text
+// (AXObject::Language, inherited): its nearest non-empty lang attribute,
+// else the document's (see pageDOM.rootLang).
+const fieldLangJS = `(el) => {
+  for (let p = el; p && p.nodeType === 1; p = p.parentElement) {
+    const l = p.getAttribute('lang');
+    if (l) return l;
+  }
+  return ` + rootLangJS + `;
+}`
 
 // wrapsJS finds where textarea el's text wraps, as the offsets (UTF-16)
 // its wrapped lines start at: its text laid out again in a hidden element
@@ -156,7 +171,7 @@ const fieldCaretJS = `function () {
     let start = el.value.length, end = start;
     try { if (typeof el.selectionStart === 'number') { start = el.selectionStart; end = el.selectionEnd; } } catch (e) {}
     const text = protectedField ? '•'.repeat(el.value.length) : el.value;
-    return { ok: true, text, Start: start, End: end, protected: protectedField, wraps: (` + wrapsJS + `)(el) };
+    return { ok: true, text, Start: start, End: end, protected: protectedField, wraps: (` + wrapsJS + `)(el), lang: (` + fieldLangJS + `)(el) };
   }
   if (el.isContentEditable) {
     const text = el.innerText;
@@ -296,7 +311,24 @@ func caretOf(a *announcer) fieldCaret {
 			c.Wraps[i] = runeOffset(c.Text, w)
 		}
 	}
+	c.Lang = normalizeLang(c.Lang)
 	return c
+}
+
+// fieldLocale is the locale NVDA spells field c's text with: its
+// language's, NVDA's own for its own language (see textLanguage).
+func fieldLocale(a *announcer, c fieldCaret) *nvdalocale.Locale {
+	return localeFor(a, textLanguage(a, c.Lang))
+}
+
+// inFieldLang marks items, text of field c, with its language, as NVDA
+// reads a field's text (its IA2 text attributes' language): the switch to
+// it reported, its symbols (see sayNVDA).
+func inFieldLang(c fieldCaret, items ...string) []string {
+	if c.Lang == "" || len(items) == 0 {
+		return items
+	}
+	return append(append([]string{langItem(c.Lang)}, items...), langItem(""))
 }
 
 // runeOffset is the rune offset in text of UTF-16 offset u (one inside a
@@ -555,16 +587,17 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 	loc := localeOf(a)
 	switch kind {
 	case editMoveChar, editDelete:
-		sayNVDA(a, append(spellAtCaret(a, text, after.Start), delayedDescription(a, text, after.Start)...)...)
+		floc := fieldLocale(a, after)
+		sayNVDA(a, inFieldLang(after, append(spellAtCaretIn(a, floc, text, after.Start), delayedDescriptionIn(a, floc, text, after.Start)...)...)...)
 	case editMoveWord, editDeleteWord:
-		sayNVDA(a, wordAtCaret(loc, text, after.Start))
+		sayNVDA(a, inFieldLang(after, wordAtCaret(loc, text, after.Start))...)
 	case editMoveLine:
-		sayNVDA(a, append(lineIndentation(a, text, after.Wraps, after.Start), lineAtCaret(loc, text, after.Wraps, after.Start))...)
+		sayNVDA(a, append(lineIndentation(a, text, after.Wraps, after.Start), inFieldLang(after, lineAtCaret(loc, text, after.Wraps, after.Start))...)...)
 	case editMoveParagraph:
 		// The paragraph (the text between line breaks, however it wraps),
 		// with no indentation: NVDA reports that only by line
 		// (getTextInfoSpeech's reportIndentation).
-		sayNVDA(a, lineAtCaret(loc, text, nil, after.Start))
+		sayNVDA(a, inFieldLang(after, lineAtCaret(loc, text, nil, after.Start))...)
 	case editBackspace, editBackspaceWord:
 		// The text before the caret that went, as NVDA reads it before
 		// sending the key: the character (or its word) before the caret.
@@ -585,9 +618,9 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 			del = string(old[s:e])
 		}
 		if utf8.RuneCountInString(del) > 1 {
-			sayNVDA(a, del)
+			sayNVDA(a, inFieldLang(before, del)...)
 		} else {
-			sayNVDA(a, spellAtCaret(a, []rune(del), 0)...)
+			sayNVDA(a, inFieldLang(before, spellAtCaretIn(a, fieldLocale(a, before), []rune(del), 0)...)...)
 		}
 	case editSelect:
 		speakSelectionChange(a, text, selection{before.Start, before.End}, selection{after.Start, after.End})
@@ -605,7 +638,7 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 		}
 		items := lineIndentation(a, text, after.Wraps, after.Start)
 		if s := strings.TrimSpace(string(text[start:min(max(after.Start, 0), len(text))])); s != "" {
-			items = append(items, s)
+			items = append(items, inFieldLang(after, s)...)
 		}
 		sayNVDA(a, items...)
 	}

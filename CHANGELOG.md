@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.131.0] - 2026-12-05
+
+### Added
+- A focused text field's text is read in its language (its nearest `lang`, else the document's, as Chromium's text attributes give NVDA): moving by character, word, line, paragraph or sentence, NVDA+ArrowUp, Backspace / Delete and say all in the field use its symbols and character descriptions, the switch to it reported ("German (not supported)"); typed characters stay in NVDA's own language
+- `TestE2EFieldLanguage`
+
 ## [0.130.0] - 2026-12-05
 
 ### Changed
@@ -1417,6 +1423,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.131.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.130.0...v0.131.0
 [0.130.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.129.0...v0.130.0
 [0.129.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.128.0...v0.129.0
 [0.128.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.127.1...v0.128.0

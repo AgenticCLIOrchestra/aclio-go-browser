@@ -175,12 +175,15 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 	if strings.TrimSpace(line) == "" {
 		line = "blank"
 	}
-	// A text field's line, read by line: its indentation first.
+	// A text field's line, read by line: its indentation first, its text
+	// in its language.
 	var indent []string
+	items := []string{line}
 	if c.OK && !c.Rich {
 		indent = lineIndentation(a, []rune(c.Text), c.Wraps, c.Start)
+		items = inFieldLang(c, line)
 	}
-	sayNVDA(a, append(indent, line)...)
+	sayNVDA(a, append(indent, items...)...)
 	return nil
 }
 

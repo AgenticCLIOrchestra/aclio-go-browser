@@ -141,7 +141,7 @@ func fieldSayAll(a *announcer) int {
 	for i := range starts {
 		if chunk := strings.TrimSpace(string(text[starts[i]:ends[i]])); chunk != "" {
 			a.nvda.sayAllChunks = append(a.nvda.sayAllChunks, len(a.said))
-			sayNVDA(a, chunk)
+			sayNVDA(a, inFieldLang(c, chunk)...)
 		}
 	}
 	if len(starts) > 0 {
