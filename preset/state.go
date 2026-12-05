@@ -169,11 +169,28 @@ type FocusedElement struct {
 	// (speech's oldTreeLevel, kept across all its speech), when
 	// TrackTreeLevel is set (by the session, see NVDATreeLevelAfter);
 	// otherwise the element before's level stands in for it.
-	LastTreeLevel    *int              `json:"-"`
-	TrackTreeLevel   bool              `json:"-"`
-	AXState                            // states and properties, from Chromium's accessibility tree
-	Aria             map[string]string `json:"aria,omitempty"`             // aria-* attributes no other field covers
-	ActiveDescendant *ActiveDescendant `json:"activeDescendant,omitempty"` // element aria-activedescendant points at
+	LastTreeLevel  *int `json:"-"`
+	TrackTreeLevel bool `json:"-"`
+	// TableCell is where the element, a table cell (a cell, grid cell, row
+	// header or column header), is in its table, from the grid Chromium's
+	// table info (AXTableInfo) makes of it, aria-rowindex / aria-colindex
+	// giving its row and column (NVDA's presentational numbers), its
+	// headers' text their accessible names; nil for anything else.
+	TableCell *BrowseTableCell `json:"-"`
+	// LastTableCell is the table cell NVDA last spoke (speech's
+	// _speechState, kept across all its speech, browse mode's too), when
+	// TrackTableCell is set (by the session, see NVDATableCellAfter);
+	// otherwise the cell spoken for the element before stands in for it.
+	LastTableCell  NVDATableCellState `json:"-"`
+	TrackTableCell bool               `json:"-"`
+	// LastAncestorStates is which focus ancestors NVDA has had a state
+	// change for since focus last moved, when TrackAncestorStates is set
+	// (by the session, see NVDAAncestorStatesAfter); otherwise none has.
+	LastAncestorStates  NVDAAncestorStates `json:"-"`
+	TrackAncestorStates bool               `json:"-"`
+	AXState                                // states and properties, from Chromium's accessibility tree
+	Aria                map[string]string  `json:"aria,omitempty"`             // aria-* attributes no other field covers
+	ActiveDescendant    *ActiveDescendant  `json:"activeDescendant,omitempty"` // element aria-activedescendant points at
 }
 
 // NameSource is one source of an element's accessible name that had a value,
@@ -259,6 +276,10 @@ type ContextItem struct {
 	// it: its accessible description, or for a dialog NVDA reads the text
 	// of (a native <dialog>, an alertdialog), that text.
 	Description string `json:"description,omitempty"`
+	// State is its states and properties, from Chromium's accessibility
+	// tree (a header's aria-sort from the DOM, as on FocusedElement): NVDA
+	// speaks the states a focus ancestor gains (its event_stateChange).
+	State AXState `json:"-"`
 }
 
 // ActiveDescendant is the item a focused composite widget designates via
@@ -281,6 +302,9 @@ type ActiveDescendant struct {
 	// LastTreeLevel and TrackTreeLevel are as FocusedElement's.
 	LastTreeLevel  *int `json:"-"`
 	TrackTreeLevel bool `json:"-"`
+	// TableCell is as FocusedElement's (NVDA speaks the active descendant
+	// after the focused element, from the table cell state that leaves).
+	TableCell *BrowseTableCell `json:"-"`
 	AXState
 	Aria    map[string]string `json:"aria,omitempty"`
 	Missing bool              `json:"missing,omitempty"`

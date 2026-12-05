@@ -1,6 +1,7 @@
 package preset
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
@@ -11,7 +12,9 @@ import (
 // fillTableCellInfo_IATable2, the header cells' text from virtualBuffers),
 // and what speech says entering a cell (getControlFieldSpeech's table cell
 // case and getPropertiesSpeech's row and column numbers, which remember
-// the last cell spoken in _speechState).
+// the last cell spoken in _speechState). In focus mode, a focused cell's
+// place is spoken as part of the object (getObjectSpeech), with the same
+// state.
 
 // BrowseTableCell is where a table cell (a cell, grid cell, row header or
 // column header) is in its table, as Chromium gives NVDA.
@@ -31,7 +34,8 @@ type BrowseTableCell struct {
 	RowSpan, ColumnSpan int
 	// RowHeaders and ColumnHeaders are the text of its row's and column's
 	// header cells, itself left out, one per line (NVDA's
-	// table-rowheadertext / table-columnheadertext).
+	// table-rowheadertext / table-columnheadertext; in focus mode, the
+	// header cells' accessible names, IAccessibleTableCell's).
 	RowHeaders, ColumnHeaders string
 }
 
@@ -65,16 +69,42 @@ func NVDABrowseCell(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, st N
 	if c == nil || NVDABrowseCategory(&set, f) != BrowseCell {
 		return nil, st
 	}
-	coords := set.ReportTableCellCoords
-	rowHeaders := set.ReportTableHeaders == NVDATableHeadersRowsAndColumns || set.ReportTableHeaders == NVDATableHeadersRows
-	columnHeaders := set.ReportTableHeaders == NVDATableHeadersRowsAndColumns || set.ReportTableHeaders == NVDATableHeadersColumns
-	rowSpan, columnSpan := max(c.RowSpan, 1), max(c.ColumnSpan, 1)
+	out, st := cellPlaceNVDA(loc, set, *c, st, c.Row > 0, c.Column > 0)
+	e := browseElement(f)
+	out = append(out, stateWordsNVDA(loc, e, roleOfNVDA(e), false)...)
+	out = appendNonEmpty(out, currentNVDA(loc, f.Current))
+	return append(out, detailsNVDA(loc, f.Details)...), st
+}
+
+// cellPlaceNVDA is what NVDA says of where cell c is, under s, after st
+// (getPropertiesSpeech's table cell part), and the state after it: the
+// row's header text and "row 2" ("through 4" for a cell spanning rows)
+// when row is set and the row changed, the column's likewise when column
+// is set and the column changed, and "through row 4 column 5" for a cell
+// spanning both. row and column are whether the cell's row and column
+// numbers are given at all; with neither, nothing is said and st stays as
+// it was.
+func cellPlaceNVDA(loc *nvdalocale.Locale, s NVDASettings, c BrowseTableCell, st NVDATableCellState, row, column bool) ([]string, NVDATableCellState) {
+	if !row && !column {
+		return nil, st
+	}
+	coords := s.ReportTableCellCoords
+	rowHeaders := s.ReportTableHeaders == NVDATableHeadersRowsAndColumns || s.ReportTableHeaders == NVDATableHeadersRows
+	columnHeaders := s.ReportTableHeaders == NVDATableHeadersRowsAndColumns || s.ReportTableHeaders == NVDATableHeadersColumns
+	// A span left out with its number counts as 1, as NVDA defaults it.
+	rowSpan, columnSpan := 1, 1
+	if row {
+		rowSpan = max(c.RowSpan, 1)
+	}
+	if column {
+		columnSpan = max(c.ColumnSpan, 1)
+	}
 	same := c.Table != 0 && c.Table == st.Table
 	if c.Table != 0 {
 		st.Table = c.Table
 	}
 	var out []string
-	if c.Row > 0 && (!same || c.Row != st.Row || rowSpan != st.RowSpan) {
+	if row && (!same || c.Row != st.Row || rowSpan != st.RowSpan) {
 		if rowHeaders {
 			out = appendNonEmpty(out, c.RowHeaders)
 		}
@@ -87,7 +117,7 @@ func NVDABrowseCell(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, st N
 		}
 		st.Row, st.RowSpan = c.Row, rowSpan
 	}
-	if c.Column > 0 && (!same || c.Column != st.Column || columnSpan != st.ColumnSpan) {
+	if column && (!same || c.Column != st.Column || columnSpan != st.ColumnSpan) {
 		if columnHeaders {
 			out = appendNonEmpty(out, c.ColumnHeaders)
 		}
@@ -104,8 +134,27 @@ func NVDABrowseCell(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, st N
 		out = append(out, nvdalocale.TNamed(loc, "", "through row {row} column {column}", map[string]string{
 			"row": strconv.Itoa(c.Row + rowSpan - 1), "column": strconv.Itoa(c.Column + columnSpan - 1)}))
 	}
-	e := browseElement(f)
-	out = append(out, stateWordsNVDA(loc, e, roleOfNVDA(e), false)...)
-	out = appendNonEmpty(out, currentNVDA(loc, f.Current))
-	return append(out, detailsNVDA(loc, f.Details)...), st
+	return out, st
+}
+
+// cellKindsNVDA are NVDA's roles of a table cell.
+var cellKindsNVDA = []string{"TABLECELL", "TABLEROWHEADER", "TABLECOLUMNHEADER"}
+
+// focusCellNVDA is what NVDA says of where e, a table cell, is as it
+// speaks it on focus (getObjectSpeech with OutputReason.FOCUS), under s,
+// after st, and the state after it. Its row number and span are left out
+// with tables off, or with coordinates off and no row headers reported; its
+// column's likewise with no column headers (_objectSpeech_calculateAllowedProps).
+// numbered reports whether a row or column number is left in, which keeps
+// the cell's role unspoken (getPropertiesSpeech's silentRolesOnFocus).
+func focusCellNVDA(loc *nvdalocale.Locale, s NVDASettings, e element, st NVDATableCellState) (out []string, numbered bool, after NVDATableCellState) {
+	c := e.cell
+	if c == nil || e.ignored || !slices.Contains(cellKindsNVDA, roleOfNVDA(e).kind) {
+		return nil, false, st
+	}
+	h := s.ReportTableHeaders
+	row := c.Row > 0 && s.ReportTables && (s.ReportTableCellCoords || h == NVDATableHeadersRowsAndColumns || h == NVDATableHeadersRows)
+	column := c.Column > 0 && s.ReportTables && (s.ReportTableCellCoords || h == NVDATableHeadersRowsAndColumns || h == NVDATableHeadersColumns)
+	out, after = cellPlaceNVDA(loc, s, *c, st, row, column)
+	return out, row || column, after
 }

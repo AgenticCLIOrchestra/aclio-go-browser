@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.136.0] - 2026-12-05
+
+### Added
+- In focus mode, NVDA says where a focused table cell, grid cell, row header or column header (or the active descendant) is, as its getPropertiesSpeech does on focus: the row's header text and "row 2" ("through 4"), the column's header text and "column 3" ("through 5"), "through row 4 column 5", after the description and keyboard shortcut. The row part comes only when the row changed and the column part only when the column did, since the last cell spoken in the same table; browse mode's cells share that state (NVDA's single `_speechState`). `ReportTableHeaders`, `ReportTableCellCoords` and `ReportTables` apply as `_objectSpeech_calculateAllowedProps` has them, and a cell's role stays unspoken when it has a row or column number
+- `FocusedElement.TableCell` / `ActiveDescendant.TableCell`: where the cell is, from the grid Chromium's table info makes (browse mode's), `aria-rowindex` / `aria-colindex` giving the numbers; `FocusedElement.TrackTableCell` / `LastTableCell` and `preset.NVDATableCellAfter` for the state
+- NVDA speaks the focused element's (or active descendant's) new description (`event_descriptionChange`), and the states a focus ancestor gains, negative ones included (`event_stateChange`, e.g. a column header's "sorted ascending" as the button in it is pressed); `ContextItem.State` carries an ancestor's states
+- The page queues, for NVDA alone, a change to the text of the `aria-describedby` targets, an `aria-sort`, and the watched attributes on the focus's ancestors; VoiceOver goes on from the element as it last heard of it (`preset.AnnounceAllSince`)
+- `TestE2EFocusGridCells`
+
+### Changed
+- NVDA no longer speaks a focused element's (or active descendant's) name change when the name comes from its contents: Chromium fires no name change for it, so a button going from "Play" to "Pause" is silent; an `aria-label` change is still spoken
+- README: the note that NVDA doesn't say table coordinates or list item counts is gone (its focus speech has no list item counts)
+- A focused cell's grid is kept per table until the table's rows, cells or header names change, so moving through a large table, a roving tabindex or selection moving with focus, doesn't read the whole table on every focus
+- NVDA says an unnamed (layout) ancestor's states in full, without the negative ones, on its first state change since focus moved, as its empty speech cache does; later changes say the states it gained, the negative ones included
+
 ## [0.135.0] - 2026-12-05
 
 ### Added
@@ -1470,6 +1485,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.136.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.135.0...v0.136.0
 [0.135.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.134.1...v0.135.0
 [0.134.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.134.0...v0.134.1
 [0.134.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.133.1...v0.134.0

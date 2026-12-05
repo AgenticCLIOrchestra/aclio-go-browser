@@ -226,7 +226,11 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	fe.Current, fe.Protected, fe.Sort = current, protected, headerSort(ax.Role, sort)
 	fe.Context, fe.NodeID, fe.ChromeRole = ax.Context, ax.NodeID, ax.ChromeRole
 	dialogDescriptions(s, fe.Context, ax.ContextIDs)
+	contextSorts(s, fe.Context, ax.ContextIDs)
 	axExtras(s, ax, &fe.AXState)
+	if t := cellTable(ax.Role, ax.Context, ax.ContextIDs); t != 0 {
+		fe.TableCell = focusedCell(s, t, ax.NodeID)
+	}
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing {
 		current, sort := ad.Current, ad.Sort
 		adID, err := callForObject(s, id, activeDescendantJS)
@@ -244,11 +248,39 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		ad.NodeID, ad.Current, ad.ChromeRole, ad.Sort = ax.NodeID, current, ax.ChromeRole, headerSort(ax.Role, sort)
 		// Its ancestors inside the focused element (a group of options, say).
 		if i := slices.Index(ax.ContextIDs, fe.NodeID); i >= 0 {
+			contextSorts(s, ax.Context[i+1:], ax.ContextIDs[i+1:])
 			ad.Context = slices.Clone(ax.Context[i+1:])
 		}
 		axExtras(s, ax, &ad.AXState)
+		if t := cellTable(ax.Role, ax.Context, ax.ContextIDs); t != 0 {
+			ad.TableCell = focusedCell(s, t, ax.NodeID)
+		}
 	}
 	return nil
+}
+
+// contextSorts gives each row or column header in ctx (with
+// backendDOMNodeIds ids) its aria-sort, which Chromium's tree for CDP leaves
+// out, as Chromium reads it (ariaSort), in its states.
+func contextSorts(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
+	for i := range ctx {
+		if i >= len(ids) || (ctx[i].Role != "columnheader" && ctx[i].Role != "rowheader") {
+			continue
+		}
+		var desc struct {
+			Node struct {
+				Attributes []string `json:"attributes"`
+			} `json:"node"`
+		}
+		if cdpSend(s, "DOM.describeNode", map[string]any{"backendNodeId": ids[i]}, &desc) != nil {
+			continue
+		}
+		for j := 0; j+1 < len(desc.Node.Attributes); j += 2 {
+			if desc.Node.Attributes[j] == "aria-sort" {
+				ctx[i].State.Sort = ariaSort(desc.Node.Attributes[j+1])
+			}
+		}
+	}
 }
 
 // dialogDescriptions gives each dialog in ctx (with backendDOMNodeIds ids)
@@ -832,6 +864,7 @@ func axContextNodes(nodes []cdpAXNode, id string) ([]preset.ContextItem, []int) 
 		if n.Description != nil {
 			item.Description = n.Description.Value
 		}
+		item.State = axState(n)
 		ctx = append(ctx, item)
 		ids = append(ids, n.BackendNodeID)
 	}

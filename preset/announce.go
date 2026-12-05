@@ -128,7 +128,15 @@ func Announce(cur, prev *FocusedElement, lang Language) []string {
 // VoiceOver, nvda NVDA (nil for NVDA's own English); s are NVDA's settings
 // (nil for its defaults).
 func AnnounceAll(cur, prev *FocusedElement, lang Language, nvda *nvdalocale.Locale, s *NVDASettings) []Announcement {
-	return mergeFeeds(Announce(cur, prev, lang), AnnounceNVDA(nvda, s, cur, prev))
+	return AnnounceAllSince(cur, prev, prev, lang, nvda, s)
+}
+
+// AnnounceAllSince is AnnounceAll when the two screen readers last heard of
+// the focus at different times: VoiceOver as voiceOverPrev, NVDA as
+// nvdaPrev (NVDA hears some changes VoiceOver doesn't: see
+// session.StartAnnouncing).
+func AnnounceAllSince(cur, voiceOverPrev, nvdaPrev *FocusedElement, lang Language, nvda *nvdalocale.Locale, s *NVDASettings) []Announcement {
+	return mergeFeeds(Announce(cur, voiceOverPrev, lang), AnnounceNVDA(nvda, s, cur, nvdaPrev))
 }
 
 // mergeFeeds marks each item of voiceOver and nvda with who says it, keeping
@@ -227,6 +235,22 @@ type element struct {
 	trackLevel    bool
 	// caret is an editable field's text at its caret (FocusedElement.Caret).
 	caret *FieldCaret
+	// nameFromContents is set when its name comes from its contents
+	// (Chromium's NameFrom kContents).
+	nameFromContents bool
+	// cell is where it is in its table, when it is a table cell.
+	cell *BrowseTableCell
+}
+
+// nameFromContents reports whether the name sources give a name that comes
+// from the element's contents: the first one not superseded is "contents".
+func nameFromContents(sources []NameSource) bool {
+	for _, ns := range sources {
+		if !ns.Superseded {
+			return ns.From == "contents"
+		}
+	}
+	return false
 }
 
 func elementOf(fe *FocusedElement) element {
@@ -235,6 +259,7 @@ func elementOf(fe *FocusedElement) element {
 		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
+		nameFromContents: nameFromContents(fe.NameSources), cell: fe.TableCell,
 	}
 }
 
@@ -247,6 +272,7 @@ func descendantOf(ad *ActiveDescendant) element {
 		value: spokenValue(ad.Value, ad.ValueText, ad.Aria), description: deref(ad.Description),
 		state: ad.AXState, posInSet: derefInt(ad.PosInSet), setSize: derefInt(ad.SetSize),
 		lastTreeLevel: ad.LastTreeLevel, trackLevel: ad.TrackTreeLevel,
+		nameFromContents: nameFromContents(ad.NameSources), cell: ad.TableCell,
 	}
 }
 
@@ -371,13 +397,20 @@ func roleWord(e element, w wording) string {
 }
 
 // enteredContext is the part of cur not shared with prev, counted from the
-// outermost: the contexts focus has just moved into.
+// outermost: the contexts focus has just moved into. An ancestor is the same
+// by its role, name and description, whatever its states.
 func enteredContext(cur, prev []ContextItem) []ContextItem {
 	i := 0
-	for i < len(cur) && i < len(prev) && cur[i] == prev[i] {
+	for i < len(cur) && i < len(prev) && sameContext(cur[i], prev[i]) {
 		i++
 	}
 	return cur[i:]
+}
+
+// sameContext reports whether a and b have the same role, name and
+// description.
+func sameContext(a, b ContextItem) bool {
+	return a.Role == b.Role && a.Name == b.Name && a.Description == b.Description
 }
 
 func appendNonEmpty(out []string, items ...string) []string {
