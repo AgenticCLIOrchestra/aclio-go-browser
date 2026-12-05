@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
 )
 
 // Tables in NVDA's browse mode: each table's grid, as Chromium's table info
@@ -157,59 +158,172 @@ func assignTableCells(b *vbuf) {
 		if n := positiveAttr(b, t, "aria-colcount"); n > 0 {
 			f.Columns = n
 		}
-		if rows == 0 || columns == 0 {
-			continue
-		}
-		rowHeaders, colHeaders := map[int][]int{}, map[int][]int{}
-		for _, c := range cells {
-			switch roleOfNode(b, c.node) {
-			case "columnheader":
-				for x := c.column; x < c.column+c.columnSpan; x++ {
-					colHeaders[x] = append(colHeaders[x], c.node)
-				}
-			case "rowheader":
-				for y := c.row; y < c.row+c.rowSpan; y++ {
-					rowHeaders[y] = append(rowHeaders[y], c.node)
-				}
-			}
-		}
-		headerText := func(headers []int, self int) string {
-			var parts []string
-			for _, h := range headers {
-				if h == self {
-					continue // a header doesn't head itself (virtualBuffers skips the self-reference)
-				}
-				if s := strings.TrimSpace(b.textOf(h)); s != "" {
-					parts = append(parts, s)
-				}
-			}
-			return strings.Join(parts, "\n")
-		}
-		for _, c := range cells {
-			cell := &preset.BrowseTableCell{
-				Table: b.nodes[t].ax.BackendNodeID,
-				Row:   c.row + 1, Column: c.column + 1,
-				GridRow: c.row + 1, GridColumn: c.column + 1,
-				RowSpan: c.rowSpan, ColumnSpan: c.columnSpan,
-				RowHeaders:    headerText(rowHeaders[c.row], c.node),
-				ColumnHeaders: headerText(colHeaders[c.column], c.node),
-			}
-			if n := positiveAttr(b, c.node, "aria-rowindex"); n > 0 {
-				cell.Row = n
-			} else if p := b.nodes[c.node].parent; p >= 0 {
-				for ; p >= 0 && p != t; p = b.nodes[p].parent {
-					if roleOfNode(b, p) == "row" {
-						if n := positiveAttr(b, p, "aria-rowindex"); n > 0 {
-							cell.Row = n
-						}
-						break
-					}
-				}
-			}
-			if n := positiveAttr(b, c.node, "aria-colindex"); n > 0 {
-				cell.Column = n
-			}
-			b.nodes[c.node].field.Cell = cell
+		for node, cell := range tableCellPlaces(b, t, cells, rows, columns, b.textOf) {
+			b.nodes[node].field.Cell = cell
 		}
 	}
+}
+
+// tableCellPlaces is where each of table t's cells (its grid: cells, rows
+// and columns) is, by node: its row and column (aria-rowindex, on the cell
+// or its row, and aria-colindex when set), spans, and the text of its row's
+// and column's header cells (each header's headerText), the cell itself
+// left out. A table with no rows or no columns gives its cells no place.
+func tableCellPlaces(b *vbuf, t int, cells []tableCellOf, rows, columns int, headerText func(int) string) map[int]*preset.BrowseTableCell {
+	out := map[int]*preset.BrowseTableCell{}
+	if rows == 0 || columns == 0 {
+		return out
+	}
+	rowHeaders, colHeaders := map[int][]int{}, map[int][]int{}
+	for _, c := range cells {
+		switch roleOfNode(b, c.node) {
+		case "columnheader":
+			for x := c.column; x < c.column+c.columnSpan; x++ {
+				colHeaders[x] = append(colHeaders[x], c.node)
+			}
+		case "rowheader":
+			for y := c.row; y < c.row+c.rowSpan; y++ {
+				rowHeaders[y] = append(rowHeaders[y], c.node)
+			}
+		}
+	}
+	headersText := func(headers []int, self int) string {
+		var parts []string
+		for _, h := range headers {
+			if h == self {
+				continue // a header doesn't head itself (virtualBuffers skips the self-reference)
+			}
+			if s := strings.TrimSpace(headerText(h)); s != "" {
+				parts = append(parts, s)
+			}
+		}
+		return strings.Join(parts, "\n")
+	}
+	for _, c := range cells {
+		cell := &preset.BrowseTableCell{
+			Table: b.nodes[t].ax.BackendNodeID,
+			Row:   c.row + 1, Column: c.column + 1,
+			GridRow: c.row + 1, GridColumn: c.column + 1,
+			RowSpan: c.rowSpan, ColumnSpan: c.columnSpan,
+			RowHeaders:    headersText(rowHeaders[c.row], c.node),
+			ColumnHeaders: headersText(colHeaders[c.column], c.node),
+		}
+		if n := positiveAttr(b, c.node, "aria-rowindex"); n > 0 {
+			cell.Row = n
+		} else if p := b.nodes[c.node].parent; p >= 0 {
+			for ; p >= 0 && p != t; p = b.nodes[p].parent {
+				if roleOfNode(b, p) == "row" {
+					if n := positiveAttr(b, p, "aria-rowindex"); n > 0 {
+						cell.Row = n
+					}
+					break
+				}
+			}
+		}
+		if n := positiveAttr(b, c.node, "aria-colindex"); n > 0 {
+			cell.Column = n
+		}
+		out[c.node] = cell
+	}
+	return out
+}
+
+// focusedCell is where table cell node cell (its backendDOMNodeId) is in
+// table node table, for focus speech (preset.FocusedElement.TableCell): the
+// table's grid worked out as browse mode's, from the table's accessibility
+// subtree and its elements' table attributes, the header cells' text their
+// accessible names (IAccessibleTableCell's header cells, which NVDA names
+// them by in focus mode). nil when it can't be read, or the cell isn't in
+// the grid.
+func focusedCell(s playwright.CDPSession, table, cell int) *preset.BrowseTableCell {
+	var tree struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(s, "Accessibility.queryAXTree", map[string]any{"backendNodeId": table}, &tree) != nil {
+		return nil
+	}
+	var desc struct {
+		Node domNode `json:"node"`
+	}
+	if cdpSend(s, "DOM.describeNode", map[string]any{"backendNodeId": table, "depth": -1}, &desc) != nil {
+		return nil
+	}
+	b := &vbuf{byBackend: map[int]int{}, dom: pageDOM{table: map[int]map[string]string{}, cellTag: map[int]bool{}}}
+	var walk func(n domNode)
+	walk = func(n domNode) {
+		if n.NodeType == 1 {
+			tag := strings.ToLower(n.NodeName)
+			if tag == "td" || tag == "th" {
+				b.dom.cellTag[n.BackendNodeID] = true
+			}
+			for i := 0; i+1 < len(n.Attributes); i += 2 {
+				if name := strings.ToLower(n.Attributes[i]); slices.Contains(tableAttrs, name) {
+					if b.dom.table[n.BackendNodeID] == nil {
+						b.dom.table[n.BackendNodeID] = map[string]string{}
+					}
+					b.dom.table[n.BackendNodeID][name] = n.Attributes[i+1]
+				}
+			}
+		}
+		for _, c := range n.Children {
+			walk(c)
+		}
+	}
+	walk(desc.Node)
+	index := make(map[string]int, len(tree.Nodes))
+	for i, n := range tree.Nodes {
+		index[n.NodeID] = i
+		b.nodes = append(b.nodes, vbufNode{ax: n, parent: -1})
+		if _, dup := b.byBackend[n.BackendNodeID]; n.BackendNodeID != 0 && !dup {
+			b.byBackend[n.BackendNodeID] = i
+		}
+	}
+	for i, n := range tree.Nodes {
+		for _, c := range n.ChildIDs {
+			if ci, ok := index[c]; ok && b.nodes[ci].parent == -1 && ci != i {
+				b.nodes[ci].parent = i
+				b.nodes[i].children = append(b.nodes[i].children, ci)
+			}
+		}
+	}
+	t, ok := b.byBackend[table]
+	if !ok {
+		return nil
+	}
+	c, ok := b.byBackend[cell]
+	if !ok {
+		return nil
+	}
+	name := func(i int) string {
+		if n := b.nodes[i].ax.Name; n != nil {
+			return n.Value
+		}
+		return ""
+	}
+	cells, rows, columns := tableGrid(b, t)
+	return tableCellPlaces(b, t, cells, rows, columns, name)[c]
+}
+
+// domNode is a DOM node as DOM.describeNode gives it.
+type domNode struct {
+	BackendNodeID int       `json:"backendNodeId"`
+	NodeType      int       `json:"nodeType"`
+	NodeName      string    `json:"nodeName"`
+	Attributes    []string  `json:"attributes"`
+	Children      []domNode `json:"children"`
+}
+
+// cellTable is the backendDOMNodeId of the table a node with role, whose
+// ancestors are ctx (with backendDOMNodeIds ids), is a cell of: its
+// innermost ancestor with a table role, 0 when it isn't a table cell.
+func cellTable(role *string, ctx []preset.ContextItem, ids []int) int {
+	if role == nil || !slices.Contains(cellRoles, *role) || len(ids) != len(ctx) {
+		return 0
+	}
+	for i := len(ctx) - 1; i >= 0; i-- {
+		if slices.Contains(tableRoles, ctx[i].Role) {
+			return ids[i]
+		}
+	}
+	return 0
 }

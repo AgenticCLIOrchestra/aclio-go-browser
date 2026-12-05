@@ -43,6 +43,11 @@ type announcer struct {
 	// modals are, per document, the active aria-modal dialog's id
 	// (livemodal.go), which VoiceOver's live regions are confined to.
 	modals map[string]int
+	// voLast is the focused element as VoiceOver last heard of it, while
+	// NVDA alone has heard of it since (changeNVDA): voFor is then a.last
+	// as that left it, and voLast stands in for a.last for VoiceOver as long
+	// as a.last is still voFor.
+	voLast, voFor *preset.FocusedElement
 	// A batch of actions running (Perform): what NVDA said in it from
 	// a.said[batchFrom] on may be cut off, and focusSpans are the parts focus
 	// moving spoke (interrupt.go).
@@ -130,12 +135,44 @@ const announcerJS = `(() => {
     'aria-valuetext', 'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-description',
     'aria-hidden', 'aria-level', 'aria-posinset', 'aria-setsize', 'disabled', 'checked',
     'selected', 'value', 'required', 'readonly', 'hidden', 'open', 'title'];
+  // NVDA alone hears of more (recordNVDA): a header's aria-sort, and the
+  // states of the focus's ancestors (event_stateChange on a focus ancestor).
+  const NVDA_WATCH = WATCH.concat(['aria-sort']);
+  const recordNVDA = () => { const el = focused(); if (el && !isFrame(el)) push({ kind: 'focus', el, nvda: true }); };
+  // activeOf is the focused element's active descendant, if any.
+  const activeOf = (el) => {
+    const id = el.getAttribute('aria-activedescendant');
+    if (!id) return null;
+    const root = el.getRootNode();
+    return (root.getElementById ? root.getElementById(id) : null) || document.getElementById(id);
+  };
   new MutationObserver((ms) => {
     const el = focused();
     if (!el) return;
     const adId = el.getAttribute('aria-activedescendant');
-    if (ms.some((m) => m.target === el || (adId && m.target.id === adId))) record();
-  }).observe(document, { attributes: true, subtree: true, attributeFilter: WATCH });
+    if (ms.some((m) => (m.target === el || (adId && m.target.id === adId)) && WATCH.includes(m.attributeName))) {
+      record();
+      return;
+    }
+    const ad = activeOf(el);
+    if (ms.some((m) => m.target.contains(el) || (ad && m.target.contains(ad)))) recordNVDA();
+  }).observe(document, { attributes: true, subtree: true, attributeFilter: NVDA_WATCH });
+  // The text of the focused element's (or its active descendant's)
+  // aria-describedby targets changing changes its description, which NVDA
+  // alone speaks (event_descriptionChange).
+  const describedBy = (el) => {
+    const ids = (el.getAttribute('aria-describedby') || '').trim().split(/\s+/).filter(Boolean);
+    const root = el.getRootNode();
+    return ids.map((id) => (root.getElementById ? root.getElementById(id) : null) || document.getElementById(id)).filter(Boolean);
+  };
+  new MutationObserver((ms) => {
+    const el = focused();
+    if (!el) return;
+    const ad = activeOf(el);
+    const targets = describedBy(el).concat(ad ? describedBy(ad) : []);
+    if (!targets.length) return;
+    if (ms.some((m) => targets.some((t) => t.contains(m.target)))) recordNVDA();
+  }).observe(document, { childList: true, characterData: true, subtree: true });
 
   // Live regions.
   const elOf = (n) => (n && n.nodeType === 1 ? n : n && n.parentElement);
@@ -409,16 +446,21 @@ const announcerJS = `(() => {
     }
   } catch (e) {}
 
+  let lastNVDA = false;
   window.__aclioAnnouncer = {
     q,
     now: record,
     // peek is the time of the first entry, undefined when there is none.
     peek: () => (q.length ? q[0].t : undefined),
+    // onlyNVDA reports whether the entry next() handed over last is a focus
+    // entry NVDA alone hears of (recordNVDA).
+    onlyNVDA: () => lastNVDA,
     // A clipboard entry comes out as its text behind 'c', a batch as its
     // JSON behind 'd', a focusin as its JSON behind 'm', a value entry as
     // its JSON behind 'v'.
     next: () => {
       const e = q.shift();
+      lastNVDA = !!(e && e.nvda);
       if (!e) return e;
       if (e.kind === 'clip') return 'c' + e.text;
       if (e.kind === 'batch') return 'd' + e.json;
@@ -656,6 +698,12 @@ func processLocked(a *announcer) {
 			a.last = nil
 			continue
 		}
+		var only struct {
+			Result struct {
+				Value bool `json:"value"`
+			} `json:"result"`
+		}
+		nvdaOnly := callQueue(a, src, "onlyNVDA", announcerGroup, &only) == nil && only.Result.Value
 		fe, err := focusedOf(a.cdp, ev.Result.ObjectID)
 		if err != nil || fe == nil {
 			continue
@@ -667,10 +715,27 @@ func processLocked(a *announcer) {
 		}
 		moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
 		from := len(a.said)
-		announceFocus(a, fe)
+		if nvdaOnly && !moved {
+			changeNVDA(a, fe)
+		} else {
+			announceFocus(a, fe)
+		}
 		noteFocusSpeech(a, fe.NodeID, from, moved)
 		a.last = fe
 	}
+}
+
+// changeNVDA says what NVDA alone says for fe, still focused, changed in a
+// way VoiceOver isn't told of here (the page queued it for NVDA alone: a
+// description's text, an ancestor's state, a header's sort): NVDA's
+// events for it, whatever its mode. VoiceOver goes on from the element it
+// last heard of (see appendFocus).
+func changeNVDA(a *announcer, fe *preset.FocusedElement) {
+	if a.voFor == nil || a.voFor != a.last {
+		a.voLast = a.last
+	}
+	a.voFor = fe
+	sayFocusNVDA(a, fe)
 }
 
 // setModal records doc's active modal dialog (0 for none).

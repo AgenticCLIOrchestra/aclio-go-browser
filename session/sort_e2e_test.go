@@ -31,7 +31,9 @@ func TestE2ESortedHeaders(t *testing.T) {
 	if err := b.active.Focus("[role=columnheader]"); err != nil {
 		t.Fatal(err)
 	}
-	if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"table", "Date", "column header", "sorted ascending"}) {
+	// In another table than the cell browse mode spoke last: its row and
+	// column both, after its states.
+	if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"table", "Date", "column header", "sorted ascending", "row 1", "column 1"}) {
 		t.Errorf("focus: NVDA %q", nvda)
 	}
 }

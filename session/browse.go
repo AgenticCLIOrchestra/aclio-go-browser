@@ -319,11 +319,22 @@ func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcemen
 // NVDA's separate utterances (one per ancestor focus enters, the element,
 // its active descendant).
 func appendFocus(a *announcer, fe *preset.FocusedElement) {
+	// VoiceOver goes on from the element as it last heard of it, NVDA alone
+	// having heard of changes since (changeNVDA).
+	voPrev := a.last
+	if a.voFor != nil && a.voFor == a.last {
+		voPrev = a.voLast
+	}
+	a.voLast, a.voFor = nil, nil
 	moved := trackTreeLevel(a, fe)
+	trackTableCell(a, fe)
 	rememberFocusSpeech(a, fe)
-	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), preset.AnnounceAll(fe, a.last, a.lang, localeOf(a), settingsOf(a))...)
+	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), preset.AnnounceAllSince(fe, voPrev, a.last, a.lang, localeOf(a), settingsOf(a))...)
 	if moved {
 		a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), fe, a.nvda.treeLevel)
+	}
+	if a.nvda != nil && modeOf(a.nvda) != action.NVDAModeSleep {
+		a.nvda.cell = preset.NVDATableCellAfter(settingsOf(a), fe, a.last)
 	}
 	// A rich text editor's line at the caret, read with its fields.
 	if c := fe.Caret; c != nil && c.Rich && c.Selected == "" && moved && fe.Value != nil && strings.TrimSpace(*fe.Value) != "" {
@@ -349,6 +360,17 @@ func trackTreeLevel(a *announcer, fe *preset.FocusedElement) bool {
 	return a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
 }
 
+// trackTableCell gives fe the table cell NVDA last spoke (speech's
+// _speechState, which browse mode's cells share), for its focus speech: a
+// focused cell says its row and column only when they changed. The cell
+// is updated after speaking (NVDATableCellAfter).
+func trackTableCell(a *announcer, fe *preset.FocusedElement) {
+	if fe == nil || a.nvda == nil {
+		return
+	}
+	fe.TrackTableCell, fe.LastTableCell = true, a.nvda.cell
+}
+
 // rememberFocusSpeech keeps the last of NVDA's utterances for fe (focused or
 // changed after a.last) as its last speech (see appendUtterances).
 func rememberFocusSpeech(a *announcer, fe *preset.FocusedElement) {
@@ -362,6 +384,10 @@ func rememberFocusSpeech(a *announcer, fe *preset.FocusedElement) {
 func sayFocusNVDA(a *announcer, fe *preset.FocusedElement) {
 	if trackTreeLevel(a, fe) {
 		defer func() { a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), fe, a.nvda.treeLevel) }()
+	}
+	trackTableCell(a, fe)
+	if a.nvda != nil && modeOf(a.nvda) != action.NVDAModeSleep {
+		defer func(prev *preset.FocusedElement) { a.nvda.cell = preset.NVDATableCellAfter(settingsOf(a), fe, prev) }(a.last)
 	}
 	var said []preset.Announcement
 	for _, t := range preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, a.last) {

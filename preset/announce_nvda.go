@@ -118,7 +118,12 @@ func hasPopup(e element) bool {
 // settings s (nil for NVDA's defaults).
 //
 // Within an element, NVDA's order is name, role, value, states, description,
-// keyboard shortcut, position ("2 of 5") and level ("level 2"). Its words
+// keyboard shortcut, a table cell's place (its row's and column's headers
+// and numbers, as they changed since the last cell NVDA spoke: see
+// NVDATableCellAfter), position ("2 of 5") and level ("level 2"). Still
+// focused, it says the changes NVDA's events speak: a new name that doesn't
+// come from the contents, value, states, aria-current and description, and
+// the states a focus ancestor gained. Its words
 // differ from VoiceOver's: "edit", "check box", "not checked", "toggle button"
 // and "pressed", "menu button" and "subMenu", "unavailable", "invalid entry",
 // "main landmark", …. It doesn't speak the role of a named list item, menu
@@ -186,8 +191,46 @@ func NVDAUtteranceList(loc *nvdalocale.Locale, s *NVDASettings, cur, prev *Focus
 // utterancesNVDA is AnnounceNVDA split into NVDA's speak calls, each
 // non-empty.
 func utterancesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElement) [][]string {
-	if cur == nil || cur.Ignored {
-		return nil
+	out, _ := speechNVDA(loc, s, cur, prev)
+	return out
+}
+
+// NVDATableCellAfter is the table cell NVDA last spoke (speech's
+// _speechState) once it has said AnnounceNVDA(loc, s, cur, prev): a focused
+// table cell, or its active descendant, whose row or column it spoke
+// (cur.LastTableCell, when cur.TrackTableCell, is the one before).
+func NVDATableCellAfter(s *NVDASettings, cur, prev *FocusedElement) NVDATableCellState {
+	_, st := speechNVDA(nil, settingsOrDefaults(s), cur, prev)
+	return st
+}
+
+// cellStateBefore is the table cell NVDA last spoke before speaking cur
+// after prev: cur.LastTableCell when tracked, else the cell it spoke for
+// prev and its active descendant.
+func cellStateBefore(s NVDASettings, cur, prev *FocusedElement) NVDATableCellState {
+	if cur.TrackTableCell {
+		return cur.LastTableCell
+	}
+	var st NVDATableCellState
+	if prev == nil || prev.Ignored {
+		return st
+	}
+	_, _, st = focusCellNVDA(nil, s, elementOf(prev), st)
+	if ad := prev.ActiveDescendant; ad != nil {
+		_, _, st = focusCellNVDA(nil, s, descendantOf(ad), st)
+	}
+	return st
+}
+
+// speechNVDA is utterancesNVDA, with the table cell NVDA last spoke after
+// it (NVDATableCellAfter).
+func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElement) ([][]string, NVDATableCellState) {
+	if cur == nil {
+		return nil, NVDATableCellState{}
+	}
+	cell := cellStateBefore(s, cur, prev)
+	if cur.Ignored {
+		return nil, cell
 	}
 	var out [][]string
 	add := func(items []string) {
@@ -207,22 +250,23 @@ func utterancesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedEl
 			add(contextNVDA(loc, s, c))
 		}
 		now := elementOf(cur)
-		add(announceElementNVDA(loc, s, now, before))
+		add(announceElementNVDA(loc, s, now, before, &cell))
 		if ad := cur.ActiveDescendant; ad != nil {
 			for _, c := range ad.Context {
 				add(contextNVDA(loc, s, c))
 			}
-			add(announceElementNVDA(loc, s, descendantOf(ad), &now))
+			add(announceElementNVDA(loc, s, descendantOf(ad), &now, &cell))
 		}
-		return out
+		return out, cell
 	}
 
-	now, before := elementOf(cur), elementOf(prev)
-	var changed []string
-	if now.name != before.name {
-		changed = appendNonEmpty(changed, now.name)
+	// A focus ancestor's state changing is spoken (event_stateChange on a
+	// focus ancestor), outermost first.
+	for _, items := range ancestorStatesNVDA(loc, cur.Context, prev.Context) {
+		add(items)
 	}
-	add(append(changed, changedItemsNVDA(loc, now, before)...))
+	now, before := elementOf(cur), elementOf(prev)
+	add(append(nameChangeNVDA(now, before), changedItemsNVDA(loc, now, before)...))
 	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
 	case ad == nil:
 	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID:
@@ -237,15 +281,53 @@ func utterancesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedEl
 		for _, c := range enteredContext(ad.Context, wasCtx) {
 			add(contextNVDA(loc, s, c))
 		}
-		add(announceElementNVDA(loc, s, descendantOf(ad), was))
+		add(announceElementNVDA(loc, s, descendantOf(ad), was, &cell))
 	default:
-		a, b := descendantOf(ad), descendantOf(pad)
-		var items []string
-		if a.name != b.name {
-			items = appendNonEmpty(items, a.name)
+		for _, items := range ancestorStatesNVDA(loc, ad.Context, pad.Context) {
+			add(items)
 		}
-		add(append(items, changedItemsNVDA(loc, a, b)...))
+		a, b := descendantOf(ad), descendantOf(pad)
+		add(append(nameChangeNVDA(a, b), changedItemsNVDA(loc, a, b)...))
 	}
+	return out, cell
+}
+
+// nameChangeNVDA is what NVDA says when e, still focused, has a name other
+// than before's: the new name (event_nameChange), unless it comes from its
+// contents, when Chromium fires no name change (only text inserted and
+// removed), as for a button whose text goes from "Play" to "Pause".
+func nameChangeNVDA(e, before element) []string {
+	if e.ignored || e.name == before.name || e.nameFromContents {
+		return nil
+	}
+	return appendNonEmpty(nil, e.name)
+}
+
+// ancestorStatesNVDA is what NVDA says when focus ancestors (cur, as they
+// were in prev; the same element focused) change states: for each, the
+// state words it gained, the negative ones included (event_stateChange,
+// speaking its states with OutputReason.CHANGE), one utterance each,
+// outermost first. They are matched from the innermost, by role.
+func ancestorStatesNVDA(loc *nvdalocale.Locale, cur, prev []ContextItem) [][]string {
+	var out [][]string
+	for i := 1; i <= len(cur) && i <= len(prev); i++ {
+		c, p := cur[len(cur)-i], prev[len(prev)-i]
+		if c.Role != p.Role {
+			break
+		}
+		e, b := element{role: c.Role, state: c.State}, element{role: p.Role, state: p.State}
+		was := stateWordsNVDA(loc, b, roleOfNVDA(b), true)
+		var gained []string
+		for _, w := range stateWordsNVDA(loc, e, roleOfNVDA(e), true) {
+			if !slices.Contains(was, w) {
+				gained = append(gained, w)
+			}
+		}
+		if len(gained) > 0 {
+			out = append(out, gained)
+		}
+	}
+	slices.Reverse(out)
 	return out
 }
 
@@ -326,8 +408,10 @@ func NVDATreeLevelAfter(s *NVDASettings, cur *FocusedElement, last *int) *int {
 	return last
 }
 
-func announceElementNVDA(loc *nvdalocale.Locale, s NVDASettings, e element, before *element) []string {
-	return announceElementNVDAAs(loc, s, e, before, false)
+// cell, when not nil, is the table cell NVDA last spoke, which a table
+// cell's place is said after, and is updated.
+func announceElementNVDA(loc *nvdalocale.Locale, s NVDASettings, e element, before *element, cell *NVDATableCellState) []string {
+	return announceElementNVDAWith(loc, s, e, before, false, cell)
 }
 
 // announceElementNVDAAs is announceElementNVDA, for a query (NVDA's
@@ -336,10 +420,23 @@ func announceElementNVDA(loc *nvdalocale.Locale, s NVDASettings, e element, befo
 // description, keyboard shortcut and position (index and level) are left
 // out when s turns them off (getObjectPropertiesSpeech's allowProperties).
 func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, before *element, query bool) []string {
+	return announceElementNVDAWith(loc, s, e, before, query, nil)
+}
+
+// announceElementNVDAWith is announceElementNVDAAs, saying where a table
+// cell is when cell is set (the table cell NVDA last spoke, then updated):
+// its row's and column's headers and numbers, as they changed, after the
+// description and keyboard shortcut (getPropertiesSpeech).
+func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, before *element, query bool, cell *NVDATableCellState) []string {
 	if e.ignored {
 		return nil
 	}
 	r := roleOfNVDA(e)
+	var place []string
+	numbered := false
+	if cell != nil {
+		place, numbered, *cell = focusCellNVDA(loc, s, e, *cell)
+	}
 	var out []string
 	// The level ("level 2": Chromium's hierarchical level, of a tree item,
 	// a list item by the lists around it, a treegrid row, a heading) comes
@@ -360,7 +457,7 @@ func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, be
 	if slices.Contains(nvdaSilentValueRoles, r.kind) || value == e.name || navigable {
 		value = ""
 	}
-	if query || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (e.name == "" && value == "") {
+	if query || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (e.name == "" && value == "" && !numbered) {
 		out = appendNonEmpty(out, roleWordNVDA(loc, e, r))
 	}
 	out = appendNonEmpty(out, value)
@@ -371,6 +468,7 @@ func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, be
 	if s.ReportKeyboardShortcuts {
 		out = appendNonEmpty(out, deref(e.state.KeyShortcuts))
 	}
+	out = append(out, place...)
 	out = appendNonEmpty(out, currentNVDA(loc, e.state.Current))
 	out = append(out, detailsNVDA(loc, e.state.Details)...)
 	if s.ReportPositionInfo && setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
@@ -510,6 +608,12 @@ func changedItemsNVDA(loc *nvdalocale.Locale, e, before element) []string {
 	// at all says nothing.
 	if deref(e.state.Current) != deref(before.state.Current) {
 		out = appendNonEmpty(out, currentNVDA(loc, e.state.Current))
+	}
+	// A changed description is spoken (event_descriptionChange, with
+	// OutputReason.CHANGE, whatever reportObjectDescriptions says): Chromium
+	// fires EVENT_OBJECT_DESCRIPTIONCHANGE. None at all says nothing.
+	if e.description != before.description {
+		out = appendNonEmpty(out, e.description)
 	}
 	return out
 }

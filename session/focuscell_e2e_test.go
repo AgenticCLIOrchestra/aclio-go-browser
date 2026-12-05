@@ -1,0 +1,86 @@
+package session
+
+import (
+	"reflect"
+	"testing"
+	"time"
+)
+
+// In focus mode, NVDA says a focused grid cell's row and column headers and
+// numbers, the row's only when the row changed and the column's only when
+// the column did; a column header's sort changing as the button in it is
+// pressed (a focus ancestor's state) and a description's text changing are
+// spoken; a button's text changing isn't. VoiceOver says none of these.
+func TestE2EFocusGridCells(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<div role="grid" aria-label="People">'
+		+ '<div role="row"><span role="columnheader">Name</span>'
+		+ '<span role="columnheader" id="h"><button id="sort" onclick="document.getElementById(\'h\').setAttribute(\'aria-sort\', \'ascending\')">Age</button></span></div>'
+		+ '<div role="row"><span role="rowheader" tabindex="-1" id="ann">Ann</span><span role="gridcell" tabindex="-1" id="a30">30</span></div>'
+		+ '<div role="row"><span role="rowheader" tabindex="-1" id="bob">Bob</span><span role="gridcell" tabindex="-1" id="b41">41</span></div>'
+		+ '</div><button id="save" aria-describedby="hint">Save</button><span id="hint">Unsaved changes</span>'
+		+ '<button id="play" onclick="this.textContent = \'Pause\'">Play</button>'
+		+ '<div role="grid" tabindex="0" id="scores" aria-label="Scores" aria-activedescendant="s1"><div role="row">'
+		+ '<div role="gridcell" id="s1">1</div><div role="gridcell" id="s2">2</div></div></div>'`))
+	TakeAnnouncements(b)
+	focus := func(id string) {
+		t.Helper()
+		do(t, b, js(`document.getElementById('`+id+`').focus()`))
+	}
+	for _, c := range []struct {
+		id       string
+		vo, nvda []string
+	}{
+		{"a30", []string{"People", "grid", "30"}, []string{"People", "table", "30", "Ann", "row 2", "Age", "column 2"}},
+		{"b41", []string{"41"}, []string{"41", "Bob", "row 3"}},
+		{"bob", []string{"Bob", "row header"}, []string{"Bob", "row header", "Name", "column 1"}},
+		{"ann", []string{"Ann", "row header"}, []string{"Ann", "row header", "row 2"}},
+	} {
+		focus(c.id)
+		vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
+		if !reflect.DeepEqual(vo, c.vo) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.id, vo, c.vo)
+		}
+		if !reflect.DeepEqual(nvda, c.nvda) {
+			t.Errorf("%s: NVDA %q, want %q", c.id, nvda, c.nvda)
+		}
+	}
+
+	// The sort button: pressing it sorts its column header.
+	focus("sort")
+	TakeAnnouncements(b)
+	do(t, b, press("Enter"))
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); len(vo) != 0 || !reflect.DeepEqual(nvda, []string{"sorted ascending"}) {
+		t.Errorf("sorted: VoiceOver %q, NVDA %q, want only NVDA's \"sorted ascending\"", vo, nvda)
+	}
+
+	// The description's text changes.
+	focus("save")
+	TakeAnnouncements(b)
+	do(t, b, js(`document.getElementById('hint').textContent = 'All saved'`))
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); len(vo) != 0 || !reflect.DeepEqual(nvda, []string{"All saved"}) {
+		t.Errorf("description: VoiceOver %q, NVDA %q, want only NVDA's \"All saved\"", vo, nvda)
+	}
+
+	// A grid's active descendant cell, as it moves along the row.
+	focus("scores")
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Scores", "grid", "1"}) ||
+		!reflect.DeepEqual(nvda, []string{"Scores", "table", "1", "row 1", "column 1"}) {
+		t.Errorf("active descendant: VoiceOver %q, NVDA %q", vo, nvda)
+	}
+	do(t, b, js(`document.getElementById('scores').setAttribute('aria-activedescendant', 's2')`))
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"2"}) || !reflect.DeepEqual(nvda, []string{"2", "column 2"}) {
+		t.Errorf("active descendant moved: VoiceOver %q, NVDA %q", vo, nvda)
+	}
+
+	// A button named by its text: "Play" becoming "Pause" isn't a name
+	// change NVDA hears; with nothing else queued, VoiceOver hears nothing
+	// either.
+	focus("play")
+	TakeAnnouncements(b)
+	do(t, b, press("Enter"))
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); len(vo) != 0 || len(nvda) != 0 {
+		t.Errorf("Play to Pause: VoiceOver %q, NVDA %q, want nothing", vo, nvda)
+	}
+}
