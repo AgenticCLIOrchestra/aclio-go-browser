@@ -153,7 +153,8 @@ func TestAXContext(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &nodes); err != nil {
 		t.Fatal(err)
 	}
-	want := []preset.ContextItem{{Role: "main"}, {Role: "form", Name: "Prefs"}, {Role: "group", Name: "Sort by"}}
+	none := &preset.AXState{}
+	want := []preset.ContextItem{{Role: "main", State: none}, {Role: "form", Name: "Prefs", State: none}, {Role: "group", Name: "Sort by", State: none}}
 	if got := axContext(nodes, "7"); !reflect.DeepEqual(got, want) {
 		t.Errorf("axContext = %+v, want %+v", got, want)
 	}

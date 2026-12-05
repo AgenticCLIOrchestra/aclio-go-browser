@@ -226,6 +226,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	fe.Current, fe.Protected, fe.Sort = current, protected, headerSort(ax.Role, sort)
 	fe.Context, fe.NodeID, fe.ChromeRole = ax.Context, ax.NodeID, ax.ChromeRole
 	dialogDescriptions(s, fe.Context, ax.ContextIDs)
+	contextSorts(s, fe.Context)
 	axExtras(s, ax, &fe.AXState)
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing {
 		current, sort := ad.Current, ad.Sort
@@ -267,6 +268,31 @@ func dialogDescriptions(s playwright.CDPSession, ctx []preset.ContextItem, ids [
 		}
 		budget := 200
 		ctx[i].Description = strings.Join(dialogText(s, ids[i], &budget), " ")
+	}
+}
+
+// contextSorts gives each row or column header in ctx its sort order
+// (headerSort), which Chromium's accessibility tree over CDP doesn't report:
+// read from its aria-sort, as Chromium does.
+func contextSorts(s playwright.CDPSession, ctx []preset.ContextItem) {
+	for i := range ctx {
+		c := &ctx[i]
+		if c.State == nil || c.NodeID == 0 || (c.Role != "columnheader" && c.Role != "rowheader") {
+			continue
+		}
+		var desc struct {
+			Node struct {
+				Attributes []string `json:"attributes"`
+			} `json:"node"`
+		}
+		if cdpSend(s, "DOM.describeNode", map[string]any{"backendNodeId": c.NodeID}, &desc) != nil {
+			continue
+		}
+		for j := 0; j+1 < len(desc.Node.Attributes); j += 2 {
+			if desc.Node.Attributes[j] == "aria-sort" {
+				c.State.Sort = headerSort(&c.Role, ariaSort(desc.Node.Attributes[j+1]))
+			}
+		}
 	}
 }
 
@@ -825,7 +851,8 @@ func axContextNodes(nodes []cdpAXNode, id string) ([]preset.ContextItem, []int) 
 		if n.Ignored || n.Role == nil || n.Role.Type != "role" || n.Role.Value == "generic" || n.Role.Value == "none" {
 			continue
 		}
-		item := preset.ContextItem{Role: n.Role.Value}
+		st := axState(n)
+		item := preset.ContextItem{Role: n.Role.Value, NodeID: n.BackendNodeID, State: &st}
 		if n.Name != nil {
 			item.Name = n.Name.Value
 		}

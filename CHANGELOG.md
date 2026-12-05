@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.0] - 2026-12-05
+
+### Added
+- NVDA speaks a changed description of the focused element or its active descendant (`event_descriptionChange`, Chromium's `EVENT_OBJECT_DESCRIPTIONCHANGE`), e.g. an `aria-describedby` error rewritten while the field is focused, whatever `ReportObjectDescriptions`
+- NVDA speaks a focus ancestor's state changes (`event_stateChange`, NVDA #10890) with its own state words: a button in a `<th>` that sorts it says "sorted ascending", one no longer sorted "not sorted"; an ancestor whose states NVDA hasn't cached speaks all of them
+- The announcer re-reads the focus, for NVDA alone, when the text of an `aria-describedby` / `aria-labelledby` target of the focused element (or active descendant) changes, and when an announced attribute or `aria-sort` changes on one of its ancestors
+- `preset.ContextItem` has the ancestor's `NodeID`, `State` (its sort included) and `NVDAStatesKnown`; `preset.NVDATrackContext`
+- `TestE2EInPlaceChanges`, `TestAnnounceNVDAChangeInPlace`, `TestAnnounceNVDAAncestorStates`
+
+### Changed
+- NVDA speaks a name change only when the name doesn't come from contents, as Chromium fires `EVENT_OBJECT_NAMECHANGE` only then: a focused button whose text goes "Play" → "Pause" is silent; VoiceOver is unchanged
+- `document.title` changes stay unspoken: Chromium raises no name change for the document on Windows (`DOCUMENT_TITLE_CHANGED` has no Windows event)
+
 ## [0.133.0] - 2026-12-05
 
 ### Added

@@ -266,3 +266,87 @@ func TestNVDAReportFocus(t *testing.T) {
 		t.Errorf("nil = %q", got)
 	}
 }
+
+// Changes in place, as Chromium fires them and NVDA speaks them: a new
+// description always (descriptionChange, whatever reportObjectDescriptions),
+// a new name only when it doesn't come from contents (Chromium fires no
+// NAMECHANGE for one that does). VoiceOver speaks every name change.
+func TestAnnounceNVDAChangeInPlace(t *testing.T) {
+	field := func(desc string) *FocusedElement {
+		return &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), Description: ptr(desc), NodeID: 1,
+			NameSources: []NameSource{{From: "labelfor", Value: "Email"}}}
+	}
+	off := NVDADefaults()
+	off.ReportObjectDescriptions = false
+	for _, s := range []*NVDASettings{nil, &off} {
+		if got := AnnounceNVDA(nil, s, field("Enter an @"), field("Required")); !reflect.DeepEqual(got, []string{"Enter an @"}) {
+			t.Errorf("description changed: NVDA %q", got)
+		}
+	}
+	if got := Announce(field("Enter an @"), field("Required"), ""); len(got) != 0 {
+		t.Errorf("description changed: VoiceOver %q, want nothing", got)
+	}
+	button := func(name, from string) *FocusedElement {
+		return &FocusedElement{Role: ptr("button"), Name: ptr(name), NodeID: 2, AXState: AXState{Pressed: ptr("false")},
+			NameSources: []NameSource{{From: from, Value: name}}}
+	}
+	if got := AnnounceNVDA(nil, nil, button("Pause", "contents"), button("Play", "contents")); len(got) != 0 {
+		t.Errorf("name from contents changed: NVDA %q, want nothing", got)
+	}
+	if got := Announce(button("Pause", "contents"), button("Play", "contents"), ""); !reflect.DeepEqual(got, []string{"Pause"}) {
+		t.Errorf("name from contents changed: VoiceOver %q", got)
+	}
+	// Superseded sources don't count: the name is aria-label's.
+	labelled := button("Unmute", "aria-label")
+	labelled.NameSources = append(labelled.NameSources, NameSource{From: "contents", Value: "x", Superseded: true})
+	if got := AnnounceNVDA(nil, nil, labelled, button("Mute", "aria-label")); !reflect.DeepEqual(got, []string{"Unmute"}) {
+		t.Errorf("aria-label changed: NVDA %q", got)
+	}
+}
+
+// A focus ancestor's states changing is spoken (stateChange, #10890): the
+// states gained, and "not sorted" when it no longer is; with no states
+// cached, all its states. VoiceOver says nothing for it.
+func TestAnnounceNVDAAncestorStates(t *testing.T) {
+	in := func(sort string, known bool) *FocusedElement {
+		st := &AXState{}
+		if sort != "" {
+			st.Sort = ptr(sort)
+		}
+		return &FocusedElement{Role: ptr("button"), Name: ptr("Name"), NodeID: 1,
+			Context: []ContextItem{{Role: "table", NodeID: 7, State: &AXState{}}, {Role: "row", NodeID: 8, State: &AXState{}},
+				{Role: "columnheader", Name: "Name", NodeID: 9, State: st, NVDAStatesKnown: known}}}
+	}
+	for _, c := range []struct {
+		from, to string
+		known    bool
+		want     []string
+	}{
+		{"", "ascending", true, []string{"sorted ascending"}},
+		{"", "ascending", false, []string{"sorted ascending"}},
+		{"ascending", "descending", true, []string{"sorted descending"}},
+		{"descending", "", true, []string{"not sorted"}},
+		{"descending", "", false, []string{}},
+		{"ascending", "ascending", true, []string{}},
+	} {
+		got := AnnounceNVDA(nil, nil, in(c.to, false), in(c.from, c.known))
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%q → %q (cached %v): NVDA %q, want %q", c.from, c.to, c.known, got, c.want)
+		}
+		if vo := Announce(in(c.to, false), in(c.from, c.known), ""); len(vo) != 0 {
+			t.Errorf("%q → %q: VoiceOver %q, want nothing", c.from, c.to, vo)
+		}
+	}
+	// NVDA has the states of an ancestor it spoke as focus entered it, or
+	// whose change it spoke.
+	first := in("", false)
+	NVDATrackContext(nil, first, nil)
+	if c := first.Context; !c[0].NVDAStatesKnown || c[1].NVDAStatesKnown || !c[2].NVDAStatesKnown {
+		t.Errorf("entered: known %v %v %v, want the table's and the header's (a row isn't spoken)", c[0].NVDAStatesKnown, c[1].NVDAStatesKnown, c[2].NVDAStatesKnown)
+	}
+	unknown, sorted := in("", false), in("ascending", false)
+	NVDATrackContext(nil, sorted, unknown)
+	if !sorted.Context[2].NVDAStatesKnown || sorted.Context[0].NVDAStatesKnown {
+		t.Errorf("changed: known %v, unchanged %v", sorted.Context[2].NVDAStatesKnown, sorted.Context[0].NVDAStatesKnown)
+	}
+}

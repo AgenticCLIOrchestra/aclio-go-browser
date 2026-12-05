@@ -259,6 +259,19 @@ type ContextItem struct {
 	// it: its accessible description, or for a dialog NVDA reads the text
 	// of (a native <dialog>, an alertdialog), that text.
 	Description string `json:"description,omitempty"`
+	// NodeID is Chromium's id for the ancestor's DOM node (0 when unknown),
+	// to tell the same ancestor across changes in place. Not part of the
+	// JSON, nor of whether focus entered it (enteredContext).
+	NodeID int `json:"-"`
+	// State is its states and properties, as AXState (a header's Sort
+	// included), for NVDA's state changes of focus ancestors; nil when
+	// unknown.
+	State *AXState `json:"-"`
+	// NVDAStatesKnown is set (by NVDATrackContext) when NVDA has its states
+	// cached (speech's _speakObjectPropertiesCache): it spoke the ancestor as
+	// focus entered it, or spoke a change of its states. A change of one
+	// without is spoken as all its states, not as a difference.
+	NVDAStatesKnown bool `json:"-"`
 }
 
 // ActiveDescendant is the item a focused composite widget designates via

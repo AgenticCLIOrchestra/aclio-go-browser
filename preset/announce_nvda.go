@@ -218,11 +218,20 @@ func utterancesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedEl
 	}
 
 	now, before := elementOf(cur), elementOf(prev)
-	var changed []string
-	if now.name != before.name {
-		changed = appendNonEmpty(changed, now.name)
+	add(append(nameChangeNVDA(now, before), changedItemsNVDA(loc, now, before)...))
+	// A focus ancestor's states changing (event_stateChange, #10890: a
+	// button in a column header that sorts it), each its own speech.
+	for _, c := range cur.Context {
+		if c.NodeID == 0 || c.State == nil {
+			continue
+		}
+		for _, p := range prev.Context {
+			if p.NodeID == c.NodeID && p.State != nil {
+				add(ancestorStatesNVDA(loc, c, p))
+				break
+			}
+		}
 	}
-	add(append(changed, changedItemsNVDA(loc, now, before)...))
 	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
 	case ad == nil:
 	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID:
@@ -240,11 +249,133 @@ func utterancesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedEl
 		add(announceElementNVDA(loc, s, descendantOf(ad), was))
 	default:
 		a, b := descendantOf(ad), descendantOf(pad)
-		var items []string
-		if a.name != b.name {
-			items = appendNonEmpty(items, a.name)
+		add(append(nameChangeNVDA(a, b), changedItemsNVDA(loc, a, b)...))
+	}
+	return out
+}
+
+// nameChangeNVDA is what NVDA says of e's name having changed since before
+// (event_nameChange): the new name, but only when it doesn't come from e's
+// contents. Chromium fires no EVENT_OBJECT_NAMECHANGE for a name from
+// contents (BrowserAccessibilityManagerWin's NAME_CHANGED), and NVDA speaks
+// no text changing inside a focused object that isn't live or editable, so
+// a button whose text goes from "Play" to "Pause" says nothing.
+func nameChangeNVDA(e, before element) []string {
+	if e.ignored || e.name == before.name || e.nameFrom == "contents" {
+		return nil
+	}
+	return appendNonEmpty(nil, e.name)
+}
+
+// ancestorStatesNVDA is what NVDA says when focus ancestor c's states
+// changed since before (its event_stateChange, Chromium's state change or
+// IA2 attribute change, e.g. its sort): speakObjectProperties with
+// states=True and OutputReason.CHANGE, so the states it gained and, as
+// negatives, those it lost that NVDA reports so on a change to an object
+// that isn't focused ("not pressed", "off", "not sorted"), in NVDA's state
+// order. Without its states cached (NVDAStatesKnown), all its states are
+// spoken. Words are in loc.
+func ancestorStatesNVDA(loc *nvdalocale.Locale, c, before ContextItem) []string {
+	cur, old := contextStatesNVDA(c), contextStatesNVDA(before)
+	if slices.Equal(cur, old) {
+		return nil // no state changed: no event
+	}
+	if !before.NVDAStatesKnown {
+		return labelStatesNVDA(loc, cur)
+	}
+	r := roleOfNVDA(element{role: c.Role, state: *c.State})
+	has := func(ss []nvdaState, words ...string) bool {
+		return slices.ContainsFunc(ss, func(s nvdaState) bool { return slices.Contains(words, s.word) })
+	}
+	var out []nvdaState
+	for _, s := range cur {
+		if !has(old, s.word) {
+			out = append(out, s)
 		}
-		add(append(items, changedItemsNVDA(loc, a, b)...))
+	}
+	// _processNegativeStates on a change: a toggle button no longer pressed,
+	// a switch no longer on, and a header no longer sorted at all.
+	if r.kind == "TOGGLEBUTTON" && has(old, "pressed", "half pressed") && !has(cur, "pressed", "half pressed") {
+		out = append(out, nvdaState{4, "not pressed"})
+	}
+	if r.kind == "SWITCH" && has(old, "on") && !has(cur, "on") {
+		out = append(out, nvdaState{46, "off"})
+	}
+	sorted := []string{"sorted", "sorted ascending", "sorted descending"}
+	if has(old, sorted...) && !has(cur, sorted...) {
+		out = append(out, nvdaState{31, "not sorted"})
+	}
+	slices.SortStableFunc(out, func(a, b nvdaState) int { return a.order - b.order })
+	return labelStatesNVDA(loc, out)
+}
+
+// positiveStatesNVDA are e's states NVDA speaks on a change to it when it
+// isn't focused: stateListNVDA's for a change, without the negative ones
+// (NVDA's "not selected" and "not checked" there need the object focused;
+// "not pressed" and "off" are spoken only when lost).
+func positiveStatesNVDA(e element, r nvdaRole) []nvdaState {
+	var out []nvdaState
+	for _, s := range stateListNVDA(e, r, true) {
+		if !slices.Contains([]string{"not selected", "not checked", "not pressed", "off"}, s.word) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// NVDATrackContext marks which of cur's focus ancestors NVDA has the states
+// of cached (ContextItem.NVDAStatesKnown), cur being focused (or changed)
+// after prev: those it speaks as focus enters them (contextNVDA) and those
+// it already had cached and still focus ancestors; when cur is prev's
+// element changed in place, also those whose states changed, which it
+// speaks. Under settings s (nil for NVDA's defaults).
+func NVDATrackContext(s *NVDASettings, cur, prev *FocusedElement) {
+	if cur == nil {
+		return
+	}
+	set := settingsOrDefaults(s)
+	var prevCtx []ContextItem
+	if prev != nil {
+		prevCtx = prev.Context
+	}
+	same := prev != nil && cur.NodeID != 0 && cur.NodeID == prev.NodeID
+	shared := len(cur.Context) - len(enteredContext(cur.Context, prevCtx))
+	for i := range cur.Context {
+		c := &cur.Context[i]
+		entered := !same && i >= shared
+		var was *ContextItem
+		for j := range prevCtx {
+			if c.NodeID != 0 && prevCtx[j].NodeID == c.NodeID {
+				was = &prevCtx[j]
+				break
+			}
+		}
+		if was == nil && c.NodeID == 0 && !entered && i < len(prevCtx) {
+			was = &prevCtx[i] // the same ancestor, by its place
+		}
+		// Its states changed in place: NVDA spoke them, and has them cached.
+		changed := same && was != nil && was.State != nil && c.State != nil &&
+			!slices.Equal(contextStatesNVDA(*c), contextStatesNVDA(*was))
+		c.NVDAStatesKnown = (was != nil && was.NVDAStatesKnown) || changed ||
+			(entered && len(contextNVDA(nil, set, *c)) > 0)
+	}
+}
+
+// contextStatesNVDA are ancestor c's states as positiveStatesNVDA has them
+// (none when unknown).
+func contextStatesNVDA(c ContextItem) []nvdaState {
+	if c.State == nil {
+		return nil
+	}
+	e := element{role: c.Role, name: c.Name, state: *c.State}
+	return positiveStatesNVDA(e, roleOfNVDA(e))
+}
+
+// labelStatesNVDA are states' words in loc.
+func labelStatesNVDA(loc *nvdalocale.Locale, ss []nvdaState) []string {
+	out := make([]string, len(ss))
+	for i, s := range ss {
+		out[i] = nvdalocale.T(loc, "", s.word)
 	}
 	return out
 }
@@ -488,7 +619,8 @@ func roleWordNVDA(loc *nvdalocale.Locale, e element, r nvdaRole) string {
 
 // changedItemsNVDA is what NVDA says when e is still focused but has changed
 // since before: its new value, then the state words it didn't have
-// (including the negative ones, e.g. "not checked").
+// (including the negative ones, e.g. "not checked"), its new aria-current
+// and its new description.
 func changedItemsNVDA(loc *nvdalocale.Locale, e, before element) []string {
 	if e.ignored {
 		return nil
@@ -511,6 +643,13 @@ func changedItemsNVDA(loc *nvdalocale.Locale, e, before element) []string {
 	if deref(e.state.Current) != deref(before.state.Current) {
 		out = appendNonEmpty(out, currentNVDA(loc, e.state.Current))
 	}
+	// A changed description is reported (event_descriptionChange: Chromium's
+	// EVENT_OBJECT_DESCRIPTIONCHANGE, e.g. an aria-describedby error
+	// rewritten), even one equal to the name, and whatever
+	// reportObjectDescriptions: speakObjectProperties doesn't check it.
+	if e.description != before.description {
+		out = appendNonEmpty(out, e.description)
+	}
 	return out
 }
 
@@ -525,6 +664,11 @@ type nvdaState struct {
 // element changed while focused (NVDA's OutputReason.CHANGE) rather than
 // gained focus. The words are NVDA's state labels, in loc.
 func stateWordsNVDA(loc *nvdalocale.Locale, e element, r nvdaRole, change bool) []string {
+	return labelStatesNVDA(loc, stateListNVDA(e, r, change))
+}
+
+// stateListNVDA is stateWordsNVDA's states, with their English words.
+func stateListNVDA(e element, r nvdaRole, change bool) []nvdaState {
 	st := e.state
 	var ss []nvdaState
 	add := func(order int, word string) { ss = append(ss, nvdaState{order, word}) }
@@ -644,9 +788,5 @@ func stateWordsNVDA(loc *nvdalocale.Locale, e element, r nvdaRole, change bool) 
 		add(20, "multi line")
 	}
 	slices.SortStableFunc(ss, func(a, b nvdaState) int { return a.order - b.order })
-	out := make([]string, len(ss))
-	for i, s := range ss {
-		out[i] = nvdalocale.T(loc, "", s.word)
-	}
-	return out
+	return ss
 }

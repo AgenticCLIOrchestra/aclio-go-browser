@@ -216,6 +216,7 @@ type element struct {
 	role        string
 	chromeRole  string // Chromium's internal role, when role stands in for one
 	name        string
+	nameFrom    string // where the name came from (NameSource.From of the first one not superseded)
 	value       string
 	description string
 	state       AXState
@@ -232,7 +233,8 @@ type element struct {
 func elementOf(fe *FocusedElement) element {
 	return element{
 		ignored: fe.Ignored, role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name),
-		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
+		nameFrom: nameFrom(fe.NameSources),
+		value:    spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
 	}
@@ -244,10 +246,22 @@ func descendantOf(ad *ActiveDescendant) element {
 	}
 	return element{
 		ignored: ad.Ignored, role: deref(ad.Role), chromeRole: ad.ChromeRole, name: deref(ad.Name),
-		value: spokenValue(ad.Value, ad.ValueText, ad.Aria), description: deref(ad.Description),
+		nameFrom: nameFrom(ad.NameSources),
+		value:    spokenValue(ad.Value, ad.ValueText, ad.Aria), description: deref(ad.Description),
 		state: ad.AXState, posInSet: derefInt(ad.PosInSet), setSize: derefInt(ad.SetSize),
 		lastTreeLevel: ad.LastTreeLevel, trackLevel: ad.TrackTreeLevel,
 	}
+}
+
+// nameFrom is where a name with sources srcs came from: the first source
+// not superseded, "" when none is known.
+func nameFrom(srcs []NameSource) string {
+	for _, s := range srcs {
+		if !s.Superseded {
+			return s.From
+		}
+	}
+	return ""
 }
 
 // spokenValue is the value a screen reader reads: the human-readable value
@@ -371,13 +385,18 @@ func roleWord(e element, w wording) string {
 }
 
 // enteredContext is the part of cur not shared with prev, counted from the
-// outermost: the contexts focus has just moved into.
+// outermost: the contexts focus has just moved into. Items are the same by
+// role, name and description.
 func enteredContext(cur, prev []ContextItem) []ContextItem {
 	i := 0
-	for i < len(cur) && i < len(prev) && cur[i] == prev[i] {
+	for i < len(cur) && i < len(prev) && sameContext(cur[i], prev[i]) {
 		i++
 	}
 	return cur[i:]
+}
+
+func sameContext(a, b ContextItem) bool {
+	return a.Role == b.Role && a.Name == b.Name && a.Description == b.Description
 }
 
 func appendNonEmpty(out []string, items ...string) []string {

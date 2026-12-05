@@ -46,6 +46,9 @@ type announcer struct {
 	batching   bool
 	batchFrom  int
 	focusSpans []focusSpan
+	// nvdaOnly is set while a change in place only NVDA hears is announced
+	// (an NVDA-only focus entry): VoiceOver says nothing for it.
+	nvdaOnly bool
 
 	signal chan struct{} // the page has queued something
 	done   chan struct{} // closed by Close
@@ -71,7 +74,11 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // Focus: it queues the focused element on every focusin, on input / change
 // events of the focused element, and on changes to the attributes of the
 // focused element or its active descendant that a screen reader announces;
-// it queues the document when focus is lost.
+// it queues the document when focus is lost. What NVDA alone hears change
+// in place, the text of the focused element's (or active descendant's)
+// aria-describedby and aria-labelledby targets and the announced
+// attributes and aria-sort of its ancestors (aria-sort on itself too), it
+// queues as an NVDA-only focus entry, which next() hands over as [el].
 //
 // Live regions (from DOMContentLoaded on, so the parser filling the page is
 // silent): it records each MutationObserver delivery (one microtask
@@ -127,12 +134,41 @@ const announcerJS = `(() => {
     'aria-valuetext', 'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-description',
     'aria-hidden', 'aria-level', 'aria-posinset', 'aria-setsize', 'disabled', 'checked',
     'selected', 'value', 'required', 'readonly', 'hidden', 'open', 'title'];
+  // What only NVDA hears change in place (its descriptionChange, nameChange
+  // and stateChange events, Chromium firing them): the text of an
+  // aria-describedby or aria-labelledby target of the focused element or
+  // its active descendant (characterData / childList inside it), and a
+  // WATCH attribute or aria-sort on an ancestor of the focused element (or
+  // aria-sort on the element itself) is queued as an NVDA-only entry.
+  const refsOf = (x) => {
+    const out = [];
+    if (!x || x.nodeType !== 1) return out;
+    const scope = x.getRootNode && x.getRootNode().getElementById ? x.getRootNode() : document;
+    for (const a of ['aria-describedby', 'aria-labelledby']) {
+      for (const id of (x.getAttribute(a) || '').trim().split(/\s+/)) {
+        const t = id && (scope.getElementById(id) || document.getElementById(id));
+        if (t) out.push(t);
+      }
+    }
+    return out;
+  };
+  const recordNVDA = () => { const el = focused(); if (el && !isFrame(el)) push({ kind: 'focus', el, nvda: true }); };
   new MutationObserver((ms) => {
     const el = focused();
     if (!el) return;
     const adId = el.getAttribute('aria-activedescendant');
-    if (ms.some((m) => m.target === el || (adId && m.target.id === adId))) record();
-  }).observe(document, { attributes: true, subtree: true, attributeFilter: WATCH });
+    const ad = adId ? ((el.getRootNode().getElementById && el.getRootNode().getElementById(adId)) || document.getElementById(adId)) : null;
+    const own = (m) => m.target === el || (adId && m.target.id === adId);
+    if (ms.some((m) => m.type === 'attributes' && m.attributeName !== 'aria-sort' && own(m))) { record(); return; }
+    let refs = null;
+    const nvda = ms.some((m) => {
+      if (m.type === 'attributes') return own(m) || (m.target !== el && m.target.contains(el));
+      if (!refs) refs = refsOf(el).concat(refsOf(ad));
+      return refs.some((r) => r.contains(m.target));
+    });
+    if (nvda) recordNVDA();
+  }).observe(document, { attributes: true, subtree: true, attributeFilter: WATCH.concat(['aria-sort']),
+    childList: true, characterData: true });
 
   // Live regions.
   const elOf = (n) => (n && n.nodeType === 1 ? n : n && n.parentElement);
@@ -423,6 +459,7 @@ const announcerJS = `(() => {
       if (e.kind === 'value') return 'v' + e.json;
       if (e.kind === 'load') return 'l' + e.json;
       if (e.kind === 'notify') return 'n' + e.json;
+      if (e.nvda) return [e.el]; // NVDA alone hears it
       return e.el;
     },
     // node is the node a batch calls id, undefined once it is gone.
@@ -652,7 +689,15 @@ func processLocked(a *announcer) {
 			a.last = nil
 			continue
 		}
-		fe, err := focusedOf(a.cdp, ev.Result.ObjectID)
+		obj, nvdaOnly := ev.Result.ObjectID, ev.Result.ClassName == "Array"
+		if nvdaOnly { // an NVDA-only entry: its element is [0]
+			el, err := callForObject(a.cdp, obj, `function () { return this[0]; }`)
+			if err != nil || el == "" {
+				continue
+			}
+			obj = el
+		}
+		fe, err := focusedOf(a.cdp, obj)
 		if err != nil || fe == nil {
 			continue
 		}
@@ -663,7 +708,12 @@ func processLocked(a *announcer) {
 		}
 		moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
 		from := len(a.said)
+		preset.NVDATrackContext(settingsOf(a), fe, a.last)
+		// A change in place only NVDA hears adds nothing of VoiceOver's
+		// (appendFocus); focus found elsewhere is announced as usual.
+		a.nvdaOnly = nvdaOnly && !moved
 		announceFocus(a, fe)
+		a.nvdaOnly = false
 		noteFocusSpeech(a, fe.NodeID, from, moved)
 		a.last = fe
 	}

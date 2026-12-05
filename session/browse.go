@@ -316,6 +316,10 @@ func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcemen
 // NVDA's separate utterances (one per ancestor focus enters, the element,
 // its active descendant).
 func appendFocus(a *announcer, fe *preset.FocusedElement) {
+	if a.nvdaOnly {
+		sayFocusNVDA(a, fe)
+		return
+	}
 	moved := trackTreeLevel(a, fe)
 	rememberFocusSpeech(a, fe)
 	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), preset.AnnounceAll(fe, a.last, a.lang, localeOf(a), settingsOf(a))...)
