@@ -127,13 +127,13 @@ func TestCapsLockTyping(t *testing.T) {
 	b := &Browser{}
 	a := &announcer{nvda: nvdaOf(b)}
 	b.announcer = a
-	if got := capsLockKey(b, "a"); got != "a" {
+	if got := capsLockPress(b, "a"); got != "a" {
 		t.Errorf("Caps Lock off: a is %q", got)
 	}
-	a.nvda.capsLock = true
+	a.nvda.keys.capsLock = true
 	for key, want := range map[string]string{"a": "A", "Shift+a": "a", "B": "b", "1": "1", "Control+a": "Control+a", "ArrowLeft": "ArrowLeft"} {
-		if got := capsLockKey(b, key); got != want {
-			t.Errorf("Caps Lock on: capsLockKey(%q) = %q, want %q", key, got, want)
+		if got := capsLockPress(b, key); got != want {
+			t.Errorf("Caps Lock on: capsLockPress(%q) = %q, want %q", key, got, want)
 		}
 	}
 	a.last = &preset.FocusedElement{Role: ptrStr("textbox")}

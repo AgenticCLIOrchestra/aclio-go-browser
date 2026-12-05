@@ -236,6 +236,13 @@ type NVDASettings struct {
 	// anything ("insert plus t"; keyboard.speakCommandKeys, off by default;
 	// NVDA+4 toggles it).
 	SpeakCommandKeys bool
+	// CapsLockNVDAKey: Caps Lock is one of NVDA's modifier keys, so
+	// `CapsLock+T` is NVDA+T (keyboard.NVDAModifierKeys with its CapsLock
+	// bit; off by default, NVDA's default 6 being the numpad and extended
+	// Insert keys alone). Off, Caps Lock is a plain toggle key: pressed
+	// alone NVDA says "caps lock on" / "caps lock off", and `CapsLock+T` is
+	// Caps Lock pressed, then T. On, Caps Lock pressed alone does nothing.
+	CapsLockNVDAKey bool
 }
 
 // NVDASymbolLevel is the symbol level NVDA speaks at (its

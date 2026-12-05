@@ -354,7 +354,7 @@ func TestNVDAKeyboardAndAnnotationSettingsInPrompt(t *testing.T) {
 	s.ReportLinkType, s.ReportDetails, s.ReportAriaDescription = false, false, false
 	s.AlertForSpellingErrors, s.BeepForLowercaseWithCapsLock = false, false
 	s.SpeechInterruptForCharacters, s.SpeechInterruptForEnter = false, false
-	s.ReportMultiSelect, s.SpeakCommandKeys = true, true
+	s.ReportMultiSelect, s.SpeakCommandKeys, s.CapsLockNVDAKey = true, true, true
 	s.SymbolLevel, s.SpeakTypedCharacters, s.SpeakTypedWords = preset.NVDASymbolAll, preset.NVDAEchoOff, preset.NVDAEchoAlways
 	p.NVDASettings = &s
 	got, err := RenderInitial(initial(t, p))
@@ -363,14 +363,24 @@ func TestNVDAKeyboardAndAnnotationSettingsInPrompt(t *testing.T) {
 	}
 	for _, want := range []string{
 		`"same page" for a link into the page`, `"has details"`, "aria-descriptions while reading",
-		`an error sound ("(sound: text error)")`, "a beep for a lowercase letter typed with Caps Lock on",
+		`an error sound ("(sound: text error)")`,
 		`NVDA announces "multi-select" for a list box`, "command keys' names as they are pressed",
 		"A typed character doesn't cut NVDA's speech off", "Enter doesn't cut NVDA's speech off",
+		"Caps Lock is one of NVDA's modifier keys: CapsLock+ is NVDA+, and Caps Lock pressed alone does nothing.",
+		"NVDA doesn't beep for a lowercase letter typed with Caps Lock on.",
 		`NVDA's symbol level is "all"`, `NVDA's typed character echo is "off"`, `NVDA's typed word echo is "always"`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("prompt doesn't say %q", want)
 		}
+	}
+	// The beep and the modifier key have their own lines, said once, not in
+	// the announce lists.
+	if n := strings.Count(got, "lowercase letter typed with Caps Lock on"); n != 1 {
+		t.Errorf("the beep is said %d times, want 1", n)
+	}
+	if strings.Contains(got, "NVDA announces Caps Lock") {
+		t.Error("Caps Lock as an NVDA key is in the announce list")
 	}
 	d := preset.NVDADefaults()
 	d.SymbolLevel, d.SpeakTypedCharacters, d.SpeakTypedWords = "", "", "" // the defaults, written as ""

@@ -87,7 +87,8 @@ var keyLabels = map[string]string{
 	"Escape": "escape", "Space": "space", "Tab": "tab", "Backspace": "backspace", "Delete": "delete",
 	"Insert": "insert", "CapsLock": "caps lock", "NumLock": "num lock", "ScrollLock": "scroll lock",
 	"PrintScreen": "print screen", "ContextMenu": "applications", "Pause": "break",
-	// The numpad with NumLock off, as NVDA's review keys assume.
+	// The numpad with Num Lock off, as NVDA's review keys assume; with it on,
+	// see numLockKeyName.
 	"Numpad0": "numpad insert", "Numpad1": "numpad 1", "Numpad2": "numpad 2", "Numpad3": "numpad 3",
 	"Numpad4": "numpad 4", "Numpad5": "numpad 5", "Numpad6": "numpad 6", "Numpad7": "numpad 7",
 	"Numpad8": "numpad 8", "Numpad9": "numpad 9", "NumpadAdd": "numpad plus", "NumpadSubtract": "numpad minus",
@@ -98,7 +99,11 @@ var keyLabels = map[string]string{
 // keyDisplayName is k's name as NVDA's input help says it: the modifiers,
 // then the key, joined with "+" ("insert+f2", "ctrl+home", "shift+h",
 // "down arrow"), each a key label in loc (keyLabels.localizedKeyLabels; the
-// tab key's in context "keyLabel"). NVDA's modifier is the Insert key.
+// tab key's in context "keyLabel"). NVDA's modifier is the Insert key. A
+// numpad key with Num Lock on is NVDA's Num Lock key ("numLock numpad 8",
+// "ctrl+num lock+numpad plus": Num Lock, as a modifier, comes after the
+// others, just before the main key, as KeyboardInputGesture._get_displayName
+// puts it).
 func keyDisplayName(loc *nvdalocale.Locale, k key) string {
 	label := func(s string) string {
 		if s == "tab" {
@@ -107,6 +112,7 @@ func keyDisplayName(loc *nvdalocale.Locale, k key) string {
 		return nvdalocale.T(loc, "", s)
 	}
 	var parts []string
+	numLockName := numLockKeyName(loc, k)
 	if k.nvda {
 		parts = append(parts, label("insert"))
 	}
@@ -122,8 +128,13 @@ func keyDisplayName(loc *nvdalocale.Locale, k key) string {
 	if k.meta {
 		parts = append(parts, label("windows"))
 	}
+	if k.numLock && numLockName == "" {
+		parts = append(parts, label("num lock"))
+	}
 	base, ok := keyLabels[k.base]
-	if ok {
+	if numLockName != "" {
+		base = numLockName
+	} else if ok {
 		base = label(base)
 	} else {
 		base = strings.ToLower(k.base)
@@ -132,8 +143,11 @@ func keyDisplayName(loc *nvdalocale.Locale, k key) string {
 }
 
 // inputHelpCharacter is the character k would type, or "" for a key that
-// types none.
+// types none: a character key's, or a numpad key's with Num Lock on ("8").
 func inputHelpCharacter(k key) string {
+	if r, ok := numLockRune(k); ok {
+		return string(r)
+	}
 	if !k.isChar() {
 		return ""
 	}

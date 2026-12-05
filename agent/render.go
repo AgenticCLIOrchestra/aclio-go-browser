@@ -248,7 +248,6 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool { return s.ReportDetails }, `"has details" ("has comment", "has foot note") for aria-details on focus`},
 	{func(s preset.NVDASettings) bool { return s.ReportAriaDescription }, "aria-descriptions while reading (and on focus with descriptions off)"},
 	{func(s preset.NVDASettings) bool { return s.AlertForSpellingErrors }, `an error sound ("(sound: text error)") for a word typed with a spelling error`},
-	{func(s preset.NVDASettings) bool { return s.BeepForLowercaseWithCapsLock }, "a beep for a lowercase letter typed with Caps Lock on"},
 	{func(s preset.NVDASettings) bool { return s.SpeakCommandKeys }, `command keys' names as they are pressed ("insert plus t"; NVDA+4 toggles it)`},
 }
 
@@ -319,6 +318,12 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	}
 	if !s.SpeechInterruptForEnter {
 		lines = append(lines, "Enter doesn't cut NVDA's speech off.")
+	}
+	if s.CapsLockNVDAKey {
+		lines = append(lines, "Caps Lock is one of NVDA's modifier keys: CapsLock+ is NVDA+, and Caps Lock pressed alone does nothing.")
+	}
+	if !s.BeepForLowercaseWithCapsLock {
+		lines = append(lines, "NVDA doesn't beep for a lowercase letter typed with Caps Lock on.")
 	}
 	if l := preset.NVDASymbolLevelOf(s); l != preset.NVDASymbolLevelOf(d) {
 		lines = append(lines, fmt.Sprintf("NVDA's symbol level is %q (some by default; NVDA+P cycles it).", l))

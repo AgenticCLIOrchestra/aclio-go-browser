@@ -54,6 +54,12 @@ const (
 
 // editKindOf is what NVDA does with k in an editable field.
 func editKindOf(k key) editKind {
+	if k.numLock { // the numpad with Num Lock on types
+		if _, ok := numLockRune(k); ok {
+			return editChar
+		}
+		return editNone
+	}
 	if k.alt && !k.ctrl && !k.shift && !k.meta && !k.nvda && (k.base == "ArrowUp" || k.base == "ArrowDown") {
 		return editMoveSentence // caret_previousSentence, caret_nextSentence
 	}
@@ -248,7 +254,7 @@ func echoes(mode preset.NVDATypingEcho, editable bool) bool {
 // when speakTypedWords says so; then r itself is spoken (a printable one)
 // when speakTypedCharacters says so. In a password field a word isn't
 // spoken, and every character is "star". A lowercase letter typed with Caps
-// Lock on beeps after (see typingalerts.go).
+// Lock on beeps after (see togglekeys.go).
 func typedCharacter(a *announcer, r rune) {
 	st := a.nvda
 	editable := preset.NVDAEditable(a.last)
@@ -272,14 +278,17 @@ func typedCharacter(a *announcer, r rune) {
 	if r >= 0x20 && echoes(preset.NVDATypedCharactersOf(st.settings), editable) {
 		sayNVDA(a, typedEcho(localeOf(a), settingsOf(a), r, protected)...)
 	}
-	lowercaseWithCapsLock(a, r)
+	lowercaseBeep(a, r)
 }
 
 // typedRune is the character pressing k types (Windows' WM_CHAR): a
 // character key's, the space, Enter's carriage return, Tab, Backspace,
 // Escape, and Control with a letter its control character; false for a key
-// that types none.
+// that types none. A numpad key with Num Lock on types its digit or symbol.
 func typedRune(k key) (rune, bool) {
+	if k.numLock {
+		return numLockRune(k)
+	}
 	if k.nvda || k.alt || k.meta {
 		return 0, false
 	}
@@ -383,7 +392,7 @@ func pressInField(b *Browser, key string, press func() error) error {
 	}
 	processAnnouncements(a)
 	a.mu.Lock()
-	k := parseKey(key)
+	k := numLockKey(a.nvda, parseKey(key))
 	kind := editNone
 	if nvdaEditing(a) && (a.nvda == nil || !a.nvda.keySent) {
 		kind = editKindOf(k)
@@ -433,6 +442,9 @@ func pressInField(b *Browser, key string, press func() error) error {
 			a.nvda.edit.at = false // the text changed: an editor's lines move on
 		}
 		if r, ok := typedRune(k); ok {
+			if k.isChar() && a.nvda.keys.capsLock {
+				r = capsLockRune(r) // as perform pressed it (capsLockPress)
+			}
 			typedCharacter(a, r)
 		}
 	}
@@ -522,8 +534,10 @@ func typeInField(b *Browser, text string) error {
 }
 
 // typeIn is typeInField; commandKeys is unset for a character nvdaKey has
-// already had (and named, as a command key).
+// already had (and named, as a command key). Caps Lock on swaps the case of
+// its letters.
 func typeIn(b *Browser, text string, commandKeys bool) error {
+	text = capsLockText(b, text)
 	keyboard := b.active.Keyboard()
 	a := b.announcer
 	if a == nil {

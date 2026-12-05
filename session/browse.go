@@ -88,10 +88,8 @@ type nvdaState struct {
 	lastSpeech []string
 	// typedWord is the word being typed (see editing.go); NVDA's typing
 	// echo settings (NVDA+2, NVDA+3, NVDA+4) and symbol level (NVDA+P) are
-	// in settings. capsLock is set while Caps Lock is on (a CapsLock press
-	// toggles it).
+	// in settings. Caps Lock's state is in keys.
 	typedWord []rune
-	capsLock  bool
 	// locale is the language NVDA speaks in, nil for its own English
 	// (SetNVDALocale).
 	locale *nvdalocale.Locale
@@ -138,6 +136,9 @@ type nvdaState struct {
 	// activated or moved to; ElementsListDialog.lastSelectedElementType).
 	dialog       *elementsList
 	elementsType int
+	// keys is the keyboard's Caps Lock, Num Lock and Scroll Lock state
+	// (see togglekeys.go), all off to start with.
+	keys toggles
 	// find is NVDA's Find dialog while it is open, and notFound the text of
 	// its "0 matches" message box while that is (see find.go); findText,
 	// findCase and findHistory are the text searched for last, its case
@@ -1177,13 +1178,20 @@ func segAt(buf *vbuf, l, off int) (vbufSeg, bool) {
 // and Space activate what is under it; the quick navigation letters (H, 1–6,
 // K, F, L, I, B, E, R, C, X, G, D, T, S, Q; with Shift, backwards) jump;
 // NVDA+Down arrow reads to the end (say all); any other character key is
-// kept from the page. NVDA's modifier is written NVDA+, Insert+ or
-// CapsLock+. Without the screen readers, nothing is handled.
+// kept from the page. NVDA's modifier is written NVDA+ or Insert+, and
+// CapsLock+ when NVDASettings.CapsLockNVDAKey makes Caps Lock one (perform
+// splits it into a Caps Lock press and the key otherwise). Caps Lock, Num
+// Lock and Scroll Lock toggle, NVDA saying their new state, and the numpad
+// with Num Lock on types (see togglekeys.go). Without the screen readers,
+// nothing is handled but the toggle keys' state.
 func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	a := b.announcer
 	if a == nil {
 		if st := b.nvda; modeOf(st) == action.NVDAModeOneKeyPass {
 			passThroughDone(st)
+		}
+		if k := parseKey(key); toggleKeys[k.base] {
+			flipToggle(&nvdaOf(b).keys, k.base) // the keyboard's, with no NVDA to hear it
 		}
 		return false, nil, nil
 	}
@@ -1194,7 +1202,15 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	processLocked(a)
 	st := a.nvda
-	pressed := parseKey(key)
+	pressed := numLockKey(st, parseKey(key))
+	toggle := toggleKeys[pressed.base]
+	// Caps Lock as an NVDA key: on its own, a modifier NVDA keeps, which
+	// does nothing (an agent's presses never come within the half second
+	// in which a second press would toggle it).
+	if pressed.base == "CapsLock" && nvdaSettingsOf(st).CapsLockNVDAKey {
+		msg := "Caps Lock is one of NVDA's modifier keys (NVDASettings.CapsLockNVDAKey): pressed alone it did nothing, and it didn't toggle Caps Lock."
+		return true, &msg, nil
+	}
 	skim := st.sayAllCut // the key came during say all
 	st.sayAllCut = false
 	// The same key as just before, with no other key between, is a repeated
@@ -1216,6 +1232,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// One-key pass-through: this key goes straight to the page (false: not
 	// handled), then NVDA is back in the mode it was in.
 	if mode == action.NVDAModeOneKeyPass {
+		if toggle {
+			flipToggle(&st.keys, pressed.base) // passed through, NVDA reporting nothing
+		}
 		passThroughDone(st)
 		msg := fmt.Sprintf("NVDA passed this key straight through to the page; it is back in %q mode.", modeOf(st))
 		return false, &msg, nil
@@ -1228,6 +1247,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			leaveSleep(a, st)
 			return handled(fmt.Sprintf("NVDA woke up, back in %q mode.", modeOf(st)))
 		}
+		if toggle {
+			flipToggle(&st.keys, pressed.base) // asleep, NVDA reports nothing
+		}
 		return false, nil, nil
 	}
 	if isSleepKey(k) && mode != action.NVDAModeInputHelp {
@@ -1237,8 +1259,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		enterSleep(a, st)
 		return handled("NVDA went to sleep: it ignores the page and every key reaches the page, until the same key wakes it.")
 	}
-	// Input help: every key says what it would do instead of doing it.
-	if mode == action.NVDAModeInputHelp {
+	// Input help: every key says what it would do instead of doing it, but
+	// Num Lock, which bypasses it (_get_bypassInputHelp): it toggles, and
+	// NVDA says so.
+	if mode == action.NVDAModeInputHelp && pressed.base != "NumLock" {
 		var msg string
 		onDemand(st, func() { msg = inputHelpKey(a, st, pressed, k, unbound) })
 		return handled(msg)
@@ -1246,6 +1270,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// Speak command keys (NVDA+4): a command key's name, before it does
 	// anything.
 	speakCommandKey(a, pressed)
+	// A toggle key toggles and reaches the page; NVDA says its new state
+	// (reportExtra), in any mode, its own dialogs open or not.
+	if toggle {
+		reportToggleKey(a, pressed.base, flipToggle(&st.keys, pressed.base))
+		return false, nil, nil
+	}
 	if unbound {
 		return false, nil, nil // a desktop-only key, unbound in the laptop layout
 	}
@@ -1821,6 +1851,10 @@ var browseKeys = map[string]bool{
 type key struct {
 	base                         string
 	shift, ctrl, alt, meta, nvda bool
+	// numLock is set for a numpad key pressed with Num Lock on (see
+	// togglekeys.go): its digit keys are NVDA's numLockNumpad0 … 9 and
+	// numpadDecimal, and Num Lock is a modifier of its / * - + keys.
+	numLock bool
 }
 
 func (k key) plain() bool { return !k.shift && !k.ctrl && !k.alt && !k.meta && !k.nvda }

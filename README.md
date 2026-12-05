@@ -239,7 +239,7 @@ from NVDA's source ("moves to the next heading", "Activates the current object i
 keys have none there, so only their name). It covers all of NVDA's keyboard commands in the desktop layout, global
 ones in every mode and browse mode's in browse mode (the elements list, NVDA+F7, in focus mode too), including those
 the simulation doesn't perform (the elements list, find, NVDA's settings dialogs, ...). In the laptop layout it
-describes the laptop keys (see below). Numpad keys get NVDA's names, with NumLock off ("numpad 8"). Nothing happens and no key reaches the page until NVDA+1 again (or
+describes the laptop keys (see below). Numpad keys get NVDA's names: with Num Lock off ("numpad 8"), as at the start, or on ("numLock numpad 8", then the "8" it types; see the toggle keys). Caps Lock and Scroll Lock are named without toggling; Num Lock bypasses input help, toggling. Nothing else happens and no key reaches the page until NVDA+1 again (or
 `nvdaChangeMode`) turns it off ("input help off"), back in the mode NVDA was in. `Review` puts the review cursor (see
 below) in document review, with VoiceOver off (NVDA says "Document review"); other keys do what they did in the mode
 NVDA was in (browse mode's quick navigation, say, or keys reaching the page). Setting another mode leaves it, the
@@ -260,8 +260,8 @@ with no speech at all. In key names, a capital letter after a modifier is just t
 `Control+C` is copy); Shift applies only when written, or to a capital letter on its own (`H`).
 
 **NVDA's review cursor and navigator object** (NVDA's `review.py` and globalCommands' `script_review_*` /
-`script_navigatorObject_*`) work in every mode NVDA takes keys in, as in NVDA. Their numpad keys are NVDA's (NumLock
-off), so they don't reach the page.
+`script_navigatorObject_*`) work in every mode NVDA takes keys in, as in NVDA. Their numpad keys are NVDA's with Num Lock
+off (as each session starts), so they don't reach the page; with Num Lock on they type digits on the page instead (see the toggle keys).
 - **Review keys:** Numpad7 / Numpad8 / Numpad9 the previous / current / next line, Numpad4 / 5 / 6 the word, Numpad1 /
   2 / 3 the character, Shift+Numpad7 / Shift+Numpad9 the top / bottom line, Shift+Numpad1 / Shift+Numpad3 the start /
   end of the line, NumpadAdd say all (by sentence from the review position, as the caret's, moving only the review
@@ -304,7 +304,7 @@ off), so they don't reach the page.
 NVDA's source is read as its command's desktop key, and a desktop-only key does nothing. The review cursor is on
 NVDA+arrows, NVDA+Shift+. / NVDA+Control+. / NVDA+. and NVDA+Home / End. Objects are on NVDA+Shift+arrows,
 NVDA+Shift+O and NVDA+Backspace; review modes on NVDA+PageUp / PageDown. Say all is NVDA+A, the current line NVDA+L,
-the selection NVDA+Shift+S, and sleep mode NVDA+Shift+Z. The numpad keys work in both layouts. The agent's prompt
+the selection NVDA+Shift+S, and sleep mode NVDA+Shift+Z. The numpad keys work in both layouts (with Num Lock on, they type in both). The agent's prompt
 lists the laptop keys when its preset uses that layout.
 `Default()`, `Full()` and `Motor()` hear no screen reader, so they don't get the action.
 
@@ -328,7 +328,24 @@ read before and after each key, so what's spoken is what the browser did. VoiceO
     aren't spoken.
   - **NVDA+4** turns "speak command keys" on and off ("speak command keys on"). When on, NVDA says the name of every
     key that isn't a typed character ("tab", "home", "insert+t"), as input help names it, before the key does
-    anything. Modifiers on their own and Caps Lock, Num Lock and Scroll Lock aren't named.
+    anything. Modifiers on their own and Caps Lock, Num Lock and Scroll Lock aren't named (NVDA says their new state
+    instead, see below).
+- **Toggle keys** (keyboardHandler's `TOGGLE_KEYS` and `_reportToggleKey`): each session's keyboard starts with Caps
+  Lock, Num Lock and Scroll Lock off. Pressing one toggles it and NVDA says its new state, "caps lock on", "num lock
+  off", "scroll lock on" (in NVDA's language), cutting its speech off as any key does; VoiceOver says nothing. Asleep or
+  in one-key pass-through the key toggles without a word. In input help Caps Lock and Scroll Lock are named ("caps
+  lock") without toggling; Num Lock bypasses input help, as in NVDA: it toggles and NVDA reports it.
+  - **Caps Lock** on, a letter key types its capital and Shift with a letter its lowercase letter, in `press` and
+    `type` alike, whatever reads the page (VoiceOver hears the capital too: it's the text typed). Quick navigation
+    still gets the key as pressed. With `BeepForLowercaseWithCapsLock` (on) a lowercase letter typed then plays
+    "(sound: lowercase with caps lock beep)" after its echo (`event_typedCharacter`'s `tones.beep(3000, 40)`): a tone,
+    not speech, so like NVDA's other sounds it plays in every speech mode.
+  - **Num Lock** on, the numpad's digit and decimal keys are NVDA's `numLockNumpad0`…`9` and `numpadDecimal`, and Num
+    Lock is a modifier of its / * - + keys. No command is bound to them, in either layout, so they reach the page and
+    type their character ("8", echoed as typed), in focus mode and in browse mode alike (they aren't character keys to
+    NVDA, so neither quick navigation nor `TrapNonCommandGestures` takes them). Input help names them as NVDA does
+    ("numLock numpad 8", then "8"; "num lock+numpad plus"). Off, the numpad is NVDA's review and object navigation
+    keys.
 - **Moving the caret:** the arrows and Home / End speak the character at the caret ("blank" past the end or on a line
   break). Control+ArrowLeft / ArrowRight speak the word, and a space after a word belongs to it. ArrowUp / ArrowDown,
   Page Up / Page Down and Control+Home / End speak the line ("blank" when it's empty). A textarea's lines are the
@@ -645,6 +662,11 @@ the defaults. `session.NVDASettings` reads them as they are now.
   and spelling commands), with "cap" around it ("cap", "B") and a beep before it ("(sound: capital beep)"), as
   `_getSpellingCharAddCapNotification` does. By default NVDA only raises the pitch (`capPitchChange`), which a
   transcript doesn't show, so a capital is its letter.
+- **Caps Lock:** `BeepForLowercaseWithCapsLock` (NVDA's `beepForLowercaseWithCapslock`, on) plays "(sound: lowercase
+  with caps lock beep)" after a lowercase letter typed with Caps Lock on (see the toggle keys below).
+  `CapsLockNVDAKey` (the CapsLock bit of NVDA's `NVDAModifierKeys`, off: NVDA's default, 6, is the numpad and extended
+  Insert keys alone) makes Caps Lock one of NVDA's modifier keys: `CapsLock+T` is NVDA+T, and Caps Lock pressed alone
+  does nothing (an agent's presses never come close enough together for a double press to toggle it).
 - **Line indentation:** `ReportLineIndentation` (NVDA's `reportLineIndentation`: `off`, the default, `speech`, `tones`
   or `both`) has a line moved to in a text field in focus mode say its indentation first when it differs from the last
   line read there: "4 space", "tab", "no indent" back at none, or a tone a quarter tone above 220 Hz for each space
@@ -782,8 +804,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   and say all goes on from it.
   A live region that speaks while say all is still being said (until the next `Perform`,
   or a `wait`) is spoken within it, as NVDA's speech priorities have it: an assertive one after the sentence being
-  said, a polite one after the ten say all has queued ahead, say all going on after each. NVDA's modifier is written `NVDA+`,
-  `Insert+` or `CapsLock+`.
+  said, a polite one after the ten say all has queued ahead, say all going on after each. NVDA's modifier is written `NVDA+`
+  or `Insert+`; `CapsLock+` is NVDA's only with `NVDASettings.CapsLockNVDAKey` (off by default, as in NVDA), and
+  otherwise a Caps Lock press, then the key (see the toggle keys).
 - **Paragraphs and sentences** (cursorManager's `moveByParagraph` and `moveBySentence`): Control+ArrowDown /
   Control+ArrowUp go to the start of the next / previous paragraph and read all of it. NVDA's default paragraph style
   ("application") uses the buffer's paragraph: a line without the 100-character wrapping. From the middle of a
