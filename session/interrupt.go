@@ -91,6 +91,9 @@ func cutOffForKey(b *Browser, k string) {
 	if modeOf(a.nvda) == action.NVDAModeSleep || !cancelsSpeech(nvdaSettingsOf(a.nvda), parseKey(k), modeOf(a.nvda) == action.NVDAModeInputHelp) {
 		return
 	}
+	if parseKey(k).base == "CapsLock" && nvdaSettingsOf(a.nvda).CapsLockNVDAKey {
+		return // an NVDA modifier on its own
+	}
 	cutOffNVDA(a, a.batchFrom, len(a.said))
 	// A say all cut off before it was heard leaves the cursor where it
 	// started.

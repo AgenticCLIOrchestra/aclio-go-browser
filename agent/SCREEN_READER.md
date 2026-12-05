@@ -32,6 +32,15 @@ came straight after it, in the same batch of actions, so a user wouldn't have
 heard it in full. That is the pace of your actions, not a defect of the page;
 put a wait between actions to hear each one out.
 
+The keyboard has Caps Lock, Num Lock and Scroll Lock, all off to start with.
+Pressing one toggles it, and NVDA says its new state ("caps lock on", "num
+lock off"); that is NVDA's own message, not the page's. While Caps Lock is on,
+letters type as capitals (and Shift with a letter as lowercase, for which NVDA
+beeps). While Num Lock is off, the numpad keys are NVDA's review commands and
+never reach the page; with it on, they type digits on the page. NVDA's key is
+written NVDA+ or Insert+; CapsLock+ is Caps Lock pressed, then the key, unless
+your setup makes Caps Lock an NVDA key.
+
 A focused element, when given, is a screen-reader view of where keyboard focus is: `role`
 and `name` are what a screen reader announces it as (`name` is "" when it has
 none), `nameSources` lists where its name could come from and which one won

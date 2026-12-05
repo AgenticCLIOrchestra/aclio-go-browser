@@ -221,7 +221,10 @@ func commandDocOf(k key, browse bool) string {
 // NVDA names it ("<" is "shift+,").
 func gestureID(k key) string {
 	base := strings.ToLower(k.base)
-	if b, ok := playwrightKeyNames[base]; ok {
+	numLock := k.numLock // numLock+numpadPlus
+	if b := numLockGestureBase(k); b != "" {
+		base, numLock = b, false // numLockNumpad8, numpadDecimal: no command's
+	} else if b, ok := playwrightKeyNames[base]; ok {
 		base = b
 	}
 	if strings.HasPrefix(base, "digit") && len(base) == 6 {
@@ -236,7 +239,7 @@ func gestureID(k key) string {
 	for _, m := range []struct {
 		on   bool
 		name string
-	}{{k.nvda, "nvda"}, {k.ctrl, "ctrl"}, {k.alt, "alt"}, {k.shift, "shift"}, {k.meta, "windows"}} {
+	}{{numLock, "numlock"}, {k.nvda, "nvda"}, {k.ctrl, "ctrl"}, {k.alt, "alt"}, {k.shift, "shift"}, {k.meta, "windows"}} {
 		if m.on {
 			parts = append(parts, m.name)
 		}

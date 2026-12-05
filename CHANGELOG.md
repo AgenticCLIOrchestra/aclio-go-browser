@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.138.0] - 2026-12-05
+
+### Added
+- Num Lock and Scroll Lock are toggle keys too, per session, off to start with, as Caps Lock is: pressing one toggles it and NVDA says its new state, "num lock on" / "scroll lock off" (keyboardHandler's `_reportToggleKey`: the key's label and "on" / "off", in NVDA's language), cutting its speech off as any key does; asleep or in one-key pass-through the key toggles silently. VoiceOver says nothing of them
+- Caps Lock on, `type` types letters with their case swapped too, as `press` does
+- Num Lock on, the numpad's digit and decimal keys (NVDA's `numLockNumpad0`…`9`, `numpadDecimal`) and its / * - + keys (Num Lock their modifier) are bound to no NVDA command, in either layout, and type on the page instead of NVDA's review and object navigation commands; input help names them as NVDA does ("numLock numpad 8", "8"), and Num Lock bypasses input help (it toggles, and NVDA reports it), as `_get_bypassInputHelp` has it
+- `NVDASettings.CapsLockNVDAKey` (the CapsLock bit of NVDA's `NVDAModifierKeys`, off by default as NVDA's default is 6): Caps Lock as one of NVDA's modifier keys, `CapsLock+T` being NVDA+T and Caps Lock alone doing nothing
+- `TestE2EToggleKeys`, `TestSplitCapsLock`, `TestNumLockKeys`, `TestCapsLockRune`
+
+### Changed
+- `CapsLock+` is no longer NVDA's modifier by default: it is a Caps Lock press, then the key, as Caps Lock is no NVDA key in NVDA's default settings (`NVDA+` and `Insert+` are). `NVDASettings.CapsLockNVDAKey` makes it NVDA's again
+- Numpad keys are NVDA's review keys (and never reach the page) only with Num Lock off, as each session starts; input help names them "numpad 8" then, "numLock numpad 8" with Num Lock on
+- A `nvdaKey` test writes NVDA+Shift+Z as `Insert+Shift+Z`, not `CapsLock+Shift+Z`
+
 ## [0.137.0] - 2026-12-05
 
 ### Added
@@ -1505,6 +1519,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.138.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.137.0...v0.138.0
 [0.137.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.136.0...v0.137.0
 [0.136.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.135.0...v0.136.0
 [0.135.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.134.1...v0.135.0

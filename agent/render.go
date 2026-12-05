@@ -239,6 +239,8 @@ var nvdaSettingDiffs = []struct {
 		return s.MouseTextUnit != "" && s.MouseTextUnit != preset.NVDAMouseParagraph
 	}, "only a line, word or character of the text under the mouse, not its paragraph"},
 	{func(s preset.NVDASettings) bool { return s.FollowMouse }, "the review cursor following the mouse"},
+	{func(s preset.NVDASettings) bool { return s.CapsLockNVDAKey }, "Caps Lock as an NVDA key (CapsLock+ is NVDA+; Caps Lock alone does nothing)"},
+	{func(s preset.NVDASettings) bool { return s.BeepForLowercaseWithCapsLock }, "a beep for a lowercase letter typed with Caps Lock on"},
 	{func(s preset.NVDASettings) bool { return s.AllowSkimReadingInSayAll }, "say all going on after a move during it (skim reading)"},
 	{func(s preset.NVDASettings) bool { return s.SayAllReadingUnit == preset.NVDASayAllParagraph }, "say all reading a paragraph at a time, not a sentence"},
 	{func(s preset.NVDASettings) bool { return s.SayAllReadingUnit == preset.NVDASayAllLine }, "say all reading a line at a time, not a sentence"},

@@ -1,25 +1,17 @@
 package session
 
 import (
-	"strings"
 	"unicode"
 
-	"github.com/agenticcliorchestra/aclio-go-browser/action"
-	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
-// NVDA's sounds for typing (its keyboard settings), and the Caps Lock state
-// one of them depends on:
+// NVDA's sounds for typing (its keyboard settings):
 //
-//   - Caps Lock: a CapsLock press that reaches the page (NVDA's modifier is
-//     Insert, so CapsLock is Windows' toggle key) turns it on or off, and
-//     NVDA says so ("caps lock on"; KeyboardInputGesture._reportToggleKey,
-//     not in sleep mode). While it is on, a letter key types the other case,
-//     as Windows has it: "a" types "A", Shift+a "a".
 //   - beepForLowercaseWithCapslock: a lowercase letter typed while Caps Lock
 //     is on beeps (NVDAObject.event_typedCharacter's tones.beep(3000, 40)),
-//     "(sound: lowercase with caps lock beep)".
+//     "(sound: lowercase with caps lock beep)"; see togglekeys.go for Caps
+//     Lock, lowercaseBeep for the beep.
 //   - alertForSpellingErrors: in an editable field, a space or punctuation
 //     typed after a word whose last character has a spelling error marker
 //     plays NVDA's textError sound, "(sound: text error)"
@@ -38,70 +30,6 @@ const (
 	lowercaseCapsBeep = "(sound: lowercase with caps lock beep)"
 	textErrorSound    = "(sound: text error)"
 )
-
-// toggleCapsLock turns Caps Lock on or off, for a CapsLock press that reached
-// the page, and has NVDA say its new state, as NVDA reports a toggle key.
-func toggleCapsLock(b *Browser) {
-	a := b.announcer
-	if a == nil {
-		return
-	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.nvda == nil {
-		a.nvda = nvdaOf(b)
-	}
-	st := a.nvda
-	st.capsLock = !st.capsLock
-	if modeOf(st) == action.NVDAModeSleep {
-		return
-	}
-	state := "off"
-	if st.capsLock {
-		state = "on"
-	}
-	loc := localeOf(a)
-	sayNVDA(a, nvdalocale.T(loc, "", "caps lock")+" "+nvdalocale.T(loc, "", state))
-}
-
-// isCapsLockKey reports whether key is a CapsLock press on its own.
-func isCapsLockKey(key string) bool {
-	k := parseKey(key)
-	return k.base == "CapsLock" && !k.shift && !k.ctrl && !k.alt && !k.meta && !k.nvda
-}
-
-// capsLockKey is the key that types what key types with Caps Lock on: a
-// letter key (with Shift at most) types the other case.
-func capsLockKey(b *Browser, key string) string {
-	a := b.announcer
-	if a == nil {
-		return key
-	}
-	a.mu.Lock()
-	on := a.nvda != nil && a.nvda.capsLock
-	a.mu.Unlock()
-	if !on {
-		return key
-	}
-	k := parseKey(key)
-	r := []rune(k.base)
-	if len(r) != 1 || !unicode.IsLetter(r[0]) || k.ctrl || k.alt || k.meta || k.nvda {
-		return key
-	}
-	if k.shift {
-		return strings.ToLower(k.base)
-	}
-	return strings.ToUpper(k.base)
-}
-
-// lowercaseWithCapsLock is NVDA's beep for typed character r, a lowercase
-// letter typed while Caps Lock is on, with beepForLowercaseWithCapslock.
-func lowercaseWithCapsLock(a *announcer, r rune) {
-	st := a.nvda
-	if st != nil && st.capsLock && unicode.IsLower(r) && nvdaSettingsOf(st).BeepForLowercaseWithCapsLock {
-		sayNVDA(a, lowercaseCapsBeep)
-	}
-}
 
 // endsWord reports whether NVDA takes typed character r as the end of a
 // word it checks for a spelling error: white space, or a printable

@@ -260,11 +260,16 @@ func TestE2ECapsLockBeep(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("Shift+B")); !reflect.DeepEqual(nvda, []string{"b", lowercaseCapsBeep}) {
 		t.Errorf("Shift+B with Caps Lock: NVDA %q", nvda)
 	}
-	if nvda, _, _ := browseStep(t, b, typeText("#f", "c")); !reflect.DeepEqual(nvda, []string{"c", lowercaseCapsBeep}) {
-		t.Errorf("typed c with Caps Lock: NVDA %q", nvda)
+	// type types as the keys would: Caps Lock swaps the case, so "C" is a
+	// capital, no beep; "C" types a lowercase "c", which beeps.
+	if nvda, _, _ := browseStep(t, b, typeText("#f", "c")); !reflect.DeepEqual(nvda, []string{"C"}) {
+		t.Errorf("typed c with Caps Lock: NVDA %q, want C", nvda)
 	}
-	if v := value(); v != "Abc" {
-		t.Errorf("value %q, want Abc", v)
+	if nvda, _, _ := browseStep(t, b, typeText("#f", "C")); !reflect.DeepEqual(nvda, []string{"c", lowercaseCapsBeep}) {
+		t.Errorf("typed C with Caps Lock: NVDA %q", nvda)
+	}
+	if v := value(); v != "AbCc" {
+		t.Errorf("value %q, want AbCc", v)
 	}
 	SetNVDASettings(b, settingsWith(func(s *preset.NVDASettings) { s.BeepForLowercaseWithCapsLock = false }))
 	nvda, voOff, _ := browseStep(t, b, press("Shift+D"))
@@ -279,8 +284,8 @@ func TestE2ECapsLockBeep(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("e")); !reflect.DeepEqual(nvda, []string{"e"}) {
 		t.Errorf("e with Caps Lock off: NVDA %q", nvda)
 	}
-	if v := value(); v != "Abcde" {
-		t.Errorf("value %q, want Abcde", v)
+	if v := value(); v != "AbCcde" {
+		t.Errorf("value %q, want AbCcde", v)
 	}
 }
 

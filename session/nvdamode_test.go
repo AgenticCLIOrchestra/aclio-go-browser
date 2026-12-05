@@ -387,8 +387,8 @@ func TestSleepMode(t *testing.T) {
 	}
 	SetNVDAKeyboardLayout(b, preset.NVDAKeyboardLaptop)
 	defer SetNVDAKeyboardLayout(b, preset.NVDAKeyboardDesktop)
-	if handled, _, _ := nvdaKey(b, "CapsLock+Shift+Z"); !handled || NVDAMode(b) != action.NVDAModeSleep {
-		t.Errorf("CapsLock+Shift+Z: handled %v, mode %q, want Sleep", handled, NVDAMode(b))
+	if handled, _, _ := nvdaKey(b, "Insert+Shift+Z"); !handled || NVDAMode(b) != action.NVDAModeSleep {
+		t.Errorf("Insert+Shift+Z: handled %v, mode %q, want Sleep", handled, NVDAMode(b))
 	}
 	if handled, _, _ := nvdaKey(b, "NVDA+Shift+z"); !handled || NVDAMode(b) != action.NVDAModeBrowse {
 		t.Errorf("NVDA+Shift+z waking: handled %v, mode %q, want Browse", handled, NVDAMode(b))
