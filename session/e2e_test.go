@@ -17,7 +17,7 @@ import (
 
 // These tests drive real browsers, so they need the Playwright driver and
 // both browsers installed (browserinstall.Ensure). They run only when
-// ACLIO_BROWSER_E2E=1, and CI does not set it.
+// ACLIO_BROWSER_E2E=1, which the pull request check sets after go test.
 
 const testPage = `<!doctype html>
 <title>Form</title>
@@ -95,7 +95,8 @@ func TestE2E(t *testing.T) {
 				t.Errorf("listArtifacts = %s", got)
 			}
 
-			st, err := Snapshot(b, preset.Perception{Screenshot: true, DOM: true, Focused: true, Tabs: true}, filepath.Join(dir, "turns"))
+			// The focused element needs Chromium's accessibility tree.
+			st, err := Snapshot(b, preset.Perception{Screenshot: true, DOM: true, Focused: eng == engine.Chromium, Tabs: true}, filepath.Join(dir, "turns"))
 			if err != nil {
 				t.Fatal(err)
 			}
