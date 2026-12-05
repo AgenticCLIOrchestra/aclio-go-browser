@@ -352,6 +352,12 @@ func stateWords(e element, w wording) []string {
 	if st.Selected != nil && *st.Selected && !slices.Contains(out, "selected") {
 		out = append(out, "selected")
 	}
+	if st.Visited {
+		out = append(out, "visited")
+	}
+	if c := currentWord(st.Current); c != "" {
+		out = append(out, c)
+	}
 	if st.Expanded != nil {
 		if *st.Expanded {
 			out = append(out, "expanded")
@@ -371,10 +377,24 @@ func stateWords(e element, w wording) []string {
 	return out
 }
 
+// currentWord is VoiceOver's word for an aria-current value (Chromium's
+// AXARIACurrent): "current page", "current step", …, "current" for true,
+// and "" for none or false.
+func currentWord(c *string) string {
+	switch v := deref(c); v {
+	case "page", "step", "location", "date", "time":
+		return "current " + v
+	case "true":
+		return "current"
+	}
+	return ""
+}
+
 // roleWord is e's role as spoken: its aria-roledescription if it has one;
-// "heading level N"; "pop-up button" for a button that opens a popup and for
-// a combobox that isn't typed into (a native <select>); otherwise the
-// wording's word for the role.
+// "heading level N"; "toggle button" for a button with aria-pressed
+// (Chromium's toggle button role, which wins over a popup); "pop-up button"
+// for a button that opens a popup and for a combobox that isn't typed into
+// (a native <select>); otherwise the wording's word for the role.
 func roleWord(e element, w wording) string {
 	if d := deref(e.state.RoleDescription); d != "" {
 		return d
@@ -385,6 +405,9 @@ func roleWord(e element, w wording) string {
 			return "heading level " + strconv.Itoa(*e.state.Level)
 		}
 	case "button":
+		if e.state.Pressed != nil {
+			return "toggle button"
+		}
 		if e.state.HasPopup != nil {
 			return "pop-up button"
 		}
