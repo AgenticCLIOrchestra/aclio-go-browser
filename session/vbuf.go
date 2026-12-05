@@ -89,14 +89,15 @@ func lineText(l vbufLine) string {
 }
 
 // buildVbuf builds the virtual buffer of the page s is attached to, under
-// NVDA's settings set (nil: its defaults).
-func buildVbuf(s playwright.CDPSession, set *preset.NVDASettings) (*vbuf, error) {
-	return buildVbufAt(s, set, false)
+// NVDA's settings set (nil: its defaults); contentLang gives a document's
+// Content-Language header by URL (see pageDOMOf).
+func buildVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang func(url string) string) (*vbuf, error) {
+	return buildVbufAt(s, set, false, contentLang)
 }
 
 // buildVbufAt is buildVbuf for the browse mode document focus is in
 // (docRoot; forceApp: an application NVDA+Space made one for).
-func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool) (*vbuf, error) {
+func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string) (*vbuf, error) {
 	var tree struct {
 		Nodes []cdpAXNode `json:"nodes"`
 	}
@@ -116,7 +117,7 @@ func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp boo
 		}
 		nodes = graftFrame(nodes, sub.Nodes, f.owner, "f"+strconv.Itoa(i)+":")
 	}
-	dom, err := pageDOMOf(s)
+	dom, err := pageDOMOf(s, contentLang)
 	if err != nil {
 		return nil, err
 	}
@@ -165,11 +166,11 @@ type pageDOM struct {
 	// lang is each element's lang attribute (NVDA's language code root:
 	// "de"), by backendDOMNodeId.
 	lang map[int]string
-	// rootLang is the document's own language, for text no lang attribute
-	// covers, as Blink gives its root (AXObject::Language): the <html>
-	// element's lang, else the first of a <meta http-equiv=content-language>
-	// (not the HTTP header, which the page can't read), else the browser's
-	// first accept language (navigator.languages, "en-US").
+	// docLang is each document's own language, for text no lang attribute
+	// covers (see doclang.go), by the backendDOMNodeId of the document
+	// node: the top document's and each iframe's. rootLang is the browser's
+	// accept language, for text in none of them.
+	docLang  map[int]string
 	rootLang string
 	// keepSpace is set for each node whose white space is kept (CSS
 	// white-space pre, pre-wrap or break-spaces), by backendDOMNodeId.
@@ -216,11 +217,13 @@ func graftFrame(nodes, frame []cdpAXNode, owner int, prefix string) []cdpAXNode 
 
 // pageDOMOf reads s's page into a pageDOM: a DOM snapshot of every document
 // (the top one and its iframes'; backend ids are unique across a tab's
-// frames) and the tab's navigation history.
-func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
+// frames) and the tab's navigation history. contentLang gives a document's
+// Content-Language header by its URL (nil: none known).
+func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pageDOM, error) {
 	var snap struct {
 		Documents []struct {
-			Nodes struct {
+			DocumentURL int `json:"documentURL"`
+			Nodes       struct {
 				BackendNodeID []int   `json:"backendNodeId"`
 				NodeName      []int   `json:"nodeName"`
 				Attributes    [][]int `json:"attributes"`
@@ -240,14 +243,25 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{},
 		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{},
-		lang: map[int]string{}, keepSpace: map[int]bool{}}
+		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
 			return snap.Strings[i]
 		}
 		return ""
 	}
+	var accept struct {
+		Result struct {
+			Value string `json:"value"`
+		} `json:"result"`
+	}
+	if cdpSend(s, "Runtime.evaluate", map[string]any{"expression": "(navigator.languages && navigator.languages[0]) || ''", "returnByValue": true}, &accept) == nil {
+		dom.rootLang = normalizeLang(accept.Result.Value)
+	}
 	for _, doc := range snap.Documents {
+		// The document's own language (see doclang.go): its <html>'s lang,
+		// its last content-language meta, its header.
+		var htmlLang, metaLang string
 		for _, i := range doc.Nodes.IsClickable.Index {
 			if i >= 0 && i < len(doc.Nodes.BackendNodeID) {
 				dom.clickable[doc.Nodes.BackendNodeID[i]] = true
@@ -285,9 +299,17 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 			if embeddedTags[tag] {
 				dom.tag[id] = tag
 			}
+			var httpEquiv, content string
 			for j := 0; j+1 < len(attrs); j += 2 {
 				name, value := strings.ToLower(str(attrs[j])), str(attrs[j+1])
 				switch {
+				case tag == "meta" && name == "http-equiv":
+					httpEquiv = value
+				case tag == "meta" && name == "content":
+					content = value
+				case name == "lang" && tag == "html" && value != "":
+					htmlLang = value
+					dom.lang[id] = normalizeLang(value)
 				case slices.Contains(tableAttrs, name):
 					if dom.table[id] == nil {
 						dom.table[id] = map[string]string{}
@@ -297,7 +319,8 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 					if c := ariaCurrent(value); c != "" {
 						dom.current[id] = c
 					}
-				case name == "lang" || name == "xml:lang":
+				case (name == "lang" || name == "xml:lang") && strings.TrimSpace(value) != "":
+					// An empty one is none: the language is inherited.
 					dom.lang[id] = normalizeLang(value) // compared by root or dialect, see langKey
 				case name == "aria-readonly":
 					dom.readonly[id] = strings.EqualFold(strings.TrimSpace(value), "true")
@@ -309,6 +332,22 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 					dom.password[id] = true
 				}
 			}
+			if strings.EqualFold(strings.TrimSpace(httpEquiv), "content-language") {
+				if v := firstLanguage(content); v != "" {
+					metaLang = v // the last one wins (HttpEquiv::Process)
+				}
+			}
+		}
+		if len(doc.Nodes.BackendNodeID) > 0 {
+			header := ""
+			if contentLang != nil {
+				header = contentLang(str(doc.DocumentURL))
+			}
+			lang := docLanguage(metaLang, header, dom.rootLang)
+			if htmlLang != "" {
+				lang = normalizeLang(htmlLang)
+			}
+			dom.docLang[doc.Nodes.BackendNodeID[0]] = lang
 		}
 	}
 	var h struct {
@@ -326,26 +365,22 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 			}
 		}
 	}
-	var lang struct {
-		Result struct {
-			Value string `json:"value"`
-		} `json:"result"`
-	}
-	if cdpSend(s, "Runtime.evaluate", map[string]any{"expression": rootLangJS, "returnByValue": true}, &lang) == nil {
-		dom.rootLang = normalizeLang(lang.Result.Value)
-	}
 	return dom, nil
 }
 
-// rootLangJS is the document's root language as Blink computes it (see
-// pageDOM.rootLang), "" for none.
-const rootLangJS = `(() => {
+// docLangJS is the language of the document the script runs in, as far as
+// the page can tell it (see doclang.go): its <html>'s lang, else its last
+// content-language meta's first language; "" for neither (its
+// Content-Language header, then the browser's, are looked up after).
+const docLangJS = `(() => {
   const html = document.documentElement && document.documentElement.getAttribute('lang');
   if (html) return html;
-  const meta = [...document.querySelectorAll('meta[http-equiv]')].find(m => m.httpEquiv.toLowerCase() === 'content-language');
-  const first = meta ? meta.content.split(',')[0].trim() : '';
-  if (first) return first;
-  return (navigator.languages && navigator.languages[0]) || '';
+  const metas = [...document.querySelectorAll('meta[http-equiv]')].filter(m => m.httpEquiv.toLowerCase() === 'content-language');
+  for (let i = metas.length - 1; i >= 0; i--) {
+    const first = metas[i].content.split(',')[0].trim();
+    if (first) return first;
+  }
+  return '';
 })()`
 
 // ariaCurrent is an aria-current value as Chromium reads it: one of its
@@ -545,11 +580,18 @@ func (b *vbuf) hasFieldAncestor(i int) bool {
 
 // browseField is node i as a browse field.
 // nodeLang is node i's language: the lang attribute on it or the nearest
-// node around it that has one, else the document's (pageDOM.rootLang), ""
-// for none.
+// node around it that has one, else that of the document it is in (an
+// iframe's own, see pageDOM.docLang), else the browser's; "" for none.
 func nodeLang(b *vbuf, i int) string {
 	for p := i; p >= 0; p = b.nodes[p].parent {
-		if l, ok := b.dom.lang[b.nodes[p].ax.BackendNodeID]; ok && b.nodes[p].ax.BackendNodeID != 0 {
+		id := b.nodes[p].ax.BackendNodeID
+		if id == 0 {
+			continue
+		}
+		if l, ok := b.dom.lang[id]; ok {
+			return l
+		}
+		if l, ok := b.dom.docLang[id]; ok {
 			return l
 		}
 	}
