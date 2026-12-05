@@ -16,11 +16,13 @@ import (
 // has it:
 //
 //   - A key NVDA gets cancels all its speech (inputCore's executeGesture,
-//     KeyboardInputGesture.speechEffectWhenExecuted, with
-//     speechInterruptForCharacters and speechInterruptForEnter on, as by
-//     default): characters, Enter and commands alike. A modifier alone (Shift
-//     pauses speech instead) or a volume key doesn't, nor any key in sleep
-//     mode, which goes past NVDA.
+//     KeyboardInputGesture.speechEffectWhenExecuted): characters, Enter and
+//     commands alike. A modifier alone (Shift pauses speech instead) or a
+//     volume key doesn't, nor any key in sleep mode, which goes past NVDA.
+//     With speechInterruptForCharacters off, a character key (Shift at
+//     most, Space too) or a lock key doesn't either, in any mode (a browse
+//     mode quick navigation letter too); with speechInterruptForEnter off,
+//     Enter doesn't. In input help every key cancels.
 //   - Focus moving to another element cancels the focus speech of the
 //     elements it left (speech's _CancellableSpeechCommand, cleared by
 //     removeCancelledSpeechCommands in doPreGainFocus). Live region speech
@@ -85,8 +87,11 @@ func cutOffForKey(b *Browser, k string) {
 	if a.nvda != nil {
 		a.nvda.fieldSayAllCut = false
 	}
-	if modeOf(a.nvda) == action.NVDAModeSleep || !cancelsSpeech(parseKey(k)) {
+	if modeOf(a.nvda) == action.NVDAModeSleep {
 		return
+	}
+	if !cancelsSpeech(parseKey(k), nvdaSettingsOf(a.nvda), modeOf(a.nvda) == action.NVDAModeInputHelp) {
+		return // nor does say all's cursor go back: it only does after a cancel
 	}
 	cutOffNVDA(a, a.batchFrom, len(a.said))
 	// A say all cut off before it was heard leaves the cursor where it
@@ -170,12 +175,31 @@ func insertSaid(a *announcer, pos int, item preset.Announcement) {
 	}
 }
 
-// cancelsSpeech reports whether NVDA cancels its speech for key k: any but a
-// modifier on its own or a volume key.
-func cancelsSpeech(k key) bool {
+// cancelsSpeech reports whether NVDA cancels its speech for key k under
+// settings s (KeyboardInputGesture._get_speechEffectWhenExecuted): any but a
+// modifier on its own or a volume key. With speechInterruptForCharacters
+// off, a key that isn't a command doesn't (_get_shouldReportAsCommand: a
+// character, Space included, with Shift at most, or a lock key), and with
+// speechInterruptForEnter off Enter doesn't. In input help (inputHelp) any
+// key does, whatever the settings.
+func cancelsSpeech(k key, s preset.NVDASettings, inputHelp bool) bool {
 	switch k.base {
 	case "", "Shift", "Control", "Alt", "Meta", "NVDA", "Insert",
 		"AudioVolumeMute", "AudioVolumeDown", "AudioVolumeUp":
+		return false
+	}
+	if inputHelp {
+		return true
+	}
+	if !s.SpeechInterruptForCharacters {
+		switch {
+		case k.isChar(), k.base == "Space" && !k.ctrl && !k.alt && !k.meta && !k.nvda:
+			return false
+		case k.base == "CapsLock" || k.base == "NumLock" || k.base == "ScrollLock":
+			return false
+		}
+	}
+	if k.base == "Enter" && !s.SpeechInterruptForEnter {
 		return false
 	}
 	return true

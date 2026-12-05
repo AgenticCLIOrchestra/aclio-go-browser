@@ -88,14 +88,37 @@ func TestE2ESpeechCutOff(t *testing.T) {
 	}
 }
 
-// Which keys cancel NVDA's speech: any but a modifier alone or a volume key.
+// Which keys cancel NVDA's speech: any but a modifier alone or a volume key;
+// with speechInterruptForCharacters off not a character, Space or a lock
+// key, with speechInterruptForEnter off not Enter, and in input help any.
 func TestCancelsSpeech(t *testing.T) {
+	d := preset.NVDADefaults()
 	for k, want := range map[string]bool{
 		"Tab": true, "a": true, "Enter": true, "NVDA+t": true, "Control+c": true, "Shift+Tab": true,
 		"Shift": false, "Control": false, "NVDA": false, "AudioVolumeUp": false,
 	} {
-		if got := cancelsSpeech(parseKey(k)); got != want {
+		if got := cancelsSpeech(parseKey(k), d, false); got != want {
 			t.Errorf("cancelsSpeech(%q) = %v, want %v", k, got, want)
+		}
+	}
+	noChars := d
+	noChars.SpeechInterruptForCharacters = false
+	for k, want := range map[string]bool{
+		"a": false, "H": false, "Shift+h": false, "1": false, " ": false, "Space": false, ",": false, "CapsLock": false,
+		"Tab": true, "Control+c": true, "NVDA+t": true, "ArrowDown": true, "Control+Space": true, "Enter": true, "Backspace": true,
+	} {
+		if got := cancelsSpeech(parseKey(k), noChars, false); got != want {
+			t.Errorf("speechInterruptForCharacters off: cancelsSpeech(%q) = %v, want %v", k, got, want)
+		}
+		if !cancelsSpeech(parseKey(k), noChars, true) {
+			t.Errorf("input help: cancelsSpeech(%q) = false", k)
+		}
+	}
+	noEnter := d
+	noEnter.SpeechInterruptForEnter = false
+	for k, want := range map[string]bool{"Enter": false, "a": true, "Tab": true, "Control+Enter": false} {
+		if got := cancelsSpeech(parseKey(k), noEnter, false); got != want {
+			t.Errorf("speechInterruptForEnter off: cancelsSpeech(%q) = %v, want %v", k, got, want)
 		}
 	}
 }

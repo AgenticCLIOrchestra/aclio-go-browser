@@ -239,6 +239,11 @@ type AXState struct {
 	Visited         bool     `json:"visited,omitempty"`         // a link to a page this tab has been to
 	SamePage        bool     `json:"samePage,omitempty"`        // a link into the page it is on (NVDA's browse mode only)
 	Ignored         bool     `json:"ignored,omitempty"`         // left out of the tree: a screen reader gets nothing for it
+	// AriaDescription is set when the element's description is its
+	// aria-description (Chromium's description-from "aria-description",
+	// which NVDA's reportAriaDescription governs), not aria-describedby's
+	// or a title's. Set by the session; NVDA only.
+	AriaDescription bool `json:"-"`
 }
 
 // FieldCaret is an editable field's text at its caret: the text selected,

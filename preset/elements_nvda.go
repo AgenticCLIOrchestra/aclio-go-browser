@@ -17,7 +17,10 @@ import (
 //   - formField: a button's text (else name, else "Unlabeled"), role and
 //     states ("Go; button"); any other field's name (else "Unlabeled"),
 //     role, states and text ("Query; edit; cats").
-func NVDAElementsListLabel(loc *nvdalocale.Locale, kind string, f BrowseField, content string) string {
+//
+// The states are processAndLabelStates' under settings s (nil for NVDA's
+// defaults): with reportLinkType off, no "same page".
+func NVDAElementsListLabel(loc *nvdalocale.Locale, s *NVDASettings, kind string, f BrowseField, content string) string {
 	content = strings.TrimSpace(content)
 	if kind == "heading" {
 		return content
@@ -36,7 +39,7 @@ func NVDAElementsListLabel(loc *nvdalocale.Locale, kind string, f BrowseField, c
 		parts = []string{f.Name, word}
 	default:
 		unlabeled := nvdalocale.T(loc, "", "Unlabeled")
-		states := strings.Join(stateWordsNVDA(loc, e, r, false), " ")
+		states := strings.Join(stateWordsNVDA(loc, settingsOrDefaults(s), e, r, false), " ")
 		first := func(s ...string) string {
 			for _, x := range s {
 				if x != "" {

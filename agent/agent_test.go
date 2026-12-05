@@ -163,6 +163,16 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 		!strings.Contains(got, "NVDA announces articles in browse mode too") || !strings.Contains(got, "a key with no NVDA command reaches the page") {
 		t.Errorf("a preset with changed NVDA settings should say how they differ (err %v)", err)
 	}
+	s = preset.NVDADefaults()
+	s.ReportAriaDescription, s.ReportDetails, s.ReportLinkType = false, false, false
+	s.SpeechInterruptForCharacters, s.SpeechInterruptForEnter = false, false
+	tuned.NVDASettings = &s
+	if got, err := RenderInitial(initial(t, tuned)); err != nil || !strings.Contains(got, "aria-descriptions as browse mode reads by line or in say all") ||
+		!strings.Contains(got, `"has details", "has comment" and "has foot note"`) || !strings.Contains(got, `"same page" for a link into its own page`) ||
+		!strings.Contains(got, "A typed character (or a browse mode quick navigation letter) doesn't cut NVDA's speech off") ||
+		!strings.Contains(got, "Enter doesn't cut NVDA's speech off") {
+		t.Errorf("a preset with annotations and speech interrupts off should say so (err %v)", err)
+	}
 	if !strings.Contains(text, `"Native selection" is browse mode with NVDA's native selection mode on`) || !strings.Contains(text, "Control+C copies the selection") {
 		t.Error("blind preset's prompt doesn't explain selection and native selection")
 	}

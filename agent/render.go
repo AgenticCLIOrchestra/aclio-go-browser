@@ -197,10 +197,13 @@ var nvdaSettingDiffs = []struct {
 	name string
 }{
 	{func(s preset.NVDASettings) bool { return s.ReportObjectDescriptions }, "descriptions"},
+	{func(s preset.NVDASettings) bool { return s.ReportAriaDescription }, "aria-descriptions as browse mode reads by line or in say all"},
+	{func(s preset.NVDASettings) bool { return s.ReportDetails }, `"has details", "has comment" and "has foot note" (NVDA+D still reads them)`},
 	{func(s preset.NVDASettings) bool { return s.ReportPositionInfo }, `positions ("2 of 5") and a focused element's level`},
 	{func(s preset.NVDASettings) bool { return s.ReportKeyboardShortcuts }, "keyboard shortcuts"},
 	{func(s preset.NVDASettings) bool { return s.ReportDynamicContentChanges }, "live regions"},
 	{func(s preset.NVDASettings) bool { return s.ReportLinks }, "links in browse mode"},
+	{func(s preset.NVDASettings) bool { return s.ReportLinkType }, `"same page" for a link into its own page`},
 	{func(s preset.NVDASettings) bool { return s.ReportGraphics }, "graphics in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportHeadings }, "headings in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportLists }, "lists in browse mode"},
@@ -273,6 +276,12 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	}
 	if s.ProgressBarOutput != d.ProgressBarOutput {
 		lines = append(lines, fmt.Sprintf("NVDA's progress bar updates are %q.", s.ProgressBarOutput))
+	}
+	if !s.SpeechInterruptForCharacters {
+		lines = append(lines, "A typed character (or a browse mode quick navigation letter) doesn't cut NVDA's speech off: what it was saying goes on (speech interrupt for typed characters off).")
+	}
+	if !s.SpeechInterruptForEnter {
+		lines = append(lines, "Enter doesn't cut NVDA's speech off: what it was saying goes on (speech interrupt for Enter off).")
 	}
 	if !s.EnableOnPageLoad {
 		lines = append(lines, "A page that loads starts in focus mode, not browse mode.")

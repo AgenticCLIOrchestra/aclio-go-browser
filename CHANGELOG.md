@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.0] - 2026-12-05
+
+### Added
+- `NVDASettings.ReportAriaDescription` (NVDA's `reportAriaDescription`, on): an `aria-description` is spoken on focus even with `ReportObjectDescriptions` off; off, browse mode no longer reads it by line, by character or word or in say all, only on quick navigation and focus with descriptions on. The session tells an `aria-description` from an `aria-describedby`'s or a title's description by the attribute, as Chromium's `description-from` does (`AXState.AriaDescription`, NVDA only)
+- `NVDASettings.ReportDetails` (NVDA's `reportDetails`, on): off, no "has details", "has comment" or "has foot note" on focus, NVDA+Tab, the mouse or in browse mode; NVDA+D still reads the details
+- `NVDASettings.ReportLinkType` (NVDA's `reportLinkType`, on): off, no "same page", NVDA+Tab and the Elements List included
+- `NVDASettings.SpeechInterruptForCharacters` and `SpeechInterruptForEnter` (NVDA's `speechInterruptForCharacters` and `speechInterruptForEnter`, on): off, a typed character (Shift at most, Space too, a quick navigation letter too) or lock key, or Enter, doesn't cut NVDA's speech off (`NVDACutOff`), as `_get_speechEffectWhenExecuted` has it; in input help every key still does
+- The agent's prompt says when a preset turns any of them off
+- `TestNVDAAnnotationSettings`, `TestE2EAnnotationSettings`, `TestE2ESpeechInterruptSettings`
+
+### Changed
+- `preset.NVDAElementsListLabel` takes the NVDA settings (nil for NVDA's defaults), after the locale
+
 ## [0.133.1] - 2026-12-05
 
 ### Fixed
@@ -1446,6 +1459,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.134.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.133.1...v0.134.0
 [0.133.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.133.0...v0.133.1
 [0.133.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.132.0...v0.133.0
 [0.132.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.131.0...v0.132.0

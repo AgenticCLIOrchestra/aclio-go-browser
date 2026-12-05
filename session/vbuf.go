@@ -160,6 +160,9 @@ type pageDOM struct {
 	// tree CDP gives leaves out for some roles (a list box), though
 	// Chromium gives NVDA the read-only state.
 	readonly map[int]bool
+	// ariaDescription is each element's aria-description attribute, to tell
+	// whether its description is it (isAriaDescription).
+	ariaDescription map[int]string
 	// marks are the text nodes with text markers over them (see
 	// textmarks.go), by backendDOMNodeId.
 	marks map[int]markedText
@@ -242,7 +245,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 		return pageDOM{}, err
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{},
-		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{},
+		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{}, ariaDescription: map[int]string{},
 		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
@@ -324,6 +327,8 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 					dom.lang[id] = normalizeLang(value) // compared by root or dialect, see langKey
 				case name == "aria-readonly":
 					dom.readonly[id] = strings.EqualFold(strings.TrimSpace(value), "true")
+				case name == "aria-description":
+					dom.ariaDescription[id] = value
 				case name == "aria-sort":
 					if s := ariaSort(value); s != nil {
 						dom.sort[id] = *s
@@ -636,6 +641,7 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	if ax.Description != nil {
 		f.Description = *ax.Description
 	}
+	f.AriaDescription = isAriaDescription(b.dom.ariaDescription[n.BackendNodeID], ax.Description)
 	// Editable: the field that takes the typing. Chromium marks everything
 	// inside a contenteditable editable too, but that's the editor's
 	// content, read as any (paragraphs, links, lists), not fields of their

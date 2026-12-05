@@ -97,6 +97,75 @@ func TestAnnounceNVDASettings(t *testing.T) {
 	}
 }
 
+// reportDetails, reportLinkType and reportAriaDescription each leave out
+// only their words when off; the defaults keep them.
+func TestNVDAAnnotationSettings(t *testing.T) {
+	noDetails := with(func(s *NVDASettings) { s.ReportDetails = false })
+	noLinkType := with(func(s *NVDASettings) { s.ReportLinkType = false })
+	noAria := with(func(s *NVDASettings) { s.ReportAriaDescription = false })
+	noDesc := with(func(s *NVDASettings) { s.ReportObjectDescriptions = false })
+	eq := func(label string, got, want []string) {
+		t.Helper()
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %q, want %q", label, got, want)
+		}
+	}
+
+	// reportDetails: "has comment" / "has foot note" / "has details",
+	// focus, NVDA+Tab, the mouse and browse mode alike.
+	btn := &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 1, AXState: AXState{Details: []string{"comment", "doc-footnote", ""}}}
+	eq("details, focus", AnnounceNVDA(nil, nil, btn, nil), []string{"Save", "button", "has comment", "has foot note", "has details"})
+	eq("details off, focus", AnnounceNVDA(nil, noDetails, btn, nil), []string{"Save", "button"})
+	eq("details off, NVDA+Tab", NVDAReportFocus(nil, noDetails, btn), []string{"Save", "button"})
+	eq("details off, mouse", NVDAMouseObject(nil, noDetails, btn), []string{"button"})
+	field := BrowseField{Role: "button", Name: "Save", Content: "Save", AXState: AXState{Details: []string{"comment"}}}
+	eq("details, browse", NVDABrowseEnter(nil, nil, field, BrowseCaret), []string{"button", "has comment", "Save"})
+	eq("details off, browse", NVDABrowseEnter(nil, noDetails, field, BrowseCaret), []string{"button", "Save"})
+	group := BrowseField{Role: "group", Name: "Note", NameExplicit: true, AXState: AXState{Details: []string{"comment"}}}
+	eq("details off, container", NVDABrowseEnter(nil, noDetails, group, BrowseCaret), []string{"Note", "grouping"})
+	cell := BrowseField{Role: "cell", Content: "5", Cell: &BrowseTableCell{Row: 1, Column: 1, Table: 1}, AXState: AXState{Details: []string{"comment"}}}
+	got, _ := NVDABrowseCell(nil, noDetails, cell, NVDATableCellState{})
+	eq("details off, cell", got, []string{"row 1", "column 1"})
+
+	// reportLinkType: "same page", NVDA+Tab and the Elements List too.
+	link := BrowseField{Role: "link", Name: "terms", Content: "terms", AXState: AXState{SamePage: true, Visited: true}}
+	eq("link type, browse", NVDABrowseEnter(nil, nil, link, BrowseCaret), []string{"visited", "same page", "link", "terms"})
+	eq("link type off, browse", NVDABrowseEnter(nil, noLinkType, link, BrowseCaret), []string{"visited", "link", "terms"})
+	if got, want := NVDAElementsListLabel(nil, nil, "link", link, "terms"), "terms; visited same page"; got != want {
+		t.Errorf("elements list = %q, want %q", got, want)
+	}
+	if got, want := NVDAElementsListLabel(nil, noLinkType, "link", link, "terms"), "terms; visited"; got != want {
+		t.Errorf("elements list, link type off = %q, want %q", got, want)
+	}
+	focusLink := &FocusedElement{Role: ptr("link"), Name: ptr("terms"), NodeID: 2, AXState: AXState{SamePage: true}}
+	eq("link type off, NVDA+Tab", NVDAReportFocus(nil, noLinkType, focusLink), []string{"terms", "link"})
+
+	// reportAriaDescription: by line and in say all, an aria-description is
+	// read only with it; quick navigation reads it with
+	// reportObjectDescriptions either way. Another source's isn't changed.
+	aria := BrowseField{Role: "button", Name: "Save", Content: "Save", Description: "Saves the draft", AXState: AXState{AriaDescription: true}}
+	eq("aria-description, line", NVDABrowseEnter(nil, nil, aria, BrowseCaret), []string{"button", "Saves the draft", "Save"})
+	eq("aria-description off, line", NVDABrowseEnter(nil, noAria, aria, BrowseCaret), []string{"button", "Save"})
+	eq("aria-description off, quick nav", NVDABrowseEnter(nil, noAria, aria, BrowseQuickNav), []string{"Save", "button", "Saves the draft"})
+	eq("aria-description and descriptions off, quick nav",
+		NVDABrowseEnter(nil, with(func(s *NVDASettings) { s.ReportAriaDescription, s.ReportObjectDescriptions = false, false }), aria, BrowseQuickNav),
+		[]string{"Save", "button"})
+	described := aria
+	described.AriaDescription = false
+	eq("aria-describedby, aria-description off, line", NVDABrowseEnter(nil, noAria, described, BrowseCaret), []string{"button", "Saves the draft", "Save"})
+	// On focus, an aria-description is spoken even with descriptions off.
+	focused := &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 3, Description: ptr("Saves the draft"), AXState: AXState{AriaDescription: true}}
+	eq("aria-description, focus", AnnounceNVDA(nil, nil, focused, nil), []string{"Save", "button", "Saves the draft"})
+	eq("aria-description off, focus", AnnounceNVDA(nil, noAria, focused, nil), []string{"Save", "button", "Saves the draft"})
+	eq("descriptions off, aria-description, focus", AnnounceNVDA(nil, noDesc, focused, nil), []string{"Save", "button", "Saves the draft"})
+	eq("descriptions and aria-description off, focus",
+		AnnounceNVDA(nil, with(func(s *NVDASettings) { s.ReportAriaDescription, s.ReportObjectDescriptions = false, false }), focused, nil),
+		[]string{"Save", "button"})
+	other := *focused
+	other.AriaDescription = false
+	eq("descriptions off, aria-describedby, focus", AnnounceNVDA(nil, noDesc, &other, nil), []string{"Save", "button"})
+}
+
 // A progress bar or meter has the value NVDA reads for its updates.
 func TestNVDAProgressValue(t *testing.T) {
 	for _, c := range []struct {

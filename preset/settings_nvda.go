@@ -35,8 +35,32 @@ type NVDASettings struct {
 	ReportLineIndentation NVDALineIndentation
 	// ReportObjectDescriptions: an element's description is spoken
 	// (reportObjectDescriptions). Off, an alert's text, which NVDA takes as
-	// its description, isn't either.
+	// its description, isn't either. An aria-description still is on focus, with
+	// ReportAriaDescription.
 	ReportObjectDescriptions bool
+	// ReportAriaDescription: an aria-description (Chromium's IA2
+	// description-from "aria-description") is spoken
+	// (annotations.reportAriaDescription): on focus even with
+	// ReportObjectDescriptions off, and in browse mode as the cursor or say
+	// all reads into its element, not only on focus and quick navigation.
+	// Off, browse mode reads it only on focus and quick navigation, with
+	// ReportObjectDescriptions.
+	ReportAriaDescription bool
+	// ReportDetails: "has details", "has comment", "has foot note" for an
+	// element with aria-details (annotations.reportDetails). NVDA+D reads
+	// the details either way.
+	ReportDetails bool
+	// ReportLinkType: "same page" for a link to a place in its own page
+	// (documentFormatting.reportLinkType), with ReportLinks.
+	ReportLinkType bool
+	// SpeechInterruptForCharacters: a typed character (Space too, Shift at
+	// most) or a lock key cancels NVDA's speech
+	// (keyboard.speechInterruptForCharacters), a browse mode quick
+	// navigation letter too. Off, it doesn't, nor does Shift pause it.
+	SpeechInterruptForCharacters bool
+	// SpeechInterruptForEnter: Enter cancels NVDA's speech
+	// (keyboard.speechInterruptForEnter).
+	SpeechInterruptForEnter bool
 	// ReportPositionInfo: "2 of 5" and a focused heading's or tree item's
 	// level are spoken (reportObjectPositionInformation).
 	ReportPositionInfo bool
@@ -258,6 +282,11 @@ const (
 func NVDADefaults() NVDASettings {
 	return NVDASettings{
 		ReportObjectDescriptions:               true,
+		ReportAriaDescription:                  true,
+		ReportDetails:                          true,
+		ReportLinkType:                         true,
+		SpeechInterruptForCharacters:           true,
+		SpeechInterruptForEnter:                true,
 		ReportPositionInfo:                     true,
 		ReportKeyboardShortcuts:                true,
 		ReportDynamicContentChanges:            true,

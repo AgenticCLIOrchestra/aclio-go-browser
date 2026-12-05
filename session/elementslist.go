@@ -120,7 +120,7 @@ func initElementType(a *announcer, buf *vbuf, d *elementsList) {
 		}
 		f := buf.nodes[n].field
 		d.elements = append(d.elements, listElement{node: n, parent: parent,
-			label: preset.NVDAElementsListLabel(localeOf(a), et.kind, f, f.Content)})
+			label: preset.NVDAElementsListLabel(localeOf(a), settingsOf(a), et.kind, f, f.Content)})
 		if !afterCursor(buf, st, n) {
 			d.initial = len(d.elements) - 1
 		}

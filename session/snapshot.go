@@ -165,19 +165,41 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 	if err := json.Unmarshal(res.Result.Value, &fe); err != nil {
 		return nil, err
 	}
-	var caret struct {
-		Caret *preset.FieldCaret `json:"caret"`
+	var extra struct {
+		Caret            *preset.FieldCaret `json:"caret"`
+		AriaDescription  string             `json:"ariaDescription"`
+		ActiveDescendant *struct {
+			AriaDescription string `json:"ariaDescription"`
+		} `json:"activeDescendant"`
 	}
-	if json.Unmarshal(res.Result.Value, &caret) == nil {
-		fe.Caret = caret.Caret
+	if json.Unmarshal(res.Result.Value, &extra) == nil {
+		fe.Caret = extra.Caret
 	}
 	if err := addAX(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("accessibility node: %w", err)
+	}
+	// Whether the description is the aria-description (Chromium's
+	// description-from), which CDP's doesn't say.
+	if !fe.Ignored {
+		fe.AriaDescription = isAriaDescription(extra.AriaDescription, fe.Description)
+	}
+	if ad := fe.ActiveDescendant; ad != nil && !ad.Ignored && extra.ActiveDescendant != nil {
+		ad.AriaDescription = isAriaDescription(extra.ActiveDescendant.AriaDescription, ad.Description)
 	}
 	if err := selectMenuView(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("select menu: %w", err)
 	}
 	return &fe, nil
+}
+
+// isAriaDescription reports whether description, an element's accessible
+// description as CDP gives it, is its aria-description attr (Chromium's
+// description-from "aria-description", which CDP leaves out): Blink takes
+// aria-describedby first, then a non-empty aria-description, so the
+// description is it when the two have the same text.
+func isAriaDescription(attr string, description *string) bool {
+	attr = strings.Join(strings.Fields(attr), " ")
+	return attr != "" && description != nil && strings.Join(strings.Fields(*description), " ") == attr
 }
 
 // headerSort is the sort order of an element with role whose aria-sort
@@ -1027,6 +1049,9 @@ const focusedElementJS = `function () {
   if (currentOf(el)) out.current = currentOf(el);
   if (sortOf(el)) out.sort = sortOf(el);
   if (el.tagName === 'INPUT' && el.type === 'password') out.protected = true;
+  // Its aria-description, to tell whether the description is it (see
+  // isAriaDescription).
+  if (el.hasAttribute('aria-description')) out.ariaDescription = el.getAttribute('aria-description');
   // An editable field's text at the caret, as NVDA reads it on focus
   // (getObjectSpeech's text content): what is selected, else the caret's
   // line (a contenteditable's: the text of its block, as plain text).
@@ -1062,6 +1087,7 @@ const focusedElementJS = `function () {
       const t = srText(ad); if (t) a.text = t;
       if (currentOf(ad)) a.current = currentOf(ad);
       if (sortOf(ad)) a.sort = sortOf(ad);
+      if (ad.hasAttribute('aria-description')) a.ariaDescription = ad.getAttribute('aria-description');
       addPos(ad, a);
       const aa = ariaOf(ad); if (aa) a.aria = aa;
       out.activeDescendant = a;

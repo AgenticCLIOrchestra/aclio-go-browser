@@ -206,7 +206,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	e := browseElement(f)
 	r := roleOfNVDA(e)
 	role := roleWordNVDA(loc, e, r)
-	states := stateWordsNVDA(loc, e, r, false)
+	states := stateWordsNVDA(loc, set, e, r, false)
 	level := ""
 	if f.Level != nil && r.kind == "HEADING" {
 		level = levelNVDA(loc, *f.Level)
@@ -250,6 +250,15 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	if reason != BrowseQuickNav && !NVDAAlwaysReportName(f) {
 		f.Name = ""
 	}
+	// An aria-description is read by line, by character or word and in say
+	// all with reportAriaDescription (getControlFieldSpeech's
+	// _reportDescriptionAsAnnotation). Off, only on quick navigation and
+	// focus, with reportObjectDescriptions. A table's is its summary, text
+	// in the buffer.
+	if f.AriaDescription && !set.ReportAriaDescription && r.kind != "TABLE" &&
+		(reason != BrowseQuickNav || !set.ReportObjectDescriptions) {
+		f.Description = ""
+	}
 	switch cat {
 	case BrowseSingleLine:
 		contentFirst := reason == BrowseQuickNav && !f.Editable &&
@@ -269,7 +278,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 			out = append(out, states...)
 		}
 		out = appendNonEmpty(out, currentNVDA(loc, f.Current))
-		out = append(out, detailsNVDA(loc, f.Details)...)
+		out = append(out, detailsNVDA(loc, set, f.Details)...)
 		value := f.Value
 		if value == f.Name || value == f.Content || slices.Contains(nvdaSilentValueRoles, r.kind) {
 			value = ""
@@ -305,7 +314,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 			out = append(out, nvdalocale.TN(loc, "", "with %s item", "with %s items", f.Items, strconv.Itoa(f.Items)))
 		}
 		out = appendNonEmpty(out, currentNVDA(loc, f.Current))
-		out = append(out, detailsNVDA(loc, f.Details)...)
+		out = append(out, detailsNVDA(loc, set, f.Details)...)
 		return appendNonEmpty(out, f.Description, level, summary)
 	case BrowseMarker:
 		out := appendNonEmpty(nil, f.Name, role)

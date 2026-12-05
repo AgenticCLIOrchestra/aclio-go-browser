@@ -202,7 +202,7 @@ The two hear the same events, each in its own wording and order (see below), but
 - **Live regions behind a modal dialog:** while focus is in an open `aria-modal="true"` dialog (or alert dialog), a live region outside it is spoken by NVDA and not by VoiceOver. Chromium on macOS removes everything outside the active modal dialog from what VoiceOver gets (its `ariaModalPrunesAXTree` setting, on for Mac and Android only); on Windows nothing is removed, and NVDA has no `aria-modal` handling of its own. The rules follow Blink's: the dialog becomes active when focus moves inside it, stays active while focus is on it or on an element containing it, and stops when focus moves elsewhere or the dialog is removed, hidden or no longer modal. NVDA's browse mode can still read the content behind the dialog, as real NVDA can.
 - **"not selected":** NVDA says it for a selectable item that isn't selected, when focus (or the active descendant) lands on it and when it is deselected in place, as its own state rules do: an option, tree item, row, grid cell or column / row header whose `aria-selected` is false, and an option with no `aria-selected` at all. It does so whether or not the list is multi-selectable. VoiceOver says nothing for an unselected item. For a selected one, VoiceOver says `selected` on arrival; NVDA says it only when the item becomes selected, not on arrival, since its state rules leave out `selected` for a list, tree or menu item focus lands on.
 - **Cut-off speech:** NVDA cuts its own speech off, and the feed marks it (`NVDACutOff`, shown to the agent as "(cut off)"). The item stays, as what the page tried to say. This happens within one batch of actions (one `Perform`), where events come milliseconds apart, so what NVDA started saying is still being said when the next one comes. Speech from before the batch, or before a `wait` in it, counts as heard in full. As NVDA's source has it:
-  - **A key NVDA gets** cancels all its speech: every pressed key, every typed character (so typing echoes only the last character in full) and a mode change, as NVDA+Space would. A modifier alone (Shift pauses speech instead), a volume key, or any key in sleep mode doesn't.
+  - **A key NVDA gets** cancels all its speech: every pressed key, every typed character (so typing echoes only the last character in full) and a mode change, as NVDA+Space would. A modifier alone (Shift pauses speech instead), a volume key, or any key in sleep mode doesn't. With `NVDASettings.SpeechInterruptForCharacters` off (NVDA's `speechInterruptForCharacters`, on), a key that types a character (Shift at most, Space too) or a lock key doesn't, in any mode, so a browse mode quick navigation letter doesn't either; Control+letter, NVDA+anything, Tab and the arrows still do. With `SpeechInterruptForEnter` off (`speechInterruptForEnter`, on), Enter doesn't. In input help every key does, as `_get_speechEffectWhenExecuted` has it.
   - **Focus moving to another element** cancels the focus speech of the elements it left, as when the page moves focus twice. Live region speech isn't cut off by focus moving.
   - **Priorities don't cut anything off:** an assertive live region goes before speech waiting, after what is being said; an alert interrupts it, and what it interrupts resumes.
 
@@ -593,6 +593,14 @@ the defaults. `session.NVDASettings` reads them as they are now.
   shortcuts can each be turned off (`reportObjectDescriptions`, `reportObjectPositionInformation`,
   `reportKeyboardShortcuts`). With descriptions off, an alert's text isn't spoken either, as NVDA takes it as the alert's
   description.
+- **Annotations:** `ReportAriaDescription` (NVDA's `reportAriaDescription`, on) is for a description that is the
+  element's `aria-description` (Chromium's `description-from`, not `aria-describedby`'s or a title's, the session
+  telling them apart by the attribute): on, NVDA speaks it on focus even with descriptions off, and in browse mode as
+  it reads by line, by character or word and in say all; off, browse mode reads it only on quick navigation and focus,
+  with descriptions on (`getControlFieldSpeech`'s `_reportDescriptionAsAnnotation`). `ReportDetails` (`reportDetails`,
+  on) off leaves out "has details", "has comment" and "has foot note" everywhere; NVDA+D still reads the details.
+- **Speech interrupt:** `SpeechInterruptForCharacters` and `SpeechInterruptForEnter` (NVDA's keyboard settings, both on)
+  off keep a typed character (or a quick navigation letter) and Enter from cutting NVDA's speech off; see cut-off speech.
 - **Live regions** (`reportDynamicContentChanges`): off, NVDA says nothing for live regions, and VoiceOver goes on. An
   alert the page inserts or reveals is NVDA's alert event, so it is still spoken.
 - **Progress bars** (`progressBarOutputMode`): when a `progressbar` or `meter` value changes, NVDA beeps once it has moved
@@ -603,7 +611,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   regions), figures, frames or highlights turned off, NVDA reads those fields in browse mode as plain text, with no role,
   states or "out of …" (`ControlField.getPresentationCategory`'s layout). Articles are off by default, so an article
   isn't announced unless `ReportArticles` is on. Landmarks off also leaves out the landmarks focus moves into, and tables
-  off an unnamed table. `ReportClickable` off leaves out "clickable", `ReportSpellingErrors` off "spelling error" and
+  off an unnamed table. `ReportClickable` off leaves out "clickable", `ReportLinkType` (`reportLinkType`) off "same page"
+  (on NVDA+Tab and in the Elements List too), `ReportSpellingErrors` off "spelling error" and
   "grammar error" (highlights off, "marked" too). A table Chromium guesses is only for layout (its `LayoutTable` role:
   no headers, one row, …) is layout too, as in NVDA by default: its cells read as plain lines, T skips it and table
   navigation says "Not in a table cell". `IncludeLayoutTables` (NVDA's `includeLayoutTables`, off) reads it as a table.
