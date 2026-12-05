@@ -556,6 +556,10 @@ read in its language, its role and states in NVDA's ("same page link Hilfe und R
   names it by its whole code ("German (Germany)", then "German" for `de`) and never says "(not supported)".
   NVDA never forgets the language it last reported, only replacing it with the next it reports, and the page's own
   English counts as one: German after English text is said again, German after German isn't.
+- **Spelling:** moving by character (in browse mode and with the review cursor) spells in the text's language, as
+  NVDA's `getSpellingSpeech` takes it: its symbols and character descriptions (a dialect falling back to its
+  language's, NVDA's own language's dialects its own unless `AutoDialectSwitching`), the switch to it reported as
+  reading's is ("German (not supported)", "und").
 - **Live regions:** NVDA speaks a live region's text as a message, so a region in another language is read in NVDA's
   own language and symbols, with no language reported.
 

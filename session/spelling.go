@@ -91,14 +91,39 @@ func capItems(loc *nvdalocale.Locale, set *preset.NVDASettings, r rune, spoken s
 // spellChar is the character at off of text as NVDA speaks it moving by
 // character (charName), a capital as a's settings have it.
 func spellChar(a *announcer, text []rune, off int) []string {
-	name := charName(localeOf(a), text, off)
+	return spellCharIn(a, localeOf(a), text, off)
+}
+
+// spellCharIn is spellChar with the character's symbol from loc (the
+// text's language's; "cap" is NVDA's own).
+func spellCharIn(a *announcer, loc *nvdalocale.Locale, text []rune, off int) []string {
+	name := charName(loc, text, off)
 	if off < 0 || off >= len(text) {
 		return []string{name}
 	}
-	if items, ok := normalizedChar(localeOf(a), settingsOf(a), text[off]); ok {
+	if items, ok := normalizedChar(loc, settingsOf(a), text[off]); ok {
 		return append(capItems(localeOf(a), settingsOf(a), text[off], items[0]), items[1:]...)
 	}
 	return capItems(localeOf(a), settingsOf(a), text[off], name)
+}
+
+// spellCharAt is what NVDA says for the character at off of text, line l
+// of buf, moved onto by character (spellChar, then delayedDescription), in
+// its text's language: getSpellingSpeech's locale is the language, NVDA's
+// own for its own language unless autoDialectSwitching (textLanguage), and
+// the switch to it is reported as reading's is (the language marked, see
+// sayNVDA).
+func spellCharAt(a *announcer, buf *vbuf, l int, text []rune, off int) []string {
+	code := ""
+	if s, ok := segAt(buf, l, off); ok {
+		code = buf.nodes[s.node].lang
+	}
+	loc := localeFor(a, textLanguage(a, code))
+	items := append(spellCharIn(a, loc, text, off), delayedDescriptionIn(a, loc, text, off)...)
+	if code == "" {
+		return items
+	}
+	return append(append([]string{langItem(code)}, items...), langItem(""))
 }
 
 // delayedDescription is what follows the character at off of text moved
@@ -107,12 +132,18 @@ func spellChar(a *announcer, text []rune, off int) []string {
 // in loc (English's for one it lacks), joined by an ideographic comma; none
 // for a character without one, or with the setting off.
 func delayedDescription(a *announcer, text []rune, off int) []string {
+	return delayedDescriptionIn(a, localeOf(a), text, off)
+}
+
+// delayedDescriptionIn is delayedDescription with the descriptions in loc
+// (the text's language's).
+func delayedDescriptionIn(a *announcer, loc *nvdalocale.Locale, text []rune, off int) []string {
 	set := settingsOf(a)
 	if set == nil || !set.DelayedCharacterDescriptions || off < 0 || off >= len(text) {
 		return nil
 	}
 	r := unicode.ToLower(text[off])
-	if loc := localeOf(a); loc != nil {
+	if loc != nil {
 		if d := nvdalocale.Describe(loc, string(r)); len(d) > 0 {
 			return []string{strings.Join(d, "、")}
 		}
