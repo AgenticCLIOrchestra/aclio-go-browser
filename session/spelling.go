@@ -156,11 +156,17 @@ func delayedDescriptionIn(a *announcer, loc *nvdalocale.Locale, text []rune, off
 
 // spellAtCaret is charAtCaret, a capital as a's settings have it.
 func spellAtCaret(a *announcer, text []rune, caret int) []string {
-	name := charAtCaret(localeOf(a), text, caret)
+	return spellAtCaretIn(a, localeOf(a), text, caret)
+}
+
+// spellAtCaretIn is spellAtCaret with the character's symbol from loc (the
+// text's language's; "blank" and "cap" are NVDA's own).
+func spellAtCaretIn(a *announcer, loc *nvdalocale.Locale, text []rune, caret int) []string {
 	if caret < 0 || caret >= len(text) || text[caret] == '\n' {
-		return []string{name}
+		return []string{charAtCaret(localeOf(a), text, caret)}
 	}
-	if items, ok := normalizedChar(localeOf(a), settingsOf(a), text[caret]); ok {
+	name := charAtCaret(loc, text, caret)
+	if items, ok := normalizedChar(loc, settingsOf(a), text[caret]); ok {
 		return append(capItems(localeOf(a), settingsOf(a), text[caret], items[0]), items[1:]...)
 	}
 	return capItems(localeOf(a), settingsOf(a), text[caret], name)

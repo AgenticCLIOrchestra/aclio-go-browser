@@ -79,5 +79,5 @@ func moveBySentence(a *announcer, before fieldCaret, forward, skim bool) {
 		fieldSayAll(a)
 		return
 	}
-	sayNVDA(a, fieldSentenceAt(localeOf(a), text, to))
+	sayNVDA(a, inFieldLang(before, fieldSentenceAt(localeOf(a), text, to))...)
 }
