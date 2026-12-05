@@ -70,9 +70,11 @@ type Fill struct {
 }
 
 // Press presses one key or chord on the focused element, e.g. "Enter",
-// "Tab", "Shift+Tab", "Control+A".
+// "Tab", "Shift+Tab", "Control+A". NVDA's modifier is written "NVDA+"
+// (or "Insert+", "CapsLock+") and VoiceOver's "VO+" ("VO+ArrowRight"): a
+// screen reader's key goes to that screen reader.
 type Press struct {
-	Key string `json:"key" description:"press: key or chord to press, e.g. Enter, Tab, Shift+Tab"`
+	Key string `json:"key" description:"press: key or chord to press, e.g. Enter, Tab, Shift+Tab; VO+ArrowRight is a VoiceOver key"`
 }
 
 // Wait pauses for Milliseconds (at most MaxWait), for pages that settle

@@ -222,6 +222,42 @@ NVDA said, in order:
 
 When NVDA said the same, its part is one line, `NVDA said the same.`
 
+**VoiceOver's keys and the VoiceOver cursor** (`session/voiceover.go`; Apple's VoiceOver
+[navigation commands](https://support.apple.com/guide/voiceover/navigation-commands-cpvokys03/mac)). VoiceOver's
+modifier, VO (Control-Option or Caps Lock on a Mac), is written `VO+` in a `press` key: `CapsLock+` and
+`Control+Alt+arrows` stay NVDA's. A `VO+` key goes to VoiceOver alone: it never reaches the page, and NVDA doesn't hear
+it (it cuts nothing off, counts no repeat, says nothing). What VoiceOver says for it is recorded as VoiceOver's alone,
+so NVDA's feed is empty for it. VoiceOver is off while NVDA's mode isn't `Focus` (see below): a `VO+` key then does
+nothing, and its result says so; in `Focus` (the default) the keys work.
+- **The VoiceOver cursor** is VoiceOver's own, one per tab, apart from focus and from NVDA's browse mode cursor. Its
+  items come from the page's accessibility tree (iframes included) in DOM order, VoiceOver Utility's default
+  ([Web › Navigation](https://support.apple.com/guide/voiceover/navigation-tab-cpvouwebnavigation/mac)): static text,
+  and each element read as one item (heading, link, button, image, form control, list item, cell, anything
+  focusable); generic containers and paragraphs give their contents in their place. A list, table, row, group,
+  toolbar or landmark (any group with items of its own) is one item until interacted with. Each item is said as
+  `preset.Announce` words it (name, value, states, role, position, description: "Welcome", "heading level 1";
+  "Logo", "image"; "list"); a static text is its text; a list item or cell with no name of its own is named by its
+  text ("Apples", "1 of 2"). It starts before the first item of each document.
+- **VO+ArrowRight / VO+ArrowLeft** move to the next / previous item where the cursor is (at the last or first, it
+  stays, said in the result); **VO+Home / VO+End** to the first / last there.
+- **VO+Shift+ArrowDown** interacts with the group under the cursor, onto its first item; **VO+Shift+ArrowUp** stops,
+  back on the group, saying "out of" and its role ("out of list"; Apple doesn't document the phrase).
+- **VO+Space** performs the item's default action, as Chromium's AXPress: a text field is focused, anything else
+  clicked (a static text's element). It says nothing itself; what the page does is heard as any page change.
+- **VO+A** reads from the cursor to the end of the document, groups' items included; the cursor ends on the last item.
+- **VO+L / VO+P / VO+S / VO+W / VO+C** read the line (a static text's first drawn line; an element's text), the
+  paragraph (the paragraph, heading, list item or cell around the item), the sentence, the word and the character at
+  the start of the item. VO+W pressed again right after spells the word, a third time phonetically ("foxtrot",
+  "romeo", …); VO+C again says the character phonetically ("alpha").
+- **Focus and the VoiceOver cursor:** VoiceOver's defaults "keyboard focus follows VoiceOver cursor" and "VoiceOver
+  cursor follows keyboard focus" are on
+  ([VoiceOver Utility › Navigation](https://support.apple.com/guide/voiceover/navigation-category-cpvounavigation/mac)).
+  The cursor landing on a focusable item focuses it; that focus change says nothing more (VoiceOver has said the item,
+  and the key was VoiceOver's), though NVDA's state follows focus as it would. Focus moving any other way (Tab, a
+  click, the page's script) brings the cursor to the focused element at the next `VO+` key, inside the groups around
+  it.
+- Any other `VO+` key does nothing (its result lists the keys).
+
 **NVDA's mode.** The `nvdaChangeMode` action sets the simulated NVDA's mode (`session.NVDAMode` reads it, and
 `State.NVDAMode` carries it each turn). `Focus` is the default. Any other mode turns VoiceOver off: from the switch on,
 only what NVDA says is recorded, as NVDA's alone, until the mode is `Focus` again, since VoiceOver has no such modes.
@@ -264,13 +300,13 @@ apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`; `Command+` (or `Cmd+`) is t
 never reaches NVDA or the page. VoiceOver is on only while NVDA is in `Focus` (see above): in any other mode a `VO+` key
 does nothing, and the action's result says VoiceOver is off.
 
-- **The VoiceOver cursor** is minimal, the same one the rotor moves (see "VoiceOver's rotor and Item Chooser" below):
-  it starts on the focused element and follows focus when focus moves; the find commands and Quick Nav's Left / Right
-  and letters move it without moving focus (an approximation: by default VoiceOver can also move keyboard focus with
-  it), while the rotor takes focus along when the item can take it, and NVDA's own cursor stays where it was. It walks the page as NVDA's virtual buffer has it, built afresh: its items are
-  the fields (links, headings, buttons, form fields, graphics, lists, tables, landmarks, …) and the plain text outside
-  links, headings and the other fields read as one piece, in document order. VoiceOver says the item it lands on as
-  `preset.Announce` words it ("Mid", "heading level 2"), recorded as VoiceOver's alone.
+- **The VoiceOver cursor** is the one of "VoiceOver's keys and the VoiceOver cursor" (one per tab, focus following
+  it onto an item that can take focus), the same one the rotor moves. The find commands and single-key Quick Nav
+  search the page as NVDA's virtual buffer has it, built afresh (NVDA's own cursor stays where it was): the fields
+  (links, headings, buttons, form fields, graphics, lists, tables, landmarks, …) and the plain text outside links,
+  headings and the other fields read as one piece, in document order. VoiceOver says the item it lands on as
+  `preset.Announce` words it ("Mid", "heading level 2"), recorded as VoiceOver's alone, and the cursor goes on from
+  there.
 - **Nothing found:** VoiceOver plays a sound and says nothing. It is recorded as VoiceOver's `(no more)`, an
   approximation of the sound.
 - **Find commands** (Apple's [VoiceOver commands for finding items](https://support.apple.com/guide/voiceover/cpvokys08/mac)):
@@ -284,9 +320,8 @@ does nothing, and the action's result says VoiceOver is off.
 - **Quick Nav** (Apple's [Use Quick Nav](https://support.apple.com/guide/voiceover/vo27943/mac)), both off by default,
   their toggles said ("Quick Nav on" / "off", "Single-Key Quick Nav on" / "off"):
   - **Arrow-key Quick Nav**, VO+Shift+Q (or `ArrowLeft+ArrowRight`, Left and Right together, as in older macOS):
-    ArrowLeft / ArrowRight move the VoiceOver cursor (inside the item it is interacting with, if any),
-    `ArrowUp+ArrowDown` presses the item at the cursor (focused and clicked, as NVDA's browse mode activates),
-    `ArrowRight+ArrowDown` starts interacting with it (the cursor on its first item) and `ArrowLeft+ArrowDown` stops,
+    ArrowLeft / ArrowRight are VO+ArrowLeft / VO+ArrowRight, `ArrowRight+ArrowDown` / `ArrowLeft+ArrowDown` are
+    VO+Shift+ArrowDown / VO+Shift+ArrowUp (start / stop interacting), `ArrowUp+ArrowDown` is VO+Space (press the item),
     `ArrowLeft+ArrowUp` / `ArrowRight+ArrowUp` turn the rotor to the previous / next list, saying it, as
     VO+Command+ArrowLeft / ArrowRight do (the rotor VO+U opens: Headings, Links, Form Controls, …, see below), and
     ArrowUp / ArrowDown move to the previous / next item of that list, as VO+Command+ArrowUp / ArrowDown do. These
@@ -1129,9 +1164,10 @@ does nothing. Everything below is spoken by VoiceOver alone.
   spots by the page's headings and landmarks (low confidence). An item is its name, then its role in VoiceOver's
   wording (`preset.VoiceOverItem`: "Welcome heading level 1", "Home link", "Query edit text"). Inside an active
   `aria-modal` dialog only its items are listed, as Chromium on macOS prunes the rest.
-- **VoiceOver's cursor** is minimal: where the rotor last took it, or keyboard focus once focus has moved since (it
-  follows keyboard focus), else the top of the page. Jumping moves it to the item, and focus too when the item can
-  take focus: the focus change is then announced as any is (by both readers); otherwise VoiceOver says the item.
+- **VoiceOver's cursor** is the VoiceOver cursor of "VoiceOver's keys and the VoiceOver cursor" above: the rotor
+  moves from where it is (where VO keys, the rotor or keyboard focus last took it, else the top of the page). Jumping
+  moves it to the item, and focus too when the item can take focus: the focus change is then announced as any is (by
+  both readers); otherwise VoiceOver says the item. VO+ArrowRight and the other cursor keys go on from there.
 - **VO+Command+ArrowRight / ArrowLeft** turn the rotor to the next / previous list, saying its name;
   **VO+Command+ArrowDown / ArrowUp** jump to the next / previous item of that kind from VoiceOver's cursor (none:
   silence).

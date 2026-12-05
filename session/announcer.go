@@ -34,8 +34,8 @@ type announcer struct {
 	// nvda is the simulated NVDA's state (mode, reading cursor), shared with
 	// the Browser; guarded by mu while a exists.
 	nvda *nvdaState
-	// vo is VoiceOver's own state (its cursor, rotor and menus, see
-	// voiceover.go); nil until a VO key is pressed. Guarded by mu.
+	// vo is VoiceOver's own state (its cursors, one per tab, its rotor and
+	// menus, see voiceover.go); nil until first needed. Guarded by mu.
 	vo *voState
 	// contentLangs are the Browser's record of the documents'
 	// Content-Language headers (see doclang.go); nil for none.
@@ -724,6 +724,9 @@ func processLocked(a *announcer) {
 			announceFocus(a, fe)
 		}
 		noteFocusSpeech(a, fe.NodeID, from, moved)
+		if moved {
+			voFollowFocus(a, fe.NodeID) // the VoiceOver cursor follows keyboard focus
+		}
 		a.last = fe
 	}
 }
@@ -838,9 +841,10 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 		resetCursor(a.nvda) // another document: NVDA's reading cursor starts at its top
 	}
 	if a.vo != nil {
-		// And VoiceOver's follows focus there: its menus, Find field and
-		// interaction close with the document.
-		a.vo.cursor, a.vo.cursorFocus, a.vo.scope, a.vo.menu, a.vo.findOpen, a.vo.url = 0, 0, nil, nil, false, ""
+		// And VoiceOver's cursor in this tab starts over (it follows focus
+		// there); its menus and Find field close with the document.
+		delete(a.vo.cursors, p)
+		a.vo.menu, a.vo.findOpen = nil, false
 	}
 	return nil
 }

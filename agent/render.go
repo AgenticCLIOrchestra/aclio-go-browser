@@ -132,7 +132,7 @@ func screenReaderText(p preset.Preset) string {
 	}
 	if preset.Allows(p, action.TypePress) {
 		text += "\n\n" + nvdaEditingGuide + "\n\n" + nvdaReportGuide + "\n\n" + nvdaReviewGuide + "\n\n" + nvdaSettingsKeysGuide +
-			"\n\n" + nvdaElementsListGuide + "\n\n" + voiceOverRotorGuide + "\n\n" + voiceOverKeysGuide
+			"\n\n" + nvdaElementsListGuide + "\n\n" + voiceOverKeysGuide + "\n\n" + voiceOverRotorGuide + "\n\n" + voiceOverFindGuide
 		if g := nvdaSpeechGuide(p); g != "" {
 			text += "\n\n" + g
 		}
@@ -149,6 +149,26 @@ const nvdaLocaleGuide = `NVDA speaks in its user's language here (NVDA's %q loca
 states, messages, key names and symbol names are that language's, not the
 English words quoted here, which only name them. VoiceOver speaks English. The
 page's own text is as the page has it, in either.`
+
+// voiceOverKeysGuide explains VoiceOver's keys and its VoiceOver cursor, for
+// a preset that allows pressing keys.
+const voiceOverKeysGuide = `VoiceOver's keys are written VO+ (VoiceOver's Control-Option): press
+"VO+ArrowRight" to hear what a VoiceOver user hears reading the page with the
+VoiceOver cursor, item by item in DOM order, text, headings and images
+included (Tab only reaches what can be focused). VO+ArrowRight / VO+ArrowLeft
+move to the next / previous item; VO+Home / VO+End to the first / last.
+A list, table, group or landmark is one item: VO+Shift+ArrowDown interacts
+with it (moves in among its items), VO+Shift+ArrowUp stops ("out of list").
+VO+Space performs the item's default action (clicks it). VO+A reads from the
+VoiceOver cursor to the end. VO+L / VO+P / VO+S / VO+W / VO+C read the line,
+paragraph, sentence, word and character there; VO+W again spells the word,
+VO+C again says the character phonetically ("alpha"). The VoiceOver cursor
+is VoiceOver's own, apart from NVDA's: landing on a focusable item focuses it,
+and moving focus (Tab) brings the cursor there; the rotor (below) moves the
+same cursor. A VO+ key goes to VoiceOver
+alone: it never reaches the page, NVDA ignores it, and what it says is in
+VoiceOver's feed only. VoiceOver is off, and its keys do nothing, while NVDA's
+mode isn't "Focus".`
 
 // nvdaProgressGuide explains NVDA's progress bar updates.
 const nvdaProgressGuide = `When a progress bar's value changes, NVDA beeps, its pitch rising with the
@@ -360,11 +380,10 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	return "NVDA's settings here differ from its defaults. " + strings.Join(lines, " ")
 }
 
-// voiceOverKeysGuide explains VoiceOver's find commands and Quick Nav, for
+// voiceOverFindGuide explains VoiceOver's find commands and Quick Nav, for
 // a preset that allows pressing keys.
-const voiceOverKeysGuide = `VoiceOver has its own cursor: it starts on (and follows) the focus. Its find
-commands and Quick Nav's ArrowLeft / ArrowRight and letters move it without
-moving focus. VO+Command with
+const voiceOverFindGuide = `VoiceOver's find commands and Quick Nav move the same VoiceOver cursor
+(focus following it onto an item that can take focus). VO+Command with
 a letter jumps to the next item of a kind, with Shift the previous one: H
 heading, M heading of the same level, L link, V visited link, X list, T table,
 J control, G graphic, P plain text, E misspelled word, Q blockquote, W
@@ -377,12 +396,14 @@ VO+Q turns single-key Quick Nav on and off: letters outside text fields then
 jump instead of reaching the page (b button, h heading, 1-6 heading of that
 level, l link, t table, and the find letters above; with Shift, back).
 VO+Shift+Q (or ArrowLeft+ArrowRight) turns arrow-key Quick Nav on and off: the
-arrows then don't reach the page; ArrowLeft / ArrowRight move VoiceOver's
-cursor, ArrowLeft+ArrowUp / ArrowRight+ArrowUp turn the rotor (as
-VO+Command+ArrowLeft / ArrowRight do) and ArrowUp / ArrowDown move by it (as
-VO+Command+ArrowUp / ArrowDown do), ArrowUp+ArrowDown presses the item, ArrowRight+ArrowDown / ArrowLeft+ArrowDown
-start / stop interacting with it. In NVDA's other modes VoiceOver is off and
-letters and arrows are NVDA's as before.`
+arrows then don't reach the page; ArrowLeft / ArrowRight are VO+ArrowLeft /
+VO+ArrowRight, ArrowRight+ArrowDown / ArrowLeft+ArrowDown are
+VO+Shift+ArrowDown / VO+Shift+ArrowUp (start / stop interacting), and
+ArrowUp+ArrowDown is VO+Space (press the item); ArrowLeft+ArrowUp /
+ArrowRight+ArrowUp turn the rotor (as VO+Command+ArrowLeft / ArrowRight do)
+and ArrowUp / ArrowDown move by it (as VO+Command+ArrowUp / ArrowDown do). In
+NVDA's other modes VoiceOver is off and letters and arrows are NVDA's as
+before.`
 
 // nvdaReviewGuide explains NVDA's review cursor and object navigation, for a
 // preset that allows pressing keys.
