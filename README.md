@@ -313,7 +313,9 @@ defaults). An editable field's value changes are silent to NVDA; the keys speak 
 read before and after each key, so what's spoken is what the browser did. VoiceOver is unaffected.
 - **Typing:** each typed character is spoken as it is typed (`speakTypedCharacters` is "only in edit controls" by
   default, `speakTypedWords` off): "c", "space", "comma", by NVDA's symbol names (its `symbols.dic`). In a password
-  field every character is "star" (`PROTECTED_CHAR`). `type` types character by character there; `press` of a
+  field every character is "star" (`PROTECTED_CHAR`), while moving through its text reads Chromium's mask, a "bullet"
+  for each UTF-16 code unit (an emoji is two), whatever `-webkit-text-security` the page sets (Chrome forces disc on
+  a password input). `type` types character by character there; `press` of a
   character key echoes it too.
 - **Typing echo settings,** in every mode, as NVDA's `speech.speakTypedCharacters` applies them:
   - **NVDA+2** cycles typed characters through "Off", "Only in edit controls" and "Always" ("Speak typed characters

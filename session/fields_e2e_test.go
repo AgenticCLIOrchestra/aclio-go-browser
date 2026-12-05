@@ -132,6 +132,33 @@ Second line</textarea><button>Go</button>`)
 	}
 }
 
+// A password field's text is read as Chromium exposes it: a bullet for
+// each UTF-16 code unit of its value (an emoji is two), whatever
+// -webkit-text-security the page sets (Chrome's own style for a password
+// input is disc, !important), the caret's offsets the page's.
+func TestE2EPasswordMask(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, "<!doctype html><title>Masks</title>"+
+			"<input type=\"password\" aria-label=\"Square\" value=\"a\U0001F600b\" style=\"-webkit-text-security: square\">")
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	b.active.Evaluate(`() => document.activeElement.setSelectionRange(0, 0)`)
+	// Right arrow moves past a, then past the emoji's two code units, then
+	// past b: a bullet, a bullet, then the end.
+	for _, want := range [][]string{{"bullet"}, {"bullet"}, {"blank"}} {
+		if nvda, _, _ := browseStep(t, b, press("ArrowRight")); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("Right arrow: NVDA %q, want %q", nvda, want)
+		}
+	}
+	if v, _ := b.active.Evaluate(`() => document.activeElement.selectionStart`); fmt.Sprint(v) != "4" {
+		t.Errorf("caret at %v, want the end (4 code units)", v)
+	}
+}
+
 // A field's caret is placed in its text by character, however the page
 // counts it: an emoji before the caret (two UTF-16 code units, one
 // character) doesn't shift what is read at it.

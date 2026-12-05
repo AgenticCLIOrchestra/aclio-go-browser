@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.126.1] - 2026-12-05
+
+### Added
+- `TestE2EPasswordMask`: a password field's text reads a bullet per UTF-16 code unit (an emoji is two), whatever `-webkit-text-security` the page sets, as Chromium exposes it
+- README: how a password field's text is read while moving through it
+
 ## [0.126.0] - 2026-12-05
 
 ### Added
@@ -1365,6 +1371,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.126.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.126.0...v0.126.1
 [0.126.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.125.0...v0.126.0
 [0.125.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.124.0...v0.125.0
 [0.124.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.123.1...v0.124.0
