@@ -156,6 +156,10 @@ type pageDOM struct {
 	clickable map[int]bool
 	// sort is each element's aria-sort as Chromium reads it (ariaSort).
 	sort map[int]string
+	// ariaDescription is each element's non-empty aria-description, white
+	// space collapsed, by backendDOMNodeId: the tree doesn't say where a
+	// description came from (see ariaDescribed).
+	ariaDescription map[int]string
 	// readonly is set for an element with aria-readonly="true", which the
 	// tree CDP gives leaves out for some roles (a list box), though
 	// Chromium gives NVDA the read-only state.
@@ -242,7 +246,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 		return pageDOM{}, err
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{},
-		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{},
+		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{}, ariaDescription: map[int]string{},
 		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
@@ -322,6 +326,10 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 				case (name == "lang" || name == "xml:lang") && strings.TrimSpace(value) != "":
 					// An empty one is none: the language is inherited.
 					dom.lang[id] = normalizeLang(value) // compared by root or dialect, see langKey
+				case name == "aria-description":
+					if d := strings.Join(strings.Fields(value), " "); d != "" {
+						dom.ariaDescription[id] = d
+					}
 				case name == "aria-readonly":
 					dom.readonly[id] = strings.EqualFold(strings.TrimSpace(value), "true")
 				case name == "aria-sort":
@@ -635,6 +643,7 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	}
 	if ax.Description != nil {
 		f.Description = *ax.Description
+		f.DescriptionFromAria = ariaDescribed(b.dom, n.BackendNodeID, f.Description)
 	}
 	// Editable: the field that takes the typing. Chromium marks everything
 	// inside a contenteditable editable too, but that's the editor's
@@ -903,13 +912,26 @@ func (b *vbuf) textOf(i int) string {
 	return strings.Join(parts, " ")
 }
 
+// ariaDescribed reports whether description, element id's accessible
+// description, came from its aria-description: Chromium takes
+// aria-describedby's text first, then aria-description, then the title, and
+// gives the IA2 "description" attribute only for aria-description, so NVDA
+// tells the source by the description being that attribute's text
+// (gecko_ia2's _calculateDescriptionFrom).
+func ariaDescribed(dom pageDOM, id int, description string) bool {
+	d, ok := dom.ariaDescription[id]
+	return ok && d == strings.Join(strings.Fields(description), " ")
+}
+
 // stackOf is node i's ancestors that NVDA announces as context when the
-// cursor enters them (containers, markers and table cells, and clickable
-// elements: see clickableSpeech), outermost first.
+// cursor enters them (containers, markers and table cells, clickable
+// elements: see clickableSpeech, and layout elements with an
+// aria-description, which NVDA says entering them), outermost first.
 func (b *vbuf) stackOf(i int) []int {
 	var out []int
 	for p := b.nodes[i].parent; p >= 0; p = b.nodes[p].parent {
-		if c := b.nodes[p].cat; c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell || b.nodes[p].field.Clickable {
+		if c := b.nodes[p].cat; c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell || b.nodes[p].field.Clickable ||
+			(c == preset.BrowseLayout && b.nodes[p].field.DescriptionFromAria) {
 			out = append(out, p)
 		}
 	}

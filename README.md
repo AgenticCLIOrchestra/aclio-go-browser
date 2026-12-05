@@ -716,6 +716,14 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   field activates, so those never say it, and a `<label>` has no action. Only the outermost clickable entered speaks,
   until text breaks the run, and
   only when it is otherwise layout: a clickable heading says "heading" and keeps those inside it quiet.
+- **Descriptions** (speech's `getControlFieldSpeech`): an element's description (`aria-describedby`'s text, a `title`
+  the name didn't use) is said after its value on quick navigation and focus only, with `reportObjectDescriptions` on
+  ("Name", "edit", "Enter your full name" by F), not by line, in say all or by character or word ("Name", "edit"). An
+  `aria-description` (NVDA's `reportAriaDescription`, on by default, whatever `reportObjectDescriptions` says) is said
+  for those too, and entering an element NVDA otherwise doesn't announce: "Visit", "capital of France", "Paris" for
+  `Visit <span aria-description="capital of France">Paris</span>`. Chromium takes `aria-describedby` first, then
+  `aria-description`, then `title`, and gives NVDA the IA2 `description` attribute only for `aria-description`, which
+  is how NVDA tells it apart. A description that is the element's text or name isn't repeated.
 - **Reading keys** (the `press` action): ArrowDown / ArrowUp read the next / previous line (at either end, the same line
   again), ArrowRight / ArrowLeft a character, Control+ArrowRight / Control+ArrowLeft a word, Home / End the line's
   first / last character, PageDown / PageUp move 25 lines, Control+Home / Control+End go to the top / bottom, and
