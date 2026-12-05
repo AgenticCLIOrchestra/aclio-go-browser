@@ -48,6 +48,7 @@ const (
 	editSelect
 	editNewLine
 	editMoveSentence
+	editMoveParagraph
 )
 
 // editKindOf is what NVDA does with k in an editable field.
@@ -80,6 +81,8 @@ func editKindOf(k key) editKind {
 		return editDelete
 	case k.ctrl && (k.base == "ArrowLeft" || k.base == "ArrowRight"):
 		return editMoveWord
+	case k.ctrl && (k.base == "ArrowUp" || k.base == "ArrowDown"):
+		return editMoveParagraph // caret_previousParagraph, caret_nextParagraph
 	case k.base == "ArrowLeft" || k.base == "ArrowRight" || (!k.ctrl && (k.base == "Home" || k.base == "End")):
 		return editMoveChar
 	case move[k.base]:
@@ -288,13 +291,13 @@ func pressInField(b *Browser, key string, press func() error) error {
 		a.nvda.keySent = false
 	}
 	// Skim reading (allowSkimReadingInSayAll): a move by line, paragraph,
-	// page or sentence (editMoveLine, editMoveSentence: the caret scripts
-	// whose resumeSayAllMode is the caret's) during say all in the field
-	// moves the caret without reading where it went, and say all goes on
-	// from there.
+	// page or sentence (editMoveLine, editMoveParagraph, editMoveSentence:
+	// the caret scripts whose resumeSayAllMode is the caret's) during say
+	// all in the field moves the caret without reading where it went, and
+	// say all goes on from there.
 	skim := false
 	if st := a.nvda; st != nil {
-		skim = st.fieldSayAllCut && (kind == editMoveLine || kind == editMoveSentence) && nvdaSettingsOf(st).AllowSkimReadingInSayAll
+		skim = st.fieldSayAllCut && (kind == editMoveLine || kind == editMoveParagraph || kind == editMoveSentence) && nvdaSettingsOf(st).AllowSkimReadingInSayAll
 		st.fieldSayAllCut = false
 	}
 	var before fieldCaret
@@ -322,7 +325,7 @@ func pressInField(b *Browser, key string, press func() error) error {
 	}
 	if nvdaTyping(a) {
 		switch kind {
-		case editMoveChar, editMoveWord, editMoveLine, editMoveSentence, editSelect:
+		case editMoveChar, editMoveWord, editMoveLine, editMoveParagraph, editMoveSentence, editSelect:
 			a.nvda.typedWord = nil // the caret moved: the word being typed is forgotten
 		case editNone:
 		default:
@@ -348,6 +351,14 @@ func pressInField(b *Browser, key string, press func() error) error {
 		processAnnouncements(a)
 		return err
 	}
+	// A paragraph style of NVDA's own moves the caret itself, the key not
+	// reaching the page (see fieldparagraph.go).
+	if style := nvdaSettingsOf(a.nvda).ParagraphStyle; kind == editMoveParagraph && before.OK && !before.Rich &&
+		(style == preset.NVDAParagraphSingleLineBreak || style == preset.NVDAParagraphMultiLineBreak) {
+		moveFieldParagraph(a, before, style, k.base == "ArrowDown", skim)
+		a.mu.Unlock()
+		return nil
+	}
 	a.mu.Unlock()
 	if err := press(); err != nil {
 		return err
@@ -370,6 +381,8 @@ func pressInField(b *Browser, key string, press func() error) error {
 	}
 	switch {
 	case !after.OK:
+	case after.Rich && kind == editMoveParagraph && richEditSpeech(a, editMoveLine):
+		// A rich text editor's paragraph: its line, as the buffer has it.
 	case after.Rich && (kind == editMoveChar || kind == editMoveWord || kind == editMoveLine) && richEditSpeech(a, kind):
 		// A rich text editor's caret, read through its fields.
 	default:
@@ -379,7 +392,7 @@ func pressInField(b *Browser, key string, press func() error) error {
 	// autoPassThroughOnCaretMove: after the field's own speech, the key
 	// again in browse mode, from that edge (see leaveFieldAtEdge).
 	stuck := after.OK && after.Start == before.Start && after.End == before.End && after.Text == before.Text
-	left := stuck && (kind == editMoveChar || kind == editMoveLine) && leaveFieldAtEdge(a, k)
+	left := stuck && (kind == editMoveChar || kind == editMoveLine || kind == editMoveParagraph) && leaveFieldAtEdge(a, k)
 	a.mu.Unlock()
 	if left {
 		_, _, err := nvdaKey(b, key)
@@ -498,6 +511,10 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 		sayNVDA(a, wordAtCaret(loc, text, after.Start))
 	case editMoveLine:
 		sayNVDA(a, append(lineIndentation(a, text, after.Start), lineAtCaret(loc, text, after.Start))...)
+	case editMoveParagraph:
+		// The paragraph (a line of the field), with no indentation: NVDA
+		// reports that only by line (getTextInfoSpeech's reportIndentation).
+		sayNVDA(a, lineAtCaret(loc, text, after.Start))
 	case editBackspace, editBackspaceWord:
 		// The text before the caret that went, as NVDA reads it before
 		// sending the key: the character (or its word) before the caret.

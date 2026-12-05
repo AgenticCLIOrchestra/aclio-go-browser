@@ -329,7 +329,11 @@ read before and after each key, so what's spoken is what the browser did. VoiceO
     anything. Modifiers on their own and Caps Lock, Num Lock and Scroll Lock aren't named.
 - **Moving the caret:** the arrows and Home / End speak the character at the caret ("blank" past the end or on a line
   break). Control+ArrowLeft / ArrowRight speak the word, and a space after a word belongs to it. ArrowUp / ArrowDown,
-  Page Up / Page Down, Control+Home / End and Control+ArrowUp / ArrowDown speak the line ("blank" when it's empty).
+  Page Up / Page Down and Control+Home / End speak the line ("blank" when it's empty). Control+ArrowUp / ArrowDown
+  speak the paragraph the page moved to (a line of the field, with no indentation, which NVDA reports only by line);
+  with `ParagraphStyle` `singleLineBreak` or `multiLineBreak` NVDA moves the caret itself instead, the key not
+  reaching the page, to the next or previous line after a line break or run of lines after a blank line, speaking it
+  ("No next paragraph" / "No previous paragraph" when there is none). Not yet in a rich text editor.
   Alt+ArrowDown / ArrowUp move by sentence as NVDA does when Chrome leaves the caret where it was (as on Windows):
   NVDA moves it to the next sentence's start, or the start of the one before the caret, never across a line break
   without stopping, and reads that sentence; past either end the caret stays and the sentence is read again. The
@@ -736,7 +740,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   `NVDASettings.ParagraphStyle` (NVDA's `paragraphStyle`; no key cycles it) is `application` by default;
   `singleLineBreak` moves the same in browse mode; `multiLineBreak` moves between runs of lines separated by a blank
   line (an empty table cell's, say), as NVDA's `moveToMultiLineBreakParagraph` does, reading the run as plain text
-  ("B Three"), or says "No next paragraph" / "No previous paragraph" when there is none, as on most pages.
+  ("B Three"), or says "No next paragraph" / "No previous paragraph" when there is none, as on most pages. In a
+  focused text field both styles move by the field's own lines (see NVDA in an editable field).
 - **Expanding a control** (browseMode's `collapseOrExpandControl`): when the innermost focusable element at the cursor
   takes Alt+ArrowDown / Alt+ArrowUp itself (a widget NVDA can't operate in browse mode, such as a combo box, or one
   that is collapsed or expanded, has auto complete or a popup), NVDA focuses it, silently as the focus is at its
