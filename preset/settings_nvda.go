@@ -104,6 +104,11 @@ type NVDASettings struct {
 	// ReportLanguage: the language's name as reading switches to it
 	// ("French"; reportLanguage, off by default).
 	ReportLanguage bool
+	// AutoDialectSwitching: languages compare by their dialect too ("de-CH"
+	// is German (Switzerland), not German), so a dialect of NVDA's own
+	// language (English (United Kingdom)) is a language of its own
+	// (autoDialectSwitching, off by default: compared by their root).
+	AutoDialectSwitching bool
 	// DelayedCharacterDescriptions: moving by character, a character with
 	// a description is followed, after a pause, by it: "b", "Bravo"
 	// (delayedCharacterDescriptions, off by default).
