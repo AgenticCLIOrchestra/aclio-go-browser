@@ -27,6 +27,30 @@ type TextFormat struct {
 	Marked        bool
 	SpellingError bool
 	GrammarError  bool
+	// FirstLineIndentMM is the paragraph's first line indent (CSS
+	// text-indent) in millimetres, as Chromium gives it (its "text-indent"
+	// object attribute), 0 for none. NVDA has it only from focused text
+	// (IAccessible's FORMAT_OBJECT_ATTRIBS), not from its virtual buffer.
+	FirstLineIndentMM float64
+}
+
+// NVDALength is NVDA's text for a length of mm millimetres
+// (_convertCssLengthToText): in inches, Windows' measurement system for
+// the United States, the region the synthesizer's English (United States)
+// voices go with ("0.39 inches", "1.00 inch").
+func NVDALength(loc *nvdalocale.Locale, mm float64) string {
+	val := mm / 25.4
+	n := 2 // ngettext's plural, for any value but 1
+	if val == 1 {
+		n = 1
+	}
+	return nvdalocale.TNNamed(loc, "", "{val:.2f} inch", "{val:.2f} inches", n, map[string]string{"val": strconv.FormatFloat(val, 'f', 2, 64)})
+}
+
+// firstLineIndent is NVDA's paragraph format speech for f's first line
+// indent: "first line indent 0.39 inches".
+func firstLineIndent(loc *nvdalocale.Locale, f TextFormat) string {
+	return nvdalocale.T(loc, "", "first line indent") + " " + NVDALength(loc, f.FirstLineIndentMM)
 }
 
 // RGB is a color.
@@ -76,6 +100,9 @@ func NVDAFormattingItems(loc *nvdalocale.Locale, f TextFormat) []string {
 	case "left", "center", "right", "justify":
 		out = append(out, t("align "+f.Align))
 	}
+	if f.FirstLineIndentMM != 0 {
+		out = append(out, firstLineIndent(loc, f))
+	}
 	// Both at once is Chromium's "invalid:spelling,grammar", which NVDA
 	// reads as neither.
 	if f.SpellingError != f.GrammarError {
@@ -93,8 +120,8 @@ func NVDAFormattingItems(loc *nvdalocale.Locale, f TextFormat) []string {
 // yet), under its settings set (speech's getFormatFieldSpeech with its
 // format field cache): each reported attribute that changed, in its order:
 // font, size, color, marked, bold, italic, strikethrough, underlined,
-// superscript / subscript / baseline, alignment, spelling and grammar
-// errors. A font attribute turned off says so ("no bold"), leaving marked
+// superscript / subscript / baseline, alignment, paragraph indentation,
+// spelling and grammar errors. A font attribute turned off says so ("no bold"), leaving marked
 // text "not marked"; leaving an error is said only with extraDetail (moving
 // by character or word): "out of spelling error".
 func NVDAFormatChange(loc *nvdalocale.Locale, set *NVDASettings, old *TextFormat, f TextFormat, extraDetail bool) []string {
@@ -156,6 +183,15 @@ func NVDAFormatChange(loc *nvdalocale.Locale, set *NVDASettings, old *TextFormat
 		switch f.Align {
 		case "left", "center", "right", "justify":
 			out = append(out, t("align "+f.Align))
+		}
+	}
+	// Paragraph indentation: said as it changes, "no first line indent"
+	// back at none.
+	if s.ReportParagraphIndentation && f.FirstLineIndentMM != o.FirstLineIndentMM && (f.FirstLineIndentMM != 0 || old != nil) {
+		if f.FirstLineIndentMM != 0 {
+			out = append(out, firstLineIndent(loc, f))
+		} else {
+			out = append(out, t("no first line indent"))
 		}
 	}
 	if s.ReportSpellingErrors {

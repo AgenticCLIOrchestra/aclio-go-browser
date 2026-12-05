@@ -198,10 +198,13 @@ func marksAt(buf *vbuf, n, i int) textMarks {
 }
 
 // formatCache is NVDA's format field cache for a document: the format
-// where its speech last ended, once anything was read (seen).
+// where its speech last ended, once anything was read (seen). paraIndent
+// is set for focused text (a rich text editor's), whose formatting has the
+// paragraph's indentation; the virtual buffer's hasn't.
 type formatCache struct {
-	last preset.TextFormat
-	seen bool
+	last       preset.TextFormat
+	seen       bool
+	paraIndent bool
 }
 
 // nodeFormatAt is the format of rune offset i of node n's text: the node's
@@ -220,6 +223,9 @@ func nodeFormatAt(buf *vbuf, n, i int) preset.TextFormat {
 // formatSpeech is what NVDA says (in loc) reading text formatted f after
 // the speech cached in fc, which moves on to f.
 func formatSpeech(loc *nvdalocale.Locale, buf *vbuf, fc *formatCache, f preset.TextFormat, extraDetail bool) []string {
+	if !fc.paraIndent {
+		f.FirstLineIndentMM = 0
+	}
 	var old *preset.TextFormat
 	if fc.seen {
 		old = &fc.last

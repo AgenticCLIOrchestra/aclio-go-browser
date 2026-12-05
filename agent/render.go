@@ -222,6 +222,7 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool { return s.ReportSuperscriptsAndSubscripts }, "superscripts and subscripts as text is read"},
 	{func(s preset.NVDASettings) bool { return s.ReportColor }, "colors as text is read"},
 	{func(s preset.NVDASettings) bool { return s.ReportAlignment }, "alignment as text is read"},
+	{func(s preset.NVDASettings) bool { return s.ReportParagraphIndentation }, "a paragraph's first line indent in focused text"},
 	{func(s preset.NVDASettings) bool { return s.SayCapForCapitals }, `"cap" with a capital letter spelled`},
 	{func(s preset.NVDASettings) bool { return s.BeepForCapitals }, "a beep before a capital letter spelled"},
 	{func(s preset.NVDASettings) bool { return s.DelayedCharacterDescriptions }, `a character's description after it, moving by character ("b", "Bravo")`},

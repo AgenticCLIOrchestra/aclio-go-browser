@@ -17,7 +17,7 @@ import (
 // while reading.
 func readingFormatOn(set *preset.NVDASettings) bool {
 	return set != nil && (set.ReportFontName || set.ReportFontSize || set.ReportFontAttributes ||
-		set.ReportSuperscriptsAndSubscripts || set.ReportColor || set.ReportAlignment)
+		set.ReportSuperscriptsAndSubscripts || set.ReportColor || set.ReportAlignment || set.ReportParagraphIndentation)
 }
 
 // textFormatsJS is formatJS for every text node of the document that isn't

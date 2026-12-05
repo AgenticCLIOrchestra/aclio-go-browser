@@ -332,18 +332,19 @@ func reportFormattingAtCaret(a *announcer, browse bool, repeats int) (shown bool
 	if err != nil {
 		return false, err
 	}
-	return reportOrShowFormatting(a, id, repeats)
+	// Paragraph indentation only from focused text, not the virtual buffer.
+	return reportOrShowFormatting(a, id, repeats, !browse)
 }
 
 // reportOrShowFormatting is NVDA's _reportFormattingHelper for the text
 // node or element with object id: the first press speaks the formatting,
 // the second shows it in a browseable message ("Formatting") and reports
 // shown. "No formatting information" is spoken either way.
-func reportOrShowFormatting(a *announcer, id string, repeats int) (shown bool, err error) {
+func reportOrShowFormatting(a *announcer, id string, repeats int, paraIndent bool) (shown bool, err error) {
 	if repeats == 0 {
-		return false, sayFormatting(a, id)
+		return false, sayFormatting(a, id, paraIndent)
 	}
-	f, err := formatAt(a, id)
+	f, err := formatAt(a, id, paraIndent)
 	if err != nil || f == nil {
 		if err == nil {
 			sayNVDA(a, tr(a, "No formatting information"))
@@ -368,8 +369,8 @@ func formattingResult(shown bool, repeats int) string {
 
 // sayFormatting says the formatting of the text node or element with object
 // id (preset.NVDAFormatting), or "No formatting information".
-func sayFormatting(a *announcer, id string) error {
-	f, err := formatAt(a, id)
+func sayFormatting(a *announcer, id string, paraIndent bool) error {
+	f, err := formatAt(a, id, paraIndent)
 	if err != nil {
 		return err
 	}
@@ -385,10 +386,13 @@ func sayFormatting(a *announcer, id string) error {
 // (formatJS), with the font Chrome rendered its text in (platformFont),
 // which is what Chromium gives NVDA: Blink's primary font, the first family
 // of the font list the machine has.
-func formatAt(a *announcer, id string) (*preset.TextFormat, error) {
+func formatAt(a *announcer, id string, paraIndent bool) (*preset.TextFormat, error) {
 	var f *preset.TextFormat
 	if err := callOn(a, id, formatJS, &f); err != nil || f == nil {
 		return nil, err
+	}
+	if !paraIndent { // the virtual buffer has no paragraph indentation
+		f.FirstLineIndentMM = 0
 	}
 	if family := platformFont(a, id); family != "" {
 		f.FontFamily = family
@@ -880,7 +884,11 @@ const (
     }
   } catch (e) {}
   if (spelling || grammar) marked = false;
+  // The paragraph's text-indent (inherited), in millimetres to two places,
+  // as Chromium's text-indent object attribute has it; a fixed length only.
+  const indentPx = /px$/.test(cs.textIndent) ? parseFloat(cs.textIndent) : 0;
   return {
+    FirstLineIndentMM: Math.round(indentPx / (96 / 25.4) * 100) / 100,
     FontFamily: family,
     FontSizePt: parseFloat(cs.fontSize) * 0.75,
     Color: rgb(color),

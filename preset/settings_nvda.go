@@ -109,6 +109,11 @@ type NVDASettings struct {
 	// language (English (United Kingdom)) is a language of its own
 	// (autoDialectSwitching, off by default: compared by their root).
 	AutoDialectSwitching bool
+	// ReportParagraphIndentation: a paragraph's first line indent (CSS
+	// text-indent) as text is read, "first line indent 0.39 inches"
+	// (reportParagraphIndentation, off by default). NVDA has it only in
+	// focused text (a field, a rich text editor), not in browse mode.
+	ReportParagraphIndentation bool
 	// DelayedCharacterDescriptions: moving by character, a character with
 	// a description is followed, after a pause, by it: "b", "Bravo"
 	// (delayedCharacterDescriptions, off by default).

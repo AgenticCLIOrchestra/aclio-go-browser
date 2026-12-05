@@ -78,3 +78,20 @@ func TestE2EFormattingNoParagraphIndent(t *testing.T) {
 		t.Errorf("NVDA+f: %q, want no indentation", nvda)
 	}
 }
+
+// In focused text NVDA has the paragraph's first line indent (IAccessible's
+// FORMAT_OBJECT_ATTRIBS), so NVDA+F in a focused field says it, in inches.
+func TestE2EFormattingFieldParagraphIndent(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Indent</title><textarea aria-label="Notes" style="text-indent: 0.5in">Some text</textarea>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	nvda, _, _ := browseStep(t, b, press("NVDA+f"))
+	if len(nvda) != 1 || !strings.HasSuffix(nvda[0], "align left first line indent 0.50 inches") {
+		t.Errorf("NVDA+f in the field: %q", nvda)
+	}
+}
