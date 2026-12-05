@@ -350,12 +350,15 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 			// with lines), so NVDA's review page commands report this.
 			sayNVDA(a, tr(a, "Movement by page not supported"))
 		case reviewSayAll:
+			// By reading chunk, as the caret's say all (sayAll's
+			// _ReviewTextReader): sentences from the review position on,
+			// the review cursor moving to each.
 			n := 0
-			for l := st.line; l <= last; l++ {
-				speakLine(a, buf, l)
+			for _, c := range readingChunks(buf, st.line, max(st.offset, 0), last) {
+				sayRange(a, buf, c.l0, c.o0, c.l1, c.o1, true)
 				n++
 			}
-			result = fmt.Sprintf("NVDA read %d lines with the review cursor's say all; focus, the page and the browse mode cursor didn't move.", n)
+			result = fmt.Sprintf("NVDA read %d sentences with the review cursor's say all; focus, the page and the browse mode cursor didn't move.", n)
 		}
 	})
 	return result, nil

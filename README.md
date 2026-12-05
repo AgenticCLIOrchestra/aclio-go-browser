@@ -264,7 +264,8 @@ with no speech at all. In key names, a capital letter after a modifier is just t
 off), so they don't reach the page.
 - **Review keys:** Numpad7 / Numpad8 / Numpad9 the previous / current / next line, Numpad4 / 5 / 6 the word, Numpad1 /
   2 / 3 the character, Shift+Numpad7 / Shift+Numpad9 the top / bottom line, Shift+Numpad1 / Shift+Numpad3 the start /
-  end of the line, NumpadAdd say all. NVDA+PageUp / NVDA+PageDown say "Movement by page not supported" (a virtual
+  end of the line, NumpadAdd say all (by sentence from the review position, as the caret's, moving only the review
+  cursor). NVDA+PageUp / NVDA+PageDown say "Movement by page not supported" (a virtual
   buffer has no page unit). At the edges NVDA says "Top" / "Bottom" (lines, words) or "Left" / "Right" (characters)
   and reads what's there again; characters stay on the line, words cross lines.
 - **Review modes:** object review (the default) reads the navigator object's text: a field or link's own text

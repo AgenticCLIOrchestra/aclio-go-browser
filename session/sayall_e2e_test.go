@@ -57,6 +57,28 @@ func TestE2ESayAllBySentence(t *testing.T) {
 	}
 }
 
+// The review cursor's say all (NumpadPlus) reads by reading chunk too, from
+// the review position, moving the review cursor, not the browse mode one.
+func TestE2EReviewSayAllBySentence(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/prose")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"), press("ArrowDown"))
+	nvda, _, results := browseStep(t, b, press("NumpadAdd"))
+	want := []string{"It was late.", "The", "link", "station", "was empty.", "Nobody came.", "She waited, e dot g. for a train.", "Then she left!", "The end"}
+	if !reflect.DeepEqual(nvda, want) {
+		t.Errorf("review say all: NVDA %q, want %q", nvda, want)
+	}
+	if !reflect.DeepEqual(results, []string{"NVDA read 6 sentences with the review cursor's say all; focus, the page and the browse mode cursor didn't move."}) {
+		t.Errorf("results %q", results)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Numpad8")); !reflect.DeepEqual(nvda, []string{"The end"}) {
+		t.Errorf("the review cursor's line after: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp")); len(nvda) == 0 || nvda[0] != "It was late. The" {
+		t.Errorf("the browse mode cursor's line after: NVDA %q", nvda)
+	}
+}
+
 // Say all in a focused field, cut off by a key in the same batch before any
 // of it is heard, leaves the caret where it started (NVDA moves it to each
 // chunk as its speech starts); heard, in an earlier batch, the caret is at
