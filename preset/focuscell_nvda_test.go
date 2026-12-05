@@ -256,6 +256,31 @@ func TestAnnounceNVDAAncestorState(t *testing.T) {
 	if got, want := NVDAUtteranceList(nil, nil, named(false), named(true)), [][]string{{"not selected"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("named row unselected: %q, want %q", got, want)
 	}
+	// The first change stores the cache: a layout row's next change compares
+	// with the states it had, so a lost one is said, until focus moves.
+	var st NVDAAncestorStates
+	step := func(cur, prev *FocusedElement) [][]string {
+		cur.TrackAncestorStates, cur.LastAncestorStates = true, st
+		got := NVDAUtteranceList(nil, nil, cur, prev)
+		st = NVDAAncestorStatesAfter(nil, cur, prev)
+		return got
+	}
+	for _, c := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		want      [][]string
+	}{
+		{"tracked, selected", row(true, "false"), row(false, "false"), [][]string{{"selected"}, {"selected"}}},
+		{"tracked, unselected", row(false, "false"), row(true, "false"), [][]string{{"not selected"}, {"not selected"}}},
+		{"focus moved", func() *FocusedElement { fe := row(true, "false"); fe.NodeID = 5; return fe }(), row(false, "false"), [][]string{{"Star", "toggle button", "not pressed"}}},
+	} {
+		if got := step(c.cur, c.prev); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	if !reflect.DeepEqual(st, NVDAAncestorStates{}) {
+		t.Errorf("after focus moved: %v, want none", st)
+	}
 	// Moving focus speaks the ancestors entered, not their states' changes.
 	moved := row(true, "true")
 	moved.NodeID = 5

@@ -88,6 +88,33 @@ func TestE2EFocusGridCells(t *testing.T) {
 	}
 }
 
+// An unnamed row is layout to NVDA: its first state change, focus staying
+// on a cell in it, says all its states; after that NVDA compares with the
+// states it had, so the row being unselected again is said. (A row with
+// text is named by it, so the row here has none.)
+func TestE2EFocusLayoutRowStates(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<div role="grid" aria-label="Mail">'
+		+ '<div role="row" id="r" aria-selected="false"><span role="gridcell" tabindex="-1" id="c"></span></div>'
+		+ '</div>'`))
+	do(t, b, js(`document.getElementById('c').focus()`))
+	TakeAnnouncements(b)
+	for _, c := range []struct {
+		selected string
+		want     []string
+	}{
+		{"true", []string{"selected"}},
+		{"false", []string{"not selected"}},
+		{"true", []string{"selected"}},
+	} {
+		do(t, b, js(`document.getElementById('r').setAttribute('aria-selected', '`+c.selected+`')`))
+		if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("aria-selected=%s: NVDA %q, want %q", c.selected, nvda, c.want)
+		}
+	}
+}
+
 // A grid's roving tabindex and selection moving, as an arrow key does, isn't
 // a change to its cells' places; a row added or a row index set is.
 func TestE2ETableChangedRovingTabindex(t *testing.T) {

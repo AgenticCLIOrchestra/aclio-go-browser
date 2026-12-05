@@ -191,7 +191,7 @@ func NVDAUtteranceList(loc *nvdalocale.Locale, s *NVDASettings, cur, prev *Focus
 // utterancesNVDA is AnnounceNVDA split into NVDA's speak calls, each
 // non-empty.
 func utterancesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElement) [][]string {
-	out, _ := speechNVDA(loc, s, cur, prev)
+	out, _, _ := speechNVDA(loc, s, cur, prev)
 	return out
 }
 
@@ -200,7 +200,28 @@ func utterancesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedEl
 // table cell, or its active descendant, whose row or column it spoke
 // (cur.LastTableCell, when cur.TrackTableCell, is the one before).
 func NVDATableCellAfter(s *NVDASettings, cur, prev *FocusedElement) NVDATableCellState {
-	_, st := speechNVDA(nil, settingsOrDefaults(s), cur, prev)
+	_, st, _ := speechNVDA(nil, settingsOrDefaults(s), cur, prev)
+	return st
+}
+
+// NVDAAncestorStates is which focus ancestors NVDA has had a state change
+// for since focus last moved: event_stateChange stores the ancestor's
+// _speakObjectPropertiesCache, which for a layout ancestor (never spoken
+// as focus entered it) is empty until then. By depth from the innermost (1
+// the innermost), in the focused element's context and in its active
+// descendant's. An ancestor isn't told from another with the same role,
+// name and description (two unnamed rows), so a focus move forgets them
+// all.
+type NVDAAncestorStates struct {
+	Context, Descendant []int
+}
+
+// NVDAAncestorStatesAfter is which focus ancestors NVDA has had a state
+// change for once it has said AnnounceNVDA(loc, s, cur, prev)
+// (cur.LastAncestorStates, when cur.TrackAncestorStates, is the set
+// before).
+func NVDAAncestorStatesAfter(s *NVDASettings, cur, prev *FocusedElement) NVDAAncestorStates {
+	_, _, st := speechNVDA(nil, settingsOrDefaults(s), cur, prev)
 	return st
 }
 
@@ -223,14 +244,19 @@ func cellStateBefore(s NVDASettings, cur, prev *FocusedElement) NVDATableCellSta
 }
 
 // speechNVDA is utterancesNVDA, with the table cell NVDA last spoke after
-// it (NVDATableCellAfter).
-func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElement) ([][]string, NVDATableCellState) {
+// it (NVDATableCellAfter) and the focus ancestors it has had a state change
+// for (NVDAAncestorStatesAfter).
+func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElement) ([][]string, NVDATableCellState, NVDAAncestorStates) {
 	if cur == nil {
-		return nil, NVDATableCellState{}
+		return nil, NVDATableCellState{}, NVDAAncestorStates{}
 	}
 	cell := cellStateBefore(s, cur, prev)
+	var anc NVDAAncestorStates
+	if cur.TrackAncestorStates {
+		anc = cur.LastAncestorStates
+	}
 	if cur.Ignored {
-		return nil, cell
+		return nil, cell, anc
 	}
 	var out [][]string
 	add := func(items []string) {
@@ -257,19 +283,23 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 			}
 			add(announceElementNVDA(loc, s, descendantOf(ad), &now, &cell))
 		}
-		return out, cell
+		return out, cell, NVDAAncestorStates{}
 	}
 
 	// A focus ancestor's state changing is spoken (event_stateChange on a
 	// focus ancestor), outermost first.
-	for _, items := range ancestorStatesNVDA(loc, s, cur.Context, prev.Context) {
+	said, changed := ancestorStatesNVDA(loc, s, cur.Context, prev.Context, anc.Context)
+	for _, items := range said {
 		add(items)
 	}
+	anc.Context = changed
 	now, before := elementOf(cur), elementOf(prev)
 	add(append(nameChangeNVDA(now, before), changedItemsNVDA(loc, now, before)...))
 	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
 	case ad == nil:
+		anc.Descendant = nil
 	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID:
+		anc.Descendant = nil
 		// NVDA treats the active descendant as focused: the groups around it
 		// it moved into are announced first, as focus ancestors entered.
 		var was *element
@@ -283,13 +313,14 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 		}
 		add(announceElementNVDA(loc, s, descendantOf(ad), was, &cell))
 	default:
-		for _, items := range ancestorStatesNVDA(loc, s, ad.Context, pad.Context) {
+		said, anc.Descendant = ancestorStatesNVDA(loc, s, ad.Context, pad.Context, anc.Descendant)
+		for _, items := range said {
 			add(items)
 		}
 		a, b := descendantOf(ad), descendantOf(pad)
 		add(append(nameChangeNVDA(a, b), changedItemsNVDA(loc, a, b)...))
 	}
-	return out, cell
+	return out, cell, anc
 }
 
 // nameChangeNVDA is what NVDA says when e, still focused, has a name other
@@ -307,8 +338,11 @@ func nameChangeNVDA(e, before element) []string {
 // were in prev; the same element focused) change states: for each, the
 // state words it gained, the negative ones included (event_stateChange,
 // speaking its states with OutputReason.CHANGE), one utterance each,
-// outermost first. They are matched from the innermost, by role.
-func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []ContextItem) [][]string {
+// outermost first. They are matched from the innermost, by role. had is
+// which of them (by depth from the innermost) NVDA has had a state change
+// for since focus moved; it is given back with those changing now added.
+func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []ContextItem, had []int) ([][]string, []int) {
+	had = slices.Clone(had)
 	// The words for a state that is off, which NVDA says only for a state
 	// lost (never from an empty cache).
 	var negatives []string
@@ -323,26 +357,28 @@ func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []Cont
 		}
 		e, b := element{role: c.Role, state: c.State}, element{role: p.Role, state: p.State}
 		// NVDA's change filter compares with the object's speech cache, which
-		// is filled only once the ancestor was spoken. A layout one (unnamed
-		// grouping, row or cell; contextNVDA says nothing for it) has an empty
-		// cache, so NVDA says all its current states, and no lost ones.
-		presentable := c.Name != "" || len(contextNVDA(loc, s, c)) > 0
-		var was []string
-		if presentable {
-			was = stateWordsNVDA(loc, b, roleOfNVDA(b), true)
-		}
+		// is filled once the ancestor was spoken. A layout one (unnamed
+		// grouping, row or cell; contextNVDA says nothing for it) isn't as
+		// focus enters it, so its cache is empty until its first state change
+		// stores it: NVDA then says all its current states, and no lost ones.
+		// After that, it compares with the states it had.
+		now, was := stateWordsNVDA(loc, e, roleOfNVDA(e), true), stateWordsNVDA(loc, b, roleOfNVDA(b), true)
+		empty := !slices.Contains(had, i) && c.Name == "" && len(contextNVDA(loc, s, c)) == 0
 		var gained []string
-		for _, w := range stateWordsNVDA(loc, e, roleOfNVDA(e), true) {
-			if !slices.Contains(was, w) && (presentable || !slices.Contains(negatives, w)) {
+		for _, w := range now {
+			if empty && !slices.Contains(negatives, w) || !empty && !slices.Contains(was, w) {
 				gained = append(gained, w)
 			}
 		}
 		if len(gained) > 0 {
 			out = append(out, gained)
 		}
+		if !slices.Equal(now, was) && !slices.Contains(had, i) {
+			had = append(had, i)
+		}
 	}
 	slices.Reverse(out)
-	return out
+	return out, had
 }
 
 // contextNVDA is what NVDA says entering ancestor c under s: its name, role

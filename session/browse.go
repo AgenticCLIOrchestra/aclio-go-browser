@@ -115,6 +115,9 @@ type nvdaState struct {
 	// (speech's _speechState): a cell says its row and column only when
 	// they changed.
 	cell preset.NVDATableCellState
+	// ancestors is which focus ancestors NVDA has had a state change for
+	// since focus last moved (their _speakObjectPropertiesCache).
+	ancestors preset.NVDAAncestorStates
 	// format is the format where NVDA's speech in the document last ended
 	// (its formatFieldAttributesCache; see textmarks.go).
 	format formatCache
@@ -328,6 +331,7 @@ func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	a.voLast, a.voFor = nil, nil
 	moved := trackTreeLevel(a, fe)
 	trackTableCell(a, fe)
+	trackAncestorStates(a, fe)
 	rememberFocusSpeech(a, fe)
 	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), preset.AnnounceAllSince(fe, voPrev, a.last, a.lang, localeOf(a), settingsOf(a))...)
 	if moved {
@@ -335,6 +339,7 @@ func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	}
 	if a.nvda != nil && modeOf(a.nvda) != action.NVDAModeSleep {
 		a.nvda.cell = preset.NVDATableCellAfter(settingsOf(a), fe, a.last)
+		a.nvda.ancestors = preset.NVDAAncestorStatesAfter(settingsOf(a), fe, a.last)
 	}
 	// A rich text editor's line at the caret, read with its fields.
 	if c := fe.Caret; c != nil && c.Rich && c.Selected == "" && moved && fe.Value != nil && strings.TrimSpace(*fe.Value) != "" {
@@ -371,6 +376,17 @@ func trackTableCell(a *announcer, fe *preset.FocusedElement) {
 	fe.TrackTableCell, fe.LastTableCell = true, a.nvda.cell
 }
 
+// trackAncestorStates gives fe the focus ancestors NVDA has had a state
+// change for since focus last moved, for its focus speech: a layout
+// ancestor's first change says all its states, later ones only those it
+// gained. They are updated after speaking (NVDAAncestorStatesAfter).
+func trackAncestorStates(a *announcer, fe *preset.FocusedElement) {
+	if fe == nil || a.nvda == nil {
+		return
+	}
+	fe.TrackAncestorStates, fe.LastAncestorStates = true, a.nvda.ancestors
+}
+
 // rememberFocusSpeech keeps the last of NVDA's utterances for fe (focused or
 // changed after a.last) as its last speech (see appendUtterances).
 func rememberFocusSpeech(a *announcer, fe *preset.FocusedElement) {
@@ -386,8 +402,12 @@ func sayFocusNVDA(a *announcer, fe *preset.FocusedElement) {
 		defer func() { a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), fe, a.nvda.treeLevel) }()
 	}
 	trackTableCell(a, fe)
+	trackAncestorStates(a, fe)
 	if a.nvda != nil && modeOf(a.nvda) != action.NVDAModeSleep {
-		defer func(prev *preset.FocusedElement) { a.nvda.cell = preset.NVDATableCellAfter(settingsOf(a), fe, prev) }(a.last)
+		defer func(prev *preset.FocusedElement) {
+			a.nvda.cell = preset.NVDATableCellAfter(settingsOf(a), fe, prev)
+			a.nvda.ancestors = preset.NVDAAncestorStatesAfter(settingsOf(a), fe, prev)
+		}(a.last)
 	}
 	var said []preset.Announcement
 	for _, t := range preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, a.last) {

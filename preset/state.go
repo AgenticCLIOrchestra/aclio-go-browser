@@ -181,11 +181,16 @@ type FocusedElement struct {
 	// _speechState, kept across all its speech, browse mode's too), when
 	// TrackTableCell is set (by the session, see NVDATableCellAfter);
 	// otherwise the cell spoken for the element before stands in for it.
-	LastTableCell    NVDATableCellState `json:"-"`
-	TrackTableCell   bool               `json:"-"`
-	AXState                             // states and properties, from Chromium's accessibility tree
-	Aria             map[string]string  `json:"aria,omitempty"`             // aria-* attributes no other field covers
-	ActiveDescendant *ActiveDescendant  `json:"activeDescendant,omitempty"` // element aria-activedescendant points at
+	LastTableCell  NVDATableCellState `json:"-"`
+	TrackTableCell bool               `json:"-"`
+	// LastAncestorStates is which focus ancestors NVDA has had a state
+	// change for since focus last moved, when TrackAncestorStates is set
+	// (by the session, see NVDAAncestorStatesAfter); otherwise none has.
+	LastAncestorStates  NVDAAncestorStates `json:"-"`
+	TrackAncestorStates bool               `json:"-"`
+	AXState                                // states and properties, from Chromium's accessibility tree
+	Aria                map[string]string  `json:"aria,omitempty"`             // aria-* attributes no other field covers
+	ActiveDescendant    *ActiveDescendant  `json:"activeDescendant,omitempty"` // element aria-activedescendant points at
 }
 
 // NameSource is one source of an element's accessible name that had a value,
