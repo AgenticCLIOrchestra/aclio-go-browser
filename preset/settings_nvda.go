@@ -165,6 +165,10 @@ type NVDASettings struct {
 	// all goes on from there (keyboard.allowSkimReadingInSayAll, off by
 	// default: the key stops say all).
 	AllowSkimReadingInSayAll bool
+	// SayAllReadingUnit: the chunk say all reads at a time, and moves the
+	// cursor by (speech.sayAllReadingUnit, a sentence by default): a
+	// sentence, a paragraph, or a line. "" is the sentence.
+	SayAllReadingUnit NVDASayAllUnit
 	// FollowMouse: the review cursor follows the mouse pointer, to the
 	// character under it, as it moves (followMouse, off by default).
 	FollowMouse bool
@@ -201,6 +205,16 @@ const (
 	NVDAMouseLine      NVDAMouseTextUnit = "line"
 	NVDAMouseWord      NVDAMouseTextUnit = "word"
 	NVDAMouseCharacter NVDAMouseTextUnit = "character"
+)
+
+// NVDASayAllUnit is the reading chunk NVDA's say all reads at a time (its
+// sayAllReadingUnit).
+type NVDASayAllUnit string
+
+const (
+	NVDASayAllSentence  NVDASayAllUnit = "sentence"  // the default
+	NVDASayAllParagraph NVDASayAllUnit = "paragraph" // a paragraph
+	NVDASayAllLine      NVDASayAllUnit = "line"      // a line
 )
 
 // NVDALineIndentation is how NVDA reports a line's indentation (its
@@ -351,6 +365,11 @@ func validateNVDASettings(s NVDASettings) error {
 	case "", NVDAIndentationOff, NVDAIndentationSpeech, NVDAIndentationTones, NVDAIndentationBoth: // "" is off
 	default:
 		errs = append(errs, fmt.Errorf("NVDASettings.ReportLineIndentation: unknown value %q", s.ReportLineIndentation))
+	}
+	switch s.SayAllReadingUnit {
+	case "", NVDASayAllSentence, NVDASayAllParagraph, NVDASayAllLine: // "" is the sentence
+	default:
+		errs = append(errs, fmt.Errorf("NVDASettings.SayAllReadingUnit: unknown unit %q", s.SayAllReadingUnit))
 	}
 	return errors.Join(errs...)
 }

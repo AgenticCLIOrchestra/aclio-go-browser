@@ -58,6 +58,47 @@ func TestE2ESayAllBySentence(t *testing.T) {
 	}
 }
 
+// With sayAllReadingUnit, say all reads a paragraph or a line at a time
+// instead of a sentence: a long paragraph (wrapped in the buffer) is one
+// chunk by paragraph, its two lines by line, its two sentences by sentence.
+func TestE2ESayAllReadingUnit(t *testing.T) {
+	e2e(t)
+	long := "Short one. Alpha " + strings.Repeat("beta gamma ", 10) + "end."
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprintf(w, `<!doctype html><title>Units</title><p>%s</p><p>Last.</p>`, long)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	for _, c := range []struct {
+		unit   preset.NVDASayAllUnit
+		first  string // the first thing said
+		result string
+	}{
+		{"", "Short one.", "NVDA read 3 sentences with say all, to the end of the page."},
+		{preset.NVDASayAllParagraph, "", "NVDA read 2 paragraphs with say all, to the end of the page."},
+		{preset.NVDASayAllLine, "", "NVDA read 3 lines with say all, to the end of the page."},
+	} {
+		set := preset.NVDADefaults()
+		set.SayAllReadingUnit = c.unit
+		SetNVDASettings(b, &set)
+		browseStep(t, b, press("Control+Home"))
+		nvda, _, results := browseStep(t, b, press("NVDA+ArrowDown"))
+		if !reflect.DeepEqual(last(results, 1), []string{c.result}) {
+			t.Errorf("%q: results %q, want %q", c.unit, results, c.result)
+		}
+		// By paragraph or line, the first chunk runs on past the first
+		// sentence; the text read is the same.
+		if len(nvda) == 0 || (c.first != "" && nvda[0] != c.first) || (c.first == "" && !strings.HasPrefix(nvda[0], "Short one. Alpha")) {
+			t.Errorf("%q: NVDA %q", c.unit, nvda)
+		}
+		if got := strings.Join(nvda, " "); got != long+" Last." {
+			t.Errorf("%q: NVDA read %q, want the whole page", c.unit, got)
+		}
+	}
+}
+
 // A live region speaking during say all (before the next batch takes it as
 // heard) is spoken within it: an assertive one (Spri.NEXT) after the chunk
 // being said, a polite one after the chunks queued ahead (ten), say all
