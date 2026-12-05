@@ -29,6 +29,10 @@ type nvdaState struct {
 	// mode from (browseMode's currentExpandedControl). Both are
 	// backendDOMNodeIds, 0 for none.
 	pendingFocus, expandedControl int
+	// keySent is set when NVDA sent the key it got now straight to the page
+	// (gesture.send, as collapseOrExpand does), so no script of the focused
+	// field runs for it (see pressInField).
+	keySent bool
 	// sayAllCut is set when the key NVDA gets now came during say all
 	// (cutOffForKey), for skim reading (see skimKey).
 	sayAllCut bool
@@ -1604,6 +1608,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return true, nil, err
 		}
 		if passed {
+			st.keySent = true
 			msg := "NVDA handed the key to the control at its cursor (focused first), which expands or collapses it"
 			if modeOf(st) == action.NVDAModeFocus {
 				msg += "; it switched to focus mode"

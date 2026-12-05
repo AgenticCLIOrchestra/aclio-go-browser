@@ -47,10 +47,14 @@ const (
 	editDeleteWord
 	editSelect
 	editNewLine
+	editMoveSentence
 )
 
 // editKindOf is what NVDA does with k in an editable field.
 func editKindOf(k key) editKind {
+	if k.alt && !k.ctrl && !k.shift && !k.meta && !k.nvda && (k.base == "ArrowUp" || k.base == "ArrowDown") {
+		return editMoveSentence // caret_previousSentence, caret_nextSentence
+	}
 	if k.nvda || k.alt || k.meta {
 		return editNone
 	}
@@ -277,16 +281,20 @@ func pressInField(b *Browser, key string, press func() error) error {
 	a.mu.Lock()
 	k := parseKey(key)
 	kind := editNone
-	if nvdaEditing(a) {
+	if nvdaEditing(a) && (a.nvda == nil || !a.nvda.keySent) {
 		kind = editKindOf(k)
 	}
-	// Skim reading (allowSkimReadingInSayAll): a move by line, paragraph or
-	// page (editMoveLine: the caret scripts whose resumeSayAllMode is the
-	// caret's) during say all in the field moves the caret without reading
-	// its line, and say all goes on from there.
+	if a.nvda != nil {
+		a.nvda.keySent = false
+	}
+	// Skim reading (allowSkimReadingInSayAll): a move by line, paragraph,
+	// page or sentence (editMoveLine, editMoveSentence: the caret scripts
+	// whose resumeSayAllMode is the caret's) during say all in the field
+	// moves the caret without reading where it went, and say all goes on
+	// from there.
 	skim := false
 	if st := a.nvda; st != nil {
-		skim = st.fieldSayAllCut && kind == editMoveLine && nvdaSettingsOf(st).AllowSkimReadingInSayAll
+		skim = st.fieldSayAllCut && (kind == editMoveLine || kind == editMoveSentence) && nvdaSettingsOf(st).AllowSkimReadingInSayAll
 		st.fieldSayAllCut = false
 	}
 	var before fieldCaret
@@ -314,7 +322,7 @@ func pressInField(b *Browser, key string, press func() error) error {
 	}
 	if nvdaTyping(a) {
 		switch kind {
-		case editMoveChar, editMoveWord, editMoveLine, editSelect:
+		case editMoveChar, editMoveWord, editMoveLine, editMoveSentence, editSelect:
 			a.nvda.typedWord = nil // the caret moved: the word being typed is forgotten
 		case editNone:
 		default:
@@ -349,6 +357,11 @@ func pressInField(b *Browser, key string, press func() error) error {
 	}
 	processAnnouncements(a)
 	a.mu.Lock()
+	if kind == editMoveSentence {
+		moveBySentence(a, before, k.base == "ArrowDown", skim)
+		a.mu.Unlock()
+		return nil
+	}
 	after := caretNow()
 	if skim && after.OK {
 		fieldSayAll(a)
