@@ -290,8 +290,8 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 				speakLine(a, buf, st.line-1)
 			}
 		case reviewCurrentLine:
-			if repeats > 0 { // spelled, with character descriptions from the third press
-				saySpelling(a, string(text), repeats > 1)
+			if repeats > 0 { // spelled in its languages, with character descriptions from the third press
+				spellRange(a, buf, st.line, 0, -1, repeats > 1)
 			} else {
 				speakLine(a, buf, st.line)
 			}
@@ -317,8 +317,8 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 			switch {
 			case repeats == 0 || st.offset >= len(text):
 				sayNVDA(a, spellCharAt(a, buf, st.line, text, st.offset)...)
-			case repeats == 1: // its character description
-				saySpelling(a, string(text[st.offset]), true)
+			case repeats == 1: // its character description, in its language
+				spellRange(a, buf, st.line, st.offset, st.offset+1, true)
 			default: // its value: "97," then the hexadecimal spelled ("0", "x", "6", "1")
 				c := text[st.offset]
 				sayNVDA(a, strconv.Itoa(int(c))+",")
@@ -338,8 +338,10 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 			st.offset = max(0, len(text)-1)
 			sayNVDA(a, spellCharAt(a, buf, st.line, text, st.offset)...)
 		case reviewCurrentWord:
-			if word := wordAt(text, wordStartAt(text, st.offset)); repeats > 0 {
-				saySpelling(a, word, repeats > 1)
+			start := wordStartAt(text, st.offset)
+			word := wordAt(text, start)
+			if repeats > 0 {
+				spellRange(a, buf, st.line, start, start+utf8.RuneCountInString(word), repeats > 1) // in its language
 			} else {
 				sayNVDA(a, word)
 			}

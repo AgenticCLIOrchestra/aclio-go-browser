@@ -138,7 +138,7 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 		}
 		l := min(max(st.line, 0), len(buf.lines)-1)
 		if repeats > 0 {
-			saySpelling(a, lineText(buf.lines[l]), repeats > 1)
+			spellRange(a, buf, l, 0, -1, repeats > 1) // in its languages (see spellrange.go)
 			return nil
 		}
 		items, stack := speakSegsMarks(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell, &st.format)
@@ -167,6 +167,11 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 		line = fieldLineText([]rune(c.Text), c.Wraps, c.Start)
 	} else if err := callOnFocus(a, focusLineJS, &line); err != nil {
 		return err
+	}
+	if repeats > 0 && c.OK && !c.Rich {
+		// A field's line spelled in its language (see spellrange.go).
+		sayNVDA(a, spellItems(fieldLocale(a, c), settingsOf(a), line, repeats > 1)...)
+		return nil
 	}
 	if repeats > 0 {
 		saySpelling(a, line, repeats > 1)
