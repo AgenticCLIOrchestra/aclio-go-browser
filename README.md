@@ -380,6 +380,9 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
     spell checker's underlines aren't visible to the page, so they aren't reported. `aria-invalid="spelling"` or
     `"grammar"` on text isn't a marker either: Chromium gives no text attribute for it, only a field's "invalid entry".
     Reading reports them too (see browse mode's text markers).
+  - **Paragraph indentation:** none in browse mode. Chromium gives a paragraph's CSS `text-indent` as an object
+    attribute, which NVDA's virtual buffer doesn't take (it copies only `text-align`), so NVDA+F, which reports
+    paragraph indentation, says nothing of it.
   - **Background:** blends ancestors' backgrounds down to the white canvas.
   - **`<mark>`:** not a formatting attribute to NVDA but highlighted content (see browse mode).
 - **NVDA+D** (`reportDetailsSummary`) reads the summary of an `aria-details` target of the element at the cursor, else

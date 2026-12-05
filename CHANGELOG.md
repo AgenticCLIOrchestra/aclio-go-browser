@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.122.1] - 2026-12-05
+
+### Changed
+- Verified and documented that NVDA reports no paragraph indentation in browse mode in Chromium (its virtual buffer takes only `text-align` from the object attributes, not `text-indent`), even with NVDA+F; a test pins it
+
 ## [0.122.0] - 2026-12-04
 
 ### Changed
@@ -1327,6 +1332,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.122.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.122.0...v0.122.1
 [0.122.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.121.2...v0.122.0
 [0.121.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.121.1...v0.121.2
 [0.121.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.121.0...v0.121.1
