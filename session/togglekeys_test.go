@@ -29,7 +29,7 @@ func TestSplitCapsLock(t *testing.T) {
 // identified as NVDA has them, typing their characters, bound to nothing.
 func TestNumLockKeys(t *testing.T) {
 	st := &nvdaState{}
-	st.keys.flip("NumLock")
+	flipToggle(&st.keys, "NumLock")
 	for _, c := range []struct {
 		key, id, name, char string
 	}{
@@ -56,7 +56,7 @@ func TestNumLockKeys(t *testing.T) {
 		}
 	}
 	// Off, they are NVDA's review keys.
-	st.keys.flip("NumLock")
+	flipToggle(&st.keys, "NumLock")
 	if k := numLockKey(st, parseKey("Numpad8")); gestureID(k) != "numpad8" || reviewCommandOf(k) == reviewNone {
 		t.Errorf("Numpad8 with Num Lock off: %q, no review command", gestureID(k))
 	}

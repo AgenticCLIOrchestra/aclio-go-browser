@@ -35,8 +35,8 @@ type toggles struct {
 	capsLock, numLock, scrollLock bool
 }
 
-// flip toggles the toggle key base and returns its new state.
-func (t *toggles) flip(base string) bool {
+// flipToggle toggles t's toggle key base and returns its new state.
+func flipToggle(t *toggles, base string) bool {
 	switch base {
 	case "CapsLock":
 		t.capsLock = !t.capsLock

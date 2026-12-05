@@ -1191,7 +1191,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			passThroughDone(st)
 		}
 		if k := parseKey(key); toggleKeys[k.base] {
-			nvdaOf(b).keys.flip(k.base) // the keyboard's, with no NVDA to hear it
+			flipToggle(&nvdaOf(b).keys, k.base) // the keyboard's, with no NVDA to hear it
 		}
 		return false, nil, nil
 	}
@@ -1233,7 +1233,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// handled), then NVDA is back in the mode it was in.
 	if mode == action.NVDAModeOneKeyPass {
 		if toggle {
-			st.keys.flip(pressed.base) // passed through, NVDA reporting nothing
+			flipToggle(&st.keys, pressed.base) // passed through, NVDA reporting nothing
 		}
 		passThroughDone(st)
 		msg := fmt.Sprintf("NVDA passed this key straight through to the page; it is back in %q mode.", modeOf(st))
@@ -1248,7 +1248,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return handled(fmt.Sprintf("NVDA woke up, back in %q mode.", modeOf(st)))
 		}
 		if toggle {
-			st.keys.flip(pressed.base) // asleep, NVDA reports nothing
+			flipToggle(&st.keys, pressed.base) // asleep, NVDA reports nothing
 		}
 		return false, nil, nil
 	}
@@ -1273,7 +1273,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// A toggle key toggles and reaches the page; NVDA says its new state
 	// (reportExtra), in any mode, its own dialogs open or not.
 	if toggle {
-		reportToggleKey(a, pressed.base, st.keys.flip(pressed.base))
+		reportToggleKey(a, pressed.base, flipToggle(&st.keys, pressed.base))
 		return false, nil, nil
 	}
 	if unbound {
