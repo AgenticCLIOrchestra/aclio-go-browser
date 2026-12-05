@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // Say all (NVDA+ArrowDown) reads to the end of the page, however long, and
@@ -54,6 +55,44 @@ func TestE2ESayAllBySentence(t *testing.T) {
 	}
 	if !reflect.DeepEqual(results[len(results)-1:], []string{"NVDA read 6 sentences with say all, to the end of the page."}) {
 		t.Errorf("results %q", results)
+	}
+}
+
+// A live region speaking during say all (before the next batch takes it as
+// heard) is spoken within it: an assertive one (Spri.NEXT) after the chunk
+// being said, a polite one after the chunks queued ahead (ten), say all
+// going on after each.
+func TestE2ESayAllLiveRegions(t *testing.T) {
+	e2e(t)
+	var page strings.Builder
+	page.WriteString(`<!doctype html><title>Lines</title>`)
+	for i := 1; i <= 15; i++ {
+		fmt.Fprintf(&page, "<p>Line %d</p>", i)
+	}
+	page.WriteString(`<div aria-live="assertive" id="a"></div><div aria-live="polite" id="p"></div>`)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, page.String())
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	Perform(b, []action.Action{press("NVDA+ArrowDown")})
+	b.active.Evaluate(`() => { document.getElementById('a').textContent = 'Connection lost'; document.getElementById('p').textContent = 'Draft saved'; }`)
+	time.Sleep(300 * time.Millisecond)
+	nvda := preset.NVDASaid(TakeAnnouncements(b))
+	var want []string
+	for i := 1; i <= 15; i++ {
+		want = append(want, fmt.Sprintf("Line %d", i))
+		switch i {
+		case 1:
+			want = append(want, "Connection lost")
+		case 10:
+			want = append(want, "Draft saved")
+		}
+	}
+	if !reflect.DeepEqual(nvda, want) {
+		t.Errorf("say all with live regions: NVDA %q, want %q", nvda, want)
 	}
 }
 

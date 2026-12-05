@@ -320,6 +320,7 @@ func richSayAll(a *announcer) int {
 			continue // a blank chunk: nothing in say all
 		}
 		items, stack := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, e.stack), preset.BrowseCaret, &e.cell, &e.format)
+		st.sayAllChunks = append(st.sayAllChunks, len(a.said))
 		sayNVDA(a, items...)
 		e.stack = backendIDs(buf, stack)
 	}

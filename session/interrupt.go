@@ -1,6 +1,11 @@
 package session
 
-import "github.com/agenticcliorchestra/aclio-go-browser/action"
+import (
+	"slices"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
 
 // NVDA cutting its own speech off, within one batch of actions (Perform),
 // where events come milliseconds apart, so what NVDA started saying is still
@@ -23,7 +28,8 @@ import "github.com/agenticcliorchestra/aclio-go-browser/action"
 //
 // An assertive live region (NVDA's Spri.NEXT) or an alert (Spri.NOW) doesn't
 // cut anything off: it goes before the speech waiting, and what it
-// interrupts resumes afterwards.
+// interrupts resumes afterwards. During a say all not yet heard, a live
+// region's speech goes into it (sayAllLiveAt).
 
 // sayAllMark is where a say all started: where its speech starts in the
 // feed (a.said), and the cursor and its containers then. Say all moves
@@ -53,6 +59,7 @@ func startBatch(a *announcer) {
 	if a.nvda != nil {
 		a.nvda.sayAllMark = nil // say all before the batch was heard
 		a.nvda.fieldSayAllMark = nil
+		a.nvda.sayAllChunks = nil
 	}
 }
 
@@ -97,6 +104,65 @@ func cutOffForKey(b *Browser, k string) {
 			restoreFieldSayAll(a, m)
 		}
 		st.fieldSayAllMark = nil
+	}
+}
+
+// sayAllLiveAt is where, in the feed, NVDA speaks a live region that speaks
+// while a say all of this batch is still being said, and false when none
+// is. Say all's speech is NVDA's normal priority, queued a reading chunk at
+// a time, up to sayAllBuffered ahead (sayAll's MAX_BUFFERED_LINES): an
+// assertive live region (Spri.NEXT) is spoken after the chunk being said,
+// the first; a polite one (Spri.NORMAL) is queued after the chunks queued
+// so far, and say all goes on after it.
+func sayAllLiveAt(a *announcer, assertive bool) (int, bool) {
+	st := a.nvda
+	// The say all is still being said until the next batch (or a wait in
+	// this one) takes the speech before it as heard: until then its mark
+	// stays, its speech after where the batch's starts.
+	if st == nil || len(st.sayAllChunks) == 0 {
+		return 0, false
+	}
+	pending := st.sayAllMark != nil && st.sayAllMark.said >= a.batchFrom ||
+		st.fieldSayAllMark != nil && st.fieldSayAllMark.said >= a.batchFrom
+	if !pending {
+		return 0, false
+	}
+	after := sayAllBuffered
+	if assertive {
+		after = 1
+	}
+	if after >= len(st.sayAllChunks) {
+		return 0, false // after all of it: appended as any speech
+	}
+	return st.sayAllChunks[after], true
+}
+
+// sayAllBuffered is how many reading chunks say all queues ahead of the one
+// being spoken (sayAll's MAX_BUFFERED_LINES).
+const sayAllBuffered = 10
+
+// insertSaid puts item, processed as appendSaid does, into the feed at pos,
+// moving what was recorded of the feed after it along.
+func insertSaid(a *announcer, pos int, item preset.Announcement) {
+	before := len(a.said)
+	a.said = appendSaid(a, item)
+	added := slices.Clone(a.said[before:])
+	a.said = slices.Insert(a.said[:before], pos, added...)
+	k := len(added)
+	if st := a.nvda; st != nil {
+		for i, c := range st.sayAllChunks {
+			if c >= pos {
+				st.sayAllChunks[i] = c + k
+			}
+		}
+	}
+	for i, s := range a.focusSpans {
+		if s.from >= pos {
+			a.focusSpans[i].from += k
+		}
+		if s.to >= pos {
+			a.focusSpans[i].to += k
+		}
 	}
 }
 

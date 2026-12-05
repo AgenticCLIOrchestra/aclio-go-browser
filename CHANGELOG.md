@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.123.1] - 2026-12-05
+
+### Fixed
+- A live region speaking during a say all not yet heard was put after all of it: NVDA speaks an assertive one (Spri.NEXT) after the reading chunk being said, a polite one after the ten chunks say all queues ahead, and goes on reading after each
+
 ## [0.123.0] - 2026-12-05
 
 ### Added
@@ -1340,6 +1345,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.123.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.123.0...v0.123.1
 [0.123.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.122.1...v0.123.0
 [0.122.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.122.0...v0.122.1
 [0.122.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.121.2...v0.122.0

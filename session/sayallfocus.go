@@ -55,6 +55,7 @@ func markFieldSayAll(a *announcer) {
 	e := a.nvda.edit
 	e.stack = slices.Clone(e.stack)
 	a.nvda.fieldSayAllMark = &fieldSayAllMark{said: len(a.said), edit: e}
+	a.nvda.sayAllChunks = nil
 }
 
 // restoreFieldSayAll puts the caret and the editor's speech state back where
@@ -114,6 +115,7 @@ func fieldSayAll(a *announcer) int {
 	starts, ends := fieldChunks(text, c.End)
 	for i := range starts {
 		if chunk := strings.TrimSpace(string(text[starts[i]:ends[i]])); chunk != "" {
+			a.nvda.sayAllChunks = append(a.nvda.sayAllChunks, len(a.said))
 			sayNVDA(a, chunk)
 		}
 	}
