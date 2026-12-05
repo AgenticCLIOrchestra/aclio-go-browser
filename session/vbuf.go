@@ -915,9 +915,10 @@ func (b *vbuf) textOf(i int) string {
 // ariaDescribed reports whether description, element id's accessible
 // description, came from its aria-description: Chromium takes
 // aria-describedby's text first, then aria-description, then the title, and
-// gives the IA2 "description" attribute only for aria-description, so NVDA
-// tells the source by the description being that attribute's text
-// (gecko_ia2's _calculateDescriptionFrom).
+// sets the IA2 "description-from" attribute to "aria-description" only for
+// aria-description, which is how NVDA's chromium.py tells the source (Firefox
+// infers it by matching the description, gecko_ia2's
+// _calculateDescriptionFrom; the DOM attribute match gives the same result).
 func ariaDescribed(dom pageDOM, id int, description string) bool {
 	d, ok := dom.ariaDescription[id]
 	return ok && d == strings.Join(strings.Fields(description), " ")

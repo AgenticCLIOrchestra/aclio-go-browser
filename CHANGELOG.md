@@ -8,12 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.135.0] - 2026-12-05
 
 ### Added
-- `BrowseField.DescriptionFromAria`, set when the description came from `aria-description` (the element's non-empty `aria-description` is its description, as NVDA tells by Chromium's IA2 `description` attribute), and `preset.NVDABrowseDescription`
+- `BrowseField.DescriptionFromAria`, set when the description came from `aria-description` (the element's non-empty `aria-description` is its description, as NVDA tells by Chromium's IA2 `description-from` attribute), and `preset.NVDABrowseDescription`
 - Entering an element NVDA doesn't announce (a plain `<span aria-description=…>`) says its `aria-description` in browse mode ("Visit", "capital of France", "Paris"), as speech's `_reportDescriptionAsAnnotation` has it
 - `TestE2EBrowseDescription`, `TestNVDABrowseDescription`
 
 ### Fixed
-- Browse mode speaks a description only where NVDA's `getControlFieldSpeech` does: an `aria-describedby` or `title` description on quick navigation and focus only, with `ReportObjectDescriptions` (an `<input aria-describedby>` by line or in say all is "Name edit", by F "Name edit Enter your full name"); an `aria-description` by line, in say all and by character or word too, whatever `ReportObjectDescriptions` says. A description that is the element's text or name isn't repeated. VoiceOver is unchanged
+- Browse mode speaks a description only where NVDA's `getControlFieldSpeech` does: an `aria-describedby` or `title` description on quick navigation and focus only, with `ReportObjectDescriptions` (an `<input aria-describedby>` by line or in say all is "Name edit", by F "Name edit Enter your full name"); an `aria-description` by line, in say all and by character or word too, whatever `ReportObjectDescriptions` says. A description that is the element's text isn't repeated (one equal to its name is). VoiceOver is unchanged
 
 ## [0.134.1] - 2026-12-05
 

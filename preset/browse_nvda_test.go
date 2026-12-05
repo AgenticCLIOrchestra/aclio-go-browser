@@ -87,7 +87,6 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{"one item", BrowseField{Role: "list", Items: 1}, BrowseCaret, []string{"list", "with 1 item"}},
 		{"table, aria-label", BrowseField{Role: "table", Name: "Prices", NameExplicit: true, Rows: 3, Columns: 4}, BrowseCaret, []string{"table", "with 3 rows and 4 columns", "Prices"}},
 		{"table, caption", BrowseField{Role: "table", Name: "Prices", NameExplicit: true, LabelVisible: true, Rows: 3, Columns: 4}, BrowseCaret, []string{"table", "with 3 rows and 4 columns"}},
-		{"table by T", BrowseField{Role: "table", Name: "Prices", NameExplicit: true, Rows: 3, Columns: 4}, BrowseQuickNav, []string{"Prices", "table", "with 3 rows and 4 columns"}},
 		{"main", BrowseField{Role: "main"}, BrowseCaret, []string{"main landmark"}},
 		{"named nav by D", BrowseField{Role: "navigation", Name: "Primary"}, BrowseQuickNav, []string{"Primary", "navigation landmark"}},
 		{"unnamed group", BrowseField{Role: "group"}, BrowseCaret, nil},
@@ -138,7 +137,7 @@ func TestNVDABrowseDescription(t *testing.T) {
 		{"aria-description by line", nil, aria, BrowseCaret, []string{"Name", "edit", "Enter your full name"}},
 		{"aria-description by word", nil, aria, BrowseDetail, []string{"Name", "edit", "Enter your full name"}},
 		{"aria-description, descriptions off", &noDesc, aria, BrowseCaret, []string{"Name", "edit", "Enter your full name"}},
-		{"description is the name", nil, BrowseField{Role: "textbox", Name: "Name", NameExplicit: true, Description: "Name"}, BrowseQuickNav, []string{"Name", "edit"}},
+		{"description is the name", nil, BrowseField{Role: "textbox", Name: "Name", NameExplicit: true, Description: "Name"}, BrowseQuickNav, []string{"Name", "edit", "Name"}},
 		{"description is the text", nil, BrowseField{Role: "button", Name: "Save", Content: "Save", Description: "Save", DescriptionFromAria: true}, BrowseCaret, []string{"button", "Save"}},
 		{"layout, aria-description", nil, span, BrowseCaret, []string{"capital of France"}},
 		{"layout, title", nil, BrowseField{Role: "generic", Content: "Paris", Description: "capital of France"}, BrowseQuickNav, nil},
@@ -192,5 +191,14 @@ func TestNVDAShouldPassThroughOnActivate(t *testing.T) {
 	inToolbar := &FocusedElement{Role: ptr("button"), Context: []ContextItem{{Role: "toolbar"}}}
 	if NVDAShouldPassThroughOnActivate(inToolbar) {
 		t.Error("a button in a toolbar should be clicked")
+	}
+}
+
+func TestNVDABrowseTableDescriptionNotSpoken(t *testing.T) {
+	f := BrowseField{Role: "table", Rows: 2, Columns: 2, Description: "Sales"}
+	for _, s := range NVDABrowseEnter(nil, nil, f, BrowseQuickNav) {
+		if s == "Sales" {
+			t.Errorf("table by T spoke its description")
+		}
 	}
 }

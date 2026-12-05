@@ -22,8 +22,8 @@ type BrowseField struct {
 	Description string
 	// DescriptionFromAria is set when the description came from
 	// aria-description (NVDA's _description-from ARIA_DESCRIPTION, which
-	// it tells by the IA2 "description" object attribute Chromium gives
-	// only then): spoken by line and in say all too, not just on focus
+	// it tells, for Chromium, by the IA2 "description-from" object
+	// attribute, which Chromium sets to "aria-description" only then): spoken by line and in say all too, not just on focus
 	// and quick navigation (see NVDABrowseDescription).
 	DescriptionFromAria bool
 	AXState
@@ -207,10 +207,11 @@ func NVDAAlwaysReportName(f BrowseField) bool {
 // defaults; speech.getControlFieldSpeech): an aria-description for every
 // reason (annotations' reportAriaDescription, on by default), any other
 // (aria-describedby, title) only on quick navigation and focus, with
-// reportObjectDescriptions on. A description that is the field's text or
-// name isn't repeated (the buffer's descriptionIsContent).
+// reportObjectDescriptions on. A description that is the field's text isn't
+// repeated (the buffer's descriptionIsContent); one equal to the name is
+// (only focus and object speech drop that).
 func NVDABrowseDescription(s *NVDASettings, f BrowseField, reason BrowseReason) string {
-	if f.Description == "" || f.Description == f.Content || f.Description == f.Name {
+	if f.Description == "" || f.Description == f.Content {
 		return ""
 	}
 	if f.DescriptionFromAria || (reason == BrowseQuickNav && settingsOrDefaults(s).ReportObjectDescriptions) {
@@ -269,12 +270,16 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	// start: the description, else the name when no visible caption or
 	// label holds it.
 	summary := ""
-	if reason != BrowseQuickNav && r.kind == "TABLE" {
-		switch {
-		case f.Description != "":
-			summary, description = f.Description, "" // its text, not a description
-		case !f.LabelVisible:
-			summary = f.Name
+	if r.kind == "TABLE" {
+		// NVDA's table case has no description at all.
+		description = ""
+		if reason != BrowseQuickNav {
+			switch {
+			case f.Description != "":
+				summary = f.Description // its text, not a description
+			case !f.LabelVisible:
+				summary = f.Name
+			}
 		}
 	}
 	if reason != BrowseQuickNav && !NVDAAlwaysReportName(f) {

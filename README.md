@@ -722,8 +722,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   `aria-description` (NVDA's `reportAriaDescription`, on by default, whatever `reportObjectDescriptions` says) is said
   for those too, and entering an element NVDA otherwise doesn't announce: "Visit", "capital of France", "Paris" for
   `Visit <span aria-description="capital of France">Paris</span>`. Chromium takes `aria-describedby` first, then
-  `aria-description`, then `title`, and gives NVDA the IA2 `description` attribute only for `aria-description`, which
-  is how NVDA tells it apart. A description that is the element's text or name isn't repeated.
+  `aria-description`, then `title`, and sets the IA2 `description-from` attribute to `aria-description` only for it, which
+  is how NVDA tells it apart. A description that is the element's text isn't repeated (one equal to its name is).
 - **Reading keys** (the `press` action): ArrowDown / ArrowUp read the next / previous line (at either end, the same line
   again), ArrowRight / ArrowLeft a character, Control+ArrowRight / Control+ArrowLeft a word, Home / End the line's
   first / last character, PageDown / PageUp move 25 lines, Control+Home / Control+End go to the top / bottom, and
