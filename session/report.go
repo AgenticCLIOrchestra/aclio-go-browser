@@ -159,8 +159,13 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 			return nil
 		}
 	}
+	// A text field's line as laid out (see fieldLines), else the focus's
+	// first line of text.
 	var line string
-	if err := callOnFocus(a, focusLineJS, &line); err != nil {
+	c := caretOf(a)
+	if c.OK && !c.Rich {
+		line = fieldLineText([]rune(c.Text), c.Wraps, c.Start)
+	} else if err := callOnFocus(a, focusLineJS, &line); err != nil {
 		return err
 	}
 	if repeats > 0 {
@@ -172,8 +177,8 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 	}
 	// A text field's line, read by line: its indentation first.
 	var indent []string
-	if c := caretOf(a); c.OK && !c.Rich {
-		indent = lineIndentation(a, []rune(c.Text), c.Start)
+	if c.OK && !c.Rich {
+		indent = lineIndentation(a, []rune(c.Text), c.Wraps, c.Start)
 	}
 	sayNVDA(a, append(indent, line)...)
 	return nil

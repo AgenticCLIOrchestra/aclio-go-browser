@@ -89,7 +89,7 @@ func TestCaretUnits(t *testing.T) {
 		if got := wordAtCaret(nil, text, c.caret); got != c.word {
 			t.Errorf("word at %d = %q, want %q", c.caret, got, c.word)
 		}
-		if got := lineAtCaret(nil, text, c.caret); got != c.line {
+		if got := lineAtCaret(nil, text, nil, c.caret); got != c.line {
 			t.Errorf("line at %d = %q, want %q", c.caret, got, c.line)
 		}
 	}

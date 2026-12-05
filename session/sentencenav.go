@@ -23,7 +23,7 @@ import (
 // sentenceMove is where moving by sentence from rune offset off of text
 // puts the caret, forward or back, and whether it moved.
 func sentenceMove(text []rune, off int, forward bool) (int, bool) {
-	starts, ends := fieldChunks(text, 0, preset.NVDASayAllSentence)
+	starts, ends := fieldChunks(text, nil, 0, preset.NVDASayAllSentence)
 	if forward {
 		for i := range starts {
 			if off >= starts[i] && off < ends[i] {
@@ -51,7 +51,7 @@ func sentenceMove(text []rune, off int, forward bool) (int, bool) {
 // text.
 func fieldSentenceAt(loc *nvdalocale.Locale, text []rune, off int) string {
 	off = min(off, len(text)-1)
-	starts, ends := fieldChunks(text, 0, preset.NVDASayAllSentence)
+	starts, ends := fieldChunks(text, nil, 0, preset.NVDASayAllSentence)
 	for i := range starts {
 		if off >= starts[i] && off < ends[i] {
 			if s := strings.TrimSpace(string(text[starts[i]:ends[i]])); s != "" {
