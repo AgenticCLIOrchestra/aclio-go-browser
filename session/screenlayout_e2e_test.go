@@ -46,8 +46,11 @@ func TestE2EScreenLayoutAndRefresh(t *testing.T) {
 		t.Errorf("ArrowDown after NVDA+F5: NVDA %q", nvda)
 	}
 
+	// In focus mode NVDA+V is bound nowhere: the page gets V.
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
-	if _, _, results := browseStep(t, b, press("NVDA+v")); len(results) != 1 || results[0] != "NVDA command not simulated: nothing happened, and the key didn't reach the page." {
-		t.Errorf("NVDA+V in focus mode: %q", results)
+	b.active.Evaluate(`() => window.keys.splice(0)`)
+	browseStep(t, b, press("NVDA+v"))
+	if v, err := b.active.Evaluate(`() => window.keys.join(",")`); err != nil || v != "v" {
+		t.Errorf("NVDA+V in focus mode: the page got %v (%v), want v", v, err)
 	}
 }

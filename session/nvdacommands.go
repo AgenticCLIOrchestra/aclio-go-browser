@@ -181,6 +181,30 @@ var nvdaBrowseCommandDocs = map[string]string{
 // mode (ignoreTreeInterceptorPassThrough in NVDA's source).
 var nvdaFocusCommandDocs = []string{"NVDA+f7"}
 
+// nvdaUndescribedCommands are the NVDA keys NVDA binds (in a browser) to a
+// script with no description, so not in the tables above: globalCommands'
+// test_navigatorDisplayModelText, kb(desktop) only.
+var nvdaUndescribedCommands = []string{"NVDA+control+f2"}
+
+// nvdaBinds reports whether NVDA binds a command to k, in browse mode or not:
+// a described one (commandDocOf) or one of nvdaUndescribedCommands. In the
+// laptop layout k is the desktop key layoutKey read it as. An NVDA key it
+// doesn't bind has no script, so NVDA lets it through to the application
+// (inputCore's NoInputGestureAction, which keyboardHandler's
+// internal_keyDownEvent passes on, trapping only the NVDA modifier itself).
+func nvdaBinds(k key, browse bool) bool {
+	if commandDocOf(k, browse) != "" {
+		return true
+	}
+	id := gestureID(k)
+	for _, g := range nvdaUndescribedCommands {
+		if gestureID(parseKey(g)) == id {
+			return true
+		}
+	}
+	return false
+}
+
 // commandDocs are the descriptions above by gestureID.
 type commandDocs struct{ global, browse, focus map[string]string }
 

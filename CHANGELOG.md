@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.0] - 2026-12-05
+
+### Added
+- `TestE2EUnboundNVDAKeys`, `TestNVDABinds`
+
+### Changed
+- An NVDA key NVDA binds no command to in the mode reaches the page as the same key without the NVDA modifier, its other modifiers kept, as NVDA's `NoInputGestureAction` lets it through and keyboardHandler traps only the NVDA modifier: NVDA+H types "h" (echoed in a text field as typing is), and in focus mode browse mode's keys are unbound, so NVDA+V types "v", NVDA+Shift+Space a space, and NVDA+F3, NVDA+F5, NVDA+Shift+F10 and NVDA+Control+F reach the page as F3, F5, Shift+F10 and Control+F. Speech is cut off and the key named with speak command keys on first, as for any key. A desktop-only key in the laptop layout reaches the page the same way. A key NVDA binds that the simulation doesn't perform (NVDA+Control+G) is still "NVDA command not simulated"; NVDA+Control+F2, bound with no description, counts as bound
+- `TestE2EFindFocusMode` and `TestE2EScreenLayoutAndRefresh` check that the find keys and NVDA+V reach the page in focus mode
+
 ## [0.133.1] - 2026-12-05
 
 ### Fixed

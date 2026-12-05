@@ -301,7 +301,7 @@ off), so they don't reach the page.
 
 **NVDA's keyboard layout.** `Preset.NVDAKeyboardLayout` (`session.SetNVDAKeyboardLayout`, which `Run` calls) is
 `desktop` (the default) or `laptop`, as NVDA's keyboard layout setting. In the laptop layout, each laptop key from
-NVDA's source is read as its command's desktop key, and a desktop-only key does nothing. The review cursor is on
+NVDA's source is read as its command's desktop key, and a desktop-only key has no command there, so it reaches the page without the NVDA key (see NVDA keys with no command). The review cursor is on
 NVDA+arrows, NVDA+Shift+. / NVDA+Control+. / NVDA+. and NVDA+Home / End. Objects are on NVDA+Shift+arrows,
 NVDA+Shift+O and NVDA+Backspace; review modes on NVDA+PageUp / PageDown. Say all is NVDA+A, the current line NVDA+L,
 the selection NVDA+Shift+S, and sleep mode NVDA+Shift+Z. The numpad keys work in both layouts. The agent's prompt
@@ -872,9 +872,22 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   (runs of spaces and line breaks collapsed, whitespace at a line's start dropped).
 - **Keys kept from the page:** every key above, Enter and Space (which activate what the cursor is on: a link or button
   is clicked; a field or a widget NVDA can't operate in browse mode, a combo box say, is focused and NVDA switches to
-  focus mode, even when it already had focus, as NVDA's `_activatePosition` does), and any other character key, as NVDA traps keys with no command. So `type` in
-  browse mode sends each character to NVDA: letters jump around instead of typing, and the action's result says how
-  many characters NVDA took. Tab, Escape, function keys and the other Control/Alt shortcuts still reach the page.
+  focus mode, even when it already had focus, as NVDA's `_activatePosition` does), and any other character key (a key
+  with no modifier but Shift), as browse mode traps character keys with no command (`script_trapNonCommandGesture`). So
+  `type` in browse mode sends each character to NVDA: letters jump around instead of typing, and the action's result
+  says how many characters NVDA took. Tab, Escape, function keys and the other Control/Alt shortcuts still reach the
+  page, and so does an NVDA key with no command (see below).
+- **NVDA keys with no command** (inputCore's `NoInputGestureAction`, which keyboardHandler's `internal_keyDownEvent`
+  passes on, trapping only the NVDA modifier itself), in browse and focus mode alike: an NVDA key NVDA binds nothing
+  to in the mode (no global command, described or not, and in browse mode no browse mode command; in the laptop layout,
+  a desktop-only key) cuts NVDA's speech off and is named first with speak command keys on, as any key, then reaches
+  the page as the same key without the NVDA modifier, the others kept (Insert or CapsLock never reaches the page):
+  NVDA+H types "h", echoed in a text field as typing is. Browse mode's commands aren't bound in focus mode (but for
+  NVDA+F7), so there NVDA+V types "v", NVDA+Shift+Space types a space, NVDA+F3 / NVDA+F5 / NVDA+Shift+F10 reach the
+  page as F3 / F5 / Shift+F10 and NVDA+Control+F as Control+F. The action's result says so. A key NVDA binds that the
+  simulation doesn't perform (NVDA+Control+G, its settings dialogs) still does nothing: "NVDA command not simulated:
+  nothing happened, and the key didn't reach the page." VoiceOver, on in focus mode, hears what the key does to the
+  page as it hears any key.
 - **Tab** (browseMode's `_tabOverride`): when NVDA's cursor is away from the focus, moved there by a reading key, not
   by focus moving, Tab and Shift+Tab focus the next and previous focusable element from the cursor instead of from the
   focus; one already focused, NVDA moves its cursor there and reads it. With the cursor on the focused element, or
@@ -954,7 +967,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     nothing while it's open. F2 in the tree does nothing, silently, as NVDA vetoes the rename: only Excel's
     elements can be renamed, never a web page's.
 - **Find** (NVDA+Control+F, NVDA+F3, NVDA+Shift+F3; cursorManager's `FindDialog` and `doFindText`), in browse mode
-  only, as the scripts are browse mode's (in focus mode they're unsimulated NVDA commands):
+  only, as the scripts are browse mode's (in focus mode NVDA has no command for them, so they reach the page without the NVDA key):
   - **The dialog:** NVDA's own, so keys go to it, not the page. Its controls, in tab order: the "Type the text you
     wish to find" combo box (editable, NVDA's search history being on by default), the "Case sensitive" check box
     (Alt+S toggles it), OK and Cancel. It opens on the text searched for last, all selected so typing replaces it,
@@ -972,7 +985,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **Again:** NVDA+F3 searches forwards for the last text, with its case sensitivity, and NVDA+Shift+F3 backwards. With
     nothing searched for yet, either opens the dialog (Shift: searching backwards on OK).
 
-Letters with no simulated command are kept from the page, as unbound keys are.
+Letters with no command are kept from the page in browse mode, as NVDA traps character keys; an NVDA key with no command reaches it without the NVDA key (see above).
 
 Math isn't spoken as NVDA speaks it. NVDA reads a `<math>` element as a marker ("math") and hands its MathML to
 MathCAT, the rule engine bundled in NVDA (`mathPres`), whose ClearSpeak wording ("x squared plus 1") and interactive

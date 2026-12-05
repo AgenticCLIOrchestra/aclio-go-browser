@@ -1126,9 +1126,25 @@ func segAt(buf *vbuf, l, off int) (vbufSeg, bool) {
 // and Space activate what is under it; the quick navigation letters (H, 1–6,
 // K, F, L, I, B, E, R, C, X, G, D, T, S, Q; with Shift, backwards) jump;
 // NVDA+Down arrow reads to the end (say all); any other character key is
-// kept from the page. NVDA's modifier is written NVDA+, Insert+ or
-// CapsLock+. Without the screen readers, nothing is handled.
+// kept from the page. An NVDA key NVDA binds no command to in the mode
+// reaches the page without the NVDA modifier (see nvdaPress). NVDA's modifier
+// is written NVDA+, Insert+ or CapsLock+. Without the screen readers, nothing
+// is handled.
 func nvdaKey(b *Browser, key string) (bool, *string, error) {
+	handled, result, _, err := nvdaPress(b, key)
+	return handled, result, err
+}
+
+// nvdaPress is nvdaKey, with the key the page gets when NVDA doesn't handle
+// it: key itself, or, for an NVDA key NVDA binds no command to, the same key
+// without NVDA's modifier (see passUnbound).
+func nvdaPress(b *Browser, key string) (handled bool, result *string, send string, err error) {
+	send = key
+	handled, result, err = nvdaKeyTo(b, key, &send)
+	return handled, result, send, err
+}
+
+func nvdaKeyTo(b *Browser, key string, send *string) (bool, *string, error) {
 	a := b.announcer
 	if a == nil {
 		if st := b.nvda; modeOf(st) == action.NVDAModeOneKeyPass {
@@ -1157,10 +1173,19 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	st.lastKey = gestureID(pressed)
 	repeats := st.repeats
 	// In the laptop layout a laptop key is read as its desktop key, and a
-	// desktop-only key does nothing (see laptop.go).
+	// desktop-only key has no command (see laptop.go).
 	k, unbound := layoutKey(st.layout, pressed)
 	mode := modeOf(st)
 	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
+	// An NVDA key NVDA binds no command to in this mode reaches the page
+	// without NVDA's modifier (see passUnbound); one it binds that the
+	// simulation doesn't perform does nothing.
+	notSimulated := func(browse bool) (bool, *string, error) {
+		if nvdaBinds(k, browse) {
+			return handled("NVDA command not simulated: nothing happened, and the key didn't reach the page.")
+		}
+		return passUnbound(pressed, send)
+	}
 
 	// One-key pass-through: this key goes straight to the page (false: not
 	// handled), then NVDA is back in the mode it was in.
@@ -1196,7 +1221,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// anything.
 	speakCommandKey(a, pressed)
 	if unbound {
-		return false, nil, nil // a desktop-only key, unbound in the laptop layout
+		return passUnbound(pressed, send) // a desktop-only key, unbound in the laptop layout
 	}
 	// NVDA's Elements List has the keys while it is open.
 	if st.dialog != nil {
@@ -1441,7 +1466,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled(fmt.Sprintf("NVDA read %d chunks of the focused field with say all, from its caret to its end, and left its caret at the last.", n))
 	case mode != action.NVDAModeBrowse:
 		if k.nvda {
-			return handled("NVDA command not simulated: nothing happened, and the key didn't reach the page.")
+			return notSimulated(false)
 		}
 		return false, nil, nil
 	}
@@ -1514,6 +1539,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled("NVDA refreshed its browse mode copy of the page: its cursor is back at the top.")
 	}
 	if len(buf.lines) == 0 {
+		if k.nvda && !nvdaBinds(k, true) {
+			return passUnbound(pressed, send)
+		}
 		if k.nvda || k.isChar() || browseKeys[k.base] {
 			sayNVDA(a, tr(a, "blank"))
 			return handled(nvdaHandled)
@@ -1584,7 +1612,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		onDemand(st, func() { n = sayAll(a, buf) })
 		return handled(fmt.Sprintf("NVDA read %d %s with say all, to the end of the page.", n, sayAllUnits(nvdaSettingsOf(st))))
 	case k.nvda:
-		return handled("NVDA command not simulated: nothing happened, and the key didn't reach the page.")
+		return notSimulated(true)
 	case k.base == "Tab" && !k.ctrl && !k.alt && !k.meta && !k.nvda:
 		over, err := tabOverride(a, buf, k.shift)
 		if err != nil {
@@ -1778,6 +1806,35 @@ func (k key) plain() bool { return !k.shift && !k.ctrl && !k.alt && !k.meta && !
 // with Shift at most).
 func (k key) isChar() bool {
 	return !k.ctrl && !k.alt && !k.meta && !k.nvda && utf8.RuneCountInString(k.base) == 1 && k.base != " "
+}
+
+// passUnbound lets pressed, an NVDA key NVDA binds no command to, through to
+// the page as NVDA does: keyboardHandler traps only the NVDA modifier
+// (Insert, CapsLock), so the page gets the same key without it, its other
+// modifiers kept (NVDA+H types "h", NVDA+Control+F is Control+F). The key
+// sent is put in send; NVDA's speech was cut and the key named (speak command
+// keys) already, as for any key.
+func passUnbound(pressed key, send *string) (bool, *string, error) {
+	if !pressed.nvda {
+		return false, nil, nil
+	}
+	*send = withoutNVDA(pressed)
+	msg := fmt.Sprintf("NVDA has no command for this key, so it passed it to the page without the NVDA key, as %s.", *send)
+	return false, &msg, nil
+}
+
+// withoutNVDA is k as Playwright presses it without NVDA's modifier.
+func withoutNVDA(k key) string {
+	var b strings.Builder
+	for _, m := range []struct {
+		on   bool
+		name string
+	}{{k.ctrl, "Control"}, {k.alt, "Alt"}, {k.shift, "Shift"}, {k.meta, "Meta"}} {
+		if m.on {
+			b.WriteString(m.name + "+")
+		}
+	}
+	return b.String() + playwrightKeyName(k.base)
 }
 
 func parseKey(s string) key {

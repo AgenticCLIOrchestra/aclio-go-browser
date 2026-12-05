@@ -186,13 +186,14 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		return nil, el.Fill(d.Value)
 	case action.Press:
 		cutOffForKey(b, d.Key)
-		handled, result, err := nvdaKey(b, d.Key)
+		handled, result, send, err := nvdaPress(b, d.Key)
 		if handled {
 			return result, err
 		}
-		// result: e.g. NVDA passed it through. In an editable field NVDA
-		// speaks for the key (see editing.go).
-		return result, pressInField(b, d.Key, func() error { return keyboard.Press(d.Key) })
+		// result: e.g. NVDA passed it through. send: the key the page gets
+		// (an NVDA key NVDA binds nothing to, without the NVDA modifier). In
+		// an editable field NVDA speaks for the key (see editing.go).
+		return result, pressInField(b, send, func() error { return keyboard.Press(send) })
 	case action.Wait:
 		page.WaitForTimeout(float64(d.Milliseconds))
 		return nil, nil

@@ -13,7 +13,7 @@ import (
 // bind each such command twice, kb(desktop) or kb (both layouts) and
 // kb(laptop); in the laptop layout, a key is read as the command's desktop
 // key (so the rest of the simulation stays in desktop terms), and a
-// desktop-only key does nothing.
+// desktop-only key has no command (it reaches the page without the NVDA key).
 
 // nvdaLaptopKeys maps each of globalCommands' laptop keys to the key the same
 // command has in the desktop layout, in NVDA's gesture notation.
@@ -69,7 +69,7 @@ var nvdaLaptopKeys = map[string]string{
 }
 
 // nvdaDesktopOnlyKeys are globalCommands' kb(desktop) keys: in the laptop
-// layout, those that aren't laptop keys too do nothing.
+// layout, those that aren't laptop keys too have no command.
 var nvdaDesktopOnlyKeys = []string{
 	"NVDA+shift+s", "NVDA+upArrow", "NVDA+shift+upArrow", "NVDA+downArrow", "NVDA+end",
 	"NVDA+control+upArrow", "NVDA+control+pageUp", "NVDA+control+downArrow", "NVDA+control+pageDown",
@@ -117,7 +117,7 @@ func playwrightKeyName(nvda string) string {
 
 // layoutKey is k as the simulation reads it in layout: in the laptop layout,
 // a laptop key becomes its command's desktop key, and unbound is set for a
-// desktop-only key, which does nothing there.
+// desktop-only key, which has no command there.
 func layoutKey(layout preset.NVDAKeyboardLayout, k key) (key, bool) {
 	if layout != preset.NVDAKeyboardLaptop {
 		return k, false

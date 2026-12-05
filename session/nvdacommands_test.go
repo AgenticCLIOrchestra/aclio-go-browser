@@ -29,3 +29,40 @@ func TestCommandDocIndex(t *testing.T) {
 		}
 	}
 }
+
+// An NVDA key NVDA binds nothing to in the mode isn't bound (browse mode's
+// keys in focus mode, a letter with no command anywhere); one it binds
+// without a description is. The page gets it without the NVDA modifier.
+func TestNVDABinds(t *testing.T) {
+	for _, c := range []struct {
+		key    string
+		browse bool
+		want   bool
+	}{
+		{"NVDA+h", false, false},
+		{"NVDA+h", true, false},
+		{"NVDA+v", true, true},
+		{"NVDA+v", false, false},
+		{"Insert+Control+F", false, false},
+		{"Insert+Control+F", true, true},
+		{"NVDA+F7", false, true},
+		{"NVDA+Control+G", false, true},
+		{"NVDA+Control+F2", false, true},
+		{"NVDA+Shift+Space", false, false},
+	} {
+		if got := nvdaBinds(parseKey(c.key), c.browse); got != c.want {
+			t.Errorf("nvdaBinds(%q, browse %v) = %v, want %v", c.key, c.browse, got, c.want)
+		}
+	}
+	for in, want := range map[string]string{
+		"NVDA+H":               "h",
+		"CapsLock+Shift+space": "Shift+Space",
+		"Insert+f3":            "F3",
+		"NVDA+Control+F":       "Control+f",
+		"NVDA+Shift+F10":       "Shift+F10",
+	} {
+		if got := withoutNVDA(parseKey(in)); got != want {
+			t.Errorf("withoutNVDA(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

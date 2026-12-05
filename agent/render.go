@@ -188,7 +188,10 @@ press Enter. NVDA searches from its cursor, ignoring case unless you check
 "Case sensitive" (Alt+S), moves its cursor to the match and reads from there
 to the end of the line; when nothing matches, its "0 matches" message box
 opens, and Enter closes it. NVDA+F3 finds the next match, NVDA+Shift+F3 the
-previous one.`
+previous one. In focus mode these keys (and NVDA+V, NVDA+F5, NVDA+Shift+Space)
+aren't NVDA's: like any NVDA key NVDA has no command for, they reach the page
+without the NVDA key (NVDA+Control+F is Control+F, NVDA+F3 is F3, NVDA+V in a
+text field types "v").`
 
 // nvdaSettingDiffs name the settings NVDA reads differently from its
 // defaults, for nvdaSettingsDiffGuide: each with what it means when off.
