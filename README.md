@@ -552,6 +552,8 @@ read in its language, its role and states in NVDA's ("same page link Hilfe und R
   (not supported)" first when its synthesizer has no voice for it (`reportNotSupportedLanguage`, speech by default):
   the synthesizer is OneCore with its English voices, so any language but English. With `ReportLanguage` on (NVDA's
   `reportLanguage`, off), a supported language's name is said instead ("English"). Names are in NVDA's language.
+  With `ReportLanguage` on and `AutoLanguageSwitching` off, NVDA still follows the language, its symbols too, but
+  names it by its whole code ("German (Germany)", then "German" for `de`) and never says "(not supported)".
   NVDA never forgets the language it last reported, only replacing it with the next it reports, and the page's own
   English counts as one: German after English text is said again, German after German isn't.
 - **Live regions:** NVDA speaks a live region's text as a message, so a region in another language is read in NVDA's
