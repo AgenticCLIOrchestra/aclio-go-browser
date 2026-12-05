@@ -499,7 +499,8 @@ func typeText(sel, text string) action.Action {
 }
 
 // A status region updated from a debounced search is heard after the input's
-// own announcements, and a search with no results is too.
+// own announcements, and a search with no results is too. VoiceOver echoes
+// the character typed ("z"), not the field's value ("az").
 func TestE2ELiveRegionSearch(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/search")
@@ -510,10 +511,10 @@ func TestE2ELiveRegionSearch(t *testing.T) {
 	do(t, b, typeText("#r", "a"))
 	said := heard(t, b, "2 results available", 3*time.Second)
 	if len(said) < 2 || said[0] != "a" || said[len(said)-1] != "2 results available" || strings.Count(strings.Join(said, "|"), "results") != 1 {
-		t.Errorf("said %q, want the value, then one 2 results available", said)
+		t.Errorf("said %q, want the typed character, then one 2 results available", said)
 	}
 	do(t, b, typeText("#r", "z"))
-	if said := heard(t, b, "No matching users or groups.", 3*time.Second); said[len(said)-1] != "No matching users or groups." {
+	if said := heard(t, b, "No matching users or groups.", 3*time.Second); len(said) < 2 || said[0] != "z" || said[len(said)-1] != "No matching users or groups." {
 		t.Errorf("said %q", said)
 	}
 }

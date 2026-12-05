@@ -117,3 +117,49 @@ func TestE2EFocusModeEditing(t *testing.T) {
 	// A full stop after a space doesn't end a sentence to NVDA: it's a "dot".
 	focus("#alb", []string{"Session expiring", "dialog", "You will be signed out dot", "Stay", "button"})
 }
+
+// VoiceOver in an editable field echoes what each key did, as Chromium tells
+// it the text inserted or deleted and the caret's moves: the typed character,
+// the word a space or punctuation finishes, the character deleted, the text
+// the caret passed, the line arrived on; never the field's whole value, and
+// nothing in a password field. NVDA's echo is unchanged beside it.
+func TestE2EVoiceOverEditingEcho(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, editingServer(t), "/edit")
+	expect := func(label string, wantVO, wantNVDA []string, as ...action.Action) {
+		t.Helper()
+		nvda, vo, _ := browseStep(t, b, as...)
+		if len(vo)+len(wantVO) > 0 && !reflect.DeepEqual(vo, wantVO) {
+			t.Errorf("%s: VoiceOver %q, want %q", label, vo, wantVO)
+		}
+		if wantNVDA != nil && !reflect.DeepEqual(nvda, wantNVDA) {
+			t.Errorf("%s: NVDA %q, want %q", label, nvda, wantNVDA)
+		}
+	}
+	if err := b.active.Focus("#t"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	expect("typing", []string{"h", "i", "hi", "t", "h", "e", "r", "e"},
+		[]string{"h", "i", "space", "t", "h", "e", "r", "e"}, typeText("#t", "hi there"))
+	expect("punctuation", []string{"there", "period"}, []string{"dot"}, press("."))
+	expect("backspace", []string{"period"}, []string{"dot"}, press("Backspace"))
+	expect("arrow left", []string{"e"}, nil, press("ArrowLeft"))
+	expect("end", []string{"e"}, nil, press("End"))
+	expect("word left", []string{"there"}, nil, press("Control+ArrowLeft"))
+	expect("arrow right", []string{"t"}, nil, press("ArrowRight"))
+
+	if err := b.active.Focus("#pw"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	expect("password", nil, []string{"star", "star"}, typeText("#pw", "12"))
+	expect("password backspace", nil, nil, press("Backspace"))
+
+	if err := b.active.Focus("#ta"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	expect("textarea", []string{"o", "n", "e", "one", "t", "w", "o"}, nil, typeText("#ta", "one\ntwo"))
+	expect("line up", []string{"one"}, nil, press("ArrowUp"))
+}

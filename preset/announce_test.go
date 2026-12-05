@@ -94,10 +94,22 @@ func TestAnnounceSameElement(t *testing.T) {
 		t.Errorf("unchanged = %q, want nothing", got)
 	}
 
+	// An editable field's value isn't re-read: VoiceOver echoes its keys
+	// instead (the session's VoiceOver echo). A read-only one's and a
+	// slider's are spoken.
 	typed := &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 4, Value: ptr("a@b")}
 	empty := &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 4}
+	if got := Announce(typed, empty, ""); len(got) != 0 {
+		t.Errorf("typed = %q, want nothing", got)
+	}
+	typed.ReadOnly, empty.ReadOnly = true, true
 	if got, want := Announce(typed, empty, ""), []string{"a@b"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("typed = %q, want %q", got, want)
+		t.Errorf("read-only changed = %q, want %q", got, want)
+	}
+	slid := &FocusedElement{Role: ptr("slider"), Name: ptr("Volume"), NodeID: 5, Value: ptr("6")}
+	was := &FocusedElement{Role: ptr("slider"), Name: ptr("Volume"), NodeID: 5, Value: ptr("5")}
+	if got, want := Announce(slid, was, ""), []string{"6"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("slider = %q, want %q", got, want)
 	}
 }
 
