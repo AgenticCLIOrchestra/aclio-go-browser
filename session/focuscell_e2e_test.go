@@ -116,7 +116,8 @@ func TestE2EFocusLayoutRowStates(t *testing.T) {
 }
 
 // A grid's roving tabindex and selection moving, as an arrow key does, isn't
-// a change to its cells' places; a row added or a row index set is.
+// a change to its cells' places, nor is a "selected" class moving between
+// rows; a row added, shown or hidden, or a row index set is.
 func TestE2ETableChangedRovingTabindex(t *testing.T) {
 	e2e(t)
 	// Not announcing: focus speech would ask tableChanged itself.
@@ -124,8 +125,11 @@ func TestE2ETableChangedRovingTabindex(t *testing.T) {
 	if err := Navigate(b, liveServer(t).URL+"/blank"); err != nil {
 		t.Fatal(err)
 	}
-	do(t, b, js(`document.body.innerHTML = '<div role="grid" aria-label="Mail" id="mail">'
-		+ '<div role="row"><span role="gridcell" tabindex="0" id="a">A</span><span role="gridcell" tabindex="-1" id="b">B</span></div>'
+	do(t, b, js(`document.head.insertAdjacentHTML('beforeend',
+			'<style>.gone, .filtered #r2 { display: none } .selected { background: yellow }</style>');
+		document.body.innerHTML = '<div role="grid" aria-label="Mail" id="mail">'
+		+ '<div role="row" id="r1"><span role="gridcell" tabindex="0" id="a">A</span><span role="gridcell" tabindex="-1" id="b">B</span></div>'
+		+ '<div role="row" id="r2"><span role="gridcell" tabindex="-1">C</span></div>'
 		+ '</div>'`))
 	s, err := b.context.NewCDPSession(b.active)
 	if err != nil {
@@ -160,9 +164,14 @@ func TestE2ETableChangedRovingTabindex(t *testing.T) {
 		{"roving tabindex and selection", `const a = document.getElementById('a'), b = document.getElementById('b');
 			a.tabIndex = -1; b.tabIndex = 0; b.setAttribute('aria-selected', 'true'); b.className = 'current'; b.focus()`, false},
 		{"cell style", `document.getElementById('a').style.outline = '1px solid'`, false},
-		{"row class", `document.querySelector('#mail [role=row]').className = 'gone'`, true},
-		{"table style", `document.getElementById('mail').style.color = 'red'`, true},
-		{"row index", `document.querySelector('#mail [role=row]').setAttribute('aria-rowindex', '5')`, true},
+		{"selected class on a row", `document.getElementById('r1').classList.add('selected')`, false},
+		{"selected class moved", `document.getElementById('r1').classList.remove('selected'); document.getElementById('r2').classList.add('selected')`, false},
+		{"table style hiding no rows", `document.getElementById('mail').style.color = 'red'`, false},
+		{"row hidden by class", `document.getElementById('r2').classList.add('gone')`, true},
+		{"row shown again", `document.getElementById('r2').classList.remove('gone')`, true},
+		{"row hidden by the table's class", `document.getElementById('mail').className = 'filtered'`, true},
+		{"row hidden by style", `document.getElementById('mail').className = ''; document.getElementById('r1').style.display = 'none'`, true},
+		{"row index", `document.getElementById('r2').setAttribute('aria-rowindex', '5')`, true},
 		{"row added", `document.getElementById('mail').insertAdjacentHTML('beforeend', '<div role="row"><span role="gridcell">C</span></div>')`, true},
 	} {
 		if c.js != "" {
