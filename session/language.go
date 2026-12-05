@@ -19,9 +19,12 @@ import (
 // a language other than the one it last reported, "<language> (not
 // supported)" when the synthesizer has no voice for it
 // (reportNotSupportedLanguage, speech by default), else its name with
-// reportLanguage on. The synthesizer is OneCore with its English voices, so
-// English is all it supports. Languages compare by their root ("de" for
-// "de-CH"), as autoDialectSwitching is off by default.
+// reportLanguage on. The synthesizer is OneCore with its English (United
+// States) voices, so English is all it supports (synthDriverHandler's
+// languageIsSupported compares by root). Languages compare by their root
+// ("de" for "de-CH"), as autoDialectSwitching is off by default; with it
+// on, by the whole code (getLangToReport, speak's LangChangeCommand
+// handling), the default language being the synthesizer's, en_US.
 
 // langMark starts an item of speech that is a language change, not text:
 // langMark+"de" switches to German, langMark alone back to NVDA's own.
@@ -40,25 +43,58 @@ func langRoot(v string) string {
 	return v
 }
 
-// synthLanguages are the languages the synthesizer has voices for:
-// OneCore's English (United States) voices (see synthring.go).
+// normalizeLang is a lang attribute's value as NVDA's language code
+// (languageHandler.normalizeLanguage): "de_CH" for "de-ch", "" for none.
+func normalizeLang(v string) string {
+	v = strings.ReplaceAll(strings.TrimSpace(v), "-", "_")
+	root, region, ok := strings.Cut(v, "_")
+	if !ok {
+		return strings.ToLower(root)
+	}
+	return strings.ToLower(root) + "_" + strings.ToUpper(region)
+}
+
+// langKey is language code as NVDA compares it under set: its root, unless
+// autoDialectSwitching is on.
+func langKey(set preset.NVDASettings, code string) string {
+	if set.AutoDialectSwitching {
+		return code
+	}
+	return langRoot(code)
+}
+
+// synthLanguage is the synthesizer's language, NVDA's default language
+// (OneCore's English (United States) voices, see synthring.go).
+const synthLanguage = "en_US"
+
+// synthLanguages are the language roots the synthesizer has voices for.
 var synthLanguages = map[string]bool{"en": true}
 
 // languageName is the name of language code in loc's language
-// (languageHandler.getLanguageDescription, which asks Windows): "German".
+// (languageHandler.getLanguageDescription, which asks Windows): "German",
+// "German (Switzerland)".
 func languageName(loc *nvdalocale.Locale, code string) string {
 	ui, err := language.Parse(strings.ReplaceAll(nvdalocale.Code(loc), "_", "-"))
 	if err != nil {
 		ui = language.English
 	}
-	tag, err := language.Parse(code)
+	tag, err := language.Parse(strings.ReplaceAll(code, "_", "-"))
 	if err != nil {
 		return code
 	}
-	if n := display.Tags(ui).Name(tag); n != "" {
-		return n
+	base, _ := tag.Base()
+	n := display.Languages(ui).Name(base)
+	if n == "" {
+		return code
 	}
-	return code
+	// A dialect as Windows names it: "<language> (<region>)", not CLDR's
+	// "British English".
+	if region, conf := tag.Region(); strings.Contains(code, "_") && conf == language.Exact {
+		if r := display.Regions(ui).Name(region); r != "" {
+			n += " (" + r + ")"
+		}
+	}
+	return n
 }
 
 // languagesOn reports whether NVDA follows the text's language under set
@@ -74,14 +110,20 @@ func languagesOn(set preset.NVDASettings) bool {
 func languageReport(a *announcer, code string) []string {
 	st := a.nvda
 	set := nvdaSettingsOf(st)
-	if code == "" || code == st.lastLang || !languagesOn(set) {
+	if code == "" || !languagesOn(set) {
+		return nil
+	}
+	if set.AutoLanguageSwitching { // getLangToReport
+		code = langKey(set, code)
+	}
+	if code == st.lastLang {
 		return nil
 	}
 	st.lastLang = code
 	loc := localeOf(a)
 	name := languageName(loc, code)
 	switch {
-	case set.AutoLanguageSwitching && !synthLanguages[code]:
+	case set.AutoLanguageSwitching && !synthLanguages[langRoot(code)]:
 		return []string{nvdalocale.TNamed(loc, "languageNotSupported", "{lang} (not supported)", map[string]string{"lang": name})}
 	case set.ReportLanguage:
 		return []string{name}
@@ -92,7 +134,17 @@ func languageReport(a *announcer, code string) []string {
 // textLanguage is the language text in language code is processed in:
 // "" (NVDA's own) for its own language, or with languages off.
 func textLanguage(a *announcer, code string) string {
-	if code == "" || !languagesOn(nvdaSettingsOf(a.nvda)) || code == langRoot(nvdalocale.Code(localeOf(a))) {
+	set := nvdaSettingsOf(a.nvda)
+	if code == "" || !languagesOn(set) {
+		return ""
+	}
+	if set.AutoDialectSwitching {
+		if code == synthLanguage {
+			return ""
+		}
+		return code
+	}
+	if code = langRoot(code); code == langRoot(nvdalocale.Code(localeOf(a))) {
 		return ""
 	}
 	return code
@@ -127,14 +179,17 @@ func fieldLang(buf *vbuf, n int, items []string) []string {
 }
 
 // localeFor is the locale NVDA processes text in language code with: its
-// own for "", the one given for code (SetNVDATextLocales), else English's
-// (nil).
+// own for "", the one given for code (SetNVDATextLocales), or for its root
+// (a dialect's symbols fall back to its language's), else English's (nil).
 func localeFor(a *announcer, code string) *nvdalocale.Locale {
 	if code == "" {
 		return localeOf(a)
 	}
-	if a.nvda != nil {
-		return a.nvda.textLocales[code]
+	if a.nvda == nil {
+		return nil
 	}
-	return nil
+	if loc, ok := a.nvda.textLocales[code]; ok {
+		return loc
+	}
+	return a.nvda.textLocales[langRoot(code)]
 }

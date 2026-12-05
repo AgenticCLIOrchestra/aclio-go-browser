@@ -64,6 +64,43 @@ func TestE2ELanguageSwitching(t *testing.T) {
 	}
 }
 
+// Dialects (autoDialectSwitching): off, as by default, languages compare by
+// their root, so English (United Kingdom) is NVDA's own and Swiss German is
+// German, reported once; on, each dialect is a language of its own, named
+// with its region, supported when the synthesizer has its language.
+func TestE2EDialectSwitching(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html lang="en"><title>Dialects</title>
+<p>Start</p>
+<p lang="en-GB">Colour</p>
+<p lang="de-CH">Gruezi</p>
+<p lang="de-DE">Hallo</p>
+</html>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	read := func(t *testing.T, want [][]string) {
+		t.Helper()
+		browseStep(t, b, press("Control+Home"))
+		for _, w := range want {
+			if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, w) {
+				t.Errorf("NVDA %q, want %q", nvda, w)
+			}
+		}
+	}
+	read(t, [][]string{{"Colour"}, {"German (not supported)", "Gruezi"}, {"Hallo"}})
+	set := preset.NVDADefaults()
+	set.AutoDialectSwitching = true
+	SetNVDASettings(b, &set)
+	read(t, [][]string{{"Colour"}, {"German (Switzerland) (not supported)", "Gruezi"}, {"German (Germany) (not supported)", "Hallo"}})
+	set.ReportLanguage = true
+	SetNVDASettings(b, &set)
+	read(t, [][]string{{"English (United Kingdom)", "Colour"}, {"German (Switzerland) (not supported)", "Gruezi"}, {"German (Germany) (not supported)", "Hallo"}})
+}
+
 // A live region in another language is spoken as NVDA speaks any live
 // region, a message (ui.message, or nvdaHelper's speakText): in NVDA's own
 // language and symbols, with no language reported, autoLanguageSwitching

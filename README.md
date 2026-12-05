@@ -536,6 +536,10 @@ read in its language, its role and states in NVDA's ("same page link Hilfe und R
   `Preset.NVDATextLocales` (or `session.SetNVDATextLocales`), a map of NVDA's language codes to locales loaded as above;
   a language without one gets English's. Languages compare by their root ("de-DE" is "de"), as NVDA's
   `autoDialectSwitching` is off, so text in NVDA's own language is processed as any other.
+- **Dialects:** with `AutoDialectSwitching` on (NVDA's `autoDialectSwitching`, off), languages compare by their whole
+  code: "de-CH" and "de-DE" are two languages, named as Windows names them ("German (Switzerland) (not supported)"),
+  and English (United Kingdom) is not NVDA's own English (United States), but supported, so said only with
+  `ReportLanguage`. A dialect without locale symbols of its own takes its language's.
 - **"(not supported)":** as reading switches to a language other than the one NVDA last reported, NVDA says "German
   (not supported)" first when its synthesizer has no voice for it (`reportNotSupportedLanguage`, speech by default):
   the synthesizer is OneCore with its English voices, so any language but English. With `ReportLanguage` on (NVDA's

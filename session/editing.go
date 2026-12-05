@@ -236,7 +236,8 @@ func caretOf(a *announcer) fieldCaret {
 		return fieldCaret{}
 	}
 	a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
-	if !c.Protected { // a password's bullets are one per code unit already
+	// A password's bullets are one per code unit already.
+	if !c.Protected {
 		c.Start, c.End = runeOffset(c.Text, c.Start), runeOffset(c.Text, c.End)
 	}
 	return c

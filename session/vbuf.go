@@ -292,7 +292,7 @@ func pageDOMOf(s playwright.CDPSession) (pageDOM, error) {
 						dom.current[id] = c
 					}
 				case name == "lang" || name == "xml:lang":
-					dom.lang[id] = langRoot(value)
+					dom.lang[id] = normalizeLang(value) // compared by root or dialect, see langKey
 				case name == "aria-readonly":
 					dom.readonly[id] = strings.EqualFold(strings.TrimSpace(value), "true")
 				case name == "aria-sort":
