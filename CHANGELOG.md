@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.125.0] - 2026-12-05
+
+### Added
+- Skim reading in a focused field: with `AllowSkimReadingInSayAll`, a move by line, paragraph or page (Up and Down arrow, Page Up and Down, Control with Up, Down, Home or End) during say all in the field moves the caret without reading its line, and say all goes on from the caret, as NVDA's caret scripts with `resumeSayAllMode` do
+- `TestE2EFieldSkimReading`
+
+### Fixed
+- Skim reading in browse mode read where the key moved before say all went on from there: NVDA's scripts don't report it when say all resumes (`willSayAllResume`); a key that finds nothing still says so
+
 ## [0.124.0] - 2026-12-05
 
 ### Added
@@ -1350,6 +1359,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.125.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.124.0...v0.125.0
 [0.124.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.123.1...v0.124.0
 [0.123.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.123.0...v0.123.1
 [0.123.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.122.1...v0.123.0

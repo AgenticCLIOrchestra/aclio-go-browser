@@ -58,7 +58,7 @@ func startBatch(a *announcer) {
 	a.batching, a.batchFrom, a.focusSpans = true, len(a.said), nil
 	if a.nvda != nil {
 		a.nvda.sayAllMark = nil // say all before the batch was heard
-		a.nvda.fieldSayAllMark = nil
+		a.nvda.fieldSayAllMark, a.nvda.fieldSayAllCut = nil, false
 		a.nvda.sayAllChunks = nil
 	}
 }
@@ -82,6 +82,9 @@ func cutOffForKey(b *Browser, k string) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.nvda != nil {
+		a.nvda.fieldSayAllCut = false
+	}
 	if modeOf(a.nvda) == action.NVDAModeSleep || !cancelsSpeech(parseKey(k)) {
 		return
 	}
@@ -102,6 +105,7 @@ func cutOffForKey(b *Browser, k string) {
 	if st := a.nvda; st != nil && st.fieldSayAllMark != nil {
 		if m := st.fieldSayAllMark; a.batching && m.said >= a.batchFrom {
 			restoreFieldSayAll(a, m)
+			st.fieldSayAllCut = true // the key came during say all (see pressInField)
 		}
 		st.fieldSayAllMark = nil
 	}
