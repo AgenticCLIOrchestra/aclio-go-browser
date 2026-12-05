@@ -194,12 +194,27 @@ type chunkRange struct {
 }
 
 // readingChunks are say all's reading chunks from offset off of line l to
-// the end of line stop: sentences (sayAllReadingUnit's default) over each
-// paragraph (across wrapped lines, cut at stop), the first from off on.
+// the end of line stop, by the buffer's sayAllReadingUnit: sentences (the
+// default) over each paragraph (across wrapped lines, cut at stop), the
+// paragraphs themselves, or the lines; the first from off on.
 func readingChunks(buf *vbuf, l, off, stop int) []chunkRange {
+	unit := preset.NVDASayAllSentence
+	if buf.settings != nil && buf.settings.SayAllReadingUnit != "" {
+		unit = buf.settings.SayAllReadingUnit
+	}
 	var out []chunkRange
 	for l <= stop && l < len(buf.lines) {
 		p, last := paraFirst(buf, l), min(paraLast(buf, l), stop)
+		switch unit {
+		case preset.NVDASayAllLine:
+			out = append(out, chunkRange{l, off, l, -1})
+			l, off = l+1, 0
+			continue
+		case preset.NVDASayAllParagraph:
+			out = append(out, chunkRange{l, off, last, -1})
+			l, off = last+1, 0
+			continue
+		}
 		pOff := off // the offset in the paragraph's text
 		for i := p; i < l; i++ {
 			pOff += utf8.RuneCountInString(lineText(buf.lines[i])) + 1

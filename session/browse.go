@@ -1578,7 +1578,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	case k.nvda && k.base == "ArrowDown" && !k.ctrl && !k.alt:
 		n := 0
 		onDemand(st, func() { n = sayAll(a, buf) })
-		return handled(fmt.Sprintf("NVDA read %d sentences with say all, to the end of the page.", n))
+		return handled(fmt.Sprintf("NVDA read %d %s with say all, to the end of the page.", n, sayAllUnits(nvdaSettingsOf(st))))
 	case k.nvda:
 		return handled("NVDA command not simulated: nothing happened, and the key didn't reach the page.")
 	case k.base == "Tab" && !k.ctrl && !k.alt && !k.meta && !k.nvda:

@@ -3,6 +3,8 @@ package session
 import (
 	"reflect"
 	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // The page's UTF-16 offsets and the text's rune offsets: an emoji is two
@@ -23,15 +25,22 @@ func TestRuneOffsets(t *testing.T) {
 
 // A field's reading chunks from the caret: the rest of its sentence, then
 // each sentence, none past a line break; an empty line is a chunk of its own.
+// By paragraph or line, the rest of the line, then each line.
 func TestFieldChunks(t *testing.T) {
-	chunk := func(text string, from int) []string {
+	chunkBy := func(text string, from int, unit preset.NVDASayAllUnit) []string {
 		r := []rune(text)
-		starts, ends := fieldChunks(r, from)
+		starts, ends := fieldChunks(r, from, unit)
 		var out []string
 		for i := range starts {
 			out = append(out, string(r[starts[i]:ends[i]]))
 		}
 		return out
+	}
+	chunk := func(text string, from int) []string { return chunkBy(text, from, "") }
+	for _, unit := range []preset.NVDASayAllUnit{preset.NVDASayAllParagraph, preset.NVDASayAllLine} {
+		if got, want := chunkBy("One. Two.\nThree", 2, unit), []string{"e. Two.\n", "Three"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("by %s: %q, want %q", unit, got, want)
+		}
 	}
 	for _, c := range []struct {
 		text string

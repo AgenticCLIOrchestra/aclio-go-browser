@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // Say all in focus mode (NVDA+Down arrow): NVDA's say all at the caret
@@ -66,10 +68,23 @@ func restoreFieldSayAll(a *announcer, m *fieldSayAllMark) {
 	a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
 }
 
+// sayAllUnits names the reading chunks say all reads by with set, in the
+// plural ("sentences"), for its result.
+func sayAllUnits(set preset.NVDASettings) string {
+	switch set.SayAllReadingUnit {
+	case preset.NVDASayAllParagraph:
+		return "paragraphs"
+	case preset.NVDASayAllLine:
+		return "lines"
+	}
+	return "sentences"
+}
+
 // fieldChunks are the starts and ends of the reading chunks of text from
-// rune offset from on: the rest of the sentence there, then each sentence,
-// none running on past a line break.
-func fieldChunks(text []rune, from int) (starts, ends []int) {
+// rune offset from on, by unit: the rest of the sentence there, then each
+// sentence, none running on past a line break; by paragraph or line, the
+// rest of the line (a field's paragraph is its line), then each line.
+func fieldChunks(text []rune, from int, unit preset.NVDASayAllUnit) (starts, ends []int) {
 	pos := min(max(from, 0), len(text))
 	for pos < len(text) {
 		lineStart, lineEnd := pos, pos
@@ -80,8 +95,9 @@ func fieldChunks(text []rune, from int) (starts, ends []int) {
 			lineEnd++
 		}
 		end := lineEnd
+		byLine := unit == preset.NVDASayAllParagraph || unit == preset.NVDASayAllLine
 		for _, b := range sentences(string(text[lineStart:lineEnd])) {
-			if lineStart+b > pos {
+			if !byLine && lineStart+b > pos {
 				end = lineStart + b
 				break
 			}
@@ -112,7 +128,7 @@ func fieldSayAll(a *announcer) int {
 		return 0
 	}
 	text := []rune(c.Text)
-	starts, ends := fieldChunks(text, c.End)
+	starts, ends := fieldChunks(text, c.End, nvdaSettingsOf(a.nvda).SayAllReadingUnit)
 	for i := range starts {
 		if chunk := strings.TrimSpace(string(text[starts[i]:ends[i]])); chunk != "" {
 			a.nvda.sayAllChunks = append(a.nvda.sayAllChunks, len(a.said))

@@ -358,7 +358,7 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 				sayRange(a, buf, c.l0, c.o0, c.l1, c.o1, true)
 				n++
 			}
-			result = fmt.Sprintf("NVDA read %d sentences with the review cursor's say all; focus, the page and the browse mode cursor didn't move.", n)
+			result = fmt.Sprintf("NVDA read %d %s with the review cursor's say all; focus, the page and the browse mode cursor didn't move.", n, sayAllUnits(nvdaSettingsOf(st)))
 		}
 	})
 	return result, nil

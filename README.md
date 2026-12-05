@@ -688,7 +688,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   "level 2" in a nested list.
   NVDA+ArrowDown reads to the end of the page (say all, however long), by reading chunk: a sentence (NVDA's default
   `sayAllReadingUnit`), the first from the cursor on, each within its paragraph (across wrapped lines), leaving the
-  cursor at the last one's start. NVDA moves
+  cursor at the last one's start; `SayAllReadingUnit` set to `paragraph` or `line` reads a paragraph or a line (the
+  buffer's, wrapped at 100 characters) at a time instead, in browse mode, the review cursor's say all and a focused
+  field (where a paragraph is a line of the field). NVDA moves
   its cursor to each chunk as it starts saying it, so a key pressed in the same `Perform` cuts say all off before any
   of it was heard and leaves the cursor where say all started (after a `wait`, or in a later `Perform`, it was heard
   to the end). With `AllowSkimReadingInSayAll` on (NVDA's `allowSkimReadingInSayAll`, off), such a key that moves the
