@@ -201,7 +201,7 @@ Links, Images, Articles and Frames when the page has any): ArrowRight /
 ArrowLeft go to the next / previous list, saying its name, and ArrowUp /
 ArrowDown move through its items ("Welcome heading level 1"). Typing letters
 keeps only the items containing them; in Headings, a digit keeps only headings
-of that level. Backspace (Delete) shows all items again. Enter or Space jumps
+of that level. Backspace (Delete) shows all items again. Enter or Space jumps (a space in a "type" action after text is part of the filter)
 there: VoiceOver's cursor moves to the item, and focus too if it can take
 focus; Escape closes without moving. Keys go to the rotor, not the page, while
 it is open. VO+Command+ArrowRight / ArrowLeft turn the rotor to another list,

@@ -1076,7 +1076,7 @@ does nothing. Everything below is spoken by VoiceOver alone.
   selected item; ArrowUp / ArrowDown move through the items, saying each. Typing narrows the list to the items whose
   name contains what was typed, ignoring case; in Headings a digit 1–6 narrows it to that heading level. Backspace
   (Delete) shows all items again. A filter selects the first item left, said when the selection moved. Return (Enter) or
-  Space jumps to the item and closes the menus; Escape or Fn+Tab closes them without moving. Every key goes to the
+  Space jumps to the item and closes the menus (a space in a `type` action is filter text once text has been typed, so multi-word filters work; Return still jumps); Escape or Fn+Tab closes them without moving. Every key goes to the
   menus, not the page, while they are open (a `type` action's characters too). They open on the list used last.
 - **The lists** are those of VoiceOver Utility's Web Rotor tab, filled as Chromium's `AXUIElementsForSearchPredicate`
   search keys fill them, in document order: Headings, Links, Form Controls, Tables, Landmarks and Web Spots always,

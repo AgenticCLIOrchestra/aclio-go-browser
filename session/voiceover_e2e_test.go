@@ -235,3 +235,24 @@ func TestE2EVoiceOverKeysOff(t *testing.T) {
 func sameSpeech(got, want []string) bool {
 	return len(got) == len(want) && (len(got) == 0 || reflect.DeepEqual(got, want))
 }
+
+// A space in a `type` action is filter text once text has been typed, as in
+// VoiceOver's search field: it neither jumps nor leaves letters for the page.
+func TestE2EVoiceOverRotorTypedSpace(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, rotorServer(t), "/")
+	browseStep(t, b, press("VO+U"))
+	_, _, results := browseStep(t, b, typeKeys("pr ice"))
+	if len(results) == 0 || !strings.Contains(results[len(results)-1], "no item matches") {
+		t.Errorf("results %q; want the filter to keep going past the space and match nothing", results)
+	}
+	if !voMenuOpen(b) {
+		t.Error("the space closed the rotor")
+	}
+	if _, _, results := browseStep(t, b, press("Escape")); len(results) == 0 || !strings.Contains(results[len(results)-1], "closed without moving") {
+		t.Errorf("Escape: results %q", results)
+	}
+	if keys := pageKeys(t, b); len(keys) != 0 {
+		t.Errorf("the page got keys %v", keys)
+	}
+}

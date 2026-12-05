@@ -313,23 +313,52 @@ func voMenuKey(a *announcer, k key) (string, error) {
 		}
 		return fmt.Sprintf("%s shows all its items again (%s).", what, voCount(m)), nil
 	case k.isChar() && !k.vo && !k.cmd:
-		was := voSelectedItem(m)
-		r, _ := utf8.DecodeRuneInString(k.base)
-		if !m.chooser && m.lists[m.list].name == "Headings" && r >= '1' && r <= '6' {
-			m.level = int(r - '0')
-		} else {
-			m.text = append(m.text, unicode.ToLower(r))
-		}
-		voFilter(m)
-		if m.sel < 0 {
-			return what + ": no item matches what was typed (Backspace or Delete shows all items again); nothing was said.", nil
-		}
-		if voSelectedItem(m) != was {
-			sayVO(a, voSelected(m)) // the selection moved
-		}
-		return fmt.Sprintf("%s narrowed its list to %s matching what was typed.", what, voCount(m)), nil
+		return voTypeRune(a, m, what, k.base), nil
 	}
 	return what + " is open: that key does nothing there, and it reached neither the page nor NVDA (Escape closes it).", nil
+}
+
+// voTypeRune adds the typed character ch to m's filter (a digit narrows
+// Headings to that level) and says the selection if it moved.
+func voTypeRune(a *announcer, m *voMenu, what, ch string) string {
+	was := voSelectedItem(m)
+	r, _ := utf8.DecodeRuneInString(ch)
+	if !m.chooser && m.lists[m.list].name == "Headings" && r >= '1' && r <= '6' {
+		m.level = int(r - '0')
+	} else {
+		m.text = append(m.text, unicode.ToLower(r))
+	}
+	voFilter(m)
+	if m.sel < 0 {
+		return what + ": no item matches what was typed (Backspace or Delete shows all items again); nothing was said."
+	}
+	if voSelectedItem(m) != was {
+		sayVO(a, voSelected(m)) // the selection moved
+	}
+	return fmt.Sprintf("%s narrowed its list to %s matching what was typed.", what, voCount(m))
+}
+
+// voTypeSpace types a space into the open menu's filter when text has
+// already been typed, as VoiceOver's search field takes it (so "order
+// history" filters rather than jumping at the space). It reports false
+// when the space should be a key (nothing typed yet), which jumps.
+func voTypeSpace(b *Browser) (*string, bool) {
+	a := b.announcer
+	if a == nil {
+		return nil, false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.vo == nil || a.vo.menu == nil || len(a.vo.menu.text) == 0 || a.page.URL() != a.vo.menu.url {
+		return nil, false
+	}
+	m := a.vo.menu
+	what := "VoiceOver's rotor"
+	if m.chooser {
+		what = "VoiceOver's Item Chooser"
+	}
+	msg := voTypeRune(a, m, what, " ")
+	return &msg, true
 }
 
 // voFilter shows the items of m's list that contain the typed letters,
@@ -592,6 +621,10 @@ func typeThroughVoiceOver(b *Browser, text string) (string, *string, error) {
 			ch = "Enter"
 		case ' ':
 			ch = "Space"
+			if res, ok := voTypeSpace(b); ok {
+				last = res
+				continue
+			}
 		}
 		_, result, err := voiceOverKey(b, ch)
 		if err != nil {
