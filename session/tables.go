@@ -261,7 +261,7 @@ func addTableCells(s playwright.CDPSession, fe *preset.FocusedElement, ctxIDs, a
 	if !isCell(fe.Role) && !inCell(fe.Context) && (ad == nil || !isCell(ad.Role) && !inCell(ad.Context)) {
 		return
 	}
-	buf, err := buildVbuf(s, nil)
+	buf, err := buildVbuf(s, nil, nil)
 	if err != nil {
 		return
 	}

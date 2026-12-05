@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"sync"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
 	"github.com/mxschmitt/playwright-go"
@@ -109,6 +110,9 @@ type Browser struct {
 	artifactsDir string
 	closed       bool
 	selectMenus  bool // native <select> menus behave as on Linux (see selectmenu.go)
+	// contentLangs are the documents' Content-Language headers (their first
+	// language) by URL, from every response since Open (see doclang.go).
+	contentLangs *sync.Map
 }
 
 // Engine reports which browser b is.
@@ -136,13 +140,15 @@ func Open(opts Opts) (*Browser, error) {
 	if err != nil {
 		return nil, fmt.Errorf("session: starting playwright (call browserinstall.Ensure first?): %w", err)
 	}
-	b := &Browser{engine: eng, pw: pw, artifactsDir: opts.ArtifactsDir}
+	b := &Browser{engine: eng, pw: pw, artifactsDir: opts.ArtifactsDir, contentLangs: &sync.Map{}}
 	b.logs = startLogs(opts, eng)
 
 	if err := launch(b, browserType(pw, eng), opts, size); err != nil {
 		_ = Close(b)
 		return nil, fmt.Errorf("session: launching %s: %w", eng, err)
 	}
+	// Before any page loads, so every document's language is known.
+	listenContentLangs(b.contentLangs, b.context)
 	if b.logs != nil {
 		// Before any page loads, so the first document's events are kept.
 		listenLogs(b.logs, b.context)

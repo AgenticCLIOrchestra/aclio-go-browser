@@ -168,7 +168,7 @@ func richPoint(a *announcer, buf *vbuf, which string) (int, int, bool) {
 // the buffer: then the field's plain text is read instead).
 func richEditSpeech(a *announcer, kind editKind) bool {
 	st := a.nvda
-	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
 	if err != nil || a.last == nil {
 		return false
 	}
@@ -236,7 +236,7 @@ func richFocusLine(a *announcer, fe *preset.FocusedElement) {
 // editor's speech state (started anew for another editor).
 func richObjectLine(a *announcer, fe *preset.FocusedElement) {
 	st := a.nvda
-	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
 	if err != nil {
 		return
 	}
@@ -293,7 +293,7 @@ func richLine(a *announcer, buf *vbuf, l int) {
 // moves to the last chunk's start. It returns how many chunks it read.
 func richSayAll(a *announcer) int {
 	st := a.nvda
-	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
 	if err != nil || a.last == nil {
 		return 0
 	}
@@ -376,7 +376,7 @@ func richTextOf(a *announcer) richText {
 	if a.last == nil {
 		return richText{}
 	}
-	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
 	if err != nil {
 		return richText{}
 	}
@@ -445,7 +445,7 @@ func lineAtFlat(starts []int, pos int) (int, int) {
 // of its buffer's flat text (flatText), for moving by sentence from it;
 // false when it can't be placed.
 func richSentenceCaret(a *announcer) (int, bool) {
-	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
 	if err != nil {
 		return 0, false
 	}
@@ -465,7 +465,7 @@ func richSentenceCaret(a *announcer) (int, bool) {
 // say all goes on from it instead.
 func richMoveBySentence(a *announcer, pos int, forward, skim bool) {
 	st := a.nvda
-	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
 	if err != nil {
 		return
 	}
@@ -520,7 +520,7 @@ func richMoveBySentence(a *announcer, pos int, forward, skim bool) {
 // start of the line it finds. It reports false when the caret can't be
 // placed (NVDA then lets the key through).
 func moveRichParagraph(a *announcer, style preset.NVDAParagraphStyle, forward, skim bool) bool {
-	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
 	if err != nil {
 		return false
 	}

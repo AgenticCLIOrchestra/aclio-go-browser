@@ -35,6 +35,9 @@ type announcer struct {
 	// nvda is the simulated NVDA's state (mode, reading cursor), shared with
 	// the Browser; guarded by mu while a exists.
 	nvda *nvdaState
+	// contentLangs are the Browser's record of the documents'
+	// Content-Language headers (see doclang.go); nil for none.
+	contentLangs *sync.Map
 	// busyRegions are, per document (a batch's Doc), the live regions
 	// changed while busy, which VoiceOver speaks when they stop being busy.
 	busyRegions map[string][]int
@@ -475,6 +478,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 	}); err != nil {
 		return fmt.Errorf("session: installing the announcer: %w", err)
 	}
+	a.contentLangs = b.contentLangs
 	if err := attachAnnouncer(a, b.active); err != nil {
 		return err
 	}

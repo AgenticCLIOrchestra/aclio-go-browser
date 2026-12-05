@@ -212,7 +212,7 @@ func mouseChunk(a *announcer, x, y float64) (mouseAt, error) {
 	if err := cdpSend(a.cdp, "DOM.describeNode", map[string]any{"objectId": res.Result.ObjectID}, &desc); err != nil {
 		return mouseAt{}, err
 	}
-	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
 	if err != nil {
 		return mouseAt{}, err
 	}
