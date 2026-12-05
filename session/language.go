@@ -106,7 +106,9 @@ func languagesOn(set preset.NVDASettings) bool {
 // languageReport is what NVDA's speech filter says (in loc) as reading
 // switches to language code (not NVDA's own), with text after it: nothing
 // for the language it reported last; "<language> (not supported)" for one
-// the synthesizer has no voice for; its name with reportLanguage.
+// the synthesizer has no voice for (reportNotSupportedLanguage's speech;
+// its name and a beep with beep; with off, as for a supported one); its
+// name with reportLanguage.
 func languageReport(a *announcer, code string) []string {
 	st := a.nvda
 	set := nvdaSettingsOf(st)
@@ -122,8 +124,13 @@ func languageReport(a *announcer, code string) []string {
 	st.lastLang = code
 	loc := localeOf(a)
 	name := languageName(loc, code)
+	// shouldReportNotSupported: autoLanguageSwitching, and
+	// reportNotSupportedLanguage not off.
+	notSupported := set.AutoLanguageSwitching && set.ReportNotSupportedLanguage != preset.NVDANotSupportedOff && !synthLanguages[langRoot(code)]
 	switch {
-	case set.AutoLanguageSwitching && !synthLanguages[langRoot(code)]:
+	case notSupported && set.ReportNotSupportedLanguage == preset.NVDANotSupportedBeep:
+		return []string{name, "(sound: language not supported beep)"} // BeepCommand(500, 50)
+	case notSupported:
 		return []string{nvdalocale.TNamed(loc, "languageNotSupported", "{lang} (not supported)", map[string]string{"lang": name})}
 	case set.ReportLanguage:
 		return []string{name}

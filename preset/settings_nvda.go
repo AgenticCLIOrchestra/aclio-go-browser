@@ -101,6 +101,12 @@ type NVDASettings struct {
 	// (autoLanguageSwitching with reportNotSupportedLanguage's speech, on
 	// by default).
 	AutoLanguageSwitching bool
+	// ReportNotSupportedLanguage: how AutoLanguageSwitching reports a
+	// language the synthesizer has no voice for
+	// (speech.reportNotSupportedLanguage): "" or speech, "German (not
+	// supported)"; beep, its name then a beep; off, nothing (its name only
+	// with ReportLanguage).
+	ReportNotSupportedLanguage NVDANotSupportedReport
 	// ReportLanguage: the language's name as reading switches to it
 	// ("French"; reportLanguage, off by default).
 	ReportLanguage bool
@@ -205,6 +211,16 @@ const (
 	NVDAMouseLine      NVDAMouseTextUnit = "line"
 	NVDAMouseWord      NVDAMouseTextUnit = "word"
 	NVDAMouseCharacter NVDAMouseTextUnit = "character"
+)
+
+// NVDANotSupportedReport is how NVDA reports a language its synthesizer
+// doesn't support (its reportNotSupportedLanguage).
+type NVDANotSupportedReport string
+
+const (
+	NVDANotSupportedSpeech NVDANotSupportedReport = "speech" // "German (not supported)" (the default)
+	NVDANotSupportedBeep   NVDANotSupportedReport = "beep"   // "German", then a beep
+	NVDANotSupportedOff    NVDANotSupportedReport = "off"    // nothing
 )
 
 // NVDASayAllUnit is the reading chunk NVDA's say all reads at a time (its
@@ -365,6 +381,11 @@ func validateNVDASettings(s NVDASettings) error {
 	case "", NVDAIndentationOff, NVDAIndentationSpeech, NVDAIndentationTones, NVDAIndentationBoth: // "" is off
 	default:
 		errs = append(errs, fmt.Errorf("NVDASettings.ReportLineIndentation: unknown value %q", s.ReportLineIndentation))
+	}
+	switch s.ReportNotSupportedLanguage {
+	case "", NVDANotSupportedSpeech, NVDANotSupportedBeep, NVDANotSupportedOff: // "" is speech
+	default:
+		errs = append(errs, fmt.Errorf("NVDASettings.ReportNotSupportedLanguage: unknown value %q", s.ReportNotSupportedLanguage))
 	}
 	switch s.SayAllReadingUnit {
 	case "", NVDASayAllSentence, NVDASayAllParagraph, NVDASayAllLine: // "" is the sentence

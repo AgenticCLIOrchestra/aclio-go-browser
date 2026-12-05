@@ -563,7 +563,9 @@ read in its language, its role and states in NVDA's ("same page link Hilfe und R
   `ReportLanguage`. A dialect without locale symbols of its own takes its language's.
 - **"(not supported)":** as reading switches to a language other than the one NVDA last reported, NVDA says "German
   (not supported)" first when its synthesizer has no voice for it (`reportNotSupportedLanguage`, speech by default):
-  the synthesizer is OneCore with its English voices, so any language but English. With `ReportLanguage` on (NVDA's
+  the synthesizer is OneCore with its English voices, so any language but English. `ReportNotSupportedLanguage` set
+  to `beep` says its name then a beep ("German", "(sound: language not supported beep)"), and `off` nothing for it
+  (its name only with `ReportLanguage`). With `ReportLanguage` on (NVDA's
   `reportLanguage`, off), a supported language's name is said instead ("English"). Names are in NVDA's language.
   With `ReportLanguage` on and `AutoLanguageSwitching` off, NVDA still follows the language, its symbols too, but
   names it by its whole code ("German (Germany)", then "German" for `de`) and never says "(not supported)".
