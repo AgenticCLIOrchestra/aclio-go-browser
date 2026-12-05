@@ -28,9 +28,30 @@ func TestParseKey(t *testing.T) {
 		"VO+Shift+U":           {base: "u", vo: true, shift: true},
 		"VO+Command+ArrowDown": {base: "ArrowDown", vo: true, cmd: true},
 		"Fn+Tab":               {base: "Tab", fn: true},
+		"VO+Command+H":         {base: "h", vo: true, cmd: true},
+		"VO+Command+Shift+H":   {base: "h", vo: true, cmd: true, shift: true},
+		"VO+Q":                 {base: "q", vo: true},
+		"VO+Shift+Q":           {base: "q", vo: true, shift: true},
 	} {
 		if got := parseKey(in); got != want {
 			t.Errorf("parseKey(%q) = %+v, want %+v", in, got, want)
+		}
+	}
+}
+
+func TestArrowChord(t *testing.T) {
+	for in, want := range map[string]string{
+		"ArrowLeft+ArrowRight": "Left+Right",
+		"ArrowRight+ArrowLeft": "Left+Right",
+		"ArrowUp+ArrowDown":    "Down+Up",
+		"ArrowRight+ArrowDown": "Down+Right",
+		"ArrowLeft+ArrowUp":    "Left+Up",
+		"ArrowLeft":            "",
+		"Shift+ArrowLeft":      "",
+		"ArrowLeft+ArrowLeft":  "",
+	} {
+		if got := arrowChord(in); got != want {
+			t.Errorf("arrowChord(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

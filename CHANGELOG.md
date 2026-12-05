@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.140.0] - 2026-12-05
+
+### Added
+- VoiceOver's find commands: VO+Command with X, T, J, G, H, M, L, V, P, E, Q, W, D, S, B, I, U, C, K or O finds the next list, table, control, graphic, heading, heading of the same level, link, visited link, plain text, misspelled word, blockquote, blockquote of the same level, different item, item of the same type, bold, italic or underlined text, style, colour or font change (with Shift, the previous one); VO+F opens VoiceOver's Find field, VO+G / VO+Shift+G find again
+- VoiceOver's Quick Nav, off by default, its toggles said: arrow-key Quick Nav (VO+Shift+Q, or Left and Right arrows together) moves the VoiceOver cursor with Left / Right, turns the rotor with Left+Up / Right+Up (the rotor VO+U and VO+Command+arrows use) and moves by it with Up / Down, as VO+Command+ArrowDown / ArrowUp do, presses with Up+Down and starts / stops interacting with Right+Down / Left+Down; single-key Quick Nav (VO+Q) takes character keys outside text fields ("b" / "B" button, "1"–"6" / "!"–"^" heading level, H heading, L link, T table and the find letters). NVDA's browse mode keeps every letter and arrow: a key both readers would take is NVDA's
+- The agent's prompt explains VoiceOver's find commands and Quick Nav to a preset that may press keys
+- `TestE2EVoiceOverFindCommands`, `TestE2EVoiceOverSingleKeyQuickNav`, `TestE2EVoiceOverArrowQuickNav`, `TestArrowChord`
+
+### Changed
+- VoiceOver's cursor also moves by the find commands, Quick Nav's Left / Right and its letters, through the page's fields and plain text, without moving focus; the item it lands on is said as `preset.Announce` words it, and finding nothing is VoiceOver's "(no more)", an approximation of its sound
+- VoiceOver's cursor starts over on another page; its rotor, Quick Nav toggles and searched text stay
+
 ## [0.139.0] - 2026-12-05
 
 ### Added
@@ -1531,6 +1543,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.140.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.139.0...v0.140.0
 [0.139.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.138.0...v0.139.0
 [0.138.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.137.0...v0.138.0
 [0.137.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.136.0...v0.137.0

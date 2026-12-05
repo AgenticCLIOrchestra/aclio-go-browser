@@ -181,6 +181,9 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			}
 			text = rest
 		}
+		if voTakesTyping(b) {
+			return typeThroughVoiceOverKeys(b, text) // VoiceOver's Find field, or single-key Quick Nav
+		}
 		if !nvdaTakesKeys(b) {
 			return nil, typeInField(b, text)
 		}
@@ -195,8 +198,9 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		}
 		return nil, el.Fill(d.Value)
 	case action.Press:
-		// VoiceOver's keys, and every key while its menus are open, are
-		// VoiceOver's alone (see voiceover.go).
+		// VoiceOver's keys first (VO+…, every key while its menus or Find
+		// field are open, and its Quick Nav while on): what it takes reaches
+		// neither NVDA nor the page (see voiceover.go).
 		if handled, result, err := voiceOverKey(b, d.Key); handled {
 			return result, err
 		}

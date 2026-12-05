@@ -256,3 +256,189 @@ func TestE2EVoiceOverRotorTypedSpace(t *testing.T) {
 		t.Errorf("the page got keys %v", keys)
 	}
 }
+
+// voicePage fills /blank with a page for VoiceOver's keys, its key presses
+// logged in window.keys.
+const voicePage = `document.body.innerHTML = '<h1>Top</h1>'
+	+ '<p>Intro <b>strong</b> words</p>'
+	+ '<button>Save</button>'
+	+ '<h2>Mid</h2>'
+	+ '<ul><li>One</li><li>Two</li></ul>'
+	+ '<a href="/x">Go there</a>'
+	+ '<button>Cancel</button>'
+	+ '<label for="f">Note</label><input id="f">'
+	+ '<h2>End</h2>';
+	window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);`
+
+// takePageKeys takes the keys the page got since it last looked.
+func takePageKeys(t *testing.T, b *Browser) []string {
+	t.Helper()
+	v, err := b.active.Evaluate(`() => window.keys.splice(0)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, k := range v.([]any) {
+		out = append(out, k.(string))
+	}
+	return out
+}
+
+type voKeyStep struct {
+	key  string
+	want []string // what VoiceOver says
+}
+
+// voSteps presses each key and checks what VoiceOver alone said.
+func voSteps(t *testing.T, b *Browser, steps []voKeyStep) {
+	t.Helper()
+	for _, c := range steps {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if !(reflect.DeepEqual(vo, c.want) || len(vo) == 0 && len(c.want) == 0) || len(nvda) != 0 {
+			t.Errorf("%s: VoiceOver %q, NVDA %q (%q), want VoiceOver %q", c.key, vo, nvda, results, c.want)
+		}
+	}
+}
+
+// VO+Command+letter finds the next item of a kind (with Shift, the
+// previous one) from the VoiceOver cursor, said as VoiceOver words an item;
+// nothing found is "(no more)". VO-F finds typed text, VO-G again. VO keys
+// reach neither NVDA nor the page, and in browse mode VoiceOver is off.
+func TestE2EVoiceOverFindCommands(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(voicePage))
+	TakeAnnouncements(b)
+	voSteps(t, b, []voKeyStep{
+		{"VO+Command+H", []string{"Top", "heading level 1"}},
+		{"VO+Command+H", []string{"Mid", "heading level 2"}},
+		{"VO+Command+Shift+H", []string{"Top", "heading level 1"}},
+		{"VO+Command+Shift+H", []string{"(no more)"}},
+		{"VO+Command+B", []string{"strong"}},
+		{"VO+Command+P", []string{"words"}},
+		{"VO+Command+J", []string{"Save", "button"}},
+		{"VO+Command+M", []string{"(no more)"}}, // not on a heading
+		{"VO+Command+H", []string{"Mid", "heading level 2"}},
+		{"VO+Command+M", []string{"End", "heading level 2"}},
+		{"VO+Command+Shift+X", []string{"list"}},
+		{"VO+Command+L", []string{"Go there", "link"}},
+		{"VO+Command+S", []string{"(no more)"}}, // the only link
+		{"VO+Command+D", []string{"Cancel", "button"}},
+		{"VO+Command+Shift+S", []string{"Save", "button"}},
+	})
+	if _, vo, _ := browseStep(t, b, press("VO+F")); !reflect.DeepEqual(vo, []string{"Find"}) {
+		t.Errorf("VO+F: VoiceOver %q", vo)
+	}
+	if _, vo, _ := browseStep(t, b, typeKeys("two"), press("Enter")); !reflect.DeepEqual(vo, []string{"Two"}) {
+		t.Errorf("finding two: VoiceOver %q", vo)
+	}
+	voSteps(t, b, []voKeyStep{
+		{"VO+G", []string{"(no more)"}},
+		{"VO+Shift+G", []string{"(no more)"}}, // the one found is the cursor's
+	})
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("the page got %q, want nothing", got)
+	}
+
+	// In browse mode VoiceOver is off: its keys do nothing, NVDA's letters
+	// are as they were.
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	nvda, vo, results := browseStep(t, b, press("VO+Command+H"))
+	if len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "VoiceOver is off") {
+		t.Errorf("VO+Command+H in browse mode: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if nvda, _, _ := browseStep(t, b, press("h")); !reflect.DeepEqual(nvda, []string{"Mid", "heading", "level 2"}) {
+		t.Errorf("h in browse mode: NVDA %q", nvda)
+	}
+}
+
+// VO+Q turns single-key Quick Nav on: letters outside text fields jump
+// ("b" the next button, "1" a level 1 heading; with Shift, back) and don't
+// reach the page; in a text field they type. It changes nothing for NVDA's
+// browse mode letters.
+func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(voicePage))
+	TakeAnnouncements(b)
+	voSteps(t, b, []voKeyStep{
+		{"VO+Q", []string{"Single-Key Quick Nav on"}},
+		{"b", []string{"Save", "button"}},
+		{"b", []string{"Cancel", "button"}},
+		{"b", []string{"(no more)"}},
+		{"Shift+B", []string{"Save", "button"}},
+		{"!", []string{"Top", "heading level 1"}},
+		{"2", []string{"Mid", "heading level 2"}},
+		{"l", []string{"Go there", "link"}},
+		{"z", nil}, // no command, kept from the page
+	})
+	if _, vo, _ := browseStep(t, b, typeKeys("h")); !reflect.DeepEqual(vo, []string{"End", "heading level 2"}) {
+		t.Errorf("typed h: VoiceOver %q", vo)
+	}
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("the page got %q, want nothing", got)
+	}
+	// In a text field letters type; the VoiceOver cursor follows focus.
+	do(t, b, click("#f"))
+	TakeAnnouncements(b)
+	browseStep(t, b, press("b"))
+	if got := takePageKeys(t, b); !reflect.DeepEqual(got, []string{"b"}) {
+		t.Errorf("b in a text field: the page got %q", got)
+	}
+	do(t, b, js(`document.activeElement.blur()`))
+	TakeAnnouncements(b)
+
+	// Browse mode: NVDA's letters, whatever VoiceOver's Quick Nav is.
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	if nvda, vo, _ := browseStep(t, b, press("b")); !reflect.DeepEqual(nvda, []string{"Save", "button"}) || len(vo) != 0 {
+		t.Errorf("b in browse mode: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	voSteps(t, b, []voKeyStep{{"VO+Q", []string{"Single-Key Quick Nav off"}}})
+	browseStep(t, b, press("b"))
+	if got := takePageKeys(t, b); !reflect.DeepEqual(got, []string{"b"}) {
+		t.Errorf("b with Quick Nav off: the page got %q", got)
+	}
+}
+
+// VO+Shift+Q (or Left and Right arrows together) turns arrow-key Quick Nav
+// on: Left / Right move the VoiceOver cursor, Up / Down move by the rotor
+// (on Headings until it is turned) as VO+Command+ArrowDown / ArrowUp do,
+// Left+Up / Right+Up turn it, Right+Down / Left+Down start and stop
+// interacting, Up+Down presses; the arrows don't reach the page.
+func TestE2EVoiceOverArrowQuickNav(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(voicePage))
+	TakeAnnouncements(b)
+	voSteps(t, b, []voKeyStep{
+		{"VO+Shift+Q", []string{"Quick Nav on"}},
+		{"ArrowRight", []string{"Top", "heading level 1"}},
+		{"ArrowRight", []string{"Intro"}},
+		{"ArrowRight", []string{"strong"}},
+		{"ArrowLeft", []string{"Intro"}},
+		{"ArrowDown", []string{"Mid heading level 2"}}, // the rotor's Headings, worded as its items are
+		{"ArrowRight", []string{"list"}},
+		{"ArrowRight+ArrowDown", []string{"One"}},
+		{"ArrowRight", []string{"Two"}},
+		{"ArrowRight", []string{"(no more)"}}, // the end of the list
+		{"ArrowLeft+ArrowDown", []string{"list"}},
+		{"ArrowRight+ArrowUp", []string{"Links"}},
+		{"ArrowLeft+ArrowUp", []string{"Headings"}},
+		{"ArrowLeft+ArrowUp", []string{"Web Spots"}}, // round to the last of the rotor's lists
+	})
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("the page got %q, want nothing", got)
+	}
+	// Up+Down presses the control at the cursor (the one after the list):
+	// focus moves to it.
+	browseStep(t, b, press("VO+Command+J"))
+	if _, vo, _ := browseStep(t, b, press("ArrowUp+ArrowDown")); !reflect.DeepEqual(vo, []string{"Cancel", "button"}) {
+		t.Errorf("Up+Down: VoiceOver %q, want the button focused", vo)
+	}
+	voSteps(t, b, []voKeyStep{{"ArrowLeft+ArrowRight", []string{"Quick Nav off"}}})
+	browseStep(t, b, press("ArrowRight"))
+	if got := takePageKeys(t, b); !reflect.DeepEqual(got, []string{"ArrowRight"}) {
+		t.Errorf("ArrowRight with Quick Nav off: the page got %q", got)
+	}
+}

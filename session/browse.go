@@ -1862,12 +1862,12 @@ type key struct {
 	vo, cmd, fn bool
 }
 
-func (k key) plain() bool { return !k.shift && !k.ctrl && !k.alt && !k.meta && !k.nvda }
+func (k key) plain() bool { return !k.shift && !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo }
 
 // isChar reports whether k types a character (a letter, digit or symbol,
 // with Shift at most).
 func (k key) isChar() bool {
-	return !k.ctrl && !k.alt && !k.meta && !k.nvda && utf8.RuneCountInString(k.base) == 1 && k.base != " "
+	return !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo && utf8.RuneCountInString(k.base) == 1 && k.base != " "
 }
 
 func parseKey(s string) key {
@@ -1907,7 +1907,8 @@ func parseKey(s string) key {
 	}
 	// A capital letter on its own ("H") is typed with Shift. After another
 	// modifier it is just the key's name, as NVDA and Playwright write them
-	// ("NVDA+S", "Control+C"): Shift is only there when it is written.
+	// ("NVDA+S", "Control+C", "VO+Command+H"): Shift is only there when it
+	// is written.
 	if r, _ := utf8.DecodeRuneInString(k.base); utf8.RuneCountInString(k.base) == 1 && unicode.IsUpper(r) {
 		if !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo {
 			k.shift = true
