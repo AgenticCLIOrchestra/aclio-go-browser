@@ -295,9 +295,12 @@ func dropPlaces(c *placesCache, k gridKey) {
 	delete(c.m, k)
 }
 
-// tableChangedJS watches the table it is called on for any mutation inside
-// it (the first call starts the watch and counts as a change), and says
-// whether there was one since the last call. The observer's callback gets
+// tableChangedJS watches the table it is called on for a mutation inside it
+// that can move its cells or change its header cells' names (the first call
+// starts the watch and counts as a change), and says whether there was one
+// since the last call. Only the attributes that can do that are watched, so
+// a grid's roving tabindex or selection moving doesn't make it read again
+// on every key. The observer's callback gets
 // the records once the mutation's microtask runs, after which takeRecords
 // is empty, so the callback marks the table dirty; takeRecords still
 // catches a mutation whose records weren't delivered yet.
@@ -305,7 +308,9 @@ const tableChangedJS = `function() {
   if (!this.__aclioGridWatch) {
     const t = this;
     const o = new MutationObserver(() => { t.__aclioGridDirty = true; });
-    o.observe(this, { childList: true, characterData: true, attributes: true, subtree: true });
+    o.observe(this, { childList: true, characterData: true, subtree: true, attributeFilter: [
+      'role', 'aria-rowindex', 'aria-colindex', 'aria-rowspan', 'aria-colspan', 'rowspan', 'colspan',
+      'headers', 'scope', 'aria-label', 'aria-labelledby', 'hidden', 'aria-hidden', 'aria-owns'] });
     this.__aclioGridWatch = o;
     this.__aclioGridDirty = false;
     return true;

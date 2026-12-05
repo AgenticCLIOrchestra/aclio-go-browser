@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/engine"
 )
 
 // In focus mode, NVDA says a focused grid cell's row and column headers and
@@ -83,6 +85,62 @@ func TestE2EFocusGridCells(t *testing.T) {
 	do(t, b, press("Enter"))
 	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); len(vo) != 0 || len(nvda) != 0 {
 		t.Errorf("Play to Pause: VoiceOver %q, NVDA %q, want nothing", vo, nvda)
+	}
+}
+
+// A grid's roving tabindex and selection moving, as an arrow key does, isn't
+// a change to its cells' places; a row added or a row index set is.
+func TestE2ETableChangedRovingTabindex(t *testing.T) {
+	e2e(t)
+	// Not announcing: focus speech would ask tableChanged itself.
+	b, _ := open(t, engine.Chromium)
+	if err := Navigate(b, liveServer(t).URL+"/blank"); err != nil {
+		t.Fatal(err)
+	}
+	do(t, b, js(`document.body.innerHTML = '<div role="grid" aria-label="Mail" id="mail">'
+		+ '<div role="row"><span role="gridcell" tabindex="0" id="a">A</span><span role="gridcell" tabindex="-1" id="b">B</span></div>'
+		+ '</div>'`))
+	s, err := b.context.NewCDPSession(b.active)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Detach()
+	var obj struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	if err := cdpSend(s, "Runtime.evaluate", map[string]any{"expression": `document.getElementById('mail')`}, &obj); err != nil {
+		t.Fatal(err)
+	}
+	var desc struct {
+		Node struct {
+			BackendNodeID int `json:"backendNodeId"`
+		} `json:"node"`
+	}
+	if err := cdpSend(s, "DOM.describeNode", map[string]any{"objectId": obj.Result.ObjectID}, &desc); err != nil {
+		t.Fatal(err)
+	}
+	table := desc.Node.BackendNodeID
+	if !tableChanged(s, table) {
+		t.Error("first call: false, want true (the watch starts)")
+	}
+	for _, c := range []struct {
+		name, js string
+		want     bool
+	}{
+		{"nothing", ``, false},
+		{"roving tabindex and selection", `const a = document.getElementById('a'), b = document.getElementById('b');
+			a.tabIndex = -1; b.tabIndex = 0; b.setAttribute('aria-selected', 'true'); b.className = 'current'; b.focus()`, false},
+		{"row index", `document.querySelector('#mail [role=row]').setAttribute('aria-rowindex', '5')`, true},
+		{"row added", `document.getElementById('mail').insertAdjacentHTML('beforeend', '<div role="row"><span role="gridcell">C</span></div>')`, true},
+	} {
+		if c.js != "" {
+			do(t, b, js(c.js))
+		}
+		if got := tableChanged(s, table); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
 	}
 }
 
