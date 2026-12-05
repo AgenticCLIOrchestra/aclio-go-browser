@@ -1,9 +1,11 @@
 package session
 
 import (
+	"encoding/json"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
@@ -236,6 +238,103 @@ func tableCellPlaces(b *vbuf, t int, cells []tableCellOf, rows, columns int, hea
 // them by in focus mode). nil when it can't be read, or the cell isn't in
 // the grid.
 func focusedCell(s playwright.CDPSession, table, cell int) *preset.BrowseTableCell {
+	key := gridKey{s, table}
+	grid, changed := gridCache.get(key), tableChanged(s, table)
+	if grid == nil || changed {
+		if grid = tableGridPlaces(s, table); grid == nil {
+			gridCache.drop(key)
+			return nil
+		}
+		gridCache.put(key, grid)
+	}
+	if c := grid[cell]; c != nil {
+		cp := *c
+		return &cp
+	}
+	return nil
+}
+
+// gridKey names a table (its backendDOMNodeId) in a CDP session.
+type gridKey struct {
+	s     playwright.CDPSession
+	table int
+}
+
+// gridCache keeps each table's cell places (by cell backendDOMNodeId) until
+// the page changes something inside the table (tableChanged), so arrowing
+// through a large grid doesn't read the table again for every cell.
+var gridCache = &placesCache{m: map[gridKey]map[int]*preset.BrowseTableCell{}}
+
+type placesCache struct {
+	mu sync.Mutex
+	m  map[gridKey]map[int]*preset.BrowseTableCell
+}
+
+func (c *placesCache) get(k gridKey) map[int]*preset.BrowseTableCell {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.m[k]
+}
+
+func (c *placesCache) put(k gridKey, v map[int]*preset.BrowseTableCell) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.m) >= 32 {
+		clear(c.m)
+	}
+	c.m[k] = v
+}
+
+func (c *placesCache) drop(k gridKey) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.m, k)
+}
+
+// tableChangedJS watches the table it is called on for any mutation inside
+// it (the first call starts the watch and counts as a change), and says
+// whether there was one since the last call.
+const tableChangedJS = `function() {
+  if (!this.__aclioGridWatch) {
+    const o = new MutationObserver(() => {});
+    o.observe(this, { childList: true, characterData: true, attributes: true, subtree: true });
+    this.__aclioGridWatch = o;
+    return true;
+  }
+  return this.__aclioGridWatch.takeRecords().length > 0;
+}`
+
+// tableChanged is whether table (a backendDOMNodeId) changed inside since
+// it was last asked about; true when that can't be told.
+func tableChanged(s playwright.CDPSession, table int) bool {
+	var node struct {
+		Object struct {
+			ObjectID string `json:"objectId"`
+		} `json:"object"`
+	}
+	if cdpSend(s, "DOM.resolveNode", map[string]any{"backendNodeId": table}, &node) != nil || node.Object.ObjectID == "" {
+		return true
+	}
+	defer cdpSend(s, "Runtime.releaseObject", map[string]any{"objectId": node.Object.ObjectID}, &struct{}{})
+	var res struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+		ExceptionDetails json.RawMessage `json:"exceptionDetails"`
+	}
+	if cdpSend(s, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            node.Object.ObjectID,
+		"functionDeclaration": tableChangedJS,
+		"returnByValue":       true,
+	}, &res) != nil || res.ExceptionDetails != nil {
+		return true
+	}
+	return res.Result.Value
+}
+
+// tableGridPlaces reads table (a backendDOMNodeId) and gives its cells'
+// places by cell backendDOMNodeId; nil when it can't be read.
+func tableGridPlaces(s playwright.CDPSession, table int) map[int]*preset.BrowseTableCell {
 	var tree struct {
 		Nodes []cdpAXNode `json:"nodes"`
 	}
@@ -290,10 +389,6 @@ func focusedCell(s playwright.CDPSession, table, cell int) *preset.BrowseTableCe
 	if !ok {
 		return nil
 	}
-	c, ok := b.byBackend[cell]
-	if !ok {
-		return nil
-	}
 	name := func(i int) string {
 		if n := b.nodes[i].ax.Name; n != nil {
 			return n.Value
@@ -301,7 +396,11 @@ func focusedCell(s playwright.CDPSession, table, cell int) *preset.BrowseTableCe
 		return ""
 	}
 	cells, rows, columns := tableGrid(b, t)
-	return tableCellPlaces(b, t, cells, rows, columns, name)[c]
+	out := map[int]*preset.BrowseTableCell{}
+	for node, place := range tableCellPlaces(b, t, cells, rows, columns, name) {
+		out[b.nodes[node].ax.BackendNodeID] = place
+	}
+	return out
 }
 
 // domNode is a DOM node as DOM.describeNode gives it.

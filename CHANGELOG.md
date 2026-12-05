@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - NVDA no longer speaks a focused element's (or active descendant's) name change when the name comes from its contents: Chromium fires no name change for it, so a button going from "Play" to "Pause" is silent; an `aria-label` change is still spoken
 - README: the note that NVDA doesn't say table coordinates or list item counts is gone (its focus speech has no list item counts)
+- A focused cell's grid is kept per table until something inside the table changes, so moving through a large table doesn't read the whole table on every focus
+- NVDA says an unnamed (layout) ancestor's states in full when they change, without the negative ones, as its empty speech cache does
 
 ## [0.135.0] - 2026-12-05
 

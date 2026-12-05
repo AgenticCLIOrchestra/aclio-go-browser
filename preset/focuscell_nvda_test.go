@@ -240,8 +240,21 @@ func TestAnnounceNVDAAncestorState(t *testing.T) {
 		return &FocusedElement{Role: ptr("button"), Name: ptr("Star"), NodeID: 4, AXState: AXState{Pressed: ptr(pressed)}, Context: []ContextItem{
 			{Role: "grid", Name: "Mail"}, {Role: "row", State: AXState{Selected: ptr(selected)}}, {Role: "gridcell", State: AXState{Selected: ptr(selected)}}}}
 	}
-	if got, want := NVDAUtteranceList(nil, nil, row(false, "true"), row(true, "false")), [][]string{{"not selected"}, {"not selected"}, {"pressed"}}; !reflect.DeepEqual(got, want) {
+	// An unnamed row or cell is layout to NVDA, never spoken as context, so
+	// its state cache is empty: all its current states are said, no lost ones.
+	if got, want := NVDAUtteranceList(nil, nil, row(false, "true"), row(true, "false")), [][]string{{"pressed"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("unselected: %q, want %q", got, want)
+	}
+	if got, want := NVDAUtteranceList(nil, nil, row(true, "false"), row(false, "false")), [][]string{{"selected"}, {"selected"}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("selected: %q, want %q", got, want)
+	}
+	named := func(selected bool) *FocusedElement {
+		fe := row(selected, "false")
+		fe.Context[1].Name = "Row one"
+		return fe
+	}
+	if got, want := NVDAUtteranceList(nil, nil, named(false), named(true)), [][]string{{"not selected"}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("named row unselected: %q, want %q", got, want)
 	}
 	// Moving focus speaks the ancestors entered, not their states' changes.
 	moved := row(true, "true")

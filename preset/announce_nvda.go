@@ -262,7 +262,7 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 
 	// A focus ancestor's state changing is spoken (event_stateChange on a
 	// focus ancestor), outermost first.
-	for _, items := range ancestorStatesNVDA(loc, cur.Context, prev.Context) {
+	for _, items := range ancestorStatesNVDA(loc, s, cur.Context, prev.Context) {
 		add(items)
 	}
 	now, before := elementOf(cur), elementOf(prev)
@@ -283,7 +283,7 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 		}
 		add(announceElementNVDA(loc, s, descendantOf(ad), was, &cell))
 	default:
-		for _, items := range ancestorStatesNVDA(loc, ad.Context, pad.Context) {
+		for _, items := range ancestorStatesNVDA(loc, s, ad.Context, pad.Context) {
 			add(items)
 		}
 		a, b := descendantOf(ad), descendantOf(pad)
@@ -308,7 +308,13 @@ func nameChangeNVDA(e, before element) []string {
 // state words it gained, the negative ones included (event_stateChange,
 // speaking its states with OutputReason.CHANGE), one utterance each,
 // outermost first. They are matched from the innermost, by role.
-func ancestorStatesNVDA(loc *nvdalocale.Locale, cur, prev []ContextItem) [][]string {
+func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []ContextItem) [][]string {
+	// The words for a state that is off, which NVDA says only for a state
+	// lost (never from an empty cache).
+	var negatives []string
+	for _, w := range []string{"not selected", "not pressed", "not checked", "off"} {
+		negatives = append(negatives, nvdalocale.T(loc, "", w))
+	}
 	var out [][]string
 	for i := 1; i <= len(cur) && i <= len(prev); i++ {
 		c, p := cur[len(cur)-i], prev[len(prev)-i]
@@ -316,10 +322,18 @@ func ancestorStatesNVDA(loc *nvdalocale.Locale, cur, prev []ContextItem) [][]str
 			break
 		}
 		e, b := element{role: c.Role, state: c.State}, element{role: p.Role, state: p.State}
-		was := stateWordsNVDA(loc, b, roleOfNVDA(b), true)
+		// NVDA's change filter compares with the object's speech cache, which
+		// is filled only once the ancestor was spoken. A layout one (unnamed
+		// grouping, row or cell; contextNVDA says nothing for it) has an empty
+		// cache, so NVDA says all its current states, and no lost ones.
+		presentable := c.Name != "" || len(contextNVDA(loc, s, c)) > 0
+		var was []string
+		if presentable {
+			was = stateWordsNVDA(loc, b, roleOfNVDA(b), true)
+		}
 		var gained []string
 		for _, w := range stateWordsNVDA(loc, e, roleOfNVDA(e), true) {
-			if !slices.Contains(was, w) {
+			if !slices.Contains(was, w) && (presentable || !slices.Contains(negatives, w)) {
 				gained = append(gained, w)
 			}
 		}
