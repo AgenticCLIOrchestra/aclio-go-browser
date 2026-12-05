@@ -593,19 +593,27 @@ func typedEcho(loc *nvdalocale.Locale, set *preset.NVDASettings, r rune, protect
 func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 	text := []rune(after.Text)
 	loc := localeOf(a)
+	// A move reads the text with its format first, as it changed since NVDA
+	// last read in the field (see fieldformat.go).
+	var format []string
+	switch kind {
+	case editMoveChar, editMoveWord, editMoveLine, editMoveParagraph:
+		format = fieldFormatSpeech(a)
+	}
 	switch kind {
 	case editMoveChar, editDelete:
 		floc := fieldLocale(a, after)
-		sayNVDA(a, inFieldLang(after, append(spellAtCaretIn(a, floc, text, after.Start), delayedDescriptionIn(a, floc, text, after.Start)...)...)...)
+		sayNVDA(a, append(format, inFieldLang(after, append(spellAtCaretIn(a, floc, text, after.Start), delayedDescriptionIn(a, floc, text, after.Start)...)...)...)...)
 	case editMoveWord, editDeleteWord:
-		sayNVDA(a, inFieldLang(after, wordAtCaret(loc, text, after.Start))...)
+		sayNVDA(a, append(format, inFieldLang(after, wordAtCaret(loc, text, after.Start))...)...)
 	case editMoveLine:
-		sayNVDA(a, append(lineIndentation(a, text, after.Wraps, after.Start), inFieldLang(after, lineAtCaret(loc, text, after.Wraps, after.Start))...)...)
+		items := append(lineIndentation(a, text, after.Wraps, after.Start), format...)
+		sayNVDA(a, append(items, inFieldLang(after, lineAtCaret(loc, text, after.Wraps, after.Start))...)...)
 	case editMoveParagraph:
 		// The paragraph (the text between line breaks, however it wraps),
 		// with no indentation: NVDA reports that only by line
 		// (getTextInfoSpeech's reportIndentation).
-		sayNVDA(a, inFieldLang(after, lineAtCaret(loc, text, nil, after.Start))...)
+		sayNVDA(a, append(format, inFieldLang(after, lineAtCaret(loc, text, nil, after.Start))...)...)
 	case editBackspace, editBackspaceWord:
 		// The text before the caret that went, as NVDA reads it before
 		// sending the key: the character (or its word) before the caret.

@@ -400,8 +400,10 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
     paragraph indentation, says nothing of it. Focused text has it (IAccessible's `FORMAT_OBJECT_ATTRIBS`): NVDA+F in
     focus mode says "first line indent 0.50 inches" (in inches, the United States' measurement system), and with
     `ReportParagraphIndentation` on (NVDA's `reportParagraphIndentation`, off) a rich text editor's paragraphs say it
-    as it changes, "no first line indent" back at none. A fixed length only (not a percentage); a plain text field's
-    lines don't say it yet.
+    as it changes, "no first line indent" back at none. A plain text field's is an object attribute of the field, the
+    same all through it: the first move by character, word, line, paragraph or sentence after focusing the field says
+    it (NVDA's format field cache, emptied as focus moves), then nothing while it stays. A fixed length only (not a
+    percentage).
   - **Background:** blends ancestors' backgrounds down to the white canvas.
   - **`<mark>`:** not a formatting attribute to NVDA but highlighted content (see browse mode).
 - **NVDA+D** (`reportDetailsSummary`) reads the summary of an `aria-details` target of the element at the cursor, else
