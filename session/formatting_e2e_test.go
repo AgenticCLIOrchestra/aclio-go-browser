@@ -59,3 +59,22 @@ func TestE2EFormattingMarkers(t *testing.T) {
 	}
 	t.Logf("fonts here: %q", nvda)
 }
+
+// A paragraph's CSS text-indent isn't in NVDA's formatting in browse mode:
+// Chromium gives it as the "text-indent" object attribute, which NVDA's
+// virtual buffer (gecko_ia2's backend copies only text-align from the
+// object attributes) doesn't take, so even NVDA+F, which reports paragraph
+// indentation, has none for it.
+func TestE2EFormattingNoParagraphIndent(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Indent</title><p style="text-indent: 2cm; margin-left: 3cm">Indented paragraph</p>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+f")); !reflect.DeepEqual(withoutFont(nvda), []string{"<font> 12 pt black on white align left"}) {
+		t.Errorf("NVDA+f: %q, want no indentation", nvda)
+	}
+}
