@@ -41,6 +41,9 @@ type nvdaState struct {
 	// during say all, which reports none.
 	indent, browseIndent string
 	sayingAll            bool
+	// fieldFormat is the focused text field's format NVDA last read in it
+	// (its format field cache, see fieldFormatSpeech).
+	fieldFormat formatCache
 	// caretByFocus is set when NVDA's browse mode cursor last moved because
 	// focus did (browseMode's _lastCaretMoveWasFocus), focusMoves counts
 	// those moves (see tabOverride).
@@ -606,6 +609,7 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 	if !same {
 		st.typedWord = nil // focus moved: the word being typed is forgotten (event_loseFocus)
 		st.indent = ""     // and the new field's speech starts with no indentation read
+		st.fieldFormat = formatCache{}
 		// The review cursor follows: to the browse mode cursor, now on fe, in
 		// browse mode (followCaret), else to fe (followFocus).
 		defer func() {

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 const formattingPage = `<!doctype html><title>Formatting</title>
@@ -76,6 +77,55 @@ func TestE2EFormattingNoParagraphIndent(t *testing.T) {
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	if nvda, _, _ := browseStep(t, b, press("NVDA+f")); !reflect.DeepEqual(withoutFont(nvda), []string{"<font> 12 pt black on white align left"}) {
 		t.Errorf("NVDA+f: %q, want no indentation", nvda)
+	}
+}
+
+// With reportParagraphIndentation, moving in a text field reads its first
+// line indent (CSS text-indent, an IA2 object attribute: the same all
+// through it) the first time after focusing it, as NVDA's format field
+// cache has it, then nothing while it stays; a field without one says
+// nothing.
+func TestE2EFieldParagraphIndentReading(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Indent</title><textarea aria-label="Notes" rows="4" style="text-indent: 0.5in">One
+Two
+Three</textarea><textarea aria-label="Plain" rows="3">A
+B</textarea>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	set := preset.NVDADefaults()
+	set.ReportParagraphIndentation = true
+	SetNVDASettings(b, &set)
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	home := func() { b.active.Evaluate(`() => document.activeElement.setSelectionRange(0, 0)`) }
+	home()
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"ArrowDown", []string{"first line indent 0.50 inches", "Two"}},
+		{"ArrowDown", []string{"Three"}}, // the same: nothing
+		{"Tab", nil},                     // another field: its cache empty
+		{"ArrowDown", []string{"B"}},     // no indent: nothing
+	} {
+		if s.key == "Tab" {
+			browseStep(t, b, press(s.key))
+			home()
+			continue
+		}
+		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
+			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+	}
+	// Off, as by default: nothing.
+	SetNVDASettings(b, nil)
+	browseStep(t, b, press("Shift+Tab"))
+	home()
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"Two"}) {
+		t.Errorf("setting off: NVDA %q", nvda)
 	}
 }
 

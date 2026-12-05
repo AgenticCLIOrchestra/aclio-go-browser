@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.0] - 2026-12-05
+
+### Added
+- With `ReportParagraphIndentation`, a plain text field's first line indent (CSS `text-indent`, an IA2 object attribute of the field) is said by the first move by character, word, line, paragraph or sentence after focusing it ("first line indent 0.50 inches"), then not again while it stays, as NVDA's format field cache for the field has it
+- `TestE2EFieldParagraphIndentReading`
+
+### Changed
+- `gofmt` alignment of two comments in `fieldparagraph.go` and `sentencenav.go`
+
 ## [0.133.1] - 2026-12-05
 
 ### Fixed
@@ -1446,6 +1455,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.134.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.133.1...v0.134.0
 [0.133.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.133.0...v0.133.1
 [0.133.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.132.0...v0.133.0
 [0.132.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.131.0...v0.132.0
