@@ -330,6 +330,11 @@ read before and after each key, so what's spoken is what the browser did. VoiceO
 - **Moving the caret:** the arrows and Home / End speak the character at the caret ("blank" past the end or on a line
   break). Control+ArrowLeft / ArrowRight speak the word, and a space after a word belongs to it. ArrowUp / ArrowDown,
   Page Up / Page Down, Control+Home / End and Control+ArrowUp / ArrowDown speak the line ("blank" when it's empty).
+  Alt+ArrowDown / ArrowUp move by sentence as NVDA does when Chrome leaves the caret where it was (as on Windows):
+  NVDA moves it to the next sentence's start, or the start of the one before the caret, never across a line break
+  without stopping, and reads that sentence; past either end the caret stays and the sentence is read again. The
+  move is taken from the caret before the key (Playwright on macOS makes Option+ArrowUp a move to the paragraph's
+  start). Not yet in a rich text editor.
 - **Rich text editors** (a contenteditable; NVDA's `Ia2Web` editor and its compound TextInfo) are read through their
   fields, as browse mode reads them, with the editor's own containers and format cache: a line says the lists, links
   and headings it enters and leaves ("list with 2 items bullet One", "out of list End"), and its lines are the
@@ -714,8 +719,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   chunk read. A rich text editor is read the same way from the virtual buffer, with the fields entered and left on the
   way ("list with 2 items bullet One"), in the editor's speech state. A focus with no text caret has nothing to read.
   Cut off by a key in the same `Perform`, say all leaves the field's caret (and the editor's speech state) where it
-  started, as in browse mode; with `AllowSkimReadingInSayAll`, a move by line, paragraph or page there (Up and Down
-  arrow, Page Up and Down, Control with Up, Down, Home or End) moves the caret unread and say all goes on from it.
+  started, as in browse mode; with `AllowSkimReadingInSayAll`, a move by line, paragraph, page or sentence there (Up
+  and Down arrow, Page Up and Down, Control with Up, Down, Home or End, Alt with Up or Down) moves the caret unread
+  and say all goes on from it.
   A live region that speaks while say all is still being said (until the next `Perform`,
   or a `wait`) is spoken within it, as NVDA's speech priorities have it: an assertive one after the sentence being
   said, a polite one after the ten say all has queued ahead, say all going on after each. NVDA's modifier is written `NVDA+`,
