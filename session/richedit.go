@@ -168,7 +168,7 @@ func richPoint(a *announcer, buf *vbuf, which string) (int, int, bool) {
 // the buffer: then the field's plain text is read instead).
 func richEditSpeech(a *announcer, kind editKind) bool {
 	st := a.nvda
-	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
 	if err != nil || a.last == nil {
 		return false
 	}
@@ -231,7 +231,7 @@ func richFocusLine(a *announcer, fe *preset.FocusedElement) {
 // editor's speech state (started anew for another editor).
 func richObjectLine(a *announcer, fe *preset.FocusedElement) {
 	st := a.nvda
-	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
 	if err != nil {
 		return
 	}
@@ -288,7 +288,7 @@ func richLine(a *announcer, buf *vbuf, l int) {
 // moves to the last chunk's start. It returns how many chunks it read.
 func richSayAll(a *announcer) int {
 	st := a.nvda
-	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
 	if err != nil || a.last == nil {
 		return 0
 	}
@@ -368,7 +368,7 @@ func richTextOf(a *announcer) richText {
 	if a.last == nil {
 		return richText{}
 	}
-	buf, err := buildVbuf(a.cdp, settingsOf(a))
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
 	if err != nil {
 		return richText{}
 	}

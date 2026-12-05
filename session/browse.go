@@ -756,7 +756,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 		return nil, fmt.Errorf("session: no page to read")
 	}
 	st := a.nvda
-	buf, err := buildVbufAt(a.cdp, settingsOf(a), st.appBrowse)
+	buf, err := buildVbufAt(a.cdp, settingsOf(a), st.appBrowse, contentLangsOf(a))
 	if err != nil {
 		return nil, err
 	}

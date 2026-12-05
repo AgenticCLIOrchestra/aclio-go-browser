@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `TestNVDABrowseDescription`, `TestE2EBrowseDescriptions`, `TestE2EBrowseTrapBeep`
 
+## [0.133.1] - 2026-12-05
+
+### Fixed
+- A document's own language, for text no `lang` covers, takes its HTTP `Content-Language` header (its first language) after a content-language meta and before the browser's language, as Blink's root language does; the headers are recorded from every document response since `Open`
+- An iframe's document has its own language (its `<html lang>`, meta, header, else the browser's), not the page's: its text no longer takes the page's `<html lang>`
+- An empty `lang=""` no longer counts as a language: the parent's is inherited, as Blink takes only a non-empty one
+- `TestE2EDocumentLanguage`
+
 ## [0.133.0] - 2026-12-05
 
 ### Added
@@ -1447,6 +1455,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.133.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.133.0...v0.133.1
 [0.133.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.132.0...v0.133.0
 [0.132.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.131.0...v0.132.0
 [0.131.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.130.0...v0.131.0

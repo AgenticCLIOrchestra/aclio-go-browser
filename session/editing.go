@@ -105,20 +105,23 @@ type fieldCaret struct {
 	// boxes'). See wrapsJS.
 	Wraps []int `json:"wraps"`
 	// Lang is the field's language (normalized, see normalizeLang): its
-	// nearest lang attribute, else the document's (fieldLangJS), as
-	// Chromium gives its text NVDA.
-	Lang string `json:"lang"`
+	// nearest lang attribute, else its document's (fieldLangJS, then the
+	// document's Content-Language header by DocURL, then the browser's
+	// Accept; see doclang.go), as Chromium gives its text NVDA.
+	Lang   string `json:"lang"`
+	DocURL string `json:"docURL"`
+	Accept string `json:"accept"`
 }
 
-// fieldLangJS is element el's language as Blink gives its text
-// (AXObject::Language, inherited): its nearest non-empty lang attribute,
-// else the document's (see pageDOM.rootLang).
+// fieldLangJS is element el's language as the page tells it, as Blink
+// gives its text (AXObject::Language, inherited): its nearest non-empty
+// lang attribute, else its document's (docLangJS), "" for neither.
 const fieldLangJS = `(el) => {
   for (let p = el; p && p.nodeType === 1; p = p.parentElement) {
     const l = p.getAttribute('lang');
     if (l) return l;
   }
-  return ` + rootLangJS + `;
+  return ` + docLangJS + `;
 }`
 
 // wrapsJS finds where textarea el's text wraps, as the offsets (UTF-16)
@@ -171,7 +174,8 @@ const fieldCaretJS = `function () {
     let start = el.value.length, end = start;
     try { if (typeof el.selectionStart === 'number') { start = el.selectionStart; end = el.selectionEnd; } } catch (e) {}
     const text = protectedField ? '•'.repeat(el.value.length) : el.value;
-    return { ok: true, text, Start: start, End: end, protected: protectedField, wraps: (` + wrapsJS + `)(el), lang: (` + fieldLangJS + `)(el) };
+    return { ok: true, text, Start: start, End: end, protected: protectedField, wraps: (` + wrapsJS + `)(el), lang: (` + fieldLangJS + `)(el),
+      docURL: location.href, accept: (navigator.languages && navigator.languages[0]) || '' };
   }
   if (el.isContentEditable) {
     const text = el.innerText;
@@ -311,7 +315,11 @@ func caretOf(a *announcer) fieldCaret {
 			c.Wraps[i] = runeOffset(c.Text, w)
 		}
 	}
-	c.Lang = normalizeLang(c.Lang)
+	header := ""
+	if c.Lang == "" && c.DocURL != "" {
+		header = contentLangsOf(a)(c.DocURL)
+	}
+	c.Lang = docLanguage(c.Lang, header, c.Accept)
 	return c
 }
 

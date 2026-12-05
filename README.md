@@ -548,9 +548,10 @@ In a locale, NVDA follows that locale's files, as NVDA does:
 The agent's prompt says that NVDA speaks another language. The page's own text is as the page has it.
 
 **Text in another language** (NVDA's `autoLanguageSwitching`, on: `NVDASettings.AutoLanguageSwitching`): Chromium gives
-NVDA each text's language, its nearest `lang` attribute, else the document's (Blink's root language: a
-`<meta http-equiv="content-language">`'s first, else the browser's accept language, "en-US"; an HTTP
-`Content-Language` header isn't read), and reading in browse mode (and in a rich text editor) follows
+NVDA each text's language, its nearest non-empty `lang` attribute, else its document's (Blink's root language: the
+last `<meta http-equiv="content-language">`'s first, else the HTTP `Content-Language` header's first, else the
+browser's accept language, "en-US"; an iframe's document has its own, not the page's), and reading in browse mode
+(and in a rich text editor) follows
 it, as NVDA's speech does, the fields around the text staying in NVDA's own language: a link's or button's text is
 read in its language, its role and states in NVDA's ("same page link Hilfe und Rat"):
 - **Symbols:** the text is processed with its language's symbols ("Fragen und Antworten" for `lang="de"`), from
