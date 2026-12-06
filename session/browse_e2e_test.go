@@ -654,18 +654,18 @@ func TestE2ESleepMode(t *testing.T) {
 		return nvda, preset.VoiceOverSaid(said)
 	}
 	update := `document.getElementById('po').textContent = 'Saved'; document.getElementById('as').textContent = 'Error'`
-	clear := `document.getElementById('po').replaceChildren(); document.getElementById('as').replaceChildren()`
+	empty := `document.getElementById('po').replaceChildren(); document.getElementById('as').replaceChildren()`
 	live(`document.querySelector('main').insertAdjacentHTML('beforeend', '<div aria-live="polite" id="po"></div><div aria-live="assertive" id="as"></div>')`)
 	awake, _ := live(update)
 	if got := preset.NVDASaid(awake); !slices.Contains(got, "Saved") || !slices.Contains(got, "Error") {
 		t.Fatalf("awake: NVDA %q, want Saved and Error", got)
 	}
-	live(clear)
+	live(empty)
 	sleep()
 	if asleep, vo := live(update); !reflect.DeepEqual(asleep, awake) || len(vo) != 0 {
 		t.Errorf("asleep, live regions: NVDA %+v, VoiceOver %q; want NVDA %+v as awake, VoiceOver silent", asleep, vo, awake)
 	}
-	live(clear)
+	live(empty)
 	if nvda, vo := live(`document.getElementById('q').focus(); if (document.ariaNotify) document.ariaNotify('Done', { priority: 'high' })`); len(nvda) != 0 || len(vo) != 0 {
 		t.Errorf("asleep, focus and ariaNotify: NVDA %+v, VoiceOver %q; want silence", nvda, vo)
 	}
