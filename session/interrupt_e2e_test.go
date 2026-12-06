@@ -225,4 +225,10 @@ func TestE2EVoiceOverSpeechCutOff(t *testing.T) {
 	TakeAnnouncements(b)
 	vo, _ = heard(typeText("#n", "xy"))
 	expect("typing", vo, []string{"x"}, []string{"y"})
+
+	// Arrowing in a field: each echo cuts off the one before.
+	do(t, b, js(`const n = document.getElementById('n'); n.value = 'abcd'; n.focus(); n.setSelectionRange(4, 4)`))
+	TakeAnnouncements(b)
+	vo, _ = heard(press("ArrowLeft"), press("ArrowLeft"), press("ArrowLeft"))
+	expect("arrowing", vo, []string{"d", "c"}, []string{"b"})
 }

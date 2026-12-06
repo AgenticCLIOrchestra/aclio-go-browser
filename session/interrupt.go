@@ -110,7 +110,8 @@ func cutOffForKey(b *Browser, k string) {
 	if a.nvda != nil {
 		a.nvda.fieldSayAllCut = false
 	}
-	if voiceOverOn(a) && voCutsSpeech(parseKey(k)) {
+	// A caret key in a field cuts off too, as VoiceOver echoes it (#182).
+	if pk := parseKey(k); voiceOverOn(a) && (voCutsSpeech(pk) || voiceOverEditing(a) && voiceOverKeyMoves(pk)) {
 		cutOffVO(a, a.batchFrom, len(a.said))
 	}
 	if modeOf(a.nvda) == action.NVDAModeSleep || !cancelsSpeech(nvdaSettingsOf(a.nvda), parseKey(k), modeOf(a.nvda) == action.NVDAModeInputHelp) {
