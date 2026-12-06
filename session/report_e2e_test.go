@@ -106,6 +106,10 @@ func TestE2EReportCommands(t *testing.T) {
 	step([]string{"hello world"}, press("NVDA+ArrowUp"))
 	step([]string{"No selection"}, press("NVDA+Shift+ArrowUp"))
 	b.active.Evaluate(`() => document.getElementById('q').setSelectionRange(6, 11)`)
+	// NVDA hears the page select it (its auto select detection).
+	if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"world selected"}) {
+		t.Errorf("selected by the page: NVDA %q", nvda)
+	}
 	resetRepeats(b) // the page changed between the presses: not a repeated press
 	step([]string{"world selected"}, press("NVDA+Shift+ArrowUp"))
 	browseStep(t, b, press("ControlOrMeta+c")) // the page copies its own selection

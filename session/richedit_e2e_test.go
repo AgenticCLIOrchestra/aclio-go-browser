@@ -164,7 +164,7 @@ func TestE2ERichEditorSelectDelete(t *testing.T) {
 		{"Shift+ArrowDown", []string{"One two selected"}},
 		{"Shift+ArrowRight", []string{"T selected"}},
 		{"Shift+ArrowLeft", []string{"T unselected"}},
-		{"ArrowDown", []string{"Three"}},
+		{"ArrowDown", []string{"Three", "One two unselected"}}, // the selection collapsed: NVDA's auto select detection
 		{"End", []string{"blank"}},
 		{"Backspace", []string{"e"}},
 		{"Home", []string{"T"}},

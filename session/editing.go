@@ -26,10 +26,15 @@ import (
 //     the line (ArrowUp / ArrowDown, Page Up / Page Down, Control+Home /
 //     End, Control+ArrowUp / ArrowDown);
 //   - Backspace speaks the character it deleted (Control+Backspace the
-//     word), Delete the character now at the caret (Control+Delete the
-//     word);
-//   - Shift with those keys, and Control+A, speak the selection change
-//     ("… selected", "… unselected").
+//     word), the one before the caret (a selection's active end), Delete
+//     the character now at the caret (Control+Delete the word);
+//   - every change to the field's selection is spoken after the key's own
+//     speech, by NVDA's auto select detection (autoselect.go): Shift with
+//     those keys and Control+A ("… selected", "… unselected"), a plain
+//     arrow collapsing a selection ("… unselected"), a key typed or deleted
+//     over one ("selection removed"), an autocomplete selecting its
+//     completion ("… selected", then "… selected instead"), and the page's
+//     own script selecting text.
 //
 // The field's text and caret are read before and after the key, so what is
 // spoken is what the browser did with it. VoiceOver echoes the same keys its
@@ -107,6 +112,9 @@ type fieldCaret struct {
 	Protected  bool `json:"protected"`
 	OK         bool `json:"ok"`
 	Rich       bool `json:"rich"` // a contenteditable: a rich text editor (see richedit.go)
+	// Backward is set when the selection's active end, where the caret is
+	// (Chromium's IA2 caret offset: its focus), is its start.
+	Backward bool `json:"backward"`
 	// Wraps are where a textarea's text wraps onto another line as it is
 	// laid out, not at a line break: the offsets the wrapped lines start at
 	// (Chromium's IA2 line boundary is the line drawn, its inline text
@@ -182,7 +190,7 @@ const fieldCaretJS = `function () {
     let start = el.value.length, end = start;
     try { if (typeof el.selectionStart === 'number') { start = el.selectionStart; end = el.selectionEnd; } } catch (e) {}
     const text = protectedField ? '•'.repeat(el.value.length) : el.value;
-    return { ok: true, text, Start: start, End: end, protected: protectedField, wraps: (` + wrapsJS + `)(el), lang: (` + fieldLangJS + `)(el),
+    return { ok: true, text, Start: start, End: end, protected: protectedField, backward: el.selectionDirection === 'backward', wraps: (` + wrapsJS + `)(el), lang: (` + fieldLangJS + `)(el),
       docURL: location.href, accept: (navigator.languages && navigator.languages[0]) || '' };
   }
   if (el.isContentEditable) {
@@ -196,7 +204,7 @@ const fieldCaretJS = `function () {
       return r.toString().length;
     };
     const a = offset(sel.anchorNode, sel.anchorOffset), f = offset(sel.focusNode, sel.focusOffset);
-    return { ok: true, text, Start: Math.min(a, f), End: Math.max(a, f), protected: false, rich: true };
+    return { ok: true, text, Start: Math.min(a, f), End: Math.max(a, f), backward: f < a, protected: false, rich: true };
   }
   return { ok: false };
 }`
@@ -424,6 +432,23 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 	if a.nvda != nil {
 		a.nvda.keySent = false
 	}
+	// NVDA's auto select detection (autoselect.go): once the key's own
+	// speech is done, the selection change it (or the page, in answer to it)
+	// made, the page's selection events waiting till then.
+	if kind != editNone {
+		seedAutoSelect(a)
+		a.nvda.fieldKey = true
+		defer func() {
+			a.mu.Lock()
+			if changesText(kind) {
+				textChanged(a)
+			}
+			processLocked(a)
+			a.nvda.fieldKey = false
+			detectSelectionChange(a)
+			a.mu.Unlock()
+		}()
+	}
 	// Skim reading (allowSkimReadingInSayAll): a move by line, paragraph,
 	// page or sentence (editMoveLine, editMoveParagraph, editMoveSentence:
 	// the caret scripts whose resumeSayAllMode is the caret's) during say
@@ -440,11 +465,12 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 	if kind != editNone {
 		before = caretOf(a)
 	}
-	// In a rich text editor, selecting and deleting read its text as
-	// NVDA does, from the virtual buffer's lines (see richedit.go).
+	// In a rich text editor, deleting reads its text as
+	// NVDA does, from the virtual buffer's lines (see richedit.go); its
+	// selection is read so after the key (autoselect.go).
 	rich := false
 	switch kind {
-	case editSelect, editBackspace, editBackspaceWord, editDelete, editDeleteWord, editNewLine:
+	case editBackspace, editBackspaceWord, editDelete, editDeleteWord, editNewLine:
 		if before.Rich {
 			if c := richCaretOf(a); c.OK {
 				before, rich = c, true
@@ -625,6 +651,12 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 	for _, r := range text {
 		cut(r)
 		a.mu.Lock()
+		// NVDA's auto select detection on the field (autoselect.go): the
+		// page's selection events wait for the character.
+		seedAutoSelect(a)
+		if a.nvda != nil {
+			a.nvda.fieldKey = true
+		}
 		switch r {
 		case '\n':
 			if commandKeys {
@@ -646,24 +678,38 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 		if r != '\t' {
 			vo = voiceOverStart(a, false) // a typed character changes the text
 		}
+		var err error
 		if vo == nil {
 			a.mu.Unlock()
-			if err := keyboard.Type(string(r)); err != nil {
-				return err
-			}
+			err = keyboard.Type(string(r))
+			a.mu.Lock()
 		} else {
-			err := keyboard.Type(string(r))
+			err = keyboard.Type(string(r))
 			if err == nil {
 				voiceOverEnd(a, vo, false)
 			}
-			a.mu.Unlock()
-			if err != nil {
-				return err
+		}
+		if a.nvda != nil {
+			if err == nil && r != '\t' {
+				textChanged(a)
 			}
+			if err != nil {
+				a.nvda.fieldKey = false
+			}
+		}
+		a.mu.Unlock()
+		if err != nil {
+			return err
 		}
 		processAnnouncements(a)
 		a.mu.Lock()
 		spellingErrorAlert(a, r)
+		// The selection change the character made (typed over a selection),
+		// or the page in answer to it (an inline autocomplete), after its echo.
+		if a.nvda != nil {
+			a.nvda.fieldKey = false
+		}
+		detectSelectionChange(a)
 		a.mu.Unlock()
 	}
 	return nil
@@ -727,15 +773,18 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 		sayNVDA(a, append(format, inFieldLang(after, lineAtCaret(loc, text, nil, after.Start))...)...)
 	case editBackspace, editBackspaceWord:
 		// The text before the caret that went, as NVDA reads it before
-		// sending the key: the character (or its word) before the caret.
+		// sending the key: the character (or its word) before the caret,
+		// which is at a selection's active end (the IA2 caret). Over a
+		// selection, its removal is spoken after (see autoselect.go).
 		old := []rune(before.Text)
-		if after.Start == before.Start && after.Text == before.Text || before.Start == 0 {
+		caret := min(caretEnd(before), len(old))
+		if caretEnd(after) == caret && after.Text == before.Text || caret == 0 {
 			return // nothing moved
 		}
-		del := string(old[before.Start-1 : before.Start])
+		del := string(old[caret-1 : caret])
 		if kind == editBackspaceWord {
-			s := wordStartAt(old, before.Start-1)
-			e := before.Start - 1
+			s := wordStartAt(old, caret-1)
+			e := caret - 1
 			for e < len(old) && old[e] != ' ' && old[e] != '\n' {
 				e++
 			}
@@ -749,8 +798,6 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 		} else {
 			sayNVDA(a, inFieldLang(before, spellAtCaretIn(a, fieldLocale(a, before), []rune(del), 0)...)...)
 		}
-	case editSelect:
-		speakSelectionChange(a, text, selection{before.Start, before.End}, selection{after.Start, after.End})
 	case editNewLine:
 		// editableText's caret_newLine: once the caret moved, the new line
 		// from its start to the caret (announceEntireNewLine is off), blank
@@ -769,6 +816,14 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 		}
 		sayNVDA(a, items...)
 	}
+}
+
+// caretEnd is where field c's caret is: its selection's active end.
+func caretEnd(c fieldCaret) int {
+	if c.Backward {
+		return c.Start
+	}
+	return c.End
 }
 
 // charAtCaret is the character at caret as NVDA reads it moving by

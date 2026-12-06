@@ -120,6 +120,11 @@ type nvdaState struct {
 	// edit is NVDA's speech state in the focused rich text editor (see
 	// richedit.go).
 	edit richEdit
+	// autoSel is the selection NVDA last saw in the focused field, nil when
+	// none is tracked; fieldKey is set while a key in the field is handled,
+	// which checks for a selection change itself (see autoselect.go).
+	autoSel  *autoSelect
+	fieldKey bool
 	// ring is the synth settings ring (see synthring.go).
 	ring synthRing
 	// letterNavOff is set while single letter navigation is off

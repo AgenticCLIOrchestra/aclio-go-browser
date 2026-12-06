@@ -16,6 +16,9 @@ func TestEditKindOf(t *testing.T) {
 		"Backspace": editBackspace, "Shift+Backspace": editBackspace, "Control+Backspace": editBackspaceWord,
 		"Delete": editDelete, "Control+Delete": editDeleteWord,
 		"Shift+ArrowLeft": editSelect, "Shift+Control+End": editSelect, "Control+a": editSelect,
+		// Keys that change the selection with no script of NVDA's for them: the
+		// change is heard through its auto select detection (autoselect.go).
+		"Shift+Delete": editDelete, "NumpadDecimal": editDelete, "Control+x": editNone, "Escape": editNone,
 		"Tab": editNone, "Enter": editNewLine, "Shift+Enter": editNone, "NVDA+a": editNone, "Alt+ArrowDown": editMoveSentence, "Alt+Shift+ArrowDown": editNone, "Control+c": editNone,
 	} {
 		if got := editKindOf(parseKey(k)); got != want {
@@ -53,6 +56,37 @@ func TestTypedCharacter(t *testing.T) {
 		if got := preset.NVDASaid(a.said); !reflect.DeepEqual(got, c.want) && !(len(got) == 0 && len(c.want) == 0) {
 			t.Errorf("%+v: said %q, want %q", c, got, c.want)
 		}
+	}
+	// A character typed over a selection: its echo, then what NVDA's auto
+	// select detection says once the caret event comes, generally as the text
+	// changed: "selection removed", or an inline autocomplete's completion
+	// "… selected", then, typed on, "… selected instead".
+	for _, c := range []struct {
+		name     string
+		typed    rune
+		text     string
+		old, new selection
+		want     []string
+	}{
+		{"typed over a selection", 'x', "x", selection{0, 5}, selection{1, 1}, []string{"x", "selection removed"}},
+		{"an inline completion", 'C', "Canada", selection{0, 0}, selection{1, 6}, []string{"C", "anada selected"}},
+		{"typed on into it", 'a', "Canada", selection{1, 6}, selection{2, 6}, []string{"a", "nada selected instead"}},
+		{"one character left", 'd', "Canada", selection{3, 6}, selection{5, 6}, []string{"d", "a selected instead"}},
+	} {
+		b := &Browser{}
+		a := &announcer{nvda: nvdaOf(b), last: &preset.FocusedElement{Role: ptrStr("textbox")}}
+		typedCharacter(a, c.typed)
+		speakSelectionChange(a, []rune(c.text), c.old, c.new, true)
+		if got := preset.NVDASaid(a.said); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: said %q, want %q", c.name, got, c.want)
+		}
+	}
+	// The caret is at a selection's active end (Backspace reads before it).
+	if got := caretEnd(fieldCaret{Start: 0, End: 5}); got != 5 {
+		t.Errorf("caret of a forward selection = %d, want 5", got)
+	}
+	if got := caretEnd(fieldCaret{Start: 0, End: 5, Backward: true}); got != 0 {
+		t.Errorf("caret of a backward selection = %d, want 0", got)
 	}
 	for k, want := range map[string]rune{"a": 'a', "Shift+a": 'A', "Space": ' ', "Enter": '\r', "Tab": '\t', "Backspace": '\b', "Control+c": 3} {
 		if got, ok := typedRune(parseKey(k)); !ok || got != want {

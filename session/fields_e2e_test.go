@@ -152,7 +152,10 @@ func TestE2EPasswordMask(t *testing.T) {
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	// The script's own change (the whole value was selected on focus) is
+	// spoken as NVDA's auto select detection sees it; leave that out of the keys.
 	b.active.Evaluate(`() => document.activeElement.setSelectionRange(0, 0)`)
+	browseStep(t, b)
 	// Right arrow moves past a, then past the emoji's two code units, then
 	// past b: a bullet, a bullet, then the end.
 	for _, want := range [][]string{{"bullet"}, {"bullet"}, {"blank"}} {

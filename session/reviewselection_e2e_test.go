@@ -42,7 +42,10 @@ func TestE2EReviewToSelection(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+End")); !reflect.DeepEqual(nvda, []string{"d"}) {
 		t.Errorf("field, NVDA+Alt+End: NVDA %q", nvda)
 	}
-	do(t, b, js(`document.getElementById('q').setSelectionRange(2, 2)`))
+	// The page collapsing it: NVDA hears that (its auto select detection).
+	if nvda, _, _ := browseStep(t, b, js(`document.getElementById('q').setSelectionRange(2, 2)`)); !reflect.DeepEqual(nvda, []string{"and unselected"}) {
+		t.Errorf("field, collapsed by the page: NVDA %q", nvda)
+	}
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+End")); !reflect.DeepEqual(nvda, []string{"No selection"}) {
 		t.Errorf("field, collapsed: NVDA %q", nvda)
 	}

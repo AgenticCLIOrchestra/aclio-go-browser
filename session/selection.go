@@ -91,41 +91,66 @@ func selectionText(loc *nvdalocale.Locale, t []rune) string {
 
 // speakSelectionChange says what changed between selections old and new, as
 // NVDA's speech.speakSelectionChange does: newly selected text "… selected",
-// no longer selected text "… unselected".
-func speakSelectionChange(a *announcer, text []rune, old, new selection) {
+// no longer selected text "… unselected". With generalize (the text changed
+// since old was seen, so old's offsets may be wrong: NVDA's auto select
+// detection, see autoselect.go) it speaks more generally: the whole new
+// selection "… selected" when anything was newly selected; then, when
+// anything was unselected, the new selection "… selected instead", or
+// "selection removed" when none is left. text is the text new is in.
+func speakSelectionChange(a *announcer, text []rune, old, new selection, generalize bool) {
 	os, oe := selectionBounds(old)
 	ns, ne := selectionBounds(new)
 	oldCollapsed, newCollapsed := os == oe, ns == ne
+	// piece is text from s to e: with generalize old's offsets may be past
+	// the end of the new text, where only whether there is a piece matters.
+	piece := func(s, e int) []rune {
+		s, e = min(max(s, 0), len(text)), min(max(e, 0), len(text))
+		return text[s:max(s, e)]
+	}
 	var selected, unselected [][]rune
 	switch {
 	case oldCollapsed && newCollapsed:
 		return
 	case oldCollapsed:
-		selected = append(selected, text[ns:ne])
+		selected = append(selected, piece(ns, ne))
 	case newCollapsed:
-		unselected = append(unselected, text[os:oe])
+		unselected = append(unselected, piece(os, oe))
 	case ns > oe || ne < os:
-		selected = append(selected, text[ns:ne])
-		unselected = append(unselected, text[os:oe])
+		selected = append(selected, piece(ns, ne))
+		unselected = append(unselected, piece(os, oe))
 	default:
 		if ns < os {
-			selected = append(selected, text[ns:os])
+			selected = append(selected, piece(ns, os))
 		}
 		if ne > oe {
-			selected = append(selected, text[oe:ne])
+			selected = append(selected, piece(oe, ne))
 		}
 		if ns > os {
-			unselected = append(unselected, text[os:ns])
+			unselected = append(unselected, piece(os, ns))
 		}
 		if ne < oe {
-			unselected = append(unselected, text[ne:oe])
+			unselected = append(unselected, piece(ne, oe))
 		}
 	}
-	for _, t := range selected {
-		sayNVDA(a, selectionMessage(localeOf(a), "%s selected", t))
+	loc := localeOf(a)
+	if !generalize {
+		for _, t := range selected {
+			sayNVDA(a, selectionMessage(loc, "%s selected", t))
+		}
+		for _, t := range unselected {
+			sayNVDA(a, selectionMessage(loc, "%s unselected", t))
+		}
+		return
 	}
-	for _, t := range unselected {
-		sayNVDA(a, selectionMessage(localeOf(a), "%s unselected", t))
+	if len(selected) > 0 {
+		sayNVDA(a, selectionMessage(loc, "%s selected", piece(ns, ne)))
+	}
+	switch {
+	case len(unselected) == 0:
+	case !newCollapsed:
+		sayNVDA(a, selectionMessage(loc, "%s selected instead", piece(ns, ne)))
+	default:
+		sayNVDA(a, nvdalocale.T(loc, "", "selection removed"))
 	}
 }
 
@@ -133,7 +158,8 @@ func speakSelectionChange(a *announcer, text []rune, old, new selection) {
 // text it reads; from there on it says how many characters.
 const maxSelectionReportingLength = 512
 
-// selectionMessage is NVDA's message msg ("%s selected", "%s unselected")
+// selectionMessage is NVDA's message msg ("%s selected", "%s unselected",
+// "%s selected instead")
 // for text (speech's _getSelectionMessageSpeech), in loc: with the text, or
 // from maxSelectionReportingLength characters on, how many ("1,000
 // characters selected"). The count is of NVDA's own text, which has no line
@@ -224,7 +250,7 @@ func selectKey(a *announcer, buf *vbuf, k key) (bool, error) {
 	default:
 		return false, nil
 	}
-	speakSelectionChange(a, text, old, new)
+	speakSelectionChange(a, text, old, new, false)
 	setSelection(st, new)
 	moveCaretTo(st, buf, starts, new.active)
 	return true, syncAppSelection(a, buf)
