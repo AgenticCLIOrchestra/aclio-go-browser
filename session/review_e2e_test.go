@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -104,5 +105,95 @@ func TestE2EReviewEverywhere(t *testing.T) {
 	})
 	if got := NVDAKeyboardLayout(b); got != preset.NVDAKeyboardLaptop {
 		t.Errorf("layout %q", got)
+	}
+}
+
+// NVDA+Numpad5 and NVDA+Shift+NumpadMinus pressed again
+// (navigatorObject_current, navigatorObject_moveFocus): the navigator
+// object spelled, then copied; the caret moved to the review cursor and its
+// line read, in browse mode (the browse mode cursor) and in a focused field
+// (its caret); in screen review, "No caret".
+func TestE2ENavigatorRepeats(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	b.active.Evaluate(`() => { document.getElementById('q').value = 'cats' }`)
+	type step = struct {
+		key  string
+		want []string
+	}
+	check := func(steps []step) {
+		t.Helper()
+		for _, s := range steps {
+			nvda, vo, _ := browseStep(t, b, press(s.key))
+			if !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
+				t.Errorf("%s: NVDA %q (VoiceOver %q), want NVDA %q", s.key, nvda, vo, s.want)
+			}
+		}
+	}
+
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	check([]step{
+		{"Control+Home", []string{"main landmark", "heading", "level 1", "Welcome"}},
+		// The review cursor down two lines (the list), then the browse mode
+		// cursor brought there: the list item can't take focus.
+		{"Numpad9", []string{"Read the", "same page", "link", "terms", "first."}},
+		{"Numpad9", []string{"list", "with 2 items", "bullet", "Apples"}},
+		{"NVDA+Shift+NumpadSubtract", []string{"Move focus"}},
+		{"NVDA+Shift+NumpadSubtract", []string{"list", "with 2 items", "bullet", "Apples"}},
+		{"ArrowDown", []string{"bullet", "Pears"}},
+		// Object navigation to the link.
+		{"Control+Home", []string{"out of list", "heading", "level 1", "Welcome"}},
+		{"NVDA+Numpad6", []string{"Read the"}},
+		{"NVDA+Numpad6", []string{"terms", "link"}},
+		{"NVDA+Numpad5", []string{"terms", "link"}},
+		// Its name, then its text's line: "terms terms".
+		{"NVDA+Numpad5", []string{"t", "e", "r", "m", "s", "space", "t", "e", "r", "m", "s"}},
+		{"NVDA+Numpad5", []string{"Copied to clipboard: terms terms"}},
+		{"NVDA+c", []string{"terms terms"}},
+	})
+
+	// A focused field in object review: its caret goes to the review cursor.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if err := b.active.Focus("#q"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	check([]step{
+		{"NVDA+Numpad1", []string{"Object review", "cats"}},
+		{"Numpad3", []string{"a"}},
+		{"Numpad3", []string{"t"}},
+		{"NVDA+Shift+NumpadSubtract", []string{"Move focus"}},
+		{"NVDA+Shift+NumpadSubtract", []string{"cats"}},
+	})
+	if v, _ := b.active.Evaluate(`() => document.getElementById('q').selectionStart`); v != float64(2) && v != 2 {
+		t.Errorf("caret at %v, want 2", v)
+	}
+
+	// The laptop layout: NVDA+Shift+Backspace.
+	SetNVDAKeyboardLayout(b, preset.NVDAKeyboardLaptop)
+	check([]step{
+		{"NVDA+LeftArrow", []string{"a"}},
+		{"NVDA+Shift+Backspace", []string{"Move focus"}},
+		{"NVDA+Shift+Backspace", []string{"cats"}},
+	})
+	if v, _ := b.active.Evaluate(`() => document.getElementById('q').selectionStart`); v != float64(1) && v != 1 {
+		t.Errorf("caret at %v, want 1", v)
+	}
+
+	// Screen review: its display model can't take a caret, "No caret".
+	screen := false
+	for range 3 {
+		if nvda, _, _ := browseStep(t, b, press("NVDA+PageUp")); slices.Contains(nvda, "Screen review") {
+			screen = true
+			break
+		}
+	}
+	if !screen {
+		t.Fatal("NVDA+PageUp never reached screen review")
+	}
+	browseStep(t, b, press("NVDA+Shift+Backspace"))
+	check([]step{{"NVDA+Shift+Backspace", []string{"No caret"}}})
+	if v, _ := b.active.Evaluate(`() => document.getElementById('q').selectionStart`); v != float64(1) && v != 1 {
+		t.Errorf("caret at %v, want 1 (unmoved)", v)
 	}
 }

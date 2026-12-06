@@ -104,3 +104,36 @@ func TestSimpleReview(t *testing.T) {
 		t.Error("presentation types: paragraph layout, text and document content")
 	}
 }
+
+// objectLineInBuffer maps a place in an object's text (object review) to
+// the browse mode buffer, where NVDA+Shift+NumpadMinus pressed twice puts
+// the browse mode cursor.
+func TestObjectLineInBuffer(t *testing.T) {
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "Doc", "2", "4"),
+		axn("2", "1", "heading", false, "Title", "3"),
+		axn("3", "2", "StaticText", true, "Title"),
+		axn("4", "1", "paragraph", false, "", "5", "6", "8"),
+		axn("5", "4", "StaticText", true, "Read the"),
+		axn("6", "4", "link", false, "terms", "7"),
+		axn("7", "6", "StaticText", true, "terms"),
+		axn("8", "4", "StaticText", true, "first."),
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+	}
+	buf := vbufFromNodes(nodes, pageDOM{display: map[int]string{2: "block", 4: "block"}}, nil)
+	link := -1
+	for i, n := range buf.nodes {
+		if n.ax.NodeID == "6" {
+			link = i
+		}
+	}
+	l, off, ok := objectLineInBuffer(buf, link, 0, 2)
+	if !ok || lineText(buf.lines[l]) != "Read the terms first." || off != len("Read the ")+2 {
+		t.Errorf("got line %d %q offset %d (%v), want the paragraph's line at the link's third character", l, lineText(buf.lines[l]), off, ok)
+	}
+	if _, _, ok := objectLineInBuffer(buf, link, 1, 0); ok {
+		t.Error("a line past the link's text mapped")
+	}
+}
