@@ -400,7 +400,7 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 		{"VO+Command+M", []string{"(no more)"}}, // not on a heading
 		{"VO+Command+H", []string{"Mid", "heading level 2"}},
 		{"VO+Command+M", []string{"End", "heading level 2"}},
-		{"VO+Command+Shift+X", []string{"list"}},
+		{"VO+Command+Shift+X", []string{"list", listHint}},
 		{"VO+Command+L", []string{"Go there", "link", linkHint}},
 		{"VO+Command+S", []string{"(no more)"}}, // the only link
 		{"VO+Command+D", []string{"Cancel", "button", buttonHint}},
@@ -512,13 +512,13 @@ func TestE2EVoiceOverArrowQuickNav(t *testing.T) {
 		{"ArrowRight", []string{"strong"}},
 		{"ArrowLeft", []string{"Intro"}},
 		{"ArrowDown", []string{"Mid heading level 2"}}, // the rotor's Headings, worded as its items are
-		{"ArrowRight", []string{"list", "2 items"}},
+		{"ArrowRight", []string{"list", "2 items", listHint}},
 		{"ArrowRight", []string{"One", "1 of 2"}}, // into the list: VoiceOver interacts with it automatically
 		{"ArrowRight", []string{"Two", "2 of 2"}},
 		{"ArrowLeft+ArrowDown", []string{"out of list"}}, // VO-Shift-Up
 		{"Shift+ArrowLeft", []string{"Mid", "heading level 2"}},
-		{"Shift+ArrowRight", []string{"list", "2 items"}},   // VO-Shift-Right: onto the list, not into it
-		{"ArrowRight+ArrowDown", []string{"One", "1 of 2"}}, // VO-Shift-Down: interacting with the list
+		{"Shift+ArrowRight", []string{"list", "2 items", listHint}}, // VO-Shift-Right: onto the list, not into it
+		{"ArrowRight+ArrowDown", []string{"One", "1 of 2"}},         // VO-Shift-Down: interacting with the list
 		{"ArrowLeft+ArrowDown", []string{"out of list"}},
 		{"ArrowRight+ArrowUp", []string{"Links"}},
 		{"ArrowLeft+ArrowUp", []string{"Headings"}},
@@ -618,19 +618,19 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 		{"VO+ArrowRight", []string{"Welcome", "heading level 1"}},
 		{"VO+ArrowRight", []string{"Fresh fruit daily. Order today."}},
 		{"VO+ArrowRight", []string{"Logo", "image"}},
-		{"VO+ArrowRight", []string{"list", "2 items"}},
+		{"VO+ArrowRight", []string{"list", "2 items", listHint}},
 		{"VO+ArrowRight", []string{"Apples", "1 of 2"}}, // into the list: VoiceOver interacts automatically
 		{"VO+ArrowRight", []string{"Pears", "2 of 2"}},
 		{"VO+ArrowLeft", []string{"Apples", "1 of 2"}},
-		{"VO+ArrowLeft", []string{"list", "2 items"}},
+		{"VO+ArrowLeft", []string{"list", "2 items", listHint}},
 		{"VO+ArrowLeft", []string{"Logo", "image"}},
-		{"VO+Shift+ArrowRight", []string{"list", "2 items"}}, // onto the list, not into it
+		{"VO+Shift+ArrowRight", []string{"list", "2 items", listHint}}, // onto the list, not into it
 		{"VO+Shift+ArrowDown", []string{"Apples", "1 of 2"}},
 		{"VO+Shift+ArrowRight", []string{"Pears", "2 of 2"}},
 		{"VO+Shift+ArrowRight", nil}, // the last item in the list: VO-Shift-Right doesn't leave it
 		{"VO+Shift+ArrowUp", []string{"out of list"}},
 		{"VO+Shift+ArrowLeft", []string{"Logo", "image"}},
-		{"VO+ArrowRight", []string{"list", "2 items"}},
+		{"VO+ArrowRight", []string{"list", "2 items", listHint}},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 {
@@ -757,7 +757,7 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 		{"VO+Command+Slash", nil, "no more content"},
 		{"VO+Backslash", nil, "isn't a disclosure triangle"},
 		// VO-Return selects (clicks) a list item.
-		{"VO+ArrowRight", []string{"list", "2 items"}, ""},
+		{"VO+ArrowRight", []string{"list", "2 items", listHint}, ""},
 		{"VO+ArrowRight", []string{"Apples", "1 of 2"}, ""},
 		{"VO+Return", nil, "selected (clicked) the menu or list item"},
 	} {

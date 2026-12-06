@@ -131,6 +131,7 @@ func TestAnnounceVisitedCurrentToggle(t *testing.T) {
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("false")}}, []string{"Bold", "toggle button"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("mixed")}}, []string{"Bold", "mixed", "toggle button"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Font"), AXState: AXState{Pressed: ptr("false"), HasPopup: ptr("menu")}}, []string{"Font", "toggle button"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("More"), ChromeRole: "DisclosureTriangle", AXState: AXState{Expanded: ptr(false)}}, []string{"More", "collapsed", "disclosure triangle"}},
 	} {
 		if got := Announce(c.fe, nil, ""); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("Announce(%s %+v) = %q, want %q", deref(c.fe.Name), c.fe.AXState, got, c.want)

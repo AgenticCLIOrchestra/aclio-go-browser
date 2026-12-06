@@ -16,6 +16,8 @@ const (
 	buttonHint   = "To click this button, press Control-Option-Space."
 	fieldHint    = "To enter text in this field, type."
 	checkboxHint = "To select or deselect this checkbox, press Control-Option-Space."
+	radioHint    = "To select this radio button, press Control-Option-Space."
+	listHint     = "To start interacting with the items in this list, press Control-Option-Shift-Down Arrow."
 )
 
 const hintsPage = `<!doctype html><title>Hints</title>
@@ -26,6 +28,8 @@ const hintsPage = `<!doctype html><title>Hints</title>
 <p><input type="checkbox" id="agree" aria-label="Agree" aria-description="Required to go on"></p>
 <p><select id="fruit" aria-label="Fruit"><option>Apples</option><option>Pears</option></select></p>
 <fieldset tabindex="0" id="ship" aria-describedby="sh"><legend>Ship</legend></fieldset><p id="sh">Where to send it</p>
+<details><summary>More</summary>Details</details>
+<p><input type="range" aria-label="Volume"></p>
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`
 
 func hintsServer(t *testing.T) *httptest.Server {
@@ -102,6 +106,18 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		[]string{"Ship", "grouping", "Where to send it"},
 		[]string{"Ship", "group", "Where to send it"})
 
+	// A <summary> (Chromium's DisclosureTriangle) and a slider have their own
+	// instructions; NVDA reads them as before.
+	nvda, vo, _ = browseStep(t, b, press("Tab"))
+	check("summary", nvda, vo,
+		[]string{"More", "button", "collapsed", "1 of 1"},
+		[]string{"group", "More", "collapsed", "disclosure triangle", "To expand or collapse this disclosure triangle, press Control-Option-Space."})
+
+	nvda, vo, _ = browseStep(t, b, press("Tab"))
+	check("slider", nvda, vo,
+		[]string{"Volume", "slider", "50"},
+		[]string{"Volume", "50", "slider", "To begin interacting with this slider, press Control-Option-Shift-Down Arrow."})
+
 	// VO+Shift+N reads the hint again, VO+Shift+H the help tag; neither
 	// reaches NVDA or the page.
 	focusOn("save")
@@ -150,6 +166,8 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 <p><a href="#x" id="home">Home</a></p>
 <h2>Section</h2>
 <div role="button">Fake button</div>
+<ul><li>Apples</li><li>Pears</li></ul>
+<p><input type="radio" name="size" id="small" aria-label="Small"></p>
 <p>End</p>`)
 	}))
 	t.Cleanup(srv.Close)
@@ -168,6 +186,13 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 		{"VO+Shift+H", []string{}},
 		{"VO+ArrowRight", []string{"Fake button", "button", buttonHint}},
 		{"VO+Shift+N", []string{buttonHint}},
+		{"VO+ArrowRight", []string{"list", "2 items", listHint}},
+		{"VO+Shift+N", []string{listHint}},
+		{"VO+ArrowRight", []string{"Apples", "1 of 2"}},
+		{"VO+Shift+N", []string{}},
+		{"VO+ArrowRight", []string{"Pears", "2 of 2"}},
+		{"VO+ArrowRight", []string{"Small", "radio button", "1 of 1", radioHint}},
+		{"VO+Shift+N", []string{radioHint}},
 	} {
 		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
 			t.Errorf("%s: VoiceOver %q, want %q", s.key, vo, s.want)

@@ -112,14 +112,14 @@ func TestE2EVoiceOverCursorWalksThroughTable(t *testing.T) {
 		want []string
 	}{
 		{"VO+ArrowRight", []string{"Scores", "heading level 1"}},
-		{"VO+ArrowRight", []string{"table", "3 rows, 2 columns"}},
-		{"VO+ArrowRight", nil}, // the row
+		{"VO+ArrowRight", []string{"table", "3 rows, 2 columns", "To start interacting with the items in this table, press Control-Option-Shift-Down Arrow."}},
+		{"VO+ArrowRight", []string{"To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}}, // the row
 		{"VO+ArrowRight", []string{"Name", "column header"}},
 		{"VO+ArrowRight", []string{"Age", "column header"}},
-		{"VO+ArrowRight", nil}, // the next row, no boundary at the first's end
+		{"VO+ArrowRight", []string{"To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}}, // the next row, no boundary at the first's end
 		{"VO+ArrowRight", []string{"Ann", "row header"}},
 		{"VO+ArrowRight", []string{"30", "Age", "row 2 of 3, column 2 of 2"}},
-		{"VO+ArrowRight", nil},
+		{"VO+ArrowRight", []string{"To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}},
 		{"VO+ArrowRight", []string{"Bob", "row header"}},
 		{"VO+ArrowDown", nil}, // the bottom of the column: boundary
 		{"VO+ArrowRight", []string{"70", "Age", "row 3 of 3, column 2 of 2"}},
@@ -150,7 +150,7 @@ func TestE2EVoiceOverCursorFocusableGrid(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"VO+ArrowRight", []string{"G", "table", "2 rows, 2 columns"}},
+		{"VO+ArrowRight", []string{"G", "table", "2 rows, 2 columns", "To start interacting with the items in this table, press Control-Option-Shift-Down Arrow."}},
 		{"VO+Shift+ArrowDown", []string{"A", "column header"}},
 		{"VO+ArrowDown", []string{"a1", "row 2 of 2, column 1 of 2"}}, // focus moves to a1
 		{"VO+ArrowRight", []string{"b1", "B", "row 2 of 2, column 2 of 2"}},
@@ -178,7 +178,7 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 		want   []string
 		result string
 	}{
-		{"VO+ArrowRight", []string{"Scores", "table", "3 rows, 3 columns"}, ""},
+		{"VO+ArrowRight", []string{"Scores", "table", "3 rows, 3 columns", "To start interacting with the items in this table, press Control-Option-Shift-Down Arrow."}, ""},
 		{"VO+Shift+ArrowDown", []string{"Name", "column header"}, "first cell"},
 		{"VO+ArrowRight", []string{"Math", "column header"}, ""},
 		{"VO+ArrowDown", []string{"90", "Ann", "row 2 of 3, column 2 of 3"}, ""},
@@ -203,7 +203,7 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 		{"VO+Shift+ArrowUp", []string{"out of table"}, ""},
 		{"VO+C", []string{"S"}, ""}, // the table's name's first character
 		{"VO+R", nil, "isn't on a table cell"},
-		{"VO+Shift+ArrowRight", []string{"Gaps", "table", "2 rows, 3 columns"}, ""},
+		{"VO+Shift+ArrowRight", []string{"Gaps", "table", "2 rows, 3 columns", "To start interacting with the items in this table, press Control-Option-Shift-Down Arrow."}, ""},
 		{"VO+Shift+ArrowDown", []string{"A", "column header"}, ""},
 		{"VO+ArrowDown", []string{"1", "row 2 of 2, column 1 of 3"}, ""},
 		{"VO+ArrowRight", []string{"3", "C", "row 2 of 2, column 3 of 3"}, ""}, // the blank column passed over

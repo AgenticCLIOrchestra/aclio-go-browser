@@ -2,6 +2,8 @@ package preset
 
 import (
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -43,6 +45,23 @@ func TestVoiceOverHelpTagDescriptions(t *testing.T) {
 			t.Errorf("%q (fieldset %v): AnnounceNVDA = %q", c.from, c.fieldset, got)
 		}
 	}
+	// The new instructions are VoiceOver's alone: NVDA reads a radio
+	// button, a disclosure triangle and a group the cursor is on as before.
+	for _, fe := range []*FocusedElement{
+		{Role: ptr("radio"), Name: ptr("Small"), Description: ptr("Fits a cup"), AXState: AXState{DescriptionFrom: "title"}},
+		{Role: ptr("button"), Name: ptr("More"), ChromeRole: "DisclosureTriangle", Description: ptr("Shows details"), AXState: AXState{DescriptionFrom: "title"}},
+		{Role: ptr("list"), Name: ptr("Fruit"), Description: ptr("Picked today"), AXState: AXState{DescriptionFrom: "title"}},
+	} {
+		plain := AnnounceNVDA(nil, nil, fe, nil)
+		g := *fe
+		g.VoiceOverGroup = true
+		if got := AnnounceNVDA(nil, nil, &g, nil); !reflect.DeepEqual(got, plain) {
+			t.Errorf("%s: AnnounceNVDA marked as a group = %q, want %q", *fe.Role, got, plain)
+		}
+		if !slices.Contains(plain, *fe.Description) || slices.ContainsFunc(plain, func(s string) bool { return strings.HasPrefix(s, "To ") }) {
+			t.Errorf("%s: AnnounceNVDA = %q, want its description and no instructions", *fe.Role, plain)
+		}
+	}
 	if got := VoiceOverHelpTag(button("title", false)); got != "Saves the draft" {
 		t.Errorf("VoiceOverHelpTag(title) = %q", got)
 	}
@@ -77,6 +96,20 @@ func TestVoiceOverInstructions(t *testing.T) {
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Menu"), AXState: AXState{HasPopup: ptr("menu")}}, []string{"To display a list of options, press Control-Option-Space."}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{Autocomplete: ptr("list")}}, nil},
 		{&FocusedElement{Role: ptr("heading"), Name: ptr("Intro")}, nil},
+		{&FocusedElement{Role: ptr("radio"), Name: ptr("Small")}, []string{"To select this radio button, press Control-Option-Space."}},
+		{&FocusedElement{Role: ptr("slider"), Name: ptr("Volume")}, []string{"To begin interacting with this slider, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("tab"), Name: ptr("Prices")}, []string{"To select this tab, press Control-Option-Space."}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("More"), ChromeRole: "DisclosureTriangle"}, []string{"To expand or collapse this disclosure triangle, press Control-Option-Space."}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("More"), ChromeRole: "DisclosureTriangleGrouped"}, []string{"To expand or collapse this disclosure triangle, press Control-Option-Space."}},
+		// A toggle button is a button, ahead of a popup, as its role word.
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("false")}}, []string{"To click this button, press Control-Option-Space."}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Mode"), AXState: AXState{Pressed: ptr("true"), HasPopup: ptr("menu")}}, []string{"To click this button, press Control-Option-Space."}},
+		// A group the cursor is on, not interacting: its role in the hint.
+		{&FocusedElement{Role: ptr("list"), Name: ptr("Fruit"), VoiceOverGroup: true}, []string{"To start interacting with the items in this list, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("navigation"), Name: ptr("Main"), VoiceOverGroup: true}, []string{"To start interacting with the items in this navigation, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("table"), Name: ptr("People"), VoiceOverGroup: true}, []string{"To start interacting with the items in this table, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("row"), Name: ptr("Ann"), VoiceOverGroup: true}, []string{"To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("list"), Name: ptr("Fruit")}, nil},
 	} {
 		if got := VoiceOverHint(c.fe, nil); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s %q: VoiceOverHint = %q, want %q", *c.fe.Role, *c.fe.Name, got, c.want)
@@ -111,5 +144,22 @@ func TestVoiceOverHintOnlyOnLanding(t *testing.T) {
 	}
 	if got := VoiceOverItemHint(nil); got != nil {
 		t.Errorf("nothing focused: VoiceOverItemHint = %q", got)
+	}
+	radio := func(id int) *FocusedElement {
+		return &FocusedElement{Role: ptr("radio"), Name: ptr("Small"), NodeID: id}
+	}
+	if got := VoiceOverHint(radio(6), radio(6)); got != nil {
+		t.Errorf("radio stayed focused: VoiceOverHint = %q, want none", got)
+	}
+	if got := VoiceOverHint(radio(7), radio(6)); !reflect.DeepEqual(got, []string{"To select this radio button, press Control-Option-Space."}) {
+		t.Errorf("radio landed on: VoiceOverHint = %q", got)
+	}
+	// A group the cursor landed on (the session marks it) has the hint to
+	// interact with it, then its help tag; VO-Shift-N reads the same.
+	list := &FocusedElement{Role: ptr("list"), Name: ptr("Fruit"), NodeID: 8, VoiceOverGroup: true,
+		Description: ptr("Picked today"), AXState: AXState{DescriptionFrom: "title"}}
+	want := []string{"To start interacting with the items in this list, press Control-Option-Shift-Down Arrow.", "Picked today"}
+	if got := VoiceOverItemHint(list); !reflect.DeepEqual(got, want) {
+		t.Errorf("group: VoiceOverItemHint = %q, want %q", got, want)
 	}
 }

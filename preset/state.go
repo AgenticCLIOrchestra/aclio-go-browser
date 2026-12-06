@@ -221,6 +221,13 @@ type FocusedElement struct {
 	AXState                                // states and properties, from Chromium's accessibility tree
 	Aria                map[string]string  `json:"aria,omitempty"`             // aria-* attributes no other field covers
 	ActiveDescendant    *ActiveDescendant  `json:"activeDescendant,omitempty"` // element aria-activedescendant points at
+
+	// VoiceOverGroup is set (by the session) when the VoiceOver cursor is
+	// on the element as a group it hasn't interacted with: an element with
+	// items of its own (a list, a table, a landmark). Its hint is then the
+	// instructions to interact with it (voiceOverInstructions' "group").
+	// It is not part of the JSON.
+	VoiceOverGroup bool `json:"-"`
 }
 
 // NameSource is one source of an element's accessible name that had a value,

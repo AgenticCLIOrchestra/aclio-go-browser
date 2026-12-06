@@ -255,6 +255,9 @@ type element struct {
 	// focused and offscreen are Chromium's focused and off screen states,
 	// which NVDA speaks only for a query (NVDAReportFocus sets them).
 	focused, offscreen bool
+	// group is set when the VoiceOver cursor is on it as a group it hasn't
+	// interacted with (FocusedElement.VoiceOverGroup).
+	group bool
 }
 
 // nameFromContents reports whether the name sources give a name that comes
@@ -276,7 +279,7 @@ func elementOf(fe *FocusedElement) element {
 		nvdaPosInSet: fe.NVDAPosInSet, nvdaSetSize: fe.NVDASetSize,
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
 		nameFromContents: nameFromContents(fe.NameSources), cell: fe.TableCell,
-		tableRows: fe.TableRows, tableColumns: fe.TableColumns,
+		tableRows: fe.TableRows, tableColumns: fe.TableColumns, group: fe.VoiceOverGroup,
 	}
 }
 
@@ -420,8 +423,15 @@ func currentWord(c *string) string {
 	return ""
 }
 
+// isDisclosureTriangle reports whether e is a <summary>: Chromium's
+// DisclosureTriangle or DisclosureTriangleGrouped, which it describes to
+// VoiceOver as a "disclosure triangle".
+func isDisclosureTriangle(e element) bool {
+	return e.chromeRole == "DisclosureTriangle" || e.chromeRole == "DisclosureTriangleGrouped"
+}
+
 // roleWord is e's role as spoken: its aria-roledescription if it has one;
-// "heading level N"; "toggle button" for a button with aria-pressed
+// "disclosure triangle" for a <summary>; "heading level N";"toggle button" for a button with aria-pressed
 // (Chromium's toggle button role, which wins over a popup); "pop-up button"
 // for a button that opens a popup and for a combobox that isn't typed into
 // (a native <select>); otherwise the wording's word for the role.
@@ -435,6 +445,9 @@ func roleWord(e element, w wording) string {
 			return "heading level " + strconv.Itoa(*e.state.Level)
 		}
 	case "button":
+		if isDisclosureTriangle(e) {
+			return "disclosure triangle"
+		}
 		if e.state.Pressed != nil {
 			return "toggle button"
 		}
