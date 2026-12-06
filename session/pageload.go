@@ -236,17 +236,34 @@ func voPageLoad(a *announcer, js string) {
 // voPageSummary is VoiceOver's summary of a page with the rotor's lists:
 // its headings and links counted ("3 headings, 1 link").
 func voPageSummary(lists []voList) string {
-	count := func(name, one, many string) string {
-		n := 0
-		for _, l := range lists {
-			if l.name == name {
-				n = len(l.items)
-			}
+	return voListCount(lists, "Headings", "heading", "headings") + ", " + voListCount(lists, "Links", "link", "links")
+}
+
+// voPageStatistics is what VO-Shift-I says of a page with the rotor's lists:
+// its headings, links, form controls, tables and landmarks counted ("3
+// headings, 12 links, 2 form controls, 1 table, 4 landmarks"). Apple doesn't
+// document the wording: low confidence, kept here alone.
+func voPageStatistics(lists []voList) string {
+	return strings.Join([]string{
+		voListCount(lists, "Headings", "heading", "headings"),
+		voListCount(lists, "Links", "link", "links"),
+		voListCount(lists, "Form Controls", "form control", "form controls"),
+		voListCount(lists, "Tables", "table", "tables"),
+		voListCount(lists, "Landmarks", "landmark", "landmarks"),
+	}, ", ")
+}
+
+// voListCount counts the items of the rotor's list name in lists, worded
+// with one or many ("1 heading", "3 headings"; none: "0 headings").
+func voListCount(lists []voList, name, one, many string) string {
+	n := 0
+	for _, l := range lists {
+		if l.name == name {
+			n = len(l.items)
 		}
-		if n == 1 {
-			return "1 " + one
-		}
-		return fmt.Sprintf("%d %s", n, many)
 	}
-	return count("Headings", "heading", "headings") + ", " + count("Links", "link", "links")
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }

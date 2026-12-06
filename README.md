@@ -285,6 +285,8 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     are in one table, `voWords`.
   - **VO+Shift+Escape** ("Jump to the top level") moves the cursor to the top of the page, as VO+Shift+Home does.
 - **VO+A** reads from the cursor to the end of the document, groups' items included; the cursor ends on the last item.
+  **VO+B** reads from the top of the document to the cursor's item, the cursor staying (see the rotor's web commands
+  below, with the sentence keys VO+Command+PageDown / PageUp).
 - **VO+L / VO+P / VO+S / VO+W / VO+C** read the line (a static text's first drawn line; an element's text), the
   paragraph (the paragraph, heading, list item or cell around the item), the sentence, the word and the character at
   the start of the item. VO+W pressed again right after spells the word, a third time phonetically ("foxtrot",
@@ -1296,8 +1298,27 @@ does nothing. Everything below is spoken by VoiceOver alone.
 - **The Item Chooser** (VO+I) lists every item in the window, in order: each element read as one piece (a heading,
   then a link in it, a form control, …) as an item, and each run of text. It filters, moves and jumps as the rotor's
   lists do ("Item Chooser" is said as it opens).
-- Quick Nav, web spots, VO-arrow cursor navigation and interacting with groups are simulated as the VoiceOver
-  cursor's section above describes.
+- **Web commands** (Apple's [web commands](https://support.apple.com/en-in/guide/voiceover/vo27972/8)), all from
+  VoiceOver's cursor, moving it as the rotor's jumps do (focus too, onto an item that can take it), "(no more)" when
+  there is none that way:
+  - **VO+Command+N / VO+Command+Shift+N** move to the next / previous auto web spot: the rotor's Web Spots items, its
+    headings and landmarks (the same low-confidence stand-in).
+  - **VO+Command+F / VO+Command+Shift+F** move to the next / previous frame (an iframe, worded as the rotor's Frames
+    list words it: its name, else its text, then "frame").
+  - **VO+Command+Shift+}** sets a web spot on the item in VoiceOver's cursor, **VO+Command+Shift+{** removes it, and
+    **VO+Command+] / VO+Command+[** move to the next / previous web spot. Web spots are kept per tab and URL (its
+    fragment aside) for the session. Apple doesn't document what VoiceOver says as one is set or removed: "Web spot
+    created" / "Web spot removed" (low confidence). Playwright's `BracketRight` / `BracketLeft` work too, and Shift with
+    `]` / `[` is `}` / `{`. The sweet spot (VO-Command-Shift-}-}) isn't simulated.
+  - **VO+B** reads from the top of the web page to the cursor's item, as VO+A does onwards; the cursor stays.
+  - **VO+Command+PageDown / VO+Command+PageUp** read the next / previous sentence of the cursor's paragraph (split as
+    VO+S splits it), then go on to the next / previous item outside that paragraph (its first sentence; going back,
+    its last), the cursor moving there.
+  - **VO+Shift+I** reads the page's statistics, counted from the rotor's lists: "3 headings, 12 links, 2 form
+    controls, 1 table, 4 landmarks". Apple doesn't document the wording (low confidence). Apple's current page writes
+    the key VO-Shift-Vertical Line, so `VO+Shift+|` does the same.
+- Quick Nav, VO-arrow cursor navigation and interacting with groups are simulated as the VoiceOver cursor's section
+  above describes.
 
 VoiceOver's tables follow what Chromium gives it on macOS (`ax_platform_node_mac.mm`, `ax_platform_node_cocoa.mm`): a table and a grid are AXTable ("table"), a cell and a grid cell AXCell, with each cell's row and column index ranges, its header cells and the table's row and column counts. VoiceOver Utility's "Speak column and row numbers" (Web > Navigation) is on, VoiceOver's default:
 

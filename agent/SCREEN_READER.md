@@ -23,7 +23,13 @@ VoiceOver also reads what can't be focused (text, headings, images) when
 moved through with its VoiceOver cursor, by VO+ keys where you may press keys;
 that is VoiceOver's alone, so NVDA's feed is empty for those keys.
 VO+ArrowRight goes into a list, table or landmark as it comes to it, after
-saying the group ("list", "3 items"); VO+Shift+ArrowRight steps over it. An
+saying the group ("list", "3 items"); VO+Shift+ArrowRight steps over it.
+VO+B reads from the top of the page to the VoiceOver cursor without moving it,
+VO+Command+PageDown / PageUp read the next / previous sentence, VO+Shift+I the
+page's counts of headings, links, form controls, tables and landmarks, and
+VO+Command+N / F / ] (with Shift or [, back) move to the next auto web spot,
+frame or web spot (VO+Command+Shift+} sets one, VO+Command+Shift+{ removes
+it). An
 image with no alt text is never a VoiceOver cursor item: by default VoiceOver
 only goes to images with alt text. VoiceOver's interaction keys act on the
 item under its cursor: VO+Shift+Space clicks the mouse there (twice, a

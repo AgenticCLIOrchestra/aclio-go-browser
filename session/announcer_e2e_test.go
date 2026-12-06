@@ -602,6 +602,22 @@ func TestE2ELiveRegionTabsAndFrames(t *testing.T) {
 		!reflect.DeepEqual(nvda, []string{"alert", "Frame error", "Retry", "button"}) {
 		t.Errorf("alert in an iframe: VoiceOver %q, NVDA %q", vo, nvda)
 	}
+	// VO+Command+F / Shift+F move VoiceOver's cursor to the next / previous
+	// frame; "(no more)" past the last.
+	TakeAnnouncements(b)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+Command+Shift+F", []string{"(no more)"}},
+		{"VO+Command+F", []string{"in a frame Frame error Retry frame"}}, // an unnamed frame named by its text, as the rotor words it
+		{"VO+Command+F", []string{"(no more)"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
+		}
+	}
 }
 
 // Focus announcements are unchanged and carry no stray live entries, and a

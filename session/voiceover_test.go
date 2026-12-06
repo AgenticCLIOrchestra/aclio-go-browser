@@ -25,6 +25,16 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Shift+Escape", key{base: "Escape", shift: true, vo: true}},
 		{"NVDA+ArrowDown", key{base: "ArrowDown", nvda: true}},
 		{"CapsLock+A", key{base: "a", nvda: true}}, // still NVDA's
+		// Apple's web commands.
+		{"VO+Command+F", key{base: "f", vo: true, cmd: true}},
+		{"VO+Command+Shift+N", key{base: "n", shift: true, vo: true, cmd: true}},
+		{"VO+Command+]", key{base: "]", vo: true, cmd: true}},
+		{"VO+Command+[", key{base: "[", vo: true, cmd: true}},
+		{"VO+Command+Shift+}", key{base: "}", shift: true, vo: true, cmd: true}},
+		{"VO+Command+Shift+{", key{base: "{", shift: true, vo: true, cmd: true}},
+		{"VO+Command+PageDown", key{base: "PageDown", vo: true, cmd: true}},
+		{"VO+B", key{base: "b", vo: true}},
+		{"VO+Shift+I", key{base: "i", shift: true, vo: true}},
 	} {
 		if got := parseKey(c.in); got != c.want {
 			t.Errorf("parseKey(%q) = %+v, want %+v", c.in, got, c.want)
@@ -149,6 +159,12 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Backslash", "vo+backslash", "Control+Alt+Backslash"},
 		{"VO+Shift+L", "vo+shift+l", "Control+Alt+Shift+l"},
 		{"VO+Shift+Escape", "vo+shift+escape", "Control+Alt+Shift+Escape"},
+		{"VO+Command+Shift+}", "vo+shift+cmd+}", "Control+Alt+Shift+Meta+}"},
+		{"VO+Command+]", "vo+cmd+]", "Control+Alt+Meta+]"},
+		{"VO+Command+PageDown", "vo+cmd+pagedown", "Control+Alt+Meta+PageDown"},
+		{"VO+Command+PageUp", "vo+cmd+pageup", "Control+Alt+Meta+PageUp"},
+		{"VO+Shift+I", "vo+shift+i", "Control+Alt+Shift+i"},
+		{"VO+B", "vo+b", "Control+Alt+b"},
 	} {
 		k := parseKey(c.key)
 		if !k.vo || k.nvda {
@@ -163,6 +179,32 @@ func TestVoiceOverKeys(t *testing.T) {
 	}
 	if k := parseKey("NVDA+z"); k.vo {
 		t.Error("NVDA+z parsed as a VO key")
+	}
+	// The web spot keys, in any of the ways a caller may write them.
+	for in, want := range map[string]string{
+		"VO+Command+]": "]", "VO+Command+[": "[", "VO+Command+Shift+}": "}", "VO+Command+Shift+{": "{",
+		"VO+Command+}": "}", "VO+Command+Shift+]": "}", "VO+Command+BracketRight": "]",
+		"VO+Command+Shift+BracketLeft": "{", "VO+Command+N": "",
+	} {
+		if got := voBracket(parseKey(in)); got != want {
+			t.Errorf("voBracket(%s) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// VO-Shift-I's statistics count the rotor's headings, links, form
+// controls, tables and landmarks.
+func TestVoPageStatistics(t *testing.T) {
+	lists := []voList{
+		{name: "Headings", items: make([]voItem, 3)}, {name: "Links", items: make([]voItem, 12)},
+		{name: "Form Controls", items: make([]voItem, 2)}, {name: "Tables", items: make([]voItem, 1)},
+		{name: "Landmarks", items: make([]voItem, 4)}, {name: "Web Spots", items: make([]voItem, 7)},
+	}
+	if got, want := voPageStatistics(lists), "3 headings, 12 links, 2 form controls, 1 table, 4 landmarks"; got != want {
+		t.Errorf("statistics %q, want %q", got, want)
+	}
+	if got, want := voPageStatistics(nil), "0 headings, 0 links, 0 form controls, 0 tables, 0 landmarks"; got != want {
+		t.Errorf("statistics of nothing %q, want %q", got, want)
 	}
 }
 
