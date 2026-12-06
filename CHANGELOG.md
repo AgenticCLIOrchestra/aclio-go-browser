@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.150.0] - 2026-12-06
+
+### Added
+- VoiceOver on page load: when the active tab's top document finishes loading (`goTo`, a link, a reload) without the page focusing an element, VoiceOver's cursor moves to the web area, as VoiceOver answers Chromium's load-complete notification, and VoiceOver alone says the page's title, then "HTML content" (Chromium's web area role description; medium confidence on the wording). It speaks only while VoiceOver is on (NVDA in focus mode after its own page load handling)
+- `Preset.VoiceOverSpeakSummary` / `session.SetVoiceOverSpeakSummary` ("Speak webpage summary"): after the title, "N headings, M links" from the rotor's lists (low confidence on the wording), and `Preset.VoiceOverAutoSpeak` / `session.SetVoiceOverAutoSpeak` ("Automatically speak the webpage"): the page read from the top as `VO+A` does, the cursor ending on the last item. Apple doesn't state their defaults: both are off (low confidence); the agent's prompt says when one is on
+- `TestE2EVoiceOverPageLoad`, `TestVoPageSummary`, `TestVoiceOverPageLoadInPrompt`; `TestE2EPageLoad` and `TestE2EPageLoadFocusedField` check VoiceOver's feed
+
+### Changed
+- A page loading in the same tab starts its VoiceOver cursor over (before, only a tab switch did), its rotor menus and Find field closing; NVDA's page load and feed don't change
+- The agent's prompt (`SCREEN_READER.md`) and the README describe VoiceOver's page load
+
 ## [0.149.0] - 2026-12-06
 
 ### Added
@@ -1654,6 +1665,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.150.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.149.0...v0.150.0
 [0.149.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.148.0...v0.149.0
 [0.148.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.147.0...v0.148.0
 [0.147.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.146.0...v0.147.0

@@ -71,8 +71,10 @@ import (
 // (the focus change is announced as any is, by both readers, saying the
 // item), and focus moving (Tab, a click, the page's script) brings the
 // cursor to the focused element. Only a new document starts a tab's cursor
-// over (attachAnnouncer): a same-page link moves it to the element the
-// fragment names (fragmentMove), a pushState route keeps it.
+// over: another tab's (attachAnnouncer), or the same tab's loading, which
+// puts it on the web area (voPageLoad, pageload.go). A same-page link moves
+// it to the element the fragment names (fragmentMove), a pushState route
+// keeps it.
 
 // voState is VoiceOver's own state, on the announcer.
 type voState struct {
@@ -296,8 +298,8 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	if a.vo == nil {
 		a.vo = &voState{}
 	}
-	// Only a new document starts the cursor over (attachAnnouncer): a
-	// same-page link or a pushState route keeps it, and a fragment moves it
+	// Only a new document starts the cursor over (attachAnnouncer,
+	// voPageLoad): a same-page link or a pushState route keeps it, and a fragment moves it
 	// to the element it names, as VoiceOver follows a link into the page.
 	if cur := voCursorOf(a); a.page != nil && a.page.URL() != cur.url {
 		url := a.page.URL()
@@ -1725,7 +1727,8 @@ func voTreeText(t *voTree, i int) string {
 }
 
 // voCursorOf is a's VoiceOver cursor in its tab, made when first needed
-// (attachAnnouncer drops it in another document).
+// (attachAnnouncer drops it in another document, voPageLoad starts it over
+// at the web area when its document loads).
 func voCursorOf(a *announcer) *voCursor {
 	if a.vo == nil {
 		a.vo = &voState{}

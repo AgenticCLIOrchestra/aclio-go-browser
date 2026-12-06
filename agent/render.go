@@ -127,6 +127,12 @@ func screenReaderText(p preset.Preset) string {
 	if p.VoiceOverHintsOff {
 		text += "\n\n" + voiceOverHintsOffGuide
 	}
+	if p.VoiceOverSpeakSummary {
+		text += "\n\n" + voiceOverSummaryGuide
+	}
+	if p.VoiceOverAutoSpeak {
+		text += "\n\n" + voiceOverAutoSpeakGuide
+	}
 	if g := nvdaSettingsDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -188,6 +194,18 @@ moved.`
 // off that it won't hear them.
 const voiceOverHintsOffGuide = `VoiceOver's hints are off here: it speaks no instructions or help tag after a
 pause on an item. VO+Shift+N and VO+Shift+H still read them.`
+
+// voiceOverSummaryGuide tells an agent whose preset turns on VoiceOver's
+// "Speak webpage summary" what it hears when a page loads.
+const voiceOverSummaryGuide = `VoiceOver's webpage summary is on here: when a page loads, after its title and
+"HTML content", VoiceOver says how many headings and links it has ("3
+headings, 12 links").`
+
+// voiceOverAutoSpeakGuide tells an agent whose preset turns on VoiceOver's
+// "Automatically speak the webpage" what it hears when a page loads.
+const voiceOverAutoSpeakGuide = `VoiceOver automatically speaks the webpage here: when a page loads, after its
+title, VoiceOver reads the page from the top as VO+A does, and its VoiceOver
+cursor ends on the last item read.`
 
 // nvdaSettingsKeysGuide explains the keys that toggle NVDA's settings, for a
 // preset that allows pressing keys.

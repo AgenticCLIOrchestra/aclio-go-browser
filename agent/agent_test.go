@@ -415,3 +415,29 @@ func TestVoiceOverHintsInPrompt(t *testing.T) {
 		t.Error("prompt doesn't say hints are off")
 	}
 }
+
+// The prompt says what VoiceOver says when a page loads, and when a preset
+// turns on its webpage summary or automatic speaking.
+func TestVoiceOverPageLoadInPrompt(t *testing.T) {
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, `its title, then "HTML content"`) {
+		t.Error("prompt doesn't say what VoiceOver says on page load")
+	}
+	if strings.Contains(got, "webpage summary is on") || strings.Contains(got, "automatically speaks the webpage") {
+		t.Error("prompt says a page load setting is on with both off")
+	}
+	p.VoiceOverSpeakSummary, p.VoiceOverAutoSpeak = true, true
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "VoiceOver's webpage summary is on here") {
+		t.Error("prompt doesn't say the webpage summary is on")
+	}
+	if !strings.Contains(got, "VoiceOver automatically speaks the webpage here") {
+		t.Error("prompt doesn't say VoiceOver speaks the webpage")
+	}
+}

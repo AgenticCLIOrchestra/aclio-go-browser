@@ -63,6 +63,9 @@ type announcer struct {
 	// VoiceOverHintsOff.
 	hint     []string
 	hintsOff bool
+	// voLoad is what VoiceOver speaks when a page loads, after its title
+	// (pageload.go).
+	voLoad voLoadSettings
 
 	signal chan struct{} // the page has queued something
 	done   chan struct{} // closed by Close
@@ -555,7 +558,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 		return nil
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
-		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff}
+		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, voLoad: b.voiceOverLoad}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
 		return fmt.Errorf("session: installing the announcer: %w", err)
@@ -673,8 +676,9 @@ func processLocked(a *announcer) {
 				}
 				continue
 			}
-			if v != "" && v[0] == 'l' && src.frame == nil { // the page loaded: NVDA's browse mode starts on it
+			if v != "" && v[0] == 'l' && src.frame == nil { // the page loaded: NVDA's browse mode starts on it, VoiceOver's cursor moves to it
 				pageLoad(a, v[1:])
+				voPageLoad(a, v[1:]) // after NVDA's, whose browse mode turns VoiceOver off
 				continue
 			}
 			if v != "" && v[0] == 'n' { // the page called ariaNotify

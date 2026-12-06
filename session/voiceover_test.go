@@ -164,3 +164,20 @@ func TestRememberVoiceOverSpeech(t *testing.T) {
 		t.Errorf("last speech %q", got)
 	}
 }
+
+// VoiceOver's webpage summary counts the rotor's headings and links.
+func TestVoPageSummary(t *testing.T) {
+	for _, c := range []struct {
+		headings, links int
+		want            string
+	}{
+		{0, 0, "0 headings, 0 links"},
+		{1, 1, "1 heading, 1 link"},
+		{14, 52, "14 headings, 52 links"},
+	} {
+		lists := []voList{{name: "Headings", items: make([]voItem, c.headings)}, {name: "Links", items: make([]voItem, c.links)}, {name: "Form Controls", items: make([]voItem, 3)}}
+		if got := voPageSummary(lists); got != c.want {
+			t.Errorf("%d headings, %d links: %q, want %q", c.headings, c.links, got, c.want)
+		}
+	}
+}
