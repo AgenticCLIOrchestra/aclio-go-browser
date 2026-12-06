@@ -218,13 +218,15 @@ func reportCurrentSelection(a *announcer, browse bool, repeats int) (shown bool,
 		}
 		text = []rune(s)
 	}
+	// NVDA's text has no breaks between blocks, as in selectionMessage.
+	n := len(text) - strings.Count(string(text), "\n")
 	switch {
 	case len(text) == 0:
 		sayNVDA(a, tr(a, "No selection"))
 	case repeats == 3:
 		openBrowseable(a, tr(a, "NVDA Message"), string(text)) // ui.browseableMessage's default title
 		return true, nil
-	case repeats > 0 && len(text) < maxSelectionLength(settingsOf(a)):
+	case repeats > 0 && n < maxSelectionLength(settingsOf(a)):
 		saySpelling(a, string(text), repeats > 1)
 	default:
 		sayNVDA(a, selectedMessage(localeOf(a), settingsOf(a), text))
