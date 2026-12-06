@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.155.0] - 2026-12-06
+
+### Added
+- NVDA+Alt+M (`script_interactWithMath`) is NVDA's command in every mode (browse, focus, review) and never reaches the page: with no math around the review cursor's position or at the navigator object, NVDA says "Not math" (from NVDA's catalogue). Math is a `<math>` element (Chromium's `MathMLMath`, `ROLE_SYSTEM_EQUATION` to NVDA) or a `role="math"` element with a `data-mathml` attribute or a single `<math>` child (`ia2Web.Math._get_mathMl`). On math, MathCAT's interaction isn't simulated: nothing happens and the result says so
+- `TestE2EMath` and a `/math` test page
+
+### Changed
+- The README's statement on math: MathCAT's speech and interaction are still not simulated; NVDA+Alt+M is. VoiceOver is unchanged
+
 ## [0.154.0] - 2026-12-06
 
 ### Added
@@ -1716,6 +1725,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.155.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.154.0...v0.155.0
 [0.154.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.153.0...v0.154.0
 [0.153.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.152.0...v0.153.0
 [0.152.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.151.0...v0.152.0
