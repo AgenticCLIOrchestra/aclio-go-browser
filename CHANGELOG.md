@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.144.0] - 2026-12-05
+
+### Added
+- In an editable field, the simulated VoiceOver echoes the keys as VoiceOver on macOS does with VoiceOver Utility's defaults (Verbosity > Text), its items its alone. The field's text and caret are read before and after each key, as NVDA's are:
+  - **Typing** ("Characters and Words"): each typed character ("h", "i"), and the word a space or punctuation finishes ("hi" for the space, not "space"; "there", "period" for a full stop); nothing in a password field
+  - **Deleting** ("Change Pitch"): the character (or text) deleted, as plain text
+  - **Moving the caret** ("Speak text the cursor passes"): the character an arrow passed, the word a word move passed, the line ArrowUp / ArrowDown and Page Up / Page Down arrive on; in a rich text editor, from its blocks as NVDA lays them out, not its `innerText`
+- `TestVoiceOverEcho`, `TestVoiceOverKeyEchoes`, `TestE2EVoiceOverEditingEcho`
+
+### Fixed
+- VoiceOver no longer re-reads an editable field's whole value on every change ("a", "ab", "abc" while typing "abc"): Chromium tells VoiceOver only the text inserted or deleted, so `preset.Announce` leaves out the value of a field `preset.NVDAEditable` accepts, as NVDA already did. NVDA's speech is unchanged
+
+### Changed
+- `TestE2ELiveRegionSearch` expects VoiceOver's typed character ("z"), not the field's value ("az"); `TestAnnounceSameElement` expects a text field's value change to be silent, and a read-only field's and a slider's to be spoken
+
 ## [0.143.0] - 2026-12-05
 
 ### Added
@@ -1576,6 +1591,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.144.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.143.0...v0.144.0
 [0.143.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.142.0...v0.143.0
 [0.142.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.141.0...v0.142.0
 [0.141.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.140.0...v0.141.0

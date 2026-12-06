@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"runtime"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -14,6 +15,7 @@ const editingPage = `<!doctype html><title>Edit</title>
 <label for="t">Name</label> <input id="t">
 <label for="pw">PIN</label> <input id="pw" type="password">
 <label for="ta">Notes</label> <textarea id="ta"></textarea>
+<div contenteditable id="rich" aria-label="Body"><p>One</p><p>Two words</p></div>
 <div role="listbox" tabindex="0" id="lb" aria-label="Food" aria-activedescendant="o1">
   <div role="group" aria-label="Fruit"><div role="option" id="o1">Apple</div><div role="option" id="o2">Pear</div></div>
   <div role="group" aria-label="Vegetables"><div role="option" id="o3">Leek</div></div>
@@ -116,4 +118,73 @@ func TestE2EFocusModeEditing(t *testing.T) {
 	focus("#ab", []string{"Settings", "dialog", "Close", "button"}) // role="dialog": no text
 	// A full stop after a space doesn't end a sentence to NVDA: it's a "dot".
 	focus("#alb", []string{"Session expiring", "dialog", "You will be signed out dot", "Stay", "button"})
+}
+
+// VoiceOver in an editable field echoes what each key did, as Chromium tells
+// it the text inserted or deleted and the caret's moves: the typed character,
+// the word a space or punctuation finishes, the character deleted, the text
+// the caret passed, the line arrived on; never the field's whole value, and
+// nothing in a password field. NVDA's echo is unchanged beside it.
+func TestE2EVoiceOverEditingEcho(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, editingServer(t), "/edit")
+	expect := func(label string, wantVO, wantNVDA []string, as ...action.Action) {
+		t.Helper()
+		nvda, vo, _ := browseStep(t, b, as...)
+		if len(vo)+len(wantVO) > 0 && !reflect.DeepEqual(vo, wantVO) {
+			t.Errorf("%s: VoiceOver %q, want %q", label, vo, wantVO)
+		}
+		if wantNVDA != nil && !reflect.DeepEqual(nvda, wantNVDA) {
+			t.Errorf("%s: NVDA %q, want %q", label, nvda, wantNVDA)
+		}
+	}
+	if err := b.active.Focus("#t"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	expect("typing", []string{"h", "i", "hi", "t", "h", "e", "r", "e"},
+		[]string{"h", "i", "space", "t", "h", "e", "r", "e"}, typeText("#t", "hi there"))
+	expect("punctuation", []string{"there", "period"}, []string{"dot"}, press("."))
+	expect("backspace", []string{"period"}, []string{"dot"}, press("Backspace"))
+	expect("arrow left", []string{"e"}, nil, press("ArrowLeft"))
+	expect("end", []string{"e"}, nil, press("End"))
+	// The word move is Alt+ArrowLeft in Chromium on macOS, where
+	// Control+ArrowLeft goes to the start of the line.
+	wordLeft := "Control+ArrowLeft"
+	if runtime.GOOS == "darwin" {
+		wordLeft = "Alt+ArrowLeft"
+	}
+	expect("word left", []string{"there"}, nil, press(wordLeft))
+	expect("arrow right", []string{"t"}, nil, press("ArrowRight"))
+
+	if err := b.active.Focus("#pw"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	expect("password", nil, []string{"star", "star"}, typeText("#pw", "12"))
+	expect("password backspace", nil, nil, press("Backspace"))
+
+	if err := b.active.Focus("#ta"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	expect("textarea", []string{"o", "n", "e", "one", "t", "w", "o"}, nil, typeText("#ta", "one\ntwo"))
+	expect("line up", []string{"one"}, nil, press("ArrowUp"))
+
+	// A rich text editor's lines are its blocks, as NVDA reads them: the
+	// caret's moves are worked out from those, not from its innerText.
+	if _, err := b.active.Evaluate(`() => {
+		const ed = document.getElementById('rich'); ed.focus();
+		const r = document.createRange(); r.setStart(ed.firstChild.firstChild, 3); r.collapse(true);
+		const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+	}`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	expect("rich punctuation", []string{"One", "exclamation point"}, nil, press("!"))
+	expect("rich enter", []string{"new line"}, nil, press("Enter"))
+	expect("rich typing", []string{"x"}, nil, press("x"))
+	expect("rich line down", []string{"Two words"}, nil, press("ArrowDown"))
+	expect("rich line up", []string{"x"}, nil, press("ArrowUp"))
+	expect("rich home", []string{"x"}, nil, press("Home"))
 }

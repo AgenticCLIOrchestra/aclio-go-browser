@@ -1,0 +1,338 @@
+package session
+
+import (
+	"strings"
+	"unicode"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// The simulated VoiceOver in an editable field (one preset.NVDAEditable
+// accepts), with VoiceOver Utility's defaults (Verbosity > Text). Chromium
+// on macOS tells VoiceOver only what a key did: a value change carries the
+// text inserted and the text deleted (AXTextChangeValues, typing for one
+// character), and a selection change the old and new caret, from which
+// VoiceOver works out the text the caret passed. So VoiceOver never re-reads
+// the field's value (see preset's changedItems); it echoes:
+//
+//   - typing ("While typing speak: Characters and Words"): each typed
+//     character ("h", "i"), and the word it finishes when a space or
+//     punctuation follows, read from the field: "hi" for the space (no
+//     "space" with it), "hi" then "comma" for a comma; a space or
+//     punctuation with no word before it is named ("space", "comma"). A
+//     password field echoes nothing;
+//   - deleting ("When deleting text: Change Pitch"): the text deleted, a
+//     character by its name ("a", "space"), as plain text (the lower pitch
+//     can't be written down);
+//   - moving the caret ("When moving the cursor: Speak text the cursor
+//     passes"): the character passed by an arrow, the word (or text) passed
+//     by a word move, the line arrived on by ArrowUp / ArrowDown and Page Up /
+//     Page Down ("blank" for an empty one). A selection change isn't echoed.
+//
+// The field's text and caret are read before and after each key, as NVDA's
+// are (editing.go), so what is spoken is what the browser did. The echoes
+// are VoiceOver's alone, so NVDA's feed doesn't change. VoiceOver hears keys
+// only when NVDA is in focus mode (and not reviewing); otherwise it is off.
+
+// voiceOverCaret is an editable field's text and caret as VoiceOver reads
+// them, with a mark telling the focused element apart from another. In a
+// rich text editor (fieldCaret.Rich) the text is the editor's innerText,
+// with blank lines between its blocks, which is right for what a key typed
+// or deleted but not for its lines: line and off are then the caret in
+// NVDA's buffer of the page (richCaret), its lines the editor's, when
+// richOK is set.
+type voiceOverCaret struct {
+	fieldCaret
+	ID        float64 `json:"id"`
+	line, off int
+	richOK    bool
+}
+
+// voiceOverCaretJS is fieldCaretJS with the focused element's mark (a random
+// number kept on it under a symbol of its own).
+const voiceOverCaretJS = `function () {
+  const r = (` + fieldCaretJS + `).call(this);
+  const k = Symbol.for('aclio.voiceOverField');
+  if (!this[k]) this[k] = Math.random() + 1;
+  r.id = this[k];
+  return r;
+}`
+
+// voiceOverEditing reports whether VoiceOver hears keys in a's focused
+// field: an editable field (as NVDA has it), keys reaching the page with
+// VoiceOver on (NVDA in focus mode, not reviewing).
+func voiceOverEditing(a *announcer) bool {
+	if a == nil || a.cdp == nil || modeOf(a.nvda) != action.NVDAModeFocus || (a.nvda != nil && a.nvda.inReview) {
+		return false
+	}
+	return preset.NVDAEditable(a.last)
+}
+
+// voiceOverCaretOf reads a's focused field for VoiceOver, its offsets in
+// runes as caretOf has them. Call it with a.mu held.
+func voiceOverCaretOf(a *announcer) voiceOverCaret {
+	var c voiceOverCaret
+	if err := callOnFocus(a, voiceOverCaretJS, &c); err != nil {
+		return voiceOverCaret{}
+	}
+	a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+	if !c.Protected {
+		c.Start, c.End = runeOffset(c.Text, c.Start), runeOffset(c.Text, c.End)
+		for i, w := range c.Wraps {
+			c.Wraps[i] = runeOffset(c.Text, w)
+		}
+	}
+	return c
+}
+
+// voiceOverKeyEchoes reports whether VoiceOver may echo what k does in a
+// field (typing, deleting, moving the caret), and whether it moves by line.
+func voiceOverKeyEchoes(k key) (echoes, line bool) {
+	if k.nvda || k.meta {
+		return false, false
+	}
+	switch k.base {
+	case "ArrowUp", "ArrowDown", "PageUp", "PageDown":
+		return true, true
+	case "ArrowLeft", "ArrowRight", "Home", "End", "Backspace", "Delete", "NumpadDecimal":
+		return true, false
+	case "Space", "Enter", "NumpadEnter":
+		return !k.ctrl && !k.alt, false
+	}
+	return k.isChar(), false
+}
+
+// voiceOverKeyMoves reports whether k can move the caret without typing (an
+// arrow, Home / End, Page Up / Down, with any modifiers VoiceOver echoes):
+// only then does a rich text editor's caret need placing in NVDA's buffer.
+func voiceOverKeyMoves(k key) bool {
+	if k.nvda || k.meta {
+		return false
+	}
+	switch k.base {
+	case "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown":
+		return true
+	}
+	return false
+}
+
+// voiceOverStart reads a's focused field before a key VoiceOver may echo,
+// nil when it won't. In a rich text editor, the caret is placed in NVDA's
+// buffer of the page (rebuilt for it) only for a key that moves it
+// (voiceOverKeyMoves): one that types or deletes changes the text, echoed
+// from that. Call it with a.mu held.
+func voiceOverStart(a *announcer, moves bool) *voiceOverCaret {
+	if !voiceOverEditing(a) {
+		return nil
+	}
+	c := voiceOverCaretOf(a)
+	if !c.OK {
+		return nil
+	}
+	if c.Rich && moves {
+		if buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a)); err == nil {
+			c.line, c.off, c.richOK = richCaret(a, buf)
+		}
+	}
+	return &c
+}
+
+// voiceOverEnd reads the field again after the key and speaks VoiceOver's
+// echo of what changed since before (nil: none), as long as focus stayed on
+// the field. Call it with a.mu held.
+func voiceOverEnd(a *announcer, before *voiceOverCaret, line bool) {
+	if before == nil || !voiceOverEditing(a) {
+		return
+	}
+	after := voiceOverCaretOf(a)
+	if !after.OK || after.ID != before.ID {
+		return
+	}
+	if before.Rich && before.Text == after.Text {
+		sayVoiceOver(a, voiceOverRichMove(a, line, before, after.fieldCaret)...)
+		return
+	}
+	sayVoiceOver(a, voiceOverEcho(a.lang, line, before.fieldCaret, after.fieldCaret)...)
+}
+
+// voiceOverRichMove is VoiceOver's echo of the caret moving in a rich text
+// editor (its text unchanged) from before to after, worked out from the
+// editor's lines in NVDA's buffer of the page, as richEditSpeech reads
+// them: the line arrived on for a move by line ("blank" for an empty one),
+// else the text the caret passed on its line, or the line break when it
+// went onto another. Nothing when the caret can't be placed there, didn't
+// move, or a selection changed.
+func voiceOverRichMove(a *announcer, line bool, before *voiceOverCaret, after fieldCaret) []string {
+	if !before.richOK || before.Start != before.End || after.Start != after.End {
+		return nil
+	}
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
+	if err != nil {
+		return nil
+	}
+	l, off, ok := richCaret(a, buf)
+	if !ok || l == before.line && off == before.off {
+		return nil
+	}
+	text := []rune(lineText(buf.lines[l]))
+	switch {
+	case line && strings.TrimSpace(string(text)) == "":
+		return []string{"blank"}
+	case line:
+		return []string{strings.TrimSpace(string(text))}
+	case l != before.line:
+		return voiceOverText(a.lang, []rune{'\n'})
+	}
+	lo, hi := min(before.off, off), max(before.off, off)
+	lo, hi = min(max(lo, 0), len(text)), min(max(hi, 0), len(text))
+	return voiceOverText(a.lang, text[lo:hi])
+}
+
+// sayVoiceOver adds what VoiceOver alone says.
+func sayVoiceOver(a *announcer, items ...string) {
+	var said []preset.Announcement
+	for _, t := range items {
+		if t != "" {
+			said = append(said, preset.Announcement{Text: t, VoiceOver: true})
+		}
+	}
+	if len(said) > 0 {
+		appendSaid(a, said...)
+	}
+}
+
+// voiceOverEcho is what VoiceOver says, in lang, for a field going from
+// before to after: the text a key typed or deleted, else the text the caret
+// passed (the line arrived on, for a move by line). A password field says
+// nothing.
+func voiceOverEcho(lang preset.Language, line bool, before, after fieldCaret) []string {
+	if before.Protected || after.Protected {
+		return nil
+	}
+	if before.Text != after.Text {
+		return voiceOverEdit(lang, before, after)
+	}
+	if before.Start == after.Start && before.End == after.End {
+		return nil
+	}
+	if before.Start != before.End || after.Start != after.End {
+		return nil // a selection change: not modelled
+	}
+	text := []rune(after.Text)
+	if line {
+		if l := fieldLineText(text, after.Wraps, after.Start); strings.TrimSpace(l) != "" {
+			return []string{l}
+		}
+		return []string{"blank"}
+	}
+	lo, hi := min(before.Start, after.Start), max(before.Start, after.Start)
+	lo, hi = min(max(lo, 0), len(text)), min(max(hi, 0), len(text))
+	return voiceOverText(lang, text[lo:hi])
+}
+
+// voiceOverEdit is VoiceOver's echo of a change to the field's text, as
+// Chromium's computeTextEdit gives it (the text between the common start and
+// the common end): typing echoes the inserted text, deleting the deleted.
+func voiceOverEdit(lang preset.Language, before, after fieldCaret) []string {
+	old, now := []rune(before.Text), []rune(after.Text)
+	p := 0
+	for p < len(old) && p < len(now) && old[p] == now[p] {
+		p++
+	}
+	s := 0
+	for s < len(old)-p && s < len(now)-p && old[len(old)-1-s] == now[len(now)-1-s] {
+		s++
+	}
+	inserted, deleted := now[p:len(now)-s], old[p:len(old)-s]
+	switch {
+	case len(inserted) == 1:
+		return voiceOverTyped(lang, now, p, inserted[0])
+	case len(inserted) > 1:
+		return voiceOverText(lang, inserted)
+	}
+	return voiceOverText(lang, deleted)
+}
+
+// voiceOverTyped is "Characters and Words" for r, typed at offset at of text
+// (the field's text now): a letter, mark or digit is spoken; anything else
+// finishes the word before it, which is spoken, then r is named unless it is
+// white space after a word.
+func voiceOverTyped(lang preset.Language, text []rune, at int, r rune) []string {
+	if voiceOverWordRune(r) {
+		return []string{voiceOverCharName(lang, r)}
+	}
+	start := at
+	for start > 0 && voiceOverWordRune(text[start-1]) {
+		start--
+	}
+	var out []string
+	if start < at {
+		out = append(out, string(text[start:at]))
+	}
+	if len(out) == 0 || !unicode.IsSpace(r) {
+		out = append(out, voiceOverCharName(lang, r))
+	}
+	return out
+}
+
+// voiceOverWordRune reports whether r is part of a word.
+func voiceOverWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsMark(r) || unicode.IsNumber(r)
+}
+
+// voiceOverText is text inserted, deleted or passed, as VoiceOver says it:
+// one character by its name, more as they are (trimmed), white space alone
+// by its first character's name.
+func voiceOverText(lang preset.Language, text []rune) []string {
+	switch {
+	case len(text) == 0:
+		return nil
+	case len(text) == 1:
+		return []string{voiceOverCharName(lang, text[0])}
+	}
+	if s := strings.TrimSpace(string(text)); s != "" {
+		return []string{s}
+	}
+	return []string{voiceOverCharName(lang, text[0])}
+}
+
+// voiceOverCharName is character r as VoiceOver speaks it in lang: white
+// space and common punctuation by name, anything else as itself.
+func voiceOverCharName(lang preset.Language, r rune) string {
+	if lang == preset.LanguageEnGB {
+		switch r {
+		case '.':
+			return "full stop"
+		case '!':
+			return "exclamation mark"
+		}
+	}
+	switch r {
+	case ' ', ' ':
+		return "space"
+	case '\n', '\r':
+		return "new line"
+	case '\t':
+		return "tab"
+	case '.':
+		return "period"
+	case ',':
+		return "comma"
+	case '?':
+		return "question mark"
+	case '!':
+		return "exclamation point"
+	case ':':
+		return "colon"
+	case ';':
+		return "semicolon"
+	case '\'':
+		return "apostrophe"
+	case '"':
+		return "quote"
+	case '-':
+		return "hyphen"
+	}
+	return string(r)
+}

@@ -208,7 +208,7 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 	if now.name != before.name {
 		out = appendNonEmpty(out, now.name)
 	}
-	out = append(out, changedItems(now, before, w)...)
+	out = append(out, changedItems(now, before, w, NVDAEditable(cur))...)
 	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
 	case ad == nil:
 	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID:
@@ -218,7 +218,7 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 		if a.name != b.name {
 			out = appendNonEmpty(out, a.name)
 		}
-		out = append(out, changedItems(a, b, w)...)
+		out = append(out, changedItems(a, b, w, false)...)
 	}
 	return out
 }
@@ -319,12 +319,16 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 
 // changedItems is what a screen reader says when e is still focused but has
 // changed since before: its new value, then the state words it didn't have.
-func changedItems(e, before element, w wording) []string {
+// The value of an editable field (one NVDAEditable accepts) isn't spoken:
+// Chromium tells VoiceOver only the text inserted or deleted
+// (AXTextChangeValues), which VoiceOver echoes as its typing settings say
+// (the session's VoiceOver echo), never the whole value.
+func changedItems(e, before element, w wording, editable bool) []string {
 	if e.ignored {
 		return nil
 	}
 	var out []string
-	if e.value != before.value {
+	if e.value != before.value && !editable {
 		out = appendNonEmpty(out, e.value)
 	}
 	was := stateWords(before, w)

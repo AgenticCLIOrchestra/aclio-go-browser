@@ -31,8 +31,9 @@ import (
 //   - Shift with those keys, and Control+A, speak the selection change
 //     ("… selected", "… unselected").
 //
-// VoiceOver is unaffected. The field's text and caret are read before and
-// after the key, so what is spoken is what the browser did with it.
+// The field's text and caret are read before and after the key, so what is
+// spoken is what the browser did with it. VoiceOver echoes the same keys its
+// own way, its items its alone (see voiceover_editing.go).
 
 type editKind int
 
@@ -384,12 +385,35 @@ func utf16Offset(text []rune, n int) int {
 }
 
 // pressInField presses key on the page as press does, with NVDA's speech for
-// it when NVDA is in an editable field in focus mode.
+// it when NVDA is in an editable field in focus mode, then VoiceOver's echo
+// of what it did when VoiceOver hears it (see voiceover_editing.go).
 func pressInField(b *Browser, key string, press func() error) error {
 	a := b.announcer
 	if a == nil {
 		return press()
 	}
+	var vo *voiceOverCaret
+	k := parseKey(key)
+	echoes, line := voiceOverKeyEchoes(k)
+	if echoes {
+		processAnnouncements(a)
+		a.mu.Lock()
+		vo = voiceOverStart(a, voiceOverKeyMoves(k))
+		a.mu.Unlock()
+	}
+	var echo func()
+	if vo != nil {
+		echo = func() { voiceOverEnd(a, vo, line) }
+	}
+	return pressInFieldNVDA(b, key, press, echo)
+}
+
+// pressInFieldNVDA is pressInField with NVDA's speech, and echo (nil for
+// none) called with a.mu held right after the key reached the page: before
+// the announcer reads what the page queued meanwhile (a live region), as
+// VoiceOver hears the value change first.
+func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) error {
+	a := b.announcer
 	processAnnouncements(a)
 	a.mu.Lock()
 	k := numLockKey(a.nvda, parseKey(key))
@@ -459,6 +483,9 @@ func pressInField(b *Browser, key string, press func() error) error {
 			if after := caretNow(); after.OK {
 				speakEdit(a, kind, before, after)
 			}
+			if echo != nil {
+				echo()
+			}
 		}
 		a.mu.Unlock()
 		processAnnouncements(a)
@@ -472,9 +499,20 @@ func pressInField(b *Browser, key string, press func() error) error {
 		a.mu.Unlock()
 		return nil
 	}
-	a.mu.Unlock()
-	if err := press(); err != nil {
-		return err
+	if echo != nil {
+		err := press()
+		if err == nil {
+			echo()
+		}
+		a.mu.Unlock()
+		if err != nil {
+			return err
+		}
+	} else {
+		a.mu.Unlock()
+		if err := press(); err != nil {
+			return err
+		}
 	}
 	// A character that ends a word after a spelling error: NVDA's error
 	// sound (see typingalerts.go), once the page has had the key.
@@ -583,9 +621,27 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 		default:
 			typedCharacter(a, r)
 		}
-		a.mu.Unlock()
-		if err := keyboard.Type(string(r)); err != nil {
-			return err
+		// VoiceOver echoes what the character did (Tab leaves the field),
+		// before what the page queued meanwhile: a.mu stays held across the
+		// key, as for NVDA's Backspace.
+		var vo *voiceOverCaret
+		if r != '\t' {
+			vo = voiceOverStart(a, false) // a typed character changes the text
+		}
+		if vo == nil {
+			a.mu.Unlock()
+			if err := keyboard.Type(string(r)); err != nil {
+				return err
+			}
+		} else {
+			err := keyboard.Type(string(r))
+			if err == nil {
+				voiceOverEnd(a, vo, false)
+			}
+			a.mu.Unlock()
+			if err != nil {
+				return err
+			}
 		}
 		processAnnouncements(a)
 		a.mu.Lock()

@@ -390,7 +390,8 @@ lists the laptop keys when its preset uses that layout.
 
 **NVDA in an editable field** (focus mode; NVDA's `editableText` scripts and `speech.speakTypedCharacters`, with its
 defaults). An editable field's value changes are silent to NVDA; the keys speak instead. The field's text and caret are
-read before and after each key, so what's spoken is what the browser did. VoiceOver is unaffected.
+read before and after each key, so what's spoken is what the browser did. VoiceOver echoes the keys its own way (see
+VoiceOver in an editable field below).
 - **Typing:** each typed character is spoken as it is typed (`speakTypedCharacters` is "only in edit controls" by
   default, `speakTypedWords` off): "c", "space", "comma", by NVDA's symbol names (its `symbols.dic`). In a password
   field every character is "star" (`PROTECTED_CHAR`), while moving through its text reads Chromium's mask, a "bullet"
@@ -463,6 +464,28 @@ read before and after each key, so what's spoken is what the browser did. VoiceO
 
 Moving by character, the review cursor's characters and the browse mode cursor spell characters by NVDA's symbol
 names too ("comma", "dot", "star").
+
+**VoiceOver in an editable field** (VoiceOver Utility > Verbosity > Text, with its defaults). Chromium on macOS tells
+VoiceOver only what a key did: a value change carries the text inserted and the text deleted (`AXTextChangeValues`),
+a caret move the old and new selection. So VoiceOver doesn't re-read the field's value when it changes (an editable
+field, one NVDA counts as editable and not read-only); it echoes the keys, worked out from the field's text and caret
+read before and after each key, as NVDA's are. The echoes are VoiceOver's alone, so NVDA's feed is unchanged, and like
+the rest of VoiceOver's speech they are heard only in NVDA's focus mode.
+- **Typing** ("While typing speak: Characters and Words"): each typed character is spoken as typed, a capital as the
+  letter itself (its pitch can't be written down), and a space or punctuation speaks the word it finishes. For "hi
+  there": "h", "i", "hi", "t", "h", "e", "r", "e", and "there" once a space or punctuation follows. A space (or line
+  break) after a word says the word alone, not "space"; punctuation says the word then its name ("there", "period";
+  "full stop" in British English); either with no word before it is named alone ("space", "comma"). A password field
+  echoes nothing.
+- **Deleting** ("When deleting text: Change Pitch"): the text deleted, a character by its name ("e", "space"), as
+  plain text, since the lower pitch can't be written down. Backspace speaks the character before the caret, Delete
+  the one after it, a word deletion the word.
+- **Moving the caret** ("When moving the cursor: Speak text the cursor passes"): the arrows speak the character the
+  caret passed, a word move the word passed ("there"), Home / End the text passed, and ArrowUp / ArrowDown and Page
+  Up / Page Down the line arrived on ("blank" when it's empty). A caret that didn't move says nothing, and a
+  selection change isn't echoed. In a rich text editor (a `contenteditable`) the lines are its blocks, as NVDA's
+  browse mode lays them out, so the line arrived on and the text passed are read from those (a move onto another
+  line passes "new line"), not from the editor's `innerText` with its blank lines between blocks.
 
 **NVDA's report commands.** NVDA's `globalCommands` that report something work in browse and focus mode alike (and
 in review mode, as in the mode NVDA was in). In browse mode they look at the browse mode cursor, otherwise at the
@@ -1135,7 +1158,7 @@ Only the active tab is heard, its iframes included: live regions in background t
 Each focus announcement comes from `preset.Announce(cur, prev, language)`, which behaves like a real screen reader, speaking only about what happened:
 
 - **Focus moved** (or nothing was focused before): the context focus has just entered, then the element, then its active descendant if it has one. The context is the landmarks, groups, lists and dialogs not shared with the previous focus, each as its name and role. The element is its name, value, states, role, position ("2 of 5") and description.
-- **Focus stayed on the same element:** only what changed: the new value, the states it just gained (e.g. `ticked` after Space on a checkbox), or the new active item when arrowing through a listbox.
+- **Focus stayed on the same element:** only what changed: the new value (not an editable field's, as `preset.NVDAEditable` counts them: the session echoes its keys instead, see VoiceOver in an editable field), the states it just gained (e.g. `ticked` after Space on a checkbox), or the new active item when arrowing through a listbox.
 - **Nothing changed, nothing focused, or the element is hidden from screen readers:** nothing. When neither screen reader said anything since the last turn, the agent is told so.
 
 For example, tabbing into a radio group and then pressing the down arrow:
