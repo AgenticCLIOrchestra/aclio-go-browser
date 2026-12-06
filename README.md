@@ -446,9 +446,10 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
     At the end NVDA says "No containing object", "No objects inside", "No previous" or "No next". The document is the
     top: Chrome's window objects above it aren't simulated.
   - NVDA+Numpad3 / NVDA+Numpad9 move to the next / previous object in a flattened view.
-  - NVDA+Numpad5 says the current object, its role always. Pressed twice, it spells the object's text (its name, then
-    its selection or the line at its caret, joined by a space; nothing when that's blank); three times, it copies that
-    text ("Copied to clipboard: …", the clipboard NVDA+C reads).
+  - NVDA+Numpad5 says the current object, its role always, as NVDA+Tab says the focus (`OutputReason.QUERY`): "focused"
+    only when it is Chromium's focus ("terms link linked" for a link that isn't). Pressed twice, it spells the object's
+    text (its name, then its selection or the line at its caret, joined by a space; nothing when that's blank); three
+    times, it copies that text ("Copied to clipboard: …", the clipboard NVDA+C reads).
   - NVDA+NumpadSubtract moves back to focus ("Move to focus").
   - NVDA+Shift+NumpadSubtract moves focus to it ("Move focus"). Pressed twice, it moves the caret to the review cursor
     and reads that line: the browse mode cursor in the document (the review cursor following it), or the caret of the
@@ -591,7 +592,17 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
   the page's. It says "… selected", or from 512 characters on "N characters selected" (NVDA's
   `maxSelectionReportingLength`), or "No selection".
 - **NVDA+Tab** (`reportCurrentFocus`) reads the focused element alone, or its active descendant, with its role always
-  spoken (`preset.NVDAReportFocus`). With nothing focused it reads "<title> document".
+  spoken (`preset.NVDAReportFocus`), as NVDA asks for it: with `OutputReason.QUERY`, whose state rules keep what focus
+  drops (`processAndLabelStates` returns early). It says "focused" (Chromium's `STATE_SYSTEM_FOCUSED`, also on a
+  visible menu bar and on the selected item of a single-select list box or menu whose parent is the focus), "linked" on
+  every link, "modal", "off screen" (Chromium's `IsOffscreen`: none of it within the viewport or a box clipping it),
+  "selected" on any role, "read only" on any role (Chromium's restriction, or its read-only default on articles,
+  documents, images, lists, list items, progress bars, toolbars, tool tips, …) and a submenu item's expanded or
+  collapsed state, in NVDA's state order ("Home link focused visited linked"), and never "not selected" ("not
+  checked", "not pressed" and "off" stay). A table, grid or tree grid says its size ("Scores table focused with 3 rows
+  and 2 columns", `aria-rowcount` / `aria-colcount` first), and NVDA then forgets the table it spoke last, so the next
+  cell is read as entering a new one. With nothing focused it reads the document, Chromium's focus then: "<title>
+  document focused read only".
 - **NVDA+T** (`title`) reads Chrome's window title, "<title> - Google Chrome", or the page's address when it has no
   title.
 - **NVDA+K** (`reportLinkDestination`) reads the link's address, "Link has no apparent destination" or "Not a link.";

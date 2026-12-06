@@ -241,11 +241,14 @@ func selectedMessage(loc *nvdalocale.Locale, text []rune) string {
 // Pressed again it spells the element's name, a third time with character
 // descriptions.
 func reportCurrentFocus(a *announcer, repeats int) error {
-	name, query := "", []string(nil)
+	name := ""
+	var obj *preset.FocusedElement // what NVDA speaks, with its off screen state
 	fe := a.last
 	if fe != nil {
 		// Read as it is now (its value, its caret), not as focus found it.
+		focusID := ""
 		if id, err := focusObject(a); err == nil && id != "" {
+			focusID = id
 			if now, err := focusedOf(a.cdp, id); err == nil && now != nil {
 				now.NodeID, now.LastTreeLevel, now.TrackTreeLevel = fe.NodeID, fe.LastTreeLevel, fe.TrackTreeLevel
 				if now.Context == nil {
@@ -254,31 +257,100 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 				fe = now
 			}
 		}
-	}
-	if fe != nil {
+		q := *fe // a copy: a.last stays as it was
+		q.Unfocused, q.Offscreen = false, focusOffscreen(a, fe, focusID)
+		obj = &q
 		if fe.Name != nil {
 			name = *fe.Name
 		}
-		query = preset.NVDAReportFocus(localeOf(a), settingsOf(a), fe)
 	} else {
+		// Nothing focused: Chromium's focus is the document (its root web
+		// area, named by the title).
 		var title string
 		if err := evalValue(a, `document.title`, &title); err != nil {
 			return err
 		}
 		name = strings.TrimSpace(title)
-		query = []string{name, nvdalocale.T(localeOf(a), "", "document")}
+		role := "document"
+		obj = &preset.FocusedElement{Role: &role, Name: &name}
 	}
 	if repeats > 0 {
 		saySpelling(a, name, repeats > 1)
 		return nil
 	}
-	sayNVDA(a, query...)
+	sayNVDA(a, preset.NVDAReportFocus(localeOf(a), settingsOf(a), obj)...)
+	if a.nvda != nil {
+		a.nvda.cell = preset.NVDAReportFocusCell(obj, a.nvda.cell)
+	}
 	// A rich text editor's line at its caret, with its fields.
 	if fe != nil && fe.Caret != nil && fe.Caret.Rich && fe.Caret.Selected == "" && fe.Value != nil && strings.TrimSpace(*fe.Value) != "" {
 		richObjectLine(a, fe)
 	}
 	return nil
 }
+
+// focusOffscreen reports whether the object NVDA+Tab speaks for fe, whose
+// element has object id focusID, is off screen to Chromium: its active
+// descendant when it has one (offscreenJS).
+func focusOffscreen(a *announcer, fe *preset.FocusedElement, focusID string) bool {
+	id := focusID
+	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored && ad.NodeID != 0 {
+		var err error
+		if id, err = resolveBackend(a.cdp, ad.NodeID, reportGroup); err != nil {
+			return false
+		}
+	}
+	var off bool
+	if id == "" || callOn(a, id, offscreenJS, &off) != nil {
+		return false
+	}
+	return off
+}
+
+// offscreenJS reports whether this node (an element, or a text node's
+// text) is off screen as Chromium works it out (AXTree's
+// RelativeToTreeBounds, which sets STATE_SYSTEM_OFFSCREEN): its box, or
+// with no size its children's, lies wholly outside the viewport or a box
+// that clips it (an overflow other than visible, up to a fixed position
+// element), or it has no size at all. The document is never off screen.
+const offscreenJS = `function () {
+  const el = this.nodeType === 1 ? this : this.parentElement;
+  if (this.nodeType === 9 || !el || el === document.documentElement || el === document.body) return false;
+  let box;
+  if (this.nodeType === 3) {
+    const range = document.createRange();
+    range.selectNodeContents(this);
+    box = range.getBoundingClientRect();
+  } else {
+    box = el.getBoundingClientRect();
+  }
+  let { left, top, right, bottom } = box;
+  if (!box.width && !box.height && this.nodeType === 1) {
+    let first = true;
+    for (const c of el.children) {
+      const b = c.getBoundingClientRect();
+      if (!b.width || !b.height) continue;
+      if (first) { ({ left, top, right, bottom } = b); first = false; continue; }
+      left = Math.min(left, b.left); top = Math.min(top, b.top);
+      right = Math.max(right, b.right); bottom = Math.max(bottom, b.bottom);
+    }
+  }
+  if (right - left <= 0 && bottom - top <= 0) return true;
+  const outside = (c) => Math.min(right, c.right) - Math.max(left, c.left) <= 0 ||
+    Math.min(bottom, c.bottom) - Math.max(top, c.top) <= 0;
+  const view = document.documentElement;
+  if (outside({ left: 0, top: 0, right: view.clientWidth || innerWidth, bottom: view.clientHeight || innerHeight })) return true;
+  for (let n = el; n && getComputedStyle(n).position !== 'fixed'; ) {
+    n = n.parentElement;
+    if (!n || n === document.body || n === view) break;
+    const s = getComputedStyle(n);
+    if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+    const r = n.getBoundingClientRect();
+    const x = r.left + n.clientLeft, y = r.top + n.clientTop;
+    if (outside({ left: x, top: y, right: x + n.clientWidth, bottom: y + n.clientHeight })) return true;
+  }
+  return false;
+}`
 
 // reportTitleBar speaks the window's title (NVDA+T): Chrome's, the page's
 // title followed by " - Google Chrome", or its address when it has none.

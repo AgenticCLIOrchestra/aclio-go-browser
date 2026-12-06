@@ -416,16 +416,17 @@ func TestAnnounceNVDASilence(t *testing.T) {
 }
 
 // NVDA+Tab speaks the focus object alone (its active descendant when it has
-// one), and its role even where focus leaves it unspoken.
+// one), and its role even where focus leaves it unspoken, with NVDA's query
+// states (focused, linked, selected).
 func TestNVDAReportFocus(t *testing.T) {
 	opt := &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 11, AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(1), SetSize: ptr(3), NVDAPosInSet: 1, NVDASetSize: 3}
 	lb := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 10, ActiveDescendant: opt,
 		Context: []ContextItem{{Role: "main"}}}
-	if got, want := NVDAReportFocus(nil, nil, lb), []string{"Apple", "list item", "1 of 3"}; !reflect.DeepEqual(got, want) {
+	if got, want := NVDAReportFocus(nil, nil, lb), []string{"Apple", "list item", "focused", "selected", "1 of 3"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("listbox = %q, want %q", got, want)
 	}
 	item := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), Context: []ContextItem{{Role: "menu", Name: "File"}}}
-	if got, want := NVDAReportFocus(nil, nil, item), []string{"Open", "menu item"}; !reflect.DeepEqual(got, want) {
+	if got, want := NVDAReportFocus(nil, nil, item), []string{"Open", "menu item", "focused"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("menu item = %q, want %q", got, want)
 	}
 	if got := NVDAReportFocus(nil, nil, nil); got != nil {
@@ -434,7 +435,73 @@ func TestNVDAReportFocus(t *testing.T) {
 	// A link in a table cell: the link alone, not the cell's place.
 	link := &FocusedElement{Role: ptr("link"), Name: ptr("Ann"), Context: []ContextItem{{Role: "table", Name: "People"}, {Role: "row"},
 		{Role: "cell", TableCell: &BrowseTableCell{Table: 1, Row: 2, Column: 1, GridRow: 2, GridColumn: 1}}}}
-	if got, want := NVDAReportFocus(nil, nil, link), []string{"Ann", "link"}; !reflect.DeepEqual(got, want) {
+	if got, want := NVDAReportFocus(nil, nil, link), []string{"Ann", "link", "focused", "linked"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("link in a cell = %q, want %q", got, want)
+	}
+}
+
+// NVDA+Tab and NVDA+Numpad5 speak with OutputReason.QUERY: the states focus
+// drops are kept, in NVDA's State order, "not selected" is never said, and a
+// table says its size.
+func TestNVDAReportFocusQueryStates(t *testing.T) {
+	cases := []struct {
+		label string
+		cur   *FocusedElement
+		want  []string
+	}{
+		{"button", &FocusedElement{Role: ptr("button"), Name: ptr("Save")}, []string{"Save", "button", "focused"}},
+		{"visited link", &FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Visited: true}},
+			[]string{"Home", "link", "focused", "visited", "linked"}},
+		{"unfocused link (NVDA+Numpad5)", &FocusedElement{Role: ptr("link"), Name: ptr("Home"), Unfocused: true},
+			[]string{"Home", "link", "linked"}},
+		{"unselected option", &FocusedElement{Role: ptr("option"), Name: ptr("Pear"), AXState: AXState{Selected: ptr(false)}},
+			[]string{"Pear", "list item", "focused"}},
+		{"selected tree item", &FocusedElement{Role: ptr("treeitem"), Name: ptr("src"), Unfocused: true, AXState: AXState{Selected: ptr(true)}},
+			[]string{"src", "tree view item", "selected"}},
+		{"unchecked check box", &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), AXState: AXState{Checked: ptr("false")}},
+			[]string{"Agree", "check box", "focused", "not checked"}},
+		{"modal dialog", &FocusedElement{Role: ptr("dialog"), Name: ptr("Edit"), AXState: AXState{Modal: true}},
+			[]string{"Edit", "dialog", "focused", "modal"}},
+		{"off screen button", &FocusedElement{Role: ptr("button"), Name: ptr("Next"), Offscreen: true},
+			[]string{"Next", "button", "focused", "off screen"}},
+		{"read only list", &FocusedElement{Role: ptr("list"), Name: ptr(""), Unfocused: true}, []string{"list", "read only"}},
+		{"read only button", &FocusedElement{Role: ptr("button"), Name: ptr("Go"), AXState: AXState{ReadOnly: true}},
+			[]string{"Go", "button", "focused", "read only"}},
+		{"collapsed submenu item", &FocusedElement{Role: ptr("menuitem"), Name: ptr("Recent"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(false)}},
+			[]string{"Recent", "menu item", "focused", "collapsed", "subMenu"}},
+		{"document, nothing focused", &FocusedElement{Role: ptr("document"), Name: ptr("Shop")}, []string{"Shop", "document", "focused", "read only"}},
+		{"menu bar (NVDA+Numpad5)", &FocusedElement{Role: ptr("menubar"), Name: ptr("App"), Unfocused: true}, []string{"App", "menu bar", "focused"}},
+		{"grid", &FocusedElement{Role: ptr("grid"), Name: ptr("Scores"), TableRows: 3, TableColumns: 2},
+			[]string{"Scores", "table", "focused", "with 3 rows and 2 columns"}},
+		{"table, rows only", &FocusedElement{Role: ptr("table"), Name: ptr("Log"), Unfocused: true, TableRows: 1},
+			[]string{"Log", "table", "with 1 row"}},
+	}
+	for _, c := range cases {
+		if got := NVDAReportFocus(nil, nil, c.cur); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s = %q, want %q", c.label, got, c.want)
+		}
+	}
+	// Focus speech is as it was: no "focused" or "linked", "not selected" said.
+	if got, want := AnnounceNVDA(nil, nil, &FocusedElement{Role: ptr("option"), Name: ptr("Pear"), NodeID: 1, AXState: AXState{Selected: ptr(false)}}, nil),
+		[]string{"Pear", "not selected"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("option on focus = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, nil, &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 2}, nil), []string{"Home", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("link on focus = %q, want %q", got, want)
+	}
+	// After a table size, NVDA forgets the table it spoke last.
+	st := NVDATableCellState{Table: 7, Row: 2, RowSpan: 1, Column: 1, ColumnSpan: 1}
+	grid := &FocusedElement{Role: ptr("grid"), TableRows: 3, TableColumns: 2}
+	if got := NVDAReportFocusCell(grid, st); got.Table != 0 || got.Row != 2 {
+		t.Errorf("after a grid = %+v, want the table forgotten", got)
+	}
+	if got := NVDAReportFocusCell(&FocusedElement{Role: ptr("button")}, st); got != st {
+		t.Errorf("after a button = %+v, want %+v", got, st)
+	}
+	// VoiceOver doesn't change.
+	plain := &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 3}
+	marked := &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 3, Unfocused: true, Offscreen: true}
+	if a, b := Announce(plain, nil, DefaultLanguage), Announce(marked, nil, DefaultLanguage); !reflect.DeepEqual(a, b) {
+		t.Errorf("VoiceOver %q, with Unfocused and Offscreen %q", a, b)
 	}
 }

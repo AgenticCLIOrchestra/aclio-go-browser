@@ -152,6 +152,9 @@ func TestE2EMouseNavigator(t *testing.T) {
 		{press("NVDA+Numpad6"), []string{"Read the"}},
 		{press("NVDA+NumpadDivide"), []string{"Read the"}},
 		{press("NVDA+Numpad6"), []string{"terms", "link"}},
+		// NVDA+Numpad5 asks for it (OutputReason.QUERY): linked, but not
+		// focused, as the link isn't the focus.
+		{press("NVDA+Numpad5"), []string{"terms", "link", "linked"}},
 		{press("NVDA+NumpadDivide"), []string{"terms"}},
 	}
 	for _, s := range steps {

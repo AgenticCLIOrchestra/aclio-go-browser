@@ -56,7 +56,7 @@ func TestE2EReviewEverywhere(t *testing.T) {
 		{"NVDA+Numpad1", []string{"Object review", "cats"}},
 		{"NVDA+Numpad1", []string{"No previous review mode"}},
 		// Object navigation, skipping layout (the paragraph).
-		{"NVDA+Numpad5", []string{"Query", "edit", "cats"}},
+		{"NVDA+Numpad5", []string{"Query", "edit", "focused", "cats"}},
 		{"NVDA+Numpad8", []string{"main landmark"}},
 		{"NVDA+Numpad2", []string{"Welcome", "heading", "level 1"}},
 		{"NVDA+Numpad6", []string{"Read the"}},
@@ -145,7 +145,8 @@ func TestE2ENavigatorRepeats(t *testing.T) {
 		{"Control+Home", []string{"out of list", "heading", "level 1", "Welcome"}},
 		{"NVDA+Numpad6", []string{"Read the"}},
 		{"NVDA+Numpad6", []string{"terms", "link"}},
-		{"NVDA+Numpad5", []string{"terms", "link"}},
+		// A query (OutputReason.QUERY): linked, not focused.
+		{"NVDA+Numpad5", []string{"terms", "link", "linked"}},
 		// Its name, then its text's line: "terms terms".
 		{"NVDA+Numpad5", []string{"t", "e", "r", "m", "s", "space", "t", "e", "r", "m", "s"}},
 		{"NVDA+Numpad5", []string{"Copied to clipboard: terms terms"}},

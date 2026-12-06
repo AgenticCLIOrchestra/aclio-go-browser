@@ -78,6 +78,18 @@ func TestE2EFocusEnteredTableCell(t *testing.T) {
 			t.Errorf("VoiceOver %q, want %q", vo, s.vo)
 		}
 	}
+	// NVDA+Tab on a focused grid says its size, which only a query does
+	// (getPropertiesSpeech's rowCount and columnCount).
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<div role="grid" id="g" tabindex="0" aria-label="Scores">'
+		+ '<div role="row"><div role="columnheader">A</div><div role="columnheader">B</div></div>'
+		+ '<div role="row"><div role="gridcell" id="c1" tabindex="-1">1</div><div role="gridcell">2</div></div>'
+		+ '<div role="row"><div role="gridcell">3</div><div role="gridcell">4</div></div></div>');
+		document.getElementById('g').focus()`))
+	time.Sleep(300 * time.Millisecond)
+	TakeAnnouncements(b)
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); !reflect.DeepEqual(nvda, []string{"Scores", "table", "focused", "with 3 rows and 2 columns"}) {
+		t.Errorf("NVDA+Tab on the grid: NVDA %q", nvda)
+	}
 }
 
 // A combo box whose aria-controls list box has its options selected by

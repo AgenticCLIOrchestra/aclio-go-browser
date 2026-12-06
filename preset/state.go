@@ -199,6 +199,14 @@ type FocusedElement struct {
 	// VoiceOver (aria-rowcount / aria-colcount when positive, else its
 	// grid's): VoiceOver says them as focus lands on it. 0 otherwise.
 	TableRows, TableColumns int `json:"-"`
+	// Unfocused and Offscreen are set by the session for NVDAReportFocus,
+	// which speaks Chromium's focused and off screen states: Unfocused when
+	// the object isn't Chromium's focus (a navigator object NVDA+Numpad5
+	// speaks), so it has no focused state; Offscreen when the object it
+	// speaks (its active descendant, when it has one) is off screen to
+	// Chromium (IsOffscreen: none of it within the viewport or a box
+	// clipping it, or it has no size).
+	Unfocused, Offscreen bool `json:"-"`
 	// LastTableCell is the table cell NVDA last spoke (speech's
 	// _speechState, kept across all its speech, browse mode's too), when
 	// TrackTableCell is set (by the session, see NVDATableCellAfter);

@@ -77,7 +77,7 @@ func NVDABrowseCell(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, st N
 	}
 	out, st := cellPlaceNVDA(loc, set, *c, st, c.Row > 0, c.Column > 0)
 	e := browseElement(f)
-	out = append(out, stateWordsNVDA(loc, set, e, roleOfNVDA(e), false)...)
+	out = append(out, stateWordsNVDA(loc, set, e, roleOfNVDA(e), nvdaFocus)...)
 	out = appendNonEmpty(out, currentNVDA(loc, f.Current))
 	return append(out, detailsNVDA(loc, f.Details)...), st
 }

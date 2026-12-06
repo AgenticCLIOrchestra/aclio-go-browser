@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.158.0] - 2026-12-06
+
+### Added
+- `preset.NVDAReportFocusCell`, and `FocusedElement.Unfocused` / `Offscreen` (not part of the JSON), which the session sets for NVDA+Tab and NVDA+Numpad5
+- `TestNVDAReportFocusQueryStates`; `TestE2EFocusEnteredTableCell` checks NVDA+Tab on a focused grid, `TestE2EMouseNavigator` NVDA+Numpad5 on a link that isn't the focus
+
+### Changed
+- NVDA+Tab and NVDA+Numpad5 speak with NVDA's `OutputReason.QUERY` state rules (`processAndLabelStates` returns early for a query), not its focus rules: "focused" on Chromium's focus (its active descendant, a visible menu bar, the selected item of a single-select list box or menu whose parent is the focus; not on a navigator object that isn't the focus), "linked" on every link, "modal", "off screen" (Chromium's `IsOffscreen`), "selected" on a selected list item, tree item, menu item, row or check box, "read only" on any role (Chromium's restriction or its read-only default: article, document, image, list, list item, progress bar, toolbar, tool tip, …) and a submenu item's expanded or collapsed state, in NVDA's state order ("Home link focused visited linked"). "not selected" is never said for a query; "not checked", "not pressed" and "off" are. Focus and change speech, and VoiceOver, are unchanged
+- NVDA+Tab and NVDA+Numpad5 on a table, grid or tree grid say its size ("with 3 rows and 2 columns", "with N rows", "with N columns"; `aria-rowcount` / `aria-colcount` first), which only a query allows (speech's `rowCount` / `columnCount`), after a cell's place and before `aria-current`, and NVDA then forgets the table it spoke last
+- NVDA+Tab with nothing focused reads the document as Chromium's focus: "<title> document focused read only"
+- `TestNVDAReportFocus`, `TestAnnounceNVDASettings`, `TestNVDAReportMultiSelect`, `TestNVDAReportDetails`, `TestE2EReportCommands`, `TestE2EFieldProperties`, `TestE2EFieldCaretText`, `TestE2EFrames`, `TestE2ENVDAPosition`, `TestE2EReviewEverywhere`, `TestE2ERepeatedPresses`, `TestE2ERichEditor` and `TestE2ENavigatorRepeats` expect the query states
+- The README describes NVDA+Tab's and NVDA+Numpad5's query states
+
 ## [0.157.0] - 2026-12-06
 
 ### Added
@@ -1751,6 +1764,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.158.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.157.0...v0.158.0
 [0.157.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.156.0...v0.157.0
 [0.156.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.155.0...v0.156.0
 [0.155.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.154.0...v0.155.0
