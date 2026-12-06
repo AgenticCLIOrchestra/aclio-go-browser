@@ -369,6 +369,19 @@ func TestSleepMode(t *testing.T) {
 	if len(b.announcer.said) != 0 || NVDAMode(b) != action.NVDAModeSleep {
 		t.Errorf("asleep: said %+v, mode %q", b.announcer.said, NVDAMode(b))
 	}
+	// A live region is spoken asleep too (NVDA's in-process hook), VoiceOver
+	// off, and kept for NVDA+X (speakText); the speech mode still applies.
+	appendLiveSaid(b.announcer, preset.Announcement{Text: "Saved", VoiceOver: true, NVDA: true})
+	if want := []preset.Announcement{{Text: "Saved", NVDA: true}}; !reflect.DeepEqual(b.announcer.said, want) || !reflect.DeepEqual(b.nvda.lastSpeech, []string{"Saved"}) {
+		t.Errorf("asleep, live region: said %+v, last speech %q", b.announcer.said, b.nvda.lastSpeech)
+	}
+	b.nvda.speech = preset.NVDASpeechOff
+	appendLiveSaid(b.announcer, preset.Announcement{Text: "Error", NVDA: true})
+	if len(b.announcer.said) != 1 {
+		t.Errorf("asleep, speech off, live region: said %+v", b.announcer.said)
+	}
+	b.nvda.speech = ""
+	b.announcer.said = nil
 	if handled, _, _ := nvdaKey(b, "NVDA+Shift+S"); !handled || NVDAMode(b) != action.NVDAModeBrowse {
 		t.Errorf("waking: handled %v, mode %q, want Browse", handled, NVDAMode(b))
 	}

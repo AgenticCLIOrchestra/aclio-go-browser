@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -590,7 +591,9 @@ func TestE2ESpeechMode(t *testing.T) {
 
 // Sleep mode (NVDA+Shift+S, or nvdaChangeMode): NVDA says nothing about the
 // page and every key reaches it, browse mode's included, until NVDA+Shift+S
-// wakes NVDA, which announces focus again, back in its mode.
+// wakes NVDA, which announces focus again, back in its mode. Live regions
+// are spoken asleep as awake (NVDA's in-process hook), unless dynamic
+// content changes are off; ariaNotify and focus moves stay silent.
 func TestE2ESleepMode(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/doc")
@@ -617,6 +620,64 @@ func TestE2ESleepMode(t *testing.T) {
 	// Tab moved focus to the link while asleep: waking announces it.
 	if !strings.Contains(strings.Join(nvda, "|"), "terms") {
 		t.Errorf("waking: NVDA %q, want the focused link announced", nvda)
+	}
+
+	// Live regions: NVDA's in-process hook speaks them asleep too, as awake
+	// (the assertive one, Spri.NEXT, cutting in alike); VoiceOver stays off.
+	// ariaNotify (a liveRegionChange event) and focus speech stay silent.
+	sleep := func() {
+		t.Helper()
+		if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+S")); !reflect.DeepEqual(nvda, []string{"Sleep mode on"}) {
+			t.Fatalf("NVDA+Shift+S: NVDA %q", nvda)
+		}
+	}
+	wake := func() {
+		t.Helper()
+		browseStep(t, b, press("NVDA+Shift+S"))
+		if NVDAMode(b) == action.NVDAModeSleep {
+			t.Fatal("still asleep")
+		}
+	}
+	// live runs code and returns, after a while, NVDA's items and
+	// VoiceOver's words.
+	live := func(code string) (nvda []preset.Announcement, vo []string) {
+		t.Helper()
+		do(t, b, js(code))
+		time.Sleep(700 * time.Millisecond)
+		said := TakeAnnouncements(b)
+		for _, a := range said {
+			if a.NVDA {
+				a.VoiceOver, a.VoiceOverCutOff = false, false
+				nvda = append(nvda, a)
+			}
+		}
+		return nvda, preset.VoiceOverSaid(said)
+	}
+	update := `document.getElementById('po').textContent = 'Saved'; document.getElementById('as').textContent = 'Error'`
+	empty := `document.getElementById('po').replaceChildren(); document.getElementById('as').replaceChildren()`
+	live(`document.querySelector('main').insertAdjacentHTML('beforeend', '<div aria-live="polite" id="po"></div><div aria-live="assertive" id="as"></div>')`)
+	awake, _ := live(update)
+	if got := preset.NVDASaid(awake); !slices.Contains(got, "Saved") || !slices.Contains(got, "Error") {
+		t.Fatalf("awake: NVDA %q, want Saved and Error", got)
+	}
+	live(empty)
+	sleep()
+	if asleep, vo := live(update); !reflect.DeepEqual(asleep, awake) || len(vo) != 0 {
+		t.Errorf("asleep, live regions: NVDA %+v, VoiceOver %q; want NVDA %+v as awake, VoiceOver silent", asleep, vo, awake)
+	}
+	live(empty)
+	if nvda, vo := live(`document.getElementById('q').focus(); if (document.ariaNotify) document.ariaNotify('Done', { priority: 'high' })`); len(nvda) != 0 || len(vo) != 0 {
+		t.Errorf("asleep, focus and ariaNotify: NVDA %+v, VoiceOver %q; want silence", nvda, vo)
+	}
+	// With dynamic content changes off (NVDA+5, a command: awake), the live
+	// regions are silent asleep too.
+	wake()
+	if nvda, _, _ := browseStep(t, b, press("NVDA+5")); !reflect.DeepEqual(nvda, []string{"report dynamic content changes off"}) {
+		t.Errorf("NVDA+5: NVDA %q", nvda)
+	}
+	sleep()
+	if nvda, vo := live(update); len(nvda) != 0 || len(vo) != 0 {
+		t.Errorf("asleep, dynamic content changes off: NVDA %+v, VoiceOver %q; want silence", nvda, vo)
 	}
 }
 

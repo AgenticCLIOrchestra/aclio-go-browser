@@ -415,8 +415,12 @@ It belongs to the page, as NVDA's `_nativeAppSelectionMode` belongs to each brow
 a link, a reload) starts with it off, back in `Browse` with Control+C copying NVDA's own selection (unless
 `NVDASettings.NativeSelectionMode` is on), and each tab keeps its own, which switching back to it restores.
 `Sleep` puts NVDA to sleep (also NVDA+Shift+S, NVDA+Shift+Z in the laptop layout, as NVDA's
-`toggleCurrentAppSleepMode`): NVDA says "Sleep mode on" and then ignores the page entirely, saying nothing about it (and
-VoiceOver is off), and every key reaches the page, browse mode's and NVDA's commands included, except that key, the one
+`toggleCurrentAppSleepMode`): NVDA says "Sleep mode on" and then ignores the page's events, saying nothing for focus
+moves, typing, alert events, `ariaNotify`, progress bars, page loads, same-page links or the mouse (and VoiceOver is off),
+except its live regions: in Chrome NVDA speaks those from its in-process hook (`ia2LiveRegions.cpp`, through
+`nvdaControllerInternal_reportLiveRegion`), which NVDA+Shift+S's sleep mode (`True`, not `"full"`) doesn't stop, so an
+`aria-live` polite or assertive region's change (or a status, log or alert's) is spoken as awake, by the same rules, in the
+speech mode, and kept for NVDA+X; not with dynamic content changes off (NVDA+5). Every key reaches the page, browse mode's and NVDA's commands included, except that key, the one
 command NVDA allows in sleep mode. It (or `nvdaChangeMode`) wakes NVDA: "Sleep mode off", the focused element is announced again in full (wherever keys moved focus
 while asleep), and NVDA is back in the mode it was in. `Preset.NVDAModes` limits the modes a preset may set (nil: all
 of them; it must include `Focus`); `preset.Check` refuses the others and the schema doesn't offer them. `Run` passes
