@@ -27,8 +27,12 @@ import (
 //   - Following: moving the browse mode cursor moves the review cursor with
 //     it, in document review (handleCaretMove switches to it); moving focus
 //     makes the focused element the navigator object, with the review
-//     cursor on it (reviewCursor.followFocus and followCaret, on by
-//     default). It moves lazily, when a review key next needs it.
+//     cursor on it, at a text field's caret, in object review in focus mode
+//     (api.setNavigatorObject); a key the focused field has in focus mode
+//     moves it with the caret, in object review on that field
+//     (handleCaretMove). A field is reviewed by line, as Chromium draws it
+//     (reviewCursor.followFocus and followCaret, on by default). It moves
+//     lazily, when a review key next needs it.
 //   - Object navigation, in NVDA's simple review mode (on by default):
 //     NVDA+Numpad8 / 2 / 4 / 6 to the parent, first child, previous and next
 //     object, NVDA+Numpad3 / 9 the next / previous in a flattened view,
@@ -405,8 +409,11 @@ func reviewText(a *announcer, st *nvdaState, full *vbuf) *vbuf {
 		st.line, st.offset = 0, 0
 		return &sub
 	}
-	sub := objectText(full, navNode(a, st, full))
-	if st.anchor != 0 {
+	sub := reviewObjectText(a, full, navNode(a, st, full))
+	// The line the anchor starts, unless the review cursor's line does
+	// already: a field's lines all start with it.
+	if st.anchor != 0 && (st.line < 0 || st.line >= len(sub.lines) || len(sub.lines[st.line].segs) == 0 ||
+		full.nodes[sub.lines[st.line].segs[0].node].ax.BackendNodeID != st.anchor) {
 		for l, line := range sub.lines {
 			if len(line.segs) > 0 && full.nodes[line.segs[0].node].ax.BackendNodeID == st.anchor {
 				st.line = l
@@ -448,6 +455,65 @@ func objectText(buf *vbuf, n int) *vbuf {
 	return &sub
 }
 
+// reviewObjectText is object n's text as object review reads it: the
+// focused text field's (not a rich text editor's) as Chromium gives it
+// NVDA, its IAccessibleText, a line for each line drawn (its line breaks
+// and where it wraps, see fieldLines); any other object's, objectText.
+func reviewObjectText(a *announcer, buf *vbuf, n int) *vbuf {
+	c, ok := focusedFieldCaret(a, buf, n)
+	if !ok {
+		return objectText(buf, n)
+	}
+	return fieldReviewText(buf, n, c)
+}
+
+// fieldReviewText is field n's text c as object review reads it, a line
+// for each line drawn.
+func fieldReviewText(buf *vbuf, n int, c fieldCaret) *vbuf {
+	sub := *buf
+	sub.lines = nil
+	text := []rune(c.Text)
+	// Its text inside it, as a textarea's is (no "out of edit").
+	node := n
+	for m := range buf.nodes {
+		if buf.nodes[m].internal == "StaticText" && buf.isInside(m, n) {
+			node = m
+			break
+		}
+	}
+	for _, l := range fieldLines(text, c.Wraps) {
+		sub.lines = append(sub.lines, vbufLine{segs: []vbufSeg{{node: node, text: string(text[l.start:l.end]), at: l.start}}})
+	}
+	return &sub
+}
+
+// focusedFieldCaret is the focused text field's text and caret (caretOf)
+// when object n is that field: false for another object, a rich text
+// editor, or a field with no caret to read.
+func focusedFieldCaret(a *announcer, buf *vbuf, n int) (fieldCaret, bool) {
+	if a == nil || a.last == nil || a.cdp == nil || n < 0 || n >= len(buf.nodes) {
+		return fieldCaret{}, false
+	}
+	id := buf.nodes[n].ax.BackendNodeID
+	if id == 0 || id != a.last.NodeID || !preset.NVDAEditable(a.last) {
+		return fieldCaret{}, false
+	}
+	c := caretOf(a)
+	if !c.OK || c.Rich {
+		return fieldCaret{}, false
+	}
+	return c, true
+}
+
+// fieldReviewPos is rune offset pos of field text (laid out with wraps) as
+// object review has it: its line, and its offset in that line.
+func fieldReviewPos(text []rune, wraps []int, pos int) (int, int) {
+	lines := fieldLines(text, wraps)
+	pos = min(max(pos, 0), len(text))
+	l := fieldLineAt(lines, pos)
+	return l, pos - lines[l].start
+}
+
 // navNode is the navigator object's node: the one st.nav names, else in
 // document review the object at the review cursor, else the focused
 // element, else the document.
@@ -480,7 +546,9 @@ func navNode(a *announcer, st *nvdaState, buf *vbuf) int {
 
 // reviewAt puts the review cursor on object n, as NVDA does when the
 // navigator object moves (api.setNavigatorObject): at the object's place in
-// the document in document review, at its text's start in object review.
+// the document in document review; in object review at its caret
+// (review.getObjectPosition's POSITION_CARET): the focused text field's,
+// else its text's start.
 func reviewAt(a *announcer, st *nvdaState, buf *vbuf, n int) {
 	if n >= 0 && n < len(buf.nodes) {
 		st.nav = buf.nodes[n].ax.BackendNodeID
@@ -498,8 +566,12 @@ func reviewAt(a *announcer, st *nvdaState, buf *vbuf, n int) {
 			}
 		case reviewObject:
 			// Its text is read inside it: the object itself isn't entered.
-			sub := objectText(buf, n)
-			setCursor(st, sub, 0, 0)
+			sub, l, off := objectText(buf, n), 0, 0
+			if c, ok := focusedFieldCaret(a, buf, n); ok {
+				sub = fieldReviewText(buf, n, c)
+				l, off = fieldReviewPos([]rune(c.Text), c.Wraps, caretEnd(c))
+			}
+			setCursor(st, sub, l, off)
 			st.stack = backendIDs(buf, append(buf.stackOf(n), n))
 			return
 		}
@@ -517,13 +589,34 @@ func reviewFollow(st *nvdaState) {
 	st.reviewMode, st.review, st.nav, st.reviewStale = reviewDocument, saveCursor(st), 0, false
 }
 
+// reviewFollowField moves the review cursor to the focused field's caret
+// after a key the field had in focus mode (review.handleCaretMove, from
+// event_caret and the editable text scripts): only with followCaret on, in
+// object review with the field the navigator object. It moves lazily, when
+// a review key next needs it (reviewAt).
+func reviewFollowField(a *announcer) {
+	st := a.nvda
+	if st == nil || a.last == nil || a.last.NodeID == 0 || !preset.NVDAEditable(a.last) || !nvdaSettingsOf(st).FollowCaret {
+		return
+	}
+	if reviewModeOf(st) != reviewObject || (st.nav != 0 && st.nav != a.last.NodeID) {
+		return
+	}
+	st.nav, st.reviewStale = a.last.NodeID, true
+}
+
 // reviewToFocus makes the focused element the navigator object, the review
-// cursor going to it when next used (followFocus).
+// cursor going to it when next used (followFocus). In focus mode document
+// review becomes object review, as there is no document to review then
+// (api.setNavigatorObject, #3320).
 func reviewToFocus(st *nvdaState, fe *preset.FocusedElement) {
 	if fe == nil || fe.NodeID == 0 || !nvdaSettingsOf(st).FollowFocus {
 		return
 	}
 	st.nav, st.reviewStale = fe.NodeID, true
+	if reviewModeOf(st) == reviewDocument && modeOf(st) == action.NVDAModeFocus {
+		st.reviewMode = reviewObject
+	}
 }
 
 // switchReviewMode switches to the next or previous review mode, saying its

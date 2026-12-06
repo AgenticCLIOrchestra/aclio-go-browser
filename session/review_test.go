@@ -1,6 +1,8 @@
 package session
 
 import (
+	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -135,5 +137,54 @@ func TestObjectLineInBuffer(t *testing.T) {
 	}
 	if _, _, ok := objectLineInBuffer(buf, link, 1, 0); ok {
 		t.Error("a line past the link's text mapped")
+	}
+
+	// A textarea: its lines, each a line of the object's text. Focused,
+	// object review reads its text as the field gives it, a line for each
+	// line drawn: its line breaks (a blank line too) and where it wraps.
+	nodes = []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "Doc", "2", "4"),
+		axn("2", "1", "paragraph", false, "", "3"),
+		axn("3", "2", "StaticText", true, "Before"),
+		axn("4", "1", "textbox", false, "Notes", "5"),
+		axn("5", "4", "StaticText", true, "First line\nSecond line"),
+	}
+	if err := json.Unmarshal([]byte(`[{"name":"multiline","value":{"type":"boolean","value":true}},{"name":"editable","value":{"type":"token","value":"plaintext"}}]`), &nodes[3].Properties); err != nil {
+		t.Fatal(err)
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+	}
+	buf = vbufFromNodes(nodes, pageDOM{display: map[int]string{2: "block", 4: "inline-block"}}, nil)
+	area := -1
+	for i, n := range buf.nodes {
+		if n.ax.NodeID == "4" {
+			area = i
+		}
+	}
+	sub := objectText(buf, area)
+	if len(sub.lines) != 2 || lineText(sub.lines[0]) != "First line" || lineText(sub.lines[1]) != "Second line" {
+		t.Fatalf("the textarea's object text has %d lines, want its two", len(sub.lines))
+	}
+	l, off, ok = objectLineInBuffer(buf, area, 1, 3)
+	if !ok || lineText(buf.lines[l]) != "Second line" || off != 3 {
+		t.Errorf("got line %d %q offset %d (%v), want the textarea's second line at its fourth character", l, lineText(buf.lines[l]), off, ok)
+	}
+	if _, _, ok := objectLineInBuffer(buf, area, 2, 0); ok {
+		t.Error("a line past the textarea's text mapped")
+	}
+	field := fieldCaret{Text: "First line\n\nwraps here", Wraps: []int{18}}
+	sub = fieldReviewText(buf, area, field)
+	var got []string
+	for _, line := range sub.lines {
+		got = append(got, lineText(line))
+	}
+	if want := []string{"First line", "", "wraps ", "here"}; !slices.Equal(got, want) {
+		t.Errorf("the focused textarea's review lines = %q, want %q", got, want)
+	}
+	for _, c := range []struct{ pos, line, off int }{{0, 0, 0}, {10, 0, 10}, {11, 1, 0}, {14, 2, 2}, {18, 3, 0}, {22, 3, 4}} {
+		if l, off := fieldReviewPos([]rune(field.Text), field.Wraps, c.pos); l != c.line || off != c.off {
+			t.Errorf("caret %d: review line %d offset %d, want %d, %d", c.pos, l, off, c.line, c.off)
+		}
 	}
 }

@@ -446,6 +446,8 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 			processLocked(a)
 			a.nvda.fieldKey = false
 			detectSelectionChange(a)
+			// The review cursor follows the caret (review.handleCaretMove).
+			reviewFollowField(a)
 			a.mu.Unlock()
 		}()
 	}
@@ -710,6 +712,9 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 			a.nvda.fieldKey = false
 		}
 		detectSelectionChange(a)
+		// The review cursor follows the caret (review.handleCaretMove: the
+		// caret event Chromium fires as the text changes).
+		reviewFollowField(a)
 		a.mu.Unlock()
 	}
 	return nil

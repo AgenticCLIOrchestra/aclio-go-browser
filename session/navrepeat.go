@@ -155,15 +155,15 @@ func caretToReview(a *announcer, st *nvdaState, full *vbuf) (string, error) {
 // fieldCaretToReview puts focused field c's caret at the review cursor, in
 // the field's text, and reads the line it is on.
 func fieldCaretToReview(a *announcer, st *nvdaState, full *vbuf, c fieldCaret) (string, error) {
+	text := []rune(c.Text)
 	pos := 0
 	withReview(st, func() {
-		buf := reviewText(a, st, full)
-		for i := 0; i < st.line && i < len(buf.lines); i++ {
-			pos += utf8.RuneCountInString(lineText(buf.lines[i])) + 1
-		}
-		pos += st.offset
+		reviewText(a, st, full)
+		// The review text's lines are the field's (fieldReviewText): a
+		// wrapped one ends with no line break.
+		lines := fieldLines(text, c.Wraps)
+		pos = lines[max(0, min(st.line, len(lines)-1))].start + st.offset
 	})
-	text := []rune(c.Text)
 	pos = max(0, min(pos, len(text)))
 	u := utf16Offset(text, pos)
 	callOnFocus(a, fmt.Sprintf(`function () { if (typeof this.setSelectionRange === 'function') this.setSelectionRange(%d, %d); }`, u, u), nil) //nolint:errcheck // best effort: the line is read from where the caret is

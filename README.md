@@ -472,13 +472,18 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
   buffer has no page unit). At the edges NVDA says "Top" / "Bottom" (lines, words) or "Left" / "Right" (characters)
   and reads what's there again; characters stay on the line, words cross lines.
 - **Review modes:** object review (the default) reads the navigator object's text: a field or link's own text
-  ("cats"), a container's lines. Document review reads the whole virtual buffer. Screen review reads what NVDA's
-  display model gets from Chrome's window, which draws its text without it: "blank". NVDA+Numpad7 / NVDA+Numpad1 switch
-  to the next / previous mode, saying its name and the line there ("Document review", "No next review mode").
+  ("cats"), by line (a field's line breaks and where a textarea wraps, so Numpad7 / Numpad9 move through its lines), a
+  container's lines. Document review reads the whole virtual buffer. Screen review reads what NVDA's display model gets
+  from Chrome's window, which draws its text without it: "blank". NVDA+Numpad7 / NVDA+Numpad1 switch to the next /
+  previous mode, saying its name and the line there ("Document review", "No next review mode").
 - **Following:** moving the browse mode cursor (any movement key) puts the review cursor there, in document review
   (NVDA's `handleCaretMove` switches object review to it; screen review doesn't follow). Moving focus makes the focused
-  element the navigator object, with the review cursor on it (`followFocus` / `followCaret`, on by default). It moves
-  when a review key next needs it, so focus changes cost nothing extra.
+  element the navigator object, with the review cursor on it (`followFocus` / `followCaret`, on by default); in focus
+  mode document review becomes object review (`api.setNavigatorObject`). In object review a focused text field is
+  reviewed from its caret (`review.getObjectPosition`), and each key the field has in focus mode (typing, arrows, Home,
+  End) moves the review cursor with the caret, unless `followCaret` is off (NVDA+6) or the navigator object is another:
+  after typing "hello world", Numpad5 says "world". It moves when a review key next needs it, so focus changes cost
+  nothing extra.
 - **Object navigation** (simple review mode, on by default: layout objects such as unnamed sections, paragraphs and
   groupings, and empty text, are passed through, as their content isn't):
   - NVDA+Numpad8 / NVDA+Numpad2 / NVDA+Numpad4 / NVDA+Numpad6 move to the parent / first child / previous / next object.

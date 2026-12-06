@@ -1,9 +1,6 @@
 package session
 
 import (
-	"strings"
-	"unicode/utf8"
-
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
 
@@ -69,13 +66,16 @@ func reviewToSelection(a *announcer, st *nvdaState, full *vbuf, end bool) (strin
 		pos = fs.End - 1
 	}
 	pos = max(0, min(pos, len(value)-1))
-	// The field's lines, as object review reads it.
-	before := string(value[:pos])
-	line := strings.Count(before, "\n")
-	off := utf8.RuneCountInString(before[strings.LastIndexByte(before, '\n')+1:])
+	// The field's lines, as object review reads it (fieldReviewText): its
+	// line breaks and where it wraps.
+	var wraps []int
+	if c := caretOf(a); c.OK && c.Text == fs.Value {
+		wraps = c.Wraps
+	}
+	line, off := fieldReviewPos(value, wraps, pos)
 	st.reviewMode, st.nav, st.reviewStale = reviewObject, a.last.NodeID, false
 	st.review = cursorState{line: line, offset: off, url: a.page.URL()}
-	lines := strings.Split(fs.Value, "\n")
-	sayNVDA(a, spellChar(a, []rune(lines[line]), off)...)
+	l := fieldLines(value, wraps)[line]
+	sayNVDA(a, spellChar(a, value[l.start:l.end], off)...)
 	return "NVDA's review cursor moved to the selection in the field and read its character: focus and the caret didn't move.", nil
 }

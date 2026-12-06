@@ -1,6 +1,9 @@
 package session
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
@@ -154,13 +157,24 @@ func TestE2ENavigatorRepeats(t *testing.T) {
 	})
 
 	// A focused field in object review: its caret goes to the review cursor.
+	// Focused in focus mode, object review (api.setNavigatorObject), the
+	// review cursor at the caret: after the text set, then where Home took
+	// it (handleCaretMove).
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	if err := b.active.Focus("#q"); err != nil {
 		t.Fatal(err)
 	}
 	browseStep(t, b)
 	check([]step{
-		{"NVDA+Numpad1", []string{"Object review", "cats"}},
+		{"NVDA+Numpad1", []string{"No previous review mode"}},
+		{"Numpad5", []string{"cats"}},
+	})
+	// Home reaches the field (VoiceOver echoes it, as it always did).
+	if nvda, _, _ := browseStep(t, b, press("Home")); !reflect.DeepEqual(nvda, []string{"c"}) {
+		t.Errorf("Home: NVDA %q, want c", nvda)
+	}
+	check([]step{
+		{"Numpad2", []string{"c"}},
 		{"Numpad3", []string{"a"}},
 		{"Numpad3", []string{"t"}},
 		{"NVDA+Shift+NumpadSubtract", []string{"Move focus"}},
@@ -197,4 +211,69 @@ func TestE2ENavigatorRepeats(t *testing.T) {
 	if v, _ := b.active.Evaluate(`() => document.getElementById('q').selectionStart`); v != float64(1) && v != 1 {
 		t.Errorf("caret at %v, want 1 (unmoved)", v)
 	}
+}
+
+// Object review of the focused field (review.getObjectPosition,
+// handleCaretMove): the review cursor at its caret, following it as keys
+// move it or typing does, unless followCaret is off (NVDA+6); a textarea
+// reviewed by line. VoiceOver, with no review cursor, says nothing.
+func TestE2EReviewFieldCaret(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Fields</title><input aria-label="Name">
+<textarea aria-label="Notes" rows="4" cols="40">First line
+Second line
+Third line</textarea>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	type step = struct {
+		key  string
+		want []string
+	}
+	check := func(steps []step) {
+		t.Helper()
+		for _, s := range steps {
+			nvda, vo, _ := browseStep(t, b, press(s.key))
+			// VoiceOver has no review cursor: a review key says nothing to
+			// it; a key reaching the field is echoed as it always was.
+			review := strings.HasPrefix(s.key, "Numpad") || strings.HasPrefix(s.key, "NVDA+")
+			if !reflect.DeepEqual(nvda, s.want) || review && len(vo) != 0 {
+				t.Errorf("%s: NVDA %q (VoiceOver %q), want NVDA %q", s.key, nvda, vo, s.want)
+			}
+		}
+	}
+
+	// Typing: the review cursor follows the caret to the last word; NVDA+6
+	// (followCaret off) leaves it where it is.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	browseStep(t, b, typeKeys("hello world"))
+	check([]step{
+		{"Numpad5", []string{"world"}},
+		{"Numpad4", []string{"hello"}},
+		{"End", []string{"blank"}},
+		{"Numpad5", []string{"world"}},
+		{"NVDA+6", []string{"caret moves review cursor off"}},
+		{"Home", []string{"h"}},
+		{"Numpad5", []string{"world"}},
+		{"NVDA+6", []string{"caret moves review cursor on"}},
+		{"ArrowRight", []string{"e"}},
+		{"Numpad2", []string{"e"}},
+	})
+
+	// A textarea: by line, the review cursor starting at the caret's and
+	// following it.
+	browseStep(t, b, press("Tab"))
+	b.active.Evaluate(`() => document.activeElement.setSelectionRange(14, 14)`)
+	check([]step{
+		{"Numpad8", []string{"Second line"}},
+		{"Numpad9", []string{"Third line"}},
+		{"Numpad9", []string{"Bottom", "Third line"}},
+		{"Numpad7", []string{"Second line"}},
+		{"Numpad7", []string{"First line"}},
+		{"Numpad7", []string{"Top", "First line"}},
+		{"Control+End", []string{"Third line"}},
+		{"Numpad8", []string{"Third line"}},
+	})
 }
