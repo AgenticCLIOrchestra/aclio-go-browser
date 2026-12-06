@@ -274,3 +274,12 @@ func TestCLDRSymbols(t *testing.T) {
 		t.Errorf("got\n%+v\nwant\n%+v", got, want)
 	}
 }
+
+// VoiceOver's own wording (a hint) is left as written at every level.
+func TestSpeakVoiceOverSymbolsOwnWording(t *testing.T) {
+	hint := "To click this button, press Control-Option-Space."
+	got := speakVoiceOverSymbols("", []preset.Announcement{{Text: hint, VoiceOver: true, Own: true}}, preset.VoiceOverPunctuationAll)
+	if len(got) != 1 || got[0].Text != hint {
+		t.Errorf("own wording changed: %+v", got)
+	}
+}

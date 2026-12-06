@@ -286,11 +286,11 @@ func voiceOverSymbols(lang preset.Language, text string, level preset.VoiceOverP
 // VoiceOver alone speaks takes the processed text in place; one both speak
 // that changes is split, as speakSymbols splits them: VoiceOver's processed
 // text as its own, then NVDA's item exactly as it was. One left blank isn't
-// spoken. Sounds and "(no more)" stay as they are.
+// spoken. VoiceOver's own wording (Own), sounds and "(no more)" stay as they are.
 func speakVoiceOverSymbols(lang preset.Language, items []preset.Announcement, level preset.VoiceOverPunctuation) []preset.Announcement {
 	out := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
-		if !it.VoiceOver || strings.HasPrefix(it.Text, "(sound: ") || it.Text == voNoMore {
+		if !it.VoiceOver || it.Own || strings.HasPrefix(it.Text, "(sound: ") || it.Text == voNoMore {
 			out = append(out, it)
 			continue
 		}

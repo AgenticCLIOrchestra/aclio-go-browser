@@ -265,6 +265,20 @@ func sayVO(a *announcer, items ...string) {
 	}
 }
 
+// sayVOOwn is sayVO for VoiceOver's own wording (a report, a status), which
+// its punctuation level leaves as written.
+func sayVOOwn(a *announcer, items ...string) {
+	var said []preset.Announcement
+	for _, t := range items {
+		if t != "" {
+			said = append(said, preset.Announcement{Text: t, VoiceOver: true, Own: true})
+		}
+	}
+	if len(said) > 0 {
+		appendSaid(a, said...)
+	}
+}
+
 // voMenuOpen reports whether VoiceOver's rotor menus, Item Chooser or
 // Actions menu have the keys.
 func voMenuOpen(b *Browser) bool {
@@ -463,10 +477,10 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	case plainVO && base == "q":
 		a.vo.single = !a.vo.single
 		if a.vo.single {
-			sayVO(a, "Single-Key Quick Nav on")
+			sayVOOwn(a, "Single-Key Quick Nav on")
 			return handled("VoiceOver turned single-key Quick Nav on: while NVDA is in focus mode, letters outside text fields are VoiceOver's (b next button, h heading, 1-6 heading level, …; with Shift, the previous one) and don't reach the page.")
 		}
-		sayVO(a, "Single-Key Quick Nav off")
+		sayVOOwn(a, "Single-Key Quick Nav off")
 		return handled("VoiceOver turned single-key Quick Nav off: letters reach the page again.")
 	case shiftVO && base == "q":
 		return handled(voToggleArrows(a))
@@ -1145,10 +1159,10 @@ func voQuickNavKey(a *announcer, k key, chord string) (bool, *string, error) {
 func voToggleArrows(a *announcer) string {
 	a.vo.arrows = !a.vo.arrows
 	if a.vo.arrows {
-		sayVO(a, "Quick Nav on")
+		sayVOOwn(a, "Quick Nav on")
 		return "VoiceOver turned arrow-key Quick Nav on: while NVDA is in focus mode, the arrow keys are VoiceOver's and don't reach the page (Left / Right move the VoiceOver cursor, into groups as it comes to them, Shift+Left / Shift+Right over them, Left+Up / Right+Up turn the rotor, Up / Down move by it, Up+Down presses the item, Right+Down / Left+Down start / stop interacting)."
 	}
-	sayVO(a, "Quick Nav off")
+	sayVOOwn(a, "Quick Nav off")
 	return "VoiceOver turned arrow-key Quick Nav off: the arrow keys reach the page again."
 }
 
@@ -2177,7 +2191,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			return nil, err
 		}
 		if w := voRoleWords(a, t, g); w != "" {
-			sayVO(a, "out of "+w)
+			sayVOOwn(a, "out of "+w)
 		}
 		return msg(voHandled)
 	case plainMods && k.base == "Space":
@@ -3561,7 +3575,7 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 				return nil, true, err
 			}
 			if at != nil {
-				sayVO(a, fmt.Sprintf("line %d, column %d", at.Line, at.Column))
+				sayVOOwn(a, fmt.Sprintf("line %d, column %d", at.Line, at.Column))
 				return handled("VoiceOver said where the insertion point is in the focused text item, from its top left (the words are an approximation: Apple doesn't document them)" + unchanged)
 			}
 		}
@@ -3576,10 +3590,10 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		cur := voCursorOf(a)
 		cur.untracked = !cur.untracked
 		if cur.untracked {
-			sayVO(a, voWords["trackingOff"])
+			sayVOOwn(a, voWords["trackingOff"])
 			return handled("VoiceOver turned cursor tracking off: its cursor no longer follows keyboard focus, and focus no longer follows its cursor, until VO+Shift+Fn+F3 again (VO+Shift+Fn+F4 / VO+Fn+Command+F4 still bring one to the other); the key didn't reach the page or NVDA.")
 		}
-		sayVO(a, voWords["trackingOn"])
+		sayVOOwn(a, voWords["trackingOn"])
 		return handled("VoiceOver turned cursor tracking on again: its cursor follows keyboard focus, and focus its cursor; the key didn't reach the page or NVDA.")
 	case "vo+fn+f6":
 		// "Read the selected item": the focused text field's selection, or
@@ -3596,7 +3610,7 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		sayVO(a, s)
 		return handled("VoiceOver read the selected text" + unchanged)
 	case "vo+fn+f7":
-		sayVO(a, clock().Format("Monday, January 2, 2006 at 3:04 PM"))
+		sayVOOwn(a, clock().Format("Monday, January 2, 2006 at 3:04 PM"))
 		return handled("VoiceOver read the date and time" + unchanged)
 	case "vo+shift+i", "vo+shift+|":
 		// VO-Shift-I in Apple's web commands (vo27972/8), VO-Shift-Vertical
@@ -3605,7 +3619,7 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		if err != nil {
 			return nil, true, err
 		}
-		sayVO(a, voPageStatistics(voRotor(a, buf)))
+		sayVOOwn(a, voPageStatistics(voRotor(a, buf)))
 		return handled("VoiceOver read the web page's statistics, counted from its rotor's lists (the wording is low confidence: Apple doesn't document it)" + unchanged)
 	case "vo+tab":
 		a.vo.passNext = true

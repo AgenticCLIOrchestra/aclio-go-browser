@@ -57,7 +57,7 @@ func speakHint(a *announcer) {
 	}
 	items := make([]preset.Announcement, len(h))
 	for i, t := range h {
-		items[i] = preset.Announcement{Text: t, VoiceOver: true}
+		items[i] = preset.Announcement{Text: t, VoiceOver: true, Own: true}
 	}
 	a.said = appendSaid(a, items...)
 }
@@ -87,6 +87,10 @@ func voHintKey(a *announcer, k key) (string, bool) {
 	default:
 		return "", false
 	}
-	sayVO(a, said...)
+	if strings.EqualFold(k.base, "n") {
+		sayVOOwn(a, said...) // a hint is VoiceOver's own wording; a help tag is the page's
+	} else {
+		sayVO(a, said...)
+	}
 	return "VoiceOver read the item's " + map[bool]string{true: "hint", false: "help tag"}[strings.EqualFold(k.base, "n")] + "; the key reached neither NVDA nor the page.", true
 }
