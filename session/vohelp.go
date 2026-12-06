@@ -88,6 +88,7 @@ var voCommandTable = []voCommand{
 	{"VO+Shift+Fn+F3", "General", "Temporarily turn cursor tracking on or off"},
 	{"VO+Q", "General", "Turn Single-Key Quick Nav on or off"},
 	{"VO+Shift+Q", "General", "Turn Quick Nav on or off"},
+	{"VO+V", "General", "Open the Verbosity rotor"},
 	// Navigation (cpvokys03).
 	{"VO+ArrowRight", "Navigation", "Move to next item"},
 	{"VO+ArrowLeft", "Navigation", "Move to previous item"},
@@ -290,11 +291,13 @@ func voKeyHelpKey(a *announcer, k key, raw, chord string) (bool, *string, error)
 		sayVOOwn(a, strings.Join(names, "-"))
 		return handled("VoiceOver's keyboard help said the keys' names instead of doing anything: nothing happened, and they reached neither the page nor NVDA (Escape leaves keyboard help).")
 	}
-	sayVOOwn(a, voKeyName(k))
+	name := voKeyName(k)
 	doc := voCommandDoc(k)
 	if voDoubleH(raw) {
 		doc = "Open the Commands menu"
+		name += "-H"
 	}
+	sayVOOwn(a, name)
 	if doc != "" {
 		sayVOOwn(a, doc)
 		return handled(fmt.Sprintf("VoiceOver's keyboard help described this key (%s) instead of doing it: nothing happened, and it reached neither the page nor NVDA (Escape leaves keyboard help).", doc))
