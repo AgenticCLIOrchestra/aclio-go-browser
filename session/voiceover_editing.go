@@ -292,7 +292,7 @@ func voiceOverEdit(v voSpeech, before, after fieldCaret) []string {
 		return voiceOverTyped(v, now, p, inserted[0])
 	case len(inserted) > 1:
 		return voiceOverText(v, inserted)
-	case !v.text.speakDeleted():
+	case !voSpeakDeleted(v.text):
 		return nil
 	}
 	return voiceOverText(v, deleted)
@@ -361,7 +361,7 @@ func voiceOverSelection(v voSpeech, before, after fieldCaret) []string {
 // every typed character and no word; Words only the finished word; Nothing
 // nothing.
 func voiceOverTyped(v voSpeech, text []rune, at int, r rune) []string {
-	chars, words := v.text.echoCharacters(), v.text.echoWords()
+	chars, words := voEchoCharacters(v.text), voEchoWords(v.text)
 	char := func() string { return voCapital(v.text, r, voiceOverCharName(v.lang, r)) }
 	if voiceOverWordRune(r) {
 		if !chars {

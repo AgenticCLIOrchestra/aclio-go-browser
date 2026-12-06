@@ -57,11 +57,11 @@ type voTextSettings struct {
 	attributes  string // the rotor's Text Attributes setting, "" for Do Nothing
 }
 
-// speakCap reports whether VoiceOver says "cap" before a capital letter.
-func (s voTextSettings) speakCap() bool { return s.capitals == preset.VoiceOverCapitalsSpeakCap }
+// voSpeakCap reports whether VoiceOver says "cap" before a capital letter.
+func voSpeakCap(s voTextSettings) bool { return s.capitals == preset.VoiceOverCapitalsSpeakCap }
 
-// speakDeleted reports whether VoiceOver says the text deleted in a field.
-func (s voTextSettings) speakDeleted() bool {
+// voSpeakDeleted reports whether VoiceOver says the text deleted in a field.
+func voSpeakDeleted(s voTextSettings) bool {
 	switch s.deleting {
 	case "", preset.VoiceOverDeletingChangePitch, preset.VoiceOverDeletingSpeak:
 		return true
@@ -69,17 +69,17 @@ func (s voTextSettings) speakDeleted() bool {
 	return false
 }
 
-// speakLink reports whether VoiceOver says "link" before a link's text.
-func (s voTextSettings) speakLink() bool {
+// voSpeakLink reports whether VoiceOver says "link" before a link's text.
+func voSpeakLink(s voTextSettings) bool {
 	return s.links == "" || s.links == preset.VoiceOverLinksSpeak
 }
 
-// echoCharacters and echoWords report what VoiceOver echoes as keys type.
-func (s voTextSettings) echoCharacters() bool {
+// voEchoCharacters and voEchoWords report what VoiceOver echoes as keys type.
+func voEchoCharacters(s voTextSettings) bool {
 	return s.typing == "" || s.typing == preset.VoiceOverTypingCharactersAndWords || s.typing == preset.VoiceOverTypingCharacters
 }
 
-func (s voTextSettings) echoWords() bool {
+func voEchoWords(s voTextSettings) bool {
 	return s.typing == "" || s.typing == preset.VoiceOverTypingCharactersAndWords || s.typing == preset.VoiceOverTypingWords
 }
 
@@ -151,7 +151,7 @@ func SetVoiceOverLinks(b *Browser, v preset.VoiceOverLinks) {
 // voCapital is name, said for the single character r, with "cap" before it
 // when r is a capital letter and VoiceOver speaks capitals so.
 func voCapital(s voTextSettings, r rune, name string) string {
-	if s.speakCap() && unicode.IsUpper(r) {
+	if voSpeakCap(s) && unicode.IsUpper(r) {
 		return "cap " + name
 	}
 	return name

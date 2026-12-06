@@ -1734,7 +1734,7 @@ func buildVoTree(a *announcer) (*voTree, error) {
 		nodes = graftFrame(nodes, sub.Nodes, f.owner, "f"+strconv.Itoa(i)+":")
 	}
 	t := voTreeOf(nodes)
-	t.noLinkWord = !a.voText.speakLink()
+	t.noLinkWord = !voSpeakLink(a.voText)
 	return t, nil
 }
 
@@ -3354,9 +3354,9 @@ func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []st
 		case w == "":
 			return nil
 		case repeats%3 == 1:
-			return voSpell(langOf(a), w, false)
+			return voSpell(set, langOf(a), w, false)
 		case repeats%3 == 2:
-			return voSpell(langOf(a), w, true)
+			return voSpell(set, langOf(a), w, true)
 		}
 		return []string{w}
 	case "c":
@@ -3445,10 +3445,10 @@ func voFirstWord(text string) string {
 
 // voSpell is word spelled in lang, one character an item, phonetically or
 // not.
-func voSpell(lang preset.Language, word string, phonetic bool) []string {
+func voSpell(s voTextSettings, lang preset.Language, word string, phonetic bool) []string {
 	var out []string
 	for _, r := range word {
-		out = append(out, voCharName(lang, r, phonetic))
+		out = append(out, voCapital(s, r, voCharName(lang, r, phonetic)))
 	}
 	return out
 }

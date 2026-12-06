@@ -146,16 +146,16 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	if got := voFirstWord("“Fresh” fruit."); got != "Fresh" {
 		t.Errorf("first word %q", got)
 	}
-	if got := voSpell("", "Ab1", true); !reflect.DeepEqual(got, []string{"alpha", "bravo", "one"}) {
+	if got := voSpell(voTextSettings{}, "", "Ab1", true); !reflect.DeepEqual(got, []string{"alpha", "bravo", "one"}) {
 		t.Errorf("phonetic %q", got)
 	}
-	if got := voSpell("", "a@b+1!", false); !reflect.DeepEqual(got, []string{"a", "at", "b", "plus", "1", "exclamation point"}) {
+	if got := voSpell(voTextSettings{}, "", "a@b+1!", false); !reflect.DeepEqual(got, []string{"a", "at", "b", "plus", "1", "exclamation point"}) {
 		t.Errorf("symbols spelled %q", got)
 	}
-	if got := voSpell(preset.LanguageEnGB, "a.", false); !reflect.DeepEqual(got, []string{"a", "full stop"}) {
+	if got := voSpell(voTextSettings{}, preset.LanguageEnGB, "a.", false); !reflect.DeepEqual(got, []string{"a", "full stop"}) {
 		t.Errorf("British spelled %q", got)
 	}
-	if got := voSpell("", "a b.", false); !reflect.DeepEqual(got, []string{"a", "space", "b", "period"}) {
+	if got := voSpell(voTextSettings{}, "", "a b.", false); !reflect.DeepEqual(got, []string{"a", "space", "b", "period"}) {
 		t.Errorf("spelled %q", got)
 	}
 
@@ -259,7 +259,7 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	// punctuation All names the marks, None leaves them out, Speak Cap says
 	// "cap" before VO-C's capital.
 	a := &announcer{voText: voTextSettings{links: preset.VoiceOverLinksDoNothing}}
-	tr.noLinkWord = !a.voText.speakLink()
+	tr.noLinkWord = !voSpeakLink(a.voText)
 	for _, c := range []struct {
 		set  voTextSettings
 		n    int
