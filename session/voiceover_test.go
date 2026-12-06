@@ -158,6 +158,9 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	if got := voSpell(voTextSettings{}, "", "a b.", false); !reflect.DeepEqual(got, []string{"a", "space", "b", "period"}) {
 		t.Errorf("spelled %q", got)
 	}
+	if got := voSpell(voTextSettings{capitals: preset.VoiceOverCapitalsSpeakCap}, "Ab", false); !reflect.DeepEqual(got, []string{"cap A", "b"}) {
+		t.Errorf("spelled with Speak Cap %q", got)
+	}
 
 	// VO-C is a table cell's column header only in a table: a cell's
 	// table is found, and outside one VO-C (and VO-C-C) says the character.

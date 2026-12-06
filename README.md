@@ -478,8 +478,7 @@ does nothing, and the action's result says VoiceOver is off.
   above; Text Attributes changes nothing heard, as attribute changes aren't simulated. The preset sets the same
   settings (`VoiceOverPunctuation`, `VoiceOverTypingEcho`, `VoiceOverCapitals`, `VoiceOverDeleting`,
   `VoiceOverLinks`; `session.SetVoiceOverPunctuation` and the others). NVDA's own settings don't change.
-- **When both readers would take a key:**
- NVDA's browse mode wins. VoiceOver is off in browse mode (and NVDA's other
+- **When both readers would take a key:** NVDA's browse mode wins. VoiceOver is off in browse mode (and NVDA's other
   modes but `Focus`), so its Quick Nav waits, on or off, and every letter and arrow does what it did for NVDA. In
   focus mode NVDA hands letters and arrows to the page, so a Quick Nav that is on takes them first (an arrow then
   doesn't move a text field's caret, and NVDA says nothing for it). NVDA's own windows (its Elements List, Find dialog
@@ -646,8 +645,8 @@ VoiceOver in an editable field below).
 Moving by character, the review cursor's characters and the browse mode cursor spell characters by NVDA's symbol
 names too ("comma", "dot", "star").
 
-**VoiceOver in an editable field** (VoiceOver Utility > Verbosity > Text, described with its defaults; see Other settings below). Chromium on macOS tells
-VoiceOver only what a key did: a value change carries the text inserted and the text deleted (`AXTextChangeValues`),
+**VoiceOver in an editable field** (VoiceOver Utility > Verbosity > Text, described with its defaults; see Other settings below).
+Chromium on macOS tells VoiceOver only what a key did: a value change carries the text inserted and the text deleted (`AXTextChangeValues`),
 a caret move the old and new selection. So VoiceOver doesn't re-read the field's value when it changes (an editable
 field, one NVDA counts as editable and not read-only); it echoes the keys, worked out from the field's text and caret
 read before and after each key, as NVDA's are. The echoes are VoiceOver's alone, so NVDA's feed is unchanged, and like
