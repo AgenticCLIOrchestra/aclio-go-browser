@@ -144,6 +144,10 @@ type voCursor struct {
 	// item's paragraph; "" when the last key was another.
 	sentItem string
 	sentence int
+	// cell is the place of the table cell the cursor spoke last (or
+	// followed focus to), nil after anything else: the next cell says only
+	// the header that changed since (votable.go).
+	cell *preset.BrowseTableCell
 }
 
 // voNoMore is what is recorded when VoiceOver finds nothing: it plays a
@@ -406,6 +410,10 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && voBracket(k) != "":
 		return voWebSpotKey(a, voBracket(k))
 	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && isLetterKey(k):
+		if base == "y" { // a table's next / previous column (votable.go)
+			msg, err := voCursorKey(a, k)
+			return true, msg, err
+		}
 		if _, ok := voFindKeys[base]; !ok {
 			return handled("VoiceOver has no find command on this letter: nothing happened, and the key reached neither NVDA nor the page.")
 		}
@@ -1970,7 +1978,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+Command+PageDown / VO+Command+PageUp, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+Command+PageDown / VO+Command+PageUp, in a table's cells VO+ArrowUp / VO+ArrowDown, VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -1995,6 +2003,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if n, ok := t.byBackend[cur.focus]; ok {
 			if it, _ := voLocate(t, n); it >= 0 {
 				voSetItem(cur, t, it)
+				cur.cell = voCellPlace(a, t, it) // the cell focus speech spoke
 			}
 		}
 		cur.focus = 0
@@ -2014,15 +2023,23 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	pos := slices.Index(level, item)
 
 	// moveTo puts the cursor on item n, focusing it when it is focusable
-	// (the focus change then says it, for both readers), else saying it.
+	// (the focus change then says it, for both readers), else saying it. A
+	// table cell says only the header that changed since the cell the
+	// cursor spoke before.
 	moveTo := func(n int) error {
 		voSetItem(cur, t, n)
+		before, place := cur.cell, voCellPlace(a, t, n)
+		cur.cell = place
+		undo := voCellBeforeFocus(a, t, n, before, place)
 		moved, err := voFocus(a, t, n)
+		if err != nil || !moved {
+			undo()
+		}
 		if err != nil {
 			return err
 		}
 		if !moved {
-			sayVO(a, voSpeak(a, t, n)...)
+			sayVO(a, voSpeakAfter(a, t, n, before)...)
 			noteItemHint(a, voElement(a, t, n))
 		}
 		return nil
@@ -2030,6 +2047,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	plainMods := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
 	cmdOnly := (k.cmd || k.meta) && !k.shift && !k.ctrl && !k.alt && !k.fn && !k.nvda
 	shiftOnly := k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
+	if msg, ok, err := voTableKey(a, t, k, item, stack, cur, moveTo); ok {
+		return msg, err
+	}
 	// el is the element of the item under the cursor (a static text's), -1
 	// for none.
 	el := voElementOf(t, item)
@@ -2368,6 +2388,13 @@ func voElement(a *announcer, t *voTree, n int) *preset.FocusedElement {
 // position, description), a leaf with no name of its own named by its text,
 // a list group with its count after its role ("list", "2 items").
 func voSpeak(a *announcer, t *voTree, n int) []string {
+	return voSpeakAfter(a, t, n, nil)
+}
+
+// voSpeakAfter is voSpeak after before, the table cell VoiceOver spoke
+// before (nil for none): a cell says its column's header only when the
+// column changed, its row's only when the row did, as focus speech does.
+func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell) []string {
 	node := t.nodes[n]
 	if node.role == "StaticText" {
 		return []string{collapseSpace(node.name)}
@@ -2390,6 +2417,9 @@ func voSpeak(a *announcer, t *voTree, n int) []string {
 		}
 	}
 	words := preset.Announce(fe, nil, a.lang)
+	if before != nil {
+		words = preset.Announce(fe, &preset.FocusedElement{TableCell: before}, a.lang)
+	}
 	if node.role == "list" && voTreeKind(t, n) == voGroup {
 		words = append(words, voItemCount(voListItemCount(t, n)))
 	}

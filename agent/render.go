@@ -191,8 +191,16 @@ paragraph, sentence, word and character there; VO+W again spells the word,
 VO+C again says the character phonetically ("alpha"). VO+Command+PageDown /
 VO+Command+PageUp read the next / previous sentence, going on past the
 paragraph. VO+Shift+I reads the page's statistics ("3 headings, 12 links, 2
-form controls, 1 table, 4 landmarks"). The VoiceOver cursor
-is VoiceOver's own, apart from NVDA's: landing on a focusable item focuses it
+form controls, 1 table, 4 landmarks"). In a table,
+VO+Shift+ArrowDown lands on its first cell; then VO+ArrowRight / VO+ArrowLeft
+move along the row (blank columns passed over) and VO+ArrowDown /
+VO+ArrowUp down and up the column, each cell said with the header that
+changed and "row 3 of 3, column 2 of 3"; VO+Home / VO+End go to the first /
+last cell, VO+Command+Y / VO+Command+Shift+Y to the next / previous column.
+In a cell VO+R says the row header (twice: reads the row on from the cursor),
+VO+C the column header (twice: reads the column down), VO+Shift+T the row
+and column numbers (twice: the table's size, "3 rows, 3 columns"). The
+VoiceOver cursor is VoiceOver's own, apart from NVDA's: landing on a focusable item focuses it
 (that focus change is announced by both readers, as any is), and moving focus
 (Tab) brings the cursor there; the rotor (below) moves the same cursor. A VO+
 key goes to VoiceOver alone: it never reaches the page, NVDA ignores it, and

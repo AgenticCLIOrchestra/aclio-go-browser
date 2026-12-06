@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.153.0] - 2026-12-06
+
+### Added
+- The VoiceOver cursor in a table, as Apple's VoiceOver guide gives it: VO+Shift+ArrowDown on a table, grid or tree grid lands on its first cell (VO+Shift+ArrowUp from a cell goes back to the table); on a cell VO+ArrowRight / VO+ArrowLeft move along the row, passing over a column with nothing in any cell (VoiceOver's default table verbosity isn't High), and VO+ArrowDown / VO+ArrowUp up and down the column; VO+Home / VO+End go to the table's first / last cell, VO+Command+Y / VO+Command+Shift+Y to the same row of the next / previous column. At the table's edge the cursor stays, VoiceOver playing its boundary sound (said in the result)
+- VoiceOver's table commands in a cell: VO+R says the row header, VO+R+R reads the row from the cursor to its end; VO+C says the column header, VO+C+C reads the column from the cursor down; VO+Shift+T says "row R of N, column C of M", VO+Shift+T+T the table's size, "N rows, M columns" (`preset.VoiceOverRowHeader`, `VoiceOverColumnHeader`, `VoiceOverCellCoords`, `VoiceOverTableSize`, focus speech's medium-confidence words). Outside a table VO+C is the character as before. The agent's prompt and its screen reader guide list the keys
+- `TestE2EVoiceOverCursorTable`, `TestVoTableGrid`
+
+### Changed
+- A table cell the VoiceOver cursor reaches is spoken as focus speech speaks it: its content, only the header that changed since the cell VoiceOver spoke before (the cursor's or focus's), then its coordinates, where it repeated both headers every time; the cursor moving focus onto a cell goes on from the cell the cursor spoke too. NVDA's feed and its cell tracking don't change
+- `TestE2EVoiceOverGridCells`, `TestAnnounceVoiceOverTableCell`, `TestAnnounceVoiceOverActiveDescendantCell`, `TestVoiceOverKeys` and `TestVoWordsAndCharacters` cover the cursor's cells and table keys
+
 ## [0.152.0] - 2026-12-06
 
 ### Added
@@ -1695,6 +1706,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.153.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.152.0...v0.153.0
 [0.152.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.151.0...v0.152.0
 [0.151.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.150.0...v0.151.0
 [0.150.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.149.0...v0.150.0

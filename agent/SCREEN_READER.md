@@ -40,6 +40,9 @@ VO+Shift+L describes an image, VO+Command+Space opens its Actions menu (Press,
 Increment, Decrement, Show menu; keys go to the menu until Return or Escape)
 and VO+Shift+Escape goes to the top of the page. They say nothing themselves
 but as noted; what the page does is heard as any change.
+In a table, the VoiceOver cursor moves by cell (VO+arrows along the row and down
+the column), and VO+R, VO+C and VO+Shift+T say a cell's row header, column
+header and "row R of N, column C of M".
 
 When a new page loads (after goTo, a link, a reload) without the page putting
 focus on an element, VoiceOver moves its VoiceOver cursor to the page and says
