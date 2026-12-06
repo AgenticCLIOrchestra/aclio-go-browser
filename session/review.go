@@ -770,7 +770,7 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	state.SamePage = false // a browse mode buffer's, which objects don't have
 	fe := &preset.FocusedElement{Name: &name, AXState: state, NodeID: buf.nodes[n].ax.BackendNodeID}
 	// Its position: Chromium's, which NVDA reads (not with the mouse).
-	fe.NVDAPosInSet, fe.NVDASetSize = buf.nvdaPosition(n)
+	fe.NVDAPosInSet, fe.NVDASetSize = bufNVDAPosition(buf, n)
 	if role != "" {
 		fe.Role = &role
 	}

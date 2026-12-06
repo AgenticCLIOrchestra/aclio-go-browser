@@ -2,6 +2,7 @@ package session
 
 import (
 	"encoding/json"
+	"maps"
 	"testing"
 )
 
@@ -69,7 +70,7 @@ func level(l int) map[string]any { return map[string]any{"level": l} }
 func checkPositions(t *testing.T, tr *osTree, want map[int][2]int) {
 	t.Helper()
 	for id, w := range want {
-		if p, s := tr.positionOfBackend(id); p != w[0] || s != w[1] {
+		if p, s := osPositionOfBackend(tr, id); p != w[0] || s != w[1] {
 			t.Errorf("node %d: %d of %d, want %d of %d", id, p, s, w[0], w[1])
 		}
 	}
@@ -87,7 +88,7 @@ func TestOrderedSetWrappers(t *testing.T) {
 		}
 		tr := b.tree(t)
 		for i, o := range opts {
-			if p, s := tr.positionOfBackend(o); p != i+1 || s != 5 {
+			if p, s := osPositionOfBackend(tr, o); p != i+1 || s != 5 {
 				t.Errorf("%s wrappers: option %d is %d of %d, want %d of 5", wrapper, i+1, p, s, i+1)
 			}
 		}
@@ -279,5 +280,108 @@ func TestSetDOMFrom(t *testing.T) {
 	}
 	if !d.details[108] {
 		t.Errorf("details not found")
+	}
+}
+
+// cdpNodes is b's tree as CDP gives it.
+func cdpNodes(t *testing.T, b *osBuilder) []cdpAXNode {
+	t.Helper()
+	data, err := json.Marshal(b.nodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var nodes []cdpAXNode
+	if err := json.Unmarshal(data, &nodes); err != nil {
+		t.Fatal(err)
+	}
+	return nodes
+}
+
+// The position worked out from the item's set alone (its ancestors, as
+// getPartialAXTree gives them with relatives, and the subtree of its set, as
+// queryAXTree gives it) is the one from the whole page's tree.
+func TestOrderedSetFromSetAlone(t *testing.T) {
+	b := newOSBuilder()
+	main := b.add(1, "main", nil)
+	for range 3 {
+		b.add(main, "paragraph", nil)
+	}
+	lb := b.add(b.add(b.add(main, "generic", nil), "ignored", nil), "listbox", nil)
+	items := []int{}
+	for range 4 {
+		items = append(items, b.add(b.add(lb, "generic", nil), "option", nil))
+	}
+	b.add(b.add(main, "listbox", nil), "option", nil)
+	// A collapsed <select>: its popup has no element, and its hidden
+	// options count because the combo box above the set is collapsed.
+	sel := b.add(main, "combobox", map[string]any{"expanded": false})
+	pop := b.add(sel, "MenuListPopup", nil)
+	b.nodes[pop-1]["backendDOMNodeId"] = 0
+	items = append(items, b.add(pop, "option", map[string]any{"hidden": true}), b.add(pop, "option", map[string]any{"hidden": true}))
+	// An ARIA combo box's listbox: the collapsed combo box is above the set,
+	// among its ancestors alone.
+	alb := b.add(b.add(main, "combobox", map[string]any{"expanded": false}), "listbox", nil)
+	items = append(items, b.add(alb, "option", map[string]any{"hidden": true}), b.add(alb, "option", map[string]any{"hidden": true}))
+	// A flattened list by level, and summaries around a <details>.
+	list := b.add(main, "list", nil)
+	for _, l := range []int{1, 2, 2, 1} {
+		items = append(items, b.add(list, "listitem", level(l)))
+	}
+	d := b.add(main, "group", nil)
+	b.dom.details[d] = true
+	items = append(items, b.add(d, "DisclosureTriangle", nil), b.add(b.add(main, "group", nil), "DisclosureTriangle", nil))
+	items = append(items, b.add(main, "button", nil))
+
+	nodes := cdpNodes(t, b)
+	full := newOSTree(nodes, b.dom)
+	byID := map[string]cdpAXNode{}
+	for _, n := range nodes {
+		byID[n.NodeID] = n
+	}
+	for _, id := range items {
+		item := byID[itoa(id)]
+		// With relatives: its ancestors, its siblings and its children.
+		var rel []cdpAXNode
+		for p, ok := byID[item.ParentID]; ok; p, ok = byID[p.ParentID] {
+			rel = append(rel, p)
+		}
+		for _, c := range byID[item.ParentID].ChildIDs {
+			rel = append(rel, byID[c])
+		}
+		for _, c := range item.ChildIDs {
+			rel = append(rel, byID[c])
+		}
+		dom := newSetDOM()
+		for _, g := range osAncestorGroups(rel, id) {
+			dom.details[g] = b.dom.details[g]
+		}
+		set, root := osSetRoot(newOSTree(rel, dom), id)
+		var sub []cdpAXNode
+		if set >= 0 {
+			var walk func(string)
+			walk = func(nid string) {
+				sub = append(sub, byID[nid])
+				for _, c := range byID[nid].ChildIDs {
+					walk(c)
+				}
+			}
+			walk(itoa(root))
+		}
+		maps.Copy(dom.details, b.dom.details)
+		wp, ws := osPositionOfBackend(full, id)
+		if set < 0 {
+			if wp != 0 || ws != 0 {
+				t.Errorf("node %d: no set, but %d of %d from the whole tree", id, wp, ws)
+			}
+			continue
+		}
+		tr, ok := osSetTree(rel, sub, id, dom)
+		if !ok {
+			t.Errorf("node %d: not in its set's subtree (root %d)", id, root)
+			continue
+		}
+		if p, s := osPositionOfBackend(tr, id); p != wp || s != ws {
+			t.Errorf("node %d: %d of %d from its set, %d of %d from the whole tree", id, p, s, wp, ws)
+		}
 	}
 }

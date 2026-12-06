@@ -296,7 +296,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	}
 	// The position NVDA reads: Chromium's (see orderedset.go).
 	positions := &nvdaPositions{s: s}
-	fe.NVDAPosInSet, fe.NVDASetSize = positions.of(fe.NodeID, fe.Role, fe.ChromeRole)
+	fe.NVDAPosInSet, fe.NVDASetSize = nvdaPositionOf(positions, fe.NodeID, fe.Role, fe.ChromeRole)
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing {
 		current, sort := ad.Current, ad.Sort
 		adID, err := callForObject(s, id, activeDescendantJS)
@@ -322,7 +322,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		if t := cellTable(ax.Role, ax.Context, ax.ContextIDs); t != 0 {
 			ad.TableCell = focusedCell(s, t, ax.NodeID)
 		}
-		ad.NVDAPosInSet, ad.NVDASetSize = positions.of(ad.NodeID, ad.Role, ad.ChromeRole)
+		ad.NVDAPosInSet, ad.NVDASetSize = nvdaPositionOf(positions, ad.NodeID, ad.Role, ad.ChromeRole)
 	}
 	return nil
 }

@@ -1,6 +1,7 @@
 package session
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -64,7 +65,7 @@ func setDOMOf(s playwright.CDPSession) setDOM {
 
 // setDOMFrom reads a setDOM from a DOM snapshot's documents and strings.
 func setDOMFrom(docs []snapshotNodes, strs []string) setDOM {
-	d := setDOM{posInSet: map[int]int{}, setSize: map[int]int{}, details: map[int]bool{}, radioGroup: map[int]string{}}
+	d := newSetDOM()
 	str := func(i int) string {
 		if i >= 0 && i < len(strs) {
 			return strs[i]
@@ -115,15 +116,8 @@ func setDOMFrom(docs []snapshotNodes, strs []string) setDOM {
 		for i := 0; i < n; i++ {
 			id := nodes.BackendNodeID[i]
 			a := attrs[i]
-			if v, err := strconv.Atoi(strings.TrimSpace(a["aria-posinset"])); err == nil && v > 0 {
-				d.posInSet[id] = v
-			}
-			if v, err := strconv.Atoi(strings.TrimSpace(a["aria-setsize"])); err == nil && v != 0 {
-				d.setSize[id] = v
-			}
+			noteSetAttrs(d, id, tag(i), a)
 			switch tag(i) {
-			case "details":
-				d.details[id] = true
 			case "input":
 				if !strings.EqualFold(strings.TrimSpace(a["type"]), "radio") || a["name"] == "" {
 					continue
@@ -148,6 +142,26 @@ func setDOMFrom(docs []snapshotNodes, strs []string) setDOM {
 		}
 	}
 	return d
+}
+
+// newSetDOM is an empty setDOM.
+func newSetDOM() setDOM {
+	return setDOM{posInSet: map[int]int{}, setSize: map[int]int{}, details: map[int]bool{}, radioGroup: map[int]string{}}
+}
+
+// noteSetAttrs puts what d keeps of the element with backendDOMNodeId id,
+// tag tag (lower case) and attributes attrs (by lower-case name) in d: its
+// aria-posinset and aria-setsize, and whether it is a <details>.
+func noteSetAttrs(d setDOM, id int, tag string, attrs map[string]string) {
+	if v, err := strconv.Atoi(strings.TrimSpace(attrs["aria-posinset"])); err == nil && v > 0 {
+		d.posInSet[id] = v
+	}
+	if v, err := strconv.Atoi(strings.TrimSpace(attrs["aria-setsize"])); err == nil && v != 0 {
+		d.setSize[id] = v
+	}
+	if tag == "details" {
+		d.details[id] = true
+	}
 }
 
 // osNode is a node of Chromium's accessibility tree as the ordered set
@@ -237,7 +251,7 @@ func newOSTree(nodes []cdpAXNode, dom setDOM) *osTree {
 	// A <select>'s options are its popup's (kMenuListOption).
 	for i := range t.nodes {
 		if t.nodes[i].role == "option" {
-			if p := t.unignoredParent(i); p >= 0 && t.nodes[p].role == "MenuListPopup" {
+			if p := osUnignoredParent(t, i); p >= 0 && t.nodes[p].role == "MenuListPopup" {
 				t.nodes[i].role = "menuListOption"
 			}
 		}
@@ -245,9 +259,9 @@ func newOSTree(nodes []cdpAXNode, dom setDOM) *osTree {
 	return t
 }
 
-// unignoredChildren are n's children, an ignored child's own in its place
+// osUnignoredChildren are n's children, an ignored child's own in its place
 // (AXNode's UnignoredChildIterator).
-func (t *osTree) unignoredChildren(n int) []int {
+func osUnignoredChildren(t *osTree, n int) []int {
 	if t.nodes[n].unignoredChildList != nil {
 		return t.nodes[n].unignoredChildList
 	}
@@ -270,7 +284,7 @@ func (t *osTree) unignoredChildren(n int) []int {
 	return out
 }
 
-func (t *osTree) unignoredParent(n int) int {
+func osUnignoredParent(t *osTree, n int) int {
 	p := t.nodes[n].parent
 	for p >= 0 && t.nodes[p].ignored {
 		p = t.nodes[p].parent
@@ -278,7 +292,7 @@ func (t *osTree) unignoredParent(n int) int {
 	return p
 }
 
-func (t *osTree) role(n int) string {
+func osRole(t *osTree, n int) string {
 	if n < 0 {
 		return ""
 	}
@@ -295,15 +309,15 @@ func itemLike(role string) bool {
 	return false
 }
 
-// setLike is ui::IsSetLike: the roles of an ordered set.
-func (t *osTree) setLike(n int) bool {
-	switch t.role(n) {
+// osSetLike is ui::IsSetLike: the roles of an ordered set.
+func osSetLike(t *osTree, n int) bool {
+	switch osRole(t, n) {
 	case "DescriptionList", "doc-bibliography", "feed", "group", "list", "listbox", "menu", "menubar",
 		"MenuListPopup", "radiogroup", "tablist", "tree", "treegrid":
 		return true
 	case "combobox": // a <select> (kComboBoxSelect), which has a popup
-		for _, c := range t.unignoredChildren(n) {
-			if t.role(c) == "MenuListPopup" {
+		for _, c := range osUnignoredChildren(t, n) {
+			if osRole(t, c) == "MenuListPopup" {
 				return true
 			}
 		}
@@ -311,22 +325,22 @@ func (t *osTree) setLike(n int) bool {
 	return false
 }
 
-// embeddedGroup is AXNode::IsEmbeddedGroup: a group inside an ordered set.
-func (t *osTree) embeddedGroup(n int) bool {
-	if t.role(n) != "group" {
+// osEmbeddedGroup is AXNode::IsEmbeddedGroup: a group inside an ordered set.
+func osEmbeddedGroup(t *osTree, n int) bool {
+	if osRole(t, n) != "group" {
 		return false
 	}
-	p := t.unignoredParent(n)
-	return p >= 0 && t.setLike(p)
+	p := osUnignoredParent(t, n)
+	return p >= 0 && osSetLike(t, p)
 }
 
-// ignoredContainer is AXNode::IsIgnoredContainerForOrderedSet: a node the
+// osIgnoredContainer is AXNode::IsIgnoredContainerForOrderedSet: a node the
 // computation looks through, up for the set and down for its items.
-func (t *osTree) ignoredContainer(n int) bool {
-	if t.nodes[n].ignored || t.embeddedGroup(n) {
+func osIgnoredContainer(t *osTree, n int) bool {
+	if t.nodes[n].ignored || osEmbeddedGroup(t, n) {
 		return true
 	}
-	switch t.role(n) {
+	switch osRole(t, n) {
 	case "cell", "details", "LabelText", "LayoutTableCell", "LayoutTableRow", "listitem", "generic",
 		"gridcell", "row", "ScrollView", "Unknown":
 		return true
@@ -334,46 +348,46 @@ func (t *osTree) ignoredContainer(n int) bool {
 	return false
 }
 
-// orderedSet is AXNode::GetOrderedSet: the nearest ancestor that isn't a
+// osOrderedSet is AXNode::GetOrderedSet: the nearest ancestor that isn't a
 // container to look through; -1 for none.
-func (t *osTree) orderedSet(n int) int {
+func osOrderedSet(t *osTree, n int) int {
 	p := t.nodes[n].parent
-	for p >= 0 && t.ignoredContainer(p) {
+	for p >= 0 && osIgnoredContainer(t, p) {
 		p = t.nodes[p].parent
 	}
 	return p
 }
 
-func (t *osTree) rowGroupInTreeGrid(n int) bool {
-	return t.role(n) == "rowgroup" && t.role(t.orderedSet(n)) == "treegrid"
+func osRowGroupInTreeGrid(t *osTree, n int) bool {
+	return osRole(t, n) == "rowgroup" && osRole(t, osOrderedSet(t, n)) == "treegrid"
 }
 
-// rowInTreeGrid is AXNode::IsRowInTreeGrid: a focusable row of a tree grid
+// osRowInTreeGrid is AXNode::IsRowInTreeGrid: a focusable row of a tree grid
 // (or of a row group of one).
-func (t *osTree) rowInTreeGrid(n, set int) bool {
-	if t.role(n) != "row" || set < 0 || !t.nodes[n].focusable {
+func osRowInTreeGrid(t *osTree, n, set int) bool {
+	if osRole(t, n) != "row" || set < 0 || !t.nodes[n].focusable {
 		return false
 	}
-	return t.role(set) == "treegrid" || t.rowGroupInTreeGrid(set)
+	return osRole(t, set) == "treegrid" || osRowGroupInTreeGrid(t, set)
 }
 
-func (t *osTree) isOrderedSet(n int) bool {
-	return t.rowGroupInTreeGrid(n) || t.setLike(n)
+func osIsOrderedSet(t *osTree, n int) bool {
+	return osRowGroupInTreeGrid(t, n) || osSetLike(t, n)
 }
 
-func (t *osTree) isOrderedSetItem(n int) bool {
-	return t.rowInTreeGrid(n, t.orderedSet(n)) || itemLike(t.role(n))
+func osIsOrderedSetItem(t *osTree, n int) bool {
+	return osRowInTreeGrid(t, n, osOrderedSet(t, n)) || itemLike(osRole(t, n))
 }
 
-// matches is AXNode::SetRoleMatchesItemRole: whether item n is an item of
+// osMatches is AXNode::SetRoleMatchesItemRole: whether item n is an item of
 // a set with set's role.
-func (t *osTree) matches(n, set int) bool {
-	item := t.role(n)
-	if t.rowInTreeGrid(n, set) || item == "DisclosureTriangle" {
+func osMatches(t *osTree, n, set int) bool {
+	item := osRole(t, n)
+	if osRowInTreeGrid(t, n, set) || item == "DisclosureTriangle" {
 		return true
 	}
 	menuItem := item == "menuitem" || item == "menuitemradio" || item == "menuitemcheckbox"
-	switch t.role(set) {
+	switch osRole(t, set) {
 	case "feed":
 		return item == "article"
 	case "list":
@@ -400,7 +414,7 @@ func (t *osTree) matches(n, set int) bool {
 	return false
 }
 
-func (t *osTree) collapsed(n int) bool {
+func osCollapsed(t *osTree, n int) bool {
 	return n >= 0 && t.nodes[n].collapsed
 }
 
@@ -415,27 +429,27 @@ type setContent struct {
 // hierarchical level (0 for none), the last of each level being filled.
 type setsByLevel map[int][]*setContent
 
-func (m setsByLevel) addToBack(level, n int) {
+func addToBack(m setsByLevel, level, n int) {
 	if l := m[level]; len(l) > 0 {
 		l[len(l)-1].items = append(l[len(l)-1].items, n)
 	}
 }
 
-// populate is AXTree::PopulateOrderedSetItemsMap: the sets of items of set
+// osPopulate is AXTree::PopulateOrderedSetItemsMap: the sets of items of set
 // that item may be in.
-func (t *osTree) populate(item, set int) setsByLevel {
+func osPopulate(t *osTree, item, set int) setsByLevel {
 	m := setsByLevel{}
 	if t.nodes[item].ignored {
 		return m
 	}
 	// The set takes the lowest level of its children when it has none.
 	minLevel := t.nodes[set].level
-	for _, c := range t.unignoredChildren(set) {
+	for _, c := range osUnignoredChildren(t, set) {
 		if l := t.nodes[c].level; l > 0 && (minLevel == 0 || l < minLevel) {
 			minLevel = l
 		}
 	}
-	t.populateFrom(item, set, set, minLevel, 0, m, 0)
+	osPopulateFrom(t, item, set, set, minLevel, 0, m, 0)
 	if item == set {
 		if _, ok := m[minLevel]; !ok {
 			m[minLevel] = append(m[minLevel], &setContent{set: item})
@@ -444,53 +458,53 @@ func (t *osTree) populate(item, set int) setsByLevel {
 	return m
 }
 
-// populateFrom is AXTree::RecursivelyPopulateOrderedSetItemsMap: the items
+// osPopulateFrom is AXTree::RecursivelyPopulateOrderedSetItemsMap: the items
 // among local's descendants, looking through containers, a new set of a
 // level starting when the level goes back up (a flattened tree).
-func (t *osTree) populateFrom(item, set, local, minLevel, prevLevel int, m setsByLevel, depth int) {
-	if depth > 256 || (t.role(set) == t.role(local) && set != local) {
+func osPopulateFrom(t *osTree, item, set, local, minLevel, prevLevel int, m setsByLevel, depth int) {
+	if depth > 256 || (osRole(t, set) == osRole(t, local) && set != local) {
 		return
 	}
-	radio := t.role(item) == "radio"
-	for _, c := range t.unignoredChildren(local) {
+	radio := osRole(t, item) == "radio"
+	for _, c := range osUnignoredChildren(t, local) {
 		// Invisible items aren't counted, but in a collapsed container (a
 		// combo box's options, three levels up at most) they are.
 		if t.nodes[c].invisible {
 			p := t.nodes[local].parent
-			if !t.collapsed(local) && !t.collapsed(p) && (p < 0 || !t.collapsed(t.nodes[p].parent)) {
+			if !osCollapsed(t, local) && !osCollapsed(t, p) && (p < 0 || !osCollapsed(t, t.nodes[p].parent)) {
 				continue
 			}
 		}
 		level := t.nodes[c].level
-		if t.role(c) == "comment" || (radio && t.role(c) == "radio") || (!radio && t.matches(c, set)) {
+		if osRole(t, c) == "comment" || (radio && osRole(t, c) == "radio") || (!radio && osMatches(t, c, set)) {
 			// An item without a level (a tab) is at its set's.
-			if level == 0 && t.unignoredParent(c) == set {
+			if level == 0 && osUnignoredParent(t, c) == set {
 				level = minLevel
 			}
 			if _, ok := m[level]; !ok {
 				s := -1
-				if t.matches(c, set) && minLevel == level {
+				if osMatches(t, c, set) && minLevel == level {
 					s = set
 				}
 				m[level] = append(m[level], &setContent{set: s})
 			}
-			m.addToBack(level, c)
+			addToBack(m, level, c)
 		}
-		if t.ignoredContainer(c) {
-			t.populateFrom(item, set, c, minLevel, level, m, depth+1)
+		if osIgnoredContainer(t, c) {
+			osPopulateFrom(t, item, set, c, minLevel, level, m, depth+1)
 		}
 		// The level going back up closes the set of the level before.
-		if t.matches(c, set) && level < prevLevel {
+		if osMatches(t, c, set) && level < prevLevel {
 			m[prevLevel] = append(m[prevLevel], &setContent{set: -1})
 		}
 		prevLevel = level
 	}
 }
 
-// position is Chromium's position in set and set size of node n
+// osPosition is Chromium's position in set and set size of node n
 // (AXTree::GetPosInSet, GetSetSize), the numbers NVDA reads as its
 // groupPosition; 0 for none.
-func (t *osTree) position(n int) (pos, size int) {
+func osPosition(t *osTree, n int) (pos, size int) {
 	if n < 0 || n >= len(t.nodes) || t.nodes[n].ignored {
 		return 0, 0
 	}
@@ -498,7 +512,7 @@ func (t *osTree) position(n int) (pos, size int) {
 	// A radio Blink knows the group of: its place among the group's radios.
 	var group []int
 	if o.role == "radio" {
-		group = t.radioGroup(n)
+		group = osRadioGroup(t, n)
 	}
 	posFromGroup := len(group) > 0 && !o.hasPos
 	sizeFromGroup := len(group) > 0 && !o.hasSize
@@ -515,7 +529,7 @@ func (t *osTree) position(n int) (pos, size int) {
 	if posFromGroup && sizeFromGroup {
 		return pos, size
 	}
-	cp, cs := t.computed(n)
+	cp, cs := osComputed(t, n)
 	if !posFromGroup {
 		pos = cp
 	}
@@ -525,10 +539,10 @@ func (t *osTree) position(n int) (pos, size int) {
 	return pos, size
 }
 
-// radioGroup is the radios Blink gives Chromium as radio n's group
+// osRadioGroup is the radios Blink gives Chromium as radio n's group
 // (kRadioGroupIds): a named radio input's group, else, for a radio right
 // inside a radio group, the group's radios; nil for none.
-func (t *osTree) radioGroup(n int) []int {
+func osRadioGroup(t *osTree, n int) []int {
 	if g := t.nodes[n].radioGroup; g != "" {
 		var out []int
 		for i := range t.nodes {
@@ -538,35 +552,35 @@ func (t *osTree) radioGroup(n int) []int {
 		}
 		return out
 	}
-	p := t.unignoredParent(n)
-	if p < 0 || t.role(p) != "radiogroup" {
+	p := osUnignoredParent(t, n)
+	if p < 0 || osRole(t, p) != "radiogroup" {
 		return nil
 	}
 	var out []int
-	for _, c := range t.unignoredChildren(p) {
-		if t.role(c) == "radio" {
+	for _, c := range osUnignoredChildren(t, p) {
+		if osRole(t, c) == "radio" {
 			out = append(out, c)
 		}
 	}
 	return out
 }
 
-// computed is the ordered set computation's position and set size of item
+// osComputed is the ordered set computation's position and set size of item
 // n (AXTree::ComputeSetSizePosInSetAndCache and its helper).
-func (t *osTree) computed(n int) (pos, size int) {
-	if !t.isOrderedSetItem(n) {
+func osComputed(t *osTree, n int) (pos, size int) {
+	if !osIsOrderedSetItem(t, n) {
 		return 0, 0
 	}
-	set := t.orderedSet(n)
+	set := osOrderedSet(t, n)
 	if set < 0 {
 		return 0, 0
 	}
-	switch role := t.role(n); {
-	case role == "comment" || role == "DisclosureTriangle" || role == "radio" || t.matches(n, set) || t.isOrderedSet(n):
+	switch role := osRole(t, n); {
+	case role == "comment" || role == "DisclosureTriangle" || role == "radio" || osMatches(t, n, set) || osIsOrderedSet(t, n):
 	default:
 		return 0, 0
 	}
-	for _, sets := range t.populate(n, set) {
+	for _, sets := range osPopulate(t, n, set) {
 		for _, c := range sets {
 			found := false
 			num, maxSize := 0, 0
@@ -605,14 +619,14 @@ func (t *osTree) computed(n int) (pos, size int) {
 	return 0, 0
 }
 
-// positionOfBackend is position for the node of the element with
+// osPositionOfBackend is osPosition for the node of the element with
 // backendDOMNodeId id; 0, 0 when it isn't in the tree.
-func (t *osTree) positionOfBackend(id int) (pos, size int) {
+func osPositionOfBackend(t *osTree, id int) (pos, size int) {
 	n, ok := t.byBackend[id]
 	if !ok || id == 0 {
 		return 0, 0
 	}
-	return t.position(n)
+	return osPosition(t, n)
 }
 
 // mayHavePosition reports whether an element with ARIA role role (and
@@ -624,8 +638,9 @@ func mayHavePosition(role, chromeRole string) bool {
 }
 
 // nvdaPositions works NVDA's positions out for the elements of the page s
-// is attached to, fetching Chromium's accessibility tree and the DOM the
-// first time one is asked for.
+// is attached to: from the item's ordered set alone (nvdaSetPosition), else
+// from the whole page's accessibility tree and DOM, fetched the first time
+// one needs them.
 type nvdaPositions struct {
 	s     playwright.CDPSession
 	dom   *setDOM
@@ -633,11 +648,15 @@ type nvdaPositions struct {
 	frame []childFrame // the iframes whose trees aren't fetched yet
 }
 
-// of is the position NVDA reads for the element with backendDOMNodeId id
-// and roles role and chromeRole (see mayHavePosition); 0, 0 for none.
-func (p *nvdaPositions) of(id int, role *string, chromeRole string) (pos, size int) {
+// nvdaPositionOf is the position NVDA reads, through p, for the element
+// with backendDOMNodeId id and roles role and chromeRole (see
+// mayHavePosition); 0, 0 for none.
+func nvdaPositionOf(p *nvdaPositions, id int, role *string, chromeRole string) (pos, size int) {
 	if id == 0 || role == nil || !mayHavePosition(*role, chromeRole) {
 		return 0, 0
+	}
+	if pos, size, ok := nvdaSetPosition(p.s, id, *role); ok {
+		return pos, size
 	}
 	if p.dom == nil {
 		d := setDOMOf(p.s)
@@ -652,7 +671,7 @@ func (p *nvdaPositions) of(id int, role *string, chromeRole string) (pos, size i
 	}
 	for _, t := range p.trees {
 		if _, ok := t.byBackend[id]; ok {
-			return t.positionOfBackend(id)
+			return osPositionOfBackend(t, id)
 		}
 	}
 	// In an iframe: its document's own tree.
@@ -668,15 +687,187 @@ func (p *nvdaPositions) of(id int, role *string, chromeRole string) (pos, size i
 		t := newOSTree(tree.Nodes, *p.dom)
 		p.trees = append(p.trees, t)
 		if _, ok := t.byBackend[id]; ok {
-			return t.positionOfBackend(id)
+			return osPositionOfBackend(t, id)
 		}
 	}
 	return 0, 0
 }
 
-// nvdaPosition is the position NVDA reads for node n of buf (see
+// nvdaSetPosition works the position of the element with backendDOMNodeId
+// id and ARIA role role out from its ordered set alone, as the position
+// depends on nothing else: the item's ancestors (getPartialAXTree with
+// relatives) find the set, then the set's subtree (queryAXTree) and the DOM
+// attributes in it (DOM.describeNode) give the items. ok is false when it
+// can't be worked out so, and for a named radio input, whose group Blink
+// takes from its whole form or tree scope.
+func nvdaSetPosition(s playwright.CDPSession, id int, role string) (pos, size int, ok bool) {
+	if role == "radio" && namedRadio(s, id) {
+		return 0, 0, false
+	}
+	var rel struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(s, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": id, "fetchRelatives": true}, &rel) != nil {
+		return 0, 0, false
+	}
+	dom := newSetDOM()
+	// CDP calls a <details> a group: tell the groups around the item apart.
+	for _, g := range osAncestorGroups(rel.Nodes, id) {
+		var desc struct {
+			Node domNode `json:"node"`
+		}
+		if cdpSend(s, "DOM.describeNode", map[string]any{"backendNodeId": g}, &desc) == nil && strings.EqualFold(desc.Node.NodeName, "details") {
+			dom.details[g] = true
+		}
+	}
+	set, root := osSetRoot(newOSTree(rel.Nodes, dom), id)
+	switch {
+	case set == -2:
+		return 0, 0, false // the item isn't in the tree
+	case set < 0:
+		return 0, 0, true // no set, no position
+	case root == 0:
+		return 0, 0, false
+	}
+	var sub struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(s, "Accessibility.queryAXTree", map[string]any{"backendNodeId": root}, &sub) != nil {
+		return 0, 0, false
+	}
+	var desc struct {
+		Node domNode `json:"node"`
+	}
+	if cdpSend(s, "DOM.describeNode", map[string]any{"backendNodeId": root, "depth": -1, "pierce": true}, &desc) != nil {
+		return 0, 0, false
+	}
+	var walk func(n domNode)
+	walk = func(n domNode) {
+		if n.NodeType == 1 {
+			attrs := make(map[string]string, len(n.Attributes)/2)
+			for i := 0; i+1 < len(n.Attributes); i += 2 {
+				attrs[strings.ToLower(n.Attributes[i])] = n.Attributes[i+1]
+			}
+			noteSetAttrs(dom, n.BackendNodeID, strings.ToLower(n.NodeName), attrs)
+		}
+		for _, c := range n.Children {
+			walk(c)
+		}
+	}
+	walk(desc.Node)
+	t, ok := osSetTree(rel.Nodes, sub.Nodes, id, dom)
+	if !ok {
+		return 0, 0, false
+	}
+	pos, size = osPositionOfBackend(t, id)
+	return pos, size, true
+}
+
+// namedRadio reports whether the element with backendDOMNodeId id is a
+// radio input with a name.
+func namedRadio(s playwright.CDPSession, id int) bool {
+	var desc struct {
+		Node domNode `json:"node"`
+	}
+	if cdpSend(s, "DOM.describeNode", map[string]any{"backendNodeId": id}, &desc) != nil {
+		return true // can't tell: the whole page's tree
+	}
+	if !strings.EqualFold(desc.Node.NodeName, "input") {
+		return false
+	}
+	var radio, named bool
+	for i := 0; i+1 < len(desc.Node.Attributes); i += 2 {
+		switch v := desc.Node.Attributes[i+1]; strings.ToLower(desc.Node.Attributes[i]) {
+		case "type":
+			radio = strings.EqualFold(strings.TrimSpace(v), "radio")
+		case "name":
+			named = v != ""
+		}
+	}
+	return radio && named
+}
+
+// osItemNode is the node of nodes (CDP's) for the element with
+// backendDOMNodeId id, an unignored one first; -1 for none.
+func osItemNode(nodes []cdpAXNode, id int) int {
+	item := -1
+	for i, n := range nodes {
+		if n.BackendNodeID == id && id != 0 && (item < 0 || (nodes[item].Ignored && !n.Ignored)) {
+			item = i
+		}
+	}
+	return item
+}
+
+// osAncestorGroups are the backendDOMNodeIds of the groups among the
+// ancestors of the element with backendDOMNodeId id in nodes (CDP's, with
+// relatives): the ones that may be a <details>.
+func osAncestorGroups(nodes []cdpAXNode, id int) []int {
+	item := osItemNode(nodes, id)
+	if item < 0 {
+		return nil
+	}
+	byID := make(map[string]cdpAXNode, len(nodes))
+	for _, n := range nodes {
+		byID[n.NodeID] = n
+	}
+	var out []int
+	seen := map[string]bool{nodes[item].NodeID: true}
+	for n, ok := byID[nodes[item].ParentID]; ok && !seen[n.NodeID]; n, ok = byID[n.ParentID] {
+		seen[n.NodeID] = true
+		if n.Role != nil && n.Role.Value == "group" && n.BackendNodeID != 0 {
+			out = append(out, n.BackendNodeID)
+		}
+	}
+	return out
+}
+
+// osSetRoot finds, in t (the item's ancestors at least), the ordered set
+// of the element with backendDOMNodeId id, and the backendDOMNodeId of the
+// set's element or, when it has none (a <select>'s popup), of the nearest
+// ancestor's: the subtree to fetch. set is -1 for none, -2 when the element
+// isn't in t; root is 0 when no element is found.
+func osSetRoot(t *osTree, id int) (set, root int) {
+	n, ok := t.byBackend[id]
+	if !ok || id == 0 {
+		return -2, 0
+	}
+	set = osOrderedSet(t, n)
+	for r := set; r >= 0; r = t.nodes[r].parent {
+		if t.nodes[r].backend != 0 {
+			return set, t.nodes[r].backend
+		}
+	}
+	return set, 0
+}
+
+// osSetTree is the tree to work the position of the element with
+// backendDOMNodeId id out in: sub, the subtree of its set (CDP's, as
+// queryAXTree gives it), under the item's ancestors from rel (as
+// getPartialAXTree gives them with relatives), which the computation looks
+// at above the set (a collapsed combo box's), with dom. ok is false when
+// the item isn't in sub.
+func osSetTree(rel, sub []cdpAXNode, id int, dom setDOM) (*osTree, bool) {
+	if osItemNode(sub, id) < 0 {
+		return nil, false
+	}
+	nodes := slices.Clone(sub)
+	have := make(map[string]bool, len(sub))
+	for _, n := range sub {
+		have[n.NodeID] = true
+	}
+	for _, n := range rel {
+		if !have[n.NodeID] {
+			have[n.NodeID] = true
+			nodes = append(nodes, n)
+		}
+	}
+	return newOSTree(nodes, dom), true
+}
+
+// bufNVDAPosition is the position NVDA reads for node n of buf (see
 // nvdaPositions); 0, 0 for none.
-func (buf *vbuf) nvdaPosition(n int) (pos, size int) {
+func bufNVDAPosition(buf *vbuf, n int) (pos, size int) {
 	ax := buf.nodes[n].ax
 	if ax.BackendNodeID == 0 || ax.Role == nil {
 		return 0, 0
@@ -695,5 +886,5 @@ func (buf *vbuf) nvdaPosition(n int) (pos, size int) {
 		}
 		buf.sets = newOSTree(nodes, buf.dom.sets)
 	}
-	return buf.sets.positionOfBackend(ax.BackendNodeID)
+	return osPositionOfBackend(buf.sets, ax.BackendNodeID)
 }
