@@ -155,15 +155,15 @@ func caretToReview(a *announcer, st *nvdaState, full *vbuf) (string, error) {
 // fieldCaretToReview puts focused field c's caret at the review cursor, in
 // the field's text, and reads the line it is on.
 func fieldCaretToReview(a *announcer, st *nvdaState, full *vbuf, c fieldCaret) (string, error) {
+	text := []rune(c.Text)
 	pos := 0
 	withReview(st, func() {
-		buf := reviewText(a, st, full)
-		for i := 0; i < st.line && i < len(buf.lines); i++ {
-			pos += utf8.RuneCountInString(lineText(buf.lines[i])) + 1
-		}
-		pos += st.offset
+		reviewText(a, st, full)
+		// The review text's lines are the field's (fieldReviewText): a
+		// wrapped one ends with no line break.
+		lines := fieldLines(text, c.Wraps)
+		pos = lines[max(0, min(st.line, len(lines)-1))].start + st.offset
 	})
-	text := []rune(c.Text)
 	pos = max(0, min(pos, len(text)))
 	u := utf16Offset(text, pos)
 	callOnFocus(a, fmt.Sprintf(`function () { if (typeof this.setSelectionRange === 'function') this.setSelectionRange(%d, %d); }`, u, u), nil) //nolint:errcheck // best effort: the line is read from where the caret is
@@ -198,40 +198,61 @@ func reviewInBuffer(a *announcer, st *nvdaState, full *vbuf) (int, int, bool) {
 // objectLineInBuffer maps offset off of line sl of object n's text
 // (objectText) to its line and offset in buf.
 func objectLineInBuffer(buf *vbuf, n, sl, off int) (int, int, bool) {
+	// piece is a part of buffer segment i in an object line: its text, from
+	// rune offset from of the segment's (a field's lines, see objectText).
+	type piece struct {
+		i, from int
+		text    string
+	}
 	k := -1
 	for l, line := range buf.lines {
-		var segs []int
+		var obj [][]piece
+		var cur []piece
 		for i, s := range line.segs {
-			if buf.isInside(s.node, n) {
-				segs = append(segs, i)
-			}
-		}
-		if len(segs) == 0 {
-			continue
-		}
-		if k++; k != sl {
-			continue
-		}
-		// The object's segments of this line, in its text: find the one off
-		// falls in, then its place in the whole line.
-		pos := 0
-		for j, i := range segs {
-			s := line.segs[i]
-			text := s.text
-			if s.node == n && s.field {
-				text = buf.nodes[n].field.Content
-			}
-			if text == "" && j < len(segs)-1 { // lineText leaves it out
+			if !buf.isInside(s.node, n) {
 				continue
 			}
-			size := utf8.RuneCountInString(text)
-			if off < pos+size+1 || j == len(segs)-1 {
-				within := max(0, min(off-pos, utf8.RuneCountInString(s.text)-1))
-				return l, segStart(line, i) + within, true
+			if s.node == n && s.field {
+				t := buf.nodes[n].field.Content
+				if t == "" {
+					continue
+				}
+				parts := strings.Split(t, "\n")
+				from := 0
+				for j, part := range parts {
+					cur = append(cur, piece{i, from, part})
+					from += utf8.RuneCountInString(part) + 1
+					if j < len(parts)-1 {
+						obj, cur = append(obj, cur), nil
+					}
+				}
+				continue
 			}
-			pos += size + 1
+			cur = append(cur, piece{i, 0, s.text})
 		}
-		return l, segStart(line, segs[0]), true
+		if len(cur) > 0 {
+			obj = append(obj, cur)
+		}
+		for _, pieces := range obj {
+			if k++; k != sl {
+				continue
+			}
+			// The object's pieces of this line, in its text: find the one off
+			// falls in, then its place in the whole line.
+			pos := 0
+			for j, p := range pieces {
+				if p.text == "" && j < len(pieces)-1 { // lineText leaves it out
+					continue
+				}
+				size := utf8.RuneCountInString(p.text)
+				if off < pos+size+1 || j == len(pieces)-1 {
+					within := max(0, min(off-pos, size-1))
+					return l, segStart(line, p.i) + p.from + within, true
+				}
+				pos += size + 1
+			}
+			return l, segStart(line, pieces[0].i) + pieces[0].from, true
+		}
 	}
 	return 0, 0, false
 }

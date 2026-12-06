@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.172.0] - 2026-12-06
+
+### Added
+- NVDA's object review of the focused text field starts at its caret, as `review.getObjectPosition` does (`makeTextInfo(POSITION_CARET)`), not at its text's start: after typing "hello world" in a field, Numpad5 says "world". A rich text editor's review still starts at its text's start
+- The review cursor follows the focused field's caret (`review.handleCaretMove`, from `event_caret` and the editable text scripts): after each key the field has in focus mode (a typed character, an arrow, Home, End, Backspace, …) it moves to the caret, in object review with the field as the navigator object, unless `followCaret` is off (NVDA+6)
+- Focus moving in focus mode turns document review into object review, as `api.setNavigatorObject` does when the object's document passes keys through (#3320): Tab into a field in focus mode after browse mode moved the review cursor reviews the field, at its caret
+- `TestE2EReviewFieldCaret` covers typing then Numpad5, NVDA+6, and a textarea's lines with Numpad7 / Numpad9; VoiceOver, with no review cursor, says nothing for a review key and echoes the field's keys as before
+
+### Changed
+- Object review reads a field by line: the focused one as Chromium gives NVDA its text (its line breaks, a blank line too, and where a textarea wraps, `fieldCaret.Wraps`), another one at its line breaks. Numpad7 / Numpad9 move through a textarea's lines instead of saying "Top" / "Bottom". NVDA+Shift+NumpadMinus pressed twice, NVDA+Alt+Home / End and the mapping to the browse mode buffer use the same lines
+- A review cursor on a line after the first of an object whose lines start in the same node (a textarea's text) stays there, instead of going back to the first line
+- `TestE2ENavigatorRepeats` starts its field steps from the caret (Home first), the field focused in focus mode being in object review already; `TestObjectLineInBuffer` has a textarea case
+- The README's review cursor "Review modes" and "Following" bullets say so
+
 ## [0.171.0] - 2026-12-06
 
 ### Added
@@ -1901,6 +1915,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.172.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.171.0...v0.172.0
 [0.171.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.170.0...v0.171.0
 [0.170.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.169.0...v0.170.0
 [0.169.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.168.0...v0.169.0
