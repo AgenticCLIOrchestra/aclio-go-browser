@@ -311,6 +311,15 @@ type AXState struct {
 	// VoiceOver as the help tag whatever its source, as VoiceOver doesn't
 	// speak custom content on a fieldset. Not part of the JSON.
 	Fieldset bool `json:"-"`
+	// InputType is an <input>'s type attribute, lower case ("email",
+	// "tel", "url", "datetime-local", "week", "month", …; "" for none or
+	// another element), from the DOM: Chromium words some text fields and
+	// date pickers to VoiceOver by it (see roleWord). Not part of the JSON.
+	InputType string `json:"-"`
+	// DetailsElement is set on a <details>, which CDP gives as a group but
+	// Chromium describes to VoiceOver as "details" (its Details role).
+	// Not part of the JSON.
+	DetailsElement bool `json:"-"`
 }
 
 // FieldCaret is an editable field's text at its caret: the text selected,

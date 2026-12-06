@@ -30,6 +30,7 @@ const hintsPage = `<!doctype html><title>Hints</title>
 <fieldset tabindex="0" id="ship" aria-describedby="sh"><legend>Ship</legend></fieldset><p id="sh">Where to send it</p>
 <details><summary>More</summary>Details</details>
 <p><input type="range" aria-label="Volume"></p>
+<p><input type="email" aria-label="Mail"> <input type="tel" aria-label="Phone"> <input type="url" aria-label="Site"></p>
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`
 
 func hintsServer(t *testing.T) *httptest.Server {
@@ -111,12 +112,20 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("summary", nvda, vo,
 		[]string{"More", "button", "collapsed", "1 of 1"},
-		[]string{"group", "More", "collapsed", "disclosure triangle", "To expand or collapse this disclosure triangle, press Control-Option-Space."})
+		[]string{"details", "More", "collapsed", "disclosure triangle", "To expand or collapse this disclosure triangle, press Control-Option-Space."})
 
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("slider", nvda, vo,
 		[]string{"Volume", "slider", "50"},
 		[]string{"Volume", "50", "slider", "To begin interacting with this slider, press Control-Option-Shift-Down Arrow."})
+
+	// Fields worded by their input type (Chromium's role descriptions) are
+	// still text fields, with a text field's instructions; NVDA reads them
+	// as any edit field.
+	for _, f := range [][2]string{{"Mail", "email"}, {"Phone", "telephone"}, {"Site", "url"}} {
+		nvda, vo, _ = browseStep(t, b, press("Tab"))
+		check(f[1]+" field", nvda, vo, []string{f[0], "edit", "blank"}, []string{f[0], f[1], fieldHint})
+	}
 
 	// VO+Shift+N reads the hint again, VO+Shift+H the help tag; neither
 	// reaches NVDA or the page.

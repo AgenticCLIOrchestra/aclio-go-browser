@@ -999,3 +999,116 @@ func TestE2EVoiceOverActionsMenu(t *testing.T) {
 		t.Errorf("the page got keys %v", keys)
 	}
 }
+
+// roleWordsPage has the roles Chromium describes to VoiceOver by its own
+// role descriptions (AXRoleDescription) rather than VoiceOver's role names.
+const roleWordsPage = `<!doctype html><title>Role words</title>
+<p><button id="start">Start</button></p>
+<p><input type="email" aria-label="Email"> <input type="tel" aria-label="Phone"> <input type="url" aria-label="Site"></p>
+<p><input type="date" aria-label="Born"> <input type="week" aria-label="Week"> <input type="color" aria-label="Ink"></p>
+<div role="tooltip" tabindex="0">Tip</div>
+<div role="treegrid" tabindex="0" aria-label="Files"><div role="row"><div role="gridcell">a.go</div></div></div>
+<blockquote>Quoted</blockquote>
+<dl><dt>Tea</dt><dd>Hot</dd></dl>
+<script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`
+
+// VoiceOver says the role Chromium gives it as AXRoleDescription: a text
+// field by its input type, a date picker, a colour well, a tooltip, a tree
+// grid; its rotor and Item Chooser list the same words. NVDA reads them as
+// before.
+func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, roleWordsPage), "/")
+	if err := b.active.Focus("#start"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	for _, c := range []struct {
+		nvda, vo []string
+	}{
+		{[]string{"Email", "edit", "blank"}, []string{"Email", "email", fieldHint}},
+		{[]string{"Phone", "edit", "blank"}, []string{"Phone", "telephone", fieldHint}},
+		{[]string{"Site", "edit", "blank"}, []string{"Site", "url", fieldHint}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press("Tab"))
+		if !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) {
+			t.Errorf("Tab: NVDA %q VoiceOver %q, want NVDA %q VoiceOver %q", nvda, vo, c.nvda, c.vo)
+		}
+	}
+	for _, c := range []struct {
+		sel  string
+		want []string
+	}{
+		{`[aria-label="Born"]`, []string{"Born", "date picker"}},
+		{`[aria-label="Week"]`, []string{"Week", "week picker"}},
+		{`[aria-label="Ink"]`, []string{"Ink", "#000000", "color well"}},
+		{`[role="tooltip"]`, []string{"Tip", "tooltip"}},
+		{`[role="treegrid"]`, []string{"Files", "tree grid"}},
+	} {
+		if err := b.active.Focus(c.sel); err != nil {
+			t.Fatal(err)
+		}
+		_, vo, _ := browseStep(t, b)
+		if len(vo) < len(c.want) || !reflect.DeepEqual(vo[:len(c.want)], c.want) {
+			t.Errorf("%s: VoiceOver %q, want it to start %q", c.sel, vo, c.want)
+		}
+	}
+	// The rotor's Form Controls and the Item Chooser word them the same.
+	if err := b.active.Focus("#start"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("VO+U"))
+	var controls []string
+	for i := 0; i < 6; i++ {
+		_, vo, _ := browseStep(t, b, press("ArrowRight"))
+		if len(vo) > 0 && vo[0] == "Form Controls" {
+			b.announcer.mu.Lock()
+			for _, l := range b.announcer.vo.menu.lists {
+				if l.name == "Form Controls" {
+					for _, it := range l.items {
+						controls = append(controls, it.text)
+					}
+				}
+			}
+			b.announcer.mu.Unlock()
+			break
+		}
+	}
+	browseStep(t, b, press("Escape"))
+	for _, w := range []string{"Email email", "Phone telephone", "Site url", "Born date picker", "Week week picker", "Ink color well"} {
+		if !slices.Contains(controls, w) {
+			t.Errorf("rotor's Form Controls %q, want %q among them", controls, w)
+		}
+	}
+	browseStep(t, b, press("VO+I"))
+	b.announcer.mu.Lock()
+	var items []string
+	for _, it := range b.announcer.vo.menu.lists[0].items {
+		items = append(items, it.text)
+	}
+	b.announcer.mu.Unlock()
+	browseStep(t, b, press("Escape"))
+	for _, w := range []string{"Email email", "Born date picker", "Files tree grid"} {
+		if !slices.Contains(items, w) {
+			t.Errorf("Item Chooser %q, want %q among them", items, w)
+		}
+	}
+	// The VoiceOver cursor reads a <dl> (Chromium's DescriptionList, no
+	// ARIA role) by Chromium's word too.
+	if err := b.active.Focus(`[role="treegrid"]`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	var heard [][]string
+	for i := 0; i < 6; i++ {
+		_, vo, _ := browseStep(t, b, press("VO+ArrowRight"))
+		heard = append(heard, vo)
+	}
+	saw := func(word string) bool {
+		return slices.ContainsFunc(heard, func(vo []string) bool { return slices.Contains(vo, word) })
+	}
+	if !saw("definition list") {
+		t.Errorf("VO+ArrowRight past the tree grid: VoiceOver %q, want \"definition list\" among them", heard)
+	}
+}

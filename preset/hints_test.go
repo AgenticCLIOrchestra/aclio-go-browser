@@ -91,6 +91,10 @@ func TestVoiceOverInstructions(t *testing.T) {
 		{&FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree")}, []string{"To select or deselect this checkbox, press Control-Option-Space."}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email")}, []string{"To enter text in this field, type."}},
 		{&FocusedElement{Role: ptr("searchbox"), Name: ptr("Search")}, []string{"To enter text in this field, type."}},
+		// Worded by input type ("email", "telephone", "url"), still text fields.
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Mail"), AXState: AXState{InputType: "email"}}, []string{"To enter text in this field, type."}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Phone"), AXState: AXState{InputType: "tel"}}, []string{"To enter text in this field, type."}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Site"), AXState: AXState{InputType: "url"}}, []string{"To enter text in this field, type."}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Id"), AXState: AXState{ReadOnly: true}}, nil},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Size")}, []string{"To display a list of options, press Control-Option-Space."}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Menu"), AXState: AXState{HasPopup: ptr("menu")}}, []string{"To display a list of options, press Control-Option-Space."}},

@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.161.0] - 2026-12-06
+
+### Added
+- `preset.AXState.InputType` and `AXState.DetailsElement` (not in the JSON): an `<input>`'s type and whether an element is a `<details>`, from the DOM, for focus speech, the VoiceOver cursor and the buffer's fields
+- `preset.BrowseField.ChromeRole`: Chromium's internal role, so the rotor and Item Chooser word a date input or a `<dl>` as focus speech does
+- `TestE2EVoiceOverRoleDescriptions`; `TestAnnounceRoles`, `TestAnnounceLanguages`, `TestVoiceOverItem`, `TestVoiceOverInstructions`, `TestVoAsGroupHint` and `TestE2EVoiceOverHints` cover the new words
+
+### Changed
+- VoiceOver speaks the role Chromium gives it as `AXRoleDescription` (`accessibilityRoleDescription` in `ax_platform_node_cocoa.mm`; Chromium's strings from `ax_strings.grd`, AppKit's for the roles Chromium leaves to it): "tooltip", not "help tag"; "tree grid", not "outline" (a tree stays "outline"); a tree item "outline row" (AppKit's `AXOutlineRow`, medium confidence), not "tree item"; an email, telephone or URL field "email", "telephone" or "url"; a date input "date picker", a `datetime-local`, `week` or `month` input "local date and time picker", "week picker" or "month picker"; a colour input "color well" (medium confidence), not "button"; a time input "time field" (low confidence); `<mark>` "highlight", `<blockquote>` "blockquote", `<details>` "details" (also as focus enters it), `<dl>` "definition list", and each DPUB `doc-*` role its `IDS_AX_ROLE_DOC_*` word ("footnote", "table of contents", …). Focus speech, the VoiceOver cursor, the rotor, the Item Chooser and a group's hint agree; a text field of any type keeps a text field's hint. NVDA is unchanged
+- The README's VoiceOver wording paragraph names the sources
+
 ## [0.160.0] - 2026-12-06
 
 ### Added
@@ -1785,6 +1796,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.161.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.160.0...v0.161.0
 [0.160.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.159.0...v0.160.0
 [0.159.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.158.0...v0.159.0
 [0.158.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.157.0...v0.158.0
