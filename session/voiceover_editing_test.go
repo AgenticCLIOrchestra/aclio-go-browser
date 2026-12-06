@@ -73,3 +73,18 @@ func TestVoiceOverKeyEchoes(t *testing.T) {
 		}
 	}
 }
+
+// Only a key that moves the caret without typing places a rich text
+// editor's caret in NVDA's buffer (rebuilt for it): typing and deleting
+// change the text, echoed from that.
+func TestVoiceOverKeyMoves(t *testing.T) {
+	for key, want := range map[string]bool{
+		"ArrowLeft": true, "Control+ArrowRight": true, "Alt+ArrowLeft": true, "ArrowUp": true,
+		"Home": true, "End": true, "PageUp": true, "PageDown": true,
+		"a": false, "Space": false, "Enter": false, "Backspace": false, "Delete": false, "Insert+ArrowDown": false,
+	} {
+		if got := voiceOverKeyMoves(parseKey(key)); got != want {
+			t.Errorf("voiceOverKeyMoves(%q) = %v, want %v", key, got, want)
+		}
+	}
+}

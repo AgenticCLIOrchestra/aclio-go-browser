@@ -393,11 +393,12 @@ func pressInField(b *Browser, key string, press func() error) error {
 		return press()
 	}
 	var vo *voiceOverCaret
-	echoes, line := voiceOverKeyEchoes(parseKey(key))
+	k := parseKey(key)
+	echoes, line := voiceOverKeyEchoes(k)
 	if echoes {
 		processAnnouncements(a)
 		a.mu.Lock()
-		vo = voiceOverStart(a)
+		vo = voiceOverStart(a, voiceOverKeyMoves(k))
 		a.mu.Unlock()
 	}
 	var echo func()
@@ -625,7 +626,7 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 		// key, as for NVDA's Backspace.
 		var vo *voiceOverCaret
 		if r != '\t' {
-			vo = voiceOverStart(a)
+			vo = voiceOverStart(a, false) // a typed character changes the text
 		}
 		if vo == nil {
 			a.mu.Unlock()

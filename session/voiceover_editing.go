@@ -103,9 +103,26 @@ func voiceOverKeyEchoes(k key) (echoes, line bool) {
 	return k.isChar(), false
 }
 
+// voiceOverKeyMoves reports whether k can move the caret without typing (an
+// arrow, Home / End, Page Up / Down, with any modifiers VoiceOver echoes):
+// only then does a rich text editor's caret need placing in NVDA's buffer.
+func voiceOverKeyMoves(k key) bool {
+	if k.nvda || k.meta {
+		return false
+	}
+	switch k.base {
+	case "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown":
+		return true
+	}
+	return false
+}
+
 // voiceOverStart reads a's focused field before a key VoiceOver may echo,
-// nil when it won't. Call it with a.mu held.
-func voiceOverStart(a *announcer) *voiceOverCaret {
+// nil when it won't. In a rich text editor, the caret is placed in NVDA's
+// buffer of the page (rebuilt for it) only for a key that moves it
+// (voiceOverKeyMoves): one that types or deletes changes the text, echoed
+// from that. Call it with a.mu held.
+func voiceOverStart(a *announcer, moves bool) *voiceOverCaret {
 	if !voiceOverEditing(a) {
 		return nil
 	}
@@ -113,7 +130,7 @@ func voiceOverStart(a *announcer) *voiceOverCaret {
 	if !c.OK {
 		return nil
 	}
-	if c.Rich {
+	if c.Rich && moves {
 		if buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a)); err == nil {
 			c.line, c.off, c.richOK = richCaret(a, buf)
 		}
