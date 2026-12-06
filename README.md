@@ -444,7 +444,8 @@ does nothing, and the action's result says VoiceOver is off.
   (its role), S the same kind; B / I / U bold / italic / underlined text (where a run of it starts), C / K / O a
   style / colour / font change from the text before. VO+F opens VoiceOver's Find field ("Find"): the next keys or typed
   text go into it, Enter finds it (any case) from the cursor and Escape closes it; VO+G / VO+Shift+G find it again
-  forwards / backwards. VO+Shift+F (the Find Commands menu) isn't simulated.
+  forwards / backwards. VO+Shift+F opens the Find Commands menu, which lists these commands (see VoiceOver's help and
+  command menus below).
 - **Quick Nav** (Apple's [Use Quick Nav](https://support.apple.com/guide/voiceover/vo27943/mac)), both off by default,
   their toggles said ("Quick Nav on" / "off", "Single-Key Quick Nav on" / "off"):
   - **Arrow-key Quick Nav**, VO+Shift+Q (or `ArrowLeft+ArrowRight`, Left and Right together, as in older macOS):
@@ -829,6 +830,34 @@ F7 are the Mac's media keys and no VoiceOver command. From Apple's VoiceOver gui
 - **VO+Fn+F7** reads the date and time, in macOS's long format: "Sunday, December 6, 2026 at 3:45 PM".
 - **VO+Tab** makes VoiceOver ignore the next key: a VO key then reaches the page as the keys it is, Control+Alt with
   it ("Control+Alt+z"); any other key goes on as ever.
+
+**VoiceOver's help and command menus** (`session/vohelp.go`; Apple's
+[general commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)). Apple lists these commands but not what
+VoiceOver says for them, so the words below (the menus' names and contents, the key names, the toggles) are low
+confidence; the commands' descriptions follow Apple's command tables (navigation, interaction, finding, web, general),
+kept in one table (`voCommandTable`), medium to low confidence.
+- **VO+K** starts keyboard help ("keyboard help on"), as NVDA's input help does for NVDA: each key (and each character of
+  a `type` action) says its name the way Apple writes keys ("Control-Option-Right Arrow", "Tab"), and a VO key also the
+  description of its command ("Move to next item", "Find the next heading"), without doing it. Escape leaves it
+  ("keyboard help off").
+- **VO+H** opens the VoiceOver Help menu ("Help"): Commands and Keyboard Help. VO+H again (VO-H-H; `VO+H+H` as one key)
+  opens the **Commands menu** ("Commands"): every simulated VO command, under Apple's categories General, Navigation,
+  Interaction, Find and Web (ArrowRight / ArrowLeft change category, saying it), each item its description and key
+  ("Move to next item, Control-Option-Right Arrow").
+- **VO+Shift+F** opens the **Find Commands menu** ("Find Commands"): the VO+Command+letter find commands, next and
+  previous ("Find the next heading, Control-Option-Command-H").
+- **VO+N** opens the **Notifications menu** ("Notifications"): VoiceOver's recent live region and ariaNotify
+  announcements (the last 20 spoken while VoiceOver was on), newest first; Return reads one again (low confidence on
+  its contents).
+- The menus work as the rotor's do: ArrowUp / ArrowDown move, typing filters, Backspace shows all again, Return (or
+  Space) runs the selected item as its key would (Return on "Find the next heading" jumps as VO+Command+H does), Escape
+  or Fn+Tab closes.
+- **VO+Semicolon** (or `VO+;`) locks the VO modifier ("VO lock on"): every key (a `type` action's characters too) is
+  taken as VO and that key, so ArrowRight is VO+ArrowRight. VO+Semicolon (or Semicolon alone) unlocks it ("VO lock
+  off").
+- While a menu is open, keyboard help or the VO lock is on, keys go to VoiceOver: they reach neither the page nor NVDA
+  (NVDA+ keys stay NVDA's), and they cut VoiceOver's speech off and drop a waiting hint as VO keys do. With VoiceOver off
+  (NVDA not in focus mode) keys go to NVDA and the page as before. NVDA's input help (NVDA+1) and feed are unchanged.
 
 Any other VO key isn't simulated: nothing happens, and the result says so. Without the screen readers (not announcing),
 a VO key reaches the page as Control+Alt with it.
@@ -1569,7 +1598,7 @@ VoiceOver's descriptions and hints follow what Chromium gives VoiceOver on macOS
 
 - **Descriptions:** one from `aria-describedby` or `aria-description` goes to VoiceOver as custom content and is spoken with the element, as above. Any other (a `title` the name didn't use, or another native source) is the item's help tag (`AXHelp`), and so is a `<fieldset>`'s whatever its source: it isn't spoken with the element but as its hint. The session tells the sources apart from the element's attributes (`AXState.DescriptionFrom`, `AXState.Fieldset`, not in the JSON), as the tree CDP gives doesn't say.
 - **Hints:** after a short pause on the item its cursor lands on, VoiceOver speaks the instructions for using it, then its help tag: `Save · button · To click this button, press Control-Option-Space. · Saves the draft` for `<button title="Saves the draft">Save</button>` (`preset.VoiceOverHint`). The instructions are for a link ("To click this link, press Control-Option-Space."), a button (a toggle button too, whatever its popup, as its role word has it), a checkbox ("To select or deselect this checkbox, press Control-Option-Space."), a radio button ("To select this radio button, press Control-Option-Space."), a text field ("To enter text in this field, type."), a pop-up button ("To display a list of options, press Control-Option-Space."), a slider ("To begin interacting with this slider, press Control-Option-Shift-Down Arrow."), a tab ("To select this tab, press Control-Option-Space."), a disclosure triangle (a `<summary>`, Chromium's `DisclosureTriangle`, which VoiceOver also speaks as "disclosure triangle", not "button": "To expand or collapse this disclosure triangle, press Control-Option-Space.") and a group the VoiceOver cursor is on without interacting with it, an element with items of its own such as a list, a table or a landmark ("To start interacting with the items in this list, press Control-Option-Shift-Down Arrow.", with its role as VoiceOver speaks it; `FocusedElement.VoiceOverGroup`, set by the session, not in the JSON). Apple documents the keys (VO-Space selects or clicks a control, VO-Shift-Down Arrow interacts with a group) but doesn't publish the sentences: these are the ones commonly heard, low to medium confidence, kept in one table in `preset/hints.go`. The pause is the batch of actions: the hint is spoken when the batch ends with the element still focused, at a `wait` in it, or when the announcements are taken; anything VoiceOver says before then (focus moving on, a live region) and any key pressed in the batch drop it. So Tab, Tab past two links speaks the second's hint alone. The cursor landing on an item without moving focus (VO-Right onto a `<div role="button">` or a list, a rotor or Quick Nav jump to one) notes its hint the same way.
-- **Keys:** `VO+Shift+N` reads the hint of the item in VoiceOver's cursor again, `VO+Shift+H` its help tag, whether the cursor followed focus or moved on its own (onto a heading, text or an unfocusable button) (VoiceOver's VO is Control-Option or Caps Lock; a `press` writes it `VO+`, apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`). They reach neither NVDA nor the page. VoiceOver's other keys (its rotor, Item Chooser, find commands and Quick Nav) are described elsewhere in this README; another `VO+` key does nothing and says so, and any `VO+` key (or a key Quick Nav takes) drops a hint still waiting for VoiceOver's pause.
+- **Keys:** `VO+Shift+N` reads the hint of the item in VoiceOver's cursor again, `VO+Shift+H` its help tag, whether the cursor followed focus or moved on its own (onto a heading, text or an unfocusable button) (VoiceOver's VO is Control-Option or Caps Lock; a `press` writes it `VO+`, apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`). They reach neither NVDA nor the page. VoiceOver's other keys (its rotor, Item Chooser, find commands, Quick Nav, help and command menus, keyboard help and VO lock) are described elsewhere in this README; another `VO+` key does nothing and says so, and any `VO+` key (or a key Quick Nav takes) drops a hint still waiting for VoiceOver's pause.
 - **Setting:** `Preset.VoiceOverHintsOff` (`session.SetVoiceOverHints`) turns the hints off, as "Speak instructions for using the item in the VoiceOver cursor" off and "When an item has a help tag" set to Do Nothing; `VO+Shift+N` and `VO+Shift+H` still read them.
 
 NVDA has no hints: its feed reads every description as before.

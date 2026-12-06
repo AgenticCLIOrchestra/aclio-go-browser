@@ -1,0 +1,431 @@
+package session
+
+import (
+	"fmt"
+	"strings"
+	"unicode/utf8"
+)
+
+// VoiceOver's help and its general commands' menus, from Apple's general
+// commands (https://support.apple.com/guide/voiceover/cpvokys01/mac):
+//
+//   - VO-K starts keyboard help, as NVDA's input help (NVDA+1) does for
+//     NVDA: each key says its name and, for a VO key, the description of
+//     the command bound to it (voCommandTable), without doing it; Escape
+//     leaves it ("keyboard help off").
+//   - VO-H opens the VoiceOver Help menu, VO-H-H (H again, VO held) its
+//     Commands menu, the simulated commands by Apple's categories (Left /
+//     Right change category); VO-Shift-F the Find Commands menu, the
+//     VO-Command-letter find commands; VO-N the Notifications menu,
+//     VoiceOver's recent live region and ariaNotify announcements, newest
+//     first, Return reading one again.
+//   - VO-Semicolon locks the VO modifier ("VO lock on"): every key is then
+//     VO and that key, until VO-Semicolon again ("VO lock off").
+//
+// The menus are voMenus, as the rotor's: Up / Down move, typing filters,
+// Return or Space runs the selected item (the command, as its key would),
+// Escape or Fn-Tab closes. While a menu is open, keyboard help or the VO
+// lock is on, keys go to VoiceOver, not the page or NVDA (NVDA+ keys stay
+// NVDA's); they cut VoiceOver's speech off and drop a waiting hint as VO
+// keys do. Apple lists the commands but not what VoiceOver says for them:
+// the menus' names and contents, the key names and the toggles' words are
+// low confidence (voWords), the commands' descriptions medium to low.
+
+// voMenuKind is one of VoiceOver's help menus.
+type voMenuKind string
+
+const (
+	voHelpMenu          voMenuKind = "help"
+	voCommandsMenu      voMenuKind = "commands"
+	voFindCommandsMenu  voMenuKind = "find"
+	voNotificationsMenu voMenuKind = "notifications"
+)
+
+// voMenuNames name the help menus in a result.
+var voMenuNames = map[voMenuKind]string{
+	voHelpMenu:          "VoiceOver's Help menu",
+	voCommandsMenu:      "VoiceOver's Commands menu",
+	voFindCommandsMenu:  "VoiceOver's Find Commands menu",
+	voNotificationsMenu: "VoiceOver's Notifications menu",
+}
+
+// voNotificationsKept is how many announcements the Notifications menu
+// keeps (low confidence: Apple doesn't say).
+const voNotificationsKept = 20
+
+// voCommand is one of VoiceOver's commands as its Commands menu and
+// keyboard help give it: the key as written, Apple's category and the
+// description, worded as Apple's command tables word the command
+// (navigation cpvokys03, interaction cpvokys07, finding cpvokys08, web
+// vo27972, general cpvokys01). Apple doesn't print what keyboard help says,
+// so the descriptions are of medium (Apple's own words) to low (shortened
+// or reworded) confidence.
+type voCommand struct {
+	key, category, desc string
+}
+
+// voCommandTable is every VO command the simulation performs, by category,
+// in the Commands menu's order. The find commands (VO-Command-letter) come
+// from voFindKeys (voFindCommands).
+var voCommandTable = []voCommand{
+	// General (cpvokys01).
+	{"VO+K", "General", "Start keyboard help"},
+	{"VO+H", "General", "Open the VoiceOver Help menu"},
+	{"VO+H+H", "General", "Open the Commands menu"},
+	{"VO+Shift+F", "General", "Open the Find Commands menu"},
+	{"VO+N", "General", "Open the Notifications menu"},
+	{"VO+Semicolon", "General", "Lock or unlock the VO modifier"},
+	{"VO+Tab", "General", "Tell VoiceOver to ignore the next key press"},
+	{"VO+Z", "General", "Repeat the last spoken phrase"},
+	{"VO+Shift+C", "General", "Copy the last spoken phrase to the clipboard"},
+	{"VO+Shift+N", "General", "Hear the hint for the item in the VoiceOver cursor"},
+	{"VO+Shift+H", "General", "Hear the help tag for the item in the VoiceOver cursor"},
+	{"VO+Fn+F2", "General", "Describe the window"},
+	{"VO+Fn+F3", "General", "Describe the item in the VoiceOver cursor"},
+	{"VO+Fn+F4", "General", "Describe the item that has the keyboard focus"},
+	{"VO+Fn+F6", "General", "Read the selected item"},
+	{"VO+Fn+F7", "General", "Announce the date and time"},
+	{"VO+Shift+Fn+F3", "General", "Temporarily turn cursor tracking on or off"},
+	{"VO+Q", "General", "Turn Single-Key Quick Nav on or off"},
+	{"VO+Shift+Q", "General", "Turn Quick Nav on or off"},
+	// Navigation (cpvokys03).
+	{"VO+ArrowRight", "Navigation", "Move to next item"},
+	{"VO+ArrowLeft", "Navigation", "Move to previous item"},
+	{"VO+ArrowUp", "Navigation", "Move the VoiceOver cursor up"},
+	{"VO+ArrowDown", "Navigation", "Move the VoiceOver cursor down"},
+	{"VO+Shift+ArrowRight", "Navigation", "Move to next item without interacting with groups"},
+	{"VO+Shift+ArrowLeft", "Navigation", "Move to previous item without interacting with groups"},
+	{"VO+Shift+ArrowDown", "Navigation", "Start interacting with an item"},
+	{"VO+Shift+ArrowUp", "Navigation", "Stop interacting with an item"},
+	{"VO+Home", "Navigation", "Move to the top of the visible area"},
+	{"VO+End", "Navigation", "Move to the bottom of the visible area"},
+	{"VO+Shift+Home", "Navigation", "Move to the top of the window"},
+	{"VO+Shift+End", "Navigation", "Move to the bottom of the window"},
+	{"VO+J", "Navigation", "Jump to a linked item"},
+	{"VO+Shift+Fn+F4", "Navigation", "Move the VoiceOver cursor to the keyboard focus"},
+	{"VO+Fn+Command+F4", "Navigation", "Move the keyboard focus to the VoiceOver cursor"},
+	{"VO+U", "Navigation", "Open the rotor"},
+	{"VO+Command+ArrowRight", "Navigation", "Move to the next rotor setting"},
+	{"VO+Command+ArrowLeft", "Navigation", "Move to the previous rotor setting"},
+	{"VO+Command+ArrowDown", "Navigation", "Move to the next item of the rotor setting"},
+	{"VO+Command+ArrowUp", "Navigation", "Move to the previous item of the rotor setting"},
+	{"VO+I", "Navigation", "Open the Item Chooser"},
+	{"VO+A", "Navigation", "Read from the VoiceOver cursor to the end"},
+	{"VO+L", "Navigation", "Read the current line"},
+	{"VO+P", "Navigation", "Read the current paragraph"},
+	{"VO+S", "Navigation", "Read the current sentence"},
+	{"VO+W", "Navigation", "Read the current word"},
+	{"VO+C", "Navigation", "Read the current character"},
+	{"VO+Shift+W", "Navigation", "Read the visible contents of the window"},
+	{"VO+R", "Navigation", "Read the row header"},
+	{"VO+Shift+T", "Navigation", "Read the row and column numbers"},
+	{"VO+Command+Y", "Navigation", "Move to the next column"},
+	{"VO+Command+Shift+Y", "Navigation", "Move to the previous column"},
+	// Interaction (cpvokys07).
+	{"VO+Space", "Interaction", "Perform the default action for the item"},
+	{"VO+Shift+Space", "Interaction", "Click the mouse"},
+	{"VO+Return", "Interaction", "Select a menu or list item"},
+	{"VO+Backslash", "Interaction", "Open or close a disclosure triangle"},
+	{"VO+Command+Space", "Interaction", "Open the Actions menu"},
+	{"VO+Command+Slash", "Interaction", "Read additional content, when available"},
+	{"VO+Shift+L", "Interaction", "Describe an image or photo"},
+	{"VO+Shift+M", "Interaction", "Open a shortcut menu"},
+	{"VO+Shift+Escape", "Interaction", "Jump to the top level of an app"},
+	// Finding (cpvokys08); the VO-Command-letter ones follow.
+	{"VO+F", "Find", "Find text"},
+	{"VO+G", "Find", "Find the next searched text"},
+	{"VO+Shift+G", "Find", "Find the previous searched text"},
+	// Web (vo27972).
+	{"VO+B", "Web", "Read from the beginning of the webpage to the current location"},
+	{"VO+Shift+I", "Web", "Hear webpage statistics"},
+	{"VO+Shift+U", "Web", "Read the link address"},
+	{"VO+Command+N", "Web", "Move to the next auto web spot"},
+	{"VO+Command+Shift+N", "Web", "Move to the previous auto web spot"},
+	{"VO+Command+F", "Web", "Move to the next frame"},
+	{"VO+Command+Shift+F", "Web", "Move to the previous frame"},
+	{"VO+Command+]", "Web", "Move to the next web spot"},
+	{"VO+Command+[", "Web", "Move to the previous web spot"},
+	{"VO+Command+Shift+}", "Web", "Create a web spot"},
+	{"VO+Command+Shift+{", "Web", "Remove a web spot"},
+	{"VO+Command+PageDown", "Web", "Read the next sentence"},
+	{"VO+Command+PageUp", "Web", "Read the previous sentence"},
+}
+
+// voCommandCategories are the Commands menu's categories, in order.
+var voCommandCategories = []string{"General", "Navigation", "Interaction", "Find", "Web"}
+
+// voFindLetters are the find commands' letters, in the order the Find
+// Commands menu lists them (alphabetical; Apple's order isn't known).
+const voFindLetters = "bcdeghijklmopqstuvwx"
+
+// voFindCommands are the find commands (voFindKeys), next then previous for
+// each letter, as Apple words them ("Find the next heading").
+func voFindCommands() []voCommand {
+	var out []voCommand
+	for _, r := range voFindLetters {
+		f, ok := voFindKeys[string(r)]
+		if !ok {
+			continue
+		}
+		what := f.what
+		if what == "colour change" {
+			what = "color change" // Apple's wording
+		}
+		up := strings.ToUpper(string(r))
+		out = append(out,
+			voCommand{"VO+Command+" + up, "Find", "Find the next " + what},
+			voCommand{"VO+Command+Shift+" + up, "Find", "Find the previous " + what})
+	}
+	return out
+}
+
+// voAllCommands is the Commands menu's list: voCommandTable with the find
+// commands after VO-Shift-G.
+func voAllCommands() []voCommand {
+	return append(append([]voCommand{}, voCommandTable...), voFindCommands()...)
+}
+
+// voCommandDoc is the description of the command bound to VO key k, as
+// keyboard help says it, or "" for a key with none.
+func voCommandDoc(k key) string {
+	if !k.vo || k.nvda {
+		return ""
+	}
+	want := voCommandID(k)
+	for _, c := range voAllCommands() {
+		if c.key != "VO+H+H" && voCommandID(parseKey(c.key)) == want {
+			return c.desc
+		}
+	}
+	return ""
+}
+
+// voCommandID names VO key k for looking up its command: voGestureID, with
+// the ways of writing a key made one (Enter is Return, "/" Slash, a
+// bracket by its character).
+func voCommandID(k key) string {
+	if b := voBracket(k); b != "" && (k.cmd || k.meta) {
+		k.base, k.shift = b, b == "}" || b == "{"
+	}
+	switch k.base {
+	case "Enter":
+		k.base = "Return"
+	case "/":
+		k.base = "Slash"
+	case `\`:
+		k.base = "Backslash"
+	case "Semicolon":
+		k.base = ";"
+	}
+	return voGestureID(k)
+}
+
+// voKeyNames are the names of keys as VoiceOver's keyboard help says them,
+// in Apple's way of writing keys ("Control-Option-Shift-Down Arrow", as in
+// its hints); low confidence.
+var voKeyNames = map[string]string{
+	"ArrowRight": "Right Arrow", "ArrowLeft": "Left Arrow", "ArrowUp": "Up Arrow", "ArrowDown": "Down Arrow",
+	"Enter": "Return", "Return": "Return", "Escape": "Escape", "Space": "Space", "Tab": "Tab",
+	"Backspace": "Delete", "Delete": "Forward Delete", "Home": "Home", "End": "End",
+	"PageUp": "Page Up", "PageDown": "Page Down", "Slash": "Slash", "/": "Slash",
+	"Backslash": "Backslash", `\`: "Backslash", ";": "Semicolon", "Semicolon": "Semicolon",
+	"[": "Left Bracket", "]": "Right Bracket", "BracketLeft": "Left Bracket", "BracketRight": "Right Bracket",
+	"{": "Left Brace", "}": "Right Brace", "|": "Vertical Line", ",": "Comma", ".": "Period",
+	"'": "Apostrophe", "-": "Hyphen", "=": "Equals", "`": "Grave Accent",
+}
+
+// voKeyName is k's name as VoiceOver's keyboard help says it: its
+// modifiers, VO being Control-Option, then the key, joined by hyphens.
+func voKeyName(k key) string {
+	var parts []string
+	if k.vo || k.ctrl {
+		parts = append(parts, "Control")
+	}
+	if k.vo || k.alt {
+		parts = append(parts, "Option")
+	}
+	if k.shift {
+		parts = append(parts, "Shift")
+	}
+	if k.cmd || k.meta {
+		parts = append(parts, "Command")
+	}
+	if k.fn {
+		parts = append(parts, "Fn")
+	}
+	name, ok := voKeyNames[k.base]
+	switch {
+	case ok:
+	case utf8.RuneCountInString(k.base) == 1:
+		name = strings.ToUpper(k.base)
+	case strings.HasPrefix(k.base, "Key") && len(k.base) == 4:
+		name = k.base[3:]
+	case strings.HasPrefix(k.base, "Digit") && len(k.base) == 6:
+		name = k.base[5:]
+	default:
+		name = k.base
+	}
+	return strings.Join(append(parts, name), "-")
+}
+
+// voKeyHelpKey is key k (as written, raw; chord its two arrows, if any)
+// while keyboard help is on: VoiceOver says its name, and a VO key's
+// command (the VO lock making any key one), doing nothing else. Escape
+// leaves keyboard help.
+func voKeyHelpKey(a *announcer, k key, raw, chord string) (bool, *string, error) {
+	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
+	if k.plain() && !k.cmd && !k.fn && k.base == "Escape" && chord == "" {
+		a.vo.keyHelp = false
+		sayVOOwn(a, voWords["keyHelpOff"])
+		return handled("VoiceOver left keyboard help: keys do what they do again. Escape didn't reach the page or NVDA.")
+	}
+	if a.vo.locked && !k.vo && chord == "" {
+		k.vo = true // the VO lock
+	}
+	if chord != "" {
+		var names []string
+		for _, p := range strings.Split(raw, "+") {
+			names = append(names, voKeyName(key{base: p}))
+		}
+		sayVOOwn(a, strings.Join(names, "-"))
+		return handled("VoiceOver's keyboard help said the keys' names instead of doing anything: nothing happened, and they reached neither the page nor NVDA (Escape leaves keyboard help).")
+	}
+	sayVOOwn(a, voKeyName(k))
+	doc := voCommandDoc(k)
+	if voDoubleH(raw) {
+		doc = "Open the Commands menu"
+	}
+	if doc != "" {
+		sayVOOwn(a, doc)
+		return handled(fmt.Sprintf("VoiceOver's keyboard help described this key (%s) instead of doing it: nothing happened, and it reached neither the page nor NVDA (Escape leaves keyboard help).", doc))
+	}
+	return handled("VoiceOver's keyboard help said the key's name instead of doing anything (VoiceOver has no command for it here): nothing happened, and it reached neither the page nor NVDA (Escape leaves keyboard help).")
+}
+
+// voDoubleH reports whether key s is VO-H-H written as one key ("VO+H+H").
+func voDoubleH(s string) bool {
+	return strings.EqualFold(strings.ReplaceAll(s, " ", ""), "VO+H+H")
+}
+
+// voSayMenu says items from menu m: VoiceOver's own wording in its help
+// menus, the page's text in the Notifications menu and the others.
+func voSayMenu(a *announcer, m *voMenu, items ...string) {
+	if m.kind == voHelpMenu || m.kind == voCommandsMenu || m.kind == voFindCommandsMenu {
+		sayVOOwn(a, items...)
+		return
+	}
+	sayVO(a, items...)
+}
+
+// voOpenMenu opens help menu m (kind, lists) named name, saying its name
+// and the selected item, and reports what it is and how to use it.
+func voOpenMenu(a *announcer, kind voMenuKind, name string, lists []voList, about string) (bool, *string, error) {
+	m := &voMenu{kind: kind, url: a.page.URL(), lists: lists}
+	a.vo.menu = m
+	voFilter(m)
+	if kind == voNotificationsMenu {
+		sayVOOwn(a, name)
+		sayVO(a, voSelected(m))
+	} else {
+		voSayMenu(a, m, name, voSelected(m))
+	}
+	msg := fmt.Sprintf("VoiceOver opened %s (%s): %s ArrowUp / ArrowDown move through it, typing filters it, Return or Space runs the selected item, Escape closes. Keys go to it, not the page or NVDA.", strings.TrimPrefix(voMenuNames[kind], "VoiceOver's "), voCount(m), about)
+	return true, &msg, nil
+}
+
+// voCommandItem is command c as a menu item: its description, then its key
+// as VoiceOver names it.
+func voCommandItem(c voCommand) voItem {
+	name := voKeyName(parseKey(c.key))
+	if c.key == "VO+H+H" {
+		name += "-H"
+	}
+	return voItem{text: c.desc + ", " + name, name: c.desc, key: c.key}
+}
+
+// voOpenHelp opens the VoiceOver Help menu (VO-H): its Commands menu and
+// keyboard help (low confidence: VoiceOver's has more, not simulated).
+func voOpenHelp(a *announcer) (bool, *string, error) {
+	items := []voItem{{text: "Commands", name: "Commands", key: "VO+H+H"}, {text: "Keyboard Help", name: "Keyboard Help", key: "VO+K"}}
+	return voOpenMenu(a, voHelpMenu, voWords["helpMenu"], []voList{{name: voWords["helpMenu"], items: items}},
+		"Commands opens the Commands menu (as VO+H again does), Keyboard Help starts keyboard help.")
+}
+
+// voOpenCommands opens the Commands menu (VO-H-H): the simulated commands,
+// one list for each of Apple's categories.
+func voOpenCommands(a *announcer) (bool, *string, error) {
+	var lists []voList
+	all := voAllCommands()
+	for _, cat := range voCommandCategories {
+		l := voList{name: cat}
+		for _, c := range all {
+			if c.category == cat {
+				l.items = append(l.items, voCommandItem(c))
+			}
+		}
+		lists = append(lists, l)
+	}
+	return voOpenMenu(a, voCommandsMenu, voWords["commandsMenu"], lists,
+		"its categories are "+strings.Join(voCommandCategories, ", ")+" (ArrowLeft / ArrowRight change category, saying it);")
+}
+
+// voOpenFindCommands opens the Find Commands menu (VO-Shift-F): the
+// VO-Command-letter find commands.
+func voOpenFindCommands(a *announcer) (bool, *string, error) {
+	var items []voItem
+	for _, c := range voFindCommands() {
+		items = append(items, voCommandItem(c))
+	}
+	return voOpenMenu(a, voFindCommandsMenu, voWords["findCommandsMenu"], []voList{{name: voWords["findCommandsMenu"], items: items}},
+		"Return finds from the VoiceOver cursor as the command's VO+Command+letter key does.")
+}
+
+// voOpenNotifications opens the Notifications menu (VO-N): VoiceOver's
+// recent announcements, newest first.
+func voOpenNotifications(a *announcer) (bool, *string, error) {
+	var items []voItem
+	for i := len(a.vo.notifications) - 1; i >= 0; i-- {
+		t := a.vo.notifications[i]
+		items = append(items, voItem{text: t, name: t})
+	}
+	return voOpenMenu(a, voNotificationsMenu, voWords["notificationsMenu"], []voList{{name: voWords["notificationsMenu"], items: items}},
+		"VoiceOver's recent live region and ariaNotify announcements, newest first (the menu's contents are low confidence); Return reads one again.")
+}
+
+// voRunMenuItem runs help menu m's selected item, the menu closed: its
+// command, as its key would, or, in the Notifications menu, the
+// announcement read again.
+func voRunMenuItem(a *announcer, m *voMenu, what string) (string, error) {
+	it := m.lists[m.list].items[m.shown[m.sel]]
+	if m.kind == voNotificationsMenu {
+		sayVO(a, it.text)
+		return what + " closed and VoiceOver read the notification again.", nil
+	}
+	var msg *string
+	var err error
+	if voDoubleH(it.key) {
+		_, msg, err = voOpenCommands(a)
+	} else {
+		_, msg, err = voKey(a, parseKey(it.key))
+	}
+	if err != nil || msg == nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s closed and VoiceOver ran %s (%s): %s", what, it.key, it.name, *msg), nil
+}
+
+// voRecordNotification keeps text, an announcement VoiceOver speaks (a live
+// region's, an ariaNotify call's), for its Notifications menu, while
+// VoiceOver is on.
+func voRecordNotification(a *announcer, text string) {
+	if text == "" || !voiceOverOn(a) {
+		return
+	}
+	if a.vo == nil {
+		a.vo = &voState{}
+	}
+	a.vo.notifications = append(a.vo.notifications, text)
+	if n := len(a.vo.notifications); n > voNotificationsKept {
+		a.vo.notifications = a.vo.notifications[n-voNotificationsKept:]
+	}
+}

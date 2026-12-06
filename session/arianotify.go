@@ -47,5 +47,6 @@ func ariaNotify(a *announcer, raw string) {
 	if n.Priority == "high" || n.Interrupt == "all" || n.Interrupt == "pending" {
 		voHighPriority(a)
 	}
+	voRecordNotification(a, text) // for VoiceOver's Notifications menu (vohelp.go)
 	a.said = appendSaid(a, preset.Announcement{Text: text, NVDA: true, VoiceOver: true})
 }

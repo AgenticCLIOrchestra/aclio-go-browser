@@ -283,7 +283,7 @@ func TestE2EVoiceOverKeysOff(t *testing.T) {
 	if len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "VoiceOver is off") {
 		t.Errorf("VO+U in browse mode: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
-	for _, key := range []string{"VO+Command+Space", "VO+Shift+Space", "VO+Return", "VO+Backslash", "VO+Command+Slash", "VO+Shift+L", "VO+Shift+Escape"} {
+	for _, key := range []string{"VO+Command+Space", "VO+Shift+Space", "VO+Return", "VO+Backslash", "VO+Command+Slash", "VO+Shift+L", "VO+Shift+Escape", "VO+K", "VO+H", "VO+H+H", "VO+Shift+F", "VO+N", "VO+Semicolon"} {
 		if nvda, vo, results := browseStep(t, b, press(key)); len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "VoiceOver is off") {
 			t.Errorf("%s in browse mode: NVDA %q, VoiceOver %q, results %q", key, nvda, vo, results)
 		}
@@ -1306,5 +1306,95 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 	}
 	if !saw("definition list") {
 		t.Errorf("VO+ArrowRight past the tree grid: VoiceOver %q, want \"definition list\" among them", heard)
+	}
+}
+
+// VoiceOver's general commands (Apple's cpvokys01): keyboard help (VO+K),
+// the Help (VO+H), Commands (VO+H+H), Find Commands (VO+Shift+F) and
+// Notifications (VO+N) menus, and the VO lock (VO+Semicolon). Their keys
+// reach neither NVDA nor the page.
+func TestE2EVoiceOverHelpMenus(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, rotorServer(t), "/")
+	cursor := func() int {
+		a := b.announcer
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		return voCursorAt(a)
+	}
+	step := func(act action.Action, want []string, result string) {
+		t.Helper()
+		nvda, vo, results := browseStep(t, b, act)
+		if len(nvda) != 0 || !sameSpeech(vo, want) || len(results) == 0 || !strings.Contains(results[len(results)-1], result) {
+			t.Errorf("%+v: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", act.Data, nvda, vo, results, want, result)
+		}
+	}
+	// Keyboard help: each key says its name and a VO key its command,
+	// doing nothing; Escape leaves.
+	step(press("VO+K"), []string{"keyboard help on"}, "started keyboard help")
+	before := cursor()
+	step(press("VO+ArrowRight"), []string{"Control-Option-Right Arrow", "Move to next item"}, "Move to next item")
+	step(press("Tab"), []string{"Tab"}, "said the key's name")
+	step(press("VO+Shift+F"), []string{"Control-Option-Shift-F", "Open the Find Commands menu"}, "described this key")
+	step(typeKeys("x"), []string{"X"}, "took 1 of the typed characters")
+	if after := cursor(); after != before {
+		t.Errorf("keyboard help moved the VoiceOver cursor from %d to %d", before, after)
+	}
+	if voMenuOpen(b) {
+		t.Error("keyboard help opened a menu")
+	}
+	step(press("Escape"), []string{"keyboard help off"}, "left keyboard help")
+
+	// Find Commands: typing filters, Return finds as VO+Command+H does.
+	step(press("VO+Shift+F"), []string{"Find Commands", "Find the next bold text, Control-Option-Command-B"}, "40 items")
+	step(typeKeys("next heading"), []string{"Find the next heading, Control-Option-Command-H"}, "2 items")
+	step(press("ArrowDown"), []string{"Find the next heading of the same level, Control-Option-Command-M"}, "item 2 of 2")
+	step(press("ArrowUp"), []string{"Find the next heading, Control-Option-Command-H"}, "item 1 of 2")
+	step(press("Enter"), []string{"Welcome", "heading level 1"}, "ran VO+Command+H")
+	if voMenuOpen(b) {
+		t.Error("the Find Commands menu is still open after Return")
+	}
+	step(press("VO+Command+H"), []string{"Products", "heading level 2"}, "")
+
+	// The Help menu, and VO+H again (VO-H-H) the Commands menu by category.
+	step(press("VO+H"), []string{"Help", "Commands"}, "Help menu (2 items)")
+	step(press("VO+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
+	step(press("ArrowRight"), []string{"Navigation", "Move to next item, Control-Option-Right Arrow"}, "Navigation list")
+	step(press("Escape"), nil, "closed without moving")
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
+	step(press("Fn+Tab"), nil, "closed without moving")
+	step(press("VO+H"), []string{"Help", "Commands"}, "Help menu")
+	step(press("ArrowDown"), []string{"Keyboard Help"}, "item 2 of 2")
+	step(press("Enter"), []string{"keyboard help on"}, "ran VO+K")
+	step(press("Escape"), []string{"keyboard help off"}, "left keyboard help")
+
+	// Notifications: VoiceOver's recent announcements, newest first.
+	step(press("VO+N"), []string{"Notifications"}, "0 items")
+	step(press("Escape"), nil, "closed")
+	browseStep(t, b, js(`const d = document.createElement('div'); d.setAttribute('aria-live', 'polite'); document.body.append(d); window.live = d`))
+	browseStep(t, b, js(`window.live.textContent = 'Saved'`))
+	browseStep(t, b, js(`window.live.textContent = 'Sent'`))
+	step(press("VO+N"), []string{"Notifications", "Sent"}, "2 items")
+	step(press("ArrowDown"), []string{"Saved"}, "item 2 of 2")
+	step(press("Enter"), []string{"Saved"}, "read the notification again")
+
+	// The VO lock: every key is VO and the key, until VO+Semicolon again
+	// (or Semicolon alone).
+	step(press("VO+Semicolon"), []string{"VO lock on"}, "locked")
+	before = cursor()
+	nvda, vo, _ := browseStep(t, b, press("ArrowRight"))
+	if len(nvda) != 0 || len(vo) == 0 || cursor() == before {
+		t.Errorf("ArrowRight with the VO lock: NVDA %q, VoiceOver %q; want the VoiceOver cursor moved", nvda, vo)
+	}
+	step(press("Semicolon"), []string{"VO lock off"}, "unlocked")
+	step(press("VO+;"), []string{"VO lock on"}, "locked")
+	step(press("VO+;"), []string{"VO lock off"}, "unlocked")
+	if keys := pageKeys(t, b); len(keys) != 0 {
+		t.Errorf("the page got keys %v", keys)
+	}
+	// Unlocked, a key reaches the page again.
+	browseStep(t, b, press("ArrowDown"))
+	if keys := pageKeys(t, b); len(keys) != 1 {
+		t.Errorf("after the VO lock: the page got keys %v, want ArrowDown", keys)
 	}
 }

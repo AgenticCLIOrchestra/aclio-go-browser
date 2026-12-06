@@ -82,6 +82,16 @@ reads ("Hello comma world period"); links "do nothing" drops the "link" ("play t
 VO+L / P / S say before a link's text. A silence or difference from these
 settings is not a defect of the page. NVDA's echo is unchanged.
 
+VO+K starts VoiceOver's keyboard help: each key then says its name and, for a
+VO key, what its command does ("Move to next item"), without doing it, until
+Escape. VO+H opens VoiceOver's Help menu, VO+H twice (or VO+H+H) its Commands
+menu, VO+Shift+F its Find Commands menu (the VO+Command+letter find commands)
+and VO+N its Notifications menu (recent live announcements, newest first).
+In these menus ArrowUp / ArrowDown move, typing filters, Return runs the
+command or reads the notification again and Escape closes. VO+Semicolon locks
+the VO key ("VO lock on"): every key is then a VO key until VO+Semicolon
+again. While any of these is on, keys reach neither the page nor NVDA.
+
 NVDA speaks symbols by name, as its symbol level has it ("some" by default):
 "&" is "and", "#" "number", "@" "at", "%" "percent", "/" "slash", "+"
 "plus", and a full stop inside a word "dot", so NVDA's "name at example dot
