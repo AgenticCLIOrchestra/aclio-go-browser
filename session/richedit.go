@@ -386,12 +386,12 @@ func richPos(rt richText, off int) (int, int) {
 // field's (caretOf), with the language of the text at its caret, not OK
 // when it can't be read.
 func richCaretOf(a *announcer) fieldCaret {
-	return richTextOf(a).caret()
+	return richFieldCaret(richTextOf(a))
 }
 
-// caret is rt's text and selection as a field's (caretOf), not OK when rt
+// richFieldCaret is rt's text and selection as a field's (caretOf), not OK when rt
 // isn't.
-func (rt richText) caret() fieldCaret {
+func richFieldCaret(rt richText) fieldCaret {
 	if !rt.ok {
 		return fieldCaret{}
 	}

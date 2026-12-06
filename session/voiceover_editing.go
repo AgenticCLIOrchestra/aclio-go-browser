@@ -162,7 +162,7 @@ func voiceOverStart(a *announcer, moves bool) *voiceOverCaret {
 	if c.Rich && moves {
 		if buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a)); err == nil {
 			c.line, c.off, c.richOK = richCaret(a, buf)
-			c.rich = richTextIn(a, buf).caret()
+			c.rich = richFieldCaret(richTextIn(a, buf))
 		}
 	}
 	return &c
@@ -203,7 +203,7 @@ func voiceOverRichMove(a *announcer, line bool, before *voiceOverCaret, after fi
 		return nil
 	}
 	if before.Start != before.End || after.Start != after.End {
-		now := richTextIn(a, buf).caret()
+		now := richFieldCaret(richTextIn(a, buf))
 		if !before.rich.OK || !now.OK || now.Text != before.rich.Text {
 			return nil
 		}
