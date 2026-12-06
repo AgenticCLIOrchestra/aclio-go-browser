@@ -158,10 +158,16 @@ page's own text is as the page has it, in either.`
 const voiceOverKeysGuide = `VoiceOver's keys are written VO+ (VoiceOver's Control-Option): press
 "VO+ArrowRight" to hear what a VoiceOver user hears reading the page with the
 VoiceOver cursor, item by item in DOM order, text, headings and images
-included (Tab only reaches what can be focused). VO+ArrowRight / VO+ArrowLeft
-move to the next / previous item; VO+Home / VO+End to the first / last.
-A list, table, group or landmark is one item: VO+Shift+ArrowDown interacts
-with it (moves in among its items), VO+Shift+ArrowUp stops ("out of list").
+included, images only with alt text (Tab only reaches what can be focused).
+VO+ArrowRight / VO+ArrowLeft move to the next / previous item in the page:
+coming to a list, table, group or landmark they say it first ("list",
+"2 items"), then go on into its items and out after its last, as VoiceOver
+interacts with a web page's groups automatically. VO+Shift+ArrowRight /
+VO+Shift+ArrowLeft move to the next / previous item at the same level,
+stepping over groups; VO+Home / VO+End go to the first / last item there,
+VO+Shift+Home / VO+Shift+End to the first / last item of the page.
+VO+Shift+ArrowDown interacts with the group under the cursor (moves in
+among its items), VO+Shift+ArrowUp stops ("out of list").
 VO+Space performs the item's default action (clicks it). VO+A reads from the
 VoiceOver cursor to the end. VO+L / VO+P / VO+S / VO+W / VO+C read the line,
 paragraph, sentence, word and character there; VO+W again spells the word,
@@ -405,7 +411,8 @@ jump instead of reaching the page (b button, h heading, 1-6 heading of that
 level, l link, t table, and the find letters above; with Shift, back).
 VO+Shift+Q (or ArrowLeft+ArrowRight) turns arrow-key Quick Nav on and off: the
 arrows then don't reach the page; ArrowLeft / ArrowRight are VO+ArrowLeft /
-VO+ArrowRight, ArrowRight+ArrowDown / ArrowLeft+ArrowDown are
+VO+ArrowRight, Shift+ArrowLeft / Shift+ArrowRight VO+Shift+ArrowLeft /
+VO+Shift+ArrowRight, ArrowRight+ArrowDown / ArrowLeft+ArrowDown are
 VO+Shift+ArrowDown / VO+Shift+ArrowUp (start / stop interacting), and
 ArrowUp+ArrowDown is VO+Space (press the item); ArrowLeft+ArrowUp /
 ArrowRight+ArrowUp turn the rotor (as VO+Command+ArrowLeft / ArrowRight do)

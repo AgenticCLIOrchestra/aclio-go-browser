@@ -234,13 +234,26 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   items come from the page's accessibility tree (iframes included) in DOM order, VoiceOver Utility's default
   ([Web › Navigation](https://support.apple.com/guide/voiceover/navigation-tab-cpvouwebnavigation/mac)): static text,
   and each element read as one item (heading, link, button, image, form control, list item, cell, anything
-  focusable); generic containers and paragraphs give their contents in their place. A list, table, row, group,
-  toolbar or landmark (any group with items of its own) is one item until interacted with. Each item is said as
-  `preset.Announce` words it (name, value, states, role, position, description: "Welcome", "heading level 1";
-  "Logo", "image"; "list"); a static text is its text; a list item or cell with no name of its own is named by its
-  text ("Apples", "1 of 2"). It starts before the first item of each document.
-- **VO+ArrowRight / VO+ArrowLeft** move to the next / previous item where the cursor is (at the last or first, it
-  stays, said in the result); **VO+Home / VO+End** to the first / last there.
+  focusable); generic containers and paragraphs give their contents in their place. An image with no name (an `<img>`
+  without alt text) is no item: "Navigate Images" is "With Descriptions" by default, "VoiceOver navigates only to
+  images with alt text". A list, table, row, group, toolbar, form, article, figure or landmark (any group with items of
+  its own) is an item of its own, with its items after it. Each item is said as `preset.Announce` words it (name,
+  value, states, role, position, description: "Welcome", "heading level 1"; "Logo", "image"; "list"); a list group
+  adds its count of list items ("list", "2 items"; heard in Safari and Chrome, Apple doesn't print it: medium
+  confidence); a static text is its text; a list item or cell with no name of its own is named by its text ("Apples",
+  "1 of 2"). It starts before the first item of each document.
+- **VO+ArrowRight / VO+ArrowLeft** move to the next / previous item of the page in DOM order, interacting with web
+  groups automatically, as VoiceOver does on a web page by default (Apple's
+  [interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac); "Group items within" web tables is
+  off by default, so VoiceOver "automatically interact[s] with a table and read[s] its contents, cell by cell"):
+  coming to a group they say it ("list", "2 items"), the next press goes on into its first item ("Apples", "1 of
+  2"), and after its last item on past the group. VO+ArrowLeft comes into a group at its last item. At the first or
+  last item of the page the cursor stays, said in the result.
+- **VO+Shift+ArrowRight / VO+Shift+ArrowLeft** move to the next / previous item at the cursor's level without
+  interacting with a group ("Navigate without automatically interacting with a group on a webpage"): a list is
+  stepped over; inside a group they stay in it (at its last or first item, the cursor stays). **VO+Home / VO+End**
+  go to the first / last item at that level, **VO+Shift+Home / VO+Shift+End** to the first / last item of the web
+  page ([webpage tables](https://support.apple.com/guide/voiceover/webpage-tables-vo27958/mac)).
 - **VO+Shift+ArrowDown** interacts with the group under the cursor, onto its first item; **VO+Shift+ArrowUp** stops,
   back on the group, saying "out of" and its role ("out of list"; Apple doesn't document the phrase).
 - **VO+Space** performs the item's default action, as Chromium's AXPress: a text field is focused, anything else
@@ -322,7 +335,9 @@ does nothing, and the action's result says VoiceOver is off.
 - **Quick Nav** (Apple's [Use Quick Nav](https://support.apple.com/guide/voiceover/vo27943/mac)), both off by default,
   their toggles said ("Quick Nav on" / "off", "Single-Key Quick Nav on" / "off"):
   - **Arrow-key Quick Nav**, VO+Shift+Q (or `ArrowLeft+ArrowRight`, Left and Right together, as in older macOS):
-    ArrowLeft / ArrowRight are VO+ArrowLeft / VO+ArrowRight, `ArrowRight+ArrowDown` / `ArrowLeft+ArrowDown` are
+    ArrowLeft / ArrowRight are VO+ArrowLeft / VO+ArrowRight, Shift+ArrowLeft / Shift+ArrowRight are
+    VO+Shift+ArrowLeft / VO+Shift+ArrowRight (over groups: "If Quick Nav is turned on, press Shift-Right Arrow or Left
+    Arrow"), `ArrowRight+ArrowDown` / `ArrowLeft+ArrowDown` are
     VO+Shift+ArrowDown / VO+Shift+ArrowUp (start / stop interacting), `ArrowUp+ArrowDown` is VO+Space (press the item),
     `ArrowLeft+ArrowUp` / `ArrowRight+ArrowUp` turn the rotor to the previous / next list, saying it, as
     VO+Command+ArrowLeft / ArrowRight do (the rotor VO+U opens: Headings, Links, Form Controls, …, see below), and
@@ -1227,7 +1242,8 @@ does nothing. Everything below is spoken by VoiceOver alone.
 - **The Item Chooser** (VO+I) lists every item in the window, in order: each element read as one piece (a heading,
   then a link in it, a form control, …) as an item, and each run of text. It filters, moves and jumps as the rotor's
   lists do ("Item Chooser" is said as it opens).
-- Not simulated: Quick Nav, web spot navigation, VO-arrow cursor navigation and interacting with groups.
+- Quick Nav, web spots, VO-arrow cursor navigation and interacting with groups are simulated as the VoiceOver
+  cursor's section above describes.
 
 VoiceOver's tables follow what Chromium gives it on macOS (`ax_platform_node_mac.mm`, `ax_platform_node_cocoa.mm`): a table and a grid are AXTable ("table"), a cell and a grid cell AXCell, with each cell's row and column index ranges, its header cells and the table's row and column counts. VoiceOver Utility's "Speak column and row numbers" (Web > Navigation) is on, VoiceOver's default:
 

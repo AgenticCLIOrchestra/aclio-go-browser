@@ -923,7 +923,8 @@ func voQuickNavKey(a *announcer, k key, chord string) (bool, *string, error) {
 		msg := voToggleArrows(a)
 		return true, &msg, nil
 	}
-	if a.vo.arrows && (chord != "" || k.plain() && slices.Contains([]string{"ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"}, k.base)) {
+	shiftArrow := k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda && !k.vo && (k.base == "ArrowLeft" || k.base == "ArrowRight")
+	if a.vo.arrows && (chord != "" || shiftArrow || k.plain() && slices.Contains([]string{"ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"}, k.base)) {
 		return voArrowKey(a, k, chord)
 	}
 	if a.vo.single && k.isChar() && !inTextField(a) {
@@ -937,14 +938,15 @@ func voToggleArrows(a *announcer) string {
 	a.vo.arrows = !a.vo.arrows
 	if a.vo.arrows {
 		sayVO(a, "Quick Nav on")
-		return "VoiceOver turned arrow-key Quick Nav on: while NVDA is in focus mode, the arrow keys are VoiceOver's and don't reach the page (Left / Right move the VoiceOver cursor, Left+Up / Right+Up turn the rotor, Up / Down move by it, Up+Down presses the item, Right+Down / Left+Down start / stop interacting)."
+		return "VoiceOver turned arrow-key Quick Nav on: while NVDA is in focus mode, the arrow keys are VoiceOver's and don't reach the page (Left / Right move the VoiceOver cursor, into groups as it comes to them, Shift+Left / Shift+Right over them, Left+Up / Right+Up turn the rotor, Up / Down move by it, Up+Down presses the item, Right+Down / Left+Down start / stop interacting)."
 	}
 	sayVO(a, "Quick Nav off")
 	return "VoiceOver turned arrow-key Quick Nav off: the arrow keys reach the page again."
 }
 
 // voArrowKey is an arrow key, or two together, with arrow-key Quick Nav on:
-// Left / Right, Right+Down / Left+Down and Up+Down are the VoiceOver cursor's
+// Left / Right (Shift+Left / Shift+Right: VO-Shift-Left / VO-Shift-Right,
+// over groups), Right+Down / Left+Down and Up+Down are the VoiceOver cursor's
 // VO-Left / VO-Right, VO-Shift-Down / VO-Shift-Up and VO-Space (Apple's
 // Quick Nav commands); Left+Up / Right+Up turn the rotor, and Up / Down move
 // by it.
@@ -974,7 +976,7 @@ func voArrowKey(a *announcer, k key, chord string) (bool, *string, error) {
 	}
 	switch k.base {
 	case "ArrowLeft", "ArrowRight":
-		return cursorKey(key{base: k.base, vo: true})
+		return cursorKey(key{base: k.base, shift: k.shift, vo: true}) // Shift: VO-Shift-Left / Right
 	}
 	// Up / Down move by the rotor, as VO-Command-ArrowDown / ArrowUp do.
 	buf, err := voFindBuf(a, false)
@@ -1439,7 +1441,9 @@ type voTree struct {
 	itemsOf   map[int][]int
 }
 
-// voGroupRoles are the roles VoiceOver interacts with (VO-Shift-Down).
+// voGroupRoles are the roles VoiceOver reads as a group: an item of its own
+// that VO-Right then goes into (on a web page VoiceOver interacts with it
+// automatically), VO-Shift-Right steps over and VO-Shift-Down interacts with.
 var voGroupRoles = map[string]bool{
 	"list": true, "table": true, "grid": true, "treegrid": true, "tree": true, "listbox": true,
 	"row": true, "group": true, "radiogroup": true, "toolbar": true, "menu": true, "menubar": true,
@@ -1562,6 +1566,11 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		}
 		return voTransparent
 	}
+	if voUnnamedImage(n) {
+		// VoiceOver Utility > Web > Navigate Images is "With Descriptions"
+		// by default: VoiceOver navigates only to images with alt text.
+		return voSkip
+	}
 	if voGroupRoles[n.role] {
 		if len(voItems(t, i)) > 0 {
 			return voGroup
@@ -1584,7 +1593,7 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 func voHasInner(t *voTree, i int) bool {
 	for _, c := range t.nodes[i].children {
 		n := t.nodes[c]
-		if !n.ignored && (voGroupRoles[n.role] || voLeafRoles[n.role] || n.focusable) {
+		if !n.ignored && !voUnnamedImage(n) && (voGroupRoles[n.role] || voLeafRoles[n.role] || n.focusable) {
 			return true
 		}
 		if voHasInner(t, c) {
@@ -1592,6 +1601,42 @@ func voHasInner(t *voTree, i int) bool {
 		}
 	}
 	return false
+}
+
+// voUnnamedImage reports whether n is an image with no name (an <img>
+// without alt text), which the VoiceOver cursor doesn't land on.
+func voUnnamedImage(n voNode) bool {
+	return (n.role == "image" || n.role == "img") && !n.focusable && strings.TrimSpace(n.name) == ""
+}
+
+// voListItemCount is how many list items list n has, its nested lists'
+// apart.
+func voListItemCount(t *voTree, n int) int {
+	count := 0
+	var walk func(int)
+	walk = func(i int) {
+		for _, c := range t.nodes[i].children {
+			switch nd := t.nodes[c]; {
+			case nd.role == "listitem" && !nd.ignored:
+				count++
+			case nd.role == "list" && !nd.ignored:
+			default:
+				walk(c)
+			}
+		}
+	}
+	walk(n)
+	return count
+}
+
+// voItemCount is how VoiceOver words a list's count after its role ("list",
+// "3 items"): commonly heard in Safari and Chrome, though Apple doesn't
+// print it (medium confidence).
+func voItemCount(n int) string {
+	if n == 1 {
+		return "1 item"
+	}
+	return strconv.Itoa(n) + " items"
 }
 
 // voItems are the items in container c (the root, or a group), in order.
@@ -1741,7 +1786,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Space, VO+A, VO+L, VO+P, VO+S, VO+W, VO+C, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Space, VO+A, VO+L, VO+P, VO+S, VO+W, VO+C, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -1800,8 +1845,54 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	}
 	plainMods := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
 	shiftOnly := k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
+	// The page in reading order, every group's items after it: VO-Right
+	// comes to a group, then goes on into its items (VoiceOver interacts
+	// with a web page's groups automatically), and on after its last.
+	all := voFlat(t, t.root, nil)
+	// onGroup is what the result adds when the cursor lands on group n.
+	onGroup := func(n int) string {
+		if voTreeKind(t, n) != voGroup {
+			return ""
+		}
+		return "The VoiceOver cursor is on a group: VO+ArrowRight goes on into its items, VO+Shift+ArrowRight steps over it. "
+	}
 	switch {
 	case plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft"):
+		at := slices.Index(all, item)
+		next := at + 1
+		if k.base == "ArrowLeft" {
+			next = at - 1
+			if at < 0 {
+				next = -1
+			}
+		}
+		if next < 0 || next >= len(all) {
+			edge := "last"
+			if k.base == "ArrowLeft" {
+				edge = "first"
+			}
+			return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item of the web page: it didn't move (VoiceOver plays its boundary sound). %s", edge, voHandled))
+		}
+		if err := moveTo(all[next]); err != nil {
+			return nil, err
+		}
+		return msg(onGroup(all[next]) + voHandled)
+	case shiftOnly && (k.base == "Home" || k.base == "End"):
+		// The first or last item of the web page.
+		if len(all) == 0 {
+			return msg("There are no items in the web page: " + voHandled)
+		}
+		n := all[0]
+		if k.base == "End" {
+			n = all[len(all)-1]
+		}
+		if err := moveTo(n); err != nil {
+			return nil, err
+		}
+		return msg(onGroup(n) + voHandled)
+	case shiftOnly && (k.base == "ArrowRight" || k.base == "ArrowLeft"):
+		// Navigating without automatically interacting with a group: the
+		// next or previous item at this level.
 		next := pos + 1
 		if k.base == "ArrowLeft" {
 			next = pos - 1
@@ -1819,7 +1910,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if err := moveTo(level[next]); err != nil {
 			return nil, err
 		}
-		return msg(voHandled)
+		return msg(onGroup(level[next]) + voHandled)
 	case plainMods && (k.base == "Home" || k.base == "End"):
 		if len(level) == 0 {
 			return msg("There are no items here: " + voHandled)
@@ -1839,7 +1930,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if err := moveTo(voItems(t, item)[0]); err != nil {
 			return nil, err
 		}
-		return msg("VoiceOver is interacting with the group: VO+ArrowRight / VO+ArrowLeft move among its items, VO+Shift+ArrowUp stops interacting. " + voHandled)
+		return msg("VoiceOver is interacting with the group: VO+Shift+ArrowRight / VO+Shift+ArrowLeft move among its items without leaving it, VO+Shift+ArrowUp stops interacting. " + voHandled)
 	case shiftOnly && k.base == "ArrowUp":
 		if item < 0 || len(stack) == 0 {
 			return msg("VoiceOver isn't interacting with a group: nothing happened. " + voHandled)
@@ -1862,7 +1953,6 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		return msg("VoiceOver performed the default action of the item under the VoiceOver cursor (a click, or focus for a text field). " + voHandled)
 	case plainMods && k.base == "a":
-		all := voFlat(t, t.root, nil)
 		from := 0
 		if item >= 0 {
 			from = max(slices.Index(all, item), 0)
@@ -1981,7 +2071,8 @@ func voElement(a *announcer, t *voTree, n int) *preset.FocusedElement {
 
 // voSpeak is what VoiceOver says for item n: a static text's text, an
 // element as preset.Announce words it (name, value, states, role,
-// position, description), a leaf with no name of its own named by its text.
+// position, description), a leaf with no name of its own named by its text,
+// a list group with its count after its role ("list", "2 items").
 func voSpeak(a *announcer, t *voTree, n int) []string {
 	node := t.nodes[n]
 	if node.role == "StaticText" {
@@ -2004,7 +2095,11 @@ func voSpeak(a *announcer, t *voTree, n int) []string {
 			}
 		}
 	}
-	return preset.Announce(fe, nil, a.lang)
+	words := preset.Announce(fe, nil, a.lang)
+	if node.role == "list" && voTreeKind(t, n) == voGroup {
+		words = append(words, voItemCount(voListItemCount(t, n)))
+	}
+	return words
 }
 
 // voRoleWords is group n's role as VoiceOver words it ("list", "heading

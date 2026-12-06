@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.148.0] - 2026-12-06
+
+### Added
+- `VO+Shift+ArrowRight` / `VO+Shift+ArrowLeft` move the VoiceOver cursor to the next / previous item at its level without interacting with a group ("Navigate without automatically interacting with a group on a webpage", Apple's interaction commands): what `VO+ArrowRight` / `VO+ArrowLeft` did before. With arrow-key Quick Nav on, Shift+ArrowLeft / Shift+ArrowRight are these keys
+- `VO+Shift+Home` / `VO+Shift+End` move the VoiceOver cursor to the first / last item of the web page
+- A list group says its count of list items after its role ("list", "2 items"; medium confidence: heard in Safari and Chrome, Apple doesn't print it)
+- `TestE2EVoiceOverCursor`, `TestE2EVoiceOverActivate`, `TestE2EVoiceOverArrowQuickNav` and `TestVoTreeItems` cover these, and the unnamed image
+
+### Changed
+- `VO+ArrowRight` / `VO+ArrowLeft` move through the web page in DOM order, interacting with groups automatically, as VoiceOver does on web pages by default: coming to a list, table, landmark, form, article, figure or toolbar they say the group, then go on into its first item (`VO+ArrowLeft` its last), and on past the group after its last item. `VO+Shift+ArrowDown` / `VO+Shift+ArrowUp` still interact and stop ("out of list"). NVDA doesn't change
+- An image with no name (an `<img>` without alt text) is no VoiceOver cursor item, nor read by `VO+A` ("Navigate Images" is "With Descriptions" by default)
+- The agent's prompt, `SCREEN_READER.md` and the README describe this; the README no longer says VO-arrow navigation and interacting with groups aren't simulated
+
 ## [0.147.0] - 2026-12-06
 
 ### Added
@@ -1626,6 +1639,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.148.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.147.0...v0.148.0
 [0.147.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.146.0...v0.147.0
 [0.146.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.145.0...v0.146.0
 [0.145.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.144.0...v0.145.0
