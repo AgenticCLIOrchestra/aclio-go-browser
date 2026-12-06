@@ -1,0 +1,140 @@
+package session
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+)
+
+// VoiceOver's hints for the roles the tests meet (preset.VoiceOverHint).
+const (
+	linkHint     = "To click this link, press Control-Option-Space."
+	buttonHint   = "To click this button, press Control-Option-Space."
+	fieldHint    = "To enter text in this field, type."
+	checkboxHint = "To select or deselect this checkbox, press Control-Option-Space."
+)
+
+const hintsPage = `<!doctype html><title>Hints</title>
+<p><button id="start">Start</button></p>
+<p><button id="save" title="Saves the draft">Save</button></p>
+<p><a href="#a" id="first">First</a> <a href="#b" id="second">Second</a></p>
+<p><input id="name" aria-label="Name" aria-describedby="nh"></p><p id="nh">Enter your full name</p>
+<p><input type="checkbox" id="agree" aria-label="Agree" aria-description="Required to go on"></p>
+<p><select id="fruit" aria-label="Fruit"><option>Apples</option><option>Pears</option></select></p>
+<fieldset tabindex="0" id="ship" aria-describedby="sh"><legend>Ship</legend></fieldset><p id="sh">Where to send it</p>
+<script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`
+
+func hintsServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, hintsPage)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// VoiceOver speaks an item's hint after a pause on it: the instructions for
+// its role, then a description Chromium gives it as the help tag (a title),
+// last. An aria-describedby or aria-description is spoken with the element,
+// as before. Another announcement or key in the same batch drops the hint;
+// a wait gives VoiceOver time to speak it. NVDA's feed has no hint.
+func TestE2EVoiceOverHints(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, hintsServer(t), "/")
+	focusOn := func(id string) {
+		t.Helper()
+		if err := b.active.Focus("#" + id); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, b)
+	}
+	check := func(what string, gotNVDA, gotVO, wantNVDA, wantVO []string) {
+		t.Helper()
+		if !reflect.DeepEqual(gotNVDA, wantNVDA) || !reflect.DeepEqual(gotVO, wantVO) {
+			t.Errorf("%s: NVDA %q VoiceOver %q, want NVDA %q VoiceOver %q", what, gotNVDA, gotVO, wantNVDA, wantVO)
+		}
+	}
+
+	focusOn("start")
+	nvda, vo, _ := browseStep(t, b, press("Tab"))
+	check("title-described button", nvda, vo,
+		[]string{"Save", "button", "Saves the draft"},
+		[]string{"Save", "button", buttonHint, "Saves the draft"})
+
+	nvda, vo, _ = browseStep(t, b, press("Tab"))
+	check("a link that stays focused", nvda, vo, []string{"First", "link"}, []string{"First", "link", linkHint})
+
+	focusOn("save")
+	nvda, vo, _ = browseStep(t, b, press("Tab"), press("Tab"))
+	check("a link tabbed past", nvda, vo,
+		[]string{"First", "link", "Second", "link"},
+		[]string{"First", "link", "Second", "link", linkHint})
+
+	focusOn("save")
+	nvda, vo, _ = browseStep(t, b, press("Tab"), action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 300}}, press("Tab"))
+	check("a wait between", nvda, vo,
+		[]string{"First", "link", "Second", "link"},
+		[]string{"First", "link", linkHint, "Second", "link", linkHint})
+
+	nvda, vo, _ = browseStep(t, b, press("Tab"))
+	check("aria-describedby", nvda, vo,
+		[]string{"Name", "edit", "Enter your full name", "blank"},
+		[]string{"Name", "edit text", "Enter your full name", fieldHint})
+
+	nvda, vo, _ = browseStep(t, b, press("Tab"))
+	check("aria-description", nvda, vo,
+		[]string{"Agree", "check box", "not checked", "Required to go on"},
+		[]string{"Agree", "unchecked", "checkbox", "Required to go on", "To select or deselect this checkbox, press Control-Option-Space."})
+
+	nvda, vo, _ = browseStep(t, b, press("Tab"))
+	check("select", nvda, vo,
+		[]string{"Fruit", "combo box", "Apples", "collapsed"},
+		[]string{"Fruit", "Apples", "collapsed", "pop-up button", "To display a list of options, press Control-Option-Space."})
+
+	// A fieldset's description is its help tag whatever its source.
+	nvda, vo, _ = browseStep(t, b, press("Tab"))
+	check("fieldset", nvda, vo,
+		[]string{"Ship", "grouping", "Where to send it"},
+		[]string{"Ship", "group", "Where to send it"})
+
+	// VO+Shift+N reads the hint again, VO+Shift+H the help tag; neither
+	// reaches NVDA or the page.
+	focusOn("save")
+	if _, err := b.active.Evaluate(`() => { window.keys = []; }`); err != nil {
+		t.Fatal(err)
+	}
+	nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
+	check("VO+Shift+N", nvda, vo, []string{}, []string{buttonHint, "Saves the draft"})
+	nvda, vo, _ = browseStep(t, b, press("VO+Shift+H"))
+	check("VO+Shift+H", nvda, vo, []string{}, []string{"Saves the draft"})
+	if keys, _ := b.active.Evaluate(`() => window.keys.length`); keys != 0 {
+		t.Errorf("VoiceOver's keys reached the page: %v keydowns", keys)
+	}
+	focusOn("start")
+	nvda, vo, results := browseStep(t, b, press("VO+Shift+H"))
+	if len(nvda)+len(vo) > 0 || len(results) != 1 {
+		t.Errorf("VO+Shift+H with no help tag: NVDA %q VoiceOver %q, results %q", nvda, vo, results)
+	}
+
+	// Hints off: none after a pause; VO+Shift+N still reads it.
+	SetVoiceOverHints(b, false)
+	nvda, vo, _ = browseStep(t, b, press("Tab"))
+	check("hints off", nvda, vo, []string{"Save", "button", "Saves the draft"}, []string{"Save", "button"})
+	_, vo, _ = browseStep(t, b, press("VO+Shift+N"))
+	if want := []string{buttonHint, "Saves the draft"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("VO+Shift+N with hints off: VoiceOver %q, want %q", vo, want)
+	}
+	SetVoiceOverHints(b, true)
+
+	// VoiceOver is off while NVDA isn't in focus mode: no hint.
+	focusOn("start")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if _, vo, _ := browseStep(t, b, press("Tab")); len(vo) > 0 {
+		t.Errorf("browse mode: VoiceOver %q", vo)
+	}
+}

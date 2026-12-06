@@ -166,11 +166,9 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		return nil, err
 	}
 	var caret struct {
-		Caret           *preset.FieldCaret `json:"caret"`
-		AriaDescription string             `json:"ariaDescription"`
-		Descendant      *struct {
-			AriaDescription string `json:"ariaDescription"`
-		} `json:"activeDescendant"`
+		Caret *preset.FieldCaret `json:"caret"`
+		describedFrom
+		Descendant *describedFrom `json:"activeDescendant"`
 	}
 	if json.Unmarshal(res.Result.Value, &caret) == nil {
 		fe.Caret = caret.Caret
@@ -180,9 +178,15 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 	}
 	if fe.Description != nil {
 		fe.DescriptionFromAria = descriptionFromAria(*fe.Description, collapseSpace(caret.AriaDescription))
+		fe.DescriptionFrom = descriptionFrom(*fe.Description, caret.describedFrom)
 	}
-	if ad := fe.ActiveDescendant; ad != nil && ad.Description != nil && caret.Descendant != nil {
-		ad.DescriptionFromAria = descriptionFromAria(*ad.Description, collapseSpace(caret.Descendant.AriaDescription))
+	fe.Fieldset = caret.Fieldset && !fe.Ignored
+	if ad := fe.ActiveDescendant; ad != nil && caret.Descendant != nil && !ad.Ignored && !ad.Missing {
+		if ad.Description != nil {
+			ad.DescriptionFromAria = descriptionFromAria(*ad.Description, collapseSpace(caret.Descendant.AriaDescription))
+			ad.DescriptionFrom = descriptionFrom(*ad.Description, *caret.Descendant)
+		}
+		ad.Fieldset = caret.Descendant.Fieldset
 	}
 	if err := selectMenuView(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("select menu: %w", err)
@@ -202,6 +206,36 @@ func collapseSpace(s string) string {
 // then a title and the rest, and the tree CDP gives doesn't say which.
 func descriptionFromAria(desc, ariaDesc string) bool {
 	return ariaDesc != "" && collapseSpace(desc) == ariaDesc
+}
+
+// describedFrom is what focusedElementJS reads of an element to tell where
+// its description came from (descriptionFrom), and whether it is a
+// <fieldset>.
+type describedFrom struct {
+	AriaDescription string `json:"ariaDescription"`
+	Title           string `json:"title"`
+	DescribedBy     bool   `json:"describedBy"` // its aria-describedby targets have text
+	Fieldset        bool   `json:"fieldset"`
+}
+
+// descriptionFrom is where an element's accessible description desc came
+// from (preset.AXState's DescriptionFrom), in Blink's order: its
+// aria-describedby when the targets give text, else its aria-description,
+// else its title when desc is it, else another native source ("other").
+// The tree CDP gives doesn't say which, so it is told from the attributes
+// in d. "" for no description.
+func descriptionFrom(desc string, d describedFrom) string {
+	switch {
+	case strings.TrimSpace(desc) == "":
+		return ""
+	case d.DescribedBy:
+		return "aria-describedby"
+	case descriptionFromAria(desc, collapseSpace(d.AriaDescription)):
+		return "aria-description"
+	case collapseSpace(d.Title) != "" && collapseSpace(desc) == collapseSpace(d.Title):
+		return "title"
+	}
+	return "other"
 }
 
 // headerSort is the sort order of an element with role whose aria-sort
@@ -1003,6 +1037,19 @@ const focusedElementJS = `function () {
 
   const scope = el.getRootNode && el.getRootNode().getElementById ? el.getRootNode() : document;
   const byId = (id) => scope.getElementById(id) || document.getElementById(id);
+  // describedFrom notes in o what descriptionFrom needs of n: its title,
+  // whether its aria-describedby targets (hidden ones too) have text, and
+  // whether it is a <fieldset>.
+  const describedFrom = (n, o) => {
+    if (n.getAttribute('title')) o.title = n.getAttribute('title');
+    const ids = (n.getAttribute('aria-describedby') || '').trim().split(/\s+/).filter(Boolean);
+    const root = n.getRootNode && n.getRootNode().getElementById ? n.getRootNode() : document;
+    if (ids.some((id) => {
+      const t = root.getElementById(id) || document.getElementById(id);
+      return t && ((t.textContent || '').trim() || (t.getAttribute('aria-label') || '').trim());
+    })) o.describedBy = true;
+    if (n.tagName === 'FIELDSET') o.fieldset = true;
+  };
   // aria-* attributes another field already covers: the name and its sources,
   // the value, the states and properties from the accessibility tree (incl.
   // ignored, which is what aria-hidden does when it takes effect),
@@ -1093,6 +1140,8 @@ const focusedElementJS = `function () {
   // Its aria-description, to tell whether the description is it (see
   // descriptionFromAria).
   if (el.getAttribute('aria-description')) out.ariaDescription = el.getAttribute('aria-description');
+  // And what tells its other sources apart (see descriptionFrom).
+  describedFrom(el, out);
   // An editable field's text at the caret, as NVDA reads it on focus
   // (getObjectSpeech's text content): what is selected, else the caret's
   // line (a contenteditable's: the text of its block, as plain text).
@@ -1129,6 +1178,7 @@ const focusedElementJS = `function () {
       if (currentOf(ad)) a.current = currentOf(ad);
       if (sortOf(ad)) a.sort = sortOf(ad);
       if (ad.getAttribute('aria-description')) a.ariaDescription = ad.getAttribute('aria-description');
+      describedFrom(ad, a);
       addPos(ad, a);
       const aa = ariaOf(ad); if (aa) a.aria = aa;
       out.activeDescendant = a;

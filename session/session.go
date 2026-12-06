@@ -113,6 +113,8 @@ type Browser struct {
 	// contentLangs are the documents' Content-Language headers (their first
 	// language) by URL, from every response since Open (see doclang.go).
 	contentLangs *sync.Map
+	// voiceOverHintsOff turns VoiceOver's hints off (SetVoiceOverHints).
+	voiceOverHintsOff bool
 }
 
 // Engine reports which browser b is.

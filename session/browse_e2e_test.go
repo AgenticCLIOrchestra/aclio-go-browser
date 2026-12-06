@@ -97,7 +97,7 @@ func TestE2EBrowseModeSwitching(t *testing.T) {
 	}
 
 	nvda, vo, _ := browseStep(t, b, press("Enter"))
-	if NVDAMode(b) != action.NVDAModeFocus || len(nvda) == 0 || nvda[0] != "(sound: focus mode)" || !reflect.DeepEqual(vo[len(vo)-2:], []string{"Query", "edit text"}) {
+	if NVDAMode(b) != action.NVDAModeFocus || len(nvda) == 0 || nvda[0] != "(sound: focus mode)" || !reflect.DeepEqual(vo[len(vo)-3:], []string{"Query", "edit text", fieldHint}) {
 		t.Errorf("Enter on the field: mode %q, NVDA %q, VoiceOver %q", NVDAMode(b), nvda, vo)
 	}
 	browseStep(t, b, typeText("#q", "cats"))

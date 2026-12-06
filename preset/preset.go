@@ -43,6 +43,14 @@ type Preset struct {
 	// is worded in, for a preset that perceives the focused element. The
 	// zero value means DefaultLanguage (US English).
 	Language Language
+	// VoiceOverHintsOff turns VoiceOver's hints off, for a preset that
+	// perceives the focused element: VoiceOver Utility's Verbosity > Hints
+	// with "Speak instructions for using the item in the VoiceOver cursor"
+	// off and "When an item has a help tag" set to Do Nothing. VoiceOver
+	// then no longer speaks an item's instructions and help tag after a
+	// pause on it (VoiceOverHint); VO+Shift+N and VO+Shift+H still read
+	// them. The zero value is VoiceOver's default: hints on.
+	VoiceOverHintsOff bool
 	// NVDAModes are the modes an nvdaChangeMode action may set, for a preset
 	// that allows it; nil means every mode (action.NVDAModes). When set, it
 	// must include action.NVDAModeFocus, the default, so VoiceOver can always

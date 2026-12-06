@@ -23,6 +23,14 @@ VoiceOver also reads what can't be focused (text, headings, images) when
 moved through with its VoiceOver cursor, by VO+ keys where you may press keys;
 that is VoiceOver's alone, so NVDA's feed is empty for those keys.
 
+After a pause on an item, VoiceOver speaks its hint: how to use it ("To click
+this button, press Control-Option-Space.") and then its help tag, a
+description that isn't from aria-describedby or aria-description (a title),
+which VoiceOver doesn't speak with the element. It skips the hint when
+something else is said, or a key pressed, in the same batch of actions.
+VO+Shift+N reads the hint again and VO+Shift+H the help tag; they are
+VoiceOver's keys, which NVDA and the page don't get.
+
 NVDA speaks symbols by name, as its symbol level has it ("some" by default):
 "&" is "and", "#" "number", "@" "at", "%" "percent", "/" "slash", "+"
 "plus", and a full stop inside a word "dot", so NVDA's "name at example dot

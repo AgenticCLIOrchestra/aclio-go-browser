@@ -275,6 +275,9 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	if !open {
 		processLocked(a) // where focus is now, and NVDA's mode
 	}
+	// VoiceOver's key cuts its pause short (see hints.go), along with the
+	// hint of a focus change processing it just set off.
+	a.hint = nil
 	if !voiceOverOn(a) || a.cdp == nil || (open && a.page.URL() != a.vo.menu.url) {
 		if open {
 			a.vo.menu = nil // it closed with VoiceOver, or with its page
@@ -318,6 +321,9 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	voCountRepeat(voCursorOf(a), k)
 	if msg, ok, err := voReportKey(a, k); ok {
 		return true, msg, err
+	}
+	if msg, ok := voHintKey(a, k); ok {
+		return handled(msg)
 	}
 	plainVO := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.nvda
 	shiftVO := k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.nvda
@@ -1731,11 +1737,9 @@ func voCountRepeat(cur *voCursor, k key) {
 	cur.lastKey = id
 }
 
-// voiceOverOn reports whether VoiceOver hears anything: NVDA in focus mode
-
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Space, VO+A, VO+L, VO+P, VO+S, VO+W, VO+C, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Space, VO+A, VO+L, VO+P, VO+S, VO+W, VO+C, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with

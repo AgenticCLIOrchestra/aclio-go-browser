@@ -267,6 +267,18 @@ type AXState struct {
 	// aria-describedby, a title or another source: NVDA reads only that one
 	// as an annotation (reportAriaDescription). Not part of the JSON.
 	DescriptionFromAria bool `json:"-"`
+	// DescriptionFrom is where the element's description came from, in
+	// Chromium's order: "aria-describedby", "aria-description", "title" (a
+	// title the name didn't use) or "other" (another native source); "" when
+	// unknown. VoiceOver speaks the first two with the element, and gets the
+	// others as the item's help tag (Chromium's AXHelp), spoken as its hint
+	// (see VoiceOverHint); "" it speaks with the element too. Not part of
+	// the JSON.
+	DescriptionFrom string `json:"-"`
+	// Fieldset is set on a <fieldset>, whose description Chromium gives
+	// VoiceOver as the help tag whatever its source, as VoiceOver doesn't
+	// speak custom content on a fieldset. Not part of the JSON.
+	Fieldset bool `json:"-"`
 }
 
 // FieldCaret is an editable field's text at its caret: the text selected,
