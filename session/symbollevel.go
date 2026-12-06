@@ -280,7 +280,8 @@ next:
 	return out.String()
 }
 
-// speakSymbols puts NVDA's items through its symbol processing at level, as
+// speakSymbols puts NVDA's items through its builtin speech dictionary
+// (builtinDict) and its symbol processing at level, as
 // it speaks them: an item that changes is NVDA's alone from then on (with
 // VoiceOver's own item kept, as it was, before it), its white space
 // collapsed; one left blank isn't spoken. Its sounds and beeps aren't
@@ -303,9 +304,13 @@ func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announc
 				loc = nvdalocale.WithoutCLDR(loc)
 			}
 		}
-		processed, ok := nvdalocale.ProcessSymbols(loc, it.Text, int(level))
+		// NVDA's builtin speech dictionary first (builtinDict), as
+		// processText does before the symbols. A spelled item is one
+		// character or its name, which none of its rules changes.
+		text := builtinDict(it.Text)
+		processed, ok := nvdalocale.ProcessSymbols(loc, text, int(level))
 		if !ok {
-			processed = processSymbols(it.Text, level, cldr)
+			processed = processSymbols(text, level, cldr)
 		}
 		// Then Unicode normalization (unicodeNormalization; see
 		// normalize.go), as processText does after the symbols.

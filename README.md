@@ -402,7 +402,7 @@ from NVDA's source ("moves to the next heading", "Activates the current object i
 keys have none there, so only their name). It covers all of NVDA's keyboard commands in the desktop layout, global
 ones in every mode and browse mode's in browse mode (the elements list, NVDA+F7, in focus mode too), including those
 the simulation doesn't perform (the elements list, find, NVDA's settings dialogs, ...). In the laptop layout it
-describes the laptop keys (see below). Numpad keys get NVDA's names: with Num Lock off ("numpad 8"), as at the start, or on ("numLock numpad 8", then the "8" it types; see the toggle keys). Caps Lock and Scroll Lock are named without toggling; Num Lock bypasses input help, toggling. Nothing else happens and no key reaches the page until NVDA+1 again (or
+describes the laptop keys (see below). Numpad keys get NVDA's names: with Num Lock off ("numpad 8"), as at the start, or on ("num Lock numpad 8", its label "numLock numpad 8" through the builtin dictionary, then the "8" it types; see the toggle keys). Caps Lock and Scroll Lock are named without toggling; Num Lock bypasses input help, toggling. Nothing else happens and no key reaches the page until NVDA+1 again (or
 `nvdaChangeMode`) turns it off ("input help off"), back in the mode NVDA was in. `Review` puts the review cursor (see
 below) in document review, with VoiceOver off (NVDA says "Document review"); other keys do what they did in the mode
 NVDA was in (browse mode's quick navigation, say, or keys reaching the page). Setting another mode leaves it, the
@@ -593,7 +593,7 @@ VoiceOver in an editable field below).
     Lock is a modifier of its / * - + keys. No command is bound to them, in either layout, so they reach the page and
     type their character ("8", echoed as typed), in focus mode and in browse mode alike (they aren't character keys to
     NVDA, so neither quick navigation nor `TrapNonCommandGestures` takes them). Input help names them as NVDA does
-    ("numLock numpad 8", then "8"; "num lock+numpad plus"). Off, the numpad is NVDA's review and object navigation
+    ("num Lock numpad 8", then "8"; "num lock plus numpad plus"). Off, the numpad is NVDA's review and object navigation
     keys.
 - **Moving the caret:** the arrows and Home / End speak the character at the caret ("blank" past the end or on a line
   break). Control+ArrowLeft / ArrowRight speak the word, and a space after a word belongs to it. ArrowUp / ArrowDown,
@@ -895,13 +895,20 @@ Volume, starting on Rate. NVDA+Control+ArrowRight / ArrowLeft move to the next /
 ArrowDown change it by its step (5), NVDA+Control+Page Up / Page Down by 20, each saying "<setting> <value>" ("Rate
 55", "Rate boost on", "Voice Microsoft David - English (United States)"). The numbers start at 50, within 0 to 100,
 and the voices are OneCore's English (United States) ones. Nothing else changes: the transcript has no rate, pitch
-or voice. NVDA's speech dictionaries (default, voice and temporary) are empty unless a user adds entries, so they
-change no wording and aren't simulated.
+or voice. NVDA's user speech dictionaries (default, voice and temporary) are empty unless a user adds entries, so they
+change no wording and aren't simulated; its mandatory `builtin` dictionary, always on, is (see NVDA's symbol level).
 
 **NVDA's symbol level.** Everything NVDA says goes through its symbol processing, as NVDA's own
 (`characterProcessing`, over its English `symbols.dic`) does, at its symbol level: `NVDASettings.SymbolLevel`, `some` by default. NVDA+P cycles the
 level from there, in every mode, as its `script_cycleSpeechSymbolLevel` does: `most`, `all`, `none`, then `some` again ("Symbol
 level most").
+- **NVDA's builtin speech dictionary first:** as NVDA's `speech.processText` does, before the symbols it applies its
+  mandatory `builtin.dic`, always on whatever the user's dictionaries: a space between a lowercase and a capital letter
+  ("GitHub" is "Git Hub", "iPhone" "i Phone"), between an all-caps word and a capitalised one ("HTMLElement" is "HTML
+  Element") and between a letter and a digit ("Step2" is "Step 2"; in input help "insert+f2" is "insert plus f 2").
+  As its regular expressions have it (Python's `re`), the letters of the first two are ASCII `A-Z` / `a-z`, and the
+  third takes any Unicode letter, a number that isn't a decimal digit or `_` before a decimal digit. Spelling is
+  unchanged: each character is its own item, which none of the rules changes.
 - **At or below the level:** a symbol is spoken by its name. At `some`, "Q&A #1" is "Q and A number 1",
   "name@example.com" is "name at example dot com" and "50%" is "50 percent", and in input help "insert+t" is "insert
   plus t".

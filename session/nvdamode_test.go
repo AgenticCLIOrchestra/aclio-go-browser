@@ -124,10 +124,10 @@ func TestInputHelp(t *testing.T) {
 		{"Tab", []string{"tab"}},
 		{"z", []string{"z"}},
 		{"NVDA+Space", []string{"insert plus space", nvdaGlobalCommandDocs["NVDA+space"]}},
-		{"NVDA+F2", []string{"insert plus f2", nvdaGlobalCommandDocs["NVDA+f2"]}},
+		{"NVDA+F2", []string{"insert plus f 2", nvdaGlobalCommandDocs["NVDA+f2"]}},
 		{"NVDA+ArrowDown", []string{"insert plus down arrow", nvdaGlobalCommandDocs["NVDA+downArrow"]}},
 		// NVDA's commands the simulation doesn't perform are described too.
-		{"NVDA+F7", []string{"insert plus f7", "Lists various types of elements in this document"}},
+		{"NVDA+F7", []string{"insert plus f 7", "Lists various types of elements in this document"}},
 		{"NVDA+Control+f", []string{"insert plus ctrl plus f", "find a text string from the current cursor position"}},
 		{"<", []string{"less", "Moves to the start of the container element, such as a list or table"}},
 		{"NVDA+Tab", []string{"insert plus tab", "Reports the object with focus. If pressed twice, spells the information. Pressing three times spells it using character descriptions."}},
@@ -170,9 +170,9 @@ func TestInputHelp(t *testing.T) {
 	}{
 		{"h", []string{"h"}},
 		{"Enter", []string{"enter"}},
-		{"NVDA+F3", []string{"insert plus f3"}},
+		{"NVDA+F3", []string{"insert plus f 3"}},
 		// The elements list works in focus mode too, and global commands do.
-		{"NVDA+F7", []string{"insert plus f7", "Lists various types of elements in this document"}},
+		{"NVDA+F7", []string{"insert plus f 7", "Lists various types of elements in this document"}},
 		{"Numpad8", []string{"numpad 8", nvdaGlobalCommandDocs["numpad8"]}},
 	} {
 		b.announcer.said = nil
