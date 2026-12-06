@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.177.0] - 2026-12-06
+
+### Added
+- VoiceOver's sound effects (VoiceOver Utility › Audio, "Mute sound effects") go in its feed as NVDA's sounds do, VoiceOver's alone: `(sound: boundary)` when its cursor can't move past an edge (VO+ArrowRight / VO+ArrowLeft and VO+Shift+ArrowRight / VO+Shift+ArrowLeft at the first or last item, VO+ArrowUp / VO+ArrowDown at the top or bottom line, a table's edge), which the result alone described before; `(sound: interact)` / `(sound: stop interacting)` with VO+Shift+ArrowDown / VO+Shift+ArrowUp on a group or table, before what is said ("(sound: interact)", "Apples", "1 of 2"; "(sound: stop interacting)", "out of list"). Apple names none of them: low confidence on which play, so their names are plain
+- `TestCutOffVOSkipsSounds`; `TestRememberVoiceOverSpeech`, `TestVoiceOverKeys`, `TestE2EVoiceOverCursor`, `TestE2EVoiceOverCursorTable`, `TestE2EVoiceOverCursorWalksThroughTable`, `TestE2EVoiceOverCursorFocusableGrid`, `TestE2EVoiceOverArrowQuickNav` and `TestE2EVoiceOverPageLoad` cover it
+
+### Changed
+- VoiceOver's "nothing found" is recorded as `(sound: not found)` (was `(no more)`), so it is no longer VO+Z's last phrase nor copied by VO+Shift+C
+- VoiceOver's sounds are never marked cut off (`VoiceOverCutOff`), not being speech
+- The README's VoiceOver cursor, table, VO+J, VO+Fn+F6, "Nothing found" and web command text, a new "Sounds" bullet, the agent's prompt and `agent/SCREEN_READER.md` say so. NVDA and its feed are unchanged
+
 ## [0.176.0] - 2026-12-06
 
 ### Added
@@ -1966,6 +1977,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.177.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.175.0...v0.176.0
 [0.175.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.174.0...v0.175.0
 [0.174.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.173.0...v0.174.0

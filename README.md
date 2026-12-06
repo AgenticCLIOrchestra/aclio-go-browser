@@ -261,14 +261,15 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   off by default, so VoiceOver "automatically interact[s] with a table and read[s] its contents, cell by cell"):
   coming to a group they say it ("list", "2 items"), the next press goes on into its first item ("Apples", "1 of
   2"), and after its last item on past the group. VO+ArrowLeft comes into a group at its last item. At the first or
-  last item of the page the cursor stays, said in the result.
+  last item of the page the cursor stays, with VoiceOver's boundary sound, `(sound: boundary)` (see "Sounds" below).
 - **VO+Shift+ArrowRight / VO+Shift+ArrowLeft** move to the next / previous item at the cursor's level without
   interacting with a group ("Navigate without automatically interacting with a group on a webpage"): a list is
-  stepped over; inside a group they stay in it (at its last or first item, the cursor stays). **VO+Home / VO+End**
+  stepped over; inside a group they stay in it (at its last or first item, the cursor stays, with the boundary sound). **VO+Home / VO+End**
   go to the first / last item at that level, **VO+Shift+Home / VO+Shift+End** to the first / last item of the web
   page ([webpage tables](https://support.apple.com/guide/voiceover/webpage-tables-vo27958/mac)).
-- **VO+Shift+ArrowDown** interacts with the group under the cursor, onto its first item; **VO+Shift+ArrowUp** stops,
-  back on the group, saying "out of" and its role ("out of list"; Apple doesn't document the phrase).
+- **VO+Shift+ArrowDown** interacts with the group under the cursor, onto its first item, playing VoiceOver's interact
+  sound first, `(sound: interact)`; **VO+Shift+ArrowUp** stops, back on the group, playing `(sound: stop interacting)`
+  then saying "out of" and its role ("out of list"; Apple doesn't document the phrase).
 - **VO+Space** performs the item's default action, as Chromium's AXPress: a text field is focused, anything else
   clicked (a static text's element). It says nothing itself; what the page does is heard as any page change.
 - Apple's [interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac) on the item under the cursor
@@ -319,7 +320,8 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   (VoiceOver entering the page's groups on its own) is walked on through, row by row, and out after its last cell. VO+Home / VO+End go to the table's first / last cell, VO+Command+Y /
   VO+Command+Shift+Y to the same row of the next / previous column. Each cell is said as focus says it (below): its
   content, the header that changed since the cell VoiceOver spoke before, its coordinates ("70", "Bob", "row 3 of 3,
-  column 2 of 3"). At the table's edge the cursor stays, with VoiceOver's boundary sound (said in the result).
+  column 2 of 3"). At the table's edge the cursor stays, with VoiceOver's boundary sound, `(sound: boundary)`. Interacting with
+  a table and stopping play the interact sounds, as for a group.
 - **VO+R** says the cell's row header, pressed again right after reads the row from the cursor to its end;
   **VO+C** says its column header, again reads the column from the cursor down (outside a table VO+C is the
   character, as above); **VO+Shift+T** says "row 3 of 3, column 2 of 3", again the table's size, "3 rows,
@@ -329,14 +331,14 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   the line above / below, by the items' boxes on the screen: of the items (not groups) drawn wholly above / below the
   cursor's, those on the nearest line, and of them the one nearest the cursor's left edge across (the first in reading
   order on a tie); from a group, from its first item. The item is said as VO+ArrowRight says it (focus following onto
-  an item that can take focus); at the top / bottom line the cursor stays, with VoiceOver's boundary sound (said in the
-  result). Apple says only "move up / down": medium confidence on the line logic.
+  an item that can take focus); at the top / bottom line the cursor stays, with VoiceOver's boundary sound,
+  `(sound: boundary)`. Apple says only "move up / down": medium confidence on the line logic.
 - **VO+J** ("Jump to a linked item") moves the cursor to the first of the item's linked elements, as Chromium fills
   `AXLinkedUIElements` (`accessibilityLinkedUIElements` in `ax_platform_node_cocoa.mm`, in its order): its
   `aria-controls` targets, its `aria-flowto` targets, a same-page link's target (an id, an anchor's name, `#top` the
   top of the page), a radio button's group (a named radio input's, by its form; an ARIA radio's radios in its
   `radiogroup`, itself included). A target that isn't an item of its own (a panel) gives its first item. It is said,
-  or focused when it can take focus, as a rotor jump; with none VoiceOver plays its not-found sound, `(no more)`.
+  or focused when it can take focus, as a rotor jump; with none VoiceOver plays its not-found sound, `(sound: not found)`.
 - **VO+Shift+W** ("Read the visible contents of the window") reads the items with a box in the viewport, in reading
   order, as VO+A reads them; the cursor stays.
 - **Focus and the VoiceOver cursor:** VoiceOver's defaults "keyboard focus follows VoiceOver cursor" and "VoiceOver
@@ -357,7 +359,7 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     keyboard focus to the VoiceOver cursor") focuses the cursor's item if it can take focus, the focus change heard as
     any is (an item that can't: nothing happens, said in the result). Both work with tracking on or off.
   - **VO+Fn+F6** ("Read the selected item") reads the selected text: the focused text field's, or the page's (the
-    selection NVDA+Shift+ArrowUp reads outside browse mode); with nothing selected, the not-found sound, `(no more)`.
+    selection NVDA+Shift+ArrowUp reads outside browse mode); with nothing selected, the not-found sound, `(sound: not found)`.
   - Fn plus a number key stands in for the function key here too (`VO+Shift+Fn+3`, `VO+Fn+Command+4`, `VO+Fn+6`).
 - **Page load** (`session/pageload.go`): when the active tab's top document finishes loading (`goTo`, a link, a
   reload; not an iframe, not a fragment change), the tab's VoiceOver cursor starts over. Chromium posts load-complete
@@ -435,8 +437,14 @@ does nothing, and the action's result says VoiceOver is off.
   headings and the other fields read as one piece, in document order. VoiceOver says the item it lands on as
   `preset.Announce` words it ("Mid", "heading level 2"), recorded as VoiceOver's alone, and the cursor goes on from
   there.
-- **Nothing found:** VoiceOver plays a sound and says nothing. It is recorded as VoiceOver's `(no more)`, an
-  approximation of the sound.
+- **Nothing found:** VoiceOver plays a sound and says nothing. It is recorded as VoiceOver's `(sound: not found)`.
+- **Sounds:** VoiceOver's sound effects (VoiceOver Utility › Audio, "Mute sound effects: Turn off VoiceOver sound
+  effects. This option doesn't affect VoiceOver speech") go in its feed as NVDA's sounds do, `(sound: …)`, VoiceOver's
+  alone: `(sound: not found)` when nothing is found, `(sound: boundary)` when the cursor can't move past an edge
+  (the page's first or last item, the top or bottom line, a table's edge), `(sound: interact)` and `(sound: stop
+  interacting)` before what VO+Shift+ArrowDown / VO+Shift+ArrowUp say. Apple names none of them, so which play, and
+  their names, are low confidence. A sound is not speech: VO+Z doesn't repeat it, VO+Shift+C doesn't copy it, the
+  punctuation level leaves it alone, and it is never marked cut off nor cuts off speech.
 - **Find commands** (Apple's [VoiceOver commands for finding items](https://support.apple.com/guide/voiceover/cpvokys08/mac)):
   VO+Command and a letter jumps to the next item of a type, with Shift the previous one. X list, T table, J control, G
   graphic, H heading, M heading of the same level as the cursor's, L link, V visited link, P plain text, E misspelled
@@ -1515,7 +1523,7 @@ VoiceOver's wording is modelled on VoiceOver ("edit text", "pop-up button", "dim
 NVDA's goes through its symbol level: `Preset.VoiceOverPunctuation` (`session.SetVoiceOverPunctuation`), `some` by
 default (Apple doesn't state the default; medium confidence). The names are in one table (`voSymbols` in
 `session/voiceover_punctuation.go`); Apple prints only "plus sign" and "asterisk", so the rest are medium to low
-confidence. Its sounds and `(no more)` are left alone, and so is VoiceOver's own wording: hints, the VO+F7 date, page statistics, tracking and Quick Nav messages, "out of …", and the table size and coordinates, which keep their punctuation at All. NVDA's feed is unchanged: an item both readers say that the
+confidence. Its sounds (`(sound: not found)` too) are left alone, and so is VoiceOver's own wording: hints, the VO+F7 date, page statistics, tracking and Quick Nav messages, "out of …", and the table size and coordinates, which keep their punctuation at All. NVDA's feed is unchanged: an item both readers say that the
 level changes is split, VoiceOver's processed text its own and NVDA's as before. VO+Z repeats what was said, processed or own as it was and
 VO+Shift+C copies the raw text. Apple's Customize level isn't simulated.
 - **`some`** ("Hear keyboard symbols and many math symbols, such as + (plus sign)"): keyboard and math symbols are
@@ -1570,7 +1578,7 @@ does nothing. Everything below is spoken by VoiceOver alone.
   then a link in it, a form control, …) as an item, and each run of text. It filters, moves and jumps as the rotor's
   lists do ("Item Chooser" is said as it opens).
 - **Web commands** (Apple's [web commands](https://support.apple.com/en-in/guide/voiceover/vo27972/8)), all from
-  VoiceOver's cursor, moving it as the rotor's jumps do (focus too, onto an item that can take it), "(no more)" when
+  VoiceOver's cursor, moving it as the rotor's jumps do (focus too, onto an item that can take it), "(sound: not found)" when
   there is none that way:
   - **VO+Command+N / VO+Command+Shift+N** move to the next / previous auto web spot: the rotor's Web Spots items, its
     headings and landmarks (the same low-confidence stand-in).

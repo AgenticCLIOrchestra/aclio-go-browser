@@ -537,8 +537,8 @@ VO+Shift+G find it again forwards / backwards. VO+Command+N / VO+Command+F
 frame. VO+Command+Shift+} sets a web spot on the item in the VoiceOver cursor
 ("Web spot created"), VO+Command+Shift+{ removes it, and VO+Command+] /
 VO+Command+[ move to the next / previous web spot (kept per tab and page).
-VoiceOver says the item it lands on; "(no more)" means it found nothing (it
-plays a sound).
+VoiceOver says the item it lands on; "(sound: not found)" means it found
+nothing (it plays a sound).
 VO+Q turns single-key Quick Nav on and off: letters outside text fields then
 jump instead of reaching the page (b button, h heading, 1-6 heading of that
 level, l link, t table, and the find letters above; with Shift, back).

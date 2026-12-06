@@ -85,7 +85,7 @@ import (
 // cursor; they search NVDA's virtual buffer of the page (built afresh,
 // NVDA's own cursor untouched), and the item they land on is said as
 // preset.Announce words it. When nothing is found VoiceOver plays a sound
-// and says nothing: recorded as VoiceOver's "(no more)", an approximation.
+// and says nothing: recorded as VoiceOver's "(sound: not found)".
 //
 // VoiceOver's defaults "keyboard focus follows VoiceOver cursor" and
 // "VoiceOver cursor follows keyboard focus" (VoiceOver Utility ›
@@ -178,9 +178,23 @@ type voCursor struct {
 	untracked bool
 }
 
-// voNoMore is what is recorded when VoiceOver finds nothing: it plays a
-// sound and says nothing.
-const voNoMore = "(no more)"
+// VoiceOver's sound effects (VoiceOver Utility › Audio, "Mute sound
+// effects"), recorded in its feed as NVDA's sounds are, "(sound: …)": not
+// speech, so never its last phrase (VO+Z, VO+Shift+C), left alone by its
+// punctuation level and never marked cut off. Apple names none of them:
+// the names are plain ones (low confidence on which play).
+const (
+	// voSoundNotFound is played when VoiceOver finds nothing; it says
+	// nothing.
+	voSoundNotFound = "(sound: not found)"
+	// voSoundBoundary is played when the cursor can't move past an edge.
+	voSoundBoundary = "(sound: boundary)"
+	// voSoundInteract / voSoundStopInteracting are played on starting /
+	// stopping interaction (VO-Shift-Down / VO-Shift-Up), before what is
+	// said.
+	voSoundInteract        = "(sound: interact)"
+	voSoundStopInteracting = "(sound: stop interacting)"
+)
 
 // voRotorList is one of the rotor's lists: always shown, or only when the
 // page has such an element.
@@ -532,7 +546,7 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 		return handled("VoiceOver opened its Find field: type the text and press Enter to find it from the VoiceOver cursor (Escape closes it); VO+G / VO+Shift+G then find it again, forwards / backwards.")
 	case (plainVO || shiftVO) && base == "g":
 		if a.vo.find == "" {
-			sayVO(a, voNoMore)
+			sayVO(a, voSoundNotFound)
 			return handled("VoiceOver has searched for nothing yet (VO+F opens its Find field); the key reached neither NVDA nor the page.")
 		}
 		return voFindText(a, !k.shift)
@@ -952,7 +966,7 @@ func voNext(a *announcer, buf *vbuf, items []voItem, forward bool) (voItem, bool
 // rotor's list (what names its items) from the cursor, as a rotor jump does:
 // VO-Command-N / Shift-N the auto web spots (Web Spots), VO-Command-F /
 // Shift-F the frames (Frames). With none that way VoiceOver plays a sound
-// (voNoMore).
+// (voSoundNotFound).
 func voWebJump(a *announcer, list, what string, forward bool) (bool, *string, error) {
 	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
 	buf, err := voBuf(a)
@@ -968,7 +982,7 @@ func voWebJump(a *announcer, list, what string, forward bool) (bool, *string, er
 	dir := map[bool]string{true: "next", false: "previous"}[forward]
 	it, ok := voNext(a, buf, items, forward)
 	if !ok {
-		sayVO(a, voNoMore)
+		sayVO(a, voSoundNotFound)
 		return handled(fmt.Sprintf("VoiceOver found no %s %s from its cursor (it plays a sound and says nothing): its cursor stayed, and the key reached neither NVDA nor the page.", dir, what))
 	}
 	if err := voJump(a, buf, it); err != nil {
@@ -1064,7 +1078,7 @@ func voWebSpotKey(a *announcer, which string) (bool, *string, error) {
 	dir := map[bool]string{true: "next", false: "previous"}[forward]
 	it, ok := voNext(a, buf, items, forward)
 	if !ok {
-		sayVO(a, voNoMore)
+		sayVO(a, voSoundNotFound)
 		if len(items) == 0 {
 			return handled("This page has no web spots (VO+Command+Shift+} sets one on the item in VoiceOver's cursor): VoiceOver plays a sound and says nothing, its cursor stayed.")
 		}
@@ -1288,7 +1302,7 @@ func voArrowKey(a *announcer, k key, chord string) (bool, *string, error) {
 	l := lists[voRotorIndex(a, lists)]
 	it, ok := voNext(a, buf, l.items, k.base == "ArrowDown")
 	if !ok {
-		sayVO(a, voNoMore)
+		sayVO(a, voSoundNotFound)
 		return handled(fmt.Sprintf("VoiceOver found no %s item in that direction (its rotor is on %s): its cursor stayed.", map[bool]string{true: "next", false: "previous"}[k.base == "ArrowDown"], l.name))
 	}
 	if err := voJump(a, buf, it); err != nil {
@@ -1465,7 +1479,7 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		match = func(n int) bool { return text(n) && voFormatStart(buf, n, name) }
 	}
 	if match == nil {
-		sayVO(a, voNoMore)
+		sayVO(a, voSoundNotFound)
 		msg := fmt.Sprintf("VoiceOver found no %s: its cursor isn't on one to match.", voFindKeys[name].what)
 		return true, &msg, nil
 	}
@@ -1484,7 +1498,7 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 const voNotFound = "VoiceOver found nothing more (it plays a sound and says nothing)."
 
 // voJumpWith moves the VoiceOver cursor from cur to the next (previous) node
-// match takes and says it, or records voNoMore.
+// match takes and says it, or records voSoundNotFound.
 func voJumpWith(a *announcer, buf *vbuf, cur int, forward bool, match func(int) bool) (bool, *string, error) {
 	curOrder := -1
 	if cur >= 0 {
@@ -1512,7 +1526,7 @@ func voJumpWith(a *announcer, buf *vbuf, cur int, forward bool, match func(int) 
 		}
 	}
 	if found < 0 {
-		sayVO(a, voNoMore)
+		sayVO(a, voSoundNotFound)
 		msg := voNotFound
 		return true, &msg, nil
 	}
@@ -2207,6 +2221,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			if k.base == "ArrowLeft" {
 				edge = "first"
 			}
+			sayVO(a, voSoundBoundary)
 			return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item of the web page: it didn't move (VoiceOver plays its boundary sound). %s", edge, voHandled))
 		}
 		if err := moveTo(all[next]); err != nil {
@@ -2242,6 +2257,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			if k.base == "ArrowLeft" {
 				edge = "first"
 			}
+			sayVO(a, voSoundBoundary)
 			return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item here: it didn't move (VoiceOver plays its boundary sound). %s", edge, voHandled))
 		}
 		if err := moveTo(level[next]); err != nil {
@@ -2264,6 +2280,8 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if item < 0 || voTreeKind(t, item) != voGroup {
 			return msg("The item under the VoiceOver cursor isn't a group: there is nothing to interact with. " + voHandled)
 		}
+		// Before moveTo, which notes the item's hint after it.
+		sayVO(a, voSoundInteract)
 		if err := moveTo(voItems(t, item)[0]); err != nil {
 			return nil, err
 		}
@@ -2273,6 +2291,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			return msg("VoiceOver isn't interacting with a group: nothing happened. " + voHandled)
 		}
 		g := stack[len(stack)-1]
+		sayVO(a, voSoundStopInteracting)
 		voSetItem(cur, t, g)
 		if _, err := voFocus(a, t, g); err != nil {
 			return nil, err
@@ -2401,7 +2420,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		said, ok := voSentenceStep(t, cur, all, item, forward)
 		dir := map[bool]string{true: "next", false: "previous"}[forward]
 		if !ok {
-			sayVO(a, voNoMore)
+			sayVO(a, voSoundNotFound)
 			return msg(fmt.Sprintf("There is no %s sentence in the web page: VoiceOver plays a sound and says nothing, its cursor stayed. %s", dir, voHandled))
 		}
 		sayVO(a, said)
@@ -2420,6 +2439,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		next := voLineStep(a, t, all, item, down)
 		if next < 0 {
 			edge := map[bool]string{true: "bottom", false: "top"}[down]
+			sayVO(a, voSoundBoundary)
 			return msg(fmt.Sprintf("The VoiceOver cursor is on the %s line of the web page: it didn't move (VoiceOver plays its boundary sound). %s", edge, voHandled))
 		}
 		if err := moveTo(next); err != nil {
@@ -2430,7 +2450,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		// "Jump to a linked item": the first of Chromium's
 		// AXLinkedUIElements.
 		if el < 0 {
-			sayVO(a, voNoMore)
+			sayVO(a, voSoundNotFound)
 			return msg("The VoiceOver cursor isn't on an item: there is no linked item to jump to (VoiceOver plays a sound and says nothing). " + voHandled)
 		}
 		target, err := voLinkedItem(a, t, el, all)
@@ -2438,7 +2458,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			return nil, err
 		}
 		if target < 0 {
-			sayVO(a, voNoMore)
+			sayVO(a, voSoundNotFound)
 			return msg("The item under the VoiceOver cursor has no linked item (no aria-controls or aria-flowto target, in-page link target or radio group): VoiceOver plays a sound and says nothing, its cursor stayed. " + voHandled)
 		}
 		if err := moveTo(target); err != nil {
@@ -3744,7 +3764,7 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 			return nil, true, err
 		}
 		if strings.TrimSpace(s) == "" {
-			sayVO(a, voNoMore)
+			sayVO(a, voSoundNotFound)
 			return handled("Nothing is selected: VoiceOver plays a sound and says nothing" + unchanged)
 		}
 		sayVO(a, s)

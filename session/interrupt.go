@@ -2,6 +2,7 @@ package session
 
 import (
 	"slices"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -373,13 +374,13 @@ func cutOffNVDA(a *announcer, from, to int) {
 }
 
 // cutOffVO marks VoiceOver's items in a.said[from:to] as cut off, in a
-// batch.
+// batch. Its sounds ("(sound: …)") aren't speech, and stay unmarked.
 func cutOffVO(a *announcer, from, to int) {
 	if !a.batching {
 		return
 	}
 	for i := max(from, a.batchFrom); i < min(to, len(a.said)); i++ {
-		if a.said[i].VoiceOver {
+		if a.said[i].VoiceOver && !strings.HasPrefix(a.said[i].Text, "(sound: ") {
 			a.said[i].VoiceOverCutOff = true
 		}
 	}
