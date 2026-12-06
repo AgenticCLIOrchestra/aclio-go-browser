@@ -65,6 +65,12 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("switch"), Name: ptr("Wi-Fi"), AXState: AXState{Checked: ptr("true")}}, []string{"Wi-Fi", "on", "switch"}},
 		{&FocusedElement{Role: ptr("slider"), Name: ptr("Vol"), Value: ptr("30"), Aria: map[string]string{"aria-valuetext": "30 percent"}}, []string{"Vol", "30 percent", "slider"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), Value: ptr("a@b.c")}, []string{"Email", "a@b.c", "edit text"}},
+		// An empty field's placeholder (AXPlaceholderValue), in the value's
+		// place; a typed value silences it.
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Birthday"), AXState: AXState{Placeholder: ptr("MM/DD/YYYY")}}, []string{"Birthday", "MM/DD/YYYY", "edit text"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Birthday"), Value: ptr("1"), AXState: AXState{Placeholder: ptr("MM/DD/YYYY")}}, []string{"Birthday", "1", "edit text"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), AXState: AXState{Placeholder: ptr("name@example.com"), Required: true, InputType: "email"}}, []string{"Email", "name@example.com", "required", "email"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Find"), AXState: AXState{Placeholder: ptr("Find")}}, []string{"Find", "edit text"}},
 		{&FocusedElement{Role: ptr("generic"), Name: ptr("")}, []string{}},
 		{&FocusedElement{Role: ptr("radio"), Name: ptr("Desc"), AXState: AXState{Checked: ptr("false")}}, []string{"Desc", "radio button"}},
 		// Chromium's AXRoleDescription: its localized role descriptions by
@@ -151,6 +157,17 @@ func TestAnnounceSameElement(t *testing.T) {
 	empty := &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 4}
 	if got := Announce(typed, empty, ""); len(got) != 0 {
 		t.Errorf("typed = %q, want nothing", got)
+	}
+	// Nor is the placeholder disappearing as the first character goes in,
+	// or coming back when the field is cleared.
+	ph := AXState{Placeholder: ptr("MM/DD/YYYY")}
+	first := &FocusedElement{Role: ptr("textbox"), Name: ptr("Birthday"), NodeID: 6, Value: ptr("1"), AXState: ph}
+	blank := &FocusedElement{Role: ptr("textbox"), Name: ptr("Birthday"), NodeID: 6, AXState: ph}
+	if got := Announce(first, blank, ""); len(got) != 0 {
+		t.Errorf("typed over placeholder = %q, want nothing", got)
+	}
+	if got := Announce(blank, first, ""); len(got) != 0 {
+		t.Errorf("cleared to placeholder = %q, want nothing", got)
 	}
 	typed.ReadOnly, empty.ReadOnly = true, true
 	if got, want := Announce(typed, empty, ""), []string{"a@b"}; !reflect.DeepEqual(got, want) {
