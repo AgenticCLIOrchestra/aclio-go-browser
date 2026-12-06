@@ -13,7 +13,9 @@ import (
 // numbers, the row's only when the row changed and the column's only when
 // the column did; a column header's sort changing as the button in it is
 // pressed (a focus ancestor's state) and a description's text changing are
-// spoken; a button's text changing isn't. VoiceOver says none of these.
+// spoken; a button's text changing isn't. VoiceOver says its cells' headers
+// and coordinates its own way (TestE2EVoiceOverGridCells), and none of the
+// rest.
 func TestE2EFocusGridCells(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -35,8 +37,8 @@ func TestE2EFocusGridCells(t *testing.T) {
 		id       string
 		vo, nvda []string
 	}{
-		{"a30", []string{"People", "grid", "30"}, []string{"People", "table", "30", "Ann", "row 2", "Age", "column 2"}},
-		{"b41", []string{"41"}, []string{"41", "Bob", "row 3"}},
+		{"a30", []string{"People", "table", "3 rows, 2 columns", "30", "Age", "Ann", "row 2 of 3, column 2 of 2"}, []string{"People", "table", "30", "Ann", "row 2", "Age", "column 2"}},
+		{"b41", []string{"41", "Bob", "row 3 of 3, column 2 of 2"}, []string{"41", "Bob", "row 3"}},
 		{"bob", []string{"Bob", "row header"}, []string{"Bob", "row header", "Name", "column 1"}},
 		{"ann", []string{"Ann", "row header"}, []string{"Ann", "row header", "row 2"}},
 	} {
@@ -68,12 +70,12 @@ func TestE2EFocusGridCells(t *testing.T) {
 
 	// A grid's active descendant cell, as it moves along the row.
 	focus("scores")
-	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Scores", "grid", "1"}) ||
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Scores", "table", "1 row, 2 columns", "1", "row 1 of 1, column 1 of 2"}) ||
 		!reflect.DeepEqual(nvda, []string{"Scores", "table", "1", "row 1", "column 1"}) {
 		t.Errorf("active descendant: VoiceOver %q, NVDA %q", vo, nvda)
 	}
 	do(t, b, js(`document.getElementById('scores').setAttribute('aria-activedescendant', 's2')`))
-	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"2"}) || !reflect.DeepEqual(nvda, []string{"2", "column 2"}) {
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"2", "row 1 of 1, column 2 of 2"}) || !reflect.DeepEqual(nvda, []string{"2", "column 2"}) {
 		t.Errorf("active descendant moved: VoiceOver %q, NVDA %q", vo, nvda)
 	}
 

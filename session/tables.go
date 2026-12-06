@@ -153,17 +153,24 @@ func assignTableCells(b *vbuf) {
 		}
 		cells, rows, columns := tableGrid(b, t)
 		f := &b.nodes[t].field
-		f.Rows, f.Columns = rows, columns
-		if n := positiveAttr(b, t, "aria-rowcount"); n > 0 {
-			f.Rows = n
-		}
-		if n := positiveAttr(b, t, "aria-colcount"); n > 0 {
-			f.Columns = n
-		}
+		f.Rows, f.Columns = tableCounts(b, t, rows, columns)
 		for node, cell := range tableCellPlaces(b, t, cells, rows, columns, b.textOf) {
 			b.nodes[node].field.Cell = cell
 		}
 	}
+}
+
+// tableCounts is table node t's row and column counts, as Chromium gives
+// them to screen readers: its aria-rowcount / aria-colcount when positive,
+// else its grid's, rows and columns.
+func tableCounts(b *vbuf, t, rows, columns int) (int, int) {
+	if n := positiveAttr(b, t, "aria-rowcount"); n > 0 {
+		rows = n
+	}
+	if n := positiveAttr(b, t, "aria-colcount"); n > 0 {
+		columns = n
+	}
+	return rows, columns
 }
 
 // tableCellPlaces is where each of table t's cells (its grid: cells, rows
@@ -238,6 +245,44 @@ func tableCellPlaces(b *vbuf, t int, cells []tableCellOf, rows, columns int, hea
 // them by in focus mode). nil when it can't be read, or the cell isn't in
 // the grid.
 func focusedCell(s playwright.CDPSession, table, cell int) *preset.BrowseTableCell {
+	grid := tableInfoOf(s, table)
+	if grid == nil {
+		return nil
+	}
+	if c := grid.places[cell]; c != nil {
+		cp := *c
+		return &cp
+	}
+	return nil
+}
+
+// tableSize is table's (a backendDOMNodeId's) row and column counts, as
+// Chromium gives them to VoiceOver (tableCounts), from the same grid as
+// focusedCell's; 0, 0 when it can't be read.
+func tableSize(s playwright.CDPSession, table int) (rows, columns int) {
+	if grid := tableInfoOf(s, table); grid != nil {
+		return grid.rows, grid.columns
+	}
+	return 0, 0
+}
+
+// tableSizes gives each table in ctx (with backendDOMNodeIds ids) its row
+// and column counts (tableSize), which VoiceOver says as focus enters it.
+func tableSizes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
+	if len(ids) != len(ctx) {
+		return
+	}
+	for i := range ctx {
+		if slices.Contains(tableRoles, ctx[i].Role) {
+			ctx[i].TableRows, ctx[i].TableColumns = tableSize(s, ids[i])
+		}
+	}
+}
+
+// tableInfoOf is table's (a backendDOMNodeId's) grid, read again when the
+// table changed inside since it was last read (tableChanged); nil when it
+// can't be read.
+func tableInfoOf(s playwright.CDPSession, table int) *tableInfo {
 	key := gridKey{s, table}
 	grid, changed := cachedPlaces(gridCache, key), tableChanged(s, table)
 	if grid == nil || changed {
@@ -247,11 +292,14 @@ func focusedCell(s playwright.CDPSession, table, cell int) *preset.BrowseTableCe
 		}
 		cachePlaces(gridCache, key, grid)
 	}
-	if c := grid[cell]; c != nil {
-		cp := *c
-		return &cp
-	}
-	return nil
+	return grid
+}
+
+// tableInfo is a table's cell places by cell backendDOMNodeId, and its row
+// and column counts (tableCounts).
+type tableInfo struct {
+	places        map[int]*preset.BrowseTableCell
+	rows, columns int
 }
 
 // gridKey names a table (its backendDOMNodeId) in a CDP session.
@@ -260,26 +308,27 @@ type gridKey struct {
 	table int
 }
 
-// gridCache keeps each table's cell places (by cell backendDOMNodeId) until
-// the page changes something inside the table (tableChanged), so arrowing
-// through a large grid doesn't read the table again for every cell.
-var gridCache = &placesCache{m: map[gridKey]map[int]*preset.BrowseTableCell{}}
+// gridCache keeps each table's grid (its cell places by cell
+// backendDOMNodeId, and its size) until the page changes something inside
+// the table (tableChanged), so arrowing through a large grid doesn't read
+// the table again for every cell.
+var gridCache = &placesCache{m: map[gridKey]*tableInfo{}}
 
 type placesCache struct {
 	mu sync.Mutex
-	m  map[gridKey]map[int]*preset.BrowseTableCell
+	m  map[gridKey]*tableInfo
 }
 
-// cachedPlaces is table k's cell places in c; nil when it holds none.
-func cachedPlaces(c *placesCache, k gridKey) map[int]*preset.BrowseTableCell {
+// cachedPlaces is table k's grid in c; nil when it holds none.
+func cachedPlaces(c *placesCache, k gridKey) *tableInfo {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.m[k]
 }
 
-// cachePlaces keeps v as table k's cell places in c, emptying c first when
-// it holds 32 tables.
-func cachePlaces(c *placesCache, k gridKey, v map[int]*preset.BrowseTableCell) {
+// cachePlaces keeps v as table k's grid in c, emptying c first when it
+// holds 32 tables.
+func cachePlaces(c *placesCache, k gridKey, v *tableInfo) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if len(c.m) >= 32 {
@@ -361,8 +410,8 @@ func tableChanged(s playwright.CDPSession, table int) bool {
 }
 
 // tableGridPlaces reads table (a backendDOMNodeId) and gives its cells'
-// places by cell backendDOMNodeId; nil when it can't be read.
-func tableGridPlaces(s playwright.CDPSession, table int) map[int]*preset.BrowseTableCell {
+// places by cell backendDOMNodeId, and its size; nil when it can't be read.
+func tableGridPlaces(s playwright.CDPSession, table int) *tableInfo {
 	var tree struct {
 		Nodes []cdpAXNode `json:"nodes"`
 	}
@@ -424,9 +473,13 @@ func tableGridPlaces(s playwright.CDPSession, table int) map[int]*preset.BrowseT
 		return ""
 	}
 	cells, rows, columns := tableGrid(b, t)
-	out := map[int]*preset.BrowseTableCell{}
+	out := &tableInfo{places: map[int]*preset.BrowseTableCell{}}
+	out.rows, out.columns = tableCounts(b, t, rows, columns)
 	for node, place := range tableCellPlaces(b, t, cells, rows, columns, name) {
-		out[b.nodes[node].ax.BackendNodeID] = place
+		// The table's counts, which VoiceOver gives the cell's coordinates
+		// against (browse mode's cells, NVDA's alone, leave them out).
+		place.TableRows, place.TableColumns = out.rows, out.columns
+		out.places[b.nodes[node].ax.BackendNodeID] = place
 	}
 	return out
 }

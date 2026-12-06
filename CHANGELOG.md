@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.143.0] - 2026-12-05
+
+### Added
+- VoiceOver's tables, as Chromium gives them to VoiceOver on macOS (AXTable, AXCell, each cell's row and column index ranges and header cells, the table's counts), with "Speak column and row numbers" on as VoiceOver's default: focus entering a table, grid or tree grid (or landing on one) says its name, role and size, "3 rows, 2 columns"; a focused cell or grid cell (or active descendant) says its content, its column's header text when the column changed, its row's when the row changed, and "row 2 of 3, column 2 of 2". The wording is medium confidence and kept in `preset/table_voiceover.go`
+- `ContextItem.TableRows` / `TableColumns`, `FocusedElement.TableRows` / `TableColumns` and `BrowseTableCell.TableRows` / `TableColumns` (the table's `aria-rowcount` / `aria-colcount` when positive, else its grid's; not in the JSON; a browse mode cell leaves them 0)
+- `TestAnnounceVoiceOverTableCell`, `TestAnnounceVoiceOverActiveDescendantCell`, `TestE2EVoiceOverGridCells`
+
+### Changed
+- VoiceOver says "table" for a grid, not "grid", as Chromium's Mac mapping gives a grid AXTable
+- `TestE2EFocusGridCells` and `TestAnnounceNVDAGridCell` expect VoiceOver's new table speech; their NVDA expectations are unchanged
+
 ## [0.142.0] - 2026-12-06
 
 ### Added
@@ -1565,6 +1576,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.143.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.142.0...v0.143.0
 [0.142.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.141.0...v0.142.0
 [0.141.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.140.0...v0.141.0
 [0.140.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.139.0...v0.140.0

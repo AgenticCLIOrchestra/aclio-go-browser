@@ -37,6 +37,12 @@ type BrowseTableCell struct {
 	// table-rowheadertext / table-columnheadertext; in focus mode, the
 	// header cells' accessible names, IAccessibleTableCell's).
 	RowHeaders, ColumnHeaders string
+	// TableRows and TableColumns are its table's row and column counts
+	// (aria-rowcount / aria-colcount when positive, else the grid's), which
+	// VoiceOver gives a cell's coordinates against ("row 2 of 5"): set for
+	// focus speech (FocusedElement.TableCell), 0 in browse mode. NVDA's
+	// speech doesn't use them.
+	TableRows, TableColumns int
 }
 
 // NVDATableCellState is the cell NVDA spoke last (_speechState's

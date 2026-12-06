@@ -70,8 +70,8 @@ func TestAnnounceNVDAGridCell(t *testing.T) {
 	if got, want := AnnounceNVDA(nil, nil, head, nil), []string{"Age", "column header", "row 1", "column 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("column header: %q, want %q", got, want)
 	}
-	// VoiceOver says nothing of it.
-	if got, want := Announce(age, ann, ""), []string{"30"}; !reflect.DeepEqual(got, want) {
+	// VoiceOver words it its own way (see TestAnnounceVoiceOverTableCell).
+	if got, want := Announce(age, ann, ""), []string{"30", "Age", "row 2, column 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("VoiceOver: %q, want %q", got, want)
 	}
 }
