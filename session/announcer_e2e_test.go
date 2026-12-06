@@ -609,15 +609,15 @@ func TestE2ELiveRegionTabsAndFrames(t *testing.T) {
 		t.Errorf("alert in an iframe: VoiceOver %q, NVDA %q", vo, nvda)
 	}
 	// VO+Command+F / Shift+F move VoiceOver's cursor to the next / previous
-	// frame; "(no more)" past the last.
+	// frame; voSoundNotFound past the last.
 	TakeAnnouncements(b)
 	for _, c := range []struct {
 		key  string
 		want []string
 	}{
-		{"VO+Command+Shift+F", []string{"(no more)"}},
+		{"VO+Command+Shift+F", []string{voSoundNotFound}},
 		{"VO+Command+F", []string{"in a frame Frame error Retry frame"}}, // an unnamed frame named by its text, as the rotor words it
-		{"VO+Command+F", []string{"(no more)"}},
+		{"VO+Command+F", []string{voSoundNotFound}},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {

@@ -423,6 +423,8 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Command+Shift+Y", "vo+shift+cmd+y", "Control+Alt+Shift+Meta+y"},
 		{"VO+ArrowUp", "vo+arrowup", "Control+Alt+ArrowUp"},
 		{"VO+ArrowDown", "vo+arrowdown", "Control+Alt+ArrowDown"},
+		{"VO+Shift+ArrowDown", "vo+shift+arrowdown", "Control+Alt+Shift+ArrowDown"},
+		{"VO+Shift+ArrowUp", "vo+shift+arrowup", "Control+Alt+Shift+ArrowUp"},
 		{"VO+J", "vo+j", "Control+Alt+j"},
 		{"VO+Shift+M", "vo+shift+m", "Control+Alt+Shift+m"},
 		{"VO+Shift+W", "vo+shift+w", "Control+Alt+Shift+w"},
@@ -659,6 +661,11 @@ func TestRememberVoiceOverSpeech(t *testing.T) {
 	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "Agree", VoiceOver: true, NVDA: true}, {Text: "checkbox", VoiceOver: true}})
 	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "Only NVDA", NVDA: true}})
 	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "(sound: x)", VoiceOver: true}})
+	// VoiceOver's own sounds are not speech: never the last phrase VO+Z
+	// repeats nor what VO+Shift+C copies.
+	for _, s := range []string{voSoundNotFound, voSoundBoundary, voSoundInteract, voSoundStopInteracting} {
+		rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: s, VoiceOver: true}})
+	}
 	if got := vo.lastSpeech; len(got) != 2 || got[0] != "Agree" || got[1] != "checkbox" {
 		t.Errorf("last speech %q", got)
 	}
@@ -678,5 +685,19 @@ func TestVoPageSummary(t *testing.T) {
 		if got := voPageSummary(lists); got != c.want {
 			t.Errorf("%d headings, %d links: %q, want %q", c.headings, c.links, got, c.want)
 		}
+	}
+}
+
+// VoiceOver cutting itself off marks its speech, not its sounds, in the
+// batch; NVDA's items are left alone.
+func TestCutOffVOSkipsSounds(t *testing.T) {
+	a := &announcer{batching: true, said: []preset.Announcement{
+		{Text: "Apples", VoiceOver: true},
+		{Text: voSoundBoundary, VoiceOver: true},
+		{Text: "Apples", NVDA: true},
+	}}
+	cutOffVO(a, 0, len(a.said))
+	if !a.said[0].VoiceOverCutOff || a.said[1].VoiceOverCutOff || a.said[2].VoiceOverCutOff {
+		t.Errorf("cut off %+v", a.said)
 	}
 }

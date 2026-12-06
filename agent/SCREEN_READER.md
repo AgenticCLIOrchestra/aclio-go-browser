@@ -45,6 +45,11 @@ and up the column; once interacting with VO+Shift+ArrowDown, VO+ArrowRight /
 VO+ArrowLeft keep to the row, else they walk on through the rows and out), and
 VO+R, VO+C and VO+Shift+T say a cell's row header, column header and "row R
 of N, column C of M".
+VoiceOver's sounds are in its feed as "(sound: …)", not speech: "(sound: not
+found)" when it finds nothing, "(sound: boundary)" when its cursor can't move
+past an edge (the page's first or last item, top or bottom line, a table's
+edge), "(sound: interact)" / "(sound: stop interacting)" before what
+VO+Shift+ArrowDown / VO+Shift+ArrowUp say.
 
 When a new page loads (after goTo, a link, a reload) without the page putting
 focus on an element, VoiceOver moves its VoiceOver cursor to the page and says

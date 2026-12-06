@@ -105,7 +105,7 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 	}
 	// VO+Command+N / Shift+N move by the auto web spots (the rotor's Web
 	// Spots, headings and landmarks) from the cursor, whatever list the
-	// rotor is on; "(no more)" past the last. VO+Shift+I reads the page's
+	// rotor is on; voSoundNotFound past the last. VO+Shift+I reads the page's
 	// statistics.
 	for _, c := range []struct {
 		key  string
@@ -115,9 +115,9 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 		{"VO+Command+Shift+N", []string{"Products heading level 2"}},
 		{"VO+Command+N", []string{"Prices heading level 2"}},
 		{"VO+Command+N", []string{"Details heading level 3"}},
-		{"VO+Command+N", []string{"(no more)"}},
+		{"VO+Command+N", []string{voSoundNotFound}},
 		{"VO+Shift+I", []string{"4 headings, 3 links, 1 form control, 0 tables, 2 landmarks"}},
-		{"VO+Command+F", []string{"(no more)"}}, // no frames
+		{"VO+Command+F", []string{voSoundNotFound}}, // no frames
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		if !reflect.DeepEqual(vo, c.want) || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "reach") {
@@ -383,7 +383,7 @@ func withoutVOHint(vo []string) []string {
 
 // VO+Command+letter finds the next item of a kind (with Shift, the
 // previous one) from the VoiceOver cursor, said as VoiceOver words an item;
-// nothing found is "(no more)". VO-F finds typed text, VO-G again. VO keys
+// nothing found is voSoundNotFound. VO-F finds typed text, VO-G again. VO keys
 // reach neither NVDA nor the page, and in browse mode VoiceOver is off.
 func TestE2EVoiceOverFindCommands(t *testing.T) {
 	e2e(t)
@@ -394,31 +394,31 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 		{"VO+Command+H", []string{"Top", "heading level 1"}},
 		{"VO+Command+H", []string{"Mid", "heading level 2"}},
 		{"VO+Command+Shift+H", []string{"Top", "heading level 1"}},
-		{"VO+Command+Shift+H", []string{"(no more)"}},
+		{"VO+Command+Shift+H", []string{voSoundNotFound}},
 		{"VO+Command+B", []string{"strong"}},
 		{"VO+Command+P", []string{"words"}},
 		{"VO+Command+J", []string{"Save", "button", buttonHint}},
-		{"VO+Command+M", []string{"(no more)"}}, // not on a heading
+		{"VO+Command+M", []string{voSoundNotFound}}, // not on a heading
 		{"VO+Command+H", []string{"Mid", "heading level 2"}},
 		{"VO+Command+M", []string{"End", "heading level 2"}},
 		{"VO+Command+Shift+X", []string{"list", listHint}},
 		{"VO+Command+L", []string{"Go there", "link", linkHint}},
-		{"VO+Command+S", []string{"(no more)"}}, // the only link
+		{"VO+Command+S", []string{voSoundNotFound}}, // the only link
 		{"VO+Command+D", []string{"Cancel", "button", buttonHint}},
 		{"VO+Command+Shift+S", []string{"Save", "button", buttonHint}},
 		// Web spots: VO+Command+Shift+} sets one on the cursor's item,
 		// VO+Command+Shift+{ removes it, VO+Command+] / [ move between them.
-		{"VO+Command+[", []string{"(no more)"}}, // none yet
+		{"VO+Command+[", []string{voSoundNotFound}}, // none yet
 		{"VO+Command+Shift+}", []string{"Web spot created"}},
 		{"VO+Command+H", []string{"Mid", "heading level 2"}},
 		{"VO+Command+Shift+}", []string{"Web spot created"}},
 		{"VO+Command+[", []string{"Save button"}}, // focused already: VoiceOver says it
 		{"VO+Command+]", []string{"Mid heading level 2"}},
-		{"VO+Command+]", []string{"(no more)"}},
+		{"VO+Command+]", []string{voSoundNotFound}},
 		{"VO+Command+Shift+{", []string{"Web spot removed"}},
 		{"VO+Command+Shift+{", nil}, // none here now
 		{"VO+Command+[", []string{"Save button"}},
-		{"VO+Command+]", []string{"(no more)"}},
+		{"VO+Command+]", []string{voSoundNotFound}},
 	})
 	if _, vo, _ := browseStep(t, b, press("VO+F")); !reflect.DeepEqual(vo, []string{"Find"}) {
 		t.Errorf("VO+F: VoiceOver %q", vo)
@@ -427,8 +427,8 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 		t.Errorf("finding two: VoiceOver %q", vo)
 	}
 	voSteps(t, b, []voKeyStep{
-		{"VO+G", []string{"(no more)"}},
-		{"VO+Shift+G", []string{"(no more)"}}, // the one found is the cursor's
+		{"VO+G", []string{voSoundNotFound}},
+		{"VO+Shift+G", []string{voSoundNotFound}}, // the one found is the cursor's
 	})
 	if got := takePageKeys(t, b); len(got) != 0 {
 		t.Errorf("the page got %q, want nothing", got)
@@ -459,7 +459,7 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 		{"VO+Q", []string{"Single-Key Quick Nav on"}},
 		{"b", []string{"Save", "button", buttonHint}},
 		{"b", []string{"Cancel", "button", buttonHint}},
-		{"b", []string{"(no more)"}},
+		{"b", []string{voSoundNotFound}},
 		{"Shift+B", []string{"Save", "button", buttonHint}},
 		{"!", []string{"Top", "heading level 1"}},
 		{"2", []string{"Mid", "heading level 2"}},
@@ -516,11 +516,11 @@ func TestE2EVoiceOverArrowQuickNav(t *testing.T) {
 		{"ArrowRight", []string{"list", "2 items", listHint}},
 		{"ArrowRight", []string{"One", "1 of 2"}}, // into the list: VoiceOver interacts with it automatically
 		{"ArrowRight", []string{"Two", "2 of 2"}},
-		{"ArrowLeft+ArrowDown", []string{"out of list"}}, // VO-Shift-Up
+		{"ArrowLeft+ArrowDown", []string{voSoundStopInteracting, "out of list"}}, // VO-Shift-Up
 		{"Shift+ArrowLeft", []string{"Mid", "heading level 2"}},
 		{"Shift+ArrowRight", []string{"list", "2 items", listHint}}, // VO-Shift-Right: onto the list, not into it
-		{"ArrowRight+ArrowDown", []string{"One", "1 of 2"}},         // VO-Shift-Down: interacting with the list
-		{"ArrowLeft+ArrowDown", []string{"out of list"}},
+		{"ArrowRight+ArrowDown", []string{voSoundInteract, "One", "1 of 2"}},         // VO-Shift-Down: interacting with the list
+		{"ArrowLeft+ArrowDown", []string{voSoundStopInteracting, "out of list"}},
 		{"ArrowRight+ArrowUp", []string{"Links"}},
 		{"ArrowLeft+ArrowUp", []string{"Headings"}},
 		{"ArrowLeft+ArrowUp", []string{"Web Spots"}}, // round to the last of the rotor's lists
@@ -629,10 +629,10 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 		{"VO+ArrowLeft", []string{"list", "2 items", listHint}},
 		{"VO+ArrowLeft", []string{"Logo", "image"}},
 		{"VO+Shift+ArrowRight", []string{"list", "2 items", listHint}}, // onto the list, not into it
-		{"VO+Shift+ArrowDown", []string{"Apples", "1 of 2"}},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Apples", "1 of 2"}},
 		{"VO+Shift+ArrowRight", []string{"Pears", "2 of 2"}},
-		{"VO+Shift+ArrowRight", nil}, // the last item in the list: VO-Shift-Right doesn't leave it
-		{"VO+Shift+ArrowUp", []string{"out of list"}},
+		{"VO+Shift+ArrowRight", []string{voSoundBoundary}}, // the last item in the list: VO-Shift-Right doesn't leave it
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of list"}},
 		{"VO+Shift+ArrowLeft", []string{"Logo", "image"}},
 		{"VO+ArrowRight", []string{"list", "2 items", listHint}},
 	} {
@@ -703,7 +703,7 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 		{"VO+ArrowDown", []string{"Logo", "image"}, ""},
 		{"VO+ArrowDown", []string{"Apples", "1 of 2"}, ""},
 		{"VO+Shift+Home", []string{"Welcome", "heading level 1"}, ""},
-		{"VO+ArrowUp", nil, "top line"},
+		{"VO+ArrowUp", []string{voSoundBoundary}, "top line"},
 		{"VO+ArrowDown", []string{"Fresh fruit daily. Order today."}, ""},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
@@ -717,7 +717,7 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowDown")); !reflect.DeepEqual(nvda, []string{"Top", "link"}) || !reflect.DeepEqual(vo, []string{"Top", "link", linkHint}) {
 		t.Errorf("VO+ArrowDown from Pears: NVDA %q, VoiceOver %q, want the link focused", nvda, vo)
 	}
-	if nvda, vo, results := browseStep(t, b, press("VO+ArrowDown")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "bottom line") {
+	if nvda, vo, results := browseStep(t, b, press("VO+ArrowDown")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{voSoundBoundary}) || len(results) != 1 || !strings.Contains(results[0], "bottom line") {
 		t.Errorf("VO+ArrowDown at the bottom: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
 }
@@ -836,7 +836,7 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 		result string
 	}{
 		{"VO+J", []string{"Panel text"}, "linked item"},
-		{"VO+J", []string{voNoMore}, "no linked item"},
+		{"VO+J", []string{voSoundNotFound}, "no linked item"},
 	} {
 		if nvda, vo, results := first(c.key); len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) || !strings.Contains(results[0], c.result) {
 			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
@@ -911,7 +911,7 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 	}
 	// VO+B reads from the top to the cursor, which stays; VO+Command+PageDown
 	// / PageUp read the next / previous sentence, on past the paragraph into
-	// the next item outside it, "(no more)" at the top.
+	// the next item outside it, voSoundNotFound at the top.
 	browseStep(t, b, press("VO+Shift+Home"), press("VO+ArrowRight"))
 	for _, c := range []struct {
 		key  string
@@ -924,7 +924,7 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 		{"VO+Command+PageUp", []string{"Order today."}},
 		{"VO+Command+PageUp", []string{"Fresh fruit daily."}},
 		{"VO+Command+PageUp", []string{"Welcome"}},
-		{"VO+Command+PageUp", []string{"(no more)"}},
+		{"VO+Command+PageUp", []string{voSoundNotFound}},
 		{"VO+S", []string{"Welcome"}}, // the cursor moved with the sentences
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
@@ -1091,7 +1091,7 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	}
 
 	// VO+Fn+F6 reads the selected text, the not-found sound with none.
-	voOnly("VO+Fn+F6", []string{voNoMore})
+	voOnly("VO+Fn+F6", []string{voSoundNotFound})
 	do(t, b, js(`document.getElementById('t').setSelectionRange(0, 2)`))
 	browseStep(t, b)
 	voOnly("VO+Fn+F6", []string{"ab"})

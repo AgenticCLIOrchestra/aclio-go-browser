@@ -197,7 +197,7 @@ func TestE2EVoiceOverPageLoad(t *testing.T) {
 	load("loading Shop with automatic speaking on", []string{"Shop", "HTML content",
 		"Welcome", "heading level 1", "Fresh fruit daily. Order today.", "Logo", "image", "list", "2 items",
 		"Apples", "1 of 2", "Pears", "2 of 2", "Top", "link", "Go", "button"})
-	if _, vo, results := browseStep(t, b, press("VO+ArrowRight")); len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "last item") {
+	if _, vo, results := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{voSoundBoundary}) || len(results) != 1 || !strings.Contains(results[0], "last item") {
 		t.Errorf("VO+ArrowRight after reading the page: VoiceOver %q, result %q, want the cursor on the last item", vo, results)
 	}
 }

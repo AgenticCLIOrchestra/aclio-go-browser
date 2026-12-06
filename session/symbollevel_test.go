@@ -149,7 +149,7 @@ func TestVoiceOverSymbols(t *testing.T) {
 
 // speakVoiceOverSymbols changes VoiceOver's items alone: one both readers
 // share is split, VoiceOver's processed text first, NVDA's item as it was;
-// sounds and "(no more)" stay as they are, and one left blank is dropped.
+// sounds and voSoundNotFound stay as they are, and one left blank is dropped.
 func TestSpeakVoiceOverSymbols(t *testing.T) {
 	got := speakVoiceOverSymbols("", []preset.Announcement{
 		{Text: "a+b", VoiceOver: true, NVDA: true, Lang: "de", NVDACutOff: true, VoiceOverCutOff: true},
@@ -157,7 +157,7 @@ func TestSpeakVoiceOverSymbols(t *testing.T) {
 		{Text: "x@y", VoiceOver: true, VoiceOverCutOff: true},
 		{Text: "a#", NVDA: true},
 		{Text: "(sound: boundary)", VoiceOver: true},
-		{Text: voNoMore, VoiceOver: true},
+		{Text: voSoundNotFound, VoiceOver: true},
 	}, preset.VoiceOverPunctuationSome)
 	want := []preset.Announcement{
 		{Text: "a plus b", VoiceOver: true, VoiceOverCutOff: true},
@@ -166,7 +166,7 @@ func TestSpeakVoiceOverSymbols(t *testing.T) {
 		{Text: "x at y", VoiceOver: true, VoiceOverCutOff: true},
 		{Text: "a#", NVDA: true},
 		{Text: "(sound: boundary)", VoiceOver: true},
-		{Text: voNoMore, VoiceOver: true},
+		{Text: voSoundNotFound, VoiceOver: true},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n%+v\nwant\n%+v", got, want)

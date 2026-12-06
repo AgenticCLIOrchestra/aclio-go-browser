@@ -273,6 +273,7 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 		if g == nil {
 			return nil, false, nil
 		}
+		sayVO(a, voSoundInteract) // before moveTo, which notes the cell's hint
 		if err := moveTo(g.cells[g.corner(false)].node); err != nil {
 			return nil, true, err
 		}
@@ -305,6 +306,7 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 	place := g.cells[i].place
 	move := func(j int, edge string) (*string, bool, error) {
 		if j < 0 {
+			sayVO(a, voSoundBoundary)
 			return handled("The VoiceOver cursor is at " + edge + ": it didn't move (VoiceOver plays its boundary sound). " + voHandled)
 		}
 		if err := moveTo(g.cells[j].node); err != nil {
@@ -323,6 +325,7 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 	}
 	switch {
 	case shiftOnly && k.base == "ArrowUp" && slices.Contains(stack, table):
+		sayVO(a, voSoundStopInteracting)
 		voSetItem(cur, t, table)
 		cur.cell, cur.table = nil, ""
 		if _, err := voFocus(a, t, table); err != nil {
