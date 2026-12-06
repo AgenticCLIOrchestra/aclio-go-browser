@@ -66,24 +66,24 @@ func TestVoTreeItems(t *testing.T) {
 		}
 		return out
 	}
-	if got := ids(tr.items(tr.root)); !reflect.DeepEqual(got, []string{"2", "4t", "5", "9"}) {
+	if got := ids(voItems(tr, tr.root)); !reflect.DeepEqual(got, []string{"2", "4t", "5", "9"}) {
 		t.Errorf("top items %q", got)
 	}
 	list := tr.byID["5"]
-	if tr.kind(list) != voGroup || tr.kind(tr.byID["9"]) != voLeaf {
+	if voTreeKind(tr, list) != voGroup || voTreeKind(tr, tr.byID["9"]) != voLeaf {
 		t.Error("a list with items is a group, an empty one a leaf")
 	}
 	// A list item with a link in it: the link is the list's item.
-	if got := ids(tr.items(list)); !reflect.DeepEqual(got, []string{"6", "8"}) {
+	if got := ids(voItems(tr, list)); !reflect.DeepEqual(got, []string{"6", "8"}) {
 		t.Errorf("list items %q", got)
 	}
-	if got := tr.text(tr.byID["6"]); got != "Apples" {
+	if got := voTreeText(tr, tr.byID["6"]); got != "Apples" {
 		t.Errorf("list item text %q (no marker)", got)
 	}
-	if got := ids(tr.flat(tr.root, nil)); !reflect.DeepEqual(got, []string{"2", "4t", "5", "6", "8", "9"}) {
+	if got := ids(voFlat(tr, tr.root, nil)); !reflect.DeepEqual(got, []string{"2", "4t", "5", "6", "8", "9"}) {
 		t.Errorf("reading order %q", got)
 	}
-	item, stack := tr.locate(tr.byID["8t"])
+	item, stack := voLocate(tr, tr.byID["8t"])
 	if tr.nodes[item].id != "8" || !reflect.DeepEqual(ids(stack), []string{"5"}) {
 		t.Errorf("locate: item %q in %q", tr.nodes[item].id, ids(stack))
 	}

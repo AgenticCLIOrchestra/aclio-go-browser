@@ -99,7 +99,7 @@ type voCursor struct {
 	// item is the accessibility node id of the item under it, "" before
 	// the first item of the document, and backend that item's
 	// backendDOMNodeId (0 for none). The groups it is interacting with
-	// are the item's (see voTree.locate).
+	// are the item's (see voLocate).
 	item    string
 	backend int
 	// focus is the backendDOMNodeId of the element focus (or the rotor,
@@ -1511,18 +1511,20 @@ func voTreeOf(nodes []cdpAXNode) *voTree {
 	return t
 }
 
-// kind is how the VoiceOver cursor reads node i.
-func (t *voTree) kind(i int) voKindOf {
+// voTreeKind is how the VoiceOver cursor reads node i.
+func voTreeKind(t *voTree, i int) voKindOf {
 	if k, ok := t.kinds[i]; ok {
 		return k
 	}
 	t.kinds[i] = voTransparent // while working it out
-	k := t.kindOf(i)
+	k := voTreeKindOf(t, i)
 	t.kinds[i] = k
 	return k
 }
 
-func (t *voTree) kindOf(i int) voKindOf {
+// voTreeKindOf works out how the VoiceOver cursor reads node i, for
+// voTreeKind.
+func voTreeKindOf(t *voTree, i int) voKindOf {
 	n := t.nodes[i]
 	if n.ignored {
 		return voTransparent
@@ -1538,18 +1540,18 @@ func (t *voTree) kindOf(i int) voKindOf {
 	case "RootWebArea", "Iframe", "generic", "none", "presentation", "paragraph":
 		// A focusable generic element (a clickable <div tabindex>) with
 		// nothing but text in it is read as one item.
-		if n.focusable && n.role == "generic" && !t.hasInner(i) {
+		if n.focusable && n.role == "generic" && !voHasInner(t, i) {
 			return voLeaf
 		}
 		return voTransparent
 	}
 	if voGroupRoles[n.role] {
-		if len(t.items(i)) > 0 {
+		if len(voItems(t, i)) > 0 {
 			return voGroup
 		}
 		return voLeaf
 	}
-	if n.role == "listitem" && t.hasInner(i) {
+	if n.role == "listitem" && voHasInner(t, i) {
 		// A list item with links, controls or groups in it: they are the
 		// list's items, beside its text.
 		return voTransparent
@@ -1560,23 +1562,23 @@ func (t *voTree) kindOf(i int) voKindOf {
 	return voTransparent
 }
 
-// hasInner reports whether an element VoiceOver reads as an item of its own
+// voHasInner reports whether an element VoiceOver reads as an item of its own
 // is inside node i.
-func (t *voTree) hasInner(i int) bool {
+func voHasInner(t *voTree, i int) bool {
 	for _, c := range t.nodes[i].children {
 		n := t.nodes[c]
 		if !n.ignored && (voGroupRoles[n.role] || voLeafRoles[n.role] || n.focusable) {
 			return true
 		}
-		if t.hasInner(c) {
+		if voHasInner(t, c) {
 			return true
 		}
 	}
 	return false
 }
 
-// items are the items in container c (the root, or a group), in order.
-func (t *voTree) items(c int) []int {
+// voItems are the items in container c (the root, or a group), in order.
+func voItems(t *voTree, c int) []int {
 	if v, ok := t.itemsOf[c]; ok {
 		return v
 	}
@@ -1584,7 +1586,7 @@ func (t *voTree) items(c int) []int {
 	var walk func(int)
 	walk = func(n int) {
 		for _, ch := range t.nodes[n].children {
-			switch t.kind(ch) {
+			switch voTreeKind(t, ch) {
 			case voTransparent:
 				walk(ch)
 			case voText, voLeaf, voGroup:
@@ -1597,9 +1599,9 @@ func (t *voTree) items(c int) []int {
 	return out
 }
 
-// locate is the item node i is (or is in), -1 for none, and the groups the
+// voLocate is the item node i is (or is in), -1 for none, and the groups the
 // cursor is interacting with there, outermost first.
-func (t *voTree) locate(i int) (int, []int) {
+func voLocate(t *voTree, i int) (int, []int) {
 	var path []int
 	for p := i; p >= 0; p = t.nodes[p].parent {
 		path = append(path, p)
@@ -1610,7 +1612,7 @@ func (t *voTree) locate(i int) (int, []int) {
 	}
 	var stack []int
 	for _, p := range path[1:] {
-		switch t.kind(p) {
+		switch voTreeKind(t, p) {
 		case voGroup:
 			if p == i {
 				return p, stack
@@ -1625,20 +1627,20 @@ func (t *voTree) locate(i int) (int, []int) {
 	return -1, nil
 }
 
-// flat is every item in container c and in the groups among them, in
+// voFlat is every item in container c and in the groups among them, in
 // reading order.
-func (t *voTree) flat(c int, out []int) []int {
-	for _, it := range t.items(c) {
+func voFlat(t *voTree, c int, out []int) []int {
+	for _, it := range voItems(t, c) {
 		out = append(out, it)
-		if t.kind(it) == voGroup {
-			out = t.flat(it, out)
+		if voTreeKind(t, it) == voGroup {
+			out = voFlat(t, it, out)
 		}
 	}
 	return out
 }
 
-// text is node i's text: a static text's, or the static text inside it.
-func (t *voTree) text(i int) string {
+// voTreeText is node i's text: a static text's, or the static text inside it.
+func voTreeText(t *voTree, i int) string {
 	var parts []string
 	var walk func(int)
 	walk = func(n int) {
@@ -1746,24 +1748,24 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	item := -1
 	if cur.focus != 0 {
 		if n, ok := t.byBackend[cur.focus]; ok {
-			if it, _ := t.locate(n); it >= 0 {
+			if it, _ := voLocate(t, n); it >= 0 {
 				voSetItem(cur, t, it)
 			}
 		}
 		cur.focus = 0
 	}
 	if n, ok := t.byID[cur.item]; ok && cur.item != "" {
-		item, _ = t.locate(n)
+		item, _ = voLocate(t, n)
 	}
 	if item < 0 {
 		cur.item, cur.backend = "", 0
 	}
-	_, stack := t.locate(item)
+	_, stack := voLocate(t, item)
 	container := t.root
 	if item >= 0 && len(stack) > 0 {
 		container = stack[len(stack)-1]
 	}
-	level := t.items(container)
+	level := voItems(t, container)
 	pos := slices.Index(level, item)
 
 	// moveTo puts the cursor on item n, focusing it when it is focusable
@@ -1814,10 +1816,10 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		return msg(voHandled)
 	case shiftOnly && k.base == "ArrowDown":
-		if item < 0 || t.kind(item) != voGroup {
+		if item < 0 || voTreeKind(t, item) != voGroup {
 			return msg("The item under the VoiceOver cursor isn't a group: there is nothing to interact with. " + voHandled)
 		}
-		if err := moveTo(t.items(item)[0]); err != nil {
+		if err := moveTo(voItems(t, item)[0]); err != nil {
 			return nil, err
 		}
 		return msg("VoiceOver is interacting with the group: VO+ArrowRight / VO+ArrowLeft move among its items, VO+Shift+ArrowUp stops interacting. " + voHandled)
@@ -1843,7 +1845,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		return msg("VoiceOver performed the default action of the item under the VoiceOver cursor (a click, or focus for a text field). " + voHandled)
 	case plainMods && k.base == "a":
-		all := t.flat(t.root, nil)
+		all := voFlat(t, t.root, nil)
 		from := 0
 		if item >= 0 {
 			from = max(slices.Index(all, item), 0)
@@ -1958,14 +1960,14 @@ func voSpeak(a *announcer, t *voTree, n int) []string {
 		if s := collapseSpace(node.name); s != "" {
 			return []string{s}
 		}
-		if s := t.text(n); s != "" {
+		if s := voTreeText(t, n); s != "" {
 			return []string{s}
 		}
 		return nil
 	}
 	if fe.Name == nil || strings.TrimSpace(*fe.Name) == "" {
-		if t.kind(n) == voLeaf && !voControlRoles[node.role] {
-			if s := t.text(n); s != "" {
+		if voTreeKind(t, n) == voLeaf && !voControlRoles[node.role] {
+			if s := voTreeText(t, n); s != "" {
 				fe.Name = &s
 			}
 		}
@@ -2048,7 +2050,7 @@ func voItemText(t *voTree, n int) string {
 	if s := collapseSpace(node.name); s != "" {
 		return s
 	}
-	return t.text(n)
+	return voTreeText(t, n)
 }
 
 // voLine is the line at the start of item n: a static text's first drawn
