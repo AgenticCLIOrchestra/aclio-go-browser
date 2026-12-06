@@ -2708,9 +2708,84 @@ func voBoxOf(a *announcer, t *voTree, n int) (voBox, bool) {
 	if err := cdpSend(a.cdp, "DOM.getContentQuads", map[string]any{"backendNodeId": t.nodes[n].backend}, &res); err != nil {
 		return voBox{}, false
 	}
+	return voBoxFromQuads(res.Quads)
+}
+
+// voBoxer gives item boxes for a whole command from one
+// DOMSnapshot.captureSnapshot of the main frame (a text's line boxes, an
+// element's border box, in viewport pixels), instead of a round trip per
+// item. What the snapshot lacks (an item in a frame) falls back to voBoxOf.
+func voBoxer(a *announcer, t *voTree) func(n int) (voBox, bool) {
+	var snap struct {
+		Documents []struct {
+			Nodes struct {
+				BackendNodeID []int `json:"backendNodeId"`
+			} `json:"nodes"`
+			Layout struct {
+				NodeIndex []int       `json:"nodeIndex"`
+				Bounds    [][]float64 `json:"bounds"`
+			} `json:"layout"`
+			TextBoxes struct {
+				LayoutIndex []int       `json:"layoutIndex"`
+				Bounds      [][]float64 `json:"bounds"`
+			} `json:"textBoxes"`
+			ScrollOffsetX float64 `json:"scrollOffsetX"`
+			ScrollOffsetY float64 `json:"scrollOffsetY"`
+		} `json:"documents"`
+	}
+	if err := cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{}, "includeDOMRects": true}, &snap); err != nil || len(snap.Documents) == 0 {
+		return func(n int) (voBox, bool) { return voBoxOf(a, t, n) }
+	}
+	d := snap.Documents[0]
+	quad := func(r []float64) []float64 {
+		if len(r) != 4 {
+			return nil
+		}
+		x, y := r[0]-d.ScrollOffsetX, r[1]-d.ScrollOffsetY
+		return []float64{x, y, x + r[2], y, x + r[2], y + r[3], x, y + r[3]}
+	}
+	layoutOf := map[int]int{} // backendNodeId -> layout index
+	for i, ni := range d.Layout.NodeIndex {
+		if ni >= 0 && ni < len(d.Nodes.BackendNodeID) && i < len(d.Layout.Bounds) {
+			layoutOf[d.Nodes.BackendNodeID[ni]] = i
+		}
+	}
+	lines := map[int][][]float64{} // layout index -> line boxes
+	for i, li := range d.TextBoxes.LayoutIndex {
+		if i < len(d.TextBoxes.Bounds) {
+			if q := quad(d.TextBoxes.Bounds[i]); q != nil {
+				lines[li] = append(lines[li], q)
+			}
+		}
+	}
+	return func(n int) (voBox, bool) {
+		m := n
+		for m >= 0 && t.nodes[m].backend == 0 {
+			m = t.nodes[m].parent
+		}
+		if m < 0 {
+			return voBox{}, false
+		}
+		li, ok := layoutOf[t.nodes[m].backend]
+		if !ok {
+			return voBoxOf(a, t, n)
+		}
+		if q := lines[li]; len(q) > 0 {
+			return voBoxFromQuads(q)
+		}
+		if q := quad(d.Layout.Bounds[li]); q != nil {
+			return voBoxFromQuads([][]float64{q})
+		}
+		return voBox{}, false
+	}
+}
+
+// voBoxFromQuads is the voBox around quads (8 numbers each), false when none
+// has an area.
+func voBoxFromQuads(quads [][]float64) (voBox, bool) {
 	var b voBox
 	found := false
-	for _, q := range res.Quads {
+	for _, q := range quads {
 		if len(q) != 8 {
 			continue
 		}
@@ -2773,13 +2848,14 @@ func voLineStep(a *announcer, t *voTree, all []int, item int, down bool) int {
 		n   int
 		box voBox
 	}
+	boxOf := voBoxer(a, t)
 	var line []cand
 	edge := 0.0 // the nearest line's top (down) or bottom (up)
 	for _, n := range all {
 		if n == item || n == from || voTreeKind(t, n) == voGroup {
 			continue
 		}
-		b, ok := voBoxOf(a, t, n)
+		b, ok := boxOf(n)
 		if !ok {
 			continue
 		}
@@ -2828,9 +2904,10 @@ func voVisibleItems(a *announcer, t *voTree, items []int) []int {
 	if err := evalValue(a, `({W: innerWidth, H: innerHeight})`, &vp); err != nil || vp.W <= 0 || vp.H <= 0 {
 		return nil
 	}
+	boxOf := voBoxer(a, t)
 	var out []int
 	for _, n := range items {
-		if b, ok := voBoxOf(a, t, n); ok && b.bottom > 0 && b.top < vp.H && b.right > 0 && b.left < vp.W {
+		if b, ok := boxOf(n); ok && b.bottom > 0 && b.top < vp.H && b.right > 0 && b.left < vp.W {
 			out = append(out, n)
 		}
 	}
