@@ -185,6 +185,8 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 		session.SetNVDATextLocales(b, p.NVDATextLocales)
 		session.SetNVDASettings(b, p.NVDASettings)
 		session.SetVoiceOverHints(b, !p.VoiceOverHintsOff)
+		session.SetVoiceOverSpeakSummary(b, p.VoiceOverSpeakSummary)
+		session.SetVoiceOverAutoSpeak(b, p.VoiceOverAutoSpeak)
 	}
 	// One session for the whole task: with Claude, one CLI process serves
 	// every turn rather than a resumed process per turn.

@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -26,7 +27,8 @@ var docSayAll = []string{
 // sound) and is read from the top after its title; loading it again later
 // starts where the cursor was; with autoSayAllOnPageLoad off, NVDA says
 // "<title> document" and the first line; with enableOnPageLoad off, it
-// stays in focus mode.
+// stays in focus mode, where VoiceOver, on, says the title and "HTML
+// content".
 func TestE2EPageLoad(t *testing.T) {
 	e2e(t)
 	srv := liveServer(t)
@@ -65,9 +67,12 @@ func TestE2EPageLoad(t *testing.T) {
 
 	s.EnableOnPageLoad = false
 	SetNVDASettings(b, &s)
-	nvda, _, _ = browseStep(t, b, goTo(srv.URL+"/doc"))
+	nvda, vo, _ = browseStep(t, b, goTo(srv.URL+"/doc"))
 	if want := []string{"(sound: focus mode)", "Doc", "document"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("loading /doc with browse mode off on load: NVDA %q, want %q", nvda, want)
+	}
+	if want := []string{"Doc", "HTML content"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("loading /doc in focus mode: VoiceOver %q, want %q", vo, want)
 	}
 	if got := NVDAMode(b); got != action.NVDAModeFocus {
 		t.Errorf("mode = %q, want focus", got)
@@ -82,13 +87,57 @@ func TestE2EPageLoadFocusedField(t *testing.T) {
 	b := openAnnouncing(t, srv, "/blank")
 	do(t, b, nvdaMode(action.NVDAModeBrowse))
 	TakeAnnouncements(b)
-	nvda, _, _ := browseStep(t, b, goTo(srv.URL+"/autofocus"))
+	nvda, vo, _ := browseStep(t, b, goTo(srv.URL+"/autofocus"))
 	for _, it := range nvda {
 		if it == "Doc" || it == "Autofocus" {
 			t.Errorf("said the title on a page loading with focus in a field: %q", nvda)
 		}
 	}
+	for _, it := range vo {
+		if it == "HTML content" {
+			t.Errorf("VoiceOver said the web area on a page loading with focus in a field: %q", vo)
+		}
+	}
 	if got := NVDAMode(b); got != action.NVDAModeFocus {
 		t.Errorf("mode = %q, want focus", got)
+	}
+}
+
+// With NVDA kept in focus mode (a VoiceOver preset's modes), a page that
+// loads without focusing an element moves VoiceOver's cursor to its web
+// area, which VoiceOver says: the title, then "HTML content"; NVDA, its
+// browse mode not allowed, says nothing, as before. The cursor starts over
+// at the top of the new document. With the webpage summary on, VoiceOver
+// counts the headings and links; with automatic speaking on, it reads the
+// page from the top as VO-A does, its cursor ending on the last item.
+func TestE2EVoiceOverPageLoad(t *testing.T) {
+	e2e(t)
+	srv := voServer(t)
+	b := openAnnouncing(t, srv, "/")
+	SetNVDAModes(b, []action.NVDAMode{action.NVDAModeFocus})
+	browseStep(t, b, press("VO+End"), press("Shift+Tab")) // the cursor and focus on the link
+	load := func(what string, want []string) []string {
+		t.Helper()
+		nvda, vo, _ := browseStep(t, b, goTo(srv.URL+"/"))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, want) {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, want NVDA nothing, VoiceOver %q", what, nvda, vo, want)
+		}
+		return vo
+	}
+	load("loading Shop", []string{"Shop", "HTML content"})
+	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Welcome", "heading level 1"}) {
+		t.Errorf("VO+ArrowRight after loading: NVDA %q, VoiceOver %q, want the first item", nvda, vo)
+	}
+
+	SetVoiceOverSpeakSummary(b, true)
+	load("loading Shop with the summary on", []string{"Shop", "HTML content", "1 heading, 1 link"})
+	SetVoiceOverSpeakSummary(b, false)
+
+	SetVoiceOverAutoSpeak(b, true)
+	load("loading Shop with automatic speaking on", []string{"Shop", "HTML content",
+		"Welcome", "heading level 1", "Fresh fruit daily. Order today.", "Logo", "image", "list", "2 items",
+		"Apples", "1 of 2", "Pears", "2 of 2", "Top", "link", "Go", "button"})
+	if _, vo, results := browseStep(t, b, press("VO+ArrowRight")); len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "last item") {
+		t.Errorf("VO+ArrowRight after reading the page: VoiceOver %q, result %q, want the cursor on the last item", vo, results)
 	}
 }

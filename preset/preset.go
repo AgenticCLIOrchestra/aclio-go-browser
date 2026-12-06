@@ -51,6 +51,22 @@ type Preset struct {
 	// pause on it (VoiceOverHint); VO+Shift+N and VO+Shift+H still read
 	// them. The zero value is VoiceOver's default: hints on.
 	VoiceOverHintsOff bool
+	// VoiceOverSpeakSummary turns on VoiceOver Utility's Web > General >
+	// "When loading a new webpage: Speak webpage summary", for a preset that
+	// perceives the focused element: when a page loads (and VoiceOver is
+	// on), after the page's title and "HTML content", VoiceOver says how
+	// many headings and links it has ("3 headings, 12 links", from the
+	// rotor's lists; low confidence on the wording). Apple doesn't state the
+	// default; it is taken to be off (low confidence), so the zero value
+	// says the title alone.
+	VoiceOverSpeakSummary bool
+	// VoiceOverAutoSpeak turns on VoiceOver Utility's Web > General > "When
+	// loading a new webpage: Automatically speak the webpage", for a preset
+	// that perceives the focused element: when a page loads (and VoiceOver
+	// is on), after the title (and summary), VoiceOver reads the page from
+	// the top as VO+A does, its cursor ending on the last item read. Apple
+	// doesn't state the default; it is taken to be off (low confidence).
+	VoiceOverAutoSpeak bool
 	// NVDAModes are the modes an nvdaChangeMode action may set, for a preset
 	// that allows it; nil means every mode (action.NVDAModes). When set, it
 	// must include action.NVDAModeFocus, the default, so VoiceOver can always

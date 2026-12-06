@@ -115,6 +115,9 @@ type Browser struct {
 	contentLangs *sync.Map
 	// voiceOverHintsOff turns VoiceOver's hints off (SetVoiceOverHints).
 	voiceOverHintsOff bool
+	// voiceOverLoad is what VoiceOver speaks when a page loads
+	// (SetVoiceOverSpeakSummary, SetVoiceOverAutoSpeak).
+	voiceOverLoad voLoadSettings
 }
 
 // Engine reports which browser b is.

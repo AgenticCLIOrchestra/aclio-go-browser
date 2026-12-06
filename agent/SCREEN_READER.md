@@ -27,6 +27,11 @@ saying the group ("list", "3 items"); VO+Shift+ArrowRight steps over it. An
 image with no alt text is never a VoiceOver cursor item: by default VoiceOver
 only goes to images with alt text.
 
+When a new page loads (after goTo, a link, a reload) without the page putting
+focus on an element, VoiceOver moves its VoiceOver cursor to the page and says
+its title, then "HTML content" (VoiceOver's alone; NVDA has its own page load
+speech).
+
 After a pause on an item, VoiceOver speaks its hint: how to use it ("To click
 this button, press Control-Option-Space.") and then its help tag, a
 description that isn't from aria-describedby or aria-description (a title),

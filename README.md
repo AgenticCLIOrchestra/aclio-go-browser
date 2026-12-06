@@ -165,6 +165,8 @@ type Preset struct {
     Describe  func(preset.State) string // how the page state is put to the agent
     Language  preset.Language    // the screen reader's wording: LanguageEnUS (default) or LanguageEnGB
     VoiceOverHintsOff bool       // VoiceOver speaks no hints after a pause (on by default, as in VoiceOver)
+    VoiceOverSpeakSummary bool   // a page that loads: VoiceOver counts its headings and links (off by default)
+    VoiceOverAutoSpeak bool      // a page that loads: VoiceOver reads it from the top (off by default)
 }
 ```
 
@@ -272,6 +274,27 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   VoiceOver doesn't say the item again. Focus moving any other way (Tab, a
   click, the page's script) brings the cursor to the focused element at the next `VO+` key, inside the groups around
   it.
+- **Page load** (`session/pageload.go`): when the active tab's top document finishes loading (`goTo`, a link, a
+  reload; not an iframe, not a fragment change), the tab's VoiceOver cursor starts over. Chromium posts load-complete
+  (`kAXLoadCompleteNotification`) on the root web area, and VoiceOver "responds to this notification by changing
+  focus" ([`browser_accessibility_manager_mac.mm`](https://source.chromium.org/chromium/chromium/src/+/main:ui/accessibility/platform/browser_accessibility_manager_mac.mm)):
+  unless the page put focus on an element (the cursor then follows focus there, and the focus change speaks), the
+  cursor goes to the web area and VoiceOver says, as its alone, the page's title then "HTML content" (Chromium's web
+  area role description, as VO+Fn+F3 says it; medium confidence on the wording). Then, as VoiceOver Utility's
+  [Web › General](https://support.apple.com/guide/voiceover/general-tab-cpvouwebpageloading/mac) "When loading a new
+  webpage" options have it:
+  - `Preset.VoiceOverSpeakSummary` (`session.SetVoiceOverSpeakSummary`), "Speak webpage summary": the headings and
+    links counted from the rotor's lists, "3 headings, 12 links" (low confidence on the wording: Apple's guide only
+    gives "… has 14 headers 52 links…").
+  - `Preset.VoiceOverAutoSpeak` (`session.SetVoiceOverAutoSpeak`), "Automatically speak the webpage": the page read
+    from the top as VO+A reads it, the cursor ending on the last item read.
+
+  Apple doesn't state their defaults; both are taken to be off (low confidence), and the agent's prompt says when a
+  preset turns one on. The load percentage VoiceOver speaks while a page loads isn't simulated: the page has loaded
+  when the action ends. VoiceOver speaks only while it is on, after NVDA's own page load (whose browse mode turns it
+  off), so it is heard with a preset whose modes are `Focus` alone, or with NVDA's `EnableOnPageLoad` off. Only a new
+  document starts the cursor over: a same-page link moves it to the element the fragment names, a `pushState` route
+  keeps it, and another tab has its own.
 - Any other `VO+` key does nothing (its result lists the keys).
 
 **NVDA's mode.** The `nvdaChangeMode` action sets the simulated NVDA's mode (`session.NVDAMode` reads it, and
@@ -1144,7 +1167,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   counts when it becomes active. Nothing happens in sleep, review or input help mode, or for a preset whose modes
   leave out browse mode. `Run` gives a preset with neither `nvdaChangeMode` nor `press` focus mode alone, since it
   couldn't leave browse mode. An `autofocus` field is focused after the load event, so its page is read first and then
-  focus mode takes over.
+  focus mode takes over. What VoiceOver says when a page loads is its own (see the VoiceOver cursor's page load).
 - **Elements List** (NVDA+F7; browseMode's `ElementsListDialog`), in any mode with a document, as NVDA's script
   ignores pass-through. NVDA's own dialog, so keys go to it and not the page, and VoiceOver hears none of it:
   - **Controls,** in tab order: the "Type:" radio buttons (Links, Headings, Form fields, Buttons, Landmarks), the tree
