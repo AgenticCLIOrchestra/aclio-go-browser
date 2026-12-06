@@ -73,12 +73,12 @@ func voHintKey(a *announcer, k key) (string, bool) {
 	var said []string
 	switch strings.ToLower(k.base) {
 	case "n":
-		said = preset.VoiceOverItemHint(a.last)
+		said = preset.VoiceOverItemHint(voCursorElement(a))
 		if len(said) == 0 {
 			return "The item in VoiceOver's cursor has no hint: VoiceOver said nothing.", true
 		}
 	case "h":
-		if h := preset.VoiceOverHelpTag(a.last); h != "" {
+		if h := preset.VoiceOverHelpTag(voCursorElement(a)); h != "" {
 			said = []string{h}
 		}
 		if len(said) == 0 {

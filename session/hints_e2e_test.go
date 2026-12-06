@@ -138,3 +138,39 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		t.Errorf("browse mode: VoiceOver %q", vo)
 	}
 }
+
+// VO+Shift+N and VO+Shift+H read the item in VoiceOver's cursor, which moves
+// onto items focus doesn't follow; the cursor landing on one without moving
+// focus notes its hint, as a focus change does.
+func TestE2EVoiceOverCursorHints(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Cursor hints</title>
+<p><a href="#x" id="home">Home</a></p>
+<h2>Section</h2>
+<div role="button">Fake button</div>
+<p>End</p>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	if err := b.active.Focus("#home"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+Shift+N", []string{linkHint}},
+		{"VO+ArrowRight", []string{"Section", "heading level 2"}},
+		{"VO+Shift+N", []string{}},
+		{"VO+Shift+H", []string{}},
+		{"VO+ArrowRight", []string{"Fake button", "button", buttonHint}},
+		{"VO+Shift+N", []string{buttonHint}},
+	} {
+		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
+			t.Errorf("%s: VoiceOver %q, want %q", s.key, vo, s.want)
+		}
+	}
+}

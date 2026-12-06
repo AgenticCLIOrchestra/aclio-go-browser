@@ -1233,7 +1233,9 @@ func voMoveTo(a *announcer, buf *vbuf, n int) {
 	case buf.nodes[n].internal == "StaticText":
 		sayVO(a, voNodeText(buf, n))
 	default:
-		sayVO(a, preset.Announce(objectElement(buf, n), nil, a.lang)...)
+		fe := objectElement(buf, n)
+		sayVO(a, preset.Announce(fe, nil, a.lang)...)
+		noteItemHint(a, fe)
 	}
 	if id != 0 {
 		voCursorOf(a).focus = id
@@ -1792,6 +1794,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		if !moved {
 			sayVO(a, voSpeak(a, t, n)...)
+			noteItemHint(a, voElement(a, t, n))
 		}
 		return nil
 	}
@@ -2417,10 +2420,20 @@ func voPhysicalKey(k key) string {
 // preset.Announce from nothing, without the containers it is in). It
 // reports false when the cursor is on no item.
 func voCursorItemSpeech(a *announcer) ([]string, bool, error) {
+	t, n, err := voCursorItem(a)
+	if err != nil || n < 0 {
+		return nil, false, err
+	}
+	return voSpeak(a, t, n), true, nil
+}
+
+// voCursorItem builds the tree of VoiceOver's cursor and finds the item in
+// it: the one it followed focus to, else the one it moved to; -1 for none.
+func voCursorItem(a *announcer) (*voTree, int, error) {
 	cur := voCursorOf(a)
 	t, err := buildVoTree(a)
 	if err != nil {
-		return nil, false, err
+		return nil, -1, err
 	}
 	n := -1
 	if i, ok := t.byBackend[cur.focus]; ok && cur.focus != 0 {
@@ -2429,10 +2442,35 @@ func voCursorItemSpeech(a *announcer) ([]string, bool, error) {
 	if i, ok := t.byID[cur.item]; ok && n < 0 && cur.item != "" {
 		n, _ = voLocate(t, i)
 	}
-	if n < 0 {
-		return nil, false, nil
+	return t, n, nil
+}
+
+// voCursorElement is the item in VoiceOver's cursor, for its hint and help
+// tag: the focused element when the cursor is on it or can't be found.
+func voCursorElement(a *announcer) *preset.FocusedElement {
+	t, n, err := voCursorItem(a)
+	if err != nil || n < 0 {
+		return a.last
 	}
-	return voSpeak(a, t, n), true, nil
+	if a.last != nil && a.last.NodeID != 0 && a.last.NodeID == t.nodes[n].backend {
+		return a.last // focus, with the active descendant VoiceOver reads in it
+	}
+	if fe := voElement(a, t, n); fe != nil {
+		return fe
+	}
+	return a.last
+}
+
+// noteItemHint makes the hint of fe, an item VoiceOver's cursor landed on
+// without moving focus, the one waiting for VoiceOver's pause. Call it after
+// saying the item.
+func noteItemHint(a *announcer, fe *preset.FocusedElement) {
+	if a.hintsOff || !voiceOverOn(a) {
+		return
+	}
+	if h := preset.VoiceOverItemHint(fe); h != nil {
+		a.hint = h
+	}
 }
 
 // voDescribeFocus is VoiceOver's description of the item with keyboard
