@@ -126,9 +126,15 @@ func TestE2ENetworkLog(t *testing.T) {
 			if err := Navigate(b, srv.URL+"/net?code=abc&state=xyz"); err != nil {
 				t.Fatal(err)
 			}
-			// Everything is on disk before Close.
-			waitForLog(t, path, `/api/bad"`, `"kind":"responsebody"`, `/api/png"`, `/refused"`, `/nocors"`,
-				`/api/popup404"`, `/api/worker404"`, `/api/slow"`, `/api/after"`)
+			// Everything is on disk before Close. A CORS-blocked fetch is a
+			// failed request in Chromium; Firefox reports it to Playwright as
+			// the 200 the server sent, which the failures log leaves out.
+			want := []string{`/api/bad"`, `"kind":"responsebody"`, `/api/png"`, `/refused"`,
+				`/api/popup404"`, `/api/worker404"`, `/api/slow"`, `/api/after"`}
+			if eng == engine.Chromium {
+				want = append(want, `/nocors"`)
+			}
+			waitForLog(t, path, want...)
 			if err := Close(b); err != nil {
 				t.Fatal(err)
 			}
@@ -172,6 +178,13 @@ func TestE2ENetworkLog(t *testing.T) {
 				for k, r := range byURL {
 					if strings.HasSuffix(k, u) && (r["kind"] != "requestfailed" || r["aborted"] != false) {
 						t.Errorf("%s = %v", u, r)
+					}
+				}
+			}
+			if eng == engine.Firefox {
+				for k, r := range byURL {
+					if strings.HasSuffix(k, "/nocors") {
+						t.Errorf("Firefox's CORS-blocked fetch was recorded: %v", r)
 					}
 				}
 			}

@@ -1212,7 +1212,7 @@ Set a path field to choose it, or leave it nil for the default. A pointer to `""
 {"time":"…","stamp":"…","kind":"closed","dropped":0,"pending":0}
 ```
 
-- **What's in it (the default, `failures`):** a `response` record for every response with status 400 or above, and a `requestfailed` record for every request that got no response (refused, DNS, CORS, TLS, aborted), from every tab, popup, worker and service worker. `aborted` flags a cancelled request (`net::ERR_ABORTED` or the engine's equivalent). A request whose response was recorded and that then failed (e.g. midway through its body) gets its `requestfailed` with the response's `id`. A fetch cancelled because its page navigated away isn't reported by Playwright at all, so it isn't in the log.
+- **What's in it (the default, `failures`):** a `response` record for every response with status 400 or above, and a `requestfailed` record for every request that got no response (refused, DNS, CORS in Chromium, TLS, aborted), from every tab, popup, worker and service worker. `aborted` flags a cancelled request (`net::ERR_ABORTED` or the engine's equivalent). A request whose response was recorded and that then failed (e.g. midway through its body) gets its `requestfailed` with the response's `id`. A fetch cancelled because its page navigated away isn't reported by Playwright at all, so it isn't in the log. Neither is a cross-origin fetch Firefox blocks for CORS: Playwright reports it as the 200 response the server sent, and only the page sees it fail.
 - **Error bodies:** for a text response (`text/*`, JSON, XML, including `+json` / `+xml` types such as `application/problem+json`), the first 8 KiB of the body follow in a `responsebody` record with the same `id` (`truncated` when cut, `error` when the body couldn't be had). Any other content type gives `bodyOmitted` on the `response` instead. The `response` record is written at once and the body is fetched in the background (`Body` is a round trip to the driver), so a killed run still has the status line. At most 64 bodies wait or are fetched at a time, each with a 5 s timeout (a fetch that timed out counts until it actually ends); past that a response gets `bodySkipped` rather than holding anything up. `Close` gives queued bodies 2 s to arrive, before the context goes, and `closed` reports how many were still `pending`.
 - **`all` mode** (`NetworkLogAll`, or `session.NetworkLogAll`) adds a `response` record for every response and a `finished` record, with `durationMs`, for every request. Bodies are still fetched only for errors.
 - **Headers:** only `content-type`, `content-length`, `location` and any header whose name contains `trace`, `request-id` or `correlation` (for finding the backend's logs), plus any you add in `session.Opts.Network.Headers`. `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key` and `X-Auth-Token` are never recorded, even if you add them.
@@ -1254,7 +1254,8 @@ A single `*session.Browser` must be used by one goroutine at a time.
 ACLIO_BROWSER_E2E=1 go test ./session/...
 ```
 
-They need `browserinstall.Ensure` to have installed both browsers. CI doesn't run them.
+They need `browserinstall.Ensure` to have installed both browsers. CI runs them on every pull request, after `go test ./...`,
+installing Chromium and Firefox with `go run github.com/mxschmitt/playwright-go/cmd/playwright install --with-deps chromium firefox`.
 
 Two end-to-end tests compare a native `<select>`'s behaviour with recordings in `session/testdata`.
 `TestE2ENativeSelect` checks it against `select.golden` on any platform. `TestE2ENativeSelectLinux` runs on Linux only:
