@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"runtime"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -147,7 +148,13 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	expect("backspace", []string{"period"}, []string{"dot"}, press("Backspace"))
 	expect("arrow left", []string{"e"}, nil, press("ArrowLeft"))
 	expect("end", []string{"e"}, nil, press("End"))
-	expect("word left", []string{"there"}, nil, press("Control+ArrowLeft"))
+	// The word move is Alt+ArrowLeft in Chromium on macOS, where
+	// Control+ArrowLeft goes to the start of the line.
+	wordLeft := "Control+ArrowLeft"
+	if runtime.GOOS == "darwin" {
+		wordLeft = "Alt+ArrowLeft"
+	}
+	expect("word left", []string{"there"}, nil, press(wordLeft))
 	expect("arrow right", []string{"t"}, nil, press("ArrowRight"))
 
 	if err := b.active.Focus("#pw"); err != nil {
