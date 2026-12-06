@@ -57,6 +57,19 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("Chart")}, []string{"Chart", "canvas"}},
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "LabelText", Name: ptr("Name")}, []string{"Name", "label"}},
 		{&FocusedElement{Role: ptr("radio"), Name: ptr("Desc"), AXState: AXState{Checked: ptr("false")}}, []string{"Desc", "radio button", "not checked"}},
+		// Chrome's Windows roles for the date, time and colour inputs
+		// (IA2_ROLE_DATE_EDITOR, ROLE_SYSTEM_GROUPING, IA2_ROLE_COLOR_CHOOSER),
+		// not their ARIA stand-ins'; a date or time input still reads its
+		// text as the edit field the session has it as.
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born")}, []string{"Born", "date edit", "blank"}},
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Week")}, []string{"Week", "date edit", "blank"}},
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "InputTime", Name: ptr("At")}, []string{"At", "grouping", "blank"}},
+		{&FocusedElement{Role: ptr("button"), ChromeRole: "ColorWell", Name: ptr("Ink"), Value: ptr("#000000")}, []string{"Ink", "color chooser", "#000000"}},
+		// role=timer is ROLE_SYSTEM_CLOCK; comment and suggestion Chrome's
+		// IA2_ROLE_COMMENT and IA2_ROLE_SUGGESTION.
+		{&FocusedElement{Role: ptr("timer"), Name: ptr("Countdown")}, []string{"Countdown", "clock"}},
+		{&FocusedElement{Role: ptr("comment"), Name: ptr("Note")}, []string{"Note", "comment"}},
+		{&FocusedElement{Role: ptr("suggestion"), Name: ptr("Edit")}, []string{"Edit", "suggestion"}},
 		// Focused itself, a menu bar or menu is spoken (only entering it as
 		// focus ancestor is silent).
 		{&FocusedElement{Role: ptr("menubar"), Name: ptr("Main")}, []string{"Main", "menu bar"}},
@@ -120,7 +133,10 @@ func TestAnnounceNVDAContext(t *testing.T) {
 		t.Errorf("into nav = %q, want %q", got, want)
 	}
 	for role, want := range map[string]string{"banner": "banner landmark", "contentinfo": "content info landmark",
-		"complementary": "complementary landmark", "search": "search landmark", "dialog": "dialog", "toolbar": "tool bar"} {
+		"complementary": "complementary landmark", "search": "search landmark", "dialog": "dialog", "toolbar": "tool bar",
+		// Chrome's ROLE_SYSTEM_CLOCK, IA2_ROLE_COMMENT and IA2_ROLE_SUGGESTION,
+		// content to NVDA even unnamed.
+		"timer": "clock", "comment": "comment", "suggestion": "suggestion"} {
 		fe := &FocusedElement{Role: ptr("button"), Name: ptr("Go"), NodeID: 1, Context: []ContextItem{{Role: role}}}
 		if got := AnnounceNVDA(nil, nil, fe, nil); len(got) == 0 || got[0] != want {
 			t.Errorf("%s context = %q, want %q first", role, got, want)

@@ -93,6 +93,14 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{"unnamed group", BrowseField{Role: "group"}, BrowseCaret, nil},
 		{"separator", BrowseField{Role: "separator"}, BrowseCaret, []string{"separator"}},
 		{"paragraph", BrowseField{Role: "paragraph"}, BrowseCaret, nil},
+		// A date, time or colour input by Chrome's Windows role, presented as
+		// the session's edit field or button; a timer, comment or suggestion
+		// is layout (its text, no role).
+		{"date input by F", BrowseField{Role: "textbox", ChromeRole: "Date", Name: "Born", Content: "mm/dd/yyyy"}, BrowseQuickNav, []string{"Born", "date edit", "mm/dd/yyyy"}},
+		{"time input by line", BrowseField{Role: "textbox", ChromeRole: "InputTime", Name: "At", NameExplicit: true, Content: "--:--"}, BrowseCaret, []string{"At", "grouping", "--:--"}},
+		{"colour input by line", BrowseField{Role: "button", ChromeRole: "ColorWell", Name: "Ink", NameExplicit: true, Value: "#000000"}, BrowseCaret, []string{"color chooser", "#000000", "Ink"}},
+		{"timer", BrowseField{Role: "timer", Content: "5"}, BrowseCaret, nil},
+		{"comment", BrowseField{Role: "comment", Content: "Check"}, BrowseCaret, nil},
 	} {
 		if got := NVDABrowseEnter(nil, nil, c.f, c.reason); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
@@ -166,6 +174,17 @@ func TestNVDAShouldPassThrough(t *testing.T) {
 	inToolbar := &FocusedElement{Role: ptr("button"), Context: []ContextItem{{Role: "toolbar"}}}
 	if !NVDAShouldPassThrough(inToolbar) {
 		t.Error("a button in a toolbar should switch to focus mode")
+	}
+	// A date or time input switches as the edit field the session has it as
+	// (Chrome's focus is on its spin buttons); a colour input doesn't, as a
+	// button.
+	for chrome, want := range map[string]bool{"Date": true, "DateTime": true, "InputTime": true} {
+		if got := NVDAShouldPassThrough(&FocusedElement{Role: ptr("textbox"), ChromeRole: chrome}); got != want {
+			t.Errorf("%s: %v, want %v", chrome, got, want)
+		}
+	}
+	if NVDAShouldPassThrough(&FocusedElement{Role: ptr("button"), ChromeRole: "ColorWell"}) {
+		t.Error("a colour input shouldn't switch")
 	}
 	// Read-only widgets stay in browse mode, except the fields NVDA lets
 	// through anyway (a read-only text field still switches).

@@ -63,6 +63,38 @@ var nvdaRoles = map[string]nvdaRole{
 	"iframe": {"INTERNALFRAME", "frame"}, "frameDocument": {"DOCUMENT", "document"},
 	// <mark>: Chrome's IA2_ROLE_MARK, NVDA's MARKED_CONTENT.
 	"mark": {"MARKED_CONTENT", "highlighted"},
+	// Chrome's ROLE_SYSTEM_CLOCK for a timer, its IA2_ROLE_COMMENT and
+	// IA2_ROLE_SUGGESTION.
+	"timer": {"CLOCK", "clock"}, "comment": {"COMMENT", "comment"}, "suggestion": {"SUGGESTION", "suggestion"},
+}
+
+// nvdaInputRoles are NVDA's roles for the inputs Chromium gives an internal
+// role, which the session reports as a textbox or a button in its place
+// (FocusedElement.ChromeRole): a date input's IA2_ROLE_DATE_EDITOR (type
+// date, datetime-local, month or week), a time input's ROLE_SYSTEM_GROUPING
+// (it has no IA2 role) and a colour input's IA2_ROLE_COLOR_CHOOSER.
+var nvdaInputRoles = map[string]nvdaRole{
+	"Date": {"DATEEDITOR", "date edit"}, "DateTime": {"DATEEDITOR", "date edit"},
+	"InputTime": {"GROUPING", "grouping"}, "ColorWell": {"COLORCHOOSER", "color chooser"},
+}
+
+// behaviourKindNVDA is the role kind the session's NVDA behaviour is keyed
+// on for e, whose role is r: r's, but a date or time input's is an edit
+// field's and a colour input's a button's, the roles the session reports
+// for them. Chrome's focus and the buffer's text are on a date or time
+// input's Month / Day / Year (Hours / Minutes) spin buttons, which NVDA
+// switches to focus mode for (ALWAYS_SWITCH_TO_PASS_THROUGH_ROLES) and
+// reads as fields of their own; the session has the input in their place,
+// so it keeps how it behaves: pass-through, typing echo and the caret's
+// text, the buffer's presentation and "read only".
+func behaviourKindNVDA(e element, r nvdaRole) string {
+	switch e.chromeRole {
+	case "Date", "DateTime", "InputTime":
+		return "EDITABLETEXT"
+	case "ColorWell":
+		return "BUTTON"
+	}
+	return r.kind
 }
 
 // nvdaSilentRolesOnFocus are the roles NVDA doesn't speak on focus when the
@@ -74,8 +106,13 @@ var (
 )
 
 // roleOfNVDA is e's role as NVDA sees it in Chrome: a button with
-// aria-pressed is a toggle button, one with a popup a menu button.
+// aria-pressed is a toggle button, one with a popup a menu button; a date,
+// time or colour input has the role Chromium gives it on Windows
+// (nvdaInputRoles), not its ARIA stand-in's.
 func roleOfNVDA(e element) nvdaRole {
+	if r, ok := nvdaInputRoles[e.chromeRole]; ok {
+		return r
+	}
 	if e.role == "generic" && !e.state.Editable {
 		// Chrome's IA2 roles for what has no ARIA role: a generic container
 		// (a <div> or <span>) is an IA2_ROLE_SECTION, "section" to NVDA;
@@ -777,9 +814,9 @@ func caretTextNVDA(loc *nvdalocale.Locale, e element) string {
 }
 
 // editableNVDA reports whether NVDA treats e as editable text: an edit field
-// or anything editable.
+// (a date or time input too: behaviourKindNVDA) or anything editable.
 func editableNVDA(e element, r nvdaRole) bool {
-	return r.kind == "EDITABLETEXT" || e.state.Editable
+	return behaviourKindNVDA(e, r) == "EDITABLETEXT" || e.state.Editable
 }
 
 // NVDAEditable reports whether fe is an editable field NVDA echoes typing in
@@ -997,7 +1034,7 @@ func stateWordsNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaR
 	switch {
 	case query && (st.ReadOnly || readOnlyByDefaultNVDA(e)):
 		add(7, "read only")
-	case st.ReadOnly && (r.kind == "EDITABLETEXT" || r.kind == "CHECKBOX"):
+	case st.ReadOnly && (behaviourKindNVDA(e, r) == "EDITABLETEXT" || r.kind == "CHECKBOX"):
 		add(7, "read only")
 	}
 	popup := hasPopup(e) && r.kind != "COMBOBOX" && st.Autocomplete == nil
