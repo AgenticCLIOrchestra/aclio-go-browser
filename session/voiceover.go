@@ -310,7 +310,7 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 			}
 		}
 		return handled("VoiceOver's cursor isn't on a link, so it has no internet address to speak: nothing was said.")
-	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && k.isLetter():
+	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && isLetterKey(k):
 		if _, ok := voFindKeys[base]; !ok {
 			return handled("VoiceOver has no find command on this letter: nothing happened, and the key reached neither NVDA nor the page.")
 		}
@@ -1375,8 +1375,8 @@ func voToFragment(a *announcer, frag string) {
 	a.vo.cursor, a.vo.cursorFocus, a.vo.scope = desc.Node.BackendNodeID, voFocus(a), nil
 }
 
-// isLetter reports whether k's key is a letter.
-func (k key) isLetter() bool {
+// isLetterKey reports whether k's key is a letter.
+func isLetterKey(k key) bool {
 	r, _ := utf8.DecodeRuneInString(k.base)
 	return utf8.RuneCountInString(k.base) == 1 && (r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z')
 }
