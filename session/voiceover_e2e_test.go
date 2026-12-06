@@ -1156,8 +1156,9 @@ const roleWordsPage = `<!doctype html><title>Role words</title>
 
 // VoiceOver says the role Chromium gives it as AXRoleDescription: a text
 // field by its input type, a date picker, a colour well, a tooltip, a tree
-// grid; its rotor and Item Chooser list the same words. NVDA reads them as
-// before.
+// grid; its rotor and Item Chooser list the same words. NVDA reads the text
+// fields as before (its words for the date and colour inputs:
+// TestE2ENVDAWindowsRoles).
 func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, roleWordsPage), "/")

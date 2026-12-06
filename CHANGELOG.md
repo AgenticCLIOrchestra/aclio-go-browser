@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.166.0] - 2026-12-06
+
+### Added
+- `TestE2ENVDAWindowsRoles`; `TestAnnounceNVDARoles`, `TestAnnounceNVDAContext`, `TestNVDABrowseEnter`, `TestNVDAShouldPassThrough` and `TestNVDAElementsListLabel` cover the new words
+
+### Changed
+- NVDA says the role Chromium gives an element on Windows (`ax_platform_node_win.cc`), in NVDA's words (`controlTypes/role.py`, through its locale catalogue): a date input (`date`, `datetime-local`, `month`, `week`) is "date edit" (IA2_ROLE_DATE_EDITOR), not "edit"; a time input "grouping" (ROLE_SYSTEM_GROUPING), not "edit"; a colour input "color chooser" (IA2_ROLE_COLOR_CHOOSER), not "button"; `role="timer"` "clock" (ROLE_SYSTEM_CLOCK), `role="comment"` "comment" and `role="suggestion"` "suggestion" (IA2_ROLE_COMMENT, IA2_ROLE_SUGGESTION), which had no role word. On focus, NVDA+Tab, in browse mode, the Elements List, and as focus enters a timer, comment or suggestion (content to NVDA, so now spoken even unnamed). Tab puts Chrome's focus on a date or time input's spin buttons, which the session has the input in place of, so these inputs still behave as before: focus mode, their text and typing echo as an edit field's, a colour input as a button. VoiceOver is unchanged
+- The README's NVDA Roles bullet names them
+- NVDA reads a colour input's value as Chromium does on Windows (`GetValueForColorWell`), "100% red 0% green 0% blue" by integer division, not `#rrggbb` ("number ff0000"), on focus, in browse mode and when it changes
+
 ## [0.165.0] - 2026-12-06
 
 ### Added
@@ -1840,6 +1850,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.166.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.165.0...v0.166.0
 [0.165.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.164.0...v0.165.0
 [0.164.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.163.0...v0.164.0
 [0.163.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.162.0...v0.163.0

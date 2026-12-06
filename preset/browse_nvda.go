@@ -95,20 +95,29 @@ const (
 	BrowseDetail
 )
 
-// browseElement is f as Announce's element, for the shared NVDA wording.
+// browseElement is f as Announce's element, for the shared NVDA wording: a
+// date, time or colour input with its Chromium role (nvdaInputRoles), so
+// it is worded as on focus.
 func browseElement(f BrowseField) element {
-	return element{role: f.Role, name: f.Name, value: f.Value, description: f.Description, state: f.AXState}
+	e := element{role: f.Role, name: f.Name, value: f.Value, description: f.Description, state: f.AXState}
+	if _, ok := nvdaInputRoles[f.ChromeRole]; ok {
+		e.chromeRole = f.ChromeRole
+	}
+	return e
 }
 
 // NVDABrowseCategory is how NVDA presents f in browse mode under settings s
 // (nil for NVDA's defaults): a field whose document formatting setting is off
 // (reportLinks, reportHeadings, …, reportArticles, off by default) is layout.
+// A date, time or colour input is presented as the session's edit field or
+// button (behaviourKindNVDA).
 func NVDABrowseCategory(s *NVDASettings, f BrowseField) BrowseCategory {
-	r := roleOfNVDA(browseElement(f))
-	if layoutNVDA(settingsOrDefaults(s), r.kind, f.Name, f.Role != "listbox" || f.ReadOnly) {
+	e := browseElement(f)
+	kind := behaviourKindNVDA(e, roleOfNVDA(e))
+	if layoutNVDA(settingsOrDefaults(s), kind, f.Name, f.Role != "listbox" || f.ReadOnly) {
 		return BrowseLayout
 	}
-	switch r.kind {
+	switch kind {
 	case "TABLECELL", "TABLEROWHEADER", "TABLECOLUMNHEADER":
 		if f.Cell != nil {
 			return BrowseCell
@@ -196,7 +205,8 @@ func NVDAUsefulContent(text string) bool {
 // text field. A text field with a visible <label> doesn't repeat it: the
 // label was read as text.
 func NVDAAlwaysReportName(f BrowseField) bool {
-	kind := roleOfNVDA(browseElement(f)).kind
+	e := browseElement(f)
+	kind := behaviourKindNVDA(e, roleOfNVDA(e))
 	if kind == "LANDMARK" || kind == "REGION" {
 		return true
 	}
@@ -237,6 +247,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	e := browseElement(f)
 	r := roleOfNVDA(e)
 	role := roleWordNVDA(loc, e, r)
+	kind := behaviourKindNVDA(e, r) // a date, time or colour input behaves as the session's edit field or button
 	states := stateWordsNVDA(loc, set, e, r, nvdaFocus)
 	level := ""
 	if f.Level != nil && r.kind == "HEADING" {
@@ -266,7 +277,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	case reason == BrowseDetail:
 		// The character or word read next is the text.
 		f.Content = ""
-	case !NVDAUsefulContent(f.Content) && f.Name != "" && !f.Editable && nameIsContentNVDA(r.kind, f):
+	case !NVDAUsefulContent(f.Content) && f.Name != "" && !f.Editable && nameIsContentNVDA(kind, f):
 		// A field whose name is its content, with no useful text of its
 		// own (an icon button, its glyph a private use character; a check
 		// box with an aria-label), shows its name as its text.
@@ -295,7 +306,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	switch cat {
 	case BrowseSingleLine:
 		contentFirst := reason == BrowseQuickNav && !f.Editable &&
-			r.kind != "EDITABLETEXT" && r.kind != "COMBOBOX" && r.kind != "TREEVIEW" && r.kind != "LIST"
+			kind != "EDITABLETEXT" && r.kind != "COMBOBOX" && r.kind != "TREEVIEW" && r.kind != "LIST"
 		var out []string
 		if contentFirst {
 			out = appendNonEmpty(out, f.Content)
@@ -312,7 +323,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		}
 		out = appendNonEmpty(out, currentNVDA(loc, f.Current))
 		out = append(out, detailsNVDA(loc, f.Details)...)
-		value := f.Value
+		value := valueNVDA(browseElement(f))
 		if value == f.Name || value == f.Content || slices.Contains(nvdaSilentValueRoles, r.kind) {
 			value = ""
 		}
@@ -436,7 +447,8 @@ func NVDAExpandableControl(fe *FocusedElement) bool {
 	if fe == nil || fe.Ignored {
 		return false
 	}
-	if slices.Contains(alwaysPassThroughNVDA, roleOfNVDA(elementOf(fe)).kind) {
+	e := elementOf(fe)
+	if slices.Contains(alwaysPassThroughNVDA, behaviourKindNVDA(e, roleOfNVDA(e))) {
 		return true
 	}
 	return fe.Expanded != nil || fe.HasPopup != nil || fe.Autocomplete != nil
@@ -449,7 +461,9 @@ func shouldPassThroughNVDA(fe *FocusedElement, focus bool) bool {
 		return false
 	}
 	e := elementOf(fe)
-	r := roleOfNVDA(e)
+	// A date or time input as the session's edit field, a colour input as its
+	// button (behaviourKindNVDA).
+	r := nvdaRole{kind: behaviourKindNVDA(e, roleOfNVDA(e))}
 	editable := r.kind == "EDITABLETEXT"
 	if editable && !fe.Disabled {
 		return true

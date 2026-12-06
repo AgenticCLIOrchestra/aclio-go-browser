@@ -1,6 +1,7 @@
 package preset
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
@@ -48,7 +49,8 @@ func NVDAElementsListLabel(loc *nvdalocale.Locale, s *NVDASettings, kind string,
 		}
 		role := roleLabelNVDA(loc, r)
 		switch {
-		case kind == "formField" && (r.kind == "BUTTON" || r.kind == "TOGGLEBUTTON" || r.kind == "MENUBUTTON"):
+		case kind == "formField" && slices.Contains([]string{"BUTTON", "TOGGLEBUTTON", "MENUBUTTON"}, behaviourKindNVDA(e, r)):
+			// A colour input too, its name its content (behaviourKindNVDA).
 			parts = []string{first(content, f.Name, unlabeled), role, states}
 		case kind == "formField":
 			parts = []string{first(f.Name, unlabeled), role, states, content}
