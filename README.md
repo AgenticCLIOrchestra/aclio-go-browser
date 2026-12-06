@@ -581,10 +581,18 @@ the rest of VoiceOver's speech they are heard only in NVDA's focus mode.
   the one after it, a word deletion the word.
 - **Moving the caret** ("When moving the cursor: Speak text the cursor passes"): the arrows speak the character the
   caret passed, a word move the word passed ("there"), Home / End the text passed, and ArrowUp / ArrowDown and Page
-  Up / Page Down the line arrived on ("blank" when it's empty). A caret that didn't move says nothing, and a
-  selection change isn't echoed. In a rich text editor (a `contenteditable`) the lines are its blocks, as NVDA's
-  browse mode lays them out, so the line arrived on and the text passed are read from those (a move onto another
-  line passes "new line"), not from the editor's `innerText` with its blank lines between blocks.
+  Up / Page Down the line arrived on ("blank" when it's empty). A caret that didn't move says nothing. In a rich text
+  editor (a `contenteditable`) the lines are its blocks, as NVDA's browse mode lays them out, so the line arrived on
+  and the text passed are read from those (a move onto another line passes "new line"), not from the editor's
+  `innerText` with its blank lines between blocks.
+- **Selecting**: Chromium posts `NSAccessibilitySelectedTextChangedNotification` with the new selected range
+  (`kAXSelectedTextMarkerRangeAttribute`), and VoiceOver says how the selection changed. Extending it (Shift with the
+  arrows, by word, to Home / End or by line, or select-all: Control+A, Command+A on macOS) says the text newly
+  selected, then "selected" ("h", "selected"; "hello", "selected"); shrinking it says the text that left it, then
+  "unselected"; a plain arrow collapsing it says the text deselected, then "unselected". A single character is named
+  as when typed ("space", "comma"); a password field says nothing. In a rich text editor the text is read from its
+  lines as NVDA's buffer has them. Apple doesn't print these words: they are what users hear (medium confidence,
+  lower for collapsing). NVDA's own selection speech ("b selected") is unchanged.
 
 **NVDA's report commands.** NVDA's `globalCommands` that report something work in browse and focus mode alike (and
 in review mode, as in the mode NVDA was in). In browse mode they look at the browse mode cursor, otherwise at the

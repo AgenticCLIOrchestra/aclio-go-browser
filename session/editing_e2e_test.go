@@ -152,12 +152,27 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	expect("end", []string{"e"}, nil, press("End"))
 	// The word move is Alt+ArrowLeft in Chromium on macOS, where
 	// Control+ArrowLeft goes to the start of the line.
-	wordLeft := "Control+ArrowLeft"
+	wordLeft, wordRight := "Control+ArrowLeft", "Control+ArrowRight"
 	if runtime.GOOS == "darwin" {
-		wordLeft = "Alt+ArrowLeft"
+		wordLeft, wordRight = "Alt+ArrowLeft", "Alt+ArrowRight"
 	}
 	expect("word left", []string{"there"}, nil, press(wordLeft))
 	expect("arrow right", []string{"t"}, nil, press("ArrowRight"))
+	// Selecting: the text added, then "selected"; the text taken out (or
+	// deselected by a plain arrow), then "unselected". NVDA's own words
+	// for it are unchanged.
+	expect("select a character", []string{"h", "selected"}, []string{"h selected"}, press("Shift+ArrowRight"))
+	expect("select to the end", []string{"ere", "selected"}, nil, press("Shift+End"))
+	expect("shrink", []string{"e", "unselected"}, nil, press("Shift+ArrowLeft"))
+	expect("collapse", []string{"her", "unselected"}, nil, press("ArrowLeft"))
+	expect("select all", []string{"hi there", "selected"}, nil, press(selectAllKey()))
+	expect("collapse all", []string{"hi there", "unselected"}, nil, press("ArrowRight"))
+	if _, err := b.active.Evaluate(`() => document.getElementById('t').setSelectionRange(2, 2)`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	expect("select a space", []string{"space", "selected"}, []string{"space selected"}, press("Shift+ArrowRight"))
+	expect("collapse a space", []string{"space", "unselected"}, nil, press("ArrowRight"))
 
 	if err := b.active.Focus("#pw"); err != nil {
 		t.Fatal(err)
@@ -189,4 +204,10 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	expect("rich line down", []string{"Two words"}, nil, press("ArrowDown"))
 	expect("rich line up", []string{"x"}, nil, press("ArrowUp"))
 	expect("rich home", []string{"x"}, nil, press("Home"))
+	// Its selected text is read from those lines too.
+	expect("rich select a line", []string{"x", "selected"}, nil, press("Shift+End"))
+	expect("rich shrink", []string{"x", "unselected"}, nil, press("Shift+ArrowLeft"))
+	expect("rich line down again", []string{"Two words"}, nil, press("ArrowDown"))
+	expect("rich select a word", []string{"Two", "selected"}, nil, press("Shift+"+wordRight))
+	expect("rich collapse", []string{"Two", "unselected"}, nil, press("ArrowLeft"))
 }
