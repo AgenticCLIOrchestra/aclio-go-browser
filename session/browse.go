@@ -11,6 +11,7 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
 )
 
 // The simulated NVDA's browse mode: its virtual buffer read with a reading
@@ -197,9 +198,15 @@ type nvdaState struct {
 	// sel is browse mode's text selection, nil when nothing is selected;
 	// native is set while native selection mode mirrors it into the page
 	// (see selection.go). Native selection mode lasts across switches to
-	// focus mode and back, as NVDA's does.
-	sel    *selection
-	native bool
+	// focus mode and back, as NVDA's does. It belongs to the document: a
+	// new one starts with it off (see pageLoad), and tabNative keeps each
+	// other tab's while it isn't active (see attachAnnouncer). focusedDocs
+	// marks each tab whose document has had NVDA's first focus
+	// (_hadFirstGainFocus, see docFirstFocus).
+	sel         *selection
+	native      bool
+	tabNative   map[playwright.Page]bool
+	focusedDocs map[playwright.Page]bool
 	// clipboard is the text on the clipboard, as NVDA+C reads it: what NVDA
 	// or the page copied last (see announcerJS); "" until something is.
 	clipboard string
@@ -530,6 +537,30 @@ func switchMode(a *announcer, st *nvdaState, m action.NVDAMode, auto bool) {
 	case old == action.NVDAModeFocus && m == action.NVDAModeBrowse:
 		sayNVDA(a, tr(a, "Browse mode"))
 	}
+	if m == action.NVDAModeBrowse {
+		docFirstFocus(a, st) // the start page's first browse mode, say
+	}
+}
+
+// docFirstFocus is NVDA's first treeInterceptor_gainFocus on the active
+// tab's document (browseMode's _hadFirstGainFocus): the first time NVDA is
+// in browse or focus mode there (a page load, entering a tab, the start
+// page's first switch to browse mode), with the nativeSelectionMode setting
+// on, the document starts in native selection mode, silently, the page's
+// selection cleared and NVDA's put into it
+// (_initialize_nativeAppSelectionModeSupport). Later calls do nothing.
+func docFirstFocus(a *announcer, st *nvdaState) {
+	if a == nil || a.page == nil || st.focusedDocs[a.page] {
+		return
+	}
+	if st.focusedDocs == nil {
+		st.focusedDocs = map[playwright.Page]bool{}
+	}
+	st.focusedDocs[a.page] = true
+	if nvdaSettingsOf(st).NativeSelectionMode && modeAllowed(st, action.NVDAModeBrowse) {
+		st.sel = nil
+		_ = setNativeSelection(a, true)
+	}
 }
 
 // setNVDAMode sets b's simulated NVDA mode by hand (the zero value meaning
@@ -600,6 +631,13 @@ func setNVDAMode(b *Browser, m action.NVDAMode) error {
 	native := m == action.NVDAModeNativeSelection
 	if native {
 		m = action.NVDAModeBrowse
+	}
+	if m == action.NVDAModeBrowse && a.page != nil {
+		// The mode asked for wins over the setting's first focus.
+		if a.nvda.focusedDocs == nil {
+			a.nvda.focusedDocs = map[playwright.Page]bool{}
+		}
+		a.nvda.focusedDocs[a.page] = true
 	}
 	switchMode(a, a.nvda, m, false)
 	if m == action.NVDAModeBrowse {

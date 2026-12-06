@@ -934,7 +934,31 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 		cdp.Detach() //nolint:errcheck
 		return fmt.Errorf("session: attaching the announcer: %w", err)
 	}
+	entered := false
+	if st := a.nvda; st != nil && a.page != nil && a.page != p {
+		// Each tab is its own document, with its own native selection mode:
+		// the tab left keeps its, the tab entered gets its back (off in one
+		// never entered, until its first focus below).
+		if st.tabNative == nil {
+			st.tabNative = map[playwright.Page]bool{}
+		}
+		st.tabNative[a.page] = st.native
+		st.native = st.tabNative[p]
+		for q := range st.tabNative {
+			if q.IsClosed() {
+				delete(st.tabNative, q)
+				delete(st.focusedDocs, q)
+			}
+		}
+		entered = true
+	}
 	a.page, a.cdp, a.last, a.hint = p, cdp, nil, nil
+	if st := a.nvda; entered {
+		switch modeOf(st) {
+		case action.NVDAModeFocus, action.NVDAModeBrowse, action.NVDAModeNativeSelection:
+			docFirstFocus(a, st) // a tab NVDA hasn't been in yet
+		}
+	}
 	if a.nvda != nil {
 		resetCursor(a.nvda) // another document: NVDA's reading cursor starts at its top
 	}

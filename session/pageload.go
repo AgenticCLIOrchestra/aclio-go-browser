@@ -24,6 +24,13 @@ import (
 //     the cursor's line.
 //   - With enableOnPageLoad off: focus mode, and "<title> document".
 //
+// A new document starts with single letter navigation on and native
+// selection mode off (each browse mode document has its own, cursorManager's
+// _nativeAppSelectionMode). With nativeSelectionMode (off by default), it
+// starts in native selection mode instead, before the above and silently:
+// the page's selection cleared and NVDA's put into it
+// (_initialize_nativeAppSelectionModeSupport).
+//
 // Only a top document that loads while the screen readers are announcing
 // does this, in the active tab (a tab that loaded in the background does it
 // when it becomes active), when NVDA is in focus, browse or native
@@ -39,6 +46,12 @@ func pageLoad(a *announcer, js string) {
 	}
 	st := a.nvda
 	st.letterNavOff = false // a new document's browse mode starts with single letter navigation on
+	st.native = false       // and native selection mode off (cursorManager's _nativeAppSelectionMode)
+	// It hasn't had NVDA's first focus yet, whatever mode NVDA is in: loaded
+	// while asleep (or reviewing), it has it at the first switch to browse
+	// mode after (switchMode's docFirstFocus), as NVDA's tree interceptor
+	// gains focus only once NVDA is awake.
+	delete(st.focusedDocs, a.page)
 	if !e.Focused {
 		a.last = nil // focus is on the document
 	}
@@ -51,6 +64,12 @@ func pageLoad(a *announcer, js string) {
 		return
 	}
 	set := nvdaSettingsOf(st)
+	// Reloaded, the address is the same and the cursor already where it
+	// was; a new address takes where the cursor was when it was last left.
+	moved := a.page.URL() != st.url
+	// A new document's first focus, before the focus event and the mode it
+	// brings: native selection mode with the setting on.
+	docFirstFocus(a, st)
 	if a.last != nil && set.AutoPassThroughOnFocusChange && preset.NVDAShouldPassThrough(a.last) {
 		if modeOf(st) != action.NVDAModeFocus {
 			switchMode(a, st, action.NVDAModeFocus, true)
@@ -75,9 +94,6 @@ func pageLoad(a *announcer, js string) {
 	if modeOf(st) == action.NVDAModeFocus {
 		switchMode(a, st, action.NVDAModeBrowse, false)
 	}
-	// Reloaded, the address is the same and the cursor already where it
-	// was; a new address takes where the cursor was when it was last left.
-	moved := a.page.URL() != st.url
 	buf, err := vbufFor(a)
 	if err != nil {
 		return

@@ -393,6 +393,9 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	if !s.AutoSayAllOnPageLoad {
 		lines = append(lines, `A page that loads in browse mode isn't read through: NVDA says "<title> document" and the first line.`)
 	}
+	if s.NativeSelectionMode {
+		lines = append(lines, "Each page starts in native selection mode (silently), when it loads or NVDA is first in browse mode there: NVDA's selection is mirrored into the page's, and Control+C in browse mode reaches the page.")
+	}
 	if !s.PassThroughAudioIndication {
 		lines = append(lines, `NVDA says "Focus mode" / "Browse mode" instead of playing its mode sounds.`)
 	}
@@ -646,7 +649,9 @@ another mode), and NVDA is back in the mode it was in.`, action.NVDAModeInputHel
 NVDA+Shift+F10 in browse mode; NVDA says "Native app selection mode enabled"
 / "disabled"): NVDA's text selection is mirrored into the page's own
 selection, and Control+C reaches the page, which copies it itself (so its copy
-handlers run), instead of NVDA copying it. Everything else is as in "Browse".`, action.NVDAModeNativeSelection)
+handlers run), instead of NVDA copying it. Everything else is as in "Browse".
+It belongs to the page: a new page starts with it off unless NVDA's settings
+say otherwise, and each tab keeps its own.`, action.NVDAModeNativeSelection)
 	}
 	if slices.Contains(allowed, action.NVDAModeReview) {
 		text += fmt.Sprintf(`

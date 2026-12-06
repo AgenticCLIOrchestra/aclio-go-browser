@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.160.0] - 2026-12-06
+
+### Added
+- `NVDASettings.NativeSelectionMode` (NVDA's "Native selection mode on page load", `virtualBuffers.nativeSelectionMode`, off by default): each page starts in native selection mode at NVDA's first focus on it (`_hadFirstGainFocus`: when it loads, when its tab is first entered, or the start page's first switch to browse mode), silently, the page's selection cleared and NVDA's put into it (`_initialize_nativeAppSelectionModeSupport`), before NVDA's page load handling. The README's settings list and the agent's prompt mention it
+- `TestE2ESelectionPerDocument`, `TestE2EPageLoadNativeSelectionMode`, `TestE2EFirstFocusNativeSelectionMode`
+
+### Changed
+- Native selection mode belongs to each document, as NVDA's `_nativeAppSelectionMode` does: a page that loads (`goTo`, a link, a reload) starts with it off, so NVDA is back in `Browse` and Control+C copies NVDA's own selection. Each tab keeps its own, which switching back to it restores. The README and the agent's prompt say so
+
 ## [0.159.0] - 2026-12-06
 
 ### Added
@@ -1776,6 +1785,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.160.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.159.0...v0.160.0
 [0.159.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.158.0...v0.159.0
 [0.158.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.157.0...v0.158.0
 [0.157.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.156.0...v0.157.0

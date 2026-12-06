@@ -367,6 +367,9 @@ native selection mode on (also NVDA+Shift+F10 in browse mode, as NVDA's `toggleN
 buffer supports): NVDA says "Native app selection mode enabled" / "disabled", mirrors its text selection (see Browse
 mode below) into the page's own selection, and lets Control+C reach the page, which copies the selection itself (its
 copy handlers run). It lasts across switches to focus mode and back, as NVDA's does; setting `Browse` turns it off.
+It belongs to the page, as NVDA's `_nativeAppSelectionMode` belongs to each browse mode document: a new page (`goTo`,
+a link, a reload) starts with it off, back in `Browse` with Control+C copying NVDA's own selection (unless
+`NVDASettings.NativeSelectionMode` is on), and each tab keeps its own, which switching back to it restores.
 `Sleep` puts NVDA to sleep (also NVDA+Shift+S, NVDA+Shift+Z in the laptop layout, as NVDA's
 `toggleCurrentAppSleepMode`): NVDA says "Sleep mode on" and then ignores the page entirely, saying nothing about it (and
 VoiceOver is off), and every key reaches the page, browse mode's and NVDA's commands included, except that key, the one
@@ -887,7 +890,10 @@ the defaults. `session.NVDASettings` reads them as they are now.
   they say. NVDA's `reportEmphasis` has no setting here: only its Internet Explorer buffer (MSHTML) gives text the
   "strong" / "emphasised" attributes it reads, so in Chrome `<em>` and `<strong>` say nothing either way.
 - **Page load:** `EnableOnPageLoad` (a page that loads starts in browse mode) and `AutoSayAllOnPageLoad` (it is read
-  through), both on; see browse mode's page load.
+  through), both on; see browse mode's page load. `NativeSelectionMode` (NVDA's "Native selection mode on page load",
+  `virtualBuffers.nativeSelectionMode`, off): each page starts in native selection mode, silently, at NVDA's first
+  focus on it (`_hadFirstGainFocus`): when it loads, when its tab is first entered, or, for the start page, NVDA's
+  first switch to browse mode there.
 - **Browse mode:** with `AutoPassThroughOnFocusChange` off, focus moving doesn't switch between browse and focus mode.
   With `AutoPassThroughOnCaretMove` on (NVDA's `autoPassThroughOnCaretMove`, off), a caret move (arrows, Home / End,
   Page Up / Down, not quick navigation) onto a field or widget NVDA can't operate in browse mode focuses it, silently,
@@ -1234,7 +1240,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     `autoSayAllOnPageLoad`). A key pressed in the same `Perform` cuts it off, as any NVDA speech, and the cursor stays
     where say all started.
   - **Settings:** with `NVDASettings.AutoSayAllOnPageLoad` off, it says "<title> document" and the cursor's line
-    instead. With `EnableOnPageLoad` off, it goes to focus mode and says "<title> document".
+    instead. With `EnableOnPageLoad` off, it goes to focus mode and says "<title> document". With
+    `NativeSelectionMode` on, the page starts in native selection mode first, with no message (NVDA's
+    `_initialize_nativeAppSelectionModeSupport`: the page's selection cleared, then NVDA's put into it); off, it starts
+    with native selection mode off, whatever the page before had.
 
   Only loads after `StartAnnouncing` count, so `Run`'s start pages don't, and a tab that loaded in the background
   counts when it becomes active. Nothing happens in sleep, review or input help mode, or for a preset whose modes
