@@ -79,6 +79,29 @@ func TestFragmentMove(t *testing.T) {
 	}
 }
 
+// NVDA's browse mode keeps its document, and its cursor, when only the
+// URL's fragment changes; a fragment dropped, another page or a first URL
+// is another document.
+func TestFragmentMoveSameDocument(t *testing.T) {
+	for _, c := range []struct {
+		was, url string
+		want     bool
+	}{
+		{"http://x/a", "http://x/a#main", true},
+		{"http://x/a#top", "http://x/a#main", true},
+		{"http://x/a#main", "http://x/a#main", true},
+		{"http://x/a#main", "http://x/a#", true},
+		{"http://x/a#main", "http://x/a", false},
+		{"http://x/a", "http://x/b#main", false},
+		{"http://x/a", "http://x/a?q=1#main", false},
+		{"", "http://x/a#main", false},
+	} {
+		if got := sameDocument(c.was, c.url); got != c.want {
+			t.Errorf("sameDocument(%q, %q) = %v, want %v", c.was, c.url, got, c.want)
+		}
+	}
+}
+
 func axn(id, parent string, role string, internal bool, name string, children ...string) cdpAXNode {
 	n := cdpAXNode{NodeID: id, ParentID: parent, ChildIDs: children}
 	typ := "role"

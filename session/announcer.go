@@ -85,12 +85,13 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // json} entries (a delivery's DOM changes as data, liveBatch), {kind:
 // "value", json} entries (the elements whose range value changed,
 // valueChange), {kind: "load", json} entries (the top document loaded,
-// pageLoad) and {kind: "clip", text} entries (text the page put on the
-// clipboard, for NVDA+C); next() hands over a focus entry's element (the
-// document when focus was lost), a focusin's JSON behind 'm', a batch's
-// behind 'd', a value entry's behind 'v', a load entry's behind 'l' and a
-// clipboard entry's text behind 'c'; node(id) the node a batch or value
-// entry calls id.
+// pageLoad), {kind: "anchor", json} entries (the top document scrolled to a
+// fragment's target, scrolledToAnchor) and {kind: "clip", text} entries
+// (text the page put on the clipboard, for NVDA+C); next() hands over a
+// focus entry's element (the document when focus was lost), a focusin's
+// JSON behind 'm', a batch's behind 'd', a value entry's behind 'v', a load
+// entry's behind 'l', an anchor entry's behind 'a' and a clipboard entry's
+// text behind 'c'; node(id) the node a batch or value entry calls id.
 //
 // Focus: it queues the focused element on every focusin, on input / change
 // events of the focused element, and on changes to the attributes of the
@@ -432,6 +433,33 @@ const announcerJS = `(() => {
   if (window.top === window && document.readyState !== 'complete') {
     window.addEventListener('load', () => push({ kind: 'load', json: JSON.stringify({ focused: !!focused() }) }), { once: true });
   }
+  // The top document scrolling to a fragment's target (Blink's
+  // scrolled-to-anchor), for Go (scrollanchor.go): a fragment navigation
+  // that isn't a history traversal, by a link, a click or a script setting
+  // location.hash, the same fragment again included (no hashChange then),
+  // with where the document was and where it goes; not history.pushState
+  // or replaceState, which don't scroll. It is queued once the navigation
+  // has run, after the focus it may bring.
+  if (window.top === window && window.navigation) {
+    let viaHistory = false;
+    for (const m of ['pushState', 'replaceState']) {
+      const orig = History.prototype[m];
+      if (typeof orig !== 'function') continue;
+      History.prototype[m] = function () {
+        viaHistory = true;
+        try { return orig.apply(this, arguments); } finally { viaHistory = false; }
+      };
+    }
+    const base = (u) => u.split('#')[0];
+    window.navigation.addEventListener('navigate', (e) => {
+      if (viaHistory || e.navigationType === 'traverse' || !e.destination || !e.destination.sameDocument) return;
+      const from = location.href, url = e.destination.url;
+      if (!url.includes('#') || base(url) !== base(from)) return;
+      setTimeout(() => {
+        if (!e.defaultPrevented && location.href === url) push({ kind: 'anchor', json: JSON.stringify({ from, url }) });
+      }, 0);
+    });
+  }
   // Range values: the ids of the elements whose aria-valuenow,
   // aria-valuetext or value attribute changed in one delivery (a
   // <progress>'s value reflects to its attribute), for Go to read their
@@ -524,6 +552,7 @@ const announcerJS = `(() => {
       if (e.kind === 'focusin') return 'm' + e.json;
       if (e.kind === 'value') return 'v' + e.json;
       if (e.kind === 'load') return 'l' + e.json;
+      if (e.kind === 'anchor') return 'a' + e.json;
       if (e.kind === 'notify') return 'n' + e.json;
       return e.el;
     },
@@ -683,6 +712,12 @@ func processLocked(a *announcer) {
 			if v != "" && v[0] == 'l' && src.frame == nil { // the page loaded: NVDA's browse mode starts on it, VoiceOver's cursor moves to it
 				pageLoad(a, v[1:])
 				voPageLoad(a, v[1:]) // after NVDA's, whose browse mode turns VoiceOver off
+				continue
+			}
+			if v != "" && v[0] == 'a' { // the top document scrolled to a fragment's target: NVDA's cursor follows
+				if src.frame == nil {
+					scrolledToAnchor(a, v[1:])
+				}
 				continue
 			}
 			if v != "" && v[0] == 'n' { // the page called ariaNotify
