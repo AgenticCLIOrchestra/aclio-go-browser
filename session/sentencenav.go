@@ -18,7 +18,8 @@ import (
 // past either end of the text nothing moves, and the sentence at the caret
 // is read again. The move is taken from the caret before the key, as on
 // Windows (Playwright on macOS makes Option+Up arrow a move to the
-// paragraph's start). A rich text editor isn't moved yet.
+// paragraph's start). A rich text editor moves the same, over its text as
+// NVDA reads it, the sentence read with its fields (moveRichSentence).
 
 // sentenceMove is where moving by sentence from rune offset off of text
 // puts the caret, forward or back, and whether it moved.

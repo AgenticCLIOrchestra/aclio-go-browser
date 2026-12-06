@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.149.0] - 2026-12-06
+
+### Added
+- NVDA reports an item that becomes selected (`aria-selected="true"`) inside what the focused element controls (any of its `aria-controls` targets, each a Chromium IA2 controller-for relation, which NVDA loops over), with no `aria-activedescendant`, as focus, alone ("Rome 2 of 2"), cancelling its speech first, as NVDA's `event_selection` does on Chromium's EVENT_OBJECT_SELECTION; focus stays put, and VoiceOver says nothing of it
+- In a rich text editor (a contenteditable) in focus mode, NVDA's table navigation: Control+Alt with the arrows, Page Up / Page Down and Home / End move the caret by table cell, and NVDA+Control+Alt with the arrows read a row or column, as in browse mode (NVDA's `Ia2Web.Editor` is a `DocumentWithTableNavigation`), over the editor's text with its speech state
+- In a rich text editor, the `singleLineBreak` / `multiLineBreak` paragraph styles move the caret (a line the editor wraps doesn't end a paragraph), and Alt+ArrowDown / ArrowUp move it by sentence, the sentence read with its fields
+- `preset.NVDAFocusCancel`, `ContextItem.TableCell`
+- `TestE2EFocusEnteredMenuBar`, `TestE2EFocusEnteredTableCell`, `TestE2EFocusEnteredStates`, `TestE2EControlsSelection`, `TestE2ERichEditorTableNavigation`, `TestE2ERichEditorParagraphStyle`, `TestE2ERichEditorSentencesAndLanguage`
+
+### Changed
+- NVDA speaks the ancestors focus enters as its `focusEntered` event does (`getObjectSpeech` with OutputReason.FOCUSENTERED, `isPresentableFocusAncestor`, `presentationType`): their states, `aria-current` and `aria-details` too, but not their value, level or keyboard shortcut (a list's but kept); a table cell with its name and place, its row's and column's headers and numbers as they changed ("Ann row 2 Name column 1 Ann link"), unless it is unnamed with tables or cell coordinates off; an unnamed grouping, frame, property page, form or region only with a description or an `aria-roledescription`; never a progress bar or edit field
+- Focus entering a menu bar, a menu or a menu item says nothing for it in NVDA (no "menu bar" tabbing into one): NVDA cancels its speech instead, so what it was still saying in the same batch is cut off. VoiceOver is unchanged
+- A rich text editor's focus mode speech is in its text's language: moving by character, word and sentence, Backspace, Delete and selecting, the switch reported
+- `TestE2ENVDAPosition` expects no "Edit", "menu" in NVDA as focus enters the menu, which cancels its speech instead
+
 ## [0.148.0] - 2026-12-06
 
 ### Added
@@ -1639,6 +1654,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.149.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.148.0...v0.149.0
 [0.148.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.147.0...v0.148.0
 [0.147.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.146.0...v0.147.0
 [0.146.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.145.0...v0.146.0

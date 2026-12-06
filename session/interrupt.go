@@ -246,3 +246,25 @@ func noteFocusSpeech(a *announcer, node, from int, moved bool) {
 		a.focusSpans = append(a.focusSpans, focusSpan{from: from, to: len(a.said), node: node})
 	}
 }
+
+// cancelForFocus cuts off what NVDA said in the batch when it cancels its
+// speech as focus moves to fe after prev (preset.NVDAFocusCancel: focus
+// entering a menu bar, a menu or a menu item): everything before
+// a.said[from:], where fe's focus speech starts, and the items of that
+// speech said for the ancestors focus entered before the menu.
+func cancelForFocus(a *announcer, fe, prev *preset.FocusedElement, from int) {
+	if !a.batching || modeOf(a.nvda) == action.NVDAModeSleep {
+		return
+	}
+	n, ok := preset.NVDAFocusCancel(settingsOf(a), fe, prev)
+	if !ok {
+		return
+	}
+	cutOffNVDA(a, a.batchFrom, from)
+	for i := from; i < len(a.said) && n > 0; i++ {
+		if a.said[i].NVDA {
+			a.said[i].NVDACutOff = true
+			n--
+		}
+	}
+}

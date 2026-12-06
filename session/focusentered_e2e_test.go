@@ -1,0 +1,148 @@
+package session
+
+import (
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+)
+
+// Tabbing into a menu bar's item: NVDA says nothing for the menu bar
+// (event_focusEntered cancels its speech instead), so what it was saying in
+// the same batch is cut off; VoiceOver still says it.
+func TestE2EFocusEnteredMenuBar(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<button id="before">Before</button>'
+		+ '<div role="menubar" aria-label="Main"><div role="menuitem" tabindex="0">File</div><div role="menuitem" tabindex="-1">Edit</div></div>'`))
+	do(t, b, js(`document.getElementById('before').focus()`))
+	TakeAnnouncements(b)
+	do(t, b, press("Tab"))
+	vo, nvda := heardBoth(t, b, "File", 2*time.Second)
+	if slices.Contains(nvda, "menu bar") || len(nvda) == 0 || nvda[0] != "File" {
+		t.Errorf("into the menu bar: NVDA %q, want no menu bar, File first", nvda)
+	}
+	if !slices.Contains(vo, "menu bar") {
+		t.Errorf("into the menu bar: VoiceOver %q, want its menu bar", vo)
+	}
+
+	// In one batch: what NVDA said for the button before is cut off as focus
+	// enters the menu bar.
+	do(t, b, js(`document.getElementById('before').blur()`))
+	TakeAnnouncements(b)
+	do(t, b, js(`document.getElementById('before').focus()`), press("Tab"))
+	cut := map[string]bool{}
+	for _, a := range TakeAnnouncements(b) {
+		if a.NVDA {
+			cut[a.Text] = a.NVDACutOff
+		}
+	}
+	if c, ok := cut["Before"]; !ok || !c {
+		t.Errorf("Before: heard %v, cut off %v; want cut off (%v)", ok, c, cut)
+	}
+	if c, ok := cut["File"]; !ok || c {
+		t.Errorf("File: heard %v, cut off %v; want heard whole (%v)", ok, c, cut)
+	}
+}
+
+// Tabbing to a link in a data table's cell: NVDA says the cell as focus
+// enters it, before the link: its name (Chromium names a cell from its
+// contents, and NVDA leaves a named cell's role unsaid), its row's and
+// column's headers and numbers (the row's only when the row changed); the
+// row itself is silent. VoiceOver says none of it, and gives each link its
+// hint (hints.go).
+func TestE2EFocusEnteredTableCell(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<button id="start">Start</button><table aria-label="People">'
+		+ '<tr><th>Name</th><th>Mail</th></tr>'
+		+ '<tr><td><a href="#ann">Ann</a></td><td><a href="#ann-mail">Write</a></td></tr>'
+		+ '<tr><td><a href="#bob">Bob</a></td><td>none</td></tr>'
+		+ '</table>'`))
+	do(t, b, js(`document.getElementById('start').focus()`))
+	TakeAnnouncements(b)
+	for _, s := range []struct {
+		vo, nvda []string
+	}{
+		{[]string{"People", "table", "3 rows, 2 columns", "Ann", "link", linkHint}, []string{"People", "table", "Ann", "row 2", "Name", "column 1", "Ann", "link"}},
+		{[]string{"Write", "link", linkHint}, []string{"Write", "Mail", "column 2", "Write", "link"}},
+		{[]string{"Bob", "link", linkHint}, []string{"Bob", "row 3", "Name", "column 1", "Bob", "link"}},
+	} {
+		do(t, b, press("Tab"))
+		last := s.nvda[len(s.nvda)-1]
+		vo, nvda := heardBoth(t, b, last, 2*time.Second)
+		if !reflect.DeepEqual(nvda, s.nvda) {
+			t.Errorf("NVDA %q, want %q", nvda, s.nvda)
+		}
+		if !reflect.DeepEqual(vo, s.vo) {
+			t.Errorf("VoiceOver %q, want %q", vo, s.vo)
+		}
+	}
+}
+
+// A combo box whose aria-controls list box has its options selected by
+// aria-selected, with no aria-activedescendant: NVDA reports each option
+// newly selected as focus (event_selection on an item inside what the focus
+// controls), alone; VoiceOver says nothing. Unselecting says nothing, nor
+// does selecting in a list box the focus doesn't control; once it controls
+// it too, as a second aria-controls target, it does.
+func TestE2EControlsSelection(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<input id="city" role="combobox" aria-label="City" aria-expanded="true" aria-controls="cities">'
+		+ '<div role="listbox" id="cities" aria-label="Cities">'
+		+ '<div role="option" id="o1" aria-selected="false">Paris</div>'
+		+ '<div role="option" id="o2" aria-selected="false">Rome</div></div>'
+		+ '<div role="listbox" id="other" aria-label="Other"><div role="option" id="x1" aria-selected="false">Oslo</div></div>'`))
+	do(t, b, js(`document.getElementById('city').focus()`))
+	TakeAnnouncements(b)
+	sel := func(id, v string) string {
+		return `document.getElementById('` + id + `').setAttribute('aria-selected', '` + v + `')`
+	}
+	do(t, b, js(sel("o1", "true")))
+	if vo, nvda := heardBoth(t, b, "1 of 2", 2*time.Second); !reflect.DeepEqual(nvda, []string{"Paris", "1 of 2"}) || len(vo) != 0 {
+		t.Errorf("Paris selected: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	do(t, b, js(sel("o1", "false")+`; `+sel("o2", "true")))
+	if vo, nvda := heardBoth(t, b, "2 of 2", 2*time.Second); !reflect.DeepEqual(nvda, []string{"Rome", "2 of 2"}) || len(vo) != 0 {
+		t.Errorf("Rome selected: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	do(t, b, js(sel("o2", "false")))
+	do(t, b, js(sel("x1", "true")))
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); len(nvda) != 0 || len(vo) != 0 {
+		t.Errorf("unselected, or outside: NVDA %q, VoiceOver %q, want nothing", nvda, vo)
+	}
+	// Every aria-controls target counts, as NVDA loops over controllerFor:
+	// the selection in the second one is reported.
+	do(t, b, js(sel("x1", "false")+`; document.getElementById('city').setAttribute('aria-controls', 'missing cities other')`))
+	TakeAnnouncements(b)
+	do(t, b, js(sel("x1", "true")))
+	if vo, nvda := heardBoth(t, b, "1 of 1", 2*time.Second); !reflect.DeepEqual(nvda, []string{"Oslo", "1 of 1"}) || len(vo) != 0 {
+		t.Errorf("Oslo selected in the second target: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	// Focus stayed on the combo box: NVDA+Tab says it.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); len(nvda) == 0 || nvda[0] != "City" {
+		t.Errorf("NVDA+Tab: NVDA %q, want the combo box", nvda)
+	}
+}
+
+// An ancestor focus enters says its states, aria-current and details, as
+// NVDA's focusEntered speaks it, but not its keyboard shortcut; VoiceOver
+// says its name and role alone.
+func TestE2EFocusEnteredStates(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<button id="start">Start</button>'
+		+ '<div role="radiogroup" aria-label="Size" aria-required="true" aria-current="step" aria-details="help" aria-keyshortcuts="Alt+S">'
+		+ '<input type="radio" name="s" aria-label="Small"></div><div id="help">Pick one</div>'`))
+	do(t, b, js(`document.getElementById('start').focus()`))
+	TakeAnnouncements(b)
+	do(t, b, press("Tab"))
+	vo, nvda := heardBoth(t, b, "1 of 1", 2*time.Second)
+	if want := []string{"Size", "grouping", "required", "current step", "has details", "Small", "radio button", "not checked", "1 of 1"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("NVDA %q, want %q", nvda, want)
+	}
+	if len(vo) < 2 || vo[0] != "Size" || slices.Contains(vo, "current step") {
+		t.Errorf("VoiceOver %q, want the group's name and role alone first", vo)
+	}
+}

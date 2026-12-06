@@ -48,6 +48,26 @@ func TestTableNavigation(t *testing.T) {
 	if st.line != line || st.offset != offset {
 		t.Errorf("reading the row moved the cursor to %d:%d", st.line, st.offset)
 	}
+	// The keys, which a rich text editor takes in focus mode too: Control+Alt
+	// with the arrows, Page Up / Page Down and Home / End; NVDA+Control+Alt
+	// with the arrows.
+	for _, c := range []struct {
+		k    key
+		want bool
+	}{
+		{key{base: "ArrowDown", ctrl: true, alt: true}, true},
+		{key{base: "PageDown", ctrl: true, alt: true}, true},
+		{key{base: "End", ctrl: true, alt: true}, true},
+		{key{base: "ArrowUp", ctrl: true, alt: true, nvda: true}, true},
+		{key{base: "Home", ctrl: true, alt: true, nvda: true}, false},
+		{key{base: "ArrowDown", ctrl: true, alt: true, shift: true}, false},
+		{key{base: "ArrowDown", ctrl: true}, false},
+		{key{base: "ArrowDown", alt: true}, false},
+	} {
+		if got := tableKey(c.k); got != c.want {
+			t.Errorf("tableKey(%+v) = %v, want %v", c.k, got, c.want)
+		}
+	}
 }
 
 // An empty cell is a line of its own, read "blank".

@@ -449,6 +449,14 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 			}
 		}
 	}
+	// A rich text editor's text before a key NVDA moves its caret for
+	// itself: by sentence, or by paragraph in a paragraph style of its own.
+	style := nvdaSettingsOf(a.nvda).ParagraphStyle
+	ownParagraph := kind == editMoveParagraph && (style == preset.NVDAParagraphSingleLineBreak || style == preset.NVDAParagraphMultiLineBreak)
+	var richBefore richText
+	if before.Rich && (kind == editMoveSentence || ownParagraph) {
+		richBefore = richTextOf(a)
+	}
 	caretNow := func() fieldCaret {
 		if rich {
 			if c := richCaretOf(a); c.OK {
@@ -492,10 +500,14 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 		return err
 	}
 	// A paragraph style of NVDA's own moves the caret itself, the key not
-	// reaching the page (see fieldparagraph.go).
-	if style := nvdaSettingsOf(a.nvda).ParagraphStyle; kind == editMoveParagraph && before.OK && !before.Rich &&
-		(style == preset.NVDAParagraphSingleLineBreak || style == preset.NVDAParagraphMultiLineBreak) {
-		moveFieldParagraph(a, before, style, k.base == "ArrowDown", skim)
+	// reaching the page (see fieldparagraph.go), in a rich text editor too
+	// (its text as NVDA reads it, see richedit.go).
+	if ownParagraph && before.OK && (!before.Rich || richBefore.ok) {
+		if before.Rich {
+			moveRichParagraph(a, richBefore, style, k.base == "ArrowDown", skim)
+		} else {
+			moveFieldParagraph(a, before, style, k.base == "ArrowDown", skim)
+		}
 		a.mu.Unlock()
 		return nil
 	}
@@ -528,7 +540,11 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 	processAnnouncements(a)
 	a.mu.Lock()
 	if kind == editMoveSentence {
-		moveBySentence(a, before, k.base == "ArrowDown", skim)
+		if before.Rich {
+			moveRichSentence(a, richBefore, k.base == "ArrowDown", skim)
+		} else {
+			moveBySentence(a, before, k.base == "ArrowDown", skim)
+		}
 		a.mu.Unlock()
 		return nil
 	}

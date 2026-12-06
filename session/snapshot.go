@@ -285,7 +285,8 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	fe.Context, fe.NodeID, fe.ChromeRole = ax.Context, ax.NodeID, ax.ChromeRole
 	contextAriaDescriptions(s, fe.Context, ax.ContextIDs)
 	dialogDescriptions(s, fe.Context, ax.ContextIDs)
-	contextSorts(s, fe.Context, ax.ContextIDs)
+	contextAttributes(s, fe.Context, ax.ContextIDs)
+	contextExtras(s, fe.Context, ax.ContextIDs, ax.ContextDetails, 0)
 	axExtras(s, ax, &fe.AXState)
 	tableSizes(s, fe.Context, ax.ContextIDs)
 	if ax.Role != nil && slices.Contains(tableRoles, *ax.Role) {
@@ -314,7 +315,8 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		ad.NodeID, ad.Current, ad.ChromeRole, ad.Sort = ax.NodeID, current, ax.ChromeRole, headerSort(ax.Role, sort)
 		// Its ancestors inside the focused element (a group of options, say).
 		if i := slices.Index(ax.ContextIDs, fe.NodeID); i >= 0 {
-			contextSorts(s, ax.Context[i+1:], ax.ContextIDs[i+1:])
+			contextAttributes(s, ax.Context[i+1:], ax.ContextIDs[i+1:])
+			contextExtras(s, ax.Context, ax.ContextIDs, ax.ContextDetails, i+1)
 			ad.Context = slices.Clone(ax.Context[i+1:])
 			contextAriaDescriptions(s, ad.Context, ax.ContextIDs[i+1:])
 		}
@@ -327,14 +329,17 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	return nil
 }
 
-// contextSorts gives each row or column header in ctx (with
-// backendDOMNodeIds ids) its aria-sort, which Chromium's tree for CDP leaves
-// out, as Chromium reads it (ariaSort), in its states.
-func contextSorts(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
+// contextAttributes gives each item of ctx (with backendDOMNodeIds ids)
+// what Chromium's tree for CDP leaves out of its states, read from its
+// attributes as Chromium reads them: a row or column header's aria-sort
+// (ariaSort), and any item's aria-current (ariaCurrent), which NVDA says as
+// focus enters it.
+func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
 	for i := range ctx {
-		if i >= len(ids) || (ctx[i].Role != "columnheader" && ctx[i].Role != "rowheader") {
+		if i >= len(ids) || ids[i] == 0 {
 			continue
 		}
+		header := ctx[i].Role == "columnheader" || ctx[i].Role == "rowheader"
 		var desc struct {
 			Node struct {
 				Attributes []string `json:"attributes"`
@@ -344,9 +349,35 @@ func contextSorts(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) 
 			continue
 		}
 		for j := 0; j+1 < len(desc.Node.Attributes); j += 2 {
-			if desc.Node.Attributes[j] == "aria-sort" {
+			switch name := strings.ToLower(desc.Node.Attributes[j]); {
+			case name == "aria-sort" && header:
 				ctx[i].State.Sort = ariaSort(desc.Node.Attributes[j+1])
+			case name == "aria-current":
+				if c := ariaCurrent(desc.Node.Attributes[j+1]); c != "" {
+					ctx[i].State.Current = &c
+				}
 			}
+		}
+	}
+}
+
+// contextExtras gives each item of ctx (with backendDOMNodeIds ids, and its
+// aria-details targets' details) from index from on what NVDA says of it as
+// focus enters it that the session works out: its aria-details targets'
+// kinds (as axExtras gives a focused element's), and for a table cell its
+// place in its table (as a focused cell's, focusedCell), its table found
+// among the items before it.
+func contextExtras(s playwright.CDPSession, ctx []preset.ContextItem, ids []int, details [][]int, from int) {
+	if len(ids) != len(ctx) {
+		return
+	}
+	for i := from; i < len(ctx); i++ {
+		if i < len(details) && len(details[i]) > 0 {
+			ctx[i].State.Details = detailsKinds(s, details[i])
+		}
+		role := ctx[i].Role
+		if t := cellTable(&role, ctx[:i], ids[:i]); t != 0 {
+			ctx[i].TableCell = focusedCell(s, t, ids[i])
 		}
 	}
 }
@@ -504,7 +535,32 @@ func axChildren(s playwright.CDPSession, id int, budget *int) []cdpAXNode {
 // aria-errormessage target while the element is invalid, and whether a link
 // goes to a page the tab has been to (its navigation history).
 func axExtras(s playwright.CDPSession, ax axInfo, st *preset.AXState) {
-	for _, id := range ax.DetailsIDs {
+	st.Details = append(st.Details, detailsKinds(s, ax.DetailsIDs)...)
+	if st.Invalid != nil && len(ax.ErrorIDs) > 0 {
+		if obj, err := resolveBackend(s, ax.ErrorIDs[0], ""); err == nil && obj != "" {
+			var res struct {
+				Result struct {
+					Value string `json:"value"`
+				} `json:"result"`
+			}
+			if cdpSend(s, "Runtime.callFunctionOn", map[string]any{
+				"objectId": obj, "returnByValue": true,
+				"functionDeclaration": `function () { return (this.innerText || this.textContent || '').replace(/\s+/g, ' ').trim(); }`,
+			}, &res) == nil && res.Result.Value != "" {
+				st.ErrorMessage = &res.Result.Value
+			}
+		}
+	}
+	if ax.URL != "" {
+		st.Visited = visitedURLs(s)[ax.URL]
+	}
+}
+
+// detailsKinds is the kind of each aria-details target (backendDOMNodeIds
+// ids), as axExtras says.
+func detailsKinds(s playwright.CDPSession, ids []int) []string {
+	var out []string
+	for _, id := range ids {
 		var tree struct {
 			Nodes []cdpAXNode `json:"nodes"`
 		}
@@ -531,26 +587,9 @@ func axExtras(s playwright.CDPSession, ax axInfo, st *preset.AXState) {
 				}
 			}
 		}
-		st.Details = append(st.Details, kind)
+		out = append(out, kind)
 	}
-	if st.Invalid != nil && len(ax.ErrorIDs) > 0 {
-		if obj, err := resolveBackend(s, ax.ErrorIDs[0], ""); err == nil && obj != "" {
-			var res struct {
-				Result struct {
-					Value string `json:"value"`
-				} `json:"result"`
-			}
-			if cdpSend(s, "Runtime.callFunctionOn", map[string]any{
-				"objectId": obj, "returnByValue": true,
-				"functionDeclaration": `function () { return (this.innerText || this.textContent || '').replace(/\s+/g, ' ').trim(); }`,
-			}, &res) == nil && res.Result.Value != "" {
-				st.ErrorMessage = &res.Result.Value
-			}
-		}
-	}
-	if ax.URL != "" {
-		st.Visited = visitedURLs(s)[ax.URL]
-	}
+	return out
 }
 
 // visitedURLs are the addresses the tab has been to: its navigation
@@ -676,6 +715,9 @@ type axInfo struct {
 	URL                  string
 	DetailsIDs, ErrorIDs []int
 	ContextIDs           []int // each Context item's backendDOMNodeId
+	// ContextDetails are each Context item's aria-details targets'
+	// backendDOMNodeIds.
+	ContextDetails [][]int
 	// ChromeRole is Chromium's internal role when Role stands in for one
 	// (see internalRoleARIA).
 	ChromeRole string
@@ -907,18 +949,20 @@ func axState(n cdpAXNode) preset.AXState {
 // not ignored, not a generic wrapper or role "none", and not one of
 // Chromium's internal roles (which include the document root).
 func axContext(nodes []cdpAXNode, id string) []preset.ContextItem {
-	ctx, _ := axContextNodes(nodes, id)
+	ctx, _, _ := axContextNodes(nodes, id)
 	return ctx
 }
 
-// axContextNodes is axContext with each item's backendDOMNodeId.
-func axContextNodes(nodes []cdpAXNode, id string) ([]preset.ContextItem, []int) {
+// axContextNodes is axContext with each item's backendDOMNodeId, and the
+// backendDOMNodeIds of each one's aria-details targets.
+func axContextNodes(nodes []cdpAXNode, id string) ([]preset.ContextItem, []int, [][]int) {
 	byID := make(map[string]cdpAXNode, len(nodes))
 	for _, n := range nodes {
 		byID[n.NodeID] = n
 	}
 	var ctx []preset.ContextItem
 	var ids []int
+	var details [][]int
 	seen := map[string]bool{id: true}
 	for n, ok := byID[byID[id].ParentID]; ok && !seen[n.NodeID]; n, ok = byID[n.ParentID] {
 		seen[n.NodeID] = true
@@ -933,12 +977,16 @@ func axContextNodes(nodes []cdpAXNode, id string) ([]preset.ContextItem, []int) 
 			item.Description = n.Description.Value
 		}
 		item.State = axState(n)
+		var rel axInfo
+		axRelations(n, &rel)
 		ctx = append(ctx, item)
 		ids = append(ids, n.BackendNodeID)
+		details = append(details, rel.DetailsIDs)
 	}
 	slices.Reverse(ctx)
 	slices.Reverse(ids)
-	return ctx, ids
+	slices.Reverse(details)
+	return ctx, ids, details
 }
 
 // axNode returns what the node in Chromium's accessibility tree of the
@@ -972,7 +1020,7 @@ func axNode(s playwright.CDPSession, id string, withContext bool) (axInfo, error
 	}, &rel); err != nil {
 		return axInfo{}, err
 	}
-	ax.Context, ax.ContextIDs = axContextNodes(rel.Nodes, tree.Nodes[0].NodeID)
+	ax.Context, ax.ContextIDs, ax.ContextDetails = axContextNodes(rel.Nodes, tree.Nodes[0].NodeID)
 	return ax, nil
 }
 

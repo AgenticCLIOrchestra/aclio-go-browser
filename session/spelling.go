@@ -108,7 +108,7 @@ func spellCharIn(a *announcer, loc *nvdalocale.Locale, text []rune, off int) []s
 }
 
 // spellCharAt is what NVDA says for the character at off of text, line l
-// of buf, moved onto by character (spellChar, then delayedDescription), in
+// of buf, moved onto by character (spellChar, then delayedDescriptionIn), in
 // its text's language: getSpellingSpeech's locale is the language, NVDA's
 // own for its own language unless autoDialectSwitching (textLanguage), and
 // the switch to it is reported as reading's is (the language marked, see
@@ -126,17 +126,12 @@ func spellCharAt(a *announcer, buf *vbuf, l int, text []rune, off int) []string 
 	return append(append([]string{langItem(code)}, items...), langItem(""))
 }
 
-// delayedDescription is what follows the character at off of text moved
+// delayedDescriptionIn is what follows the character at off of text moved
 // onto by character with delayedCharacterDescriptions on in a's settings
 // (getSingleCharDescription, after its second's pause): its descriptions,
-// in loc (English's for one it lacks), joined by an ideographic comma; none
-// for a character without one, or with the setting off.
-func delayedDescription(a *announcer, text []rune, off int) []string {
-	return delayedDescriptionIn(a, localeOf(a), text, off)
-}
-
-// delayedDescriptionIn is delayedDescription with the descriptions in loc
-// (the text's language's).
+// in loc (the text's language's; English's for one it lacks), joined by an
+// ideographic comma; none for a character without one, or with the setting
+// off.
 func delayedDescriptionIn(a *announcer, loc *nvdalocale.Locale, text []rune, off int) []string {
 	set := settingsOf(a)
 	if set == nil || !set.DelayedCharacterDescriptions || off < 0 || off >= len(text) {
@@ -154,13 +149,9 @@ func delayedDescriptionIn(a *announcer, loc *nvdalocale.Locale, text []rune, off
 	return nil
 }
 
-// spellAtCaret is charAtCaret, a capital as a's settings have it.
-func spellAtCaret(a *announcer, text []rune, caret int) []string {
-	return spellAtCaretIn(a, localeOf(a), text, caret)
-}
-
-// spellAtCaretIn is spellAtCaret with the character's symbol from loc (the
-// text's language's; "blank" and "cap" are NVDA's own).
+// spellAtCaretIn is charAtCaret, a capital as a's settings have it, with
+// the character's symbol from loc (the text's language's; "blank" and "cap"
+// are NVDA's own).
 func spellAtCaretIn(a *announcer, loc *nvdalocale.Locale, text []rune, caret int) []string {
 	if caret < 0 || caret >= len(text) || text[caret] == '\n' {
 		return []string{charAtCaret(localeOf(a), text, caret)}
