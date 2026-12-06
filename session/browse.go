@@ -1453,6 +1453,14 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		openElementsList(a, buf)
 		return handled("NVDA opened its Elements List: keys go to it (Tab between its controls, arrows in the tree, type to search or, in the filter field, to filter; Enter activates or moves to the element, Escape closes it).")
 	}
+	// NVDA+Alt+M, math interaction, in every mode (see math.go).
+	if k.nvda && k.alt && !k.shift && !k.ctrl && !k.meta && strings.EqualFold(k.base, "m") {
+		result, err := interactWithMath(a, st)
+		if err != nil {
+			return true, nil, err
+		}
+		return handled(result)
+	}
 	// The review cursor and object navigation, in every mode (see review.go).
 	if cmd := reviewCommandOf(k); cmd != reviewNone {
 		result, err := reviewKey(a, st, cmd, repeats)

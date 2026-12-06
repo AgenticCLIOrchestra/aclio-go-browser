@@ -18,8 +18,8 @@ import (
 // rules), /form (a focus-only form), /search (a combobox shaped like a
 // design system's search: a status region after the input, updated from a
 // debounced search), /select (react-select's markup: an aria-live log with
-// its own spans), /frame (a region in an iframe) and /alert (an alert shown
-// on a button press).
+// its own spans), /frame (a region in an iframe), /alert (an alert shown
+// on a button press) and /math (a <math> and a role="math" without MathML).
 func liveServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	pages := map[string]string{
@@ -162,6 +162,12 @@ lb.addEventListener('keydown', (e) => {
 <p>The end</p>`,
 		"/frame": `<!doctype html><title>Frame</title><button id="go">Go</button>
 <iframe srcdoc="<div role=status id=s></div>"></iframe>`,
+		"/math": `<!doctype html><title>Math</title>
+<p>Before</p>
+<p>Area <math><msup><mi>x</mi><mn>2</mn></msup></math> here</p>
+<p>Plain text</p>
+<div role="math" aria-label="y plus 1">y+1</div>
+<script>window.keys = []; addEventListener('keydown', (e) => window.keys.push(e.key), true)</script>`,
 		"/alert": `<!doctype html><title>Alert</title><button id="go" onclick="
 const a = document.createElement('div'); a.setAttribute('role', 'alert'); a.textContent = 'Error: name is required';
 document.body.append(a)">Submit</button>`,
