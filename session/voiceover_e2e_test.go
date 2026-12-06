@@ -427,7 +427,8 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 }
 
 // VO+Shift+Q (or Left and Right arrows together) turns arrow-key Quick Nav
-// on: Left / Right are VO-Left / VO-Right, Right+Down / Left+Down
+// on: Left / Right are VO-Left / VO-Right (into a group as they come to
+// it), Shift+Left / Shift+Right VO-Shift-Left / Right, Right+Down / Left+Down
 // VO-Shift-Down / VO-Shift-Up, Up+Down VO-Space; Up / Down move by the
 // rotor (on Headings until it is turned) as VO+Command+ArrowDown / ArrowUp
 // do, Left+Up / Right+Up turn it; the arrows don't reach the page.
@@ -443,11 +444,14 @@ func TestE2EVoiceOverArrowQuickNav(t *testing.T) {
 		{"ArrowRight", []string{"strong"}},
 		{"ArrowLeft", []string{"Intro"}},
 		{"ArrowDown", []string{"Mid heading level 2"}}, // the rotor's Headings, worded as its items are
-		{"ArrowRight", []string{"list"}},
-		{"ArrowRight+ArrowDown", []string{"One", "1 of 2"}}, // VO-Shift-Down: interacting with the list
+		{"ArrowRight", []string{"list", "2 items"}},
+		{"ArrowRight", []string{"One", "1 of 2"}}, // into the list: VoiceOver interacts with it automatically
 		{"ArrowRight", []string{"Two", "2 of 2"}},
-		{"ArrowRight", nil},                              // the end of the list: the cursor stays
 		{"ArrowLeft+ArrowDown", []string{"out of list"}}, // VO-Shift-Up
+		{"Shift+ArrowLeft", []string{"Mid", "heading level 2"}},
+		{"Shift+ArrowRight", []string{"list", "2 items"}},   // VO-Shift-Right: onto the list, not into it
+		{"ArrowRight+ArrowDown", []string{"One", "1 of 2"}}, // VO-Shift-Down: interacting with the list
+		{"ArrowLeft+ArrowDown", []string{"out of list"}},
 		{"ArrowRight+ArrowUp", []string{"Links"}},
 		{"ArrowLeft+ArrowUp", []string{"Headings"}},
 		{"ArrowLeft+ArrowUp", []string{"Web Spots"}}, // round to the last of the rotor's lists
@@ -507,6 +511,7 @@ const voPage = `<!doctype html><title>Shop</title>
 <p>Fresh fruit daily. Order today.</p>
 <img alt="Logo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'/%3E">
 <ul><li>Apples</li><li>Pears</li></ul>
+<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'/%3E">
 <a href="#top">Top</a>
 <button onclick="document.title = 'Clicked'">Go</button>`
 
@@ -545,13 +550,19 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 		{"VO+ArrowRight", []string{"Welcome", "heading level 1"}},
 		{"VO+ArrowRight", []string{"Fresh fruit daily. Order today."}},
 		{"VO+ArrowRight", []string{"Logo", "image"}},
-		{"VO+ArrowRight", []string{"list"}},
-		{"VO+Shift+ArrowDown", []string{"Apples", "1 of 2"}},
+		{"VO+ArrowRight", []string{"list", "2 items"}},
+		{"VO+ArrowRight", []string{"Apples", "1 of 2"}}, // into the list: VoiceOver interacts automatically
 		{"VO+ArrowRight", []string{"Pears", "2 of 2"}},
-		{"VO+ArrowRight", nil}, // the last item in the list: VoiceOver doesn't move
 		{"VO+ArrowLeft", []string{"Apples", "1 of 2"}},
-		{"VO+Shift+ArrowUp", []string{"out of list"}},
+		{"VO+ArrowLeft", []string{"list", "2 items"}},
 		{"VO+ArrowLeft", []string{"Logo", "image"}},
+		{"VO+Shift+ArrowRight", []string{"list", "2 items"}}, // onto the list, not into it
+		{"VO+Shift+ArrowDown", []string{"Apples", "1 of 2"}},
+		{"VO+Shift+ArrowRight", []string{"Pears", "2 of 2"}},
+		{"VO+Shift+ArrowRight", nil}, // the last item in the list: VO-Shift-Right doesn't leave it
+		{"VO+Shift+ArrowUp", []string{"out of list"}},
+		{"VO+Shift+ArrowLeft", []string{"Logo", "image"}},
+		{"VO+ArrowRight", []string{"list", "2 items"}},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 {
@@ -566,14 +577,22 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	}
 	// Keyboard focus follows the VoiceOver cursor: the link is focused, and
 	// the focus change is announced by both readers, as the rotor's are,
-	// VoiceOver adding the link's hint after its pause.
-	browseStep(t, b, press("VO+ArrowRight"))
-	nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight"))
+	// VoiceOver adding the link's hint after its pause. VO-Shift-Right steps
+	// over the list, and the image with no alt text isn't an item.
+	nvda, vo, _ := browseStep(t, b, press("VO+Shift+ArrowRight"))
 	if !reflect.DeepEqual(nvda, []string{"Top", "link"}) || !reflect.DeepEqual(vo, []string{"Top", "link", linkHint}) {
 		t.Errorf("onto the link: NVDA %q, VoiceOver %q, want \"Top\", \"link\", VoiceOver then the hint", nvda, vo)
 	}
 	if got := activeText(t, b); got != "Top" {
 		t.Errorf("focus on %q, want the link", got)
+	}
+	// VO-Left goes back into the list at its last item, over the image.
+	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Pears", "2 of 2"}) {
+		t.Errorf("VO+ArrowLeft from the link: NVDA %q, VoiceOver %q, want \"Pears\", \"2 of 2\"", nvda, vo)
+	}
+	// Out of the list after its last item, over the image, onto the link.
+	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Top", "link", linkHint}) {
+		t.Errorf("VO+ArrowRight from the list's last item: NVDA %q, VoiceOver %q, want \"Top\", \"link\", the hint", nvda, vo)
 	}
 	// The VoiceOver cursor follows keyboard focus: Tab moves focus to the
 	// button, VO-Space clicks it.
@@ -605,6 +624,15 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 	}
 	if nvda, vo, _ := browseStep(t, b, press("VO+Home")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Welcome", "heading level 1"}) {
 		t.Errorf("VO+Home: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	// VO-Shift-End / VO-Shift-Home: the last and first items of the web
+	// page, from inside the list too.
+	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"))
+	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+Home")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Welcome", "heading level 1"}) {
+		t.Errorf("VO+Shift+Home in the list: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+End")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Go", "button", buttonHint}) {
+		t.Errorf("VO+Shift+End: NVDA %q, VoiceOver %q, want the button (focused already)", nvda, vo)
 	}
 	nvda, vo, results := browseStep(t, b, press("VO+X"))
 	if len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "no command") {
@@ -638,7 +666,7 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 		}
 	}
 	nvda, vo, _ := browseStep(t, b, press("VO+A"))
-	want := []string{"Fresh fruit daily. Order today.", "Logo", "image", "list", "Apples", "1 of 2", "Pears", "2 of 2", "Top", "link", "Go", "button"}
+	want := []string{"Fresh fruit daily. Order today.", "Logo", "image", "list", "2 items", "Apples", "1 of 2", "Pears", "2 of 2", "Top", "link", "Go", "button"}
 	if len(nvda) != 0 || !reflect.DeepEqual(vo, want) {
 		t.Errorf("VO+A: NVDA %q, VoiceOver %q, want %q", nvda, vo, want)
 	}

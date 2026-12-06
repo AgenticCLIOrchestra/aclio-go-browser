@@ -46,7 +46,7 @@ func voAXNode(id, role string, internal bool, name string, children ...string) c
 
 func TestVoTreeItems(t *testing.T) {
 	tr := voTreeOf([]cdpAXNode{
-		voAXNode("1", "RootWebArea", true, "Shop", "2", "3", "5", "9"),
+		voAXNode("1", "RootWebArea", true, "Shop", "2", "3", "5", "9", "10", "11"),
 		voAXNode("2", "heading", false, "Welcome", "2t"),
 		voAXNode("3", "generic", false, "", "4"),
 		voAXNode("4", "paragraph", false, "", "4t"),
@@ -54,7 +54,9 @@ func TestVoTreeItems(t *testing.T) {
 		voAXNode("6", "listitem", false, "", "6m", "6t"),
 		voAXNode("7", "listitem", false, "", "8"),
 		voAXNode("8", "link", false, "Pears", "8t"),
-		voAXNode("9", "list", false, ""), // empty: an item of its own, nothing to interact with
+		voAXNode("9", "list", false, ""),       // empty: an item of its own, nothing to interact with
+		voAXNode("10", "image", false, ""),     // no alt text: VoiceOver doesn't navigate to it
+		voAXNode("11", "image", false, "Logo"), // alt text: an item
 		voAXNode("2t", "StaticText", true, "Welcome"),
 		voAXNode("4t", "StaticText", true, "Fresh  fruit"),
 		voAXNode("6m", "ListMarker", true, "• "),
@@ -68,7 +70,7 @@ func TestVoTreeItems(t *testing.T) {
 		}
 		return out
 	}
-	if got := ids(voItems(tr, tr.root)); !reflect.DeepEqual(got, []string{"2", "4t", "5", "9"}) {
+	if got := ids(voItems(tr, tr.root)); !reflect.DeepEqual(got, []string{"2", "4t", "5", "9", "11"}) {
 		t.Errorf("top items %q", got)
 	}
 	list := tr.byID["5"]
@@ -82,8 +84,20 @@ func TestVoTreeItems(t *testing.T) {
 	if got := voTreeText(tr, tr.byID["6"]); got != "Apples" {
 		t.Errorf("list item text %q (no marker)", got)
 	}
-	if got := ids(voFlat(tr, tr.root, nil)); !reflect.DeepEqual(got, []string{"2", "4t", "5", "6", "8", "9"}) {
+	if got := ids(voFlat(tr, tr.root, nil)); !reflect.DeepEqual(got, []string{"2", "4t", "5", "6", "8", "9", "11"}) {
 		t.Errorf("reading order %q", got)
+	}
+	if voTreeKind(tr, tr.byID["10"]) != voSkip {
+		t.Error("an image with no name is skipped")
+	}
+	if got := voListItemCount(tr, list); got != 2 {
+		t.Errorf("list item count %d, want 2", got)
+	}
+	if got := voItemCount(2); got != "2 items" {
+		t.Errorf("count %q", got)
+	}
+	if got := voItemCount(1); got != "1 item" {
+		t.Errorf("count %q", got)
 	}
 	item, stack := voLocate(tr, tr.byID["8t"])
 	if tr.nodes[item].id != "8" || !reflect.DeepEqual(ids(stack), []string{"5"}) {
@@ -120,6 +134,8 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Fn+Digit7", "vo+fn+f7", "Control+Alt+Digit7"},
 		{"VO+F4", "vo+f4", "Control+Alt+F4"},
 		{"VO+Tab", "vo+tab", "Control+Alt+Tab"},
+		{"VO+Shift+ArrowRight", "vo+shift+arrowright", "Control+Alt+Shift+ArrowRight"},
+		{"VO+Shift+End", "vo+shift+end", "Control+Alt+Shift+End"},
 	} {
 		k := parseKey(c.key)
 		if !k.vo || k.nvda {

@@ -22,6 +22,10 @@ is not a defect, and a difference in wording alone is not a finding.
 VoiceOver also reads what can't be focused (text, headings, images) when
 moved through with its VoiceOver cursor, by VO+ keys where you may press keys;
 that is VoiceOver's alone, so NVDA's feed is empty for those keys.
+VO+ArrowRight goes into a list, table or landmark as it comes to it, after
+saying the group ("list", "3 items"); VO+Shift+ArrowRight steps over it. An
+image with no alt text is never a VoiceOver cursor item: by default VoiceOver
+only goes to images with alt text.
 
 After a pause on an item, VoiceOver speaks its hint: how to use it ("To click
 this button, press Control-Option-Space.") and then its help tag, a
