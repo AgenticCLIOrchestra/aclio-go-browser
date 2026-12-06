@@ -46,8 +46,8 @@ B2</textarea>
 			}
 		}
 	}
-	steps(preset.NVDAParagraphSingleLineBreak, [][]string{{"A2"}, {"blank"}, {"B1"}, {"blank"}, {"A2"}, {"A1"}})
-	steps(preset.NVDAParagraphMultiLineBreak, [][]string{{"B1 B2"}, {"No next paragraph"}, {"No next paragraph"}, {"A1 A2"}, {"No previous paragraph"}})
+	steps(preset.NVDAParagraphSingleLineBreak, [][]string{{"A 2"}, {"blank"}, {"B 1"}, {"blank"}, {"A 2"}, {"A 1"}})
+	steps(preset.NVDAParagraphMultiLineBreak, [][]string{{"B 1 B 2"}, {"No next paragraph"}, {"No next paragraph"}, {"A 1 A 2"}, {"No previous paragraph"}})
 	if v, _ := b.active.Evaluate(`() => keys`); fmt.Sprint(v) != "0" {
 		t.Errorf("the page got %v Control keys, want none", v)
 	}

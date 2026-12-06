@@ -104,6 +104,11 @@ com" is the page's "name@example.com". Others, such as quotes, it doesn't
 speak. Emoji it speaks by their Unicode names, at every level: "✅ Saved"
 is "check mark button Saved" (no button there), "🔍" "magnifying glass
 tilted left". That is how NVDA users hear them, not a difference in the page.
+Before that NVDA breaks up joined words, always: a lowercase letter before a
+capital, an all-caps word before a capitalised one and a letter before a
+digit. So NVDA says "Git Hub" for "GitHub", "HTML Element" for
+"HTMLElement" and "Step 2" for "Step2"; spelling is unchanged, and VoiceOver
+says the words as written.
 
 In a focused text field in focus mode, NVDA speaks every change to the
 field's selection, after what the key itself says: Shift-selecting "ab

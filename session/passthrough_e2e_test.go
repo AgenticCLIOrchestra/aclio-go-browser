@@ -42,7 +42,7 @@ document.getElementById('b').addEventListener('keydown', (e) => {
 	}{
 		{"Shift+Enter", []string{"got shift Enter focused"}},
 		{"Control+Enter", []string{"got control Enter focused"}},
-		{"Shift+F10", []string{"got shift F10 focused"}},
+		{"Shift+F10", []string{"got shift F 10 focused"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(s.key), wait); !reflect.DeepEqual(nvda, s.want) {
 			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)

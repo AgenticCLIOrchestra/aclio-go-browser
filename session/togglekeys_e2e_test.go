@@ -62,7 +62,7 @@ func TestE2EToggleKeys(t *testing.T) {
 	value("AbCdaE8+")
 	// Input help names the Num Lock keys; Num Lock itself bypasses it.
 	browseStep(t, b, press("NVDA+1"))
-	expect("input help Numpad8", []string{"numLock numpad 8", "8"}, press("Numpad8"))
+	expect("input help Numpad8", []string{"num Lock numpad 8", "8"}, press("Numpad8"))
 	expect("input help NumpadAdd", []string{"num lock plus numpad plus", "plus"}, press("NumpadAdd"))
 	expect("input help Num Lock", []string{"num lock off"}, press("NumLock"))
 	expect("input help Caps Lock", []string{"caps lock"}, press("CapsLock"))
@@ -71,7 +71,7 @@ func TestE2EToggleKeys(t *testing.T) {
 	}
 	browseStep(t, b, press("NVDA+1"))
 	value("AbCdaE8+")
-	if nvda, _, _ := browseStep(t, b, press("Numpad8")); !reflect.DeepEqual(nvda, []string{"AbCdaE8 plus"}) {
+	if nvda, _, _ := browseStep(t, b, press("Numpad8")); !reflect.DeepEqual(nvda, []string{"Ab Cda E 8 plus"}) {
 		t.Errorf("Numpad8, Num Lock off: NVDA %q, want the review line", nvda)
 	}
 	value("AbCdaE8+")

@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.180.0] - 2026-12-06
+
+### Fixed
+- NVDA's mandatory `builtin` speech dictionary (`builtin.dic`, `mandatory=True`, so always on) is applied to everything NVDA says before its symbols, as `speech.processText` does (`builtinDict`): a space between a lowercase and a capital letter ("GitHub" is "Git Hub", "iPhone" "i Phone"), between an all-caps word and a capitalised one ("HTMLElement" is "HTML Element") and between a letter and a digit ("Step2" is "Step 2"), with Python `re`'s classes (`[A-Z]` / `[a-z]` ASCII, `\d` and `\w` Unicode, so "foo_1" is "foo_ 1"). In every mode: focus, browse reading, say all, live regions, word echo, reports and input help, where NVDA+F2 is now "insert plus f 2" (was "insert plus f2") and Numpad8 with Num Lock on "num Lock numpad 8" (NVDA's label "numLock numpad 8"). An item it changes is NVDA's alone, beside VoiceOver's, as for symbols. Spelled output (moving by character, spelling a line, typed characters) is unchanged: each character is its own item, which no rule changes
+- VoiceOver's feed and its own punctuation processing are unchanged
+- `TestBuiltinDict` and `TestSpeakSymbolsBuiltinDict` cover it; `TestInputHelp`'s function key names and `TestE2EToggleKeys`' Num Lock key name and review line ("Ab Cda E 8 plus"), `TestE2EFieldParagraphStyles` ("A 2", "B 1 B 2") and `TestE2EPassThroughKeys` ("got shift F 10 focused") change in NVDA's wording
+
+### Changed
+- The README's speech dictionary sentence and NVDA's symbol level, and `agent/SCREEN_READER.md`, describe it
+
 ## [0.179.0] - 2026-12-06
 
 ### Fixed
@@ -2000,6 +2010,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.180.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.178.0...v0.179.0
 [0.178.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.176.0...v0.177.0
