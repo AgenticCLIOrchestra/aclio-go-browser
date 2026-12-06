@@ -73,7 +73,7 @@ func TestAnnounceNVDASettings(t *testing.T) {
 	if got, want := AnnounceNVDA(nil, quiet, item, nil), []string{"Apple"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("all off = %q, want %q", got, want)
 	}
-	if got, want := NVDAReportFocus(nil, quiet, item), []string{"Apple", "list item"}; !reflect.DeepEqual(got, want) {
+	if got, want := NVDAReportFocus(nil, quiet, item), []string{"Apple", "list item", "focused", "selected"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA+Tab, all off = %q, want %q", got, want)
 	}
 	heading := &FocusedElement{Role: ptr("heading"), Name: ptr("Intro"), NodeID: 4, AXState: AXState{Level: ptr(2)}}
@@ -243,7 +243,7 @@ func TestNVDAReportMultiSelect(t *testing.T) {
 		t.Errorf("on = %q, want %q", got, want)
 	}
 	tree := &FocusedElement{Role: ptr("tree"), Name: ptr("Files"), NodeID: 2, AXState: AXState{Multiselectable: true}}
-	if got, want := NVDAReportFocus(nil, on, tree), []string{"Files", "tree view", "multi-select"}; !reflect.DeepEqual(got, want) {
+	if got, want := NVDAReportFocus(nil, on, tree), []string{"Files", "tree view", "focused", "multi-select"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("tree, NVDA+Tab = %q, want %q", got, want)
 	}
 	// Chromium doesn't give an option the state; one given it says nothing.
@@ -273,7 +273,7 @@ func TestNVDAReportDetails(t *testing.T) {
 	if got, want := AnnounceNVDA(nil, off, btn, nil), []string{"Save", "button"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("focus, off = %q, want %q", got, want)
 	}
-	if got, want := NVDAReportFocus(nil, off, btn), []string{"Save", "button"}; !reflect.DeepEqual(got, want) {
+	if got, want := NVDAReportFocus(nil, off, btn), []string{"Save", "button", "focused"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA+Tab, off = %q, want %q", got, want)
 	}
 	if got, want := NVDAMouseObject(nil, nil, btn), []string{"button", "has comment", "has details"}; !reflect.DeepEqual(got, want) {

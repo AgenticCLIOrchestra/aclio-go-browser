@@ -164,7 +164,7 @@ func NVDAMouseObject(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElemen
 	e := elementOf(obj)
 	r := roleOfNVDA(e)
 	out := appendNonEmpty(nil, roleWordNVDA(loc, e, r))
-	out = append(out, stateWordsNVDA(loc, set, e, r, false)...)
+	out = append(out, stateWordsNVDA(loc, set, e, r, nvdaFocus)...)
 	// The description is left out, but an aria-description is still read
 	// as an annotation (getObjectPropertiesSpeech's descriptionFrom).
 	if set.ReportAriaDescription && e.state.DescriptionFromAria {
@@ -179,18 +179,53 @@ func NVDAMouseObject(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElemen
 // focused element alone, without the ancestors focus entered, or its active
 // descendant when it has one (the object NVDA treats as focused), with its
 // role always spoken, in locale loc under settings s. It is nil for nil or
-// an ignored element.
+// an ignored element. NVDA+Numpad5 (navigatorObject_current) speaks the
+// navigator object the same way.
+//
+// Its states follow NVDA's query rules (see stateWordsNVDA): "focused"
+// (Chromium's focus, which an active descendant is; not with
+// cur.Unfocused, but always on a menu bar), "linked" on a link, "modal",
+// "off screen" (cur.Offscreen), "selected" and "read only" on any role, and
+// no "not selected". A table, grid or tree grid says its size ("with 3 rows
+// and 2 columns", cur.TableRows and TableColumns), after a cell's place and
+// before aria-current, NVDA's rowCount and columnCount, which only a query
+// allows (see NVDAReportFocusCell).
 func NVDAReportFocus(loc *nvdalocale.Locale, s *NVDASettings, cur *FocusedElement) []string {
-	if cur == nil || cur.Ignored {
+	e, ok := reportFocusElement(cur)
+	if !ok {
 		return nil
 	}
-	set := settingsOrDefaults(s)
+	return announceElementNVDAAs(loc, settingsOrDefaults(s), e, nil, true)
+}
+
+// NVDAReportFocusCell is the table cell NVDA last spoke, st before, once it
+// has said NVDAReportFocus(cur): with a table size said, NVDA forgets the
+// table (getPropertiesSpeech sets _speechState.oldTableID to None), so the
+// next cell is read as entering a new table.
+func NVDAReportFocusCell(cur *FocusedElement, st NVDATableCellState) NVDATableCellState {
+	if e, ok := reportFocusElement(cur); ok && (e.tableRows != 0 || e.tableColumns != 0) {
+		return NVDAEnterTable(st)
+	}
+	return st
+}
+
+// reportFocusElement is the element NVDAReportFocus speaks for cur, with
+// Chromium's focused and off screen states; false for none.
+func reportFocusElement(cur *FocusedElement) (element, bool) {
+	if cur == nil || cur.Ignored {
+		return element{}, false
+	}
+	e := elementOf(cur)
 	if ad := cur.ActiveDescendant; ad != nil {
 		if d := descendantOf(ad); !d.ignored {
-			return announceElementNVDAAs(loc, set, d, nil, true)
+			e = d
 		}
 	}
-	return announceElementNVDAAs(loc, set, elementOf(cur), nil, true)
+	// Chromium sets STATE_SYSTEM_FOCUSED on its focus and on any visible
+	// menu bar.
+	e.focused = !cur.Unfocused || roleOfNVDA(e).kind == "MENUBAR"
+	e.offscreen = cur.Offscreen
+	return e, true
 }
 
 // NVDAUtteranceList is AnnounceNVDA(loc, s, cur, prev) split into NVDA's
@@ -431,7 +466,7 @@ func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []Cont
 		// stores it: NVDA then says all its current states, and no lost ones.
 		// After that, it compares with the states it had. A table cell NVDA
 		// presents was spoken, its place too.
-		now, was := stateWordsNVDA(loc, s, e, roleOfNVDA(e), true), stateWordsNVDA(loc, s, b, roleOfNVDA(b), true)
+		now, was := stateWordsNVDA(loc, s, e, roleOfNVDA(e), nvdaChange), stateWordsNVDA(loc, s, b, roleOfNVDA(b), nvdaChange)
 		empty := !slices.Contains(had, i) && c.Name == "" && !presentableNVDA(s, c)
 		var gained []string
 		for _, w := range now {
@@ -483,7 +518,7 @@ func focusEnteredNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem, cel
 	if !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (c.Name == "" && !numbered) {
 		out = appendNonEmpty(out, roleWordNVDA(loc, e, r))
 	}
-	out = append(out, stateWordsNVDA(loc, s, e, r, false)...)
+	out = append(out, stateWordsNVDA(loc, s, e, r, nvdaFocus)...)
 	if s.ReportObjectDescriptions || (s.ReportAriaDescription && c.DescriptionFromAria) {
 		out = appendNonEmpty(out, c.Description)
 	}
@@ -598,8 +633,9 @@ func announceElementNVDA(loc *nvdalocale.Locale, s NVDASettings, e element, befo
 
 // announceElementNVDAAs is announceElementNVDA, for a query (NVDA's
 // OutputReason.QUERY, as NVDA+Tab asks) when query is set: the role is then
-// always spoken, even for the roles NVDA leaves unspoken on focus. The
-// description, keyboard shortcut and position (index and level) are left
+// always spoken, even for the roles NVDA leaves unspoken on focus, its
+// states follow NVDA's query rules (stateWordsNVDA with nvdaQuery) and a
+// table says its size (rowAndColumnCountNVDA). The description, keyboard shortcut and position (index and level) are left
 // out when s turns them off (getObjectPropertiesSpeech's allowProperties).
 func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, before *element, query bool) []string {
 	return announceElementNVDAWith(loc, s, e, before, query, nil)
@@ -643,7 +679,11 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 		out = appendNonEmpty(out, roleWordNVDA(loc, e, r))
 	}
 	out = appendNonEmpty(out, value)
-	out = append(out, stateWordsNVDA(loc, s, e, r, false)...)
+	reason := nvdaFocus
+	if query {
+		reason = nvdaQuery
+	}
+	out = append(out, stateWordsNVDA(loc, s, e, r, reason)...)
 	// An aria-description is read as an annotation even with descriptions
 	// off (getObjectPropertiesSpeech's descriptionFrom, with
 	// reportAriaDescription).
@@ -654,6 +694,10 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 		out = appendNonEmpty(out, deref(e.state.KeyShortcuts))
 	}
 	out = append(out, place...)
+	// A table's size, which only a query allows (rowCount and columnCount).
+	if query {
+		out = appendNonEmpty(out, rowAndColumnCountNVDA(loc, e.tableRows, e.tableColumns))
+	}
 	out = appendNonEmpty(out, currentNVDA(loc, e.state.Current))
 	out = append(out, detailsOfNVDA(loc, s, e.state.Details)...)
 	// Its position, Chromium's groupPosition, for any role, when it makes
@@ -681,6 +725,27 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 		out = append(out, nvdalocale.T(loc, "", "blank"))
 	}
 	return out
+}
+
+// rowAndColumnCountNVDA is NVDA's table size for rows and columns, in loc
+// (speech's _rowAndColumnCountText): "with {rowCountTranslation} and
+// {colCountTranslation}", each its own plural, "with N rows" or "with N
+// columns" with only one, "" with neither.
+func rowAndColumnCountNVDA(loc *nvdalocale.Locale, rows, columns int) string {
+	switch {
+	case rows != 0 && columns != 0:
+		r := nvdalocale.TNNamed(loc, "", "{rowCount} row", "{rowCount} rows", rows,
+			map[string]string{"rowCount": strconv.Itoa(rows)})
+		c := nvdalocale.TNNamed(loc, "", "{columnCount} column", "{columnCount} columns", columns,
+			map[string]string{"columnCount": strconv.Itoa(columns)})
+		return nvdalocale.TNamed(loc, "", "with {rowCountTranslation} and {colCountTranslation}",
+			map[string]string{"rowCountTranslation": r, "colCountTranslation": c})
+	case columns != 0:
+		return nvdalocale.TN(loc, "", "with %s column", "with %s columns", columns, strconv.Itoa(columns))
+	case rows != 0:
+		return nvdalocale.TN(loc, "", "with %s row", "with %s rows", rows, strconv.Itoa(rows))
+	}
+	return ""
 }
 
 // caretTextNVDA is what NVDA reads, in loc, of editable field e's text as
@@ -796,8 +861,8 @@ func changedItemsNVDA(loc *nvdalocale.Locale, s NVDASettings, e, before element)
 	if e.value != before.value && !slices.Contains(nvdaSilentValueRoles, r.kind) && !editableNVDA(e, r) {
 		out = appendNonEmpty(out, e.value)
 	}
-	was := stateWordsNVDA(loc, s, before, roleOfNVDA(before), true)
-	for _, w := range stateWordsNVDA(loc, s, e, r, true) {
+	was := stateWordsNVDA(loc, s, before, roleOfNVDA(before), nvdaChange)
+	for _, w := range stateWordsNVDA(loc, s, e, r, nvdaChange) {
 		if !slices.Contains(was, w) {
 			out = append(out, w)
 		}
@@ -816,23 +881,68 @@ func changedItemsNVDA(loc *nvdalocale.Locale, s NVDASettings, e, before element)
 	return out
 }
 
+// readOnlyByDefaultNVDA reports whether Chromium gives e
+// STATE_SYSTEM_READONLY without a read-only restriction: its document
+// structure roles (ShouldHaveReadonlyStateByDefault: article, definition,
+// description list, document, image, list, list item, progress bar, the
+// root web area, term, timer, toolbar, tooltip), unless it is richly
+// editable or disabled (Chromium's restriction then is unavailable).
+func readOnlyByDefaultNVDA(e element) bool {
+	if e.state.Editable || e.state.Disabled {
+		return false
+	}
+	switch e.role {
+	case "article", "definition", "document", "frameDocument", "image", "img", "list", "listitem",
+		"progressbar", "term", "timer", "toolbar", "tooltip", "DescriptionList":
+		return true
+	}
+	return e.chromeRole == "DescriptionList" || e.chromeRole == "RootWebArea"
+}
+
 // nvdaState is one state word, with NVDA's State value, which orders them.
 type nvdaState struct {
 	order int
 	word  string
 }
 
-// stateWordsNVDA are e's states as NVDA speaks them, ordered by NVDA's State
-// values, following its processAndLabelStates. change is set when the
-// element changed while focused (NVDA's OutputReason.CHANGE) rather than
-// gained focus. The words are NVDA's state labels, in loc; set's
-// reportLinkType and reportMultiSelect filter them.
-func stateWordsNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole, change bool) []string {
+// nvdaReason is why NVDA speaks an element's states (its OutputReason),
+// which processAndLabelStates filters them by.
+type nvdaReason int
+
+const (
+	// nvdaFocus: the element gained focus (OutputReason.FOCUS), and the
+	// speech that uses the same rules.
+	nvdaFocus nvdaReason = iota
+	// nvdaChange: the element changed while focused (OutputReason.CHANGE).
+	nvdaChange
+	// nvdaQuery: the user asked for it, NVDA+Tab or NVDA+Numpad5
+	// (OutputReason.QUERY).
+	nvdaQuery
+)
+
+// stateWordsNVDA are e's states as NVDA speaks them for reason, ordered by
+// NVDA's State values, following its processAndLabelStates. The words are
+// NVDA's state labels, in loc; set's reportLinkType and reportMultiSelect
+// filter them.
+//
+// For a query, _processPositiveStates returns before its focus and change
+// filters, so it keeps what they drop: "focused" (e.focused), "linked" (on
+// every link), "modal", "off screen" (e.offscreen), "selected" on any role,
+// "read only" on any role (Chromium's restriction, or its read only by
+// default: readOnlyByDefaultNVDA) and a submenu item's expanded or
+// collapsed state. "not selected" is said only for focus (or a change on
+// the focus), never for a query; "not checked", "not pressed" and "off"
+// are.
+func stateWordsNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole, reason nvdaReason) []string {
 	st := e.state
+	change, query := reason == nvdaChange, reason == nvdaQuery
 	var ss []nvdaState
 	add := func(order int, word string) { ss = append(ss, nvdaState{order, word}) }
 	if st.Disabled {
 		add(0, "unavailable")
+	}
+	if query && e.focused {
+		add(1, "focused")
 	}
 	// An option with no aria-selected is selectable and not selected to NVDA
 	// too (Chrome exposes every option as selectable).
@@ -841,9 +951,9 @@ func stateWordsNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaR
 		silentWhenSelected := []string{"LISTITEM", "TREEVIEWITEM", "MENUITEM", "TABLEROW", "CHECKBOX"}
 		negativeWhenNot := []string{"LISTITEM", "TREEVIEWITEM", "TABLEROW", "TABLECELL", "TABLECOLUMNHEADER", "TABLEROWHEADER", "CHECKBOX"}
 		switch {
-		case selected && (change || !slices.Contains(silentWhenSelected, r.kind)):
+		case selected && (change || query || !slices.Contains(silentWhenSelected, r.kind)):
 			add(2, "selected")
-		case !selected && slices.Contains(negativeWhenNot, r.kind):
+		case !selected && !query && slices.Contains(negativeWhenNot, r.kind):
 			add(2, "not selected")
 		}
 	}
@@ -884,11 +994,14 @@ func stateWordsNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaR
 			}
 		}
 	}
-	if st.ReadOnly && (r.kind == "EDITABLETEXT" || r.kind == "CHECKBOX") {
+	switch {
+	case query && (st.ReadOnly || readOnlyByDefaultNVDA(e)):
+		add(7, "read only")
+	case st.ReadOnly && (r.kind == "EDITABLETEXT" || r.kind == "CHECKBOX"):
 		add(7, "read only")
 	}
 	popup := hasPopup(e) && r.kind != "COMBOBOX" && st.Autocomplete == nil
-	if st.Expanded != nil && !(r.kind == "MENUITEM" && popup) {
+	if st.Expanded != nil && (query || !(r.kind == "MENUITEM" && popup)) {
 		if *st.Expanded {
 			add(8, "expanded")
 		} else {
@@ -952,6 +1065,19 @@ func stateWordsNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaR
 	}
 	if st.Multiline {
 		add(20, "multi line")
+	}
+	if query {
+		// Chromium's STATE_SYSTEM_LINKED on every link, IA2_STATE_MODAL (a
+		// modal dialog) and STATE_SYSTEM_OFFSCREEN.
+		if r.kind == "LINK" {
+			add(12, "linked")
+		}
+		if st.Modal {
+			add(18, "modal")
+		}
+		if e.offscreen {
+			add(22, "off screen")
+		}
 	}
 	slices.SortStableFunc(ss, func(a, b nvdaState) int { return a.order - b.order })
 	out := make([]string, len(ss))

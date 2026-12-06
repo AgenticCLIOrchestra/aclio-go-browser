@@ -701,15 +701,28 @@ func simpleEdgeChild(buf *vbuf, n int, last bool) int {
 	return findSimpleNext(buf, c, true, false, last)
 }
 
-// navigate moves the navigator object (or reports it, navCurrent) and says
-// the object it lands on, as speakObject does with OutputReason.FOCUS, or
-// NVDA's message when there is nowhere to go.
+// navigate moves the navigator object and says the object it lands on, as
+// speakObject does with OutputReason.FOCUS, or NVDA's message when there is
+// nowhere to go. navCurrent reports it instead, with OutputReason.QUERY
+// (preset.NVDAReportFocus): Chromium's focused state only on the focus,
+// its off screen state, a table's size.
 func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 	cur := navNode(a, st, buf)
 	to := -1
 	switch cmd {
 	case navCurrent:
-		sayNVDA(a, preset.NVDAReportFocus(localeOf(a), settingsOf(a), objectElement(buf, cur))...)
+		obj := objectElement(buf, cur)
+		// A table's size (its aria-rowcount / aria-colcount when positive,
+		// else its grid's), which NVDA says only for a query.
+		if f := buf.nodes[cur].field; slices.Contains(tableRoles, f.Role) {
+			obj.TableRows, obj.TableColumns = f.Rows, f.Columns
+		}
+		obj.Unfocused = !chromiumFocused(a, buf, cur)
+		if err := callOnNode(a, buf, cur, offscreenJS, &obj.Offscreen); err != nil {
+			obj.Offscreen = false
+		}
+		sayNVDA(a, preset.NVDAReportFocus(localeOf(a), settingsOf(a), obj)...)
+		st.cell = preset.NVDAReportFocusCell(obj, st.cell)
 		return
 	case navToFocus:
 		sayNVDA(a, tr(a, "Move to focus"))
@@ -766,6 +779,44 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 	reviewAt(a, st, buf, to)
 	fe := objectElement(buf, to)
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, nil)...)
+}
+
+// chromiumFocused reports whether Chromium gives object n the focused state
+// (STATE_SYSTEM_FOCUSED): n is its focus (the focused element's active
+// descendant when it has one, the document with nothing focused), or n is
+// the selected option or menu item of a single-select list box or menu
+// whose parent is the focus (mirroring its selection to focus).
+func chromiumFocused(a *announcer, buf *vbuf, n int) bool {
+	if n < 0 || n >= len(buf.nodes) {
+		return false
+	}
+	focus := 0
+	if fe := a.last; fe != nil && !fe.Ignored {
+		focus = fe.NodeID
+		if ad := fe.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored && ad.NodeID != 0 {
+			focus = ad.NodeID
+		}
+	}
+	isFocus := func(i int) bool {
+		if focus == 0 {
+			return buf.nodes[i].internal == "RootWebArea"
+		}
+		return buf.nodes[i].ax.BackendNodeID == focus
+	}
+	if isFocus(n) {
+		return true
+	}
+	f := buf.nodes[n].field
+	if !slices.Contains([]string{"option", "menuitem", "menuitemcheckbox", "menuitemradio"}, f.Role) || f.Selected == nil || !*f.Selected {
+		return false
+	}
+	p := buf.nodes[n].parent
+	if p < 0 {
+		return false
+	}
+	c := buf.nodes[p].field
+	return (c.Role == "listbox" || c.Role == "menu") && !c.Multiselectable &&
+		buf.nodes[p].parent >= 0 && isFocus(buf.nodes[p].parent)
 }
 
 // objectElement is object n as an element NVDA speaks: its role, name, value,

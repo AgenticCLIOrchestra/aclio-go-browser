@@ -252,6 +252,9 @@ type element struct {
 	cell *BrowseTableCell
 	// tableRows and tableColumns are its size, when it is a table.
 	tableRows, tableColumns int
+	// focused and offscreen are Chromium's focused and off screen states,
+	// which NVDA speaks only for a query (NVDAReportFocus sets them).
+	focused, offscreen bool
 }
 
 // nameFromContents reports whether the name sources give a name that comes
