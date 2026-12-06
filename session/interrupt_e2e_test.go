@@ -85,6 +85,10 @@ func TestE2ESpeechCutOff(t *testing.T) {
 	// Typing: each key cuts off the echo of the one before.
 	from()
 	expect("typing", heard(typeText("#a", "xy")), []string{"x"}, []string{"y"})
+	// An NVDA+ key NVDA has no command for cuts off too, and types its key
+	// in the field without the NVDA key.
+	from()
+	expect("Tab, NVDA+h", heard(press("Tab"), press("NVDA+h")), []string{"Second"}, []string{"h"})
 
 	// Focus moved twice by the page: the first element's speech is cut off.
 	reset()

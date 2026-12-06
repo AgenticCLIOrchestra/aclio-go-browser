@@ -309,6 +309,7 @@ func TestE2EBrowseableGlobals(t *testing.T) {
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	nvda, _, _ := browseStep(t, b, press("NVDA+f"), press("NVDA+f"))
 	lines := nvda[4:] // after the formatting, the window: "Formatting", "dialog", "Formatting", then its lines
+	b.active.Evaluate(`() => window.keys.splice(0)`)
 	for _, s := range []struct {
 		key  string
 		want []string
@@ -320,11 +321,14 @@ func TestE2EBrowseableGlobals(t *testing.T) {
 		{"NVDA+F12", []string{"9:05 AM"}},
 		{"NVDA+End", []string{"No status line found"}},
 		{"NVDA+x", []string{"No status line found"}},
-		{"NVDA+h", nil}, // not simulated there
+		{"NVDA+h", nil}, // NVDA's own window keeps it: it doesn't reach the page
 	} {
 		if got, _, _ := browseStep(t, b, press(s.key)); len(got)+len(s.want) > 0 && !reflect.DeepEqual(got, s.want) {
 			t.Errorf("%s in the window: NVDA %q, want %q", s.key, got, s.want)
 		}
+	}
+	if v, err := b.active.Evaluate(`() => window.keys.length`); err != nil || v != 0 {
+		t.Errorf("keys in the window reached the page: %v (%v)", v, err)
 	}
 	browseStep(t, b, press("Escape"))
 

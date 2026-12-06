@@ -134,6 +134,9 @@ func TestInputHelp(t *testing.T) {
 		{"Shift+Numpad7", []string{"shift plus numpad 7", "Moves the review cursor to the top line of the current navigator object and speaks it"}},
 		{"NumpadAdd", []string{"numpad plus", "Reads from the review cursor up to the end of the current text, moving the review cursor as it goes"}},
 		{"NVDA+Shift+Z", []string{"insert plus shift plus z"}}, // the laptop layout's sleep key: nothing in the desktop layout
+		// A key NVDA doesn't bind: its name only, and it doesn't reach the
+		// page either, as input help keeps every key.
+		{"NVDA+h", []string{"insert plus h"}},
 	} {
 		b.announcer.said = nil
 		handled, result, err := nvdaKey(b, c.key)

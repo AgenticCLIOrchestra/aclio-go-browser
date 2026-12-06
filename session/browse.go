@@ -244,7 +244,22 @@ const (
 	// Results reported for keys NVDA keeps from the page.
 	nvdaHandled = "NVDA browse mode handled this key: it didn't reach the page."
 	nvdaTrapped = "NVDA browse mode kept this key (no command is bound to it): it didn't reach the page."
+	// The result for an NVDA command the simulation doesn't perform.
+	nvdaNotSimulated = "NVDA command not simulated: nothing happened, and the key didn't reach the page."
+	// The result for an NVDA+ key NVDA binds no command to.
+	nvdaUnbound = "NVDA has no command for this key: NVDA kept its NVDA key, and the rest of the key reached the page."
 )
+
+// unboundNVDAKey is nvdaKey's answer for an NVDA+ key NVDA has no script
+// for (inputCore's NoInputGestureAction): not handled, so it reaches the
+// page, without the NVDA key, which keyboardHandler never passes on (perform
+// presses withoutNVDAKey). NVDA+H in a field types "h", NVDA+Control+F is
+// Control+F. In browse mode it isn't trapped: with the NVDA key it is no
+// character (isCharacter).
+func unboundNVDAKey() (bool, *string, error) {
+	msg := nvdaUnbound
+	return false, &msg, nil
+}
 
 func nvdaOf(b *Browser) *nvdaState {
 	if b.nvda == nil {
@@ -1345,6 +1360,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return false, nil, nil
 	}
 	if unbound {
+		if k.nvda {
+			return unboundNVDAKey()
+		}
 		return false, nil, nil // a desktop-only key, unbound in the laptop layout
 	}
 	// NVDA's Elements List has the keys while it is open.
@@ -1601,8 +1619,14 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return handled(fmt.Sprintf("NVDA read %d chunks of the focused field with say all, from its caret to its end, and left its caret at the last.", n))
 	case mode != action.NVDAModeBrowse:
+		// Browse mode's commands aren't run here (scriptHandler drops a tree
+		// interceptor's script while it passes keys through), so a key is
+		// only bound if globalCommands binds it.
+		if k.nvda && nvdaBinds(k, false) {
+			return handled(nvdaNotSimulated)
+		}
 		if k.nvda {
-			return handled("NVDA command not simulated: nothing happened, and the key didn't reach the page.")
+			return unboundNVDAKey()
 		}
 		return false, nil, nil
 	}
@@ -1675,6 +1699,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled("NVDA refreshed its browse mode copy of the page: its cursor is back at the top.")
 	}
 	if len(buf.lines) == 0 {
+		if k.nvda && !nvdaBinds(k, true) {
+			return unboundNVDAKey()
+		}
 		if k.nvda || k.isChar() || browseKeys[k.base] {
 			sayNVDA(a, tr(a, "blank"))
 			return handled(nvdaHandled)
@@ -1727,8 +1754,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		n := 0
 		onDemand(st, func() { n = sayAll(a, buf) })
 		return handled(fmt.Sprintf("NVDA read %d %s with say all, to the end of the page.", n, sayAllUnits(nvdaSettingsOf(st))))
+	case k.nvda && nvdaBinds(k, true):
+		return handled(nvdaNotSimulated)
 	case k.nvda:
-		return handled("NVDA command not simulated: nothing happened, and the key didn't reach the page.")
+		return unboundNVDAKey()
 	case k.base == "Tab" && !k.ctrl && !k.alt && !k.meta && !k.nvda:
 		over, err := tabOverride(a, buf, k.shift)
 		if err != nil {
@@ -1931,6 +1960,56 @@ func (k key) plain() bool { return !k.shift && !k.ctrl && !k.alt && !k.meta && !
 // with Shift at most).
 func (k key) isChar() bool {
 	return !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo && utf8.RuneCountInString(k.base) == 1 && k.base != " "
+}
+
+// splitKeyParts splits key s at its "+" separators, keeping a "+" key
+// ("Control++") as the last part.
+func splitKeyParts(s string) []string {
+	if strings.HasSuffix(s, "++") {
+		return append(strings.Split(strings.TrimSuffix(s, "++"), "+"), "+")
+	}
+	return strings.Split(s, "+")
+}
+
+// withoutNVDAKey is key s without NVDA's modifier (NVDA+, Insert+, and
+// CapsLock+, which perform splits off when Caps Lock is no NVDA key), as a
+// key NVDA doesn't keep reaches the page: keyboardHandler never passes the
+// NVDA key on. "NVDA+Control+F" is "Control+F", "NVDA+H" "h" (a capital on
+// its own would be typed with Shift).
+func withoutNVDAKey(s string) string {
+	parts := splitKeyParts(s)
+	if len(parts) < 2 {
+		return s
+	}
+	var kept []string
+	for _, m := range parts[:len(parts)-1] {
+		switch strings.ToLower(m) {
+		case "nvda", "insert", "capslock":
+			continue
+		}
+		kept = append(kept, m)
+	}
+	if len(kept) == len(parts)-1 {
+		return s
+	}
+	base := parts[len(parts)-1]
+	if r, _ := utf8.DecodeRuneInString(base); len(kept) == 0 && utf8.RuneCountInString(base) == 1 && unicode.IsUpper(r) {
+		base = strings.ToLower(base)
+	}
+	return strings.Join(append(kept, base), "+")
+}
+
+// insertForNVDAKey is key s with its NVDA modifier named Insert, the NVDA
+// key's default, which is what Windows gets when NVDA passes a whole key
+// through (keyboardHandler) and a name Playwright knows.
+func insertForNVDAKey(s string) string {
+	parts := splitKeyParts(s)
+	for i, m := range parts[:len(parts)-1] {
+		if strings.EqualFold(m, "nvda") {
+			parts[i] = "Insert"
+		}
+	}
+	return strings.Join(parts, "+")
 }
 
 func parseKey(s string) key {

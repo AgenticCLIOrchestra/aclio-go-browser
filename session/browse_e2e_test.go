@@ -230,6 +230,17 @@ func TestE2EOneKeyPassThrough(t *testing.T) {
 	if keys() != "h,z" || !reflect.DeepEqual(nvda, []string{"no next link"}) || NVDAMode(b) != action.NVDAModeBrowse {
 		t.Errorf("typing zk: page keys %q, NVDA %q, mode %q", keys(), nvda, NVDAMode(b))
 	}
+	// NVDA+F2 then NVDA+h: the whole key is passed, so the page gets Insert
+	// then h (not an unknown key), and the bare key is echoed.
+	if err := b.active.Focus("#q"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("NVDA+F2"))
+	nvda, _, results = browseStep(t, b, press("NVDA+h"))
+	if keys() != "h,z,Insert,h" || !reflect.DeepEqual(nvda, []string{"h"}) || NVDAMode(b) != action.NVDAModeFocus || len(results) != 1 || !strings.Contains(results[0], "passed this key straight through") {
+		t.Errorf("NVDA+F2, NVDA+h: page keys %q, NVDA %q, mode %q, results %q", keys(), nvda, NVDAMode(b), results)
+	}
 }
 
 // Input help (NVDA+1) describes keys instead of performing them: nothing
@@ -255,6 +266,7 @@ func TestE2EInputHelp(t *testing.T) {
 		{"h", []string{"h", "moves to the next heading"}},
 		{"Tab", []string{"tab"}},
 		{"ArrowDown", []string{"down arrow"}},
+		{"NVDA+h", []string{"insert plus h"}}, // no command: kept from the page too
 	} {
 		if nvda, _, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) || len(results) != 1 || !strings.Contains(results[0], "described this key") {
 			t.Errorf("%s: NVDA %q, results %q, want NVDA %q", c.key, nvda, results, c.want)
