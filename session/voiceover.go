@@ -117,6 +117,9 @@ type voState struct {
 	// lastSpeech is the text of VoiceOver's last utterance, which VO-Z
 	// repeats and VO-Shift-C copies (rememberVoiceOverSpeech).
 	lastSpeech []string
+	// lastItems are those utterances with their Own flag, so that VO-Z
+	// repeats them through the punctuation level exactly as before.
+	lastItems []preset.Announcement
 	// passNext is set by VO-Tab: VoiceOver ignores the next key, which
 	// reaches the page as the keys it is (voPassKey).
 	passNext bool
@@ -3493,13 +3496,16 @@ func voCharName(lang preset.Language, r rune, phonetic bool) string {
 // sounds.
 func rememberVoiceOverSpeech(vo *voState, items []preset.Announcement) {
 	var text []string
+	var kept []preset.Announcement
 	for _, it := range items {
 		if it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ") {
 			text = append(text, it.Text)
+			kept = append(kept, preset.Announcement{Text: it.Text, VoiceOver: true, Own: it.Own})
 		}
 	}
 	if len(text) > 0 {
 		vo.lastSpeech = text
+		vo.lastItems = kept
 	}
 }
 
@@ -3538,7 +3544,7 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		if len(a.vo.lastSpeech) == 0 {
 			return handled("VoiceOver has said nothing yet, so there was nothing to repeat" + unchanged)
 		}
-		sayVO(a, a.vo.lastSpeech...)
+		appendSaid(a, a.vo.lastItems...)
 		return handled("VoiceOver repeated the last thing it said" + unchanged)
 	case "vo+shift+c":
 		if len(a.vo.lastSpeech) == 0 {

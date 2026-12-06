@@ -469,6 +469,14 @@ func TestVoActionsOf(t *testing.T) {
 func TestRememberVoiceOverSpeech(t *testing.T) {
 	var vo voState
 	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "Agree", VoiceOver: true, NVDA: true}, {Text: "check box", NVDA: true}, {Text: "checkbox", VoiceOver: true}})
+	if len(vo.lastItems) != 2 || vo.lastItems[0].Own {
+		t.Errorf("lastItems = %+v", vo.lastItems)
+	}
+	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "To click, press", VoiceOver: true, Own: true}})
+	if len(vo.lastItems) != 1 || !vo.lastItems[0].Own {
+		t.Errorf("Own lost in lastItems = %+v", vo.lastItems)
+	}
+	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "Agree", VoiceOver: true, NVDA: true}, {Text: "checkbox", VoiceOver: true}})
 	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "Only NVDA", NVDA: true}})
 	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "(sound: x)", VoiceOver: true}})
 	if got := vo.lastSpeech; len(got) != 2 || got[0] != "Agree" || got[1] != "checkbox" {

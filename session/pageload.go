@@ -231,7 +231,7 @@ func voPageLoad(a *announcer, js string) {
 	sayVO(a, strings.Join(strings.Fields(title), " "), "HTML content")
 	if a.voLoad.summary {
 		if buf, err := voBuf(a); err == nil {
-			sayVO(a, voPageSummary(voRotor(a, buf)))
+			sayVOOwn(a, voPageSummary(voRotor(a, buf)))
 		}
 	}
 	if a.voLoad.autoSpeak {
