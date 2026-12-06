@@ -329,7 +329,7 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 			return nil, true, err
 		}
 		if w := voRoleWords(a, t, table); w != "" {
-			sayVO(a, "out of "+w)
+			sayVOOwn(a, "out of "+w)
 		}
 		return handled(voHandled)
 	case plain && k.base == "ArrowRight" && interacting:
@@ -371,10 +371,10 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 		sayVO(a, h...)
 		return handled("VoiceOver said the cell's column header (VO+C again reads the column down from the cursor). " + voHandled)
 	case shiftOnly && k.base == "t" && cur.repeats%2 == 1:
-		sayVO(a, preset.VoiceOverTableSize(place))
+		sayVOOwn(a, preset.VoiceOverTableSize(place))
 		return handled("VoiceOver said the table's dimensions. " + voHandled)
 	case shiftOnly && k.base == "t":
-		sayVO(a, preset.VoiceOverCellCoords(place))
+		sayVOOwn(a, preset.VoiceOverCellCoords(place))
 		return handled("VoiceOver said the cell's row and column numbers (VO+Shift+T again says the table's dimensions). " + voHandled)
 	}
 	return nil, false, nil

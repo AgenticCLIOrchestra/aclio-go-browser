@@ -267,6 +267,17 @@ func TestDescribeAnnouncementSpeechMode(t *testing.T) {
 	if err := Validate(layout); err == nil {
 		t.Error("Validate should refuse an unknown NVDAKeyboardLayout")
 	}
+	punct := Blind()
+	for _, level := range []VoiceOverPunctuation{"", VoiceOverPunctuationSome, VoiceOverPunctuationAll, VoiceOverPunctuationNone} {
+		punct.VoiceOverPunctuation = level
+		if err := Validate(punct); err != nil {
+			t.Errorf("Validate VoiceOverPunctuation %q: %v", level, err)
+		}
+	}
+	punct.VoiceOverPunctuation = "most"
+	if err := Validate(punct); err == nil {
+		t.Error("Validate should refuse an unknown VoiceOverPunctuation")
+	}
 }
 
 func TestSaidFeeds(t *testing.T) {

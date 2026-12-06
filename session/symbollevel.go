@@ -309,7 +309,7 @@ func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announc
 			continue
 		}
 		if it.VoiceOver {
-			out = append(out, preset.Announcement{Text: it.Text, VoiceOver: true, VoiceOverCutOff: it.VoiceOverCutOff})
+			out = append(out, preset.Announcement{Text: it.Text, VoiceOver: true, VoiceOverCutOff: it.VoiceOverCutOff, Own: it.Own})
 		}
 		if text := strings.Join(strings.Fields(processed), " "); text != "" {
 			out = append(out, preset.Announcement{Text: text, NVDA: true, NVDACutOff: it.NVDACutOff})

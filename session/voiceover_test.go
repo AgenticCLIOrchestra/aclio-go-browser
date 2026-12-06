@@ -146,10 +146,16 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	if got := voFirstWord("“Fresh” fruit."); got != "Fresh" {
 		t.Errorf("first word %q", got)
 	}
-	if got := voSpell("Ab1", true); !reflect.DeepEqual(got, []string{"alpha", "bravo", "one"}) {
+	if got := voSpell("", "Ab1", true); !reflect.DeepEqual(got, []string{"alpha", "bravo", "one"}) {
 		t.Errorf("phonetic %q", got)
 	}
-	if got := voSpell("a b.", false); !reflect.DeepEqual(got, []string{"a", "space", "b", "period"}) {
+	if got := voSpell("", "a@b+1!", false); !reflect.DeepEqual(got, []string{"a", "at", "b", "plus", "1", "exclamation point"}) {
+		t.Errorf("symbols spelled %q", got)
+	}
+	if got := voSpell(preset.LanguageEnGB, "a.", false); !reflect.DeepEqual(got, []string{"a", "full stop"}) {
+		t.Errorf("British spelled %q", got)
+	}
+	if got := voSpell("", "a b.", false); !reflect.DeepEqual(got, []string{"a", "space", "b", "period"}) {
 		t.Errorf("spelled %q", got)
 	}
 
@@ -176,6 +182,15 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	}
 	if got := voTextCommand(nil, tr, text, "c", 1); !reflect.DeepEqual(got, []string{"foxtrot"}) {
 		t.Errorf("VO-C-C outside a table %q", got)
+	}
+	// VO-C on a symbol names it, from VoiceOver's symbol table.
+	at := voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "", "2"),
+		voAXNode("2", "paragraph", false, "", "2t"),
+		voAXNode("2t", "StaticText", true, "@home"),
+	})
+	if got := voTextCommand(nil, at, at.byID["2t"], "c", 0); !reflect.DeepEqual(got, []string{"at"}) {
+		t.Errorf("VO-C on @ %q", got)
 	}
 
 	// A heading as the cursor's item, and an image-only link: the walk
@@ -454,6 +469,14 @@ func TestVoActionsOf(t *testing.T) {
 func TestRememberVoiceOverSpeech(t *testing.T) {
 	var vo voState
 	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "Agree", VoiceOver: true, NVDA: true}, {Text: "check box", NVDA: true}, {Text: "checkbox", VoiceOver: true}})
+	if len(vo.lastItems) != 2 || vo.lastItems[0].Own {
+		t.Errorf("lastItems = %+v", vo.lastItems)
+	}
+	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "To click, press", VoiceOver: true, Own: true}})
+	if len(vo.lastItems) != 1 || !vo.lastItems[0].Own {
+		t.Errorf("Own lost in lastItems = %+v", vo.lastItems)
+	}
+	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "Agree", VoiceOver: true, NVDA: true}, {Text: "checkbox", VoiceOver: true}})
 	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "Only NVDA", NVDA: true}})
 	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "(sound: x)", VoiceOver: true}})
 	if got := vo.lastSpeech; len(got) != 2 || got[0] != "Agree" || got[1] != "checkbox" {

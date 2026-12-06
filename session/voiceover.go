@@ -117,6 +117,9 @@ type voState struct {
 	// lastSpeech is the text of VoiceOver's last utterance, which VO-Z
 	// repeats and VO-Shift-C copies (rememberVoiceOverSpeech).
 	lastSpeech []string
+	// lastItems are those utterances with their Own flag, so that VO-Z
+	// repeats them through the punctuation level exactly as before.
+	lastItems []preset.Announcement
 	// passNext is set by VO-Tab: VoiceOver ignores the next key, which
 	// reaches the page as the keys it is (voPassKey).
 	passNext bool
@@ -258,6 +261,20 @@ func sayVO(a *announcer, items ...string) {
 	for _, t := range items {
 		if t != "" {
 			said = append(said, preset.Announcement{Text: t, VoiceOver: true})
+		}
+	}
+	if len(said) > 0 {
+		appendSaid(a, said...)
+	}
+}
+
+// sayVOOwn is sayVO for VoiceOver's own wording (a report, a status), which
+// its punctuation level leaves as written.
+func sayVOOwn(a *announcer, items ...string) {
+	var said []preset.Announcement
+	for _, t := range items {
+		if t != "" {
+			said = append(said, preset.Announcement{Text: t, VoiceOver: true, Own: true})
 		}
 	}
 	if len(said) > 0 {
@@ -463,10 +480,10 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	case plainVO && base == "q":
 		a.vo.single = !a.vo.single
 		if a.vo.single {
-			sayVO(a, "Single-Key Quick Nav on")
+			sayVOOwn(a, "Single-Key Quick Nav on")
 			return handled("VoiceOver turned single-key Quick Nav on: while NVDA is in focus mode, letters outside text fields are VoiceOver's (b next button, h heading, 1-6 heading level, …; with Shift, the previous one) and don't reach the page.")
 		}
-		sayVO(a, "Single-Key Quick Nav off")
+		sayVOOwn(a, "Single-Key Quick Nav off")
 		return handled("VoiceOver turned single-key Quick Nav off: letters reach the page again.")
 	case shiftVO && base == "q":
 		return handled(voToggleArrows(a))
@@ -1145,10 +1162,10 @@ func voQuickNavKey(a *announcer, k key, chord string) (bool, *string, error) {
 func voToggleArrows(a *announcer) string {
 	a.vo.arrows = !a.vo.arrows
 	if a.vo.arrows {
-		sayVO(a, "Quick Nav on")
+		sayVOOwn(a, "Quick Nav on")
 		return "VoiceOver turned arrow-key Quick Nav on: while NVDA is in focus mode, the arrow keys are VoiceOver's and don't reach the page (Left / Right move the VoiceOver cursor, into groups as it comes to them, Shift+Left / Shift+Right over them, Left+Up / Right+Up turn the rotor, Up / Down move by it, Up+Down presses the item, Right+Down / Left+Down start / stop interacting)."
 	}
-	sayVO(a, "Quick Nav off")
+	sayVOOwn(a, "Quick Nav off")
 	return "VoiceOver turned arrow-key Quick Nav off: the arrow keys reach the page again."
 }
 
@@ -2177,7 +2194,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			return nil, err
 		}
 		if w := voRoleWords(a, t, g); w != "" {
-			sayVO(a, "out of "+w)
+			sayVOOwn(a, "out of "+w)
 		}
 		return msg(voHandled)
 	case plainMods && k.base == "Space":
@@ -3313,9 +3330,9 @@ func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []st
 		case w == "":
 			return nil
 		case repeats%3 == 1:
-			return voSpell(w, false)
+			return voSpell(langOf(a), w, false)
 		case repeats%3 == 2:
-			return voSpell(w, true)
+			return voSpell(langOf(a), w, true)
 		}
 		return []string{w}
 	case "c":
@@ -3323,7 +3340,7 @@ func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []st
 		if len(text) == 0 {
 			return nil
 		}
-		return []string{voCharName(text[0], repeats%2 == 1)}
+		return []string{voCharName(langOf(a), text[0], repeats%2 == 1)}
 	}
 	return nil
 }
@@ -3402,11 +3419,12 @@ func voFirstWord(text string) string {
 	return ""
 }
 
-// voSpell is word spelled, one character an item, phonetically or not.
-func voSpell(word string, phonetic bool) []string {
+// voSpell is word spelled in lang, one character an item, phonetically or
+// not.
+func voSpell(lang preset.Language, word string, phonetic bool) []string {
 	var out []string
 	for _, r := range word {
-		out = append(out, voCharName(r, phonetic))
+		out = append(out, voCharName(lang, r, phonetic))
 	}
 	return out
 }
@@ -3422,31 +3440,19 @@ var voPhonetic = map[rune]string{
 	'7': "seven", '8': "eight", '9': "nine",
 }
 
-// voCharNames are the names VoiceOver says for characters that aren't
-// letters or digits.
-var voCharNames = map[rune]string{
-	' ': "space", '.': "period", ',': "comma", '!': "exclamation mark", '?': "question mark",
-	':': "colon", ';': "semicolon", '-': "hyphen", '\'': "apostrophe", '"': "quote",
-	'(': "left paren", ')': "right paren", '/': "slash", '@': "at sign", '&': "ampersand",
-	'#': "number sign", '%': "percent sign", '*': "asterisk", '+': "plus", '=': "equals",
-	'_': "underscore", '$': "dollar sign",
-}
-
-// voCharName is character r as VoiceOver says it alone: a letter or digit
-// itself (phonetically: "alpha", "one"), other characters by name.
-func voCharName(r rune, phonetic bool) string {
+// voCharName is character r as VoiceOver says it alone in lang: a letter or
+// digit itself (phonetically: "alpha", "one"), white space "space", other
+// characters by name (voiceOverCharName, from voSymbols).
+func voCharName(lang preset.Language, r rune, phonetic bool) string {
 	if unicode.IsSpace(r) {
-		return voCharNames[' ']
+		return "space"
 	}
 	if phonetic {
 		if p, ok := voPhonetic[unicode.ToLower(r)]; ok {
 			return p
 		}
 	}
-	if n, ok := voCharNames[r]; ok {
-		return n
-	}
-	return string(r)
+	return voiceOverCharName(lang, r)
 }
 
 // VoiceOver's report commands, from Apple's VoiceOver guide (navigation and
@@ -3490,13 +3496,16 @@ func voCharName(r rune, phonetic bool) string {
 // sounds.
 func rememberVoiceOverSpeech(vo *voState, items []preset.Announcement) {
 	var text []string
+	var kept []preset.Announcement
 	for _, it := range items {
 		if it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ") {
 			text = append(text, it.Text)
+			kept = append(kept, preset.Announcement{Text: it.Text, VoiceOver: true, Own: it.Own})
 		}
 	}
 	if len(text) > 0 {
 		vo.lastSpeech = text
+		vo.lastItems = kept
 	}
 }
 
@@ -3535,7 +3544,7 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		if len(a.vo.lastSpeech) == 0 {
 			return handled("VoiceOver has said nothing yet, so there was nothing to repeat" + unchanged)
 		}
-		sayVO(a, a.vo.lastSpeech...)
+		appendSaid(a, a.vo.lastItems...)
 		return handled("VoiceOver repeated the last thing it said" + unchanged)
 	case "vo+shift+c":
 		if len(a.vo.lastSpeech) == 0 {
@@ -3572,7 +3581,7 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 				return nil, true, err
 			}
 			if at != nil {
-				sayVO(a, fmt.Sprintf("line %d, column %d", at.Line, at.Column))
+				sayVOOwn(a, fmt.Sprintf("line %d, column %d", at.Line, at.Column))
 				return handled("VoiceOver said where the insertion point is in the focused text item, from its top left (the words are an approximation: Apple doesn't document them)" + unchanged)
 			}
 		}
@@ -3587,10 +3596,10 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		cur := voCursorOf(a)
 		cur.untracked = !cur.untracked
 		if cur.untracked {
-			sayVO(a, voWords["trackingOff"])
+			sayVOOwn(a, voWords["trackingOff"])
 			return handled("VoiceOver turned cursor tracking off: its cursor no longer follows keyboard focus, and focus no longer follows its cursor, until VO+Shift+Fn+F3 again (VO+Shift+Fn+F4 / VO+Fn+Command+F4 still bring one to the other); the key didn't reach the page or NVDA.")
 		}
-		sayVO(a, voWords["trackingOn"])
+		sayVOOwn(a, voWords["trackingOn"])
 		return handled("VoiceOver turned cursor tracking on again: its cursor follows keyboard focus, and focus its cursor; the key didn't reach the page or NVDA.")
 	case "vo+fn+f6":
 		// "Read the selected item": the focused text field's selection, or
@@ -3607,7 +3616,7 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		sayVO(a, s)
 		return handled("VoiceOver read the selected text" + unchanged)
 	case "vo+fn+f7":
-		sayVO(a, clock().Format("Monday, January 2, 2006 at 3:04 PM"))
+		sayVOOwn(a, clock().Format("Monday, January 2, 2006 at 3:04 PM"))
 		return handled("VoiceOver read the date and time" + unchanged)
 	case "vo+shift+i", "vo+shift+|":
 		// VO-Shift-I in Apple's web commands (vo27972/8), VO-Shift-Vertical
@@ -3616,7 +3625,7 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		if err != nil {
 			return nil, true, err
 		}
-		sayVO(a, voPageStatistics(voRotor(a, buf)))
+		sayVOOwn(a, voPageStatistics(voRotor(a, buf)))
 		return handled("VoiceOver read the web page's statistics, counted from its rotor's lists (the wording is low confidence: Apple doesn't document it)" + unchanged)
 	case "vo+tab":
 		a.vo.passNext = true
@@ -3784,3 +3793,11 @@ const insertionPointJS = `function () {
   const lines = text.slice(0, pos).split('\n');
   return { Line: lines.length, Column: lines[lines.length - 1].length + 1 };
 }`
+
+// langOf is the language a's VoiceOver speaks in, US English with no a.
+func langOf(a *announcer) preset.Language {
+	if a == nil || a.lang == "" {
+		return preset.LanguageEnUS
+	}
+	return a.lang
+}

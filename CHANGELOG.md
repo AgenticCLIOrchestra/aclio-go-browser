@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.171.0] - 2026-12-06
+
+### Added
+- VoiceOver's punctuation level (VoiceOver Utility › Verbosity › Text › Punctuation): the page's text VoiceOver says goes through it, as NVDA's goes through its symbol level. `Preset.VoiceOverPunctuation` (`session.SetVoiceOverPunctuation`) is `some` by default (Apple doesn't state the default; medium confidence), `all` or `none`. At Some, keyboard and math symbols are spoken by name, set off by spaces: + "plus", - "minus" as a lone operator or before a number, = "equals", @ "at", # "number sign", $ "dollar sign", % "percent", & "ampersand", * "asterisk", / "slash", \ "backslash", < "less than", > "greater than", ^ "caret", _ "underscore", | "vertical bar", ~ "tilde", ` "grave accent", ° "degree"; so VO+L on "Mail me at a+b@x.com" says "Mail me at a plus b at x.com". Sentence punctuation stays as written, for pauses. At All it is named too ("comma", "period" / en-GB "full stop", "question mark", "exclamation point" / "exclamation mark", "colon", "semicolon", "apostrophe", "quote", "hyphen", "left paren", "right paren", brackets, braces, curly quotes, "en dash", "em dash", "ellipsis" and € £ ¢ ¥ § © ®, which stay as written at Some and None); at None the symbols are dropped. An emoji is spoken by its CLDR name at every level ("🎉" "party popper", from the `cldr.dic` NVDA's names come from; medium confidence); symbols in the emoji ranges that `cldr.dic` leaves out take `symbols.dic`'s names ("✔" "check", "→" "right arrow"), except ⌘ "command" and ⌥ "option" (low confidence); keycaps are "keycap #", "keycap *". The names are in one table (`voSymbols`, medium to low confidence: Apple prints only "plus sign" and "asterisk"). Sounds, "(no more)" and VoiceOver's own wording (hints, the VO+F7 date, page statistics, tracking and Quick Nav messages, "out of …", table size and coordinates) are left alone; VO+Z repeats what was said, own wording unpunctuated too and VO+Shift+C still copies the raw text
+- The agent's prompt says so when a preset sets the level to All or None
+- `TestVoiceOverSymbols`, `TestSpeakVoiceOverSymbols`, `TestVoiceOverPunctuationInPrompt` and `TestE2EVoiceOverTextCommands` cover it
+
+### Changed
+- VO+C, VO+W's spelling and VoiceOver's typing, deleting and selection echoes name single characters from the same table, so '@' is "at", '+' "plus", '(' "left paren". VO+C and VO+W's spelling, which had their own names, now say "at" (was "at sign"), "percent" (was "percent sign") and, in US English, "exclamation point"; they name the rest of the symbols too. `TestVoiceOverEcho` and `TestVoWordsAndCharacters` cover it
+- NVDA is unchanged: an item both readers say that VoiceOver's level changes is split, VoiceOver's processed text its own and NVDA's item exactly as before. `TestE2ESymbolLevel`, `TestE2ECLDRSymbols`, `TestE2EAriaModalLiveRegions` and `TestE2EVoiceOverRoleDescriptions` expect VoiceOver's names ("Q ampersand A", "party popper", "Zoom 120 percent", "number sign 000000") and NVDA's text as before
+- The README's VoiceOver wording section and the agent's prompt (`SCREEN_READER.md`) describe it
+
 ## [0.170.0] - 2026-12-06
 
 ### Fixed
@@ -1889,6 +1901,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.171.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.170.0...v0.171.0
 [0.170.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.169.0...v0.170.0
 [0.169.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.168.0...v0.169.0
 [0.168.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.167.0...v0.168.0

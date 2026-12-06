@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // rotorPage is a page with headings of two levels, links and a form control.
@@ -216,7 +217,7 @@ func TestE2EVoiceOverRotorKeys(t *testing.T) {
 	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowDown")); !reflect.DeepEqual(vo, []string{"About", "link", linkHint}) {
 		t.Errorf("second VO+Command+ArrowDown: VoiceOver %q", vo)
 	}
-	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+U")); !reflect.DeepEqual(vo, []string{srvURL + "/about"}) || len(nvda) != 0 {
+	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+U")); !reflect.DeepEqual(vo, []string{"http: slash slash " + strings.TrimPrefix(srvURL, "http://") + " slash about"}) || len(nvda) != 0 {
 		t.Errorf("VO+Shift+U: VoiceOver %q (NVDA %q)", vo, nvda)
 	}
 	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowDown")); !reflect.DeepEqual(vo, []string{"main", "shop", "link", linkHint}) {
@@ -959,6 +960,30 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 			t.Errorf("link paragraph %s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
 		}
 	}
+	// Symbols: VoiceOver says them at its punctuation level, Some by default
+	// ("plus", "at"), All naming the full stop too and None dropping them.
+	// VO+Z repeats the processed text.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Mail</title>
+<p>Mail me at a+b@x.com</p>`), "/")
+	browseStep(t, b, press("VO+ArrowRight"))
+	for _, c := range []struct {
+		level preset.VoiceOverPunctuation
+		key   string
+		want  []string
+	}{
+		{"", "VO+L", []string{"Mail me at a plus b at x.com"}},
+		{"", "VO+Z", []string{"Mail me at a plus b at x.com"}},
+		{"", "VO+C", []string{"M"}},
+		{preset.VoiceOverPunctuationAll, "VO+L", []string{"Mail me at a plus b at x period com"}},
+		{preset.VoiceOverPunctuationNone, "VO+L", []string{"Mail me at a b x.com"}},
+		{preset.VoiceOverPunctuationSome, "VO+L", []string{"Mail me at a plus b at x.com"}},
+	} {
+		SetVoiceOverPunctuation(b, c.level)
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("symbols %q %s: NVDA %q, VoiceOver %q, want %q", c.level, c.key, nvda, vo, c.want)
+		}
+	}
 }
 
 // VoiceOver is off while NVDA isn't in Focus mode: its keys do nothing, and
@@ -1212,7 +1237,7 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 	}{
 		{`[aria-label="Born"]`, []string{"Born", "date picker"}},
 		{`[aria-label="Week"]`, []string{"Week", "week picker"}},
-		{`[aria-label="Ink"]`, []string{"Ink", "#000000", "color well"}},
+		{`[aria-label="Ink"]`, []string{"Ink", "number sign 000000", "color well"}}, // "#" by VoiceOver's punctuation level
 		{`[role="tooltip"]`, []string{"Tip", "tooltip"}},
 		{`[role="treegrid"]`, []string{"Files", "tree grid"}},
 	} {

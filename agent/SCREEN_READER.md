@@ -90,6 +90,20 @@ instead"; and the page's own script selecting text in the field ("Paris
 selected"). That is NVDA telling you what the page did with the selection.
 VoiceOver words selection its own way.
 
+VoiceOver speaks keyboard and math symbols by name too, at its punctuation
+level ("Some" by default): "+" is "plus", "@" "at", "#" "number sign", "%"
+"percent", "/" "slash", "*" "asterisk", and "-" as an operator or before a number "minus", so
+VoiceOver's "Mail me at a plus b at x.com" is the page's "Mail me at
+a+b@x.com". Sentence punctuation (. , ? ! ; : ' " and brackets) it leaves for
+pauses at Some and None; at All it names those too, and curly quotes, dashes, the
+ellipsis and currency signs. Emoji and symbols like ✔ or → it speaks by their
+Unicode names, as NVDA does, but ⌘ is "command" and ⌥ "option"; keycaps are
+"keycap #". VoiceOver's own wording (hints, the VO+F7 date, page statistics, Quick Nav
+messages, table sizes) is not processed: at All an agent hears a hint with its
+punctuation as written. VO+C, VO+W
+spelled and its typing echo name single characters the same way ("at",
+"left paren").
+
 A line in NVDA's feed ending "(cut off)" is speech NVDA cut itself off from,
 as it does when it gets a key or focus moves on: the next key or focus move
 came straight after it, in the same batch of actions, so a user wouldn't have
