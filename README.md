@@ -1431,7 +1431,7 @@ confidence. Its sounds and `(no more)` are left alone. NVDA's feed is unchanged:
 level changes is split, VoiceOver's processed text its own and NVDA's as before. VO+Z repeats the processed text and
 VO+Shift+C copies the raw text. Apple's Customize level isn't simulated.
 - **`some`** ("Hear keyboard symbols and many math symbols, such as + (plus sign)"): keyboard and math symbols are
-  spoken by name, set off by spaces: + "plus", - "minus" between digits, = "equals", @ "at", # "number sign", $ "dollar
+  spoken by name, set off by spaces: + "plus", - "minus" as a lone operator or before a number, = "equals", @ "at", # "number sign", $ "dollar
   sign", % "percent", & "ampersand", * "asterisk", / "slash", \ "backslash", < "less than", > "greater than", ^
   "caret", _ "underscore", | "vertical bar", ~ "tilde", ` "grave accent", ° "degree". So "Mail me at a+b@x.com" is
   "Mail me at a plus b at x.com". Sentence punctuation (. , ? ! ; : ' " ( ) and a word's hyphen) stays as written, for

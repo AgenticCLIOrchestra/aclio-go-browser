@@ -116,7 +116,9 @@ func TestVoiceOverSymbols(t *testing.T) {
 		{"", some, "Mail me at a+b@x.com", "Mail me at a plus b at x.com"},
 		{"", "", "Mail me at a+b@x.com", "Mail me at a plus b at x.com"}, // "" is Some
 		{"", some, "Q&A #1: 50% off", "Q ampersand A number sign 1: 50 percent off"},
-		{"", some, "2*3=6, 7-2 = 5, 1 - 1", "2 asterisk 3 equals 6, 7 minus 2 equals 5, 1 minus 1"},
+		{"", some, "2*3=6, 7-2 = 5, 1 - 1", "2 asterisk 3 equals 6, 7-2 equals 5, 1 minus 1"},
+		{"", some, "Call 555-1234, due 2026-12-06, pages 10-20", "Call 555-1234, due 2026-12-06, pages 10-20"},
+		{"", some, "-5 or 3 - 2 or x-1", "minus 5 or 3 minus 2 or x-1"},
 		{"", some, `a/b\c <x> ^_|~` + "`", "a slash b backslash c less than x greater than caret underscore vertical bar tilde grave accent"},
 		{"", some, "$5 at 20°C", "dollar sign 5 at 20 degree C"},
 		{"", some, `"Don't stop," she said (twice); well-known! Why? 3.5`, `"Don't stop," she said (twice); well-known! Why? 3.5`},

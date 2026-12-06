@@ -92,7 +92,7 @@ VoiceOver words selection its own way.
 
 VoiceOver speaks keyboard and math symbols by name too, at its punctuation
 level ("Some" by default): "+" is "plus", "@" "at", "#" "number sign", "%"
-"percent", "/" "slash", "*" "asterisk", and "-" between digits "minus", so
+"percent", "/" "slash", "*" "asterisk", and "-" as an operator or before a number "minus", so
 VoiceOver's "Mail me at a plus b at x.com" is the page's "Mail me at
 a+b@x.com". Sentence punctuation (. , ? ! ; : ' " and brackets) it leaves for
 pauses, and emoji it speaks by their Unicode names, as NVDA does. VO+C, VO+W

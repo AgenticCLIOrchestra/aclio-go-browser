@@ -24,7 +24,7 @@ import (
 // At every level an emoji is spoken by its CLDR name (NVDA's cldr.dic, see
 // cldr.go: "🎉" "party popper"; Apple's names follow CLDR, medium
 // confidence). A full stop between digits is a decimal point, left as
-// written; a hyphen between digits is "minus" (both low confidence).
+// written; a lone hyphen between digits or before a number is "minus" (both low confidence).
 
 // voSymbol is a character VoiceOver names: its name (en-GB's, when it
 // differs) and whether it is sentence punctuation, named only at All.
@@ -37,7 +37,7 @@ type voSymbol struct {
 // prints only "plus sign" (+) and "asterisk" (*, from its Customize
 // example); the rest of the names are medium to low confidence. VO+C and
 // typing echo name them too (voiceOverCharName). '-' is "hyphen" here, and
-// "minus" between digits (voMinus).
+// "minus" as an operator or before a number (voMinus).
 var voSymbols = map[rune]voSymbol{
 	// Keyboard and math symbols: Some and All.
 	'+':  {name: "plus"},
@@ -76,7 +76,7 @@ var voSymbols = map[rune]voSymbol{
 // symbol's name and it.
 const voClosing = ".,?!;:)]}\"'”’"
 
-// voMinus is VoiceOver's name for a hyphen between digits (low confidence).
+// voMinus is VoiceOver's name for a minus hyphen (low confidence).
 const voMinus = "minus"
 
 // voSymbolName is r's name in voSymbols for lang, if it has one.
@@ -147,16 +147,17 @@ func voEmoji(rs []rune, i int) (string, int) {
 	return name, n
 }
 
-// voDigitAround is whether rs[i] has a digit on each side, past a space.
-func voDigitAround(rs []rune, i int) bool {
-	before, after := i-1, i+1
-	if before >= 0 && rs[before] == ' ' {
-		before--
+// voIsMinus is whether the hyphen rs[i] is a minus: a lone operator between
+// digits ("3 - 2"), or the start of a number ("-5" after a space or at the
+// start). A hyphen inside a word or number (10-20, 555-1234, 2026-12-06)
+// is not.
+func voIsMinus(rs []rune, i int) bool {
+	next := i + 1
+	if next < len(rs) && unicode.IsDigit(rs[next]) {
+		return i == 0 || unicode.IsSpace(rs[i-1])
 	}
-	if after < len(rs) && rs[after] == ' ' {
-		after++
-	}
-	return before >= 0 && after < len(rs) && unicode.IsDigit(rs[before]) && unicode.IsDigit(rs[after])
+	return i >= 2 && next+1 < len(rs) && rs[i-1] == ' ' && rs[next] == ' ' &&
+		unicode.IsDigit(rs[i-2]) && unicode.IsDigit(rs[next+1])
 }
 
 // voiceOverSymbols is text as VoiceOver speaks it in lang at punctuation
@@ -195,7 +196,7 @@ func voiceOverSymbols(lang preset.Language, text string, level preset.VoiceOverP
 		switch s, ok := voSymbols[r]; {
 		case r == '.' && i-1 > 0 && i < len(rs) && unicode.IsDigit(rs[i-2]) && unicode.IsDigit(rs[i]):
 			// a decimal point: as written
-		case r == '-' && voDigitAround(rs, i-1):
+		case r == '-' && voIsMinus(rs, i-1):
 			if level != preset.VoiceOverPunctuationNone {
 				say(voMinus)
 				continue
