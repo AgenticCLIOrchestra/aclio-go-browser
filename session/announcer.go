@@ -790,6 +790,9 @@ func processLocked(a *announcer) {
 						if it.VoiceOver && voPoliteness[i] == "assertive" {
 							voHighPriority(a)
 						}
+						if it.VoiceOver {
+							voRecordNotification(a, it.Text) // for VO-N (vohelp.go)
+						}
 						// With dynamic content changes off (NVDA+5), NVDA
 						// doesn't speak live regions (reportLiveRegion).
 						if it.NVDA && a.nvda != nil && !a.nvda.settings.ReportDynamicContentChanges {

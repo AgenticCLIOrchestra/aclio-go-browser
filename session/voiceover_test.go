@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -45,6 +46,13 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Shift+Fn+F3", key{base: "F3", shift: true, vo: true, fn: true}},
 		{"VO+Shift+Fn+F4", key{base: "F4", shift: true, vo: true, fn: true}},
 		{"VO+Fn+Command+F4", key{base: "F4", vo: true, cmd: true, fn: true}},
+		// General commands: help, menus and the VO lock.
+		{"VO+K", key{base: "k", vo: true}},
+		{"VO+H", key{base: "h", vo: true}},
+		{"VO+Shift+F", key{base: "f", shift: true, vo: true}},
+		{"VO+N", key{base: "n", vo: true}},
+		{"VO+Semicolon", key{base: "Semicolon", vo: true}},
+		{"VO+;", key{base: ";", vo: true}},
 	} {
 		if got := parseKey(c.in); got != c.want {
 			t.Errorf("parseKey(%q) = %+v, want %+v", c.in, got, c.want)
@@ -425,6 +433,12 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Shift+Fn+F4", "vo+fn+shift+f4", "Control+Alt+Shift+F4"},
 		{"VO+Fn+Command+F4", "vo+fn+cmd+f4", "Control+Alt+Meta+F4"},
 		{"VO+Command+Fn+4", "vo+fn+cmd+f4", "Control+Alt+Meta+4"},
+		{"VO+K", "vo+k", "Control+Alt+k"},
+		{"VO+H", "vo+h", "Control+Alt+h"},
+		{"VO+Shift+F", "vo+shift+f", "Control+Alt+Shift+f"},
+		{"VO+N", "vo+n", "Control+Alt+n"},
+		{"VO+Semicolon", "vo+;", "Control+Alt+Semicolon"},
+		{"VO+;", "vo+;", "Control+Alt+;"},
 	} {
 		k := parseKey(c.key)
 		if !k.vo || k.nvda {
@@ -519,6 +533,64 @@ func TestVoiceOverKeys(t *testing.T) {
 	a.vo.menu = m
 	if press("Fn+Tab"); a.vo.menu != nil {
 		t.Error("Fn+Tab didn't close the Verbosity rotor")
+	}
+
+	// Keyboard help (VO+K): each key's name, and a VO key's command, in
+	// any of the ways a caller may write the key.
+	for _, c := range []struct{ key, name, doc string }{
+		{"VO+ArrowRight", "Control-Option-Right Arrow", "Move to next item"},
+		{"VO+Shift+ArrowDown", "Control-Option-Shift-Down Arrow", "Start interacting with an item"},
+		{"VO+Enter", "Control-Option-Return", "Select a menu or list item"},
+		{"VO+Command+H", "Control-Option-Command-H", "Find the next heading"},
+		{"VO+Command+Shift+K", "Control-Option-Shift-Command-K", "Find the previous color change"},
+		{"VO+Command+}", "Control-Option-Command-Right Brace", "Create a web spot"},
+		{"VO+Command+/", "Control-Option-Command-Slash", "Read additional content, when available"},
+		{"VO+Fn+3", "Control-Option-Fn-3", "Describe the item in the VoiceOver cursor"},
+		{"VO+K", "Control-Option-K", "Start keyboard help"},
+		{"VO+H", "Control-Option-H", "Open the VoiceOver Help menu"},
+		{"VO+Shift+F", "Control-Option-Shift-F", "Open the Find Commands menu"},
+		{"VO+N", "Control-Option-N", "Open the Notifications menu"},
+		{"VO+;", "Control-Option-Semicolon", "Lock and unlock the VoiceOver modifier"},
+		{"VO+Semicolon", "Control-Option-Semicolon", "Lock and unlock the VoiceOver modifier"},
+		{"VO+Command+Shift+Z", "Control-Option-Shift-Command-Z", ""},
+		{"ArrowRight", "Right Arrow", ""},
+		{"Control+a", "Control-A", ""},
+	} {
+		k := parseKey(c.key)
+		if got := voKeyName(k); got != c.name {
+			t.Errorf("voKeyName(%s) = %q, want %q", c.key, got, c.name)
+		}
+		if got := voCommandDoc(k); got != c.doc {
+			t.Errorf("voCommandDoc(%s) = %q, want %q", c.key, got, c.doc)
+		}
+	}
+	// Every command in the table is a VO key with its own description, and
+	// the Commands menu lists each under one of Apple's categories.
+	seen := map[string]bool{}
+	for _, c := range voAllCommands() {
+		if c.key == "VO+H+H" {
+			if !voDoubleH(c.key) {
+				t.Error("VO+H+H isn't VO-H-H")
+			}
+			continue
+		}
+		if k := parseKey(c.key); !k.vo || voCommandDoc(k) != c.desc {
+			t.Errorf("%s: vo %v, doc %q, want %q", c.key, k.vo, voCommandDoc(k), c.desc)
+		}
+		if id := voCommandID(parseKey(c.key)); seen[id] {
+			t.Errorf("%s: bound twice", c.key)
+		} else {
+			seen[id] = true
+		}
+		if !slices.Contains(voCommandCategories, c.category) {
+			t.Errorf("%s: category %q", c.key, c.category)
+		}
+	}
+	if len(voFindCommands()) != 2*len(voFindKeys) {
+		t.Errorf("the Find Commands menu has %d commands, want %d", len(voFindCommands()), 2*len(voFindKeys))
+	}
+	if !voDoubleH("vo+h+h") || voDoubleH("VO+H") {
+		t.Error("voDoubleH")
 	}
 }
 

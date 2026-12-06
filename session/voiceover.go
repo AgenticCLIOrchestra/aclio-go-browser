@@ -36,8 +36,10 @@ import (
 // NVDA's). A VO key is VoiceOver's alone: it never reaches NVDA (no
 // cut-off, no command, no state) or the page, and VoiceOver hears it only
 // while it is on, NVDA in focus mode. While the rotor menus, the Item
-// Chooser, the Actions menu or the Find field are open, keys go to them
-// instead of the page.
+// Chooser, the Actions menu, the help menus (VO-H, VO-H-H, VO-Shift-F,
+// VO-N) or the Find field are open, or keyboard help (VO-K) or the VO lock
+// (VO-Semicolon) is on, keys go to VoiceOver instead of the page (see
+// vohelp.go).
 // Everything they say is VoiceOver's alone.
 //
 // In focus mode NVDA passes letters and arrows to the page, so VoiceOver's
@@ -123,6 +125,12 @@ type voState struct {
 	// lastItems are those utterances with their Own flag, so that VO-Z
 	// repeats them through the punctuation level exactly as before.
 	lastItems []preset.Announcement
+	// keyHelp is on while VoiceOver's keyboard help (VO-K) has the keys,
+	// locked while its VO modifier is locked (VO-Semicolon); see vohelp.go.
+	keyHelp, locked bool
+	// notifications are VoiceOver's recent announcements (live regions,
+	// ariaNotify), oldest first, for its Notifications menu (VO-N).
+	notifications []string
 	// passNext is set by VO-Tab: VoiceOver ignores the next key, which
 	// reaches the page as the keys it is (voPassKey).
 	passNext bool
@@ -230,6 +238,9 @@ type voItem struct {
 	node       int
 	text, name string
 	level      int
+	// key is the VoiceOver command a help menu's item runs, as written
+	// ("VO+Command+H"), "" for any other item.
+	key string
 }
 
 // voMenu is the open rotor menus (lists, the one shown) or Item Chooser
@@ -240,6 +251,9 @@ type voMenu struct {
 	// verbosity is set for the Verbosity rotor (VO+V, voverbosity.go): its
 	// list is voVerbosityLists[list], sel the setting said last.
 	verbosity bool
+	// kind is one of VoiceOver's help menus (vohelp.go), "" for the rotor,
+	// Item Chooser and Actions menu.
+	kind voMenuKind
 	// actions are the Actions menu's actions (VO-Command-Space), one for
 	// each item of its one list, done to the element with
 	// backendDOMNodeId target; nil for the rotor and Item Chooser.
@@ -340,7 +354,7 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	open := a.vo != nil && a.vo.menu != nil
-	quick := a.vo != nil && (a.vo.arrows || a.vo.single || a.vo.findOpen)
+	quick := a.vo != nil && (a.vo.arrows || a.vo.single || a.vo.findOpen || a.vo.keyHelp || a.vo.locked)
 	// A key VoiceOver can't take goes on untouched (the page's queued
 	// events still waiting for NVDA, as before).
 	if !k.vo && !open && !quick && chord == "" {
@@ -392,9 +406,26 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	if a.vo.findOpen && !k.vo {
 		return voFindFieldKey(a, k)
 	}
+	if a.vo.keyHelp && !k.nvda {
+		return voKeyHelpKey(a, k, key, chord)
+	}
+	if a.vo.locked && !k.vo && !k.nvda && chord == "" {
+		k.vo = true // the VO lock: the key is VO and the key
+	}
 	if !k.vo {
 		return voQuickNavKey(a, k, chord)
 	}
+	if voDoubleH(key) {
+		return voOpenCommands(a)
+	}
+	return voKey(a, k)
+}
+
+// voKey handles VO key k with VoiceOver on and a's lock held, as
+// voiceOverKey does once VoiceOver takes it, and reports what to say back.
+// The help menus run their commands through it too.
+func voKey(a *announcer, k key) (bool, *string, error) {
+	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
 	voCountRepeat(voCursorOf(a), k)
 	if id := voGestureID(k); id != "vo+cmd+pagedown" && id != "vo+cmd+pageup" {
 		voCursorOf(a).sentItem = "" // the next sentence key starts from the item's own sentence
@@ -506,7 +537,23 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return voFindText(a, !k.shift)
 	case shiftVO && base == "f":
-		return handled("VoiceOver command not simulated: VO+Shift+F opens VoiceOver's Find Commands menu. Nothing happened, and the key reached neither NVDA nor the page.")
+		return voOpenFindCommands(a)
+	case plainVO && base == "k":
+		a.vo.keyHelp = true
+		sayVOOwn(a, voWords["keyHelpOn"])
+		return handled("VoiceOver started keyboard help: from now on each key (a type action's characters too) says its name and, for a VO key, what its command does, without doing it; it reaches neither the page nor NVDA (NVDA+ keys stay NVDA's). Escape leaves keyboard help.")
+	case plainVO && base == "h":
+		return voOpenHelp(a)
+	case plainVO && base == "n":
+		return voOpenNotifications(a)
+	case plainVO && (base == ";" || base == "semicolon"):
+		a.vo.locked = !a.vo.locked
+		if a.vo.locked {
+			sayVOOwn(a, voWords["lockOn"])
+			return handled("VoiceOver locked its VO modifier: every key (a type action's characters too; NVDA+ keys stay NVDA's) is now taken as VO and that key, reaching neither the page nor NVDA, until VO+Semicolon (or Semicolon alone) unlocks it.")
+		}
+		sayVOOwn(a, voWords["lockOff"])
+		return handled("VoiceOver unlocked its VO modifier: keys reach the page and NVDA as before.")
 	}
 	msg, err := voCursorKey(a, k)
 	return true, msg, err
@@ -529,6 +576,9 @@ func voMenuKey(a *announcer, k key) (string, error) {
 		if m.sel < 0 {
 			return what + " closed: it had no item to go to, so nothing moved.", nil
 		}
+		if m.kind != "" {
+			return voRunMenuItem(a, m, what)
+		}
 		if m.actions != nil {
 			i := m.shown[m.sel]
 			if err := voPerform(a, m.target, m.actions[i]); err != nil {
@@ -540,16 +590,26 @@ func voMenuKey(a *announcer, k key) (string, error) {
 			return "", err
 		}
 		return what + " closed and VoiceOver's cursor moved to the item (focus too, when it can take focus).", nil
-	case (k.base == "ArrowLeft" || k.base == "ArrowRight") && !mods && !k.shift && !m.chooser && m.actions == nil:
+	case m.kind == voHelpMenu && k.vo && strings.EqualFold(k.base, "h") && !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.nvda:
+		// VO-H-H: H again, VO still down, opens the Commands menu.
+		a.vo.menu = nil
+		_, msg, err := voOpenCommands(a)
+		if msg == nil {
+			return "", err
+		}
+		return *msg, err
+	case (k.base == "ArrowLeft" || k.base == "ArrowRight") && !mods && !k.shift && !m.chooser && m.actions == nil && len(m.lists) > 1:
 		if k.base == "ArrowRight" {
 			m.list = (m.list + 1) % len(m.lists)
 		} else {
 			m.list = (m.list - 1 + len(m.lists)) % len(m.lists)
 		}
-		a.vo.rotor = m.lists[m.list].name
+		if m.kind == "" {
+			a.vo.rotor = m.lists[m.list].name
+		}
 		m.text, m.level = nil, 0
 		voFilter(m)
-		sayVO(a, m.lists[m.list].name, voSelected(m))
+		voSayMenu(a, m, m.lists[m.list].name, voSelected(m))
 		return fmt.Sprintf("%s is on its %s list (%s).", what, m.lists[m.list].name, voCount(m)), nil
 	case (k.base == "ArrowDown" || k.base == "ArrowUp") && !mods && !k.shift:
 		step := 1
@@ -560,14 +620,14 @@ func voMenuKey(a *announcer, k key) (string, error) {
 			return what + ": no item that way; the selection stayed and nothing was said.", nil
 		}
 		m.sel += step
-		sayVO(a, voSelected(m))
+		voSayMenu(a, m, voSelected(m))
 		return fmt.Sprintf("%s selected item %d of %d.", what, m.sel+1, len(m.shown)), nil
 	case (k.base == "Backspace" || k.base == "Delete") && !mods:
 		was := voSelectedItem(m)
 		m.text, m.level = nil, 0
 		voFilter(m)
 		if voSelectedItem(m) != was {
-			sayVO(a, voSelected(m))
+			voSayMenu(a, m, voSelected(m))
 		}
 		return fmt.Sprintf("%s shows all its items again (%s).", what, voCount(m)), nil
 	case k.isChar() && !k.vo && !k.cmd:
@@ -578,6 +638,9 @@ func voMenuKey(a *announcer, k key) (string, error) {
 
 // voMenuName names the open menu m in a result.
 func voMenuName(m *voMenu) string {
+	if name, ok := voMenuNames[m.kind]; ok {
+		return name
+	}
 	switch {
 	case m.verbosity:
 		return voVerbosityName
@@ -594,7 +657,7 @@ func voMenuName(m *voMenu) string {
 func voTypeRune(a *announcer, m *voMenu, what, ch string) string {
 	was := voSelectedItem(m)
 	r, _ := utf8.DecodeRuneInString(ch)
-	if !m.chooser && m.actions == nil && m.lists[m.list].name == "Headings" && r >= '1' && r <= '6' {
+	if !m.chooser && m.actions == nil && m.kind == "" && m.lists[m.list].name == "Headings" && r >= '1' && r <= '6' {
 		m.level = int(r - '0')
 	} else {
 		m.text = append(m.text, unicode.ToLower(r))
@@ -604,7 +667,7 @@ func voTypeRune(a *announcer, m *voMenu, what, ch string) string {
 		return what + ": no item matches what was typed (Backspace or Delete shows all items again); nothing was said."
 	}
 	if voSelectedItem(m) != was {
-		sayVO(a, voSelected(m)) // the selection moved
+		voSayMenu(a, m, voSelected(m)) // the selection moved
 	}
 	return fmt.Sprintf("%s narrowed its list to %s matching what was typed.", what, voCount(m))
 }
@@ -1089,7 +1152,7 @@ func voTakesTyping(b *Browser) bool {
 		return false
 	}
 	a.mu.Lock()
-	wants := a.vo != nil && (a.vo.findOpen || a.vo.single)
+	wants := a.vo != nil && (a.vo.findOpen || a.vo.single || a.vo.keyHelp || a.vo.locked)
 	a.mu.Unlock()
 	if !wants || nvdaTakesKeys(b) {
 		return false
@@ -1097,7 +1160,7 @@ func voTakesTyping(b *Browser) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	processLocked(a)
-	return voiceOverOn(a) && (a.vo.findOpen || a.vo.single && !inTextField(a))
+	return voiceOverOn(a) && (a.vo.findOpen || a.vo.keyHelp || a.vo.locked || a.vo.single && !inTextField(a))
 }
 
 // inTextField reports whether focus is in a field that takes typed text.
@@ -1151,7 +1214,7 @@ func typeThroughRest(b *Browser, text string) (*string, error) {
 }
 
 func voKeptResult(kept int) string {
-	return fmt.Sprintf("VoiceOver took %d of the typed characters as its own keys (single-key Quick Nav, or its Find field): they didn't reach the page.", kept)
+	return fmt.Sprintf("VoiceOver took %d of the typed characters as its own keys (single-key Quick Nav, its Find field, keyboard help or the VO lock): they didn't reach the page.", kept)
 }
 
 // voQuickNavKey is a key that isn't a VO key, with Quick Nav on (or two
@@ -2043,7 +2106,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+Command+PageDown / VO+Command+PageUp, VO+ArrowUp / VO+ArrowDown (by line; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+Command+PageDown / VO+Command+PageUp, VO+ArrowUp / VO+ArrowDown (by line; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -2454,6 +2517,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 // for telling repeated presses, and VoiceOver's report commands apart.
 func voGestureID(k key) string {
 	base := strings.ToLower(k.base)
+	if base == "semicolon" {
+		base = ";"
+	}
 	if strings.HasPrefix(base, "digit") && len(base) == 6 {
 		base = base[5:]
 	} else if strings.HasPrefix(base, "key") && len(base) == 4 {
@@ -3078,7 +3144,10 @@ const (
 // doesn't publish the words, kept here alone so it can be corrected: the
 // Actions menu's name and its actions' names (medium to low confidence),
 // VO-Shift-L on an image with no name, and VO-Shift-Fn-F3's cursor
-// tracking toggle (low confidence).
+// tracking toggle (low confidence); and those of its general commands
+// (vohelp.go): keyboard help (VO-K) starting and leaving, the VO lock
+// (VO-Semicolon) and the help menus' names (all low confidence: Apple
+// lists the commands, not what VoiceOver says for them).
 var voWords = map[string]string{
 	"actions":                 "Actions",
 	string(voPressAction):     "Press",
@@ -3088,6 +3157,14 @@ var voWords = map[string]string{
 	"noImageDescription":      "No description",
 	"trackingOff":             "Cursor tracking off",
 	"trackingOn":              "Cursor tracking on",
+	"keyHelpOn":               "keyboard help on",
+	"keyHelpOff":              "keyboard help off",
+	"lockOn":                  "VO lock on",
+	"lockOff":                 "VO lock off",
+	"helpMenu":                "Help",
+	"commandsMenu":            "Commands",
+	"findCommandsMenu":        "Find Commands",
+	"notificationsMenu":       "Notifications",
 }
 
 // voClickableRoles are the roles Chromium's ui::IsClickable has (the

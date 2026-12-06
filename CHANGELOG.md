@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.175.0] - 2026-12-06
+
+### Added
+- VoiceOver's help and command menus, from Apple's general commands (cpvokys01), in `session/vohelp.go`:
+  - VO+K starts keyboard help ("keyboard help on"), as NVDA's input help does for NVDA: each key says its name ("Control-Option-Right Arrow", "Tab") and a VO key also its command's description ("Move to next item"), without doing it; Escape leaves it ("keyboard help off").
+  - VO+H opens the VoiceOver Help menu (Commands, Keyboard Help); VO+H again, or `VO+H+H`, the Commands menu, every simulated VO command under Apple's categories (General, Navigation, Interaction, Find, Web; ArrowLeft / ArrowRight change category).
+  - VO+Shift+F opens the Find Commands menu, the VO+Command+letter find commands; Return on one finds as its key does. Before, VO+Shift+F said it wasn't simulated.
+  - VO+N opens the Notifications menu: VoiceOver's last 20 live region and ariaNotify announcements, newest first; Return reads one again.
+  - The menus work as the rotor's: ArrowUp / ArrowDown, typing filters, Return or Space runs the item, Escape or Fn+Tab closes.
+  - VO+Semicolon locks the VO modifier ("VO lock on"): every key is VO and that key until VO+Semicolon (or Semicolon) again ("VO lock off").
+- While a menu is open, keyboard help or the VO lock is on, keys go to VoiceOver and reach neither the page nor NVDA (NVDA+ keys stay NVDA's); they cut VoiceOver's speech off and drop a waiting hint as VO keys do.
+- The commands' descriptions follow Apple's command tables (navigation, interaction, finding, web, general), kept in one table (`voCommandTable`, medium to low confidence). The menus' names and contents, the key names and the toggles' words are low confidence (`voWords`): Apple doesn't print what VoiceOver says for them
+- `TestVoiceOverKeys`, `TestParseKeyVoiceOver`, `TestE2EVoiceOverKeysOff` and the new `TestE2EVoiceOverHelpMenus` cover it
+
+### Changed
+- NVDA is unchanged: its input help (NVDA+1) and feed are as before
+- The README (VoiceOver's find commands, and a new "VoiceOver's help and command menus" section) and the agent's prompt (`SCREEN_READER.md`) describe the keys
+
 ## [0.174.0] - 2026-12-06
 
 ### Added
@@ -1939,6 +1957,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.175.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.174.0...v0.175.0
 [0.174.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.173.0...v0.174.0
 [0.173.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.172.0...v0.173.0
 [0.172.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.171.0...v0.172.0
