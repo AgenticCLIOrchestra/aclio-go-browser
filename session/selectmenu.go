@@ -258,6 +258,8 @@ func selectMenuView(s playwright.CDPSession, id string, fe *preset.FocusedElemen
 	fe.Expanded = &expanded
 	fe.ActiveDescendant = &preset.ActiveDescendant{
 		Role: &role, Name: &o.Label, PosInSet: &pos, SetSize: &size,
+		// NVDA's too: Chromium counts a <select>'s options, all of them.
+		NVDAPosInSet: pos, NVDASetSize: size,
 		AXState: preset.AXState{Selected: &selected},
 		NodeID:  -pos, // not a DOM node: tells one highlighted option from another
 	}

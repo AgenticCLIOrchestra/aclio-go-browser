@@ -11,7 +11,7 @@ func radioAsc() *FocusedElement {
 		Role: ptr("radio"), Name: ptr("Ascending"), NodeID: 7,
 		Context:  []ContextItem{{Role: "main"}, {Role: "form", Name: "Prefs"}, {Role: "group", Name: "Sort by"}},
 		AXState:  AXState{Checked: ptr("true")},
-		PosInSet: ptr(1), SetSize: ptr(2),
+		PosInSet: ptr(1), SetSize: ptr(2), NVDAPosInSet: 1, NVDASetSize: 2,
 	}
 }
 
@@ -68,7 +68,7 @@ func TestAnnounceRoles(t *testing.T) {
 func TestAnnounceContextDiff(t *testing.T) {
 	prev := radioAsc()
 	next := radioAsc()
-	next.NodeID, next.Name, next.Checked, next.PosInSet = 8, ptr("Descending"), ptr("false"), ptr(2)
+	next.NodeID, next.Name, next.Checked, next.PosInSet, next.NVDAPosInSet = 8, ptr("Descending"), ptr("false"), ptr(2), 2
 	if got, want := Announce(next, prev, ""), []string{"Descending", "radio button", "2 of 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("same group = %q, want %q", got, want)
 	}
@@ -167,8 +167,8 @@ func TestAnnounceActiveDescendant(t *testing.T) {
 	lb := func(ad *ActiveDescendant) *FocusedElement {
 		return &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 10, ActiveDescendant: ad}
 	}
-	a := &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 11, AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(1), SetSize: ptr(3)}
-	b := &ActiveDescendant{Role: ptr("option"), Name: ptr("Banana"), NodeID: 12, AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(2), SetSize: ptr(3)}
+	a := &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 11, AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(1), SetSize: ptr(3), NVDAPosInSet: 1, NVDASetSize: 3}
+	b := &ActiveDescendant{Role: ptr("option"), Name: ptr("Banana"), NodeID: 12, AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(2), SetSize: ptr(3), NVDAPosInSet: 2, NVDASetSize: 3}
 
 	if got, want := Announce(lb(a), nil, ""), []string{"Fruit", "list box", "Apple", "selected", "1 of 3"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("enter = %q, want %q", got, want)
@@ -195,7 +195,7 @@ func TestAnnounceAllNotSelected(t *testing.T) {
 		return &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 10, AXState: AXState{Multiselectable: true}, ActiveDescendant: ad}
 	}
 	opt := func(id int, name string, selected *bool) *ActiveDescendant {
-		return &ActiveDescendant{Role: ptr("option"), Name: ptr(name), NodeID: id, AXState: AXState{Selected: selected}, PosInSet: ptr(id - 10), SetSize: ptr(3)}
+		return &ActiveDescendant{Role: ptr("option"), Name: ptr(name), NodeID: id, AXState: AXState{Selected: selected}, PosInSet: ptr(id - 10), SetSize: ptr(3), NVDAPosInSet: id - 10, NVDASetSize: 3}
 	}
 	apple, banana := opt(11, "Apple", ptr(true)), opt(12, "Banana", ptr(false))
 

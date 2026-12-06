@@ -31,6 +31,9 @@ type vbuf struct {
 	// root is the node the buffer's document starts at (docRoot): the
 	// page's root, or a dialog (or application) focus is in.
 	root int
+	// sets is its tree as the ordered set computation sees it (see
+	// orderedset.go), made the first time a position is asked for.
+	sets *osTree
 }
 
 type vbufNode struct {
@@ -182,6 +185,9 @@ type pageDOM struct {
 	// formats are the text nodes' formatting, by backendDOMNodeId, taken
 	// only when a setting reports it while reading (see textformat.go).
 	formats map[int]preset.TextFormat
+	// sets is what the position NVDA reads is worked out from besides the
+	// tree (see orderedset.go).
+	sets setDOM
 }
 
 // embeddedTags are the tags of embedded objects to NVDA's Chrome buffer
@@ -228,10 +234,8 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 		Documents []struct {
 			DocumentURL int `json:"documentURL"`
 			Nodes       struct {
-				BackendNodeID []int   `json:"backendNodeId"`
-				NodeName      []int   `json:"nodeName"`
-				Attributes    [][]int `json:"attributes"`
-				IsClickable   struct {
+				snapshotNodes
+				IsClickable struct {
 					Index []int `json:"index"`
 				} `json:"isClickable"`
 			} `json:"nodes"`
@@ -364,6 +368,11 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 			URL string `json:"url"`
 		} `json:"entries"`
 	}
+	docs := make([]snapshotNodes, len(snap.Documents))
+	for i, doc := range snap.Documents {
+		docs[i] = doc.Nodes.snapshotNodes
+	}
+	dom.sets = setDOMFrom(docs, snap.Strings)
 	dom.visited = map[string]bool{}
 	if cdpSend(s, "Page.getNavigationHistory", map[string]any{}, &h) == nil {
 		for i, e := range h.Entries {

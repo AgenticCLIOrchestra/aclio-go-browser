@@ -87,7 +87,8 @@ func withRole(m map[string]string, role, word string) map[string]string {
 	return out
 }
 
-// setRoles are the roles a screen reader gives a position in ("2 of 5").
+// setRoles are the roles VoiceOver gives a position in ("2 of 5"); NVDA
+// reads one for any role Chromium gives one (see announceElementNVDAWith).
 var setRoles = map[string]bool{
 	"radio": true, "option": true, "tab": true, "menuitem": true,
 	"menuitemcheckbox": true, "menuitemradio": true, "treeitem": true,
@@ -234,6 +235,10 @@ type element struct {
 	state       AXState
 	posInSet    int
 	setSize     int
+	// nvdaPosInSet and nvdaSetSize are the position NVDA reads
+	// (FocusedElement.NVDAPosInSet / NVDASetSize).
+	nvdaPosInSet int
+	nvdaSetSize  int
 	// lastTreeLevel is the tree or list item level NVDA said first last
 	// (FocusedElement.LastTreeLevel), when the session tracks it.
 	lastTreeLevel *int
@@ -265,6 +270,7 @@ func elementOf(fe *FocusedElement) element {
 		ignored: fe.Ignored, role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name),
 		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
+		nvdaPosInSet: fe.NVDAPosInSet, nvdaSetSize: fe.NVDASetSize,
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
 		nameFromContents: nameFromContents(fe.NameSources), cell: fe.TableCell,
 		tableRows: fe.TableRows, tableColumns: fe.TableColumns,
@@ -279,6 +285,7 @@ func descendantOf(ad *ActiveDescendant) element {
 		ignored: ad.Ignored, role: deref(ad.Role), chromeRole: ad.ChromeRole, name: deref(ad.Name),
 		value: spokenValue(ad.Value, ad.ValueText, ad.Aria), description: deref(ad.Description),
 		state: ad.AXState, posInSet: derefInt(ad.PosInSet), setSize: derefInt(ad.SetSize),
+		nvdaPosInSet: ad.NVDAPosInSet, nvdaSetSize: ad.NVDASetSize,
 		lastTreeLevel: ad.LastTreeLevel, trackLevel: ad.TrackTreeLevel,
 		nameFromContents: nameFromContents(ad.NameSources), cell: ad.TableCell,
 	}

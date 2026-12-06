@@ -531,9 +531,11 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 	out = append(out, place...)
 	out = appendNonEmpty(out, currentNVDA(loc, e.state.Current))
 	out = append(out, detailsOfNVDA(loc, s, e.state.Details)...)
-	if s.ReportPositionInfo && setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
+	// Its position, Chromium's groupPosition, for any role, when it makes
+	// sense (getPropertiesSpeech: 0 < indexInGroup <= similarItemsInGroup).
+	if s.ReportPositionInfo && 0 < e.nvdaPosInSet && e.nvdaPosInSet <= e.nvdaSetSize {
 		out = append(out, nvdalocale.TNamed(loc, "", "{number} of {total}",
-			map[string]string{"number": strconv.Itoa(e.posInSet), "total": strconv.Itoa(e.setSize)}))
+			map[string]string{"number": strconv.Itoa(e.nvdaPosInSet), "total": strconv.Itoa(e.nvdaSetSize)}))
 	}
 	if levelLast {
 		out = append(out, levelNVDA(loc, *e.state.Level))

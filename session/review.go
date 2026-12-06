@@ -758,7 +758,8 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 }
 
 // objectElement is object n as an element NVDA speaks: its role, name, value,
-// description and states from the buffer (the document named by its title).
+// description, states and position from the buffer (the document named by
+// its title).
 func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	f := buf.nodes[n].field
 	role, name, value, desc := f.Role, f.Name, f.Value, f.Description
@@ -768,6 +769,8 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	state := f.AXState
 	state.SamePage = false // a browse mode buffer's, which objects don't have
 	fe := &preset.FocusedElement{Name: &name, AXState: state, NodeID: buf.nodes[n].ax.BackendNodeID}
+	// Its position: Chromium's, which NVDA reads (not with the mouse).
+	fe.NVDAPosInSet, fe.NVDASetSize = bufNVDAPosition(buf, n)
 	if role != "" {
 		fe.Role = &role
 	}
