@@ -459,6 +459,24 @@ func appendUtterances(a *announcer, n int, items ...preset.Announcement) []prese
 	if modeOf(a.nvda) == action.NVDAModeSleep {
 		return a.said // asleep, NVDA says nothing (and VoiceOver is off)
 	}
+	return speakUtterances(a, n, items...)
+}
+
+// appendLiveSaid is appendSaid for a live region's speech, which NVDA speaks
+// in sleep mode too. In Chrome, live regions are spoken by NVDA's in-process
+// WinEvent hook (nvdaHelper's ia2LiveRegions.cpp), not by its event handler,
+// which sleep mode stops: nvdaControllerInternal_reportLiveRegion returns
+// early only with dynamic content changes off or the focus's sleepMode
+// "full", and NVDA+Shift+S sets it to True, not "full". So the text goes
+// through speech.speakText as when awake: the speech mode, symbols, and the
+// last speech NVDA+X repeats. VoiceOver is off asleep as always
+// (speakUtterances drops its items outside focus mode).
+func appendLiveSaid(a *announcer, items ...preset.Announcement) []preset.Announcement {
+	return speakUtterances(a, 1, items...)
+}
+
+// speakUtterances is appendUtterances in any NVDA mode, sleep included.
+func speakUtterances(a *announcer, n int, items ...preset.Announcement) []preset.Announcement {
 	if n == 1 && a.nvda != nil {
 		// NVDA keeps its last speech (speech's _setLastSpeechString, before
 		// the speech mode applies) for NVDA+X: the text it spoke, not its

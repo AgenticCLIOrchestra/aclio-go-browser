@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.179.0] - 2026-12-06
+
+### Fixed
+- In sleep mode NVDA speaks the page's live regions, as NVDA does in Chrome: their changes are spoken by its in-process WinEvent hook (nvdaHelper's `ia2LiveRegions.cpp`), not its event handler, and `nvdaControllerInternal_reportLiveRegion` returns early only with dynamic content changes off or the focus's `sleepMode` `"full"`, which NVDA+Shift+S doesn't set (it sets `True`). An `aria-live` polite or assertive region's change, or a status, log or alert's, is spoken as when awake (`speakText`, the assertive one at `Spri.NEXT`): in the speech mode, with symbols, and kept as NVDA's last speech for NVDA+X. With dynamic content changes off (NVDA+5) it stays silent. Before, sleep mode silenced them
+- Everything else stays silent asleep, as NVDA's events and scripts do: focus speech, alert events, `ariaNotify` (Chromium's `EVENT_OBJECT_LIVEREGIONCHANGED`, a `liveRegionChange` event), progress bar updates, page loads, same-page links, typing echo and mouse tracking. VoiceOver is off in sleep mode, so it is unaffected
+- `TestSleepMode` and `TestE2ESleepMode` (now with live regions, `ariaNotify`, a focus move and NVDA+5 while asleep) cover it
+
+### Changed
+- The README's sleep mode paragraph describes it
+
 ## [0.178.0] - 2026-12-06
 
 ### Fixed
@@ -1990,6 +2000,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.179.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.178.0...v0.179.0
 [0.178.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.175.0...v0.176.0

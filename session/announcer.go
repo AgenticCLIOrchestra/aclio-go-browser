@@ -810,10 +810,12 @@ func processLocked(a *announcer) {
 								a.said = appendSaid(a, vo)
 							}
 							it.VoiceOver = false
-							insertSaid(a, pos, it)
+							insertLiveSaid(a, pos, it)
 							continue
 						}
-						a.said = appendSaid(a, it)
+						// NVDA speaks live regions in sleep mode too, as
+						// its in-process hook does (appendLiveSaid).
+						a.said = appendLiveSaid(a, it)
 					}
 				}
 			}

@@ -277,11 +277,12 @@ func sayAllLiveAt(a *announcer, assertive bool) (int, bool) {
 // being spoken (sayAll's MAX_BUFFERED_LINES).
 const sayAllBuffered = 10
 
-// insertSaid puts item, processed as appendSaid does, into the feed at pos,
-// moving what was recorded of the feed after it along.
-func insertSaid(a *announcer, pos int, item preset.Announcement) {
+// insertLiveSaid puts a live region's item, processed as appendLiveSaid does
+// (so in sleep mode too), into the feed at pos, moving what was recorded of
+// the feed after it along.
+func insertLiveSaid(a *announcer, pos int, item preset.Announcement) {
 	before := len(a.said)
-	a.said = appendSaid(a, item)
+	a.said = appendLiveSaid(a, item)
 	added := slices.Clone(a.said[before:])
 	a.said = slices.Insert(a.said[:before], pos, added...)
 	k := len(added)
