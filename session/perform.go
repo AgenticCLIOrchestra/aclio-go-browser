@@ -234,6 +234,8 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		key := d.Key
 		if b.announcer != nil && !passing {
 			key = withoutNVDAKey(key)
+		} else if passing {
+			key = insertForNVDAKey(key)
 		}
 		// result: e.g. NVDA passed it through. In an editable field NVDA
 		// speaks for the key (see editing.go). Caps Lock on, a letter key

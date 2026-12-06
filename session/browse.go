@@ -1360,6 +1360,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return false, nil, nil
 	}
 	if unbound {
+		if k.nvda {
+			return unboundNVDAKey()
+		}
 		return false, nil, nil // a desktop-only key, unbound in the laptop layout
 	}
 	// NVDA's Elements List has the keys while it is open.
@@ -1988,6 +1991,22 @@ func withoutNVDAKey(s string) string {
 		base = strings.ToLower(base)
 	}
 	return strings.Join(append(kept, base), "+")
+}
+
+// insertForNVDAKey is key s with its NVDA modifier named Insert, the NVDA
+// key's default, which is what Windows gets when NVDA passes a whole key
+// through (keyboardHandler) and a name Playwright knows.
+func insertForNVDAKey(s string) string {
+	parts := strings.Split(s, "+")
+	if strings.HasSuffix(s, "++") {
+		parts = append(strings.Split(strings.TrimSuffix(s, "++"), "+"), "+")
+	}
+	for i, m := range parts[:len(parts)-1] {
+		if strings.EqualFold(m, "nvda") {
+			parts[i] = "Insert"
+		}
+	}
+	return strings.Join(parts, "+")
 }
 
 func parseKey(s string) key {

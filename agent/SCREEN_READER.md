@@ -113,7 +113,8 @@ your setup makes Caps Lock an NVDA key. An NVDA+ key NVDA has no command for
 reaches the page without the NVDA key, which NVDA keeps: NVDA+H in a text
 field types "h", and NVDA+Control+F reaches the page as Control+F. In focus
 mode browse mode's own NVDA+ keys (NVDA+V, NVDA+Control+F, NVDA+F3,
-NVDA+Shift+F10, NVDA+Shift+Space) are such keys. NVDA's own windows (its
+NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space and
+NVDA+Control+Alt+arrows) are such keys. NVDA's own windows (its
 Elements List, Find dialog and message windows) keep every key.
 
 A focused element, when given, is a screen-reader view of where keyboard focus is: `role`
