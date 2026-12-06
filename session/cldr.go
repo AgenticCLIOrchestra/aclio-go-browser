@@ -1,0 +1,148 @@
+package session
+
+import (
+	_ "embed"
+	"sort"
+	"strings"
+)
+
+// NVDA's CLDR symbols: its "cldr" symbol dictionary ("Unicode Consortium data
+// (including emoji)"), on by default (speech.symbolDictionaries), merged
+// under symbols.dic by SpeechSymbolProcessor. Its English cldr.dic (see
+// cldr/README.md: Unicode CLDR data, under the Unicode License, apart from
+// NVDA's own text) names emoji and other characters, at level none, so they
+// are spoken at every level: "✅ Saved" is "check mark button Saved", "🔍"
+// "magnifying glass tilted left". Its entries of one character are symbols
+// as symbols.dic's are (repeated four times or more: "4 party popper"); the
+// longer ones (flags, skin tones, ZWJ sequences, keycaps) are matched
+// longest first, as NVDA's multi-character symbols are.
+
+//go:embed cldr/cldr.dic
+var cldrDic string
+
+// cldrSymbols are cldr.dic's symbols that symbols.dic doesn't have (whose
+// fields it sets first: it sets a replacement and a level for every symbol
+// both have, and cldr.dic no preserve), with their fields as cldr.dic writes
+// them, a field it leaves out defaulting to level all and preserve never.
+var cldrSymbols = parseCLDR(cldrDic)
+
+// cldrLevels and cldrPreserves are symbols.dic's level and preserve names.
+var (
+	cldrLevels    = map[string]symbolLevel{"none": symbolNone, "some": symbolSome, "most": symbolMost, "all": symbolAll, "char": symbolChar}
+	cldrPreserves = map[string]symbolPreserve{"never": preserveNever, "always": preserveAlways, "norep": preserveNorep}
+)
+
+// parseCLDR reads a cldr.dic's symbols: section as SpeechSymbols.load does
+// (identifier, replacement[, level[, preserve]][, # display name]; "-" for
+// a field left out), leaving out what symbols.dic defines.
+func parseCLDR(dic string) map[string]speechSymbol {
+	out := map[string]speechSymbol{}
+	inSymbols := false
+	for _, line := range strings.Split(strings.TrimPrefix(dic, "\ufeff"), "\n") {
+		line = strings.TrimRight(line, "\r\n")
+		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if line == "symbols:" {
+			inSymbols = true
+			continue
+		}
+		if !inSymbols {
+			continue
+		}
+		fields := strings.Split(line, "\t")
+		if strings.HasPrefix(fields[len(fields)-1], "#") {
+			fields = fields[:len(fields)-1]
+		}
+		if len(fields) < 2 || fields[0] == "" || fields[1] == "-" {
+			continue
+		}
+		s := speechSymbol{replacement: fields[1], level: symbolAll, preserve: preserveNever}
+		if len(fields) > 2 && fields[2] != "-" {
+			l, ok := cldrLevels[fields[2]]
+			if !ok {
+				continue
+			}
+			s.level = l
+		}
+		if len(fields) > 3 && fields[3] != "-" {
+			p, ok := cldrPreserves[fields[3]]
+			if !ok {
+				continue
+			}
+			s.preserve = p
+		}
+		if inSymbolsDic(fields[0]) {
+			continue
+		}
+		out[fields[0]] = s
+	}
+	return out
+}
+
+// inSymbolsDic is whether English's symbols.dic has symbol id.
+func inSymbolsDic(id string) bool {
+	if _, ok := nvdaSymbols[id]; ok {
+		return true
+	}
+	if rs := []rune(id); len(rs) == 1 && brailleSymbol(rs[0]) != "" {
+		return true
+	}
+	for _, m := range multiSymbols {
+		if m.text == id {
+			return true
+		}
+	}
+	return false
+}
+
+// multiSymbol is a symbol of more than one character, as runes.
+type multiSymbol struct {
+	text []rune
+	sym  speechSymbol
+}
+
+// multiByFirst are the symbols of more than one character (symbols.dic's
+// and cldr.dic's) by their first character, each list longest first, as
+// NVDA's expression tries them.
+var multiByFirst = func() map[rune][]multiSymbol {
+	out := map[rune][]multiSymbol{}
+	add := func(text string, s speechSymbol) {
+		rs := []rune(text)
+		out[rs[0]] = append(out[rs[0]], multiSymbol{rs, s})
+	}
+	for _, m := range multiSymbols {
+		add(m.text, m.sym)
+	}
+	for id, s := range cldrSymbols {
+		if len([]rune(id)) > 1 {
+			add(id, s)
+		}
+	}
+	for _, l := range out {
+		sort.Slice(l, func(i, j int) bool {
+			if len(l[i].text) != len(l[j].text) {
+				return len(l[i].text) > len(l[j].text)
+			}
+			return string(l[i].text) < string(l[j].text)
+		})
+	}
+	return out
+}()
+
+// matchMulti is the symbol of more than one character at rs[i], if any.
+func matchMulti(rs []rune, i int) (multiSymbol, bool) {
+next:
+	for _, m := range multiByFirst[rs[i]] {
+		if i+len(m.text) > len(rs) {
+			continue
+		}
+		for k, r := range m.text {
+			if rs[i+k] != r {
+				continue next
+			}
+		}
+		return m, true
+	}
+	return multiSymbol{}, false
+}

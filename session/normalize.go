@@ -39,9 +39,11 @@ func unicodeNormalize(s string) string {
 // character with unicodeNormalization on, when it normalises to something
 // else: what it normalises to, each character by its name, then
 // "normalized" with reportNormalizedForCharacterNavigation; ok is false
-// when it doesn't change (or normalization is off).
+// when it doesn't change (or normalization is off), or when NVDA's symbols
+// name it (getSpellingSpeech takes processSpeechSymbol's name first: "ℹ" is
+// cldr.dic's "information", not "i").
 func normalizedChar(loc *nvdalocale.Locale, set *preset.NVDASettings, r rune) ([]string, bool) {
-	if set == nil || !set.UnicodeNormalization {
+	if set == nil || !set.UnicodeNormalization || spellName(loc, string(r)) != string(r) {
 		return nil, false
 	}
 	n := unicodeNormalize(string(r))

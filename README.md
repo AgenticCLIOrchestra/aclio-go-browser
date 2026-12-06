@@ -477,7 +477,7 @@ defaults). An editable field's value changes are silent to NVDA; the keys speak 
 read before and after each key, so what's spoken is what the browser did. VoiceOver echoes the keys its own way (see
 VoiceOver in an editable field below).
 - **Typing:** each typed character is spoken as it is typed (`speakTypedCharacters` is "only in edit controls" by
-  default, `speakTypedWords` off): "c", "space", "comma", by NVDA's symbol names (its `symbols.dic`). In a password
+  default, `speakTypedWords` off): "c", "space", "comma", by NVDA's symbol names (its `symbols.dic`, then its `cldr.dic`: "🎉" is "party popper"). In a password
   field every character is "star" (`PROTECTED_CHAR`), while moving through its text reads Chromium's mask, a "bullet"
   for each UTF-16 code unit (an emoji is two), whatever `-webkit-text-security` the page sets (Chrome forces disc on
   a password input). `type` types character by character there; `press` of a
@@ -749,15 +749,27 @@ level most").
 - **NVDA's special cases** apply too: a decimal point, a negative number's minus ("minus 2" at every level) and runs of
   four or more of a symbol ("4 star").
 
-An item whose text this changes is NVDA's alone, beside VoiceOver's, which keeps the page's text. NVDA's CLDR symbol
-names (emoji) aren't modelled.
+- **Emoji and other characters by name:** under `symbols.dic`, NVDA's default `cldr` symbol dictionary ("Unicode
+  Consortium data (including emoji)", `speech.symbolDictionaries`) names what the Unicode CLDR's annotations name, at
+  every level, `none` included: "✅ Saved" is "check mark button Saved", an icon button "🔍" is "magnifying glass tilted
+  left button", "👍🏽" is "thumbs up medium skin tone" and "🇩🇪" is "flag Germany". A sequence (a skin tone, a flag, a
+  ZWJ sequence) is named as a whole, the longest first; a run of four or more of one emoji is "4 party popper". A
+  symbol `symbols.dic` names keeps its own name and level ("✓" is "check", dropped at `none`). Spelling (moving by
+  character, typed characters) names an emoji the same way, and a character a symbol names isn't spelled normalized
+  ("ℹ" is "information", not "i"). The variation selector (U+FE0F) after an emoji, which CLDR's names leave out, stays
+  in the text. The data is NVDA's English `cldr.dic` from its `nvda-cldr` submodule, Unicode CLDR data under the
+  Unicode License, kept apart from the code in `session/cldr/` (its `README.md` says where it comes from).
+
+An item whose text this changes is NVDA's alone, beside VoiceOver's, which keeps the page's text.
 
 **NVDA's language.** NVDA speaks English unless `Preset.NVDALocale` (or `session.SetNVDALocale`) gives it another of its
 locales, as NVDA's language setting does. VoiceOver, worded by `Preset.Language`, is separate. A locale is loaded with
-`nvdalocale.Load` from NVDA's own files for it: its message catalogue (`nvda.po`), symbols (`symbols.dic`) and character
-descriptions (`characterDescriptions.dic`). This library carries none of NVDA's text. NVDA's files are GPL-2, as NVDA is,
+`nvdalocale.Load` from NVDA's own files for it: its message catalogue (`nvda.po`), symbols (`symbols.dic`), CLDR symbols
+(`cldr.dic`, `Files.CLDR`) and character descriptions (`characterDescriptions.dic`). This library carries none of NVDA's text. NVDA's files are GPL-2, as NVDA is,
 and [aclio-go-browser-nvda-locales](https://github.com/AgenticCLIOrchestra/aclio-go-browser-nvda-locales) has all 73 of
-its locales, from one of its releases. A program that imports it takes on the GPL:
+its locales, from one of its releases, but not `cldr.dic`: that is Unicode CLDR data, in the `locale/{code}/cldr.dic`
+files of [nvda-cldr](https://github.com/nvaccess/nvda-cldr)'s `main-out` branch, which a caller passes as `CLDR` (a
+locale without one names no emoji, English's included). A program that imports it takes on the GPL:
 
 ```go
 import (
@@ -781,7 +793,9 @@ In a locale, NVDA follows that locale's files, as NVDA does:
 - **Wording:** roles, states, landmarks, positions ("{number} of {total}"), levels, table and list sizes (its plural
   forms), formatting and colour names, its messages and command descriptions, and key names are all looked up in its
   catalogue by NVDA's own English text and context. A message the catalogue lacks stays English, as in NVDA.
-- **Symbols:** processed with its symbols, over English's, its complex symbols included, which run on `regexp2` for the
+- **Symbols:** processed with its symbols, over English's, as NVDA merges them: the locale's `symbols.dic`, its
+  `cldr.dic`, then English's `symbols.dic` and `cldr.dic`, each symbol's field from the first that sets it (a locale's
+  `cldr.dic` leaves its levels to English's), its complex symbols included, which run on `regexp2` for the
   lookarounds NVDA's regular expressions use.
 - **Spelling:** spelled with its symbol names and character descriptions, English's where it has none. A lone
   character takes all its descriptions, joined by an ideographic comma.
@@ -1572,4 +1586,5 @@ Pre-1.0: the API may still move between minor versions.
 
 ## License
 
-MIT
+MIT. `session/cldr/cldr.dic` is Unicode CLDR data (NVDA's English `cldr.dic`), under the Unicode License v3
+([`session/cldr/LICENSE`](session/cldr/LICENSE)).

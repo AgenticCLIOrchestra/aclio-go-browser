@@ -162,7 +162,8 @@ func TestE2EPasswordMask(t *testing.T) {
 
 // A field's caret is placed in its text by character, however the page
 // counts it: an emoji before the caret (two UTF-16 code units, one
-// character) doesn't shift what is read at it.
+// character) doesn't shift what is read at it. NVDA names the emoji by its
+// CLDR name ("grinning face").
 func TestE2EFieldCaretPastEmoji(t *testing.T) {
 	e2e(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -179,7 +180,7 @@ func TestE2EFieldCaretPastEmoji(t *testing.T) {
 	}{
 		{"ArrowRight", []string{"x"}},
 		{"ArrowRight", []string{"y"}},
-		{"ArrowDown", []string{"\U0001F600 Two"}},
+		{"ArrowDown", []string{"grinning face Two"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
 			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
@@ -188,7 +189,7 @@ func TestE2EFieldCaretPastEmoji(t *testing.T) {
 	// Say all from the second line's start (four code units in, three
 	// characters) reads all of it.
 	b.active.Evaluate(`() => document.querySelector('textarea').setSelectionRange(4, 4)`)
-	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowDown")); len(nvda) != 1 || !strings.HasSuffix(nvda[0], "Two") || !strings.HasPrefix(nvda[0], "\U0001F600") {
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowDown")); len(nvda) != 1 || !strings.HasSuffix(nvda[0], "Two") || !strings.HasPrefix(nvda[0], "grinning face") {
 		t.Errorf("say all: NVDA %q", nvda)
 	}
 }

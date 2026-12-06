@@ -117,3 +117,73 @@ func TestSymbolLevelKey(t *testing.T) {
 		}
 	}
 }
+
+// NVDA's English cldr.dic names emoji and other characters at every level,
+// under symbols.dic; a sequence of characters (a skin tone, a flag, a ZWJ
+// sequence) by its own name, the longest first; a run of four or more of
+// one by the repeated-symbol rule.
+func TestCLDRSymbols(t *testing.T) {
+	spoken := func(text string, level symbolLevel) string {
+		return strings.Join(strings.Fields(processSymbols(text, level)), " ")
+	}
+	for _, c := range []struct {
+		text, none, some string
+	}{
+		{"✅ Saved", "check mark button Saved", "check mark button Saved"},
+		{"🔍", "magnifying glass tilted left", "magnifying glass tilted left"},
+		{"Like ❤", "Like red heart", "Like red heart"},
+		{"🎉🎉🎉🎉", "4 party popper", "4 party popper"},
+		{"👍🏽 Agree", "thumbs up medium skin tone Agree", "thumbs up medium skin tone Agree"},
+		{"🇩🇪 Deutsch", "flag Germany Deutsch", "flag Germany Deutsch"},
+		{"👩‍💻 Dev", "woman technologist Dev", "woman technologist Dev"},
+		// symbols.dic's own names and levels win over cldr.dic's ("check
+		// mark", "copyright" at none).
+		{"✓ Done", "Done", "check Done"},
+		{"© 2026", "2026", "copyright 2026"},
+		{"Q&A", "Q A", "Q and A"},
+	} {
+		if got := spoken(c.text, symbolNone); got != c.none {
+			t.Errorf("%q at none: %q, want %q", c.text, got, c.none)
+		}
+		if got := spoken(c.text, symbolSome); got != c.some {
+			t.Errorf("%q at some: %q, want %q", c.text, got, c.some)
+		}
+	}
+	// cldr.dic's lines starting with "#" are comments, as NVDA reads them:
+	// its "#⃣" keycap isn't a symbol.
+	if _, ok := cldrSymbols["#⃣"]; ok {
+		t.Error("cldr.dic's #⃣ line read")
+	}
+	// The variation selector cldr.dic's names leave out stays in the text.
+	if got := processSymbols("❤️", symbolSome); got != " red heart ️" {
+		t.Errorf("❤️: %q", got)
+	}
+	// Spelled by name, symbols.dic's first.
+	for ch, want := range map[string]string{"🎉": "party popper", "ℹ": "information", "✓": "check", "a": "a"} {
+		if got := spellName(nil, ch); got != want {
+			t.Errorf("spellName(%q) = %q, want %q", ch, got, want)
+		}
+	}
+	// A character cldr.dic names isn't spelled normalized ("ℹ" is NFKC's
+	// "i"): NVDA takes the symbol's name first.
+	set := preset.NVDADefaults()
+	if got, ok := normalizedChar(nil, &set, 'ℹ'); ok {
+		t.Errorf("normalizedChar(ℹ) = %q", got)
+	}
+	// In speech: the symbols, then Unicode normalization; VoiceOver's text
+	// is the page's.
+	got := speakSymbols(nil, []preset.Announcement{
+		{Text: "✅ Saved", VoiceOver: true, NVDA: true},
+		{Text: "ℹ Tip", NVDA: true},
+		{Text: "🅰 𝐁", NVDA: true},
+	}, symbolSome, true)
+	want := []preset.Announcement{
+		{Text: "✅ Saved", VoiceOver: true},
+		{Text: "check mark button Saved", NVDA: true},
+		{Text: "information Tip", NVDA: true},
+		{Text: "A button (blood type) B", NVDA: true},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%+v\nwant\n%+v", got, want)
+	}
+}

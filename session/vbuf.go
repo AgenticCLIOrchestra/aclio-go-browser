@@ -1197,7 +1197,8 @@ func symbolName(loc *nvdalocale.Locale, t string) string {
 
 // spellName is how NVDA spells a single character (speakSpelling): its
 // symbol name from NVDA's symbols ("comma", "star", "bullet"; loc's, or
-// English's for nil), the character itself otherwise.
+// English's for nil), its cldr.dic's under them ("🎉" "party popper"), the
+// character itself otherwise.
 func spellName(loc *nvdalocale.Locale, t string) string {
 	if loc != nil {
 		if name, ok := nvdalocale.SymbolName(loc, t); ok {
@@ -1212,6 +1213,9 @@ func spellName(loc *nvdalocale.Locale, t string) string {
 		if name := brailleSymbol(r[0]); name != "" {
 			return name
 		}
+	}
+	if s, ok := cldrSymbols[t]; ok {
+		return s.replacement
 	}
 	return t
 }

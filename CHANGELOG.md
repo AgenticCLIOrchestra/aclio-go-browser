@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.156.0] - 2026-12-06
+
+### Added
+- NVDA's default `cldr` symbol dictionary ("Unicode Consortium data (including emoji)", `speech.symbolDictionaries`): everything NVDA says names emoji and other characters as NVDA's English `cldr.dic` does, under its `symbols.dic`, at every symbol level ("✅ Saved" is "check mark button Saved", an icon button "🔍" "magnifying glass tilted left", "👍🏽" "thumbs up medium skin tone", "🇩🇪" "flag Germany"; four or more of one, "4 party popper"), in browse mode, focus mode, live regions and typing echo, then Unicode normalization as before. A symbol `symbols.dic` has keeps its own name and level ("✓" is "check"). VoiceOver's feed is unchanged
+- `session/cldr/cldr.dic`: NVDA's English `cldr.dic` (its `nvda-cldr` submodule's, CLDR 49), Unicode CLDR data under the Unicode License v3 (`session/cldr/LICENSE`, `session/cldr/README.md`), apart from the code
+- `nvdalocale.Files.CLDR`: a locale's `cldr.dic`, merged as NVDA's `SpeechSymbolProcessor` merges it: the locale's `symbols.dic`, its `cldr.dic`, then English's two, a symbol's field from the first that sets it; a locale with only a `cldr.dic` is the one whose symbols are used, as in NVDA
+- `TestCLDRSymbols`, `TestCLDRMergeOrder`, `TestE2ECLDRSymbols`
+
+### Changed
+- Spelling (moving by character, typed characters) names an emoji by its CLDR name ("party popper"), and a character NVDA's symbols name isn't spelled normalized ("ℹ" is "information", "…" "dot dot dot"), as `getSpellingSpeech` takes `processSpeechSymbol`'s name first
+- The README and the package docs no longer say NVDA's CLDR symbols aren't modelled; the agent's prompt (`SCREEN_READER.md`) says NVDA speaks emoji by their Unicode names
+- A locale's multi-character symbols (CLDR's are thousands) are tried only where one can start, not each at every character
+
+### Fixed
+- A locale's multi-character symbol with a character newer than Go's Unicode tables (U+1FAEF in a CLDR sequence) never matched: it was escaped with `regexp2.Escape`, which writes such a character as a four-digit `\u` escape
+
 ## [0.155.0] - 2026-12-06
 
 ### Added
@@ -1725,6 +1741,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.156.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.155.0...v0.156.0
 [0.155.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.154.0...v0.155.0
 [0.154.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.153.0...v0.154.0
 [0.153.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.152.0...v0.153.0

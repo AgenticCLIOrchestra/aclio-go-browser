@@ -197,3 +197,82 @@ func TestLoadErrors(t *testing.T) {
 		t.Error("a broken catalogue loaded")
 	}
 }
+
+// cldr.dic is merged as SpeechSymbolProcessor merges NVDA's dictionaries:
+// the locale's symbols.dic, its cldr.dic, then English's symbols.dic and
+// cldr.dic, a symbol's field from the first that sets it; cldr.dic's
+// complex symbols aren't read.
+func TestCLDRMergeOrder(t *testing.T) {
+	const (
+		englishCLDR = "\ufeffsymbols:\r\n" +
+			"✅\tcheck mark button\tnone\r\n" +
+			"&\tampersand\tnone\r\n" + // symbols.dic's "and" at some wins
+			"🎉\tparty popper\tnone\r\n" +
+			"👍\tthumbs up\tnone\r\n" +
+			"👍🏽\tthumbs up medium skin tone\tnone\r\n" +
+			"🧑🏻‍\U0001faef‍🧑🏼\tpeople wrestling light skin tone, medium-light skin tone\tnone\r\n" +
+			"©\tcopyright sign\tnone\r\n"
+		localCLDR = "symbols:\n" +
+			"✅\tHÄKCHEN\t-\n" + // English cldr.dic's level
+			"*\tSTERNCHEN\t-\n" + // over English's symbols.dic's name, its level kept
+			"©\tURHEBERRECHT\t-\n" +
+			"complexSymbols:\n" +
+			"x\tx\n"
+		localSymbols = "symbols:\n" +
+			"©\tCOPYRIGHT\tsome\n" + // over the locale's cldr.dic
+			"🎉\t-\tall\n" // the name from English cldr.dic, the level its own
+	)
+	english := Files{Code: "en", Symbols: []byte(testEnglishSymbols), CLDR: []byte(englishCLDR)}
+	l, err := Load(Files{Code: "xx", Symbols: []byte(localSymbols), CLDR: []byte(localCLDR)}, english)
+	if err != nil {
+		t.Fatal(err)
+	}
+	en, err := Load(english)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A locale with only a cldr.dic still has symbols of its own, as NVDA
+	// loads it (de_CH's, say, over English's, not its language's).
+	cldrOnly, err := Load(Files{Code: "xx_YY", CLDR: []byte(localCLDR)}, Files{Code: "xx", Symbols: []byte(localSymbols)}, english)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spoken := func(l *Locale, text string, level int) string {
+		s, _ := ProcessSymbols(l, text, level)
+		return strings.Join(strings.Fields(s), " ")
+	}
+	for _, c := range []struct {
+		l     *Locale
+		text  string
+		level int
+		want  string
+	}{
+		{en, "✅ Saved", SymbolNone, "check mark button Saved"},
+		{en, "Q&A", SymbolNone, "Q A"},
+		{en, "Q&A", SymbolSome, "Q and A"},
+		{en, "🎉🎉🎉🎉", SymbolNone, "4 party popper"},
+		{en, "👍🏽👍", SymbolNone, "thumbs up medium skin tone thumbs up"},
+		// A character newer than Go's Unicode tables (U+1FAEF) in a sequence.
+		{en, "🧑🏻‍\U0001faef‍🧑🏼", SymbolNone, "people wrestling light skin tone, medium-light skin tone"},
+		{l, "✅ Saved", SymbolNone, "HÄKCHEN Saved"},
+		{l, "a*b", SymbolSome, "a STERNCHEN b"},
+		{l, "a*b", SymbolNone, "a b"},
+		{l, "© 2026", SymbolNone, "2026"},
+		{l, "© 2026", SymbolSome, "COPYRIGHT 2026"},
+		{l, "🎉", SymbolSome, ""},
+		{l, "🎉", SymbolAll, "party popper"},
+		{l, "x", SymbolAll, "x"},
+		{l, "👍🏽", SymbolNone, "thumbs up medium skin tone"},
+		{cldrOnly, "© 2026", SymbolNone, "URHEBERRECHT 2026"},
+		{cldrOnly, "🎉", SymbolNone, "party popper"},
+	} {
+		if got := spoken(c.l, c.text, c.level); got != c.want {
+			t.Errorf("%s: %q at %d: %q, want %q", Code(c.l), c.text, c.level, got, c.want)
+		}
+	}
+	for _, c := range []struct{ symbol, want string }{{"✅", "HÄKCHEN"}, {"🎉", "party popper"}, {"©", "COPYRIGHT"}} {
+		if name, ok := SymbolName(l, c.symbol); !ok || name != c.want {
+			t.Errorf("SymbolName(%q) = %q, %v; want %q", c.symbol, name, ok, c.want)
+		}
+	}
+}
