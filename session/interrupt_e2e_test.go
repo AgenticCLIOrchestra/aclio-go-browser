@@ -66,6 +66,22 @@ func TestE2ESpeechCutOff(t *testing.T) {
 	expect("Tab, wait, Tab", heard(press("Tab"), action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 300}}, press("Tab")),
 		nil, []string{"Second", "Save"})
 
+	// A modifier alone cancels too (Control is how NVDA users stop it).
+	for _, k := range []string{"Control", "Alt", "Insert"} {
+		from()
+		expect("Tab, "+k, heard(press("Tab"), press(k)), []string{"Second"}, nil)
+	}
+	// Shift alone pauses: cut off, unless Shift resumes it before NVDA says
+	// anything new or cancels its speech.
+	from()
+	expect("Tab, Shift", heard(press("Tab"), press("Shift")), []string{"Second"}, nil)
+	from()
+	expect("Tab, Shift, Shift", heard(press("Tab"), press("Shift"), press("Shift")), nil, []string{"Second"})
+	from()
+	expect("Tab, Shift, Tab", heard(press("Tab"), press("Shift"), press("Tab")), []string{"Second"}, []string{"Save"})
+	from()
+	expect("Tab, Shift, Control, Shift", heard(press("Tab"), press("Shift"), press("Control"), press("Shift")), []string{"Second"}, nil)
+
 	// Typing: each key cuts off the echo of the one before.
 	from()
 	expect("typing", heard(typeText("#a", "xy")), []string{"x"}, []string{"y"})
@@ -92,11 +108,13 @@ func TestE2ESpeechCutOff(t *testing.T) {
 	}
 }
 
-// Which keys cancel NVDA's speech: any but a modifier alone or a volume key.
+// Which keys cancel NVDA's speech: any but Shift (which pauses it) or a
+// volume key, a modifier alone included.
 func TestCancelsSpeech(t *testing.T) {
 	for k, want := range map[string]bool{
 		"Tab": true, "a": true, "Enter": true, "NVDA+t": true, "Control+c": true, "Shift+Tab": true,
-		"Shift": false, "Control": false, "NVDA": false, "AudioVolumeUp": false,
+		"Control": true, "Alt": true, "Meta": true, "NVDA": true, "Insert": true, "CapsLock": true,
+		"Shift": false, "Control+Shift": false, "AudioVolumeUp": false,
 	} {
 		if got := cancelsSpeech(preset.NVDADefaults(), parseKey(k), false); got != want {
 			t.Errorf("cancelsSpeech(%q) = %v, want %v", k, got, want)
@@ -105,7 +123,8 @@ func TestCancelsSpeech(t *testing.T) {
 }
 
 // With speechInterruptForCharacters off, a character key (Shift at most)
-// and a toggle key don't cancel NVDA's speech, a command key still does;
+// and a toggle key don't cancel NVDA's speech, a command key (Control or
+// Alt alone too) still does, and Shift doesn't pause it either;
 // with speechInterruptForEnter off, Enter doesn't. In input help every key
 // does.
 func TestCancelsSpeechSettings(t *testing.T) {
@@ -124,6 +143,7 @@ func TestCancelsSpeechSettings(t *testing.T) {
 		{noChars, "Tab", true}, {noChars, "Enter", true}, {noChars, "Control+c", true}, {noChars, "NVDA+t", true}, {noChars, "ArrowDown", true},
 		{noEnter, "Enter", false}, {noEnter, "Shift+Enter", false}, {noEnter, "NumpadEnter", false},
 		{noEnter, "a", true}, {noEnter, "Tab", true},
+		{noChars, "Control", true}, {noChars, "Alt", true}, {noChars, "NVDA", true}, {noChars, "Insert", true}, {noChars, "Shift", false},
 	} {
 		if got := cancelsSpeech(c.s, parseKey(c.key), false); got != c.want {
 			t.Errorf("cancelsSpeech(characters %v, Enter %v, %q) = %v, want %v",
@@ -132,6 +152,21 @@ func TestCancelsSpeechSettings(t *testing.T) {
 	}
 	if !cancelsSpeech(noChars, parseKey("a"), true) {
 		t.Error("a key in input help doesn't cancel speech")
+	}
+	if !cancelsSpeech(preset.NVDADefaults(), parseKey("Shift"), true) || pausesSpeech(preset.NVDADefaults(), parseKey("Shift"), true) {
+		t.Error("Shift in input help doesn't cancel speech")
+	}
+	for _, c := range []struct {
+		s    preset.NVDASettings
+		key  string
+		want bool
+	}{
+		{preset.NVDADefaults(), "Shift", true}, {preset.NVDADefaults(), "Control+Shift", true},
+		{preset.NVDADefaults(), "Control", false}, {preset.NVDADefaults(), "Shift+a", false}, {noChars, "Shift", false},
+	} {
+		if got := pausesSpeech(c.s, parseKey(c.key), false); got != c.want {
+			t.Errorf("pausesSpeech(characters %v, %q) = %v, want %v", c.s.SpeechInterruptForCharacters, c.key, got, c.want)
+		}
 	}
 }
 

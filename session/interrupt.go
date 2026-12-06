@@ -21,9 +21,15 @@ import (
 //     commands alike, with speechInterruptForCharacters and
 //     speechInterruptForEnter on, as by default (NVDASettings'
 //     SpeechInterruptForCharacters and SpeechInterruptForEnter; off, a
-//     character or Enter doesn't; see cancelsSpeech). A modifier alone (Shift
-//     pauses speech instead) or a volume key doesn't, nor any key in sleep
-//     mode, which goes past NVDA.
+//     character or Enter doesn't; see cancelsSpeech). A modifier alone
+//     cancels too (Control, Alt, Windows, the NVDA key: executeGesture
+//     cancels before it drops a modifier), so Control stops NVDA's speech,
+//     say all included. A volume key doesn't, nor any key in sleep mode,
+//     which goes past NVDA.
+//   - Shift alone pauses NVDA's speech (pauseNVDA): what NVDA was saying is
+//     cut off, unless Shift comes again, resuming it, before NVDA says
+//     anything new, which cancels the paused speech first (speech.speak).
+//     With speechInterruptForCharacters off, Shift does nothing.
 //   - Focus moving to another element cancels the focus speech of the
 //     elements it left (speech's _CancellableSpeechCommand, cleared by
 //     removeCancelledSpeechCommands in doPreGainFocus). Live region speech
@@ -76,6 +82,7 @@ func startBatch(a *announcer) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	speakHint(a) // VoiceOver's pause passed (hints.go)
+	endPause(a)  // a wait: the paused speech stayed unheard
 	a.batching, a.batchFrom, a.focusSpans = true, len(a.said), nil
 	if a.nvda != nil {
 		a.nvda.sayAllMark = nil // say all before the batch was heard
@@ -91,12 +98,14 @@ func endBatch(a *announcer) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	endPause(a) // never resumed: never heard
 	a.batching, a.focusSpans = false, nil
 	speakHint(a) // the element stayed focused to the end: VoiceOver's pause passed (hints.go)
 }
 
 // cutOffForKey marks what NVDA said so far in the batch as cut off by key,
-// which NVDA gets now, unless the key doesn't cancel speech.
+// which NVDA gets now, unless the key doesn't cancel speech; Shift pauses
+// it instead (pauseNVDA).
 func cutOffForKey(b *Browser, k string) {
 	a := b.announcer
 	if a == nil {
@@ -107,22 +116,36 @@ func cutOffForKey(b *Browser, k string) {
 	if a.batching {
 		a.hint = nil // a key cuts VoiceOver's pause short (hints.go)
 	}
-	if a.nvda != nil {
-		a.nvda.fieldSayAllCut = false
+	pk := parseKey(k)
+	if a.nvda != nil && !loneModifier(a.nvda, pk) {
+		a.nvda.fieldSayAllCut = false // a modifier leaves it to the next key
 	}
 	// A caret key in a field cuts off too, as VoiceOver echoes it (#182).
-	if pk := parseKey(k); voiceOverOn(a) && (voCutsSpeech(pk) || voiceOverEditing(a) && voiceOverKeyMoves(pk)) {
+	if voiceOverOn(a) && (voCutsSpeech(pk) || voiceOverEditing(a) && voiceOverKeyMoves(pk)) {
 		cutOffVO(a, a.batchFrom, len(a.said))
 	}
-	if modeOf(a.nvda) == action.NVDAModeSleep || !cancelsSpeech(nvdaSettingsOf(a.nvda), parseKey(k), modeOf(a.nvda) == action.NVDAModeInputHelp) {
+	if modeOf(a.nvda) == action.NVDAModeSleep {
 		return
 	}
-	if parseKey(k).base == "CapsLock" && nvdaSettingsOf(a.nvda).CapsLockNVDAKey {
-		return // an NVDA modifier on its own
+	set, inputHelp := nvdaSettingsOf(a.nvda), modeOf(a.nvda) == action.NVDAModeInputHelp
+	if pausesSpeech(set, pk, inputHelp) {
+		pauseNVDA(a)
+		return
+	}
+	if !cancelsSpeech(set, pk, inputHelp) {
+		return
+	}
+	if a.nvda != nil {
+		a.nvda.paused = nil // cancelSpeech: nothing is paused any more
 	}
 	cutOffNVDA(a, a.batchFrom, len(a.said))
-	// A say all cut off before it was heard leaves the cursor where it
-	// started.
+	stopSayAll(a)
+}
+
+// stopSayAll stops the batch's say all, as speech.cancelSpeech does
+// (SayAllHandler.stop): a say all cut off before it was heard leaves the
+// cursor where it started. Call it with a.mu held.
+func stopSayAll(a *announcer) {
 	if st := a.nvda; st != nil && st.sayAllMark != nil {
 		if m := st.sayAllMark; a.batching && m.said >= a.batchFrom {
 			st.line, st.offset, st.anchor, st.stack = m.line, m.offset, m.anchor, m.stack
@@ -143,6 +166,79 @@ func cutOffForKey(b *Browser, k string) {
 	}
 }
 
+// speechPause is NVDA's speech Shift paused in a batch (speech.pauseSpeech):
+// where the feed ended then (said), the items the pause cut off (marked)
+// and whether NVDA cancelled its speech since (cancelled).
+type speechPause struct {
+	said      int
+	marked    []int
+	cancelled bool
+}
+
+// pauseNVDA is Shift alone (speechEffectWhenExecuted's SPEECHEFFECT_PAUSE,
+// or SPEECHEFFECT_RESUME while paused): what NVDA said so far in the batch
+// is cut off, unless Shift comes again, resuming it, before NVDA says
+// anything new (speech.speak cancels paused speech first) or cancels its
+// speech. A say all paused waits; if it is never resumed, none of it is
+// heard and the cursor goes back where it started (endPause). Call it with
+// a.mu held.
+func pauseNVDA(a *announcer) {
+	st := a.nvda
+	if st == nil || !a.batching {
+		return
+	}
+	if p := st.paused; p != nil {
+		if !p.cancelled && !nvdaSaidSince(a, p.said) {
+			for _, i := range p.marked {
+				a.said[i].NVDACutOff = false
+			}
+			st.paused = nil
+			return
+		}
+		endPause(a) // NVDA spoke since, cancelling the paused speech first
+	}
+	p := &speechPause{said: len(a.said)}
+	for i := a.batchFrom; i < len(a.said); i++ {
+		if a.said[i].NVDA && !a.said[i].NVDACutOff {
+			a.said[i].NVDACutOff = true
+			p.marked = append(p.marked, i)
+		}
+	}
+	st.paused = p
+}
+
+// endPause ends NVDA's pause for good, its speech never resumed: a say all
+// it paused stops (stopSayAll). Call it with a.mu held.
+func endPause(a *announcer) {
+	if st := a.nvda; st != nil && st.paused != nil {
+		st.paused = nil
+		stopSayAll(a)
+	}
+}
+
+// nvdaSaidSince reports whether NVDA said anything in a.said[from:].
+func nvdaSaidSince(a *announcer, from int) bool {
+	for _, s := range a.said[min(from, len(a.said)):] {
+		if s.NVDA {
+			return true
+		}
+	}
+	return false
+}
+
+// loneModifier reports whether k is a modifier key on its own to NVDA
+// (KeyboardInputGesture.isModifier): Shift, Control, Alt, Windows, the NVDA
+// key, and Caps Lock when it is one. NVDA runs nothing for it, but a say
+// all it came during is kept for the next key (executeGesture's
+// lastModifierWasInSayAll), for skim reading.
+func loneModifier(st *nvdaState, k key) bool {
+	switch k.base {
+	case "Shift", "Control", "Alt", "Meta", "NVDA", "Insert":
+		return true
+	}
+	return k.base == "CapsLock" && nvdaSettingsOf(st).CapsLockNVDAKey
+}
+
 // sayAllLiveAt is where, in the feed, NVDA speaks a live region that speaks
 // while a say all of this batch is still being said, and false when none
 // is. Say all's speech is NVDA's normal priority, queued a reading chunk at
@@ -157,6 +253,9 @@ func sayAllLiveAt(a *announcer, assertive bool) (int, bool) {
 	// stays, its speech after where the batch's starts.
 	if st == nil || len(st.sayAllChunks) == 0 {
 		return 0, false
+	}
+	if st.paused != nil {
+		return 0, false // paused: speaking cancels the paused say all first
 	}
 	pending := st.sayAllMark != nil && st.sayAllMark.said >= a.batchFrom ||
 		st.fieldSayAllMark != nil && st.fieldSayAllMark.said >= a.batchFrom
@@ -203,10 +302,13 @@ func insertSaid(a *announcer, pos int, item preset.Announcement) {
 }
 
 // cancelsSpeech reports whether NVDA cancels its speech for key k under
-// settings s (KeyboardInputGesture.speechEffectWhenExecuted): any but a
-// modifier on its own or a volume key. With speechInterruptForCharacters off,
-// a character key (with Shift at most, the space too) and a toggle key
-// (Caps Lock, Num Lock, Scroll Lock, with any modifiers:
+// settings s (KeyboardInputGesture.speechEffectWhenExecuted): any but Shift
+// (which pauses it, pausesSpeech) or a volume key, a modifier on its own
+// included: Control, Alt, Windows or the NVDA key alone is a command, its
+// name longer than one character, and executeGesture cancels before it
+// drops a modifier. With speechInterruptForCharacters off, a character key
+// (with Shift at most, the space too) and a toggle key (Caps Lock, Num
+// Lock, Scroll Lock, with any modifiers, Caps Lock as the NVDA key too:
 // shouldReportAsCommand returns False for one before it looks at them)
 // don't either; with speechInterruptForEnter off, Enter doesn't (with any
 // modifiers, the numpad's too). In input help every key does.
@@ -215,8 +317,7 @@ func cancelsSpeech(s preset.NVDASettings, k key, inputHelp bool) bool {
 		return true
 	}
 	switch k.base {
-	case "", "Shift", "Control", "Alt", "Meta", "NVDA", "Insert",
-		"AudioVolumeMute", "AudioVolumeDown", "AudioVolumeUp":
+	case "", "Shift", "AudioVolumeMute", "AudioVolumeDown", "AudioVolumeUp":
 		return false
 	}
 	if !s.SpeechInterruptForCharacters && (isCharacterKey(k) ||
@@ -227,6 +328,14 @@ func cancelsSpeech(s preset.NVDASettings, k key, inputHelp bool) bool {
 		return false
 	}
 	return true
+}
+
+// pausesSpeech reports whether key k pauses NVDA's speech under settings s,
+// or resumes it while paused (speechEffectWhenExecuted's SPEECHEFFECT_PAUSE
+// and SPEECHEFFECT_RESUME): Shift, with any modifiers, unless
+// speechInterruptForCharacters is off. In input help it cancels instead.
+func pausesSpeech(s preset.NVDASettings, k key, inputHelp bool) bool {
+	return !inputHelp && k.base == "Shift" && s.SpeechInterruptForCharacters
 }
 
 // isCharacterKey reports whether k types a character to NVDA
@@ -240,6 +349,9 @@ func isCharacterKey(k key) bool {
 func cutOffNVDA(a *announcer, from, to int) {
 	if !a.batching {
 		return
+	}
+	if a.nvda != nil && a.nvda.paused != nil {
+		a.nvda.paused.cancelled = true // Shift can't resume it any more
 	}
 	for i := max(from, a.batchFrom); i < min(to, len(a.said)); i++ {
 		if a.said[i].NVDA {

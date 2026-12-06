@@ -83,7 +83,10 @@ A line in NVDA's feed ending "(cut off)" is speech NVDA cut itself off from,
 as it does when it gets a key or focus moves on: the next key or focus move
 came straight after it, in the same batch of actions, so a user wouldn't have
 heard it in full. That is the pace of your actions, not a defect of the page;
-put a wait between actions to hear each one out. VoiceOver's feed marks its
+put a wait between actions to hear each one out. Any key NVDA gets cuts its
+speech off, Control alone too: that is how NVDA users stop it, say all
+included. Shift alone pauses it, and Shift again, before NVDA says anything
+new, resumes it; speech paused and never resumed isn't heard. VoiceOver's feed marks its
 own the same way: VoiceOver cuts itself off when it gets a key (a VO key, a
 typed character) or its cursor or focus lands on another item, and when an
 urgent announcement (an assertive live region or alert) comes.

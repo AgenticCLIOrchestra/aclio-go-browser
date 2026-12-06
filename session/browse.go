@@ -154,6 +154,9 @@ type nvdaState struct {
 	// fieldSayAllCut is set when the key the field gets now came during a
 	// say all in it (cutOffForKey), for skim reading (see pressInField).
 	fieldSayAllCut bool
+	// paused is NVDA's speech Shift paused in this batch, until Shift
+	// resumes it or it is cancelled (see pauseNVDA).
+	paused *speechPause
 	// sayAllChunks are where each reading chunk of the last say all starts
 	// in the feed (a.said), for live region speech that comes during it
 	// (see sayAllLiveAt).
@@ -1270,7 +1273,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return true, &msg, nil
 	}
 	skim := st.sayAllCut // the key came during say all
-	st.sayAllCut = false
+	if !loneModifier(st, pressed) {
+		st.sayAllCut = false // a modifier leaves it to the next key
+	}
 	// The same key as just before, with no other key between, is a repeated
 	// press (NVDA+F10 twice, NVDA+T three times): an agent's presses never
 	// come within NVDA's half second, so the gap isn't counted.
