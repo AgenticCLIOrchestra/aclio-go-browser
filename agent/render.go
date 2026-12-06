@@ -394,7 +394,7 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 		lines = append(lines, `A page that loads in browse mode isn't read through: NVDA says "<title> document" and the first line.`)
 	}
 	if s.NativeSelectionMode {
-		lines = append(lines, "A page that loads starts in native selection mode (silently): NVDA's selection is mirrored into the page's, and Control+C in browse mode reaches the page.")
+		lines = append(lines, "Each page starts in native selection mode (silently), when it loads or NVDA is first in browse mode there: NVDA's selection is mirrored into the page's, and Control+C in browse mode reaches the page.")
 	}
 	if !s.PassThroughAudioIndication {
 		lines = append(lines, `NVDA says "Focus mode" / "Browse mode" instead of playing its mode sounds.`)

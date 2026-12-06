@@ -101,6 +101,31 @@ func TestE2EPageLoadNativeSelectionMode(t *testing.T) {
 	}
 }
 
+// With nativeSelectionMode on, a document that never loaded while announcing
+// (the start page) starts in native selection mode at NVDA's first focus
+// there, its first switch to browse mode (_hadFirstGainFocus), silently; a
+// tab entered for the first time does too.
+func TestE2EFirstFocusNativeSelectionMode(t *testing.T) {
+	e2e(t)
+	srv := liveServer(t)
+	b := openAnnouncing(t, srv, "/doc")
+	s := preset.NVDADefaults()
+	s.NativeSelectionMode = true
+	SetNVDASettings(b, &s)
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Space")); !reflect.DeepEqual(nvda, []string{"(sound: browse mode)"}) {
+		t.Errorf("NVDA+Space: NVDA %q", nvda)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeNativeSelection {
+		t.Errorf("start page mode = %q, want native selection", got)
+	}
+	// Turned off by hand, it stays off: the first focus was had.
+	browseStep(t, b, press("NVDA+Shift+F10"))
+	browseStep(t, b, press("NVDA+Space"), press("NVDA+Space"))
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("after turning it off = %q, want browse", got)
+	}
+}
+
 // A page loading with focus on a field puts NVDA in focus mode, as focus
 // landing there does, with no say all.
 func TestE2EPageLoadFocusedField(t *testing.T) {

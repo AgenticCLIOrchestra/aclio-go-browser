@@ -891,7 +891,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
   "strong" / "emphasised" attributes it reads, so in Chrome `<em>` and `<strong>` say nothing either way.
 - **Page load:** `EnableOnPageLoad` (a page that loads starts in browse mode) and `AutoSayAllOnPageLoad` (it is read
   through), both on; see browse mode's page load. `NativeSelectionMode` (NVDA's "Native selection mode on page load",
-  `virtualBuffers.nativeSelectionMode`, off): each page that loads starts in native selection mode, silently.
+  `virtualBuffers.nativeSelectionMode`, off): each page starts in native selection mode, silently, at NVDA's first
+  focus on it (`_hadFirstGainFocus`): when it loads, when its tab is first entered, or, for the start page, NVDA's
+  first switch to browse mode there.
 - **Browse mode:** with `AutoPassThroughOnFocusChange` off, focus moving doesn't switch between browse and focus mode.
   With `AutoPassThroughOnCaretMove` on (NVDA's `autoPassThroughOnCaretMove`, off), a caret move (arrows, Home / End,
   Page Up / Down, not quick navigation) onto a field or widget NVDA can't operate in browse mode focuses it, silently,

@@ -62,12 +62,10 @@ func pageLoad(a *announcer, js string) {
 	// Reloaded, the address is the same and the cursor already where it
 	// was; a new address takes where the cursor was when it was last left.
 	moved := a.page.URL() != st.url
-	if set.NativeSelectionMode {
-		// Before the focus event and the mode it brings, silently: the
-		// page's selection cleared, then NVDA's (none yet) put into it.
-		st.sel = nil
-		_ = setNativeSelection(a, true)
-	}
+	// A new document's first focus, before the focus event and the mode it
+	// brings: native selection mode with the setting on.
+	delete(st.focusedDocs, a.page)
+	docFirstFocus(a, st)
 	if a.last != nil && set.AutoPassThroughOnFocusChange && preset.NVDAShouldPassThrough(a.last) {
 		if modeOf(st) != action.NVDAModeFocus {
 			switchMode(a, st, action.NVDAModeFocus, true)
