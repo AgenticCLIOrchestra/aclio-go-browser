@@ -56,7 +56,7 @@ func TestE2EFieldProperties(t *testing.T) {
 		{[]string{"main landmark", "Skip", "link"}, []string{"main", "Skip", "link", linkHint}},
 		{[]string{"Other", "link", "visited"}, []string{"Other", "visited", "link", linkHint}},
 		{[]string{"Home", "link", "visited", "current page"}, []string{"Home", "visited", "current page", "link", linkHint}},           // the page itself is visited
-		{[]string{"Email", "edit", "name at example dot com", "blank"}, []string{"Email", "name@example.com", "edit text", fieldHint}}, // NVDA's symbol level, "some"; then its empty text
+		{[]string{"Email", "edit", "name at example dot com", "blank"}, []string{"Email", "name at example.com", "edit text", fieldHint}}, // NVDA's symbol level, "some"; then its empty text
 		{[]string{"Password", "edit", "protected", "blank"}, []string{"Password", "edit text", fieldHint}},
 		{[]string{"Notes", "edit", "multi line", "blank"}, []string{"Notes", "edit text", fieldHint}},
 		{[]string{"Code", "edit", "invalid entry", "Code must be 6 digits", "selected 12"}, []string{"Code", "12", "invalid data", "edit text", fieldHint}}, // Tab selects its text; NVDA reads it last
@@ -69,7 +69,7 @@ func TestE2EFieldProperties(t *testing.T) {
 	// Typing into the empty field drops its placeholder.
 	// Focusing it, still empty, says its placeholder; the typed "a" is only
 	// echoed, nothing said of the placeholder going.
-	if _, vo, _ := browseStep(t, b, typeText("#e", "a")); !reflect.DeepEqual(vo, []string{"Email", "name@example.com", "edit text", "a"}) {
+	if _, vo, _ := browseStep(t, b, typeText("#e", "a")); !reflect.DeepEqual(vo, []string{"Email", "name at example.com", "edit text", "a"}) {
 		t.Errorf("typing: VoiceOver %q", vo)
 	}
 	if err := b.active.Focus("#e"); err != nil {

@@ -217,7 +217,7 @@ func TestE2EVoiceOverRotorKeys(t *testing.T) {
 	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowDown")); !reflect.DeepEqual(vo, []string{"About", "link", linkHint}) {
 		t.Errorf("second VO+Command+ArrowDown: VoiceOver %q", vo)
 	}
-	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+U")); !reflect.DeepEqual(vo, []string{srvURL + "/about"}) || len(nvda) != 0 {
+	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+U")); !reflect.DeepEqual(vo, []string{"http: slash slash " + strings.TrimPrefix(srvURL, "http://") + " slash about"}) || len(nvda) != 0 {
 		t.Errorf("VO+Shift+U: VoiceOver %q (NVDA %q)", vo, nvda)
 	}
 	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowDown")); !reflect.DeepEqual(vo, []string{"main", "shop", "link", linkHint}) {
