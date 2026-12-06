@@ -1,0 +1,92 @@
+package session
+
+import (
+	"strings"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// VoiceOver's hints (preset.VoiceOverHint): after a short pause on the item
+// its cursor lands on, VoiceOver speaks the item's instructions and help tag.
+// The pause is modelled by the batch of actions (Perform): the hint waits
+// (announcer.hint) and is spoken once the element has stayed focused, when
+// the batch ends, a wait in it gives VoiceOver time to speak, or the
+// announcements are taken. Anything VoiceOver says before then, or a key
+// pressed in the batch, drops it, as speech and keys cut VoiceOver's pause
+// short. NVDA has no such hint, and its feed doesn't change.
+
+// SetVoiceOverHints turns VoiceOver's hints on or off for b (the preset's
+// VoiceOverHintsOff turns them off), as VoiceOver Utility's Verbosity > Hints
+// does. VO+Shift+N and VO+Shift+H read them either way.
+func SetVoiceOverHints(b *Browser, on bool) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.hintsOff = !on
+		if !on {
+			a.hint = nil
+		}
+	}
+	b.voiceOverHintsOff = !on
+}
+
+// VoiceOverHints reports whether b's VoiceOver speaks hints.
+func VoiceOverHints(b *Browser) bool {
+	return b == nil || !b.voiceOverHintsOff
+}
+
+// noteHint makes the hint for fe, focused now after VoiceOver last heard of
+// prev, the one waiting for VoiceOver's pause, when VoiceOver's cursor landed
+// on an item with one. Call it after appending what VoiceOver said for fe.
+func noteHint(a *announcer, fe, prev *preset.FocusedElement) {
+	if a.hintsOff || !voiceOverOn(a) {
+		return
+	}
+	if h := preset.VoiceOverHint(fe, prev); h != nil {
+		a.hint = h
+	}
+}
+
+// speakHint says the hint waiting for VoiceOver's pause, if any: the pause
+// passed. Call it with a.mu held.
+func speakHint(a *announcer) {
+	h := a.hint
+	a.hint = nil
+	if len(h) == 0 || a.hintsOff {
+		return
+	}
+	items := make([]preset.Announcement, len(h))
+	for i, t := range h {
+		items[i] = preset.Announcement{Text: t, VoiceOver: true}
+	}
+	a.said = appendSaid(a, items...)
+}
+
+// voHintKey handles VO+Shift+N, which reads the hint of the item
+// VoiceOver's cursor is on, and VO+Shift+H, its help tag (see voiceover.go's
+// voiceOverKey, which calls it with VoiceOver on and a.mu held). It reports
+// what to report back, and false for any other key.
+func voHintKey(a *announcer, k key) (string, bool) {
+	if !k.shift || k.ctrl || k.alt || k.meta || k.cmd || k.nvda {
+		return "", false
+	}
+	var said []string
+	switch strings.ToLower(k.base) {
+	case "n":
+		said = preset.VoiceOverItemHint(voCursorElement(a))
+		if len(said) == 0 {
+			return "The item in VoiceOver's cursor has no hint: VoiceOver said nothing.", true
+		}
+	case "h":
+		if h := preset.VoiceOverHelpTag(voCursorElement(a)); h != "" {
+			said = []string{h}
+		}
+		if len(said) == 0 {
+			return "The item in VoiceOver's cursor has no help tag: VoiceOver said nothing.", true
+		}
+	default:
+		return "", false
+	}
+	sayVO(a, said...)
+	return "VoiceOver read the item's " + map[bool]string{true: "hint", false: "help tag"}[strings.EqualFold(k.base, "n")] + "; the key reached neither NVDA nor the page.", true
+}

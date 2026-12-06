@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.146.0] - 2026-12-06
+
+### Added
+- VoiceOver's hints (VoiceOver Utility > Verbosity > Hints, on by default): after a pause on the item its cursor lands on, VoiceOver speaks the instructions for using it, then its help tag (`preset.VoiceOverHint`). The instructions, in one table (`preset/hints.go`, low to medium confidence: Apple doesn't publish them), are for a link ("To click this link, press Control-Option-Space."), a button, a checkbox, a text field ("To enter text in this field, type.") and a pop-up button. The pause is the batch of actions: the hint is spoken when the batch ends with the element still focused, at a `wait`, or when the announcements are taken, and dropped when VoiceOver says anything else or a key is pressed first in the batch
+- `VO+Shift+N` reads the hint of the item in VoiceOver's cursor, `VO+Shift+H` its help tag (`preset.VoiceOverItemHint`, `preset.VoiceOverHelpTag`), beside VoiceOver's other keys; like them they reach neither NVDA nor the page, and any `VO+` key (or a key Quick Nav takes) drops a hint still waiting. They read the item the cursor is on, not the focused element, as the cursor moves onto items focus doesn't follow
+- A cursor command, rotor or Quick Nav jump that lands on an item without moving focus notes its hint for VoiceOver's pause, as a focus change does
+- `Preset.VoiceOverHintsOff` and `session.SetVoiceOverHints` / `session.VoiceOverHints`: VoiceOver speaks no hints after a pause; `VO+Shift+N` and `VO+Shift+H` still read them. The agent's prompt explains the hints and keys, and says when they are off
+- `AXState.DescriptionFrom` (`"aria-describedby"`, `"aria-description"`, `"title"` or `"other"`) and `AXState.Fieldset`, not in the JSON: where the description came from, told from the element's attributes in Blink's order
+- `TestE2EVoiceOverHints`, `TestE2EVoiceOverCursorHints`, `TestVoiceOverHelpTagDescriptions`, `TestVoiceOverInstructions`, `TestVoiceOverHintOnlyOnLanding`, `TestDescriptionFrom`, `TestVoiceOverHintKeys`, `TestVoiceOverHintsInPrompt`
+
+### Changed
+- VoiceOver speaks a description that isn't from `aria-describedby` or `aria-description` (a `title` the name didn't use, another native source), and any `<fieldset>`'s, as the item's help tag in its hint, last, not with the element, as Chromium gives it as `AXHelp` (`ax_platform_node_cocoa.mm`). `aria-describedby` and `aria-description` are spoken with the element as before. NVDA's feed doesn't change
+- VoiceOver tests and the native `<select>` recordings (`select.golden`, `select_linux.golden`) expect the hints; `TestE2EVoiceOverReportCommands` expects the checkbox's hint after its focus, which VO+Z then repeats as VoiceOver's last utterance
+
 ## [0.145.0] - 2026-12-06
 
 ### Added
@@ -1601,6 +1615,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.146.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.145.0...v0.146.0
 [0.145.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.144.0...v0.145.0
 [0.144.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.143.0...v0.144.0
 [0.143.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.142.0...v0.143.0

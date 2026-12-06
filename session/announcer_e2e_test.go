@@ -758,7 +758,8 @@ func TestE2ENVDAModeTurnsVoiceOverOff(t *testing.T) {
 	}
 	do(t, b, mode(action.NVDAModeFocus), press("Tab"))
 	vo, nvda = heardBoth(t, b, "", 500*time.Millisecond)
-	if want := []string{"Save", "button"}; !reflect.DeepEqual(vo, want) || !reflect.DeepEqual(nvda, want) {
-		t.Errorf("back in Focus: VoiceOver %q, NVDA %q, want both %q", vo, nvda, want)
+	// VoiceOver, on again, gives the button its hint too (hints.go).
+	if want := []string{"Save", "button"}; !reflect.DeepEqual(vo, append(want, buttonHint)) || !reflect.DeepEqual(nvda, want) {
+		t.Errorf("back in Focus: VoiceOver %q, NVDA %q, want both %q (VoiceOver with its hint)", vo, nvda, want)
 	}
 }

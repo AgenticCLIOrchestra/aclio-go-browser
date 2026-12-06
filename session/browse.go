@@ -332,6 +332,7 @@ func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	trackAncestorStates(a, fe)
 	rememberFocusSpeech(a, fe)
 	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), preset.AnnounceAllSince(fe, voPrev, a.last, a.lang, localeOf(a), settingsOf(a))...)
+	noteHint(a, fe, voPrev) // VoiceOver's hint, after its pause (hints.go)
 	if moved {
 		a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), fe, a.nvda.treeLevel)
 	}
@@ -448,6 +449,9 @@ func appendUtterances(a *announcer, n int, items ...preset.Announcement) []prese
 			it.VoiceOver = false
 		}
 		kept = append(kept, it)
+		if it.VoiceOver {
+			a.hint = nil // VoiceOver speaks before its pause ended: no hint (hints.go)
+		}
 	}
 	if a.vo == nil {
 		a.vo = &voState{}

@@ -87,8 +87,8 @@ func TestE2ENVDALocale(t *testing.T) {
 	SetNVDASettings(b, &set)
 	expect("spelled", []string{"ab", "a", "b", "AACHEN", "bravo"}, press("NVDA+ArrowUp"), press("NVDA+ArrowUp"), press("NVDA+ArrowUp"))
 	// VoiceOver isn't NVDA.
-	if _, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(vo, []string{"Go", "button"}) {
-		t.Errorf("VoiceOver %q, want Go, button", vo)
+	if _, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(vo, []string{"Go", "button", buttonHint}) {
+		t.Errorf("VoiceOver %q, want Go, button and its hint", vo)
 	}
 }
 

@@ -57,6 +57,11 @@ type announcer struct {
 	batching   bool
 	batchFrom  int
 	focusSpans []focusSpan
+	// hint is VoiceOver's hint for the item its cursor landed on last, waiting
+	// for VoiceOver's pause (hints.go); hintsOff is the preset's
+	// VoiceOverHintsOff.
+	hint     []string
+	hintsOff bool
 
 	signal chan struct{} // the page has queued something
 	done   chan struct{} // closed by Close
@@ -508,7 +513,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 		return nil
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
-		nvda: nvdaOf(b)}
+		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
 		return fmt.Errorf("session: installing the announcer: %w", err)
@@ -549,6 +554,7 @@ func TakeAnnouncements(b *Browser) []preset.Announcement {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	processLocked(a)
+	speakHint(a) // nothing came after it: VoiceOver's pause passed
 	said := a.said
 	if said == nil {
 		said = []preset.Announcement{}
@@ -698,7 +704,7 @@ func processLocked(a *announcer) {
 			}
 			continue
 		case ev.Result.ClassName == "HTMLDocument": // focus was lost
-			a.last = nil
+			a.last, a.hint = nil, nil
 			continue
 		}
 		var only struct {
@@ -836,7 +842,7 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 		cdp.Detach() //nolint:errcheck
 		return fmt.Errorf("session: attaching the announcer: %w", err)
 	}
-	a.page, a.cdp, a.last = p, cdp, nil
+	a.page, a.cdp, a.last, a.hint = p, cdp, nil, nil
 	if a.nvda != nil {
 		resetCursor(a.nvda) // another document: NVDA's reading cursor starts at its top
 	}

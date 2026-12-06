@@ -392,3 +392,26 @@ func TestNVDAKeyboardAndAnnotationSettingsInPrompt(t *testing.T) {
 		t.Errorf(`"" settings said to differ (err %v)`, err)
 	}
 }
+
+// The prompt explains VoiceOver's hints and keys, and says when a preset
+// turns the hints off.
+func TestVoiceOverHintsInPrompt(t *testing.T) {
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "VO+Shift+N reads the hint again and VO+Shift+H the help tag") {
+		t.Error("prompt doesn't explain VoiceOver's hint keys")
+	}
+	if strings.Contains(got, "VoiceOver's hints are off here") {
+		t.Error("prompt says hints are off with them on")
+	}
+	p.VoiceOverHintsOff = true
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "VoiceOver's hints are off here") {
+		t.Error("prompt doesn't say hints are off")
+	}
+}

@@ -58,6 +58,7 @@ func startBatch(a *announcer) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	speakHint(a) // VoiceOver's pause passed (hints.go)
 	a.batching, a.batchFrom, a.focusSpans = true, len(a.said), nil
 	if a.nvda != nil {
 		a.nvda.sayAllMark = nil // say all before the batch was heard
@@ -74,6 +75,7 @@ func endBatch(a *announcer) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.batching, a.focusSpans = false, nil
+	speakHint(a) // the element stayed focused to the end: VoiceOver's pause passed (hints.go)
 }
 
 // cutOffForKey marks what NVDA said so far in the batch as cut off by key,
@@ -85,6 +87,9 @@ func cutOffForKey(b *Browser, k string) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.batching {
+		a.hint = nil // a key cuts VoiceOver's pause short (hints.go)
+	}
 	if a.nvda != nil {
 		a.nvda.fieldSayAllCut = false
 	}

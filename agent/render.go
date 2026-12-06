@@ -124,6 +124,9 @@ func screenReaderText(p preset.Preset) string {
 		text += "\n\n" + fmt.Sprintf(nvdaLocaleGuide, code)
 	}
 	text += "\n\n" + nvdaProgressGuide
+	if p.VoiceOverHintsOff {
+		text += "\n\n" + voiceOverHintsOffGuide
+	}
 	if g := nvdaSettingsDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -174,6 +177,11 @@ VoiceOver is off, and its keys do nothing, while NVDA's mode isn't "Focus".`
 const nvdaProgressGuide = `When a progress bar's value changes, NVDA beeps, its pitch rising with the
 percentage: shown as "(sound: progress beep 40%)", one for each percent it
 moved.`
+
+// voiceOverHintsOffGuide tells an agent whose preset turns VoiceOver's hints
+// off that it won't hear them.
+const voiceOverHintsOffGuide = `VoiceOver's hints are off here: it speaks no instructions or help tag after a
+pause on an item. VO+Shift+N and VO+Shift+H still read them.`
 
 // nvdaSettingsKeysGuide explains the keys that toggle NVDA's settings, for a
 // preset that allows pressing keys.

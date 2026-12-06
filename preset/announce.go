@@ -299,7 +299,9 @@ func spokenValue(value, valueText *string, aria map[string]string) string {
 // announceElement is e announced in full: name, value, states, role, a
 // table's size, a table cell's headers and coordinates (after before, the
 // cell spoken before it, nil for none: see cellSpeechVoiceOver), position,
-// description. An ignored element says nothing.
+// description. A description VoiceOver gets as the help tag (helpTagOf)
+// isn't spoken here but as the hint (VoiceOverHint). An ignored element says
+// nothing.
 func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if e.ignored {
 		return nil
@@ -313,6 +315,9 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	out = append(out, cellSpeechVoiceOver(e, before)...)
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
+	}
+	if helpTagOf(e) != "" {
+		return out
 	}
 	return appendNonEmpty(out, e.description)
 }
