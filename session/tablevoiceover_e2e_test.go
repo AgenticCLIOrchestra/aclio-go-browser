@@ -93,6 +93,32 @@ const voTablePage = `<!doctype html><title>Scores</title>
 <tr><td>1</td><td></td><td>3</td></tr>
 </table>`
 
+// The VoiceOver cursor moving focus onto a grid cell it is already
+// interacting with (nothing focused before): focus speech enters neither the
+// grid nor says the column header the cursor was just on, only the cell and
+// its coordinates.
+func TestE2EVoiceOverCursorFocusableGrid(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Grid</title>
+<div role="grid" aria-label="G">
+<div role="row"><div role="columnheader">A</div><div role="columnheader">B</div></div>
+<div role="row"><div role="gridcell" tabindex="-1">a1</div><div role="gridcell" tabindex="-1">b1</div></div>
+</div>`), "/")
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"G", "table", "2 rows, 2 columns"}},
+		{"VO+Shift+ArrowDown", []string{"A", "column header"}},
+		{"VO+ArrowDown", []string{"a1", "row 2 of 2, column 1 of 2"}}, // focus moves to a1
+		{"VO+ArrowRight", []string{"b1", "B", "row 2 of 2, column 2 of 2"}},
+	} {
+		if _, vo, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.want)
+		}
+	}
+}
+
 // The VoiceOver cursor in a data table: interacting lands on its first
 // cell; VO-Right / VO-Left move along the row (passing a blank column),
 // VO-Down / VO-Up up and down the column, each cell said as focus says it

@@ -52,6 +52,10 @@ type announcer struct {
 	// as that left it, and voLast stands in for a.last for VoiceOver as long
 	// as a.last is still voFor.
 	voLast, voFor *preset.FocusedElement
+	// voCellPrev, while set, stands in for VoiceOver's previous element at
+	// the next focus change: the cell the VoiceOver cursor spoke last, as the
+	// cursor moves focus onto a table cell (voCellBeforeFocus).
+	voCellPrev *preset.FocusedElement
 	// A batch of actions running (Perform): what NVDA said in it from
 	// a.said[batchFrom] on may be cut off, and focusSpans are the parts focus
 	// moving spoke (interrupt.go).

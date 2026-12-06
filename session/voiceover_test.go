@@ -162,6 +162,30 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	}
 }
 
+// The cell the VoiceOver cursor spoke last stands in for VoiceOver's
+// previous element inside the new cell's containers down to their shared
+// table, so focus speech enters none of them again; in another table, or for
+// a focused element that isn't a cell, it is left as it is.
+func TestVoCellContext(t *testing.T) {
+	ctx := []preset.ContextItem{{Role: "main"}, {Role: "grid", Name: "G"}, {Role: "row"}}
+	prev := &preset.FocusedElement{Context: []preset.ContextItem{{Role: "navigation"}}, TableCell: &preset.BrowseTableCell{Table: 7, Column: 1}}
+	got := voCellContext(prev, &preset.FocusedElement{Context: ctx, TableCell: &preset.BrowseTableCell{Table: 7, Row: 2, Column: 1}})
+	if want := ctx[:2]; !reflect.DeepEqual(got.Context, want) || got.TableCell != prev.TableCell {
+		t.Errorf("same table: context %v, cell %v; want %v, %v", got.Context, got.TableCell, want, prev.TableCell)
+	}
+	if prev.Context[0].Role != "navigation" {
+		t.Errorf("prev changed: %v", prev.Context)
+	}
+	for _, fe := range []*preset.FocusedElement{
+		{Context: ctx, TableCell: &preset.BrowseTableCell{Table: 8, Row: 2, Column: 1}},
+		{Context: ctx},
+	} {
+		if got := voCellContext(prev, fe); got != prev {
+			t.Errorf("%+v: got %+v, want prev", fe.TableCell, got)
+		}
+	}
+}
+
 // The VoiceOver cursor's moves in a table's grid: along the row, passing a
 // blank column, and up and down the column, past empty slots and spanning
 // cells; the first and last cells; the rest of a row or column.

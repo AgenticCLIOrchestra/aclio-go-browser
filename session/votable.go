@@ -210,26 +210,48 @@ func voCellPlace(a *announcer, t *voTree, n int) *preset.BrowseTableCell {
 	return &p
 }
 
-// voCellBeforeFocus has focus speech go on from before, the cell
-// VoiceOver's cursor spoke last, when the cursor moving onto cell item n
-// (at place) is about to move focus there: VoiceOver says the header that
-// changed since the cell it spoke, whether focus or its cursor reached that
-// one. It gives back what undoes it, for when focus didn't move. NVDA's
-// previous element is untouched.
+// voCellBeforeFocus has focus speech go on from before, the cell (or
+// header) VoiceOver's cursor spoke last, when the cursor moving onto cell
+// item n (at place) is about to move focus there: VoiceOver says the header
+// that changed since the cell it spoke, whether focus or its cursor reached
+// that one, and nothing of the containers its cursor is already in
+// (voCellContext), whether anything was focused before or not. It gives
+// back what undoes it, for when focus didn't move. NVDA's previous element
+// is untouched.
 func voCellBeforeFocus(a *announcer, t *voTree, n int, before, place *preset.BrowseTableCell) func() {
 	node := t.nodes[n]
-	if before == nil || place == nil || a.last == nil || !node.focusable || node.backend == 0 || a.last.NodeID == node.backend {
+	if before == nil || place == nil || !node.focusable || node.backend == 0 || a.last != nil && a.last.NodeID == node.backend {
 		return func() {}
 	}
-	prev := a.last
-	if a.voFor != nil && a.voFor == a.last && a.voLast != nil {
-		prev = a.voLast
+	var cp preset.FocusedElement
+	if prev := a.last; prev != nil {
+		if a.voFor != nil && a.voFor == a.last && a.voLast != nil {
+			prev = a.voLast
+		}
+		cp = *prev
 	}
-	cp := *prev
 	cp.ActiveDescendant, cp.TableCell = nil, before
-	savedLast, savedFor := a.voLast, a.voFor
-	a.voLast, a.voFor = &cp, a.last
-	return func() { a.voLast, a.voFor = savedLast, savedFor }
+	a.voCellPrev = &cp
+	return func() { a.voCellPrev = nil }
+}
+
+// voCellContext is prev, voCellBeforeFocus's stand-in for the cell the
+// VoiceOver cursor spoke last, as VoiceOver's previous element for fe, the
+// cell the cursor moved focus onto: in the same table, it is inside fe's
+// containers down to that table, as the cursor was, so focus speech enters
+// none of them again.
+func voCellContext(prev, fe *preset.FocusedElement) *preset.FocusedElement {
+	if fe == nil || fe.TableCell == nil || prev.TableCell == nil || fe.TableCell.Table == 0 || prev.TableCell.Table != fe.TableCell.Table {
+		return prev
+	}
+	for i := len(fe.Context) - 1; i >= 0; i-- {
+		if slices.Contains(tableRoles, fe.Context[i].Role) {
+			cp := *prev
+			cp.Context = fe.Context[:i+1]
+			return &cp
+		}
+	}
+	return prev
 }
 
 // voTableKey handles VO key k when it is one of VoiceOver's table commands
