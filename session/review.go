@@ -209,7 +209,9 @@ func reviewCommandOf(k key) reviewCommand {
 // reviewKey performs review command cmd and returns the result to report.
 // repeats counts the presses of the same key just before (NVDA+F10's second
 // press copies; the current line, word and character are spelled on the
-// second and third).
+// second and third; NVDA+Numpad5 spells the navigator object on the second
+// and copies it on the third; NVDA+Shift+NumpadMinus moves the caret to the
+// review cursor from the second, see navrepeat.go).
 func reviewKey(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (string, error) {
 	var result string
 	var err error
@@ -239,10 +241,19 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 	switch cmd {
 	case reviewModeNext, reviewModePrevious:
 		return switchReviewMode(a, st, full, cmd == reviewModeNext), nil
-	case navCurrent, navParent, navFirstChild, navPrevious, navNext, navNextInFlow, navPreviousInFlow, navToFocus:
+	case navCurrent:
+		if repeats > 0 { // spelled on the second press, copied on the third
+			return navCurrentRepeat(a, st, full, repeats)
+		}
+		navigate(a, st, full, cmd)
+		return navMoved, nil
+	case navParent, navFirstChild, navPrevious, navNext, navNextInFlow, navPreviousInFlow, navToFocus:
 		navigate(a, st, full, cmd)
 		return navMoved, nil
 	case navMoveFocus:
+		if repeats > 0 { // the caret to the review cursor
+			return caretToReview(a, st, full)
+		}
 		return moveFocusToNavigator(a, st, full)
 	case reviewActivate:
 		return activateReview(a, st, full)

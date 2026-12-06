@@ -488,7 +488,10 @@ the review cursor and, pressed again right after, copies it; NVDA+Shift+F
 reports the formatting at the review cursor; NVDA+Alt+Home / NVDA+Alt+End
 move it to the first / last character of the selection. Pressed again right away,
 Numpad8 and Numpad5 spell the line or word (a third time with character
-descriptions), and Numpad2 gives the character's description, then its value.`
+descriptions), and Numpad2 gives the character's description, then its value;
+NVDA+Numpad5 spells the navigator object's text, then copies it to the
+clipboard; NVDA+Shift+NumpadSubtract moves the browse mode cursor (or the
+focused field's caret) to the review cursor and reads that line.`
 
 // nvdaLaptopGuide tells an agent whose preset uses NVDA's laptop keyboard
 // layout where the keys above are.

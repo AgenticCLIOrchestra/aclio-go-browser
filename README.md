@@ -446,9 +446,13 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
     At the end NVDA says "No containing object", "No objects inside", "No previous" or "No next". The document is the
     top: Chrome's window objects above it aren't simulated.
   - NVDA+Numpad3 / NVDA+Numpad9 move to the next / previous object in a flattened view.
-  - NVDA+Numpad5 says the current object, its role always.
+  - NVDA+Numpad5 says the current object, its role always. Pressed twice, it spells the object's text (its name, then
+    its selection or the line at its caret, joined by a space; nothing when that's blank); three times, it copies that
+    text ("Copied to clipboard: …", the clipboard NVDA+C reads).
   - NVDA+NumpadSubtract moves back to focus ("Move to focus").
-  - NVDA+Shift+NumpadSubtract moves focus to it ("Move focus").
+  - NVDA+Shift+NumpadSubtract moves focus to it ("Move focus"). Pressed twice, it moves the caret to the review cursor
+    and reads that line: the browse mode cursor in the document (the review cursor following it), or the caret of the
+    focused field the review cursor reviews; "No caret" when there is no text there.
   - NVDA+NumpadEnter activates what is at the review cursor ("Activate").
   - Each object is spoken as NVDA speaks an object (name, role, value, states, …), and the review cursor moves to it.
 - **Copying:**
