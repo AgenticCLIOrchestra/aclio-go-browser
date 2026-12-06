@@ -163,12 +163,12 @@ VO+Space performs the item's default action (clicks it). VO+A reads from the
 VoiceOver cursor to the end. VO+L / VO+P / VO+S / VO+W / VO+C read the line,
 paragraph, sentence, word and character there; VO+W again spells the word,
 VO+C again says the character phonetically ("alpha"). The VoiceOver cursor
-is VoiceOver's own, apart from NVDA's: landing on a focusable item focuses it,
-and moving focus (Tab) brings the cursor there; the rotor (below) moves the
-same cursor. A VO+ key goes to VoiceOver
-alone: it never reaches the page, NVDA ignores it, and what it says is in
-VoiceOver's feed only. VoiceOver is off, and its keys do nothing, while NVDA's
-mode isn't "Focus".`
+is VoiceOver's own, apart from NVDA's: landing on a focusable item focuses it
+(that focus change is announced by both readers, as any is), and moving focus
+(Tab) brings the cursor there; the rotor (below) moves the same cursor. A VO+
+key goes to VoiceOver alone: it never reaches the page, NVDA ignores it, and
+what it says is in VoiceOver's feed only, but for a focus change it makes.
+VoiceOver is off, and its keys do nothing, while NVDA's mode isn't "Focus".`
 
 // nvdaProgressGuide explains NVDA's progress bar updates.
 const nvdaProgressGuide = `When a progress bar's value changes, NVDA beeps, its pitch rising with the

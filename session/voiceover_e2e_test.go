@@ -300,12 +300,14 @@ type voKeyStep struct {
 	want []string // what VoiceOver says
 }
 
-// voSteps presses each key and checks what VoiceOver alone said.
+// voSteps presses each key and checks what VoiceOver said. NVDA hears none
+// of VoiceOver's keys, only a focus change one makes (focus following the
+// VoiceOver cursor), which both readers announce alike.
 func voSteps(t *testing.T, b *Browser, steps []voKeyStep) {
 	t.Helper()
 	for _, c := range steps {
 		nvda, vo, results := browseStep(t, b, press(c.key))
-		if !(reflect.DeepEqual(vo, c.want) || len(vo) == 0 && len(c.want) == 0) || len(nvda) != 0 {
+		if !(reflect.DeepEqual(vo, c.want) || len(vo) == 0 && len(c.want) == 0) || len(nvda) != 0 && !reflect.DeepEqual(nvda, vo) {
 			t.Errorf("%s: VoiceOver %q, NVDA %q (%q), want VoiceOver %q", c.key, vo, nvda, results, c.want)
 		}
 	}
@@ -534,12 +536,12 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 			t.Errorf("%s: result %q", c.key, results)
 		}
 	}
-	// Keyboard focus follows the VoiceOver cursor: the link is focused, its
-	// focus not said again.
+	// Keyboard focus follows the VoiceOver cursor: the link is focused, and
+	// the focus change is announced by both readers, as the rotor's are.
 	browseStep(t, b, press("VO+ArrowRight"))
 	nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight"))
-	if len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Top", "link"}) {
-		t.Errorf("onto the link: NVDA %q, VoiceOver %q", nvda, vo)
+	if !reflect.DeepEqual(nvda, []string{"Top", "link"}) || !reflect.DeepEqual(vo, []string{"Top", "link"}) {
+		t.Errorf("onto the link: NVDA %q, VoiceOver %q, want both \"Top\", \"link\"", nvda, vo)
 	}
 	if got := activeText(t, b); got != "Top" {
 		t.Errorf("focus on %q, want the link", got)
@@ -553,8 +555,8 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	if title, _ := b.active.Title(); title != "Clicked" {
 		t.Errorf("VO+Space: title %q, want the button clicked", title)
 	}
-	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Top", "link"}) {
-		t.Errorf("VO+ArrowLeft from the button: NVDA %q, VoiceOver %q", nvda, vo)
+	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); !reflect.DeepEqual(nvda, []string{"Top", "link"}) || !reflect.DeepEqual(vo, []string{"Top", "link"}) {
+		t.Errorf("VO+ArrowLeft from the button: NVDA %q, VoiceOver %q, want both \"Top\", \"link\"", nvda, vo)
 	}
 }
 
@@ -563,8 +565,8 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 func TestE2EVoiceOverActivate(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, voServer(t), "/")
-	if nvda, vo, _ := browseStep(t, b, press("VO+End")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Go", "button"}) {
-		t.Errorf("VO+End: NVDA %q, VoiceOver %q", nvda, vo)
+	if nvda, vo, _ := browseStep(t, b, press("VO+End")); !reflect.DeepEqual(nvda, []string{"Go", "button"}) || !reflect.DeepEqual(vo, []string{"Go", "button"}) {
+		t.Errorf("VO+End: NVDA %q, VoiceOver %q, want both \"Go\", \"button\" (focus moved)", nvda, vo)
 	}
 	if nvda, vo, _ := browseStep(t, b, press("VO+Space")); len(nvda) != 0 || len(vo) != 0 {
 		t.Errorf("VO+Space: NVDA %q, VoiceOver %q", nvda, vo)

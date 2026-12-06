@@ -68,8 +68,8 @@ import (
 // VoiceOver's defaults "keyboard focus follows VoiceOver cursor" and
 // "VoiceOver cursor follows keyboard focus" (VoiceOver Utility ›
 // Navigation) are on: the cursor landing on a focusable item focuses it
-// (what that focus change would say is not said again: VoiceOver has spoken
-// the item), and focus moving (Tab, a click, the page's script) brings the
+// (the focus change is announced as any is, by both readers, saying the
+// item), and focus moving (Tab, a click, the page's script) brings the
 // cursor to the focused element. Only a new document starts a tab's cursor
 // over (attachAnnouncer): a same-page link moves it to the element the
 // fragment names (fragmentMove), a pushState route keeps it.
@@ -1204,17 +1204,20 @@ func voJumpWith(a *announcer, buf *vbuf, cur int, forward bool, match func(int) 
 }
 
 // voMoveTo puts the VoiceOver cursor on n, focusing it when it is focusable
-// (keyboard focus follows the VoiceOver cursor; what the focus change would
-// say isn't said), and says it, as VoiceOver words an item
+// (keyboard focus follows the VoiceOver cursor, the focus change saying it
+// for both readers), else saying it as VoiceOver words an item
 // (preset.Announce).
 func voMoveTo(a *announcer, buf *vbuf, n int) {
 	id := buf.nodes[n].ax.BackendNodeID
+	moved := false
 	if id != 0 && isFocusable(buf, n) {
-		_ = voFocusBackend(a, id) // best effort: the cursor moves either way
+		moved, _ = voFocusBackend(a, id) // best effort: the cursor moves either way
 	}
-	if buf.nodes[n].internal == "StaticText" {
+	switch {
+	case moved:
+	case buf.nodes[n].internal == "StaticText":
 		sayVO(a, voNodeText(buf, n))
-	} else {
+	default:
 		sayVO(a, preset.Announce(objectElement(buf, n), nil, a.lang)...)
 	}
 	if id != 0 {
@@ -1763,14 +1766,17 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	level := t.items(container)
 	pos := slices.Index(level, item)
 
-	// moveTo puts the cursor on item n, focusing it when it is focusable,
-	// and says it.
-	moveTo := func(n int, before ...string) error {
+	// moveTo puts the cursor on item n, focusing it when it is focusable
+	// (the focus change then says it, for both readers), else saying it.
+	moveTo := func(n int) error {
 		voSetItem(cur, t, n)
-		if err := voFocus(a, t, n); err != nil {
+		moved, err := voFocus(a, t, n)
+		if err != nil {
 			return err
 		}
-		sayVO(a, append(before, voSpeak(a, t, n)...)...)
+		if !moved {
+			sayVO(a, voSpeak(a, t, n)...)
+		}
 		return nil
 	}
 	plainMods := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
@@ -1821,7 +1827,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		g := stack[len(stack)-1]
 		voSetItem(cur, t, g)
-		if err := voFocus(a, t, g); err != nil {
+		if _, err := voFocus(a, t, g); err != nil {
 			return nil, err
 		}
 		if w := voRoleWords(a, t, g); w != "" {
@@ -1874,52 +1880,45 @@ func voGestureID(k key) string {
 }
 
 // voFocus focuses item n when it is focusable and isn't focused: keyboard
-// focus follows the VoiceOver cursor (voFocusBackend).
-func voFocus(a *announcer, t *voTree, n int) error {
+// focus follows the VoiceOver cursor (voFocusBackend). It reports whether
+// focus moved, its announcement then saying the item.
+func voFocus(a *announcer, t *voTree, n int) (bool, error) {
 	node := t.nodes[n]
 	if !node.focusable || node.backend == 0 {
-		return nil
+		return false, nil
 	}
-	if err := voFocusBackend(a, node.backend); err != nil {
-		return err
+	moved, err := voFocusBackend(a, node.backend)
+	if err != nil {
+		return false, err
 	}
 	voCursorOf(a).focus = 0 // the cursor is there already
-	return nil
+	return moved, nil
 }
 
 // voFocusBackend focuses the element with backendDOMNodeId id unless it is
-// focused. What the focus change would say isn't said (VoiceOver has said
-// the item), and NVDA's speech so far stays as it was: the key was
-// VoiceOver's.
-func voFocusBackend(a *announcer, id int) error {
+// focused, and reports whether it did. The focus change is announced as any
+// is, by both readers (as the rotor's jumps are), along with anything else
+// it sets off (a live region a focus handler updates): VoiceOver's own
+// words for the item would only repeat it.
+func voFocusBackend(a *announcer, id int) (bool, error) {
 	if a.last != nil && a.last.NodeID == id {
-		return nil
+		return false, nil
 	}
 	obj, err := resolveBackend(a.cdp, id, voGroupName)
 	if err != nil || obj == "" {
-		return err
+		return false, err
 	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
-	said := slices.Clone(a.said)
-	spans := slices.Clone(a.focusSpans)
-	var lastSpeech []string
-	if a.nvda != nil {
-		lastSpeech = a.nvda.lastSpeech
-	}
 	var out map[string]any
 	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
 		"objectId":            obj,
 		"functionDeclaration": focusJS,
 		"returnByValue":       true,
 	}, &out); err != nil {
-		return err
+		return false, err
 	}
-	processLocked(a)
-	a.said, a.focusSpans = said, spans
-	if a.nvda != nil {
-		a.nvda.lastSpeech = lastSpeech
-	}
-	return nil
+	processLocked(a) // its focus event speaks it
+	return a.last != nil && a.last.NodeID == id, nil
 }
 
 // voGroupName is the CDP object group of the VoiceOver cursor's element

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - The VoiceOver cursor (`session/voiceover.go`), one per tab, separate from focus and NVDA's browse cursor: VO-Right / VO-Left, VO-Home / VO-End, VO-Shift-Down / VO-Shift-Up (interact with a group / stop), VO-Space, VO-A (read to the end), VO-L / P / S / W / C (line, paragraph, sentence, word, character; VO-W and VO-C again spell and give phonetics)
-- Focus and the VoiceOver cursor follow each other, as VoiceOver's defaults have it: landing on a focusable item focuses it, and focus moving (Tab, a click, the page's script) brings the cursor there
+- Focus and the VoiceOver cursor follow each other, as VoiceOver's defaults have it: landing on a focusable item focuses it, the focus change announced by both readers as the rotor's are, and focus moving (Tab, a click, the page's script) brings the cursor there
 - A VO-keys section in the agent prompt, a note in `agent/SCREEN_READER.md` and a README section
 - `TestE2EVoiceOverCursor`, `TestE2EVoiceOverActivate`, `TestE2EVoiceOverTextCommands`, `TestE2EVoiceOverOffInBrowseMode`, and unit tests for the `VO+` modifier, the cursor's items and the word / spelling / phonetic helpers
 

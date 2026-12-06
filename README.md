@@ -252,8 +252,9 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
 - **Focus and the VoiceOver cursor:** VoiceOver's defaults "keyboard focus follows VoiceOver cursor" and "VoiceOver
   cursor follows keyboard focus" are on
   ([VoiceOver Utility › Navigation](https://support.apple.com/guide/voiceover/navigation-category-cpvounavigation/mac)).
-  The cursor landing on a focusable item focuses it; that focus change says nothing more (VoiceOver has said the item,
-  and the key was VoiceOver's), though NVDA's state follows focus as it would. Focus moving any other way (Tab, a
+  The cursor landing on a focusable item focuses it, and that focus change is announced as any is, by both readers
+  (as the rotor's jumps are), saying the item, with anything else it sets off (a live region a focus handler updates);
+  VoiceOver doesn't say the item again. Focus moving any other way (Tab, a
   click, the page's script) brings the cursor to the focused element at the next `VO+` key, inside the groups around
   it.
 - Any other `VO+` key does nothing (its result lists the keys).
