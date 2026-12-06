@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
@@ -646,5 +647,124 @@ func TestE2EVoiceOverOffInBrowseMode(t *testing.T) {
 	browseStep(t, b, press("VO+ArrowRight"))
 	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"Fresh fruit daily. Order today."}) {
 		t.Errorf("ArrowDown after VO keys: NVDA %q", nvda)
+	}
+}
+
+const voKeysPage = `<!doctype html><title>VO Keys</title>
+<main><h1>Settings</h1>
+<p><input type="checkbox" id="c"> <label for="c">Agree</label></p>
+<p><label for="t">Notes</label> <textarea id="t"></textarea></p>
+</main>
+<script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push((e.ctrlKey ? 'Control+' : '') + (e.altKey ? 'Alt+' : '') + e.key), true);</script>`
+
+// VoiceOver's report commands: VO-Z repeats its last phrase, VO-Shift-C
+// copies it (NVDA+C reads it), VO-Fn-F3 / F4 describe the focused item in
+// full, VO-Fn-F4-F4 the insertion point, VO-Fn-F2 the window's title (no
+// " - Google Chrome" on a Mac), VO-Fn-F7 the date and time, and VO-Tab lets
+// the next key through. Their speech is VoiceOver's alone, and no VO key
+// reaches the page or NVDA.
+func TestE2EVoiceOverReportCommands(t *testing.T) {
+	e2e(t)
+	saved := clock
+	clock = func() time.Time { return time.Date(2026, 12, 6, 15, 45, 30, 0, time.Local) }
+	t.Cleanup(func() { clock = saved })
+	b := openAnnouncing(t, pageServer(t, voKeysPage), "/")
+	step := func(key string) (nvda, vo, results []string) {
+		t.Helper()
+		return browseStep(t, b, press(key))
+	}
+	voOnly := func(key string, want []string) {
+		t.Helper()
+		if nvda, vo, _ := step(key); len(nvda) != 0 || (len(vo) != 0 || len(want) != 0) && !reflect.DeepEqual(vo, want) {
+			t.Errorf("%s: VoiceOver %q, NVDA %q; want VoiceOver %q, NVDA nothing", key, vo, nvda, want)
+		}
+	}
+
+	if _, _, res := step("VO+z"); len(res) != 1 || !strings.Contains(res[0], "nothing to repeat") {
+		t.Errorf("VO+Z with nothing said: results %q", res)
+	}
+	_, focusVO, _ := step("Tab")
+	if len(focusVO) < 3 || !reflect.DeepEqual(focusVO[len(focusVO)-3:], []string{"Agree", "unchecked", "checkbox"}) {
+		t.Fatalf("Tab: VoiceOver %q", focusVO)
+	}
+	nvdaLast, _, _ := step("NVDA+x")
+	do(t, b, js(`1`)) // so the next NVDA+X is no repeated press
+
+	// VO+Z repeats VoiceOver's last utterance, the focus announcement, and
+	// NVDA's last speech stays NVDA's.
+	voOnly("VO+z", focusVO)
+	voOnly("VO+Z", focusVO)
+	if nvda, vo, _ := step("NVDA+x"); !reflect.DeepEqual(nvda, nvdaLast) || len(vo) != 0 {
+		t.Errorf("NVDA+X after VO+Z: NVDA %q, VoiceOver %q; want NVDA %q", nvda, vo, nvdaLast)
+	}
+
+	// VO+Fn+F4 (and F3, the VoiceOver cursor following focus) reads the
+	// focused checkbox in full, as it is now.
+	voOnly("VO+Fn+F4", []string{"Agree", "unchecked", "checkbox"})
+	if _, vo, _ := step("Space"); !reflect.DeepEqual(vo, []string{"checked"}) {
+		t.Errorf("Space: VoiceOver %q", vo)
+	}
+	voOnly("VO+Fn+F3", []string{"Agree", "checked", "checkbox"})
+	voOnly("VO+Fn+3", []string{"Agree", "checked", "checkbox"})
+	voOnly("VO+z", []string{"Agree", "checked", "checkbox"})
+
+	// VO+Shift+C copies it silently, and NVDA+C reads it.
+	if nvda, vo, res := step("VO+Shift+c"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "copied") {
+		t.Errorf("VO+Shift+C: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	if nvda, _, _ := step("NVDA+c"); !reflect.DeepEqual(nvda, []string{"Agree, checked, checkbox"}) {
+		t.Errorf("NVDA+C after VO+Shift+C: NVDA %q", nvda)
+	}
+
+	voOnly("VO+Fn+F2", []string{"VO Keys"})
+	voOnly("VO+Fn+F7", []string{"Sunday, December 6, 2026 at 3:45 PM"})
+	if nvda, vo, res := step("VO+F4"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "not simulated") {
+		t.Errorf("VO+F4 without Fn: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+
+	// VO+Fn+F4 twice in a text item: the insertion point; anything between
+	// starts over.
+	do(t, b, typeText("#t", "ab\ncd"), press("ArrowLeft"))
+	browseStep(t, b)
+	voOnly("VO+Fn+F4", []string{"Notes", "ab\ncd", "edit text"})
+	voOnly("VO+Fn+F4", []string{"line 2, column 2"})
+	voOnly("VO+Fn+4", []string{"line 2, column 2"})
+	step("ArrowLeft")
+	if _, vo, _ := step("VO+Fn+F4"); len(vo) == 0 || vo[0] != "Notes" {
+		t.Errorf("VO+Fn+F4 after another key: VoiceOver %q, want the item again", vo)
+	}
+
+	// No VO key reached the page; VO+Tab lets the next one through, as the
+	// keys VO+ stands for.
+	keys := func() string {
+		t.Helper()
+		_, _, res := browseStep(t, b, js(`window.keys.join(' ')`))
+		return res[0]
+	}
+	if k := keys(); strings.Contains(k, "Control") || strings.Contains(k, "F4") || strings.Contains(k, "z") {
+		t.Errorf("page keys %s: a VO key reached the page", k)
+	}
+	voOnly("VO+Tab", nil)
+	if nvda, vo, res := step("VO+z"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "Control+Alt+z") {
+		t.Errorf("VO+Z after VO+Tab: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	if k := strings.Trim(keys(), `"`); !strings.HasSuffix(k, "Control+Alt+z") {
+		t.Errorf("page keys %s, want the passed Control+Alt+z last", k)
+	}
+
+	// NVDA's repeat count goes on across VO keys: NVDA+T, VO+Fn+F2, NVDA+T
+	// spells the title.
+	if nvda, _, _ := step("NVDA+t"); !reflect.DeepEqual(nvda, []string{"VO Keys - Google Chrome"}) {
+		t.Errorf("NVDA+T: NVDA %q", nvda)
+	}
+	step("VO+Fn+F2")
+	if nvda, _, _ := step("NVDA+t"); len(nvda) < 2 || nvda[0] != "V" {
+		t.Errorf("NVDA+T again after a VO key: NVDA %q, want it spelled", nvda)
+	}
+
+	// VoiceOver is off outside focus mode: a VO key does nothing.
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if nvda, vo, res := step("VO+z"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "VoiceOver is off") {
+		t.Errorf("VO+Z in browse mode: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
 	}
 }

@@ -595,6 +595,33 @@ silently, as its speech isn't a command's report, while its reports speak.
 
 In beeps speech mode a report beeps once, a spelling too; in on-demand mode it speaks.
 
+**VoiceOver's report commands.** VoiceOver's keys are written with its own modifier, `VO+` (Control+Option on a Mac),
+parsed apart from NVDA's `NVDA+` / `Insert+`. A VO key is VoiceOver's alone: it reaches neither the page nor NVDA
+(it doesn't cut NVDA's speech off, and NVDA's last speech, clipboard reports and repeat counts are as they were), and
+what VoiceOver says goes in its feed only. VoiceOver is off whenever NVDA's mode isn't `Focus` (see NVDA's mode): a VO
+key then does nothing. Fn plus a number key stands in for the function key (`VO+Fn+3` for `VO+Fn+F3`); without Fn, F2 …
+F7 are the Mac's media keys and no VoiceOver command. From Apple's VoiceOver guide (navigation and general commands):
+- **VO+Z** repeats VoiceOver's last spoken phrase: its last utterance (a focus change's whole announcement, a live
+  region's text), not NVDA's.
+- **VO+Shift+C** copies the last spoken phrase to the clipboard, its parts joined by ", " ("Agree, checked,
+  checkbox"), the clipboard NVDA+C reads. Apple documents no spoken confirmation, so VoiceOver says nothing.
+- **VO+Fn+F3** (the item in the VoiceOver cursor, see "VoiceOver's keys and the VoiceOver cursor") and **VO+Fn+F4**
+  (the item with keyboard focus) describe that item as it is now, its state included, in full as `preset.Announce`
+  words it from nothing, without the containers it is in ("Agree", "checked", "checkbox"). The VoiceOver cursor
+  follows keyboard focus (its default), so the two are the same until VoiceOver's own keys move it. With nothing
+  there, it is the web area: "<title>", "HTML content".
+- **VO+Fn+F4 twice** (the same key again, with no other action or key between, counted apart from NVDA's repeats): where
+  the insertion point is in the focused text item, from its top left, "line 2, column 2". Apple doesn't document the
+  words, so these are an approximation. In anything else, the item is described again.
+- **VO+Fn+F2** summarises the window: its title, which Chrome on a Mac gives without " - Google Chrome"
+  (`Browser::GetWindowTitleForCurrentTab` adds no application name on Mac), or the page's address when it has no title.
+- **VO+Fn+F7** reads the date and time, in macOS's long format: "Sunday, December 6, 2026 at 3:45 PM".
+- **VO+Tab** makes VoiceOver ignore the next key: a VO key then reaches the page as the keys it is, Control+Alt with
+  it ("Control+Alt+z"); any other key goes on as ever.
+
+Any other VO key isn't simulated: nothing happens, and the result says so. Without the screen readers (not announcing),
+a VO key reaches the page as Control+Alt with it.
+
 **NVDA's speech mode.** How NVDA speaks isn't a mode: it applies in all of them, as NVDA's `speech.SpeechMode` does.
 NVDA+S (a key, with the `press` action) cycles it in NVDA's order, as its `script_speechMode` does: `off`, `beeps`,
 `talk` (the default), `on-demand`, saying "Speech mode on-demand" and so on in talk mode as it switches; browse, focus

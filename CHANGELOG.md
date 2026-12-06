@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.145.0] - 2026-12-06
+
+### Added
+- VoiceOver's report commands, as Apple's VoiceOver guide lists them: VO+Z repeats VoiceOver's last utterance; VO+Shift+C copies it (parts joined by ", ") to the clipboard NVDA+C reads, silently; VO+Fn+F3 describes the item in the VoiceOver cursor and VO+Fn+F4 the focused element, as they are now, in full as `preset.Announce` words them, without their containers ("<title>", "HTML content" with nothing there); VO+Fn+F4 twice says where the insertion point is in a text item ("line 2, column 2", an approximation); VO+Fn+F2 reads Chrome's window title on a Mac, the page's title without " - Google Chrome"; VO+Fn+F7 the date and time ("Sunday, December 6, 2026 at 3:45 PM"); VO+Tab lets the next key through, a VO key reaching the page as Control+Alt with it. Fn plus a number key stands in for the function key. VoiceOver's last speech is its own; with no screen reader listening, a VO key reaches the page as Control+Alt with it
+- The agent's prompt lists VoiceOver's report commands when the preset allows pressing keys
+- `TestE2EVoiceOverReportCommands`, `TestVoiceOverKeys`, `TestRememberVoiceOverSpeech`
+
+### Changed
+- An unknown VO key's result says "VoiceOver command not simulated", and lists the report commands with the others
+
 ## [0.144.0] - 2026-12-05
 
 ### Added
@@ -1591,6 +1601,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.145.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.144.0...v0.145.0
 [0.144.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.143.0...v0.144.0
 [0.143.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.142.0...v0.143.0
 [0.142.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.141.0...v0.142.0
