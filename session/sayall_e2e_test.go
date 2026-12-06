@@ -184,6 +184,12 @@ Three</textarea>`)
 	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowDown"), press("ArrowRight")); last(nvda) != "n" {
 		t.Errorf("cut off: NVDA %q, want the arrow from the start", nvda)
 	}
+	// Control alone cuts it off as well.
+	b.active.Evaluate(`() => document.querySelector('textarea').setSelectionRange(0, 0)`)
+	browseStep(t, b, press("NVDA+ArrowDown"), press("Control"))
+	if nvda, _, _ := browseStep(t, b, press("ArrowRight")); last(nvda) != "n" {
+		t.Errorf("cut off by Control: NVDA %q, want the arrow from the start", nvda)
+	}
 	// Heard: the caret is at "Three", so the arrow says "h".
 	b.active.Evaluate(`() => document.querySelector('textarea').setSelectionRange(0, 0)`)
 	browseStep(t, b, press("NVDA+ArrowDown"))
@@ -218,6 +224,37 @@ func TestE2ESayAllCutOff(t *testing.T) {
 	}
 	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowDown"), press("ArrowDown")); last(nvda) != "Line 3" {
 		t.Errorf("say all cut off by ArrowDown: then %q, want Line 3 (the cursor stayed on Line 2)", last(nvda))
+	}
+	// Control alone stops say all (speech.cancelSpeech), all of it cut off,
+	// the cursor where it started; so does Shift alone (a pause) not
+	// resumed.
+	for _, stop := range []string{"Control", "Shift"} {
+		browseStep(t, b, press("Control+Home"), press("ArrowDown")) // Line 2
+		said := Perform(b, []action.Action{press("NVDA+ArrowDown"), press(stop)})
+		for _, d := range said {
+			if !d.Succeeded {
+				t.Fatalf("%v failed: %s", d.Action.Type, *d.Reason)
+			}
+		}
+		time.Sleep(200 * time.Millisecond)
+		all := TakeAnnouncements(b)
+		heard := 0
+		for _, a := range all {
+			if a.NVDA && !a.NVDACutOff {
+				heard++
+			}
+		}
+		if len(preset.NVDASaid(all)) == 0 || heard != 0 {
+			t.Errorf("say all, then %s: %d of NVDA's %d items not cut off", stop, heard, len(preset.NVDASaid(all)))
+		}
+		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); last(nvda) != "Line 3" {
+			t.Errorf("say all cut off by %s, then ArrowDown: %q, want Line 3 (the cursor stayed on Line 2)", stop, nvda)
+		}
+	}
+	// Shift twice resumes it: heard, the cursor on the last line.
+	browseStep(t, b, press("NVDA+ArrowDown"), press("Shift"), press("Shift"))
+	if nvda, _, _ := browseStep(t, b, press("ArrowUp")); last(nvda) != "Line 9" {
+		t.Errorf("say all paused and resumed, then ArrowUp: %q, want Line 9", last(nvda))
 	}
 	browseStep(t, b, press("NVDA+ArrowDown"))
 	if nvda, _, _ := browseStep(t, b, press("ArrowUp")); last(nvda) != "Line 9" {
