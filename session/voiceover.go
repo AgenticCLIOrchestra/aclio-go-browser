@@ -18,8 +18,11 @@ import (
 
 // VoiceOver's keys, as Apple's VoiceOver guide describes them: its
 // VoiceOver cursor (navigation and general commands: VO-arrows,
-// VO-Shift-Down / Up, VO-Home / End, VO-Space, VO-A, VO-L / P / S / W / C),
-// its interaction commands (cpvokys07: VO-Shift-Space a mouse click,
+// VO-Shift-Down / Up, VO-Home / End, VO-Space, VO-A, VO-L / P / S / W / C;
+// VO-Up / Down by line off a table's cells, VO-J a linked item, VO-Shift-W
+// the visible contents, VO-Shift-Fn-F4 / VO-Fn-Command-F4 between cursor and
+// focus), its interaction commands (cpvokys07: VO-Shift-Space a mouse click,
+// VO-Shift-M a shortcut menu,
 // VO-Return selecting a menu or list item, VO-Backslash a disclosure
 // triangle, VO-Command-Slash more content, VO-Shift-L an image's
 // description, VO-Command-Space the Actions menu, VO-Shift-Escape the top),
@@ -87,7 +90,10 @@ import (
 // Navigation) are on: the cursor landing on a focusable item focuses it
 // (the focus change is announced as any is, by both readers, saying the
 // item), and focus moving (Tab, a click, the page's script) brings the
-// cursor to the focused element. Only a new document starts a tab's cursor
+// cursor to the focused element. VO-Shift-Fn-F3 turns both off for the tab
+// ("Temporarily turn cursor tracking on or off") and on again;
+// VO-Shift-Fn-F4 brings the cursor to focus, VO-Fn-Command-F4 focus to the
+// cursor, either way. Only a new document starts a tab's cursor
 // over: another tab's (attachAnnouncer), or the same tab's loading, which
 // puts it on the web area (voPageLoad, pageload.go). A same-page link moves
 // it to the element the fragment names (fragmentMove), a pushState route
@@ -152,6 +158,10 @@ type voCursor struct {
 	// interacting with (VO-Shift-Down on it), "" when it isn't: only then
 	// do VO-Right / VO-Left keep to a cell's row (votable.go).
 	table string
+	// untracked is set while cursor tracking is off (VO-Shift-Fn-F3): the
+	// cursor doesn't follow keyboard focus, nor focus the cursor. It is the
+	// tab's, and lasts across its page loads until VO-Shift-Fn-F3 again.
+	untracked bool
 }
 
 // voNoMore is what is recorded when VoiceOver finds nothing: it plays a
@@ -978,7 +988,7 @@ func voWebSpotKey(a *announcer, which string) (bool, *string, error) {
 // says its text. The cursor is on the item from the next key.
 func voJump(a *announcer, buf *vbuf, it voItem) error {
 	id := buf.nodes[it.node].ax.BackendNodeID
-	if id != 0 && isFocusable(buf, it.node) && voFocusID(a) != id {
+	if id != 0 && isFocusable(buf, it.node) && voFocusID(a) != id && voTracking(a) {
 		if err := cdpSend(a.cdp, "DOM.focus", map[string]any{"backendNodeId": id}, &struct{}{}); err != nil {
 			return fmt.Errorf("VoiceOver couldn't focus the item: %w", err)
 		}
@@ -1425,7 +1435,7 @@ func voJumpWith(a *announcer, buf *vbuf, cur int, forward bool, match func(int) 
 func voMoveTo(a *announcer, buf *vbuf, n int) {
 	id := buf.nodes[n].ax.BackendNodeID
 	moved := false
-	if id != 0 && isFocusable(buf, n) {
+	if id != 0 && isFocusable(buf, n) && voTracking(a) {
 		moved, _ = voFocusBackend(a, id) // best effort: the cursor moves either way
 	}
 	switch {
@@ -1947,12 +1957,21 @@ func voSetItem(cur *voCursor, t *voTree, n int) {
 }
 
 // voFollowFocus has the VoiceOver cursor of a's tab follow focus, moved to
-// the element with backendDOMNodeId id, at its next key.
+// the element with backendDOMNodeId id, at its next key; not while cursor
+// tracking is off (VO-Shift-Fn-F3).
 func voFollowFocus(a *announcer, id int) {
 	if id == 0 || a.page == nil {
 		return
 	}
-	voCursorOf(a).focus = id
+	if cur := voCursorOf(a); !cur.untracked {
+		cur.focus = id
+	}
+}
+
+// voTracking reports whether keyboard focus follows the VoiceOver cursor in
+// a's tab: cursor tracking isn't off (VO-Shift-Fn-F3).
+func voTracking(a *announcer) bool {
+	return a.page == nil || !voCursorOf(a).untracked
 }
 
 // resetVORepeats forgets the VO key pressed last: another action came.
@@ -1986,7 +2005,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+Command+PageDown / VO+Command+PageUp, in a table's cells VO+ArrowUp / VO+ArrowDown, VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+Command+PageDown / VO+Command+PageUp, VO+ArrowUp / VO+ArrowDown (by line; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -2292,6 +2311,102 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		sayVO(a, voTextCommand(a, t, item, k.base, cur.repeats)...)
 		return msg(voHandled)
+	case plainMods && (k.base == "ArrowUp" || k.base == "ArrowDown"):
+		// "Move the VoiceOver cursor up / down", off a table's cells
+		// (votable.go): the item on the line above or below, by the items'
+		// boxes on the screen.
+		down := k.base == "ArrowDown"
+		next := voLineStep(a, t, all, item, down)
+		if next < 0 {
+			edge := map[bool]string{true: "bottom", false: "top"}[down]
+			return msg(fmt.Sprintf("The VoiceOver cursor is on the %s line of the web page: it didn't move (VoiceOver plays its boundary sound). %s", edge, voHandled))
+		}
+		if err := moveTo(next); err != nil {
+			return nil, err
+		}
+		return msg(onGroup(next) + voHandled)
+	case plainMods && k.base == "j":
+		// "Jump to a linked item": the first of Chromium's
+		// AXLinkedUIElements.
+		if el < 0 {
+			sayVO(a, voNoMore)
+			return msg("The VoiceOver cursor isn't on an item: there is no linked item to jump to (VoiceOver plays a sound and says nothing). " + voHandled)
+		}
+		target, err := voLinkedItem(a, t, el, all)
+		if err != nil {
+			return nil, err
+		}
+		if target < 0 {
+			sayVO(a, voNoMore)
+			return msg("The item under the VoiceOver cursor has no linked item (no aria-controls or aria-flowto target, in-page link target or radio group): VoiceOver plays a sound and says nothing, its cursor stayed. " + voHandled)
+		}
+		if err := moveTo(target); err != nil {
+			return nil, err
+		}
+		return msg("VoiceOver moved its cursor to the linked item. " + onGroup(target) + voHandled)
+	case voGestureID(k) == "vo+fn+shift+f4":
+		// "Move the VoiceOver cursor to the keyboard focus".
+		if a.last == nil || a.last.NodeID == 0 {
+			said, err := voDescribeFocus(a)
+			if err != nil {
+				return nil, err
+			}
+			cur.item, cur.backend, cur.cell = "", 0, nil
+			sayVO(a, said...)
+			return msg("Nothing has keyboard focus: the VoiceOver cursor went to the web area. " + voHandled)
+		}
+		n, ok := t.byBackend[a.last.NodeID]
+		if ok {
+			n, _ = voLocate(t, n)
+		}
+		if !ok || n < 0 {
+			return msg("VoiceOver couldn't find the item with keyboard focus among its items: its cursor stayed, and nothing was said. " + voHandled)
+		}
+		voSetItem(cur, t, n)
+		before, place := cur.cell, voCellPlace(a, t, n)
+		cur.cell = place
+		sayVO(a, voSpeakAfter(a, t, n, before)...)
+		return msg("VoiceOver moved its cursor to the item with keyboard focus. " + voHandled)
+	case voGestureID(k) == "vo+fn+cmd+f4":
+		// "Move the keyboard focus to the VoiceOver cursor", whether cursor
+		// tracking is on or off.
+		n := item
+		if n >= 0 && !t.nodes[n].focusable {
+			n = el
+		}
+		if n < 0 || !t.nodes[n].focusable || t.nodes[n].backend == 0 {
+			return msg("The item under the VoiceOver cursor can't take keyboard focus: focus stayed where it was, and nothing was said. " + voHandled)
+		}
+		if a.last != nil && a.last.NodeID == t.nodes[n].backend {
+			return msg("Keyboard focus is on the item under the VoiceOver cursor already: nothing changed. " + voHandled)
+		}
+		if _, err := voFocusBackend(a, t.nodes[n].backend); err != nil {
+			return nil, err
+		}
+		cur.focus = 0
+		return msg("VoiceOver moved keyboard focus to the item under the VoiceOver cursor (the focus change is heard as any is). " + voHandled)
+	case shiftOnly && k.base == "m":
+		// "Open a shortcut menu": a contextmenu event at the item, as a
+		// right-click gives.
+		if el < 0 || t.nodes[el].backend == 0 {
+			return msg("The VoiceOver cursor isn't on an item: there was no shortcut menu to open. " + voHandled)
+		}
+		if err := voCallBackend(a, t.nodes[el].backend, voContextMenuJS); err != nil {
+			return nil, err
+		}
+		return msg("VoiceOver opened the shortcut menu of the item under the VoiceOver cursor (a contextmenu event at its centre, as a right-click fires; the browser's own menu isn't simulated). It says nothing itself: the page's menu is heard as any change. " + voHandled)
+	case shiftOnly && k.base == "w":
+		// "Read the visible contents of the window": the items with a box
+		// in the viewport, as VO-A reads them; the cursor stays.
+		var visible []int
+		for _, n := range voVisibleItems(a, t, all) {
+			visible = append(visible, n)
+			sayVO(a, voSpeak(a, t, n)...)
+		}
+		if len(visible) == 0 {
+			return msg("Nothing in the web page is in view: VoiceOver read nothing. " + voHandled)
+		}
+		return msg("VoiceOver read the items in view in the window, in reading order; its cursor stayed where it was. " + voHandled)
 	}
 	return msg("VoiceOver command not simulated: VoiceOver has no command for this key here (" + voCommands + "): nothing happened, and it didn't reach the page.")
 }
@@ -2327,10 +2442,11 @@ func voGestureID(k key) string {
 
 // voFocus focuses item n when it is focusable and isn't focused: keyboard
 // focus follows the VoiceOver cursor (voFocusBackend). It reports whether
-// focus moved, its announcement then saying the item.
+// focus moved, its announcement then saying the item. While cursor tracking
+// is off (VO-Shift-Fn-F3) focus stays where it is.
 func voFocus(a *announcer, t *voTree, n int) (bool, error) {
 	node := t.nodes[n]
-	if !node.focusable || node.backend == 0 {
+	if !node.focusable || node.backend == 0 || !voTracking(a) {
 		return false, nil
 	}
 	moved, err := voFocusBackend(a, node.backend)
@@ -2568,6 +2684,270 @@ func voMouseClick(a *announcer, t *voTree, n, count int) (bool, error) {
 	return true, mouse.Up(playwright.MouseUpOptions{ClickCount: playwright.Int(count)})
 }
 
+// voBox is where an item is drawn, in CSS pixels from the top left of the
+// viewport: the box around all of it, and the tops and bottoms of its first
+// and last lines (a text's line boxes, else the box itself).
+type voBox struct {
+	top, bottom, left, right float64
+	firstTop, firstBottom    float64
+	lastTop, lastBottom      float64
+}
+
+// voBoxOf is item n's box on the screen (DOM.getContentQuads, a static text
+// one quad a line); false when it has none (hidden, empty).
+func voBoxOf(a *announcer, t *voTree, n int) (voBox, bool) {
+	for n >= 0 && t.nodes[n].backend == 0 {
+		n = t.nodes[n].parent
+	}
+	if n < 0 {
+		return voBox{}, false
+	}
+	var res struct {
+		Quads [][]float64 `json:"quads"`
+	}
+	if err := cdpSend(a.cdp, "DOM.getContentQuads", map[string]any{"backendNodeId": t.nodes[n].backend}, &res); err != nil {
+		return voBox{}, false
+	}
+	var b voBox
+	found := false
+	for _, q := range res.Quads {
+		if len(q) != 8 {
+			continue
+		}
+		minX, maxX, minY, maxY := q[0], q[0], q[1], q[1]
+		for i := 0; i < 8; i += 2 {
+			minX, maxX = min(minX, q[i]), max(maxX, q[i])
+			minY, maxY = min(minY, q[i+1]), max(maxY, q[i+1])
+		}
+		if maxX <= minX || maxY <= minY {
+			continue
+		}
+		if !found {
+			b = voBox{top: minY, bottom: maxY, left: minX, right: maxX, firstTop: minY, firstBottom: maxY, lastTop: minY, lastBottom: maxY}
+			found = true
+			continue
+		}
+		b.top, b.bottom, b.left, b.right = min(b.top, minY), max(b.bottom, maxY), min(b.left, minX), max(b.right, maxX)
+		if minY >= b.lastTop {
+			b.lastTop, b.lastBottom = minY, maxY
+		}
+		if minY < b.firstTop {
+			b.firstTop, b.firstBottom = minY, maxY
+		}
+	}
+	return b, found
+}
+
+// voLineStep is the item VO-Down (VO-Up) moves to from item (-1 for the
+// top of the web page), off a table's cells: of the items (not groups)
+// drawn wholly below (above) it, those on the nearest line, and of them the
+// one nearest the item's left edge across, the first in reading order on a
+// tie; -1 at the bottom (top). On a group the cursor goes from the group's
+// first item. Apple says only "move up / down": medium confidence.
+func voLineStep(a *announcer, t *voTree, all []int, item int, down bool) int {
+	const slack = 2 // px of overlap between lines allowed
+	from := item
+	if from >= 0 && voTreeKind(t, from) == voGroup {
+		for _, n := range voFlat(t, from, nil) {
+			if voTreeKind(t, n) != voGroup {
+				if _, ok := voBoxOf(a, t, n); ok {
+					from = n
+					break
+				}
+			}
+		}
+	}
+	var cur voBox
+	if from >= 0 {
+		b, ok := voBoxOf(a, t, from)
+		if !ok {
+			return -1 // no place on the screen to go up or down from
+		}
+		cur = b
+	} else if !down {
+		return -1
+	} else {
+		cur = voBox{top: -1e9, bottom: -1e9, left: 0}
+	}
+	type cand struct {
+		n   int
+		box voBox
+	}
+	var line []cand
+	edge := 0.0 // the nearest line's top (down) or bottom (up)
+	for _, n := range all {
+		if n == item || n == from || voTreeKind(t, n) == voGroup {
+			continue
+		}
+		b, ok := voBoxOf(a, t, n)
+		if !ok {
+			continue
+		}
+		var at float64
+		if down {
+			if b.firstTop < cur.bottom-slack {
+				continue
+			}
+			at = b.firstTop
+		} else {
+			if b.lastBottom > cur.top+slack {
+				continue
+			}
+			at = b.lastBottom
+		}
+		switch {
+		case len(line) == 0 || (down && at < edge-slack) || (!down && at > edge+slack):
+			line, edge = []cand{{n, b}}, at
+		case (down && at <= edge+slack) || (!down && at >= edge-slack):
+			line = append(line, cand{n, b})
+		}
+	}
+	if len(line) == 0 {
+		return -1
+	}
+	best, bestD := -1, 0.0
+	for _, c := range line {
+		d := 0.0
+		switch {
+		case cur.left < c.box.left:
+			d = c.box.left - cur.left
+		case cur.left > c.box.right:
+			d = cur.left - c.box.right
+		}
+		if best < 0 || d < bestD {
+			best, bestD = c.n, d
+		}
+	}
+	return best
+}
+
+// voVisibleItems are those of items (in reading order) with a box in the
+// viewport, for VO-Shift-W.
+func voVisibleItems(a *announcer, t *voTree, items []int) []int {
+	var vp struct{ W, H float64 }
+	if err := evalValue(a, `({W: innerWidth, H: innerHeight})`, &vp); err != nil || vp.W <= 0 || vp.H <= 0 {
+		return nil
+	}
+	var out []int
+	for _, n := range items {
+		if b, ok := voBoxOf(a, t, n); ok && b.bottom > 0 && b.top < vp.H && b.right > 0 && b.left < vp.W {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// voLinkedJS is the i-th of Chromium's AXLinkedUIElements of this
+// (accessibilityLinkedUIElements, ax_platform_node_cocoa.mm), null past the
+// last: its aria-controls targets (kControlsIds), its aria-flowto targets
+// (kFlowtoIds), a same-page link's target (kInPageLinkTargetId) and a radio
+// button's group (kRadioGroupIds: a named radio input's, by its form or
+// tree; an ARIA radio's siblings in its radiogroup), in that order.
+const voLinkedJS = `function (i) {
+  const el = this.nodeType === 1 ? this : this.parentElement;
+  if (!el) return null;
+  const root = el.getRootNode();
+  const byId = (id) => (root.getElementById ? root.getElementById(id) : null);
+  const refs = (attr) => (el.getAttribute(attr) || '').split(/\s+/).filter(Boolean).map(byId).filter(Boolean);
+  const out = [...refs('aria-controls'), ...refs('aria-flowto')];
+  if (el.matches('a[href], area[href]')) {
+    try {
+      const u = new URL(el.href), here = new URL(el.ownerDocument.URL);
+      if (u.hash.length > 1 && u.origin + u.pathname + u.search === here.origin + here.pathname + here.search) {
+        const frag = decodeURIComponent(u.hash.slice(1));
+        // Blink's FindAnchor: an id, an anchor's name, "top" the document.
+        const target = byId(frag) || [...root.querySelectorAll('a[name]')].find((x) => x.getAttribute('name') === frag)
+          || (frag.toLowerCase() === 'top' && root === el.ownerDocument ? root : null);
+        if (target) out.push(target);
+      }
+    } catch (e) {}
+  }
+  if (el.matches('input[type=radio]') && el.name) {
+    const scope = el.form ? [...el.form.elements] : [...root.querySelectorAll('input[type=radio]')].filter((x) => !x.form);
+    out.push(...scope.filter((x) => x.type === 'radio' && x.name === el.name));
+  } else if (el.getAttribute('role') === 'radio' && el.parentElement && el.parentElement.getAttribute('role') === 'radiogroup') {
+    out.push(...[...el.parentElement.children].filter((x) => x.getAttribute('role') === 'radio'));
+  }
+  return out[i] || null;
+}`
+
+// voLinkedItem is the VoiceOver cursor item of the first of element n's
+// linked elements (voLinkedJS) that has one, -1 for none: the element's own
+// item, or for a container that isn't one (a panel aria-controls names) its
+// first item, all being the page's items in reading order.
+func voLinkedItem(a *announcer, t *voTree, n int, all []int) (int, error) {
+	id := t.nodes[n].backend
+	if id == 0 {
+		return -1, nil
+	}
+	obj, err := resolveBackend(a.cdp, id, voGroupName)
+	if err != nil || obj == "" {
+		return -1, err
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	for i := 0; i < 1000; i++ {
+		var res struct {
+			Result struct {
+				ObjectID string `json:"objectId"`
+			} `json:"result"`
+		}
+		if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+			"objectId":            obj,
+			"functionDeclaration": voLinkedJS,
+			"arguments":           []map[string]any{{"value": i}},
+			"objectGroup":         voGroupName,
+		}, &res); err != nil {
+			return -1, err
+		}
+		if res.Result.ObjectID == "" {
+			return -1, nil
+		}
+		var desc struct {
+			Node struct {
+				BackendNodeID int `json:"backendNodeId"`
+			} `json:"node"`
+		}
+		if err := cdpSend(a.cdp, "DOM.describeNode", map[string]any{"objectId": res.Result.ObjectID}, &desc); err != nil {
+			continue
+		}
+		node, ok := t.byBackend[desc.Node.BackendNodeID]
+		if !ok {
+			continue
+		}
+		if it, _ := voLocate(t, node); it >= 0 {
+			return it, nil
+		}
+		for _, it := range all {
+			if voUnder(t, it, node) {
+				return it, nil
+			}
+		}
+	}
+	return -1, nil
+}
+
+// voUnder reports whether node n is inside node anc.
+func voUnder(t *voTree, n, anc int) bool {
+	for p := t.nodes[n].parent; p >= 0; p = t.nodes[p].parent {
+		if p == anc {
+			return true
+		}
+	}
+	return false
+}
+
+// voContextMenuJS is a right-click's contextmenu event at the centre of
+// this (a static text's element), for VO-Shift-M ("Open a shortcut menu").
+const voContextMenuJS = `function () {
+  const el = this.nodeType === 1 ? this : this.parentElement;
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const init = { bubbles: true, cancelable: true, composed: true, view: el.ownerDocument.defaultView, button: 2, buttons: 2, clientX: x, clientY: y, screenX: x, screenY: y };
+  const ev = typeof PointerEvent === 'function' ? new PointerEvent('contextmenu', { ...init, pointerType: 'mouse', isPrimary: true }) : new MouseEvent('contextmenu', init);
+  el.dispatchEvent(ev);
+}`
+
 // voAction is an action VoiceOver's Actions menu lists, by Chromium's
 // NSAccessibility action names (ax_platform_node_cocoa.mm).
 type voAction string
@@ -2582,7 +2962,8 @@ const (
 // voWords is what VoiceOver says for its interaction commands where Apple
 // doesn't publish the words, kept here alone so it can be corrected: the
 // Actions menu's name and its actions' names (medium to low confidence),
-// and VO-Shift-L on an image with no name (low confidence).
+// VO-Shift-L on an image with no name, and VO-Shift-Fn-F3's cursor
+// tracking toggle (low confidence).
 var voWords = map[string]string{
 	"actions":                 "Actions",
 	string(voPressAction):     "Press",
@@ -2590,6 +2971,8 @@ var voWords = map[string]string{
 	string(voIncrementAction): "Increment",
 	string(voShowMenuAction):  "Show menu",
 	"noImageDescription":      "No description",
+	"trackingOff":             "Cursor tracking off",
+	"trackingOn":              "Cursor tracking on",
 }
 
 // voClickableRoles are the roles Chromium's ui::IsClickable has (the
@@ -2970,6 +3353,11 @@ func voCharName(r rune, phonetic bool) string {
 //   - VO-Fn-F2 summarises the window: Chrome's window title on a Mac, the
 //     page's title without " - Google Chrome" (Browser::GetWindowTitleForCurrentTab
 //     adds no application name on Mac), or its address when it has none.
+//   - VO-Shift-Fn-F3 turns cursor tracking off for the tab, and on again
+//     (voWords' "Cursor tracking off" / "on", low confidence).
+//   - VO-Fn-F6 reads the selected text: the focused text field's, or the
+//     page's (focusSelectionJS, as NVDA+Shift+Up reads it outside browse
+//     mode); with none, the not-found sound.
 //   - VO-Fn-F7 reads the date and time, in macOS's long format ("Sunday,
 //     December 6, 2026 at 3:45 PM").
 //   - VO-Tab ignores the next key: a VO key then reaches the page as the
@@ -3078,6 +3466,30 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		}
 		sayVO(a, said...)
 		return handled("VoiceOver described the item with keyboard focus, with its state" + unchanged)
+	case "vo+fn+shift+f3":
+		// "Temporarily turn cursor tracking on or off", for this tab.
+		cur := voCursorOf(a)
+		cur.untracked = !cur.untracked
+		if cur.untracked {
+			sayVO(a, voWords["trackingOff"])
+			return handled("VoiceOver turned cursor tracking off: its cursor no longer follows keyboard focus, and focus no longer follows its cursor, until VO+Shift+Fn+F3 again (VO+Shift+Fn+F4 / VO+Fn+Command+F4 still bring one to the other); the key didn't reach the page or NVDA.")
+		}
+		sayVO(a, voWords["trackingOn"])
+		return handled("VoiceOver turned cursor tracking on again: its cursor follows keyboard focus, and focus its cursor; the key didn't reach the page or NVDA.")
+	case "vo+fn+f6":
+		// "Read the selected item": the focused text field's selection, or
+		// the page's (what NVDA+Shift+Up reads outside browse mode).
+		defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+		var s string
+		if err := callOnFocus(a, focusSelectionJS, &s); err != nil {
+			return nil, true, err
+		}
+		if strings.TrimSpace(s) == "" {
+			sayVO(a, voNoMore)
+			return handled("Nothing is selected: VoiceOver plays a sound and says nothing" + unchanged)
+		}
+		sayVO(a, s)
+		return handled("VoiceOver read the selected text" + unchanged)
 	case "vo+fn+f7":
 		sayVO(a, clock().Format("Monday, January 2, 2006 at 3:04 PM"))
 		return handled("VoiceOver read the date and time" + unchanged)

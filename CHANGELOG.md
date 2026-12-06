@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.163.0] - 2026-12-06
+
+### Added
+- VoiceOver's remaining navigation and orientation commands (Apple's VoiceOver commands, `cpvokys03` / `cpvokys04`), VoiceOver's alone like every `VO+` key (they never reach the page or NVDA, whose feed stays empty for them):
+  - VO+ArrowUp / VO+ArrowDown outside a table's cells: the item on the line above / below, by the items' boxes on the screen (medium confidence on the line logic), said as VO+ArrowRight says it, focus following; the boundary sound at the top / bottom line. In a table's cells they still move by column
+  - VO+J, "Jump to a linked item": the first of Chromium's `AXLinkedUIElements` (`aria-controls`, `aria-flowto`, a same-page link's target, a radio button's group), focused when it can take focus, as rotor jumps; with none, the not-found sound (`(no more)`)
+  - VO+Shift+Fn+F4 moves the VoiceOver cursor to the keyboard focus and says it; VO+Fn+Command+F4 moves focus to the cursor's item when it can take focus
+  - VO+Shift+Fn+F3 turns cursor tracking off for the tab, and on again ("Cursor tracking off" / "Cursor tracking on", low confidence, in `voWords`): the cursor doesn't follow focus, nor focus the cursor; it lasts across the tab's page loads
+  - VO+Shift+M, "Open a shortcut menu": a `contextmenu` event at the cursor's item, as a right-click fires; VoiceOver says nothing
+  - VO+Fn+F6, "Read the selected item": the focused field's or the page's selection (the one NVDA+Shift+ArrowUp reads); with none, the not-found sound
+  - VO+Shift+W, "Read the visible contents of the window": the items in view, as VO+A reads them, the cursor staying
+- The keys are in the "VoiceOver command not simulated" list and the README; `TestParseKeyVoiceOver`, `TestVoiceOverKeys`, `TestE2EVoiceOverCursor`, `TestE2EVoiceOverActivate`, `TestE2EVoiceOverReportCommands` and `TestE2EVoiceOverCursorTable` cover them
+
+### Changed
+- VO+ArrowUp / VO+ArrowDown outside a table's cells no longer do nothing (see above)
+
 ## [0.162.0] - 2026-12-06
 
 ### Added
@@ -1807,6 +1823,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.163.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.162.0...v0.163.0
 [0.162.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.161.0...v0.162.0
 [0.161.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.160.0...v0.161.0
 [0.160.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.159.0...v0.160.0

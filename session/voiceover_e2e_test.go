@@ -686,6 +686,39 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"Go", "button", buttonHint}) {
 		t.Errorf("VO+ArrowRight after VO+B: VoiceOver %q, want the button after the link", vo)
 	}
+	// Off a table, VO-Up / VO-Down move to the item on the line above /
+	// below, by the items' boxes, said as VO-Right says it: up from the
+	// button over the list's items to the image, down again; at the top
+	// line VoiceOver plays its boundary sound. NVDA hears none of it.
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+ArrowUp", []string{"Pears", "2 of 2"}, ""},
+		{"VO+ArrowUp", []string{"Apples", "1 of 2"}, ""},
+		{"VO+ArrowUp", []string{"Logo", "image"}, ""},
+		{"VO+ArrowUp", []string{"Fresh fruit daily. Order today."}, ""},
+		{"VO+ArrowDown", []string{"Logo", "image"}, ""},
+		{"VO+ArrowDown", []string{"Apples", "1 of 2"}, ""},
+		{"VO+Shift+Home", []string{"Welcome", "heading level 1"}, ""},
+		{"VO+ArrowUp", nil, "top line"},
+		{"VO+ArrowDown", []string{"Fresh fruit daily. Order today."}, ""},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !sameSpeech(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) || !strings.Contains(results[0], "didn't reach the page") {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
+		}
+	}
+	// Down onto the link and button's line: the link, under the list's
+	// items, focused as VO-Right focuses it; below it the boundary.
+	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight")) // Logo, list, Apples, Pears
+	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowDown")); !reflect.DeepEqual(nvda, []string{"Top", "link"}) || !reflect.DeepEqual(vo, []string{"Top", "link", linkHint}) {
+		t.Errorf("VO+ArrowDown from Pears: NVDA %q, VoiceOver %q, want the link focused", nvda, vo)
+	}
+	if nvda, vo, results := browseStep(t, b, press("VO+ArrowDown")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "bottom line") {
+		t.Errorf("VO+ArrowDown at the bottom: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
 }
 
 // VO+Space on a button the VoiceOver cursor moved to clicks it; VO-Home and
@@ -772,6 +805,76 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 	nvda, vo, results := browseStep(t, b, press("VO+X"))
 	if len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "no command") {
 		t.Errorf("VO+X: NVDA %q, VoiceOver %q, result %q", nvda, vo, results)
+	}
+
+	// VO-J jumps to the first of Chromium's linked elements: an
+	// aria-controls target (into the panel it names), an in-page link's
+	// target, a radio button's group (its first radio, focused); with none,
+	// the not-found sound. VO-Shift-M fires a contextmenu event at the item,
+	// saying nothing; VO-Shift-W reads what is in view, the cursor staying.
+	do(t, b, js(`document.body.innerHTML = '<button aria-controls="panel">Menu</button>'
+		+ '<div id="panel"><p>Panel text</p></div>'
+		+ '<a href="#sec">Skip</a><h2 id="sec">Section</h2>'
+		+ '<input type="radio" name="r" aria-label="Red"><input type="radio" name="r" aria-label="Blue">'
+		+ '<p oncontextmenu="document.title = \'menu \' + event.button; event.preventDefault()">Right-click me</p>'`))
+	TakeAnnouncements(b)
+	first := func(key string) (nvda, vo, results []string) {
+		t.Helper()
+		nvda, vo, results = browseStep(t, b, press(key))
+		if len(results) != 1 || !strings.Contains(results[0], "didn't reach the page") {
+			t.Errorf("%s: results %q", key, results)
+		}
+		return nvda, vo, results
+	}
+	if _, vo, _ := first("VO+Shift+Home"); len(vo) == 0 || vo[0] != "Menu" {
+		t.Errorf("VO+Shift+Home: VoiceOver %q, want the button", vo)
+	}
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+J", []string{"Panel text"}, "linked item"},
+		{"VO+J", []string{voNoMore}, "no linked item"},
+	} {
+		if nvda, vo, results := first(c.key); len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) || !strings.Contains(results[0], c.result) {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
+		}
+	}
+	if _, vo, _ := first("VO+ArrowRight"); len(vo) == 0 || vo[0] != "Skip" {
+		t.Fatalf("VO+ArrowRight: VoiceOver %q, want the link", vo)
+	}
+	if nvda, vo, _ := first("VO+J"); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Section", "heading level 2"}) {
+		t.Errorf("VO+J on the link: NVDA %q, VoiceOver %q, want its target", nvda, vo)
+	}
+	first("VO+ArrowRight") // Red
+	if _, vo, _ := first("VO+ArrowRight"); len(vo) == 0 || vo[0] != "Blue" {
+		t.Fatalf("VO+ArrowRight: VoiceOver %q, want the second radio", vo)
+	}
+	if _, vo, _ := first("VO+J"); len(vo) == 0 || vo[0] != "Red" {
+		t.Errorf("VO+J on a radio: VoiceOver %q, want its group's first radio", vo)
+	}
+	if v, _ := b.active.Evaluate(`() => document.activeElement.getAttribute('aria-label')`); v != "Red" {
+		t.Errorf("VO+J on a radio: focus on %v, want Red", v)
+	}
+	if _, vo, _ := first("VO+ArrowRight"); len(vo) == 0 || vo[0] != "Blue" {
+		t.Fatalf("VO+ArrowRight: VoiceOver %q, want the second radio", vo)
+	}
+	if _, vo, _ := first("VO+ArrowRight"); !reflect.DeepEqual(vo, []string{"Right-click me"}) {
+		t.Fatalf("VO+ArrowRight: VoiceOver %q, want the paragraph", vo)
+	}
+	if nvda, vo, results := first("VO+Shift+M"); len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "shortcut menu") {
+		t.Errorf("VO+Shift+M: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if title, _ := b.active.Title(); title != "menu 2" {
+		t.Errorf("VO+Shift+M: title %q, want the paragraph's contextmenu handler run (right button)", title)
+	}
+	nvda, vo, _ = first("VO+Shift+W")
+	if len(nvda) != 0 || len(vo) < 2 || vo[0] != "Menu" || vo[len(vo)-1] != "Right-click me" {
+		t.Errorf("VO+Shift+W: NVDA %q, VoiceOver %q, want the page in view, from its top", nvda, vo)
+	}
+	if _, vo, _ := first("VO+Fn+F3"); !reflect.DeepEqual(vo, []string{"Right-click me"}) {
+		t.Errorf("VO+Fn+F3 after VO+Shift+W: VoiceOver %q, want the cursor where it was", vo)
 	}
 }
 
@@ -933,6 +1036,42 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	if _, vo, _ := step("VO+Fn+F4"); len(vo) == 0 || vo[0] != "Notes" {
 		t.Errorf("VO+Fn+F4 after another key: VoiceOver %q, want the item again", vo)
 	}
+
+	// VO+Fn+F6 reads the selected text, the not-found sound with none.
+	voOnly("VO+Fn+F6", []string{voNoMore})
+	do(t, b, js(`document.getElementById('t').setSelectionRange(0, 2)`))
+	browseStep(t, b)
+	voOnly("VO+Fn+F6", []string{"ab"})
+	voOnly("VO+Fn+6", []string{"ab"})
+
+	// VO+Shift+Fn+F3 turns cursor tracking off: the cursor stays on the
+	// text area when focus moves, and focus stays when the cursor moves.
+	// VO+Fn+Command+F4 brings focus to the cursor, VO+Shift+Fn+F4 the
+	// cursor to focus; tracking on again, the cursor follows focus.
+	activeID := func() string {
+		t.Helper()
+		v, err := b.active.Evaluate(`() => document.activeElement.id`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.(string)
+	}
+	voOnly("VO+Shift+Fn+F3", []string{"Cursor tracking off"})
+	step("Shift+Tab") // focus to the checkbox
+	if _, vo, _ := step("VO+Fn+F3"); len(vo) == 0 || vo[0] != "Notes" {
+		t.Errorf("VO+Fn+F3 with tracking off: VoiceOver %q, want the text area still", vo)
+	}
+	voOnly("VO+Shift+Fn+F4", []string{"Agree", "checked", "checkbox"})
+	if nvda, vo, _ := step("VO+Shift+End"); len(nvda) != 0 || len(vo) == 0 || vo[0] != "Notes" || activeID() != "c" {
+		t.Errorf("VO+Shift+End with tracking off: NVDA %q, VoiceOver %q, focus on %q; want the text area said by VoiceOver alone, focus staying", nvda, vo, activeID())
+	}
+	if nvda, _, res := step("VO+Fn+Command+F4"); len(nvda) == 0 || nvda[0] != "Notes" || activeID() != "t" || !strings.Contains(res[0], "moved keyboard focus") {
+		t.Errorf("VO+Fn+Command+F4: NVDA %q, focus on %q, results %q; want focus on the text area", nvda, activeID(), res)
+	}
+	voOnly("VO+Shift+Fn+F3", []string{"Cursor tracking on"})
+	step("Shift+Tab")
+	voOnly("VO+Fn+F3", []string{"Agree", "checked", "checkbox"})
+	step("Tab")
 
 	// No VO key reached the page; VO+Tab lets the next one through, as the
 	// keys VO+ stands for.
