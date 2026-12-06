@@ -300,3 +300,7 @@ func voVerbosityKey(a *announcer, k key) string {
 	}
 	return voVerbosityName + " is open: that key does nothing there, and it reached neither the page nor NVDA (Escape closes it)."
 }
+
+// voLinksSilent reports whether VoiceOver says nothing before a link's text:
+// neither "link" nor a tone.
+func voLinksSilent(s voTextSettings) bool { return !voSpeakLink(s) && !voLinkTonePlayed(s) }

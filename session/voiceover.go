@@ -1737,7 +1737,7 @@ func buildVoTree(a *announcer) (*voTree, error) {
 		nodes = graftFrame(nodes, sub.Nodes, f.owner, "f"+strconv.Itoa(i)+":")
 	}
 	t := voTreeOf(nodes)
-	t.noLinkWord, t.linkTone = !voSpeakLink(a.voText), voLinkTonePlayed(a.voText)
+	t.noLinkWord, t.linkTone = voLinksSilent(a.voText), voLinkTonePlayed(a.voText)
 	return t, nil
 }
 

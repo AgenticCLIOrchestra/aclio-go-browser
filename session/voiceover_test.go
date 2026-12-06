@@ -262,7 +262,7 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	// punctuation All names the marks, None leaves them out, Speak Cap says
 	// "cap" before VO-C's capital.
 	a := &announcer{voText: voTextSettings{links: preset.VoiceOverLinksDoNothing}}
-	tr.noLinkWord = !voSpeakLink(a.voText)
+	tr.noLinkWord = voLinksSilent(a.voText)
 	for _, c := range []struct {
 		set  voTextSettings
 		n    int
@@ -284,7 +284,8 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	}
 
 	// Links Play Tone: a sound item stands in for "link".
-	tr.noLinkWord, tr.linkTone = false, true
+	tone := voTextSettings{links: preset.VoiceOverLinksPlayTone}
+	tr.noLinkWord, tr.linkTone = voLinksSilent(tone), voLinkTonePlayed(tone)
 	if got := voTextCommand(nil, tr, tr.byID["6"], "l", 0); !reflect.DeepEqual(got, []string{voLinkTone, "Home"}) {
 		t.Errorf("link tone: VO-L on a link: %q", got)
 	}
