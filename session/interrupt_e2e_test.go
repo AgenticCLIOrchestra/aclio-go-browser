@@ -1,6 +1,9 @@
 package session
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -51,6 +54,7 @@ func TestE2ESpeechCutOff(t *testing.T) {
 	}
 
 	// from puts focus on the first field, its speech taken.
+	// from puts focus before the links, its speech taken.
 	from := func() {
 		t.Helper()
 		do(t, b, js(`document.getElementById('a').focus()`))
@@ -129,4 +133,96 @@ func TestCancelsSpeechSettings(t *testing.T) {
 	if !cancelsSpeech(noChars, parseKey("a"), true) {
 		t.Error("a key in input help doesn't cancel speech")
 	}
+}
+
+// VoiceOver cuts itself off within a batch too, marked apart from NVDA:
+// focus landing on another item, a typed key and a high-priority (assertive)
+// announcement cut off what it was still saying; a polite one is queued,
+// and a wait lets speech finish. NVDA's marking stays its own.
+func TestE2EVoiceOverSpeechCutOff(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Links</title>
+<button id="start">Start</button>
+<p><a href="#one" id="one">One</a> <a href="#two" id="two">Two</a></p>
+<input id="n" aria-label="Name">
+<div aria-live="assertive" id="as"></div><div aria-live="polite" id="po"></div>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	// heard is each reader's items from the batch, with whether that reader
+	// cut it off.
+	heard := func(as ...action.Action) (vo, nvda map[string]bool) {
+		t.Helper()
+		do(t, b, as...)
+		vo, nvda = map[string]bool{}, map[string]bool{}
+		for _, a := range TakeAnnouncements(b) {
+			if a.VoiceOver {
+				vo[a.Text] = vo[a.Text] || a.VoiceOverCutOff
+			} else if a.VoiceOverCutOff {
+				t.Errorf("%q: NVDA's alone, marked cut off for VoiceOver", a.Text)
+			}
+			if a.NVDA {
+				nvda[a.Text] = nvda[a.Text] || a.NVDACutOff
+			}
+		}
+		return vo, nvda
+	}
+	expect := func(label string, got map[string]bool, cut, whole []string) {
+		t.Helper()
+		for _, s := range cut {
+			if c, ok := got[s]; !ok || !c {
+				t.Errorf("%s: %q heard %v, cut off %v; want cut off (all: %v)", label, s, ok, c, got)
+			}
+		}
+		for _, s := range whole {
+			if c, ok := got[s]; !ok || c {
+				t.Errorf("%s: %q heard %v, cut off %v; want heard whole (all: %v)", label, s, ok, c, got)
+			}
+		}
+	}
+	reset := func() {
+		t.Helper()
+		do(t, b, js(`document.activeElement && document.activeElement.blur()`))
+		TakeAnnouncements(b)
+	}
+	// from puts focus before the links, its speech taken.
+	from := func() {
+		t.Helper()
+		do(t, b, js(`document.getElementById('start').focus()`))
+		TakeAnnouncements(b)
+	}
+	from()
+	vo, nvda := heard(press("Tab"), press("Tab"))
+	expect("Tab, Tab: VoiceOver", vo, []string{"One"}, []string{"Two"})
+	expect("Tab, Tab: NVDA", nvda, []string{"One"}, []string{"Two"})
+	from()
+	vo, _ = heard(press("Tab"), action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 300}}, press("Tab"))
+	expect("Tab, wait, Tab", vo, nil, []string{"One", "Two"})
+
+	// The agent's view: marked in VoiceOver's feed.
+	from()
+	do(t, b, press("Tab"), press("Tab"))
+	got := preset.DescribeAnnouncement(preset.State{Announcement: TakeAnnouncements(b)})
+	vop, _, _ := strings.Cut(got, "NVDA said")
+	if lines := strings.Split(vop, "\n"); !slices.Contains(lines, "- One (cut off)") || !slices.Contains(lines, "- Two") {
+		t.Errorf("described:\n%s", got)
+	}
+
+	// An assertive region cuts off the focus speech in progress; a polite
+	// one is queued after it.
+	reset()
+	vo, nvda = heard(js(`document.getElementById('one').focus(); setTimeout(() => document.getElementById('as').textContent = 'Error', 0)`))
+	expect("assertive: VoiceOver", vo, []string{"One"}, []string{"Error"})
+	expect("assertive: NVDA", nvda, nil, []string{"One", "Error"})
+	reset()
+	vo, _ = heard(js(`document.getElementById('two').focus(); setTimeout(() => document.getElementById('po').textContent = 'Saved', 0)`))
+	expect("polite", vo, nil, []string{"Two", "Saved"})
+
+	// Typing: each key cuts off the echo of the one before.
+	do(t, b, js(`document.getElementById('n').focus()`))
+	TakeAnnouncements(b)
+	vo, _ = heard(typeText("#n", "xy"))
+	expect("typing", vo, []string{"x"}, []string{"y"})
 }

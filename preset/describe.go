@@ -28,7 +28,8 @@ func DescribeFocused(s State) string {
 
 // DescribeAnnouncement gives what the two screen readers said this turn
 // (State.Announcement), VoiceOver's feed then NVDA's, each one spoken item per
-// line, in order. NVDA's part is one line when it said the same, and the
+// line, in order, an item a reader cut itself off from marked "(cut off)".
+// NVDA's part is one line when it said the same, and the
 // whole is one line when neither said anything. While NVDA's mode
 // (State.NVDAMode) isn't Focus, VoiceOver is off: it says so first, then
 // what VoiceOver said before it was turned off, if anything, then NVDA's
@@ -55,7 +56,7 @@ func speechModeNote(m NVDASpeechMode) string {
 }
 
 func describeAnnouncement(s State) string {
-	vo, nvda := VoiceOverSaid(s.Announcement), nvdaLines(s.Announcement)
+	vo, nvda := voiceOverLines(s.Announcement), nvdaLines(s.Announcement)
 	if s.NVDAMode != "" && s.NVDAMode != action.NVDAModeFocus {
 		out := fmt.Sprintf("VoiceOver is off because NVDA's mode is set to %q, not %q. Set it back to %q with %s to hear VoiceOver again.",
 			s.NVDAMode, action.NVDAModeFocus, action.NVDAModeFocus, action.TypeNVDAChangeMode)
@@ -85,6 +86,22 @@ func nvdaLines(as []Announcement) []string {
 		switch {
 		case !a.NVDA:
 		case a.NVDACutOff:
+			lines = append(lines, a.Text+" (cut off)")
+		default:
+			lines = append(lines, a.Text)
+		}
+	}
+	return lines
+}
+
+// voiceOverLines is VoiceOver's feed as the agent reads it: an item
+// VoiceOver cut itself off from marked "(cut off)".
+func voiceOverLines(as []Announcement) []string {
+	lines := []string{}
+	for _, a := range as {
+		switch {
+		case !a.VoiceOver:
+		case a.VoiceOverCutOff:
 			lines = append(lines, a.Text+" (cut off)")
 		default:
 			lines = append(lines, a.Text)

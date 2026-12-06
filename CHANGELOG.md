@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.154.0] - 2026-12-06
+
+### Added
+- VoiceOver cuts its own speech off within one batch of actions (one `Perform`; speech before it or before a `wait` counts as heard), marked in the feed by the new `preset.Announcement.VoiceOverCutOff` and shown in VoiceOver's feed as "(cut off)" (medium confidence: Apple doesn't publish VoiceOver's interruption rules). A key VoiceOver takes (a `VO+` key, its Quick Nav or menus), Control alone, a typed key (each echo cuts off the one before), the VoiceOver cursor or focus landing on another item (Tab, Tab over two links cuts off the first), and a high-priority announcement cut off what VoiceOver was still saying. As Chromium on macOS posts them, an assertive live region (or alert) and an `ariaNotify` with `priority: "high"` or `interrupt: "all"` / `"pending"` are high priority (`NSAccessibilityPriorityHigh`); a polite one is queued and cuts nothing off. NVDA's `NVDACutOff` and its order are unchanged
+- `TestE2EVoiceOverSpeechCutOff`; `TestVoiceOverLiveSpoken`, `TestDescribeAnnouncement` and `TestE2EAriaNotify` cover VoiceOver's cut-off and priority
+
+### Changed
+- VoiceOver's live region items keep their region's politeness through the merge with NVDA's (`liveMergeVO`), for VoiceOver's priority; the merge's order is unchanged
+- `DescribeAnnouncement` compares the two feeds with their "(cut off)" marks for "NVDA said the same."; the README's cut-off speech section and the agent's prompt (`SCREEN_READER.md`) describe VoiceOver's
+
 ## [0.153.0] - 2026-12-06
 
 ### Added
@@ -1706,6 +1716,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.154.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.153.0...v0.154.0
 [0.153.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.152.0...v0.153.0
 [0.152.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.151.0...v0.152.0
 [0.151.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.150.0...v0.151.0

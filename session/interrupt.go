@@ -33,6 +33,23 @@ import (
 // cut anything off: it goes before the speech waiting, and what it
 // interrupts resumes afterwards. During a say all not yet heard, a live
 // region's speech goes into it (sayAllLiveAt).
+//
+// VoiceOver cuts its own speech off in the same batches, marked apart
+// (preset.Announcement's VoiceOverCutOff), NVDA's marking untouched. Apple
+// doesn't publish its rules; what Chromium on macOS hands it, and VoiceOver's
+// commands, give these (cutOffVO):
+//
+//   - A key VoiceOver takes (a VO key, its Quick Nav, its menus' keys:
+//     voiceOverKey) starts a new utterance, cutting off what it was saying;
+//     so does Control alone (VoiceOver's "stop speaking") and a typed key
+//     (a character, the space, Enter, Backspace or Delete with Shift at
+//     most, voCutsSpeech), whose echo cuts off the one before.
+//   - Focus landing on another element cuts off all it was still saying.
+//   - A high-priority announcement cuts off all it was saying: Chromium
+//     posts an assertive live region (an alert's too) and an ariaNotify with
+//     priority "high" or interrupt "all" or "pending" with
+//     NSAccessibilityPriorityHigh. A polite one (NSAccessibilityPriorityMedium)
+//     is queued, and cuts nothing off.
 
 // sayAllMark is where a say all started: where its speech starts in the
 // feed (a.said), and the cursor and its containers then. Say all moves
@@ -92,6 +109,9 @@ func cutOffForKey(b *Browser, k string) {
 	}
 	if a.nvda != nil {
 		a.nvda.fieldSayAllCut = false
+	}
+	if voiceOverOn(a) && voCutsSpeech(parseKey(k)) {
+		cutOffVO(a, a.batchFrom, len(a.said))
 	}
 	if modeOf(a.nvda) == action.NVDAModeSleep || !cancelsSpeech(nvdaSettingsOf(a.nvda), parseKey(k), modeOf(a.nvda) == action.NVDAModeInputHelp) {
 		return
@@ -227,15 +247,57 @@ func cutOffNVDA(a *announcer, from, to int) {
 	}
 }
 
+// cutOffVO marks VoiceOver's items in a.said[from:to] as cut off, in a
+// batch.
+func cutOffVO(a *announcer, from, to int) {
+	if !a.batching {
+		return
+	}
+	for i := max(from, a.batchFrom); i < min(to, len(a.said)); i++ {
+		if a.said[i].VoiceOver {
+			a.said[i].VoiceOverCutOff = true
+		}
+	}
+}
+
+// voCutsSpeech reports whether key k, reaching the page past VoiceOver,
+// cuts off VoiceOver's speech: Control alone (VoiceOver's "stop speaking"),
+// or a typed key, with Shift at most (a character, the space, Enter,
+// Backspace, Delete), whose echo starts.
+func voCutsSpeech(k key) bool {
+	if k.base == "Control" && !k.shift && !k.alt && !k.meta && !k.cmd {
+		return true
+	}
+	if k.ctrl || k.alt || k.meta || k.nvda || k.vo || k.cmd || k.fn {
+		return false
+	}
+	switch k.base {
+	case "Space", "Enter", "NumpadEnter", "Backspace", "Delete":
+		return true
+	}
+	return utf8.RuneCountInString(k.base) == 1
+}
+
+// voHighPriority cuts off what VoiceOver said so far in the batch, as a
+// high-priority announcement (NSAccessibilityPriorityHigh) comes, VoiceOver
+// listening. Call it with a.mu held.
+func voHighPriority(a *announcer) {
+	if voiceOverOn(a) {
+		cutOffVO(a, a.batchFrom, len(a.said))
+	}
+}
+
 // noteFocusSpeech records that a.said[from:] is what focus on element node
 // (its NodeID) spoke, after cutting off the focus speech of the other
-// elements focus left in the batch; moved says focus came to it from
+// elements focus left in the batch (NVDA's) and all VoiceOver was still
+// saying before it (VoiceOver's); moved says focus came to it from
 // elsewhere (not a change on the element focused). Call it with a.mu held.
 func noteFocusSpeech(a *announcer, node, from int, moved bool) {
 	if !a.batching {
 		return
 	}
 	if moved {
+		cutOffVO(a, a.batchFrom, from)
 		for _, s := range a.focusSpans {
 			if s.node != node {
 				cutOffNVDA(a, s.from, s.to)

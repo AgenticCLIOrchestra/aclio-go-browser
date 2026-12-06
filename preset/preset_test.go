@@ -188,6 +188,18 @@ func TestDescribeAnnouncement(t *testing.T) {
 			"VoiceOver said, in order:\n- Chat\n- log\nNVDA said, in order:\n- Chat\n- Hello\n- log"},
 		{"only NVDA heard", []Announcement{nvda("Hello")},
 			"VoiceOver said nothing this turn.\nNVDA said, in order:\n- Hello"},
+		// Each reader's cut-off items are marked in its own feed.
+		{"VoiceOver cut off", []Announcement{
+			{Text: "First", VoiceOver: true, NVDA: true, VoiceOverCutOff: true},
+			{Text: "link", VoiceOver: true, VoiceOverCutOff: true}, nvda("link"),
+			both("Second")},
+			"VoiceOver said, in order:\n- First (cut off)\n- link (cut off)\n- Second\nNVDA said, in order:\n- First\n- link\n- Second"},
+		{"both cut off alike", []Announcement{
+			{Text: "First", VoiceOver: true, NVDA: true, VoiceOverCutOff: true, NVDACutOff: true}, both("Second")},
+			"VoiceOver said, in order:\n- First (cut off)\n- Second\nNVDA said the same."},
+		{"NVDA alone cut off", []Announcement{
+			{Text: "First", VoiceOver: true, NVDA: true, NVDACutOff: true}, both("Second")},
+			"VoiceOver said, in order:\n- First\n- Second\nNVDA said, in order:\n- First (cut off)\n- Second"},
 	}
 	for _, c := range cases {
 		if got := DescribeAnnouncement(State{Announcement: c.said}); got != c.want {

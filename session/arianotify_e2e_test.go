@@ -30,4 +30,17 @@ func TestE2EAriaNotify(t *testing.T) {
 	if len(got) != 2 || !got[0].NVDACutOff || got[1].NVDACutOff || got[1].Text != "Second" {
 		t.Errorf("interrupt all: %+v", got)
 	}
+	// VoiceOver: interrupt or priority "high" is NSAccessibilityPriorityHigh,
+	// which cuts off what it was saying; otherwise it queues.
+	if len(got) != 2 || !got[0].VoiceOverCutOff || got[1].VoiceOverCutOff {
+		t.Errorf("interrupt all, VoiceOver: %+v", got)
+	}
+	got = said(`document.ariaNotify('First'); document.ariaNotify('Second', { priority: 'high' })`)
+	if len(got) != 2 || got[0].NVDACutOff || !got[0].VoiceOverCutOff || got[1].VoiceOverCutOff {
+		t.Errorf("priority high: %+v", got)
+	}
+	got = said(`document.ariaNotify('First'); document.ariaNotify('Second')`)
+	if len(got) != 2 || got[0].NVDACutOff || got[0].VoiceOverCutOff || got[1].VoiceOverCutOff {
+		t.Errorf("normal: %+v", got)
+	}
 }

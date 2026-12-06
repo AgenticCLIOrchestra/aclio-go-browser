@@ -209,8 +209,12 @@ The two hear the same events, each in its own wording and order (see below), but
   - **Focus moving to another element** cancels the focus speech of the elements it left, as when the page moves focus twice. Live region speech isn't cut off by focus moving.
   - **Focus entering a menu bar, a menu or a menu item** cancels all of it (NVDA's `event_focusEntered`), live region speech and what it said for the ancestors entered before the menu included; so does an item becoming selected inside what the focused element controls (`event_selection`).
   - **Priorities don't cut anything off:** an assertive live region goes before speech waiting, after what is being said; an alert interrupts it, and what it interrupts resumes.
+- **VoiceOver's cut-off speech:** VoiceOver cuts its own speech off in the same batches (one `Perform`, speech before it or before a `wait` heard in full), and the feed marks it apart (`VoiceOverCutOff`, shown in VoiceOver's feed as "(cut off)"); NVDA's marking and order stay their own. Apple doesn't publish VoiceOver's interruption rules, so confidence is medium; the model follows VoiceOver's commands and what Chromium on macOS hands it:
+  - **A key VoiceOver takes** (a `VO+` key, its Quick Nav, its menus' keys) starts a new utterance, cutting off all it was saying; so does Control alone (VoiceOver's "stop speaking") and a typed key reaching the page (a character, the space, Enter, Backspace or Delete, with Shift at most), so typing echoes only the last character in full.
+  - **The VoiceOver cursor or focus landing on another item** cuts off all VoiceOver was still saying, as Tab, Tab over two links cuts off the first link's speech.
+  - **A high-priority announcement** cuts off all VoiceOver was saying: Chromium posts an assertive live region (an alert's too) and an `ariaNotify` with `priority: "high"` or `interrupt: "all"` or `"pending"` with `NSAccessibilityPriorityHigh` (`PostAnnouncementNotification`, `FireAriaNotificationEvent`). A polite one (`NSAccessibilityPriorityMedium`) is queued, and cuts nothing off.
 
-`preset.AnnounceAll` gives a focus announcement for both readers; `preset.Announce` stays VoiceOver's and `preset.AnnounceNVDA` is NVDA's. Each `preset.Announcement` in `State.Announcement` is one spoken item with its `Text`, whether `VoiceOver` and `NVDA` spoke it, and whether NVDA cut itself off from it (`NVDACutOff`): what both say (a name, a live region's text) is one item marked for both, and a word only one of them uses is marked for that one. `preset.VoiceOverSaid` and `preset.NVDASaid` give each feed. For example, tabbing to a checkbox after a chat log re-rendered:
+`preset.AnnounceAll` gives a focus announcement for both readers; `preset.Announce` stays VoiceOver's and `preset.AnnounceNVDA` is NVDA's. Each `preset.Announcement` in `State.Announcement` is one spoken item with its `Text`, whether `VoiceOver` and `NVDA` spoke it, whether NVDA cut itself off from it (`NVDACutOff`) and whether VoiceOver did (`VoiceOverCutOff`): what both say (a name, a live region's text) is one item marked for both, and a word only one of them uses is marked for that one. `preset.VoiceOverSaid` and `preset.NVDASaid` give each feed. For example, tabbing to a checkbox after a chat log re-rendered:
 
 ```
 VoiceOver said, in order:
@@ -230,7 +234,7 @@ When NVDA said the same, its part is one line, `NVDA said the same.`
 [navigation commands](https://support.apple.com/guide/voiceover/navigation-commands-cpvokys03/mac)). VoiceOver's
 modifier, VO (Control-Option or Caps Lock on a Mac), is written `VO+` in a `press` key: `CapsLock+` and
 `Control+Alt+arrows` stay NVDA's. A `VO+` key goes to VoiceOver alone: it never reaches the page, and NVDA doesn't hear
-it (it cuts nothing off, counts no repeat, says nothing). What VoiceOver says for it is recorded as VoiceOver's alone,
+it (it cuts none of NVDA's speech off, counts no repeat, says nothing). What VoiceOver says for it is recorded as VoiceOver's alone,
 so NVDA's feed is empty for it. VoiceOver is off while NVDA's mode isn't `Focus` (see below): a `VO+` key then does
 nothing, and its result says so; in `Focus` (the default) the keys work.
 - **The VoiceOver cursor** is VoiceOver's own, one per tab, apart from focus and from NVDA's browse mode cursor. Its

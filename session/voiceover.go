@@ -334,6 +334,9 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	if st := a.nvda; !k.vo && !open && st != nil && (st.dialog != nil || st.find != nil || st.notFound != "" || st.message != nil) {
 		return false, nil, nil // NVDA's own window has the keys
 	}
+	// VoiceOver takes the key: what it was still saying in the batch is cut
+	// off (interrupt.go).
+	cutOffVO(a, a.batchFrom, len(a.said))
 	if a.vo == nil {
 		a.vo = &voState{}
 	}
