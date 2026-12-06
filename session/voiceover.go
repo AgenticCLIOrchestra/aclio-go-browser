@@ -148,6 +148,10 @@ type voCursor struct {
 	// followed focus to), nil after anything else: the next cell says only
 	// the header that changed since (votable.go).
 	cell *preset.BrowseTableCell
+	// table is the accessibility node id of the table VoiceOver is
+	// interacting with (VO-Shift-Down on it), "" when it isn't: only then
+	// do VO-Right / VO-Left keep to a cell's row (votable.go).
+	table string
 }
 
 // voNoMore is what is recorded when VoiceOver finds nothing: it plays a

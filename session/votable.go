@@ -10,11 +10,14 @@ import (
 // (interaction commands, "Navigate tables", "Navigate webpage tables"):
 //
 //   - VoiceOver navigates tables differently: with the cursor on a cell,
-//     VO-Right / VO-Left move along its row and VO-Up / VO-Down up and down
-//     its column; at the table's edge it stays, playing its boundary sound.
-//     A column with nothing in any cell is passed over by VO-Right / VO-Left
-//     (VoiceOver announces blank columns only at the High table verbosity,
-//     which isn't its default).
+//     VO-Up / VO-Down move up and down its column and, while VoiceOver is
+//     interacting with the table, VO-Right / VO-Left along its row; at the
+//     table's edge it stays, playing its boundary sound. A column with
+//     nothing in any cell is passed over by VO-Right / VO-Left (VoiceOver
+//     announces blank columns only at the High table verbosity, which isn't
+//     its default). A table the cursor walked into with VO-Right (the page's
+//     groups entered automatically) is walked on through and out of the same
+//     way, row by row.
 //   - VO-Home / VO-End go to the table's first / last cell; VO-Command-Y /
 //     VO-Command-Shift-Y to the same row of the next / previous column.
 //   - Interacting with a table (VO-Shift-Down) lands on its first cell, and
@@ -274,10 +277,17 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 		if err := moveTo(g.cells[g.corner(false)].node); err != nil {
 			return nil, true, err
 		}
+		cur.table = t.nodes[item].id
 		return handled("VoiceOver is interacting with the table, on its first cell: VO+ArrowRight / VO+ArrowLeft move along the row, VO+ArrowDown / VO+ArrowUp down and up the column, VO+Shift+ArrowUp stops interacting. " + voHandled)
 	}
 
 	table := voTableOf(t, item)
+	if cur.table != "" && (table < 0 || t.nodes[table].id != cur.table) {
+		cur.table = "" // the cursor has left the table it interacted with
+	}
+	// interacting is set while VoiceOver is interacting with the cell's
+	// table; walked into with VO-Right, VO-Right / VO-Left walk on.
+	interacting := cur.table != ""
 	var g *voGrid
 	i := -1
 	if table >= 0 {
@@ -314,7 +324,7 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 	switch {
 	case shiftOnly && k.base == "ArrowUp" && slices.Contains(stack, table):
 		voSetItem(cur, t, table)
-		cur.cell = nil
+		cur.cell, cur.table = nil, ""
 		if _, err := voFocus(a, t, table); err != nil {
 			return nil, true, err
 		}
@@ -322,9 +332,9 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 			sayVO(a, "out of "+w)
 		}
 		return handled(voHandled)
-	case plain && k.base == "ArrowRight":
+	case plain && k.base == "ArrowRight" && interacting:
 		return move(g.step(i, 0, 1, true), "the last cell of its row, the table's edge")
-	case plain && k.base == "ArrowLeft":
+	case plain && k.base == "ArrowLeft" && interacting:
 		return move(g.step(i, 0, -1, true), "the first cell of its row, the table's edge")
 	case plain && k.base == "ArrowDown":
 		return move(g.step(i, 1, 0, false), "the bottom of its column, the table's edge")

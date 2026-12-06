@@ -193,7 +193,8 @@ VO+Command+PageUp read the next / previous sentence, going on past the
 paragraph. VO+Shift+I reads the page's statistics ("3 headings, 12 links, 2
 form controls, 1 table, 4 landmarks"). In a table,
 VO+Shift+ArrowDown lands on its first cell; then VO+ArrowRight / VO+ArrowLeft
-move along the row (blank columns passed over) and VO+ArrowDown /
+move along the row (blank columns passed over; walked into with VO+ArrowRight
+instead, they walk on through the rows and out) and VO+ArrowDown /
 VO+ArrowUp down and up the column, each cell said with the header that
 changed and "row 3 of 3, column 2 of 3"; VO+Home / VO+End go to the first /
 last cell, VO+Command+Y / VO+Command+Shift+Y to the next / previous column.

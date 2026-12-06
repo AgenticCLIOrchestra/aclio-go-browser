@@ -93,6 +93,48 @@ const voTablePage = `<!doctype html><title>Scores</title>
 <tr><td>1</td><td></td><td>3</td></tr>
 </table>`
 
+// VO-Right walking into a table (VoiceOver entering the page's groups on its
+// own, not interacting) walks on through its rows and out after the last
+// cell, each cell said with the header that changed; VO-Down still moves
+// down the column, and VO-Right then walks on from there.
+func TestE2EVoiceOverCursorWalksThroughTable(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Walk</title>
+<h1>Scores</h1>
+<table>
+<tr><th>Name</th><th>Age</th></tr>
+<tr><th>Ann</th><td>30</td></tr>
+<tr><th>Bob</th><td>70</td></tr>
+</table>
+<p>After</p>`), "/")
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"Scores", "heading level 1"}},
+		{"VO+ArrowRight", []string{"table", "3 rows, 2 columns"}},
+		{"VO+ArrowRight", nil}, // the row
+		{"VO+ArrowRight", []string{"Name", "column header"}},
+		{"VO+ArrowRight", []string{"Age", "column header"}},
+		{"VO+ArrowRight", nil}, // the next row, no boundary at the first's end
+		{"VO+ArrowRight", []string{"Ann", "row header"}},
+		{"VO+ArrowRight", []string{"30", "Age", "row 2 of 3, column 2 of 2"}},
+		{"VO+ArrowRight", nil},
+		{"VO+ArrowRight", []string{"Bob", "row header"}},
+		{"VO+ArrowDown", nil}, // the bottom of the column: boundary
+		{"VO+ArrowRight", []string{"70", "Age", "row 3 of 3, column 2 of 2"}},
+		{"VO+ArrowRight", []string{"After"}},
+	} {
+		_, vo, results := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(vo, c.want) && !(len(vo) == 0 && len(c.want) == 0) {
+			t.Errorf("%s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
+		}
+		if c.want == nil && len(results) == 1 && strings.Contains(results[0], "boundary") && c.key == "VO+ArrowRight" {
+			t.Errorf("%s: stopped at a boundary: %q", c.key, results)
+		}
+	}
+}
+
 // The VoiceOver cursor moving focus onto a grid cell it is already
 // interacting with (nothing focused before): focus speech enters neither the
 // grid nor says the column header the cursor was just on, only the cell and

@@ -294,9 +294,10 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
 - **Tables** ([Navigate tables](https://support.apple.com/guide/voiceover/mchlp2723/mac),
   [webpage tables](https://support.apple.com/guide/voiceover/webpage-tables-vo27958/mac)): VO+Shift+ArrowDown on a table, grid or
   tree grid lands on its first cell (VO+Shift+ArrowUp from a cell goes back to the table). With the cursor on a cell,
-  VO+ArrowRight / VO+ArrowLeft move along its row and VO+ArrowDown / VO+ArrowUp up and down its column, a column
-  with nothing in any cell passed over by VO+ArrowRight / VO+ArrowLeft (VoiceOver announces blank columns only at
-  the High table verbosity). VO+Home / VO+End go to the table's first / last cell, VO+Command+Y /
+  VO+ArrowDown / VO+ArrowUp move up and down its column and, while VoiceOver is interacting with the table
+  (VO+Shift+ArrowDown), VO+ArrowRight / VO+ArrowLeft along its row, a column with nothing in any cell passed over
+  (VoiceOver announces blank columns only at the High table verbosity). A table walked into with VO+ArrowRight
+  (VoiceOver entering the page's groups on its own) is walked on through, row by row, and out after its last cell. VO+Home / VO+End go to the table's first / last cell, VO+Command+Y /
   VO+Command+Shift+Y to the same row of the next / previous column. Each cell is said as focus says it (below): its
   content, the header that changed since the cell VoiceOver spoke before, its coordinates ("70", "Bob", "row 3 of 3,
   column 2 of 3"). At the table's edge the cursor stays, with VoiceOver's boundary sound (said in the result).
