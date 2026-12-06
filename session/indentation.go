@@ -78,7 +78,7 @@ func indentationSpeech(a *announcer, indent string, blank bool, cache *string) [
 		for j < len(runes) && runes[j] == runes[i] {
 			j++
 		}
-		name, count := spellName(localeOf(a), string(runes[i])), j-i
+		name, count := spellName(localeOf(a), settingsOf(a), string(runes[i])), j-i
 		if count == 1 {
 			words = append(words, name)
 		} else {

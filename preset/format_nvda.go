@@ -121,9 +121,11 @@ func NVDAFormattingItems(loc *nvdalocale.Locale, f TextFormat) []string {
 // format field cache): each reported attribute that changed, in its order:
 // font, size, color, marked, bold, italic, strikethrough, underlined,
 // superscript / subscript / baseline, alignment, paragraph indentation,
-// spelling and grammar errors. A font attribute turned off says so ("no bold"), leaving marked
-// text "not marked"; leaving an error is said only with extraDetail (moving
-// by character or word): "out of spelling error".
+// spelling and grammar errors (NVDA's error sound before or instead of
+// "spelling error", as SpellingErrorReport has it). A font attribute turned
+// off says so ("no bold"), leaving marked text "not marked"; leaving an
+// error is said only with extraDetail (moving by character or word): "out
+// of spelling error".
 func NVDAFormatChange(loc *nvdalocale.Locale, set *NVDASettings, old *TextFormat, f TextFormat, extraDetail bool) []string {
 	s := settingsOrDefaults(set)
 	o := TextFormat{}
@@ -194,7 +196,10 @@ func NVDAFormatChange(loc *nvdalocale.Locale, set *NVDASettings, old *TextFormat
 			out = append(out, t("no first line indent"))
 		}
 	}
-	if s.ReportSpellingErrors {
+	// Entering an error, NVDA's error sound with SpellingErrorReport's
+	// sound, then its word with its speech; leaving one, "out of …" with
+	// either (_shouldReportOutOfError).
+	if speech, sound, on := NVDASpellingErrorsOf(s); on {
 		for _, e := range []struct {
 			on, was   bool
 			word, out string
@@ -202,8 +207,13 @@ func NVDAFormatChange(loc *nvdalocale.Locale, set *NVDASettings, old *TextFormat
 			{f.GrammarError, o.GrammarError, "grammar error", "out of grammar error"}} {
 			switch {
 			case e.on && !e.was:
-				out = append(out, t(e.word))
-			case !e.on && e.was && extraDetail:
+				if sound {
+					out = append(out, NVDATextErrorSound)
+				}
+				if speech {
+					out = append(out, t(e.word))
+				}
+			case !e.on && e.was && extraDetail && (speech || sound):
 				out = append(out, t(e.out))
 			}
 		}

@@ -117,7 +117,7 @@ func TestCaretUnits(t *testing.T) {
 		{14, "comma", "three,", "three, four"},
 		{len(text), "blank", "blank", "three, four"},
 	} {
-		if got := charAtCaret(nil, text, c.caret); got != c.char {
+		if got := charAtCaret(nil, nil, text, c.caret); got != c.char {
 			t.Errorf("char at %d = %q, want %q", c.caret, got, c.char)
 		}
 		if got := wordAtCaret(nil, text, c.caret); got != c.word {

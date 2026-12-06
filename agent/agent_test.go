@@ -386,10 +386,58 @@ func TestNVDAKeyboardAndAnnotationSettingsInPrompt(t *testing.T) {
 		t.Error("Caps Lock as an NVDA key is in the announce list")
 	}
 	d := preset.NVDADefaults()
-	d.SymbolLevel, d.SpeakTypedCharacters, d.SpeakTypedWords = "", "", "" // the defaults, written as ""
+	d.SymbolLevel, d.SpeakTypedCharacters, d.SpeakTypedWords = "", "", ""                               // the defaults, written as ""
+	d.SpellingErrorReport, d.MaxLineLength, d.LinesPerPage, d.MaxSelectionReportingLength = "", 0, 0, 0 // and as 0
 	p.NVDASettings = &d
 	if got, err := RenderInitial(initial(t, p)); err != nil || strings.Contains(got, "NVDA's settings here differ") {
 		t.Errorf(`"" settings said to differ (err %v)`, err)
+	}
+}
+
+// reportRevisions, reportSpellingErrors2's sound, the line length, lines
+// per page, selection reporting length and the cldr dictionary, off their
+// defaults, are in the prompt; the browse mode guide gives the page size and
+// selection length in effect.
+func TestNVDAReadingSettingsInPrompt(t *testing.T) {
+	p := preset.Blind()
+	p.Name = "tuned"
+	s := preset.NVDADefaults()
+	s.ReportRevisions, s.CLDRSymbols = false, false
+	s.SpellingErrorReport = preset.NVDASpellingSound
+	s.MaxLineLength, s.LinesPerPage, s.MaxSelectionReportingLength = 60, 10, 100
+	p.NVDASettings = &s
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`inserted and deleted content ("inserted", "deleted") in browse mode`,
+		`NVDA plays its error sound ("(sound: text error)") instead of saying "spelling error"`,
+		"NVDA's browse mode lines hold at most 60 characters (100 by default)",
+		"In browse mode Page Down / Page Up move 10 lines (25 by default).",
+		"From 100 characters on (512 by default), NVDA says how many characters a selection has",
+		"NVDA's Unicode CLDR symbol dictionary is off",
+		"PageDown / PageUp move 10 lines,",
+		`"… unselected"; from 100 characters,`, `"127 characters selected"), Control+A`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("prompt doesn't say %q", want)
+		}
+	}
+	if !strings.Contains(got, "NVDA doesn't announce") || !strings.Contains(got, "inserted and deleted content") {
+		t.Error("revisions off not in the announce list")
+	}
+	s = preset.NVDADefaults()
+	s.SpellingErrorReport = preset.NVDASpellingSpeechAndSound
+	p.NVDASettings = &s
+	if got, err := RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, `("(sound: text error)") before saying "spelling error"`) {
+		t.Errorf("speech and sound not in the prompt (err %v)", err)
+	}
+	// With the defaults, the guide's own numbers.
+	p.NVDASettings = nil
+	if got, err := RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, "PageDown / PageUp move 25 lines,") ||
+		!strings.Contains(got, `"… unselected"; from 512 characters,`) || !strings.Contains(got, `"539 characters selected"), Control+A`) {
+		t.Errorf("default page size and selection length not in the prompt (err %v)", err)
 	}
 }
 

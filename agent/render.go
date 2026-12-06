@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -371,6 +372,7 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool { return s.ReportHighlight }, "highlighted text in browse mode"},
 	{func(s preset.NVDASettings) bool { return s.ReportClickable }, `"clickable" in browse mode`},
 	{func(s preset.NVDASettings) bool { return s.ReportSpellingErrors }, "spelling and grammar errors as text is read"},
+	{func(s preset.NVDASettings) bool { return s.ReportRevisions }, `inserted and deleted content ("inserted", "deleted") in browse mode`},
 	{func(s preset.NVDASettings) bool { return s.ReportFontName }, "the font as text is read"},
 	{func(s preset.NVDASettings) bool { return s.ReportFontSize }, "the font size as text is read"},
 	{func(s preset.NVDASettings) bool { return s.ReportFontAttributes }, "bold, italic, strikethrough and underline as text is read"},
@@ -491,6 +493,28 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	}
 	if w := preset.NVDATypedWordsOf(s); w != preset.NVDATypedWordsOf(d) {
 		lines = append(lines, fmt.Sprintf("NVDA's typed word echo is %q (off by default; NVDA+3 cycles it).", w))
+	}
+	if speech, sound, on := preset.NVDASpellingErrorsOf(s); on {
+		switch {
+		case sound && speech:
+			lines = append(lines, `Entering a spelling or grammar error as text is read, NVDA plays its error sound ("(sound: text error)") before saying "spelling error" / "grammar error".`)
+		case sound:
+			lines = append(lines, `Entering a spelling or grammar error as text is read, NVDA plays its error sound ("(sound: text error)") instead of saying "spelling error" / "grammar error".`)
+		case !speech:
+			lines = append(lines, "NVDA reports spelling and grammar errors in braille only: reading text doesn't say them.")
+		}
+	}
+	if n := preset.NVDAMaxLineLengthOf(s); n != preset.NVDAMaxLineLengthOf(d) {
+		lines = append(lines, fmt.Sprintf("NVDA's browse mode lines hold at most %d characters (100 by default): longer text goes on on the next line.", n))
+	}
+	if n := preset.NVDALinesPerPageOf(s); n != preset.NVDALinesPerPageOf(d) {
+		lines = append(lines, fmt.Sprintf("In browse mode Page Down / Page Up move %d lines (25 by default).", n))
+	}
+	if n := preset.NVDAMaxSelectionReportingLengthOf(s); n != preset.NVDAMaxSelectionReportingLengthOf(d) {
+		lines = append(lines, fmt.Sprintf(`From %d characters on (512 by default), NVDA says how many characters a selection has ("%d characters selected") instead of its text.`, n, n+27))
+	}
+	if !s.CLDRSymbols {
+		lines = append(lines, `NVDA's Unicode CLDR symbol dictionary is off: emoji and other characters it names ("✅" as "check mark button") are left as they are.`)
 	}
 	if len(lines) == 0 {
 		return ""
@@ -627,6 +651,11 @@ turns VoiceOver off until NVDA is in %q again, and every turn VoiceOver is off
 you are told so.`,
 		action.TypeNVDAChangeMode, strings.Join(modes, ", "), action.NVDAModeFocus, action.NVDAModeFocus)
 	if slices.Contains(allowed, action.NVDAModeBrowse) {
+		set := preset.NVDADefaults()
+		if p.NVDASettings != nil {
+			set = *p.NVDASettings
+		}
+		lines, sel := preset.NVDALinesPerPageOf(set), preset.NVDAMaxSelectionReportingLengthOf(set)
 		text += `
 
 When a new page loads (after goTo, a link, a reload), NVDA switches to
@@ -640,7 +669,7 @@ cursor, and keeps these keys from the page (use the press action):
 ArrowDown / ArrowUp read the next / previous line, ArrowRight / ArrowLeft a
 character, Control+ArrowRight / Control+ArrowLeft a word, Control+ArrowDown /
 Control+ArrowUp the next / previous paragraph (read whole), Alt+ArrowDown /
-Alt+ArrowUp the next / previous sentence, PageDown / PageUp move 25 lines,
+Alt+ArrowUp the next / previous sentence, PageDown / PageUp move ` + strconv.Itoa(lines) + ` lines,
 Control+Home / Control+End go to the top / bottom, and
 NVDA+ArrowDown reads from the cursor to the end (say all). Single letters jump
 to the next element of a kind (with Shift, the previous one): H heading, 1-6
@@ -670,8 +699,8 @@ Enter or Space activates what the cursor is on (on a field or a widget such as
 a combo box, NVDA switches to focus mode instead). Shift with the arrow keys
 (Shift+Control with ArrowLeft / ArrowRight for words, with ArrowDown / ArrowUp
 for paragraphs), Home / End or Page Up /
-Page Down selects text ("… selected", "… unselected"; from 512 characters,
-"539 characters selected"), Control+A selects the whole page, and Control+C copies the selection ("Copied to clipboard: …", or "No
+Page Down selects text ("… selected", "… unselected"; from ` + strconv.Itoa(sel) + ` characters,
+"` + strconv.Itoa(sel+27) + ` characters selected"), Control+A selects the whole page, and Control+C copies the selection ("Copied to clipboard: …", or "No
 selection"). Any other character key is
 kept from the page, so typing letters in browse mode jumps around instead of
 typing: move focus into the field (Tab, or Enter on it) first. Tab, Escape and

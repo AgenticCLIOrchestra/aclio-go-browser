@@ -405,6 +405,40 @@ func TestE2ESelection(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+F10")); !reflect.DeepEqual(nvda, []string{"Native app selection mode disabled"}) || NVDAMode(b) != action.NVDAModeBrowse || pageSelection() != "" {
 		t.Errorf("native selection off: NVDA %q, mode %q, page selection %q", nvda, NVDAMode(b), pageSelection())
 	}
+
+	// virtualBuffers.linesPerPage 2: Shift+Page Down selects two lines;
+	// speech.maxSelectionReportingLength 5: from 5 characters on, NVDA says
+	// how many, as NVDA+Shift+ArrowUp does (pressed twice too, which
+	// spells a shorter one).
+	do(t, b, js(`document.body.innerHTML = '<p>One</p><p>Two</p><p>Three</p><p>Four</p><p>Five</p>'`))
+	for _, c := range []struct {
+		label string
+		set   func(*preset.NVDASettings)
+		want  [][]string
+	}{
+		{"defaults", nil, [][]string{{"One Two Three Four Five selected"}, {"One Two Three Four Five selected"}}},
+		{"2 lines, 5 characters", func(s *preset.NVDASettings) { s.LinesPerPage, s.MaxSelectionReportingLength = 2, 5 },
+			[][]string{{"6 characters selected"}, {"6 characters selected"}, {"6 characters selected"}}},
+		{"2 lines, 7 characters", func(s *preset.NVDASettings) { s.LinesPerPage, s.MaxSelectionReportingLength = 2, 7 },
+			[][]string{{"One Two selected"}, {"One Two selected"}, {"O", "n", "e", "T", "w", "o"}}},
+	} {
+		s := preset.NVDADefaults()
+		if c.set != nil {
+			c.set(&s)
+		}
+		SetNVDASettings(b, &s)
+		browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+		var got [][]string
+		for _, k := range []string{"Shift+PageDown", "NVDA+Shift+ArrowUp", "NVDA+Shift+ArrowUp"}[:len(c.want)] {
+			nvda, _, _ := browseStep(t, b, press(k))
+			got = append(got, nvda)
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: NVDA %q, want %q", c.label, got, c.want)
+		}
+		browseStep(t, b, press("ArrowDown"))
+	}
+	SetNVDASettings(b, nil)
 }
 
 // Native selection mode belongs to each document, as NVDA's

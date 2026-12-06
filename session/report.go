@@ -194,7 +194,8 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 
 // reportCurrentSelection speaks the selection (NVDA+Shift+Up arrow): browse
 // mode's, or otherwise the focused text field's or the page's, "… selected"
-// (the number of characters from 512 on), or "No selection". Pressed again
+// (the number of characters from MaxSelectionReportingLength, 512 by
+// default, on), or "No selection". Pressed again
 // it spells a short selection, a third time with character descriptions,
 // and a fourth time shows it in a window (shown is then set: NVDA says
 // nothing).
@@ -217,23 +218,30 @@ func reportCurrentSelection(a *announcer, browse bool, repeats int) (shown bool,
 		}
 		text = []rune(s)
 	}
+	// NVDA's text has no breaks between blocks, as in selectionMessage.
+	n := len(text) - strings.Count(string(text), "\n")
+	// In browse mode the blocks' line feeds are not part of NVDA's text.
+	spoken := string(text)
+	if browse {
+		spoken = strings.ReplaceAll(spoken, "\n", "")
+	}
 	switch {
 	case len(text) == 0:
 		sayNVDA(a, tr(a, "No selection"))
 	case repeats == 3:
-		openBrowseable(a, tr(a, "NVDA Message"), string(text)) // ui.browseableMessage's default title
+		openBrowseable(a, tr(a, "NVDA Message"), spoken) // ui.browseableMessage's default title
 		return true, nil
-	case repeats > 0 && len(text) < 512:
-		saySpelling(a, string(text), repeats > 1)
+	case repeats > 0 && n < maxSelectionLength(settingsOf(a)):
+		saySpelling(a, spoken, repeats > 1)
 	default:
-		sayNVDA(a, selectedMessage(localeOf(a), text))
+		sayNVDA(a, selectedMessage(localeOf(a), settingsOf(a), text))
 	}
 	return false, nil
 }
 
 // selectedMessage is NVDA's "… selected" for text (see selectionMessage).
-func selectedMessage(loc *nvdalocale.Locale, text []rune) string {
-	return selectionMessage(loc, "%s selected", text)
+func selectedMessage(loc *nvdalocale.Locale, set *preset.NVDASettings, text []rune) string {
+	return selectionMessage(loc, set, "%s selected", text)
 }
 
 // reportCurrentFocus speaks the focused element (NVDA+Tab) alone, its role

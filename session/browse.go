@@ -238,9 +238,6 @@ type nvdaState struct {
 }
 
 const (
-	// nvdaLinesPerPage is how far Page Up / Page Down move
-	// (virtualBuffers.linesPerPage).
-	nvdaLinesPerPage = 25
 	// Results reported for keys NVDA keeps from the page.
 	nvdaHandled = "NVDA browse mode handled this key: it didn't reach the page."
 	nvdaTrapped = "NVDA browse mode kept this key (no command is bound to it): it didn't reach the page."
@@ -494,7 +491,7 @@ func appendUtterances(a *announcer, n int, items ...preset.Announcement) []prese
 		a.vo = &voState{}
 	}
 	rememberVoiceOverSpeech(a.vo, kept) // for VO-Z and VO-Shift-C
-	kept = speakSymbols(func(code string) *nvdalocale.Locale { return localeFor(a, code) }, kept, symbolLevelOf(a.nvda), a.nvda != nil && nvdaSettingsOf(a.nvda).UnicodeNormalization)
+	kept = speakSymbols(func(code string) *nvdalocale.Locale { return localeFor(a, code) }, kept, symbolLevelOf(a.nvda), a.nvda != nil && nvdaSettingsOf(a.nvda).UnicodeNormalization, a.nvda == nil || nvdaSettingsOf(a.nvda).CLDRSymbols)
 	kept = speakVoiceOverSymbols(a.lang, kept, a.voText.punctuation) // VoiceOver's punctuation level (voiceover_punctuation.go)
 	if a.nvda != nil {
 		kept = speechFilter(a.nvda, kept, n)
@@ -986,6 +983,12 @@ func settingsOf(a *announcer) *preset.NVDASettings {
 		return nil
 	}
 	return &a.nvda.settings
+}
+
+// linesPerPage is how far Page Up / Page Down move in browse mode under a's
+// NVDA's settings (virtualBuffers.linesPerPage, 25 by default).
+func linesPerPage(a *announcer) int {
+	return preset.NVDALinesPerPageOf(nvdaSettingsOf(a.nvda))
 }
 
 // nvdaSettingsOf is st's settings, NVDA's defaults for nil.
@@ -1808,9 +1811,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	case k.base == "ArrowUp":
 		speakLine(a, buf, max(st.line-1, 0))
 	case k.base == "PageDown":
-		speakLine(a, buf, min(st.line+nvdaLinesPerPage, last))
+		speakLine(a, buf, min(st.line+linesPerPage(a), last))
 	case k.base == "PageUp":
-		speakLine(a, buf, max(st.line-nvdaLinesPerPage, 0))
+		speakLine(a, buf, max(st.line-linesPerPage(a), 0))
 	case k.base == "ArrowRight" || k.base == "ArrowLeft":
 		moveChar(a, buf, k.base == "ArrowRight")
 	case k.base == "Home" || k.base == "End":
@@ -2219,15 +2222,15 @@ func wordAt(text []rune, off int) string {
 	return string(text[off:end])
 }
 
-// charName is the character at off as NVDA says it, in loc.
-func charName(loc *nvdalocale.Locale, text []rune, off int) string {
+// charName is the character at off as NVDA says it, in loc, under set.
+func charName(loc *nvdalocale.Locale, set *preset.NVDASettings, text []rune, off int) string {
 	if off < 0 || off >= len(text) {
 		return nvdalocale.T(loc, "", "blank")
 	}
 	if unicode.IsSpace(text[off]) {
-		return spellName(loc, " ")
+		return spellName(loc, set, " ")
 	}
-	return spellName(loc, string(text[off]))
+	return spellName(loc, set, string(text[off]))
 }
 
 // quickNavKey is one quick navigation command: what it looks for, and the

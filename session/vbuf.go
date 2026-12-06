@@ -76,9 +76,15 @@ type vbufLine struct {
 	wraps bool
 }
 
-// vbufMaxLineLength is NVDA's default maximum line length in browse mode
-// (virtualBuffers.maxLineLength): longer lines wrap at a word boundary.
-const vbufMaxLineLength = 100
+// vbufMaxLineLength is NVDA's maximum line length in browse mode under set
+// (virtualBuffers.maxLineLength, 100 by default): longer lines wrap at a
+// word boundary.
+func vbufMaxLineLength(set *preset.NVDASettings) int {
+	if set == nil {
+		return preset.NVDAMaxLineLengthOf(preset.NVDADefaults())
+	}
+	return preset.NVDAMaxLineLengthOf(*set)
+}
 
 // lineText is l's text, as character navigation moves through it.
 func lineText(l vbufLine) string {
@@ -573,7 +579,7 @@ func vbufFromNodesAt(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, f
 		b.nodes[i].cat = preset.NVDABrowseCategory(set, b.nodes[i].field)
 	}
 	if root >= 0 {
-		w := &vbufWalker{b: b}
+		w := &vbufWalker{b: b, maxLen: vbufMaxLineLength(set)}
 		w.visit(root)
 		w.flush()
 	}
@@ -966,10 +972,11 @@ func (b *vbuf) stackOf(i int) []int {
 
 // vbufWalker lays the tree out in lines.
 type vbufWalker struct {
-	b     *vbuf
-	cur   vbufLine
-	n     int // characters on cur
-	added int // segments laid out so far
+	b      *vbuf
+	maxLen int // the maximum line length (vbufMaxLineLength)
+	cur    vbufLine
+	n      int // characters on cur
+	added  int // segments laid out so far
 }
 
 func (w *vbufWalker) flush() {
@@ -991,10 +998,10 @@ func (w *vbufWalker) wrap() {
 
 func (w *vbufWalker) add(s vbufSeg) {
 	w.added++
-	if s.field || utf8.RuneCountInString(s.text) <= vbufMaxLineLength-w.n {
+	if s.field || utf8.RuneCountInString(s.text) <= w.maxLen-w.n {
 		w.cur.segs = append(w.cur.segs, s)
 		w.n += utf8.RuneCountInString(s.text) + 1
-		if w.n > vbufMaxLineLength {
+		if w.n > w.maxLen {
 			w.wrap()
 		}
 		return
@@ -1019,7 +1026,7 @@ func (w *vbufWalker) add(s vbufSeg) {
 	}
 	for _, word := range words {
 		l := utf8.RuneCountInString(word)
-		if w.n+runLen+l > vbufMaxLineLength && (runLen > 0 || w.n > 0) {
+		if w.n+runLen+l > w.maxLen && (runLen > 0 || w.n > 0) {
 			if runLen > 0 {
 				w.cur.segs = append(w.cur.segs, vbufSeg{node: s.node, text: strings.Join(run, " "), at: runAt})
 			}
@@ -1210,11 +1217,11 @@ func symbolName(loc *nvdalocale.Locale, t string) string {
 
 // spellName is how NVDA spells a single character (speakSpelling): its
 // symbol name from NVDA's symbols ("comma", "star", "bullet"; loc's, or
-// English's for nil), its cldr.dic's under them ("🎉" "party popper"), the
-// character itself otherwise.
-func spellName(loc *nvdalocale.Locale, t string) string {
+// English's for nil), its cldr.dic's under them ("🎉" "party popper") unless
+// set has the cldr dictionary off, the character itself otherwise.
+func spellName(loc *nvdalocale.Locale, set *preset.NVDASettings, t string) string {
 	if loc != nil {
-		if name, ok := nvdalocale.SymbolName(loc, t); ok {
+		if name, ok := nvdalocale.SymbolName(symbolLocale(loc, set), t); ok {
 			return name
 		}
 		return t
@@ -1227,7 +1234,7 @@ func spellName(loc *nvdalocale.Locale, t string) string {
 			return name
 		}
 	}
-	if s, ok := cldrSymbols[t]; ok {
+	if s, ok := cldrSymbols[t]; ok && cldrOn(set) {
 		return s.replacement
 	}
 	return t

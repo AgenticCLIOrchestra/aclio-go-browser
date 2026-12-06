@@ -100,6 +100,37 @@ func TestE2EDocumentFormattingSettings(t *testing.T) {
 	if got, want := read(), [][]string{{"article", "Hello", "there"}, {"out of article", "After"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("articles on, links off: %q, want %q", got, want)
 	}
+
+	// reportRevisions: inserted and deleted content says so; off, it is
+	// layout, its text alone. VoiceOver is the same either way.
+	do(t, b, js(`document.body.innerHTML = '<p>Edit <del>old</del> <ins>new</ins> text</p><p>After</p>'`))
+	TakeAnnouncements(b)
+	revisions := func() ([][]string, [][]string) {
+		t.Helper()
+		var nvdaLines, voLines [][]string
+		browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+		for _, k := range []string{"Control+Home", "ArrowDown"} {
+			nvda, vo, _ := browseStep(t, b, press(k))
+			nvdaLines, voLines = append(nvdaLines, nvda), append(voLines, vo)
+		}
+		browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+		return nvdaLines, voLines
+	}
+	SetNVDASettings(b, nil)
+	on, voOn := revisions()
+	if want := [][]string{{"Edit", "deleted", "old", "inserted", "new", "text"}, {"After"}}; !reflect.DeepEqual(on, want) {
+		t.Errorf("revisions: %q, want %q", on, want)
+	}
+	s = preset.NVDADefaults()
+	s.ReportRevisions = false
+	SetNVDASettings(b, &s)
+	off, voOff := revisions()
+	if want := [][]string{{"Edit", "old", "new", "text"}, {"After"}}; !reflect.DeepEqual(off, want) {
+		t.Errorf("revisions off: %q, want %q", off, want)
+	}
+	if !reflect.DeepEqual(voOn, voOff) {
+		t.Errorf("VoiceOver %q with revisions on, %q off", voOn, voOff)
+	}
 }
 
 // Browse mode settings: with the audio indication off NVDA says the mode;
@@ -129,6 +160,41 @@ func TestE2EBrowseModeSettings(t *testing.T) {
 	}
 	if typed, err := b.active.Evaluate(`() => document.getElementById('k').textContent`); err != nil || !strings.HasSuffix(typed.(string), "z") {
 		t.Errorf("page saw %q (%v), want z", typed, err)
+	}
+
+	// virtualBuffers.linesPerPage: Page Down / Page Up move 25 lines by
+	// default, 5 set; maxLineLength: a line holds 100 characters by
+	// default, 20 set, wrapping at a word.
+	do(t, b, js(`let h = ''; for (let i = 1; i <= 40; i++) h += '<p>Line ' + i + '</p>';
+		document.body.innerHTML = '<p>alpha bravo charlie delta echo foxtrot golf hotel india juliet</p>' + h`))
+	SetNVDASettings(b, nil)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	for _, c := range []struct {
+		label string
+		set   func(*preset.NVDASettings)
+		keys  []string
+		want  [][]string
+	}{
+		{"defaults", nil, []string{"Control+Home", "PageDown", "PageUp"},
+			[][]string{{"alpha bravo charlie delta echo foxtrot golf hotel india juliet"}, {"Line 25"}, {"alpha bravo charlie delta echo foxtrot golf hotel india juliet"}}},
+		{"5 lines per page", func(s *preset.NVDASettings) { s.LinesPerPage = 5 }, []string{"Control+Home", "PageDown", "PageDown", "PageUp"},
+			[][]string{{"alpha bravo charlie delta echo foxtrot golf hotel india juliet"}, {"Line 5"}, {"Line 10"}, {"Line 5"}}},
+		{"20 characters a line", func(s *preset.NVDASettings) { s.MaxLineLength = 20 }, []string{"Control+Home", "ArrowDown", "ArrowDown", "ArrowDown"},
+			[][]string{{"alpha bravo charlie"}, {"delta echo foxtrot"}, {"golf hotel india"}, {"juliet"}}},
+	} {
+		s := preset.NVDADefaults()
+		if c.set != nil {
+			c.set(&s)
+		}
+		SetNVDASettings(b, &s)
+		var got [][]string
+		for _, k := range c.keys {
+			nvda, _, _ := browseStep(t, b, press(k))
+			got = append(got, nvda)
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: NVDA %q, want %q", c.label, got, c.want)
+		}
 	}
 }
 

@@ -105,7 +105,7 @@ func TestSpellItemsLocale(t *testing.T) {
 	if got, want := spellItems(loc, nil, "a&", false), []string{"a", "UND"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("a&: %q, want %q", got, want)
 	}
-	if got := preset.NVDASaid([]preset.Announcement{{Text: charName(loc, []rune(" "), 0), NVDA: true}}); !reflect.DeepEqual(got, []string{"space"}) {
+	if got := preset.NVDASaid([]preset.Announcement{{Text: charName(loc, nil, []rune(" "), 0), NVDA: true}}); !reflect.DeepEqual(got, []string{"space"}) {
 		t.Errorf("a space: %q, want English's name", got)
 	}
 }

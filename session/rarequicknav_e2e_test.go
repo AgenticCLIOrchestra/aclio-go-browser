@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // The rarer quick navigation keys: N past a block of links, P to a text
@@ -45,6 +46,20 @@ func TestE2ERareQuickNav(t *testing.T) {
 			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
 		}
 	}
+
+	// With reportRevisions off, A still finds inserted and deleted content
+	// (the annotation quick nav type is by role), which is layout: its text
+	// alone.
+	s := preset.NVDADefaults()
+	s.ReportRevisions = false
+	SetNVDASettings(b, &s)
+	browseStep(t, b, press("Control+Home"))
+	for _, want := range [][]string{{"old"}, {"new"}, {"no next annotation"}} {
+		if nvda, _, _ := browseStep(t, b, press("a")); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("a, revisions off: NVDA %q, want %q", nvda, want)
+		}
+	}
+	SetNVDASettings(b, nil)
 
 	// M on a frame with text: the frame, then its first line.
 	do(t, b, js(`document.body.innerHTML = '<p>Before</p><iframe title="Pay" srcdoc="<p>Inside the frame</p>"></iframe>'`))

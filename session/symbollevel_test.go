@@ -12,7 +12,7 @@ import (
 // feed shows it.
 func TestProcessSymbols(t *testing.T) {
 	spoken := func(text string, level symbolLevel) string {
-		return strings.Join(strings.Fields(processSymbols(text, level)), " ")
+		return strings.Join(strings.Fields(processSymbols(text, level, true)), " ")
 	}
 	for _, c := range []struct {
 		text                  string
@@ -49,7 +49,7 @@ func TestProcessSymbols(t *testing.T) {
 		}
 	}
 	// Spaces ending the text are dropped before anything else.
-	if got := processSymbols("a  ", symbolAll); got != "a" {
+	if got := processSymbols("a  ", symbolAll, true); got != "a" {
 		t.Errorf("trailing spaces: %q", got)
 	}
 }
@@ -58,7 +58,7 @@ func TestProcessSymbols(t *testing.T) {
 func TestSymbolGroupsNamed(t *testing.T) {
 	for _, g := range symbolGroups {
 		for _, r := range g.chars {
-			if s, ok := singleSymbol(r); !ok || s.replacement == "" {
+			if s, ok := singleSymbol(r, true); !ok || s.replacement == "" {
 				t.Errorf("%U (%q, level %d) has no name", r, r, g.level)
 			}
 		}
@@ -75,7 +75,7 @@ func TestSpeakSymbols(t *testing.T) {
 		{Text: "(sound: focus mode)", NVDA: true},
 		{Text: "a#", NVDA: true, NVDACutOff: true},
 		{Text: "𝐁𝐨𝐥𝐝 ﬁne", VoiceOver: true, NVDA: true},
-	}, symbolSome, true)
+	}, symbolSome, true, true)
 	want := []preset.Announcement{
 		{Text: "Q&A", VoiceOver: true},
 		{Text: "Q and A", NVDA: true},
@@ -89,7 +89,7 @@ func TestSpeakSymbols(t *testing.T) {
 		t.Errorf("got\n%+v\nwant\n%+v", got, want)
 	}
 	// Normalization off: as it is.
-	if got := speakSymbols(nil, []preset.Announcement{{Text: "𝐁𝐨𝐥𝐝", NVDA: true}}, symbolSome, false); got[0].Text != "𝐁𝐨𝐥𝐝" {
+	if got := speakSymbols(nil, []preset.Announcement{{Text: "𝐁𝐨𝐥𝐝", NVDA: true}}, symbolSome, false, true); got[0].Text != "𝐁𝐨𝐥𝐝" {
 		t.Errorf("normalization off: %q", got[0].Text)
 	}
 	// Moving onto a normalised character: what it normalises to, then
@@ -180,7 +180,7 @@ func TestSpeakVoiceOverSymbols(t *testing.T) {
 	// After NVDA's processing, as appendUtterances runs them: NVDA's feed is
 	// what speakSymbols alone gives it.
 	items := []preset.Announcement{{Text: "Q&A a+b", VoiceOver: true, NVDA: true}, {Text: "Saved 50%", VoiceOver: true, NVDA: true}}
-	nvdaOnly := speakSymbols(nil, items, symbolSome, false)
+	nvdaOnly := speakSymbols(nil, items, symbolSome, false, true)
 	both := speakVoiceOverSymbols("", nvdaOnly, preset.VoiceOverPunctuationSome)
 	if got, want := preset.NVDASaid(both), preset.NVDASaid(nvdaOnly); !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA's feed changed: %q, want %q", got, want)
@@ -211,7 +211,7 @@ func TestSymbolLevelKey(t *testing.T) {
 // one by the repeated-symbol rule.
 func TestCLDRSymbols(t *testing.T) {
 	spoken := func(text string, level symbolLevel) string {
-		return strings.Join(strings.Fields(processSymbols(text, level)), " ")
+		return strings.Join(strings.Fields(processSymbols(text, level, true)), " ")
 	}
 	for _, c := range []struct {
 		text, none, some string
@@ -242,12 +242,12 @@ func TestCLDRSymbols(t *testing.T) {
 		t.Error("cldr.dic's #⃣ line read")
 	}
 	// The variation selector cldr.dic's names leave out stays in the text.
-	if got := processSymbols("❤️", symbolSome); got != " red heart ️" {
+	if got := processSymbols("❤️", symbolSome, true); got != " red heart ️" {
 		t.Errorf("❤️: %q", got)
 	}
 	// Spelled by name, symbols.dic's first.
 	for ch, want := range map[string]string{"🎉": "party popper", "ℹ": "information", "✓": "check", "a": "a"} {
-		if got := spellName(nil, ch); got != want {
+		if got := spellName(nil, nil, ch); got != want {
 			t.Errorf("spellName(%q) = %q, want %q", ch, got, want)
 		}
 	}
@@ -263,7 +263,7 @@ func TestCLDRSymbols(t *testing.T) {
 		{Text: "✅ Saved", VoiceOver: true, NVDA: true},
 		{Text: "ℹ Tip", NVDA: true},
 		{Text: "🅰 𝐁", NVDA: true},
-	}, symbolSome, true)
+	}, symbolSome, true, true)
 	want := []preset.Announcement{
 		{Text: "✅ Saved", VoiceOver: true},
 		{Text: "check mark button Saved", NVDA: true},
@@ -272,6 +272,34 @@ func TestCLDRSymbols(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n%+v\nwant\n%+v", got, want)
+	}
+
+	// With the cldr dictionary off, symbols.dic's alone: an emoji (one
+	// character or a sequence) stays as it is, symbols.dic's are named.
+	for _, c := range []struct{ text, want string }{
+		{"✅ Saved", "✅ Saved"},
+		{"👍🏽 Q&A", "👍🏽 Q and A"},
+		{"🎉🎉🎉🎉", "🎉🎉🎉🎉"},
+		{"✓ Done", "check Done"},
+	} {
+		if got := strings.Join(strings.Fields(processSymbols(c.text, symbolSome, false)), " "); got != c.want {
+			t.Errorf("%q without cldr: %q, want %q", c.text, got, c.want)
+		}
+	}
+	off := preset.NVDADefaults()
+	off.CLDRSymbols = false
+	for ch, want := range map[string]string{"🎉": "🎉", "ℹ": "ℹ", "✓": "check"} {
+		if got := spellName(nil, &off, ch); got != want {
+			t.Errorf("spellName(%q) without cldr = %q, want %q", ch, got, want)
+		}
+	}
+	// "ℹ", unnamed, is spelled normalized ("i").
+	if got, ok := normalizedChar(nil, &off, 'ℹ'); !ok || got[0] != "i" {
+		t.Errorf("normalizedChar(ℹ) without cldr = %q, %v", got, ok)
+	}
+	if got := speakSymbols(nil, []preset.Announcement{{Text: "✅ Saved", VoiceOver: true, NVDA: true}}, symbolSome, true, false); !reflect.DeepEqual(got,
+		[]preset.Announcement{{Text: "✅ Saved", VoiceOver: true, NVDA: true}}) {
+		t.Errorf("without cldr: %+v", got)
 	}
 }
 

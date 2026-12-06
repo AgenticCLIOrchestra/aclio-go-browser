@@ -170,8 +170,8 @@ func TestVbufLines(t *testing.T) {
 		t.Fatalf("lines = %q", lines)
 	}
 	for _, l := range lines[2:] {
-		if len([]rune(l)) > vbufMaxLineLength {
-			t.Errorf("line longer than %d: %q", vbufMaxLineLength, l)
+		if len([]rune(l)) > 100 {
+			t.Errorf("line longer than 100: %q", l)
 		}
 	}
 	if got := buf.nodes[buf.lines[1].segs[0].node].field; got.Role != "" {
@@ -198,6 +198,25 @@ func TestVbufLines(t *testing.T) {
 	}
 	if want := []bool{false, false, true, false}; !reflect.DeepEqual(wraps, want) {
 		t.Errorf("wraps = %v, want %v", wraps, want)
+	}
+
+	// A maximum line length of 40 (virtualBuffers.maxLineLength) wraps the
+	// long text more often, each line at most 40 characters; 0 is NVDA's
+	// default, 100.
+	for _, c := range []struct {
+		max, lines, at int
+	}{{40, 6, 40}, {0, 4, 100}, {1000, 3, 1000}} {
+		set := preset.NVDADefaults()
+		set.MaxLineLength = c.max
+		buf := vbufFromNodes(nodes, pageDOM{display: display}, &set)
+		if len(buf.lines) != c.lines {
+			t.Errorf("max line length %d: %d lines, want %d", c.max, len(buf.lines), c.lines)
+		}
+		for _, l := range buf.lines {
+			if n := len([]rune(lineText(l))); n > c.at {
+				t.Errorf("max line length %d: line of %d characters: %q", c.max, n, lineText(l))
+			}
+		}
 	}
 }
 

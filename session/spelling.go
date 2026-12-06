@@ -57,7 +57,7 @@ func spellItems(loc *nvdalocale.Locale, set *preset.NVDASettings, text string, d
 				continue
 			}
 		}
-		out = append(out, capItems(loc, set, r, spellName(loc, string(r)))...)
+		out = append(out, capItems(loc, set, r, spellName(loc, set, string(r)))...)
 	}
 	return out
 }
@@ -97,7 +97,7 @@ func spellChar(a *announcer, text []rune, off int) []string {
 // spellCharIn is spellChar with the character's symbol from loc (the
 // text's language's; "cap" is NVDA's own).
 func spellCharIn(a *announcer, loc *nvdalocale.Locale, text []rune, off int) []string {
-	name := charName(loc, text, off)
+	name := charName(loc, settingsOf(a), text, off)
 	if off < 0 || off >= len(text) {
 		return []string{name}
 	}
@@ -154,9 +154,9 @@ func delayedDescriptionIn(a *announcer, loc *nvdalocale.Locale, text []rune, off
 // are NVDA's own).
 func spellAtCaretIn(a *announcer, loc *nvdalocale.Locale, text []rune, caret int) []string {
 	if caret < 0 || caret >= len(text) || text[caret] == '\n' {
-		return []string{charAtCaret(localeOf(a), text, caret)}
+		return []string{charAtCaret(localeOf(a), settingsOf(a), text, caret)}
 	}
-	name := charAtCaret(loc, text, caret)
+	name := charAtCaret(loc, settingsOf(a), text, caret)
 	if items, ok := normalizedChar(loc, settingsOf(a), text[caret]); ok {
 		return append(capItems(localeOf(a), settingsOf(a), text[caret], items[0]), items[1:]...)
 	}

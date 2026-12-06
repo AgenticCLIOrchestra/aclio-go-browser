@@ -97,11 +97,14 @@ var symbolRules = func() map[rune]speechSymbol {
 
 // singleSymbol is the symbol r is, if any: its name (nvdaSymbols, or a
 // braille pattern's), level and preserve; or, for one symbols.dic doesn't
-// have, cldr.dic's.
-func singleSymbol(r rune) (speechSymbol, bool) {
+// have, cldr.dic's with cldr.
+func singleSymbol(r rune, cldr bool) (speechSymbol, bool) {
 	name, ok := nvdaSymbols[string(r)]
 	if !ok {
 		if name = brailleSymbol(r); name == "" {
+			if !cldr {
+				return speechSymbol{}, false
+			}
 			s, ok := cldrSymbols[string(r)]
 			return s, ok
 		}
@@ -209,8 +212,9 @@ func pyWord(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) || 
 // processSymbols is NVDA's processText for text at level: each symbol it
 // finds, scanning from the start (a complex symbol first, then two or more
 // spaces ending the text, then a symbol repeated four times or more, then a
-// symbol), replaced as SpeechSymbolProcessor._regexpRepl does.
-func processSymbols(text string, level symbolLevel) string {
+// symbol), replaced as SpeechSymbolProcessor._regexpRepl does. cldr.dic's
+// symbols are among them with cldr (NVDASettings.CLDRSymbols).
+func processSymbols(text string, level symbolLevel, cldr bool) string {
 	rs := []rune(text)
 	var out strings.Builder
 	replace := func(s speechSymbol, matched string) {
@@ -243,7 +247,7 @@ next:
 				continue
 			}
 		}
-		if s, ok := singleSymbol(rs[i]); ok {
+		if s, ok := singleSymbol(rs[i], cldr); ok {
 			n := 1
 			for i+n < len(rs) && rs[i+n] == rs[i] {
 				n++
@@ -261,12 +265,12 @@ next:
 				continue
 			}
 		}
-		if m, ok := matchMulti(rs, i); ok {
+		if m, ok := matchMulti(rs, i, cldr); ok {
 			replace(m.sym, string(m.text))
 			i += len(m.text)
 			continue
 		}
-		if s, ok := singleSymbol(rs[i]); ok {
+		if s, ok := singleSymbol(rs[i], cldr); ok {
 			replace(s, string(rs[i]))
 		} else {
 			out.WriteRune(rs[i])
@@ -283,8 +287,9 @@ next:
 // speech, and stay as they are. Each item is processed with the locale of
 // its language (locFor of its Lang, "" for NVDA's own; locFor nil: nil):
 // with its own symbols, over English's (nvdalocale.ProcessSymbols); nil
-// with NVDA's own English.
-func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announcement, level symbolLevel, normalize bool) []preset.Announcement {
+// with NVDA's own English. Without cldr (NVDASettings.CLDRSymbols off),
+// cldr.dic's symbols are left out, a locale's too.
+func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announcement, level symbolLevel, normalize, cldr bool) []preset.Announcement {
 	out := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
 		if !it.NVDA || strings.HasPrefix(it.Text, "(sound: ") || it.Text == "(beep)" {
@@ -294,10 +299,13 @@ func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announc
 		var loc *nvdalocale.Locale
 		if locFor != nil {
 			loc = locFor(it.Lang)
+			if !cldr {
+				loc = nvdalocale.WithoutCLDR(loc)
+			}
 		}
 		processed, ok := nvdalocale.ProcessSymbols(loc, it.Text, int(level))
 		if !ok {
-			processed = processSymbols(it.Text, level)
+			processed = processSymbols(it.Text, level, cldr)
 		}
 		// Then Unicode normalization (unicodeNormalization; see
 		// normalize.go), as processText does after the symbols.

@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // Text selection in the simulated NVDA's browse mode, as NVDA's
@@ -77,10 +78,10 @@ func moveCaretTo(st *nvdaState, buf *vbuf, starts []int, pos int) {
 
 // selectionText is how NVDA says a selected or unselected piece of text: a
 // single character spelled, blank text as "blank", line breaks as spaces,
-// in loc.
-func selectionText(loc *nvdalocale.Locale, t []rune) string {
+// in loc, under set.
+func selectionText(loc *nvdalocale.Locale, set *preset.NVDASettings, t []rune) string {
 	if len(t) == 1 {
-		return charName(loc, t, 0)
+		return charName(loc, set, t, 0)
 	}
 	s := strings.Join(strings.Fields(string(t)), " ")
 	if s == "" {
@@ -135,40 +136,46 @@ func speakSelectionChange(a *announcer, text []rune, old, new selection, general
 	loc := localeOf(a)
 	if !generalize {
 		for _, t := range selected {
-			sayNVDA(a, selectionMessage(loc, "%s selected", t))
+			sayNVDA(a, selectionMessage(loc, settingsOf(a), "%s selected", t))
 		}
 		for _, t := range unselected {
-			sayNVDA(a, selectionMessage(loc, "%s unselected", t))
+			sayNVDA(a, selectionMessage(loc, settingsOf(a), "%s unselected", t))
 		}
 		return
 	}
 	if len(selected) > 0 {
-		sayNVDA(a, selectionMessage(loc, "%s selected", piece(ns, ne)))
+		sayNVDA(a, selectionMessage(loc, settingsOf(a), "%s selected", piece(ns, ne)))
 	}
 	switch {
 	case len(unselected) == 0:
 	case !newCollapsed:
-		sayNVDA(a, selectionMessage(loc, "%s selected instead", piece(ns, ne)))
+		sayNVDA(a, selectionMessage(loc, settingsOf(a), "%s selected instead", piece(ns, ne)))
 	default:
 		sayNVDA(a, nvdalocale.T(loc, "", "selection removed"))
 	}
 }
 
-// maxSelectionReportingLength is NVDA's default for how long a selection's
-// text it reads; from there on it says how many characters.
-const maxSelectionReportingLength = 512
-
 // selectionMessage is NVDA's message msg ("%s selected", "%s unselected",
-// "%s selected instead")
-// for text (speech's _getSelectionMessageSpeech), in loc: with the text, or
-// from maxSelectionReportingLength characters on, how many ("1,000
-// characters selected"). The count is of NVDA's own text, which has no line
-// break between blocks (flatText's "\n").
-func selectionMessage(loc *nvdalocale.Locale, msg string, text []rune) string {
-	if n := len(text) - strings.Count(string(text), "\n"); n >= maxSelectionReportingLength {
+// "%s selected instead") for text (speech's _getSelectionMessageSpeech), in
+// loc, under set: with the text, or from its MaxSelectionReportingLength
+// characters on (speech.maxSelectionReportingLength, 512 by default), how
+// many ("1,000 characters selected"). The count is of NVDA's own text,
+// which has no line break between blocks (flatText's "\n").
+func selectionMessage(loc *nvdalocale.Locale, set *preset.NVDASettings, msg string, text []rune) string {
+	if n := len(text) - strings.Count(string(text), "\n"); n >= maxSelectionLength(set) {
 		return nvdalocale.TF(loc, "", msg, nvdalocale.TN(loc, "", "%d character", "%d characters", n, n))
 	}
-	return nvdalocale.TF(loc, "", msg, selectionText(loc, text))
+	return nvdalocale.TF(loc, "", msg, selectionText(loc, set, text))
+}
+
+// maxSelectionLength is set's MaxSelectionReportingLength (nil: NVDA's
+// defaults), how long a selection's text NVDA reads: from there on it says
+// how many characters.
+func maxSelectionLength(set *preset.NVDASettings) int {
+	if set == nil {
+		return preset.NVDAMaxSelectionReportingLengthOf(preset.NVDADefaults())
+	}
+	return preset.NVDAMaxSelectionReportingLengthOf(*set)
 }
 
 // selectKey handles the selection keys of browse mode: Shift with the arrow
@@ -240,9 +247,9 @@ func selectKey(a *announcer, buf *vbuf, k key) (bool, error) {
 	case k.base == "ArrowUp":
 		new.active = prevLine(1)
 	case k.base == "PageDown":
-		new.active = nextLine(nvdaLinesPerPage)
+		new.active = nextLine(linesPerPage(a))
 	case k.base == "PageUp":
-		new.active = prevLine(nvdaLinesPerPage)
+		new.active = prevLine(linesPerPage(a))
 	case k.base == "End":
 		new.active = lineEnd
 	case k.base == "Home":
@@ -274,7 +281,7 @@ func unselect(a *announcer, buf *vbuf, old selection) error {
 		e = len(text)
 	}
 	if s < e {
-		sayNVDA(a, selectionMessage(localeOf(a), "%s unselected", text[s:e]))
+		sayNVDA(a, selectionMessage(localeOf(a), settingsOf(a), "%s unselected", text[s:e]))
 	}
 	a.nvda.sel = nil
 	return syncAppSelection(a, buf)

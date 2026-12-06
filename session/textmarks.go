@@ -22,6 +22,12 @@ import (
 // entering a spelling or grammar error it says "spelling error" / "grammar
 // error", leaving one "out of spelling error" only moving by character or
 // word (extraDetail); entering marked text "marked", leaving it "not marked".
+// With reportSpellingErrors2's sound flag (NVDASettings.SpellingErrorReport
+// sound or speechAndSound), entering an error plays NVDA's error sound
+// (waves\textError.wav, a WaveFileCommand), recorded as textErrorSound,
+// "(sound: text error)", as typing alerts record it: before "spelling
+// error", or instead of it without the speech flag. "out of …" is said with
+// either flag (_shouldReportOutOfError).
 
 // textMarks are the markers over a run of text.
 type textMarks struct {
