@@ -84,7 +84,8 @@ func TestE2EFocusEnteredTableCell(t *testing.T) {
 // aria-selected, with no aria-activedescendant: NVDA reports each option
 // newly selected as focus (event_selection on an item inside what the focus
 // controls), alone; VoiceOver says nothing. Unselecting says nothing, nor
-// does selecting in a list box the focus doesn't control.
+// does selecting in a list box the focus doesn't control; once it controls
+// it too, as a second aria-controls target, it does.
 func TestE2EControlsSelection(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -92,7 +93,7 @@ func TestE2EControlsSelection(t *testing.T) {
 		+ '<div role="listbox" id="cities" aria-label="Cities">'
 		+ '<div role="option" id="o1" aria-selected="false">Paris</div>'
 		+ '<div role="option" id="o2" aria-selected="false">Rome</div></div>'
-		+ '<div role="listbox" aria-label="Other"><div role="option" id="x1" aria-selected="false">Oslo</div></div>'`))
+		+ '<div role="listbox" id="other" aria-label="Other"><div role="option" id="x1" aria-selected="false">Oslo</div></div>'`))
 	do(t, b, js(`document.getElementById('city').focus()`))
 	TakeAnnouncements(b)
 	sel := func(id, v string) string {
@@ -110,6 +111,14 @@ func TestE2EControlsSelection(t *testing.T) {
 	do(t, b, js(sel("x1", "true")))
 	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); len(nvda) != 0 || len(vo) != 0 {
 		t.Errorf("unselected, or outside: NVDA %q, VoiceOver %q, want nothing", nvda, vo)
+	}
+	// Every aria-controls target counts, as NVDA loops over controllerFor:
+	// the selection in the second one is reported.
+	do(t, b, js(sel("x1", "false")+`; document.getElementById('city').setAttribute('aria-controls', 'missing cities other')`))
+	TakeAnnouncements(b)
+	do(t, b, js(sel("x1", "true")))
+	if vo, nvda := heardBoth(t, b, "1 of 1", 2*time.Second); !reflect.DeepEqual(nvda, []string{"Oslo", "1 of 1"}) || len(vo) != 0 {
+		t.Errorf("Oslo selected in the second target: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	// Focus stayed on the combo box: NVDA+Tab says it.
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); len(nvda) == 0 || nvda[0] != "City" {

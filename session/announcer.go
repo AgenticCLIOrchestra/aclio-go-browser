@@ -169,32 +169,32 @@ const announcerJS = `(() => {
     if (ms.some((m) => m.target.contains(el) || (ad && m.target.contains(ad)))) recordNVDA();
   }).observe(document, { attributes: true, subtree: true, attributeFilter: NVDA_WATCH });
   // An item becoming selected (aria-selected="true") inside what the
-  // focused element controls: its first aria-controls target that exists
-  // (Chromium's IA2 CONTROLLER_FOR relation, NVDA's controllerFor), with no
-  // active descendant (that is the focus NVDA has then). Chromium fires
+  // focused element controls: any of its aria-controls targets that exist
+  // (Chromium's IA2 CONTROLLER_FOR relations, all of which NVDA's
+  // controllerFor loops over), with no active descendant (that is the focus
+  // NVDA has then). Chromium fires
   // EVENT_OBJECT_SELECTION on it, unless its container is multiselectable
   // with others selected (EVENT_OBJECT_SELECTIONADD, which NVDA doesn't
   // report), and NVDA reports it as focus (NVDAObject.event_selection). It is
   // queued for NVDA alone, as a selection (selection()).
   const controlled = (el) => {
     const root = el.getRootNode();
-    for (const id of (el.getAttribute('aria-controls') || '').trim().split(/\s+/).filter(Boolean)) {
-      const t = (root.getElementById ? root.getElementById(id) : null) || document.getElementById(id);
-      if (t) return t;
-    }
-    return null;
+    return (el.getAttribute('aria-controls') || '').trim().split(/\s+/).filter(Boolean)
+      .map((id) => (root.getElementById ? root.getElementById(id) : null) || document.getElementById(id)).filter(Boolean);
   };
   const isSelected = (n) => (n.getAttribute('aria-selected') || '').trim().toLowerCase() === 'true';
   const SELECT_CONTAINERS = '[role~="listbox" i], [role~="grid" i], [role~="treegrid" i], [role~="tree" i], [role~="tablist" i]';
   new MutationObserver((ms) => {
     const el = focused();
     if (!el || isFrame(el) || activeOf(el)) return;
-    const c = controlled(el);
-    if (!c) return;
+    const targets = controlled(el);
+    if (!targets.length) return;
     const seen = new Set();
     for (const m of ms) {
       const t = m.target;
-      if (seen.has(t) || t === c || !c.contains(t) || !isSelected(t) || (m.oldValue || '').trim().toLowerCase() === 'true') continue;
+      // The innermost target it is in, if any.
+      const c = targets.filter((c) => c !== t && c.contains(t)).reduce((a, b) => (a && !a.contains(b) ? a : b), null);
+      if (seen.has(t) || !c || !isSelected(t) || (m.oldValue || '').trim().toLowerCase() === 'true') continue;
       seen.add(t);
       if (t.checkVisibility && !t.checkVisibility({ visibilityProperty: true })) continue;
       const box = (t.parentElement && t.parentElement.closest(SELECT_CONTAINERS)) || c;

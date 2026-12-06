@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.149.0] - 2026-12-06
 
 ### Added
-- NVDA reports an item that becomes selected (`aria-selected="true"`) inside what the focused element controls (its `aria-controls` target, Chromium's IA2 controller-for relation), with no `aria-activedescendant`, as focus, alone ("Rome 2 of 2"), cancelling its speech first, as NVDA's `event_selection` does on Chromium's EVENT_OBJECT_SELECTION; focus stays put, and VoiceOver says nothing of it
+- NVDA reports an item that becomes selected (`aria-selected="true"`) inside what the focused element controls (any of its `aria-controls` targets, each a Chromium IA2 controller-for relation, which NVDA loops over), with no `aria-activedescendant`, as focus, alone ("Rome 2 of 2"), cancelling its speech first, as NVDA's `event_selection` does on Chromium's EVENT_OBJECT_SELECTION; focus stays put, and VoiceOver says nothing of it
 - In a rich text editor (a contenteditable) in focus mode, NVDA's table navigation: Control+Alt with the arrows, Page Up / Page Down and Home / End move the caret by table cell, and NVDA+Control+Alt with the arrows read a row or column, as in browse mode (NVDA's `Ia2Web.Editor` is a `DocumentWithTableNavigation`), over the editor's text with its speech state
 - In a rich text editor, the `singleLineBreak` / `multiLineBreak` paragraph styles move the caret (a line the editor wraps doesn't end a paragraph), and Alt+ArrowDown / ArrowUp move it by sentence, the sentence read with its fields
 - `preset.NVDAFocusCancel`, `ContextItem.TableCell`
