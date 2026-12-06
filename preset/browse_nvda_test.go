@@ -98,7 +98,7 @@ func TestNVDABrowseEnter(t *testing.T) {
 		// is layout (its text, no role).
 		{"date input by F", BrowseField{Role: "textbox", ChromeRole: "Date", Name: "Born", Content: "mm/dd/yyyy"}, BrowseQuickNav, []string{"Born", "date edit", "mm/dd/yyyy"}},
 		{"time input by line", BrowseField{Role: "textbox", ChromeRole: "InputTime", Name: "At", NameExplicit: true, Content: "--:--"}, BrowseCaret, []string{"At", "grouping", "--:--"}},
-		{"colour input by line", BrowseField{Role: "button", ChromeRole: "ColorWell", Name: "Ink", NameExplicit: true, Value: "#000000"}, BrowseCaret, []string{"color chooser", "#000000", "Ink"}},
+		{"colour input by line", BrowseField{Role: "button", ChromeRole: "ColorWell", Name: "Ink", NameExplicit: true, Value: "#000000"}, BrowseCaret, []string{"color chooser", "0% red 0% green 0% blue", "Ink"}},
 		{"timer", BrowseField{Role: "timer", Content: "5"}, BrowseCaret, nil},
 		{"comment", BrowseField{Role: "comment", Content: "Check"}, BrowseCaret, nil},
 	} {

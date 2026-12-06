@@ -1,6 +1,7 @@
 package preset
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -95,6 +96,21 @@ func behaviourKindNVDA(e element, r nvdaRole) string {
 		return "BUTTON"
 	}
 	return r.kind
+}
+
+// valueNVDA is the value NVDA reads for e: e's, but a colour input's (a
+// ColorWell) is Chromium's GetValueForColorWell on Windows, percentages
+// ("100% red 0% green 0% blue") from the input's #rrggbb, by integer
+// division.
+func valueNVDA(e element) string {
+	if e.chromeRole != "ColorWell" || len(e.value) != 7 || e.value[0] != '#' {
+		return e.value
+	}
+	c, err := strconv.ParseUint(e.value[1:], 16, 32)
+	if err != nil {
+		return e.value
+	}
+	return fmt.Sprintf("%d%% red %d%% green %d%% blue", (c>>16&255)*100/255, (c>>8&255)*100/255, (c&255)*100/255)
 }
 
 // nvdaSilentRolesOnFocus are the roles NVDA doesn't speak on focus when the
@@ -704,7 +720,7 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 		levelLast = false
 	}
 	out = appendNonEmpty(out, e.name)
-	value := e.value
+	value := valueNVDA(e)
 	// An editable field has navigable text: NVDA reads its text at the
 	// caret after the rest instead of its value (getObjectSpeech's
 	// shouldReportTextContent).
@@ -895,8 +911,8 @@ func changedItemsNVDA(loc *nvdalocale.Locale, s NVDASettings, e, before element)
 	var out []string
 	// An editable field's value change isn't spoken
 	// (EditableTextWithAutoSelectDetection): its typed characters are.
-	if e.value != before.value && !slices.Contains(nvdaSilentValueRoles, r.kind) && !editableNVDA(e, r) {
-		out = appendNonEmpty(out, e.value)
+	if valueNVDA(e) != valueNVDA(before) && !slices.Contains(nvdaSilentValueRoles, r.kind) && !editableNVDA(e, r) {
+		out = appendNonEmpty(out, valueNVDA(e))
 	}
 	was := stateWordsNVDA(loc, s, before, roleOfNVDA(before), nvdaChange)
 	for _, w := range stateWordsNVDA(loc, s, e, r, nvdaChange) {

@@ -269,7 +269,7 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 		nvda, vo []string
 	}{
 		{`[aria-label="At"]`, []string{"At", "grouping", "blank"}, []string{"At", "time field", fieldHint}},
-		{`[aria-label="Ink"]`, []string{"Ink", "color chooser", "number 000000"}, nil},
+		{`[aria-label="Ink"]`, []string{"Ink", "color chooser", "0 percent red 0 percent green 0 percent blue"}, nil},
 		{`[role="timer"]`, []string{"Countdown", "clock"}, []string{"Countdown", "timer"}},
 		{`[role="comment"] button`, []string{"comment", "Reply", "button"}, []string{"Reply", "button", buttonHint}},
 		{`[role="suggestion"] button`, []string{"suggestion", "inserted", "Accept", "button"}, []string{"Accept", "button", buttonHint}},
@@ -290,12 +290,12 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 		want []string
 	}{
 		{"Control+Home", []string{"button", "Start"}},
-		{"ArrowDown", []string{"Born", "date edit", "mm slash dd slash yyyy", "At", "grouping", "-- : -- --", "color chooser", "number 000000", "Ink"}},
+		{"ArrowDown", []string{"Born", "date edit", "mm slash dd slash yyyy", "At", "grouping", "-- : -- --", "color chooser", "0 percent red 0 percent green 0 percent blue", "Ink"}},
 		{"ArrowDown", []string{"5"}},
 		{"Control+Home", []string{"button", "Start"}},
 		{"f", []string{"Born", "date edit", "mm slash dd slash yyyy"}},
 		{"f", []string{"At", "grouping", "-- : -- --"}},
-		{"f", []string{"Ink", "color chooser", "number 000000"}},
+		{"f", []string{"Ink", "color chooser", "0 percent red 0 percent green 0 percent blue"}},
 		{"Control+Home", []string{"button", "Start"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {

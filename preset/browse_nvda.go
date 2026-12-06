@@ -323,7 +323,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		}
 		out = appendNonEmpty(out, currentNVDA(loc, f.Current))
 		out = append(out, detailsNVDA(loc, f.Details)...)
-		value := f.Value
+		value := valueNVDA(browseElement(f))
 		if value == f.Name || value == f.Content || slices.Contains(nvdaSilentValueRoles, r.kind) {
 			value = ""
 		}

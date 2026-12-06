@@ -64,7 +64,8 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born")}, []string{"Born", "date edit", "blank"}},
 		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Week")}, []string{"Week", "date edit", "blank"}},
 		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "InputTime", Name: ptr("At")}, []string{"At", "grouping", "blank"}},
-		{&FocusedElement{Role: ptr("button"), ChromeRole: "ColorWell", Name: ptr("Ink"), Value: ptr("#000000")}, []string{"Ink", "color chooser", "#000000"}},
+		{&FocusedElement{Role: ptr("button"), ChromeRole: "ColorWell", Name: ptr("Ink"), Value: ptr("#000000")}, []string{"Ink", "color chooser", "0% red 0% green 0% blue"}},
+		{&FocusedElement{Role: ptr("button"), ChromeRole: "ColorWell", Name: ptr("Shade"), Value: ptr("#ff8000")}, []string{"Shade", "color chooser", "100% red 50% green 0% blue"}},
 		// role=timer is ROLE_SYSTEM_CLOCK; comment and suggestion Chrome's
 		// IA2_ROLE_COMMENT and IA2_ROLE_SUGGESTION.
 		{&FocusedElement{Role: ptr("timer"), Name: ptr("Countdown")}, []string{"Countdown", "clock"}},
