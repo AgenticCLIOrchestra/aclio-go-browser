@@ -335,6 +335,20 @@ ed.addEventListener('input', () => {
 		t.Errorf("off: NVDA %q, want no error sound", nvda)
 	}
 	notVoiceOvers(t, "spelling", append(voOn, voOff...), textErrorSound)
+	// reportSpellingErrors2 reported by sound or in braille alone isn't off:
+	// the alert still sounds. Off (ReportSpellingErrors), it doesn't.
+	for _, report := range []preset.NVDASpellingErrorReport{preset.NVDASpellingSound, preset.NVDASpellingBraille} {
+		SetNVDASettings(b, settingsWith(func(s *preset.NVDASettings) { s.SpellingErrorReport = report }))
+		if nvda, _ := type_(" teh "); !slices.Contains(nvda, textErrorSound) {
+			t.Errorf("reported by %s: NVDA %q, want the error sound", report, nvda)
+		}
+	}
+	SetNVDASettings(b, settingsWith(func(s *preset.NVDASettings) {
+		s.ReportSpellingErrors, s.SpellingErrorReport = false, preset.NVDASpellingSound
+	}))
+	if nvda, _ := type_(" teh "); slices.Contains(nvda, textErrorSound) {
+		t.Errorf("spelling errors off: NVDA %q, want no error sound", nvda)
+	}
 	SetNVDASettings(b, nil)
 	browseStep(t, b, press("NVDA+S")) // talk, then on-demand
 	if nvda, _ := type_("teh "); slices.Contains(nvda, textErrorSound) {

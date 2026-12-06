@@ -696,7 +696,7 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
   a rich text editor, read with its fields as moving by line reads it. An empty line is "blank".
 - **NVDA+Shift+Up arrow** (`reportCurrentSelection`) reads the selection: browse mode's, or the focused field's or
   the page's. It says "… selected", or from 512 characters on "N characters selected" (NVDA's
-  `maxSelectionReportingLength`), or "No selection".
+  `maxSelectionReportingLength`, `NVDASettings.MaxSelectionReportingLength`), or "No selection".
 - **NVDA+Tab** (`reportCurrentFocus`) reads the focused element alone, or its active descendant, with its role always
   spoken (`preset.NVDAReportFocus`), as NVDA asks for it: with `OutputReason.QUERY`, whose state rules keep what focus
   drops (`processAndLabelStates` returns early). It says "focused" (Chromium's `STATE_SYSTEM_FOCUSED`, also on a
@@ -777,7 +777,7 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
 
 **Pressing twice or three times**, as NVDA's `getLastScriptRepeatCount`: the same key again, with no other action
 between, is a repeated press. An agent's presses never come within NVDA's half second, so the gap isn't timed.
-- **Second press:** NVDA+Up arrow, NVDA+Shift+Up arrow (a selection under 512 characters), NVDA+Tab (the focused
+- **Second press:** NVDA+Up arrow, NVDA+Shift+Up arrow (a selection under `MaxSelectionReportingLength`, 512, characters), NVDA+Tab (the focused
   element's name), NVDA+T, NVDA+C and the review cursor's current line and word (Numpad8, Numpad5) spell what they
   report. Each character is said separately (in one speak call), by its symbol name: "D", "o", "c", "space", "dash".
 - **Third press:** the same with character descriptions (NVDA's English `characterDescriptions.dic`, letters only:
@@ -879,7 +879,8 @@ level most").
   character, typed characters) names an emoji the same way, and a character a symbol names isn't spelled normalized
   ("ℹ" is "information", not "i"). The variation selector (U+FE0F) after an emoji, which CLDR's names leave out, stays
   in the text. The data is NVDA's English `cldr.dic` from its `nvda-cldr` submodule, Unicode CLDR data under the
-  Unicode License, kept apart from the code in `session/cldr/` (its `README.md` says where it comes from).
+  Unicode License, kept apart from the code in `session/cldr/` (its `README.md` says where it comes from). With
+  `NVDASettings.CLDRSymbols` off (the dictionary left out), emoji are left as they are.
 
 An item whose text this changes is NVDA's alone, beside VoiceOver's, which keeps the page's text.
 
@@ -981,7 +982,12 @@ the defaults. `session.NVDASettings` reads them as they are now.
   states or "out of …" (`ControlField.getPresentationCategory`'s layout). Articles are off by default, so an article
   isn't announced unless `ReportArticles` is on. Landmarks off also leaves out the landmarks focus moves into, and tables
   off an unnamed table. `ReportClickable` off leaves out "clickable", `ReportSpellingErrors` off "spelling error" and
-  "grammar error" (highlights off, "marked" too). A table Chromium guesses is only for layout (its `LayoutTable` role:
+  "grammar error" (highlights off, "marked" too). `ReportRevisions` (NVDA's `reportRevisions`, on) off makes inserted
+  and deleted content (`<ins>`, `<del>`) layout: no "inserted" / "deleted", its text read alone, though A still finds
+  it (NVDA's `annotation` quick navigation is by role). `SpellingErrorReport` (NVDA's `reportSpellingErrors2` flags; ""
+  is `speech`, the default) is how `ReportSpellingErrors` reports an error entered: `speech` ("spelling error"),
+  `sound` (NVDA's error sound, "(sound: text error)", instead), `speechAndSound` (the sound, then "spelling error") or
+  `braille` (nothing spoken); "out of spelling error" is said with speech or sound. A table Chromium guesses is only for layout (its `LayoutTable` role:
   no headers, one row, …) is layout too, as in NVDA by default: its cells read as plain lines, T skips it and table
   navigation says "Not in a table cell". `IncludeLayoutTables` (NVDA's `includeLayoutTables`, off) reads it as a table.
 - **Font formatting while reading:** `ReportFontName`, `ReportFontSize`, `ReportFontAttributes` (bold, italic,
@@ -1008,6 +1014,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
   `UseScreenLayout` off (NVDA's `useScreenLayout`), a new line starts at each link, button, field and other inline
   element, as NVDA's line search stops before any element with content of its own: "Read the" then "link terms
   first.".
+  `MaxLineLength` (NVDA's `virtualBuffers.maxLineLength`, 100; 0 is the default, up to 1000) is the most
+  characters on one browse mode line, longer text wrapping at a word; `LinesPerPage` (`linesPerPage`, 25; 0 is the
+  default, else 5 to 150) is how far Page Up / Page Down move, selecting with Shift.
 - **Review cursor:** `FollowCaret` (the browse mode cursor moves the review cursor) and `FollowFocus` (focus moves the
   navigator object). `FollowMouse` (NVDA's `followMouse`, off) moves the navigator object to the object under the
   pointer as it moves, and the review cursor to the character under it.
@@ -1061,8 +1070,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
 - **Typing alerts:** `AlertForSpellingErrors` (NVDA's `alertForSpellingErrors`, on): in an editable field, a space or
   punctuation typed after a word whose last character has a spelling error marker plays NVDA's error sound,
   "(sound: text error)" (`EditableTextBase._reportErrorInPreviousWord`). The marker is a CSS `spelling-error` highlight
-  (see NVDA+F), which only a rich text editor's text can have; not with `ReportSpellingErrors` off, nor in the off and
-  on-demand speech modes. `BeepForLowercaseWithCapsLock` (NVDA's `beepForLowercaseWithCapslock`, on): a lowercase
+  (see NVDA+F), which only a rich text editor's text can have; not with `ReportSpellingErrors` off (whatever its
+  `SpellingErrorReport`, braille alone included), nor in the off and on-demand speech modes. `BeepForLowercaseWithCapsLock` (NVDA's `beepForLowercaseWithCapslock`, on): a lowercase
   letter typed while Caps Lock is on beeps, "(sound: lowercase with caps lock beep)". Caps Lock is a `press` of
   `CapsLock` on its own (NVDA's modifier is Insert): NVDA says "caps lock on" / "caps lock off" (not in sleep mode),
   and while it is on a letter key types the other case, as in Windows (`a` types "A", `Shift+a` "a"); `type` types
@@ -1071,6 +1080,13 @@ the defaults. `session.NVDASettings` reads them as they are now.
   (see cut-off speech), and `SpeakTypedCharacters`, `SpeakTypedWords` (`off`, `editControls` or `always`; "" is the
   default), `SpeakCommandKeys` and `SymbolLevel` (`none`, `some`, `most` or `all`), which NVDA+2, NVDA+3, NVDA+4 and
   NVDA+P change from there (see typing and the symbol level).
+- **Selection length:** `MaxSelectionReportingLength` (NVDA's `speech.maxSelectionReportingLength`, 512; 0 is the
+  default, else 1 to 10000): from that many characters on, a selection is reported by how many ("600 characters
+  selected") instead of its text, as it changes, by NVDA+Shift+Up arrow (which spells only a shorter one) and for a
+  field's preselected text on focus.
+- **CLDR symbols:** `CLDRSymbols` (NVDA's `cldr` entry of `speech.symbolDictionaries`, on) off leaves emoji and the
+  other characters only `cldr.dic` names as they are ("✅ Saved"), in English and a locale's `cldr.dic` alike
+  (`nvdalocale.WithoutCLDR`); `symbols.dic`'s symbols are still named.
 
 Five keys toggle settings in every mode, as NVDA's `globalCommands` do:
 - **NVDA+5:** live regions ("report dynamic content changes off").
@@ -1106,7 +1122,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 
 - **The virtual buffer:** the active tab as lines, built from Chromium's accessibility tree (what NVDA
   reads through Chrome) and each element's CSS `display` (a block starts a new line, inline content stays on it),
-  wrapping at 100 characters. A text's own line feeds (a `<pre>`'s, which Chromium keeps) break lines too, as NVDA's
+  wrapping at 100 characters (`NVDASettings.MaxLineLength`). A text's own line feeds (a `<pre>`'s, which Chromium keeps) break lines too, as NVDA's
   buffer does, so code reads line by line. A link, button, heading or form field is read as one piece. Iframes' documents
   (same-origin, cross-origin and `srcdoc` alike) are in it, inside their `<iframe>`, as in NVDA's Chrome buffer: an
   iframe is a frame container ("Pay frame" entering it, named by its `title`, "out of frame" leaving), and its
@@ -1137,7 +1153,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   is how NVDA tells it apart. A description that is the element's text isn't repeated (one equal to its name is).
 - **Reading keys** (the `press` action): ArrowDown / ArrowUp read the next / previous line (at either end, the same line
   again), ArrowRight / ArrowLeft a character, Control+ArrowRight / Control+ArrowLeft a word, Home / End the line's
-  first / last character, PageDown / PageUp move 25 lines, Control+Home / Control+End go to the top / bottom, and
+  first / last character, PageDown / PageUp move 25 lines (`NVDASettings.LinesPerPage`), Control+Home / Control+End go to the top / bottom, and
   Moving by character or word says, before the character or word, the fields it leaves and enters (speech's
   `extraDetail`): "out of link" or "out of main landmark" for each one left, then what each one entered is, without
   its text ("same page link", "list with 2 items"). A list item counts here as it doesn't by line: "list item",
@@ -1280,12 +1296,12 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **Selecting and copying** (NVDA's cursorManager and `speech.speakSelectionChange`): Shift+ArrowRight / Shift+ArrowLeft
   select by character, Shift+Control+ArrowRight / ArrowLeft by word, Shift+ArrowDown / Shift+ArrowUp by line,
   Shift+Control+ArrowDown / Shift+Control+ArrowUp by paragraph (NVDA's browse mode paragraph: a line without the
-  100-character wrapping, so a long paragraph is selected whole), Shift+PageDown / Shift+PageUp by 25 lines,
+  100-character wrapping, so a long paragraph is selected whole), Shift+PageDown / Shift+PageUp by 25 lines (`LinesPerPage`),
   Shift+Home / Shift+End to the line's start / end, Shift+Control+Home /
   Shift+Control+End to the top / bottom, and Control+A everything (cursorManager's `selectAll`: the cursor goes to the
   end, and pressed again it says nothing, as nothing changed). NVDA says what became selected ("ead selected") or
   unselected ("ad unselected"), spelling a single character ("space selected"). From 512 characters on
-  (`maxSelectionReportingLength`), it says how many instead ("539 characters selected"), counted in NVDA's text, which
+  (`maxSelectionReportingLength`, `NVDASettings.MaxSelectionReportingLength`), it says how many instead ("539 characters selected"), counted in NVDA's text, which
   has no line break between blocks and a space where a long line wraps. Moving the cursor without Shift drops
   the selection ("Read unselected", after reading where it moved). Control+C copies the selection to the clipboard
   ("Copied to clipboard: …", the number of characters past 1024, "No selection" or "Unable to copy"), so pasting in a

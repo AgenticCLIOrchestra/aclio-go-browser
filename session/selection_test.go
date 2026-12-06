@@ -64,16 +64,16 @@ func TestSelectionWords(t *testing.T) {
 	if got := prevWordStart(text, 3); got != 0 {
 		t.Errorf("previous word from 3 = %d, want 0", got)
 	}
-	if got := selectionText(nil, []rune("  \n ")); got != "blank" {
+	if got := selectionText(nil, nil, []rune("  \n ")); got != "blank" {
 		t.Errorf("blank = %q", got)
 	}
-	if got := selectionText(nil, []rune("Apples\nPears")); got != "Apples Pears" {
+	if got := selectionText(nil, nil, []rune("Apples\nPears")); got != "Apples Pears" {
 		t.Errorf("across lines = %q", got)
 	}
 	// A single character is spelled, as in any of NVDA's selection messages
 	// ("selected", "unselected", "selected instead").
 	for in, want := range map[string]string{"a": "a", " ": "space", ",": "comma"} {
-		if got := selectionText(nil, []rune(in)); got != want {
+		if got := selectionText(nil, nil, []rune(in)); got != want {
 			t.Errorf("selectionText(%q) = %q, want %q", in, got, want)
 		}
 	}
@@ -83,16 +83,29 @@ func TestSelectionWords(t *testing.T) {
 // counting the line breaks between blocks (which NVDA's text hasn't).
 func TestSelectionMessage(t *testing.T) {
 	short := []rune(strings.Repeat("a", 511))
-	if got := selectionMessage(nil, "%s selected", short); got != string(short)+" selected" {
+	if got := selectionMessage(nil, nil, "%s selected", short); got != string(short)+" selected" {
 		t.Errorf("511 characters = %q", got)
 	}
-	if got := selectionMessage(nil, "%s unselected", []rune(strings.Repeat("a", 300)+"\n"+strings.Repeat("b", 212))); got != "512 characters unselected" {
+	if got := selectionMessage(nil, nil, "%s unselected", []rune(strings.Repeat("a", 300)+"\n"+strings.Repeat("b", 212))); got != "512 characters unselected" {
 		t.Errorf("512 characters = %q", got)
 	}
-	if got := selectionMessage(nil, "%s selected instead", []rune("anada")); got != "anada selected instead" {
+	if got := selectionMessage(nil, nil, "%s selected instead", []rune("anada")); got != "anada selected instead" {
 		t.Errorf("selected instead = %q", got)
 	}
-	if got := selectionMessage(nil, "%s selected instead", []rune(strings.Repeat("a", 600))); got != "600 characters selected instead" {
+	if got := selectionMessage(nil, nil, "%s selected instead", []rune(strings.Repeat("a", 600))); got != "600 characters selected instead" {
 		t.Errorf("600 characters selected instead = %q", got)
+	}
+	// speech.maxSelectionReportingLength set to 5: from 5 on; 0 is 512.
+	set := preset.NVDADefaults()
+	set.MaxSelectionReportingLength = 5
+	if got := selectionMessage(nil, &set, "%s selected", []rune("abcd")); got != "abcd selected" {
+		t.Errorf("4 characters at 5 = %q", got)
+	}
+	if got := selectionMessage(nil, &set, "%s selected", []rune("abc\nde")); got != "5 characters selected" {
+		t.Errorf("5 characters at 5 = %q", got)
+	}
+	set.MaxSelectionReportingLength = 0
+	if got := selectionMessage(nil, &set, "%s selected", short); got != string(short)+" selected" {
+		t.Errorf("511 characters at 0 = %q", got)
 	}
 }

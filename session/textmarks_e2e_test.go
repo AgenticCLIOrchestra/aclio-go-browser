@@ -42,6 +42,26 @@ func TestE2EReadingFormat(t *testing.T) {
 			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
 		}
 	}
+
+	// A spelling error with reportSpellingErrors2's speech and sound: the
+	// error sound and "spelling error" come last of the format speech, after
+	// "bold"; VoiceOver hears no sound.
+	do(t, b, js(`document.body.innerHTML = '<p>An <b>errr</b> here</p>';
+		const t = document.querySelector('b').firstChild;
+		const h = new Highlight(new StaticRange({ startContainer: t, startOffset: 0, endContainer: t, endOffset: 4 }));
+		h.type = 'spelling-error'; CSS.highlights.set('sp', h);`))
+	set = preset.NVDADefaults()
+	set.ReportFontAttributes, set.SpellingErrorReport = true, preset.NVDASpellingSpeechAndSound
+	SetNVDASettings(b, &set)
+	nvda, vo, _ := browseStep(t, b, press("Control+Home"))
+	if want := []string{"An", "bold", "(sound: text error)", "spelling error", "errr", "no bold", "here"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("spelling error, speech and sound: NVDA %q, want %q", nvda, want)
+	}
+	for _, v := range vo {
+		if v == "(sound: text error)" {
+			t.Errorf("VoiceOver %q has NVDA's error sound", vo)
+		}
+	}
 }
 
 // Text markers read as NVDA reads them (getFormatFieldSpeech), here from the
@@ -89,6 +109,54 @@ CSS.highlights.set('hl', new Highlight(at('c', 5, 13)));
 	} {
 		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
 			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+		}
+	}
+
+	// reportSpellingErrors2 with the sound flag: NVDA's error sound entering
+	// an error, instead of its word (sound) or before it (speech and
+	// sound); "out of …" with either; braille alone says nothing.
+	for _, c := range []struct {
+		report preset.NVDASpellingErrorReport
+		steps  []struct {
+			key  string
+			want []string
+		}
+	}{
+		{preset.NVDASpellingSound, []struct {
+			key  string
+			want []string
+		}{
+			{"Control+Home", []string{"not marked", "I saw", "(sound: text error)", "teh", "cat"}},
+			{"ArrowDown", []string{"They", "(sound: text error)", "was", "here"}},
+			{"Control+Home", []string{"I saw", "(sound: text error)", "teh", "cat"}},
+			{"Control+ArrowRight", []string{"saw"}},
+			{"Control+ArrowRight", []string{"(sound: text error)", "teh"}},
+			{"Control+ArrowRight", []string{"out of spelling error", "cat"}},
+		}},
+		{preset.NVDASpellingSpeechAndSound, []struct {
+			key  string
+			want []string
+		}{
+			{"Control+Home", []string{"I saw", "(sound: text error)", "spelling error", "teh", "cat"}},
+			{"ArrowDown", []string{"They", "(sound: text error)", "grammar error", "was", "here"}},
+		}},
+		{preset.NVDASpellingBraille, []struct {
+			key  string
+			want []string
+		}{
+			{"Control+Home", []string{"I saw", "teh", "cat"}},
+			{"Control+ArrowRight", []string{"saw"}},
+			{"Control+ArrowRight", []string{"teh"}},
+			{"Control+ArrowRight", []string{"cat"}},
+		}},
+	} {
+		set := preset.NVDADefaults()
+		set.SpellingErrorReport = c.report
+		SetNVDASettings(b, &set)
+		for _, s := range c.steps {
+			if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
+				t.Errorf("%s, %s: NVDA %q, want %q", c.report, s.key, nvda, s.want)
+			}
 		}
 	}
 }

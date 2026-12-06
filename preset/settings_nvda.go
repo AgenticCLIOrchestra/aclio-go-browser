@@ -72,6 +72,18 @@ type NVDASettings struct {
 	// enters text with that marker (reportSpellingErrors2's speech, on by
 	// default).
 	ReportSpellingErrors bool
+	// SpellingErrorReport is how ReportSpellingErrors reports an error
+	// (reportSpellingErrors2's flags, speech by default): "" or speech,
+	// "spelling error"; sound, NVDA's error sound, "(sound: text error)",
+	// instead; speechAndSound, the sound, then "spelling error"; braille,
+	// neither (NVDA shows it in braille only), AlertForSpellingErrors
+	// still alerting. "out of spelling error" is said with speech or sound.
+	SpellingErrorReport NVDASpellingErrorReport
+	// ReportRevisions: inserted and deleted content (<ins>, <del>) says
+	// "inserted" / "deleted" (documentFormatting.reportRevisions, on by
+	// default). Off, it is layout: read as its text alone, though A still
+	// finds it.
+	ReportRevisions      bool
 	ReportFontName       bool // the font (reportFontName)
 	ReportFontSize       bool // its size, "12 pt" (reportFontSize)
 	ReportFontAttributes bool // bold, italic, strikethrough, underlined (fontAttributeReporting's speech)
@@ -210,7 +222,8 @@ type NVDASettings struct {
 	// with a spelling error marker (here: a CSS spelling-error highlight,
 	// as NVDA+F reports it) plays NVDA's error sound, "(sound: text error)"
 	// (keyboard.alertForSpellingErrors, on by default; not with
-	// ReportSpellingErrors off, nor in the off and on-demand speech modes).
+	// ReportSpellingErrors off, nor in the off and on-demand speech modes;
+	// with any SpellingErrorReport).
 	AlertForSpellingErrors bool
 	// BeepForLowercaseWithCapsLock: a lowercase letter typed while Caps
 	// Lock is on (a CapsLock press toggles it: "caps lock on") beeps,
@@ -248,6 +261,91 @@ type NVDASettings struct {
 	// alone NVDA says "caps lock on" / "caps lock off", and `CapsLock+T` is
 	// Caps Lock pressed, then T. On, Caps Lock pressed alone does nothing.
 	CapsLockNVDAKey bool
+	// MaxLineLength is the most characters on one line of NVDA's browse
+	// mode buffer, past which a line wraps at a word
+	// (virtualBuffers.maxLineLength): 0 is NVDA's default, 100; NVDA's
+	// dialog takes up to 1000.
+	MaxLineLength int
+	// LinesPerPage is how many lines Page Down / Page Up (with Shift,
+	// selecting) move in browse mode (virtualBuffers.linesPerPage): 0 is
+	// NVDA's default, 25; NVDA's dialog takes 5 to 150.
+	LinesPerPage int
+	// MaxSelectionReportingLength is how long a selection is from which
+	// NVDA says how many characters it has ("600 characters selected")
+	// instead of its text (speech.maxSelectionReportingLength): 0 is NVDA's
+	// default, 512; 1 to 10000.
+	MaxSelectionReportingLength int
+	// CLDRSymbols: NVDA's "cldr" symbol dictionary ("Unicode Consortium
+	// data (including emoji)") is on, naming emoji and other characters
+	// ("✅" "check mark button"; speech.symbolDictionaries, on by
+	// default). Off, they are left as they are.
+	CLDRSymbols bool
+}
+
+// NVDASpellingErrorReport is how NVDA reports a spelling or grammar error
+// as text is read (its ReportSpellingErrors flags but off, which is
+// ReportSpellingErrors false).
+type NVDASpellingErrorReport string
+
+const (
+	NVDASpellingSpeech         NVDASpellingErrorReport = "speech"         // "spelling error" (the default)
+	NVDASpellingSound          NVDASpellingErrorReport = "sound"          // "(sound: text error)"
+	NVDASpellingSpeechAndSound NVDASpellingErrorReport = "speechAndSound" // the sound, then "spelling error"
+	NVDASpellingBraille        NVDASpellingErrorReport = "braille"        // in braille only: nothing spoken
+)
+
+// NVDATextErrorSound is how the transcript records NVDA's error sound
+// (waves\textError.wav).
+const NVDATextErrorSound = "(sound: text error)"
+
+// NVDA's defaults for the integer settings (configSpec), which 0 stands for.
+const (
+	nvdaMaxLineLength               = 100
+	nvdaLinesPerPage                = 25
+	nvdaMaxSelectionReportingLength = 512
+)
+
+// NVDASpellingErrorsOf is how s reports spelling and grammar errors as text
+// is read: with speech, with NVDA's error sound, and whether at all
+// (reportSpellingErrors2 isn't off, which AlertForSpellingErrors needs).
+func NVDASpellingErrorsOf(s NVDASettings) (speech, sound, on bool) {
+	if !s.ReportSpellingErrors {
+		return false, false, false
+	}
+	switch s.SpellingErrorReport {
+	case NVDASpellingSound:
+		return false, true, true
+	case NVDASpellingSpeechAndSound:
+		return true, true, true
+	case NVDASpellingBraille:
+		return false, false, true
+	}
+	return true, false, true
+}
+
+// NVDAMaxLineLengthOf is s's MaxLineLength, 0 being 100.
+func NVDAMaxLineLengthOf(s NVDASettings) int {
+	if s.MaxLineLength == 0 {
+		return nvdaMaxLineLength
+	}
+	return s.MaxLineLength
+}
+
+// NVDALinesPerPageOf is s's LinesPerPage, 0 being 25.
+func NVDALinesPerPageOf(s NVDASettings) int {
+	if s.LinesPerPage == 0 {
+		return nvdaLinesPerPage
+	}
+	return s.LinesPerPage
+}
+
+// NVDAMaxSelectionReportingLengthOf is s's MaxSelectionReportingLength, 0
+// being 512.
+func NVDAMaxSelectionReportingLengthOf(s NVDASettings) int {
+	if s.MaxSelectionReportingLength == 0 {
+		return nvdaMaxSelectionReportingLength
+	}
+	return s.MaxSelectionReportingLength
 }
 
 // NVDASymbolLevel is the symbol level NVDA speaks at (its
@@ -367,6 +465,8 @@ func NVDADefaults() NVDASettings {
 		ReportFrames:                           true,
 		ReportHighlight:                        true,
 		ReportSpellingErrors:                   true,
+		SpellingErrorReport:                    NVDASpellingSpeech,
+		ReportRevisions:                        true,
 		AutoLanguageSwitching:                  true,
 		UnicodeNormalization:                   true,
 		ReportNormalizedForCharacterNavigation: true,
@@ -394,6 +494,10 @@ func NVDADefaults() NVDASettings {
 		SpeakTypedCharacters:                   NVDAEchoEditControls,
 		SpeakTypedWords:                        NVDAEchoOff,
 		SpeakCommandKeys:                       false,
+		MaxLineLength:                          nvdaMaxLineLength,
+		LinesPerPage:                           nvdaLinesPerPage,
+		MaxSelectionReportingLength:            nvdaMaxSelectionReportingLength,
+		CLDRSymbols:                            true,
 	}
 }
 
@@ -455,6 +559,8 @@ func layoutNVDA(s NVDASettings, kind, name string, readOnlyList bool) bool {
 		return !s.ReportArticles
 	case "MARKED_CONTENT":
 		return !s.ReportHighlight
+	case "DELETED_CONTENT", "INSERTED_CONTENT":
+		return !s.ReportRevisions
 	case "FRAME", "INTERNALFRAME":
 		return !s.ReportFrames
 	case "LANDMARK", "FORM": // a named form is a landmark to NVDA
@@ -524,6 +630,25 @@ func validateNVDASettings(s NVDASettings) error {
 	case "", NVDASymbolNone, NVDASymbolSome, NVDASymbolMost, NVDASymbolAll: // "" is some
 	default:
 		errs = append(errs, fmt.Errorf("NVDASettings.SymbolLevel: unknown level %q", s.SymbolLevel))
+	}
+	switch s.SpellingErrorReport {
+	case "", NVDASpellingSpeech, NVDASpellingSound, NVDASpellingSpeechAndSound, NVDASpellingBraille: // "" is speech
+	default:
+		errs = append(errs, fmt.Errorf("NVDASettings.SpellingErrorReport: unknown value %q", s.SpellingErrorReport))
+	}
+	// 0 is NVDA's default; the rest is what NVDA's settings dialog takes.
+	for _, n := range []struct {
+		name     string
+		v        int
+		min, max int
+	}{
+		{"MaxLineLength", s.MaxLineLength, 1, 1000},
+		{"LinesPerPage", s.LinesPerPage, 5, 150},
+		{"MaxSelectionReportingLength", s.MaxSelectionReportingLength, 1, 10000},
+	} {
+		if n.v != 0 && (n.v < n.min || n.v > n.max) {
+			errs = append(errs, fmt.Errorf("NVDASettings.%s: %d is out of range (%d to %d, or 0 for NVDA's default)", n.name, n.v, n.min, n.max))
+		}
 	}
 	for _, e := range []struct {
 		name string

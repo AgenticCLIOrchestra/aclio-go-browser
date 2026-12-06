@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.174.0] - 2026-12-06
+
+### Added
+- NVDA settings from its `configSpec` that change what it says or plays, in `preset.NVDASettings`, each validated (`validateNVDASettings`) and listed in the agent's prompt when it differs from NVDA's default. An integer or string left at 0 / "" is NVDA's default:
+  - `ReportRevisions` (`documentFormatting.reportRevisions`, on): off, inserted and deleted content (`<ins>`, `<del>`) is layout (`getPresentationCategory`): no "inserted" / "deleted", its text read alone; A still finds it, as NVDA's `annotation` quick navigation is by role.
+  - `SpellingErrorReport` (`reportSpellingErrors2`'s flags: `speech`, the default, `sound`, `speechAndSound` or `braille`), how `ReportSpellingErrors` reports an error: with the sound flag, reading that enters a spelling or grammar error plays NVDA's `textError.wav`, recorded as "(sound: text error)", before "spelling error" / "grammar error" or instead of it; "out of …" is said with speech or sound (`_shouldReportOutOfError`); braille alone says nothing. `AlertForSpellingErrors` still alerts whenever the setting isn't off, braille alone included (`behaviors.py`).
+  - `MaxLineLength` (`virtualBuffers.maxLineLength`, 100, up to 1000) and `LinesPerPage` (`virtualBuffers.linesPerPage`, 25, 5 to 150): where browse mode lines wrap, and how far Page Up / Page Down move, selecting with Shift.
+  - `MaxSelectionReportingLength` (`speech.maxSelectionReportingLength`, 512, 1 to 10000): from that many characters on a selection is reported by how many, as it changes, by NVDA+Shift+Up arrow (whose second press spells only a shorter one) and for a field's preselected text on focus; the agent's browse mode guide gives the page size and length in effect.
+  - `CLDRSymbols` (the `cldr` entry of `speech.symbolDictionaries`, on): off, emoji and the other characters only `cldr.dic` names are left as they are, in speech and spelling, English's and a locale's alike (the new `nvdalocale.WithoutCLDR`: its `symbols.dic` alone, the locale's being the first that has one).
+- `TestNVDASpellingErrorReport`, `TestNVDAPreselectedTextLength`, `TestNVDAReadingSettingsInPrompt` and `TestE2ECLDRSymbolsOff` are new; `TestNVDABrowseCategorySettings`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestNVDAKeyboardAndAnnotationSettingsInPrompt`, `TestVbufLines`, `TestSelectionMessage`, `TestCLDRSymbols`, `TestCLDRMergeOrder`, `TestE2EDocumentFormattingSettings`, `TestE2EBrowseModeSettings`, `TestE2ETextMarks`, `TestE2EReadingFormat`, `TestE2EAlertForSpellingErrors`, `TestE2ERareQuickNav` and `TestE2ESelection` cover the settings off their defaults. VoiceOver is unchanged
+
+### Changed
+- The hard-coded defaults (the constants `vbufMaxLineLength`, `nvdaLinesPerPage` and `maxSelectionReportingLength`, the 512 in `report.go` and `announce_nvda.go`, and the 25 and 512 in the agent's browse mode guide) give way to the settings; the README's NVDA settings list, browse mode and report command sections say so
+
 ## [0.173.0] - 2026-12-06
 
 ### Added
@@ -1925,6 +1939,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.174.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.173.0...v0.174.0
 [0.173.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.172.0...v0.173.0
 [0.172.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.171.0...v0.172.0
 [0.171.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.170.0...v0.171.0

@@ -747,7 +747,7 @@ func typedEcho(loc *nvdalocale.Locale, set *preset.NVDASettings, r rune, protect
 	if protected {
 		r = '*'
 	}
-	return capItems(loc, set, r, charName(loc, []rune{r}, 0))
+	return capItems(loc, set, r, charName(loc, set, []rune{r}, 0))
 }
 
 // speakEdit says what NVDA says after a key of kind moved the caret or
@@ -832,12 +832,13 @@ func caretEnd(c fieldCaret) int {
 }
 
 // charAtCaret is the character at caret as NVDA reads it moving by
-// character: its name, "blank" past the end or on a line break, in loc.
-func charAtCaret(loc *nvdalocale.Locale, text []rune, caret int) string {
+// character: its name, "blank" past the end or on a line break, in loc,
+// under set.
+func charAtCaret(loc *nvdalocale.Locale, set *preset.NVDASettings, text []rune, caret int) string {
 	if caret < 0 || caret >= len(text) || text[caret] == '\n' {
 		return nvdalocale.T(loc, "", "blank")
 	}
-	return charName(loc, text, caret)
+	return charName(loc, set, text, caret)
 }
 
 // wordAtCaret is the word at caret, "blank" for none (in loc). Spaces after

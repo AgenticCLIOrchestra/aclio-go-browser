@@ -16,7 +16,8 @@ import (
 //     typed after a word whose last character has a spelling error marker
 //     plays NVDA's textError sound, "(sound: text error)"
 //     (EditableTextBase.event_typedCharacter, _reportErrorInPreviousWord),
-//     when reportSpellingErrors2 isn't off (here: ReportSpellingErrors on)
+//     when reportSpellingErrors2 isn't off (here: ReportSpellingErrors on,
+//     whatever its SpellingErrorReport: speech, sound or braille)
 //     and not in the off and on-demand speech modes. The marker is a CSS
 //     spelling-error highlight, as NVDA+F reports it (see textmarks.go): a
 //     text field's own text (an <input>'s, a <textarea>'s) can't have one,
@@ -28,7 +29,7 @@ import (
 // two sounds.
 const (
 	lowercaseCapsBeep = "(sound: lowercase with caps lock beep)"
-	textErrorSound    = "(sound: text error)"
+	textErrorSound    = preset.NVDATextErrorSound // "(sound: text error)"
 )
 
 // endsWord reports whether NVDA takes typed character r as the end of a
@@ -88,7 +89,7 @@ func spellingErrorAlert(a *announcer, r rune) {
 		return
 	}
 	set := nvdaSettingsOf(st)
-	if !set.AlertForSpellingErrors || !set.ReportSpellingErrors {
+	if _, _, on := preset.NVDASpellingErrorsOf(set); !set.AlertForSpellingErrors || !on {
 		return
 	}
 	if mode := speechOf(st); mode == preset.NVDASpeechOff || mode == preset.NVDASpeechOnDemand {

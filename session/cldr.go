@@ -4,6 +4,9 @@ import (
 	_ "embed"
 	"sort"
 	"strings"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // NVDA's CLDR symbols: its "cldr" symbol dictionary ("Unicode Consortium data
@@ -15,7 +18,10 @@ import (
 // "magnifying glass tilted left". Its entries of one character are symbols
 // as symbols.dic's are (repeated four times or more: "4 party popper"); the
 // longer ones (flags, skin tones, ZWJ sequences, keycaps) are matched
-// longest first, as NVDA's multi-character symbols are.
+// longest first, as NVDA's multi-character symbols are. With
+// NVDASettings.CLDRSymbols off (the dictionary left out of
+// speech.symbolDictionaries) they aren't: symbols.dic's symbols alone are,
+// as is a locale's (nvdalocale.WithoutCLDR), and an emoji stays as it is.
 
 //go:embed cldr/cldr.dic
 var cldrDic string
@@ -104,8 +110,15 @@ type multiSymbol struct {
 
 // multiByFirst are the symbols of more than one character (symbols.dic's
 // and cldr.dic's) by their first character, each list longest first, as
-// NVDA's expression tries them.
-var multiByFirst = func() map[rune][]multiSymbol {
+// NVDA's expression tries them; multiByFirstNoCLDR symbols.dic's alone.
+var (
+	multiByFirst       = multiSymbolsByFirst(true)
+	multiByFirstNoCLDR = multiSymbolsByFirst(false)
+)
+
+// multiSymbolsByFirst are the symbols of more than one character, cldr.dic's
+// with cldr, by their first character, each list longest first.
+func multiSymbolsByFirst(cldr bool) map[rune][]multiSymbol {
 	out := map[rune][]multiSymbol{}
 	add := func(text string, s speechSymbol) {
 		rs := []rune(text)
@@ -115,7 +128,7 @@ var multiByFirst = func() map[rune][]multiSymbol {
 		add(m.text, m.sym)
 	}
 	for id, s := range cldrSymbols {
-		if len([]rune(id)) > 1 {
+		if cldr && len([]rune(id)) > 1 {
 			add(id, s)
 		}
 	}
@@ -128,12 +141,17 @@ var multiByFirst = func() map[rune][]multiSymbol {
 		})
 	}
 	return out
-}()
+}
 
-// matchMulti is the symbol of more than one character at rs[i], if any.
-func matchMulti(rs []rune, i int) (multiSymbol, bool) {
+// matchMulti is the symbol of more than one character at rs[i], if any
+// (cldr.dic's too with cldr).
+func matchMulti(rs []rune, i int, cldr bool) (multiSymbol, bool) {
+	by := multiByFirst
+	if !cldr {
+		by = multiByFirstNoCLDR
+	}
 next:
-	for _, m := range multiByFirst[rs[i]] {
+	for _, m := range by[rs[i]] {
 		if i+len(m.text) > len(rs) {
 			continue
 		}
@@ -145,4 +163,19 @@ next:
 		return m, true
 	}
 	return multiSymbol{}, false
+}
+
+// cldrOn is whether NVDA's cldr symbol dictionary is on under set (nil:
+// NVDA's defaults, where it is).
+func cldrOn(set *preset.NVDASettings) bool {
+	return set == nil || set.CLDRSymbols
+}
+
+// symbolLocale is loc as NVDA's symbol processing uses it under set: without
+// its cldr.dic with the dictionary off.
+func symbolLocale(loc *nvdalocale.Locale, set *preset.NVDASettings) *nvdalocale.Locale {
+	if cldrOn(set) {
+		return loc
+	}
+	return nvdalocale.WithoutCLDR(loc)
 }

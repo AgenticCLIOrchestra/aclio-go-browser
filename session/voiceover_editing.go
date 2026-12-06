@@ -162,7 +162,7 @@ func voiceOverStart(a *announcer, moves bool) *voiceOverCaret {
 		return nil
 	}
 	if c.Rich && moves {
-		if buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a)); err == nil {
+		if buf, err := buildVbuf(a.cdp, voRichSettings(a), contentLangsOf(a)); err == nil {
 			c.line, c.off, c.richOK = richCaret(a, buf)
 			c.rich = richFieldCaret(richTextIn(a, buf))
 		}
@@ -188,6 +188,15 @@ func voiceOverEnd(a *announcer, before *voiceOverCaret, line bool) {
 	sayVoiceOver(a, voiceOverEcho(voSpeechOf(a), line, before.fieldCaret, after.fieldCaret)...)
 }
 
+// voRichSettings are the settings VoiceOver's rich text editor buffer is
+// built under: NVDA's, but for its maximum line length, which is NVDA's
+// browse mode's alone (VoiceOver's lines don't follow it).
+func voRichSettings(a *announcer) *preset.NVDASettings {
+	set := nvdaSettingsOf(a.nvda)
+	set.MaxLineLength = 0
+	return &set
+}
+
 // voiceOverRichMove is VoiceOver's echo of the caret moving in a rich text
 // editor (its text unchanged) from before to after, worked out from the
 // editor's lines in NVDA's buffer of the page, as richEditSpeech reads
@@ -200,7 +209,7 @@ func voiceOverRichMove(a *announcer, line bool, before *voiceOverCaret, after fi
 	if !before.richOK {
 		return nil
 	}
-	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
+	buf, err := buildVbuf(a.cdp, voRichSettings(a), contentLangsOf(a))
 	if err != nil {
 		return nil
 	}

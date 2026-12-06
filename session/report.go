@@ -194,7 +194,8 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 
 // reportCurrentSelection speaks the selection (NVDA+Shift+Up arrow): browse
 // mode's, or otherwise the focused text field's or the page's, "… selected"
-// (the number of characters from 512 on), or "No selection". Pressed again
+// (the number of characters from MaxSelectionReportingLength, 512 by
+// default, on), or "No selection". Pressed again
 // it spells a short selection, a third time with character descriptions,
 // and a fourth time shows it in a window (shown is then set: NVDA says
 // nothing).
@@ -223,17 +224,17 @@ func reportCurrentSelection(a *announcer, browse bool, repeats int) (shown bool,
 	case repeats == 3:
 		openBrowseable(a, tr(a, "NVDA Message"), string(text)) // ui.browseableMessage's default title
 		return true, nil
-	case repeats > 0 && len(text) < 512:
+	case repeats > 0 && len(text) < maxSelectionLength(settingsOf(a)):
 		saySpelling(a, string(text), repeats > 1)
 	default:
-		sayNVDA(a, selectedMessage(localeOf(a), text))
+		sayNVDA(a, selectedMessage(localeOf(a), settingsOf(a), text))
 	}
 	return false, nil
 }
 
 // selectedMessage is NVDA's "… selected" for text (see selectionMessage).
-func selectedMessage(loc *nvdalocale.Locale, text []rune) string {
-	return selectionMessage(loc, "%s selected", text)
+func selectedMessage(loc *nvdalocale.Locale, set *preset.NVDASettings, text []rune) string {
+	return selectionMessage(loc, set, "%s selected", text)
 }
 
 // reportCurrentFocus speaks the focused element (NVDA+Tab) alone, its role

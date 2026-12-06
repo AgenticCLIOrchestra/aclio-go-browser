@@ -41,6 +41,10 @@ func TestNVDABrowseCategorySettings(t *testing.T) {
 		{"frame", nil, BrowseField{Role: "iframe"}, BrowseContainer},
 		{"frame off", with(func(s *NVDASettings) { s.ReportFrames = false }), BrowseField{Role: "iframe"}, BrowseLayout},
 		{"highlight off", with(func(s *NVDASettings) { s.ReportHighlight = false }), BrowseField{Role: "mark"}, BrowseLayout},
+		{"deletion", nil, BrowseField{Role: "deletion"}, BrowseSingleLine},
+		{"insertion", nil, BrowseField{Role: "insertion"}, BrowseSingleLine},
+		{"deletion with revisions off", with(func(s *NVDASettings) { s.ReportRevisions = false }), BrowseField{Role: "deletion"}, BrowseLayout},
+		{"insertion with revisions off", with(func(s *NVDASettings) { s.ReportRevisions = false }), BrowseField{Role: "insertion"}, BrowseLayout},
 	} {
 		if got := NVDABrowseCategory(c.s, c.f); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
@@ -133,6 +137,36 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err == nil || !strings.Contains(err.Error(), "ReportTableHeaders") {
 		t.Errorf("Validate = %v, want a ReportTableHeaders error", err)
 	}
+	// The spelling error report, line length, lines per page and selection
+	// reporting length: 0 (or "") is NVDA's default, the rest what NVDA's
+	// settings dialog takes.
+	for _, set := range []func(*NVDASettings){
+		func(s *NVDASettings) {
+			s.SpellingErrorReport, s.MaxLineLength, s.LinesPerPage, s.MaxSelectionReportingLength = "", 0, 0, 0
+		},
+		func(s *NVDASettings) {
+			s.SpellingErrorReport, s.MaxLineLength, s.LinesPerPage, s.MaxSelectionReportingLength = NVDASpellingSound, 1, 5, 1
+		},
+		func(s *NVDASettings) {
+			s.SpellingErrorReport, s.MaxLineLength, s.LinesPerPage, s.MaxSelectionReportingLength = NVDASpellingBraille, 1000, 150, 10000
+		},
+	} {
+		p.NVDASettings = with(set)
+		if err := Validate(p); err != nil {
+			t.Errorf("Validate(%+v): %v", *p.NVDASettings, err)
+		}
+	}
+	for field, set := range map[string]func(*NVDASettings){
+		"SpellingErrorReport":         func(s *NVDASettings) { s.SpellingErrorReport = "beep" },
+		"MaxLineLength":               func(s *NVDASettings) { s.MaxLineLength = 1001 },
+		"LinesPerPage":                func(s *NVDASettings) { s.LinesPerPage = 4 },
+		"MaxSelectionReportingLength": func(s *NVDASettings) { s.MaxSelectionReportingLength = -1 },
+	} {
+		p.NVDASettings = with(set)
+		if err := Validate(p); err == nil || !strings.Contains(err.Error(), field) {
+			t.Errorf("Validate = %v, want a %s error", err, field)
+		}
+	}
 }
 
 // NVDA's defaults for the settings added with reportLinkType and the rest,
@@ -155,6 +189,8 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		"SpeechInterruptForEnter":      {d.SpeechInterruptForEnter, true},
 		"SpeakCommandKeys":             {d.SpeakCommandKeys, false},
 		"NativeSelectionMode":          {d.NativeSelectionMode, false},
+		"ReportRevisions":              {d.ReportRevisions, true},
+		"CLDRSymbols":                  {d.CLDRSymbols, true},
 	} {
 		if c.got != c.want {
 			t.Errorf("NVDADefaults().%s = %v, want %v", name, c.got, c.want)
@@ -168,6 +204,17 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	var zero NVDASettings
 	if NVDASymbolLevelOf(zero) != NVDASymbolSome || NVDATypedCharactersOf(zero) != NVDAEchoEditControls || NVDATypedWordsOf(zero) != NVDAEchoOff {
 		t.Error(`"" isn't the default symbol level and typing echo`)
+	}
+	// reportSpellingErrors2 1 (speech), maxLineLength 100, linesPerPage 25,
+	// maxSelectionReportingLength 512, which 0 (or "") stands for too.
+	for _, s := range []NVDASettings{d, {ReportSpellingErrors: true}} {
+		if speech, sound, on := NVDASpellingErrorsOf(s); !speech || sound || !on {
+			t.Errorf("spelling errors of %q: speech %v, sound %v, on %v; want speech only", s.SpellingErrorReport, speech, sound, on)
+		}
+		if NVDAMaxLineLengthOf(s) != 100 || NVDALinesPerPageOf(s) != 25 || NVDAMaxSelectionReportingLengthOf(s) != 512 {
+			t.Errorf("line length %d, lines per page %d, selection length %d; want 100, 25, 512",
+				NVDAMaxLineLengthOf(s), NVDALinesPerPageOf(s), NVDAMaxSelectionReportingLengthOf(s))
+		}
 	}
 }
 
@@ -364,4 +411,69 @@ func TestNVDAReportAriaDescription(t *testing.T) {
 		t.Errorf("context, both off = %q, want %q", got, want)
 	}
 	voiceOverUnchanged(t, "aria-description", fe, nil, neither)
+}
+
+// reportSpellingErrors2: entering an error, NVDA's error sound with the
+// sound flag, before "spelling error" with the speech flag too, instead of
+// it without; "out of …" (moving by character or word) with either flag;
+// braille alone, nothing spoken, though the setting isn't off.
+func TestNVDASpellingErrorReport(t *testing.T) {
+	plain, spelling, grammar := TextFormat{}, TextFormat{SpellingError: true}, TextFormat{GrammarError: true}
+	for _, c := range []struct {
+		report       NVDASpellingErrorReport
+		enter, leave []string
+		enterGrammar []string
+		on           bool
+	}{
+		{"", []string{"spelling error"}, []string{"out of spelling error"}, []string{"grammar error"}, true},
+		{NVDASpellingSpeech, []string{"spelling error"}, []string{"out of spelling error"}, []string{"grammar error"}, true},
+		{NVDASpellingSound, []string{"(sound: text error)"}, []string{"out of spelling error"}, []string{"(sound: text error)"}, true},
+		{NVDASpellingSpeechAndSound, []string{"(sound: text error)", "spelling error"}, []string{"out of spelling error"},
+			[]string{"(sound: text error)", "grammar error"}, true},
+		{NVDASpellingBraille, nil, nil, nil, true},
+	} {
+		s := with(func(s *NVDASettings) { s.SpellingErrorReport = c.report })
+		if got := NVDAFormatChange(nil, s, &plain, spelling, true); !reflect.DeepEqual(got, c.enter) {
+			t.Errorf("%q entering a spelling error: %q, want %q", c.report, got, c.enter)
+		}
+		if got := NVDAFormatChange(nil, s, &plain, grammar, false); !reflect.DeepEqual(got, c.enterGrammar) {
+			t.Errorf("%q entering a grammar error: %q, want %q", c.report, got, c.enterGrammar)
+		}
+		if got := NVDAFormatChange(nil, s, &spelling, plain, true); !reflect.DeepEqual(got, c.leave) {
+			t.Errorf("%q leaving a spelling error: %q, want %q", c.report, got, c.leave)
+		}
+		if got := NVDAFormatChange(nil, s, &spelling, plain, false); got != nil {
+			t.Errorf("%q leaving a spelling error by line: %q, want nothing", c.report, got)
+		}
+		if _, _, on := NVDASpellingErrorsOf(*s); on != c.on {
+			t.Errorf("%q: on %v, want %v", c.report, on, c.on)
+		}
+	}
+	// ReportSpellingErrors off is reportSpellingErrors2 off, whatever the
+	// report.
+	off := with(func(s *NVDASettings) { s.ReportSpellingErrors, s.SpellingErrorReport = false, NVDASpellingSound })
+	if got := NVDAFormatChange(nil, off, &plain, spelling, true); got != nil {
+		t.Errorf("off: %q, want nothing", got)
+	}
+	if _, _, on := NVDASpellingErrorsOf(*off); on {
+		t.Error("off: on")
+	}
+	// NVDA+F still says "spelling error" (its own format config).
+	if got := NVDAFormatting(nil, spelling); !strings.Contains(got, "spelling error") {
+		t.Errorf("NVDA+F = %q", got)
+	}
+}
+
+// maxSelectionReportingLength: a focused field's preselected text from that
+// many characters on is how many.
+func TestNVDAPreselectedTextLength(t *testing.T) {
+	text := strings.Repeat("a", 30)
+	fe := &FocusedElement{Role: ptr("textbox"), Name: ptr("Note"), Value: ptr(text), NodeID: 1, Caret: &FieldCaret{Selected: text, Line: text}}
+	if got := AnnounceNVDA(nil, nil, fe, nil); !slices.Contains(got, "selected "+text) {
+		t.Errorf("default: %q, want the text selected", got)
+	}
+	short := with(func(s *NVDASettings) { s.MaxSelectionReportingLength = 30 })
+	if got := AnnounceNVDA(nil, short, fe, nil); !slices.Contains(got, "selected 30 characters") {
+		t.Errorf("length 30: %q, want selected 30 characters", got)
+	}
 }

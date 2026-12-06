@@ -43,7 +43,7 @@ func unicodeNormalize(s string) string {
 // name it (getSpellingSpeech takes processSpeechSymbol's name first: "ℹ" is
 // cldr.dic's "information", not "i").
 func normalizedChar(loc *nvdalocale.Locale, set *preset.NVDASettings, r rune) ([]string, bool) {
-	if set == nil || !set.UnicodeNormalization || spellName(loc, string(r)) != string(r) {
+	if set == nil || !set.UnicodeNormalization || spellName(loc, set, string(r)) != string(r) {
 		return nil, false
 	}
 	n := unicodeNormalize(string(r))
@@ -52,7 +52,7 @@ func normalizedChar(loc *nvdalocale.Locale, set *preset.NVDASettings, r rune) ([
 	}
 	names := make([]string, 0, len(n))
 	for _, c := range n {
-		names = append(names, charName(loc, []rune{c}, 0))
+		names = append(names, charName(loc, set, []rune{c}, 0))
 	}
 	out := []string{strings.Join(names, " ")}
 	if set.ReportNormalizedForCharacterNavigation {

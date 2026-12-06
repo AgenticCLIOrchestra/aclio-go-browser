@@ -48,6 +48,9 @@ type Locale struct {
 	// descriptions are the character descriptions, most specific first,
 	// English last.
 	descriptions []map[string][]string
+	// noCLDR is the locale with NVDA's cldr symbol dictionary off
+	// (WithoutCLDR); nil when it was loaded without a cldr.dic.
+	noCLDR *Locale
 }
 
 // Load loads a locale from its files and the ones NVDA falls back to, in
@@ -64,8 +67,10 @@ func Load(files ...Files) (*Locale, error) {
 		return nil, errors.New("nvdalocale: no files")
 	}
 	l := &Locale{code: files[0].Code}
-	var english, local *Files
+	var english, local, localNoCLDR *Files
+	hasCLDR := false
 	for _, f := range files {
+		hasCLDR = hasCLDR || len(f.CLDR) > 0
 		if len(f.Messages) > 0 {
 			c, err := parseCatalogue(f.Messages)
 			if err != nil {
@@ -79,8 +84,13 @@ func Load(files ...Files) (*Locale, error) {
 		switch {
 		case f.Code == "en":
 			english = &f
-		case local == nil && (len(f.Symbols) > 0 || len(f.CLDR) > 0):
-			local = &f
+		default:
+			if local == nil && (len(f.Symbols) > 0 || len(f.CLDR) > 0) {
+				local = &f
+			}
+			if localNoCLDR == nil && len(f.Symbols) > 0 {
+				localNoCLDR = &f
+			}
 		}
 	}
 	if english == nil || english.Symbols == nil {
@@ -100,7 +110,37 @@ func Load(files ...Files) (*Locale, error) {
 		return nil, fmt.Errorf("nvdalocale: %s's symbols: %w", l.code, err)
 	}
 	l.symbols = sp
+	// With the cldr dictionary off (speech.symbolDictionaries without
+	// "cldr"), NVDA's sources are the symbols.dic files alone, the locale's
+	// being the first that has one (_getSpeechSymbolsForLocale finds no
+	// symbols for a locale with a cldr.dic alone).
+	if hasCLDR {
+		sources = nil
+		for _, f := range []*Files{localNoCLDR, english} {
+			if f != nil {
+				sources = append(sources, symbolSource{f.Symbols, true})
+			}
+		}
+		sp, err := newSymbolProcessor(sources...)
+		if err != nil {
+			return nil, fmt.Errorf("nvdalocale: %s's symbols without cldr.dic: %w", l.code, err)
+		}
+		l.noCLDR = &Locale{code: l.code, catalogues: l.catalogues, symbols: sp, descriptions: l.descriptions}
+	}
 	return l, nil
+}
+
+// WithoutCLDR is l with NVDA's "cldr" symbol dictionary ("Unicode
+// Consortium data (including emoji)") off, as speech.symbolDictionaries
+// without it has NVDA: its symbols are its symbols.dic's and English's
+// alone, emoji left unnamed. Its messages and character descriptions are
+// l's. A locale loaded without a cldr.dic is itself; nil (NVDA's own
+// English) is nil.
+func WithoutCLDR(l *Locale) *Locale {
+	if l == nil || l.noCLDR == nil {
+		return l
+	}
+	return l.noCLDR
 }
 
 // Code is the locale's code, "en" for nil (NVDA's own English).

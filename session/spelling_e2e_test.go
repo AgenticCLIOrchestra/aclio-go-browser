@@ -32,7 +32,7 @@ func TestE2ERepeatedPresses(t *testing.T) {
 	spelled := func(s string) []string {
 		var out []string
 		for _, r := range s {
-			out = append(out, spellName(nil, string(r)))
+			out = append(out, spellName(nil, nil, string(r)))
 		}
 		return out
 	}

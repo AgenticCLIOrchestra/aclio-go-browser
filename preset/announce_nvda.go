@@ -772,7 +772,7 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 	}
 	switch {
 	case navigable && e.value != "":
-		out = appendNonEmpty(out, caretTextNVDA(loc, e))
+		out = appendNonEmpty(out, caretTextNVDA(loc, s, e))
 	case navigable:
 		// Its empty line, after the placeholder (getTextInfoSpeech's blank).
 		out = append(out, nvdalocale.T(loc, "", "blank"))
@@ -803,10 +803,11 @@ func rowAndColumnCountNVDA(loc *nvdalocale.Locale, rows, columns int) string {
 
 // caretTextNVDA is what NVDA reads, in loc, of editable field e's text as
 // focus lands on it (getObjectSpeech's text content): its selected text,
-// "selected …" (getPreselectedTextSpeech; past 512 characters, how many),
+// "selected …" (getPreselectedTextSpeech; from s's
+// MaxSelectionReportingLength characters on, 512 by default, how many),
 // else the line at its caret ("blank" for an empty one). Not knowing the
 // caret, its value's first line.
-func caretTextNVDA(loc *nvdalocale.Locale, e element) string {
+func caretTextNVDA(loc *nvdalocale.Locale, s NVDASettings, e element) string {
 	c := FieldCaret{Line: strings.SplitN(e.value, "\n", 2)[0]}
 	if e.caret != nil {
 		c = *e.caret
@@ -816,7 +817,7 @@ func caretTextNVDA(loc *nvdalocale.Locale, e element) string {
 	}
 	if c.Selected != "" {
 		text := c.Selected
-		if n := utf8.RuneCountInString(text) - strings.Count(text, "\n"); n >= 512 {
+		if n := utf8.RuneCountInString(text) - strings.Count(text, "\n"); n >= NVDAMaxSelectionReportingLengthOf(s) {
 			text = nvdalocale.TN(loc, "", "%d character", "%d characters", n, n)
 		} else {
 			text = strings.Join(strings.Fields(text), " ")

@@ -265,6 +265,14 @@ func TestCLDRMergeOrder(t *testing.T) {
 		{l, "👍🏽", SymbolNone, "thumbs up medium skin tone"},
 		{cldrOnly, "© 2026", SymbolNone, "URHEBERRECHT 2026"},
 		{cldrOnly, "🎉", SymbolNone, "party popper"},
+		// With the cldr dictionary off: symbols.dic alone, the locale's
+		// being the first with one.
+		{WithoutCLDR(en), "✅ Saved", SymbolNone, "✅ Saved"},
+		{WithoutCLDR(en), "Q&A", SymbolSome, "Q and A"},
+		{WithoutCLDR(l), "© 2026", SymbolSome, "COPYRIGHT 2026"},
+		{WithoutCLDR(l), "🎉", SymbolAll, "🎉"},
+		{WithoutCLDR(cldrOnly), "© 2026", SymbolNone, "2026"},
+		{WithoutCLDR(cldrOnly), "a*b", SymbolSome, "a star b"},
 	} {
 		if got := spoken(c.l, c.text, c.level); got != c.want {
 			t.Errorf("%s: %q at %d: %q, want %q", Code(c.l), c.text, c.level, got, c.want)
@@ -274,5 +282,18 @@ func TestCLDRMergeOrder(t *testing.T) {
 		if name, ok := SymbolName(l, c.symbol); !ok || name != c.want {
 			t.Errorf("SymbolName(%q) = %q, %v; want %q", c.symbol, name, ok, c.want)
 		}
+	}
+	if name, ok := SymbolName(WithoutCLDR(l), "✅"); ok {
+		t.Errorf("SymbolName(✅) without cldr = %q, want none", name)
+	}
+	if got := Code(WithoutCLDR(l)); got != "xx" {
+		t.Errorf("Code(WithoutCLDR(l)) = %q, want xx", got)
+	}
+	noCLDR, err := Load(Files{Code: "en", Symbols: []byte(testEnglishSymbols)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if WithoutCLDR(noCLDR) != noCLDR || WithoutCLDR(nil) != nil {
+		t.Error("WithoutCLDR of a locale without a cldr.dic (or nil) isn't itself")
 	}
 }
