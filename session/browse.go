@@ -1962,16 +1962,22 @@ func (k key) isChar() bool {
 	return !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo && utf8.RuneCountInString(k.base) == 1 && k.base != " "
 }
 
+// splitKeyParts splits key s at its "+" separators, keeping a "+" key
+// ("Control++") as the last part.
+func splitKeyParts(s string) []string {
+	if strings.HasSuffix(s, "++") {
+		return append(strings.Split(strings.TrimSuffix(s, "++"), "+"), "+")
+	}
+	return strings.Split(s, "+")
+}
+
 // withoutNVDAKey is key s without NVDA's modifier (NVDA+, Insert+, and
 // CapsLock+, which perform splits off when Caps Lock is no NVDA key), as a
 // key NVDA doesn't keep reaches the page: keyboardHandler never passes the
 // NVDA key on. "NVDA+Control+F" is "Control+F", "NVDA+H" "h" (a capital on
 // its own would be typed with Shift).
 func withoutNVDAKey(s string) string {
-	parts := strings.Split(s, "+")
-	if strings.HasSuffix(s, "++") { // a "+" key with modifiers
-		parts = append(strings.Split(strings.TrimSuffix(s, "++"), "+"), "+")
-	}
+	parts := splitKeyParts(s)
 	if len(parts) < 2 {
 		return s
 	}
@@ -1997,10 +2003,7 @@ func withoutNVDAKey(s string) string {
 // key's default, which is what Windows gets when NVDA passes a whole key
 // through (keyboardHandler) and a name Playwright knows.
 func insertForNVDAKey(s string) string {
-	parts := strings.Split(s, "+")
-	if strings.HasSuffix(s, "++") {
-		parts = append(strings.Split(strings.TrimSuffix(s, "++"), "+"), "+")
-	}
+	parts := splitKeyParts(s)
 	for i, m := range parts[:len(parts)-1] {
 		if strings.EqualFold(m, "nvda") {
 			parts[i] = "Insert"
