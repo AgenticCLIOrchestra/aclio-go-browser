@@ -3773,3 +3773,11 @@ const insertionPointJS = `function () {
   const lines = text.slice(0, pos).split('\n');
   return { Line: lines.length, Column: lines[lines.length - 1].length + 1 };
 }`
+
+// langOf is the language a's VoiceOver speaks in, US English with no a.
+func langOf(a *announcer) preset.Language {
+	if a == nil || a.lang == "" {
+		return preset.LanguageEnUS
+	}
+	return a.lang
+}

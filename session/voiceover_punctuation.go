@@ -70,6 +70,24 @@ var voSymbols = map[rune]voSymbol{
 	'-':  {name: "hyphen", sentence: true},
 	'(':  {name: "left paren", sentence: true},
 	')':  {name: "right paren", sentence: true},
+	'[':  {name: "left bracket", sentence: true},
+	']':  {name: "right bracket", sentence: true},
+	'{':  {name: "left brace", sentence: true},
+	'}':  {name: "right brace", sentence: true},
+	'“':  {name: "left quote", sentence: true},
+	'”':  {name: "right quote", sentence: true},
+	'‘':  {name: "left single quote", sentence: true},
+	'’':  {name: "apostrophe", sentence: true},
+	'–':  {name: "en dash", sentence: true},
+	'—':  {name: "em dash", sentence: true},
+	'…':  {name: "ellipsis", sentence: true},
+	'€':  {name: "euro sign", sentence: true},
+	'£':  {name: "pound sign", sentence: true},
+	'¢':  {name: "cent sign", sentence: true},
+	'¥':  {name: "yen sign", sentence: true},
+	'§':  {name: "section sign", sentence: true},
+	'©':  {name: "copyright sign", sentence: true},
+	'®':  {name: "registered sign", sentence: true},
 }
 
 // voClosing is what closes off the word before it: no space between a
@@ -126,19 +144,46 @@ func voEmojiRune(r rune) bool {
 // it is part of it.
 func voEmoji(rs []rune, i int) (string, int) {
 	name, n := "", 0
+	if rs[i] == '#' || rs[i] == '*' {
+		// cldr.dic's "#" keycap line reads as a comment, and "*" is
+		// symbols.dic's: name them as it writes the others, "keycap #".
+		j := i + 1
+		if j < len(rs) && rs[j] == '️' {
+			j++
+		}
+		if j < len(rs) && rs[j] == '⃣' {
+			return "keycap " + string(rs[i]), j + 1 - i
+		}
+	}
 	for _, m := range multiByFirst[rs[i]] {
 		s, ok := cldrSymbols[string(m.text)]
-		if !ok || i+len(m.text) > len(rs) || string(rs[i:i+len(m.text)]) != string(m.text) {
+		if !ok || !(voEmojiRune(m.text[0]) || strings.ContainsAny(string(m.text), "⃣‍️")) {
 			continue
 		}
-		if voEmojiRune(m.text[0]) || strings.ContainsAny(string(m.text), "⃣‍️") {
-			name, n = s.replacement, len(m.text)
+		// match m.text at i, skipping the variation selectors pages put
+		// inside a sequence (the fully qualified keycap "#" U+FE0F U+20E3).
+		j, k := i, 0
+		for j < len(rs) && k < len(m.text) {
+			if rs[j] == m.text[k] {
+				j++
+				k++
+			} else if rs[j] == '️' {
+				j++
+			} else {
+				break
+			}
+		}
+		if k == len(m.text) {
+			name, n = s.replacement, j-i
 			break
 		}
 	}
 	if n == 0 && voEmojiRune(rs[i]) {
 		if s, ok := cldrSymbols[string(rs[i])]; ok {
 			name, n = s.replacement, 1
+		} else if nm, ok := nvdaSymbols[string(rs[i])]; ok {
+			// symbols.dic's own symbols (cldr.dic leaves them out): NVDA's name
+			name, n = nm, 1
 		}
 	}
 	if n > 0 && i+n < len(rs) && (rs[i+n] == '️' || rs[i+n] == '︎') {
@@ -264,20 +309,4 @@ func SetVoiceOverPunctuation(b *Browser, level preset.VoiceOverPunctuation) {
 		a.voPunctuation = level
 	}
 	b.voiceOverPunctuation = level
-}
-
-// VoiceOverPunctuation is b's VoiceOver punctuation level.
-func VoiceOverPunctuation(b *Browser) preset.VoiceOverPunctuation {
-	if b == nil {
-		return preset.VoiceOverPunctuationSome
-	}
-	return voPunctuationLevel(b.voiceOverPunctuation)
-}
-
-// langOf is the language a's VoiceOver speaks in, US English with no a.
-func langOf(a *announcer) preset.Language {
-	if a == nil || a.lang == "" {
-		return preset.LanguageEnUS
-	}
-	return a.lang
 }
