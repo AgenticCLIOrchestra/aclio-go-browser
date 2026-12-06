@@ -432,7 +432,9 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 	skim := false
 	if st := a.nvda; st != nil {
 		skim = st.fieldSayAllCut && (kind == editMoveLine || kind == editMoveParagraph || kind == editMoveSentence) && nvdaSettingsOf(st).AllowSkimReadingInSayAll
-		st.fieldSayAllCut = false
+		if !loneModifier(st, k) {
+			st.fieldSayAllCut = false // a modifier leaves it to the next key
+		}
 	}
 	var before fieldCaret
 	if kind != editNone {

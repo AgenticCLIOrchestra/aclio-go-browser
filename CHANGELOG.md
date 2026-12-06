@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.163.0] - 2026-12-06
+
+### Fixed
+- A lone Control, Alt, Windows (`Meta`), NVDA key (`Insert`) or Caps Lock as the NVDA key now cancels all of NVDA's speech, as NVDA's `speechEffectWhenExecuted` has it (`executeGesture` cancels before it drops a modifier). This includes say all, which leaves the cursor where it started, as any key cutting it off does. With `speechInterruptForCharacters` off, a lone Control, Alt, Windows or NVDA key still cancels, since its name makes it a command; Caps Lock, a toggle key, doesn't. A modifier keeps the say all it came during for the next key (`lastModifierWasInSayAll`), for skim reading
+- A lone Shift pauses NVDA's speech (`speech.pauseSpeech`): what NVDA was saying is cut off, unless Shift comes again before NVDA says anything new or cancels its speech (`speech.speak` cancels paused speech first). A say all paused and never resumed is never heard, and leaves the cursor where it started. With `speechInterruptForCharacters` off, Shift does nothing. Sleep mode, volume keys and VoiceOver are unchanged
+- The package comment, the README's "Cut-off speech" section and the agent's prompt (`SCREEN_READER.md`) describe the rule
+- `TestCancelsSpeech` and `TestCancelsSpeechSettings` expect lone modifiers to cancel and Shift to pause; `TestE2ESpeechCutOff`, `TestE2ESayAllCutOff` and `TestE2EFieldSayAllCutOff` cover Control, Alt, Insert and Shift in a batch
+
 ## [0.162.0] - 2026-12-06
 
 ### Added
@@ -1807,6 +1815,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.163.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.162.0...v0.163.0
 [0.162.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.161.0...v0.162.0
 [0.161.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.160.0...v0.161.0
 [0.160.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.159.0...v0.160.0
