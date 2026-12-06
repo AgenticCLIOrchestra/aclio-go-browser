@@ -1352,7 +1352,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     nothing while it's open. F2 in the tree does nothing, silently, as NVDA vetoes the rename: only Excel's
     elements can be renamed, never a web page's.
 - **Find** (NVDA+Control+F, NVDA+F3, NVDA+Shift+F3; cursorManager's `FindDialog` and `doFindText`), in browse mode
-  only, as the scripts are browse mode's (in focus mode they're unsimulated NVDA commands):
+  only, as the scripts are browse mode's (in focus mode NVDA has no command for them, so they reach the page without
+  the NVDA key: NVDA+Control+F is Control+F there; see below):
   - **The dialog:** NVDA's own, so keys go to it, not the page. Its controls, in tab order: the "Type the text you
     wish to find" combo box (editable, NVDA's search history being on by default), the "Case sensitive" check box
     (Alt+S toggles it), OK and Cancel. It opens on the text searched for last, all selected so typing replaces it,
@@ -1371,6 +1372,20 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     nothing searched for yet, either opens the dialog (Shift: searching backwards on OK).
 
 Letters with no simulated command are kept from the page, as unbound keys are.
+
+An NVDA+ key, in any mode, does what NVDA does with it (`inputCore.executeGesture`, `keyboardHandler`), told apart by
+NVDA's bindings (the descriptions input help has, the laptop layout's keys, and the one key NVDA binds with no
+description, NVDA+Control+F2):
+- **Bound, but not simulated:** nothing happens, and the key doesn't reach the page ("NVDA command not simulated").
+- **Not bound** (NVDA+H; in focus mode, browse mode's own keys, whose scripts NVDA doesn't run while it passes keys
+  through: NVDA+V, NVDA+Control+F, NVDA+F3, NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space, the
+  NVDA+Control+Alt+arrows table reading keys): NVDA keeps only the NVDA key, which it never passes on, and the rest
+  reaches the page. NVDA+H in a focused text field types "h", echoed as any typed character (NVDA+4 on, after the key's
+  name, "insert+h"), and NVDA+Control+F reaches the page as Control+F. It cuts NVDA's speech off as any key does, and in
+  browse mode it isn't kept from the page: with the NVDA key it isn't a character. VoiceOver hears the key reaching the
+  page as any page key (its echo of the "h"). In sleep mode, NVDA+ keys reach the page the same way.
+- NVDA's own windows (the Elements List, the Find dialog and its message box, browseable messages) keep their keys, as
+  above.
 
 Math isn't spoken as NVDA speaks it. NVDA reads a `<math>` element as a marker ("math") and hands its MathML to
 MathCAT, the rule engine bundled in NVDA (`mathPres`), whose ClearSpeak wording ("x squared plus 1") and interactive

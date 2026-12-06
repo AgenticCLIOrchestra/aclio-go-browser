@@ -8,8 +8,10 @@ import (
 // The descriptions NVDA's input help gives for its keyboard commands, word for
 // word from NVDA's source (each script's description), keyed by the gesture
 // as the source binds it in the desktop layout. Input help describes these
-// whether or not the simulation performs the command: it is what NVDA says,
-// and a key the simulation doesn't perform reaches the page when pressed.
+// whether or not the simulation performs the command: it is what NVDA says.
+// They also tell an NVDA+ key NVDA binds from one it doesn't (nvdaBinds):
+// pressed, a bound key the simulation doesn't perform does nothing, and an
+// unbound one reaches the page without the NVDA key, as NVDA passes it on.
 // Commands with no description in NVDA's source (the browse mode cursor and
 // selection keys, Tab, Escape, Control+C, ...) aren't here: input help says
 // only the key's name for them, as NVDA does.
@@ -212,6 +214,29 @@ func commandDocOf(k key, browse bool) string {
 		return d
 	}
 	return docs.global[id]
+}
+
+// nvdaUndescribedKeys are the NVDA+ keys NVDA's scripts bind with no
+// description, so missing from the tables above: globalCommands'
+// script_test_navigatorDisplayModelText (kb(desktop)).
+var nvdaUndescribedKeys = []string{"NVDA+control+f2"}
+
+// nvdaBinds reports whether NVDA has a script for k, in browse mode or not:
+// a command in the tables above, or one of nvdaUndescribedKeys. k is the key
+// as its keyboard layout reads it (see layoutKey). An NVDA+ key it doesn't
+// bind raises inputCore's NoInputGestureAction, and keyboardHandler passes
+// it to Windows without the NVDA key, which it never passes on.
+func nvdaBinds(k key, browse bool) bool {
+	if commandDocOf(k, browse) != "" {
+		return true
+	}
+	id := gestureID(k)
+	for _, g := range nvdaUndescribedKeys {
+		if gestureID(parseKey(g)) == id {
+			return true
+		}
+	}
+	return false
 }
 
 // gestureID is k as NVDA identifies a gesture: its modifiers in a fixed order,

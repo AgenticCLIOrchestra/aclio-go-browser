@@ -28,4 +28,34 @@ func TestCommandDocIndex(t *testing.T) {
 			t.Errorf("%q is %q, want %q (%s)", playwright, got, want, nvda)
 		}
 	}
+	// What NVDA binds, in browse mode and in focus mode: browse mode's
+	// commands only in browse mode (but the Elements List), and keys bound
+	// with no description too.
+	for _, c := range []struct {
+		key           string
+		browse, focus bool
+	}{
+		{"NVDA+h", false, false},
+		{"NVDA+Control+F", true, false},
+		{"NVDA+v", true, false},
+		{"NVDA+F3", true, false},
+		{"NVDA+Shift+F3", true, false},
+		{"NVDA+Shift+F10", true, false},
+		{"NVDA+Shift+Space", true, false},
+		{"NVDA+F5", true, false},
+		{"NVDA+Control+Alt+ArrowDown", true, false},
+		{"NVDA+F7", true, true},
+		{"NVDA+Space", true, true},
+		{"NVDA+b", true, true},
+		{"NVDA+Control+F2", true, true}, // no description
+		{"NVDA+Shift+Z", false, false},  // the laptop layout's
+	} {
+		k := parseKey(c.key)
+		if got := nvdaBinds(k, true); got != c.browse {
+			t.Errorf("nvdaBinds(%s, browse) = %v, want %v", c.key, got, c.browse)
+		}
+		if got := nvdaBinds(k, false); got != c.focus {
+			t.Errorf("nvdaBinds(%s, focus) = %v, want %v", c.key, got, c.focus)
+		}
+	}
 }

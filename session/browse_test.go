@@ -37,6 +37,25 @@ func TestParseKey(t *testing.T) {
 			t.Errorf("parseKey(%q) = %+v, want %+v", in, got, want)
 		}
 	}
+	// An unbound NVDA+ key reaches the page without the NVDA key.
+	for in, want := range map[string]string{
+		"NVDA+H":           "h", // not Shift+H
+		"NVDA+h":           "h",
+		"Insert+h":         "h",
+		"CapsLock+h":       "h",
+		"NVDA+Control+F":   "Control+F",
+		"NVDA+Shift+Space": "Shift+Space",
+		"NVDA+Shift++":     "Shift++",
+		"NVDA++":           "+",
+		"Control+F":        "Control+F",
+		"H":                "H",
+		"Insert":           "Insert",
+		"+":                "+",
+	} {
+		if got := withoutNVDAKey(in); got != want {
+			t.Errorf("withoutNVDAKey(%q) = %q, want %q", in, got, want)
+		}
+	}
 }
 
 func TestArrowChord(t *testing.T) {

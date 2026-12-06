@@ -255,6 +255,7 @@ func TestE2EInputHelp(t *testing.T) {
 		{"h", []string{"h", "moves to the next heading"}},
 		{"Tab", []string{"tab"}},
 		{"ArrowDown", []string{"down arrow"}},
+		{"NVDA+h", []string{"insert plus h"}}, // no command: kept from the page too
 	} {
 		if nvda, _, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) || len(results) != 1 || !strings.Contains(results[0], "described this key") {
 			t.Errorf("%s: NVDA %q, results %q, want NVDA %q", c.key, nvda, results, c.want)

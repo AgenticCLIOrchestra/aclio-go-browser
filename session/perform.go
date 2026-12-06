@@ -223,16 +223,24 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			return perform(b, action.Action{Data: action.Press{Key: rest}})
 		}
 		cutOffForKey(b, d.Key)
+		passing := NVDAMode(b) == action.NVDAModeOneKeyPass
 		handled, result, err := nvdaKey(b, d.Key)
 		if handled {
 			return result, err
+		}
+		// A key NVDA doesn't keep reaches the page without the NVDA key,
+		// which NVDA keeps (an unbound NVDA+ key, or one pressed in sleep
+		// mode), but when NVDA passes the whole key through (NVDA+F2).
+		key := d.Key
+		if b.announcer != nil && !passing {
+			key = withoutNVDAKey(key)
 		}
 		// result: e.g. NVDA passed it through. In an editable field NVDA
 		// speaks for the key (see editing.go). Caps Lock on, a letter key
 		// types its other case; Num Lock on, a numpad key its digit (see
 		// togglekeys.go).
-		pressed := numLockPress(b, capsLockPress(b, d.Key))
-		return result, pressInField(b, d.Key, func() error { return keyboard.Press(pressed) })
+		pressed := numLockPress(b, capsLockPress(b, key))
+		return result, pressInField(b, key, func() error { return keyboard.Press(pressed) })
 	case action.Wait:
 		page.WaitForTimeout(float64(d.Milliseconds))
 		return nil, nil

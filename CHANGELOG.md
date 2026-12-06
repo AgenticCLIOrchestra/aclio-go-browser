@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.170.0] - 2026-12-06
+
+### Fixed
+- An NVDA+ key NVDA doesn't bind reaches the page without the NVDA key, as NVDA's `executeGesture` raises `NoInputGestureAction` and `keyboardHandler` keeps only the NVDA modifier: NVDA+H in a focused text field types "h" (NVDA echoes it, after "insert plus h" with speak command keys on), NVDA+Control+F reaches the page as Control+F. Before, every unperformed NVDA+ key said "NVDA command not simulated" and nothing reached the page. Bound keys are told apart by NVDA's gesture maps (`nvdaGlobalCommandDocs`, the browse mode ones, the laptop layout, and NVDA+Control+F2, bound with no description); a bound key the simulation doesn't perform keeps the "not simulated" result. In focus mode browse mode's own keys (NVDA+V, NVDA+Control+F, NVDA+F3, NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space, NVDA+Control+Alt+arrows) are unbound, as NVDA doesn't run their scripts while passing keys through; in browse mode an unbound NVDA+ key isn't trapped, also in an empty document (no "blank"). The key cuts NVDA's speech off and is echoed as any key reaching the page. NVDA+ keys pressed in sleep mode reach the page without the NVDA key too. NVDA's own windows (Elements List, Find dialog, browseable messages) and input help keep their keys. VoiceOver is unchanged: it hears the key reaching the page as any page key
+- `TestCommandDocIndex`, `TestParseKey`, `TestInputHelp`, `TestE2EFindFocusMode`, `TestE2EScreenLayoutAndRefresh`, `TestE2EBrowseableGlobals`, `TestE2EGlobalInfoCommands`, `TestE2EInputHelp`, `TestE2ETypingEchoSettings` and `TestE2ESpeechCutOff` cover it
+
+### Changed
+- The README (Find, and a new paragraph on NVDA+ keys), the input help comment in `nvdacommands.go` and `agent/SCREEN_READER.md` say what happens to an NVDA+ key the simulation doesn't perform
+
 ## [0.169.0] - 2026-12-06
 
 ### Added
@@ -1879,6 +1888,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.170.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.169.0...v0.170.0
 [0.169.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.168.0...v0.169.0
 [0.168.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.167.0...v0.168.0
 [0.167.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.166.0...v0.167.0

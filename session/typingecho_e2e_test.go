@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -56,6 +57,13 @@ func TestE2ETypingEchoSettings(t *testing.T) {
 	browseStep(t, b)
 	expect("typed", []string{"z"}, typeText("#t", "z"))
 	expect("Home", []string{"home", "h"}, press("Home")) // the field starts "hi you…"
+	// An NVDA+ key NVDA has no command for reaches the page without the NVDA
+	// key: NVDA+H types "h", echoed as typed, after the key's name.
+	expect("NVDA+h", []string{"insert plus h", "h"}, press("NVDA+h"))
 	expect("NVDA+4 off", []string{"insert plus 4", "speak command keys off"}, press("NVDA+4"))
 	expect("Home again", []string{"h"}, press("Home"))
+	expect("NVDA+h, command keys off", []string{"h"}, press("NVDA+h"))
+	if v, err := b.active.Locator("#t").InputValue(); err != nil || !strings.HasPrefix(v, "hhhi you") {
+		t.Errorf("NVDA+h twice at the start: the field is %q (%v), want it to start \"hhhi you\"", v, err)
+	}
 }
