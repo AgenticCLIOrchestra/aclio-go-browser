@@ -474,6 +474,22 @@ func TestE2EVoiceOverSamePageLink(t *testing.T) {
 	voSteps(t, b, []voKeyStep{{"ArrowRight", []string{"After the heading"}}})
 }
 
+// Likewise with the VoiceOver cursor's own keys: VO-Space follows a skip
+// link, and the next VO-Right reads on from its target.
+func TestE2EVoiceOverCursorSamePageLink(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<a href="#main">Skip to content</a>'
+		+ '<p>One</p><p>Two</p><p>Three</p>'
+		+ '<h2 id="main">Content</h2><p>After the heading</p>'`))
+	TakeAnnouncements(b)
+	voSteps(t, b, []voKeyStep{
+		{"VO+ArrowRight", []string{"Skip to content", "link"}},
+		{"VO+Space", nil}, // follows the link: the URL is …#main
+		{"VO+ArrowRight", []string{"After the heading"}},
+	})
+}
+
 const voPage = `<!doctype html><title>Shop</title>
 <h1>Welcome</h1>
 <p>Fresh fruit daily. Order today.</p>
