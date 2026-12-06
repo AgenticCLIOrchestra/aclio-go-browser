@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"unicode"
 	"unicode/utf8"
@@ -431,8 +430,7 @@ func reviewText(a *announcer, st *nvdaState, full *vbuf) *vbuf {
 
 // objectText is buf with only the lines (and parts of lines) inside node n:
 // object n's text. A field that is the object itself (an edit field, a
-// link) is its text alone, as its own text is all the object has, a line
-// for each of its lines.
+// link) is its text alone, as its own text is all the object has.
 func objectText(buf *vbuf, n int) *vbuf {
 	sub := *buf
 	sub.lines = nil
@@ -444,14 +442,7 @@ func objectText(buf *vbuf, n int) *vbuf {
 			}
 			if s.node == n && s.field {
 				if t := buf.nodes[n].field.Content; t != "" {
-					parts := strings.Split(t, "\n")
-					for i, part := range parts {
-						segs = append(segs, vbufSeg{node: n, text: part})
-						if i < len(parts)-1 {
-							sub.lines = append(sub.lines, vbufLine{segs: segs})
-							segs = nil
-						}
-					}
+					segs = append(segs, vbufSeg{node: n, text: t})
 				}
 				continue
 			}

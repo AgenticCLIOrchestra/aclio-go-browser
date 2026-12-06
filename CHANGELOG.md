@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TestE2EReviewFieldCaret` covers typing then Numpad5, NVDA+6, and a textarea's lines with Numpad7 / Numpad9; VoiceOver, with no review cursor, says nothing for a review key and echoes the field's keys as before
 
 ### Changed
-- Object review reads a field by line: the focused one as Chromium gives NVDA its text (its line breaks, a blank line too, and where a textarea wraps, `fieldCaret.Wraps`), another one at its line breaks. Numpad7 / Numpad9 move through a textarea's lines instead of saying "Top" / "Bottom". NVDA+Shift+NumpadMinus pressed twice, NVDA+Alt+Home / End and the mapping to the browse mode buffer use the same lines
+- Object review reads a field by line: the focused one as Chromium gives NVDA its text (its line breaks, a blank line too, and where a textarea wraps, `fieldCaret.Wraps`). Numpad7 / Numpad9 move through a textarea's lines instead of saying "Top" / "Bottom". NVDA+Shift+NumpadMinus pressed twice and NVDA+Alt+Home / End use the same lines
 - A review cursor on a line after the first of an object whose lines start in the same node (a textarea's text) stays there, instead of going back to the first line
 - `TestE2ENavigatorRepeats` starts its field steps from the caret (Home first), the field focused in focus mode being in object review already; `TestObjectLineInBuffer` has a textarea case
 - The README's review cursor "Review modes" and "Following" bullets say so
