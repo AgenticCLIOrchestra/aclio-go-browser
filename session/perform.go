@@ -202,6 +202,11 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		}
 		return nil, el.Fill(d.Value)
 	case action.Press:
+		// A VO key VoiceOver lets through (after VO-Tab, or with no screen
+		// reader listening) reaches the page as the keys it is.
+		if pass, result, ok := voPassKey(b, d.Key); ok {
+			return result, keyboard.Press(pass)
+		}
 		// VoiceOver's keys first (VO+…, every key while its menus or Find
 		// field are open, and its Quick Nav while on): what it takes reaches
 		// neither NVDA nor the page, and NVDA doesn't hear it (see

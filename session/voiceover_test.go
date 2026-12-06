@@ -3,6 +3,8 @@ package session
 import (
 	"reflect"
 	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 func TestParseKeyVoiceOver(t *testing.T) {
@@ -101,5 +103,48 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	}
 	if got := voSpell("a b.", false); !reflect.DeepEqual(got, []string{"a", "space", "b", "period"}) {
 		t.Errorf("spelled %q", got)
+	}
+}
+
+// VO+ is VoiceOver's modifier, apart from NVDA's; Fn plus a number key is
+// its function key; the key on the page is Control+Alt with it.
+func TestVoiceOverKeys(t *testing.T) {
+	for _, c := range []struct {
+		key, id, physical string
+	}{
+		{"VO+Z", "vo+z", "Control+Alt+z"},
+		{"vo+z", "vo+z", "Control+Alt+z"},
+		{"VO+Shift+C", "vo+shift+c", "Control+Alt+Shift+c"},
+		{"VO+Fn+F4", "vo+fn+f4", "Control+Alt+F4"},
+		{"VO+Fn+4", "vo+fn+f4", "Control+Alt+4"},
+		{"VO+Fn+Digit7", "vo+fn+f7", "Control+Alt+Digit7"},
+		{"VO+F4", "vo+f4", "Control+Alt+F4"},
+		{"VO+Tab", "vo+tab", "Control+Alt+Tab"},
+	} {
+		k := parseKey(c.key)
+		if !k.vo || k.nvda {
+			t.Errorf("%s: vo %v, nvda %v", c.key, k.vo, k.nvda)
+		}
+		if got := voGestureID(k); got != c.id {
+			t.Errorf("%s: gesture %q, want %q", c.key, got, c.id)
+		}
+		if got := voPhysicalKey(k); got != c.physical {
+			t.Errorf("%s: physical key %q, want %q", c.key, got, c.physical)
+		}
+	}
+	if k := parseKey("NVDA+z"); k.vo {
+		t.Error("NVDA+z parsed as a VO key")
+	}
+}
+
+// VoiceOver's last speech is its own utterance's text, never NVDA's
+// alone, nor its sounds.
+func TestRememberVoiceOverSpeech(t *testing.T) {
+	var vo voState
+	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "Agree", VoiceOver: true, NVDA: true}, {Text: "check box", NVDA: true}, {Text: "checkbox", VoiceOver: true}})
+	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "Only NVDA", NVDA: true}})
+	rememberVoiceOverSpeech(&vo, []preset.Announcement{{Text: "(sound: x)", VoiceOver: true}})
+	if got := vo.lastSpeech; len(got) != 2 || got[0] != "Agree" || got[1] != "checkbox" {
+		t.Errorf("last speech %q", got)
 	}
 }

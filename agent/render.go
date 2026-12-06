@@ -131,7 +131,7 @@ func screenReaderText(p preset.Preset) string {
 		text += "\n\n" + nvdaModeGuide(p)
 	}
 	if preset.Allows(p, action.TypePress) {
-		text += "\n\n" + nvdaEditingGuide + "\n\n" + nvdaReportGuide + "\n\n" + nvdaReviewGuide + "\n\n" + nvdaSettingsKeysGuide +
+		text += "\n\n" + nvdaEditingGuide + "\n\n" + nvdaReportGuide + "\n\n" + voiceOverReportGuide + "\n\n" + nvdaReviewGuide + "\n\n" + nvdaSettingsKeysGuide +
 			"\n\n" + nvdaElementsListGuide + "\n\n" + voiceOverKeysGuide + "\n\n" + voiceOverRotorGuide + "\n\n" + voiceOverFindGuide
 		if g := nvdaSpeechGuide(p); g != "" {
 			text += "\n\n" + g
@@ -475,6 +475,17 @@ and NVDA+Control+X copies it ("Copied to clipboard: …"). Pressed twice, NVDA+X
 NVDA+F and NVDA+K (NVDA+Shift+ArrowUp four times) open a window of NVDA's own
 that it reads aloud; it takes your keys (arrows read its lines, Alt+C copies)
 until Escape closes it.`
+
+// voiceOverReportGuide explains VoiceOver's report commands, for a preset
+// that allows pressing keys.
+const voiceOverReportGuide = `VoiceOver's own keys are written VO+ (Control+Option on a Mac). They reach
+neither the page nor NVDA, and VoiceOver alone speaks for them, while it is on
+(NVDA in "Focus"): VO+Z repeats the last thing VoiceOver said, VO+Shift+C copies
+it to the clipboard silently (NVDA+C then reads it), VO+Fn+F3 describes the item
+in the VoiceOver cursor and VO+Fn+F4 the focused item, with its state (VO+Fn+F4
+again right away: where the insertion point is in a text item), VO+Fn+F2 reads the window's title, VO+Fn+F7
+the date and time, and VO+Tab lets the next key through to the page. Fn plus a
+number key stands in for the function key (VO+Fn+4).`
 
 // nvdaModeGuide explains the nvdaChangeMode action and the modes p allows,
 // for a preset that allows it.

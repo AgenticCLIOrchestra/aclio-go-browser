@@ -89,6 +89,12 @@ type voState struct {
 	// text searched last.
 	find     string
 	findOpen bool
+	// lastSpeech is the text of VoiceOver's last utterance, which VO-Z
+	// repeats and VO-Shift-C copies (rememberVoiceOverSpeech).
+	lastSpeech []string
+	// passNext is set by VO-Tab: VoiceOver ignores the next key, which
+	// reaches the page as the keys it is (voPassKey).
+	passNext bool
 }
 
 // voCursor is the VoiceOver cursor in one tab.
@@ -310,6 +316,9 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		return voQuickNavKey(a, k, chord)
 	}
 	voCountRepeat(voCursorOf(a), k)
+	if msg, ok, err := voReportKey(a, k); ok {
+		return true, msg, err
+	}
 	plainVO := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.nvda
 	shiftVO := k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.nvda
 	base := strings.ToLower(k.base)
@@ -1707,6 +1716,7 @@ func resetVORepeats(b *Browser) {
 	for _, cur := range a.vo.cursors {
 		cur.lastKey, cur.repeats = "", 0
 	}
+	a.vo.passNext = false // VO-Tab's ignored key was another
 }
 
 // voCountRepeat records VO key k as cur's last, counting a repeat of the
@@ -1725,7 +1735,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Space, VO+A, VO+L, VO+P, VO+S, VO+W, VO+C, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter, VO+F, VO+G, VO+Q, VO+Shift+Q"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Space, VO+A, VO+L, VO+P, VO+S, VO+W, VO+C, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -1864,21 +1874,36 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		sayVO(a, voTextCommand(a, t, item, k.base, cur.repeats)...)
 		return msg(voHandled)
 	}
-	return msg("VoiceOver has no command for this key here (" + voCommands + "): nothing happened, and it didn't reach the page.")
+	return msg("VoiceOver command not simulated: VoiceOver has no command for this key here (" + voCommands + "): nothing happened, and it didn't reach the page.")
 }
 
-// voGestureID is k written one way, for telling repeated presses.
+// voGestureID names VO key k one way, lower-cased, its modifiers in a fixed
+// order ("vo+fn+shift+f4"), Fn with a number key named as its function key:
+// for telling repeated presses, and VoiceOver's report commands apart.
 func voGestureID(k key) string {
-	var b strings.Builder
+	base := strings.ToLower(k.base)
+	if strings.HasPrefix(base, "digit") && len(base) == 6 {
+		base = base[5:]
+	} else if strings.HasPrefix(base, "key") && len(base) == 4 {
+		base = base[3:]
+	}
+	// Fn with a number key is its function key (VO-Fn-3 for VO-Fn-F3).
+	if k.fn && len(base) == 1 && base[0] >= '0' && base[0] <= '9' {
+		base = "f" + base
+		if base == "f0" {
+			base = "f10"
+		}
+	}
+	parts := []string{"vo"}
 	for _, m := range []struct {
 		on   bool
 		name string
-	}{{k.shift, "shift+"}, {k.ctrl, "control+"}, {k.alt, "alt+"}, {k.meta, "meta+"}, {k.cmd, "command+"}, {k.fn, "fn+"}, {k.nvda, "nvda+"}} {
+	}{{k.fn, "fn"}, {k.ctrl, "ctrl"}, {k.alt, "alt"}, {k.shift, "shift"}, {k.cmd || k.meta, "cmd"}, {k.nvda, "nvda"}} {
 		if m.on {
-			b.WriteString(m.name)
+			parts = append(parts, m.name)
 		}
 	}
-	return "vo+" + b.String() + strings.ToLower(k.base)
+	return strings.Join(append(parts, base), "+")
 }
 
 // voFocus focuses item n when it is focusable and isn't focused: keyboard
@@ -2230,3 +2255,229 @@ func voCharName(r rune, phonetic bool) string {
 	}
 	return string(r)
 }
+
+// VoiceOver's report commands, from Apple's VoiceOver guide (navigation and
+// general commands):
+//
+//   - VO-Z repeats VoiceOver's last spoken phrase: its last utterance (a
+//     focus change's whole announcement, a live region's text), not NVDA's.
+//   - VO-Shift-C copies the last spoken phrase to the clipboard, its parts
+//     joined by ", ", as NVDA+C then reads it. Apple documents no spoken
+//     confirmation, so VoiceOver says nothing.
+//   - VO-Fn-F3 describes the item in the VoiceOver cursor and VO-Fn-F4 the
+//     item with keyboard focus, with its current state, in full
+//     (preset.Announce from nothing), without the containers around it.
+//     With nothing there, it is the web area: "<title>, HTML content"
+//     (Chromium's role description for it on macOS).
+//   - VO-Fn-F4-F4 (pressed twice, nothing between) says where the insertion
+//     point is in the focused text item, "line 1, column 5", counted from
+//     its top left (Apple doesn't document the words: an approximation).
+//     Anything else is described again.
+//   - VO-Fn-F2 summarises the window: Chrome's window title on a Mac, the
+//     page's title without " - Google Chrome" (Browser::GetWindowTitleForCurrentTab
+//     adds no application name on Mac), or its address when it has none.
+//   - VO-Fn-F7 reads the date and time, in macOS's long format ("Sunday,
+//     December 6, 2026 at 3:45 PM").
+//   - VO-Tab ignores the next key: a VO key then reaches the page as the
+//     keys it is (Control+Option, so Control+Alt in Playwright's names);
+//     any other key goes on as ever, VoiceOver having nothing to do with it.
+//
+// Fn plus a number key stands in for the function key (VO-Fn-3 for
+// VO-Fn-F3). Without Fn, F2 … F7 are the Mac's media keys and no VoiceOver
+// command. Without a screen reader listening, a VO key reaches the page as
+// the keys it is.
+
+// rememberVoiceOverSpeech keeps what VoiceOver says of items, one
+// utterance as it is recorded, as its last speech: its text, not its
+// sounds.
+func rememberVoiceOverSpeech(vo *voState, items []preset.Announcement) {
+	var text []string
+	for _, it := range items {
+		if it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ") {
+			text = append(text, it.Text)
+		}
+	}
+	if len(text) > 0 {
+		vo.lastSpeech = text
+	}
+}
+
+// voPassKey is the key VO key s reaches the page as (VO+ being
+// Control+Option), and what to report back, when VoiceOver lets it
+// through: no screen reader is listening, or VO-Tab asked VoiceOver to
+// ignore it. It reports false for any other key.
+func voPassKey(b *Browser, s string) (string, *string, bool) {
+	k := parseKey(s)
+	if !k.vo {
+		return "", nil, false
+	}
+	a := b.announcer
+	if a == nil {
+		msg := fmt.Sprintf("No screen reader is listening (announcing is off), so the key reached the page as the keys VO+ stands for, %s.", voPhysicalKey(k))
+		return voPhysicalKey(k), &msg, true
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.vo == nil || !a.vo.passNext {
+		return "", nil, false
+	}
+	a.vo.passNext = false
+	msg := fmt.Sprintf("VoiceOver ignored this key, as VO-Tab asked: it reached the page as %s.", voPhysicalKey(k))
+	return voPhysicalKey(k), &msg, true
+}
+
+// voReportKey handles VO key k when it is one of VoiceOver's report
+// commands, with VoiceOver on and a's lock held, and reports whether it
+// was, and what to report back.
+func voReportKey(a *announcer, k key) (*string, bool, error) {
+	handled := func(msg string) (*string, bool, error) { return &msg, true, nil }
+	const unchanged = "; nothing changed, and the key didn't reach the page or NVDA."
+	switch id := voGestureID(k); id {
+	case "vo+z":
+		if len(a.vo.lastSpeech) == 0 {
+			return handled("VoiceOver has said nothing yet, so there was nothing to repeat" + unchanged)
+		}
+		sayVO(a, a.vo.lastSpeech...)
+		return handled("VoiceOver repeated the last thing it said" + unchanged)
+	case "vo+shift+c":
+		if len(a.vo.lastSpeech) == 0 {
+			return handled("VoiceOver has said nothing yet, so there was nothing to copy" + unchanged)
+		}
+		if !writeClipboard(a, strings.Join(a.vo.lastSpeech, ", ")) {
+			return handled("VoiceOver couldn't copy its last speech to the clipboard: there is no page to hold it" + unchanged)
+		}
+		return handled("VoiceOver copied the last thing it said to the clipboard, saying nothing; the key didn't reach the page or NVDA.")
+	case "vo+fn+f2":
+		var title string
+		if err := evalValue(a, windowTitleJS, &title); err != nil {
+			return nil, true, err
+		}
+		sayVO(a, title)
+		return handled("VoiceOver read the window's title (Chrome's on a Mac: the page's title)" + unchanged)
+	case "vo+fn+f3":
+		said, ok, err := voCursorItemSpeech(a)
+		if err != nil {
+			return nil, true, err
+		}
+		if !ok {
+			if said, err = voDescribeFocus(a); err != nil {
+				return nil, true, err
+			}
+		}
+		sayVO(a, said...)
+		return handled("VoiceOver described the item in the VoiceOver cursor, with its state" + unchanged)
+	case "vo+fn+f4":
+		defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+		if voCursorOf(a).repeats > 0 {
+			var at *struct{ Line, Column int }
+			if err := callOnFocus(a, insertionPointJS, &at); err != nil {
+				return nil, true, err
+			}
+			if at != nil {
+				sayVO(a, fmt.Sprintf("line %d, column %d", at.Line, at.Column))
+				return handled("VoiceOver said where the insertion point is in the focused text item, from its top left (the words are an approximation: Apple doesn't document them)" + unchanged)
+			}
+		}
+		said, err := voDescribeFocus(a)
+		if err != nil {
+			return nil, true, err
+		}
+		sayVO(a, said...)
+		return handled("VoiceOver described the item with keyboard focus, with its state" + unchanged)
+	case "vo+fn+f7":
+		sayVO(a, clock().Format("Monday, January 2, 2006 at 3:04 PM"))
+		return handled("VoiceOver read the date and time" + unchanged)
+	case "vo+tab":
+		a.vo.passNext = true
+		return handled("VoiceOver will ignore the next key, letting it through to the page; the key didn't reach the page or NVDA.")
+	}
+	return nil, false, nil
+}
+
+// voPhysicalKey is the key a VO key is on the keyboard, in Playwright's
+// notation: VO+ is Control+Option (Control+Alt), Command is Meta, and Fn no
+// key of its own.
+func voPhysicalKey(k key) string {
+	parts := []string{"Control", "Alt"}
+	if k.shift {
+		parts = append(parts, "Shift")
+	}
+	if k.meta || k.cmd {
+		parts = append(parts, "Meta")
+	}
+	return strings.Join(append(parts, k.base), "+")
+}
+
+// voCursorItemSpeech is VoiceOver's description of the item in its cursor,
+// as it is now: what the VoiceOver cursor says of it (voSpeak:
+// preset.Announce from nothing, without the containers it is in). It
+// reports false when the cursor is on no item.
+func voCursorItemSpeech(a *announcer) ([]string, bool, error) {
+	cur := voCursorOf(a)
+	t, err := buildVoTree(a)
+	if err != nil {
+		return nil, false, err
+	}
+	n := -1
+	if i, ok := t.byBackend[cur.focus]; ok && cur.focus != 0 {
+		n, _ = voLocate(t, i)
+	}
+	if i, ok := t.byID[cur.item]; ok && n < 0 && cur.item != "" {
+		n, _ = voLocate(t, i)
+	}
+	if n < 0 {
+		return nil, false, nil
+	}
+	return voSpeak(a, t, n), true, nil
+}
+
+// voDescribeFocus is VoiceOver's description of the item with keyboard
+// focus, read as it is now: preset.Announce's full announcement of it,
+// without the containers it is in; with nothing focused, the web area.
+func voDescribeFocus(a *announcer) ([]string, error) {
+	fe := a.last
+	if fe != nil {
+		if id, err := focusObject(a); err == nil && id != "" {
+			if now, err := focusedOf(a.cdp, id); err == nil && now != nil {
+				fe = now
+			}
+		}
+	}
+	if fe == nil {
+		var title string
+		if err := evalValue(a, `document.title`, &title); err != nil {
+			return nil, err
+		}
+		return []string{strings.Join(strings.Fields(title), " "), "HTML content"}, nil
+	}
+	item := *fe
+	item.Context = nil
+	return preset.Announce(&item, nil, a.lang), nil
+}
+
+// insertionPointJS is where the caret is in the text item this is (a text
+// field's value, an editable element's text), as its line and column from
+// the top left, both from 1; null for no text item or no caret in it.
+const insertionPointJS = `function () {
+  let text, pos;
+  try {
+    if (this.isContentEditable) {
+      const doc = this.ownerDocument, s = doc.getSelection();
+      if (!s || !s.rangeCount || !this.contains(s.focusNode)) return null;
+      const r = doc.createRange();
+      r.selectNodeContents(this);
+      r.setEnd(s.focusNode, s.focusOffset);
+      text = r.toString();
+      pos = text.length;
+    } else if (typeof this.value === 'string' && typeof this.selectionStart === 'number') {
+      text = this.value;
+      pos = this.selectionDirection === 'backward' ? this.selectionStart : this.selectionEnd;
+    } else {
+      return null;
+    }
+  } catch (e) {
+    return null;
+  }
+  const lines = text.slice(0, pos).split('\n');
+  return { Line: lines.length, Column: lines[lines.length - 1].length + 1 };
+}`
