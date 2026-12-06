@@ -12,12 +12,17 @@ import (
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
 	"github.com/rivo/uniseg"
 )
 
 // VoiceOver's keys, as Apple's VoiceOver guide describes them: its
 // VoiceOver cursor (navigation and general commands: VO-arrows,
 // VO-Shift-Down / Up, VO-Home / End, VO-Space, VO-A, VO-L / P / S / W / C),
+// its interaction commands (cpvokys07: VO-Shift-Space a mouse click,
+// VO-Return selecting a menu or list item, VO-Backslash a disclosure
+// triangle, VO-Command-Slash more content, VO-Shift-L an image's
+// description, VO-Command-Space the Actions menu, VO-Shift-Escape the top),
 // its rotor (VO-U, VO-Command-arrows), VO-Shift-U and its Item Chooser (VO-I) ("Use
 // the VoiceOver rotor on Mac", "Use the Item Chooser"); its find commands
 // (VO-Command-letter, "VoiceOver commands for finding items", cpvokys08) and
@@ -28,7 +33,8 @@ import (
 // NVDA's). A VO key is VoiceOver's alone: it never reaches NVDA (no
 // cut-off, no command, no state) or the page, and VoiceOver hears it only
 // while it is on, NVDA in focus mode. While the rotor menus, the Item
-// Chooser or the Find field are open, keys go to them instead of the page.
+// Chooser, the Actions menu or the Find field are open, keys go to them
+// instead of the page.
 // Everything they say is VoiceOver's alone.
 //
 // In focus mode NVDA passes letters and arrows to the page, so VoiceOver's
@@ -187,6 +193,11 @@ type voItem struct {
 // one of them.
 type voMenu struct {
 	chooser bool
+	// actions are the Actions menu's actions (VO-Command-Space), one for
+	// each item of its one list, done to the element with
+	// backendDOMNodeId target; nil for the rotor and Item Chooser.
+	actions []voAction
+	target  int
 	buf     *vbuf
 	url     string
 	lists   []voList
@@ -216,8 +227,8 @@ func sayVO(a *announcer, items ...string) {
 	}
 }
 
-// voMenuOpen reports whether VoiceOver's rotor menus or Item Chooser have
-// the keys.
+// voMenuOpen reports whether VoiceOver's rotor menus, Item Chooser or
+// Actions menu have the keys.
 func voMenuOpen(b *Browser) bool {
 	a := b.announcer
 	if a == nil {
@@ -424,10 +435,7 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 // voMenuKey handles k while the rotor menus or Item Chooser are open.
 func voMenuKey(a *announcer, k key) (string, error) {
 	m := a.vo.menu
-	what := "VoiceOver's rotor"
-	if m.chooser {
-		what = "VoiceOver's Item Chooser"
-	}
+	what := voMenuName(m)
 	mods := k.ctrl || k.alt || k.meta || k.cmd || k.nvda || k.vo
 	switch {
 	case (k.base == "Escape" && !mods) || (k.fn && k.base == "Tab"):
@@ -438,11 +446,18 @@ func voMenuKey(a *announcer, k key) (string, error) {
 		if m.sel < 0 {
 			return what + " closed: it had no item to go to, so nothing moved.", nil
 		}
+		if m.actions != nil {
+			i := m.shown[m.sel]
+			if err := voPerform(a, m.target, m.actions[i]); err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("%s closed and VoiceOver performed its %q action on the item (it says nothing itself: what the page does is heard as any change).", what, m.lists[m.list].items[i].text), nil
+		}
 		if err := voJump(a, m.buf, m.lists[m.list].items[m.shown[m.sel]]); err != nil {
 			return "", err
 		}
 		return what + " closed and VoiceOver's cursor moved to the item (focus too, when it can take focus).", nil
-	case (k.base == "ArrowLeft" || k.base == "ArrowRight") && !mods && !k.shift && !m.chooser:
+	case (k.base == "ArrowLeft" || k.base == "ArrowRight") && !mods && !k.shift && !m.chooser && m.actions == nil:
 		if k.base == "ArrowRight" {
 			m.list = (m.list + 1) % len(m.lists)
 		} else {
@@ -478,12 +493,23 @@ func voMenuKey(a *announcer, k key) (string, error) {
 	return what + " is open: that key does nothing there, and it reached neither the page nor NVDA (Escape closes it).", nil
 }
 
+// voMenuName names the open menu m in a result.
+func voMenuName(m *voMenu) string {
+	switch {
+	case m.actions != nil:
+		return "VoiceOver's Actions menu"
+	case m.chooser:
+		return "VoiceOver's Item Chooser"
+	}
+	return "VoiceOver's rotor"
+}
+
 // voTypeRune adds the typed character ch to m's filter (a digit narrows
 // Headings to that level) and says the selection if it moved.
 func voTypeRune(a *announcer, m *voMenu, what, ch string) string {
 	was := voSelectedItem(m)
 	r, _ := utf8.DecodeRuneInString(ch)
-	if !m.chooser && m.lists[m.list].name == "Headings" && r >= '1' && r <= '6' {
+	if !m.chooser && m.actions == nil && m.lists[m.list].name == "Headings" && r >= '1' && r <= '6' {
 		m.level = int(r - '0')
 	} else {
 		m.text = append(m.text, unicode.ToLower(r))
@@ -513,10 +539,7 @@ func voTypeSpace(b *Browser) (*string, bool) {
 		return nil, false
 	}
 	m := a.vo.menu
-	what := "VoiceOver's rotor"
-	if m.chooser {
-		what = "VoiceOver's Item Chooser"
-	}
+	what := voMenuName(m)
 	msg := voTypeRune(a, m, what, " ")
 	return &msg, true
 }
@@ -1789,7 +1812,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Space, VO+A, VO+L, VO+P, VO+S, VO+W, VO+C, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+L, VO+P, VO+S, VO+W, VO+C, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -1848,6 +1871,10 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	}
 	plainMods := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
 	shiftOnly := k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
+	cmdOnly := (k.cmd || k.meta) && !k.shift && !k.ctrl && !k.alt && !k.fn && !k.nvda
+	// el is the element of the item under the cursor (a static text's), -1
+	// for none.
+	el := voElementOf(t, item)
 	// The page in reading order, every group's items after it: VO-Right
 	// comes to a group, then goes on into its items (VoiceOver interacts
 	// with a web page's groups automatically), and on after its last.
@@ -1880,8 +1907,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			return nil, err
 		}
 		return msg(onGroup(all[next]) + voHandled)
-	case shiftOnly && (k.base == "Home" || k.base == "End"):
-		// The first or last item of the web page.
+	case shiftOnly && (k.base == "Home" || k.base == "End" || k.base == "Escape"):
+		// The first or last item of the web page; VO-Shift-Escape ("Jump to
+		// the top level of an app") the top of the page.
 		if len(all) == 0 {
 			return msg("There are no items in the web page: " + voHandled)
 		}
@@ -1955,6 +1983,90 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			return nil, err
 		}
 		return msg("VoiceOver performed the default action of the item under the VoiceOver cursor (a click, or focus for a text field). " + voHandled)
+	case shiftOnly && k.base == "Space":
+		// "Click the mouse", pressed again right after "Double-click the
+		// mouse" (VO-Shift-Space-Space): a real click, with pointer
+		// events, at the item's centre.
+		if item < 0 {
+			return msg("The VoiceOver cursor isn't on an item: there was nothing to click. " + voHandled)
+		}
+		count := min(cur.repeats+1, 2)
+		clicked, err := voMouseClick(a, t, item, count)
+		if err != nil {
+			return nil, err
+		}
+		if !clicked {
+			return msg("The item under the VoiceOver cursor has no place on the screen: VoiceOver didn't click. " + voHandled)
+		}
+		if count == 2 {
+			return msg("VoiceOver double-clicked the mouse at the centre of the item under the VoiceOver cursor (real pointer events; the pointer stays there). It says nothing itself. " + voHandled)
+		}
+		return msg("VoiceOver clicked the mouse at the centre of the item under the VoiceOver cursor (real pointer events, unlike VO+Space; the pointer stays there; VO+Shift+Space again right away double-clicks). It says nothing itself. " + voHandled)
+	case plainMods && (k.base == "Enter" || k.base == "Return"):
+		// "Select a menu or list item".
+		if el < 0 || !voSelectRoles[t.nodes[el].role] {
+			return msg("The item under the VoiceOver cursor isn't a menu or list item: nothing was selected. " + voHandled)
+		}
+		if err := voActivate(a, t, el); err != nil {
+			return nil, err
+		}
+		return msg("VoiceOver selected (clicked) the menu or list item under the VoiceOver cursor. It says nothing itself: what the page does is heard as any change. " + voHandled)
+	case plainMods && (k.base == "Backslash" || k.base == `\`):
+		// "Open or close a disclosure triangle": a <summary>, or anything
+		// with aria-expanded, clicked.
+		if el < 0 {
+			return msg("The VoiceOver cursor isn't on an item: there is no disclosure triangle to open or close. " + voHandled)
+		}
+		fe := voElement(a, t, el)
+		if t.nodes[el].role != "DisclosureTriangle" && (fe == nil || fe.Expanded == nil) {
+			return msg("The item under the VoiceOver cursor isn't a disclosure triangle (a <summary>, or an element with aria-expanded): nothing happened. " + voHandled)
+		}
+		if err := voActivate(a, t, el); err != nil {
+			return nil, err
+		}
+		return msg("VoiceOver opened or closed the disclosure triangle under the VoiceOver cursor (it clicked it); its new state is heard as any change. " + voHandled)
+	case cmdOnly && (k.base == "Slash" || k.base == "/"):
+		// "Read additional content, when available": Chromium's custom
+		// content, the description from aria-describedby or
+		// aria-description.
+		if el < 0 {
+			return msg("The VoiceOver cursor isn't on an item: there is no more content to read, and nothing was said. " + voHandled)
+		}
+		c := preset.VoiceOverCustomContent(voItemElement(a, t, el))
+		if c == "" {
+			return msg("The item under the VoiceOver cursor has no more content (no aria-describedby or aria-description): nothing was said. " + voHandled)
+		}
+		sayVO(a, preset.VoiceOverCustomContentLabel, c)
+		return msg("VoiceOver read the item's additional content (its custom content, labelled as Chromium labels it). " + voHandled)
+	case shiftOnly && strings.EqualFold(k.base, "l"):
+		// "Describe an image or photo": its name here.
+		if el < 0 || (t.nodes[el].role != "image" && t.nodes[el].role != "img") {
+			return msg("The item under the VoiceOver cursor isn't an image: there was nothing to describe, and nothing was said. " + voHandled)
+		}
+		d := collapseSpace(t.nodes[el].name)
+		if d == "" {
+			d = voWords["noImageDescription"]
+		}
+		sayVO(a, d)
+		return msg("VoiceOver described the image under the VoiceOver cursor (by its name: the words for an image without one are an approximation). " + voHandled)
+	case cmdOnly && k.base == "Space":
+		// "Open the Actions menu".
+		if el < 0 {
+			return msg("The VoiceOver cursor isn't on an item: there are no actions, and the Actions menu didn't open. " + voHandled)
+		}
+		acts := voActionsOf(t.nodes[el].role, voIsSelect(t, el), voElement(a, t, el))
+		if len(acts) == 0 || t.nodes[el].backend == 0 {
+			return msg("The item under the VoiceOver cursor has no actions: VoiceOver's Actions menu didn't open, and nothing was said. " + voHandled)
+		}
+		var items []voItem
+		for _, act := range acts {
+			items = append(items, voItem{node: -1, text: voWords[string(act)]})
+		}
+		m := &voMenu{url: a.page.URL(), lists: []voList{{name: voWords["actions"], items: items}}, actions: acts, target: t.nodes[el].backend}
+		a.vo.menu = m
+		voFilter(m)
+		sayVO(a, m.lists[0].name, voSelected(m))
+		return msg(fmt.Sprintf("VoiceOver opened its Actions menu for the item under the VoiceOver cursor (%s): ArrowUp / ArrowDown move through it, Return performs the action, Escape closes. Keys go to it, not the page.", voCount(m)))
 	case plainMods && k.base == "a":
 		from := 0
 		if item >= 0 {
@@ -2132,22 +2244,222 @@ const voActivateJS = `function () {
 // voActivate performs item n's default action (VO-Space): a static text's
 // is its element's.
 func voActivate(a *announcer, t *voTree, n int) error {
+	if n = voElementOf(t, n); n < 0 {
+		return nil
+	}
+	return voCallBackend(a, t.nodes[n].backend, voActivateJS)
+}
+
+// voElementOf is item n's element: n, or for a static text (or a node with
+// no DOM node) the element around it; -1 for none.
+func voElementOf(t *voTree, n int) int {
 	for n >= 0 && (t.nodes[n].backend == 0 || t.nodes[n].role == "StaticText") {
 		n = t.nodes[n].parent
 	}
-	if n < 0 {
-		return nil
-	}
-	obj, err := resolveBackend(a.cdp, t.nodes[n].backend, voGroupName)
+	return n
+}
+
+// voCallBackend calls fn on the element with backendDOMNodeId id, with
+// args as its arguments.
+func voCallBackend(a *announcer, id int, fn string, args ...any) error {
+	obj, err := resolveBackend(a.cdp, id, voGroupName)
 	if err != nil || obj == "" {
 		return err
 	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	params := map[string]any{"objectId": obj, "functionDeclaration": fn}
+	if len(args) > 0 {
+		var list []map[string]any
+		for _, v := range args {
+			list = append(list, map[string]any{"value": v})
+		}
+		params["arguments"] = list
+	}
 	var out map[string]any
-	return cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
-		"objectId":            obj,
-		"functionDeclaration": voActivateJS,
-	}, &out)
+	return cdpSend(a.cdp, "Runtime.callFunctionOn", params, &out)
+}
+
+// voItemElement is what Chromium says of element n for VoiceOver: the
+// focused element when n has focus (with the active descendant VoiceOver
+// reads in it), else n alone; nil when it can't be read.
+func voItemElement(a *announcer, t *voTree, n int) *preset.FocusedElement {
+	if a.last != nil && a.last.NodeID != 0 && a.last.NodeID == t.nodes[n].backend {
+		return a.last
+	}
+	return voElement(a, t, n)
+}
+
+// voSelectRoles are the menu and list items VO-Return selects ("Select a
+// menu or list item").
+var voSelectRoles = map[string]bool{
+	"option": true, "MenuListOption": true, "listitem": true, "menuitem": true,
+	"menuitemcheckbox": true, "menuitemradio": true, "treeitem": true,
+}
+
+// voMouseClick clicks the mouse count times (1, or 2 for a double-click) at
+// the centre of item n, as VO-Shift-Space does: scrolled into view, a real
+// click with pointer events (the pointer then stays there), unlike
+// VO-Space's accessibility press. It reports false when n has no box on the
+// screen. NVDA's own mouse tracking doesn't hear it: the key is
+// VoiceOver's alone.
+func voMouseClick(a *announcer, t *voTree, n, count int) (bool, error) {
+	for n >= 0 && t.nodes[n].backend == 0 {
+		n = t.nodes[n].parent
+	}
+	if n < 0 {
+		return false, nil
+	}
+	id := t.nodes[n].backend
+	_ = cdpSend(a.cdp, "DOM.scrollIntoViewIfNeeded", map[string]any{"backendNodeId": id}, &map[string]any{}) // best effort: a text node may not scroll
+	var res struct {
+		Quads [][]float64 `json:"quads"`
+	}
+	if err := cdpSend(a.cdp, "DOM.getContentQuads", map[string]any{"backendNodeId": id}, &res); err != nil {
+		return false, nil //nolint:nilerr // no box: nothing to click
+	}
+	var x, y float64
+	found := false
+	for _, q := range res.Quads {
+		if len(q) != 8 {
+			continue
+		}
+		minX, maxX, minY, maxY := q[0], q[0], q[1], q[1]
+		for i := 0; i < 8; i += 2 {
+			minX, maxX = min(minX, q[i]), max(maxX, q[i])
+			minY, maxY = min(minY, q[i+1]), max(maxY, q[i+1])
+		}
+		if maxX > minX && maxY > minY {
+			x, y, found = (minX+maxX)/2, (minY+maxY)/2, true
+			break
+		}
+	}
+	if !found {
+		return false, nil
+	}
+	mouse := a.page.Mouse()
+	if count < 2 {
+		return true, mouse.Click(x, y)
+	}
+	// The second click of a double-click: the first press clicked once
+	// already.
+	if err := mouse.Move(x, y); err != nil {
+		return true, err
+	}
+	if err := mouse.Down(playwright.MouseDownOptions{ClickCount: playwright.Int(count)}); err != nil {
+		return true, err
+	}
+	return true, mouse.Up(playwright.MouseUpOptions{ClickCount: playwright.Int(count)})
+}
+
+// voAction is an action VoiceOver's Actions menu lists, by Chromium's
+// NSAccessibility action names (ax_platform_node_cocoa.mm).
+type voAction string
+
+const (
+	voPressAction     voAction = "press"     // NSAccessibilityPressAction, kDoDefault
+	voDecrementAction voAction = "decrement" // NSAccessibilityDecrementAction
+	voIncrementAction voAction = "increment" // NSAccessibilityIncrementAction
+	voShowMenuAction  voAction = "showMenu"  // NSAccessibilityShowMenuAction
+)
+
+// voWords is what VoiceOver says for its interaction commands where Apple
+// doesn't publish the words, kept here alone so it can be corrected: the
+// Actions menu's name and its actions' names (medium to low confidence),
+// and VO-Shift-L on an image with no name (low confidence).
+var voWords = map[string]string{
+	"actions":                 "Actions",
+	string(voPressAction):     "Press",
+	string(voDecrementAction): "Decrement",
+	string(voIncrementAction): "Increment",
+	string(voShowMenuAction):  "Show menu",
+	"noImageDescription":      "No description",
+}
+
+// voClickableRoles are the roles Chromium's ui::IsClickable has (the
+// accessibility tree's names for them), whose items get the Press action.
+var voClickableRoles = map[string]bool{
+	"button": true, "checkbox": true, "ColorWell": true, "combobox": true, "Date": true,
+	"DateTime": true, "DisclosureTriangle": true, "InputTime": true, "link": true,
+	"doc-backlink": true, "doc-biblioref": true, "doc-glossref": true, "doc-noteref": true,
+	"listbox": true, "option": true, "MenuListOption": true, "menuitem": true,
+	"menuitemcheckbox": true, "menuitemradio": true, "PopUpButton": true, "radio": true,
+	"searchbox": true, "spinbutton": true, "switch": true, "tab": true, "textbox": true,
+	"treeitem": true,
+}
+
+// voActionsOf are the actions Chromium gives VoiceOver for an element of
+// role (its accessibility tree role; isSelect for a <select>, Chromium's
+// kComboBoxSelect), fe what Chromium says of it (nil when unknown), in
+// internalAccessibilityActionNames' order: Press first for a clickable
+// element; Decrement and Increment for a slider or spin button; Show menu
+// for a pop-up button (a button with aria-haspopup, Chromium's
+// kPopUpButton) or a <select>, AlsoUseShowMenuActionForDefaultAction.
+// A context menu's own Show menu (kShowContextMenu) isn't known from the
+// page, so it isn't listed.
+func voActionsOf(role string, isSelect bool, fe *preset.FocusedElement) []voAction {
+	if fe != nil && fe.Ignored {
+		return nil
+	}
+	var out []voAction
+	if voClickableRoles[role] || (fe != nil && voClickableRoles[fe.ChromeRole]) {
+		out = append(out, voPressAction)
+	}
+	if role == "slider" || role == "spinbutton" {
+		out = append(out, voDecrementAction, voIncrementAction)
+	}
+	popup := role == "PopUpButton" || isSelect ||
+		(role == "button" && fe != nil && fe.HasPopup != nil && *fe.HasPopup != "false")
+	if popup && slices.Contains(out, voPressAction) {
+		out = append(out, voShowMenuAction)
+	}
+	return out
+}
+
+// voIsSelect reports whether element n is a <select> (Chromium's
+// kComboBoxSelect): a combo box with a pop-up list of its own.
+func voIsSelect(t *voTree, n int) bool {
+	if t.nodes[n].role != "combobox" {
+		return false
+	}
+	for _, c := range t.nodes[n].children {
+		if t.nodes[c].role == "MenuListPopup" {
+			return true
+		}
+	}
+	return false
+}
+
+// voStepJS is Chromium's increment / decrement action on a slider or spin
+// button (AXNodeObject::AlterSliderOrSpinButtonValue): a native one steps
+// its value, firing input and change; any other gets the arrow key
+// Chromium synthesizes for it (Up / Down for a spin button or a vertical
+// slider, else Right / Left), keydown then keyup.
+const voStepJS = `function (up) {
+  const el = this.nodeType === 1 ? this : this.parentElement;
+  if (!el) return;
+  if (el.tagName === 'INPUT' && (el.type === 'range' || el.type === 'number')) {
+    try { if (up) el.stepUp(); else el.stepDown(); } catch (e) { return; }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return;
+  }
+  const vertical = el.getAttribute('role') === 'spinbutton' || el.getAttribute('aria-orientation') === 'vertical';
+  const key = vertical ? (up ? 'ArrowUp' : 'ArrowDown') : (up ? 'ArrowRight' : 'ArrowLeft');
+  for (const type of ['keydown', 'keyup']) {
+    el.dispatchEvent(new KeyboardEvent(type, { key, code: key, bubbles: true, cancelable: true, composed: true }));
+  }
+}`
+
+// voPerform does act to the element with backendDOMNodeId id, as Chromium's
+// accessibilityPerformAction does: Press its default action (VO-Space's),
+// Show menu on a pop-up button or <select> the default action too,
+// Increment / Decrement step it.
+func voPerform(a *announcer, id int, act voAction) error {
+	switch act {
+	case voIncrementAction, voDecrementAction:
+		return voCallBackend(a, id, voStepJS, act == voIncrementAction)
+	}
+	return voCallBackend(a, id, voActivateJS)
 }
 
 // voLineJS is the drawn line of a text node its first character is on,
@@ -2550,10 +2862,7 @@ func voCursorElement(a *announcer) *preset.FocusedElement {
 	if err != nil || n < 0 {
 		return a.last
 	}
-	if a.last != nil && a.last.NodeID != 0 && a.last.NodeID == t.nodes[n].backend {
-		return a.last // focus, with the active descendant VoiceOver reads in it
-	}
-	if fe := voElement(a, t, n); fe != nil {
+	if fe := voItemElement(a, t, n); fe != nil {
 		return fe
 	}
 	return a.last

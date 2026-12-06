@@ -441,3 +441,20 @@ func TestVoiceOverPageLoadInPrompt(t *testing.T) {
 		t.Error("prompt doesn't say VoiceOver speaks the webpage")
 	}
 }
+
+// The prompt lists VoiceOver's interaction keys where keys may be pressed.
+func TestVoiceOverInteractionKeysInPrompt(t *testing.T) {
+	p := preset.Blind()
+	if !preset.Allows(p, action.TypePress) {
+		t.Skip("the Blind preset doesn't allow pressing keys")
+	}
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"VO+Shift+Space", "VO+Return", "VO+Backslash", "VO+Command+Slash", "VO+Shift+L", "VO+Command+Space", "VO+Shift+Escape", "Actions menu"} {
+		if !strings.Contains(got, key) {
+			t.Errorf("prompt doesn't mention %s", key)
+		}
+	}
+}

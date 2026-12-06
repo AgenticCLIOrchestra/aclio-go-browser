@@ -166,6 +166,32 @@ func TestE2EVoiceOverRotorKeys(t *testing.T) {
 	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowDown")); !reflect.DeepEqual(vo, []string{"Site", "navigation", "Home", "link", linkHint}) {
 		t.Errorf("first VO+Command+ArrowDown: VoiceOver %q", vo)
 	}
+	// VO-Command-Space opens the Actions menu on the link: Press, its one
+	// action. Keys go to it; Escape closes it, Return performs the action
+	// (following the same-page link).
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+Command+Space", []string{"Actions", "Press"}, "opened its Actions menu"},
+		{"ArrowDown", nil, "no item that way"},
+		{"ArrowRight", nil, "does nothing there"},
+		{"Escape", nil, "closed without moving"},
+		{"VO+Command+Space", []string{"Actions", "Press"}, "1 item"},
+		{"Enter", nil, `performed its "Press" action`},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !sameSpeech(vo, c.want) || len(results) == 0 || !strings.Contains(results[len(results)-1], c.result) {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
+		}
+	}
+	if voMenuOpen(b) {
+		t.Error("the Actions menu is still open after Return")
+	}
+	if u := b.active.URL(); !strings.HasSuffix(u, "#home") {
+		t.Errorf("after Press: URL %q, want the link followed", u)
+	}
 	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowDown")); !reflect.DeepEqual(vo, []string{"About", "link", linkHint}) {
 		t.Errorf("second VO+Command+ArrowDown: VoiceOver %q", vo)
 	}
@@ -234,6 +260,14 @@ func TestE2EVoiceOverKeysOff(t *testing.T) {
 	nvda, vo, results := browseStep(t, b, press("VO+U"))
 	if len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "VoiceOver is off") {
 		t.Errorf("VO+U in browse mode: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	for _, key := range []string{"VO+Command+Space", "VO+Shift+Space", "VO+Return", "VO+Backslash", "VO+Command+Slash", "VO+Shift+L", "VO+Shift+Escape"} {
+		if nvda, vo, results := browseStep(t, b, press(key)); len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "VoiceOver is off") {
+			t.Errorf("%s in browse mode: NVDA %q, VoiceOver %q, results %q", key, nvda, vo, results)
+		}
+	}
+	if voMenuOpen(b) {
+		t.Error("VO+Command+Space opened the Actions menu while VoiceOver is off")
 	}
 	if nvda, _, _ := browseStep(t, b, press("h")); !reflect.DeepEqual(nvda, []string{"main landmark", "Welcome", "heading", "level 1"}) {
 		t.Errorf("h after VO+U: NVDA %q", nvda)
@@ -513,7 +547,7 @@ const voPage = `<!doctype html><title>Shop</title>
 <ul><li>Apples</li><li>Pears</li></ul>
 <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'/%3E">
 <a href="#top">Top</a>
-<button onclick="document.title = 'Clicked'">Go</button>`
+<button onclick="document.title = 'Clicked'" onpointerup="window.pointerUps = (window.pointerUps || 0) + 1" ondblclick="window.dblclicked = true">Go</button>`
 
 func voServer(t *testing.T) *httptest.Server {
 	t.Helper()
@@ -633,6 +667,61 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 	}
 	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+End")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Go", "button", buttonHint}) {
 		t.Errorf("VO+Shift+End: NVDA %q, VoiceOver %q, want the button (focused already)", nvda, vo)
+	}
+	// VO-Shift-Space clicks the mouse there, with pointer events; pressed
+	// again right after, a double-click. Neither says anything.
+	pointer := func() string { // pointer ups, and whether a double-click came
+		t.Helper()
+		v, err := b.active.Evaluate("() => `${window.pointerUps || 0} ${!!window.dblclicked}`")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.(string)
+	}
+	if got := pointer(); got != "0 false" {
+		t.Errorf("VO+Space: pointer %q, want no pointer events (an accessibility press)", got)
+	}
+	if nvda, vo, results := browseStep(t, b, press("VO+Shift+Space")); len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "clicked the mouse") {
+		t.Errorf("VO+Shift+Space: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if got := pointer(); got != "1 false" {
+		t.Errorf("VO+Shift+Space: pointer %q, want a click", got)
+	}
+	if nvda, vo, results := browseStep(t, b, press("VO+Shift+Space")); len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "double-clicked") {
+		t.Errorf("VO+Shift+Space again: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if got := pointer(); got != "2 true" {
+		t.Errorf("VO+Shift+Space-Space: pointer %q, want a double-click", got)
+	}
+	// VO-Shift-Escape goes to the top of the page; VO-Return there (no
+	// menu or list item) selects nothing.
+	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+Escape")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Welcome", "heading level 1"}) {
+		t.Errorf("VO+Shift+Escape: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+Return", nil, "isn't a menu or list item"},
+		{"VO+Shift+L", nil, "isn't an image"},
+		{"VO+ArrowRight", []string{"Fresh fruit daily. Order today."}, ""},
+		{"VO+ArrowRight", []string{"Logo", "image"}, ""},
+		// VO-Shift-L describes the image by its name; it has no actions
+		// and no more content.
+		{"VO+Shift+L", []string{"Logo"}, "described the image"},
+		{"VO+Command+Space", nil, "has no actions"},
+		{"VO+Command+Slash", nil, "no more content"},
+		{"VO+Backslash", nil, "isn't a disclosure triangle"},
+		// VO-Return selects (clicks) a list item.
+		{"VO+ArrowRight", []string{"list", "2 items"}, ""},
+		{"VO+ArrowRight", []string{"Apples", "1 of 2"}, ""},
+		{"VO+Return", nil, "selected (clicked) the menu or list item"},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !sameSpeech(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
+		}
 	}
 	nvda, vo, results := browseStep(t, b, press("VO+X"))
 	if len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "no command") {
@@ -808,5 +897,39 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 	if nvda, vo, res := step("VO+z"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "VoiceOver is off") {
 		t.Errorf("VO+Z in browse mode: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+}
+
+// VO-Command-Space on a slider lists Chromium's actions for it, Decrement
+// then Increment; Return on Increment steps it up (its change heard as
+// any is). Keys go to the menu, not the page.
+func TestE2EVoiceOverActionsMenu(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Actions</title>
+<input type="range" id="v" aria-label="Volume" min="0" max="10" value="5">
+<script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`), "/")
+	if err := b.active.Focus("#v"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+Command+Space", []string{"Actions", "Decrement"}, "2 items"},
+		{"ArrowDown", []string{"Increment"}, "item 2 of 2"},
+		{"Enter", nil, `performed its "Increment" action`},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if c.want != nil && (len(nvda) != 0 || !reflect.DeepEqual(vo, c.want)) || len(results) == 0 || !strings.Contains(results[len(results)-1], c.result) {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
+		}
+	}
+	if v, _ := b.active.Evaluate(`() => document.getElementById('v').value`); v != "6" {
+		t.Errorf("after Increment: value %v, want 6", v)
+	}
+	if keys := pageKeys(t, b); len(keys) != 0 {
+		t.Errorf("the page got keys %v", keys)
 	}
 }

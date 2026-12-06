@@ -121,3 +121,23 @@ func VoiceOverHelpTag(fe *FocusedElement) string {
 	}
 	return helpTagOf(itemOf(fe))
 }
+
+// VoiceOverCustomContentLabel is the label Chromium gives the custom content
+// it sends VoiceOver (ax_platform_node_cocoa.mm's
+// accessibilityCustomContent): the item's description.
+const VoiceOverCustomContentLabel = "description"
+
+// VoiceOverCustomContent is the custom content of the item the VoiceOver
+// cursor is on with fe focused, as VO-Command-Slash reads it: its
+// description when Chromium sends it as custom content (from
+// aria-describedby or aria-description, not the help tag); "" for none.
+func VoiceOverCustomContent(fe *FocusedElement) string {
+	if fe == nil || fe.Ignored {
+		return ""
+	}
+	e := itemOf(fe)
+	if e.ignored || helpTagOf(e) != "" {
+		return ""
+	}
+	return e.description
+}

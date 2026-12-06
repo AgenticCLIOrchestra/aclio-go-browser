@@ -16,6 +16,13 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Shift+ArrowDown", key{base: "ArrowDown", shift: true, vo: true}},
 		{"vo+W", key{base: "w", vo: true}}, // a capital after VO+ is the key's name, not Shift
 		{"VO+Space", key{base: "Space", vo: true}},
+		{"VO+Shift+Space", key{base: "Space", shift: true, vo: true}},
+		{"VO+Command+Space", key{base: "Space", cmd: true, vo: true}},
+		{"VO+Command+Slash", key{base: "Slash", cmd: true, vo: true}},
+		{"VO+Backslash", key{base: "Backslash", vo: true}},
+		{"VO+Return", key{base: "Return", vo: true}},
+		{"VO+Shift+L", key{base: "l", shift: true, vo: true}},
+		{"VO+Shift+Escape", key{base: "Escape", shift: true, vo: true}},
 		{"NVDA+ArrowDown", key{base: "ArrowDown", nvda: true}},
 		{"CapsLock+A", key{base: "a", nvda: true}}, // still NVDA's
 	} {
@@ -136,6 +143,12 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Tab", "vo+tab", "Control+Alt+Tab"},
 		{"VO+Shift+ArrowRight", "vo+shift+arrowright", "Control+Alt+Shift+ArrowRight"},
 		{"VO+Shift+End", "vo+shift+end", "Control+Alt+Shift+End"},
+		{"VO+Shift+Space", "vo+shift+space", "Control+Alt+Shift+Space"},
+		{"VO+Command+Space", "vo+cmd+space", "Control+Alt+Meta+Space"},
+		{"VO+Command+Slash", "vo+cmd+slash", "Control+Alt+Meta+Slash"},
+		{"VO+Backslash", "vo+backslash", "Control+Alt+Backslash"},
+		{"VO+Shift+L", "vo+shift+l", "Control+Alt+Shift+l"},
+		{"VO+Shift+Escape", "vo+shift+escape", "Control+Alt+Shift+Escape"},
 	} {
 		k := parseKey(c.key)
 		if !k.vo || k.nvda {
@@ -150,6 +163,40 @@ func TestVoiceOverKeys(t *testing.T) {
 	}
 	if k := parseKey("NVDA+z"); k.vo {
 		t.Error("NVDA+z parsed as a VO key")
+	}
+}
+
+// The Actions menu lists Chromium's actions for an element, in its order:
+// Press for a clickable one, Decrement / Increment for a slider or spin
+// button, Show menu for a pop-up button or a <select>.
+func TestVoActionsOf(t *testing.T) {
+	menu := "menu"
+	for _, c := range []struct {
+		role     string
+		isSelect bool
+		fe       *preset.FocusedElement
+		want     []voAction
+	}{
+		{"button", false, nil, []voAction{voPressAction}},
+		{"link", false, nil, []voAction{voPressAction}},
+		{"DisclosureTriangle", false, nil, []voAction{voPressAction}},
+		{"button", false, &preset.FocusedElement{AXState: preset.AXState{HasPopup: &menu}}, []voAction{voPressAction, voShowMenuAction}},
+		{"combobox", true, nil, []voAction{voPressAction, voShowMenuAction}},
+		{"combobox", false, nil, []voAction{voPressAction}},
+		{"slider", false, nil, []voAction{voDecrementAction, voIncrementAction}},
+		{"spinbutton", false, nil, []voAction{voPressAction, voDecrementAction, voIncrementAction}},
+		{"heading", false, nil, nil},
+		{"StaticText", false, nil, nil},
+		{"button", false, &preset.FocusedElement{AXState: preset.AXState{Ignored: true}}, nil},
+	} {
+		if got := voActionsOf(c.role, c.isSelect, c.fe); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s (select %v): %q, want %q", c.role, c.isSelect, got, c.want)
+		}
+	}
+	for _, act := range []voAction{voPressAction, voDecrementAction, voIncrementAction, voShowMenuAction} {
+		if voWords[string(act)] == "" {
+			t.Errorf("no words for %q", act)
+		}
 	}
 }
 

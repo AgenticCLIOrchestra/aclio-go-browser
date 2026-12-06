@@ -49,6 +49,16 @@ func TestVoiceOverHelpTagDescriptions(t *testing.T) {
 	if got := VoiceOverHelpTag(button("aria-describedby", false)); got != "" {
 		t.Errorf("VoiceOverHelpTag(aria-describedby) = %q, want none", got)
 	}
+	// VO-Command-Slash's custom content is the description Chromium sends
+	// as custom content: never the help tag.
+	for from, want := range map[string]string{"aria-describedby": "Saves the draft", "aria-description": "Saves the draft", "": "Saves the draft", "title": "", "other": ""} {
+		if got := VoiceOverCustomContent(button(from, false)); got != want {
+			t.Errorf("VoiceOverCustomContent(%q) = %q, want %q", from, got, want)
+		}
+	}
+	if got := VoiceOverCustomContent(button("aria-describedby", true)); got != "" {
+		t.Errorf("VoiceOverCustomContent(fieldset) = %q, want none", got)
+	}
 }
 
 // The instructions by role, in one table.

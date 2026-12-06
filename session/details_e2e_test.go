@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -12,7 +13,7 @@ import (
 
 const detailsPage = `<!doctype html><title>Details</title>
 <button id="save" aria-details="n1 n2">Save</button>
-<button id="plain">Plain</button>
+<button id="plain" aria-description="Has no notes">Plain</button>
 <div id="n1">First <img alt="chart" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="> note, total <input aria-label="Total" value="42"><span aria-live="off">muted</span></div>
 <div id="n2" role="comment">Second</div>`
 
@@ -57,5 +58,18 @@ func TestE2EDetailsCycling(t *testing.T) {
 	browseStep(t, b)
 	if nvda, _, _ := browseStep(t, b, press("NVDA+d")); !reflect.DeepEqual(nvda, first) {
 		t.Errorf("back on Save: NVDA %q, want the first again", nvda)
+	}
+	// VoiceOver's VO-Command-Slash reads more content: the custom content
+	// Chromium labels "description" (aria-description here); aria-details
+	// is none, and it says nothing. NVDA hears neither.
+	if nvda, vo, results := browseStep(t, b, press("VO+Command+Slash")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "no more content") {
+		t.Errorf("VO+Command+Slash on Save: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if err := b.active.Focus("#plain"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	if nvda, vo, _ := browseStep(t, b, press("VO+Command+Slash")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"description", "Has no notes"}) {
+		t.Errorf("VO+Command+Slash on Plain: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 }

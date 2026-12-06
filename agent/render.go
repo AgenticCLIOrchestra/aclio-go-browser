@@ -174,7 +174,17 @@ stepping over groups; VO+Home / VO+End go to the first / last item there,
 VO+Shift+Home / VO+Shift+End to the first / last item of the page.
 VO+Shift+ArrowDown interacts with the group under the cursor (moves in
 among its items), VO+Shift+ArrowUp stops ("out of list").
-VO+Space performs the item's default action (clicks it). VO+A reads from the
+VO+Space performs the item's default action (clicks it). VO+Shift+Space
+clicks the mouse at the item's centre (real pointer events; again right away,
+a double-click). VO+Return selects (clicks) an option, list or menu item.
+VO+Backslash opens or closes a disclosure triangle (a summary, or an element
+with aria-expanded). VO+Command+Slash reads the item's additional content (its
+aria-describedby / aria-description text, as "description" and the text).
+VO+Shift+L describes an image (its name). VO+Command+Space opens the item's
+Actions menu (Press, Increment / Decrement, Show menu, as the item has them):
+ArrowUp / ArrowDown move through it, Return performs, Escape closes, and keys
+go to it while it is open. VO+Shift+Escape goes to the top of the page.
+VO+A reads from the
 VoiceOver cursor to the end. VO+L / VO+P / VO+S / VO+W / VO+C read the line,
 paragraph, sentence, word and character there; VO+W again spells the word,
 VO+C again says the character phonetically ("alpha"). The VoiceOver cursor

@@ -261,6 +261,29 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   back on the group, saying "out of" and its role ("out of list"; Apple doesn't document the phrase).
 - **VO+Space** performs the item's default action, as Chromium's AXPress: a text field is focused, anything else
   clicked (a static text's element). It says nothing itself; what the page does is heard as any page change.
+- Apple's [interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac) on the item under the cursor
+  (a static text's element). None says anything itself but as noted; what the page does is heard as any change:
+  - **VO+Shift+Space** ("Click the mouse") clicks the mouse at the centre of the item, scrolled into view: a real
+    click, with pointer events, unlike VO+Space's accessibility press; the pointer stays there (NVDA's mouse tracking
+    doesn't hear it). Pressed again right after (VO-Shift-Space-Space), a double-click.
+  - **VO+Return** ("Select a menu or list item") clicks an option, list item, menu item or tree item; anything else
+    is left alone.
+  - **VO+Backslash** ("Open or close a disclosure triangle") clicks a `<summary>` (Chromium's `DisclosureTriangle`)
+    or an element with `aria-expanded`, toggling it; its new state is heard as when the page's own key toggles it.
+  - **VO+Command+Slash** ("Read additional content") reads the item's custom content: the description Chromium sends
+    VoiceOver as `accessibilityCustomContent` (from `aria-describedby` or `aria-description`; a title is the help tag
+    instead), labelled "description" as Chromium labels it ("description", "Has no notes"). With none it says nothing.
+  - **VO+Shift+L** ("Describe an image or photo") says an image's name, or "No description" for an image without one
+    (low confidence on the wording); on anything else it says nothing.
+  - **VO+Command+Space** opens the **Actions menu** with the item's actions as Chromium gives them
+    (`ax_platform_node_cocoa.mm`, in its order): Press for a clickable item (a link, button, form control, …),
+    Decrement and Increment for a slider or spin button, Show menu for a pop-up button or `<select>`. VoiceOver says
+    "Actions" and the first action; ArrowUp / ArrowDown move through it, Return (or Space) performs the selected one
+    (Press and Show menu as VO+Space does, Increment / Decrement step a native slider's value, firing `input` and
+    `change`, or send an ARIA one the arrow key Chromium synthesizes), Escape closes it. Like the rotor, keys go to it
+    while it is open. An item with none says nothing. The words (medium to low confidence: Apple doesn't print them)
+    are in one table, `voWords`.
+  - **VO+Shift+Escape** ("Jump to the top level") moves the cursor to the top of the page, as VO+Shift+Home does.
 - **VO+A** reads from the cursor to the end of the document, groups' items included; the cursor ends on the last item.
 - **VO+L / VO+P / VO+S / VO+W / VO+C** read the line (a static text's first drawn line; an element's text), the
   paragraph (the paragraph, heading, list item or cell around the item), the sentence, the word and the character at

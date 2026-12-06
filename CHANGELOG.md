@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.151.0] - 2026-12-06
+
+### Added
+- VoiceOver's interaction commands (Apple's interaction commands page), on the item under the VoiceOver cursor, VoiceOver's alone (they reach neither NVDA nor the page; NVDA is unchanged):
+  - `VO+Shift+Space` clicks the mouse at the item's centre, a real click with pointer events (unlike `VO+Space`'s accessibility press); pressed again right after, a double-click
+  - `VO+Return` selects (clicks) an option, list item, menu item or tree item
+  - `VO+Backslash` opens or closes a disclosure triangle: a `<summary>` (Chromium's `DisclosureTriangle`) or an element with `aria-expanded`, clicked, its new state heard as usual
+  - `VO+Command+Slash` reads the item's custom content: the `aria-describedby` / `aria-description` text Chromium sends as `accessibilityCustomContent`, labelled "description"
+  - `VO+Shift+L` says an image's name, or "No description" (low confidence on the wording)
+  - `VO+Command+Space` opens the Actions menu with Chromium's actions for the item (Press; Decrement / Increment for a slider or spin button; Show menu for a pop-up button or `<select>`): ArrowUp / ArrowDown move, Return performs, Escape closes, and keys go to it while it is open, as with the rotor. The words (medium–low confidence) are in one table, `voWords`
+  - `VO+Shift+Escape` moves the cursor to the top of the page
+- `preset.VoiceOverCustomContent`, `preset.VoiceOverCustomContentLabel`
+- `TestVoActionsOf`, `TestE2EVoiceOverActionsMenu`, `TestVoiceOverInteractionKeysInPrompt`; `TestParseKeyVoiceOver`, `TestVoiceOverKeys`, `TestE2EVoiceOverActivate`, `TestE2EVoiceOverRotorKeys`, `TestE2EVoiceOverKeysOff`, `TestE2EDetailsCycling` and `TestE2ECollapseOrExpand` cover the new keys
+
+### Changed
+- A `VO+` key's "not simulated" result lists the new keys; the README and the agent's prompt (`SCREEN_READER.md`, the keys guide) describe them
+
 ## [0.150.0] - 2026-12-06
 
 ### Added
@@ -1665,6 +1682,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.151.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.150.0...v0.151.0
 [0.150.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.149.0...v0.150.0
 [0.149.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.148.0...v0.149.0
 [0.148.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.147.0...v0.148.0
