@@ -125,6 +125,12 @@ punctuation as written. VO+C, VO+W
 spelled and its typing echo name single characters the same way ("at",
 "left paren").
 
+In NVDA's browse mode, a character key with no NVDA command (a letter typed
+while not in a field) is kept from the page and plays Windows' default beep,
+shown as "(sound: default beep)" in NVDA's feed, once per character. That is
+how NVDA users find out they aren't in a field: move focus into the field
+first. It is a sound, heard in any speech mode.
+
 A line in NVDA's feed ending "(cut off)" is speech NVDA cut itself off from,
 as it does when it gets a key or focus moves on: the next key or focus move
 came straight after it, in the same batch of actions, so a user wouldn't have

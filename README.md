@@ -1039,7 +1039,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   or Page key that can't move the field's caret reads the field as usual, then runs again in browse mode from the
   field's edge, and the browse mode sound follows ("ab", "After", "(sound: browse mode)"), as `_set_selection` and
   `event_caretMovementFailed` do. (NVDA 2026.3 has no `autoFocusFocusableElements` any more.) With `PassThroughAudioIndication` off, NVDA says "Focus mode" / "Browse mode" instead of playing its sounds. With
-  `TrapNonCommandGestures` off, a character key with no command reaches the page in browse mode. With
+  `TrapNonCommandGestures` off, a character key with no command reaches the page in browse mode, without the default
+  beep NVDA plays for a key it traps ("(sound: default beep)"). With
   `UseScreenLayout` off (NVDA's `useScreenLayout`), a new line starts at each link, button, field and other inline
   element, as NVDA's line search stops before any element with content of its own: "Read the" then "link terms
   first.".
@@ -1339,9 +1340,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   (runs of spaces and line breaks collapsed, whitespace at a line's start dropped).
 - **Keys kept from the page:** every key above, Enter and Space (which activate what the cursor is on: a link or button
   is clicked; a field or a widget NVDA can't operate in browse mode, a combo box say, is focused and NVDA switches to
-  focus mode, even when it already had focus, as NVDA's `_activatePosition` does), and any other character key, as NVDA traps keys with no command. So `type` in
-  browse mode sends each character to NVDA: letters jump around instead of typing, and the action's result says how
-  many characters NVDA took. Tab, Escape, function keys and the other Control/Alt shortcuts still reach the page.
+  focus mode, even when it already had focus, as NVDA's `_activatePosition` does), and any other character key, as NVDA traps keys with no command. A trapped key plays Windows' default beep
+  (`script_trapNonCommandGesture`'s `winsound.MessageBeep()`), recorded in NVDA's feed as "(sound: default beep)": a
+  sound, so it plays in every speech mode and isn't NVDA+X's last speech. So `type` in browse mode sends each character
+  to NVDA: letters jump around instead of typing, each trapped one beeps, and the action's result says how many
+  characters NVDA took. VoiceOver is off in browse mode and doesn't beep. Tab, Escape, function keys and the other Control/Alt shortcuts still reach the page.
 - **Tab** (browseMode's `_tabOverride`): when NVDA's cursor is away from the focus, moved there by a reading key, not
   by focus moving, Tab and Shift+Tab focus the next and previous focusable element from the cursor instead of from the
   focus; one already focused, NVDA moves its cursor there and reads it. With the cursor on the focused element, or

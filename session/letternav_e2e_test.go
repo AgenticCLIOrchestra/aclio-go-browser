@@ -36,12 +36,14 @@ func TestE2ESingleLetterNavigation(t *testing.T) {
 		t.Errorf("mode = %q, want browse still", got)
 	}
 	keys()
-	for _, k := range []string{"h", "Shift+H", ",", "Space"} {
+	// z has no command: with letters off it reaches the page, unbeeped
+	// (getAlternativeScript returns None before trapping).
+	for _, k := range []string{"h", "Shift+H", ",", "Space", "z"} {
 		if nvda, _, results := browseStep(t, b, press(k)); len(nvda) != 0 || len(results) != 0 {
 			t.Errorf("%q with letters off: NVDA %q, results %q", k, nvda, results)
 		}
 	}
-	if got, want := keys(), []string{"h", "Shift", "H", ",", " "}; !reflect.DeepEqual(got, want) {
+	if got, want := keys(), []string{"h", "Shift", "H", ",", " ", "z"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("the page got %q, want %q", got, want)
 	}
 	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); len(nvda) == 0 {
