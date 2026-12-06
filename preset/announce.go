@@ -381,10 +381,10 @@ func spokenValue(value, valueText *string, aria map[string]string) string {
 	return deref(value)
 }
 
-// announceElement is e announced in full: name, value, states, role, a
-// table's size, a table cell's headers and coordinates (after before, the
-// cell spoken before it, nil for none: see cellSpeechVoiceOver), position,
-// description. A description VoiceOver gets as the help tag (helpTagOf)
+// announceElement is e announced in full: name, value (an empty field's
+// placeholder in its place), states, role, a table's size, a table cell's
+// headers and coordinates (after before, the cell spoken before it, nil for
+// none: see cellSpeechVoiceOver), position, description. A description VoiceOver gets as the help tag (helpTagOf)
 // isn't spoken here but as the hint (VoiceOverHint). An ignored element says
 // nothing.
 func announceElement(e element, w wording, before *BrowseTableCell) []string {
@@ -394,6 +394,12 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	out := appendNonEmpty(nil, e.name)
 	if e.value != e.name {
 		out = appendNonEmpty(out, e.value)
+	}
+	// An empty field's placeholder (Chromium's AXPlaceholderValue), in its
+	// value's place: VoiceOver says "My birthday, M M D D Y Y Y Y, edit text".
+	// A typed value silences it.
+	if p := deref(e.state.Placeholder); e.value == "" && p != e.name {
+		out = appendNonEmpty(out, p)
 	}
 	out = append(out, stateWords(e, w)...)
 	out = appendNonEmpty(out, roleWord(e, w), tableSizeVoiceOver(e.role, e.tableRows, e.tableColumns))

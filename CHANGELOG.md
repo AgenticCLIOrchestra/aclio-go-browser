@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.168.0] - 2026-12-06
+
+### Added
+- VoiceOver says an empty field's placeholder, as Chromium gives it (`AXPlaceholderValue`), after the name in the value's place and before the states and role: "Birthday, MM/DD/YYYY, edit text" (medium confidence on the place, from a11ysupport.io's Safari result). Only when the name came from elsewhere (a label, `aria-label`) and differs from it; a typed value silences it, and its disappearing or coming back as the field is typed in or cleared is unspoken. On focus, the VoiceOver cursor and VO+F3 / VO+F4. NVDA is unchanged
+- `TestAnnounceFull`, `TestAnnounceSameElement` and `TestE2EFieldProperties` cover it
+
+### Changed
+- The README's VoiceOver focus speech and its sentence on which field properties VoiceOver says name the placeholder
+
 ## [0.167.0] - 2026-12-06
 
 ### Added
