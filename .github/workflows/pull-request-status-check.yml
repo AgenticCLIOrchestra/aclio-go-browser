@@ -27,7 +27,7 @@ jobs:
       - name: Plan end-to-end test shards
         id: e2e-matrix
         env:
-          SHARD_COUNT: "4"
+          SHARD_COUNT: "8"
         run: |
           set -euo pipefail
           # Every end-to-end test's name, one per line ("ok …" left out).
