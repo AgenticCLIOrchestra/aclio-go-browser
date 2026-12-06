@@ -79,6 +79,15 @@ func TestE2EBrowseModeReading(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+x")); !reflect.DeepEqual(nvda, []string{"no next check box"}) {
 		t.Errorf("NVDA+X after the beep: NVDA %q, want the last speech kept", nvda)
 	}
+	// Shift only pauses NVDA's synth (speech.pauseSpeech); it can't pause
+	// the Windows sound, so the beep isn't marked cut off.
+	Perform(b, []action.Action{press("z"), press("Shift")})
+	time.Sleep(200 * time.Millisecond)
+	for _, a := range TakeAnnouncements(b) {
+		if a.NVDA && a.NVDACutOff {
+			t.Errorf("z, Shift: beep marked cut off: %+v", a)
+		}
+	}
 	// type: one beep per trapped character.
 	// Windows' sound can't be stopped by the next key's cancelSpeech, so
 	// neither beep is marked cut off.
