@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.159.0] - 2026-12-06
+
+### Added
+- VoiceOver hints for more items, in the same table in `preset/hints.go` (Apple doesn't publish the sentences: low to medium confidence; the keys are Apple's): a radio button ("To select this radio button, press Control-Option-Space."), a slider ("To begin interacting with this slider, press Control-Option-Shift-Down Arrow."), a tab ("To select this tab, press Control-Option-Space."), a disclosure triangle (a `<summary>`, Chromium's `DisclosureTriangle`: "To expand or collapse this disclosure triangle, press Control-Option-Space.") and a group the VoiceOver cursor is on without interacting with it, such as a list, a table or a landmark ("To start interacting with the items in this list, press Control-Option-Shift-Down Arrow.", with its role word)
+- `preset.FocusedElement.VoiceOverGroup` (not in the JSON), which the session sets when VO-arrows, a rotor or Quick Nav jump put the cursor on a group, and for `VO+Shift+N` there
+- `TestVoAsGroupHint`; `TestVoiceOverInstructions`, `TestVoiceOverHintOnlyOnLanding`, `TestVoiceOverHelpTagDescriptions`, `TestVoiceOverHintKeys`, `TestE2EVoiceOverHints`, `TestE2EVoiceOverCursorHints` and `TestVoiceOverHintsInPrompt` cover them
+
+### Changed
+- A toggle button (`aria-pressed`) with a popup is hinted as a button, as its role word ("toggle button") has it, not as a pop-up button
+- The README and the agent's prompt (`SCREEN_READER.md`) describe the new hints; NVDA is unchanged
+
 ## [0.158.0] - 2026-12-06
 
 ### Added
@@ -1764,6 +1775,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.159.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.158.0...v0.159.0
 [0.158.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.157.0...v0.158.0
 [0.157.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.156.0...v0.157.0
 [0.156.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.155.0...v0.156.0

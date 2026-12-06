@@ -1,5 +1,7 @@
 package preset
 
+import "strings"
+
 // VoiceOver's hints (VoiceOver Utility > Verbosity > Hints): after a short
 // pause on an item, VoiceOver speaks the instructions for using it ("Speak
 // instructions for using the item in the VoiceOver cursor", on by default)
@@ -15,25 +17,46 @@ package preset
 // voiceOverInstructions are the instructions VoiceOver speaks in a hint, by
 // the kind of item (instructionKind). Apple doesn't publish them: these are
 // the ones commonly heard (low to medium confidence), kept here alone so
-// they can be corrected.
+// they can be corrected. Apple documents only the keys: VO-Space selects or
+// clicks a control, VO-Shift-Down Arrow starts interacting with a group. A
+// group's "<role>" is its role as VoiceOver speaks it ("list", "table").
 var voiceOverInstructions = map[string]string{
-	"link":          "To click this link, press Control-Option-Space.",
-	"button":        "To click this button, press Control-Option-Space.",
-	"checkbox":      "To select or deselect this checkbox, press Control-Option-Space.",
-	"text field":    "To enter text in this field, type.",
-	"pop-up button": "To display a list of options, press Control-Option-Space.",
+	"link":                "To click this link, press Control-Option-Space.",
+	"button":              "To click this button, press Control-Option-Space.",
+	"checkbox":            "To select or deselect this checkbox, press Control-Option-Space.",
+	"radio button":        "To select this radio button, press Control-Option-Space.",
+	"text field":          "To enter text in this field, type.",
+	"pop-up button":       "To display a list of options, press Control-Option-Space.",
+	"slider":              "To begin interacting with this slider, press Control-Option-Shift-Down Arrow.",
+	"tab":                 "To select this tab, press Control-Option-Space.",
+	"disclosure triangle": "To expand or collapse this disclosure triangle, press Control-Option-Space.",
+	"group":               "To start interacting with the items in this <role>, press Control-Option-Shift-Down Arrow.",
 }
 
 // instructionKind is the kind of item e is for voiceOverInstructions: a
-// button that opens a popup and a combo box that isn't typed into (a native
-// <select>) are pop-up buttons, as roleWord has them; "" for an item with no
-// instructions.
+// group the VoiceOver cursor is on without interacting with it (the session
+// marks it, FocusedElement.VoiceOverGroup); a <summary> (Chromium's
+// DisclosureTriangle, AXDisclosureTriangle to VoiceOver) a disclosure
+// triangle; a toggle button (aria-pressed) a button, as roleWord has it
+// ahead of a popup; a button that opens a popup and a combo box that isn't
+// typed into (a native <select>) pop-up buttons, as roleWord has them; ""
+// for an item with no instructions.
 func instructionKind(e element) string {
+	if e.group {
+		return "group"
+	}
 	switch e.role {
-	case "link", "checkbox":
+	case "link", "checkbox", "slider", "tab":
 		return e.role
+	case "radio":
+		return "radio button"
 	case "button":
-		if e.state.HasPopup != nil {
+		switch {
+		case e.chromeRole == "DisclosureTriangle" || e.chromeRole == "DisclosureTriangleGrouped":
+			return "disclosure triangle"
+		case e.state.Pressed != nil:
+			return "button"
+		case e.state.HasPopup != nil:
 			return "pop-up button"
 		}
 		return "button"
@@ -47,6 +70,22 @@ func instructionKind(e element) string {
 		}
 	}
 	return ""
+}
+
+// instructionsOf is e's instructions (voiceOverInstructions), a group's
+// with its role as VoiceOver speaks it ("group" when it speaks none); ""
+// for none.
+func instructionsOf(e element) string {
+	kind := instructionKind(e)
+	s := voiceOverInstructions[kind]
+	if kind == "group" {
+		role := roleWord(e, wordings[DefaultLanguage])
+		if role == "" {
+			role = "group"
+		}
+		s = strings.Replace(s, "<role>", role, 1)
+	}
+	return s
 }
 
 // helpTagOf is e's help tag: its description when Chromium gives it to
@@ -79,7 +118,7 @@ func hintOf(e element) []string {
 	if e.ignored {
 		return nil
 	}
-	return appendNonEmpty(nil, voiceOverInstructions[instructionKind(e)], helpTagOf(e))
+	return appendNonEmpty(nil, instructionsOf(e), helpTagOf(e))
 }
 
 // VoiceOverHint is the hint VoiceOver speaks, after a pause, once Announce

@@ -1435,7 +1435,7 @@ func voMoveTo(a *announcer, buf *vbuf, n int) {
 	default:
 		fe := objectElement(buf, n)
 		sayVO(a, preset.Announce(fe, nil, a.lang)...)
-		noteItemHint(a, fe)
+		noteItemHint(a, voLandedGroup(a, id, fe))
 	}
 	if id != 0 {
 		voCursorOf(a).focus = id
@@ -2047,7 +2047,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		if !moved {
 			sayVO(a, voSpeakAfter(a, t, n, before)...)
-			noteItemHint(a, voElement(a, t, n))
+			noteItemHint(a, voAsGroup(t, n, voElement(a, t, n)))
 		}
 		return nil
 	}
@@ -3148,9 +3148,49 @@ func voCursorElement(a *announcer) *preset.FocusedElement {
 		return a.last
 	}
 	if fe := voItemElement(a, t, n); fe != nil {
-		return fe
+		if fe == a.last {
+			// The cursor followed focus: focus is in it, not on a group
+			// it hasn't interacted with.
+			return fe
+		}
+		return voAsGroup(t, n, fe)
 	}
 	return a.last
+}
+
+// voAsGroup is fe, item n's element, marked as a group the VoiceOver
+// cursor is on without interacting with it when n is one (an element with
+// items of its own: a list, a table, a landmark), for its hint
+// (preset.FocusedElement.VoiceOverGroup); fe itself otherwise.
+func voAsGroup(t *voTree, n int, fe *preset.FocusedElement) *preset.FocusedElement {
+	if fe == nil || n < 0 || voTreeKind(t, n) != voGroup {
+		return fe
+	}
+	g := *fe
+	g.VoiceOverGroup = true
+	return &g
+}
+
+// voLandedGroup is fe, the element of backend node id a rotor or Quick
+// Nav jump put VoiceOver's cursor on, marked as a group when it is one
+// (voAsGroup). It reads the cursor's tree only for a group role, and only
+// when the hint would be spoken.
+func voLandedGroup(a *announcer, id int, fe *preset.FocusedElement) *preset.FocusedElement {
+	if fe == nil || id == 0 || a.hintsOff || !voiceOverOn(a) {
+		return fe
+	}
+	if (fe.Role == nil || !voGroupRoles[*fe.Role]) && !voGroupRoles[fe.ChromeRole] {
+		return fe
+	}
+	t, err := buildVoTree(a)
+	if err != nil {
+		return fe
+	}
+	n, ok := t.byBackend[id]
+	if !ok {
+		return fe
+	}
+	return voAsGroup(t, n, fe)
 }
 
 // noteItemHint makes the hint of fe, an item VoiceOver's cursor landed on
