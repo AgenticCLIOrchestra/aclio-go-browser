@@ -1681,6 +1681,9 @@ type voTree struct {
 	// noLinkWord is set when VoiceOver says no "link" before a link's text
 	// (its Links verbosity isn't Speak; see voverbosity.go).
 	noLinkWord bool
+	// linkTone is set when VoiceOver plays a tone in place of "link" (its
+	// Links verbosity is Play Tone): voLinkTone stands for it in the text.
+	linkTone bool
 }
 
 // voGroupRoles are the roles VoiceOver reads as a group: an item of its own
@@ -1734,7 +1737,7 @@ func buildVoTree(a *announcer) (*voTree, error) {
 		nodes = graftFrame(nodes, sub.Nodes, f.owner, "f"+strconv.Itoa(i)+":")
 	}
 	t := voTreeOf(nodes)
-	t.noLinkWord = !voSpeakLink(a.voText)
+	t.noLinkWord, t.linkTone = !voSpeakLink(a.voText), voLinkTonePlayed(a.voText)
 	return t, nil
 }
 
@@ -3214,12 +3217,24 @@ func voItemText(t *voTree, n int) string {
 // settings say no word (voTree.noLinkWord; voverbosity.go).
 const voLinkWord = "link"
 
+// voLinkTone stands for the sound VoiceOver plays in place of "link" when its
+// Links setting is Play Tone; voTextCommand makes it an item of its own.
+const voLinkTone = "(sound: link tone)"
+
+// voLinkWordOf is what the tree says before a link's text.
+func voLinkWordOf(t *voTree) string {
+	if t.linkTone {
+		return voLinkTone
+	}
+	return voLinkWord
+}
+
 // voItemLine is item n's text (voItemText) as VO-L, VO-P and VO-S read
 // it, "link" before a link's.
 func voItemLine(t *voTree, n int) string {
 	s := voItemText(t, n)
 	if s != "" && t.nodes[n].role == "link" && !t.noLinkWord {
-		return voLinkWord + " " + s
+		return voLinkWordOf(t) + " " + s
 	}
 	return s
 }
@@ -3300,7 +3315,7 @@ func voParagraph(t *voTree, n int) (string, int) {
 		if (nd.role == "StaticText" || nd.role == "image" || nd.role == "img") && !nd.ignored {
 			if s := collapseSpace(nd.name); s != "" {
 				if link && !t.noLinkWord {
-					add(voLinkWord, in)
+					add(voLinkWordOf(t), in)
 					link = false
 				}
 				add(s, in)
@@ -3335,7 +3350,7 @@ func voParagraph(t *voTree, n int) (string, int) {
 // (voverbosity.go).
 func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []string {
 	set := voTextOf(a)
-	read := func(s string) []string { return []string{s} }
+	read := voSplitLinkTone
 	switch cmd {
 	case "l":
 		return read(voLine(a, t, n))
@@ -3364,9 +3379,27 @@ func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []st
 		if len(text) == 0 {
 			return nil
 		}
-		return []string{voCapital(set, text[0], voCharName(langOf(a), text[0], repeats%2 == 1))}
+		return voCapital(set, text[0], voCharName(langOf(a), text[0], repeats%2 == 1))
 	}
 	return nil
+}
+
+// voSplitLinkTone is s as items, the link tone (voLinkTone) one of its own
+// and the text around it as it is.
+func voSplitLinkTone(s string) []string {
+	if !strings.Contains(s, voLinkTone) {
+		return []string{s}
+	}
+	var out []string
+	for i, part := range strings.Split(s, voLinkTone) {
+		if i > 0 {
+			out = append(out, voLinkTone)
+		}
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
 }
 
 // voSentences are the sentences of item n's paragraph (voParagraph), and
@@ -3448,7 +3481,7 @@ func voFirstWord(text string) string {
 func voSpell(s voTextSettings, lang preset.Language, word string, phonetic bool) []string {
 	var out []string
 	for _, r := range word {
-		out = append(out, voCapital(s, r, voCharName(lang, r, phonetic)))
+		out = append(out, voCapital(s, r, voCharName(lang, r, phonetic))...)
 	}
 	return out
 }

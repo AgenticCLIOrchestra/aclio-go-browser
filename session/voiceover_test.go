@@ -158,7 +158,7 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	if got := voSpell(voTextSettings{}, "", "a b.", false); !reflect.DeepEqual(got, []string{"a", "space", "b", "period"}) {
 		t.Errorf("spelled %q", got)
 	}
-	if got := voSpell(voTextSettings{capitals: preset.VoiceOverCapitalsSpeakCap}, "Ab", false); !reflect.DeepEqual(got, []string{"cap A", "b"}) {
+	if got := voSpell(voTextSettings{capitals: preset.VoiceOverCapitalsSpeakCap}, "", "Ab", false); !reflect.DeepEqual(got, []string{"cap A", "b"}) {
 		t.Errorf("spelled with Speak Cap %q", got)
 	}
 
@@ -281,6 +281,15 @@ func TestVoWordsAndCharacters(t *testing.T) {
 		if got := voTextCommand(a, tr, c.n, c.cmd, 0); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%+v: VO-%s on %q: %q, want %q", c.set, c.cmd, tr.nodes[c.n].id, got, c.want)
 		}
+	}
+
+	// Links Play Tone: a sound item stands in for "link".
+	tr.noLinkWord, tr.linkTone = false, true
+	if got := voTextCommand(nil, tr, tr.byID["6"], "l", 0); !reflect.DeepEqual(got, []string{voLinkTone, "Home"}) {
+		t.Errorf("link tone: VO-L on a link: %q", got)
+	}
+	if got := voTextCommand(nil, tr, link, "s", 0); !reflect.DeepEqual(got, []string{"Read the", voLinkTone, "terms before you sign."}) {
+		t.Errorf("link tone: VO-S in a link: %q", got)
 	}
 }
 

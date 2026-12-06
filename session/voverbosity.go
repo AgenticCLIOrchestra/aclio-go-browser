@@ -23,12 +23,15 @@ import (
 //     default, Characters, Words or Nothing (voiceOverTyped).
 //   - Capitals ("When reading a capital letter"): Speak Cap says "cap"
 //     before a capital letter echoed alone in a field (typed, deleted,
-//     passed) and read by VO+C; Change Pitch (the default), Play Tone and
-//     Do Nothing write nothing (a pitch or tone can't be written down).
+//     passed) and read by VO+C; Play Tone puts "(sound: capital tone)"
+//     before the letter; Change Pitch (the default) and Do Nothing write
+//     nothing (a pitch can't be written down).
 //   - Deleting Text ("When deleting text"): Change Pitch (the default) and
-//     Speak say the deleted text; Play Tone and Do Nothing say nothing.
+//     Speak say the deleted text; Play Tone says "(sound: delete tone)" in
+//     its place; Do Nothing says nothing.
 //   - Links ("When encountering a link/attachment"): Speak (the default)
-//     says "link" before a link's text in VO+L / P / S; the others don't.
+//     says "link" before a link's text in VO+L / P / S; Play Tone says
+//     "(sound: link tone)" in its place; the others say nothing.
 //   - Text Attributes ("When text attributes change"): Do Nothing (the
 //     default), Play Tone or Speak Attributes. Only the rotor has it, and
 //     nothing simulated changes with it: VoiceOver here hears no attribute
@@ -68,6 +71,21 @@ func voSpeakDeleted(s voTextSettings) bool {
 	}
 	return false
 }
+
+// Sounds VoiceOver plays for Play Tone, in place of deleted text, of "cap"
+// and of "link" (the names are low confidence, like VoiceOver's other sounds).
+const (
+	voDeleteTone  = "(sound: delete tone)"
+	voCapitalTone = "(sound: capital tone)"
+)
+
+// voDeleteTonePlayed reports whether VoiceOver plays a tone for deleted text.
+func voDeleteTonePlayed(s voTextSettings) bool {
+	return s.deleting == preset.VoiceOverDeletingPlayTone
+}
+
+// voLinkTonePlayed reports whether VoiceOver plays a tone in place of "link".
+func voLinkTonePlayed(s voTextSettings) bool { return s.links == preset.VoiceOverLinksPlayTone }
 
 // voSpeakLink reports whether VoiceOver says "link" before a link's text.
 func voSpeakLink(s voTextSettings) bool {
@@ -149,12 +167,18 @@ func SetVoiceOverLinks(b *Browser, v preset.VoiceOverLinks) {
 }
 
 // voCapital is name, said for the single character r, with "cap" before it
-// when r is a capital letter and VoiceOver speaks capitals so.
-func voCapital(s voTextSettings, r rune, name string) string {
-	if voSpeakCap(s) && unicode.IsUpper(r) {
-		return "cap " + name
+// when r is a capital letter and VoiceOver speaks capitals so, or a tone item
+// before it when VoiceOver plays one.
+func voCapital(s voTextSettings, r rune, name string) []string {
+	if unicode.IsUpper(r) {
+		switch {
+		case voSpeakCap(s):
+			return []string{"cap " + name}
+		case s.capitals == preset.VoiceOverCapitalsPlayTone:
+			return []string{voCapitalTone, name}
+		}
 	}
-	return name
+	return []string{name}
 }
 
 // voVerbosityList is one of the Verbosity rotor's lists: its name, its

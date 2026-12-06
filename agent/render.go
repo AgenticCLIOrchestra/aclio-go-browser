@@ -328,11 +328,15 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 		lines = append(lines, `VoiceOver says "cap" before a capital letter it echoes in a field or reads with VO+C ("cap H").`)
 	}
 	switch p.VoiceOverDeleting {
-	case preset.VoiceOverDeletingPlayTone, preset.VoiceOverDeletingDoNothing:
+	case preset.VoiceOverDeletingPlayTone:
+		lines = append(lines, `VoiceOver plays a tone for the text you delete in a field: "(sound: delete tone)", not the text.`)
+	case preset.VoiceOverDeletingDoNothing:
 		lines = append(lines, "VoiceOver doesn't say the text you delete in a field.")
 	}
 	switch p.VoiceOverLinks {
-	case preset.VoiceOverLinksChangePitch, preset.VoiceOverLinksPlayTone, preset.VoiceOverLinksDoNothing:
+	case preset.VoiceOverLinksPlayTone:
+		lines = append(lines, `VoiceOver's VO+L, VO+P and VO+S play "(sound: link tone)" before a link's text, not "link".`)
+	case preset.VoiceOverLinksChangePitch, preset.VoiceOverLinksDoNothing:
 		lines = append(lines, `VoiceOver's VO+L, VO+P and VO+S don't say "link" before a link's text.`)
 	}
 	if len(lines) == 0 {

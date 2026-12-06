@@ -306,10 +306,10 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   PageUp) announce a link by saying "link" before its text: "Read the link terms before you sign". This is VoiceOver
   Utility's Verbosity > Text "When encountering a link/attachment" set to Speak
   ([Text verbosity](https://support.apple.com/guide/voiceover/cpvouverbtext/mac)). Apple doesn't state the default;
-  Speak is taken as it (medium confidence), and it is the only option that can be written down (Change Pitch and Play
-  Tone can't). VO+W and VO+C read the word and character as they are, without "link". The preset's
-  `VoiceOverLinks` (`session.SetVoiceOverLinks`), or the Verbosity rotor's Links list (VO+V), set to Do Nothing,
-  Change Pitch or Play Tone drops the "link": "Read the terms before you sign".
+  Speak is taken as it (medium confidence), and Play Tone is the only other setting that can be written down (as a sound item; Change Pitch
+  can't be). VO+W and VO+C read the word and character as they are, without "link". The preset's
+  `VoiceOverLinks` (`session.SetVoiceOverLinks`), or the Verbosity rotor's Links list (VO+V), set to Change Pitch or
+  Do Nothing drops the "link" ("Read the terms before you sign"); Play Tone says "(sound: link tone)" in its place.
 - **Tables** ([Navigate tables](https://support.apple.com/guide/voiceover/mchlp2723/mac),
   [webpage tables](https://support.apple.com/guide/voiceover/webpage-tables-vo27958/mac)): VO+Shift+ArrowDown on a table, grid or
   tree grid lands on its first cell (VO+Shift+ArrowUp from a cell goes back to the table). With the cursor on a cell,
@@ -680,9 +680,9 @@ only in NVDA's focus mode.
   VO+V, for the session) change the above. Typing echo "characters" names every typed character, a space after a
   word too ("h", "i", "space"), and no word; "words" says only the word a space or punctuation finishes ("hi" for
   "hi "); "nothing" says nothing as keys type. Deleting "speak" says the deleted text as Change Pitch does; "play tone"
-  and "do nothing" say nothing (a tone can't be written down). Capitals "speak cap" says "cap" before a capital letter
-  echoed alone (typed, deleted or passed: "cap H"), and before VO+C's; the other settings add nothing (a pitch or tone
-  can't be written down). Punctuation "all" names each punctuation mark and symbol in the text echoed (passed,
+  says "(sound: delete tone)" instead and "do nothing" nothing. Capitals "speak cap" says "cap" before a capital letter
+  echoed alone (typed, deleted or passed: "cap H"), and before VO+C's; "play tone" puts "(sound: capital tone)" before
+  the letter; the others add nothing (a pitch can't be written down). Punctuation "all" names each punctuation mark and symbol in the text echoed (passed,
   pasted, selected, the line arrived on) and read by VO+L / VO+P / VO+S and VO+Command+PageDown / PageUp ("Hello
   comma world period"); "none" leaves them out but between letters or digits ("Hello world", "don't", "3.5"); "some",
   the default, reads the text as it is. A character named alone ("comma") is named at every level. NVDA's echo and its

@@ -292,6 +292,11 @@ func voiceOverEdit(v voSpeech, before, after fieldCaret) []string {
 		return voiceOverTyped(v, now, p, inserted[0])
 	case len(inserted) > 1:
 		return voiceOverText(v, inserted)
+	case voDeleteTonePlayed(v.text):
+		if len(deleted) == 0 {
+			return nil
+		}
+		return []string{voDeleteTone}
 	case !voSpeakDeleted(v.text):
 		return nil
 	}
@@ -362,12 +367,12 @@ func voiceOverSelection(v voSpeech, before, after fieldCaret) []string {
 // nothing.
 func voiceOverTyped(v voSpeech, text []rune, at int, r rune) []string {
 	chars, words := voEchoCharacters(v.text), voEchoWords(v.text)
-	char := func() string { return voCapital(v.text, r, voiceOverCharName(v.lang, r)) }
+	char := func() []string { return voCapital(v.text, r, voiceOverCharName(v.lang, r)) }
 	if voiceOverWordRune(r) {
 		if !chars {
 			return nil
 		}
-		return []string{char()}
+		return char()
 	}
 	start := at
 	for start > 0 && voiceOverWordRune(text[start-1]) {
@@ -378,7 +383,7 @@ func voiceOverTyped(v voSpeech, text []rune, at int, r rune) []string {
 		out = append(out, string(text[start:at]))
 	}
 	if chars && (!words || start == at || !unicode.IsSpace(r)) {
-		out = append(out, char())
+		out = append(out, char()...)
 	}
 	return out
 }
@@ -397,7 +402,7 @@ func voiceOverText(v voSpeech, text []rune) []string {
 	case len(text) == 0:
 		return nil
 	case len(text) == 1:
-		return []string{voCapital(v.text, text[0], voiceOverCharName(v.lang, text[0]))}
+		return voCapital(v.text, text[0], voiceOverCharName(v.lang, text[0]))
 	}
 	if s := strings.TrimSpace(string(text)); s != "" {
 		return []string{s}

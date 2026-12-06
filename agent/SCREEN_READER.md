@@ -76,9 +76,9 @@ word a space or punctuation finishes ("h", "i", "hi"), and the text deleted.
 Its Verbosity rotor (VO+V; ArrowRight / ArrowLeft to a setting, ArrowUp /
 ArrowDown to a value, Space to select it, Escape to close) or the preset may
 change this: typing echo "words" says only "hi", "characters" no word,
-"nothing" nothing; deleting "do nothing" says nothing for Backspace; "cap"
+"nothing" nothing; deleting "do nothing" says nothing for Backspace, "play tone" "(sound: delete tone)"; "cap"
 before a capital letter; punctuation "all" names each mark in the text it
-reads ("Hello comma world period"); links "do nothing" drops the "link"
+reads ("Hello comma world period"); links "do nothing" drops the "link" ("play tone" says "(sound: link tone)")
 VO+L / P / S say before a link's text. A silence or difference from these
 settings is not a defect of the page. NVDA's echo is unchanged.
 
