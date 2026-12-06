@@ -1067,6 +1067,36 @@ Descending · selected · radio button · 2 of 2
 
 VoiceOver's wording is modelled on VoiceOver ("edit text", "pop-up button", "dimmed", "heading level 2"). `Preset.Language` picks US English (`preset.LanguageEnUS`, the default: "checkbox", "checked") or British English (`preset.LanguageEnGB`: "tick box", "ticked"); `preset.Validate` refuses any other. The position comes from `aria-posinset` / `aria-setsize` when the page sets them, otherwise it is counted from the DOM (radios with the same name in the same form, or visible siblings with the same role), since Chromium's accessibility tree doesn't report it.
 
+**VoiceOver's rotor and Item Chooser** (Apple's "Use the VoiceOver rotor on Mac" and "Use the Item Chooser"). VoiceOver's
+own keys are written with its `VO+` modifier (`VO+U`, `VO+Command+ArrowDown`, `VO+Shift+U`, `VO+I`); on a Mac VO is
+Control-Option or Caps Lock, but here Caps Lock stays NVDA's (`CapsLock+` is `NVDA+`). A VO key is VoiceOver's alone: it
+never reaches NVDA (no cut-off, command or state) or the page, and while VoiceOver is off (NVDA not in focus mode) it
+does nothing. Everything below is spoken by VoiceOver alone.
+- **The rotor menus** (VO+U): ArrowRight / ArrowLeft go to the next / previous list (round), saying its name and its
+  selected item; ArrowUp / ArrowDown move through the items, saying each. Typing narrows the list to the items whose
+  name contains what was typed, ignoring case; in Headings a digit 1–6 narrows it to that heading level. Backspace
+  (Delete) shows all items again. A filter selects the first item left, said when the selection moved. Return (Enter) or
+  Space jumps to the item and closes the menus (a space in a `type` action is filter text once text has been typed, so multi-word filters work; Return still jumps); Escape or Fn+Tab closes them without moving. Every key goes to the
+  menus, not the page, while they are open (a `type` action's characters too). They open on the list used last.
+- **The lists** are those of VoiceOver Utility's Web Rotor tab, filled as Chromium's `AXUIElementsForSearchPredicate`
+  search keys fill them, in document order: Headings, Links, Form Controls, Tables, Landmarks and Web Spots always,
+  then Visited Links, Images, Articles and Frames when the page has any. Apple doesn't publish the default order, so
+  it is of medium confidence, as is what VoiceOver says in the menus; Web Spots stands in for VoiceOver's automatic web
+  spots by the page's headings and landmarks (low confidence). An item is its name, then its role in VoiceOver's
+  wording (`preset.VoiceOverItem`: "Welcome heading level 1", "Home link", "Query edit text"). Inside an active
+  `aria-modal` dialog only its items are listed, as Chromium on macOS prunes the rest.
+- **VoiceOver's cursor** is minimal: where the rotor last took it, or keyboard focus once focus has moved since (it
+  follows keyboard focus), else the top of the page. Jumping moves it to the item, and focus too when the item can
+  take focus: the focus change is then announced as any is (by both readers); otherwise VoiceOver says the item.
+- **VO+Command+ArrowRight / ArrowLeft** turn the rotor to the next / previous list, saying its name;
+  **VO+Command+ArrowDown / ArrowUp** jump to the next / previous item of that kind from VoiceOver's cursor (none:
+  silence).
+- **VO+Shift+U** speaks the internet address of the link VoiceOver's cursor is on (nothing elsewhere).
+- **The Item Chooser** (VO+I) lists every item in the window, in order: each element read as one piece (a heading,
+  then a link in it, a form control, …) as an item, and each run of text. It filters, moves and jumps as the rotor's
+  lists do ("Item Chooser" is said as it opens).
+- Not simulated: Quick Nav, web spot navigation, VO-arrow cursor navigation and interacting with groups.
+
 NVDA's comes from `preset.AnnounceNVDA(cur, prev)`, the same rules in NVDA's wording and order, taken from NVDA's own source and from how Chrome exposes each role to it on Windows:
 
 - **Order:** name, role, value, states, description, keyboard shortcut (`aria-keyshortcuts`), a table cell's place (see below), `aria-current`, `aria-details`, position ("2 of 5"), level ("level 2"), the `aria-errormessage` target's text (only while the field is invalid), and the placeholder (only while the field is empty). An editable field has no value there: NVDA reads its text last instead (getObjectSpeech's text content), as "selected …" for selected text (a field Tab focuses has all its text selected: "Code edit invalid entry … selected 12"), else the line at its caret ("Notes edit multi line Second line"), and "blank" when it is empty, after its placeholder ("PIN edit protected required blank"). A rich text editor's line is read with its fields, as moving by line reads it ("Body edit multi line heading level 2 Notes"); with no caret in it yet, its first line. NVDA+Tab reads the field as it is then: its text at the caret now, a rich text editor's line with its fields too. The level is Chromium's hierarchical level: a heading's, a tree item's or treegrid row's, and a list item's, counted by the lists around it (1 at the top, 2 in a nested list). A tree or list item's level is said first instead when it differs from the last level NVDA said first, kept across all its speech, its own Elements List included (NVDA's `oldTreeLevel`; `preset.NVDATreeLevelAfter`, with `FocusedElement.TrackTreeLevel` / `LastTreeLevel`; without them, `AnnounceNVDA` compares with the element before), so a button between two level 1 items doesn't make the second say "level 1" first, and focus moving into a nested list says "level 2 Apples 1 of 2", then "Pears 2 of 2 level 2", and back out "level 1 Veg 2 of 2". In browse mode, reading by line or quick navigation, NVDA treats list items as layout and says no level (`getPresentationCategory`), only "list with 2 items" as it enters each list.

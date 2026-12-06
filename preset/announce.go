@@ -396,6 +396,33 @@ func roleWord(e element, w wording) string {
 	return w.roles[e.role]
 }
 
+// VoiceOverItem is f as VoiceOver's rotor menus and Item Chooser list it, in
+// lang (the zero value meaning DefaultLanguage): its name (its text when it
+// has none), then its role as VoiceOver speaks it ("Welcome heading level
+// 1", "Home link", "Query edit text"); an iframe is a "frame". Either may be
+// missing.
+func VoiceOverItem(lang Language, f BrowseField) string {
+	w, ok := wordings[lang]
+	if !ok {
+		w = wordings[DefaultLanguage]
+	}
+	name := f.Name
+	if name == "" {
+		name = f.Content
+	}
+	role := roleWord(element{role: f.Role, state: f.AXState}, w)
+	if f.Role == "iframe" && role == "" {
+		role = "frame"
+	}
+	switch {
+	case name == "":
+		return role
+	case role == "":
+		return name
+	}
+	return name + " " + role
+}
+
 // enteredContext is the part of cur not shared with prev, counted from the
 // outermost: the contexts focus has just moved into. An ancestor is the same
 // by its role, name and description, whatever its states.

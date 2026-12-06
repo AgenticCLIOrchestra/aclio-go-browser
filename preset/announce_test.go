@@ -237,3 +237,25 @@ func TestResolveLanguage(t *testing.T) {
 		t.Error("Validate should refuse an unsupported language")
 	}
 }
+
+// The rotor's and Item Chooser's items: the name, then VoiceOver's role.
+func TestVoiceOverItem(t *testing.T) {
+	for _, c := range []struct {
+		f    BrowseField
+		lang Language
+		want string
+	}{
+		{BrowseField{Role: "heading", Name: "Welcome", AXState: AXState{Level: ptr(1)}}, "", "Welcome heading level 1"},
+		{BrowseField{Role: "link", Name: "Home"}, "", "Home link"},
+		{BrowseField{Role: "textbox", Name: "Query"}, "", "Query edit text"},
+		{BrowseField{Role: "checkbox", Name: "Agree"}, LanguageEnGB, "Agree tick box"},
+		{BrowseField{Role: "main"}, "", "main"},
+		{BrowseField{Role: "iframe", Name: "Pay"}, "", "Pay frame"},
+		{BrowseField{Role: "button", Content: "Go"}, "", "Go button"},
+		{BrowseField{Role: "paragraph", Name: "Text"}, "", "Text"},
+	} {
+		if got := VoiceOverItem(c.lang, c.f); got != c.want {
+			t.Errorf("VoiceOverItem(%+v) = %q, want %q", c.f, got, c.want)
+		}
+	}
+}

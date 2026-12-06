@@ -171,10 +171,20 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			// before the first key.
 			processAnnouncements(b.announcer)
 		}
-		if !nvdaTakesKeys(b) {
-			return nil, typeInField(b, d.Text)
+		text := d.Text
+		if voMenuOpen(b) {
+			// VoiceOver's rotor or Item Chooser takes the typing, until
+			// it closes; the rest goes on as usual.
+			rest, result, err := typeThroughVoiceOver(b, text)
+			if err != nil || rest == "" {
+				return result, err
+			}
+			text = rest
 		}
-		return typeThroughNVDA(b, d.Text)
+		if !nvdaTakesKeys(b) {
+			return nil, typeInField(b, text)
+		}
+		return typeThroughNVDA(b, text)
 	case action.Fill:
 		if d.Target.Selector != nil {
 			return nil, page.Locator(*d.Target.Selector).Fill(d.Value)
@@ -185,6 +195,11 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		}
 		return nil, el.Fill(d.Value)
 	case action.Press:
+		// VoiceOver's keys, and every key while its menus are open, are
+		// VoiceOver's alone (see voiceover.go).
+		if handled, result, err := voiceOverKey(b, d.Key); handled {
+			return result, err
+		}
 		// CapsLock+ with Caps Lock no NVDA key (NVDA's default): Caps Lock
 		// pressed, then the key (see togglekeys.go).
 		if rest, ok := splitCapsLock(d.Key); ok && !capsLockNVDAKey(b) {
