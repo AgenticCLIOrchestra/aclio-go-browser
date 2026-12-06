@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 )
@@ -71,8 +72,8 @@ var roleWords = map[string]string{
 	"meter": "level indicator", "navigation": "navigation", "note": "note",
 	"option": "", "progressbar": "progress indicator", "radio": "radio button",
 	"radiogroup": "radio group", "region": "region", "row": "", "rowheader": "row header",
-	"scrollbar": "scroll bar", "search": "search", "searchbox": "search text field",
-	"separator": "separator", "slider": "slider", "spinbutton": "stepper",
+	"scrollbar": "scroll bar", "search": "search", "searchbox": "search box",
+	"separator": "splitter", "slider": "slider", "spinbutton": "stepper",
 	"status": "status", "switch": "switch", "tab": "tab", "table": "table",
 	"tablist": "tab group", "tabpanel": "tab panel", "term": "term",
 	"textbox": "edit text", "timer": "timer", "toolbar": "toolbar",
@@ -512,7 +513,7 @@ func isDisclosureTriangle(e element) bool {
 // <select>); otherwise the wording's word for the role.
 func roleWord(e element, w wording) string {
 	if d := deref(e.state.RoleDescription); d != "" {
-		return d
+		return strings.ToLower(d) // Chromium lowercases it for VoiceOver
 	}
 	if e.chromeRole == "DateTime" {
 		return dateTimeWord(e.state.InputType)
