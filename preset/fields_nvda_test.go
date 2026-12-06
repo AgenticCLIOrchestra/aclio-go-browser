@@ -42,8 +42,8 @@ func TestAnnounceNVDAFieldProperties(t *testing.T) {
 	if got := AnnounceNVDA(nil, nil, tab(nil), tab(ptr("step"))); len(got) != 0 {
 		t.Errorf("no longer current = %q", got)
 	}
-	// VoiceOver says none of them.
-	if got := Announce(&FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Visited: true, Current: ptr("page")}}, nil, ""); !reflect.DeepEqual(got, []string{"Home", "link"}) {
+	// VoiceOver says them as its states, before the role.
+	if got := Announce(&FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Visited: true, Current: ptr("page")}}, nil, ""); !reflect.DeepEqual(got, []string{"Home", "visited", "current page", "link"}) {
 		t.Errorf("VoiceOver = %q", got)
 	}
 }

@@ -49,7 +49,7 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Size"), Value: ptr("Large"), AXState: AXState{Expanded: ptr(false)}}, []string{"Size", "Large", "collapsed", "pop-up button"}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{Autocomplete: ptr("list")}}, []string{"City", "combo box"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Menu"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(true)}}, []string{"Menu", "expanded", "pop-up button"}},
-		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("true")}}, []string{"Bold", "selected", "button"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("true")}}, []string{"Bold", "selected", "toggle button"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Next"), AXState: AXState{RoleDescription: ptr("slide"), Disabled: true}}, []string{"Next", "dimmed", "slide"}},
 		{&FocusedElement{Role: ptr("switch"), Name: ptr("Wi-Fi"), AXState: AXState{Checked: ptr("true")}}, []string{"Wi-Fi", "on", "switch"}},
 		{&FocusedElement{Role: ptr("slider"), Name: ptr("Vol"), Value: ptr("30"), Aria: map[string]string{"aria-valuetext": "30 percent"}}, []string{"Vol", "30 percent", "slider"}},
@@ -98,6 +98,54 @@ func TestAnnounceSameElement(t *testing.T) {
 	empty := &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 4}
 	if got, want := Announce(typed, empty, ""), []string{"a@b"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("typed = %q, want %q", got, want)
+	}
+}
+
+// A visited link, aria-current and aria-pressed, as Chromium gives them to
+// VoiceOver (AXVisited, AXARIACurrent, the "toggle button" role
+// description): states before the role, and a change spoken on the focused
+// element.
+func TestAnnounceVisitedCurrentToggle(t *testing.T) {
+	for _, c := range []struct {
+		fe   *FocusedElement
+		want []string
+	}{
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Visited: true}}, []string{"Home", "visited", "link"}},
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Current: ptr("page")}}, []string{"Home", "current page", "link"}},
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Home"), AXState: AXState{Visited: true, Current: ptr("page")}}, []string{"Home", "visited", "current page", "link"}},
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Two"), AXState: AXState{Current: ptr("true")}}, []string{"Two", "current", "link"}},
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Two"), AXState: AXState{Current: ptr("false")}}, []string{"Two", "link"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("true")}}, []string{"Bold", "selected", "toggle button"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("false")}}, []string{"Bold", "toggle button"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("mixed")}}, []string{"Bold", "mixed", "toggle button"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Font"), AXState: AXState{Pressed: ptr("false"), HasPopup: ptr("menu")}}, []string{"Font", "toggle button"}},
+	} {
+		if got := Announce(c.fe, nil, ""); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("Announce(%s %+v) = %q, want %q", deref(c.fe.Name), c.fe.AXState, got, c.want)
+		}
+	}
+
+	tab := func(cur *string) *FocusedElement {
+		return &FocusedElement{Role: ptr("link"), Name: ptr("Two"), NodeID: 5, AXState: AXState{Current: cur}}
+	}
+	if got, want := Announce(tab(ptr("step")), tab(nil), ""), []string{"current step"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("becoming current = %q, want %q", got, want)
+	}
+	if got, want := Announce(tab(ptr("page")), tab(ptr("step")), ""), []string{"current page"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("current changing = %q, want %q", got, want)
+	}
+	if got := Announce(tab(nil), tab(ptr("step")), ""); len(got) != 0 {
+		t.Errorf("no longer current = %q, want nothing", got)
+	}
+
+	bold := func(p string) *FocusedElement {
+		return &FocusedElement{Role: ptr("button"), Name: ptr("Bold"), NodeID: 6, AXState: AXState{Pressed: ptr(p)}}
+	}
+	if got, want := Announce(bold("true"), bold("false"), ""), []string{"selected"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("pressed = %q, want %q", got, want)
+	}
+	if got := Announce(bold("false"), bold("true"), ""); len(got) != 0 {
+		t.Errorf("unpressed = %q, want nothing", got)
 	}
 }
 

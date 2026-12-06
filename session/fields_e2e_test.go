@@ -38,7 +38,8 @@ func fieldsServer(t *testing.T) *httptest.Server {
 // NVDA's field properties, in focus and browse mode: visited and same page
 // links, aria-current, a placeholder (only while the field is empty),
 // protected and multi line fields, an invalid field's aria-errormessage and
-// aria-details ("has comment"). VoiceOver says none of them.
+// aria-details ("has comment"). VoiceOver says only the visited links and
+// aria-current, as its states.
 func TestE2EFieldProperties(t *testing.T) {
 	e2e(t)
 	srv := fieldsServer(t)
@@ -52,9 +53,9 @@ func TestE2EFieldProperties(t *testing.T) {
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	for _, c := range []struct{ nvda, vo []string }{
 		{[]string{"main landmark", "Skip", "link"}, []string{"main", "Skip", "link"}},
-		{[]string{"Other", "link", "visited"}, []string{"Other", "link"}},
-		{[]string{"Home", "link", "visited", "current page"}, []string{"Home", "link"}},                 // the page itself is visited
-		{[]string{"Email", "edit", "name at example dot com", "blank"}, []string{"Email", "edit text"}}, // NVDA's symbol level, "some"; then its empty text
+		{[]string{"Other", "link", "visited"}, []string{"Other", "visited", "link"}},
+		{[]string{"Home", "link", "visited", "current page"}, []string{"Home", "visited", "current page", "link"}}, // the page itself is visited
+		{[]string{"Email", "edit", "name at example dot com", "blank"}, []string{"Email", "edit text"}},            // NVDA's symbol level, "some"; then its empty text
 		{[]string{"Password", "edit", "protected", "blank"}, []string{"Password", "edit text"}},
 		{[]string{"Notes", "edit", "multi line", "blank"}, []string{"Notes", "edit text"}},
 		{[]string{"Code", "edit", "invalid entry", "Code must be 6 digits", "selected 12"}, []string{"Code", "12", "invalid data", "edit text"}}, // Tab selects its text; NVDA reads it last

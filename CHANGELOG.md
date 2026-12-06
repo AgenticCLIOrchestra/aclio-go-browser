@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.142.0] - 2026-12-06
+
+### Added
+- VoiceOver says a visited link's "visited" and `aria-current` ("current page", "current step", "current location", "current date", "current time", "current" for true) among its states, before the role ("Home, visited, current page, link"), as Chromium gives them to it (`AXVisited`, `AXARIACurrent`); a new `aria-current` on the focused element is spoken too
+- `TestAnnounceVisitedCurrentToggle`
+
+### Changed
+- VoiceOver calls a button with `aria-pressed` a "toggle button" (Chromium's `IDS_AX_ROLE_TOGGLE_BUTTON` role description), not "button", a popup or not; pressed it still says "selected", half pressed "mixed". NVDA is unchanged
+
 ## [0.141.0] - 2026-12-06
 
 ### Added
@@ -1556,6 +1565,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.142.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.141.0...v0.142.0
 [0.141.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.140.0...v0.141.0
 [0.140.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.139.0...v0.140.0
 [0.139.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.138.0...v0.139.0
