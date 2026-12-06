@@ -28,9 +28,53 @@ func TestParseKey(t *testing.T) {
 		"VO+Shift+U":           {base: "u", vo: true, shift: true},
 		"VO+Command+ArrowDown": {base: "ArrowDown", vo: true, cmd: true},
 		"Fn+Tab":               {base: "Tab", fn: true},
+		"VO+Command+H":         {base: "h", vo: true, cmd: true},
+		"VO+Command+Shift+H":   {base: "h", vo: true, cmd: true, shift: true},
+		"VO+Q":                 {base: "q", vo: true},
+		"VO+Shift+Q":           {base: "q", vo: true, shift: true},
 	} {
 		if got := parseKey(in); got != want {
 			t.Errorf("parseKey(%q) = %+v, want %+v", in, got, want)
+		}
+	}
+}
+
+func TestArrowChord(t *testing.T) {
+	for in, want := range map[string]string{
+		"ArrowLeft+ArrowRight": "Left+Right",
+		"ArrowRight+ArrowLeft": "Left+Right",
+		"ArrowUp+ArrowDown":    "Down+Up",
+		"ArrowRight+ArrowDown": "Down+Right",
+		"ArrowLeft+ArrowUp":    "Left+Up",
+		"ArrowLeft":            "",
+		"Shift+ArrowLeft":      "",
+		"ArrowLeft+ArrowLeft":  "",
+	} {
+		if got := arrowChord(in); got != want {
+			t.Errorf("arrowChord(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Only a fragment changing on the same page moves VoiceOver's cursor; a
+// first URL, another page or route, or the fragment dropped don't.
+func TestFragmentMove(t *testing.T) {
+	for _, c := range []struct {
+		was, url, want string
+		ok             bool
+	}{
+		{"http://x/a", "http://x/a#main", "main", true},
+		{"http://x/a#top", "http://x/a#main", "main", true},
+		{"http://x/a", "http://x/a#caf%C3%A9", "café", true},
+		{"", "http://x/a#main", "", false},
+		{"http://x/a#main", "http://x/a#main", "", false},
+		{"http://x/a#main", "http://x/a", "", false},
+		{"http://x/a", "http://x/b#main", "", false},
+		{"http://x/a", "http://x/b", "", false},
+	} {
+		got, ok := fragmentMove(c.was, c.url)
+		if got != c.want || ok != c.ok {
+			t.Errorf("fragmentMove(%q, %q) = %q, %v; want %q, %v", c.was, c.url, got, ok, c.want, c.ok)
 		}
 	}
 }

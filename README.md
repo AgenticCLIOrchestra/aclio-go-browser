@@ -259,6 +259,50 @@ then does nothing. `Blind()` leaves out `Sleep`: it silences NVDA, which, with V
 with no speech at all. In key names, a capital letter after a modifier is just the key (`NVDA+S` is speech mode,
 `Control+C` is copy); Shift applies only when written, or to a capital letter on its own (`H`).
 
+**VoiceOver's keys** (`session/voiceover.go`). VoiceOver's modifier is written `VO+` (Control+Option on a Mac), parsed
+apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`; `Command+` (or `Cmd+`) is the Mac's Command key (`VO+Command+H`). A `VO+` key
+never reaches NVDA or the page. VoiceOver is on only while NVDA is in `Focus` (see above): in any other mode a `VO+` key
+does nothing, and the action's result says VoiceOver is off.
+
+- **The VoiceOver cursor** is minimal, the same one the rotor moves (see "VoiceOver's rotor and Item Chooser" below):
+  it starts on the focused element and follows focus when focus moves; the find commands and Quick Nav's Left / Right
+  and letters move it without moving focus (an approximation: by default VoiceOver can also move keyboard focus with
+  it), while the rotor takes focus along when the item can take it, and NVDA's own cursor stays where it was. It walks the page as NVDA's virtual buffer has it, built afresh: its items are
+  the fields (links, headings, buttons, form fields, graphics, lists, tables, landmarks, …) and the plain text outside
+  links, headings and the other fields read as one piece, in document order. VoiceOver says the item it lands on as
+  `preset.Announce` words it ("Mid", "heading level 2"), recorded as VoiceOver's alone.
+- **Nothing found:** VoiceOver plays a sound and says nothing. It is recorded as VoiceOver's `(no more)`, an
+  approximation of the sound.
+- **Find commands** (Apple's [VoiceOver commands for finding items](https://support.apple.com/guide/voiceover/cpvokys08/mac)):
+  VO+Command and a letter jumps to the next item of a type, with Shift the previous one. X list, T table, J control, G
+  graphic, H heading, M heading of the same level as the cursor's, L link, V visited link, P plain text, E misspelled
+  word (Chromium's spelling marker), Q blockquote, W blockquote of the same nesting level, D a different kind of item
+  (its role), S the same kind; B / I / U bold / italic / underlined text (where a run of it starts), C / K / O a
+  style / colour / font change from the text before. VO+F opens VoiceOver's Find field ("Find"): the next keys or typed
+  text go into it, Enter finds it (any case) from the cursor and Escape closes it; VO+G / VO+Shift+G find it again
+  forwards / backwards. VO+Shift+F (the Find Commands menu) isn't simulated.
+- **Quick Nav** (Apple's [Use Quick Nav](https://support.apple.com/guide/voiceover/vo27943/mac)), both off by default,
+  their toggles said ("Quick Nav on" / "off", "Single-Key Quick Nav on" / "off"):
+  - **Arrow-key Quick Nav**, VO+Shift+Q (or `ArrowLeft+ArrowRight`, Left and Right together, as in older macOS):
+    ArrowLeft / ArrowRight move the VoiceOver cursor (inside the item it is interacting with, if any),
+    `ArrowUp+ArrowDown` presses the item at the cursor (focused and clicked, as NVDA's browse mode activates),
+    `ArrowRight+ArrowDown` starts interacting with it (the cursor on its first item) and `ArrowLeft+ArrowDown` stops,
+    `ArrowLeft+ArrowUp` / `ArrowRight+ArrowUp` turn the rotor to the previous / next list, saying it, as
+    VO+Command+ArrowLeft / ArrowRight do (the rotor VO+U opens: Headings, Links, Form Controls, …, see below), and
+    ArrowUp / ArrowDown move to the previous / next item of that list, as VO+Command+ArrowUp / ArrowDown do. These
+    arrows don't reach the page.
+  - **Single-key Quick Nav**, VO+Q: outside a text field (where they type), character keys are VoiceOver's and don't
+    reach the page. Apple's examples: `b` / `B` next / previous button, `1` / `!` next / previous heading of level 1
+    (likewise 2–6, Shift giving `@ # $ % ^`). The others are common defaults, not published by Apple (medium confidence;
+    [AAT Solutions' VoiceOver tutorial](https://aatsolutions.uk/resources/screen-reader-tutorials/voiceover)): H
+    heading, L link, T table, and the find commands' letters (X, J, G, M, V, P, E, Q, W, D, S, I, U, C, K, O; B is the
+    button). Another character key does nothing.
+- **When both readers would take a key:** NVDA's browse mode wins. VoiceOver is off in browse mode (and NVDA's other
+  modes but `Focus`), so its Quick Nav waits, on or off, and every letter and arrow does what it did for NVDA. In
+  focus mode NVDA hands letters and arrows to the page, so a Quick Nav that is on takes them first (an arrow then
+  doesn't move a text field's caret, and NVDA says nothing for it). NVDA's own windows (its Elements List, Find dialog
+  and message windows) have the keys before VoiceOver.
+
 **NVDA's review cursor and navigator object** (NVDA's `review.py` and globalCommands' `script_review_*` /
 `script_navigatorObject_*`) work in every mode NVDA takes keys in, as in NVDA. Their numpad keys are NVDA's with Num Lock
 off (as each session starts), so they don't reach the page; with Num Lock on they type digits on the page instead (see the toggle keys).

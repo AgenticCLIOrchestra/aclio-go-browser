@@ -838,7 +838,9 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 		resetCursor(a.nvda) // another document: NVDA's reading cursor starts at its top
 	}
 	if a.vo != nil {
-		a.vo.cursor, a.vo.menu = 0, nil // and VoiceOver's follows focus there
+		// And VoiceOver's follows focus there: its menus, Find field and
+		// interaction close with the document.
+		a.vo.cursor, a.vo.cursorFocus, a.vo.scope, a.vo.menu, a.vo.findOpen, a.vo.url = 0, 0, nil, nil, false, ""
 	}
 	return nil
 }
