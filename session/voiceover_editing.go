@@ -36,10 +36,17 @@ import (
 // only when NVDA is in focus mode (and not reviewing); otherwise it is off.
 
 // voiceOverCaret is an editable field's text and caret as VoiceOver reads
-// them, with a mark telling the focused element apart from another.
+// them, with a mark telling the focused element apart from another. In a
+// rich text editor (fieldCaret.Rich) the text is the editor's innerText,
+// with blank lines between its blocks, which is right for what a key typed
+// or deleted but not for its lines: line and off are then the caret in
+// NVDA's buffer of the page (richCaret), its lines the editor's, when
+// richOK is set.
 type voiceOverCaret struct {
 	fieldCaret
-	ID float64 `json:"id"`
+	ID        float64 `json:"id"`
+	line, off int
+	richOK    bool
 }
 
 // voiceOverCaretJS is fieldCaretJS with the focused element's mark (a random
@@ -106,6 +113,11 @@ func voiceOverStart(a *announcer) *voiceOverCaret {
 	if !c.OK {
 		return nil
 	}
+	if c.Rich {
+		if buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a)); err == nil {
+			c.line, c.off, c.richOK = richCaret(a, buf)
+		}
+	}
 	return &c
 }
 
@@ -120,7 +132,44 @@ func voiceOverEnd(a *announcer, before *voiceOverCaret, line bool) {
 	if !after.OK || after.ID != before.ID {
 		return
 	}
+	if before.Rich && before.Text == after.Text {
+		sayVoiceOver(a, voiceOverRichMove(a, line, before, after.fieldCaret)...)
+		return
+	}
 	sayVoiceOver(a, voiceOverEcho(a.lang, line, before.fieldCaret, after.fieldCaret)...)
+}
+
+// voiceOverRichMove is VoiceOver's echo of the caret moving in a rich text
+// editor (its text unchanged) from before to after, worked out from the
+// editor's lines in NVDA's buffer of the page, as richEditSpeech reads
+// them: the line arrived on for a move by line ("blank" for an empty one),
+// else the text the caret passed on its line, or the line break when it
+// went onto another. Nothing when the caret can't be placed there, didn't
+// move, or a selection changed.
+func voiceOverRichMove(a *announcer, line bool, before *voiceOverCaret, after fieldCaret) []string {
+	if !before.richOK || before.Start != before.End || after.Start != after.End {
+		return nil
+	}
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
+	if err != nil {
+		return nil
+	}
+	l, off, ok := richCaret(a, buf)
+	if !ok || l == before.line && off == before.off {
+		return nil
+	}
+	text := []rune(lineText(buf.lines[l]))
+	switch {
+	case line && strings.TrimSpace(string(text)) == "":
+		return []string{"blank"}
+	case line:
+		return []string{strings.TrimSpace(string(text))}
+	case l != before.line:
+		return voiceOverText(a.lang, []rune{'\n'})
+	}
+	lo, hi := min(before.off, off), max(before.off, off)
+	lo, hi = min(max(lo, 0), len(text)), min(max(hi, 0), len(text))
+	return voiceOverText(a.lang, text[lo:hi])
 }
 
 // sayVoiceOver adds what VoiceOver alone says.

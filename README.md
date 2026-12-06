@@ -483,7 +483,9 @@ the rest of VoiceOver's speech they are heard only in NVDA's focus mode.
 - **Moving the caret** ("When moving the cursor: Speak text the cursor passes"): the arrows speak the character the
   caret passed, a word move the word passed ("there"), Home / End the text passed, and ArrowUp / ArrowDown and Page
   Up / Page Down the line arrived on ("blank" when it's empty). A caret that didn't move says nothing, and a
-  selection change isn't echoed.
+  selection change isn't echoed. In a rich text editor (a `contenteditable`) the lines are its blocks, as NVDA's
+  browse mode lays them out, so the line arrived on and the text passed are read from those (a move onto another
+  line passes "new line"), not from the editor's `innerText` with its blank lines between blocks.
 
 **NVDA's report commands.** NVDA's `globalCommands` that report something work in browse and focus mode alike (and
 in review mode, as in the mode NVDA was in). In browse mode they look at the browse mode cursor, otherwise at the

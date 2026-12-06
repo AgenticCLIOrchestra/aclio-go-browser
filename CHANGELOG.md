@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In an editable field, the simulated VoiceOver echoes the keys as VoiceOver on macOS does with VoiceOver Utility's defaults (Verbosity > Text), its items its alone. The field's text and caret are read before and after each key, as NVDA's are:
   - **Typing** ("Characters and Words"): each typed character ("h", "i"), and the word a space or punctuation finishes ("hi" for the space, not "space"; "there", "period" for a full stop); nothing in a password field
   - **Deleting** ("Change Pitch"): the character (or text) deleted, as plain text
-  - **Moving the caret** ("Speak text the cursor passes"): the character an arrow passed, the word a word move passed, the line ArrowUp / ArrowDown and Page Up / Page Down arrive on
+  - **Moving the caret** ("Speak text the cursor passes"): the character an arrow passed, the word a word move passed, the line ArrowUp / ArrowDown and Page Up / Page Down arrive on; in a rich text editor, from its blocks as NVDA lays them out, not its `innerText`
 - `TestVoiceOverEcho`, `TestVoiceOverKeyEchoes`, `TestE2EVoiceOverEditingEcho`
 
 ### Fixed

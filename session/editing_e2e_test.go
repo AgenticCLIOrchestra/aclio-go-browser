@@ -14,6 +14,7 @@ const editingPage = `<!doctype html><title>Edit</title>
 <label for="t">Name</label> <input id="t">
 <label for="pw">PIN</label> <input id="pw" type="password">
 <label for="ta">Notes</label> <textarea id="ta"></textarea>
+<div contenteditable id="rich" aria-label="Body"><p>One</p><p>Two words</p></div>
 <div role="listbox" tabindex="0" id="lb" aria-label="Food" aria-activedescendant="o1">
   <div role="group" aria-label="Fruit"><div role="option" id="o1">Apple</div><div role="option" id="o2">Pear</div></div>
   <div role="group" aria-label="Vegetables"><div role="option" id="o3">Leek</div></div>
@@ -162,4 +163,21 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	browseStep(t, b)
 	expect("textarea", []string{"o", "n", "e", "one", "t", "w", "o"}, nil, typeText("#ta", "one\ntwo"))
 	expect("line up", []string{"one"}, nil, press("ArrowUp"))
+
+	// A rich text editor's lines are its blocks, as NVDA reads them: the
+	// caret's moves are worked out from those, not from its innerText.
+	if _, err := b.active.Evaluate(`() => {
+		const ed = document.getElementById('rich'); ed.focus();
+		const r = document.createRange(); r.setStart(ed.firstChild.firstChild, 3); r.collapse(true);
+		const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+	}`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	expect("rich punctuation", []string{"One", "exclamation point"}, nil, press("!"))
+	expect("rich enter", []string{"new line"}, nil, press("Enter"))
+	expect("rich typing", []string{"x"}, nil, press("x"))
+	expect("rich line down", []string{"Two words"}, nil, press("ArrowDown"))
+	expect("rich line up", []string{"x"}, nil, press("ArrowUp"))
+	expect("rich home", []string{"x"}, nil, press("Home"))
 }
