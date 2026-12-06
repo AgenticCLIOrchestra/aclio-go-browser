@@ -134,6 +134,33 @@ func TestValidateCustom(t *testing.T) {
 			t.Errorf("error %q lacks %q", err, want)
 		}
 	}
+
+	// VoiceOver's Verbosity > Text settings: "" (the default) or one of
+	// VoiceOver Utility's.
+	vo := ok
+	vo.VoiceOverPunctuation = VoiceOverPunctuationAll
+	vo.VoiceOverTypingEcho = VoiceOverTypingWords
+	vo.VoiceOverCapitals = VoiceOverCapitalsSpeakCap
+	vo.VoiceOverDeleting = VoiceOverDeletingDoNothing
+	vo.VoiceOverLinks = VoiceOverLinksDoNothing
+	if err := Validate(vo); err != nil {
+		t.Fatalf("valid VoiceOver text settings: %v", err)
+	}
+	vo.VoiceOverPunctuation = "most"
+	vo.VoiceOverTypingEcho = "Words"
+	vo.VoiceOverCapitals = "cap"
+	vo.VoiceOverDeleting = "beep"
+	vo.VoiceOverLinks = "say"
+	err = Validate(vo)
+	if err == nil {
+		t.Fatal("want error for unknown VoiceOver text settings")
+	}
+	for _, want := range []string{`VoiceOverPunctuation: unknown setting "most"`, `VoiceOverTypingEcho: unknown setting "Words"`,
+		`VoiceOverCapitals: unknown setting "cap"`, `VoiceOverDeleting: unknown setting "beep"`, `VoiceOverLinks: unknown setting "say"`} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q lacks %q", err, want)
+		}
+	}
 }
 
 func TestDescribe(t *testing.T) {

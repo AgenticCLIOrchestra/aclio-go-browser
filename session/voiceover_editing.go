@@ -10,7 +10,9 @@ import (
 )
 
 // The simulated VoiceOver in an editable field (one preset.NVDAEditable
-// accepts), with VoiceOver Utility's defaults (Verbosity > Text). Chromium
+// accepts), described here with VoiceOver Utility's defaults (Verbosity >
+// Text), which the preset and the Verbosity rotor (VO+V) change
+// (voverbosity.go: typing echo, deleting, capitals, punctuation). Chromium
 // on macOS tells VoiceOver only what a key did: a value change carries the
 // text inserted and the text deleted (AXTextChangeValues, typing for one
 // character), and a selection change the old and new caret, from which
@@ -183,7 +185,7 @@ func voiceOverEnd(a *announcer, before *voiceOverCaret, line bool) {
 		sayVoiceOver(a, voiceOverRichMove(a, line, before, after.fieldCaret)...)
 		return
 	}
-	sayVoiceOver(a, voiceOverEcho(a.lang, line, before.fieldCaret, after.fieldCaret)...)
+	sayVoiceOver(a, voiceOverEcho(voSpeechOf(a), line, before.fieldCaret, after.fieldCaret)...)
 }
 
 // voiceOverRichMove is VoiceOver's echo of the caret moving in a rich text
@@ -207,7 +209,7 @@ func voiceOverRichMove(a *announcer, line bool, before *voiceOverCaret, after fi
 		if !before.rich.OK || !now.OK || now.Text != before.rich.Text {
 			return nil
 		}
-		return voiceOverSelection(a.lang, before.rich, now)
+		return voiceOverSelection(voSpeechOf(a), before.rich, now)
 	}
 	l, off, ok := richCaret(a, buf)
 	if !ok || l == before.line && off == before.off {
@@ -220,11 +222,11 @@ func voiceOverRichMove(a *announcer, line bool, before *voiceOverCaret, after fi
 	case line:
 		return []string{strings.TrimSpace(string(text))}
 	case l != before.line:
-		return voiceOverText(a.lang, []rune{'\n'})
+		return voiceOverText(voSpeechOf(a), []rune{'\n'})
 	}
 	lo, hi := min(before.off, off), max(before.off, off)
 	lo, hi = min(max(lo, 0), len(text)), min(max(hi, 0), len(text))
-	return voiceOverText(a.lang, text[lo:hi])
+	return voiceOverText(voSpeechOf(a), text[lo:hi])
 }
 
 // sayVoiceOver adds what VoiceOver alone says.
@@ -244,18 +246,18 @@ func sayVoiceOver(a *announcer, items ...string) {
 // before to after: the text a key typed or deleted, else how the selection
 // changed (voiceOverSelection), else the text the caret passed (the line
 // arrived on, for a move by line). A password field says nothing.
-func voiceOverEcho(lang preset.Language, line bool, before, after fieldCaret) []string {
+func voiceOverEcho(v voSpeech, line bool, before, after fieldCaret) []string {
 	if before.Protected || after.Protected {
 		return nil
 	}
 	if before.Text != after.Text {
-		return voiceOverEdit(lang, before, after)
+		return voiceOverEdit(v, before, after)
 	}
 	if before.Start == after.Start && before.End == after.End {
 		return nil
 	}
 	if before.Start != before.End || after.Start != after.End {
-		return voiceOverSelection(lang, before, after)
+		return voiceOverSelection(v, before, after)
 	}
 	text := []rune(after.Text)
 	if line {
@@ -266,13 +268,15 @@ func voiceOverEcho(lang preset.Language, line bool, before, after fieldCaret) []
 	}
 	lo, hi := min(before.Start, after.Start), max(before.Start, after.Start)
 	lo, hi = min(max(lo, 0), len(text)), min(max(hi, 0), len(text))
-	return voiceOverText(lang, text[lo:hi])
+	return voiceOverText(v, text[lo:hi])
 }
 
 // voiceOverEdit is VoiceOver's echo of a change to the field's text, as
 // Chromium's computeTextEdit gives it (the text between the common start and
-// the common end): typing echoes the inserted text, deleting the deleted.
-func voiceOverEdit(lang preset.Language, before, after fieldCaret) []string {
+// the common end): typing echoes the inserted text (as v's typing echo has
+// it, for one character), deleting the deleted (unless v's Deleting Text is
+// Play Tone or Do Nothing).
+func voiceOverEdit(v voSpeech, before, after fieldCaret) []string {
 	old, now := []rune(before.Text), []rune(after.Text)
 	p := 0
 	for p < len(old) && p < len(now) && old[p] == now[p] {
@@ -285,11 +289,13 @@ func voiceOverEdit(lang preset.Language, before, after fieldCaret) []string {
 	inserted, deleted := now[p:len(now)-s], old[p:len(old)-s]
 	switch {
 	case len(inserted) == 1:
-		return voiceOverTyped(lang, now, p, inserted[0])
+		return voiceOverTyped(v, now, p, inserted[0])
 	case len(inserted) > 1:
-		return voiceOverText(lang, inserted)
+		return voiceOverText(v, inserted)
+	case !v.text.speakDeleted():
+		return nil
 	}
-	return voiceOverText(lang, deleted)
+	return voiceOverText(v, deleted)
 }
 
 // How a selection changed, as VoiceOver tells it (voiceOverSelectionWords).
@@ -314,7 +320,7 @@ var voiceOverSelectionWords = [...]string{
 // "selected"; the text no longer selected, then "unselected" (a collapsed
 // selection's, by voiceOverCollapsed). Each piece is said as voiceOverText
 // has it, a single character by its name.
-func voiceOverSelection(lang preset.Language, before, after fieldCaret) []string {
+func voiceOverSelection(v voSpeech, before, after fieldCaret) []string {
 	text := []rune(after.Text)
 	clamp := func(n int) int { return min(max(n, 0), len(text)) }
 	bs, be := clamp(before.Start), clamp(before.End)
@@ -322,14 +328,14 @@ func voiceOverSelection(lang preset.Language, before, after fieldCaret) []string
 	// pieces is the text of [s, e) outside [xs, xe): before it and after it.
 	pieces := func(s, e, xs, xe int) []string {
 		if xs == xe {
-			return voiceOverText(lang, text[s:e])
+			return voiceOverText(v, text[s:e])
 		}
 		var out []string
 		if s < min(e, xs) {
-			out = append(out, voiceOverText(lang, text[s:min(e, xs)])...)
+			out = append(out, voiceOverText(v, text[s:min(e, xs)])...)
 		}
 		if max(s, xe) < e {
-			out = append(out, voiceOverText(lang, text[max(s, xe):e])...)
+			out = append(out, voiceOverText(v, text[max(s, xe):e])...)
 		}
 		return out
 	}
@@ -347,24 +353,32 @@ func voiceOverSelection(lang preset.Language, before, after fieldCaret) []string
 	return out
 }
 
-// voiceOverTyped is "Characters and Words" for r, typed at offset at of text
-// (the field's text now): a letter, mark or digit is spoken; anything else
-// finishes the word before it, which is spoken, then r is named unless it is
-// white space after a word.
-func voiceOverTyped(lang preset.Language, text []rune, at int, r rune) []string {
+// voiceOverTyped is VoiceOver's typing echo of r, typed at offset at of text
+// (the field's text now), as v's "While typing speak" has it. With
+// Characters and Words (the default) a letter, mark or digit is spoken;
+// anything else finishes the word before it, which is spoken, then r is
+// named unless it is white space after a word. Characters speaks (names)
+// every typed character and no word; Words only the finished word; Nothing
+// nothing.
+func voiceOverTyped(v voSpeech, text []rune, at int, r rune) []string {
+	chars, words := v.text.echoCharacters(), v.text.echoWords()
+	char := func() string { return voCapital(v.text, r, voiceOverCharName(v.lang, r)) }
 	if voiceOverWordRune(r) {
-		return []string{voiceOverCharName(lang, r)}
+		if !chars {
+			return nil
+		}
+		return []string{char()}
 	}
 	start := at
 	for start > 0 && voiceOverWordRune(text[start-1]) {
 		start--
 	}
 	var out []string
-	if start < at {
+	if words && start < at {
 		out = append(out, string(text[start:at]))
 	}
-	if len(out) == 0 || !unicode.IsSpace(r) {
-		out = append(out, voiceOverCharName(lang, r))
+	if chars && (!words || start == at || !unicode.IsSpace(r)) {
+		out = append(out, char())
 	}
 	return out
 }
@@ -375,19 +389,20 @@ func voiceOverWordRune(r rune) bool {
 }
 
 // voiceOverText is text inserted, deleted or passed, as VoiceOver says it:
-// one character by its name, more as they are (trimmed), white space alone
-// by its first character's name.
-func voiceOverText(lang preset.Language, text []rune) []string {
+// one character by its name ("cap" before a capital when v speaks capitals
+// so), more as they are (trimmed) at v's punctuation setting, white space
+// alone by its first character's name.
+func voiceOverText(v voSpeech, text []rune) []string {
 	switch {
 	case len(text) == 0:
 		return nil
 	case len(text) == 1:
-		return []string{voiceOverCharName(lang, text[0])}
+		return []string{voCapital(v.text, text[0], voiceOverCharName(v.lang, text[0]))}
 	}
 	if s := strings.TrimSpace(string(text)); s != "" {
 		return []string{s}
 	}
-	return []string{voiceOverCharName(lang, text[0])}
+	return []string{voiceOverCharName(v.lang, text[0])}
 }
 
 // voiceOverCharName is character r as VoiceOver speaks it in lang: white

@@ -136,6 +136,9 @@ func screenReaderText(p preset.Preset) string {
 	if g := voiceOverPunctuationGuide(p.VoiceOverPunctuation); g != "" {
 		text += "\n\n" + g
 	}
+	if g := voiceOverTextDiffGuide(p); g != "" {
+		text += "\n\n" + g
+	}
 	if g := nvdaSettingsDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -302,7 +305,41 @@ it is open. VO+Command+ArrowRight / ArrowLeft turn the rotor to another list,
 and VO+Command+ArrowDown / ArrowUp then move to the next / previous item of
 that kind. VO+Shift+U speaks the address of the link VoiceOver's cursor is on.
 VO+I opens VoiceOver's Item Chooser, every item in the window in order, used
-as the rotor's lists are.`
+as the rotor's lists are. VO+V opens VoiceOver's Verbosity rotor: ArrowRight /
+ArrowLeft go to the next / previous setting, saying it and its value
+("Punctuation Some"; then Typing Echo, Text Attributes, Capitals, Deleting
+Text, Links), ArrowUp / ArrowDown say each value, Space (or Return) selects
+the one said, for the rest of the session, and Escape closes it. Keys go to
+it, not the page, until it closes.`
+
+// voiceOverTextDiffGuide says which of VoiceOver's Verbosity > Text settings
+// p sets to something other than VoiceOver's default, "" when none.
+func voiceOverTextDiffGuide(p preset.Preset) string {
+	var lines []string
+	switch p.VoiceOverTypingEcho {
+	case preset.VoiceOverTypingCharacters:
+		lines = append(lines, `VoiceOver's typing echo is "characters": it says each typed character, not the word it finishes.`)
+	case preset.VoiceOverTypingWords:
+		lines = append(lines, `VoiceOver's typing echo is "words": it says each word a space or punctuation finishes, not each typed character.`)
+	case preset.VoiceOverTypingNothing:
+		lines = append(lines, `VoiceOver's typing echo is "nothing": it says nothing as you type.`)
+	}
+	if p.VoiceOverCapitals == preset.VoiceOverCapitalsSpeakCap {
+		lines = append(lines, `VoiceOver says "cap" before a capital letter it echoes in a field or reads with VO+C ("cap H").`)
+	}
+	switch p.VoiceOverDeleting {
+	case preset.VoiceOverDeletingPlayTone, preset.VoiceOverDeletingDoNothing:
+		lines = append(lines, "VoiceOver doesn't say the text you delete in a field.")
+	}
+	switch p.VoiceOverLinks {
+	case preset.VoiceOverLinksChangePitch, preset.VoiceOverLinksPlayTone, preset.VoiceOverLinksDoNothing:
+		lines = append(lines, `VoiceOver's VO+L, VO+P and VO+S don't say "link" before a link's text.`)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "VoiceOver's text verbosity settings here differ from its defaults. " + strings.Join(lines, " ")
+}
 
 // nvdaSettingDiffs name the settings NVDA reads differently from its
 // defaults, for nvdaSettingsDiffGuide: each with what it means when off.

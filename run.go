@@ -188,6 +188,10 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 		session.SetVoiceOverSpeakSummary(b, p.VoiceOverSpeakSummary)
 		session.SetVoiceOverAutoSpeak(b, p.VoiceOverAutoSpeak)
 		session.SetVoiceOverPunctuation(b, p.VoiceOverPunctuation)
+		session.SetVoiceOverTypingEcho(b, p.VoiceOverTypingEcho)
+		session.SetVoiceOverCapitals(b, p.VoiceOverCapitals)
+		session.SetVoiceOverDeleting(b, p.VoiceOverDeleting)
+		session.SetVoiceOverLinks(b, p.VoiceOverLinks)
 	}
 	// One session for the whole task: with Claude, one CLI process serves
 	// every turn rather than a resumed process per turn.

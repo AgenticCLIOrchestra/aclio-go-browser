@@ -68,11 +68,40 @@ type Preset struct {
 	// doesn't state the default; it is taken to be off (low confidence).
 	VoiceOverAutoSpeak bool
 	// VoiceOverPunctuation is VoiceOver Utility's Verbosity > Text >
-	// Punctuation, for a preset that perceives the focused element: how much
-	// of the punctuation and symbols in what VoiceOver says it speaks by
-	// name. Apple doesn't state the default; it is taken to be Some (medium
-	// confidence), the zero value.
+	// Punctuation, for a preset that perceives the focused element: the zero
+	// value is VoiceOver's default, Some (the text as it is). All names each
+	// punctuation mark in the text VoiceOver reads (its text commands,
+	// VO+L / P / S, and what it echoes in a field passing or pasting text):
+	// "Hello comma world period"; None leaves the marks out, except between
+	// letters or digits ("don't", "3.5").
 	VoiceOverPunctuation VoiceOverPunctuation
+	// VoiceOverTypingEcho is VoiceOver Utility's Verbosity > Text > "While
+	// typing speak", for a preset that perceives the focused element: the
+	// zero value is VoiceOver's default, Characters and Words (each typed
+	// character, and the word a space or punctuation finishes). Characters
+	// echoes only each character, Words only each finished word, Nothing
+	// nothing.
+	VoiceOverTypingEcho VoiceOverTypingEcho
+	// VoiceOverCapitals is VoiceOver Utility's Verbosity > Text > "When
+	// reading a capital letter", for a preset that perceives the focused
+	// element: the zero value is VoiceOver's default, Change Pitch (a
+	// higher pitch, which can't be written down: nothing is added). Speak
+	// Cap says "cap" before a capital letter typed in a field and read by
+	// VO+C ("cap H"); Play Tone and Do Nothing add nothing either.
+	VoiceOverCapitals VoiceOverCapitals
+	// VoiceOverDeleting is VoiceOver Utility's Verbosity > Text > "When
+	// deleting text", for a preset that perceives the focused element: the
+	// zero value is VoiceOver's default, Change Pitch (the deleted text, in a
+	// lower pitch, written as it is). Speak says the deleted text too; Play
+	// Tone (a tone, not written down) and Do Nothing say nothing.
+	VoiceOverDeleting VoiceOverDeleting
+	// VoiceOverLinks is VoiceOver Utility's Verbosity > Text > "When
+	// encountering a link/attachment", for a preset that perceives the
+	// focused element: the zero value is Speak, taken as VoiceOver's default
+	// (medium confidence), "link" before a link's text in VO+L, VO+P and
+	// VO+S. Do Nothing drops that "link", as do Change Pitch and Play Tone
+	// (a pitch or tone, which can't be written down).
+	VoiceOverLinks VoiceOverLinks
 	// NVDAModes are the modes an nvdaChangeMode action may set, for a preset
 	// that allows it; nil means every mode (action.NVDAModes). When set, it
 	// must include action.NVDAModeFocus, the default, so VoiceOver can always
@@ -106,23 +135,6 @@ type Preset struct {
 	// from NVDADefaults().
 	NVDASettings *NVDASettings
 }
-
-// VoiceOverPunctuation is a VoiceOver punctuation level (VoiceOver Utility's
-// Verbosity > Text > Punctuation; Apple's Customize level isn't simulated).
-type VoiceOverPunctuation string
-
-const (
-	// VoiceOverPunctuationSome: "Hear keyboard symbols and many math
-	// symbols, such as + (plus sign)", sentence punctuation left for pauses.
-	// The default ("" means it too).
-	VoiceOverPunctuationSome VoiceOverPunctuation = "some"
-	// VoiceOverPunctuationAll: "Hear all special symbols and punctuation
-	// except for spaces."
-	VoiceOverPunctuationAll VoiceOverPunctuation = "all"
-	// VoiceOverPunctuationNone: "Hear text as you would normally read it,
-	// with pauses for commas and periods."
-	VoiceOverPunctuationNone VoiceOverPunctuation = "none"
-)
 
 // NVDAKeyboardLayout is which of NVDA's keyboard layouts its keys follow:
 // the desktop one (the numpad for the review cursor and objects) or the
@@ -171,7 +183,8 @@ type Perception struct {
 
 // Validate reports every problem with p: a missing name or Describe, no
 // actions, unknown or duplicate action types, actions that need a target
-// when Targeting allows none, and an unsupported Language.
+// when Targeting allows none, an unsupported Language, and unknown NVDA or
+// VoiceOver settings.
 func Validate(p Preset) error {
 	var errs []error
 	if p.Name == "" {
@@ -204,11 +217,6 @@ func Validate(p Preset) error {
 	default:
 		errs = append(errs, fmt.Errorf("NVDAKeyboardLayout: unknown layout %q", p.NVDAKeyboardLayout))
 	}
-	switch p.VoiceOverPunctuation {
-	case "", VoiceOverPunctuationSome, VoiceOverPunctuationAll, VoiceOverPunctuationNone:
-	default:
-		errs = append(errs, fmt.Errorf("VoiceOverPunctuation: unknown level %q", p.VoiceOverPunctuation))
-	}
 	if p.NVDASpeechModes != nil {
 		for _, m := range p.NVDASpeechModes {
 			if !slices.Contains(NVDASpeechModes(), m) {
@@ -224,6 +232,7 @@ func Validate(p Preset) error {
 			errs = append(errs, err)
 		}
 	}
+	errs = append(errs, validateVoiceOverText(p)...)
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("preset %q: %w", p.Name, err)
 	}

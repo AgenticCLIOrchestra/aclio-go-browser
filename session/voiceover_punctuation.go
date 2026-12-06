@@ -309,14 +309,3 @@ func speakVoiceOverSymbols(lang preset.Language, items []preset.Announcement, le
 	}
 	return out
 }
-
-// SetVoiceOverPunctuation sets b's VoiceOver punctuation level
-// (preset.Preset's VoiceOverPunctuation; "" is Some, the default).
-func SetVoiceOverPunctuation(b *Browser, level preset.VoiceOverPunctuation) {
-	if a := b.announcer; a != nil {
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		a.voPunctuation = level
-	}
-	b.voiceOverPunctuation = level
-}

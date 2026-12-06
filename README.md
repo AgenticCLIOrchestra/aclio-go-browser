@@ -167,7 +167,11 @@ type Preset struct {
     VoiceOverHintsOff bool       // VoiceOver speaks no hints after a pause (on by default, as in VoiceOver)
     VoiceOverSpeakSummary bool   // a page that loads: VoiceOver counts its headings and links (off by default)
     VoiceOverAutoSpeak bool      // a page that loads: VoiceOver reads it from the top (off by default)
-    VoiceOverPunctuation preset.VoiceOverPunctuation // VoiceOver's punctuation level: some (default), all or none
+    VoiceOverPunctuation preset.VoiceOverPunctuation // Verbosity > Text > Punctuation: "some" (default), "all", "none"
+    VoiceOverTypingEcho  preset.VoiceOverTypingEcho  // "While typing speak": "characters and words" (default), "characters", "words", "nothing"
+    VoiceOverCapitals    preset.VoiceOverCapitals    // "When reading a capital letter": "change pitch" (default), "play tone", "speak cap", "do nothing"
+    VoiceOverDeleting    preset.VoiceOverDeleting    // "When deleting text": "change pitch" (default), "play tone", "speak", "do nothing"
+    VoiceOverLinks       preset.VoiceOverLinks       // "When encountering a link/attachment": "speak" (default), "change pitch", "play tone", "do nothing"
 }
 ```
 
@@ -303,7 +307,9 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   Utility's Verbosity > Text "When encountering a link/attachment" set to Speak
   ([Text verbosity](https://support.apple.com/guide/voiceover/cpvouverbtext/mac)). Apple doesn't state the default;
   Speak is taken as it (medium confidence), and it is the only option that can be written down (Change Pitch and Play
-  Tone can't). VO+W and VO+C read the word and character as they are, without "link".
+  Tone can't). VO+W and VO+C read the word and character as they are, without "link". The preset's
+  `VoiceOverLinks` (`session.SetVoiceOverLinks`), or the Verbosity rotor's Links list (VO+V), set to Do Nothing,
+  Change Pitch or Play Tone drops the "link": "Read the terms before you sign".
 - **Tables** ([Navigate tables](https://support.apple.com/guide/voiceover/mchlp2723/mac),
   [webpage tables](https://support.apple.com/guide/voiceover/webpage-tables-vo27958/mac)): VO+Shift+ArrowDown on a table, grid or
   tree grid lands on its first cell (VO+Shift+ArrowUp from a cell goes back to the table). With the cursor on a cell,
@@ -456,7 +462,24 @@ does nothing, and the action's result says VoiceOver is off.
     [AAT Solutions' VoiceOver tutorial](https://aatsolutions.uk/resources/screen-reader-tutorials/voiceover)): H
     heading, L link, T table, and the find commands' letters (X, J, G, M, V, P, E, Q, W, D, S, I, U, C, K, O; B is the
     button). Another character key does nothing.
-- **When both readers would take a key:** NVDA's browse mode wins. VoiceOver is off in browse mode (and NVDA's other
+- **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
+  and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
+  [General commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)) changes VoiceOver Utility's Verbosity >
+  Text settings for the session. It opens on the list used last (Punctuation the first time), saying the list's name
+  and its current setting ("Punctuation", "Some"); ArrowRight / ArrowLeft go to the next / previous list (round),
+  saying the same; ArrowUp / ArrowDown say each setting in turn; Space (or Return) selects the one said, saying it
+  again, and the rotor stays open; Escape or Fn+Tab closes it. Every key goes to it while it is open (a `type`
+  action's characters too), reaching neither the page nor NVDA. The lists: Punctuation (All, Some, None), Typing Echo
+  (Characters and Words, Words, Characters, Nothing) and Text Attributes (Do Nothing, Play Tone, Speak Attributes),
+  which Apple documents, then Capitals (Change Pitch, Play Tone, Speak Cap, Do Nothing), Deleting Text (Change Pitch,
+  Play Tone, Speak, Do Nothing) and Links (Speak, Change Pitch, Play Tone, Do Nothing), of medium confidence. The
+  settings' names are VoiceOver Utility's (low confidence beyond them, and on Typing Echo's order, taken so ArrowDown
+  goes from the default to Words). What they change is in "VoiceOver in an editable field" (Other settings) and VO+L
+  above; Text Attributes changes nothing heard, as attribute changes aren't simulated. The preset sets the same
+  settings (`VoiceOverPunctuation`, `VoiceOverTypingEcho`, `VoiceOverCapitals`, `VoiceOverDeleting`,
+  `VoiceOverLinks`; `session.SetVoiceOverPunctuation` and the others). NVDA's own settings don't change.
+- **When both readers would take a key:**
+ NVDA's browse mode wins. VoiceOver is off in browse mode (and NVDA's other
   modes but `Focus`), so its Quick Nav waits, on or off, and every letter and arrow does what it did for NVDA. In
   focus mode NVDA hands letters and arrows to the page, so a Quick Nav that is on takes them first (an arrow then
   doesn't move a text field's caret, and NVDA says nothing for it). NVDA's own windows (its Elements List, Find dialog
@@ -623,7 +646,7 @@ VoiceOver in an editable field below).
 Moving by character, the review cursor's characters and the browse mode cursor spell characters by NVDA's symbol
 names too ("comma", "dot", "star").
 
-**VoiceOver in an editable field** (VoiceOver Utility > Verbosity > Text, with its defaults). Chromium on macOS tells
+**VoiceOver in an editable field** (VoiceOver Utility > Verbosity > Text, described with its defaults; see Other settings below). Chromium on macOS tells
 VoiceOver only what a key did: a value change carries the text inserted and the text deleted (`AXTextChangeValues`),
 a caret move the old and new selection. So VoiceOver doesn't re-read the field's value when it changes (an editable
 field, one NVDA counts as editable and not read-only); it echoes the keys, worked out from the field's text and caret
@@ -652,6 +675,18 @@ the rest of VoiceOver's speech they are heard only in NVDA's focus mode.
   as when typed ("space", "comma"); a password field says nothing. In a rich text editor the text is read from its
   lines as NVDA's buffer has them. Apple doesn't print these words: they are what users hear (medium confidence,
   lower for collapsing). NVDA's own selection speech ("b selected", see above) is apart from it.
+- **Other settings** ([Text verbosity](https://support.apple.com/guide/voiceover/cpvouverbtext/mac)): the preset's
+  `VoiceOverTypingEcho`, `VoiceOverDeleting`, `VoiceOverCapitals` and `VoiceOverPunctuation` (or the Verbosity rotor,
+  VO+V, for the session) change the above. Typing echo "characters" names every typed character, a space after a
+  word too ("h", "i", "space"), and no word; "words" says only the word a space or punctuation finishes ("hi" for
+  "hi "); "nothing" says nothing as keys type. Deleting "speak" says the deleted text as Change Pitch does; "play tone"
+  and "do nothing" say nothing (a tone can't be written down). Capitals "speak cap" says "cap" before a capital letter
+  echoed alone (typed, deleted or passed: "cap H"), and before VO+C's; the other settings add nothing (a pitch or tone
+  can't be written down). Punctuation "all" names each punctuation mark and symbol in the text echoed (passed,
+  pasted, selected, the line arrived on) and read by VO+L / VO+P / VO+S and VO+Command+PageDown / PageUp ("Hello
+  comma world period"); "none" leaves them out but between letters or digits ("Hello world", "don't", "3.5"); "some",
+  the default, reads the text as it is. A character named alone ("comma") is named at every level. NVDA's echo and its
+  own settings (NVDA+2, NVDA+3, NVDA+P) are unchanged.
 
 **NVDA's report commands.** NVDA's `globalCommands` that report something work in browse and focus mode alike (and
 in review mode, as in the mode NVDA was in). In browse mode they look at the browse mode cursor, otherwise at the

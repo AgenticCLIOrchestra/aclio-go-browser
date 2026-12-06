@@ -106,6 +106,9 @@ type voState struct {
 	cursors map[any]*voCursor
 	// rotor is the rotor's chosen list, by name ("": the first).
 	rotor string
+	// verbosity is the Verbosity rotor's list used last, by name ("": the
+	// first; see voverbosity.go).
+	verbosity string
 	// menu is the open rotor menus or Item Chooser, nil for none.
 	menu *voMenu
 	// arrows and single are arrow-key and single-key Quick Nav.
@@ -234,6 +237,9 @@ type voItem struct {
 // one of them.
 type voMenu struct {
 	chooser bool
+	// verbosity is set for the Verbosity rotor (VO+V, voverbosity.go): its
+	// list is voVerbosityLists[list], sel the setting said last.
+	verbosity bool
 	// actions are the Actions menu's actions (VO-Command-Space), one for
 	// each item of its one list, done to the element with
 	// backendDOMNodeId target; nil for the rotor and Item Chooser.
@@ -424,6 +430,8 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		voFilter(m)
 		sayVO(a, "Item Chooser", voSelected(m))
 		return handled(fmt.Sprintf("VoiceOver opened its Item Chooser (%s, every item in the window, in order): ArrowUp / ArrowDown move through it, typing filters it, Enter or Space goes to the item, Escape closes. Keys go to it, not the page.", voCount(m)))
+	case plainVO && base == "v":
+		return handled(voOpenVerbosity(a))
 	case shiftVO && base == "u":
 		buf, err := voBuf(a)
 		if err != nil {
@@ -507,6 +515,9 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 // voMenuKey handles k while the rotor menus or Item Chooser are open.
 func voMenuKey(a *announcer, k key) (string, error) {
 	m := a.vo.menu
+	if m.verbosity {
+		return voVerbosityKey(a, k), nil
+	}
 	what := voMenuName(m)
 	mods := k.ctrl || k.alt || k.meta || k.cmd || k.nvda || k.vo
 	switch {
@@ -568,6 +579,8 @@ func voMenuKey(a *announcer, k key) (string, error) {
 // voMenuName names the open menu m in a result.
 func voMenuName(m *voMenu) string {
 	switch {
+	case m.verbosity:
+		return voVerbosityName
 	case m.actions != nil:
 		return "VoiceOver's Actions menu"
 	case m.chooser:
@@ -1665,6 +1678,9 @@ type voTree struct {
 	root      int
 	kinds     map[int]voKindOf
 	itemsOf   map[int][]int
+	// noLinkWord is set when VoiceOver says no "link" before a link's text
+	// (its Links verbosity isn't Speak; see voverbosity.go).
+	noLinkWord bool
 }
 
 // voGroupRoles are the roles VoiceOver reads as a group: an item of its own
@@ -1717,7 +1733,9 @@ func buildVoTree(a *announcer) (*voTree, error) {
 		}
 		nodes = graftFrame(nodes, sub.Nodes, f.owner, "f"+strconv.Itoa(i)+":")
 	}
-	return voTreeOf(nodes), nil
+	t := voTreeOf(nodes)
+	t.noLinkWord = !a.voText.speakLink()
+	return t, nil
 }
 
 // voTreeOf is the tree of nodes, the first the root.
@@ -3192,14 +3210,15 @@ func voItemText(t *voTree, n int) string {
 // voLinkWord is what the text commands (VO-L, VO-P, VO-S) say before a
 // link's text: VoiceOver Utility's Verbosity > Text "When encountering a
 // link/attachment" set to Speak ("Hear "link," then the link text"), taken
-// as the default (Apple doesn't state it; medium confidence).
+// as the default (Apple doesn't state it; medium confidence). Its other
+// settings say no word (voTree.noLinkWord; voverbosity.go).
 const voLinkWord = "link"
 
 // voItemLine is item n's text (voItemText) as VO-L, VO-P and VO-S read
 // it, "link" before a link's.
 func voItemLine(t *voTree, n int) string {
 	s := voItemText(t, n)
-	if s != "" && t.nodes[n].role == "link" {
+	if s != "" && t.nodes[n].role == "link" && !t.noLinkWord {
 		return voLinkWord + " " + s
 	}
 	return s
@@ -3280,7 +3299,7 @@ func voParagraph(t *voTree, n int) (string, int) {
 		nd := t.nodes[i]
 		if (nd.role == "StaticText" || nd.role == "image" || nd.role == "img") && !nd.ignored {
 			if s := collapseSpace(nd.name); s != "" {
-				if link {
+				if link && !t.noLinkWord {
 					add(voLinkWord, in)
 					link = false
 				}
@@ -3310,20 +3329,25 @@ func voParagraph(t *voTree, n int) (string, int) {
 // voTextCommand is what VO-L, VO-P, VO-S, VO-W or VO-C (cmd) says for item
 // n, pressed again repeats times: the line, paragraph, sentence, word or
 // character at the start of the item. VO-W again spells the word, a third
-// time phonetically; VO-C again says the character phonetically.
+// time phonetically; VO-C again says the character phonetically. The line,
+// paragraph and sentence are read at VoiceOver's punctuation setting, and
+// VO-C says "cap" before a capital when VoiceOver speaks capitals so
+// (voverbosity.go).
 func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []string {
+	set := voTextOf(a)
+	read := func(s string) []string { return []string{s} }
 	switch cmd {
 	case "l":
-		return []string{voLine(a, t, n)}
+		return read(voLine(a, t, n))
 	case "p":
 		p, _ := voParagraph(t, n)
-		return []string{p}
+		return read(p)
 	case "s":
 		ss, i := voSentences(t, n)
 		if len(ss) == 0 {
 			return nil
 		}
-		return []string{ss[i]}
+		return read(ss[i])
 	case "w":
 		w := voFirstWord(voItemText(t, n))
 		switch {
@@ -3340,7 +3364,7 @@ func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []st
 		if len(text) == 0 {
 			return nil
 		}
-		return []string{voCharName(langOf(a), text[0], repeats%2 == 1)}
+		return []string{voCapital(set, text[0], voCharName(langOf(a), text[0], repeats%2 == 1))}
 	}
 	return nil
 }

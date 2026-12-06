@@ -254,6 +254,31 @@ func TestVoWordsAndCharacters(t *testing.T) {
 			t.Errorf("VO-%s on %q: %q, want %q", c.cmd, tr.nodes[c.n].id, got, c.want)
 		}
 	}
+
+	// VoiceOver's Verbosity > Text settings: links Do Nothing drops "link",
+	// punctuation All names the marks, None leaves them out, Speak Cap says
+	// "cap" before VO-C's capital.
+	a := &announcer{voText: voTextSettings{links: preset.VoiceOverLinksDoNothing}}
+	tr.noLinkWord = !a.voText.speakLink()
+	for _, c := range []struct {
+		set  voTextSettings
+		n    int
+		cmd  string
+		want []string
+	}{
+		{voTextSettings{links: preset.VoiceOverLinksDoNothing}, link, "p", []string{"Read the terms before you sign. Then send it."}},
+		{voTextSettings{links: preset.VoiceOverLinksDoNothing}, link, "s", []string{"Read the terms before you sign."}},
+		{voTextSettings{links: preset.VoiceOverLinksDoNothing}, tr.byID["6"], "l", []string{"Home"}},
+		{voTextSettings{links: preset.VoiceOverLinksDoNothing, punctuation: preset.VoiceOverPunctuationAll}, link, "s", []string{"Read the terms before you sign."}},
+		{voTextSettings{links: preset.VoiceOverLinksDoNothing, punctuation: preset.VoiceOverPunctuationNone}, link, "p", []string{"Read the terms before you sign. Then send it."}},
+		{voTextSettings{links: preset.VoiceOverLinksDoNothing, capitals: preset.VoiceOverCapitalsSpeakCap}, tr.byID["6"], "c", []string{"cap H"}},
+		{voTextSettings{links: preset.VoiceOverLinksDoNothing, capitals: preset.VoiceOverCapitalsSpeakCap}, link, "c", []string{"t"}},
+	} {
+		a.voText = c.set
+		if got := voTextCommand(a, tr, c.n, c.cmd, 0); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%+v: VO-%s on %q: %q, want %q", c.set, c.cmd, tr.nodes[c.n].id, got, c.want)
+		}
+	}
 }
 
 // The cell the VoiceOver cursor spoke last stands in for VoiceOver's
@@ -411,6 +436,76 @@ func TestVoiceOverKeys(t *testing.T) {
 		if got := voBracket(parseKey(in)); got != want {
 			t.Errorf("voBracket(%s) = %q, want %q", in, got, want)
 		}
+	}
+	// VO+V's Verbosity rotor: ArrowRight / ArrowLeft say a list and its
+	// setting, ArrowUp / ArrowDown each setting, Space selects (the rotor
+	// staying open), Escape closes.
+	if k := parseKey("VO+V"); !k.vo || voGestureID(k) != "vo+v" || voPhysicalKey(k) != "Control+Alt+v" {
+		t.Errorf("VO+V: vo %v, gesture %q, physical %q", k.vo, voGestureID(k), voPhysicalKey(k))
+	}
+	a := &announcer{vo: &voState{}}
+	m := &voMenu{verbosity: true}
+	a.vo.menu = m
+	voShowVerbosity(a, m)
+	press := func(key string) []string {
+		from := len(a.said)
+		voVerbosityKey(a, parseKey(key))
+		var got []string
+		for _, it := range a.said[from:] {
+			if !it.VoiceOver || it.NVDA {
+				t.Errorf("%s: %q not VoiceOver's alone", key, it.Text)
+			}
+			got = append(got, it.Text)
+		}
+		return got
+	}
+	if got := a.said; len(got) != 2 || got[0].Text != "Punctuation" || got[1].Text != "Some" {
+		t.Errorf("opening said %v, want Punctuation, Some", got)
+	}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"ArrowRight", []string{"Typing Echo", "Characters and Words"}},
+		{"ArrowDown", []string{"Words"}},
+		{"ArrowDown", []string{"Characters"}},
+		{"ArrowDown", []string{"Nothing"}},
+		{"ArrowDown", nil}, // the last setting
+		{"ArrowUp", []string{"Characters"}},
+		{"ArrowUp", []string{"Words"}},
+		{"Space", []string{"Words"}},
+		{"ArrowLeft", []string{"Punctuation", "Some"}},
+		{"ArrowLeft", []string{"Links", "Speak"}},
+		{"ArrowDown", []string{"Change Pitch"}},
+		{"ArrowDown", []string{"Play Tone"}},
+		{"ArrowDown", []string{"Do Nothing"}},
+		{"Enter", []string{"Do Nothing"}},
+		{"ArrowLeft", []string{"Deleting Text", "Change Pitch"}},
+		{"ArrowLeft", []string{"Capitals", "Change Pitch"}},
+		{"ArrowDown", []string{"Play Tone"}},
+		{"ArrowDown", []string{"Speak Cap"}},
+		{"Space", []string{"Speak Cap"}},
+		{"ArrowLeft", []string{"Text Attributes", "Do Nothing"}},
+		{"ArrowLeft", []string{"Typing Echo", "Words"}},
+		{"h", nil},
+	} {
+		if got := press(c.key); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s said %q, want %q", c.key, got, c.want)
+		}
+	}
+	if a.vo.menu == nil {
+		t.Fatal("the Verbosity rotor closed before Escape")
+	}
+	want := voTextSettings{typing: preset.VoiceOverTypingWords, links: preset.VoiceOverLinksDoNothing, capitals: preset.VoiceOverCapitalsSpeakCap}
+	if a.voText != want {
+		t.Errorf("settings %+v, want %+v", a.voText, want)
+	}
+	if press("Escape"); a.vo.menu != nil || a.vo.verbosity != "Typing Echo" {
+		t.Errorf("Escape: menu %v, list used last %q", a.vo.menu, a.vo.verbosity)
+	}
+	a.vo.menu = m
+	if press("Fn+Tab"); a.vo.menu != nil {
+		t.Error("Fn+Tab didn't close the Verbosity rotor")
 	}
 }
 

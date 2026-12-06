@@ -1,0 +1,278 @@
+package session
+
+import (
+	"fmt"
+	"slices"
+	"unicode"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// VoiceOver Utility's Verbosity > Text settings
+// (https://support.apple.com/guide/voiceover/cpvouverbtext/mac), which the
+// preset sets (preset.Preset's VoiceOverPunctuation, VoiceOverTypingEcho,
+// VoiceOverCapitals, VoiceOverDeleting, VoiceOverLinks) and VoiceOver's
+// Verbosity rotor (VO+V) changes for the session:
+//
+//   - Punctuation (the text VoiceOver reads with its text commands, VO+L /
+//     P / S and VO+Command+Page Down / Up, and what it echoes in a field
+//     passing, pasting or selecting text): Some, the default, is the text as
+//     it is; All names each punctuation mark or symbol ("Hello comma world
+//     period"); None leaves them out but between letters or digits.
+//   - Typing Echo ("While typing speak"): Characters and Words, the
+//     default, Characters, Words or Nothing (voiceOverTyped).
+//   - Capitals ("When reading a capital letter"): Speak Cap says "cap"
+//     before a capital letter echoed alone in a field (typed, deleted,
+//     passed) and read by VO+C; Change Pitch (the default), Play Tone and
+//     Do Nothing write nothing (a pitch or tone can't be written down).
+//   - Deleting Text ("When deleting text"): Change Pitch (the default) and
+//     Speak say the deleted text; Play Tone and Do Nothing say nothing.
+//   - Links ("When encountering a link/attachment"): Speak (the default)
+//     says "link" before a link's text in VO+L / P / S; the others don't.
+//   - Text Attributes ("When text attributes change"): Do Nothing (the
+//     default), Play Tone or Speak Attributes. Only the rotor has it, and
+//     nothing simulated changes with it: VoiceOver here hears no attribute
+//     changes as the caret moves.
+//
+// The rotor (Apple's "Hear punctuation", "Change typing echo"): VO+V opens
+// it on the list used last (Punctuation the first time), saying the list's
+// name and its current setting ("Punctuation Some"). ArrowRight / ArrowLeft
+// go to the next / previous list, saying the same; ArrowUp / ArrowDown say
+// each setting in turn; Space (or Return) selects the one said, saying it
+// again, and the rotor stays open; Escape or Fn+Tab closes it. Every key goes
+// to it while it is open. Apple documents Punctuation, Typing Echo and Text
+// Attributes in it; Capitals, Deleting Text and Links are of medium
+// confidence, and the spoken setting names are VoiceOver Utility's menu
+// wording (low confidence beyond it). NVDA hears none of it, and NVDA's own
+// settings don't change.
+
+// voTextSettings are VoiceOver's Verbosity > Text settings, "" for each
+// default.
+type voTextSettings struct {
+	punctuation preset.VoiceOverPunctuation
+	typing      preset.VoiceOverTypingEcho
+	capitals    preset.VoiceOverCapitals
+	deleting    preset.VoiceOverDeleting
+	links       preset.VoiceOverLinks
+	attributes  string // the rotor's Text Attributes setting, "" for Do Nothing
+}
+
+// speakCap reports whether VoiceOver says "cap" before a capital letter.
+func (s voTextSettings) speakCap() bool { return s.capitals == preset.VoiceOverCapitalsSpeakCap }
+
+// speakDeleted reports whether VoiceOver says the text deleted in a field.
+func (s voTextSettings) speakDeleted() bool {
+	switch s.deleting {
+	case "", preset.VoiceOverDeletingChangePitch, preset.VoiceOverDeletingSpeak:
+		return true
+	}
+	return false
+}
+
+// speakLink reports whether VoiceOver says "link" before a link's text.
+func (s voTextSettings) speakLink() bool {
+	return s.links == "" || s.links == preset.VoiceOverLinksSpeak
+}
+
+// echoCharacters and echoWords report what VoiceOver echoes as keys type.
+func (s voTextSettings) echoCharacters() bool {
+	return s.typing == "" || s.typing == preset.VoiceOverTypingCharactersAndWords || s.typing == preset.VoiceOverTypingCharacters
+}
+
+func (s voTextSettings) echoWords() bool {
+	return s.typing == "" || s.typing == preset.VoiceOverTypingCharactersAndWords || s.typing == preset.VoiceOverTypingWords
+}
+
+// voSpeech is how VoiceOver words what it echoes in a field: its language
+// and its text verbosity settings.
+type voSpeech struct {
+	lang preset.Language
+	text voTextSettings
+}
+
+// voSpeechOf is a's VoiceOver's voSpeech.
+func voSpeechOf(a *announcer) voSpeech {
+	return voSpeech{lang: a.lang, text: a.voText}
+}
+
+// voTextOf is a's VoiceOver's text settings, the defaults for no announcer.
+func voTextOf(a *announcer) voTextSettings {
+	if a == nil {
+		return voTextSettings{}
+	}
+	return a.voText
+}
+
+// setVoiceOverText changes b's VoiceOver text settings with set, on its
+// announcer too.
+func setVoiceOverText(b *Browser, set func(*voTextSettings)) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		set(&a.voText)
+	}
+	set(&b.voiceOverText)
+}
+
+// SetVoiceOverPunctuation sets VoiceOver's Verbosity > Text > Punctuation
+// for b (preset.Preset's VoiceOverPunctuation; "" is Some, the default).
+func SetVoiceOverPunctuation(b *Browser, v preset.VoiceOverPunctuation) {
+	setVoiceOverText(b, func(s *voTextSettings) { s.punctuation = v })
+}
+
+// SetVoiceOverTypingEcho sets VoiceOver's Verbosity > Text > "While typing
+// speak" for b (preset.Preset's VoiceOverTypingEcho; "" is Characters and
+// Words, the default).
+func SetVoiceOverTypingEcho(b *Browser, v preset.VoiceOverTypingEcho) {
+	setVoiceOverText(b, func(s *voTextSettings) { s.typing = v })
+}
+
+// SetVoiceOverCapitals sets VoiceOver's Verbosity > Text > "When reading a
+// capital letter" for b (preset.Preset's VoiceOverCapitals; "" is Change
+// Pitch, the default).
+func SetVoiceOverCapitals(b *Browser, v preset.VoiceOverCapitals) {
+	setVoiceOverText(b, func(s *voTextSettings) { s.capitals = v })
+}
+
+// SetVoiceOverDeleting sets VoiceOver's Verbosity > Text > "When deleting
+// text" for b (preset.Preset's VoiceOverDeleting; "" is Change Pitch, the
+// default).
+func SetVoiceOverDeleting(b *Browser, v preset.VoiceOverDeleting) {
+	setVoiceOverText(b, func(s *voTextSettings) { s.deleting = v })
+}
+
+// SetVoiceOverLinks sets VoiceOver's Verbosity > Text > "When encountering a
+// link/attachment" for b (preset.Preset's VoiceOverLinks; "" is Speak, the
+// default).
+func SetVoiceOverLinks(b *Browser, v preset.VoiceOverLinks) {
+	setVoiceOverText(b, func(s *voTextSettings) { s.links = v })
+}
+
+// voCapital is name, said for the single character r, with "cap" before it
+// when r is a capital letter and VoiceOver speaks capitals so.
+func voCapital(s voTextSettings, r rune, name string) string {
+	if s.speakCap() && unicode.IsUpper(r) {
+		return "cap " + name
+	}
+	return name
+}
+
+// voVerbosityList is one of the Verbosity rotor's lists: its name, its
+// settings' names in VoiceOver Utility's order, and how it reads and sets
+// the setting.
+type voVerbosityList struct {
+	name   string
+	labels []string
+	get    func(voTextSettings) int
+	set    func(*voTextSettings, int)
+}
+
+// voVerbosityOf is a rotor list over values (labels its names), def the
+// default, field the setting.
+func voVerbosityOf[T ~string](name string, labels []string, values []T, def T, field func(*voTextSettings) *T) voVerbosityList {
+	return voVerbosityList{
+		name:   name,
+		labels: labels,
+		get: func(s voTextSettings) int {
+			v := *field(&s)
+			if v == "" {
+				v = def
+			}
+			return max(slices.Index(values, v), 0)
+		},
+		set: func(s *voTextSettings, i int) { *field(s) = values[i] },
+	}
+}
+
+// voVerbosityLists are the Verbosity rotor's lists, in order: Apple's
+// documented three, then the three of medium confidence. Each list's
+// settings are in VoiceOver Utility's order but Typing Echo's.
+var voVerbosityLists = []voVerbosityList{
+	voVerbosityOf("Punctuation", []string{"All", "Some", "None"},
+		preset.VoiceOverPunctuations(), preset.VoiceOverPunctuationSome,
+		func(s *voTextSettings) *preset.VoiceOverPunctuation { return &s.punctuation }),
+	// Typing Echo from the default on: ArrowDown goes from Characters and
+	// Words to Words (low confidence on the rotor's order; VoiceOver Utility
+	// lists Characters first).
+	voVerbosityOf("Typing Echo", []string{"Characters and Words", "Words", "Characters", "Nothing"},
+		[]preset.VoiceOverTypingEcho{preset.VoiceOverTypingCharactersAndWords, preset.VoiceOverTypingWords, preset.VoiceOverTypingCharacters, preset.VoiceOverTypingNothing}, preset.VoiceOverTypingCharactersAndWords,
+		func(s *voTextSettings) *preset.VoiceOverTypingEcho { return &s.typing }),
+	voVerbosityOf("Text Attributes", []string{"Do Nothing", "Play Tone", "Speak Attributes"},
+		[]string{"do nothing", "play tone", "speak attributes"}, "do nothing",
+		func(s *voTextSettings) *string { return &s.attributes }),
+	voVerbosityOf("Capitals", []string{"Change Pitch", "Play Tone", "Speak Cap", "Do Nothing"},
+		preset.VoiceOverCapitalsSettings(), preset.VoiceOverCapitalsChangePitch,
+		func(s *voTextSettings) *preset.VoiceOverCapitals { return &s.capitals }),
+	voVerbosityOf("Deleting Text", []string{"Change Pitch", "Play Tone", "Speak", "Do Nothing"},
+		preset.VoiceOverDeletingSettings(), preset.VoiceOverDeletingChangePitch,
+		func(s *voTextSettings) *preset.VoiceOverDeleting { return &s.deleting }),
+	voVerbosityOf("Links", []string{"Speak", "Change Pitch", "Play Tone", "Do Nothing"},
+		preset.VoiceOverLinksSettings(), preset.VoiceOverLinksSpeak,
+		func(s *voTextSettings) *preset.VoiceOverLinks { return &s.links }),
+}
+
+// voVerbosityName names the Verbosity rotor in a result.
+const voVerbosityName = "VoiceOver's Verbosity rotor"
+
+// voOpenVerbosity opens the Verbosity rotor (VO+V) on the list used last,
+// saying its name and current setting.
+func voOpenVerbosity(a *announcer) string {
+	list := max(slices.IndexFunc(voVerbosityLists, func(l voVerbosityList) bool { return l.name == a.vo.verbosity }), 0)
+	m := &voMenu{verbosity: true, url: a.page.URL(), list: list}
+	a.vo.menu = m
+	voShowVerbosity(a, m)
+	l := voVerbosityLists[list]
+	return fmt.Sprintf("%s opened on %s, now %q: ArrowRight / ArrowLeft go to the next / previous setting (Punctuation, Typing Echo, Text Attributes, Capitals, Deleting Text, Links), ArrowUp / ArrowDown say each value, Space selects the one said (for the session), Escape closes. Keys go to it, not the page.",
+		voVerbosityName, l.name, l.labels[m.sel])
+}
+
+// voShowVerbosity puts m on its list's current setting and says the list's
+// name and that setting.
+func voShowVerbosity(a *announcer, m *voMenu) {
+	l := voVerbosityLists[m.list]
+	m.sel = l.get(a.voText)
+	a.vo.verbosity = l.name
+	sayVO(a, l.name, l.labels[m.sel])
+}
+
+// voVerbosityKey handles k while the Verbosity rotor is open.
+func voVerbosityKey(a *announcer, k key) string {
+	m := a.vo.menu
+	l := voVerbosityLists[m.list]
+	mods := k.ctrl || k.alt || k.meta || k.cmd || k.nvda || k.vo || k.shift
+	switch {
+	case (k.base == "Escape" && !mods) || (k.fn && k.base == "Tab"):
+		a.vo.menu = nil
+		return voVerbosityName + " closed; its settings stay for the session. Keys reach the page again."
+	case (k.base == "ArrowLeft" || k.base == "ArrowRight") && !mods:
+		n := len(voVerbosityLists)
+		if k.base == "ArrowRight" {
+			m.list = (m.list + 1) % n
+		} else {
+			m.list = (m.list - 1 + n) % n
+		}
+		voShowVerbosity(a, m)
+		l = voVerbosityLists[m.list]
+		return fmt.Sprintf("%s is on %s, now %q (ArrowUp / ArrowDown say its values, Space selects one).", voVerbosityName, l.name, l.labels[m.sel])
+	case (k.base == "ArrowDown" || k.base == "ArrowUp") && !mods:
+		step := 1
+		if k.base == "ArrowUp" {
+			step = -1
+		}
+		if m.sel+step < 0 || m.sel+step >= len(l.labels) {
+			return fmt.Sprintf("%s: %s has no value that way; nothing was said.", voVerbosityName, l.name)
+		}
+		m.sel += step
+		sayVO(a, l.labels[m.sel])
+		return fmt.Sprintf("%s says %s's value %q (Space selects it; it isn't selected yet).", voVerbosityName, l.name, l.labels[m.sel])
+	case (k.base == "Space" || k.base == "Enter" || k.base == "NumpadEnter") && !mods:
+		l.set(&a.voText, m.sel)
+		sayVO(a, l.labels[m.sel])
+		msg := fmt.Sprintf("%s set %s to %q for the session; it is still open (Escape closes it).", voVerbosityName, l.name, l.labels[m.sel])
+		if l.name == "Text Attributes" {
+			msg += " Text attribute changes aren't simulated, so nothing heard changes with it."
+		}
+		return msg
+	}
+	return voVerbosityName + " is open: that key does nothing there, and it reached neither the page nor NVDA (Escape closes it)."
+}
