@@ -80,8 +80,18 @@ func TestE2EBrowseModeReading(t *testing.T) {
 		t.Errorf("NVDA+X after the beep: NVDA %q, want the last speech kept", nvda)
 	}
 	// type: one beep per trapped character.
-	if nvda, vo, _ := browseStep(t, b, action.Action{Type: action.TypeType, Data: action.Typing{Text: "zz"}}); !reflect.DeepEqual(nvda, []string{"(sound: default beep)", "(sound: default beep)"}) || len(vo) != 0 {
+	// Windows' sound can't be stopped by the next key's cancelSpeech, so
+	// neither beep is marked cut off.
+	Perform(b, []action.Action{{Type: action.TypeType, Data: action.Typing{Text: "zz"}}})
+	time.Sleep(200 * time.Millisecond)
+	said := TakeAnnouncements(b)
+	if nvda, vo := preset.NVDASaid(said), preset.VoiceOverSaid(said); !reflect.DeepEqual(nvda, []string{"(sound: default beep)", "(sound: default beep)"}) || len(vo) != 0 {
 		t.Errorf("typing zz: NVDA %q, VoiceOver %q, want two beeps", nvda, vo)
+	}
+	for _, a := range said {
+		if a.NVDACutOff {
+			t.Errorf("beep marked cut off: %+v", said)
+		}
 	}
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {
 		t.Errorf("mode = %q", got)

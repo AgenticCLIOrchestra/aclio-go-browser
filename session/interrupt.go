@@ -345,6 +345,11 @@ func isCharacterKey(k key) bool {
 	return !k.ctrl && !k.alt && !k.meta && !k.nvda && (utf8.RuneCountInString(k.base) == 1 || k.base == "Space")
 }
 
+// nvdaDefaultBeep is the sound of a trapped character key in browse mode.
+// winsound.MessageBeep asks Windows to play a system sound, which a key's
+// speech.cancelSpeech can't stop, so it is never marked cut off.
+const nvdaDefaultBeep = "(sound: default beep)"
+
 // cutOffNVDA marks NVDA's items in a.said[from:to] as cut off, in a batch.
 func cutOffNVDA(a *announcer, from, to int) {
 	if !a.batching {
@@ -354,7 +359,7 @@ func cutOffNVDA(a *announcer, from, to int) {
 		a.nvda.paused.cancelled = true // Shift can't resume it any more
 	}
 	for i := max(from, a.batchFrom); i < min(to, len(a.said)); i++ {
-		if a.said[i].NVDA {
+		if a.said[i].NVDA && a.said[i].Text != nvdaDefaultBeep {
 			a.said[i].NVDACutOff = true
 		}
 	}
@@ -437,7 +442,7 @@ func cancelForFocus(a *announcer, fe, prev *preset.FocusedElement, from int) {
 	}
 	cutOffNVDA(a, a.batchFrom, from)
 	for i := from; i < len(a.said) && n > 0; i++ {
-		if a.said[i].NVDA {
+		if a.said[i].NVDA && a.said[i].Text != nvdaDefaultBeep {
 			a.said[i].NVDACutOff = true
 			n--
 		}

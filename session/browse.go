@@ -1846,7 +1846,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		// script_trapNonCommandGesture: winsound.MessageBeep(), Windows'
 		// default beep. A sound: it plays in any speech mode and isn't
 		// NVDA+X's last speech. VoiceOver is off in browse mode.
-		sayNVDA(a, "(sound: default beep)")
+		sayNVDA(a, nvdaDefaultBeep)
 		return handled(nvdaTrapped)
 	default:
 		return false, nil, nil // Tab, Escape, F-keys, Backspace, … reach the page

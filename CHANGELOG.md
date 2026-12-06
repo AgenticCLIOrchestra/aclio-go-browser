@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.176.0] - 2026-12-06
 
 ### Added
-- NVDA's beep for a character key it traps in browse mode: with single letter navigation and `TrapNonCommandGestures` on, a character key with no command runs `script_trapNonCommandGesture`, which is `winsound.MessageBeep()`, Windows' default beep (browseMode's `getAlternativeScript`). NVDA's feed records it as "(sound: default beep)". It is a sound: it plays in every speech mode, as the mode sounds do, and doesn't change NVDA's last speech (NVDA+X). A `type` action in browse mode beeps once per trapped character. No beep with single letter navigation off, with `TrapNonCommandGestures` off, or for a key passed through. VoiceOver is off in browse mode, so it is unaffected
+- NVDA's beep for a character key it traps in browse mode: with single letter navigation and `TrapNonCommandGestures` on, a character key with no command runs `script_trapNonCommandGesture`, which is `winsound.MessageBeep()`, Windows' default beep (browseMode's `getAlternativeScript`). NVDA's feed records it as "(sound: default beep)". It is a sound: it plays in every speech mode, as the mode sounds do, and doesn't change NVDA's last speech (NVDA+X). A `type` action in browse mode beeps once per trapped character. No beep with single letter navigation off, with `TrapNonCommandGestures` off, or for a key passed through. VoiceOver is off in browse mode, so it is unaffected. It is never marked cut off by the next key, as `cancelSpeech` can't stop Windows' sound
 - `TestE2EBrowseModeReading`, `TestE2ESpeechMode`, `TestE2ESingleLetterNavigation` and `TestE2EBrowseModeSettings` cover it
 
 ### Changed
