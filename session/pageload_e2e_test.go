@@ -79,6 +79,28 @@ func TestE2EPageLoad(t *testing.T) {
 	}
 }
 
+// With nativeSelectionMode on, a page that loads starts in native selection
+// mode, saying nothing about it, its selection mirrored into the page.
+func TestE2EPageLoadNativeSelectionMode(t *testing.T) {
+	e2e(t)
+	srv := liveServer(t)
+	b := openAnnouncing(t, srv, "/blank")
+	s := preset.NVDADefaults()
+	s.NativeSelectionMode = true
+	SetNVDASettings(b, &s)
+	nvda, _, _ := browseStep(t, b, goTo(srv.URL+"/doc"))
+	if want := append([]string{"(sound: browse mode)", "Doc"}, docSayAll...); !reflect.DeepEqual(nvda, want) {
+		t.Errorf("loading /doc: NVDA %q, want %q", nvda, want)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeNativeSelection {
+		t.Errorf("mode after loading = %q, want native selection", got)
+	}
+	browseStep(t, b, press("Control+Home"), press("ArrowDown"), press("Shift+ArrowRight"))
+	if v, _ := b.active.Evaluate(`() => window.getSelection().toString()`); v != "R" {
+		t.Errorf("page selection = %q, want R", v)
+	}
+}
+
 // A page loading with focus on a field puts NVDA in focus mode, as focus
 // landing there does, with no say all.
 func TestE2EPageLoadFocusedField(t *testing.T) {

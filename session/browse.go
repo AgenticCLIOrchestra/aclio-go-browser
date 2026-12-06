@@ -11,6 +11,7 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
 )
 
 // The simulated NVDA's browse mode: its virtual buffer read with a reading
@@ -197,9 +198,12 @@ type nvdaState struct {
 	// sel is browse mode's text selection, nil when nothing is selected;
 	// native is set while native selection mode mirrors it into the page
 	// (see selection.go). Native selection mode lasts across switches to
-	// focus mode and back, as NVDA's does.
-	sel    *selection
-	native bool
+	// focus mode and back, as NVDA's does. It belongs to the document: a
+	// new one starts with it off (see pageLoad), and tabNative keeps each
+	// other tab's while it isn't active (see attachAnnouncer).
+	sel       *selection
+	native    bool
+	tabNative map[playwright.Page]bool
 	// clipboard is the text on the clipboard, as NVDA+C reads it: what NVDA
 	// or the page copied last (see announcerJS); "" until something is.
 	clipboard string

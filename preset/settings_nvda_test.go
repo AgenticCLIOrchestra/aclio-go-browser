@@ -154,6 +154,7 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		"SpeechInterruptForCharacters": {d.SpeechInterruptForCharacters, true},
 		"SpeechInterruptForEnter":      {d.SpeechInterruptForEnter, true},
 		"SpeakCommandKeys":             {d.SpeakCommandKeys, false},
+		"NativeSelectionMode":          {d.NativeSelectionMode, false},
 	} {
 		if c.got != c.want {
 			t.Errorf("NVDADefaults().%s = %v, want %v", name, c.got, c.want)

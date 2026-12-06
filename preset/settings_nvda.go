@@ -136,6 +136,11 @@ type NVDASettings struct {
 	// the top, after its title (autoSayAllOnPageLoad); off, NVDA says
 	// "<title> document" and the first line.
 	AutoSayAllOnPageLoad bool
+	// NativeSelectionMode: each page that loads starts in native selection
+	// mode, silently, NVDA's selection put into the page ("Native selection
+	// mode on page load", virtualBuffers.nativeSelectionMode, a feature
+	// flag disabled by default); off, a page starts with it off.
+	NativeSelectionMode bool
 	// AutoPassThroughOnFocusChange: NVDA switches to focus mode by itself
 	// when focus lands on a field or widget in browse mode, and back when
 	// it leaves (autoPassThroughOnFocusChange).
@@ -371,6 +376,7 @@ func NVDADefaults() NVDASettings {
 		MouseTracking:                          true,
 		EnableOnPageLoad:                       true,
 		AutoSayAllOnPageLoad:                   true,
+		NativeSelectionMode:                    false,
 		AutoPassThroughOnFocusChange:           true,
 		PassThroughAudioIndication:             true,
 		TrapNonCommandGestures:                 true,

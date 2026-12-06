@@ -339,6 +339,42 @@ func TestE2ESelection(t *testing.T) {
 	}
 }
 
+// Native selection mode belongs to each document, as NVDA's
+// _nativeAppSelectionMode does: a page that loads starts with it off (Browse,
+// Control+C copying NVDA's own selection), and each tab keeps its own.
+func TestE2ESelectionPerDocument(t *testing.T) {
+	e2e(t)
+	srv := liveServer(t)
+	b := openAnnouncing(t, srv, "/doc")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), nvdaMode(action.NVDAModeNativeSelection))
+	if got := NVDAMode(b); got != action.NVDAModeNativeSelection {
+		t.Fatalf("mode = %q, want native selection", got)
+	}
+	browseStep(t, b, goTo(srv.URL+"/spaces"))
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode after loading /spaces = %q, want browse", got)
+	}
+	browseStep(t, b, press("Control+Home"), press("Shift+ArrowRight"))
+	if nvda, _, _ := browseStep(t, b, press("Control+c")); !reflect.DeepEqual(nvda, []string{"Copied to clipboard: H"}) {
+		t.Errorf("Control+C on the new page: NVDA %q, want NVDA's own copy", nvda)
+	}
+
+	// Each tab its own: on in the first, off in a new one, back on in the first.
+	browseStep(t, b, nvdaMode(action.NVDAModeNativeSelection))
+	browseStep(t, b, action.Action{Type: action.TypeTabOpen, Data: action.TabOpen{}})
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode in a new tab = %q, want browse", got)
+	}
+	browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
+	if got := NVDAMode(b); got != action.NVDAModeNativeSelection {
+		t.Errorf("mode back in the first tab = %q, want native selection", got)
+	}
+	browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode back in the second tab = %q, want browse", got)
+	}
+}
+
 // Native selection mode puts exactly the selected text into the page's
 // selection where the DOM's whitespace differs from what is read (runs
 // collapsed, line-start whitespace dropped), and Shift+Control+ArrowDown /

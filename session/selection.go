@@ -310,17 +310,27 @@ func copySelection(a *announcer, buf *vbuf) error {
 // on puts NVDA's selection into the page; turning it off collapses the
 // page's selection.
 func toggleNativeSelection(a *announcer, on bool) error {
-	st := a.nvda
-	st.native = on
 	if on {
 		sayNVDA(a, tr(a, "Native app selection mode enabled"))
 	} else {
 		sayNVDA(a, tr(a, "Native app selection mode disabled"))
 	}
+	return setNativeSelection(a, on)
+}
+
+// setNativeSelection turns native selection mode on or off silently, the
+// page's selection synced: toggleNativeSelection without its message, and a
+// new document's start in native selection mode with the
+// nativeSelectionMode setting (_initialize_nativeAppSelectionModeSupport,
+// which clears the page's selection and puts NVDA's into it). The mode is
+// set once the buffer is built, as NVDA sets it only once the page's
+// selection could be.
+func setNativeSelection(a *announcer, on bool) error {
 	buf, err := vbufFor(a)
 	if err != nil {
 		return err
 	}
+	a.nvda.native = on
 	if !on {
 		return setPageSelection(a, buf, nil)
 	}
