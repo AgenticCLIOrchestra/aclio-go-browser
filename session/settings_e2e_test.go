@@ -152,11 +152,15 @@ func TestE2EBrowseModeSettings(t *testing.T) {
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {
 		t.Errorf("focus on a field with auto pass-through off: mode %q, want browse", got)
 	}
-	_, _, results := browseStep(t, b, press("Shift+Tab"), press("z"))
+	browseStep(t, b, press("Shift+Tab"))
+	nvda, _, results := browseStep(t, b, press("z"))
 	for _, r := range results {
 		if strings.Contains(r, "no command is bound") {
 			t.Errorf("z was trapped: %q", results)
 		}
+	}
+	if slices.Contains(nvda, "(sound: default beep)") {
+		t.Errorf("z with trapping off: NVDA %q, want no beep", nvda)
 	}
 	if typed, err := b.active.Evaluate(`() => document.getElementById('k').textContent`); err != nil || !strings.HasSuffix(typed.(string), "z") {
 		t.Errorf("page saw %q (%v), want z", typed, err)

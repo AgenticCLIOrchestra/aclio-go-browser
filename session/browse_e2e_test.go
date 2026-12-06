@@ -70,9 +70,37 @@ func TestE2EBrowseModeReading(t *testing.T) {
 			t.Errorf("%s: results %q", c.key, results)
 		}
 	}
-	// A key with no command is kept from the page too.
-	if _, _, results := browseStep(t, b, press("z")); len(results) != 1 || !strings.Contains(results[0], "no command is bound") {
-		t.Errorf("z: results %q", results)
+	// A key with no command is kept from the page too, with Windows'
+	// default beep (script_trapNonCommandGesture's winsound.MessageBeep()):
+	// a sound, not NVDA+X's last speech; VoiceOver is off.
+	if nvda, vo, results := browseStep(t, b, press("z")); !reflect.DeepEqual(nvda, []string{"(sound: default beep)"}) || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "no command is bound") {
+		t.Errorf("z: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+x")); !reflect.DeepEqual(nvda, []string{"no next check box"}) {
+		t.Errorf("NVDA+X after the beep: NVDA %q, want the last speech kept", nvda)
+	}
+	// Shift only pauses NVDA's synth (speech.pauseSpeech); it can't pause
+	// the Windows sound, so the beep isn't marked cut off.
+	Perform(b, []action.Action{press("z"), press("Shift")})
+	time.Sleep(200 * time.Millisecond)
+	for _, a := range TakeAnnouncements(b) {
+		if a.NVDA && a.NVDACutOff {
+			t.Errorf("z, Shift: beep marked cut off: %+v", a)
+		}
+	}
+	// type: one beep per trapped character.
+	// Windows' sound can't be stopped by the next key's cancelSpeech, so
+	// neither beep is marked cut off.
+	Perform(b, []action.Action{{Type: action.TypeType, Data: action.Typing{Text: "zz"}}})
+	time.Sleep(200 * time.Millisecond)
+	said := TakeAnnouncements(b)
+	if nvda, vo := preset.NVDASaid(said), preset.VoiceOverSaid(said); !reflect.DeepEqual(nvda, []string{"(sound: default beep)", "(sound: default beep)"}) || len(vo) != 0 {
+		t.Errorf("typing zz: NVDA %q, VoiceOver %q, want two beeps", nvda, vo)
+	}
+	for _, a := range said {
+		if a.NVDACutOff {
+			t.Errorf("beep marked cut off: %+v", said)
+		}
 	}
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {
 		t.Errorf("mode = %q", got)
@@ -537,6 +565,10 @@ func TestE2ESpeechMode(t *testing.T) {
 	}
 	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowDown")); len(nvda) == 0 || nvda[0] != "Read the" {
 		t.Errorf("on-demand, say all: NVDA %q, want it read", nvda)
+	}
+	// A trapped key's beep is a sound: it plays in on-demand too.
+	if nvda, _, _ := browseStep(t, b, press("z")); !reflect.DeepEqual(nvda, []string{"(sound: default beep)"}) {
+		t.Errorf("on-demand, a trapped key: NVDA %q, want the default beep", nvda)
 	}
 	browseStep(t, b, press("NVDA+s")) // off
 	if nvda, _, _ := browseStep(t, b, press("NVDA+s")); !reflect.DeepEqual(nvda, []string{"Speech mode beeps"}) {
