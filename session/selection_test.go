@@ -13,23 +13,37 @@ import (
 func TestSpeakSelectionChange(t *testing.T) {
 	text := []rune("Read the terms first.")
 	for _, c := range []struct {
-		name     string
-		old, new selection
-		want     []string
+		name       string
+		old, new   selection
+		generalize bool
+		want       []string
 	}{
-		{"nothing selected", selection{3, 3}, selection{5, 5}, nil},
-		{"one character", selection{0, 0}, selection{0, 1}, []string{"R selected"}},
-		{"a space is spelled", selection{4, 4}, selection{4, 5}, []string{"space selected"}},
-		{"extended", selection{0, 1}, selection{0, 5}, []string{"ead selected"}},
-		{"shrunk", selection{0, 5}, selection{0, 2}, []string{"ad unselected"}},
-		{"collapsed", selection{0, 5}, selection{5, 5}, []string{"Read unselected"}},
-		{"backwards", selection{9, 9}, selection{9, 5}, []string{"the selected"}},
-		{"replaced", selection{0, 4}, selection{9, 14}, []string{"terms selected", "Read unselected"}},
-		{"crossed over", selection{5, 9}, selection{5, 2}, []string{"ad selected", "the unselected"}},
+		{"nothing selected", selection{3, 3}, selection{5, 5}, false, nil},
+		{"one character", selection{0, 0}, selection{0, 1}, false, []string{"R selected"}},
+		{"a space is spelled", selection{4, 4}, selection{4, 5}, false, []string{"space selected"}},
+		{"extended", selection{0, 1}, selection{0, 5}, false, []string{"ead selected"}},
+		{"shrunk", selection{0, 5}, selection{0, 2}, false, []string{"ad unselected"}},
+		{"collapsed", selection{0, 5}, selection{5, 5}, false, []string{"Read unselected"}},
+		{"backwards", selection{9, 9}, selection{9, 5}, false, []string{"the selected"}},
+		{"replaced", selection{0, 4}, selection{9, 14}, false, []string{"terms selected", "Read unselected"}},
+		{"crossed over", selection{5, 9}, selection{5, 2}, false, []string{"ad selected", "the unselected"}},
+		// generalize: the text changed since the old selection (NVDA's auto
+		// select detection after a text change).
+		{"generalized, both collapsed", selection{3, 3}, selection{5, 5}, true, nil},
+		{"generalized, the whole new selection", selection{0, 1}, selection{0, 5}, true, []string{"Read selected"}},
+		{"generalized, a completion", selection{1, 1}, selection{1, 4}, true, []string{"ead selected"}},
+		{"generalized, one character", selection{0, 0}, selection{0, 1}, true, []string{"R selected"}},
+		{"selection removed", selection{0, 4}, selection{1, 1}, true, []string{"selection removed"}},
+		{"selection removed, old past the text", selection{30, 40}, selection{2, 2}, true, []string{"selection removed"}},
+		{"selected instead", selection{0, 5}, selection{1, 5}, true, []string{"ead selected instead"}},
+		{"selected instead, one character", selection{0, 4}, selection{3, 4}, true, []string{"d selected instead"}},
+		{"selected instead, a space", selection{3, 5}, selection{4, 5}, true, []string{"space selected instead"}},
+		{"generalized, replaced", selection{0, 4}, selection{9, 14}, true, []string{"terms selected", "terms selected instead"}},
+		{"generalized, crossed over", selection{5, 9}, selection{5, 2}, true, []string{"ad selected", "ad selected instead"}},
 	} {
 		b := &Browser{}
 		a := &announcer{nvda: nvdaOf(b)}
-		speakSelectionChange(a, text, c.old, c.new)
+		speakSelectionChange(a, text, c.old, c.new, c.generalize)
 		if got := preset.NVDASaid(a.said); !reflect.DeepEqual(got, c.want) && !(len(got) == 0 && c.want == nil) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
@@ -56,6 +70,13 @@ func TestSelectionWords(t *testing.T) {
 	if got := selectionText(nil, []rune("Apples\nPears")); got != "Apples Pears" {
 		t.Errorf("across lines = %q", got)
 	}
+	// A single character is spelled, as in any of NVDA's selection messages
+	// ("selected", "unselected", "selected instead").
+	for in, want := range map[string]string{"a": "a", " ": "space", ",": "comma"} {
+		if got := selectionText(nil, []rune(in)); got != want {
+			t.Errorf("selectionText(%q) = %q, want %q", in, got, want)
+		}
+	}
 }
 
 // From maxSelectionReportingLength characters on, NVDA says how many, not
@@ -67,5 +88,11 @@ func TestSelectionMessage(t *testing.T) {
 	}
 	if got := selectionMessage(nil, "%s unselected", []rune(strings.Repeat("a", 300)+"\n"+strings.Repeat("b", 212))); got != "512 characters unselected" {
 		t.Errorf("512 characters = %q", got)
+	}
+	if got := selectionMessage(nil, "%s selected instead", []rune("anada")); got != "anada selected instead" {
+		t.Errorf("selected instead = %q", got)
+	}
+	if got := selectionMessage(nil, "%s selected instead", []rune(strings.Repeat("a", 600))); got != "600 characters selected instead" {
+		t.Errorf("600 characters selected instead = %q", got)
 	}
 }

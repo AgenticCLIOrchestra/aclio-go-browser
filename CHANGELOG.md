@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.169.0] - 2026-12-06
+
+### Added
+- NVDA's auto select detection in focus mode: NVDA speaks every change to a focused field's selection, not only those Shift+arrows and Control+A make. Chrome's fields are NVDA's `EditableTextWithAutoSelectDetection`, and Chromium sends a selection change as a caret event, so NVDA compares the selection with the one it saw last (`detectPossibleSelectionChange`) and speaks the change (`speech.speakSelectionChange`). It starts from the selection the field has on focus. When the text changed since then (`generalize`), NVDA speaks the whole new selection ("… selected"), "%s selected instead" or "selection removed", in NVDA's words from its locale catalogue. After a key, the change is spoken after the key's own speech:
+  - a letter, Backspace or Delete over a selection (e.g. a prefilled field reached with Tab) says the key's echo, then "selection removed";
+  - an inline autocomplete that selects its completion says "C", then "anada selected", and typing on "a", then "nada selected instead";
+  - a plain ArrowLeft / ArrowRight, Home or End collapsing a selection says the character first, then "… unselected".
+- The page's own script selecting text in the focused field (`input.select()`, `setSelectionRange`, a `contenteditable`'s selection) is spoken the same way, from its `select` / `selectionchange` events (a new announcer entry), unless focus moved on meanwhile. A single character is spelled. A rich text editor's text is read from NVDA's buffer. VoiceOver's feed and wording are unchanged
+- `TestSpeakSelectionChange`, `TestSelectionWords`, `TestSelectionMessage`, `TestEditKindOf` and `TestTypedCharacter` cover "selection removed", "selected instead" and `generalize`. `TestE2EFocusModeEditing` (Tab into a prefilled field then a letter, Shift+ArrowLeft then ArrowRight, a button whose script selects the field's text), `TestE2ESuggestions` (an inline-autocomplete combo box) and `TestE2EVoiceOverEditingEcho` (NVDA's speech for collapsing, VoiceOver's unchanged) cover the detection
+
+### Changed
+- NVDA's Backspace over a selection reads the character before the caret, which is at the selection's active end (the IA2 caret), not the character before the selection's start. A fully selected field no longer says nothing
+- `TestE2EReportCommands`, `TestE2EReviewToSelection` and `TestE2ERichEditorSelectDelete` expect the selection changes NVDA now speaks
+- The README's "NVDA in an editable field" › Selecting, the package comment and the agent's prompt (`SCREEN_READER.md`) describe it
+
 ## [0.168.0] - 2026-12-06
 
 ### Added
@@ -1864,6 +1879,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.169.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.168.0...v0.169.0
 [0.168.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.167.0...v0.168.0
 [0.167.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.166.0...v0.167.0
 [0.166.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.165.0...v0.166.0

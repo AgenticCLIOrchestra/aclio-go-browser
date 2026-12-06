@@ -396,7 +396,7 @@ func richFieldCaret(rt richText) fieldCaret {
 		return fieldCaret{}
 	}
 	s, e := selectionBounds(rt.sel)
-	return fieldCaret{Text: string(rt.text), Start: s, End: e, OK: true, Rich: true, Lang: rt.lang}
+	return fieldCaret{Text: string(rt.text), Start: s, End: e, Backward: rt.sel.active < rt.sel.anchor, OK: true, Rich: true, Lang: rt.lang}
 }
 
 // richTextOf reads a's focused editor (see richText).

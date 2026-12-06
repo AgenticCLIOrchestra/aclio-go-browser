@@ -21,6 +21,8 @@ const editingPage = `<!doctype html><title>Edit</title>
   <div role="group" aria-label="Vegetables"><div role="option" id="o3">Leek</div></div>
 </div>
 <div id="card" tabindex="0" aria-label="Card">Card body</div>
+<label for="pf">City</label> <input id="pf" value="Paris">
+<button id="sel" onmousedown="event.preventDefault()" onclick="document.getElementById('pf').select()">Select city</button>
 <button id="open" onclick="document.getElementById('d').showModal(); document.getElementById('ok').focus()">Open</button>
 <dialog id="d" aria-labelledby="dh"><h2 id="dh">Delete file?</h2><p>This can't be undone.</p><button id="ok">OK</button></dialog>
 <div role="dialog" aria-label="Settings" id="ad"><p>Some text</p><button id="ab">Close</button></div>
@@ -83,10 +85,14 @@ func TestE2EFocusModeEditing(t *testing.T) {
 		{"Delete", []string{"blank"}}, // the character now at the caret
 		{"Shift+ArrowLeft", []string{"b selected"}},
 		{"Shift+Home", []string{"a selected"}},
-		{"ArrowRight", []string{"blank"}},
+		// A plain arrow collapsing the selection: the character, then what
+		// is no longer selected (NVDA's auto select detection).
+		{"ArrowRight", []string{"blank", "ab unselected"}},
 		{"Control+ArrowLeft", []string{"ab"}},
 		{"x", []string{"x"}},
 		{"!", []string{"bang"}}, // NVDA's symbol name
+		{"Shift+ArrowLeft", []string{"bang selected"}},
+		{"ArrowRight", []string{"a", "bang unselected"}},
 	} {
 		expect(c.key, c.want, press(c.key))
 	}
@@ -113,6 +119,17 @@ func TestE2EFocusModeEditing(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"Card", "section"}) || !reflect.DeepEqual(vo, []string{"Card"}) {
 		t.Errorf("focusable div: NVDA %q VoiceOver %q", nvda, vo)
 	}
+
+	// Tab into a prefilled field selects its text, which NVDA reads; a
+	// letter typed over it is echoed, then the selection's removal (the text
+	// changed: speakSelectionChange's generalize). A button whose script
+	// selects the field's text, focus staying in the field: NVDA hears that
+	// too.
+	expect("Tab into a prefilled field", []string{"City", "edit", "selected Paris"}, press("Tab"))
+	expect("typed over its selection", []string{"x", "selection removed"}, press("x"))
+	expect("typed on", []string{"y", "z"}, typeText("#pf", "yz"))
+	expect("selected by the page", []string{"xyz selected"}, click("#sel"))
+	expect("Backspace over it", []string{"z", "selection removed"}, press("Backspace"))
 
 	expect("native dialog", []string{"Delete file?", "dialog", "This can't be undone.", "OK", "button"}, click("#open"))
 	b.active.Evaluate(`() => document.getElementById('d').close()`)
@@ -159,20 +176,21 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	expect("word left", []string{"there"}, nil, press(wordLeft))
 	expect("arrow right", []string{"t"}, nil, press("ArrowRight"))
 	// Selecting: the text added, then "selected"; the text taken out (or
-	// deselected by a plain arrow), then "unselected". NVDA's own words
-	// for it are unchanged.
+	// deselected by a plain arrow), then "unselected". NVDA says its own
+	// words for it: after a plain arrow, the character at the caret, then
+	// what is no longer selected (its auto select detection).
 	expect("select a character", []string{"h", "selected"}, []string{"h selected"}, press("Shift+ArrowRight"))
-	expect("select to the end", []string{"ere", "selected"}, nil, press("Shift+End"))
-	expect("shrink", []string{"e", "unselected"}, nil, press("Shift+ArrowLeft"))
-	expect("collapse", []string{"her", "unselected"}, nil, press("ArrowLeft"))
-	expect("select all", []string{"hi there", "selected"}, nil, press(selectAllKey()))
-	expect("collapse all", []string{"hi there", "unselected"}, nil, press("ArrowRight"))
+	expect("select to the end", []string{"ere", "selected"}, []string{"ere selected"}, press("Shift+End"))
+	expect("shrink", []string{"e", "unselected"}, []string{"e unselected"}, press("Shift+ArrowLeft"))
+	expect("collapse", []string{"her", "unselected"}, []string{"h", "her unselected"}, press("ArrowLeft"))
+	expect("select all", []string{"hi there", "selected"}, []string{"hi there selected"}, press(selectAllKey()))
+	expect("collapse all", []string{"hi there", "unselected"}, []string{"blank", "hi there unselected"}, press("ArrowRight"))
 	if _, err := b.active.Evaluate(`() => document.getElementById('t').setSelectionRange(2, 2)`); err != nil {
 		t.Fatal(err)
 	}
 	browseStep(t, b)
 	expect("select a space", []string{"space", "selected"}, []string{"space selected"}, press("Shift+ArrowRight"))
-	expect("collapse a space", []string{"space", "unselected"}, nil, press("ArrowRight"))
+	expect("collapse a space", []string{"space", "unselected"}, []string{"t", "space unselected"}, press("ArrowRight"))
 
 	if err := b.active.Focus("#pw"); err != nil {
 		t.Fatal(err)
@@ -209,5 +227,5 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	expect("rich shrink", []string{"x", "unselected"}, nil, press("Shift+ArrowLeft"))
 	expect("rich line down again", []string{"Two words"}, nil, press("ArrowDown"))
 	expect("rich select a word", []string{"Two", "selected"}, nil, press("Shift+"+wordRight))
-	expect("rich collapse", []string{"Two", "unselected"}, nil, press("ArrowLeft"))
+	expect("rich collapse", []string{"Two", "unselected"}, []string{"T", "Two unselected"}, press("ArrowLeft"))
 }

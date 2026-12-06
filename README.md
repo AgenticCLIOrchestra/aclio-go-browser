@@ -593,7 +593,26 @@ VoiceOver in an editable field below).
 - **Suggestions:** a field whose suggestions open or close as you type (a combo box's `aria-expanded`) gets "expanded" /
   "collapsed" after the character, NVDA speaking the focused element's state change. NVDA's suggestion sounds play
   only for UI Automation's controllerFor event, which a browser's IA2 content never fires, so there are none.
-- **Selecting:** Shift with those keys, and Control+A, speak the selection change ("b selected", "a unselected").
+- **Selecting:** NVDA speaks every change to the field's selection, whatever made it: Chrome's fields are NVDA's
+  `EditableTextWithAutoSelectDetection`, and Chromium sends a selection change as a caret event
+  (`IA2_EVENT_TEXT_CARET_MOVED`), on which NVDA compares the selection with the one it saw last
+  (`detectPossibleSelectionChange`) and speaks the difference (`speech.speakSelectionChange`). It starts from the
+  selection the field has as it gains focus. After a key, the change comes after the key's own speech (its script's
+  `_hasCaretMoved` leaves the page's events queued).
+  - Shift with those keys, and Control+A, say the text newly selected or no longer selected ("b selected", "a
+    unselected"); a plain arrow, Home or End collapsing a selection says the character or line first, then what is
+    no longer selected ("blank", "ab unselected").
+  - When the text changed since the last selection (NVDA's `generalize`), it speaks more generally: the whole new
+    selection when anything was newly selected ("… selected"), "… selected instead" when a selection is replaced,
+    "selection removed" when none is left. So a letter, Backspace or Delete over a selection (a prefilled field
+    reached with Tab has its text selected) says the key's echo, then "selection removed"; Backspace's echo is the
+    character before the caret, the selection's active end ("s" for "Paris"). An inline autocomplete that selects
+    its completion as you type "C" says "C", then "anada selected"; typing on "a", "a", then "nada selected instead".
+  - The page's own script selecting text in the focused field (`input.select()`, `setSelectionRange`, or a
+    `contenteditable`'s selection) is spoken the same way, from its `select` / `selectionchange` events, unless focus
+    moved on meanwhile.
+  - A single character is spelled ("space selected"); a rich text editor's text is read from its lines in NVDA's
+    buffer. VoiceOver's selection echo, below, is its own.
 
 Moving by character, the review cursor's characters and the browse mode cursor spell characters by NVDA's symbol
 names too ("comma", "dot", "star").
@@ -626,7 +645,7 @@ the rest of VoiceOver's speech they are heard only in NVDA's focus mode.
   "unselected"; a plain arrow collapsing it says the text deselected, then "unselected". A single character is named
   as when typed ("space", "comma"); a password field says nothing. In a rich text editor the text is read from its
   lines as NVDA's buffer has them. Apple doesn't print these words: they are what users hear (medium confidence,
-  lower for collapsing). NVDA's own selection speech ("b selected") is unchanged.
+  lower for collapsing). NVDA's own selection speech ("b selected", see above) is apart from it.
 
 **NVDA's report commands.** NVDA's `globalCommands` that report something work in browse and focus mode alike (and
 in review mode, as in the mode NVDA was in). In browse mode they look at the browse mode cursor, otherwise at the

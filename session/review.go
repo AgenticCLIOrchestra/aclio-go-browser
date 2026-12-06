@@ -997,7 +997,7 @@ func reviewCopyCommand(a *announcer, st *nvdaState, full *vbuf, cmd reviewComman
 	if st.sel != nil {
 		old = *st.sel
 	}
-	speakSelectionChange(a, text, old, *m.selected)
+	speakSelectionChange(a, text, old, *m.selected, false)
 	setSelection(st, *m.selected)
 	return done, syncAppSelection(a, full)
 }

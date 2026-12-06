@@ -86,12 +86,15 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // "value", json} entries (the elements whose range value changed,
 // valueChange), {kind: "load", json} entries (the top document loaded,
 // pageLoad), {kind: "anchor", json} entries (the top document scrolled to a
-// fragment's target, scrolledToAnchor) and {kind: "clip", text} entries
-// (text the page put on the clipboard, for NVDA+C); next() hands over a
-// focus entry's element (the document when focus was lost), a focusin's
-// JSON behind 'm', a batch's behind 'd', a value entry's behind 'v', a load
-// entry's behind 'l', an anchor entry's behind 'a' and a clipboard entry's
-// text behind 'c'; node(id) the node a batch or value entry calls id.
+// fragment's target, scrolledToAnchor), {kind: "select", el} entries (the
+// focused field's selection changed, for NVDA's auto select detection,
+// autoselect.go) and {kind: "clip", text} entries (text the page put on the
+// clipboard, for NVDA+C); next() hands over a focus entry's element (the
+// document when focus was lost), a focusin's JSON behind 'm', a batch's
+// behind 'd', a value entry's behind 'v', a load entry's behind 'l', an
+// anchor entry's behind 'a', a select entry as 's1' when focus has moved on
+// since (its entry queued after) or 's0', and a clipboard entry's text
+// behind 'c'; node(id) the node a batch or value entry calls id.
 //
 // Focus: it queues the focused element on every focusin, on input / change
 // events of the focused element, and on changes to the attributes of the
@@ -149,6 +152,19 @@ const announcerJS = `(() => {
   for (const type of ['input', 'change']) {
     document.addEventListener(type, (e) => { if (e.target === document.activeElement) record(); }, true);
   }
+  // The selection changing in the focused input, textarea or
+  // contenteditable, by a key or the page's script (Chromium's
+  // kTextSelectionChanged, a caret event to NVDA): for NVDA's auto select
+  // detection (autoselect.go). One entry stands for those queued in a row.
+  const selectionChanged = () => {
+    const el = focused();
+    if (!el || isFrame(el)) return;
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el.isContentEditable)) return;
+    const last = q[q.length - 1];
+    if (last && last.kind === 'select' && last.el === el) return;
+    push({ kind: 'select', el });
+  };
+  for (const type of ['select', 'selectionchange']) document.addEventListener(type, selectionChanged, true);
   const WATCH = ['aria-checked', 'aria-pressed', 'aria-selected', 'aria-expanded', 'aria-disabled',
     'aria-invalid', 'aria-required', 'aria-readonly', 'aria-activedescendant', 'aria-valuenow',
     'aria-valuetext', 'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-description',
@@ -554,6 +570,9 @@ const announcerJS = `(() => {
       if (e.kind === 'load') return 'l' + e.json;
       if (e.kind === 'anchor') return 'a' + e.json;
       if (e.kind === 'notify') return 'n' + e.json;
+      // A selection entry comes out as 's', then '1' when focus has moved
+      // on to another element since (its entry still queued), else '0'.
+      if (e.kind === 'select') return 's' + (q.some((x) => x.kind === 'focus' && !x.nvda && x.el !== e.el) ? '1' : '0');
       return e.el;
     },
     // node is the node a batch calls id, undefined once it is gone.
@@ -720,6 +739,10 @@ func processLocked(a *announcer) {
 				}
 				continue
 			}
+			if v != "" && v[0] == 's' { // the focused field's selection changed: NVDA's auto select detection
+				pageSelectionChange(a, v == "s1")
+				continue
+			}
 			if v != "" && v[0] == 'n' { // the page called ariaNotify
 				ariaNotify(a, v[1:])
 				continue
@@ -796,6 +819,9 @@ func processLocked(a *announcer) {
 			continue
 		case ev.Result.ClassName == "HTMLDocument": // focus was lost
 			a.last, a.hint = nil, nil
+			if a.nvda != nil {
+				a.nvda.autoSel = nil // terminateAutoSelectDetection
+			}
 			continue
 		}
 		var only struct {
@@ -836,6 +862,9 @@ func processLocked(a *announcer) {
 			voFollowFocus(a, fe.NodeID) // the VoiceOver cursor follows keyboard focus
 		}
 		a.last = fe
+		if moved {
+			initAutoSelect(a) // NVDA's auto select detection starts on the new focus
+		}
 	}
 }
 

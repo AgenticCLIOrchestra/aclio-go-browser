@@ -79,6 +79,17 @@ speak. Emoji it speaks by their Unicode names, at every level: "✅ Saved"
 is "check mark button Saved" (no button there), "🔍" "magnifying glass
 tilted left". That is how NVDA users hear them, not a difference in the page.
 
+In a focused text field in focus mode, NVDA speaks every change to the
+field's selection, after what the key itself says: Shift-selecting "ab
+selected" / "b unselected"; a plain arrow collapsing a selection, the
+character then "ab unselected"; a character typed, Backspace or Delete over a
+selection (a prefilled field reached with Tab has its text selected), the
+key's echo then "selection removed"; an inline autocomplete selecting the rest
+of a match, "C" then "anada selected", and typing on "a" then "nada selected
+instead"; and the page's own script selecting text in the field ("Paris
+selected"). That is NVDA telling you what the page did with the selection.
+VoiceOver words selection its own way.
+
 A line in NVDA's feed ending "(cut off)" is speech NVDA cut itself off from,
 as it does when it gets a key or focus moves on: the next key or focus move
 came straight after it, in the same batch of actions, so a user wouldn't have
