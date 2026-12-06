@@ -288,6 +288,8 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     while it is open. An item with none says nothing. The words (medium to low confidence: Apple doesn't print them)
     are in one table, `voWords`.
   - **VO+Shift+Escape** ("Jump to the top level") moves the cursor to the top of the page, as VO+Shift+Home does.
+  - **VO+Shift+M** ("Open a shortcut menu") dispatches a `contextmenu` event (right button) at the centre of the item,
+    as a right-click fires it; the browser's own menu isn't simulated. What the page's menu does is heard as any change.
 - **VO+A** reads from the cursor to the end of the document, groups' items included; the cursor ends on the last item.
   **VO+B** reads from the top of the document to the cursor's item, the cursor staying (see the rotor's web commands
   below, with the sentence keys VO+Command+PageDown / PageUp).
@@ -308,8 +310,22 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
 - **VO+R** says the cell's row header, pressed again right after reads the row from the cursor to its end;
   **VO+C** says its column header, again reads the column from the cursor down (outside a table VO+C is the
   character, as above); **VO+Shift+T** says "row 3 of 3, column 2 of 3", again the table's size, "3 rows,
-  3 columns". The cursor stays. Outside a table's cells VO+R, VO+Shift+T, VO+ArrowUp / VO+ArrowDown and VO+Command+Y
-  do nothing, said in the result.
+  3 columns". The cursor stays. Outside a table's cells VO+R, VO+Shift+T and VO+Command+Y do nothing, said in the
+  result; VO+ArrowUp / VO+ArrowDown move by line (below).
+- **VO+ArrowUp / VO+ArrowDown** ("Move the VoiceOver cursor up / down") outside a table's cells move to the item on
+  the line above / below, by the items' boxes on the screen: of the items (not groups) drawn wholly above / below the
+  cursor's, those on the nearest line, and of them the one nearest the cursor's left edge across (the first in reading
+  order on a tie); from a group, from its first item. The item is said as VO+ArrowRight says it (focus following onto
+  an item that can take focus); at the top / bottom line the cursor stays, with VoiceOver's boundary sound (said in the
+  result). Apple says only "move up / down": medium confidence on the line logic.
+- **VO+J** ("Jump to a linked item") moves the cursor to the first of the item's linked elements, as Chromium fills
+  `AXLinkedUIElements` (`accessibilityLinkedUIElements` in `ax_platform_node_cocoa.mm`, in its order): its
+  `aria-controls` targets, its `aria-flowto` targets, a same-page link's target (an id, an anchor's name, `#top` the
+  top of the page), a radio button's group (a named radio input's, by its form; an ARIA radio's radios in its
+  `radiogroup`, itself included). A target that isn't an item of its own (a panel) gives its first item. It is said,
+  or focused when it can take focus, as a rotor jump; with none VoiceOver plays its not-found sound, `(no more)`.
+- **VO+Shift+W** ("Read the visible contents of the window") reads the items with a box in the viewport, in reading
+  order, as VO+A reads them; the cursor stays.
 - **Focus and the VoiceOver cursor:** VoiceOver's defaults "keyboard focus follows VoiceOver cursor" and "VoiceOver
   cursor follows keyboard focus" are on
   ([VoiceOver Utility › Navigation](https://support.apple.com/guide/voiceover/navigation-category-cpvounavigation/mac)).
@@ -318,6 +334,18 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   VoiceOver doesn't say the item again. Focus moving any other way (Tab, a
   click, the page's script) brings the cursor to the focused element at the next `VO+` key, inside the groups around
   it.
+  - **VO+Shift+Fn+F3** ("Temporarily turn cursor tracking on or off") turns both off for the tab, and on again, saying
+    "Cursor tracking off" / "Cursor tracking on" (Apple doesn't print them: low confidence; in `voWords`). While it is
+    off the cursor stays where VoiceOver's keys put it when focus moves, and the cursor landing on an item (VO-arrows,
+    the rotor, find, VO+J) doesn't focus it, VoiceOver saying the item itself. It is the tab's, and lasts across its
+    page loads.
+  - **VO+Shift+Fn+F4** ("Move the VoiceOver cursor to the keyboard focus") moves the cursor to the focused element
+    and says it (with nothing focused, to the web area: "<title>", "HTML content"); **VO+Fn+Command+F4** ("Move the
+    keyboard focus to the VoiceOver cursor") focuses the cursor's item if it can take focus, the focus change heard as
+    any is (an item that can't: nothing happens, said in the result). Both work with tracking on or off.
+  - **VO+Fn+F6** ("Read the selected item") reads the selected text: the focused text field's, or the page's (the
+    selection NVDA+Shift+ArrowUp reads outside browse mode); with nothing selected, the not-found sound, `(no more)`.
+  - Fn plus a number key stands in for the function key here too (`VO+Shift+Fn+3`, `VO+Fn+Command+4`, `VO+Fn+6`).
 - **Page load** (`session/pageload.go`): when the active tab's top document finishes loading (`goTo`, a link, a
   reload; not an iframe, not a fragment change), the tab's VoiceOver cursor starts over. Chromium posts load-complete
   (`kAXLoadCompleteNotification`) on the root web area, and VoiceOver "responds to this notification by changing

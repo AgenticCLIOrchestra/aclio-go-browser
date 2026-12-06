@@ -169,7 +169,7 @@ func TestE2EVoiceOverCursorFocusableGrid(t *testing.T) {
 // VO-R-R / VO-C-C read on along the row and down the column, VO-Shift-T the
 // coordinates and VO-Shift-T-T the size; VO-Command-Y / Shift-Y change
 // column, VO-Home / VO-End go to the first / last cell. Outside a table VO-C
-// is the character. NVDA hears none of it, and no key reaches the page.
+// is the character, and VO-Up / VO-Down move by line. NVDA hears none of it, and no key reaches the page.
 func TestE2EVoiceOverCursorTable(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, voTablePage), "/")
@@ -203,6 +203,7 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 		{"VO+Shift+ArrowUp", []string{"out of table"}, ""},
 		{"VO+C", []string{"S"}, ""}, // the table's name's first character
 		{"VO+R", nil, "isn't on a table cell"},
+		{"VO+ArrowUp", nil, "top line"}, // off the cells, by line: nothing above the table
 		{"VO+Shift+ArrowRight", []string{"Gaps", "table", "2 rows, 3 columns", "To start interacting with the items in this table, press Control-Option-Shift-Down Arrow."}, ""},
 		{"VO+Shift+ArrowDown", []string{"A", "column header"}, ""},
 		{"VO+ArrowDown", []string{"1", "row 2 of 2, column 1 of 3"}, ""},

@@ -35,6 +35,16 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Command+PageDown", key{base: "PageDown", vo: true, cmd: true}},
 		{"VO+B", key{base: "b", vo: true}},
 		{"VO+Shift+I", key{base: "i", shift: true, vo: true}},
+		// Navigation and orientation commands.
+		{"VO+ArrowUp", key{base: "ArrowUp", vo: true}},
+		{"VO+ArrowDown", key{base: "ArrowDown", vo: true}},
+		{"VO+J", key{base: "j", vo: true}},
+		{"VO+Shift+M", key{base: "m", shift: true, vo: true}},
+		{"VO+Shift+W", key{base: "w", shift: true, vo: true}},
+		{"VO+Fn+F6", key{base: "F6", vo: true, fn: true}},
+		{"VO+Shift+Fn+F3", key{base: "F3", shift: true, vo: true, fn: true}},
+		{"VO+Shift+Fn+F4", key{base: "F4", shift: true, vo: true, fn: true}},
+		{"VO+Fn+Command+F4", key{base: "F4", vo: true, cmd: true, fn: true}},
 	} {
 		if got := parseKey(c.in); got != c.want {
 			t.Errorf("parseKey(%q) = %+v, want %+v", c.in, got, c.want)
@@ -281,6 +291,18 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Shift+T", "vo+shift+t", "Control+Alt+Shift+t"},
 		{"VO+Command+Y", "vo+cmd+y", "Control+Alt+Meta+y"},
 		{"VO+Command+Shift+Y", "vo+shift+cmd+y", "Control+Alt+Shift+Meta+y"},
+		{"VO+ArrowUp", "vo+arrowup", "Control+Alt+ArrowUp"},
+		{"VO+ArrowDown", "vo+arrowdown", "Control+Alt+ArrowDown"},
+		{"VO+J", "vo+j", "Control+Alt+j"},
+		{"VO+Shift+M", "vo+shift+m", "Control+Alt+Shift+m"},
+		{"VO+Shift+W", "vo+shift+w", "Control+Alt+Shift+w"},
+		{"VO+Fn+F6", "vo+fn+f6", "Control+Alt+F6"},
+		{"VO+Fn+6", "vo+fn+f6", "Control+Alt+6"},
+		{"VO+Shift+Fn+F3", "vo+fn+shift+f3", "Control+Alt+Shift+F3"},
+		{"VO+Fn+Shift+3", "vo+fn+shift+f3", "Control+Alt+Shift+3"},
+		{"VO+Shift+Fn+F4", "vo+fn+shift+f4", "Control+Alt+Shift+F4"},
+		{"VO+Fn+Command+F4", "vo+fn+cmd+f4", "Control+Alt+Meta+F4"},
+		{"VO+Command+Fn+4", "vo+fn+cmd+f4", "Control+Alt+Meta+4"},
 	} {
 		k := parseKey(c.key)
 		if !k.vo || k.nvda {
