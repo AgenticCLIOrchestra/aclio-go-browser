@@ -133,6 +133,9 @@ func screenReaderText(p preset.Preset) string {
 	if p.VoiceOverAutoSpeak {
 		text += "\n\n" + voiceOverAutoSpeakGuide
 	}
+	if g := voiceOverPunctuationGuide(p.VoiceOverPunctuation); g != "" {
+		text += "\n\n" + g
+	}
 	if g := nvdaSettingsDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -229,6 +232,22 @@ headings, 12 links").`
 const voiceOverAutoSpeakGuide = `VoiceOver automatically speaks the webpage here: when a page loads, after its
 title, VoiceOver reads the page from the top as VO+A does, and its VoiceOver
 cursor ends on the last item read.`
+
+// voiceOverPunctuationGuide tells an agent whose preset sets VoiceOver's
+// punctuation level to All or None how that changes VoiceOver's text; ""
+// at Some, the default, which the screen reader guide describes.
+func voiceOverPunctuationGuide(level preset.VoiceOverPunctuation) string {
+	switch level {
+	case preset.VoiceOverPunctuationAll:
+		return `VoiceOver's punctuation level is All here: it names sentence punctuation too,
+"comma", "period", "question mark", "apostrophe", "left paren" and the rest, so
+"Stop, look." is "Stop comma look period".`
+	case preset.VoiceOverPunctuationNone:
+		return `VoiceOver's punctuation level is None here: it drops keyboard and math symbols
+instead of naming them, so "a+b@x.com" is "a b x.com"; sentence punctuation stays.`
+	}
+	return ""
+}
 
 // nvdaSettingsKeysGuide explains the keys that toggle NVDA's settings, for a
 // preset that allows pressing keys.

@@ -30,6 +30,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TestE2EReportCommands`, `TestE2EReviewToSelection` and `TestE2ERichEditorSelectDelete` expect the selection changes NVDA now speaks
 - The README's "NVDA in an editable field" › Selecting, the package comment and the agent's prompt (`SCREEN_READER.md`) describe it
 
+## [0.170.0] - 2026-12-06
+
+### Added
+- VoiceOver's punctuation level (VoiceOver Utility › Verbosity › Text › Punctuation): everything VoiceOver says goes through it, as NVDA's goes through its symbol level. `Preset.VoiceOverPunctuation` (`session.SetVoiceOverPunctuation`) is `some` by default (Apple doesn't state the default; medium confidence), `all` or `none`. At Some, keyboard and math symbols are spoken by name, set off by spaces: + "plus", - "minus" between digits, = "equals", @ "at", # "number sign", $ "dollar sign", % "percent", & "ampersand", * "asterisk", / "slash", \ "backslash", < "less than", > "greater than", ^ "caret", _ "underscore", | "vertical bar", ~ "tilde", ` "grave accent", ° "degree"; so VO+L on "Mail me at a+b@x.com" says "Mail me at a plus b at x.com". Sentence punctuation stays as written, for pauses. At All it is named too ("comma", "period" / en-GB "full stop", "question mark", "exclamation point" / "exclamation mark", "colon", "semicolon", "apostrophe", "quote", "hyphen", "left paren", "right paren"); at None the symbols are dropped. An emoji is spoken by its CLDR name at every level ("🎉" "party popper", from the `cldr.dic` NVDA's names come from; medium confidence). The names are in one table (`voSymbols`, medium to low confidence: Apple prints only "plus sign" and "asterisk"). Sounds and "(no more)" are left alone; VO+Z repeats the processed text and VO+Shift+C still copies the raw text
+- The agent's prompt says so when a preset sets the level to All or None
+- `TestVoiceOverSymbols`, `TestSpeakVoiceOverSymbols`, `TestVoiceOverPunctuationInPrompt` and `TestE2EVoiceOverTextCommands` cover it
+
+### Changed
+- VO+C, VO+W's spelling and VoiceOver's typing, deleting and selection echoes name single characters from the same table, so '@' is "at", '+' "plus", '(' "left paren". VO+C and VO+W's spelling, which had their own names, now say "at" (was "at sign"), "percent" (was "percent sign") and, in US English, "exclamation point"; they name the rest of the symbols too. `TestVoiceOverEcho` and `TestVoWordsAndCharacters` cover it
+- NVDA is unchanged: an item both readers say that VoiceOver's level changes is split, VoiceOver's processed text its own and NVDA's item exactly as before. `TestE2ESymbolLevel`, `TestE2ECLDRSymbols`, `TestE2EAriaModalLiveRegions` and `TestE2EVoiceOverRoleDescriptions` expect VoiceOver's names ("Q ampersand A", "party popper", "Zoom 120 percent", "number sign 000000") and NVDA's text as before
+- The README's VoiceOver wording section and the agent's prompt (`SCREEN_READER.md`) describe it
+
 ## [0.168.0] - 2026-12-06
 
 ### Added

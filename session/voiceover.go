@@ -3313,9 +3313,9 @@ func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []st
 		case w == "":
 			return nil
 		case repeats%3 == 1:
-			return voSpell(w, false)
+			return voSpell(langOf(a), w, false)
 		case repeats%3 == 2:
-			return voSpell(w, true)
+			return voSpell(langOf(a), w, true)
 		}
 		return []string{w}
 	case "c":
@@ -3323,7 +3323,7 @@ func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []st
 		if len(text) == 0 {
 			return nil
 		}
-		return []string{voCharName(text[0], repeats%2 == 1)}
+		return []string{voCharName(langOf(a), text[0], repeats%2 == 1)}
 	}
 	return nil
 }
@@ -3402,11 +3402,12 @@ func voFirstWord(text string) string {
 	return ""
 }
 
-// voSpell is word spelled, one character an item, phonetically or not.
-func voSpell(word string, phonetic bool) []string {
+// voSpell is word spelled in lang, one character an item, phonetically or
+// not.
+func voSpell(lang preset.Language, word string, phonetic bool) []string {
 	var out []string
 	for _, r := range word {
-		out = append(out, voCharName(r, phonetic))
+		out = append(out, voCharName(lang, r, phonetic))
 	}
 	return out
 }
@@ -3422,31 +3423,19 @@ var voPhonetic = map[rune]string{
 	'7': "seven", '8': "eight", '9': "nine",
 }
 
-// voCharNames are the names VoiceOver says for characters that aren't
-// letters or digits.
-var voCharNames = map[rune]string{
-	' ': "space", '.': "period", ',': "comma", '!': "exclamation mark", '?': "question mark",
-	':': "colon", ';': "semicolon", '-': "hyphen", '\'': "apostrophe", '"': "quote",
-	'(': "left paren", ')': "right paren", '/': "slash", '@': "at sign", '&': "ampersand",
-	'#': "number sign", '%': "percent sign", '*': "asterisk", '+': "plus", '=': "equals",
-	'_': "underscore", '$': "dollar sign",
-}
-
-// voCharName is character r as VoiceOver says it alone: a letter or digit
-// itself (phonetically: "alpha", "one"), other characters by name.
-func voCharName(r rune, phonetic bool) string {
+// voCharName is character r as VoiceOver says it alone in lang: a letter or
+// digit itself (phonetically: "alpha", "one"), white space "space", other
+// characters by name (voiceOverCharName, from voSymbols).
+func voCharName(lang preset.Language, r rune, phonetic bool) string {
 	if unicode.IsSpace(r) {
-		return voCharNames[' ']
+		return "space"
 	}
 	if phonetic {
 		if p, ok := voPhonetic[unicode.ToLower(r)]; ok {
 			return p
 		}
 	}
-	if n, ok := voCharNames[r]; ok {
-		return n
-	}
-	return string(r)
+	return voiceOverCharName(lang, r)
 }
 
 // VoiceOver's report commands, from Apple's VoiceOver guide (navigation and

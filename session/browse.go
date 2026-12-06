@@ -495,6 +495,7 @@ func appendUtterances(a *announcer, n int, items ...preset.Announcement) []prese
 	}
 	rememberVoiceOverSpeech(a.vo, kept) // for VO-Z and VO-Shift-C
 	kept = speakSymbols(func(code string) *nvdalocale.Locale { return localeFor(a, code) }, kept, symbolLevelOf(a.nvda), a.nvda != nil && nvdaSettingsOf(a.nvda).UnicodeNormalization)
+	kept = speakVoiceOverSymbols(a.lang, kept, a.voPunctuation) // VoiceOver's punctuation level (voiceover_punctuation.go)
 	if a.nvda != nil {
 		kept = speechFilter(a.nvda, kept, n)
 	}

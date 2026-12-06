@@ -445,6 +445,31 @@ func TestVoiceOverPageLoadInPrompt(t *testing.T) {
 	}
 }
 
+// The prompt says when a preset sets VoiceOver's punctuation level to All
+// or None, and nothing extra at Some, the default.
+func TestVoiceOverPunctuationInPrompt(t *testing.T) {
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "VoiceOver's punctuation level is") {
+		t.Error("prompt names a punctuation level at the default")
+	}
+	for level, want := range map[preset.VoiceOverPunctuation]string{
+		preset.VoiceOverPunctuationAll:  "VoiceOver's punctuation level is All here",
+		preset.VoiceOverPunctuationNone: "VoiceOver's punctuation level is None here",
+	} {
+		p.VoiceOverPunctuation = level
+		if got, err = RenderInitial(initial(t, p)); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got, want) {
+			t.Errorf("prompt doesn't say %q", want)
+		}
+	}
+}
+
 // The prompt lists VoiceOver's interaction keys where keys may be pressed.
 func TestVoiceOverInteractionKeysInPrompt(t *testing.T) {
 	p := preset.Blind()

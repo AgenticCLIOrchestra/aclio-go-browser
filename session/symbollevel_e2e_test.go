@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// NVDA speaks symbols at its symbol level, which NVDA+P cycles; VoiceOver's
-// text is the page's.
+// NVDA speaks symbols at its symbol level, which NVDA+P cycles; VoiceOver
+// says them at its own punctuation level (Some), whatever NVDA's is.
 func TestE2ESymbolLevel(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -28,7 +28,7 @@ func TestE2ESymbolLevel(t *testing.T) {
 		}
 	}
 	vo, nvda := update()
-	expect("some, the default", vo, nvda, []string{"Q&A (1) #1"}, []string{"Q and A (1) number 1"})
+	expect("some, the default", vo, nvda, []string{"Q ampersand A (1) number sign 1"}, []string{"Q and A (1) number 1"})
 	for _, c := range []struct{ level, nvda string }{
 		{"most", "Q and A left paren(2 right paren) number 1"},
 		{"all", "Q and A left paren(3 right paren) number 1"},
@@ -40,6 +40,6 @@ func TestE2ESymbolLevel(t *testing.T) {
 			t.Errorf("NVDA+P: NVDA %q, want Symbol level %s", said, c.level)
 		}
 		vo, nvda := update()
-		expect(c.level, vo, nvda, []string{"Q&A (" + string(rune('0'+n)) + ") #1"}, []string{c.nvda})
+		expect(c.level, vo, nvda, []string{"Q ampersand A (" + string(rune('0'+n)) + ") number sign 1"}, []string{c.nvda})
 	}
 }

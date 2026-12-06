@@ -99,11 +99,12 @@ func TestE2EAriaModalLiveRegions(t *testing.T) {
 		label, code string
 		nvda, vo    []string
 	}{
-		// NVDA says "%" "percent" (its symbol level, "some").
+		// Both say "%" "percent" (NVDA's symbol level and VoiceOver's
+		// punctuation level, "some" by default).
 		{"behind the modal", "zoom(110)", []string{"Zoom 110 percent"}, nil},
 		{"inside the modal", "inner('Saved')", []string{"Saved"}, []string{"Saved"}},
-		{"after closing", "document.getElementById('close').click(); zoom(120)", []string{"Zoom 120 percent"}, []string{"Zoom 120%"}},
-		{"behind a non-modal dialog", "document.getElementById('plain').click(); zoom(130)", []string{"Zoom 130 percent"}, []string{"Zoom 130%"}},
+		{"after closing", "document.getElementById('close').click(); zoom(120)", []string{"Zoom 120 percent"}, []string{"Zoom 120 percent"}},
+		{"behind a non-modal dialog", "document.getElementById('plain').click(); zoom(130)", []string{"Zoom 130 percent"}, []string{"Zoom 130 percent"}},
 	} {
 		nvda, vo, _ := browseStep(t, b, js(c.code))
 		// Only the live region's words are compared: focus moves say more.

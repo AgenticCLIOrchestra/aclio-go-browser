@@ -103,6 +103,85 @@ func TestSpeakSymbols(t *testing.T) {
 	}
 }
 
+// VoiceOver's punctuation level: at Some keyboard and math symbols are
+// named, sentence punctuation left; at All that is named too; at None the
+// symbols are dropped. Emoji are named at every level.
+func TestVoiceOverSymbols(t *testing.T) {
+	some, all, none := preset.VoiceOverPunctuationSome, preset.VoiceOverPunctuationAll, preset.VoiceOverPunctuationNone
+	for _, c := range []struct {
+		lang       preset.Language
+		level      preset.VoiceOverPunctuation
+		text, want string
+	}{
+		{"", some, "Mail me at a+b@x.com", "Mail me at a plus b at x.com"},
+		{"", "", "Mail me at a+b@x.com", "Mail me at a plus b at x.com"}, // "" is Some
+		{"", some, "Q&A #1: 50% off", "Q ampersand A number sign 1: 50 percent off"},
+		{"", some, "2*3=6, 7-2 = 5, 1 - 1", "2 asterisk 3 equals 6, 7 minus 2 equals 5, 1 minus 1"},
+		{"", some, `a/b\c <x> ^_|~` + "`", "a slash b backslash c less than x greater than caret underscore vertical bar tilde grave accent"},
+		{"", some, "$5 at 20°C", "dollar sign 5 at 20 degree C"},
+		{"", some, `"Don't stop," she said (twice); well-known! Why? 3.5`, `"Don't stop," she said (twice); well-known! Why? 3.5`},
+		{"", some, "Party 🎉 time", "Party party popper time"},
+		{"", some, "🎉🎉", "party popper party popper"},
+		{"", some, "line one\nline+two", "line one\nline plus two"},
+		{"", all, "She turned and stopped, then started walking again.", "She turned and stopped comma then started walking again period"},
+		{"", all, `Don't (go) "now"? Yes! a:b; well-known 3.5`, `Don apostrophe t left paren go right paren quote now quote question mark Yes exclamation point a colon b semicolon well hyphen known 3.5`},
+		{preset.LanguageEnGB, all, "Stop. Now!", "Stop full stop Now exclamation mark"},
+		{"", all, "a+b@x.com", "a plus b at x period com"},
+		{"", none, "Mail me at a+b@x.com", "Mail me at a b x.com"},
+		{"", none, "Q & A, 50%. 7-2 🎉", "Q A, 50. 7-2 party popper"},
+		{"", some, "Plain text.", "Plain text."},
+		{"", some, "Up 100%. (50%)", "Up 100 percent. (50 percent)"},
+		{"", none, "+ 5 and 1 + 1", "5 and 1 1"},
+	} {
+		if got := voiceOverSymbols(c.lang, c.text, c.level); got != c.want {
+			t.Errorf("%s %q: got %q, want %q", c.level, c.text, got, c.want)
+		}
+	}
+}
+
+// speakVoiceOverSymbols changes VoiceOver's items alone: one both readers
+// share is split, VoiceOver's processed text first, NVDA's item as it was;
+// sounds and "(no more)" stay as they are, and one left blank is dropped.
+func TestSpeakVoiceOverSymbols(t *testing.T) {
+	got := speakVoiceOverSymbols("", []preset.Announcement{
+		{Text: "a+b", VoiceOver: true, NVDA: true, Lang: "de", NVDACutOff: true, VoiceOverCutOff: true},
+		{Text: "Saved.", VoiceOver: true, NVDA: true},
+		{Text: "x@y", VoiceOver: true, VoiceOverCutOff: true},
+		{Text: "a#", NVDA: true},
+		{Text: "(sound: boundary)", VoiceOver: true},
+		{Text: voNoMore, VoiceOver: true},
+	}, preset.VoiceOverPunctuationSome)
+	want := []preset.Announcement{
+		{Text: "a plus b", VoiceOver: true, VoiceOverCutOff: true},
+		{Text: "a+b", NVDA: true, Lang: "de", NVDACutOff: true},
+		{Text: "Saved.", VoiceOver: true, NVDA: true},
+		{Text: "x at y", VoiceOver: true, VoiceOverCutOff: true},
+		{Text: "a#", NVDA: true},
+		{Text: "(sound: boundary)", VoiceOver: true},
+		{Text: voNoMore, VoiceOver: true},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%+v\nwant\n%+v", got, want)
+	}
+	// At None a lone symbol leaves nothing: VoiceOver says nothing for it,
+	// NVDA's item stays.
+	got = speakVoiceOverSymbols("", []preset.Announcement{{Text: "+", VoiceOver: true, NVDA: true}}, preset.VoiceOverPunctuationNone)
+	if want := []preset.Announcement{{Text: "+", NVDA: true}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("none: got %+v, want %+v", got, want)
+	}
+	// After NVDA's processing, as appendUtterances runs them: NVDA's feed is
+	// what speakSymbols alone gives it.
+	items := []preset.Announcement{{Text: "Q&A a+b", VoiceOver: true, NVDA: true}, {Text: "Saved 50%", VoiceOver: true, NVDA: true}}
+	nvdaOnly := speakSymbols(nil, items, symbolSome, false)
+	both := speakVoiceOverSymbols("", nvdaOnly, preset.VoiceOverPunctuationSome)
+	if got, want := preset.NVDASaid(both), preset.NVDASaid(nvdaOnly); !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA's feed changed: %q, want %q", got, want)
+	}
+	if got, want := preset.VoiceOverSaid(both), []string{"Q ampersand A a plus b", "Saved 50 percent"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("VoiceOver's feed %q, want %q", got, want)
+	}
+}
+
 // NVDA+P cycles the level: some (the default), most, all, none, some.
 func TestSymbolLevelKey(t *testing.T) {
 	b := &Browser{}

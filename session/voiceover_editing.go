@@ -391,41 +391,19 @@ func voiceOverText(lang preset.Language, text []rune) []string {
 }
 
 // voiceOverCharName is character r as VoiceOver speaks it in lang: white
-// space and common punctuation by name, anything else as itself.
+// space, punctuation and keyboard and math symbols by name (voSymbols),
+// anything else as itself.
 func voiceOverCharName(lang preset.Language, r rune) string {
-	if lang == preset.LanguageEnGB {
-		switch r {
-		case '.':
-			return "full stop"
-		case '!':
-			return "exclamation mark"
-		}
-	}
 	switch r {
-	case ' ', ' ':
+	case ' ', '\u00a0':
 		return "space"
 	case '\n', '\r':
 		return "new line"
 	case '\t':
 		return "tab"
-	case '.':
-		return "period"
-	case ',':
-		return "comma"
-	case '?':
-		return "question mark"
-	case '!':
-		return "exclamation point"
-	case ':':
-		return "colon"
-	case ';':
-		return "semicolon"
-	case '\'':
-		return "apostrophe"
-	case '"':
-		return "quote"
-	case '-':
-		return "hyphen"
+	}
+	if name, ok := voSymbolName(lang, r); ok {
+		return name
 	}
 	return string(r)
 }

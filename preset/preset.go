@@ -67,6 +67,12 @@ type Preset struct {
 	// the top as VO+A does, its cursor ending on the last item read. Apple
 	// doesn't state the default; it is taken to be off (low confidence).
 	VoiceOverAutoSpeak bool
+	// VoiceOverPunctuation is VoiceOver Utility's Verbosity > Text >
+	// Punctuation, for a preset that perceives the focused element: how much
+	// of the punctuation and symbols in what VoiceOver says it speaks by
+	// name. Apple doesn't state the default; it is taken to be Some (medium
+	// confidence), the zero value.
+	VoiceOverPunctuation VoiceOverPunctuation
 	// NVDAModes are the modes an nvdaChangeMode action may set, for a preset
 	// that allows it; nil means every mode (action.NVDAModes). When set, it
 	// must include action.NVDAModeFocus, the default, so VoiceOver can always
@@ -100,6 +106,23 @@ type Preset struct {
 	// from NVDADefaults().
 	NVDASettings *NVDASettings
 }
+
+// VoiceOverPunctuation is a VoiceOver punctuation level (VoiceOver Utility's
+// Verbosity > Text > Punctuation; Apple's Customize level isn't simulated).
+type VoiceOverPunctuation string
+
+const (
+	// VoiceOverPunctuationSome: "Hear keyboard symbols and many math
+	// symbols, such as + (plus sign)", sentence punctuation left for pauses.
+	// The default ("" means it too).
+	VoiceOverPunctuationSome VoiceOverPunctuation = "some"
+	// VoiceOverPunctuationAll: "Hear all special symbols and punctuation
+	// except for spaces."
+	VoiceOverPunctuationAll VoiceOverPunctuation = "all"
+	// VoiceOverPunctuationNone: "Hear text as you would normally read it,
+	// with pauses for commas and periods."
+	VoiceOverPunctuationNone VoiceOverPunctuation = "none"
+)
 
 // NVDAKeyboardLayout is which of NVDA's keyboard layouts its keys follow:
 // the desktop one (the numpad for the review cursor and objects) or the
@@ -180,6 +203,11 @@ func Validate(p Preset) error {
 	case "", NVDAKeyboardDesktop, NVDAKeyboardLaptop:
 	default:
 		errs = append(errs, fmt.Errorf("NVDAKeyboardLayout: unknown layout %q", p.NVDAKeyboardLayout))
+	}
+	switch p.VoiceOverPunctuation {
+	case "", VoiceOverPunctuationSome, VoiceOverPunctuationAll, VoiceOverPunctuationNone:
+	default:
+		errs = append(errs, fmt.Errorf("VoiceOverPunctuation: unknown level %q", p.VoiceOverPunctuation))
 	}
 	if p.NVDASpeechModes != nil {
 		for _, m := range p.NVDASpeechModes {

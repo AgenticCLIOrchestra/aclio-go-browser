@@ -19,6 +19,7 @@ import (
 	"sync"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
 )
 
@@ -118,6 +119,9 @@ type Browser struct {
 	// voiceOverLoad is what VoiceOver speaks when a page loads
 	// (SetVoiceOverSpeakSummary, SetVoiceOverAutoSpeak).
 	voiceOverLoad voLoadSettings
+	// voiceOverPunctuation is VoiceOver's punctuation level
+	// (SetVoiceOverPunctuation).
+	voiceOverPunctuation preset.VoiceOverPunctuation
 }
 
 // Engine reports which browser b is.

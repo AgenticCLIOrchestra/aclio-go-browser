@@ -167,6 +167,7 @@ type Preset struct {
     VoiceOverHintsOff bool       // VoiceOver speaks no hints after a pause (on by default, as in VoiceOver)
     VoiceOverSpeakSummary bool   // a page that loads: VoiceOver counts its headings and links (off by default)
     VoiceOverAutoSpeak bool      // a page that loads: VoiceOver reads it from the top (off by default)
+    VoiceOverPunctuation preset.VoiceOverPunctuation // VoiceOver's punctuation level: some (default), all or none
 }
 ```
 
@@ -1420,6 +1421,31 @@ Descending · selected · radio button · 2 of 2
 ```
 
 VoiceOver's wording is modelled on VoiceOver ("edit text", "pop-up button", "dimmed", "heading level 2"). The role VoiceOver speaks is what Chromium gives it as `AXRoleDescription` (`accessibilityRoleDescription` in Chromium's `ui/accessibility/platform/ax_platform_node_cocoa.mm`): an `aria-roledescription`, lower case (Chromium lowercases it), first; for a colour well, image, time input, meter, pop-up button, tab list, tree and tree item, AppKit's `NSAccessibilityRoleDescription` ("color well", "time field", "outline", "outline row"; Apple doesn't publish these words: medium confidence, low for "time field"); for a header "banner"; for the rest Chromium's localized role description (`GetLocalizedStringForRoleDescription` in `ui/accessibility/platform/browser_accessibility.cc`, its English strings in `ui/strings/ax_strings.grd`), so an `<input type="email">`, `tel` or `url` is "email", "telephone" or "url" (any other text field "edit text"), a date input a "date picker" (`datetime-local`, `week` and `month` a "local date and time picker", "week picker" and "month picker"), `role="tooltip"` a "tooltip", a tree grid a "tree grid", `role="searchbox"` a "search box", `role="separator"` and `<hr>` a "splitter", `<mark>` a "highlight", `<blockquote>` a "blockquote", `<details>` "details", `<dl>` a "definition list", and each DPUB `doc-*` role its own word ("footnote", "table of contents", "chapter", "note reference", "back link", …). Focus speech, the VoiceOver cursor, its rotor and Item Chooser, and its hints use the same words; the input type and a `<details>` come from the DOM (`AXState.InputType`, `AXState.DetailsElement`, not in the JSON). NVDA has its own words for these (see its Roles below). Chromium gives VoiceOver a link's visited state (`AXVisited`), `aria-current` (`AXARIACurrent`) and "toggle button" as the role of a button with `aria-pressed`, so VoiceOver says "visited" and "current page" / "current step" / "current location" / "current date" / "current time" ("current" for `true`) among the states, before the role ("Home, visited, current page, link"), and "Bold, selected, toggle button" for a pressed one ("mixed" for a half pressed one, nothing for one not pressed); a new `aria-current` on the focused element is spoken too. `Preset.Language` picks US English (`preset.LanguageEnUS`, the default: "checkbox", "checked") or British English (`preset.LanguageEnGB`: "tick box", "ticked"); `preset.Validate` refuses any other. VoiceOver's position (`posInSet` / `setSize` in the JSON) comes from `aria-posinset` / `aria-setsize` when the page sets them, otherwise it is counted from the DOM (radios with the same name in the same form, or visible siblings with the same role), since the accessibility tree CDP gives doesn't report it. NVDA's position is Chromium's instead (see NVDA's order below).
+
+**VoiceOver's punctuation level** (VoiceOver Utility › Verbosity › Text › Punctuation; Apple's
+[guide](https://support.apple.com/guide/voiceover/vod1f1248b5e/mac)). Everything VoiceOver says goes through it, as
+NVDA's goes through its symbol level: `Preset.VoiceOverPunctuation` (`session.SetVoiceOverPunctuation`), `some` by
+default (Apple doesn't state the default; medium confidence). The names are in one table (`voSymbols` in
+`session/voiceover_punctuation.go`); Apple prints only "plus sign" and "asterisk", so the rest are medium to low
+confidence. Its sounds and `(no more)` are left alone. NVDA's feed is unchanged: an item both readers say that the
+level changes is split, VoiceOver's processed text its own and NVDA's as before. VO+Z repeats the processed text and
+VO+Shift+C copies the raw text. Apple's Customize level isn't simulated.
+- **`some`** ("Hear keyboard symbols and many math symbols, such as + (plus sign)"): keyboard and math symbols are
+  spoken by name, set off by spaces: + "plus", - "minus" between digits, = "equals", @ "at", # "number sign", $ "dollar
+  sign", % "percent", & "ampersand", * "asterisk", / "slash", \ "backslash", < "less than", > "greater than", ^
+  "caret", _ "underscore", | "vertical bar", ~ "tilde", ` "grave accent", ° "degree". So "Mail me at a+b@x.com" is
+  "Mail me at a plus b at x.com". Sentence punctuation (. , ? ! ; : ' " ( ) and a word's hyphen) stays as written, for
+  pauses.
+- **`all`** ("Hear all special symbols and punctuation except for spaces"): the sentence punctuation is named too:
+  "comma", "period" ("full stop" in British English), "question mark", "exclamation point" ("exclamation mark"),
+  "colon", "semicolon", "apostrophe", "quote", "hyphen", "left paren", "right paren". "She turned and stopped, then
+  started walking again." is "She turned and stopped comma then started walking again period".
+- **`none`** ("Hear text as you would normally read it, with pauses for commas and periods"): the keyboard and math
+  symbols are dropped and the text and sentence punctuation kept: "a+b@x.com" is "a b x.com".
+- **At every level** an emoji is spoken by its CLDR name, from the `cldr.dic` NVDA's emoji names come from ("🎉" "party
+  popper"; Apple's names follow CLDR, medium confidence). A full stop between digits is a decimal point and stays as
+  written (low confidence). VO+C, VO+W's spelling and the editing echoes name a single character from the same table
+  ("at", "plus", "left paren"), whatever the level.
 
 **VoiceOver's rotor and Item Chooser** (Apple's "Use the VoiceOver rotor on Mac" and "Use the Item Chooser"). VoiceOver's
 own keys are written with its `VO+` modifier (`VO+U`, `VO+Command+ArrowDown`, `VO+Shift+U`, `VO+I`); on a Mac VO is
