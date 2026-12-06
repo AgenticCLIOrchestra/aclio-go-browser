@@ -297,7 +297,12 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
 - **VO+L / VO+P / VO+S / VO+W / VO+C** read the line (a static text's first drawn line; an element's text), the
   paragraph (the paragraph, heading, list item or cell around the item), the sentence, the word and the character at
   the start of the item. VO+W pressed again right after spells the word, a third time phonetically ("foxtrot",
-  "romeo", …); VO+C again says the character phonetically ("alpha").
+  "romeo", …); VO+C again says the character phonetically ("alpha"). VO+L, VO+P and VO+S (and VO+Command+PageDown /
+  PageUp) announce a link by saying "link" before its text: "Read the link terms before you sign". This is VoiceOver
+  Utility's Verbosity > Text "When encountering a link/attachment" set to Speak
+  ([Text verbosity](https://support.apple.com/guide/voiceover/cpvouverbtext/mac)). Apple doesn't state the default;
+  Speak is taken as it (medium confidence), and it is the only option that can be written down (Change Pitch and Play
+  Tone can't). VO+W and VO+C read the word and character as they are, without "link".
 - **Tables** ([Navigate tables](https://support.apple.com/guide/voiceover/mchlp2723/mac),
   [webpage tables](https://support.apple.com/guide/voiceover/webpage-tables-vo27958/mac)): VO+Shift+ArrowDown on a table, grid or
   tree grid lands on its first cell (VO+Shift+ArrowUp from a cell goes back to the table). With the cursor on a cell,

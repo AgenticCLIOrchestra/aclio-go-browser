@@ -3172,12 +3172,34 @@ func voItemText(t *voTree, n int) string {
 	return voTreeText(t, n)
 }
 
+// voLinkWord is what the text commands (VO-L, VO-P, VO-S) say before a
+// link's text: VoiceOver Utility's Verbosity > Text "When encountering a
+// link/attachment" set to Speak ("Hear "link," then the link text"), taken
+// as the default (Apple doesn't state it; medium confidence).
+const voLinkWord = "link"
+
+// voItemLine is item n's text (voItemText) as VO-L, VO-P and VO-S read
+// it, "link" before a link's.
+func voItemLine(t *voTree, n int) string {
+	s := voItemText(t, n)
+	if s != "" && t.nodes[n].role == "link" {
+		return voLinkWord + " " + s
+	}
+	return s
+}
+
 // voLine is the line at the start of item n: a static text's first drawn
-// line, else the item's text.
+// line, else the item's text, "link" before a link's.
 func voLine(a *announcer, t *voTree, n int) string {
 	node := t.nodes[n]
 	if node.role != "StaticText" || node.backend == 0 {
-		return voItemText(t, n)
+		if voBlockRoles[node.role] && !node.ignored {
+			// A block item: its own text with "link" before each link's,
+			// as VO-P reads it.
+			p, _ := voParagraph(t, n)
+			return p
+		}
+		return voItemLine(t, n)
 	}
 	obj, err := resolveBackend(a.cdp, node.backend, voGroupName)
 	if err != nil || obj == "" {
@@ -3217,37 +3239,54 @@ func voBlock(t *voTree, n int) int {
 	return n
 }
 
-// voParagraph is the paragraph item n is in (voBlock), and where the
-// item's text starts in it, in runes.
+// voParagraph is the paragraph item n is in (voBlock), "link" before each
+// link's text, and where the item's text starts in it, in runes (for a
+// link, at its "link").
 func voParagraph(t *voTree, n int) (string, int) {
 	block := voBlock(t, n)
-	if block == n {
-		return voItemText(t, n), 0
+	if nd := t.nodes[n]; block == n && nd.role != "link" && !voBlockRoles[nd.role] {
+		return voItemLine(t, n), 0
 	}
 	var parts []string
 	at, pos := -1, 0
+	link := false // inside a link whose "link" isn't said yet
+	add := func(s string, in bool) {
+		if in && at < 0 {
+			at = pos
+		}
+		parts = append(parts, s)
+		pos += utf8.RuneCountInString(s) + 1
+	}
 	var walk func(int, bool)
 	walk = func(i int, in bool) {
 		in = in || i == n
 		nd := t.nodes[i]
-		if nd.role == "StaticText" && !nd.ignored {
+		if (nd.role == "StaticText" || nd.role == "image" || nd.role == "img") && !nd.ignored {
 			if s := collapseSpace(nd.name); s != "" {
-				if in && at < 0 {
-					at = pos
+				if link {
+					add(voLinkWord, in)
+					link = false
 				}
-				parts = append(parts, s)
-				pos += utf8.RuneCountInString(s) + 1
+				add(s, in)
 			}
 			return
 		}
 		if nd.role == "ListMarker" {
 			return
 		}
+		saved := link
+		if nd.role == "link" && !nd.ignored {
+			link = true
+		}
 		for _, c := range nd.children {
 			walk(c, in)
 		}
+		link = saved && link
 	}
 	walk(block, false)
+	if len(parts) == 0 {
+		return voItemLine(t, n), 0
+	}
 	return strings.Join(parts, " "), max(at, 0)
 }
 

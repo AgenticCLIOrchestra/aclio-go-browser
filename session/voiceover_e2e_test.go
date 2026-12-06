@@ -931,6 +931,34 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 			t.Errorf("%s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
 		}
 	}
+	// A link in a paragraph: VO+L, VO+P and VO+S say "link" before its text
+	// (Verbosity > Text, "When encountering a link": Speak); VO+W and VO+C
+	// don't.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Terms</title>
+<p>Read the <a href="#terms">terms</a> before you sign. Then send it.</p>`), "/")
+	browseStep(t, b, press("VO+ArrowRight"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+P", []string{"Read the link terms before you sign. Then send it."}},
+		{"VO+S", []string{"Read the link terms before you sign."}},
+		{"VO+Command+PageDown", []string{"Then send it."}},
+		{"VO+ArrowRight", nil}, // onto the link; its speech isn't checked
+		{"VO+L", []string{"link terms"}},
+		{"VO+P", []string{"Read the link terms before you sign. Then send it."}},
+		{"VO+S", []string{"Read the link terms before you sign."}},
+		{"VO+W", []string{"terms"}},
+		{"VO+C", []string{"t"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if c.want == nil {
+			continue
+		}
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("link paragraph %s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
+		}
+	}
 }
 
 // VoiceOver is off while NVDA isn't in Focus mode: its keys do nothing, and

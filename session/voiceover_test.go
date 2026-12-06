@@ -133,6 +133,13 @@ func TestVoTreeItems(t *testing.T) {
 	if p, at := voParagraph(tr, tr.byID["4t"]); p != "Fresh fruit" || at != 0 {
 		t.Errorf("paragraph %q at %d", p, at)
 	}
+	// VO-P and VO-L say "link" before a link's text.
+	if p, at := voParagraph(tr, tr.byID["8"]); p != "link Pears" || at != 0 {
+		t.Errorf("link's paragraph %q at %d", p, at)
+	}
+	if got := voLine(nil, tr, tr.byID["8"]); got != "link Pears" {
+		t.Errorf("link's line %q", got)
+	}
 }
 
 func TestVoWordsAndCharacters(t *testing.T) {
@@ -169,6 +176,68 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	}
 	if got := voTextCommand(nil, tr, text, "c", 1); !reflect.DeepEqual(got, []string{"foxtrot"}) {
 		t.Errorf("VO-C-C outside a table %q", got)
+	}
+
+	// A heading as the cursor's item, and an image-only link: the walk
+	// still says "link" before each link's text or image alt text.
+	tr = voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "", "2", "5"),
+		voAXNode("2", "heading", false, "See docs and FAQ", "2a", "3", "2b", "4", "4x"),
+		voAXNode("2a", "StaticText", true, "See"),
+		voAXNode("3", "link", false, "docs", "3t"),
+		voAXNode("3t", "StaticText", true, "docs"),
+		voAXNode("2b", "StaticText", true, "and"),
+		voAXNode("4", "link", false, "FAQ", "4t"),
+		voAXNode("4t", "StaticText", true, "FAQ"),
+		voAXNode("4x", "StaticText", true, "."),
+		voAXNode("5", "paragraph", false, "", "5a", "6", "5b"),
+		voAXNode("5a", "StaticText", true, "Go"),
+		voAXNode("6", "link", false, "Home icon", "6i"),
+		voAXNode("6i", "image", false, "Home icon"),
+		voAXNode("5b", "StaticText", true, "now."),
+	})
+	if p, at := voParagraph(tr, tr.byID["2"]); p != "See link docs and link FAQ ." || at != 0 {
+		t.Errorf("heading paragraph %q at %d", p, at)
+	}
+	if p, _ := voParagraph(tr, tr.byID["5b"]); p != "Go link Home icon now." {
+		t.Errorf("image link paragraph %q", p)
+	}
+
+	// A link in a paragraph: VO-L, VO-P and VO-S say "link" before its
+	// text (Verbosity > Text, links: Speak), VO-W and VO-C don't.
+	tr = voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "", "2", "6"),
+		voAXNode("2", "paragraph", false, "", "2a", "3", "2b"),
+		voAXNode("2a", "StaticText", true, "Read the"),
+		voAXNode("3", "link", false, "terms", "3t"),
+		voAXNode("3t", "StaticText", true, "terms"),
+		voAXNode("2b", "StaticText", true, "before you sign. Then send it."),
+		voAXNode("6", "link", false, "Home", "6t"),
+		voAXNode("6t", "StaticText", true, "Home"),
+	})
+	link := tr.byID["3"]
+	if p, at := voParagraph(tr, link); p != "Read the link terms before you sign. Then send it." || at != 9 {
+		t.Errorf("paragraph %q at %d", p, at)
+	}
+	for _, c := range []struct {
+		n    int
+		cmd  string
+		want []string
+	}{
+		{link, "l", []string{"link terms"}},
+		{link, "p", []string{"Read the link terms before you sign. Then send it."}},
+		{link, "s", []string{"Read the link terms before you sign."}},
+		{tr.byID["2b"], "s", []string{"Read the link terms before you sign."}},
+		{link, "w", []string{"terms"}},
+		{link, "c", []string{"t"}},
+		{tr.byID["6"], "l", []string{"link Home"}}, // outside a paragraph
+		{tr.byID["6"], "p", []string{"link Home"}},
+		{tr.byID["6"], "s", []string{"link Home"}},
+		{tr.byID["6"], "w", []string{"Home"}},
+	} {
+		if got := voTextCommand(nil, tr, c.n, c.cmd, 0); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("VO-%s on %q: %q, want %q", c.cmd, tr.nodes[c.n].id, got, c.want)
+		}
 	}
 }
 
