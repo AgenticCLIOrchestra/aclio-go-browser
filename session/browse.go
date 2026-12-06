@@ -1605,7 +1605,11 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		switchMode(a, st, action.NVDAModeBrowse, false)
 		cursorToFocus(a)
 		return handled("NVDA switched to browse mode: NVDA keeps the reading keys.")
-	case k.plain() && k.base == "Escape" && mode == action.NVDAModeFocus && st.auto:
+	case k.plain() && k.base == "Escape" && mode == action.NVDAModeFocus && st.auto && !preset.NVDAEscapeGoesToPage(a.last):
+		// With a menu item or table cell focused, script_disablePassThrough
+		// sends the key instead (IGNORE_DISABLE_PASS_THROUGH_WHEN_FOCUSED_ROLES):
+		// the page gets Escape and NVDA stays in focus mode, as in focus mode
+		// turned on by hand.
 		switchMode(a, st, action.NVDAModeBrowse, false)
 		cursorToFocus(a)
 		return handled("NVDA left the focus mode it entered by itself, back to browse mode.")
@@ -2311,6 +2315,25 @@ func headingAt(level int) func(preset.BrowseField) bool {
 	}
 }
 
+// formFieldNVDA is gecko_ia2's formField search in Chrome's buffer: a menu
+// button, check box, combo box, list box, tree, button, radio button, tab
+// or toggle button (a switch) that isn't read-only; a text field or combo
+// box; or an editable root (a contenteditable editor, a number input's
+// spin button). Not a slider, a check or radio menu item, a spin button
+// that isn't editable, or a tree grid (a table to NVDA). A read-only text
+// field or combo box is still found.
+func formFieldNVDA(f preset.BrowseField) bool {
+	switch f.Role {
+	case "textbox", "searchbox", "combobox":
+		return true
+	case "button", "checkbox", "listbox", "tree", "radio", "tab", "switch":
+		if !f.ReadOnly {
+			return true
+		}
+	}
+	return f.Editable
+}
+
 // quickNavKeys are NVDA's single-letter quick navigation keys in browse
 // mode (browseMode.py's qn table), with Shift moving backwards.
 var quickNavKeys = map[string]quickNavKey{
@@ -2322,17 +2345,18 @@ var quickNavKeys = map[string]quickNavKey{
 	"5": {"heading", headingAt(5)},
 	"6": {"heading", headingAt(6)},
 	"k": {"link", roleIn("link")},
-	"f": {"form field", roleIn("button", "checkbox", "radio", "switch", "combobox", "textbox", "searchbox",
-		"listbox", "slider", "spinbutton", "tree", "menuitemcheckbox", "menuitemradio")},
+	"f": {"form field", formFieldNVDA},
 	"l": {"list", roleIn("list", "listbox")},
 	"i": {"list item", roleIn("listitem", "option")},
-	"b": {"button", roleIn("button")},
+	// Chrome's switch is an IA2_ROLE_TOGGLE_BUTTON, which gecko_ia2's button
+	// search takes; its checkBox search takes the ARIA role switch.
+	"b": {"button", roleIn("button", "switch")},
 	"e": {"edit field", func(f preset.BrowseField) bool {
 		return f.Role == "textbox" || f.Role == "searchbox" || f.Editable
 	}},
 	"r": {"radio button", roleIn("radio")},
 	"c": {"combo box", roleIn("combobox")},
-	"x": {"check box", roleIn("checkbox")},
+	"x": {"check box", roleIn("checkbox", "switch")},
 	"g": {"graphic", roleIn("img", "image")},
 	"d": {"landmark", func(f preset.BrowseField) bool {
 		switch f.Role {

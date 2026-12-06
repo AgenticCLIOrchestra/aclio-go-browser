@@ -1240,6 +1240,12 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **Quick navigation:** H (heading), 1–6 (heading of that level), K (link), F (form field), E (edit field), B (button),
   X (check box), R (radio button), C (combo box), L (list), I (list item), G (graphic), D (landmark), T (table),
   S (separator), Q (block quote); with Shift, backwards. When there is none: "no next heading", "no previous link", ….
+  X, B and F match what NVDA's Chrome buffer searches find (`gecko_ia2.py`), by the IAccessible2 roles Chromium gives
+  it: X a check box or a switch (any, read-only too); B a button or a switch (Chromium's toggle button); F a button,
+  check box, radio button, switch, tab, list box or tree that isn't read-only (`aria-readonly`), any text field or
+  combo box, and an editable root (a contenteditable editor, a number input). F skips a slider, a check or radio menu
+  item, a spin button that isn't editable and a tree grid. The Elements List's Buttons and Form fields lists are the
+  same.
 - **Container keys** (NVDA's `moveToStartOfContainer` / `movePastEndOfContainer`): `<` (Shift+,) moves to the start of
   the innermost container around the cursor, and `,` just past its end. A container is a field NVDA presents as one (a
   list, table, block quote, frame, named grouping or region, …; lists, tables, block quotes and frames even with their
@@ -1370,7 +1376,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **Switching:** like NVDA, it switches to focus mode by itself when focus lands on a text field or a widget it can't
   operate in browse mode (combo box, list box, option, slider, tab list, menu, menu item, tree, tree item, spin button,
   grid cell, radio button, tab, or anything in a toolbar), with VoiceOver back on, and back to browse mode when focus
-  moves on to something else or on Escape. Focus mode set by hand (`nvdaChangeMode`, NVDA+Space, the default) stays
+  moves on to something else or on Escape. With a menu item (a check or radio menu item too) or a grid or table cell
+  focused, though, Escape reaches the page and NVDA stays in focus mode, with no sound, as NVDA's
+  `IGNORE_DISABLE_PASS_THROUGH_WHEN_FOCUSED_ROLES` has it (ARIA menus get Escape unconditionally); a column or row
+  header doesn't count. Focus mode set by hand (`nvdaChangeMode`, NVDA+Space, the default) stays
   until changed, and Escape then reaches the page. Each switch between the two plays NVDA's sound, recorded in the NVDA
   feed as `(sound: focus mode)` / `(sound: browse mode)`. In browse mode a focus change reads the focused element
   content first and moves the reading cursor to it.

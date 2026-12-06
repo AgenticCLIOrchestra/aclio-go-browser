@@ -433,6 +433,25 @@ func NVDAShouldPassThroughOnActivate(fe *FocusedElement) bool {
 	return shouldPassThroughNVDA(fe, false)
 }
 
+// NVDAEscapeGoesToPage reports whether Escape in focus mode NVDA entered by
+// itself reaches the page with NVDA staying in focus mode, rather than
+// switching back to browse mode: when the focused element fe is a menu
+// item, a check or radio menu item or a table cell (browseMode's
+// IGNORE_DISABLE_PASS_THROUGH_WHEN_FOCUSED_ROLES, which
+// script_disablePassThrough sends the key for: ARIA menus get Escape
+// unconditionally, #3215). A column or row header isn't one.
+func NVDAEscapeGoesToPage(fe *FocusedElement) bool {
+	if fe == nil || fe.Ignored {
+		return false
+	}
+	e := elementOf(fe)
+	switch behaviourKindNVDA(e, roleOfNVDA(e)) {
+	case "MENUITEM", "RADIOMENUITEM", "CHECKMENUITEM", "TABLECELL":
+		return true
+	}
+	return false
+}
+
 // alwaysPassThroughNVDA is browseMode's ALWAYS_SWITCH_TO_PASS_THROUGH_ROLES:
 // widgets NVDA can't operate in browse mode.
 var alwaysPassThroughNVDA = []string{"COMBOBOX", "EDITABLETEXT", "LIST", "LISTITEM", "SLIDER", "TABCONTROL", "MENUBAR",

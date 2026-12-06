@@ -227,3 +227,24 @@ func TestNVDABrowseTableDescriptionNotSpoken(t *testing.T) {
 		t.Errorf("named table by T: %q, want %q", got, want)
 	}
 }
+
+// Escape in focus mode NVDA entered by itself reaches the page on a menu
+// item or table cell (IGNORE_DISABLE_PASS_THROUGH_WHEN_FOCUSED_ROLES), and
+// switches back to browse mode on anything else, headers included.
+func TestNVDAEscapeGoesToPage(t *testing.T) {
+	for role, want := range map[string]bool{
+		"menuitem": true, "menuitemcheckbox": true, "menuitemradio": true, "gridcell": true, "cell": true,
+		"columnheader": false, "rowheader": false, "textbox": false, "combobox": false, "listbox": false,
+		"option": false, "menu": false, "tab": false, "treeitem": false, "row": false, "slider": false,
+	} {
+		if got := NVDAEscapeGoesToPage(&FocusedElement{Role: ptr(role)}); got != want {
+			t.Errorf("%s: %v, want %v", role, got, want)
+		}
+	}
+	if NVDAEscapeGoesToPage(nil) || NVDAEscapeGoesToPage(&FocusedElement{Role: ptr("menuitem"), AXState: AXState{Ignored: true}}) {
+		t.Error("no focus, or an ignored one, should switch back to browse mode")
+	}
+	if NVDAEscapeGoesToPage(&FocusedElement{Role: ptr("textbox"), ChromeRole: "Date"}) {
+		t.Error("a date input should switch back to browse mode")
+	}
+}

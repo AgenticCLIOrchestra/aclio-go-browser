@@ -619,3 +619,63 @@ func TestE2ESleepMode(t *testing.T) {
 		t.Errorf("waking: NVDA %q, want the focused link announced", nvda)
 	}
 }
+
+// Escape in focus mode NVDA entered by itself reaches the page, NVDA staying
+// in focus mode with no sound, on a menu item, a check or radio menu item
+// or a grid cell (browseMode's IGNORE_DISABLE_PASS_THROUGH_WHEN_FOCUSED_ROLES:
+// ARIA menus get Escape unconditionally); on a column header, as on a text
+// field, it switches back to browse mode and is kept from the page.
+func TestE2EBrowseModeEscapeMenuGrid(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<button id="file" aria-haspopup="menu" aria-expanded="true">File</button>'
+		+ '<div role="menu" id="menu" aria-label="File">'
+		+ '<div role="menuitem" tabindex="-1" id="open">Open</div>'
+		+ '<div role="menuitemcheckbox" aria-checked="false" tabindex="-1" id="wrap">Wrap</div>'
+		+ '<div role="menuitemradio" aria-checked="true" tabindex="-1" id="small">Small</div></div>'
+		+ '<div role="grid" aria-label="People"><div role="row">'
+		+ '<span role="columnheader" tabindex="-1" id="name">Name</span><span role="columnheader">Age</span></div>'
+		+ '<div role="row"><span role="gridcell" tabindex="-1" id="ann">Ann</span><span role="gridcell">30</span></div></div>'
+		+ '<input id="q" aria-label="Query">';
+		window.escapes = [];
+		document.addEventListener('keydown', e => {
+			if (e.key !== 'Escape') return;
+			window.escapes.push(document.activeElement.id);
+			if (document.activeElement.closest('[role=menu]')) document.getElementById('file').setAttribute('aria-expanded', 'false');
+		});`))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	escapes := func() string {
+		v, _ := b.active.Evaluate(`() => window.escapes.join(",")`)
+		s, _ := v.(string)
+		return s
+	}
+	page := ""
+	for _, c := range []struct {
+		id      string
+		toPage  bool
+		results int
+	}{
+		{"open", true, 0}, {"wrap", true, 0}, {"small", true, 0}, {"ann", true, 0},
+		{"name", false, 1}, {"q", false, 1},
+	} {
+		browseStep(t, b, js(`document.getElementById('`+c.id+`').focus()`))
+		if NVDAMode(b) != action.NVDAModeFocus {
+			t.Fatalf("%s focused: mode %q, want focus", c.id, NVDAMode(b))
+		}
+		nvda, _, results := browseStep(t, b, press("Escape"))
+		if c.toPage {
+			page += "," + c.id
+			if NVDAMode(b) != action.NVDAModeFocus || len(nvda) != 0 || len(results) != 0 || escapes() != page[1:] {
+				t.Errorf("Escape on %s: mode %q, NVDA %q, results %q, page got Escape on %q", c.id, NVDAMode(b), nvda, results, escapes())
+			}
+			browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+			continue
+		}
+		if NVDAMode(b) != action.NVDAModeBrowse || !reflect.DeepEqual(nvda, []string{"(sound: browse mode)"}) || len(results) != c.results || escapes() != page[1:] {
+			t.Errorf("Escape on %s: mode %q, NVDA %q, results %q, page got Escape on %q", c.id, NVDAMode(b), nvda, results, escapes())
+		}
+	}
+	if v, _ := b.active.Evaluate(`() => document.getElementById('file').getAttribute('aria-expanded')`); v != "false" {
+		t.Errorf("the menu's Escape handler didn't run: aria-expanded %v", v)
+	}
+}
