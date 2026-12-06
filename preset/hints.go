@@ -52,7 +52,7 @@ func instructionKind(e element) string {
 		return "radio button"
 	case "button":
 		switch {
-		case e.chromeRole == "DisclosureTriangle" || e.chromeRole == "DisclosureTriangleGrouped":
+		case isDisclosureTriangle(e):
 			return "disclosure triangle"
 		case e.state.Pressed != nil:
 			return "button"

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TestVoAsGroupHint`; `TestVoiceOverInstructions`, `TestVoiceOverHintOnlyOnLanding`, `TestVoiceOverHelpTagDescriptions`, `TestVoiceOverHintKeys`, `TestE2EVoiceOverHints`, `TestE2EVoiceOverCursorHints` and `TestVoiceOverHintsInPrompt` cover them
 
 ### Changed
+- VoiceOver speaks a `<summary>` (Chromium's `DisclosureTriangle`, `DisclosureTriangleGrouped`) as a "disclosure triangle", not "button", so its role and its hint agree; NVDA still says "button"
 - A toggle button (`aria-pressed`) with a popup is hinted as a button, as its role word ("toggle button") has it, not as a pop-up button
 - The README and the agent's prompt (`SCREEN_READER.md`) describe the new hints; NVDA is unchanged
 

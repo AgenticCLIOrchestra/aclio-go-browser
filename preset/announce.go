@@ -423,8 +423,15 @@ func currentWord(c *string) string {
 	return ""
 }
 
+// isDisclosureTriangle reports whether e is a <summary>: Chromium's
+// DisclosureTriangle or DisclosureTriangleGrouped, which it describes to
+// VoiceOver as a "disclosure triangle".
+func isDisclosureTriangle(e element) bool {
+	return e.chromeRole == "DisclosureTriangle" || e.chromeRole == "DisclosureTriangleGrouped"
+}
+
 // roleWord is e's role as spoken: its aria-roledescription if it has one;
-// "heading level N"; "toggle button" for a button with aria-pressed
+// "disclosure triangle" for a <summary>; "heading level N";"toggle button" for a button with aria-pressed
 // (Chromium's toggle button role, which wins over a popup); "pop-up button"
 // for a button that opens a popup and for a combobox that isn't typed into
 // (a native <select>); otherwise the wording's word for the role.
@@ -438,6 +445,9 @@ func roleWord(e element, w wording) string {
 			return "heading level " + strconv.Itoa(*e.state.Level)
 		}
 	case "button":
+		if isDisclosureTriangle(e) {
+			return "disclosure triangle"
+		}
 		if e.state.Pressed != nil {
 			return "toggle button"
 		}
