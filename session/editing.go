@@ -398,7 +398,7 @@ func pressInField(b *Browser, key string, press func() error) error {
 	if echoes {
 		processAnnouncements(a)
 		a.mu.Lock()
-		vo = voiceOverStart(a, voiceOverKeyMoves(k))
+		vo = voiceOverStart(a, voiceOverKeyMoves(k) || voiceOverSelectAll(k))
 		a.mu.Unlock()
 	}
 	var echo func()
