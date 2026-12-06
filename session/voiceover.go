@@ -3193,6 +3193,12 @@ func voItemLine(t *voTree, n int) string {
 func voLine(a *announcer, t *voTree, n int) string {
 	node := t.nodes[n]
 	if node.role != "StaticText" || node.backend == 0 {
+		if voBlockRoles[node.role] && !node.ignored {
+			// A block item: its own text with "link" before each link's,
+			// as VO-P reads it.
+			p, _ := voParagraph(t, n)
+			return p
+		}
 		return voItemLine(t, n)
 	}
 	obj, err := resolveBackend(a.cdp, node.backend, voGroupName)
