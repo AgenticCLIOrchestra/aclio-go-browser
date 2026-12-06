@@ -19,6 +19,9 @@ func TestNVDAElementsListLabel(t *testing.T) {
 		{"formField", "Go", BrowseField{Role: "button", Name: "Go"}, "Go; button"},
 		{"formField", "cats", BrowseField{Role: "textbox", Name: "Query", Value: "cats"}, "Query; edit; cats"},
 		{"formField", "", BrowseField{Role: "checkbox", AXState: AXState{Checked: ptr("true")}}, "Unlabeled; check box; checked"},
+		{"formField", "", BrowseField{Role: "textbox", ChromeRole: "Date", Name: "Born"}, "Born; date edit"},
+		{"formField", "", BrowseField{Role: "textbox", ChromeRole: "InputTime", Name: "At"}, "At; grouping"},
+		{"formField", "Ink", BrowseField{Role: "button", ChromeRole: "ColorWell", Name: "Ink"}, "Ink; color chooser"},
 	} {
 		if got := NVDAElementsListLabel(nil, nil, c.kind, c.f, c.content); got != c.want {
 			t.Errorf("%s %+v: %q, want %q", c.kind, c.f, got, c.want)

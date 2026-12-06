@@ -193,3 +193,120 @@ func TestE2EFieldCaretPastEmoji(t *testing.T) {
 		t.Errorf("say all: NVDA %q", nvda)
 	}
 }
+
+// windowsRolesPage has the elements Chromium gives NVDA a Windows role of
+// its own (ax_platform_node_win.cc): the date, time and colour inputs, a
+// timer, a comment and a suggestion.
+const windowsRolesPage = `<!doctype html><title>Windows roles</title>
+<p><button id="start">Start</button></p>
+<p><input type="date" aria-label="Born"> <input type="time" aria-label="At"> <input type="color" aria-label="Ink"></p>
+<div role="timer" tabindex="0" aria-label="Countdown">5</div>
+<div role="comment"><button>Reply</button></div>
+<div role="suggestion"><ins><button>Accept</button></ins></div>`
+
+// NVDA says the role Chromium gives an element on Windows: a date input is
+// IA2_ROLE_DATE_EDITOR, "date edit"; a time input ROLE_SYSTEM_GROUPING,
+// "grouping"; a colour input IA2_ROLE_COLOR_CHOOSER, "color chooser"; a
+// timer ROLE_SYSTEM_CLOCK, "clock"; a comment and a suggestion, entered as
+// focus ancestors, IA2_ROLE_COMMENT and IA2_ROLE_SUGGESTION. On focus, in
+// browse mode by line and by F, and in the Elements List. VoiceOver's words
+// are its own.
+func TestE2ENVDAWindowsRoles(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, windowsRolesPage), "/")
+	if err := b.active.Focus("#start"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	// Tab lands Chrome's focus on the date input's Month spin button (in its
+	// user agent shadow tree); the page's focus, which the session follows,
+	// is the input, the spin button's date editor ancestor. NVDA speaks the
+	// date editor, as the session's focused object.
+	nvda, vo, _ := browseStep(t, b, press("Tab"))
+	if want := []string{"Born", "date edit", "blank"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("Tab to the date input: NVDA %q, want %q", nvda, want)
+	}
+	if want := []string{"Born", "date picker", fieldHint}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("Tab to the date input: VoiceOver %q, want %q", vo, want)
+	}
+	s, err := b.context.NewCDPSession(b.active)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tree struct{ Nodes []cdpAXNode }
+	if err := cdpSend(s, "Accessibility.getFullAXTree", map[string]any{}, &tree); err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]cdpAXNode{}
+	for _, n := range tree.Nodes {
+		byID[n.NodeID] = n
+	}
+	var focused *cdpAXNode
+	for i, n := range tree.Nodes {
+		for _, p := range n.Properties {
+			if p.Name == "focused" && n.Role != nil && n.Role.Value != "RootWebArea" {
+				focused = &tree.Nodes[i]
+			}
+		}
+	}
+	inDate := false
+	if focused != nil {
+		for n, ok := byID[focused.ParentID]; ok; n, ok = byID[n.ParentID] {
+			if n.Role != nil && n.Role.Type == "internalRole" && n.Role.Value == "Date" {
+				inDate = true
+				break
+			}
+		}
+	}
+	if focused == nil || focused.Role.Value != "spinbutton" || !inDate {
+		t.Errorf("Chrome's focus %+v, want a spin button in the Date input", focused)
+	}
+	if fe, err := Focused(b); err != nil || fe == nil || fe.ChromeRole != "Date" {
+		t.Errorf("Focused: %+v, err %v, want the Date input", fe, err)
+	}
+	for _, c := range []struct {
+		sel      string
+		nvda, vo []string
+	}{
+		{`[aria-label="At"]`, []string{"At", "grouping", "blank"}, []string{"At", "time field", fieldHint}},
+		{`[aria-label="Ink"]`, []string{"Ink", "color chooser", "number 000000"}, nil},
+		{`[role="timer"]`, []string{"Countdown", "clock"}, []string{"Countdown", "timer"}},
+		{`[role="comment"] button`, []string{"comment", "Reply", "button"}, []string{"Reply", "button", buttonHint}},
+		{`[role="suggestion"] button`, []string{"suggestion", "inserted", "Accept", "button"}, []string{"Accept", "button", buttonHint}},
+	} {
+		if err := b.active.Focus(c.sel); err != nil {
+			t.Fatal(err)
+		}
+		nvda, vo, _ := browseStep(t, b)
+		if !reflect.DeepEqual(nvda, c.nvda) || (c.vo != nil && !reflect.DeepEqual(vo, c.vo)) {
+			t.Errorf("%s: NVDA %q VoiceOver %q, want NVDA %q VoiceOver %q", c.sel, nvda, vo, c.nvda, c.vo)
+		}
+	}
+	// Browse mode: by line, by F and in the Elements List's form fields. A
+	// timer, comment or suggestion is layout there.
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Control+Home", []string{"button", "Start"}},
+		{"ArrowDown", []string{"Born", "date edit", "mm slash dd slash yyyy", "At", "grouping", "-- : -- --", "color chooser", "number 000000", "Ink"}},
+		{"ArrowDown", []string{"5"}},
+		{"Control+Home", []string{"button", "Start"}},
+		{"f", []string{"Born", "date edit", "mm slash dd slash yyyy"}},
+		{"f", []string{"At", "grouping", "-- : -- --"}},
+		{"f", []string{"Ink", "color chooser", "number 000000"}},
+		{"Control+Home", []string{"button", "Start"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
+	browseStep(t, b, press("NVDA+F7"), press("Alt+F"), press("Tab"))
+	for _, want := range []string{"Born; date edit; mm slash dd slash yyyy", "At; grouping; -- : -- --", "Ink; color chooser"} {
+		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); len(nvda) == 0 || nvda[0] != want {
+			t.Errorf("Elements List's form fields: NVDA %q, want %q first", nvda, want)
+		}
+	}
+	browseStep(t, b, press("Escape"))
+}
