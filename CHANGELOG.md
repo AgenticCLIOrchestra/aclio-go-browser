@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.173.0] - 2026-12-06
+
+### Added
+- VoiceOver's Verbosity rotor, VO+V (Apple's "Hear punctuation" and "Change typing echo"): it opens on the list used last (Punctuation the first time), saying the list's name and current setting ("Punctuation", "Some"); ArrowRight / ArrowLeft go to the next / previous list, saying the same, ArrowUp / ArrowDown say each setting, Space (or Return) selects the one said, saying it, for the session, and Escape or Fn+Tab closes it. Every key goes to it while it is open, reaching neither the page nor NVDA. Its lists are Punctuation, Typing Echo and Text Attributes (Apple-documented), then Capitals, Deleting Text and Links (medium confidence); the setting names are VoiceOver Utility's (low confidence beyond them, and on Typing Echo's order, Characters and Words, Words, Characters, Nothing). Text Attributes changes nothing heard. The rotor's Punctuation list changes the level 0.171.0 added, for the session
+- `Preset.VoiceOverTypingEcho`, `VoiceOverCapitals`, `VoiceOverDeleting` and `VoiceOverLinks` (zero value: VoiceOver's default), set with `session.SetVoiceOverTypingEcho`, `SetVoiceOverCapitals`, `SetVoiceOverDeleting` and `SetVoiceOverLinks`, checked by `preset.Validate` together with `VoiceOverPunctuation`. Typing echo "words" says only the finished word ("hi" for "hi "), "characters" each character and no word, "nothing" nothing; deleting "speak" says the deleted text, "play tone" says "(sound: delete tone)" and "do nothing" nothing; capitals "speak cap" says "cap H" for a capital echoed alone in a field and for VO+C, "play tone" puts "(sound: capital tone)" before it; links "play tone" says "(sound: link tone)" and "change pitch" / "do nothing" nothing in place of the "link" VO+L / P / S say before a link's text. The agent's prompt names the settings that differ from the defaults and explains VO+V
+- `TestE2EVoiceOverVerbosityRotor` and `TestVoiceOverTextVerbosityInPrompt`; `TestVoiceOverKeys`, `TestVoiceOverEcho`, `TestVoWordsAndCharacters` and `TestValidateCustom` cover it
+
+### Changed
+- The README's VoiceOver in an editable field, VO+L, VoiceOver's keys and `Preset` struct, and `agent/SCREEN_READER.md`, describe the settings and the rotor. NVDA, its settings (NVDA+P / 2 / 3) and its feed are unchanged
+
 ## [0.172.0] - 2026-12-06
 
 ### Added
@@ -1915,6 +1925,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.173.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.172.0...v0.173.0
 [0.172.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.171.0...v0.172.0
 [0.171.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.170.0...v0.171.0
 [0.170.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.169.0...v0.170.0

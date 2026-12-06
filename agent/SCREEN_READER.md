@@ -71,6 +71,17 @@ something else is said, or a key pressed, in the same batch of actions.
 VO+Shift+N reads the hint again and VO+Shift+H the help tag; they are
 VoiceOver's keys, which NVDA and the page don't get.
 
+In a text field VoiceOver echoes, by default, each typed character and the
+word a space or punctuation finishes ("h", "i", "hi"), and the text deleted.
+Its Verbosity rotor (VO+V; ArrowRight / ArrowLeft to a setting, ArrowUp /
+ArrowDown to a value, Space to select it, Escape to close) or the preset may
+change this: typing echo "words" says only "hi", "characters" no word,
+"nothing" nothing; deleting "do nothing" says nothing for Backspace, "play tone" "(sound: delete tone)"; "cap"
+before a capital letter; punctuation "all" names each mark in the text it
+reads ("Hello comma world period"); links "do nothing" drops the "link" ("play tone" says "(sound: link tone)")
+VO+L / P / S say before a link's text. A silence or difference from these
+settings is not a defect of the page. NVDA's echo is unchanged.
+
 NVDA speaks symbols by name, as its symbol level has it ("some" by default):
 "&" is "and", "#" "number", "@" "at", "%" "percent", "/" "slash", "+"
 "plus", and a full stop inside a word "dot", so NVDA's "name at example dot

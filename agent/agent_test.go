@@ -419,6 +419,54 @@ func TestVoiceOverHintsInPrompt(t *testing.T) {
 	}
 }
 
+// The prompt explains VO+V's Verbosity rotor, and names VoiceOver's text
+// verbosity settings a preset sets apart from the defaults, only then.
+func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "VO+V opens VoiceOver's Verbosity rotor") {
+		t.Error("prompt doesn't explain VO+V")
+	}
+	if strings.Contains(got, "VoiceOver's text verbosity settings here differ") {
+		t.Error("prompt names text verbosity settings at their defaults")
+	}
+	p.VoiceOverPunctuation = preset.VoiceOverPunctuationAll
+	p.VoiceOverTypingEcho = preset.VoiceOverTypingWords
+	p.VoiceOverCapitals = preset.VoiceOverCapitalsSpeakCap
+	p.VoiceOverDeleting = preset.VoiceOverDeletingDoNothing
+	p.VoiceOverLinks = preset.VoiceOverLinksDoNothing
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"VoiceOver's text verbosity settings here differ from its defaults.",
+		"VoiceOver's punctuation level is All here",
+		`VoiceOver's typing echo is "words"`,
+		`VoiceOver says "cap" before a capital letter`,
+		"VoiceOver doesn't say the text you delete",
+		`don't say "link" before a link's text`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("prompt lacks %q", want)
+		}
+	}
+	// The defaults, set explicitly, are no difference.
+	p.VoiceOverPunctuation = preset.VoiceOverPunctuationSome
+	p.VoiceOverTypingEcho = preset.VoiceOverTypingCharactersAndWords
+	p.VoiceOverCapitals = preset.VoiceOverCapitalsChangePitch
+	p.VoiceOverDeleting = preset.VoiceOverDeletingChangePitch
+	p.VoiceOverLinks = preset.VoiceOverLinksSpeak
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "VoiceOver's text verbosity settings here differ") {
+		t.Error("prompt names the default text verbosity settings as a difference")
+	}
+}
+
 // The prompt says what VoiceOver says when a page loads, and when a preset
 // turns on its webpage summary or automatic speaking.
 func TestVoiceOverPageLoadInPrompt(t *testing.T) {

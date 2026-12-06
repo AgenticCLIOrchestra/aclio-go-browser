@@ -70,9 +70,9 @@ type announcer struct {
 	// voLoad is what VoiceOver speaks when a page loads, after its title
 	// (pageload.go).
 	voLoad voLoadSettings
-	// voPunctuation is VoiceOver's punctuation level, "" for Some
-	// (voiceover_punctuation.go).
-	voPunctuation preset.VoiceOverPunctuation
+	// voText are VoiceOver's Verbosity > Text settings, as the preset set them
+	// and its Verbosity rotor (VO+V) changed them (voverbosity.go).
+	voText voTextSettings
 
 	signal chan struct{} // the page has queued something
 	done   chan struct{} // closed by Close
@@ -613,8 +613,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 		return nil
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
-		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, voLoad: b.voiceOverLoad,
-		voPunctuation: b.voiceOverPunctuation}
+		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
 		return fmt.Errorf("session: installing the announcer: %w", err)

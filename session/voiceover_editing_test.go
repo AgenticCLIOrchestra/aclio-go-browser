@@ -73,7 +73,43 @@ func TestVoiceOverEcho(t *testing.T) {
 		{"password typing", "", false, pw("•", 1), pw("••", 2), nil},
 		{"password backspace", "", false, pw("••", 2), pw("•", 1), nil},
 	} {
-		if got := voiceOverEcho(c.lang, c.line, c.before, c.after); !reflect.DeepEqual(got, c.want) {
+		if got := voiceOverEcho(voSpeech{lang: c.lang}, c.line, c.before, c.after); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	// VoiceOver Utility's Verbosity > Text settings (VO+V or the preset).
+	for _, c := range []struct {
+		name          string
+		text          voTextSettings
+		line          bool
+		before, after fieldCaret
+		want          []string
+	}{
+		{"words: a letter", voTextSettings{typing: preset.VoiceOverTypingWords}, false, at("h", 1), at("hi", 2), nil},
+		{"words: space ends a word", voTextSettings{typing: preset.VoiceOverTypingWords}, false, at("hi", 2), at("hi ", 3), []string{"hi"}},
+		{"words: punctuation ends a word", voTextSettings{typing: preset.VoiceOverTypingWords}, false, at("hi", 2), at("hi,", 3), []string{"hi"}},
+		{"words: space with no word", voTextSettings{typing: preset.VoiceOverTypingWords}, false, at("hi ", 3), at("hi  ", 4), nil},
+		{"characters: a letter", voTextSettings{typing: preset.VoiceOverTypingCharacters}, false, at("h", 1), at("hi", 2), []string{"i"}},
+		{"characters: space after a word", voTextSettings{typing: preset.VoiceOverTypingCharacters}, false, at("hi", 2), at("hi ", 3), []string{"space"}},
+		{"characters: comma after a word", voTextSettings{typing: preset.VoiceOverTypingCharacters}, false, at("hi", 2), at("hi,", 3), []string{"comma"}},
+		{"nothing: a letter", voTextSettings{typing: preset.VoiceOverTypingNothing}, false, at("h", 1), at("hi", 2), nil},
+		{"nothing: space ends a word", voTextSettings{typing: preset.VoiceOverTypingNothing}, false, at("hi", 2), at("hi ", 3), nil},
+		{"nothing: backspace still said", voTextSettings{typing: preset.VoiceOverTypingNothing}, false, at("abc", 3), at("ab", 2), []string{"c"}},
+		{"speak cap: typed capital", voTextSettings{capitals: preset.VoiceOverCapitalsSpeakCap}, false, at("", 0), at("H", 1), []string{"cap H"}},
+		{"speak cap: lower case", voTextSettings{capitals: preset.VoiceOverCapitalsSpeakCap}, false, at("H", 1), at("Hi", 2), []string{"i"}},
+		{"speak cap: word", voTextSettings{capitals: preset.VoiceOverCapitalsSpeakCap}, false, at("Hi", 2), at("Hi ", 3), []string{"Hi"}},
+		{"change pitch: typed capital", voTextSettings{capitals: preset.VoiceOverCapitalsChangePitch}, false, at("", 0), at("H", 1), []string{"H"}},
+		{"deleting speak", voTextSettings{deleting: preset.VoiceOverDeletingSpeak}, false, at("abc", 3), at("ab", 2), []string{"c"}},
+		{"deleting do nothing", voTextSettings{deleting: preset.VoiceOverDeletingDoNothing}, false, at("abc", 3), at("ab", 2), nil},
+		{"deleting play tone: a word", voTextSettings{deleting: preset.VoiceOverDeletingPlayTone}, false, at("hi there", 8), at("hi ", 3), []string{voDeleteTone}},
+		{"capitals play tone: typed capital", voTextSettings{capitals: preset.VoiceOverCapitalsPlayTone}, false, at("", 0), at("H", 1), []string{voCapitalTone, "H"}},
+		{"deleting do nothing: typing still said", voTextSettings{deleting: preset.VoiceOverDeletingDoNothing}, false, at("", 0), at("h", 1), []string{"h"}},
+		{"punctuation all: word passed", voTextSettings{punctuation: preset.VoiceOverPunctuationAll}, false, at("hi, there", 0), at("hi, there", 3), []string{"hi,"}},
+		{"punctuation all: line", voTextSettings{punctuation: preset.VoiceOverPunctuationAll}, true, at("one\nHi, you.", 1), at("one\nHi, you.", 5), []string{"Hi, you."}},
+		{"punctuation none: line", voTextSettings{punctuation: preset.VoiceOverPunctuationNone}, true, at("one\nHi, don't.", 1), at("one\nHi, don't.", 5), []string{"Hi, don't."}},
+		{"punctuation none: a comma typed", voTextSettings{punctuation: preset.VoiceOverPunctuationNone}, false, at("", 0), at(",", 1), []string{"comma"}},
+	} {
+		if got := voiceOverEcho(voSpeech{text: c.text}, c.line, c.before, c.after); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
