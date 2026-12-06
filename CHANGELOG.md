@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.167.0] - 2026-12-06
+
+### Added
+- VoiceOver's text commands say "link" before a link's text, as VoiceOver Utility's Verbosity > Text "When encountering a link/attachment" set to Speak (taken as the default, medium confidence; Apple doesn't state it). This applies to VO+L, VO+P, VO+S and VO+Command+PageDown / PageUp: "Read the link terms before you sign". The sentence the cursor's item starts in is still the one read. VO+W and VO+C, VO+A, and NVDA are unchanged. `TestVoTreeItems`, `TestVoWordsAndCharacters` and `TestE2EVoiceOverTextCommands` cover it
+
 ## [0.166.0] - 2026-12-06
 
 ### Added
@@ -1850,6 +1855,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.167.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.166.0...v0.167.0
 [0.166.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.165.0...v0.166.0
 [0.165.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.164.0...v0.165.0
 [0.164.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.163.0...v0.164.0
