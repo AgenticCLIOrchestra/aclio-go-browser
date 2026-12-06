@@ -56,6 +56,17 @@ import (
 // other arrows are VoiceOver cursor commands (Left / Right VO-Left /
 // Right, Right+Down / Left+Down VO-Shift-Down / Up, Up+Down VO-Space).
 //
+// Apple's web commands (vo27972): VO-Command-N / Shift-N move to the next /
+// previous auto web spot (the rotor's Web Spots items), VO-Command-F /
+// Shift-F to the next / previous frame (its Frames items), as a rotor jump
+// does; VO-Command-Shift-} sets a web spot on the cursor's item and
+// VO-Command-Shift-{ removes it, VO-Command-] / [ moving between them (kept
+// per tab and URL for the session; the sweet spot isn't simulated). VO-B
+// reads from the top of the page to the cursor, which stays;
+// VO-Command-Page Down / Page Up read the next / previous sentence from the
+// cursor's item, moving on to the next item outside its paragraph at its
+// end; VO-Shift-I reads the page's statistics (voPageStatistics).
+//
 // The VoiceOver cursor is VoiceOver's own, one per tab, apart from focus and
 // from NVDA's browse mode cursor. Its items come from the page's
 // accessibility tree (its iframes' documents included), in DOM order
@@ -103,6 +114,10 @@ type voState struct {
 	// passNext is set by VO-Tab: VoiceOver ignores the next key, which
 	// reaches the page as the keys it is (voPassKey).
 	passNext bool
+	// spots are the web spots set with VO-Command-Shift-}: per tab (by its
+	// playwright.Page), then per URL (without its fragment), the
+	// backendDOMNodeIds of their items, for the session.
+	spots map[any]map[string][]int
 }
 
 // voCursor is the VoiceOver cursor in one tab.
@@ -124,6 +139,11 @@ type voCursor struct {
 	// again since, with nothing else between (VO-W-W, VO-C-C).
 	lastKey string
 	repeats int
+	// sentItem is the item (its accessibility node id) whose sentence
+	// VO-Command-Page Down / Page Up read last, sentence its index in the
+	// item's paragraph; "" when the last key was another.
+	sentItem string
+	sentence int
 }
 
 // voNoMore is what is recorded when VoiceOver finds nothing: it plays a
@@ -332,6 +352,9 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		return voQuickNavKey(a, k, chord)
 	}
 	voCountRepeat(voCursorOf(a), k)
+	if id := voGestureID(k); id != "vo+cmd+pagedown" && id != "vo+cmd+pageup" {
+		voCursorOf(a).sentItem = "" // the next sentence key starts from the item's own sentence
+	}
 	if msg, ok, err := voReportKey(a, k); ok {
 		return true, msg, err
 	}
@@ -375,6 +398,13 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 			}
 		}
 		return handled("VoiceOver's cursor isn't on a link, so it has no internet address to speak: nothing was said.")
+	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && (base == "n" || base == "f"):
+		if base == "n" {
+			return voWebJump(a, "Web Spots", "auto web spot", !k.shift)
+		}
+		return voWebJump(a, "Frames", "frame", !k.shift)
+	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && voBracket(k) != "":
+		return voWebSpotKey(a, voBracket(k))
 	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && isLetterKey(k):
 		if _, ok := voFindKeys[base]; !ok {
 			return handled("VoiceOver has no find command on this letter: nothing happened, and the key reached neither NVDA nor the page.")
@@ -798,6 +828,134 @@ func voNext(a *announcer, buf *vbuf, items []voItem, forward bool) (voItem, bool
 		}
 	}
 	return voItem{}, false
+}
+
+// voWebJump moves VoiceOver's cursor to the next (previous) item of the
+// rotor's list (what names its items) from the cursor, as a rotor jump does:
+// VO-Command-N / Shift-N the auto web spots (Web Spots), VO-Command-F /
+// Shift-F the frames (Frames). With none that way VoiceOver plays a sound
+// (voNoMore).
+func voWebJump(a *announcer, list, what string, forward bool) (bool, *string, error) {
+	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
+	buf, err := voBuf(a)
+	if err != nil {
+		return true, nil, err
+	}
+	var items []voItem
+	for _, l := range voRotor(a, buf) {
+		if l.name == list {
+			items = l.items
+		}
+	}
+	dir := map[bool]string{true: "next", false: "previous"}[forward]
+	it, ok := voNext(a, buf, items, forward)
+	if !ok {
+		sayVO(a, voNoMore)
+		return handled(fmt.Sprintf("VoiceOver found no %s %s from its cursor (it plays a sound and says nothing): its cursor stayed, and the key reached neither NVDA nor the page.", dir, what))
+	}
+	if err := voJump(a, buf, it); err != nil {
+		return true, nil, err
+	}
+	return handled(fmt.Sprintf("VoiceOver moved its cursor to the %s %s; the key reached neither NVDA nor the page.", dir, what))
+}
+
+// voBracket is what web spot key k is: "]" / "[" (VO-Command-] / [) move to
+// the next / previous web spot, "}" / "{" (VO-Command-Shift-} / {) set /
+// remove one; "" for any other key. Shift with ] or [ (Playwright's
+// BracketRight / BracketLeft too) is } or {.
+func voBracket(k key) string {
+	switch k.base {
+	case "]", "BracketRight":
+		if k.shift {
+			return "}"
+		}
+		return "]"
+	case "[", "BracketLeft":
+		if k.shift {
+			return "{"
+		}
+		return "["
+	case "}", "{":
+		return k.base
+	}
+	return ""
+}
+
+// voWebSpotSpeech is what VoiceOver says as it sets (set) or removes a web
+// spot. Apple doesn't document it: low confidence, worded as Apple names the
+// commands ("Create a web spot", "Remove a web spot").
+func voWebSpotSpeech(set bool) string {
+	if set {
+		return "Web spot created"
+	}
+	return "Web spot removed"
+}
+
+// voWebSpotKey handles web spot key which (voBracket): "}" sets a web spot
+// on the item in VoiceOver's cursor, "{" removes it, "]" / "[" move the
+// cursor to the next / previous web spot, as a rotor jump does. Web spots
+// are kept per tab and URL (without its fragment), for the session.
+func voWebSpotKey(a *announcer, which string) (bool, *string, error) {
+	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
+	buf, err := voBuf(a)
+	if err != nil {
+		return true, nil, err
+	}
+	url, _, _ := strings.Cut(a.page.URL(), "#")
+	if a.vo.spots == nil {
+		a.vo.spots = map[any]map[string][]int{}
+	}
+	if a.vo.spots[a.page] == nil {
+		a.vo.spots[a.page] = map[string][]int{}
+	}
+	spots := a.vo.spots[a.page][url]
+	if which == "}" || which == "{" {
+		n := voCursorNode(a, buf)
+		if n < 0 || buf.nodes[n].ax.BackendNodeID == 0 {
+			return handled("VoiceOver's cursor isn't on an item: no web spot was " + map[bool]string{true: "set", false: "removed"}[which == "}"] + ", nothing was said, and the key reached neither NVDA nor the page.")
+		}
+		id := buf.nodes[n].ax.BackendNodeID
+		has := slices.Contains(spots, id)
+		if which == "{" {
+			if !has {
+				return handled("The item in VoiceOver's cursor has no web spot: nothing was removed, nothing was said, and the key reached neither NVDA nor the page.")
+			}
+			a.vo.spots[a.page][url] = slices.DeleteFunc(spots, func(s int) bool { return s == id })
+			sayVO(a, voWebSpotSpeech(false))
+			return handled("VoiceOver removed the web spot on the item in its cursor; the key reached neither NVDA nor the page.")
+		}
+		if !has {
+			a.vo.spots[a.page][url] = append(spots, id)
+		}
+		sayVO(a, voWebSpotSpeech(true))
+		return handled("VoiceOver set a web spot on the item in its cursor (VO+Command+] / VO+Command+[ move between this page's web spots); the key reached neither NVDA nor the page.")
+	}
+	scope := voScope(buf)
+	var items []voItem
+	for _, id := range spots {
+		if n, ok := buf.byBackend[id]; ok && voReaches(buf, n, scope) {
+			text := preset.VoiceOverItem(a.lang, buf.nodes[n].field)
+			if buf.nodes[n].internal == "StaticText" {
+				text = voNodeText(buf, n)
+			}
+			items = append(items, voItem{node: n, text: text})
+		}
+	}
+	slices.SortFunc(items, func(x, y voItem) int { return buf.orderOf[x.node] - buf.orderOf[y.node] })
+	forward := which == "]"
+	dir := map[bool]string{true: "next", false: "previous"}[forward]
+	it, ok := voNext(a, buf, items, forward)
+	if !ok {
+		sayVO(a, voNoMore)
+		if len(items) == 0 {
+			return handled("This page has no web spots (VO+Command+Shift+} sets one on the item in VoiceOver's cursor): VoiceOver plays a sound and says nothing, its cursor stayed.")
+		}
+		return handled(fmt.Sprintf("VoiceOver found no %s web spot from its cursor (it plays a sound and says nothing): its cursor stayed, and the key reached neither NVDA nor the page.", dir))
+	}
+	if err := voJump(a, buf, it); err != nil {
+		return true, nil, err
+	}
+	return handled(fmt.Sprintf("VoiceOver moved its cursor to the %s web spot; the key reached neither NVDA nor the page.", dir))
 }
 
 // voJump moves VoiceOver's cursor to it, and focus too when it can take
@@ -1793,7 +1951,7 @@ func resetVORepeats(b *Browser) {
 		return
 	}
 	for _, cur := range a.vo.cursors {
-		cur.lastKey, cur.repeats = "", 0
+		cur.lastKey, cur.repeats, cur.sentItem = "", 0, ""
 	}
 	a.vo.passNext = false // VO-Tab's ignored key was another
 }
@@ -1812,7 +1970,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+L, VO+P, VO+S, VO+W, VO+C, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+Command+PageDown / VO+Command+PageUp, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -1870,8 +2028,8 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		return nil
 	}
 	plainMods := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
-	shiftOnly := k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
 	cmdOnly := (k.cmd || k.meta) && !k.shift && !k.ctrl && !k.alt && !k.fn && !k.nvda
+	shiftOnly := k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
 	// el is the element of the item under the cursor (a static text's), -1
 	// for none.
 	el := voElementOf(t, item)
@@ -2079,6 +2237,27 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			voSetItem(cur, t, all[len(all)-1])
 		}
 		return msg("VoiceOver read from the VoiceOver cursor to the end; the cursor is on the last item read. " + voHandled)
+	case plainMods && k.base == "b":
+		// From the beginning of the web page to the cursor's item, which
+		// stays where it is.
+		to := slices.Index(all, item)
+		if item < 0 || to < 0 {
+			return msg("The VoiceOver cursor is at the top of the web page: there is nothing before it to read. " + voHandled)
+		}
+		for _, n := range all[:to+1] {
+			sayVO(a, voSpeak(a, t, n)...)
+		}
+		return msg("VoiceOver read from the top of the web page to the VoiceOver cursor, which stayed where it was. " + voHandled)
+	case cmdOnly && (k.base == "PageDown" || k.base == "PageUp"):
+		forward := k.base == "PageDown"
+		said, ok := voSentenceStep(t, cur, all, item, forward)
+		dir := map[bool]string{true: "next", false: "previous"}[forward]
+		if !ok {
+			sayVO(a, voNoMore)
+			return msg(fmt.Sprintf("There is no %s sentence in the web page: VoiceOver plays a sound and says nothing, its cursor stayed. %s", dir, voHandled))
+		}
+		sayVO(a, said)
+		return msg(fmt.Sprintf("VoiceOver read the %s sentence (past the paragraph's last, its cursor moves on to the next item outside it). %s", dir, voHandled))
 	case plainMods && strings.Contains("lpswc", k.base) && len(k.base) == 1:
 		if item < 0 {
 			return msg("The VoiceOver cursor isn't on an item yet: nothing to read. " + voHandled)
@@ -2529,17 +2708,21 @@ var voBlockRoles = map[string]bool{
 	"figcaption": true, "term": true, "definition": true,
 }
 
-// voParagraph is the paragraph item n is in (the nearest paragraph,
-// heading, list item, cell, … around it, else the item), and where the
-// item's text starts in it, in runes.
-func voParagraph(t *voTree, n int) (string, int) {
-	block := n
+// voBlock is the paragraph item n is in: the nearest paragraph, heading,
+// list item, cell, … around it, else the item.
+func voBlock(t *voTree, n int) int {
 	for p := n; p >= 0 && p != t.root; p = t.nodes[p].parent {
 		if voBlockRoles[t.nodes[p].role] && !t.nodes[p].ignored {
-			block = p
-			break
+			return p
 		}
 	}
+	return n
+}
+
+// voParagraph is the paragraph item n is in (voBlock), and where the
+// item's text starts in it, in runes.
+func voParagraph(t *voTree, n int) (string, int) {
+	block := voBlock(t, n)
 	if block == n {
 		return voItemText(t, n), 0
 	}
@@ -2582,15 +2765,11 @@ func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []st
 		p, _ := voParagraph(t, n)
 		return []string{p}
 	case "s":
-		p, at := voParagraph(t, n)
-		starts := sentences(p)
-		r := []rune(p)
-		for i := 0; i+1 < len(starts); i++ {
-			if at < starts[i+1] || i+2 == len(starts) {
-				return []string{strings.TrimSpace(string(r[starts[i]:starts[i+1]]))}
-			}
+		ss, i := voSentences(t, n)
+		if len(ss) == 0 {
+			return nil
 		}
-		return []string{p}
+		return []string{ss[i]}
 	case "w":
 		w := voFirstWord(voItemText(t, n))
 		switch {
@@ -2610,6 +2789,66 @@ func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []st
 		return []string{voCharName(text[0], repeats%2 == 1)}
 	}
 	return nil
+}
+
+// voSentences are the sentences of item n's paragraph (voParagraph), and
+// the index of the one the item's text starts in.
+func voSentences(t *voTree, n int) ([]string, int) {
+	p, at := voParagraph(t, n)
+	starts := sentences(p)
+	r := []rune(p)
+	var out []string
+	cur := 0
+	for i := 0; i+1 < len(starts); i++ {
+		out = append(out, strings.TrimSpace(string(r[starts[i]:starts[i+1]])))
+		if at >= starts[i] {
+			cur = i
+		}
+	}
+	return out, cur
+}
+
+// voSentenceStep is the next (previous) sentence from the cursor's item
+// (VO-Command-Page Down / Page Up): in the item's paragraph after the one
+// read last (else the one the item starts in), then on in the first item
+// outside that paragraph (its first sentence; going back, its last), which
+// the cursor moves to without focusing it. Groups (read item by item) are
+// passed over. It reports false at the end (beginning) of the web page.
+func voSentenceStep(t *voTree, cur *voCursor, all []int, item int, forward bool) (string, bool) {
+	step := 1
+	if !forward {
+		step = -1
+	}
+	block := -1
+	if item >= 0 {
+		ss, i := voSentences(t, item)
+		if cur.sentItem != "" && cur.sentItem == cur.item && cur.sentence < len(ss) {
+			i = cur.sentence
+		}
+		if i += step; i >= 0 && i < len(ss) {
+			cur.sentItem, cur.sentence = cur.item, i
+			return ss[i], true
+		}
+		block = voBlock(t, item)
+	}
+	for j := slices.Index(all, item) + step; j >= 0 && j < len(all); j += step {
+		n := all[j]
+		if voTreeKind(t, n) == voGroup || (block >= 0 && voBlock(t, n) == block) {
+			continue
+		}
+		ss, _ := voSentences(t, n)
+		if len(ss) == 0 {
+			continue
+		}
+		i := 0
+		if !forward {
+			i = len(ss) - 1
+		}
+		voSetItem(cur, t, n)
+		cur.sentItem, cur.sentence = cur.item, i
+		return ss[i], true
+	}
+	return "", false
 }
 
 // voFirstWord is the first word of text (letters, digits and what joins
@@ -2804,6 +3043,15 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 	case "vo+fn+f7":
 		sayVO(a, clock().Format("Monday, January 2, 2006 at 3:04 PM"))
 		return handled("VoiceOver read the date and time" + unchanged)
+	case "vo+shift+i", "vo+shift+|":
+		// VO-Shift-I in Apple's web commands (vo27972/8), VO-Shift-Vertical
+		// Line on its current page.
+		buf, err := voBuf(a)
+		if err != nil {
+			return nil, true, err
+		}
+		sayVO(a, voPageStatistics(voRotor(a, buf)))
+		return handled("VoiceOver read the web page's statistics, counted from its rotor's lists (the wording is low confidence: Apple doesn't document it)" + unchanged)
 	case "vo+tab":
 		a.vo.passNext = true
 		return handled("VoiceOver will ignore the next key, letting it through to the page; the key didn't reach the page or NVDA.")

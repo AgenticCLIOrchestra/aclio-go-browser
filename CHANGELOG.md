@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.152.0] - 2026-12-06
+
+### Added
+- VoiceOver's web commands (Apple's vo27972): `VO+Command+N` / `VO+Command+Shift+N` move VoiceOver's cursor to the next / previous auto web spot (the rotor's Web Spots items, headings and landmarks: low confidence), `VO+Command+F` / `VO+Command+Shift+F` to the next / previous frame, as rotor jumps do, "(no more)" when there is none
+- Web spots: `VO+Command+Shift+}` sets one on the item in VoiceOver's cursor, `VO+Command+Shift+{` removes it ("Web spot created" / "Web spot removed": Apple doesn't document the words, low confidence), `VO+Command+]` / `VO+Command+[` move between them; kept per tab and URL for the session (`BracketRight` / `BracketLeft` and Shift with `]` / `[` work too)
+- `VO+B` reads from the top of the web page to the VoiceOver cursor, which stays; `VO+Command+PageDown` / `VO+Command+PageUp` read the next / previous sentence from the cursor's item (split as `VO+S` splits it), going on to the next item outside its paragraph
+- `VO+Shift+I` (and `VO+Shift+|`, Apple's current key) reads the page's statistics from the rotor's lists, "3 headings, 12 links, 2 form controls, 1 table, 4 landmarks" (low confidence on the wording, kept in `voPageStatistics`)
+- `TestVoPageStatistics`; `TestParseKeyVoiceOver`, `TestVoiceOverKeys`, `TestE2EVoiceOverRotor`, `TestE2EVoiceOverFindCommands`, `TestE2EVoiceOverTextCommands`, `TestE2EVoiceOverCursor` and `TestE2ELiveRegionTabsAndFrames` cover the new keys
+
+
+### Changed
+- The README and the agent's prompt (`render.go`, `SCREEN_READER.md`) list the web commands; NVDA is unchanged
+
 ## [0.151.0] - 2026-12-06
 
 ### Added
@@ -1682,6 +1695,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.152.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.151.0...v0.152.0
 [0.151.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.150.0...v0.151.0
 [0.150.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.149.0...v0.150.0
 [0.149.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.148.0...v0.149.0

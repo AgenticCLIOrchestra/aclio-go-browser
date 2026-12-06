@@ -102,6 +102,27 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 	if open {
 		t.Error("the rotor is still open after Return")
 	}
+	// VO+Command+N / Shift+N move by the auto web spots (the rotor's Web
+	// Spots, headings and landmarks) from the cursor, whatever list the
+	// rotor is on; "(no more)" past the last. VO+Shift+I reads the page's
+	// statistics.
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+Command+N", []string{"Prices heading level 2"}},
+		{"VO+Command+Shift+N", []string{"Products heading level 2"}},
+		{"VO+Command+N", []string{"Prices heading level 2"}},
+		{"VO+Command+N", []string{"Details heading level 3"}},
+		{"VO+Command+N", []string{"(no more)"}},
+		{"VO+Shift+I", []string{"4 headings, 3 links, 1 form control, 0 tables, 2 landmarks"}},
+		{"VO+Command+F", []string{"(no more)"}}, // no frames
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(vo, c.want) || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "reach") {
+			t.Errorf("%s: VoiceOver %q (NVDA %q), results %q, want %q", c.key, vo, nvda, results, c.want)
+		}
+	}
 	if keys := pageKeys(t, b); len(keys) != 0 {
 		t.Errorf("the page got keys %v", keys)
 	}
@@ -384,6 +405,19 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 		{"VO+Command+S", []string{"(no more)"}}, // the only link
 		{"VO+Command+D", []string{"Cancel", "button", buttonHint}},
 		{"VO+Command+Shift+S", []string{"Save", "button", buttonHint}},
+		// Web spots: VO+Command+Shift+} sets one on the cursor's item,
+		// VO+Command+Shift+{ removes it, VO+Command+] / [ move between them.
+		{"VO+Command+[", []string{"(no more)"}}, // none yet
+		{"VO+Command+Shift+}", []string{"Web spot created"}},
+		{"VO+Command+H", []string{"Mid", "heading level 2"}},
+		{"VO+Command+Shift+}", []string{"Web spot created"}},
+		{"VO+Command+[", []string{"Save button"}}, // focused already: VoiceOver says it
+		{"VO+Command+]", []string{"Mid heading level 2"}},
+		{"VO+Command+]", []string{"(no more)"}},
+		{"VO+Command+Shift+{", []string{"Web spot removed"}},
+		{"VO+Command+Shift+{", nil}, // none here now
+		{"VO+Command+[", []string{"Save button"}},
+		{"VO+Command+]", []string{"(no more)"}},
 	})
 	if _, vo, _ := browseStep(t, b, press("VO+F")); !reflect.DeepEqual(vo, []string{"Find"}) {
 		t.Errorf("VO+F: VoiceOver %q", vo)
@@ -640,6 +674,15 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); !reflect.DeepEqual(nvda, []string{"Top", "link"}) || !reflect.DeepEqual(vo, []string{"Top", "link", linkHint}) {
 		t.Errorf("VO+ArrowLeft from the button: NVDA %q, VoiceOver %q, want \"Top\", \"link\", VoiceOver then the hint", nvda, vo)
 	}
+	// VO+B reads from the top of the page to the cursor, which stays there:
+	// VO+ArrowRight goes on from the link.
+	want := []string{"Welcome", "heading level 1", "Fresh fruit daily. Order today.", "Logo", "image", "list", "2 items", "Apples", "1 of 2", "Pears", "2 of 2", "Top", "link"}
+	if nvda, vo, _ := browseStep(t, b, press("VO+B")); len(nvda) != 0 || !reflect.DeepEqual(vo, want) {
+		t.Errorf("VO+B: NVDA %q, VoiceOver %q, want %q", nvda, vo, want)
+	}
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"Go", "button", buttonHint}) {
+		t.Errorf("VO+ArrowRight after VO+B: VoiceOver %q, want the button after the link", vo)
+	}
 }
 
 // VO+Space on a button the VoiceOver cursor moved to clicks it; VO-Home and
@@ -758,6 +801,29 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 	want := []string{"Fresh fruit daily. Order today.", "Logo", "image", "list", "2 items", "Apples", "1 of 2", "Pears", "2 of 2", "Top", "link", "Go", "button"}
 	if len(nvda) != 0 || !reflect.DeepEqual(vo, want) {
 		t.Errorf("VO+A: NVDA %q, VoiceOver %q, want %q", nvda, vo, want)
+	}
+	// VO+B reads from the top to the cursor, which stays; VO+Command+PageDown
+	// / PageUp read the next / previous sentence, on past the paragraph into
+	// the next item outside it, "(no more)" at the top.
+	browseStep(t, b, press("VO+Shift+Home"), press("VO+ArrowRight"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+B", []string{"Welcome", "heading level 1", "Fresh fruit daily. Order today."}},
+		{"VO+S", []string{"Fresh fruit daily."}}, // the cursor didn't move
+		{"VO+Command+PageDown", []string{"Order today."}},
+		{"VO+Command+PageDown", []string{"Logo"}},
+		{"VO+Command+PageUp", []string{"Order today."}},
+		{"VO+Command+PageUp", []string{"Fresh fruit daily."}},
+		{"VO+Command+PageUp", []string{"Welcome"}},
+		{"VO+Command+PageUp", []string{"(no more)"}},
+		{"VO+S", []string{"Welcome"}}, // the cursor moved with the sentences
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
+		}
 	}
 }
 

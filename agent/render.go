@@ -185,9 +185,13 @@ Actions menu (Press, Increment / Decrement, Show menu, as the item has them):
 ArrowUp / ArrowDown move through it, Return performs, Escape closes, and keys
 go to it while it is open. VO+Shift+Escape goes to the top of the page.
 VO+A reads from the
-VoiceOver cursor to the end. VO+L / VO+P / VO+S / VO+W / VO+C read the line,
+VoiceOver cursor to the end, VO+B from the top of the page to the cursor
+(which stays). VO+L / VO+P / VO+S / VO+W / VO+C read the line,
 paragraph, sentence, word and character there; VO+W again spells the word,
-VO+C again says the character phonetically ("alpha"). The VoiceOver cursor
+VO+C again says the character phonetically ("alpha"). VO+Command+PageDown /
+VO+Command+PageUp read the next / previous sentence, going on past the
+paragraph. VO+Shift+I reads the page's statistics ("3 headings, 12 links, 2
+form controls, 1 table, 4 landmarks"). The VoiceOver cursor
 is VoiceOver's own, apart from NVDA's: landing on a focusable item focuses it
 (that focus change is announced by both readers, as any is), and moving focus
 (Tab) brings the cursor there; the rotor (below) moves the same cursor. A VO+
@@ -432,8 +436,13 @@ J control, G graphic, P plain text, E misspelled word, Q blockquote, W
 blockquote of the same level, D a different kind of item, S the same kind, B /
 I / U bold / italic / underlined text, C / K / O a style / colour / font
 change. VO+F opens VoiceOver's Find field (type the text, then Enter); VO+G /
-VO+Shift+G find it again forwards / backwards. VoiceOver says the item it
-lands on; "(no more)" means it found nothing (it plays a sound).
+VO+Shift+G find it again forwards / backwards. VO+Command+N / VO+Command+F
+(with Shift, back) move to the next auto web spot (a heading or landmark) /
+frame. VO+Command+Shift+} sets a web spot on the item in the VoiceOver cursor
+("Web spot created"), VO+Command+Shift+{ removes it, and VO+Command+] /
+VO+Command+[ move to the next / previous web spot (kept per tab and page).
+VoiceOver says the item it lands on; "(no more)" means it found nothing (it
+plays a sound).
 VO+Q turns single-key Quick Nav on and off: letters outside text fields then
 jump instead of reaching the page (b button, h heading, 1-6 heading of that
 level, l link, t table, and the find letters above; with Shift, back).
