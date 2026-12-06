@@ -98,10 +98,12 @@ func TestE2EFocusModeEditing(t *testing.T) {
 	expect("ArrowUp", []string{"one"}, press("ArrowUp"))
 	expect("ArrowDown", []string{"two"}, press("ArrowDown"))
 
-	focus("#lb", []string{"Food", "list", "Fruit", "grouping", "Apple", "1 of 2"})
-	expect("ArrowDown", []string{"Pear", "2 of 2"}, press("ArrowDown"))
-	expect("ArrowDown", []string{"Vegetables", "grouping", "Leek", "1 of 1"}, press("ArrowDown"))
-	expect("ArrowUp", []string{"Fruit", "grouping", "Pear", "2 of 2"}, press("ArrowUp"))
+	// The groups are embedded groups to Chromium, which it looks through:
+	// the options are one set (AXNode::IsEmbeddedGroup).
+	focus("#lb", []string{"Food", "list", "Fruit", "grouping", "Apple", "1 of 3"})
+	expect("ArrowDown", []string{"Pear", "2 of 3"}, press("ArrowDown"))
+	expect("ArrowDown", []string{"Vegetables", "grouping", "Leek", "3 of 3"}, press("ArrowDown"))
+	expect("ArrowUp", []string{"Fruit", "grouping", "Pear", "2 of 3"}, press("ArrowUp"))
 
 	// A focusable <div> is a section to NVDA (Chrome's IA2_ROLE_SECTION);
 	// VoiceOver says no role for it.

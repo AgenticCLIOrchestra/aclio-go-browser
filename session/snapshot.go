@@ -294,6 +294,9 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	if t := cellTable(ax.Role, ax.Context, ax.ContextIDs); t != 0 {
 		fe.TableCell = focusedCell(s, t, ax.NodeID)
 	}
+	// The position NVDA reads: Chromium's (see orderedset.go).
+	positions := &nvdaPositions{s: s}
+	fe.NVDAPosInSet, fe.NVDASetSize = positions.of(fe.NodeID, fe.Role, fe.ChromeRole)
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing {
 		current, sort := ad.Current, ad.Sort
 		adID, err := callForObject(s, id, activeDescendantJS)
@@ -319,6 +322,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		if t := cellTable(ax.Role, ax.Context, ax.ContextIDs); t != 0 {
 			ad.TableCell = focusedCell(s, t, ax.NodeID)
 		}
+		ad.NVDAPosInSet, ad.NVDASetSize = positions.of(ad.NodeID, ad.Role, ad.ChromeRole)
 	}
 	return nil
 }
@@ -1079,10 +1083,11 @@ const focusedElementJS = `function () {
     if (!v || v === 'false') return undefined;
     return ['page', 'step', 'location', 'date', 'time'].includes(v) ? v : 'true';
   };
-  // Position in a set ("2 of 5"), which the accessibility tree doesn't give:
-  // the page's aria-posinset / aria-setsize, otherwise counted the way
-  // Chromium does: radios sharing a name in the same form, or visible
-  // siblings with the same role.
+  // VoiceOver's position in a set ("2 of 5"), which the accessibility tree
+  // CDP gives doesn't have: the page's aria-posinset / aria-setsize,
+  // otherwise counted from the DOM: radios sharing a name in the same form,
+  // or visible siblings with the same role. NVDA's is Chromium's ordered
+  // set computation instead (orderedset.go).
   const SET_ROLES = new Set(['radio', 'option', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'treeitem', 'listitem']);
   const roleOf = (n) => {
     const r = (n.getAttribute('role') || '').trim().split(/\s+/)[0];

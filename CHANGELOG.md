@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.147.0] - 2026-12-06
+
+### Added
+- `FocusedElement.NVDAPosInSet` / `NVDASetSize` and the same on `ActiveDescendant` (not part of the JSON): the position NVDA reads, Chromium's own (`session/orderedset.go`, a port of `AXTree::GetPosInSet` / `GetSetSize`)
+- `TestE2ENVDAPosition`, `TestAnnounceNVDAPosition`, and unit tests of the ported ordered set computation (`TestOrderedSet…`, `TestSetDOMFrom`)
+
+### Changed
+- NVDA says the position ("3 of 5") Chromium gives it as IAccessible2's `groupPosition`, worked out by Chromium's ordered set rules over its accessibility tree, in place of the DOM count of siblings with the same role: options each wrapped in a `<div>`, or in groups inside a list box, count together; a menu's menu items, check box and radio menu items are one set; a flattened tree is split into sets by `aria-level`; articles in a feed, terms in a description list, a tree grid's focusable rows and summaries have one too; hidden items are skipped but in a collapsed combo box; `aria-posinset` / `aria-setsize` combine with the count rather than replace it, so NVDA never says "6 of 5". NVDA reads it for any role, only when 0 < number <= total (speech's `getPropertiesSpeech`), on focus, for an active descendant, on NVDA+Tab and in object navigation, which said none before
+- VoiceOver's position (`posInSet` / `setSize` in the JSON) is unchanged; the README no longer calls its DOM count Chromium's
+
 ## [0.146.0] - 2026-12-06
 
 ### Added
@@ -1615,6 +1625,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.147.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.146.0...v0.147.0
 [0.146.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.145.0...v0.146.0
 [0.145.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.144.0...v0.145.0
 [0.144.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.143.0...v0.144.0

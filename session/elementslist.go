@@ -233,6 +233,7 @@ func controlElement(loc *nvdalocale.Locale, d *elementsList) *preset.FocusedElem
 		name, _ := stripAccel(label)
 		fe := &preset.FocusedElement{Role: str("radio"), Name: str(name), NodeID: 100 + d.kind,
 			PosInSet: num(d.kind + 1), SetSize: num(len(elementTypes)),
+			NVDAPosInSet: d.kind + 1, NVDASetSize: len(elementTypes),
 			Context: append(dialog, preset.ContextItem{Role: "group", Name: nvdalocale.T(loc, "", "Type:")})}
 		fe.Checked, fe.KeyShortcuts = str("true"), accelOf(label)
 		return fe
@@ -254,7 +255,8 @@ func controlElement(loc *nvdalocale.Locale, d *elementsList) *preset.FocusedElem
 			}
 		}
 		fe := &preset.FocusedElement{Role: str("treeitem"), Name: str(d.elements[i].label), NodeID: 1000 + i,
-			PosInSet: num(pos), SetSize: num(size), Context: append(dialog, preset.ContextItem{Role: "tree"})}
+			PosInSet: num(pos), SetSize: num(size), NVDAPosInSet: pos, NVDASetSize: size,
+			Context: append(dialog, preset.ContextItem{Role: "tree"})}
 		fe.Level = num(level)
 		if hasChildren(d, i) {
 			x := d.expanded[i]

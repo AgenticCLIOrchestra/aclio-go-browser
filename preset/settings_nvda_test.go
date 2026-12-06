@@ -62,7 +62,7 @@ func TestNVDABrowseCategorySettings(t *testing.T) {
 // Off, an element's description, keyboard shortcut and position aren't
 // spoken; with landmarks off, neither are the landmarks focus moves into.
 func TestAnnounceNVDASettings(t *testing.T) {
-	item := &FocusedElement{Role: ptr("option"), Name: ptr("Apple"), NodeID: 3, PosInSet: ptr(1), SetSize: ptr(3),
+	item := &FocusedElement{Role: ptr("option"), Name: ptr("Apple"), NodeID: 3, PosInSet: ptr(1), SetSize: ptr(3), NVDAPosInSet: 1, NVDASetSize: 3,
 		Description: ptr("Red fruit"), AXState: AXState{Selected: ptr(true), KeyShortcuts: ptr("Alt+A")}}
 	if got, want := AnnounceNVDA(nil, nil, item, nil), []string{"Apple", "Red fruit", "Alt+A", "1 of 3"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("defaults = %q, want %q", got, want)

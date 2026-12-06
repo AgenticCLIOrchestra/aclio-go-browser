@@ -2,6 +2,7 @@ package preset
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -40,8 +41,8 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("slider"), Name: ptr("Vol"), Value: ptr("30"), Aria: map[string]string{"aria-valuetext": "30 percent"}}, []string{"Vol", "slider", "30 percent"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), Value: ptr("a@b.c"), AXState: AXState{ReadOnly: true}}, []string{"Email", "edit", "read only", "a@b.c"}}, // its text after the rest (getObjectSpeech's text content)
 		{&FocusedElement{Role: ptr("link"), Name: ptr("Home"), Value: ptr("https://example.com/")}, []string{"Home", "link"}},
-		{&FocusedElement{Role: ptr("tab"), Name: ptr("General"), AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(1), SetSize: ptr(3)}, []string{"General", "tab", "selected", "1 of 3"}},
-		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Copy"), PosInSet: ptr(2), SetSize: ptr(4)}, []string{"Copy", "2 of 4"}},
+		{&FocusedElement{Role: ptr("tab"), Name: ptr("General"), AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(1), SetSize: ptr(3), NVDAPosInSet: 1, NVDASetSize: 3}, []string{"General", "tab", "selected", "1 of 3"}},
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Copy"), PosInSet: ptr(2), SetSize: ptr(4), NVDAPosInSet: 2, NVDASetSize: 4}, []string{"Copy", "2 of 4"}},
 		{&FocusedElement{Role: ptr("menuitemcheckbox"), Name: ptr("Wrap"), AXState: AXState{Checked: ptr("false")}}, []string{"Wrap", "not checked"}},
 		{&FocusedElement{Role: ptr("menuitemradio"), Name: ptr("Small"), AXState: AXState{Checked: ptr("true")}}, []string{"Small", "radio menu item", "checked"}},
 		{&FocusedElement{Role: ptr("treeitem"), Name: ptr("src"), AXState: AXState{Level: ptr(1), Expanded: ptr(false)}}, []string{"level 1", "src", "collapsed"}},
@@ -63,12 +64,48 @@ func TestAnnounceNVDARoles(t *testing.T) {
 	}
 }
 
+// NVDA reads its own position, Chromium's (NVDAPosInSet / NVDASetSize), for
+// any role, and only when it makes sense (0 < number <= total); VoiceOver
+// keeps PosInSet / SetSize, for its roles.
+func TestAnnounceNVDAPosition(t *testing.T) {
+	// An option wrapped in a <div>: 1 of 1 to the DOM count, 3 of 5 to Chromium.
+	opt := &FocusedElement{Role: ptr("option"), Name: ptr("Cherry"), NodeID: 1, AXState: AXState{Selected: ptr(true)},
+		PosInSet: ptr(1), SetSize: ptr(1), NVDAPosInSet: 3, NVDASetSize: 5}
+	if got, want := AnnounceNVDA(nil, nil, opt, nil), []string{"Cherry", "3 of 5"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA = %q, want %q", got, want)
+	}
+	if got, want := Announce(opt, nil, ""), []string{"Cherry", "selected", "1 of 1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("VoiceOver = %q, want %q", got, want)
+	}
+	// An article in a feed: NVDA has no list of roles.
+	art := &FocusedElement{Role: ptr("article"), Name: ptr("News"), NodeID: 2, NVDAPosInSet: 2, NVDASetSize: 4}
+	if got := AnnounceNVDA(nil, nil, art, nil); got[len(got)-1] != "2 of 4" {
+		t.Errorf("article: NVDA = %q, want it to end in 2 of 4", got)
+	}
+	if got := Announce(art, nil, ""); slices.Contains(got, "2 of 4") {
+		t.Errorf("article: VoiceOver = %q, want no position", got)
+	}
+	// No position past the total, or without one.
+	for _, p := range [][2]int{{6, 5}, {2, 0}, {0, 3}} {
+		it := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Copy"), NodeID: 3, NVDAPosInSet: p[0], NVDASetSize: p[1]}
+		if got, want := AnnounceNVDA(nil, nil, it, nil), []string{"Copy"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%d of %d: NVDA = %q, want %q", p[0], p[1], got, want)
+		}
+	}
+	// An active descendant's too, on NVDA+Tab (QUERY).
+	lb := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 10, ActiveDescendant: &ActiveDescendant{
+		Role: ptr("option"), Name: ptr("Fig"), NodeID: 11, PosInSet: ptr(1), SetSize: ptr(1), NVDAPosInSet: 4, NVDASetSize: 5}}
+	if got := NVDAReportFocus(nil, nil, lb); !slices.Contains(got, "4 of 5") || slices.Contains(got, "1 of 1") {
+		t.Errorf("NVDA+Tab = %q, want 4 of 5", got)
+	}
+}
+
 // Landmarks are "… landmark"; unnamed groupings are silent; lists and
 // named regions are spoken.
 func TestAnnounceNVDAContext(t *testing.T) {
 	prev := radioAsc()
 	next := radioAsc()
-	next.NodeID, next.Name, next.Checked, next.PosInSet = 8, ptr("Descending"), ptr("false"), ptr(2)
+	next.NodeID, next.Name, next.Checked, next.PosInSet, next.NVDAPosInSet = 8, ptr("Descending"), ptr("false"), ptr(2), 2
 	if got, want := AnnounceNVDA(nil, nil, next, prev), []string{"Descending", "radio button", "not checked", "2 of 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("same group = %q, want %q", got, want)
 	}
@@ -165,7 +202,7 @@ func TestAnnounceNVDAActiveDescendant(t *testing.T) {
 		return &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 10, ActiveDescendant: ad}
 	}
 	opt := func(id int, name string, selected bool, pos int) *ActiveDescendant {
-		return &ActiveDescendant{Role: ptr("option"), Name: ptr(name), NodeID: id, AXState: AXState{Selected: ptr(selected)}, PosInSet: ptr(pos), SetSize: ptr(3)}
+		return &ActiveDescendant{Role: ptr("option"), Name: ptr(name), NodeID: id, AXState: AXState{Selected: ptr(selected)}, PosInSet: ptr(pos), SetSize: ptr(3), NVDAPosInSet: pos, NVDASetSize: 3}
 	}
 	a, b := opt(11, "Apple", true, 1), opt(12, "Banana", false, 2)
 	if got, want := AnnounceNVDA(nil, nil, lb(a), nil), []string{"Fruit", "list", "Apple", "1 of 3"}; !reflect.DeepEqual(got, want) {
@@ -252,7 +289,7 @@ func TestAnnounceNVDASilence(t *testing.T) {
 // NVDA+Tab speaks the focus object alone (its active descendant when it has
 // one), and its role even where focus leaves it unspoken.
 func TestNVDAReportFocus(t *testing.T) {
-	opt := &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 11, AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(1), SetSize: ptr(3)}
+	opt := &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 11, AXState: AXState{Selected: ptr(true)}, PosInSet: ptr(1), SetSize: ptr(3), NVDAPosInSet: 1, NVDASetSize: 3}
 	lb := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 10, ActiveDescendant: opt,
 		Context: []ContextItem{{Role: "main"}}}
 	if got, want := NVDAReportFocus(nil, nil, lb), []string{"Apple", "list item", "1 of 3"}; !reflect.DeepEqual(got, want) {

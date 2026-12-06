@@ -134,12 +134,20 @@ type Tab struct {
 // them all, every turn.
 //
 // PosInSet and SetSize are the element's position in its set and the set's
-// size, as a screen reader announces them ("2 of 5"): aria-posinset /
+// size, as VoiceOver announces them ("2 of 5"): aria-posinset /
 // aria-setsize when the page sets them, otherwise counted from the DOM, as
-// Chromium's accessibility tree doesn't report them: radios with the same
-// name in the same form, or visible siblings with the same role (options,
-// tabs, menu items, tree items, list items, …). They are set only for
-// elements in such a set.
+// the accessibility tree CDP gives doesn't report them: radios with the
+// same name in the same form, or visible siblings with the same role
+// (options, tabs, menu items, tree items, list items, …). They are set only
+// for elements in such a set.
+//
+// NVDAPosInSet and NVDASetSize are the position NVDA reads instead
+// (IAccessible2's groupPosition): Chromium's own ordered set computation
+// over its accessibility tree (AXTree::GetPosInSet / GetSetSize), which
+// looks through generic wrappers, counts the three kinds of menu item
+// together, splits a flattened tree by aria-level and combines
+// aria-posinset / aria-setsize with its count; 0 when Chromium gives none.
+// They are not part of the JSON.
 //
 // NodeID is Chromium's id for the element's DOM node, stable while the node
 // lives (0 when unknown). Announce uses it to tell whether focus moved; it is
@@ -159,6 +167,8 @@ type FocusedElement struct {
 	Context      []ContextItem `json:"context,omitempty"`      // ancestors a screen reader may announce, outermost first
 	PosInSet     *int          `json:"posInSet,omitempty"`     // its position in its set ("2" of 5), see below
 	SetSize      *int          `json:"setSize,omitempty"`      // the size of that set
+	NVDAPosInSet int           `json:"-"`                      // the position NVDA reads, see above
+	NVDASetSize  int           `json:"-"`                      // the set size NVDA reads
 	NodeID       int           `json:"-"`                      // Chromium's DOM node id, to tell whether focus moved
 	ChromeRole   string        `json:"-"`                      // Chromium's internal role (Video, Canvas, …) when Role stands in for one
 	// Caret is an editable field's text at its caret, which NVDA reads on
@@ -315,8 +325,8 @@ type ContextItem struct {
 // ActiveDescendant is the item a focused composite widget designates via
 // aria-activedescendant: what a screen reader announces while DOM focus stays
 // on the container. Missing is set when the id resolves to no element. Role,
-// Name, NameSources, Value, Description, PosInSet, SetSize, NodeID, AXState
-// and Aria follow the same rules as on
+// Name, NameSources, Value, Description, PosInSet, SetSize, NVDAPosInSet,
+// NVDASetSize, NodeID, AXState and Aria follow the same rules as on
 // FocusedElement.
 type ActiveDescendant struct {
 	Role        *string      `json:"role,omitempty"`
@@ -327,8 +337,11 @@ type ActiveDescendant struct {
 	Description *string      `json:"description,omitempty"`
 	PosInSet    *int         `json:"posInSet,omitempty"`
 	SetSize     *int         `json:"setSize,omitempty"`
-	NodeID      int          `json:"-"`
-	ChromeRole  string       `json:"-"`
+	// NVDAPosInSet and NVDASetSize are as FocusedElement's.
+	NVDAPosInSet int    `json:"-"`
+	NVDASetSize  int    `json:"-"`
+	NodeID       int    `json:"-"`
+	ChromeRole   string `json:"-"`
 	// LastTreeLevel and TrackTreeLevel are as FocusedElement's.
 	LastTreeLevel  *int `json:"-"`
 	TrackTreeLevel bool `json:"-"`
