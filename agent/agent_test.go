@@ -126,6 +126,9 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 		!strings.Contains(text, "NVDA+Numpad8") || !strings.Contains(text, "NVDA+F9 marks the start") {
 		t.Error("blind preset's prompt doesn't explain review mode, the review cursor and object navigation")
 	}
+	if !strings.Contains(text, "VoiceOver's keys are written VO+") || !strings.Contains(text, "VO+Shift+ArrowDown interacts") {
+		t.Error("blind preset's prompt doesn't explain VoiceOver's keys")
+	}
 	if strings.Contains(text, "laptop keyboard layout") {
 		t.Error("a desktop layout preset's prompt explains the laptop layout")
 	}

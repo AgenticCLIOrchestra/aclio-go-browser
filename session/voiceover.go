@@ -5,16 +5,20 @@ import (
 	"fmt"
 	neturl "net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/rivo/uniseg"
 )
 
-// VoiceOver's keys, as Apple's VoiceOver guide describes them: its rotor
-// (VO-U, VO-Command-arrows), VO-Shift-U and its Item Chooser (VO-I) ("Use
+// VoiceOver's keys, as Apple's VoiceOver guide describes them: its
+// VoiceOver cursor (navigation and general commands: VO-arrows,
+// VO-Shift-Down / Up, VO-Home / End, VO-Space, VO-A, VO-L / P / S / W / C),
+// its rotor (VO-U, VO-Command-arrows), VO-Shift-U and its Item Chooser (VO-I) ("Use
 // the VoiceOver rotor on Mac", "Use the Item Chooser"); its find commands
 // (VO-Command-letter, "VoiceOver commands for finding items", cpvokys08) and
 // VO-F / VO-G / VO-Shift-G (find text); and Quick Nav (vo27943): arrow-key
@@ -42,31 +46,39 @@ import (
 // name, then the selected item). Web Spots stands in for VoiceOver's
 // automatic web spots by the page's headings and landmarks (low
 // confidence). Arrow-key Quick Nav turns the same rotor (Left+Up /
-// Right+Up) and moves by it (Up / Down), as VO-Command-arrows do.
+// Right+Up) and moves by it (Up / Down), as VO-Command-arrows do; its
+// other arrows are VoiceOver cursor commands (Left / Right VO-Left /
+// Right, Right+Down / Left+Down VO-Shift-Down / Up, Up+Down VO-Space).
 //
-// VoiceOver's cursor here is minimal: where VoiceOver's keys last took it,
-// or keyboard focus once focus has moved since (VoiceOver's cursor follows
-// keyboard focus), or the top of the page. The rotor moves focus with it
-// when the item can take focus; the find commands, Quick Nav's Left /
-// Right and single-key Quick Nav move only the cursor, walking NVDA's
-// virtual buffer of the page (built afresh, NVDA's own cursor untouched):
-// its fields (links, headings, buttons, form fields, graphics, lists,
-// tables, landmarks, …) and the plain text outside single-line fields, in
-// document order, each said as preset.Announce words it. When nothing is
-// found VoiceOver plays a sound and says nothing: recorded as VoiceOver's
-// "(no more)", an approximation.
+// The VoiceOver cursor is VoiceOver's own, one per tab, apart from focus and
+// from NVDA's browse mode cursor. Its items come from the page's
+// accessibility tree (its iframes' documents included), in DOM order
+// (VoiceOver Utility › Web › Navigation's default): static text, and each
+// element VoiceOver reads as one item (a heading, link, button, image, form
+// control, list item, cell, anything focusable). A group (a list, table,
+// row, group, toolbar, landmark, …) is one item too, until VO-Shift-Down
+// interacts with it and the cursor moves among its own items. Generic
+// containers and paragraphs are left out, their contents in their place.
+// The rotor, the find commands and single-key Quick Nav move the same
+// cursor; they search NVDA's virtual buffer of the page (built afresh,
+// NVDA's own cursor untouched), and the item they land on is said as
+// preset.Announce words it. When nothing is found VoiceOver plays a sound
+// and says nothing: recorded as VoiceOver's "(no more)", an approximation.
+//
+// VoiceOver's defaults "keyboard focus follows VoiceOver cursor" and
+// "VoiceOver cursor follows keyboard focus" (VoiceOver Utility ›
+// Navigation) are on: the cursor landing on a focusable item focuses it
+// (the focus change is announced as any is, by both readers, saying the
+// item), and focus moving (Tab, a click, the page's script) brings the
+// cursor to the focused element. Only a new document starts a tab's cursor
+// over (attachAnnouncer): a same-page link moves it to the element the
+// fragment names (fragmentMove), a pushState route keeps it.
 
 // voState is VoiceOver's own state, on the announcer.
 type voState struct {
-	// url is the page's URL at VoiceOver's last key: a fragment changed
-	// since moves the cursor to its target (fragmentMove).
-	url string
-	// cursor is the backendDOMNodeId the VoiceOver cursor is on (0: it
-	// follows focus), set while focus was on cursorFocus (0 for none).
-	cursor, cursorFocus int
-	// scope is the items VoiceOver is interacting with (backendDOMNodeIds),
-	// outermost first.
-	scope []int
+	// cursors are the VoiceOver cursors, one per tab (by its
+	// playwright.Page).
+	cursors map[any]*voCursor
 	// rotor is the rotor's chosen list, by name ("": the first).
 	rotor string
 	// menu is the open rotor menus or Item Chooser, nil for none.
@@ -77,6 +89,27 @@ type voState struct {
 	// text searched last.
 	find     string
 	findOpen bool
+}
+
+// voCursor is the VoiceOver cursor in one tab.
+type voCursor struct {
+	// url is the page's URL at the cursor's last key: a fragment changed
+	// since moves the cursor to the element it names (fragmentMove).
+	url string
+	// item is the accessibility node id of the item under it, "" before
+	// the first item of the document, and backend that item's
+	// backendDOMNodeId (0 for none). The groups it is interacting with
+	// are the item's (see voLocate).
+	item    string
+	backend int
+	// focus is the backendDOMNodeId of the element focus (or the rotor,
+	// a find command, a fragment) last moved to, for the cursor to follow
+	// at its next key; 0 for none.
+	focus int
+	// lastKey is the VO key pressed last, repeats how often it was pressed
+	// again since, with nothing else between (VO-W-W, VO-C-C).
+	lastKey string
+	repeats int
 }
 
 // voNoMore is what is recorded when VoiceOver finds nothing: it plays a
@@ -257,11 +290,14 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	// Only a new document starts the cursor over (attachAnnouncer): a
 	// same-page link or a pushState route keeps it, and a fragment moves it
 	// to the element it names, as VoiceOver follows a link into the page.
-	if url := a.page.URL(); url != a.vo.url {
-		if frag, ok := fragmentMove(a.vo.url, url); ok {
-			voToFragment(a, frag)
+	if cur := voCursorOf(a); a.page != nil && a.page.URL() != cur.url {
+		url := a.page.URL()
+		if frag, ok := fragmentMove(cur.url, url); ok {
+			if id := voFragmentTarget(a, frag); id != 0 {
+				cur.focus = id
+			}
 		}
-		a.vo.url = url
+		cur.url = url
 	}
 	if open {
 		msg, err := voMenuKey(a, k)
@@ -273,6 +309,7 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	if !k.vo {
 		return voQuickNavKey(a, k, chord)
 	}
+	voCountRepeat(voCursorOf(a), k)
 	plainVO := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.nvda
 	shiftVO := k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.nvda
 	base := strings.ToLower(k.base)
@@ -363,7 +400,8 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	case shiftVO && base == "f":
 		return handled("VoiceOver command not simulated: VO+Shift+F opens VoiceOver's Find Commands menu. Nothing happened, and the key reached neither NVDA nor the page.")
 	}
-	return handled("That VoiceOver command isn't simulated (VoiceOver has VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter, VO+F, VO+G, VO+Q and VO+Shift+Q here): nothing happened, and the key reached neither NVDA nor the page.")
+	msg, err := voCursorKey(a, k)
+	return true, msg, err
 }
 
 // voMenuKey handles k while the rotor menus or Item Chooser are open.
@@ -673,33 +711,24 @@ func voChooserItems(a *announcer, buf *vbuf) []voItem {
 	return out
 }
 
-// voCursorNode is the node VoiceOver's cursor is on in buf: where its keys
-// took it, unless focus has moved since; else the focused element; -1 for
-// the top of the page.
+// voCursorNode is the node VoiceOver's cursor is on in buf: where focus (or
+// the rotor, a find command, a fragment) last took it, else its item, else
+// the focused element; -1 for the top of the page.
 func voCursorNode(a *announcer, buf *vbuf) int {
-	focus := voFocus(a)
-	if a.vo.cursor != 0 && a.vo.cursorFocus == focus {
-		if n, ok := buf.byBackend[a.vo.cursor]; ok {
+	cur := voCursorOf(a)
+	for _, id := range []int{cur.focus, cur.backend, voFocusID(a)} {
+		if id == 0 {
+			continue
+		}
+		if n, ok := buf.byBackend[id]; ok {
 			return n
 		}
-	}
-	if n, ok := buf.byBackend[focus]; ok && focus != 0 {
-		return n
 	}
 	return -1
 }
 
-// voCursor is voCursorNode, VoiceOver no longer interacting with anything
-// once focus has moved away from where its cursor was put.
-func voCursor(a *announcer, buf *vbuf) int {
-	if a.vo.cursorFocus != voFocus(a) {
-		a.vo.cursor, a.vo.scope = 0, nil
-	}
-	return voCursorNode(a, buf)
-}
-
-// voFocus is the focused element's backendDOMNodeId, 0 for none.
-func voFocus(a *announcer) int {
+// voFocusID is the focused element's backendDOMNodeId, 0 for none.
+func voFocusID(a *announcer) int {
 	if a.last == nil {
 		return 0
 	}
@@ -733,11 +762,10 @@ func voNext(a *announcer, buf *vbuf, items []voItem, forward bool) (voItem, bool
 
 // voJump moves VoiceOver's cursor to it, and focus too when it can take
 // focus: focus moving speaks it, as any focus change; otherwise VoiceOver
-// says its text.
+// says its text. The cursor is on the item from the next key.
 func voJump(a *announcer, buf *vbuf, it voItem) error {
 	id := buf.nodes[it.node].ax.BackendNodeID
-	a.vo.cursor = id
-	if id != 0 && isFocusable(buf, it.node) && voFocus(a) != id {
+	if id != 0 && isFocusable(buf, it.node) && voFocusID(a) != id {
 		if err := cdpSend(a.cdp, "DOM.focus", map[string]any{"backendNodeId": id}, &struct{}{}); err != nil {
 			return fmt.Errorf("VoiceOver couldn't focus the item: %w", err)
 		}
@@ -745,7 +773,9 @@ func voJump(a *announcer, buf *vbuf, it voItem) error {
 	} else {
 		sayVO(a, it.text)
 	}
-	a.vo.cursorFocus = voFocus(a)
+	if id != 0 {
+		voCursorOf(a).focus = id
+	}
 	return nil
 }
 
@@ -898,53 +928,29 @@ func voToggleArrows(a *announcer) string {
 	return "VoiceOver turned arrow-key Quick Nav off: the arrow keys reach the page again."
 }
 
-// voArrowKey is an arrow key, or two together, with arrow-key Quick Nav on.
+// voArrowKey is an arrow key, or two together, with arrow-key Quick Nav on:
+// Left / Right, Right+Down / Left+Down and Up+Down are the VoiceOver cursor's
+// VO-Left / VO-Right, VO-Shift-Down / VO-Shift-Up and VO-Space (Apple's
+// Quick Nav commands); Left+Up / Right+Up turn the rotor, and Up / Down move
+// by it.
 func voArrowKey(a *announcer, k key, chord string) (bool, *string, error) {
 	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
-	buf, err := voFindBuf(a, false)
-	if err != nil {
-		return true, nil, err
+	cursorKey := func(ck key) (bool, *string, error) {
+		msg, err := voCursorKey(a, ck)
+		return true, msg, err
 	}
-	cur := voCursor(a, buf)
 	switch chord {
 	case "Down+Up":
-		n := cur
-		for n >= 0 && (buf.nodes[n].ax.BackendNodeID == 0 || buf.nodes[n].internal == "StaticText") {
-			n = buf.nodes[n].parent
-		}
-		if n < 0 {
-			sayVO(a, voNoMore)
-			return handled("VoiceOver's cursor is on nothing it can press.")
-		}
-		if err := callOnNode(a, buf, n, activateJS, nil); err != nil {
+		return cursorKey(key{base: "Space", vo: true})
+	case "Down+Right":
+		return cursorKey(key{base: "ArrowDown", shift: true, vo: true})
+	case "Down+Left":
+		return cursorKey(key{base: "ArrowUp", shift: true, vo: true})
+	case "Left+Up", "Right+Up":
+		buf, err := voFindBuf(a, false)
+		if err != nil {
 			return true, nil, err
 		}
-		return handled("VoiceOver pressed the item at its cursor (its default action).")
-	case "Down+Right":
-		for _, p := range buf.order {
-			if cur < 0 {
-				break
-			}
-			if p != cur && buf.isInside(p, cur) && voStop(buf, p) {
-				a.vo.scope = append(a.vo.scope, buf.nodes[cur].ax.BackendNodeID)
-				voMoveTo(a, buf, p)
-				return handled("VoiceOver is interacting with the item: Left / Right move inside it, Left+Down stops.")
-			}
-		}
-		sayVO(a, voNoMore)
-		return handled("VoiceOver found nothing inside the item at its cursor to interact with.")
-	case "Down+Left":
-		for len(a.vo.scope) > 0 {
-			id := a.vo.scope[len(a.vo.scope)-1]
-			a.vo.scope = a.vo.scope[:len(a.vo.scope)-1]
-			if n, ok := buf.byBackend[id]; ok {
-				voMoveTo(a, buf, n)
-				return handled("VoiceOver stopped interacting, back on the item it was interacting with.")
-			}
-		}
-		sayVO(a, voNoMore)
-		return handled("VoiceOver isn't interacting with anything.")
-	case "Left+Up", "Right+Up":
 		name := voTurnRotor(a, buf, chord == "Right+Up")
 		return handled(fmt.Sprintf("VoiceOver's rotor is on %s: Up / Down move to the previous / next one.", name))
 	case "":
@@ -953,9 +959,13 @@ func voArrowKey(a *announcer, k key, chord string) (bool, *string, error) {
 	}
 	switch k.base {
 	case "ArrowLeft", "ArrowRight":
-		return voStep(a, buf, cur, k.base == "ArrowRight")
+		return cursorKey(key{base: k.base, vo: true})
 	}
 	// Up / Down move by the rotor, as VO-Command-ArrowDown / ArrowUp do.
+	buf, err := voFindBuf(a, false)
+	if err != nil {
+		return true, nil, err
+	}
 	lists := voRotor(a, buf)
 	l := lists[voRotorIndex(a, lists)]
 	it, ok := voNext(a, buf, l.items, k.base == "ArrowDown")
@@ -967,20 +977,6 @@ func voArrowKey(a *announcer, k key, chord string) (bool, *string, error) {
 		return true, nil, err
 	}
 	return handled(fmt.Sprintf("VoiceOver moved its cursor to the %s item of its %s list.", map[bool]string{true: "next", false: "previous"}[k.base == "ArrowDown"], l.name))
-}
-
-// voStep moves the VoiceOver cursor to the next (previous) item, within the
-// item VoiceOver is interacting with.
-func voStep(a *announcer, buf *vbuf, cur int, forward bool) (bool, *string, error) {
-	scope := -1
-	for i := len(a.vo.scope) - 1; i >= 0 && scope < 0; i-- {
-		if n, ok := buf.byBackend[a.vo.scope[i]]; ok {
-			scope = n
-		}
-	}
-	return voJumpWith(a, buf, cur, forward, func(n int) bool {
-		return voStop(buf, n) && (scope < 0 || n != scope && buf.isInside(n, scope))
-	})
 }
 
 // voSingleKey is a character key with single-key Quick Nav on.
@@ -996,7 +992,7 @@ func voSingleKey(a *announcer, k key) (bool, *string, error) {
 		if err != nil {
 			return true, nil, err
 		}
-		return voJumpWith(a, buf, voCursor(a, buf), forward, func(n int) bool {
+		return voJumpWith(a, buf, voCursorNode(a, buf), forward, func(n int) bool {
 			f := buf.nodes[n].field
 			return voStop(buf, n) && f.Role == "heading" && f.Level != nil && *f.Level == l
 		})
@@ -1006,7 +1002,7 @@ func voSingleKey(a *announcer, k key) (bool, *string, error) {
 		if err != nil {
 			return true, nil, err
 		}
-		return voJumpWith(a, buf, voCursor(a, buf), forward, func(n int) bool { return voStop(buf, n) && buf.nodes[n].field.Role == "button" })
+		return voJumpWith(a, buf, voCursorNode(a, buf), forward, func(n int) bool { return voStop(buf, n) && buf.nodes[n].field.Role == "button" })
 	}
 	if _, ok := voFindKeys[name]; ok {
 		return voFind(a, name, forward)
@@ -1054,11 +1050,11 @@ func voFindText(a *announcer, forward bool) (bool, *string, error) {
 		return true, nil, err
 	}
 	want := strings.ToLower(a.vo.find)
-	ok, msg, err := voJumpWith(a, buf, voCursor(a, buf), forward, func(n int) bool {
+	ok, msg, err := voJumpWith(a, buf, voCursorNode(a, buf), forward, func(n int) bool {
 		if !voStop(buf, n) || buf.nodes[n].cat == preset.BrowseContainer {
 			return false
 		}
-		return strings.Contains(strings.ToLower(voText(buf, n)), want)
+		return strings.Contains(strings.ToLower(voNodeText(buf, n)), want)
 	})
 	if msg != nil && *msg == voNotFound {
 		*msg = fmt.Sprintf("VoiceOver found no more %q from its cursor.", a.vo.find)
@@ -1085,8 +1081,8 @@ var voFindKeys = map[string]voFindKey{
 	"c": {"style change", true}, "k": {"colour change", true}, "o": {"font change", true},
 }
 
-// voControlRoles are the roles VoiceOver's "control" find command finds.
-var voControlRoles = []string{"button", "checkbox", "radio", "switch", "combobox", "textbox", "searchbox",
+// voFindControlRoles are the roles VoiceOver's "control" find command finds.
+var voFindControlRoles = []string{"button", "checkbox", "radio", "switch", "combobox", "textbox", "searchbox",
 	"listbox", "slider", "spinbutton", "menuitem", "menuitemcheckbox", "menuitemradio", "tab", "scrollbar"}
 
 // voFind runs find command name from the VoiceOver cursor.
@@ -1095,7 +1091,7 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 	if err != nil {
 		return true, nil, err
 	}
-	cur := voCursor(a, buf)
+	cur := voCursorNode(a, buf)
 	f := func(n int) preset.BrowseField { return buf.nodes[n].field }
 	role := func(roles ...string) func(int) bool {
 		return func(n int) bool { return voStop(buf, n) && slices.Contains(roles, f(n).Role) }
@@ -1109,7 +1105,7 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		match = role("table", "grid", "treegrid")
 	case "j":
 		match = func(n int) bool {
-			return voStop(buf, n) && (slices.Contains(voControlRoles, f(n).Role) || f(n).Editable)
+			return voStop(buf, n) && (slices.Contains(voFindControlRoles, f(n).Role) || f(n).Editable)
 		}
 	case "g":
 		match = role("img", "image")
@@ -1207,15 +1203,26 @@ func voJumpWith(a *announcer, buf *vbuf, cur int, forward bool, match func(int) 
 	return true, &msg, nil
 }
 
-// voMoveTo puts the VoiceOver cursor on n (not focus) and says it, as
-// VoiceOver words an item (preset.Announce).
+// voMoveTo puts the VoiceOver cursor on n, focusing it when it is focusable
+// (keyboard focus follows the VoiceOver cursor, the focus change saying it
+// for both readers), else saying it as VoiceOver words an item
+// (preset.Announce).
 func voMoveTo(a *announcer, buf *vbuf, n int) {
-	a.vo.cursor, a.vo.cursorFocus = buf.nodes[n].ax.BackendNodeID, voFocus(a)
-	if buf.nodes[n].internal == "StaticText" {
-		sayVO(a, voText(buf, n))
-		return
+	id := buf.nodes[n].ax.BackendNodeID
+	moved := false
+	if id != 0 && isFocusable(buf, n) {
+		moved, _ = voFocusBackend(a, id) // best effort: the cursor moves either way
 	}
-	sayVO(a, preset.Announce(objectElement(buf, n), nil, a.lang)...)
+	switch {
+	case moved:
+	case buf.nodes[n].internal == "StaticText":
+		sayVO(a, voNodeText(buf, n))
+	default:
+		sayVO(a, preset.Announce(objectElement(buf, n), nil, a.lang)...)
+	}
+	if id != 0 {
+		voCursorOf(a).focus = id
+	}
 }
 
 // voStop reports whether node n is an item the VoiceOver cursor stops on: a
@@ -1235,7 +1242,7 @@ func voStop(buf *vbuf, n int) bool {
 		}
 	}
 	if vn.internal == "StaticText" {
-		return voText(buf, n) != ""
+		return voNodeText(buf, n) != ""
 	}
 	switch vn.cat {
 	case preset.BrowseSingleLine, preset.BrowseContainer, preset.BrowseMarker:
@@ -1244,8 +1251,8 @@ func voStop(buf *vbuf, n int) bool {
 	return false
 }
 
-// voText is node n's text: a text node's own, else its content.
-func voText(buf *vbuf, n int) string {
+// voNodeText is buffer node n's text: a text node's own, else its content.
+func voNodeText(buf *vbuf, n int) string {
 	vn := buf.nodes[n]
 	if vn.internal == "StaticText" {
 		if vn.ax.Name == nil {
@@ -1347,10 +1354,10 @@ func fragmentMove(was, url string) (string, bool) {
 // reference.
 const voFragmentGroup = "aclio-voiceover-fragment"
 
-// voToFragment moves VoiceOver's cursor to the element fragment frag names
-// (its id, else an <a name>), as VoiceOver follows a link into the page;
-// it stays where it was when there is none.
-func voToFragment(a *announcer, frag string) {
+// voFragmentTarget is the backendDOMNodeId of the element fragment frag
+// names (its id, else an <a name>), where VoiceOver's cursor goes as it
+// follows a link into the page; 0 when there is none.
+func voFragmentTarget(a *announcer, frag string) int {
 	arg, _ := json.Marshal(frag)
 	var res struct {
 		Result struct {
@@ -1361,7 +1368,7 @@ func voToFragment(a *announcer, frag string) {
 		"expression":  "(f => document.getElementById(f) || document.getElementsByName(f)[0] || null)(" + string(arg) + ")",
 		"objectGroup": voFragmentGroup,
 	}, &res); err != nil || res.Result.ObjectID == "" {
-		return
+		return 0
 	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voFragmentGroup}) //nolint:errcheck // best-effort cleanup
 	var desc struct {
@@ -1369,14 +1376,857 @@ func voToFragment(a *announcer, frag string) {
 			BackendNodeID int `json:"backendNodeId"`
 		} `json:"node"`
 	}
-	if cdpSend(a.cdp, "DOM.describeNode", map[string]any{"objectId": res.Result.ObjectID}, &desc) != nil || desc.Node.BackendNodeID == 0 {
-		return
+	if cdpSend(a.cdp, "DOM.describeNode", map[string]any{"objectId": res.Result.ObjectID}, &desc) != nil {
+		return 0
 	}
-	a.vo.cursor, a.vo.cursorFocus, a.vo.scope = desc.Node.BackendNodeID, voFocus(a), nil
+	return desc.Node.BackendNodeID
 }
 
 // isLetterKey reports whether k's key is a letter.
 func isLetterKey(k key) bool {
 	r, _ := utf8.DecodeRuneInString(k.base)
 	return utf8.RuneCountInString(k.base) == 1 && (r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z')
+}
+
+// voNode is a node of the accessibility tree, as the VoiceOver cursor reads
+// it.
+type voNode struct {
+	id        string // the accessibility node id
+	backend   int    // backendDOMNodeId, 0 for none
+	role      string // the ARIA role, or Chromium's internal one
+	name      string
+	focusable bool
+	ignored   bool
+	parent    int // -1 for the root
+	children  []int
+}
+
+type voKindOf int
+
+const (
+	voSkip        voKindOf = iota // nothing to read
+	voTransparent                 // its contents are read in its place
+	voText                        // static text
+	voLeaf                        // an element read as one item
+	voGroup                       // an element with items of its own, entered by interacting
+)
+
+// voTree is the accessibility tree of a tab's page, for the VoiceOver
+// cursor.
+type voTree struct {
+	nodes     []voNode
+	byID      map[string]int
+	byBackend map[int]int
+	root      int
+	kinds     map[int]voKindOf
+	itemsOf   map[int][]int
+}
+
+// voGroupRoles are the roles VoiceOver interacts with (VO-Shift-Down).
+var voGroupRoles = map[string]bool{
+	"list": true, "table": true, "grid": true, "treegrid": true, "tree": true, "listbox": true,
+	"row": true, "group": true, "radiogroup": true, "toolbar": true, "menu": true, "menubar": true,
+	"tablist": true, "tabpanel": true, "navigation": true, "main": true, "banner": true,
+	"contentinfo": true, "complementary": true, "region": true, "form": true, "search": true,
+	"article": true, "figure": true, "dialog": true, "alertdialog": true, "feed": true,
+	"application": true, "document": true, "DescriptionList": true,
+}
+
+// voLeafRoles are the roles VoiceOver reads as one item.
+var voLeafRoles = map[string]bool{
+	"heading": true, "link": true, "button": true, "image": true, "img": true, "textbox": true,
+	"searchbox": true, "combobox": true, "checkbox": true, "radio": true, "switch": true,
+	"slider": true, "spinbutton": true, "listitem": true, "cell": true, "gridcell": true,
+	"columnheader": true, "rowheader": true, "option": true, "menuitem": true,
+	"menuitemcheckbox": true, "menuitemradio": true, "tab": true, "treeitem": true,
+	"progressbar": true, "meter": true, "separator": true, "math": true, "term": true,
+	"definition": true, "DisclosureTriangle": true, "ColorWell": true, "Date": true,
+	"DateTime": true, "InputTime": true, "PopUpButton": true,
+}
+
+// voControlRoles are the roles whose name isn't their text: a leaf without
+// a name of another role is named by its text (a list item, a cell).
+var voControlRoles = map[string]bool{
+	"textbox": true, "searchbox": true, "combobox": true, "slider": true, "spinbutton": true,
+	"progressbar": true, "meter": true, "image": true, "img": true, "separator": true,
+}
+
+// buildVoTree reads the accessibility tree of a's tab.
+func buildVoTree(a *announcer) (*voTree, error) {
+	var tree struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if err := cdpSend(a.cdp, "Accessibility.getFullAXTree", map[string]any{}, &tree); err != nil {
+		return nil, err
+	}
+	nodes := tree.Nodes
+	frames, _ := childFrames(a.cdp)
+	for i, f := range frames {
+		var sub struct {
+			Nodes []cdpAXNode `json:"nodes"`
+		}
+		if err := cdpSend(a.cdp, "Accessibility.getFullAXTree", map[string]any{"frameId": f.id}, &sub); err != nil || len(sub.Nodes) == 0 {
+			continue
+		}
+		nodes = graftFrame(nodes, sub.Nodes, f.owner, "f"+strconv.Itoa(i)+":")
+	}
+	return voTreeOf(nodes), nil
+}
+
+// voTreeOf is the tree of nodes, the first the root.
+func voTreeOf(nodes []cdpAXNode) *voTree {
+	t := &voTree{byID: map[string]int{}, byBackend: map[int]int{}, kinds: map[int]voKindOf{}, itemsOf: map[int][]int{}, root: -1}
+	for i, n := range nodes {
+		vn := voNode{id: n.NodeID, backend: n.BackendNodeID, ignored: n.Ignored, parent: -1}
+		if n.Role != nil {
+			vn.role = n.Role.Value
+		}
+		if n.Name != nil {
+			vn.name = n.Name.Value
+		}
+		for _, p := range n.Properties {
+			if p.Name == "focusable" {
+				vn.focusable, _ = p.Value.Value.(bool)
+			}
+		}
+		t.nodes = append(t.nodes, vn)
+		t.byID[n.NodeID] = i
+		if n.BackendNodeID != 0 {
+			if _, dup := t.byBackend[n.BackendNodeID]; !dup {
+				t.byBackend[n.BackendNodeID] = i
+			}
+		}
+	}
+	for i, n := range nodes {
+		for _, c := range n.ChildIDs {
+			if ci, ok := t.byID[c]; ok && ci != i && t.nodes[ci].parent == -1 && ci != 0 {
+				t.nodes[ci].parent = i
+				t.nodes[i].children = append(t.nodes[i].children, ci)
+			}
+		}
+	}
+	if len(t.nodes) > 0 {
+		t.root = 0
+	}
+	return t
+}
+
+// voTreeKind is how the VoiceOver cursor reads node i.
+func voTreeKind(t *voTree, i int) voKindOf {
+	if k, ok := t.kinds[i]; ok {
+		return k
+	}
+	t.kinds[i] = voTransparent // while working it out
+	k := voTreeKindOf(t, i)
+	t.kinds[i] = k
+	return k
+}
+
+// voTreeKindOf works out how the VoiceOver cursor reads node i, for
+// voTreeKind.
+func voTreeKindOf(t *voTree, i int) voKindOf {
+	n := t.nodes[i]
+	if n.ignored {
+		return voTransparent
+	}
+	switch n.role {
+	case "StaticText":
+		if strings.TrimSpace(n.name) == "" {
+			return voSkip
+		}
+		return voText
+	case "InlineTextBox", "LineBreak", "ListMarker":
+		return voSkip
+	case "RootWebArea", "Iframe", "generic", "none", "presentation", "paragraph":
+		// A focusable generic element (a clickable <div tabindex>) with
+		// nothing but text in it is read as one item.
+		if n.focusable && n.role == "generic" && !voHasInner(t, i) {
+			return voLeaf
+		}
+		return voTransparent
+	}
+	if voGroupRoles[n.role] {
+		if len(voItems(t, i)) > 0 {
+			return voGroup
+		}
+		return voLeaf
+	}
+	if n.role == "listitem" && voHasInner(t, i) {
+		// A list item with links, controls or groups in it: they are the
+		// list's items, beside its text.
+		return voTransparent
+	}
+	if voLeafRoles[n.role] || n.focusable {
+		return voLeaf
+	}
+	return voTransparent
+}
+
+// voHasInner reports whether an element VoiceOver reads as an item of its own
+// is inside node i.
+func voHasInner(t *voTree, i int) bool {
+	for _, c := range t.nodes[i].children {
+		n := t.nodes[c]
+		if !n.ignored && (voGroupRoles[n.role] || voLeafRoles[n.role] || n.focusable) {
+			return true
+		}
+		if voHasInner(t, c) {
+			return true
+		}
+	}
+	return false
+}
+
+// voItems are the items in container c (the root, or a group), in order.
+func voItems(t *voTree, c int) []int {
+	if v, ok := t.itemsOf[c]; ok {
+		return v
+	}
+	out := []int{}
+	var walk func(int)
+	walk = func(n int) {
+		for _, ch := range t.nodes[n].children {
+			switch voTreeKind(t, ch) {
+			case voTransparent:
+				walk(ch)
+			case voText, voLeaf, voGroup:
+				out = append(out, ch)
+			}
+		}
+	}
+	walk(c)
+	t.itemsOf[c] = out
+	return out
+}
+
+// voLocate is the item node i is (or is in), -1 for none, and the groups the
+// cursor is interacting with there, outermost first.
+func voLocate(t *voTree, i int) (int, []int) {
+	var path []int
+	for p := i; p >= 0; p = t.nodes[p].parent {
+		path = append(path, p)
+	}
+	slices.Reverse(path)
+	if len(path) == 0 || path[0] != t.root {
+		return -1, nil
+	}
+	var stack []int
+	for _, p := range path[1:] {
+		switch voTreeKind(t, p) {
+		case voGroup:
+			if p == i {
+				return p, stack
+			}
+			stack = append(stack, p)
+		case voText, voLeaf:
+			return p, stack
+		case voSkip:
+			return -1, nil
+		}
+	}
+	return -1, nil
+}
+
+// voFlat is every item in container c and in the groups among them, in
+// reading order.
+func voFlat(t *voTree, c int, out []int) []int {
+	for _, it := range voItems(t, c) {
+		out = append(out, it)
+		if voTreeKind(t, it) == voGroup {
+			out = voFlat(t, it, out)
+		}
+	}
+	return out
+}
+
+// voTreeText is node i's text: a static text's, or the static text inside it.
+func voTreeText(t *voTree, i int) string {
+	var parts []string
+	var walk func(int)
+	walk = func(n int) {
+		nd := t.nodes[n]
+		if nd.role == "StaticText" && !nd.ignored {
+			if s := collapseSpace(nd.name); s != "" {
+				parts = append(parts, s)
+			}
+			return
+		}
+		if nd.role == "ListMarker" {
+			return
+		}
+		for _, c := range nd.children {
+			walk(c)
+		}
+	}
+	walk(i)
+	return strings.Join(parts, " ")
+}
+
+// voCursorOf is a's VoiceOver cursor in its tab, made when first needed
+// (attachAnnouncer drops it in another document).
+func voCursorOf(a *announcer) *voCursor {
+	if a.vo == nil {
+		a.vo = &voState{}
+	}
+	if a.vo.cursors == nil {
+		a.vo.cursors = map[any]*voCursor{}
+	}
+	cur := a.vo.cursors[a.page]
+	if cur == nil {
+		cur = &voCursor{}
+		a.vo.cursors[a.page] = cur
+	}
+	return cur
+}
+
+// voSetItem puts cur on t's item n.
+func voSetItem(cur *voCursor, t *voTree, n int) {
+	cur.item, cur.backend = t.nodes[n].id, t.nodes[n].backend
+}
+
+// voFollowFocus has the VoiceOver cursor of a's tab follow focus, moved to
+// the element with backendDOMNodeId id, at its next key.
+func voFollowFocus(a *announcer, id int) {
+	if id == 0 || a.page == nil {
+		return
+	}
+	voCursorOf(a).focus = id
+}
+
+// resetVORepeats forgets the VO key pressed last: another action came.
+func resetVORepeats(b *Browser) {
+	a := b.announcer
+	if a == nil {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.vo == nil {
+		return
+	}
+	for _, cur := range a.vo.cursors {
+		cur.lastKey, cur.repeats = "", 0
+	}
+}
+
+// voCountRepeat records VO key k as cur's last, counting a repeat of the
+// one before.
+func voCountRepeat(cur *voCursor, k key) {
+	id := voGestureID(k)
+	if id == cur.lastKey {
+		cur.repeats++
+	} else {
+		cur.repeats = 0
+	}
+	cur.lastKey = id
+}
+
+// voiceOverOn reports whether VoiceOver hears anything: NVDA in focus mode
+
+const (
+	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Space, VO+A, VO+L, VO+P, VO+S, VO+W, VO+C, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter, VO+F, VO+G, VO+Q, VO+Shift+Q"
+)
+
+// voCursorKey handles VO key k as a VoiceOver cursor command, with
+// VoiceOver on and a's lock held: what it does is reported back.
+func voCursorKey(a *announcer, k key) (*string, error) {
+	msg := func(s string) (*string, error) { return &s, nil }
+	if a.page == nil {
+		return msg("VoiceOver has no page to read: this VO key did nothing.")
+	}
+	cur := voCursorOf(a)
+	t, err := buildVoTree(a)
+	if err != nil {
+		return nil, err
+	}
+	if t.root < 0 {
+		return msg("VoiceOver has nothing to read in this page: " + voHandled)
+	}
+	// The cursor follows focus, then finds its item in the page as it is
+	// now.
+	item := -1
+	if cur.focus != 0 {
+		if n, ok := t.byBackend[cur.focus]; ok {
+			if it, _ := voLocate(t, n); it >= 0 {
+				voSetItem(cur, t, it)
+			}
+		}
+		cur.focus = 0
+	}
+	if n, ok := t.byID[cur.item]; ok && cur.item != "" {
+		item, _ = voLocate(t, n)
+	}
+	if item < 0 {
+		cur.item, cur.backend = "", 0
+	}
+	_, stack := voLocate(t, item)
+	container := t.root
+	if item >= 0 && len(stack) > 0 {
+		container = stack[len(stack)-1]
+	}
+	level := voItems(t, container)
+	pos := slices.Index(level, item)
+
+	// moveTo puts the cursor on item n, focusing it when it is focusable
+	// (the focus change then says it, for both readers), else saying it.
+	moveTo := func(n int) error {
+		voSetItem(cur, t, n)
+		moved, err := voFocus(a, t, n)
+		if err != nil {
+			return err
+		}
+		if !moved {
+			sayVO(a, voSpeak(a, t, n)...)
+		}
+		return nil
+	}
+	plainMods := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
+	shiftOnly := k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
+	switch {
+	case plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft"):
+		next := pos + 1
+		if k.base == "ArrowLeft" {
+			next = pos - 1
+			if pos < 0 {
+				next = -1
+			}
+		}
+		if next < 0 || next >= len(level) {
+			edge := "last"
+			if k.base == "ArrowLeft" {
+				edge = "first"
+			}
+			return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item here: it didn't move (VoiceOver plays its boundary sound). %s", edge, voHandled))
+		}
+		if err := moveTo(level[next]); err != nil {
+			return nil, err
+		}
+		return msg(voHandled)
+	case plainMods && (k.base == "Home" || k.base == "End"):
+		if len(level) == 0 {
+			return msg("There are no items here: " + voHandled)
+		}
+		n := level[0]
+		if k.base == "End" {
+			n = level[len(level)-1]
+		}
+		if err := moveTo(n); err != nil {
+			return nil, err
+		}
+		return msg(voHandled)
+	case shiftOnly && k.base == "ArrowDown":
+		if item < 0 || voTreeKind(t, item) != voGroup {
+			return msg("The item under the VoiceOver cursor isn't a group: there is nothing to interact with. " + voHandled)
+		}
+		if err := moveTo(voItems(t, item)[0]); err != nil {
+			return nil, err
+		}
+		return msg("VoiceOver is interacting with the group: VO+ArrowRight / VO+ArrowLeft move among its items, VO+Shift+ArrowUp stops interacting. " + voHandled)
+	case shiftOnly && k.base == "ArrowUp":
+		if item < 0 || len(stack) == 0 {
+			return msg("VoiceOver isn't interacting with a group: nothing happened. " + voHandled)
+		}
+		g := stack[len(stack)-1]
+		voSetItem(cur, t, g)
+		if _, err := voFocus(a, t, g); err != nil {
+			return nil, err
+		}
+		if w := voRoleWords(a, t, g); w != "" {
+			sayVO(a, "out of "+w)
+		}
+		return msg(voHandled)
+	case plainMods && k.base == "Space":
+		if item < 0 {
+			return msg("The VoiceOver cursor isn't on an item: nothing happened. " + voHandled)
+		}
+		if err := voActivate(a, t, item); err != nil {
+			return nil, err
+		}
+		return msg("VoiceOver performed the default action of the item under the VoiceOver cursor (a click, or focus for a text field). " + voHandled)
+	case plainMods && k.base == "a":
+		all := voFlat(t, t.root, nil)
+		from := 0
+		if item >= 0 {
+			from = max(slices.Index(all, item), 0)
+		}
+		for _, n := range all[from:] {
+			sayVO(a, voSpeak(a, t, n)...)
+		}
+		if len(all) > from {
+			voSetItem(cur, t, all[len(all)-1])
+		}
+		return msg("VoiceOver read from the VoiceOver cursor to the end; the cursor is on the last item read. " + voHandled)
+	case plainMods && strings.Contains("lpswc", k.base) && len(k.base) == 1:
+		if item < 0 {
+			return msg("The VoiceOver cursor isn't on an item yet: nothing to read. " + voHandled)
+		}
+		sayVO(a, voTextCommand(a, t, item, k.base, cur.repeats)...)
+		return msg(voHandled)
+	}
+	return msg("VoiceOver has no command for this key here (" + voCommands + "): nothing happened, and it didn't reach the page.")
+}
+
+// voGestureID is k written one way, for telling repeated presses.
+func voGestureID(k key) string {
+	var b strings.Builder
+	for _, m := range []struct {
+		on   bool
+		name string
+	}{{k.shift, "shift+"}, {k.ctrl, "control+"}, {k.alt, "alt+"}, {k.meta, "meta+"}, {k.cmd, "command+"}, {k.fn, "fn+"}, {k.nvda, "nvda+"}} {
+		if m.on {
+			b.WriteString(m.name)
+		}
+	}
+	return "vo+" + b.String() + strings.ToLower(k.base)
+}
+
+// voFocus focuses item n when it is focusable and isn't focused: keyboard
+// focus follows the VoiceOver cursor (voFocusBackend). It reports whether
+// focus moved, its announcement then saying the item.
+func voFocus(a *announcer, t *voTree, n int) (bool, error) {
+	node := t.nodes[n]
+	if !node.focusable || node.backend == 0 {
+		return false, nil
+	}
+	moved, err := voFocusBackend(a, node.backend)
+	if err != nil {
+		return false, err
+	}
+	voCursorOf(a).focus = 0 // the cursor is there already
+	return moved, nil
+}
+
+// voFocusBackend focuses the element with backendDOMNodeId id unless it is
+// focused, and reports whether it did. The focus change is announced as any
+// is, by both readers (as the rotor's jumps are), along with anything else
+// it sets off (a live region a focus handler updates): VoiceOver's own
+// words for the item would only repeat it.
+func voFocusBackend(a *announcer, id int) (bool, error) {
+	if a.last != nil && a.last.NodeID == id {
+		return false, nil
+	}
+	obj, err := resolveBackend(a.cdp, id, voGroupName)
+	if err != nil || obj == "" {
+		return false, err
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	var out map[string]any
+	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            obj,
+		"functionDeclaration": focusJS,
+		"returnByValue":       true,
+	}, &out); err != nil {
+		return false, err
+	}
+	processLocked(a) // its focus event speaks it
+	return a.last != nil && a.last.NodeID == id, nil
+}
+
+// voGroupName is the CDP object group of the VoiceOver cursor's element
+// references.
+const voGroupName = "aclio-voiceover"
+
+// voElement is what Chromium says of element node n, as an object alone
+// (no context, no active descendant); nil when it can't be read.
+func voElement(a *announcer, t *voTree, n int) *preset.FocusedElement {
+	node := t.nodes[n]
+	if node.backend == 0 {
+		return nil
+	}
+	obj, err := resolveBackend(a.cdp, node.backend, voGroupName)
+	if err != nil || obj == "" {
+		return nil
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	fe, err := focusedOf(a.cdp, obj)
+	if err != nil || fe == nil {
+		return nil
+	}
+	fe.Context, fe.ActiveDescendant = nil, nil
+	return fe
+}
+
+// voSpeak is what VoiceOver says for item n: a static text's text, an
+// element as preset.Announce words it (name, value, states, role,
+// position, description), a leaf with no name of its own named by its text.
+func voSpeak(a *announcer, t *voTree, n int) []string {
+	node := t.nodes[n]
+	if node.role == "StaticText" {
+		return []string{collapseSpace(node.name)}
+	}
+	fe := voElement(a, t, n)
+	if fe == nil {
+		if s := collapseSpace(node.name); s != "" {
+			return []string{s}
+		}
+		if s := voTreeText(t, n); s != "" {
+			return []string{s}
+		}
+		return nil
+	}
+	if fe.Name == nil || strings.TrimSpace(*fe.Name) == "" {
+		if voTreeKind(t, n) == voLeaf && !voControlRoles[node.role] {
+			if s := voTreeText(t, n); s != "" {
+				fe.Name = &s
+			}
+		}
+	}
+	return preset.Announce(fe, nil, a.lang)
+}
+
+// voRoleWords is group n's role as VoiceOver words it ("list", "heading
+// level 2"), "" for a role it doesn't speak.
+func voRoleWords(a *announcer, t *voTree, n int) string {
+	fe := voElement(a, t, n)
+	if fe == nil {
+		return ""
+	}
+	only := preset.FocusedElement{Role: fe.Role, ChromeRole: fe.ChromeRole}
+	only.Level, only.RoleDescription, only.HasPopup, only.Autocomplete = fe.Level, fe.RoleDescription, fe.HasPopup, fe.Autocomplete
+	return strings.Join(preset.Announce(&only, nil, a.lang), " ")
+}
+
+// voActivateJS is Chromium's default action (AXPress) on an element: a
+// text field is focused, anything else clicked (a simulated click, as
+// accessibility gives it), where it is.
+const voActivateJS = `function () {
+  const el = this.nodeType === 1 ? this : this.parentElement;
+  if (!el) return;
+  const typed = (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'color', 'range'].includes(el.type))
+    || el.tagName === 'TEXTAREA' || el.isContentEditable;
+  if (typed) { if (el.focus) el.focus(); return; }
+  el.click();
+}`
+
+// voActivate performs item n's default action (VO-Space): a static text's
+// is its element's.
+func voActivate(a *announcer, t *voTree, n int) error {
+	for n >= 0 && (t.nodes[n].backend == 0 || t.nodes[n].role == "StaticText") {
+		n = t.nodes[n].parent
+	}
+	if n < 0 {
+		return nil
+	}
+	obj, err := resolveBackend(a.cdp, t.nodes[n].backend, voGroupName)
+	if err != nil || obj == "" {
+		return err
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	var out map[string]any
+	return cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            obj,
+		"functionDeclaration": voActivateJS,
+	}, &out)
+}
+
+// voLineJS is the drawn line of a text node its first character is on,
+// white space collapsed; null for anything but a text node.
+const voLineJS = `function () {
+  const t = this;
+  if (!t || t.nodeType !== 3) return null;
+  const s = t.data, r = document.createRange();
+  const top = (i) => { r.setStart(t, i); r.setEnd(t, i + 1); const b = r.getClientRects(); return b.length ? b[0].top : null; };
+  let i = 0;
+  while (i < s.length && /\s/.test(s[i])) i++;
+  if (i >= s.length) return '';
+  const y = top(i);
+  let end = i + 1;
+  for (; end < s.length; end++) {
+    if (/\s/.test(s[end])) continue;
+    const yy = top(end);
+    if (y !== null && yy !== null && Math.abs(yy - y) > 2) break;
+  }
+  return s.slice(i, end).replace(/\s+/g, ' ').trim();
+}`
+
+// voItemText is item n's text, as the text commands read it: a static
+// text's, else its name, else the text inside it.
+func voItemText(t *voTree, n int) string {
+	node := t.nodes[n]
+	if node.role == "StaticText" {
+		return collapseSpace(node.name)
+	}
+	if s := collapseSpace(node.name); s != "" {
+		return s
+	}
+	return voTreeText(t, n)
+}
+
+// voLine is the line at the start of item n: a static text's first drawn
+// line, else the item's text.
+func voLine(a *announcer, t *voTree, n int) string {
+	node := t.nodes[n]
+	if node.role != "StaticText" || node.backend == 0 {
+		return voItemText(t, n)
+	}
+	obj, err := resolveBackend(a.cdp, node.backend, voGroupName)
+	if err != nil || obj == "" {
+		return voItemText(t, n)
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	var res struct {
+		Result struct {
+			Value *string `json:"value"`
+		} `json:"result"`
+	}
+	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            obj,
+		"functionDeclaration": voLineJS,
+		"returnByValue":       true,
+	}, &res); err != nil || res.Result.Value == nil || *res.Result.Value == "" {
+		return voItemText(t, n)
+	}
+	return *res.Result.Value
+}
+
+// voBlockRoles are the elements a paragraph is, for VO-P and VO-S.
+var voBlockRoles = map[string]bool{
+	"paragraph": true, "heading": true, "listitem": true, "cell": true, "gridcell": true,
+	"columnheader": true, "rowheader": true, "blockquote": true, "caption": true,
+	"figcaption": true, "term": true, "definition": true,
+}
+
+// voParagraph is the paragraph item n is in (the nearest paragraph,
+// heading, list item, cell, … around it, else the item), and where the
+// item's text starts in it, in runes.
+func voParagraph(t *voTree, n int) (string, int) {
+	block := n
+	for p := n; p >= 0 && p != t.root; p = t.nodes[p].parent {
+		if voBlockRoles[t.nodes[p].role] && !t.nodes[p].ignored {
+			block = p
+			break
+		}
+	}
+	if block == n {
+		return voItemText(t, n), 0
+	}
+	var parts []string
+	at, pos := -1, 0
+	var walk func(int, bool)
+	walk = func(i int, in bool) {
+		in = in || i == n
+		nd := t.nodes[i]
+		if nd.role == "StaticText" && !nd.ignored {
+			if s := collapseSpace(nd.name); s != "" {
+				if in && at < 0 {
+					at = pos
+				}
+				parts = append(parts, s)
+				pos += utf8.RuneCountInString(s) + 1
+			}
+			return
+		}
+		if nd.role == "ListMarker" {
+			return
+		}
+		for _, c := range nd.children {
+			walk(c, in)
+		}
+	}
+	walk(block, false)
+	return strings.Join(parts, " "), max(at, 0)
+}
+
+// voTextCommand is what VO-L, VO-P, VO-S, VO-W or VO-C (cmd) says for item
+// n, pressed again repeats times: the line, paragraph, sentence, word or
+// character at the start of the item. VO-W again spells the word, a third
+// time phonetically; VO-C again says the character phonetically.
+func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []string {
+	switch cmd {
+	case "l":
+		return []string{voLine(a, t, n)}
+	case "p":
+		p, _ := voParagraph(t, n)
+		return []string{p}
+	case "s":
+		p, at := voParagraph(t, n)
+		starts := sentences(p)
+		r := []rune(p)
+		for i := 0; i+1 < len(starts); i++ {
+			if at < starts[i+1] || i+2 == len(starts) {
+				return []string{strings.TrimSpace(string(r[starts[i]:starts[i+1]]))}
+			}
+		}
+		return []string{p}
+	case "w":
+		w := voFirstWord(voItemText(t, n))
+		switch {
+		case w == "":
+			return nil
+		case repeats%3 == 1:
+			return voSpell(w, false)
+		case repeats%3 == 2:
+			return voSpell(w, true)
+		}
+		return []string{w}
+	case "c":
+		text := []rune(voItemText(t, n))
+		if len(text) == 0 {
+			return nil
+		}
+		return []string{voCharName(text[0], repeats%2 == 1)}
+	}
+	return nil
+}
+
+// voFirstWord is the first word of text (letters, digits and what joins
+// them, Unicode word boundaries), "" for none.
+func voFirstWord(text string) string {
+	state := -1
+	for rest := text; rest != ""; {
+		var w string
+		w, rest, state = uniseg.FirstWordInString(rest, state)
+		if strings.IndexFunc(w, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) >= 0 {
+			return w
+		}
+	}
+	return ""
+}
+
+// voSpell is word spelled, one character an item, phonetically or not.
+func voSpell(word string, phonetic bool) []string {
+	var out []string
+	for _, r := range word {
+		out = append(out, voCharName(r, phonetic))
+	}
+	return out
+}
+
+// voPhonetic is VoiceOver's phonetic alphabet.
+var voPhonetic = map[rune]string{
+	'a': "alpha", 'b': "bravo", 'c': "charlie", 'd': "delta", 'e': "echo", 'f': "foxtrot",
+	'g': "golf", 'h': "hotel", 'i': "india", 'j': "juliet", 'k': "kilo", 'l': "lima",
+	'm': "mike", 'n': "november", 'o': "oscar", 'p': "papa", 'q': "quebec", 'r': "romeo",
+	's': "sierra", 't': "tango", 'u': "uniform", 'v': "victor", 'w': "whiskey", 'x': "x-ray",
+	'y': "yankee", 'z': "zulu",
+	'0': "zero", '1': "one", '2': "two", '3': "three", '4': "four", '5': "five", '6': "six",
+	'7': "seven", '8': "eight", '9': "nine",
+}
+
+// voCharNames are the names VoiceOver says for characters that aren't
+// letters or digits.
+var voCharNames = map[rune]string{
+	' ': "space", '.': "period", ',': "comma", '!': "exclamation mark", '?': "question mark",
+	':': "colon", ';': "semicolon", '-': "hyphen", '\'': "apostrophe", '"': "quote",
+	'(': "left paren", ')': "right paren", '/': "slash", '@': "at sign", '&': "ampersand",
+	'#': "number sign", '%': "percent sign", '*': "asterisk", '+': "plus", '=': "equals",
+	'_': "underscore", '$': "dollar sign",
+}
+
+// voCharName is character r as VoiceOver says it alone: a letter or digit
+// itself (phonetically: "alpha", "one"), other characters by name.
+func voCharName(r rune, phonetic bool) string {
+	if unicode.IsSpace(r) {
+		return voCharNames[' ']
+	}
+	if phonetic {
+		if p, ok := voPhonetic[unicode.ToLower(r)]; ok {
+			return p
+		}
+	}
+	if n, ok := voCharNames[r]; ok {
+		return n
+	}
+	return string(r)
 }

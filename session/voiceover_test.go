@@ -1,0 +1,105 @@
+package session
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestParseKeyVoiceOver(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want key
+	}{
+		{"VO+ArrowRight", key{base: "ArrowRight", vo: true}},
+		{"VO+Shift+ArrowDown", key{base: "ArrowDown", shift: true, vo: true}},
+		{"vo+W", key{base: "w", vo: true}}, // a capital after VO+ is the key's name, not Shift
+		{"VO+Space", key{base: "Space", vo: true}},
+		{"NVDA+ArrowDown", key{base: "ArrowDown", nvda: true}},
+		{"CapsLock+A", key{base: "a", nvda: true}}, // still NVDA's
+	} {
+		if got := parseKey(c.in); got != c.want {
+			t.Errorf("parseKey(%q) = %+v, want %+v", c.in, got, c.want)
+		}
+	}
+	if parseKey("VO+A").plain() || parseKey("VO+A").isChar() {
+		t.Error("a VO key is neither plain nor a typed character")
+	}
+}
+
+// voAXNode is an accessibility node for tests: id, role (internal for
+// Chromium's own), name, children.
+func voAXNode(id, role string, internal bool, name string, children ...string) cdpAXNode {
+	n := cdpAXNode{NodeID: id, ChildIDs: children}
+	typ := "role"
+	if internal {
+		typ = "internalRole"
+	}
+	n.Role = &struct {
+		Type  string `json:"type"`
+		Value string `json:"value"`
+	}{typ, role}
+	n.Name = &cdpName{Value: name}
+	return n
+}
+
+func TestVoTreeItems(t *testing.T) {
+	tr := voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "Shop", "2", "3", "5", "9"),
+		voAXNode("2", "heading", false, "Welcome", "2t"),
+		voAXNode("3", "generic", false, "", "4"),
+		voAXNode("4", "paragraph", false, "", "4t"),
+		voAXNode("5", "list", false, "", "6", "7"),
+		voAXNode("6", "listitem", false, "", "6m", "6t"),
+		voAXNode("7", "listitem", false, "", "8"),
+		voAXNode("8", "link", false, "Pears", "8t"),
+		voAXNode("9", "list", false, ""), // empty: an item of its own, nothing to interact with
+		voAXNode("2t", "StaticText", true, "Welcome"),
+		voAXNode("4t", "StaticText", true, "Fresh  fruit"),
+		voAXNode("6m", "ListMarker", true, "• "),
+		voAXNode("6t", "StaticText", true, "Apples"),
+		voAXNode("8t", "StaticText", true, "Pears"),
+	})
+	ids := func(ns []int) []string {
+		var out []string
+		for _, n := range ns {
+			out = append(out, tr.nodes[n].id)
+		}
+		return out
+	}
+	if got := ids(voItems(tr, tr.root)); !reflect.DeepEqual(got, []string{"2", "4t", "5", "9"}) {
+		t.Errorf("top items %q", got)
+	}
+	list := tr.byID["5"]
+	if voTreeKind(tr, list) != voGroup || voTreeKind(tr, tr.byID["9"]) != voLeaf {
+		t.Error("a list with items is a group, an empty one a leaf")
+	}
+	// A list item with a link in it: the link is the list's item.
+	if got := ids(voItems(tr, list)); !reflect.DeepEqual(got, []string{"6", "8"}) {
+		t.Errorf("list items %q", got)
+	}
+	if got := voTreeText(tr, tr.byID["6"]); got != "Apples" {
+		t.Errorf("list item text %q (no marker)", got)
+	}
+	if got := ids(voFlat(tr, tr.root, nil)); !reflect.DeepEqual(got, []string{"2", "4t", "5", "6", "8", "9"}) {
+		t.Errorf("reading order %q", got)
+	}
+	item, stack := voLocate(tr, tr.byID["8t"])
+	if tr.nodes[item].id != "8" || !reflect.DeepEqual(ids(stack), []string{"5"}) {
+		t.Errorf("locate: item %q in %q", tr.nodes[item].id, ids(stack))
+	}
+	if p, at := voParagraph(tr, tr.byID["4t"]); p != "Fresh fruit" || at != 0 {
+		t.Errorf("paragraph %q at %d", p, at)
+	}
+}
+
+func TestVoWordsAndCharacters(t *testing.T) {
+	if got := voFirstWord("“Fresh” fruit."); got != "Fresh" {
+		t.Errorf("first word %q", got)
+	}
+	if got := voSpell("Ab1", true); !reflect.DeepEqual(got, []string{"alpha", "bravo", "one"}) {
+		t.Errorf("phonetic %q", got)
+	}
+	if got := voSpell("a b.", false); !reflect.DeepEqual(got, []string{"a", "space", "b", "period"}) {
+		t.Errorf("spelled %q", got)
+	}
+}

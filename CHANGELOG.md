@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.141.0] - 2026-12-06
+
+### Added
+- The VoiceOver cursor (`session/voiceover.go`), one per tab, separate from focus and NVDA's browse cursor: VO-Right / VO-Left, VO-Home / VO-End, VO-Shift-Down / VO-Shift-Up (interact with a group / stop), VO-Space, VO-A (read to the end), VO-L / P / S / W / C (line, paragraph, sentence, word, character; VO-W and VO-C again spell and give phonetics)
+- Focus and the VoiceOver cursor follow each other, as VoiceOver's defaults have it: landing on a focusable item focuses it, the focus change announced by both readers as the rotor's are, and focus moving (Tab, a click, the page's script) brings the cursor there
+- A VO-keys section in the agent prompt, a note in `agent/SCREEN_READER.md` and a README section
+- `TestE2EVoiceOverCursor`, `TestE2EVoiceOverActivate`, `TestE2EVoiceOverTextCommands`, `TestE2EVoiceOverOffInBrowseMode`, and unit tests for the `VO+` modifier, the cursor's items and the word / spelling / phonetic helpers
+
+### Changed
+- The rotor (VO+U, VO+Command+arrows), the Item Chooser, the find commands, single-key Quick Nav and the Find field move this VoiceOver cursor, in place of the minimal one they had, and VO+Shift+U reads the link under it; focus follows it onto an item that can take focus
+- Arrow-key Quick Nav's Left / Right, Right+Down / Left+Down and Up+Down are the VoiceOver cursor's VO-Left / VO-Right, VO-Shift-Down / VO-Shift-Up and VO-Space, as Apple has them: a list's items say their position ("One", "1 of 2"), stopping interacting says "out of list", and the end of the items is silent
+- A same-page link moves the cursor of its tab; a new document starts that tab's cursor over
+
 ## [0.140.0] - 2026-12-05
 
 ### Added
@@ -1543,6 +1556,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.141.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.140.0...v0.141.0
 [0.140.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.139.0...v0.140.0
 [0.139.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.138.0...v0.139.0
 [0.138.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.137.0...v0.138.0

@@ -129,8 +129,12 @@ func perform(b *Browser, a action.Action) (*string, error) {
 	page := b.active
 	mouse := page.Mouse()
 	keyboard := page.Keyboard()
-	if _, ok := a.Data.(action.Press); !ok {
+	press, isPress := a.Data.(action.Press)
+	if !isPress {
 		resetRepeats(b) // a repeated press is the same key with nothing else between
+	}
+	if !isPress || !parseKey(press.Key).vo {
+		resetVORepeats(b) // likewise VoiceOver's (VO-W-W)
 	}
 
 	switch d := a.Data.(type) {
@@ -200,7 +204,8 @@ func perform(b *Browser, a action.Action) (*string, error) {
 	case action.Press:
 		// VoiceOver's keys first (VO+…, every key while its menus or Find
 		// field are open, and its Quick Nav while on): what it takes reaches
-		// neither NVDA nor the page (see voiceover.go).
+		// neither NVDA nor the page, and NVDA doesn't hear it (see
+		// voiceover.go).
 		if handled, result, err := voiceOverKey(b, d.Key); handled {
 			return result, err
 		}

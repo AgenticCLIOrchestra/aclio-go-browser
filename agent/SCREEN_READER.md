@@ -19,6 +19,9 @@ item in a list, tree or grid that isn't selected. Content repeated in the NVDA
 feed when nothing new happened is what NVDA users hear, so it is a real
 finding. VoiceOver says nothing for an unselected item, so its silence there
 is not a defect, and a difference in wording alone is not a finding.
+VoiceOver also reads what can't be focused (text, headings, images) when
+moved through with its VoiceOver cursor, by VO+ keys where you may press keys;
+that is VoiceOver's alone, so NVDA's feed is empty for those keys.
 
 NVDA speaks symbols by name, as its symbol level has it ("some" by default):
 "&" is "and", "#" "number", "@" "at", "%" "percent", "/" "slash", "+"
