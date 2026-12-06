@@ -43,6 +43,34 @@ func TestAnnounceVoiceOverTableCell(t *testing.T) {
 		t.Errorf("another table: %q, want %q", got, want)
 	}
 
+	// The VoiceOver cursor's cell before (no element, only its place) says
+	// only the header that changed, as focus does; the cursor's item is
+	// read alone, without its containers.
+	cursorBefore := &FocusedElement{TableCell: age.TableCell}
+	alone := *bob
+	alone.Context = nil
+	if got, want := Announce(&alone, cursorBefore, ""), []string{"41", "Bob", "row 3 of 3, column 2 of 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("after the cursor's cell: %q, want %q", got, want)
+	}
+
+	// VoiceOver's table commands in a cell: VO-R, VO-C, VO-Shift-T and
+	// VO-Shift-T-T.
+	if got, want := VoiceOverRowHeader(*bob.TableCell), []string{"Bob"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("VO-R: %q, want %q", got, want)
+	}
+	if got, want := VoiceOverColumnHeader(BrowseTableCell{ColumnHeaders: "Age\n\nYears"}), []string{"Age", "Years"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("VO-C: %q, want %q", got, want)
+	}
+	if got := VoiceOverRowHeader(*ann.TableCell); got != nil {
+		t.Errorf("VO-R with no row header: %q", got)
+	}
+	if got, want := VoiceOverCellCoords(*bob.TableCell), "row 3 of 3, column 2 of 2"; got != want {
+		t.Errorf("VO-Shift-T: %q, want %q", got, want)
+	}
+	if got, want := VoiceOverTableSize(*bob.TableCell), "3 rows, 2 columns"; got != want {
+		t.Errorf("VO-Shift-T-T: %q, want %q", got, want)
+	}
+
 	// A single row and column, and a table with no size known.
 	if got, want := tableSizeVoiceOver("table", 1, 1), "1 row, 1 column"; got != want {
 		t.Errorf("size: %q, want %q", got, want)
@@ -74,5 +102,11 @@ func TestAnnounceVoiceOverActiveDescendantCell(t *testing.T) {
 	}
 	if got, want := Announce(second, first, ""), []string{"2", "B", "row 1 of 1, column 2 of 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("moved: %q, want %q", got, want)
+	}
+	// The VoiceOver cursor reading the active descendant's cell alone (its
+	// place before, as the cursor's): only the changed column's header.
+	cell := &FocusedElement{Role: second.ActiveDescendant.Role, Name: second.ActiveDescendant.Name, NodeID: 12, TableCell: second.ActiveDescendant.TableCell}
+	if got, want := Announce(cell, &FocusedElement{TableCell: first.ActiveDescendant.TableCell}, ""), []string{"2", "B", "row 1 of 1, column 2 of 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("cursor: %q, want %q", got, want)
 	}
 }

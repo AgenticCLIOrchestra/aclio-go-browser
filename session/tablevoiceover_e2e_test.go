@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -52,6 +53,170 @@ func TestE2EVoiceOverGridCells(t *testing.T) {
 		}
 		if !reflect.DeepEqual(nvda, c.nvda) {
 			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.nvda)
+		}
+	}
+
+	// The VoiceOver cursor, following focus to "41", moves up its column
+	// (focus following it onto "30", said by both readers), left onto the
+	// unfocusable row header and down to the next one (VoiceOver alone),
+	// then right onto "41", focus following: VoiceOver goes on from the
+	// row header it spoke, so the column's header is said and the row's
+	// isn't; NVDA goes on from the cell it last spoke, as before.
+	for _, c := range []struct {
+		key      string
+		vo, nvda []string
+	}{
+		{"VO+ArrowUp", []string{"30", "Ann", "row 2 of 10, column 2 of 3"}, []string{"30", "Ann", "row 2"}},
+		{"VO+ArrowLeft", []string{"Ann", "row header"}, nil},
+		{"VO+ArrowDown", []string{"Bob", "row header"}, nil},
+		{"VO+ArrowRight", []string{"41", "Age", "row 3 of 10, column 2 of 3"}, []string{"41", "Bob", "row 3"}},
+	} {
+		do(t, b, press(c.key))
+		vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
+		if !reflect.DeepEqual(vo, c.vo) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.vo)
+		}
+		if !reflect.DeepEqual(nvda, c.nvda) && !(len(nvda) == 0 && len(c.nvda) == 0) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.nvda)
+		}
+	}
+}
+
+const voTablePage = `<!doctype html><title>Scores</title>
+<table><caption>Scores</caption>
+<tr><th>Name</th><th>Math</th><th>Art</th></tr>
+<tr><th>Ann</th><td>90</td><td>80</td></tr>
+<tr><th>Bob</th><td>70</td><td>60</td></tr>
+</table>
+<table><caption>Gaps</caption>
+<tr><th>A</th><th></th><th>C</th></tr>
+<tr><td>1</td><td></td><td>3</td></tr>
+</table>`
+
+// VO-Right walking into a table (VoiceOver entering the page's groups on its
+// own, not interacting) walks on through its rows and out after the last
+// cell, each cell said with the header that changed; VO-Down still moves
+// down the column, and VO-Right then walks on from there.
+func TestE2EVoiceOverCursorWalksThroughTable(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Walk</title>
+<h1>Scores</h1>
+<table>
+<tr><th>Name</th><th>Age</th></tr>
+<tr><th>Ann</th><td>30</td></tr>
+<tr><th>Bob</th><td>70</td></tr>
+</table>
+<p>After</p>`), "/")
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"Scores", "heading level 1"}},
+		{"VO+ArrowRight", []string{"table", "3 rows, 2 columns"}},
+		{"VO+ArrowRight", nil}, // the row
+		{"VO+ArrowRight", []string{"Name", "column header"}},
+		{"VO+ArrowRight", []string{"Age", "column header"}},
+		{"VO+ArrowRight", nil}, // the next row, no boundary at the first's end
+		{"VO+ArrowRight", []string{"Ann", "row header"}},
+		{"VO+ArrowRight", []string{"30", "Age", "row 2 of 3, column 2 of 2"}},
+		{"VO+ArrowRight", nil},
+		{"VO+ArrowRight", []string{"Bob", "row header"}},
+		{"VO+ArrowDown", nil}, // the bottom of the column: boundary
+		{"VO+ArrowRight", []string{"70", "Age", "row 3 of 3, column 2 of 2"}},
+		{"VO+ArrowRight", []string{"After"}},
+	} {
+		_, vo, results := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(vo, c.want) && !(len(vo) == 0 && len(c.want) == 0) {
+			t.Errorf("%s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
+		}
+		if c.want == nil && len(results) == 1 && strings.Contains(results[0], "boundary") && c.key == "VO+ArrowRight" {
+			t.Errorf("%s: stopped at a boundary: %q", c.key, results)
+		}
+	}
+}
+
+// The VoiceOver cursor moving focus onto a grid cell it is already
+// interacting with (nothing focused before): focus speech enters neither the
+// grid nor says the column header the cursor was just on, only the cell and
+// its coordinates.
+func TestE2EVoiceOverCursorFocusableGrid(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Grid</title>
+<div role="grid" aria-label="G">
+<div role="row"><div role="columnheader">A</div><div role="columnheader">B</div></div>
+<div role="row"><div role="gridcell" tabindex="-1">a1</div><div role="gridcell" tabindex="-1">b1</div></div>
+</div>`), "/")
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"G", "table", "2 rows, 2 columns"}},
+		{"VO+Shift+ArrowDown", []string{"A", "column header"}},
+		{"VO+ArrowDown", []string{"a1", "row 2 of 2, column 1 of 2"}}, // focus moves to a1
+		{"VO+ArrowRight", []string{"b1", "B", "row 2 of 2, column 2 of 2"}},
+	} {
+		if _, vo, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.want)
+		}
+	}
+}
+
+// The VoiceOver cursor in a data table: interacting lands on its first
+// cell; VO-Right / VO-Left move along the row (passing a blank column),
+// VO-Down / VO-Up up and down the column, each cell said as focus says it
+// (only the header that changed, then its coordinates); the table's edge
+// stops it with VoiceOver's boundary sound. VO-R / VO-C say the headers,
+// VO-R-R / VO-C-C read on along the row and down the column, VO-Shift-T the
+// coordinates and VO-Shift-T-T the size; VO-Command-Y / Shift-Y change
+// column, VO-Home / VO-End go to the first / last cell. Outside a table VO-C
+// is the character. NVDA hears none of it, and no key reaches the page.
+func TestE2EVoiceOverCursorTable(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, voTablePage), "/")
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+ArrowRight", []string{"Scores", "table", "3 rows, 3 columns"}, ""},
+		{"VO+Shift+ArrowDown", []string{"Name", "column header"}, "first cell"},
+		{"VO+ArrowRight", []string{"Math", "column header"}, ""},
+		{"VO+ArrowDown", []string{"90", "Ann", "row 2 of 3, column 2 of 3"}, ""},
+		{"VO+ArrowDown", []string{"70", "Bob", "row 3 of 3, column 2 of 3"}, ""},
+		{"VO+ArrowDown", nil, "boundary sound"},
+		{"VO+R", []string{"Bob"}, "row header"},
+		{"VO+C", []string{"Math"}, "column header"},
+		{"VO+Shift+T", []string{"row 3 of 3, column 2 of 3"}, "row and column numbers"},
+		{"VO+Shift+T", []string{"3 rows, 3 columns"}, "dimensions"},
+		{"VO+R", []string{"Bob"}, "row header"},
+		{"VO+R", []string{"70", "60"}, "read the row"},
+		{"VO+ArrowUp", []string{"90", "Ann", "row 2 of 3, column 2 of 3"}, ""},
+		{"VO+C", []string{"Math"}, "column header"},
+		{"VO+C", []string{"90", "70"}, "read the column"},
+		{"VO+Command+Y", []string{"80", "Art", "row 2 of 3, column 3 of 3"}, ""},
+		{"VO+Command+Y", nil, "boundary sound"},
+		{"VO+Command+Shift+Y", []string{"90", "Math", "row 2 of 3, column 2 of 3"}, ""},
+		{"VO+ArrowLeft", []string{"Ann", "row header"}, ""},
+		{"VO+ArrowLeft", nil, "boundary sound"},
+		{"VO+End", []string{"60", "Art", "Bob", "row 3 of 3, column 3 of 3"}, ""},
+		{"VO+Home", []string{"Name", "column header"}, ""},
+		{"VO+Shift+ArrowUp", []string{"out of table"}, ""},
+		{"VO+C", []string{"S"}, ""}, // the table's name's first character
+		{"VO+R", nil, "isn't on a table cell"},
+		{"VO+Shift+ArrowRight", []string{"Gaps", "table", "2 rows, 3 columns"}, ""},
+		{"VO+Shift+ArrowDown", []string{"A", "column header"}, ""},
+		{"VO+ArrowDown", []string{"1", "row 2 of 2, column 1 of 3"}, ""},
+		{"VO+ArrowRight", []string{"3", "C", "row 2 of 2, column 3 of 3"}, ""}, // the blank column passed over
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 {
+			t.Errorf("%s: NVDA said %q, want nothing", c.key, nvda)
+		}
+		if !reflect.DeepEqual(vo, c.want) && !(len(vo) == 0 && len(c.want) == 0) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.want)
+		}
+		if len(results) != 1 || !strings.Contains(results[0], "didn't reach the page") || !strings.Contains(results[0], c.result) {
+			t.Errorf("%s: result %q, want it to say %q", c.key, results, c.result)
 		}
 	}
 }

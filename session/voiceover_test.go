@@ -135,6 +135,118 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	if got := voSpell("a b.", false); !reflect.DeepEqual(got, []string{"a", "space", "b", "period"}) {
 		t.Errorf("spelled %q", got)
 	}
+
+	// VO-C is a table cell's column header only in a table: a cell's
+	// table is found, and outside one VO-C (and VO-C-C) says the character.
+	tr := voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "", "2", "5"),
+		voAXNode("2", "table", false, "People", "3"),
+		voAXNode("3", "row", false, "", "4"),
+		voAXNode("4", "cell", false, "Ann", "4t"),
+		voAXNode("4t", "StaticText", true, "Ann"),
+		voAXNode("5", "paragraph", false, "", "5t"),
+		voAXNode("5t", "StaticText", true, "Fresh fruit"),
+	})
+	if got := voTableOf(tr, tr.byID["4"]); got != tr.byID["2"] {
+		t.Errorf("the cell's table: node %d, want %d", got, tr.byID["2"])
+	}
+	text := tr.byID["5t"]
+	if voTableOf(tr, text) != -1 || voTableOf(tr, tr.byID["3"]) != -1 {
+		t.Error("text, or a row, is no table cell")
+	}
+	if got := voTextCommand(nil, tr, text, "c", 0); !reflect.DeepEqual(got, []string{"F"}) {
+		t.Errorf("VO-C outside a table %q", got)
+	}
+	if got := voTextCommand(nil, tr, text, "c", 1); !reflect.DeepEqual(got, []string{"foxtrot"}) {
+		t.Errorf("VO-C-C outside a table %q", got)
+	}
+}
+
+// The cell the VoiceOver cursor spoke last stands in for VoiceOver's
+// previous element inside the new cell's containers down to their shared
+// table, so focus speech enters none of them again; in another table, or for
+// a focused element that isn't a cell, it is left as it is.
+func TestVoCellContext(t *testing.T) {
+	ctx := []preset.ContextItem{{Role: "main"}, {Role: "grid", Name: "G"}, {Role: "row"}}
+	prev := &preset.FocusedElement{Context: []preset.ContextItem{{Role: "navigation"}}, TableCell: &preset.BrowseTableCell{Table: 7, Column: 1}}
+	got := voCellContext(prev, &preset.FocusedElement{Context: ctx, TableCell: &preset.BrowseTableCell{Table: 7, Row: 2, Column: 1}})
+	if want := ctx[:2]; !reflect.DeepEqual(got.Context, want) || got.TableCell != prev.TableCell {
+		t.Errorf("same table: context %v, cell %v; want %v, %v", got.Context, got.TableCell, want, prev.TableCell)
+	}
+	if prev.Context[0].Role != "navigation" {
+		t.Errorf("prev changed: %v", prev.Context)
+	}
+	for _, fe := range []*preset.FocusedElement{
+		{Context: ctx, TableCell: &preset.BrowseTableCell{Table: 8, Row: 2, Column: 1}},
+		{Context: ctx},
+	} {
+		if got := voCellContext(prev, fe); got != prev {
+			t.Errorf("%+v: got %+v, want prev", fe.TableCell, got)
+		}
+	}
+}
+
+// The VoiceOver cursor's moves in a table's grid: along the row, passing a
+// blank column, and up and down the column, past empty slots and spanning
+// cells; the first and last cells; the rest of a row or column.
+func TestVoTableGrid(t *testing.T) {
+	// A 3×4 grid: column 3 is blank throughout, row 3's first cell spans
+	// two columns, and slot (2, 4) has no cell.
+	cell := func(node, row, col, colSpan int, blank bool) voGridCell {
+		return voGridCell{node: node, blank: blank, place: preset.BrowseTableCell{GridRow: row, GridColumn: col, RowSpan: 1, ColumnSpan: colSpan}}
+	}
+	g := newVoGrid([]voGridCell{
+		cell(34, 3, 4, 1, false), cell(31, 3, 1, 2, false), cell(33, 3, 3, 1, true),
+		cell(11, 1, 1, 1, false), cell(12, 1, 2, 1, false), cell(13, 1, 3, 1, true), cell(14, 1, 4, 1, false),
+		cell(21, 2, 1, 1, false), cell(22, 2, 2, 1, false), cell(23, 2, 3, 1, true),
+	})
+	node := func(i int) int {
+		if i < 0 {
+			return -1
+		}
+		return g.cells[i].node
+	}
+	at := func(n int) int { return g.indexOf(n) }
+	for _, c := range []struct {
+		name         string
+		from, dr, dc int
+		skipBlank    bool
+		want         int
+	}{
+		{"right", 11, 0, 1, true, 12},
+		{"right past the blank column", 12, 0, 1, true, 14},
+		{"right into the blank column (VO-Command-Y)", 12, 0, 1, false, 13},
+		{"left past the blank column", 14, 0, -1, true, 12},
+		{"right at the row's end", 14, 0, 1, true, -1},
+		{"left at the row's start", 21, 0, -1, true, -1},
+		{"right past an empty slot to the edge", 22, 0, 1, true, -1},
+		{"down", 12, 1, 0, false, 22},
+		{"down into a spanning cell", 22, 1, 0, false, 31},
+		{"down past an empty slot", 14, 1, 0, false, 34},
+		{"down at the bottom", 31, 1, 0, false, -1},
+		{"up at the top", 12, -1, 0, false, -1},
+		{"right from a spanning cell", 31, 0, 1, false, 33},
+	} {
+		if got := node(g.step(at(c.from), c.dr, c.dc, c.skipBlank)); got != c.want {
+			t.Errorf("%s: cell %d, want %d", c.name, got, c.want)
+		}
+	}
+	if first, last := node(g.corner(false)), node(g.corner(true)); first != 11 || last != 34 {
+		t.Errorf("first and last cells %d, %d", first, last)
+	}
+	rest := func(ns []int) []int {
+		var out []int
+		for _, i := range ns {
+			out = append(out, node(i))
+		}
+		return out
+	}
+	if got := rest(g.rest(at(12), true)); !reflect.DeepEqual(got, []int{12, 13, 14}) {
+		t.Errorf("rest of the row %v", got)
+	}
+	if got := rest(g.rest(at(12), false)); !reflect.DeepEqual(got, []int{12, 22, 31}) {
+		t.Errorf("rest of the column %v", got)
+	}
 }
 
 // VO+ is VoiceOver's modifier, apart from NVDA's; Fn plus a number key is
@@ -165,6 +277,10 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Command+PageUp", "vo+cmd+pageup", "Control+Alt+Meta+PageUp"},
 		{"VO+Shift+I", "vo+shift+i", "Control+Alt+Shift+i"},
 		{"VO+B", "vo+b", "Control+Alt+b"},
+		{"VO+R", "vo+r", "Control+Alt+r"},
+		{"VO+Shift+T", "vo+shift+t", "Control+Alt+Shift+t"},
+		{"VO+Command+Y", "vo+cmd+y", "Control+Alt+Meta+y"},
+		{"VO+Command+Shift+Y", "vo+shift+cmd+y", "Control+Alt+Shift+Meta+y"},
 	} {
 		k := parseKey(c.key)
 		if !k.vo || k.nvda {

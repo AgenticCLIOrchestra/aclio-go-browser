@@ -93,6 +93,36 @@ func cellSpeechVoiceOver(e element, before *BrowseTableCell) []string {
 	return out
 }
 
+// VoiceOver's table commands with the VoiceOver cursor on a cell (Apple's
+// VoiceOver guide, interaction commands): VO-R says the cell's row header,
+// VO-C its column header, VO-Shift-T its row and column numbers and
+// VO-Shift-T-T the table's dimensions, in the words focus speech uses.
+
+// VoiceOverRowHeader is what VO-R says in cell c: its row's header text, a
+// header cell an item ("" lines left out); nil for none.
+func VoiceOverRowHeader(c BrowseTableCell) []string {
+	return appendNonEmpty(nil, strings.Split(c.RowHeaders, "\n")...)
+}
+
+// VoiceOverColumnHeader is what VO-C says in cell c: its column's header
+// text, a header cell an item; nil for none.
+func VoiceOverColumnHeader(c BrowseTableCell) []string {
+	return appendNonEmpty(nil, strings.Split(c.ColumnHeaders, "\n")...)
+}
+
+// VoiceOverCellCoords is what VO-Shift-T says in cell c: "row 2 of 3,
+// column 2 of 3" (cellCoordsVoiceOver); "" when its place isn't known.
+func VoiceOverCellCoords(c BrowseTableCell) string {
+	return cellCoordsVoiceOver(c)
+}
+
+// VoiceOverTableSize is what VO-Shift-T-T says in cell c: its table's
+// dimensions, "3 rows, 3 columns" (tableSizeVoiceOver); "" when a count
+// isn't known.
+func VoiceOverTableSize(c BrowseTableCell) string {
+	return tableSizeVoiceOver("table", c.TableRows, c.TableColumns)
+}
+
 // spokenCellVoiceOver is the table cell VoiceOver last spoke for fe: its
 // active descendant's when it has one, else its own; nil for none.
 func spokenCellVoiceOver(fe *FocusedElement) *BrowseTableCell {

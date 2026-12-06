@@ -326,7 +326,10 @@ func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	if a.voFor != nil && a.voFor == a.last {
 		voPrev = a.voLast
 	}
-	a.voLast, a.voFor = nil, nil
+	if a.voCellPrev != nil {
+		voPrev = voCellContext(a.voCellPrev, fe)
+	}
+	a.voLast, a.voFor, a.voCellPrev = nil, nil, nil
 	moved := trackTreeLevel(a, fe)
 	trackTableCell(a, fe)
 	trackAncestorStates(a, fe)

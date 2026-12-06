@@ -291,6 +291,21 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   paragraph (the paragraph, heading, list item or cell around the item), the sentence, the word and the character at
   the start of the item. VO+W pressed again right after spells the word, a third time phonetically ("foxtrot",
   "romeo", …); VO+C again says the character phonetically ("alpha").
+- **Tables** ([Navigate tables](https://support.apple.com/guide/voiceover/mchlp2723/mac),
+  [webpage tables](https://support.apple.com/guide/voiceover/webpage-tables-vo27958/mac)): VO+Shift+ArrowDown on a table, grid or
+  tree grid lands on its first cell (VO+Shift+ArrowUp from a cell goes back to the table). With the cursor on a cell,
+  VO+ArrowDown / VO+ArrowUp move up and down its column and, while VoiceOver is interacting with the table
+  (VO+Shift+ArrowDown), VO+ArrowRight / VO+ArrowLeft along its row, a column with nothing in any cell passed over
+  (VoiceOver announces blank columns only at the High table verbosity). A table walked into with VO+ArrowRight
+  (VoiceOver entering the page's groups on its own) is walked on through, row by row, and out after its last cell. VO+Home / VO+End go to the table's first / last cell, VO+Command+Y /
+  VO+Command+Shift+Y to the same row of the next / previous column. Each cell is said as focus says it (below): its
+  content, the header that changed since the cell VoiceOver spoke before, its coordinates ("70", "Bob", "row 3 of 3,
+  column 2 of 3"). At the table's edge the cursor stays, with VoiceOver's boundary sound (said in the result).
+- **VO+R** says the cell's row header, pressed again right after reads the row from the cursor to its end;
+  **VO+C** says its column header, again reads the column from the cursor down (outside a table VO+C is the
+  character, as above); **VO+Shift+T** says "row 3 of 3, column 2 of 3", again the table's size, "3 rows,
+  3 columns". The cursor stays. Outside a table's cells VO+R, VO+Shift+T, VO+ArrowUp / VO+ArrowDown and VO+Command+Y
+  do nothing, said in the result.
 - **Focus and the VoiceOver cursor:** VoiceOver's defaults "keyboard focus follows VoiceOver cursor" and "VoiceOver
   cursor follows keyboard focus" are on
   ([VoiceOver Utility › Navigation](https://support.apple.com/guide/voiceover/navigation-category-cpvounavigation/mac)).
@@ -1324,7 +1339,7 @@ VoiceOver's tables follow what Chromium gives it on macOS (`ax_platform_node_mac
 
 - **Entering a table:** focus moving into a table, grid or tree grid (or onto one) says its name, its role word ("table" for a grid too) and its size, "3 rows, 2 columns" (`aria-rowcount` / `aria-colcount` when positive, else the rows and columns of its grid, as NVDA's). The size comes from `ContextItem.TableRows` / `TableColumns` and `FocusedElement.TableRows` / `TableColumns` (not in the JSON).
 - **Table cells:** a focused cell or grid cell (or the active descendant) says its content, then its column's header text when the column changed and its row's when the row changed, since the cell VoiceOver spoke before in the same table (both in another table or after something else), then its coordinates, "row 2 of 3, column 2 of 2" (`aria-rowindex` / `aria-colindex` as the numbers, the table's counts as the totals). So tabbing into a grid says "People table 3 rows, 3 columns 30 Age Ann row 2 of 3, column 2 of 3", arrowing on along the row "Oslo City row 2 of 3, column 3 of 3". The place is `FocusedElement.TableCell` / `ActiveDescendant.TableCell`, as NVDA's, with the table's counts in `BrowseTableCell.TableRows` / `TableColumns`. A row or column header keeps its role and says no coordinates.
-- **Confidence:** no primary source gives Chrome's exact strings; "N rows, M columns" and "row R of N, column C of M" are medium confidence, from bug reports, and are kept in one place (`preset/table_voiceover.go`) to be corrected easily. These announcements follow focus; reading a table with the VoiceOver cursor (VO-Shift-Down into it, then VO-arrows by cell) isn't modelled on them.
+- **Confidence:** no primary source gives Chrome's exact strings; "N rows, M columns" and "row R of N, column C of M" are medium confidence, from bug reports, and are kept in one place (`preset/table_voiceover.go`) to be corrected easily. The same words are spoken reading a table with the VoiceOver cursor (VO-Shift-Down into it, then VO-arrows by cell, a cell or header the cursor spoke counting as the cell before for focus too, and the table it is in not entered again), and by its table commands: VO-R / VO-C say the row / column header, VO-Shift-T the coordinates and VO-Shift-T-T the size, "3 rows, 3 columns" (`preset.VoiceOverRowHeader`, `VoiceOverColumnHeader`, `VoiceOverCellCoords`, `VoiceOverTableSize`; see the VoiceOver cursor above).
 
 VoiceOver's descriptions and hints follow what Chromium gives VoiceOver on macOS (`ax_platform_node_cocoa.mm`) and VoiceOver Utility's Verbosity > Hints defaults:
 
