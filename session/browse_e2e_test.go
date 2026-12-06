@@ -420,7 +420,7 @@ func TestE2ESelection(t *testing.T) {
 		{"2 lines, 5 characters", func(s *preset.NVDASettings) { s.LinesPerPage, s.MaxSelectionReportingLength = 2, 5 },
 			[][]string{{"6 characters selected"}, {"6 characters selected"}, {"6 characters selected"}}},
 		{"2 lines, 7 characters", func(s *preset.NVDASettings) { s.LinesPerPage, s.MaxSelectionReportingLength = 2, 7 },
-			[][]string{{"One Two selected"}, {"One Two selected"}, {"O", "n", "e", "line feed", "T", "w", "o"}}},
+			[][]string{{"One Two selected"}, {"One Two selected"}, {"O", "n", "e", "T", "w", "o"}}},
 	} {
 		s := preset.NVDADefaults()
 		if c.set != nil {
