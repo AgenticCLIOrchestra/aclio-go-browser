@@ -178,6 +178,31 @@ func TestVoWordsAndCharacters(t *testing.T) {
 		t.Errorf("VO-C-C outside a table %q", got)
 	}
 
+	// A heading as the cursor's item, and an image-only link: the walk
+	// still says "link" before each link's text or image alt text.
+	tr = voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "", "2", "5"),
+		voAXNode("2", "heading", false, "See docs and FAQ", "2a", "3", "2b", "4", "4x"),
+		voAXNode("2a", "StaticText", true, "See"),
+		voAXNode("3", "link", false, "docs", "3t"),
+		voAXNode("3t", "StaticText", true, "docs"),
+		voAXNode("2b", "StaticText", true, "and"),
+		voAXNode("4", "link", false, "FAQ", "4t"),
+		voAXNode("4t", "StaticText", true, "FAQ"),
+		voAXNode("4x", "StaticText", true, "."),
+		voAXNode("5", "paragraph", false, "", "5a", "6", "5b"),
+		voAXNode("5a", "StaticText", true, "Go"),
+		voAXNode("6", "link", false, "Home icon", "6i"),
+		voAXNode("6i", "image", false, "Home icon"),
+		voAXNode("5b", "StaticText", true, "now."),
+	})
+	if p, at := voParagraph(tr, tr.byID["2"]); p != "See link docs and link FAQ ." || at != 0 {
+		t.Errorf("heading paragraph %q at %d", p, at)
+	}
+	if p, _ := voParagraph(tr, tr.byID["5b"]); p != "Go link Home icon now." {
+		t.Errorf("image link paragraph %q", p)
+	}
+
 	// A link in a paragraph: VO-L, VO-P and VO-S say "link" before its
 	// text (Verbosity > Text, links: Speak), VO-W and VO-C don't.
 	tr = voTreeOf([]cdpAXNode{

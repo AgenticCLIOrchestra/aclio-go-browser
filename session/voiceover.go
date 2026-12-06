@@ -3238,7 +3238,7 @@ func voBlock(t *voTree, n int) int {
 // link, at its "link").
 func voParagraph(t *voTree, n int) (string, int) {
 	block := voBlock(t, n)
-	if block == n {
+	if nd := t.nodes[n]; block == n && nd.role != "link" && !voBlockRoles[nd.role] {
 		return voItemLine(t, n), 0
 	}
 	var parts []string
@@ -3255,7 +3255,7 @@ func voParagraph(t *voTree, n int) (string, int) {
 	walk = func(i int, in bool) {
 		in = in || i == n
 		nd := t.nodes[i]
-		if nd.role == "StaticText" && !nd.ignored {
+		if (nd.role == "StaticText" || nd.role == "image" || nd.role == "img") && !nd.ignored {
 			if s := collapseSpace(nd.name); s != "" {
 				if link {
 					add(voLinkWord, in)
@@ -3278,6 +3278,9 @@ func voParagraph(t *voTree, n int) (string, int) {
 		link = saved && link
 	}
 	walk(block, false)
+	if len(parts) == 0 {
+		return voItemLine(t, n), 0
+	}
 	return strings.Join(parts, " "), max(at, 0)
 }
 
