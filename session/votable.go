@@ -266,7 +266,6 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 	plain := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
 	shiftOnly := k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
 	cmdY := (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.fn && !k.nvda && k.base == "y"
-	vertical := plain && (k.base == "ArrowUp" || k.base == "ArrowDown")
 
 	// Interacting with a table lands on its first cell.
 	if shiftOnly && k.base == "ArrowDown" && item >= 0 && slices.Contains(tableRoles, t.nodes[item].role) && voTreeKind(t, item) == voGroup {
@@ -296,9 +295,10 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 		}
 	}
 	if i < 0 {
+		// Off a table's cells VO-Up / VO-Down move by line (voCursorKey).
 		switch {
-		case vertical || cmdY || plain && k.base == "r" || shiftOnly && k.base == "t":
-			return handled("The VoiceOver cursor isn't on a table cell: this table command did nothing (VO+ArrowUp / VO+ArrowDown, VO+R, VO+C as a header, VO+Shift+T and VO+Command+Y work in a table's cells). " + voHandled)
+		case cmdY || plain && k.base == "r" || shiftOnly && k.base == "t":
+			return handled("The VoiceOver cursor isn't on a table cell: this table command did nothing (VO+R, VO+C as a header, VO+Shift+T and VO+Command+Y work in a table's cells). " + voHandled)
 		}
 		return nil, false, nil
 	}
