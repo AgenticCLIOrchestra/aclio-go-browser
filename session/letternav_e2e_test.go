@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -61,5 +62,64 @@ func TestE2ESingleLetterNavigation(t *testing.T) {
 	browseStep(t, b, goTo(srv.URL+"/doc"), press("Control+Home"))
 	if nvda, _, _ := browseStep(t, b, press("h")); !reflect.DeepEqual(nvda, []string{"Search", "heading", "level 2"}) {
 		t.Errorf("h on a new page: NVDA %q", nvda)
+	}
+}
+
+// X and B find a switch (Chrome's IA2_ROLE_TOGGLE_BUTTON, an ARIA switch to
+// gecko_ia2's checkBox search); F finds gecko_ia2's form fields in Chrome's
+// buffer: a tab and a contenteditable editor too, not a slider, a check or
+// radio menu item, a spin button that isn't editable or a read-only check
+// box (a read-only text field still), and a number input as its editable
+// spin button.
+func TestE2EQuickNavFormFieldRoles(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<p>Start</p>'
+		+ '<div role="tablist" aria-label="Views"><div role="tab" aria-selected="true">Grid</div></div>'
+		+ '<div role="slider" aria-label="Volume" aria-valuenow="5" tabindex="0"></div>'
+		+ '<div role="spinbutton" aria-label="Count" aria-valuenow="2" tabindex="0"></div>'
+		+ '<div role="checkbox" aria-checked="false" aria-readonly="true" tabindex="0">Locked</div>'
+		+ '<div role="menu" aria-label="View"><div role="menuitemcheckbox" aria-checked="false">Ruler</div>'
+		+ '<div role="menuitemradio" aria-checked="true">Large</div></div>'
+		+ '<div role="switch" aria-checked="false" tabindex="0">Dark</div>'
+		+ '<div contenteditable="true" aria-label="Notes"><p>Hello</p></div>'
+		+ '<input type="number" aria-label="Age" value="3">'
+		+ '<input readonly aria-label="Code" value="x1">'
+		+ '<p>End</p>'`))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	walk := func(key string) [][]string {
+		t.Helper()
+		browseStep(t, b, press("Control+Home"))
+		var got [][]string
+		for i := 0; i < 10; i++ {
+			nvda, _, _ := browseStep(t, b, press(key))
+			got = append(got, nvda)
+			if len(nvda) == 1 && strings.HasPrefix(nvda[0], "no next") {
+				break
+			}
+		}
+		return got
+	}
+	first := func(got [][]string) []string {
+		var out []string
+		for _, s := range got {
+			if len(s) > 0 {
+				out = append(out, s[0])
+			}
+		}
+		return out
+	}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"x", []string{"Locked", "Dark", "no next check box"}}, // checkBox has no read-only rule
+		{"b", []string{"Dark", "no next button"}},
+		{"f", []string{"Grid", "Dark", "Notes", "Age", "Code", "no next form field"}},
+	} {
+		got := walk(c.key)
+		if f := first(got); !reflect.DeepEqual(f, c.want) {
+			t.Errorf("%s: %q, want first words %q", c.key, got, c.want)
+		}
 	}
 }

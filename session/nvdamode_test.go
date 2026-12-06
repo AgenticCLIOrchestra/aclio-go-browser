@@ -425,3 +425,47 @@ func TestSleepKeyNotAllowed(t *testing.T) {
 		t.Errorf("said %+v", b.announcer.said)
 	}
 }
+
+// The X, B and F searches match gecko_ia2's checkBox, button and formField
+// in Chrome's buffer.
+func TestQuickNavRoleSets(t *testing.T) {
+	ro := preset.AXState{ReadOnly: true}
+	for _, c := range []struct {
+		key  string
+		f    preset.BrowseField
+		want bool
+	}{
+		{"x", preset.BrowseField{Role: "checkbox"}, true},
+		{"x", preset.BrowseField{Role: "switch"}, true},
+		{"x", preset.BrowseField{Role: "menuitemcheckbox"}, false},
+		{"b", preset.BrowseField{Role: "button"}, true},
+		{"b", preset.BrowseField{Role: "switch"}, true},
+		{"b", preset.BrowseField{Role: "checkbox"}, false},
+		{"f", preset.BrowseField{Role: "button"}, true},
+		{"f", preset.BrowseField{Role: "checkbox"}, true},
+		{"f", preset.BrowseField{Role: "radio"}, true},
+		{"f", preset.BrowseField{Role: "switch"}, true},
+		{"f", preset.BrowseField{Role: "tab"}, true},
+		{"f", preset.BrowseField{Role: "listbox"}, true},
+		{"f", preset.BrowseField{Role: "tree"}, true},
+		{"f", preset.BrowseField{Role: "combobox"}, true},
+		{"f", preset.BrowseField{Role: "textbox"}, true},
+		{"f", preset.BrowseField{Role: "searchbox"}, true},
+		{"f", preset.BrowseField{Role: "generic", Editable: true}, true}, // a contenteditable editor
+		{"f", preset.BrowseField{Role: "spinbutton", Editable: true}, true},
+		{"f", preset.BrowseField{Role: "spinbutton"}, false},
+		{"f", preset.BrowseField{Role: "slider"}, false},
+		{"f", preset.BrowseField{Role: "menuitemcheckbox"}, false},
+		{"f", preset.BrowseField{Role: "menuitemradio"}, false},
+		{"f", preset.BrowseField{Role: "treegrid"}, false},
+		{"f", preset.BrowseField{Role: "link"}, false},
+		{"f", preset.BrowseField{Role: "checkbox", AXState: ro}, false},
+		{"f", preset.BrowseField{Role: "button", AXState: ro}, false},
+		{"f", preset.BrowseField{Role: "textbox", AXState: ro}, true},
+		{"f", preset.BrowseField{Role: "combobox", AXState: ro}, true},
+	} {
+		if got := quickNavKeys[c.key].match(c.f); got != c.want {
+			t.Errorf("%s on %s (read only %v, editable %v): %v, want %v", c.key, c.f.Role, c.f.ReadOnly, c.f.Editable, got, c.want)
+		}
+	}
+}

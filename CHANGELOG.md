@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.178.0] - 2026-12-06
+
+### Fixed
+- Escape in focus mode NVDA entered by itself reaches the page, and NVDA stays in focus mode with no sound, when the focused element is a menu item, a check or radio menu item or a table or grid cell: browseMode's `script_disablePassThrough` sends the key for `IGNORE_DISABLE_PASS_THROUGH_WHEN_FOCUSED_ROLES` (MENUITEM, CHECKMENUITEM, RADIOMENUITEM, TABLECELL; "ARIA menus should get the Escape key unconditionally"). An ARIA menu or grid now gets its Escape. Before, NVDA always switched back to browse mode and kept the key. A column or row header, a text field and anything else still switch back to browse mode (`preset.NVDAEscapeGoesToPage`)
+- The X, B and F quick navigation keys, and the Elements List's Buttons and Form fields lists, find what NVDA's Chrome buffer searches find (`gecko_ia2.py`'s checkBox, button and formField, by the IAccessible2 roles Chromium's `ax_platform_node_win.cc` gives the buffer):
+  - X and B also find a `switch` (Chromium's IA2_ROLE_TOGGLE_BUTTON; the checkBox search takes the ARIA role `switch`).
+  - F also finds a `tab` (ROLE_SYSTEM_PAGETAB) and an editable root (a contenteditable editor, a number input). It no longer finds a slider, a check or radio menu item, a spin button that isn't editable, or a read-only (`aria-readonly`) button, check box, radio button, switch, tab, list box or tree. A read-only text field or combo box is still found.
+- VoiceOver is unchanged: its handling of Escape is the same, and it hears the page's reaction as for any key reaching the page
+- `TestNVDAEscapeGoesToPage`, `TestQuickNavRoleSets` and the new `TestE2EBrowseModeEscapeMenuGrid` and `TestE2EQuickNavFormFieldRoles` cover it
+
+### Changed
+- The README's browse mode switching and quick navigation describe both
+
 ## [0.177.0] - 2026-12-06
 
 ### Added
@@ -1977,6 +1990,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.178.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.175.0...v0.176.0
 [0.175.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.174.0...v0.175.0
