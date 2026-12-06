@@ -645,12 +645,13 @@ VoiceOver in an editable field below).
 Moving by character, the review cursor's characters and the browse mode cursor spell characters by NVDA's symbol
 names too ("comma", "dot", "star").
 
-**VoiceOver in an editable field** (VoiceOver Utility > Verbosity > Text, described with its defaults; see Other settings below).
-Chromium on macOS tells VoiceOver only what a key did: a value change carries the text inserted and the text deleted (`AXTextChangeValues`),
-a caret move the old and new selection. So VoiceOver doesn't re-read the field's value when it changes (an editable
-field, one NVDA counts as editable and not read-only); it echoes the keys, worked out from the field's text and caret
-read before and after each key, as NVDA's are. The echoes are VoiceOver's alone, so NVDA's feed is unchanged, and like
-the rest of VoiceOver's speech they are heard only in NVDA's focus mode.
+**VoiceOver in an editable field** (VoiceOver Utility > Verbosity > Text, described with its defaults;
+see Other settings below). Chromium on macOS tells VoiceOver only what a key did: a value change carries the text
+inserted and the text deleted (`AXTextChangeValues`), a caret move the old and new selection. So VoiceOver doesn't
+re-read the field's value when it changes (an editable field, one NVDA counts as editable and not read-only);
+it echoes the keys, worked out from the field's text and caret read before and after each key, as NVDA's are. The
+echoes are VoiceOver's alone, so NVDA's feed is unchanged, and like the rest of VoiceOver's speech they are heard
+only in NVDA's focus mode.
 - **Typing** ("While typing speak: Characters and Words"): each typed character is spoken as typed, a capital as the
   letter itself (its pitch can't be written down), and a space or punctuation speaks the word it finishes. For "hi
   there": "h", "i", "hi", "t", "h", "e", "r", "e", and "there" once a space or punctuation follows. A space (or line
