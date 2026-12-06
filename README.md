@@ -1438,12 +1438,17 @@ VO+Shift+C copies the raw text. Apple's Customize level isn't simulated.
   pauses.
 - **`all`** ("Hear all special symbols and punctuation except for spaces"): the sentence punctuation is named too:
   "comma", "period" ("full stop" in British English), "question mark", "exclamation point" ("exclamation mark"),
-  "colon", "semicolon", "apostrophe", "quote", "hyphen", "left paren", "right paren". "She turned and stopped, then
+  "colon", "semicolon", "apostrophe", "quote", "hyphen", "left paren", "right paren", and also brackets ("left bracket",
+  "right bracket"), braces ("left brace", "right brace"), curly quotes ("left quote", "right quote", "left single
+  quote"), "en dash", "em dash", "ellipsis" and € "euro sign", £ "pound sign", ¢ "cent sign", ¥ "yen sign", § "section
+  sign", © "copyright sign", ® "registered sign"; these stay as written at Some and None. "She turned and stopped, then
   started walking again." is "She turned and stopped comma then started walking again period".
 - **`none`** ("Hear text as you would normally read it, with pauses for commas and periods"): the keyboard and math
   symbols are dropped and the text and sentence punctuation kept: "a+b@x.com" is "a b x.com".
 - **At every level** an emoji is spoken by its CLDR name, from the `cldr.dic` NVDA's emoji names come from ("🎉" "party
-  popper"; Apple's names follow CLDR, medium confidence). A full stop between digits is a decimal point and stays as
+  popper"; Apple's names follow CLDR, medium confidence). A symbol in the emoji ranges that `cldr.dic` leaves out takes
+  `symbols.dic`'s name ("✔" "check", "→" "right arrow"), except ⌘ and ⌥, which are "command" and "option" (VoiceOver
+  runs on a Mac; low confidence). Keycaps are "keycap #", "keycap *", "keycap 1". A full stop between digits is a decimal point and stays as
   written (low confidence). VO+C, VO+W's spelling and the editing echoes name a single character from the same table
   ("at", "plus", "left paren"), whatever the level.
 

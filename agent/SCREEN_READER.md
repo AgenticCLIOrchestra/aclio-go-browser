@@ -95,7 +95,10 @@ level ("Some" by default): "+" is "plus", "@" "at", "#" "number sign", "%"
 "percent", "/" "slash", "*" "asterisk", and "-" as an operator or before a number "minus", so
 VoiceOver's "Mail me at a plus b at x.com" is the page's "Mail me at
 a+b@x.com". Sentence punctuation (. , ? ! ; : ' " and brackets) it leaves for
-pauses, and emoji it speaks by their Unicode names, as NVDA does. VO+C, VO+W
+pauses at Some and None; at All it names those too, and curly quotes, dashes, the
+ellipsis and currency signs. Emoji and symbols like ✔ or → it speaks by their
+Unicode names, as NVDA does, but ⌘ is "command" and ⌥ "option"; keycaps are
+"keycap #". VO+C, VO+W
 spelled and its typing echo name single characters the same way ("at",
 "left paren").
 

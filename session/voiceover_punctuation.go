@@ -181,6 +181,8 @@ func voEmoji(rs []rune, i int) (string, int) {
 	if n == 0 && voEmojiRune(rs[i]) {
 		if s, ok := cldrSymbols[string(rs[i])]; ok {
 			name, n = s.replacement, 1
+		} else if nm, ok := voMacKeyNames[rs[i]]; ok {
+			name, n = nm, 1
 		} else if nm, ok := nvdaSymbols[string(rs[i])]; ok {
 			// symbols.dic's own symbols (cldr.dic leaves them out): NVDA's name
 			name, n = nm, 1
@@ -190,6 +192,14 @@ func voEmoji(rs []rune, i int) (string, int) {
 		n++
 	}
 	return name, n
+}
+
+// voMacKeyNames are VoiceOver's own names for the Mac key symbols, where
+// symbols.dic's are written for Windows users ("mac Command key"); low
+// confidence.
+var voMacKeyNames = map[rune]string{
+	'⌘': "command",
+	'⌥': "option",
 }
 
 // voIsMinus is whether the hyphen rs[i] is a minus: a lone operator between

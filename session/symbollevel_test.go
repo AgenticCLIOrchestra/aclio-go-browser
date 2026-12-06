@@ -126,6 +126,8 @@ func TestVoiceOverSymbols(t *testing.T) {
 		{"", some, "Call 555-1234 by 2026-12-06", "Call 555-1234 by 2026-12-06"},
 		{"", all, "[draft] {x} “Hi” it’s – ok — yes… €5", "left bracket draft right bracket left brace x right brace left quote Hi right quote it apostrophe s en dash ok em dash yes ellipsis euro sign 5"},
 		{"", all, "-5 °C", "minus 5 degree C"},
+		{"", some, "Press ⌘C or ⌥Tab", "Press command C or option Tab"},
+		{"", none, "Press ⌘C", "Press command C"},
 		{"", some, "Party 🎉 time", "Party party popper time"},
 		{"", some, "🎉🎉", "party popper party popper"},
 		{"", some, "line one\nline+two", "line one\nline plus two"},
