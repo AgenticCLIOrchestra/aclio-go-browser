@@ -140,8 +140,11 @@ type pageDOM struct {
 	display  map[int]string
 	current  map[int]string
 	password map[int]bool
-	visited  map[string]bool
-	url      string
+	// inputType is each <input>'s type attribute, lower case, by
+	// backendDOMNodeId (preset.AXState's InputType).
+	inputType map[int]string
+	visited   map[string]bool
+	url       string
 	// table holds each element's table attributes, by backendDOMNodeId:
 	// rowspan / colspan (a <td> or <th>), aria-rowspan / aria-colspan,
 	// aria-rowindex / aria-colindex and aria-rowcount / aria-colcount, by
@@ -249,7 +252,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 	if err := cdpSend(s, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{"display", "white-space"}}, &snap); err != nil {
 		return pageDOM{}, err
 	}
-	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{},
+	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{}, inputType: map[int]string{},
 		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{}, ariaDescription: map[int]string{},
 		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}}
 	str := func(i int) string {
@@ -340,8 +343,14 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 					if s := ariaSort(value); s != nil {
 						dom.sort[id] = *s
 					}
-				case name == "type" && input && strings.EqualFold(strings.TrimSpace(value), "password"):
-					dom.password[id] = true
+				case name == "type" && input:
+					t := strings.ToLower(strings.TrimSpace(value))
+					if t != "" {
+						dom.inputType[id] = t
+					}
+					if t == "password" {
+						dom.password[id] = true
+					}
 				}
 			}
 			if strings.EqualFold(strings.TrimSpace(httpEquiv), "content-language") {
@@ -675,6 +684,10 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 		f.ReadOnly = true
 	}
 	f.Protected = b.dom.password[n.BackendNodeID]
+	// What VoiceOver's role word takes besides the role (preset's roleWord).
+	f.ChromeRole = ax.ChromeRole
+	f.InputType = b.dom.inputType[n.BackendNodeID]
+	f.DetailsElement = b.dom.sets.details[n.BackendNodeID]
 	if ax.URL != "" {
 		f.Visited = b.dom.visited[ax.URL]
 		f.SamePage = isSamePage(ax.URL, b.dom.url)

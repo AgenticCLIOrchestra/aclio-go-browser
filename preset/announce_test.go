@@ -38,6 +38,17 @@ func TestAnnounceLanguages(t *testing.T) {
 	if def := Announce(cb, nil, ""); !reflect.DeepEqual(def, us) {
 		t.Errorf("default = %q, want en-US %q", def, us)
 	}
+	// Chromium's role descriptions are the same in both.
+	email := &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 2, AXState: AXState{InputType: "email"}}
+	date := &FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born"), NodeID: 3}
+	for _, lang := range Languages() {
+		if got, want := Announce(email, nil, lang), []string{"Email", "email"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s email field = %q, want %q", lang, got, want)
+		}
+		if got, want := Announce(date, nil, lang), []string{"Born", "date picker"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s date field = %q, want %q", lang, got, want)
+		}
+	}
 }
 
 func TestAnnounceRoles(t *testing.T) {
@@ -56,9 +67,45 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), Value: ptr("a@b.c")}, []string{"Email", "a@b.c", "edit text"}},
 		{&FocusedElement{Role: ptr("generic"), Name: ptr("")}, []string{}},
 		{&FocusedElement{Role: ptr("radio"), Name: ptr("Desc"), AXState: AXState{Checked: ptr("false")}}, []string{"Desc", "radio button"}},
+		// Chromium's AXRoleDescription: its localized role descriptions by
+		// input type and internal role, AppKit's for a few.
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), AXState: AXState{InputType: "email"}}, []string{"Email", "email"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Phone"), AXState: AXState{InputType: "tel"}}, []string{"Phone", "telephone"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Site"), AXState: AXState{InputType: "url"}}, []string{"Site", "url"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Code"), AXState: AXState{InputType: "number"}}, []string{"Code", "edit text"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Mail"), AXState: AXState{InputType: "email", RoleDescription: ptr("address")}}, []string{"Mail", "address"}},
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born")}, []string{"Born", "date picker"}},
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("At"), AXState: AXState{InputType: "datetime-local"}}, []string{"At", "local date and time picker"}},
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Wk"), AXState: AXState{InputType: "week"}}, []string{"Wk", "week picker"}},
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Mo"), AXState: AXState{InputType: "month"}}, []string{"Mo", "month picker"}},
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Any")}, []string{"Any", "date and time picker"}},
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "InputTime", Name: ptr("Time")}, []string{"Time", voInputTimeWord}},
+		{&FocusedElement{Role: ptr("button"), ChromeRole: "ColorWell", Name: ptr("Ink")}, []string{"Ink", "color well"}},
+		{&FocusedElement{ChromeRole: "DescriptionList", Name: ptr("")}, []string{"definition list"}},
+		{&FocusedElement{Role: ptr("tooltip"), Name: ptr("Tip")}, []string{"Tip", "tooltip"}},
+		{&FocusedElement{Role: ptr("treegrid"), Name: ptr("Files")}, []string{"Files", "tree grid"}},
+		{&FocusedElement{Role: ptr("tree"), Name: ptr("Files")}, []string{"Files", "outline"}},
+		{&FocusedElement{Role: ptr("treeitem"), Name: ptr("a.go")}, []string{"a.go", "outline row"}},
+		{&FocusedElement{Role: ptr("mark"), Name: ptr("")}, []string{"highlight"}},
+		{&FocusedElement{Role: ptr("blockquote"), Name: ptr("")}, []string{"blockquote"}},
+		{&FocusedElement{Role: ptr("group"), Name: ptr(""), AXState: AXState{DetailsElement: true}}, []string{"details"}},
+		{&FocusedElement{Role: ptr("group"), Name: ptr("Sort")}, []string{"Sort", "group"}},
+		{&FocusedElement{Role: ptr("doc-footnote"), Name: ptr("")}, []string{"footnote"}},
+		{&FocusedElement{Role: ptr("doc-toc"), Name: ptr("Contents")}, []string{"Contents", "table of contents"}},
+		{&FocusedElement{Role: ptr("doc-chapter"), Name: ptr("One")}, []string{"One", "chapter"}},
+		{&FocusedElement{Role: ptr("doc-noteref"), Name: ptr("1")}, []string{"1", "note reference"}},
+		{&FocusedElement{Role: ptr("doc-backlink"), Name: ptr("Back")}, []string{"Back", "back link"}},
 	} {
 		if got := Announce(c.fe, nil, ""); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("Announce(%s) = %q, want %q", deref(c.fe.Name), got, c.want)
+		}
+	}
+	// NVDA doesn't word by the input type or a <details>.
+	for _, st := range []AXState{{InputType: "email"}, {InputType: "tel"}, {DetailsElement: true}} {
+		plain := &FocusedElement{Role: ptr("textbox"), Name: ptr("F")}
+		typed := &FocusedElement{Role: ptr("textbox"), Name: ptr("F"), AXState: st}
+		if got, want := AnnounceNVDA(nil, nil, typed, nil), AnnounceNVDA(nil, nil, plain, nil); !reflect.DeepEqual(got, want) {
+			t.Errorf("AnnounceNVDA(%+v) = %q, want %q", st, got, want)
 		}
 	}
 }
@@ -314,6 +361,17 @@ func TestVoiceOverItem(t *testing.T) {
 		{BrowseField{Role: "iframe", Name: "Pay"}, "", "Pay frame"},
 		{BrowseField{Role: "button", Content: "Go"}, "", "Go button"},
 		{BrowseField{Role: "paragraph", Name: "Text"}, "", "Text"},
+		// The same words as focus speech (roleWord).
+		{BrowseField{Role: "textbox", Name: "Email", AXState: AXState{InputType: "email"}}, "", "Email email"},
+		{BrowseField{Role: "textbox", Name: "Phone", AXState: AXState{InputType: "tel"}}, LanguageEnGB, "Phone telephone"},
+		{BrowseField{Role: "textbox", ChromeRole: "Date", Name: "Born"}, "", "Born date picker"},
+		{BrowseField{Role: "textbox", ChromeRole: "DateTime", Name: "Wk", AXState: AXState{InputType: "week"}}, "", "Wk week picker"},
+		{BrowseField{Role: "button", ChromeRole: "ColorWell", Name: "Ink"}, "", "Ink color well"},
+		{BrowseField{ChromeRole: "DescriptionList", Content: "a b"}, "", "a b definition list"},
+		{BrowseField{Role: "group", Content: "More", AXState: AXState{DetailsElement: true}}, "", "More details"},
+		{BrowseField{Role: "treegrid", Name: "Files"}, "", "Files tree grid"},
+		{BrowseField{Role: "tooltip", Content: "Tip"}, "", "Tip tooltip"},
+		{BrowseField{Role: "doc-toc", Name: "Contents"}, "", "Contents table of contents"},
 	} {
 		if got := VoiceOverItem(c.lang, c.f); got != c.want {
 			t.Errorf("VoiceOverItem(%+v) = %q, want %q", c.f, got, c.want)

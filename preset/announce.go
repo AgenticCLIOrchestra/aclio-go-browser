@@ -48,16 +48,24 @@ type wording struct {
 // isn't here, or maps to "", isn't spoken (generic, paragraph, listitem, …).
 // A grid is "table": Chromium's Mac mapping gives it AXTable, as a table. A
 // cell's place is spoken instead of a role (see table_voiceover.go).
+//
+// VoiceOver speaks Chromium's AXRoleDescription (accessibilityRoleDescription
+// in ui/accessibility/platform/ax_platform_node_cocoa.mm): for most roles
+// Chromium's own localized role description (GetLocalizedStringForRoleDescription
+// in browser_accessibility.cc, the strings in ui/strings/ax_strings.grd:
+// "tooltip", "tree grid", "highlight", "blockquote", the doc-* roles' IDS_AX_ROLE_DOC_*),
+// for a few AppKit's NSAccessibilityRoleDescription (a tree is AXOutline,
+// "outline"; a tree item AXOutlineRow, voTreeItemWord).
 var roleWords = map[string]string{
 	"alert": "alert", "alertdialog": "alert dialog", "application": "application",
-	"article": "article", "banner": "banner", "button": "button",
+	"article": "article", "banner": "banner", "blockquote": "blockquote", "button": "button",
 	"cell": "", "columnheader": "column header", "combobox": "combo box",
 	"complementary": "complementary", "contentinfo": "content information",
 	"definition": "definition", "dialog": "dialog", "document": "document",
 	"feed": "feed", "figure": "figure", "form": "form", "grid": "table",
 	"gridcell": "", "group": "group", "heading": "heading", "image": "image",
 	"img": "image", "link": "link", "list": "list", "listbox": "list box",
-	"listitem": "", "log": "log", "main": "main", "marquee": "marquee",
+	"listitem": "", "log": "log", "main": "main", "mark": "highlight", "marquee": "marquee",
 	"math": "math", "menu": "menu", "menubar": "menu bar", "menuitem": "menu item",
 	"menuitemcheckbox": "menu item", "menuitemradio": "menu item",
 	"meter": "level indicator", "navigation": "navigation", "note": "note",
@@ -68,9 +76,72 @@ var roleWords = map[string]string{
 	"status": "status", "switch": "switch", "tab": "tab", "table": "table",
 	"tablist": "tab group", "tabpanel": "tab panel", "term": "term",
 	"textbox": "edit text", "timer": "timer", "toolbar": "toolbar",
-	"tooltip": "help tag", "tree": "outline", "treegrid": "outline",
-	"treeitem": "tree item",
+	"tooltip": "tooltip", "tree": "outline", "treegrid": "tree grid",
+	"treeitem": voTreeItemWord,
+	// DPUB-ARIA: each doc-x is Chromium's IDS_AX_ROLE_DOC_X.
+	"doc-abstract": "abstract", "doc-acknowledgments": "acknowledgments",
+	"doc-afterword": "afterword", "doc-appendix": "appendix", "doc-backlink": "back link",
+	"doc-biblioentry": "bibliography entry", "doc-bibliography": "bibliography",
+	"doc-biblioref": "bibliography reference", "doc-chapter": "chapter",
+	"doc-colophon": "colophon", "doc-conclusion": "conclusion", "doc-cover": "cover",
+	"doc-credit": "credit", "doc-credits": "credits", "doc-dedication": "dedication",
+	"doc-endnote": "endnote", "doc-endnotes": "endnotes", "doc-epigraph": "epigraph",
+	"doc-epilogue": "epilogue", "doc-errata": "errata", "doc-example": "example",
+	"doc-footnote": "footnote", "doc-foreword": "foreword", "doc-glossary": "glossary",
+	"doc-glossref": "glossary reference", "doc-index": "index",
+	"doc-introduction": "introduction", "doc-noteref": "note reference",
+	"doc-notice": "notice", "doc-pagebreak": "page break", "doc-pagefooter": "page footer",
+	"doc-pageheader": "page header", "doc-pagelist": "page list", "doc-part": "part",
+	"doc-preface": "preface", "doc-prologue": "prologue", "doc-pullquote": "pullquote",
+	"doc-qna": "Q&A", "doc-subtitle": "subtitle", "doc-tip": "tip",
+	"doc-toc": "table of contents",
 }
+
+// VoiceOver's words for the roles Chromium leaves to AppKit
+// (NSAccessibilityRoleDescription of its Mac role), as the comments in
+// accessibilityRoleDescription name them. Apple doesn't publish these words.
+const (
+	// voTreeItemWord is a tree item's: AXRow with the AXOutlineRow subrole.
+	// Medium confidence.
+	voTreeItemWord = "outline row"
+	// voColorWellWord is a colour input's (Chromium's ColorWell): AXColorWell.
+	// Medium confidence.
+	voColorWellWord = "color well"
+	// voInputTimeWord is a time input's (Chromium's InputTime): AXTimeField.
+	// Low confidence.
+	voInputTimeWord = "time field"
+)
+
+// voChromeRoleWords are VoiceOver's words for Chromium's internal roles
+// that CDP gives in place of an ARIA role (FocusedElement.ChromeRole), or
+// with none (DescriptionList): Chromium's localized role descriptions
+// (IDS_AX_ROLE_DATE, IDS_AX_ROLE_DESCRIPTION_LIST), or AppKit's. A DateTime
+// is worded by its input type (dateTimeWord).
+var voChromeRoleWords = map[string]string{
+	"Date":            "date picker",
+	"ColorWell":       voColorWellWord,
+	"InputTime":       voInputTimeWord,
+	"DescriptionList": "definition list",
+}
+
+// dateTimeWord is Chromium's word for its DateTime role (an <input> of type
+// datetime-local, week or month) by the input type: IDS_AX_ROLE_DATE_TIME_LOCAL,
+// _WEEK, _MONTH, otherwise IDS_AX_ROLE_DATE_TIME.
+func dateTimeWord(inputType string) string {
+	switch inputType {
+	case "datetime-local":
+		return "local date and time picker"
+	case "week":
+		return "week picker"
+	case "month":
+		return "month picker"
+	}
+	return "date and time picker"
+}
+
+// textFieldWords are Chromium's words for a text field by its input type
+// (IDS_AX_ROLE_EMAIL, _TELEPHONE, _URL); any other type is the role's word.
+var textFieldWords = map[string]string{"email": "email", "tel": "telephone", "url": "url"}
 
 // wordings is the wording of each Language.
 var wordings = map[Language]wording{
@@ -193,7 +264,7 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 			prevCtx = prev.Context
 		}
 		for _, c := range enteredContext(cur.Context, prevCtx) {
-			if word := w.roles[c.Role]; word != "" {
+			if word := contextRoleWord(c, w); word != "" {
 				out = appendNonEmpty(out, c.Name, word, tableSizeVoiceOver(c.Role, c.TableRows, c.TableColumns))
 			}
 		}
@@ -431,15 +502,33 @@ func isDisclosureTriangle(e element) bool {
 }
 
 // roleWord is e's role as spoken: its aria-roledescription if it has one;
-// "disclosure triangle" for a <summary>; "heading level N";"toggle button" for a button with aria-pressed
-// (Chromium's toggle button role, which wins over a popup); "pop-up button"
-// for a button that opens a popup and for a combobox that isn't typed into
-// (a native <select>); otherwise the wording's word for the role.
+// Chromium's word for its internal role (voChromeRoleWords, dateTimeWord:
+// "date picker", "week picker", "color well", "definition list", …);
+// "disclosure triangle" for a <summary>; "heading level N"; "details" for a
+// <details>; "email", "telephone" or "url" for a text field of that input
+// type; "toggle button" for a button with aria-pressed (Chromium's toggle
+// button role, which wins over a popup); "pop-up button" for a button that
+// opens a popup and for a combobox that isn't typed into (a native
+// <select>); otherwise the wording's word for the role.
 func roleWord(e element, w wording) string {
 	if d := deref(e.state.RoleDescription); d != "" {
 		return d
 	}
+	if e.chromeRole == "DateTime" {
+		return dateTimeWord(e.state.InputType)
+	}
+	if word, ok := voChromeRoleWords[e.chromeRole]; ok {
+		return word
+	}
 	switch e.role {
+	case "group":
+		if e.state.DetailsElement {
+			return "details" // IDS_AX_ROLE_DETAILS
+		}
+	case "textbox":
+		if word, ok := textFieldWords[e.state.InputType]; ok {
+			return word
+		}
 	case "heading":
 		if e.state.Level != nil {
 			return "heading level " + strconv.Itoa(*e.state.Level)
@@ -462,6 +551,15 @@ func roleWord(e element, w wording) string {
 	return w.roles[e.role]
 }
 
+// contextRoleWord is the role VoiceOver speaks for c as focus enters it: the
+// wording's word for its role, "details" for a <details>.
+func contextRoleWord(c ContextItem, w wording) string {
+	if c.Role == "group" && c.State.DetailsElement {
+		return "details" // IDS_AX_ROLE_DETAILS
+	}
+	return w.roles[c.Role]
+}
+
 // VoiceOverItem is f as VoiceOver's rotor menus and Item Chooser list it, in
 // lang (the zero value meaning DefaultLanguage): its name (its text when it
 // has none), then its role as VoiceOver speaks it ("Welcome heading level
@@ -476,7 +574,7 @@ func VoiceOverItem(lang Language, f BrowseField) string {
 	if name == "" {
 		name = f.Content
 	}
-	role := roleWord(element{role: f.Role, state: f.AXState}, w)
+	role := roleWord(element{role: f.Role, chromeRole: f.ChromeRole, state: f.AXState}, w)
 	if f.Role == "iframe" && role == "" {
 		role = "frame"
 	}

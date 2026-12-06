@@ -81,4 +81,30 @@ func TestVoAsGroupHint(t *testing.T) {
 	if voAsGroup(tr, -1, nil) != nil {
 		t.Error("no element: want nil")
 	}
+	// A group's hint has its role as VoiceOver speaks it, Chromium's role
+	// description: a tree grid, a <dl> (Chromium's DescriptionList, no
+	// ARIA role) and a <details> (CDP's group).
+	tr = voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "Shop", "2", "4", "6"),
+		voAXNode("2", "treegrid", false, "Files", "3"),
+		voAXNode("3", "row", false, "a.go"),
+		voAXNode("4", "DescriptionList", true, "", "5"),
+		voAXNode("5", "term", false, "Tea"),
+		voAXNode("6", "group", false, "", "7"),
+		voAXNode("7", "button", false, "More"),
+	})
+	for _, c := range []struct {
+		id   string
+		fe   *preset.FocusedElement
+		role string
+	}{
+		{"2", &preset.FocusedElement{Role: ptrStr("treegrid"), Name: ptrStr("Files")}, "tree grid"},
+		{"4", &preset.FocusedElement{ChromeRole: "DescriptionList", Name: ptrStr("")}, "definition list"},
+		{"6", &preset.FocusedElement{Role: ptrStr("group"), Name: ptrStr(""), AXState: preset.AXState{DetailsElement: true}}, "details"},
+	} {
+		want := []string{"To start interacting with the items in this " + c.role + ", press Control-Option-Shift-Down Arrow."}
+		if h := preset.VoiceOverItemHint(voAsGroup(tr, tr.byID[c.id], c.fe)); !reflect.DeepEqual(h, want) {
+			t.Errorf("%s group: hint %q, want %q", c.role, h, want)
+		}
+	}
 }

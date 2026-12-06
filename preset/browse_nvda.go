@@ -16,7 +16,11 @@ import (
 // BrowseField is one field (an element) of NVDA's browse mode virtual buffer,
 // as the session builds it from Chromium's accessibility tree.
 type BrowseField struct {
-	Role        string // ARIA role, as in FocusedElement.Role
+	Role string // ARIA role, as in FocusedElement.Role
+	// ChromeRole is Chromium's internal role when Role stands in for one
+	// (Date, ColorWell, …) or there is no ARIA role (DescriptionList), as
+	// FocusedElement.ChromeRole: VoiceOver's role word (VoiceOverItem).
+	ChromeRole  string
 	Name        string // accessible name
 	Value       string
 	Description string

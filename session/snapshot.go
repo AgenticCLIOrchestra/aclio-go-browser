@@ -181,12 +181,16 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		fe.DescriptionFrom = descriptionFrom(*fe.Description, caret.describedFrom)
 	}
 	fe.Fieldset = caret.Fieldset && !fe.Ignored
+	if !fe.Ignored {
+		fe.InputType, fe.DetailsElement = caret.InputType, caret.DetailsElement
+	}
 	if ad := fe.ActiveDescendant; ad != nil && caret.Descendant != nil && !ad.Ignored && !ad.Missing {
 		if ad.Description != nil {
 			ad.DescriptionFromAria = descriptionFromAria(*ad.Description, collapseSpace(caret.Descendant.AriaDescription))
 			ad.DescriptionFrom = descriptionFrom(*ad.Description, *caret.Descendant)
 		}
 		ad.Fieldset = caret.Descendant.Fieldset
+		ad.InputType, ad.DetailsElement = caret.Descendant.InputType, caret.Descendant.DetailsElement
 	}
 	if err := selectMenuView(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("select menu: %w", err)
@@ -216,6 +220,10 @@ type describedFrom struct {
 	Title           string `json:"title"`
 	DescribedBy     bool   `json:"describedBy"` // its aria-describedby targets have text
 	Fieldset        bool   `json:"fieldset"`
+	// InputType and DetailsElement are preset.AXState's, from the DOM
+	// (domRole in focusedElementJS).
+	InputType      string `json:"inputType"`
+	DetailsElement bool   `json:"detailsElement"`
 }
 
 // descriptionFrom is where an element's accessible description desc came
@@ -333,7 +341,8 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 // what Chromium's tree for CDP leaves out of its states, read from its
 // attributes as Chromium reads them: a row or column header's aria-sort
 // (ariaSort), and any item's aria-current (ariaCurrent), which NVDA says as
-// focus enters it.
+// focus enters it; and whether it is a <details> (preset.AXState's
+// DetailsElement), which VoiceOver speaks as "details".
 func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
 	for i := range ctx {
 		if i >= len(ids) || ids[i] == 0 {
@@ -342,12 +351,14 @@ func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []
 		header := ctx[i].Role == "columnheader" || ctx[i].Role == "rowheader"
 		var desc struct {
 			Node struct {
+				NodeName   string   `json:"nodeName"`
 				Attributes []string `json:"attributes"`
 			} `json:"node"`
 		}
 		if cdpSend(s, "DOM.describeNode", map[string]any{"backendNodeId": ids[i]}, &desc) != nil {
 			continue
 		}
+		ctx[i].State.DetailsElement = strings.EqualFold(desc.Node.NodeName, "details")
 		for j := 0; j+1 < len(desc.Node.Attributes); j += 2 {
 			switch name := strings.ToLower(desc.Node.Attributes[j]); {
 			case name == "aria-sort" && header:
@@ -1102,6 +1113,16 @@ const focusedElementJS = `function () {
     })) o.describedBy = true;
     if (n.tagName === 'FIELDSET') o.fieldset = true;
   };
+  // domRole notes in o what preset.AXState's InputType and DetailsElement
+  // take from the DOM, which Chromium words some roles to VoiceOver by: an
+  // <input>'s type attribute (lower case) and whether n is a <details>.
+  const domRole = (n, o) => {
+    if (n.tagName === 'INPUT') {
+      const t = (n.getAttribute('type') || '').trim().toLowerCase();
+      if (t) o.inputType = t;
+    }
+    if (n.tagName === 'DETAILS') o.detailsElement = true;
+  };
   // aria-* attributes another field already covers: the name and its sources,
   // the value, the states and properties from the accessibility tree (incl.
   // ignored, which is what aria-hidden does when it takes effect),
@@ -1190,6 +1211,8 @@ const focusedElementJS = `function () {
   if (currentOf(el)) out.current = currentOf(el);
   if (sortOf(el)) out.sort = sortOf(el);
   if (el.tagName === 'INPUT' && el.type === 'password') out.protected = true;
+  // What Chromium words some roles to VoiceOver by (see domRole).
+  domRole(el, out);
   // Its aria-description, to tell whether the description is it (see
   // descriptionFromAria).
   if (el.getAttribute('aria-description')) out.ariaDescription = el.getAttribute('aria-description');
@@ -1232,6 +1255,7 @@ const focusedElementJS = `function () {
       if (sortOf(ad)) a.sort = sortOf(ad);
       if (ad.getAttribute('aria-description')) a.ariaDescription = ad.getAttribute('aria-description');
       describedFrom(ad, a);
+      domRole(ad, a);
       addPos(ad, a);
       const aa = ariaOf(ad); if (aa) a.aria = aa;
       out.activeDescendant = a;
