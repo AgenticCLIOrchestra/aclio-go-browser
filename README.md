@@ -452,7 +452,7 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
   - NVDA+NumpadSubtract moves back to focus ("Move to focus").
   - NVDA+Shift+NumpadSubtract moves focus to it ("Move focus"). Pressed twice, it moves the caret to the review cursor
     and reads that line: the browse mode cursor in the document (the review cursor following it), or the caret of the
-    focused field the review cursor reviews; "No caret" when there is no text there.
+    focused field the review cursor reviews; "No caret" when there is no text there, and in screen review.
   - NVDA+NumpadEnter activates what is at the review cursor ("Activate").
   - Each object is spoken as NVDA speaks an object (name, role, value, states, …), and the review cursor moves to it.
 - **Copying:**

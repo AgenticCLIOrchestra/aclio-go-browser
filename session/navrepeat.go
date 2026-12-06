@@ -28,8 +28,11 @@ import (
 // (speakTextInfo with OutputReason.CARET): the browse mode cursor in the
 // document (and the review cursor follows it, handleCaretMove), or the
 // caret of the focused text field the review cursor is reviewing. With no
-// text to put a caret in, "No caret"; screen review's display model has no
-// caret here either, and NVDA says nothing (its RuntimeError).
+// text to put a caret in, "No caret"; in screen review too, as its
+// DisplayModelTextInfo (review.getScreenPosition's, not the editable
+// subclass) can't set a caret: OffsetsTextInfo._setCaretOffset raises
+// NotImplementedError, which script_navigatorObject_moveFocus answers with
+// "No caret".
 
 // navSelectionJS is the page's selection clipped to the element, as
 // Chromium gives an object's IAccessibleText selection (only a non-empty
@@ -121,7 +124,8 @@ func caretToReview(a *announcer, st *nvdaState, full *vbuf) (string, error) {
 	const noCaret = "NVDA said there is no caret to move to its review cursor: nothing moved."
 	mode := reviewModeOf(st)
 	if mode == reviewScreen {
-		return "NVDA couldn't move a caret to its screen review cursor: nothing moved, and it said nothing.", nil
+		sayNVDA(a, tr(a, "No caret"))
+		return noCaret, nil
 	}
 	nav := navNode(a, st, full)
 	if id := full.nodes[nav].ax.BackendNodeID; mode == reviewObject && id != 0 && a.last != nil && a.last.NodeID == id {

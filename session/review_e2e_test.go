@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -111,7 +112,7 @@ func TestE2EReviewEverywhere(t *testing.T) {
 // (navigatorObject_current, navigatorObject_moveFocus): the navigator
 // object spelled, then copied; the caret moved to the review cursor and its
 // line read, in browse mode (the browse mode cursor) and in a focused field
-// (its caret).
+// (its caret); in screen review, "No caret".
 func TestE2ENavigatorRepeats(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/doc")
@@ -177,5 +178,22 @@ func TestE2ENavigatorRepeats(t *testing.T) {
 	})
 	if v, _ := b.active.Evaluate(`() => document.getElementById('q').selectionStart`); v != float64(1) && v != 1 {
 		t.Errorf("caret at %v, want 1", v)
+	}
+
+	// Screen review: its display model can't take a caret, "No caret".
+	screen := false
+	for range 3 {
+		if nvda, _, _ := browseStep(t, b, press("NVDA+PageUp")); slices.Contains(nvda, "Screen review") {
+			screen = true
+			break
+		}
+	}
+	if !screen {
+		t.Fatal("NVDA+PageUp never reached screen review")
+	}
+	browseStep(t, b, press("NVDA+Shift+Backspace"))
+	check([]step{{"NVDA+Shift+Backspace", []string{"No caret"}}})
+	if v, _ := b.active.Evaluate(`() => document.getElementById('q').selectionStart`); v != float64(1) && v != 1 {
+		t.Errorf("caret at %v, want 1 (unmoved)", v)
 	}
 }
