@@ -41,11 +41,18 @@ type State struct {
 // moving away, came straight after (in the same batch of actions), so it was
 // still being said or waiting to be. It stays in the feed, as what the page
 // tried to say, but a user wouldn't have heard it in full.
+//
+// VoiceOverCutOff marks the same for VoiceOver: in the same batch of
+// actions, a key VoiceOver gets (a VO key, a typed character, Control), the
+// VoiceOver cursor or focus landing on another item, or a high-priority
+// announcement (an assertive live region, a high-priority or interrupting
+// ariaNotify) came straight after it.
 type Announcement struct {
-	Text       string `json:"text"`
-	VoiceOver  bool   `json:"voiceOver"`
-	NVDA       bool   `json:"nvda"`
-	NVDACutOff bool   `json:"nvdaCutOff,omitempty"`
+	Text            string `json:"text"`
+	VoiceOver       bool   `json:"voiceOver"`
+	NVDA            bool   `json:"nvda"`
+	NVDACutOff      bool   `json:"nvdaCutOff,omitempty"`
+	VoiceOverCutOff bool   `json:"voiceOverCutOff,omitempty"`
 	// Lang is the language NVDA reads NVDA's text in, its language code
 	// ("de"), when it isn't NVDA's own: its symbols are that language's
 	// (NVDA's autoLanguageSwitching). Set by the session as it speaks.

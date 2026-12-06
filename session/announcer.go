@@ -706,7 +706,7 @@ func processLocked(a *announcer) {
 					for _, al := range nvdaLiveAlerts(lb) {
 						sayAlertNVDA(a, src, al)
 					}
-					said, busy := liveSaid(lb, a.busyRegions[lb.Doc])
+					said, voPoliteness, busy := liveSaid(lb, a.busyRegions[lb.Doc])
 					if a.busyRegions == nil {
 						a.busyRegions = map[string][]int{}
 					}
@@ -718,10 +718,16 @@ func processLocked(a *announcer) {
 					// NVDA's items come in nvdaLiveSpoken's order, with its
 					// politeness.
 					nv, k := nvdaLiveSpoken(lb), 0
-					for _, it := range said {
+					for i, it := range said {
 						politeness := ""
 						if it.NVDA && k < len(nv) {
 							politeness, k = nv[k].Politeness, k+1
+						}
+						// An assertive region is VoiceOver's high priority
+						// announcement: it cuts off what VoiceOver was saying
+						// (interrupt.go); a polite one is queued.
+						if it.VoiceOver && voPoliteness[i] == "assertive" {
+							voHighPriority(a)
 						}
 						// With dynamic content changes off (NVDA+5), NVDA
 						// doesn't speak live regions (reportLiveRegion).

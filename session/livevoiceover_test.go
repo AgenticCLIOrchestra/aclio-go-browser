@@ -56,6 +56,32 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 			t.Errorf("removal: %+v, want Hello", got)
 		}
 	})
+	t.Run("politeness carried through the merge, for VoiceOver's priority", func(t *testing.T) {
+		tb := newTestBatch()
+		alert := addEl(tb, 0, "DIV", "block", "role", "alert")
+		a := addText(tb, alert, "Saved")
+		polite := addEl(tb, 0, "DIV", "block", "aria-live", "polite")
+		p := addText(tb, polite, "3 results")
+		tb.b.Records = []liveRecord{
+			{Type: "characterData", Target: a, Old: str("")},
+			{Type: "characterData", Target: p, Old: str("")},
+		}
+		vo, _ := voiceOverLiveSpoken(tb.b, nil)
+		want := []liveSpoken{{Politeness: "assertive", Text: "Saved"}, {Politeness: "polite", Text: "3 results"}}
+		if !reflect.DeepEqual(vo, want) {
+			t.Fatalf("%+v, want %+v", vo, want)
+		}
+		// NVDA's alone keeps no politeness of VoiceOver's, and the merge's
+		// order is liveMerge's.
+		nv := []liveSpoken{{Politeness: "polite", Text: "Saving"}, {Politeness: "assertive", Text: "Saved"}}
+		said, pol := liveMergeVO(vo, nv)
+		if !reflect.DeepEqual(said, liveMerge(vo, nv)) {
+			t.Errorf("merged %+v, want liveMerge's %+v", said, liveMerge(vo, nv))
+		}
+		if want := []string{"", "assertive", "polite"}; !reflect.DeepEqual(pol, want) {
+			t.Errorf("VoiceOver's politeness %q, want %q", pol, want)
+		}
+	})
 	t.Run("busy: remembered, then spoken once when it ends", func(t *testing.T) {
 		tb := newTestBatch()
 		root := addEl(tb, 0, "DIV", "block", "aria-live", "polite", "aria-busy", "true")

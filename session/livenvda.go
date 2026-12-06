@@ -47,10 +47,12 @@ type hyperChar struct {
 // VoiceOver's entries (voiceOverLiveSpoken, with the document's busy
 // regions busy) and NVDA's (nvdaLiveSpoken) matched up, so an entry both say
 // alike is one item for both (liveMerge); and the document's busy regions
-// after it.
-func liveSaid(b liveBatch, busy []int) ([]preset.Announcement, []int) {
+// after it. voPoliteness is, item for item, the politeness of VoiceOver's
+// region for an item VoiceOver says, "" for NVDA's alone.
+func liveSaid(b liveBatch, busy []int) (said []preset.Announcement, voPoliteness []string, _ []int) {
 	vo, busy := voiceOverLiveSpoken(b, busy)
-	return liveMerge(vo, nvdaLiveSpoken(b)), busy
+	said, voPoliteness = liveMergeVO(vo, nvdaLiveSpoken(b))
+	return said, voPoliteness, busy
 }
 
 // liveMerge puts VoiceOver's entries vo and NVDA's nv in one order: each of
@@ -58,7 +60,15 @@ func liveSaid(b liveBatch, busy []int) ([]preset.Announcement, []int) {
 // for both, NVDA's before it, unmatched, first), else VoiceOver's alone;
 // then NVDA's left.
 func liveMerge(vo, nv []liveSpoken) []preset.Announcement {
+	out, _ := liveMergeVO(vo, nv)
+	return out
+}
+
+// liveMergeVO is liveMerge, with VoiceOver's politeness for each item
+// (VoiceOver's entry's, "" for NVDA's alone).
+func liveMergeVO(vo, nv []liveSpoken) ([]preset.Announcement, []string) {
 	var out []preset.Announcement
+	var polite []string
 	j := 0
 	for _, v := range vo {
 		k := j
@@ -66,19 +76,19 @@ func liveMerge(vo, nv []liveSpoken) []preset.Announcement {
 			k++
 		}
 		if k == len(nv) {
-			out = append(out, preset.Announcement{Text: v.Text, VoiceOver: true})
+			out, polite = append(out, preset.Announcement{Text: v.Text, VoiceOver: true}), append(polite, v.Politeness)
 			continue
 		}
 		for ; j < k; j++ {
-			out = append(out, preset.Announcement{Text: nv[j].Text, NVDA: true})
+			out, polite = append(out, preset.Announcement{Text: nv[j].Text, NVDA: true}), append(polite, "")
 		}
-		out = append(out, preset.Announcement{Text: v.Text, VoiceOver: true, NVDA: true})
+		out, polite = append(out, preset.Announcement{Text: v.Text, VoiceOver: true, NVDA: true}), append(polite, v.Politeness)
 		j = k + 1
 	}
 	for ; j < len(nv); j++ {
-		out = append(out, preset.Announcement{Text: nv[j].Text, NVDA: true})
+		out, polite = append(out, preset.Announcement{Text: nv[j].Text, NVDA: true}), append(polite, "")
 	}
-	return out
+	return out, polite
 }
 
 // nvdaLiveSpoken is what NVDA speaks for batch b's live region changes.

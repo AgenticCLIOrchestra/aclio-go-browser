@@ -16,7 +16,11 @@ import (
 // puts the announcement in hidden live regions NVDA reads instead. Interrupt
 // "all" (UI Automation's MostRecent processing) cancels what NVDA was saying
 // first; "none" and "pending" don't. On macOS, Chrome posts it to
-// VoiceOver as an announcement, which VoiceOver speaks.
+// VoiceOver as an announcement, which VoiceOver speaks: with priority "high"
+// or interrupt "all" or "pending" as NSAccessibilityPriorityHigh, which cuts
+// off what VoiceOver was saying first, else NSAccessibilityPriorityMedium,
+// queued (BrowserAccessibilityManagerMac::FireAriaNotificationEvent; see
+// interrupt.go).
 
 // ariaNotification is an ariaNotify call: its announcement, priority
 // ("normal" or "high") and interrupt ("none", "all" or "pending").
@@ -39,6 +43,9 @@ func ariaNotify(a *announcer, raw string) {
 	}
 	if n.Interrupt == "all" {
 		cutOffNVDA(a, a.batchFrom, len(a.said))
+	}
+	if n.Priority == "high" || n.Interrupt == "all" || n.Interrupt == "pending" {
+		voHighPriority(a)
 	}
 	a.said = appendSaid(a, preset.Announcement{Text: text, NVDA: true, VoiceOver: true})
 }
