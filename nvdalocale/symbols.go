@@ -52,9 +52,11 @@ var levelNames = map[string]int{"none": SymbolNone, "some": SymbolSome, "most": 
 
 var preserveNames = map[string]int{"never": preserveNever, "always": preserveAlways, "norep": preserveNorep}
 
-// parseSymbolFile reads a symbols.dic as SpeechSymbols.load does: its
-// complexSymbols: and symbols: sections; a line it can't read is skipped.
-func parseSymbolFile(b []byte) symbolFile {
+// parseSymbolFile reads a symbols.dic (or a cldr.dic) as SpeechSymbols.load
+// does: its complexSymbols: section, only with allowComplex (symbols.dic's
+// allowComplexSymbols; without it, the header is a line of the section it
+// is in), and its symbols: section; a line it can't read is skipped.
+func parseSymbolFile(b []byte, allowComplex bool) symbolFile {
 	f := symbolFile{complex: map[string]string{}, symbols: map[string]speechSymbol{}}
 	sc := bufio.NewScanner(bytes.NewReader(bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))))
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
@@ -65,7 +67,7 @@ func parseSymbolFile(b []byte) symbolFile {
 			continue
 		}
 		switch {
-		case line == "complexSymbols:" || line == "symbols:":
+		case line == "symbols:" || (line == "complexSymbols:" && allowComplex):
 			section = line
 		case section == "complexSymbols:":
 			id, pattern, ok := strings.Cut(line, "\t")
@@ -143,17 +145,27 @@ type symbolProcessor struct {
 	rstripGroup, repeatedGroup, simpleGr int
 }
 
-// newSymbolProcessor merges local (nil for none) over english, as
+// symbolSource is one of NVDA's symbol dictionaries' files: a symbols.dic
+// (whose complex symbols are read) or a cldr.dic; nil for one the locale
+// doesn't have.
+type symbolSource struct {
+	file         []byte
+	allowComplex bool
+}
+
+// newSymbolProcessor merges sources, the first over the rest (NVDA's order:
+// the locale's symbols.dic and cldr.dic, then English's), as
 // SpeechSymbolProcessor does: complex symbols first, the first source's
 // winning; then each symbol's fields from the first source that sets them,
 // defaulting to level all and preserve never; a symbol with no replacement
-// dropped.
-func newSymbolProcessor(local, english []byte) (*symbolProcessor, error) {
+// dropped. A source without a file is skipped.
+func newSymbolProcessor(srcs ...symbolSource) (*symbolProcessor, error) {
 	var sources []symbolFile
-	if local != nil {
-		sources = append(sources, parseSymbolFile(local))
+	for _, s := range srcs {
+		if s.file != nil {
+			sources = append(sources, parseSymbolFile(s.file, s.allowComplex))
+		}
 	}
-	sources = append(sources, parseSymbolFile(english))
 	p := &symbolProcessor{symbols: map[string]speechSymbol{}}
 	var complexIDs, multi []string
 	var chars []string
@@ -248,14 +260,7 @@ func compileSymbols(p *symbolProcessor, chars, multi []string) error {
 		group += len(inner.GetGroupNumbers()) // its own groups, and the wrapper
 		parts = append(parts, "("+pattern+")")
 	}
-	var class strings.Builder
-	for _, c := range chars {
-		if strings.ContainsAny(c, `\]^-[`) {
-			class.WriteString(`\`)
-		}
-		class.WriteString(c)
-	}
-	charClass := "[" + class.String() + "]"
+	charClass := characterClass(chars)
 	p.rstripGroup = group
 	parts = append(parts, "(  +$)")
 	group++
@@ -263,18 +268,72 @@ func compileSymbols(p *symbolProcessor, chars, multi []string) error {
 	parts = append(parts, "(("+charClass+`)\k<`+strconv.Itoa(group+1)+">{3,})")
 	group += 2
 	p.simpleGr = group
-	var simple []string
-	for _, m := range multi {
-		simple = append(simple, regexp2.Escape(m))
+	// The multi-character symbols (cldr.dic's are thousands) behind a
+	// lookahead for their first characters: it matches what NVDA's
+	// alternation does, without trying each of them at every character.
+	simple := ""
+	if len(multi) > 0 {
+		var escaped, first []string
+		seen := map[rune]bool{}
+		for _, m := range multi {
+			escaped = append(escaped, escapeLiteral(m))
+			if r, _ := utf8.DecodeRuneInString(m); !seen[r] {
+				seen[r] = true
+				first = append(first, string(r))
+			}
+		}
+		simple = "(?=" + characterClass(first) + ")(?:" + strings.Join(escaped, "|") + ")|"
 	}
-	simple = append(simple, charClass)
-	parts = append(parts, "("+strings.Join(simple, "|")+")")
+	parts = append(parts, "("+simple+charClass+")")
 	re, err := regexp2.Compile(strings.Join(parts, "|"), regexp2.None)
 	if err != nil {
 		return err
 	}
 	p.re = re
 	return nil
+}
+
+// escapeLiteral is s as a regular expression matching it, its
+// metacharacters escaped (as NVDA's re.escape does them): every other
+// character as it is, unlike regexp2.Escape, which
+// writes a character Go doesn't know as printable (an emoji newer than its
+// Unicode tables) as a \u escape of only four digits.
+func escapeLiteral(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch r {
+		case '\t':
+			b.WriteString(`\t`)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\f':
+			b.WriteString(`\f`)
+		case '\v':
+			b.WriteString(`\v`)
+		case '\\', '*', '+', '?', '|', '{', '}', '[', ']', '(', ')', '^', '$', '.', '#', ' ', '-':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// characterClass is a class of chars, each a character.
+func characterClass(chars []string) string {
+	var class strings.Builder
+	class.WriteString("[")
+	for _, c := range chars {
+		if strings.ContainsAny(c, `\]^-[`) {
+			class.WriteString(`\`)
+		}
+		class.WriteString(c)
+	}
+	class.WriteString("]")
+	return class.String()
 }
 
 // pythonToNET turns Python's named groups into .NET's.

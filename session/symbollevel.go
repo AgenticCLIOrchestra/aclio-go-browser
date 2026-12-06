@@ -4,7 +4,6 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -17,8 +16,8 @@ import (
 // symbol at or below the level is spoken by its name ("&" "and", "#"
 // "number"); one above it is dropped, unless the symbol is preserved, which
 // leaves it in the text (a sentence's full stop, a comma, a bracket), as
-// for the synthesiser to pause on. NVDA's CLDR symbols (emoji names) aren't
-// modelled.
+// for the synthesiser to pause on. Under symbols.dic, NVDA's English
+// cldr.dic names emoji and other characters at every level (see cldr.go).
 
 // symbolLevel is a speech symbol level (characterProcessing.SymbolLevel).
 type symbolLevel int
@@ -74,7 +73,8 @@ var symbolGroups = []struct {
 	{symbolChar, preserveNever, "\x00\n\r  ‎‏"},
 }
 
-// multiSymbols are the symbols of more than one character, longest first.
+// multiSymbols are symbols.dic's symbols of more than one character
+// (multiByFirst has them with cldr.dic's, longest first).
 var multiSymbols = []struct {
 	text string
 	sym  speechSymbol
@@ -96,12 +96,14 @@ var symbolRules = func() map[rune]speechSymbol {
 }()
 
 // singleSymbol is the symbol r is, if any: its name (nvdaSymbols, or a
-// braille pattern's), level and preserve.
+// braille pattern's), level and preserve; or, for one symbols.dic doesn't
+// have, cldr.dic's.
 func singleSymbol(r rune) (speechSymbol, bool) {
 	name, ok := nvdaSymbols[string(r)]
 	if !ok {
 		if name = brailleSymbol(r); name == "" {
-			return speechSymbol{}, false
+			s, ok := cldrSymbols[string(r)]
+			return s, ok
 		}
 	}
 	s, ok := symbolRules[r]
@@ -259,12 +261,10 @@ next:
 				continue
 			}
 		}
-		for _, m := range multiSymbols {
-			if strings.HasPrefix(string(rs[i:]), m.text) {
-				replace(m.sym, m.text)
-				i += utf8.RuneCountInString(m.text)
-				continue next
-			}
+		if m, ok := matchMulti(rs, i); ok {
+			replace(m.sym, string(m.text))
+			i += len(m.text)
+			continue
 		}
 		if s, ok := singleSymbol(rs[i]); ok {
 			replace(s, string(rs[i]))
