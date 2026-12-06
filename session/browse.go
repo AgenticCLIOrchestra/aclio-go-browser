@@ -852,7 +852,7 @@ func tabOverride(a *announcer, buf *vbuf, back bool) (bool, error) {
 
 // vbufFor builds the active tab's virtual buffer and fits the reading
 // cursor into it: back to the top on another document, otherwise on the
-// line it was on.
+// line it was on (a URL whose fragment alone changed is the same document).
 func vbufFor(a *announcer) (*vbuf, error) {
 	if a.cdp == nil {
 		return nil, fmt.Errorf("session: no page to read")
@@ -866,7 +866,12 @@ func vbufFor(a *announcer) (*vbuf, error) {
 	if buf.root >= 0 {
 		doc = buf.nodes[buf.root].ax.BackendNodeID
 	}
-	if url := a.page.URL(); url != st.url {
+	if url := a.page.URL(); url != st.url && sameDocument(st.url, url) {
+		// Only its fragment changed (a same-page link, location.hash): the
+		// same document, the cursor where it was (or where Chromium's
+		// scroll to the fragment's target put it, see scrollanchor.go).
+		st.url = url
+	} else if url != st.url {
 		rememberCaret(st)
 		resetCursor(st)
 		st.url = url

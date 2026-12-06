@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.162.0] - 2026-12-06
+
+### Added
+- NVDA follows a same-page link (`session/scrollanchor.go`), as its Chrome buffer's `event_scrollingStart` does with browseMode's `_handleScrollTo`. Chromium's `kScrolledToAnchor` on the fragment's target is raised on Windows as `EVENT_SYSTEM_SCROLLINGSTART`. Unless NVDA's cursor is already on the target's first line, NVDA reads that line as ArrowDown would (the containers it enters too, e.g. "heading", "level 2", "Content") and puts its cursor at its start. The selection is dropped and the review cursor follows, so the next arrow key reads on from the target and Tab goes on from it. It happens in browse and focus mode alike, for a link activated, clicked or followed with VO+Space, the same link again, or a script setting `location.hash`. It doesn't happen asleep or for a preset without browse mode, and it is silent in on-demand speech mode. A focusable target's focus is spoken as any focus change. The page side queues a new `anchor` entry for it, from the Navigation API's `navigate` event (not `pushState` / `replaceState` or history traversal)
+- The README's browse mode section and the agent's prompt (`SCREEN_READER.md`) describe it
+- `TestE2EBrowseSamePageLink`, `TestFragmentMoveSameDocument`
+
+### Changed
+- A URL whose fragment alone changed is the same document to NVDA's browse mode and review cursor: they no longer start over at the top of the page, and the cursor isn't remembered as if the page had been left
+- `TestE2EVoiceOverCursorSamePageLink` also checks NVDA reading the target as VO+Space follows the link (in focus mode); what VoiceOver says, and its cursor, are unchanged
+
 ## [0.161.0] - 2026-12-06
 
 ### Added
@@ -1796,6 +1807,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.162.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.161.0...v0.162.0
 [0.161.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.160.0...v0.161.0
 [0.160.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.159.0...v0.160.0
 [0.159.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.158.0...v0.159.0

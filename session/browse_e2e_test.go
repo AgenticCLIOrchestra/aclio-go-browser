@@ -79,6 +79,62 @@ func TestE2EBrowseModeReading(t *testing.T) {
 	}
 }
 
+// A same-page link followed: Chromium's scroll to its target
+// (kScrolledToAnchor, EVENT_SYSTEM_SCROLLINGSTART) moves NVDA's cursor
+// there and reads the target's line as ArrowDown would (browseMode's
+// _handleScrollTo), the document and the cursor kept; the next ArrowDown
+// reads on from it, and Tab goes on from it too. The same link again
+// moves there again; in focus mode a script setting location.hash does
+// it too. VoiceOver says nothing of it.
+func TestE2EBrowseSamePageLink(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<a href="#main">Skip to content</a>'
+		+ '<p id="one">One <a href="/menu">Menu</a></p>'
+		+ '<h2 id="main">Content</h2><p>After</p><p><a href="/next">Next</a></p>'`))
+	TakeAnnouncements(b)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	heading := []string{"heading", "level 2", "Content"}
+	for _, c := range []struct {
+		key  string
+		want []string
+		end  bool // want is what NVDA says last (after the link's focus)
+	}{
+		{"Control+Home", []string{"same page", "link", "Skip to content"}, false},
+		{"Enter", heading, true},
+		{"ArrowDown", []string{"After"}, false},
+		{"Control+Home", []string{"visited", "same page", "link", "Skip to content"}, false},
+		{"Enter", heading, true}, // the same fragment again
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		got := nvda
+		if c.end && len(got) > len(c.want) {
+			got = got[len(got)-len(c.want):]
+		}
+		if !reflect.DeepEqual(got, c.want) || len(vo) != 0 {
+			t.Errorf("%s: NVDA %q (VoiceOver %q), want NVDA %q", c.key, nvda, vo, c.want)
+		}
+	}
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode = %q", got)
+	}
+	// Tab goes on from the target, not from the focused skip link.
+	nvda, _, _ := browseStep(t, b, press("Tab"))
+	if got := activeText(t, b); got != "Next" || !reflect.DeepEqual(nvda, []string{"Next", "link"}) {
+		t.Errorf("Tab from the target: focus on %q, NVDA %q; want Next read", got, nvda)
+	}
+	// In focus mode, a script moving to a fragment: NVDA reads its line.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	nvda, vo, _ := browseStep(t, b, js(`location.hash = 'one'`))
+	if want := []string{"One", "link", "Menu"}; !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+		t.Errorf("location.hash in focus mode: NVDA %q (VoiceOver %q), want NVDA %q", nvda, vo, want)
+	}
+	// history.pushState changes the URL without scrolling: nothing.
+	if nvda, _, _ := browseStep(t, b, js(`history.pushState(null, '', '#main')`)); len(nvda) != 0 {
+		t.Errorf("pushState: NVDA %q, want nothing", nvda)
+	}
+}
+
 // NVDA switches to focus mode by itself in a field (activating it, or focus
 // landing on it), with VoiceOver back on, and back to browse mode when focus
 // moves on to a button; typing in browse mode is quick navigation, not text.

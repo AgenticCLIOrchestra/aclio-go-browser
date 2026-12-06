@@ -382,7 +382,9 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 // into it: the navigator object's lines in object review, the whole buffer
 // in document review, none in screen review.
 func reviewText(a *announcer, st *nvdaState, full *vbuf) *vbuf {
-	if url := a.page.URL(); url != st.url {
+	if url := a.page.URL(); url != st.url && sameDocument(st.url, url) {
+		st.url = url // its fragment alone changed: the same document
+	} else if url != st.url {
 		st.line, st.offset, st.anchor, st.stack, st.url = 0, 0, 0, nil, url // another document
 	}
 	switch reviewModeOf(st) {

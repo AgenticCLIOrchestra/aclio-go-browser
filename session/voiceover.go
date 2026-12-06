@@ -346,7 +346,7 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	if cur := voCursorOf(a); a.page != nil && a.page.URL() != cur.url {
 		url := a.page.URL()
 		if frag, ok := fragmentMove(cur.url, url); ok {
-			if id := voFragmentTarget(a, frag); id != 0 {
+			if id := fragmentTarget(a, frag); id != 0 {
 				cur.focus = id
 			}
 		}
@@ -1567,14 +1567,15 @@ func fragmentMove(was, url string) (string, bool) {
 	return frag, true
 }
 
-// voFragmentGroup is the CDP object group of voToFragment's element
+// fragmentGroup is the CDP object group of fragmentTarget's element
 // reference.
-const voFragmentGroup = "aclio-voiceover-fragment"
+const fragmentGroup = "aclio-fragment"
 
-// voFragmentTarget is the backendDOMNodeId of the element fragment frag
+// fragmentTarget is the backendDOMNodeId of the element fragment frag
 // names (its id, else an <a name>), where VoiceOver's cursor goes as it
-// follows a link into the page; 0 when there is none.
-func voFragmentTarget(a *announcer, frag string) int {
+// follows a link into the page, and NVDA's as Chromium scrolls to it (see
+// scrollanchor.go); 0 when there is none.
+func fragmentTarget(a *announcer, frag string) int {
 	arg, _ := json.Marshal(frag)
 	var res struct {
 		Result struct {
@@ -1583,11 +1584,11 @@ func voFragmentTarget(a *announcer, frag string) int {
 	}
 	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
 		"expression":  "(f => document.getElementById(f) || document.getElementsByName(f)[0] || null)(" + string(arg) + ")",
-		"objectGroup": voFragmentGroup,
+		"objectGroup": fragmentGroup,
 	}, &res); err != nil || res.Result.ObjectID == "" {
 		return 0
 	}
-	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voFragmentGroup}) //nolint:errcheck // best-effort cleanup
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": fragmentGroup}) //nolint:errcheck // best-effort cleanup
 	var desc struct {
 		Node struct {
 			BackendNodeID int `json:"backendNodeId"`

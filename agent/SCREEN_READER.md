@@ -51,6 +51,15 @@ focus on an element, VoiceOver moves its VoiceOver cursor to the page and says
 its title, then "HTML content" (VoiceOver's alone; NVDA has its own page load
 speech).
 
+A same-page link (such as "Skip to content", or a script changing the page's
+#fragment) doesn't load a new page. NVDA moves its reading cursor to the link's
+target and reads that line, as ArrowDown would ("heading", "level 2",
+"Content"), in browse and focus mode alike. Its next arrow key reads on from
+the target, and Tab goes to the next focusable element after it. NVDA says
+nothing more when its cursor is already on that line, or when the target takes
+focus, which is spoken as any focus move. Otherwise, if NVDA says nothing
+after such a link, its target is missing or has no content.
+
 After a pause on an item, VoiceOver speaks its hint: how to use it ("To click
 this button, press Control-Option-Space.") and then its help tag, a
 description that isn't from aria-describedby or aria-description (a title),

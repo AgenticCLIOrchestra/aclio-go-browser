@@ -338,7 +338,8 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   when the action ends. VoiceOver speaks only while it is on, after NVDA's own page load (whose browse mode turns it
   off), so it is heard with a preset whose modes are `Focus` alone, or with NVDA's `EnableOnPageLoad` off. Only a new
   document starts the cursor over: a same-page link moves it to the element the fragment names, a `pushState` route
-  keeps it, and another tab has its own.
+  keeps it, and another tab has its own. (NVDA follows a same-page link too, reading the target's line: see browse
+  mode's same-page links.)
 - Any other `VO+` key does nothing (its result lists the keys).
 
 **NVDA's mode.** The `nvdaChangeMode` action sets the simulated NVDA's mode (`session.NVDAMode` reads it, and
@@ -1250,6 +1251,20 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   leave out browse mode. `Run` gives a preset with neither `nvdaChangeMode` nor `press` focus mode alone, since it
   couldn't leave browse mode. An `autofocus` field is focused after the load event, so its page is read first and then
   focus mode takes over. What VoiceOver says when a page loads is its own (see the VoiceOver cursor's page load).
+- **Same-page links** (`session/scrollanchor.go`; NVDA's Chrome buffer's `event_scrollingStart`, browseMode's
+  `_handleScrollTo`): a fragment navigation in the active tab's top document (a link such as "Skip to content"
+  activated in browse or focus mode, clicked or followed with VO+Space, the same one again, or a script setting
+  `location.hash`) is the same document: NVDA's cursor isn't sent back to the top. Chromium scrolls to the element the
+  fragment names (its `id`, else an `<a name>`) and fires `kScrolledToAnchor` on it, which NVDA gets as
+  `EVENT_SYSTEM_SCROLLINGSTART`: unless its cursor is already on the target's first line, NVDA reads that line as
+  ArrowDown would (the containers it enters too: "heading", "level 2", "Content") and puts its cursor at its start,
+  the selection dropped and the review cursor following. Tab then goes on from the target, as after any reading key.
+  The tree interceptor gets the event whatever its mode, so this happens in focus mode too. A focusable target takes
+  focus as well, which NVDA speaks as any focus change, its cursor moving there, so the scroll says nothing more.
+  Nothing happens in sleep mode or for a preset whose modes leave out browse mode, or for a target that isn't in the
+  buffer; in on-demand speech mode the cursor moves silently. `history.pushState` / `replaceState` and going back or
+  forward don't scroll to a fragment, so they don't count. VoiceOver follows the fragment its own way (see the
+  VoiceOver cursor's page load).
 - **Elements List** (NVDA+F7; browseMode's `ElementsListDialog`), in any mode with a document, as NVDA's script
   ignores pass-through. NVDA's own dialog, so keys go to it and not the page, and VoiceOver hears none of it:
   - **Controls,** in tab order: the "Type:" radio buttons (Links, Headings, Form fields, Buttons, Landmarks), the tree

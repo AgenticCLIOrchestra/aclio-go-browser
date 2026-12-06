@@ -559,7 +559,9 @@ func TestE2EVoiceOverSamePageLink(t *testing.T) {
 }
 
 // Likewise with the VoiceOver cursor's own keys: VO-Space follows a skip
-// link, and the next VO-Right reads on from its target.
+// link, and the next VO-Right reads on from its target. VoiceOver says
+// nothing as it follows it; NVDA, in focus mode, reads the target's line
+// (Chromium's scroll to it, see scrollanchor.go).
 func TestE2EVoiceOverCursorSamePageLink(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -567,11 +569,12 @@ func TestE2EVoiceOverCursorSamePageLink(t *testing.T) {
 		+ '<p>One</p><p>Two</p><p>Three</p>'
 		+ '<h2 id="main">Content</h2><p>After the heading</p>'`))
 	TakeAnnouncements(b)
-	voSteps(t, b, []voKeyStep{
-		{"VO+ArrowRight", []string{"Skip to content", "link", linkHint}},
-		{"VO+Space", nil}, // follows the link: the URL is …#main
-		{"VO+ArrowRight", []string{"After the heading"}},
-	})
+	voSteps(t, b, []voKeyStep{{"VO+ArrowRight", []string{"Skip to content", "link", linkHint}}})
+	// Follows the link: the URL is …#main.
+	if nvda, vo, _ := browseStep(t, b, press("VO+Space")); len(vo) != 0 || !reflect.DeepEqual(nvda, []string{"heading", "level 2", "Content"}) {
+		t.Errorf("VO+Space: VoiceOver %q, NVDA %q; want VoiceOver silent, NVDA the heading's line", vo, nvda)
+	}
+	voSteps(t, b, []voKeyStep{{"VO+ArrowRight", []string{"After the heading"}}})
 }
 
 const voPage = `<!doctype html><title>Shop</title>
