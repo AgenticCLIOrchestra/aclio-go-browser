@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - NVDA speaks the ancestors focus enters as its `focusEntered` event does (`getObjectSpeech` with OutputReason.FOCUSENTERED, `isPresentableFocusAncestor`, `presentationType`): their states, `aria-current` and `aria-details` too, but not their value, level or keyboard shortcut (a list's but kept); a table cell with its name and place, its row's and column's headers and numbers as they changed ("Ann row 2 Name column 1 Ann link"), unless it is unnamed with tables or cell coordinates off; an unnamed grouping, frame, property page, form or region only with a description or an `aria-roledescription`; never a progress bar or edit field
 - Focus entering a menu bar, a menu or a menu item says nothing for it in NVDA (no "menu bar" tabbing into one): NVDA cancels its speech instead, so what it was still saying in the same batch is cut off. VoiceOver is unchanged
 - A rich text editor's focus mode speech is in its text's language: moving by character, word and sentence, Backspace, Delete and selecting, the switch reported
+- `TestE2ENVDAPosition` expects no "Edit", "menu" in NVDA as focus enters the menu, which cancels its speech instead
 
 ## [0.148.0] - 2026-12-06
 
