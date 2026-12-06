@@ -442,3 +442,21 @@ func TestE2EVoiceOverArrowQuickNav(t *testing.T) {
 		t.Errorf("ArrowRight with Quick Nav off: the page got %q", got)
 	}
 }
+
+// A same-page link pressed doesn't start VoiceOver's cursor over at the top
+// of the page (its URL's fragment changed, not its document): the cursor
+// moves to the link's target, and goes on from there.
+func TestE2EVoiceOverSamePageLink(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<a href="#main">Skip to content</a>'
+		+ '<p>One</p><p>Two</p><p>Three</p>'
+		+ '<h2 id="main">Content</h2><p>After the heading</p>'`))
+	TakeAnnouncements(b)
+	voSteps(t, b, []voKeyStep{
+		{"VO+Shift+Q", []string{"Quick Nav on"}},
+		{"ArrowRight", []string{"Skip to content", "link"}},
+	})
+	browseStep(t, b, press("ArrowUp+ArrowDown")) // pressed: the URL is …#main
+	voSteps(t, b, []voKeyStep{{"ArrowRight", []string{"After the heading"}}})
+}

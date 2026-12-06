@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - VoiceOver's cursor also moves by the find commands, Quick Nav's Left / Right and its letters, through the page's fields and plain text, without moving focus; the item it lands on is said as `preset.Announce` words it, and finding nothing is VoiceOver's "(no more)", an approximation of its sound
-- VoiceOver's cursor starts over on another page; its rotor, Quick Nav toggles and searched text stay
+- A same-page link (the URL's fragment changing) moves VoiceOver's cursor to the element the fragment names; only a new document starts the cursor over, closing its Find field and interaction, while its rotor, Quick Nav toggles and searched text stay
 
 ## [0.139.0] - 2026-12-05
 

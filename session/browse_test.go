@@ -56,6 +56,29 @@ func TestArrowChord(t *testing.T) {
 	}
 }
 
+// Only a fragment changing on the same page moves VoiceOver's cursor; a
+// first URL, another page or route, or the fragment dropped don't.
+func TestFragmentMove(t *testing.T) {
+	for _, c := range []struct {
+		was, url, want string
+		ok             bool
+	}{
+		{"http://x/a", "http://x/a#main", "main", true},
+		{"http://x/a#top", "http://x/a#main", "main", true},
+		{"http://x/a", "http://x/a#caf%C3%A9", "café", true},
+		{"", "http://x/a#main", "", false},
+		{"http://x/a#main", "http://x/a#main", "", false},
+		{"http://x/a#main", "http://x/a", "", false},
+		{"http://x/a", "http://x/b#main", "", false},
+		{"http://x/a", "http://x/b", "", false},
+	} {
+		got, ok := fragmentMove(c.was, c.url)
+		if got != c.want || ok != c.ok {
+			t.Errorf("fragmentMove(%q, %q) = %q, %v; want %q, %v", c.was, c.url, got, ok, c.want, c.ok)
+		}
+	}
+}
+
 func axn(id, parent string, role string, internal bool, name string, children ...string) cdpAXNode {
 	n := cdpAXNode{NodeID: id, ParentID: parent, ChildIDs: children}
 	typ := "role"

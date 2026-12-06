@@ -1,7 +1,9 @@
 package session
 
 import (
+	"encoding/json"
 	"fmt"
+	neturl "net/url"
 	"slices"
 	"strings"
 	"unicode"
@@ -56,7 +58,8 @@ import (
 
 // voState is VoiceOver's own state, on the announcer.
 type voState struct {
-	// url is the page the cursor is on: another page starts it over.
+	// url is the page's URL at VoiceOver's last key: a fragment changed
+	// since moves the cursor to its target (fragmentMove).
 	url string
 	// cursor is the backendDOMNodeId the VoiceOver cursor is on (0: it
 	// follows focus), set while focus was on cursorFocus (0 for none).
@@ -251,9 +254,14 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	if a.vo == nil {
 		a.vo = &voState{}
 	}
+	// Only a new document starts the cursor over (attachAnnouncer): a
+	// same-page link or a pushState route keeps it, and a fragment moves it
+	// to the element it names, as VoiceOver follows a link into the page.
 	if url := a.page.URL(); url != a.vo.url {
+		if frag, ok := fragmentMove(a.vo.url, url); ok {
+			voToFragment(a, frag)
+		}
 		a.vo.url = url
-		a.vo.cursor, a.vo.cursorFocus, a.vo.scope, a.vo.findOpen = 0, 0, nil, false
 	}
 	if open {
 		msg, err := voMenuKey(a, k)
@@ -1317,6 +1325,54 @@ func voFormatStart(buf *vbuf, n int, name string) bool {
 		return f.FontFamily != prev.FontFamily || f.FontSizePt != prev.FontSizePt
 	}
 	return false
+}
+
+// fragmentMove is the fragment ("main" in "…/#main") url names when it is
+// the page before (was) with another, non-empty fragment: a same-page link
+// followed, or the page's script setting location.hash. It reports false
+// for anything else, the first URL seen included.
+func fragmentMove(was, url string) (string, bool) {
+	wasBase, wasFrag, _ := strings.Cut(was, "#")
+	base, frag, _ := strings.Cut(url, "#")
+	if was == "" || base != wasBase || frag == "" || frag == wasFrag {
+		return "", false
+	}
+	if f, err := neturl.PathUnescape(frag); err == nil {
+		frag = f
+	}
+	return frag, true
+}
+
+// voFragmentGroup is the CDP object group of voToFragment's element
+// reference.
+const voFragmentGroup = "aclio-voiceover-fragment"
+
+// voToFragment moves VoiceOver's cursor to the element fragment frag names
+// (its id, else an <a name>), as VoiceOver follows a link into the page;
+// it stays where it was when there is none.
+func voToFragment(a *announcer, frag string) {
+	arg, _ := json.Marshal(frag)
+	var res struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+		"expression":  "(f => document.getElementById(f) || document.getElementsByName(f)[0] || null)(" + string(arg) + ")",
+		"objectGroup": voFragmentGroup,
+	}, &res); err != nil || res.Result.ObjectID == "" {
+		return
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voFragmentGroup}) //nolint:errcheck // best-effort cleanup
+	var desc struct {
+		Node struct {
+			BackendNodeID int `json:"backendNodeId"`
+		} `json:"node"`
+	}
+	if cdpSend(a.cdp, "DOM.describeNode", map[string]any{"objectId": res.Result.ObjectID}, &desc) != nil || desc.Node.BackendNodeID == 0 {
+		return
+	}
+	a.vo.cursor, a.vo.cursorFocus, a.vo.scope = desc.Node.BackendNodeID, voFocus(a), nil
 }
 
 // isLetter reports whether k's key is a letter.
