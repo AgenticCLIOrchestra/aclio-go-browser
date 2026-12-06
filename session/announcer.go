@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
@@ -87,7 +88,9 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // Focus: it queues the focused element on every focusin, on input / change
 // events of the focused element, and on changes to the attributes of the
 // focused element or its active descendant that a screen reader announces;
-// it queues the document when focus is lost.
+// it queues the document when focus is lost. For NVDA alone, it queues an
+// item that becomes selected inside what the focused element controls
+// (aria-controls), which NVDA reports as focus (selectionNVDA).
 //
 // Live regions (from DOMContentLoaded on, so the parser filling the page is
 // silent): it records each MutationObserver delivery (one microtask
@@ -165,6 +168,41 @@ const announcerJS = `(() => {
     const ad = activeOf(el);
     if (ms.some((m) => m.target.contains(el) || (ad && m.target.contains(ad)))) recordNVDA();
   }).observe(document, { attributes: true, subtree: true, attributeFilter: NVDA_WATCH });
+  // An item becoming selected (aria-selected="true") inside what the
+  // focused element controls: its first aria-controls target that exists
+  // (Chromium's IA2 CONTROLLER_FOR relation, NVDA's controllerFor), with no
+  // active descendant (that is the focus NVDA has then). Chromium fires
+  // EVENT_OBJECT_SELECTION on it, unless its container is multiselectable
+  // with others selected (EVENT_OBJECT_SELECTIONADD, which NVDA doesn't
+  // report), and NVDA reports it as focus (NVDAObject.event_selection). It is
+  // queued for NVDA alone, as a selection (selection()).
+  const controlled = (el) => {
+    const root = el.getRootNode();
+    for (const id of (el.getAttribute('aria-controls') || '').trim().split(/\s+/).filter(Boolean)) {
+      const t = (root.getElementById ? root.getElementById(id) : null) || document.getElementById(id);
+      if (t) return t;
+    }
+    return null;
+  };
+  const isSelected = (n) => (n.getAttribute('aria-selected') || '').trim().toLowerCase() === 'true';
+  const SELECT_CONTAINERS = '[role~="listbox" i], [role~="grid" i], [role~="treegrid" i], [role~="tree" i], [role~="tablist" i]';
+  new MutationObserver((ms) => {
+    const el = focused();
+    if (!el || isFrame(el) || activeOf(el)) return;
+    const c = controlled(el);
+    if (!c) return;
+    const seen = new Set();
+    for (const m of ms) {
+      const t = m.target;
+      if (seen.has(t) || t === c || !c.contains(t) || !isSelected(t) || (m.oldValue || '').trim().toLowerCase() === 'true') continue;
+      seen.add(t);
+      if (t.checkVisibility && !t.checkVisibility({ visibilityProperty: true })) continue;
+      const box = (t.parentElement && t.parentElement.closest(SELECT_CONTAINERS)) || c;
+      const multi = (box.getAttribute('aria-multiselectable') || '').trim().toLowerCase() === 'true';
+      if (multi && Array.from(box.querySelectorAll('[aria-selected]')).filter(isSelected).length > 1) continue;
+      push({ kind: 'focus', el: t, nvda: true, selection: true });
+    }
+  }).observe(document, { attributes: true, subtree: true, attributeFilter: ['aria-selected'], attributeOldValue: true });
   // The text of the focused element's (or its active descendant's)
   // aria-describedby targets changing changes its description, which NVDA
   // alone speaks (event_descriptionChange).
@@ -454,7 +492,7 @@ const announcerJS = `(() => {
     }
   } catch (e) {}
 
-  let lastNVDA = false;
+  let lastNVDA = false, lastSelection = false;
   window.__aclioAnnouncer = {
     q,
     now: record,
@@ -463,12 +501,16 @@ const announcerJS = `(() => {
     // onlyNVDA reports whether the entry next() handed over last is a focus
     // entry NVDA alone hears of (recordNVDA).
     onlyNVDA: () => lastNVDA,
+    // selection reports whether that entry is an item selected inside what
+    // the focused element controls, which NVDA reports as focus.
+    selection: () => lastSelection,
     // A clipboard entry comes out as its text behind 'c', a batch as its
     // JSON behind 'd', a focusin as its JSON behind 'm', a value entry as
     // its JSON behind 'v'.
     next: () => {
       const e = q.shift();
       lastNVDA = !!(e && e.nvda);
+      lastSelection = !!(e && e.selection);
       if (!e) return e;
       if (e.kind === 'clip') return 'c' + e.text;
       if (e.kind === 'batch') return 'd' + e.json;
@@ -713,6 +755,17 @@ func processLocked(a *announcer) {
 			} `json:"result"`
 		}
 		nvdaOnly := callQueue(a, src, "onlyNVDA", announcerGroup, &only) == nil && only.Result.Value
+		if nvdaOnly {
+			var sel struct {
+				Result struct {
+					Value bool `json:"value"`
+				} `json:"result"`
+			}
+			if callQueue(a, src, "selection", announcerGroup, &sel) == nil && sel.Result.Value {
+				selectionNVDA(a, ev.Result.ObjectID)
+				continue
+			}
+		}
 		fe, err := focusedOf(a.cdp, ev.Result.ObjectID)
 		if err != nil || fe == nil {
 			continue
@@ -748,6 +801,31 @@ func changeNVDA(a *announcer, fe *preset.FocusedElement) {
 	}
 	a.voFor = fe
 	sayFocusNVDA(a, fe)
+}
+
+// selectionNVDA is what NVDA does when the item with object id obj becomes
+// selected inside what the focused element controls (its aria-controls
+// target, see announcerJS): NVDAObject.event_selection cancels its speech
+// and reports the item as focus (reportFocus, speaking it with
+// OutputReason.FOCUS), alone, without the ancestors focus would enter. Focus
+// stays where it is. VoiceOver isn't told.
+func selectionNVDA(a *announcer, obj string) {
+	item, err := focusedOf(a.cdp, obj)
+	if err != nil || item == nil || item.Ignored || a.nvda == nil || modeOf(a.nvda) == action.NVDAModeSleep {
+		return
+	}
+	alone := *item
+	alone.Context, alone.ActiveDescendant = nil, nil
+	trackTableCell(a, &alone)
+	cutOffNVDA(a, a.batchFrom, len(a.said))
+	var said []preset.Announcement
+	for _, t := range preset.AnnounceNVDA(localeOf(a), settingsOf(a), &alone, nil) {
+		said = append(said, preset.Announcement{Text: t, NVDA: true})
+	}
+	if len(said) > 0 {
+		appendUtterances(a, preset.NVDAUtterances(settingsOf(a), &alone, nil), said...)
+	}
+	a.nvda.cell = preset.NVDATableCellAfter(settingsOf(a), &alone, nil)
 }
 
 // setModal records doc's active modal dialog (0 for none).

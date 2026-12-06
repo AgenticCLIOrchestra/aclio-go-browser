@@ -310,9 +310,14 @@ type ContextItem struct {
 	// of (a native <dialog>, an alertdialog), that text.
 	Description string `json:"description,omitempty"`
 	// State is its states and properties, from Chromium's accessibility
-	// tree (a header's aria-sort from the DOM, as on FocusedElement): NVDA
-	// speaks the states a focus ancestor gains (its event_stateChange).
+	// tree (a header's aria-sort and its aria-current from the DOM, its
+	// aria-details targets' kinds, as on FocusedElement): NVDA speaks them
+	// as focus enters it (its focusEntered event), and the states a focus
+	// ancestor gains (its event_stateChange).
 	State AXState `json:"-"`
+	// TableCell is where it is in its table when it is a table cell, as
+	// FocusedElement's: NVDA says it as focus enters the cell.
+	TableCell *BrowseTableCell `json:"-"`
 	// DescriptionFromAria is as AXState's: the description is its
 	// aria-description. Not part of the JSON.
 	DescriptionFromAria bool `json:"-"`

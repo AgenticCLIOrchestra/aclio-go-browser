@@ -91,7 +91,7 @@ func callQueue(a *announcer, src queueSource, method, group string, out any) err
 		return cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
 			"expression":    `window.__aclioAnnouncer ? window.__aclioAnnouncer.` + method + `() : undefined`,
 			"objectGroup":   group,
-			"returnByValue": method == "peek" || method == "onlyNVDA",
+			"returnByValue": method == "peek" || method == "onlyNVDA" || method == "selection",
 		}, out)
 	}
 	return cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
@@ -101,7 +101,7 @@ func callQueue(a *announcer, src queueSource, method, group string, out any) err
   return a ? a.` + method + `() : undefined;
 }`,
 		"objectGroup":   group,
-		"returnByValue": method == "peek" || method == "onlyNVDA",
+		"returnByValue": method == "peek" || method == "onlyNVDA" || method == "selection",
 	}, out)
 }
 

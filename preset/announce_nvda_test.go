@@ -57,6 +57,10 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Canvas", Name: ptr("Chart")}, []string{"Chart", "canvas"}},
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "LabelText", Name: ptr("Name")}, []string{"Name", "label"}},
 		{&FocusedElement{Role: ptr("radio"), Name: ptr("Desc"), AXState: AXState{Checked: ptr("false")}}, []string{"Desc", "radio button", "not checked"}},
+		// Focused itself, a menu bar or menu is spoken (only entering it as
+		// focus ancestor is silent).
+		{&FocusedElement{Role: ptr("menubar"), Name: ptr("Main")}, []string{"Main", "menu bar"}},
+		{&FocusedElement{Role: ptr("menu"), Name: ptr("File")}, []string{"File", "menu"}},
 	} {
 		if got := AnnounceNVDA(nil, nil, c.fe, nil); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("AnnounceNVDA(%s) = %q, want %q", deref(c.fe.Name), got, c.want)
@@ -122,6 +126,103 @@ func TestAnnounceNVDAContext(t *testing.T) {
 			t.Errorf("%s context = %q, want %q first", role, got, want)
 		}
 	}
+
+	// A menu bar, a menu and a menu item say nothing as focus enters them:
+	// NVDA cancels its speech instead, cutting off what it said before.
+	file := &FocusedElement{Role: ptr("menuitem"), Name: ptr("File"), NodeID: 20, Context: []ContextItem{
+		{Role: "navigation", Name: "Primary"}, {Role: "menubar", Name: "Main"}}}
+	if got, want := AnnounceNVDA(nil, nil, file, nil), []string{"Primary", "navigation landmark", "File"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into menu bar = %q, want %q", got, want)
+	}
+	if n, ok := NVDAFocusCancel(nil, file, nil); !ok || n != 2 {
+		t.Errorf("into menu bar: cancel %v after %d items, want after 2", ok, n)
+	}
+	sub := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), NodeID: 21, Context: []ContextItem{
+		{Role: "navigation", Name: "Primary"}, {Role: "menubar", Name: "Main"}, {Role: "menuitem", Name: "File"}, {Role: "menu", Name: "File"}}}
+	if got, want := AnnounceNVDA(nil, nil, sub, file), []string{"Open"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into menu = %q, want %q", got, want)
+	}
+	if n, ok := NVDAFocusCancel(nil, sub, file); !ok || n != 0 {
+		t.Errorf("into menu: cancel %v after %d items, want after 0", ok, n)
+	}
+	if _, ok := NVDAFocusCancel(nil, nav, prev); ok {
+		t.Error("into nav: NVDA cancelled its speech")
+	}
+	if got := Announce(file, nil, ""); !slices.Contains(got, "menu bar") {
+		t.Errorf("VoiceOver into menu bar = %q, want its menu bar", got)
+	}
+
+	// A table cell focus enters says where it is, as a focused cell does:
+	// its row's and column's headers and numbers, as they changed. Rows stay
+	// silent.
+	link := func(id int, name string, cell ContextItem) *FocusedElement {
+		return &FocusedElement{Role: ptr("link"), Name: ptr(name), NodeID: id, Context: []ContextItem{
+			{Role: "table", Name: "People"}, {Role: "row"}, cell}}
+	}
+	cell := func(name string, row, col int, header string) ContextItem {
+		return ContextItem{Role: "cell", Name: name, TableCell: &BrowseTableCell{Table: 5, Row: row, Column: col,
+			GridRow: row, GridColumn: col, RowSpan: 1, ColumnSpan: 1, ColumnHeaders: header}}
+	}
+	ann := link(30, "Ann", cell("", 2, 1, "Name"))
+	if got, want := AnnounceNVDA(nil, nil, ann, nil), []string{"People", "table", "row 2", "Name", "column 1", "Ann", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into cell = %q, want %q", got, want)
+	}
+	mail := link(31, "Mail", cell("", 2, 2, "Contact"))
+	if got, want := AnnounceNVDA(nil, nil, mail, ann), []string{"Contact", "column 2", "Mail", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("next cell = %q, want %q", got, want)
+	}
+	if st := NVDATableCellAfter(nil, mail, ann); st != (NVDATableCellState{Table: 5, Row: 2, RowSpan: 1, Column: 2, ColumnSpan: 1}) {
+		t.Errorf("cell after = %+v", st)
+	}
+	named := link(32, "Bob", cell("Bob", 3, 1, "Name"))
+	if got, want := AnnounceNVDA(nil, nil, named, mail), []string{"Bob", "row 3", "Name", "column 1", "Bob", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("named cell = %q, want %q", got, want)
+	}
+	spans := cell("", 1, 1, "")
+	spans.TableCell.RowSpan, spans.TableCell.ColumnSpan = 2, 3
+	if got, want := AnnounceNVDA(nil, nil, link(33, "All", spans), nil), []string{"People", "table", "row 1", "column 1", "through row 2 column 3", "All", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("spanning cell = %q, want %q", got, want)
+	}
+	coordsOff := NVDADefaults()
+	coordsOff.ReportTableCellCoords = false
+	if got, want := AnnounceNVDA(nil, &coordsOff, ann, nil), []string{"People", "table", "Ann", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("unnamed cell, coordinates off = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, &coordsOff, named, nil), []string{"People", "table", "Bob", "Name", "Bob", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("named cell, coordinates off = %q, want %q", got, want)
+	}
+	tablesOff := NVDADefaults()
+	tablesOff.ReportTables = false
+	if got, want := AnnounceNVDA(nil, &tablesOff, ann, nil), []string{"People", "table", "Ann", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("tables off = %q, want %q", got, want)
+	}
+	if with, without := Announce(ann, nil, ""), Announce(link(30, "Ann", ContextItem{Role: "cell"}), nil, ""); !reflect.DeepEqual(with, without) {
+		t.Errorf("VoiceOver with the cell's place %q, without %q", with, without)
+	}
+
+	// An entered ancestor's states, aria-current and details are spoken;
+	// its value, level and keyboard shortcut (but a list's) aren't. One with
+	// an aria-roledescription is spoken unnamed; a progress bar or an edit
+	// field isn't.
+	for _, c := range []struct {
+		ctx  ContextItem
+		want []string
+	}{
+		{ContextItem{Role: "radiogroup", Name: "Size", State: AXState{Required: true, Invalid: ptr("true"), KeyShortcuts: ptr("Alt+S")}}, []string{"Size", "grouping", "required", "invalid entry"}},
+		{ContextItem{Role: "region", Name: "News", State: AXState{Current: ptr("page"), Details: []string{"comment"}}}, []string{"News", "region", "current page", "has comment"}},
+		{ContextItem{Role: "list", State: AXState{Level: ptr(2), KeyShortcuts: ptr("Alt+L")}}, []string{"list", "Alt+L"}},
+		{ContextItem{Role: "group", State: AXState{RoleDescription: ptr("carousel")}}, []string{"carousel"}},
+		{ContextItem{Role: "group", Description: "Pick one"}, []string{"grouping", "Pick one"}},
+		{ContextItem{Role: "tabpanel"}, nil},
+		{ContextItem{Role: "progressbar", Name: "Upload"}, nil},
+		{ContextItem{Role: "textbox", Name: "Notes"}, nil},
+		{ContextItem{Role: "row", Name: "Ann 30", State: AXState{Selected: ptr(true)}}, nil},
+	} {
+		fe := &FocusedElement{Role: ptr("button"), Name: ptr("Go"), NodeID: 40, Context: []ContextItem{c.ctx}}
+		if got, want := AnnounceNVDA(nil, nil, fe, nil), append(c.want, "Go", "button"); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s context = %q, want %q", c.ctx.Role, got, want)
+		}
+	}
 }
 
 // On a change, NVDA says the new value and the new states, negative ones
@@ -160,6 +261,19 @@ func TestAnnounceNVDASameElement(t *testing.T) {
 	if !NVDAEditable(typed) || NVDAEditable(&FocusedElement{Role: ptr("textbox"), AXState: AXState{ReadOnly: true}}) || NVDAEditable(slider("1")) || !NVDAEditable(combo("")) {
 		t.Error("NVDAEditable: edit fields and editable elements, not read-only ones")
 	}
+	// Still focused, a table cell around it is no focus change: nothing of
+	// it is said again, nor does a menu around it cancel speech.
+	inCell := func(checked string) *FocusedElement {
+		return &FocusedElement{Role: ptr("checkbox"), Name: ptr("Done"), NodeID: 7, AXState: AXState{Checked: ptr(checked)}, Context: []ContextItem{
+			{Role: "grid", Name: "Tasks"}, {Role: "row"}, {Role: "gridcell", TableCell: &BrowseTableCell{Table: 2, Row: 1, Column: 1, GridRow: 1, GridColumn: 1}},
+			{Role: "menu", Name: "Actions"}}}
+	}
+	if got, want := AnnounceNVDA(nil, nil, inCell("true"), inCell("false")), []string{"checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("in a cell = %q, want %q", got, want)
+	}
+	if _, ok := NVDAFocusCancel(nil, inCell("true"), inCell("false")); ok {
+		t.Error("in a cell: NVDA cancelled its speech")
+	}
 }
 
 // Groups around an active descendant (inside the focused element) are
@@ -192,6 +306,21 @@ func TestAnnounceNVDADescendantContext(t *testing.T) {
 	dlg := &FocusedElement{Role: ptr("button"), Name: ptr("OK"), Context: []ContextItem{{Role: "alertdialog", Name: "Delete?", Description: "This can't be undone."}}}
 	if got, want := AnnounceNVDA(nil, nil, dlg, nil), []string{"Delete?", "dialog", "This can't be undone.", "OK", "button"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("dialog = %q, want %q", got, want)
+	}
+	// A group around the active descendant says its states too, and a menu
+	// around it nothing (NVDA cancels its speech).
+	sized := opt(14, "Small", "")
+	sized.Context = []ContextItem{{Role: "group", Name: "Sizes", State: AXState{Disabled: true}}}
+	if got, want := AnnounceNVDA(nil, nil, lb(sized), lb(opt(13, "Leek", "Vegetables"))), []string{"Sizes", "grouping", "unavailable", "Small", "not selected"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("group with states = %q, want %q", got, want)
+	}
+	inMenu := opt(15, "Cut", "")
+	inMenu.Context = []ContextItem{{Role: "menu", Name: "Edit"}}
+	if got, want := AnnounceNVDA(nil, nil, lb(inMenu), lb(sized)), []string{"Cut", "not selected"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("menu = %q, want %q", got, want)
+	}
+	if _, ok := NVDAFocusCancel(nil, lb(inMenu), lb(sized)); !ok {
+		t.Error("menu: NVDA didn't cancel its speech")
 	}
 }
 
@@ -301,5 +430,11 @@ func TestNVDAReportFocus(t *testing.T) {
 	}
 	if got := NVDAReportFocus(nil, nil, nil); got != nil {
 		t.Errorf("nil = %q", got)
+	}
+	// A link in a table cell: the link alone, not the cell's place.
+	link := &FocusedElement{Role: ptr("link"), Name: ptr("Ann"), Context: []ContextItem{{Role: "table", Name: "People"}, {Role: "row"},
+		{Role: "cell", TableCell: &BrowseTableCell{Table: 1, Row: 2, Column: 1, GridRow: 2, GridColumn: 1}}}}
+	if got, want := NVDAReportFocus(nil, nil, link), []string{"Ann", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("link in a cell = %q, want %q", got, want)
 	}
 }

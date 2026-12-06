@@ -347,3 +347,41 @@ func tableReadKey(a *announcer, buf *vbuf, axis tableAxis, first bool) string {
 	}
 	return "NVDA read on cell by cell, moving its reading cursor to the last one."
 }
+
+// tableMoveKeys are the table navigation keys that move, with Control+Alt:
+// by row or column, to the first or last row (Page Up / Page Down) or
+// column (Home / End).
+var tableMoveKeys = map[string]struct {
+	move tableMove
+	axis tableAxis
+}{
+	"ArrowDown": {moveNext, axisRow}, "ArrowUp": {movePrevious, axisRow},
+	"ArrowRight": {moveNext, axisColumn}, "ArrowLeft": {movePrevious, axisColumn},
+	"PageUp": {moveFirst, axisRow}, "PageDown": {moveLast, axisRow},
+	"Home": {moveFirst, axisColumn}, "End": {moveLast, axisColumn},
+}
+
+// tableReadKeys are the table navigation keys that read, with
+// NVDA+Control+Alt: along the row or column from the cell (first unset),
+// or all of it.
+var tableReadKeys = map[string]struct {
+	axis  tableAxis
+	first bool
+}{
+	"ArrowRight": {axisColumn, false}, "ArrowDown": {axisRow, false},
+	"ArrowLeft": {axisColumn, true}, "ArrowUp": {axisRow, true},
+}
+
+// tableKey reports whether k is a table navigation key (tableMoveKeys
+// with Control+Alt, tableReadKeys with NVDA+Control+Alt).
+func tableKey(k key) bool {
+	if !k.ctrl || !k.alt || k.shift || k.meta {
+		return false
+	}
+	if k.nvda {
+		_, ok := tableReadKeys[k.base]
+		return ok
+	}
+	_, ok := tableMoveKeys[k.base]
+	return ok
+}

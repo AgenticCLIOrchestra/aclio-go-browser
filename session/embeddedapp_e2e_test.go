@@ -32,7 +32,7 @@ func TestE2EEmbeddedApps(t *testing.T) {
 		{"Shift+o", []string{"Settings", "dialog"}, action.NVDAModeBrowse}, // quick navigation: name first
 		{"Control+Home", []string{"Before"}, action.NVDAModeBrowse},
 		// Into the application: focus mode, no sound; a letter reaches the page.
-		{"Tab", []string{"Editor", "application", "Bold", "button"}, action.NVDAModeFocus},
+		{"Tab", []string{"Editor", "Bold", "button"}, action.NVDAModeFocus},
 		{"h", nil, action.NVDAModeFocus},
 		// NVDA+Space: the application becomes a browse mode document.
 		{"NVDA+Space", []string{"(sound: browse mode)"}, action.NVDAModeBrowse},

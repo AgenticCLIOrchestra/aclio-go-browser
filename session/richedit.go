@@ -17,7 +17,10 @@ import (
 // and left said as moving by character does in browse mode. The lines are
 // the virtual buffer's, so a block's margin isn't a blank line. The
 // editor's speech keeps its own containers, table cell and format cache,
-// as NVDA's editor object does, forgotten when focus moves.
+// as NVDA's editor object does, forgotten when focus moves. The text is
+// read in its language (its node's), the switch reported. The editor is a
+// document with table navigation (richTableKey), and NVDA moves its caret
+// by sentence, and by paragraph in its own paragraph styles, itself.
 
 // richEdit is NVDA's speech state in the focused editor: the editor
 // (backendDOMNodeId), the containers and format where its speech last
@@ -31,6 +34,9 @@ type richEdit struct {
 	line, off int
 	at        bool
 	indent    string // the indentation last read by line (NVDA's indentationCache)
+	// tableSel is where table navigation in the editor last moved (see
+	// richTableKey).
+	tableSel tableSelection
 }
 
 // newRichEdit is the speech state of editor (its backend id) anew: focused
@@ -203,11 +209,14 @@ func richEditSpeech(a *announcer, kind editKind) bool {
 		if f, ok := segFormatAt(buf, l, off); ok {
 			items = append(items, formatSpeech(loc, buf, &e.format, f, true)...)
 		}
+		// The character or word in its text's language (as a field's, see
+		// inFieldLang): spelt with its symbols, the switch reported.
+		code := richLangAt(buf, l, off)
 		if kind == editMoveChar {
-			items = append(items, spellAtCaret(a, text, off)...)
-			items = append(items, delayedDescription(a, text, off)...)
+			floc := localeFor(a, textLanguage(a, code))
+			items = append(items, inLang(code, append(spellAtCaretIn(a, floc, text, off), delayedDescriptionIn(a, floc, text, off)...)...)...)
 		} else {
-			items = append(items, wordAtCaret(loc, text, off))
+			items = append(items, inLang(code, wordAtCaret(loc, text, off))...)
 		}
 		sayNVDA(a, items...)
 	default:
@@ -350,17 +359,39 @@ type richText struct {
 	sel       selection
 	ok        bool
 	lineStart map[int]int
+	// buf is the buffer it was read from; lines are the editor's lines in
+	// text (a line ending in a line break unless it wraps on to the next,
+	// as fieldLines has a field's), and bufLines each one's line in buf.
+	buf      *vbuf
+	lines    []fieldLine
+	bufLines []int
+	// lang is the language of the text at the caret (its node's, see
+	// language.go).
+	lang string
+}
+
+// richPos is the buffer line and offset in it of offset off of rt's text.
+func richPos(rt richText, off int) (int, int) {
+	i := 0
+	for i+1 < len(rt.lines) && rt.lines[i+1].start <= off {
+		i++
+	}
+	if len(rt.lines) == 0 {
+		return 0, 0
+	}
+	return rt.bufLines[i], max(0, min(off, rt.lines[i].end)-rt.lines[i].start)
 }
 
 // richCaretOf is the focused editor's text and selection (richTextOf) as a
-// field's (caretOf), not OK when it can't be read.
+// field's (caretOf), with the language of the text at its caret, not OK
+// when it can't be read.
 func richCaretOf(a *announcer) fieldCaret {
 	rt := richTextOf(a)
 	if !rt.ok {
 		return fieldCaret{}
 	}
 	s, e := selectionBounds(rt.sel)
-	return fieldCaret{Text: string(rt.text), Start: s, End: e, OK: true, Rich: true}
+	return fieldCaret{Text: string(rt.text), Start: s, End: e, OK: true, Rich: true, Lang: rt.lang}
 }
 
 // richTextOf reads a's focused editor (see richText).
@@ -376,22 +407,231 @@ func richTextOf(a *announcer) richText {
 	if !ok {
 		return richText{}
 	}
-	rt := richText{lineStart: map[int]int{}}
+	rt := richText{lineStart: map[int]int{}, buf: buf}
 	for l, ln := range buf.lines {
 		if !slices.ContainsFunc(ln.segs, func(s vbufSeg) bool { return buf.isInside(s.node, ed) }) {
 			continue
 		}
 		rt.lineStart[l] = len(rt.text)
+		start := len(rt.text)
 		rt.text = append(rt.text, []rune(lineText(ln))...)
+		rt.lines = append(rt.lines, fieldLine{start: start, end: len(rt.text), brk: !ln.wraps})
+		rt.bufLines = append(rt.bufLines, l)
 		rt.text = append(rt.text, '\n')
 	}
 	at := func(which string) (int, bool) {
 		l, off, ok := richPoint(a, buf, which)
 		start, in := rt.lineStart[l]
+		if ok && in && which == "focus" {
+			rt.lang = richLangAt(buf, l, off)
+		}
 		return start + off, ok && in
 	}
 	active, ok1 := at("focus")
 	anchor, ok2 := at("anchor")
 	rt.sel, rt.ok = selection{anchor: anchor, active: active}, ok1 && ok2
 	return rt
+}
+
+// richLangAt is the language of the text at offset off of buf's line l
+// (its node's, as Chromium gives NVDA each text's language), "" for none.
+func richLangAt(buf *vbuf, l, off int) string {
+	if s, ok := segAt(buf, l, off); ok {
+		return buf.nodes[s.node].lang
+	}
+	return ""
+}
+
+// inLang marks items, text in language code, with it (see sayNVDA): the
+// switch to it reported, its symbols; nothing for "".
+func inLang(code string, items ...string) []string {
+	return inFieldLang(fieldCaret{Lang: code}, items...)
+}
+
+// moveRichParagraph moves the focused rich text editor's caret by paragraph
+// in style (singleLineBreak or multiLineBreak) from where it is in rt (its
+// text read before the key), forward or back, as moveFieldParagraph does a
+// field's: a line ending in a line break ends a paragraph (a line the
+// editor wraps doesn't), and blank lines part them. With skim, say all
+// goes on from there instead.
+func moveRichParagraph(a *announcer, rt richText, style preset.NVDAParagraphStyle, forward, skim bool) {
+	_, end := selectionBounds(rt.sel)
+	from := fieldLineAt(rt.lines, end)
+	multi := style == preset.NVDAParagraphMultiLineBreak
+	var to int
+	var moved bool
+	if multi {
+		to, moved = multiBreakMove(rt.text, rt.lines, from, forward)
+	} else {
+		to, moved = singleBreakMove(rt.lines, from, forward)
+	}
+	if !moved {
+		if forward {
+			sayNVDA(a, tr(a, "No next paragraph"))
+		} else {
+			sayNVDA(a, tr(a, "No previous paragraph"))
+		}
+		return
+	}
+	richCaretTo(a, rt, rt.lines[to].start)
+	if skim {
+		fieldSayAll(a)
+		return
+	}
+	sayNVDA(a, paragraphSpeech(a, rt.text, rt.lines, to, multi))
+}
+
+// richCaretTo moves the focused editor's caret to offset off of rt's text,
+// where the editor's speech goes on from.
+func richCaretTo(a *announcer, rt richText, off int) {
+	l, o := richPos(rt, off)
+	_, starts := flatText(rt.buf)
+	if l < len(starts) {
+		pos := starts[l] + o
+		_ = setPageSelection(a, rt.buf, &selection{anchor: pos, active: pos}) // best effort: the speech goes on from there
+	}
+	if a.last != nil && a.nvda.edit.editor == a.last.NodeID {
+		a.nvda.edit.line, a.nvda.edit.off, a.nvda.edit.at = l, o, true
+	}
+}
+
+// moveRichSentence moves the focused rich text editor's caret by sentence
+// from where it was before the key (rt), forward or back, as moveBySentence
+// does a field's (a sentence never runs on past its paragraph, a line the
+// editor wraps going on to the next; past either end nothing moves), and
+// reads the sentence there as NVDA's speakTextInfo does with the caret
+// moving: with the fields it enters and leaves, its format and language,
+// in the editor's speech state. With skim, say all goes on from there
+// instead.
+func moveRichSentence(a *announcer, rt richText, forward, skim bool) {
+	if !rt.ok || len(rt.text) == 0 {
+		return
+	}
+	// The text as the editor's sentences run: a wrapped line goes on after
+	// a space, as the buffer's paragraph does.
+	text := slices.Clone(rt.text)
+	for _, ln := range rt.lines {
+		if !ln.brk && ln.end < len(text) {
+			text[ln.end] = ' '
+		}
+	}
+	_, end := selectionBounds(rt.sel)
+	to, _ := sentenceMove(text, end, forward)
+	richCaretTo(a, rt, to)
+	if skim {
+		fieldSayAll(a)
+		return
+	}
+	at := min(to, len(text)-1)
+	starts, ends := fieldChunks(text, nil, 0, preset.NVDASayAllSentence)
+	s0, s1 := at, at
+	for i := range starts {
+		if at >= starts[i] && at < ends[i] {
+			s0, s1 = starts[i], ends[i]
+			break
+		}
+	}
+	buf, st := rt.buf, a.nvda
+	if st.edit.editor != a.last.NodeID {
+		st.edit = newRichEdit(a.last.NodeID)
+	}
+	e := &st.edit
+	if e.stack == nil {
+		if ed, ok := buf.byBackend[a.last.NodeID]; ok {
+			e.stack = backendIDs(buf, append(buf.stackOf(ed), ed))
+		}
+	}
+	// Its end: on the line break (or the space of a wrap) after a line, that
+	// line's end.
+	l0, o0 := richPos(rt, s0)
+	l1, o1 := richPos(rt, max(s0, s1-1))
+	o1++
+	if s1 > 0 && rt.text[s1-1] == '\n' {
+		o1 = -1
+	}
+	segs := rangeSegs(buf, l0, o0, l1, o1)
+	if !slices.ContainsFunc(segs, func(s vbufSeg) bool { return s.field || strings.TrimSpace(s.text) != "" }) {
+		sayNVDA(a, tr(a, "blank"))
+		return
+	}
+	items, stack := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, e.stack), preset.BrowseCaret, &e.cell, &e.format)
+	e.stack = backendIDs(buf, stack)
+	sayNVDA(a, items...)
+}
+
+// richEditorFocused reports whether focus is in a rich text editor (a
+// contenteditable) whose text NVDA can read.
+func richEditorFocused(a *announcer) bool {
+	if a.last == nil || !preset.NVDAEditable(a.last) {
+		return false
+	}
+	c := caretOf(a)
+	return c.OK && c.Rich
+}
+
+// richTableKey is NVDA's table navigation in the focused rich text editor
+// in focus mode, key k one of tableKey's: Chromium's editor is a document
+// with table navigation (Ia2Web's Editor, a DocumentWithTableNavigation),
+// so Control+Alt with the arrows, Page Up / Page Down and Home / End move
+// by table cell, and NVDA+Control+Alt with the arrows read a row or
+// column, as in browse mode (tableMoveKey, tableReadKey), from the
+// editor's caret, over the editor's text, with its speech state (its
+// containers, the table cell it last spoke, where it last moved by cell).
+// The caret moves to the cell it lands on. A table outside the editor
+// (around it) isn't its: "Not in a table cell".
+func richTableKey(a *announcer, k key) string {
+	st := a.nvda
+	notInCell := func() string {
+		sayNVDA(a, tr(a, "Not in a table cell"))
+		return "The editor's caret isn't in a table cell: nothing moved."
+	}
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
+	if err != nil || a.last == nil {
+		return notInCell()
+	}
+	ed, ok := buf.byBackend[a.last.NodeID]
+	if !ok {
+		return notInCell()
+	}
+	l, off, ok := richCaret(a, buf)
+	if !ok {
+		return notInCell()
+	}
+	if st.edit.editor != a.last.NodeID {
+		st.edit = newRichEdit(a.last.NodeID)
+	}
+	e := &st.edit
+	if e.stack == nil {
+		e.stack = backendIDs(buf, append(buf.stackOf(ed), ed))
+	}
+	// Table navigation goes from the browse mode cursor's state: the
+	// editor's stands in for it, and the browse mode cursor is left as it
+	// was.
+	line, offset, anchor, anchorAt := st.line, st.offset, st.anchor, st.anchorAt
+	stack, cell, sel, tableSel := st.stack, st.cell, st.sel, st.tableSel
+	defer func() {
+		st.line, st.offset, st.anchor, st.anchorAt = line, offset, anchor, anchorAt
+		st.stack, st.cell, st.sel, st.tableSel = stack, cell, sel, tableSel
+	}()
+	st.line, st.offset, st.stack, st.cell, st.sel, st.tableSel = l, off, e.stack, e.cell, nil, e.tableSel
+	if c, ok := cellAtCursor(buf, st); ok && !buf.isInside(c.node, ed) {
+		return notInCell()
+	}
+	var msg string
+	if k.nvda {
+		r := tableReadKeys[k.base]
+		onDemand(st, func() { msg = tableReadKey(a, buf, r.axis, r.first) }) // speakOnDemand scripts
+	} else {
+		m := tableMoveKeys[k.base]
+		msg = tableMoveKey(a, buf, m.move, m.axis)
+	}
+	e.stack, e.cell, e.tableSel = st.stack, st.cell, st.tableSel
+	if st.line != l || st.offset != off {
+		_, starts := flatText(buf)
+		pos := starts[st.line] + st.offset
+		_ = setPageSelection(a, buf, &selection{anchor: pos, active: pos}) // best effort: the speech follows NVDA's caret
+		e.line, e.off, e.at = st.line, st.offset, true
+	}
+	return strings.NewReplacer("The reading cursor", "The editor's caret", "its reading cursor", "the editor's caret",
+		"the reading cursor", "the editor's caret").Replace(msg)
 }

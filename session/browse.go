@@ -331,7 +331,9 @@ func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	trackTableCell(a, fe)
 	trackAncestorStates(a, fe)
 	rememberFocusSpeech(a, fe)
+	from := len(a.said)
 	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), preset.AnnounceAllSince(fe, voPrev, a.last, a.lang, localeOf(a), settingsOf(a))...)
+	cancelForFocus(a, fe, a.last, from)
 	noteHint(a, fe, voPrev) // VoiceOver's hint, after its pause (hints.go)
 	if moved {
 		a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), fe, a.nvda.treeLevel)
@@ -414,7 +416,9 @@ func sayFocusNVDA(a *announcer, fe *preset.FocusedElement) {
 	}
 	if len(said) > 0 {
 		rememberFocusSpeech(a, fe)
+		from := len(a.said)
 		appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), said...)
+		cancelForFocus(a, fe, a.last, from)
 	}
 }
 
@@ -1519,6 +1523,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		switchMode(a, st, action.NVDAModeBrowse, false)
 		cursorToFocus(a)
 		return handled("NVDA left the focus mode it entered by itself, back to browse mode.")
+	case mode == action.NVDAModeFocus && tableKey(k) && richEditorFocused(a):
+		// Table navigation in a rich text editor, whose object is a
+		// document with table navigation (see richTableKey).
+		return handled(richTableKey(a, k))
 	case mode != action.NVDAModeBrowse && k.nvda && k.base == "ArrowDown" && !k.ctrl && !k.alt && !k.shift:
 		// Say all at the caret: the focused field's, not the document's
 		// (see sayallfocus.go).
@@ -1641,27 +1649,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// Table navigation: Control+Alt+arrows, Page Up / Page Down, Home / End
 	// move by cell; with NVDA, the arrows read a row or column.
 	if k.ctrl && k.alt && !k.shift && !k.meta {
-		type tk struct {
-			move tableMove
-			axis tableAxis
-		}
-		moves := map[string]tk{
-			"ArrowDown": {moveNext, axisRow}, "ArrowUp": {movePrevious, axisRow},
-			"ArrowRight": {moveNext, axisColumn}, "ArrowLeft": {movePrevious, axisColumn},
-			"PageUp": {moveFirst, axisRow}, "PageDown": {moveLast, axisRow},
-			"Home": {moveFirst, axisColumn}, "End": {moveLast, axisColumn},
-		}
-		reads := map[string]struct {
-			axis  tableAxis
-			first bool
-		}{
-			"ArrowRight": {axisColumn, false}, "ArrowDown": {axisRow, false},
-			"ArrowLeft": {axisColumn, true}, "ArrowUp": {axisRow, true},
-		}
-		if m, ok := moves[k.base]; ok && !k.nvda {
+		if m, ok := tableMoveKeys[k.base]; ok && !k.nvda {
 			return handled(tableMoveKey(a, buf, m.move, m.axis))
 		}
-		if r, ok := reads[k.base]; ok && k.nvda {
+		if r, ok := tableReadKeys[k.base]; ok && k.nvda {
 			var msg string
 			onDemand(st, func() { msg = tableReadKey(a, buf, r.axis, r.first) }) // speakOnDemand scripts
 			return handled(msg)
