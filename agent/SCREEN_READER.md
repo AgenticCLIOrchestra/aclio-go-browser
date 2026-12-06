@@ -25,7 +25,15 @@ that is VoiceOver's alone, so NVDA's feed is empty for those keys.
 VO+ArrowRight goes into a list, table or landmark as it comes to it, after
 saying the group ("list", "3 items"); VO+Shift+ArrowRight steps over it. An
 image with no alt text is never a VoiceOver cursor item: by default VoiceOver
-only goes to images with alt text.
+only goes to images with alt text. VoiceOver's interaction keys act on the
+item under its cursor: VO+Shift+Space clicks the mouse there (twice, a
+double-click), VO+Return selects a menu or list item, VO+Backslash opens or
+closes a disclosure triangle, VO+Command+Slash reads its additional content
+("description" and its aria-describedby / aria-description text),
+VO+Shift+L describes an image, VO+Command+Space opens its Actions menu (Press,
+Increment, Decrement, Show menu; keys go to the menu until Return or Escape)
+and VO+Shift+Escape goes to the top of the page. They say nothing themselves
+but as noted; what the page does is heard as any change.
 
 When a new page loads (after goTo, a link, a reload) without the page putting
 focus on an element, VoiceOver moves its VoiceOver cursor to the page and says
