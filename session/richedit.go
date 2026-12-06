@@ -386,7 +386,12 @@ func richPos(rt richText, off int) (int, int) {
 // field's (caretOf), with the language of the text at its caret, not OK
 // when it can't be read.
 func richCaretOf(a *announcer) fieldCaret {
-	rt := richTextOf(a)
+	return richFieldCaret(richTextOf(a))
+}
+
+// richFieldCaret is rt's text and selection as a field's (caretOf), not OK when rt
+// isn't.
+func richFieldCaret(rt richText) fieldCaret {
 	if !rt.ok {
 		return fieldCaret{}
 	}
@@ -401,6 +406,14 @@ func richTextOf(a *announcer) richText {
 	}
 	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
 	if err != nil {
+		return richText{}
+	}
+	return richTextIn(a, buf)
+}
+
+// richTextIn is richTextOf from buf, NVDA's buffer of the page as it is.
+func richTextIn(a *announcer, buf *vbuf) richText {
+	if a.last == nil {
 		return richText{}
 	}
 	ed, ok := buf.byBackend[a.last.NodeID]

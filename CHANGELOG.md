@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.165.0] - 2026-12-06
+
+### Added
+- VoiceOver echoes a selection change in an editable field, as it works it out from the selected range Chromium posts with `NSAccessibilitySelectedTextChangedNotification`: the text newly selected, then "selected" (Shift with an arrow, by word, to Home / End, by line or page, and select-all: Control+A, Command+A on macOS); the text that left it, then "unselected" (shrinking it, or a plain arrow collapsing it). A single character is named ("space", "comma"); a password field says nothing; a `contenteditable`'s text is read from its lines in NVDA's buffer. The words are in one table (`voiceOverSelectionWords`; medium confidence, lower for collapsing). NVDA's selection speech is unchanged
+- `TestVoiceOverEcho`, `TestVoiceOverKeyEchoes`, `TestVoiceOverKeyMoves` and `TestE2EVoiceOverEditingEcho` cover selecting
+
+### Changed
+- The README's "VoiceOver in an editable field" describes selecting, which it said wasn't echoed
+
 ## [0.164.0] - 2026-12-06
 
 ### Fixed
@@ -1831,6 +1840,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.165.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.164.0...v0.165.0
 [0.164.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.163.0...v0.164.0
 [0.163.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.162.0...v0.163.0
 [0.162.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.161.0...v0.162.0

@@ -1,6 +1,7 @@
 package session
 
 import (
+	"runtime"
 	"strings"
 	"unicode"
 
@@ -28,7 +29,15 @@ import (
 //   - moving the caret ("When moving the cursor: Speak text the cursor
 //     passes"): the character passed by an arrow, the word (or text) passed
 //     by a word move, the line arrived on by ArrowUp / ArrowDown and Page Up /
-//     Page Down ("blank" for an empty one). A selection change isn't echoed.
+//     Page Down ("blank" for an empty one);
+//   - selecting: Chromium posts the new selected range with
+//     NSAccessibilitySelectedTextChangedNotification, and VoiceOver says how
+//     it changed (voiceOverSelection): the text a Shift+arrow (by
+//     character, word, line, to Home / End) or select-all added, then
+//     "selected"; the text shrinking it took out, then "unselected"; the
+//     text a plain arrow deselected collapsing it, then "unselected". A
+//     single character is named as typed ("space", "comma"). Apple doesn't
+//     print the words: medium confidence, lower for collapsing.
 //
 // The field's text and caret are read before and after each key, as NVDA's
 // are (editing.go), so what is spoken is what the browser did. The echoes
@@ -41,12 +50,14 @@ import (
 // with blank lines between its blocks, which is right for what a key typed
 // or deleted but not for its lines: line and off are then the caret in
 // NVDA's buffer of the page (richCaret), its lines the editor's, when
-// richOK is set.
+// richOK is set. rich is the editor's text and selection in that buffer
+// (richTextIn), for a selection change (OK when it could be read).
 type voiceOverCaret struct {
 	fieldCaret
 	ID        float64 `json:"id"`
 	line, off int
 	richOK    bool
+	rich      fieldCaret
 }
 
 // voiceOverCaretJS is fieldCaretJS with the focused element's mark (a random
@@ -87,8 +98,12 @@ func voiceOverCaretOf(a *announcer) voiceOverCaret {
 }
 
 // voiceOverKeyEchoes reports whether VoiceOver may echo what k does in a
-// field (typing, deleting, moving the caret), and whether it moves by line.
+// field (typing, deleting, moving the caret, selecting), and whether it
+// moves by line.
 func voiceOverKeyEchoes(k key) (echoes, line bool) {
+	if voiceOverSelectAll(k) {
+		return true, false
+	}
 	if k.nvda || k.meta {
 		return false, false
 	}
@@ -101,6 +116,19 @@ func voiceOverKeyEchoes(k key) (echoes, line bool) {
 		return !k.ctrl && !k.alt, false
 	}
 	return k.isChar(), false
+}
+
+// voiceOverSelectAll reports whether k is the page's select-all: Control+A,
+// Command+A (Meta+A) in Chromium on macOS, where Control+A goes to the start
+// of the line.
+func voiceOverSelectAll(k key) bool {
+	if k.base != "a" || k.shift || k.alt || k.nvda || k.vo {
+		return false
+	}
+	if runtime.GOOS == "darwin" {
+		return k.meta && !k.ctrl
+	}
+	return k.ctrl && !k.meta
 }
 
 // voiceOverKeyMoves reports whether k can move the caret without typing (an
@@ -119,8 +147,9 @@ func voiceOverKeyMoves(k key) bool {
 
 // voiceOverStart reads a's focused field before a key VoiceOver may echo,
 // nil when it won't. In a rich text editor, the caret is placed in NVDA's
-// buffer of the page (rebuilt for it) only for a key that moves it
-// (voiceOverKeyMoves): one that types or deletes changes the text, echoed
+// buffer of the page (rebuilt for it), with its text and selection there,
+// only for a key that moves it or selects (voiceOverKeyMoves,
+// voiceOverSelectAll): one that types or deletes changes the text, echoed
 // from that. Call it with a.mu held.
 func voiceOverStart(a *announcer, moves bool) *voiceOverCaret {
 	if !voiceOverEditing(a) {
@@ -133,6 +162,7 @@ func voiceOverStart(a *announcer, moves bool) *voiceOverCaret {
 	if c.Rich && moves {
 		if buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a)); err == nil {
 			c.line, c.off, c.richOK = richCaret(a, buf)
+			c.rich = richFieldCaret(richTextIn(a, buf))
 		}
 	}
 	return &c
@@ -161,15 +191,23 @@ func voiceOverEnd(a *announcer, before *voiceOverCaret, line bool) {
 // editor's lines in NVDA's buffer of the page, as richEditSpeech reads
 // them: the line arrived on for a move by line ("blank" for an empty one),
 // else the text the caret passed on its line, or the line break when it
-// went onto another. Nothing when the caret can't be placed there, didn't
-// move, or a selection changed.
+// went onto another; a selection change as voiceOverSelection has it, from
+// the editor's text and selection there. Nothing when the caret (or the
+// selection) can't be placed there or didn't move.
 func voiceOverRichMove(a *announcer, line bool, before *voiceOverCaret, after fieldCaret) []string {
-	if !before.richOK || before.Start != before.End || after.Start != after.End {
+	if !before.richOK {
 		return nil
 	}
 	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
 	if err != nil {
 		return nil
+	}
+	if before.Start != before.End || after.Start != after.End {
+		now := richFieldCaret(richTextIn(a, buf))
+		if !before.rich.OK || !now.OK || now.Text != before.rich.Text {
+			return nil
+		}
+		return voiceOverSelection(a.lang, before.rich, now)
 	}
 	l, off, ok := richCaret(a, buf)
 	if !ok || l == before.line && off == before.off {
@@ -203,9 +241,9 @@ func sayVoiceOver(a *announcer, items ...string) {
 }
 
 // voiceOverEcho is what VoiceOver says, in lang, for a field going from
-// before to after: the text a key typed or deleted, else the text the caret
-// passed (the line arrived on, for a move by line). A password field says
-// nothing.
+// before to after: the text a key typed or deleted, else how the selection
+// changed (voiceOverSelection), else the text the caret passed (the line
+// arrived on, for a move by line). A password field says nothing.
 func voiceOverEcho(lang preset.Language, line bool, before, after fieldCaret) []string {
 	if before.Protected || after.Protected {
 		return nil
@@ -217,7 +255,7 @@ func voiceOverEcho(lang preset.Language, line bool, before, after fieldCaret) []
 		return nil
 	}
 	if before.Start != before.End || after.Start != after.End {
-		return nil // a selection change: not modelled
+		return voiceOverSelection(lang, before, after)
 	}
 	text := []rune(after.Text)
 	if line {
@@ -252,6 +290,61 @@ func voiceOverEdit(lang preset.Language, before, after fieldCaret) []string {
 		return voiceOverText(lang, inserted)
 	}
 	return voiceOverText(lang, deleted)
+}
+
+// How a selection changed, as VoiceOver tells it (voiceOverSelectionWords).
+const (
+	voiceOverSelected   = iota // text added to it: extending
+	voiceOverUnselected        // text taken out of it: shrinking
+	voiceOverCollapsed         // all of it deselected by a plain arrow
+)
+
+// voiceOverSelectionWords is the word VoiceOver says after the text a
+// selection change added or took out. Apple doesn't print them; they are
+// what users hear (medium confidence; lower for collapsing).
+var voiceOverSelectionWords = [...]string{
+	voiceOverSelected:   "selected",
+	voiceOverUnselected: "unselected",
+	voiceOverCollapsed:  "unselected",
+}
+
+// voiceOverSelection is VoiceOver's echo of the selection going from
+// before's to after's (the text unchanged), as it works it out from the old
+// and new selected range Chromium gives it: the text newly selected, then
+// "selected"; the text no longer selected, then "unselected" (a collapsed
+// selection's, by voiceOverCollapsed). Each piece is said as voiceOverText
+// has it, a single character by its name.
+func voiceOverSelection(lang preset.Language, before, after fieldCaret) []string {
+	text := []rune(after.Text)
+	clamp := func(n int) int { return min(max(n, 0), len(text)) }
+	bs, be := clamp(before.Start), clamp(before.End)
+	ns, ne := clamp(after.Start), clamp(after.End)
+	// pieces is the text of [s, e) outside [xs, xe): before it and after it.
+	pieces := func(s, e, xs, xe int) []string {
+		if xs == xe {
+			return voiceOverText(lang, text[s:e])
+		}
+		var out []string
+		if s < min(e, xs) {
+			out = append(out, voiceOverText(lang, text[s:min(e, xs)])...)
+		}
+		if max(s, xe) < e {
+			out = append(out, voiceOverText(lang, text[max(s, xe):e])...)
+		}
+		return out
+	}
+	var out []string
+	if added := pieces(ns, ne, bs, be); len(added) > 0 {
+		out = append(added, voiceOverSelectionWords[voiceOverSelected])
+	}
+	if removed := pieces(bs, be, ns, ne); len(removed) > 0 {
+		word := voiceOverSelectionWords[voiceOverUnselected]
+		if ns == ne {
+			word = voiceOverSelectionWords[voiceOverCollapsed]
+		}
+		out = append(append(out, removed...), word)
+	}
+	return out
 }
 
 // voiceOverTyped is "Characters and Words" for r, typed at offset at of text
