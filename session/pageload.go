@@ -47,6 +47,11 @@ func pageLoad(a *announcer, js string) {
 	st := a.nvda
 	st.letterNavOff = false // a new document's browse mode starts with single letter navigation on
 	st.native = false       // and native selection mode off (cursorManager's _nativeAppSelectionMode)
+	// It hasn't had NVDA's first focus yet, whatever mode NVDA is in: loaded
+	// while asleep (or reviewing), it has it at the first switch to browse
+	// mode after (switchMode's docFirstFocus), as NVDA's tree interceptor
+	// gains focus only once NVDA is awake.
+	delete(st.focusedDocs, a.page)
 	if !e.Focused {
 		a.last = nil // focus is on the document
 	}
@@ -64,7 +69,6 @@ func pageLoad(a *announcer, js string) {
 	moved := a.page.URL() != st.url
 	// A new document's first focus, before the focus event and the mode it
 	// brings: native selection mode with the setting on.
-	delete(st.focusedDocs, a.page)
 	docFirstFocus(a, st)
 	if a.last != nil && set.AutoPassThroughOnFocusChange && preset.NVDAShouldPassThrough(a.last) {
 		if modeOf(st) != action.NVDAModeFocus {

@@ -104,7 +104,8 @@ func TestE2EPageLoadNativeSelectionMode(t *testing.T) {
 // With nativeSelectionMode on, a document that never loaded while announcing
 // (the start page) starts in native selection mode at NVDA's first focus
 // there, its first switch to browse mode (_hadFirstGainFocus), silently; a
-// tab entered for the first time does too.
+// tab entered for the first time does too, and a page loaded while NVDA
+// sleeps once NVDA is awake and in browse mode.
 func TestE2EFirstFocusNativeSelectionMode(t *testing.T) {
 	e2e(t)
 	srv := liveServer(t)
@@ -123,6 +124,18 @@ func TestE2EFirstFocusNativeSelectionMode(t *testing.T) {
 	browseStep(t, b, press("NVDA+Space"), press("NVDA+Space"))
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {
 		t.Errorf("after turning it off = %q, want browse", got)
+	}
+	// A page loaded while NVDA sleeps has its first focus once NVDA is
+	// awake, at the first switch to browse mode.
+	browseStep(t, b, press("NVDA+Space"), press("NVDA+Shift+S"))
+	browseStep(t, b, goTo(srv.URL+"/blank"))
+	browseStep(t, b, press("NVDA+Shift+S"))
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Fatalf("after waking = %q, want focus", got)
+	}
+	browseStep(t, b, press("NVDA+Space"))
+	if got := NVDAMode(b); got != action.NVDAModeNativeSelection {
+		t.Errorf("page loaded asleep, then browse mode = %q, want native selection", got)
 	}
 }
 
