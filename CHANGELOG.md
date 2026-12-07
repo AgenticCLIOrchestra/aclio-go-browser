@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.206.0] - 2026-12-07
+
+### Added
+- In a text field VoiceOver interacts with, VO+Home / VO+End ([cpvokys06](https://support.apple.com/guide/voiceover/cpvokys06/mac): "Move to the beginning of text, scrolling if necessary", "Move to the end of text, scrolling if necessary") move VoiceOver's own position to the text's first / last word, and VO+Shift+Home / VO+Shift+End ("Move to the first visible word", "Move to the last visible word") to the first / last word of the lines the field's box shows (`voTextEdge`, `voVisibleLines`), saying the word ("blank" when there is none). The caret doesn't move, the field isn't scrolled and VoiceOver goes on interacting; before, the keys moved the VoiceOver cursor as elsewhere, which stopped interacting. Apple prints nothing said beyond the word: low confidence
+- The Commands menu's Text category lists VO+L, VO+P, VO+S, VO+W, VO+C, VO+Home, VO+End, VO+Shift+Home and VO+Shift+End in Apple's words; keyboard help still says their navigation command
+
+### Fixed
+- VO+L / VO+P / VO+S / VO+W / VO+C on a text field (a text box, search box, text area or contenteditable) read its label ("Message"), not its text. They now read the field's text (`voFieldTextCommand`): at VoiceOver's own position while it interacts with the field, as VO+Fn+F3 does; at the caret when the field is focused (the word the caret is just after counts as the word there; a contenteditable's caret placed in its rich text lines); else from the start of its text. An empty line or field says "blank"; VoiceOver's punctuation, number and capitals settings apply, and VO+W+W / VO+W+W+W and VO+C+C spell as before. A password field says nothing, so its text isn't revealed (low confidence)
+- NVDA is unchanged: VO keys never reach it, and its feed stays empty for them
+- `TestE2EVoiceOverTextCommands`, `TestE2EVoiceOverHelpMenus` and `TestVoiceOverKeys` cover them; the README and `agent/SCREEN_READER.md` describe them
+
 ## [0.205.0] - 2026-12-07
 
 ### Added
@@ -12,7 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - It is the Verbosity rotor's first list ("To use the Verbosity rotor to change the default verbosity level while working, press VO-V"), named "Verbosity" (low confidence), with High, Medium and Low. VO+V now opens on it the first time ("Verbosity", "High") instead of Punctuation; it is changed and selected as the other lists are, and kept with the Text settings
 - Apple doesn't document what Medium or Low leave out, so speech stays as at High: selecting Medium or Low says in the action's result that the level is set but the simulation speaks at High, and the agent's prompt (`agent/SCREEN_READER.md`, the VO+V guide, and `voiceOverTextDiffGuide` for a preset set to Medium or Low) says the same. `voSpeechVerbosity` is the one place that reads the level, for the omissions to be added from evidence. Per-control levels aren't simulated
 - NVDA is unchanged. `TestE2EVoiceOverVerbosityRotor`, `TestVoiceOverTextVerbosityInPrompt` and the preset validation test cover it; the README describes it
-
 ## [0.204.0] - 2026-12-07
 
 ### Added
@@ -2423,6 +2433,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.206.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.205.0...v0.206.0
 [0.205.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.204.0...v0.205.0
 [0.204.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.203.1...v0.204.0
 [0.203.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.203.0...v0.203.1

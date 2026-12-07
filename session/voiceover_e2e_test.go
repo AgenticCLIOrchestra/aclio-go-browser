@@ -1386,13 +1386,24 @@ End</textarea>
 		want   []string
 		result string
 	}{
+		// Focused, not interacting: VO+L / P / S / W / C read the text at
+		// the caret ("Hi |there"), not the field's label.
+		{"VO+L", []string{"Hi there"}, "at the caret"},
+		{"VO+P", []string{"Hi there"}, "at the caret"},
+		{"VO+S", []string{"Hi there"}, "at the caret"},
+		{"VO+W", []string{"there"}, "at the caret"},
+		{"VO+C", []string{"t"}, "at the caret"},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract}, "interacting with the text field"},
 		{"VO+ArrowLeft", []string{voSoundBoundary}, "no previous word"},
 		{"VO+ArrowRight", []string{"Hi"}, "next word"},
+		{"VO+W", []string{"Hi"}, "VoiceOver's own position"},
+		{"VO+C", []string{"H"}, "VoiceOver's own position"},
 		{"VO+ArrowRight", []string{"there"}, "next word"},
 		{"VO+ArrowRight", []string{"Second"}, "next word"},
 		{"VO+ArrowLeft", []string{"there"}, "previous word"},
 		{"VO+ArrowDown", []string{"Second line"}, "next line"},
+		{"VO+L", []string{"Second line"}, "VoiceOver's own position"},
+		{"VO+W", []string{"Second"}, "VoiceOver's own position"},
 		{"VO+ArrowRight", []string{"Second"}, "next word"}, // the line's own first word
 		{"VO+ArrowUp", []string{"Hi there"}, "previous line"},
 		{"VO+ArrowUp", []string{voSoundBoundary}, "no previous line"},
@@ -1404,6 +1415,14 @@ End</textarea>
 		{"VO+ArrowDown", []string{voSoundBoundary}, "no next line"},
 		{"VO+ArrowRight", []string{"End"}, "next word"},
 		{"VO+ArrowRight", []string{voSoundBoundary}, "no next word"},
+		// VO+Home / VO+End: the first / last word of the text; with Shift
+		// the first / last visible one (all four lines show).
+		{"VO+Home", []string{"Hi"}, "first word of its text"},
+		{"VO+ArrowRight", []string{"there"}, "next word"},
+		{"VO+End", []string{"End"}, "last word of its text"},
+		{"VO+Shift+Home", []string{"Hi"}, "first visible word"},
+		{"VO+Shift+End", []string{"End"}, "last visible word"},
+		{"VO+W", []string{"End"}, "VoiceOver's own position"},
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of edit text"}, "stopped interacting"},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
@@ -1422,21 +1441,100 @@ End</textarea>
 	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Draft</title>
 <div contenteditable="true" aria-label="Draft"><p>One two</p><p>Three</p></div>`), "/")
 	browseStep(t, b, press("Tab"))
+	if _, err := b.active.Evaluate(`() => { const t = document.querySelectorAll('p')[1].firstChild; getSelection().collapse(t, 2); }`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
 	for _, c := range []struct {
 		key  string
 		want []string
 	}{
+		// Focused: at the caret ("Th|ree"), in the editor's lines.
+		{"VO+L", []string{"Three"}},
+		{"VO+W", []string{"Three"}},
+		{"VO+C", []string{"r"}},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract}},
 		{"VO+ArrowDown", []string{"One two"}},
 		{"VO+ArrowDown", []string{"Three"}},
 		{"VO+ArrowDown", []string{voSoundBoundary}},
 		{"VO+ArrowLeft", []string{"two"}},
 		{"VO+ArrowRight", []string{"Three"}},
+		{"VO+Home", []string{"One"}},
+		{"VO+L", []string{"One two"}},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
 			t.Errorf("contenteditable %s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q", c.key, nvda, vo, results, c.want)
 		}
+	}
+	// VO+L at the caret on a text area's second line; interacting, VO+W
+	// reads the word read last and VO+End moves to the last word. A text
+	// area scrolled by a line: VO+Shift+Home / VO+Shift+End the first / last
+	// word of the lines it shows. A field the VoiceOver cursor is on without
+	// focus reads from its start; a password field says nothing. The caret
+	// doesn't move, and no key reaches the page.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Lines</title>
+<textarea id="a" aria-label="Lines" cols="20" rows="3">one
+two</textarea>
+<textarea id="v" aria-label="Scrolled" cols="20" rows="2" style="line-height: 20px; padding: 0; border: 0; overflow: hidden">a1
+b2
+c3
+d4</textarea>
+<input aria-label="Message" value="Hello world">
+<input type="password" aria-label="Pin" value="secret">
+<script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`), "/")
+	browseStep(t, b, press("Tab"))
+	if _, err := b.active.Evaluate(`() => { document.getElementById('a').setSelectionRange(7, 7); }`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	for i, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+L", []string{"two"}},
+		{"VO+W", []string{"two"}}, // the caret is just after it
+		{"VO+C", []string{"blank"}},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract}},
+		{"VO+ArrowRight", []string{"one"}},
+		{"VO+W", []string{"one"}},
+		{"VO+End", []string{"two"}},
+		{"VO+W", []string{"two"}},
+		{"VO+W", []string{"t", "w", "o"}},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of edit text"}},
+		{"VO+ArrowRight", nil},                            // onto the scrolled text area
+		{"VO+Shift+ArrowDown", []string{voSoundInteract}}, // the text area scrolled by a line first
+		{"VO+Shift+Home", []string{"b2"}},
+		{"VO+Shift+End", []string{"c3"}},
+		{"VO+End", []string{"d4"}},
+		{"VO+Home", []string{"a1"}},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of edit text"}},
+		{"VO+ArrowRight", nil}, // onto the Message field
+		{"VO+W", []string{"Hello"}},
+		{"VO+L", []string{"Hello world"}},
+		{"VO+ArrowRight", nil}, // onto the password field
+		{"VO+L", []string{}},
+		{"VO+W", []string{}},
+	} {
+		if c.key == "VO+Shift+ArrowDown" && i == 11 {
+			if _, err := b.active.Evaluate(`() => { document.getElementById('v').scrollTop = 20; }`); err != nil {
+				t.Fatal(err)
+			}
+			browseStep(t, b)
+		}
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if c.want == nil {
+			continue
+		}
+		if len(nvda) != 0 || len(vo) != len(c.want) || len(c.want) > 0 && !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("text field reading %s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q", c.key, nvda, vo, results, c.want)
+		}
+	}
+	if v, err := b.active.Evaluate(`() => { const n = document.getElementById('a'); return n.selectionStart + ',' + n.selectionEnd; }`); err != nil || v != "7,7" {
+		t.Errorf("text field reading: the caret is at %v (%v), want it where it was, 7,7", v, err)
+	}
+	if keys := pageKeys(t, b); len(keys) != 1 || keys[0] != "Tab" {
+		t.Errorf("text field reading: the page got keys %v, want only Tab", keys)
 	}
 }
 
@@ -2196,7 +2294,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	// Interacting with a slider or a text field, the VO arrows and VO+Return
 	// do Apple's Interaction and Text commands, listed there too.
 	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list")
-	step(press("ArrowRight"), []string{"Text", "Read the next word, Control-Option-Right Arrow"}, "Text list (6 items")
+	step(press("ArrowRight"), []string{"Text", "Read the line in the VoiceOver cursor, Control-Option-L"}, "Text list (15 items")
 	step(press("Escape"), nil, "closed without moving")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
 	step(press("Fn+Tab"), nil, "closed without moving")

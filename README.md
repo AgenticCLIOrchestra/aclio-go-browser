@@ -354,12 +354,24 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     selection tracking must be on)"; tracking is taken as on) starts a VoiceOver text selection at the word or line
     read last, saying "Start text selection"; pressed again it stops it, saying the text from there to the word or
     line read last, then "selected" ("End text selection" when it holds none). The page's selection is left alone.
-    Apple prints none of the words: low confidence, in `voWords`. VO+Home / VO+End and VO+Shift+Home / VO+Shift+End
-    ("Move to the beginning / end of text", "the first / last visible word") aren't simulated in a text field: they
-    move the cursor as elsewhere, which stops interacting.
+    Apple prints none of the words: low confidence, in `voWords`. **VO+Home / VO+End** ("Move to the beginning / end
+    of text, scrolling if necessary") move VoiceOver's position to the text's first / last word and **VO+Shift+Home /
+    VO+Shift+End** ("Move to the first / last visible word") to the first / last word of the lines the field's box
+    shows, saying the word ("blank" when there is none); the caret doesn't move and the field isn't scrolled. Apple
+    prints nothing said beyond the word: low confidence. **VO+L / VO+P / VO+S / VO+W / VO+C** ("Read the line in the
+    VoiceOver cursor", …) read the line, paragraph, sentence, word or character of the field's text at VoiceOver's
+    position (its first word before any was read; after a line, that line's first word), not the field's label.
+
+  VO+L / VO+P / VO+S / VO+W / VO+C on a text field VoiceOver isn't interacting with read its text too: at the caret
+  when it is focused (VoiceOver's cursor follows the caret: medium confidence; the word the caret is just after counts
+  as the word there), else from the start of its text. An empty line or field is "blank", as for the VO arrows; the
+  text is said at VoiceOver's punctuation, number and capitals settings, and VO+W+W spells the word, VO+W+W+W and
+  VO+C+C phonetically. A password field says nothing (not the secure character sound VoiceOver plays for a character
+  typed; low confidence), so its text isn't revealed.
 
   The keys are listed again in the Commands menu (VO+H+H) under Interaction ("Increase the setting of a slider or
-  stepper") and a Text category ("Read the next word", …); keyboard help (VO+K) still says their navigation command.
+  stepper") and a Text category ("Read the line in the VoiceOver cursor", "Read the next word", "Move to the first
+  visible word", …); keyboard help (VO+K) still says their navigation command.
   They are VO keys: neither NVDA nor the page gets them; NVDA's feed is empty for the text keys, but a slider's or stepper's new value is heard by NVDA too, except a native number input's, which NVDA leaves to editing (as for the Actions menu's Increment).
 - **VO+Space** performs the item's default action, as Chromium's AXPress: a text field is focused, anything else
   clicked (a static text's element). It says nothing itself; what the page does is heard as any page change.
