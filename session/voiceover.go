@@ -294,12 +294,12 @@ func voAutoWebSpot(f preset.BrowseField) bool {
 // the auto web spots (voAutoWebSpot) and the web spots the user created
 // (voRotorSpots).
 var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
-	preset.VoiceOverRotorWindowSpots:  {name: preset.VoiceOverRotorWindowSpots, always: true, match: voAutoWebSpot, spots: voSpotsInOrder},
 	preset.VoiceOverRotorHeadings:     {name: preset.VoiceOverRotorHeadings, always: true, match: roleIn("heading")},
 	preset.VoiceOverRotorLinks:        {name: preset.VoiceOverRotorLinks, always: true, match: roleIn("link")},
 	preset.VoiceOverRotorFormControls: {name: preset.VoiceOverRotorFormControls, always: true, match: voFormControl},
 	preset.VoiceOverRotorTables:       {name: preset.VoiceOverRotorTables, always: true, match: roleIn("table", "grid", "treegrid")},
 	preset.VoiceOverRotorLandmarks:    {name: preset.VoiceOverRotorLandmarks, always: true, match: voLandmark},
+	preset.VoiceOverRotorWindowSpots:  {name: preset.VoiceOverRotorWindowSpots, always: true, match: voAutoWebSpot, spots: voSpotsInOrder},
 	preset.VoiceOverRotorWebSpots:     {name: preset.VoiceOverRotorWebSpots, always: true, match: voAutoWebSpot, spots: voSpotsFirst},
 	preset.VoiceOverRotorArticles:     {name: preset.VoiceOverRotorArticles, match: roleIn("article")},
 	preset.VoiceOverRotorVisitedLinks: {name: preset.VoiceOverRotorVisitedLinks, match: func(f preset.BrowseField) bool { return f.Role == "link" && f.Visited }},

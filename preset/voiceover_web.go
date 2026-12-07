@@ -75,17 +75,17 @@ type VoiceOverOptions struct {
 type VoiceOverRotorList string
 
 const (
+	VoiceOverRotorHeadings     VoiceOverRotorList = "Headings"
+	VoiceOverRotorLinks        VoiceOverRotorList = "Links"
+	VoiceOverRotorFormControls VoiceOverRotorList = "Form Controls"
+	VoiceOverRotorTables       VoiceOverRotorList = "Tables"
+	VoiceOverRotorLandmarks    VoiceOverRotorList = "Landmarks"
 	// VoiceOverRotorWindowSpots is the window's spots: the web spots the user
 	// created and the auto web spots, the items VO-] / VO-[ move between.
 	// Apple's rotor page (https://support.apple.com/guide/voiceover/mchlp2719/mac)
 	// names "Window Spots" among the rotor's lists, but not where it sits in
 	// the web rotor: low confidence.
 	VoiceOverRotorWindowSpots  VoiceOverRotorList = "Window Spots"
-	VoiceOverRotorHeadings     VoiceOverRotorList = "Headings"
-	VoiceOverRotorLinks        VoiceOverRotorList = "Links"
-	VoiceOverRotorFormControls VoiceOverRotorList = "Form Controls"
-	VoiceOverRotorTables       VoiceOverRotorList = "Tables"
-	VoiceOverRotorLandmarks    VoiceOverRotorList = "Landmarks"
 	VoiceOverRotorWebSpots     VoiceOverRotorList = "Web Spots"
 	VoiceOverRotorArticles     VoiceOverRotorList = "Articles"
 	VoiceOverRotorVisitedLinks VoiceOverRotorList = "Visited Links"
