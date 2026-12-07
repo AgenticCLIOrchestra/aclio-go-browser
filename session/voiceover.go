@@ -53,7 +53,7 @@ import (
 // The rotor's lists are those of VoiceOver Utility's Web Rotor tab, filled
 // as Chromium's AXUIElementsForSearchPredicate search keys fill them, in
 // document order. Apple doesn't publish the default lists or their order;
-// these (Window Spots, Headings, Links, Form Controls, Tables, Landmarks, Web
+// these (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web
 // Spots, then Articles where the page has any; Visited Links, Images, Frames
 // and the rest are off, as Mozilla bug 1662155 has it) are of medium
 // confidence, as is what VoiceOver says in the menus (the list's name, then
