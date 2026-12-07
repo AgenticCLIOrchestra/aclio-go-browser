@@ -51,6 +51,26 @@ type Preset struct {
 	// pause on it (VoiceOverHint); VO+Shift+N and VO+Shift+H still read
 	// them. The zero value is VoiceOver's default: hints on.
 	VoiceOverHintsOff bool
+	// VoiceOverHelpTags is VoiceOver Utility's Verbosity > Hints > "When an
+	// item has a help tag", for a preset that perceives the focused element:
+	// what VoiceOver's hint after a pause has for an item's help tag
+	// (VoiceOverHint). "speak help" (the zero value, taken as VoiceOver's
+	// default; low confidence) speaks it; "speak notification" has
+	// VoiceOverHelpTagSound, "(sound: help tag)", in its place (Apple doesn't
+	// print what VoiceOver says: low confidence); "do nothing" leaves it out.
+	// VO+Shift+N and VO+Shift+H read it either way; VoiceOverHintsOff
+	// silences the whole hint.
+	VoiceOverHelpTags VoiceOverHelpTags
+	// VoiceOverPhoneticCharacters turns on VoiceOver Utility's Verbosity >
+	// Hints > "Append phonetic pronunciation to single characters", for a
+	// preset that perceives the focused element: "when VoiceOver reads text
+	// by character, it says 'a alpha n november t tango.'" Each single
+	// character VoiceOver says (VO+C, VO+W's spelling, VO+Fn+F3's character,
+	// the typing echo, a character passed or deleted in a field) is followed
+	// by its phonetic word ("a alpha", "1 one"); one with none (punctuation,
+	// a space) is said as before. Off by default (the zero value). NVDA is
+	// unaffected.
+	VoiceOverPhoneticCharacters bool
 	// VoiceOverSpeakSummary turns on VoiceOver Utility's Web > General >
 	// "When loading a new webpage: Speak webpage summary", for a preset that
 	// perceives the focused element: when a page loads (and VoiceOver is
@@ -398,6 +418,7 @@ func Validate(p Preset) error {
 	}
 	errs = append(errs, validateVoiceOverText(p)...)
 	errs = append(errs, validateVoiceOverAnnouncements(p)...)
+	errs = append(errs, validateVoiceOverHints(p)...)
 	errs = append(errs, validateVoiceOverWeb(p)...)
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("preset %q: %w", p.Name, err)

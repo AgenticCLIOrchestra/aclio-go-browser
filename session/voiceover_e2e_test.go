@@ -1133,6 +1133,26 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 			t.Errorf("%s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
 		}
 	}
+	// Verbosity > Hints > "Append phonetic pronunciation to single
+	// characters": a character said alone is followed by its phonetic word;
+	// one already said phonetically isn't repeated.
+	SetVoiceOverPhoneticCharacters(b, true)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+W", []string{"Fresh"}},
+		{"VO+W", []string{"F foxtrot", "r romeo", "e echo", "s sierra", "h hotel"}},
+		{"VO+W", []string{"foxtrot", "romeo", "echo", "sierra", "hotel"}},
+		{"VO+C", []string{"F foxtrot"}},
+		{"VO+C", []string{"foxtrot"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("phonetic characters, %s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
+		}
+	}
+	SetVoiceOverPhoneticCharacters(b, false)
 	nvda, vo, _ := browseStep(t, b, press("VO+A"))
 	want := []string{"Fresh fruit daily. Order today.", "Logo", "image", "list", "2 items", "bullet", "Apples", "1 of 2", "bullet", "Pears", "2 of 2", "Top", "link", "Go", "button"}
 	if len(nvda) != 0 || !reflect.DeepEqual(vo, want) {
@@ -1535,6 +1555,12 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	step("VO+ArrowRight")
 	step("VO+ArrowRight")
 	voOnly("VO+Fn+3", []string{"cd", "c"})
+	// With phonetic characters on, the character has its phonetic word.
+	SetVoiceOverPhoneticCharacters(b, true)
+	step("VO+ArrowLeft")
+	step("VO+ArrowRight")
+	voOnly("VO+Fn+F3", []string{"cd", "c charlie"})
+	SetVoiceOverPhoneticCharacters(b, false)
 	step("VO+Shift+ArrowUp")
 	if _, vo, _ := step("VO+Fn+F3"); len(vo) == 0 || vo[0] != "Notes" {
 		t.Errorf("VO+Fn+F3 after interacting: VoiceOver %q, want the item described", vo)

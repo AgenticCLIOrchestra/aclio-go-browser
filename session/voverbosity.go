@@ -71,6 +71,9 @@ type voTextSettings struct {
 	cursor         preset.VoiceOverMovingCursor
 	misspelled     preset.VoiceOverMisspelled
 	numbers        preset.VoiceOverNumbers
+	// phonetic is Verbosity > Hints > "Append phonetic pronunciation to
+	// single characters" (SetVoiceOverPhoneticCharacters; voCapital).
+	phonetic bool
 }
 
 // voSpeakCap reports whether VoiceOver says "cap" before a capital letter.
@@ -179,10 +182,27 @@ func SetVoiceOverLinks(b *Browser, v preset.VoiceOverLinks) {
 	setVoiceOverText(b, func(s *voTextSettings) { s.links = v })
 }
 
+// SetVoiceOverPhoneticCharacters turns VoiceOver Utility's Verbosity > Hints >
+// "Append phonetic pronunciation to single characters" on or off for b
+// (preset.Preset's VoiceOverPhoneticCharacters; off by default): "when
+// VoiceOver reads text by character, it says 'a alpha n november t tango.'"
+// Every single character VoiceOver says (voCapital: VO+C, VO+W's spelling,
+// VO+Fn+F3's character, the typing echo, a character passed or deleted in a
+// field) is followed by its phonetic word (voPhonetic). NVDA is unaffected.
+func SetVoiceOverPhoneticCharacters(b *Browser, on bool) {
+	setVoiceOverText(b, func(s *voTextSettings) { s.phonetic = on })
+}
+
 // voCapital is name, said for the single character r, with "cap" before it
 // when r is a capital letter and VoiceOver speaks capitals so, or a tone item
-// before it when VoiceOver plays one.
+// before it when VoiceOver plays one. With phonetic characters on
+// (s.phonetic), r's phonetic word follows name ("a alpha", "cap A alpha")
+// unless name is that word already (VO+C pressed twice) or r has none
+// (punctuation, white space).
 func voCapital(s voTextSettings, r rune, name string) []string {
+	if p, ok := voPhonetic[unicode.ToLower(r)]; ok && s.phonetic && name != p {
+		name += " " + p
+	}
 	if unicode.IsUpper(r) {
 		switch {
 		case voSpeakCap(s):

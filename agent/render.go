@@ -128,6 +128,9 @@ func screenReaderText(p preset.Preset) string {
 	if p.VoiceOverHintsOff {
 		text += "\n\n" + voiceOverHintsOffGuide
 	}
+	if g := voiceOverHintsDiffGuide(p); g != "" {
+		text += "\n\n" + g
+	}
 	if p.VoiceOverSpeakSummary {
 		text += "\n\n" + voiceOverSummaryGuide
 	}
@@ -236,6 +239,26 @@ moved.`
 // off that it won't hear them.
 const voiceOverHintsOffGuide = `VoiceOver's hints are off here: it speaks no instructions or help tag after a
 pause on an item. VO+Shift+N and VO+Shift+H still read them.`
+
+// voiceOverHintsDiffGuide says which of VoiceOver's other Verbosity > Hints
+// settings p sets apart from the defaults ("When an item has a help tag",
+// "Append phonetic pronunciation to single characters"), "" for none. The
+// help tag setting isn't named when the hints are off altogether.
+func voiceOverHintsDiffGuide(p preset.Preset) string {
+	var lines []string
+	if !p.VoiceOverHintsOff {
+		switch p.VoiceOverHelpTags {
+		case preset.VoiceOverHelpTagsDoNothing:
+			lines = append(lines, "VoiceOver's hint after a pause leaves out the item's help tag (a title) here: VO+Shift+H still reads it.")
+		case preset.VoiceOverHelpTagsSpeakNotification:
+			lines = append(lines, `VoiceOver's hint after a pause has "`+preset.VoiceOverHelpTagSound+`" in place of the item's help tag (a title) here: VO+Shift+H reads it.`)
+		}
+	}
+	if p.VoiceOverPhoneticCharacters {
+		lines = append(lines, `VoiceOver appends the phonetic word to each single character it says here (typed, deleted or passed in a field, VO+C, VO+W spelling): "a alpha", "1 one"; punctuation and spaces as before.`)
+	}
+	return strings.Join(lines, "\n")
+}
 
 // voiceOverSummaryGuide tells an agent whose preset turns on VoiceOver's
 // "Speak webpage summary" what it hears when a page loads.

@@ -35,7 +35,7 @@ func TestVoiceOverHelpTagDescriptions(t *testing.T) {
 		if got := Announce(fe, nil, ""); !reflect.DeepEqual(got, c.announce) {
 			t.Errorf("%q (fieldset %v): Announce = %q, want %q", c.from, c.fieldset, got, c.announce)
 		}
-		if got := VoiceOverHint(fe, nil); !reflect.DeepEqual(got, c.hint) {
+		if got := VoiceOverHint(fe, nil, ""); !reflect.DeepEqual(got, c.hint) {
 			t.Errorf("%q (fieldset %v): VoiceOverHint = %q, want %q", c.from, c.fieldset, got, c.hint)
 		}
 		if got := VoiceOverItemHint(fe); !reflect.DeepEqual(got, c.hint) {
@@ -67,6 +67,43 @@ func TestVoiceOverHelpTagDescriptions(t *testing.T) {
 	}
 	if got := VoiceOverHelpTag(button("aria-describedby", false)); got != "" {
 		t.Errorf("VoiceOverHelpTag(aria-describedby) = %q, want none", got)
+	}
+	// "When an item has a help tag": Speak Help (the default) speaks it,
+	// Speak Notification has a sound in its place, Do Nothing leaves it out;
+	// instructions, VO+Shift+N and VO+Shift+H don't change, nor a hint with
+	// no help tag.
+	for tags, want := range map[VoiceOverHelpTags][]string{
+		"":                                 {hint, "Saves the draft"},
+		VoiceOverHelpTagsSpeakHelp:         {hint, "Saves the draft"},
+		VoiceOverHelpTagsSpeakNotification: {hint, "(sound: help tag)"},
+		VoiceOverHelpTagsDoNothing:         {hint},
+	} {
+		fe := button("title", false)
+		if got := VoiceOverHint(fe, nil, tags); !reflect.DeepEqual(got, want) {
+			t.Errorf("help tags %q: VoiceOverHint = %q, want %q", tags, got, want)
+		}
+		if got := VoiceOverHint(button("aria-describedby", false), nil, tags); !reflect.DeepEqual(got, []string{hint}) {
+			t.Errorf("help tags %q, no help tag: VoiceOverHint = %q", tags, got)
+		}
+		if got := VoiceOverItemHint(fe); !reflect.DeepEqual(got, []string{hint, "Saves the draft"}) {
+			t.Errorf("help tags %q: VoiceOverItemHint = %q", tags, got)
+		}
+	}
+	if got := VoiceOverHint(&FocusedElement{Role: ptr("heading"), Name: ptr("Intro"), NodeID: 4, Description: ptr("About"),
+		AXState: AXState{DescriptionFrom: "title"}}, nil, VoiceOverHelpTagsDoNothing); got != nil {
+		t.Errorf("help tag alone, do nothing: VoiceOverHint = %q, want none", got)
+	}
+	bad := Blind()
+	bad.VoiceOverHelpTags = "speak tooltip"
+	if err := Validate(bad); err == nil || !strings.Contains(err.Error(), "VoiceOverHelpTags") {
+		t.Errorf("unknown help tag setting: Validate = %v", err)
+	}
+	for _, v := range VoiceOverHelpTagsSettings() {
+		p := Blind()
+		p.VoiceOverHelpTags = v
+		if err := Validate(p); err != nil {
+			t.Errorf("help tags %q: Validate = %v", v, err)
+		}
 	}
 	// VO-Command-Slash's custom content is the description Chromium sends
 	// as custom content: never the help tag.
@@ -120,7 +157,7 @@ func TestVoiceOverInstructions(t *testing.T) {
 		{&FocusedElement{Role: ptr("row"), Name: ptr("Ann"), VoiceOverGroup: true}, []string{"To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}},
 		{&FocusedElement{Role: ptr("list"), Name: ptr("Fruit")}, nil},
 	} {
-		if got := VoiceOverHint(c.fe, nil); !reflect.DeepEqual(got, c.want) {
+		if got := VoiceOverHint(c.fe, nil, ""); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s %q: VoiceOverHint = %q, want %q", *c.fe.Role, *c.fe.Name, got, c.want)
 		}
 	}
@@ -131,10 +168,10 @@ func TestVoiceOverInstructions(t *testing.T) {
 // descendant's when there is one.
 func TestVoiceOverHintOnlyOnLanding(t *testing.T) {
 	link := &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 4}
-	if got := VoiceOverHint(link, link); got != nil {
+	if got := VoiceOverHint(link, link, ""); got != nil {
 		t.Errorf("focus stayed: VoiceOverHint = %q, want none", got)
 	}
-	if got := VoiceOverHint(link, &FocusedElement{NodeID: 5}); len(got) != 1 {
+	if got := VoiceOverHint(link, &FocusedElement{NodeID: 5}, ""); len(got) != 1 {
 		t.Errorf("focus moved: VoiceOverHint = %q", got)
 	}
 	opt := func(id int) *FocusedElement {
@@ -142,10 +179,10 @@ func TestVoiceOverHintOnlyOnLanding(t *testing.T) {
 			ActiveDescendant: &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: id,
 				Description: ptr("Red"), AXState: AXState{DescriptionFrom: "title"}}}
 	}
-	if got := VoiceOverHint(opt(2), opt(1)); !reflect.DeepEqual(got, []string{"Red"}) {
+	if got := VoiceOverHint(opt(2), opt(1), ""); !reflect.DeepEqual(got, []string{"Red"}) {
 		t.Errorf("active descendant moved: VoiceOverHint = %q", got)
 	}
-	if got := VoiceOverHint(opt(2), opt(2)); got != nil {
+	if got := VoiceOverHint(opt(2), opt(2), ""); got != nil {
 		t.Errorf("active descendant stayed: VoiceOverHint = %q", got)
 	}
 	if got := Announce(opt(2), opt(1), ""); !reflect.DeepEqual(got, []string{"Apple"}) {
@@ -157,10 +194,10 @@ func TestVoiceOverHintOnlyOnLanding(t *testing.T) {
 	radio := func(id int) *FocusedElement {
 		return &FocusedElement{Role: ptr("radio"), Name: ptr("Small"), NodeID: id}
 	}
-	if got := VoiceOverHint(radio(6), radio(6)); got != nil {
+	if got := VoiceOverHint(radio(6), radio(6), ""); got != nil {
 		t.Errorf("radio stayed focused: VoiceOverHint = %q, want none", got)
 	}
-	if got := VoiceOverHint(radio(7), radio(6)); !reflect.DeepEqual(got, []string{"To select this radio button, press Control-Option-Space."}) {
+	if got := VoiceOverHint(radio(7), radio(6), ""); !reflect.DeepEqual(got, []string{"To select this radio button, press Control-Option-Space."}) {
 		t.Errorf("radio landed on: VoiceOverHint = %q", got)
 	}
 	// A group the cursor landed on (the session marks it) has the hint to

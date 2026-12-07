@@ -114,6 +114,17 @@ func TestVoiceOverEcho(t *testing.T) {
 		{"deleting do nothing", voTextSettings{deleting: preset.VoiceOverDeletingDoNothing}, false, at("abc", 3), at("ab", 2), nil},
 		{"deleting play tone: a word", voTextSettings{deleting: preset.VoiceOverDeletingPlayTone}, false, at("hi there", 8), at("hi ", 3), []string{voDeleteTone}},
 		{"capitals play tone: typed capital", voTextSettings{capitals: preset.VoiceOverCapitalsPlayTone}, false, at("", 0), at("H", 1), []string{voCapitalTone, "H"}},
+		// Verbosity > Hints > "Append phonetic pronunciation to single
+		// characters": each single character, then its phonetic word.
+		{"phonetic: a letter typed", voTextSettings{phonetic: true}, false, at("", 0), at("a", 1), []string{"a alpha"}},
+		{"phonetic: a digit typed", voTextSettings{phonetic: true}, false, at("a", 1), at("a1", 2), []string{"1 one"}},
+		{"phonetic: word not spelled", voTextSettings{phonetic: true}, false, at("hi", 2), at("hi ", 3), []string{"hi"}},
+		{"phonetic: punctuation as before", voTextSettings{phonetic: true}, false, at("hi", 2), at("hi.", 3), []string{"hi", "period"}},
+		{"phonetic: space as before", voTextSettings{phonetic: true}, false, at("hi ", 3), at("hi  ", 4), []string{"space"}},
+		{"phonetic: speak cap", voTextSettings{phonetic: true, capitals: preset.VoiceOverCapitalsSpeakCap}, false, at("", 0), at("N", 1), []string{"cap N november"}},
+		{"phonetic: backspace", voTextSettings{phonetic: true}, false, at("abc", 3), at("ab", 2), []string{"c charlie"}},
+		{"phonetic: arrow left", voTextSettings{phonetic: true}, false, at("abt", 3), at("abt", 2), []string{"t tango"}},
+		{"phonetic: password typing", voTextSettings{phonetic: true}, false, pw("•", 1), pw("••", 2), []string{voSoundSecureCharacter}},
 		{"deleting do nothing: typing still said", voTextSettings{deleting: preset.VoiceOverDeletingDoNothing}, false, at("", 0), at("h", 1), []string{"h"}},
 		{"punctuation all: word passed", voTextSettings{punctuation: preset.VoiceOverPunctuationAll}, false, at("hi, there", 0), at("hi, there", 3), []string{"hi,"}},
 		{"punctuation all: line", voTextSettings{punctuation: preset.VoiceOverPunctuationAll}, true, at("one\nHi, you.", 1), at("one\nHi, you.", 5), []string{"Hi, you."}},

@@ -465,6 +465,35 @@ func TestVoiceOverHintsInPrompt(t *testing.T) {
 	if !strings.Contains(got, "VoiceOver's hints are off here") {
 		t.Error("prompt doesn't say hints are off")
 	}
+
+	// The help tag setting and phonetic characters, only when set.
+	p = preset.Blind()
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "leaves out the item's help tag") || strings.Contains(got, "(sound: help tag)") || strings.Contains(got, "single character it says here") {
+		t.Error("prompt names a hints setting left at its default")
+	}
+	for tags, want := range map[preset.VoiceOverHelpTags]string{
+		preset.VoiceOverHelpTagsDoNothing:         "leaves out the item's help tag",
+		preset.VoiceOverHelpTagsSpeakNotification: `"(sound: help tag)" in place of the item's help tag`,
+	} {
+		p.VoiceOverHelpTags = tags
+		if got, err = RenderInitial(initial(t, p)); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got, want) {
+			t.Errorf("help tags %q: prompt doesn't say %q", tags, want)
+		}
+	}
+	p.VoiceOverHelpTags = ""
+	p.VoiceOverPhoneticCharacters = true
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, `"a alpha"`) {
+		t.Error("prompt doesn't say VoiceOver appends phonetic words")
+	}
 }
 
 // The prompt explains VO+V's Verbosity rotor, and names VoiceOver's text

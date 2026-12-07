@@ -4736,7 +4736,7 @@ func noteItemHint(a *announcer, fe *preset.FocusedElement) {
 	if a.hintsOff || !voiceOverOn(a) {
 		return
 	}
-	if h := preset.VoiceOverItemHint(fe); h != nil {
+	if h := preset.VoiceOverHint(fe, nil, a.helpTags); h != nil {
 		a.hint = h
 	}
 }

@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.204.0] - 2026-12-07
+
+### Added
+- VoiceOver Utility's Verbosity > Hints > "When an item has a help tag" ([Hints tab](https://support.apple.com/guide/voiceover/hints-tab-cpvouverbhint/mac): "Choose how you want to hear the descriptions (called help tags or tooltips) that are displayed when the pointer rests briefly over an item") as `Preset.VoiceOverHelpTags` (`preset.VoiceOverHelpTags`: "speak help", the default and the behaviour so far, low confidence; "speak notification"; "do nothing"; validated in `validateVoiceOverHints`) and `session.SetVoiceOverHelpTags`. Do Nothing leaves the help tag (a `title`) out of the hint VoiceOver speaks after a pause (`preset.VoiceOverHint`, which now takes the setting); Speak Notification has `(sound: help tag)` (`preset.VoiceOverHelpTagSound`) in its place, as Apple doesn't print what VoiceOver says (low confidence). VO+Shift+N and VO+Shift+H still read the whole hint and the help tag
+- VoiceOver Utility's Verbosity > Hints > "Append phonetic pronunciation to single characters" ("when VoiceOver reads text by character, it says 'a alpha n november t tango.'") as `Preset.VoiceOverPhoneticCharacters` (off by default) and `session.SetVoiceOverPhoneticCharacters`: each single character VoiceOver says is followed by its phonetic word (`voPhonetic`, in `voCapital`): the typing echo ("a alpha"), a character deleted or passed in a field, VO+C ("F foxtrot"), VO+W-W's spelling and VO+Fn+F3's character. A character with no phonetic word (punctuation, a space) is said as before; VO+C-C and VO+W-W-W still say the phonetic word alone
+- The agent's prompt says when a preset changes either (`voiceOverHintsDiffGuide`, `agent/SCREEN_READER.md`); the README describes them
+- NVDA's speech, echo and hints are unchanged. `TestVoiceOverHelpTagDescriptions`, `TestE2EVoiceOverHints`, `TestE2EVoiceOverCursorHints`, `TestVoiceOverEcho`, `TestVoWordsAndCharacters`, `TestE2EVoiceOverTextCommands`, `TestE2EVoiceOverEditingEcho`, `TestE2EVoiceOverReportCommands` and `TestVoiceOverHintsInPrompt` cover them
+
 ## [0.203.1] - 2026-12-07
 
 ### Fixed
@@ -2407,6 +2415,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.204.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.203.1...v0.204.0
 [0.203.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.203.0...v0.203.1
 [0.203.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.202.0...v0.203.0
 [0.202.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.201.1...v0.202.0

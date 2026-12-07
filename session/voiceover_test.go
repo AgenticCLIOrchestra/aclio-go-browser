@@ -352,6 +352,19 @@ func TestVoWordsAndCharacters(t *testing.T) {
 	if got := voSpell(voTextSettings{capitals: preset.VoiceOverCapitalsSpeakCap}, "", "Ab", false); !reflect.DeepEqual(got, []string{"cap A", "b"}) {
 		t.Errorf("spelled with Speak Cap %q", got)
 	}
+	// "Append phonetic pronunciation to single characters": VO+W-W spells
+	// "a alpha n november t tango"; VO+W-W-W stays phonetic alone; a mark
+	// has no phonetic word.
+	phonetic := voTextSettings{phonetic: true}
+	if got := voSpell(phonetic, "", "ant", false); !reflect.DeepEqual(got, []string{"a alpha", "n november", "t tango"}) {
+		t.Errorf("spelled with phonetic characters %q", got)
+	}
+	if got := voSpell(phonetic, "", "a1!", true); !reflect.DeepEqual(got, []string{"alpha", "one", "exclamation point"}) {
+		t.Errorf("phonetic spelling with phonetic characters %q", got)
+	}
+	if got := voSpell(phonetic, "", "a.", false); !reflect.DeepEqual(got, []string{"a alpha", "period"}) {
+		t.Errorf("punctuation with phonetic characters %q", got)
+	}
 
 	// VO-C is a table cell's column header only in a table: a cell's
 	// table is found, and outside one VO-C (and VO-C-C) says the character.

@@ -171,7 +171,10 @@ with it ("To start interacting with the items in this list, press
 Control-Option-Shift-Down Arrow."), as a slider does. It skips the hint when
 something else is said, or a key pressed, in the same batch of actions.
 VO+Shift+N reads the hint again and VO+Shift+H the help tag; they are
-VoiceOver's keys, which NVDA and the page don't get.
+VoiceOver's keys, which NVDA and the page don't get. When this preset has the
+hint leave out the help tag, or play a sound for it, or has VoiceOver append
+the phonetic word to each single character it says ("a alpha"), you are told
+below.
 
 In a text field VoiceOver echoes, by default, each typed character and the
 word a space or punctuation finishes ("h", "i", "hi"), and the text deleted.

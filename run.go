@@ -185,6 +185,8 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 		session.SetNVDATextLocales(b, p.NVDATextLocales)
 		session.SetNVDASettings(b, p.NVDASettings)
 		session.SetVoiceOverHints(b, !p.VoiceOverHintsOff)
+		session.SetVoiceOverHelpTags(b, p.VoiceOverHelpTags)
+		session.SetVoiceOverPhoneticCharacters(b, p.VoiceOverPhoneticCharacters)
 		session.SetVoiceOverSpeakSummary(b, p.VoiceOverSpeakSummary)
 		session.SetVoiceOverAutoSpeak(b, p.VoiceOverAutoSpeak)
 		session.SetVoiceOverPunctuation(b, p.VoiceOverPunctuation)
