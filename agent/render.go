@@ -520,7 +520,7 @@ var nvdaSettingDiffs = []struct {
 	{func(s preset.NVDASettings) bool { return s.ReportDetails }, `"has details" ("has comment", "has foot note") for aria-details on focus`},
 	{func(s preset.NVDASettings) bool { return s.ReportAriaDescription }, "aria-descriptions while reading (and on focus with descriptions off)"},
 	{func(s preset.NVDASettings) bool { return s.AlertForSpellingErrors }, `an error sound ("(sound: text error)") for a word typed with a spelling error`},
-	{func(s preset.NVDASettings) bool { return s.SpeakCommandKeys }, `command keys' names as they are pressed ("insert plus t"; NVDA+4 toggles it)`},
+	{func(s preset.NVDASettings) bool { return s.SpeakCommandKeys }, `command keys' names as they are pressed ("NVDA plus t"; NVDA+4 toggles it)`},
 }
 
 // nvdaSettingsDiffGuide tells the agent how p's NVDA settings differ from

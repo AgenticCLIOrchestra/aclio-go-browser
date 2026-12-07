@@ -13,7 +13,7 @@ import (
 // nothing reaches the page. NVDA+1 turns it off again.
 
 // enterInputHelp turns input help on, remembering the mode NVDA was in. NVDA
-// says "input help on. Press insert+1 again to turn it off." a is nil when b
+// says "input help on. Press NVDA+1 again to turn it off." a is nil when b
 // doesn't announce.
 func enterInputHelp(a *announcer, st *nvdaState) {
 	if modeOf(st) != action.NVDAModeInputHelp {
@@ -97,9 +97,12 @@ var keyLabels = map[string]string{
 }
 
 // keyDisplayName is k's name as NVDA's input help says it: the modifiers,
-// then the key, joined with "+" ("insert+f2", "ctrl+home", "shift+h",
+// then the key, joined with "+" ("NVDA+f2", "ctrl+home", "shift+h",
 // "down arrow"), each a key label in loc (keyLabels.localizedKeyLabels; the
-// tab key's in context "keyLabel"). NVDA's modifier is the Insert key. A
+// tab key's in context "keyLabel"). NVDA's modifier key (Insert, or Caps
+// Lock when it is one) is "NVDA", as a modifier and alone, in every language:
+// KeyboardInputGesture's modifierNames and mainKeyName name it "NVDA", and
+// localizedKeyLabels has no "nvda" to translate. A
 // numpad key with Num Lock on is NVDA's Num Lock key ("numLock numpad 8",
 // "ctrl+num lock+numpad plus": Num Lock, as a modifier, comes after the
 // others, just before the main key, as KeyboardInputGesture._get_displayName
@@ -114,7 +117,7 @@ func keyDisplayName(loc *nvdalocale.Locale, k key) string {
 	var parts []string
 	numLockName := numLockKeyName(loc, k)
 	if k.nvda {
-		parts = append(parts, label("insert"))
+		parts = append(parts, "NVDA")
 	}
 	if k.ctrl {
 		parts = append(parts, label("ctrl"))
@@ -132,7 +135,9 @@ func keyDisplayName(loc *nvdalocale.Locale, k key) string {
 		parts = append(parts, label("num lock"))
 	}
 	base, ok := keyLabels[k.base]
-	if numLockName != "" {
+	if k.base == "Insert" || strings.EqualFold(k.base, "NVDA") {
+		base = "NVDA"
+	} else if numLockName != "" {
 		base = numLockName
 	} else if ok {
 		base = label(base)

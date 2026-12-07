@@ -20,7 +20,7 @@ func TestBuiltinDict(t *testing.T) {
 		{"Step2", "Step 2"},
 		{"item2", "item 2"},
 		{"v2.1", "v 2.1"},
-		{"insert+f2", "insert+f 2"},
+		{"NVDA+f2", "NVDA+f 2"},
 		{"foo_1", "foo_ 1"},
 		{"x²3", "x² 3"},  // ² is a number, not Nd: [^\W\d]
 		{"é2", "é 2"},    // a Unicode letter before a digit
@@ -49,14 +49,14 @@ func TestSpeakSymbolsBuiltinDict(t *testing.T) {
 	got := speakSymbols(nil, []preset.Announcement{
 		{Text: "GitHub", VoiceOver: true, NVDA: true},
 		{Text: "Step2", VoiceOver: true},
-		{Text: "insert+F2", NVDA: true},
+		{Text: "NVDA+F2", NVDA: true},
 		{Text: "(sound: focus mode)", NVDA: true},
 	}, symbolSome, true, true)
 	want := []preset.Announcement{
 		{Text: "GitHub", VoiceOver: true},
 		{Text: "Git Hub", NVDA: true},
 		{Text: "Step2", VoiceOver: true},
-		{Text: "insert plus F 2", NVDA: true},
+		{Text: "NVDA plus F 2", NVDA: true},
 		{Text: "(sound: focus mode)", NVDA: true},
 	}
 	if !reflect.DeepEqual(got, want) {

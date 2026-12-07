@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.198.4] - 2026-12-07
+
+### Fixed
+- NVDA names its modifier key "NVDA", not "insert", as its `KeyboardInputGesture.displayName` does (`keyboardHandler.py`: `_get_modifierNames` and `_get_mainKeyName` name an NVDA modifier key "NVDA", and `keyLabels.localizedKeyLabels` has no "nvda" to translate, so it is "NVDA" in every language) (`session/inputhelp.go`: `keyDisplayName`):
+  - Input help says "NVDA+f2", spoken "NVDA plus f 2" (the builtin dictionary still splits "f2"); the toggle says "input help on. Press NVDA+1 again to turn it off."
+  - Speak command keys (NVDA+4 on) says "NVDA+t"
+  - The NVDA key pressed alone in input help says "NVDA": Insert, "NVDA", and Caps Lock when it is an NVDA key (`NVDASettings.CapsLockNVDAKey`), which said nothing before; it still doesn't toggle Caps Lock. Speak command keys still doesn't name a lone NVDA key
+  - Num Lock and the other modifiers keep their names; VoiceOver is unchanged
+- `TestInputHelp`, `TestBuiltinDict`, `TestSpeakSymbolsBuiltinDict`, `TestNumLockKeys`, `TestE2EInputHelp`, `TestE2ETypingEchoSettings`, `TestE2ETypingEchoAndSymbolLevelSettings` and `TestE2EMath` expect "NVDA plus …"; `TestInputHelp` covers the NVDA key alone. The README, `agent/SCREEN_READER.md` and the NVDA settings descriptions say "NVDA+…"
+
 ## [0.198.3] - 2026-12-07
 
 ### Fixed

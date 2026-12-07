@@ -38,7 +38,7 @@ func TestNumLockKeys(t *testing.T) {
 		{"NumpadDecimal", "numpaddecimal", "numpad decimal", "."},
 		{"NumpadAdd", "numlock+numpadplus", "num lock+numpad plus", "+"},
 		{"NumpadDivide", "numlock+numpaddivide", "num lock+numpad divide", "/"},
-		{"NVDA+Numpad8", "nvda+numlocknumpad8", "insert+numLock numpad 8", ""},
+		{"NVDA+Numpad8", "nvda+numlocknumpad8", "NVDA+numLock numpad 8", ""},
 		{"NumpadEnter", "numpadenter", "numpad enter", ""},
 	} {
 		k := numLockKey(st, parseKey(c.key))

@@ -287,7 +287,7 @@ func TestE2EInputHelp(t *testing.T) {
 	}
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	nvda, vo, _ := browseStep(t, b, press("NVDA+1"))
-	if !reflect.DeepEqual(nvda, []string{"input help on. Press insert plus 1 again to turn it off."}) || len(vo) != 0 {
+	if !reflect.DeepEqual(nvda, []string{"input help on. Press NVDA plus 1 again to turn it off."}) || len(vo) != 0 {
 		t.Errorf("NVDA+1: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	for _, c := range []struct {
@@ -297,7 +297,7 @@ func TestE2EInputHelp(t *testing.T) {
 		{"h", []string{"h", "moves to the next heading"}},
 		{"Tab", []string{"tab"}},
 		{"ArrowDown", []string{"down arrow"}},
-		{"NVDA+h", []string{"insert plus h"}}, // no command: kept from the page too
+		{"NVDA+h", []string{"NVDA plus h"}}, // no command: kept from the page too
 	} {
 		if nvda, _, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) || len(results) != 1 || !strings.Contains(results[0], "described this key") {
 			t.Errorf("%s: NVDA %q, results %q, want NVDA %q", c.key, nvda, results, c.want)
@@ -310,7 +310,7 @@ func TestE2EInputHelp(t *testing.T) {
 	if keys() != "" {
 		t.Errorf("keys reached the page: %q", keys())
 	}
-	if nvda, _, _ := browseStep(t, b, press("NVDA+1")); !reflect.DeepEqual(nvda, []string{"insert plus 1", "input help off"}) || NVDAMode(b) != action.NVDAModeBrowse {
+	if nvda, _, _ := browseStep(t, b, press("NVDA+1")); !reflect.DeepEqual(nvda, []string{"NVDA plus 1", "input help off"}) || NVDAMode(b) != action.NVDAModeBrowse {
 		t.Errorf("NVDA+1 again: NVDA %q, mode %q", nvda, NVDAMode(b))
 	}
 	// The cursor didn't move while input help was on: H still finds the
