@@ -927,6 +927,7 @@ func processLocked(a *announcer) {
 			a.last, a.hint = nil, nil
 			if a.nvda != nil {
 				a.nvda.autoSel = nil // terminateAutoSelectDetection
+				a.nvda.enterFocus = 0
 			}
 			continue
 		}
@@ -957,6 +958,18 @@ func processLocked(a *announcer) {
 			fe.Context = append(frameContext(a.cdp, frames, src.frame, contexts), fe.Context...)
 		}
 		moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
+		if enteredFocus(a, fe) {
+			// Back in a tab's browse mode document, the element NVDA last
+			// saw focused there: ignored (see tabdoc.go).
+			if moved {
+				voFollowFocus(a, fe.NodeID)
+			}
+			a.last = fe
+			if moved {
+				initAutoSelect(a) // _postGainFocus still runs
+			}
+			continue
+		}
 		from := len(a.said)
 		if nvdaOnly && !moved {
 			changeNVDA(a, fe)
@@ -1116,7 +1129,8 @@ func sayAlertNVDA(a *announcer, src queueSource, al nvdaAlert) {
 // attachAnnouncer points a at page p, the new active tab: its own queue from
 // now on, the page side installed in its current document if missing, and
 // its focused element queued, so a screen reader's "where am I" after the
-// switch is heard.
+// switch is heard. NVDA's browse mode document of the tab left is kept, and
+// that of a tab NVDA has been in comes back (see tabdoc.go).
 func attachAnnouncer(a *announcer, p playwright.Page) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -1143,28 +1157,42 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 		cdp.Detach() //nolint:errcheck
 		return fmt.Errorf("session: attaching the announcer: %w", err)
 	}
-	entered := false
+	entered, back := false, false
+	var doc tabDoc
+	var was action.NVDAMode
 	if st := a.nvda; st != nil && a.page != nil && a.page != p {
 		// Each tab is its own document, with its own native selection mode:
 		// the tab left keeps its, the tab entered gets its back (off in one
-		// never entered, until its first focus below).
+		// never entered, until its first focus below). Its mode, cursor,
+		// selection and last focus likewise (see tabdoc.go).
 		if st.tabNative == nil {
 			st.tabNative = map[playwright.Page]bool{}
 		}
 		st.tabNative[a.page] = st.native
 		st.native = st.tabNative[p]
+		was = docMode(st)
+		leaveTabDoc(a, st)
 		for q := range st.tabNative {
 			if q.IsClosed() {
 				delete(st.tabNative, q)
 				delete(st.focusedDocs, q)
 			}
 		}
+		for q := range st.tabDocs {
+			if q.IsClosed() {
+				delete(st.tabDocs, q)
+			}
+		}
+		doc, back = takeTabDoc(st, p)
 		entered = true
 	}
 	a.page, a.cdp, a.last, a.hint = p, cdp, nil, nil
 	if a.gate != nil {
 		a.cdp = gatedCDP{CDPSession: cdp, gate: a.gate}
 		setDialogPage(a.gate, p)
+	}
+	if st := a.nvda; st != nil {
+		st.enterFocus = 0
 	}
 	if st := a.nvda; entered {
 		switch modeOf(st) {
@@ -1173,7 +1201,11 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 		}
 	}
 	if a.nvda != nil {
-		resetCursor(a.nvda) // another document: NVDA's reading cursor starts at its top
+		if back {
+			enterTabDoc(a, a.nvda, doc, was) // a tab NVDA has been in: its document as it was left
+		} else {
+			resetCursor(a.nvda) // another document: NVDA's reading cursor starts at its top
+		}
 	}
 	if a.vo != nil {
 		// And VoiceOver's cursor in this tab starts over (it follows focus

@@ -508,6 +508,45 @@ func TestE2ESelectionPerDocument(t *testing.T) {
 	}
 }
 
+// Each tab is its own browse mode document to NVDA, keeping its mode and
+// cursor: switching back says the mode's sound when it changed, "<title>
+// document" and the line at the cursor, which reading goes on from
+// (browseMode's event_treeInterceptor_gainFocus).
+func TestE2ETabSwitchNVDA(t *testing.T) {
+	e2e(t)
+	srv := liveServer(t)
+	b := openAnnouncing(t, srv, "/doc")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"), press("ArrowDown"), press("ArrowDown"))
+	line, _, _ := browseStep(t, b, press("ArrowDown"))
+	if !reflect.DeepEqual(line, []string{"bullet", "Pears"}) {
+		t.Fatalf("the cursor's line: NVDA %q", line)
+	}
+
+	browseStep(t, b, action.Action{Type: action.TypeTabOpen, Data: action.TabOpen{}}, goTo(srv.URL+"/paras"), nvdaMode(action.NVDAModeFocus))
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Fatalf("mode in the second tab = %q, want focus", got)
+	}
+
+	nvda, vo, _ := browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
+	if want := append([]string{"(sound: browse mode)", "Doc", "document"}, line...); !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+		t.Errorf("back in the first tab: NVDA %q, VoiceOver %q, want NVDA %q", nvda, vo, want)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode back in the first tab = %q, want browse", got)
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"out of list", "heading", "level 2", "Search"}) {
+		t.Errorf("ArrowDown after the switch: NVDA %q, want the line after the cursor's", nvda)
+	}
+
+	nvda, _, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
+	if want := []string{"(sound: focus mode)", "Paras", "document"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("back in the second tab: NVDA %q, want %q", nvda, want)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Errorf("mode back in the second tab = %q, want focus", got)
+	}
+}
+
 // Native selection mode puts exactly the selected text into the page's
 // selection where the DOM's whitespace differs from what is read (runs
 // collapsed, line-start whitespace dropped), and Shift+Control+ArrowDown /
