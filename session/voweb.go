@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"net/url"
 	"slices"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -142,12 +143,26 @@ func voTableGroupKey(cur *voCursor, t *voTree, n int) string {
 		}
 	}
 	walk(t.root)
-	return fmt.Sprintf("%s#%d", cur.url, idx)
+	return fmt.Sprintf("%s#%d", voURLNoFragment(cur.url), idx)
+}
+
+// voURLNoFragment is u without its fragment: a same-page link or a hash change
+// leaves the document, and VoiceOver's cursor, where they were.
+func voURLNoFragment(u string) string {
+	p, err := url.Parse(u)
+	if err != nil {
+		return u
+	}
+	p.Fragment, p.RawFragment = "", ""
+	return p.String()
 }
 
 // voTableGrouped reports whether table n is one item: the cursor's
 // VO+Command+= override for it, else the Group items within setting.
 func voTableGrouped(a *announcer, cur *voCursor, t *voTree, n int) bool {
+	if len(cur.groupTables) == 0 {
+		return a.voWeb.groupTables
+	}
 	if on, ok := cur.groupTables[voTableGroupKey(cur, t, n)]; ok {
 		return on
 	}
