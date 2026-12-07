@@ -121,18 +121,19 @@ func TestE2EVoiceOverHints(t *testing.T) {
 
 	// The hint leads somewhere: VO+Shift+ArrowDown interacts with the slider,
 	// VO+ArrowUp then increases its value, VO+Shift+ArrowUp stops. NVDA
-	// hears none of it.
+	// hears the value change too.
 	for _, c := range []struct {
 		key  string
 		want []string
+		nvda []string
 	}{
-		{"VO+Shift+ArrowDown", []string{voSoundInteract}},
-		{"VO+ArrowUp", []string{"51"}},
-		{"VO+ArrowDown", []string{"50"}},
-		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of slider"}},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract}, []string{}},
+		{"VO+ArrowUp", []string{"51"}, []string{"51"}},
+		{"VO+ArrowDown", []string{"50"}, []string{"50"}},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of slider"}, []string{}},
 	} {
 		nvda, vo, _ = browseStep(t, b, press(c.key))
-		check("slider "+c.key, nvda, vo, []string{}, c.want)
+		check("slider "+c.key, nvda, vo, c.nvda, c.want)
 	}
 
 	// Fields worded by their input type (Chromium's role descriptions) are

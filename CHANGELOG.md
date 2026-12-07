@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TestE2EVoiceOverCursor` (ARIA slider and stepper), `TestE2EVoiceOverActionsMenu` (native slider and number input), `TestE2EVoiceOverTextCommands` (a text area: words, lines, the boundary sound, VO+Return), `TestE2EVoiceOverHints` (the slider's hint followed), `TestE2EVoiceOverHelpMenus`, `TestVoiceOverKeys`, `TestParseKeyVoiceOver` and `TestVoiceOverInteractionKeysInPrompt` cover it
 
 ### Changed
-- NVDA is unchanged: VO keys never reach NVDA or the page, and a value VoiceOver adjusts is heard in VoiceOver's feed alone (NVDA's feed is empty for these keys). NVDA's editing speech is as before (`TestE2EFocusModeEditing`)
+- NVDA is unchanged: VO keys never reach NVDA or the page, and a value VoiceOver adjusts is heard by NVDA too, as for the Actions menu's Increment. NVDA's editing speech is as before (`TestE2EFocusModeEditing`)
 - The README ("VoiceOver's keys and the VoiceOver cursor": Interacting with a control; the Commands menu's categories; the slider's hint) and `agent/SCREEN_READER.md` describe it
 
 ## [0.191.0] - 2026-12-07

@@ -730,7 +730,7 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	// An ARIA slider and stepper: VO+Shift+ArrowDown interacts, the VO arrows
 	// send them the arrow key Chromium synthesizes for its Increment /
 	// Decrement action, and the new value is said as focus speech's value
-	// change, in VoiceOver's feed alone; VO+Shift+ArrowUp stops interacting,
+	// change, heard by NVDA too; VO+Shift+ArrowUp stops interacting,
 	// the cursor staying on the control. Moving the cursor off it stops
 	// interacting too.
 	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Controls</title>
@@ -766,8 +766,9 @@ for (const el of document.querySelectorAll('[aria-valuenow]')) {
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of stepper"}, "stopped interacting"},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
-		if len(nvda) != 0 && c.key != "VO+Shift+ArrowRight" {
-			t.Errorf("controls %s: NVDA said %q, want nothing", c.key, nvda)
+		stepped := strings.HasPrefix(c.result, "increased") || strings.HasPrefix(c.result, "decreased")
+		if stepped && !sameSpeech(nvda, c.want) || !stepped && len(nvda) != 0 && c.key != "VO+Shift+ArrowRight" {
+			t.Errorf("controls %s: NVDA said %q, want %q for a step (the same), else nothing", c.key, nvda, c.want)
 		}
 		if c.want != nil && !sameSpeech(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) {
 			t.Errorf("controls %s: VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, vo, results, c.want, c.result)
@@ -1426,6 +1427,7 @@ func TestE2EVoiceOverActionsMenu(t *testing.T) {
 		t.Errorf("after Increment: value %v, want 6", v)
 	}
 	// Interacting with the slider, then the stepper.
+	number := false
 	for _, c := range []struct {
 		key    string
 		want   []string
@@ -1447,13 +1449,14 @@ func TestE2EVoiceOverActionsMenu(t *testing.T) {
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		if c.key == "Tab" {
+			number = true
 			continue
 		}
 		if !sameSpeech(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) {
 			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
 		}
-		if len(nvda) != 0 {
-			t.Errorf("%s: NVDA said %q, want nothing", c.key, nvda)
+		if stepped := strings.HasPrefix(c.result, "increased") || strings.HasPrefix(c.result, "decreased"); stepped && !number != (len(nvda) != 0) {
+			t.Errorf("%s: NVDA said %q, want it to hear a step only (a number input's change is left to the editing echo)", c.key, nvda)
 		}
 	}
 	if v, _ := b.active.Evaluate(`() => document.getElementById('v').value + ',' + document.getElementById('c').value`); v != "6,2" {

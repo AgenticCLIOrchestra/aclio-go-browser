@@ -60,6 +60,10 @@ type voTextPos struct {
 	// selection, anchored at [selAt, selEnd), the unit read when it started.
 	selecting     bool
 	selAt, selEnd int
+	// rich is a contenteditable's lines as built last, for the field text
+	// richFor, so the page's buffer is built once, not on every key.
+	rich    voFieldText
+	richFor string
 }
 
 // voInteractKind is what VoiceOver does with a control it interacts with.
@@ -161,15 +165,13 @@ func voControlKey(a *announcer, t *voTree, k key, item int, cur *voCursor) (*str
 		if t.nodes[el].backend == voFocusID(a) {
 			before = voiceOverStart(a, false)
 		}
-		from := len(a.said)
 		if err := voPerform(a, t.nodes[el].backend, act); err != nil {
 			return nil, true, err
 		}
 		voiceOverEnd(a, before, false)
-		// The value change, heard now, is VoiceOver's alone: NVDA's feed
-		// doesn't change for a VO key.
+		// The page changed: both readers hear the value change, as for the
+		// Actions menu's Increment.
 		processLocked(a)
-		voOnlySince(a, from)
 		return handled("VoiceOver " + map[bool]string{true: "increased", false: "decreased"}[act == voIncrementAction] + " the control's value (Chromium's " + voWords[string(act)] + " action); the new value is heard as any value change (nothing when it was at its limit). " + voHandled)
 	case plain && arrow && kind == voTextControl:
 		return voTextStep(a, t, el, cur, k.base)
@@ -177,25 +179,6 @@ func voControlKey(a *announcer, t *voTree, k key, item int, cur *voCursor) (*str
 		return voTextSelect(a, t, el, cur)
 	}
 	return nil, false, nil
-}
-
-// voOnlySince makes what a has said since item from VoiceOver's alone: what
-// both readers said (focus speech's value change) VoiceOver's, what NVDA
-// alone said dropped. A control's value VoiceOver adjusts is heard in its
-// feed only; NVDA, which never gets a VO key, hears nothing of it.
-func voOnlySince(a *announcer, from int) {
-	if from < 0 || from > len(a.said) {
-		return
-	}
-	out := a.said[:from]
-	for _, it := range a.said[from:] {
-		if !it.VoiceOver {
-			continue
-		}
-		it.NVDA, it.NVDACutOff = false, false
-		out = append(out, it)
-	}
-	a.said = out
 }
 
 // voFieldText is a text field's text as VoiceOver reads it while interacting
@@ -210,7 +193,7 @@ type voFieldText struct {
 }
 
 // voFieldTextOf reads text field el of t.
-func voFieldTextOf(a *announcer, t *voTree, el int) voFieldText {
+func voFieldTextOf(a *announcer, t *voTree, el int, p *voTextPos) voFieldText {
 	id := t.nodes[el].backend
 	if id == 0 {
 		return voFieldText{}
@@ -225,7 +208,11 @@ func voFieldTextOf(a *announcer, t *voTree, el int) voFieldText {
 		return voFieldText{}
 	}
 	if c.Rich {
+		if p.rich.ok && p.richFor == c.Text {
+			return p.rich
+		}
 		if ft, ok := voRichFieldText(a, id); ok {
+			p.rich, p.richFor = ft, c.Text
 			return ft
 		}
 		text := []rune(c.Text)
@@ -290,7 +277,7 @@ func voWordSpans(text []rune) [][2]int {
 // (ArrowDown / ArrowUp) of text field el from cur's position in it.
 func voTextStep(a *announcer, t *voTree, el int, cur *voCursor, base string) (*string, bool, error) {
 	handled := func(s string) (*string, bool, error) { return &s, true, nil }
-	ft := voFieldTextOf(a, t, el)
+	ft := voFieldTextOf(a, t, el, &cur.text)
 	if !ft.ok {
 		return handled("VoiceOver couldn't read the text field's text: nothing was said. " + voHandled)
 	}
@@ -370,7 +357,7 @@ func voTextSelect(a *announcer, t *voTree, el int, cur *voCursor) (*string, bool
 		return handled("VoiceOver started a text selection at its position in the text field (text selection tracking on): read on with VO+arrows, then VO+Return again stops it. The page's selection and caret are left alone. " + voHandled)
 	}
 	p.selecting = false
-	ft := voFieldTextOf(a, t, el)
+	ft := voFieldTextOf(a, t, el, p)
 	lo, hi := min(p.selAt, p.at), max(p.selEnd, p.end)
 	var said []string
 	if ft.ok {

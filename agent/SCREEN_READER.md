@@ -84,8 +84,8 @@ before its first word; the caret doesn't move, and past either end you hear
 "(sound: boundary)". VO+Return there starts a VoiceOver text selection
 ("Start text selection") and, pressed again, stops it, saying the text from
 where it started to what was read last, then "selected" (the page's
-selection is left alone). All of it is in VoiceOver's feed alone: NVDA's is
-empty for these keys, and the page gets none of them.
+selection is left alone). The text keys are in VoiceOver's feed alone: NVDA's is
+empty for them, and the page gets none of the keys. A slider's or stepper's new value is heard by NVDA too, as for the Actions menu's Increment.
 
 When a new page loads (after goTo, a link, a reload) without the page putting
 focus on an element, VoiceOver moves its VoiceOver cursor to the page and says
