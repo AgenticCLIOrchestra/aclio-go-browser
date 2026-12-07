@@ -362,7 +362,7 @@ func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	trackAncestorStates(a, fe)
 	rememberFocusSpeech(a, fe)
 	from := len(a.said)
-	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), preset.AnnounceAllSince(fe, voPrev, a.last, a.lang, localeOf(a), settingsOf(a))...)
+	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), preset.AnnounceAllSinceWith(fe, voPrev, a.last, a.lang, voOptions(a), localeOf(a), settingsOf(a))...)
 	cancelForFocus(a, fe, a.last, from)
 	noteHint(a, fe, voPrev) // VoiceOver's hint, after its pause (hints.go)
 	if moved {

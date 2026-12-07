@@ -143,6 +143,9 @@ func screenReaderText(p preset.Preset) string {
 	if g := voiceOverAnnounceDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
+	if g := voiceOverWebDiffGuide(p); g != "" {
+		text += "\n\n" + g
+	}
 	if g := nvdaSettingsDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -380,6 +383,28 @@ func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 		return ""
 	}
 	return "VoiceOver's announcement settings here differ from its defaults. " + strings.Join(lines, " ")
+}
+
+// voiceOverWebDiffGuide says which of VoiceOver's Web > Navigation settings
+// p sets to something other than VoiceOver's default, "" when none.
+func voiceOverWebDiffGuide(p preset.Preset) string {
+	var lines []string
+	switch p.VoiceOverNavigateImages {
+	case preset.VoiceOverImagesNever:
+		lines = append(lines, `VoiceOver's "Navigate Images" is "never": the VoiceOver cursor (VO+ArrowRight / VO+ArrowLeft) skips every image, with alt text or not.`)
+	case preset.VoiceOverImagesAlways:
+		lines = append(lines, `VoiceOver's "Navigate Images" is "always": the VoiceOver cursor also stops on images without alt text, said as "image".`)
+	}
+	if p.VoiceOverWebAnnouncementsOff {
+		lines = append(lines, `VoiceOver's web announcements are off: it says nothing when a live region changes or the page calls ariaNotify (NVDA still speaks them), and VO+N doesn't list them.`)
+	}
+	if p.VoiceOverRowColumnNumbersOff {
+		lines = append(lines, `VoiceOver doesn't speak a table cell's row and column numbers ("row 2 of 3, column 2 of 2") as it reaches the cell; VO+Shift+T still says them.`)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "VoiceOver's web navigation settings here differ from its defaults. " + strings.Join(lines, " ")
 }
 
 // nvdaSettingDiffs name the settings NVDA reads differently from its

@@ -130,6 +130,45 @@ func TestVoTreeItems(t *testing.T) {
 	if voTreeKind(tr, tr.byID["10"]) != voSkip {
 		t.Error("an image with no name is skipped")
 	}
+	// VoiceOver's Navigate Images: With Descriptions (the default, above)
+	// skips the image with no name; Never skips both images, Always neither.
+	// A focusable image is an item whatever the setting.
+	for _, c := range []struct {
+		images preset.VoiceOverNavigateImages
+		want   []string
+	}{
+		{preset.VoiceOverImagesWithDescriptions, []string{"2", "4t", "5", "9", "11", "12"}},
+		{preset.VoiceOverImagesNever, []string{"2", "4t", "5", "9", "12"}},
+		{preset.VoiceOverImagesAlways, []string{"2", "4t", "5", "9", "10", "11", "12"}},
+	} {
+		img := voTreeOf([]cdpAXNode{
+			voAXNode("1", "RootWebArea", true, "Shop", "2", "3", "5", "9", "10", "11", "12"),
+			voAXNode("2", "heading", false, "Welcome", "2t"),
+			voAXNode("3", "generic", false, "", "4"),
+			voAXNode("4", "paragraph", false, "", "4t"),
+			voAXNode("5", "list", false, "", "6"),
+			voAXNode("6", "listitem", false, "", "6i", "6t"),
+			voAXNode("9", "list", false, ""),
+			voAXNode("10", "image", false, ""),
+			voAXNode("11", "image", false, "Logo"),
+			voAXNode("12", "image", false, "Profile"),
+			voAXNode("2t", "StaticText", true, "Welcome"),
+			voAXNode("4t", "StaticText", true, "Fresh fruit"),
+			voAXNode("6i", "image", false, "Apple"),
+			voAXNode("6t", "StaticText", true, "Apples"),
+		})
+		img.nodes[img.byID["12"]].focusable = true
+		img.images = c.images
+		if got := voTreeIDs(img, voItems(img, img.root)); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("Navigate Images %q: top items %q, want %q", c.images, got, c.want)
+		}
+		// A list item with a named image in it: the image is the list's
+		// item beside the text, unless images are never navigated to.
+		inner := voHasInner(img, img.byID["6"])
+		if want := c.images != preset.VoiceOverImagesNever; inner != want {
+			t.Errorf("Navigate Images %q: image inside a list item is an item %v, want %v", c.images, inner, want)
+		}
+	}
 	if got := voListItemCount(tr, list); got != 2 {
 		t.Errorf("list item count %d, want 2", got)
 	}
@@ -720,4 +759,13 @@ func TestCutOffVOSkipsSounds(t *testing.T) {
 	if !a.said[0].VoiceOverCutOff || a.said[1].VoiceOverCutOff || a.said[2].VoiceOverCutOff {
 		t.Errorf("cut off %+v", a.said)
 	}
+}
+
+// voTreeIDs are the ids of tr's nodes ns.
+func voTreeIDs(tr *voTree, ns []int) []string {
+	var out []string
+	for _, n := range ns {
+		out = append(out, tr.nodes[n].id)
+	}
+	return out
 }

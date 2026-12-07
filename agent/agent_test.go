@@ -555,6 +555,45 @@ func TestVoiceOverAnnounceSettingsInPrompt(t *testing.T) {
 	}
 }
 
+// The prompt names VoiceOver's Web > Navigation settings a preset sets to
+// something other than VoiceOver's defaults, and only those.
+func TestVoiceOverWebNavigationInPrompt(t *testing.T) {
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "VoiceOver's web navigation settings here differ") {
+		t.Error("prompt names web navigation settings at their defaults")
+	}
+	p.VoiceOverNavigateImages = preset.VoiceOverImagesWithDescriptions
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "VoiceOver's web navigation settings here differ") {
+		t.Error("prompt names With Descriptions, the default, as a difference")
+	}
+	for _, c := range []struct {
+		set  func(*preset.Preset)
+		want string
+	}{
+		{func(p *preset.Preset) { p.VoiceOverNavigateImages = preset.VoiceOverImagesNever }, `"Navigate Images" is "never"`},
+		{func(p *preset.Preset) { p.VoiceOverNavigateImages = preset.VoiceOverImagesAlways }, `images without alt text, said as "image"`},
+		{func(p *preset.Preset) { p.VoiceOverWebAnnouncementsOff = true }, "VoiceOver's web announcements are off"},
+		{func(p *preset.Preset) { p.VoiceOverRowColumnNumbersOff = true }, "VO+Shift+T still says them"},
+	} {
+		p := preset.Blind()
+		c.set(&p)
+		got, err := RenderInitial(initial(t, p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got, "VoiceOver's web navigation settings here differ from its defaults.") || !strings.Contains(got, c.want) {
+			t.Errorf("prompt lacks %q", c.want)
+		}
+	}
+}
+
 // The prompt says what VoiceOver says when a page loads, and when a preset
 // turns on its webpage summary or automatic speaking.
 func TestVoiceOverPageLoadInPrompt(t *testing.T) {

@@ -2,7 +2,10 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // VoiceOver's rules on hand-built batches; TestE2ELiveRegionRules runs them
@@ -134,6 +137,39 @@ func TestVoiceOverLiveSpoken(t *testing.T) {
 		want := []liveSpoken{{"assertive", "Failed"}} // the status inserted filled is silent
 		if got, _ := voiceOverLiveSpoken(tb.b, nil); !reflect.DeepEqual(got, want) {
 			t.Errorf("%+v, want %+v", got, want)
+		}
+	})
+	t.Run("web announcements off: NVDA's alone, busy regions kept", func(t *testing.T) {
+		tb := newTestBatch()
+		alert := addEl(tb, 0, "DIV", "block", "role", "alert")
+		a := addText(tb, alert, "Saved")
+		busyRoot := addEl(tb, 0, "DIV", "block", "aria-live", "polite", "aria-busy", "true")
+		x := addText(tb, busyRoot, "step 1")
+		tb.b.Records = []liveRecord{
+			{Type: "characterData", Target: a, Old: str("")},
+			{Type: "characterData", Target: x, Old: str("")},
+		}
+		on, onPol, onBusy := liveSaid(tb.b, nil, true)
+		off, offPol, offBusy := liveSaid(tb.b, nil, false)
+		var nvdaOn []preset.Announcement
+		for _, it := range on {
+			if it.NVDA {
+				nvdaOn = append(nvdaOn, preset.Announcement{Text: it.Text, NVDA: true})
+			}
+		}
+		if len(nvdaOn) == 0 || !reflect.DeepEqual(off, nvdaOn) {
+			t.Errorf("off: %+v, want NVDA's items alone %+v", off, nvdaOn)
+		}
+		for i, p := range offPol {
+			if p != "" {
+				t.Errorf("off: item %d has VoiceOver's politeness %q", i, p)
+			}
+		}
+		if !slices.Contains(onPol, "assertive") {
+			t.Errorf("on: politeness %q, want the alert's", onPol)
+		}
+		if !reflect.DeepEqual(offBusy, onBusy) || !reflect.DeepEqual(offBusy, []int{busyRoot}) {
+			t.Errorf("busy off %v, on %v, want [%d] both", offBusy, onBusy, busyRoot)
 		}
 	})
 }

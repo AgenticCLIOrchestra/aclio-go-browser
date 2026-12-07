@@ -125,6 +125,9 @@ type Browser struct {
 	// for changes under its cursor (SetVoiceOverStatusChanges and the
 	// others; see vocursorchange.go).
 	voiceOverAnnounce voAnnounceSettings
+	// voiceOverWeb are VoiceOver's Web > Navigation settings (SetVoiceOverNavigateImages
+	// and the others; see voweb.go).
+	voiceOverWeb voWebSettings
 }
 
 // Engine reports which browser b is.

@@ -12,7 +12,9 @@ import (
 // AXColumnIndexRange), its header cells (AXColumnHeaderUIElements /
 // AXRowHeaderUIElements) and the table's row and column counts
 // (ax_platform_node_cocoa.mm). VoiceOver Utility's Web > Navigation has
-// "Speak column and row numbers" on by default. So, in VoiceOver's feed:
+// "Speak column and row numbers" on by default (with it off, Preset's
+// VoiceOverRowColumnNumbersOff, a cell's coordinates are left out). So, in
+// VoiceOver's feed:
 //   - Focus entering a table (or landing on one): its name, "table", and its
 //     size ("3 rows, 2 columns").
 //   - Focus (or the active descendant) landing on a cell or grid cell: its
@@ -24,11 +26,6 @@ import (
 // medium confidence, from bug reports ("Row 2 of 7", WebKit bug 235740;
 // "Column 2, row 1", Mozilla bug 1628236), and is kept in
 // tableSizeVoiceOver and cellCoordsVoiceOver so it is easy to correct.
-
-// voiceOverSpeaksTableNumbers is VoiceOver Utility's "Speak column and row
-// numbers" (Web > Navigation), on by default, as the simulated VoiceOver
-// has VoiceOver's defaults.
-const voiceOverSpeaksTableNumbers = true
 
 // tableRolesVoiceOver are the roles VoiceOver says a table's size for.
 var tableRolesVoiceOver = []string{"table", "grid", "treegrid"}
@@ -72,9 +69,11 @@ func plural(n int, one, many string) string {
 // cellSpeechVoiceOver is what VoiceOver says of where e, a cell or grid
 // cell, is, after its content: its column's header text when the column
 // changed since before (the cell spoken before, nil for none) or before was
-// in another table, its row's header text likewise, and its coordinates.
+// in another table, its row's header text likewise, and its coordinates
+// when numbers is set (VoiceOver Utility's "Speak column and row numbers",
+// Web > Navigation, on by default; VoiceOverOptions.RowColumnNumbersOff).
 // Anything else says nothing.
-func cellSpeechVoiceOver(e element, before *BrowseTableCell) []string {
+func cellSpeechVoiceOver(e element, before *BrowseTableCell, numbers bool) []string {
 	c := e.cell
 	if c == nil || e.ignored || !slices.Contains(cellRolesVoiceOver, e.role) {
 		return nil
@@ -87,7 +86,7 @@ func cellSpeechVoiceOver(e element, before *BrowseTableCell) []string {
 	if !same || c.Row != before.Row || c.RowSpan != before.RowSpan {
 		out = appendNonEmpty(out, strings.Split(c.RowHeaders, "\n")...)
 	}
-	if voiceOverSpeaksTableNumbers {
+	if numbers {
 		out = appendNonEmpty(out, cellCoordsVoiceOver(*c))
 	}
 	return out
@@ -111,7 +110,9 @@ func VoiceOverColumnHeader(c BrowseTableCell) []string {
 }
 
 // VoiceOverCellCoords is what VO-Shift-T says in cell c: "row 2 of 3,
-// column 2 of 3" (cellCoordsVoiceOver); "" when its place isn't known.
+// column 2 of 3" (cellCoordsVoiceOver); "" when its place isn't known. It is an
+// explicit command, so it says them with "Speak column and row numbers" off
+// too (medium confidence).
 func VoiceOverCellCoords(c BrowseTableCell) string {
 	return cellCoordsVoiceOver(c)
 }
