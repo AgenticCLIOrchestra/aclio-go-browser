@@ -987,6 +987,8 @@ const (
     Color: rgb(color),
     Background: rgb(bg),
     Bold: parseInt(cs.fontWeight, 10) >= 600,
+    FontSizePx: parseFloat(cs.fontSize),
+    BoldExact: parseInt(cs.fontWeight, 10) === 700,
     Italic: cs.fontStyle === 'italic',
     Underline: underline,
     Strike: strike,

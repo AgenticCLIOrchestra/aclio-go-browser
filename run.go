@@ -192,6 +192,7 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 		session.SetVoiceOverCapitals(b, p.VoiceOverCapitals)
 		session.SetVoiceOverDeleting(b, p.VoiceOverDeleting)
 		session.SetVoiceOverLinks(b, p.VoiceOverLinks)
+		session.SetVoiceOverTextAttributes(b, p.VoiceOverTextAttributes)
 		session.SetVoiceOverStatusChanges(b, p.VoiceOverStatusChanges)
 		session.SetVoiceOverProgressChanges(b, p.VoiceOverProgressChanges)
 		session.SetVoiceOverRowChanges(b, p.VoiceOverRowChanges)

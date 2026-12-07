@@ -1052,6 +1052,41 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 	if v, err := b.active.Evaluate(`() => window.getSelection().toString().trim()`); err != nil || v != "Between." {
 		t.Errorf("VO+Shift+A off the field: the page's selection is %q, %v", v, err)
 	}
+	// VO+T speaks the attributes of the text at the cursor: its size, bold,
+	// italic, underline, strikethrough, a colour other than black and a
+	// spelling marker; no font name, which Chromium doesn't give VoiceOver.
+	// The cursor stays, and NVDA hears nothing.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Styles</title>
+<h1>Title</h1><p>Plain text.</p><p><b>Bold text.</b></p><p><i><u>Slanted</u></i></p>
+<p><s style="color: rgb(255, 0, 0)">Gone</s></p><p style="font-weight: 600">Semi</p><p style="font-weight: 900">Heavy</p>`), "/")
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", nil},
+		{"VO+T", []string{"32 point, bold"}},
+		{"VO+ArrowRight", nil},
+		{"VO+T", []string{"16 point"}},
+		{"VO+L", []string{"Plain text."}}, // the cursor stayed
+		{"VO+ArrowRight", nil},
+		{"VO+T", []string{"16 point, bold"}},
+		{"VO+ArrowRight", nil},
+		{"VO+T", []string{"16 point, italic, underline"}},
+		{"VO+ArrowRight", nil},
+		{"VO+T", []string{"16 point, strikethrough, bright red text color"}},
+		{"VO+ArrowRight", nil},
+		{"VO+T", []string{"16 point"}}, // 600 isn't bold to Chromium
+		{"VO+ArrowRight", nil},
+		{"VO+T", []string{"16 point"}}, // nor is 900
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if c.want == nil {
+			continue
+		}
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("attributes %s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
+		}
+	}
 }
 
 // VoiceOver is off while NVDA isn't in Focus mode: its keys do nothing, and

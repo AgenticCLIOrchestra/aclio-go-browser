@@ -486,6 +486,7 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	p.VoiceOverCapitals = preset.VoiceOverCapitalsSpeakCap
 	p.VoiceOverDeleting = preset.VoiceOverDeletingDoNothing
 	p.VoiceOverLinks = preset.VoiceOverLinksDoNothing
+	p.VoiceOverTextAttributes = preset.VoiceOverTextAttributesSpeak
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
 	}
@@ -496,6 +497,7 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 		`VoiceOver says "cap" before a capital letter`,
 		"VoiceOver doesn't say the text you delete",
 		`don't say "link" before a link's text`,
+		`VoiceOver says the text attributes that changed`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("prompt lacks %q", want)
@@ -507,6 +509,7 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	p.VoiceOverCapitals = preset.VoiceOverCapitalsChangePitch
 	p.VoiceOverDeleting = preset.VoiceOverDeletingChangePitch
 	p.VoiceOverLinks = preset.VoiceOverLinksSpeak
+	p.VoiceOverTextAttributes = preset.VoiceOverTextAttributesDoNothing
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
 	}

@@ -181,11 +181,18 @@ func voiceOverEnd(a *announcer, before *voiceOverCaret, line bool) {
 	if !after.OK || after.ID != before.ID {
 		return
 	}
+	var echo []string
 	if before.Rich && before.Text == after.Text {
-		sayVoiceOver(a, voiceOverRichMove(a, line, before, after.fieldCaret)...)
-		return
+		echo = voiceOverRichMove(a, line, before, after.fieldCaret)
+	} else {
+		echo = voiceOverEcho(voSpeechOf(a), line, before.fieldCaret, after.fieldCaret)
 	}
-	sayVoiceOver(a, voiceOverEcho(voSpeechOf(a), line, before.fieldCaret, after.fieldCaret)...)
+	if len(echo) > 0 && before.Text == after.Text {
+		// The caret passed text: an attribute change at it is said first
+		// (voattributes.go).
+		voCaretAttrs(a)
+	}
+	sayVoiceOver(a, echo...)
 }
 
 // voRichSettings are the settings VoiceOver's rich text editor buffer is

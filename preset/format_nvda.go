@@ -19,6 +19,11 @@ type TextFormat struct {
 	Background RGB     // the background behind it, ancestors' blended in
 	Bold       bool
 	Italic     bool
+	// FontSizePx and BoldExact are what Chromium gives VoiceOver on a Mac
+	// (not NVDA): the size in CSS pixels, which its Cocoa node passes on
+	// unconverted, and bold only for a font weight of exactly 700.
+	FontSizePx float64
+	BoldExact  bool
 	Underline  bool
 	Strike     bool // line-through
 	// Marked, SpellingError and GrammarError are Chromium's text markers at

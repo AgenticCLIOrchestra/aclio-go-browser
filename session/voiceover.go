@@ -141,6 +141,10 @@ type voState struct {
 	// watch is the item under the VoiceOver cursor the page watches for
 	// changes (vocursorchange.go).
 	watch voWatch
+	// attrs are the text attributes of the text VoiceOver read last, as
+	// "When text attributes change" compares them (voattributes.go); nil
+	// before the first.
+	attrs *voAttrs
 }
 
 // voCursor is the VoiceOver cursor in one tab.
@@ -2139,7 +2143,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (by line; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (by line; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -2189,6 +2193,8 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	// cursor spoke before.
 	moveTo := func(n int) error {
 		voSetItem(cur, t, n)
+		voReadAttrs(a, t, n) // an attribute change, before the item
+
 		before, place := cur.cell, voCellPlace(a, t, n)
 		cur.cell = place
 		undo := voCellBeforeFocus(a, t, n, before, place)
@@ -2419,9 +2425,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if item >= 0 {
 			from = max(slices.Index(all, item), 0)
 		}
-		for _, n := range all[from:] {
-			sayVO(a, voSpeak(a, t, n)...)
-		}
+		voReadAttrsAll(a, t, all[from:], func(n int) { sayVO(a, voSpeak(a, t, n)...) })
 		if len(all) > from {
 			voSetItem(cur, t, all[len(all)-1])
 		}
@@ -2491,8 +2495,23 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if item < 0 {
 			return msg("The VoiceOver cursor isn't on an item yet: nothing to read. " + voHandled)
 		}
+		if k.base == "l" {
+			voReadAttrs(a, t, item)
+		}
 		sayVO(a, voTextCommand(a, t, item, k.base, cur.repeats)...)
 		return msg(voHandled)
+	case plainMods && k.base == "t":
+		// "Speak text attributes": those of the text nearest the cursor
+		// (voattributes.go).
+		if item < 0 {
+			return msg("The VoiceOver cursor isn't on an item yet: there is no text whose attributes to speak, and nothing was said. " + voHandled)
+		}
+		f := voFormatOf(a, t, item, true)
+		if f == nil {
+			return msg("VoiceOver couldn't read the text attributes at the VoiceOver cursor: nothing was said. " + voHandled)
+		}
+		sayVOOwn(a, voAttributesSpeech(*f))
+		return msg("VoiceOver spoke the text attributes of the text at the VoiceOver cursor (its size, bold, italic, underline, strikethrough, a colour other than black, a spelling error; Chromium gives VoiceOver no font name). " + voHandled)
 	case plainMods && (k.base == "ArrowUp" || k.base == "ArrowDown"):
 		// "Move the VoiceOver cursor up / down", off a table's cells
 		// (votable.go): the item on the line above or below, by the items'
@@ -3229,7 +3248,8 @@ const (
 // tracking toggle (low confidence); and those of its general commands
 // (vohelp.go): keyboard help (VO-K) starting and leaving, the VO lock
 // (VO-Semicolon) and the help menus' names (all low confidence: Apple
-// lists the commands, not what VoiceOver says for them).
+// lists the commands, not what VoiceOver says for them); and VO-T's text
+// attributes and their changes (voattributes.go; low confidence).
 var voWords = map[string]string{
 	"actions":                 "Actions",
 	string(voPressAction):     "Press",
@@ -3247,6 +3267,18 @@ var voWords = map[string]string{
 	"commandsMenu":            "Commands",
 	"findCommandsMenu":        "Find Commands",
 	"notificationsMenu":       "Notifications",
+	// VO-T and "When text attributes change" (voattributes.go; low
+	// confidence: Apple publishes no words for them).
+	"point":         "point",
+	"bold":          "bold",
+	"italic":        "italic",
+	"underline":     "underline",
+	"strikethrough": "strikethrough",
+	"textColor":     "text color",
+	"misspelled":    "misspelled",
+	"not bold":      "not bold",
+	"not italic":    "not italic",
+	"not underline": "not underline",
 }
 
 // voClickableRoles are the roles Chromium's ui::IsClickable has (the
