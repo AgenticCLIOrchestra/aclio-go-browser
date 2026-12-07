@@ -487,6 +487,12 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	p.VoiceOverDeleting = preset.VoiceOverDeletingDoNothing
 	p.VoiceOverLinks = preset.VoiceOverLinksDoNothing
 	p.VoiceOverTextAttributes = preset.VoiceOverTextAttributesSpeak
+	p.VoiceOverRepeatedPunctuation = preset.VoiceOverRepeatedPunctuationCount
+	p.VoiceOverRepeatedSpaces = preset.VoiceOverRepeatedSpacesCount
+	p.VoiceOverIndentation = preset.VoiceOverIndentationLevel
+	p.VoiceOverMovingCursor = preset.VoiceOverMovingCursorRight
+	p.VoiceOverMisspelled = preset.VoiceOverMisspelledSpeak
+	p.VoiceOverNumbers = preset.VoiceOverNumbersDigits
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
 	}
@@ -498,6 +504,12 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 		"VoiceOver doesn't say the text you delete",
 		`don't say "link" before a link's text`,
 		`VoiceOver says the text attributes that changed`,
+		`"3 exclamation points"`,
+		`repeated spaces inside text as a count ("4 spaces")`,
+		`"indent level 1"`,
+		`the character (after a word move, the word) to the right of the caret`,
+		`VoiceOver says "misspelled" before a misspelled word`,
+		`VoiceOver reads numbers as digits ("123" is "1 2 3")`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("prompt lacks %q", want)
@@ -510,6 +522,12 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	p.VoiceOverDeleting = preset.VoiceOverDeletingChangePitch
 	p.VoiceOverLinks = preset.VoiceOverLinksSpeak
 	p.VoiceOverTextAttributes = preset.VoiceOverTextAttributesDoNothing
+	p.VoiceOverRepeatedPunctuation = preset.VoiceOverRepeatedPunctuationAlways
+	p.VoiceOverRepeatedSpaces = preset.VoiceOverRepeatedSpacesDoNothing
+	p.VoiceOverIndentation = preset.VoiceOverIndentationDoNothing
+	p.VoiceOverMovingCursor = preset.VoiceOverMovingCursorPassed
+	p.VoiceOverMisspelled = preset.VoiceOverMisspelledDoNothing
+	p.VoiceOverNumbers = preset.VoiceOverNumbersWords
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
 	}

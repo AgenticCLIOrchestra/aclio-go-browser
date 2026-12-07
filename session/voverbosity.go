@@ -12,7 +12,7 @@ import (
 // (https://support.apple.com/guide/voiceover/cpvouverbtext/mac), which the
 // preset sets (preset.Preset's VoiceOverPunctuation, VoiceOverTypingEcho,
 // VoiceOverCapitals, VoiceOverDeleting, VoiceOverLinks,
-// VoiceOverTextAttributes) and VoiceOver's
+// VoiceOverTextAttributes and the six of votext.go) and VoiceOver's
 // Verbosity rotor (VO+V) changes for the session:
 //
 //   - Punctuation (the text VoiceOver reads with its text commands, VO+L /
@@ -37,6 +37,10 @@ import (
 //     the default), Play Tone or Speak Attributes: before text whose bold,
 //     italic, underline or font size differs from the text read before, a
 //     tone or the attributes that changed (voattributes.go).
+//   - Repeated Punctuation, Repeated Spaces, Line Indentation, "When moving
+//     the cursor", "When encountering a misspelled word" and "Read numbers
+//     as" (votext.go). Their defaults keep what was simulated before they
+//     were (Apple states none: low confidence).
 //
 // The rotor (Apple's "Hear punctuation", "Change typing echo"): VO+V opens
 // it on the list used last (Punctuation the first time), saying the list's
@@ -46,7 +50,8 @@ import (
 // again, and the rotor stays open; Escape or Fn+Tab closes it. Every key goes
 // to it while it is open. Apple documents Punctuation, Typing Echo and Text
 // Attributes in it; Capitals, Deleting Text and Links are of medium
-// confidence, and the spoken setting names are VoiceOver Utility's menu
+// confidence, and the six lists after them (votext.go) of low confidence;
+// the spoken setting names are VoiceOver Utility's menu
 // wording (low confidence beyond it). NVDA hears none of it, and NVDA's own
 // settings don't change.
 
@@ -59,6 +64,13 @@ type voTextSettings struct {
 	deleting    preset.VoiceOverDeleting
 	links       preset.VoiceOverLinks
 	attributes  preset.VoiceOverTextAttributes
+	// The settings votext.go applies.
+	repeatedPunct  preset.VoiceOverRepeatedPunctuation
+	repeatedSpaces preset.VoiceOverRepeatedSpaces
+	indentation    preset.VoiceOverIndentation
+	cursor         preset.VoiceOverMovingCursor
+	misspelled     preset.VoiceOverMisspelled
+	numbers        preset.VoiceOverNumbers
 }
 
 // voSpeakCap reports whether VoiceOver says "cap" before a capital letter.
@@ -210,7 +222,8 @@ func voVerbosityOf[T ~string](name string, labels []string, values []T, def T, f
 }
 
 // voVerbosityLists are the Verbosity rotor's lists, in order: Apple's
-// documented three, then the three of medium confidence. Each list's
+// documented three, then the three of medium confidence, then the six of
+// low confidence (votext.go). Each list's
 // settings are in VoiceOver Utility's order but Typing Echo's.
 var voVerbosityLists = []voVerbosityList{
 	voVerbosityOf("Punctuation", []string{"All", "Some", "None"},
@@ -234,6 +247,26 @@ var voVerbosityLists = []voVerbosityList{
 	voVerbosityOf("Links", []string{"Speak", "Change Pitch", "Play Tone", "Do Nothing"},
 		preset.VoiceOverLinksSettings(), preset.VoiceOverLinksSpeak,
 		func(s *voTextSettings) *preset.VoiceOverLinks { return &s.links }),
+	// The rest of VoiceOver Utility's Text settings (votext.go): their
+	// names on the rotor are Apple's descriptions, low confidence.
+	voVerbosityOf("Repeated Punctuation", []string{"Always", "With a Count", "A Specific Number of Times"},
+		preset.VoiceOverRepeatedPunctuationSettings(), preset.VoiceOverRepeatedPunctuationAlways,
+		func(s *voTextSettings) *preset.VoiceOverRepeatedPunctuation { return &s.repeatedPunct }),
+	voVerbosityOf("Repeated Spaces", []string{"Speak Count", "Play Tone", "Do Nothing"},
+		preset.VoiceOverRepeatedSpacesSettings(), preset.VoiceOverRepeatedSpacesDoNothing,
+		func(s *voTextSettings) *preset.VoiceOverRepeatedSpaces { return &s.repeatedSpaces }),
+	voVerbosityOf("Line Indentation", []string{"Speak Spaces and Tabs", "Speak Level", "Play Level Tone", "Do Nothing"},
+		preset.VoiceOverIndentationSettings(), preset.VoiceOverIndentationDoNothing,
+		func(s *voTextSettings) *preset.VoiceOverIndentation { return &s.indentation }),
+	voVerbosityOf("Moving the Cursor", []string{"Speak Text the Cursor Passes", "Speak Text to the Right of the Cursor"},
+		preset.VoiceOverMovingCursorSettings(), preset.VoiceOverMovingCursorPassed,
+		func(s *voTextSettings) *preset.VoiceOverMovingCursor { return &s.cursor }),
+	voVerbosityOf("Misspelled Words", []string{"Do Nothing", "Play Tone", "Speak Attributes", "Change Pitch"},
+		preset.VoiceOverMisspelledSettings(), preset.VoiceOverMisspelledDoNothing,
+		func(s *voTextSettings) *preset.VoiceOverMisspelled { return &s.misspelled }),
+	voVerbosityOf("Numbers", []string{"Words", "Digits"},
+		preset.VoiceOverNumbersSettings(), preset.VoiceOverNumbersWords,
+		func(s *voTextSettings) *preset.VoiceOverNumbers { return &s.numbers }),
 }
 
 // voVerbosityName names the Verbosity rotor in a result.
@@ -247,7 +280,7 @@ func voOpenVerbosity(a *announcer) string {
 	a.vo.menu = m
 	voShowVerbosity(a, m)
 	l := voVerbosityLists[list]
-	return fmt.Sprintf("%s opened on %s, now %q: ArrowRight / ArrowLeft go to the next / previous setting (Punctuation, Typing Echo, Text Attributes, Capitals, Deleting Text, Links), ArrowUp / ArrowDown say each value, Space selects the one said (for the session), Escape closes. Keys go to it, not the page.",
+	return fmt.Sprintf("%s opened on %s, now %q: ArrowRight / ArrowLeft go to the next / previous setting (Punctuation, Typing Echo, Text Attributes, Capitals, Deleting Text, Links, Repeated Punctuation, Repeated Spaces, Line Indentation, Moving the Cursor, Misspelled Words, Numbers), ArrowUp / ArrowDown say each value, Space selects the one said (for the session), Escape closes. Keys go to it, not the page.",
 		voVerbosityName, l.name, l.labels[m.sel])
 }
 
@@ -310,4 +343,46 @@ func voLinksSilent(s voTextSettings) bool { return !voSpeakLink(s) && !voLinkTon
 // Do Nothing, taken as the default).
 func SetVoiceOverTextAttributes(b *Browser, v preset.VoiceOverTextAttributes) {
 	setVoiceOverText(b, func(s *voTextSettings) { s.attributes = v })
+}
+
+// SetVoiceOverRepeatedPunctuation sets VoiceOver's Verbosity > Text >
+// "Repeated punctuation" for b (preset.Preset's
+// VoiceOverRepeatedPunctuation; "" is Always, taken as the default).
+func SetVoiceOverRepeatedPunctuation(b *Browser, v preset.VoiceOverRepeatedPunctuation) {
+	setVoiceOverText(b, func(s *voTextSettings) { s.repeatedPunct = v })
+}
+
+// SetVoiceOverRepeatedSpaces sets VoiceOver's Verbosity > Text > "Repeated
+// spaces" for b (preset.Preset's VoiceOverRepeatedSpaces; "" is Do Nothing,
+// taken as the default).
+func SetVoiceOverRepeatedSpaces(b *Browser, v preset.VoiceOverRepeatedSpaces) {
+	setVoiceOverText(b, func(s *voTextSettings) { s.repeatedSpaces = v })
+}
+
+// SetVoiceOverIndentation sets VoiceOver's Verbosity > Text > "Line
+// Indentation" for b (preset.Preset's VoiceOverIndentation; "" is Do
+// Nothing, taken as the default).
+func SetVoiceOverIndentation(b *Browser, v preset.VoiceOverIndentation) {
+	setVoiceOverText(b, func(s *voTextSettings) { s.indentation = v })
+}
+
+// SetVoiceOverMovingCursor sets VoiceOver's Verbosity > Text > "When moving
+// the cursor" for b (preset.Preset's VoiceOverMovingCursor; "" is Speak Text
+// the Cursor Passes, taken as the default).
+func SetVoiceOverMovingCursor(b *Browser, v preset.VoiceOverMovingCursor) {
+	setVoiceOverText(b, func(s *voTextSettings) { s.cursor = v })
+}
+
+// SetVoiceOverMisspelled sets VoiceOver's Verbosity > Text > "When
+// encountering a misspelled word" for b (preset.Preset's
+// VoiceOverMisspelled; "" is Do Nothing, taken as the default).
+func SetVoiceOverMisspelled(b *Browser, v preset.VoiceOverMisspelled) {
+	setVoiceOverText(b, func(s *voTextSettings) { s.misspelled = v })
+}
+
+// SetVoiceOverNumbers sets VoiceOver's Verbosity > Text > "Read numbers as"
+// for b (preset.Preset's VoiceOverNumbers; "" is Words, taken as the
+// default).
+func SetVoiceOverNumbers(b *Browser, v preset.VoiceOverNumbers) {
+	setVoiceOverText(b, func(s *voTextSettings) { s.numbers = v })
 }

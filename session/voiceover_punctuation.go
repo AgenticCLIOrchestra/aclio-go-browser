@@ -280,27 +280,37 @@ func voiceOverSymbols(lang preset.Language, text string, level preset.VoiceOverP
 	return out.String()
 }
 
-// speakVoiceOverSymbols puts VoiceOver's items through its punctuation
-// level, as it speaks them (voiceOverSymbols), after NVDA's symbol
-// processing (speakSymbols) has split off the items NVDA's changed. An item
-// VoiceOver alone speaks takes the processed text in place; one both speak
-// that changes is split, as speakSymbols splits them: VoiceOver's processed
-// text as its own, then NVDA's item exactly as it was. One left blank isn't
-// spoken. VoiceOver's own wording (Own) and its sounds stay as they are.
-func speakVoiceOverSymbols(lang preset.Language, items []preset.Announcement, level preset.VoiceOverPunctuation) []preset.Announcement {
+// speakVoiceOverSymbols puts VoiceOver's items through its text settings s,
+// as it speaks them (voiceOverSpeech: its numbers, repeated punctuation and
+// spaces, then its punctuation level, voiceOverSymbols), after NVDA's
+// symbol processing (speakSymbols) has split off the items NVDA's changed.
+// An item VoiceOver alone speaks takes the processed text in place (a
+// sound standing in it, as votext.go's tones do, an item of its own); one
+// both speak that changes is split, as speakSymbols splits them:
+// VoiceOver's processed text as its own, then NVDA's item exactly as it
+// was. One left blank isn't spoken. VoiceOver's own wording (Own) and its
+// sounds stay as they are. NVDA's items don't change.
+func speakVoiceOverSymbols(lang preset.Language, items []preset.Announcement, s voTextSettings) []preset.Announcement {
 	out := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
-		if !it.VoiceOver || it.Own || strings.HasPrefix(it.Text, "(sound: ") {
+		if !it.VoiceOver || it.Own || strings.HasPrefix(it.Text, "(sound: ") && len(voSplitTones(it.Text)) == 1 {
 			out = append(out, it)
 			continue
 		}
-		processed := voiceOverSymbols(lang, it.Text, level)
-		if processed == it.Text {
+		processed := voiceOverSpeech(lang, it.Text, s)
+		if len(processed) == 1 && processed[0] == it.Text {
 			out = append(out, it)
 			continue
 		}
-		if strings.TrimSpace(processed) != "" {
-			out = append(out, preset.Announcement{Text: processed, VoiceOver: true, VoiceOverCutOff: it.VoiceOverCutOff})
+		var kept []string
+		for _, p := range processed {
+			if strings.TrimSpace(p) != "" {
+				kept = append(kept, p)
+			}
+		}
+		for i, p := range kept {
+			// The cut off speech ends with its last item.
+			out = append(out, preset.Announcement{Text: p, VoiceOver: true, VoiceOverCutOff: it.VoiceOverCutOff && i == len(kept)-1})
 		}
 		if it.NVDA {
 			it.VoiceOver, it.VoiceOverCutOff = false, false

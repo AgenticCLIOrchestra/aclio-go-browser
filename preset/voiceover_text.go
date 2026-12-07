@@ -8,9 +8,13 @@ import (
 // VoiceOver Utility's Verbosity > Text settings
 // (https://support.apple.com/guide/voiceover/cpvouverbtext/mac), as
 // Preset's VoiceOverPunctuation, VoiceOverTypingEcho, VoiceOverCapitals,
-// VoiceOverDeleting, VoiceOverLinks and VoiceOverTextAttributes set them. Each value is Apple's menu
-// wording in lower case; the empty string is VoiceOver's default. VoiceOver's
-// Verbosity rotor (VO+V) changes them for the session.
+// VoiceOverDeleting, VoiceOverLinks, VoiceOverTextAttributes,
+// VoiceOverRepeatedPunctuation, VoiceOverRepeatedSpaces,
+// VoiceOverIndentation, VoiceOverMovingCursor, VoiceOverMisspelled and
+// VoiceOverNumbers set them. Each value is Apple's menu wording in lower
+// case (where Apple prints only a description, its words: low confidence);
+// the empty string is VoiceOver's default. VoiceOver's Verbosity rotor
+// (VO+V) changes them for the session.
 
 // VoiceOverPunctuation is VoiceOver's "Punctuation" setting: how much
 // punctuation it speaks in the text it reads.
@@ -112,6 +116,120 @@ func VoiceOverTextAttributesSettings() []VoiceOverTextAttributes {
 	return []VoiceOverTextAttributes{VoiceOverTextAttributesDoNothing, VoiceOverTextAttributesPlayTone, VoiceOverTextAttributesSpeak}
 }
 
+// VoiceOverRepeatedPunctuation is VoiceOver's "Repeated punctuation"
+// setting: "Choose how you want to hear repeated punctuation: always, with a
+// count, or a specific number of times" (a run of two or more of the same
+// mark, "!!!").
+type VoiceOverRepeatedPunctuation string
+
+const (
+	// VoiceOverRepeatedPunctuationAlways is taken as the default (Apple
+	// doesn't state it; low confidence): each mark as the punctuation
+	// setting has it.
+	VoiceOverRepeatedPunctuationAlways VoiceOverRepeatedPunctuation = "always"
+	// VoiceOverRepeatedPunctuationCount says the run as a count: "3
+	// exclamation points".
+	VoiceOverRepeatedPunctuationCount VoiceOverRepeatedPunctuation = "with a count"
+	// VoiceOverRepeatedPunctuationTimes says no more of the run than a
+	// number of marks (VoiceOver Utility's number isn't simulated: 3).
+	VoiceOverRepeatedPunctuationTimes VoiceOverRepeatedPunctuation = "a specific number of times"
+)
+
+// VoiceOverRepeatedPunctuationSettings returns every
+// VoiceOverRepeatedPunctuation, in Apple's order.
+func VoiceOverRepeatedPunctuationSettings() []VoiceOverRepeatedPunctuation {
+	return []VoiceOverRepeatedPunctuation{VoiceOverRepeatedPunctuationAlways, VoiceOverRepeatedPunctuationCount, VoiceOverRepeatedPunctuationTimes}
+}
+
+// VoiceOverRepeatedSpaces is VoiceOver's "Repeated spaces" setting: "Hear
+// repeated spaces as a count or sound effect, or choose not to hear repeated
+// spaces."
+type VoiceOverRepeatedSpaces string
+
+const (
+	VoiceOverRepeatedSpacesCount    VoiceOverRepeatedSpaces = "speak count" // "4 spaces"
+	VoiceOverRepeatedSpacesPlayTone VoiceOverRepeatedSpaces = "play tone"
+	// VoiceOverRepeatedSpacesDoNothing is taken as the default (Apple
+	// doesn't state it; low confidence).
+	VoiceOverRepeatedSpacesDoNothing VoiceOverRepeatedSpaces = "do nothing"
+)
+
+// VoiceOverRepeatedSpacesSettings returns every VoiceOverRepeatedSpaces, in
+// Apple's order.
+func VoiceOverRepeatedSpacesSettings() []VoiceOverRepeatedSpaces {
+	return []VoiceOverRepeatedSpaces{VoiceOverRepeatedSpacesCount, VoiceOverRepeatedSpacesPlayTone, VoiceOverRepeatedSpacesDoNothing}
+}
+
+// VoiceOverIndentation is VoiceOver's "Line Indentation" setting: "Hear
+// leading whitespace spoken as the number of spaces and tabs, or as the
+// level of indentation (spoken or sounded)."
+type VoiceOverIndentation string
+
+const (
+	VoiceOverIndentationSpacesAndTabs VoiceOverIndentation = "speak spaces and tabs" // "4 spaces"
+	VoiceOverIndentationLevel         VoiceOverIndentation = "speak level"           // "indent level 1"
+	VoiceOverIndentationLevelTone     VoiceOverIndentation = "play level tone"
+	// VoiceOverIndentationDoNothing is taken as the default (Apple doesn't
+	// state it; low confidence).
+	VoiceOverIndentationDoNothing VoiceOverIndentation = "do nothing"
+)
+
+// VoiceOverIndentationSettings returns every VoiceOverIndentation, in
+// Apple's order.
+func VoiceOverIndentationSettings() []VoiceOverIndentation {
+	return []VoiceOverIndentation{VoiceOverIndentationSpacesAndTabs, VoiceOverIndentationLevel, VoiceOverIndentationLevelTone, VoiceOverIndentationDoNothing}
+}
+
+// VoiceOverMovingCursor is VoiceOver's "When moving the cursor" setting.
+type VoiceOverMovingCursor string
+
+const (
+	// VoiceOverMovingCursorPassed is taken as the default (Apple doesn't
+	// state it; low confidence), as simulated before.
+	VoiceOverMovingCursorPassed VoiceOverMovingCursor = "speak text the cursor passes"
+	VoiceOverMovingCursorRight  VoiceOverMovingCursor = "speak text to the right of the cursor"
+)
+
+// VoiceOverMovingCursorSettings returns every VoiceOverMovingCursor, in
+// Apple's order.
+func VoiceOverMovingCursorSettings() []VoiceOverMovingCursor {
+	return []VoiceOverMovingCursor{VoiceOverMovingCursorPassed, VoiceOverMovingCursorRight}
+}
+
+// VoiceOverMisspelled is VoiceOver's "When encountering a misspelled word"
+// setting.
+type VoiceOverMisspelled string
+
+const (
+	// VoiceOverMisspelledDoNothing is taken as the default (Apple doesn't
+	// state it; low confidence).
+	VoiceOverMisspelledDoNothing   VoiceOverMisspelled = "do nothing"
+	VoiceOverMisspelledPlayTone    VoiceOverMisspelled = "play tone"
+	VoiceOverMisspelledSpeak       VoiceOverMisspelled = "speak attributes"
+	VoiceOverMisspelledChangePitch VoiceOverMisspelled = "change pitch"
+)
+
+// VoiceOverMisspelledSettings returns every VoiceOverMisspelled, in Apple's
+// order.
+func VoiceOverMisspelledSettings() []VoiceOverMisspelled {
+	return []VoiceOverMisspelled{VoiceOverMisspelledDoNothing, VoiceOverMisspelledPlayTone, VoiceOverMisspelledSpeak, VoiceOverMisspelledChangePitch}
+}
+
+// VoiceOverNumbers is VoiceOver's "Read numbers as" setting.
+type VoiceOverNumbers string
+
+const (
+	// VoiceOverNumbersWords is taken as the default (Apple doesn't state
+	// it; low confidence).
+	VoiceOverNumbersWords  VoiceOverNumbers = "words"
+	VoiceOverNumbersDigits VoiceOverNumbers = "digits" // "123" is "1 2 3"
+)
+
+// VoiceOverNumbersSettings returns every VoiceOverNumbers, in Apple's order.
+func VoiceOverNumbersSettings() []VoiceOverNumbers {
+	return []VoiceOverNumbers{VoiceOverNumbersWords, VoiceOverNumbersDigits}
+}
+
 // validateVoiceOverText reports each of p's VoiceOver text verbosity
 // settings that is neither empty (the default) nor one of VoiceOver's.
 func validateVoiceOverText(p Preset) []error {
@@ -127,5 +245,11 @@ func validateVoiceOverText(p Preset) []error {
 	check("VoiceOverDeleting", string(p.VoiceOverDeleting), slices.Contains(VoiceOverDeletingSettings(), p.VoiceOverDeleting))
 	check("VoiceOverLinks", string(p.VoiceOverLinks), slices.Contains(VoiceOverLinksSettings(), p.VoiceOverLinks))
 	check("VoiceOverTextAttributes", string(p.VoiceOverTextAttributes), slices.Contains(VoiceOverTextAttributesSettings(), p.VoiceOverTextAttributes))
+	check("VoiceOverRepeatedPunctuation", string(p.VoiceOverRepeatedPunctuation), slices.Contains(VoiceOverRepeatedPunctuationSettings(), p.VoiceOverRepeatedPunctuation))
+	check("VoiceOverRepeatedSpaces", string(p.VoiceOverRepeatedSpaces), slices.Contains(VoiceOverRepeatedSpacesSettings(), p.VoiceOverRepeatedSpaces))
+	check("VoiceOverIndentation", string(p.VoiceOverIndentation), slices.Contains(VoiceOverIndentationSettings(), p.VoiceOverIndentation))
+	check("VoiceOverMovingCursor", string(p.VoiceOverMovingCursor), slices.Contains(VoiceOverMovingCursorSettings(), p.VoiceOverMovingCursor))
+	check("VoiceOverMisspelled", string(p.VoiceOverMisspelled), slices.Contains(VoiceOverMisspelledSettings(), p.VoiceOverMisspelled))
+	check("VoiceOverNumbers", string(p.VoiceOverNumbers), slices.Contains(VoiceOverNumbersSettings(), p.VoiceOverNumbers))
 	return errs
 }

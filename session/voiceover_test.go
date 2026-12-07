@@ -262,6 +262,81 @@ func TestVoWordsAndCharacters(t *testing.T) {
 		t.Errorf("VO-C on @ %q", got)
 	}
 
+	// "When encountering a misspelled word" (votext.go): Speak Attributes
+	// says "misspelled" before a misspelled word VO-P, VO-S, VO-W and the
+	// cursor read; Play Tone its tone, an item of its own.
+	sp := func() *voTree {
+		p := voAXNode("2", "paragraph", false, "", "2t")
+		s := voAXNode("2t", "StaticText", true, "I saw teh cat. It ran.")
+		p.BackendNodeID, s.BackendNodeID = 20, 21
+		tr := voTreeOf([]cdpAXNode{voAXNode("1", "RootWebArea", true, "", "2"), p, s})
+		tr.misspelled = map[int][]markRun{tr.byID["2t"]: {{start: 6, end: 9, marks: textMarks{spelling: true}}}}
+		return tr
+	}
+	mt := sp()
+	mt.misspelledMark = voWords["misspelled"]
+	for cmd, want := range map[string][]string{
+		"p": {"I saw misspelled teh cat. It ran."},
+		"s": {"I saw misspelled teh cat."},
+		"w": {"I"},
+	} {
+		if got := voTextCommand(nil, mt, mt.byID["2t"], cmd, 0); !reflect.DeepEqual(got, want) {
+			t.Errorf("Speak Attributes, VO-%s: %q, want %q", cmd, got, want)
+		}
+	}
+	if got := voSpeakAfter(nil, mt, mt.byID["2t"], nil); !reflect.DeepEqual(got, []string{"I saw misspelled teh cat. It ran."}) {
+		t.Errorf("Speak Attributes, the cursor's text %q", got)
+	}
+	mt.nodes[mt.byID["2t"]].name = "teh cat"
+	mt.misspelled[mt.byID["2t"]] = []markRun{{start: 0, end: 3, marks: textMarks{spelling: true}}}
+	if got := voTextCommand(nil, mt, mt.byID["2t"], "w", 0); !reflect.DeepEqual(got, []string{"misspelled", "teh"}) {
+		t.Errorf("Speak Attributes, VO-W on a misspelled word: %q", got)
+	}
+	if got := voTextCommand(nil, mt, mt.byID["2t"], "w", 1); !reflect.DeepEqual(got, []string{"t", "e", "h"}) {
+		t.Errorf("VO-W-W spells it without the mark: %q", got)
+	}
+	mt = sp()
+	mt.misspelledMark = voMisspelledTone
+	if got := voTextCommand(nil, mt, mt.byID["2t"], "p", 0); !reflect.DeepEqual(got, []string{"I saw", voMisspelledTone, "teh cat. It ran."}) {
+		t.Errorf("Play Tone, VO-P: %q", got)
+	}
+	mt = sp() // Do Nothing and Change Pitch: no mark
+	if got := voTextCommand(nil, mt, mt.byID["2t"], "p", 0); !reflect.DeepEqual(got, []string{"I saw teh cat. It ran."}) {
+		t.Errorf("Do Nothing, VO-P: %q", got)
+	}
+	for set, want := range map[preset.VoiceOverMisspelled]string{
+		"": "", preset.VoiceOverMisspelledDoNothing: "", preset.VoiceOverMisspelledChangePitch: "",
+		preset.VoiceOverMisspelledSpeak: "misspelled", preset.VoiceOverMisspelledPlayTone: voMisspelledTone,
+	} {
+		if got := voMisspelledMark(voTextSettings{misspelled: set}); got != want {
+			t.Errorf("voMisspelledMark(%q) = %q, want %q", set, got, want)
+		}
+	}
+	// The caret passing a misspelled word in a rich text editor.
+	v := voSpeech{text: voTextSettings{misspelled: preset.VoiceOverMisspelledSpeak}}
+	runs := []markRun{{start: 3, end: 6, marks: textMarks{spelling: true}}}
+	if got := voMarkedText(v, []rune("my teh cat"), 0, 7, runs); !reflect.DeepEqual(got, []string{"my misspelled teh"}) {
+		t.Errorf("passing a misspelled word: %q", got)
+	}
+	if got := voMarkedText(v, []rune("my teh cat"), 3, 4, runs); !reflect.DeepEqual(got, []string{"misspelled", "t"}) {
+		t.Errorf("passing a misspelled word's letter: %q", got)
+	}
+	if got := voMarkedText(v, []rune("my teh cat"), 7, 10, runs); !reflect.DeepEqual(got, []string{"cat"}) {
+		t.Errorf("passing a word spelled right: %q", got)
+	}
+
+	// A rich text editor's line: its segments' markers, over the line's text.
+	sb := &vbuf{
+		nodes: []vbufNode{
+			{marks: []markRun{{start: 3, end: 6, marks: textMarks{spelling: true}}}},
+			{marks: []markRun{{start: 0, end: 2, marks: textMarks{grammar: true}}, {start: 4, end: 7, marks: textMarks{spelling: true}}}},
+		},
+		lines: []vbufLine{{segs: []vbufSeg{{node: 0, text: "my teh"}, {node: 1, text: "cta", at: 4}}}},
+	}
+	if got, want := voLineSpelling(sb, 0), []markRun{{start: 3, end: 6, marks: textMarks{spelling: true}}, {start: 7, end: 10, marks: textMarks{spelling: true}}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("a line's spelling runs %+v, want %+v", got, want)
+	}
+
 	// A heading as the cursor's item, and an image-only link: the walk
 	// still says "link" before each link's text or image alt text.
 	tr = voTreeOf([]cdpAXNode{
@@ -617,6 +692,29 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"ArrowUp", []string{"Words"}},
 		{"Space", []string{"Words"}},
 		{"ArrowLeft", []string{"Punctuation", "Some"}},
+		// Back from the first list: the six of votext.go, the last first.
+		{"ArrowLeft", []string{"Numbers", "Words"}},
+		{"ArrowDown", []string{"Digits"}},
+		{"Space", []string{"Digits"}},
+		{"ArrowLeft", []string{"Misspelled Words", "Do Nothing"}},
+		{"ArrowDown", []string{"Play Tone"}},
+		{"ArrowDown", []string{"Speak Attributes"}},
+		{"Space", []string{"Speak Attributes"}},
+		{"ArrowLeft", []string{"Moving the Cursor", "Speak Text the Cursor Passes"}},
+		{"ArrowDown", []string{"Speak Text to the Right of the Cursor"}},
+		{"ArrowDown", nil},
+		{"Space", []string{"Speak Text to the Right of the Cursor"}},
+		{"ArrowLeft", []string{"Line Indentation", "Do Nothing"}},
+		{"ArrowUp", []string{"Play Level Tone"}},
+		{"ArrowUp", []string{"Speak Level"}},
+		{"Space", []string{"Speak Level"}},
+		{"ArrowLeft", []string{"Repeated Spaces", "Do Nothing"}},
+		{"ArrowUp", []string{"Play Tone"}},
+		{"ArrowUp", []string{"Speak Count"}},
+		{"Space", []string{"Speak Count"}},
+		{"ArrowLeft", []string{"Repeated Punctuation", "Always"}},
+		{"ArrowDown", []string{"With a Count"}},
+		{"Space", []string{"With a Count"}},
 		{"ArrowLeft", []string{"Links", "Speak"}},
 		{"ArrowDown", []string{"Change Pitch"}},
 		{"ArrowDown", []string{"Play Tone"}},
@@ -640,7 +738,9 @@ func TestVoiceOverKeys(t *testing.T) {
 	if a.vo.menu == nil {
 		t.Fatal("the Verbosity rotor closed before Escape")
 	}
-	want := voTextSettings{typing: preset.VoiceOverTypingWords, links: preset.VoiceOverLinksDoNothing, capitals: preset.VoiceOverCapitalsSpeakCap, attributes: preset.VoiceOverTextAttributesPlayTone}
+	want := voTextSettings{typing: preset.VoiceOverTypingWords, links: preset.VoiceOverLinksDoNothing, capitals: preset.VoiceOverCapitalsSpeakCap, attributes: preset.VoiceOverTextAttributesPlayTone,
+		numbers: preset.VoiceOverNumbersDigits, misspelled: preset.VoiceOverMisspelledSpeak, cursor: preset.VoiceOverMovingCursorRight,
+		indentation: preset.VoiceOverIndentationLevel, repeatedSpaces: preset.VoiceOverRepeatedSpacesCount, repeatedPunct: preset.VoiceOverRepeatedPunctuationCount}
 	if a.voText != want {
 		t.Errorf("settings %+v, want %+v", a.voText, want)
 	}

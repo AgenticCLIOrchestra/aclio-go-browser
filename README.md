@@ -173,6 +173,12 @@ type Preset struct {
     VoiceOverDeleting    preset.VoiceOverDeleting    // "When deleting text": "change pitch" (default), "play tone", "speak", "do nothing"
     VoiceOverLinks       preset.VoiceOverLinks       // "When encountering a link/attachment": "speak" (default), "change pitch", "play tone", "do nothing"
     VoiceOverTextAttributes preset.VoiceOverTextAttributes // "When text attributes change": "do nothing" (default), "play tone", "speak attributes"
+    VoiceOverRepeatedPunctuation preset.VoiceOverRepeatedPunctuation // "Repeated punctuation": "always" (default), "with a count", "a specific number of times"
+    VoiceOverRepeatedSpaces preset.VoiceOverRepeatedSpaces // "Repeated spaces": "speak count", "play tone", "do nothing" (default)
+    VoiceOverIndentation    preset.VoiceOverIndentation    // "Line Indentation": "speak spaces and tabs", "speak level", "play level tone", "do nothing" (default)
+    VoiceOverMovingCursor   preset.VoiceOverMovingCursor   // "When moving the cursor": "speak text the cursor passes" (default), "speak text to the right of the cursor"
+    VoiceOverMisspelled     preset.VoiceOverMisspelled     // "When encountering a misspelled word": "do nothing" (default), "play tone", "speak attributes", "change pitch"
+    VoiceOverNumbers        preset.VoiceOverNumbers        // "Read numbers as": "words" (default), "digits"
     VoiceOverStatusChanges   preset.VoiceOverStatusChanges   // Announcements > "When status text changes under VoiceOver cursor": "speak text" (default), "play tone", "do nothing"
     VoiceOverProgressChanges preset.VoiceOverProgressChanges // "When progress indicator changes under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
     VoiceOverRowChanges      preset.VoiceOverRowChanges      // "When number of rows change under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
@@ -609,7 +615,13 @@ does nothing, and the action's result says VoiceOver is off.
   action's characters too), reaching neither the page nor NVDA. The lists: Punctuation (All, Some, None), Typing Echo
   (Characters and Words, Words, Characters, Nothing) and Text Attributes (Do Nothing, Play Tone, Speak Attributes),
   which Apple documents, then Capitals (Change Pitch, Play Tone, Speak Cap, Do Nothing), Deleting Text (Change Pitch,
-  Play Tone, Speak, Do Nothing) and Links (Speak, Change Pitch, Play Tone, Do Nothing), of medium confidence. The
+  Play Tone, Speak, Do Nothing) and Links (Speak, Change Pitch, Play Tone, Do Nothing), of medium confidence. Then
+  Repeated Punctuation (Always, With a Count, A Specific Number of Times), Repeated Spaces (Speak Count, Play Tone, Do
+  Nothing), Line Indentation (Speak Spaces and Tabs, Speak Level, Play Level Tone, Do Nothing), Moving the Cursor (Speak
+  Text the Cursor Passes, Speak Text to the Right of the Cursor), Misspelled Words (Do Nothing, Play Tone, Speak
+  Attributes, Change Pitch) and Numbers (Words, Digits): Apple describes these settings but names neither their menus
+  nor their defaults, so the names are its descriptions (low confidence) and each default keeps what was simulated
+  before. The
   settings' names are VoiceOver Utility's (low confidence beyond them, and on Typing Echo's order, taken so ArrowDown
   goes from the default to Words). What they change is in "VoiceOver in an editable field" (Other settings) and VO+L
   above. Text Attributes ("When text attributes change") acts before text whose bold, italic, underline or font size
@@ -619,7 +631,9 @@ does nothing, and the action's result says VoiceOver is off.
   nothing. Do Nothing is taken as the default (Apple doesn't state it). A font family change is none, as Chromium gives
   VoiceOver no font name; set from the rotor, the text at the cursor is the text read before. The preset sets the same
   settings (`VoiceOverPunctuation`, `VoiceOverTypingEcho`, `VoiceOverCapitals`, `VoiceOverDeleting`,
-  `VoiceOverLinks`, `VoiceOverTextAttributes`; `session.SetVoiceOverPunctuation` and the others). NVDA's own settings don't change.
+  `VoiceOverLinks`, `VoiceOverTextAttributes`, `VoiceOverRepeatedPunctuation`, `VoiceOverRepeatedSpaces`,
+  `VoiceOverIndentation`, `VoiceOverMovingCursor`, `VoiceOverMisspelled`, `VoiceOverNumbers`;
+  `session.SetVoiceOverPunctuation` and the others). NVDA's own settings don't change.
 - **When both readers would take a key:** NVDA's browse mode wins. VoiceOver is off in browse mode (and NVDA's other
   modes but `Focus`), so its Quick Nav waits, on or off, and every letter and arrow does what it did for NVDA. In
   focus mode NVDA hands letters and arrows to the page, so a Quick Nav that is on takes them first (an arrow then
@@ -829,6 +843,41 @@ only in NVDA's focus mode.
   comma world period"); "none" leaves them out but between letters or digits ("Hello world", "don't", "3.5"); "some",
   the default, reads the text as it is. A character named alone ("comma") is named at every level. NVDA's echo and its
   own settings (NVDA+2, NVDA+3, NVDA+P) are unchanged.
+- **The rest of the Text settings** ([Text verbosity](https://support.apple.com/guide/voiceover/cpvouverbtext/mac);
+  the preset's `VoiceOverRepeatedPunctuation`, `VoiceOverRepeatedSpaces`, `VoiceOverIndentation`,
+  `VoiceOverMovingCursor`, `VoiceOverMisspelled` and `VoiceOverNumbers`, `session.SetVoiceOverRepeatedPunctuation` and
+  the others, or the Verbosity rotor). Apple describes them but states neither their defaults nor the words VoiceOver
+  says: each default keeps what was simulated before (low confidence), and the words ("4 spaces", "1 tab", "indent
+  level", "misspelled") are kept in `voWords` (low confidence), the sounds named as VoiceOver's others are.
+  - **Repeated punctuation** ("always, with a count, or a specific number of times"): Always (the default) says each
+    mark as the punctuation level has it; With a Count says a run of two or more of the same mark as its count and
+    name ("Wow!!!" is "Wow 3 exclamation points"); A Specific Number of Times says no more than 3 of them (VoiceOver
+    Utility's chosen number isn't simulated).
+  - **Repeated spaces** ("as a count or sound effect, or … not"): Speak Count says two or more spaces inside text as
+    "4 spaces" (spaces alone passed by the caret too), Play Tone "(sound: spaces tone)"; Do Nothing (the default)
+    leaves them unspoken.
+  - **Read numbers as**: Words (the default) reads a number as written; Digits digit by digit ("123" is "1 2 3").
+    These three act on everything VoiceOver reads but its own wording, as the punctuation level does: the echo, VO+L /
+    P / S / W, VO+A and the cursor's moves.
+  - **Line Indentation** ("the number of spaces and tabs, or … the level of indentation (spoken or sounded)"): before
+    the line the caret arrives on in a field (and a line VoiceOver reads interacting with a text area), Speak Spaces and
+    Tabs says its leading white space ("4 spaces", "1 tab 2 spaces"), Speak Level its level ("indent level 1": a tab or
+    4 spaces a level, Customize Level not simulated), Play Level Tone "(sound: indent level 1)"; Do Nothing (the
+    default) nothing. A line without indentation, or under a level, says nothing of it.
+  - **When moving the cursor**: Speak Text the Cursor Passes is the default (above); Speak Text to the Right of the
+    Cursor says, after an arrow, the character to the right of the caret instead of the one passed ("b" for
+    ArrowRight from the start of "abc"), after a move past more than one character (a word move, Home / End) the word
+    there; nothing at the end of the text. A line move still says the line arrived on.
+  - **When encountering a misspelled word**: Speak Attributes says "misspelled" before a misspelled word VoiceOver
+    reads (VO+L / P / S / W, VO+A, VO+arrows) or the caret passes in a rich text editor ("misspelled", "t"; "my
+    misspelled teh"); Play Tone "(sound: misspelled tone)" there; Change Pitch and Do Nothing (taken as the default)
+    add nothing, a pitch can't be written down. A misspelled word is text under a spelling marker, which Chromium hands
+    VoiceOver in its attributed string (`ax_platform_node_cocoa.mm`; VO+T's "misspelled"): the page's own
+    `spelling-error` highlights, as NVDA's spelling errors are; the browser's spell checker's markers, in a plain
+    input too, aren't visible to the page.
+
+  NVDA's echo, its symbol level and its own settings (indentation and spelling error reporting) are separate and don't
+  change.
 
 **NVDA's report commands.** NVDA's `globalCommands` that report something work in browse and focus mode alike (and
 in review mode, as in the mode NVDA was in). In browse mode they look at the browse mode cursor, otherwise at the

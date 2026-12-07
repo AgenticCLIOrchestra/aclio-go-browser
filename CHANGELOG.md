@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.194.0] - 2026-12-07
+
+### Added
+- VoiceOver Utility's other six Verbosity > Text settings ([Apple](https://support.apple.com/guide/voiceover/cpvouverbtext/mac)), as `preset.Preset` fields validated like `VoiceOverLinks`, set by `Run` through `session.SetVoiceOverRepeatedPunctuation` and its siblings, and as Verbosity rotor (VO+V) lists after Links. Apple describes them but states neither their defaults nor the words VoiceOver says, so each default keeps the behaviour from before (low confidence) and the words ("4 spaces", "1 tab", "indent level", "misspelled") live in `voWords`; `session/votext.go` applies them:
+  - `VoiceOverRepeatedPunctuation` ("Repeated punctuation": "always", the default, "with a count", "a specific number of times"): With a Count says a run of two or more of the same mark as "3 exclamation points"; A Specific Number of Times says no more than 3 of them (VoiceOver Utility's chosen number isn't simulated)
+  - `VoiceOverRepeatedSpaces` ("Repeated spaces": "speak count", "play tone", "do nothing", the default): two or more spaces inside text are "4 spaces" or `(sound: spaces tone)`
+  - `VoiceOverIndentation` ("Line Indentation": "speak spaces and tabs", "speak level", "play level tone", "do nothing", the default): before the line the caret arrives on in a field (or VoiceOver reads interacting with a text area), "4 spaces" / "1 tab", "indent level 1" (a tab or 4 spaces a level) or `(sound: indent level 1)`
+  - `VoiceOverMovingCursor` ("When moving the cursor": "speak text the cursor passes", the default, "speak text to the right of the cursor"): an arrow says the character right of the caret after the move (a word move or Home / End: the word there) instead of the text passed; a line move still says the line
+  - `VoiceOverMisspelled` ("When encountering a misspelled word": "do nothing", the default, "play tone", "speak attributes", "change pitch"): Speak Attributes says "misspelled" before a misspelled word VO+L / P / S / W, VO+A and VO+arrows read or the caret passes in a rich text editor; Play Tone `(sound: misspelled tone)`; Change Pitch and Do Nothing add nothing (a pitch can't be written down). A misspelled word is text under the spelling marker Chromium hands VoiceOver in its attributed string (`ax_platform_node_cocoa.mm`), as VO+T's "misspelled" has it: the page's `spelling-error` highlights
+  - `VoiceOverNumbers` ("Read numbers as": "words", the default, "digits"): Digits says "123" as "1 2 3"
+  - Repeated punctuation, repeated spaces and numbers act on everything VoiceOver reads but its own wording, as its punctuation level does (`speakVoiceOverSymbols`, which now takes VoiceOver's text settings); a tone standing in the text is an item of its own
+- The agent's prompt names each of them when a preset sets it apart from its default (`voiceOverTextDiffGuide`), and its VO+V guide lists the new rotor lists
+- NVDA is unchanged: its echo, its symbol level and its own settings (line indentation, spelling error reporting) are separate from VoiceOver's
+- `TestE2EVoiceOverVerbosityRotor` (the six lists, VO+L, VO+arrows, a text area's caret and a rich text editor's misspelled word), `TestE2EVoiceOverTextCommands` (VO+L / P / S / W and VO+A with each setting), `TestVoiceOverEcho`, `TestVoiceOverKeys`, `TestVoWordsAndCharacters`, `TestVoiceOverSymbols`, `TestSpeakVoiceOverSymbols`, `TestValidateCustom` and `TestVoiceOverTextVerbosityInPrompt` cover it
+
+### Changed
+- The README ("VoiceOver in an editable field", the Verbosity rotor, the `Preset` fields) and `agent/SCREEN_READER.md` describe the six settings, saying Apple doesn't state their defaults or words
+
 ## [0.193.0] - 2026-12-07
 
 ### Added
@@ -2190,6 +2208,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.194.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.193.0...v0.194.0
 [0.193.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.192.0...v0.193.0
 [0.192.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.191.0...v0.192.0
 [0.191.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.190.0...v0.191.0

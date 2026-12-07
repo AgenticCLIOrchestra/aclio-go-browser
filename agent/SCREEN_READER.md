@@ -141,7 +141,15 @@ VO+L / P / S say before a link's text; text attributes "speak attributes"
 says what changed ("bold", "not bold", "24 point") before text styled
 otherwise than the text read before, "play tone" "(sound: attribute tone)".
 VO+T says the attributes of the text at the VoiceOver cursor ("16 point,
-bold"; no font name). A silence or difference from these
+bold"; no font name). The other text settings, off by default: repeated
+punctuation "with a count" says "!!!" as "3 exclamation points"; repeated
+spaces "speak count" says "4 spaces" inside text; line indentation says "4
+spaces" or "indent level 1" before the line the caret arrives on; "speak text
+to the right of the cursor" says the character (or word) right of the caret
+after an arrow, not the one passed; misspelled words "speak attributes" says
+"misspelled" before a misspelled word read or passed ("play tone" "(sound:
+misspelled tone)"); numbers "digits" says "123" as "1 2 3". Apple states
+neither their defaults nor these words. A silence or difference from these
 settings is not a defect of the page. NVDA's echo is unchanged.
 
 VO+K starts VoiceOver's keyboard help: each key then says its name and, for a

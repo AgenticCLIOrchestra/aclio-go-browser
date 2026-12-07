@@ -1793,6 +1793,11 @@ type voTree struct {
 	// linkTone is set when VoiceOver plays a tone in place of "link" (its
 	// Links verbosity is Play Tone): voLinkTone stands for it in the text.
 	linkTone bool
+	// misspelled are the spelling error runs over each static text's text
+	// (collapsed), by node, and misspelledMark what VoiceOver says before a
+	// misspelled word, when it says anything (votext.go).
+	misspelled     map[int][]markRun
+	misspelledMark string
 	// images is VoiceOver's Navigate Images setting ("" for With
 	// Descriptions; see voweb.go and voImageSkipped).
 	images preset.VoiceOverNavigateImages
@@ -1851,6 +1856,7 @@ func buildVoTree(a *announcer) (*voTree, error) {
 	t := voTreeOf(nodes)
 	t.noLinkWord, t.linkTone = voLinksSilent(a.voText), voLinkTonePlayed(a.voText)
 	t.images = a.voWeb.images
+	voNoteMisspelled(a, t)
 	return t, nil
 }
 
@@ -2845,7 +2851,7 @@ func voSpeak(a *announcer, t *voTree, n int) []string {
 func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell) []string {
 	node := t.nodes[n]
 	if node.role == "StaticText" {
-		return []string{collapseSpace(node.name)}
+		return []string{voStaticText(t, n)}
 	}
 	fe := voElement(a, t, n)
 	if fe == nil {
@@ -3428,7 +3434,9 @@ const (
 // (vohelp.go): keyboard help (VO-K) starting and leaving, the VO lock
 // (VO-Semicolon) and the help menus' names (all low confidence: Apple
 // lists the commands, not what VoiceOver says for them); and VO-T's text
-// attributes and their changes (voattributes.go; low confidence).
+// attributes and their changes (voattributes.go; low confidence);
+// and the counts and words of the Verbosity > Text settings votext.go
+// simulates (low confidence).
 var voWords = map[string]string{
 	"actions":                 "Actions",
 	string(voPressAction):     "Press",
@@ -3458,6 +3466,15 @@ var voWords = map[string]string{
 	"not bold":      "not bold",
 	"not italic":    "not italic",
 	"not underline": "not underline",
+
+	// VoiceOver Utility's Verbosity > Text: repeated spaces and line
+	// indentation counted ("4 spaces", "1 tab", "indent level 1"; votext.go;
+	// low confidence: Apple describes the settings, not their words).
+	"space":       "space",
+	"spaces":      "spaces",
+	"tab":         "tab",
+	"tabs":        "tabs",
+	"indentLevel": "indent level",
 
 	// VO-Command-Equals (voweb.go; low confidence: Apple publishes no
 	// words for it).
@@ -3628,6 +3645,9 @@ func voLinkWordOf(t *voTree) string {
 // it, "link" before a link's.
 func voItemLine(t *voTree, n int) string {
 	s := voItemText(t, n)
+	if t.nodes[n].role == "StaticText" {
+		s = voStaticText(t, n)
+	}
 	if s != "" && t.nodes[n].role == "link" && !t.noLinkWord {
 		return voLinkWordOf(t) + " " + s
 	}
@@ -3649,7 +3669,7 @@ func voLine(a *announcer, t *voTree, n int) string {
 	}
 	obj, err := resolveBackend(a.cdp, node.backend, voGroupName)
 	if err != nil || obj == "" {
-		return voItemText(t, n)
+		return voStaticText(t, n)
 	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
 	var res struct {
@@ -3662,9 +3682,9 @@ func voLine(a *announcer, t *voTree, n int) string {
 		"functionDeclaration": voLineJS,
 		"returnByValue":       true,
 	}, &res); err != nil || res.Result.Value == nil || *res.Result.Value == "" {
-		return voItemText(t, n)
+		return voStaticText(t, n)
 	}
-	return *res.Result.Value
+	return voMarkedSub(t, n, *res.Result.Value)
 }
 
 // voBlockRoles are the elements a paragraph is, for VO-P and VO-S.
@@ -3709,6 +3729,9 @@ func voParagraph(t *voTree, n int) (string, int) {
 		nd := t.nodes[i]
 		if (nd.role == "StaticText" || nd.role == "image" || nd.role == "img") && !nd.ignored {
 			if s := collapseSpace(nd.name); s != "" {
+				if nd.role == "StaticText" {
+					s = voStaticText(t, i)
+				}
 				if link && !t.noLinkWord {
 					add(voLinkWordOf(t), in)
 					link = false
@@ -3742,10 +3765,11 @@ func voParagraph(t *voTree, n int) (string, int) {
 // time phonetically; VO-C again says the character phonetically. The line,
 // paragraph and sentence are read at VoiceOver's punctuation setting, and
 // VO-C says "cap" before a capital when VoiceOver speaks capitals so
-// (voverbosity.go).
+// (voverbosity.go). A misspelled word read is "misspelled" first (or its tone)
+// when VoiceOver says so (votext.go).
 func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []string {
 	set := voTextOf(a)
-	read := voSplitLinkTone
+	read := voSplitTones // the link tone, the misspelled tone
 	switch cmd {
 	case "l":
 		return read(voLine(a, t, n))
@@ -3768,6 +3792,9 @@ func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []st
 		case repeats%3 == 2:
 			return voSpell(set, langOf(a), w, true)
 		}
+		if mark := voFirstWordMisspelled(t, n, w); mark != "" {
+			return []string{mark, w}
+		}
 		return []string{w}
 	case "c":
 		text := []rune(voItemText(t, n))
@@ -3777,24 +3804,6 @@ func voTextCommand(a *announcer, t *voTree, n int, cmd string, repeats int) []st
 		return voCapital(set, text[0], voCharName(langOf(a), text[0], repeats%2 == 1))
 	}
 	return nil
-}
-
-// voSplitLinkTone is s as items, the link tone (voLinkTone) one of its own
-// and the text around it as it is.
-func voSplitLinkTone(s string) []string {
-	if !strings.Contains(s, voLinkTone) {
-		return []string{s}
-	}
-	var out []string
-	for i, part := range strings.Split(s, voLinkTone) {
-		if i > 0 {
-			out = append(out, voLinkTone)
-		}
-		if part = strings.TrimSpace(part); part != "" {
-			out = append(out, part)
-		}
-	}
-	return out
 }
 
 // voSentences are the sentences of item n's paragraph (voParagraph), and

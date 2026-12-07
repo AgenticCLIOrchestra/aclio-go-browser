@@ -337,7 +337,7 @@ func voTextStep(a *announcer, t *voTree, el int, cur *voCursor, base string) (*s
 	l := ft.lines[next]
 	p.read, p.at, p.end, p.line = true, l.start, l.end, true
 	if s := strings.TrimSpace(string(ft.text[l.start:l.end])); s != "" {
-		sayVO(a, s)
+		sayVO(a, append(voIndentation(voTextOf(a), string(ft.text[l.start:l.end])), s)...) // its indentation first (votext.go)
 	} else {
 		sayVO(a, "blank")
 	}
