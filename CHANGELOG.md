@@ -2423,6 +2423,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.205.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.204.0...v0.205.0
 [0.204.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.203.1...v0.204.0
 [0.203.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.203.0...v0.203.1
 [0.203.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.202.0...v0.203.0
