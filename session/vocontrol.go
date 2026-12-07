@@ -222,9 +222,10 @@ func voFieldTextOf(a *announcer, t *voTree, el int, p *voTextPos) voFieldText {
 }
 
 // voFieldTextRead is voFieldTextOf, with a contenteditable's caret placed
-// in its lines when withCaret is set (the editor is focused): the lines are
-// then built afresh, not taken from p, and richCaret's line and offset in
-// NVDA's buffer give the caret. Without it a contenteditable's caret is
+// in its lines when withCaret is set (the editor is focused): the editor's
+// lines and buffer are cached in p (by text and editor), and richCaret's line
+// and offset in that buffer give the caret; the buffer is rebuilt once when
+// the caret's line isn't in it. Without it a contenteditable's caret is
 // left at 0: its DOM offset doesn't map onto the buffer's lines. An input's
 // or text area's caret is always set.
 func voFieldTextRead(a *announcer, t *voTree, el int, p *voTextPos, withCaret bool) voFieldText {
