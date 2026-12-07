@@ -137,7 +137,9 @@ type Preset struct {
 	// Navigation > "Enable Web Announcements" ("Have VoiceOver speak
 	// automatic updates on webpages, such as live scores or messages"), for
 	// a preset that perceives the focused element: VoiceOver then says
-	// nothing for a live region's change or an ariaNotify call, and its
+	// nothing for a live region's change (a status under the VoiceOver
+	// cursor aside: "When status text changes under VoiceOver cursor"
+	// speaks it) or an ariaNotify call, and its
 	// Notifications menu (VO+N) doesn't list them. Apple doesn't state the
 	// default; it is taken to be on, so the zero value speaks them. NVDA is
 	// unaffected.
