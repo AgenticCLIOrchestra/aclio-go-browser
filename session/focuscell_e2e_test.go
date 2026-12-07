@@ -59,6 +59,11 @@ func TestE2EFocusGridCells(t *testing.T) {
 	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); len(vo) != 0 || !reflect.DeepEqual(nvda, []string{"sorted ascending"}) {
 		t.Errorf("sorted: VoiceOver %q, NVDA %q, want only NVDA's \"sorted ascending\"", vo, nvda)
 	}
+	// Its sort removed: NVDA says "not sorted" (#10890), VoiceOver nothing.
+	do(t, b, js(`document.getElementById('h').removeAttribute('aria-sort')`))
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); len(vo) != 0 || !reflect.DeepEqual(nvda, []string{"not sorted"}) {
+		t.Errorf("unsorted: VoiceOver %q, NVDA %q, want only NVDA's \"not sorted\"", vo, nvda)
+	}
 
 	// The description's text changes.
 	focus("save")

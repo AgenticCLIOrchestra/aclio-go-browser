@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
@@ -42,5 +43,13 @@ func TestE2ESortedHeaders(t *testing.T) {
 	}
 	if len(vo) < 3 || !reflect.DeepEqual(vo[len(vo)-3:], []string{"Date", "column header", "sort up"}) || slices.Contains(vo, "sorted ascending") {
 		t.Errorf("focus: VoiceOver %q, want it to end \"Date\", \"column header\", \"sort up\"", vo)
+	}
+	// Still focused, its sort set to "none": NVDA says "not sorted"
+	// (_processNegativeStates), VoiceOver nothing (a sort change isn't
+	// spoken).
+	TakeAnnouncements(b)
+	do(t, b, js(`document.querySelector('[role=columnheader]').setAttribute('aria-sort', 'none')`))
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); len(vo) != 0 || !reflect.DeepEqual(nvda, []string{"not sorted"}) {
+		t.Errorf("sort none: VoiceOver %q, NVDA %q, want only NVDA's \"not sorted\"", vo, nvda)
 	}
 }

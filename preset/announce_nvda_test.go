@@ -459,6 +459,39 @@ func TestAnnounceNVDASort(t *testing.T) {
 			t.Errorf("%s: %q", sort, got)
 		}
 	}
+	// Still focused, a header losing its sort says "not sorted"
+	// (_processNegativeStates); one changing it says the new one alone.
+	// VoiceOver says nothing of either.
+	header := func(role string, sort *string) *FocusedElement {
+		return &FocusedElement{Role: ptr(role), Name: ptr("Date"), NodeID: 2, AXState: AXState{Sort: sort}}
+	}
+	for _, role := range []string{"columnheader", "rowheader"} {
+		for _, c := range []struct {
+			from, to *string
+			want     []string
+		}{
+			{ptr("ascending"), nil, []string{"not sorted"}},
+			{ptr("descending"), nil, []string{"not sorted"}},
+			{ptr("other"), nil, []string{"not sorted"}},
+			{ptr("ascending"), ptr("descending"), []string{"sorted descending"}},
+			{nil, ptr("other"), []string{"sorted"}},
+		} {
+			if got := AnnounceNVDA(nil, nil, header(role, c.to), header(role, c.from)); !reflect.DeepEqual(got, c.want) {
+				t.Errorf("%s, %s to %s: %q, want %q", role, deref(c.from), deref(c.to), got, c.want)
+			}
+			if got := Announce(header(role, c.to), header(role, c.from), ""); len(got) != 0 {
+				t.Errorf("VoiceOver, %s, %s to %s: %q, want nothing", role, deref(c.from), deref(c.to), got)
+			}
+		}
+	}
+	// In NVDA's state order: "not sorted" (State.SORTED) after "selected".
+	sel := header("columnheader", nil)
+	sel.AXState.Selected = ptr(true)
+	was := header("columnheader", ptr("ascending"))
+	was.AXState.Selected = ptr(false)
+	if got, want := AnnounceNVDA(nil, nil, sel, was), []string{"selected", "not sorted"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("selected, sort lost: %q, want %q", got, want)
+	}
 }
 
 // Tracked (the session's oldTreeLevel), the level is compared with the

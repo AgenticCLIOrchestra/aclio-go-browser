@@ -224,7 +224,10 @@ func TestAnnounceNVDAAncestorState(t *testing.T) {
 	}{
 		{nil, ptr("ascending"), []string{"sorted ascending"}},
 		{ptr("ascending"), ptr("descending"), []string{"sorted descending"}},
-		{ptr("descending"), nil, nil},
+		// A sort lost says "not sorted" (_processNegativeStates, #10890).
+		{ptr("descending"), nil, []string{"not sorted"}},
+		{ptr("other"), nil, []string{"not sorted"}},
+		{nil, nil, nil},
 	} {
 		got := AnnounceNVDA(nil, nil, button(c.to), button(c.from))
 		if !reflect.DeepEqual(got, c.want) && (len(got) != 0 || len(c.want) != 0) {
