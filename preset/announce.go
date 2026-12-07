@@ -393,6 +393,9 @@ type element struct {
 	// group is set when the VoiceOver cursor is on it as a group it hasn't
 	// interacted with (FocusedElement.VoiceOverGroup).
 	group bool
+	// math is MathCAT's speech for it, when it is math
+	// (FocusedElement.MathSpeech).
+	math []string
 }
 
 // nameFromContents reports whether the name sources give a name that comes
@@ -421,7 +424,7 @@ func elementOf(fe *FocusedElement) element {
 		nvdaPosInSet: fe.NVDAPosInSet, nvdaSetSize: fe.NVDASetSize,
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
 		nameFromContents: nameFromContents(fe.NameSources), cell: fe.TableCell,
-		tableRows: fe.TableRows, tableColumns: fe.TableColumns, group: fe.VoiceOverGroup,
+		tableRows: fe.TableRows, tableColumns: fe.TableColumns, group: fe.VoiceOverGroup, math: fe.MathSpeech,
 	}
 }
 

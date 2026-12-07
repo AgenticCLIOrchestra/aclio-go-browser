@@ -226,6 +226,12 @@ type FocusedElement struct {
 	Aria                map[string]string  `json:"aria,omitempty"`             // aria-* attributes no other field covers
 	ActiveDescendant    *ActiveDescendant  `json:"activeDescendant,omitempty"` // element aria-activedescendant points at
 
+	// MathSpeech is MathCAT's speech for the element when it is math with
+	// MathML (set by the session, which runs MathCAT): NVDA's object speech
+	// ends with it (getObjectSpeech's Role.MATH case). VoiceOver's
+	// doesn't use it.
+	MathSpeech []string `json:"-"`
+
 	// VoiceOverGroup is set (by the session) when the VoiceOver cursor is
 	// on the element as a group it hasn't interacted with: an element with
 	// items of its own (a list, a table, a landmark). Its hint is then the

@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.218.0] - 2026-12-07
+
+### Added
+- NVDA speaks math through MathCAT, as it does (`mathPres`): the `mathcat` package runs MathCAT itself, the version NVDA bundles (0.7.2, nvda-mathcat's `libmathcat_py`) with its own rules, built for WebAssembly (`mathcat/mathcat.wasm`, from the crate in `mathcat/wasm`, rebuilt with `mathcat/wasm/build.sh`) and run with wazero (`github.com/tetratelabs/wazero`), so it needs neither cgo nor Rust. MathCAT's MIT license is in `mathcat/LICENSE.MathCAT`
+  - MathCAT gets NVDA's default math preferences (`applyUserPreferences`): English, NVDA's own math language setting; ClearSpeak (`getConfigForSpeechStyle`); Medium verbosity; no sounds; Enhanced navigation; TTS SSML, and the capital letter settings of NVDA's synthesizer. Its SSML becomes NVDA's speech as `convertSSMLTextForNVDA` makes it for OneCore: each run of text an item, a character in character mode an item of its own, breaks and prosody silent, a phoneme its text, the language switched to MathCAT's
+  - The MathML is `ia2Web.Math`'s: a `<math>`'s inner HTML (Chromium's IA2 `math` attribute, comments stripped) in a `<math>` with the element's language, else a `data-mathml` attribute (given the language when it has none), else a single `<math>` child's. Invalid MathML says "Invalid math formatting found"
+  - Browse mode (`_extendSpeechSequence_addMathForTextInfo`): NVDA's buffer renders no child of math (gecko_ia2's `renderChildren` for `ROLE_SYSTEM_EQUATION`), so a `<math>` is one line, read as MathCAT's speech ("x", "squared"), its role left out by line, in say all and by character (speech's `getPropertiesSpeech`), said by quick navigation and on focus ("math", "1 half")
+  - Focus, NVDA+Tab and the navigator object (`getObjectSpeech`'s `Role.MATH` case): NVDA's object speech ends with MathCAT's ("math", "a", "over", "b")
+  - NVDA+Alt+M on math starts MathCAT's interaction (`MathCATInteraction`): "math", then MathCAT zooming in; MathCAT's navigation commands have their keys (`navCommands.py`: arrows, Control / Shift / Control+Shift+arrows, Enter, Space, Home, End, Backspace and digits with their modifiers), each spoken as MathCAT says it ("Error in navigating math" on an error), on demand where NVDA marks them so; Control+C copies the navigation position as MathML ("copy as mathml"); Escape ("Exit math interaction") gives focus back, the browse mode document saying "<title> document" when it had focus, then the line at the cursor (`event_treeInterceptor_gainFocus`). Input help describes these keys with NVDA's descriptions. Other keys work as in focus mode, no browse mode document being around NVDA's math object; focus moving or another document ends the interaction. NVDA+Alt+M while interacting says "Not math" (the navigator object is NVDA's math object, which has no MathML)
+- `TestEngine` (`mathcat`), `TestMathSSMLSpeech` and `TestMathNavCommands`; TestE2ENVDACustomQuickNav covers the math quick navigation item
+
+### Changed
+- A `<math>` (Chromium's `MathMLMath`) is NVDA's math role (`ROLE_SYSTEM_EQUATION`) in the preset's NVDA wording, a marker in browse mode instead of layout; `preset.FocusedElement` has `MathSpeech`, the session's MathCAT speech for focused math
+- `TestE2EMath` checks MathCAT's ClearSpeak in browse mode, on focus and through NVDA+Alt+M navigation, instead of NVDA+Alt+M's "not simulated" result
+- The README's math paragraph says how math is spoken and navigated. VoiceOver's reading of math is unchanged (its buffer keeps a `<math>`'s children, as before)
+
 ## [0.217.0] - 2026-12-07
 
 ### Changed
@@ -2586,6 +2602,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.218.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.217.0...v0.218.0
 [0.217.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.216.0...v0.217.0
 [0.216.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.215.0...v0.216.0
 [0.215.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.214.0...v0.215.0

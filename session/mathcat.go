@@ -1,0 +1,298 @@
+package session
+
+import (
+	"regexp"
+	"runtime"
+	"strings"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/mathcat"
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// Math as NVDA speaks it: through MathCAT, the rule engine NVDA bundles and
+// registers as its math speech and interaction provider (mathPres.initialize,
+// mathPres/MathCAT), run here as MathCAT itself (the mathcat package, its
+// own rules). NVDA hands it the math's MathML (ia2Web.Math's mathMl, see
+// mathMLOf) and speaks what it returns (getSpeechForMathMl):
+//
+//   - while reading, where a math control field starts or is open
+//     (speech's _extendSpeechSequence_addMathForTextInfo): after the field's
+//     own speech, which by line and in say all leaves out its role
+//     ("math" only by quick navigation and focus);
+//   - for a math object, focused or the navigator object (getObjectSpeech),
+//     after the rest of its speech.
+//
+// NVDA's buffer renders no children of math (gecko_ia2 sets renderChildren
+// false for ROLE_SYSTEM_EQUATION), so math is one field there, its text
+// MathCAT's speech (see the vbuf walker); VoiceOver's buffer is unchanged.
+//
+// MathCAT runs with NVDA's math preferences, its defaults (config's [math]
+// section, applyUserPreferences): Blindness, English ("en", NVDA's default
+// math language, whatever NVDA's own language is), Medium verbosity,
+// ClearSpeak (getConfigForSpeechStyle: English has it), no sounds,
+// SpellOut chemistry, Enhanced navigation with Medium navigation
+// verbosity, and TTS SSML, which convertSSMLTextForNVDA turns into speech.
+
+// mathPrefs are NVDA's MathCAT preferences, in the order
+// applyUserPreferences sets them (MathCATUserPreferences.defaults, its
+// Speech, Navigation and Braille categories; BrailleCode, set from the
+// braille table, is left out: there is no braille).
+var mathPrefs = [][2]string{
+	{"TTS", "SSML"}, // MathCAT.__init__, before the user's preferences
+	{"Impairment", "Blindness"},
+	{"Language", mathLanguage},
+	{"Verbosity", "Medium"},
+	{"MathRate", "100"},
+	{"PauseFactor", "100"},
+	{"SpeechSound", "None"},
+	{"SpeechStyle", "ClearSpeak"},
+	{"SubjectArea", "General"},
+	{"Chemistry", "SpellOut"},
+	{"NavMode", "Enhanced"},
+	{"ResetNavMode", "false"},
+	{"Overview", "false"},
+	{"ResetOverview", "true"},
+	{"NavVerbosity", "Medium"},
+	{"AutoZoomOut", "true"},
+	{"CopyAs", "MathML"},
+	{"BrailleNavHighlight", "EndPoints"},
+}
+
+// mathLanguage is NVDA's math language (config's math.speech.language,
+// "en" by default; getLanguageToUse).
+const mathLanguage = "en"
+
+// mathEngine is st's MathCAT, started with NVDA's preferences the first
+// time it is needed. A preference MathCAT refuses is left as MathCAT has it,
+// as NVDA logs and goes on.
+func mathEngine(st *nvdaState) (*mathcat.Engine, error) {
+	if st.mathcat != nil {
+		return st.mathcat, nil
+	}
+	e, err := mathcat.New()
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range mathPrefs {
+		_ = e.SetPreference(p[0], p[1])
+	}
+	st.mathcat = e
+	runtime.AddCleanup(st, func(e *mathcat.Engine) { e.Close() }, e)
+	return e, nil
+}
+
+// mathLanguageOf is the language MathCAT speaks in (getLanguageToUse: its
+// Language preference, "Auto" taken as English).
+func mathLanguageOf(e *mathcat.Engine) string {
+	l, err := e.GetPreference("Language")
+	if err != nil || strings.EqualFold(l, "auto") {
+		return "en"
+	}
+	return l
+}
+
+// mathSpeech is NVDA's speech for mathml (MathCAT.getSpeechForMathMl), in
+// st's NVDA, or nil when MathCAT can't run. Invalid MathML is reported
+// first ("Invalid math formatting found"), as a message of its own, and
+// spoken as empty math.
+func mathSpeech(a *announcer, mathml string) []string {
+	st := a.nvda
+	e, err := mathEngine(st)
+	if err != nil {
+		return nil
+	}
+	// The language before the MathML, which MathCAT canonicalises by it
+	// (its decimal separator).
+	lang := mathLanguageOf(e)
+	if err := e.SetPreference("Language", lang); err == nil {
+		_, err = e.SetMathML(mathml)
+	}
+	if err != nil {
+		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "Invalid math formatting found"))
+		_, _ = e.SetMathML("<math></math>")
+	}
+	// Capital letters as NVDA's synthesizer settings say them (OneCore's:
+	// its pitch change, 30 by default, a PitchCommand it supports).
+	set := nvdaSettingsOf(st)
+	_ = e.SetPreference("CapitalLetters_Beep", boolPref(set.BeepForCapitals))
+	_ = e.SetPreference("CapitalLetters_UseWord", boolPref(set.SayCapForCapitals))
+	_ = e.SetPreference("CapitalLetters_Pitch", "30")
+	ssml, err := e.GetSpokenText()
+	if err != nil {
+		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "Error in speaking math."))
+		return nil
+	}
+	out := mathSSMLSpeech(ssml, lang)
+	if sound, err := e.GetPreference("SpeechSound"); err == nil && sound != "None" {
+		// BeepCommand(800, 25) before, BeepCommand(600, 15) after.
+		out = append(append([]string{"(sound: math start beep)"}, out...), "(sound: math end beep)")
+	}
+	return out
+}
+
+func boolPref(b bool) string {
+	if b {
+		return "true"
+	}
+	return "false"
+}
+
+// mathSSML is MathCAT/speech.py's RE_MATHML_SPEECH: the SSML pieces
+// MathCAT's speech is made of.
+var mathSSML = regexp.MustCompile(`<break time='(\d+)ms'/> ?` +
+	`|<say-as interpret-as='characters'>([^<]+)</say-as> ?` +
+	`|<phoneme alphabet='ipa' ph='([^']+)'>([^ <]+)</phoneme> ?` +
+	`|<prosody(?: pitch='(\d+)%')?(?: volume='(\d+)%')?(?: rate='(\d+)%')?> ?` +
+	`|(</prosody>) ?` +
+	`|<audio src='(beep.mp4)'>.*?</audio> ?` +
+	`|<[^>]+> ?` +
+	`|([^<]+)`)
+
+// mathSSMLSpeech is MathCAT's SSML speech in language lang as NVDA speaks
+// it (convertSSMLTextForNVDA), for the synthesizer, OneCore, which supports
+// breaks, prosody, phonemes and character mode: each run of text an item
+// of its own; a character said as one (CharacterModeCommand), its own item;
+// a phoneme its text; MathCAT's capital beep (BeepCommand(2000, 50)) a
+// sound. Breaks and prosody aren't heard as words. The language changes to
+// MathCAT's when it differs from the synthesizer's (en-US: always), and back
+// after.
+func mathSSMLSpeech(ssml, lang string) []string {
+	out := []string{langItem(normalizeLang(lang))}
+	for _, m := range mathSSML.FindAllStringSubmatch(ssml, -1) {
+		switch {
+		case m[2] != "":
+			out = append(out, m[2])
+		case m[4] != "":
+			out = append(out, m[4])
+		case m[9] != "":
+			out = append(out, "(sound: capital beep)")
+		case m[10] != "":
+			if t := strings.Join(strings.Fields(m[10]), " "); t != "" {
+				out = append(out, t)
+			}
+		}
+	}
+	return append(out, langItem(""))
+}
+
+// mathMLOfJS is the MathML NVDA gets for an element it sees as math
+// (ia2Web.Math._get_mathMl), or null for none (LookupError): for a native
+// <math>, Chromium's IA2 "math" attribute, its inner HTML, comments
+// stripped; else its data-mathml attribute; else, for a <math>, its inner
+// HTML; else the MathML of its single <math> child. Go wraps the inner HTML
+// in a <math> with the element's language (mathMLOf).
+const mathMLOfJS = `function () {
+  const of = (el) => {
+    if (el.nodeType !== 1) return null;
+    const math = el.localName === 'math';
+    if (math && el.innerHTML) return { inner: el.innerHTML.replace(/<!--[\s\S]*?-->/g, '') };
+    const attr = el.getAttribute('data-mathml');
+    if (attr) return { data: attr };
+    if (math) return { inner: el.innerHTML };
+    const kids = Array.from(el.children).filter((c) => c.localName === 'math');
+    return kids.length === 1 ? of(kids[0]) : null;
+  };
+  return of(this);
+}`
+
+// mathLangAttr is mathPres's RE_MATH_LANG: a <math> tag's xml:lang.
+var mathLangAttr = regexp.MustCompile(`<math.*? xml:lang=["']([^"']+)["'].*?>`)
+
+// mathTagEnd is mathPres's RE_MATH_APPEND: where a <math> tag ends.
+var mathTagEnd = regexp.MustCompile(`(<math[^>]*)>`)
+
+// mathMLOf is the MathML of math node n of buf, as NVDA gets it, and false
+// when it has none. The element's language (NVDA's object's, from
+// Chromium's) goes on the <math>: as xml:lang on one NVDA builds, or into a
+// data-mathml that has none (insertLanguageIntoMath).
+func mathMLOf(a *announcer, buf *vbuf, n int) (string, bool) {
+	var got *struct {
+		Inner *string `json:"inner"`
+		Data  *string `json:"data"`
+	}
+	if err := callOnNode(a, buf, n, mathMLOfJS, &got); err != nil || got == nil {
+		return "", false
+	}
+	lang := buf.nodes[n].lang
+	switch {
+	case got.Data != nil:
+		ml := *got.Data
+		// The first <math> tag only (count=1).
+		if loc := mathTagEnd.FindStringSubmatchIndex(ml); lang != "" && loc != nil && !mathLangAttr.MatchString(ml) {
+			ml = ml[:loc[3]] + ` xml:lang="` + lang + `"` + ml[loc[3]:]
+		}
+		return ml, true
+	case got.Inner != nil:
+		attrs := ""
+		if lang != "" {
+			attrs = ` xml:lang="` + lang + `"`
+		}
+		return "<math" + attrs + ">" + *got.Inner + "</math>", true
+	}
+	return "", false
+}
+
+// mathSpeechFor gives buf, NVDA's buffer of a's page, MathCAT's speech for
+// its math (see vbuf.math), each fetched and spoken the first time it is
+// read.
+func mathSpeechFor(a *announcer, buf *vbuf) {
+	cache := map[int][]string{}
+	buf.mathSpeech = func(n int) []string {
+		if said, ok := cache[n]; ok {
+			return said
+		}
+		var said []string
+		if ml, ok := mathMLOf(a, buf, n); ok {
+			said = mathSpeech(a, ml)
+		}
+		cache[n] = said
+		return said
+	}
+}
+
+// math is MathCAT's speech for node n of b when it is math with MathML
+// (nil otherwise, or in a buffer that doesn't speak it: VoiceOver's).
+func (b *vbuf) math(n int) []string {
+	if b.mathSpeech == nil || b.voiceOver || !isMathNode(b, n) {
+		return nil
+	}
+	return b.mathSpeech(n)
+}
+
+// mathFocus gives fe, focused (or the object NVDA speaks as such), MathCAT's
+// speech when it is math with MathML, which NVDA's object speech ends with
+// (getObjectSpeech).
+func mathFocus(a *announcer, fe *preset.FocusedElement) {
+	if fe == nil || fe.MathSpeech != nil || a.cdp == nil || a.nvda == nil {
+		return
+	}
+	id := nvdaNodeID(fe)
+	if id == 0 || (derefString(fe.Role) != "math" && fe.ChromeRole != "MathMLMath") {
+		return
+	}
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
+	if err != nil {
+		return
+	}
+	n, ok := buf.byBackend[id]
+	if !ok || !isMathNode(buf, n) {
+		return
+	}
+	if ml, ok := mathMLOf(a, buf, n); ok {
+		fe.MathSpeech = withoutLangItems(mathSpeech(a, ml))
+	}
+}
+
+// withoutLangItems is items without their language changes, for speech
+// that takes text alone (a focused object's): MathCAT's English is the
+// synthesizer's language.
+func withoutLangItems(items []string) []string {
+	out := make([]string, 0, len(items))
+	for _, t := range items {
+		if !strings.HasPrefix(t, langMark) {
+			out = append(out, t)
+		}
+	}
+	return out
+}

@@ -113,6 +113,30 @@ func TestE2ENVDACustomQuickNav(t *testing.T) {
 		t.Errorf("m in review mode: NVDA %q, want File's menu button", nvda)
 	}
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+
+	// Math: one field, its role (said by quick navigation) then MathCAT's
+	// ClearSpeak; a role="math" element with no MathML is math too, with
+	// nothing more to say.
+	do(t, b, js(`document.body.innerHTML = '<p>Top</p>'
+		+ '<p>Half is <math><mfrac><mn>1</mn><mn>2</mn></mfrac></math> here</p>'
+		+ '<div role="math" aria-label="y plus 1">y+1</div>'`))
+	s.Gestures = map[string]string{"kb:q": "nextMath", "kb:shift+q": "previousMath"}
+	SetNVDASettings(b, &s)
+	browseStep(t, b, press("Control+Home"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"q", []string{"math", "1 half"}},
+		{"q", []string{"y plus 1", "math"}},
+		{"q", []string{"no next math formula"}},
+		{"Shift+Q", []string{"math", "1 half"}},
+		{"Shift+Q", []string{"no previous math formula"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
 	s.Gestures = map[string]string{"kb:g": "nextGrouping", "kb:c": "nextClickable", "kb:j": "nextArticle"}
 	SetNVDASettings(b, &s)
 
