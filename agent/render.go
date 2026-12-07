@@ -686,20 +686,17 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 }
 
 // nvdaGesturesGuide tells the agent which keys gestures (NVDASettings'
-// Gestures) bind to NVDA's unbound quick navigation scripts, or is empty
-// when none are bound.
+// Gestures) bind to NVDA's unbound quick navigation scripts and to its
+// unbound globalCommands scripts (setting toggles), or is empty when none
+// are bound.
 func nvdaGesturesGuide(gestures map[string]string) string {
 	ids := make([]string, 0, len(gestures))
 	for id := range gestures {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	var binds []string
+	var binds, globals []string
 	for _, id := range ids {
-		item, forward, ok := preset.NVDAGestureScript(gestures[id])
-		if !ok {
-			continue
-		}
 		parts := strings.Split(preset.NVDAGestureKey(id), "+")
 		for i, p := range parts[:len(parts)-1] {
 			switch p {
@@ -713,13 +710,27 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 				parts[i] = strings.ToUpper(p[:1]) + p[1:]
 			}
 		}
-		binds = append(binds, fmt.Sprintf("%s %s", strings.Join(parts, "+"), preset.NVDAGestureDoc(item, forward)))
+		name := strings.Join(parts, "+")
+		if script := gestures[id]; preset.IsNVDAGlobalScript(script) {
+			globals = append(globals, fmt.Sprintf("%s: %s (%s)", name, preset.NVDAGlobalScriptDoc(script), script))
+			continue
+		}
+		item, forward, ok := preset.NVDAGestureScript(gestures[id])
+		if !ok {
+			continue
+		}
+		binds = append(binds, fmt.Sprintf("%s %s", name, preset.NVDAGestureDoc(item, forward)))
 	}
-	if len(binds) == 0 {
-		return ""
+	var out []string
+	if len(binds) > 0 {
+		out = append(out, "In browse mode, keys bound in NVDA's Input Gestures run quick navigation commands NVDA has no key for by default, instead of what the key did: "+
+			strings.Join(binds, "; ")+`. Each reads the item it moves to (a clickable element by line), or says "no next …" / "no previous …" when there is none.`)
 	}
-	return "In browse mode, keys bound in NVDA's Input Gestures run quick navigation commands NVDA has no key for by default, instead of what the key did: " +
-		strings.Join(binds, "; ") + `. Each reads the item it moves to (a clickable element by line), or says "no next …" / "no previous …" when there is none.`
+	if len(globals) > 0 {
+		out = append(out, "Keys bound in NVDA's Input Gestures change NVDA settings NVDA has no key for by default, in any mode, and NVDA says the new state (\"report links off\"): "+
+			strings.Join(globals, "; ")+". In browse mode a key the document has a command for (a quick navigation letter, an arrow) keeps it, and a character key with no command is kept from the page with a beep while non-command keys are trapped; in a text field its caret keys keep theirs.")
+	}
+	return strings.Join(out, " ")
 }
 
 // voiceOverFindGuide explains VoiceOver's find commands and Quick Nav, for

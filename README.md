@@ -1807,6 +1807,48 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   **differentStyle** and **verticalParagraph** ("No next same style text", "no next vertically aligned paragraph"),
   which compare text formatting runs and where paragraphs start on screen; validation rejects binding them.
   VoiceOver's Quick Nav is separate and unchanged.
+
+  `NVDASettings.Gestures` also binds globalCommands' scripts NVDA ships without a key that change a setting the
+  simulation has (`preset.NVDAGlobalScripts`), named as gestures.ini's `[globalCommands.GlobalCommands]` section names
+  them, the script's name without `script_` (`"kb:nvda+alt+l": "toggleReportLinks"`). Each changes its setting and
+  says its own message, as `globalCommands.py` words it:
+  - **On / off** ("report links off" / "report links on"): toggleReportLinks, toggleReportHeadings, toggleReportLists,
+    toggleReportTables, toggleReportTableCellCoords ("report table cell coordinates"), toggleReportGraphics,
+    toggleReportLandmarks ("report landmarks and regions"), toggleReportArticles, toggleReportFrames,
+    toggleReportFigures ("report figures and captions"), toggleReportClickable ("report if clickable"),
+    toggleReportGroupings, toggleReportBlockQuotes, toggleReportFontName, toggleReportFontSize,
+    toggleReportSuperscriptsAndSubscripts, toggleReportRevisions, toggleReportHighlightedText ("report highlighted"),
+    toggleReportColor ("report colors"), toggleReportAlignment, toggleReportParagraphIndentation,
+    toggleignoreBlankLinesForReportLineIndentation ("Ignore blank lines for line indentation reporting on"),
+    toggleDelayedCharacterDescriptions ("delayed character descriptions on"), toggleReportCLDR ("report CLDR
+    characters on", `CLDRSymbols`). toggleReportLinkType says "Report link type on" / "off", and with report links off
+    "The report links setting must be enabled to toggle report link type", changing nothing.
+  - **Cycles:** toggleReportFontAttributes (off, speech, braille, speech and braille: "Do not report font attributes",
+    "Speak font attributes", "Braille font attributes", "Speak and braille font attributes"; `ReportFontAttributes`
+    is its speech, the braille bit kept beside it, as the settings dialog's combo box shows it);
+    toggleReportSpellingErrors ("Report errors Off" / "Speech" / "Sound" / "Speech and sound", the braille bit kept
+    as it was: `NVDASpellingBraille` alone goes to speech and braille, and back to braille alone, never off);
+    toggleReportLineIndentation ("Report line indentation Off" / "Speech" / "Tones" / "Both Speech and Tones");
+    toggleReportTableHeaders ("Report table headers Off" / "Rows and columns" / "Rows" / "Columns", in that order);
+    cycleSpeechAutomaticLanguageSwitching ("Automatic language switching on", "Automatic language and dialect
+    switching on", "Automatic language switching off"); toggleMouseTextResolution ("Mouse text unit resolution
+    character", then word, line, paragraph); cycleParagraphStyle ("Handled by application", "Single line break",
+    "Multi line break", never back to the default).
+
+  Such a key works in every mode NVDA takes keys in (the sleep mode key, input help, MathCAT's interaction and NVDA's
+  own dialogs come first), its binding before NVDA's own command for the key (`getGlobalMapScripts`), after the browse
+  mode document's and the focused object's, as `scriptHandler` asks them first: in browse mode a key the document has
+  a script for (a quick navigation letter, an arrow, Enter, NVDA+F7) keeps it, and a character key with none is
+  trapped (a beep) while `TrapNonCommandGestures` is on (`getAlternativeScript`'s `trapNonCommandGesture`); with
+  trapping or single letter navigation off it toggles. In focus mode it toggles even in a text field, whose caret keys
+  (arrows, Home, Backspace, …) keep their scripts, and the key doesn't reach the page. Input help says the script's
+  description ("Toggles on and off the reporting of links"), and the agent's prompt lists the bindings. Validation
+  rejects unbound scripts whose setting isn't simulated, each saying why: toggleReportEmphasis, toggleReportStyle,
+  toggleReportPage, toggleReportLineNumber, toggleReportLineSpacing, toggleReportCellBorders, toggleReportComments,
+  toggleSpeakingOnNavigatingByUnit, toggleMouseAudioCoordinates, toggleSimpleReviewMode (no simple review mode
+  here), toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the magnifier's other toggles, the
+  OCR, Remote Access, braille, Speech Viewer and configuration profile toggles, and toggleKeyboardLayout (the layout
+  is `SetNVDAKeyboardLayout`'s). VoiceOver doesn't read `NVDASettings`, so it is unchanged.
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them
   ("list", "with 2 items", "main landmark", "Prefs", "form", tables "with 3 rows and 4 columns") and, except landmarks,

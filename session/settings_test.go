@@ -1,11 +1,14 @@
 package session
 
 import (
+	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
 )
 
 // NVDA+5, NVDA+6 and NVDA+7 toggle their settings, saying the new state;
@@ -47,6 +50,221 @@ func TestSettingKeys(t *testing.T) {
 	}
 }
 
+// globalCommands' unbound scripts, bound in Gestures, toggle and cycle their
+// settings in any mode, each saying its own message (globalCommands.py).
+func TestSettingKeysGlobalGestures(t *testing.T) {
+	b := &Browser{}
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	s := preset.NVDADefaults()
+	s.Gestures = map[string]string{}
+	keys := map[string]string{}
+	for i, script := range preset.NVDAGlobalScripts {
+		id := fmt.Sprintf("kb:nvda+alt+f%d", i%24+1)
+		if i >= 24 {
+			id = fmt.Sprintf("kb:nvda+ctrl+alt+f%d", i-23)
+		}
+		s.Gestures[id] = script
+		keys[script] = id
+	}
+	SetNVDASettings(b, &s)
+	press := func(script string) []string {
+		t.Helper()
+		b.announcer.said = nil
+		k := strings.TrimPrefix(keys[script], "kb:")
+		handled, result, err := nvdaKey(b, k)
+		if err != nil || !handled || result == nil || !strings.Contains(*result, script) && !strings.Contains(*result, "report links is off") {
+			t.Fatalf("%s (%s): handled %v, result %v, err %v", script, k, handled, result, err)
+		}
+		return preset.NVDASaid(b.announcer.said)
+	}
+	type step struct {
+		script string
+		want   string
+		check  func(preset.NVDASettings) bool
+	}
+	steps := []step{
+		{"toggleReportLinks", "report links off", func(s preset.NVDASettings) bool { return !s.ReportLinks }},
+		{"toggleReportLinkType", "The report links setting must be enabled to toggle report link type", func(s preset.NVDASettings) bool { return s.ReportLinkType }},
+		{"toggleReportLinks", "report links on", func(s preset.NVDASettings) bool { return s.ReportLinks }},
+		{"toggleReportLinkType", "Report link type off", func(s preset.NVDASettings) bool { return !s.ReportLinkType }},
+		{"toggleReportHeadings", "report headings off", func(s preset.NVDASettings) bool { return !s.ReportHeadings }},
+		{"toggleReportLists", "report lists off", func(s preset.NVDASettings) bool { return !s.ReportLists }},
+		{"toggleReportTables", "report tables off", func(s preset.NVDASettings) bool { return !s.ReportTables }},
+		{"toggleReportTableCellCoords", "report table cell coordinates off", func(s preset.NVDASettings) bool { return !s.ReportTableCellCoords }},
+		{"toggleReportGraphics", "report graphics off", func(s preset.NVDASettings) bool { return !s.ReportGraphics }},
+		{"toggleReportLandmarks", "report landmarks and regions off", func(s preset.NVDASettings) bool { return !s.ReportLandmarks }},
+		{"toggleReportArticles", "report articles on", func(s preset.NVDASettings) bool { return s.ReportArticles }},
+		{"toggleReportFrames", "report frames off", func(s preset.NVDASettings) bool { return !s.ReportFrames }},
+		{"toggleReportFigures", "report figures and captions off", func(s preset.NVDASettings) bool { return !s.ReportFigures }},
+		{"toggleReportClickable", "report if clickable off", func(s preset.NVDASettings) bool { return !s.ReportClickable }},
+		{"toggleReportGroupings", "report groupings off", func(s preset.NVDASettings) bool { return !s.ReportGroupings }},
+		{"toggleReportBlockQuotes", "report block quotes off", func(s preset.NVDASettings) bool { return !s.ReportBlockQuotes }},
+		{"toggleReportFontName", "report font name on", func(s preset.NVDASettings) bool { return s.ReportFontName }},
+		{"toggleReportFontSize", "report font size on", func(s preset.NVDASettings) bool { return s.ReportFontSize }},
+		{"toggleReportSuperscriptsAndSubscripts", "report superscripts and subscripts on", func(s preset.NVDASettings) bool { return s.ReportSuperscriptsAndSubscripts }},
+		{"toggleReportRevisions", "report revisions off", func(s preset.NVDASettings) bool { return !s.ReportRevisions }},
+		{"toggleReportHighlightedText", "report highlighted off", func(s preset.NVDASettings) bool { return !s.ReportHighlight }},
+		{"toggleReportColor", "report colors on", func(s preset.NVDASettings) bool { return s.ReportColor }},
+		{"toggleReportAlignment", "report alignment on", func(s preset.NVDASettings) bool { return s.ReportAlignment }},
+		{"toggleReportParagraphIndentation", "report paragraph indentation on", func(s preset.NVDASettings) bool { return s.ReportParagraphIndentation }},
+		{"toggleignoreBlankLinesForReportLineIndentation", "Ignore blank lines for line indentation reporting on", func(s preset.NVDASettings) bool { return s.IgnoreBlankLinesForRLI }},
+		{"toggleDelayedCharacterDescriptions", "delayed character descriptions on", func(s preset.NVDASettings) bool { return s.DelayedCharacterDescriptions }},
+		{"toggleReportCLDR", "report CLDR characters off", func(s preset.NVDASettings) bool { return !s.CLDRSymbols }},
+		{"toggleReportCLDR", "report CLDR characters on", func(s preset.NVDASettings) bool { return s.CLDRSymbols }},
+		// fontAttributeReporting: off, speech, braille, speech and braille.
+		{"toggleReportFontAttributes", "Speak font attributes", func(s preset.NVDASettings) bool { return s.ReportFontAttributes }},
+		{"toggleReportFontAttributes", "Braille font attributes", func(s preset.NVDASettings) bool { return !s.ReportFontAttributes }},
+		{"toggleReportFontAttributes", "Speak and braille font attributes", func(s preset.NVDASettings) bool { return s.ReportFontAttributes }},
+		{"toggleReportFontAttributes", "Do not report font attributes", func(s preset.NVDASettings) bool {
+			return !s.ReportFontAttributes && preset.NVDAFontAttributeReporting(s) == 0
+		}},
+		// reportSpellingErrors2: speech (the default), sound, speech and
+		// sound, off.
+		{"toggleReportSpellingErrors", "Report errors Sound", func(s preset.NVDASettings) bool {
+			return s.ReportSpellingErrors && s.SpellingErrorReport == preset.NVDASpellingSound
+		}},
+		{"toggleReportSpellingErrors", "Report errors Speech and sound", func(s preset.NVDASettings) bool {
+			return s.SpellingErrorReport == preset.NVDASpellingSpeechAndSound
+		}},
+		{"toggleReportSpellingErrors", "Report errors Off", func(s preset.NVDASettings) bool { return !s.ReportSpellingErrors }},
+		{"toggleReportSpellingErrors", "Report errors Speech", func(s preset.NVDASettings) bool {
+			return s.ReportSpellingErrors && s.SpellingErrorReport == preset.NVDASpellingSpeech
+		}},
+		{"toggleReportLineIndentation", "Report line indentation Speech", func(s preset.NVDASettings) bool { return s.ReportLineIndentation == preset.NVDAIndentationSpeech }},
+		{"toggleReportLineIndentation", "Report line indentation Tones", func(s preset.NVDASettings) bool { return s.ReportLineIndentation == preset.NVDAIndentationTones }},
+		{"toggleReportLineIndentation", "Report line indentation Both Speech and Tones", func(s preset.NVDASettings) bool { return s.ReportLineIndentation == preset.NVDAIndentationBoth }},
+		{"toggleReportLineIndentation", "Report line indentation Off", func(s preset.NVDASettings) bool { return s.ReportLineIndentation == preset.NVDAIndentationOff }},
+		// reportTableHeaders: rows and columns (the default), rows, columns, off.
+		{"toggleReportTableHeaders", "Report table headers Rows", func(s preset.NVDASettings) bool { return s.ReportTableHeaders == preset.NVDATableHeadersRows }},
+		{"toggleReportTableHeaders", "Report table headers Columns", func(s preset.NVDASettings) bool { return s.ReportTableHeaders == preset.NVDATableHeadersColumns }},
+		{"toggleReportTableHeaders", "Report table headers Off", func(s preset.NVDASettings) bool { return s.ReportTableHeaders == preset.NVDATableHeadersOff }},
+		{"toggleReportTableHeaders", "Report table headers Rows and columns", func(s preset.NVDASettings) bool {
+			return s.ReportTableHeaders == preset.NVDATableHeadersRowsAndColumns
+		}},
+		{"cycleSpeechAutomaticLanguageSwitching", "Automatic language and dialect switching on", func(s preset.NVDASettings) bool {
+			return s.AutoLanguageSwitching && s.AutoDialectSwitching
+		}},
+		{"cycleSpeechAutomaticLanguageSwitching", "Automatic language switching off", func(s preset.NVDASettings) bool {
+			return !s.AutoLanguageSwitching && !s.AutoDialectSwitching
+		}},
+		{"cycleSpeechAutomaticLanguageSwitching", "Automatic language switching on", func(s preset.NVDASettings) bool {
+			return s.AutoLanguageSwitching && !s.AutoDialectSwitching
+		}},
+		// mouseTextUnit: paragraph (the default), then character, word, line.
+		{"toggleMouseTextResolution", "Mouse text unit resolution character", func(s preset.NVDASettings) bool { return s.MouseTextUnit == preset.NVDAMouseCharacter }},
+		{"toggleMouseTextResolution", "Mouse text unit resolution word", func(s preset.NVDASettings) bool { return s.MouseTextUnit == preset.NVDAMouseWord }},
+		{"toggleMouseTextResolution", "Mouse text unit resolution line", func(s preset.NVDASettings) bool { return s.MouseTextUnit == preset.NVDAMouseLine }},
+		{"toggleMouseTextResolution", "Mouse text unit resolution paragraph", func(s preset.NVDASettings) bool { return s.MouseTextUnit == preset.NVDAMouseParagraph }},
+		// paragraphStyle: application (the default), single, multi, and
+		// back, never the default.
+		{"cycleParagraphStyle", "Single line break", func(s preset.NVDASettings) bool { return s.ParagraphStyle == preset.NVDAParagraphSingleLineBreak }},
+		{"cycleParagraphStyle", "Multi line break", func(s preset.NVDASettings) bool { return s.ParagraphStyle == preset.NVDAParagraphMultiLineBreak }},
+		{"cycleParagraphStyle", "Handled by application", func(s preset.NVDASettings) bool { return s.ParagraphStyle == preset.NVDAParagraphApplication }},
+	}
+	covered := map[string]bool{}
+	for i, c := range steps {
+		covered[c.script] = true
+		if got := press(c.script); !reflect.DeepEqual(got, []string{c.want}) {
+			t.Errorf("%d: %s said %q, want %q", i, c.script, got, c.want)
+		}
+		if !c.check(NVDASettings(b)) {
+			t.Errorf("%d: %s left settings %+v", i, c.script, NVDASettings(b))
+		}
+	}
+	for _, script := range preset.NVDAGlobalScripts {
+		if !covered[script] {
+			t.Errorf("%s isn't covered", script)
+		}
+	}
+
+	// The braille bit of reportSpellingErrors2 is kept: braille alone, then
+	// speech and braille, …, back to braille alone, never off.
+	set := NVDASettings(b)
+	set.SpellingErrorReport = preset.NVDASpellingBraille
+	SetNVDASettings(b, &set)
+	for _, want := range []struct {
+		msg   string
+		flags int
+	}{{"Report errors Speech", 5}, {"Report errors Sound", 6}, {"Report errors Speech and sound", 7}, {"Report errors Off", 4}} {
+		if got := press("toggleReportSpellingErrors"); !reflect.DeepEqual(got, []string{want.msg}) {
+			t.Errorf("with braille: said %q, want %q", got, want.msg)
+		}
+		if got := preset.NVDASpellingErrorFlags(NVDASettings(b)); got != want.flags {
+			t.Errorf("with braille: flags %d, want %d", got, want.flags)
+		}
+	}
+	if s := NVDASettings(b); !s.ReportSpellingErrors || s.SpellingErrorReport != preset.NVDASpellingBraille {
+		t.Errorf("braille alone: %+v", s)
+	}
+
+	// In focus mode too, and the key doesn't reach the page.
+	if err := setNVDAMode(b, action.NVDAModeFocus); err != nil {
+		t.Fatal(err)
+	}
+	if got := press("toggleReportLinks"); !reflect.DeepEqual(got, []string{"report links off"}) {
+		t.Errorf("focus mode: said %q", got)
+	}
+	// A key bound to a quick navigation script isn't a global one.
+	if _, ok := boundGlobalScript(b.nvda, parseKey("NVDA+Alt+F1")); !ok {
+		t.Error("NVDA+Alt+F1 isn't bound to a global script")
+	}
+	set = NVDASettings(b)
+	set.Gestures = map[string]string{"kb:j": "nextArticle"}
+	SetNVDASettings(b, &set)
+	if _, ok := boundGlobalScript(b.nvda, parseKey("j")); ok {
+		t.Error("j, bound to nextArticle, is a global script")
+	}
+}
+
+// In browse mode NVDA asks the document before its global commands: a key
+// it binds keeps its script, and a character key with none is trapped while
+// trapNonCommandGestures is on, unless single letter navigation is off. A
+// focused text field keeps its caret keys.
+func TestGlobalScriptRuns(t *testing.T) {
+	type fakeCDP struct{ playwright.CDPSession }
+	b := &Browser{}
+	a := &announcer{nvda: nvdaOf(b), cdp: fakeCDP{}}
+	b.announcer = a
+	st := a.nvda
+	browse := action.NVDAModeBrowse
+	for _, c := range []struct {
+		key       string
+		trapOff   bool
+		letterOff bool
+		mode      action.NVDAMode
+		editable  bool
+		want      bool
+	}{
+		{key: "j", mode: browse, want: false},                 // trapped
+		{key: "j", mode: browse, trapOff: true, want: true},   // nothing traps it
+		{key: "j", mode: browse, letterOff: true, want: true}, // getAlternativeScript gives none
+		{key: "h", mode: browse, trapOff: true, want: false},  // quick navigation
+		{key: "h", mode: browse, letterOff: true, want: true}, // passed on
+		{key: "Shift+,", mode: browse, trapOff: true, want: false},
+		{key: "ArrowDown", mode: browse, want: false},
+		{key: "Control+Home", mode: browse, want: false},
+		{key: "NVDA+F7", mode: browse, want: false},
+		{key: "NVDA+Alt+l", mode: browse, want: true},
+		{key: "F6", mode: browse, want: true},
+		{key: "j", mode: action.NVDAModeFocus, want: true},
+		{key: "j", mode: action.NVDAModeFocus, editable: true, want: true}, // typing isn't a script
+		{key: "ArrowDown", mode: action.NVDAModeFocus, want: true},
+		{key: "ArrowDown", mode: action.NVDAModeFocus, editable: true, want: false},
+		{key: "Backspace", mode: action.NVDAModeFocus, editable: true, want: false},
+	} {
+		st.settings.TrapNonCommandGestures = !c.trapOff
+		st.letterNavOff = c.letterOff
+		a.last = nil
+		if c.editable {
+			a.last = &preset.FocusedElement{Role: ptr("textbox")}
+		}
+		k := parseKey(c.key)
+		if got := globalScriptRuns(a, st, k, k, c.mode); got != c.want {
+			t.Errorf("%s in %s (trap off %v, letters off %v, editable %v) = %v, want %v", c.key, c.mode, c.trapOff, c.letterOff, c.editable, got, c.want)
+		}
+	}
+}
+
 // SetNVDASettings sets the settings; nil puts NVDA's defaults back.
 func TestSetNVDASettings(t *testing.T) {
 	b := &Browser{}
@@ -62,6 +280,23 @@ func TestSetNVDASettings(t *testing.T) {
 	SetNVDASettings(b, nil)
 	if got := NVDASettings(b); !reflect.DeepEqual(got, preset.NVDADefaults()) {
 		t.Errorf("settings after nil = %+v, want NVDA's defaults", got)
+	}
+	// A key bound to a globalCommands script changes the settings,
+	// fontAttributeReporting's braille bit included, which SetNVDASettings
+	// puts back.
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	s = preset.NVDADefaults()
+	s.Gestures = map[string]string{"kb:nvda+alt+a": "toggleReportFontAttributes", "kb:nvda+alt+l": "toggleReportLinks"}
+	SetNVDASettings(b, &s)
+	for _, k := range []string{"NVDA+Alt+a", "NVDA+Alt+a", "NVDA+Alt+l"} {
+		nvdaKey(b, k)
+	}
+	if got := NVDASettings(b); got.ReportLinks || got.ReportFontAttributes || preset.NVDAFontAttributeReporting(got) != 2 {
+		t.Errorf("after the bound keys: links %v, font attributes %d", got.ReportLinks, preset.NVDAFontAttributeReporting(got))
+	}
+	SetNVDASettings(b, &s)
+	if got := NVDASettings(b); !reflect.DeepEqual(got, s) || preset.NVDAFontAttributeReporting(got) != 0 {
+		t.Errorf("settings set again = %+v, want %+v", got, s)
 	}
 }
 

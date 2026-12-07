@@ -102,17 +102,26 @@ func tagOf(buf *vbuf, n int) string {
 // boundGesture is the quick navigation script k is bound to in st's
 // settings (Gestures): its item type and direction.
 func boundGesture(st *nvdaState, k key) (item string, forward, ok bool) {
+	if script, ok := boundScript(st, k); ok {
+		return preset.NVDAGestureScript(script)
+	}
+	return "", false, false
+}
+
+// boundScript is the script k is bound to in st's settings (Gestures), if
+// any.
+func boundScript(st *nvdaState, k key) (string, bool) {
 	gestures := nvdaSettingsOf(st).Gestures
 	if len(gestures) == 0 {
-		return "", false, false
+		return "", false
 	}
 	id := gestureID(k)
 	for g, script := range gestures {
 		if gestureID(gestureKey(g)) == id {
-			return preset.NVDAGestureScript(script)
+			return script, true
 		}
 	}
-	return "", false, false
+	return "", false
 }
 
 // gestureKey is a Gestures key ("kb:windows+shift+j") as a key.

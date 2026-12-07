@@ -71,6 +71,9 @@ func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound bool) str
 		// NVDA's getAlternativeScript gives none for a character key while
 		// single letter navigation is off.
 		sayNVDA(a, gestureDoc(localeOf(a), item, forward))
+	} else if script, ok := boundGlobalScript(st, pressed); ok && globalScriptRuns(a, st, pressed, k, st.before) {
+		// A globalCommands script bound in Gestures: its description.
+		sayNVDA(a, globalScriptDoc(localeOf(a), script))
 	} else if doc := commandDoc(localeOf(a), k, st.before); doc != "" && !unbound {
 		sayNVDA(a, doc)
 	}

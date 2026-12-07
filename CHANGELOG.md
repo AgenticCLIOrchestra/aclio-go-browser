@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.220.0] - 2026-12-07
+
+### Added
+- NVDA's unbound globalCommands scripts that change a simulated setting, bindable as NVDA's Input Gestures dialog binds them (`session/globalgestures.go`; gestures.ini's `[globalCommands.GlobalCommands]`): `NVDASettings.Gestures` maps a key to the script's name (`"kb:nvda+alt+l": "toggleReportLinks"`), listed in `preset.NVDAGlobalScripts`:
+  - On / off toggles, each saying `globalCommands.py`'s message ("report links off", "report landmarks and regions on", "report if clickable off", "report figures and captions on", "report highlighted off", "report colors on", "Ignore blank lines for line indentation reporting on", "delayed character descriptions on", "report CLDR characters off"): links, headings, lists, tables, table cell coordinates, graphics, landmarks, articles, frames, figures, clickable, groupings, block quotes, font name, font size, superscripts and subscripts, revisions, highlighted text, colors, alignment, paragraph indentation, blank lines for line indentation, delayed character descriptions and CLDR. toggleReportLinkType says "Report link type on/off", or with report links off "The report links setting must be enabled to toggle report link type", changing nothing
+  - Cycles: toggleReportFontAttributes ("Do not report font attributes", "Speak font attributes", "Braille font attributes", "Speak and braille font attributes"), toggleReportSpellingErrors ("Report errors Sound", …, its braille bit kept), toggleReportLineIndentation ("Report line indentation Tones"), toggleReportTableHeaders ("Report table headers Rows"), cycleSpeechAutomaticLanguageSwitching ("Automatic language and dialect switching on"), toggleMouseTextResolution ("Mouse text unit resolution character") and cycleParagraphStyle ("Single line break")
+  - A bound key runs its script in every mode NVDA takes keys in, after the sleep key, input help, MathCAT's interaction and NVDA's dialogs, before NVDA's own command for the key, after browse mode's and the focused text field's scripts (`scriptHandler`'s order): browse mode keeps a key it binds, and traps a character key with no script (a beep) with `TrapNonCommandGestures` on, unless single letter navigation is off (`getAlternativeScript`). Input help says the script's description ("Toggles on and off the reporting of links"); the agent's prompt lists the bindings
+  - `preset.NVDAFontAttributeReporting` / `SetNVDAFontAttributeReporting` and `NVDASpellingErrorFlags` / `SetNVDASpellingErrorFlags` give fontAttributeReporting and reportSpellingErrors2 with their braille bit, which the settings dialog's font attributes combo box now keeps too
+- `TestSettingKeysGlobalGestures`, `TestGlobalScriptRuns` and `TestE2ENVDACustomGlobalGestures`; `TestValidateNVDASettings`, `TestSetNVDASettings` and `TestInputHelp` cover the global scripts
+
+### Changed
+- Validation of `NVDASettings.Gestures` rejects unbound globalCommands scripts whose setting isn't simulated, saying why (toggleReportEmphasis, toggleReportStyle, toggleReportPage, toggleReportLineNumber, toggleReportLineSpacing, toggleReportCellBorders, toggleReportComments, toggleSpeakingOnNavigatingByUnit, toggleMouseAudioCoordinates, toggleSimpleReviewMode, the magnifier's toggleFollowMouse and its other toggles, OCR, Remote Access, braille, Speech Viewer, configuration profile triggers, toggleKeyboardLayout). VoiceOver is unchanged
+- The README's "Bindable quick navigation (Input Gestures)" section describes the global scripts
+
 ## [0.219.0] - 2026-12-07
 
 ### Added
@@ -17,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The editable top document (`designMode`) now reads its line at the caret on focus lost as it does on load ("Design document editable Second line"), and its editor goes on from there
   - VoiceOver is unchanged
 - `TestE2EFocusLost`, `TestE2EFocusLostInlineBody`, `TestE2EPageLoad`, `TestE2EPageLoadEditableDocument`, `TestE2ETabSwitchNVDA`, `TestE2ECollapseOrExpand`, `TestE2EMenuStartFocus` and `TestE2EReportCommands` cover it; the README's "Focus lost", "Page load" and tab switch paragraphs and NVDA+Tab describe it
+
 
 ## [0.218.0] - 2026-12-07
 
@@ -2615,6 +2630,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.220.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.219.0...v0.220.0
 [0.219.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.218.0...v0.219.0
 [0.218.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.217.0...v0.218.0
 [0.217.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.216.0...v0.217.0
