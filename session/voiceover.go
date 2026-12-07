@@ -179,6 +179,12 @@ type voCursor struct {
 	// interacting with (VO-Shift-Down on it), "" when it isn't: only then
 	// do VO-Right / VO-Left keep to a cell's row (votable.go).
 	table string
+	// control is the accessibility node id of the slider, stepper, splitter
+	// or text field VoiceOver is interacting with (VO-Shift-Down on it), ""
+	// when it isn't; text is VoiceOver's position in a text field's text
+	// (vocontrol.go). Moving the cursor off the control stops interacting.
+	control string
+	text    voTextPos
 	// groupTables is VO-Command-Equals's per-table override of Group items
 	// within (web tables), by the page's URL and the table's index among its
 	// tables (voTableGroupKey), so it is remembered for that table across reloads,
@@ -2098,9 +2104,13 @@ func voCursorOf(a *announcer) *voCursor {
 	return cur
 }
 
-// voSetItem puts cur on t's item n.
+// voSetItem puts cur on t's item n: off the control it interacts with, it
+// stops interacting with it.
 func voSetItem(cur *voCursor, t *voTree, n int) {
 	cur.item, cur.backend = t.nodes[n].id, t.nodes[n].backend
+	if cur.control != "" && cur.control != cur.item {
+		voStopControl(cur)
+	}
 }
 
 // voFollowFocus has the VoiceOver cursor of a's tab follow focus, moved to
@@ -2152,7 +2162,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (by line; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line and VO+Return starts and stops a text selection), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (by line; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -2223,6 +2233,10 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	plainMods := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
 	cmdOnly := (k.cmd || k.meta) && !k.shift && !k.ctrl && !k.alt && !k.fn && !k.nvda
 	shiftOnly := k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
+	// A control VoiceOver interacts with takes the VO arrows (vocontrol.go).
+	if msg, ok, err := voControlKey(a, t, k, item, cur); ok {
+		return msg, err
+	}
 	if msg, ok, err := voTableKey(a, t, k, item, stack, cur, moveTo); ok {
 		return msg, err
 	}
@@ -2345,7 +2359,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		return msg(voHandled)
 	case shiftOnly && k.base == "ArrowDown":
 		if item < 0 || voTreeKind(t, item) != voGroup {
-			return msg("The item under the VoiceOver cursor isn't a group: there is nothing to interact with. " + voHandled)
+			return msg("The item under the VoiceOver cursor isn't a group or a control VoiceOver interacts with (a slider, stepper, splitter or text field): there is nothing to interact with. " + voHandled)
 		}
 		// Before moveTo, which notes the item's hint after it.
 		sayVO(a, voSoundInteract)
@@ -2355,7 +2369,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		return msg("VoiceOver is interacting with the group: VO+Shift+ArrowRight / VO+Shift+ArrowLeft move among its items without leaving it, VO+Shift+ArrowUp stops interacting. " + voHandled)
 	case shiftOnly && k.base == "ArrowUp":
 		if item < 0 || len(stack) == 0 {
-			return msg("VoiceOver isn't interacting with a group: nothing happened. " + voHandled)
+			return msg("VoiceOver isn't interacting with a group or a control: nothing happened. " + voHandled)
 		}
 		g := stack[len(stack)-1]
 		sayVO(a, voSoundStopInteracting)
@@ -3331,6 +3345,13 @@ var voWords = map[string]string{
 	// dialog", IDS_AX_ROLE_ALERT_DIALOG). Medium/low confidence: Chromium's
 	// Mac mapping of the window isn't quoted, and Apple prints no words.
 	"jsDialog": "dialog",
+
+	// VO-Return starting and stopping a text selection in a text field
+	// VoiceOver interacts with (vocontrol.go; low confidence: Apple
+	// publishes no words for it). Stopping with text selected says the
+	// text, then "selected", as VoiceOver's selection echo does.
+	"textSelectionStart": "Start text selection",
+	"textSelectionEnd":   "End text selection",
 }
 
 // voClickableRoles are the roles Chromium's ui::IsClickable has (the

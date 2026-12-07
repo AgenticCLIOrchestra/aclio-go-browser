@@ -216,6 +216,7 @@ func voPageLoad(a *announcer, js string) {
 	// with the old document.
 	cur := voCursorOf(a)
 	cur.item, cur.backend, cur.url = "", 0, a.page.URL()
+	voStopControl(cur)
 	a.vo.menu, a.vo.findOpen = nil, false
 	if e.Focused {
 		return

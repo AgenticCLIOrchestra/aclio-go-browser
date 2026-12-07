@@ -659,7 +659,9 @@ func TestVoiceOverInteractionKeysInPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"VO+Shift+Space", "VO+Return", "VO+Backslash", "VO+Command+Slash", "VO+Shift+L", "VO+Command+Space", "VO+Shift+Escape", "Actions menu"} {
+	for _, key := range []string{"VO+Shift+Space", "VO+Return", "VO+Backslash", "VO+Command+Slash", "VO+Shift+L", "VO+Command+Space", "VO+Shift+Escape", "Actions menu",
+		// Interacting with a slider, stepper or text field.
+		"also interacts with a slider, stepper", "out of slider", "next / previous word", "Start text selection"} {
 		if !strings.Contains(got, key) {
 			t.Errorf("prompt doesn't mention %s", key)
 		}

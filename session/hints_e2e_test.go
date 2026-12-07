@@ -119,6 +119,23 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		[]string{"Volume", "slider", "50"},
 		[]string{"Volume", "50", "slider", "To begin interacting with this slider, press Control-Option-Shift-Down Arrow."})
 
+	// The hint leads somewhere: VO+Shift+ArrowDown interacts with the slider,
+	// VO+ArrowUp then increases its value, VO+Shift+ArrowUp stops. NVDA
+	// hears the value change too.
+	for _, c := range []struct {
+		key  string
+		want []string
+		nvda []string
+	}{
+		{"VO+Shift+ArrowDown", []string{voSoundInteract}, []string{}},
+		{"VO+ArrowUp", []string{"51"}, []string{"51"}},
+		{"VO+ArrowDown", []string{"50"}, []string{"50"}},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of slider"}, []string{}},
+	} {
+		nvda, vo, _ = browseStep(t, b, press(c.key))
+		check("slider "+c.key, nvda, vo, c.nvda, c.want)
+	}
+
 	// Fields worded by their input type (Chromium's role descriptions) are
 	// still text fields, with a text field's instructions; NVDA reads them
 	// as any edit field.

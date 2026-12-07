@@ -66,7 +66,10 @@ type voCommand struct {
 
 // voCommandTable is every VO command the simulation performs, by category,
 // in the Commands menu's order. The find commands (VO-Command-letter) come
-// from voFindKeys (voFindCommands).
+// from voFindKeys (voFindCommands). A key doing another command while
+// VoiceOver interacts with a control (the VO arrows on a slider or in a text
+// field, VO-Return there; vocontrol.go) is listed again under that command's
+// category, as Apple's tables list it; keyboard help says its first.
 var voCommandTable = []voCommand{
 	// General (cpvokys01).
 	{"VO+K", "General", "Start keyboard help"},
@@ -138,6 +141,18 @@ var voCommandTable = []voCommand{
 	{"VO+Shift+L", "Interaction", "Describe an image or photo"},
 	{"VO+Shift+M", "Interaction", "Open a shortcut menu"},
 	{"VO+Shift+Escape", "Interaction", "Jump to the top level of an app"},
+	// Interacting with a slider, stepper or splitter (mchlp2700): the VO
+	// arrows "increase or decrease the setting".
+	{"VO+ArrowUp", "Interaction", "Increase the setting of a slider or stepper"},
+	{"VO+ArrowRight", "Interaction", "Increase the setting of a slider or stepper"},
+	{"VO+ArrowDown", "Interaction", "Decrease the setting of a slider or stepper"},
+	{"VO+ArrowLeft", "Interaction", "Decrease the setting of a slider or stepper"},
+	// Text (cpvokys06), in a text field VoiceOver interacts with.
+	{"VO+ArrowRight", "Text", "Read the next word"},
+	{"VO+ArrowLeft", "Text", "Read the previous word"},
+	{"VO+ArrowDown", "Text", "Read the next line"},
+	{"VO+ArrowUp", "Text", "Read the previous line"},
+	{"VO+Return", "Text", "Start and stop text selection in a text field"},
 	// Finding (cpvokys08); the VO-Command-letter ones follow.
 	{"VO+F", "Find", "Find text"},
 	{"VO+G", "Find", "Find the next searched text"},
@@ -160,7 +175,7 @@ var voCommandTable = []voCommand{
 }
 
 // voCommandCategories are the Commands menu's categories, in order.
-var voCommandCategories = []string{"General", "Navigation", "Interaction", "Find", "Web"}
+var voCommandCategories = []string{"General", "Navigation", "Interaction", "Text", "Find", "Web"}
 
 // voFindLetters are the find commands' letters, in the order the Find
 // Commands menu lists them (alphabetical; Apple's order isn't known).
