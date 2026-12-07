@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TestSettingKeysGlobalGestures`, `TestGlobalScriptRuns` and `TestE2ENVDACustomGlobalGestures`; `TestValidateNVDASettings`, `TestSetNVDASettings` and `TestInputHelp` cover the global scripts
 
 ### Changed
-- Validation of `NVDASettings.Gestures` rejects unbound globalCommands scripts whose setting isn't simulated, saying why (toggleReportEmphasis, toggleReportStyle, toggleReportPage, toggleReportLineNumber, toggleReportLineSpacing, toggleReportCellBorders, toggleReportComments, toggleSpeakingOnNavigatingByUnit, toggleMouseAudioCoordinates, toggleSimpleReviewMode, the magnifier's toggleFollowMouse and its other toggles, OCR, Remote Access, braille, Speech Viewer, configuration profile triggers, toggleKeyboardLayout). VoiceOver is unchanged
+- Validation of `NVDASettings.Gestures` rejects unbound globalCommands scripts whose setting isn't simulated, saying why (toggleReportEmphasis, toggleReportStyle, toggleReportPage, toggleReportLineNumber, toggleReportLineSpacing, toggleReportCellBorders, toggleReportComments, toggleSpeakingOnNavigatingByUnit, toggleMouseAudioCoordinates, toggleSimpleReviewMode, the magnifier's toggleFollowMouse and its other toggles, OCR, Remote Access, braille, Speech Viewer, configuration profile triggers, toggleKeyboardLayout, speech_cycleUnicodeNormalization, a three-way feature flag in NVDA, and the braille_ show cursor, cursor shape and show selection scripts). VoiceOver is unchanged
 - The README's "Bindable quick navigation (Input Gestures)" section describes the global scripts
 
 ## [0.219.0] - 2026-12-07
@@ -31,7 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The editable top document (`designMode`) now reads its line at the caret on focus lost as it does on load ("Design document editable Second line"), and its editor goes on from there
   - VoiceOver is unchanged
 - `TestE2EFocusLost`, `TestE2EFocusLostInlineBody`, `TestE2EPageLoad`, `TestE2EPageLoadEditableDocument`, `TestE2ETabSwitchNVDA`, `TestE2ECollapseOrExpand`, `TestE2EMenuStartFocus` and `TestE2EReportCommands` cover it; the README's "Focus lost", "Page load" and tab switch paragraphs and NVDA+Tab describe it
-
 
 ## [0.218.0] - 2026-12-07
 

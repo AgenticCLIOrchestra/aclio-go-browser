@@ -247,6 +247,8 @@ func TestGlobalScriptRuns(t *testing.T) {
 		{key: "NVDA+Alt+l", mode: browse, want: true},
 		{key: "F6", mode: browse, want: true},
 		{key: "j", mode: action.NVDAModeFocus, want: true},
+		{key: "Escape", mode: action.NVDAModeFocus, editable: true, want: false}, // disablePassThrough
+		{key: "NVDA+F7", mode: action.NVDAModeFocus, want: false},                // elementsList
 		{key: "j", mode: action.NVDAModeFocus, editable: true, want: true}, // typing isn't a script
 		{key: "ArrowDown", mode: action.NVDAModeFocus, want: true},
 		{key: "ArrowDown", mode: action.NVDAModeFocus, editable: true, want: false},

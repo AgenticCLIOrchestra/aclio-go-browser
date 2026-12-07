@@ -89,6 +89,14 @@ func globalScriptRuns(a *announcer, st *nvdaState, pressed, k key, mode action.N
 		}
 		return !browseBinds(k)
 	}
+	if a.cdp != nil && !st.noDoc {
+		// The browse mode document is asked first even in focus mode, and
+		// keeps the scripts marked ignoreTreeInterceptorPassThrough:
+		// disablePassThrough (Escape) and elementsList (NVDA+F7).
+		if id := gestureID(k); id == "escape" || id == "nvda+f7" {
+			return false
+		}
+	}
 	if a.cdp != nil && preset.NVDAEditable(a.last) {
 		if kind := editKindOf(k); kind != editNone && kind != editChar {
 			return false

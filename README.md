@@ -1847,8 +1847,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   toggleReportPage, toggleReportLineNumber, toggleReportLineSpacing, toggleReportCellBorders, toggleReportComments,
   toggleSpeakingOnNavigatingByUnit, toggleMouseAudioCoordinates, toggleSimpleReviewMode (no simple review mode
   here), toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the magnifier's other toggles, the
-  OCR, Remote Access, braille, Speech Viewer and configuration profile toggles, and toggleKeyboardLayout (the layout
-  is `SetNVDAKeyboardLayout`'s). VoiceOver doesn't read `NVDASettings`, so it is unchanged.
+  OCR, Remote Access, braille (including the show cursor, cursor shape and show selection scripts), Speech Viewer and
+  configuration profile toggles, speech_cycleUnicodeNormalization (NVDA's is a three-way feature flag, here only on or
+  off), and toggleKeyboardLayout (the layout is `SetNVDAKeyboardLayout`'s). VoiceOver doesn't read `NVDASettings`, so it is unchanged.
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them
   ("list", "with 2 items", "main landmark", "Prefs", "form", tables "with 3 rows and 4 columns") and, except landmarks,
