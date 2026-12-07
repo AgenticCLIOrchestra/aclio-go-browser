@@ -4771,8 +4771,7 @@ func voPageOrigin(a *announcer) (win, screen [2]float64, err error) {
 // and whether anything overlaps it", its box's top left on the screen in
 // points (as VO-Fn-F5-F5 words the pointer's) then the items whose boxes
 // cover part of it and are painted above it (any other item's but those it is
-// in or holds). Apple
-// prints no words for either (voWords, low confidence).
+// in or holds). Apple prints no words for either (voWords, low confidence).
 func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 	handled := func(msg string) (*string, bool, error) { return &msg, true, nil }
 	const unchanged = "; nothing changed, and the key didn't reach the page or NVDA."
