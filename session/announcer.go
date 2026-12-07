@@ -545,10 +545,40 @@ const announcerJS = `(() => {
       pushCursor('status', st, { text: st.innerText || st.textContent || '', live: !!r && r.politeness !== 'off' });
     }
   }).observe(document, { attributes: true, childList: true, characterData: true, subtree: true, attributeFilter: WATCH.concat(CURSOR_ATTRS) });
+  // Watched hot spots (Go marks each, hotspot(), by its backendDOMNodeId;
+  // vohotspot.go): a change to the item's text or value, wherever the cursor
+  // is, queues 'hotspot' with its new text (a field's or range's value,
+  // else its text) and whether its live region speaks that already. A
+  // change the cursor's own entries say (a value of the item under the
+  // cursor, a status it is in) is left to them.
+  const hotSpots = new Map();
+  const hotValue = (el) => {
+    const t = el.localName;
+    if (t === 'textarea' || (t === 'input' && !/^(checkbox|radio|button|submit|reset|image|hidden)$/i.test(el.type))) return el.value;
+    if (t === 'select') return Array.from(el.selectedOptions, (o) => o.text).join(', ');
+    return el.getAttribute('aria-valuetext') || el.getAttribute('aria-valuenow') || null;
+  };
+  const hotText = (el) => { if (el.nodeType !== 1) return el.data || ''; const v = hotValue(el); return v !== null ? v : (el.innerText || el.textContent || ''); };
+  const checkHotSpots = () => {
+    for (const [spot, s] of hotSpots) {
+      const el = s.ref.deref();
+      if (!el || !el.isConnected) continue;
+      const text = hotText(el);
+      if (text === s.text) continue;
+      s.text = text;
+      const cur = cursorEl(), st = cur && statusOf(cur);
+      if ((el === cur && el.nodeType === 1 && hotValue(el) !== null) || (st && st.contains(el))) continue;
+      const r = regionOf(el);
+      push({ kind: 'cursor', json: JSON.stringify({ what: 'hotspot', spot, text, live: !!r && r.politeness !== 'off' }) });
+    }
+  };
+  new MutationObserver(() => { if (hotSpots.size) checkHotSpots(); })
+    .observe(document, { attributes: true, childList: true, characterData: true, subtree: true, attributeFilter: CURSOR_ATTRS });
   for (const type of ['input', 'change']) {
     document.addEventListener(type, (e) => {
       const el = cursorEl();
       if (el && e.target === el && !isFocusOrActive(el)) pushCursor('state', el);
+      if (hotSpots.size) checkHotSpots();
     }, true);
   }
   // Where focus already is, as if it had just moved there.
@@ -657,6 +687,14 @@ const announcerJS = `(() => {
       // The table, when it has rows that expand: Go notes its row count.
       const t = el && tableOf(el);
       return t && t.querySelector('[aria-expanded]') ? t : undefined;
+    },
+    // hotspot watches n (an element or a text node alone) as the item of a hot
+    // spot (on), its entries carrying spot (its backendDOMNodeId), or no
+    // longer.
+    hotspot: (n, spot, on) => {
+      const el = n && (n.nodeType === 1 || n.nodeType === 3 ? n : null);
+      if (!on || !el) { hotSpots.delete(spot); return; }
+      hotSpots.set(spot, { ref: new WeakRef(el), text: hotText(el) });
     },
   };
 })()`

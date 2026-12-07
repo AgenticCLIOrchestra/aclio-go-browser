@@ -190,7 +190,8 @@ func voFocusedNode(a *announcer, id int) bool {
 
 // voCursorChange handles a cursor entry from src's queue (its JSON): the
 // item under the VoiceOver cursor changed ("state"), or the table it is in
-// ("rows") or the status it is in ("status"). VoiceOver says it, when on.
+// ("rows") or the status it is in ("status"); or a watched hot spot's item
+// changed its text ("hotspot", vohotspot.go). VoiceOver says it, when on.
 func voCursorChange(a *announcer, src queueSource, js string) {
 	var e struct {
 		Token int    `json:"token"`
@@ -198,8 +199,16 @@ func voCursorChange(a *announcer, src queueSource, js string) {
 		ID    int    `json:"id"`
 		Text  string `json:"text"`
 		Live  bool   `json:"live"`
+		Spot  int    `json:"spot"`
 	}
-	if err := json.Unmarshal([]byte(js), &e); err != nil || a.vo == nil || a.vo.watch.page != a.page || e.Token != a.vo.watch.token {
+	if err := json.Unmarshal([]byte(js), &e); err != nil || a.vo == nil {
+		return
+	}
+	if e.What == "hotspot" { // a watched hot spot's item, wherever the cursor is (vohotspot.go)
+		voHotSpotChange(a, e.Spot, e.Text, e.Live)
+		return
+	}
+	if a.vo.watch.page != a.page || e.Token != a.vo.watch.token {
 		return
 	}
 	w := &a.vo.watch

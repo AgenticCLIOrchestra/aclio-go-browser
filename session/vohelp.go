@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -70,7 +71,7 @@ type voCommand struct {
 // VoiceOver interacts with a control (the VO arrows on a slider or in a text
 // field, VO-Return there; vocontrol.go) is listed again under that command's
 // category, as Apple's tables list it; keyboard help says its first.
-var voCommandTable = []voCommand{
+var voCommandTable = slices.Concat([]voCommand{
 	// General (cpvokys01).
 	{"VO+K", "General", "Start keyboard help"},
 	{"VO+H", "General", "Open the VoiceOver Help menu"},
@@ -134,6 +135,14 @@ var voCommandTable = []voCommand{
 	{"VO+Shift+T", "Navigation", "Read the row and column numbers"},
 	{"VO+Command+Y", "Navigation", "Move to the next column"},
 	{"VO+Command+Shift+Y", "Navigation", "Move to the previous column"},
+	// Hot spots and window spots (cpvokys04, vohotspot.go); the number keys'
+	// commands follow (voHotSpotCommands).
+	{"VO+Shift+X", "Navigation", "Open the Hot Spot Chooser"},
+	{"VO+}", "Navigation", "Move to the next hot spot"},
+	{"VO+{", "Navigation", "Move to the previous hot spot"},
+	{"VO+]", "Navigation", "Move to the next window spot (automatically created spots and spots you created)"},
+	{"VO+[", "Navigation", "Move to the previous window spot (automatically created spots and spots you created)"},
+}, voHotSpotCommands(), []voCommand{
 	// Interaction (cpvokys07).
 	{"VO+Space", "Interaction", "Perform the default action for the item"},
 	{"VO+Shift+Space", "Interaction", "Click the mouse"},
@@ -176,6 +185,22 @@ var voCommandTable = []voCommand{
 	{"VO+Command+=", "Web", "Turn table item grouping on or off"},
 	{"VO+Command+PageDown", "Web", "Read the next sentence"},
 	{"VO+Command+PageUp", "Web", "Read the previous sentence"},
+})
+
+// voHotSpotCommands are the hot spot number keys' commands (cpvokys04,
+// vohotspot.go), for each number 1 to 9 then 0, in Apple's words with the
+// number.
+func voHotSpotCommands() []voCommand {
+	var out []voCommand
+	for _, d := range voHotSpotNumbers {
+		n := fmt.Sprint(d)
+		out = append(out,
+			voCommand{"VO+Shift+" + n, "Navigation", "Set or remove hot spot " + n},
+			voCommand{"VO+" + n, "Navigation", "Jump to hot spot " + n},
+			voCommand{"VO+Command+" + n, "Navigation", "Hear a description of hot spot " + n},
+			voCommand{"VO+Command+Shift+" + n, "Navigation", "Toggle watching hot spot " + n + " for changes"})
+	}
+	return out
 }
 
 // voCommandCategories are the Commands menu's categories, in order.
@@ -231,8 +256,11 @@ func voCommandDoc(k key) string {
 // the ways of writing a key made one (Enter is Return, "/" Slash, a
 // bracket by its character).
 func voCommandID(k key) string {
-	if b := voBracket(k); b != "" && (k.cmd || k.meta) {
+	if b := voBracket(k); b != "" {
 		k.base, k.shift = b, b == "}" || b == "{"
+	}
+	if d, shift, ok := voHotSpotDigit(k); ok {
+		k.base, k.shift = fmt.Sprint(d), shift
 	}
 	switch k.base {
 	case "Enter":

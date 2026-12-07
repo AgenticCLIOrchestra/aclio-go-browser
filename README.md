@@ -1953,6 +1953,27 @@ does nothing. Everything below is spoken by VoiceOver alone.
   - **VO+Shift+I** reads the page's statistics, counted from the rotor's lists: "3 headings, 12 links, 2 form
     controls, 1 table, 4 landmarks". Apple doesn't document the wording (low confidence). Apple's current page writes
     the key VO-Shift-Vertical Line, so `VO+Shift+|` does the same.
+- **Hot spots and window spots** (Apple's [navigation commands](https://support.apple.com/guide/voiceover/cpvokys04/mac)
+  and [hot spots](https://support.apple.com/guide/voiceover/vo14092/mac)). Up to ten hot spots, one for each number
+  key, are kept per tab and URL (its fragment aside) for the session, as web spots are, each on an item of
+  VoiceOver's cursor (a run of text's on its element when the text is all that element holds, so the page replacing the text keeps it;
+  in a mixed paragraph or loose in the body it stays on the text itself). With none,
+  "(sound: not found)":
+  - **VO+Shift+1 … 0** sets that hot spot on the item in VoiceOver's cursor ("Hot spot 1 set"), or removes it when
+    the cursor is on its item ("Hot spot 1 removed"; Apple: jump to it, then VO-Shift with the same number).
+  - **VO+1 … 0** jumps to the hot spot as the rotor's jumps do; **VO+Command+1 … 0** says its item without moving.
+  - **VO+Command+Shift+1 … 0** toggles watching it for changes ("Watching hot spot 1" / "Stopped watching hot spot
+    1"): while watched, a change to its item's text or value (a field's or range's value, else its text) is said by
+    VoiceOver alone as the item's new text, wherever its cursor is, as the page watches the item under the cursor
+    (it watches the item by its `backendDOMNodeId`). A change something else says already is said once: the
+    focused element's (focus speech), a live region's (with VoiceOver's web announcements on), or one under the
+    cursor that its "changes under VoiceOver cursor" announcements say.
+  - **VO+Shift+X** opens the Hot Spot Chooser, the hot spots by number (1 to 9, then 0), which filters, moves and
+    jumps as the Item Chooser does ("Hot Spot Chooser" is said as it opens).
+  - **VO+} / VO+{** move to the next / previous hot spot in the page's order; **VO+] / VO+[** to the next / previous
+    window spot of all, the web spots set and the auto web spots (VO+Command+] / [ keep to the web spots set).
+  - Apple names the commands but prints none of the words: the confirmations, the toggle's words, the chooser's
+    items and the watched change's wording are low confidence. `VO+Shift+!` and Playwright's `Digit1` work too.
 - Quick Nav, VO-arrow cursor navigation and interacting with groups are simulated as the VoiceOver cursor's section
   above describes.
 

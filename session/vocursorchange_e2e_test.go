@@ -85,4 +85,77 @@ x.addEventListener('click', () => x.setAttribute('aria-expanded', x.getAttribute
 
 	// Not on the cursor's item: nothing.
 	step("elsewhere", nil, nil, js(`document.getElementById('c').setAttribute('aria-checked', 'false')`))
+
+	// A watched hot spot (VO+Command+Shift+number): a change to its item's
+	// text or value is said as its new text, by VoiceOver alone, wherever
+	// the cursor is; once, with the cursor on it. Unwatched, or removed,
+	// nothing.
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<p id="chat">No messages</p><div role="slider" id="v" aria-label="Volume" aria-valuenow="3"></div>')`))
+	TakeAnnouncements(b)
+	browseStep(t, b, press("VO+Shift+End"), press("VO+ArrowLeft")) // the chat
+	step("set hot spot", []string{"Hot spot 1 set"}, nil, press("VO+Shift+1"))
+	step("change, not watched", nil, nil, js(`document.getElementById('chat').textContent = 'Ann: hi'`))
+	step("watch", []string{"Watching hot spot 1"}, nil, press("VO+Command+Shift+1"))
+	browseStep(t, b, press("VO+Shift+Home"))
+	step("watched change", []string{"Bob: hello"}, nil, js(`document.getElementById('chat').textContent = 'Bob: hello'`))
+	step("same text", nil, nil, js(`document.getElementById('chat').textContent = 'Bob: hello'`))
+	step("describe", []string{"Bob: hello"}, nil, press("VO+Command+1"))
+	step("jump", []string{"Bob: hello"}, nil, press("VO+1"))
+	step("watched change, cursor on it", []string{"Cy: hey"}, nil, js(`document.getElementById('chat').textContent = 'Cy: hey'`))
+	// A value: the slider's, watched from elsewhere.
+	browseStep(t, b, press("VO+Shift+End"))
+	step("set hot spot 2", []string{"Hot spot 2 set"}, nil, press("VO+Shift+2"))
+	step("watch 2", []string{"Watching hot spot 2"}, nil, press("VO+Command+Shift+2"))
+	browseStep(t, b, press("VO+Shift+Home"))
+	step("watched value", []string{"7"}, nil, js(`document.getElementById('v').setAttribute('aria-valuenow', '7')`))
+	step("unwatch", []string{"Stopped watching hot spot 1"}, nil, press("VO+Command+Shift+1"))
+	step("unwatched change", nil, nil, js(`document.getElementById('chat').textContent = 'Dee: bye'`))
+	step("jump to 2", []string{"Volume slider"}, nil, press("VO+2"))
+	step("remove watched 2", []string{"Hot spot 2 removed"}, nil, press("VO+Shift+2"))
+	browseStep(t, b, press("VO+Shift+Home"))
+	step("removed hot spot's change", nil, nil, js(`document.getElementById('v').setAttribute('aria-valuenow', '9')`))
+}
+
+// A hot spot on a run of text is kept on its element only when the text is
+// all the element holds: in a mixed paragraph, or loose in the body, it stays
+// on the text itself, so each run is its own spot and a watch reads only it.
+func TestE2EVoiceOverHotSpotTextRuns(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	SetVoiceOverHints(b, false)
+	do(t, b, js(`document.body.innerHTML = '<h1>Top</h1><p id="m">Hello <b>world</b> again</p>Loose text<p>End</p>'`))
+	TakeAnnouncements(b)
+	step := func(name string, want []string, as ...action.Action) {
+		t.Helper()
+		_, vo, _ := browseStep(t, b, as...)
+		if v, _ := heardBoth(t, b, "", 300*time.Millisecond); len(v) > 0 {
+			vo = append(vo, v...)
+		}
+		if !sameSpeech(vo, want) {
+			t.Errorf("%s: VoiceOver %q; want %q", name, vo, want)
+		}
+	}
+	// to puts the cursor on the n-th item after the heading (1 Hello, 2
+	// world, 3 again, 4 Loose text, 5 End).
+	to := func(n int) {
+		t.Helper()
+		browseStep(t, b, press("VO+Shift+Home"))
+		for range n {
+			browseStep(t, b, press("VO+ArrowRight"))
+		}
+	}
+	to(3)
+	step("set 3 on again", []string{"Hot spot 3 set"}, press("VO+Shift+3"))
+	to(1)
+	step("set 4 on Hello", []string{"Hot spot 4 set"}, press("VO+Shift+4"))
+	step("3 is not removed from Hello", []string{"Hot spot 3 set"}, press("VO+Shift+3"))
+	step("jump 3", []string{"Hello"}, press("VO+3"))
+	step("remove 3", []string{"Hot spot 3 removed"}, press("VO+Shift+3"))
+	to(4)
+	step("set 5 on loose text", []string{"Hot spot 5 set"}, press("VO+Shift+5"))
+	step("watch 5", []string{"Watching hot spot 5"}, press("VO+Command+Shift+5"))
+	to(5)
+	step("jump 5", []string{"Loose text"}, press("VO+5"))
+	to(5)
+	step("unrelated change", nil, js(`document.getElementById('m').lastChild.textContent = ' later'`))
 }
