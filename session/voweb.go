@@ -8,11 +8,11 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
-// VoiceOver Utility's Web > Navigation settings
+// VoiceOver Utility's Web > Navigation and Web Rotor settings
 // (https://support.apple.com/guide/voiceover/cpvouwebnavigation/mac), which
 // the preset sets (preset.Preset's VoiceOverNavigateImages,
 // VoiceOverWebAnnouncementsOff, VoiceOverRowColumnNumbersOff,
-// VoiceOverGroupTableItems):
+// VoiceOverGroupTableItems, VoiceOverWebRotor):
 //
 //   - Navigate Images: With Descriptions (the default) is an image item for
 //     the VoiceOver cursor only when it has a name (alt text); Never makes
@@ -52,7 +52,7 @@ import (
 // VO-Command-F / N, the hot and window spots, single-key Quick Nav and the
 // find commands are unaffected (voRotorItems).
 
-// voWebSettings are VoiceOver's Web > Navigation settings, the zero value
+// voWebSettings are VoiceOver's Web > Navigation and Web Rotor settings, the zero value
 // its defaults.
 type voWebSettings struct {
 	images           preset.VoiceOverNavigateImages
