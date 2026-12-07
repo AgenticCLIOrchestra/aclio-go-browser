@@ -418,3 +418,22 @@ func TestE2EVoiceOverSortButton(t *testing.T) {
 		t.Errorf("VO+Space on the sort button: title %v (%v), want it clicked", title, err)
 	}
 }
+
+// VO-Space presses the item under the VoiceOver cursor: a cell the cursor
+// walked back onto is clicked itself, not a control that kept focus in it;
+// only the sort button VO-Vertical Line moved to is pressed.
+func TestE2EVoiceOverSpaceOnCellWithFocusedButton(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>start</title>
+<table><caption>Items</caption>
+<tr><th>Title</th><th>Year</th></tr>
+<tr><td onclick="document.title='cell'"><button onclick="event.stopPropagation();document.title='edit'">Edit</button> Alpha</td><td>1999</td></tr>
+<tr><td>Beta</td><td>2005</td></tr>
+</table>`), "/")
+	for _, k := range []string{"Tab", "Tab", "VO+ArrowRight", "VO+ArrowLeft", "VO+Space"} {
+		browseStep(t, b, press(k))
+	}
+	if title, err := b.active.Evaluate(`() => document.title`); err != nil || title != "cell" {
+		t.Errorf("VO+Space on the cell: title %v (%v), want the cell clicked", title, err)
+	}
+}

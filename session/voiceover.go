@@ -167,6 +167,10 @@ type voCursor struct {
 	// are the item's (see voLocate).
 	item    string
 	backend int
+	// sortButton is the backendDOMNodeId of the sort button VO+| moved the
+	// cursor to (inside the item, a table cell read as one), for VO+Space to
+	// press; 0 once the cursor moved to another item.
+	sortButton int
 	// area is the accessibility node id of a child frame's web area the
 	// cursor is on (VO+Shift+Fn+F5 over the frame's blank part), with item
 	// "": VO+Fn+F3 describes it, and VO+ArrowRight goes to the frame's first
@@ -2263,6 +2267,9 @@ func voCursorOf(a *announcer) *voCursor {
 // voSetItem puts cur on t's item n: off the control it interacts with, it
 // stops interacting with it.
 func voSetItem(cur *voCursor, t *voTree, n int) {
+	if cur.item != t.nodes[n].id {
+		cur.sortButton = 0
+	}
 	cur.item, cur.backend, cur.area = t.nodes[n].id, t.nodes[n].backend, ""
 	if cur.control != "" && cur.control != cur.item {
 		voStopControl(cur)
@@ -2550,7 +2557,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if item < 0 {
 			return msg("The VoiceOver cursor isn't on an item: nothing happened. " + voHandled)
 		}
-		if err := voActivate(a, t, voFocusedInCell(a, t, item)); err != nil {
+		if err := voActivate(a, t, voFocusedInCell(cur, t, item)); err != nil {
 			return nil, err
 		}
 		return msg("VoiceOver performed the default action of the item under the VoiceOver cursor (a click, or focus for a text field). " + voHandled)
@@ -3190,14 +3197,14 @@ const voActivateJS = `function () {
 }`
 
 // voFocusedInCell is what VO-Space presses with the VoiceOver cursor on
-// item n: in a table cell or header (read as one item), the element with
-// keyboard focus inside it, as the cursor put it there (VO-Vertical Line's
-// sort button, "then press VO-Space bar"); else n.
-func voFocusedInCell(a *announcer, t *voTree, n int) int {
-	if !slices.Contains(cellRoles, t.nodes[n].role) || a.last == nil || a.last.NodeID == 0 {
+// item n: in a table cell or header (read as one item), the sort button
+// VO-Vertical Line moved the cursor to ("then press VO-Space bar"); else n.
+// A control that merely keeps focus in the cell isn't pressed.
+func voFocusedInCell(cur *voCursor, t *voTree, n int) int {
+	if cur.sortButton == 0 || !slices.Contains(cellRoles, t.nodes[n].role) {
 		return n
 	}
-	f, ok := t.byBackend[a.last.NodeID]
+	f, ok := t.byBackend[cur.sortButton]
 	if !ok || f == n {
 		return n
 	}

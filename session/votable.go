@@ -385,6 +385,7 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 		if err != nil {
 			return nil, true, err
 		}
+		cur.sortButton = t.nodes[target].backend
 		return handled("VoiceOver moved its cursor to the sort button in the column header of its column (VO+Space presses it). " + voHandled)
 	}
 	if i < 0 {
