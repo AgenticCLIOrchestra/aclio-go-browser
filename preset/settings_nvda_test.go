@@ -176,6 +176,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		s.Gestures = map[string]string{
 			"kb:j": "nextArticle", "kb:shift+j": "previousArticle", "NVDA+Control+t": "nextToggleButton",
 			"kb:alt+windows+=": "previousClickable", "kb:ctrl+shift++": "nextReference", "kb:9": "nextMenuItem",
+			"kb:numLockNumpad5": "nextTab", "kb:numpad7": "nextMath", "kb:launchMediaPlayer": "nextSlider", "kb:f24": "previousTab",
 		}
 	})
 	if err := Validate(p); err != nil {
@@ -199,6 +200,9 @@ func TestValidateNVDASettings(t *testing.T) {
 		"two letters":        {map[string]string{"kb:shift+jj": "nextArticle"}, "isn't a key"},
 		"playwright name":    {map[string]string{"kb:arrowdown": "nextArticle"}, "isn't a key"},
 		"empty":              {map[string]string{"kb:": "nextArticle"}, "isn't a key"},
+		"numpad home":        {map[string]string{"kb:numpadhome": "nextArticle"}, "isn't a key"},
+		"numpad zero":        {map[string]string{"kb:numpad0": "nextArticle"}, "isn't a key"},
+		"media select":       {map[string]string{"kb:launchmediaselect": "nextArticle"}, "isn't a key"},
 		"modifier order":     {map[string]string{"kb:nvda+shift+j": "nextArticle", "kb:shift+nvda+j": "nextTab"}, "the same key"},
 		"ctrl or control":    {map[string]string{"kb:ctrl+j": "nextArticle", "kb:control+j": "nextTab"}, "the same key"},
 		"same key twice":     {map[string]string{"kb:j": "nextArticle", "J": "nextTab"}, "the same key"},

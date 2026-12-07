@@ -339,21 +339,21 @@ var nvdaUnsimulatedGestureItems = []string{"verticalParagraph", "sameStyle", "di
 // nvdaGestureModifiers are the modifier names a gesture id may have.
 var nvdaGestureModifiers = []string{"nvda", "ctrl", "control", "alt", "shift", "windows"}
 
-// nvdaKeyNames are NVDA's names (keyboardHandler vkCodes) of keys that aren't
-// one character, lower-cased.
+// nvdaKeyNames are NVDA's key names (source/vkCodes.py byCode, lower-cased)
+// of keys that aren't one character, without the mouse buttons and modifiers.
 var nvdaKeyNames = func() map[string]bool {
 	m := map[string]bool{}
-	for _, n := range strings.Fields(`backspace tab pause capslock escape space pageup pagedown end home
-		leftarrow uparrow rightarrow downarrow insert delete enter numlock scrolllock applications printscreen
-		numpadmultiply numpadplus numpadminus numpaddivide numpadenter numpaddelete numpadinsert numpadhome
-		numpadend numpadpageup numpadpagedown numpadleftarrow numpaduparrow numpadrightarrow numpaddownarrow
-		browserback browserforward browserrefresh browserstop browsersearch browserfavorites
-		browserhome volumemute volumedown volumeup medianexttrack mediaprevtrack mediastop
-		mediaplaypause launchmail launchmediaselect launchapp1 launchapp2 sleep`) {
+	for _, n := range strings.Fields(`break backspace tab numpad5 enter numpadenter pause capslock
+		imefinalmode escape imeconvert imenonconvert imeaccept imemodechange space pageup numpad9
+		pagedown numpad3 end numpad1 home numpad7 leftarrow numpad4 uparrow numpad8 rightarrow
+		numpad6 downarrow numpad2 select print execute printscreen insert numpadinsert delete
+		numpaddelete help applications sleep numlocknumpad0 numlocknumpad1 numlocknumpad2
+		numlocknumpad3 numlocknumpad4 numlocknumpad5 numlocknumpad6 numlocknumpad7 numlocknumpad8
+		numlocknumpad9 numpadmultiply numpadplus numpadseparator numpadminus numpaddecimal
+		numpaddivide numlock scrolllock browserback browserforward browserrefresh browserstop
+		browsersearch browserfavorites browserhome volumemute volumedown volumeup medianexttrack
+		mediaprevtrack mediastop mediaplaypause launchmail launchmediaplayer launchapp1 launchapp2`) {
 		m[n] = true
-	}
-	for i := 0; i <= 9; i++ {
-		m[fmt.Sprintf("numpad%d", i)] = true
 	}
 	for i := 1; i <= 24; i++ {
 		m[fmt.Sprintf("f%d", i)] = true
