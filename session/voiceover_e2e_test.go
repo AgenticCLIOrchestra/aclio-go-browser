@@ -1650,6 +1650,22 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "overlapped by Banner"})
 	do(t, b, js(`document.getElementById('over').remove()`))
 	browseStep(t, b)
+	// An item drawn beneath the heading doesn't overlap it.
+	do(t, b, js(`(() => {
+		const d = document.createElement('div');
+		d.id = 'under';
+		d.textContent = 'Under';
+		const h = document.querySelector('h1');
+		const r = h.getBoundingClientRect();
+		h.style.cssText = 'position:relative;z-index:2;background:#fff';
+		d.style.cssText = 'position:absolute;z-index:1;left:' + (r.x + scrollX) + 'px;top:' + (r.y + scrollY) + 'px;width:80px;height:10px';
+		document.body.appendChild(d);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "nothing overlaps it"})
+	do(t, b, js(`(() => { document.getElementById('under').remove(); document.querySelector('h1').style.cssText = ''; })()`))
+	browseStep(t, b)
 
 	// The pointer over an iframe's empty part: VoiceOver describes the
 	// frame's own web area, as Chromium's hit test stops there.

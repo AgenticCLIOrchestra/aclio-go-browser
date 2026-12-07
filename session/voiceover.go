@@ -4770,7 +4770,8 @@ func voPageOrigin(a *announcer) (win, screen [2]float64, err error) {
 // is in; pressed again (again true) "Hear the position of the current item
 // and whether anything overlaps it", its box's top left on the screen in
 // points (as VO-Fn-F5-F5 words the pointer's) then the items whose boxes
-// cover part of it (any other item's but those it is in or holds). Apple
+// cover part of it and are painted above it (any other item's but those it is
+// in or holds). Apple
 // prints no words for either (voWords, low confidence).
 func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 	handled := func(msg string) (*string, bool, error) { return &msg, true, nil }
@@ -4812,12 +4813,20 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 	var over []string
 	boxOf := voBoxer(a, t)
 	for _, o := range voFlat(t, t.root, nil) {
-		if len(over) == 3 || o == n || voTreeRelated(t, o, n) {
+		if len(over) == 3 {
+			break
+		}
+		if o == n || voTreeRelated(t, o, n) {
 			continue
 		}
 		b, ok := boxOf(o)
 		const slack = 0.5 // boxes that only touch don't overlap
 		if !ok || min(b.right, box.right)-max(b.left, box.left) <= slack || min(b.bottom, box.bottom)-max(b.top, box.top) <= slack {
+			continue
+		}
+		cx := (max(b.left, box.left) + min(b.right, box.right)) / 2
+		cy := (max(b.top, box.top) + min(b.bottom, box.bottom)) / 2
+		if !voPaintedAbove(a, t, o, n, cx, cy) {
 			continue
 		}
 		if said := voSpeak(a, t, o); len(said) > 0 && said[0] != "" {
@@ -4832,6 +4841,45 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 		sayVOOwn(a, fmt.Sprintf(voWords["overlappedBy"], o))
 	}
 	return handled(fmt.Sprintf("VoiceOver said where the item in the VoiceOver cursor is on the screen, its top left in points, and the %d item(s) whose boxes overlap it (up to 3; the words are low confidence: Apple doesn't document them)", len(over)) + unchanged)
+}
+
+// voPaintedAbove reports whether item o is painted above item n at the
+// viewport point (x, y) (document.elementsFromPoint, topmost first: o's
+// element, or one inside it, comes before n's). False when either has no
+// element or the page can't say.
+func voPaintedAbove(a *announcer, t *voTree, o, n int, x, y float64) bool {
+	oe, ne := voElementOf(t, o), voElementOf(t, n)
+	if oe < 0 || ne < 0 || t.nodes[oe].backend == 0 || t.nodes[ne].backend == 0 {
+		return false
+	}
+	other, err := resolveBackend(a.cdp, t.nodes[oe].backend, voGroupName)
+	if err != nil || other == "" {
+		return false
+	}
+	item, err := resolveBackend(a.cdp, t.nodes[ne].backend, voGroupName)
+	if err != nil || item == "" {
+		return false
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	var res struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
+	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId": other,
+		"functionDeclaration": `function(item, x, y) {
+			const els = document.elementsFromPoint(x, y);
+			const oi = els.findIndex(e => this.contains(e));
+			const ii = els.findIndex(e => item.contains(e));
+			return oi >= 0 && (ii < 0 || oi < ii);
+		}`,
+		"arguments":     []map[string]any{{"objectId": item}, {"value": x}, {"value": y}},
+		"returnByValue": true,
+	}, &res); err != nil {
+		return false
+	}
+	return res.Result.Value
 }
 
 // voTreeRelated reports whether node o of t is node n's ancestor or

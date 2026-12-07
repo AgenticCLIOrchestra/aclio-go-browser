@@ -57,7 +57,7 @@ const voNotificationsKept = 20
 // voCommand is one of VoiceOver's commands as its Commands menu and
 // keyboard help give it: the key as written, Apple's category and the
 // description, worded as Apple's command tables word the command
-// (navigation cpvokys03, interaction cpvokys07, finding cpvokys08, web
+// (navigation cpvokys04, interaction cpvokys07, finding cpvokys08, web
 // vo27972, general cpvokys01). Apple doesn't print what keyboard help says,
 // so the descriptions are of medium (Apple's own words) to low (shortened
 // or reworded) confidence.
@@ -95,7 +95,7 @@ var voCommandTable = slices.Concat([]voCommand{
 	{"VO+Q", "General", "Turn single-key Quick Nav on or off"},
 	{"VO+Shift+Q", "General", "Turn arrow-key Quick Nav on or off"},
 	{"VO+V", "General", "Open the Verbosity rotor"},
-	// Navigation (cpvokys03; Home and End cpvokys04).
+	// Navigation (cpvokys04).
 	{"VO+ArrowRight", "Navigation", "Move to next item"},
 	{"VO+ArrowLeft", "Navigation", "Move to previous item"},
 	{"VO+ArrowUp", "Navigation", "Move the VoiceOver cursor up"},
