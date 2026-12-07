@@ -557,7 +557,7 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		k.vo = true // the VO lock: the key is VO and the key
 	}
 	if !k.vo {
-		return voQuickNavKey(a, k, chord)
+		return voQuickNavChecked(a, k, chord)
 	}
 	if voDoubleH(key) {
 		return voOpenCommands(a)
@@ -576,6 +576,22 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 	}
 	ok, msg, err := voKeyCommand(a, k)
 	if err == nil {
+		if left := voMultiSelectLeft(a); left != "" && msg != nil {
+			s := *msg + left
+			msg = &s
+		}
+	}
+	return ok, msg, err
+}
+
+// voQuickNavChecked is voQuickNavKey with the multiple selection check of
+// voKey: Quick Nav moves the cursor through voCursorKey, not voKey.
+func voQuickNavChecked(a *announcer, k key, chord string) (bool, *string, error) {
+	if a.page != nil {
+		voCursorOf(a).keyTree = nil
+	}
+	ok, msg, err := voQuickNavKey(a, k, chord)
+	if err == nil && ok {
 		if left := voMultiSelectLeft(a); left != "" && msg != nil {
 			s := *msg + left
 			msg = &s

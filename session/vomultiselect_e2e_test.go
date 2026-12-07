@@ -97,6 +97,10 @@ func TestE2EVoiceOverMultipleSelection(t *testing.T) {
 		{"VO+Command+Return", "started multiple selection", " | red | lb", false, false},
 		{"Escape", "", " | red | lb", false, false},
 		{"VO+Shift+Fn+F3", "", " | red | lb", true, false},
+		// Arrow-key Quick Nav's Left+Down (VO-Shift-Up) out of the list stops it.
+		{"VO+Shift+Q", "", " | red | lb", true, false},
+		{"VO+Command+Return", "started multiple selection", " | red,blue | lb", false, false},
+		{"ArrowLeft+ArrowDown", "stopped multiple selection", " | red,blue | lb", true, false},
 	} {
 		nvda, _, results := browseStep(t, b, press(c.key))
 		res := strings.Join(results, " ")
