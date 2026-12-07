@@ -10,6 +10,8 @@ func TestVoDigitsKeepsVoiceOverCounts(t *testing.T) {
 		"heading level 2":    "heading level 2",
 		"list 12 items 2026": "list 12 items 2 0 2 6",
 		"12 spaces":          "12 spaces",
+		// Page text shaped like VoiceOver's counts stays whole too (documented).
+		"Page 3 of 12, 15 items left": "Page 3 of 12, 15 items left",
 	} {
 		if got := voDigits(in); got != want {
 			t.Errorf("voDigits(%q) = %q, want %q", in, got, want)

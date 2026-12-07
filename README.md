@@ -858,7 +858,9 @@ only in NVDA's focus mode.
     leaves them unspoken.
   - **Read numbers as**: Words (the default) reads a number as written; Digits digit by digit ("123" is "1 2 3").
     These three act on everything VoiceOver reads but its own wording, as the punctuation level does: the echo, VO+L /
-    P / S / W, VO+A and the cursor's moves.
+    P / S / W, VO+A and the cursor's moves. Digits also leaves whole any text that looks like VoiceOver's own counts
+    ("3 of 12", "12 items", "level 2", "row 3", "column 4", "12 spaces"), because those words reach it mixed with
+    the page's text: a page that writes "15 items left" itself is not split either.
   - **Line Indentation** ("the number of spaces and tabs, or … the level of indentation (spoken or sounded)"): before
     the line the caret arrives on in a field (and a line VoiceOver reads interacting with a text area), Speak Spaces and
     Tabs says its leading white space ("4 spaces", "1 tab 2 spaces"), Speak Level its level ("indent level 1": a tab or
