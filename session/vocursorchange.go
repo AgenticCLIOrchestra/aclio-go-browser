@@ -111,7 +111,8 @@ func voWatchCursor(a *announcer) {
 	if w.page == a.page && w.backend == id {
 		return
 	}
-	*w = voWatch{page: a.page, backend: id, token: w.token + 1}
+	// The row count baseline stays across moves, so a table is read once.
+	*w = voWatch{page: a.page, backend: id, token: w.token + 1, rowsTable: w.rowsTable, rows: w.rows}
 	if id == 0 {
 		return
 	}
@@ -134,8 +135,16 @@ func voWatchCursor(a *announcer) {
 		return
 	}
 	if tbl := res.Result.ObjectID; tbl != "" {
-		if te, err := focusedOf(a.cdp, tbl); err == nil && te != nil {
-			w.rowsTable, w.rows = te.NodeID, te.TableRows
+		var desc struct {
+			Node struct {
+				BackendNodeID int `json:"backendNodeId"`
+			} `json:"node"`
+		}
+		// Only a table not seen before is read (its row count is the baseline).
+		if cdpSend(a.cdp, "DOM.describeNode", map[string]any{"objectId": tbl}, &desc) != nil || desc.Node.BackendNodeID == 0 || desc.Node.BackendNodeID != w.rowsTable {
+			if te, err := focusedOf(a.cdp, tbl); err == nil && te != nil {
+				w.rowsTable, w.rows = te.NodeID, te.TableRows
+			}
 		}
 	}
 	if a.last != nil && a.last.NodeID == id {
