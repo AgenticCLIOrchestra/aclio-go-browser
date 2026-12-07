@@ -755,38 +755,36 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"Go", "button", buttonHint}) {
 		t.Errorf("VO+ArrowRight after VO+B: VoiceOver %q, want the button after the link", vo)
 	}
-	// Off a table, VO-Up / VO-Down move to the item on the line above /
-	// below, by the items' boxes, said as VO-Right says it: up from the
-	// button over the list's items to the image, down again; at the top
-	// line VoiceOver plays its boundary sound. NVDA hears none of it.
+	// Off a table and a control VoiceOver interacts with, VO-Up / VO-Down
+	// move by the rotor's current list in DOM order ("Moving up and down in
+	// DOM mode is based on items included in the VoiceOver rotor"), as
+	// VO-Command-Up / Down do: before any list is chosen, Headings. Up from
+	// the button to the heading; with none that way VoiceOver plays its
+	// not-found sound. NVDA hears none of it.
 	for _, c := range []struct {
 		key    string
 		want   []string
 		result string
 	}{
-		{"VO+ArrowUp", []string{"Pears", "2 of 2"}, ""},
-		{"VO+ArrowUp", []string{"Apples", "1 of 2"}, ""},
-		{"VO+ArrowUp", []string{"Logo", "image"}, ""},
-		{"VO+ArrowUp", []string{"Fresh fruit daily. Order today."}, ""},
-		{"VO+ArrowDown", []string{"Logo", "image"}, ""},
-		{"VO+ArrowDown", []string{"Apples", "1 of 2"}, ""},
-		{"VO+Shift+Home", []string{"Welcome", "heading level 1"}, ""},
-		{"VO+ArrowUp", []string{voSoundBoundary}, "top line"},
-		{"VO+ArrowDown", []string{"Fresh fruit daily. Order today."}, ""},
+		{"VO+ArrowUp", []string{"Welcome heading level 1"}, "previous item of its Headings list"},
+		{"VO+ArrowUp", []string{voSoundNotFound}, "no previous item"},
+		{"VO+ArrowDown", []string{voSoundNotFound}, "no next item"},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 || !sameSpeech(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) || !strings.Contains(results[0], "didn't reach the page") {
 			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
 		}
 	}
-	// Down onto the link and button's line: the link, under the list's
-	// items, focused as VO-Right focuses it; below it the boundary.
-	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight")) // Logo, list, Apples, Pears
-	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowDown")); !reflect.DeepEqual(nvda, []string{"Top", "link"}) || !reflect.DeepEqual(vo, []string{"Top", "link", linkHint}) {
-		t.Errorf("VO+ArrowDown from Pears: NVDA %q, VoiceOver %q, want the link focused", nvda, vo)
+	// With the rotor on Links, VO-Down goes to the next link, focused as a
+	// rotor jump focuses it; past the last link the not-found sound.
+	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowRight")); !reflect.DeepEqual(vo, []string{"Links"}) {
+		t.Errorf("VO+Command+ArrowRight: VoiceOver %q, want Links", vo)
 	}
-	if nvda, vo, results := browseStep(t, b, press("VO+ArrowDown")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{voSoundBoundary}) || len(results) != 1 || !strings.Contains(results[0], "bottom line") {
-		t.Errorf("VO+ArrowDown at the bottom: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowDown")); !reflect.DeepEqual(nvda, []string{"Top", "link"}) || !reflect.DeepEqual(vo, []string{"Top", "link", linkHint}) {
+		t.Errorf("VO+ArrowDown from the heading: NVDA %q, VoiceOver %q, want the link focused", nvda, vo)
+	}
+	if nvda, vo, results := browseStep(t, b, press("VO+ArrowDown")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{voSoundNotFound}) || len(results) != 1 || !strings.Contains(results[0], "no next item") {
+		t.Errorf("VO+ArrowDown past the last link: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
 	// On the link, neither a group nor a control: VO+Shift+ArrowDown has
 	// nothing to interact with.
