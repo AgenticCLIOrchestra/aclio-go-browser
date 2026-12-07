@@ -321,7 +321,7 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   stepped over; inside a group they stay in it (at its last or first item, the cursor stays, with the boundary sound). **VO+Home / VO+End**
   go to the first / last item at that level, **VO+Shift+Home / VO+Shift+End** to the first / last item of the web
   page ([webpage tables](https://support.apple.com/guide/voiceover/webpage-tables-vo27958/mac)), as do
-  **VO+Command+Home / VO+Command+End** ("Move to the top of a window", "Move to the lower-right of a window",
+  **VO+Command+Home / VO+Command+End** ("Move to the top of a window", "Move to the lower-right corner of a window",
   [navigation commands](https://support.apple.com/guide/voiceover/cpvokys04/mac)) in a web page.
 - **VO+Shift+ArrowDown** interacts with the group under the cursor, onto its first item, playing VoiceOver's interact
   sound first, `(sound: interact)`; **VO+Shift+ArrowUp** stops, back on the group, playing `(sound: stop interacting)`
@@ -1135,9 +1135,29 @@ F7 are the Mac's media keys and no VoiceOver command. From Apple's VoiceOver gui
   size and position in", taken as Points): "x 120, y 340". The window's chrome is taken as above the page (a headless
   window has none, so both are the page's); page zoom isn't counted. Apple doesn't document the words: low
   confidence, kept in `voWords`. A fourth press describes the item again.
+- **VO+Fn+Command+F3** ("Hear the dimensions of the current item and the section of the screen where it's located",
+  [cpvokys03](https://support.apple.com/guide/voiceover/cpvokys03/mac)) says the width and height of the VoiceOver
+  cursor's item, its box in points, then the ninth of the screen the part of it on the screen is centred in ("not on the screen" when none is): "width 200, height 40", "top left of
+  the screen" ("center of the screen" in the middle). Twice (VO-Fn-Command-F3-F3, "Hear the position of the current
+  item and whether anything overlaps it") it says its box's top left on the screen as VO+Fn+F5-F5 words the pointer's,
+  "x 120, y 340", then "nothing overlaps it", or "overlapped by" and the name of each other item (up to three, not one it
+  is in or holds, nor one inside an item already listed: a dialog counts once, not with each item in it) whose box covers part of it and is painted above it (not one drawn beneath it; a
+  click-through `pointer-events: none` overlay counts, and so does one below the fold: the order is the page's own
+  paint order from a DOM snapshot, which the page's
+  MutationObservers can't see). Apple doesn't document the words: low confidence, kept in `voWords`.
+- **VO+Fn+F3 in a text field VoiceOver interacts with** (VO+Shift+ArrowDown; Apple's text commands,
+  [cpvokys06](https://support.apple.com/guide/voiceover/cpvokys06/mac): "Reads the current word and character in the
+  VoiceOver cursor") says the word at VoiceOver's own position in the text (the one VO+arrows read last, else the first)
+  and its character there ("cd", "c"). Twice ("Reads the total number of lines and the number of visible lines in a
+  document") it says the text's lines as laid out and how many the field shows: "3 lines", "2 visible" (low confidence
+  on the words). Off a text field, VO+Fn+F3 describes the item as above.
 - **VO+Fn+F2** summarises the window: its title, which Chrome on a Mac gives without " - Google Chrome"
   (`Browser::GetWindowTitleForCurrentTab` adds no application name on Mac), or the page's address when it has no title.
-- **VO+Fn+F7** reads the date and time, in macOS's long format: "Sunday, December 6, 2026 at 3:45 PM".
+- **VO+Fn+F7** reads the date and time, in macOS's long format: "Sunday, December 6, 2026 at 3:45 PM". Twice and three
+  times (VO-Fn-F7-F7, VO-Fn-F7-F7-F7) it reads the Mac's battery and network status: the simulation has neither, so
+  VoiceOver says nothing and the result says so.
+- **VO+Slash** ("Create a custom label", [cpvokys07](https://support.apple.com/guide/voiceover/cpvokys07/mac)) is not
+  simulated: nothing is said, and the result says so.
 - **VO+Tab** makes VoiceOver ignore the next key: a VO key then reaches the page as the keys it is, Control+Alt with
   it ("Control+Alt+z"); any other key goes on as ever.
 

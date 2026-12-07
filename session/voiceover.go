@@ -2341,7 +2341,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line and VO+Return starts and stops a text selection), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (the next / previous item of the rotor's list; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T, VO+Command+Y / VO+Command+Shift+Y and VO+| (the sort button in the column header), VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line and VO+Return starts and stops a text selection), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (the next / previous item of the rotor's list; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T, VO+Command+Y / VO+Command+Shift+Y and VO+| (the sort button in the column header), VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3 (interacting with a text field: the word and character, twice: the line counts), VO+Fn+Command+F3 (the item's size and place, twice: its position and what overlaps it), VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -3454,24 +3454,50 @@ func voBoxOf(a *announcer, t *voTree, n int) (voBox, bool) {
 // element's border box, in viewport pixels), instead of a round trip per
 // item. What the snapshot lacks (an item in a frame) falls back to voBoxOf.
 func voBoxer(a *announcer, t *voTree) func(n int) (voBox, bool) {
-	var snap struct {
-		Documents []struct {
-			Nodes struct {
-				BackendNodeID []int `json:"backendNodeId"`
-			} `json:"nodes"`
-			Layout struct {
-				NodeIndex []int       `json:"nodeIndex"`
-				Bounds    [][]float64 `json:"bounds"`
-			} `json:"layout"`
-			TextBoxes struct {
-				LayoutIndex []int       `json:"layoutIndex"`
-				Bounds      [][]float64 `json:"bounds"`
-			} `json:"textBoxes"`
-			ScrollOffsetX float64 `json:"scrollOffsetX"`
-			ScrollOffsetY float64 `json:"scrollOffsetY"`
-		} `json:"documents"`
+	return voBoxerFrom(a, t, voCapture(a, nil))
+}
+
+// voSnapshot is the part of a DOMSnapshot.captureSnapshot the VoiceOver
+// reports read: node ids and parents, layout bounds and styles, text boxes.
+type voSnapshot struct {
+	Documents []struct {
+		Nodes struct {
+			BackendNodeID []int `json:"backendNodeId"`
+			ParentIndex   []int `json:"parentIndex"`
+		} `json:"nodes"`
+		Layout struct {
+			NodeIndex       []int       `json:"nodeIndex"`
+			Bounds          [][]float64 `json:"bounds"`
+			Styles          [][]int     `json:"styles"`
+			StackingContext struct {
+				Index []int `json:"index"`
+			} `json:"stackingContexts"`
+		} `json:"layout"`
+		TextBoxes struct {
+			LayoutIndex []int       `json:"layoutIndex"`
+			Bounds      [][]float64 `json:"bounds"`
+		} `json:"textBoxes"`
+		ScrollOffsetX float64 `json:"scrollOffsetX"`
+		ScrollOffsetY float64 `json:"scrollOffsetY"`
+	} `json:"documents"`
+	Strings []string `json:"strings"`
+}
+
+// voCapture takes one DOMSnapshot.captureSnapshot with DOM rects and the
+// given computed styles; nil when it can't be taken.
+func voCapture(a *announcer, styles []string) *voSnapshot {
+	if styles == nil {
+		styles = []string{}
 	}
-	if err := cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{}, "includeDOMRects": true}, &snap); err != nil || len(snap.Documents) == 0 {
+	var snap voSnapshot
+	if err := cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": styles, "includeDOMRects": true}, &snap); err != nil || len(snap.Documents) == 0 {
+		return nil
+	}
+	return &snap
+}
+
+func voBoxerFrom(a *announcer, t *voTree, snap *voSnapshot) func(n int) (voBox, bool) {
+	if snap == nil {
 		return func(n int) (voBox, bool) { return voBoxOf(a, t, n) }
 	}
 	d := snap.Documents[0]
@@ -3744,6 +3770,24 @@ var voWords = map[string]string{
 	// (Announcements' "Speak size and position in", Points taken as set;
 	// low confidence: Apple publishes no words for it).
 	"pointerAt": "x %d, y %d",
+
+	// VO-Fn-Command-F3: the item's width and height in points and the part
+	// of the screen it is in; pressed again its top left ("pointerAt") and
+	// what overlaps it. VO-Fn-F3-F3 in a text field VoiceOver interacts with:
+	// its line counts. Low confidence: Apple publishes no words for them.
+	"itemSize":      "width %d, height %d",
+	"screenSection": "%s of the screen",
+	"screenTop":     "top",
+	"screenBottom":  "bottom",
+	"screenLeft":    "left",
+	"screenRight":   "right",
+	"screenCenter":  "center",
+	"offScreen":     "not on the screen",
+	"noOverlap":     "nothing overlaps it",
+	"overlappedBy":  "overlapped by %s",
+	"lineCount":     "%d lines",
+	"lineCountOne":  "1 line",
+	"visibleLines":  "%d visible",
 
 	// A JavaScript dialog's role word (jsdialog.go): Chrome's tab-modal
 	// dialog sets no window role, so it has views' DialogDelegate default,
@@ -4343,7 +4387,16 @@ func voCharName(lang preset.Language, r rune, phonetic bool) string {
 //     page's (focusSelectionJS, as NVDA+Shift+Up reads it outside browse
 //     mode); with none, the not-found sound.
 //   - VO-Fn-F7 reads the date and time, in macOS's long format ("Sunday,
-//     December 6, 2026 at 3:45 PM").
+//     December 6, 2026 at 3:45 PM"). Pressed twice and three times it reads
+//     the Mac's battery and network status: not simulated, nothing said.
+//   - VO-Fn-Command-F3 says the size of the item in the VoiceOver cursor and
+//     the part of the screen it is in, pressed twice its position and what
+//     overlaps it (voItemPlaceReport, cpvokys03).
+//   - In a text field VoiceOver interacts with, VO-Fn-F3 reads the word and
+//     character at VoiceOver's position, pressed twice the text's line counts
+//     (voTextReport, cpvokys06).
+//   - VO-Slash, "Create a custom label" (cpvokys07), is not simulated: it is
+//     reported as such, and nothing is said.
 //   - VO-Tab ignores the next key: a VO key then reaches the page as the
 //     keys it is (Control+Option, so Control+Alt in Playwright's names);
 //     any other key goes on as ever, VoiceOver having nothing to do with it.
@@ -4424,6 +4477,9 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		sayVO(a, title)
 		return handled("VoiceOver read the window's title (Chrome's on a Mac: the page's title)" + unchanged)
 	case "vo+fn+f3":
+		if msg, ok, err := voTextReport(a); ok || err != nil {
+			return msg, true, err
+		}
 		said, ok, err := voCursorItemSpeech(a)
 		if err != nil {
 			return nil, true, err
@@ -4459,18 +4515,13 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		x, y := voPointer(a)
 		switch voCursorOf(a).repeats % 3 {
 		case 1, 2:
-			var w []float64
-			if err := evalValue(a, voWindowFrameJS, &w); err != nil {
+			win, screen, err := voPageOrigin(a)
+			if err != nil {
 				return nil, true, err
 			}
-			if len(w) != 4 {
-				w = make([]float64, 4)
-			}
-			// The window's chrome is taken as above the page, with any
-			// side borders even.
-			wx, wy := x+w[2]/2, y+w[3]-w[2]/2
+			wx, wy := x+win[0], y+win[1]
 			if voCursorOf(a).repeats%3 == 1 {
-				sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], int(math.Round(wx+w[0])), int(math.Round(wy+w[1]))))
+				sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], int(math.Round(x+screen[0])), int(math.Round(y+screen[1]))))
 				return handled("VoiceOver said where the mouse pointer is on the screen, in points from its top left (the words are an approximation: Apple doesn't document them; VO+Fn+F5 a third time says it in the window)" + unchanged)
 			}
 			sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], int(math.Round(wx)), int(math.Round(wy))))
@@ -4519,8 +4570,22 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		sayVO(a, s)
 		return handled("VoiceOver read the selected text" + unchanged)
 	case "vo+fn+f7":
+		// "Read the current date and time"; pressed again "Read the battery
+		// status of your Mac", a third time "Read the network status of your
+		// Mac" (cpvokys01). The simulated Mac has neither to report.
+		switch voCursorOf(a).repeats % 3 {
+		case 1:
+			return handled("VO+Fn+F7 pressed twice reads the Mac's battery status, which the simulation has none of: VoiceOver said nothing (not simulated)" + unchanged)
+		case 2:
+			return handled("VO+Fn+F7 pressed three times reads the Mac's network status, which the simulation has none of: VoiceOver said nothing (not simulated)" + unchanged)
+		}
 		sayVOOwn(a, clock().Format("Monday, January 2, 2006 at 3:04 PM"))
-		return handled("VoiceOver read the date and time" + unchanged)
+		return handled("VoiceOver read the date and time (VO+Fn+F7 again: the Mac's battery status, a third time its network status, neither simulated)" + unchanged)
+	case "vo+fn+cmd+f3":
+		return voItemPlaceReport(a, voCursorOf(a).repeats%2 == 1)
+	case "vo+slash", "vo+/":
+		// "Create a custom label" (cpvokys07).
+		return handled("VO+Slash creates a custom label for the item in the VoiceOver cursor, which the simulation doesn't do: VoiceOver opened no label field and said nothing (not simulated)" + unchanged)
 	case "vo+shift+i", "vo+shift+|":
 		// VO-Shift-I in Apple's web commands (vo27972/8), VO-Shift-Vertical
 		// Line on its current page.
@@ -4710,6 +4775,384 @@ func voWebAreaSpeech(a *announcer) ([]string, error) {
 // around the page: [screenX, screenY, outer width less inner width, outer
 // height less inner height], in CSS pixels (points at zoom 100%).
 const voWindowFrameJS = `[window.screenX, window.screenY, Math.max(0, window.outerWidth - window.innerWidth), Math.max(0, window.outerHeight - window.innerHeight)]`
+
+// voPageOrigin is where the top left of the page's viewport is in the window
+// and on the screen, in points (CSS pixels at zoom 100%): the window's
+// chrome is taken as above the page, with any side borders even.
+func voPageOrigin(a *announcer) (win, screen [2]float64, err error) {
+	var w []float64
+	if err := evalValue(a, voWindowFrameJS, &w); err != nil {
+		return win, screen, err
+	}
+	if len(w) != 4 {
+		w = make([]float64, 4)
+	}
+	win = [2]float64{w[2] / 2, w[3] - w[2]/2}
+	return win, [2]float64{win[0] + w[0], win[1] + w[1]}, nil
+}
+
+// voItemPlaceReport is VO-Fn-Command-F3 (cpvokys03): "Hear the dimensions of
+// the current item and the section of the screen where it's located", its
+// box's width and height in points then the ninth of the screen its centre
+// is in; pressed again (again true) "Hear the position of the current item
+// and whether anything overlaps it", its box's top left on the screen in
+// points (as VO-Fn-F5-F5 words the pointer's) then the items whose boxes
+// cover part of it and are painted above it (any other item's but those it is
+// in or holds). Apple prints no words for either (voWords, low confidence).
+func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
+	handled := func(msg string) (*string, bool, error) { return &msg, true, nil }
+	const unchanged = "; nothing changed, and the key didn't reach the page or NVDA."
+	t, item, err := voCursorItem(a)
+	if err != nil {
+		return nil, true, err
+	}
+	n := voPointerTarget(t, voCursorOf(a), item)
+	if n < 0 {
+		return handled("The VoiceOver cursor isn't on an item: there was no item to measure, and nothing was said" + unchanged)
+	}
+	box, ok := voBoxOf(a, t, n)
+	if !ok {
+		return handled("The item in the VoiceOver cursor has no place on the screen (hidden or empty): nothing was said" + unchanged)
+	}
+	_, screen, err := voPageOrigin(a)
+	if err != nil {
+		return nil, true, err
+	}
+	if !again {
+		var size []float64
+		if err := evalValue(a, `[screen.width, screen.height]`, &size); err != nil {
+			return nil, true, err
+		}
+		var view []float64
+		if err := evalValue(a, `[innerWidth, innerHeight]`, &view); err != nil {
+			return nil, true, err
+		}
+		section, offScreen := "", false
+		if len(size) == 2 && size[0] > 0 && size[1] > 0 && len(view) == 2 {
+			// The centre of the part of the box that is on the screen: the
+			// box clipped to the page's viewport.
+			l, r := max(box.left, 0), min(box.right, view[0])
+			tp, bt := max(box.top, 0), min(box.bottom, view[1])
+			if r <= l || bt <= tp {
+				offScreen = true
+			} else {
+				section = voScreenSection(((l+r)/2+screen[0])/size[0], ((tp+bt)/2+screen[1])/size[1])
+			}
+		}
+		sayVOOwn(a, fmt.Sprintf(voWords["itemSize"], int(math.Round(box.right-box.left)), int(math.Round(box.bottom-box.top))))
+		if offScreen {
+			sayVOOwn(a, voWords["offScreen"])
+		} else if section != "" {
+			sayVOOwn(a, fmt.Sprintf(voWords["screenSection"], section))
+		}
+		return handled("VoiceOver said the width and height of the item in the VoiceOver cursor, in points, and the part of the screen it is in (the words are low confidence: Apple doesn't document them; VO+Fn+Command+F3 again says its position and what overlaps it)" + unchanged)
+	}
+	sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], int(math.Round(box.left+screen[0])), int(math.Round(box.top+screen[1]))))
+	var over []string
+	var counted []int // items already listed; what is inside one is part of that overlap
+	snap := voCapture(a, []string{"z-index", "position", "display"})
+	boxOf := voBoxerFrom(a, t, snap)
+	order := voPaintOrders(snap)
+	for _, o := range voFlat(t, t.root, nil) {
+		if len(over) == 3 {
+			break
+		}
+		if o == n || voTreeRelated(t, o, n) {
+			continue
+		}
+		inside := false
+		for _, c := range counted {
+			if voTreeRelated(t, o, c) {
+				inside = true
+				break
+			}
+		}
+		if inside {
+			continue
+		}
+		b, ok := boxOf(o)
+		const slack = 0.5 // boxes that only touch don't overlap
+		if !ok || min(b.right, box.right)-max(b.left, box.left) <= slack || min(b.bottom, box.bottom)-max(b.top, box.top) <= slack {
+			continue
+		}
+		if !voPaintedAbove(t, order, o, n) {
+			continue
+		}
+		if said := voSpeak(a, t, o); len(said) > 0 && said[0] != "" {
+			over = append(over, said[0])
+			counted = append(counted, o)
+		}
+	}
+	if len(over) == 0 {
+		sayVOOwn(a, voWords["noOverlap"])
+		return handled("VoiceOver said where the item in the VoiceOver cursor is on the screen, its top left in points, and that no other item's box overlaps it (the words are low confidence: Apple doesn't document them)" + unchanged)
+	}
+	for _, o := range over {
+		sayVOOwn(a, fmt.Sprintf(voWords["overlappedBy"], o))
+	}
+	return handled(fmt.Sprintf("VoiceOver said where the item in the VoiceOver cursor is on the screen, its top left in points, and the %d item(s) whose boxes overlap it (up to 3; the words are low confidence: Apple doesn't document them)", len(over)) + unchanged)
+}
+
+// voPaint is the page's stacking structure from one DOMSnapshot, by node
+// index: parents, which nodes make a stacking context, z-index (where it
+// applies) and whether a node is positioned.
+type voPaint struct {
+	backend    map[int]int // backend node id -> node index
+	parent     []int
+	context    []bool
+	z          []int
+	positioned []bool
+}
+
+// voPaintOrders reads the page's stacking structure from one
+// DOMSnapshot.captureSnapshot. It is whether or not the element is in the
+// viewport and whatever its pointer-events, and the page sees nothing of it.
+// Nil when the snapshot can't be taken.
+func voPaintOrders(snap *voSnapshot) *voPaint {
+	if snap == nil {
+		return nil
+	}
+	d := snap.Documents[0]
+	n := len(d.Nodes.BackendNodeID)
+	if len(d.Nodes.ParentIndex) != n {
+		return nil
+	}
+	p := &voPaint{backend: map[int]int{}, parent: d.Nodes.ParentIndex, context: make([]bool, n), z: make([]int, n), positioned: make([]bool, n)}
+	for i, id := range d.Nodes.BackendNodeID {
+		p.backend[id] = i
+	}
+	str := func(i, k int) string {
+		if i < len(d.Layout.Styles) && k < len(d.Layout.Styles[i]) {
+			if si := d.Layout.Styles[i][k]; si >= 0 && si < len(snap.Strings) {
+				return snap.Strings[si]
+			}
+		}
+		return ""
+	}
+	zs := make([]string, n)
+	display := make([]string, n)
+	for i, ni := range d.Layout.NodeIndex {
+		if ni < 0 || ni >= n {
+			continue
+		}
+		zs[ni], display[ni] = str(i, 0), str(i, 2)
+		p.positioned[ni] = str(i, 1) != "" && str(i, 1) != "static"
+	}
+	for _, i := range d.Layout.StackingContext.Index {
+		if i >= 0 && i < len(d.Layout.NodeIndex) && d.Layout.NodeIndex[i] >= 0 && d.Layout.NodeIndex[i] < n {
+			p.context[d.Layout.NodeIndex[i]] = true
+		}
+	}
+	for ni := 0; ni < n; ni++ {
+		pd := ""
+		if pp := p.parent[ni]; pp >= 0 && pp < n {
+			pd = display[pp]
+		}
+		// z-index only has an effect on a positioned element or a flex/grid item.
+		item := strings.Contains(pd, "flex") || strings.Contains(pd, "grid")
+		if z, err := strconv.Atoi(zs[ni]); err == nil && (p.positioned[ni] || item) {
+			p.z[ni] = z
+		}
+	}
+	return p
+}
+
+// voPaintChain is the stacking contexts holding node i (itself included), outermost
+// first, starting with -1 for the page.
+func voPaintChain(p *voPaint, i int) []int {
+	var rev []int
+	for c, k := i, 0; c >= 0 && c < len(p.parent) && k < 100000; c, k = p.parent[c], k+1 {
+		if p.context[c] {
+			rev = append(rev, c)
+		}
+	}
+	out := []int{-1}
+	for j := len(rev) - 1; j >= 0; j-- {
+		out = append(out, rev[j])
+	}
+	return out
+}
+
+// voPaintRank is where node i is painted among the children of its stacking context
+// s (CSS 2.1 appendix E), given i's chain ch and the depth k below s: negative
+// z-index contexts, then in-flow content, then z-index auto/0 positioned
+// items, then positive contexts; z and then document order within a group.
+func voPaintRank(p *voPaint, i, s int, ch []int, k int) [3]int {
+	if len(ch) > k { // inside a child stacking context
+		c := ch[k]
+		switch z := p.z[c]; {
+		case z < 0:
+			return [3]int{0, z, c}
+		case z > 0:
+			return [3]int{3, z, c}
+		}
+		return [3]int{2, 0, c}
+	}
+	// A positioned element is painted as if it made a stacking context, but its
+	// positioned descendants take part in this one in tree order: the unit is
+	// the nearest positioned ancestor-or-self below s.
+	for c, n := i, 0; c >= 0 && c != s && n < 100000; c, n = p.parent[c], n+1 {
+		if p.positioned[c] {
+			return [3]int{2, 0, c}
+		}
+	}
+	return [3]int{1, 0, i}
+}
+
+// voPaintedAbove reports whether item o is painted above item n: their
+// elements are compared among the children of the nearest stacking context
+// holding both (voPaintRank). False when either element is unknown or one is
+// inside the other (a link inside a paragraph is part of its drawing).
+func voPaintedAbove(t *voTree, p *voPaint, o, n int) bool {
+	if p == nil {
+		return false
+	}
+	oe, ne := voElementOf(t, o), voElementOf(t, n)
+	if oe < 0 || ne < 0 {
+		return false
+	}
+	io, ok1 := p.backend[t.nodes[oe].backend]
+	in, ok2 := p.backend[t.nodes[ne].backend]
+	if !ok1 || !ok2 {
+		return false
+	}
+	for _, pair := range [][2]int{{io, in}, {in, io}} {
+		for c, k := pair[0], 0; c >= 0 && k < 100000; c, k = p.parent[c], k+1 {
+			if c == pair[1] {
+				return false
+			}
+		}
+	}
+	co, cn := voPaintChain(p, io), voPaintChain(p, in)
+	k := 0
+	for k < len(co) && k < len(cn) && co[k] == cn[k] {
+		k++
+	}
+	s := co[k-1]
+	ro, rn := voPaintRank(p, io, s, co, k), voPaintRank(p, in, s, cn, k)
+	for j := range ro {
+		if ro[j] != rn[j] {
+			return ro[j] > rn[j]
+		}
+	}
+	// Both in one positioned wrapper's own pass: document order.
+	return io > in
+}
+
+// voTreeRelated reports whether node o of t is node n's ancestor or
+// descendant.
+func voTreeRelated(t *voTree, o, n int) bool {
+	for p := t.nodes[o].parent; p >= 0; p = t.nodes[p].parent {
+		if p == n {
+			return true
+		}
+	}
+	for p := t.nodes[n].parent; p >= 0; p = t.nodes[p].parent {
+		if p == o {
+			return true
+		}
+	}
+	return false
+}
+
+// voScreenSection names the ninth of the screen a point fx, fy (fractions of
+// its width and height from its top left) is in: "top left", "top",
+// "center", "bottom right" (voWords, low confidence).
+func voScreenSection(fx, fy float64) string {
+	third := func(f float64) int { return min(max(int(f*3), 0), 2) }
+	rows := []string{voWords["screenTop"], "", voWords["screenBottom"]}
+	cols := []string{voWords["screenLeft"], "", voWords["screenRight"]}
+	s := strings.TrimSpace(rows[third(fy)] + " " + cols[third(fx)])
+	if s == "" {
+		return voWords["screenCenter"]
+	}
+	return s
+}
+
+// voTextReport is VO-Fn-F3 in a text field VoiceOver interacts with
+// (cpvokys06): "Reads the current word and character in the VoiceOver
+// cursor", the word at VoiceOver's own position in its text (vocontrol.go;
+// its first before any was read) then that word's character there; pressed
+// again "Reads the total number of lines and the number of visible lines in
+// a document", its lines as laid out and those its box shows. It reports
+// false when VoiceOver isn't interacting with a text field.
+func voTextReport(a *announcer) (*string, bool, error) {
+	handled := func(msg string) (*string, bool, error) { return &msg, true, nil }
+	const unchanged = "; nothing changed, and the key didn't reach the page or NVDA."
+	cur := voCursorOf(a)
+	if cur.control == "" {
+		return nil, false, nil
+	}
+	t, item, err := voCursorItem(a)
+	if err != nil {
+		return nil, true, err
+	}
+	if item < 0 || t.nodes[item].id != cur.control {
+		return nil, false, nil
+	}
+	el := voElementOf(t, item)
+	if voInteractKindOf(a, t, el) != voTextControl {
+		return nil, false, nil
+	}
+	ft := voFieldTextOf(a, t, el, &cur.text)
+	if !ft.ok {
+		return handled("VoiceOver couldn't read the text field's text: nothing was said" + unchanged)
+	}
+	if cur.repeats%2 == 1 {
+		total := len(ft.lines)
+		fit := struct{ Fit, Skipped int }{Fit: total} // all lines visible when it can't be read
+		if obj, err := resolveBackend(a.cdp, t.nodes[el].backend, voGroupName); err == nil && obj != "" {
+			// Best effort: the fit stays all lines when it can't be read.
+			_ = callOn(a, obj, voVisibleLinesJS, &fit)
+			a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+		}
+		visible := min(max(fit.Fit, 0), max(total-max(fit.Skipped, 0), 0))
+		lines := fmt.Sprintf(voWords["lineCount"], total)
+		if total == 1 {
+			lines = voWords["lineCountOne"]
+		}
+		sayVOOwn(a, lines, fmt.Sprintf(voWords["visibleLines"], visible))
+		return handled("VoiceOver said how many lines the text field's text has, as laid out, and how many its box shows (the words are low confidence: Apple doesn't document them)" + unchanged)
+	}
+	pos := 0
+	if cur.text.read {
+		pos = cur.text.at
+	}
+	words := voWordSpans(ft.text)
+	w := -1
+	for i, s := range words {
+		if s[1] > pos {
+			w = i
+			break
+		}
+	}
+	if w < 0 {
+		sayVO(a, "blank")
+		return handled("There is no word at VoiceOver's position in the text field: it said \"blank\"" + unchanged)
+	}
+	at := max(pos, words[w][0])
+	r := ft.text[at]
+	said := voiceOverText(voSpeechOf(a), ft.text[words[w][0]:words[w][1]])
+	sayVO(a, append(said, voCapital(voTextOf(a), r, voCharName(langOf(a), r, false))...)...)
+	return handled("VoiceOver read the word and the character at its own position in the text field it interacts with (VO+Fn+F3 again says its line counts)" + unchanged)
+}
+
+// voVisibleLinesJS is how many lines of its text this text field's box
+// shows (Fit: its content height, within the viewport, over its line
+// height) and how many it has scrolled past (Skipped).
+const voVisibleLinesJS = `function () {
+  const el = this.nodeType === 1 ? this : this.parentElement;
+  if (!el) return null;
+  const cs = getComputedStyle(el);
+  let lh = parseFloat(cs.lineHeight);
+  if (!(lh > 0)) lh = (parseFloat(cs.fontSize) || 16) * 1.2;
+  const r = el.getBoundingClientRect();
+  const padTop = parseFloat(cs.paddingTop) || 0, padBottom = parseFloat(cs.paddingBottom) || 0;
+  const top = r.top + el.clientTop + padTop;
+  const bottom = Math.min(top + el.clientHeight - padTop - padBottom, innerHeight);
+  const h = Math.max(0, bottom - Math.max(top, 0));
+  return { Fit: Math.round(h / lh), Skipped: Math.floor(el.scrollTop / lh + 0.01) };
+}`
 
 // voPointer is where the mouse pointer is, in the page's CSS pixels from
 // the top left of the viewport: where the last hover, NVDA's or

@@ -767,7 +767,11 @@ neither the page nor NVDA, and VoiceOver alone speaks for them, while it is on
 (NVDA in "Focus"): VO+Z repeats the last thing VoiceOver said, VO+Shift+C copies
 it to the clipboard silently (NVDA+C then reads it), VO+Fn+F3 describes the item
 in the VoiceOver cursor and VO+Fn+F4 the focused item, with its state (VO+Fn+F4
-again right away: where the insertion point is in a text item), VO+Fn+F2 reads the window's title, VO+Fn+F7
+again right away: where the insertion point is in a text item), VO+Fn+Command+F3
+the cursor item's width and height and the part of the screen it is in (again
+right away: its position on the screen and what overlaps it), VO+Fn+F3 in a text
+field VoiceOver interacts with the word and character there (again: its total
+and visible lines), VO+Fn+F2 reads the window's title, VO+Fn+F7
 the date and time, and VO+Tab lets the next key through to the page. Fn plus a
 number key stands in for the function key (VO+Fn+4).`
 

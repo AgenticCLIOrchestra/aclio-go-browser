@@ -57,7 +57,7 @@ const voNotificationsKept = 20
 // voCommand is one of VoiceOver's commands as its Commands menu and
 // keyboard help give it: the key as written, Apple's category and the
 // description, worded as Apple's command tables word the command
-// (navigation cpvokys03, interaction cpvokys07, finding cpvokys08, web
+// (navigation cpvokys04, interaction cpvokys07, finding cpvokys08, web
 // vo27972, general cpvokys01). Apple doesn't print what keyboard help says,
 // so the descriptions are of medium (Apple's own words) to low (shortened
 // or reworded) confidence.
@@ -86,6 +86,7 @@ var voCommandTable = slices.Concat([]voCommand{
 	{"VO+Shift+H", "General", "Read the help tag for the current item"},
 	{"VO+Fn+F2", "General", "Describe the window"},
 	{"VO+Fn+F3", "General", "Describe the item in the VoiceOver cursor"},
+	{"VO+Fn+Command+F3", "General", "Hear the dimensions of the current item and the section of the screen where it's located"},
 	{"VO+Fn+F4", "General", "Describe the item that has the keyboard focus"},
 	{"VO+Fn+F5", "General", "Describe the item under the mouse pointer"},
 	{"VO+Fn+F6", "General", "Read the selected item"},
@@ -94,7 +95,7 @@ var voCommandTable = slices.Concat([]voCommand{
 	{"VO+Q", "General", "Turn single-key Quick Nav on or off"},
 	{"VO+Shift+Q", "General", "Turn arrow-key Quick Nav on or off"},
 	{"VO+V", "General", "Open the Verbosity rotor"},
-	// Navigation (cpvokys03).
+	// Navigation (cpvokys04).
 	{"VO+ArrowRight", "Navigation", "Move to next item"},
 	{"VO+ArrowLeft", "Navigation", "Move to previous item"},
 	{"VO+ArrowUp", "Navigation", "Move the VoiceOver cursor up"},
@@ -103,12 +104,12 @@ var voCommandTable = slices.Concat([]voCommand{
 	{"VO+Shift+ArrowLeft", "Navigation", "Move to previous item without interacting with groups"},
 	{"VO+Shift+ArrowDown", "Navigation", "Start interacting with an item"},
 	{"VO+Shift+ArrowUp", "Navigation", "Stop interacting with an item"},
-	{"VO+Home", "Navigation", "Move to the top of the visible area"},
-	{"VO+End", "Navigation", "Move to the bottom of the visible area"},
-	{"VO+Shift+Home", "Navigation", "Move to the top of the window"},
-	{"VO+Shift+End", "Navigation", "Move to the bottom of the window"},
+	{"VO+Home", "Navigation", "Move to the top of the area, scrolling if necessary"},
+	{"VO+End", "Navigation", "Move to the bottom of the area, scrolling if necessary"},
+	{"VO+Shift+Home", "Navigation", "Move to the top of the visible area"},
+	{"VO+Shift+End", "Navigation", "Move to the bottom of the visible area"},
 	{"VO+Command+Home", "Navigation", "Move to the top of a window"},
-	{"VO+Command+End", "Navigation", "Move to the lower-right of a window"},
+	{"VO+Command+End", "Navigation", "Move to the lower-right corner of a window"},
 	{"VO+J", "Navigation", "Jump to a linked item"},
 	{"VO+Shift+Fn+F4", "Navigation", "Move the VoiceOver cursor to the keyboard focus"},
 	{"VO+Fn+Command+F4", "Navigation", "Move the keyboard focus to the VoiceOver cursor"},
@@ -167,6 +168,7 @@ var voCommandTable = slices.Concat([]voCommand{
 	{"VO+ArrowDown", "Text", "Read the next line"},
 	{"VO+ArrowUp", "Text", "Read the previous line"},
 	{"VO+Return", "Text", "Start and stop text selection in a text field"},
+	{"VO+Fn+F3", "Text", "Read the current word and character in the VoiceOver cursor"},
 	// Finding (cpvokys08); the VO-Command-letter ones follow.
 	{"VO+F", "Find", "Find text"},
 	{"VO+G", "Find", "Find the next searched text"},

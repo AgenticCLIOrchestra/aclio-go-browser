@@ -85,6 +85,10 @@ its cursor without clicking (mouseover: a hover menu or tooltip opens),
 VO+Shift+Fn+F5 moves its cursor to the item under the pointer and says it,
 and VO+Fn+F5 describes the item under the pointer (twice, the pointer's
 place on the screen, "x 120, y 340" in points; three times, in the window).
+VO+Fn+Command+F3 says the width and height of the item under its cursor
+and the part of the screen it is in ("width 200, height 40", "top left of the
+screen"); twice, its top left on the screen and what overlaps it ("x 120,
+y 340", "nothing overlaps it" or "overlapped by" another item).
 VO+Command+Shift+Space is the sticky mouse: pressed once it holds the mouse
 button down on the cursor's item, pressed again after you move the cursor it
 lets it go on the item there, dragging the one to the other. The pointer

@@ -1524,6 +1524,37 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		t.Errorf("VO+Fn+F4 after another key: VoiceOver %q, want the item again", vo)
 	}
 
+	// Interacting with the text area, VO+Fn+F3 reads the word and character
+	// at VoiceOver's position in it, twice its total and visible lines
+	// (a two-row text area); off it, it describes the item again.
+	do(t, b, js(`(() => { const t = document.getElementById('t'); t.value = 'ab\ncd\nef'; t.setSelectionRange(8, 8); })()`))
+	browseStep(t, b)
+	step("VO+Shift+ArrowDown")
+	voOnly("VO+Fn+F3", []string{"ab", "a"})
+	voOnly("VO+Fn+F3", []string{"3 lines", "2 visible"})
+	step("VO+ArrowRight")
+	step("VO+ArrowRight")
+	voOnly("VO+Fn+3", []string{"cd", "c"})
+	step("VO+Shift+ArrowUp")
+	if _, vo, _ := step("VO+Fn+F3"); len(vo) == 0 || vo[0] != "Notes" {
+		t.Errorf("VO+Fn+F3 after interacting: VoiceOver %q, want the item described", vo)
+	}
+	do(t, b, js(`(() => { const t = document.getElementById('t'); t.value = 'ab\ncd'; t.setSelectionRange(4, 4); })()`))
+	browseStep(t, b)
+
+	// VO+Fn+F7 twice and three times (battery, network): not simulated.
+	step("VO+Fn+F7")
+	if nvda, vo, res := step("VO+Fn+F7"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "battery") {
+		t.Errorf("VO+Fn+F7 twice: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	if nvda, vo, res := step("VO+Fn+F7"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "network") {
+		t.Errorf("VO+Fn+F7 three times: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	// VO+Slash (create a custom label): not simulated.
+	if nvda, vo, res := step("VO+Slash"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "custom label") {
+		t.Errorf("VO+Slash: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+
 	// VO+Fn+F6 reads the selected text, the not-found sound with none.
 	voOnly("VO+Fn+F6", []string{voSoundNotFound})
 	do(t, b, js(`document.getElementById('t').setSelectionRange(0, 2)`))
@@ -1585,6 +1616,209 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	if activeID() != "t" {
 		t.Errorf("VO+Shift+Fn+F5: focus on %q, want it on the text area still", activeID())
 	}
+
+	// VO+Fn+Command+F3 on the heading: its size in points and the ninth of
+	// the screen it is in; twice its top left on the screen and what
+	// overlaps it.
+	v, err = b.active.Evaluate(`() => {
+		const r = document.querySelector('h1').getBoundingClientRect();
+		const dw = Math.max(0, outerWidth - innerWidth), dh = Math.max(0, outerHeight - innerHeight);
+		const ox = dw / 2 + screenX, oy = dh - dw / 2 + screenY;
+		const third = (f) => Math.min(Math.max(Math.floor(f * 3), 0), 2);
+		const row = ['top', '', 'bottom'][third((r.y + r.height / 2 + oy) / screen.height)];
+		const col = ['left', '', 'right'][third((r.x + r.width / 2 + ox) / screen.width)];
+		const section = (row + ' ' + col).trim() || 'center';
+		return ['width ' + Math.round(r.width) + ', height ' + Math.round(r.height), section + ' of the screen',
+			'x ' + Math.round(r.x + ox) + ', y ' + Math.round(r.y + oy)];
+	}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	place := v.([]any)
+	voOnly("VO+Fn+Command+F3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "nothing overlaps it"})
+	do(t, b, js(`(() => {
+		const d = document.createElement('div');
+		d.id = 'over';
+		d.textContent = 'Banner';
+		const r = document.querySelector('h1').getBoundingClientRect();
+		d.style.cssText = 'position:absolute;left:' + (r.x + scrollX) + 'px;top:' + (r.y + scrollY) + 'px;width:80px;height:10px;background:#fff';
+		document.body.appendChild(d);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "overlapped by Banner"})
+	do(t, b, js(`document.getElementById('over').remove()`))
+	browseStep(t, b)
+	// An item drawn beneath the heading doesn't overlap it.
+	do(t, b, js(`(() => {
+		const d = document.createElement('div');
+		d.id = 'under';
+		d.textContent = 'Under';
+		const h = document.querySelector('h1');
+		const r = h.getBoundingClientRect();
+		h.style.cssText = 'position:relative;z-index:2;background:#fff';
+		d.style.cssText = 'position:absolute;z-index:1;left:' + (r.x + scrollX) + 'px;top:' + (r.y + scrollY) + 'px;width:80px;height:10px';
+		document.body.appendChild(d);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "nothing overlaps it"})
+	do(t, b, js(`(() => { document.getElementById('under').remove(); document.querySelector('h1').style.cssText = ''; })()`))
+	browseStep(t, b)
+	// So does one with a negative z-index, though its paint layer is numbered after the page's.
+	do(t, b, js(`(() => {
+		const d = document.createElement('div');
+		d.id = 'behind';
+		d.textContent = 'Behind';
+		const r = document.querySelector('h1').getBoundingClientRect();
+		d.style.cssText = 'position:absolute;z-index:-1;left:' + (r.x + scrollX) + 'px;top:' + (r.y + scrollY) + 'px;width:80px;height:10px';
+		document.body.appendChild(d);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "nothing overlaps it"})
+	do(t, b, js(`document.getElementById('behind').remove()`))
+	browseStep(t, b)
+
+	// A negative z-index sits beneath the in-flow content of its own stacking
+	// context only: a backdrop inside a positive z-index context is above it.
+	do(t, b, js(`(() => {
+		const w = document.createElement('div');
+		w.id = 'ctx';
+		const d = document.createElement('div');
+		d.textContent = 'Backdrop';
+		const r = document.querySelector('h1').getBoundingClientRect();
+		w.style.cssText = 'position:absolute;z-index:1;left:' + (r.x + scrollX) + 'px;top:' + (r.y + scrollY) + 'px;width:80px;height:10px';
+		d.style.cssText = 'position:absolute;z-index:-1;left:0;top:0;width:80px;height:10px';
+		w.appendChild(d);
+		document.body.appendChild(w);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "overlapped by Backdrop"})
+	do(t, b, js(`document.getElementById('ctx').remove()`))
+	browseStep(t, b)
+	// z-index has no effect on a non-positioned element: it doesn't hide it.
+	do(t, b, js(`(() => {
+		const d = document.createElement('div');
+		d.id = 'flat';
+		d.textContent = 'Flat';
+		const r = document.querySelector('h1').getBoundingClientRect();
+		d.style.cssText = 'position:absolute;left:' + (r.x + scrollX) + 'px;top:' + (r.y + scrollY) + 'px;width:80px;height:10px;background:#fff';
+		const e = document.createElement('div');
+		e.id = 'flatwrap';
+		e.style.cssText = 'z-index:-1';
+		e.appendChild(d);
+		document.body.appendChild(e);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "overlapped by Flat"})
+	do(t, b, js(`document.getElementById('flatwrap').remove()`))
+	browseStep(t, b)
+
+	// Both inside one position:relative wrapper with z-index auto: the
+	// positioned badge is still painted above the in-flow heading.
+	do(t, b, js(`(() => {
+		const h = document.querySelector('h1');
+		const w = document.createElement('div');
+		w.id = 'relwrap';
+		w.style.cssText = 'position:relative';
+		h.parentNode.insertBefore(w, h);
+		w.appendChild(h);
+		const d = document.createElement('div');
+		d.textContent = 'Badge';
+		d.style.cssText = 'position:absolute;left:0;top:0;width:80px;height:10px;background:#fff';
+		w.appendChild(d);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "overlapped by Badge"})
+	do(t, b, js(`(() => {
+		const w = document.getElementById('relwrap');
+		w.parentNode.insertBefore(w.querySelector('h1'), w);
+		w.remove();
+	})()`))
+	browseStep(t, b)
+
+	// A click-through overlay (pointer-events:none) painted over it still overlaps it.
+	do(t, b, js(`(() => {
+		const d = document.createElement('div');
+		d.id = 'ghost';
+		d.textContent = 'Overlay';
+		const r = document.querySelector('h1').getBoundingClientRect();
+		d.style.cssText = 'position:absolute;pointer-events:none;background:rgba(255,0,0,.8);left:' + (r.x + scrollX) + 'px;top:' + (r.y + scrollY) + 'px;width:80px;height:10px';
+		document.body.appendChild(d);
+	})()`))
+	browseStep(t, b)
+	// The report leaves no trace the page can observe.
+	do(t, b, js(`(() => { window.muts = 0; new MutationObserver(r => { window.muts += r.length; }).observe(document.documentElement, {subtree: true, childList: true, attributes: true, characterData: true}); })()`))
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "overlapped by Overlay"})
+	if muts, err := b.active.Evaluate(`() => window.muts`); err != nil || (muts != 0 && muts != float64(0)) {
+		t.Errorf("the page saw %v DOM mutations from the overlap report (%v), want 0", muts, err)
+	}
+	do(t, b, js(`document.getElementById('ghost').remove()`))
+	browseStep(t, b)
+
+	// A group over it holding several items: the group is one overlap, what
+	// is inside it is not listed again, and a second real overlap still shows.
+	do(t, b, js(`(() => {
+		const r = document.querySelector('h1').getBoundingClientRect();
+		const x = r.x + scrollX, y = r.y + scrollY;
+		const d = document.createElement('div');
+		d.id = 'promo';
+		d.setAttribute('role', 'dialog');
+		d.setAttribute('aria-label', 'Promo');
+		d.style.cssText = 'position:absolute;z-index:5;background:#fff;left:' + x + 'px;top:' + y + 'px;width:80px;height:30px';
+		d.innerHTML = '<h2>Sale</h2><button>Buy</button><a href="#x">More</a>';
+		document.body.appendChild(d);
+		const e = document.createElement('div');
+		e.id = 'second';
+		e.textContent = 'Second';
+		e.style.cssText = 'position:absolute;z-index:6;background:#fff;left:' + x + 'px;top:' + y + 'px;width:80px;height:10px';
+		document.body.appendChild(e);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "overlapped by Promo", "overlapped by Second"})
+	do(t, b, js(`(() => { document.getElementById('promo').remove(); document.getElementById('second').remove(); })()`))
+	browseStep(t, b)
+
+	// A tall heading, taller than the page: its ninth is where its part on
+	// the screen is, and an item painted over its part below the fold still
+	// overlaps it.
+	do(t, b, js(`(() => {
+		const h = document.querySelector('h1');
+		h.style.cssText = 'height:3000px;position:relative;z-index:1';
+		const d = document.createElement('div');
+		d.id = 'far';
+		d.textContent = 'Far';
+		const r = h.getBoundingClientRect();
+		d.style.cssText = 'position:absolute;z-index:3;background:#fff;left:' + (r.x + scrollX) + 'px;top:' + (r.y + scrollY + 2800) + 'px;width:80px;height:10px';
+		document.body.appendChild(d);
+	})()`))
+	browseStep(t, b)
+	v, err = b.active.Evaluate(`() => {
+		const r = document.querySelector('h1').getBoundingClientRect();
+		const dw = Math.max(0, outerWidth - innerWidth), dh = Math.max(0, outerHeight - innerHeight);
+		const ox = dw / 2 + screenX, oy = dh - dw / 2 + screenY;
+		const l = Math.max(r.left, 0), rt = Math.min(r.right, innerWidth), tp = Math.max(r.top, 0), bt = Math.min(r.bottom, innerHeight);
+		const third = (f) => Math.min(Math.max(Math.floor(f * 3), 0), 2);
+		const row = ['top', '', 'bottom'][third(((tp + bt) / 2 + oy) / screen.height)];
+		const col = ['left', '', 'right'][third(((l + rt) / 2 + ox) / screen.width)];
+		const section = (row + ' ' + col).trim() || 'center';
+		return ['width ' + Math.round(r.width) + ', height 3000', section + ' of the screen', 'x ' + Math.round(r.x + ox) + ', y ' + Math.round(r.y + oy)];
+	}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tall := v.([]any)
+	voOnly("VO+Command+Fn+3", []string{tall[0].(string), tall[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{tall[2].(string), "overlapped by Far"})
+	do(t, b, js(`(() => { document.getElementById('far').remove(); document.querySelector('h1').style.cssText = ''; })()`))
+	browseStep(t, b)
 
 	// The pointer over an iframe's empty part: VoiceOver describes the
 	// frame's own web area, as Chromium's hit test stops there.
@@ -1898,6 +2132,10 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Fn+F5"), []string{"Control-Option-Fn-F5", "Describe the item under the mouse pointer"}, "described this key")
 	step(press("VO+Shift+Fn+F5"), []string{"Control-Option-Shift-Fn-F5", "Move the VoiceOver cursor to the mouse pointer"}, "described this key")
 	step(press("VO+Fn+Command+F5"), []string{"Control-Option-Command-Fn-F5", "Move the mouse pointer to the VoiceOver cursor"}, "described this key")
+	step(press("VO+Fn+Command+F3"), []string{"Control-Option-Command-Fn-F3", "Hear the dimensions of the current item and the section of the screen where it's located"}, "described this key")
+	// VO+Home and VO+Shift+Home in Apple's words (cpvokys04).
+	step(press("VO+Home"), []string{"Control-Option-Home", "Move to the top of the area, scrolling if necessary"}, "described this key")
+	step(press("VO+Shift+Home"), []string{"Control-Option-Shift-Home", "Move to the top of the visible area"}, "described this key")
 	// The hot spot and window spot keys, described, not done.
 	step(press("VO+Shift+1"), []string{"Control-Option-Shift-1", "Set or remove hot spot 1"}, "described this key")
 	step(press("VO+3"), []string{"Control-Option-3", "Jump to hot spot 3"}, "described this key")
@@ -1932,7 +2170,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	// Interacting with a slider or a text field, the VO arrows and VO+Return
 	// do Apple's Interaction and Text commands, listed there too.
 	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list")
-	step(press("ArrowRight"), []string{"Text", "Read the next word, Control-Option-Right Arrow"}, "Text list (5 items")
+	step(press("ArrowRight"), []string{"Text", "Read the next word, Control-Option-Right Arrow"}, "Text list (6 items")
 	step(press("Escape"), nil, "closed without moving")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
 	step(press("Fn+Tab"), nil, "closed without moving")
