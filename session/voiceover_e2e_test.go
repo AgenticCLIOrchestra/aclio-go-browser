@@ -2562,3 +2562,28 @@ func TestE2EVoiceOverListMarkerGroupItems(t *testing.T) {
 		}
 	}
 }
+
+// A role="term" outside a <dl> says no position (TetraLogical's is a <dt>'s
+// number among the <dl>'s dt elements), and a <dt> with an explicit role
+// counts like any other, through a <div> that groups terms.
+func TestE2EVoiceOverInlineTerm(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Terms</title>
+<p>A <span role="term">widget</span> is a thing. A <span role="term">gadget</span> too.</p>
+<dl><dt role="term">R1</dt><dd>q</dd><div><dt role="term">R2</dt><dd>w</dd></div></dl>`), "/")
+	heard := map[string]bool{}
+	for i := 0; i < 12; i++ {
+		_, vo, _ := browseStep(t, b, press("VO+ArrowRight"))
+		heard[strings.Join(vo, "|")] = true
+	}
+	for _, bad := range []string{"widget|term|1 of 2", "gadget|term|2 of 2", "R1|term|1 of 1"} {
+		if heard[bad] {
+			t.Errorf("VoiceOver said %q", bad)
+		}
+	}
+	for _, want := range []string{"R1|term|1 of 2", "R2|term|2 of 2"} {
+		if !heard[want] {
+			t.Errorf("VoiceOver never said %q; heard %v", want, heard)
+		}
+	}
+}

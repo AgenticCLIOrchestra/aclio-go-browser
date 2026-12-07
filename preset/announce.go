@@ -554,7 +554,8 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 // native <select>'s, a file input's and a meter's (TetraLogical: "[value] +
 // [name] + 'menu pop-up collapsed, button'", "No file selected/file name +
 // label + 'file upload button'", "current value + fallback
-// content/accessible name + 'level indicator'").
+// content/accessible name + 'level indicator'"). The fallback content is not
+// modelled as a name (Chromium gives a meter none), so only the value says.
 func valueFirst(e element) bool {
 	return isSelect(e) || isFileInput(e) || isMeter(e)
 }

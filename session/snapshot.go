@@ -1167,9 +1167,10 @@ const focusedElementJS = `function () {
   // CDP gives doesn't have: the page's aria-posinset / aria-setsize,
   // otherwise counted from the DOM: radios sharing a name in the same form,
   // or visible siblings with the same role (a <dl>'s terms among its
-  // definitions, through the <div>s that may group them). NVDA's is
+  // definitions, through the <div>s that may group them; only a <dt> of a <dl>, with or
+  // without a role, has one, not an inline role="term"). NVDA's is
   // Chromium's ordered set computation instead (orderedset.go).
-  const SET_ROLES = new Set(['radio', 'option', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'treeitem', 'listitem', 'term']);
+  const SET_ROLES = new Set(['radio', 'option', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'treeitem', 'listitem']);
   const roleOf = (n) => {
     const r = (n.getAttribute('role') || '').trim().split(/\s+/)[0];
     if (r) return r;
@@ -1186,10 +1187,10 @@ const focusedElementJS = `function () {
       const root = n.form || n.getRootNode();
       set = Array.from(root.querySelectorAll('input[type="radio"]'))
         .filter((r) => r.name === n.name && r.form === n.form && !isHidden(r));
-    } else if (n.tagName === 'DT' && !n.hasAttribute('role') && n.closest('dl')) {
+    } else if (n.tagName === 'DT' && n.closest('dl')) {
       const dl = n.closest('dl');
       set = Array.from(dl.querySelectorAll(':scope > dt, :scope > div > dt'))
-        .filter((c) => roleOf(c) === role && !isHidden(c));
+        .filter((c) => !isHidden(c));
     } else if (SET_ROLES.has(role) && n.parentElement) {
       set = Array.from(n.parentElement.children).filter((c) => roleOf(c) === role && !isHidden(c));
     }
