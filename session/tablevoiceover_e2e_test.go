@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
 
 // VoiceOver on a grid: tabbing into it says the table's name, "table" and
@@ -278,10 +280,11 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 // VO-Shift-End / VO-Shift-Home treat a grouped table as one item.
 func TestE2EVoiceOverGroupTableItemsPerTable(t *testing.T) {
 	e2e(t)
-	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Two</title>
+	srv := pageServer(t, `<!doctype html><title>Two</title>
 <h1>Top</h1>
 <table aria-label="One"><tr><th>A</th><th>B</th></tr><tr><td>a1</td><td>b1</td></tr></table>
-<table aria-label="Two"><tr><th>C</th><th>D</th></tr><tr><td>c1</td><td>d1</td></tr></table>`), "/")
+<table aria-label="Two"><tr><th>C</th><th>D</th></tr><tr><td>c1</td><td>d1</td></tr></table>`)
+	b := openAnnouncing(t, srv, "/")
 	SetVoiceOverGroupTableItems(b, true)
 	hint := func(n string) []string {
 		return []string{n, "table", "2 rows, 2 columns", "To start interacting with the items in this table, press Control-Option-Shift-Down Arrow."}
@@ -295,11 +298,19 @@ func TestE2EVoiceOverGroupTableItemsPerTable(t *testing.T) {
 		{"VO+ArrowLeft", hint("One")},                         // One is still grouped
 		{"VO+ArrowRight", hint("Two")},
 		{"VO+ArrowRight", []string{"To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}}, // Two is walked into: its first row
-		{"F5", []string{}}, // the setting is remembered for table Two across a reload
+		{"reload", nil}, // the setting is remembered for table Two across a reload
 		{"VO+Shift+End", []string{"d1", "D", "row 2 of 2, column 2 of 2"}}, // Two is still walked into
 		{"VO+ArrowLeft", []string{"c1", "C", "row 2 of 2, column 1 of 2"}},
 		{"VO+Shift+Home", []string{"Top", "heading level 1"}},
 	} {
+		if c.key == "reload" {
+			browseStep(t, b, js("window.__beforeReload = true"))
+			browseStep(t, b, goTo(srv.URL+"/"), nvdaMode(action.NVDAModeFocus))
+			if _, _, res := browseStep(t, b, js("String(window.__beforeReload)")); len(res) != 1 || !strings.Contains(res[0], "undefined") {
+				t.Errorf("the page was not reloaded: %q", res)
+			}
+			continue
+		}
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		if !reflect.DeepEqual(vo, c.want) {
 			t.Errorf("%s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
