@@ -52,8 +52,8 @@ import (
 // VO-Command-F / N, the hot and window spots, single-key Quick Nav and the
 // find commands are unaffected (voRotorItems).
 
-// voWebSettings are VoiceOver's Web > Navigation and Web Rotor settings, the zero value
-// its defaults.
+// voWebSettings are VoiceOver's Web > Navigation and Web Rotor settings, the
+// zero value its defaults.
 type voWebSettings struct {
 	images           preset.VoiceOverNavigateImages
 	announcementsOff bool

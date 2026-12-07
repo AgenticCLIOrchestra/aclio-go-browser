@@ -437,8 +437,8 @@ func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 	return "VoiceOver's announcement settings here differ from its defaults. " + strings.Join(lines, " ")
 }
 
-// voiceOverWebDiffGuide says which of VoiceOver's Web > Navigation settings
-// p sets to something other than VoiceOver's default, "" when none.
+// voiceOverWebDiffGuide says which of VoiceOver's Web > Navigation and Web
+// Rotor settings p sets to something other than VoiceOver's default, "" when none.
 func voiceOverWebDiffGuide(p preset.Preset) string {
 	var lines []string
 	switch p.VoiceOverNavigateImages {
