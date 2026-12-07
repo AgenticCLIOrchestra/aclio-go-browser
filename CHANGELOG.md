@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.205.0] - 2026-12-07
+
+### Added
+- VoiceOver Utility's Verbosity > Speech > "Default Speech Verbosity" ([Speech](https://support.apple.com/guide/voiceover/cpvouverbgeneral/mac): "Choose the default verbosity level—High, Medium, or Low—for items on the screen") as `Preset.VoiceOverSpeechVerbosity` (`preset.VoiceOverSpeechVerbosity`: "high", the default, as "By default, VoiceOver provides a high level of detail"; "medium"; "low"; validated in `validateVoiceOverText`) and `session.SetVoiceOverSpeechVerbosity`
+- It is the Verbosity rotor's first list ("To use the Verbosity rotor to change the default verbosity level while working, press VO-V"), named "Verbosity" (low confidence), with High, Medium and Low. VO+V now opens on it the first time ("Verbosity", "High") instead of Punctuation; it is changed and selected as the other lists are, and kept with the Text settings
+- Apple doesn't document what Medium or Low leave out, so speech stays as at High: selecting Medium or Low says in the action's result that the level is set but the simulation speaks at High, and the agent's prompt (`agent/SCREEN_READER.md`, the VO+V guide, and `voiceOverTextDiffGuide` for a preset set to Medium or Low) says the same. `voSpeechVerbosity` is the one place that reads the level, for the omissions to be added from evidence. Per-control levels aren't simulated
+- NVDA is unchanged. `TestE2EVoiceOverVerbosityRotor`, `TestVoiceOverTextVerbosityInPrompt` and the preset validation test cover it; the README describes it
+
 ## [0.204.0] - 2026-12-07
 
 ### Added
@@ -2415,6 +2423,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.205.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.204.0...v0.205.0
 [0.204.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.203.1...v0.204.0
 [0.203.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.203.0...v0.203.1
 [0.203.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.202.0...v0.203.0

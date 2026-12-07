@@ -201,6 +201,11 @@ after an arrow, not the one passed; misspelled words "speak attributes" says
 misspelled tone)"); numbers "digits" says "123" as "1 2 3". Apple states
 neither their defaults nor these words. A silence or difference from these
 settings is not a defect of the page. NVDA's echo is unchanged.
+The rotor's first list, Verbosity, is VoiceOver's default speech verbosity
+(High, the default, Medium or Low). Medium and Low are kept, but this
+simulation still speaks as at High, because Apple doesn't document what the
+lower levels leave out: speech unchanged after selecting one is not a defect
+of the page.
 
 VO+K starts VoiceOver's keyboard help: each key then says its name and, for a
 VO key, what its command does ("Move to next item"), without doing it, until

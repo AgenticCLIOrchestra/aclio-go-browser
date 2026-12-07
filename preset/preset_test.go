@@ -150,6 +150,7 @@ func TestValidateCustom(t *testing.T) {
 	vo.VoiceOverMovingCursor = VoiceOverMovingCursorRight
 	vo.VoiceOverMisspelled = VoiceOverMisspelledSpeak
 	vo.VoiceOverNumbers = VoiceOverNumbersDigits
+	vo.VoiceOverSpeechVerbosity = VoiceOverSpeechVerbosityLow
 	if err := Validate(vo); err != nil {
 		t.Fatalf("valid VoiceOver text settings: %v", err)
 	}
@@ -165,6 +166,7 @@ func TestValidateCustom(t *testing.T) {
 	vo.VoiceOverMovingCursor = "right"
 	vo.VoiceOverMisspelled = "speak"
 	vo.VoiceOverNumbers = "Digits"
+	vo.VoiceOverSpeechVerbosity = "Medium"
 	err = Validate(vo)
 	if err == nil {
 		t.Fatal("want error for unknown VoiceOver text settings")
@@ -174,7 +176,7 @@ func TestValidateCustom(t *testing.T) {
 		`VoiceOverTextAttributes: unknown setting "speak"`, `VoiceOverRepeatedPunctuation: unknown setting "count"`,
 		`VoiceOverRepeatedSpaces: unknown setting "tone"`, `VoiceOverIndentation: unknown setting "level"`,
 		`VoiceOverMovingCursor: unknown setting "right"`, `VoiceOverMisspelled: unknown setting "speak"`,
-		`VoiceOverNumbers: unknown setting "Digits"`} {
+		`VoiceOverNumbers: unknown setting "Digits"`, `VoiceOverSpeechVerbosity: unknown setting "Medium"`} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q lacks %q", err, want)
 		}

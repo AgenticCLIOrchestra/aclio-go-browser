@@ -201,6 +201,7 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 		session.SetVoiceOverMovingCursor(b, p.VoiceOverMovingCursor)
 		session.SetVoiceOverMisspelled(b, p.VoiceOverMisspelled)
 		session.SetVoiceOverNumbers(b, p.VoiceOverNumbers)
+		session.SetVoiceOverSpeechVerbosity(b, p.VoiceOverSpeechVerbosity)
 		session.SetVoiceOverStatusChanges(b, p.VoiceOverStatusChanges)
 		session.SetVoiceOverProgressChanges(b, p.VoiceOverProgressChanges)
 		session.SetVoiceOverRowChanges(b, p.VoiceOverRowChanges)
