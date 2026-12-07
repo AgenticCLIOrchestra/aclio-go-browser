@@ -1456,8 +1456,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
     ArrowUp / ArrowDown, Home and End move between its items and Space toggles one; Alt plus a label's access key goes
     to its control, toggling a check box when it is the only one with that key; a shared key moves on to the next
     control with it. Enter is OK (the default button) from any control: the panels shown are checked (`isValid`) and
-    their settings saved as each `onSave` writes them, as `session.SetNVDASettings` (and
-    `session.SetNVDAKeyboardLayout`, `session.SetNVDASpeechModes`) would set them, and take effect at once. Escape (or
+    their settings applied as each `onSave` writes them (not saved: NVDA+Control+C saves, and NVDA+Control+R undoes
+    them), as `session.SetNVDASettings` (and `session.SetNVDAKeyboardLayout`, `session.SetNVDASpeechModes`) would
+    set them, and take effect at once. Escape (or
     Cancel) drops them. Either way NVDA speaks the document's focus again, as the Elements List's Escape does. Other
     NVDA commands do nothing while it is open.
   - **Message boxes:** unchecking talk in the speech modes asks first (`_onSpeechModesListChange`: "Warning", "You did

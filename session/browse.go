@@ -1625,7 +1625,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// Formatting panels, in every mode.
 	if kind, ok := settingsPanelKey(k); ok {
 		openSettingsPanel(a, kind)
-		return handled("NVDA opened its settings dialog on its " + settingsPanels[kind].title + " panel: keys go to it (Tab and Shift+Tab between the categories list, the panel's controls and the buttons; arrows in the categories list, or Control+Tab, switch panels; Space toggles a check box or a check list item, arrows change a combo box or a spin control or move in a check list; Enter is OK, saving the settings, Escape is Cancel, dropping them).")
+		return handled("NVDA opened its settings dialog on its " + settingsPanels[kind].title + " panel: keys go to it (Tab and Shift+Tab between the categories list, the panel's controls and the buttons; arrows in the categories list, or Control+Tab, switch panels; Space toggles a check box or a check list item, arrows change a combo box or a spin control or move in a check list; Enter is OK, applying the settings without saving them (NVDA+Control+C saves), Escape is Cancel, dropping them).")
 	}
 	// NVDA+Alt+M, math interaction, in every mode (see math.go).
 	if k.nvda && k.alt && !k.shift && !k.ctrl && !k.meta && strings.EqualFold(k.base, "m") {

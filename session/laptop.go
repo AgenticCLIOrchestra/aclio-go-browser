@@ -165,10 +165,10 @@ func SetNVDATextLocales(b *Browser, m map[string]*nvdalocale.Locale) {
 	st.textLocales = m
 }
 
-// SetNVDASettings sets b's simulated NVDA's verbosity settings, as NVDA's
-// settings dialog does; nil puts back NVDA's defaults (preset.NVDADefaults).
-// They are NVDA's saved settings too, which NVDA+Control+R goes back to (see
-// nvdaconfig.go): Run and Loop set the preset's.
+// SetNVDASettings sets b's simulated NVDA's verbosity settings, and NVDA's saved
+// configuration (which NVDA+Control+R goes back to, see nvdaconfig.go), as the
+// preset does at start (Run and Loop); nil puts back NVDA's defaults
+// (preset.NVDADefaults). NVDA's settings dialog only applies, see settingspanel.go.
 func SetNVDASettings(b *Browser, s *preset.NVDASettings) {
 	st := nvdaOf(b)
 	if a := b.announcer; a != nil {
