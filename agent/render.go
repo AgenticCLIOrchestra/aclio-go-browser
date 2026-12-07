@@ -398,8 +398,9 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 }
 
 // voiceOverAnnounceDiffGuide says which of VoiceOver's Verbosity >
-// Announcements settings for changes under its cursor p sets to something
-// other than VoiceOver's default, "" when none.
+// Announcements settings (changes under its cursor, Caps Lock, modifier
+// keys, a table row's header) p sets to something other than
+// VoiceOver's default, "" when none.
 func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 	var lines []string
 	switch p.VoiceOverStatusChanges {
@@ -420,6 +421,15 @@ func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 	case preset.VoiceOverRowsDoNothing:
 		lines = append(lines, "VoiceOver says nothing when the number of rows of a table under its cursor changes.")
 	}
+	if p.VoiceOverTableRowHeaderOff {
+		lines = append(lines, `VoiceOver doesn't speak a cell's column header as it moves across a table row (to another cell of the same row); VO+C still says it.`)
+	}
+	if p.VoiceOverCapsLockOff {
+		lines = append(lines, `VoiceOver doesn't say "caps lock on" / "caps lock off" when Caps Lock is pressed (NVDA still does).`)
+	}
+	if p.VoiceOverModifierKeys {
+		lines = append(lines, `VoiceOver names a modifier key pressed on its own: "shift", "control", "option" (Alt), "command" (Meta).`)
+	}
 	if len(lines) == 0 {
 		return ""
 	}
@@ -427,10 +437,7 @@ func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 }
 
 // voiceOverWebDiffGuide says which of VoiceOver's Web > Navigation settings
-// p sets to something other than VoiceOver's default, "" when none, with
-// the Verbosity > Announcements settings for the keys pressed and a table
-// row's header (Caps Lock, modifier keys, "Speak header when navigating
-// across a table row").
+// p sets to something other than VoiceOver's default, "" when none.
 func voiceOverWebDiffGuide(p preset.Preset) string {
 	var lines []string
 	switch p.VoiceOverNavigateImages {
@@ -444,15 +451,6 @@ func voiceOverWebDiffGuide(p preset.Preset) string {
 	}
 	if p.VoiceOverRowColumnNumbersOff {
 		lines = append(lines, `VoiceOver doesn't speak a table cell's row and column numbers ("row 2 of 3, column 2 of 2") as it reaches the cell; VO+Shift+T still says them.`)
-	}
-	if p.VoiceOverTableRowHeaderOff {
-		lines = append(lines, `VoiceOver doesn't speak a cell's column header as it moves across a table row (to another cell of the same row); VO+C still says it.`)
-	}
-	if p.VoiceOverCapsLockOff {
-		lines = append(lines, `VoiceOver doesn't say "caps lock on" / "caps lock off" when Caps Lock is pressed (NVDA still does).`)
-	}
-	if p.VoiceOverModifierKeys {
-		lines = append(lines, `VoiceOver names a modifier key pressed on its own: "shift", "control", "option" (Alt), "command" (Meta).`)
 	}
 	if p.VoiceOverGroupTableItems {
 		lines = append(lines, `VoiceOver's table item grouping is on: VO+ArrowRight / VO+ArrowLeft take a table as one item, said by its name and size ("3 rows, 2 columns"), and step over it; VO+Shift+ArrowDown interacts with its cells (VO+Command+= turns it off for the table the cursor is on or in).`)

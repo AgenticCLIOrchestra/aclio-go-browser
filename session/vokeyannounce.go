@@ -54,7 +54,7 @@ func voToggleKey(a *announcer, base string, on bool) {
 // VoiceOver on; nothing otherwise. Call it with a.mu held.
 func voModifierKey(a *announcer, k key) {
 	w, ok := voModifierWords[k.base]
-	if !ok || !a.voAnnounce.modifierKeys || !voiceOverOn(a) {
+	if !ok || !k.plain() || !a.voAnnounce.modifierKeys || !voiceOverOn(a) {
 		return
 	}
 	sayVOOwn(a, voWords[w])

@@ -219,7 +219,7 @@ func TestCapsLockTyping(t *testing.T) {
 		t.Errorf("modifier announcement off: %q", preset.VoiceOverSaid(a.said))
 	}
 	a.voAnnounce.modifierKeys = true
-	for _, k := range []string{"Shift", "Control", "Alt", "Meta", "Shift+a", "a", "CapsLock"} {
+	for _, k := range []string{"Shift", "Control", "Alt", "Meta", "Shift+a", "a", "CapsLock", "Control+Shift", "Shift+Alt", "Meta+Shift"} {
 		voModifierKey(a, parseKey(k))
 	}
 	if got, want := preset.VoiceOverSaid(a.said), []string{"shift", "control", "option", "command"}; !reflect.DeepEqual(got, want) {
