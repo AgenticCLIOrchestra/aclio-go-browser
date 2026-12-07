@@ -365,9 +365,10 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   attributed string (`ax_platform_node_cocoa.mm`: size, bold, italic, colours, underline, strikethrough, the
   misspelled marker). There is no font name: Chromium leaves the font family and name out (a TODO, crbug.com/41456329),
   so VoiceOver with Chrome can't say one, unlike the "bold, 16 point Helvetica" users report from other apps. Apple
-  publishes no wording: the words are of low confidence, kept in `voWords`. The size is Chromium's CSS pixels said as "point" (its Cocoa node passes the pixel size on
-  unconverted; only IA2 converts to points), so body text is "16 point"; bold is a font weight of exactly 700
-  (`TextStyle::kBold`), so 600 and 900 are not bold. The cursor stays; NVDA hears nothing.
+  publishes no wording: the words are of low confidence, kept in `voWords`. The size is Chromium's CSS pixels said as
+  "point" (its Cocoa node passes the pixel size on unconverted; only IA2 converts to points), so body text is "16
+  point"; bold is a font weight of exactly 700 (`TextStyle::kBold`), so 600 and 900 are not bold. The cursor stays;
+  NVDA hears nothing.
 - **VO+Shift+PageDown / VO+Shift+PageUp** ("Read the next / previous paragraph",
   [text commands](https://support.apple.com/guide/voiceover/cpvokys06/mac)) read the next / previous paragraph from
   the cursor's item, as VO+P splits it (the paragraph, heading, list item or cell; an item outside one is its own),
