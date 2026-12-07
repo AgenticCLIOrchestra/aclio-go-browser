@@ -379,7 +379,7 @@ func voSpotKey(a *announcer, which string) (bool, *string, error) {
 		slices.SortFunc(items, func(x, y voItem) int { return buf.orderOf[x.node] - buf.orderOf[y.node] })
 	} else {
 		what, none = "window spot", "This page has no web spots or auto web spots"
-		items = voWindowSpotItems(a, buf) // the rotor's Window Spots
+		items = voWindowSpotItems(a, buf, voRotorItems(a, buf, preset.VoiceOverRotorWebSpots)) // the rotor's Window Spots
 	}
 	it, ok := voNext(a, buf, items, forward)
 	if !ok {

@@ -193,7 +193,7 @@ type Preset struct {
     VoiceOverWebAnnouncementsOff bool // "Enable Web Announcements" off: VoiceOver ignores live regions and ariaNotify (on by default, taken as VoiceOver's)
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
     VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it for the table the cursor is in)
-    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Window Spots, Headings, Links, Form Controls, Tables, Landmarks, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text
+    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text
 }
 ```
 
@@ -2045,7 +2045,7 @@ does nothing. Everything below is spoken by VoiceOver alone.
   Space jumps to the item and closes the menus (a space in a `type` action is filter text once text has been typed, so multi-word filters work; Return still jumps); Escape or Fn+Tab closes them without moving. Every key goes to the
   menus, not the page, while they are open (a `type` action's characters too). They open on the list used last.
 - **The lists** are those of VoiceOver Utility's Web Rotor tab, filled as Chromium's `AXUIElementsForSearchPredicate`
-  search keys fill them, in document order: by default Window Spots, Headings, Links, Form Controls, Tables, Landmarks
+  search keys fill them, in document order: by default Headings, Links, Form Controls, Tables, Landmarks, Window Spots
   and Web Spots always, then Articles when the page has any. Apple doesn't publish the default lists or their order: in
   [Mozilla bug 1662155](https://bugzilla.mozilla.org/show_bug.cgi?id=1662155) Marco Zehe writes that the Web Rotor
   items with bugs of their own (headings, links, form elements, tables, landmarks, articles) are on by default and the
@@ -2058,14 +2058,14 @@ does nothing. Everything below is spoken by VoiceOver alone.
     confidence).
   - **Window Spots** holds exactly the items VO+] / VO+[ walk (below): the web spots you created and the automatic web
     spots, each once, in the page's order. Apple's [rotor page](https://support.apple.com/guide/voiceover/mchlp2719/mac)
-    names it among the rotor's lists ("such as Window Spots, Headings, or Audio Graphs") but not where it sits: it comes
-    first, as Apple lists it first (low confidence).
+    names it among the rotor's lists ("such as Window Spots, Headings, or Audio Graphs") but not where it sits: it is placed
+    next to Web Spots (low confidence).
   - Neither is counted by the webpage summary or VO+Shift+I.
   `Preset.VoiceOverWebRotor` (`session.SetVoiceOverWebRotor`) is the
   [Web Rotor pane](https://support.apple.com/guide/voiceover/cpvouwebrotor/mac) ("specify which items to include, and
   in what order"): the lists shown, in its order, of `preset.VoiceOverRotorListsAll`: the default ones and Visited
   Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists and Static Text (each run of text; Apple
-  doesn't print the names: low to medium confidence). Window Spots, Headings, Links, Form Controls, Tables, Landmarks and
+  doesn't print the names: low to medium confidence). Headings, Links, Form Controls, Tables, Landmarks, Window Spots and
   Web Spots are shown always when included, the others when the page has any. It changes the rotor menus, VO+Command+arrows,
   arrow-key Quick Nav, VO+ArrowUp / ArrowDown, the webpage summary and VO+Shift+I; not single-key Quick Nav, the find commands, VO+Command+N
   / F or the window spots. NVDA's Elements List is separate and unchanged. An item is its name, then its role in VoiceOver's

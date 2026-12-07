@@ -1079,10 +1079,10 @@ func TestVoRotorEnabled(t *testing.T) {
 			t.Errorf("list %q: definition %+v", l, def)
 		}
 	}
-	// Window Spots comes first, as Apple's rotor page names it; it and Web
-	// Spots hold the user's web spots, Window Spots in the page's order.
-	if d := preset.VoiceOverRotorDefault(); d[0] != preset.VoiceOverRotorWindowSpots || !slices.Contains(d, preset.VoiceOverRotorWebSpots) {
-		t.Errorf("default rotor %q, want Window Spots first and Web Spots in it", d)
+	// Headings stays first and Window Spots sits just before Web Spots; they
+	// hold the user's web spots, Window Spots in the page's order.
+	if d := preset.VoiceOverRotorDefault(); d[0] != preset.VoiceOverRotorHeadings || slices.Index(d, preset.VoiceOverRotorWindowSpots)+1 != slices.Index(d, preset.VoiceOverRotorWebSpots) {
+		t.Errorf("default rotor %q, want Headings first and Window Spots just before Web Spots", d)
 	}
 	if s := voRotorLists[preset.VoiceOverRotorWindowSpots].spots; s != voSpotsInOrder {
 		t.Errorf("Window Spots holds the web spots %v, want in the page's order", s)

@@ -329,8 +329,8 @@ const voiceOverRotorGuide = `VoiceOver has keys of its own, written with its VO+
 CapsLock+, which are NVDA's). They work only while VoiceOver is on (NVDA in
 focus mode), only VoiceOver speaks for them, and they never reach NVDA or the
 page. VO+U opens VoiceOver's rotor menus, on the list used last (the first time
-Window Spots, the items VO+] / VO+[ walk; then Headings, Links, Form Controls,
-Tables, Landmarks, Web Spots (the web spots you created, the sweet spot first,
+Headings, Links, Form Controls,
+Tables, Landmarks, Window Spots (the items VO+] / VO+[ walk), Web Spots (the web spots you created, the sweet spot first,
 then the auto web spots), and Articles when the page has any, unless this
 preset changes the lists, as you are told below): ArrowRight /
 ArrowLeft go to the next / previous list, saying its name, and ArrowUp /
@@ -496,7 +496,7 @@ func voiceOverWebDiffGuide(p preset.Preset) string {
 		for i, l := range p.VoiceOverWebRotor {
 			names[i] = string(l)
 		}
-		lines = append(lines, `VoiceOver's rotor (VO+U, VO+Command+ArrowLeft / ArrowRight, arrow-key Quick Nav, and VO+ArrowUp / ArrowDown by its list) has these lists, in this order: `+strings.Join(names, ", ")+` (Window Spots, Headings, Links, Form Controls, Tables, Landmarks and Web Spots always, the others when the page has any). The page load summary counts only the headings and links among them, VO+Shift+I only the headings, links, form controls, tables and landmarks; single-key Quick Nav, the find commands and VO+Command+N / F are unchanged.`)
+		lines = append(lines, `VoiceOver's rotor (VO+U, VO+Command+ArrowLeft / ArrowRight, arrow-key Quick Nav, and VO+ArrowUp / ArrowDown by its list) has these lists, in this order: `+strings.Join(names, ", ")+` (Headings, Links, Form Controls, Tables, Landmarks, Window Spots and Web Spots always, the others when the page has any). The page load summary counts only the headings and links among them, VO+Shift+I only the headings, links, form controls, tables and landmarks; single-key Quick Nav, the find commands and VO+Command+N / F are unchanged.`)
 	}
 	if len(lines) == 0 {
 		return ""

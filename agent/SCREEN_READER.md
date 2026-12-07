@@ -67,7 +67,7 @@ only goes to images with alt text (its "Navigate Images" setting; when this
 preset changes it, or turns off VoiceOver's web announcements or its
 speaking of a table cell's row and column numbers, or turns on its table
 item grouping, you are told below). VoiceOver's rotor has its default lists
-(Window Spots, Headings, Links, Form Controls, Tables, Landmarks, Web Spots,
+(Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots,
 and Articles when the page has any; no Images, Visited Links or Frames) unless this
 preset changes them, when you are told below which lists it has, in order;
 VO+Shift+I and the page load summary then count only the lists it has.

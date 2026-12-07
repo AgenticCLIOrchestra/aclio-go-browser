@@ -64,7 +64,7 @@ import (
 // spot first (Apple: it "appears first in the list of web spots in the
 // VoiceOver rotor"), then VoiceOver's automatic web spots, which the page's
 // headings and landmarks stand in for (low confidence). Window Spots, which
-// Apple's rotor page names first among the rotor's lists (where it sits by
+// Apple's rotor page names among the rotor's lists (where it sits by
 // default: low confidence), holds the items VO-] / VO-[ walk: the web spots
 // and auto web spots in the page's order. Arrow-key Quick Nav turns the same rotor (Left+Up /
 // Right+Up) and moves by it (Up / Down), as VO-Command-arrows do; its
@@ -970,7 +970,7 @@ func voRotor(a *announcer, buf *vbuf) []voList {
 		case voSpotsFirst:
 			l.items = voWebSpotsFirst(a, buf, l.items)
 		case voSpotsInOrder:
-			l.items = voWindowSpotItems(a, buf)
+			l.items = voWindowSpotItems(a, buf, l.items)
 		}
 		if def.always || len(l.items) > 0 {
 			out = append(out, l)
@@ -1027,11 +1027,12 @@ func voWebSpotsFirst(a *announcer, buf *vbuf, auto []voItem) []voItem {
 
 // voWindowSpotItems are the window's spots, as VO-] / VO-[ walk them and the
 // rotor's Window Spots list holds them: the web spots the user created and
-// the auto web spots, each once, in the page's order.
-func voWindowSpotItems(a *announcer, buf *vbuf) []voItem {
+// the auto web spots (auto: voRotorItems for Web Spots), each once, in the
+// page's order.
+func voWindowSpotItems(a *announcer, buf *vbuf, auto []voItem) []voItem {
 	ids, _ := voUserSpots(a)
 	ids = slices.Clone(ids)
-	for _, it := range voRotorItems(a, buf, preset.VoiceOverRotorWebSpots) {
+	for _, it := range auto {
 		ids = append(ids, buf.nodes[it.node].ax.BackendNodeID)
 	}
 	return voSpotItems(a, buf, ids)
@@ -1325,7 +1326,7 @@ func voWebSpotKey(a *announcer, which string) (bool, *string, error) {
 		if !has {
 			a.vo.spots[a.page][url] = append(spots, id)
 		}
-		if voCursorOf(a).repeats%2 == 1 { // VO-Command-}-}: the sweet spot
+		if voCursorOf(a).repeats >= 1 { // VO-Command-}-}: the sweet spot, which later presses keep
 			if a.vo.sweet == nil {
 				a.vo.sweet = map[any]map[string]int{}
 			}

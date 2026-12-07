@@ -282,12 +282,12 @@ type Preset struct {
 	// VoiceOverWebRotor is VoiceOver Utility's Web > Web Rotor, for a preset
 	// that perceives the focused element: which lists the rotor (VO+U,
 	// VO+Command+ArrowLeft / ArrowRight) shows, in that order. nil is
-	// VoiceOver's default (VoiceOverRotorDefault: Window Spots, Headings,
-	// Links, Form Controls, Tables, Landmarks, Web Spots, Articles); when set,
+	// VoiceOver's default (VoiceOverRotorDefault: Headings,
+	// Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots, Articles); when set,
 	// it must name at least one list, each once, of VoiceOverRotorListsAll
 	// (Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio
-	// Groups, Lists and Static Text are off by default). Window Spots,
-	// Headings, Links, Form Controls, Tables, Landmarks and Web Spots are
+	// Groups, Lists and Static Text are off by default).
+	// Headings, Links, Form Controls, Tables, Landmarks, Window Spots and Web Spots are
 	// shown always, the others when the page has any. Apple: "The items you
 	// include in the VoiceOver rotor determine the details VoiceOver speaks
 	// in the webpage summary", so the page load summary and VO+Shift+I count
