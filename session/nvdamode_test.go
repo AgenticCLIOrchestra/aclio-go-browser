@@ -96,6 +96,58 @@ func TestOneKeyPassThrough(t *testing.T) {
 	}
 }
 
+// The key NVDA passes through leaves its speech alone: it never reaches
+// inputCore.executeGesture (keyboardHandler.internal_keyDownEvent returns
+// first while passKeyThroughCount >= 0), so it doesn't cut off what NVDA
+// said in the batch, doesn't stop a say all running (the cursor stays where
+// say all took it) and, Shift, doesn't pause speech. The next key cancels
+// again.
+func TestOneKeyPassThroughSpeech(t *testing.T) {
+	for _, k := range []string{"h", "Shift", "Control", "NVDA+h", "Enter"} {
+		b := &Browser{}
+		b.announcer = &announcer{nvda: nvdaOf(b)}
+		a, st := b.announcer, b.announcer.nvda
+		if err := setNVDAMode(b, action.NVDAModeBrowse); err != nil {
+			t.Fatal(err)
+		}
+		startBatch(a)
+		// A say all running from line 1, which it took the cursor past.
+		st.line = 1
+		st.sayAllMark = &sayAllMark{said: len(a.said), line: st.line}
+		a.said = appendSaid(a, preset.Announcement{Text: "Line 2", NVDA: true}, preset.Announcement{Text: "Line 3", NVDA: true})
+		st.line = 3
+		if err := setNVDAMode(b, action.NVDAModeOneKeyPass); err != nil {
+			t.Fatal(err)
+		}
+		st.fieldSayAllCut = true // a field say all the key before cut off
+		cutOffForKey(b, k)
+		for _, s := range a.said {
+			if s.NVDACutOff {
+				t.Errorf("%s passed: %q cut off", k, s.Text)
+			}
+		}
+		if st.sayAllMark == nil || st.sayAllCut || st.line != 3 || st.paused != nil || !st.fieldSayAllCut {
+			t.Errorf("%s passed: say all mark %v, cut %v, line %d, paused %v, field say all cut %v; want say all running on line 3, not paused",
+				k, st.sayAllMark, st.sayAllCut, st.line, st.paused, st.fieldSayAllCut)
+		}
+		if handled, _, _ := nvdaKey(b, k); handled || NVDAMode(b) != action.NVDAModeBrowse {
+			t.Fatalf("%s passed: handled %v, mode %q", k, handled, NVDAMode(b))
+		}
+		// Back in browse mode, a key cancels: all of it cut off, say all
+		// stopped where it started.
+		cutOffForKey(b, "Control")
+		for _, s := range a.said[a.batchFrom:] {
+			if s.NVDA && !s.NVDACutOff {
+				t.Errorf("Control after %s: %q not cut off", k, s.Text)
+			}
+		}
+		if st.sayAllMark != nil || !st.sayAllCut || st.line != 1 {
+			t.Errorf("Control after %s: say all mark %v, cut %v, line %d; want say all stopped on line 1", k, st.sayAllMark, st.sayAllCut, st.line)
+		}
+		endBatch(a)
+	}
+}
+
 // Input help says a key's name, the character it would type when that's
 // different, and its command's description in the mode NVDA was in, instead
 // of doing anything; NVDA+1 turns it on and off, back in the mode NVDA was in.

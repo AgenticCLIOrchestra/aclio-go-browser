@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.200.1] - 2026-12-07
+
+### Fixed
+- The key NVDA passes through after NVDA+F2 (one-key pass-through, or `nvdaChangeMode`) leaves NVDA's speech alone, as `keyboardHandler.internal_keyDownEvent` returns while `passKeyThroughCount >= 0`, before `inputCore.executeGesture` could cancel or pause speech (`session/interrupt.go`: `cutOffForKey` returns for it as in sleep mode, so pressed keys and typed text's first character alike):
+  - Nothing NVDA said earlier in the batch is marked "(cut off)" by it: "Pass next key through" is heard
+  - It doesn't stop a say all, page or field, nor leave the cursor where say all started
+  - A passed Shift doesn't pause speech
+  - NVDA+F2 itself still cancels, as any NVDA command does, so a say all before it in the batch is still stopped by it. The passed key's echo is still spoken; VoiceOver is unchanged
+- `TestOneKeyPassThroughSpeech` covers a passed letter, Shift, Control, NVDA+h and Enter during a say all, then a key that cancels again; `TestE2EOneKeyPassThroughSpeech` say all, NVDA+F2 and a passed letter or Shift in one batch. The README's Cut-off speech says so
+
 ## [0.200.0] - 2026-12-07
 
 ### Added
@@ -2339,6 +2349,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.200.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.200.0...v0.200.1
 [0.200.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.4...v0.199.0
 [0.198.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.3...v0.198.4
