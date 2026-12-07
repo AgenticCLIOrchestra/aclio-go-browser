@@ -16,8 +16,9 @@ import (
 //     or removes it when the cursor is on that hot spot's item ("jump to it,
 //     then press VO-Shift with the same number"). Up to ten, one for each
 //     number key, kept per tab and URL (without its fragment) as web spots
-//     are, on the item's backendDOMNodeId (a text item's element's, so the
-//     page replacing the text keeps it; voHotSpotAnchor).
+//     are, on the item's backendDOMNodeId (a text item's element's when the
+//     text is all it holds, so the page replacing the text keeps it;
+//     voHotSpotAnchor).
 //   - VO-[number] jumps there as a rotor jump does (voJump); VO-Command-
 //     [number] hears a description of it, its item's text, without moving.
 //   - VO-Command-Shift-[number] toggles watching it for changes: the page
@@ -118,8 +119,9 @@ func voSpotItem(a *announcer, buf *vbuf, id int) (voItem, bool) {
 }
 
 // voHotSpotAnchor is the backendDOMNodeId a hot spot on buffer node n is
-// kept on: a text item's element when the text is all it holds (the page replacing its text, as a chat
-// or status line does, makes a new text node), else n's own; 0 for none.
+// kept on: a text item's element when the text is all it holds (the page
+// replacing its text, as a chat or status line does, makes a new text
+// node), else n's own; 0 for none.
 func voHotSpotAnchor(buf *vbuf, n int) int {
 	if n < 0 {
 		return 0
