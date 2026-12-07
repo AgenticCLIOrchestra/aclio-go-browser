@@ -19,6 +19,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The README's JavaScript dialogs paragraph and `agent/SCREEN_READER.md` describe VoiceOver's speech of the dialog instead of saying it isn't simulated
 
+## [0.191.0] - 2026-12-07
+
+### Added
+- NVDA+Control+V, NVDA+Control+K and NVDA+Control+M open NVDA's settings dialog on its Speech, Keyboard and Mouse panel (globalCommands' `activateVoiceDialog` / `onSpeechSettingsCommand`, `activateKeyboardSettingsDialog`, `activateMouseSettingsDialog`), in every mode, instead of answering "NVDA command not simulated". A tester can now change settings that have no toggle key, or only a cycling one, mid-session, as an NVDA user does: the symbol level, typing echo, speech interrupts, capitals, the mouse's text unit, the keyboard layout, the speech modes NVDA+S cycles through, …
+- The controls are `gui/settingsDialogs.py`'s, in NVDA's order, with its labels and access keys, looked up through `nvdalocale`, but only those backed by `preset.NVDASettings`, the keyboard layout or the speech modes:
+  - Speech (`SpeechSettingsPanel`, through the `VoiceSettingsPanel` it embeds): Automatic language switching, Automatic dialect switching, Report language changes while reading, Report when switching to language is not supported by synthesizer (enabled with automatic language switching), Punctuation/symbol level, Unicode normalization, Say all reads by, Report 'Normalized' when navigating by character (enabled with normalization), Extra dictionaries for character and symbol processing (CLDR), Delayed descriptions for characters on cursor movement, Say cap before capitals, Beep for capitals, Speak selected text if it has fewer characters than, and Modes available in the Cycle speech mode command
+  - Keyboard (`KeyboardSettingsPanel`): Keyboard layout, Select NVDA Modifier Keys (Caps Lock; the Insert keys stay NVDA keys), Speak typed characters, Speak typed words, Speech interrupt for typed characters, Speech interrupt for Enter key, Allow skim reading in Say All, Beep if typing lowercase letters when caps lock is on, Speak command keys, Play sound for spelling errors while typing (disabled with spelling errors off)
+  - Mouse (`MouseSettingsPanel`): Enable mouse tracking, Text unit resolution, Report object when mouse enters it
+- A check list box control (`CustomCheckListBox`) for the modifier keys, the extra dictionaries and the speech modes: a list named by its label, its items check boxes; the arrows move between them, Space toggles one. Unchecking talk asks first (`_onSpeechModesListChange`'s "Warning" message box, Yes / No); OK with fewer than two speech modes shows "Invalid configuration" and saves nothing (`isValid`)
+- NVDA's categories list ("Categories:"), which was left out: Shift+Tab from a panel's first control (or Alt+C) reaches it, its items said with their place ("Mouse 9 of 20"); the arrows, Home and End switch panels, the dialog's title following; Control+Tab and Control+Shift+Tab switch from anywhere (`onCharHook`). It reaches the Review Cursor panel (Follow system focus, Follow System Caret, Follow mouse cursor) and the Document Navigation panel (Paragraph style), which have no key, and names NVDA's other categories, whose controls aren't simulated. A panel keeps its values while the dialog is open; OK saves every panel shown, as each `onSave` writes it, taking effect at once (Speak typed characters Off silences typing echo; Paragraph style Single line break changes Control+ArrowDown); Escape drops them all
+- `TestSettingsPanel`, `TestE2ENVDASettingsPanels`, `TestInputHelp` and `TestParseKey` cover it
+
+### Changed
+- Speech is worded as the other panels: "NVDA Settings: Speech (normal configuration)" dialog, the property page with its description (Speech has none), then the controls. Input help still describes the keys as before ("Shows NVDA's speech settings")
+- VoiceOver is unaffected: the dialog is NVDA's own window, so VoiceOver hears none of it, and its settings and feed don't change
+- The README ("NVDA's settings" → Settings panels) and `agent/SCREEN_READER.md` describe the new panels and the categories list
+
 ## [0.189.0] - 2026-12-07
 
 ### Added
@@ -2146,6 +2163,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.191.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.188.0...v0.189.0
 [0.188.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.187.0...v0.188.0

@@ -15,6 +15,7 @@ func TestParseKey(t *testing.T) {
 		"NVDA+S":               {base: "s", nvda: true}, // speech mode, not NVDA+Shift+S
 		"NVDA+Shift+S":         {base: "s", nvda: true, shift: true},
 		"Control+C":            {base: "c", ctrl: true},
+		"NVDA+Control+V":       {base: "v", nvda: true, ctrl: true}, // the Speech settings, not NVDA+Control+Shift+V
 		"Alt+F":                {base: "f", alt: true},
 		"Control+Home":         {base: "Home", ctrl: true},
 		"NVDA+Space":           {base: "Space", nvda: true},
