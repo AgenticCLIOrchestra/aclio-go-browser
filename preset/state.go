@@ -341,6 +341,11 @@ type AXState struct {
 	// Chromium describes to VoiceOver as "details" (its Details role).
 	// Not part of the JSON.
 	DetailsElement bool `json:"-"`
+	// SelectElement is set on a native <select>, which CDP gives as a plain
+	// combobox, as it does an ARIA combo box, but Chromium gives VoiceOver as
+	// a pop-up button (kComboBoxSelect) where an ARIA one is a combo box
+	// (see isSelect). Not part of the JSON.
+	SelectElement bool `json:"-"`
 }
 
 // FieldCaret is an editable field's text at its caret: the text selected,

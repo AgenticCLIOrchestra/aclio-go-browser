@@ -5,7 +5,7 @@ Tab, arrow key, …), changes the page made by itself (e.g. a dialog taking
 focus), and messages the page announces without moving focus, such as search
 results, errors or "Saved". Like a real screen reader, it speaks when focus moves (where you have just entered, such
 as a landmark or group, then the element: its name, value, states, role,
-position such as "2 of 5", and description; VoiceOver says a dropdown's or
+position such as "2 of 5", and description; VoiceOver says a native dropdown's or
 file input's value before its name: "Medium", "Size", "menu pop-up",
 "collapsed", "button") and when the focused element
 changes (e.g. "checked" after Space on a checkbox). When nothing changed it

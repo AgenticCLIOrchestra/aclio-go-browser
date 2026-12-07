@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.223.0] - 2026-12-08
+
+### Fixed
+- VoiceOver no longer words an ARIA combo box as a native `<select>`. Before, any combo box without `aria-autocomplete` or a datalist was one: value first, "menu pop-up", "button", "pop-up button" in the rotor and the popup hint. Now only a native `<select>` is one (`isSelect`), told by the DOM (`AXState.SelectElement`, not in the JSON: CDP gives both as a plain combobox), as Chromium's `+nativeRoleFromAXRole:` (`ax_platform_node_cocoa.mm`) gives only `kComboBoxSelect` to VoiceOver as `NSAccessibilityPopUpButtonRole`, and `kTextFieldWithComboBox` and `kComboBoxMenuButton` as `NSAccessibilityComboBoxRole`, with no role description of Chromium's (`browser_accessibility.cc`), so AppKit's "combo box"
+  - Any other combo box, editable (`<input role="combobox">`) or select-only (`<div role="combobox" tabindex="0">`), says its name, value or placeholder, its popup type as a state (`AXState.HasPopup`, else Blink's implicit listbox), expanded / collapsed, required, invalid data, dimmed, then "combo box": "City", "list box pop-up", "collapsed", "combo box". TetraLogical heard an input with a datalist as "list box pop-up, combobox" (Chrome 139, macOS 15.5)
+  - `voPopupWords["listbox"]` is now "list box pop-up", TetraLogical's spelling (medium confidence either way), for a button with `aria-haspopup="listbox"` too
+  - The rotor and Item Chooser list it as "City combo box" (`VoiceOverItem`)
+  - Its hint: an editable one the text field's ("To enter text in this field, type."), a select-only one the popup's ("To display a list of options, press Control-Option-Space."), low confidence for both
+  - A native `<select>` is unchanged ("Medium", "Size", "menu pop-up", "collapsed", "button"), and so is NVDA, which never used these rules
+- `TestAnnounceRoles`, `TestVoiceOverItem`, `TestVoiceOverInstructions` and `TestE2EVoiceOverRoleDescriptions` (an editable and a select-only ARIA combo box beside the `<select>`, and in the rotor) cover it
+
 ## [0.222.0] - 2026-12-08
 
 ### Added
@@ -2659,6 +2670,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.223.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.222.0...v0.223.0
 [0.222.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.221.0...v0.222.0
 [0.221.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.220.0...v0.221.0
 [0.220.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.219.0...v0.220.0

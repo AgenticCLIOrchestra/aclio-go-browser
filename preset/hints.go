@@ -48,9 +48,10 @@ var voiceOverInstructions = map[string]string{
 // marks it, FocusedElement.VoiceOverGroup); a <summary> (Chromium's
 // DisclosureTriangle, AXDisclosureTriangle to VoiceOver) a disclosure
 // triangle; a toggle button (aria-pressed) a button, as roleWord has it
-// ahead of a popup; a button that opens a popup and a combo box that isn't
-// typed into (a native <select>) a button with a popup (VoiceOver's "menu
-// pop-up, button", popupWord); a file input ("file upload button") a button;
+// ahead of a popup; a button that opens a popup, a native <select>
+// (VoiceOver's "menu pop-up, button", popupWord) and a select-only ARIA
+// combo box a button with a popup; an editable combo box a text field; a
+// file input ("file upload button") a button;
 // a search or password field ("search text field", "secure edit text") a
 // text field; a spin button (AXIncrementor, VoiceOver's "stepper") a
 // stepper, a native <input type=number> too: Blink gives it the same role
@@ -85,7 +86,19 @@ func instructionKind(e element) string {
 		}
 		return "button"
 	case "combobox":
-		if isSelect(e) {
+		switch {
+		case isSelect(e):
+			return "button with a popup"
+		case e.state.Editable:
+			// An editable combo box (Chromium's kTextFieldWithComboBox) is
+			// typed into as a text field is. Low confidence: Apple doesn't
+			// print the sentence.
+			if !e.state.ReadOnly {
+				return "text field"
+			}
+		default:
+			// A select-only ARIA combo box (kComboBoxMenuButton) opens its
+			// list as a <select> does. Low confidence, as above.
 			return "button with a popup"
 		}
 	case "textbox", "searchbox":

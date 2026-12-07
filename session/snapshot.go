@@ -192,7 +192,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 	}
 	fe.Fieldset = caret.Fieldset && !fe.Ignored
 	if !fe.Ignored {
-		fe.InputType, fe.DetailsElement = caret.InputType, caret.DetailsElement
+		fe.InputType, fe.DetailsElement, fe.SelectElement = caret.InputType, caret.DetailsElement, caret.SelectElement
 	}
 	if ad := fe.ActiveDescendant; ad != nil && caret.Descendant != nil && !ad.Ignored && !ad.Missing {
 		if ad.Description != nil {
@@ -200,7 +200,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 			ad.DescriptionFrom = descriptionFrom(*ad.Description, *caret.Descendant)
 		}
 		ad.Fieldset = caret.Descendant.Fieldset
-		ad.InputType, ad.DetailsElement = caret.Descendant.InputType, caret.Descendant.DetailsElement
+		ad.InputType, ad.DetailsElement, ad.SelectElement = caret.Descendant.InputType, caret.Descendant.DetailsElement, caret.Descendant.SelectElement
 	}
 	if err := selectMenuView(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("select menu: %w", err)
@@ -231,10 +231,11 @@ type describedFrom struct {
 	Title           string `json:"title"`
 	DescribedBy     bool   `json:"describedBy"` // its aria-describedby targets have text
 	Fieldset        bool   `json:"fieldset"`
-	// InputType and DetailsElement are preset.AXState's, from the DOM
-	// (domRole in focusedElementJS).
+	// InputType, DetailsElement and SelectElement are preset.AXState's,
+	// from the DOM (domRole in focusedElementJS).
 	InputType      string `json:"inputType"`
 	DetailsElement bool   `json:"detailsElement"`
+	SelectElement  bool   `json:"selectElement"`
 }
 
 // descriptionFrom is where an element's accessible description desc came
@@ -353,7 +354,8 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 // attributes as Chromium reads them: a row or column header's aria-sort
 // (ariaSort), and any item's aria-current (ariaCurrent), which NVDA says as
 // focus enters it; and whether it is a <details> (preset.AXState's
-// DetailsElement), which VoiceOver speaks as "details".
+// DetailsElement), which VoiceOver speaks as "details", or a <select>
+// (SelectElement).
 func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
 	for i := range ctx {
 		if i >= len(ids) || ids[i] == 0 {
@@ -370,6 +372,7 @@ func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []
 			continue
 		}
 		ctx[i].State.DetailsElement = strings.EqualFold(desc.Node.NodeName, "details")
+		ctx[i].State.SelectElement = strings.EqualFold(desc.Node.NodeName, "select")
 		for j := 0; j+1 < len(desc.Node.Attributes); j += 2 {
 			switch name := strings.ToLower(desc.Node.Attributes[j]); {
 			case name == "aria-sort" && header:
@@ -1124,15 +1127,17 @@ const focusedElementJS = `function () {
     })) o.describedBy = true;
     if (n.tagName === 'FIELDSET') o.fieldset = true;
   };
-  // domRole notes in o what preset.AXState's InputType and DetailsElement
-  // take from the DOM, which Chromium words some roles to VoiceOver by: an
-  // <input>'s type attribute (lower case) and whether n is a <details>.
+  // domRole notes in o what preset.AXState's InputType, DetailsElement and
+  // SelectElement take from the DOM, which Chromium words some roles to
+  // VoiceOver by: an <input>'s type attribute (lower case) and whether n is
+  // a <details> or a <select>.
   const domRole = (n, o) => {
     if (n.tagName === 'INPUT') {
       const t = (n.getAttribute('type') || '').trim().toLowerCase();
       if (t) o.inputType = t;
     }
     if (n.tagName === 'DETAILS') o.detailsElement = true;
+    if (n.tagName === 'SELECT') o.selectElement = true;
   };
   // aria-* attributes another field already covers: the name and its sources,
   // the value, the states and properties from the accessibility tree (incl.

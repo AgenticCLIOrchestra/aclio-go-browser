@@ -2267,6 +2267,8 @@ const roleWordsPage = `<!doctype html><title>Role words</title>
 <p><input type="search" aria-label="Query"> <input type="password" aria-label="PIN"> <select aria-label="Size"><option>Small</option><option selected>Medium</option></select></p>
 <p><button aria-haspopup="dialog">Share</button> <input type="radio" name="r" aria-label="Red"> <input type="file" aria-label="Photo"></p>
 <p><progress tabindex="0" value="0.4"></progress> <progress tabindex="0" aria-label="Copy" value="40" max="200"></progress> <meter tabindex="0" aria-label="Disk" value="0.5"></meter></p>
+<p><input role="combobox" aria-label="City" aria-expanded="false" aria-controls="cities"> <div role="combobox" tabindex="0" aria-label="Fruit" aria-expanded="false">Apple</div></p>
+<ul id="cities" role="listbox" hidden><li role="option">Paris</li></ul>
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`
 
 // VoiceOver says the role Chromium gives it as AXRoleDescription: a text
@@ -2309,6 +2311,11 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 		{`[type="search"]`, []string{"Query", "search text field"}},
 		{`[type="password"]`, []string{"PIN", "secure edit text"}},
 		{`select`, []string{"Medium", "Size", "menu pop-up", "collapsed", "button"}},
+		// An ARIA combo box, editable or select-only, isn't a <select>:
+		// Chromium gives it as a combo box (NSAccessibilityComboBoxRole),
+		// its popup, Blink's implicit listbox, a state before "combo box".
+		{`[role="combobox"][aria-label="City"]`, []string{"City", "list box pop-up", "collapsed", "combo box"}},
+		{`div[role="combobox"]`, []string{"Fruit", "Apple", "list box pop-up", "collapsed", "combo box"}},
 		{`[aria-haspopup="dialog"]`, []string{"Share", "dialog pop-up", "button"}},
 		{`[type="radio"]`, []string{"Red", "unselected", "radio button", "1 of 1"}},
 		{`[type="file"]`, []string{"No file chosen", "Photo", "file upload button"}},
@@ -2350,7 +2357,7 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 	}
 	browseStep(t, b, press("Escape"))
 	for _, w := range []string{"Email email", "Phone telephone", "Site url", "Born date picker", "Week week picker", "Ink color well",
-		"Query search text field", "PIN secure edit text", "Size pop-up button", "Photo file upload button"} {
+		"Query search text field", "PIN secure edit text", "Size pop-up button", "Photo file upload button", "City combo box", "Fruit combo box"} {
 		if !slices.Contains(controls, w) {
 			t.Errorf("rotor's Form Controls %q, want %q among them", controls, w)
 		}
