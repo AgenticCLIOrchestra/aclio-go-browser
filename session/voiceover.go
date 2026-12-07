@@ -2233,11 +2233,23 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	// comes to a group, then goes on into its items (VoiceOver interacts
 	// with a web page's groups automatically), and on after its last.
 	all := voFlat(t, t.root, nil)
-	// walk is what VO-Right / VO-Left go through: all, or with Group items
+	// The walk is what VO-Right / VO-Left go through: all, or with Group items
 	// within (web tables) on, all with each table one item and its items
 	// left out (VO-Shift-Down alone enters it).
-	tableGrouped := func(n int) bool { return voTableGrouped(a, cur, t, n) }
-	walk := voFlatGrouped(t, t.root, nil, tableGrouped)
+	// The tables are numbered once per key, and only when an override is set.
+	var indexes map[int]int
+	tableGrouped := func(n int) bool {
+		if len(cur.groupTables) == 0 {
+			return a.voWeb.groupTables
+		}
+		if indexes == nil {
+			indexes = voTableIndexes(t)
+		}
+		if on, ok := cur.groupTables[voTableGroupKey(cur, indexes, n)]; ok {
+			return on
+		}
+		return a.voWeb.groupTables
+	}
 	// onGroup is what the result adds when the cursor lands on group n.
 	onGroup := func(n int) string {
 		if voTreeKind(t, n) != voGroup {
@@ -2252,7 +2264,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	case cmdOnly && voEquals(k):
 		return msg(voGroupTablesKey(a, cur, t, item, stack))
 	case plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft"):
-		all := walk
+		all := voFlatGrouped(t, t.root, nil, tableGrouped)
 		at := slices.Index(all, item)
 		if at < 0 {
 			// In a table's items: from the outermost table the cursor is
@@ -2284,7 +2296,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		return msg(onGroup(all[next]) + voHandled)
 	case shiftOnly && (k.base == "Home" || k.base == "End" || k.base == "Escape"),
 		cmdOnly && (k.base == "Home" || k.base == "End"):
-		all := walk
+		all := voFlatGrouped(t, t.root, nil, tableGrouped)
 		// The first or last item of the web page; VO-Shift-Escape ("Jump to
 		// the top level of an app") the top of the page. VO-Command-Home /
 		// End ("Move to the top of a window", "to the lower-right of a

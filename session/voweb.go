@@ -121,20 +121,17 @@ func SetVoiceOverGroupTableItems(b *Browser, on bool) {
 // "Equal"), VO-Command-Equals's.
 func voEquals(k key) bool { return k.base == "=" || k.base == "Equal" }
 
-// voTableGroupKey identifies table n so that the override survives a reload of the
-// same page (accessibility node ids don't): the page's URL and the table's
-// place among the page's tables in document order.
-func voTableGroupKey(cur *voCursor, t *voTree, n int) string {
-	idx, found := 0, false
+// voTableIndexes numbers the page's tables in document order, in one walk:
+// node id -> the number of tables before it.
+func voTableIndexes(t *voTree) map[int]int {
+	out := map[int]int{}
+	idx := 0
 	var walk func(int)
 	walk = func(c int) {
-		if found || c < 0 {
+		if c < 0 {
 			return
 		}
-		if c == n {
-			found = true
-			return
-		}
+		out[c] = idx
 		if slices.Contains(tableRoles, t.nodes[c].role) {
 			idx++
 		}
@@ -143,7 +140,14 @@ func voTableGroupKey(cur *voCursor, t *voTree, n int) string {
 		}
 	}
 	walk(t.root)
-	return fmt.Sprintf("%s#%d", voURLNoFragment(cur.url), idx)
+	return out
+}
+
+// voTableGroupKey identifies table n so that the override survives a reload of the
+// same page (accessibility node ids don't): the page's URL and the table's
+// place among the page's tables in document order (indexes: voTableIndexes).
+func voTableGroupKey(cur *voCursor, indexes map[int]int, n int) string {
+	return fmt.Sprintf("%s#%d", voURLNoFragment(cur.url), indexes[n])
 }
 
 // voURLNoFragment is u without its fragment: a same-page link or a hash change
@@ -163,7 +167,7 @@ func voTableGrouped(a *announcer, cur *voCursor, t *voTree, n int) bool {
 	if len(cur.groupTables) == 0 {
 		return a.voWeb.groupTables
 	}
-	if on, ok := cur.groupTables[voTableGroupKey(cur, t, n)]; ok {
+	if on, ok := cur.groupTables[voTableGroupKey(cur, voTableIndexes(t), n)]; ok {
 		return on
 	}
 	return a.voWeb.groupTables
@@ -192,7 +196,7 @@ func voGroupTablesKey(a *announcer, cur *voCursor, t *voTree, item int, stack []
 	if cur.groupTables == nil {
 		cur.groupTables = map[string]bool{}
 	}
-	cur.groupTables[voTableGroupKey(cur, t, tbl)] = on
+	cur.groupTables[voTableGroupKey(cur, voTableIndexes(t), tbl)] = on
 	if on {
 		sayVOOwn(a, voWords["groupTablesOn"])
 		return "VoiceOver turned table item grouping on for this table only: VO+ArrowRight / VO+ArrowLeft take it as one item, said by its name and size, and step over it; VO+Shift+ArrowDown interacts with its cells. Other tables are as they were. The key reached neither NVDA nor the page."

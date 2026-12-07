@@ -299,10 +299,15 @@ func TestE2EVoiceOverGroupTableItemsPerTable(t *testing.T) {
 		{"VO+ArrowRight", hint("Two")},
 		{"VO+ArrowRight", []string{"To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}}, // Two is walked into: its first row
 		{"reload", nil}, // the setting is remembered for table Two across a reload
+		{"hash", nil},   // and across a hash change
 		{"VO+Shift+End", []string{"d1", "D", "row 2 of 2, column 2 of 2"}}, // Two is still walked into
 		{"VO+ArrowLeft", []string{"c1", "C", "row 2 of 2, column 1 of 2"}},
 		{"VO+Shift+Home", []string{"Top", "heading level 1"}},
 	} {
+		if c.key == "hash" {
+			browseStep(t, b, js("location.hash='x'"))
+			continue
+		}
 		if c.key == "reload" {
 			browseStep(t, b, js("window.__beforeReload = true"))
 			browseStep(t, b, goTo(srv.URL+"/"), nvdaMode(action.NVDAModeFocus))
