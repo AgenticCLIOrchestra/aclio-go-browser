@@ -104,6 +104,18 @@ func editKindOf(k key) editKind {
 	return editNone
 }
 
+// movesCaret reports whether a key of kind moves the caret (or the
+// selection) without changing the text: NVDA's caret scripts, whose
+// _caretScriptPostMovedHelper forgets the word being typed
+// (speech.clearTypedWordBuffer).
+func movesCaret(kind editKind) bool {
+	switch kind {
+	case editMoveChar, editMoveWord, editMoveLine, editMoveParagraph, editMoveSentence, editSelect:
+		return true
+	}
+	return false
+}
+
 // fieldCaret is an editable field's text (a password's as bullets, as
 // Chrome exposes it) and its selection, in characters.
 type fieldCaret struct {
@@ -265,9 +277,14 @@ func echoes(mode preset.NVDATypingEcho, editable bool) bool {
 // spoken, and every character is "star". A lowercase letter typed with Caps
 // Lock on beeps after (see togglekeys.go).
 func typedCharacter(a *announcer, r rune) {
+	typedCharacterIn(a, r, preset.NVDAEditable(a.last), a.last != nil && a.last.Protected)
+}
+
+// typedCharacterIn is typedCharacter in a focus that is editable or not,
+// protected (a password field) or not: the page's focused element's for
+// typedCharacter, a JavaScript dialog's control (see jsdialog.go).
+func typedCharacterIn(a *announcer, r rune, editable, protected bool) {
 	st := a.nvda
-	editable := preset.NVDAEditable(a.last)
-	protected := a.last != nil && a.last.Protected
 	switch {
 	case unicode.IsLetter(r) || unicode.IsMark(r) || unicode.IsNumber(r):
 		st.typedWord = append(st.typedWord, r)
@@ -500,10 +517,10 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 		return caretOf(a)
 	}
 	if nvdaTyping(a) {
-		switch kind {
-		case editMoveChar, editMoveWord, editMoveLine, editMoveParagraph, editMoveSentence, editSelect:
+		switch {
+		case movesCaret(kind):
 			a.nvda.typedWord = nil // the caret moved: the word being typed is forgotten
-		case editNone:
+		case kind == editNone:
 		default:
 			a.nvda.edit.at = false // the text changed: an editor's lines move on
 		}

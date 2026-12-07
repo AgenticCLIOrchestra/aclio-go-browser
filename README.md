@@ -1034,8 +1034,21 @@ is open and which keys close it: the page is frozen until it closes, so nothing 
 screenshot or DOM then, and its focused element is the dialog's control) and any other action on the page fails. Keys go
 to the dialog: Tab and Shift+Tab move between its controls, NVDA speaking each ("Cancel", "button"); Enter or Space
 presses the focused button (OK or Leave accepts, Cancel dismisses; Enter in the field is OK), Escape dismisses; in
-`prompt()` typing replaces the selected text, echoed as NVDA echoes typing, Backspace deletes, Control+A (or Command+A) selects all, and OK passes the text
-to the page (the arrows, Home, End and Delete aren't simulated there). As it closes NVDA speaks the page's focus again, as when its own dialogs close ("<title> document" and the
+`prompt()` OK passes the field's text to the page. The field is a views text field, which reaches NVDA through
+`AXPlatformNodeWin` with IAccessibleText, so NVDA treats it as any editable text (its `editableText` scripts and
+`EditableTextWithAutoSelectDetection`), as a page's field in focus mode: its default text starts selected with the caret
+at its start (Chrome's `SelectAll(true)`; Tab back into it selects it with the caret at its end); typing replaces the
+selection or goes in at the caret, echoed as NVDA echoes typing (typed characters, and typed words with NVDA+3);
+ArrowLeft / ArrowRight / Home / End speak the character at the caret ("blank" at the end), Control+ArrowLeft /
+ArrowRight the word, Delete (Control+Delete) the character (word) now at the caret, Backspace (Control+Backspace) what
+it deleted; with Shift those keys, and Control+A (or Command+A), say "… selected" / "… unselected"; typing, Backspace or
+Delete over a selection says its echo, then "selection removed" ("x", "selection removed"). Up / Down arrow and Page Up
+/ Down aren't simulated there. NVDA's report commands report the dialog: NVDA+Up arrow the field's text (a button's
+name), NVDA+Shift+Up arrow its selection ("x selected", "No selection"), NVDA+Tab the focused control, NVDA+T the
+dialog's title as the window's ("127.0.0.1:8080 says"), NVDA+C the clipboard, each spelled pressed again (NVDA+T's
+third press, copying the title, and NVDA+Shift+Up arrow's fourth, the selection in a window, aren't simulated); NVDA+X
+repeats the last speech (pressed twice, its window isn't simulated), and NVDA+End, NVDA+F12, NVDA+S and the setting
+keys (NVDA+2 … 7, P, U, M) work as anywhere. As it closes NVDA speaks the page's focus again, as when its own dialogs close ("<title> document" and the
 cursor's line in browse mode, the focused element in focus mode); a focus move the dialog froze before it was heard (a
 clicked button) is heard then. VoiceOver, while it is on (NVDA in focus mode), reads the same dialog as Chrome on macOS
 hands it over (views through `ax_platform_node_cocoa.mm`), with VoiceOver Utility's "Automatically speak text in dialog
@@ -1043,7 +1056,10 @@ boxes" taken as on (its default; low confidence): its title, its role word, its 
 focus speech words it, name then role ("127.0.0.1:8080 says", "dialog", "Saved", "OK", "button"; for `prompt()` "Name?",
 "Ann", "edit text"). Apple prints no words: the order is of medium confidence, the role word ("dialog", Chrome's dialog
 role description, kept in `voWords`) of medium to low. Tab and Shift+Tab are spoken in its words too ("Cancel",
-"button"), and typing in `prompt()` is echoed as its typing echo has it. VO+ArrowRight / VO+ArrowLeft move its cursor
+"button"), and typing in `prompt()` is echoed as its typing echo has it; so are Backspace and Delete, as its Deleting
+Text setting has the deleted text, through its field echo of a text change (`voiceOverEdit`). That echo doesn't cover a
+move of the caret or the selection, so VoiceOver says nothing for the arrows, Home, End and Shift with them in the field
+(Control+A, select all, is echoed "… selected" as before). VO+ArrowRight / VO+ArrowLeft move its cursor
 over the title, the message and the controls (focus following it onto a control, both readers hearing the change; its
 boundary sound at either end), and VO+Space presses the button it is on; its other VO keys do nothing there. As the
 dialog closes it speaks the page's focus again, as NVDA does. "When system dialogs are displayed" (a tone every 30
