@@ -705,7 +705,8 @@ VoiceOver says the item it lands on; "(sound: not found)" means it found
 nothing (it plays a sound).
 VO+Q turns single-key Quick Nav on and off: letters outside text fields then
 jump instead of reaching the page (b button, h heading, 1-6 heading of that
-level, l link, t table, and the find letters above; with Shift, back).
+level, l link, t table, w landmark, r text field, c form control, i image,
+s static text, and the other find letters above; with Shift, back).
 VO+Shift+Q (or ArrowLeft+ArrowRight) turns arrow-key Quick Nav on and off: the
 arrows then don't reach the page; ArrowLeft / ArrowRight are VO+ArrowLeft /
 VO+ArrowRight, Shift+ArrowLeft / Shift+ArrowRight VO+Shift+ArrowLeft /

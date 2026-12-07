@@ -678,10 +678,17 @@ does nothing, and the action's result says VoiceOver is off.
     arrows don't reach the page.
   - **Single-key Quick Nav**, VO+Q: outside a text field (where they type), character keys are VoiceOver's and don't
     reach the page. Apple's examples: `b` / `B` next / previous button, `1` / `!` next / previous heading of level 1
-    (likewise 2–6, Shift giving `@ # $ % ^`). The others are common defaults, not published by Apple (medium confidence;
-    [AAT Solutions' VoiceOver tutorial](https://aatsolutions.uk/resources/screen-reader-tutorials/voiceover)): H
-    heading, L link, T table, and the find commands' letters (X, J, G, M, V, P, E, Q, W, D, S, I, U, C, K, O; B is the
-    button). Another character key does nothing.
+    (likewise 2–6, Shift giving `@ # $ % ^`). The others are VoiceOver Utility's Quick Nav Commander defaults, not
+    published by Apple. `w` / `W` next / previous landmark, as the rotor's Landmarks list matches them (medium
+    confidence; the [W3C APG landmarks page](https://www.w3.org/WAI/ARIA/apg/example-index/landmarks/at.html): "W
+    (Quick Nav): Go to next landmark"); `r` text field, `c` form control, `i` image and `s` static text, matched as
+    the rotor's Text Fields, Form Controls, Images and Static Text lists (low to medium confidence, a
+    [community table](http://www.blindcarefoundation.org/mac-voiceover-keyboard-commands)); H heading, L link, T
+    table (medium confidence;
+    [AAT Solutions' VoiceOver tutorial](https://aatsolutions.uk/resources/screen-reader-tutorials/voiceover)), and
+    the find commands' other letters (X, J, G, M, V, P, E, Q, D, U, K, O; M stays heading of the same level, though
+    the community table gives it as item of the same type). They are one table in the code (`voSingleKeys`), and the
+    VO+Command find commands keep their letters. Another character key does nothing.
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
   [General commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)) changes VoiceOver Utility's Verbosity >

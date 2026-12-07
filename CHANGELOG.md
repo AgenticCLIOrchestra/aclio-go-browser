@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.208.0] - 2026-12-07
+
+### Changed
+- VoiceOver's single-key Quick Nav (VO+Q) has its own letters (`voSingleKeys`, one table to correct), apart from the VO+Command find commands: `w` / `W` next / previous landmark (the W3C APG's landmarks AT page: "W (Quick Nav): Go to next landmark", medium confidence), `r` text field, `c` form control, `i` image and `s` static text (a community table, low to medium confidence), each matched as the rotor's Landmarks, Text Fields, Form Controls, Images and Static Text lists. Before, they were the find commands' blockquote of the same level, (nothing), style change, italic text and item of the same type. `b` and 1–6 are as before, as are H, L, T, X, G, V, P, E, Q, D, J and M (still heading of the same level, as the sources conflict); nothing found plays the not-found sound
+- The VO+Q result, the README and the agent's prompt list the letters. The VO+Command find commands and NVDA's browse mode quick navigation are unchanged; `TestE2EVoiceOverSingleKeyQuickNav` covers the new letters
+- Version bump to 0.208.0, past 0.207.1 (NVDA's not sorted), which is already on master
+
 ## [0.207.1] - 2026-12-07
 
 ### Fixed
@@ -2464,6 +2471,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.208.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.207.1...v0.208.0
 [0.207.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.207.0...v0.207.1
 [0.207.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.206.1...v0.207.0
 [0.206.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.206.0...v0.206.1
