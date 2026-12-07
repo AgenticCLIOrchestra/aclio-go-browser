@@ -49,8 +49,8 @@ but as noted; what the page does is heard as any change.
 VoiceOver also speaks changes to the item under its VoiceOver cursor when it
 isn't focused, by default: what focus speech would say of the change
 ("checked" after VO+Space on a checkbox that can't take focus, "expanded"
-after VO+Backslash), a progress bar's new value ("40"), "3 rows" when rows
-are added to a table the cursor is on or in, and the new text of a status
+after VO+Backslash), a progress bar's new value ("40"), "3 rows" when a row of a
+table or tree grid the cursor is on or in expands or collapses and the count changed, and the new text of a status
 that isn't a live region. That is VoiceOver's alone: NVDA's feed is empty
 for it. A preset may set any of these to a tone ("(sound: progress tone)",
 "(sound: rows tone)", "(sound: status tone)") or to nothing.

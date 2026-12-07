@@ -64,6 +64,9 @@ type voWatch struct {
 	backend, token int
 	// snap is the item as VoiceOver last heard of it, nil when unknown.
 	snap *preset.FocusedElement
+	// rowsTable and rows are the node of a table with rows that expand and
+	// the row count VoiceOver last heard of (0 for none).
+	rowsTable, rows int
 }
 
 // voTablesSelector matches the tables a row count change is heard in.
@@ -87,10 +90,11 @@ func voCursorBackend(a *announcer) int {
 }
 
 // voMarkJS marks this node as the item under the VoiceOver cursor in its
-// document,.
+// document.
+// It returns the table it is in when that has rows that expand.
 const voMarkJS = `function (token) {
   const an = window.__aclioAnnouncer;
-  if (an && an.cursor) an.cursor(this, token);
+  return an && an.cursor ? an.cursor(this, token) : undefined;
 }`
 
 // voWatchCursor has the page watch the item under the VoiceOver cursor,
@@ -128,6 +132,11 @@ func voWatchCursor(a *announcer) {
 		"objectGroup":         voGroupName,
 	}, &res); err != nil {
 		return
+	}
+	if tbl := res.Result.ObjectID; tbl != "" {
+		if te, err := focusedOf(a.cdp, tbl); err == nil && te != nil {
+			w.rowsTable, w.rows = te.NodeID, te.TableRows
+		}
 	}
 	if a.last != nil && a.last.NodeID == id {
 		w.snap = voAlone(a.last)
@@ -194,8 +203,14 @@ func voCursorChange(a *announcer, src queueSource, js string) {
 	}
 	switch e.What {
 	case "rows":
-		if voiceOverOn(a) {
-			sayVOOwn(a, voRowsSpeech(a.voAnnounce, fe.TableRows)...)
+		// Only when the count changed: an expanded row may add none.
+		if fe.NodeID != w.rowsTable {
+			w.rowsTable, w.rows = fe.NodeID, fe.TableRows
+		} else if fe.TableRows != w.rows {
+			w.rows = fe.TableRows
+			if voiceOverOn(a) {
+				sayVOOwn(a, voRowsSpeech(a.voAnnounce, fe.TableRows)...)
+			}
 		}
 	case "state":
 		prev := w.snap

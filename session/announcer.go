@@ -498,8 +498,9 @@ const announcerJS = `(() => {
   // tells VoiceOver of for any element, not only the focused one
   // (voCursorChange). 'state': a WATCH attribute of it changed, or it fired
   // input / change, while it isn't the focused element or its active
-  // descendant (whose changes record() queues). 'rows': elements were added
-  // to or removed from the table it is in, or its aria-rowcount changed.
+  // descendant (whose changes record() queues). 'rows': aria-expanded
+  // changed on a row or tree item of the table it is in (the one case
+  // Chromium posts a row count change for); Go says it when the count did.
   // 'status': the text of the status (role="status") it is in changed, with
   // whether its live region speaks that already (aria-live isn't "off").
   let cursorRef = null, cursorToken = 0;
@@ -507,10 +508,6 @@ const announcerJS = `(() => {
   // The attributes Chromium tells VoiceOver of for any element: checked state,
   // expanded state and the value (not aria-disabled, labels, etc.).
   const CURSOR_ATTRS = ['aria-checked', 'aria-pressed', 'checked', 'aria-expanded', 'open', 'aria-valuenow', 'aria-valuetext', 'value'];
-  // rowKey names the size of the cursor's table as the page sees it, so a
-  // 'rows' entry is queued only when it changed.
-  let rowKey = '';
-  const rowKeyOf = (t) => (t.getAttribute('aria-rowcount') || '') + ':' + t.querySelectorAll('tr, [role~="row" i]').length;
   const cursorEl = () => { const el = cursorRef && cursorRef.deref(); return el && el.isConnected ? el : null; };
   const tableOf = (el) => el.closest(TABLES);
   const statusOf = (el) => { for (let x = el; x; x = x.parentElement) if (roleOf(x) === 'status') return x; return null; };
@@ -527,21 +524,13 @@ const announcerJS = `(() => {
     if (!el) return;
     if (!isFocusOrActive(el) && ms.some((m) => m.type === 'attributes' && m.target === el && CURSOR_ATTRS.includes(m.attributeName))) pushCursor('state', el);
     const table = tableOf(el);
-    if (table && ms.some((m) => table.contains(m.target) && (
-      (m.type === 'attributes' && m.target === table && m.attributeName === 'aria-rowcount')
-      || (m.type === 'childList' && Array.from(m.addedNodes).concat(Array.from(m.removedNodes)).some((n) => n.nodeType === 1))))) {
-      const key = rowKeyOf(table);
-      if (key !== rowKey) {
-        rowKey = key;
-        pushCursor('rows', table);
-      }
-    }
+    if (table && ms.some((m) => m.type === 'attributes' && m.attributeName === 'aria-expanded' && table.contains(m.target) && (m.target.localName === 'tr' || ['row', 'treeitem'].includes(roleOf(m.target))))) pushCursor('rows', table);
     const st = statusOf(el);
     if (st && ms.some((m) => (m.type === 'childList' || m.type === 'characterData') && st.contains(m.target))) {
       const r = regionOf(st);
       pushCursor('status', st, { text: st.innerText || st.textContent || '', live: !!r && r.politeness !== 'off' });
     }
-  }).observe(document, { attributes: true, childList: true, characterData: true, subtree: true, attributeFilter: WATCH.concat(CURSOR_ATTRS, ['aria-rowcount']) });
+  }).observe(document, { attributes: true, childList: true, characterData: true, subtree: true, attributeFilter: WATCH.concat(CURSOR_ATTRS) });
   for (const type of ['input', 'change']) {
     document.addEventListener(type, (e) => {
       const el = cursorEl();
@@ -647,8 +636,9 @@ const announcerJS = `(() => {
       const el = n && (n.nodeType === 1 ? n : n.parentElement);
       cursorRef = el ? new WeakRef(el) : null;
       cursorToken = token;
+      // The table, when it has rows that expand: Go notes its row count.
       const t = el && tableOf(el);
-      rowKey = t ? rowKeyOf(t) : '';
+      return t && t.querySelector('[aria-expanded]') ? t : undefined;
     },
   };
 })()`

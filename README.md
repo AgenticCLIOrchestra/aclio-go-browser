@@ -279,7 +279,7 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   clicked (a static text's element). It says nothing itself; what the page does is heard as any page change.
 - **Changes under the VoiceOver cursor**: Chromium on macOS posts its value changed notification (checked state, range
   value, selected value, a text field's value), its expanded changed notification (row expanded / collapsed on a row
-  or tree item) and its row count changed notification for every element, not only the focused one
+  or tree item) and its row count changed notification (on a row or tree item's expanded change) for every element, not only the focused one
   ([`browser_accessibility_manager_mac.mm`](https://raw.githubusercontent.com/chromium/chromium/main/ui/accessibility/platform/browser_accessibility_manager_mac.mm)),
   and VoiceOver speaks those of the item under its cursor, per VoiceOver Utility's Verbosity > Announcements
   ([Announcements verbosity](https://support.apple.com/en-au/guide/voiceover/cpvouverbann/10/mac/27)). So when the item
@@ -290,8 +290,9 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     "expanded", a new value (medium confidence);
   - a progress bar's new value as Chromium gives it (`aria-valuetext`, else the value; "When progress indicator
     changes under VoiceOver cursor");
-  - the table's new row count when rows are added to or removed from the table it is on or in, "3 rows" (as a table's size
-    is worded; "When number of rows change under VoiceOver cursor");
+  - the table's new row count when a row or tree item of the table (grid, tree grid) it is on or in expands or
+    collapses and the count changed, "3 rows" (Chromium posts no row count change for rows inserted or removed, only
+    for an expanded state change; the wording is a table size's; "When number of rows change under VoiceOver cursor");
   - the text of the status (`role="status"`) it is in as it changes ("When status text changes under VoiceOver
     cursor"). A status is a polite live region, which VoiceOver's live region speech says already: the text is said
     only for one that isn't live (`aria-live="off"`), so it is never said twice.

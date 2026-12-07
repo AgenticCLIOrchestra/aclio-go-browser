@@ -1,7 +1,6 @@
 package session
 
 import (
-	"reflect"
 	"testing"
 	"time"
 
@@ -23,7 +22,7 @@ func TestE2EVoiceOverCursorChanges(t *testing.T) {
   + '<div role="checkbox" id="c" aria-checked="false">Agree</div>'
   + '<div role="progressbar" id="p" aria-label="Upload" aria-valuenow="10"></div>'
   + '<div role="button" id="x" aria-expanded="false">More</div>'
-  + '<table id="t"><tr><th>Name</th></tr><tr><td>A</td></tr></table>'
+  + '<table id="t" role="treegrid"><tr role="row" id="r1" aria-expanded="false"><td>A</td></tr><tr role="row" id="r2" hidden><td>A1</td></tr></table>'
   + '<div role="status" id="s" aria-live="off">Idle</div>';
 const c = document.getElementById('c');
 c.addEventListener('click', () => c.setAttribute('aria-checked', c.getAttribute('aria-checked') === 'true' ? 'false' : 'true'));
@@ -63,13 +62,17 @@ x.addEventListener('click', () => x.setAttribute('aria-expanded', x.getAttribute
 	// aria-disabled and aria-label changes are not value or expanded notifications.
 	step("aria-disabled and aria-label", nil, nil, js(`var x = document.getElementById('x'); x.setAttribute('aria-disabled', 'true'); x.setAttribute('aria-label', 'New')`))
 
-	// Rows added to the table the cursor is on.
-	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"table", "2 rows, 1 column"}) {
-		t.Fatalf("VO+ArrowRight to the table: VoiceOver %q", vo)
+	// Rows of the treegrid the cursor is on: said when a row expands and the
+	// count changes, not when rows are inserted (Chromium posts no row count
+	// change for that) nor when an expanded row adds none.
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(vo) == 0 || vo[0] != "tree grid" {
+		t.Fatalf("VO+ArrowRight to the treegrid: VoiceOver %q", vo)
 	}
-	step("rows", []string{"3 rows"}, nil, js(`document.getElementById('t').insertRow().insertCell().textContent = 'B'`))
+	step("hidden row, no change", nil, nil, js(`var r = document.getElementById('t').insertRow(); r.hidden = true; document.getElementById('r1').setAttribute('aria-expanded', 'true')`))
+	step("insert row", nil, nil, js(`document.getElementById('t').insertRow().insertCell().textContent = 'B'`))
+	step("row expands", []string{"3 rows"}, nil, js(`document.getElementById('r2').hidden = false; document.getElementById('r1').setAttribute('aria-expanded', 'false'); document.getElementById('r1').setAttribute('aria-expanded', 'true')`))
 	SetVoiceOverRowChanges(b, preset.VoiceOverRowsPlayTone)
-	step("rows, play tone", []string{voRowsTone}, nil, js(`document.getElementById('t').insertRow().insertCell().textContent = 'C'`))
+	step("rows, play tone", []string{voRowsTone}, nil, js(`document.getElementById('r2').hidden = true; document.getElementById('r1').setAttribute('aria-expanded', 'false')`))
 
 	// A status that isn't live: its new text. A live one is said once, by
 	// its live region.
