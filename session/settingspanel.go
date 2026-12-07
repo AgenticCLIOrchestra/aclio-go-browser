@@ -31,7 +31,8 @@ import (
 // its first. Space toggles a check box, the arrows choose a combo box's
 // option and change a spin control's number (digits type one, replacing it
 // as focus selects it: SelectOnFocusSpinCtrl), Alt with an access key goes to
-// its control (toggling a check box). Enter is OK (the dialog's default
+// its control, toggling a check box only when no other control has that key;
+// a shared key moves focus to the next control with it. Enter is OK (the dialog's default
 // button): the settings are saved as each panel's onSave writes them, which
 // is SetNVDASettings for those changed; Escape is Cancel, which drops them.
 // Either way NVDA speaks the document's focus again, as the Elements List's
