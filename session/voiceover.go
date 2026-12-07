@@ -612,7 +612,7 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 		a.vo.single = !a.vo.single
 		if a.vo.single {
 			sayVOOwn(a, "Single-Key Quick Nav on")
-			return handled("VoiceOver turned single-key Quick Nav on: while NVDA is in focus mode, letters outside text fields are VoiceOver's (b next button, h heading, 1-6 heading level, …; with Shift, the previous one) and don't reach the page.")
+			return handled("VoiceOver turned single-key Quick Nav on: while NVDA is in focus mode, letters outside text fields are VoiceOver's (b next button, h heading, 1-6 heading level, l link, w landmark, r text field, c form control, i image, s static text, …; with Shift, the previous one) and don't reach the page.")
 		}
 		sayVOOwn(a, "Single-Key Quick Nav off")
 		return handled("VoiceOver turned single-key Quick Nav off: letters reach the page again.")
@@ -1487,6 +1487,36 @@ func voRotorStep(a *announcer, buf *vbuf, down, notFound bool) (string, error) {
 	return fmt.Sprintf("VoiceOver moved its cursor to the %s item of its %s list.", dir, l.name), nil
 }
 
+// voSingleKeyDef is one of single-key Quick Nav's own letters: what it finds,
+// and its match, a rotor list's (list) or else match.
+type voSingleKeyDef struct {
+	what  string
+	list  preset.VoiceOverRotorList
+	match func(preset.BrowseField) bool
+}
+
+// voSingleKeys are single-key Quick Nav's own letters (Shift: the previous
+// one), the one place to correct them; the heading levels 1-6 (Shift: ! @ #
+// $ % ^) are handled beside them, and every other letter is the VO-Command
+// find command's (voFindKeys: H, L, T, X, G, J, M, V, P, E, Q, D, U, K, O).
+// Apple publishes only B / Shift-B, next / previous button
+// (https://support.apple.com/guide/voiceover/vo27943/mac); the rest are
+// VoiceOver Utility's Quick Nav Commander defaults, which Apple doesn't print.
+// W, landmark: the W3C APG's landmarks AT page ("W (Quick Nav): Go to next
+// landmark"), medium confidence. R text field, C form control, I image and S
+// static text: a community table (blindcarefoundation.org), low to medium
+// confidence; it gives M as "items of the same type", which conflicts with
+// the find command, so M stays heading of the same level. Each but B
+// matches with the rotor's list test of that name (voRotorGather).
+var voSingleKeys = map[string]voSingleKeyDef{
+	"b": {what: "button", match: roleIn("button")},
+	"w": {what: "landmark", list: preset.VoiceOverRotorLandmarks},
+	"r": {what: "text field", list: preset.VoiceOverRotorTextFields},
+	"c": {what: "form control", list: preset.VoiceOverRotorFormControls},
+	"i": {what: "image", list: preset.VoiceOverRotorImages},
+	"s": {what: "static text", list: preset.VoiceOverRotorStaticText},
+}
+
 // voSingleKey is a character key with single-key Quick Nav on.
 func voSingleKey(a *announcer, k key) (bool, *string, error) {
 	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
@@ -1505,12 +1535,29 @@ func voSingleKey(a *announcer, k key) (bool, *string, error) {
 			return voStop(buf, n) && f.Role == "heading" && f.Level != nil && *f.Level == l
 		})
 	}
-	if name == "b" {
+	if def, ok := voSingleKeys[name]; ok {
 		buf, err := voFindBuf(a, false)
 		if err != nil {
 			return true, nil, err
 		}
-		return voJumpWith(a, buf, voCursorNode(a, buf), forward, func(n int) bool { return voStop(buf, n) && buf.nodes[n].field.Role == "button" })
+		match := func(n int) bool { return voStop(buf, n) && def.match(buf.nodes[n].field) }
+		if l, ok := voRotorLists[def.list]; ok {
+			// The rotor's own test (voRotorGather), so each letter finds
+			// what its list lists.
+			scope := voScope(buf)
+			match = func(n int) bool {
+				if !voReaches(buf, n, scope) {
+					return false
+				}
+				if l.text {
+					return buf.nodes[n].internal == "StaticText" && voStop(buf, n)
+				}
+				return l.match != nil && l.match(buf.nodes[n].field)
+			}
+		}
+		ok, msg, err := voJumpWith(a, buf, voCursorNode(a, buf), forward, match)
+		voNotFoundMsg(msg, forward, def.what)
+		return ok, msg, err
 	}
 	if _, ok := voFindKeys[name]; ok {
 		return voFind(a, name, forward)
@@ -1660,14 +1707,20 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		return true, &msg, nil
 	}
 	ok, msg, err := voJumpWith(a, buf, cur, forward, match)
-	if msg != nil && *msg == voNotFound {
-		dir := "next"
-		if !forward {
-			dir = "previous"
-		}
-		*msg = fmt.Sprintf("VoiceOver found no %s %s (it plays a sound and says nothing).", dir, voFindKeys[name].what)
-	}
+	voNotFoundMsg(msg, forward, voFindKeys[name].what)
 	return ok, msg, err
+}
+
+// voNotFoundMsg words a jump's not-found result for what, in place.
+func voNotFoundMsg(msg *string, forward bool, what string) {
+	if msg == nil || *msg != voNotFound {
+		return
+	}
+	dir := "next"
+	if !forward {
+		dir = "previous"
+	}
+	*msg = fmt.Sprintf("VoiceOver found no %s %s (it plays a sound and says nothing).", dir, what)
 }
 
 // voNotFound is voJumpWith's result when nothing matched.
@@ -1727,7 +1780,15 @@ func voMoveTo(a *announcer, buf *vbuf, n int) {
 		sayVO(a, voNodeText(buf, n))
 	default:
 		fe := objectElement(buf, n)
-		sayVO(a, voAnnounce(a, fe, nil)...)
+		spoken := voAnnounce(a, fe, nil)
+		if len(spoken) == 0 {
+			// A node with no wording of its own (a canvas with fallback
+			// content) is read as its text, as VO+ArrowRight does.
+			if t := voNodeText(buf, n); t != "" {
+				spoken = []string{t}
+			}
+		}
+		sayVO(a, spoken...)
 		noteItemHint(a, voLandedGroup(a, id, fe))
 	}
 	if id != 0 {

@@ -521,6 +521,11 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
 	do(t, b, js(voicePage))
+	// Landmarks, an image and more controls, after the last heading.
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<nav aria-label="Site"><p>Menu text</p></nav>'
+		+ '<img alt="Logo" width="1" height="1" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><canvas>Chart fallback</canvas>'
+		+ '<input type="checkbox" aria-label="Agree"><input type="search" aria-label="Find">'
+		+ '<footer><p>Small print</p></footer>')`))
 	TakeAnnouncements(b)
 	voSteps(t, b, []voKeyStep{
 		{"VO+Q", []string{"Single-Key Quick Nav on"}},
@@ -535,6 +540,31 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 	})
 	if _, vo, _ := browseStep(t, b, typeKeys("h")); !reflect.DeepEqual(vo, []string{"End", "heading level 2"}) {
 		t.Errorf("typed h: VoiceOver %q", vo)
+	}
+	// Single-key Quick Nav's own letters: w landmark, s static text, i image,
+	// c form control, r text field (not the find commands' blockquote,
+	// item of the same type, italic text and style change).
+	landmarkHint := func(role string) string {
+		return "To start interacting with the items in this " + role + ", press Control-Option-Shift-Down Arrow."
+	}
+	voSteps(t, b, []voKeyStep{
+		{"w", []string{"Site", "navigation", landmarkHint("navigation")}},
+		{"s", []string{"Menu text"}},
+		{"w", []string{"content information", landmarkHint("content information")}},
+		{"w", []string{voSoundNotFound}},
+		{"Shift+W", []string{"Site", "navigation", landmarkHint("navigation")}},
+		{"i", []string{"Logo", "image"}},
+		{"i", []string{"Chart fallback"}}, // the canvas with fallback content, as the rotor's Images lists it, read as its text
+	})
+	// Focus follows the cursor onto the controls; NVDA words the focus
+	// change its own way.
+	for _, c := range []voKeyStep{
+		{"c", []string{"Agree", "unchecked", "checkbox", checkboxHint}},
+		{"r", []string{"Find", "search text field", fieldHint}},
+	} {
+		if _, vo, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.want)
+		}
 	}
 	if got := takePageKeys(t, b); len(got) != 0 {
 		t.Errorf("the page got %q, want nothing", got)
