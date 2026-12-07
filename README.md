@@ -479,9 +479,8 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   sort button in a column header, then press VO-Space bar") moves the cursor from a cell to the first button inside a
   column header of its column, from the top, or, with none, to a header with `aria-sort` itself, and says it; focus
   follows onto the button, which says the header it enters ("Title", "column header", "sort up", "Title", "button").
-  VO+Space then presses that button (the cell is one item for the cursor, so VO+Space presses the element with focus
-  inside it). In a column with neither, or off a table's cells, VoiceOver plays `(sound: not found)` and the cursor
-  stays. Write it `VO+|`: Shift with it (`VO+Shift+|`) is the page's statistics. Apple's menu of headers for a table
+  VO+Space after VO+| presses that button (a control that only keeps focus in the cell isn't pressed). In a column with neither, or off a table's cells,
+  VoiceOver plays `(sound: not found)` and the cursor stays. Write it `VO+|`: Shift with it (`VO+Shift+|`) is the page's statistics. Apple's menu of headers for a table
   with row headers too, and the key pressed again to go back, are written for app tables and aren't simulated.
 - **VO+ArrowUp / VO+ArrowDown** ("Move the VoiceOver cursor up / down") outside a table's cells and a control
   VoiceOver is interacting with move to the previous / next item of the rotor's current list, in DOM order, as

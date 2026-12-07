@@ -2557,7 +2557,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if item < 0 {
 			return msg("The VoiceOver cursor isn't on an item: nothing happened. " + voHandled)
 		}
-		if err := voActivate(a, t, voFocusedInCell(cur, t, item)); err != nil {
+		if err := voActivate(a, t, voSortButtonIn(cur, t, item)); err != nil {
 			return nil, err
 		}
 		return msg("VoiceOver performed the default action of the item under the VoiceOver cursor (a click, or focus for a text field). " + voHandled)
@@ -3196,11 +3196,11 @@ const voActivateJS = `function () {
   el.click();
 }`
 
-// voFocusedInCell is what VO-Space presses with the VoiceOver cursor on
+// voSortButtonIn is what VO-Space presses with the VoiceOver cursor on
 // item n: in a table cell or header (read as one item), the sort button
 // VO-Vertical Line moved the cursor to ("then press VO-Space bar"); else n.
 // A control that merely keeps focus in the cell isn't pressed.
-func voFocusedInCell(cur *voCursor, t *voTree, n int) int {
+func voSortButtonIn(cur *voCursor, t *voTree, n int) int {
 	if cur.sortButton == 0 || !slices.Contains(cellRoles, t.nodes[n].role) {
 		return n
 	}
