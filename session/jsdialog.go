@@ -670,6 +670,11 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		st.repeats = 0
 	}
 	st.lastKey = gestureID(pressed)
+	// NVDA names a command key before its script runs (NVDA+4), as nvdaKey
+	// does for a page.
+	if modeOf(st) != action.NVDAModeSleep {
+		speakCommandKey(a, pressed)
+	}
 	msg, answer, closes := jsDialogKeyLocked(a, jd, pressed, st.repeats)
 	a.mu.Unlock()
 	if !closes {
@@ -703,8 +708,8 @@ func jsDialogGlobal(k key) bool {
 // Pressed again (repeats) they spell what they report, a third time with
 // character descriptions. NVDA+T's third press (copying the title) and
 // NVDA+Shift+Up arrow's fourth (the selection in a window) aren't
-// simulated: NVDA+T copies nothing, and NVDA+Shift+Up arrow says the
-// selection again.
+// simulated: they change nothing and say so in the result. Later presses
+// of NVDA+Shift+Up arrow spell the selection again.
 func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) string {
 	const what = "the JavaScript dialog"
 	if modeOf(a.nvda) == action.NVDAModeSleep {
@@ -736,7 +741,9 @@ func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) 
 			switch {
 			case len(text) == 0:
 				sayNVDA(a, tr(a, "No selection"))
-			case repeats > 0 && repeats < 3 && len(text) < maxSelectionLength(settingsOf(a)):
+			case repeats == 3:
+				msg = fmt.Sprintf("NVDA+Shift+Up arrow pressed four times shows the selection in a window, which isn't simulated while %s is open: nothing happened.", what)
+			case repeats > 0 && len(text) < maxSelectionLength(settingsOf(a)):
 				saySpelling(a, string(text), repeats > 1)
 			default:
 				sayNVDA(a, selectedMessage(loc, settingsOf(a), text))
@@ -943,8 +950,9 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 // Control by word, speaking the word; with Shift they extend the selection
 // instead. Then the selection's change is spoken (speakSelectionChange):
 // "… selected" / "… unselected", or "selection removed" once the text
-// changed under it. Up and Down arrow, Page Up / Down and the moves by
-// sentence or paragraph aren't simulated there.
+// changed under it. Up and Down arrow and Page Up / Down leave the caret
+// (NVDA reads the line); the moves by sentence or paragraph aren't
+// simulated there.
 //
 // VoiceOver echoes a change to the text as before (jsFieldEchoVO, through
 // voiceOverEdit, which reads the text alone); a move of the caret or the
@@ -1017,6 +1025,16 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		default: // End
 			moveTo(len(text), false)
 		}
+	case editMoveLine:
+		// The field is one line: Control+Home / End move to its start / end
+		// (Chromium's Textfield maps them as Home / End); Up / Down arrow
+		// and Page Up / Down leave the caret, and NVDA reads the line anyway.
+		switch k.base {
+		case "Home":
+			moveTo(0, false)
+		case "End":
+			moveTo(len(text), false)
+		}
 	case editMoveWord:
 		if k.base == "ArrowLeft" {
 			moveTo(prevWordStart(text, jd.caret), false)
@@ -1033,9 +1051,9 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 			moveTo(jd.caret-1, true)
 		case k.base == "ArrowRight":
 			moveTo(jd.caret+1, true)
-		case k.base == "Home":
+		case k.base == "Home" || k.base == "ArrowUp":
 			moveTo(0, true)
-		case k.base == "End":
+		case k.base == "End" || k.base == "ArrowDown":
 			moveTo(len(text), true)
 		default:
 			return what + ": that key isn't simulated in its field, and it didn't reach the page."

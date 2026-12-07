@@ -1043,10 +1043,10 @@ ArrowLeft / ArrowRight / Home / End speak the character at the caret ("blank" at
 ArrowRight the word, Delete (Control+Delete) the character (word) now at the caret, Backspace (Control+Backspace) what
 it deleted; with Shift those keys, and Control+A (or Command+A), say "… selected" / "… unselected"; typing, Backspace or
 Delete over a selection says its echo, then "selection removed" ("x", "selection removed"). Up / Down arrow and Page Up
-/ Down aren't simulated there. NVDA's report commands report the dialog: NVDA+Up arrow the field's text (a button's
+/ Down leave the caret (NVDA reads the line), Control+Home / End move to its ends, and Shift+Up / Down arrow select to them. NVDA's report commands report the dialog: NVDA+Up arrow the field's text (a button's
 name), NVDA+Shift+Up arrow its selection ("x selected", "No selection"), NVDA+Tab the focused control, NVDA+T the
 dialog's title as the window's ("127.0.0.1:8080 says"), NVDA+C the clipboard, each spelled pressed again (NVDA+T's
-third press, copying the title, and NVDA+Shift+Up arrow's fourth, the selection in a window, aren't simulated); NVDA+X
+third press, copying the title, and NVDA+Shift+Up arrow's fourth, the selection in a window, aren't simulated: the result says so); NVDA+X
 repeats the last speech (pressed twice, its window isn't simulated), and NVDA+End, NVDA+F12, NVDA+S and the setting
 keys (NVDA+2 … 7, P, U, M) work as anywhere. As it closes NVDA speaks the page's focus again, as when its own dialogs close ("<title> document" and the
 cursor's line in browse mode, the focused element in focus mode); a focus move the dialog froze before it was heard (a
