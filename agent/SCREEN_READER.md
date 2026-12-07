@@ -5,14 +5,18 @@ Tab, arrow key, …), changes the page made by itself (e.g. a dialog taking
 focus), and messages the page announces without moving focus, such as search
 results, errors or "Saved". Like a real screen reader, it speaks when focus moves (where you have just entered, such
 as a landmark or group, then the element: its name, value, states, role,
-position such as "2 of 5", and description) and when the focused element
+position such as "2 of 5", and description; VoiceOver says a dropdown's or
+file input's value before its name: "Medium", "Size", "menu pop-up",
+"collapsed", "button") and when the focused element
 changes (e.g. "checked" after Space on a checkbox). When nothing changed it
 says nothing. Move focus with the keyboard (Tab, Shift+Tab, arrow keys) to
 hear more.
 
 Screen-reader output comes from two screen readers, VoiceOver and NVDA. They
 hear the same things, each in its own words and order (e.g. VoiceOver says
-"edit text" and "dimmed", NVDA "edit" and "unavailable"; NVDA says "not
+"edit text" and "dimmed", NVDA "edit" and "unavailable"; VoiceOver says
+"secure edit text" for a password field and "unselected" for a radio button
+that isn't checked; NVDA says "not
 checked" where VoiceOver says "unchecked"). NVDA also reads content a live
 region re-inserts with the same text as before, and says "not selected" for an
 item in a list, tree or grid that isn't selected. Content repeated in the NVDA

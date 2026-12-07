@@ -95,9 +95,14 @@ func TestVoiceOverInstructions(t *testing.T) {
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Mail"), AXState: AXState{InputType: "email"}}, []string{"To enter text in this field, type."}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Phone"), AXState: AXState{InputType: "tel"}}, []string{"To enter text in this field, type."}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Site"), AXState: AXState{InputType: "url"}}, []string{"To enter text in this field, type."}},
+		// A password field ("secure edit text") is a text field too.
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("PIN"), AXState: AXState{Protected: true}}, []string{"To enter text in this field, type."}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Id"), AXState: AXState{ReadOnly: true}}, nil},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Size")}, []string{"To display a list of options, press Control-Option-Space."}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Menu"), AXState: AXState{HasPopup: ptr("menu")}}, []string{"To display a list of options, press Control-Option-Space."}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Share"), AXState: AXState{HasPopup: ptr("dialog")}}, []string{"To display a list of options, press Control-Option-Space."}},
+		// A file input ("file upload button") is a button.
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Photo"), AXState: AXState{InputType: "file"}}, []string{"To click this button, press Control-Option-Space."}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{Autocomplete: ptr("list")}}, nil},
 		{&FocusedElement{Role: ptr("heading"), Name: ptr("Intro")}, nil},
 		{&FocusedElement{Role: ptr("radio"), Name: ptr("Small")}, []string{"To select this radio button, press Control-Option-Space."}},

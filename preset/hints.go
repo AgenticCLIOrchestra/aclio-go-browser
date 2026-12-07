@@ -26,7 +26,7 @@ var voiceOverInstructions = map[string]string{
 	"checkbox":            "To select or deselect this checkbox, press Control-Option-Space.",
 	"radio button":        "To select this radio button, press Control-Option-Space.",
 	"text field":          "To enter text in this field, type.",
-	"pop-up button":       "To display a list of options, press Control-Option-Space.",
+	"button with a popup": "To display a list of options, press Control-Option-Space.",
 	"slider":              "To begin interacting with this slider, press Control-Option-Shift-Down Arrow.",
 	"tab":                 "To select this tab, press Control-Option-Space.",
 	"disclosure triangle": "To expand or collapse this disclosure triangle, press Control-Option-Space.",
@@ -39,8 +39,10 @@ var voiceOverInstructions = map[string]string{
 // DisclosureTriangle, AXDisclosureTriangle to VoiceOver) a disclosure
 // triangle; a toggle button (aria-pressed) a button, as roleWord has it
 // ahead of a popup; a button that opens a popup and a combo box that isn't
-// typed into (a native <select>) pop-up buttons, as roleWord has them; ""
-// for an item with no instructions.
+// typed into (a native <select>) a button with a popup (VoiceOver's "menu
+// pop-up, button", popupWord); a file input ("file upload button") a button;
+// a search or password field ("search text field", "secure edit text") a
+// text field; "" for an item with no instructions.
 func instructionKind(e element) string {
 	if e.group {
 		return "group"
@@ -56,13 +58,13 @@ func instructionKind(e element) string {
 			return "disclosure triangle"
 		case e.state.Pressed != nil:
 			return "button"
-		case e.state.HasPopup != nil:
-			return "pop-up button"
+		case e.state.HasPopup != nil && !isFileInput(e):
+			return "button with a popup"
 		}
 		return "button"
 	case "combobox":
-		if e.state.Autocomplete == nil {
-			return "pop-up button"
+		if isSelect(e) {
+			return "button with a popup"
 		}
 	case "textbox", "searchbox":
 		if !e.state.ReadOnly {

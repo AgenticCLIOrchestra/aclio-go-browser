@@ -57,9 +57,14 @@ func TestAnnounceRoles(t *testing.T) {
 		want []string
 	}{
 		{&FocusedElement{Role: ptr("heading"), Name: ptr("Settings"), AXState: AXState{Level: ptr(2)}}, []string{"Settings", "heading level 2"}},
-		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Size"), Value: ptr("Large"), AXState: AXState{Expanded: ptr(false)}}, []string{"Size", "Large", "collapsed", "pop-up button"}},
+		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Size"), Value: ptr("Large"), AXState: AXState{Expanded: ptr(false)}}, []string{"Large", "Size", "menu pop-up", "collapsed", "button"}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{Autocomplete: ptr("list")}}, []string{"City", "combo box"}},
-		{&FocusedElement{Role: ptr("button"), Name: ptr("Menu"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(true)}}, []string{"Menu", "expanded", "pop-up button"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Menu"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(true)}}, []string{"Menu", "menu pop-up", "expanded", "button"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Share"), AXState: AXState{HasPopup: ptr("dialog")}}, []string{"Share", "dialog pop-up", "button"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Pick"), AXState: AXState{HasPopup: ptr("listbox")}}, []string{"Pick", "listbox pop-up", "button"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("More"), AXState: AXState{HasPopup: ptr("true")}}, []string{"More", "menu pop-up", "button"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Photo"), Value: ptr("No file chosen"), AXState: AXState{InputType: "file"}}, []string{"No file chosen", "Photo", "file upload button"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Password"), AXState: AXState{Protected: true, InputType: "password"}}, []string{"Password", "secure edit text"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("true")}}, []string{"Bold", "selected", "toggle button"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Next"), AXState: AXState{RoleDescription: ptr("slide"), Disabled: true}}, []string{"Next", "dimmed", "slide"}},
 		{&FocusedElement{Role: ptr("switch"), Name: ptr("Wi-Fi"), AXState: AXState{Checked: ptr("true")}}, []string{"Wi-Fi", "on", "switch"}},
@@ -72,7 +77,7 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), AXState: AXState{Placeholder: ptr("name@example.com"), Required: true, InputType: "email"}}, []string{"Email", "name@example.com", "required", "email"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Find"), AXState: AXState{Placeholder: ptr("Find")}}, []string{"Find", "edit text"}},
 		{&FocusedElement{Role: ptr("generic"), Name: ptr("")}, []string{}},
-		{&FocusedElement{Role: ptr("radio"), Name: ptr("Desc"), AXState: AXState{Checked: ptr("false")}}, []string{"Desc", "radio button"}},
+		{&FocusedElement{Role: ptr("radio"), Name: ptr("Desc"), AXState: AXState{Checked: ptr("false")}}, []string{"Desc", "unselected", "radio button"}},
 		// Chromium's AXRoleDescription: its localized role descriptions by
 		// input type and internal role, AppKit's for a few.
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), AXState: AXState{InputType: "email"}}, []string{"Email", "email"}},
@@ -81,7 +86,7 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Code"), AXState: AXState{InputType: "number"}}, []string{"Code", "edit text"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Mail"), AXState: AXState{InputType: "email", RoleDescription: ptr("address")}}, []string{"Mail", "address"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Intro"), AXState: AXState{RoleDescription: ptr("Slide Deck")}}, []string{"Intro", "slide deck"}},
-		{&FocusedElement{Role: ptr("searchbox"), Name: ptr("Find")}, []string{"Find", "search box"}},
+		{&FocusedElement{Role: ptr("searchbox"), Name: ptr("Find")}, []string{"Find", "search text field"}},
 		{&FocusedElement{Role: ptr("separator")}, []string{"splitter"}},
 		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born")}, []string{"Born", "date picker"}},
 		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("At"), AXState: AXState{InputType: "datetime-local"}}, []string{"At", "local date and time picker"}},
@@ -125,7 +130,7 @@ func TestAnnounceContextDiff(t *testing.T) {
 	prev := radioAsc()
 	next := radioAsc()
 	next.NodeID, next.Name, next.Checked, next.PosInSet, next.NVDAPosInSet = 8, ptr("Descending"), ptr("false"), ptr(2), 2
-	if got, want := Announce(next, prev, ""), []string{"Descending", "radio button", "2 of 2"}; !reflect.DeepEqual(got, want) {
+	if got, want := Announce(next, prev, ""), []string{"Descending", "unselected", "radio button", "2 of 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("same group = %q, want %q", got, want)
 	}
 
@@ -329,6 +334,9 @@ func TestMergeFeeds(t *testing.T) {
 		{"only one", []string{"main"}, []string{"main landmark"}, []Announcement{vo("main"), nvda("main landmark")}},
 		{"NVDA adds", []string{"Banana", "2 of 3"}, []string{"Banana", "not selected", "2 of 3"},
 			[]Announcement{both("Banana"), nvda("not selected"), both("2 of 3")}},
+		// A <select>: VoiceOver says its value first, NVDA last.
+		{"select", []string{"Large", "Size", "menu pop-up", "collapsed", "button"}, []string{"Size", "combo box", "collapsed", "Large"},
+			[]Announcement{vo("Large"), both("Size"), vo("menu pop-up"), nvda("combo box"), both("collapsed"), vo("button"), nvda("Large")}},
 	} {
 		got := mergeFeeds(c.voice, c.nv)
 		if !reflect.DeepEqual(got, c.want) {
@@ -392,6 +400,13 @@ func TestVoiceOverItem(t *testing.T) {
 		{BrowseField{Role: "treegrid", Name: "Files"}, "", "Files tree grid"},
 		{BrowseField{Role: "tooltip", Content: "Tip"}, "", "Tip tooltip"},
 		{BrowseField{Role: "doc-toc", Name: "Contents"}, "", "Contents table of contents"},
+		{BrowseField{Role: "searchbox", Name: "Find"}, "", "Find search text field"},
+		{BrowseField{Role: "textbox", Name: "PIN", AXState: AXState{Protected: true}}, "", "PIN secure edit text"},
+		{BrowseField{Role: "combobox", Name: "Size", AXState: AXState{RoleDescription: ptr("picker")}}, "", "Size picker"},
+		{BrowseField{Role: "button", Name: "Next", AXState: AXState{HasPopup: ptr("menu"), RoleDescription: ptr("Slide")}}, "", "Next slide"},
+		{BrowseField{Role: "combobox", Name: "Size"}, "", "Size pop-up button"},
+		{BrowseField{Role: "button", Name: "Share", AXState: AXState{HasPopup: ptr("dialog")}}, "", "Share pop-up button"},
+		{BrowseField{Role: "button", Name: "Photo", AXState: AXState{InputType: "file"}}, "", "Photo file upload button"},
 	} {
 		if got := VoiceOverItem(c.lang, c.f); got != c.want {
 			t.Errorf("VoiceOverItem(%+v) = %q, want %q", c.f, got, c.want)

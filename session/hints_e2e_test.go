@@ -99,7 +99,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("select", nvda, vo,
 		[]string{"Fruit", "combo box", "Apples", "collapsed"},
-		[]string{"Fruit", "Apples", "collapsed", "pop-up button", "To display a list of options, press Control-Option-Space."})
+		[]string{"Apples", "Fruit", "menu pop-up", "collapsed", "button", "To display a list of options, press Control-Option-Space."})
 
 	// A fieldset's description is its help tag whatever its source.
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
@@ -217,7 +217,7 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 		{"VO+ArrowRight", []string{"Apples", "1 of 2"}},
 		{"VO+Shift+N", []string{}},
 		{"VO+ArrowRight", []string{"Pears", "2 of 2"}},
-		{"VO+ArrowRight", []string{"Small", "radio button", "1 of 1", radioHint}},
+		{"VO+ArrowRight", []string{"Small", "unselected", "radio button", "1 of 1", radioHint}},
 		{"VO+Shift+N", []string{radioHint}},
 	} {
 		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {

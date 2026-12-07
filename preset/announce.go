@@ -38,7 +38,7 @@ func ResolveLanguage(l Language) (Language, error) {
 }
 
 // wording is what a screen reader says, in one language. Modelled on
-// VoiceOver's vocabulary ("edit text", "pop-up button", "dimmed").
+// VoiceOver's vocabulary ("edit text", "menu pop-up", "dimmed").
 type wording struct {
 	roles     map[string]string // ARIA role -> spoken role; "" or missing: not spoken
 	checked   string            // a ticked checkbox
@@ -60,7 +60,9 @@ type wording struct {
 // in ui/accessibility/platform/ax_platform_node_cocoa.mm): for most roles
 // Chromium's own localized role description (GetLocalizedStringForRoleDescription
 // in browser_accessibility.cc, the strings in ui/strings/ax_strings.grd:
-// "tooltip", "tree grid", "highlight", "blockquote", the doc-* roles' IDS_AX_ROLE_DOC_*),
+// "tooltip", "tree grid", "highlight", "blockquote", the doc-* roles' IDS_AX_ROLE_DOC_*;
+// a searchbox IDS_AX_ROLE_SEARCH_BOX, "search box" on Windows only, "search
+// text field" everywhere else),
 // for a few AppKit's NSAccessibilityRoleDescription (a tree is AXOutline,
 // "outline"; a tree item AXOutlineRow, voTreeItemWord).
 var roleWords = map[string]string{
@@ -78,7 +80,7 @@ var roleWords = map[string]string{
 	"meter": "level indicator", "navigation": "navigation", "note": "note",
 	"option": "", "progressbar": "progress indicator", "radio": "radio button",
 	"radiogroup": "radio group", "region": "region", "row": "", "rowheader": "row header",
-	"scrollbar": "scroll bar", "search": "search", "searchbox": "search box",
+	"scrollbar": "scroll bar", "search": "search", "searchbox": "search text field",
 	"separator": "splitter", "slider": "slider", "spinbutton": "stepper",
 	"status": "status", "switch": "switch", "tab": "tab", "table": "table",
 	"tablist": "tab group", "tabpanel": "tab panel", "term": "term",
@@ -117,7 +119,29 @@ const (
 	// voInputTimeWord is a time input's (Chromium's InputTime): AXTimeField.
 	// Low confidence.
 	voInputTimeWord = "time field"
+	// voSecureFieldWord is a password field's (AXState.Protected). Chromium
+	// gives no role description for it (AppKit's would be "secure text
+	// field"); VoiceOver rewords it, as it does "text field" to "edit text",
+	// and TetraLogical heard "secure edit text" (macOS 15.5, Chrome 139).
+	// Medium-high confidence.
+	voSecureFieldWord = "secure edit text"
+	// voFileUploadWord is a file input's, as TetraLogical heard it. Medium
+	// confidence.
+	voFileUploadWord = "file upload button"
+	// voSelectPopupWord is a native <select>'s popup state: TetraLogical
+	// heard "[value], [name], menu pop-up, collapsed, button" in Chrome.
+	voSelectPopupWord = "menu pop-up"
 )
+
+// voPopupWords are the states VoiceOver says, before the role word
+// "button", for a button that opens a popup, by its aria-haspopup
+// (AXState.HasPopup; "true" is a menu). TetraLogical heard "dialog pop-up,
+// button" in Chrome (medium confidence); the other types are worded the
+// same way (lower confidence), kept here alone so they can be corrected.
+var voPopupWords = map[string]string{
+	"true": "menu pop-up", "menu": "menu pop-up", "listbox": "listbox pop-up",
+	"tree": "tree pop-up", "grid": "grid pop-up", "dialog": "dialog pop-up",
+}
 
 // voChromeRoleWords are VoiceOver's words for Chromium's internal roles
 // that CDP gives in place of an ARIA role (FocusedElement.ChromeRole), or
@@ -194,7 +218,8 @@ var setRoles = map[string]bool{
 //     nothing (an empty slice).
 //
 // The wording is modelled on VoiceOver. The order within an element is name,
-// value, states, role, position, description.
+// value, states, role, position, description (a native <select> and a file
+// input say their value before their name).
 func Announce(cur, prev *FocusedElement, lang Language) []string {
 	return AnnounceWith(cur, prev, lang, VoiceOverOptions{})
 }
@@ -404,7 +429,9 @@ func spokenValue(value, valueText *string, aria map[string]string) string {
 }
 
 // announceElement is e announced in full: name, value (an empty field's
-// placeholder in its place), states, role, a table's size, a table cell's
+// placeholder in its place; a native <select>'s and a file input's value
+// comes before the name: "Medium, Size, menu pop-up, collapsed, button"),
+// states, role, a table's size, a table cell's
 // headers and coordinates (after before, the cell spoken before it, nil for
 // none: see cellSpeechVoiceOver), position, description. A description VoiceOver gets as the help tag (helpTagOf)
 // isn't spoken here but as the hint (VoiceOverHint). An ignored element says
@@ -413,9 +440,17 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if e.ignored {
 		return nil
 	}
-	out := appendNonEmpty(nil, e.name)
-	if e.value != e.name {
+	var out []string
+	if valueFirst(e) {
 		out = appendNonEmpty(out, e.value)
+		if e.name != e.value {
+			out = appendNonEmpty(out, e.name)
+		}
+	} else {
+		out = appendNonEmpty(out, e.name)
+		if e.value != e.name {
+			out = appendNonEmpty(out, e.value)
+		}
 	}
 	// An empty field's placeholder (Chromium's AXPlaceholderValue), in its
 	// value's place: VoiceOver says "My birthday, M M D D Y Y Y Y, edit text".
@@ -433,6 +468,40 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 		return out
 	}
 	return appendNonEmpty(out, e.description)
+}
+
+// valueFirst reports whether VoiceOver says e's value before its name: a
+// native <select>'s and a file input's (TetraLogical: "[value] + [name] +
+// 'menu pop-up collapsed, button'", "No file selected/file name + label +
+// 'file upload button'").
+func valueFirst(e element) bool {
+	return isSelect(e) || isFileInput(e)
+}
+
+// isSelect reports whether e is a combo box that isn't typed into (a native
+// <select>).
+func isSelect(e element) bool {
+	return e.role == "combobox" && e.state.Autocomplete == nil
+}
+
+// isFileInput reports whether e is an <input type="file">.
+func isFileInput(e element) bool {
+	return e.role == "button" && e.state.InputType == "file"
+}
+
+// popupWord is the popup state VoiceOver says for e, before its role word
+// "button": a native <select>'s voSelectPopupWord; a button's with
+// aria-haspopup (not a toggle button, a <summary> or a file input, which
+// have their own role words) from voPopupWords; "" for none.
+func popupWord(e element) string {
+	switch {
+	case isSelect(e):
+		return voSelectPopupWord
+	case e.role == "button" && e.state.HasPopup != nil && e.state.Pressed == nil &&
+		!isDisclosureTriangle(e) && !isFileInput(e):
+		return voPopupWords[*e.state.HasPopup]
+	}
+	return ""
 }
 
 // changedItems is what a screen reader says when e is still focused but has
@@ -458,15 +527,20 @@ func changedItems(e, before element, w wording, editable bool) []string {
 	return out
 }
 
-// stateWords are e's states as spoken, in a fixed order.
+// stateWords are e's states as spoken, in a fixed order; a popup's
+// (popupWord) comes before "collapsed" / "expanded".
 func stateWords(e element, w wording) []string {
 	var out []string
 	st := e.state
 	if st.Checked != nil {
 		switch c := *st.Checked; {
 		case e.role == "radio" || e.role == "menuitemradio":
-			if c == "true" {
+			switch {
+			case c == "true":
 				out = append(out, "selected")
+			case c == "false" && e.role == "radio":
+				// TetraLogical: "selected/unselected, radio button".
+				out = append(out, "unselected")
 			}
 		case e.role == "switch":
 			out = append(out, map[string]string{"true": "on", "false": "off", "mixed": "mixed"}[c])
@@ -490,6 +564,9 @@ func stateWords(e element, w wording) []string {
 	}
 	if c := currentWord(st.Current); c != "" {
 		out = append(out, c)
+	}
+	if p := popupWord(e); p != "" {
+		out = append(out, p)
 	}
 	if st.Expanded != nil {
 		if *st.Expanded {
@@ -534,11 +611,12 @@ func isDisclosureTriangle(e element) bool {
 // Chromium's word for its internal role (voChromeRoleWords, dateTimeWord:
 // "date picker", "week picker", "color well", "definition list", …);
 // "disclosure triangle" for a <summary>; "heading level N"; "details" for a
-// <details>; "email", "telephone" or "url" for a text field of that input
-// type; "toggle button" for a button with aria-pressed (Chromium's toggle
-// button role, which wins over a popup); "pop-up button" for a button that
-// opens a popup and for a combobox that isn't typed into (a native
-// <select>); otherwise the wording's word for the role.
+// <details>; "secure edit text" for a password field; "email", "telephone"
+// or "url" for a text field of that input type; "toggle button" for a
+// button with aria-pressed (Chromium's toggle button role, which wins over a
+// popup); "file upload button" for a file input; "button" for a combobox
+// that isn't typed into (a native <select>), whose popup, like a button's,
+// is a state (popupWord); otherwise the wording's word for the role.
 func roleWord(e element, w wording) string {
 	if d := deref(e.state.RoleDescription); d != "" {
 		return strings.ToLower(d) // Chromium lowercases it for VoiceOver
@@ -555,6 +633,9 @@ func roleWord(e element, w wording) string {
 			return "details" // IDS_AX_ROLE_DETAILS
 		}
 	case "textbox":
+		if e.state.Protected {
+			return voSecureFieldWord
+		}
 		if word, ok := textFieldWords[e.state.InputType]; ok {
 			return word
 		}
@@ -569,12 +650,12 @@ func roleWord(e element, w wording) string {
 		if e.state.Pressed != nil {
 			return "toggle button"
 		}
-		if e.state.HasPopup != nil {
-			return "pop-up button"
+		if isFileInput(e) {
+			return voFileUploadWord
 		}
 	case "combobox":
-		if e.state.Autocomplete == nil {
-			return "pop-up button"
+		if isSelect(e) {
+			return w.roles["button"]
 		}
 	}
 	return w.roles[e.role]
@@ -603,7 +684,14 @@ func VoiceOverItem(lang Language, f BrowseField) string {
 	if name == "" {
 		name = f.Content
 	}
-	role := roleWord(element{role: f.Role, chromeRole: f.ChromeRole, state: f.AXState}, w)
+	e := element{role: f.Role, chromeRole: f.ChromeRole, state: f.AXState}
+	role := roleWord(e, w)
+	if popupWord(e) != "" && deref(f.AXState.RoleDescription) == "" {
+		// The rotor and Item Chooser list Chromium's AXRoleDescription, "pop
+		// up button", for a <select> and a popup button; the popup type as a
+		// state is only in focus speech.
+		role = "pop-up button"
+	}
 	if f.Role == "iframe" && role == "" {
 		role = "frame"
 	}
