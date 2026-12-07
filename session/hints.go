@@ -35,6 +35,20 @@ func VoiceOverHints(b *Browser) bool {
 	return b == nil || !b.voiceOverHintsOff
 }
 
+// SetVoiceOverHelpTags sets VoiceOver Utility's Verbosity > Hints > "When an
+// item has a help tag" for b (preset.Preset's VoiceOverHelpTags; "" is Speak
+// Help, the default): what the hint after a pause has for an item's help
+// tag (preset.VoiceOverHint). VO+Shift+N and VO+Shift+H read it either way.
+// A hint already waiting for VoiceOver's pause keeps what it had.
+func SetVoiceOverHelpTags(b *Browser, v preset.VoiceOverHelpTags) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.helpTags = v
+	}
+	b.voiceOverHelpTags = v
+}
+
 // noteHint makes the hint for fe, focused now after VoiceOver last heard of
 // prev, the one waiting for VoiceOver's pause, when VoiceOver's cursor landed
 // on an item with one. Call it after appending what VoiceOver said for fe.
@@ -42,7 +56,7 @@ func noteHint(a *announcer, fe, prev *preset.FocusedElement) {
 	if a.hintsOff || !voiceOverOn(a) {
 		return
 	}
-	if h := preset.VoiceOverHint(fe, prev); h != nil {
+	if h := preset.VoiceOverHint(fe, prev, a.helpTags); h != nil {
 		a.hint = h
 	}
 }

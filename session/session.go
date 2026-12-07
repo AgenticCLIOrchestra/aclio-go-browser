@@ -19,6 +19,7 @@ import (
 	"sync"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
 )
 
@@ -115,6 +116,9 @@ type Browser struct {
 	contentLangs *sync.Map
 	// voiceOverHintsOff turns VoiceOver's hints off (SetVoiceOverHints).
 	voiceOverHintsOff bool
+	// voiceOverHelpTags is VoiceOver's "When an item has a help tag"
+	// (SetVoiceOverHelpTags).
+	voiceOverHelpTags preset.VoiceOverHelpTags
 	// voiceOverLoad is what VoiceOver speaks when a page loads
 	// (SetVoiceOverSpeakSummary, SetVoiceOverAutoSpeak).
 	voiceOverLoad voLoadSettings

@@ -2720,7 +2720,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 				return nil, err
 			}
 			a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
-			voiceOverEnd(a, before, false)
+			voiceOverEnd(a, before, false, false)
 			return msg("VoiceOver selected all the text in the focused text field (it echoes what the selection added). " + voHandled)
 		}
 		if item < 0 {
@@ -2730,7 +2730,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if err != nil {
 			return nil, err
 		}
-		said := voiceOverText(voSpeechOf(a), []rune(text))
+		said := voiceOverWordText(voSpeechOf(a), []rune(text))
 		if len(said) == 0 {
 			return msg("The item under the VoiceOver cursor has no text: nothing was selected, and nothing was said. " + voHandled)
 		}
@@ -4736,7 +4736,7 @@ func noteItemHint(a *announcer, fe *preset.FocusedElement) {
 	if a.hintsOff || !voiceOverOn(a) {
 		return
 	}
-	if h := preset.VoiceOverItemHint(fe); h != nil {
+	if h := preset.VoiceOverHint(fe, nil, a.helpTags); h != nil {
 		a.hint = h
 	}
 }
@@ -5132,7 +5132,7 @@ func voTextReport(a *announcer) (*string, bool, error) {
 	}
 	at := max(pos, words[w][0])
 	r := ft.text[at]
-	said := voiceOverText(voSpeechOf(a), ft.text[words[w][0]:words[w][1]])
+	said := voiceOverWordText(voSpeechOf(a), ft.text[words[w][0]:words[w][1]])
 	sayVO(a, append(said, voCapital(voTextOf(a), r, voCharName(langOf(a), r, false))...)...)
 	return handled("VoiceOver read the word and the character at its own position in the text field it interacts with (VO+Fn+F3 again says its line counts)" + unchanged)
 }

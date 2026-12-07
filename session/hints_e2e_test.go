@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // VoiceOver's hints for the roles the tests meet (preset.VoiceOverHint).
@@ -173,6 +174,27 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	}
 	SetVoiceOverHints(b, true)
 
+	// "When an item has a help tag": Do Nothing leaves the title out of the
+	// hint, Speak Notification has a sound in its place; VO+Shift+N and
+	// VO+Shift+H still read it, and NVDA's feed doesn't change.
+	for _, c := range []struct {
+		tags preset.VoiceOverHelpTags
+		want []string
+	}{
+		{preset.VoiceOverHelpTagsDoNothing, []string{"Save", "button", buttonHint}},
+		{preset.VoiceOverHelpTagsSpeakNotification, []string{"Save", "button", buttonHint, preset.VoiceOverHelpTagSound}},
+	} {
+		SetVoiceOverHelpTags(b, c.tags)
+		focusOn("start")
+		nvda, vo, _ = browseStep(t, b, press("Tab"))
+		check("help tags "+string(c.tags), nvda, vo, []string{"Save", "button", "Saves the draft"}, c.want)
+		nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
+		check("VO+Shift+N, help tags "+string(c.tags), nvda, vo, []string{}, []string{buttonHint, "Saves the draft"})
+		nvda, vo, _ = browseStep(t, b, press("VO+Shift+H"))
+		check("VO+Shift+H, help tags "+string(c.tags), nvda, vo, []string{}, []string{"Saves the draft"})
+	}
+	SetVoiceOverHelpTags(b, "")
+
 	// VoiceOver is off while NVDA isn't in focus mode: no hint.
 	focusOn("start")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
@@ -194,7 +216,8 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 <div role="button">Fake button</div>
 <ul><li>Apples</li><li>Pears</li></ul>
 <p><input type="radio" name="size" id="small" aria-label="Small"></p>
-<p>End</p>`)
+<p>End</p>
+<div role="button" title="Opens help">Help</div>`)
 	}))
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
@@ -222,6 +245,23 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 	} {
 		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
 			t.Errorf("%s: VoiceOver %q, want %q", s.key, vo, s.want)
+		}
+	}
+	// The cursor landing on an item with a help tag: "When an item has a
+	// help tag" set to Do Nothing leaves it out of the hint; VO+Shift+N
+	// still reads it.
+	SetVoiceOverHelpTags(b, preset.VoiceOverHelpTagsDoNothing)
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"End"}},
+		{"VO+ArrowRight", []string{"Help", "button", buttonHint}},
+		{"VO+Shift+N", []string{buttonHint, "Opens help"}},
+		{"VO+Shift+H", []string{"Opens help"}},
+	} {
+		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
+			t.Errorf("help tags do nothing, %s: VoiceOver %q, want %q", s.key, vo, s.want)
 		}
 	}
 }

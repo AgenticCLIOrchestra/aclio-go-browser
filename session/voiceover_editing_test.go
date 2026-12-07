@@ -114,6 +114,17 @@ func TestVoiceOverEcho(t *testing.T) {
 		{"deleting do nothing", voTextSettings{deleting: preset.VoiceOverDeletingDoNothing}, false, at("abc", 3), at("ab", 2), nil},
 		{"deleting play tone: a word", voTextSettings{deleting: preset.VoiceOverDeletingPlayTone}, false, at("hi there", 8), at("hi ", 3), []string{voDeleteTone}},
 		{"capitals play tone: typed capital", voTextSettings{capitals: preset.VoiceOverCapitalsPlayTone}, false, at("", 0), at("H", 1), []string{voCapitalTone, "H"}},
+		// Verbosity > Hints > "Append phonetic pronunciation to single
+		// characters": each single character, then its phonetic word.
+		{"phonetic: a letter typed", voTextSettings{phonetic: true}, false, at("", 0), at("a", 1), []string{"a alpha"}},
+		{"phonetic: a digit typed", voTextSettings{phonetic: true}, false, at("a", 1), at("a1", 2), []string{"1 one"}},
+		{"phonetic: word not spelled", voTextSettings{phonetic: true}, false, at("hi", 2), at("hi ", 3), []string{"hi"}},
+		{"phonetic: punctuation as before", voTextSettings{phonetic: true}, false, at("hi", 2), at("hi.", 3), []string{"hi", "period"}},
+		{"phonetic: space as before", voTextSettings{phonetic: true}, false, at("hi ", 3), at("hi  ", 4), []string{"space"}},
+		{"phonetic: speak cap", voTextSettings{phonetic: true, capitals: preset.VoiceOverCapitalsSpeakCap}, false, at("", 0), at("N", 1), []string{"cap N november"}},
+		{"phonetic: backspace", voTextSettings{phonetic: true}, false, at("abc", 3), at("ab", 2), []string{"c charlie"}},
+		{"phonetic: arrow left", voTextSettings{phonetic: true}, false, at("abt", 3), at("abt", 2), []string{"t tango"}},
+		{"phonetic: password typing", voTextSettings{phonetic: true}, false, pw("•", 1), pw("••", 2), []string{voSoundSecureCharacter}},
 		{"deleting do nothing: typing still said", voTextSettings{deleting: preset.VoiceOverDeletingDoNothing}, false, at("", 0), at("h", 1), []string{"h"}},
 		{"punctuation all: word passed", voTextSettings{punctuation: preset.VoiceOverPunctuationAll}, false, at("hi, there", 0), at("hi, there", 3), []string{"hi,"}},
 		{"punctuation all: line", voTextSettings{punctuation: preset.VoiceOverPunctuationAll}, true, at("one\nHi, you.", 1), at("one\nHi, you.", 5), []string{"Hi, you."}},
@@ -198,5 +209,47 @@ func TestVoiceOverKeyMoves(t *testing.T) {
 		if got := voiceOverKeyMoves(parseKey(key)); got != want {
 			t.Errorf("voiceOverKeyMoves(%q) = %v, want %v", key, got, want)
 		}
+	}
+}
+
+// A one-letter word isn't a character read as such: no phonetic word.
+func TestVoiceOverWordTextNoPhonetic(t *testing.T) {
+	v := voSpeech{text: voTextSettings{phonetic: true}}
+	if got := voiceOverWordText(v, []rune("a")); !reflect.DeepEqual(got, []string{"a"}) {
+		t.Errorf("word a: %q, want [a]", got)
+	}
+	if got := voiceOverText(v, []rune("a")); !reflect.DeepEqual(got, []string{"a alpha"}) {
+		t.Errorf("character a: %q, want [a alpha]", got)
+	}
+}
+
+// A move, selection or delete by word reads text by word: no phonetic word,
+// even over a one-letter word.
+func TestVoiceOverKeyByWord(t *testing.T) {
+	word, other := "Control", "Alt"
+	if runtime.GOOS == "darwin" {
+		word, other = other, word
+	}
+	for _, c := range []struct {
+		key  string
+		want bool
+	}{
+		{word + "+ArrowLeft", true}, {"Shift+" + word + "+ArrowLeft", true},
+		{word + "+ArrowRight", true}, {word + "+Backspace", true}, {word + "+Delete", true},
+		{other + "+ArrowLeft", false}, {"ArrowLeft", false}, {"Backspace", false}, {"a", false},
+		{word + "+Home", false},
+	} {
+		if got := voiceOverKeyByWord(parseKey(c.key)); got != c.want {
+			t.Errorf("%s: %v, want %v", c.key, got, c.want)
+		}
+	}
+	v := voSpeech{text: voTextSettings{phonetic: true}}
+	before, after := fieldCaret{Text: "x a", Start: 3, End: 3}, fieldCaret{Text: "x a", Start: 2, End: 2}
+	if got := voiceOverEcho(v, false, before, after); !reflect.DeepEqual(got, []string{"a alpha"}) {
+		t.Errorf("by character: %q", got)
+	}
+	v.text.phonetic = false // what voiceOverEnd does for a key by word
+	if got := voiceOverEcho(v, false, before, after); !reflect.DeepEqual(got, []string{"a"}) {
+		t.Errorf("by word: %q", got)
 	}
 }

@@ -206,6 +206,16 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	browseStep(t, b)
 	expect("textarea", []string{"o", "n", "e", "one", "t", "w", "o"}, nil, typeText("#ta", "one\ntwo"))
 	expect("line up", []string{"one"}, nil, press("ArrowUp"))
+	// Verbosity > Hints > "Append phonetic pronunciation to single
+	// characters": VoiceOver says each character it echoes alone, then its
+	// phonetic word; NVDA's echo doesn't change.
+	SetVoiceOverPhoneticCharacters(b, true)
+	expect("phonetic typing", []string{"a alpha"}, []string{"a"}, press("a"))
+	expect("phonetic digit", []string{"1 one"}, []string{"1"}, press("1"))
+	expect("phonetic backspace", []string{"1 one"}, nil, press("Backspace"))
+	expect("phonetic arrow left", []string{"a alpha"}, nil, press("ArrowLeft"))
+	SetVoiceOverPhoneticCharacters(b, false)
+	expect("phonetic off", []string{"a"}, nil, press("ArrowRight"))
 
 	// A rich text editor's lines are its blocks, as NVDA reads them: the
 	// caret's moves are worked out from those, not from its innerText.

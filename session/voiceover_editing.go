@@ -129,6 +129,24 @@ func voiceOverKeyEchoes(k key) (echoes, line bool) {
 	return k.isChar(), false
 }
 
+// voiceOverKeyByWord reports whether k moves, selects or deletes by word
+// (Alt on macOS, Control elsewhere, with an arrow or Backspace / Delete):
+// VoiceOver then reads text by word, so says no phonetic word.
+func voiceOverKeyByWord(k key) bool {
+	if k.nvda || k.meta {
+		return false
+	}
+	mod := k.ctrl
+	if runtime.GOOS == "darwin" {
+		mod = k.alt
+	}
+	switch k.base {
+	case "ArrowLeft", "ArrowRight", "Backspace", "Delete":
+		return mod
+	}
+	return false
+}
+
 // voiceOverSelectAll reports whether k is the page's select-all: Control+A,
 // Command+A (Meta+A) in Chromium on macOS, where Control+A goes to the start
 // of the line.
@@ -182,7 +200,7 @@ func voiceOverStart(a *announcer, moves bool) *voiceOverCaret {
 // voiceOverEnd reads the field again after the key and speaks VoiceOver's
 // echo of what changed since before (nil: none), as long as focus stayed on
 // the field. Call it with a.mu held.
-func voiceOverEnd(a *announcer, before *voiceOverCaret, line bool) {
+func voiceOverEnd(a *announcer, before *voiceOverCaret, line, word bool) {
 	if before == nil || !voiceOverEditing(a) {
 		return
 	}
@@ -190,11 +208,17 @@ func voiceOverEnd(a *announcer, before *voiceOverCaret, line bool) {
 	if !after.OK || after.ID != before.ID {
 		return
 	}
+	v := voSpeechOf(a)
+	if word {
+		// A move or delete by word reads text by word, not by character:
+		// no phonetic word, even for a one-letter word.
+		v.text.phonetic = false
+	}
 	var echo []string
 	if before.Rich && before.Text == after.Text {
-		echo = voiceOverRichMove(a, line, before, after.fieldCaret)
+		echo = voiceOverRichMove(a, v, line, before, after.fieldCaret)
 	} else {
-		echo = voiceOverEcho(voSpeechOf(a), line, before.fieldCaret, after.fieldCaret)
+		echo = voiceOverEcho(v, line, before.fieldCaret, after.fieldCaret)
 	}
 	if len(echo) > 0 && before.Text == after.Text {
 		// The caret passed text: an attribute change at it is said first
@@ -221,7 +245,7 @@ func voRichSettings(a *announcer) *preset.NVDASettings {
 // went onto another; a selection change as voiceOverSelection has it, from
 // the editor's text and selection there. Nothing when the caret (or the
 // selection) can't be placed there or didn't move.
-func voiceOverRichMove(a *announcer, line bool, before *voiceOverCaret, after fieldCaret) []string {
+func voiceOverRichMove(a *announcer, v voSpeech, line bool, before *voiceOverCaret, after fieldCaret) []string {
 	if !before.richOK {
 		return nil
 	}
@@ -234,14 +258,13 @@ func voiceOverRichMove(a *announcer, line bool, before *voiceOverCaret, after fi
 		if !before.rich.OK || !now.OK || now.Text != before.rich.Text {
 			return nil
 		}
-		return voiceOverSelection(voSpeechOf(a), before.rich, now)
+		return voiceOverSelection(v, before.rich, now)
 	}
 	l, off, ok := richCaret(a, buf)
 	if !ok || l == before.line && off == before.off {
 		return nil
 	}
 	text := []rune(lineText(buf.lines[l]))
-	v := voSpeechOf(a)
 	var misspelled []markRun
 	if voMisspelledMark(v.text) != "" {
 		misspelled = voLineSpelling(buf, l)
@@ -497,4 +520,12 @@ func voiceOverCharName(lang preset.Language, r rune) string {
 		return name
 	}
 	return string(r)
+}
+
+// voiceOverWordText is a word (or selected text) read as voiceOverText says
+// it, but without the phonetic word: that goes only on a character read as
+// such, and a one-letter word ("a") isn't one.
+func voiceOverWordText(v voSpeech, text []rune) []string {
+	v.text.phonetic = false
+	return voiceOverText(v, text)
 }

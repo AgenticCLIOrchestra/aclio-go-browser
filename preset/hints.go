@@ -1,6 +1,10 @@
 package preset
 
-import "strings"
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
 
 // VoiceOver's hints (VoiceOver Utility > Verbosity > Hints): after a short
 // pause on an item, VoiceOver speaks the instructions for using it ("Speak
@@ -115,47 +119,100 @@ func itemOf(fe *FocusedElement) element {
 	return elementOf(fe)
 }
 
-// hintOf is e's hint: its instructions, then its help tag.
-func hintOf(e element) []string {
+// VoiceOverHelpTags is VoiceOver Utility's Verbosity > Hints > "When an
+// item has a help tag" setting
+// (https://support.apple.com/guide/voiceover/hints-tab-cpvouverbhint/mac):
+// "Choose how you want to hear the descriptions (called help tags or
+// tooltips) that are displayed when the pointer rests briefly over an item."
+// Each value is Apple's menu wording in lower case; the empty string is the
+// default, taken to be Speak Help (low confidence: Apple doesn't print it).
+type VoiceOverHelpTags string
+
+const (
+	VoiceOverHelpTagsDoNothing         VoiceOverHelpTags = "do nothing"
+	VoiceOverHelpTagsSpeakNotification VoiceOverHelpTags = "speak notification"
+	VoiceOverHelpTagsSpeakHelp         VoiceOverHelpTags = "speak help" // the default (low confidence)
+)
+
+// VoiceOverHelpTagsSettings returns every VoiceOverHelpTags, in VoiceOver
+// Utility's order.
+func VoiceOverHelpTagsSettings() []VoiceOverHelpTags {
+	return []VoiceOverHelpTags{VoiceOverHelpTagsDoNothing, VoiceOverHelpTagsSpeakNotification, VoiceOverHelpTagsSpeakHelp}
+}
+
+// VoiceOverHelpTagSound is what VoiceOver's hint after a pause has in place
+// of an item's help tag with "When an item has a help tag" set to Speak
+// Notification. Apple doesn't print what VoiceOver then says: a sound item
+// is a guess (low confidence), kept here alone so it can be corrected.
+const VoiceOverHelpTagSound = "(sound: help tag)"
+
+// validateVoiceOverHints reports p's VoiceOverHelpTags when it is neither
+// empty (the default) nor one of VoiceOver's.
+func validateVoiceOverHints(p Preset) []error {
+	if p.VoiceOverHelpTags != "" && !slices.Contains(VoiceOverHelpTagsSettings(), p.VoiceOverHelpTags) {
+		return []error{fmt.Errorf("VoiceOverHelpTags: unknown setting %q", p.VoiceOverHelpTags)}
+	}
+	return nil
+}
+
+// hintOf is e's hint: its instructions, then its help tag as tags ("When an
+// item has a help tag") has it: the help tag itself (Speak Help, the
+// default), VoiceOverHelpTagSound in its place (Speak Notification) or
+// nothing (Do Nothing).
+func hintOf(e element, tags VoiceOverHelpTags) []string {
 	if e.ignored {
 		return nil
 	}
-	return appendNonEmpty(nil, instructionsOf(e), helpTagOf(e))
+	tag := helpTagOf(e)
+	if tag != "" {
+		switch tags {
+		case VoiceOverHelpTagsDoNothing:
+			tag = ""
+		case VoiceOverHelpTagsSpeakNotification:
+			tag = VoiceOverHelpTagSound
+		}
+	}
+	return appendNonEmpty(nil, instructionsOf(e), tag)
 }
 
 // VoiceOverHint is the hint VoiceOver speaks, after a pause, once Announce
 // (cur, prev) has put its cursor on an item: the item's instructions
 // (voiceOverInstructions), then its help tag (a description Chromium gives
-// it as AXHelp: a title the name didn't use, say). It is nil when VoiceOver's
-// cursor didn't land on an item (focus stayed on the element and its active
-// descendant didn't move), or the item has no hint. The session speaks it
-// only if nothing else is said in the meantime.
-func VoiceOverHint(cur, prev *FocusedElement) []string {
+// it as AXHelp: a title the name didn't use, say) as tags, VoiceOver's "When
+// an item has a help tag", has it (hintOf; "" is the default, Speak Help).
+// It is nil when VoiceOver's cursor didn't land on an item (focus stayed on
+// the element and its active descendant didn't move), or the item has no
+// hint. With prev nil it is the hint of the item the cursor is on with cur
+// focused. The session speaks it only if nothing else is said in the
+// meantime.
+func VoiceOverHint(cur, prev *FocusedElement, tags VoiceOverHelpTags) []string {
 	if cur == nil || cur.Ignored {
 		return nil
 	}
 	if prev == nil || cur.NodeID == 0 || cur.NodeID != prev.NodeID {
-		return hintOf(itemOf(cur))
+		return hintOf(itemOf(cur), tags)
 	}
 	ad, pad := cur.ActiveDescendant, prev.ActiveDescendant
 	if ad != nil && (pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID) {
-		return hintOf(descendantOf(ad))
+		return hintOf(descendantOf(ad), tags)
 	}
 	return nil
 }
 
 // VoiceOverItemHint is the hint of the item the VoiceOver cursor is on with
-// fe focused, as VO-Shift-N reads it: its instructions, then its help tag.
-// nil when fe is nil or the item has none.
+// fe focused, as VO-Shift-N reads it: its instructions, then its help tag,
+// whatever "When an item has a help tag" is. nil when fe is nil or the item
+// has none.
 func VoiceOverItemHint(fe *FocusedElement) []string {
 	if fe == nil || fe.Ignored {
 		return nil
 	}
-	return hintOf(itemOf(fe))
+	return hintOf(itemOf(fe), VoiceOverHelpTagsSpeakHelp)
 }
 
 // VoiceOverHelpTag is the help tag of the item the VoiceOver cursor is on
-// with fe focused, as VO-Shift-H reads it; "" when it has none.
+// with fe focused, as VO-Shift-H reads it whatever "When an item has a help
+// tag" is; "" when it has none.
 func VoiceOverHelpTag(fe *FocusedElement) string {
 	if fe == nil || fe.Ignored {
 		return ""

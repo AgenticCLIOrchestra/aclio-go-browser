@@ -168,7 +168,7 @@ func voControlKey(a *announcer, t *voTree, k key, item int, cur *voCursor) (*str
 		if err := voPerform(a, t.nodes[el].backend, act); err != nil {
 			return nil, true, err
 		}
-		voiceOverEnd(a, before, false)
+		voiceOverEnd(a, before, false, false)
 		// The page changed: both readers hear the value change, as for the
 		// Actions menu's Increment.
 		processLocked(a)
@@ -317,7 +317,7 @@ func voTextStep(a *announcer, t *voTree, el int, cur *voCursor, base string) (*s
 		}
 		w := words[next]
 		p.read, p.at, p.end, p.line = true, w[0], w[1], false
-		sayVO(a, voiceOverText(voSpeechOf(a), ft.text[w[0]:w[1]])...)
+		sayVO(a, voiceOverWordText(voSpeechOf(a), ft.text[w[0]:w[1]])...)
 		return handled("VoiceOver read the " + dir + " word of the text field (its own position in the text; the caret didn't move). " + voHandled)
 	}
 	next := 0
@@ -362,7 +362,7 @@ func voTextSelect(a *announcer, t *voTree, el int, cur *voCursor) (*string, bool
 	var said []string
 	if ft.ok {
 		lo, hi = min(max(lo, 0), len(ft.text)), min(max(hi, 0), len(ft.text))
-		said = voiceOverText(voSpeechOf(a), ft.text[lo:hi])
+		said = voiceOverWordText(voSpeechOf(a), ft.text[lo:hi])
 	}
 	if len(said) == 0 {
 		sayVOOwn(a, voWords["textSelectionEnd"])
