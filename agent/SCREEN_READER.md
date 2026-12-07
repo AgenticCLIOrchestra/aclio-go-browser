@@ -101,8 +101,8 @@ over it, and only VO+Shift+ArrowDown goes into its cells.
 VoiceOver's sounds are in its feed as "(sound: …)", not speech: "(sound: not
 found)" when it finds nothing, "(sound: boundary)" when its cursor can't move
 past an edge (the page's first or last item, a text field's first or last
-line, a table's edge), "(sound: interact)" / "(sound: stop interacting)" before what
-VO+Shift+ArrowDown / VO+Shift+ArrowUp say.
+line, a table's edge), "(sound: interact)" / "(sound: stop interacting)" before
+what VO+Shift+ArrowDown / VO+Shift+ArrowUp say.
 VO+Shift+ArrowDown also interacts with a slider, stepper (spin button),
 splitter or text field (a text area, a contenteditable), as the slider's hint
 says; VO+Shift+ArrowUp stops ("out of slider"), as does moving the cursor
