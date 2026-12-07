@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - It is the Verbosity rotor's first list ("To use the Verbosity rotor to change the default verbosity level while working, press VO-V"), named "Verbosity" (low confidence), with High, Medium and Low. VO+V now opens on it the first time ("Verbosity", "High") instead of Punctuation; it is changed and selected as the other lists are, and kept with the Text settings
 - Apple doesn't document what Medium or Low leave out, so speech stays as at High: selecting Medium or Low says in the action's result that the level is set but the simulation speaks at High, and the agent's prompt (`agent/SCREEN_READER.md`, the VO+V guide, and `voiceOverTextDiffGuide` for a preset set to Medium or Low) says the same. `voSpeechVerbosity` is the one place that reads the level, for the omissions to be added from evidence. Per-control levels aren't simulated
 - NVDA is unchanged. `TestE2EVoiceOverVerbosityRotor`, `TestVoiceOverTextVerbosityInPrompt` and the preset validation test cover it; the README describes it
+
 ## [0.204.0] - 2026-12-07
 
 ### Added
