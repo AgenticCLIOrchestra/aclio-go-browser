@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.201.0] - 2026-12-07
+
+### Added
+- VoiceOver says a row or column header's sort direction after its role and any coordinates: "Title", "column header", "sort up" for `aria-sort="ascending"`, "sort down" for `descending`, nothing for `none` or any other value (`preset/table_voiceover.go`: `sortWordsVoiceOver`, `sortSpeechVoiceOver`). It does this for a focused header, an active descendant header, a header under the VoiceOver cursor, and a sorted header that focus enters (the button inside it focused). Chromium gives VoiceOver the direction on headers only (`NSAccessibilitySortDirectionAttribute`). [a11ysupport.io](https://a11ysupport.io/tests/tech__aria__aria-sort/aria__aria-sort_attribute/convey_value_ascending/vo_macos/safari) heard "Title, button, column 2 of 3, sort up" with Safari; "sort down" follows by symmetry (low-medium confidence). A sort that changes is still not spoken to VoiceOver
+- VO+| (VO-Vertical Line, "Jump to the sort button in a column header", Apple's [navigation commands](https://support.apple.com/guide/voiceover/cpvokys04/mac) and [Navigate tables](https://support.apple.com/guide/voiceover/mchlp2723/mac)) moves the VoiceOver cursor from a table cell to the first button in a column header of its column, or else to a header with `aria-sort`, and says it (`session/votable.go`: `voSortTarget`). Focus follows onto the button and says only the header it enters, not the table again (`voInTableBeforeFocus`). With neither, or off a table's cells, it plays `(sound: not found)`
+  - A literal `VO+|` is the key without Shift; `VO+Shift+|` stays the page's statistics
+  - VO+Space after VO+| presses the sort button it moved to, so "VO-Vertical Line, then VO-Space bar" sorts (a control that only keeps focus in the cell isn't pressed) (`voSortButtonIn`)
+  - Apple's menu of headers for a table with row headers too, and pressing the key again to go back, are written for app tables and aren't simulated
+- The Commands menu and keyboard help list VO+| as "Jump to the sort button in a column header"
+- NVDA is unchanged: it still says "sorted ascending"
+- `TestE2EVoiceOverSortButton` covers VO+|, VO+Space on the button and the not-found sound; `TestE2EVoiceOverSpaceOnCellWithFocusedButton` covers that a control only keeping focus in the cell isn't pressed; `TestE2ESortedHeaders` expects VoiceOver's "sort up". `TestAnnounceVoiceOverTableCell`, `TestAnnounceVoiceOverActiveDescendantCell`, `TestParseKeyVoiceOver`, `TestVoiceOverKeys` and `TestVoTableGrid` cover the words, the key and the column lookup. The README and `agent/SCREEN_READER.md` describe it
+
 ## [0.200.1] - 2026-12-07
 
 ### Fixed
@@ -2350,6 +2362,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.201.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.200.1...v0.201.0
 [0.200.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.200.0...v0.200.1
 [0.200.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.4...v0.199.0

@@ -473,6 +473,16 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   character, as above); **VO+Shift+T** says "row 3 of 3, column 2 of 3", again the table's size, "3 rows,
   3 columns". The cursor stays. Outside a table's cells VO+R, VO+Shift+T and VO+Command+Y do nothing, said in the
   result; VO+ArrowUp / VO+ArrowDown move by the rotor's list (below).
+- **VO+|** (VO-Vertical Line, "Jump to the sort button in a column header"; Apple's
+  [navigation commands](https://support.apple.com/guide/voiceover/cpvokys04/mac) and
+  [Navigate tables](https://support.apple.com/guide/voiceover/mchlp2723/mac): "Press VO-Vertical Line to jump to the
+  sort button in a column header, then press VO-Space bar") moves the cursor from a cell to the first button inside a
+  column header of its column, from the top, or, with none, to a header with `aria-sort` itself, and says it; focus
+  follows onto the button, which says the header it enters ("Title", "column header", "sort up", "Title", "button").
+  VO+Space after VO+| presses that button (a control that only keeps focus in the cell isn't pressed). In a column
+  with neither, or off a table's cells, VoiceOver plays `(sound: not found)` and the cursor stays. Write it `VO+|`:
+  Shift with it (`VO+Shift+|`) is the page's statistics. Apple's menu of headers for a table with row headers too,
+  and the key pressed again to go back, are written for app tables and aren't simulated.
 - **VO+ArrowUp / VO+ArrowDown** ("Move the VoiceOver cursor up / down") outside a table's cells and a control
   VoiceOver is interacting with move to the previous / next item of the rotor's current list, in DOM order, as
   VO+Command+ArrowUp / ArrowDown and arrow-key Quick Nav's Up / Down do: VoiceOver Utility's Web > Navigation
@@ -1999,7 +2009,8 @@ does nothing. Everything below is spoken by VoiceOver alone.
   - **VO+Shift+I** reads the page's statistics, counted from the rotor's lists: "3 headings, 12 links, 2 form
     controls, 1 table, 4 landmarks", each only when `Preset.VoiceOverWebRotor` includes its list (none of them:
     nothing). Apple doesn't document the wording (low confidence). Apple's current page writes
-    the key VO-Shift-Vertical Line, so `VO+Shift+|` does the same.
+    the key VO-Shift-Vertical Line, so `VO+Shift+|` does the same; `VO+|` without Shift jumps to a column's sort
+    button (above).
 - **Hot spots and window spots** (Apple's [navigation commands](https://support.apple.com/guide/voiceover/cpvokys04/mac)
   and [hot spots](https://support.apple.com/guide/voiceover/vo14092/mac)). Up to ten hot spots, one for each number
   key, are kept per tab and URL (its fragment aside) for the session, as web spots are, each on an item of
@@ -2028,6 +2039,7 @@ VoiceOver's tables follow what Chromium gives it on macOS (`ax_platform_node_mac
 
 - **Entering a table:** focus moving into a table, grid or tree grid (or onto one) says its name, its role word ("table" for a grid too) and its size, "3 rows, 2 columns" (`aria-rowcount` / `aria-colcount` when positive, else the rows and columns of its grid, as NVDA's). The size comes from `ContextItem.TableRows` / `TableColumns` and `FocusedElement.TableRows` / `TableColumns` (not in the JSON).
 - **Table cells:** a focused cell or grid cell (or the active descendant) says its content, then its column's header text when the column changed and its row's when the row changed, since the cell VoiceOver spoke before in the same table (both in another table or after something else), then its coordinates, "row 2 of 3, column 2 of 2" (`aria-rowindex` / `aria-colindex` as the numbers, the table's counts as the totals). So tabbing into a grid says "People table 3 rows, 3 columns 30 Age Ann row 2 of 3, column 2 of 3", arrowing on along the row "Oslo City row 2 of 3, column 3 of 3". The place is `FocusedElement.TableCell` / `ActiveDescendant.TableCell`, as NVDA's, with the table's counts in `BrowseTableCell.TableRows` / `TableColumns`. A row or column header keeps its role and says no coordinates.
+- **Sorted headers:** a row or column header with `aria-sort` (`AXState.Sort`; Chromium gives VoiceOver the direction, `NSAccessibilitySortDirectionAttribute`, on headers only) says it after its role, focused, as the active descendant or under the VoiceOver cursor: "Title column header sort up" for `ascending`, "sort down" for `descending`, nothing for `none` or any other value (`preset/table_voiceover.go`: `sortWordsVoiceOver`). A sorted header focus enters (the button inside it focused) says it too: "Title column header sort up Title button". [a11ysupport.io](https://a11ysupport.io/tests/tech__aria__aria-sort/aria__aria-sort_attribute/convey_value_ascending/vo_macos/safari) heard "Title, button, column 2 of 3, sort up" with Safari; "sort down" follows by symmetry (low-medium confidence). A sort that changes isn't spoken, as before. NVDA keeps its own "sorted ascending".
 - **Confidence:** no primary source gives Chrome's exact strings; "N rows, M columns" and "row R of N, column C of M" are medium confidence, from bug reports, and are kept in one place (`preset/table_voiceover.go`) to be corrected easily. The same words are spoken reading a table with the VoiceOver cursor (VO-Shift-Down into it, then VO-arrows by cell, a cell or header the cursor spoke counting as the cell before for focus too, and the table it is in not entered again), and by its table commands: VO-R / VO-C say the row / column header, VO-Shift-T the coordinates and VO-Shift-T-T the size, "3 rows, 3 columns" (`preset.VoiceOverRowHeader`, `VoiceOverColumnHeader`, `VoiceOverCellCoords`, `VoiceOverTableSize`; see the VoiceOver cursor above).
 
 VoiceOver's descriptions and hints follow what Chromium gives VoiceOver on macOS (`ax_platform_node_cocoa.mm`) and VoiceOver Utility's Verbosity > Hints defaults:

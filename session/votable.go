@@ -157,6 +157,79 @@ func (g *voGrid) rest(i int, along bool) []int {
 	return out
 }
 
+// column is the cells covering cell i's column, from the table's top, each
+// once, in order.
+func (g *voGrid) column(i int) []int {
+	c := g.cells[i].place.GridColumn
+	var out []int
+	for r := 1; r <= g.rows; r++ {
+		if j := g.cellAt(r, c); j >= 0 && !slices.Contains(out, j) {
+			out = append(out, j)
+		}
+	}
+	return out
+}
+
+// voSortTarget is where VO-Vertical Line takes the VoiceOver cursor from
+// cell i of grid g (Apple's VoiceOver guide: "Jump to the sort button in a
+// column header", VO-Vertical Line; "Press VO-Vertical Line to jump to the
+// sort button in a column header, then press VO-Space bar"): the first
+// column header of the cell's column, from the top, with a button in it,
+// that button; else with a sort order (aria-sort other than "none"), the
+// header itself. -1 for none ("Many tables can't be sorted"). Apple's menu
+// of headers for a table with row headers too, and the key pressed again to
+// go back, are left out: they are written for app tables (low confidence
+// on the web).
+func voSortTarget(a *announcer, t *voTree, g *voGrid, i int) int {
+	for _, j := range g.column(i) {
+		h := g.cells[j].node
+		if t.nodes[h].role != "columnheader" {
+			continue
+		}
+		if b := voButtonIn(t, h); b >= 0 {
+			return b
+		}
+		if fe := voElement(a, t, h); fe != nil && fe.Sort != nil {
+			return h
+		}
+	}
+	return -1
+}
+
+// voInTableBeforeFocus has focus speech go on, as the VoiceOver cursor
+// moves focus onto tree node n inside a header cell (the sort button
+// VO-Vertical Line jumps to), from inside n's containers down to its table,
+// which the cursor is already in: VoiceOver enters only the header (its
+// name, role and sort) before the button. NVDA's previous element is
+// untouched; the caller clears it after the move.
+func voInTableBeforeFocus(a *announcer, t *voTree, n int) {
+	if !t.nodes[n].focusable || slices.Contains(cellRoles, t.nodes[n].role) {
+		return // a header cell itself: moveTo's voCellBeforeFocus
+	}
+	var ctx []preset.ContextItem
+	voElementWith(a, t, n, func(_ string, fe *preset.FocusedElement) { ctx = fe.Context })
+	for i := len(ctx) - 1; i >= 0; i-- {
+		if slices.Contains(tableRoles, ctx[i].Role) {
+			a.voCellPrev = &preset.FocusedElement{Context: slices.Clone(ctx[:i+1])}
+			return
+		}
+	}
+}
+
+// voButtonIn is the first button inside tree node n (not n itself), in
+// reading order; -1 for none.
+func voButtonIn(t *voTree, n int) int {
+	for _, c := range t.nodes[n].children {
+		if !t.nodes[c].ignored && t.nodes[c].role == "button" {
+			return c
+		}
+		if b := voButtonIn(t, c); b >= 0 {
+			return b
+		}
+	}
+	return -1
+}
+
 // voTableOf is the table tree node n is a cell of (its innermost ancestor
 // with a table role), -1 when it isn't a table cell.
 func voTableOf(t *voTree, n int) int {
@@ -294,6 +367,26 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 		if g = voGridOf(a, t, table); g != nil {
 			i = g.indexOf(item)
 		}
+	}
+	// VO-Vertical Line ("VO+|"; with Shift it is the page's statistics).
+	sortKey := plain && k.base == "|"
+	if sortKey {
+		target := -1
+		if i >= 0 {
+			target = voSortTarget(a, t, g, i)
+		}
+		if target < 0 {
+			sayVO(a, voSoundNotFound)
+			return handled("VoiceOver found no sort button in a column header of the VoiceOver cursor's column (it plays a sound and says nothing): its cursor stayed. " + voHandled)
+		}
+		voInTableBeforeFocus(a, t, target)
+		err := moveTo(target)
+		a.voCellPrev = nil // focus speech took it, or focus didn't move
+		if err != nil {
+			return nil, true, err
+		}
+		cur.sortButton = t.nodes[target].backend
+		return handled("VoiceOver moved its cursor to the sort button in the column header of its column (VO+Space presses it). " + voHandled)
 	}
 	if i < 0 {
 		// Off a table's cells VO-Up / VO-Down move by line (voCursorKey).

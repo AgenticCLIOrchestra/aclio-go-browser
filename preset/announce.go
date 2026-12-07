@@ -313,7 +313,8 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 		}
 		for _, c := range enteredContext(cur.Context, prevCtx) {
 			if word := contextRoleWord(c, w); word != "" {
-				out = appendNonEmpty(out, c.Name, word, tableSizeVoiceOver(c.Role, c.TableRows, c.TableColumns))
+				out = appendNonEmpty(out, c.Name, word, tableSizeVoiceOver(c.Role, c.TableRows, c.TableColumns),
+					sortSpeechVoiceOver(element{role: c.Role, state: c.State}))
 			}
 		}
 		before := spokenCellVoiceOver(prev)
@@ -433,7 +434,8 @@ func spokenValue(value, valueText *string, aria map[string]string) string {
 // comes before the name: "Medium, Size, menu pop-up, collapsed, button"),
 // states, role, a table's size, a table cell's
 // headers and coordinates (after before, the cell spoken before it, nil for
-// none: see cellSpeechVoiceOver), position, description. A description VoiceOver gets as the help tag (helpTagOf)
+// none: see cellSpeechVoiceOver), a header's sort direction
+// (sortSpeechVoiceOver), position, description. A description VoiceOver gets as the help tag (helpTagOf)
 // isn't spoken here but as the hint (VoiceOverHint). An ignored element says
 // nothing.
 func announceElement(e element, w wording, before *BrowseTableCell) []string {
@@ -461,6 +463,7 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	out = append(out, stateWords(e, w)...)
 	out = appendNonEmpty(out, roleWord(e, w), tableSizeVoiceOver(e.role, e.tableRows, e.tableColumns))
 	out = append(out, cellSpeechVoiceOver(e, before, !w.noCellNumbers, !w.noRowHeader)...)
+	out = appendNonEmpty(out, sortSpeechVoiceOver(e))
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}

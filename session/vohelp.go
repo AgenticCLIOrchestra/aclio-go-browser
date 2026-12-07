@@ -135,6 +135,7 @@ var voCommandTable = slices.Concat([]voCommand{
 	{"VO+Shift+T", "Navigation", "Read the row and column numbers"},
 	{"VO+Command+Y", "Navigation", "Move to the next column"},
 	{"VO+Command+Shift+Y", "Navigation", "Move to the previous column"},
+	{"VO+|", "Navigation", "Jump to the sort button in a column header"},
 	// Hot spots and window spots (cpvokys04, vohotspot.go); the number keys'
 	// commands follow (voHotSpotCommands).
 	{"VO+Shift+X", "Navigation", "Open the Hot Spot Chooser"},
