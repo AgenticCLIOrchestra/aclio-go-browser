@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.219.0] - 2026-12-07
+
+### Added
+- NVDA reads the document's text after "<title> document" when it speaks the page's document as focus in focus mode, in `session/doctext.go`: on focus lost, on a page load with `NVDASettings.EnableOnPageLoad` off, on coming back to a tab in focus mode with the page's focus on the document, on focus coming back to the document from NVDA's own dialogs and messages, and on NVDA+Tab with nothing focused
+  - `speech.getObjectSpeech` reports an object's text content when its `_hasNavigableText` is true, as it is for Role.DOCUMENT (`NVDAObjects/__init__.py`), except for the root of a browse mode document not passing keys through: browse mode stays silent on focus loss, and NVDA+Tab there is unchanged
+  - With a selection that isn't collapsed, "selected …" (`getPreselectedTextSpeech`); else the line, "blank" for a blank one. Chromium's `get_caretOffset` gives 0 (S_FALSE, success to comtypes) without a visible caret or selection (`ax_platform_node_win.cc`), so it is the first line
+  - Chrome's non-editable document has no Editor overlay, so its text is the root's own IAccessibleText (`IA2TextTextInfo`), which doesn't step into child objects: the text directly under the root (`<body>` being ignored) is read, and each other child is an embedded object character (U+FFFC), heard as nothing in English. `Hello <button>OK</button><p>…</p>` reads "Hello"; a page starting with a heading, a paragraph or `<main>` adds nothing audible; an empty one says "blank". The line runs up to the root's first child laid out as a block, or a line break; text wrapped over several lines on screen is read whole (not modelled)
+  - The editable top document (`designMode`) now reads its line at the caret on focus lost as it does on load ("Design document editable Second line"), and its editor goes on from there
+  - VoiceOver is unchanged
+- `TestE2EFocusLost`, `TestE2EPageLoad`, `TestE2EPageLoadEditableDocument`, `TestE2ETabSwitchNVDA`, `TestE2ECollapseOrExpand`, `TestE2EMenuStartFocus` and `TestE2EReportCommands` cover it; the README's "Focus lost", "Page load" and tab switch paragraphs and NVDA+Tab describe it
+
 ## [0.218.0] - 2026-12-07
 
 ### Added
@@ -2602,6 +2613,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.219.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.218.0...v0.219.0
 [0.218.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.217.0...v0.218.0
 [0.217.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.216.0...v0.217.0
 [0.216.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.215.0...v0.216.0

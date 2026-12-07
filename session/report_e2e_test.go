@@ -125,4 +125,21 @@ func TestE2EReportCommands(t *testing.T) {
 	}
 	browseStep(t, b, press("ControlOrMeta+c")) // its copy handler sets its own text
 	step([]string{"custom"}, press("NVDA+c"))
+
+	// Nothing focused, in focus mode: NVDA+Tab reads the document with its
+	// text (getObjectSpeech, doctext.go), as browse mode doesn't: its first
+	// line, here its main landmark, an embedded object, unspoken; text
+	// directly in the body, read; a selection of it, "selected …".
+	b.active.Evaluate(`() => { document.activeElement.blur(); getSelection().removeAllRanges(); }`)
+	browseStep(t, b)
+	resetRepeats(b)
+	step([]string{"Report", "document", "focused", "read only"}, press("NVDA+Tab"))
+	b.active.Evaluate(`() => document.body.prepend("Intro text ")`)
+	browseStep(t, b)
+	resetRepeats(b)
+	step([]string{"Report", "document", "focused", "read only", "Intro text"}, press("NVDA+Tab"))
+	b.active.Evaluate(`() => { const r = document.createRange(); r.setStart(document.body.firstChild, 6); r.setEnd(document.body.firstChild, 10); getSelection().addRange(r); }`)
+	browseStep(t, b)
+	resetRepeats(b)
+	step([]string{"Report", "document", "focused", "read only", "selected text"}, press("NVDA+Tab"))
 }

@@ -1057,10 +1057,11 @@ func processLocked(a *announcer) {
 					Value bool `json:"value"`
 				} `json:"result"`
 			}
+			lineRead := false
 			// A new focus queued after it wins, as NVDA's focus events
 			// coalesce.
 			if src.frame == nil && a.last != nil && callQueue(a, src, "followed", announcerGroup, &followed) == nil && !followed.Result.Value {
-				focusLostNVDA(a)
+				lineRead = focusLostNVDA(a)
 			}
 			a.last, a.hint = nil, nil
 			if a.nvda != nil {
@@ -1070,7 +1071,11 @@ func processLocked(a *announcer) {
 			if a.nvda != nil && a.nvda.noDoc && src.frame == nil {
 				// The editable top document is NVDA's focus again (editabledoc.go).
 				if fe := noDocFocus(a); fe != nil {
+					edit := a.nvda.edit
 					holdDoc(a, fe, false)
+					if lineRead {
+						a.nvda.edit = edit // its line just read: the editor's speech state starts there
+					}
 				}
 			}
 			continue
@@ -1190,43 +1195,54 @@ func selectionNVDA(a *announcer, obj string) {
 // gets gainFocus on its browse mode document's root. browseMode's
 // event_gainFocus passes it on in focus mode (passThrough), where the
 // document speaks itself as focus: its name (the title) and "document"
-// (OutputReason.FOCUS drops the focused and read-only states), cutting off
-// the focus speech of the elements focus left in the batch. NVDA stays in
-// focus mode, with no sound. (Not modelled: getObjectSpeech may also read the
-// line at the document's caret or its first line after "document", e.g.
-// "blank" when empty; that needs the line at the caret in focus mode.) In
-// browse mode it returns silently, the cursor
-// staying where it was; asleep NVDA says nothing. Either way, awake, the
+// (OutputReason.FOCUS drops the focused and read-only states), then its
+// text as getObjectSpeech reads it (sayDocText: "selected …", or its first
+// line, "blank" when empty; the editable top document's line at its caret,
+// richFocusLine), cutting off the focus speech of the elements focus left
+// in the batch. NVDA stays in focus mode, with no sound. In browse mode it
+// returns silently (the root of a browse mode document not passing keys
+// through reports no text either), the cursor staying where it was; asleep
+// NVDA says nothing. Either way, awake, the
 // focus event forgets the control Alt+ArrowDown expanded
 // (currentExpandedControl, see collapseOrExpand). VoiceOver isn't told.
-func focusLostNVDA(a *announcer) {
+// It reports whether it read the editable top document's line, which
+// starts the editor's speech state.
+func focusLostNVDA(a *announcer) bool {
 	if a.nvda == nil || modeOf(a.nvda) == action.NVDAModeSleep {
-		return
+		return false
 	}
 	a.nvda.expandedControl = 0
 	if modeOf(a.nvda) != action.NVDAModeFocus {
-		return
+		return false
 	}
 	var title string
 	if err := evalValue(a, `document.title`, &title); err != nil {
-		return
+		return false
 	}
 	from := len(a.said)
 	items := []string{strings.TrimSpace(title), nvdalocale.T(localeOf(a), "", "document")}
+	var doc *preset.FocusedElement
 	if a.nvda.noDoc {
-		// The editable top document: "editable" too (editabledoc.go).
-		if fe := noDocFocus(a); fe != nil {
-			items = preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, nil)
+		// The editable top document: "editable" too, and its line read
+		// as a rich text editor's (editabledoc.go).
+		if doc = noDocFocus(a); doc != nil {
+			items = preset.AnnounceNVDA(localeOf(a), settingsOf(a), doc, nil)
 		}
 	}
 	sayNVDA(a, items...)
+	if doc != nil {
+		richFocusLine(a, doc)
+	} else if !a.nvda.noDoc {
+		sayDocText(a)
+	}
 	if !a.batching || len(a.said) == from {
-		return
+		return doc != nil
 	}
 	for _, s := range a.focusSpans {
 		cutOffNVDA(a, s.from, s.to)
 	}
 	a.focusSpans = append(a.focusSpans, focusSpan{from: from, to: len(a.said), node: -1})
+	return doc != nil
 }
 
 // setModal records doc's active modal dialog (0 for none).

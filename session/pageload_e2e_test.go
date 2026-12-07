@@ -27,7 +27,8 @@ var docSayAll = []string{
 // sound) and is read from the top after its title; loading it again later
 // starts where the cursor was; with autoSayAllOnPageLoad off, NVDA says
 // "<title> document" and the first line; with enableOnPageLoad off, it
-// stays in focus mode, where VoiceOver, on, says the title and "HTML
+// stays in focus mode, saying "<title> document" and the document's own
+// first line ("blank" when empty), where VoiceOver, on, says the title and "HTML
 // content".
 func TestE2EPageLoad(t *testing.T) {
 	e2e(t)
@@ -76,6 +77,16 @@ func TestE2EPageLoad(t *testing.T) {
 	}
 	if got := NVDAMode(b); got != action.NVDAModeFocus {
 		t.Errorf("mode = %q, want focus", got)
+	}
+	// The document's text follows "document" (doctext.go): /doc's first
+	// line, above, is its main landmark, an embedded object, unspoken; an
+	// empty document is "blank". VoiceOver is unchanged.
+	nvda, vo, _ = browseStep(t, b, goTo(srv.URL+"/blank"))
+	if want := []string{"Blank", "document", "blank"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("loading /blank with browse mode off on load: NVDA %q, want %q", nvda, want)
+	}
+	if want := []string{"Blank", "HTML content"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("loading /blank in focus mode: VoiceOver %q, want %q", vo, want)
 	}
 }
 
@@ -214,6 +225,19 @@ func TestE2EPageLoadEditableDocument(t *testing.T) {
 	// NVDA+F7: no Elements List, the key unbound.
 	if nvda, _, res := browseStep(t, b, press("NVDA+F7")); len(nvda) != 0 || b.nvda.dialog != nil || len(res) != 1 || res[0] != nvdaUnbound {
 		t.Errorf("NVDA+F7: NVDA %q, result %q, dialog open %v; want nothing, unbound", nvda, res, b.nvda.dialog != nil)
+	}
+
+	// An element focused, then removed: the document is the focus again,
+	// spoken with its line at the caret as on load (getObjectSpeech).
+	// VoiceOver says nothing for the focus lost.
+	browseStep(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<input id="lost" aria-label="Lost">'); document.getElementById('lost').focus()`))
+	nvda, vo, _ = browseStep(t, b, js(`document.getElementById('lost').remove()`))
+	if want := []string{"Design", "document", "editable", "Second line"}; !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+		t.Errorf("focus lost on /designmode: NVDA %q, VoiceOver %q, want NVDA %q", nvda, vo, want)
+	}
+	// The editor goes on from there.
+	if nvda, _, _ := browseStep(t, b, press("ArrowUp")); len(nvda) != 1 || !strings.HasSuffix(nvda[0], "Hello world") {
+		t.Errorf("ArrowUp after focus lost: NVDA %q, want the first line", nvda)
 	}
 
 	// Leaving it: the next page in browse mode, with no sound (browse mode

@@ -182,4 +182,14 @@ func TestE2EMenuStartFocus(t *testing.T) {
 	nvda, _, _ = browseStep(t, b, show)
 	check("beeps, shown", nvda, nil, []string{"(beep)"}, nil)
 	browseStep(t, b, hide, press("NVDA+s"))
+
+	// Shown with nothing focused, then hidden: NVDA's focus goes back to the
+	// document (focusLostNVDA), "<title> document" and, in focus mode, its
+	// first line (doctext.go): the text directly in the body, the button
+	// after it an embedded object, unspoken. VoiceOver hears nothing.
+	browseStep(t, b, js(`document.body.prepend("Pick: "); document.getElementById("trigger").blur()`))
+	nvda, _, _ = browseStep(t, b, show)
+	check("shown, nothing focused", nvda, nil, []string{"Actions", "menu"}, nil)
+	nvda, vo, _ = browseStep(t, b, hide)
+	check("hidden, nothing focused", nvda, vo, []string{"Menus", "document", "Pick:"}, nil)
 }
