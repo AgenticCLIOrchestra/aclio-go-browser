@@ -274,6 +274,63 @@ func TestE2EOneKeyPassThrough(t *testing.T) {
 	}
 }
 
+// The key NVDA passes through never reaches inputCore.executeGesture
+// (keyboardHandler.internal_keyDownEvent returns first), so it leaves NVDA's
+// speech alone: after a say all and NVDA+F2 in one batch, a passed letter
+// reaches the page and cuts nothing off, and a passed Shift doesn't pause
+// speech: "Pass next key through" is heard. NVDA+F2 itself cancels, as any
+// command does, so it, not the passed key, stops say all (the cursor where
+// say all started, as with Control).
+func TestE2EOneKeyPassThroughSpeech(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/doc")
+	keys := func() string {
+		v, _ := b.active.Evaluate(`() => window.keys.join(",")`)
+		s, _ := v.(string)
+		return s
+	}
+	last := func(nvda []string) string {
+		if len(nvda) == 0 {
+			return ""
+		}
+		return nvda[len(nvda)-1]
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	browseStep(t, b, press("NVDA+ArrowDown"), press("Control"))
+	stopped, _, _ := browseStep(t, b, press("ArrowDown")) // where a stopped say all leaves the cursor
+	for _, c := range []struct{ key, keys string }{{"z", "Control,z"}, {"Shift", "Control,z,Shift"}} {
+		browseStep(t, b, press("Control+Home"))
+		said := Perform(b, []action.Action{press("NVDA+ArrowDown"), press("NVDA+F2"), press(c.key)})
+		for _, d := range said {
+			if !d.Succeeded {
+				t.Fatalf("%v failed: %s", d.Action.Type, *d.Reason)
+			}
+		}
+		time.Sleep(200 * time.Millisecond)
+		all := TakeAnnouncements(b)
+		var heard, cutOff []string
+		for _, a := range all {
+			if !a.NVDA {
+				continue
+			}
+			if a.NVDACutOff {
+				cutOff = append(cutOff, a.Text)
+			} else {
+				heard = append(heard, a.Text)
+			}
+		}
+		if !reflect.DeepEqual(heard, []string{"Pass next key through"}) || len(cutOff) == 0 {
+			t.Errorf("say all, NVDA+F2, then %s: heard %q, cut off %q; want say all cut off by NVDA+F2, its message heard", c.key, heard, cutOff)
+		}
+		if keys() != c.keys || NVDAMode(b) != action.NVDAModeBrowse {
+			t.Errorf("say all, NVDA+F2, then %s: page keys %q, mode %q", c.key, keys(), NVDAMode(b))
+		}
+		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); last(nvda) != last(stopped) {
+			t.Errorf("say all, NVDA+F2, then %s, then ArrowDown: %q, want %q (say all stopped by NVDA+F2)", c.key, nvda, stopped)
+		}
+	}
+}
+
 // Input help (NVDA+1) describes keys instead of performing them: nothing
 // reaches the page and the reading cursor doesn't move, until NVDA+1 turns it
 // off, back in browse mode.

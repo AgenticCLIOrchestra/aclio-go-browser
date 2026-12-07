@@ -106,7 +106,10 @@ func endBatch(a *announcer) {
 
 // cutOffForKey marks what NVDA said so far in the batch as cut off by key,
 // which NVDA gets now, unless the key doesn't cancel speech; Shift pauses
-// it instead (pauseNVDA).
+// it instead (pauseNVDA). The key NVDA passes through (NVDA+F2) never
+// reaches inputCore.executeGesture (keyboardHandler.internal_keyDownEvent
+// returns first while passKeyThroughCount >= 0), so it neither cancels nor
+// pauses NVDA's speech.
 func cutOffForKey(b *Browser, k string) {
 	a := b.announcer
 	if a == nil {
@@ -118,14 +121,15 @@ func cutOffForKey(b *Browser, k string) {
 		a.hint = nil // a key cuts VoiceOver's pause short (hints.go)
 	}
 	pk := parseKey(k)
-	if a.nvda != nil && !loneModifier(a.nvda, pk) {
+	passed := modeOf(a.nvda) == action.NVDAModeOneKeyPass
+	if a.nvda != nil && !passed && !loneModifier(a.nvda, pk) {
 		a.nvda.fieldSayAllCut = false // a modifier leaves it to the next key
 	}
 	// A caret key in a field cuts off too, as VoiceOver echoes it (#182).
 	if voiceOverOn(a) && (voCutsSpeech(pk) || voiceOverEditing(a) && voiceOverKeyMoves(pk)) {
 		cutOffVO(a, a.batchFrom, len(a.said))
 	}
-	if modeOf(a.nvda) == action.NVDAModeSleep {
+	if modeOf(a.nvda) == action.NVDAModeSleep || passed {
 		return
 	}
 	set, inputHelp := nvdaSettingsOf(a.nvda), modeOf(a.nvda) == action.NVDAModeInputHelp
