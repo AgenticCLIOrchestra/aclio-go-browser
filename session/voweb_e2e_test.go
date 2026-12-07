@@ -3,6 +3,7 @@ package session
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -151,7 +152,8 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 <img src="`+dot+`" width="10" height="10" alt="Logo">
 <p><a href="/">Again</a></p>
 <article><p>News</p></article>
-<iframe title="Ad" srcdoc="<p>Buy</p>"></iframe>`)
+<iframe title="Ad" srcdoc="<p>Buy</p>"></iframe>
+<dl><dt>Term</dt><dd>Meaning</dd></dl>`)
 	lists := func(b *Browser) []string {
 		t.Helper()
 		_, vo, _ := browseStep(t, b, press("VO+U"))
@@ -183,6 +185,13 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 	if _, vo, _ := browseStep(t, b, press("VO+Command+F")); len(vo) != 1 || vo[0] == voSoundNotFound {
 		t.Errorf("VO+Command+F without the Frames list: VoiceOver %q, want the frame", vo)
 	}
+	// Lists includes a <dl>, which has no ARIA role.
+	b = openAnnouncing(t, srv, "/")
+	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorLists})
+	if _, vo, _ := browseStep(t, b, press("VO+U")); len(vo) < 2 || vo[0] != "Lists" || !strings.Contains(strings.Join(vo, " "), "list") {
+		t.Errorf("VO+U on Lists: VoiceOver %q", vo)
+	}
+	browseStep(t, b, press("Escape"))
 	// A rotor whose chosen lists the page has no item for has no list at all.
 	srv2 := pageServer(t, `<!doctype html><title>Plain</title><h1>Hi</h1><p>text</p>`)
 	b = openAnnouncing(t, srv2, "/")

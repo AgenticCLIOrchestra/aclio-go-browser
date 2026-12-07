@@ -270,7 +270,7 @@ var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
 	preset.VoiceOverRotorTextFields:   {name: preset.VoiceOverRotorTextFields, match: func(f preset.BrowseField) bool { return f.Role == "textbox" || f.Role == "searchbox" || f.Editable }},
 	preset.VoiceOverRotorCheckboxes:   {name: preset.VoiceOverRotorCheckboxes, match: roleIn("checkbox", "menuitemcheckbox")},
 	preset.VoiceOverRotorRadioGroups:  {name: preset.VoiceOverRotorRadioGroups, match: roleIn("radiogroup")},
-	preset.VoiceOverRotorLists:        {name: preset.VoiceOverRotorLists, match: roleIn("list", "listbox", "DescriptionList", "listgrid", "doc-bibliography")},
+	preset.VoiceOverRotorLists:        {name: preset.VoiceOverRotorLists, match: voIsList},
 	preset.VoiceOverRotorStaticText:   {name: preset.VoiceOverRotorStaticText, text: true},
 }
 
@@ -4790,4 +4790,11 @@ func voGroupItemMarker(t *voTree, n int) string {
 		return ""
 	}
 	return ""
+}
+
+// voIsList matches Chromium's IsList: lists, list boxes, list grids,
+// bibliographies and description lists. A <dl> has no ARIA role; its Chromium
+// role is the field's ChromeRole.
+func voIsList(f preset.BrowseField) bool {
+	return f.ChromeRole == "DescriptionList" || roleIn("list", "listbox", "listgrid", "doc-bibliography")(f)
 }
