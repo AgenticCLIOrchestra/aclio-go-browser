@@ -46,6 +46,9 @@ type wording struct {
 	// noCellNumbers is VoiceOver's "Speak column and row numbers" off
 	// (VoiceOverOptions.RowColumnNumbersOff).
 	noCellNumbers bool
+	// noRowHeader is VoiceOver's "Speak header when navigating across a
+	// table row" off (VoiceOverOptions.TableRowHeaderOff).
+	noRowHeader bool
 }
 
 // roleWords are the spoken roles both English variants share. A role that
@@ -198,13 +201,15 @@ func Announce(cur, prev *FocusedElement, lang Language) []string {
 
 // AnnounceWith is Announce with VoiceOver's settings o (Announce has its
 // defaults): with "Speak column and row numbers" off, a table cell's
-// coordinates are left out.
+// coordinates are left out; with "Speak header when navigating across a
+// table row" off, a cell reached across a row leaves out its column header.
 func AnnounceWith(cur, prev *FocusedElement, lang Language, o VoiceOverOptions) []string {
 	w, ok := wordings[lang]
 	if !ok {
 		w = wordings[DefaultLanguage]
 	}
 	w.noCellNumbers = o.RowColumnNumbersOff
+	w.noRowHeader = o.TableRowHeaderOff
 	return announce(cur, prev, w)
 }
 
@@ -420,7 +425,7 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	}
 	out = append(out, stateWords(e, w)...)
 	out = appendNonEmpty(out, roleWord(e, w), tableSizeVoiceOver(e.role, e.tableRows, e.tableColumns))
-	out = append(out, cellSpeechVoiceOver(e, before, !w.noCellNumbers)...)
+	out = append(out, cellSpeechVoiceOver(e, before, !w.noCellNumbers, !w.noRowHeader)...)
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}

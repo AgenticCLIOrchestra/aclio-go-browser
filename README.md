@@ -182,6 +182,9 @@ type Preset struct {
     VoiceOverStatusChanges   preset.VoiceOverStatusChanges   // Announcements > "When status text changes under VoiceOver cursor": "speak text" (default), "play tone", "do nothing"
     VoiceOverProgressChanges preset.VoiceOverProgressChanges // "When progress indicator changes under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
     VoiceOverRowChanges      preset.VoiceOverRowChanges      // "When number of rows change under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
+    VoiceOverCapsLockOff bool // "Announce when the Caps Lock key is pressed" off: VoiceOver no longer says "caps lock on" / "caps lock off" (on by default, taken as VoiceOver's)
+    VoiceOverModifierKeys bool // "Announce when a modifier key is pressed" on: a lone Shift / Control / Alt / Meta says "shift" / "control" / "option" / "command" (off by default)
+    VoiceOverTableRowHeaderOff bool // "Speak header when navigating across a table row" off: a cell reached across its row leaves out its column header (on by default)
     VoiceOverNavigateImages preset.VoiceOverNavigateImages // Web > Navigation > "Navigate Images": "with descriptions" (default), "never", "always"
     VoiceOverWebAnnouncementsOff bool // "Enable Web Announcements" off: VoiceOver ignores live regions and ariaNotify (on by default, taken as VoiceOver's)
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
@@ -366,6 +369,25 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   (`session.SetVoiceOverStatusChanges` and the others) set Play Tone, which records VoiceOver's sound,
   `(sound: status tone)`, `(sound: progress tone)`, `(sound: rows tone)` (names of low confidence), or Do Nothing.
   NVDA is unchanged: its progress bar beeps and focus speech are its own.
+- **Keys and a table row's header** (the rest of Verbosity > Announcements,
+  [Announcements tab](https://support.apple.com/guide/voiceover/announcements-tab-cpvouverbann/mac); `session/vokeyannounce.go`):
+  - "Announce when the Caps Lock key is pressed" ("Hear when you press the key that makes all letters uppercase"):
+    Caps Lock toggling while VoiceOver is on makes it say "caps lock on" / "caps lock off", beside NVDA's own report.
+    Apple states neither the default nor the words: on, and these words, are what users commonly report
+    (medium-low confidence). Num Lock and Scroll Lock, which a Mac keyboard lacks, say nothing in VoiceOver's feed.
+    `Preset.VoiceOverCapsLockOff` (`session.SetVoiceOverCapsLock(b, false)`) turns it off.
+  - "Announce when a modifier key is pressed" ("Hear when you press a modifier key"): with
+    `Preset.VoiceOverModifierKeys` (`session.SetVoiceOverModifierKeys(b, true)`; off by default, low confidence),
+    a `press` of `Shift`, `Control`, `Alt` (Option) or `Meta` (Command) alone says "shift", "control", "option",
+    "command" (low confidence, in `voWords`).
+  - "Speak header when navigating across a table row" ("Hear header text in a table row"; taken as on by default):
+    with `Preset.VoiceOverTableRowHeaderOff` (`session.SetVoiceOverTableRowHeader(b, false)`;
+    `preset.VoiceOverOptions.TableRowHeaderOff`), a cell reached across its row (focus, the active descendant or the
+    VoiceOver cursor coming from another cell of the same row) leaves out its column's header text: "Oslo row 2 of 3,
+    column 3 of 3". A cell reached from another row, or from outside the table, still says it, and VO+C reads it.
+
+  All three are VoiceOver's alone: NVDA's toggle key report ("caps lock on", in every mode it had it), its lowercase
+  beep and its table speech are unchanged.
 - Apple's [interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac) on the item under the cursor
   (a static text's element). None says anything itself but as noted; what the page does is heard as any change:
   - **VO+Shift+Space** ("Click the mouse") clicks the mouse at the centre of the item, scrolled into view: a real
@@ -724,8 +746,10 @@ VoiceOver in an editable field below).
     instead, see below).
 - **Toggle keys** (keyboardHandler's `TOGGLE_KEYS` and `_reportToggleKey`): each session's keyboard starts with Caps
   Lock, Num Lock and Scroll Lock off. Pressing one toggles it and NVDA says its new state, "caps lock on", "num lock
-  off", "scroll lock on" (in NVDA's language), cutting its speech off as any key does; VoiceOver says nothing. Asleep or
-  in one-key pass-through the key toggles without a word. In input help Caps Lock and Scroll Lock are named ("caps
+  off", "scroll lock on" (in NVDA's language), cutting its speech off as any key does. VoiceOver, while on, says Caps Lock's alone, "caps lock on" /
+  "caps lock off" (its "Announce when the Caps Lock key is pressed", see the VoiceOver cursor's announcements;
+  `VoiceOverCapsLockOff` silences it), and nothing for Num Lock or Scroll Lock. Asleep or in one-key pass-through the
+  key toggles without a word. In input help Caps Lock and Scroll Lock are named ("caps
   lock") without toggling; Num Lock bypasses input help, as in NVDA: it toggles and NVDA reports it.
   - **Caps Lock** on, a letter key types its capital and Shift with a letter its lowercase letter, in `press` and
     `type` alike, whatever reads the page (VoiceOver hears the capital too: it's the text typed). Quick navigation
@@ -1430,7 +1454,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
   (see NVDA+F), which only a rich text editor's text can have; not with `ReportSpellingErrors` off (whatever its
   `SpellingErrorReport`, braille alone included), nor in the off and on-demand speech modes. `BeepForLowercaseWithCapsLock` (NVDA's `beepForLowercaseWithCapslock`, on): a lowercase
   letter typed while Caps Lock is on beeps, "(sound: lowercase with caps lock beep)". Caps Lock is a `press` of
-  `CapsLock` on its own (NVDA's modifier is Insert): NVDA says "caps lock on" / "caps lock off" (not in sleep mode),
+  `CapsLock` on its own (NVDA's modifier is Insert): NVDA says "caps lock on" / "caps lock off" (not in sleep mode), VoiceOver too while it is on (unless `VoiceOverCapsLockOff`),
   and while it is on a letter key types the other case, as in Windows (`a` types "A", `Shift+a` "a"); `type` types
   its text as given.
 - **Speech interrupt, typing echo and symbol level:** `SpeechInterruptForCharacters` and `SpeechInterruptForEnter`
@@ -1932,7 +1956,7 @@ does nothing. Everything below is spoken by VoiceOver alone.
 - Quick Nav, VO-arrow cursor navigation and interacting with groups are simulated as the VoiceOver cursor's section
   above describes.
 
-VoiceOver's tables follow what Chromium gives it on macOS (`ax_platform_node_mac.mm`, `ax_platform_node_cocoa.mm`): a table and a grid are AXTable ("table"), a cell and a grid cell AXCell, with each cell's row and column index ranges, its header cells and the table's row and column counts. VoiceOver Utility's "Speak column and row numbers" (Web > Navigation) is on, VoiceOver's default; with `Preset.VoiceOverRowColumnNumbersOff` (`session.SetVoiceOverRowColumnNumbers(b, false)`) a cell, focused or reached by the VoiceOver cursor, is said without its coordinates ("Oslo City"), while VO-Shift-T, an explicit command, still says them (medium confidence). NVDA's table speech doesn't change:
+VoiceOver's tables follow what Chromium gives it on macOS (`ax_platform_node_mac.mm`, `ax_platform_node_cocoa.mm`): a table and a grid are AXTable ("table"), a cell and a grid cell AXCell, with each cell's row and column index ranges, its header cells and the table's row and column counts. VoiceOver Utility's "Speak column and row numbers" (Web > Navigation) is on, VoiceOver's default; with `Preset.VoiceOverRowColumnNumbersOff` (`session.SetVoiceOverRowColumnNumbers(b, false)`) a cell, focused or reached by the VoiceOver cursor, is said without its coordinates ("Oslo City"), while VO-Shift-T, an explicit command, still says them (medium confidence). Verbosity > Announcements' "Speak header when navigating across a table row" is on too; with `Preset.VoiceOverTableRowHeaderOff` (`session.SetVoiceOverTableRowHeader(b, false)`) a cell reached across its row leaves its column header out, while VO-C still says it. NVDA's table speech doesn't change:
 
 - **Entering a table:** focus moving into a table, grid or tree grid (or onto one) says its name, its role word ("table" for a grid too) and its size, "3 rows, 2 columns" (`aria-rowcount` / `aria-colcount` when positive, else the rows and columns of its grid, as NVDA's). The size comes from `ContextItem.TableRows` / `TableColumns` and `FocusedElement.TableRows` / `TableColumns` (not in the JSON).
 - **Table cells:** a focused cell or grid cell (or the active descendant) says its content, then its column's header text when the column changed and its row's when the row changed, since the cell VoiceOver spoke before in the same table (both in another table or after something else), then its coordinates, "row 2 of 3, column 2 of 2" (`aria-rowindex` / `aria-colindex` as the numbers, the table's counts as the totals). So tabbing into a grid says "People table 3 rows, 3 columns 30 Age Ann row 2 of 3, column 2 of 3", arrowing on along the row "Oslo City row 2 of 3, column 3 of 3". The place is `FocusedElement.TableCell` / `ActiveDescendant.TableCell`, as NVDA's, with the table's counts in `BrowseTableCell.TableRows` / `TableColumns`. A row or column header keeps its role and says no coordinates.

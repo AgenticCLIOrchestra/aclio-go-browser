@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -187,5 +188,50 @@ func TestCapsLockTyping(t *testing.T) {
 		if got := endsWord(r); got != want {
 			t.Errorf("endsWord(%q) = %v, want %v", r, got, want)
 		}
+	}
+
+	// VoiceOver says Caps Lock's new state ("Announce when the Caps Lock
+	// key is pressed", on by default), not Num Lock's or Scroll Lock's;
+	// NVDA's report is reportToggleKey's alone.
+	a.said = nil
+	voToggleKey(a, "CapsLock", true)
+	voToggleKey(a, "CapsLock", false)
+	voToggleKey(a, "NumLock", true)
+	voToggleKey(a, "ScrollLock", true)
+	if got, want := preset.VoiceOverSaid(a.said), []string{"caps lock on", "caps lock off"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("VoiceOver, toggle keys: %q, want %q", got, want)
+	}
+	if got := preset.NVDASaid(a.said); len(got) != 0 {
+		t.Errorf("NVDA heard VoiceOver's Caps Lock: %q", got)
+	}
+	a.said = nil
+	a.voAnnounce.capsLockOff = true
+	voToggleKey(a, "CapsLock", true)
+	if len(a.said) != 0 {
+		t.Errorf("Caps Lock announcement off: %q", preset.VoiceOverSaid(a.said))
+	}
+	// A lone modifier: nothing by default ("Announce when a modifier key is
+	// pressed" off), its name with it on; a key with a modifier isn't one.
+	for _, k := range []string{"Shift", "Control", "Alt", "Meta"} {
+		voModifierKey(a, parseKey(k))
+	}
+	if len(a.said) != 0 {
+		t.Errorf("modifier announcement off: %q", preset.VoiceOverSaid(a.said))
+	}
+	a.voAnnounce.modifierKeys = true
+	for _, k := range []string{"Shift", "Control", "Alt", "Meta", "Shift+a", "a", "CapsLock", "Control+Shift", "Shift+Alt", "Meta+Shift"} {
+		voModifierKey(a, parseKey(k))
+	}
+	if got, want := preset.VoiceOverSaid(a.said), []string{"shift", "control", "option", "command"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("modifier announcement on: %q, want %q", got, want)
+	}
+	// VoiceOver off (NVDA in browse mode): nothing.
+	a.said = nil
+	a.voAnnounce.capsLockOff = false
+	a.nvda.mode = action.NVDAModeBrowse
+	voToggleKey(a, "CapsLock", true)
+	voModifierKey(a, parseKey("Shift"))
+	if len(a.said) != 0 {
+		t.Errorf("VoiceOver off: %q", preset.VoiceOverSaid(a.said))
 	}
 }

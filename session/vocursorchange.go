@@ -40,12 +40,19 @@ import (
 // is VoiceOver's alone, while VoiceOver is on; NVDA hears none of it (its
 // progress bar beeps are valueChange's, unchanged).
 
-// voAnnounceSettings are VoiceOver's Verbosity > Announcements settings for
-// changes under its cursor, "" for each default.
+// voAnnounceSettings are VoiceOver's Verbosity > Announcements settings, the
+// zero value its defaults.
 type voAnnounceSettings struct {
 	status   preset.VoiceOverStatusChanges
 	progress preset.VoiceOverProgressChanges
 	rows     preset.VoiceOverRowChanges
+	// capsLockOff, modifierKeys and rowHeaderOff are "Announce when the Caps
+	// Lock key is pressed" off, "Announce when a modifier key is pressed" on
+	// and "Speak header when navigating across a table row" off (see
+	// vokeyannounce.go and preset.VoiceOverOptions).
+	capsLockOff  bool
+	modifierKeys bool
+	rowHeaderOff bool
 }
 
 // Sounds VoiceOver plays for the Play Tone settings (the names are low

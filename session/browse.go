@@ -1393,10 +1393,16 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// Speak command keys (NVDA+4): a command key's name, before it does
 	// anything.
 	speakCommandKey(a, pressed)
+	// VoiceOver names a lone modifier key, with "Announce when a modifier
+	// key is pressed" on (vokeyannounce.go).
+	voModifierKey(a, pressed)
 	// A toggle key toggles and reaches the page; NVDA says its new state
-	// (reportExtra), in any mode, its own dialogs open or not.
+	// (reportExtra), in any mode, its own dialogs open or not, and
+	// VoiceOver Caps Lock's (vokeyannounce.go).
 	if toggle {
-		reportToggleKey(a, pressed.base, flipToggle(&st.keys, pressed.base))
+		on := flipToggle(&st.keys, pressed.base)
+		reportToggleKey(a, pressed.base, on)
+		voToggleKey(a, pressed.base, on)
 		return false, nil, nil
 	}
 	if unbound {

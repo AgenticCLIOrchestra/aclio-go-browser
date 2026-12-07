@@ -398,8 +398,9 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 }
 
 // voiceOverAnnounceDiffGuide says which of VoiceOver's Verbosity >
-// Announcements settings for changes under its cursor p sets to something
-// other than VoiceOver's default, "" when none.
+// Announcements settings (changes under its cursor, Caps Lock, modifier
+// keys, a table row's header) p sets to something other than
+// VoiceOver's default, "" when none.
 func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 	var lines []string
 	switch p.VoiceOverStatusChanges {
@@ -419,6 +420,15 @@ func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 		lines = append(lines, `When the number of rows of a table under the VoiceOver cursor changes, VoiceOver plays "(sound: rows tone)", not "5 rows".`)
 	case preset.VoiceOverRowsDoNothing:
 		lines = append(lines, "VoiceOver says nothing when the number of rows of a table under its cursor changes.")
+	}
+	if p.VoiceOverTableRowHeaderOff {
+		lines = append(lines, `VoiceOver doesn't speak a cell's column header as it moves across a table row (to another cell of the same row); VO+C still says it.`)
+	}
+	if p.VoiceOverCapsLockOff {
+		lines = append(lines, `VoiceOver doesn't say "caps lock on" / "caps lock off" when Caps Lock is pressed (NVDA still does).`)
+	}
+	if p.VoiceOverModifierKeys {
+		lines = append(lines, `VoiceOver names a modifier key pressed on its own: "shift", "control", "option" (Alt), "command" (Meta).`)
 	}
 	if len(lines) == 0 {
 		return ""

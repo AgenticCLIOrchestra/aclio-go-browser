@@ -10,25 +10,40 @@ import (
 )
 
 // The toggle keys: NVDA says Caps Lock's, Num Lock's and Scroll Lock's new
-// state ("caps lock on"), VoiceOver nothing; Caps Lock swaps typed letters'
-// case, NVDA beeping for a lowercase one; Num Lock on, the numpad types
-// digits on the page instead of NVDA's review commands, in both layouts,
-// and input help names its keys as NVDA does then; CapsLock+ is Caps Lock
-// then the key, unless NVDASettings.CapsLockNVDAKey makes it NVDA's.
+// state ("caps lock on"), VoiceOver Caps Lock's alone (Announcements'
+// "Announce when the Caps Lock key is pressed", on by default) while it is
+// on; Caps Lock swaps typed letters' case, NVDA beeping for a lowercase
+// one; Num Lock on, the numpad types digits on the page instead of NVDA's
+// review commands, in both layouts, and input help names its keys as NVDA
+// does then; CapsLock+ is Caps Lock then the key, unless
+// NVDASettings.CapsLockNVDAKey makes it NVDA's. VoiceOver names a lone
+// modifier with "Announce when a modifier key is pressed" on; NVDA never.
 func TestE2EToggleKeys(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, editingServer(t), "/edit")
-	expect := func(label string, want []string, as ...action.Action) {
+	// expectVO checks that NVDA said want, and VoiceOver, of the lock
+	// states, beeps and modifier names, voWant.
+	expectVO := func(label string, want, voWant []string, as ...action.Action) {
 		t.Helper()
 		nvda, vo, _ := browseStep(t, b, as...)
 		if !reflect.DeepEqual(nvda, want) {
 			t.Errorf("%s: NVDA %q, want %q", label, nvda, want)
 		}
+		var keys []string
 		for _, v := range vo {
-			if strings.Contains(v, " lock ") || strings.HasPrefix(v, "(sound: lowercase") {
-				t.Errorf("%s: VoiceOver said NVDA's %q", label, v)
+			switch {
+			case strings.Contains(v, " lock "), strings.HasPrefix(v, "(sound: lowercase"),
+				v == "shift", v == "control", v == "option", v == "command":
+				keys = append(keys, v)
 			}
 		}
+		if !reflect.DeepEqual(keys, voWant) {
+			t.Errorf("%s: VoiceOver said %q, want %q", label, keys, voWant)
+		}
+	}
+	expect := func(label string, want []string, as ...action.Action) {
+		t.Helper()
+		expectVO(label, want, nil, as...)
 	}
 	value := func(want string) {
 		t.Helper()
@@ -42,17 +57,17 @@ func TestE2EToggleKeys(t *testing.T) {
 	browseStep(t, b)
 
 	// Caps Lock: capitals, and a beep for a lowercase letter (Shift).
-	expect("Caps Lock", []string{"caps lock on"}, press("CapsLock"))
+	expectVO("Caps Lock", []string{"caps lock on"}, []string{"caps lock on"}, press("CapsLock"))
 	expect("a with Caps Lock", []string{"A"}, press("a"))
 	expect("Shift+b with Caps Lock", []string{"b", "(sound: lowercase with caps lock beep)"}, press("Shift+b"))
 	expect("typing with Caps Lock", []string{"C", "d", "(sound: lowercase with caps lock beep)"}, typeText("#t", "cD"))
-	expect("Caps Lock again", []string{"caps lock off"}, press("CapsLock"))
+	expectVO("Caps Lock again", []string{"caps lock off"}, []string{"caps lock off"}, press("CapsLock"))
 	expect("a without Caps Lock", []string{"a"}, press("a"))
 	value("AbCda")
 
 	// CapsLock+ is Caps Lock, then the key, by default.
-	expect("CapsLock+e", []string{"caps lock on", "E"}, press("CapsLock+e"))
-	expect("Caps Lock off", []string{"caps lock off"}, press("CapsLock"))
+	expectVO("CapsLock+e", []string{"caps lock on", "E"}, []string{"caps lock on"}, press("CapsLock+e"))
+	expectVO("Caps Lock off", []string{"caps lock off"}, []string{"caps lock off"}, press("CapsLock"))
 	value("AbCdaE")
 
 	// Num Lock: the numpad types; off, Numpad8 reads the review line.
@@ -87,6 +102,25 @@ func TestE2EToggleKeys(t *testing.T) {
 	expect("Scroll Lock", []string{"scroll lock on"}, press("ScrollLock"))
 	expect("Scroll Lock off", []string{"scroll lock off"}, press("ScrollLock"))
 
+	// VoiceOver's "Announce when the Caps Lock key is pressed" off: NVDA
+	// still says it, VoiceOver nothing.
+	SetVoiceOverCapsLock(b, false)
+	expect("Caps Lock, VoiceOver's announcement off", []string{"caps lock on"}, press("CapsLock"))
+	expect("Caps Lock off, VoiceOver's announcement off", []string{"caps lock off"}, press("CapsLock"))
+	SetVoiceOverCapsLock(b, true)
+
+	// A lone modifier: VoiceOver says nothing by default, its name with
+	// "Announce when a modifier key is pressed" on; NVDA nothing either way.
+	expect("Shift, modifier announcement off", []string{}, press("Shift"))
+	SetVoiceOverModifierKeys(b, true)
+	expectVO("Shift", []string{}, []string{"shift"}, press("Shift"))
+	expectVO("Control", []string{}, []string{"control"}, press("Control"))
+	expectVO("Alt", []string{}, []string{"option"}, press("Alt"))
+	expectVO("Meta", []string{}, []string{"command"}, press("Meta"))
+	expectVO("c", []string{"c"}, nil, press("c"))
+	SetVoiceOverModifierKeys(b, false)
+	value("AbCdaE8+5c")
+
 	// Caps Lock as an NVDA key: CapsLock+T is NVDA+T, Caps Lock alone
 	// does nothing.
 	set := preset.NVDADefaults()
@@ -95,5 +129,5 @@ func TestE2EToggleKeys(t *testing.T) {
 	expect("CapsLock+t as NVDA+T", []string{"Edit - Google Chrome"}, press("CapsLock+t"))
 	expect("Caps Lock as an NVDA key", []string{}, press("CapsLock"))
 	expect("a after it", []string{"a"}, press("a"))
-	value("AbCdaE8+5a")
+	value("AbCdaE8+5ca")
 }

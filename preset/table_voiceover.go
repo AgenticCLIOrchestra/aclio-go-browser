@@ -20,7 +20,10 @@ import (
 //   - Focus (or the active descendant) landing on a cell or grid cell: its
 //     content, then its column's header text when the column changed and
 //     its row's when the row changed (since the cell before, in the same
-//     table), then its coordinates ("row 2 of 3, column 2 of 2").
+//     table), then its coordinates ("row 2 of 3, column 2 of 2"). With
+//     Verbosity > Announcements > "Speak header when navigating across a
+//     table row" off (Preset's VoiceOverTableRowHeaderOff; on by default),
+//     a cell reached across its row leaves the column header out.
 //
 // No primary source gives Chrome's exact strings: the phrasing here is
 // medium confidence, from bug reports ("Row 2 of 7", WebKit bug 235740;
@@ -72,18 +75,23 @@ func plural(n int, one, many string) string {
 // in another table, its row's header text likewise, and its coordinates
 // when numbers is set (VoiceOver Utility's "Speak column and row numbers",
 // Web > Navigation, on by default; VoiceOverOptions.RowColumnNumbersOff).
-// Anything else says nothing.
-func cellSpeechVoiceOver(e element, before *BrowseTableCell, numbers bool) []string {
+// With rowHeader unset (Verbosity > Announcements > "Speak header when
+// navigating across a table row" off; VoiceOverOptions.TableRowHeaderOff),
+// a cell reached across a row, in before's row of the same table, leaves
+// out its column's header text; a cell reached from elsewhere still says
+// it. Anything else says nothing.
+func cellSpeechVoiceOver(e element, before *BrowseTableCell, numbers, rowHeader bool) []string {
 	c := e.cell
 	if c == nil || e.ignored || !slices.Contains(cellRolesVoiceOver, e.role) {
 		return nil
 	}
 	same := before != nil && c.Table != 0 && before.Table == c.Table
+	sameRow := same && c.Row == before.Row && c.RowSpan == before.RowSpan
 	var out []string
-	if !same || c.Column != before.Column || c.ColumnSpan != before.ColumnSpan {
+	if (!same || c.Column != before.Column || c.ColumnSpan != before.ColumnSpan) && (rowHeader || !sameRow) {
 		out = appendNonEmpty(out, strings.Split(c.ColumnHeaders, "\n")...)
 	}
-	if !same || c.Row != before.Row || c.RowSpan != before.RowSpan {
+	if !sameRow {
 		out = appendNonEmpty(out, strings.Split(c.RowHeaders, "\n")...)
 	}
 	if numbers {
