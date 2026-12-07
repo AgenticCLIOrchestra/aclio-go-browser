@@ -11,7 +11,8 @@ import (
 // VoiceOver's echo of a key in a field: the character typed and the word it
 // finishes, the text deleted, the text the caret passed or the line arrived
 // on, the text a selection change added ("selected") or took out
-// ("unselected"), never the field's whole value; nothing in a password field.
+// ("unselected"), never the field's whole value; in a password field a sound
+// for each character typed, nothing else.
 func TestVoiceOverEcho(t *testing.T) {
 	at := func(text string, caret int) fieldCaret {
 		return fieldCaret{Text: text, Start: caret, End: caret, OK: true}
@@ -70,8 +71,14 @@ func TestVoiceOverEcho(t *testing.T) {
 		{"collapse a character", "", false, sel("ab", 1, 2), at("ab", 2), []string{"b", "unselected"}},
 		{"British full stop", preset.LanguageEnGB, false, at("a.", 1), sel("a.", 1, 2), []string{"full stop", "selected"}},
 		{"password selection", "", false, pw("••", 2), func() fieldCaret { c := pw("••", 0); c.End = 2; return c }(), nil},
-		{"password typing", "", false, pw("•", 1), pw("••", 2), nil},
+		{"password typing", "", false, pw("•", 1), pw("••", 2), []string{voSoundSecureCharacter}},
+		{"password typing inside", "", false, pw("••", 1), pw("•••", 2), []string{voSoundSecureCharacter}},
+		{"password typing over a selection", "", false, func() fieldCaret { c := pw("•••", 0); c.End = 3; return c }(), pw("•", 1), []string{voSoundSecureCharacter}},
+		{"password paste", "", false, pw("", 0), pw("•••", 3), []string{voSoundSecureCharacter, voSoundSecureCharacter, voSoundSecureCharacter}},
 		{"password backspace", "", false, pw("••", 2), pw("•", 1), nil},
+		{"password delete", "", false, pw("••", 0), pw("•", 0), nil},
+		{"password backspace a selection", "", false, func() fieldCaret { c := pw("••", 0); c.End = 2; return c }(), pw("", 0), nil},
+		{"password arrow", "", false, pw("••", 2), pw("••", 1), nil},
 	} {
 		if got := voiceOverEcho(voSpeech{lang: c.lang}, c.line, c.before, c.after); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
@@ -94,6 +101,10 @@ func TestVoiceOverEcho(t *testing.T) {
 		{"characters: comma after a word", voTextSettings{typing: preset.VoiceOverTypingCharacters}, false, at("hi", 2), at("hi,", 3), []string{"comma"}},
 		{"nothing: a letter", voTextSettings{typing: preset.VoiceOverTypingNothing}, false, at("h", 1), at("hi", 2), nil},
 		{"nothing: space ends a word", voTextSettings{typing: preset.VoiceOverTypingNothing}, false, at("hi", 2), at("hi ", 3), nil},
+		{"nothing: password typing silent", voTextSettings{typing: preset.VoiceOverTypingNothing}, false, pw("•", 1), pw("••", 2), nil},
+		{"words: password typing sounds", voTextSettings{typing: preset.VoiceOverTypingWords}, false, pw("•", 1), pw("••", 2), []string{voSoundSecureCharacter}},
+		{"characters: password typing sounds", voTextSettings{typing: preset.VoiceOverTypingCharacters}, false, pw("•", 1), pw("••", 2), []string{voSoundSecureCharacter}},
+		{"play tone: password backspace silent", voTextSettings{deleting: preset.VoiceOverDeletingPlayTone}, false, pw("••", 2), pw("•", 1), nil},
 		{"nothing: backspace still said", voTextSettings{typing: preset.VoiceOverTypingNothing}, false, at("abc", 3), at("ab", 2), []string{"c"}},
 		{"speak cap: typed capital", voTextSettings{capitals: preset.VoiceOverCapitalsSpeakCap}, false, at("", 0), at("H", 1), []string{"cap H"}},
 		{"speak cap: lower case", voTextSettings{capitals: preset.VoiceOverCapitalsSpeakCap}, false, at("H", 1), at("Hi", 2), []string{"i"}},

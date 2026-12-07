@@ -158,6 +158,9 @@ VoiceOver's keys, which NVDA and the page don't get.
 
 In a text field VoiceOver echoes, by default, each typed character and the
 word a space or punctuation finishes ("h", "i", "hi"), and the text deleted.
+In a password field it speaks no character: it plays "(sound: secure
+character)" for each one typed (none with typing echo "nothing"), and is
+silent for deleting and caret moves there.
 Its Verbosity rotor (VO+V; ArrowRight / ArrowLeft to a setting, ArrowUp /
 ArrowDown to a value, Space to select it, Escape to close) or the preset may
 change this: typing echo "words" says only "hi", "characters" no word,

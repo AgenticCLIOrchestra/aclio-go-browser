@@ -196,7 +196,8 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 		t.Fatal(err)
 	}
 	browseStep(t, b)
-	expect("password", nil, []string{"star", "star"}, typeText("#pw", "12"))
+	expect("password", []string{voSoundSecureCharacter, voSoundSecureCharacter}, []string{"star", "star"}, typeText("#pw", "12"))
+	expect("password arrow", nil, nil, press("ArrowLeft"))
 	expect("password backspace", nil, nil, press("Backspace"))
 
 	if err := b.active.Focus("#ta"); err != nil {
