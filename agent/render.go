@@ -809,7 +809,9 @@ right away: its position on the screen and what overlaps it), VO+Fn+F3 in a text
 field VoiceOver interacts with the word and character there (again: its total
 and visible lines), VO+Fn+F2 reads the window's title, VO+Fn+F7
 the date and time, and VO+Tab lets the next key through to the page. Fn plus a
-number key stands in for the function key (VO+Fn+4).`
+number key stands in for the function key (VO+Fn+4), and Fn with ArrowLeft /
+ArrowRight / ArrowUp / ArrowDown for Home / End / PageUp / PageDown
+(VO+Fn+ArrowRight is VO+End).`
 
 // nvdaModeGuide explains the nvdaChangeMode action and the modes p allows,
 // for a preset that allows it.

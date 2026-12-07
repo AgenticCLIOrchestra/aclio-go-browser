@@ -880,6 +880,26 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	if nvda, vo, results := browseStep(t, b, press("VO+Shift+ArrowDown")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "isn't a group or a control") {
 		t.Errorf("VO+Shift+ArrowDown on the link: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
+	// Apple's Fn spellings "on some keyboards" (cpvokys04): VO-Fn-Right
+	// Arrow is VO-End, VO-Shift-Fn-Left Arrow VO-Shift-Home, VO-Command-Fn
+	// Right / Left Arrow VO-Command-End / Home: handled, not "not simulated".
+	for _, c := range []struct {
+		key        string
+		nvda, want []string
+	}{
+		{"VO+Fn+ArrowRight", []string{"Go", "button"}, []string{"Go", "button", buttonHint}}, // focus moved
+		{"VO+Shift+Fn+ArrowLeft", nil, []string{"Welcome", "heading level 1"}},
+		{"VO+Command+Fn+ArrowRight", nil, []string{"Go", "button", buttonHint}}, // focused already
+		{"VO+Command+Fn+ArrowLeft", nil, []string{"Welcome", "heading level 1"}},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(nvda, c.nvda) && !(len(nvda) == 0 && len(c.nvda) == 0) || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver %q", c.key, nvda, vo, c.nvda, c.want)
+		}
+		if len(results) != 1 || !strings.Contains(results[0], "didn't reach the page") || strings.Contains(results[0], "not simulated") {
+			t.Errorf("%s: result %q, want it handled", c.key, results)
+		}
+	}
 
 	// An ARIA slider and stepper: VO+Shift+ArrowDown interacts, the VO arrows
 	// send them the arrow key Chromium synthesizes for its Increment /
@@ -1258,9 +1278,9 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 		{"VO+B", []string{"Welcome", "heading level 1", "Fresh fruit daily. Order today."}},
 		{"VO+S", []string{"Fresh fruit daily."}}, // the cursor didn't move
 		{"VO+Command+PageDown", []string{"Order today."}},
-		{"VO+Command+PageDown", []string{"Logo"}},
+		{"VO+Command+Fn+ArrowDown", []string{"Logo"}}, // Fn-Down Arrow is Page Down
 		{"VO+Command+PageUp", []string{"Order today."}},
-		{"VO+Command+PageUp", []string{"Fresh fruit daily."}},
+		{"VO+Command+Fn+ArrowUp", []string{"Fresh fruit daily."}},
 		{"VO+Command+PageUp", []string{"Welcome"}},
 		{"VO+Command+PageUp", []string{voSoundNotFound}},
 		{"VO+S", []string{"Welcome"}}, // the cursor moved with the sentences
@@ -1269,7 +1289,9 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 		// ends, the cursor staying.
 		{"VO+Shift+PageUp", []string{voSoundBoundary}},
 		{"VO+Shift+PageDown", []string{"Fresh fruit daily. Order today."}},
-		{"VO+Shift+PageDown", []string{"Logo"}},
+		{"VO+Shift+Fn+ArrowDown", []string{"Logo"}}, // Fn-Down Arrow is Page Down
+		{"VO+Shift+Fn+ArrowDown", []string{"bullet Apples"}},
+		{"VO+Shift+Fn+ArrowUp", []string{"Logo"}},
 		{"VO+Shift+PageDown", []string{"bullet Apples"}},
 		{"VO+Shift+PageDown", []string{"bullet Pears"}},
 		{"VO+Shift+PageDown", []string{"link Top"}},
@@ -1512,6 +1534,12 @@ End</textarea>
 		{"VO+Shift+Home", []string{"Hi"}, "first visible word"},
 		{"VO+Shift+End", []string{"End"}, "last visible word"},
 		{"VO+W", []string{"End"}, "VoiceOver's own position"},
+		// Apple's Fn spellings of them ("on some keyboards"): Fn with an
+		// arrow is Home / End.
+		{"VO+Fn+ArrowLeft", []string{"Hi"}, "first word of its text"},
+		{"VO+Fn+ArrowRight", []string{"End"}, "last word of its text"},
+		{"VO+Shift+Fn+ArrowLeft", []string{"Hi"}, "first visible word"},
+		{"VO+Shift+Fn+ArrowRight", []string{"End"}, "last visible word"},
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of edit text"}, "stopped interacting"},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
@@ -2379,6 +2407,12 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	// VO+Home and VO+Shift+Home in Apple's words (cpvokys04).
 	step(press("VO+Home"), []string{"Control-Option-Home", "Move to the top of the area, scrolling if necessary"}, "described this key")
 	step(press("VO+Shift+Home"), []string{"Control-Option-Shift-Home", "Move to the top of the visible area"}, "described this key")
+	// Apple's Fn spellings of them, named as written, described as the key
+	// they stand for: "VO-Fn-Left Arrow" for VO-Home, Fn-Down Arrow Page Down.
+	step(press("VO+Fn+ArrowLeft"), []string{"Control-Option-Fn-Left Arrow", "Move to the top of the area, scrolling if necessary"}, "described this key")
+	step(press("VO+Shift+Fn+ArrowLeft"), []string{"Control-Option-Shift-Fn-Left Arrow", "Move to the top of the visible area"}, "described this key")
+	step(press("VO+Command+Fn+ArrowRight"), []string{"Control-Option-Command-Fn-Right Arrow", "Move to the lower-right corner of a window"}, "described this key")
+	step(press("VO+Shift+Fn+ArrowDown"), []string{"Control-Option-Shift-Fn-Down Arrow", "Read the next paragraph"}, "described this key")
 	// The hot spot and window spot keys, described, not done.
 	step(press("VO+Shift+1"), []string{"Control-Option-Shift-1", "Set or remove hot spot 1"}, "described this key")
 	step(press("VO+3"), []string{"Control-Option-3", "Jump to hot spot 3"}, "described this key")

@@ -276,6 +276,8 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 		{"VO+ArrowLeft", []string{voSoundBoundary}, "boundary sound"},
 		{"VO+End", []string{"60", "Art", "Bob", "row 3 of 3, column 3 of 3"}, ""},
 		{"VO+Home", []string{"Name", "column header"}, ""},
+		{"VO+Fn+ArrowRight", []string{"60", "Art", "Bob", "row 3 of 3, column 3 of 3"}, ""}, // Apple's VO-Fn-Right Arrow for VO-End
+		{"VO+Fn+ArrowLeft", []string{"Name", "column header"}, ""},
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of table"}, ""},
 		{"VO+C", []string{"S"}, ""}, // the table's name's first character
 		{"VO+R", nil, "isn't on a table cell"},

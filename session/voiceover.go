@@ -517,6 +517,10 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		}
 		cur.url = url
 	}
+	// From here on VoiceOver takes the key: Fn with an arrow is the key it
+	// stands for (voFnArrow). Keyboard help names the key as written.
+	raw := k
+	k = voFnArrow(k)
 	if open {
 		msg, err := voMenuKey(a, k)
 		return true, &msg, err
@@ -525,7 +529,7 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		return voFindFieldKey(a, k)
 	}
 	if a.vo.keyHelp && !k.nvda {
-		return voKeyHelpKey(a, k, key, chord)
+		return voKeyHelpKey(a, raw, key, chord)
 	}
 	if a.vo.locked && !k.vo && !k.nvda && chord == "" {
 		k.vo = true // the VO lock: the key is VO and the key
@@ -544,6 +548,7 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 // The help menus run their commands through it too.
 func voKey(a *announcer, k key) (bool, *string, error) {
 	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
+	k = voFnArrow(k) // VO-Fn-Left Arrow is VO-Home, and so on
 	voCountRepeat(voCursorOf(a), k)
 	if id := voGestureID(k); id != "vo+cmd+pagedown" && id != "vo+cmd+pageup" {
 		voCursorOf(a).sentItem = "" // the next sentence key starts from the item's own sentence
@@ -704,6 +709,29 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 	}
 	msg, err := voCursorKey(a, k)
 	return true, msg, err
+}
+
+// voFnArrows are the keys Fn with an arrow is on every Mac keyboard
+// (Apple's Mac keyboard shortcuts, support.apple.com/en-us/102650: Fn-Left
+// Arrow Home, Fn-Right Arrow End, Fn-Up Arrow Page Up, Fn-Down Arrow Page
+// Down).
+var voFnArrows = map[string]string{"ArrowLeft": "Home", "ArrowRight": "End", "ArrowUp": "PageUp", "ArrowDown": "PageDown"}
+
+// voFnArrow is key k with Fn and an arrow made the key they stand for, Fn
+// dropped, as VoiceOver gets it. Apple's navigation commands (cpvokys04)
+// give "VO-Fn-Left Arrow" for VO-Home, "VO-Shift-Fn-Right Arrow" for
+// VO-Shift-End and "VO-Command-Fn-Left Arrow" for VO-Command-Home "on some
+// keyboards"; Fn-Up / Fn-Down Arrow are Page Up / Page Down besides
+// (VO-Shift-Fn-Down Arrow reads the next paragraph). Apple's text commands
+// page (cpvokys06) lists the Fn forms of Home and End with Shift swapped
+// (VO-Fn-Left Arrow for VO-Shift-Home); the physical keys and the
+// navigation page agree with each other, so they are followed. Fn with any
+// other key (a number key: VO-Fn-3 for VO-Fn-F3) is unchanged.
+func voFnArrow(k key) key {
+	if base, ok := voFnArrows[k.base]; ok && k.fn {
+		k.base, k.fn = base, false
+	}
+	return k
 }
 
 // voInTable reports whether buffer node n is in a table, grid or tree grid
@@ -2517,7 +2545,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line, VO+Return starts and stops a text selection, VO+Home / VO+End go to its first / last word and VO+Shift+Home / VO+Shift+End its first / last visible word), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (the next / previous item of the rotor's list; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T, VO+Command+Y / VO+Command+Shift+Y and VO+| (the sort button in the column header), VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} (twice: the sweet spot) / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3 (interacting with a text field: the word and character, twice: the line counts), VO+Fn+Command+F3 (the item's size and place, twice: its position and what overlaps it), VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line, VO+Return starts and stops a text selection, VO+Home / VO+End go to its first / last word and VO+Shift+Home / VO+Shift+End its first / last visible word), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (the next / previous item of the rotor's list; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T, VO+Command+Y / VO+Command+Shift+Y and VO+| (the sort button in the column header), VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} (twice: the sweet spot) / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3 (interacting with a text field: the word and character, twice: the line counts), VO+Fn+Command+F3 (the item's size and place, twice: its position and what overlaps it), VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key, Fn with ArrowLeft / ArrowRight / ArrowUp / ArrowDown for Home / End / PageUp / PageDown)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -4589,7 +4617,8 @@ func voCharName(lang preset.Language, r rune, phonetic bool) string {
 //     any other key goes on as ever, VoiceOver having nothing to do with it.
 //
 // Fn plus a number key stands in for the function key (VO-Fn-3 for
-// VO-Fn-F3). Without Fn, F2 … F7 are the Mac's media keys and no VoiceOver
+// VO-Fn-F3), and Fn with an arrow for Home, End, Page Up or Page Down
+// (VO-Fn-Left Arrow for VO-Home: voFnArrow). Without Fn, F2 … F7 are the Mac's media keys and no VoiceOver
 // command. Without a screen reader listening, a VO key reaches the page as
 // the keys it is.
 
@@ -4616,7 +4645,7 @@ func rememberVoiceOverSpeech(vo *voState, items []preset.Announcement) {
 // through: no screen reader is listening, or VO-Tab asked VoiceOver to
 // ignore it. It reports false for any other key.
 func voPassKey(b *Browser, s string) (string, *string, bool) {
-	k := parseKey(s)
+	k := voFnArrow(parseKey(s)) // Fn-Left Arrow is Home on the keyboard
 	if !k.vo {
 		return "", nil, false
 	}

@@ -84,6 +84,11 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+}", key{base: "}", vo: true}},
 		{"VO+Shift+[", key{base: "[", shift: true, vo: true}},
 		{"VO+]", key{base: "]", vo: true}},
+		// Fn with an arrow, Apple's spelling of Home / End / Page Up / Page
+		// Down "on some keyboards", parsed as written (voFnArrow rewrites it).
+		{"VO+Fn+ArrowRight", key{base: "ArrowRight", vo: true, fn: true}},
+		{"VO+Shift+Fn+ArrowLeft", key{base: "ArrowLeft", shift: true, vo: true, fn: true}},
+		{"VO+Command+Fn+ArrowDown", key{base: "ArrowDown", vo: true, cmd: true, fn: true}},
 	} {
 		if got := parseKey(c.in); got != c.want {
 			t.Errorf("parseKey(%q) = %+v, want %+v", c.in, got, c.want)
@@ -760,6 +765,36 @@ func TestVoiceOverKeys(t *testing.T) {
 			t.Errorf("%s: physical key %q, want %q", c.key, got, c.physical)
 		}
 	}
+	// Fn with an arrow is the key it stands for on a Mac keyboard (Apple's
+	// "VO-Fn-Left Arrow" for VO-Home, and so on): the same gesture (so
+	// repeats count across both spellings), keys, and command; Fn with a
+	// number key, or with any other key, is unchanged.
+	for fn, plain := range map[string]string{
+		"VO+Fn+ArrowLeft": "VO+Home", "VO+Fn+ArrowRight": "VO+End",
+		"VO+Fn+ArrowUp": "VO+PageUp", "VO+Fn+ArrowDown": "VO+PageDown",
+		"VO+Shift+Fn+ArrowLeft": "VO+Shift+Home", "VO+Shift+Fn+ArrowRight": "VO+Shift+End",
+		"VO+Shift+Fn+ArrowDown": "VO+Shift+PageDown", "VO+Shift+Fn+ArrowUp": "VO+Shift+PageUp",
+		"VO+Command+Fn+ArrowLeft": "VO+Command+Home", "VO+Fn+Command+ArrowRight": "VO+Command+End",
+		"VO+Command+Fn+ArrowDown": "VO+Command+PageDown", "VO+Command+Fn+ArrowUp": "VO+Command+PageUp",
+		"VO+Fn+3": "VO+Fn+3", "VO+Fn+Tab": "VO+Fn+Tab", "Fn+ArrowLeft": "Home",
+	} {
+		got, want := voFnArrow(parseKey(fn)), parseKey(plain)
+		if got != want {
+			t.Errorf("voFnArrow(%s) = %+v, want %+v", fn, got, want)
+		}
+		if !want.vo {
+			continue
+		}
+		if g, w := voGestureID(got), voGestureID(want); g != w {
+			t.Errorf("%s: gesture %q, want %s's %q", fn, g, plain, w)
+		}
+		if g, w := voPhysicalKey(got), voPhysicalKey(want); g != w {
+			t.Errorf("%s: physical key %q, want %s's %q", fn, g, plain, w)
+		}
+		if g, w := voCommandDoc(parseKey(fn)), voCommandDoc(want); g != w {
+			t.Errorf("voCommandDoc(%s) = %q, want %s's %q", fn, g, plain, w)
+		}
+	}
 	// Keyboard help describes them in Apple's words.
 	for in, want := range map[string]string{
 		"VO+Shift+PageDown": "Read the next paragraph", "VO+Shift+PageUp": "Read the previous paragraph",
@@ -981,6 +1016,10 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+T", "Control-Option-T", "Speak text attributes"},
 		{"VO+Shift+T", "Control-Option-Shift-T", "Read the row and column numbers"},
 		{"VO+Fn+3", "Control-Option-Fn-3", "Describe the item in the VoiceOver cursor"},
+		{"VO+Fn+ArrowLeft", "Control-Option-Fn-Left Arrow", "Move to the top of the area, scrolling if necessary"},
+		{"VO+Shift+Fn+ArrowRight", "Control-Option-Shift-Fn-Right Arrow", "Move to the bottom of the visible area"},
+		{"VO+Command+Fn+ArrowLeft", "Control-Option-Command-Fn-Left Arrow", "Move to the top of a window"},
+		{"VO+Shift+Fn+ArrowDown", "Control-Option-Shift-Fn-Down Arrow", "Read the next paragraph"},
 		{"VO+K", "Control-Option-K", "Start keyboard help"},
 		{"VO+H", "Control-Option-H", "Open the VoiceOver Help menu"},
 		{"VO+Shift+F", "Control-Option-Shift-F", "Open the Find Commands menu"},

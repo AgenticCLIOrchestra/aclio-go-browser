@@ -267,8 +267,10 @@ func voCommandDoc(k key) string {
 
 // voCommandID names VO key k for looking up its command: voGestureID, with
 // the ways of writing a key made one (Enter is Return, "/" Slash, a
-// bracket by its character).
+// bracket by its character, Fn with an arrow the key it stands for:
+// voFnArrow).
 func voCommandID(k key) string {
+	k = voFnArrow(k)
 	if b := voBracket(k); b != "" {
 		k.base, k.shift = b, b == "}" || b == "{"
 	}
@@ -360,6 +362,9 @@ func voKeyHelpKey(a *announcer, k key, raw, chord string) (bool, *string, error)
 		sayVOOwn(a, strings.Join(names, "-"))
 		return handled("VoiceOver's keyboard help said the keys' names instead of doing anything: nothing happened, and they reached neither the page nor NVDA (Escape leaves keyboard help).")
 	}
+	// Fn with an arrow is named as written, as Apple writes it
+	// ("Control-Option-Fn-Left Arrow"), and described as the key it stands
+	// for (VO-Fn-Left Arrow as VO-Home: voCommandID).
 	name := voKeyName(k)
 	doc := voCommandDoc(k)
 	if voDoubleH(raw) {
