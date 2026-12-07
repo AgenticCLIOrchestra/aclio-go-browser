@@ -266,7 +266,9 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   interacting with a group ("Navigate without automatically interacting with a group on a webpage"): a list is
   stepped over; inside a group they stay in it (at its last or first item, the cursor stays, with the boundary sound). **VO+Home / VO+End**
   go to the first / last item at that level, **VO+Shift+Home / VO+Shift+End** to the first / last item of the web
-  page ([webpage tables](https://support.apple.com/guide/voiceover/webpage-tables-vo27958/mac)).
+  page ([webpage tables](https://support.apple.com/guide/voiceover/webpage-tables-vo27958/mac)), as do
+  **VO+Command+Home / VO+Command+End** ("Move to the top of a window", "Move to the lower-right of a window",
+  [navigation commands](https://support.apple.com/guide/voiceover/cpvokys04/mac)) in a web page.
 - **VO+Shift+ArrowDown** interacts with the group under the cursor, onto its first item, playing VoiceOver's interact
   sound first, `(sound: interact)`; **VO+Shift+ArrowUp** stops, back on the group, playing `(sound: stop interacting)`
   then saying "out of" and its role ("out of list"; Apple doesn't document the phrase).
@@ -311,6 +313,18 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   can't be). VO+W and VO+C read the word and character as they are, without "link". The preset's
   `VoiceOverLinks` (`session.SetVoiceOverLinks`), or the Verbosity rotor's Links list (VO+V), set to Change Pitch or
   Do Nothing drops the "link" ("Read the terms before you sign"); Play Tone says "(sound: link tone)" in its place.
+- **VO+Shift+PageDown / VO+Shift+PageUp** ("Read the next / previous paragraph",
+  [text commands](https://support.apple.com/guide/voiceover/cpvokys06/mac)) read the next / previous paragraph from
+  the cursor's item, as VO+P splits it (the paragraph, heading, list item or cell; an item outside one is its own),
+  at the punctuation level and with the link word as VO+P has them. The cursor moves to that paragraph's first item,
+  without focusing it; a group (a list, …) isn't a paragraph itself, its items are. At the first or last
+  paragraph of the page the cursor stays, with VoiceOver's boundary sound, `(sound: boundary)` (Apple doesn't say;
+  medium confidence).
+- **VO+Shift+A** ("Select all text in the VoiceOver cursor") selects the text of the cursor's item in the page (a DOM
+  Range over it; the page's own selection) and says it, then "selected", as VoiceOver's selection echo does. In a
+  focused text field it selects all the field's text, echoed as any selection change there ("Ann Lee", "selected";
+  nothing when it was all selected already). NVDA doesn't hear the key, but in a field its auto select detection
+  hears the selection change, as it hears a script's `select()`.
 - **Tables** ([Navigate tables](https://support.apple.com/guide/voiceover/mchlp2723/mac),
   [webpage tables](https://support.apple.com/guide/voiceover/webpage-tables-vo27958/mac)): VO+Shift+ArrowDown on a table, grid or
   tree grid lands on its first cell (VO+Shift+ArrowUp from a cell goes back to the table). With the cursor on a cell,

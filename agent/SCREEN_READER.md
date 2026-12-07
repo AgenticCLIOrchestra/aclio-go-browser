@@ -25,7 +25,13 @@ that is VoiceOver's alone, so NVDA's feed is empty for those keys.
 VO+ArrowRight goes into a list, table or landmark as it comes to it, after
 saying the group ("list", "3 items"); VO+Shift+ArrowRight steps over it.
 VO+B reads from the top of the page to the VoiceOver cursor without moving it,
-VO+Command+PageDown / PageUp read the next / previous sentence, VO+Shift+I the
+VO+Command+PageDown / PageUp read the next / previous sentence,
+VO+Shift+PageDown / PageUp the next / previous paragraph (the VoiceOver cursor
+moving to its first item; at the first or last paragraph a boundary sound,
+the cursor staying), VO+Shift+A selects the text of the item in the
+VoiceOver cursor (in a focused text field, all its text) and says it, then
+"selected", VO+Command+Home / End go to the first / last item of the page as
+VO+Shift+Home / End do, VO+Shift+I the
 page's counts of headings, links, form controls, tables and landmarks, and
 VO+Command+N / F / ] (with Shift or [, back) move to the next auto web spot,
 frame or web spot (VO+Command+Shift+} sets one, VO+Command+Shift+{ removes

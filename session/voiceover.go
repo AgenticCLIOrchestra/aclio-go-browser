@@ -2120,7 +2120,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+Command+PageDown / VO+Command+PageUp, VO+ArrowUp / VO+ArrowDown (by line; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (by line; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -2228,9 +2228,12 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			return nil, err
 		}
 		return msg(onGroup(all[next]) + voHandled)
-	case shiftOnly && (k.base == "Home" || k.base == "End" || k.base == "Escape"):
+	case shiftOnly && (k.base == "Home" || k.base == "End" || k.base == "Escape"),
+		cmdOnly && (k.base == "Home" || k.base == "End"):
 		// The first or last item of the web page; VO-Shift-Escape ("Jump to
-		// the top level of an app") the top of the page.
+		// the top level of an app") the top of the page. VO-Command-Home /
+		// End ("Move to the top of a window", "to the lower-right of a
+		// window") are the same in a web page.
 		if len(all) == 0 {
 			return msg("There are no items in the web page: " + voHandled)
 		}
@@ -2425,6 +2428,47 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		sayVO(a, said)
 		return msg(fmt.Sprintf("VoiceOver read the %s sentence (past the paragraph's last, its cursor moves on to the next item outside it). %s", dir, voHandled))
+	case shiftOnly && (k.base == "PageDown" || k.base == "PageUp"):
+		// "Read the next / previous paragraph", as VO-P splits it: the
+		// cursor goes to its first item, without focusing it.
+		forward := k.base == "PageDown"
+		n, ok := voParagraphStep(t, all, item, forward)
+		dir := map[bool]string{true: "next", false: "previous"}[forward]
+		if !ok {
+			sayVO(a, voSoundBoundary)
+			return msg(fmt.Sprintf("There is no %s paragraph in the web page: the VoiceOver cursor didn't move (VoiceOver plays its boundary sound). %s", dir, voHandled))
+		}
+		voSetItem(cur, t, n)
+		cur.cell = voCellPlace(a, t, n)
+		sayVO(a, voTextCommand(a, t, n, "p", 0)...)
+		return msg(fmt.Sprintf("VoiceOver read the %s paragraph; its cursor is on the paragraph's first item. %s", dir, voHandled))
+	case shiftOnly && strings.EqualFold(k.base, "a"):
+		// "Select all text in the VoiceOver cursor": in a focused text field
+		// all its text, echoed as any selection change; else the item's
+		// text in the page.
+		if voiceOverEditing(a) {
+			before := voiceOverStart(a, true)
+			var out any
+			if err := callOnFocus(a, voSelectFieldJS, &out); err != nil {
+				return nil, err
+			}
+			a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+			voiceOverEnd(a, before, false)
+			return msg("VoiceOver selected all the text in the focused text field (it echoes what the selection added). " + voHandled)
+		}
+		if item < 0 {
+			return msg("The VoiceOver cursor isn't on an item: there was no text to select, and nothing was said. " + voHandled)
+		}
+		text, err := voSelectItem(a, t, item)
+		if err != nil {
+			return nil, err
+		}
+		said := voiceOverText(voSpeechOf(a), []rune(text))
+		if len(said) == 0 {
+			return msg("The item under the VoiceOver cursor has no text: nothing was selected, and nothing was said. " + voHandled)
+		}
+		sayVO(a, append(said, voiceOverSelectionWords[voiceOverSelected])...)
+		return msg("VoiceOver selected the text of the item under the VoiceOver cursor in the page. " + voHandled)
 	case plainMods && strings.Contains("lpswc", k.base) && len(k.base) == 1:
 		if item < 0 {
 			return msg("The VoiceOver cursor isn't on an item yet: nothing to read. " + voHandled)
@@ -3557,6 +3601,106 @@ func voSentenceStep(t *voTree, cur *voCursor, all []int, item int, forward bool)
 		return ss[i], true
 	}
 	return "", false
+}
+
+// voParagraphStep is the first item of the next (previous) paragraph from
+// the cursor's item (VO-Shift-Page Down / Page Up): the first item outside
+// the item's paragraph (voBlock) with text to read; going back, the first
+// item of the paragraph found. Groups (read item by item) are passed over.
+// It reports false at the end (beginning) of the web page.
+func voParagraphStep(t *voTree, all []int, item int, forward bool) (int, bool) {
+	step := 1
+	if !forward {
+		step = -1
+	}
+	block := -1
+	if item >= 0 {
+		block = voBlock(t, item)
+	}
+	from := slices.Index(all, item)
+	if from < 0 && !forward {
+		return -1, false
+	}
+	for j := from + step; j >= 0 && j < len(all); j += step {
+		n := all[j]
+		if voTreeKind(t, n) == voGroup || (block >= 0 && voBlock(t, n) == block) {
+			continue
+		}
+		if p, _ := voParagraph(t, n); strings.TrimSpace(p) == "" {
+			continue
+		}
+		if b := voBlock(t, n); !forward && b != n {
+			for i := j - 1; i >= 0; i-- {
+				m := all[i]
+				if voTreeKind(t, m) == voGroup {
+					continue
+				}
+				if voBlock(t, m) != b {
+					break
+				}
+				n = m
+			}
+		}
+		return n, true
+	}
+	return -1, false
+}
+
+// voSelectFieldJS selects all the text of the focused field: an input's or
+// text area's, else the editable element's contents.
+const voSelectFieldJS = `function () {
+  if (this.tagName === 'INPUT' || this.tagName === 'TEXTAREA') {
+    this.select();
+    return true;
+  }
+  const s = this.ownerDocument.getSelection();
+  if (s) s.selectAllChildren(this);
+  return true;
+}`
+
+// voSelectItemJS selects the node it is called on in the page, a Range
+// over its contents, and returns the text selected.
+const voSelectItemJS = `function () {
+  const doc = this.ownerDocument, s = doc.getSelection();
+  if (!s) return '';
+  const r = doc.createRange();
+  r.selectNodeContents(this);
+  s.removeAllRanges();
+  s.addRange(r);
+  return s.toString();
+}`
+
+// voSelectItem selects item n's text in the page (VO-Shift-A): a static
+// text's text node, else its element's contents. It returns the text
+// selected, white space collapsed.
+func voSelectItem(a *announcer, t *voTree, n int) (string, error) {
+	id := t.nodes[n].backend
+	if id == 0 {
+		if el := voElementOf(t, n); el >= 0 {
+			id = t.nodes[el].backend
+		}
+	}
+	if id == 0 {
+		return "", nil
+	}
+	obj, err := resolveBackend(a.cdp, id, voGroupName)
+	if err != nil || obj == "" {
+		return "", err
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	var res struct {
+		Result struct {
+			Value *string `json:"value"`
+		} `json:"result"`
+	}
+	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            obj,
+		"functionDeclaration": voSelectItemJS,
+		"returnByValue":       true,
+	}, &res); err != nil || res.Result.Value == nil {
+		return "", err
+	}
+	return collapseSpace(*res.Result.Value), nil
 }
 
 // voFirstWord is the first word of text (letters, digits and what joins

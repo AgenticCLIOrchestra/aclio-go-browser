@@ -178,7 +178,8 @@ coming to a list, table, group or landmark they say it first ("list",
 interacts with a web page's groups automatically. VO+Shift+ArrowRight /
 VO+Shift+ArrowLeft move to the next / previous item at the same level,
 stepping over groups; VO+Home / VO+End go to the first / last item there,
-VO+Shift+Home / VO+Shift+End to the first / last item of the page.
+VO+Shift+Home / VO+Shift+End (or VO+Command+Home / VO+Command+End) to the
+first / last item of the page.
 VO+Shift+ArrowDown interacts with the group under the cursor (moves in
 among its items), VO+Shift+ArrowUp stops ("out of list").
 VO+Space performs the item's default action (clicks it). VO+Shift+Space
@@ -197,7 +198,10 @@ VoiceOver cursor to the end, VO+B from the top of the page to the cursor
 paragraph, sentence, word and character there; VO+W again spells the word,
 VO+C again says the character phonetically ("alpha"). VO+Command+PageDown /
 VO+Command+PageUp read the next / previous sentence, going on past the
-paragraph. VO+Shift+I reads the page's statistics ("3 headings, 12 links, 2
+paragraph; VO+Shift+PageDown / VO+Shift+PageUp the next / previous paragraph,
+the cursor moving to its first item (a boundary sound at the first or last).
+VO+Shift+A selects the text of the item in the VoiceOver cursor (in a focused
+text field, all its text) and says it, then "selected". VO+Shift+I reads the page's statistics ("3 headings, 12 links, 2
 form controls, 1 table, 4 landmarks"). In a table,
 VO+Shift+ArrowDown lands on its first cell; then VO+ArrowRight / VO+ArrowLeft
 move along the row (blank columns passed over; walked into with VO+ArrowRight
