@@ -578,7 +578,12 @@ review cursor staying in document review. `Native selection` is browse mode with
 native selection mode on (also NVDA+Shift+F10 in browse mode, as NVDA's `toggleNativeAppSelectionMode`, which its Chrome
 buffer supports): NVDA says "Native app selection mode enabled" / "disabled", mirrors its text selection (see Browse
 mode below) into the page's own selection, and lets Control+C reach the page, which copies the selection itself (its
-copy handlers run). It lasts across switches to focus mode and back, as NVDA's does; setting `Browse` turns it off.
+copy handlers run). Moving the cursor without selecting clears the page's selection, as NVDA's does in browse mode;
+turning focus mode on by hand (NVDA+Space) first puts NVDA's selection into the page, or a caret at the cursor when
+nothing is selected (NVDA's `updateAppSelection`, from `_set_disableAutoPassThrough`). Turning it off (NVDA+Shift+F10,
+or setting `Browse`) leaves the page a caret, a collapsed selection, at the start of NVDA's selection, or at the cursor
+when nothing is selected (`collapseAppSelection`). It lasts across switches to
+focus mode and back, as NVDA's does; setting `Browse` turns it off.
 It belongs to the page, as NVDA's `_nativeAppSelectionMode` belongs to each browse mode document: a new page (`goTo`,
 a link, a reload) starts with it off, back in `Browse` with Control+C copying NVDA's own selection (unless
 `NVDASettings.NativeSelectionMode` is on), and each tab keeps its own, which switching back to it restores.

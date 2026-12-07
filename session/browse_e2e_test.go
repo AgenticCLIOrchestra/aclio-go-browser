@@ -493,6 +493,50 @@ func TestE2ESelection(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+F10")); !reflect.DeepEqual(nvda, []string{"Native app selection mode disabled"}) || NVDAMode(b) != action.NVDAModeBrowse || pageSelection() != "" {
 		t.Errorf("native selection off: NVDA %q, mode %q, page selection %q", nvda, NVDAMode(b), pageSelection())
 	}
+	// pageCaret is the page's selection: its range count, whether it is
+	// collapsed, and its anchor's text and offset in it.
+	pageCaret := func() string {
+		v, _ := b.active.Evaluate(`() => {
+  const s = window.getSelection();
+  if (!s.anchorNode) return s.rangeCount + " " + s.isCollapsed;
+  return s.rangeCount + " " + s.isCollapsed + " " + JSON.stringify(s.anchorNode.textContent) + "@" + s.anchorOffset;
+}`)
+		s, _ := v.(string)
+		return s
+	}
+	// Turning it off leaves a caret at the start of NVDA's selection
+	// (collapseAppSelection): the start of the field's pasted "Read ".
+	if got, want := pageCaret(), `1 true "Read "@0`; got != want {
+		t.Errorf("page selection after native selection off = %s, want %s", got, want)
+	}
+	// In native selection mode, moving without selecting clears the page's
+	// selection; NVDA+Space puts a caret at the cursor (updateAppSelection),
+	// or the selected range, before focus mode.
+	browseStep(t, b, press("NVDA+Shift+F10"), press("Control+Home"), press("ArrowDown"), press("Control+ArrowRight"))
+	if got := pageCaret(); got != "0 true" {
+		t.Errorf("page selection after moving in native selection mode = %s, want none", got)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Space")); NVDAMode(b) != action.NVDAModeFocus || len(nvda) == 0 {
+		t.Errorf("NVDA+Space in native selection mode: NVDA %q, mode %q", nvda, NVDAMode(b))
+	}
+	if got, want := pageCaret(), `1 true "Read the "@5`; got != want {
+		t.Errorf("page selection after NVDA+Space = %s, want %s", got, want)
+	}
+	browseStep(t, b, press("NVDA+Space"), press("Control+Home"), press("ArrowDown"), press("Shift+ArrowRight"))
+	browseStep(t, b, press("NVDA+Space"))
+	if got := pageSelection(); NVDAMode(b) != action.NVDAModeFocus || got != "R" {
+		t.Errorf("NVDA+Space with a selection in native selection mode: mode %q, page selection %q, want R", NVDAMode(b), got)
+	}
+	browseStep(t, b, press("NVDA+Space"), press("NVDA+Shift+F10"))
+	if got, want := pageCaret(), `1 true "Read the "@0`; got != want {
+		t.Errorf("page selection after native selection off = %s, want %s", got, want)
+	}
+	// In browse mode NVDA+Space leaves the page's selection alone.
+	browseStep(t, b, press("ArrowDown"), press("NVDA+Space"))
+	if got, want := pageCaret(), `1 true "Read the "@0`; got != want {
+		t.Errorf("page selection after NVDA+Space in browse mode = %s, want %s", got, want)
+	}
+	browseStep(t, b, press("NVDA+Space"))
 
 	// virtualBuffers.linesPerPage 2: Shift+Page Down selects two lines;
 	// speech.maxSelectionReportingLength 5: from 5 characters on, NVDA says
