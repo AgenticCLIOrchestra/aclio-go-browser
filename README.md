@@ -1956,7 +1956,8 @@ does nothing. Everything below is spoken by VoiceOver alone.
 - **Hot spots and window spots** (Apple's [navigation commands](https://support.apple.com/guide/voiceover/cpvokys04/mac)
   and [hot spots](https://support.apple.com/guide/voiceover/vo14092/mac)). Up to ten hot spots, one for each number
   key, are kept per tab and URL (its fragment aside) for the session, as web spots are, each on an item of
-  VoiceOver's cursor (a run of text's on its element when the text is all that element holds, so the page replacing the text keeps it; in a mixed paragraph or loose in the body it stays on the text itself). With none,
+  VoiceOver's cursor (a run of text's on its element when the text is all that element holds, so the page replacing the text keeps it;
+  in a mixed paragraph or loose in the body it stays on the text itself). With none,
   "(sound: not found)":
   - **VO+Shift+1 … 0** sets that hot spot on the item in VoiceOver's cursor ("Hot spot 1 set"), or removes it when
     the cursor is on its item ("Hot spot 1 removed"; Apple: jump to it, then VO-Shift with the same number).
