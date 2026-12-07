@@ -3,6 +3,7 @@ package session
 import (
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
@@ -196,13 +197,28 @@ func voAttrsBatch(a *announcer, ids []int) []*voAttrs {
 	objs := make([]string, len(ids))
 	var args []map[string]any
 	var at []int
+	// The DOM.resolveNode calls go out concurrently (a bounded number at a
+	// time), so a long page doesn't pay one round trip after another.
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 32)
 	for i, id := range ids {
 		if id == 0 {
 			continue
 		}
-		if o, err := resolveBackend(a.cdp, id, voAttrGroup); err == nil && o != "" {
-			objs[i] = o
-			args = append(args, map[string]any{"objectId": o})
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			if o, err := resolveBackend(a.cdp, id, voAttrGroup); err == nil {
+				objs[i] = o
+			}
+		}()
+	}
+	wg.Wait()
+	for i := range ids {
+		if objs[i] != "" {
+			args = append(args, map[string]any{"objectId": objs[i]})
 			at = append(at, i)
 		}
 	}
