@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.204.0] - 2026-12-07
+
+### Fixed
+- NVDA+Space from browse mode to focus mode focuses the innermost focusable element at the browse mode cursor, as NVDA's `script_toggleVirtualBufferPassThrough` does through `_set_disableAutoPassThrough` and `_focusLastFocusableObject` (`browseMode.py`; `session/browse.go`: `focusAtCursor`). Before this, focus stayed on the element focused earlier, so the keys after NVDA+Space went there:
+  - NVDA turns pass-through on first, so the focus event is handled in focus mode. NVDA says the sound (or "Focus mode" with `PassThroughAudioIndication` off), then the element as focus speech (focus ancestors entered, then the element: "Go", "button"; `event_gainFocus`'s `nextHandler` with passThrough on), not silently as browse mode's own focus syncs are
+  - Focus doesn't move when there is no focusable element at the cursor (plain text), when it is the document itself, when it already has focus, or when it is an application, dialog or embedded object (`_shouldSetFocusToObj`). Then only the sound plays
+  - VoiceOver, back on in focus mode, hears the real focus move as it hears any. Its rules and wording are unchanged
+  - The `nvdaChangeMode` action to `Focus` still only sets the mode. NVDA has no such action, and it is also how VoiceOver is turned back on, which mustn't move the page's focus
+- `TestE2EBrowseModeSwitching` covers NVDA+Space on a button and a link that aren't focused (`document.activeElement`, the speech, Enter reaching the button), on the focused link and on a heading. The README's browse mode section and `agent/SCREEN_READER.md` describe it
+
 ## [0.203.0] - 2026-12-07
 
 ### Added
@@ -2397,6 +2407,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.204.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.203.0...v0.204.0
 [0.203.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.202.0...v0.203.0
 [0.202.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.201.1...v0.202.0
 [0.201.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.201.0...v0.201.1
