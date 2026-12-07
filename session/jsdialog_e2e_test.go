@@ -15,7 +15,9 @@ import (
 // The page's JavaScript dialogs are held open as Chrome's, and NVDA reads
 // them as focus lands in them: the dialog ("<site> says", its text), then
 // the focused control. Keys go to the dialog until it closes; closing it,
-// NVDA speaks the page's focus again. VoiceOver hears none of it.
+// NVDA speaks the page's focus again. VoiceOver, on while NVDA is in focus
+// mode, reads it too (title, role word, message, then the focused control),
+// and its cursor keys go over it.
 func TestE2EJavaScriptDialogs(t *testing.T) {
 	e2e(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -55,12 +57,15 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 
 	// alert(): the dialog, its text and its OK button; Enter closes it, NVDA
 	// back on the page's focus (the button the click focused, which the
-	// dialog froze before the screen readers heard it).
+	// dialog froze before the screen readers heard it). VoiceOver, on in
+	// focus mode, says the same: title, role word, message, then OK.
 	nvda, vo, results := browseStep(t, b, click("#a"))
 	if !ends(nvda, []string{title, "dialog", "Saved", "OK", "button"}) {
 		t.Errorf("alert: NVDA %q", nvda)
 	}
-	noDialog("alert", vo)
+	if !ends(vo, []string{title, "dialog", "Saved", "OK", "button", "To click this button, press Control-Option-Space."}) {
+		t.Errorf("alert: VoiceOver %q", vo)
+	}
 	if len(results) != 1 || !strings.Contains(results[0], "JavaScript alert dialog") || !strings.Contains(results[0], "Escape") {
 		t.Errorf("alert: results %q", results)
 	}
@@ -74,14 +79,45 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 		t.Fatal("the alert is still open")
 	}
 
+	// VoiceOver's cursor in the alert: VO+ArrowLeft / VO+ArrowRight go over
+	// the title, the message and OK, the boundary sound at either end;
+	// VO+Space presses OK, and both readers are back on the page's focus.
+	browseStep(t, b, click("#a"))
+	for _, step := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowLeft", []string{"Saved"}},
+		{"VO+ArrowLeft", []string{title}},
+		{"VO+ArrowLeft", []string{"(sound: boundary)"}},
+		{"VO+ArrowRight", []string{"Saved"}},
+		{"VO+ArrowRight", []string{"OK", "button", "To click this button, press Control-Option-Space."}},
+		{"VO+ArrowRight", []string{"(sound: boundary)"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(step.key)); len(nvda) != 0 || !reflect.DeepEqual(vo, step.want) {
+			t.Errorf("%s in the alert: NVDA %q, VoiceOver %q, want %q", step.key, nvda, vo, step.want)
+		}
+	}
+	if nvda, vo, results := browseStep(t, b, press("VO+Space")); !reflect.DeepEqual(nvda, []string{"Save", "button"}) || !reflect.DeepEqual(vo, []string{"Save", "button"}) || len(results) != 1 || !strings.Contains(results[0], "accepted") {
+		t.Errorf("VO+Space on the alert's OK: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if dialogOpen(gateOf(b)) {
+		t.Fatal("the alert is still open after VO+Space")
+	}
+
 	// confirm(), from the keyboard in browse mode: Tab to the button, Enter
 	// opens it; Enter presses OK (true), NVDA back in the document, reading
 	// its line. Tab to
-	// Cancel, then Space (false).
+	// Cancel, then Space (false). VoiceOver is off in browse mode: it hears
+	// nothing, and its keys do nothing.
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Tab"))
-	nvda, _, _ = browseStep(t, b, press("Enter"))
+	nvda, vo, _ = browseStep(t, b, press("Enter"))
 	if !ends(nvda, []string{title, "dialog", "Delete?", "OK", "button"}) {
 		t.Errorf("confirm: NVDA %q", nvda)
+	}
+	noDialog("confirm in browse mode", vo)
+	if nvda, vo, results := browseStep(t, b, press("VO+ArrowLeft")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "VoiceOver is off") {
+		t.Errorf("VO key in the confirm in browse mode: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
 	if nvda, _, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{"Dialogs", "document", "button", "Save", "button", "Delete", "button", "Name"}) {
 		t.Errorf("Enter on the confirm: NVDA %q", nvda)
@@ -101,19 +137,31 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 
 	// prompt(): the field has the default text, selected; typing replaces
 	// it, echoed, and OK returns it. Escape returns null.
-	nvda, _, _ = browseStep(t, b, click("#p"))
+	nvda, vo, _ = browseStep(t, b, click("#p"))
 	if !ends(nvda, []string{title, "dialog", "Name?", "edit", "selected Ann"}) {
 		t.Errorf("prompt: NVDA %q", nvda)
+	}
+	// VoiceOver: the dialog, then the field (named with the message, which
+	// Chrome hides from the dialog itself), its default text and role.
+	if !ends(vo, []string{title, "dialog", "Name?", "Ann", "edit text", "To enter text in this field, type."}) {
+		t.Errorf("prompt: VoiceOver %q", vo)
 	}
 	// Already selected: select all says nothing, as in NVDA.
 	if nvda, _, _ := browseStep(t, b, press("Control+a")); len(nvda) != 0 {
 		t.Errorf("select all with the text selected: NVDA %q", nvda)
 	}
-	if nvda, _, _ := browseStep(t, b, typeKeys("Bob")); !reflect.DeepEqual(nvda, []string{"B", "o", "b"}) {
-		t.Errorf("typing in the prompt: NVDA %q", nvda)
+	if nvda, vo, _ := browseStep(t, b, typeKeys("Bob")); !reflect.DeepEqual(nvda, []string{"B", "o", "b"}) || !reflect.DeepEqual(vo, []string{"B", "o", "b"}) {
+		t.Errorf("typing in the prompt: NVDA %q, VoiceOver %q", nvda, vo)
 	}
-	if nvda, _, _ := browseStep(t, b, press("Control+a")); !reflect.DeepEqual(nvda, []string{"Bob selected"}) {
-		t.Errorf("select all after typing: NVDA %q", nvda)
+	if nvda, vo, _ := browseStep(t, b, press("Control+a")); !reflect.DeepEqual(nvda, []string{"Bob selected"}) || !reflect.DeepEqual(vo, []string{"Bob", "selected"}) {
+		t.Errorf("select all after typing: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	// Tab and Shift+Tab: VoiceOver speaks each control in its words.
+	if _, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(vo, []string{"OK", "button", "To click this button, press Control-Option-Space."}) {
+		t.Errorf("Tab in the prompt: VoiceOver %q", vo)
+	}
+	if _, vo, _ := browseStep(t, b, press("Shift+Tab")); !reflect.DeepEqual(vo, []string{"Name?", "Bob", "edit text", "To enter text in this field, type."}) {
+		t.Errorf("Shift+Tab in the prompt: VoiceOver %q", vo)
 	}
 	browseStep(t, b, press("Enter"))
 	if r := result(); r != "Bob" {
@@ -135,14 +183,16 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	if err := Navigate(b, srv.URL+"/leave"); err != nil {
 		t.Fatal(err)
 	}
-	TakeAnnouncements(b)
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus)) // VoiceOver on: the new page left NVDA in browse mode
 	nvda, vo, _ = browseStep(t, b, click("#away"))
 	if !ends(nvda, []string{"Leave site?", "dialog", "Changes you made may not be saved.", "Leave", "button"}) {
 		t.Errorf("beforeunload: NVDA %q", nvda)
 	}
-	noDialog("beforeunload", vo)
-	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Cancel", "button"}) {
-		t.Errorf("Tab in beforeunload: NVDA %q", nvda)
+	if !ends(vo, []string{"Leave site?", "dialog", "Changes you made may not be saved.", "Leave", "button", "To click this button, press Control-Option-Space."}) {
+		t.Errorf("beforeunload: VoiceOver %q", vo)
+	}
+	if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Cancel", "button"}) || !reflect.DeepEqual(vo, []string{"Cancel", "button", "To click this button, press Control-Option-Space."}) {
+		t.Errorf("Tab in beforeunload: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	browseStep(t, b, press("Enter"))
 	if u := b.active.URL(); !strings.HasSuffix(u, "/leave") {

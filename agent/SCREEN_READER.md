@@ -221,7 +221,13 @@ keeps every key: Tab and Shift+Tab move between its controls, Enter or Space
 presses the focused button, Escape cancels, and in `prompt()` you type the
 answer (Enter is OK). Any other action on the page fails meanwhile. When it
 closes NVDA speaks where focus is in the page again, then you hear what the
-page did with the answer. VoiceOver says nothing of the dialog itself.
+page did with the answer. VoiceOver, while it is on (NVDA in focus mode),
+reads the dialog too: its title, "dialog", its message, then the focused
+control ("OK", "button"; for `prompt()` "Name?", "Ann", "edit text"). It
+speaks Tab and Shift+Tab and echoes typing in its own words, VO+ArrowRight /
+VO+ArrowLeft move its cursor over the title, message and buttons, VO+Space
+presses the button it is on, and it speaks the page's focus again when the
+dialog closes.
 
 A focused element, when given, is a screen-reader view of where keyboard focus is: `role`
 and `name` are what a screen reader announces it as (`name` is "" when it has
