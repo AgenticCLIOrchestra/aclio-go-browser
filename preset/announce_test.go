@@ -87,7 +87,12 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Mail"), AXState: AXState{InputType: "email", RoleDescription: ptr("address")}}, []string{"Mail", "address"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Intro"), AXState: AXState{RoleDescription: ptr("Slide Deck")}}, []string{"Intro", "slide deck"}},
 		{&FocusedElement{Role: ptr("searchbox"), Name: ptr("Find")}, []string{"Find", "search text field"}},
-		{&FocusedElement{Role: ptr("separator")}, []string{"splitter"}},
+		// A separator (an <hr>) says its orientation, horizontal by default,
+		// as TetraLogical heard Chrome; a splitter control (with a value)
+		// doesn't.
+		{&FocusedElement{Role: ptr("separator")}, []string{"horizontal splitter"}},
+		{&FocusedElement{Role: ptr("separator"), AXState: AXState{Orientation: ptr("vertical")}}, []string{"vertical splitter"}},
+		{&FocusedElement{Role: ptr("separator"), Name: ptr("Panes"), AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(100.0)}}, []string{"Panes", "splitter"}},
 		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born")}, []string{"Born", "date picker"}},
 		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("At"), AXState: AXState{InputType: "datetime-local"}}, []string{"At", "local date and time picker"}},
 		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Wk"), AXState: AXState{InputType: "week"}}, []string{"Wk", "week picker"}},

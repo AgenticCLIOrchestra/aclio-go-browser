@@ -9,14 +9,16 @@ import (
 )
 
 // VoiceOver's Navigate Images: With Descriptions (the default) walks past an
-// image without alt text, Never past every image, Always onto both, the one
-// without alt text said as "image".
+// image without alt text, Never past every image, Always onto all, those
+// without alt text said by their file name (the src's last path segment,
+// without the query) then "image", a bare "image" for a data: URL.
 func TestE2EVoiceOverNavigateImages(t *testing.T) {
 	e2e(t)
 	const dot = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E`
 	srv := pageServer(t, `<!doctype html><title>Images</title>
 <h1>Shop</h1>
 <img src="`+dot+`" width="10" height="10">
+<img src="/img/red%20apple.png?v=2" width="10" height="10">
 <img src="`+dot+`" width="10" height="10" alt="Logo">
 <p>End</p>`)
 	for _, c := range []struct {
@@ -25,7 +27,7 @@ func TestE2EVoiceOverNavigateImages(t *testing.T) {
 	}{
 		{"", [][]string{{"Shop", "heading level 1"}, {"Logo", "image"}, {"End"}}},
 		{preset.VoiceOverImagesNever, [][]string{{"Shop", "heading level 1"}, {"End"}}},
-		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1"}, {"image"}, {"Logo", "image"}, {"End"}}},
+		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1"}, {"image"}, {"red apple.png", "image"}, {"Logo", "image"}, {"End"}}},
 	} {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverNavigateImages(b, c.images)

@@ -147,6 +147,31 @@ func TestVoTreeItems(t *testing.T) {
 	if got := voTreeText(tr, tr.byID["6"]); got != "Apples" {
 		t.Errorf("list item text %q (no marker)", got)
 	}
+	// The marker is said before the item's text, a bullet by its name; a
+	// list item with no marker (its link is the item) has none.
+	if got := voListMarker(tr, tr.byID["6"]); got != "bullet" {
+		t.Errorf("list marker %q, want \"bullet\"", got)
+	}
+	if got := voListMarker(tr, tr.byID["7"]); got != "" {
+		t.Errorf("list marker %q, want none", got)
+	}
+	for text, want := range map[string]string{"•": "bullet", "◦": "white bullet", "1.": "1.", "iv.": "iv."} {
+		if got := voMarkerWord(text); got != want {
+			t.Errorf("voMarkerWord(%q) = %q, want %q", text, got, want)
+		}
+	}
+	// An image with no alt text is read by its file name.
+	for src, want := range map[string]string{
+		"https://example.com/img/red%20apple.png?v=2#x": "red apple.png",
+		"/logo.svg":                   "logo.svg",
+		"https://example.com/":        "",
+		"data:image/png;base64,iVBOR": "",
+		"":                            "",
+	} {
+		if got := imageFileName(src); got != want {
+			t.Errorf("imageFileName(%q) = %q, want %q", src, got, want)
+		}
+	}
 	if got := ids(voFlat(tr, tr.root, nil)); !reflect.DeepEqual(got, []string{"2", "4t", "5", "6", "8", "9", "11"}) {
 		t.Errorf("reading order %q", got)
 	}

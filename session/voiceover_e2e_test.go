@@ -691,14 +691,14 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 		{"VO+ArrowRight", []string{"Fresh fruit daily. Order today."}},
 		{"VO+ArrowRight", []string{"Logo", "image"}},
 		{"VO+ArrowRight", []string{"list", "2 items", listHint}},
-		{"VO+ArrowRight", []string{"Apples", "1 of 2"}}, // into the list: VoiceOver interacts automatically
-		{"VO+ArrowRight", []string{"Pears", "2 of 2"}},
-		{"VO+ArrowLeft", []string{"Apples", "1 of 2"}},
+		{"VO+ArrowRight", []string{"bullet", "Apples", "1 of 2"}}, // into the list: VoiceOver interacts automatically
+		{"VO+ArrowRight", []string{"bullet", "Pears", "2 of 2"}},
+		{"VO+ArrowLeft", []string{"bullet", "Apples", "1 of 2"}},
 		{"VO+ArrowLeft", []string{"list", "2 items", listHint}},
 		{"VO+ArrowLeft", []string{"Logo", "image"}},
 		{"VO+Shift+ArrowRight", []string{"list", "2 items", listHint}}, // onto the list, not into it
-		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Apples", "1 of 2"}},
-		{"VO+Shift+ArrowRight", []string{"Pears", "2 of 2"}},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "bullet", "Apples", "1 of 2"}},
+		{"VO+Shift+ArrowRight", []string{"bullet", "Pears", "2 of 2"}},
 		{"VO+Shift+ArrowRight", []string{voSoundBoundary}}, // the last item in the list: VO-Shift-Right doesn't leave it
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of list"}},
 		{"VO+Shift+ArrowLeft", []string{"Logo", "image"}},
@@ -727,7 +727,7 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 		t.Errorf("focus on %q, want the link", got)
 	}
 	// VO-Left goes back into the list at its last item, over the image.
-	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Pears", "2 of 2"}) {
+	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"bullet", "Pears", "2 of 2"}) {
 		t.Errorf("VO+ArrowLeft from the link: NVDA %q, VoiceOver %q, want \"Pears\", \"2 of 2\"", nvda, vo)
 	}
 	// Out of the list after its last item, over the image, onto the link.
@@ -748,7 +748,7 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	}
 	// VO+B reads from the top of the page to the cursor, which stays there:
 	// VO+ArrowRight goes on from the link.
-	want := []string{"Welcome", "heading level 1", "Fresh fruit daily. Order today.", "Logo", "image", "list", "2 items", "Apples", "1 of 2", "Pears", "2 of 2", "Top", "link"}
+	want := []string{"Welcome", "heading level 1", "Fresh fruit daily. Order today.", "Logo", "image", "list", "2 items", "bullet", "Apples", "1 of 2", "bullet", "Pears", "2 of 2", "Top", "link"}
 	if nvda, vo, _ := browseStep(t, b, press("VO+B")); len(nvda) != 0 || !reflect.DeepEqual(vo, want) {
 		t.Errorf("VO+B: NVDA %q, VoiceOver %q, want %q", nvda, vo, want)
 	}
@@ -926,7 +926,7 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 		{"VO+Backslash", nil, "isn't a disclosure triangle"},
 		// VO-Return selects (clicks) a list item.
 		{"VO+ArrowRight", []string{"list", "2 items", listHint}, ""},
-		{"VO+ArrowRight", []string{"Apples", "1 of 2"}, ""},
+		{"VO+ArrowRight", []string{"bullet", "Apples", "1 of 2"}, ""},
 		{"VO+Return", nil, "selected (clicked) the menu or list item"},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
@@ -1058,6 +1058,54 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 	}
 }
 
+// The VoiceOver cursor reads a list item's marker first, as VoiceOver with
+// Chrome does (TetraLogical, macOS 15.5, Chrome 139): "bullet" in a <ul>,
+// the number ("1.") in an <ol>, then the text and the position. An <hr> is
+// a "horizontal splitter", a separator with aria-orientation="vertical" a
+// "vertical splitter". VO-P reads the marker with the item's text. NVDA
+// hears none of it.
+func TestE2EVoiceOverListMarkers(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Lists</title>
+<ul><li>Apples</li><li>Pears</li></ul>
+<hr>
+<ol><li>Wash</li><li>Peel</li></ol>
+<div role="separator" aria-orientation="vertical"></div>
+<p>End</p>`), "/")
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"list", "2 items", listHint}},
+		{"VO+ArrowRight", []string{"bullet", "Apples", "1 of 2"}},
+		{"VO+P", []string{"bullet Apples"}},
+		{"VO+ArrowRight", []string{"bullet", "Pears", "2 of 2"}},
+		{"VO+ArrowRight", []string{"horizontal splitter"}},
+		{"VO+ArrowRight", []string{"list", "2 items", listHint}},
+		{"VO+ArrowRight", []string{"1.", "Wash", "1 of 2"}},
+		{"VO+ArrowRight", []string{"2.", "Peel", "2 of 2"}},
+		{"VO+ArrowRight", []string{"vertical splitter"}},
+		{"VO+ArrowRight", []string{"End"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
+		}
+	}
+	// The Item Chooser lists each marker with its item's text.
+	browseStep(t, b, press("VO+I"))
+	a := b.announcer
+	a.mu.Lock()
+	var items []string
+	for _, it := range a.vo.menu.lists[0].items {
+		items = append(items, it.text)
+	}
+	a.mu.Unlock()
+	if want := []string{"bullet Apples", "bullet Pears", "1. Wash", "2. Peel", "End"}; !reflect.DeepEqual(items, want) {
+		t.Errorf("Item Chooser %q, want %q", items, want)
+	}
+}
+
 // The text commands read the line, paragraph, sentence, word and character
 // at the VoiceOver cursor; VO-W-W spells the word, VO-C-C reads the
 // character phonetically; VO-A reads from the cursor to the end. The Text
@@ -1086,7 +1134,7 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 		}
 	}
 	nvda, vo, _ := browseStep(t, b, press("VO+A"))
-	want := []string{"Fresh fruit daily. Order today.", "Logo", "image", "list", "2 items", "Apples", "1 of 2", "Pears", "2 of 2", "Top", "link", "Go", "button"}
+	want := []string{"Fresh fruit daily. Order today.", "Logo", "image", "list", "2 items", "bullet", "Apples", "1 of 2", "bullet", "Pears", "2 of 2", "Top", "link", "Go", "button"}
 	if len(nvda) != 0 || !reflect.DeepEqual(vo, want) {
 		t.Errorf("VO+A: NVDA %q, VoiceOver %q, want %q", nvda, vo, want)
 	}
@@ -1113,14 +1161,14 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 		{"VO+Shift+PageUp", []string{voSoundBoundary}},
 		{"VO+Shift+PageDown", []string{"Fresh fruit daily. Order today."}},
 		{"VO+Shift+PageDown", []string{"Logo"}},
-		{"VO+Shift+PageDown", []string{"Apples"}},
-		{"VO+Shift+PageDown", []string{"Pears"}},
+		{"VO+Shift+PageDown", []string{"bullet Apples"}},
+		{"VO+Shift+PageDown", []string{"bullet Pears"}},
 		{"VO+Shift+PageDown", []string{"link Top"}},
 		{"VO+Shift+PageDown", []string{"Go"}},
 		{"VO+Shift+PageDown", []string{voSoundBoundary}},
 		{"VO+Shift+PageUp", []string{"link Top"}},
-		{"VO+Shift+PageUp", []string{"Pears"}},
-		{"VO+Shift+PageUp", []string{"Apples"}},
+		{"VO+Shift+PageUp", []string{"bullet Pears"}},
+		{"VO+Shift+PageUp", []string{"bullet Apples"}},
 		{"VO+Shift+PageUp", []string{"Logo"}},
 		{"VO+Shift+PageUp", []string{"Fresh fruit daily. Order today."}},
 		{"VO+S", []string{"Fresh fruit daily."}}, // the cursor moved with the paragraphs
