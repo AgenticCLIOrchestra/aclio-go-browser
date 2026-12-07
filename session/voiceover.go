@@ -160,6 +160,11 @@ type voCursor struct {
 	// are the item's (see voLocate).
 	item    string
 	backend int
+	// area is the accessibility node id of a child frame's web area the
+	// cursor is on (VO+Shift+Fn+F5 over the frame's blank part), with item
+	// "": VO+Fn+F3 describes it, and VO+ArrowRight goes to the frame's first
+	// item. "" for none.
+	area string
 	// focus is the backendDOMNodeId of the element focus (or the rotor,
 	// a find command, a fragment) last moved to, for the cursor to follow
 	// at its next key; 0 for none.
@@ -2112,7 +2117,7 @@ func voCursorOf(a *announcer) *voCursor {
 // voSetItem puts cur on t's item n: off the control it interacts with, it
 // stops interacting with it.
 func voSetItem(cur *voCursor, t *voTree, n int) {
-	cur.item, cur.backend = t.nodes[n].id, t.nodes[n].backend
+	cur.item, cur.backend, cur.area = t.nodes[n].id, t.nodes[n].backend, ""
 	if cur.control != "" && cur.control != cur.item {
 		voStopControl(cur)
 	}
@@ -2282,6 +2287,12 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	case plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft"):
 		all := voFlatGrouped(t, t.root, nil, tableGrouped)
 		at := slices.Index(all, item)
+		if item < 0 {
+			// On a child frame's web area: just before its first item.
+			if first := voAreaFirst(t, cur.area, all); first >= 0 {
+				at = first - 1
+			}
+		}
 		if at < 0 {
 			// In a table's items: from the outermost table the cursor is
 			// in, the item the walk has.
@@ -2658,9 +2669,12 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			if err != nil {
 				return nil, err
 			}
-			cur.item, cur.backend, cur.cell = "", 0, nil
+			cur.item, cur.backend, cur.cell, cur.area = "", 0, nil, ""
+			if area >= 0 {
+				cur.area = t.nodes[area].id
+			}
 			sayVO(a, said...)
-			return msg(fmt.Sprintf("No item is under the mouse pointer (at %.0f, %.0f in the page): the VoiceOver cursor went to the web area. %s", x, y, voHandled))
+			return msg(fmt.Sprintf("No item is under the mouse pointer (at %.0f, %.0f in the page): the VoiceOver cursor went to the web area (a child frame's: VO+ArrowRight goes on into it). %s", x, y, voHandled))
 		}
 		if err := moveTo(n); err != nil {
 			return nil, err
@@ -4216,10 +4230,36 @@ func voPhysicalKey(k key) string {
 // reports false when the cursor is on no item.
 func voCursorItemSpeech(a *announcer) ([]string, bool, error) {
 	t, n, err := voCursorItem(a)
-	if err != nil || n < 0 {
+	if err != nil {
 		return nil, false, err
 	}
+	if n < 0 {
+		// On a child frame's web area.
+		cur := voCursorOf(a)
+		if i, ok := t.byID[cur.area]; ok && cur.area != "" && cur.item == "" {
+			said, err := voAreaSpeech(a, t, i)
+			return said, err == nil, err
+		}
+		return nil, false, nil
+	}
 	return voSpeak(a, t, n), true, nil
+}
+
+// voAreaFirst is the position in all of the first item inside the web area
+// with node id area, -1 for none.
+func voAreaFirst(t *voTree, area string, all []int) int {
+	a, ok := t.byID[area]
+	if !ok || area == "" {
+		return -1
+	}
+	for i, n := range all {
+		for p := n; p >= 0; p = t.nodes[p].parent {
+			if p == a {
+				return i
+			}
+		}
+	}
+	return -1
 }
 
 // voCursorItem builds the tree of VoiceOver's cursor and finds the item in

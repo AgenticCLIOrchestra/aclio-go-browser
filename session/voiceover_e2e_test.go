@@ -1446,6 +1446,11 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	browseStep(t, b)
 	browseStep(t, b, hover("#pf"))
 	voOnly("VO+Fn+F5", []string{"Inner", "HTML content"})
+	voOnly("VO+Shift+Fn+F5", []string{"Inner", "HTML content"})
+	voOnly("VO+Fn+F3", []string{"Inner", "HTML content"})
+	if _, vo, _ := step("VO+ArrowRight"); len(vo) == 0 || !strings.Contains(strings.Join(vo, " "), "Inside frame") {
+		t.Errorf("VO+ArrowRight after VO+Shift+Fn+F5 on the frame: VoiceOver %q, want it to go into the frame to \"Inside frame\"", vo)
+	}
 	do(t, b, js(`document.getElementById('pf').remove()`))
 	browseStep(t, b)
 
