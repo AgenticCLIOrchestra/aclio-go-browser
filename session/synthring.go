@@ -39,11 +39,15 @@ var ringVoices = []string{
 	"Microsoft Zira - English (United States)",
 }
 
+// ringInitial is the setting the ring starts on, Rate
+// (initialSettingsRingSetting).
+const ringInitial = 1
+
 // ringOf is st's ring, initialised to NVDA's defaults the first time.
 func ringOf(st *nvdaState) *synthRing {
 	r := &st.ring
 	if !r.set {
-		*r = synthRing{set: true, current: 1, rate: 50, pitch: 50, volume: 50}
+		*r = synthRing{set: true, current: ringInitial, rate: 50, pitch: 50, volume: 50}
 	}
 	return r
 }

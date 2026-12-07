@@ -103,6 +103,9 @@ type nvdaState struct {
 	// defaults until set; NVDA+2, NVDA+3, NVDA+4, NVDA+5, NVDA+6, NVDA+7,
 	// NVDA+P and NVDA+U change them.
 	settings preset.NVDASettings
+	// saved is NVDA's saved configuration, which NVDA+Control+C writes and
+	// NVDA+Control+R puts back (see nvdaconfig.go); nil until set.
+	saved *nvdaConfig
 	// progressBeep and progressSpeech are the percentages NVDA last beeped
 	// and spoke for a progress bar, by the bar's centre on screen
 	// (behaviors.ProgressBar's progressValueCache, keyed "beep,x,y" and
@@ -1453,7 +1456,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	if st.settingsPanel != nil {
 		if a.cdp == nil {
 			st.settingsPanel = nil
-			return handled("NVDA's settings dialog closed without saving: there is no page.")
+			return handled("NVDA's settings dialog closed without applying: there is no page.")
 		}
 		buf, err := vbufFor(a)
 		if err != nil {
@@ -1560,6 +1563,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	if msg, ok := synthRingKey(a, gestureID(k)); ok {
 		return handled(msg)
 	}
+	// Saving and reverting the configuration (see nvdaconfig.go).
+	if msg, ok := configKey(a, st, gestureID(k), repeats); ok {
+		return handled(msg)
+	}
 	// The global information commands (see globalinfo.go).
 	switch gestureID(k) {
 	case gestureID(parseKey("NVDA+end")):
@@ -1618,7 +1625,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// Formatting panels, in every mode.
 	if kind, ok := settingsPanelKey(k); ok {
 		openSettingsPanel(a, kind)
-		return handled("NVDA opened its settings dialog on its " + settingsPanels[kind].title + " panel: keys go to it (Tab and Shift+Tab between the categories list, the panel's controls and the buttons; arrows in the categories list, or Control+Tab, switch panels; Space toggles a check box or a check list item, arrows change a combo box or a spin control or move in a check list; Enter is OK, saving the settings, Escape is Cancel, dropping them).")
+		return handled("NVDA opened its settings dialog on its " + settingsPanels[kind].title + " panel: keys go to it (Tab and Shift+Tab between the categories list, the panel's controls and the buttons; arrows in the categories list, or Control+Tab, switch panels; Space toggles a check box or a check list item, arrows change a combo box or a spin control or move in a check list; Enter is OK, applying the settings without saving them (NVDA+Control+C saves), Escape is Cancel, dropping them).")
 	}
 	// NVDA+Alt+M, math interaction, in every mode (see math.go).
 	if k.nvda && k.alt && !k.shift && !k.ctrl && !k.meta && strings.EqualFold(k.base, "m") {

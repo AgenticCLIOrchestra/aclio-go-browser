@@ -160,3 +160,78 @@ func TestPassThroughIndication(t *testing.T) {
 		t.Errorf("NVDA said %q, want %q", got, want)
 	}
 }
+
+// NVDA+Control+R puts back the saved configuration (the preset's settings,
+// keyboard layout and speech modes, then what NVDA+Control+C saved), with
+// the synth settings ring's values on Rate and speech in talk mode; pressed
+// three times, NVDA's factory defaults. NVDA's settings dialog applies
+// without saving.
+func TestNVDAConfigurationKeys(t *testing.T) {
+	b := &Browser{}
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	st := b.nvda
+	press := func(key string) []string {
+		t.Helper()
+		b.announcer.said = nil
+		if handled, _, _ := nvdaKey(b, key); !handled {
+			t.Fatalf("%s not handled", key)
+		}
+		return preset.NVDASaid(b.announcer.said)
+	}
+	p := preset.NVDADefaults()
+	p.ReportLinks = false
+	modes := []preset.NVDASpeechMode{preset.NVDASpeechTalk, preset.NVDASpeechOff}
+	SetNVDASettings(b, &p)
+	SetNVDAKeyboardLayout(b, preset.NVDAKeyboardLaptop)
+	SetNVDASpeechModes(b, modes)
+
+	// Changes as NVDA's settings dialog (applied, not saved) and the keys
+	// make them.
+	st.settings.ReportHeadings = false
+	st.layout = ""
+	st.speechCycle = nil
+	press("NVDA+2")
+	press("NVDA+Control+ArrowUp") // Rate 55
+	press("NVDA+Control+ArrowRight")
+	press("NVDA+s")
+	if got := press("NVDA+control+r"); !reflect.DeepEqual(got, []string{"Configuration applied"}) {
+		t.Errorf("NVDA+Control+R said %q", got)
+	}
+	if st.settings != p || st.layout != preset.NVDAKeyboardLaptop || !reflect.DeepEqual(st.speechCycle, modes) || speechOf(st) != preset.NVDASpeechTalk {
+		t.Errorf("after NVDA+Control+R: settings %+v, layout %q, speech modes %q, speech %q", st.settings, st.layout, st.speechCycle, speechOf(st))
+	}
+	if r := ringOf(st); r.rate != 50 || r.current != ringInitial {
+		t.Errorf("after NVDA+Control+R: ring %+v, want NVDA's defaults on Rate", *r)
+	}
+
+	// The layout is the laptop one again.
+	press("NVDA+p")
+	press("NVDA+Shift+Control+ArrowUp")
+	saved := st.settings
+	if got := press("NVDA+control+c"); !reflect.DeepEqual(got, []string{"Configuration saved"}) {
+		t.Errorf("NVDA+Control+C said %q", got)
+	}
+	press("NVDA+Shift+Control+ArrowRight") // Rate boost
+	press("NVDA+p")
+	press("NVDA+control+r")
+	if r := ringOf(st); st.settings != saved || r.rate != 55 || r.current != ringInitial {
+		t.Errorf("after saving and NVDA+Control+R: settings %+v, ring %+v", st.settings, *r)
+	}
+	if got := press("NVDA+control+r"); len(got) != 0 {
+		t.Errorf("NVDA+Control+R twice said %q", got)
+	}
+	if got := press("NVDA+control+r"); !reflect.DeepEqual(got, []string{"Configuration restored to factory defaults"}) {
+		t.Errorf("NVDA+Control+R three times said %q", got)
+	}
+	if r := ringOf(st); st.settings != preset.NVDADefaults() || st.layout != "" || st.speechCycle != nil || r.rate != 50 {
+		t.Errorf("after the reset: settings %+v, layout %q, speech modes %q, ring %+v", st.settings, st.layout, st.speechCycle, *r)
+	}
+	if got := press("NVDA+control+r"); len(got) != 0 {
+		t.Errorf("NVDA+Control+R four times said %q", got)
+	}
+	press("NVDA+2")
+	press("NVDA+control+r")
+	if st.settings != saved || st.layout != preset.NVDAKeyboardLaptop {
+		t.Errorf("NVDA+Control+R after the reset: settings %+v, layout %q, want the saved ones", st.settings, st.layout)
+	}
+}

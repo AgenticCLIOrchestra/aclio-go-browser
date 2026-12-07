@@ -1091,7 +1091,7 @@ it, not the page: ArrowDown / ArrowUp and Control+Home / End read its lines, Tab
 buttons ("Copy", "button", "Alt plus C"; "Close", "button"; back in it, "<title> document" and its line), Alt+C or
 Copy copies the message ("Copied to clipboard"), and Escape or Close closes it, back in the page ("<title> document"
 and the cursor's line). NVDA's global commands work there: those that don't look at the page as anywhere (NVDA+X,
-NVDA+Control+X, NVDA+C, NVDA+End, NVDA+F12, NVDA+S and the setting keys), the report commands at the window's own
+NVDA+Control+X, NVDA+C, NVDA+End, NVDA+F12, NVDA+S, the setting keys, NVDA+Control+C and NVDA+Control+R), the report commands at the window's own
 cursor (NVDA+Up arrow its line, NVDA+Down arrow its lines on, NVDA+Shift+Up arrow "No selection", NVDA+Tab "<title>
 document", NVDA+T its title); other NVDA commands aren't simulated there. In on-demand speech mode the window opens
 silently, as its speech isn't a command's report, while its reports speak.
@@ -1123,7 +1123,7 @@ name), NVDA+Shift+Up arrow its selection ("x selected", "No selection"), NVDA+Ta
 dialog's title as the window's ("127.0.0.1:8080 says"), NVDA+C the clipboard, each spelled pressed again (NVDA+T's
 third press, copying the title, and NVDA+Shift+Up arrow's fourth, the selection in a window, aren't simulated: the result says so); NVDA+X
 repeats the last speech (pressed twice, its window isn't simulated), and NVDA+End, NVDA+F12, NVDA+S and the setting
-keys (NVDA+2 … 7, P, U, M) work as anywhere. As it closes NVDA speaks the page's focus again, as when its own dialogs close ("<title> document" and the
+keys (NVDA+2 … 7, P, U, M), NVDA+Control+C and NVDA+Control+R work as anywhere. As it closes NVDA speaks the page's focus again, as when its own dialogs close ("<title> document" and the
 cursor's line in browse mode, the focused element in focus mode); a focus move the dialog froze before it was heard (a
 clicked button) is heard then. VoiceOver, while it is on (NVDA in focus mode), reads the same dialog as Chrome on macOS
 hands it over (views through `ax_platform_node_cocoa.mm`), with VoiceOver Utility's "Automatically speak text in dialog
@@ -1256,6 +1256,20 @@ ArrowDown change it by its step (5), NVDA+Control+Page Up / Page Down by 20, eac
 and the voices are OneCore's English (United States) ones. Nothing else changes: the transcript has no rate, pitch
 or voice. NVDA's user speech dictionaries (default, voice and temporary) are empty unless a user adds entries, so they
 change no wording and aren't simulated; its mandatory `builtin` dictionary, always on, is (see NVDA's symbol level).
+
+**NVDA's saved configuration** (`script_saveConfiguration`, `script_revertConfiguration`): NVDA keeps a saved copy of
+its configuration: its settings (`NVDASettings`), keyboard layout, the speech modes NVDA+S cycles through and the synth
+settings ring's values. It starts as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`,
+`SetNVDAKeyboardLayout`, `SetNVDASpeechModes`). In every mode, and in NVDA's message windows and a JavaScript dialog:
+- **NVDA+Control+C** saves the current configuration into it: "Configuration saved".
+- **NVDA+Control+R** puts the saved configuration back: "Configuration applied". Pressed three times
+  (`getLastScriptRepeatCount() == 2`), it puts back NVDA's factory defaults (`preset.NVDADefaults()`, the desktop
+  layout, every speech mode in the cycle, the ring's defaults) instead: "Configuration restored to factory defaults".
+  The saved copy stays as it was. The second press, and the fourth and later ones, do nothing.
+- Either reset restarts speech, as NVDA's `core.resetConfiguration` does, so the speech mode goes back to talk and the
+  ring back to Rate before the message is spoken.
+- NVDA's settings dialog applies its changes without saving them, as NVDA's does, so NVDA+Control+R undoes them too.
+- NVDA's language stays as it was: its factory default, "Windows", is the machine's language.
 
 **NVDA's symbol level.** Everything NVDA says goes through its symbol processing, as NVDA's own
 (`characterProcessing`, over its English `symbols.dic`) does, at its symbol level: `NVDASettings.SymbolLevel`, `some` by default. NVDA+P cycles the
@@ -1442,8 +1456,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
     ArrowUp / ArrowDown, Home and End move between its items and Space toggles one; Alt plus a label's access key goes
     to its control, toggling a check box when it is the only one with that key; a shared key moves on to the next
     control with it. Enter is OK (the default button) from any control: the panels shown are checked (`isValid`) and
-    their settings saved as each `onSave` writes them, as `session.SetNVDASettings` (and
-    `session.SetNVDAKeyboardLayout`, `session.SetNVDASpeechModes`) would set them, and take effect at once. Escape (or
+    their settings applied as each `onSave` writes them (not saved: NVDA+Control+C saves, and NVDA+Control+R undoes
+    them), as `session.SetNVDASettings` (and `session.SetNVDAKeyboardLayout`, `session.SetNVDASpeechModes`) would
+    set them, and take effect at once. Escape (or
     Cancel) drops them. Either way NVDA speaks the document's focus again, as the Elements List's Escape does. Other
     NVDA commands do nothing while it is open.
   - **Message boxes:** unchecking talk in the speech modes asks first (`_onSpeechModesListChange`: "Warning", "You did

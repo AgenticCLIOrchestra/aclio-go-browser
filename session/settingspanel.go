@@ -51,7 +51,7 @@ import (
 // to its control, toggling a check box only when no other control has that
 // key; a shared key moves focus to the next control with it. Enter is OK
 // (the dialog's default button): each panel shown is checked (isValid) and
-// saved as its onSave writes it, which is SetNVDASettings for those changed
+// applied (not saved) as its onSave writes it, which is SetNVDASettings for those changed
 // (and the keyboard layout and speech modes, as SetNVDAKeyboardLayout and
 // SetNVDASpeechModes); Escape is Cancel, which drops them. Either way NVDA
 // speaks the document's focus again, as the Elements List's Escape does.
@@ -875,7 +875,7 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 			if len(hits) == 1 && i >= 0 && d.ctls[i].kind == ctlCheck {
 				d.vals[i] = 1 - d.vals[i]
 				saySettingsControl(a, d)
-				return name + ": toggled that check box (not saved until OK)."
+				return name + ": toggled that check box (applied by OK, not saved: NVDA+Control+C saves)."
 			}
 			saySettingsControl(a, d)
 			return name + ": focus moved to that control."
@@ -939,7 +939,7 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		if k.base == "Space" && k.plain() {
 			d.vals[d.focus] = 1 - d.vals[d.focus]
 			saySettingsControl(a, d)
-			return name + ": toggled the check box (not saved until OK)."
+			return name + ": toggled the check box (applied by OK, not saved: NVDA+Control+C saves)."
 		}
 	case ctlCombo:
 		step := map[string]int{"ArrowDown": 1, "ArrowRight": 1, "ArrowUp": -1, "ArrowLeft": -1}
@@ -958,7 +958,7 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 			break
 		}
 		saySettingsControl(a, d)
-		return name + ": chose another option in the combo box (not saved until OK)."
+		return name + ": chose another option in the combo box (applied by OK, not saved: NVDA+Control+C saves)."
 	case ctlSpin:
 		return spinKey(a, d, c, k, name)
 	case ctlCheckList:
@@ -1004,7 +1004,7 @@ func checkListKey(a *announcer, d *settingsPanel, c panelCtl, k key, name string
 			})
 			return name + ": unchecked talk; NVDA's \"Warning\" message box asks whether to continue (Yes keeps it unchecked, No checks it again)."
 		}
-		return name + ": toggled that item (not saved until OK)."
+		return name + ": toggled that item (applied by OK, not saved: NVDA+Control+C saves)."
 	default:
 		return name + ": that key does nothing in the list, and it didn't reach the page."
 	}
@@ -1032,7 +1032,7 @@ func panelMessageKey(a *announcer, d *settingsPanel, k key) string {
 		}
 		saySettingsControl(a, d)
 		if !m.yesNo {
-			return "NVDA closed its \"" + m.title + "\" message box: back in its settings dialog, nothing saved."
+			return "NVDA closed its \"" + m.title + "\" message box: back in its settings dialog, nothing applied."
 		}
 		if no {
 			return "NVDA's \"" + m.title + "\" message box: answered No, back in its settings dialog."
@@ -1070,7 +1070,7 @@ func spinKey(a *announcer, d *settingsPanel, c panelCtl, k key, name string) str
 		}
 		d.vals[d.focus] = v
 		saySettingsControl(a, d)
-		return name + ": changed the number (not saved until OK)."
+		return name + ": changed the number (applied by OK, not saved: NVDA+Control+C saves)."
 	case k.base == "Backspace" && k.plain():
 		if d.spinText == nil {
 			// The number is selected: Backspace deletes it all.
@@ -1163,7 +1163,7 @@ func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) stri
 	st.settingsPanel = nil
 	returnToDocument(a, buf)
 	if ok {
-		return "NVDA saved " + name + " (OK) and closed its settings dialog, back in the document."
+		return "NVDA applied " + name + " (OK; NVDA+Control+C saves it) and closed its settings dialog, back in the document."
 	}
-	return "NVDA closed its settings dialog without saving " + name + " (Cancel), back in the document."
+	return "NVDA closed its settings dialog without applying " + name + " (Cancel), back in the document."
 }
