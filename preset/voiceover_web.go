@@ -80,6 +80,12 @@ const (
 	VoiceOverRotorFormControls VoiceOverRotorList = "Form Controls"
 	VoiceOverRotorTables       VoiceOverRotorList = "Tables"
 	VoiceOverRotorLandmarks    VoiceOverRotorList = "Landmarks"
+	// VoiceOverRotorWindowSpots is the window's spots: the web spots the user
+	// created and the auto web spots, the items VO-] / VO-[ move between.
+	// Apple's rotor page (https://support.apple.com/guide/voiceover/mchlp2719/mac)
+	// names "Window Spots" among the rotor's lists, but not where it sits in
+	// the web rotor: low confidence.
+	VoiceOverRotorWindowSpots  VoiceOverRotorList = "Window Spots"
 	VoiceOverRotorWebSpots     VoiceOverRotorList = "Web Spots"
 	VoiceOverRotorArticles     VoiceOverRotorList = "Articles"
 	VoiceOverRotorVisitedLinks VoiceOverRotorList = "Visited Links"
@@ -99,10 +105,13 @@ const (
 // headings, links, form elements, tables, landmarks, articles) are on by
 // default and the rest (frames, images, the individual form controls,
 // lists, static text, visited links, …) are not (medium confidence). Web
-// Spots stands in for VoiceOver's auto web spots.
+// Spots holds the web spots the user created (the sweet spot first), then
+// VoiceOver's auto web spots. Window Spots sits just before Web Spots;
+// Apple's rotor page only names it among the rotor's lists ("such as Window
+// Spots, Headings, or Audio Graphs"), so where it sits is low confidence.
 func VoiceOverRotorDefault() []VoiceOverRotorList {
 	return []VoiceOverRotorList{VoiceOverRotorHeadings, VoiceOverRotorLinks, VoiceOverRotorFormControls,
-		VoiceOverRotorTables, VoiceOverRotorLandmarks, VoiceOverRotorWebSpots, VoiceOverRotorArticles}
+		VoiceOverRotorTables, VoiceOverRotorLandmarks, VoiceOverRotorWindowSpots, VoiceOverRotorWebSpots, VoiceOverRotorArticles}
 }
 
 // VoiceOverRotorListsAll returns every VoiceOverRotorList: those on by

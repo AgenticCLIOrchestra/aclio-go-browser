@@ -77,6 +77,7 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 		{"ArrowRight", []string{"Form Controls", "Query edit text"}},
 		{"ArrowRight", []string{"Tables"}},
 		{"ArrowRight", []string{"Landmarks", "Site navigation"}},
+		{"ArrowRight", []string{"Window Spots", "Site navigation"}},
 		{"ArrowRight", []string{"Web Spots", "Site navigation"}},
 		{"ArrowRight", []string{"Headings", "Welcome heading level 1"}},
 		{"ArrowDown", []string{"Products heading level 2"}},
@@ -156,6 +157,64 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		if !reflect.DeepEqual(vo, c.want) || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "reach") {
 			t.Errorf("%s: VoiceOver %q (NVDA %q), results %q, want %q", c.key, vo, nvda, results, c.want)
+		}
+	}
+	// The rotor's Window Spots list holds the items VO+] / VO+[ walk, in the
+	// page's order; its Web Spots list starts with the web spots set (Prices,
+	// The end.), then the auto web spots. VO+Command+} twice makes The end.
+	// the sweet spot, at the very top of Web Spots; removing it puts Prices
+	// first again.
+	menuItems := func(name string) []string {
+		t.Helper()
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		var out []string
+		if a.vo.menu == nil {
+			return nil
+		}
+		for _, l := range a.vo.menu.lists {
+			if l.name == name {
+				for _, it := range l.items {
+					out = append(out, it.text)
+				}
+			}
+		}
+		return out
+	}
+	const mainSpot = "Welcome Intro text. Products See the shop now. Prices Query Details The end. main"
+	windowSpots := []string{"Site navigation", mainSpot, "Welcome heading level 1", "Products heading level 2",
+		"Prices heading level 2", "Details heading level 3", "The end."}
+	webSpots := []string{"Prices heading level 2", "The end.", "Site navigation", mainSpot, "Welcome heading level 1",
+		"Products heading level 2", "Details heading level 3"}
+	for _, c := range []struct {
+		key  string
+		want []string
+		list string   // the open rotor's list to compare
+		all  []string // its items
+	}{
+		{"VO+U", []string{"Headings", "Welcome heading level 1"}, "Window Spots", windowSpots},
+		{"ArrowLeft", []string{"Web Spots", "Prices heading level 2"}, "Web Spots", webSpots},
+		{"Escape", nil, "", nil},
+		{"VO+Command+]", []string{"The end."}, "", nil},
+		{"VO+Command+Shift+}", []string{"Web spot created"}, "", nil},
+		{"VO+Command+Shift+}", []string{"Sweet spot set"}, "", nil},
+		{"VO+Command+Shift+}", []string{"Sweet spot set"}, "", nil}, // a third press keeps it the sweet spot
+		{"VO+U", []string{"Web Spots", "The end."}, "Web Spots", append([]string{"The end.", "Prices heading level 2"}, webSpots[2:]...)},
+		{"ArrowDown", []string{"Prices heading level 2"}, "", nil},
+		{"ArrowDown", []string{"Site navigation"}, "", nil},
+		{"Escape", nil, "", nil},
+		{"VO+Command+Shift+{", []string{"Web spot removed"}, "", nil},
+		{"VO+U", []string{"Web Spots", "Prices heading level 2"}, "Web Spots", append([]string{"Prices heading level 2"}, webSpots[2:]...)},
+		{"Escape", nil, "", nil},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if !sameSpeech(vo, c.want) || len(nvda) != 0 {
+			t.Errorf("%s: VoiceOver %q (NVDA %q), want %q", c.key, vo, nvda, c.want)
+		}
+		if c.list != "" {
+			if got := menuItems(c.list); !reflect.DeepEqual(got, c.all) {
+				t.Errorf("%s: the rotor's %s %q, want %q", c.key, c.list, got, c.all)
+			}
 		}
 	}
 	if keys := pageKeys(t, b); len(keys) != 0 {

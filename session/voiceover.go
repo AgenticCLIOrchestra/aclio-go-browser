@@ -53,25 +53,31 @@ import (
 // The rotor's lists are those of VoiceOver Utility's Web Rotor tab, filled
 // as Chromium's AXUIElementsForSearchPredicate search keys fill them, in
 // document order. Apple doesn't publish the default lists or their order;
-// these (Headings, Links, Form Controls, Tables, Landmarks, Web Spots, then
-// Articles where the page has any; Visited Links, Images, Frames and the
-// rest are off, as Mozilla bug 1662155 has it) are of medium confidence, as
-// is what VoiceOver says in the menus (the list's name, then the selected
-// item). The preset's VoiceOverWebRotor (SetVoiceOverWebRotor) chooses the
-// lists and their order, as the Web Rotor pane does; the webpage summary and
-// VO-Shift-I count only those it includes. Web Spots stands in for VoiceOver's
-// automatic web spots by the page's headings and landmarks (low
-// confidence). Arrow-key Quick Nav turns the same rotor (Left+Up /
-// Right+Up) and moves by it (Up / Down), as VO-Command-arrows do; its
-// other arrows are VoiceOver cursor commands (Left / Right VO-Left /
+// these (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web
+// Spots, then Articles where the page has any; Visited Links, Images, Frames
+// and the rest are off, as Mozilla bug 1662155 has it) are of medium
+// confidence, as is what VoiceOver says in the menus (the list's name, then
+// the selected item). The preset's VoiceOverWebRotor (SetVoiceOverWebRotor)
+// chooses the lists and their order, as the Web Rotor pane does; the webpage
+// summary and VO-Shift-I count only those it includes (never Web Spots or
+// Window Spots). Web Spots holds the web spots the user created, the sweet
+// spot first (Apple: it "appears first in the list of web spots in the
+// VoiceOver rotor"), then VoiceOver's automatic web spots, which the page's
+// headings and landmarks stand in for (low confidence). Window Spots, which
+// Apple's rotor page names among the rotor's lists (where it sits by
+// default: low confidence), holds the items VO-] / VO-[ walk: the web spots
+// and auto web spots in the page's order. Arrow-key Quick Nav turns the same
+// rotor (Left+Up / Right+Up) and moves by it (Up / Down), as VO-Command-arrows
+// do; its other arrows are VoiceOver cursor commands (Left / Right VO-Left /
 // Right, Right+Down / Left+Down VO-Shift-Down / Up, Up+Down VO-Space).
 //
 // Apple's web commands (vo27972): VO-Command-N / Shift-N move to the next /
-// previous auto web spot (the rotor's Web Spots items), VO-Command-F /
-// Shift-F to the next / previous frame (its Frames items), as a rotor jump
-// does; VO-Command-Shift-} sets a web spot on the cursor's item and
+// previous auto web spot (the rotor's Web Spots items the user didn't
+// create), VO-Command-F / Shift-F to the next / previous frame (its Frames
+// items), as a rotor jump does; VO-Command-Shift-} sets a web spot on the
+// cursor's item, pressed twice (VO-Command-}-}) makes it the sweet spot, and
 // VO-Command-Shift-{ removes it, VO-Command-] / [ moving between them (kept
-// per tab and URL for the session; the sweet spot isn't simulated). VO-B
+// per tab and URL for the session, one sweet spot each). VO-B
 // reads from the top of the page to the cursor, which stays;
 // VO-Command-Page Down / Page Up read the next / previous sentence from the
 // cursor's item, moving on to the next item outside its paragraph at its
@@ -143,6 +149,10 @@ type voState struct {
 	// playwright.Page), then per URL (without its fragment), the
 	// backendDOMNodeIds of their items, for the session.
 	spots map[any]map[string][]int
+	// sweet are the sweet spots set with VO-Command-Shift-}-}: per tab, then
+	// per URL (as spots), the backendDOMNodeId of the one web spot that
+	// leads the rotor's Web Spots list.
+	sweet map[any]map[string]int
 	// hot are the hot spots set with VO-Shift-[number]: per tab (by its
 	// playwright.Page), then per URL (without its fragment), ten by number
 	// key, for the session (vohotspot.go).
@@ -243,12 +253,34 @@ const (
 
 // voRotorList is one of the rotor's lists: always shown, or only when the
 // page has such an element. match is given a buffer node's field; text
-// lists the page's runs of text instead (Static Text).
+// lists the page's runs of text instead (Static Text). spots adds the web
+// spots the user created to the items match finds (voRotor).
 type voRotorList struct {
 	name   preset.VoiceOverRotorList
 	always bool
 	match  func(preset.BrowseField) bool
 	text   bool
+	spots  voRotorSpots
+}
+
+// voRotorSpots is how a rotor list holds the web spots the user created
+// (VO-Command-Shift-}): not at all, first (Web Spots: the sweet spot at the
+// very top, then the others in the page's order, then the auto web spots),
+// or among the auto web spots in the page's order (Window Spots, as VO-] /
+// VO-[ move between them).
+type voRotorSpots int
+
+const (
+	voNoSpots voRotorSpots = iota
+	voSpotsFirst
+	voSpotsInOrder
+)
+
+// voAutoWebSpot matches the items standing in for VoiceOver's auto web spots
+// ("an auto web spot on the first item in each group"): the page's headings
+// and landmarks (low confidence).
+func voAutoWebSpot(f preset.BrowseField) bool {
+	return f.Role == "heading" || voLandmark(f)
 }
 
 // voRotorLists are every list VoiceOver Utility's Web Rotor may include
@@ -258,14 +290,17 @@ type voRotorList struct {
 // AXTextFieldSearchKey, AXCheckBoxSearchKey, AXRadioGroupSearchKey and
 // AXListSearchKey do, with their predicates' roles (switches, menu item
 // checkboxes, list boxes, description lists; medium confidence), Static Text as
-// AXStaticTextSearchKey, each run of text.
+// AXStaticTextSearchKey, each run of text. Web Spots and Window Spots hold
+// the auto web spots (voAutoWebSpot) and the web spots the user created
+// (voRotorSpots).
 var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
 	preset.VoiceOverRotorHeadings:     {name: preset.VoiceOverRotorHeadings, always: true, match: roleIn("heading")},
 	preset.VoiceOverRotorLinks:        {name: preset.VoiceOverRotorLinks, always: true, match: roleIn("link")},
 	preset.VoiceOverRotorFormControls: {name: preset.VoiceOverRotorFormControls, always: true, match: voFormControl},
 	preset.VoiceOverRotorTables:       {name: preset.VoiceOverRotorTables, always: true, match: roleIn("table", "grid", "treegrid")},
 	preset.VoiceOverRotorLandmarks:    {name: preset.VoiceOverRotorLandmarks, always: true, match: voLandmark},
-	preset.VoiceOverRotorWebSpots:     {name: preset.VoiceOverRotorWebSpots, always: true, match: func(f preset.BrowseField) bool { return f.Role == "heading" || voLandmark(f) }},
+	preset.VoiceOverRotorWindowSpots:  {name: preset.VoiceOverRotorWindowSpots, always: true, match: voAutoWebSpot, spots: voSpotsInOrder},
+	preset.VoiceOverRotorWebSpots:     {name: preset.VoiceOverRotorWebSpots, always: true, match: voAutoWebSpot, spots: voSpotsFirst},
 	preset.VoiceOverRotorArticles:     {name: preset.VoiceOverRotorArticles, match: roleIn("article")},
 	preset.VoiceOverRotorVisitedLinks: {name: preset.VoiceOverRotorVisitedLinks, match: func(f preset.BrowseField) bool { return f.Role == "link" && f.Visited }},
 	preset.VoiceOverRotorImages:       {name: preset.VoiceOverRotorImages, match: voGraphic},
@@ -919,7 +954,10 @@ func voReaches(buf *vbuf, n, scope int) bool {
 
 // voRotor gathers the rotor's lists, those its Web Rotor setting includes
 // (voRotorEnabled) in its order: each always-shown list, and the others the
-// page has elements for, their items in document order.
+// page has elements for, their items in document order. Web Spots starts
+// with the web spots the user created for the tab and URL, the sweet spot
+// at the very top; Window Spots holds them among the auto web spots, in the
+// page's order, as VO-] / VO-[ walk them (voWindowSpotItems).
 func voRotor(a *announcer, buf *vbuf) []voList {
 	var out []voList
 	for _, name := range voRotorEnabled(a) {
@@ -927,7 +965,14 @@ func voRotor(a *announcer, buf *vbuf) []voList {
 		if !ok {
 			continue
 		}
-		if l := voRotorGather(a, buf, def); def.always || len(l.items) > 0 {
+		l := voRotorGather(a, buf, def)
+		switch def.spots {
+		case voSpotsFirst:
+			l.items = voWebSpotsFirst(a, buf, l.items)
+		case voSpotsInOrder:
+			l.items = voWindowSpotItems(a, buf, l.items)
+		}
+		if def.always || len(l.items) > 0 {
 			out = append(out, l)
 		}
 	}
@@ -936,9 +981,61 @@ func voRotor(a *announcer, buf *vbuf) []voList {
 
 // voRotorItems are the items of the rotor's list name on the page, whether
 // or not the rotor includes it: VO+Command+F's frames and VO+Command+N's auto
-// web spots, which the Web Rotor setting doesn't change.
+// web spots, which the Web Rotor setting doesn't change. The web spots the
+// user created aren't among them (voRotor adds those).
 func voRotorItems(a *announcer, buf *vbuf, name preset.VoiceOverRotorList) []voItem {
 	return voRotorGather(a, buf, voRotorLists[name]).items
+}
+
+// voUserSpots are the backendDOMNodeIds of the web spots the user created
+// in a's tab at its URL (without its fragment), in the order they were
+// created, and the sweet spot's (0 for none).
+func voUserSpots(a *announcer) (ids []int, sweet int) {
+	if a.vo == nil || a.page == nil {
+		return nil, 0
+	}
+	url, _, _ := strings.Cut(a.page.URL(), "#")
+	if a.vo.spots != nil {
+		ids = a.vo.spots[a.page][url]
+	}
+	if a.vo.sweet != nil {
+		sweet = a.vo.sweet[a.page][url]
+	}
+	return ids, sweet
+}
+
+// voWebSpotsFirst is the rotor's Web Spots list: the web spots the user
+// created VoiceOver reaches, the sweet spot first ("The sweet spot appears
+// first in the list of web spots in the VoiceOver rotor") and the others in
+// the page's order (voSpotItems), then the auto web spots not among them.
+func voWebSpotsFirst(a *announcer, buf *vbuf, auto []voItem) []voItem {
+	ids, sweet := voUserSpots(a)
+	items := voSpotItems(a, buf, ids)
+	if n, ok := buf.byBackend[sweet]; ok && sweet != 0 {
+		if i := slices.IndexFunc(items, func(it voItem) bool { return it.node == n }); i > 0 {
+			it := items[i]
+			items = slices.Insert(slices.Delete(items, i, i+1), 0, it)
+		}
+	}
+	for _, it := range auto {
+		if !slices.ContainsFunc(items, func(x voItem) bool { return x.node == it.node }) {
+			items = append(items, it)
+		}
+	}
+	return items
+}
+
+// voWindowSpotItems are the window's spots, as VO-] / VO-[ walk them and the
+// rotor's Window Spots list holds them: the web spots the user created and
+// the auto web spots (auto: voRotorItems for Web Spots), each once, in the
+// page's order.
+func voWindowSpotItems(a *announcer, buf *vbuf, auto []voItem) []voItem {
+	ids, _ := voUserSpots(a)
+	ids = slices.Clone(ids)
+	for _, it := range auto {
+		ids = append(ids, buf.nodes[it.node].ax.BackendNodeID)
+	}
+	return voSpotItems(a, buf, ids)
 }
 
 // voRotorGather fills the rotor's list def from buf, in document order.
@@ -1105,29 +1202,29 @@ func voFocusID(a *announcer) int {
 	return 0
 }
 
-// voNext is the first of items after VoiceOver's cursor (forward), or the
-// last before it and not around it.
+// voNext is the first of items in the page's order after VoiceOver's cursor
+// (forward), or the last before it and not around it. items needn't be in
+// the page's order (the rotor's Web Spots list starts with the user's).
 func voNext(a *announcer, buf *vbuf, items []voItem, forward bool) (voItem, bool) {
 	cur := voCursorNode(a, buf)
 	pos := -1
 	if cur >= 0 {
 		pos = buf.orderOf[cur]
 	}
-	if forward {
-		for _, it := range items {
-			if buf.orderOf[it.node] > pos {
-				return it, true
+	best, found := voItem{}, false
+	for _, it := range items {
+		o := buf.orderOf[it.node]
+		if forward {
+			if o > pos && (!found || o < buf.orderOf[best.node]) {
+				best, found = it, true
 			}
+			continue
 		}
-		return voItem{}, false
-	}
-	for i := len(items) - 1; i >= 0; i-- {
-		it := items[i]
-		if buf.orderOf[it.node] < pos && !buf.isInside(cur, it.node) {
-			return it, true
+		if o < pos && !buf.isInside(cur, it.node) && (!found || o > buf.orderOf[best.node]) {
+			best, found = it, true
 		}
 	}
-	return voItem{}, false
+	return best, found
 }
 
 // voWebJump moves VoiceOver's cursor to the next (previous) item of the
@@ -1188,9 +1285,12 @@ func voWebSpotSpeech(set bool) string {
 }
 
 // voWebSpotKey handles web spot key which (voBracket): "}" sets a web spot
-// on the item in VoiceOver's cursor, "{" removes it, "]" / "[" move the
-// cursor to the next / previous web spot, as a rotor jump does. Web spots
-// are kept per tab and URL (without its fragment), for the session.
+// on the item in VoiceOver's cursor, and pressed again right after
+// (VO-Command-}-}, counted as VO-W-W is) makes it the sweet spot, one per
+// tab and URL, first in the rotor's Web Spots list; "{" removes it (and
+// its sweet spot), "]" / "[" move the cursor to the next / previous web
+// spot, as a rotor jump does. Web spots are kept per tab and URL (without
+// its fragment), for the session.
 func voWebSpotKey(a *announcer, which string) (bool, *string, error) {
 	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
 	buf, err := voBuf(a)
@@ -1217,14 +1317,28 @@ func voWebSpotKey(a *announcer, which string) (bool, *string, error) {
 				return handled("The item in VoiceOver's cursor has no web spot: nothing was removed, nothing was said, and the key reached neither NVDA nor the page.")
 			}
 			a.vo.spots[a.page][url] = slices.DeleteFunc(spots, func(s int) bool { return s == id })
+			if a.vo.sweet != nil && a.vo.sweet[a.page][url] == id {
+				delete(a.vo.sweet[a.page], url)
+			}
 			sayVO(a, voWebSpotSpeech(false))
 			return handled("VoiceOver removed the web spot on the item in its cursor; the key reached neither NVDA nor the page.")
 		}
 		if !has {
 			a.vo.spots[a.page][url] = append(spots, id)
 		}
+		if voCursorOf(a).repeats >= 1 { // VO-Command-}-}: the sweet spot, which later presses keep
+			if a.vo.sweet == nil {
+				a.vo.sweet = map[any]map[string]int{}
+			}
+			if a.vo.sweet[a.page] == nil {
+				a.vo.sweet[a.page] = map[string]int{}
+			}
+			a.vo.sweet[a.page][url] = id
+			sayVOOwn(a, voWords["sweetSpotSet"])
+			return handled("VoiceOver made the web spot on the item in its cursor this page's sweet spot (in place of any other): it leads the rotor's Web Spots list (VO+U). The key reached neither NVDA nor the page.")
+		}
 		sayVO(a, voWebSpotSpeech(true))
-		return handled("VoiceOver set a web spot on the item in its cursor (VO+Command+] / VO+Command+[ move between this page's web spots); the key reached neither NVDA nor the page.")
+		return handled("VoiceOver set a web spot on the item in its cursor (VO+Command+] / VO+Command+[ move between this page's web spots; VO+Command+Shift+} again at once makes it the sweet spot, first in the rotor's Web Spots list); the key reached neither NVDA nor the page.")
 	}
 	items := voSpotItems(a, buf, spots)
 	forward := which == "]"
@@ -2403,7 +2517,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line, VO+Return starts and stops a text selection, VO+Home / VO+End go to its first / last word and VO+Shift+Home / VO+Shift+End its first / last visible word), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (the next / previous item of the rotor's list; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T, VO+Command+Y / VO+Command+Shift+Y and VO+| (the sort button in the column header), VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3 (interacting with a text field: the word and character, twice: the line counts), VO+Fn+Command+F3 (the item's size and place, twice: its position and what overlaps it), VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line, VO+Return starts and stops a text selection, VO+Home / VO+End go to its first / last word and VO+Shift+Home / VO+Shift+End its first / last visible word), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (the next / previous item of the rotor's list; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T, VO+Command+Y / VO+Command+Shift+Y and VO+| (the sort button in the column header), VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} (twice: the sweet spot) / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3 (interacting with a text field: the word and character, twice: the line counts), VO+Fn+Command+F3 (the item's size and place, twice: its position and what overlaps it), VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -3787,8 +3901,9 @@ const (
 // lists the commands, not what VoiceOver says for them); and VO-T's text
 // attributes and their changes (voattributes.go; low confidence);
 // and the counts and words of the Verbosity > Text settings votext.go
-// simulates (low confidence); and the hot spots' confirmations, watching
-// toggle and chooser (vohotspot.go; low confidence).
+// simulates (low confidence); the hot spots' confirmations, watching
+// toggle and chooser (vohotspot.go; low confidence); and the sweet spot's
+// confirmation (low confidence).
 var voWords = map[string]string{
 	"actions":                 "Actions",
 	string(voPressAction):     "Press",
@@ -3889,6 +4004,11 @@ var voWords = map[string]string{
 	"hotSpotWatchOn":  "Watching hot spot %d",
 	"hotSpotWatchOff": "Stopped watching hot spot %d",
 	"hotSpotChooser":  "Hot Spot Chooser",
+
+	// VO-Command-}-} making a web spot the sweet spot (voWebSpotKey; low
+	// confidence: Apple names the command, "mark one of the web spots you
+	// create as the sweet spot", but prints no words for it).
+	"sweetSpotSet": "Sweet spot set",
 }
 
 // voClickableRoles are the roles Chromium's ui::IsClickable has (the

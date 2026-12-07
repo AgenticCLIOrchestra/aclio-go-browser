@@ -1041,6 +1041,7 @@ func TestVoPageStatistics(t *testing.T) {
 		{name: "Headings", items: make([]voItem, 3)}, {name: "Links", items: make([]voItem, 12)},
 		{name: "Form Controls", items: make([]voItem, 2)}, {name: "Tables", items: make([]voItem, 1)},
 		{name: "Landmarks", items: make([]voItem, 4)}, {name: "Web Spots", items: make([]voItem, 7)},
+		{name: "Window Spots", items: make([]voItem, 9)}, // never counted
 	}
 	if got, want := voPageStatistics(lists), "3 headings, 12 links, 2 form controls, 1 table, 4 landmarks"; got != want {
 		t.Errorf("statistics %q, want %q", got, want)
@@ -1077,6 +1078,17 @@ func TestVoRotorEnabled(t *testing.T) {
 		if def, ok := voRotorLists[l]; !ok || def.name != l || (def.match == nil) == !def.text {
 			t.Errorf("list %q: definition %+v", l, def)
 		}
+	}
+	// Headings stays first and Window Spots sits just before Web Spots; they
+	// hold the user's web spots, Window Spots in the page's order.
+	if d := preset.VoiceOverRotorDefault(); d[0] != preset.VoiceOverRotorHeadings || slices.Index(d, preset.VoiceOverRotorWindowSpots)+1 != slices.Index(d, preset.VoiceOverRotorWebSpots) {
+		t.Errorf("default rotor %q, want Headings first and Window Spots just before Web Spots", d)
+	}
+	if s := voRotorLists[preset.VoiceOverRotorWindowSpots].spots; s != voSpotsInOrder {
+		t.Errorf("Window Spots holds the web spots %v, want in the page's order", s)
+	}
+	if s := voRotorLists[preset.VoiceOverRotorWebSpots].spots; s != voSpotsFirst {
+		t.Errorf("Web Spots holds the web spots %v, want first", s)
 	}
 }
 
@@ -1149,7 +1161,7 @@ func TestVoPageSummary(t *testing.T) {
 		{1, 1, "1 heading, 1 link"},
 		{14, 52, "14 headings, 52 links"},
 	} {
-		lists := []voList{{name: "Headings", items: make([]voItem, c.headings)}, {name: "Links", items: make([]voItem, c.links)}, {name: "Form Controls", items: make([]voItem, 3)}}
+		lists := []voList{{name: "Window Spots", items: make([]voItem, 5)}, {name: "Headings", items: make([]voItem, c.headings)}, {name: "Links", items: make([]voItem, c.links)}, {name: "Form Controls", items: make([]voItem, 3)}}
 		if got := voPageSummary(lists); got != c.want {
 			t.Errorf("%d headings, %d links: %q, want %q", c.headings, c.links, got, c.want)
 		}

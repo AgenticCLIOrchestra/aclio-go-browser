@@ -51,9 +51,10 @@ VoiceOver cursor (in a focused text field, all its text) and says it, then
 VO+Shift+Home / End do, VO+Shift+I the
 page's counts of headings, links, form controls, tables and landmarks, and
 VO+Command+N / F / ] (with Shift or [, back) move to the next auto web spot,
-frame or web spot (VO+Command+Shift+} sets one, VO+Command+Shift+{ removes
+frame or web spot (VO+Command+Shift+} sets one, pressed twice it is the
+sweet spot, first in the rotor's Web Spots list; VO+Command+Shift+{ removes
 it). VO+] / VO+[ move to the next / previous window spot of all (web spots
-and auto web spots). Hot spots, up to ten per page: VO+Shift+1 … 0 sets
+and auto web spots, the rotor's Window Spots list). Hot spots, up to ten per page: VO+Shift+1 … 0 sets
 that hot spot on the item in the VoiceOver cursor ("Hot spot 1 set"; again
 on its item, removes it), VO+1 … 0 jumps there, VO+Command+1 … 0 says its
 item without moving, VO+} / VO+{ move to the next / previous one, VO+Shift+X
@@ -66,8 +67,8 @@ only goes to images with alt text (its "Navigate Images" setting; when this
 preset changes it, or turns off VoiceOver's web announcements or its
 speaking of a table cell's row and column numbers, or turns on its table
 item grouping, you are told below). VoiceOver's rotor has its default lists
-(Headings, Links, Form Controls, Tables, Landmarks, Web Spots, and Articles
-when the page has any; no Images, Visited Links or Frames) unless this
+(Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots,
+and Articles when the page has any; no Images, Visited Links or Frames) unless this
 preset changes them, when you are told below which lists it has, in order;
 VO+Shift+I and the page load summary then count only the lists it has.
 VoiceOver's interaction keys act on the
