@@ -1304,7 +1304,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   takes Alt+ArrowDown / Alt+ArrowUp itself (a widget NVDA can't operate in browse mode, such as a combo box, or one
   that is collapsed or expanded, has auto complete or a popup), NVDA focuses it, silently as the focus is at its
   cursor, and hands it the key instead of moving by sentence. A collapsed one puts NVDA in focus mode, with its sound,
-  and focus landing on it again (its list closed) brings NVDA back to browse mode.
+  and focus landing on it again next (its list closed) brings NVDA back to browse mode; any other focus event first,
+  the document's when focus is lost included, forgets it (`currentExpandedControl`).
 - **Quick navigation:** H (heading), 1–6 (heading of that level), K (link), F (form field), E (edit field), B (button),
   X (check box), R (radio button), C (combo box), L (list), I (list item), G (graphic), D (landmark), T (table),
   S (separator), Q (block quote); with Shift, backwards. When there is none: "no next heading", "no previous link", ….
@@ -1495,7 +1496,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   ArrowDown would (the containers it enters too: "heading", "level 2", "Content") and puts its cursor at its start,
   the selection dropped and the review cursor following. Tab then goes on from the target, as after any reading key.
   The tree interceptor gets the event whatever its mode, so this happens in focus mode too. A focusable target takes
-  focus as well, which NVDA speaks as any focus change, its cursor moving there, so the scroll says nothing more.
+  focus as well, which NVDA speaks as any focus change, its cursor moving there, so the scroll says nothing more. One
+  that can't makes Chrome clear focus from the element that had it: focus is lost, and NVDA in focus mode says
+  "<title> document" after the target's line (see focus lost).
   Nothing happens in sleep mode or for a preset whose modes leave out browse mode, or for a target that isn't in the
   buffer; in on-demand speech mode the cursor moves silently. `history.pushState` / `replaceState` and going back or
   forward don't scroll to a fragment, so they don't count. VoiceOver follows the fragment its own way (see the
@@ -1585,6 +1588,7 @@ Each focus announcement comes from `preset.Announce(cur, prev, language)`, which
 - **Focus moved** (or nothing was focused before): the context focus has just entered, then the element, then its active descendant if it has one. The context is the landmarks, groups, lists and dialogs not shared with the previous focus, each as its name and role. The element is its name, value (an empty field's placeholder in its place, as Chromium gives it to VoiceOver, `AXPlaceholderValue`: "Birthday, MM/DD/YYYY, edit text"), states, role, position ("2 of 5") and description.
 - **Focus stayed on the same element:** only what changed: the new value (not an editable field's, as `preset.NVDAEditable` counts them: the session echoes its keys instead, see VoiceOver in an editable field), the states it just gained (e.g. `ticked` after Space on a checkbox), or the new active item when arrowing through a listbox.
 - **Nothing changed, nothing focused, or the element is hidden from screen readers:** nothing. When neither screen reader said anything since the last turn, the agent is told so.
+- **Focus lost** (the focused element removed from the DOM, hidden with `display:none`, `hidden` or `inert`, or blurred with `element.blur()`; a same-page link to a target that can't take focus too, Chrome clearing focus): Chromium makes the top document the focus (`BrowserAccessibilityManager::GetFocusFromThisOrDescendantFrame`: "if nothing is focused, then the top document has the focus"), and NVDA gets a focus event on it. In focus mode browseMode's `event_gainFocus` passes it on (`passThrough`), and the document speaks itself as focus: "<title> document" ("Checkout", "document"; the focused and read-only states left out, as for any focus speech), in NVDA's speech mode, cutting off the focus speech of the elements focus left in the same batch; NVDA stays in focus mode, with no sound. Not modelled: NVDA's `getObjectSpeech` may also read the line at the document's caret (or its first line) after "document" (e.g. "blank" when empty), unverified without Windows NVDA. In browse mode it returns silently, the cursor staying where it was. Either way it forgets the control Alt+ArrowDown expanded (see Expanding a control). Asleep NVDA says nothing; a focus arriving straight after (queued before it is processed) wins, as NVDA's focus events coalesce. The page notices a removed element without a `focusout` (Chrome fires none): its MutationObserver sees `document.activeElement` fall back to the body. Only the top document's loss is spoken, and VoiceOver says nothing for it.
 
 For example, tabbing into a radio group and then pressing the down arrow:
 

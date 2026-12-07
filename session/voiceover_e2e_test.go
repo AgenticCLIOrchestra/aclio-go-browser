@@ -571,9 +571,10 @@ func TestE2EVoiceOverCursorSamePageLink(t *testing.T) {
 		+ '<h2 id="main">Content</h2><p>After the heading</p>'`))
 	TakeAnnouncements(b)
 	voSteps(t, b, []voKeyStep{{"VO+ArrowRight", []string{"Skip to content", "link", linkHint}}})
-	// Follows the link: the URL is …#main.
-	if nvda, vo, _ := browseStep(t, b, press("VO+Space")); len(vo) != 0 || !reflect.DeepEqual(nvda, []string{"heading", "level 2", "Content"}) {
-		t.Errorf("VO+Space: VoiceOver %q, NVDA %q; want VoiceOver silent, NVDA the heading's line", vo, nvda)
+	// Follows the link: the URL is …#main. The heading can't take focus, so
+	// Chrome clears it (from the link clicked): NVDA says the document.
+	if nvda, vo, _ := browseStep(t, b, press("VO+Space")); len(vo) != 0 || !reflect.DeepEqual(nvda, []string{"heading", "level 2", "Content", "Blank", "document"}) {
+		t.Errorf("VO+Space: VoiceOver %q, NVDA %q; want VoiceOver silent, NVDA the heading's line and the document", vo, nvda)
 	}
 	voSteps(t, b, []voKeyStep{{"VO+ArrowRight", []string{"After the heading"}}})
 }
