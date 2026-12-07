@@ -354,8 +354,7 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 // attributes as Chromium reads them: a row or column header's aria-sort
 // (ariaSort), and any item's aria-current (ariaCurrent), which NVDA says as
 // focus enters it; and whether it is a <details> (preset.AXState's
-// DetailsElement), which VoiceOver speaks as "details", or a <select>
-// (SelectElement).
+// DetailsElement), which VoiceOver speaks as "details".
 func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
 	for i := range ctx {
 		if i >= len(ids) || ids[i] == 0 {
@@ -372,7 +371,6 @@ func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []
 			continue
 		}
 		ctx[i].State.DetailsElement = strings.EqualFold(desc.Node.NodeName, "details")
-		ctx[i].State.SelectElement = strings.EqualFold(desc.Node.NodeName, "select")
 		for j := 0; j+1 < len(desc.Node.Attributes); j += 2 {
 			switch name := strings.ToLower(desc.Node.Attributes[j]); {
 			case name == "aria-sort" && header:

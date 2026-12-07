@@ -141,7 +141,6 @@ func TestVoiceOverInstructions(t *testing.T) {
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Fruit")}, []string{"To display a list of options, press Control-Option-Space."}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Town"), AXState: AXState{Editable: true}}, []string{"To enter text in this field, type."}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Town"), AXState: AXState{Editable: true, HasPopup: ptr("listbox")}}, []string{"To enter text in this field, type."}},
-		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Town"), AXState: AXState{Editable: true, ReadOnly: true}}, nil},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Menu"), AXState: AXState{HasPopup: ptr("menu")}}, []string{"To display a list of options, press Control-Option-Space."}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Share"), AXState: AXState{HasPopup: ptr("dialog")}}, []string{"To display a list of options, press Control-Option-Space."}},
 		// A file input ("file upload button") is a button.
