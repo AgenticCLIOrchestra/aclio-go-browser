@@ -11,7 +11,8 @@ import (
 // VoiceOverDeleting, VoiceOverLinks, VoiceOverTextAttributes,
 // VoiceOverRepeatedPunctuation, VoiceOverRepeatedSpaces,
 // VoiceOverIndentation, VoiceOverMovingCursor, VoiceOverMisspelled and
-// VoiceOverNumbers set them. Each value is Apple's menu wording in lower
+// VoiceOverNumbers set them, with Verbosity > Speech's
+// VoiceOverSpeechVerbosity. Each value is Apple's menu wording in lower
 // case (where Apple prints only a description, its words: low confidence);
 // the empty string is VoiceOver's default. VoiceOver's Verbosity rotor
 // (VO+V) changes them for the session.
@@ -230,8 +231,30 @@ func VoiceOverNumbersSettings() []VoiceOverNumbers {
 	return []VoiceOverNumbers{VoiceOverNumbersWords, VoiceOverNumbersDigits}
 }
 
+// VoiceOverSpeechVerbosity is VoiceOver Utility's Verbosity > Speech >
+// "Default Speech Verbosity" (https://support.apple.com/guide/voiceover/cpvouverbgeneral/mac):
+// "Choose the default verbosity level—High, Medium, or Low—for items on the
+// screen." "By default, VoiceOver provides a high level of detail"
+// (https://support.apple.com/guide/voiceover/vo27984/mac). Apple doesn't
+// say what Medium or Low leave out, so the simulation speaks at High for
+// each (the session keeps the setting, for when that is known).
+type VoiceOverSpeechVerbosity string
+
+const (
+	VoiceOverSpeechVerbosityHigh   VoiceOverSpeechVerbosity = "high" // the default
+	VoiceOverSpeechVerbosityMedium VoiceOverSpeechVerbosity = "medium"
+	VoiceOverSpeechVerbosityLow    VoiceOverSpeechVerbosity = "low"
+)
+
+// VoiceOverSpeechVerbositySettings returns every VoiceOverSpeechVerbosity, in
+// Apple's order.
+func VoiceOverSpeechVerbositySettings() []VoiceOverSpeechVerbosity {
+	return []VoiceOverSpeechVerbosity{VoiceOverSpeechVerbosityHigh, VoiceOverSpeechVerbosityMedium, VoiceOverSpeechVerbosityLow}
+}
+
 // validateVoiceOverText reports each of p's VoiceOver text verbosity
-// settings that is neither empty (the default) nor one of VoiceOver's.
+// settings (and its default speech verbosity) that is neither empty (the
+// default) nor one of VoiceOver's.
 func validateVoiceOverText(p Preset) []error {
 	var errs []error
 	check := func(field, v string, ok bool) {
@@ -239,6 +262,7 @@ func validateVoiceOverText(p Preset) []error {
 			errs = append(errs, fmt.Errorf("%s: unknown setting %q", field, v))
 		}
 	}
+	check("VoiceOverSpeechVerbosity", string(p.VoiceOverSpeechVerbosity), slices.Contains(VoiceOverSpeechVerbositySettings(), p.VoiceOverSpeechVerbosity))
 	check("VoiceOverPunctuation", string(p.VoiceOverPunctuation), slices.Contains(VoiceOverPunctuations(), p.VoiceOverPunctuation))
 	check("VoiceOverTypingEcho", string(p.VoiceOverTypingEcho), slices.Contains(VoiceOverTypingEchoes(), p.VoiceOverTypingEcho))
 	check("VoiceOverCapitals", string(p.VoiceOverCapitals), slices.Contains(VoiceOverCapitalsSettings(), p.VoiceOverCapitals))

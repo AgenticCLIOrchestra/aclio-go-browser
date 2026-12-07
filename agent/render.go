@@ -344,16 +344,23 @@ that kind. VO+Shift+U speaks the address of the link VoiceOver's cursor is on.
 VO+I opens VoiceOver's Item Chooser, every item in the window in order, used
 as the rotor's lists are. VO+V opens VoiceOver's Verbosity rotor: ArrowRight /
 ArrowLeft go to the next / previous setting, saying it and its value
-("Punctuation Some"; then Typing Echo, Text Attributes, Capitals, Deleting
-Text, Links, Repeated Punctuation, Repeated Spaces, Line Indentation, Moving
-the Cursor, Misspelled Words, Numbers), ArrowUp / ArrowDown say each value, Space (or Return) selects
+("Verbosity High", VoiceOver's default speech verbosity; then Punctuation,
+Typing Echo, Text Attributes, Capitals, Deleting Text, Links, Repeated
+Punctuation, Repeated Spaces, Line Indentation, Moving the Cursor, Misspelled
+Words, Numbers), ArrowUp / ArrowDown say each value, Space (or Return) selects
 the one said, for the rest of the session, and Escape closes it. Keys go to
-it, not the page, until it closes.`
+it, not the page, until it closes. Verbosity Medium or Low is kept, but this
+simulation still speaks as at High (Apple doesn't document what they leave
+out), so unchanged speech after it is not a defect of the page.`
 
 // voiceOverTextDiffGuide says which of VoiceOver's Verbosity > Text settings
 // p sets to something other than VoiceOver's default, "" when none.
 func voiceOverTextDiffGuide(p preset.Preset) string {
 	var lines []string
+	switch p.VoiceOverSpeechVerbosity {
+	case preset.VoiceOverSpeechVerbosityMedium, preset.VoiceOverSpeechVerbosityLow:
+		lines = append(lines, fmt.Sprintf(`VoiceOver's default speech verbosity is %q, but this simulation speaks as at "high" (Apple doesn't document what the lower levels leave out): unchanged speech is not a defect of the page.`, p.VoiceOverSpeechVerbosity))
+	}
 	switch p.VoiceOverTypingEcho {
 	case preset.VoiceOverTypingCharacters:
 		lines = append(lines, `VoiceOver's typing echo is "characters": it says each typed character, not the word it finishes.`)

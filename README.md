@@ -181,6 +181,7 @@ type Preset struct {
     VoiceOverMovingCursor   preset.VoiceOverMovingCursor   // "When moving the cursor": "speak text the cursor passes" (default), "speak text to the right of the cursor"
     VoiceOverMisspelled     preset.VoiceOverMisspelled     // "When encountering a misspelled word": "do nothing" (default), "play tone", "speak attributes", "change pitch"
     VoiceOverNumbers        preset.VoiceOverNumbers        // "Read numbers as": "words" (default), "digits"
+    VoiceOverSpeechVerbosity preset.VoiceOverSpeechVerbosity // Verbosity > Speech > "Default Speech Verbosity": "high" (default), "medium", "low" (kept; speech stays as at High)
     VoiceOverStatusChanges   preset.VoiceOverStatusChanges   // Announcements > "When status text changes under VoiceOver cursor": "speak text" (default), "play tone", "do nothing"
     VoiceOverProgressChanges preset.VoiceOverProgressChanges // "When progress indicator changes under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
     VoiceOverRowChanges      preset.VoiceOverRowChanges      // "When number of rows change under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
@@ -672,11 +673,20 @@ does nothing, and the action's result says VoiceOver is off.
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
   [General commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)) changes VoiceOver Utility's Verbosity >
-  Text settings for the session. It opens on the list used last (Punctuation the first time), saying the list's name
-  and its current setting ("Punctuation", "Some"); ArrowRight / ArrowLeft go to the next / previous list (round),
-  saying the same; ArrowUp / ArrowDown say each setting in turn; Space (or Return) selects the one said, saying it
-  again, and the rotor stays open; Escape or Fn+Tab closes it. Every key goes to it while it is open (a `type`
-  action's characters too), reaching neither the page nor NVDA. The lists: Punctuation (All, Some, None), Typing Echo
+  Text settings and the default speech verbosity for the session. It opens on the list used last (Verbosity the first
+  time), saying the list's name and its current setting ("Verbosity", "High"); ArrowRight / ArrowLeft go to the next /
+  previous list (round), saying the same; ArrowUp / ArrowDown say each setting in turn; Space (or Return) selects the
+  one said, saying it again, and the rotor stays open; Escape or Fn+Tab closes it. Every key goes to it while it is
+  open (a `type` action's characters too), reaching neither the page nor NVDA. The first list, Verbosity (High,
+  Medium, Low; its name is low confidence), is Verbosity > Speech > "Default Speech Verbosity"
+  ([Speech](https://support.apple.com/guide/voiceover/cpvouverbgeneral/mac): "Choose the default verbosity level—High,
+  Medium, or Low—for items on the screen", and "To use the Verbosity rotor to change the default verbosity level while
+  working, press VO-V"); High is the default ("By default, VoiceOver provides a high level of detail",
+  [vo27984](https://support.apple.com/guide/voiceover/vo27984/mac)). Apple doesn't say what Medium or Low leave out, so
+  the level is kept (`voSpeechVerbosity`, the one place to add the omissions from evidence) but speech stays as at
+  High; the result of selecting Medium or Low says so, as does the agent's prompt. Per-control levels ("Additional
+  options") aren't simulated. The preset sets it as `VoiceOverSpeechVerbosity` (`session.SetVoiceOverSpeechVerbosity`).
+  The Text lists: Punctuation (All, Some, None), Typing Echo
   (Characters and Words, Words, Characters, Nothing) and Text Attributes (Do Nothing, Play Tone, Speak Attributes),
   which Apple documents, then Capitals (Change Pitch, Play Tone, Speak Cap, Do Nothing), Deleting Text (Change Pitch,
   Play Tone, Speak, Do Nothing) and Links (Speak, Change Pitch, Play Tone, Do Nothing), of medium confidence. Then

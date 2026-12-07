@@ -42,9 +42,17 @@ import (
 //     as" (votext.go). Their defaults keep what was simulated before they
 //     were (Apple states none: low confidence).
 //
-// The rotor (Apple's "Hear punctuation", "Change typing echo"): VO+V opens
-// it on the list used last (Punctuation the first time), saying the list's
-// name and its current setting ("Punctuation Some"). ArrowRight / ArrowLeft
+// With them it keeps Verbosity > Speech > "Default Speech Verbosity"
+// (https://support.apple.com/guide/voiceover/cpvouverbgeneral/mac: "High,
+// Medium, or Low"; High by default), which the preset's
+// VoiceOverSpeechVerbosity sets. Apple doesn't say what Medium or Low leave
+// out, so speech stays as at High (voSpeechVerbosity).
+//
+// The rotor (Apple's "Hear punctuation", "Change typing echo", and "To use
+// the Verbosity rotor to change the default verbosity level while working,
+// press VO-V"): VO+V opens it on the list used last (Verbosity, the default
+// speech verbosity, the first time; its name is low confidence), saying the
+// list's name and its current setting ("Verbosity High"). ArrowRight / ArrowLeft
 // go to the next / previous list, saying the same; ArrowUp / ArrowDown say
 // each setting in turn; Space (or Return) selects the one said, saying it
 // again, and the rotor stays open; Escape or Fn+Tab closes it. Every key goes
@@ -74,6 +82,38 @@ type voTextSettings struct {
 	// phonetic is Verbosity > Hints > "Append phonetic pronunciation to
 	// single characters" (SetVoiceOverPhoneticCharacters; voCapital).
 	phonetic bool
+	// speech is Verbosity > Speech > "Default Speech Verbosity"
+	// (SetVoiceOverSpeechVerbosity; voSpeechVerbosity).
+	speech preset.VoiceOverSpeechVerbosity
+}
+
+// voSpeechVerbosity is VoiceOver's default speech verbosity in s, High when
+// unset. It is the one place that reads the setting: Apple doesn't say what
+// Medium or Low leave out ("Choose the default verbosity level—High, Medium,
+// or Low—for items on the screen"), so nothing speaks otherwise for them
+// yet. What they omit, once documented, goes through here.
+func voSpeechVerbosity(s voTextSettings) preset.VoiceOverSpeechVerbosity {
+	if s.speech == "" {
+		return preset.VoiceOverSpeechVerbosityHigh
+	}
+	return s.speech
+}
+
+// voSpeechVerbosityNote is what a result adds when the speech verbosity is
+// set below High: the level is kept, but speech is as at High.
+func voSpeechVerbosityNote(s voTextSettings) string {
+	if voSpeechVerbosity(s) == preset.VoiceOverSpeechVerbosityHigh {
+		return ""
+	}
+	return " The level is set, but this simulation still speaks as at High: Apple doesn't document what Medium or Low leave out, so unchanged speech is not a defect of the page."
+}
+
+// SetVoiceOverSpeechVerbosity sets VoiceOver Utility's Verbosity > Speech >
+// "Default Speech Verbosity" for b (preset.Preset's VoiceOverSpeechVerbosity;
+// "" is High, the default). Speech stays as at High for each level
+// (voSpeechVerbosity). NVDA is unaffected.
+func SetVoiceOverSpeechVerbosity(b *Browser, v preset.VoiceOverSpeechVerbosity) {
+	setVoiceOverText(b, func(s *voTextSettings) { s.speech = v })
 }
 
 // voSpeakCap reports whether VoiceOver says "cap" before a capital letter.
@@ -241,11 +281,16 @@ func voVerbosityOf[T ~string](name string, labels []string, values []T, def T, f
 	}
 }
 
-// voVerbosityLists are the Verbosity rotor's lists, in order: Apple's
-// documented three, then the three of medium confidence, then the six of
-// low confidence (votext.go). Each list's
+// voVerbosityLists are the Verbosity rotor's lists, in order: the default
+// speech verbosity ("To use the Verbosity rotor to change the default
+// verbosity level while working, press VO-V"; its name on the rotor is low
+// confidence), Apple's documented three Text settings, then the three of
+// medium confidence, then the six of low confidence (votext.go). Each list's
 // settings are in VoiceOver Utility's order but Typing Echo's.
 var voVerbosityLists = []voVerbosityList{
+	voVerbosityOf("Verbosity", []string{"High", "Medium", "Low"},
+		preset.VoiceOverSpeechVerbositySettings(), preset.VoiceOverSpeechVerbosityHigh,
+		func(s *voTextSettings) *preset.VoiceOverSpeechVerbosity { return &s.speech }),
 	voVerbosityOf("Punctuation", []string{"All", "Some", "None"},
 		preset.VoiceOverPunctuations(), preset.VoiceOverPunctuationSome,
 		func(s *voTextSettings) *preset.VoiceOverPunctuation { return &s.punctuation }),
@@ -300,7 +345,7 @@ func voOpenVerbosity(a *announcer) string {
 	a.vo.menu = m
 	voShowVerbosity(a, m)
 	l := voVerbosityLists[list]
-	return fmt.Sprintf("%s opened on %s, now %q: ArrowRight / ArrowLeft go to the next / previous setting (Punctuation, Typing Echo, Text Attributes, Capitals, Deleting Text, Links, Repeated Punctuation, Repeated Spaces, Line Indentation, Moving the Cursor, Misspelled Words, Numbers), ArrowUp / ArrowDown say each value, Space selects the one said (for the session), Escape closes. Keys go to it, not the page.",
+	return fmt.Sprintf("%s opened on %s, now %q: ArrowRight / ArrowLeft go to the next / previous setting (Verbosity, Punctuation, Typing Echo, Text Attributes, Capitals, Deleting Text, Links, Repeated Punctuation, Repeated Spaces, Line Indentation, Moving the Cursor, Misspelled Words, Numbers), ArrowUp / ArrowDown say each value, Space selects the one said (for the session), Escape closes. Keys go to it, not the page.",
 		voVerbosityName, l.name, l.labels[m.sel])
 }
 
@@ -349,7 +394,11 @@ func voVerbosityKey(a *announcer, k key) string {
 			voSeedAttrs(a)
 		}
 		sayVO(a, l.labels[m.sel])
-		return fmt.Sprintf("%s set %s to %q for the session; it is still open (Escape closes it).", voVerbosityName, l.name, l.labels[m.sel])
+		note := ""
+		if l.name == "Verbosity" {
+			note = voSpeechVerbosityNote(a.voText)
+		}
+		return fmt.Sprintf("%s set %s to %q for the session; it is still open (Escape closes it).%s", voVerbosityName, l.name, l.labels[m.sel], note)
 	}
 	return voVerbosityName + " is open: that key does nothing there, and it reached neither the page nor NVDA (Escape closes it)."
 }

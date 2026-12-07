@@ -522,11 +522,13 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	p.VoiceOverMovingCursor = preset.VoiceOverMovingCursorRight
 	p.VoiceOverMisspelled = preset.VoiceOverMisspelledSpeak
 	p.VoiceOverNumbers = preset.VoiceOverNumbersDigits
+	p.VoiceOverSpeechVerbosity = preset.VoiceOverSpeechVerbosityLow
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
 		"VoiceOver's text verbosity settings here differ from its defaults.",
+		`VoiceOver's default speech verbosity is "low", but this simulation speaks as at "high"`,
 		"VoiceOver's punctuation level is All here",
 		`VoiceOver's typing echo is "words"`,
 		`VoiceOver says "cap" before a capital letter`,
@@ -557,6 +559,7 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	p.VoiceOverMovingCursor = preset.VoiceOverMovingCursorPassed
 	p.VoiceOverMisspelled = preset.VoiceOverMisspelledDoNothing
 	p.VoiceOverNumbers = preset.VoiceOverNumbersWords
+	p.VoiceOverSpeechVerbosity = preset.VoiceOverSpeechVerbosityHigh
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
 	}

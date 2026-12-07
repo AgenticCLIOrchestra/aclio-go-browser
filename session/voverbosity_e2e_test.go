@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // VO+V opens VoiceOver's Verbosity rotor: ArrowRight / ArrowLeft say a list
@@ -13,7 +14,8 @@ import (
 // the session, and Escape or Fn+Tab closes. Every key goes to the rotor while
 // it is open, reaching neither the page nor NVDA. Typing echo Words then
 // echoes only "hi" for "hi "; Speak Cap says "cap H"; Deleting Text Do Nothing
-// says nothing for Backspace. The six lists of votext.go take effect: numbers
+// says nothing for Backspace. The first list, Verbosity (the default speech
+// verbosity), keeps Medium, the result saying speech stays as at High. The six lists of votext.go take effect: numbers
 // as digits, repeated punctuation counted, "misspelled", the character right
 // of the caret, the indentation level. NVDA's echo is unchanged throughout.
 func TestE2EVoiceOverVerbosityRotor(t *testing.T) {
@@ -58,8 +60,9 @@ func TestE2EVoiceOverVerbosityRotor(t *testing.T) {
 	}
 	browseStep(t, b)
 
-	rotor("VO+V", "Punctuation", "Some")
+	rotor("VO+V", "Verbosity", "High")
 	rotor("h") // no command there
+	rotor("ArrowRight", "Punctuation", "Some")
 	rotor("ArrowRight", "Typing Echo", "Characters and Words")
 	rotor("ArrowDown", "Words")
 	rotor("Space", "Words")
@@ -91,7 +94,36 @@ func TestE2EVoiceOverVerbosityRotor(t *testing.T) {
 	// The settings stay for the session.
 	rotor("VO+V", "Deleting Text", "Do Nothing")
 	rotor("ArrowLeft", "Capitals", "Speak Cap")
+	rotor("ArrowLeft", "Text Attributes", "Do Nothing")
+	rotor("ArrowLeft", "Typing Echo", "Characters")
+	rotor("ArrowLeft", "Punctuation", "Some")
+	rotor("ArrowLeft", "Verbosity", "High")
+	rotor("ArrowUp") // the first setting: nothing said
+	rotor("ArrowDown", "Medium")
+	// Medium is kept, but the result says speech stays as at High.
+	nvda, said, results := browseStep(t, b, press("Space"))
+	if want := []string{"Medium"}; !reflect.DeepEqual(said, want) {
+		t.Errorf("Space on Verbosity: VoiceOver %q, want %q", said, want)
+	}
+	if len(nvda) > 0 {
+		t.Errorf("Space on Verbosity: NVDA heard it, saying %q", nvda)
+	}
+	if r := strings.Join(results, " "); !strings.Contains(r, `set Verbosity to "Medium"`) || !strings.Contains(r, "still speaks as at High") {
+		t.Errorf("Space on Verbosity: result %q doesn't say Medium is set but speech stays as at High", r)
+	}
+	b.announcer.mu.Lock()
+	level := voSpeechVerbosity(b.announcer.voText)
+	b.announcer.mu.Unlock()
+	if level != preset.VoiceOverSpeechVerbosityMedium {
+		t.Errorf("the session's speech verbosity is %q, want %q", level, preset.VoiceOverSpeechVerbosityMedium)
+	}
 	rotor("Escape")
+	// It is kept, and reported back; speech is as at High.
+	rotor("VO+V", "Verbosity", "Medium")
+	rotor("ArrowRight", "Punctuation", "Some")
+	rotor("ArrowLeft", "Verbosity", "Medium")
+	rotor("Escape")
+	expect("medium, speech as at high", []string{"cap A", "space"}, nil, typeText("#t", "A "))
 
 	// Text Attributes: Do Nothing (the default) says nothing of a change;
 	// Play Tone plays a tone before text whose bold, italic, underline or
@@ -112,7 +144,8 @@ func TestE2EVoiceOverVerbosityRotor(t *testing.T) {
 	}
 	vo("do nothing", []string{"Plain start"}, "VO+ArrowRight")
 	vo("do nothing", []string{"Bold middle"}, "VO+ArrowRight")
-	vo("open", []string{"Punctuation", "Some"}, "VO+V")
+	vo("open", []string{"Verbosity", "High"}, "VO+V")
+	vo("next", []string{"Punctuation", "Some"}, "ArrowRight")
 	vo("next", []string{"Typing Echo", "Characters and Words"}, "ArrowRight")
 	vo("next", []string{"Text Attributes", "Do Nothing"}, "ArrowRight")
 	vo("tone", []string{"Play Tone"}, "ArrowDown")
@@ -157,7 +190,7 @@ CSS.highlights.set('spelling', h);
 </script>`), "/")
 	vo("defaults", []string{"Room 123 is free!!!"}, "VO+ArrowRight")
 	vo("defaults", []string{"I saw teh cat."}, "VO+ArrowRight")
-	vo("open", []string{"Punctuation", "Some"}, "VO+V")
+	vo("open", []string{"Verbosity", "High"}, "VO+V")
 	vo("numbers", []string{"Numbers", "Words"}, "ArrowLeft")
 	vo("digits", []string{"Digits"}, "ArrowDown")
 	vo("select", []string{"Digits"}, "Space")

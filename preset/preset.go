@@ -176,6 +176,15 @@ type Preset struct {
 	// zero value is Words, taken as VoiceOver's default (low confidence).
 	// Digits says each digit of a number: "123" is "1 2 3".
 	VoiceOverNumbers VoiceOverNumbers
+	// VoiceOverSpeechVerbosity is VoiceOver Utility's Verbosity > Speech >
+	// "Default Speech Verbosity", for a preset that perceives the focused
+	// element: "Choose the default verbosity level—High, Medium, or Low—for
+	// items on the screen." The zero value is High, VoiceOver's default ("By
+	// default, VoiceOver provides a high level of detail"). Apple doesn't
+	// say what Medium or Low leave out, so VoiceOver still speaks as at High
+	// for them here; the setting is kept, and the Verbosity rotor (VO+V)
+	// shows and changes it. NVDA is unaffected.
+	VoiceOverSpeechVerbosity VoiceOverSpeechVerbosity
 	// VoiceOverStatusChanges is VoiceOver Utility's Verbosity >
 	// Announcements > "When status text changes under VoiceOver cursor", for
 	// a preset that perceives the focused element: the zero value is Speak

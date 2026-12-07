@@ -871,13 +871,20 @@ func TestVoiceOverKeys(t *testing.T) {
 		}
 		return got
 	}
-	if got := a.said; len(got) != 2 || got[0].Text != "Punctuation" || got[1].Text != "Some" {
-		t.Errorf("opening said %v, want Punctuation, Some", got)
+	if got := a.said; len(got) != 2 || got[0].Text != "Verbosity" || got[1].Text != "High" {
+		t.Errorf("opening said %v, want Verbosity, High", got)
 	}
 	for _, c := range []struct {
 		key  string
 		want []string
 	}{
+		// The default speech verbosity first: High, Medium, Low.
+		{"ArrowUp", nil}, // the first setting
+		{"ArrowDown", []string{"Medium"}},
+		{"ArrowDown", []string{"Low"}},
+		{"ArrowDown", nil}, // the last setting
+		{"Space", []string{"Low"}},
+		{"ArrowRight", []string{"Punctuation", "Some"}},
 		{"ArrowRight", []string{"Typing Echo", "Characters and Words"}},
 		{"ArrowDown", []string{"Words"}},
 		{"ArrowDown", []string{"Characters"}},
@@ -887,6 +894,7 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"ArrowUp", []string{"Words"}},
 		{"Space", []string{"Words"}},
 		{"ArrowLeft", []string{"Punctuation", "Some"}},
+		{"ArrowLeft", []string{"Verbosity", "Low"}},
 		// Back from the first list: the six of votext.go, the last first.
 		{"ArrowLeft", []string{"Numbers", "Words"}},
 		{"ArrowDown", []string{"Digits"}},
@@ -933,7 +941,7 @@ func TestVoiceOverKeys(t *testing.T) {
 	if a.vo.menu == nil {
 		t.Fatal("the Verbosity rotor closed before Escape")
 	}
-	want := voTextSettings{typing: preset.VoiceOverTypingWords, links: preset.VoiceOverLinksDoNothing, capitals: preset.VoiceOverCapitalsSpeakCap, attributes: preset.VoiceOverTextAttributesPlayTone,
+	want := voTextSettings{speech: preset.VoiceOverSpeechVerbosityLow, typing: preset.VoiceOverTypingWords, links: preset.VoiceOverLinksDoNothing, capitals: preset.VoiceOverCapitalsSpeakCap, attributes: preset.VoiceOverTextAttributesPlayTone,
 		numbers: preset.VoiceOverNumbersDigits, misspelled: preset.VoiceOverMisspelledSpeak, cursor: preset.VoiceOverMovingCursorRight,
 		indentation: preset.VoiceOverIndentationLevel, repeatedSpaces: preset.VoiceOverRepeatedSpacesCount, repeatedPunct: preset.VoiceOverRepeatedPunctuationCount}
 	if a.voText != want {
