@@ -85,4 +85,33 @@ x.addEventListener('click', () => x.setAttribute('aria-expanded', x.getAttribute
 
 	// Not on the cursor's item: nothing.
 	step("elsewhere", nil, nil, js(`document.getElementById('c').setAttribute('aria-checked', 'false')`))
+
+	// A watched hot spot (VO+Command+Shift+number): a change to its item's
+	// text or value is said as its new text, by VoiceOver alone, wherever
+	// the cursor is; once, with the cursor on it. Unwatched, or removed,
+	// nothing.
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<p id="chat">No messages</p><div role="slider" id="v" aria-label="Volume" aria-valuenow="3"></div>')`))
+	TakeAnnouncements(b)
+	browseStep(t, b, press("VO+Shift+End"), press("VO+ArrowLeft")) // the chat
+	step("set hot spot", []string{"Hot spot 1 set"}, nil, press("VO+Shift+1"))
+	step("change, not watched", nil, nil, js(`document.getElementById('chat').textContent = 'Ann: hi'`))
+	step("watch", []string{"Watching hot spot 1"}, nil, press("VO+Command+Shift+1"))
+	browseStep(t, b, press("VO+Shift+Home"))
+	step("watched change", []string{"Bob: hello"}, nil, js(`document.getElementById('chat').textContent = 'Bob: hello'`))
+	step("same text", nil, nil, js(`document.getElementById('chat').textContent = 'Bob: hello'`))
+	step("describe", []string{"Bob: hello"}, nil, press("VO+Command+1"))
+	step("jump", []string{"Bob: hello"}, nil, press("VO+1"))
+	step("watched change, cursor on it", []string{"Cy: hey"}, nil, js(`document.getElementById('chat').textContent = 'Cy: hey'`))
+	// A value: the slider's, watched from elsewhere.
+	browseStep(t, b, press("VO+Shift+End"))
+	step("set hot spot 2", []string{"Hot spot 2 set"}, nil, press("VO+Shift+2"))
+	step("watch 2", []string{"Watching hot spot 2"}, nil, press("VO+Command+Shift+2"))
+	browseStep(t, b, press("VO+Shift+Home"))
+	step("watched value", []string{"7"}, nil, js(`document.getElementById('v').setAttribute('aria-valuenow', '7')`))
+	step("unwatch", []string{"Stopped watching hot spot 1"}, nil, press("VO+Command+Shift+1"))
+	step("unwatched change", nil, nil, js(`document.getElementById('chat').textContent = 'Dee: bye'`))
+	step("jump to 2", []string{"Volume slider"}, nil, press("VO+2"))
+	step("remove watched 2", []string{"Hot spot 2 removed"}, nil, press("VO+Shift+2"))
+	browseStep(t, b, press("VO+Shift+Home"))
+	step("removed hot spot's change", nil, nil, js(`document.getElementById('v').setAttribute('aria-valuenow', '9')`))
 }

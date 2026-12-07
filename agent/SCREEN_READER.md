@@ -35,7 +35,15 @@ VO+Shift+Home / End do, VO+Shift+I the
 page's counts of headings, links, form controls, tables and landmarks, and
 VO+Command+N / F / ] (with Shift or [, back) move to the next auto web spot,
 frame or web spot (VO+Command+Shift+} sets one, VO+Command+Shift+{ removes
-it). By
+it). VO+] / VO+[ move to the next / previous window spot of all (web spots
+and auto web spots). Hot spots, up to ten per page: VO+Shift+1 … 0 sets
+that hot spot on the item in the VoiceOver cursor ("Hot spot 1 set"; again
+on its item, removes it), VO+1 … 0 jumps there, VO+Command+1 … 0 says its
+item without moving, VO+} / VO+{ move to the next / previous one, VO+Shift+X
+opens the Hot Spot Chooser, and VO+Command+Shift+1 … 0 toggles watching it:
+while watched, a change to its text or value is said by VoiceOver alone as
+its new text, wherever the cursor is (the way to test a chat area or status
+line that isn't a live region). By
 default an image with no alt text is not a VoiceOver cursor item: VoiceOver
 only goes to images with alt text (its "Navigate Images" setting; when this
 preset changes it, or turns off VoiceOver's web announcements or its

@@ -140,6 +140,10 @@ type voState struct {
 	// playwright.Page), then per URL (without its fragment), the
 	// backendDOMNodeIds of their items, for the session.
 	spots map[any]map[string][]int
+	// hot are the hot spots set with VO-Shift-[number]: per tab (by its
+	// playwright.Page), then per URL (without its fragment), ten by number
+	// key, for the session (vohotspot.go).
+	hot map[any]map[string]*voHotSpots
 	// watch is the item under the VoiceOver cursor the page watches for
 	// changes (vocursorchange.go).
 	watch voWatch
@@ -528,6 +532,13 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 		return true, msg, err
 	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && voBracket(k) != "":
 		return voWebSpotKey(a, voBracket(k))
+	case !k.cmd && !k.meta && !k.ctrl && !k.alt && !k.nvda && !k.fn && voBracket(k) != "":
+		return voSpotKey(a, voBracket(k)) // hot spots, window spots (vohotspot.go)
+	case !k.ctrl && !k.alt && !k.nvda && voIsHotSpotKey(k):
+		d, shift, _ := voHotSpotDigit(k)
+		return voHotSpotKey(a, d, shift, k.cmd || k.meta)
+	case shiftVO && base == "x":
+		return voOpenHotSpotChooser(a)
 	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && isLetterKey(k):
 		if base == "y" { // a table's next / previous column (votable.go)
 			msg, err := voCursorKey(a, k)
@@ -692,6 +703,8 @@ func voMenuName(m *voMenu) string {
 		return voVerbosityName
 	case m.actions != nil:
 		return "VoiceOver's Actions menu"
+	case m.chooser && len(m.lists) == 1 && m.lists[0].name == voWords["hotSpotChooser"]:
+		return "VoiceOver's Hot Spot Chooser"
 	case m.chooser:
 		return "VoiceOver's Item Chooser"
 	}
@@ -1094,18 +1107,7 @@ func voWebSpotKey(a *announcer, which string) (bool, *string, error) {
 		sayVO(a, voWebSpotSpeech(true))
 		return handled("VoiceOver set a web spot on the item in its cursor (VO+Command+] / VO+Command+[ move between this page's web spots); the key reached neither NVDA nor the page.")
 	}
-	scope := voScope(buf)
-	var items []voItem
-	for _, id := range spots {
-		if n, ok := buf.byBackend[id]; ok && voReaches(buf, n, scope) {
-			text := preset.VoiceOverItem(a.lang, buf.nodes[n].field)
-			if buf.nodes[n].internal == "StaticText" {
-				text = voNodeText(buf, n)
-			}
-			items = append(items, voItem{node: n, text: text})
-		}
-	}
-	slices.SortFunc(items, func(x, y voItem) int { return buf.orderOf[x.node] - buf.orderOf[y.node] })
+	items := voSpotItems(a, buf, spots)
 	forward := which == "]"
 	dir := map[bool]string{true: "next", false: "previous"}[forward]
 	it, ok := voNext(a, buf, items, forward)
@@ -3436,7 +3438,8 @@ const (
 // lists the commands, not what VoiceOver says for them); and VO-T's text
 // attributes and their changes (voattributes.go; low confidence);
 // and the counts and words of the Verbosity > Text settings votext.go
-// simulates (low confidence).
+// simulates (low confidence); and the hot spots' confirmations, watching
+// toggle and chooser (vohotspot.go; low confidence).
 var voWords = map[string]string{
 	"actions":                 "Actions",
 	string(voPressAction):     "Press",
@@ -3511,6 +3514,14 @@ var voWords = map[string]string{
 	"modifierControl": "control",
 	"modifierOption":  "option",
 	"modifierCommand": "command",
+
+	// Hot spots (vohotspot.go; low confidence: Apple names the commands and
+	// the Hot Spot Chooser but prints no words for them).
+	"hotSpotSet":      "Hot spot %d set",
+	"hotSpotRemoved":  "Hot spot %d removed",
+	"hotSpotWatchOn":  "Watching hot spot %d",
+	"hotSpotWatchOff": "Stopped watching hot spot %d",
+	"hotSpotChooser":  "Hot Spot Chooser",
 }
 
 // voClickableRoles are the roles Chromium's ui::IsClickable has (the

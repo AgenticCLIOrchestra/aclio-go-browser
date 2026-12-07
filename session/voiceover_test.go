@@ -72,6 +72,15 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Shift+ArrowUp", key{base: "ArrowUp", shift: true, vo: true}},
 		{"VO+ArrowLeft", key{base: "ArrowLeft", vo: true}},
 		{"VO+Enter", key{base: "Enter", vo: true}},
+		// Hot spots and window spots.
+		{"VO+1", key{base: "1", vo: true}},
+		{"VO+Shift+0", key{base: "0", shift: true, vo: true}},
+		{"VO+Command+3", key{base: "3", vo: true, cmd: true}},
+		{"VO+Command+Shift+Digit4", key{base: "Digit4", shift: true, vo: true, cmd: true}},
+		{"VO+Shift+X", key{base: "x", shift: true, vo: true}},
+		{"VO+}", key{base: "}", vo: true}},
+		{"VO+Shift+[", key{base: "[", shift: true, vo: true}},
+		{"VO+]", key{base: "]", vo: true}},
 	} {
 		if got := parseKey(c.in); got != c.want {
 			t.Errorf("parseKey(%q) = %+v, want %+v", c.in, got, c.want)
@@ -590,6 +599,14 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+ArrowLeft", "vo+arrowleft", "Control+Alt+ArrowLeft"},
 		{"VO+ArrowRight", "vo+arrowright", "Control+Alt+ArrowRight"},
 		{"VO+Return", "vo+return", "Control+Alt+Return"},
+		{"VO+1", "vo+1", "Control+Alt+1"},
+		{"VO+Digit2", "vo+2", "Control+Alt+Digit2"},
+		{"VO+Shift+3", "vo+shift+3", "Control+Alt+Shift+3"},
+		{"VO+Command+4", "vo+cmd+4", "Control+Alt+Meta+4"},
+		{"VO+Command+Shift+0", "vo+shift+cmd+0", "Control+Alt+Shift+Meta+0"},
+		{"VO+Shift+X", "vo+shift+x", "Control+Alt+Shift+x"},
+		{"VO+]", "vo+]", "Control+Alt+]"},
+		{"VO+[", "vo+[", "Control+Alt+["},
 	} {
 		k := parseKey(c.key)
 		if !k.vo || k.nvda {
@@ -612,6 +629,18 @@ func TestVoiceOverKeys(t *testing.T) {
 		"VO+Shift+Fn+F5":         "Move the VoiceOver cursor to the mouse pointer",
 		"VO+Fn+Command+F5":       "Move the mouse pointer to the VoiceOver cursor",
 		"VO+Command+Shift+Space": "Perform a sticky mouse down or mouse up",
+		// Hot spots, in any of the ways a caller may write the number key,
+		// and the window spot keys.
+		"VO+Shift+1": "Set or remove hot spot 1", "VO+!": "Set or remove hot spot 1", "VO+Shift+Digit1": "Set or remove hot spot 1",
+		"VO+0": "Jump to hot spot 0", "VO+Digit9": "Jump to hot spot 9",
+		"VO+Command+5":       "Hear a description of hot spot 5",
+		"VO+Command+Shift+7": "Toggle watching hot spot 7 for changes", "VO+Command+&": "Toggle watching hot spot 7 for changes",
+		"VO+Shift+X": "Open the Hot Spot Chooser",
+		"VO+}":       "Move to the next hot spot", "VO+Shift+]": "Move to the next hot spot", "VO+Shift+BracketLeft": "Move to the previous hot spot",
+		"VO+]":           "Move to the next window spot (automatically created spots and spots you created)",
+		"VO+BracketLeft": "Move to the previous window spot (automatically created spots and spots you created)",
+		"VO+Command+]":   "Move to the next web spot",
+		"VO+Fn+3":        "Describe the item in the VoiceOver cursor",
 	} {
 		if got := voCommandDoc(parseKey(in)); got != want {
 			t.Errorf("voCommandDoc(%s) = %q, want %q", in, got, want)
@@ -653,6 +682,26 @@ func TestVoiceOverKeys(t *testing.T) {
 		if got := voBracket(parseKey(in)); got != want {
 			t.Errorf("voBracket(%s) = %q, want %q", in, got, want)
 		}
+	}
+	// The hot spot number keys: a digit, Playwright's DigitN, or the
+	// character Shift gives it (Shift then implied); Fn with a digit is a
+	// function key.
+	for _, c := range []struct {
+		in           string
+		digit        int
+		shift, found bool
+	}{
+		{"VO+1", 1, false, true}, {"VO+Shift+0", 0, true, true}, {"VO+Command+Digit5", 5, false, true},
+		{"VO+@", 2, true, true}, {"VO+Command+)", 0, true, true},
+		{"VO+Fn+3", 0, false, false}, {"VO+X", 0, false, false}, {"VO+F3", 0, false, false},
+	} {
+		d, shift, ok := voHotSpotDigit(parseKey(c.in))
+		if d != c.digit || shift != c.shift || ok != c.found {
+			t.Errorf("voHotSpotDigit(%s) = %d, %v, %v; want %d, %v, %v", c.in, d, shift, ok, c.digit, c.shift, c.found)
+		}
+	}
+	if len(voHotSpotCommands()) != 40 {
+		t.Errorf("%d hot spot commands, want 4 for each of 10 numbers", len(voHotSpotCommands()))
 	}
 	// VO+V's Verbosity rotor: ArrowRight / ArrowLeft say a list and its
 	// setting, ArrowUp / ArrowDown each setting, Space selects (the rotor

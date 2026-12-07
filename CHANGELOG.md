@@ -18,6 +18,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - NVDA is unchanged: its toggle key report ("caps lock on", "num lock off", in the modes it had it), its lowercase-with-Caps-Lock beep and its table speech are as before, whatever these settings; it still says nothing for a lone modifier
 
+## [0.196.0] - 2026-12-07
+
+### Added
+- VoiceOver's hot spots and window spot keys (Apple's [navigation commands](https://support.apple.com/guide/voiceover/cpvokys04/mac) and [hot spots](https://support.apple.com/guide/voiceover/vo14092/mac); `session/vohotspot.go`), instead of falling through to the cursor keys. Up to ten hot spots, one for each number key, are kept per tab and URL (its fragment aside) for the session, as web spots are, each on an item of the VoiceOver cursor (a run of text's on its element, so the page replacing the text keeps it); with none, `(sound: not found)`:
+  - **VO+Shift+1 … 0** sets that hot spot on the item in VoiceOver's cursor ("Hot spot 1 set"), or removes it with the cursor on its item ("Hot spot 1 removed")
+  - **VO+1 … 0** jumps there as a rotor jump does; **VO+Command+1 … 0** says its item without moving
+  - **VO+Command+Shift+1 … 0** toggles watching it ("Watching hot spot 1" / "Stopped watching hot spot 1"): while watched, a change to its item's text or value is said by VoiceOver alone as the item's new text, wherever its cursor is. The page watches it by its backendDOMNodeId beside the item under the cursor (`hotspot()` in the announcer's page side, a "hotspot" cursor entry); a change focus speech, a live region or the cursor's own change announcements say already is said once
+  - **VO+Shift+X** opens the Hot Spot Chooser, the hot spots by number, a menu like the Item Chooser
+  - **VO+} / VO+{** move to the next / previous hot spot; **VO+] / VO+[** to the next / previous window spot of all, web spots and auto web spots (VO+Command+] / [ keep to the web spots set)
+  - Apple prints none of the words: the confirmations, the toggle's words and the chooser's name are low confidence, kept in `voWords`. `VO+Shift+!` and Playwright's `Digit1` work too
+- The keys are in `voCommandTable` (the Commands menu's Navigation list and keyboard help: "Set or remove hot spot 1", "Jump to hot spot 1", "Hear a description of hot spot 1", "Toggle watching hot spot 1 for changes", "Open the Hot Spot Chooser", "Move to the next hot spot", "Move to the next window spot (automatically created spots and spots you created)", …), the README, `agent/SCREEN_READER.md` and the agent's find guide
+- `TestParseKeyVoiceOver`, `TestVoiceOverKeys`, `TestE2EVoiceOverRotor` (hot spots beside web spots, window spots), `TestE2EVoiceOverItemChooser` (the Hot Spot Chooser), `TestE2EVoiceOverCursorChanges` (watched changes) and `TestE2EVoiceOverHelpMenus` cover them
+
+### Changed
+- NVDA is unchanged: VO keys never reach it, and it hears no watched hot spot's change
+
 ## [0.194.0] - 2026-12-07
 
 ### Added
@@ -2221,6 +2237,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.196.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.195.0...v0.196.0
 [0.195.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.194.0...v0.195.0
 [0.194.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.193.0...v0.194.0
 [0.193.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.192.0...v0.193.0

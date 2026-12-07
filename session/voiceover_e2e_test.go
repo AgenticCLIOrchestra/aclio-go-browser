@@ -118,6 +118,40 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 		{"VO+Command+N", []string{voSoundNotFound}},
 		{"VO+Shift+I", []string{"4 headings, 3 links, 1 form control, 0 tables, 2 landmarks"}},
 		{"VO+Command+F", []string{voSoundNotFound}}, // no frames
+		// Hot spots: VO+Shift+number sets one on the cursor's item (or
+		// removes it, on it), VO+number jumps there, VO+Command+number
+		// describes it without moving, VO+} / VO+{ move between them in the
+		// page's order; with none, voSoundNotFound.
+		{"VO+}", []string{voSoundNotFound}},
+		{"VO+1", []string{voSoundNotFound}},
+		{"VO+Command+1", []string{voSoundNotFound}},
+		{"VO+Shift+X", []string{voSoundNotFound}},
+		{"VO+Shift+1", []string{"Hot spot 1 set"}}, // on Details
+		{"VO+Command+Shift+N", []string{"Prices heading level 2"}},
+		{"VO+Shift+2", []string{"Hot spot 2 set"}},
+		{"VO+Command+1", []string{"Details heading level 3"}}, // the cursor stays on Prices
+		{"VO+{", []string{voSoundNotFound}},
+		{"VO+}", []string{"Details heading level 3"}},
+		{"VO+}", []string{voSoundNotFound}},
+		{"VO+{", []string{"Prices heading level 2"}},
+		{"VO+1", []string{"Details heading level 3"}},
+		{"VO+Shift+1", []string{"Hot spot 1 removed"}},
+		{"VO+1", []string{voSoundNotFound}},
+		{"VO+2", []string{"Prices heading level 2"}},
+		// Window spots: VO+] / VO+[ move over all of them, the web spots set
+		// (the end paragraph) and the auto web spots (headings, landmarks);
+		// VO+Command+] / [ over the web spots alone.
+		{"VO+Command+Shift+}", []string{"Web spot created"}}, // on Prices
+		{"VO+Command+N", []string{"Details heading level 3"}},
+		{"VO+ArrowRight", []string{"The end."}},
+		{"VO+Command+Shift+}", []string{"Web spot created"}},
+		{"VO+[", []string{"Details heading level 3"}},
+		{"VO+[", []string{"Prices heading level 2"}},
+		{"VO+[", []string{"Products heading level 2"}},
+		{"VO+]", []string{"Prices heading level 2"}},
+		{"VO+Command+]", []string{"The end."}},
+		{"VO+]", []string{voSoundNotFound}},
+		{"VO+Command+[", []string{"Prices heading level 2"}},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		if !reflect.DeepEqual(vo, c.want) || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "reach") {
@@ -270,6 +304,39 @@ func TestE2EVoiceOverItemChooser(t *testing.T) {
 	a.mu.Unlock()
 	if open {
 		t.Error("the Item Chooser is still open after Return")
+	}
+
+	// VO+Shift+X opens the Hot Spot Chooser, the page's hot spots by number
+	// (1 to 9, then 0), as the Item Chooser works: typing filters it, Return
+	// goes to the item, Escape closes. With none, voSoundNotFound.
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+Shift+X", []string{voSoundNotFound}, "no hot spots"},
+		{"VO+Shift+0", []string{"Hot spot 0 set"}, "set hot spot 0"}, // on The end.
+		{"VO+Command+ArrowUp", []string{"Details heading level 3"}, "previous item"},
+		{"VO+Shift+3", []string{"Hot spot 3 set"}, "set hot spot 3"},
+		{"VO+Command+ArrowUp", []string{"Prices heading level 2"}, "previous item"},
+		{"VO+Shift+X", []string{"Hot Spot Chooser", "Details heading level 3"}, "2 items"},
+		{"ArrowDown", []string{"The end."}, "item 2 of 2"},
+		{"Escape", nil, "Hot Spot Chooser closed without moving"},
+		{"VO+Shift+X", []string{"Hot Spot Chooser", "Details heading level 3"}, "2 items"},
+		{"e", nil, "2 items"},
+		{"n", []string{"The end."}, "1 item"},
+		{"Enter", []string{"The end."}, "Hot Spot Chooser closed and VoiceOver's cursor moved"},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if !sameSpeech(vo, c.want) || len(nvda) != 0 || len(results) == 0 || !strings.Contains(results[len(results)-1], c.result) {
+			t.Errorf("%s: VoiceOver %q (NVDA %q), results %q; want %q, %q", c.key, vo, nvda, results, c.want, c.result)
+		}
+	}
+	if voMenuOpen(b) {
+		t.Error("the Hot Spot Chooser is still open after Return")
+	}
+	if _, vo, _ := browseStep(t, b, press("VO+3")); !reflect.DeepEqual(vo, []string{"Details heading level 3"}) {
+		t.Errorf("VO+3 after the Hot Spot Chooser: VoiceOver %q", vo)
 	}
 }
 
@@ -1772,6 +1839,13 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Fn+F5"), []string{"Control-Option-Fn-F5", "Describe the item under the mouse pointer"}, "described this key")
 	step(press("VO+Shift+Fn+F5"), []string{"Control-Option-Shift-Fn-F5", "Move the VoiceOver cursor to the mouse pointer"}, "described this key")
 	step(press("VO+Fn+Command+F5"), []string{"Control-Option-Command-Fn-F5", "Move the mouse pointer to the VoiceOver cursor"}, "described this key")
+	// The hot spot and window spot keys, described, not done.
+	step(press("VO+Shift+1"), []string{"Control-Option-Shift-1", "Set or remove hot spot 1"}, "described this key")
+	step(press("VO+3"), []string{"Control-Option-3", "Jump to hot spot 3"}, "described this key")
+	step(press("VO+Command+Shift+0"), []string{"Control-Option-Shift-Command-0", "Toggle watching hot spot 0 for changes"}, "described this key")
+	step(press("VO+Shift+X"), []string{"Control-Option-Shift-X", "Open the Hot Spot Chooser"}, "described this key")
+	step(press("VO+}"), []string{"Control-Option-Right Brace", "Move to the next hot spot"}, "described this key")
+	step(press("VO+["), []string{"Control-Option-Left Bracket", "Move to the previous window spot (automatically created spots and spots you created)"}, "described this key")
 	step(press("VO+Command+Shift+Space"), []string{"Control-Option-Shift-Command-Space", "Perform a sticky mouse down or mouse up"}, "described this key")
 	if after := cursor(); after != before {
 		t.Errorf("keyboard help moved the VoiceOver cursor from %d to %d", before, after)

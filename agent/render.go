@@ -651,7 +651,14 @@ VO+Shift+G find it again forwards / backwards. VO+Command+N / VO+Command+F
 (with Shift, back) move to the next auto web spot (a heading or landmark) /
 frame. VO+Command+Shift+} sets a web spot on the item in the VoiceOver cursor
 ("Web spot created"), VO+Command+Shift+{ removes it, and VO+Command+] /
-VO+Command+[ move to the next / previous web spot (kept per tab and page).
+VO+Command+[ move to the next / previous web spot (kept per tab and page);
+VO+] / VO+[ to the next / previous window spot of all (web and auto web
+spots). Hot spots: VO+Shift+1 … 0 sets that one on the cursor's item ("Hot
+spot 1 set"; on its item again, removes it), VO+1 … 0 jumps there,
+VO+Command+1 … 0 says its item, VO+} / VO+{ move between them, VO+Shift+X
+opens the Hot Spot Chooser, and VO+Command+Shift+1 … 0 toggles watching it:
+a change to its text or value is then said by VoiceOver as its new text,
+wherever the cursor is.
 VoiceOver says the item it lands on; "(sound: not found)" means it found
 nothing (it plays a sound).
 VO+Q turns single-key Quick Nav on and off: letters outside text fields then
