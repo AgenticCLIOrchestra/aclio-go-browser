@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.190.0] - 2026-12-07
+
+### Added
+- VoiceOver speaks the page's JavaScript dialogs (`alert()`, `confirm()`, `prompt()`, `beforeunload`) while it is on (NVDA in focus mode), as Chrome on macOS hands its views tab-modal dialog to it (`ax_platform_node_cocoa.mm`). With VoiceOver Utility › Verbosity › Announcements' "Automatically speak text in dialog boxes" ("Hear labels and other text in dialogs") taken as on, its default (low confidence), it says, as the dialog opens, its title, its role word and its message, then the focused control as its focus speech words it, name then role: "<site> says", "dialog", "Saved", "OK", "button"; for `prompt()` the field, named with the message, "Name?", "Ann", "edit text"; `beforeunload` "Leave site?", "dialog", "Changes you made may not be saved.", "Leave", "button". Apple prints no words: the order is of medium confidence; the role word, "dialog" (Chrome's dialog sets no window role, views' default being the dialog role; an alert dialog's would be "alert dialog"), is of medium to low confidence and kept in `voWords`
+- Tab and Shift+Tab in the dialog are spoken in VoiceOver's words ("Cancel", "button"); typing and Backspace in `prompt()` are echoed as VoiceOver's typing echo has it (`voiceOverEdit`, its typing and deleting settings); the keys cut off what VoiceOver was saying, as on the page
+- VO+ArrowRight / VO+ArrowLeft move the VoiceOver cursor over the dialog's title, message and controls, playing `(sound: boundary)` at either end; keyboard focus follows it onto a control, both readers hearing the focus change, as on the page (unless cursor tracking is off). VO+Space presses the button the cursor is on (on the field, focuses it). Its other VO keys do nothing in the dialog, and with VoiceOver off a VO key says so. This replaces the no-op that said VoiceOver's handling isn't simulated
+- When the dialog closes, VoiceOver speaks the page's focus again, as NVDA does (the focused element, or the web area with nothing focused)
+- NVDA is unchanged: its speech of the dialog and its keys are as before. "When system dialogs are displayed" (a tone every 30 seconds) isn't simulated: the dialog is the tab's, not the system's
+- `TestE2EJavaScriptDialogs` now expects VoiceOver's speech for alert, prompt and beforeunload (with Tab, Shift+Tab and typing), its VO keys in an alert, and its silence in browse mode (confirm)
+
+### Changed
+- The README's JavaScript dialogs paragraph and `agent/SCREEN_READER.md` describe VoiceOver's speech of the dialog instead of saying it isn't simulated
+
 ## [0.189.0] - 2026-12-07
 
 ### Added
@@ -53,7 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TestE2EJavaScriptDialogs` and `TestJSDialogTitle` cover it
 
 ### Changed
-- VoiceOver's handling of JavaScript dialogs isn't simulated: the dialog's speech is NVDA's alone and VoiceOver's feed is unchanged; the page's reaction to the answer is heard by both. Without a preset that announces, Playwright dismisses dialogs as before
+- The page's reaction to the answer is heard by both screen readers (VoiceOver's speech of the dialog itself came in 0.190.0). Without a preset that announces, Playwright dismisses dialogs as before
 - The README (a JavaScript dialogs paragraph after browseable messages) and `agent/SCREEN_READER.md` describe it
 
 ## [0.185.0] - 2026-12-07

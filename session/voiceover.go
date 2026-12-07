@@ -3323,6 +3323,14 @@ var voWords = map[string]string{
 	// words for it).
 	"groupTablesOn":  "Table item grouping on",
 	"groupTablesOff": "Table item grouping off",
+
+	// A JavaScript dialog's role word (jsdialog.go): Chrome's tab-modal
+	// dialog sets no window role, so it has views' DialogDelegate default,
+	// the dialog role, which VoiceOver speaks as Chromium's role description
+	// "dialog" (IDS_AX_ROLE_DIALOG; an alert dialog's would be "alert
+	// dialog", IDS_AX_ROLE_ALERT_DIALOG). Medium/low confidence: Chromium's
+	// Mac mapping of the window isn't quoted, and Apple prints no words.
+	"jsDialog": "dialog",
 }
 
 // voClickableRoles are the roles Chromium's ui::IsClickable has (the

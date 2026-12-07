@@ -45,9 +45,25 @@ import (
 // reader (no StartAnnouncing) no handler is registered and Playwright
 // dismisses every dialog itself, as before (accepting beforeunload).
 //
-// VoiceOver's handling of JavaScript dialogs isn't simulated: the dialog's
-// speech is NVDA's alone, and VoiceOver's feed is unchanged; the page's
-// reaction once the dialog closes is heard by both, as any page change is.
+// VoiceOver, on while NVDA is in focus mode (voiceOverOn), meets the same
+// dialog on macOS: Chrome draws it with views there too, and
+// ax_platform_node_cocoa.mm hands it to VoiceOver. VoiceOver Utility ›
+// Verbosity › Announcements' "Automatically speak text in dialog boxes"
+// ("Hear labels and other text in dialogs"; taken as on by default: low
+// confidence) has it say, as the dialog opens, its title, its role word
+// (voWords["jsDialog"]) and its message, then the focused control as its
+// focus speech words it (name, then role: "OK", "button"; for prompt() the
+// field, named with the message, "Name?", "Ann", "edit text"). Apple prints
+// no words, so the order is of medium confidence. Tab and Shift+Tab are
+// spoken as any focus change; typing in a prompt is echoed as VoiceOver's
+// typing echo has it (voiceover_editing.go). The VoiceOver cursor goes over
+// the title, the message and the controls with VO+ArrowRight / VO+ArrowLeft
+// (keyboard focus following it onto a control, the focus change heard by
+// both readers, as on the page), and VO+Space presses the button it is on.
+// Closing, VoiceOver speaks the page's focus again, as NVDA does. The
+// page's reaction once the dialog closes is heard by both, as any page
+// change is. "When system dialogs are displayed" (a tone every 30 seconds)
+// isn't simulated: the dialog is the tab's own, not a system dialog.
 
 // Chrome's strings for its JavaScript dialogs, all in one place. They come
 // from Chromium's resource strings (components/javascript_dialogs_strings.grdp
@@ -247,6 +263,10 @@ type jsDialog struct {
 	selected bool   // the field's text is all selected (typing replaces it)
 	focus    jsControl
 	last     *preset.FocusedElement // the control NVDA spoke last, nil before any
+	// voLast is the control VoiceOver spoke last as focus, nil before any;
+	// voCursor is the VoiceOver cursor's item (an index into jsVOItems).
+	voLast   *preset.FocusedElement
+	voCursor int
 }
 
 // jsDialogTitleFor is Chrome's title for a dialog from the page at pageURL:
@@ -345,7 +365,72 @@ func sayJSDialogControl(a *announcer, jd *jsDialog) {
 	sayNVDA(a, items...)
 }
 
-// openJSDialog makes d NVDA's to handle, and says it as focus lands in it.
+// jsVOItem is one of the items the VoiceOver cursor stops on in a
+// JavaScript dialog: a text (its title or message) or a control.
+type jsVOItem struct {
+	text    string
+	control jsControl
+	isText  bool
+}
+
+// jsVOItems are the items of jd the VoiceOver cursor goes over, in order:
+// the title, the message (not in a prompt, whose message Chrome hides: it is
+// the field's name), then the controls in tab order.
+func jsVOItems(jd *jsDialog) []jsVOItem {
+	items := []jsVOItem{{text: jd.title, isText: true}}
+	if jd.kind != "prompt" && strings.TrimSpace(jd.message) != "" {
+		items = append(items, jsVOItem{text: jd.message, isText: true})
+	}
+	for _, c := range jsDialogControls(jd) {
+		items = append(items, jsVOItem{control: c})
+	}
+	return items
+}
+
+// jsVOFocusItem is the index of jd's focused control among jsVOItems.
+func jsVOFocusItem(jd *jsDialog) int {
+	for i, it := range jsVOItems(jd) {
+		if !it.isText && it.control == jd.focus {
+			return i
+		}
+	}
+	return 0
+}
+
+// voiceOverTracks reports whether the VoiceOver cursor and keyboard focus
+// follow each other (VO-Shift-Fn-F3 not pressed in the tab).
+func voiceOverTracks(a *announcer) bool {
+	return a.vo == nil || voTracking(a)
+}
+
+// sayJSDialogVO says jd's focused control as VoiceOver speaks a focus change
+// since the control it spoke last, all it was still saying cut off: as
+// focus enters the dialog, its title, role word and message first
+// (Automatically speak text in dialog boxes). The VoiceOver cursor follows
+// focus. It says nothing while VoiceOver is off.
+func sayJSDialogVO(a *announcer, jd *jsDialog) {
+	cur := jsDialogElement(jd)
+	if jd.voLast == nil || voiceOverTracks(a) {
+		jd.voCursor = jsVOFocusItem(jd)
+	}
+	if !voiceOverOn(a) {
+		return
+	}
+	defer func() { jd.voLast = cur }()
+	cutOffVO(a, a.batchFrom, len(a.said))
+	prev := jd.voLast
+	if prev == nil {
+		sayVO(a, jd.title, voWords["jsDialog"])
+		if jd.kind != "prompt" {
+			sayVO(a, jd.message)
+		}
+		prev = &preset.FocusedElement{Context: cur.Context} // the dialog is said
+	}
+	sayVO(a, voAnnounce(a, cur, prev)...)
+}
+
+// openJSDialog makes d NVDA's to handle, and says it as focus lands in it:
+// NVDA's speech, then VoiceOver's.
 func openJSDialog(a *announcer, d playwright.Dialog) {
 	pageURL := ""
 	if p := d.Page(); p != nil {
@@ -355,6 +440,7 @@ func openJSDialog(a *announcer, d playwright.Dialog) {
 	a.nvda.jsDialog = jd
 	a.hint = nil // VoiceOver's pending hint is for the page, frozen now
 	sayJSDialogControl(a, jd)
+	sayJSDialogVO(a, jd)
 }
 
 // jsDialogResult is what an action that opened a JavaScript dialog reports.
@@ -474,9 +560,6 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 	a := b.announcer
 	handled := func(msg string) (*string, error) { return &msg, nil }
 	k := parseKey(key)
-	if k.vo {
-		return handled("VoiceOver's handling of JavaScript dialogs isn't simulated: the VO key did nothing, and the dialog is still open.")
-	}
 	a.mu.Lock()
 	st := a.nvda
 	jd := st.jsDialog
@@ -484,7 +567,20 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		a.mu.Unlock()
 		return handled("The JavaScript dialog is still opening: the key did nothing.")
 	}
+	if k.vo {
+		msg, answer, closes := jsDialogVOKey(a, jd, k)
+		a.mu.Unlock()
+		if closes {
+			if err := closeJSDialog(b, jd, answer); err != nil {
+				return nil, err
+			}
+		}
+		return handled(msg)
+	}
 	pressed := numLockKey(st, k)
+	if voiceOverOn(a) && voCutsSpeech(pressed) {
+		cutOffVO(a, a.batchFrom, len(a.said)) // its echo, or what it does, starts
+	}
 	if toggleKeys[pressed.base] {
 		reportToggleKey(a, pressed.base, flipToggle(&st.keys, pressed.base))
 		a.mu.Unlock()
@@ -499,6 +595,74 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		return nil, err
 	}
 	return handled(msg)
+}
+
+// jsDialogVOKey handles VO key k in jd with a.mu held, as VoiceOver does in
+// the dialog: VO+ArrowRight / VO+ArrowLeft move its cursor over the title,
+// the message and the controls (keyboard focus following it onto a
+// control), playing its boundary sound at either end; VO+Space presses the
+// button the cursor is on (on the field, focuses it). It reports what to
+// say back, and when the key closes the dialog, whether it accepts it.
+func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
+	const what = "the JavaScript dialog"
+	if !voiceOverOn(a) {
+		return fmt.Sprintf("VoiceOver is off because NVDA's mode is %q, not \"Focus\": the VO key did nothing, and %s is still open.", modeOf(a.nvda), what), false, false
+	}
+	a.hint = nil
+	cutOffVO(a, a.batchFrom, len(a.said)) // a key VoiceOver takes starts a new utterance
+	plain := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.nvda && !k.fn
+	items := jsVOItems(jd)
+	jd.voCursor = min(max(jd.voCursor, 0), len(items)-1)
+	switch {
+	case plain && (k.base == "ArrowRight" || k.base == "ArrowLeft"):
+		i := jd.voCursor + 1
+		if k.base == "ArrowLeft" {
+			i = jd.voCursor - 1
+		}
+		if i < 0 || i >= len(items) {
+			sayVO(a, voSoundBoundary)
+			edge := "start"
+			if i >= len(items) {
+				edge = "end"
+			}
+			return fmt.Sprintf("VoiceOver's cursor is at the %s of %s: it stayed, and VoiceOver played its boundary sound.", edge, what), false, false
+		}
+		jd.voCursor = i
+		it := items[i]
+		switch {
+		case it.isText:
+			sayVO(a, it.text)
+		case voiceOverTracks(a) && it.control != jd.focus:
+			// Keyboard focus follows the VoiceOver cursor: both readers hear
+			// the focus change, as on the page.
+			jd.focus = it.control
+			jd.selected = jd.focus == jsField && len(jd.text) > 0
+			sayJSDialogControl(a, jd)
+			sayJSDialogVO(a, jd)
+		default:
+			fe := jsDialogElement(&jsDialog{kind: jd.kind, title: jd.title, message: jd.message, text: jd.text, focus: it.control})
+			sayVO(a, voAnnounce(a, fe, &preset.FocusedElement{Context: fe.Context})...)
+		}
+		return fmt.Sprintf("VoiceOver moved its cursor in %s; the key reached neither NVDA nor the page.", what), false, false
+	case plain && k.base == "Space":
+		it := items[jd.voCursor]
+		switch {
+		case it.isText:
+			return fmt.Sprintf("VoiceOver's cursor is on the text of %s, which has no action: nothing happened.", what), false, false
+		case it.control == jsField:
+			if jd.focus != jsField {
+				jd.focus, jd.selected = jsField, len(jd.text) > 0
+				sayJSDialogControl(a, jd)
+				sayJSDialogVO(a, jd)
+			}
+			return fmt.Sprintf("VoiceOver focused the field of %s: type the answer.", what), false, false
+		case it.control == jsCancel:
+			return fmt.Sprintf("VoiceOver pressed Cancel: %s closed, dismissed.", what), false, true
+		}
+		name := jsDialogElement(&jsDialog{kind: jd.kind, focus: jsOK}).Name
+		return fmt.Sprintf("VoiceOver pressed %s: %s closed, accepted.", *name, what), true, true
+	}
+	return fmt.Sprintf("In %s, VO+ArrowRight / VO+ArrowLeft move VoiceOver's cursor and VO+Space presses the button it is on; its other commands aren't simulated there: the VO key did nothing, and the dialog is still open.", what), false, false
 }
 
 // jsDialogKeyLocked handles k in jd with a.mu held: what to report back, and
@@ -532,6 +696,7 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, c
 			jd.focus = ctrls[i]
 			jd.selected = jd.focus == jsField && len(jd.text) > 0 // tabbing into a field selects its text
 			sayJSDialogControl(a, jd)
+			sayJSDialogVO(a, jd)
 		}
 		return fmt.Sprintf("%s: focus moved.", what), false, false
 	case k.base == "Enter" && !k.ctrl && !k.alt && !k.nvda && !k.meta:
@@ -581,11 +746,13 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 				sayNVDA(a, spellChar(a, jd.text[len(jd.text)-1:], 0)...)
 			}
 		}
+		before := string(jd.text)
 		if jd.selected {
 			jd.text, jd.selected = nil, false
 		} else {
 			jd.text = jd.text[:len(jd.text)-1]
 		}
+		jsFieldEchoVO(a, before, jd)
 		jd.last = jsDialogElement(jd)
 		return "The JavaScript dialog: deleted from its field."
 	case (k.plain() || k.shift) && (singleChar(k) || k.base == "Space"):
@@ -593,6 +760,7 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		if k.isChar() && st.keys.capsLock {
 			r = capsLockRune(r)
 		}
+		before := string(jd.text)
 		if jd.selected {
 			jd.text, jd.selected = nil, false
 		}
@@ -600,17 +768,34 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		if !asleep && preset.NVDATypedCharactersOf(st.settings) != preset.NVDAEchoOff {
 			sayNVDA(a, spellChar(a, []rune{r}, 0)...)
 		}
+		jsFieldEchoVO(a, before, jd)
 		jd.last = jsDialogElement(jd)
 		return "The JavaScript dialog: typed into its field; Enter presses OK with that text."
 	}
 	return "The JavaScript dialog: that key isn't simulated in its field, and it didn't reach the page."
 }
 
+// jsFieldEchoVO is VoiceOver's echo of the prompt field's text going from
+// before to jd's, the caret at the end, as it echoes any field's edit
+// (voiceOverEdit): a typed character as its typing echo has it, deleted
+// text as its Deleting Text setting has it. The field VoiceOver last heard
+// of follows the text.
+func jsFieldEchoVO(a *announcer, before string, jd *jsDialog) {
+	if voiceOverOn(a) {
+		b, n := len([]rune(before)), len(jd.text)
+		sayVO(a, voiceOverEdit(voSpeechOf(a), fieldCaret{Text: before, Start: b, End: b}, fieldCaret{Text: string(jd.text), Start: n, End: n})...)
+	}
+	if jd.voLast != nil && jd.focus == jsField {
+		jd.voLast = jsDialogElement(jd)
+	}
+}
+
 // closeJSDialog answers jd (accepting it with its field's text, or
 // dismissing it), waits for the action that opened it, and, focus back in
-// the page, has NVDA speak the page's focus again (returnToDocument). A
-// beforeunload accepted leaves the page instead: the new one's load is
-// heard as any.
+// the page, has NVDA speak the page's focus again (returnToDocument), and
+// VoiceOver too while it is on (voDescribeFocus: the focused element, or
+// the web area with nothing focused). A beforeunload accepted leaves the
+// page instead: the new one's load is heard as any.
 func closeJSDialog(b *Browser, jd *jsDialog, accept bool) error {
 	a := b.announcer
 	g := a.gate
@@ -641,14 +826,21 @@ func closeJSDialog(b *Browser, jd *jsDialog, accept bool) error {
 	}
 	last := a.last
 	processLocked(a)
-	if (accept && jd.kind == "beforeunload") || a.cdp == nil || modeOf(a.nvda) == action.NVDAModeSleep || a.last != last {
+	if (accept && jd.kind == "beforeunload") || a.cdp == nil || a.last != last {
 		return nil
 	}
-	buf, err := vbufFor(a)
-	if err != nil {
-		return nil // the page went on elsewhere; its events are heard as usual
+	if modeOf(a.nvda) != action.NVDAModeSleep {
+		buf, err := vbufFor(a)
+		if err != nil {
+			return nil // the page went on elsewhere; its events are heard as usual
+		}
+		returnToDocument(a, buf)
 	}
-	returnToDocument(a, buf)
+	if voiceOverOn(a) {
+		if items, err := voDescribeFocus(a); err == nil {
+			sayVO(a, items...)
+		}
+	}
 	return nil
 }
 

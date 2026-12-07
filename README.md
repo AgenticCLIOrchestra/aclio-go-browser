@@ -918,9 +918,18 @@ presses the focused button (OK or Leave accepts, Cancel dismisses; Enter in the 
 `prompt()` typing replaces the selected text, echoed as NVDA echoes typing, Backspace deletes, Control+A (or Command+A) selects all, and OK passes the text
 to the page (the arrows, Home, End and Delete aren't simulated there). As it closes NVDA speaks the page's focus again, as when its own dialogs close ("<title> document" and the
 cursor's line in browse mode, the focused element in focus mode); a focus move the dialog froze before it was heard (a
-clicked button) is heard then. VoiceOver's handling of JavaScript dialogs isn't simulated: the dialog's speech is NVDA's
-alone and VoiceOver's feed is unchanged, and the page's reaction (what it does with the answer) is heard by both, as any
-page change is. Without a preset that announces, Playwright dismisses every dialog as before (`confirm()` is false,
+clicked button) is heard then. VoiceOver, while it is on (NVDA in focus mode), reads the same dialog as Chrome on macOS
+hands it over (views through `ax_platform_node_cocoa.mm`), with VoiceOver Utility's "Automatically speak text in dialog
+boxes" taken as on (its default; low confidence): its title, its role word, its message, then the focused control as its
+focus speech words it, name then role ("127.0.0.1:8080 says", "dialog", "Saved", "OK", "button"; for `prompt()` "Name?",
+"Ann", "edit text"). Apple prints no words: the order is of medium confidence, the role word ("dialog", Chrome's dialog
+role description, kept in `voWords`) of medium to low. Tab and Shift+Tab are spoken in its words too ("Cancel",
+"button"), and typing in `prompt()` is echoed as its typing echo has it. VO+ArrowRight / VO+ArrowLeft move its cursor
+over the title, the message and the controls (focus following it onto a control, both readers hearing the change; its
+boundary sound at either end), and VO+Space presses the button it is on; its other VO keys do nothing there. As the
+dialog closes it speaks the page's focus again, as NVDA does. "When system dialogs are displayed" (a tone every 30
+seconds) isn't simulated: the dialog is the tab's, not the system's. The page's reaction (what it does with the answer)
+is heard by both, as any page change is. Without a preset that announces, Playwright dismisses every dialog as before (`confirm()` is false,
 `prompt()` null, `beforeunload` accepted); a dialog of a tab that isn't active is answered the same way.
 
 In beeps speech mode a report beeps once, a spelling too; in on-demand mode it speaks.
