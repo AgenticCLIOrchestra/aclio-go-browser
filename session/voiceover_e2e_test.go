@@ -2421,6 +2421,10 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+}"), []string{"Control-Option-Right Brace", "Move to the next hot spot"}, "described this key")
 	step(press("VO+["), []string{"Control-Option-Left Bracket", "Move to the previous window spot (automatically created spots and spots you created)"}, "described this key")
 	step(press("VO+Command+Shift+Space"), []string{"Control-Option-Shift-Command-Space", "Perform a sticky mouse down or mouse up"}, "described this key")
+	// Multiple selection, described, not started; VO+Fn+Command+F4 keeps its own.
+	step(press("VO+Command+Return"), []string{"Control-Option-Command-Return", "Start multiple selection in a list or table, and select each item"}, "described this key")
+	step(press("VO+Command+F4"), []string{"Control-Option-Command-F4", "Deselect all items except the one in the VoiceOver cursor"}, "described this key")
+	step(press("VO+Fn+Command+F4"), []string{"Control-Option-Command-Fn-F4", "Move the keyboard focus to the VoiceOver cursor"}, "described this key")
 	if after := cursor(); after != before {
 		t.Errorf("keyboard help moved the VoiceOver cursor from %d to %d", before, after)
 	}
@@ -2446,7 +2450,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("ArrowRight"), []string{"Navigation", "Move to next item, Control-Option-Right Arrow"}, "Navigation list")
 	// Interacting with a slider or a text field, the VO arrows and VO+Return
 	// do Apple's Interaction and Text commands, listed there too.
-	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list")
+	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (16 items")
 	step(press("ArrowRight"), []string{"Text", "Read the line in the VoiceOver cursor, Control-Option-L"}, "Text list (15 items")
 	step(press("Escape"), nil, "closed without moving")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")

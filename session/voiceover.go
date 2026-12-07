@@ -223,6 +223,15 @@ type voCursor struct {
 	// cursor doesn't follow keyboard focus, nor focus the cursor. It is the
 	// tab's, and lasts across its page loads until VO-Shift-Fn-F3 again.
 	untracked bool
+	// multi is the accessibility node id of the list or table VoiceOver's
+	// multiple selection (VO-Command-Return) is on in, "" while it is off;
+	// multiUntracked is what untracked was before it turned tracking off,
+	// for its stop to restore (vomultiselect.go).
+	multi          string
+	multiUntracked bool
+	// keyTree is the tree voCursorKey read for the key being handled, for
+	// voMultiSelectLeft to check the cursor against without reading it again.
+	keyTree *voTree
 	// stickyDown is set while VO-Command-Shift-Space's sticky mouse holds
 	// the button down in the tab, until it is pressed again (mouse up).
 	stickyDown bool
@@ -473,9 +482,13 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	defer a.mu.Unlock()
 	open := a.vo != nil && a.vo.menu != nil
 	quick := a.vo != nil && (a.vo.arrows || a.vo.single || a.vo.findOpen || a.vo.keyHelp || a.vo.locked)
+	// Escape or Fn-Tab stops multiple selection (vomultiselect.go), then goes
+	// on as before.
+	stopMulti := !k.vo && !open && chord == "" && voMultiStopKey(k) && voMultiSelecting(a) &&
+		!a.vo.findOpen && !a.vo.keyHelp && !a.vo.locked
 	// A key VoiceOver can't take goes on untouched (the page's queued
 	// events still waiting for NVDA, as before).
-	if !k.vo && !open && !quick && chord == "" {
+	if !k.vo && !open && !quick && chord == "" && !stopMulti {
 		return false, nil, nil
 	}
 	if !open {
@@ -498,6 +511,15 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	}
 	if st := a.nvda; !k.vo && !open && st != nil && (st.dialog != nil || st.settingsPanel != nil || st.find != nil || st.notFound != "" || st.message != nil || st.jsDialog != nil) {
 		return false, nil, nil // NVDA's own window, or a JavaScript dialog, has the keys
+	}
+	if stopMulti {
+		// VoiceOver doesn't take Escape or Fn-Tab: it stops multiple
+		// selection, cursor tracking back as it was (saying nothing), and
+		// the key goes on to the page or Quick Nav as it would.
+		voStopMultiSelect(voCursorOf(a))
+		if !quick {
+			return false, nil, nil
+		}
 	}
 	// VoiceOver takes the key: what it was still saying in the batch is cut
 	// off (interrupt.go).
@@ -535,7 +557,7 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		k.vo = true // the VO lock: the key is VO and the key
 	}
 	if !k.vo {
-		return voQuickNavKey(a, k, chord)
+		return voQuickNavChecked(a, k, chord)
 	}
 	if voDoubleH(key) {
 		return voOpenCommands(a)
@@ -545,8 +567,41 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 
 // voKey handles VO key k with VoiceOver on and a's lock held, as
 // voiceOverKey does once VoiceOver takes it, and reports what to say back.
-// The help menus run their commands through it too.
+// The help menus run their commands through it too. Multiple selection
+// (vomultiselect.go) stops once the key took the cursor out of its list or
+// table.
 func voKey(a *announcer, k key) (bool, *string, error) {
+	if a.page != nil {
+		voCursorOf(a).keyTree = nil
+	}
+	ok, msg, err := voKeyCommand(a, k)
+	if err == nil {
+		if left := voMultiSelectLeft(a); left != "" && msg != nil {
+			s := *msg + left
+			msg = &s
+		}
+	}
+	return ok, msg, err
+}
+
+// voQuickNavChecked is voQuickNavKey with the multiple selection check of
+// voKey: Quick Nav moves the cursor through voCursorKey, not voKey.
+func voQuickNavChecked(a *announcer, k key, chord string) (bool, *string, error) {
+	if a.page != nil {
+		voCursorOf(a).keyTree = nil
+	}
+	ok, msg, err := voQuickNavKey(a, k, chord)
+	if err == nil && ok {
+		if left := voMultiSelectLeft(a); left != "" && msg != nil {
+			s := *msg + left
+			msg = &s
+		}
+	}
+	return ok, msg, err
+}
+
+// voKeyCommand does VO key k's command, for voKey.
+func voKeyCommand(a *announcer, k key) (bool, *string, error) {
 	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
 	k = voFnArrow(k) // VO-Fn-Left Arrow is VO-Home, and so on
 	voCountRepeat(voCursorOf(a), k)
@@ -2110,9 +2165,13 @@ type voNode struct {
 	role      string // the ARIA role, or Chromium's internal one
 	name      string
 	focusable bool
-	ignored   bool
-	parent    int // -1 for the root
-	children  []int
+	selected  bool // Chromium's selected state (an option, a row, …)
+	// selectable is set when Chromium exposes a selected state at all (true or
+	// false): the item can be selected, unlike a plain list item or cell.
+	selectable bool
+	ignored    bool
+	parent     int // -1 for the root
+	children   []int
 }
 
 type voKindOf int
@@ -2225,8 +2284,12 @@ func voTreeOf(nodes []cdpAXNode) *voTree {
 			vn.name = n.Name.Value
 		}
 		for _, p := range n.Properties {
-			if p.Name == "focusable" {
+			switch p.Name {
+			case "focusable":
 				vn.focusable, _ = p.Value.Value.(bool)
+			case "selected":
+				vn.selected, _ = p.Value.Value.(bool)
+				vn.selectable = true
 			}
 		}
 		t.nodes = append(t.nodes, vn)
@@ -2545,7 +2608,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line, VO+Return starts and stops a text selection, VO+Home / VO+End go to its first / last word and VO+Shift+Home / VO+Shift+End its first / last visible word), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (the next / previous item of the rotor's list; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T, VO+Command+Y / VO+Command+Shift+Y and VO+| (the sort button in the column header), VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} (twice: the sweet spot) / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3 (interacting with a text field: the word and character, twice: the line counts), VO+Fn+Command+F3 (the item's size and place, twice: its position and what overlaps it), VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key, Fn with ArrowLeft / ArrowRight / ArrowUp / ArrowDown for Home / End / PageUp / PageDown)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line, VO+Return starts and stops a text selection, VO+Home / VO+End go to its first / last word and VO+Shift+Home / VO+Shift+End its first / last visible word), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Command+Return (multiple selection in a list or table, cursor tracking off: each press toggles the item; while it is on VO+Command+F4 deselects all but the cursor's item, Escape or Fn+Tab stop it), VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (the next / previous item of the rotor's list; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T, VO+Command+Y / VO+Command+Shift+Y and VO+| (the sort button in the column header), VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} (twice: the sweet spot) / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3 (interacting with a text field: the word and character, twice: the line counts), VO+Fn+Command+F3 (the item's size and place, twice: its position and what overlaps it), VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key, Fn with ArrowLeft / ArrowRight / ArrowUp / ArrowDown for Home / End / PageUp / PageDown)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -2560,6 +2623,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	if err != nil {
 		return nil, err
 	}
+	cur.keyTree = t
 	if t.root < 0 {
 		return msg("VoiceOver has nothing to read in this page: " + voHandled)
 	}
@@ -2616,6 +2680,11 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	plainMods := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
 	cmdOnly := (k.cmd || k.meta) && !k.shift && !k.ctrl && !k.alt && !k.fn && !k.nvda
 	shiftOnly := k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
+	// VO-Command-Return and VO-Command-F4: multiple selection in a list or
+	// table (vomultiselect.go).
+	if msg, ok, err := voMultiSelectKey(a, t, k, item, voElementOf(t, item), cur); ok {
+		return msg, err
+	}
 	// A control VoiceOver interacts with takes the VO arrows (vocontrol.go).
 	if msg, ok, err := voControlKey(a, t, k, item, cur); ok {
 		return msg, err
@@ -3522,16 +3591,35 @@ var voSelectRoles = map[string]bool{
 // voMouseClick clicks the mouse count times (1, or 2 for a double-click) at
 // the centre of item n, as VO-Shift-Space does: scrolled into view, a real
 // click with pointer events (the pointer then stays there), unlike
-// VO-Space's accessibility press. It reports false when n has no box on the
-// screen. NVDA's own mouse tracking doesn't hear it: the key is
-// VoiceOver's alone.
-func voMouseClick(a *announcer, t *voTree, n, count int) (bool, error) {
+// VO-Space's accessibility press. mods are keys held down for the click
+// ("Meta" for VO-Command-Return's Command-click), released after. It reports
+// false when n has no box on the screen. NVDA's own mouse tracking doesn't
+// hear it: the key is VoiceOver's alone.
+func voMouseClick(a *announcer, t *voTree, n, count int, mods ...string) (clicked bool, err error) {
 	x, y, found := voItemCentre(a, t, n)
 	if !found {
 		return false, nil
 	}
 	voPointerMoved(a, x, y)
 	mouse := mouseOf(a)
+	if len(mods) > 0 {
+		kb := a.page.Keyboard()
+		for i, m := range mods {
+			if err := kb.Down(m); err != nil {
+				for _, held := range mods[:i] {
+					_ = kb.Up(held) // best effort: the error is the press's
+				}
+				return true, err
+			}
+		}
+		defer func() {
+			for i := len(mods) - 1; i >= 0; i-- {
+				if e := kb.Up(mods[i]); err == nil {
+					err = e
+				}
+			}
+		}()
+	}
 	if count < 2 {
 		return true, mouse.Click(x, y)
 	}
@@ -4765,6 +4853,9 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		// "Temporarily turn cursor tracking on or off", for this tab.
 		cur := voCursorOf(a)
 		cur.untracked = !cur.untracked
+		if cur.multi != "" {
+			cur.multiUntracked = cur.untracked // an explicit choice, kept when multiple selection stops
+		}
 		if cur.untracked {
 			sayVOOwn(a, voWords["trackingOff"])
 			return handled("VoiceOver turned cursor tracking off: its cursor no longer follows keyboard focus, and focus no longer follows its cursor, until VO+Shift+Fn+F3 again (VO+Shift+Fn+F4 / VO+Fn+Command+F4 still bring one to the other); the key didn't reach the page or NVDA.")

@@ -76,7 +76,13 @@ preset changes them, when you are told below which lists it has, in order;
 VO+Shift+I and the page load summary then count only the lists it has.
 VoiceOver's interaction keys act on the
 item under its cursor: VO+Shift+Space clicks the mouse there (twice, a
-double-click), VO+Return selects a menu or list item, VO+Backslash opens or
+double-click), VO+Return selects a menu or list item, VO+Command+Return
+starts multiple selection on a selectable item (an option, row, grid cell or
+tree item, or one with a selected state; a plain list item or cell does
+nothing) and Command-clicks it (each press toggles one; cursor tracking is off
+meanwhile, so focus stays; VO+Command+F4 then deselects all but the cursor's
+item; Escape, Fn+Tab or leaving the list stops it, tracking back unless
+VO+Shift+Fn+F3 changed it), VO+Backslash opens or
 closes a disclosure triangle, VO+Command+Slash reads its additional content
 ("description" and its aria-describedby / aria-description text),
 VO+Shift+L describes an image, VO+Command+Space opens its Actions menu (Press,

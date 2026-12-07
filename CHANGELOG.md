@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.215.0] - 2026-12-07
+
+### Added
+- VoiceOver's multiple selection in a list or table ([interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac): "Start multiple selection in a list or table, and select each item: VO-Command-Return"; [select items](https://support.apple.com/en-asia/guide/voiceover/vo2735/9/mac)), in `session/vomultiselect.go`:
+  - VO+Command+Return on a selectable item (an option, row, grid cell or tree item of a list box, grid, tree grid or tree, or a list item or cell Chromium gives a selected state) starts it and selects the item. It "temporarily turns cursor tracking off" (`voCursor.untracked`, as VO+Shift+Fn+F3 does), so focus stays where it is, and it keeps what tracking was before. Pressed again on an item of that list it toggles the item ("Deselect an item: Press VO-Command-Return"). On a plain list item or table cell, or off an item, it does nothing
+  - VO+Command+F4, while multiple selection is on, deselects every other selected item of the list ("VoiceOver deselects all items except the one in the VoiceOver cursor"). Off it, it does nothing. VO+Fn+Command+F4 is still "Move the keyboard focus to the VoiceOver cursor"
+  - Escape or Fn+Tab stop it, and the key still reaches the page. VO+Shift+ArrowUp out of the list, the cursor leaving it any other way, or a new document stop it too. Stopping "turns cursor tracking on", back to what it was before, unless VO+Shift+Fn+F3 changed it while the mode was on (that choice is kept)
+  - Each selection is a Command-click (Meta) with real pointer events at the item's centre (`voMouseClick` now takes modifiers). Off macOS, Control is held as well, because the host's Chromium toggles a `<select multiple>` option on Control-click. Chromium's Cocoa bridge (`ax_platform_node_cocoa.mm`, checked in its source) has `accessibilitySelected` and `accessibilitySelectedRows` as getters only, and no `kSetSelection` for an option or row, so Chrome on macOS has no settable selection for VoiceOver to use: high confidence on that, medium on the Command-click
+  - VoiceOver says nothing of its own when it starts or stops (Apple prints no words: low confidence). The page's selection change is heard as any change is. NVDA is unchanged: it never hears VO keys, only the page's resulting change through its own rules
+- The keys are in `voCommands`, in the Commands menu (VO+H+H) and in keyboard help (VO+K), under Interaction, in Apple's words. The README and `agent/SCREEN_READER.md` describe them. `TestE2EVoiceOverMultipleSelection`, `TestE2EVoiceOverMultipleSelectionPlainList`, `TestVoMultiSelect`, `TestParseKeyVoiceOver`, `TestVoiceOverKeys` and `TestE2EVoiceOverHelpMenus` cover them
+
 ## [0.214.0] - 2026-12-07
 
 ### Added
@@ -2550,6 +2561,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.215.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.214.0...v0.215.0
 [0.214.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.213.0...v0.214.0
 [0.213.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.212.0...v0.213.0
 [0.212.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.211.0...v0.212.0
