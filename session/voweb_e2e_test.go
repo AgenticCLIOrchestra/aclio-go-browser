@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -134,5 +135,52 @@ func TestE2EVoiceOverRowColumnNumbersOff(t *testing.T) {
 		if !reflect.DeepEqual(nvda, c.nvda) && !(len(nvda) == 0 && len(c.nvda) == 0) {
 			t.Errorf("header off, %s: NVDA %q, want %q", c.key, nvda, c.nvda)
 		}
+	}
+}
+
+// VoiceOver's Web Rotor: by default the rotor shows Headings, Links, Form
+// Controls, Tables, Landmarks, Web Spots and Articles (the page has one), not
+// Images, Visited Links or Frames though the page has them. Set to Images,
+// Visited Links and Headings, it shows those, in that order, and VO+Shift+I
+// counts only the headings; VO+Command+F still finds the frame.
+func TestE2EVoiceOverWebRotor(t *testing.T) {
+	e2e(t)
+	const dot = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E`
+	srv := pageServer(t, `<!doctype html><title>Rotor lists</title>
+<h1>Shop</h1>
+<img src="`+dot+`" width="10" height="10" alt="Logo">
+<p><a href="/">Again</a></p>
+<article><p>News</p></article>
+<iframe title="Ad" srcdoc="<p>Buy</p>"></iframe>`)
+	lists := func(b *Browser) []string {
+		t.Helper()
+		_, vo, _ := browseStep(t, b, press("VO+U"))
+		var names []string
+		for len(vo) > 0 && !slices.Contains(names, vo[0]) {
+			names = append(names, vo[0])
+			_, vo, _ = browseStep(t, b, press("ArrowRight"))
+		}
+		browseStep(t, b, press("Escape"))
+		return names
+	}
+	b := openAnnouncing(t, srv, "/")
+	if got, want := lists(b), []string{"Headings", "Links", "Form Controls", "Tables", "Landmarks", "Web Spots", "Articles"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("default rotor lists %q, want %q", got, want)
+	}
+	// A new session: VO+U opens on the list used last, the first list before any.
+	b = openAnnouncing(t, srv, "/")
+	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorImages, preset.VoiceOverRotorVisitedLinks, preset.VoiceOverRotorHeadings})
+	if got, want := lists(b), []string{"Images", "Visited Links", "Headings"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("rotor lists set %q, want %q", got, want)
+	}
+	if _, vo, _ := browseStep(t, b, press("VO+U")); !reflect.DeepEqual(vo, []string{"Images", "Logo image"}) {
+		t.Errorf("VO+U on Images: VoiceOver %q", vo)
+	}
+	browseStep(t, b, press("Escape"))
+	if _, vo, _ := browseStep(t, b, press("VO+Shift+I")); !reflect.DeepEqual(vo, []string{"1 heading"}) {
+		t.Errorf("VO+Shift+I: VoiceOver %q, want the headings alone", vo)
+	}
+	if _, vo, _ := browseStep(t, b, press("VO+Command+F")); len(vo) != 1 || vo[0] == voSoundNotFound {
+		t.Errorf("VO+Command+F without the Frames list: VoiceOver %q, want the frame", vo)
 	}
 }

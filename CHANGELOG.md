@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.200.0] - 2026-12-07
+
+### Added
+- VoiceOver Utility's Web > Web Rotor ([Apple](https://support.apple.com/guide/voiceover/cpvouwebrotor/mac): "specify which items to include, and in what order, in the VoiceOver rotor when viewing webpages") as `Preset.VoiceOverWebRotor` (`[]preset.VoiceOverRotorList`) and `session.SetVoiceOverWebRotor`: the rotor's lists, in that order (`preset.VoiceOverRotorListsAll`, validated in `validateVoiceOverWeb`: known lists, each once, at least one; nil is the default, `preset.VoiceOverRotorDefault`)
+  - Besides the default lists it may include Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists and Static Text (each run of text). Apple doesn't print the pane's items: the names are of low to medium confidence
+  - It changes the rotor menus (VO+U), VO+Command+arrows, arrow-key Quick Nav's rotor and VO+ArrowUp / ArrowDown. Single-key Quick Nav, the find commands, VO+Command+N / F and the window spots (VO+] / VO+[) keep finding their items whatever it includes (`voRotorItems`)
+  - "Speak webpage summary" (`voPageSummary`) and VO+Shift+I (`voPageStatistics`) count only the lists it includes, as Apple says: "The items you include in the VoiceOver rotor determine the details VoiceOver speaks in the webpage summary" ([vo15219](https://support.apple.com/guide/voiceover/vo15219/mac)). With none of their lists they say nothing
+  - The agent's prompt names the lists when a preset changes them (`voiceOverWebDiffGuide`, `agent/SCREEN_READER.md`); NVDA's Elements List is separate and unchanged
+
+### Changed
+- VoiceOver's rotor no longer shows Visited Links, Images or Frames by default: it shows Headings, Links, Form Controls, Tables, Landmarks and Web Spots, then Articles when the page has any. In [Mozilla bug 1662155](https://bugzilla.mozilla.org/show_bug.cgi?id=1662155) Marco Zehe writes that the Web Rotor items with bugs of their own under [bug 1613749](https://bugzilla.mozilla.org/show_bug.cgi?id=1613749) (headings, links, form elements, tables, landmarks, articles) are on by default and "The rest are not enabled by default" (frames, images, the individual form controls, lists, static text, visited links): medium confidence, from a 2020 bug. VO+Command+F still moves to frames
+- `TestE2EVoiceOverWebRotor` covers the default lists, a preset's lists and order, VO+Shift+I and VO+Command+F with Frames left out; `TestE2EVoiceOverPageLoad` the summary without Headings
+
 ## [0.199.0] - 2026-12-07
 
 ### Added
@@ -2326,6 +2339,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.200.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.4...v0.199.0
 [0.198.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.3...v0.198.4
 [0.198.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.2...v0.198.3

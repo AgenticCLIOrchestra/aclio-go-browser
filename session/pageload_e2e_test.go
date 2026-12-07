@@ -191,6 +191,10 @@ func TestE2EVoiceOverPageLoad(t *testing.T) {
 
 	SetVoiceOverSpeakSummary(b, true)
 	load("loading Shop with the summary on", []string{"Shop", "HTML content", "1 heading, 1 link"})
+	// The summary counts only the lists the rotor includes (Web Rotor).
+	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorLinks, preset.VoiceOverRotorImages})
+	load("loading Shop with the summary on and the rotor without Headings", []string{"Shop", "HTML content", "1 link"})
+	SetVoiceOverWebRotor(b, nil)
 	SetVoiceOverSpeakSummary(b, false)
 
 	SetVoiceOverAutoSpeak(b, true)

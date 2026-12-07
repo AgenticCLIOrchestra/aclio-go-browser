@@ -613,6 +613,13 @@ func TestVoiceOverWebNavigationInPrompt(t *testing.T) {
 	if strings.Contains(got, "VoiceOver's web navigation settings here differ") {
 		t.Error("prompt names With Descriptions, the default, as a difference")
 	}
+	p.VoiceOverWebRotor = preset.VoiceOverRotorDefault()
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "VoiceOver's web navigation settings here differ") {
+		t.Error("prompt names the default Web Rotor as a difference")
+	}
 	for _, c := range []struct {
 		set  func(*preset.Preset)
 		want string
@@ -622,6 +629,9 @@ func TestVoiceOverWebNavigationInPrompt(t *testing.T) {
 		{func(p *preset.Preset) { p.VoiceOverWebAnnouncementsOff = true }, "VoiceOver's web announcements are off"},
 		{func(p *preset.Preset) { p.VoiceOverRowColumnNumbersOff = true }, "VO+Shift+T still says them"},
 		{func(p *preset.Preset) { p.VoiceOverGroupTableItems = true }, "VoiceOver's table item grouping is on"},
+		{func(p *preset.Preset) {
+			p.VoiceOverWebRotor = []preset.VoiceOverRotorList{preset.VoiceOverRotorImages, preset.VoiceOverRotorHeadings}
+		}, "has these lists, in this order: Images, Headings"},
 	} {
 		p := preset.Blind()
 		c.set(&p)

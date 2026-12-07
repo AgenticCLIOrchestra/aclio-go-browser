@@ -904,8 +904,38 @@ func TestVoPageStatistics(t *testing.T) {
 	if got, want := voPageStatistics(lists), "3 headings, 12 links, 2 form controls, 1 table, 4 landmarks"; got != want {
 		t.Errorf("statistics %q, want %q", got, want)
 	}
-	if got, want := voPageStatistics(nil), "0 headings, 0 links, 0 form controls, 0 tables, 0 landmarks"; got != want {
+	empty := []voList{{name: "Headings"}, {name: "Links"}, {name: "Form Controls"}, {name: "Tables"}, {name: "Landmarks"}}
+	if got, want := voPageStatistics(empty), "0 headings, 0 links, 0 form controls, 0 tables, 0 landmarks"; got != want {
 		t.Errorf("statistics of nothing %q, want %q", got, want)
+	}
+	// A list the rotor leaves out (its Web Rotor setting) isn't counted.
+	if got, want := voPageStatistics(slices.Delete(slices.Clone(lists), 0, 1)), "12 links, 2 form controls, 1 table, 4 landmarks"; got != want {
+		t.Errorf("statistics without Headings %q, want %q", got, want)
+	}
+	if got := voPageStatistics([]voList{{name: "Images", items: make([]voItem, 2)}}); got != "" {
+		t.Errorf("statistics with none of its lists %q, want nothing", got)
+	}
+}
+
+// The rotor shows the Web Rotor setting's lists, in its order (the default
+// without one), and every list it may name has a definition.
+func TestVoRotorEnabled(t *testing.T) {
+	if got := voRotorEnabled(nil); !slices.Equal(got, preset.VoiceOverRotorDefault()) {
+		t.Errorf("default rotor %q", got)
+	}
+	for _, l := range preset.VoiceOverRotorDefault() {
+		if l == preset.VoiceOverRotorImages || l == preset.VoiceOverRotorVisitedLinks || l == preset.VoiceOverRotorFrames {
+			t.Errorf("%q is on by default", l)
+		}
+	}
+	set := []preset.VoiceOverRotorList{preset.VoiceOverRotorImages, preset.VoiceOverRotorHeadings}
+	if got := voRotorEnabled(&announcer{voWeb: voWebSettings{rotor: set}}); !slices.Equal(got, set) {
+		t.Errorf("rotor set to %q: %q", set, got)
+	}
+	for _, l := range preset.VoiceOverRotorListsAll() {
+		if def, ok := voRotorLists[l]; !ok || def.name != l || (def.match == nil) == !def.text {
+			t.Errorf("list %q: definition %+v", l, def)
+		}
 	}
 }
 
@@ -982,6 +1012,15 @@ func TestVoPageSummary(t *testing.T) {
 		if got := voPageSummary(lists); got != c.want {
 			t.Errorf("%d headings, %d links: %q, want %q", c.headings, c.links, got, c.want)
 		}
+	}
+	// Only the lists the rotor includes are counted (Apple: "The items you
+	// include in the VoiceOver rotor determine the details VoiceOver speaks
+	// in the webpage summary").
+	if got := voPageSummary([]voList{{name: "Links", items: make([]voItem, 1)}, {name: "Images", items: make([]voItem, 4)}}); got != "1 link" {
+		t.Errorf("summary without Headings %q, want %q", got, "1 link")
+	}
+	if got := voPageSummary([]voList{{name: "Images", items: make([]voItem, 4)}}); got != "" {
+		t.Errorf("summary with neither Headings nor Links %q, want nothing", got)
 	}
 }
 
