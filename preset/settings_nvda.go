@@ -369,6 +369,28 @@ func NVDAGestureKey(id string) string {
 	return id
 }
 
+// normalizedNVDAGestureKey is NVDAGestureKey with NVDA's normalization
+// (inputCore.normalizeGestureIdentifier): "control" is "ctrl", the modifiers
+// are sorted and the key comes last.
+func normalizedNVDAGestureKey(id string) string {
+	k := NVDAGestureKey(id)
+	parts := strings.Split(k, "+")
+	if strings.HasSuffix(k, "++") || k == "+" {
+		parts = append(strings.Split(strings.TrimSuffix(k, "++"), "+"), "+")
+	}
+	if len(parts) < 2 {
+		return k
+	}
+	mods := parts[:len(parts)-1]
+	for i, m := range mods {
+		if m == "control" {
+			mods[i] = "ctrl"
+		}
+	}
+	slices.Sort(mods)
+	return strings.Join(mods, "+") + "+" + parts[len(parts)-1]
+}
+
 // validateNVDAGestures is what is wrong with gestures, nil when nothing is.
 func validateNVDAGestures(gestures map[string]string) []error {
 	var errs []error
@@ -408,11 +430,12 @@ func validateNVDAGestures(gestures map[string]string) []error {
 			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q isn't a key: modifiers (%s) then a key, joined with \"+\", as NVDA's gesture ids are (\"kb:shift+j\")", id, strings.Join(nvdaGestureModifiers, ", ")))
 			continue
 		}
-		if other, ok := seen[k]; ok {
+		nk := normalizedNVDAGestureKey(id)
+		if other, ok := seen[nk]; ok {
 			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q and %q are the same key", other, id))
 			continue
 		}
-		seen[k] = id
+		seen[nk] = id
 		if _, _, ok := NVDAGestureScript(script); !ok {
 			for _, it := range nvdaUnsimulatedGestureItems {
 				suffix := strings.ToUpper(it[:1]) + it[1:]

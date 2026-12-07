@@ -96,6 +96,26 @@ func TestE2ENVDACustomQuickNav(t *testing.T) {
 		}
 	}
 
+	// Menu items: a menu button, not a button with aria-haspopup="dialog"
+	// (Chromium makes that a plain button). Review mode, entered from
+	// browse mode, keeps the bindings.
+	do(t, b, js(`document.body.innerHTML = '<h2>Top</h2>'
+		+ '<button aria-haspopup="dialog">Open dialog</button>'
+		+ '<button aria-haspopup="menu">File</button>'`))
+	s.Gestures = map[string]string{"kb:m": "nextMenuItem"}
+	SetNVDASettings(b, &s)
+	browseStep(t, b, press("Control+Home"))
+	if nvda, _, _ := browseStep(t, b, press("m")); len(nvda) == 0 || nvda[0] != "File" {
+		t.Errorf("m: NVDA %q, want File's menu button, not the dialog button", nvda)
+	}
+	browseStep(t, b, press("Control+Home"), nvdaMode(action.NVDAModeReview))
+	if nvda, _, _ := browseStep(t, b, press("m")); len(nvda) == 0 || nvda[0] != "File" {
+		t.Errorf("m in review mode: NVDA %q, want File's menu button", nvda)
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	s.Gestures = map[string]string{"kb:g": "nextGrouping", "kb:c": "nextClickable", "kb:j": "nextArticle"}
+	SetNVDASettings(b, &s)
+
 	// In focus mode the bindings, browse mode's, don't apply; with single
 	// letter navigation off, a bound character key reaches the page.
 	browseStep(t, b, press("NVDA+Shift+Space"))

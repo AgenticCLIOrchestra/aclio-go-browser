@@ -196,6 +196,8 @@ func TestValidateNVDASettings(t *testing.T) {
 		"modifier alone":     {map[string]string{"kb:shift": "nextArticle"}, "isn't a key"},
 		"unknown modifier":   {map[string]string{"kb:hyper+j": "nextArticle"}, "isn't a key"},
 		"empty":              {map[string]string{"kb:": "nextArticle"}, "isn't a key"},
+		"modifier order":     {map[string]string{"kb:nvda+shift+j": "nextArticle", "kb:shift+nvda+j": "nextTab"}, "the same key"},
+		"ctrl or control":    {map[string]string{"kb:ctrl+j": "nextArticle", "kb:control+j": "nextTab"}, "the same key"},
 		"same key twice":     {map[string]string{"kb:j": "nextArticle", "J": "nextTab"}, "the same key"},
 	} {
 		p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = c.gestures })

@@ -62,7 +62,7 @@ var gestureItems = map[string]gestureItem{
 	// button with a popup, Chromium's kPopUpButton).
 	"menuItem": {func(buf *vbuf, n int) bool {
 		f := buf.nodes[n].field
-		return f.Role == "menuitem" || f.Role == "button" && f.Pressed == nil && f.HasPopup != nil && *f.HasPopup != "" && *f.HasPopup != "false"
+		return f.Role == "menuitem" || f.Role == "button" && f.Pressed == nil && f.HasPopup != nil && *f.HasPopup != "" && *f.HasPopup != "false" && *f.HasPopup != "dialog"
 	}, false},
 	// IA2_ROLE_TOGGLE_BUTTON: a button with aria-pressed (kToggleButton),
 	// or a switch.

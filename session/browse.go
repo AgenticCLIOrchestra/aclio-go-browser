@@ -1508,7 +1508,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// commands (scriptHandler asks the tree interceptor first) and the
 	// key's own. A character key with single letter navigation off goes
 	// to the page (getAlternativeScript).
-	if item, forward, ok := boundGesture(st, pressed); ok && mode == action.NVDAModeBrowse && a.cdp != nil && !st.noDoc &&
+	if item, forward, ok := boundGesture(st, pressed); ok && (mode == action.NVDAModeBrowse || mode == action.NVDAModeReview && st.before == action.NVDAModeBrowse) && a.cdp != nil && !st.noDoc &&
 		!(st.letterNavOff && !pressed.ctrl && !pressed.alt && !pressed.meta && !pressed.nvda && (singleChar(pressed) || pressed.base == "Space")) {
 		buf, err := vbufFor(a)
 		if err != nil {
