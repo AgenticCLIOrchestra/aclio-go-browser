@@ -41,7 +41,18 @@ import (
 //     word or line read last and, pressed again, stops it, saying the text
 //     selected then "selected" (text selection tracking taken as on; the page's
 //     selection is left alone). Apple prints no words for any of it (low
-//     confidence; voWords).
+//     confidence; voWords). VO-Home / VO-End ("Move to the beginning / end of
+//     text, scrolling if necessary") move VoiceOver's position to the text's
+//     first / last word, VO-Shift-Home / VO-Shift-End ("Move to the first /
+//     last visible word") to the first / last word of the lines its box shows
+//     (voVisibleLinesJS), saying the word: Apple prints nothing said beyond
+//     it (low confidence). The field isn't scrolled, and the caret stays.
+//
+// VO-L, VO-P, VO-S, VO-W and VO-C on a text field (cpvokys06: "Read the line
+// in the VoiceOver cursor", …) read its text, not its label
+// (voFieldTextCommand): at VoiceOver's position while it interacts with the
+// field, at the caret when the field is focused (VoiceOver's cursor follows
+// the caret; medium confidence), else from the start of its text.
 //
 // VO-Shift-Up stops interacting, the cursor staying on the control: the stop
 // interacting sound, then "out of" and its role, as for a group. Moving the
@@ -64,6 +75,13 @@ type voTextPos struct {
 	// richFor, so the page's buffer is built once, not on every key.
 	rich    voFieldText
 	richFor string
+	// richID is the backend id of the editor rich was built for.
+	richID int
+	// richBuf is the buffer rich was built from, and richIdx the buffer line
+	// of each of rich's lines, so a focused editor's caret is looked up again
+	// without building the page's buffer again.
+	richBuf *vbuf
+	richIdx []int
 }
 
 // voInteractKind is what VoiceOver does with a control it interacts with.
@@ -133,7 +151,7 @@ func voControlKey(a *announcer, t *voTree, k key, item int, cur *voCursor) (*str
 		sayVO(a, voSoundInteract)
 		cur.control, cur.text = t.nodes[item].id, voTextPos{}
 		if kind == voTextControl {
-			return handled("VoiceOver is interacting with the text field: VO+ArrowRight / VO+ArrowLeft read the next / previous word of its text, VO+ArrowDown / VO+ArrowUp the next / previous line, from the start of its text (the caret doesn't move), VO+Return starts and stops a VoiceOver text selection, VO+Shift+ArrowUp stops interacting. " + voHandled)
+			return handled("VoiceOver is interacting with the text field: VO+ArrowRight / VO+ArrowLeft read the next / previous word of its text, VO+ArrowDown / VO+ArrowUp the next / previous line, from the start of its text (the caret doesn't move), VO+Home / VO+End go to its first / last word and VO+Shift+Home / VO+Shift+End to its first / last visible word, VO+L / VO+P / VO+S / VO+W / VO+C read the line, paragraph, sentence, word or character at VoiceOver's position, VO+Return starts and stops a VoiceOver text selection, VO+Shift+ArrowUp stops interacting. " + voHandled)
 		}
 		return handled("VoiceOver is interacting with the control: VO+ArrowUp / VO+ArrowRight increase its value, VO+ArrowDown / VO+ArrowLeft decrease it (the new value is heard as any value change), VO+Shift+ArrowUp stops interacting. " + voHandled)
 	}
@@ -177,6 +195,8 @@ func voControlKey(a *announcer, t *voTree, k key, item int, cur *voCursor) (*str
 		return voTextStep(a, t, el, cur, k.base)
 	case plain && (k.base == "Return" || k.base == "Enter") && kind == voTextControl:
 		return voTextSelect(a, t, el, cur)
+	case (plain || shiftOnly) && (k.base == "Home" || k.base == "End") && kind == voTextControl:
+		return voTextEdge(a, t, el, cur, k.base == "End", shiftOnly)
 	}
 	return nil, false, nil
 }
@@ -190,10 +210,25 @@ type voFieldText struct {
 	text  []rune
 	lines []fieldLine
 	ok    bool
+	// caret is the caret's rune offset in text (the selection's active
+	// end); protected is set for a password field, whose text is bullets.
+	caret     int
+	protected bool
 }
 
 // voFieldTextOf reads text field el of t.
 func voFieldTextOf(a *announcer, t *voTree, el int, p *voTextPos) voFieldText {
+	return voFieldTextRead(a, t, el, p, false)
+}
+
+// voFieldTextRead is voFieldTextOf, with a contenteditable's caret placed
+// in its lines when withCaret is set (the editor is focused): the editor's
+// lines and buffer are cached in p (by text and editor), and richCaret's line
+// and offset in that buffer give the caret; the buffer is rebuilt once when
+// the caret's line isn't in it. Without it a contenteditable's caret is
+// left at 0: its DOM offset doesn't map onto the buffer's lines. An input's
+// or text area's caret is always set.
+func voFieldTextRead(a *announcer, t *voTree, el int, p *voTextPos, withCaret bool) voFieldText {
 	id := t.nodes[el].backend
 	if id == 0 {
 		return voFieldText{}
@@ -208,52 +243,87 @@ func voFieldTextOf(a *announcer, t *voTree, el int, p *voTextPos) voFieldText {
 		return voFieldText{}
 	}
 	if c.Rich {
-		if p.rich.ok && p.richFor == c.Text {
+		fresh := false
+		build := func() bool {
+			ft, buf, idx, ok := voRichFieldText(a, id)
+			if !ok {
+				return false
+			}
+			p.rich, p.richFor, p.richID, p.richBuf, p.richIdx = ft, c.Text, id, buf, idx
+			fresh = true
+			return true
+		}
+		if !p.rich.ok || p.richFor != c.Text || p.richID != id || p.richBuf == nil {
+			if !build() {
+				text := []rune(c.Text)
+				return voFieldText{text: text, lines: fieldLines(text, nil), ok: true}
+			}
+		}
+		if !withCaret {
 			return p.rich
 		}
-		if ft, ok := voRichFieldText(a, id); ok {
-			p.rich, p.richFor = ft, c.Text
-			return ft
+		// The cached buffer may be stale (the page changed under the same
+		// text): when the caret's line isn't in it, build it once afresh.
+		for {
+			ft := p.rich
+			found := false
+			if line, off, ok := richCaret(a, p.richBuf); ok {
+				for i, bi := range p.richIdx {
+					if bi == line {
+						ft.caret = ft.lines[i].start + min(max(off, 0), ft.lines[i].end-ft.lines[i].start)
+						found = true
+					}
+				}
+			}
+			if found || fresh || !build() {
+				return ft
+			}
 		}
-		text := []rune(c.Text)
-		return voFieldText{text: text, lines: fieldLines(text, nil), ok: true}
 	}
 	if !c.Protected {
 		for i, w := range c.Wraps {
 			c.Wraps[i] = runeOffset(c.Text, w)
 		}
 	}
+	caret := c.End
+	if c.Backward {
+		caret = c.Start
+	}
 	text := []rune(c.Text)
-	return voFieldText{text: text, lines: fieldLines(text, c.Wraps), ok: true}
+	return voFieldText{text: text, lines: fieldLines(text, c.Wraps), ok: true,
+		caret: min(max(runeOffset(c.Text, caret), 0), len(text)), protected: c.Protected}
 }
 
 // voRichFieldText is the text of the contenteditable with backendDOMNodeId
 // id as richTextIn has a rich text editor's: its lines in NVDA's buffer of
-// the page, each ending in a line break unless it wraps.
-func voRichFieldText(a *announcer, id int) (voFieldText, bool) {
+// the page, each ending in a line break unless it wraps. It returns the
+// buffer too, and the buffer line of each line (for richCaret's caret).
+func voRichFieldText(a *announcer, id int) (voFieldText, *vbuf, []int, bool) {
 	buf, err := buildVbuf(a.cdp, voRichSettings(a), contentLangsOf(a))
 	if err != nil {
-		return voFieldText{}, false
+		return voFieldText{}, nil, nil, false
 	}
 	ed, ok := buf.byBackend[id]
 	if !ok {
-		return voFieldText{}, false
+		return voFieldText{}, nil, nil, false
 	}
 	var ft voFieldText
-	for _, ln := range buf.lines {
+	var idx []int
+	for i, ln := range buf.lines {
 		if !slices.ContainsFunc(ln.segs, func(s vbufSeg) bool { return buf.isInside(s.node, ed) }) {
 			continue
 		}
 		start := len(ft.text)
 		ft.text = append(ft.text, []rune(lineText(ln))...)
 		ft.lines = append(ft.lines, fieldLine{start: start, end: len(ft.text), brk: !ln.wraps})
+		idx = append(idx, i)
 		ft.text = append(ft.text, '\n')
 	}
 	if len(ft.lines) == 0 {
-		return voFieldText{}, false
+		return voFieldText{}, nil, nil, false
 	}
 	ft.ok = true
-	return ft, true
+	return ft, buf, idx, true
 }
 
 // voWordSpans are the words of text, as VO-W finds a word (voFirstWord: a
@@ -370,4 +440,184 @@ func voTextSelect(a *announcer, t *voTree, el int, cur *voCursor) (*string, bool
 	}
 	sayVO(a, append(said, voiceOverSelectionWords[voiceOverSelected])...)
 	return handled("VoiceOver stopped its text selection and said the text it holds, then \"selected\" (VoiceOver's own; the page's selection and caret are left alone). " + voHandled)
+}
+
+// voTextUnits name what VO-L, VO-P, VO-S, VO-W and VO-C read.
+var voTextUnits = map[string]string{"l": "line", "p": "paragraph", "s": "sentence", "w": "word", "c": "character"}
+
+// voFieldTextCommand is VO-L, VO-P, VO-S, VO-W or VO-C (cmd) on item, the
+// cursor's item, when it is a text field (cpvokys06: "Read the line in the
+// VoiceOver cursor", "Read the word in the VoiceOver cursor", …): it reads
+// the field's own text, not its label, at VoiceOver's position in it while
+// VoiceOver interacts with the field (as VO-Fn-F3 does, voTextReport), at
+// the caret when the field is focused (VoiceOver's cursor follows the
+// keyboard focus and its caret; medium confidence), else from the start of
+// its text. An empty line (field) is "blank", as the VO arrows say it. It
+// reports false when item isn't a text field, and what to report back.
+func voFieldTextCommand(a *announcer, t *voTree, item int, cmd string, cur *voCursor) (string, bool) {
+	el := voElementOf(t, item)
+	if voInteractKindOf(a, t, el) != voTextControl {
+		return "", false
+	}
+	interacting := cur.control != "" && cur.control == t.nodes[item].id
+	focused := !interacting && t.nodes[el].backend != 0 && t.nodes[el].backend == voFocusID(a)
+	var ft voFieldText
+	where := "from the start of its text"
+	switch {
+	case interacting:
+		ft = voFieldTextOf(a, t, el, &cur.text)
+		where = "at VoiceOver's own position in its text"
+	default:
+		// Not interacting: only the editor's cached lines are used.
+		ft = voFieldTextRead(a, t, el, &cur.text, focused)
+		if focused {
+			where = "at the caret"
+		}
+	}
+	if !ft.ok {
+		return "VoiceOver couldn't read the text field's text: nothing was said. " + voHandled, true
+	}
+	if ft.protected {
+		// A password field doesn't reveal its text: VoiceOver says nothing
+		// (not the secure character sound, which stands for a character
+		// typed; low confidence, Apple doesn't say).
+		return "The text field is a password field: VoiceOver doesn't reveal its text, and nothing was said. " + voHandled, true
+	}
+	pos := 0
+	switch {
+	case interacting && cur.text.read:
+		pos = cur.text.at
+	case focused:
+		pos = ft.caret
+	}
+	said := voFieldTextUnit(a, ft, min(max(pos, 0), len(ft.text)), cmd, cur.repeats, focused)
+	if len(said) == 0 {
+		said = []string{"blank"}
+	}
+	sayVO(a, said...)
+	return "VoiceOver read the " + voTextUnits[cmd] + " of the text field's text " + where + " (not its label; the caret didn't move). " + voHandled, true
+}
+
+// voFieldTextUnit is what cmd (VO-L, VO-P, VO-S, VO-W, VO-C) says at rune
+// offset pos of ft, pressed again repeats times (VO-W again spells the word,
+// a third time phonetically; VO-C again says the character phonetically),
+// nil for nothing there. At the caret (caret), the word it is just after
+// counts as the word there. Text is said at VoiceOver's punctuation, number
+// and capitals settings.
+func voFieldTextUnit(a *announcer, ft voFieldText, pos int, cmd string, repeats int, caret bool) []string {
+	v, set := voSpeechOf(a), voTextOf(a)
+	li := fieldLineAt(ft.lines, pos)
+	ln := ft.lines[li]
+	switch cmd {
+	case "l":
+		s := string(ft.text[ln.start:ln.end])
+		if strings.TrimSpace(s) == "" {
+			return nil
+		}
+		return append(voIndentation(set, s), voiceOverText(v, []rune(strings.TrimSpace(s)))...) // its indentation first (votext.go)
+	case "p", "s":
+		// The paragraph: the lines from after a line break to one.
+		first, last := li, li
+		for first > 0 && !ft.lines[first-1].brk {
+			first--
+		}
+		for last < len(ft.lines)-1 && !ft.lines[last].brk {
+			last++
+		}
+		start := ft.lines[first].start
+		para := slices.Clone(ft.text[start:ft.lines[last].end])
+		for i, r := range para {
+			if r == '\n' { // between a contenteditable's wrapped lines
+				para[i] = ' '
+			}
+		}
+		if cmd == "s" {
+			starts := sentences(string(para))
+			if len(starts) < 2 {
+				return nil
+			}
+			i := 0
+			for i+2 < len(starts) && starts[i+1] <= pos-start {
+				i++
+			}
+			para = para[starts[i]:starts[i+1]]
+		}
+		s := collapseSpace(string(para))
+		if s == "" {
+			return nil
+		}
+		return voiceOverText(v, []rune(s))
+	case "w":
+		for _, w := range voWordSpans(ft.text) {
+			if w[0] < ln.start || w[0] >= ln.end {
+				continue // on another line
+			}
+			if w[0] <= pos && pos < w[1] || caret && w[1] == pos || w[0] > pos {
+				word := string(ft.text[w[0]:w[1]])
+				switch repeats % 3 {
+				case 1:
+					return voSpell(set, langOf(a), word, false)
+				case 2:
+					return voSpell(set, langOf(a), word, true)
+				}
+				return voiceOverText(v, ft.text[w[0]:w[1]])
+			}
+		}
+		return nil
+	case "c":
+		if pos >= ln.end {
+			return nil
+		}
+		r := ft.text[pos]
+		return voCapital(set, r, voCharName(langOf(a), r, repeats%2 == 1))
+	}
+	return nil
+}
+
+// voTextEdge moves VoiceOver's position in text field el to the first or
+// last (last) word of its text, or of the lines its box shows (visible), and
+// says it: VO-Home / VO-End ("Move to the beginning / end of text, scrolling
+// if necessary") and VO-Shift-Home / VO-Shift-End ("Move to the first / last
+// visible word"; cpvokys06). Apple prints nothing said beyond the word (low
+// confidence). The caret stays, and the field isn't scrolled.
+func voTextEdge(a *announcer, t *voTree, el int, cur *voCursor, last, visible bool) (*string, bool, error) {
+	handled := func(s string) (*string, bool, error) { return &s, true, nil }
+	ft := voFieldTextOf(a, t, el, &cur.text)
+	if !ft.ok {
+		return handled("VoiceOver couldn't read the text field's text: nothing was said. " + voHandled)
+	}
+	if ft.protected {
+		// As voFieldTextCommand: a password field's bullets aren't words, and
+		// "blank" would misreport it as empty. Nothing is said.
+		return handled("The text field is a password field: VoiceOver doesn't reveal its text, and nothing was said. " + voHandled)
+	}
+	words := voWordSpans(ft.text)
+	scope := "word of its text"
+	if visible {
+		scope = "visible word"
+		first, n := voVisibleLines(a, t, el, len(ft.lines))
+		var shown [][2]int
+		if n > 0 {
+			lo, hi := ft.lines[first].start, ft.lines[first+n-1].end
+			for _, w := range words {
+				if w[0] >= lo && w[0] < hi {
+					shown = append(shown, w)
+				}
+			}
+		}
+		words = shown
+	}
+	which := map[bool]string{false: "first", true: "last"}[last]
+	if len(words) == 0 {
+		sayVO(a, "blank")
+		return handled("The text field has no " + scope + ": VoiceOver said \"blank\", and its position stayed. " + voHandled)
+	}
+	w := words[0]
+	if last {
+		w = words[len(words)-1]
+	}
+	p := &cur.text
+	p.read, p.at, p.end, p.line = true, w[0], w[1], false
+	sayVO(a, voiceOverText(voSpeechOf(a), ft.text[w[0]:w[1]])...)
+	return handled("VoiceOver moved its position to the " + which + " " + scope + " in the text field and read it (the caret didn't move, and the field wasn't scrolled). " + voHandled)
 }

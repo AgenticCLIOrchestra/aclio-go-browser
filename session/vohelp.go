@@ -162,11 +162,21 @@ var voCommandTable = slices.Concat([]voCommand{
 	{"VO+ArrowRight", "Interaction", "Increase the setting of a slider or stepper"},
 	{"VO+ArrowDown", "Interaction", "Decrease the setting of a slider or stepper"},
 	{"VO+ArrowLeft", "Interaction", "Decrease the setting of a slider or stepper"},
-	// Text (cpvokys06), in a text field VoiceOver interacts with.
+	// Text (cpvokys06), in a text field VoiceOver interacts with (VO-L to
+	// VO-C also in a focused one, at the caret: vocontrol.go).
+	{"VO+L", "Text", "Read the line in the VoiceOver cursor"},
+	{"VO+P", "Text", "Read the paragraph in the VoiceOver cursor"},
+	{"VO+S", "Text", "Read the sentence in the VoiceOver cursor"},
+	{"VO+W", "Text", "Read the word in the VoiceOver cursor"},
+	{"VO+C", "Text", "Read the character in the VoiceOver cursor"},
 	{"VO+ArrowRight", "Text", "Read the next word"},
 	{"VO+ArrowLeft", "Text", "Read the previous word"},
 	{"VO+ArrowDown", "Text", "Read the next line"},
 	{"VO+ArrowUp", "Text", "Read the previous line"},
+	{"VO+Shift+Home", "Text", "Move to the first visible word"},
+	{"VO+Shift+End", "Text", "Move to the last visible word"},
+	{"VO+Home", "Text", "Move to the beginning of text, scrolling if necessary"},
+	{"VO+End", "Text", "Move to the end of text, scrolling if necessary"},
 	{"VO+Return", "Text", "Start and stop text selection in a text field"},
 	{"VO+Fn+F3", "Text", "Read the current word and character in the VoiceOver cursor"},
 	// Finding (cpvokys08); the VO-Command-letter ones follow.

@@ -2341,7 +2341,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line and VO+Return starts and stops a text selection), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (the next / previous item of the rotor's list; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T, VO+Command+Y / VO+Command+Shift+Y and VO+| (the sort button in the column header), VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3 (interacting with a text field: the word and character, twice: the line counts), VO+Fn+Command+F3 (the item's size and place, twice: its position and what overlaps it), VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line, VO+Return starts and stops a text selection, VO+Home / VO+End go to its first / last word and VO+Shift+Home / VO+Shift+End its first / last visible word), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (the next / previous item of the rotor's list; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T, VO+Command+Y / VO+Command+Shift+Y and VO+| (the sort button in the column header), VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3 (interacting with a text field: the word and character, twice: the line counts), VO+Fn+Command+F3 (the item's size and place, twice: its position and what overlaps it), VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -2742,6 +2742,10 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		if k.base == "l" {
 			voReadAttrs(a, t, item)
+		}
+		// A text field's own text, not its label (vocontrol.go).
+		if m, ok := voFieldTextCommand(a, t, item, k.base, cur); ok {
+			return msg(m)
 		}
 		sayVO(a, voTextCommand(a, t, item, k.base, cur.repeats)...)
 		return msg(voHandled)
@@ -5100,13 +5104,7 @@ func voTextReport(a *announcer) (*string, bool, error) {
 	}
 	if cur.repeats%2 == 1 {
 		total := len(ft.lines)
-		fit := struct{ Fit, Skipped int }{Fit: total} // all lines visible when it can't be read
-		if obj, err := resolveBackend(a.cdp, t.nodes[el].backend, voGroupName); err == nil && obj != "" {
-			// Best effort: the fit stays all lines when it can't be read.
-			_ = callOn(a, obj, voVisibleLinesJS, &fit)
-			a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
-		}
-		visible := min(max(fit.Fit, 0), max(total-max(fit.Skipped, 0), 0))
+		_, visible := voVisibleLines(a, t, el, total)
 		lines := fmt.Sprintf(voWords["lineCount"], total)
 		if total == 1 {
 			lines = voWords["lineCountOne"]
@@ -5135,6 +5133,20 @@ func voTextReport(a *announcer) (*string, bool, error) {
 	said := voiceOverWordText(voSpeechOf(a), ft.text[words[w][0]:words[w][1]])
 	sayVO(a, append(said, voCapital(voTextOf(a), r, voCharName(langOf(a), r, false))...)...)
 	return handled("VoiceOver read the word and the character at its own position in the text field it interacts with (VO+Fn+F3 again says its line counts)" + unchanged)
+}
+
+// voVisibleLines are the lines of text field el of t (total of them, as laid
+// out) its box shows: the first, and how many (all of them when that can't
+// be read).
+func voVisibleLines(a *announcer, t *voTree, el, total int) (first, n int) {
+	fit := struct{ Fit, Skipped int }{Fit: total} // all lines visible when it can't be read
+	if obj, err := resolveBackend(a.cdp, t.nodes[el].backend, voGroupName); err == nil && obj != "" {
+		// Best effort: the fit stays all lines when it can't be read.
+		_ = callOn(a, obj, voVisibleLinesJS, &fit)
+		a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	}
+	first = min(max(fit.Skipped, 0), total)
+	return first, min(max(fit.Fit, 0), total-first)
 }
 
 // voVisibleLinesJS is how many lines of its text this text field's box

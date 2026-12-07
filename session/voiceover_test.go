@@ -803,6 +803,13 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+ArrowDown", "Text", "Read the next line"},
 		{"VO+ArrowUp", "Text", "Read the previous line"},
 		{"VO+Return", "Text", "Start and stop text selection in a text field"},
+		{"VO+L", "Text", "Read the line in the VoiceOver cursor"},
+		{"VO+W", "Text", "Read the word in the VoiceOver cursor"},
+		{"VO+C", "Text", "Read the character in the VoiceOver cursor"},
+		{"VO+Shift+Home", "Text", "Move to the first visible word"},
+		{"VO+Shift+End", "Text", "Move to the last visible word"},
+		{"VO+Home", "Text", "Move to the beginning of text, scrolling if necessary"},
+		{"VO+End", "Text", "Move to the end of text, scrolling if necessary"},
 	} {
 		if !slices.Contains(voAllCommands(), want) {
 			t.Errorf("the Commands menu lacks %+v", want)
@@ -810,6 +817,12 @@ func TestVoiceOverKeys(t *testing.T) {
 	}
 	if got := voCommandDoc(parseKey("VO+ArrowDown")); got != "Move the VoiceOver cursor down" {
 		t.Errorf("voCommandDoc(VO+ArrowDown) = %q, want its navigation command", got)
+	}
+	if got := voCommandDoc(parseKey("VO+Home")); got != "Move to the top of the area, scrolling if necessary" {
+		t.Errorf("voCommandDoc(VO+Home) = %q, want its navigation command", got)
+	}
+	if got := voCommandDoc(parseKey("VO+W")); got != "Read the current word" {
+		t.Errorf("voCommandDoc(VO+W) = %q, want its navigation command", got)
 	}
 	// The words a text field is read by: word segments with a letter or
 	// digit, as VO+W finds them.
