@@ -40,6 +40,7 @@ func SetNVDASpeechModes(b *Browser, modes []preset.NVDASpeechMode) {
 		defer a.mu.Unlock()
 	}
 	st.speechCycle = slices.Clone(modes)
+	savedConfig(st).speechCycle = slices.Clone(modes) // NVDA's saved ones too (see nvdaconfig.go)
 }
 
 // cycleSpeech moves to the next speech mode NVDA+S allows, in NVDA's order,

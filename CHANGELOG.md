@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.212.0] - 2026-12-07
+
+### Added
+- NVDA's saved configuration (`session/nvdaconfig.go`; globalCommands' `script_saveConfiguration` and `script_revertConfiguration`, gui's `onSaveConfigurationCommand`, `onRevertToSavedConfigurationCommand` and `onRevertToDefaultConfigurationCommand`). NVDA+Control+C and NVDA+Control+R were bound but not simulated:
+  - A saved copy of NVDA's settings, keyboard layout, speech modes cycled (`excludedSpeechModes`) and synth settings ring values, starting as the preset's (`SetNVDASettings`, `SetNVDAKeyboardLayout`, `SetNVDASpeechModes`, as Run and Loop set them)
+  - NVDA+Control+C saves the current configuration into it and says "Configuration saved"
+  - NVDA+Control+R puts it back and says "Configuration applied". Pressed three times (`getLastScriptRepeatCount() == 2`), it puts back NVDA's factory defaults (`preset.NVDADefaults()`, the desktop layout, every speech mode, the ring's defaults) and says "Configuration restored to factory defaults", leaving the saved copy as it was. The second press, and the fourth and later, do nothing
+  - Either reset restarts speech as `core.resetConfiguration` does: the speech mode goes back to talk, and the ring to Rate, before the message
+  - The settings dialog's OK still applies without saving, as NVDA's does, so NVDA+Control+R undoes it
+  - Both keys work in NVDA's message windows and a JavaScript dialog, as the other global setting keys do (`windowGlobalKeys`)
+  - VoiceOver is unchanged: these keys never reach it
+- `TestE2ENVDAConfigurationRevert` and `TestNVDAConfigurationKeys` cover them. The README's NVDA section describes them
+
 ## [0.211.0] - 2026-12-07
 
 ### Added
@@ -2513,6 +2526,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.212.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.211.0...v0.212.0
 [0.211.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.210.0...v0.211.0
 [0.210.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.208.0...v0.209.0

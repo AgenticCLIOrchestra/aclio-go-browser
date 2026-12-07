@@ -103,6 +103,9 @@ type nvdaState struct {
 	// defaults until set; NVDA+2, NVDA+3, NVDA+4, NVDA+5, NVDA+6, NVDA+7,
 	// NVDA+P and NVDA+U change them.
 	settings preset.NVDASettings
+	// saved is NVDA's saved configuration, which NVDA+Control+C writes and
+	// NVDA+Control+R puts back (see nvdaconfig.go); nil until set.
+	saved *nvdaConfig
 	// progressBeep and progressSpeech are the percentages NVDA last beeped
 	// and spoke for a progress bar, by the bar's centre on screen
 	// (behaviors.ProgressBar's progressValueCache, keyed "beep,x,y" and
@@ -1558,6 +1561,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	// The synth settings ring (see synthring.go).
 	if msg, ok := synthRingKey(a, gestureID(k)); ok {
+		return handled(msg)
+	}
+	// Saving and reverting the configuration (see nvdaconfig.go).
+	if msg, ok := configKey(a, st, gestureID(k), repeats); ok {
 		return handled(msg)
 	}
 	// The global information commands (see globalinfo.go).

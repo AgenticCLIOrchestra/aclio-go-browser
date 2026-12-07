@@ -139,6 +139,7 @@ func SetNVDAKeyboardLayout(b *Browser, layout preset.NVDAKeyboardLayout) {
 		defer a.mu.Unlock()
 	}
 	st.layout = layout
+	savedConfig(st).layout = layout // NVDA's saved one too (see nvdaconfig.go)
 }
 
 // SetNVDALocale sets the language b's simulated NVDA speaks in (nil: NVDA's
@@ -166,6 +167,8 @@ func SetNVDATextLocales(b *Browser, m map[string]*nvdalocale.Locale) {
 
 // SetNVDASettings sets b's simulated NVDA's verbosity settings, as NVDA's
 // settings dialog does; nil puts back NVDA's defaults (preset.NVDADefaults).
+// They are NVDA's saved settings too, which NVDA+Control+R goes back to (see
+// nvdaconfig.go): Run and Loop set the preset's.
 func SetNVDASettings(b *Browser, s *preset.NVDASettings) {
 	st := nvdaOf(b)
 	if a := b.announcer; a != nil {
@@ -174,9 +177,10 @@ func SetNVDASettings(b *Browser, s *preset.NVDASettings) {
 	}
 	if s == nil {
 		st.settings = preset.NVDADefaults()
-		return
+	} else {
+		st.settings = *s
 	}
-	st.settings = *s
+	savedConfig(st).settings = st.settings
 }
 
 // NVDASettings are b's simulated NVDA's verbosity settings now, the changes of
