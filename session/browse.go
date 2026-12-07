@@ -718,12 +718,19 @@ func setNVDAMode(b *Browser, m action.NVDAMode) error {
 // in focus mode it entered by itself, it switches back to browse mode when
 // focus moves on to something else. Manual focus mode is as before.
 func announceFocus(a *announcer, fe *preset.FocusedElement) {
+	announceFocusWith(a, fe, appendFocus)
+}
+
+// announceFocusWith is announceFocus with say speaking fe as focus moved to
+// it: appendFocus for both screen readers, or sayFocusNVDA for a focus NVDA
+// alone has (menustart.go). The mode switching is the same.
+func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announcer, *preset.FocusedElement)) {
 	st := a.nvda
 	if modeOf(st) == action.NVDAModeReview {
 		// Focus is handled as in the mode NVDA was in (which may switch
 		// between browse and focus mode), then the review cursor follows it.
 		st.mode = st.before
-		announceFocus(a, fe)
+		announceFocusWith(a, fe, say)
 		st.before, st.mode = modeOf(st), action.NVDAModeReview
 		a.last = fe
 		return
@@ -734,7 +741,7 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 		if a.last != nil && fe.NodeID != 0 && fe.NodeID == a.last.NodeID {
 			sayFocusNVDA(a, fe)
 		} else {
-			appendFocus(a, fe)
+			say(a, fe)
 		}
 		reviewToFocus(st, fe)
 		return
@@ -750,7 +757,7 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 	}
 	if moved && mode == action.NVDAModeFocus && fe.NodeID != 0 && fe.NodeID == expanded {
 		switchMode(a, st, action.NVDAModeBrowse, false)
-		appendFocus(a, fe)
+		say(a, fe)
 		reviewToFocus(st, fe)
 		return
 	}
@@ -791,14 +798,14 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 		sayFocusNVDA(a, fe)
 	case mode == action.NVDAModeBrowse && pass:
 		switchMode(a, st, action.NVDAModeFocus, true)
-		appendFocus(a, fe)
+		say(a, fe)
 	case mode == action.NVDAModeBrowse || (mode == action.NVDAModeFocus && st.auto && !pass):
 		switchMode(a, st, action.NVDAModeBrowse, false)
 		if !browseFocus(a, fe) {
 			sayFocusNVDA(a, fe)
 		}
 	default:
-		appendFocus(a, fe)
+		say(a, fe)
 	}
 }
 

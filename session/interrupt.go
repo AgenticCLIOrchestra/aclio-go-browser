@@ -440,6 +440,23 @@ func noteFocusSpeech(a *announcer, node, from int, moved bool) {
 	}
 }
 
+// noteFocusSpeechNVDA is noteFocusSpeech for a focus NVDA alone has
+// (menustart.go): the focus speech of the elements focus left in the batch
+// is cut off, NVDA's, and VoiceOver's speech is left as it is.
+func noteFocusSpeechNVDA(a *announcer, node, from int) {
+	if !a.batching {
+		return
+	}
+	for _, s := range a.focusSpans {
+		if s.node != node {
+			cutOffNVDA(a, s.from, s.to)
+		}
+	}
+	if len(a.said) > from {
+		a.focusSpans = append(a.focusSpans, focusSpan{from: from, to: len(a.said), node: node})
+	}
+}
+
 // cancelForFocus cuts off what NVDA said in the batch when it cancels its
 // speech as focus moves to fe after prev (preset.NVDAFocusCancel: focus
 // entering a menu bar, a menu or a menu item): everything before

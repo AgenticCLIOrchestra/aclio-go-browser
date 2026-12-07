@@ -255,7 +255,14 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 	if fe != nil {
 		// Read as it is now (its value, its caret), not as focus found it.
 		focusID := ""
-		if id, err := focusObject(a); err == nil && id != "" {
+		// NVDA's focus on a menu a menuStart gave it (menustart.go) is that
+		// menu, which hasn't Chromium's focus.
+		held := menuHeld(a)
+		read := focusObject
+		if held {
+			read = func(a *announcer) (string, error) { return resolveBackend(a.cdp, fe.NodeID, reportGroup) }
+		}
+		if id, err := read(a); err == nil && id != "" {
 			focusID = id
 			if now, err := focusedOf(a.cdp, id); err == nil && now != nil {
 				now.NodeID, now.LastTreeLevel, now.TrackTreeLevel = fe.NodeID, fe.LastTreeLevel, fe.TrackTreeLevel
@@ -266,7 +273,7 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 			}
 		}
 		q := *fe // a copy: a.last stays as it was
-		q.Unfocused, q.Offscreen = false, focusOffscreen(a, fe, focusID)
+		q.Unfocused, q.Offscreen = held, focusOffscreen(a, fe, focusID)
 		obj = &q
 		if fe.Name != nil {
 			name = *fe.Name

@@ -422,6 +422,42 @@ func NVDAShouldPassThrough(fe *FocusedElement) bool {
 	return shouldPassThroughNVDA(fe, true)
 }
 
+// NVDAMenuPopup reports whether fe is a menu to NVDA (Chromium's
+// ROLE_SYSTEM_MENUPOPUP, NVDA's POPUPMENU): what a menuStart event moves
+// NVDA's focus to (IAccessibleHandler.processMenuStartWinEvent: "menuStart
+// on anything other than a menu is silly").
+func NVDAMenuPopup(fe *FocusedElement) bool {
+	if fe == nil || fe.Ignored {
+		return false
+	}
+	return roleOfNVDA(elementOf(fe)).kind == "POPUPMENU"
+}
+
+// NVDAMenuFocus reports whether NVDA's focus fe is a menu or a menu item
+// (ROLE_SYSTEM_MENUPOPUP or ROLE_SYSTEM_MENUITEM, which Chromium gives
+// menuitem, menuitemcheckbox and menuitemradio alike): its active
+// descendant when it has one, the object Chromium's focus event is for.
+// After a focus event like that, processMenuStartWinEvent ignores a
+// menuStart in the same batch ("Focus has already been set to a menu or
+// menu item").
+func NVDAMenuFocus(fe *FocusedElement) bool {
+	if fe == nil {
+		return false
+	}
+	e := elementOf(fe)
+	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing {
+		e = descendantOf(ad)
+	}
+	if e.ignored {
+		return false
+	}
+	switch roleOfNVDA(e).kind {
+	case "POPUPMENU", "MENUITEM", "CHECKMENUITEM", "RADIOMENUITEM":
+		return true
+	}
+	return false
+}
+
 // NVDAShouldPassThroughOnActivate reports whether activating fe in browse
 // mode (Enter or Space on it) focuses it and switches to focus mode instead
 // of clicking it, as browseMode's _activatePosition does when

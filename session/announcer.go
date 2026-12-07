@@ -53,6 +53,9 @@ type announcer struct {
 	// as that left it, and voLast stands in for a.last for VoiceOver as long
 	// as a.last is still voFor.
 	voLast, voFor *preset.FocusedElement
+	// nvdaMenu is the menu a menuStart moved NVDA's focus to (menustart.go),
+	// held while a.last is still it: the page's focus is then a.voLast's.
+	nvdaMenu *preset.FocusedElement
 	// voCellPrev, while set, stands in for VoiceOver's previous element at
 	// the next focus change: the cell the VoiceOver cursor spoke last, as the
 	// cursor moves focus onto a table cell (voCellBeforeFocus).
@@ -103,14 +106,16 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // (the top document loaded, pageLoad), {kind: "anchor", json} entries (the
 // top document scrolled to a fragment's target, scrolledToAnchor), {kind:
 // "select", el} entries (the focused field's selection changed, for NVDA's
-// auto select detection, autoselect.go) and {kind: "clip", text} entries
-// (text the page put on the clipboard, for NVDA+C); next() hands over a
-// focus entry's element (the document when focus was lost), a focusin's JSON
-// behind 'm', a batch's behind 'd', a value entry's behind 'v', a cursor
-// entry's behind 'u', a load entry's behind 'l', an anchor entry's behind
-// 'a', a select entry as 's1' when focus has moved on since (its entry queued
-// after) or 's0', and a clipboard entry's text behind 'c'; node(id) the node
-// a batch, value or cursor entry calls id.
+// auto select detection, autoselect.go), {kind: "clip", text} entries
+// (text the page put on the clipboard, for NVDA+C) and {kind: "menu", json}
+// entries (a role="menu" element shown or hidden, menustart.go); next()
+// hands over a focus entry's element (the document when focus was lost), a
+// focusin's JSON behind 'm', a batch's behind 'd', a value entry's behind
+// 'v', a cursor entry's behind 'u', a load entry's behind 'l', an anchor
+// entry's behind 'a', a select entry as 's1' when focus has moved on since
+// (its entry queued after) or 's0', a clipboard entry's text behind 'c' and
+// a menu entry's JSON behind 'M'; node(id) the node a batch, value, cursor
+// or menu entry calls id.
 //
 // Focus: it queues the focused element on every focusin, on input / change
 // events of the focused element, and on changes to the attributes of the
@@ -156,11 +161,12 @@ const announcerJS = `(() => {
   // document has had focus since focus was last lost, so a loss is queued
   // once.
   let lastEl = null, had = false;
-  const record = () => { const el = focused(); if (el && !isFrame(el)) { lastEl = el; had = true; push({ kind: 'focus', el }); } };
+  // fresh marks the entry of a focusin, focus moving there (menustart.go).
+  const record = (fresh) => { const el = focused(); if (el && !isFrame(el)) { lastEl = el; had = true; push({ kind: 'focus', el, fresh: fresh === true }); } };
   // The <select> emulation (selectmenu.go) calls it when its dropdown opens,
   // moves or closes, which no DOM event shows.
   window[Symbol.for('aclio.announceFocus')] = record;
-  document.addEventListener('focusin', () => { had = true; record(); }, true);
+  document.addEventListener('focusin', () => { had = true; record(true); }, true);
   // Focus is lost when nothing in the page has it any more: Chromium makes
   // the document the focus then. In an iframe, focus that moved out of the
   // frame (to the page around it) isn't lost.
@@ -499,6 +505,66 @@ const announcerJS = `(() => {
       }, 0);
     });
   }
+  // Menus (menustart.go): a role="menu" element going from ignored to shown
+  // in Chromium's tree, or back. Chromium keeps an element hidden by
+  // visibility:hidden, aria-hidden, display:none or the hidden attribute (on
+  // it or an ancestor; inert taken as the same, unchecked) in its tree as
+  // ignored, the same node, so revealing or hiding it again is an ignored
+  // change (OnIgnoredChanged:
+  // MENU_POPUP_START, MENU_POPUP_END); a menu created (inserted, already
+  // shown or not) fires nothing. Each menu's state is checked once the task
+  // that changed it ended (a timer), so the focus entries of that task come
+  // first: on changes to the attributes that hide or show an element (its
+  // style or class too), the DOM's children, focus moving (a :focus-within
+  // rule) and the pointer (:hover). One entry per such batch, for the last
+  // menu in document order that changed (NVDA keeps one menu event per
+  // batch): {id, shown, moved}, moved saying focus moved in the batch (a
+  // focusin, or the focused element's active descendant changing). A menu
+  // hidden is queued 50 ms later, with the element focused then (focus, 0
+  // for none): when NVDA's _fakeFocus looks for the focus.
+  const MENU_ATTRS = ['style', 'class', 'hidden', 'aria-hidden', 'inert', 'role', 'aria-activedescendant'];
+  const menuState = new WeakMap(); // menu → {shown, gen}: as last checked, at check gen
+  let menuGen = 0, menuSeq = 0, menuPending = false, menuMoved = false;
+  const menuShown = (el) => !el.closest('[aria-hidden="true" i], [inert]')
+    && (el.checkVisibility ? el.checkVisibility({ visibilityProperty: true }) : getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden');
+  const menuCheck = () => {
+    menuPending = false;
+    const moved = menuMoved;
+    menuMoved = false;
+    const gen = ++menuGen;
+    let last = null;
+    for (const el of document.querySelectorAll('[role~="menu" i]')) {
+      if (roleOf(el) !== 'menu') continue;
+      const shown = menuShown(el), was = menuState.get(el);
+      menuState.set(el, { shown, gen });
+      // A menu not there at the check before is new: no event.
+      if (was && was.gen === gen - 1 && was.shown !== shown) last = { el, shown };
+    }
+    if (!last) return;
+    const id = idOf(last.el);
+    const seq = ++menuSeq;
+    if (last.shown) {
+      push({ kind: 'menu', json: JSON.stringify({ id, shown: true, moved }) });
+      return;
+    }
+    setTimeout(() => {
+      // A menu entry queued since (shown again): NVDA's _fakeFocus finds its
+      // focus changed and drops this one.
+      if (seq !== menuSeq) return;
+      const f = focused();
+      if (f && isFrame(f)) return; // the focus is in a frame's document
+      push({ kind: 'menu', json: JSON.stringify({ id, shown: false, moved, focus: idOf(f) }) });
+    }, 50);
+  };
+  const menuSoon = () => { if (!menuPending) { menuPending = true; setTimeout(menuCheck, 0); } };
+  new MutationObserver((ms) => {
+    const f = focused();
+    if (f && ms.some((m) => m.attributeName === 'aria-activedescendant' && m.target === f)) menuMoved = true;
+    menuSoon();
+  }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: MENU_ATTRS });
+  document.addEventListener('focusin', () => { menuMoved = true; menuSoon(); }, true);
+  for (const type of ['focusout', 'mouseover', 'mouseout', 'transitionend', 'animationend']) document.addEventListener(type, menuSoon, true);
+  menuSoon(); // the menus there already, as they are
   // Range values: the ids of the elements whose aria-valuenow,
   // aria-valuetext or value attribute changed in one delivery (a
   // <progress>'s value reflects to its attribute), for Go to read their
@@ -640,7 +706,7 @@ const announcerJS = `(() => {
     }
   } catch (e) {}
 
-  let lastNVDA = false, lastSelection = false, lastFollowed = false;
+  let lastNVDA = false, lastSelection = false, lastFollowed = false, lastFresh = false;
   window.__aclioAnnouncer = {
     q,
     now: record,
@@ -655,6 +721,9 @@ const announcerJS = `(() => {
     // followed reports whether that entry is focus lost (the document) with
     // a new focus queued after it, which wins.
     followed: () => lastFollowed,
+    // fresh reports whether that entry is a focusin's, focus moving to the
+    // element, not a change to it.
+    fresh: () => lastFresh,
     // A clipboard entry comes out as its text behind 'c', a batch as its
     // JSON behind 'd', a focusin as its JSON behind 'm', a value entry as
     // its JSON behind 'v'.
@@ -662,6 +731,7 @@ const announcerJS = `(() => {
       const e = q.shift();
       lastNVDA = !!(e && e.nvda);
       lastSelection = !!(e && e.selection);
+      lastFresh = !!(e && e.fresh);
       lastFollowed = !!(e && e.el === document && q.some((x) => x.kind === 'focus' && !x.nvda && x.el !== document));
       if (!e) return e;
       if (e.kind === 'clip') return 'c' + e.text;
@@ -672,6 +742,7 @@ const announcerJS = `(() => {
       if (e.kind === 'load') return 'l' + e.json;
       if (e.kind === 'anchor') return 'a' + e.json;
       if (e.kind === 'notify') return 'n' + e.json;
+      if (e.kind === 'menu') return 'M' + e.json;
       // A selection entry comes out as 's', then '1' when focus has moved
       // on to another element since (its entry still queued), else '0'.
       if (e.kind === 'select') return 's' + (q.some((x) => x.kind === 'focus' && !x.nvda && x.el !== e.el) ? '1' : '0');
@@ -880,6 +951,14 @@ func processLocked(a *announcer) {
 				voCursorChange(a, src, v[1:])
 				continue
 			}
+			if v != "" && v[0] == 'M' { // a menu shown or hidden: NVDA's menuStart, menuEnd
+				menuChanged(a, src, v[1:], func(fe *preset.FocusedElement) {
+					if src.frame != nil {
+						fe.Context = append(frameContext(a.cdp, frames, src.frame, contexts), fe.Context...)
+					}
+				})
+				continue
+			}
 			if v != "" && v[0] == 'm' { // focus moved: the active modal dialog may change
 				if f, err := decodeLiveFocusMove(v[1:]); err == nil {
 					setModal(a, f.Doc, liveModalAfterFocus(a.modals[f.Doc], f))
@@ -997,6 +1076,14 @@ func processLocked(a *announcer) {
 			fe.Context = append(frameContext(a.cdp, frames, src.frame, contexts), fe.Context...)
 		}
 		moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
+		if menuHeld(a) && a.voLast != nil && fe.NodeID != 0 && fe.NodeID == a.voLast.NodeID && !freshFocus(a, src) {
+			// The page's focus, changed, while NVDA's is on a menu
+			// (menustart.go): not NVDA's focus, so NVDA says nothing.
+			if !nvdaOnly {
+				voChangeHeld(a, fe)
+			}
+			continue
+		}
 		if enteredFocus(a, fe) {
 			// Back in a tab's browse mode document, the element NVDA last
 			// saw focused there: ignored (see tabdoc.go).

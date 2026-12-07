@@ -248,3 +248,30 @@ func TestNVDAEscapeGoesToPage(t *testing.T) {
 		t.Error("a date input should switch back to browse mode")
 	}
 }
+
+// A menuStart moves NVDA's focus only to a menu (ROLE_SYSTEM_MENUPOPUP), and
+// is ignored after a focus event in its batch to a menu or menu item
+// (ROLE_SYSTEM_MENUITEM: menuitem, menuitemcheckbox, menuitemradio), the
+// active descendant being the focus when there is one.
+func TestNVDAMenuStartRoles(t *testing.T) {
+	for role, want := range map[string][2]bool{
+		"menu": {true, true}, "menuitem": {false, true}, "menuitemcheckbox": {false, true}, "menuitemradio": {false, true},
+		"menubar": {false, false}, "button": {false, false}, "listbox": {false, false}, "option": {false, false},
+	} {
+		fe := &FocusedElement{Role: ptr(role)}
+		if got := [2]bool{NVDAMenuPopup(fe), NVDAMenuFocus(fe)}; got != want {
+			t.Errorf("%s: popup, menu focus = %v, want %v", role, got, want)
+		}
+	}
+	if NVDAMenuPopup(nil) || NVDAMenuFocus(nil) || NVDAMenuPopup(&FocusedElement{Role: ptr("menu"), AXState: AXState{Ignored: true}}) {
+		t.Error("no element, or an ignored menu, is no menu")
+	}
+	box := &FocusedElement{Role: ptr("combobox"), ActiveDescendant: &ActiveDescendant{Role: ptr("menuitem")}}
+	if !NVDAMenuFocus(box) {
+		t.Error("an active descendant menu item is a menu focus")
+	}
+	menu := &FocusedElement{Role: ptr("menu"), ActiveDescendant: &ActiveDescendant{Role: ptr("option")}}
+	if NVDAMenuFocus(menu) {
+		t.Error("an active descendant option is no menu focus")
+	}
+}
