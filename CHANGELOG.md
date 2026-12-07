@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - It doesn't stop a say all, page or field, nor leave the cursor where say all started
   - A passed Shift doesn't pause speech
   - NVDA+F2 itself still cancels, as any NVDA command does, so a say all before it in the batch is still stopped by it. The passed key's echo is still spoken; VoiceOver is unchanged
-- `TestOneKeyPassThroughSpeech` covers a passed letter, Shift, Control, NVDA+h and Enter during a say all, then a key that cancels again; `TestE2EOneKeyPassThroughSpeech` say all, NVDA+F2 and a passed letter or Shift in one batch. The README's Cut-off speech says so
+- `nvdaChangeMode` during one-key pass-through is a mode change, not a passed key: it ends pass-through (under the announcer's lock) and still cancels speech as NVDA+Space would, "Pass next key through" included (`session/perform.go`: `changeNVDAMode`)
+- `TestOneKeyPassThroughSpeech` covers a passed letter, Shift, Control, NVDA+h and Enter during a say all, then a key that cancels again; `TestOneKeyPassThroughModeChangeCancels` covers the mode change; `TestE2EOneKeyPassThroughSpeech` say all, NVDA+F2 and a passed letter or Shift in one batch. The README's Cut-off speech says so
 
 ## [0.200.0] - 2026-12-07
 

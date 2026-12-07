@@ -373,9 +373,21 @@ func evaluate(page playwright.Page, code string) (*string, error) {
 // on to the page, so it ends one-key pass-through first, which would
 // otherwise keep the cancel from happening.
 func changeNVDAMode(b *Browser, m action.NVDAMode) error {
-	if st := nvdaOf(b); modeOf(st) == action.NVDAModeOneKeyPass {
-		passThroughDone(st)
-	}
+	endOneKeyPass(b)
 	cutOffForKey(b, "NVDA+Space")
 	return setNVDAMode(b, m)
+}
+
+// endOneKeyPass ends one-key pass-through, under the announcer's lock as the
+// other writers of the NVDA state hold it. The lock is released on return,
+// before the callers' cut-off and mode change take it themselves.
+func endOneKeyPass(b *Browser) {
+	st := nvdaOf(b)
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+	}
+	if modeOf(st) == action.NVDAModeOneKeyPass {
+		passThroughDone(st)
+	}
 }
