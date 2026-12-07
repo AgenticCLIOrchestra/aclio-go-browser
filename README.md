@@ -1964,7 +1964,7 @@ does nothing. Everything below is spoken by VoiceOver alone.
   Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists and Static Text (each run of text; Apple
   doesn't print the names: low to medium confidence). Headings, Links, Form Controls, Tables, Landmarks and Web Spots
   are shown always when included, the others when the page has any. It changes the rotor menus, VO+Command+arrows,
-  VO+ArrowUp / ArrowDown, the webpage summary and VO+Shift+I; not single-key Quick Nav, the find commands, VO+Command+N
+  arrow-key Quick Nav, VO+ArrowUp / ArrowDown, the webpage summary and VO+Shift+I; not single-key Quick Nav, the find commands, VO+Command+N
   / F or the window spots. NVDA's Elements List is separate and unchanged. An item is its name, then its role in VoiceOver's
   wording (`preset.VoiceOverItem`: "Welcome heading level 1", "Home link", "Query edit text"; a native `<select>` "Size pop-up button", as is a button with `aria-haspopup`: Chromium's role description, with no popup state, which only focus speech has). Inside an active
   `aria-modal` dialog only its items are listed, as Chromium on macOS prunes the rest.

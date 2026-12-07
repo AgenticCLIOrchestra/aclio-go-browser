@@ -461,7 +461,7 @@ func voiceOverWebDiffGuide(p preset.Preset) string {
 		for i, l := range p.VoiceOverWebRotor {
 			names[i] = string(l)
 		}
-		lines = append(lines, `VoiceOver's rotor (VO+U, VO+Command+ArrowLeft / ArrowRight, and VO+ArrowUp / ArrowDown by its list) has these lists, in this order: `+strings.Join(names, ", ")+` (Headings, Links, Form Controls, Tables, Landmarks and Web Spots always, the others when the page has any). The page load summary and VO+Shift+I count only the headings, links, form controls, tables and landmarks among them; single-key Quick Nav, the find commands and VO+Command+N / F are unchanged.`)
+		lines = append(lines, `VoiceOver's rotor (VO+U, VO+Command+ArrowLeft / ArrowRight, arrow-key Quick Nav, and VO+ArrowUp / ArrowDown by its list) has these lists, in this order: `+strings.Join(names, ", ")+` (Headings, Links, Form Controls, Tables, Landmarks and Web Spots always, the others when the page has any). The page load summary and VO+Shift+I count only the headings, links, form controls, tables and landmarks among them; single-key Quick Nav, the find commands and VO+Command+N / F are unchanged.`)
 	}
 	if len(lines) == 0 {
 		return ""

@@ -264,7 +264,7 @@ var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
 	preset.VoiceOverRotorWebSpots:     {name: preset.VoiceOverRotorWebSpots, always: true, match: func(f preset.BrowseField) bool { return f.Role == "heading" || voLandmark(f) }},
 	preset.VoiceOverRotorArticles:     {name: preset.VoiceOverRotorArticles, match: roleIn("article")},
 	preset.VoiceOverRotorVisitedLinks: {name: preset.VoiceOverRotorVisitedLinks, match: func(f preset.BrowseField) bool { return f.Role == "link" && f.Visited }},
-	preset.VoiceOverRotorImages:       {name: preset.VoiceOverRotorImages, match: roleIn("img", "image")},
+	preset.VoiceOverRotorImages:       {name: preset.VoiceOverRotorImages, match: voGraphic},
 	preset.VoiceOverRotorFrames:       {name: preset.VoiceOverRotorFrames, match: roleIn("iframe")},
 	preset.VoiceOverRotorButtons:      {name: preset.VoiceOverRotorButtons, match: roleIn("button", "switch")},
 	preset.VoiceOverRotorTextFields:   {name: preset.VoiceOverRotorTextFields, match: func(f preset.BrowseField) bool { return f.Role == "textbox" || f.Role == "searchbox" || f.Editable }},
@@ -272,6 +272,13 @@ var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
 	preset.VoiceOverRotorRadioGroups:  {name: preset.VoiceOverRotorRadioGroups, match: roleIn("radiogroup")},
 	preset.VoiceOverRotorLists:        {name: preset.VoiceOverRotorLists, match: voIsList},
 	preset.VoiceOverRotorStaticText:   {name: preset.VoiceOverRotorStaticText, text: true},
+}
+
+// voGraphic matches Chromium's graphic search key (IsImageOrVideo): images and
+// svgs, and the canvas and video, which carry the generic role here and their
+// own ChromeRole. Doc covers are left out (no role here).
+func voGraphic(f preset.BrowseField) bool {
+	return f.Role == "img" || f.Role == "image" || f.ChromeRole == "Canvas" || f.ChromeRole == "Video"
 }
 
 // voFormControl matches Chromium's form control search key: the controls a
