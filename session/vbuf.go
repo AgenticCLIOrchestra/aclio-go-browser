@@ -51,6 +51,10 @@ type vbufNode struct {
 	// lang is the node's language, as Chromium gives it: the nearest lang
 	// attribute on it or around it ("" for none; see language.go).
 	lang string
+	// math is set, in NVDA's buffer only, for math (Role.MATH): a marker
+	// whose contents aren't rendered, MathCAT speaking its MathML (see
+	// math.go).
+	math bool
 }
 
 // vbufSeg is one piece of a line: a run of text, or a single-line field
@@ -107,6 +111,17 @@ func buildVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang fu
 // buildVbufAt is buildVbuf for the browse mode document focus is in
 // (docRoot; forceApp: an application NVDA+Space made one for).
 func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string) (*vbuf, error) {
+	return buildVbufWith(s, set, forceApp, false, contentLang)
+}
+
+// buildVbufNVDA is buildVbufAt for NVDA's own reading: its math as NVDA's
+// buffer has it, its MathML taken from the page (see math.go). VoiceOver's
+// buffers leave math as Chromium's tree gives it.
+func buildVbufNVDA(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string) (*vbuf, error) {
+	return buildVbufWith(s, set, forceApp, true, contentLang)
+}
+
+func buildVbufWith(s playwright.CDPSession, set *preset.NVDASettings, forceApp, nvdaMath bool, contentLang func(url string) string) (*vbuf, error) {
 	var tree struct {
 		Nodes []cdpAXNode `json:"nodes"`
 	}
@@ -133,6 +148,9 @@ func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp boo
 	dom.marks = textMarksOf(s)
 	if readingFormatOn(set) {
 		dom.formats = textFormatsOf(s)
+	}
+	if nvdaMath {
+		dom.mathml = mathSourcesOf(s, nodes)
 	}
 	return vbufFromNodesAt(nodes, dom, set, forceApp), nil
 }
@@ -197,6 +215,10 @@ type pageDOM struct {
 	// sets is what the position NVDA reads is worked out from besides the
 	// tree (see orderedset.go).
 	sets setDOM
+	// mathml is the MathML source of each math element NVDA finds MathML
+	// for, by backendDOMNodeId, in NVDA's buffer only: nil otherwise (see
+	// buildVbufNVDA and math.go).
+	mathml map[int]mathSource
 }
 
 // embeddedTags are the tags of embedded objects to NVDA's Chrome buffer
@@ -565,6 +587,9 @@ func vbufFromNodesAt(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, f
 		}
 	}
 	for i := range b.nodes {
+		b.nodes[i].math = dom.mathml != nil && isMathNode(b, i)
+	}
+	for i := range b.nodes {
 		b.nodes[i].field = browseField(b, i)
 		b.nodes[i].lang = nodeLang(b, i)
 	}
@@ -654,6 +679,9 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	}
 	if b.nodes[i].internal == "Iframe" {
 		f.Role = "iframe" // NVDA's frame (an internal frame), a container
+	}
+	if b.nodes[i].math {
+		f.Role = "math" // a <math> too: Chromium's MathMLMath is ROLE_SYSTEM_EQUATION
 	}
 	if ax.Name != nil {
 		f.Name = strings.TrimSpace(*ax.Name)
@@ -926,6 +954,9 @@ func (b *vbuf) textOf(i int) string {
 			}
 			return
 		}
+		if vn.math {
+			return // not rendered: MathCAT speaks it
+		}
 		if vn.internal == "StaticText" && vn.ax.Name != nil {
 			if t := strings.TrimSpace(vn.ax.Name.Value); t != "" {
 				parts = append(parts, t)
@@ -1130,6 +1161,12 @@ func (w *vbufWalker) visit(i int) {
 		w.markVisited(i)
 	case n.cat == preset.BrowseMarker && len(n.children) == 0:
 		w.add(vbufSeg{node: i, field: true})
+	case n.math:
+		// Math: its contents aren't rendered (gecko_ia2's renderChildren is
+		// false for ROLE_SYSTEM_EQUATION), only a space for the cursor to
+		// land on.
+		w.add(vbufSeg{node: i, field: true})
+		w.markVisited(i)
 	case n.cat == preset.BrowseContainer && n.field.Editable && strings.TrimSpace(n.field.Content) == "":
 		// An empty multi-line field has no lines of its own: NVDA still
 		// reads it where it is ("Notes edit multi line").

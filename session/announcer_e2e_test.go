@@ -164,10 +164,13 @@ lb.addEventListener('keydown', (e) => {
 <iframe srcdoc="<div role=status id=s></div>"></iframe>`,
 		"/math": `<!doctype html><title>Math</title>
 <p>Before</p>
-<p>Area <math><msup><mi>x</mi><mn>2</mn></msup></math> here</p>
+<p>Area <math><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>1</mn></math> here</p>
+
 <p>Plain text</p>
 <div role="math" aria-label="y plus 1">y+1</div>
-<script>window.keys = []; addEventListener('keydown', (e) => window.keys.push(e.key), true)</script>`,
+<script>window.keys = []; addEventListener('keydown', (e) => window.keys.push(e.key), true)
+window.clicks = 0; for (const m of document.querySelectorAll('math, [role=math]')) m.addEventListener('click', () => window.clicks++)</script>`,
+
 		"/alert": `<!doctype html><title>Alert</title><button id="go" onclick="
 const a = document.createElement('div'); a.setAttribute('role', 'alert'); a.textContent = 'Error: name is required';
 document.body.append(a)">Submit</button>`,

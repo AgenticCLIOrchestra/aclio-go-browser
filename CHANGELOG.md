@@ -23,7 +23,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In `prompt()`, a character typed over the selected default now says "selection removed" after its echo, and Backspace over it says "selection removed" instead of the whole text: the caret is at the selection's start, so nothing is before it (`_backspaceScriptHelper`)
 - VoiceOver is unchanged for typing and Backspace (`jsFieldEchoVO`, `sayJSDialogVO`). Delete and Control+Backspace are echoed as its Deleting Text setting has it, through the same field echo (`voiceOverEdit`). That echo doesn't cover caret or selection moves, so VoiceOver says nothing for the arrows, Home and End in the field
 
+## [0.199.0] - 2026-12-07
+
+### Added
+- NVDA speaks math through MathCAT, its bundled default math provider (`session/mathcat.go`): MathCAT 0.7.2 with its Rules compiled in, built for WebAssembly (`session/mathcat/mathcat.wasm`, from the `session/mathcat/wasm` crate) and run by [wazero](https://wazero.io), a pure-Go runtime (new dependency `github.com/tetratelabs/wazero`), cgo-free. `session/mathcat/README.md` records its version and source (NVDA's `include/nvda-mathcat`, whose Rules are the crate's file for file) and how to rebuild it; `session/mathcat/LICENSE` is MathCAT's MIT license
+- MathCAT is set up as `MathCAT.__init__` does (SetRulesDir, TTS SSML, then `applyUserPreferences` with NVDA's `[math]` defaults: Blindness, Language "en" (fixed, not NVDA's interface language, as `getLanguageToUse` has it), Medium verbosity, MathRate and PauseFactor 100, no SpeechSound, ClearSpeak, Enhanced navigation, Medium NavVerbosity, AutoZoomOut, CopyAs MathML), and given NVDA's capital letter settings before speaking (`getSpeechForMathMl`)
+- NVDA's buffer has math (a `<math>`, Chromium's `MathMLMath`, or `role="math"`) as gecko_ia2 does: a marker whose contents aren't rendered, MathCAT speaking its MathML wherever NVDA reads it: by line, by character or word, in say all, on quick navigation (inside a single-line field too) and on focus (`speech.getObjectSpeech`'s and `_extendSpeechSequence_addMathForTextInfo`'s `Role.MATH` branches). Its speech is `GetSpokenText` as `convertSSMLTextForNVDA` makes it: tags dropped, spelled characters as themselves, MathCAT's beep as the capital beep, in MathCAT's language. `<math><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>1</mn></math>` is "x squared plus 1". The MathML is `ia2Web.Math._get_mathMl`'s: a `<math>`'s inner HTML (Chromium's IA2 `math` attribute), comments stripped, in a `<math>` with the element's language; else `data-mathml` (given the language when it has none); else a single `<math>` child's
+- MathCAT's interaction (`MathCATInteraction`): NVDA+Alt+M, or Enter or Space on math in browse mode (`browseMode._activatePosition`, which never clicks math, and does nothing on math without MathML), says "math" and MathCAT's `ZoomIn`; then `NAV_COMMANDS`' keys go to `DoNavigateCommand` (arrows: MovePrevious, MoveNext, ZoomOut, ZoomIn; Space: ReadCurrent; Enter: WhereAmI; Home / End: MoveStart / MoveEnd; their Control, Shift and Control+Shift forms; Backspace; the placemarker digits), its speech recorded as NVDA's ("Error in navigating math" on failure); Control+C copies the MathML at the navigation position ("copy as mathml"); Escape (`script_exit`, "Exit math interaction") gives focus back: in browse mode "<title> document" when the document had focus, and the cursor's line. Input help describes the commands; NVDA+ keys work as anywhere; other keys reach the page; a focus change, a mode change or another document end it
+- `TestE2EMath` covers the MathCAT reading by line, NVDA+Alt+M and Enter starting navigation, ArrowRight moving within the expression, Escape leaving, input help in it, math without MathML, and pins VoiceOver's reading of the math; unit tests next to `session/math.go` (`session/math_test.go`) cover the SSML conversion, MathCAT's speech and navigation, the MathML NVDA gets, the buffer and the keys
+
+### Changed
+- NVDA says the role of a focused `<math>` ("math"; its `ROLE_SYSTEM_EQUATION`), and leaves math's role out by line, by character or word and in say all (`getPropertiesSpeech`), saying it on quick navigation and focus
+- The README's math paragraph: MathCAT's speech and interaction are simulated. VoiceOver's reading of math is unchanged (its buffer keeps the math's text as Chromium's tree gives it)
+
 ## [0.197.0] - 2026-12-07
+
 
 ### Added
 - `TestE2EDocumentTitleChange` checks that NVDA and VoiceOver say nothing when a script changes `document.title` with nothing focused, in browse and focus mode
@@ -2273,6 +2287,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.199.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.0...v0.199.0
 [0.198.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.197.0...v0.198.0
 [0.197.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.196.1...v0.197.0
 [0.196.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.196.0...v0.196.1

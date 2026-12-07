@@ -354,7 +354,14 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		out = append(out, detailsNVDA(loc, f.Details)...)
 		return appendNonEmpty(out, description, level, summary)
 	case BrowseMarker:
+		if r.kind == "MATH" && reason != BrowseQuickNav {
+			// Math's role isn't said by line, by character or word, or in
+			// say all (getPropertiesSpeech's OutputReason.CARET and SAYALL);
+			// MathCAT's speech follows.
+			role = ""
+		}
 		out := appendNonEmpty(nil, f.Name, role)
+
 		out = append(out, states...)
 		out = appendNonEmpty(out, description)
 		// An embedded application or dialog shows its name as its text,

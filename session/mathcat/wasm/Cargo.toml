@@ -1,0 +1,27 @@
+[package]
+name = "mathcat-wasm"
+version = "0.7.2"
+edition = "2021"
+publish = false
+description = "MathCAT's interface as plain WebAssembly exports, for aclio-go-browser's NVDA emulation"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+mathcat = { version = "=0.7.2", features = ["include-zip"] }
+
+[profile.release]
+lto = true
+opt-level = "s"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# MathCAT's build script zips its Rules with DEFLATE for wasm targets, but
+# picks its own zip build-dependency's features by the host's target family;
+# this turns DEFLATE on for that (host) zip.
+[build-dependencies]
+zip = { version = "5.1", default-features = false, features = ["deflate"] }

@@ -428,6 +428,10 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	if st := a.nvda; !k.vo && !open && st != nil && (st.dialog != nil || st.settingsPanel != nil || st.find != nil || st.notFound != "" || st.message != nil || st.jsDialog != nil) {
 		return false, nil, nil // NVDA's own window, or a JavaScript dialog, has the keys
 	}
+	if st := a.nvda; !k.vo && !open && st != nil && st.math != nil && !k.nvda && mathNavTakes(k) {
+		return false, nil, nil // MathCAT's interaction has the key (see math.go)
+	}
+
 	// VoiceOver takes the key: what it was still saying in the batch is cut
 	// off (interrupt.go).
 	cutOffVO(a, a.batchFrom, len(a.said))

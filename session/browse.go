@@ -143,6 +143,11 @@ type nvdaState struct {
 	// activated or moved to; ElementsListDialog.lastSelectedElementType).
 	dialog       *elementsList
 	elementsType int
+	// math is MathCAT's interaction while it has NVDA's focus (NVDA+Alt+M,
+	// or Enter on math), nil otherwise; mathcat is the session's MathCAT
+	// for it, started the first time (see math.go).
+	math    *mathNav
+	mathcat *mathcat
 	// settingsPanel is NVDA's settings dialog while it is open on one of
 	// its panels (see settingspanel.go).
 	settingsPanel *settingsPanel
@@ -310,6 +315,7 @@ func passThroughDone(st *nvdaState) {
 }
 
 func resetCursor(st *nvdaState) {
+	st.math = nil // another document: MathCAT's interaction is gone with its math
 	st.line, st.offset, st.anchor, st.url, st.stack = 0, 0, 0, "", nil
 	st.sel, st.format, st.browseIndent = nil, formatCache{}, ""
 }
@@ -376,7 +382,12 @@ func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	from := len(a.said)
 	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), preset.AnnounceAllSinceWith(fe, voPrev, a.last, a.lang, voOptions(a), localeOf(a), settingsOf(a))...)
 	cancelForFocus(a, fe, a.last, from)
+	// Focused math: MathCAT's speech after it, NVDA's alone (see math.go).
+	if a.nvda != nil && modeOf(a.nvda) != action.NVDAModeSleep && (a.last == nil || a.last.NodeID != fe.NodeID) {
+		sayNVDA(a, focusMathSpeech(a, fe)...)
+	}
 	noteHint(a, fe, voPrev) // VoiceOver's hint, after its pause (hints.go)
+
 	if moved {
 		a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), fe, a.nvda.treeLevel)
 	}
@@ -577,6 +588,7 @@ func switchMode(a *announcer, st *nvdaState, m action.NVDAMode, auto bool) {
 	if a == nil || old == m {
 		return
 	}
+	st.math = nil // NVDA's focus is back in the document
 	reportPassThrough(a, st, old, m)
 	if m == action.NVDAModeBrowse {
 		docFirstFocus(a, st) // the start page's first browse mode, say
@@ -738,6 +750,10 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 	}
 	mode := modeOf(st)
 	moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
+	if moved {
+		st.math = nil // focus left NVDA's math object (see math.go)
+	}
+
 	// A control Alt+ArrowDown expanded (see collapseOrExpand) taking focus
 	// again: its list closed, so NVDA is back in browse mode and speaks it.
 	// Any focus event forgets it (a change in place isn't one).
@@ -916,7 +932,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 		return nil, fmt.Errorf("session: no page to read")
 	}
 	st := a.nvda
-	buf, err := buildVbufAt(a.cdp, settingsOf(a), st.appBrowse, contentLangsOf(a))
+	buf, err := buildVbufNVDA(a.cdp, settingsOf(a), st.appBrowse, contentLangsOf(a))
 	if err != nil {
 		return nil, err
 	}
@@ -1144,8 +1160,10 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 		switch {
 		case s.field && fc != nil:
 			fields(fieldLang(buf, s.node, preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[s.node].field, reason)))
+			fields(mathFieldSpeech(loc, buf, s.node))
 		case s.field:
 			fields(preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[s.node].field, reason))
+			fields(mathFieldSpeech(loc, buf, s.node))
 		case buf.nodes[s.node].internal == "ListMarker":
 			fields([]string{symbolName(loc, s.text)})
 		case s.text != "" && fc != nil:
@@ -1223,9 +1241,10 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 	to := buf.stackOf(n)
 	var items []string
 	switch cat := buf.nodes[n].cat; {
-	case cat == preset.BrowseSingleLine || (cat == preset.BrowseMarker && (len(buf.nodes[n].children) == 0 || embeddedApp(buf, n))):
+	case cat == preset.BrowseSingleLine || (cat == preset.BrowseMarker && (len(buf.nodes[n].children) == 0 || embeddedApp(buf, n) || buf.nodes[n].math)):
 		items = append(transition(localeOf(a), buf, from, to, preset.BrowseQuickNav, &st.cell),
 			fieldLang(buf, n, preset.NVDABrowseEnter(localeOf(a), buf.settings, buf.nodes[n].field, preset.BrowseQuickNav))...)
+		items = append(items, mathFieldSpeech(localeOf(a), buf, n)...)
 	default:
 		if cat == preset.BrowseContainer || cat == preset.BrowseMarker || cat == preset.BrowseCell {
 			to = append(to, n)
@@ -1424,8 +1443,22 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return handled(elementsListKey(a, buf, k))
 	}
+	// MathCAT's interaction, while NVDA's math object has the focus (see
+	// math.go): its keys go to MathCAT; NVDA's own (NVDA+) keys work as
+	// anywhere; any other key reaches the page, as it goes to the window
+	// the math object stands in.
+	if st.math != nil && a.cdp == nil {
+		st.math = nil
+	}
+	if st.math != nil && !k.nvda {
+		if ok, msg := mathNavKey(a, k); ok {
+			return handled(msg)
+		}
+		return false, nil, nil
+	}
 	// So does its settings dialog (see settingspanel.go).
 	if st.settingsPanel != nil {
+
 		if a.cdp == nil {
 			st.settingsPanel = nil
 			return handled("NVDA's settings dialog closed without saving: there is no page.")
@@ -1890,7 +1923,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		sayNVDA(a, spellCharAt(a, buf, st.line, text, st.offset)...)
 	case k.base == "Enter" || k.base == "Space":
+		// Math is interacted with, never clicked (_activatePosition).
+		if s, ok := segAt(buf, st.line, st.offset); ok && buf.nodes[s.node].math {
+			return handled(activateMath(a, buf, s.node))
+		}
 		if err := activate(a, buf); err != nil {
+
 			return true, nil, err
 		}
 		if modeOf(st) == action.NVDAModeFocus {
@@ -2210,6 +2248,7 @@ func detailFields(a *announcer, buf *vbuf, fromLine, fromOffset, line, offset in
 			*cs = preset.NVDAEnterTable(*cs)
 		}
 		out = append(out, preset.NVDABrowseEnter(loc, buf.settings, f, preset.BrowseDetail)...)
+		out = append(out, mathFieldSpeech(loc, buf, n)...)
 	}
 	return out
 }

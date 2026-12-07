@@ -268,6 +268,11 @@ func Close(b *Browser) error {
 	}
 	b.closed = true
 	stopAnnouncer(b)
+	if b.nvda != nil && b.nvda.mathcat != nil {
+		b.nvda.mathcat.close() // the session's MathCAT for math interaction (see math.go)
+		b.nvda.math, b.nvda.mathcat = nil, nil
+	}
+
 
 	var errs []error
 	drainNetwork(b.logs)

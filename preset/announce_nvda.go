@@ -129,6 +129,11 @@ func roleOfNVDA(e element) nvdaRole {
 	if r, ok := nvdaInputRoles[e.chromeRole]; ok {
 		return r
 	}
+	if e.role == "" && e.chromeRole == "MathMLMath" {
+		// A <math>: ROLE_SYSTEM_EQUATION (ax_platform_node_win.cc).
+		return nvdaRoles["math"]
+	}
+
 	if e.role == "generic" && !e.state.Editable {
 		// Chrome's IA2 roles for what has no ARIA role: a generic container
 		// (a <div> or <span>) is an IA2_ROLE_SECTION, "section" to NVDA;
