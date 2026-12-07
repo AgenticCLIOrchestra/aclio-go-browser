@@ -100,6 +100,28 @@ func cellSpeechVoiceOver(e element, before *BrowseTableCell, numbers, rowHeader 
 	return out
 }
 
+// sortWordsVoiceOver are VoiceOver's words for a row or column header's
+// sort direction (AXState.Sort). Chromium gives VoiceOver the direction on
+// headers only (NSAccessibilitySortDirectionAttribute:
+// AXAscendingSortDirection, AXDescendingSortDirection); a11ysupport.io
+// heard VoiceOver (with Safari) say "Title, button, column 2 of 3, sort up"
+// for aria-sort="ascending", and nothing for "none". "sort down" follows by
+// symmetry; "other" has no direction to say. Low-medium confidence: kept
+// here so it is easy to correct. NVDA's own words ("sorted ascending") are
+// stateWordsNVDA's.
+var sortWordsVoiceOver = map[string]string{"ascending": "sort up", "descending": "sort down"}
+
+// sortSpeechVoiceOver is what VoiceOver says of header e's sort direction,
+// after its role and any coordinates: "sort up", "sort down"; "" for none,
+// or for anything but a row or column header. A sorted header focus enters
+// (the button inside it focused) says it too, after its role.
+func sortSpeechVoiceOver(e element) string {
+	if e.ignored || e.state.Sort == nil || (e.role != "columnheader" && e.role != "rowheader") {
+		return ""
+	}
+	return sortWordsVoiceOver[*e.state.Sort]
+}
+
 // VoiceOver's table commands with the VoiceOver cursor on a cell (Apple's
 // VoiceOver guide, interaction commands): VO-R says the cell's row header,
 // VO-C its column header, VO-Shift-T its row and column numbers and

@@ -2,6 +2,8 @@ package preset
 
 import (
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -119,6 +121,45 @@ func TestAnnounceVoiceOverTableCell(t *testing.T) {
 	if got, want := Announce(head, nil, ""), []string{"Age", "column header"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("column header: %q, want %q", got, want)
 	}
+
+	// A sorted header says its direction after its role: "sort up" for
+	// ascending, "sort down" for descending, nothing for "other"; NVDA
+	// keeps its "sorted ascending".
+	for _, c := range []struct {
+		role, sort string
+		want       []string
+	}{
+		{"columnheader", "ascending", []string{"Age", "column header", "sort up"}},
+		{"columnheader", "descending", []string{"Age", "column header", "sort down"}},
+		{"rowheader", "ascending", []string{"Age", "row header", "sort up"}},
+		{"columnheader", "other", []string{"Age", "column header"}},
+	} {
+		sorted := *head
+		sorted.Role, sorted.Sort = ptr(c.role), ptr(c.sort)
+		if got := Announce(&sorted, nil, ""); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s %s: %q, want %q", c.role, c.sort, got, c.want)
+		}
+	}
+	sorted := *head
+	sorted.Sort = ptr("ascending")
+	if got := NVDASaid(AnnounceAllSince(&sorted, nil, nil, "", nil, nil)); !slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, "sorted ascending") }) ||
+		slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, "sort up") }) {
+		t.Errorf("NVDA, sorted header: %q, want \"sorted ascending\" and no \"sort up\"", got)
+	}
+	// The button inside a sorted header, focused from inside its table:
+	// the header focus enters says its sort after its role.
+	button := &FocusedElement{Role: ptr("button"), Name: ptr("Title"), NodeID: 8,
+		Context: []ContextItem{{Role: "table", Name: "Books"}, {Role: "row"}, {Role: "columnheader", Name: "Title", State: AXState{Sort: ptr("ascending")}}}}
+	inTable := &FocusedElement{NodeID: 9, Context: button.Context[:2]}
+	if got, want := Announce(button, inTable, ""), []string{"Title", "column header", "sort up", "Title", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("button in a sorted header: %q, want %q", got, want)
+	}
+	// A cell whose state carried a sort (not a header) says none.
+	cellSorted := *voCell(9, 2, 2, "30", "Age", "Ann")
+	cellSorted.Sort = ptr("ascending")
+	if got := Announce(&cellSorted, nil, ""); slices.Contains(got, "sort up") {
+		t.Errorf("cell with a sort: %q, want no \"sort up\"", got)
+	}
 }
 
 // A focused grid says its size; its active descendant cell its headers and
@@ -142,6 +183,14 @@ func TestAnnounceVoiceOverActiveDescendantCell(t *testing.T) {
 	cell := &FocusedElement{Role: second.ActiveDescendant.Role, Name: second.ActiveDescendant.Name, NodeID: 12, TableCell: second.ActiveDescendant.TableCell}
 	if got, want := Announce(cell, &FocusedElement{TableCell: first.ActiveDescendant.TableCell}, ""), []string{"2", "B", "row 1 of 1, column 2 of 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("cursor: %q, want %q", got, want)
+	}
+	// An active descendant column header sorted descending says so after
+	// its role.
+	head := &FocusedElement{Role: ptr("grid"), Name: ptr("Scores"), NodeID: 10, TableRows: 1, TableColumns: 2,
+		ActiveDescendant: &ActiveDescendant{Role: ptr("columnheader"), Name: ptr("B"), NodeID: 13,
+			AXState: AXState{Sort: ptr("descending")}}}
+	if got, want := Announce(head, second, ""), []string{"B", "column header", "sort down"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("sorted header: %q, want %q", got, want)
 	}
 }
 

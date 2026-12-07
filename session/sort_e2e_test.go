@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -9,7 +10,8 @@ import (
 
 // A row or column header's aria-sort is a state to NVDA: "sorted
 // ascending", "sorted descending", "sorted" for any other value, nothing
-// for "none"; read with the header in browse mode and on focus.
+// for "none"; read with the header in browse mode and on focus. VoiceOver
+// says "sort up" after a focused ascending header's role.
 func TestE2ESortedHeaders(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/sorted")
@@ -33,7 +35,12 @@ func TestE2ESortedHeaders(t *testing.T) {
 	}
 	// In another table than the cell browse mode spoke last: its row and
 	// column both, after its states.
-	if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"table", "Date", "column header", "sorted ascending", "row 1", "column 1"}) {
+	// VoiceOver says "sort up" after the header's role.
+	nvda, vo, _ := browseStep(t, b)
+	if !reflect.DeepEqual(nvda, []string{"table", "Date", "column header", "sorted ascending", "row 1", "column 1"}) {
 		t.Errorf("focus: NVDA %q", nvda)
+	}
+	if len(vo) < 3 || !reflect.DeepEqual(vo[len(vo)-3:], []string{"Date", "column header", "sort up"}) || slices.Contains(vo, "sorted ascending") {
+		t.Errorf("focus: VoiceOver %q, want it to end \"Date\", \"column header\", \"sort up\"", vo)
 	}
 }

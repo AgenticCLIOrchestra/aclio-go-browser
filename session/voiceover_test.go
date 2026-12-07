@@ -41,6 +41,9 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Command+End", key{base: "End", vo: true, cmd: true}},
 		{"VO+B", key{base: "b", vo: true}},
 		{"VO+Shift+I", key{base: "i", shift: true, vo: true}},
+		// VO-Vertical Line: the key "|" without Shift (with it, page statistics).
+		{"VO+|", key{base: "|", vo: true}},
+		{"VO+Shift+|", key{base: "|", shift: true, vo: true}},
 		// Navigation and orientation commands.
 		{"VO+ArrowUp", key{base: "ArrowUp", vo: true}},
 		{"VO+ArrowDown", key{base: "ArrowDown", vo: true}},
@@ -555,6 +558,14 @@ func TestVoTableGrid(t *testing.T) {
 	if got := rest(g.rest(at(12), false)); !reflect.DeepEqual(got, []int{12, 22, 31}) {
 		t.Errorf("rest of the column %v", got)
 	}
+	// A cell's whole column from the top (VO-Vertical Line's headers), a
+	// spanning cell once.
+	if got := rest(g.column(at(22))); !reflect.DeepEqual(got, []int{12, 22, 31}) {
+		t.Errorf("column %v", got)
+	}
+	if got := rest(g.column(at(34))); !reflect.DeepEqual(got, []int{14, 34}) {
+		t.Errorf("column with an empty slot %v", got)
+	}
 }
 
 // VO+ is VoiceOver's modifier, apart from NVDA's; Fn plus a number key is
@@ -633,6 +644,7 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Shift+X", "vo+shift+x", "Control+Alt+Shift+x"},
 		{"VO+]", "vo+]", "Control+Alt+]"},
 		{"VO+[", "vo+[", "Control+Alt+["},
+		{"VO+|", "vo+|", "Control+Alt+|"},
 	} {
 		k := parseKey(c.key)
 		if !k.vo || k.nvda {
@@ -655,6 +667,7 @@ func TestVoiceOverKeys(t *testing.T) {
 		"VO+Shift+Fn+F5":         "Move the VoiceOver cursor to the mouse pointer",
 		"VO+Fn+Command+F5":       "Move the mouse pointer to the VoiceOver cursor",
 		"VO+Command+Shift+Space": "Perform a sticky mouse down or mouse up",
+		"VO+|":                   "Jump to the sort button in a column header",
 		// Hot spots, in any of the ways a caller may write the number key,
 		// and the window spot keys.
 		"VO+Shift+1": "Set or remove hot spot 1", "VO+!": "Set or remove hot spot 1", "VO+Shift+Digit1": "Set or remove hot spot 1",

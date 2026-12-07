@@ -367,3 +367,54 @@ func TestE2EVoiceOverGroupTableItemsPerTable(t *testing.T) {
 		}
 	}
 }
+
+// VoiceOver says a sorted header's direction after its role ("sort up",
+// "sort down"), NVDA its own "sorted ascending"; VO-Vertical Line (VO+|)
+// takes the VoiceOver cursor to the button in its column's header, or to a
+// sortable header without one, and plays the not-found sound in a column
+// with neither, or off a table's cells. VO-Space then presses the button.
+func TestE2EVoiceOverSortButton(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Books</title>
+<table><caption>Books</caption>
+<tr><th aria-sort="ascending"><button onclick="this.parentElement.setAttribute('aria-sort', 'descending'); document.title = 'sorted'">Title</button></th><th aria-sort="descending">Year</th><th>Notes</th></tr>
+<tr><td>Alpha</td><td>1999</td><td>old</td></tr>
+<tr><td>Beta</td><td>2005</td><td>new</td></tr>
+</table>`), "/")
+	for _, c := range []struct {
+		key      string
+		vo, nvda []string
+		result   string
+	}{
+		{"VO+|", []string{voSoundNotFound}, nil, "found no sort button"}, // off a table
+		{"VO+ArrowRight", []string{"Books", "table", "3 rows, 3 columns", "To start interacting with the items in this table, press Control-Option-Shift-Down Arrow."}, nil, ""},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Title", "column header", "sort up"}, nil, "first cell"},
+		{"VO+ArrowDown", []string{"Alpha", "row 2 of 3, column 1 of 3"}, nil, ""},
+		{"VO+ArrowRight", []string{"1999", "Year", "row 2 of 3, column 2 of 3"}, nil, ""},
+		// No button in the header: the sortable header itself.
+		{"VO+|", []string{"Year", "column header", "sort down"}, nil, "sort button"},
+		{"VO+ArrowDown", []string{"1999", "row 2 of 3, column 2 of 3"}, nil, ""},
+		{"VO+ArrowLeft", []string{"Alpha", "Title", "row 2 of 3, column 1 of 3"}, nil, ""},
+		// The button: focus follows, entering only the header.
+		{"VO+|", []string{"Title", "column header", "sort up", "Title", "button", "To click this button, press Control-Option-Space."},
+			[]string{"Books", "table", "Title", "column header", "sorted ascending", "row 1", "column 1", "Title", "button"}, "sort button"},
+		{"VO+Space", nil, []string{"sorted descending"}, "default action"},
+		{"VO+ArrowRight", []string{"Year", "column header", "sort down"}, nil, ""},
+		{"VO+ArrowRight", []string{"Notes", "column header"}, nil, ""},
+		{"VO+|", []string{voSoundNotFound}, nil, "found no sort button"}, // an unsortable column
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(vo, c.vo) && !(len(vo) == 0 && len(c.vo) == 0) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.vo)
+		}
+		if !reflect.DeepEqual(nvda, c.nvda) && !(len(nvda) == 0 && len(c.nvda) == 0) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.nvda)
+		}
+		if len(results) != 1 || !strings.Contains(results[0], "didn't reach the page") || !strings.Contains(results[0], c.result) {
+			t.Errorf("%s: result %q, want it to say %q", c.key, results, c.result)
+		}
+	}
+	if title, err := b.active.Evaluate(`() => document.title`); err != nil || title != "sorted" {
+		t.Errorf("VO+Space on the sort button: title %v (%v), want it clicked", title, err)
+	}
+}
