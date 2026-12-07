@@ -77,13 +77,13 @@ func TestE2EFocusLost(t *testing.T) {
 	// A focus in the next timer task after the loss wins: NVDA says only the
 	// new focus (the announcer's followed path). A refocus in the same task
 	// never loses focus as far as the observer sees.
-	setUp(`<button id="gone">Gone</button><button id="next">Next</button>`, "gone")
-	do(t, b, js(`document.getElementById('gone').blur(); setTimeout(() => document.getElementById('next').focus(), 0)`))
+	setUp(`<button id="blurred">Blurred</button><button id="next">Next</button>`, "blurred")
+	do(t, b, js(`document.getElementById('blurred').blur(); setTimeout(() => document.getElementById('next').focus(), 0)`))
 	vo, nvda := heardBoth(t, b, "button", 2*time.Second)
 	if want := []string{"Next", "button"}; !reflect.DeepEqual(nvda, want) {
-		t.Errorf("removed then focus: NVDA %q, want %q", nvda, want)
+		t.Errorf("blurred then focus: NVDA %q, want %q", nvda, want)
 	}
 	if want := []string{"Next", "button"}; len(vo) < 2 || !reflect.DeepEqual(vo[:2], want) { // then its hint
-		t.Errorf("removed then focus: VoiceOver %q, want %q", vo, want)
+		t.Errorf("blurred then focus: VoiceOver %q, want %q", vo, want)
 	}
 }
