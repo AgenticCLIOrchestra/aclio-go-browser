@@ -225,7 +225,6 @@ const speechModesLabel = "&Modes available in the Cycle speech mode command:"
 
 // speechCtls are SpeechSettingsPanel's controls: those of the
 // VoiceSettingsPanel it embeds, which its onSave saves.
-
 var speechCtls = []panelCtl{
 	check("", "Automatic language switching (when supported)", func(s *preset.NVDASettings) *bool { return &s.AutoLanguageSwitching }),
 	check("", "Automatic dialect switching (when supported)", func(s *preset.NVDASettings) *bool { return &s.AutoDialectSwitching }),
