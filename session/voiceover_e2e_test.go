@@ -1718,6 +1718,30 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	do(t, b, js(`document.getElementById('flatwrap').remove()`))
 	browseStep(t, b)
 
+	// Both inside one position:relative wrapper with z-index auto: the
+	// positioned badge is still painted above the in-flow heading.
+	do(t, b, js(`(() => {
+		const h = document.querySelector('h1');
+		const w = document.createElement('div');
+		w.id = 'relwrap';
+		w.style.cssText = 'position:relative';
+		h.parentNode.insertBefore(w, h);
+		w.appendChild(h);
+		const d = document.createElement('div');
+		d.textContent = 'Badge';
+		d.style.cssText = 'position:absolute;left:0;top:0;width:80px;height:10px;background:#fff';
+		w.appendChild(d);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "overlapped by Badge"})
+	do(t, b, js(`(() => {
+		const w = document.getElementById('relwrap');
+		w.parentNode.insertBefore(w.querySelector('h1'), w);
+		w.remove();
+	})()`))
+	browseStep(t, b)
+
 	// A click-through overlay (pointer-events:none) painted over it still overlaps it.
 	do(t, b, js(`(() => {
 		const d = document.createElement('div');

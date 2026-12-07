@@ -4934,9 +4934,9 @@ func voPaintOrders(a *announcer) *voPaint {
 	return p
 }
 
-// chain is the stacking contexts holding node i (itself included), outermost
+// voPaintChain is the stacking contexts holding node i (itself included), outermost
 // first, starting with -1 for the page.
-func (p *voPaint) chain(i int) []int {
+func voPaintChain(p *voPaint, i int) []int {
 	var rev []int
 	for c, k := i, 0; c >= 0 && c < len(p.parent) && k < 100000; c, k = p.parent[c], k+1 {
 		if p.context[c] {
@@ -4950,11 +4950,11 @@ func (p *voPaint) chain(i int) []int {
 	return out
 }
 
-// rank is where node i is painted among the children of its stacking context
+// voPaintRank is where node i is painted among the children of its stacking context
 // s (CSS 2.1 appendix E), given i's chain ch and the depth k below s: negative
 // z-index contexts, then in-flow content, then z-index auto/0 positioned
 // items, then positive contexts; z and then document order within a group.
-func (p *voPaint) rank(i, s int, ch []int, k int) [3]int {
+func voPaintRank(p *voPaint, i, s int, ch []int, k int) [3]int {
 	if len(ch) > k { // inside a child stacking context
 		c := ch[k]
 		switch z := p.z[c]; {
@@ -4965,21 +4965,20 @@ func (p *voPaint) rank(i, s int, ch []int, k int) [3]int {
 		}
 		return [3]int{2, 0, c}
 	}
-	top := -1 // outermost positioned ancestor-or-self below s
+	// A positioned element is painted as if it made a stacking context, but its
+	// positioned descendants take part in this one in tree order: the unit is
+	// the nearest positioned ancestor-or-self below s.
 	for c, n := i, 0; c >= 0 && c != s && n < 100000; c, n = p.parent[c], n+1 {
 		if p.positioned[c] {
-			top = c
+			return [3]int{2, 0, c}
 		}
-	}
-	if top >= 0 {
-		return [3]int{2, 0, top}
 	}
 	return [3]int{1, 0, i}
 }
 
 // voPaintedAbove reports whether item o is painted above item n: their
 // elements are compared among the children of the nearest stacking context
-// holding both (voPaint.rank). False when either element is unknown or one is
+// holding both (voPaintRank). False when either element is unknown or one is
 // inside the other (a link inside a paragraph is part of its drawing).
 func voPaintedAbove(t *voTree, p *voPaint, o, n int) bool {
 	if p == nil {
@@ -5001,19 +5000,20 @@ func voPaintedAbove(t *voTree, p *voPaint, o, n int) bool {
 			}
 		}
 	}
-	co, cn := p.chain(io), p.chain(in)
+	co, cn := voPaintChain(p, io), voPaintChain(p, in)
 	k := 0
 	for k < len(co) && k < len(cn) && co[k] == cn[k] {
 		k++
 	}
 	s := co[k-1]
-	ro, rn := p.rank(io, s, co, k), p.rank(in, s, cn, k)
+	ro, rn := voPaintRank(p, io, s, co, k), voPaintRank(p, in, s, cn, k)
 	for j := range ro {
 		if ro[j] != rn[j] {
 			return ro[j] > rn[j]
 		}
 	}
-	return false
+	// Both in one positioned wrapper's own pass: document order.
+	return io > in
 }
 
 // voTreeRelated reports whether node o of t is node n's ancestor or
