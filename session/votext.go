@@ -1,6 +1,7 @@
 package session
 
 import (
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -125,17 +126,34 @@ func voPlural(name string) string {
 	return name + "s"
 }
 
+// voOwnNumbers match the counts VoiceOver words itself, which "Read numbers
+// as" leaves whole (they aren't text being read): "3 of 12", "12 items",
+// "heading level 2", "row 3 column 4", and the counts of spaces and tabs.
+var voOwnNumbers = regexp.MustCompile(`\b\d+ of \d+\b|\b(?:level|row|column) \d+\b|\b\d+ (?:items?|spaces?|tabs?)\b`)
+
 // voDigits is text with each number of two or more digits said digit by
-// digit ("1 2 3"), as "Read numbers as: Digits" has it.
+// digit ("1 2 3"), as "Read numbers as: Digits" has it, except VoiceOver's
+// own counts (voOwnNumbers).
 func voDigits(text string) string {
-	rs := []rune(text)
-	var out strings.Builder
-	for i, r := range rs {
-		out.WriteRune(r)
-		if unicode.IsDigit(r) && i+1 < len(rs) && unicode.IsDigit(rs[i+1]) {
-			out.WriteByte(' ')
+	spread := func(s string) string {
+		rs := []rune(s)
+		var out strings.Builder
+		for i, r := range rs {
+			out.WriteRune(r)
+			if unicode.IsDigit(r) && i+1 < len(rs) && unicode.IsDigit(rs[i+1]) {
+				out.WriteByte(' ')
+			}
 		}
+		return out.String()
 	}
+	var out strings.Builder
+	last := 0
+	for _, m := range voOwnNumbers.FindAllStringIndex(text, -1) {
+		out.WriteString(spread(text[last:m[0]]))
+		out.WriteString(text[m[0]:m[1]])
+		last = m[1]
+	}
+	out.WriteString(spread(text[last:]))
 	return out.String()
 }
 
