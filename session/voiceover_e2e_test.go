@@ -1762,6 +1762,30 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	do(t, b, js(`document.getElementById('ghost').remove()`))
 	browseStep(t, b)
 
+	// A group over it holding several items: the group is one overlap, what
+	// is inside it is not listed again, and a second real overlap still shows.
+	do(t, b, js(`(() => {
+		const r = document.querySelector('h1').getBoundingClientRect();
+		const x = r.x + scrollX, y = r.y + scrollY;
+		const d = document.createElement('div');
+		d.id = 'promo';
+		d.setAttribute('role', 'dialog');
+		d.setAttribute('aria-label', 'Promo');
+		d.style.cssText = 'position:absolute;z-index:5;background:#fff;left:' + x + 'px;top:' + y + 'px;width:80px;height:30px';
+		d.innerHTML = '<h2>Sale</h2><button>Buy</button><a href="#x">More</a>';
+		document.body.appendChild(d);
+		const e = document.createElement('div');
+		e.id = 'second';
+		e.textContent = 'Second';
+		e.style.cssText = 'position:absolute;z-index:6;background:#fff;left:' + x + 'px;top:' + y + 'px;width:80px;height:10px';
+		document.body.appendChild(e);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "overlapped by Promo", "overlapped by Second"})
+	do(t, b, js(`(() => { document.getElementById('promo').remove(); document.getElementById('second').remove(); })()`))
+	browseStep(t, b)
+
 	// A tall heading, taller than the page: its ninth is where its part on
 	// the screen is, and an item painted over its part below the fold still
 	// overlaps it.

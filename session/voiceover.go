@@ -3454,24 +3454,50 @@ func voBoxOf(a *announcer, t *voTree, n int) (voBox, bool) {
 // element's border box, in viewport pixels), instead of a round trip per
 // item. What the snapshot lacks (an item in a frame) falls back to voBoxOf.
 func voBoxer(a *announcer, t *voTree) func(n int) (voBox, bool) {
-	var snap struct {
-		Documents []struct {
-			Nodes struct {
-				BackendNodeID []int `json:"backendNodeId"`
-			} `json:"nodes"`
-			Layout struct {
-				NodeIndex []int       `json:"nodeIndex"`
-				Bounds    [][]float64 `json:"bounds"`
-			} `json:"layout"`
-			TextBoxes struct {
-				LayoutIndex []int       `json:"layoutIndex"`
-				Bounds      [][]float64 `json:"bounds"`
-			} `json:"textBoxes"`
-			ScrollOffsetX float64 `json:"scrollOffsetX"`
-			ScrollOffsetY float64 `json:"scrollOffsetY"`
-		} `json:"documents"`
+	return voBoxerFrom(a, t, voCapture(a, nil))
+}
+
+// voSnapshot is the part of a DOMSnapshot.captureSnapshot the VoiceOver
+// reports read: node ids and parents, layout bounds and styles, text boxes.
+type voSnapshot struct {
+	Documents []struct {
+		Nodes struct {
+			BackendNodeID []int `json:"backendNodeId"`
+			ParentIndex   []int `json:"parentIndex"`
+		} `json:"nodes"`
+		Layout struct {
+			NodeIndex       []int       `json:"nodeIndex"`
+			Bounds          [][]float64 `json:"bounds"`
+			Styles          [][]int     `json:"styles"`
+			StackingContext struct {
+				Index []int `json:"index"`
+			} `json:"stackingContexts"`
+		} `json:"layout"`
+		TextBoxes struct {
+			LayoutIndex []int       `json:"layoutIndex"`
+			Bounds      [][]float64 `json:"bounds"`
+		} `json:"textBoxes"`
+		ScrollOffsetX float64 `json:"scrollOffsetX"`
+		ScrollOffsetY float64 `json:"scrollOffsetY"`
+	} `json:"documents"`
+	Strings []string `json:"strings"`
+}
+
+// voCapture takes one DOMSnapshot.captureSnapshot with DOM rects and the
+// given computed styles; nil when it can't be taken.
+func voCapture(a *announcer, styles []string) *voSnapshot {
+	if styles == nil {
+		styles = []string{}
 	}
-	if err := cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{}, "includeDOMRects": true}, &snap); err != nil || len(snap.Documents) == 0 {
+	var snap voSnapshot
+	if err := cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": styles, "includeDOMRects": true}, &snap); err != nil || len(snap.Documents) == 0 {
+		return nil
+	}
+	return &snap
+}
+
+func voBoxerFrom(a *announcer, t *voTree, snap *voSnapshot) func(n int) (voBox, bool) {
+	if snap == nil {
 		return func(n int) (voBox, bool) { return voBoxOf(a, t, n) }
 	}
 	d := snap.Documents[0]
@@ -4823,13 +4849,25 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 	}
 	sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], int(math.Round(box.left+screen[0])), int(math.Round(box.top+screen[1]))))
 	var over []string
-	boxOf := voBoxer(a, t)
-	order := voPaintOrders(a)
+	var counted []int // items already listed; what is inside one is part of that overlap
+	snap := voCapture(a, []string{"z-index", "position", "display"})
+	boxOf := voBoxerFrom(a, t, snap)
+	order := voPaintOrders(snap)
 	for _, o := range voFlat(t, t.root, nil) {
 		if len(over) == 3 {
 			break
 		}
 		if o == n || voTreeRelated(t, o, n) {
+			continue
+		}
+		inside := false
+		for _, c := range counted {
+			if voTreeRelated(t, o, c) {
+				inside = true
+				break
+			}
+		}
+		if inside {
 			continue
 		}
 		b, ok := boxOf(o)
@@ -4842,6 +4880,7 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 		}
 		if said := voSpeak(a, t, o); len(said) > 0 && said[0] != "" {
 			over = append(over, said[0])
+			counted = append(counted, o)
 		}
 	}
 	if len(over) == 0 {
@@ -4869,24 +4908,8 @@ type voPaint struct {
 // DOMSnapshot.captureSnapshot. It is whether or not the element is in the
 // viewport and whatever its pointer-events, and the page sees nothing of it.
 // Nil when the snapshot can't be taken.
-func voPaintOrders(a *announcer) *voPaint {
-	var snap struct {
-		Documents []struct {
-			Nodes struct {
-				BackendNodeID []int `json:"backendNodeId"`
-				ParentIndex   []int `json:"parentIndex"`
-			} `json:"nodes"`
-			Layout struct {
-				NodeIndex       []int   `json:"nodeIndex"`
-				Styles          [][]int `json:"styles"`
-				StackingContext struct {
-					Index []int `json:"index"`
-				} `json:"stackingContexts"`
-			} `json:"layout"`
-		} `json:"documents"`
-		Strings []string `json:"strings"`
-	}
-	if err := cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{"z-index", "position", "display"}}, &snap); err != nil || len(snap.Documents) == 0 {
+func voPaintOrders(snap *voSnapshot) *voPaint {
+	if snap == nil {
 		return nil
 	}
 	d := snap.Documents[0]
