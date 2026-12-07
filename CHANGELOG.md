@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Fn with an arrow is rewritten only in VO keys and the keys VoiceOver's menus and Quick Nav take. NVDA is unchanged: a key without VO reaches NVDA and the page as before. Fn plus a number key is still the function key
+- With a VoiceOver menu open (the rotor, for one), Fn with an arrow is Home / End / PageUp / PageDown, which the menus don't handle: it no longer moves the selection or switches the list
 - `TestParseKey`, `TestParseKeyVoiceOver`, `TestVoiceOverKeys`, `TestE2EVoiceOverCursor`, `TestE2EVoiceOverTextCommands`, `TestE2EVoiceOverCursorTable` and `TestE2EVoiceOverHelpMenus` cover it; the README, `agent/SCREEN_READER.md` and the agent's VoiceOver guide describe it
 
 ## [0.210.0] - 2026-12-07

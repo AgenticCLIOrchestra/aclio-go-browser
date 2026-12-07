@@ -4618,9 +4618,9 @@ func voCharName(lang preset.Language, r rune, phonetic bool) string {
 //
 // Fn plus a number key stands in for the function key (VO-Fn-3 for
 // VO-Fn-F3), and Fn with an arrow for Home, End, Page Up or Page Down
-// (VO-Fn-Left Arrow for VO-Home: voFnArrow). Without Fn, F2 … F7 are the Mac's media keys and no VoiceOver
-// command. Without a screen reader listening, a VO key reaches the page as
-// the keys it is.
+// (VO-Fn-Left Arrow for VO-Home: voFnArrow). Without Fn, F2 … F7 are the
+// Mac's media keys and no VoiceOver command. Without a screen reader
+// listening, a VO key reaches the page as the keys it is.
 
 // rememberVoiceOverSpeech keeps what VoiceOver says of items, one
 // utterance as it is recorded, as its last speech: its text, not its
