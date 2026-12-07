@@ -624,13 +624,18 @@ func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []Cont
 		// stores it: NVDA then says all its current states, and no lost ones.
 		// After that, it compares with the states it had (as it last spoke
 		// them). A table cell NVDA presents was spoken, its place too.
-		now, was := stateWordsNVDA(loc, s, e, roleOfNVDA(e), nvdaChange), stateWordsNVDA(loc, s, b, roleOfNVDA(b), nvdaChange)
-		empty := !slices.Contains(had, i) && c.Name == "" && !presentableNVDA(s, c)
+		// A sort lost says "not sorted" (gainedStatesNVDA), as for the sorted
+		// column header around the focused button that sorts it (NVDA's
+		// event_stateChange, #10890).
 		var gained []string
-		for _, w := range now {
-			if empty && !slices.Contains(negatives, w) || !empty && !slices.Contains(was, w) {
-				gained = append(gained, w)
+		if !slices.Contains(had, i) && c.Name == "" && !presentableNVDA(s, c) {
+			for _, w := range stateWordsNVDA(loc, s, e, roleOfNVDA(e), nvdaChange) {
+				if !slices.Contains(negatives, w) {
+					gained = append(gained, w)
+				}
 			}
+		} else {
+			gained = gainedStatesNVDA(loc, s, e, b)
 		}
 		if len(gained) > 0 {
 			out = append(out, gained)
@@ -1030,12 +1035,7 @@ func changedItemsNVDA(loc *nvdalocale.Locale, s NVDASettings, e, before element,
 	}
 	spoken, heard, after := stateChangeNVDA(loc, s, e, before, cached)
 	if heard {
-		was := stateWordsNVDA(loc, s, spoken, roleOfNVDA(spoken), nvdaChange)
-		for _, w := range stateWordsNVDA(loc, s, e, r, nvdaChange) {
-			if !slices.Contains(was, w) {
-				out = append(out, w)
-			}
-		}
+		out = append(out, gainedStatesNVDA(loc, s, e, spoken)...)
 	}
 	// A changed aria-current is reported (ia2Web's IA2AttributeChange); none
 	// at all says nothing.
@@ -1104,6 +1104,17 @@ const (
 // the focus), never for a query; "not checked", "not pressed" and "off"
 // are.
 func stateWordsNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole, reason nvdaReason) []string {
+	ss := statesNVDA(loc, set, e, r, reason)
+	out := make([]string, len(ss))
+	for i, s := range ss {
+		out[i] = s.word
+	}
+	return out
+}
+
+// statesNVDA are stateWordsNVDA's words (in loc) with their order, NVDA's
+// State values, in that order.
+func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole, reason nvdaReason) []nvdaState {
 	st := e.state
 	change, query := reason == nvdaChange, reason == nvdaQuery
 	var ss []nvdaState
@@ -1250,9 +1261,41 @@ func stateWordsNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaR
 		}
 	}
 	slices.SortStableFunc(ss, func(a, b nvdaState) int { return a.order - b.order })
+	for i := range ss {
+		ss[i].word = nvdalocale.T(loc, "", ss[i].word)
+	}
+	return ss
+}
+
+// notSortedNVDA is NVDA's "not sorted" in loc: State.SORTED's
+// negativeDisplayString, _("not %s") % _("sorted").
+func notSortedNVDA(loc *nvdalocale.Locale) string {
+	return nvdalocale.TF(loc, "", "not %s", nvdalocale.T(loc, "", "sorted"))
+}
+
+// gainedStatesNVDA is what NVDA says of e's states on a change from was
+// (OutputReason.CHANGE), in its state order: the words e has that was
+// hadn't, and "not sorted" when was was sorted (aria-sort ascending,
+// descending or other) and e isn't: _processNegativeStates adds
+// State.SORTED to the negatives when a sorted state was lost and none is
+// left (going from ascending to descending says only "sorted descending").
+// Chromium tells NVDA of a header's sort change (SORT_CHANGED, an IA2
+// attribute change).
+func gainedStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, e, was element) []string {
+	prev := stateWordsNVDA(loc, s, was, roleOfNVDA(was), nvdaChange)
+	var ss []nvdaState
+	for _, st := range statesNVDA(loc, s, e, roleOfNVDA(e), nvdaChange) {
+		if !slices.Contains(prev, st.word) {
+			ss = append(ss, st)
+		}
+	}
+	if was.state.Sort != nil && e.state.Sort == nil {
+		ss = append(ss, nvdaState{31, notSortedNVDA(loc)})
+	}
+	slices.SortStableFunc(ss, func(a, b nvdaState) int { return a.order - b.order })
 	out := make([]string, len(ss))
-	for i, s := range ss {
-		out[i] = nvdalocale.T(loc, "", s.word)
+	for i, st := range ss {
+		out[i] = st.word
 	}
 	return out
 }

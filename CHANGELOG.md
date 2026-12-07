@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.207.1] - 2026-12-07
+
+### Fixed
+- NVDA now says "not sorted" when the focused row or column header loses its sort (`aria-sort` removed or set to "none"), and when the sorted header around the focused button that sorts it does (the case NVDA's `event_stateChange` names, #10890). Before, it said nothing. NVDA's `_processNegativeStates` adds State.SORTED to the negatives when a sorted state was lost and none is left, and words it `_("not %s") % _("sorted")`. Chromium tells NVDA of a sort change on a table header (`AXEventGenerator`'s SORT_CHANGED, an IA2 attribute change on Windows). Going from ascending to descending still says only "sorted descending"
+- VoiceOver is unchanged: it says nothing for a sort that changes. `TestAnnounceNVDASort`, `TestAnnounceNVDAAncestorState`, `TestE2EFocusGridCells` and `TestE2ESortedHeaders` cover it, and the README's NVDA "Changes:" describes it
+
 ## [0.207.0] - 2026-12-07
 
 ### Added
@@ -2458,6 +2464,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.207.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.207.0...v0.207.1
 [0.207.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.206.1...v0.207.0
 [0.206.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.206.0...v0.206.1
 [0.206.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.205.0...v0.206.0
