@@ -295,7 +295,8 @@ var voGroupingBlockRoles = map[string]bool{
 // items in it, a list item with links or controls in it (one without is an
 // item already), or a run of text between block boundaries
 // (voGroupingRun). One with a paragraph, heading, block quote, list or table
-// inside isn't: those are the groups or items. A focusable element is an item, as ever.
+// inside isn't: those are the groups or
+// items. A focusable element is an item, as ever.
 func voGroupingNode(t *voTree, i int) bool {
 	if !t.grouping || i == t.root || i < 0 {
 		return false
