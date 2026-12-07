@@ -1798,7 +1798,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     menu button (a button with `aria-haspopup` other than `dialog`, Chromium's pop-up button).
   - **toggleButton** ("toggle button"): a button with `aria-pressed`, or a switch.
   - **progressBar** ("progress bar"): a progress bar or a `<meter>`.
-  - **math** ("math formula"): `<math>` or `role="math"`.
+  - **math** ("math formula"): `<math>` or `role="math"`, read as "math" and MathCAT's speech (see the math paragraph).
   - **reference:** "Not supported in this document": references are Word's; Chrome's buffer has no search for them.
 
   Every item but clickable is read whole, as NVDA reads one with no `readUnit`. Not simulated: **sameStyle**,
@@ -2055,14 +2055,36 @@ description, NVDA+Control+F2):
 - NVDA's own windows (the Elements List, the Find dialog and its message box, browseable messages) keep their keys, as
   above, and so does an open JavaScript dialog.
 
-Math isn't spoken as NVDA speaks it. NVDA reads a `<math>` element as a marker ("math") and hands its MathML to
-MathCAT, the rule engine bundled in NVDA (`mathPres`), whose ClearSpeak wording ("x squared plus 1") and interactive
-navigation the simulation doesn't run: it reads the text Chromium's accessibility tree gives the math instead.
-NVDA+Alt+M (NVDA's "Begins interaction with math content") is NVDA's in every mode and never reaches the page. It
-looks for math (a `<math>` element, or a `role="math"` element with a `data-mathml` attribute or a single `<math>`
-child, as NVDA finds its MathML) around the review cursor's position, then at the navigator object. With none, NVDA
-says "Not math". On math, where NVDA would start MathCAT's interaction (arrows moving through the expression, Escape
-leaving), nothing happens and the result says so. VoiceOver's reading of math is unchanged.
+Math is spoken as NVDA speaks it, by MathCAT, the rule engine NVDA bundles (`mathPres`). The simulation runs MathCAT
+itself, the version NVDA ships (0.7.2) with its own rules: the `mathcat` package embeds it built for WebAssembly
+(`mathcat/mathcat.wasm`, from `mathcat/wasm`, rebuilt with `mathcat/wasm/build.sh`) and runs it with wazero, so it
+needs neither cgo nor Rust. Math is a `<math>` element or a `role="math"` element; its MathML is what NVDA's
+`ia2Web.Math` takes: a `<math>`'s inner HTML (Chromium's IA2 `math` attribute) in a `<math>` with the element's
+language, else a `data-mathml` attribute, else a single `<math>` child's. MathCAT gets NVDA's math preferences, its
+defaults: English (NVDA's math language is its own setting, `en`, not NVDA's language), ClearSpeak, Medium verbosity,
+no sounds, Enhanced navigation, SSML speech that NVDA turns into its speech (`convertSSMLTextForNVDA`: each run of text
+an item, a character in character mode an item of its own, breaks and prosody silent, the language switched to
+MathCAT's). The Math settings panel's controls aren't simulated, so these can't be changed.
+- **Browse mode:** NVDA's buffer renders no child of math, so a `<math>` is one line of its own (its display, `math`,
+  isn't inline), read as MathCAT's speech: "x", "squared" for `x²`. By line and in say all the field says no role;
+  by quick navigation (the bindable `nextMath`) and on focus it is "math" first. A `role="math"` element with no MathML
+  is still math, with nothing more to say.
+- **Focus and the navigator object:** NVDA's object speech ends with MathCAT's: focusing `<div role="math"
+  data-mathml="…">` says "math", "a", "over", "b"; so do NVDA+Tab and object navigation.
+- **NVDA+Alt+M** ("Begins interaction with math content") is NVDA's in every mode and never reaches the page. It looks
+  for math with MathML around the review cursor's position, then at the navigator object; with none, NVDA says "Not
+  math". On math, NVDA's focus moves to its math object, which says "math", then MathCAT zooming in ("in base", "x").
+  From there MathCAT's navigation commands have the keys (`navCommands.py`): arrows move (Left / Right, Down zooms in,
+  Up out), Control+arrows by table cell or digit, Shift+arrows read or change the zoom mode, Control+Shift+arrows
+  describe or zoom all the way, Enter and Control+Enter say where you are, Space and its modifiers read, describe or
+  toggle the speak mode, Home / End and their modifiers go to a start or end, Backspace back, digits to placemarkers
+  (with Control set them, with Shift read them, with Control+Shift describe them), each spoken as MathCAT says it.
+  Control+C copies the math at the navigation position as MathML ("copy as mathml"). Escape ("Exit math interaction")
+  gives focus back: in browse mode NVDA says "<title> document" when the document had focus, then the line at the
+  cursor; in focus mode it speaks the focus again. Input help describes each of these keys. Other keys find no browse
+  mode document around the math object, so they work as in focus mode; focus moving ends the interaction.
+
+VoiceOver's reading of math is unchanged.
 
 It is recorded as it happens, not worked out from where the page ends up: `Run` and `Loop` call `session.StartAnnouncing` for a preset that perceives the focused element. From then on the page queues the element focused at every `focusin`, and at every change to the focused element or its active descendant (`input`, `change`, and the attributes a screen reader announces). Some changes it queues for NVDA alone, which VoiceOver isn't told of and goes on from the element as it last heard of it: a change to the text inside the `aria-describedby` targets of the focused element or its active descendant (its description), an `aria-sort`, and those attributes on any of their ancestors (a focus ancestor's states). Go turns each into an announcement, in the background as the page signals, after each action `Perform` runs, and when a turn takes them with `session.TakeAnnouncements`, which also empties the store. So a batch of actions (Tab, Tab, Space, …) is heard step by step, and so are changes the page makes by itself, such as a dialog taking focus while the agent is thinking. Switching tabs announces where focus is in the new one; NVDA, which keeps a browse mode document per tab (its mode, reading cursor, selection and the element last focused there), says on coming back to a tab it has been in what its `event_treeInterceptor_gainFocus` does: the mode's sound when the tab's mode differs from the one NVDA was in (its name, "Browse mode" / "Focus mode", after the rest in browse mode and before "<title> document" in focus mode, with `PassThroughAudioIndication` off), then in browse mode "<title> document" and the selected text ("selected …") or the line at the cursor, which reading goes on from, without re-announcing the element it last saw focused there (focus that moved while the tab was hidden is spoken, moving the cursor); in focus mode the focus, "<title> document" when it is on the document. Asleep it says nothing. A tab entered for the first time, or whose document changed while hidden, is met as a page load. VoiceOver's feed is as before. Focus inside an iframe is heard too: each frame's document queues its own focus (its `<iframe>` element, the parent's active element then, isn't), and the frames' queues are read together in the order things happened. Its `context` includes the page's context of the `<iframe>`, then the frame (role `iframe`, named by its `title`) and its document (role `frameDocument`, named by its title): NVDA announces both as it enters them ("Pay frame", "Card document"), as presentable focus ancestors; VoiceOver has no word for either. Every iframe Chromium runs in the tab's process is reached, which in the browser Playwright drives is all of them, cross-origin ones included; one in another process would stay silent and empty.
 

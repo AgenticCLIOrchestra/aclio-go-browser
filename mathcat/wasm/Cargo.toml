@@ -1,0 +1,29 @@
+# The MathCAT module the mathcat package embeds (mathcat.wasm): MathCAT, the
+# Rust library NVDA bundles (nvda-mathcat's libmathcat_py), at the version
+# NVDA ships, with its rules zipped into it (include-zip), built for WASI.
+# Rebuild it with build.sh.
+[package]
+name = "mathcat-wasm"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+mathcat = { version = "=0.7.2", features = ["include-zip"] }
+
+# MathCAT's build script zips its rules with DEFLATE for a WASM target, but
+# its host build dependency on zip only has bzip2: this adds deflate to it.
+[build-dependencies]
+zip = { version = "5.1", default-features = false, features = ["deflate"] }
+
+[profile.release]
+lto = true
+opt-level = "s"
+codegen-units = 1
+debug = 0
+strip = true

@@ -34,6 +34,13 @@ type vbuf struct {
 	// sets is its tree as the ordered set computation sees it (see
 	// orderedset.go), made the first time a position is asked for.
 	sets *osTree
+	// voiceOver is set for VoiceOver's buffer (buildVoVbuf), which keeps
+	// math's children, where NVDA's has math as one field (see visit).
+	voiceOver bool
+	// mathSpeech is MathCAT's speech for math node n, as NVDA speaks it
+	// where the math is read (see mathcat.go); nil when not given (math
+	// then says nothing more than its field).
+	mathSpeech func(n int) []string
 }
 
 type vbufNode struct {
@@ -562,7 +569,7 @@ func vbufFromNodesAt(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, f
 // vbufFromNodesFor is vbufFromNodesAt, for VoiceOver when voiceOver is set
 // (buildVoVbuf).
 func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, forceApp, voiceOver bool) *vbuf {
-	b := &vbuf{byBackend: map[int]int{}, lineOf: map[int]int{}, orderOf: map[int]int{}, dom: dom, settings: set}
+	b := &vbuf{byBackend: map[int]int{}, lineOf: map[int]int{}, orderOf: map[int]int{}, dom: dom, settings: set, voiceOver: voiceOver}
 	index := make(map[string]int, len(nodes))
 	includeLayout := set != nil && set.IncludeLayoutTables
 	for i, n := range nodes {
@@ -610,6 +617,11 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 		b.nodes[i].cat = preset.NVDABrowseCategory(set, b.nodes[i].field)
 		if voiceOver && voDateField(b.nodes[i].field) {
 			b.nodes[i].cat = preset.BrowseSingleLine
+		}
+		// A <math> is NVDA's math marker (MathMLMath, ROLE_SYSTEM_EQUATION);
+		// VoiceOver's walk keeps it the layout it reads through.
+		if voiceOver && b.nodes[i].field.ChromeRole == "MathMLMath" {
+			b.nodes[i].cat = preset.BrowseLayout
 		}
 	}
 	if root >= 0 {
@@ -1145,6 +1157,16 @@ func (w *vbufWalker) visit(i int) {
 			name = strings.TrimSpace(n.ax.Name.Value)
 		}
 		w.add(vbufSeg{node: i, text: name, field: true})
+		w.markVisited(i)
+		w.flush()
+		return
+	}
+	// Math, in NVDA's buffer, is one field with no children rendered
+	// (gecko_ia2: renderChildren is false for ROLE_SYSTEM_EQUATION): what
+	// is read there is MathCAT's speech (vbuf.math). It is a block, its
+	// display ("math", "block math") not inline.
+	if i != b.root && collapsedMath(b, i) {
+		w.add(vbufSeg{node: i, field: true})
 		w.markVisited(i)
 		w.flush()
 		return

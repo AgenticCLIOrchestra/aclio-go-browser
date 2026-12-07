@@ -97,10 +97,10 @@ const (
 
 // browseElement is f as Announce's element, for the shared NVDA wording: a
 // date, time or colour input with its Chromium role (nvdaInputRoles), so
-// it is worded as on focus.
+// it is worded as on focus, and a <math> with its own (MathMLMath).
 func browseElement(f BrowseField) element {
 	e := element{role: f.Role, name: f.Name, value: f.Value, description: f.Description, state: f.AXState}
-	if _, ok := nvdaInputRoles[f.ChromeRole]; ok {
+	if _, ok := nvdaInputRoles[f.ChromeRole]; ok || f.ChromeRole == "MathMLMath" {
 		e.chromeRole = f.ChromeRole
 	}
 	return e
@@ -358,6 +358,12 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		out = append(out, detailsNVDA(loc, f.Details)...)
 		return appendNonEmpty(out, description, level, summary)
 	case BrowseMarker:
+		// Math's role only by quick navigation and focus: by line, in say
+		// all and by character or word (OutputReason.CARET, SAYALL),
+		// getPropertiesSpeech leaves it out, MathCAT's speech following.
+		if r.kind == "MATH" && reason != BrowseQuickNav {
+			role = ""
+		}
 		out := appendNonEmpty(nil, f.Name, role)
 		out = append(out, states...)
 		out = appendNonEmpty(out, description)

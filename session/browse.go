@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/mathcat"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
@@ -149,6 +150,11 @@ type nvdaState struct {
 	// settingsPanel is NVDA's settings dialog while it is open on one of
 	// its panels (see settingspanel.go).
 	settingsPanel *settingsPanel
+	// mathcat is NVDA's MathCAT, started the first time math is spoken
+	// (see mathcat.go), and math the math NVDA+Alt+M is interacting with,
+	// while it is (see math.go).
+	mathcat *mathcat.Engine
+	math    *mathInteraction
 	// keys is the keyboard's Caps Lock, Num Lock and Scroll Lock state
 	// (see togglekeys.go), all off to start with.
 	keys toggles
@@ -735,6 +741,13 @@ func announceFocus(a *announcer, fe *preset.FocusedElement) {
 // alone has (menustart.go). The mode switching is the same.
 func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announcer, *preset.FocusedElement)) {
 	st := a.nvda
+	// Focus moving ends math interaction: NVDA's focus leaves its math
+	// object (see math.go).
+	if st != nil && st.math != nil && (a.last == nil || nvdaNodeID(fe) != nvdaNodeID(a.last)) {
+		st.math = nil
+	}
+	// Math focused is spoken with MathCAT's speech (see mathcat.go).
+	mathFocus(a, fe)
 	if modeOf(st) == action.NVDAModeReview {
 		// Focus is handled as in the mode NVDA was in (which may switch
 		// between browse and focus mode), then the review cursor follows it.
@@ -949,6 +962,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 	if err != nil {
 		return nil, err
 	}
+	mathSpeechFor(a, buf)
 	doc := 0
 	if buf.root >= 0 {
 		doc = buf.nodes[buf.root].ax.BackendNodeID
@@ -961,6 +975,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 	} else if url != st.url {
 		rememberCaret(st)
 		resetCursor(st)
+		st.math = nil // its math interaction ended with the document
 		st.url = url
 		st.letterNavOff = false // another document: single letter navigation is on again
 		st.docRoot, st.docCursors = doc, nil
@@ -1173,8 +1188,10 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 		switch {
 		case s.field && fc != nil:
 			fields(fieldLang(buf, s.node, preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[s.node].field, reason)))
+			out = append(out, buf.math(s.node)...)
 		case s.field:
 			fields(preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[s.node].field, reason))
+			out = append(out, buf.math(s.node)...) // MathCAT's speech after the math field's own
 		case buf.nodes[s.node].internal == "ListMarker":
 			fields([]string{symbolName(loc, s.text)})
 		case s.text != "" && fc != nil:
@@ -1252,9 +1269,10 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 	to := buf.stackOf(n)
 	var items []string
 	switch cat := buf.nodes[n].cat; {
-	case cat == preset.BrowseSingleLine || (cat == preset.BrowseMarker && (len(buf.nodes[n].children) == 0 || embeddedApp(buf, n))):
+	case cat == preset.BrowseSingleLine || (cat == preset.BrowseMarker && (len(buf.nodes[n].children) == 0 || embeddedApp(buf, n) || collapsedMath(buf, n))):
 		items = append(transition(localeOf(a), buf, from, to, preset.BrowseQuickNav, &st.cell),
 			fieldLang(buf, n, preset.NVDABrowseEnter(localeOf(a), buf.settings, buf.nodes[n].field, preset.BrowseQuickNav))...)
+		items = append(items, buf.math(n)...)
 	default:
 		if cat == preset.BrowseContainer || cat == preset.BrowseMarker || cat == preset.BrowseCell {
 			to = append(to, n)
@@ -1449,6 +1467,34 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return unboundNVDAKey()
 		}
 		return false, nil, nil // a desktop-only key, unbound in the laptop layout
+	}
+	// NVDA's math interaction has its keys while it is on (see math.go);
+	// its other keys find no browse mode document around NVDA's focus, its
+	// math object, so they go on as in focus mode.
+	if st.math != nil && a.cdp == nil {
+		st.math = nil
+	}
+	if st.math != nil {
+		ok, msg, err := mathKey(a, st, k)
+		if err != nil {
+			return true, nil, err
+		}
+		if ok {
+			return handled(msg)
+		}
+		if mode == action.NVDAModeBrowse {
+			st.mode, mode = action.NVDAModeFocus, action.NVDAModeFocus
+			defer func() {
+				// Back to browse mode, the document's, also as the mode a
+				// key took NVDA from (input help, sleep, one key pass).
+				switch {
+				case st.mode == action.NVDAModeFocus:
+					st.mode = action.NVDAModeBrowse
+				case st.mode != action.NVDAModeBrowse && st.before == action.NVDAModeFocus:
+					st.before = action.NVDAModeBrowse
+				}
+			}()
+		}
 	}
 	// NVDA's Elements List has the keys while it is open.
 	if st.dialog != nil {
@@ -2307,6 +2353,7 @@ func detailFields(a *announcer, buf *vbuf, fromLine, fromOffset, line, offset in
 			*cs = preset.NVDAEnterTable(*cs)
 		}
 		out = append(out, preset.NVDABrowseEnter(loc, buf.settings, f, preset.BrowseDetail)...)
+		out = append(out, buf.math(n)...)
 	}
 	return out
 }

@@ -1,13 +1,36 @@
 package session
 
+import (
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
 // NVDA+Alt+M, NVDA's math interaction command (globalCommands'
 // script_interactWithMath), in every mode: it takes the MathML at the
 // review position (mathPres.getMathMlFromTextInfo: a math control field
 // around the review cursor's character), else the navigator object's when
-// its role is math. With neither, NVDA says "Not math". With math, it would
-// start MathCAT's interaction (mathPres.interactWithMathMl), which the
-// simulation doesn't run (MathCAT, the Rust rule engine NVDA bundles, isn't
-// part of it).
+// its role is math. With neither, NVDA says "Not math". With math, it
+// starts MathCAT's interaction (mathPres.interactWithMathMl, MathCAT's
+// _startMathInteraction): MathCAT gets the MathML, and NVDA's focus moves
+// to a math object of its own (MathCATInteraction), which says its role,
+// "math", then MathCAT's speech for zooming in (reportFocus' ZoomIn).
+//
+// While it has focus its keys are MathCAT's navigation commands
+// (navCommands.py: arrows, Home, End, Enter, Space, Backspace and digits,
+// with their modifiers), each spoken as MathCAT says it; Control+C copies
+// the math at the navigation position as MathML (script_rawdataToClip,
+// "copy as mathml"); Escape leaves (script_exit, "Exit math interaction"),
+// giving focus back to the object that had it, which the browse mode
+// document announces as it does focus coming back to it from outside
+// (event_treeInterceptor_gainFocus: "<title> document" when the document
+// itself has focus, then the line at the cursor). With no browse mode
+// document around the math object, other keys reach the page as in focus
+// mode, NVDA's global commands working as anywhere; focus moving ends it.
 //
 // Math is what NVDA gets as Role.MATH from Chromium (ROLE_SYSTEM_EQUATION,
 // ax_platform_node_win.cc): a <math> element (Chromium's MathMLMath role,
@@ -27,6 +50,13 @@ func isMathNode(buf *vbuf, n int) bool {
 		return false
 	}
 	return ax.Role.Type == "internalRole" && ax.Role.Value == "MathMLMath" || ax.Role.Type == "role" && ax.Role.Value == "math"
+}
+
+// collapsedMath reports whether node n of buf is math NVDA's buffer has as
+// one field, its children not rendered: any math (with MathML or not) in
+// NVDA's buffer, none in VoiceOver's.
+func collapsedMath(buf *vbuf, n int) bool {
+	return !buf.voiceOver && isMathNode(buf, n)
 }
 
 // hasMathMLJS reports whether an element NVDA sees as math has MathML
@@ -72,6 +102,12 @@ func mathAt(a *announcer, st *nvdaState, buf *vbuf) (int, error) {
 // interactWithMath is NVDA+Alt+M.
 func interactWithMath(a *announcer, st *nvdaState) (string, error) {
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+	if st.math != nil {
+		// NVDA's focus and navigator object are its math object, which has
+		// no MathML of its own (NVDAObject's mathMl: NotImplementedError).
+		sayNVDA(a, tr(a, "Not math"))
+		return "NVDA found no math at its review cursor or navigator object (its own math object, which it is interacting with), and said so; the key didn't reach the page.", nil
+	}
 	buf, err := vbufFor(a)
 	if err != nil {
 		return "", err
@@ -84,5 +120,250 @@ func interactWithMath(a *announcer, st *nvdaState) (string, error) {
 		sayNVDA(a, tr(a, "Not math"))
 		return "NVDA found no math at its review cursor or navigator object, and said so; the key didn't reach the page.", nil
 	}
-	return "NVDA command not simulated: NVDA would start MathCAT's interaction with the math at its review cursor or navigator object, but the simulation doesn't run MathCAT. Nothing happened, and the key didn't reach the page.", nil
+	ml, ok := mathMLOf(a, buf, n)
+	if !ok {
+		sayNVDA(a, tr(a, "Not math"))
+		return "NVDA found no math at its review cursor or navigator object, and said so; the key didn't reach the page.", nil
+	}
+	e, err := mathEngine(st)
+	if err != nil {
+		return "", err
+	}
+	if _, err := e.SetMathML(ml); err != nil {
+		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "Invalid MathML found."))
+		_, _ = e.SetMathML("<math></math>")
+		return "NVDA found the math's MathML invalid (MathCAT refused it), said so, and didn't start interacting with it; the key didn't reach the page.", nil
+	}
+	st.math = &mathInteraction{mathml: ml}
+	// The math object's focus: its role (no name), then MathCAT zooming in.
+	sayNVDA(a, tr(a, "math"))
+	if said, err := e.DoNavigateCommand("ZoomIn"); err != nil {
+		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "Error in starting navigation of math."))
+	} else {
+		sayNVDA(a, mathSSMLSpeech(said, mathLanguageOf(e))...)
+	}
+	return "NVDA started interacting with the math (MathCAT's navigation): arrows move through it (Left / Right to the previous / next item, Down zooms in, Up out), Home / End to its start / end, Enter says where you are, Space reads the current item, Control+C copies it as MathML, and Escape leaves. The key didn't reach the page.", nil
+}
+
+// mathInteraction is NVDA's math interaction (MathCATInteraction) while it
+// is on.
+type mathInteraction struct {
+	// mathml is the MathML it started with (initMathML), copied whole when
+	// the navigation position is the whole math.
+	mathml string
+}
+
+// mathNavCommand is one of MathCAT's navigation commands as NVDA binds it
+// (navCommands.py's NavCommand): MathCAT's command and its input help
+// description, said on demand too when speakOnDemand.
+type mathNavCommand struct {
+	command, doc  string
+	speakOnDemand bool
+}
+
+// mathNavCommands are NVDA's MathCAT navigation commands by gesture
+// (gestureID's form of navCommands.py's, "kb:control+alt+leftArrow" being
+// "ctrl+alt+leftarrow"), with descriptions in NVDA's "math" context.
+var mathNavCommands = func() map[string]mathNavCommand {
+	m := map[string]mathNavCommand{}
+	add := func(gestures []string, command, doc string, onDemand bool) {
+		for _, g := range gestures {
+			m[g] = mathNavCommand{command: command, doc: doc, speakOnDemand: onDemand}
+		}
+	}
+	add([]string{"leftarrow"}, "MovePrevious", "Move to previous item in math", false)
+	add([]string{"rightarrow"}, "MoveNext", "Move to next item in math", false)
+	add([]string{"uparrow"}, "ZoomOut", "Zoom out in math", false)
+	add([]string{"downarrow"}, "ZoomIn", "Zoom in in math", false)
+	add([]string{"ctrl+leftarrow", "ctrl+alt+leftarrow"}, "MoveCellPrevious", "Move to previous table cell or digit in math", false)
+	add([]string{"ctrl+rightarrow", "ctrl+alt+rightarrow"}, "MoveCellNext", "Move to next table cell or digit in math", false)
+	add([]string{"ctrl+uparrow", "ctrl+alt+uparrow"}, "MoveCellUp", "Move to cell or digit above in math", false)
+	add([]string{"ctrl+downarrow", "ctrl+alt+downarrow"}, "MoveCellDown", "Move to cell or digit below in math", false)
+	add([]string{"shift+leftarrow"}, "ReadPrevious", "Read previous item in math", true)
+	add([]string{"shift+rightarrow"}, "ReadNext", "Read next item in math", true)
+	add([]string{"shift+uparrow"}, "ToggleZoomLockUp", "Change math navigation mode to larger", false)
+	add([]string{"shift+downarrow"}, "ToggleZoomLockDown", "Change math navigation mode to smaller", false)
+	add([]string{"ctrl+shift+leftarrow"}, "DescribePrevious", "Describe previous item in math", true)
+	add([]string{"ctrl+shift+rightarrow"}, "DescribeNext", "Describe next item in math", true)
+	add([]string{"ctrl+shift+uparrow"}, "ZoomOutAll", "Zoom out all the way in math", false)
+	add([]string{"ctrl+shift+downarrow"}, "ZoomInAll", "Zoom in all the way in math", false)
+	add([]string{"enter"}, "WhereAmI", "Report current position in math", true)
+	add([]string{"ctrl+enter"}, "WhereAmIAll", "Report global position in math", true)
+	add([]string{"space"}, "ReadCurrent", "Read current item in math", true)
+	add([]string{"ctrl+space"}, "ReadCellCurrent", "Read current table cell in math", true)
+	add([]string{"shift+space"}, "ToggleSpeakMode", "Toggle math speech mode between read and describe", false)
+	add([]string{"ctrl+shift+space"}, "DescribeCurrent", "Describe current item in math", true)
+	add([]string{"home"}, "MoveStart", "Move to start of math expression", false)
+	add([]string{"ctrl+home"}, "MoveLineStart", "Move to start of line in math", false)
+	add([]string{"shift+home"}, "MoveColumnStart", "Move to start of column in math", false)
+	add([]string{"end"}, "MoveEnd", "Move to end of math expression", false)
+	add([]string{"ctrl+end"}, "MoveLineEnd", "Move to end of line in math", false)
+	add([]string{"shift+end"}, "MoveColumnEnd", "Move to end of column in math", false)
+	add([]string{"backspace"}, "MoveLastLocation", "Move back to last position in math", false)
+	// Placemarkers, the 0 key's numbered 10 in its description.
+	for d := range 10 {
+		n := strconv.Itoa(d)
+		if d == 0 {
+			n = "10"
+		}
+		k := strconv.Itoa(d)
+		add([]string{k}, "MoveTo"+k, "Jump to placemarker {n} in math\x00"+n, false)
+		add([]string{"ctrl+" + k}, "SetPlacemarker"+k, "Set placemarker {n} in math\x00"+n, false)
+		add([]string{"shift+" + k}, "Read"+k, "Read placemarker {n} in math\x00"+n, true)
+		add([]string{"ctrl+shift+" + k}, "Describe"+k, "Describe placemarker {n} in math\x00"+n, true)
+	}
+	return m
+}()
+
+// mathCommandDoc is input help's description, in loc, of k while NVDA
+// interacts with math: a navigation command's, Escape's and Control+C's;
+// false for any other key.
+func mathCommandDoc(loc *nvdalocale.Locale, k key) (string, bool) {
+	switch g := gestureID(k); g {
+	case "escape":
+		return nvdalocale.T(loc, "", "Exit math interaction"), true
+	case "ctrl+c":
+		return nvdalocale.T(loc, "", "Copy navigation focus to clipboard"), true
+	default:
+		c, ok := mathNavCommands[g]
+		if !ok {
+			return "", false
+		}
+		doc, n, numbered := strings.Cut(c.doc, "\x00")
+		doc = nvdalocale.T(loc, "math", doc)
+		if numbered {
+			doc = strings.ReplaceAll(doc, "{n}", n)
+		}
+		return doc, true
+	}
+}
+
+// mathKey handles key k while NVDA interacts with math, and reports
+// whether it did: MathCAT's navigation commands, Control+C, Escape and
+// NVDA+Alt+M; any other key is left to NVDA's other commands and the page.
+func mathKey(a *announcer, st *nvdaState, k key) (bool, string, error) {
+	g := gestureID(k)
+	switch g {
+	case "escape":
+		exitMath(a, st)
+		return true, "NVDA left its math interaction (the key didn't reach the page): focus is back where it was, and keys work as before.", nil
+	case "ctrl+c":
+		copyMath(a, st)
+		return true, "NVDA copied the math at its navigation position to the clipboard, as MathML; the key didn't reach the page.", nil
+	case "nvda+alt+m":
+		result, err := interactWithMath(a, st)
+		return true, result, err
+	}
+	c, ok := mathNavCommands[g]
+	if !ok {
+		return false, "", nil
+	}
+	nav := func() { navigateMath(a, st, c.command) }
+	if c.speakOnDemand {
+		onDemand(st, nav)
+	} else {
+		nav()
+	}
+	return true, "NVDA ran MathCAT's " + c.command + " navigation command in the math it is interacting with (Escape leaves); the key didn't reach the page.", nil
+}
+
+// navigateMath runs MathCAT's navigation command and speaks what it says
+// (MathCATInteraction._doNavigateCommand), or "Error in navigating math".
+func navigateMath(a *announcer, st *nvdaState, command string) {
+	e, err := mathEngine(st)
+	var said string
+	if err == nil {
+		said, err = e.DoNavigateCommand(command)
+	}
+	if err != nil {
+		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "Error in navigating math"))
+		return
+	}
+	sayNVDA(a, mathSSMLSpeech(said, mathLanguageOf(e))...)
+}
+
+var (
+	// startsWithMath is MathCATInteraction._startsWithMath, matched at the
+	// start (re.match).
+	startsWithMath = regexp.MustCompile(`^\s*?<math`)
+	// mathTagHasNameSpace is _mathTagHasNameSpace, matched at the start.
+	mathTagHasNameSpace = regexp.MustCompile(`^<math .*?xmlns.+?>`)
+	// mathSyntheticTag is a tag of an element MathCAT gave an id, and
+	// mathIDAttr that id.
+	mathSyntheticTag = regexp.MustCompile(`<[^<>]*data-id-added=(?:"true"|'true')[^<>]*>`)
+	mathIDAttr       = regexp.MustCompile(`\s+id=(?:"[^"]*"|'[^']*')`)
+	// mathDataAttr is _hasDataAttr (` data-[^=]+=(['"]).*?\1`), each quote
+	// apart: Go's regexp has no backreferences.
+	mathDataAttr = regexp.MustCompile(` data-[^=]+=(?:"[^"]*"|'[^']*')`)
+)
+
+// copyMath is Control+C in math interaction (script_rawdataToClip, with
+// NVDA's CopyAs preference, MathML): the MathML at the navigation position
+// (the math NVDA started with when that is all of it) goes on the clipboard,
+// its data- attributes dropped and MathML's namespace added, and NVDA says
+// "copy as mathml".
+func copyMath(a *announcer, st *nvdaState) {
+	e, err := mathEngine(st)
+	if err != nil {
+		return
+	}
+	copyAs := "mathml"
+	if p, err := e.GetPreference("CopyAs"); err == nil {
+		copyAs = strings.ToLower(p)
+	}
+	ml, err := e.GetNavigationMathML()
+	if err != nil {
+		return // logged by NVDA, with nothing said
+	}
+	if !startsWithMath.MatchString(ml) {
+		ml = "<math>\n" + ml + "</math>"
+	} else if st.math != nil && st.math.mathml != "" {
+		ml = st.math.mathml
+	}
+	// removeSyntheticIdsFromMathMl: the id of each element MathCAT marked
+	// data-id-added="true" goes, before the data- attributes.
+	ml = mathSyntheticTag.ReplaceAllStringFunc(ml, func(tag string) string {
+		return mathIDAttr.ReplaceAllString(tag, "")
+	})
+	ml = mathDataAttr.ReplaceAllString(ml, "")
+	if !mathTagHasNameSpace.MatchString(ml) {
+		ml = strings.Replace(ml, "math", "math xmlns='http://www.w3.org/1998/Math/MathML'", 1)
+	}
+	writeClipboard(a, ml) // silently (_copyToClipAsMathML's notify is off)
+	sayNVDA(a, nvdalocale.T(localeOf(a), "math", "copy as ")+copyAs)
+}
+
+// exitMath is Escape in math interaction (MathInteractionNVDAObject's
+// script_exit): focus goes back to the object that had it. In browse mode
+// the document announces focus coming back from outside
+// (event_treeInterceptor_gainFocus): "<title> document" when the document
+// itself has focus (the focus difference level doesn't reach past it),
+// then the selection or the line at the cursor. In focus mode the focus is
+// spoken again (gainFocus): the document's name and role, or the element.
+func exitMath(a *announcer, st *nvdaState) {
+	st.math = nil
+	mode := modeOf(st)
+	if mode == action.NVDAModeReview {
+		mode = st.before
+	}
+	var title, where string
+	_ = evalValue(a, `document.title`, &title)
+	_ = evalValue(a, `(() => { const e = document.activeElement; return !e || e === document.body || e === document.documentElement ? 'document' : 'element'; })()`, &where)
+	document := nvdalocale.T(localeOf(a), "", "document")
+	if mode == action.NVDAModeBrowse {
+		if where == "document" {
+			sayNVDA(a, strings.TrimSpace(title), document)
+		}
+		sayDocCursor(a)
+		return
+	}
+	if where == "document" || a.last == nil {
+		sayNVDA(a, strings.TrimSpace(title), document)
+		return
+	}
+	// The element, as focus landing on it again (its ancestors are focus
+	// ancestors still).
+	was := *a.last
+	was.NodeID, was.NVDAFocus = -1, nil
+	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), a.last, &was)...)
 }

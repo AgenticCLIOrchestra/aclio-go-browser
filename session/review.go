@@ -937,6 +937,11 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	if desc != "" {
 		fe.Description = &desc
 	}
+	// Math's object speech ends with MathCAT's (getObjectSpeech), in a
+	// buffer that speaks it.
+	if said := buf.math(n); len(said) > 0 {
+		fe.MathSpeech = withoutLangItems(said)
+	}
 	return fe
 }
 

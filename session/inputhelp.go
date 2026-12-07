@@ -57,7 +57,15 @@ func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound bool) str
 	if c := inputHelpCharacter(pressed); c != "" && c != name {
 		sayNVDA(a, c)
 	}
-	if item, forward, ok := boundGesture(st, pressed); ok && st.before == action.NVDAModeBrowse && !st.noDoc &&
+	if st.math != nil {
+		// Interacting with math: its object's commands, else the global
+		// ones (no browse mode document is around it).
+		if doc, ok := mathCommandDoc(localeOf(a), k); ok {
+			sayNVDA(a, doc)
+		} else if doc := commandDoc(localeOf(a), k, action.NVDAModeFocus); doc != "" && !unbound {
+			sayNVDA(a, doc)
+		}
+	} else if item, forward, ok := boundGesture(st, pressed); ok && st.before == action.NVDAModeBrowse && !st.noDoc &&
 		!(st.letterNavOff && !pressed.ctrl && !pressed.alt && !pressed.meta && !pressed.nvda && (singleChar(pressed) || pressed.base == "Space")) {
 		// A quick navigation script bound in Gestures: its nextDoc / prevDoc.
 		// NVDA's getAlternativeScript gives none for a character key while

@@ -156,6 +156,11 @@ func roleOfNVDA(e element) nvdaRole {
 	if r, ok := nvdaInputRoles[e.chromeRole]; ok {
 		return r
 	}
+	// A <math>, which has no ARIA role: Chromium's MathMLMath is
+	// ROLE_SYSTEM_EQUATION (ax_platform_node_win.cc), NVDA's Role.MATH.
+	if e.chromeRole == "MathMLMath" {
+		return nvdaRoles["math"]
+	}
 	if e.role == "generic" && !e.state.Editable {
 		// Chrome's IA2 roles for what has no ARIA role: a generic container
 		// (a <div> or <span>) is an IA2_ROLE_SECTION, "section" to NVDA;
@@ -927,6 +932,11 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 	case navigable:
 		// Its empty line, after the placeholder (getTextInfoSpeech's blank).
 		out = append(out, nvdalocale.T(loc, "", "blank"))
+	}
+	// Math ends with MathCAT's speech for it (getObjectSpeech's Role.MATH
+	// case), when it has MathML.
+	if r.kind == "MATH" {
+		out = append(out, e.math...)
 	}
 	return out
 }

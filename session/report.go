@@ -293,6 +293,7 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 		saySpelling(a, name, repeats > 1)
 		return nil
 	}
+	mathFocus(a, obj) // math ends with MathCAT's speech (getObjectSpeech)
 	sayNVDA(a, preset.NVDAReportFocus(localeOf(a), settingsOf(a), obj)...)
 	if a.nvda != nil {
 		a.nvda.cell = preset.NVDAReportFocusCell(obj, a.nvda.cell)
