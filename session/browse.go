@@ -1334,7 +1334,8 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		// input help before it checks for a modifier).
 		if modeOf(st) == action.NVDAModeInputHelp {
 			var msg string
-			nvdaAlone := parseKey("NVDA")
+			nvdaAlone := pressed // keeps its modifiers: shift+NVDA
+			nvdaAlone.base = "NVDA"
 			onDemand(st, func() { msg = inputHelpKey(a, st, nvdaAlone, nvdaAlone, false) })
 			return true, &msg, nil
 		}

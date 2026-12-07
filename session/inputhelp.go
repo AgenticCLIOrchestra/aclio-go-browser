@@ -135,7 +135,7 @@ func keyDisplayName(loc *nvdalocale.Locale, k key) string {
 		parts = append(parts, label("num lock"))
 	}
 	base, ok := keyLabels[k.base]
-	if k.base == "Insert" || strings.EqualFold(k.base, "NVDA") {
+	if k.base == "Insert" || k.base == "NVDA" {
 		base = "NVDA"
 	} else if numLockName != "" {
 		base = numLockName

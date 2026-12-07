@@ -166,6 +166,14 @@ func TestInputHelp(t *testing.T) {
 	if got, want := preset.NVDASaid(b.announcer.said), []string{"NVDA"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("CapsLock as an NVDA key: NVDA said %q, want %q", got, want)
 	}
+	// With another modifier, NVDA joins it with the key's name.
+	b.announcer.said = nil
+	if handled, _, _ := nvdaKey(b, "Shift+CapsLock"); !handled || b.nvda.keys.capsLock {
+		t.Errorf("Shift+CapsLock: handled %v, caps lock %v", handled, b.nvda.keys.capsLock)
+	}
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"shift plus NVDA"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Shift+CapsLock as an NVDA key: NVDA said %q, want %q", got, want)
+	}
 	b.nvda.settings.CapsLockNVDAKey = false
 	b.announcer.said = nil
 	if handled, _, _ := nvdaKey(b, "NVDA+1"); !handled || NVDAMode(b) != action.NVDAModeBrowse {
