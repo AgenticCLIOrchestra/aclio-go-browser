@@ -220,8 +220,12 @@ func enumCombo[T comparable](group, label string, choices []panelChoice, values 
 	}
 }
 
+// speechModesLabel is the speech modes list's label.
+const speechModesLabel = "&Modes available in the Cycle speech mode command:"
+
 // speechCtls are SpeechSettingsPanel's controls: those of the
 // VoiceSettingsPanel it embeds, which its onSave saves.
+
 var speechCtls = []panelCtl{
 	check("", "Automatic language switching (when supported)", func(s *preset.NVDASettings) *bool { return &s.AutoLanguageSwitching }),
 	check("", "Automatic dialect switching (when supported)", func(s *preset.NVDASettings) *bool { return &s.AutoDialectSwitching }),
@@ -284,7 +288,7 @@ var speechCtls = []panelCtl{
 		set: func(s *panelSettings, v int) { s.MaxSelectionReportingLength = v }},
 	// speech.SpeechMode, in its order: those checked are the ones NVDA+S
 	// cycles through.
-	{kind: ctlCheckList, label: "&Modes available in the Cycle speech mode command:",
+	{kind: ctlCheckList, label: speechModesLabel,
 		choices: []panelChoice{{"speechModes", "off", nil}, {"speechModes", "beeps", nil}, {"speechModes", "talk", nil}, {"speechModes", "on-demand", nil}},
 		get: func(s panelSettings) int {
 			modes := s.speechModes
@@ -312,9 +316,6 @@ var speechCtls = []panelCtl{
 			s.speechModes = modes
 		}},
 }
-
-// speechModesLabel is the speech modes list's label.
-const speechModesLabel = "&Modes available in the Cycle speech mode command:"
 
 // keyboardCtls are KeyboardSettingsPanel's controls.
 var keyboardCtls = []panelCtl{
