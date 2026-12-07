@@ -81,22 +81,48 @@ var nvdaInputRoles = map[string]nvdaRole{
 }
 
 // behaviourKindNVDA is the role kind the session's NVDA behaviour is keyed
-// on for e, whose role is r: r's, but a date or time input's is an edit
-// field's and a colour input's a button's, the roles the session reports
-// for them. Chrome's focus and the buffer's text are on a date or time
-// input's Month / Day / Year (Hours / Minutes) spin buttons, which NVDA
-// switches to focus mode for (ALWAYS_SWITCH_TO_PASS_THROUGH_ROLES) and
-// reads as fields of their own; the session has the input in their place,
-// so it keeps how it behaves: pass-through, typing echo and the caret's
-// text, the buffer's presentation and "read only".
+// on for e, whose role is r: r's, but a colour input's is a button's, the
+// role the session reports for it. A date or time input keeps its own (a
+// date editor, a grouping): Chrome's focus is on its Month / Day / Year
+// (Hours / Minutes) spin buttons, which NVDA has as its focus
+// (FocusedElement.NVDAFocus) and its buffer as fields of their own, so the
+// input is neither an edit field nor in focus mode itself.
 func behaviourKindNVDA(e element, r nvdaRole) string {
-	switch e.chromeRole {
-	case "Date", "DateTime", "InputTime":
-		return "EDITABLETEXT"
-	case "ColorWell":
+	if e.chromeRole == "ColorWell" {
 		return "BUTTON"
 	}
 	return r.kind
+}
+
+// nvdaFocusOf is the object NVDA has as its focus for fe: the object
+// Chromium's focus is on inside fe's user agent shadow tree
+// (FocusedElement.NVDAFocus), with what the session tracks for fe's focus
+// speech (the tree level, table cell and ancestor states NVDA last spoke)
+// and fe's Unfocused; fe itself when there is none.
+func nvdaFocusOf(fe *FocusedElement) *FocusedElement {
+	if fe == nil || fe.Ignored || fe.NVDAFocus == nil {
+		return fe
+	}
+	in := *fe.NVDAFocus
+	in.LastTreeLevel, in.TrackTreeLevel = fe.LastTreeLevel, fe.TrackTreeLevel
+	in.LastTableCell, in.TrackTableCell = fe.LastTableCell, fe.TrackTableCell
+	in.LastAncestorStates, in.TrackAncestorStates = fe.LastAncestorStates, fe.TrackAncestorStates
+	in.Unfocused = fe.Unfocused
+	return &in
+}
+
+// nvdaFocusPair is cur and prev as NVDA has them (nvdaFocusOf). Focus
+// going from the element itself into its shadow tree (a <video> focused,
+// then its play button) doesn't enter the element again: it was NVDA's
+// focus, which api.setFocusObject counts among the old focus ancestors.
+func nvdaFocusPair(cur, prev *FocusedElement) (*FocusedElement, *FocusedElement) {
+	c, p := nvdaFocusOf(cur), nvdaFocusOf(prev)
+	if c != cur && p == prev && prev != nil && !prev.Ignored && cur.NodeID != 0 && prev.NodeID == cur.NodeID && len(c.Context) > len(prev.Context) {
+		was := *prev
+		was.Context = c.Context[:len(prev.Context)+1]
+		p = &was
+	}
+	return c, p
 }
 
 // valueNVDA is the value NVDA reads for e: e's, but a colour input's (a
@@ -267,6 +293,7 @@ func NVDAReportFocusCell(cur *FocusedElement, st NVDATableCellState) NVDATableCe
 // reportFocusElement is the element NVDAReportFocus speaks for cur, with
 // Chromium's focused and off screen states; false for none.
 func reportFocusElement(cur *FocusedElement) (element, bool) {
+	cur = nvdaFocusOf(cur)
 	if cur == nil || cur.Ignored {
 		return element{}, false
 	}
@@ -468,6 +495,7 @@ type nvdaSpeech struct {
 // it, the focus ancestors it has had a state change for, and where it
 // cancelled its speech (see nvdaSpeech).
 func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElement) nvdaSpeech {
+	cur, prev = nvdaFocusPair(cur, prev)
 	if cur == nil {
 		return nvdaSpeech{cancelAt: -1}
 	}
@@ -664,7 +692,7 @@ func contextElement(c ContextItem) element {
 // header text and number, its column's, as they changed since the cell
 // NVDA spoke last, cell, which is updated), then aria-current and details.
 func focusEnteredNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem, cell *NVDATableCellState) (items []string, cancel bool) {
-	r := nvdaRoles[c.Role]
+	r := contextRoleNVDA(c)
 	if slices.Contains(nvdaCancelRoles, r.kind) {
 		return nil, true
 	}
@@ -672,6 +700,7 @@ func focusEnteredNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem, cel
 		return nil, false
 	}
 	e := contextElement(c)
+	e.chromeRole = c.ChromeRole
 	var place []string
 	numbered := false
 	if cell != nil {
@@ -707,9 +736,10 @@ var nvdaCancelRoles = []string{"MENUBAR", "POPUPMENU", "MENUITEM"}
 // with an aria-roledescription is content, even unnamed), and never a tree
 // item, list item, progress bar, edit field or row, nor a menu bar, menu or
 // menu item (focusEntered cancels speech for those instead), nor a role
-// NVDA has no label for.
+// NVDA has no label for. A date editor (the date input an NVDAFocus spin
+// button is in) isn't left out (NVDAObject._get_isPresentableFocusAncestor).
 func presentableNVDA(s NVDASettings, c ContextItem) bool {
-	r := nvdaRoles[c.Role]
+	r := contextRoleNVDA(c)
 	if r.label == "" || slices.Contains(nvdaCancelRoles, r.kind) ||
 		slices.Contains([]string{"TREEVIEWITEM", "LISTITEM", "PROGRESSBAR", "EDITABLETEXT", "TABLEROW"}, r.kind) {
 		return false
@@ -731,6 +761,16 @@ func presentableNVDA(s NVDASettings, c ContextItem) bool {
 		}
 	}
 	return true
+}
+
+// contextRoleNVDA is ancestor c's role to NVDA: its ARIA role's, but the
+// date, time or media element an NVDAFocus is inside has the role Chromium
+// gives it on Windows (roleOfNVDA: a date editor, a grouping).
+func contextRoleNVDA(c ContextItem) nvdaRole {
+	if c.ChromeRole != "" {
+		return roleOfNVDA(element{role: c.Role, chromeRole: c.ChromeRole, state: c.State})
+	}
+	return nvdaRoles[c.Role]
 }
 
 // roleLabelNVDA is r's label in loc: NVDA's role label (controlTypes'
@@ -771,6 +811,7 @@ func treeLevelChanged(e element, before *element) bool {
 // (or its active descendant), from last: a tree or list item's level when
 // NVDA said it first (it differed from last), else last.
 func NVDATreeLevelAfter(s *NVDASettings, cur *FocusedElement, last *int) *int {
+	cur = nvdaFocusOf(cur)
 	if cur == nil || cur.Ignored || !settingsOrDefaults(s).ReportPositionInfo {
 		return last
 	}
@@ -941,19 +982,37 @@ func caretTextNVDA(loc *nvdalocale.Locale, s NVDASettings, e element) string {
 }
 
 // editableNVDA reports whether NVDA treats e as editable text: an edit field
-// (a date or time input too: behaviourKindNVDA) or anything editable.
+// or anything editable.
 func editableNVDA(e element, r nvdaRole) bool {
 	return behaviourKindNVDA(e, r) == "EDITABLETEXT" || e.state.Editable
 }
 
 // NVDAEditable reports whether fe is an editable field NVDA echoes typing in
 // and speaks the caret of (speech.isFocusEditable): editable and not read
-// only.
+// only. A date or time input's spin button (its NVDAFocus) isn't, so typed
+// digits aren't echoed with speakTypedCharacters "editControls".
 func NVDAEditable(fe *FocusedElement) bool {
+	fe = nvdaFocusOf(fe)
 	if fe == nil || fe.Ignored {
 		return false
 	}
 	e := elementOf(fe)
+	return editableNVDA(e, roleOfNVDA(e)) && !fe.ReadOnly
+}
+
+// VoiceOverEditable reports whether fe is a field VoiceOver treats as
+// editable text (echoing typing, not speaking its value as it changes):
+// an edit field or anything editable, and a date or time input, which
+// VoiceOver has as its focus and takes typed text, not read only.
+func VoiceOverEditable(fe *FocusedElement) bool {
+	if fe == nil || fe.Ignored {
+		return false
+	}
+	e := elementOf(fe)
+	switch e.chromeRole {
+	case "Date", "DateTime", "InputTime":
+		return !fe.ReadOnly
+	}
 	return editableNVDA(e, roleOfNVDA(e)) && !fe.ReadOnly
 }
 

@@ -329,7 +329,7 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 	if now.name != before.name {
 		out = appendNonEmpty(out, now.name)
 	}
-	out = append(out, changedItems(now, before, w, NVDAEditable(cur))...)
+	out = append(out, changedItems(now, before, w, VoiceOverEditable(cur))...)
 	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
 	case ad == nil:
 	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID:
@@ -509,7 +509,7 @@ func popupWord(e element) string {
 
 // changedItems is what a screen reader says when e is still focused but has
 // changed since before: its new value, then the state words it didn't have.
-// The value of an editable field (one NVDAEditable accepts) isn't spoken:
+// The value of an editable field (one VoiceOverEditable accepts) isn't spoken:
 // Chromium tells VoiceOver only the text inserted or deleted
 // (AXTextChangeValues), which VoiceOver echoes as its typing settings say
 // (the session's VoiceOver echo), never the whole value.

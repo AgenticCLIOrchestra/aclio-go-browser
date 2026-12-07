@@ -143,7 +143,7 @@ func Focused(b *Browser) (*preset.FocusedElement, error) {
 		return nil, fmt.Errorf("session: reading the focused element: %w", err)
 	}
 	if fe != nil && in != nil {
-		fe.Context = append(frameContext(s, frames, in, map[string][]preset.ContextItem{}), fe.Context...)
+		prependContext(fe, frameContext(s, frames, in, map[string][]preset.ContextItem{}))
 	}
 	return fe, nil
 }
@@ -205,6 +205,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 	if err := selectMenuView(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("select menu: %w", err)
 	}
+	addShadowFocus(s, &fe) // NVDA's focus inside a date, time or media element (shadowfocus.go)
 	return &fe, nil
 }
 

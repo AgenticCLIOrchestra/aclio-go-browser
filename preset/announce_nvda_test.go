@@ -59,11 +59,24 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("radio"), Name: ptr("Desc"), AXState: AXState{Checked: ptr("false")}}, []string{"Desc", "radio button", "not checked"}},
 		// Chrome's Windows roles for the date, time and colour inputs
 		// (IA2_ROLE_DATE_EDITOR, ROLE_SYSTEM_GROUPING, IA2_ROLE_COLOR_CHOOSER),
-		// not their ARIA stand-ins'; a date or time input still reads its
-		// text as the edit field the session has it as.
-		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born")}, []string{"Born", "date edit", "blank"}},
-		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Week")}, []string{"Week", "date edit", "blank"}},
-		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "InputTime", Name: ptr("At")}, []string{"At", "grouping", "blank"}},
+		// not their ARIA stand-ins'. Focused itself (Chrome's focus not on
+		// one of its spin buttons), a date or time input isn't an edit field:
+		// no text is read.
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born")}, []string{"Born", "date edit"}},
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "DateTime", Name: ptr("Week")}, []string{"Week", "date edit"}},
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "InputTime", Name: ptr("At")}, []string{"At", "grouping"}},
+		// Chrome's focus on a date input's spin button (NVDAFocus): the date
+		// editor entered, then the spin button, its name and value Chrome's.
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born"), NodeID: 3, NVDAFocus: &FocusedElement{
+			Role: ptr("spinbutton"), Name: ptr("Month"), Value: ptr("0"), NodeID: 4,
+			Context: []ContextItem{{Role: "textbox", ChromeRole: "Date", Name: "Born"}}}}, []string{"Born", "date edit", "Month", "spin button", "0"}},
+		{&FocusedElement{Role: ptr("textbox"), ChromeRole: "InputTime", Name: ptr("At"), NodeID: 5, NVDAFocus: &FocusedElement{
+			Role: ptr("spinbutton"), Name: ptr("Hours"), Value: ptr("0"), NodeID: 6,
+			Context: []ContextItem{{Role: "textbox", ChromeRole: "InputTime", Name: "At"}}}}, []string{"At", "grouping", "Hours", "spin button", "0"}},
+		// A media element's control: the grouping entered, then the button.
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Video", Name: ptr("Intro"), NodeID: 7, NVDAFocus: &FocusedElement{
+			Role: ptr("button"), Name: ptr("play"), NodeID: 8,
+			Context: []ContextItem{{Role: "generic", ChromeRole: "Video", Name: "Intro"}}}}, []string{"Intro", "grouping", "play", "button"}},
 		{&FocusedElement{Role: ptr("button"), ChromeRole: "ColorWell", Name: ptr("Ink"), Value: ptr("#000000")}, []string{"Ink", "color chooser", "0% red 0% green 0% blue"}},
 		{&FocusedElement{Role: ptr("button"), ChromeRole: "ColorWell", Name: ptr("Shade"), Value: ptr("#ff8000")}, []string{"Shade", "color chooser", "100% red 50% green 0% blue"}},
 		// role=timer is ROLE_SYSTEM_CLOCK; comment and suggestion Chrome's
@@ -248,11 +261,67 @@ func TestAnnounceNVDAContext(t *testing.T) {
 		{ContextItem{Role: "progressbar", Name: "Upload"}, nil},
 		{ContextItem{Role: "textbox", Name: "Notes"}, nil},
 		{ContextItem{Role: "row", Name: "Ann 30", State: AXState{Selected: ptr(true)}}, nil},
+		// The date, time or media element an NVDAFocus is inside: Chrome's
+		// Windows role (a date editor is a presentable focus ancestor).
+		{ContextItem{Role: "textbox", ChromeRole: "Date", Name: "Born"}, []string{"Born", "date edit"}},
+		{ContextItem{Role: "textbox", ChromeRole: "InputTime", Name: "At"}, []string{"At", "grouping"}},
+		{ContextItem{Role: "generic", ChromeRole: "Video", Name: "Intro"}, []string{"Intro", "grouping"}},
+		{ContextItem{Role: "generic", ChromeRole: "Video"}, nil},
 	} {
 		fe := &FocusedElement{Role: ptr("button"), Name: ptr("Go"), NodeID: 40, Context: []ContextItem{c.ctx}}
 		if got, want := AnnounceNVDA(nil, nil, fe, nil), append(c.want, "Go", "button"); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s context = %q, want %q", c.ctx.Role, got, want)
 		}
+	}
+
+	// Chrome's focus in a date input's shadow tree (NVDAFocus): tabbing in
+	// enters the date editor, then the Month spin button; moving to the Day
+	// field is a focus change inside it; a new value in the field is a value
+	// change of the focus. VoiceOver keeps the input.
+	main := []ContextItem{{Role: "main"}}
+	born := func(name, value string, id int) *FocusedElement {
+		return &FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born"), NodeID: 50, Context: main,
+			NVDAFocus: &FocusedElement{Role: ptr("spinbutton"), Name: ptr(name), Value: ptr(value), NodeID: id,
+				Context: append(slices.Clone(main), ContextItem{Role: "textbox", ChromeRole: "Date", Name: "Born"})}}
+	}
+	start := &FocusedElement{Role: ptr("button"), Name: ptr("Start"), NodeID: 49, Context: main}
+	month, day := born("Month", "0", 51), born("Day", "0", 52)
+	for _, c := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		want      []string
+	}{
+		{"Tab in", month, start, []string{"Born", "date edit", "Month", "spin button", "0"}},
+		{"to the next field", day, month, []string{"Day", "spin button", "0"}},
+		{"a new value", born("Day", "1", 52), day, []string{"1"}},
+		{"back out", start, day, []string{"Start", "button"}},
+	} {
+		if got := AnnounceNVDA(nil, nil, c.cur, c.prev); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("date input, %s = %q, want %q", c.name, got, c.want)
+		}
+	}
+	if got, want := Announce(month, start, ""), []string{"Born", "date picker"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("date input: VoiceOver %q, want %q", got, want)
+	}
+	if got := Announce(day, month, ""); len(got) != 0 {
+		t.Errorf("date input, to the next field: VoiceOver %q, want nothing", got)
+	}
+	if NVDAEditable(month) || !VoiceOverEditable(month) {
+		t.Error("date input: NVDA's focus, a spin button, isn't editable; VoiceOver's, the input, is")
+	}
+	// From the media element focused itself into its play button: the
+	// grouping was NVDA's focus, so it isn't entered again.
+	video := &FocusedElement{Role: ptr("generic"), ChromeRole: "Video", Name: ptr("Intro"), NodeID: 60, Context: main}
+	play := *video
+	play.NVDAFocus = &FocusedElement{Role: ptr("button"), Name: ptr("play"), NodeID: 61,
+		Context: append(slices.Clone(main), ContextItem{Role: "generic", ChromeRole: "Video", Name: "Intro"})}
+	if got, want := AnnounceNVDA(nil, nil, &play, video), []string{"play", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into the video's controls = %q, want %q", got, want)
+	}
+	pause := play
+	pause.NVDAFocus = &FocusedElement{Role: ptr("button"), Name: ptr("pause"), NodeID: 61, Context: play.NVDAFocus.Context}
+	if got, want := AnnounceNVDA(nil, nil, &pause, &play), []string{"pause"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("play pressed = %q, want %q", got, want)
 	}
 }
 

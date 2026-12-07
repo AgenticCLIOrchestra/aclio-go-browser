@@ -108,6 +108,19 @@ func buildVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang fu
 // buildVbufAt is buildVbuf for the browse mode document focus is in
 // (docRoot; forceApp: an application NVDA+Space made one for).
 func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string) (*vbuf, error) {
+	return buildVbufFor(s, set, forceApp, contentLang, false)
+}
+
+// buildVoVbuf is buildVbuf for VoiceOver, which walks the page by NVDA's
+// buffer: a date or time input is one field there, its spin buttons inside
+// it (VoiceOver has the input as its focus), where NVDA's buffer has the
+// spin buttons as fields of their own (shadowfocus.go).
+func buildVoVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang func(url string) string) (*vbuf, error) {
+	return buildVbufFor(s, set, false, contentLang, true)
+}
+
+// buildVbufFor is buildVbufAt, for VoiceOver when voiceOver is set.
+func buildVbufFor(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string, voiceOver bool) (*vbuf, error) {
 	var tree struct {
 		Nodes []cdpAXNode `json:"nodes"`
 	}
@@ -135,7 +148,7 @@ func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp boo
 	if readingFormatOn(set) {
 		dom.formats = textFormatsOf(s)
 	}
-	return vbufFromNodesAt(nodes, dom, set, forceApp), nil
+	return vbufFromNodesFor(nodes, dom, set, forceApp, voiceOver), nil
 }
 
 // pageDOM is what the buffer takes from the page besides its accessibility
@@ -532,6 +545,12 @@ func vbufFromNodes(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings) *vb
 // vbufFromNodesAt is vbufFromNodes for the browse mode document focus is
 // in (docRoot; forceApp: an application NVDA+Space made one for).
 func vbufFromNodesAt(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, forceApp bool) *vbuf {
+	return vbufFromNodesFor(nodes, dom, set, forceApp, false)
+}
+
+// vbufFromNodesFor is vbufFromNodesAt, for VoiceOver when voiceOver is set
+// (buildVoVbuf).
+func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, forceApp, voiceOver bool) *vbuf {
 	b := &vbuf{byBackend: map[int]int{}, lineOf: map[int]int{}, orderOf: map[int]int{}, dom: dom, settings: set}
 	index := make(map[string]int, len(nodes))
 	includeLayout := set != nil && set.IncludeLayoutTables
@@ -578,6 +597,9 @@ func vbufFromNodesAt(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, f
 	for i := range b.nodes {
 		b.nodes[i].field.Nested = b.hasFieldAncestor(i) || (i != root && embeddedApp(b, i))
 		b.nodes[i].cat = preset.NVDABrowseCategory(set, b.nodes[i].field)
+		if voiceOver && voDateField(b.nodes[i].field) {
+			b.nodes[i].cat = preset.BrowseSingleLine
+		}
 	}
 	if root >= 0 {
 		w := &vbufWalker{b: b, maxLen: vbufMaxLineLength(set)}
@@ -1245,4 +1267,14 @@ func spellName(loc *nvdalocale.Locale, set *preset.NVDASettings, t string) strin
 		return s.replacement
 	}
 	return t
+}
+
+// voDateField reports whether f is a date or time input, one field to
+// VoiceOver (read as one piece, its spin buttons inside it).
+func voDateField(f preset.BrowseField) bool {
+	switch f.ChromeRole {
+	case "Date", "DateTime", "InputTime":
+		return true
+	}
+	return false
 }

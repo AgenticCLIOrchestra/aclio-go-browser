@@ -93,11 +93,16 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{"unnamed group", BrowseField{Role: "group"}, BrowseCaret, nil},
 		{"separator", BrowseField{Role: "separator"}, BrowseCaret, []string{"separator"}},
 		{"paragraph", BrowseField{Role: "paragraph"}, BrowseCaret, nil},
-		// A date, time or colour input by Chrome's Windows role, presented as
-		// the session's edit field or button; a timer, comment or suggestion
-		// is layout (its text, no role).
-		{"date input by F", BrowseField{Role: "textbox", ChromeRole: "Date", Name: "Born", Content: "mm/dd/yyyy"}, BrowseQuickNav, []string{"Born", "date edit", "mm/dd/yyyy"}},
-		{"time input by line", BrowseField{Role: "textbox", ChromeRole: "InputTime", Name: "At", NameExplicit: true, Content: "--:--"}, BrowseCaret, []string{"At", "grouping", "--:--"}},
+		// A date, time or colour input by Chrome's Windows role: a date input
+		// is a date editor, layout (its spin buttons are fields of their own,
+		// their text the buffer's, not their value), a named time input a
+		// grouping, a colour input the session's button; a timer, comment or
+		// suggestion is layout (its text, no role).
+		{"date input by line", BrowseField{Role: "textbox", ChromeRole: "Date", Name: "Born", NameExplicit: true, Content: "mm / dd / yyyy"}, BrowseCaret, nil},
+		{"date input's spin button by line", BrowseField{Role: "spinbutton", Name: "Month", NameExplicit: true, Value: "0", Content: "mm"}, BrowseCaret, []string{"Month", "spin button", "mm"}},
+		{"date input's spin button by F", BrowseField{Role: "spinbutton", Name: "Month", NameExplicit: true, Value: "0", Content: "mm"}, BrowseQuickNav, []string{"mm", "Month", "spin button"}},
+		{"spin button with no text", BrowseField{Role: "spinbutton", Name: "Qty", NameExplicit: true, Value: "3"}, BrowseCaret, []string{"Qty", "spin button", "3"}},
+		{"time input by line", BrowseField{Role: "textbox", ChromeRole: "InputTime", Name: "At", NameExplicit: true, Content: "--:--"}, BrowseCaret, []string{"At", "grouping"}},
 		{"colour input by line", BrowseField{Role: "button", ChromeRole: "ColorWell", Name: "Ink", NameExplicit: true, Value: "#000000"}, BrowseCaret, []string{"color chooser", "0% red 0% green 0% blue", "Ink"}},
 		{"timer", BrowseField{Role: "timer", Content: "5"}, BrowseCaret, nil},
 		{"comment", BrowseField{Role: "comment", Content: "Check"}, BrowseCaret, nil},
@@ -175,13 +180,22 @@ func TestNVDAShouldPassThrough(t *testing.T) {
 	if !NVDAShouldPassThrough(inToolbar) {
 		t.Error("a button in a toolbar should switch to focus mode")
 	}
-	// A date or time input switches as the edit field the session has it as
-	// (Chrome's focus is on its spin buttons); a colour input doesn't, as a
-	// button.
-	for chrome, want := range map[string]bool{"Date": true, "DateTime": true, "InputTime": true} {
-		if got := NVDAShouldPassThrough(&FocusedElement{Role: ptr("textbox"), ChromeRole: chrome}); got != want {
+	// A date or time input doesn't switch itself, not an edit field to NVDA
+	// (a date editor, a grouping); Chrome's focus on one of its spin buttons
+	// (NVDAFocus) does (ALWAYS_SWITCH_TO_PASS_THROUGH_ROLES). A colour input
+	// doesn't, as a button, nor does a media element's play button.
+	for chrome, want := range map[string]bool{"Date": false, "DateTime": false, "InputTime": false} {
+		fe := &FocusedElement{Role: ptr("textbox"), ChromeRole: chrome}
+		if got := NVDAShouldPassThrough(fe); got != want {
 			t.Errorf("%s: %v, want %v", chrome, got, want)
 		}
+		fe.NVDAFocus = &FocusedElement{Role: ptr("spinbutton"), Name: ptr("Month")}
+		if !NVDAShouldPassThrough(fe) {
+			t.Errorf("%s's spin button should switch to focus mode", chrome)
+		}
+	}
+	if NVDAShouldPassThrough(&FocusedElement{Role: ptr("generic"), ChromeRole: "Video", NVDAFocus: &FocusedElement{Role: ptr("button"), Name: ptr("play")}}) {
+		t.Error("a video's play button shouldn't switch")
 	}
 	if NVDAShouldPassThrough(&FocusedElement{Role: ptr("button"), ChromeRole: "ColorWell"}) {
 		t.Error("a colour input shouldn't switch")

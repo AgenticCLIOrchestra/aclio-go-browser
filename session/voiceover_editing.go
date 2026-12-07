@@ -9,7 +9,7 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
-// The simulated VoiceOver in an editable field (one preset.NVDAEditable
+// The simulated VoiceOver in an editable field (one preset.VoiceOverEditable
 // accepts), described here with VoiceOver Utility's defaults (Verbosity >
 // Text), which the preset and the Verbosity rotor (VO+V) change
 // (voverbosity.go: typing echo, deleting, capitals, punctuation; votext.go).
@@ -82,13 +82,13 @@ const voiceOverCaretJS = `function () {
 }`
 
 // voiceOverEditing reports whether VoiceOver hears keys in a's focused
-// field: an editable field (as NVDA has it), keys reaching the page with
+// field: an editable field (preset.VoiceOverEditable), keys reaching the page with
 // VoiceOver on (NVDA in focus mode, not reviewing).
 func voiceOverEditing(a *announcer) bool {
 	if a == nil || a.cdp == nil || modeOf(a.nvda) != action.NVDAModeFocus || (a.nvda != nil && a.nvda.inReview) {
 		return false
 	}
-	return preset.NVDAEditable(voFocused(a))
+	return preset.VoiceOverEditable(voFocused(a))
 }
 
 // voiceOverCaretOf reads a's focused field for VoiceOver, its offsets in
@@ -189,7 +189,7 @@ func voiceOverStart(a *announcer, moves bool) *voiceOverCaret {
 		return nil
 	}
 	if c.Rich && moves {
-		if buf, err := buildVbuf(a.cdp, voRichSettings(a), contentLangsOf(a)); err == nil {
+		if buf, err := buildVoVbuf(a.cdp, voRichSettings(a), contentLangsOf(a)); err == nil {
 			c.line, c.off, c.richOK = richCaret(a, buf)
 			c.rich = richFieldCaret(richTextIn(a, buf))
 		}
@@ -249,7 +249,7 @@ func voiceOverRichMove(a *announcer, v voSpeech, line bool, before *voiceOverCar
 	if !before.richOK {
 		return nil
 	}
-	buf, err := buildVbuf(a.cdp, voRichSettings(a), contentLangsOf(a))
+	buf, err := buildVoVbuf(a.cdp, voRichSettings(a), contentLangsOf(a))
 	if err != nil {
 		return nil
 	}

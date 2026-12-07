@@ -126,7 +126,9 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // focused element or its active descendant that a screen reader announces;
 // it queues the document when focus is lost. For NVDA alone, it queues an
 // item that becomes selected inside what the focused element controls
-// (aria-controls), which NVDA reports as focus (selectionNVDA).
+// (aria-controls), which NVDA reports as focus (selectionNVDA), and a
+// focused date, time or media element after each key and media event, for
+// Chromium's focus inside its shadow tree (shadowfocus.go).
 //
 // Live regions (from DOMContentLoaded on, so the parser filling the page is
 // silent): it records each MutationObserver delivery (one microtask
@@ -181,6 +183,17 @@ const announcerJS = `(() => {
   document.addEventListener('focusout', (e) => { if (!e.relatedTarget) lostCheck(); }, true);
   for (const type of ['input', 'change']) {
     document.addEventListener(type, (e) => { if (e.target === document.activeElement) record(); }, true);
+  }
+  // Chromium's focus inside a date or time input's or a media element's
+  // user agent shadow tree (its fields, its controls) moves, and their
+  // values and names change, with no DOM event: after each key and media
+  // event on one, it is queued for NVDA alone, which has that inner focus
+  // (shadowfocus.go), as the session reads it after each key it passes.
+  const SHADOW_HOST = 'input[type="date" i], input[type="datetime-local" i], input[type="month" i], input[type="week" i], input[type="time" i], video[controls], audio[controls]';
+  const recordShadow = () => { const el = focused(); if (el && !isFrame(el) && el.matches(SHADOW_HOST)) push({ kind: 'focus', el, nvda: true }); };
+  document.addEventListener('keyup', recordShadow, true);
+  for (const type of ['play', 'pause', 'ended', 'seeked', 'volumechange', 'ratechange']) {
+    document.addEventListener(type, (e) => { if (e.target === document.activeElement) setTimeout(recordShadow, 0); }, true);
   }
   // The selection changing in the focused input, textarea or
   // contenteditable, by a key or the page's script (Chromium's
@@ -958,7 +971,7 @@ func processLocked(a *announcer) {
 			if v != "" && v[0] == 'M' { // a menu shown or hidden: NVDA's menuStart, menuEnd
 				menuChanged(a, src, v[1:], func(fe *preset.FocusedElement) {
 					if src.frame != nil {
-						fe.Context = append(frameContext(a.cdp, frames, src.frame, contexts), fe.Context...)
+						prependContext(fe, frameContext(a.cdp, frames, src.frame, contexts))
 					}
 				})
 				continue
@@ -1086,7 +1099,7 @@ func processLocked(a *announcer) {
 		if src.frame != nil {
 			// Focus inside an iframe: the page around it and the frame are
 			// its context too.
-			fe.Context = append(frameContext(a.cdp, frames, src.frame, contexts), fe.Context...)
+			prependContext(fe, frameContext(a.cdp, frames, src.frame, contexts))
 		}
 		moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
 		if menuHeld(a) && a.voLast != nil && fe.NodeID != 0 && fe.NodeID == a.voLast.NodeID && !freshFocus(a, src) {
@@ -1107,6 +1120,12 @@ func processLocked(a *announcer) {
 			if moved {
 				initAutoSelect(a) // _postGainFocus still runs
 			}
+			continue
+		}
+		if nvdaOnly && !moved && nvdaNodeID(fe) != nvdaNodeID(a.last) {
+			// Chromium's focus moved inside the shadow tree of the element the
+			// page's focus stays on: NVDA's focus moves (shadowfocus.go).
+			shadowFocusNVDA(a, fe)
 			continue
 		}
 		from := len(a.said)

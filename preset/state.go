@@ -232,6 +232,17 @@ type FocusedElement struct {
 	// instructions to interact with it (voiceOverInstructions' "group").
 	// It is not part of the JSON.
 	VoiceOverGroup bool `json:"-"`
+
+	// NVDAFocus is the object Chromium's accessibility focus is on inside
+	// the element's user agent shadow tree, when it is there and not on the
+	// element itself: a date or time input's spin button (Month, Day, Year;
+	// Hours, Minutes), a media element's control (its play button, its time
+	// scrubber). Chromium fires its focus events for that object, so NVDA
+	// has it as its focus in the element's place (every NVDA function here
+	// speaks and judges it instead); its Context is the element's, the
+	// element itself (with its ChromeRole), then its ancestors inside the
+	// element. VoiceOver keeps the element. Not part of the JSON.
+	NVDAFocus *FocusedElement `json:"-"`
 }
 
 // NameSource is one source of an element's accessible name that had a value,
@@ -360,6 +371,11 @@ type ContextItem struct {
 	// table (as FocusedElement's): VoiceOver says them as focus enters it.
 	// Not part of the JSON.
 	TableRows, TableColumns int `json:"-"`
+	// ChromeRole is Chromium's internal role when Role stands in for one,
+	// as FocusedElement's: set on the date, time or media element an
+	// NVDAFocus is inside, which NVDA enters as a date editor or grouping.
+	// Not part of the JSON.
+	ChromeRole string `json:"-"`
 }
 
 // ActiveDescendant is the item a focused composite widget designates via
