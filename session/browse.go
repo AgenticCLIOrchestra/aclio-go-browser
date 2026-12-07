@@ -1670,6 +1670,15 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled("NVDA made the application a browse mode document of its own, in browse mode: NVDA keeps the reading keys there.")
 	case k.nvda && !k.shift && !k.ctrl && k.base == "Space":
 		if mode == action.NVDAModeBrowse {
+			if st.native && a.cdp != nil {
+				// Focus mode turned on by hand in native selection mode puts
+				// NVDA's selection, or a caret at the cursor, into the page
+				// first (_set_disableAutoPassThrough's updateAppSelection).
+				// NVDA logs a failure and switches anyway.
+				if buf, err := vbufFor(a); err == nil {
+					_ = updateAppSelection(a, buf)
+				}
+			}
 			switchMode(a, st, action.NVDAModeFocus, false)
 			return handled("NVDA switched to focus mode: keys reach the page.")
 		}

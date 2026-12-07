@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.201.1] - 2026-12-07
+
+### Fixed
+- Turning native selection mode off (NVDA+Shift+F10, or setting `Browse`) leaves the page a caret, a collapsed selection, at the start of NVDA's selection, or at the cursor when nothing is selected, instead of removing all of the page's ranges. NVDA's `script_toggleNativeAppSelectionMode` calls `collapseAppSelection`, which for Chrome (`Gecko_ia2.collapseAppSelection`) sets one degenerate IA2 selection, "which places the caret in the application" (`session/selection.go`: `collapseAppSelection`, `setPageCaret`). When the position has no text in the page, the page's selection is left as it is, as NVDA's `_setAppSelection` leaves it
+- In native selection mode, turning focus mode on by hand (NVDA+Space) first puts NVDA's selection into the page: the selected range, or a caret at the cursor when nothing is selected (`BrowseModeDocumentTreeInterceptor._set_disableAutoPassThrough` calling `updateAppSelection`; `session/browse.go`, `session/selection.go`: `updateAppSelection`). In browse mode, moving without selecting still clears the page's selection; NVDA+Space with native selection mode off, and VoiceOver, are unchanged
+- `TestE2ESelection` checks the page's caret (`rangeCount` 1, collapsed, where it should be) after native selection mode is turned off, and the page's caret or selection after NVDA+Space in native selection mode. The README's native selection notes say so
+
 ## [0.201.0] - 2026-12-07
 
 ### Added
@@ -2362,6 +2369,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.201.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.201.0...v0.201.1
 [0.201.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.200.1...v0.201.0
 [0.200.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.200.0...v0.200.1
 [0.200.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.199.0...v0.200.0

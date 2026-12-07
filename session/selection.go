@@ -341,7 +341,8 @@ func copySelection(a *announcer, buf *vbuf) error {
 // toggleNativeSelection turns native selection mode on or off (NVDA+Shift+
 // F10), saying "Native app selection mode enabled" / "disabled". Turning it
 // on puts NVDA's selection into the page; turning it off collapses the
-// page's selection.
+// page's selection to a caret at the start of NVDA's selection, or at the
+// cursor when nothing is selected (collapseAppSelection).
 func toggleNativeSelection(a *announcer, on bool) error {
 	if on {
 		sayNVDA(a, tr(a, "Native app selection mode enabled"))
@@ -365,9 +366,51 @@ func setNativeSelection(a *announcer, on bool) error {
 	}
 	a.nvda.native = on
 	if !on {
-		return setPageSelection(a, buf, nil)
+		return collapseAppSelection(a, buf)
 	}
 	return syncAppSelection(a, buf)
+}
+
+// collapseAppSelection leaves the page a caret, a collapsed selection, at
+// the start of NVDA's selection, or at the cursor when nothing is selected,
+// as NVDA's Chrome buffer does when native selection mode is turned off
+// (Gecko_ia2.collapseAppSelection: NVDA's selection collapsed to its start,
+// set as one degenerate IA2 selection, "which places the caret in the
+// application").
+func collapseAppSelection(a *announcer, buf *vbuf) error {
+	_, starts := flatText(buf)
+	pos := caretPos(a.nvda, starts)
+	if a.nvda.sel != nil {
+		pos, _ = selectionBounds(*a.nvda.sel)
+	}
+	return setPageCaret(a, buf, starts, pos)
+}
+
+// updateAppSelection puts NVDA's selection into the page: the selected
+// range, or a caret at the cursor when nothing is selected (Gecko_ia2.
+// updateAppSelection). NVDA does it when focus mode is turned on by hand
+// (NVDA+Space) in native selection mode (BrowseModeDocumentTreeInterceptor.
+// _set_disableAutoPassThrough), while moving the cursor without selecting
+// in browse mode only clears the page's selection (syncAppSelection).
+func updateAppSelection(a *announcer, buf *vbuf) error {
+	if a.nvda.sel != nil {
+		if s, e := selectionBounds(*a.nvda.sel); s != e {
+			return setPageSelection(a, buf, a.nvda.sel)
+		}
+	}
+	_, starts := flatText(buf)
+	return setPageCaret(a, buf, starts, caretPos(a.nvda, starts))
+}
+
+// setPageCaret sets the page's selection to a caret at flat position pos.
+// When pos has no text position in the page, the page's selection is left
+// as it is, as NVDA's _setAppSelection leaves it when it can't locate the
+// caret.
+func setPageCaret(a *announcer, buf *vbuf, starts []int, pos int) error {
+	if _, _, _, ok := domPoint(buf, starts, pos); !ok {
+		return nil
+	}
+	return setPageSelection(a, buf, &selection{anchor: pos, active: pos})
 }
 
 // syncAppSelection mirrors NVDA's selection into the page's own selection
