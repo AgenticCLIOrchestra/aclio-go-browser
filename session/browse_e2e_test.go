@@ -545,6 +545,25 @@ func TestE2ETabSwitchNVDA(t *testing.T) {
 	if got := NVDAMode(b); got != action.NVDAModeFocus {
 		t.Errorf("mode back in the second tab = %q, want focus", got)
 	}
+
+	// The first tab reloaded while hidden is a new document: only its page
+	// load is heard, not the old state.
+	if _, err := b.context.Pages()[0].Reload(); err != nil {
+		t.Fatal(err)
+	}
+	nvda, _, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
+	if len(nvda) < 4 || !reflect.DeepEqual(nvda[:3], []string{"(sound: browse mode)", "Doc", "main landmark"}) {
+		t.Errorf("the first tab reloaded while hidden: NVDA %q, want its page load", nvda)
+	}
+
+	// Sound off: in focus mode the words come before the document.
+	s := preset.NVDADefaults()
+	s.PassThroughAudioIndication = false
+	SetNVDASettings(b, &s)
+	nvda, _, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
+	if want := []string{"Focus mode", "Paras", "document"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("back in the second tab, sound off: NVDA %q, want %q", nvda, want)
+	}
 }
 
 // Native selection mode puts exactly the selected text into the page's

@@ -30,7 +30,9 @@ import (
 //     reported last (reportPassThrough.last, one for all documents: the mode
 //     NVDA was in, in the tab left). Its sound plays at once, so it is heard
 //     before the speech queued with it; its words, with the sound setting
-//     off, are queued after the document's.
+//     off, are queued after the document's in browse mode (the last call of
+//     event_treeInterceptor_gainFocus) and before it in focus mode (the
+//     root's focus event, which says the document, comes after).
 //
 // A tab entered for the first time, or whose document changed while it was
 // hidden, has its first focus instead (docFirstFocus, pageload.go).
@@ -42,6 +44,7 @@ import (
 // hidden.
 type tabDoc struct {
 	docURL       string          // the page's address when it was left
+	origin       string          // the document's performance.timeOrigin when it was left, "" if unknown
 	mode         action.NVDAMode // action.NVDAModeBrowse or action.NVDAModeFocus, "" for neither
 	auto         bool
 	cursor       cursorState
@@ -66,13 +69,25 @@ func docMode(st *nvdaState) action.NVDAMode {
 	return ""
 }
 
+// docOrigin identifies p's current document: its performance.timeOrigin,
+// which differs for every document loaded (a reload, or a form posted back to
+// the same address, included); "" when it can't be read.
+func docOrigin(p playwright.Page) string {
+	v, err := p.Evaluate(`() => String(performance.timeOrigin)`)
+	if err != nil {
+		return ""
+	}
+	s, _ := v.(string)
+	return s
+}
+
 // leaveTabDoc keeps the document of a's active tab, being left.
 func leaveTabDoc(a *announcer, st *nvdaState) {
 	if st.tabDocs == nil {
 		st.tabDocs = map[playwright.Page]tabDoc{}
 	}
 	d := tabDoc{
-		docURL: a.page.URL(), mode: docMode(st), auto: st.auto,
+		docURL: a.page.URL(), origin: docOrigin(a.page), mode: docMode(st), auto: st.auto,
 		cursor: saveCursor(st), anchorAt: st.anchorAt,
 		sel: st.sel, format: st.format, browseIndent: st.browseIndent,
 		docRoot: st.docRoot, docCursors: st.docCursors,
@@ -94,6 +109,9 @@ func takeTabDoc(st *nvdaState, p playwright.Page) (tabDoc, bool) {
 	}
 	if url := p.URL(); url != d.docURL && !sameDocument(d.docURL, url) {
 		return d, false // another document loaded while hidden: its first focus is to come
+	}
+	if o := docOrigin(p); o != "" && d.origin != "" && o != d.origin {
+		return d, false // the same address, loaded again while hidden (a reload)
 	}
 	return d, true
 }
@@ -118,8 +136,12 @@ func enterTabDoc(a *announcer, st *nvdaState, d tabDoc, was action.NVDAMode) {
 		return // asleep, reviewing, input help, a key passing through: nothing said
 	}
 	sound := nvdaSettingsOf(st).PassThroughAudioIndication
-	if was != "" && sound {
-		reportPassThrough(a, st, was, d.mode) // played at once
+	// In browse mode reportPassThrough is NVDA's last word, after the
+	// document and the line; in focus mode it comes before the root's focus
+	// event (doPreGainFocus runs treeInterceptor_gainFocus first), so its
+	// words precede "<title> document" whatever the sound setting.
+	if was != "" && (sound || d.mode == action.NVDAModeFocus) {
+		reportPassThrough(a, st, was, d.mode)
 	}
 	var title string
 	_ = evalValue(a, `document.title`, &title)
@@ -138,7 +160,7 @@ func enterTabDoc(a *announcer, st *nvdaState, d tabDoc, was action.NVDAMode) {
 	} else if where == "document" {
 		sayNVDA(a, strings.TrimSpace(title), document) // the document has focus
 	}
-	if was != "" && !sound {
+	if was != "" && !sound && d.mode == action.NVDAModeBrowse {
 		reportPassThrough(a, st, was, d.mode) // a message, queued after
 	}
 }
