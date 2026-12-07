@@ -5,11 +5,6 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.200.0] - 2026-12-07
-
-### Changed
-- `VERSION` has no trailing newline; the `[0.198.4]` changelog compare link is in place
-
 ## [0.199.0] - 2026-12-07
 
 ### Added
@@ -2331,7 +2326,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
-[0.200.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.4...v0.199.0
 [0.198.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.3...v0.198.4
 [0.198.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.2...v0.198.3
