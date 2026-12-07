@@ -601,7 +601,10 @@ does nothing, and the action's result says VoiceOver is off.
   effects. This option doesn't affect VoiceOver speech") go in its feed as NVDA's sounds do, `(sound: …)`, VoiceOver's
   alone: `(sound: not found)` when nothing is found, `(sound: boundary)` when the cursor can't move past an edge
   (the page's first or last item, a text field's first or last line, a table's edge), `(sound: interact)` and
-  `(sound: stop interacting)` before what VO+Shift+ArrowDown / VO+Shift+ArrowUp say. Apple names none of them, so
+  `(sound: stop interacting)` before what VO+Shift+ArrowDown / VO+Shift+ArrowUp say, `(sound: secure character)` for
+  each character typed into a password field, where no character is spoken (TetraLogical, macOS 15.5 with Chrome 139:
+  "a noise signals secure input"; none with typing echo "nothing", nor for deleting or moving the caret there, low
+  confidence). Apple names none of them, so
   which play, and their names, are low confidence. A sound is not speech: VO+Z doesn't repeat it, VO+Shift+C doesn't
   copy it, the punctuation level leaves it alone, and it is never marked cut off nor cuts off speech.
 - **Find commands** (Apple's [VoiceOver commands for finding items](https://support.apple.com/guide/voiceover/cpvokys08/mac)):
@@ -840,7 +843,9 @@ only in NVDA's focus mode.
   there": "h", "i", "hi", "t", "h", "e", "r", "e", and "there" once a space or punctuation follows. A space (or line
   break) after a word says the word alone, not "space"; punctuation says the word then its name ("there", "period";
   "full stop" in British English); either with no word before it is named alone ("space", "comma"). A password field
-  echoes nothing.
+  speaks no character: each one typed plays `(sound: secure character)` instead ("a noise signals secure input",
+  TetraLogical); typing echo "nothing" leaves it silent too (low confidence), and deleting and moving the caret there
+  say nothing.
 - **Deleting** ("When deleting text: Change Pitch"): the text deleted, a character by its name ("e", "space"), as
   plain text, since the lower pitch can't be written down. Backspace speaks the character before the caret, Delete
   the one after it, a word deletion the word.

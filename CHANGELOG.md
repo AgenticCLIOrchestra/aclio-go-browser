@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.199.0] - 2026-12-07
+
+### Added
+- VoiceOver plays its secure-input sound for each character typed into a password field, recorded in its feed as `(sound: secure character)` (`voSoundSecureCharacter`), instead of echoing nothing. TetraLogical heard VoiceOver with Chrome 139 on macOS 15.5: "Characters aren't spoken; a noise signals secure input" ([VO-mac](https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html)). Typing "ab" gives two sounds (`voiceOverSecureEcho`, counted from the caret since the text is masked)
+  - Like VoiceOver's other sounds it is not speech: never marked cut off, never repeated by VO+Z. Apple doesn't name it (low confidence on the name)
+  - Typing echo "nothing" (`VoiceOverTypingEcho`) leaves it silent too, and deleting, caret moves and selection changes in a password field stay silent (low confidence)
+- NVDA is unchanged: it still says "star" for each character typed into a password field
+- `TestVoiceOverEcho` and `TestE2EVoiceOverEditingEcho` expect the sounds; the README and `agent/SCREEN_READER.md` describe it
+
 ## [0.198.4] - 2026-12-07
 
 ### Fixed
@@ -2317,6 +2326,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.199.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.4...v0.199.0
 [0.198.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.3...v0.198.4
 [0.198.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.2...v0.198.3
 [0.198.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.1...v0.198.2

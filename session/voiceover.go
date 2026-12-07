@@ -227,6 +227,11 @@ const (
 	// said.
 	voSoundInteract        = "(sound: interact)"
 	voSoundStopInteracting = "(sound: stop interacting)"
+	// voSoundSecureCharacter is played in place of each character typed
+	// into a password field ("Characters aren't spoken; a noise signals
+	// secure input": TetraLogical, VoiceOver on macOS 15.5 with Chrome
+	// 139).
+	voSoundSecureCharacter = "(sound: secure character)"
 )
 
 // voRotorList is one of the rotor's lists: always shown, or only when the

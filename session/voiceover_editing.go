@@ -23,8 +23,13 @@ import (
 //     character ("h", "i"), and the word it finishes when a space or
 //     punctuation follows, read from the field: "hi" for the space (no
 //     "space" with it), "hi" then "comma" for a comma; a space or
-//     punctuation with no word before it is named ("space", "comma"). A
-//     password field echoes nothing;
+//     punctuation with no word before it is named ("space", "comma"). In a
+//     password field no character is spoken: VoiceOver plays its
+//     secure-input sound for each typed character instead
+//     (voSoundSecureCharacter; "Characters aren't spoken; a noise signals
+//     secure input", TetraLogical, macOS 15.5, Chrome 139), none with
+//     "While typing speak: Nothing" (low confidence). Deleting, moving the
+//     caret and selecting in it are silent;
 //   - deleting ("When deleting text: Change Pitch"): the text deleted, a
 //     character by its name ("a", "space"), as plain text (the lower pitch
 //     can't be written down);
@@ -280,10 +285,11 @@ func sayVoiceOver(a *announcer, items ...string) {
 // voiceOverEcho is what VoiceOver says, in lang, for a field going from
 // before to after: the text a key typed or deleted, else how the selection
 // changed (voiceOverSelection), else the text the caret passed (the line
-// arrived on, for a move by line). A password field says nothing.
+// arrived on, for a move by line). A password field says nothing; typing in
+// it plays a sound (voiceOverSecureEcho).
 func voiceOverEcho(v voSpeech, line bool, before, after fieldCaret) []string {
 	if before.Protected || after.Protected {
-		return nil
+		return voiceOverSecureEcho(v, before, after)
 	}
 	if before.Text != after.Text {
 		return voiceOverEdit(v, before, after)
@@ -307,6 +313,23 @@ func voiceOverEcho(v voSpeech, line bool, before, after fieldCaret) []string {
 		return voRightOfCaret(v, text, after.Start, hi-lo, nil)
 	}
 	return voiceOverText(v, text[lo:hi])
+}
+
+// voiceOverSecureEcho is VoiceOver's echo of a key in a password field:
+// voSoundSecureCharacter for each character typed, nothing for a deletion,
+// a caret move or a selection change, and nothing when v's "While typing
+// speak" is Nothing (Apple doesn't say: low confidence). The field's text is
+// masked, so what was typed is counted from the caret: from the start of
+// the selection the key replaced to the caret after it.
+func voiceOverSecureEcho(v voSpeech, before, after fieldCaret) []string {
+	if before.Text == after.Text || after.Start != after.End || !voEchoCharacters(v.text) && !voEchoWords(v.text) {
+		return nil
+	}
+	var out []string
+	for range after.Start - min(before.Start, before.End) {
+		out = append(out, voSoundSecureCharacter)
+	}
+	return out
 }
 
 // voiceOverEdit is VoiceOver's echo of a change to the field's text, as
