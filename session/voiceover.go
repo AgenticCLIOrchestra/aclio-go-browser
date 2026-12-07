@@ -4854,19 +4854,22 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 	return handled(fmt.Sprintf("VoiceOver said where the item in the VoiceOver cursor is on the screen, its top left in points, and the %d item(s) whose boxes overlap it (up to 3; the words are low confidence: Apple doesn't document them)", len(over)) + unchanged)
 }
 
-// voPaint is an element's place in the page's paint order.
+// voPaint is the page's stacking structure from one DOMSnapshot, by node
+// index: parents, which nodes make a stacking context, z-index (where it
+// applies) and whether a node is positioned.
 type voPaint struct {
-	layer int  // its PaintLayer's pre-order number (DOMSnapshot paintOrders)
-	doc   int  // its place in document order
-	below bool // it or an ancestor has a negative z-index: painted beneath the in-flow content
+	backend    map[int]int // backend node id -> node index
+	parent     []int
+	context    []bool
+	z          []int
+	positioned []bool
 }
 
-// voPaintOrders is each element's place in the page's paint order (backend
-// node id -> voPaint) from one DOMSnapshot.captureSnapshot with
-// includePaintOrder and the z-index. It is whether or not the element is in
-// the viewport and whatever its pointer-events, and the page sees nothing of
-// it. Nil when the snapshot can't be taken.
-func voPaintOrders(a *announcer) map[int]voPaint {
+// voPaintOrders reads the page's stacking structure from one
+// DOMSnapshot.captureSnapshot. It is whether or not the element is in the
+// viewport and whatever its pointer-events, and the page sees nothing of it.
+// Nil when the snapshot can't be taken.
+func voPaintOrders(a *announcer) *voPaint {
 	var snap struct {
 		Documents []struct {
 			Nodes struct {
@@ -4874,66 +4877,143 @@ func voPaintOrders(a *announcer) map[int]voPaint {
 				ParentIndex   []int `json:"parentIndex"`
 			} `json:"nodes"`
 			Layout struct {
-				NodeIndex  []int   `json:"nodeIndex"`
-				PaintOrder []int   `json:"paintOrders"`
-				Styles     [][]int `json:"styles"`
+				NodeIndex       []int   `json:"nodeIndex"`
+				Styles          [][]int `json:"styles"`
+				StackingContext struct {
+					Index []int `json:"index"`
+				} `json:"stackingContexts"`
 			} `json:"layout"`
 		} `json:"documents"`
 		Strings []string `json:"strings"`
 	}
-	if err := cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{"z-index"}, "includePaintOrder": true}, &snap); err != nil || len(snap.Documents) == 0 {
+	if err := cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{"z-index", "position", "display"}}, &snap); err != nil || len(snap.Documents) == 0 {
 		return nil
 	}
 	d := snap.Documents[0]
-	negative := map[int]bool{} // node index -> its own z-index is negative
-	for i, ni := range d.Layout.NodeIndex {
-		if i < len(d.Layout.Styles) && len(d.Layout.Styles[i]) > 0 {
-			if si := d.Layout.Styles[i][0]; si >= 0 && si < len(snap.Strings) {
-				if z, err := strconv.Atoi(snap.Strings[si]); err == nil && z < 0 {
-					negative[ni] = true
-				}
+	n := len(d.Nodes.BackendNodeID)
+	if len(d.Nodes.ParentIndex) != n {
+		return nil
+	}
+	p := &voPaint{backend: map[int]int{}, parent: d.Nodes.ParentIndex, context: make([]bool, n), z: make([]int, n), positioned: make([]bool, n)}
+	for i, id := range d.Nodes.BackendNodeID {
+		p.backend[id] = i
+	}
+	str := func(i, k int) string {
+		if i < len(d.Layout.Styles) && k < len(d.Layout.Styles[i]) {
+			if si := d.Layout.Styles[i][k]; si >= 0 && si < len(snap.Strings) {
+				return snap.Strings[si]
 			}
 		}
+		return ""
 	}
-	order := map[int]voPaint{}
+	zs := make([]string, n)
+	display := make([]string, n)
 	for i, ni := range d.Layout.NodeIndex {
-		if ni < 0 || ni >= len(d.Nodes.BackendNodeID) || i >= len(d.Layout.PaintOrder) {
+		if ni < 0 || ni >= n {
 			continue
 		}
-		below := false
-		for p, n := ni, 0; p >= 0 && p < len(d.Nodes.ParentIndex) && n < 100000; p, n = d.Nodes.ParentIndex[p], n+1 {
-			if negative[p] {
-				below = true
-				break
-			}
-		}
-		order[d.Nodes.BackendNodeID[ni]] = voPaint{layer: d.Layout.PaintOrder[i], doc: ni, below: below}
+		zs[ni], display[ni] = str(i, 0), str(i, 2)
+		p.positioned[ni] = str(i, 1) != "" && str(i, 1) != "static"
 	}
-	return order
+	for _, i := range d.Layout.StackingContext.Index {
+		if i >= 0 && i < len(d.Layout.NodeIndex) && d.Layout.NodeIndex[i] >= 0 && d.Layout.NodeIndex[i] < n {
+			p.context[d.Layout.NodeIndex[i]] = true
+		}
+	}
+	for ni := 0; ni < n; ni++ {
+		pd := ""
+		if pp := p.parent[ni]; pp >= 0 && pp < n {
+			pd = display[pp]
+		}
+		// z-index only has an effect on a positioned element or a flex/grid item.
+		item := strings.Contains(pd, "flex") || strings.Contains(pd, "grid")
+		if z, err := strconv.Atoi(zs[ni]); err == nil && (p.positioned[ni] || item) {
+			p.z[ni] = z
+		}
+	}
+	return p
 }
 
-// voPaintedAbove reports whether item o is painted above item n, from their
-// elements' paint orders (voPaintOrders): an element in a negative z-index
-// context is beneath one that isn't, otherwise the later paint layer is
-// above, and within one layer the later in the document. False when either
-// has none.
-func voPaintedAbove(t *voTree, order map[int]voPaint, o, n int) bool {
+// chain is the stacking contexts holding node i (itself included), outermost
+// first, starting with -1 for the page.
+func (p *voPaint) chain(i int) []int {
+	var rev []int
+	for c, k := i, 0; c >= 0 && c < len(p.parent) && k < 100000; c, k = p.parent[c], k+1 {
+		if p.context[c] {
+			rev = append(rev, c)
+		}
+	}
+	out := []int{-1}
+	for j := len(rev) - 1; j >= 0; j-- {
+		out = append(out, rev[j])
+	}
+	return out
+}
+
+// rank is where node i is painted among the children of its stacking context
+// s (CSS 2.1 appendix E), given i's chain ch and the depth k below s: negative
+// z-index contexts, then in-flow content, then z-index auto/0 positioned
+// items, then positive contexts; z and then document order within a group.
+func (p *voPaint) rank(i, s int, ch []int, k int) [3]int {
+	if len(ch) > k { // inside a child stacking context
+		c := ch[k]
+		switch z := p.z[c]; {
+		case z < 0:
+			return [3]int{0, z, c}
+		case z > 0:
+			return [3]int{3, z, c}
+		}
+		return [3]int{2, 0, c}
+	}
+	top := -1 // outermost positioned ancestor-or-self below s
+	for c, n := i, 0; c >= 0 && c != s && n < 100000; c, n = p.parent[c], n+1 {
+		if p.positioned[c] {
+			top = c
+		}
+	}
+	if top >= 0 {
+		return [3]int{2, 0, top}
+	}
+	return [3]int{1, 0, i}
+}
+
+// voPaintedAbove reports whether item o is painted above item n: their
+// elements are compared among the children of the nearest stacking context
+// holding both (voPaint.rank). False when either element is unknown or one is
+// inside the other (a link inside a paragraph is part of its drawing).
+func voPaintedAbove(t *voTree, p *voPaint, o, n int) bool {
+	if p == nil {
+		return false
+	}
 	oe, ne := voElementOf(t, o), voElementOf(t, n)
 	if oe < 0 || ne < 0 {
 		return false
 	}
-	po, ok1 := order[t.nodes[oe].backend]
-	pn, ok2 := order[t.nodes[ne].backend]
+	io, ok1 := p.backend[t.nodes[oe].backend]
+	in, ok2 := p.backend[t.nodes[ne].backend]
 	if !ok1 || !ok2 {
 		return false
 	}
-	if po.below != pn.below {
-		return pn.below
+	for _, pair := range [][2]int{{io, in}, {in, io}} {
+		for c, k := pair[0], 0; c >= 0 && k < 100000; c, k = p.parent[c], k+1 {
+			if c == pair[1] {
+				return false
+			}
+		}
 	}
-	if po.layer != pn.layer {
-		return po.layer > pn.layer
+	co, cn := p.chain(io), p.chain(in)
+	k := 0
+	for k < len(co) && k < len(cn) && co[k] == cn[k] {
+		k++
 	}
-	return po.doc > pn.doc
+	s := co[k-1]
+	ro, rn := p.rank(io, s, co, k), p.rank(in, s, cn, k)
+	for j := range ro {
+		if ro[j] != rn[j] {
+			return ro[j] > rn[j]
+		}
+	}
+	return false
 }
 
 // voTreeRelated reports whether node o of t is node n's ancestor or

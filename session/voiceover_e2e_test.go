@@ -1681,6 +1681,43 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	do(t, b, js(`document.getElementById('behind').remove()`))
 	browseStep(t, b)
 
+	// A negative z-index sits beneath the in-flow content of its own stacking
+	// context only: a backdrop inside a positive z-index context is above it.
+	do(t, b, js(`(() => {
+		const w = document.createElement('div');
+		w.id = 'ctx';
+		const d = document.createElement('div');
+		d.textContent = 'Backdrop';
+		const r = document.querySelector('h1').getBoundingClientRect();
+		w.style.cssText = 'position:absolute;z-index:1;left:' + (r.x + scrollX) + 'px;top:' + (r.y + scrollY) + 'px;width:80px;height:10px';
+		d.style.cssText = 'position:absolute;z-index:-1;left:0;top:0;width:80px;height:10px';
+		w.appendChild(d);
+		document.body.appendChild(w);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "overlapped by Backdrop"})
+	do(t, b, js(`document.getElementById('ctx').remove()`))
+	browseStep(t, b)
+	// z-index has no effect on a non-positioned element: it doesn't hide it.
+	do(t, b, js(`(() => {
+		const d = document.createElement('div');
+		d.id = 'flat';
+		d.textContent = 'Flat';
+		const r = document.querySelector('h1').getBoundingClientRect();
+		d.style.cssText = 'position:absolute;left:' + (r.x + scrollX) + 'px;top:' + (r.y + scrollY) + 'px;width:80px;height:10px;background:#fff';
+		const e = document.createElement('div');
+		e.id = 'flatwrap';
+		e.style.cssText = 'z-index:-1';
+		e.appendChild(d);
+		document.body.appendChild(e);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "overlapped by Flat"})
+	do(t, b, js(`document.getElementById('flatwrap').remove()`))
+	browseStep(t, b)
+
 	// A click-through overlay (pointer-events:none) painted over it still overlaps it.
 	do(t, b, js(`(() => {
 		const d = document.createElement('div');
