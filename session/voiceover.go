@@ -275,8 +275,10 @@ var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
 }
 
 // voGraphic matches Chromium's graphic search key (IsImageOrVideo): images and
-// svgs, and the canvas and video, which carry the generic role here and their
-// own ChromeRole. Doc covers are left out (no role here).
+// svgs, and the video and canvas, which carry the generic role here and their
+// own ChromeRole. Doc covers are left out (no role here). A canvas without
+// fallback content has no line in the buffer, so voReaches skips it and the
+// list does not show it; only a canvas with fallback content is listed.
 func voGraphic(f preset.BrowseField) bool {
 	return f.Role == "img" || f.Role == "image" || f.ChromeRole == "Canvas" || f.ChromeRole == "Video"
 }
