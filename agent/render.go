@@ -201,8 +201,8 @@ VO+Command+PageUp read the next / previous sentence, going on past the
 paragraph; VO+Shift+PageDown / VO+Shift+PageUp the next / previous paragraph,
 the cursor moving to its first item (a boundary sound at the first or last).
 VO+Shift+A selects the text of the item in the VoiceOver cursor (in a focused
-text field, all its text) and says it, then "selected". VO+Shift+I reads the page's statistics ("3 headings, 12 links, 2
-form controls, 1 table, 4 landmarks"). In a table,
+text field, all its text) and says it, then "selected". VO+Shift+I reads
+the page's statistics ("3 headings, 12 links, 2 form controls, 1 table, 4 landmarks"). In a table,
 VO+Shift+ArrowDown lands on its first cell; then VO+ArrowRight / VO+ArrowLeft
 move along the row (blank columns passed over; walked into with VO+ArrowRight
 instead, they walk on through the rows and out) and VO+ArrowDown /

@@ -1034,6 +1034,23 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 	if v, err := b.active.Evaluate(`() => { const n = document.getElementById('n'); return n.selectionStart + ',' + n.selectionEnd; }`); err != nil || v != "0,7" {
 		t.Errorf("field VO+Shift+A selection: %v, %v", v, err)
 	}
+	// With the VoiceOver cursor off the field (focus still in it), the
+	// command selects the cursor's item, not the field's text.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Name</title>
+<p>Between.</p><input id="n" value="Ann Lee">`), "/")
+	browseStep(t, b, press("Tab"))
+	browseStep(t, b, press("End"))
+	_, vo, _ = browseStep(t, b, press("VO+ArrowLeft"))
+	if !reflect.DeepEqual(vo, []string{"Between."}) {
+		t.Errorf("VO+ArrowLeft off the field: VoiceOver %q", vo)
+	}
+	_, vo, _ = browseStep(t, b, press("VO+Shift+A"))
+	if !reflect.DeepEqual(vo, []string{"Between.", "selected"}) {
+		t.Errorf("VO+Shift+A off the field: VoiceOver %q", vo)
+	}
+	if v, err := b.active.Evaluate(`() => window.getSelection().toString().trim()`); err != nil || v != "Between." {
+		t.Errorf("VO+Shift+A off the field: the page's selection is %q, %v", v, err)
+	}
 }
 
 // VoiceOver is off while NVDA isn't in Focus mode: its keys do nothing, and

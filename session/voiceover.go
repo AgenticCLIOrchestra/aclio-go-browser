@@ -2446,10 +2446,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		// "Select all text in the VoiceOver cursor": in a focused text field
 		// all its text, echoed as any selection change; else the item's
 		// text in the page.
-		if voiceOverEditing(a) {
+		if voiceOverEditing(a) && el >= 0 && t.nodes[el].backend != 0 && t.nodes[el].backend == voFocusID(a) {
 			before := voiceOverStart(a, true)
-			var out any
-			if err := callOnFocus(a, voSelectFieldJS, &out); err != nil {
+			if err := callOnFocus(a, voSelectFieldJS, new(any)); err != nil {
 				return nil, err
 			}
 			a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
