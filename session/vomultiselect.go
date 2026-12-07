@@ -14,8 +14,9 @@ import (
 // table in which the items are located") and its select-items page
 // (https://support.apple.com/en-asia/guide/voiceover/vo2735/9/mac):
 //
-//   - VO-Command-Return on an option, list item, row, grid cell or tree item
-//     of a list box, list, grid, table or tree starts multiple selection
+//   - VO-Command-Return on a selectable item (an option, row, grid cell or
+//     tree item of a list box, grid, tree grid or tree, or an item Chromium
+//     gives a selected state; a plain list item or cell does nothing) starts multiple selection
 //     there and selects the item: "this action temporarily turns cursor
 //     tracking off" (voCursor.untracked, as VO-Shift-Fn-F3's). Pressed again
 //     on any item of that container it toggles the item ("Deselect an item:
@@ -57,7 +58,7 @@ import (
 // own rules, as after VO-Return.
 
 // voMultiItemRoles are the items VO-Command-Return selects: options, list
-// items, rows, grid cells (and a table's plain cells) and tree items, with the
+// items, rows, grid cells, cells and tree items (voMultiSelectable narrows them), with the
 // role names voSelectRoles uses.
 var voMultiItemRoles = map[string]bool{
 	"option": true, "MenuListOption": true, "listitem": true, "treeitem": true,

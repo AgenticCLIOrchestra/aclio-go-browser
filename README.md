@@ -431,14 +431,15 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     press says anything, and NVDA's mouse tracking doesn't hear the moves.
   - **VO+Return** ("Select a menu or list item") clicks an option, list item, menu item or tree item; anything else
     is left alone.
-  - **VO+Command+Return** ("Start multiple selection in a list or table, and select each item") on an option, list
-    item, row, grid cell or tree item of a list box, list, grid, table or tree starts multiple selection there, which
+  - **VO+Command+Return** ("Start multiple selection in a list or table, and select each item") on a selectable item
+    (an option, row, grid cell or tree item of a list box, grid, tree grid or tree, or an item Chromium gives a selected
+    state; on a plain list item or table cell it does nothing) starts multiple selection there, which
     "temporarily turns cursor tracking off" (as VO+Shift+Fn+F3 does; what it was is kept), and selects the item.
     While it is on, VO+Command+Return toggles the item under the cursor ("Deselect an item: Press VO-Command-Return"),
     and **VO+Command+F4** ("VoiceOver deselects all items except the one in the VoiceOver cursor") deselects the
     list's other selected items; off it, VO+Command+F4 does nothing (VO+Fn+Command+F4 is still "Move the keyboard
     focus to the VoiceOver cursor"). Escape or Fn+Tab (which still reach the page), VO+Shift+ArrowUp out of the list,
-    the cursor leaving it any other way, or a new document stop it, cursor tracking back as it was. Chrome on macOS
+    the cursor leaving it any other way, or a new document stop it, cursor tracking back as it was (unless VO+Shift+Fn+F3 changed it meanwhile; that choice is kept). Chrome on macOS
     has no settable `AXSelected` or `AXSelectedRows` (`ax_platform_node_cocoa.mm` has them as getters only, and no
     `kSetSelection` for an option or row), so each selection is a Command-click (Meta; Meta and Control off macOS,
     where Chromium toggles on Control) at the item's centre with real pointer events, which toggles a
