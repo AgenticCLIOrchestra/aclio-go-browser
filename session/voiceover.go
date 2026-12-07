@@ -3297,18 +3297,21 @@ var voWords = map[string]string{
 	"commandsMenu":            "Commands",
 	"findCommandsMenu":        "Find Commands",
 	"notificationsMenu":       "Notifications",
-	"point":                   "point",
-	"bold":                    "bold",
 	// VO-T and "When text attributes change" (voattributes.go; low
 	// confidence: Apple publishes no words for them).
-	"italic":         "italic",
-	"underline":      "underline",
-	"strikethrough":  "strikethrough",
-	"textColor":      "text color",
-	"misspelled":     "misspelled",
-	"not bold":       "not bold",
-	"not italic":     "not italic",
-	"not underline":  "not underline",
+	"point":         "point",
+	"bold":          "bold",
+	"italic":        "italic",
+	"underline":     "underline",
+	"strikethrough": "strikethrough",
+	"textColor":     "text color",
+	"misspelled":    "misspelled",
+	"not bold":      "not bold",
+	"not italic":    "not italic",
+	"not underline": "not underline",
+
+	// VO-Command-Equals (voweb.go; low confidence: Apple publishes no
+	// words for it).
 	"groupTablesOn":  "Table item grouping on",
 	"groupTablesOff": "Table item grouping off",
 }
