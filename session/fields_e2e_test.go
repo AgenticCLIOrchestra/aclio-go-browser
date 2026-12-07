@@ -216,9 +216,12 @@ const windowsRolesPage = `<!doctype html><title>Windows roles</title>
 // IA2_ROLE_DATE_EDITOR, "date edit"; a time input ROLE_SYSTEM_GROUPING,
 // "grouping"; a colour input IA2_ROLE_COLOR_CHOOSER, "color chooser"; a
 // timer ROLE_SYSTEM_CLOCK, "clock"; a comment and a suggestion, entered as
-// focus ancestors, IA2_ROLE_COMMENT and IA2_ROLE_SUGGESTION. On focus, in
-// browse mode by line and by F, and in the Elements List. VoiceOver's words
-// are its own.
+// focus ancestors, IA2_ROLE_COMMENT and IA2_ROLE_SUGGESTION. A date or time
+// input's focus is Chrome's, on one of its spin buttons: NVDA enters the
+// input, then speaks the spin button; moving between the fields is a focus
+// change, a field's new value a value change. In browse mode the spin
+// buttons are fields of their own. VoiceOver keeps the input, in its own
+// words.
 func TestE2ENVDAWindowsRoles(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, windowsRolesPage), "/")
@@ -227,56 +230,66 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 	}
 	browseStep(t, b)
 	// Tab lands Chrome's focus on the date input's Month spin button (in its
-	// user agent shadow tree); the page's focus, which the session follows,
-	// is the input, the spin button's date editor ancestor. NVDA speaks the
-	// date editor, as the session's focused object.
+	// user agent shadow tree); the page's focus is the input, the spin
+	// button's date editor ancestor. NVDA enters the date editor and speaks
+	// the spin button, its name and value Chrome's (an empty field has no
+	// valuetext: its value, 0); VoiceOver the input.
 	nvda, vo, _ := browseStep(t, b, press("Tab"))
-	if want := []string{"Born", "date edit", "blank"}; !reflect.DeepEqual(nvda, want) {
+	month := chromeFocus(t, b, "Date")
+	if !strings.HasPrefix(month.name, "Month") || month.value != "0" {
+		t.Errorf("Chrome's focus %+v, want the Month spin button, value 0", month)
+	}
+	if want := []string{"Born", "date edit", month.name, "spin button", month.value}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("Tab to the date input: NVDA %q, want %q", nvda, want)
 	}
 	if want := []string{"Born", "date picker", fieldHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("Tab to the date input: VoiceOver %q, want %q", vo, want)
 	}
-	s, err := b.context.NewCDPSession(b.active)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var tree struct{ Nodes []cdpAXNode }
-	if err := cdpSend(s, "Accessibility.getFullAXTree", map[string]any{}, &tree); err != nil {
-		t.Fatal(err)
-	}
-	byID := map[string]cdpAXNode{}
-	for _, n := range tree.Nodes {
-		byID[n.NodeID] = n
-	}
-	var focused *cdpAXNode
-	for i, n := range tree.Nodes {
-		for _, p := range n.Properties {
-			if p.Name == "focused" && n.Role != nil && n.Role.Value != "RootWebArea" {
-				focused = &tree.Nodes[i]
-			}
+	voKeepsInput := func(when string) {
+		t.Helper()
+		b.announcer.mu.Lock()
+		f := voFocused(b.announcer)
+		b.announcer.mu.Unlock()
+		if f == nil || f.ChromeRole != "Date" || derefString(f.Name) != "Born" {
+			t.Errorf("%s: VoiceOver's focus %+v, want the date input", when, f)
 		}
 	}
-	inDate := false
-	if focused != nil {
-		for n, ok := byID[focused.ParentID]; ok; n, ok = byID[n.ParentID] {
-			if n.Role != nil && n.Role.Type == "internalRole" && n.Role.Value == "Date" {
-				inDate = true
-				break
-			}
+	voKeepsInput("Tab")
+	if fe, err := Focused(b); err != nil || fe == nil || fe.ChromeRole != "Date" || fe.NVDAFocus == nil || derefString(fe.NVDAFocus.Role) != "spinbutton" {
+		t.Errorf("Focused: %+v, err %v, want the Date input, NVDA's focus its spin button", fe, err)
+	}
+	// ArrowRight moves Chrome's focus to the Day field: a focus change to
+	// NVDA, which VoiceOver doesn't hear. ArrowUp gives it a value, a typed
+	// digit another (not echoed: a spin button isn't an edit control), and a
+	// second digit completing it moves on to the Year field, after its value.
+	nvda, vo, _ = browseStep(t, b, press("ArrowRight"))
+	day := chromeFocus(t, b, "Date")
+	if want := []string{day.name, "spin button", "0"}; !strings.HasPrefix(day.name, "Day") || !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+		t.Errorf("ArrowRight: NVDA %q VoiceOver %q, want NVDA %q, VoiceOver nothing", nvda, vo, want)
+	}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"ArrowUp", []string{"1"}},
+		{"2", []string{"2"}},
+	} {
+		nvda, vo, _ = browseStep(t, b, press(c.key))
+		if now := chromeFocus(t, b, "Date"); !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 || now.value != c.want[0] {
+			t.Errorf("%s: NVDA %q VoiceOver %q, Chrome's value %q, want NVDA %q, VoiceOver nothing", c.key, nvda, vo, now.value, c.want)
 		}
 	}
-	if focused == nil || focused.Role.Value != "spinbutton" || !inDate {
-		t.Errorf("Chrome's focus %+v, want a spin button in the Date input", focused)
+	nvda, vo, _ = browseStep(t, b, press("5"))
+	year := chromeFocus(t, b, "Date")
+	if want := []string{"25", year.name, "spin button", "0"}; !strings.HasPrefix(year.name, "Year") || !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+		t.Errorf("a digit completing the day: NVDA %q VoiceOver %q, want NVDA %q, VoiceOver nothing", nvda, vo, want)
 	}
-	if fe, err := Focused(b); err != nil || fe == nil || fe.ChromeRole != "Date" {
-		t.Errorf("Focused: %+v, err %v, want the Date input", fe, err)
-	}
+	voKeepsInput("in the date input's fields")
 	for _, c := range []struct {
 		sel      string
 		nvda, vo []string
 	}{
-		{`[aria-label="At"]`, []string{"At", "grouping", "blank"}, []string{"At", "time field", fieldHint}},
+		{`[aria-label="At"]`, []string{"At", "grouping", "Hours Hours", "spin button", "0"}, []string{"At", "time field", fieldHint}},
 		{`[aria-label="Ink"]`, []string{"Ink", "color chooser", "0 percent red 0 percent green 0 percent blue"}, nil},
 		{`[role="timer"]`, []string{"Countdown", "clock"}, []string{"Countdown", "timer"}},
 		{`[role="comment"] button`, []string{"comment", "Reply", "button"}, []string{"Reply", "button", buttonHint}},
@@ -290,20 +303,29 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 			t.Errorf("%s: NVDA %q VoiceOver %q, want NVDA %q VoiceOver %q", c.sel, nvda, vo, c.nvda, c.vo)
 		}
 	}
-	// Browse mode: by line, by F and in the Elements List's form fields. A
-	// timer, comment or suggestion is layout there.
+	// Browse mode: by line, by F and in the Elements List's form fields, as
+	// Chrome's buffer has them. The date editor is layout, its spin buttons
+	// single-line fields (their text Chrome's: "mm", the day typed, "yyyy")
+	// and its picker a menu button, the one form field among them; the time
+	// input a grouping around its own. A timer, comment or suggestion is
+	// layout.
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	dateLine := []string{"Month Month", "spin button", "mm", "slash", "Day Day", "spin button", "25", "slash", "Year Year", "spin button", "yyyy",
+		"menu button", "sub Menu", "Show date picker Show date picker"}
 	for _, c := range []struct {
 		key  string
 		want []string
 	}{
 		{"Control+Home", []string{"button", "Start"}},
-		{"ArrowDown", []string{"Born", "date edit", "mm slash dd slash yyyy", "At", "grouping", "-- : -- --", "color chooser", "0 percent red 0 percent green 0 percent blue", "Ink"}},
+		{"ArrowDown", dateLine},
+		{"ArrowDown", []string{"At", "grouping", "Hours Hours", "spin button", "--", ":", "Minutes Minutes", "spin button", "--",
+			"AM slash PM AM slash PM", "spin button", "--", "menu button", "sub Menu", "Show time picker Show time picker"}},
+		{"ArrowDown", []string{"out of grouping", "color chooser", "0 percent red 0 percent green 0 percent blue", "Ink"}},
 		{"ArrowDown", []string{"5"}},
 		{"Control+Home", []string{"button", "Start"}},
-		{"f", []string{"Born", "date edit", "mm slash dd slash yyyy"}},
-		{"f", []string{"At", "grouping", "-- : -- --"}},
-		{"f", []string{"Ink", "color chooser", "0 percent red 0 percent green 0 percent blue"}},
+		{"f", []string{"Show date picker Show date picker", "menu button", "sub Menu"}},
+		{"f", []string{"At", "grouping", "Show time picker Show time picker", "menu button", "sub Menu"}},
+		{"f", []string{"out of grouping", "Ink", "color chooser", "0 percent red 0 percent green 0 percent blue"}},
 		{"Control+Home", []string{"button", "Start"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
@@ -311,12 +333,63 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 		}
 	}
 	browseStep(t, b, press("NVDA+F7"), press("Alt+F"), press("Tab"))
-	for _, want := range []string{"Born; date edit; mm slash dd slash yyyy", "At; grouping; -- : -- --", "Ink; color chooser"} {
+	for _, want := range []string{"Show date picker Show date picker; menu button; sub Menu", "Show time picker Show time picker; menu button; sub Menu", "Ink; color chooser"} {
 		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); len(nvda) == 0 || nvda[0] != want {
 			t.Errorf("Elements List's form fields: NVDA %q, want %q first", nvda, want)
 		}
 	}
 	browseStep(t, b, press("Escape"))
+}
+
+// axFocus is the node Chromium's accessibility focus is on, as CDP's tree
+// gives it: its role, name, description and value as Chromium's Windows
+// value has it (its valuetext, else its numeric value; GetTextForRangeValue).
+type axFocus struct {
+	role, name, value, description string
+}
+
+// chromeFocus is Chrome's accessibility focus (CDP's focused property, not
+// the document's), checked to be inside an element with internal role host.
+func chromeFocus(t *testing.T, b *Browser, host string) axFocus {
+	t.Helper()
+	s, err := b.context.NewCDPSession(b.active)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Detach()
+	var tree struct{ Nodes []cdpAXNode }
+	if err := cdpSend(s, "Accessibility.getFullAXTree", map[string]any{}, &tree); err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]cdpAXNode{}
+	for _, n := range tree.Nodes {
+		byID[n.NodeID] = n
+	}
+	var focused *cdpAXNode
+	for i, n := range tree.Nodes {
+		if axBool(n, "focused") && n.Role != nil && n.Role.Value != "RootWebArea" {
+			focused = &tree.Nodes[i]
+		}
+	}
+	if focused == nil {
+		t.Fatalf("no accessibility focus")
+	}
+	inHost := false
+	for n, ok := byID[focused.ParentID]; ok; n, ok = byID[n.ParentID] {
+		if n.Role != nil && n.Role.Type == "internalRole" && n.Role.Value == host {
+			inHost = true
+			break
+		}
+	}
+	if !inHost {
+		t.Errorf("Chrome's focus %+v isn't in the %s element", focused, host)
+	}
+	ax := axFromNode(*focused)
+	f := axFocus{role: derefString(ax.Role), name: derefString(ax.Name), value: derefString(ax.Value), description: derefString(ax.Description)}
+	if ax.State.ValueText != nil {
+		f.value = *ax.State.ValueText
+	}
+	return f
 }
 
 // Live validation setting aria-invalid on the focused field: Chromium fires

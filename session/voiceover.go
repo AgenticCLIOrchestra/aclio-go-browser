@@ -922,7 +922,7 @@ func voCount(m *voMenu) string {
 // voBuf builds the page's buffer as VoiceOver reads it: NVDA's settings and
 // reading cursor play no part.
 func voBuf(a *announcer) (*vbuf, error) {
-	return buildVbufAt(a.cdp, nil, false, contentLangsOf(a))
+	return buildVoVbuf(a.cdp, nil, contentLangsOf(a))
 }
 
 // voFindBuf is the page as VoiceOver's find commands and Quick Nav walk it:
@@ -937,7 +937,7 @@ func voFindBuf(a *announcer, format bool) (*vbuf, error) {
 	if format {
 		set.ReportFontName, set.ReportFontSize, set.ReportFontAttributes, set.ReportColor = true, true, true, true
 	}
-	return buildVbufAt(a.cdp, &set, false, contentLangsOf(a))
+	return buildVoVbuf(a.cdp, &set, contentLangsOf(a))
 }
 
 // voScope is the active aria-modal dialog focus is in (the node), which

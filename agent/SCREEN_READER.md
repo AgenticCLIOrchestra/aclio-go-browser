@@ -250,6 +250,24 @@ instead"; and the page's own script selecting text in the field ("Paris
 selected"). That is NVDA telling you what the page did with the selection.
 VoiceOver words selection its own way.
 
+A date or time input (`type="date"`, `datetime-local`, `month`, `week`,
+`time`) is no text field to NVDA. Tab into one and Chrome's focus goes to its
+first field, a spin button: NVDA says the input ("Born", "date edit"; a time
+input "grouping"), then the field with Chrome's own name and value ("Month
+Month", "spin button", "0": an empty field), in focus mode. ArrowRight,
+ArrowLeft and Tab move to the next field, which NVDA says as a new focus
+("Day Day", "spin button", "0"); ArrowUp, ArrowDown and a typed digit change
+the field's value, which NVDA says alone ("1"); a digit that completes a
+field moves on, its value then the next field. Typed digits aren't echoed.
+In browse mode each field is its own item ("Month Month", "spin button",
+"mm") and F stops at the input's picker button ("Show date picker", "menu
+button"). A `<video controls>` or `<audio controls>` is "grouping"; Tab on
+into it and NVDA says each control as you reach it ("play", "button"; the
+time scrubber's name, "slider", its value), and a control's new name when it
+changes ("pause" after Space). VoiceOver says the input or player itself
+("Born", "date picker") and nothing as you move inside it. The focused
+element given is the input or player, not the field inside it.
+
 VoiceOver speaks keyboard and math symbols by name too, at its punctuation
 level ("Some" by default): "+" is "plus", "@" "at", "#" "number sign", "%"
 "percent", "/" "slash", "*" "asterisk", and "-" as an operator or before a number "minus", so

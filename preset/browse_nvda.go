@@ -109,8 +109,9 @@ func browseElement(f BrowseField) element {
 // NVDABrowseCategory is how NVDA presents f in browse mode under settings s
 // (nil for NVDA's defaults): a field whose document formatting setting is off
 // (reportLinks, reportHeadings, …, reportArticles, off by default) is layout.
-// A date, time or colour input is presented as the session's edit field or
-// button (behaviourKindNVDA).
+// A colour input is presented as the session's button (behaviourKindNVDA); a
+// date input is a date editor, layout to NVDA, and a time input a grouping,
+// their spin buttons single-line fields of their own.
 func NVDABrowseCategory(s *NVDASettings, f BrowseField) BrowseCategory {
 	e := browseElement(f)
 	kind := behaviourKindNVDA(e, roleOfNVDA(e))
@@ -247,7 +248,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	e := browseElement(f)
 	r := roleOfNVDA(e)
 	role := roleWordNVDA(loc, e, r)
-	kind := behaviourKindNVDA(e, r) // a date, time or colour input behaves as the session's edit field or button
+	kind := behaviourKindNVDA(e, r) // a colour input behaves as the session's button
 	states := stateWordsNVDA(loc, set, e, r, nvdaFocus)
 	level := ""
 	if f.Level != nil && r.kind == "HEADING" {
@@ -324,7 +325,10 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		out = appendNonEmpty(out, currentNVDA(loc, f.Current))
 		out = append(out, detailsNVDA(loc, f.Details)...)
 		value := valueNVDA(browseElement(f))
-		if value == f.Name || value == f.Content || slices.Contains(nvdaSilentValueRoles, r.kind) {
+		// The buffer has no value of a field: gecko_ia2 renders a node's value
+		// as its text only when it has no text of its own (a slider), so a
+		// spin button with text (a date input's "mm") reads that alone.
+		if value == f.Name || value == f.Content || slices.Contains(nvdaSilentValueRoles, r.kind) || (r.kind == "SPINBUTTON" && f.Content != "") {
 			value = ""
 		}
 		if f.Value == "" && f.Content == "" {
@@ -441,6 +445,7 @@ func NVDAMenuPopup(fe *FocusedElement) bool {
 // menuStart in the same batch ("Focus has already been set to a menu or
 // menu item").
 func NVDAMenuFocus(fe *FocusedElement) bool {
+	fe = nvdaFocusOf(fe)
 	if fe == nil {
 		return false
 	}
@@ -477,6 +482,7 @@ func NVDAShouldPassThroughOnActivate(fe *FocusedElement) bool {
 // script_disablePassThrough sends the key for: ARIA menus get Escape
 // unconditionally, #3215). A column or row header isn't one.
 func NVDAEscapeGoesToPage(fe *FocusedElement) bool {
+	fe = nvdaFocusOf(fe)
 	if fe == nil || fe.Ignored {
 		return false
 	}
@@ -499,6 +505,7 @@ var alwaysPassThroughNVDA = []string{"COMBOBOX", "EDITABLETEXT", "LIST", "LISTIT
 // _isExpandableControlAtCaret): a widget NVDA can't operate in browse mode,
 // or one that is collapsed or expanded, has auto complete or a popup.
 func NVDAExpandableControl(fe *FocusedElement) bool {
+	fe = nvdaFocusOf(fe)
 	if fe == nil || fe.Ignored {
 		return false
 	}
@@ -512,12 +519,14 @@ func NVDAExpandableControl(fe *FocusedElement) bool {
 // shouldPassThroughNVDA is browseMode.shouldPassThrough for fe: on a focus
 // change (focus) or a manual activation.
 func shouldPassThroughNVDA(fe *FocusedElement, focus bool) bool {
+	fe = nvdaFocusOf(fe)
 	if fe == nil || fe.Ignored {
 		return false
 	}
 	e := elementOf(fe)
-	// A date or time input as the session's edit field, a colour input as its
-	// button (behaviourKindNVDA).
+	// A colour input as the session's button (behaviourKindNVDA); a date or
+	// time input's spin button, NVDA's focus in its place (nvdaFocusOf), is
+	// always passed through.
 	r := nvdaRole{kind: behaviourKindNVDA(e, roleOfNVDA(e))}
 	editable := r.kind == "EDITABLETEXT"
 	if editable && !fe.Disabled {

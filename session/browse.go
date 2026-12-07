@@ -747,7 +747,7 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 	// Focus in an application: no browse mode document, NVDA passes keys
 	// (see appFocus); its focus is spoken as any object's.
 	if appFocus(st, fe) {
-		if a.last != nil && fe.NodeID != 0 && fe.NodeID == a.last.NodeID {
+		if a.last != nil && nvdaNodeID(fe) != 0 && nvdaNodeID(fe) == nvdaNodeID(a.last) {
 			sayFocusNVDA(a, fe)
 		} else {
 			say(a, fe)
@@ -756,7 +756,10 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 		return
 	}
 	mode := modeOf(st)
-	moved := a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID
+	// NVDA's focus: inside a date, time or media element, the object Chromium's
+	// focus is on there (shadowfocus.go).
+	id := nvdaNodeID(fe)
+	moved := a.last == nil || id == 0 || id != nvdaNodeID(a.last)
 	// A control Alt+ArrowDown expanded (see collapseOrExpand) taking focus
 	// again: its list closed, so NVDA is back in browse mode and speaks it.
 	// Any focus event forgets it (a change in place isn't one).
@@ -764,7 +767,7 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 	if moved {
 		st.expandedControl = 0
 	}
-	if moved && mode == action.NVDAModeFocus && fe.NodeID != 0 && fe.NodeID == expanded {
+	if moved && mode == action.NVDAModeFocus && id != 0 && id == expanded {
 		switchMode(a, st, action.NVDAModeBrowse, false)
 		say(a, fe)
 		reviewToFocus(st, fe)
@@ -772,7 +775,7 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 	}
 	// NVDA focusing the element at its cursor itself: the focus overlaps
 	// the cursor, so it says nothing and stays in browse mode.
-	if moved && mode == action.NVDAModeBrowse && fe.NodeID != 0 && fe.NodeID == st.pendingFocus {
+	if moved && mode == action.NVDAModeBrowse && id != 0 && id == st.pendingFocus {
 		st.typedWord = nil
 		reviewToFocus(st, fe)
 		return
@@ -783,7 +786,7 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 		// (shouldPassThrough returns passThrough).
 		pass = mode == action.NVDAModeFocus
 	}
-	same := a.last != nil && fe.NodeID != 0 && fe.NodeID == a.last.NodeID
+	same := a.last != nil && id != 0 && id == nvdaNodeID(a.last)
 	if !same {
 		st.typedWord = nil // focus moved: the word being typed is forgotten (event_loseFocus)
 		st.indent = ""     // and the new field's speech starts with no indentation read
@@ -826,7 +829,10 @@ func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 	if err != nil {
 		return false
 	}
-	n, ok := buf.byBackend[fe.NodeID]
+	n, ok := buf.byBackend[nvdaNodeID(fe)]
+	if !ok {
+		n, ok = buf.byBackend[fe.NodeID]
+	}
 	if !ok {
 		return false
 	}
@@ -855,7 +861,11 @@ func cursorToFocus(a *announcer) {
 	if err != nil {
 		return
 	}
-	if n, ok := buf.byBackend[a.last.NodeID]; ok {
+	n, ok := buf.byBackend[nvdaNodeID(a.last)]
+	if !ok {
+		n, ok = buf.byBackend[a.last.NodeID]
+	}
+	if ok {
 		if l, ok := buf.lineOf[n]; ok {
 			setCursor(a.nvda, buf, l, segOffset(buf, l, n))
 			a.nvda.stack = backendIDs(buf, buf.stackOf(n))
@@ -2445,8 +2455,14 @@ func headingAt(level int) func(preset.BrowseField) bool {
 // box; or an editable root (a contenteditable editor, a number input's
 // spin button). Not a slider, a check or radio menu item, a spin button
 // that isn't editable, or a tree grid (a table to NVDA). A read-only text
-// field or combo box is still found.
+// field or combo box is still found. A date or time input (Chromium's
+// ROLE_SYSTEM_DROPLIST or ROLE_SYSTEM_GROUPING, neither editable) isn't,
+// nor are its spin buttons; its picker button is.
 func formFieldNVDA(f preset.BrowseField) bool {
+	switch f.ChromeRole {
+	case "Date", "DateTime", "InputTime":
+		return false
+	}
 	switch f.Role {
 	case "textbox", "searchbox", "combobox":
 		return true

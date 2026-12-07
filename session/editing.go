@@ -577,6 +577,9 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 			return err
 		}
 	}
+	// Chromium's focus inside a focused date, time or media element's shadow
+	// tree, which the key may have moved (shadowfocus.go).
+	shadowKeyNVDA(a)
 	// A character that ends a word after a spelling error: NVDA's error
 	// sound (see typingalerts.go), once the page has had the key.
 	if r, ok := typedRune(k); ok && (kind == editChar || kind == editNewLine) {

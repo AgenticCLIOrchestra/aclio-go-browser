@@ -299,7 +299,7 @@ func voFieldTextRead(a *announcer, t *voTree, el int, p *voTextPos, withCaret bo
 // the page, each ending in a line break unless it wraps. It returns the
 // buffer too, and the buffer line of each line (for richCaret's caret).
 func voRichFieldText(a *announcer, id int) (voFieldText, *vbuf, []int, bool) {
-	buf, err := buildVbuf(a.cdp, voRichSettings(a), contentLangsOf(a))
+	buf, err := buildVoVbuf(a.cdp, voRichSettings(a), contentLangsOf(a))
 	if err != nil {
 		return voFieldText{}, nil, nil, false
 	}

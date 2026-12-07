@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.213.0] - 2026-12-07
+
+### Changed
+- NVDA follows Chrome's focus into a date or time input's spin buttons and a media element's controls (`session/shadowfocus.go`, `preset.FocusedElement.NVDAFocus`). Chrome focuses the object inside the element's user agent shadow tree (CDP's `focused` property: the Month / Day / Year or Hours / Minutes spin button, the play button) and fires its focus events for it, so NVDA has it as its focus where the session had the host element. Only NVDA's feed changes:
+  - Tab into a date input: the date editor as a focus ancestor entered (`_get_isPresentableFocusAncestor` doesn't leave it out), then the spin button with Chrome's name and value ("Born", "date edit", "Month Month", "spin button", "0"; the value is Chromium's valuetext, else its number, `GetTextForRangeValue`, so the field's own `aria-valuetext` attribute, which isn't in the tree, isn't read). A time input is entered as "grouping". Focus mode turns on (SPINBUTTON is in `ALWAYS_SWITCH_TO_PASS_THROUGH_ROLES`)
+  - ArrowLeft / ArrowRight, Tab and a digit completing a field move NVDA's focus to the next one, spoken as a focus change (a completed field's new value first); ArrowUp / ArrowDown and a digit are a value change of the focus, spoken as the new value. Typed digits aren't echoed (`speakTypedCharacters` "editControls": a spin button isn't editable), and no edit field caret text ("blank") is read. `behaviourKindNVDA` no longer makes a date or time input an edit field
+  - A `<video controls>` / `<audio controls>`: Tab on from the video ("grouping") into its controls says the focused control ("play", "button"; the time scrubber's name, "slider", value and description), without entering the grouping again, and a control's new name ("pause" when Space plays)
+  - The session reads Chrome's accessibility focus again after each key it passes to the page (a media control's keys never reach the page) and when the page's focused date, time or media element gets a keyup or a media event (play, pause, …), queued for NVDA alone
+  - Browse mode, the F key and the Elements List read these inputs as Chrome's buffer has them: the date editor is layout, its spin buttons single-line fields with their text, not their value ("Month Month", "spin button", "mm", "slash", …), its picker a menu button, the one form field F finds there ("Show date picker Show date picker", "menu button", "sub Menu"); a named time input is a grouping around its own. Before, the input was one edit field ("Born", "date edit", "mm slash dd slash yyyy")
+- VoiceOver is unchanged: its feed and focus (`voFocused`) keep the date input or media element ("Born", "date picker"), and its buffer (`buildVoVbuf`) keeps a date or time input as one field. `preset.VoiceOverEditable` is what VoiceOver treats as editable text, as `NVDAEditable` did before
+
+### Added
+- `TestE2ENVDAMediaControls`; `TestE2ENVDAWindowsRoles`, `TestAnnounceNVDARoles`, `TestAnnounceNVDAContext`, `TestNVDAShouldPassThrough` and `TestNVDABrowseEnter` cover the new behaviour, checking names and values against Chrome's live tree and that VoiceOver keeps the input. The README's NVDA Roles and `agent/SCREEN_READER.md` describe how NVDA reads these inputs
+
 ## [0.212.0] - 2026-12-07
 
 ### Added
@@ -2526,6 +2540,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.213.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.212.0...v0.213.0
 [0.212.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.211.0...v0.212.0
 [0.211.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.210.0...v0.211.0
 [0.210.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.209.0...v0.210.0
