@@ -1165,5 +1165,5 @@ func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) stri
 	if ok {
 		return "NVDA applied " + name + " (OK; NVDA+Control+C saves it) and closed its settings dialog, back in the document."
 	}
-	return "NVDA closed its settings dialog without saving " + name + " (Cancel), back in the document."
+	return "NVDA closed its settings dialog without applying " + name + " (Cancel), back in the document."
 }

@@ -1456,7 +1456,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	if st.settingsPanel != nil {
 		if a.cdp == nil {
 			st.settingsPanel = nil
-			return handled("NVDA's settings dialog closed without saving: there is no page.")
+			return handled("NVDA's settings dialog closed without applying: there is no page.")
 		}
 		buf, err := vbufFor(a)
 		if err != nil {
