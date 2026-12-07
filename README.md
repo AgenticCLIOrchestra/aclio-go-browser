@@ -301,6 +301,38 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
 - **VO+Shift+ArrowDown** interacts with the group under the cursor, onto its first item, playing VoiceOver's interact
   sound first, `(sound: interact)`; **VO+Shift+ArrowUp** stops, back on the group, playing `(sound: stop interacting)`
   then saying "out of" and its role ("out of list"; Apple doesn't document the phrase).
+- **Interacting with a control** (`session/vocontrol.go`; Apple's
+  [sliders, steppers and splitters](https://support.apple.com/guide/voiceover/mchlp2700/mac): "Start interacting with
+  the control (press VO-Shift-Down Arrow …)", "Then increase or decrease the setting (use the VO and arrow keys …)",
+  "stop interacting with the control (press VO-Shift-Up Arrow …)"): **VO+Shift+ArrowDown** on a slider, a stepper (spin
+  button), a splitter (a focusable separator with a value), a text field, a text area or a contenteditable plays
+  `(sound: interact)` and the cursor remembers the control, as the slider's hint ("To begin interacting with this
+  slider, press Control-Option-Shift-Down Arrow.") says; **VO+Shift+ArrowUp** stops, the cursor staying on it, with
+  `(sound: stop interacting)` and "out of" and its role ("out of slider", "out of stepper"), as for a group. Moving the
+  cursor off the control (or focus moving it) stops interacting too. While VoiceOver interacts:
+  - with a slider or stepper, **VO+ArrowUp / VO+ArrowRight** do Chromium's Increment action and **VO+ArrowDown /
+    VO+ArrowLeft** its Decrement, as the Actions menu does (a native range or number input steps its value, firing
+    `input` and `change`; an ARIA one gets the arrow key Chromium synthesizes). The new value is said as focus speech
+    says a value change ("7"; a number input's as VoiceOver's editing echo says the text put in), or as a change under
+    the VoiceOver cursor (below) when the control isn't focused; nothing at its limit. It is VoiceOver's alone: NVDA's
+    feed doesn't change. Chromium gives a splitter no Increment or Decrement action, so the keys do nothing on one;
+  - with a text field (Apple's [text commands](https://support.apple.com/guide/voiceover/cpvokys06/mac)),
+    **VO+ArrowRight / VO+ArrowLeft** "Read the next word" / "Read the previous word" (word segments with a letter or
+    digit, as VO+W finds them) and **VO+ArrowDown / VO+ArrowUp** "Read the next line" / "Read the previous line" (as
+    laid out: a text area's wrapped lines, a contenteditable's lines as VoiceOver's rich text echo has them; "blank"
+    for an empty one), from VoiceOver's own position in the text, which starts before its first word (after a line,
+    VO+ArrowRight reads that line's first word). The caret doesn't move: the cursor doesn't drive it. Past either end
+    VoiceOver plays `(sound: boundary)` and stays. **VO+Return** ("Start and stop text selection in a text field (text
+    selection tracking must be on)"; tracking is taken as on) starts a VoiceOver text selection at the word or line
+    read last, saying "Start text selection"; pressed again it stops it, saying the text from there to the word or
+    line read last, then "selected" ("End text selection" when it holds none). The page's selection is left alone.
+    Apple prints none of the words: low confidence, in `voWords`. VO+Home / VO+End and VO+Shift+Home / VO+Shift+End
+    ("Move to the beginning / end of text", "the first / last visible word") aren't simulated in a text field: they
+    move the cursor as elsewhere, which stops interacting.
+
+  The keys are listed again in the Commands menu (VO+H+H) under Interaction ("Increase the setting of a slider or
+  stepper") and a Text category ("Read the next word", …); keyboard help (VO+K) still says their navigation command.
+  They are VO keys: neither NVDA nor the page gets them, and NVDA's feed is empty for them.
 - **VO+Space** performs the item's default action, as Chromium's AXPress: a text field is focused, anything else
   clicked (a static text's element). It says nothing itself; what the page does is heard as any page change.
 - **Changes under the VoiceOver cursor**: Chromium on macOS posts its value changed notification (checked state, range
@@ -969,7 +1001,7 @@ kept in one table (`voCommandTable`), medium to low confidence.
   ("keyboard help off").
 - **VO+H** opens the VoiceOver Help menu ("Help"): Commands and Keyboard Help. VO+H again (VO-H-H; `VO+H+H` as one key)
   opens the **Commands menu** ("Commands"): every simulated VO command, under Apple's categories General, Navigation,
-  Interaction, Find and Web (ArrowRight / ArrowLeft change category, saying it), each item its description and key
+  Interaction, Text (the keys a control VoiceOver interacts with takes), Find and Web (ArrowRight / ArrowLeft change category, saying it), each item its description and key
   ("Move to next item, Control-Option-Right Arrow").
 - **VO+Shift+F** opens the **Find Commands menu** ("Find Commands"): the VO+Command+letter find commands, next and
   previous ("Find the next heading, Control-Option-Command-H").
@@ -1840,7 +1872,7 @@ VoiceOver's tables follow what Chromium gives it on macOS (`ax_platform_node_mac
 VoiceOver's descriptions and hints follow what Chromium gives VoiceOver on macOS (`ax_platform_node_cocoa.mm`) and VoiceOver Utility's Verbosity > Hints defaults:
 
 - **Descriptions:** one from `aria-describedby` or `aria-description` goes to VoiceOver as custom content and is spoken with the element, as above. Any other (a `title` the name didn't use, or another native source) is the item's help tag (`AXHelp`), and so is a `<fieldset>`'s whatever its source: it isn't spoken with the element but as its hint. The session tells the sources apart from the element's attributes (`AXState.DescriptionFrom`, `AXState.Fieldset`, not in the JSON), as the tree CDP gives doesn't say.
-- **Hints:** after a short pause on the item its cursor lands on, VoiceOver speaks the instructions for using it, then its help tag: `Save · button · To click this button, press Control-Option-Space. · Saves the draft` for `<button title="Saves the draft">Save</button>` (`preset.VoiceOverHint`). The instructions are for a link ("To click this link, press Control-Option-Space."), a button (a toggle button too, whatever its popup, as its role word has it), a checkbox ("To select or deselect this checkbox, press Control-Option-Space."), a radio button ("To select this radio button, press Control-Option-Space."), a text field ("To enter text in this field, type."), a pop-up button ("To display a list of options, press Control-Option-Space."), a slider ("To begin interacting with this slider, press Control-Option-Shift-Down Arrow."), a tab ("To select this tab, press Control-Option-Space."), a disclosure triangle (a `<summary>`, Chromium's `DisclosureTriangle`, which VoiceOver also speaks as "disclosure triangle", not "button": "To expand or collapse this disclosure triangle, press Control-Option-Space.") and a group the VoiceOver cursor is on without interacting with it, an element with items of its own such as a list, a table or a landmark ("To start interacting with the items in this list, press Control-Option-Shift-Down Arrow.", with its role as VoiceOver speaks it; `FocusedElement.VoiceOverGroup`, set by the session, not in the JSON). Apple documents the keys (VO-Space selects or clicks a control, VO-Shift-Down Arrow interacts with a group) but doesn't publish the sentences: these are the ones commonly heard, low to medium confidence, kept in one table in `preset/hints.go`. The pause is the batch of actions: the hint is spoken when the batch ends with the element still focused, at a `wait` in it, or when the announcements are taken; anything VoiceOver says before then (focus moving on, a live region) and any key pressed in the batch drop it. So Tab, Tab past two links speaks the second's hint alone. The cursor landing on an item without moving focus (VO-Right onto a `<div role="button">` or a list, a rotor or Quick Nav jump to one) notes its hint the same way.
+- **Hints:** after a short pause on the item its cursor lands on, VoiceOver speaks the instructions for using it, then its help tag: `Save · button · To click this button, press Control-Option-Space. · Saves the draft` for `<button title="Saves the draft">Save</button>` (`preset.VoiceOverHint`). The instructions are for a link ("To click this link, press Control-Option-Space."), a button (a toggle button too, whatever its popup, as its role word has it), a checkbox ("To select or deselect this checkbox, press Control-Option-Space."), a radio button ("To select this radio button, press Control-Option-Space."), a text field ("To enter text in this field, type."), a pop-up button ("To display a list of options, press Control-Option-Space."), a slider ("To begin interacting with this slider, press Control-Option-Shift-Down Arrow.", which VO+Shift+ArrowDown then does: see "Interacting with a control"), a tab ("To select this tab, press Control-Option-Space."), a disclosure triangle (a `<summary>`, Chromium's `DisclosureTriangle`, which VoiceOver also speaks as "disclosure triangle", not "button": "To expand or collapse this disclosure triangle, press Control-Option-Space.") and a group the VoiceOver cursor is on without interacting with it, an element with items of its own such as a list, a table or a landmark ("To start interacting with the items in this list, press Control-Option-Shift-Down Arrow.", with its role as VoiceOver speaks it; `FocusedElement.VoiceOverGroup`, set by the session, not in the JSON). Apple documents the keys (VO-Space selects or clicks a control, VO-Shift-Down Arrow interacts with a group) but doesn't publish the sentences: these are the ones commonly heard, low to medium confidence, kept in one table in `preset/hints.go`. The pause is the batch of actions: the hint is spoken when the batch ends with the element still focused, at a `wait` in it, or when the announcements are taken; anything VoiceOver says before then (focus moving on, a live region) and any key pressed in the batch drop it. So Tab, Tab past two links speaks the second's hint alone. The cursor landing on an item without moving focus (VO-Right onto a `<div role="button">` or a list, a rotor or Quick Nav jump to one) notes its hint the same way.
 - **Keys:** `VO+Shift+N` reads the hint of the item in VoiceOver's cursor again, `VO+Shift+H` its help tag, whether the cursor followed focus or moved on its own (onto a heading, text or an unfocusable button) (VoiceOver's VO is Control-Option or Caps Lock; a `press` writes it `VO+`, apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`). They reach neither NVDA nor the page. VoiceOver's other keys (its rotor, Item Chooser, find commands, Quick Nav, help and command menus, keyboard help and VO lock) are described elsewhere in this README; another `VO+` key does nothing and says so, and any `VO+` key (or a key Quick Nav takes) drops a hint still waiting for VoiceOver's pause.
 - **Setting:** `Preset.VoiceOverHintsOff` (`session.SetVoiceOverHints`) turns the hints off, as "Speak instructions for using the item in the VoiceOver cursor" off and "When an item has a help tag" set to Do Nothing; `VO+Shift+N` and `VO+Shift+H` still read them.
 

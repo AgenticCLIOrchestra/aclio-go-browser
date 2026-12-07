@@ -721,6 +721,61 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	if nvda, vo, results := browseStep(t, b, press("VO+ArrowDown")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{voSoundBoundary}) || len(results) != 1 || !strings.Contains(results[0], "bottom line") {
 		t.Errorf("VO+ArrowDown at the bottom: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
+	// On the link, neither a group nor a control: VO+Shift+ArrowDown has
+	// nothing to interact with.
+	if nvda, vo, results := browseStep(t, b, press("VO+Shift+ArrowDown")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "isn't a group or a control") {
+		t.Errorf("VO+Shift+ArrowDown on the link: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+
+	// An ARIA slider and stepper: VO+Shift+ArrowDown interacts, the VO arrows
+	// send them the arrow key Chromium synthesizes for its Increment /
+	// Decrement action, and the new value is said as focus speech's value
+	// change, in VoiceOver's feed alone; VO+Shift+ArrowUp stops interacting,
+	// the cursor staying on the control. Moving the cursor off it stops
+	// interacting too.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Controls</title>
+<p>Before</p>
+<div id="s" role="slider" tabindex="0" aria-label="Level" aria-valuemin="0" aria-valuemax="10" aria-valuenow="4"></div>
+<div id="p" role="spinbutton" tabindex="0" aria-label="Seats" aria-valuemin="1" aria-valuemax="9" aria-valuenow="2"></div>
+<script>
+for (const el of document.querySelectorAll('[aria-valuenow]')) {
+  el.addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (!step) return;
+    const v = Math.min(+el.getAttribute('aria-valuemax'), Math.max(+el.getAttribute('aria-valuemin'), +el.getAttribute('aria-valuenow') + step));
+    el.setAttribute('aria-valuenow', String(v));
+  });
+}
+</script>`), "/")
+	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight")) // Before, then the slider (focused)
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+Shift+ArrowDown", []string{voSoundInteract}, "interacting with the control"},
+		{"VO+ArrowUp", []string{"5"}, "increased"},
+		{"VO+ArrowLeft", []string{"4"}, "decreased"},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of slider"}, "stopped interacting"},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract}, "interacting with the control"},
+		{"VO+Shift+ArrowRight", nil, ""},                // onto the stepper: no longer interacting with the slider
+		{"VO+ArrowRight", nil, "didn't reach the page"}, // VO+ArrowRight moves the cursor again: the page's end
+		{"VO+Shift+ArrowDown", []string{voSoundInteract}, "interacting with the control"},
+		{"VO+ArrowDown", []string{"1"}, "decreased"},
+		{"VO+ArrowDown", []string{}, "decreased"}, // at its minimum: no change, nothing said
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of stepper"}, "stopped interacting"},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 && c.key != "VO+Shift+ArrowRight" {
+			t.Errorf("controls %s: NVDA said %q, want nothing", c.key, nvda)
+		}
+		if c.want != nil && !sameSpeech(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) {
+			t.Errorf("controls %s: VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, vo, results, c.want, c.result)
+		}
+	}
+	if v, _ := b.active.Evaluate(`() => document.getElementById('s').getAttribute('aria-valuenow') + ',' + document.getElementById('p').getAttribute('aria-valuenow')`); v != "4,1" {
+		t.Errorf("after interacting: values %v, want 4,1", v)
+	}
 }
 
 // VO+Space on a button the VoiceOver cursor moved to clicks it; VO-Home and
@@ -1087,6 +1142,80 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 			t.Errorf("attributes %s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
 		}
 	}
+	// Interacting with a text area (VO+Shift+ArrowDown): VO+ArrowRight /
+	// VO+ArrowLeft read its next / previous word, VO+ArrowDown / VO+ArrowUp
+	// its next / previous line, from VoiceOver's own position (the caret
+	// doesn't move), with the boundary sound past either end; VO+Return
+	// starts and stops a VoiceOver text selection. VO+Shift+ArrowUp stops
+	// interacting. NVDA hears none of it, and no key reaches the page.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Notes</title>
+<textarea id="n" aria-label="Notes" cols="40" rows="4">Hi there
+Second line
+
+End</textarea>
+<script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`), "/")
+	browseStep(t, b, press("Tab"))
+	if _, err := b.active.Evaluate(`() => document.getElementById('n').setSelectionRange(3, 3)`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+Shift+ArrowDown", []string{voSoundInteract}, "interacting with the text field"},
+		{"VO+ArrowLeft", []string{voSoundBoundary}, "no previous word"},
+		{"VO+ArrowRight", []string{"Hi"}, "next word"},
+		{"VO+ArrowRight", []string{"there"}, "next word"},
+		{"VO+ArrowRight", []string{"Second"}, "next word"},
+		{"VO+ArrowLeft", []string{"there"}, "previous word"},
+		{"VO+ArrowDown", []string{"Second line"}, "next line"},
+		{"VO+ArrowRight", []string{"Second"}, "next word"}, // the line's own first word
+		{"VO+ArrowUp", []string{"Hi there"}, "previous line"},
+		{"VO+ArrowUp", []string{voSoundBoundary}, "no previous line"},
+		{"VO+Return", []string{"Start text selection"}, "started a text selection"},
+		{"VO+ArrowDown", []string{"Second line"}, "next line"},
+		{"VO+Return", []string{"Hi there\nSecond line", "selected"}, "stopped its text selection"},
+		{"VO+ArrowDown", []string{"blank"}, "next line"},
+		{"VO+ArrowDown", []string{"End"}, "next line"},
+		{"VO+ArrowDown", []string{voSoundBoundary}, "no next line"},
+		{"VO+ArrowRight", []string{"End"}, "next word"},
+		{"VO+ArrowRight", []string{voSoundBoundary}, "no next word"},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of edit text"}, "stopped interacting"},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) {
+			t.Errorf("text area %s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
+		}
+	}
+	if v, err := b.active.Evaluate(`() => { const n = document.getElementById('n'); return n.selectionStart + ',' + n.selectionEnd; }`); err != nil || v != "3,3" {
+		t.Errorf("text area: the caret is at %v (%v), want it where it was, 3,3", v, err)
+	}
+	if keys := pageKeys(t, b); len(keys) != 1 || keys[0] != "Tab" {
+		t.Errorf("text area: the page got keys %v, want only Tab", keys)
+	}
+	// A contenteditable's lines are its rich text editor's (a paragraph's
+	// margin isn't a blank line).
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Draft</title>
+<div contenteditable="true" aria-label="Draft"><p>One two</p><p>Three</p></div>`), "/")
+	browseStep(t, b, press("Tab"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+Shift+ArrowDown", []string{voSoundInteract}},
+		{"VO+ArrowDown", []string{"One two"}},
+		{"VO+ArrowDown", []string{"Three"}},
+		{"VO+ArrowDown", []string{voSoundBoundary}},
+		{"VO+ArrowLeft", []string{"two"}},
+		{"VO+ArrowRight", []string{"Three"}},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("contenteditable %s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q", c.key, nvda, vo, results, c.want)
+		}
+	}
 }
 
 // VoiceOver is off while NVDA isn't in Focus mode: its keys do nothing, and
@@ -1266,11 +1395,14 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 
 // VO-Command-Space on a slider lists Chromium's actions for it, Decrement
 // then Increment; Return on Increment steps it up (its change heard as
-// any is). Keys go to the menu, not the page.
+// any is). Keys go to the menu, not the page. Interacting with the slider
+// or a stepper (VO+Shift+ArrowDown), the VO arrows do the same actions, the
+// new value said as focus speech's value change; VO+Shift+ArrowUp stops.
 func TestE2EVoiceOverActionsMenu(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Actions</title>
 <input type="range" id="v" aria-label="Volume" min="0" max="10" value="5">
+<input type="number" id="c" aria-label="Count" min="0" max="9" value="2">
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`), "/")
 	if err := b.active.Focus("#v"); err != nil {
 		t.Fatal(err)
@@ -1293,8 +1425,47 @@ func TestE2EVoiceOverActionsMenu(t *testing.T) {
 	if v, _ := b.active.Evaluate(`() => document.getElementById('v').value`); v != "6" {
 		t.Errorf("after Increment: value %v, want 6", v)
 	}
-	if keys := pageKeys(t, b); len(keys) != 0 {
-		t.Errorf("the page got keys %v", keys)
+	// Interacting with the slider, then the stepper.
+	for _, c := range []struct {
+		key    string
+		want   []string
+		result string
+	}{
+		{"VO+Shift+ArrowDown", []string{voSoundInteract}, "interacting with the control"},
+		{"VO+ArrowUp", []string{"7"}, "increased"},
+		{"VO+ArrowRight", []string{"8"}, "increased"},
+		{"VO+ArrowLeft", []string{"7"}, "decreased"},
+		{"VO+ArrowDown", []string{"6"}, "decreased"},
+		{"VO+Shift+ArrowDown", nil, "already interacting"},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of slider"}, "stopped interacting"},
+		{"VO+Shift+ArrowUp", nil, "isn't interacting"},
+		{"Tab", nil, ""},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract}, "interacting with the control"},
+		{"VO+ArrowUp", []string{"3"}, "increased"},
+		{"VO+ArrowLeft", []string{"2"}, "decreased"},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of stepper"}, "stopped interacting"},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if c.key == "Tab" {
+			continue
+		}
+		if !sameSpeech(vo, c.want) || len(results) != 1 || !strings.Contains(results[0], c.result) {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
+		}
+		if len(nvda) != 0 {
+			t.Errorf("%s: NVDA said %q, want nothing", c.key, nvda)
+		}
+	}
+	if v, _ := b.active.Evaluate(`() => document.getElementById('v').value + ',' + document.getElementById('c').value`); v != "6,2" {
+		t.Errorf("after interacting: values %v, want 6,2", v)
+	}
+	// Stopped, VO+ArrowUp moves the cursor again: the value stays.
+	browseStep(t, b, press("VO+ArrowUp"))
+	if v, _ := b.active.Evaluate(`() => document.getElementById('c').value`); v != "2" {
+		t.Errorf("VO+ArrowUp after interacting: value %v, want 2", v)
+	}
+	if keys := pageKeys(t, b); len(keys) != 1 || keys[0] != "Tab" {
+		t.Errorf("the page got keys %v, want only Tab", keys)
 	}
 }
 
@@ -1463,6 +1634,10 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+H"), []string{"Help", "Commands"}, "Help menu (2 items)")
 	step(press("VO+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
 	step(press("ArrowRight"), []string{"Navigation", "Move to next item, Control-Option-Right Arrow"}, "Navigation list")
+	// Interacting with a slider or a text field, the VO arrows and VO+Return
+	// do Apple's Interaction and Text commands, listed there too.
+	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list")
+	step(press("ArrowRight"), []string{"Text", "Read the next word, Control-Option-Right Arrow"}, "Text list (5 items")
 	step(press("Escape"), nil, "closed without moving")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
 	step(press("Fn+Tab"), nil, "closed without moving")

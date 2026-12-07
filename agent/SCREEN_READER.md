@@ -71,6 +71,21 @@ found)" when it finds nothing, "(sound: boundary)" when its cursor can't move
 past an edge (the page's first or last item, top or bottom line, a table's
 edge), "(sound: interact)" / "(sound: stop interacting)" before what
 VO+Shift+ArrowDown / VO+Shift+ArrowUp say.
+VO+Shift+ArrowDown also interacts with a slider, stepper (spin button),
+splitter or text field (a text area, a contenteditable), as the slider's hint
+says; VO+Shift+ArrowUp stops ("out of slider"), as does moving the cursor
+off it. Interacting with a slider or stepper, VO+ArrowUp / VO+ArrowRight
+increase its value and VO+ArrowDown / VO+ArrowLeft decrease it (the Actions
+menu's Increment / Decrement), the new value said ("7"; nothing at its
+limit). Interacting with a text field, VO+ArrowRight / VO+ArrowLeft read its
+next / previous word and VO+ArrowDown / VO+ArrowUp its next / previous line
+("blank" for an empty one), from VoiceOver's own place in the text, starting
+before its first word; the caret doesn't move, and past either end you hear
+"(sound: boundary)". VO+Return there starts a VoiceOver text selection
+("Start text selection") and, pressed again, stops it, saying the text from
+where it started to what was read last, then "selected" (the page's
+selection is left alone). All of it is in VoiceOver's feed alone: NVDA's is
+empty for these keys, and the page gets none of them.
 
 When a new page loads (after goTo, a link, a reload) without the page putting
 focus on an element, VoiceOver moves its VoiceOver cursor to the page and says

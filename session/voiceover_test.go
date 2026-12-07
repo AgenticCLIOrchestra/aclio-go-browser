@@ -61,6 +61,11 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		// Table item grouping, by its character or Playwright's key name.
 		{"VO+Command+=", key{base: "=", vo: true, cmd: true}},
 		{"VO+Command+Equal", key{base: "Equal", vo: true, cmd: true}},
+		// Interacting with a slider, stepper or text field: VO+Shift+ArrowDown /
+		// ArrowUp, the VO arrows, VO+Return (and VO+Enter) for a text selection.
+		{"VO+Shift+ArrowUp", key{base: "ArrowUp", shift: true, vo: true}},
+		{"VO+ArrowLeft", key{base: "ArrowLeft", vo: true}},
+		{"VO+Enter", key{base: "Enter", vo: true}},
 	} {
 		if got := parseKey(c.in); got != c.want {
 			t.Errorf("parseKey(%q) = %+v, want %+v", c.in, got, c.want)
@@ -495,6 +500,9 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+;", "vo+;", "Control+Alt+;"},
 		{"VO+Command+=", "vo+cmd+=", "Control+Alt+Meta+="},
 		{"VO+Command+Equal", "vo+cmd+equal", "Control+Alt+Meta+Equal"},
+		{"VO+ArrowLeft", "vo+arrowleft", "Control+Alt+ArrowLeft"},
+		{"VO+ArrowRight", "vo+arrowright", "Control+Alt+ArrowRight"},
+		{"VO+Return", "vo+return", "Control+Alt+Return"},
 	} {
 		k := parseKey(c.key)
 		if !k.vo || k.nvda {
@@ -517,6 +525,30 @@ func TestVoiceOverKeys(t *testing.T) {
 		if got := voCommandDoc(parseKey(in)); got != want {
 			t.Errorf("voCommandDoc(%s) = %q, want %q", in, got, want)
 		}
+	}
+	// The keys a slider or text field VoiceOver interacts with takes are in
+	// the Commands menu under Interaction and Text too (Apple's words);
+	// keyboard help still says their navigation command.
+	for _, want := range []voCommand{
+		{"VO+ArrowUp", "Interaction", "Increase the setting of a slider or stepper"},
+		{"VO+ArrowLeft", "Interaction", "Decrease the setting of a slider or stepper"},
+		{"VO+ArrowRight", "Text", "Read the next word"},
+		{"VO+ArrowLeft", "Text", "Read the previous word"},
+		{"VO+ArrowDown", "Text", "Read the next line"},
+		{"VO+ArrowUp", "Text", "Read the previous line"},
+		{"VO+Return", "Text", "Start and stop text selection in a text field"},
+	} {
+		if !slices.Contains(voAllCommands(), want) {
+			t.Errorf("the Commands menu lacks %+v", want)
+		}
+	}
+	if got := voCommandDoc(parseKey("VO+ArrowDown")); got != "Move the VoiceOver cursor down" {
+		t.Errorf("voCommandDoc(VO+ArrowDown) = %q, want its navigation command", got)
+	}
+	// The words a text field is read by: word segments with a letter or
+	// digit, as VO+W finds them.
+	if got, want := voWordSpans([]rune("Hi, there 42.\n")), [][2]int{{0, 2}, {4, 9}, {10, 12}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("voWordSpans = %v, want %v", got, want)
 	}
 	if k := parseKey("NVDA+z"); k.vo {
 		t.Error("NVDA+z parsed as a VO key")
@@ -636,8 +668,11 @@ func TestVoiceOverKeys(t *testing.T) {
 		}
 	}
 	// Every command in the table is a VO key with its own description, and
-	// the Commands menu lists each under one of Apple's categories.
+	// the Commands menu lists each under one of Apple's categories. A key
+	// listed again (another command while interacting with a control) is so
+	// under another category, and keyboard help says its first.
 	seen := map[string]bool{}
+	first := map[string]bool{}
 	for _, c := range voAllCommands() {
 		if c.key == "VO+H+H" {
 			if !voDoubleH(c.key) {
@@ -645,13 +680,15 @@ func TestVoiceOverKeys(t *testing.T) {
 			}
 			continue
 		}
-		if k := parseKey(c.key); !k.vo || voCommandDoc(k) != c.desc {
+		id := voCommandID(parseKey(c.key))
+		if k := parseKey(c.key); !k.vo || (!first[id] && voCommandDoc(k) != c.desc) {
 			t.Errorf("%s: vo %v, doc %q, want %q", c.key, k.vo, voCommandDoc(k), c.desc)
 		}
-		if id := voCommandID(parseKey(c.key)); seen[id] {
-			t.Errorf("%s: bound twice", c.key)
+		first[id] = true
+		if seen[id+" "+c.category] {
+			t.Errorf("%s: bound twice under %s", c.key, c.category)
 		} else {
-			seen[id] = true
+			seen[id+" "+c.category] = true
 		}
 		if !slices.Contains(voCommandCategories, c.category) {
 			t.Errorf("%s: category %q", c.key, c.category)
