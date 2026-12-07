@@ -115,3 +115,47 @@ x.addEventListener('click', () => x.setAttribute('aria-expanded', x.getAttribute
 	browseStep(t, b, press("VO+Shift+Home"))
 	step("removed hot spot's change", nil, nil, js(`document.getElementById('v').setAttribute('aria-valuenow', '9')`))
 }
+
+// A hot spot on a run of text is kept on its element only when the text is
+// all the element holds: in a mixed paragraph, or loose in the body, it stays
+// on the text itself, so each run is its own spot and a watch reads only it.
+func TestE2EVoiceOverHotSpotTextRuns(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	SetVoiceOverHints(b, false)
+	do(t, b, js(`document.body.innerHTML = '<h1>Top</h1><p id="m">Hello <b>world</b> again</p>Loose text<p>End</p>'`))
+	TakeAnnouncements(b)
+	step := func(name string, want []string, as ...action.Action) {
+		t.Helper()
+		_, vo, _ := browseStep(t, b, as...)
+		if v, _ := heardBoth(t, b, "", 300*time.Millisecond); len(v) > 0 {
+			vo = append(vo, v...)
+		}
+		if !sameSpeech(vo, want) {
+			t.Errorf("%s: VoiceOver %q; want %q", name, vo, want)
+		}
+	}
+	// to puts the cursor on the n-th item after the heading (1 Hello, 2
+	// world, 3 again, 4 Loose text, 5 End).
+	to := func(n int) {
+		t.Helper()
+		browseStep(t, b, press("VO+Shift+Home"))
+		for range n {
+			browseStep(t, b, press("VO+ArrowRight"))
+		}
+	}
+	to(3)
+	step("set 3 on again", []string{"Hot spot 3 set"}, press("VO+Shift+3"))
+	to(1)
+	step("set 4 on Hello", []string{"Hot spot 4 set"}, press("VO+Shift+4"))
+	step("3 is not removed from Hello", []string{"Hot spot 3 set"}, press("VO+Shift+3"))
+	step("jump 3", []string{"Hello"}, press("VO+3"))
+	step("remove 3", []string{"Hot spot 3 removed"}, press("VO+Shift+3"))
+	to(4)
+	step("set 5 on loose text", []string{"Hot spot 5 set"}, press("VO+Shift+5"))
+	step("watch 5", []string{"Watching hot spot 5"}, press("VO+Command+Shift+5"))
+	to(5)
+	step("jump 5", []string{"Loose text"}, press("VO+5"))
+	to(5)
+	step("unrelated change", nil, js(`document.getElementById('m').lastChild.textContent = ' later'`))
+}

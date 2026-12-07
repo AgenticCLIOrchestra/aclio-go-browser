@@ -558,7 +558,7 @@ const announcerJS = `(() => {
     if (t === 'select') return Array.from(el.selectedOptions, (o) => o.text).join(', ');
     return el.getAttribute('aria-valuetext') || el.getAttribute('aria-valuenow') || null;
   };
-  const hotText = (el) => { const v = hotValue(el); return v !== null ? v : (el.innerText || el.textContent || ''); };
+  const hotText = (el) => { if (el.nodeType !== 1) return el.data || ''; const v = hotValue(el); return v !== null ? v : (el.innerText || el.textContent || ''); };
   const checkHotSpots = () => {
     for (const [spot, s] of hotSpots) {
       const el = s.ref.deref();
@@ -567,7 +567,7 @@ const announcerJS = `(() => {
       if (text === s.text) continue;
       s.text = text;
       const cur = cursorEl(), st = cur && statusOf(cur);
-      if ((el === cur && hotValue(el) !== null) || (st && st.contains(el))) continue;
+      if ((el === cur && el.nodeType === 1 && hotValue(el) !== null) || (st && st.contains(el))) continue;
       const r = regionOf(el);
       push({ kind: 'cursor', json: JSON.stringify({ what: 'hotspot', spot, text, live: !!r && r.politeness !== 'off' }) });
     }
@@ -688,11 +688,11 @@ const announcerJS = `(() => {
       const t = el && tableOf(el);
       return t && t.querySelector('[aria-expanded]') ? t : undefined;
     },
-    // hotspot watches n (its element, for a text node) as the item of a hot
+    // hotspot watches n (an element or a text node alone) as the item of a hot
     // spot (on), its entries carrying spot (its backendDOMNodeId), or no
     // longer.
     hotspot: (n, spot, on) => {
-      const el = n && (n.nodeType === 1 ? n : n.parentElement);
+      const el = n && (n.nodeType === 1 || n.nodeType === 3 ? n : null);
       if (!on || !el) { hotSpots.delete(spot); return; }
       hotSpots.set(spot, { ref: new WeakRef(el), text: hotText(el) });
     },

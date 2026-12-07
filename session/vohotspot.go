@@ -118,16 +118,19 @@ func voSpotItem(a *announcer, buf *vbuf, id int) (voItem, bool) {
 }
 
 // voHotSpotAnchor is the backendDOMNodeId a hot spot on buffer node n is
-// kept on: a text item's element (the page replacing its text, as a chat
+// kept on: a text item's element when the text is all it holds (the page replacing its text, as a chat
 // or status line does, makes a new text node), else n's own; 0 for none.
 func voHotSpotAnchor(buf *vbuf, n int) int {
 	if n < 0 {
 		return 0
 	}
-	if p := buf.nodes[n].parent; buf.nodes[n].internal == "StaticText" && p >= 0 && buf.nodes[p].ax.BackendNodeID != 0 {
-		return buf.nodes[p].ax.BackendNodeID
+	nd := buf.nodes[n]
+	if p := nd.parent; nd.internal == "StaticText" && p >= 0 && p != buf.root && len(buf.nodes[p].children) == 1 && buf.nodes[p].ax.BackendNodeID != 0 {
+		if r := buf.nodes[p].ax.Role; r == nil || (r.Value != "RootWebArea" && r.Value != "WebArea") {
+			return buf.nodes[p].ax.BackendNodeID
+		}
 	}
-	return buf.nodes[n].ax.BackendNodeID
+	return nd.ax.BackendNodeID
 }
 
 // voHotSpotItem is the item of the hot spot kept on backendDOMNodeId id
