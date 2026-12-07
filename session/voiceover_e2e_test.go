@@ -1174,13 +1174,15 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 // "vertical splitter". VO-P reads the marker with the item's text. NVDA
 // hears none of it.
 func TestE2EVoiceOverListMarkers(t *testing.T) {
+	const dlHint = "To start interacting with the items in this definition list, press Control-Option-Shift-Down Arrow."
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Lists</title>
 <ul><li>Apples</li><li>Pears</li></ul>
 <hr>
 <ol><li>Wash</li><li>Peel</li></ol>
 <div role="separator" aria-orientation="vertical"></div>
-<p>End</p>`), "/")
+<p>End</p>
+<dl><dt>Apple</dt><dd>Red</dd><dt>Pear</dt><dd>Green</dd></dl>`), "/")
 	for _, c := range []struct {
 		key  string
 		want []string
@@ -1195,6 +1197,14 @@ func TestE2EVoiceOverListMarkers(t *testing.T) {
 		{"VO+ArrowRight", []string{"2.", "Peel", "2 of 2"}},
 		{"VO+ArrowRight", []string{"vertical splitter"}},
 		{"VO+ArrowRight", []string{"End"}},
+		// A <dl>'s terms say their number among its terms (TetraLogical:
+		// "the current dt list item number out of the overall number of dt
+		// elements is also announced"); its definitions don't.
+		{"VO+ArrowRight", []string{"definition list", dlHint}},
+		{"VO+Shift+ArrowDown", []string{"(sound: interact)", "Apple", "term", "1 of 2"}},
+		{"VO+ArrowRight", []string{"Red", "definition"}},
+		{"VO+ArrowRight", []string{"Pear", "term", "2 of 2"}},
+		{"VO+ArrowRight", []string{"Green", "definition"}},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
@@ -1210,7 +1220,7 @@ func TestE2EVoiceOverListMarkers(t *testing.T) {
 		items = append(items, it.text)
 	}
 	a.mu.Unlock()
-	if want := []string{"bullet Apples", "bullet Pears", "1. Wash", "2. Peel", "End"}; !reflect.DeepEqual(items, want) {
+	if want := []string{"bullet Apples", "bullet Pears", "1. Wash", "2. Peel", "End", "Apple", "Red", "Pear", "Green"}; !reflect.DeepEqual(items, want) {
 		t.Errorf("Item Chooser %q, want %q", items, want)
 	}
 }
@@ -2253,9 +2263,10 @@ const roleWordsPage = `<!doctype html><title>Role words</title>
 <div role="tooltip" tabindex="0">Tip</div>
 <div role="treegrid" tabindex="0" aria-label="Files"><div role="row"><div role="gridcell">a.go</div></div></div>
 <blockquote>Quoted</blockquote>
-<dl><dt>Tea</dt><dd>Hot</dd></dl>
+<dl><dt>Tea</dt><dd>Hot</dd><dt>Milk</dt><dd>Cold</dd></dl>
 <p><input type="search" aria-label="Query"> <input type="password" aria-label="PIN"> <select aria-label="Size"><option>Small</option><option selected>Medium</option></select></p>
 <p><button aria-haspopup="dialog">Share</button> <input type="radio" name="r" aria-label="Red"> <input type="file" aria-label="Photo"></p>
+<p><progress tabindex="0" value="0.4"></progress> <progress tabindex="0" aria-label="Copy" value="40" max="200"></progress> <meter tabindex="0" aria-label="Disk" value="0.5"></meter></p>
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`
 
 // VoiceOver says the role Chromium gives it as AXRoleDescription: a text
@@ -2301,6 +2312,11 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 		{`[aria-haspopup="dialog"]`, []string{"Share", "dialog pop-up", "button"}},
 		{`[type="radio"]`, []string{"Red", "unselected", "radio button", "1 of 1"}},
 		{`[type="file"]`, []string{"No file chosen", "Photo", "file upload button"}},
+		// A progress bar's value as a percentage of its range, a meter's
+		// value before its name (TetraLogical's VoiceOver with Chrome).
+		{`progress:not([aria-label])`, []string{"40 percent", "progress indicator"}},
+		{`progress[aria-label="Copy"]`, []string{"Copy", "20 percent", "progress indicator"}},
+		{`meter`, []string{"0.5", "Disk", "level indicator"}},
 	} {
 		if err := b.active.Focus(c.sel); err != nil {
 			t.Fatal(err)
@@ -2368,6 +2384,12 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 	}
 	if !saw("definition list") {
 		t.Errorf("VO+ArrowRight past the tree grid: VoiceOver %q, want \"definition list\" among them", heard)
+	}
+	// A term with its number among the list's terms (TetraLogical: "the
+	// current dt list item number out of the overall number of dt elements
+	// is also announced").
+	if !slices.ContainsFunc(heard, func(vo []string) bool { return slices.Equal(vo, []string{"Tea", "term", "1 of 2"}) }) {
+		t.Errorf("VO+ArrowRight past the tree grid: VoiceOver %q, want [\"Tea\" \"term\" \"1 of 2\"] among them", heard)
 	}
 }
 
@@ -2537,6 +2559,31 @@ func TestE2EVoiceOverListMarkerGroupItems(t *testing.T) {
 	for i, want := range map[int][]string{1: {"bullet", "See"}, 5: {"bullet", "Fruit"}} {
 		if !reflect.DeepEqual(all[i], want) {
 			t.Errorf("VO+ArrowRight %d: %q, want %q", i+1, all[i], want)
+		}
+	}
+}
+
+// A role="term" outside a <dl> says no position (TetraLogical's is a <dt>'s
+// number among the <dl>'s dt elements), and a <dt> with an explicit role
+// counts like any other, through a <div> that groups terms.
+func TestE2EVoiceOverInlineTerm(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Terms</title>
+<p>A <span role="term">widget</span> is a thing. A <span role="term">gadget</span> too.</p>
+<dl><dt role="term">R1</dt><dd>q</dd><div><dt role="term">R2</dt><dd>w</dd></div></dl>`), "/")
+	heard := map[string]bool{}
+	for i := 0; i < 12; i++ {
+		_, vo, _ := browseStep(t, b, press("VO+ArrowRight"))
+		heard[strings.Join(vo, "|")] = true
+	}
+	for _, bad := range []string{"widget|term|1 of 2", "gadget|term|2 of 2", "R1|term|1 of 1"} {
+		if heard[bad] {
+			t.Errorf("VoiceOver said %q", bad)
+		}
+	}
+	for _, want := range []string{"R1|term|1 of 2", "R2|term|2 of 2", "widget|term", "gadget|term"} {
+		if !heard[want] {
+			t.Errorf("VoiceOver never said %q; heard %v", want, heard)
 		}
 	}
 }

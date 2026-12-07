@@ -45,16 +45,23 @@ x.addEventListener('click', () => x.setAttribute('aria-expanded', x.getAttribute
 	// The page changing it, the cursor on it, is heard the same.
 	step("page checks it", []string{"checked"}, nil, js(`document.getElementById('c').setAttribute('aria-checked', 'true')`))
 
-	// A progress bar under the cursor: its new value; NVDA beeps as before.
+	// A progress bar under the cursor: its new value as a percentage of its
+	// range (0 to 100 here); NVDA beeps as before.
 	browseStep(t, b, press("VO+ArrowRight"))
 	setP := func(v string) action.Action {
 		return js(`document.getElementById('p').setAttribute('aria-valuenow', '` + v + `')`)
 	}
-	step("progress 40", []string{"40"}, []string{"(sound: progress beep 40%)"}, setP("40"))
+	step("progress 40", []string{"40 percent"}, []string{"(sound: progress beep 40%)"}, setP("40"))
 	SetVoiceOverProgressChanges(b, preset.VoiceOverProgressPlayTone)
 	step("progress 50, play tone", []string{voProgressTone}, []string{"(sound: progress beep 50%)"}, setP("50"))
 	SetVoiceOverProgressChanges(b, preset.VoiceOverProgressDoNothing)
 	step("progress 60, do nothing", nil, []string{"(sound: progress beep 60%)"}, setP("60"))
+	// Of a range of 0 to 200, 100 is 50 percent to VoiceOver; NVDA's beep
+	// is unchanged, by the value as it is.
+	SetVoiceOverProgressChanges(b, preset.VoiceOverProgressSpeakUpdate)
+	do(t, b, js(`document.getElementById('p').setAttribute('aria-valuemax', '200')`))
+	TakeAnnouncements(b)
+	step("progress 100 of 200", []string{"50 percent"}, []string{"(sound: progress beep 100%)"}, setP("100"))
 
 	// VO+Backslash on an unfocusable aria-expanded element.
 	browseStep(t, b, press("VO+ArrowRight"))

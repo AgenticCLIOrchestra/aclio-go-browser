@@ -2,6 +2,7 @@ package preset
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -131,6 +132,11 @@ const (
 	// voSelectPopupWord is a native <select>'s popup state: TetraLogical
 	// heard "[value], [name], menu pop-up, collapsed, button" in Chrome.
 	voSelectPopupWord = "menu pop-up"
+	// voPercentWord follows a progress bar's value, which VoiceOver says as a
+	// percentage of its range (voiceOverValue): TetraLogical heard "current
+	// percentage value" without its words. Low confidence on the form "40
+	// percent".
+	voPercentWord = "percent"
 )
 
 // voPopupWords are the states VoiceOver says, before the role word
@@ -191,10 +197,14 @@ func withRole(m map[string]string, role, word string) map[string]string {
 
 // setRoles are the roles VoiceOver gives a position in ("2 of 5"); NVDA
 // reads one for any role Chromium gives one (see announceElementNVDAWith).
+// A description list's term (<dt>) is said with its number among the
+// list's terms: TetraLogical (VoiceOver with Chrome 139): "in Chrome, the
+// current dt list item number out of the overall number of dt elements is
+// also announced".
 var setRoles = map[string]bool{
 	"radio": true, "option": true, "tab": true, "menuitem": true,
 	"menuitemcheckbox": true, "menuitemradio": true, "treeitem": true,
-	"listitem": true,
+	"listitem": true, "term": true,
 }
 
 // Announce returns what a screen reader says when cur is focused (or
@@ -218,8 +228,8 @@ var setRoles = map[string]bool{
 //     nothing (an empty slice).
 //
 // The wording is modelled on VoiceOver. The order within an element is name,
-// value, states, role, position, description (a native <select> and a file
-// input say their value before their name).
+// value, states, role, position, description (a native <select>, a file
+// input and a meter say their value before their name).
 func Announce(cur, prev *FocusedElement, lang Language) []string {
 	return AnnounceWith(cur, prev, lang, VoiceOverOptions{})
 }
@@ -368,6 +378,11 @@ type element struct {
 	// nameFromContents is set when its name comes from its contents
 	// (Chromium's NameFrom kContents).
 	nameFromContents bool
+	// nameFromLabelledBy is set when its name comes from aria-labelledby.
+	nameFromLabelledBy bool
+	// valueText is set when value is a value text (Chromium's, else
+	// aria-valuetext), not the number.
+	valueText bool
 	// cell is where it is in its table, when it is a table cell.
 	cell *BrowseTableCell
 	// tableRows and tableColumns are its size, when it is a table.
@@ -383,18 +398,25 @@ type element struct {
 // nameFromContents reports whether the name sources give a name that comes
 // from the element's contents: the first one not superseded is "contents".
 func nameFromContents(sources []NameSource) bool {
+	return nameFrom(sources) == "contents"
+}
+
+// nameFrom is where the name sources' name comes from: the first one not
+// superseded's From; "" for none.
+func nameFrom(sources []NameSource) string {
 	for _, ns := range sources {
 		if !ns.Superseded {
-			return ns.From == "contents"
+			return ns.From
 		}
 	}
-	return false
+	return ""
 }
 
 func elementOf(fe *FocusedElement) element {
 	return element{
 		ignored: fe.Ignored, role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name),
 		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
+		valueText: hasValueText(fe.ValueText, fe.Aria), nameFromLabelledBy: nameFrom(fe.NameSources) == "aria-labelledby",
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
 		nvdaPosInSet: fe.NVDAPosInSet, nvdaSetSize: fe.NVDASetSize,
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
@@ -410,6 +432,7 @@ func descendantOf(ad *ActiveDescendant) element {
 	return element{
 		ignored: ad.Ignored, role: deref(ad.Role), chromeRole: ad.ChromeRole, name: deref(ad.Name),
 		value: spokenValue(ad.Value, ad.ValueText, ad.Aria), description: deref(ad.Description),
+		valueText: hasValueText(ad.ValueText, ad.Aria), nameFromLabelledBy: nameFrom(ad.NameSources) == "aria-labelledby",
 		state: ad.AXState, posInSet: derefInt(ad.PosInSet), setSize: derefInt(ad.SetSize),
 		nvdaPosInSet: ad.NVDAPosInSet, nvdaSetSize: ad.NVDASetSize,
 		lastTreeLevel: ad.LastTreeLevel, trackLevel: ad.TrackTreeLevel,
@@ -429,9 +452,56 @@ func spokenValue(value, valueText *string, aria map[string]string) string {
 	return deref(value)
 }
 
-// announceElement is e announced in full: name, value (an empty field's
-// placeholder in its place; a native <select>'s and a file input's value
-// comes before the name: "Medium, Size, menu pop-up, collapsed, button"),
+// hasValueText reports whether spokenValue gives a value text, not the value.
+func hasValueText(valueText *string, aria map[string]string) bool {
+	return deref(valueText) != "" || aria["aria-valuetext"] != ""
+}
+
+// voiceOverValue is the value VoiceOver says for e (its words; NVDA's are
+// e.value): a progress bar's number as a percentage of its range
+// (progressPercent); anything else's, or a progress bar's value text, as it
+// is. TetraLogical (VoiceOver with Chrome 139 on macOS 15.5, VO-mac.html):
+// "accessible name (if present) + current percentage value + 'progress
+// indicator'". Chromium gives VoiceOver the number with its minimum and
+// maximum (ax_platform_node_cocoa.mm), and VoiceOver makes the percentage.
+func voiceOverValue(e element) string {
+	if e.role != "progressbar" || e.valueText || e.value == "" {
+		return e.value
+	}
+	if p, ok := progressPercent(e.value, e.state.ValueMin, e.state.ValueMax); ok {
+		return p
+	}
+	return e.value
+}
+
+// progressPercent is value, a progress bar's number, as VoiceOver says it:
+// round((value - min) / (max - min) × 100) followed by voPercentWord ("40
+// percent"). min and max are Chromium's; it always gives them (0 and 1 for a
+// native <progress> without max, HTMLProgressElement's, 0 and 100 for ARIA's
+// defaults), and 0 and 100 stand in when one is missing. False when value
+// isn't a number or the range is empty.
+func progressPercent(value string, valueMin, valueMax *float64) (string, bool) {
+	v, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+	if err != nil {
+		return "", false
+	}
+	lo, hi := 0.0, 100.0
+	if valueMin != nil {
+		lo = *valueMin
+	}
+	if valueMax != nil {
+		hi = *valueMax
+	}
+	if hi <= lo {
+		return "", false
+	}
+	return strconv.Itoa(int(math.Round((v-lo)/(hi-lo)*100))) + " " + voPercentWord, true
+}
+
+// announceElement is e announced in full: name, value (voiceOverValue; an
+// empty field's placeholder in its place; a native <select>'s, a file
+// input's and a meter's value comes before the name: "Medium, Size, menu
+// pop-up, collapsed, button"; a meter named by aria-labelledby says none),
 // states, role, a table's size, a table cell's
 // headers and coordinates (after before, the cell spoken before it, nil for
 // none: see cellSpeechVoiceOver), a header's sort direction
@@ -443,15 +513,22 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 		return nil
 	}
 	var out []string
+	value := voiceOverValue(e)
+	if isMeter(e) && e.nameFromLabelledBy {
+		// TetraLogical: "If the [meter] element is labelled using the
+		// aria-labelledby attribute, the value is not announced by VO in
+		// Chrome."
+		value = ""
+	}
 	if valueFirst(e) {
-		out = appendNonEmpty(out, e.value)
-		if e.name != e.value {
+		out = appendNonEmpty(out, value)
+		if e.name != value {
 			out = appendNonEmpty(out, e.name)
 		}
 	} else {
 		out = appendNonEmpty(out, e.name)
-		if e.value != e.name {
-			out = appendNonEmpty(out, e.value)
+		if value != e.name {
+			out = appendNonEmpty(out, value)
 		}
 	}
 	// An empty field's placeholder (Chromium's AXPlaceholderValue), in its
@@ -474,11 +551,18 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 }
 
 // valueFirst reports whether VoiceOver says e's value before its name: a
-// native <select>'s and a file input's (TetraLogical: "[value] + [name] +
-// 'menu pop-up collapsed, button'", "No file selected/file name + label +
-// 'file upload button'").
+// native <select>'s, a file input's and a meter's (TetraLogical: "[value] +
+// [name] + 'menu pop-up collapsed, button'", "No file selected/file name +
+// label + 'file upload button'", "current value + fallback
+// content/accessible name + 'level indicator'"). The fallback content is not
+// modelled as a name (Chromium gives a meter none), so only the value says.
 func valueFirst(e element) bool {
-	return isSelect(e) || isFileInput(e)
+	return isSelect(e) || isFileInput(e) || isMeter(e)
+}
+
+// isMeter reports whether e is a meter (a <meter> or role=meter).
+func isMeter(e element) bool {
+	return e.role == "meter"
 }
 
 // isSelect reports whether e is a combo box that isn't typed into (a native
@@ -518,8 +602,8 @@ func changedItems(e, before element, w wording, editable bool) []string {
 		return nil
 	}
 	var out []string
-	if e.value != before.value && !editable {
-		out = appendNonEmpty(out, e.value)
+	if v := voiceOverValue(e); v != voiceOverValue(before) && !editable {
+		out = appendNonEmpty(out, v)
 	}
 	was := stateWords(before, w)
 	for _, s := range stateWords(e, w) {

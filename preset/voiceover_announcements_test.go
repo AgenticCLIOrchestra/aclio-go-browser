@@ -61,14 +61,18 @@ func TestVoiceOverRowCount(t *testing.T) {
 }
 
 // A progress bar's value as VoiceOver hears it: its valuetext, else its
-// value; anything else isn't one.
+// value as a percentage of its range (0 to 100 when Chromium gives none);
+// anything else isn't one.
 func TestVoiceOverProgressValue(t *testing.T) {
 	for _, c := range []struct {
 		fe   *FocusedElement
 		want string
 		ok   bool
 	}{
-		{&FocusedElement{Role: ptr("progressbar"), Value: ptr("40")}, "40", true},
+		{&FocusedElement{Role: ptr("progressbar"), Value: ptr("40")}, "40 percent", true},
+		{&FocusedElement{Role: ptr("progressbar"), Value: ptr("40"), AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(200.0)}}, "20 percent", true},
+		{&FocusedElement{Role: ptr("progressbar"), Value: ptr("0.4000000059604645"), AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(1.0)}}, "40 percent", true},
+		{&FocusedElement{Role: ptr("progressbar"), Value: ptr("2"), Aria: map[string]string{"aria-valuetext": "Step 2"}}, "Step 2", true},
 		{&FocusedElement{Role: ptr("progressbar"), Value: ptr("2"), AXState: AXState{ValueText: ptr("Step 2")}}, "Step 2", true},
 		{&FocusedElement{Role: ptr("slider"), Value: ptr("40")}, "", false},
 		{nil, "", false},
@@ -76,5 +80,14 @@ func TestVoiceOverProgressValue(t *testing.T) {
 		if got, ok := VoiceOverProgressValue(c.fe); got != c.want || ok != c.ok {
 			t.Errorf("%+v: %q %v, want %q %v", c.fe, got, ok, c.want, c.ok)
 		}
+	}
+}
+
+// NVDA's progress value (its beeps and speech) stays Chromium's value, not
+// VoiceOver's percentage.
+func TestNVDAProgressValueUnchanged(t *testing.T) {
+	fe := &FocusedElement{Role: ptr("progressbar"), Value: ptr("40"), AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(200.0)}}
+	if got, ok := NVDAProgressValue(fe); got != "40" || !ok {
+		t.Errorf("NVDAProgressValue = %q %v, want \"40\" true", got, ok)
 	}
 }

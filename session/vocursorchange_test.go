@@ -8,8 +8,9 @@ import (
 )
 
 // What VoiceOver says as the item under its cursor changes: what focus
-// speech says for the same change, a progress bar its new value per its
-// setting; nothing without a known item before, or for another element.
+// speech says for the same change, a progress bar its new value (a
+// percentage of its range) per its setting; nothing without a known item
+// before, or for another element.
 func TestVoCursorStateSpeech(t *testing.T) {
 	box := func(checked string) *preset.FocusedElement {
 		return &preset.FocusedElement{NodeID: 5, Role: ptr("checkbox"), Name: ptr("Agree"), AXState: preset.AXState{Checked: ptr(checked)}}
@@ -19,6 +20,12 @@ func TestVoCursorStateSpeech(t *testing.T) {
 	}
 	bar := func(v string) *preset.FocusedElement {
 		return &preset.FocusedElement{NodeID: 7, Role: ptr("progressbar"), Name: ptr("Upload"), Value: ptr(v)}
+	}
+	ranged := func(v string) *preset.FocusedElement {
+		b := bar(v)
+		b.ValueMin, b.ValueMax = new(float64), new(float64)
+		*b.ValueMax = 200
+		return b
 	}
 	stepBar := &preset.FocusedElement{NodeID: 7, Role: ptr("progressbar"), Name: ptr("Upload"), Value: ptr("2"), AXState: preset.AXState{ValueText: ptr("Step 2")}}
 	def := voAnnounceSettings{}
@@ -36,7 +43,8 @@ func TestVoCursorStateSpeech(t *testing.T) {
 		{"no change", def, box("true"), box("true"), []string{}},
 		{"unknown before", def, box("true"), nil, nil},
 		{"another element", def, box("true"), disclosure(false), nil},
-		{"progress", def, bar("40"), bar("10"), []string{"40"}},
+		{"progress", def, bar("40"), bar("10"), []string{"40 percent"}},
+		{"progress of its range", def, ranged("100"), ranged("40"), []string{"50 percent"}},
 		{"progress valuetext", def, stepBar, bar("1"), []string{"Step 2"}},
 		{"progress unchanged", def, bar("40"), bar("40"), nil},
 		{"progress tone", tone, bar("40"), bar("10"), []string{voProgressTone}},

@@ -98,12 +98,13 @@ func TestE2EProgressBarUpdates(t *testing.T) {
 	}
 
 	// A focused bar that beeps doesn't also speak its value (VoiceOver
-	// still does); one whose value isn't a number speaks it.
+	// still does, as a percentage of its range); one whose value isn't a
+	// number speaks it.
 	do(t, b, js(`const p = document.getElementById('p'); p.tabIndex = 0; p.focus()`))
 	time.Sleep(300 * time.Millisecond)
 	TakeAnnouncements(b)
 	do(t, b, js(`document.getElementById('p').setAttribute('aria-valuenow', '50')`))
-	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(nvda, []string{"(sound: progress beep 50%)"}) || !reflect.DeepEqual(vo, []string{"50"}) {
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(nvda, []string{"(sound: progress beep 50%)"}) || !reflect.DeepEqual(vo, []string{"50 percent"}) {
 		t.Errorf("focused 50: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	do(t, b, js(`document.getElementById('p').setAttribute('aria-valuetext', 'Step 2')`))
