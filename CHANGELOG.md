@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.197.0] - 2026-12-07
+
+### Added
+- NVDA speaks the page's new title when a script changes `document.title` while the document is its focus (no element focused: after a page load that focused nothing, in browse mode, after focus was lost): Chromium fires `EVENT_OBJECT_NAMECHANGE` on the root web area, whose name comes from `<title>` (its name source in CDP's accessibility tree, not its contents), and `NVDAObject.event_nameChange` speaks the name of NVDA's focus (`speakObjectProperties(name=True, reason=OutputReason.CHANGE)`). One utterance ("Settings – App"), in browse and focus mode alike, through NVDA's symbols and speech mode (on-demand: silent; beeps: one beep), kept as NVDA+X's last speech (`session/titlechange.go`). The page script watches the active tab's top document's `<title>` once it has loaded (a `title` queue entry); nothing is said for an unchanged title, a title set while the page loads (the page load says it), a change while an element has focus, or asleep
+- `TestE2EDocumentTitleChange` covers it, and checks the root's name source through CDP
+- The README (focus lost, page load) and `agent/SCREEN_READER.md` describe it
+
+### Changed
+- VoiceOver is unchanged: its feed hears nothing of a title change
+
 ## [0.196.1] - 2026-12-07
 
 ### Fixed
@@ -2249,6 +2259,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.197.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.196.1...v0.197.0
 [0.196.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.196.0...v0.196.1
 [0.196.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.195.0...v0.196.0
 [0.195.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.194.0...v0.195.0

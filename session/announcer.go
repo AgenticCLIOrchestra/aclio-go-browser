@@ -71,6 +71,9 @@ type announcer struct {
 	// voLoad is what VoiceOver speaks when a page loads, after its title
 	// (pageload.go).
 	voLoad voLoadSettings
+	// title is the active tab's top document title as NVDA last spoke it on
+	// its page load or a title change (titleChangeNVDA), "" for none yet.
+	title string
 	// voText are VoiceOver's Verbosity > Text settings, as the preset set them
 	// and its Verbosity rotor (VO+V) changed them (voverbosity.go).
 	voText voTextSettings
@@ -101,15 +104,17 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // VoiceOver cursor changed, voCursorChange), {kind: "load", json} entries
 // (the top document loaded, pageLoad), {kind: "anchor", json} entries (the
 // top document scrolled to a fragment's target, scrolledToAnchor), {kind:
-// "select", el} entries (the focused field's selection changed, for NVDA's
-// auto select detection, autoselect.go) and {kind: "clip", text} entries
-// (text the page put on the clipboard, for NVDA+C); next() hands over a
-// focus entry's element (the document when focus was lost), a focusin's JSON
-// behind 'm', a batch's behind 'd', a value entry's behind 'v', a cursor
-// entry's behind 'u', a load entry's behind 'l', an anchor entry's behind
-// 'a', a select entry as 's1' when focus has moved on since (its entry queued
-// after) or 's0', and a clipboard entry's text behind 'c'; node(id) the node
-// a batch, value or cursor entry calls id.
+// "title", json} entries (the top document's title changed after it loaded,
+// titleChangeNVDA), {kind: "select", el} entries (the focused field's
+// selection changed, for NVDA's auto select detection, autoselect.go) and
+// {kind: "clip", text} entries (text the page put on the clipboard, for
+// NVDA+C); next() hands over a focus entry's element (the document when
+// focus was lost), a focusin's JSON behind 'm', a batch's behind 'd', a value
+// entry's behind 'v', a cursor entry's behind 'u', a load entry's behind
+// 'l', an anchor entry's behind 'a', a title entry's behind 't', a select
+// entry as 's1' when focus has moved on since (its entry queued after) or
+// 's0', and a clipboard entry's text behind 'c'; node(id) the node a batch,
+// value or cursor entry calls id.
 //
 // Focus: it queues the focused element on every focusin, on input / change
 // events of the focused element, and on changes to the attributes of the
@@ -471,6 +476,28 @@ const announcerJS = `(() => {
   if (window.top === window && document.readyState !== 'complete') {
     window.addEventListener('load', () => push({ kind: 'load', json: JSON.stringify({ focused: !!focused() }) }), { once: true });
   }
+  // The top document's title changing (its <title>, watched in <head>), for
+  // Go (titleChangeNVDA): the new title, with whether an element has focus
+  // then. A title that didn't change queues nothing. It watches once the
+  // document has loaded, after the load event's handlers: a title set before
+  // is part of the page load, which says it.
+  if (window.top === window) {
+    let lastTitle = null;
+    const titleCheck = () => {
+      const title = document.title;
+      if (title === lastTitle) return;
+      lastTitle = title;
+      push({ kind: 'title', json: JSON.stringify({ title, focused: !!focused() }) });
+    };
+    const watchTitle = () => {
+      const root = document.head || document.documentElement;
+      if (!root) return;
+      lastTitle = document.title;
+      new MutationObserver(titleCheck).observe(root, { childList: true, characterData: true, subtree: true });
+    };
+    if (document.readyState === 'complete') watchTitle();
+    else window.addEventListener('load', () => setTimeout(watchTitle, 0), { once: true });
+  }
   // The top document scrolling to a fragment's target (Blink's
   // scrolled-to-anchor), for Go (scrollanchor.go): a fragment navigation
   // that isn't a history traversal, by a link, a click or a script setting
@@ -670,6 +697,7 @@ const announcerJS = `(() => {
       if (e.kind === 'cursor') return 'u' + e.json;
       if (e.kind === 'load') return 'l' + e.json;
       if (e.kind === 'anchor') return 'a' + e.json;
+      if (e.kind === 'title') return 't' + e.json;
       if (e.kind === 'notify') return 'n' + e.json;
       // A selection entry comes out as 's', then '1' when focus has moved
       // on to another element since (its entry still queued), else '0'.
@@ -860,6 +888,12 @@ func processLocked(a *announcer) {
 			if v != "" && v[0] == 'a' { // the top document scrolled to a fragment's target: NVDA's cursor follows
 				if src.frame == nil {
 					scrolledToAnchor(a, v[1:])
+				}
+				continue
+			}
+			if v != "" && v[0] == 't' { // the top document's title changed: NVDA speaks it when the document is its focus
+				if src.frame == nil {
+					titleChangeNVDA(a, v[1:])
 				}
 				continue
 			}
@@ -1092,7 +1126,8 @@ func focusLostNVDA(a *announcer) {
 		return
 	}
 	from := len(a.said)
-	sayNVDA(a, strings.TrimSpace(title), nvdalocale.T(localeOf(a), "", "document"))
+	a.title = strings.TrimSpace(title) // a change to it queued meanwhile is said here (titleChangeNVDA)
+	sayNVDA(a, a.title, nvdalocale.T(localeOf(a), "", "document"))
 	if !a.batching || len(a.said) == from {
 		return
 	}
@@ -1224,7 +1259,7 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 		doc, back = takeTabDoc(st, p)
 		entered = true
 	}
-	a.page, a.cdp, a.last, a.hint = p, cdp, nil, nil
+	a.page, a.cdp, a.last, a.hint, a.title = p, cdp, nil, nil, ""
 	if a.gate != nil {
 		a.cdp = gatedCDP{CDPSession: cdp, gate: a.gate}
 		setDialogPage(a.gate, p)

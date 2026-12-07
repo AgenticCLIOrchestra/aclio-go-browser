@@ -130,6 +130,15 @@ browse mode NVDA says nothing of it). A keyboard user has lost their place
 there; when the action closed a dialog or removed an item, focus should have
 been moved somewhere sensible. VoiceOver says nothing for it.
 
+NVDA saying the page's title alone ("Settings – App"), with nothing else,
+after an action or while waiting means the page's script changed
+`document.title` while no element had focus (after a page load that focused
+nothing, in browse mode, or after focus was lost): NVDA speaks the new title
+then, in browse and focus mode alike, as a single-page app's route change or
+an unread count ("Inbox (3)") is heard. It says nothing for it while an element
+has focus, asleep, or for a title set while the page loads (the load says it).
+VoiceOver says nothing for it.
+
 After a pause on an item, VoiceOver speaks its hint: how to use it ("To click
 this button, press Control-Option-Space.") and then its help tag, a
 description that isn't from aria-describedby or aria-description (a title),
