@@ -91,9 +91,9 @@ func instructionKind(e element) string {
 			return "button with a popup"
 		case e.state.Editable:
 			// An editable combo box (Chromium's kTextFieldWithComboBox) is
-			// typed into as a text field is, read-only or not (CDP doesn't
-			// report a combo box as read-only). Low confidence: Apple doesn't
-			// print the sentence.
+			// typed into as a text field is, read-only or not (CDP does
+			// report aria-readonly on a combo box). Read-only or not: low
+			// confidence, unlike a read-only textbox, which has no hint.
 			return "text field"
 		default:
 			// A select-only ARIA combo box (kComboBoxMenuButton) opens its
