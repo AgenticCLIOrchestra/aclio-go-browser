@@ -82,6 +82,13 @@ nothing more when its cursor is already on that line, or when the target takes
 focus, which is spoken as any focus move. Otherwise, if NVDA says nothing
 after such a link, its target is missing or has no content.
 
+NVDA saying "<title> document" after an action (the page's title, then
+"document") means focus was lost: the focused element was removed, hidden or
+blurred and nothing took focus, so the page itself has it (in focus mode; in
+browse mode NVDA says nothing of it). A keyboard user has lost their place
+there; when the action closed a dialog or removed an item, focus should have
+been moved somewhere sensible. VoiceOver says nothing for it.
+
 After a pause on an item, VoiceOver speaks its hint: how to use it ("To click
 this button, press Control-Option-Space.") and then its help tag, a
 description that isn't from aria-describedby or aria-description (a title),

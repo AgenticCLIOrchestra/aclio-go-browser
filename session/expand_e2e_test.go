@@ -16,8 +16,9 @@ import (
 // itself (browseMode's collapseOrExpandControl): NVDA focuses it, saying
 // nothing, and hands it the key; a collapsed one puts NVDA in focus mode,
 // with its sound, then the page expands it ("expanded"). Focus landing on
-// it again brings NVDA back to browse mode. Anywhere else the keys move by
-// sentence.
+// it again next brings NVDA back to browse mode; focus lost to the document
+// first ("<title> document") forgets it, NVDA staying in focus mode.
+// Anywhere else the keys move by sentence.
 func TestE2ECollapseOrExpand(t *testing.T) {
 	e2e(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -35,7 +36,7 @@ c.addEventListener('keydown', (e) => {
     const open = e.key === 'ArrowDown'; l.hidden = !open; c.setAttribute('aria-expanded', open);
     e.preventDefault();
   }
-  if (e.key === 'Enter') { l.hidden = true; c.setAttribute('aria-expanded', false); c.blur(); setTimeout(() => c.focus(), 20); }
+  if (e.key === 'Enter') { l.hidden = true; c.setAttribute('aria-expanded', false); c.blur(); setTimeout(() => c.focus(), 300); }
 });
 </script>`)
 	}))
@@ -55,13 +56,15 @@ c.addEventListener('keydown', (e) => {
 	if got := NVDAMode(b); got != action.NVDAModeFocus {
 		t.Errorf("mode = %q, want focus", got)
 	}
-	wait := action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 100}}
-	// The page collapses it, then focus leaves it and comes back.
-	if nvda, _, _ := browseStep(t, b, press("Enter"), wait); !reflect.DeepEqual(nvda, []string{"(sound: browse mode)", "City", "combo box", "collapsed", "blank"}) { // an empty editable combo box
-		t.Errorf("Enter, focus back on it: NVDA %q", nvda)
+	// The page collapses it and blurs it (the document has focus: NVDA says
+	// so, and forgets the expanded control), then focuses it again, NVDA
+	// staying in focus mode.
+	wait := action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 500}}
+	if nvda, _, _ := browseStep(t, b, press("Enter"), wait); !reflect.DeepEqual(nvda, []string{"Expand", "document", "City", "combo box", "collapsed", "blank"}) { // an empty editable combo box
+		t.Errorf("Enter, focus lost and back on it: NVDA %q", nvda)
 	}
-	if got := NVDAMode(b); got != action.NVDAModeBrowse {
-		t.Errorf("mode after focus returned = %q, want browse", got)
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Errorf("mode after focus returned = %q, want focus", got)
 	}
 	// VoiceOver's VO-Backslash opens and closes a disclosure triangle (a
 	// <summary>) by clicking it; the state change is heard as any is, as

@@ -50,6 +50,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The README's "VoiceOver's keys and the VoiceOver cursor", `agent/SCREEN_READER.md` and the agent's VoiceOver guide describe them
 
+## [0.182.0] - 2026-12-07
+
+### Fixed
+- Focus lost is spoken as NVDA speaks it. When the focused element is removed from the DOM, hidden (`display:none`, `hidden`, `inert`) or blurred (`element.blur()`), or a same-page link's target can't take focus and Chrome clears it, Chromium makes the top document the focus (`BrowserAccessibilityManager::GetFocusFromThisOrDescendantFrame`) and NVDA gets a focus event on it. In focus mode browseMode's `event_gainFocus` passes it on and NVDA says "<title> document", in its speech mode, cutting off the focus speech of the elements focus left in the batch, staying in focus mode with no sound. In browse mode it says nothing, its cursor staying where it was. Before, NVDA said nothing in either mode
+- The page notices a removed focused element too: Chrome fires no `focusout` for it, so the announcer's MutationObserver checks whether `document.activeElement` fell back to the body or the element last recorded left the DOM, and queues the loss once
+- A focus queued straight after the loss, before it is processed, wins, as NVDA's focus events coalesce. Asleep NVDA says nothing
+- The document's focus event forgets the control Alt+ArrowDown expanded, as `event_gainFocus` forgets `currentExpandedControl` on any focus event: focus lost and then back on the control leaves NVDA in focus mode
+- VoiceOver's feed is unchanged: the speech is NVDA's alone
+- The new `TestE2EFocusLost` covers it. `TestE2ECollapseOrExpand`, `TestE2EBrowseSamePageLink` and `TestE2EVoiceOverCursorSamePageLink` now expect the document's speech where focus is lost
+
+### Changed
+- The README's focus announcements, same-page links and expanding a control, and `agent/SCREEN_READER.md`, describe it
+
 ## [0.180.0] - 2026-12-06
 
 ### Fixed

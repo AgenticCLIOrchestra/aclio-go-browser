@@ -153,9 +153,11 @@ func TestE2EBrowseSamePageLink(t *testing.T) {
 		t.Errorf("Tab from the target: focus on %q, NVDA %q; want Next read", got, nvda)
 	}
 	// In focus mode, a script moving to a fragment: NVDA reads its line.
+	// The target can't take focus, so Chrome clears it (from the Next link):
+	// the document has focus, which NVDA says in focus mode.
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	nvda, vo, _ := browseStep(t, b, js(`location.hash = 'one'`))
-	if want := []string{"One", "link", "Menu"}; !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+	if want := []string{"One", "link", "Menu", "Blank", "document"}; !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
 		t.Errorf("location.hash in focus mode: NVDA %q (VoiceOver %q), want NVDA %q", nvda, vo, want)
 	}
 	// history.pushState changes the URL without scrolling: nothing.

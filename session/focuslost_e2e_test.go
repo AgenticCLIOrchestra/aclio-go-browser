@@ -1,0 +1,87 @@
+package session
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+)
+
+const focusLostPage = `<!doctype html><html lang="en"><head><title>Lost</title></head><body><p>Start</p></body></html>`
+
+// Focus lost (the focused element removed, hidden with display:none, or
+// blurred): Chromium makes the document the focus, and NVDA in focus mode
+// says "<title> document" (browseMode's event_gainFocus on its root, passed
+// on in pass-through), staying in focus mode with no sound. In browse mode it
+// says nothing. VoiceOver says nothing for it either way. A focus coming
+// straight after wins.
+func TestE2EFocusLost(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, focusLostPage), "/")
+	// setUp inserts html and focuses its element #<id>, taking what that said.
+	setUp := func(html, id string) {
+		t.Helper()
+		do(t, b, js(`document.body.insertAdjacentHTML('beforeend', `+"`"+html+"`"+`); document.getElementById('`+id+`').focus()`))
+		heardBoth(t, b, "", 500*time.Millisecond)
+	}
+	cases := []struct {
+		label, html, lose string
+	}{
+		{"removed", `<button id="ID">Remove me</button>`, `document.getElementById('ID').remove()`},
+		{"hidden", `<input id="ID" aria-label="Name">`, `document.getElementById('ID').style.display = 'none'`},
+		{"blurred", `<button id="ID">Blur me</button>`, `document.getElementById('ID').blur()`},
+	}
+	for _, mode := range []action.NVDAMode{action.NVDAModeFocus, action.NVDAModeBrowse} {
+		for _, c := range cases {
+			id := string(mode) + c.label
+			html := strings.ReplaceAll(c.html, "ID", id)
+			setUp(html, id)
+			if mode == action.NVDAModeBrowse {
+				do(t, b, nvdaMode(action.NVDAModeBrowse))
+				heardBoth(t, b, "", 300*time.Millisecond)
+			} else if got := NVDAMode(b); got != action.NVDAModeFocus {
+				t.Fatalf("%s %s: mode before %q", mode, c.label, got)
+			}
+			do(t, b, js(strings.ReplaceAll(c.lose, "ID", id)))
+			last, wait := "document", 2*time.Second
+			var want []string
+			if mode == action.NVDAModeFocus {
+				want = []string{"Lost", "document"}
+			} else {
+				last, wait = "", 700*time.Millisecond
+			}
+			vo, nvda := heardBoth(t, b, last, wait)
+			if len(nvda) == 0 && len(want) == 0 {
+				nvda = nil
+			}
+			if !reflect.DeepEqual(nvda, want) {
+				t.Errorf("%s mode, %s: NVDA %q, want %q", mode, c.label, nvda, want)
+			}
+			if len(vo) != 0 {
+				t.Errorf("%s mode, %s: VoiceOver %q, want nothing", mode, c.label, vo)
+			}
+			if got := NVDAMode(b); got != mode {
+				t.Errorf("%s mode, %s: mode after %q", mode, c.label, got)
+			}
+			// Lost once: nothing more after.
+			if vo, nvda := heardBoth(t, b, "", 300*time.Millisecond); len(vo)+len(nvda) != 0 {
+				t.Errorf("%s mode, %s: then VoiceOver %q, NVDA %q", mode, c.label, vo, nvda)
+			}
+		}
+		do(t, b, nvdaMode(action.NVDAModeFocus))
+		heardBoth(t, b, "", 300*time.Millisecond)
+	}
+
+	// A focus straight after the loss wins: NVDA says only the new focus.
+	setUp(`<button id="gone">Gone</button><button id="next">Next</button>`, "gone")
+	do(t, b, js(`document.getElementById('gone').remove(); document.getElementById('next').focus()`))
+	vo, nvda := heardBoth(t, b, "button", 2*time.Second)
+	if want := []string{"Next", "button"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("removed then focus: NVDA %q, want %q", nvda, want)
+	}
+	if want := []string{"Next", "button"}; len(vo) < 2 || !reflect.DeepEqual(vo[:2], want) { // then its hint
+		t.Errorf("removed then focus: VoiceOver %q, want %q", vo, want)
+	}
+}

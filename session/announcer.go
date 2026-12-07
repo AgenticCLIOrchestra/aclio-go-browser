@@ -7,6 +7,7 @@ import (
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
+	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
 )
@@ -147,19 +148,23 @@ const announcerJS = `(() => {
   // Focus inside an iframe is recorded by the iframe's own document: its
   // <iframe> element, which is the parent's active element then, isn't.
   const isFrame = (el) => el.tagName === 'IFRAME' || el.tagName === 'FRAME';
-  const record = () => { const el = focused(); if (el && !isFrame(el)) push({ kind: 'focus', el }); };
+  // lastEl is the element last recorded; had says something in this
+  // document has had focus since focus was last lost, so a loss is queued
+  // once.
+  let lastEl = null, had = false;
+  const record = () => { const el = focused(); if (el && !isFrame(el)) { lastEl = el; had = true; push({ kind: 'focus', el }); } };
   // The <select> emulation (selectmenu.go) calls it when its dropdown opens,
   // moves or closes, which no DOM event shows.
   window[Symbol.for('aclio.announceFocus')] = record;
-  document.addEventListener('focusin', record, true);
-  // Focus is lost when nothing in the page has it any more. In an iframe,
-  // focus that moved out of the frame (to the page around it) isn't lost.
-  document.addEventListener('focusout', (e) => {
-    if (!e.relatedTarget) setTimeout(() => {
-      if (window.top !== window && !document.hasFocus()) return;
-      if (!focused()) push({ kind: 'focus', el: document });
-    }, 0);
-  }, true);
+  document.addEventListener('focusin', () => { had = true; record(); }, true);
+  // Focus is lost when nothing in the page has it any more: Chromium makes
+  // the document the focus then. In an iframe, focus that moved out of the
+  // frame (to the page around it) isn't lost.
+  const lostCheck = () => setTimeout(() => {
+    if (window.top !== window && !document.hasFocus()) return;
+    if (had && !focused()) { had = false; push({ kind: 'focus', el: document }); }
+  }, 0);
+  document.addEventListener('focusout', (e) => { if (!e.relatedTarget) lostCheck(); }, true);
   for (const type of ['input', 'change']) {
     document.addEventListener(type, (e) => { if (e.target === document.activeElement) record(); }, true);
   }
@@ -246,7 +251,10 @@ const announcerJS = `(() => {
     const root = el.getRootNode();
     return ids.map((id) => (root.getElementById ? root.getElementById(id) : null) || document.getElementById(id)).filter(Boolean);
   };
+  // It also notices focus lost with no focusout: Chrome fires none when the
+  // focused element is removed (document.activeElement falls back to body).
   new MutationObserver((ms) => {
+    if (had && (!focused() || (lastEl && !lastEl.isConnected))) lostCheck();
     const el = focused();
     if (!el) return;
     const ad = activeOf(el);
@@ -598,7 +606,7 @@ const announcerJS = `(() => {
     }
   } catch (e) {}
 
-  let lastNVDA = false, lastSelection = false;
+  let lastNVDA = false, lastSelection = false, lastFollowed = false;
   window.__aclioAnnouncer = {
     q,
     now: record,
@@ -610,6 +618,9 @@ const announcerJS = `(() => {
     // selection reports whether that entry is an item selected inside what
     // the focused element controls, which NVDA reports as focus.
     selection: () => lastSelection,
+    // followed reports whether that entry is focus lost (the document) with
+    // a new focus queued after it, which wins.
+    followed: () => lastFollowed,
     // A clipboard entry comes out as its text behind 'c', a batch as its
     // JSON behind 'd', a focusin as its JSON behind 'm', a value entry as
     // its JSON behind 'v'.
@@ -617,6 +628,7 @@ const announcerJS = `(() => {
       const e = q.shift();
       lastNVDA = !!(e && e.nvda);
       lastSelection = !!(e && e.selection);
+      lastFollowed = !!(e && e.el === document && q.some((x) => x.kind === 'focus' && !x.nvda && x.el !== document));
       if (!e) return e;
       if (e.kind === 'clip') return 'c' + e.text;
       if (e.kind === 'batch') return 'd' + e.json;
@@ -895,8 +907,18 @@ func processLocked(a *announcer) {
 				return // the only queue is empty
 			}
 			continue
-		case ev.Result.ClassName == "HTMLDocument": // focus was lost
+		case ev.Result.ClassName == "HTMLDocument": // focus was lost: the document has it
 			voCursorFocusLost(a) // the cursor's item, if it was focused, as last heard of
+			var followed struct {
+				Result struct {
+					Value bool `json:"value"`
+				} `json:"result"`
+			}
+			// A new focus queued after it wins, as NVDA's focus events
+			// coalesce.
+			if src.frame == nil && a.last != nil && callQueue(a, src, "followed", announcerGroup, &followed) == nil && !followed.Result.Value {
+				focusLostNVDA(a)
+			}
 			a.last, a.hint = nil, nil
 			if a.nvda != nil {
 				a.nvda.autoSel = nil // terminateAutoSelectDetection
@@ -983,6 +1005,42 @@ func selectionNVDA(a *announcer, obj string) {
 		appendUtterances(a, preset.NVDAUtterances(settingsOf(a), &alone, nil), said...)
 	}
 	a.nvda.cell = preset.NVDATableCellAfter(settingsOf(a), &alone, nil)
+}
+
+// focusLostNVDA is what NVDA does when the top document's focus is lost (its
+// focused element removed, hidden or blurred): Chromium makes the document
+// the focus (BrowserAccessibilityManager::GetFocusFromThisOrDescendantFrame:
+// "if nothing is focused, then the top document has the focus"), and NVDA
+// gets gainFocus on its browse mode document's root. browseMode's
+// event_gainFocus passes it on in focus mode (passThrough), where the
+// document speaks itself as focus: its name (the title) and "document"
+// (OutputReason.FOCUS drops the focused and read-only states), cutting off
+// the focus speech of the elements focus left in the batch. NVDA stays in
+// focus mode, with no sound. In browse mode it returns silently, the cursor
+// staying where it was; asleep NVDA says nothing. Either way, awake, the
+// focus event forgets the control Alt+ArrowDown expanded
+// (currentExpandedControl, see collapseOrExpand). VoiceOver isn't told.
+func focusLostNVDA(a *announcer) {
+	if a.nvda == nil || modeOf(a.nvda) == action.NVDAModeSleep {
+		return
+	}
+	a.nvda.expandedControl = 0
+	if modeOf(a.nvda) != action.NVDAModeFocus {
+		return
+	}
+	var title string
+	if err := evalValue(a, `document.title`, &title); err != nil {
+		return
+	}
+	from := len(a.said)
+	sayNVDA(a, strings.TrimSpace(title), nvdalocale.T(localeOf(a), "", "document"))
+	if !a.batching || len(a.said) == from {
+		return
+	}
+	for _, s := range a.focusSpans {
+		cutOffNVDA(a, s.from, s.to)
+	}
+	a.focusSpans = append(a.focusSpans, focusSpan{from: from, to: len(a.said), node: -1})
 }
 
 // setModal records doc's active modal dialog (0 for none).
