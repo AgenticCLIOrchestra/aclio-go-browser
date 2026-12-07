@@ -1687,6 +1687,40 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	do(t, b, js(`document.getElementById('ghost').remove()`))
 	browseStep(t, b)
 
+	// A tall heading, taller than the page: its ninth is where its part on
+	// the screen is, and an item painted over its part below the fold still
+	// overlaps it.
+	do(t, b, js(`(() => {
+		const h = document.querySelector('h1');
+		h.style.cssText = 'height:3000px;position:relative;z-index:1';
+		const d = document.createElement('div');
+		d.id = 'far';
+		d.textContent = 'Far';
+		const r = h.getBoundingClientRect();
+		d.style.cssText = 'position:absolute;z-index:3;background:#fff;left:' + (r.x + scrollX) + 'px;top:' + (r.y + scrollY + 2800) + 'px;width:80px;height:10px';
+		document.body.appendChild(d);
+	})()`))
+	browseStep(t, b)
+	v, err = b.active.Evaluate(`() => {
+		const r = document.querySelector('h1').getBoundingClientRect();
+		const dw = Math.max(0, outerWidth - innerWidth), dh = Math.max(0, outerHeight - innerHeight);
+		const ox = dw / 2 + screenX, oy = dh - dw / 2 + screenY;
+		const l = Math.max(r.left, 0), rt = Math.min(r.right, innerWidth), tp = Math.max(r.top, 0), bt = Math.min(r.bottom, innerHeight);
+		const third = (f) => Math.min(Math.max(Math.floor(f * 3), 0), 2);
+		const row = ['top', '', 'bottom'][third(((tp + bt) / 2 + oy) / screen.height)];
+		const col = ['left', '', 'right'][third(((l + rt) / 2 + ox) / screen.width)];
+		const section = (row + ' ' + col).trim() || 'center';
+		return ['width ' + Math.round(r.width) + ', height 3000', section + ' of the screen', 'x ' + Math.round(r.x + ox) + ', y ' + Math.round(r.y + oy)];
+	}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tall := v.([]any)
+	voOnly("VO+Command+Fn+3", []string{tall[0].(string), tall[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{tall[2].(string), "overlapped by Far"})
+	do(t, b, js(`(() => { document.getElementById('far').remove(); document.querySelector('h1').style.cssText = ''; })()`))
+	browseStep(t, b)
+
 	// The pointer over an iframe's empty part: VoiceOver describes the
 	// frame's own web area, as Chromium's hit test stops there.
 	do(t, b, js(`(() => {

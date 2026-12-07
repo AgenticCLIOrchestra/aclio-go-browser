@@ -1137,12 +1137,13 @@ F7 are the Mac's media keys and no VoiceOver command. From Apple's VoiceOver gui
   confidence, kept in `voWords`. A fourth press describes the item again.
 - **VO+Fn+Command+F3** ("Hear the dimensions of the current item and the section of the screen where it's located",
   [cpvokys03](https://support.apple.com/guide/voiceover/cpvokys03/mac)) says the width and height of the VoiceOver
-  cursor's item, its box in points, then the ninth of the screen its centre is in: "width 200, height 40", "top left of
+  cursor's item, its box in points, then the ninth of the screen the part of it on the screen is centred in ("not on the screen" when none is): "width 200, height 40", "top left of
   the screen" ("center of the screen" in the middle). Twice (VO-Fn-Command-F3-F3, "Hear the position of the current
   item and whether anything overlaps it") it says its box's top left on the screen as VO+Fn+F5-F5 words the pointer's,
   "x 120, y 340", then "nothing overlaps it", or "overlapped by" and the name of each other item (up to three, not one it
   is in or holds) whose box covers part of it and is painted above it (not one drawn beneath it; a
-  click-through `pointer-events: none` overlay counts, tested through an inspector style sheet the page's
+  click-through `pointer-events: none` overlay counts, and so does one below the fold: the order is the page's own
+  paint order from a DOM snapshot, which the page's
   MutationObservers can't see). Apple doesn't document the words: low confidence, kept in `voWords`.
 - **VO+Fn+F3 in a text field VoiceOver interacts with** (VO+Shift+ArrowDown; Apple's text commands,
   [cpvokys06](https://support.apple.com/guide/voiceover/cpvokys06/mac): "Reads the current word and character in the

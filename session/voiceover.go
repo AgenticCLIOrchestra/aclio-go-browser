@@ -3756,6 +3756,7 @@ var voWords = map[string]string{
 	"screenLeft":    "left",
 	"screenRight":   "right",
 	"screenCenter":  "center",
+	"offScreen":     "not on the screen",
 	"noOverlap":     "nothing overlaps it",
 	"overlappedBy":  "overlapped by %s",
 	"lineCount":     "%d lines",
@@ -4796,14 +4797,26 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 		if err := evalValue(a, `[screen.width, screen.height]`, &size); err != nil {
 			return nil, true, err
 		}
-		section := ""
-		if len(size) == 2 && size[0] > 0 && size[1] > 0 {
-			cx := (box.left+box.right)/2 + screen[0]
-			cy := (box.top+box.bottom)/2 + screen[1]
-			section = voScreenSection(cx/size[0], cy/size[1])
+		var view []float64
+		if err := evalValue(a, `[innerWidth, innerHeight]`, &view); err != nil {
+			return nil, true, err
+		}
+		section, offScreen := "", false
+		if len(size) == 2 && size[0] > 0 && size[1] > 0 && len(view) == 2 {
+			// The centre of the part of the box that is on the screen: the
+			// box clipped to the page's viewport.
+			l, r := max(box.left, 0), min(box.right, view[0])
+			tp, bt := max(box.top, 0), min(box.bottom, view[1])
+			if r <= l || bt <= tp {
+				offScreen = true
+			} else {
+				section = voScreenSection(((l+r)/2+screen[0])/size[0], ((tp+bt)/2+screen[1])/size[1])
+			}
 		}
 		sayVOOwn(a, fmt.Sprintf(voWords["itemSize"], int(math.Round(box.right-box.left)), int(math.Round(box.bottom-box.top))))
-		if section != "" {
+		if offScreen {
+			sayVOOwn(a, voWords["offScreen"])
+		} else if section != "" {
 			sayVOOwn(a, fmt.Sprintf(voWords["screenSection"], section))
 		}
 		return handled("VoiceOver said the width and height of the item in the VoiceOver cursor, in points, and the part of the screen it is in (the words are low confidence: Apple doesn't document them; VO+Fn+Command+F3 again says its position and what overlaps it)" + unchanged)
@@ -4811,12 +4824,7 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 	sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], int(math.Round(box.left+screen[0])), int(math.Round(box.top+screen[1]))))
 	var over []string
 	boxOf := voBoxer(a, t)
-	var restore func() // the click-through override, made on the first candidate
-	defer func() {
-		if restore != nil {
-			restore()
-		}
-	}()
+	order := voPaintOrders(a)
 	for _, o := range voFlat(t, t.root, nil) {
 		if len(over) == 3 {
 			break
@@ -4829,12 +4837,7 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 		if !ok || min(b.right, box.right)-max(b.left, box.left) <= slack || min(b.bottom, box.bottom)-max(b.top, box.top) <= slack {
 			continue
 		}
-		cx := (max(b.left, box.left) + min(b.right, box.right)) / 2
-		cy := (max(b.top, box.top) + min(b.bottom, box.bottom)) / 2
-		if restore == nil {
-			restore = voClickThrough(a)
-		}
-		if !voPaintedAbove(a, t, o, n, cx, cy) {
+		if !voPaintedAbove(t, order, o, n) {
 			continue
 		}
 		if said := voSpeak(a, t, o); len(said) > 0 && said[0] != "" {
@@ -4851,77 +4854,46 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 	return handled(fmt.Sprintf("VoiceOver said where the item in the VoiceOver cursor is on the screen, its top left in points, and the %d item(s) whose boxes overlap it (up to 3; the words are low confidence: Apple doesn't document them)", len(over)) + unchanged)
 }
 
-// voClickThrough makes every element hit-testable (`* { pointer-events: auto
-// !important }`) in an inspector style sheet (CSS.createStyleSheet: not a DOM
-// node the page can observe) and returns the function that blanks it. When the
-// inspector can't make the sheet, the override is skipped.
-func voClickThrough(a *announcer) func() {
-	var tree struct {
-		FrameTree struct {
-			Frame struct {
-				ID string `json:"id"`
-			} `json:"frame"`
-		} `json:"frameTree"`
+// voPaintOrders is each element's paint order (backend node id -> order, a
+// later-painted element has a higher one) from one DOMSnapshot.captureSnapshot
+// with includePaintOrder. It is the page's own stacking, whether or not the
+// element is in the viewport and whatever its pointer-events, and the page
+// sees nothing of it. Nil when the snapshot can't be taken.
+func voPaintOrders(a *announcer) map[int]int {
+	var snap struct {
+		Documents []struct {
+			Nodes struct {
+				BackendNodeID []int `json:"backendNodeId"`
+			} `json:"nodes"`
+			Layout struct {
+				NodeIndex  []int `json:"nodeIndex"`
+				PaintOrder []int `json:"paintOrders"`
+			} `json:"layout"`
+		} `json:"documents"`
 	}
-	var out map[string]any
-	if cdpSend(a.cdp, "Page.getFrameTree", map[string]any{}, &tree) != nil ||
-		cdpSend(a.cdp, "DOM.enable", map[string]any{}, &out) != nil ||
-		cdpSend(a.cdp, "CSS.enable", map[string]any{}, &out) != nil {
-		return func() {}
+	if err := cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{}, "includePaintOrder": true}, &snap); err != nil || len(snap.Documents) == 0 {
+		return nil
 	}
-	var sheet struct {
-		StyleSheetID string `json:"styleSheetId"`
+	d := snap.Documents[0]
+	order := map[int]int{}
+	for i, ni := range d.Layout.NodeIndex {
+		if ni >= 0 && ni < len(d.Nodes.BackendNodeID) && i < len(d.Layout.PaintOrder) {
+			order[d.Nodes.BackendNodeID[ni]] = d.Layout.PaintOrder[i]
+		}
 	}
-	if cdpSend(a.cdp, "CSS.createStyleSheet", map[string]any{"frameId": tree.FrameTree.Frame.ID}, &sheet) != nil || sheet.StyleSheetID == "" {
-		return func() {}
-	}
-	blank := func() {
-		a.cdp.Send("CSS.setStyleSheetText", map[string]any{"styleSheetId": sheet.StyleSheetID, "text": ""}) //nolint:errcheck // best-effort cleanup
-	}
-	if cdpSend(a.cdp, "CSS.setStyleSheetText", map[string]any{"styleSheetId": sheet.StyleSheetID, "text": "* { pointer-events: auto !important }"}, &out) != nil {
-		blank()
-	}
-	return blank
+	return order
 }
 
-// voPaintedAbove reports whether item o is painted above item n at the
-// viewport point (x, y) (document.elementsFromPoint, topmost first: o's
-// element, or one inside it, comes before n's; pointer-events:none is
-// overridden by voClickThrough so click-through overlays count). False when
-// either has no element or the page can't say.
-func voPaintedAbove(a *announcer, t *voTree, o, n int, x, y float64) bool {
+// voPaintedAbove reports whether item o is painted above item n, from their
+// elements' paint orders (voPaintOrders). False when either has none.
+func voPaintedAbove(t *voTree, order map[int]int, o, n int) bool {
 	oe, ne := voElementOf(t, o), voElementOf(t, n)
-	if oe < 0 || ne < 0 || t.nodes[oe].backend == 0 || t.nodes[ne].backend == 0 {
+	if oe < 0 || ne < 0 {
 		return false
 	}
-	other, err := resolveBackend(a.cdp, t.nodes[oe].backend, voGroupName)
-	if err != nil || other == "" {
-		return false
-	}
-	item, err := resolveBackend(a.cdp, t.nodes[ne].backend, voGroupName)
-	if err != nil || item == "" {
-		return false
-	}
-	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
-	var res struct {
-		Result struct {
-			Value bool `json:"value"`
-		} `json:"result"`
-	}
-	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
-		"objectId": other,
-		"functionDeclaration": `function(item, x, y) {
-			const els = document.elementsFromPoint(x, y);
-			const oi = els.findIndex(e => this.contains(e));
-			const ii = els.findIndex(e => item.contains(e));
-			return oi >= 0 && (ii < 0 || oi < ii);
-		}`,
-		"arguments":     []map[string]any{{"objectId": item}, {"value": x}, {"value": y}},
-		"returnByValue": true,
-	}, &res); err != nil {
-		return false
-	}
-	return res.Result.Value
+	po, ok1 := order[t.nodes[oe].backend]
+	pn, ok2 := order[t.nodes[ne].backend]
+	return ok1 && ok2 && po > pn
 }
 
 // voTreeRelated reports whether node o of t is node n's ancestor or
