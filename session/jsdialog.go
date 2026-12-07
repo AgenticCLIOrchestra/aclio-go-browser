@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -32,9 +33,17 @@ import (
 // "<site> says  dialog  Saved", "OK  button", as for NVDA's own message boxes
 // (see find.go's sayNotFound). Keys go to the dialog while it is open:
 // Enter or Space press the focused button (Enter in the field presses OK,
-// the default button), Escape is Cancel (alert's OK); typing in a prompt's
-// field is echoed as NVDA echoes typing. Closing it, NVDA speaks the page's
-// focus again, as when its own dialogs close (returnToDocument).
+// the default button), Escape is Cancel (alert's OK). A prompt's field is a
+// views Textfield, which reaches NVDA through AXPlatformNodeWin with
+// IAccessibleText: NVDA treats it as any editable text, as a page's field
+// (editing.go): typing is echoed as NVDA echoes typing (characters, words),
+// the caret keys, Backspace and Delete speak as its editableText scripts do,
+// and a change of the selection as its auto select detection does
+// ("selection removed" for typing over it). NVDA's report commands report
+// the focused control, the dialog's title as the window's ("<site> says"),
+// and its global commands that don't look at the page (NVDA+X, the setting
+// keys) work there. Closing it, NVDA speaks the page's focus again, as when
+// its own dialogs close (returnToDocument).
 //
 // The page is frozen while the dialog is open: its script waits for the
 // answer, so nothing reads the page then (every CDP call through the
@@ -255,14 +264,17 @@ const (
 
 // jsDialog is the open JavaScript dialog, as NVDA's state.
 type jsDialog struct {
-	d        playwright.Dialog
-	kind     string // "alert", "confirm", "prompt" or "beforeunload"
-	title    string
-	message  string
-	text     []rune // prompt's field
-	selected bool   // the field's text is all selected (typing replaces it)
-	focus    jsControl
-	last     *preset.FocusedElement // the control NVDA spoke last, nil before any
+	d       playwright.Dialog
+	kind    string // "alert", "confirm", "prompt" or "beforeunload"
+	title   string
+	message string
+	text    []rune // prompt's field
+	// anchor and caret are the field's selection, in characters of text:
+	// from its anchor to its active end, where the caret is (Chromium's IA2
+	// caret offset); equal for none.
+	anchor, caret int
+	focus         jsControl
+	last          *preset.FocusedElement // the control NVDA spoke last, nil before any
 	// voLast is the control VoiceOver spoke last as focus, nil before any;
 	// voCursor is the VoiceOver cursor's item (an index into jsVOItems).
 	voLast   *preset.FocusedElement
@@ -295,10 +307,40 @@ func newJSDialog(d playwright.Dialog, pageURL string) *jsDialog {
 		jd.title, jd.message = jsBeforeUnloadTitle, jsBeforeUnloadMessage
 	case "prompt":
 		jd.text = []rune(d.DefaultValue())
-		jd.selected = len(jd.text) > 0
+		// MessageBoxView selects the default text reversed as it is shown
+		// (ViewHierarchyChanged's prompt_field_->SelectAll(true)): the
+		// caret at its start.
+		jsSelectAll(jd, true)
 		jd.focus = jsField
 	}
 	return jd
+}
+
+// jsSelectAll selects all of jd's field's text, as views' Textfield's
+// SelectAll does: the caret at its end, or with reversed at its start.
+func jsSelectAll(jd *jsDialog, reversed bool) {
+	jd.anchor, jd.caret = 0, len(jd.text)
+	if reversed {
+		jd.anchor, jd.caret = jd.caret, jd.anchor
+	}
+}
+
+// jsSel is jd's field's selection.
+func jsSel(jd *jsDialog) selection {
+	return selection{jd.anchor, jd.caret}
+}
+
+// jsSelected is the text selected in jd's field, none when nothing is.
+func jsSelected(jd *jsDialog) []rune {
+	s, e := selectionBounds(jsSel(jd))
+	return jd.text[s:e]
+}
+
+// jsFieldCaret is jd's field as a page's field is read (fieldCaret), for
+// the editing speech of editing.go.
+func jsFieldCaret(jd *jsDialog) fieldCaret {
+	s, e := selectionBounds(jsSel(jd))
+	return fieldCaret{Text: string(jd.text), Start: s, End: e, Backward: jd.caret < jd.anchor, OK: true}
 }
 
 // jsDialogControls are jd's controls in tab order.
@@ -345,11 +387,14 @@ func jsDialogElement(jd *jsDialog) *preset.FocusedElement {
 func sayJSDialogControl(a *announcer, jd *jsDialog) {
 	cur := jsDialogElement(jd)
 	defer func() { jd.last = cur }()
+	if jd.last == nil || jd.last.NodeID != cur.NodeID {
+		a.nvda.typedWord = nil // focus moved: the word being typed is forgotten (event_loseFocus)
+	}
 	if modeOf(a.nvda) == action.NVDAModeSleep {
 		return
 	}
 	spoken := cur
-	if jd.focus == jsField && jd.selected && (jd.last == nil || jd.last.NodeID != cur.NodeID) {
+	if jd.focus == jsField && len(jsSelected(jd)) > 0 && (jd.last == nil || jd.last.NodeID != cur.NodeID) {
 		c := *cur
 		c.Value = nil
 		spoken = &c
@@ -360,7 +405,7 @@ func sayJSDialogControl(a *announcer, jd *jsDialog) {
 		if i := len(items) - 1; i >= 0 && items[i] == nvdalocale.T(loc, "", "blank") {
 			items = items[:i] // there is text: it's said selected
 		}
-		items = append(items, nvdalocale.TF(loc, "", "selected %s", string(jd.text)))
+		items = append(items, nvdalocale.TF(loc, "", "selected %s", string(jsSelected(jd))))
 	}
 	sayNVDA(a, items...)
 }
@@ -451,7 +496,7 @@ func jsDialogResult(jd *jsDialog) string {
 	case "confirm":
 		keys = "Enter or Space presses the focused button (OK, which has focus, or Cancel: Tab moves between them), Escape cancels"
 	case "prompt":
-		keys = "type the answer into its field (it starts with the default text, selected), Enter presses OK, Tab moves to the OK and Cancel buttons, Escape cancels"
+		keys = "type the answer into its field (it starts with the default text, selected; the arrows, Home, End, Backspace and Delete edit it), Enter presses OK, Tab moves to the OK and Cancel buttons, Escape cancels"
 	case "beforeunload":
 		keys = "Enter or Space presses the focused button (Leave, which has focus, or Cancel: Tab moves between them), Escape cancels and keeps the page"
 	}
@@ -590,7 +635,47 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		a.mu.Unlock()
 		return handled("The key toggled; the JavaScript dialog is still open.")
 	}
-	msg, answer, closes := jsDialogKeyLocked(a, jd, pressed)
+	// In the laptop layout a laptop key is read as its desktop key (see
+	// laptop.go).
+	if pressed.nvda {
+		if lk, unbound := layoutKey(st.layout, pressed); !unbound {
+			pressed = lk
+		}
+	}
+	// NVDA's global commands that don't look at the page or the cursor work
+	// in the dialog as anywhere (as in its message windows, see
+	// browseable.go): nvdaKey has them, counting their repeats.
+	if jsDialogGlobal(pressed) {
+		if strings.EqualFold(pressed.base, "x") && gestureID(pressed) == st.lastKey && st.repeats == 0 {
+			// NVDA+X pressed twice shows the last speech in a window.
+			st.repeats++
+			a.mu.Unlock()
+			return handled("NVDA+X pressed twice shows NVDA's last speech in a window of its own, which isn't simulated while the JavaScript dialog is open: nothing happened.")
+		}
+		a.mu.Unlock()
+		ok, msg, err := nvdaKey(b, key)
+		switch {
+		case err != nil:
+			return nil, err
+		case !ok || msg == nil:
+			return handled("NVDA did nothing with the key; the JavaScript dialog is still open, and the key didn't reach the page.")
+		}
+		return msg, nil
+	}
+	// The same key as just before is a repeated press (NVDA+T twice), as in
+	// nvdaKey.
+	if gestureID(pressed) == st.lastKey {
+		st.repeats++
+	} else {
+		st.repeats = 0
+	}
+	st.lastKey = gestureID(pressed)
+	// NVDA names a command key before its script runs (NVDA+4), as nvdaKey
+	// does for a page.
+	if modeOf(st) != action.NVDAModeSleep {
+		speakCommandKey(a, pressed)
+	}
+	msg, answer, closes := jsDialogKeyLocked(a, jd, pressed, st.repeats)
 	a.mu.Unlock()
 	if !closes {
 		return handled(msg)
@@ -599,6 +684,96 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		return nil, err
 	}
 	return handled(msg)
+}
+
+// jsDialogGlobal reports whether k is one of NVDA's global commands that
+// work in the JavaScript dialog as anywhere (windowGlobalKeys): repeating
+// the last speech, the status line, the time, the speech mode and the
+// setting keys. NVDA+C is a report command there (jsDialogReport); NVDA+
+// Control+X, which copies through the frozen page, isn't simulated.
+func jsDialogGlobal(k key) bool {
+	switch gestureID(k) {
+	case gestureID(parseKey("NVDA+c")), gestureID(parseKey("NVDA+control+x")):
+		return false
+	}
+	return windowGlobal(k)
+}
+
+// jsDialogReport runs NVDA's report command cmd in jd, with a.mu held, at
+// its focused control, as globalCommands do (spoken in on-demand speech
+// mode too), and returns what to report back: NVDA+Up arrow the field's
+// line (a button's name), NVDA+Shift+Up arrow the field's selection,
+// "selected …", or "No selection", NVDA+Tab the focused control, NVDA+T the
+// window's title, the dialog's ("<site> says"), NVDA+C the clipboard.
+// Pressed again (repeats) they spell what they report, a third time with
+// character descriptions. NVDA+T's third press (copying the title) and
+// NVDA+Shift+Up arrow's fourth (the selection in a window) aren't
+// simulated: they change nothing and say so in the result. Later presses
+// of NVDA+Shift+Up arrow spell the selection again.
+func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) string {
+	const what = "the JavaScript dialog"
+	if modeOf(a.nvda) == action.NVDAModeSleep {
+		return fmt.Sprintf("NVDA is asleep: it reported nothing, and %s is still open.", what)
+	}
+	msg := fmt.Sprintf("NVDA reported this in %s; nothing changed, and the key didn't reach the page.", what)
+	fe := jsDialogElement(jd)
+	loc := localeOf(a)
+	onDemand(a.nvda, func() {
+		switch cmd {
+		case reportLine:
+			line := *fe.Name
+			if jd.focus == jsField {
+				line = string(jd.text)
+			}
+			switch {
+			case repeats > 0:
+				saySpelling(a, line, repeats > 1)
+			case strings.TrimSpace(line) == "":
+				sayNVDA(a, tr(a, "blank"))
+			default:
+				sayNVDA(a, line)
+			}
+		case reportSelection:
+			var text []rune
+			if jd.focus == jsField {
+				text = jsSelected(jd)
+			}
+			switch {
+			case len(text) == 0:
+				sayNVDA(a, tr(a, "No selection"))
+			case repeats == 3:
+				msg = fmt.Sprintf("NVDA+Shift+Up arrow pressed four times shows the selection in a window, which isn't simulated while %s is open: nothing happened.", what)
+			case repeats > 0 && len(text) < maxSelectionLength(settingsOf(a)):
+				saySpelling(a, string(text), repeats > 1)
+			default:
+				sayNVDA(a, selectedMessage(loc, settingsOf(a), text))
+			}
+		case reportFocus:
+			if repeats > 0 {
+				saySpelling(a, *fe.Name, repeats > 1)
+				return
+			}
+			if jd.focus == jsField {
+				// The field's text at its caret: its selection, else its line.
+				fe.Caret = &preset.FieldCaret{Selected: string(jsSelected(jd)), Line: string(jd.text)}
+			}
+			sayNVDA(a, preset.NVDAReportFocus(loc, settingsOf(a), fe)...)
+		case reportTitle:
+			switch repeats {
+			case 0:
+				sayNVDA(a, jd.title)
+			case 1:
+				saySpelling(a, jd.title, false)
+			default:
+				msg = fmt.Sprintf("NVDA+T pressed three times copies the title, which isn't simulated while %s is open: nothing happened.", what)
+			}
+		case reportClipboard:
+			reportClipboardText(a, repeats)
+		default:
+			msg = fmt.Sprintf("%s is open: that NVDA command isn't simulated there, and it didn't reach the page.", what)
+		}
+	})
+	return msg
 }
 
 // jsDialogVOKey handles VO key k in jd with a.mu held, as VoiceOver does in
@@ -640,7 +815,9 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 			// Keyboard focus follows the VoiceOver cursor: both readers hear
 			// the focus change, as on the page.
 			jd.focus = it.control
-			jd.selected = jd.focus == jsField && len(jd.text) > 0
+			if jd.focus == jsField {
+				jsSelectAll(jd, false)
+			}
 			sayJSDialogControl(a, jd)
 			sayJSDialogVO(a, jd)
 		default:
@@ -656,7 +833,8 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 			return fmt.Sprintf("VoiceOver's cursor is on the text of %s, which has no action: nothing happened.", what), false, false
 		case it.control == jsField:
 			if jd.focus != jsField {
-				jd.focus, jd.selected = jsField, len(jd.text) > 0
+				jd.focus = jsField
+				jsSelectAll(jd, false)
 				sayJSDialogControl(a, jd)
 				sayJSDialogVO(a, jd)
 			}
@@ -671,9 +849,27 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 }
 
 // jsDialogKeyLocked handles k in jd with a.mu held: what to report back, and
-// when it closes the dialog, whether it accepts it.
-func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
+// when it closes the dialog, whether it accepts it. repeats counts the
+// presses of the same key just before (for the report commands).
+func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg string, accept, closes bool) {
 	const what = "the JavaScript dialog"
+	if cmd := reportCommandOf(k); cmd != reportNone {
+		return jsDialogReport(a, jd, cmd, repeats), false, false
+	}
+	// In the field, the character a key types reaches NVDA's typing echo
+	// (event_typedCharacter: the word being typed, then the character),
+	// after a caret key forgot the word, as in a page's field (editing.go).
+	if st := a.nvda; jd.focus == jsField && modeOf(st) != action.NVDAModeSleep {
+		if movesCaret(editKindOf(k)) {
+			st.typedWord = nil
+		}
+		if r, ok := typedRune(k); ok {
+			if k.isChar() && st.keys.capsLock {
+				r = capsLockRune(r)
+			}
+			typedCharacterIn(a, r, true, false)
+		}
+	}
 	press := func(c jsControl) (string, bool, bool) {
 		if c == jsCancel {
 			return fmt.Sprintf("Pressed Cancel: %s closed, dismissed.", what), false, true
@@ -699,7 +895,11 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, c
 		}
 		if ctrls[i] != jd.focus {
 			jd.focus = ctrls[i]
-			jd.selected = jd.focus == jsField && len(jd.text) > 0 // tabbing into a field selects its text
+			if jd.focus == jsField {
+				// Tabbing into a field selects its text
+				// (Textfield::AboutToRequestFocusFromTabTraversal).
+				jsSelectAll(jd, false)
+			}
 			sayJSDialogControl(a, jd)
 			sayJSDialogVO(a, jd)
 		}
@@ -716,72 +916,171 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, c
 		if len(jd.text) == 0 {
 			return "The JavaScript dialog's field is empty.", false, false
 		}
-		// NVDA speaks "<text> selected" only when the selection changed.
-		if !jd.selected {
-			jd.selected = true
+		// NVDA speaks the selection's change (speakSelectionChange) only
+		// when it changed.
+		old, before := jsSel(jd), jsFieldCaret(jd)
+		jsSelectAll(jd, false)
+		if os, oe := selectionBounds(old); os != 0 || oe != len(jd.text) {
 			if modeOf(a.nvda) != action.NVDAModeSleep {
-				sayNVDA(a, selectionMessage(localeOf(a), settingsOf(a), "%s selected", jd.text))
+				speakSelectionChange(a, jd.text, old, jsSel(jd), false)
 			}
 			if voiceOverOn(a) {
-				t, n := string(jd.text), len(jd.text)
-				sayVO(a, voiceOverSelection(voSpeechOf(a), fieldCaret{Text: t, Start: n, End: n}, fieldCaret{Text: t, Start: 0, End: n})...)
+				sayVO(a, voiceOverSelection(voSpeechOf(a), before, jsFieldCaret(jd))...)
 			}
 		}
 		return "The JavaScript dialog: the field's text is selected.", false, false
+	case jd.focus == jsField && !k.nvda && !k.meta:
+		return jsFieldKey(a, jd, k), false, false
 	case k.nvda || k.meta || k.ctrl || k.alt:
 		return fmt.Sprintf("%s is open: that key isn't simulated there, and it didn't reach the page.", what), false, false
-	case jd.focus == jsField:
-		return jsFieldKey(a, jd, k), false, false
 	}
 	return fmt.Sprintf("%s: that key does nothing here, and it didn't reach the page.", what), false, false
 }
 
-// jsFieldKey handles k in a prompt's field: a typed character is added
-// (replacing the text while it is all selected; echoed as NVDA echoes
-// typing), Backspace takes the last off (or all of a selected text). The
-// caret keys (arrows, Home, End, Delete) aren't simulated there.
+// jsFieldKey handles k in a prompt's field, a views Textfield, as NVDA's
+// editable text scripts speak it there (editableText.EditableText, with
+// EditableTextWithAutoSelectDetection: what editing.go does in a page's
+// field): a typed character replaces the selection or goes in at the caret
+// (NVDA's typing echo is jsDialogKeyLocked's); Backspace and Delete take
+// the selection, or the character before / at the caret, out (with Control
+// the word, to prevWordStart / nextWordStart), Backspace speaking what it
+// deleted, Delete the character (or word) now at the caret; the arrows,
+// Home and End move the caret (a plain arrow collapsing a selection to its
+// edge that way), speaking the character at it ("blank" at the end), with
+// Control by word, speaking the word; with Shift they extend the selection
+// instead. Then the selection's change is spoken (speakSelectionChange):
+// "… selected" / "… unselected", or "selection removed" once the text
+// changed under it. Up and Down arrow and Page Up / Down leave the caret
+// (NVDA reads the line); the moves by sentence or paragraph aren't
+// simulated there.
+//
+// VoiceOver echoes a change to the text as before (jsFieldEchoVO, through
+// voiceOverEdit, which reads the text alone); a move of the caret or the
+// selection, which voiceOverEdit doesn't cover, it doesn't echo.
 func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
-	st := a.nvda
-	asleep := modeOf(st) == action.NVDAModeSleep
-	switch {
-	case k.base == "Backspace" && k.plain():
-		if len(jd.text) == 0 {
-			return "The JavaScript dialog's field is empty."
+	const what = "The JavaScript dialog"
+	kind := editKindOf(k)
+	before, old, text := jsFieldCaret(jd), jsSel(jd), jd.text
+	s, e := selectionBounds(old)
+	selected := s < e
+	// replace puts ins in place of text[from:to], the caret after it.
+	replace := func(from, to int, ins ...rune) {
+		jd.text = slices.Concat(text[:from], ins, text[to:])
+		jd.anchor, jd.caret = from+len(ins), from+len(ins)
+	}
+	// moveTo moves the caret to pos, the anchor with it unless extend.
+	moveTo := func(pos int, extend bool) {
+		jd.caret = min(max(pos, 0), len(text))
+		if !extend {
+			jd.anchor = jd.caret
 		}
-		if !asleep {
-			if jd.selected {
-				sayNVDA(a, string(jd.text))
-			} else {
-				sayNVDA(a, spellChar(a, jd.text[len(jd.text)-1:], 0)...)
-			}
+	}
+	msg := what + ": the caret moved in its field."
+	switch kind {
+	case editChar:
+		r, ok := typedRune(k)
+		if !ok {
+			return what + ": that key isn't simulated in its field, and it didn't reach the page."
 		}
-		before := string(jd.text)
-		if jd.selected {
-			jd.text, jd.selected = nil, false
-		} else {
-			jd.text = jd.text[:len(jd.text)-1]
-		}
-		jsFieldEchoVO(a, before, jd)
-		jd.last = jsDialogElement(jd)
-		return "The JavaScript dialog: deleted from its field."
-	case (k.plain() || k.shift) && (singleChar(k) || k.base == "Space"):
-		r, _ := typedRune(k)
-		if k.isChar() && st.keys.capsLock {
+		if k.isChar() && a.nvda.keys.capsLock {
 			r = capsLockRune(r)
 		}
-		before := string(jd.text)
-		if jd.selected {
-			jd.text, jd.selected = nil, false
+		replace(s, e, r)
+		msg = what + ": typed into its field; Enter presses OK with that text."
+	case editBackspace, editBackspaceWord, editDelete, editDeleteWord:
+		if len(text) == 0 {
+			return what + "'s field is empty."
 		}
-		jd.text = append(jd.text, r)
-		if !asleep && preset.NVDATypedCharactersOf(st.settings) != preset.NVDAEchoOff {
-			sayNVDA(a, spellChar(a, []rune{r}, 0)...)
+		back := kind == editBackspace || kind == editBackspaceWord
+		switch {
+		case selected:
+			replace(s, e)
+		case back && kind == editBackspaceWord:
+			replace(prevWordStart(text, jd.caret), jd.caret)
+		case back:
+			replace(max(jd.caret-1, 0), jd.caret)
+		case kind == editDeleteWord:
+			replace(jd.caret, nextWordStart(text, jd.caret))
+		default:
+			replace(jd.caret, min(jd.caret+1, len(text)))
 		}
-		jsFieldEchoVO(a, before, jd)
-		jd.last = jsDialogElement(jd)
-		return "The JavaScript dialog: typed into its field; Enter presses OK with that text."
+		msg = what + ": deleted from its field."
+		if string(jd.text) == before.Text {
+			msg = what + ": nothing to delete there, at the edge of its field."
+		}
+	case editMoveChar:
+		switch k.base {
+		case "ArrowLeft":
+			moveTo(jd.caret-1, false)
+			if selected {
+				moveTo(s, false)
+			}
+		case "ArrowRight":
+			moveTo(jd.caret+1, false)
+			if selected {
+				moveTo(e, false)
+			}
+		case "Home":
+			moveTo(0, false)
+		default: // End
+			moveTo(len(text), false)
+		}
+	case editMoveLine:
+		// The field is one line: Control+Home / End move to its start / end
+		// (Chromium's Textfield maps them as Home / End); Up / Down arrow
+		// and Page Up / Down leave the caret, and NVDA reads the line anyway.
+		switch k.base {
+		case "Home":
+			moveTo(0, false)
+		case "End":
+			moveTo(len(text), false)
+		case "PageUp", "PageDown":
+			if k.ctrl {
+				// NVDA binds only the plain keys; Chromium scrolls.
+				return what + ": that key does nothing in its field, and it didn't reach the page."
+			}
+		}
+	case editMoveWord:
+		if k.base == "ArrowLeft" {
+			moveTo(prevWordStart(text, jd.caret), false)
+		} else {
+			moveTo(nextWordStart(text, jd.caret), false)
+		}
+	case editSelect:
+		switch {
+		case k.ctrl && k.base == "ArrowLeft":
+			moveTo(prevWordStart(text, jd.caret), true)
+		case k.ctrl && k.base == "ArrowRight":
+			moveTo(nextWordStart(text, jd.caret), true)
+		case k.base == "ArrowLeft":
+			moveTo(jd.caret-1, true)
+		case k.base == "ArrowRight":
+			moveTo(jd.caret+1, true)
+		case k.base == "Home" || k.base == "ArrowUp":
+			moveTo(0, true)
+		case k.base == "End" || k.base == "ArrowDown":
+			moveTo(len(text), true)
+		default:
+			return what + ": that key isn't simulated in its field, and it didn't reach the page."
+		}
+		msg = what + ": the selection in its field changed."
+	default:
+		return what + ": that key isn't simulated in its field, and it didn't reach the page."
 	}
-	return "The JavaScript dialog: that key isn't simulated in its field, and it didn't reach the page."
+	changed := string(jd.text) != before.Text
+	if modeOf(a.nvda) != action.NVDAModeSleep {
+		if kind != editChar && kind != editSelect {
+			speakEdit(a, kind, before, jsFieldCaret(jd))
+		}
+		// NVDA's auto select detection, after the key's own speech: with
+		// generalize once the text changed.
+		speakSelectionChange(a, jd.text, old, jsSel(jd), changed)
+	}
+	if changed {
+		jsFieldEchoVO(a, before.Text, jd)
+		jd.last = jsDialogElement(jd)
+	}
+	return msg
 }
 
 // jsFieldEchoVO is VoiceOver's echo of the prompt field's text going from
@@ -830,6 +1129,7 @@ func closeJSDialog(b *Browser, jd *jsDialog, accept bool) error {
 	// dialog froze before it was heard (a button clicked focuses it, then
 	// opens the dialog) is NVDA's speech of the focus it comes back to.
 	a.nvda.jsDialog = nil
+	a.nvda.typedWord = nil // focus left the dialog: the word being typed is forgotten
 	if err != nil {
 		return fmt.Errorf("answering the JavaScript dialog: %w", err)
 	}

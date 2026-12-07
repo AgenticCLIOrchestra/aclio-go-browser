@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.198.0] - 2026-12-07
+
+### Added
+- NVDA in a JavaScript `prompt()` field (`session/jsdialog.go`). Chrome's field is a views text field, which reaches NVDA through `AXPlatformNodeWin` with IAccessibleText. NVDA treats it as any editable text (`editableText`, `EditableTextWithAutoSelectDetection`), as a page's field in focus mode, with the field logic of `session/editing.go` and `session/selection.go`:
+  - The field keeps a caret and a selection (`jsDialog`'s `anchor` and `caret`, replacing `selected`). The default text starts selected with the caret at its start (`MessageBoxView`'s `SelectAll(true)`); Tab back into the field, Control+A and VoiceOver's cursor select it with the caret at its end
+  - ArrowLeft / ArrowRight / Home / End speak the character at the caret ("blank" at the end; a plain arrow collapses a selection to its edge, then "… unselected"); Control+ArrowLeft / ArrowRight speak the word (`prevWordStart` / `nextWordStart`); Delete and Control+Delete speak the character or word now at the caret; Backspace and Control+Backspace speak what they deleted (`speakEdit`)
+  - Shift with those keys says "… selected" / "… unselected" (`speakSelectionChange`)
+  - A character typed, Backspace or Delete over a selection says the echo, then "selection removed" (`speakSelectionChange` with generalize)
+  - Typed words are echoed as `SpeakTypedWords` (NVDA+3) says, through NVDA's typing echo (`typedCharacterIn`, the page's `typedCharacter` with the focus's editable and protected states given): the caret keys and focus moves forget the word being typed. A lowercase letter typed with Caps Lock on beeps, as on the page
+  - NVDA's report commands report the dialog (`jsDialogReport`): NVDA+Up arrow the field's text (a button's name), NVDA+Shift+Up arrow its selection or "No selection", NVDA+Tab the focused control, NVDA+T the dialog's title as the window's ("<site> says"), NVDA+C the clipboard, each spelled when pressed again. NVDA+T's third press (copying the title) and NVDA+Shift+Up arrow's fourth (the selection in a window) aren't simulated there (the result says so; later presses spell again)
+  - NVDA names the field's command keys before their script runs (`speakCommandKey`, NVDA+4); Control+Home / End move to the field's ends, Up / Down arrow and Page Up / Down leave the caret and NVDA reads the line (Control with Page Up / Down has no NVDA script: silent), Shift+Up / Down arrow select to its start / end
+  - NVDA+X repeats the last speech, and NVDA+End, NVDA+F12, NVDA+S and the setting keys (NVDA+2 … 7, P, U, M) work there, as in NVDA's message windows (`jsDialogGlobal`). NVDA+X pressed twice (its window) and NVDA+Control+X aren't simulated there
+- `TestE2EJavaScriptDialogs` covers the caret keys, Shift+End then typing ("x", "selection removed"), Delete, Backspace over a selection, typed words, NVDA+Up arrow, NVDA+Shift+Up arrow, NVDA+Tab, NVDA+T and NVDA+X in a prompt
+
+### Changed
+- In `prompt()`, a character typed over the selected default now says "selection removed" after its echo, and Backspace over it says "selection removed" instead of the whole text: the caret is at the selection's start, so nothing is before it (`_backspaceScriptHelper`)
+- VoiceOver is unchanged for typing and Backspace (`jsFieldEchoVO`, `sayJSDialogVO`). Delete and Control+Backspace are echoed as its Deleting Text setting has it, through the same field echo (`voiceOverEdit`). That echo doesn't cover caret or selection moves, so VoiceOver says nothing for the arrows, Home and End in the field
+
 ## [0.197.0] - 2026-12-07
 
 ### Added
@@ -2255,6 +2273,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.198.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.197.0...v0.198.0
 [0.197.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.196.1...v0.197.0
 [0.196.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.196.0...v0.196.1
 [0.196.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.195.0...v0.196.0

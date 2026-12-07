@@ -150,7 +150,10 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("Control+a")); len(nvda) != 0 {
 		t.Errorf("select all with the text selected: NVDA %q", nvda)
 	}
-	if nvda, vo, _ := browseStep(t, b, typeKeys("Bob")); !reflect.DeepEqual(nvda, []string{"B", "o", "b"}) || !reflect.DeepEqual(vo, []string{"B", "o", "b"}) {
+	// Typed over the selected default: the echo, then its removal (NVDA's
+	// auto select detection, generalized: the text changed). VoiceOver
+	// echoes the characters alone.
+	if nvda, vo, _ := browseStep(t, b, typeKeys("Bob")); !reflect.DeepEqual(nvda, []string{"B", "selection removed", "o", "b"}) || !reflect.DeepEqual(vo, []string{"B", "o", "b"}) {
 		t.Errorf("typing in the prompt: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	if nvda, vo, _ := browseStep(t, b, press("Control+a")); !reflect.DeepEqual(nvda, []string{"Bob selected"}) || !reflect.DeepEqual(vo, []string{"Bob", "selected"}) {
@@ -167,7 +170,46 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	if r := result(); r != "Bob" {
 		t.Errorf("prompt: %v, want Bob", r)
 	}
-	browseStep(t, b, click("#p"), press("Escape"))
+	// The prompt's field is editable text to NVDA: the caret keys speak the
+	// character (or word) at the caret, Shift with them the selection's
+	// change, a character typed over a selection its echo, then "selection
+	// removed"; Delete the character now at the caret, Backspace the one it
+	// deleted. VoiceOver echoes the text's changes, not the caret's moves.
+	// NVDA's report commands report the field and the dialog, its typed
+	// words echo with NVDA+3, NVDA+X repeats its last speech.
+	browseStep(t, b, click("#p"))
+	for _, step := range []struct {
+		key      string
+		nvda, vo []string
+	}{
+		{"End", []string{"blank", "Ann unselected"}, nil},
+		{"ArrowLeft", []string{"n"}, nil},
+		{"Control+ArrowLeft", []string{"Ann"}, nil},
+		{"Shift+End", []string{"Ann selected"}, nil},
+		{"x", []string{"x", "selection removed"}, []string{"x"}},
+		{"NVDA+ArrowUp", []string{"x"}, nil},
+		{"NVDA+Shift+ArrowUp", []string{"No selection"}, nil},
+		{"NVDA+t", []string{title}, nil},
+		{"NVDA+Tab", []string{"Name?", "edit", "focused", "x"}, nil},
+		{"Delete", []string{"blank"}, nil},
+		{"Shift+Home", []string{"x selected"}, nil},
+		{"NVDA+Shift+ArrowUp", []string{"x selected"}, nil},
+		{"Backspace", []string{"selection removed"}, []string{"x"}},
+		{"NVDA+3", []string{"Speak typed words Only in edit controls"}, nil},
+		{"NVDA+x", []string{"Speak typed words Only in edit controls"}, nil},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(step.key)); !reflect.DeepEqual(nvda, step.nvda) || len(vo)+len(step.vo) > 0 && !reflect.DeepEqual(vo, step.vo) {
+			t.Errorf("%s in the prompt: NVDA %q, VoiceOver %q, want %q, %q", step.key, nvda, vo, step.nvda, step.vo)
+		}
+	}
+	if nvda, vo, _ := browseStep(t, b, typeKeys("hi yo")); !reflect.DeepEqual(nvda, []string{"h", "i", "hi", "space", "y", "o"}) || !reflect.DeepEqual(vo, []string{"h", "i", "hi", "y", "o"}) {
+		t.Errorf("typed words in the prompt: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Control+Backspace")); !reflect.DeepEqual(nvda, []string{"yo"}) {
+		t.Errorf("Control+Backspace in the prompt: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("NVDA+3"), press("NVDA+3")) // typed words off again
+	browseStep(t, b, press("Escape"))
 	if r := result(); r != nil {
 		t.Errorf("prompt, Escape: %v, want null", r)
 	}
