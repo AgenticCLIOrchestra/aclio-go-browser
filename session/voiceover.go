@@ -399,8 +399,8 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return handled(fmt.Sprintf("VoiceOver is off because NVDA's mode is %q, not \"Focus\": the VO key did nothing, and it reached neither NVDA nor the page.", modeOf(a.nvda)))
 	}
-	if st := a.nvda; !k.vo && !open && st != nil && (st.dialog != nil || st.find != nil || st.notFound != "" || st.message != nil) {
-		return false, nil, nil // NVDA's own window has the keys
+	if st := a.nvda; !k.vo && !open && st != nil && (st.dialog != nil || st.find != nil || st.notFound != "" || st.message != nil || st.jsDialog != nil) {
+		return false, nil, nil // NVDA's own window, or a JavaScript dialog, has the keys
 	}
 	// VoiceOver takes the key: what it was still saying in the batch is cut
 	// off (interrupt.go).
@@ -2874,7 +2874,7 @@ func voMouseClick(a *announcer, t *voTree, n, count int) (bool, error) {
 	if !found {
 		return false, nil
 	}
-	mouse := a.page.Mouse()
+	mouse := mouseOf(a)
 	if count < 2 {
 		return true, mouse.Click(x, y)
 	}

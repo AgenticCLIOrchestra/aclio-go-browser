@@ -405,7 +405,7 @@ func navigatorToMouse(a *announcer) (string, error) {
 func mouseButtonKey(a *announcer, k key) (bool, string, error) {
 	st := a.nvda
 	id := gestureID(k)
-	mouse := a.page.Mouse()
+	mouse := mouseOf(a)
 	loc := localeOf(a)
 	switch id {
 	case gestureID(parseKey("NVDA+numpadDivide")):

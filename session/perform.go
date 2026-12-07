@@ -48,8 +48,11 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 			setReason(p, err)
 			break
 		}
-		result, err := perform(b, p.Action)
-		if err == nil && touchesPage(p.Type) {
+		// A JavaScript dialog the action opens returns it at once, the page
+		// frozen until the dialog closes: nothing waits on the page then
+		// (see jsdialog.go).
+		result, err := performHeld(b, p.Action)
+		if err == nil && touchesPage(p.Type) && !dialogOpen(gateOf(b)) {
 			err = waitForLoad(b)
 			if err == nil && p.Type != action.TypeWait {
 				settle(b, ActionDelay)

@@ -197,6 +197,9 @@ type nvdaState struct {
 	findText    string
 	findCase    bool
 	findHistory []string
+	// jsDialog is the page's JavaScript dialog while it is open (see
+	// jsdialog.go).
+	jsDialog *jsDialog
 	// typingBurst is set while the type action types its second character
 	// on: keys come within NVDA's timers then (the Elements List's
 	// type-ahead search), as an agent's separate presses never do.
@@ -1898,8 +1901,8 @@ func nvdaTakesKeys(b *Browser) bool {
 	if b.announcer == nil {
 		return false
 	}
-	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.find != nil || b.nvda.notFound != "" || b.nvda.message != nil) {
-		return true // NVDA's Elements List, Find dialog or message box has the keys
+	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.find != nil || b.nvda.notFound != "" || b.nvda.message != nil || b.nvda.jsDialog != nil) {
+		return true // NVDA's Elements List, Find dialog or message box, or a JavaScript dialog, has the keys
 	}
 	switch NVDAMode(b) {
 	case action.NVDAModeBrowse, action.NVDAModeNativeSelection, action.NVDAModeOneKeyPass, action.NVDAModeInputHelp:

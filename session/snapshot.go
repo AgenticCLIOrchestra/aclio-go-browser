@@ -31,14 +31,16 @@ func formatDOM(dom string) string {
 // Snapshot captures the parts of the active tab's state that perceive asks
 // for. The screenshot and DOM are written into dir (created if needed) as
 // {UTC timestamp}.png and {UTC timestamp}.html; their absolute paths go into
-// the returned State. Snapshot never changes the page.
+// the returned State. Snapshot never changes the page. While a JavaScript
+// dialog is open the page is frozen (see jsdialog.go): there is no
+// screenshot or DOM then, and the focused element is the dialog's control.
 func Snapshot(b *Browser, perceive preset.Perception, dir string) (preset.State, error) {
 	if err := checkOpen(b); err != nil {
 		return preset.State{}, err
 	}
 	var st preset.State
 
-	if perceive.Screenshot || perceive.DOM {
+	if (perceive.Screenshot || perceive.DOM) && !dialogOpen(gateOf(b)) {
 		abs, err := filepath.Abs(dir)
 		if err != nil {
 			return preset.State{}, fmt.Errorf("session: snapshot dir: %w", err)
@@ -84,10 +86,14 @@ func Snapshot(b *Browser, perceive preset.Perception, dir string) (preset.State,
 // WriteDOM writes the active tab's DOM to path, formatted exactly as Snapshot
 // formats it, creating path's directory if needed. It is for keeping a DOM
 // the agent doesn't perceive (e.g. a debug copy for the Blind preset).
-// WriteDOM never changes the page.
+// WriteDOM never changes the page. While a JavaScript dialog is open, the
+// page frozen, it writes nothing.
 func WriteDOM(b *Browser, path string) error {
 	if err := checkOpen(b); err != nil {
 		return err
+	}
+	if dialogOpen(gateOf(b)) {
+		return nil
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("session: creating DOM dir: %w", err)
@@ -110,13 +116,17 @@ func writeDOM(b *Browser, path string) error {
 // Focused returns a screen-reader view of the active tab's focused element,
 // or nil when nothing (or just the body) is focused. It needs Chromium: the
 // roles come from Chromium's own accessibility tree, the one a screen reader
-// is given, which Firefox doesn't expose.
+// is given, which Firefox doesn't expose. While a JavaScript dialog is open,
+// it is the dialog's focused control (see jsdialog.go).
 func Focused(b *Browser) (*preset.FocusedElement, error) {
 	if err := checkOpen(b); err != nil {
 		return nil, err
 	}
 	if b.engine != engine.Chromium {
 		return nil, fmt.Errorf("session: the focused element needs Chromium, not %s", b.engine)
+	}
+	if fe, ok := jsDialogFocused(b); ok {
+		return fe, nil
 	}
 	s, err := b.context.NewCDPSession(b.active)
 	if err != nil {

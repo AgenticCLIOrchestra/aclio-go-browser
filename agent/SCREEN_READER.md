@@ -196,6 +196,19 @@ NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space and
 NVDA+Control+Alt+arrows) are such keys. NVDA's own windows (its
 Elements List, Find dialog and message windows) keep every key.
 
+When the page calls `alert()`, `confirm()` or `prompt()`, or asks before you
+leave it (`beforeunload`), the browser shows its own dialog: titled "<site>
+says" ("Leave site?" before leaving), with the message and OK, or OK and
+Cancel (Leave and Cancel), and for `prompt()` a text field holding the
+default answer, selected. NVDA reads it as focus lands in it ("example.com
+says", "dialog", "Delete?", "OK", "button"), and the action that opened it
+says a dialog is open. Until it closes the page is frozen and the dialog
+keeps every key: Tab and Shift+Tab move between its controls, Enter or Space
+presses the focused button, Escape cancels, and in `prompt()` you type the
+answer (Enter is OK). Any other action on the page fails meanwhile. When it
+closes NVDA speaks where focus is in the page again, then you hear what the
+page did with the answer. VoiceOver says nothing of the dialog itself.
+
 A focused element, when given, is a screen-reader view of where keyboard focus is: `role`
 and `name` are what a screen reader announces it as (`name` is "" when it has
 none), `nameSources` lists where its name could come from and which one won

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.186.0] - 2026-12-07
+
+### Added
+- The page's JavaScript dialogs (`alert()`, `confirm()`, `prompt()`, `beforeunload`) stay open while a preset announces, as Chrome's own tab-modal dialog (views) on Windows, instead of Playwright dismissing them unheard (`confirm()` false, `prompt()` null). NVDA reads one as focus lands in it, as any dialog (Chrome's views UI through `AXPlatformNodeWin`; NVDA's Dialog behaviour, `Dialog.getDialogText`): "<site> says", "dialog", its message, then the focused control ("OK", "button"; for `prompt()` the field, named with the message, which Chrome hides from the dialog itself: "Name?", "edit", "selected Ann"; Control+A or Command+A selects all there, the caret keys aren't simulated); `beforeunload` is "Leave site?", "Changes you made may not be saved.", with Leave and Cancel. Chrome's strings (`IDS_JAVASCRIPT_MESSAGEBOX_TITLE` and the others) are kept in one place, `session/jsdialog.go`, with medium confidence, the chromium reference not holding them
+- The action that opens one returns at once, saying a dialog is open and which keys close it. Keys go to it: Tab and Shift+Tab move between its controls, spoken; Enter or Space press the focused button (OK or Leave accepts, Cancel dismisses), Escape dismisses; in `prompt()` typing is echoed as NVDA echoes it and OK passes the text to the page. As it closes NVDA speaks the page's focus again (`returnToDocument`), as when its own dialogs close
+- The page is frozen while it is open: the announcer's CDP calls and the keys and clicks NVDA and VoiceOver send return at once (`dialogGate`), the snapshot has no screenshot or DOM and its focused element is the dialog's control, and any other action on the page fails rather than hang
+- `TestE2EJavaScriptDialogs` and `TestJSDialogTitle` cover it
+
+### Changed
+- VoiceOver's handling of JavaScript dialogs isn't simulated: the dialog's speech is NVDA's alone and VoiceOver's feed is unchanged; the page's reaction to the answer is heard by both. Without a preset that announces, Playwright dismisses dialogs as before
+- The README (a JavaScript dialogs paragraph after browseable messages) and `agent/SCREEN_READER.md` describe it
+
 ## [0.185.0] - 2026-12-07
 
 ### Added
@@ -2081,6 +2093,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.186.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.184.0...v0.185.0
 [0.184.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.182.0...v0.183.0
