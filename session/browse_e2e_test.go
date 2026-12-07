@@ -171,7 +171,8 @@ func TestE2EBrowseSamePageLink(t *testing.T) {
 // moves on to a button; typing in browse mode is quick navigation, not text.
 func TestE2EBrowseModeSwitching(t *testing.T) {
 	e2e(t)
-	b := openAnnouncing(t, liveServer(t), "/doc")
+	srv := liveServer(t)
+	b := openAnnouncing(t, srv, "/doc")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 
 	// Typing without focusing the field: letters are NVDA's keys.
@@ -267,6 +268,15 @@ func TestE2EBrowseModeSwitching(t *testing.T) {
 	nvda, _, results = browseStep(t, b, press("NVDA+Space"))
 	if active() != "terms" || !reflect.DeepEqual(nvda, []string{"(sound: focus mode)"}) || len(results) != 1 || !strings.Contains(results[0], "switched to focus mode: keys reach the page") {
 		t.Errorf("NVDA+Space on the heading: focus on %q, NVDA %q, results %q", active(), nvda, results)
+	}
+	// A focus handler that moves focus on: the element at the cursor
+	// doesn't keep focus, so the result doesn't claim it did.
+	browseStep(t, b, press("NVDA+Space"), goTo(srv.URL+"/redirect"), press("Control+Home"))
+	// b already redirected (NVDA says Other); the cursor goes back to Alpha.
+	browseStep(t, b, press("b"), press("Control+Home"))
+	nvda, _, results = browseStep(t, b, press("NVDA+Space"))
+	if active() != "o" || !reflect.DeepEqual(nvda, []string{"(sound: focus mode)", "Other", "button"}) || len(results) != 1 || strings.Contains(results[0], "focused the element at its cursor") || !strings.Contains(results[0], "switched to focus mode: keys reach the page") {
+		t.Errorf("NVDA+Space on the redirecting button: focus on %q, NVDA %q, results %q", active(), nvda, results)
 	}
 }
 

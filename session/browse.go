@@ -2669,22 +2669,34 @@ func focusableAtCursor(a *announcer, buf *vbuf) (int, string, *preset.FocusedEle
 // focusAtCursor calls it, the focus is spoken). Already focused, nothing
 // happens. Its focus event is handled before the key that follows.
 func focusSilently(a *announcer, id int, obj string) error {
+	_, err := focusKept(a, id, obj)
+	return err
+}
+
+// focusKept is focusSilently, reporting whether the element still had
+// focus when its focus() returned: false when a focus handler sent focus
+// elsewhere (or it couldn't take it). Already focused, it reports true.
+func focusKept(a *announcer, id int, obj string) (bool, error) {
 	st := a.nvda
 	if a.last != nil && a.last.NodeID == id {
-		return nil
+		return true, nil
 	}
 	st.pendingFocus = id
 	defer func() { st.pendingFocus = 0 }()
-	var out map[string]any
+	var out struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
 	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
 		"objectId":            obj,
 		"functionDeclaration": focusJS,
 		"returnByValue":       true,
 	}, &out); err != nil {
-		return err
+		return false, err
 	}
 	processLocked(a)
-	return nil
+	return out.Result.Value, nil
 }
 
 // caretPassThrough is browseMode's _set_selection for a caret move with
@@ -2861,12 +2873,9 @@ func focusAtCursor(a *announcer) (bool, error) {
 	if a.last != nil && a.last.NodeID == id {
 		return false, nil
 	}
-	if err := focusSilently(a, id, obj); err != nil {
-		return false, err
-	}
 	// A focus handler may have sent focus elsewhere: only report the move
 	// when the element at the cursor kept it.
-	return a.last != nil && a.last.NodeID == id, nil
+	return focusKept(a, id, obj)
 }
 
 // focusJS focuses an element, reporting whether it took focus (an element

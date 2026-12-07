@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Focus doesn't move when there is no focusable element at the cursor (plain text), when it is the document itself, when it already has focus, or when it is an application, dialog or embedded object (`_shouldSetFocusToObj`). Then only the sound plays
   - VoiceOver, back on in focus mode, hears the real focus move as it hears any. Its rules and wording are unchanged
   - The `nvdaChangeMode` action to `Focus` still only sets the mode. NVDA has no such action, and it is also how VoiceOver is turned back on, which mustn't move the page's focus
-- `TestE2EBrowseModeSwitching` covers NVDA+Space on a button and a link that aren't focused (`document.activeElement`, the speech, Enter reaching the button), on the focused link and on a heading. The README's browse mode section and `agent/SCREEN_READER.md` describe it
+- `TestE2EBrowseModeSwitching` covers NVDA+Space on a button and a link that aren't focused (`document.activeElement`, the speech, Enter reaching the button), on the focused link, on a heading and on a button whose focus handler moves focus on (the result then doesn't say the element at the cursor was focused). The README's browse mode section and `agent/SCREEN_READER.md` describe it
 
 ## [0.203.0] - 2026-12-07
 
