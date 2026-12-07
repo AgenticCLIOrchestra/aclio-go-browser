@@ -2205,8 +2205,8 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	if n, ok := t.byID[cur.item]; ok && cur.item != "" {
 		item, _ = voLocate(t, n)
 	}
-	if item < 0 {
-		cur.item, cur.backend = "", 0
+	if item < 0 && cur.item != "" {
+		cur.item, cur.backend, cur.area = "", 0, ""
 	}
 	_, stack := voLocate(t, item)
 	container := t.root
@@ -2290,7 +2290,10 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if item < 0 {
 			// On a child frame's web area: just before its first item.
 			if first := voAreaFirst(t, cur.area, all); first >= 0 {
-				at = first - 1
+				at = first
+				if k.base == "ArrowRight" {
+					at = first - 1
+				}
 			}
 		}
 		if at < 0 {
@@ -2622,7 +2625,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			if err != nil {
 				return nil, err
 			}
-			cur.item, cur.backend, cur.cell = "", 0, nil
+			cur.item, cur.backend, cur.cell, cur.area = "", 0, nil, ""
 			sayVO(a, said...)
 			return msg("Nothing has keyboard focus: the VoiceOver cursor went to the web area. " + voHandled)
 		}

@@ -1451,6 +1451,18 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	if _, vo, _ := step("VO+ArrowRight"); len(vo) == 0 || !strings.Contains(strings.Join(vo, " "), "Inside frame") {
 		t.Errorf("VO+ArrowRight after VO+Shift+Fn+F5 on the frame: VoiceOver %q, want it to go into the frame to \"Inside frame\"", vo)
 	}
+	// VO+ArrowLeft from the frame goes to the item just before it, not into
+	// the frame and not two items back.
+	voOnly("VO+Shift+Fn+F5", []string{"Inner", "HTML content"})
+	if _, vo, _ := step("VO+ArrowLeft"); len(vo) == 0 || strings.Contains(strings.Join(vo, " "), "Inside frame") {
+		t.Errorf("VO+ArrowLeft after VO+Shift+Fn+F5 on the frame: VoiceOver %q, want the item before the frame", vo)
+	}
+	// VO+Shift+Fn+F4 sends the cursor back to the page's web area, leaving the frame.
+	voOnly("VO+Shift+Fn+F5", []string{"Inner", "HTML content"})
+	step("VO+Shift+Fn+F4")
+	if _, vo, _ := step("VO+Fn+F3"); strings.Contains(strings.Join(vo, " "), "Inner") {
+		t.Errorf("VO+Fn+F3 after VO+Shift+Fn+F4: VoiceOver %q, want the cursor off the frame", vo)
+	}
 	do(t, b, js(`document.getElementById('pf').remove()`))
 	browseStep(t, b)
 
