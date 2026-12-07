@@ -1554,7 +1554,7 @@ func voMoveTo(a *announcer, buf *vbuf, n int) {
 		sayVO(a, voNodeText(buf, n))
 	default:
 		fe := objectElement(buf, n)
-		sayVO(a, preset.Announce(fe, nil, a.lang)...)
+		sayVO(a, voAnnounce(a, fe, nil)...)
 		noteItemHint(a, voLandedGroup(a, id, fe))
 	}
 	if id != 0 {
@@ -1764,6 +1764,9 @@ type voTree struct {
 	// linkTone is set when VoiceOver plays a tone in place of "link" (its
 	// Links verbosity is Play Tone): voLinkTone stands for it in the text.
 	linkTone bool
+	// images is VoiceOver's Navigate Images setting ("" for With
+	// Descriptions; see voweb.go and voImageSkipped).
+	images preset.VoiceOverNavigateImages
 }
 
 // voGroupRoles are the roles VoiceOver reads as a group: an item of its own
@@ -1818,6 +1821,7 @@ func buildVoTree(a *announcer) (*voTree, error) {
 	}
 	t := voTreeOf(nodes)
 	t.noLinkWord, t.linkTone = voLinksSilent(a.voText), voLinkTonePlayed(a.voText)
+	t.images = a.voWeb.images
 	return t, nil
 }
 
@@ -1893,9 +1897,9 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		}
 		return voTransparent
 	}
-	if voUnnamedImage(n) {
-		// VoiceOver Utility > Web > Navigate Images is "With Descriptions"
-		// by default: VoiceOver navigates only to images with alt text.
+	if voImageSkipped(t, n) {
+		// VoiceOver Utility > Web > Navigate Images: "With Descriptions" by
+		// default, VoiceOver navigates only to images with alt text.
 		return voSkip
 	}
 	if voGroupRoles[n.role] {
@@ -1920,7 +1924,7 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 func voHasInner(t *voTree, i int) bool {
 	for _, c := range t.nodes[i].children {
 		n := t.nodes[c]
-		if !n.ignored && !voUnnamedImage(n) && (voGroupRoles[n.role] || voLeafRoles[n.role] || n.focusable) {
+		if !n.ignored && !voImageSkipped(t, n) && (voGroupRoles[n.role] || voLeafRoles[n.role] || n.focusable) {
 			return true
 		}
 		if voHasInner(t, c) {
@@ -1930,10 +1934,22 @@ func voHasInner(t *voTree, i int) bool {
 	return false
 }
 
-// voUnnamedImage reports whether n is an image with no name (an <img>
-// without alt text), which the VoiceOver cursor doesn't land on.
-func voUnnamedImage(n voNode) bool {
-	return (n.role == "image" || n.role == "img") && !n.focusable && strings.TrimSpace(n.name) == ""
+// voImageSkipped reports whether n is an image the VoiceOver cursor of t
+// doesn't land on, by VoiceOver's Navigate Images setting: With
+// Descriptions (the default) skips one with no name (an <img> without alt
+// text), Never every image, Always none. A focusable image is never skipped:
+// it takes focus, as any control.
+func voImageSkipped(t *voTree, n voNode) bool {
+	if (n.role != "image" && n.role != "img") || n.focusable {
+		return false
+	}
+	switch t.images {
+	case preset.VoiceOverImagesNever:
+		return true
+	case preset.VoiceOverImagesAlways:
+		return false
+	}
+	return strings.TrimSpace(n.name) == ""
 }
 
 // voListItemCount is how many list items list n has, its nested lists'
@@ -2710,9 +2726,9 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 			}
 		}
 	}
-	words := preset.Announce(fe, nil, a.lang)
+	words := voAnnounce(a, fe, nil)
 	if before != nil {
-		words = preset.Announce(fe, &preset.FocusedElement{TableCell: before}, a.lang)
+		words = voAnnounce(a, fe, &preset.FocusedElement{TableCell: before})
 	}
 	if node.role == "list" && voTreeKind(t, n) == voGroup {
 		words = append(words, voItemCount(voListItemCount(t, n)))
@@ -2729,7 +2745,7 @@ func voRoleWords(a *announcer, t *voTree, n int) string {
 	}
 	only := preset.FocusedElement{Role: fe.Role, ChromeRole: fe.ChromeRole}
 	only.Level, only.RoleDescription, only.HasPopup, only.Autocomplete = fe.Level, fe.RoleDescription, fe.HasPopup, fe.Autocomplete
-	return strings.Join(preset.Announce(&only, nil, a.lang), " ")
+	return strings.Join(voAnnounce(a, &only, nil), " ")
 }
 
 // voActivateJS is Chromium's default action (AXPress) on an element: a
@@ -4064,7 +4080,7 @@ func voDescribeFocus(a *announcer) ([]string, error) {
 	}
 	item := *fe
 	item.Context = nil
-	return preset.Announce(&item, nil, a.lang), nil
+	return voAnnounce(a, &item, nil), nil
 }
 
 // insertionPointJS is where the caret is in the text item this is (a text

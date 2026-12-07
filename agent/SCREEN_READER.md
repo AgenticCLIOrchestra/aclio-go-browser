@@ -35,9 +35,12 @@ VO+Shift+Home / End do, VO+Shift+I the
 page's counts of headings, links, form controls, tables and landmarks, and
 VO+Command+N / F / ] (with Shift or [, back) move to the next auto web spot,
 frame or web spot (VO+Command+Shift+} sets one, VO+Command+Shift+{ removes
-it). An
-image with no alt text is never a VoiceOver cursor item: by default VoiceOver
-only goes to images with alt text. VoiceOver's interaction keys act on the
+it). By
+default an image with no alt text is not a VoiceOver cursor item: VoiceOver
+only goes to images with alt text (its "Navigate Images" setting; when this
+preset changes it, or turns off VoiceOver's web announcements or its
+speaking of a table cell's row and column numbers, you are told below).
+VoiceOver's interaction keys act on the
 item under its cursor: VO+Shift+Space clicks the mouse there (twice, a
 double-click), VO+Return selects a menu or list item, VO+Backslash opens or
 closes a disclosure triangle, VO+Command+Slash reads its additional content

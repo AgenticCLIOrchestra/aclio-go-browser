@@ -198,7 +198,7 @@ func voCursorChange(a *announcer, src queueSource, js string) {
 	w := &a.vo.watch
 	if e.What == "status" {
 		if voiceOverOn(a) {
-			sayVO(a, voStatusSpeech(a.voAnnounce, collapseSpace(e.Text), e.Live)...)
+			sayVO(a, voStatusSpeech(a.voAnnounce, collapseSpace(e.Text), e.Live && voWebAnnouncements(a))...)
 		}
 		return
 	}
@@ -280,7 +280,7 @@ func voRowsSpeech(s voAnnounceSettings, rows int) []string {
 // voStatusSpeech is what VoiceOver says as the text of the status under its
 // cursor changes to text, per "When status text changes under VoiceOver
 // cursor": with Speak Text, the text only when its live region doesn't say
-// it already (live).
+// it already (live: a live region, with VoiceOver's web announcements on).
 func voStatusSpeech(s voAnnounceSettings, text string, live bool) []string {
 	switch s.status {
 	case preset.VoiceOverStatusPlayTone:

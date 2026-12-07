@@ -125,6 +125,32 @@ type Preset struct {
 	// VoiceOver cursor is in changes. Play Tone says "(sound: rows tone)"
 	// instead; Do Nothing nothing.
 	VoiceOverRowChanges VoiceOverRowChanges
+	// VoiceOverNavigateImages is VoiceOver Utility's Web > Navigation >
+	// "Navigate Images", for a preset that perceives the focused element:
+	// the zero value is VoiceOver's default, With Descriptions (the
+	// VoiceOver cursor stops only on an image with a description, its alt
+	// text). Never stops on no image (a focusable one aside, as any element
+	// that takes focus); Always stops on an image without one too, said as
+	// "image". The rotor's Images list and Quick Nav's G are unchanged.
+	VoiceOverNavigateImages VoiceOverNavigateImages
+	// VoiceOverWebAnnouncementsOff turns off VoiceOver Utility's Web >
+	// Navigation > "Enable Web Announcements" ("Have VoiceOver speak
+	// automatic updates on webpages, such as live scores or messages"), for
+	// a preset that perceives the focused element: VoiceOver then says
+	// nothing for a live region's change (a status under the VoiceOver
+	// cursor aside: "When status text changes under VoiceOver cursor"
+	// speaks it) or an ariaNotify call, and its
+	// Notifications menu (VO+N) doesn't list them. Apple doesn't state the
+	// default; it is taken to be on, so the zero value speaks them. NVDA is
+	// unaffected.
+	VoiceOverWebAnnouncementsOff bool
+	// VoiceOverRowColumnNumbersOff turns off VoiceOver Utility's Web >
+	// Navigation > "Speak column and row numbers" (on by default), for a
+	// preset that perceives the focused element: a table cell VoiceOver
+	// speaks (on focus, or reached by the VoiceOver cursor) no longer ends
+	// with "row 2 of 3, column 2 of 2". VO+Shift+T still says them. NVDA's
+	// table speech is unaffected.
+	VoiceOverRowColumnNumbersOff bool
 	// NVDAModes are the modes an nvdaChangeMode action may set, for a preset
 	// that allows it; nil means every mode (action.NVDAModes). When set, it
 	// must include action.NVDAModeFocus, the default, so VoiceOver can always
@@ -257,6 +283,7 @@ func Validate(p Preset) error {
 	}
 	errs = append(errs, validateVoiceOverText(p)...)
 	errs = append(errs, validateVoiceOverAnnouncements(p)...)
+	errs = append(errs, validateVoiceOverWeb(p)...)
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("preset %q: %w", p.Name, err)
 	}

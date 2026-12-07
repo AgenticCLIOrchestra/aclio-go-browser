@@ -175,6 +175,9 @@ type Preset struct {
     VoiceOverStatusChanges   preset.VoiceOverStatusChanges   // Announcements > "When status text changes under VoiceOver cursor": "speak text" (default), "play tone", "do nothing"
     VoiceOverProgressChanges preset.VoiceOverProgressChanges // "When progress indicator changes under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
     VoiceOverRowChanges      preset.VoiceOverRowChanges      // "When number of rows change under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
+    VoiceOverNavigateImages preset.VoiceOverNavigateImages // Web > Navigation > "Navigate Images": "with descriptions" (default), "never", "always"
+    VoiceOverWebAnnouncementsOff bool // "Enable Web Announcements" off: VoiceOver ignores live regions and ariaNotify (on by default, taken as VoiceOver's)
+    VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
 }
 ```
 
@@ -207,6 +210,13 @@ The two hear the same events, each in its own wording and order (see below), but
     it as a UI Automation notification, which NVDA speaks as a message whatever it reads Chrome with, and on macOS posts
     it to VoiceOver as an announcement. `{ interrupt: "all" }` cuts off what NVDA was still saying first; `"none"` and
     `"pending"` don't. (With Chrome's UI Automation provider off, Chrome puts it in hidden live regions instead.)
+  - **VoiceOver's "Enable Web Announcements"** (VoiceOver Utility's Web > Navigation, "Have VoiceOver speak automatic
+    updates on webpages, such as live scores or messages"): Apple doesn't state its default; it is taken as on. With
+    `Preset.VoiceOverWebAnnouncementsOff` (`session.SetVoiceOverWebAnnouncements(b, false)`) VoiceOver says nothing
+    for a live region's change or an `ariaNotify` call, which Chrome posts to it the same way (as an announcement), cuts
+    nothing off for them, and its Notifications menu (VO+N) doesn't list them (medium confidence for `ariaNotify`). A
+    busy region is still tracked meanwhile. The exception is a live `role="status"` under the VoiceOver cursor, which the
+    cursor speaks (see "When status text changes under VoiceOver cursor"). NVDA speaks them as ever.
   - **Tooltips:** a `role="tooltip"` that appears isn't announced. NVDA reports a tooltip as it shows only for Windows'
     own tooltips (its `ToolTip` behaviour is for the `tooltips_class32` window class), and only with `reportTooltips`
     on, off by default. A tooltip that describes the focused element (`aria-describedby`) is read as its description.
@@ -252,7 +262,12 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   and each element read as one item (heading, link, button, image, form control, list item, cell, anything
   focusable); generic containers and paragraphs give their contents in their place. An image with no name (an `<img>`
   without alt text) is no item: "Navigate Images" is "With Descriptions" by default, "VoiceOver navigates only to
-  images with alt text". A list, table, row, group, toolbar, form, article, figure or landmark (any group with items of
+  images with alt text". `Preset.VoiceOverNavigateImages` (`session.SetVoiceOverNavigateImages`) changes it: "never"
+  makes no image an item (an image that takes focus stays one, as any focusable element), "always" makes an image
+  without alt text one too, said as "image" (an `<img alt="">` is presentational to Chromium, never an item). The
+  rotor's Images list and Quick Nav's G are unchanged by it (Apple doesn't say they change; low confidence).
+  "Navigate webpages by" is always "DOM order", its default: "Grouping items" (moving by paragraph-level groups) isn't
+  simulated. A list, table, row, group, toolbar, form, article, figure or landmark (any group with items of
   its own) is an item of its own, with its items after it. Each item is said as `preset.Announce` words it (name,
   value, states, role, position, description: "Welcome", "heading level 1"; "Logo", "image"; "list"); a list group
   adds its count of list items ("list", "2 items"; heard in Safari and Chrome, Apple doesn't print it: medium
@@ -1661,7 +1676,7 @@ does nothing. Everything below is spoken by VoiceOver alone.
 - Quick Nav, VO-arrow cursor navigation and interacting with groups are simulated as the VoiceOver cursor's section
   above describes.
 
-VoiceOver's tables follow what Chromium gives it on macOS (`ax_platform_node_mac.mm`, `ax_platform_node_cocoa.mm`): a table and a grid are AXTable ("table"), a cell and a grid cell AXCell, with each cell's row and column index ranges, its header cells and the table's row and column counts. VoiceOver Utility's "Speak column and row numbers" (Web > Navigation) is on, VoiceOver's default:
+VoiceOver's tables follow what Chromium gives it on macOS (`ax_platform_node_mac.mm`, `ax_platform_node_cocoa.mm`): a table and a grid are AXTable ("table"), a cell and a grid cell AXCell, with each cell's row and column index ranges, its header cells and the table's row and column counts. VoiceOver Utility's "Speak column and row numbers" (Web > Navigation) is on, VoiceOver's default; with `Preset.VoiceOverRowColumnNumbersOff` (`session.SetVoiceOverRowColumnNumbers(b, false)`) a cell, focused or reached by the VoiceOver cursor, is said without its coordinates ("Oslo City"), while VO-Shift-T, an explicit command, still says them (medium confidence). NVDA's table speech doesn't change:
 
 - **Entering a table:** focus moving into a table, grid or tree grid (or onto one) says its name, its role word ("table" for a grid too) and its size, "3 rows, 2 columns" (`aria-rowcount` / `aria-colcount` when positive, else the rows and columns of its grid, as NVDA's). The size comes from `ContextItem.TableRows` / `TableColumns` and `FocusedElement.TableRows` / `TableColumns` (not in the JSON).
 - **Table cells:** a focused cell or grid cell (or the active descendant) says its content, then its column's header text when the column changed and its row's when the row changed, since the cell VoiceOver spoke before in the same table (both in another table or after something else), then its coordinates, "row 2 of 3, column 2 of 2" (`aria-rowindex` / `aria-colindex` as the numbers, the table's counts as the totals). So tabbing into a grid says "People table 3 rows, 3 columns 30 Age Ann row 2 of 3, column 2 of 3", arrowing on along the row "Oslo City row 2 of 3, column 3 of 3". The place is `FocusedElement.TableCell` / `ActiveDescendant.TableCell`, as NVDA's, with the table's counts in `BrowseTableCell.TableRows` / `TableColumns`. A row or column header keeps its role and says no coordinates.

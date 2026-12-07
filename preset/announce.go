@@ -43,6 +43,9 @@ type wording struct {
 	roles     map[string]string // ARIA role -> spoken role; "" or missing: not spoken
 	checked   string            // a ticked checkbox
 	unchecked string            // an unticked one
+	// noCellNumbers is VoiceOver's "Speak column and row numbers" off
+	// (VoiceOverOptions.RowColumnNumbersOff).
+	noCellNumbers bool
 }
 
 // roleWords are the spoken roles both English variants share. A role that
@@ -190,10 +193,18 @@ var setRoles = map[string]bool{
 // The wording is modelled on VoiceOver. The order within an element is name,
 // value, states, role, position, description.
 func Announce(cur, prev *FocusedElement, lang Language) []string {
+	return AnnounceWith(cur, prev, lang, VoiceOverOptions{})
+}
+
+// AnnounceWith is Announce with VoiceOver's settings o (Announce has its
+// defaults): with "Speak column and row numbers" off, a table cell's
+// coordinates are left out.
+func AnnounceWith(cur, prev *FocusedElement, lang Language, o VoiceOverOptions) []string {
 	w, ok := wordings[lang]
 	if !ok {
 		w = wordings[DefaultLanguage]
 	}
+	w.noCellNumbers = o.RowColumnNumbersOff
 	return announce(cur, prev, w)
 }
 
@@ -213,7 +224,13 @@ func AnnounceAll(cur, prev *FocusedElement, lang Language, nvda *nvdalocale.Loca
 // nvdaPrev (NVDA hears some changes VoiceOver doesn't: see
 // session.StartAnnouncing).
 func AnnounceAllSince(cur, voiceOverPrev, nvdaPrev *FocusedElement, lang Language, nvda *nvdalocale.Locale, s *NVDASettings) []Announcement {
-	return mergeFeeds(Announce(cur, voiceOverPrev, lang), AnnounceNVDA(nvda, s, cur, nvdaPrev))
+	return AnnounceAllSinceWith(cur, voiceOverPrev, nvdaPrev, lang, VoiceOverOptions{}, nvda, s)
+}
+
+// AnnounceAllSinceWith is AnnounceAllSince with VoiceOver's settings o
+// (AnnounceWith); NVDA's speech doesn't depend on them.
+func AnnounceAllSinceWith(cur, voiceOverPrev, nvdaPrev *FocusedElement, lang Language, o VoiceOverOptions, nvda *nvdalocale.Locale, s *NVDASettings) []Announcement {
+	return mergeFeeds(AnnounceWith(cur, voiceOverPrev, lang, o), AnnounceNVDA(nvda, s, cur, nvdaPrev))
 }
 
 // mergeFeeds marks each item of voiceOver and nvda with who says it, keeping
@@ -403,7 +420,7 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	}
 	out = append(out, stateWords(e, w)...)
 	out = appendNonEmpty(out, roleWord(e, w), tableSizeVoiceOver(e.role, e.tableRows, e.tableColumns))
-	out = append(out, cellSpeechVoiceOver(e, before)...)
+	out = append(out, cellSpeechVoiceOver(e, before, !w.noCellNumbers)...)
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}

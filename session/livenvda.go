@@ -48,9 +48,15 @@ type hyperChar struct {
 // regions busy) and NVDA's (nvdaLiveSpoken) matched up, so an entry both say
 // alike is one item for both (liveMerge); and the document's busy regions
 // after it. voPoliteness is, item for item, the politeness of VoiceOver's
-// region for an item VoiceOver says, "" for NVDA's alone.
-func liveSaid(b liveBatch, busy []int) (said []preset.Announcement, voPoliteness []string, _ []int) {
+// region for an item VoiceOver says, "" for NVDA's alone. With VoiceOver's
+// "Enable Web Announcements" off (voAnnounces false) VoiceOver says none of
+// it, NVDA's entries alone, in the same order; the busy regions are kept
+// as with it on.
+func liveSaid(b liveBatch, busy []int, voAnnounces bool) (said []preset.Announcement, voPoliteness []string, _ []int) {
 	vo, busy := voiceOverLiveSpoken(b, busy)
+	if !voAnnounces {
+		vo = nil
+	}
 	said, voPoliteness = liveMergeVO(vo, nvdaLiveSpoken(b))
 	return said, voPoliteness, busy
 }

@@ -98,3 +98,17 @@ func TestSetVoiceOverAnnounce(t *testing.T) {
 		t.Errorf("Browser %+v, announcer %+v, want %+v", b.voiceOverAnnounce, b.announcer.voAnnounce, want)
 	}
 }
+
+// With web announcements off a live status under the cursor is spoken by the
+// cursor setting, as its live region says nothing.
+func TestVoStatusLiveWithAnnouncementsOff(t *testing.T) {
+	for _, c := range []struct {
+		off  bool
+		want []string
+	}{{false, nil}, {true, []string{"Saved"}}} {
+		a := &announcer{voWeb: voWebSettings{announcementsOff: c.off}}
+		if got := voStatusSpeech(a.voAnnounce, "Saved", voWebAnnouncements(a)); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("off %v: %q, want %q", c.off, got, c.want)
+		}
+	}
+}

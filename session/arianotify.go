@@ -31,7 +31,7 @@ type ariaNotification struct {
 }
 
 // ariaNotify speaks the ariaNotify call raw (its JSON) as both readers
-// do.
+// do, VoiceOver only with its web announcements on.
 func ariaNotify(a *announcer, raw string) {
 	var n ariaNotification
 	if json.Unmarshal([]byte(raw), &n) != nil {
@@ -44,9 +44,14 @@ func ariaNotify(a *announcer, raw string) {
 	if n.Interrupt == "all" {
 		cutOffNVDA(a, a.batchFrom, len(a.said))
 	}
-	if n.Priority == "high" || n.Interrupt == "all" || n.Interrupt == "pending" {
+	// With VoiceOver's "Enable Web Announcements" off (voweb.go) VoiceOver
+	// ignores the announcement: no cut-off, no VO-N entry, nothing said.
+	vo := voWebAnnouncements(a)
+	if vo && (n.Priority == "high" || n.Interrupt == "all" || n.Interrupt == "pending") {
 		voHighPriority(a)
 	}
-	voRecordNotification(a, text) // for VoiceOver's Notifications menu (vohelp.go)
-	a.said = appendSaid(a, preset.Announcement{Text: text, NVDA: true, VoiceOver: true})
+	if vo {
+		voRecordNotification(a, text) // for VoiceOver's Notifications menu (vohelp.go)
+	}
+	a.said = appendSaid(a, preset.Announcement{Text: text, NVDA: true, VoiceOver: vo})
 }

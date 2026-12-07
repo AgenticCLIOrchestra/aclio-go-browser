@@ -76,6 +76,9 @@ type announcer struct {
 	// voAnnounce are VoiceOver's Verbosity > Announcements settings for
 	// changes under its cursor, as the preset set them (vocursorchange.go).
 	voAnnounce voAnnounceSettings
+	// voWeb are VoiceOver's Web > Navigation settings, as the preset set
+	// them (voweb.go).
+	voWeb voWebSettings
 
 	signal chan struct{} // the page has queued something
 	done   chan struct{} // closed by Close
@@ -674,7 +677,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
 		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText,
-		voAnnounce: b.voiceOverAnnounce}
+		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
 		return fmt.Errorf("session: installing the announcer: %w", err)
@@ -834,7 +837,7 @@ func processLocked(a *announcer) {
 					for _, al := range nvdaLiveAlerts(lb) {
 						sayAlertNVDA(a, src, al)
 					}
-					said, voPoliteness, busy := liveSaid(lb, a.busyRegions[lb.Doc])
+					said, voPoliteness, busy := liveSaid(lb, a.busyRegions[lb.Doc], voWebAnnouncements(a))
 					if a.busyRegions == nil {
 						a.busyRegions = map[string][]int{}
 					}

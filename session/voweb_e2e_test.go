@@ -1,0 +1,115 @@
+package session
+
+import (
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// VoiceOver's Navigate Images: With Descriptions (the default) walks past an
+// image without alt text, Never past every image, Always onto both, the one
+// without alt text said as "image".
+func TestE2EVoiceOverNavigateImages(t *testing.T) {
+	e2e(t)
+	const dot = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E`
+	srv := pageServer(t, `<!doctype html><title>Images</title>
+<h1>Shop</h1>
+<img src="`+dot+`" width="10" height="10">
+<img src="`+dot+`" width="10" height="10" alt="Logo">
+<p>End</p>`)
+	for _, c := range []struct {
+		images preset.VoiceOverNavigateImages
+		want   [][]string
+	}{
+		{"", [][]string{{"Shop", "heading level 1"}, {"Logo", "image"}, {"End"}}},
+		{preset.VoiceOverImagesNever, [][]string{{"Shop", "heading level 1"}, {"End"}}},
+		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1"}, {"image"}, {"Logo", "image"}, {"End"}}},
+	} {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverNavigateImages(b, c.images)
+		for i, want := range c.want {
+			_, vo, results := browseStep(t, b, press("VO+ArrowRight"))
+			if !reflect.DeepEqual(vo, want) {
+				t.Errorf("%q, step %d: VoiceOver %q, want %q (%q)", c.images, i+1, vo, want, results)
+			}
+		}
+	}
+}
+
+// With VoiceOver's "Enable Web Announcements" off, VoiceOver says nothing
+// for live regions and ariaNotify, and VO-N doesn't list them; NVDA's feed
+// is as with it on, and focus speech is VoiceOver's as ever.
+func TestE2EVoiceOverWebAnnouncementsOff(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/chat")
+	SetVoiceOverWebAnnouncements(b, false)
+	SetVoiceOverHints(b, false) // the button's hint would follow its speech after the pause
+	do(t, b,
+		js(`rerender()`),
+		press("Tab"),
+		js(`rerender()`),
+		js(`document.getElementById('log').insertAdjacentHTML('beforeend', '<p>New</p>')`),
+		js(`rerender()`),
+	)
+	vo, nvda := heardBoth(t, b, "Q A New", 3*time.Second)
+	if want := []string{"Ask", "button"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("VoiceOver said %q, want %q", vo, want)
+	}
+	// TestE2ELiveRegionNVDA's NVDA feed, unchanged.
+	if want := []string{"Q A", "Ask", "button", "Q A", "New", "Q A New"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("NVDA said %q, want %q", nvda, want)
+	}
+
+	if v, err := b.active.Evaluate(`() => typeof document.ariaNotify`); err != nil || v != "function" {
+		t.Skipf("this Chromium has no ariaNotify (%v)", v)
+	}
+	do(t, b, js(`document.ariaNotify('First'); document.ariaNotify('Saved 3 items', { priority: 'high' })`))
+	got := TakeAnnouncements(b)
+	if want := []string{"First", "Saved 3 items"}; !reflect.DeepEqual(preset.NVDASaid(got), want) || len(preset.VoiceOverSaid(got)) != 0 {
+		t.Errorf("ariaNotify: %+v, want NVDA alone saying %q", got, want)
+	}
+	b.announcer.mu.Lock()
+	var notes []string
+	if b.announcer.vo != nil {
+		notes = b.announcer.vo.notifications
+	}
+	b.announcer.mu.Unlock()
+	if len(notes) != 0 {
+		t.Errorf("VO-N lists %q, want nothing", notes)
+	}
+}
+
+// With VoiceOver's "Speak column and row numbers" off, a table cell, focused
+// or reached by the VoiceOver cursor, is said without "row R of N, column C
+// of M"; VO+Shift+T still says them. NVDA's cell speech is as with it on.
+func TestE2EVoiceOverRowColumnNumbersOff(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	SetVoiceOverRowColumnNumbers(b, false)
+	do(t, b, js(`document.body.innerHTML = '<div role="grid" aria-label="People" aria-rowcount="10" id="g">'
+		+ '<div role="row" aria-rowindex="1"><span role="columnheader">Name</span><span role="columnheader">Age</span><span role="columnheader">City</span></div>'
+		+ '<div role="row" aria-rowindex="2"><span role="rowheader">Ann</span><span role="gridcell" tabindex="0">30</span><span role="gridcell" tabindex="-1">Oslo</span></div>'
+		+ '<div role="row" aria-rowindex="3"><span role="rowheader">Bob</span><span role="gridcell" tabindex="-1">41</span><span role="gridcell" tabindex="-1">Rome</span></div>'
+		+ '</div>';`))
+	TakeAnnouncements(b)
+	for _, c := range []struct {
+		key      string
+		vo, nvda []string
+	}{
+		{"Tab", []string{"People", "table", "10 rows, 3 columns", "30", "Age", "Ann"},
+			[]string{"People", "table", "30", "Ann", "row 2", "Age", "column 2"}},
+		{"VO+ArrowDown", []string{"41", "Bob"}, []string{"41", "Bob", "row 3"}},
+		{"VO+Shift+T", []string{"row 3 of 10, column 2 of 3"}, nil},
+	} {
+		do(t, b, press(c.key))
+		vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
+		if !reflect.DeepEqual(vo, c.vo) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.vo)
+		}
+		if !reflect.DeepEqual(nvda, c.nvda) && !(len(nvda) == 0 && len(c.nvda) == 0) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.nvda)
+		}
+	}
+}

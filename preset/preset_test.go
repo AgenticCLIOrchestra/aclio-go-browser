@@ -161,6 +161,21 @@ func TestValidateCustom(t *testing.T) {
 			t.Errorf("error %q lacks %q", err, want)
 		}
 	}
+
+	// VoiceOver's Web > Navigation settings: Navigate Images is "" (the
+	// default) or one of VoiceOver Utility's; the others are switches.
+	web := ok
+	for _, v := range VoiceOverNavigateImagesSettings() {
+		web.VoiceOverNavigateImages = v
+		web.VoiceOverWebAnnouncementsOff, web.VoiceOverRowColumnNumbersOff = true, true
+		if err := Validate(web); err != nil {
+			t.Fatalf("valid VoiceOver Web settings (%q): %v", v, err)
+		}
+	}
+	web.VoiceOverNavigateImages = "Always"
+	if err := Validate(web); err == nil || !strings.Contains(err.Error(), `VoiceOverNavigateImages: unknown setting "Always"`) {
+		t.Errorf("unknown Navigate Images: %v", err)
+	}
 }
 
 func TestDescribe(t *testing.T) {
