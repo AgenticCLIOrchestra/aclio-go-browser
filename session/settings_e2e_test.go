@@ -40,6 +40,8 @@ func TestE2EReportDynamicContentChanges(t *testing.T) {
 
 // A progress bar's value changes beep, by default; NVDA+U switches to beeps
 // and speech, every 10 percent for speech. A <progress> element beeps too.
+// A bar off screen says nothing, a bar replaced at the same place goes on
+// from the last value there, and a focused bar beeps without its value.
 func TestE2EProgressBarUpdates(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -70,6 +72,43 @@ func TestE2EProgressBarUpdates(t *testing.T) {
 	browseStep(t, b, press("NVDA+u")) // off
 	if got := set("90"); len(got) != 0 {
 		t.Errorf("90 with updates off: NVDA %q, want nothing", got)
+	}
+
+	// A bar scrolled out of view (Chromium's STATE_SYSTEM_OFFSCREEN) neither
+	// beeps nor speaks; NVDA keeps its last values by the place on screen,
+	// so a bar the page replaces at the same place, with the same value,
+	// doesn't beep again.
+	SetNVDASettings(b, nil)
+	do(t, b, js(`scrollTo(0, 0); document.body.innerHTML = '<div id="box"><div role="progressbar" id="p" aria-valuenow="0" aria-label="Upload" style="height:10px"></div></div><div style="height:3000px"></div><div role="progressbar" id="far" aria-valuenow="0" aria-label="Download" style="height:10px"></div>'`))
+	TakeAnnouncements(b)
+	do(t, b, js(`document.getElementById('far').setAttribute('aria-valuenow', '40')`))
+	if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); len(nvda) != 0 {
+		t.Errorf("bar off screen: NVDA %q, want nothing", nvda)
+	}
+	if got, want := set("20"), []string{"(sound: progress beep 20%)"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("20: NVDA %q, want %q", got, want)
+	}
+	do(t, b, js(`document.getElementById('box').innerHTML = '<div role="progressbar" id="p" aria-valuenow="0" aria-label="Upload" style="height:10px"></div>'`))
+	TakeAnnouncements(b)
+	if got := set("20"); len(got) != 0 {
+		t.Errorf("replaced bar at 20 again: NVDA %q, want nothing", got)
+	}
+	if got, want := set("25"), []string{"(sound: progress beep 25%)"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("replaced bar at 25: NVDA %q, want %q", got, want)
+	}
+
+	// A focused bar that beeps doesn't also speak its value (VoiceOver
+	// still does); one whose value isn't a number speaks it.
+	do(t, b, js(`const p = document.getElementById('p'); p.tabIndex = 0; p.focus()`))
+	time.Sleep(300 * time.Millisecond)
+	TakeAnnouncements(b)
+	do(t, b, js(`document.getElementById('p').setAttribute('aria-valuenow', '50')`))
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(nvda, []string{"(sound: progress beep 50%)"}) || !reflect.DeepEqual(vo, []string{"50"}) {
+		t.Errorf("focused 50: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	do(t, b, js(`document.getElementById('p').setAttribute('aria-valuetext', 'Step 2')`))
+	if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(nvda, []string{"Step 2"}) {
+		t.Errorf("focused Step 2: NVDA %q, want the value", nvda)
 	}
 }
 

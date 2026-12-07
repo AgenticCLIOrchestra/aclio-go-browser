@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.196.1] - 2026-12-07
+
+### Fixed
+- NVDA's progress bar updates follow `ProgressBar.event_valueChange` more closely (`session/settings.go`, `progressBarChange`):
+  - A bar Chromium has off screen (`STATE_SYSTEM_OFFSCREEN`: none of it within the viewport or a box clipping it, `offscreenJS`, as NVDA+Tab has it), such as an upload bar below the fold, no longer beeps or speaks "40 percent"; a hidden one still says nothing
+  - The last beeped and spoken percentages are kept by the bar's centre on screen (`progressValueCache`'s "beep,x,y" / "speech,x,y", in the screen pixels behind NVDA+Numpad Delete), not by DOM node: a bar the page re-creates in the same place with the same value no longer beeps again
+  - With output off, off screen, or a value that isn't a number, the change goes to NVDA's generic value change, which speaks the new value when the bar is the focus (or the active descendant), as before through the focus speech
+  - A focused bar that beeps or speaks a percentage no longer also speaks its value in NVDA's focus speech (`preset.AnnounceNVDA` leaves a progress bar's value change out). VoiceOver's focus speech of it, and its progress value speech for the VoiceOver cursor, are unchanged
+  - Asleep, NVDA neither reports progress bars nor records their values
+- `offscreenJS` (NVDA+Tab's and the navigator object's "off screen" too) follows Chromium's `RelativeToTreeBounds` for a box with no height or no width: it is off screen only when it lies beyond the viewport or clipping box on that axis, not whenever its intersection is empty
+- `TestProgressUpdate` and `TestE2EProgressBarUpdates` cover the off screen bar, the cache by place, a re-created bar and a focused bar
+
 ## [0.196.0] - 2026-12-07
 
 ### Added
@@ -2237,6 +2249,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.196.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.196.0...v0.196.1
 [0.196.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.195.0...v0.196.0
 [0.195.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.194.0...v0.195.0
 [0.194.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.193.0...v0.194.0

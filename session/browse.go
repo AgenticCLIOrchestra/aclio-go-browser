@@ -103,10 +103,11 @@ type nvdaState struct {
 	// defaults until set; NVDA+2, NVDA+3, NVDA+4, NVDA+5, NVDA+6, NVDA+7,
 	// NVDA+P and NVDA+U change them.
 	settings preset.NVDASettings
-	// progress is what NVDA last reported of each progress bar (by
-	// backendDOMNodeId), by beep and by speech (behaviors.ProgressBar's
-	// progressValueCache).
-	progressBeep, progressSpeech map[int]float64
+	// progressBeep and progressSpeech are the percentages NVDA last beeped
+	// and spoke for a progress bar, by the bar's centre on screen
+	// (behaviors.ProgressBar's progressValueCache, keyed "beep,x,y" and
+	// "speech,x,y").
+	progressBeep, progressSpeech map[progressPlace]float64
 	// cell is the table cell NVDA spoke last, in browse mode or reviewing
 	// (speech's _speechState): a cell says its row and column only when
 	// they changed.

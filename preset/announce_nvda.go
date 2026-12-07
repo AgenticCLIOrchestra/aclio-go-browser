@@ -175,7 +175,8 @@ func hasPopup(e element) bool {
 // and numbers, as they changed since the last cell NVDA spoke: see
 // NVDATableCellAfter), position ("2 of 5") and level ("level 2"). Still
 // focused, it says the changes NVDA's events speak: a new name that doesn't
-// come from the contents, value, states, aria-current and description, and
+// come from the contents, value (but not a progress bar's, which the
+// session's progress bar updates say), states, aria-current and description, and
 // the states a focus ancestor gained. Its words
 // differ from VoiceOver's: "edit", "check box", "not checked", "toggle button"
 // and "pressed", "menu button" and "subMenu", "unavailable", "invalid entry",
@@ -912,7 +913,11 @@ func changedItemsNVDA(loc *nvdalocale.Locale, s NVDASettings, e, before element)
 	var out []string
 	// An editable field's value change isn't spoken
 	// (EditableTextWithAutoSelectDetection): its typed characters are.
-	if valueNVDA(e) != valueNVDA(before) && !slices.Contains(nvdaSilentValueRoles, r.kind) && !editableNVDA(e, r) {
+	// A progress bar's isn't spoken here either: its value change event is
+	// ProgressBar.event_valueChange's, which beeps or speaks a percentage,
+	// or leaves it to the generic one that speaks the value (the session's
+	// progress bar updates).
+	if valueNVDA(e) != valueNVDA(before) && !slices.Contains(nvdaSilentValueRoles, r.kind) && !editableNVDA(e, r) && r.kind != "PROGRESSBAR" {
 		out = appendNonEmpty(out, valueNVDA(e))
 	}
 	was := stateWordsNVDA(loc, s, before, roleOfNVDA(before), nvdaChange)

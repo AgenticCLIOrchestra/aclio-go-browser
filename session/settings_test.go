@@ -66,7 +66,9 @@ func TestSetNVDASettings(t *testing.T) {
 }
 
 // A progress bar beeps every percent and speaks every 10 percent, by its
-// output mode; a value that isn't a number says nothing.
+// output mode; a value that isn't a number says nothing. The last values are
+// kept by the bar's place on screen, and a bar off screen gets nothing but
+// its value when it is the focus.
 func TestProgressUpdate(t *testing.T) {
 	st := &nvdaState{settings: preset.NVDADefaults()}
 	steps := []struct {
@@ -84,16 +86,63 @@ func TestProgressUpdate(t *testing.T) {
 		{preset.NVDAProgressSpeak, "Loading", nil},
 		{preset.NVDAProgressOff, "50", nil},
 	}
+	here := progressPlace{100, 20}
+	onScreen := func() bool { return false }
+	at := func(p progressPlace) func() progressPlace { return func() progressPlace { return p } }
 	for i, s := range steps {
 		st.settings.ProgressBarOutput = s.mode
-		if got := progressUpdate(nil, st, 7, s.value); !reflect.DeepEqual(got, s.want) {
+		if got := progressBarChange(nil, st, s.value, false, onScreen, at(here)); !reflect.DeepEqual(got, s.want) {
 			t.Errorf("%d: %s %q = %q, want %q", i, s.mode, s.value, got, s.want)
 		}
 	}
-	// Each progress bar keeps its own last value.
+	// The last values are kept by the bar's centre on screen: a bar
+	// elsewhere has its own; a bar re-created at the same place, with the
+	// same value, doesn't beep again.
 	st.settings.ProgressBarOutput = preset.NVDAProgressBeep
-	if got := progressUpdate(nil, st, 8, "10"); !reflect.DeepEqual(got, []string{"(sound: progress beep 10%)"}) {
+	if got := progressBarChange(nil, st, "10", false, onScreen, at(progressPlace{100, 60})); !reflect.DeepEqual(got, []string{"(sound: progress beep 10%)"}) {
 		t.Errorf("another bar = %q", got)
+	}
+	if got := progressBarChange(nil, st, "10", false, onScreen, at(progressPlace{100, 60})); got != nil {
+		t.Errorf("a bar re-created at the same place = %q, want nothing", got)
+	}
+
+	// Off screen, NVDA neither beeps nor speaks a percentage, nor records
+	// it; focused, it speaks the value as any value change of the focus.
+	// So it does with output off or a value that isn't a number, and a
+	// focused bar that beeps doesn't also speak its value.
+	st = &nvdaState{settings: preset.NVDADefaults()}
+	offScreen := func() bool { return true }
+	noPlace := func() progressPlace {
+		t.Error("location asked for a bar NVDA doesn't beep for")
+		return progressPlace{}
+	}
+	if got := progressBarChange(nil, st, "40", false, offScreen, noPlace); got != nil {
+		t.Errorf("off screen = %q, want nothing", got)
+	}
+	if got := progressBarChange(nil, st, "40", true, offScreen, noPlace); !reflect.DeepEqual(got, []string{"40"}) {
+		t.Errorf("focused off screen = %q, want the value", got)
+	}
+	if got := progressBarChange(nil, st, "40", true, onScreen, at(here)); !reflect.DeepEqual(got, []string{"(sound: progress beep 40%)"}) {
+		t.Errorf("on screen after off screen = %q, want a beep", got)
+	}
+	if got := progressBarChange(nil, st, "Step 2", true, onScreen, noPlace); !reflect.DeepEqual(got, []string{"Step 2"}) {
+		t.Errorf("focused, not a number = %q, want the value", got)
+	}
+	st.settings.ProgressBarOutput = preset.NVDAProgressOff
+	if got := progressBarChange(nil, st, "60", true, func() bool { t.Error("off screen asked with output off"); return false }, noPlace); !reflect.DeepEqual(got, []string{"60"}) {
+		t.Errorf("focused, output off = %q, want the value", got)
+	}
+	if got := progressBarChange(nil, st, "60", false, onScreen, noPlace); got != nil {
+		t.Errorf("output off = %q, want nothing", got)
+	}
+
+	// The centre is NVDA's: left + width // 2, top + height // 2, in whole
+	// screen pixels; (0, 0) with no location.
+	if got, want := progressPlaceOf(screenRect{X: 10.5, Y: 20, W: 101, H: 9.9, OK: true}), (progressPlace{60, 24}); got != want {
+		t.Errorf("progressPlaceOf = %v, want %v", got, want)
+	}
+	if got := progressPlaceOf(screenRect{X: 10, Y: 20}); got != (progressPlace{}) {
+		t.Errorf("progressPlaceOf with no location = %v", got)
 	}
 }
 

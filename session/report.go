@@ -320,7 +320,11 @@ func focusOffscreen(a *announcer, fe *preset.FocusedElement, focusID string) boo
 // RelativeToTreeBounds, which sets STATE_SYSTEM_OFFSCREEN): its box, or
 // with no size its children's, lies wholly outside the viewport or a box
 // that clips it (an overflow other than visible, up to a fixed position
-// element), or it has no size at all. The document is never off screen.
+// element), or it has no size at all. A box with no height (or no width)
+// that doesn't lie beyond the edge on that axis isn't (its intersection is
+// empty, but so is the box clamped to the clip's nearest edge, a pixel
+// across on an axis it lies beyond, which Chromium wants non-empty). The
+// document is never off screen.
 const offscreenJS = `function () {
   const el = this.nodeType === 1 ? this : this.parentElement;
   if (this.nodeType === 9 || !el || el === document.documentElement || el === document.body) return false;
@@ -344,8 +348,11 @@ const offscreenJS = `function () {
     }
   }
   if (right - left <= 0 && bottom - top <= 0) return true;
-  const outside = (c) => Math.min(right, c.right) - Math.max(left, c.left) <= 0 ||
-    Math.min(bottom, c.bottom) - Math.max(top, c.top) <= 0;
+  const outside = (c) => {
+    if (Math.min(right, c.right) - Math.max(left, c.left) > 0 && Math.min(bottom, c.bottom) - Math.max(top, c.top) > 0) return false;
+    const beyondX = left >= c.right || right <= c.left, beyondY = top >= c.bottom || bottom <= c.top;
+    return (beyondX || right - left > 0) && (beyondY || bottom - top > 0);
+  };
   const view = document.documentElement;
   if (outside({ left: 0, top: 0, right: view.clientWidth || innerWidth, bottom: view.clientHeight || innerHeight })) return true;
   for (let n = el; n && getComputedStyle(n).position !== 'fixed'; ) {
