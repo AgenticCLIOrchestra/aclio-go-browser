@@ -163,6 +163,7 @@ func TestVoTreeItems(t *testing.T) {
 	// An image with no alt text is read by its file name.
 	for src, want := range map[string]string{
 		"https://example.com/img/red%20apple.png?v=2#x": "red apple.png",
+		"/img/":                       "",
 		"/logo.svg":                   "logo.svg",
 		"https://example.com/":        "",
 		"data:image/png;base64,iVBOR": "",

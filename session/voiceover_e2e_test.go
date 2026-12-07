@@ -1971,3 +1971,34 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 		t.Errorf("after the VO lock: the page got keys %v, want ArrowDown", keys)
 	}
 }
+
+// A list marker goes with its item's first sentence (VO-S says "1. Wash the
+// fruit.", not "1."), one in front of a list item with no text isn't said
+// before the next paragraph, and the Item Chooser lists a marker where the
+// cursor says it: before the first text of a list item with a link or a
+// nested list in it.
+func TestE2EVoiceOverListMarkerEdges(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Lists</title>
+<ol><li>Wash the fruit. Then dry it.</li></ol>
+<ul><li></li></ul>
+<p>After empty</p>
+<ul><li>See <a href="#x">docs</a> now</li></ul>`), "/")
+	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight"))
+	nvda, vo, _ := browseStep(t, b, press("VO+S"))
+	if want := []string{"1. Wash the fruit."}; len(nvda) != 0 || !reflect.DeepEqual(vo, want) {
+		t.Errorf("VO+S: NVDA %q, VoiceOver %q, want %q", nvda, vo, want)
+	}
+	browseStep(t, b, press("VO+I"))
+	a := b.announcer
+	a.mu.Lock()
+	var items []string
+	for _, it := range a.vo.menu.lists[0].items {
+		items = append(items, it.text)
+	}
+	a.mu.Unlock()
+	t.Logf("items %q", items)
+	if len(items) < 3 || items[0] != "1. Wash the fruit. Then dry it." || items[1] != "After empty" || items[2] != "bullet See" {
+		t.Errorf("Item Chooser %q", items)
+	}
+}

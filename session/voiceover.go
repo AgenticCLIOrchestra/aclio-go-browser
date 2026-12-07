@@ -928,15 +928,16 @@ func voTurnRotor(a *announcer, buf *vbuf, forward bool) string {
 // Chooser lists them: each element read as one piece (a link, a heading, a
 // form control, …) by its VoiceOverItem text, and each run of text by its
 // text. A list marker goes with the text after it ("bullet Apples", "1.
-// Wash"), as the VoiceOver cursor reads a list item (voListMarker); before
+// Wash"), as the VoiceOver cursor reads a list item (voListMarker, voGroupItemMarker); before
 // an element (a link in a list item) it isn't listed, as the cursor doesn't
 // say it there.
 func voChooserItems(a *announcer, buf *vbuf) []voItem {
 	scope := voScope(buf)
 	var out []voItem
 	seen := map[int]bool{}
-	lastText := -1 // the text node the last item is (it may go on over lines)
-	marker := ""   // the list marker the next run of text starts with
+	lastText := -1   // the text node the last item is (it may go on over lines)
+	marker := ""     // the list marker the next run of text starts with
+	markerItem := -1 // the list item that marker is in
 	for _, l := range buf.lines {
 		for _, s := range l.segs {
 			if scope >= 0 && !buf.isInside(s.node, scope) {
@@ -944,7 +945,17 @@ func voChooserItems(a *announcer, buf *vbuf) []voItem {
 			}
 			if buf.nodes[s.node].internal == "ListMarker" {
 				marker, lastText = voMarkerWord(strings.TrimSpace(s.text)), -1
+				markerItem = -1
+				for p := s.node; p >= 0; p = buf.nodes[p].parent {
+					if buf.nodes[p].field.Role == "listitem" {
+						markerItem = p
+						break
+					}
+				}
 				continue
+			}
+			if marker != "" && markerItem >= 0 && !buf.isInside(s.node, markerItem) {
+				marker = "" // the list item had no text of its own
 			}
 			// The elements read as one piece the segment is in, outermost
 			// first (a heading, then the link in it).
@@ -2876,6 +2887,13 @@ const voGroupName = "aclio-voiceover"
 // voElement is what Chromium says of element node n, as an object alone
 // (no context, no active descendant); nil when it can't be read.
 func voElement(a *announcer, t *voTree, n int) *preset.FocusedElement {
+	return voElementWith(a, t, n, nil)
+}
+
+// voElementWith is voElement, calling with on the element's object and what
+// was read of it while the object is still held (nil for none), so a second
+// read needs no new reference.
+func voElementWith(a *announcer, t *voTree, n int, with func(obj string, fe *preset.FocusedElement)) *preset.FocusedElement {
 	node := t.nodes[n]
 	if node.backend == 0 {
 		return nil
@@ -2888,6 +2906,9 @@ func voElement(a *announcer, t *voTree, n int) *preset.FocusedElement {
 	fe, err := focusedOf(a.cdp, obj)
 	if err != nil || fe == nil {
 		return nil
+	}
+	if with != nil {
+		with(obj, fe)
 	}
 	fe.Context, fe.ActiveDescendant = nil, nil
 	return fe
@@ -2907,6 +2928,9 @@ func voSpeak(a *announcer, t *voTree, n int) []string {
 func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell) []string {
 	node := t.nodes[n]
 	if node.role == "StaticText" {
+		if m := voGroupItemMarker(t, n); m != "" {
+			return []string{m, voStaticText(t, n)}
+		}
 		return []string{voStaticText(t, n)}
 	}
 	var marker []string // a list item's marker, said first
@@ -2915,7 +2939,16 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 			marker = []string{m}
 		}
 	}
-	fe := voElement(a, t, n)
+	var src string // an unnamed image's source, read with its element
+	var withSrc func(string, *preset.FocusedElement)
+	if node.role == "image" || node.role == "img" {
+		withSrc = func(obj string, fe *preset.FocusedElement) {
+			if fe.Name == nil || strings.TrimSpace(*fe.Name) == "" {
+				src = voImageSrc(a, obj)
+			}
+		}
+	}
+	fe := voElementWith(a, t, n, withSrc)
 	if fe == nil {
 		if s := collapseSpace(node.name); s != "" {
 			return append(marker, s)
@@ -2932,7 +2965,7 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 				fe.Name = &s
 			}
 		case node.role == "image" || node.role == "img":
-			if s := voImageFileName(a, node.backend); s != "" {
+			if s := imageFileName(src); s != "" {
 				fe.Name = &s
 			}
 		}
@@ -3013,26 +3046,18 @@ func voMarkerWord(text string) string {
 	return text
 }
 
-// voImageFileNameJS is an image's source URL, "" for none.
-const voImageFileNameJS = `function () {
+// voImageSrcJS is an image's source URL, "" for none.
+const voImageSrcJS = `function () {
   return (this.nodeType === 1 && (this.currentSrc || this.getAttribute('src') && this.src)) || '';
 }`
 
-// voImageFileName is the file name of the image with backendDOMNodeId id
-// (the last segment of its src's path, without the query, decoded), which
-// VoiceOver reads in place of a name for an image without alt text
-// (Chromium's AXURL): TetraLogical heard "file src name + 'image'" with
-// macOS 15.5 and Chrome 139 (low-medium confidence). "" when it has none: a
+// voImageSrc is the source URL of image object obj, "" for none. Its file
+// name (imageFileName: the last segment of its path, without the query,
+// decoded) is what VoiceOver reads in place of a name for an image without
+// alt text (Chromium's AXURL): TetraLogical heard "file src name + 'image'"
+// with macOS 15.5 and Chrome 139 (low-medium confidence). It is "" for a
 // data: or blob: URL, an element with no src (role="img").
-func voImageFileName(a *announcer, id int) string {
-	if id == 0 {
-		return ""
-	}
-	obj, err := resolveBackend(a.cdp, id, voGroupName)
-	if err != nil || obj == "" {
-		return ""
-	}
-	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+func voImageSrc(a *announcer, obj string) string {
 	var res struct {
 		Result struct {
 			Value string `json:"value"`
@@ -3040,12 +3065,12 @@ func voImageFileName(a *announcer, id int) string {
 	}
 	if cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
 		"objectId":            obj,
-		"functionDeclaration": voImageFileNameJS,
+		"functionDeclaration": voImageSrcJS,
 		"returnByValue":       true,
 	}, &res) != nil {
 		return ""
 	}
-	return imageFileName(res.Result.Value)
+	return res.Result.Value
 }
 
 // imageFileName is the last segment of src's path, without its query or
@@ -3056,7 +3081,7 @@ func imageFileName(src string) string {
 	if err != nil || u.Opaque != "" || u.Scheme == "data" || u.Scheme == "blob" {
 		return ""
 	}
-	p := strings.TrimRight(u.Path, "/")
+	p := u.Path // a path ending in "/" has no file name
 	if i := strings.LastIndex(p, "/"); i >= 0 {
 		p = p[i+1:]
 	}
@@ -3926,6 +3951,18 @@ func voSentences(t *voTree, n int) ([]string, int) {
 	p, at := voParagraph(t, n)
 	starts := sentences(p)
 	r := []rune(p)
+	// A list marker ("1.") isn't a sentence of its own: it goes with the
+	// first sentence.
+	if m := voListMarker(t, voBlock(t, n)); m != "" && strings.HasPrefix(p, m+" ") {
+		end := utf8.RuneCountInString(m) + 1
+		kept := starts[:1]
+		for _, st := range starts[1:] {
+			if st > end || st >= len(r) {
+				kept = append(kept, st)
+			}
+		}
+		starts = kept
+	}
 	var out []string
 	cur := 0
 	for i := 0; i+1 < len(starts); i++ {
@@ -4662,4 +4699,23 @@ func langOf(a *announcer) preset.Language {
 		return preset.LanguageEnUS
 	}
 	return a.lang
+}
+
+// voGroupItemMarker is the list marker said before text item n: n is the
+// first item of a list item that is a group (text with a link or a nested
+// list in it), as the Item Chooser lists it. "" for any other text.
+func voGroupItemMarker(t *voTree, n int) string {
+	for p := t.nodes[n].parent; p >= 0 && p != t.root; p = t.nodes[p].parent {
+		if t.nodes[p].role != "listitem" || t.nodes[p].ignored {
+			continue
+		}
+		if voTreeKind(t, p) != voGroup {
+			return ""
+		}
+		if items := voItems(t, p); len(items) > 0 && items[0] == n {
+			return voListMarker(t, p)
+		}
+		return ""
+	}
+	return ""
 }
