@@ -538,6 +538,16 @@ func TestE2ETabSwitchNVDA(t *testing.T) {
 		t.Errorf("ArrowDown after the switch: NVDA %q, want the line after the cursor's", nvda)
 	}
 
+	// Single letter navigation is per document: turned off here, it stays off
+	// here after a visit to the other tab.
+	browseStep(t, b, press("NVDA+Shift+Space"))
+	browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
+	browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
+	if nvda, _, _ := browseStep(t, b, press("h")); len(nvda) != 0 {
+		t.Errorf("h after the switch, letter navigation off in this tab: NVDA %q, want nothing", nvda)
+	}
+	browseStep(t, b, press("NVDA+Shift+Space"))
+
 	nvda, _, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
 	if want := []string{"(sound: focus mode)", "Paras", "document"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("back in the second tab: NVDA %q, want %q", nvda, want)

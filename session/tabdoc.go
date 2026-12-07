@@ -47,6 +47,7 @@ type tabDoc struct {
 	origin       string          // the document's performance.timeOrigin when it was left, "" if unknown
 	mode         action.NVDAMode // action.NVDAModeBrowse or action.NVDAModeFocus, "" for neither
 	auto         bool
+	letterNavOff bool // single letter navigation is off in this document
 	cursor       cursorState
 	anchorAt     int
 	sel          *selection
@@ -87,7 +88,7 @@ func leaveTabDoc(a *announcer, st *nvdaState) {
 		st.tabDocs = map[playwright.Page]tabDoc{}
 	}
 	d := tabDoc{
-		docURL: a.page.URL(), origin: docOrigin(a.page), mode: docMode(st), auto: st.auto,
+		docURL: a.page.URL(), origin: docOrigin(a.page), mode: docMode(st), auto: st.auto, letterNavOff: st.letterNavOff,
 		cursor: saveCursor(st), anchorAt: st.anchorAt,
 		sel: st.sel, format: st.format, browseIndent: st.browseIndent,
 		docRoot: st.docRoot, docCursors: st.docCursors,
@@ -121,6 +122,7 @@ func takeTabDoc(st *nvdaState, p playwright.Page) (tabDoc, bool) {
 // of the document left.
 func enterTabDoc(a *announcer, st *nvdaState, d tabDoc, was action.NVDAMode) {
 	loadCursor(st, d.cursor)
+	st.letterNavOff = d.letterNavOff
 	st.anchorAt, st.sel, st.format, st.browseIndent = d.anchorAt, d.sel, d.format, d.browseIndent
 	st.docRoot, st.docCursors = d.docRoot, d.docCursors
 	if d.mode == "" {
