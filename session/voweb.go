@@ -294,8 +294,8 @@ var voGroupingBlockRoles = map[string]bool{
 // order): a paragraph, block quote, caption or figure caption with text or
 // items in it, a list item with links or controls in it (one without is an
 // item already), or a run of text between block boundaries
-// (voGroupingRun). One with a paragraph or heading inside isn't: those are
-// the groups. A focusable element is an item, as ever.
+// (voGroupingRun). One with a paragraph, heading, block quote, list or table
+// inside isn't: those are the groups or items. A focusable element is an item, as ever.
 func voGroupingNode(t *voTree, i int) bool {
 	if !t.grouping || i == t.root || i < 0 {
 		return false
@@ -321,12 +321,12 @@ func voGroupingNode(t *voTree, i int) bool {
 	return is
 }
 
-// voGroupingHasBlock reports whether a paragraph or heading is inside node
-// i.
+// voGroupingHasBlock reports whether a paragraph, heading or block quote, or
+// a group role (a nested list, a table, …), is inside node i.
 func voGroupingHasBlock(t *voTree, i int) bool {
 	for _, c := range t.nodes[i].children {
 		nd := t.nodes[c]
-		if !nd.ignored && (nd.role == "paragraph" || nd.role == "heading" || nd.role == "blockquote") {
+		if !nd.ignored && (nd.role == "paragraph" || nd.role == "heading" || nd.role == "blockquote" || voGroupRoles[nd.role]) {
 			return true
 		}
 		if voGroupingHasBlock(t, c) {

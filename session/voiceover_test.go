@@ -252,8 +252,16 @@ func TestVoTreeItems(t *testing.T) {
 	// order (the default) the same page is item by item.
 	grouped := func(grouping bool) *voTree {
 		g := voTreeOf([]cdpAXNode{
-			voAXNode("1", "RootWebArea", true, "News", "2", "3", "4", "5", "6"),
+			voAXNode("1", "RootWebArea", true, "News", "2", "3", "4", "5", "6", "8"),
 			voAXNode("2", "heading", false, "Today", "2t"),
+			voAXNode("8", "list", false, "", "9"),
+			voAXNode("9", "listitem", false, "", "9l", "10"),
+			voAXNode("9l", "link", false, "Products", "9lt"),
+			voAXNode("9lt", "StaticText", true, "Products"),
+			voAXNode("10", "list", false, "", "11"),
+			voAXNode("11", "listitem", false, "", "11l"),
+			voAXNode("11l", "link", false, "Alpha", "11lt"),
+			voAXNode("11lt", "StaticText", true, "Alpha"),
 			voAXNode("3", "paragraph", false, "", "3a", "3l", "3b"),
 			voAXNode("4", "paragraph", false, "", "4a", "4b"),
 			voAXNode("5", "generic", false, "", "5a", "5l"),
@@ -278,12 +286,12 @@ func TestVoTreeItems(t *testing.T) {
 	}
 	dom := grouped(false)
 	if got := voTreeIDs(dom, voFlatGrouped(dom, dom.root, nil, func(int) bool { return false })); !reflect.DeepEqual(got,
-		[]string{"2", "3a", "3l", "3b", "4a", "4b", "5a", "5l", "6", "7l"}) {
+		[]string{"2", "3a", "3l", "3b", "4a", "4b", "5a", "5l", "6", "7l", "8", "9l", "10", "11l"}) {
 		t.Errorf("DOM order walk %q", got)
 	}
 	g := grouped(true)
 	walk := voFlatGrouped(g, g.root, nil, func(int) bool { return false })
-	if got := voTreeIDs(g, walk); !reflect.DeepEqual(got, []string{"2", "3", "4", "5", "6", "7"}) {
+	if got := voTreeIDs(g, walk); !reflect.DeepEqual(got, []string{"2", "3", "4", "5", "6", "7", "8", "9l", "10", "11"}) {
 		t.Errorf("grouping items walk %q", got)
 	}
 	for id, want := range map[string]voKindOf{"3": voGroup, "4": voLeaf, "5": voGroup, "7": voGroup, "2": voLeaf} {
@@ -304,6 +312,11 @@ func TestVoTreeItems(t *testing.T) {
 	if voGroupingSpeech(g, g.byID["2"]) != nil || voGroupingSpeech(dom, dom.byID["3"]) != nil {
 		t.Error("a heading, and a paragraph in DOM order, aren't read as a group of information")
 	}
+	// A list item with a nested list isn't a group: its own link and the
+	// inner list are walked as in DOM order; the inner item is a group.
+	if voGroupingNode(g, g.byID["9"]) || !voGroupingNode(g, g.byID["11"]) {
+		t.Error("a list item with a nested list is no group; the inner item is")
+	}
 	// VO-Shift-Down into a paragraph reaches its link on its own.
 	if got := voTreeIDs(g, voItems(g, g.byID["3"])); !reflect.DeepEqual(got, []string{"3a", "3l", "3b"}) {
 		t.Errorf("paragraph's items %q", got)
@@ -315,7 +328,7 @@ func TestVoTreeItems(t *testing.T) {
 	if p, _ := voParagraph(g, g.byID["5l"]); p != "See link more" {
 		t.Errorf("run's paragraph %q", p)
 	}
-	if got := voTreeIDs(g, voReadOnce(g, voFlat(g, g.root, nil))); !reflect.DeepEqual(got, []string{"2", "3", "4", "5", "6", "7"}) {
+	if got := voTreeIDs(g, voReadOnce(g, voFlat(g, g.root, nil))); !reflect.DeepEqual(got, []string{"2", "3", "4", "5", "6", "7", "8", "9l", "10", "11"}) {
 		t.Errorf("read once %q", got)
 	}
 }
