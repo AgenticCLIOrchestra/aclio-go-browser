@@ -546,9 +546,12 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, c
 		if len(jd.text) == 0 {
 			return "The JavaScript dialog's field is empty.", false, false
 		}
-		jd.selected = true
-		if modeOf(a.nvda) != action.NVDAModeSleep {
-			sayNVDA(a, nvdalocale.TF(localeOf(a), "", "selected %s", string(jd.text)))
+		// NVDA speaks "<text> selected" only when the selection changed.
+		if !jd.selected {
+			jd.selected = true
+			if modeOf(a.nvda) != action.NVDAModeSleep {
+				sayNVDA(a, selectionMessage(localeOf(a), settingsOf(a), "%s selected", jd.text))
+			}
 		}
 		return "The JavaScript dialog: the field's text is selected.", false, false
 	case k.nvda || k.meta || k.ctrl || k.alt:

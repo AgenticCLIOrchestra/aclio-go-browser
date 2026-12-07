@@ -105,11 +105,15 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	if !ends(nvda, []string{title, "dialog", "Name?", "edit", "selected Ann"}) {
 		t.Errorf("prompt: NVDA %q", nvda)
 	}
-	if nvda, _, _ := browseStep(t, b, press("Control+a")); !reflect.DeepEqual(nvda, []string{"selected Ann"}) {
-		t.Errorf("select all in the prompt: NVDA %q", nvda)
+	// Already selected: select all says nothing, as in NVDA.
+	if nvda, _, _ := browseStep(t, b, press("Control+a")); len(nvda) != 0 {
+		t.Errorf("select all with the text selected: NVDA %q", nvda)
 	}
 	if nvda, _, _ := browseStep(t, b, typeKeys("Bob")); !reflect.DeepEqual(nvda, []string{"B", "o", "b"}) {
 		t.Errorf("typing in the prompt: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Control+a")); !reflect.DeepEqual(nvda, []string{"Bob selected"}) {
+		t.Errorf("select all after typing: NVDA %q", nvda)
 	}
 	browseStep(t, b, press("Enter"))
 	if r := result(); r != "Bob" {
