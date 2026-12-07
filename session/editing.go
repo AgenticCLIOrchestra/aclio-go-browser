@@ -422,6 +422,10 @@ func pressInField(b *Browser, key string, press func() error) error {
 // VoiceOver hears the value change first.
 func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) error {
 	a := b.announcer
+	// A key that opens a JavaScript dialog returns at once (see jsdialog.go),
+	// with a.mu held or not.
+	ungated := press
+	press = func() error { return gateRun(a.gate, ungated) }
 	processAnnouncements(a)
 	a.mu.Lock()
 	k := numLockKey(a.nvda, parseKey(key))
@@ -630,6 +634,9 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 	a.mu.Lock()
 	typing := nvdaTyping(a)
 	a.mu.Unlock()
+	// A key that opens a JavaScript dialog returns at once (see jsdialog.go),
+	// with a.mu held or not.
+	keyboard = gatedKeyboard{Keyboard: keyboard, gate: a.gate}
 	// Each key cuts NVDA off (interrupt.go), unless nvdaKey had it already.
 	cut := func(r rune) {
 		if !commandKeys {

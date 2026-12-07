@@ -892,6 +892,27 @@ cursor (NVDA+Up arrow its line, NVDA+Down arrow its lines on, NVDA+Shift+Up arro
 document", NVDA+T its title); other NVDA commands aren't simulated there. In on-demand speech mode the window opens
 silently, as its speech isn't a command's report, while its reports speak.
 
+**JavaScript dialogs** (`alert()`, `confirm()`, `prompt()` and a `beforeunload` prompt) stay open while a preset
+announces, as Chrome's native modal dialog on Windows: titled "<site> says" (the page's host, "This page says" without
+one), its message as static text, OK, or OK and Cancel, buttons, and for `prompt()` a text field before them holding the
+default value, selected; `beforeunload` is "Leave site?", "Changes you made may not be saved.", with Leave and Cancel.
+Chrome's views UI reaches NVDA as any dialog (`AXPlatformNodeWin`, NVDA's Dialog behaviour), so as focus lands in it
+NVDA says the dialog with its text (`Dialog.getDialogText`), then the focused control: "127.0.0.1:8080 says", "dialog",
+"Saved", "OK", "button"; for `prompt()` the field ("Name?", "edit", "selected Ann"). These strings come from Chromium's
+resource strings (`IDS_JAVASCRIPT_MESSAGEBOX_TITLE`, `IDS_BEFOREUNLOAD_MESSAGEBOX_TITLE`, …), which the simulation keeps
+in one place (`session/jsdialog.go`), with medium confidence. The action that opened it returns at once, saying a dialog
+is open and which keys close it: the page is frozen until it closes, so nothing reads it meanwhile (the snapshot has no
+screenshot or DOM then, and its focused element is the dialog's control) and any other action on the page fails. Keys go
+to the dialog: Tab and Shift+Tab move between its controls, NVDA speaking each ("Cancel", "button"); Enter or Space
+presses the focused button (OK or Leave accepts, Cancel dismisses; Enter in the field is OK), Escape dismisses; in
+`prompt()` typing replaces the selected text, echoed as NVDA echoes typing, and Backspace deletes, and OK passes the text
+to the page. As it closes NVDA speaks the page's focus again, as when its own dialogs close ("<title> document" and the
+cursor's line in browse mode, the focused element in focus mode); a focus move the dialog froze before it was heard (a
+clicked button) is heard then. VoiceOver's handling of JavaScript dialogs isn't simulated: the dialog's speech is NVDA's
+alone and VoiceOver's feed is unchanged, and the page's reaction (what it does with the answer) is heard by both, as any
+page change is. Without a preset that announces, Playwright dismisses every dialog as before (`confirm()` is false,
+`prompt()` null, `beforeunload` accepted); a dialog of a tab that isn't active is answered the same way.
+
 In beeps speech mode a report beeps once, a spelling too; in on-demand mode it speaks.
 
 **VoiceOver's report commands.** VoiceOver's keys are written with its own modifier, `VO+` (Control+Option on a Mac),
@@ -1580,7 +1601,7 @@ description, NVDA+Control+F2):
   browse mode it isn't kept from the page: with the NVDA key it isn't a character. VoiceOver hears the key reaching the
   page as any page key (its echo of the "h"). In sleep mode, NVDA+ keys reach the page the same way.
 - NVDA's own windows (the Elements List, the Find dialog and its message box, browseable messages) keep their keys, as
-  above.
+  above, and so does an open JavaScript dialog.
 
 Math isn't spoken as NVDA speaks it. NVDA reads a `<math>` element as a marker ("math") and hands its MathML to
 MathCAT, the rule engine bundled in NVDA (`mathPres`), whose ClearSpeak wording ("x squared plus 1") and interactive

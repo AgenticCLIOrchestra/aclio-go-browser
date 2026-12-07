@@ -80,6 +80,9 @@ type announcer struct {
 	// voWeb are VoiceOver's Web > Navigation settings, as the preset set
 	// them (voweb.go).
 	voWeb voWebSettings
+	// gate holds the active tab's JavaScript dialog while it is open (see
+	// jsdialog.go): cdp goes through it, so nothing reads the frozen page.
+	gate *dialogGate
 
 	signal chan struct{} // the page has queued something
 	done   chan struct{} // closed by Close
@@ -689,7 +692,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
 		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText,
-		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb}
+		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, gate: newDialogGate()}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
 		return fmt.Errorf("session: installing the announcer: %w", err)
@@ -704,6 +707,8 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 		return fmt.Errorf("session: installing the announcer: %w", err)
 	}
 	a.contentLangs = b.contentLangs
+	// The page's JavaScript dialogs are held open for NVDA (see jsdialog.go).
+	b.context.OnDialog(func(d playwright.Dialog) { holdDialog(a, d) })
 	if err := attachAnnouncer(a, b.active); err != nil {
 		return err
 	}
@@ -769,8 +774,8 @@ func processAnnouncements(a *announcer) {
 // mid-navigation, a closed tab) end the round; what is still queued is read
 // next time, and a queue lost with its document is lost with it.
 func processLocked(a *announcer) {
-	if a.cdp == nil {
-		return
+	if a.cdp == nil || a.gate.isOpen() || (a.nvda != nil && a.nvda.jsDialog != nil) {
+		return // no page, or a frozen one (a JavaScript dialog is open, or closing: see closeJSDialog)
 	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": announcerGroup}) //nolint:errcheck // best-effort cleanup
 	// The page watches the item the VoiceOver cursor is on by then.
@@ -1157,6 +1162,10 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 		entered = true
 	}
 	a.page, a.cdp, a.last, a.hint = p, cdp, nil, nil
+	if a.gate != nil {
+		a.cdp = gatedCDP{CDPSession: cdp, gate: a.gate}
+		a.gate.setPage(p)
+	}
 	if st := a.nvda; entered {
 		switch modeOf(st) {
 		case action.NVDAModeFocus, action.NVDAModeBrowse, action.NVDAModeNativeSelection:
