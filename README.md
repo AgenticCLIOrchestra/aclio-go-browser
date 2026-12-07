@@ -439,7 +439,8 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     and **VO+Command+F4** ("VoiceOver deselects all items except the one in the VoiceOver cursor") deselects the
     list's other selected items; off it, VO+Command+F4 does nothing (VO+Fn+Command+F4 is still "Move the keyboard
     focus to the VoiceOver cursor"). Escape or Fn+Tab (which still reach the page), VO+Shift+ArrowUp out of the list,
-    the cursor leaving it any other way, or a new document stop it, cursor tracking back as it was (unless VO+Shift+Fn+F3 changed it meanwhile; that choice is kept). Chrome on macOS
+    the cursor leaving it any other way, or a new document stop it, cursor tracking back as it was (unless
+    VO+Shift+Fn+F3 changed it meanwhile; that choice is kept). Chrome on macOS
     has no settable `AXSelected` or `AXSelectedRows` (`ax_platform_node_cocoa.mm` has them as getters only, and no
     `kSetSelection` for an option or row), so each selection is a Command-click (Meta; Meta and Control off macOS,
     where Chromium toggles on Control) at the item's centre with real pointer events, which toggles a
