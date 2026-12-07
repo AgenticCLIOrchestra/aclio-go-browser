@@ -744,7 +744,7 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 	return nil
 }
 
-// speakCommandKey says k's name ("tab", "insert+t", "ctrl+home") when NVDA's
+// speakCommandKey says k's name ("tab", "NVDA+t", "ctrl+home") when NVDA's
 // "speak command keys" is on (NVDA+4; off by default) and k is a command key
 // (inputCore, KeyboardInputGesture.shouldReportAsCommand): not a character
 // (a single character, or the space, with Shift at most), not a modifier on
@@ -755,7 +755,7 @@ func speakCommandKey(a *announcer, k key) {
 		return
 	}
 	switch k.base {
-	case "Shift", "Control", "Alt", "Meta", "Insert", "CapsLock", "NumLock", "ScrollLock":
+	case "Shift", "Control", "Alt", "Meta", "NVDA", "Insert", "CapsLock", "NumLock", "ScrollLock":
 		return
 	}
 	character := !k.ctrl && !k.alt && !k.meta && !k.nvda && (utf8.RuneCountInString(k.base) == 1 || k.base == "Space")

@@ -49,7 +49,7 @@ func TestE2EMath(t *testing.T) {
 
 	// Input help.
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("NVDA+1"))
-	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+M")); !reflect.DeepEqual(nvda, []string{"insert plus alt plus m", "Begins interaction with math content"}) {
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+M")); !reflect.DeepEqual(nvda, []string{"NVDA plus alt plus m", "Begins interaction with math content"}) {
 		t.Errorf("NVDA+Alt+M in input help: NVDA %q", nvda)
 	}
 	browseStep(t, b, press("NVDA+1"))

@@ -50,7 +50,7 @@ func TestE2ETypingEchoSettings(t *testing.T) {
 
 	// Speak command keys: a command key's name first, a character not.
 	expect("NVDA+4", []string{"speak command keys on"}, press("NVDA+4"))
-	expect("NVDA+t", []string{"insert plus t", "Edit - Google Chrome"}, press("NVDA+t"))
+	expect("NVDA+t", []string{"NVDA plus t", "Edit - Google Chrome"}, press("NVDA+t"))
 	if err := b.active.Focus("#t"); err != nil {
 		t.Fatal(err)
 	}
@@ -59,8 +59,8 @@ func TestE2ETypingEchoSettings(t *testing.T) {
 	expect("Home", []string{"home", "h"}, press("Home")) // the field starts "hi you…"
 	// An NVDA+ key NVDA has no command for reaches the page without the NVDA
 	// key: NVDA+H types "h", echoed as typed, after the key's name.
-	expect("NVDA+h", []string{"insert plus h", "h"}, press("NVDA+h"))
-	expect("NVDA+4 off", []string{"insert plus 4", "speak command keys off"}, press("NVDA+4"))
+	expect("NVDA+h", []string{"NVDA plus h", "h"}, press("NVDA+h"))
+	expect("NVDA+4 off", []string{"NVDA plus 4", "speak command keys off"}, press("NVDA+4"))
 	expect("Home again", []string{"h"}, press("Home"))
 	expect("NVDA+h, command keys off", []string{"h"}, press("NVDA+h"))
 	if v, err := b.active.Locator("#t").InputValue(); err != nil || !strings.HasPrefix(v, "hhhi you") {

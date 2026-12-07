@@ -549,10 +549,10 @@ turned off, then NVDA's feed in full. `Browse` is simulated in full (see below),
 (also NVDA+F2, in any mode, as NVDA's `passNextKeyThrough`): NVDA says "Pass next key through", the next key goes
 straight to the page whatever NVDA would do with it (a `type` action's first character, the rest going to NVDA again),
 the action's result says so, and NVDA is then back in the mode it was in. `Input help` is simulated too (also NVDA+1,
-as NVDA's `toggleInputHelp`): NVDA says "input help on. Press insert+1 again to turn it off.", and from then on every
+as NVDA's `toggleInputHelp`): NVDA says "input help on. Press NVDA+1 again to turn it off.", and from then on every
 key (and every character of a `type` action) says what it would do instead of doing it, as NVDA's `_handleInputHelp`
-does: the key's name as NVDA says it ("shift+h", "ctrl+home", "down arrow", "insert+f2"), the character it would type
-when that's different ("H"), and the description of the command bound to it in the mode NVDA was in, word for word
+does: the key's name as NVDA says it ("shift+h", "ctrl+home", "down arrow", "NVDA+f2"; the NVDA key, Insert or Caps
+Lock, is "NVDA", alone too, in every language), the character it would type when that's different ("H"), and the description of the command bound to it in the mode NVDA was in, word for word
 from NVDA's source ("moves to the next heading", "Activates the current object in the document"; the cursor movement
 keys have none there, so only their name). It covers all of NVDA's keyboard commands in the desktop layout, global
 ones in every mode and browse mode's in browse mode (the elements list, NVDA+F7, in focus mode too), including those
@@ -744,7 +744,7 @@ VoiceOver in an editable field below).
     Enter or Tab ("h", "i", "hi", "space"). Moving the caret or focus forgets the word, and in a password field words
     aren't spoken.
   - **NVDA+4** turns "speak command keys" on and off ("speak command keys on"). When on, NVDA says the name of every
-    key that isn't a typed character ("tab", "home", "insert+t"), as input help names it, before the key does
+    key that isn't a typed character ("tab", "home", "NVDA+t"), as input help names it, before the key does
     anything. Modifiers on their own and Caps Lock, Num Lock and Scroll Lock aren't named (NVDA says their new state
     instead, see below).
 - **Toggle keys** (keyboardHandler's `TOGGLE_KEYS` and `_reportToggleKey`): each session's keyboard starts with Caps
@@ -1164,12 +1164,12 @@ level most").
 - **NVDA's builtin speech dictionary first:** as NVDA's `speech.processText` does, before the symbols it applies its
   mandatory `builtin.dic`, always on whatever the user's dictionaries: a space between a lowercase and a capital letter
   ("GitHub" is "Git Hub", "iPhone" "i Phone"), between an all-caps word and a capitalised one ("HTMLElement" is "HTML
-  Element") and between a letter and a digit ("Step2" is "Step 2"; in input help "insert+f2" is "insert plus f 2").
+  Element") and between a letter and a digit ("Step2" is "Step 2"; in input help "NVDA+f2" is "NVDA plus f 2").
   As its regular expressions have it (Python's `re`), the letters of the first two are ASCII `A-Z` / `a-z`, and the
   third takes any Unicode letter, a number that isn't a decimal digit or `_` before a decimal digit. Spelling is
   unchanged: each character is its own item, which none of the rules changes.
 - **At or below the level:** a symbol is spoken by its name. At `some`, "Q&A #1" is "Q and A number 1",
-  "name@example.com" is "name at example dot com" and "50%" is "50 percent", and in input help "insert+t" is "insert
+  "name@example.com" is "name at example dot com" and "50%" is "50 percent", and in input help "NVDA+t" is "NVDA
   plus t".
 - **Above the level:** a symbol is dropped, unless NVDA keeps it in the text, as for the synthesiser to pause on. A full
   stop ending a sentence, the colon ending a phrase, commas, brackets, dashes and a word's apostrophe are kept. So
@@ -1859,7 +1859,7 @@ description, NVDA+Control+F2):
   through: NVDA+V, NVDA+Control+F, NVDA+F3, NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space, the
   NVDA+Control+Alt+arrows table reading keys): NVDA keeps only the NVDA key, which it never passes on, and the rest
   reaches the page. NVDA+H in a focused text field types "h", echoed as any typed character (NVDA+4 on, after the key's
-  name, "insert+h"), and NVDA+Control+F reaches the page as Control+F. It cuts NVDA's speech off as any key does, and in
+  name, "NVDA+h"), and NVDA+Control+F reaches the page as Control+F. It cuts NVDA's speech off as any key does, and in
   browse mode it isn't kept from the page: with the NVDA key it isn't a character. VoiceOver hears the key reaching the
   page as any page key (its echo of the "h"). In sleep mode, NVDA+ keys reach the page the same way.
 - NVDA's own windows (the Elements List, the Find dialog and its message box, browseable messages) keep their keys, as

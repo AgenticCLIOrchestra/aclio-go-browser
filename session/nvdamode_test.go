@@ -115,7 +115,7 @@ func TestInputHelp(t *testing.T) {
 	}{
 		{"h", []string{"h", "moves to the next heading"}},
 		// Key names are spoken through NVDA's symbol processing ("some"), so
-		// "insert+t" is said "insert plus t", and "<" "less".
+		// "NVDA+t" is said "NVDA plus t", and "<" "less".
 		{"Shift+H", []string{"shift plus h", "H", "moves to the previous heading"}},
 		{"2", []string{"2", "Moves to the next heading at level 2"}},
 		{"Enter", []string{"enter", "Activates the current object in the document"}},
@@ -123,24 +123,27 @@ func TestInputHelp(t *testing.T) {
 		{"Control+Home", []string{"ctrl plus home"}},
 		{"Tab", []string{"tab"}},
 		{"z", []string{"z"}},
-		{"NVDA+Space", []string{"insert plus space", nvdaGlobalCommandDocs["NVDA+space"]}},
-		{"NVDA+F2", []string{"insert plus f 2", nvdaGlobalCommandDocs["NVDA+f2"]}},
-		{"NVDA+ArrowDown", []string{"insert plus down arrow", nvdaGlobalCommandDocs["NVDA+downArrow"]}},
+		{"NVDA+Space", []string{"NVDA plus space", nvdaGlobalCommandDocs["NVDA+space"]}},
+		{"NVDA+F2", []string{"NVDA plus f 2", nvdaGlobalCommandDocs["NVDA+f2"]}},
+		{"NVDA+ArrowDown", []string{"NVDA plus down arrow", nvdaGlobalCommandDocs["NVDA+downArrow"]}},
 		// NVDA's commands the simulation doesn't perform are described too.
-		{"NVDA+F7", []string{"insert plus f 7", "Lists various types of elements in this document"}},
-		{"NVDA+Control+f", []string{"insert plus ctrl plus f", "find a text string from the current cursor position"}},
+		{"NVDA+F7", []string{"NVDA plus f 7", "Lists various types of elements in this document"}},
+		{"NVDA+Control+f", []string{"NVDA plus ctrl plus f", "find a text string from the current cursor position"}},
 		// The settings panel keys are described as before, not opened.
-		{"NVDA+Control+V", []string{"insert plus ctrl plus v", "Shows NVDA's speech settings"}},
-		{"NVDA+Control+K", []string{"insert plus ctrl plus k", "Shows NVDA's keyboard settings"}},
-		{"NVDA+Control+M", []string{"insert plus ctrl plus m", "Shows NVDA's mouse settings"}},
+		{"NVDA+Control+V", []string{"NVDA plus ctrl plus v", "Shows NVDA's speech settings"}},
+		{"NVDA+Control+K", []string{"NVDA plus ctrl plus k", "Shows NVDA's keyboard settings"}},
+		{"NVDA+Control+M", []string{"NVDA plus ctrl plus m", "Shows NVDA's mouse settings"}},
 		{"<", []string{"less", "Moves to the start of the container element, such as a list or table"}},
-		{"NVDA+Tab", []string{"insert plus tab", "Reports the object with focus. If pressed twice, spells the information. Pressing three times spells it using character descriptions."}},
+		{"NVDA+Tab", []string{"NVDA plus tab", "Reports the object with focus. If pressed twice, spells the information. Pressing three times spells it using character descriptions."}},
 		{"Shift+Numpad7", []string{"shift plus numpad 7", "Moves the review cursor to the top line of the current navigator object and speaks it"}},
 		{"NumpadAdd", []string{"numpad plus", "Reads from the review cursor up to the end of the current text, moving the review cursor as it goes"}},
-		{"NVDA+Shift+Z", []string{"insert plus shift plus z"}}, // the laptop layout's sleep key: nothing in the desktop layout
+		{"NVDA+Shift+Z", []string{"NVDA plus shift plus z"}}, // the laptop layout's sleep key: nothing in the desktop layout
 		// A key NVDA doesn't bind: its name only, and it doesn't reach the
 		// page either, as input help keeps every key.
-		{"NVDA+h", []string{"insert plus h"}},
+		{"NVDA+h", []string{"NVDA plus h"}},
+		// The NVDA key alone is "NVDA" too (mainKeyName).
+		{"Insert", []string{"NVDA"}},
+		{"NVDA", []string{"NVDA"}},
 	} {
 		b.announcer.said = nil
 		handled, result, err := nvdaKey(b, c.key)
@@ -154,11 +157,29 @@ func TestInputHelp(t *testing.T) {
 			t.Errorf("%s: mode %q, want input help still", c.key, NVDAMode(b))
 		}
 	}
+	// Caps Lock as an NVDA key, alone: "NVDA", and it doesn't toggle.
+	b.nvda.settings.CapsLockNVDAKey = true
+	b.announcer.said = nil
+	if handled, _, _ := nvdaKey(b, "CapsLock"); !handled || NVDAMode(b) != action.NVDAModeInputHelp || b.nvda.keys.capsLock {
+		t.Errorf("CapsLock: handled %v, mode %q, caps lock %v", handled, NVDAMode(b), b.nvda.keys.capsLock)
+	}
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"NVDA"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("CapsLock as an NVDA key: NVDA said %q, want %q", got, want)
+	}
+	// With another modifier, NVDA joins it with the key's name.
+	b.announcer.said = nil
+	if handled, _, _ := nvdaKey(b, "Shift+CapsLock"); !handled || b.nvda.keys.capsLock {
+		t.Errorf("Shift+CapsLock: handled %v, caps lock %v", handled, b.nvda.keys.capsLock)
+	}
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"shift plus NVDA"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Shift+CapsLock as an NVDA key: NVDA said %q, want %q", got, want)
+	}
+	b.nvda.settings.CapsLockNVDAKey = false
 	b.announcer.said = nil
 	if handled, _, _ := nvdaKey(b, "NVDA+1"); !handled || NVDAMode(b) != action.NVDAModeBrowse {
 		t.Errorf("NVDA+1 again: handled %v, mode %q, want Browse", handled, NVDAMode(b))
 	}
-	if got, want := preset.NVDASaid(b.announcer.said), []string{"insert plus 1", "input help off"}; !reflect.DeepEqual(got, want) {
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"NVDA plus 1", "input help off"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("turning it off: NVDA said %q, want %q", got, want)
 	}
 	// From focus mode, a browse mode key has no command to describe.
@@ -174,9 +195,9 @@ func TestInputHelp(t *testing.T) {
 	}{
 		{"h", []string{"h"}},
 		{"Enter", []string{"enter"}},
-		{"NVDA+F3", []string{"insert plus f 3"}},
+		{"NVDA+F3", []string{"NVDA plus f 3"}},
 		// The elements list works in focus mode too, and global commands do.
-		{"NVDA+F7", []string{"insert plus f 7", "Lists various types of elements in this document"}},
+		{"NVDA+F7", []string{"NVDA plus f 7", "Lists various types of elements in this document"}},
 		{"Numpad8", []string{"numpad 8", nvdaGlobalCommandDocs["numpad8"]}},
 	} {
 		b.announcer.said = nil

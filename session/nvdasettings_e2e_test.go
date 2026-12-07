@@ -221,10 +221,10 @@ func TestE2ETypingEchoAndSymbolLevelSettings(t *testing.T) {
 	expect("words, no characters", []string{"hi"}, typeText("#t", "hi "))
 	expect("command keys", []string{"home", "h"}, press("Home"))
 	// "all": the comma is spoken.
-	expect("NVDA+2 from off", []string{"insert plus 2", "Speak typed characters Only in edit controls"}, press("NVDA+2"))
+	expect("NVDA+2 from off", []string{"NVDA plus 2", "Speak typed characters Only in edit controls"}, press("NVDA+2"))
 	expect("comma at all", []string{"comma"}, typeText("#t", ","))
-	expect("NVDA+P from all", []string{"insert plus p", "Symbol level none"}, press("NVDA+P"))
-	expect("NVDA+4 from on, \"+\" unspoken at none", []string{"insert 4", "speak command keys off"}, press("NVDA+4"))
+	expect("NVDA+P from all", []string{"NVDA plus p", "Symbol level none"}, press("NVDA+P"))
+	expect("NVDA+4 from on, \"+\" unspoken at none", []string{"NVDA 4", "speak command keys off"}, press("NVDA+4"))
 	expect("NVDA+3 from edit controls", []string{"Speak typed words Always"}, press("NVDA+3"))
 	if got := NVDASettings(b); got.SpeakTypedCharacters != preset.NVDAEchoEditControls || got.SymbolLevel != preset.NVDASymbolNone ||
 		got.SpeakCommandKeys || got.SpeakTypedWords != preset.NVDAEchoAlways {

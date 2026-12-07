@@ -1330,6 +1330,15 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// does nothing (an agent's presses never come within the half second
 	// in which a second press would toggle it).
 	if pressed.base == "CapsLock" && nvdaSettingsOf(st).CapsLockNVDAKey {
+		// In input help NVDA still names it, "NVDA" (executeGesture runs
+		// input help before it checks for a modifier).
+		if modeOf(st) == action.NVDAModeInputHelp {
+			var msg string
+			nvdaAlone := pressed // keeps its modifiers: shift+NVDA
+			nvdaAlone.base = "NVDA"
+			onDemand(st, func() { msg = inputHelpKey(a, st, nvdaAlone, nvdaAlone, false) })
+			return true, &msg, nil
+		}
 		msg := "Caps Lock is one of NVDA's modifier keys (NVDASettings.CapsLockNVDAKey): pressed alone it did nothing, and it didn't toggle Caps Lock."
 		return true, &msg, nil
 	}

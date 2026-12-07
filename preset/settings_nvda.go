@@ -251,7 +251,7 @@ type NVDASettings struct {
 	// here): "" or "off", the default, "editControls" or "always".
 	SpeakTypedWords NVDATypingEcho
 	// SpeakCommandKeys: a command key's name is spoken before it does
-	// anything ("insert plus t"; keyboard.speakCommandKeys, off by default;
+	// anything ("NVDA plus t"; keyboard.speakCommandKeys, off by default;
 	// NVDA+4 toggles it).
 	SpeakCommandKeys bool
 	// CapsLockNVDAKey: Caps Lock is one of NVDA's modifier keys, so
