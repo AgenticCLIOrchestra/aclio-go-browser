@@ -1016,7 +1016,10 @@ func selectionNVDA(a *announcer, obj string) {
 // document speaks itself as focus: its name (the title) and "document"
 // (OutputReason.FOCUS drops the focused and read-only states), cutting off
 // the focus speech of the elements focus left in the batch. NVDA stays in
-// focus mode, with no sound. In browse mode it returns silently, the cursor
+// focus mode, with no sound. (Not modelled: getObjectSpeech may also read the
+// line at the document's caret or its first line after "document", e.g.
+// "blank" when empty; that needs the line at the caret in focus mode.) In
+// browse mode it returns silently, the cursor
 // staying where it was; asleep NVDA says nothing. Either way, awake, the
 // focus event forgets the control Alt+ArrowDown expanded
 // (currentExpandedControl, see collapseOrExpand). VoiceOver isn't told.
