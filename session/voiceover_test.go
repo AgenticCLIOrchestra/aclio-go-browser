@@ -51,6 +51,12 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Shift+Fn+F3", key{base: "F3", shift: true, vo: true, fn: true}},
 		{"VO+Shift+Fn+F4", key{base: "F4", shift: true, vo: true, fn: true}},
 		{"VO+Fn+Command+F4", key{base: "F4", vo: true, cmd: true, fn: true}},
+		// Mouse pointer commands and the sticky mouse.
+		{"VO+Fn+F5", key{base: "F5", vo: true, fn: true}},
+		{"VO+Fn+5", key{base: "5", vo: true, fn: true}},
+		{"VO+Shift+Fn+F5", key{base: "F5", shift: true, vo: true, fn: true}},
+		{"VO+Fn+Command+F5", key{base: "F5", vo: true, cmd: true, fn: true}},
+		{"VO+Command+Shift+Space", key{base: "Space", shift: true, vo: true, cmd: true}},
 		// General commands: help, menus and the VO lock.
 		{"VO+K", key{base: "k", vo: true}},
 		{"VO+H", key{base: "h", vo: true}},
@@ -492,6 +498,12 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Shift+Fn+F4", "vo+fn+shift+f4", "Control+Alt+Shift+F4"},
 		{"VO+Fn+Command+F4", "vo+fn+cmd+f4", "Control+Alt+Meta+F4"},
 		{"VO+Command+Fn+4", "vo+fn+cmd+f4", "Control+Alt+Meta+4"},
+		{"VO+Fn+F5", "vo+fn+f5", "Control+Alt+F5"},
+		{"VO+Fn+5", "vo+fn+f5", "Control+Alt+5"},
+		{"VO+Shift+Fn+F5", "vo+fn+shift+f5", "Control+Alt+Shift+F5"},
+		{"VO+Fn+Command+F5", "vo+fn+cmd+f5", "Control+Alt+Meta+F5"},
+		{"VO+Command+Fn+5", "vo+fn+cmd+f5", "Control+Alt+Meta+5"},
+		{"VO+Command+Shift+Space", "vo+shift+cmd+space", "Control+Alt+Shift+Meta+Space"},
 		{"VO+K", "vo+k", "Control+Alt+k"},
 		{"VO+H", "vo+h", "Control+Alt+h"},
 		{"VO+Shift+F", "vo+shift+f", "Control+Alt+Shift+f"},
@@ -521,6 +533,10 @@ func TestVoiceOverKeys(t *testing.T) {
 		"VO+Shift+A":      "Select all text in the VoiceOver cursor",
 		"VO+Command+Home": "Move to the top of a window", "VO+Command+End": "Move to the lower-right of a window",
 		"VO+Command+=": "Turn table item grouping on or off", "VO+Command+Equal": "Turn table item grouping on or off",
+		"VO+Fn+F5": "Describe the item under the mouse pointer", "VO+Fn+5": "Describe the item under the mouse pointer",
+		"VO+Shift+Fn+F5":         "Move the VoiceOver cursor to the mouse pointer",
+		"VO+Fn+Command+F5":       "Move the mouse pointer to the VoiceOver cursor",
+		"VO+Command+Shift+Space": "Perform a sticky mouse down or mouse up",
 	} {
 		if got := voCommandDoc(parseKey(in)); got != want {
 			t.Errorf("voCommandDoc(%s) = %q, want %q", in, got, want)

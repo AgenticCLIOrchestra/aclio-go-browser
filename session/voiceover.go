@@ -3,6 +3,7 @@ package session
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	neturl "net/url"
 	"slices"
 	"strconv"
@@ -21,8 +22,9 @@ import (
 // VO-Shift-Down / Up, VO-Home / End, VO-Space, VO-A, VO-L / P / S / W / C;
 // VO-Up / Down by line off a table's cells, VO-J a linked item, VO-Shift-W
 // the visible contents, VO-Shift-Fn-F4 / VO-Fn-Command-F4 between cursor and
-// focus), its interaction commands (cpvokys07: VO-Shift-Space a mouse click,
-// VO-Shift-M a shortcut menu,
+// focus, VO-Shift-Fn-F5 / VO-Fn-Command-F5 between cursor and mouse
+// pointer), its interaction commands (cpvokys07: VO-Shift-Space a mouse
+// click, VO-Command-Shift-Space the sticky mouse, VO-Shift-M a shortcut menu,
 // VO-Return selecting a menu or list item, VO-Backslash a disclosure
 // triangle, VO-Command-Slash more content, VO-Shift-L an image's
 // description, VO-Command-Space the Actions menu, VO-Shift-Escape the top),
@@ -195,6 +197,9 @@ type voCursor struct {
 	// cursor doesn't follow keyboard focus, nor focus the cursor. It is the
 	// tab's, and lasts across its page loads until VO-Shift-Fn-F3 again.
 	untracked bool
+	// stickyDown is set while VO-Command-Shift-Space's sticky mouse holds
+	// the button down in the tab, until it is pressed again (mouse up).
+	stickyDown bool
 }
 
 // VoiceOver's sound effects (VoiceOver Utility › Audio, "Mute sound
@@ -2162,7 +2167,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line and VO+Return starts and stops a text selection), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (by line; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line and VO+Return starts and stops a text selection), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (by line; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -2640,6 +2645,49 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		cur.focus = 0
 		return msg("VoiceOver moved keyboard focus to the item under the VoiceOver cursor (the focus change is heard as any is). " + voHandled)
+	case voGestureID(k) == "vo+fn+shift+f5":
+		// "Move the VoiceOver cursor to the mouse pointer": the item under
+		// it, said (focused when it can take focus) as any move.
+		x, y := voPointer(a)
+		n, err := voPointerItem(a, t, x, y)
+		if err != nil {
+			return nil, err
+		}
+		if n < 0 {
+			said, err := voWebAreaSpeech(a)
+			if err != nil {
+				return nil, err
+			}
+			cur.item, cur.backend, cur.cell = "", 0, nil
+			sayVO(a, said...)
+			return msg(fmt.Sprintf("No item is under the mouse pointer (at %.0f, %.0f in the page): the VoiceOver cursor went to the web area. %s", x, y, voHandled))
+		}
+		if err := moveTo(n); err != nil {
+			return nil, err
+		}
+		return msg("VoiceOver moved its cursor to the item under the mouse pointer. " + onGroup(n) + voHandled)
+	case voGestureID(k) == "vo+fn+cmd+f5":
+		// "Move the mouse pointer to the VoiceOver cursor": a real pointer
+		// move to its item's centre (mouseover, mouseenter), no click.
+		if item < 0 {
+			return msg("The VoiceOver cursor isn't on an item: the mouse pointer stayed where it was. " + voHandled)
+		}
+		x, y, ok := voItemCentre(a, t, item)
+		if !ok {
+			return msg("The item under the VoiceOver cursor has no place on the screen: the mouse pointer stayed where it was. " + voHandled)
+		}
+		if err := mouseOf(a).Move(x, y); err != nil {
+			return nil, err
+		}
+		voPointerMoved(a, x, y)
+		return msg(fmt.Sprintf("VoiceOver moved the mouse pointer to the centre of the item under the VoiceOver cursor (%.0f, %.0f in the page: real pointer events, mouseover and mouseenter, no click; NVDA's mouse tracking doesn't hear it). It says nothing itself: what the page does is heard as any change. %s", x, y, voHandled))
+	case voGestureID(k) == "vo+shift+cmd+space":
+		// "Perform a sticky mouse down or mouse up".
+		s, err := voStickyMouse(a, cur, t, item)
+		if err != nil {
+			return nil, err
+		}
+		return msg(s)
 	case shiftOnly && k.base == "m":
 		// "Open a shortcut menu": a contextmenu event at the item, as a
 		// right-click gives.
@@ -2894,39 +2942,11 @@ var voSelectRoles = map[string]bool{
 // screen. NVDA's own mouse tracking doesn't hear it: the key is
 // VoiceOver's alone.
 func voMouseClick(a *announcer, t *voTree, n, count int) (bool, error) {
-	for n >= 0 && t.nodes[n].backend == 0 {
-		n = t.nodes[n].parent
-	}
-	if n < 0 {
-		return false, nil
-	}
-	id := t.nodes[n].backend
-	_ = cdpSend(a.cdp, "DOM.scrollIntoViewIfNeeded", map[string]any{"backendNodeId": id}, &map[string]any{}) // best effort: a text node may not scroll
-	var res struct {
-		Quads [][]float64 `json:"quads"`
-	}
-	if err := cdpSend(a.cdp, "DOM.getContentQuads", map[string]any{"backendNodeId": id}, &res); err != nil {
-		return false, nil //nolint:nilerr // no box: nothing to click
-	}
-	var x, y float64
-	found := false
-	for _, q := range res.Quads {
-		if len(q) != 8 {
-			continue
-		}
-		minX, maxX, minY, maxY := q[0], q[0], q[1], q[1]
-		for i := 0; i < 8; i += 2 {
-			minX, maxX = min(minX, q[i]), max(maxX, q[i])
-			minY, maxY = min(minY, q[i+1]), max(maxY, q[i+1])
-		}
-		if maxX > minX && maxY > minY {
-			x, y, found = (minX+maxX)/2, (minY+maxY)/2, true
-			break
-		}
-	}
+	x, y, found := voItemCentre(a, t, n)
 	if !found {
 		return false, nil
 	}
+	voPointerMoved(a, x, y)
 	mouse := mouseOf(a)
 	if count < 2 {
 		return true, mouse.Click(x, y)
@@ -2940,6 +2960,81 @@ func voMouseClick(a *announcer, t *voTree, n, count int) (bool, error) {
 		return true, err
 	}
 	return true, mouse.Up(playwright.MouseUpOptions{ClickCount: playwright.Int(count)})
+}
+
+// voItemCentre is where VoiceOver puts the mouse pointer on item n (the
+// nearest with a DOM node): scrolled into view, the centre of its first
+// box with an area, in the viewport's CSS pixels; false when it has none.
+func voItemCentre(a *announcer, t *voTree, n int) (x, y float64, ok bool) {
+	for n >= 0 && t.nodes[n].backend == 0 {
+		n = t.nodes[n].parent
+	}
+	if n < 0 {
+		return 0, 0, false
+	}
+	id := t.nodes[n].backend
+	_ = cdpSend(a.cdp, "DOM.scrollIntoViewIfNeeded", map[string]any{"backendNodeId": id}, &map[string]any{}) // best effort: a text node may not scroll
+	var res struct {
+		Quads [][]float64 `json:"quads"`
+	}
+	if err := cdpSend(a.cdp, "DOM.getContentQuads", map[string]any{"backendNodeId": id}, &res); err != nil {
+		return 0, 0, false // no box: nowhere to put the pointer
+	}
+	for _, q := range res.Quads {
+		if len(q) != 8 {
+			continue
+		}
+		minX, maxX, minY, maxY := q[0], q[0], q[1], q[1]
+		for i := 0; i < 8; i += 2 {
+			minX, maxX = min(minX, q[i]), max(maxX, q[i])
+			minY, maxY = min(minY, q[i+1]), max(maxY, q[i+1])
+		}
+		if maxX > minX && maxY > minY {
+			return (minX + maxX) / 2, (minY + maxY) / 2, true
+		}
+	}
+	return 0, 0, false
+}
+
+// voStickyMouse is VO-Command-Shift-Space at item n (-1 for none): the
+// sticky mouse's button down at its centre, or, while it is down, up at
+// its centre (where the pointer is when n has no place), dragging from the
+// one to the other with real pointer and drag events. VoiceOver says
+// nothing.
+func voStickyMouse(a *announcer, cur *voCursor, t *voTree, n int) (string, error) {
+	mouse := mouseOf(a)
+	x, y, ok := -1.0, -1.0, false
+	if n >= 0 {
+		x, y, ok = voItemCentre(a, t, n)
+	}
+	if !cur.stickyDown {
+		if !ok {
+			return "The VoiceOver cursor isn't on an item with a place on the screen: VoiceOver didn't press the mouse button. " + voHandled, nil
+		}
+		if err := mouse.Move(x, y); err != nil {
+			return "", err
+		}
+		voPointerMoved(a, x, y)
+		if err := mouse.Down(); err != nil {
+			return "", err
+		}
+		cur.stickyDown = true
+		return "VoiceOver pressed the mouse button down at the centre of the item under the VoiceOver cursor and holds it (a sticky mouse down: real pointer events). Move the VoiceOver cursor to where to drop it and press VO+Command+Shift+Space again for the mouse up. It says nothing itself. " + voHandled, nil
+	}
+	cur.stickyDown = false
+	if ok {
+		if err := mouse.Move(x, y, playwright.MouseMoveOptions{Steps: playwright.Int(5)}); err != nil {
+			return "", err
+		}
+		voPointerMoved(a, x, y)
+	}
+	if err := mouse.Up(); err != nil {
+		return "", err
+	}
+	if !ok {
+		return "VoiceOver released the mouse button where the pointer is (a sticky mouse up: the item under the VoiceOver cursor has no place on the screen). It says nothing itself. " + voHandled, nil
+	}
+	return "VoiceOver moved the pointer, its button held, to the centre of the item under the VoiceOver cursor and released it there (a sticky mouse up: a drag with real pointer and drag events). It says nothing itself: what the page does is heard as any change. " + voHandled, nil
 }
 
 // voBox is where an item is drawn, in CSS pixels from the top left of the
@@ -3337,6 +3432,11 @@ var voWords = map[string]string{
 	// words for it).
 	"groupTablesOn":  "Table item grouping on",
 	"groupTablesOff": "Table item grouping off",
+
+	// VO-Fn-F5-F5 / VO-Fn-F5-F5-F5: where the mouse pointer is, in points
+	// (Announcements' "Speak size and position in", Points taken as set;
+	// low confidence: Apple publishes no words for it).
+	"pointerAt": "x %d, y %d",
 
 	// A JavaScript dialog's role word (jsdialog.go): Chrome's tab-modal
 	// dialog sets no window role, so it has views' DialogDelegate default,
@@ -4012,6 +4112,47 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		}
 		sayVO(a, said...)
 		return handled("VoiceOver described the item with keyboard focus, with its state" + unchanged)
+	case "vo+fn+f5":
+		// "Hear a description of the item under the pointer"; pressed again
+		// the pointer's x and y on the screen, a third time in the window.
+		x, y := voPointer(a)
+		switch voCursorOf(a).repeats % 3 {
+		case 1, 2:
+			var w []float64
+			if err := evalValue(a, voWindowFrameJS, &w); err != nil {
+				return nil, true, err
+			}
+			if len(w) != 4 {
+				w = make([]float64, 4)
+			}
+			// The window's chrome is taken as above the page, with any
+			// side borders even.
+			wx, wy := x+w[2]/2, y+w[3]-w[2]/2
+			if voCursorOf(a).repeats%3 == 1 {
+				sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], int(math.Round(wx+w[0])), int(math.Round(wy+w[1]))))
+				return handled("VoiceOver said where the mouse pointer is on the screen, in points from its top left (the words are an approximation: Apple doesn't document them; VO+Fn+F5 a third time says it in the window)" + unchanged)
+			}
+			sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], int(math.Round(wx)), int(math.Round(wy))))
+			return handled("VoiceOver said where the mouse pointer is in the window, in points from its top left (the words are an approximation: Apple doesn't document them)" + unchanged)
+		}
+		t, err := buildVoTree(a)
+		if err != nil {
+			return nil, true, err
+		}
+		n, err := voPointerItem(a, t, x, y)
+		if err != nil {
+			return nil, true, err
+		}
+		if n < 0 {
+			said, err := voWebAreaSpeech(a)
+			if err != nil {
+				return nil, true, err
+			}
+			sayVO(a, said...)
+			return handled(fmt.Sprintf("No item is under the mouse pointer (at %.0f, %.0f in the page): VoiceOver described the web area"+unchanged, x, y))
+		}
+		sayVO(a, voSpeak(a, t, n)...)
+		return handled(fmt.Sprintf("VoiceOver described the item under the mouse pointer (at %.0f, %.0f in the page), with its state; VO+Fn+F5 again says the pointer's position"+unchanged, x, y))
 	case "vo+fn+shift+f3":
 		// "Temporarily turn cursor tracking on or off", for this tab.
 		cur := voCursorOf(a)
@@ -4177,15 +4318,98 @@ func voDescribeFocus(a *announcer) ([]string, error) {
 		}
 	}
 	if fe == nil {
-		var title string
-		if err := evalValue(a, `document.title`, &title); err != nil {
-			return nil, err
-		}
-		return []string{strings.Join(strings.Fields(title), " "), "HTML content"}, nil
+		return voWebAreaSpeech(a)
 	}
 	item := *fe
 	item.Context = nil
 	return voAnnounce(a, &item, nil), nil
+}
+
+// voWebAreaSpeech is VoiceOver's description of the web area itself: its
+// title, then "HTML content".
+func voWebAreaSpeech(a *announcer) ([]string, error) {
+	var title string
+	if err := evalValue(a, `document.title`, &title); err != nil {
+		return nil, err
+	}
+	return []string{strings.Join(strings.Fields(title), " "), "HTML content"}, nil
+}
+
+// voWindowFrameJS is the window's place on the screen and its chrome
+// around the page: [screenX, screenY, outer width less inner width, outer
+// height less inner height], in CSS pixels (points at zoom 100%).
+const voWindowFrameJS = `[window.screenX, window.screenY, Math.max(0, window.outerWidth - window.innerWidth), Math.max(0, window.outerHeight - window.innerHeight)]`
+
+// voPointer is where the mouse pointer is, in the page's CSS pixels from
+// the top left of the viewport: where the last hover, NVDA's or
+// VoiceOver's pointer move left it.
+func voPointer(a *announcer) (x, y float64) {
+	if a.nvda == nil {
+		return 0, 0
+	}
+	return a.nvda.mouseX, a.nvda.mouseY
+}
+
+// voPointerMoved records that VoiceOver moved the real pointer to (x, y),
+// for VO-Fn-F5 and NVDA's mouse keys after it, without NVDA's mouse
+// tracking hearing it: no mouseMovedLocked, as NVDA hears no VO key.
+func voPointerMoved(a *announcer, x, y float64) {
+	if a.nvda != nil {
+		a.nvda.mouseX, a.nvda.mouseY = x, y
+	}
+}
+
+// voPointJS is the node at (x, y) in the viewport: the text node there
+// (caretRangeFromPoint) when textToo and it is in the element there, else
+// the element.
+const voPointJS = `([x, y, textToo]) => {
+  const el = document.elementFromPoint(x, y);
+  if (!el || !textToo) return el;
+  const r = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
+  const t = r && r.startContainer;
+  return t && t.nodeType === 3 && el.contains(t) ? t : el;
+}`
+
+// voPointerItem is VoiceOver's item in t under the pointer at (x, y) (the
+// item the text or element there is in, as its hit test finds it), -1 for
+// none: nothing there but the web area.
+func voPointerItem(a *announcer, t *voTree, x, y float64) (int, error) {
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+	for _, textToo := range []bool{true, false} {
+		var res struct {
+			Result struct {
+				ObjectID string `json:"objectId"`
+			} `json:"result"`
+		}
+		arg, _ := json.Marshal([]any{x, y, textToo})
+		if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+			"expression": "(" + voPointJS + ")(" + string(arg) + ")", "objectGroup": reportGroup,
+		}, &res); err != nil {
+			return -1, err
+		}
+		if res.Result.ObjectID == "" {
+			return -1, nil
+		}
+		var desc struct {
+			Node struct {
+				BackendNodeID int `json:"backendNodeId"`
+			} `json:"node"`
+		}
+		if err := cdpSend(a.cdp, "DOM.describeNode", map[string]any{"objectId": res.Result.ObjectID}, &desc); err != nil {
+			return -1, err
+		}
+		n, ok := t.byBackend[desc.Node.BackendNodeID]
+		if !ok {
+			continue
+		}
+		for p := n; p >= 0; p = t.nodes[p].parent {
+			if it, _ := voLocate(t, p); it >= 0 {
+				return it, nil
+			}
+		}
+		return -1, nil
+	}
+	return -1, nil
 }
 
 // insertionPointJS is where the caret is in the text item this is (a text

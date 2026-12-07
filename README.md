@@ -365,6 +365,11 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   - **VO+Shift+Space** ("Click the mouse") clicks the mouse at the centre of the item, scrolled into view: a real
     click, with pointer events, unlike VO+Space's accessibility press; the pointer stays there (NVDA's mouse tracking
     doesn't hear it). Pressed again right after (VO-Shift-Space-Space), a double-click.
+  - **VO+Command+Shift+Space** ("Perform a sticky mouse down or mouse up") is the sticky mouse, for dragging: the first
+    press moves the pointer to the centre of the item, scrolled into view, and holds the mouse button down there; the
+    second moves it, still down, to the centre of the cursor's item then (VO-arrows in between move the cursor) and
+    lets it go, so the page gets a real drag, with pointer and drag events (an HTML `draggable` item drops). Neither
+    press says anything, and NVDA's mouse tracking doesn't hear the moves.
   - **VO+Return** ("Select a menu or list item") clicks an option, list item, menu item or tree item; anything else
     is left alone.
   - **VO+Backslash** ("Open or close a disclosure triangle") clicks a `<summary>` (Chromium's `DisclosureTriangle`)
@@ -470,6 +475,13 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     and says it (with nothing focused, to the web area: "<title>", "HTML content"); **VO+Fn+Command+F4** ("Move the
     keyboard focus to the VoiceOver cursor") focuses the cursor's item if it can take focus, the focus change heard as
     any is (an item that can't: nothing happens, said in the result). Both work with tracking on or off.
+  - **VO+Shift+Fn+F5** ("Move the VoiceOver cursor to the mouse pointer") moves the cursor to the item under the
+    pointer (where the last `hover`, NVDA's mouse keys or VoiceOver's own pointer moves left it), saying it, or
+    focusing it when it can take focus, as any cursor move; with no item there, to the web area ("<title>", "HTML
+    content"). **VO+Fn+Command+F5** ("Move the mouse pointer to the VoiceOver cursor") moves the real pointer to the
+    centre of the cursor's item, scrolled into view, without clicking: the page gets mouseover / mouseenter, so a menu
+    or tooltip that opens on hover opens, heard as any change. VoiceOver says nothing for the move, and NVDA's mouse
+    tracking doesn't hear it (as VO+Shift+Space's).
   - **VO+Fn+F6** ("Read the selected item") reads the selected text: the focused text field's, or the page's (the
     selection NVDA+Shift+ArrowUp reads outside browse mode); with nothing selected, the not-found sound, `(sound: not found)`.
   - Fn plus a number key stands in for the function key here too (`VO+Shift+Fn+3`, `VO+Fn+Command+4`, `VO+Fn+6`).
@@ -984,6 +996,12 @@ F7 are the Mac's media keys and no VoiceOver command. From Apple's VoiceOver gui
 - **VO+Fn+F4 twice** (the same key again, with no other action or key between, counted apart from NVDA's repeats): where
   the insertion point is in the focused text item, from its top left, "line 2, column 2". Apple doesn't document the
   words, so these are an approximation. In anything else, the item is described again.
+- **VO+Fn+F5** describes the item under the mouse pointer as VO+Fn+F3 describes the cursor's ("Settings", "heading
+  level 1"; nothing there but the page: "<title>", "HTML content"). Twice (VO-Fn-F5-F5) it says the pointer's x and y
+  on the screen, from its top left, a third time (VO-Fn-F5-F5-F5) in the window, in points (Announcements' "Speak
+  size and position in", taken as Points): "x 120, y 340". The window's chrome is taken as above the page (a headless
+  window has none, so both are the page's); page zoom isn't counted. Apple doesn't document the words: low
+  confidence, kept in `voWords`. A fourth press describes the item again.
 - **VO+Fn+F2** summarises the window: its title, which Chrome on a Mac gives without " - Google Chrome"
   (`Browser::GetWindowTitleForCurrentTab` adds no application name on Mac), or the page's address when it has no title.
 - **VO+Fn+F7** reads the date and time, in macOS's long format: "Sunday, December 6, 2026 at 3:45 PM".
