@@ -507,7 +507,7 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	if !strings.Contains(got, "VO+V opens VoiceOver's Verbosity rotor") {
 		t.Error("prompt doesn't explain VO+V")
 	}
-	if strings.Contains(got, "VoiceOver's text verbosity settings here differ") {
+	if strings.Contains(got, "VoiceOver's verbosity settings here differ") {
 		t.Error("prompt names text verbosity settings at their defaults")
 	}
 	p.VoiceOverPunctuation = preset.VoiceOverPunctuationAll
@@ -527,7 +527,7 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"VoiceOver's text verbosity settings here differ from its defaults.",
+		"VoiceOver's verbosity settings here differ from its defaults.",
 		`VoiceOver's default speech verbosity is "low", but this simulation speaks as at "high"`,
 		"VoiceOver's punctuation level is All here",
 		`VoiceOver's typing echo is "words"`,
@@ -563,7 +563,7 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(got, "VoiceOver's text verbosity settings here differ") {
+	if strings.Contains(got, "VoiceOver's verbosity settings here differ") {
 		t.Error("prompt names the default text verbosity settings as a difference")
 	}
 }
