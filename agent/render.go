@@ -631,6 +631,9 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	if !s.FollowFocus {
 		lines = append(lines, "Focus doesn't move the navigator object (NVDA+7 turns it on).")
 	}
+	if !s.SimpleReviewMode {
+		lines = append(lines, "Simple review mode is off: NVDA+Numpad8 / 2 / 4 / 6 (NVDA+Shift+arrows on a laptop) walk the plain object tree, stopping on unnamed sections, paragraphs, groupings and empty text too; the flattened view (NVDA+Numpad3 / 9) still skips them.")
+	}
 	if !s.SpeechInterruptForCharacters {
 		lines = append(lines, "A typed character doesn't cut NVDA's speech off; command keys still do.")
 	}

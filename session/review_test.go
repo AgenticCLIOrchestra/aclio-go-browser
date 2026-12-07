@@ -97,6 +97,24 @@ func TestSimpleReview(t *testing.T) {
 		{"document's parent: none", simpleParent(buf, at("1")), "none"},
 		{"main's first child", simpleEdgeChild(buf, at("2"), false), "3"},
 		{"main's last child", simpleEdgeChild(buf, at("2"), true), "8"},
+		// Simple review mode on: NVDA+Numpad8 / 2 / 4 / 6's steps.
+		{"on: heading's next", navSiblingOf(buf, at("3"), false, true), "7"},
+		{"on: text's previous", navSiblingOf(buf, at("7"), true, true), "3"},
+		{"on: text's parent", navParentOf(buf, at("7"), true), "2"},
+		{"on: main's first child", navFirstChildOf(buf, at("2"), true), "3"},
+		// Off: the plain tree, layout objects included, siblings only.
+		{"off: heading's next: the wrapper", navSiblingOf(buf, at("3"), false, false), "5"},
+		{"off: wrapper's first child: the paragraph", navFirstChildOf(buf, at("5"), false), "6"},
+		{"off: paragraph's first child: the text", navFirstChildOf(buf, at("6"), false), "7"},
+		{"off: text's next", navSiblingOf(buf, at("7"), false, false), "8"},
+		{"off: button's next: none, not the parent's", navSiblingOf(buf, at("8"), false, false), "none"},
+		{"off: text's previous: none", navSiblingOf(buf, at("7"), true, false), "none"},
+		{"off: wrapper's previous: the heading", navSiblingOf(buf, at("5"), true, false), "3"},
+		{"off: text's parent: the paragraph", navParentOf(buf, at("7"), false), "6"},
+		{"off: paragraph's parent: the wrapper", navParentOf(buf, at("6"), false), "5"},
+		{"off: document's parent: none", navParentOf(buf, at("1"), false), "none"},
+		{"off: button's first child: its text", navFirstChildOf(buf, at("8"), false), "9"},
+		{"off: text's first child: none", navFirstChildOf(buf, at("9"), false), "none"},
 	} {
 		if name(c.got) != c.want {
 			t.Errorf("%s: %s, want %s", c.desc, name(c.got), c.want)
@@ -137,6 +155,18 @@ func TestObjectLineInBuffer(t *testing.T) {
 	}
 	if _, _, ok := objectLineInBuffer(buf, link, 1, 0); ok {
 		t.Error("a line past the link's text mapped")
+	}
+	// With simple review mode off the paragraph (layout) is an object
+	// NVDA+Numpad8 reaches from the link: its text is the buffer's line.
+	para := navParentOf(buf, link, false)
+	if para < 0 || buf.nodes[para].ax.NodeID != "4" {
+		t.Fatalf("the link's parent with simple review mode off is %d, want the paragraph", para)
+	}
+	if l, off, ok := objectLineInBuffer(buf, para, 0, 9); !ok || lineText(buf.lines[l]) != "Read the terms first." || off != 9 {
+		t.Errorf("paragraph: got line %d %q offset %d (%v), want its line at the link", l, lineText(buf.lines[l]), off, ok)
+	}
+	if p := navParentOf(buf, link, true); p < 0 || buf.nodes[p].ax.NodeID != "1" {
+		t.Errorf("the link's simple parent is %d, want the document", p)
 	}
 
 	// A textarea: its lines, each a line of the object's text. Focused,

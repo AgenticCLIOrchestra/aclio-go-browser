@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.221.0] - 2026-12-08
+
+### Added
+- `NVDASettings.SimpleReviewMode`, NVDA's `reviewCursor.simpleReviewMode` (on by default, in `NVDADefaults`). With it off, object navigation walks the plain tree, as `script_navigatorObject_parent` / `firstChild` / `previous` / `next` do (`globalCommands.py`): NVDA+Numpad8 / 2 / 4 / 6 and their laptop keys (NVDA+Shift+arrows) go to the parent, first child, previous and next object, layout objects included (unnamed sections, paragraphs and groupings, empty text), and previous / next stay among the object's siblings. The messages when there is nowhere to go don't change
+  - NVDA+Numpad3 / 9 (the flattened view, `nextInFlow` / `previousInFlow`) stay simple whatever the setting, as in NVDA
+  - The Review Cursor panel has its "&Simple review mode" check box after "Follow &mouse cursor", as `ReviewCursorPanel` orders them
+  - The agent's settings guide says when it is off
+  - NVDA gives `toggleSimpleReviewMode` no key, and browse mode's quick navigation scripts are the only ones `NVDASettings.Gestures` binds, so there is no key to toggle it
+  - VoiceOver is unchanged
+- `TestSimpleReview`, `TestObjectLineInBuffer`, `TestSettingsPanel`, `TestE2EReviewEverywhere` (desktop and laptop keys) and `TestE2ENavigatorRepeats` cover it; the README's object navigation and settings panel paragraphs describe it
+
+### Changed
+- A paragraph (`<p>`, `role="paragraph"`) is NVDA's paragraph role in the preset's NVDA wording, Chrome's IA2_ROLE_PARAGRAPH (`ax_platform_node_win.cc`), which NVDA calls Role.PARAGRAPH: spoken as an object ("paragraph"), as the navigator object with simple review mode off, focused, or on mouse enter with `ReportObjectRoleOnMouseEnter`. Before, it had no role label. Browse mode doesn't say it, as before
 
 ## [0.220.0] - 2026-12-07
 
@@ -2629,6 +2642,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.221.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.220.0...v0.221.0
 [0.220.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.219.0...v0.220.0
 [0.219.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.218.0...v0.219.0
 [0.218.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.217.0...v0.218.0

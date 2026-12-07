@@ -24,7 +24,7 @@ type nvdaRole struct {
 }
 
 // nvdaRoles maps each ARIA role to NVDA's role, as Chrome exposes it. A role
-// that isn't here has no label (generic, paragraph, …).
+// that isn't here has no label (generic, none, …).
 var nvdaRoles = map[string]nvdaRole{
 	"alert": {"ALERT", "alert"}, "alertdialog": {"DIALOG", "dialog"},
 	"application": {"APPLICATION", "application"}, "article": {"ARTICLE", "article"},
@@ -44,7 +44,11 @@ var nvdaRoles = map[string]nvdaRole{
 	"listitem": {"LISTITEM", "list item"}, "log": {"GROUPING", "grouping"},
 	"main": {"LANDMARK", "main landmark"}, "marquee": {"ANIMATION", "animation"},
 	"math": {"MATH", "math"}, "menu": {"POPUPMENU", "menu"}, "menubar": {"MENUBAR", "menu bar"},
-	"menuitem": {"MENUITEM", "menu item"}, "menuitemcheckbox": {"CHECKMENUITEM", "check menu item"},
+	// A <p> (or role="paragraph"): Chrome's IA2_ROLE_PARAGRAPH, NVDA's
+	// PARAGRAPH, said where NVDA speaks it as an object (focused, or the
+	// navigator object with simple review mode off).
+	"paragraph": {"PARAGRAPH", "paragraph"},
+	"menuitem":  {"MENUITEM", "menu item"}, "menuitemcheckbox": {"CHECKMENUITEM", "check menu item"},
 	"menuitemradio": {"RADIOMENUITEM", "radio menu item"}, "meter": {"PROGRESSBAR", "progress bar"},
 	"navigation": {"LANDMARK", "navigation landmark"}, "note": {"NOTE", "note"},
 	"option": {"LISTITEM", "list item"}, "progressbar": {"PROGRESSBAR", "progress bar"},
