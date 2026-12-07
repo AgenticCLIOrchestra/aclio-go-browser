@@ -140,6 +140,9 @@ func screenReaderText(p preset.Preset) string {
 	if g := voiceOverTextDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
+	if g := voiceOverAnnounceDiffGuide(p); g != "" {
+		text += "\n\n" + g
+	}
 	if g := nvdaSettingsDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -348,6 +351,35 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 		return ""
 	}
 	return "VoiceOver's text verbosity settings here differ from its defaults. " + strings.Join(lines, " ")
+}
+
+// voiceOverAnnounceDiffGuide says which of VoiceOver's Verbosity >
+// Announcements settings for changes under its cursor p sets to something
+// other than VoiceOver's default, "" when none.
+func voiceOverAnnounceDiffGuide(p preset.Preset) string {
+	var lines []string
+	switch p.VoiceOverStatusChanges {
+	case preset.VoiceOverStatusPlayTone:
+		lines = append(lines, `When the text of a status under the VoiceOver cursor changes, VoiceOver plays "(sound: status tone)" instead of saying a status that isn't live.`)
+	case preset.VoiceOverStatusDoNothing:
+		lines = append(lines, "VoiceOver doesn't say the text of a status under its cursor as it changes (its live region still speaks).")
+	}
+	switch p.VoiceOverProgressChanges {
+	case preset.VoiceOverProgressPlayTone:
+		lines = append(lines, `When a progress bar under the VoiceOver cursor changes, VoiceOver plays "(sound: progress tone)", not its new value.`)
+	case preset.VoiceOverProgressDoNothing:
+		lines = append(lines, "VoiceOver says nothing when a progress bar under its cursor changes.")
+	}
+	switch p.VoiceOverRowChanges {
+	case preset.VoiceOverRowsPlayTone:
+		lines = append(lines, `When the number of rows of a table under the VoiceOver cursor changes, VoiceOver plays "(sound: rows tone)", not "5 rows".`)
+	case preset.VoiceOverRowsDoNothing:
+		lines = append(lines, "VoiceOver says nothing when the number of rows of a table under its cursor changes.")
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "VoiceOver's announcement settings here differ from its defaults. " + strings.Join(lines, " ")
 }
 
 // nvdaSettingDiffs name the settings NVDA reads differently from its

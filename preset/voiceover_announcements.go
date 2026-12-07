@@ -1,0 +1,96 @@
+package preset
+
+import (
+	"fmt"
+	"slices"
+)
+
+// VoiceOver Utility's Verbosity > Announcements settings for changes under
+// the VoiceOver cursor
+// (https://support.apple.com/en-au/guide/voiceover/cpvouverbann/10/mac/27),
+// as Preset's VoiceOverStatusChanges, VoiceOverProgressChanges and
+// VoiceOverRowChanges set them. Chromium on macOS posts a value changed
+// notification for an element's checked state, range value, selected value
+// and text field value, a row count changed notification for a table's rows
+// and an expanded changed notification for its expanded state
+// (browser_accessibility_manager_mac.mm), for every element; VoiceOver speaks
+// those of the item under its cursor. Each value is Apple's menu wording in
+// lower case; the empty string is the default, which Apple doesn't print:
+// Speak Text / Speak Update is taken as it (low confidence).
+
+// VoiceOverStatusChanges is VoiceOver's "When status text changes under
+// VoiceOver cursor" setting.
+type VoiceOverStatusChanges string
+
+const (
+	VoiceOverStatusPlayTone  VoiceOverStatusChanges = "play tone"
+	VoiceOverStatusSpeakText VoiceOverStatusChanges = "speak text" // the default (low confidence)
+	VoiceOverStatusDoNothing VoiceOverStatusChanges = "do nothing"
+)
+
+// VoiceOverStatusChangesSettings returns every VoiceOverStatusChanges, in
+// VoiceOver Utility's order.
+func VoiceOverStatusChangesSettings() []VoiceOverStatusChanges {
+	return []VoiceOverStatusChanges{VoiceOverStatusPlayTone, VoiceOverStatusSpeakText, VoiceOverStatusDoNothing}
+}
+
+// VoiceOverProgressChanges is VoiceOver's "When progress indicator changes
+// under VoiceOver cursor" setting.
+type VoiceOverProgressChanges string
+
+const (
+	VoiceOverProgressPlayTone    VoiceOverProgressChanges = "play tone"
+	VoiceOverProgressSpeakUpdate VoiceOverProgressChanges = "speak update" // the default (low confidence)
+	VoiceOverProgressDoNothing   VoiceOverProgressChanges = "do nothing"
+)
+
+// VoiceOverProgressChangesSettings returns every VoiceOverProgressChanges,
+// in VoiceOver Utility's order.
+func VoiceOverProgressChangesSettings() []VoiceOverProgressChanges {
+	return []VoiceOverProgressChanges{VoiceOverProgressPlayTone, VoiceOverProgressSpeakUpdate, VoiceOverProgressDoNothing}
+}
+
+// VoiceOverRowChanges is VoiceOver's "When number of rows change under
+// VoiceOver cursor" setting.
+type VoiceOverRowChanges string
+
+const (
+	VoiceOverRowsPlayTone    VoiceOverRowChanges = "play tone"
+	VoiceOverRowsSpeakUpdate VoiceOverRowChanges = "speak update" // the default (low confidence)
+	VoiceOverRowsDoNothing   VoiceOverRowChanges = "do nothing"
+)
+
+// VoiceOverRowChangesSettings returns every VoiceOverRowChanges, in
+// VoiceOver Utility's order.
+func VoiceOverRowChangesSettings() []VoiceOverRowChanges {
+	return []VoiceOverRowChanges{VoiceOverRowsPlayTone, VoiceOverRowsSpeakUpdate, VoiceOverRowsDoNothing}
+}
+
+// VoiceOverRowCount is what VoiceOver says when the number of rows of the
+// table under its cursor changes to rows: "3 rows", "1 row" (low
+// confidence; the rows part of tableSizeVoiceOver's wording).
+func VoiceOverRowCount(rows int) string {
+	return plural(max(rows, 0), "row", "rows")
+}
+
+// VoiceOverProgressValue is a progress bar's value as Chromium gives it
+// (its aria-valuetext, else its value), which VoiceOver speaks as it changes
+// under its cursor; false when fe isn't a progress bar.
+func VoiceOverProgressValue(fe *FocusedElement) (string, bool) {
+	return NVDAProgressValue(fe)
+}
+
+// validateVoiceOverAnnouncements reports each of p's VoiceOver announcement
+// settings that is neither empty (the default) nor one of VoiceOver's.
+func validateVoiceOverAnnouncements(p Preset) []error {
+	var errs []error
+	check := func(field, v string, ok bool) {
+		if v != "" && !ok {
+			errs = append(errs, fmt.Errorf("%s: unknown setting %q", field, v))
+		}
+	}
+	check("VoiceOverStatusChanges", string(p.VoiceOverStatusChanges), slices.Contains(VoiceOverStatusChangesSettings(), p.VoiceOverStatusChanges))
+	check("VoiceOverProgressChanges", string(p.VoiceOverProgressChanges), slices.Contains(VoiceOverProgressChangesSettings(), p.VoiceOverProgressChanges))
+	check("VoiceOverRowChanges", string(p.VoiceOverRowChanges), slices.Contains(VoiceOverRowChangesSettings(), p.VoiceOverRowChanges))
+	return errs
+}

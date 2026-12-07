@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.182.0] - 2026-12-07
+
+### Fixed
+- VoiceOver speaks changes to the item under its VoiceOver cursor that isn't the focused element (or its active descendant, whose changes focus speech already says), as Chromium on macOS posts NSAccessibilityValueChangedNotification (checked state, range value, selected value, a text field's value), kAXExpandedChangedNotification (or row expanded / collapsed on rows and tree items) and NSAccessibilityRowCountChangedNotification for every element (`browser_accessibility_manager_mac.mm`), per VoiceOver Utility's Verbosity > Announcements:
+  - a value or state change in focus speech's words for the same change (`preset.Announce`; medium confidence): VO+Space on an unfocusable `<div role="checkbox">` says "checked", VO+Backslash on an unfocusable `aria-expanded` element "expanded". Before, VoiceOver said nothing
+  - a progress bar's new value as Chromium gives it (`aria-valuetext`, else the value), "When progress indicator changes under VoiceOver cursor"
+  - "N rows" as the row count of the table the cursor is on or in changes when a row or tree item expands or collapses (the count is read once per table, as the cursor first reaches it, so rows inserted silently since then count into the next "N rows"), the one case Chromium posts NSAccessibilityRowCountChangedNotification for (`HandleAriaExpandedChanged`, `AXEventGenerator`), not for rows inserted or removed, and only when the count did change (low confidence; a table size's wording), "When number of rows change under VoiceOver cursor"
+  - the new text of the `role="status"` the cursor is in, "When status text changes under VoiceOver cursor", only when it isn't live (`aria-live="off"`): a live status is said once, by VoiceOver's live region speech
+- The page side watches the cursor's item (marked by its backendDOMNodeId, as the cursor moves) and queues its changes as cursor entries; Go speaks them with VoiceOver alone, while it is on
+- NVDA is unchanged: its progress bar beeps (`progressUpdate`) and focus speech are as before
+- `TestVoCursorStateSpeech`, `TestVoCursorRowsAndStatusSpeech`, `TestSetVoiceOverAnnounce` and the new `TestE2EVoiceOverCursorChanges` cover it
+
+### Added
+- `preset.Preset`'s `VoiceOverStatusChanges`, `VoiceOverProgressChanges` and `VoiceOverRowChanges` (Apple's Play Tone, Speak Text / Speak Update, Do Nothing; Speak Text / Speak Update taken as the defaults, low confidence), validated as `VoiceOverLinks` is, set by `Run` through `session.SetVoiceOverStatusChanges`, `SetVoiceOverProgressChanges` and `SetVoiceOverRowChanges`. Play Tone records `(sound: status tone)`, `(sound: progress tone)` or `(sound: rows tone)`. The agent's prompt names them when they aren't the default; `TestValidateVoiceOverAnnouncements`, `TestVoiceOverRowCount`, `TestVoiceOverProgressValue` and `TestVoiceOverAnnounceSettingsInPrompt` cover them
+- The README and `agent/SCREEN_READER.md` describe them
+
 ## [0.181.0] - 2026-12-07
 
 ### Added
@@ -2023,6 +2039,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.182.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.181.0...v0.182.0
 [0.181.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.178.0...v0.179.0

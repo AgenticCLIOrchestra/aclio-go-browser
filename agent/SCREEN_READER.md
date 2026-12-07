@@ -46,6 +46,14 @@ VO+Shift+L describes an image, VO+Command+Space opens its Actions menu (Press,
 Increment, Decrement, Show menu; keys go to the menu until Return or Escape)
 and VO+Shift+Escape goes to the top of the page. They say nothing themselves
 but as noted; what the page does is heard as any change.
+VoiceOver also speaks changes to the item under its VoiceOver cursor when it
+isn't focused, by default: what focus speech would say of the change
+("checked" after VO+Space on a checkbox that can't take focus, "expanded"
+after VO+Backslash), a progress bar's new value ("40"), "3 rows" when a row of a
+table or tree grid the cursor is on or in expands or collapses and the count changed, and the new text of a status
+that isn't a live region. That is VoiceOver's alone: NVDA's feed is empty
+for it. A preset may set any of these to a tone ("(sound: progress tone)",
+"(sound: rows tone)", "(sound: status tone)") or to nothing.
 In a table, the VoiceOver cursor moves by cell (VO+ArrowDown / VO+ArrowUp down
 and up the column; once interacting with VO+Shift+ArrowDown, VO+ArrowRight /
 VO+ArrowLeft keep to the row, else they walk on through the rows and out), and
