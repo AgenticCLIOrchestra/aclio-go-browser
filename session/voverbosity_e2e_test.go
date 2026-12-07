@@ -13,7 +13,9 @@ import (
 // the session, and Escape or Fn+Tab closes. Every key goes to the rotor while
 // it is open, reaching neither the page nor NVDA. Typing echo Words then
 // echoes only "hi" for "hi "; Speak Cap says "cap H"; Deleting Text Do Nothing
-// says nothing for Backspace. NVDA's echo is unchanged throughout.
+// says nothing for Backspace. The six lists of votext.go take effect: numbers
+// as digits, repeated punctuation counted, "misspelled", the character right
+// of the caret, the indentation level. NVDA's echo is unchanged throughout.
 func TestE2EVoiceOverVerbosityRotor(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, editingServer(t), "/edit")
@@ -137,4 +139,59 @@ func TestE2EVoiceOverVerbosityRotor(t *testing.T) {
 	browseStep(t, b)
 	vo("caret, plain", []string{"b"}, "ArrowRight")
 	vo("caret, bold", []string{"bold", "c"}, "ArrowRight")
+
+	// The rest of the Text settings (votext.go), from the rotor's last
+	// lists back: Read numbers as Digits, Misspelled Words Speak Attributes
+	// (a page's spelling-error highlight), Moving the Cursor to the right of
+	// it, Line Indentation by level and Repeated Punctuation with a count.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Text</title>
+<p id="n">Room 123 is free!!!</p><p id="m">I saw teh cat.</p>
+<textarea id="ta">one
+    two</textarea>
+<div contenteditable="true" id="ed">my teh cat</div>
+<script>
+const at = (el, s, e) => { const r = new Range(); r.setStart(el.firstChild, s); r.setEnd(el.firstChild, e); return r; };
+const h = new Highlight(at(document.getElementById('m'), 6, 9), at(document.getElementById('ed'), 3, 6));
+h.type = 'spelling-error';
+CSS.highlights.set('spelling', h);
+</script>`), "/")
+	vo("defaults", []string{"Room 123 is free!!!"}, "VO+ArrowRight")
+	vo("defaults", []string{"I saw teh cat."}, "VO+ArrowRight")
+	vo("open", []string{"Punctuation", "Some"}, "VO+V")
+	vo("numbers", []string{"Numbers", "Words"}, "ArrowLeft")
+	vo("digits", []string{"Digits"}, "ArrowDown")
+	vo("select", []string{"Digits"}, "Space")
+	vo("misspelled", []string{"Misspelled Words", "Do Nothing"}, "ArrowLeft")
+	vo("tone", []string{"Play Tone"}, "ArrowDown")
+	vo("speak", []string{"Speak Attributes"}, "ArrowDown")
+	vo("select", []string{"Speak Attributes"}, "Space")
+	vo("cursor", []string{"Moving the Cursor", "Speak Text the Cursor Passes"}, "ArrowLeft")
+	vo("right", []string{"Speak Text to the Right of the Cursor"}, "ArrowDown")
+	vo("select", []string{"Speak Text to the Right of the Cursor"}, "Space")
+	vo("indentation", []string{"Line Indentation", "Do Nothing"}, "ArrowLeft")
+	vo("tone", []string{"Play Level Tone"}, "ArrowUp")
+	vo("level", []string{"Speak Level"}, "ArrowUp")
+	vo("select", []string{"Speak Level"}, "Space")
+	vo("spaces", []string{"Repeated Spaces", "Do Nothing"}, "ArrowLeft")
+	vo("punctuation", []string{"Repeated Punctuation", "Always"}, "ArrowLeft")
+	vo("count", []string{"With a Count"}, "ArrowDown")
+	vo("select", []string{"With a Count"}, "Space")
+	vo("close", nil, "Escape")
+	vo("misspelled, VO+L", []string{"I saw misspelled teh cat."}, "VO+L")
+	vo("digits and count", []string{"Room 1 2 3 is free 3 exclamation points"}, "VO+ArrowLeft")
+	vo("digits and count, VO+L", []string{"Room 1 2 3 is free 3 exclamation points"}, "VO+L")
+	vo("misspelled, VO+ArrowRight", []string{"I saw misspelled teh cat."}, "VO+ArrowRight")
+	// The caret: the character right of it, and the line's indentation.
+	if _, err := b.active.Evaluate(`() => { const t = document.getElementById('ta'); t.focus(); t.setSelectionRange(0, 0); }`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	vo("right of the caret", []string{"n"}, "ArrowRight")
+	vo("indent level", []string{"indent level 1", "    two"}, "ArrowDown")
+	// A rich text editor's misspelled word, to the right of the caret.
+	if _, err := b.active.Evaluate(`() => { const e = document.getElementById('ed'); e.focus(); const r = document.createRange(); r.setStart(e.firstChild, 2); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	vo("misspelled, right of the caret", []string{"misspelled", "t"}, "ArrowRight")
 }

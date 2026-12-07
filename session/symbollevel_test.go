@@ -145,6 +145,34 @@ func TestVoiceOverSymbols(t *testing.T) {
 			t.Errorf("%s %q: got %q, want %q", c.level, c.text, got, c.want)
 		}
 	}
+	// The rest of VoiceOver's Text settings (votext.go): numbers as digits,
+	// repeated punctuation and spaces, before the punctuation level.
+	count, times := preset.VoiceOverRepeatedPunctuationCount, preset.VoiceOverRepeatedPunctuationTimes
+	digits := preset.VoiceOverNumbersDigits
+	for _, c := range []struct {
+		lang preset.Language
+		set  voTextSettings
+		text string
+		want []string
+	}{
+		{"", voTextSettings{}, "Wow!!! Room 123   now", []string{"Wow!!! Room 123   now"}},
+		{"", voTextSettings{numbers: digits}, "Room 123, 4 beds, 3.14", []string{"Room 1 2 3, 4 beds, 3.1 4"}},
+		{"", voTextSettings{numbers: digits}, "555-1234", []string{"5 5 5-1 2 3 4"}},
+		{"", voTextSettings{repeatedPunct: count}, "Wow!!! Wait...", []string{"Wow 3 exclamation points Wait 3 periods"}},
+		{preset.LanguageEnGB, voTextSettings{repeatedPunct: count}, "Wow!!", []string{"Wow 2 exclamation marks"}},
+		{"", voTextSettings{repeatedPunct: count}, "a ** b ++ c ### d", []string{"a 2 asterisks b 2 plus c 3 number signs d"}},
+		{"", voTextSettings{repeatedPunct: count}, "One! Two.", []string{"One! Two."}},
+		{"", voTextSettings{repeatedPunct: times}, "Wow!!!!! a*****b", []string{"Wow!!! a asterisk asterisk asterisk b"}},
+		{"", voTextSettings{repeatedPunct: times, punctuation: all}, "No!!!!", []string{"No exclamation point exclamation point exclamation point"}},
+		{"", voTextSettings{repeatedSpaces: preset.VoiceOverRepeatedSpacesCount}, "Name:    Ann", []string{"Name: 4 spaces Ann"}},
+		{"", voTextSettings{repeatedSpaces: preset.VoiceOverRepeatedSpacesCount}, "    indented", []string{"    indented"}},
+		{"", voTextSettings{repeatedSpaces: preset.VoiceOverRepeatedSpacesPlayTone}, "Name:    Ann", []string{"Name:", voSpacesTone, "Ann"}},
+		{"", voTextSettings{punctuation: all}, "misspelled " + voMisspelledTone + " teh cat.", []string{"misspelled", voMisspelledTone, "teh cat period"}},
+	} {
+		if got := voiceOverSpeech(c.lang, c.text, c.set); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%+v %q: got %q, want %q", c.set, c.text, got, c.want)
+		}
+	}
 }
 
 // speakVoiceOverSymbols changes VoiceOver's items alone: one both readers
@@ -158,7 +186,7 @@ func TestSpeakVoiceOverSymbols(t *testing.T) {
 		{Text: "a#", NVDA: true},
 		{Text: "(sound: boundary)", VoiceOver: true},
 		{Text: voSoundNotFound, VoiceOver: true},
-	}, preset.VoiceOverPunctuationSome)
+	}, voTextSettings{punctuation: preset.VoiceOverPunctuationSome})
 	want := []preset.Announcement{
 		{Text: "a plus b", VoiceOver: true, VoiceOverCutOff: true},
 		{Text: "a+b", NVDA: true, Lang: "de", NVDACutOff: true},
@@ -173,7 +201,7 @@ func TestSpeakVoiceOverSymbols(t *testing.T) {
 	}
 	// At None a lone symbol leaves nothing: VoiceOver says nothing for it,
 	// NVDA's item stays.
-	got = speakVoiceOverSymbols("", []preset.Announcement{{Text: "+", VoiceOver: true, NVDA: true}}, preset.VoiceOverPunctuationNone)
+	got = speakVoiceOverSymbols("", []preset.Announcement{{Text: "+", VoiceOver: true, NVDA: true}}, voTextSettings{punctuation: preset.VoiceOverPunctuationNone})
 	if want := []preset.Announcement{{Text: "+", NVDA: true}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("none: got %+v, want %+v", got, want)
 	}
@@ -181,12 +209,29 @@ func TestSpeakVoiceOverSymbols(t *testing.T) {
 	// what speakSymbols alone gives it.
 	items := []preset.Announcement{{Text: "Q&A a+b", VoiceOver: true, NVDA: true}, {Text: "Saved 50%", VoiceOver: true, NVDA: true}}
 	nvdaOnly := speakSymbols(nil, items, symbolSome, false, true)
-	both := speakVoiceOverSymbols("", nvdaOnly, preset.VoiceOverPunctuationSome)
+	both := speakVoiceOverSymbols("", nvdaOnly, voTextSettings{punctuation: preset.VoiceOverPunctuationSome})
 	if got, want := preset.NVDASaid(both), preset.NVDASaid(nvdaOnly); !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA's feed changed: %q, want %q", got, want)
 	}
 	if got, want := preset.VoiceOverSaid(both), []string{"Q ampersand A a plus b", "Saved 50 percent"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("VoiceOver's feed %q, want %q", got, want)
+	}
+	// A sound standing in VoiceOver's text (a misspelled word's tone, the
+	// repeated spaces' tone) is an item of its own; NVDA's item is as it was.
+	got = speakVoiceOverSymbols("", []preset.Announcement{
+		{Text: voMisspelledTone + " teh cat", VoiceOver: true, VoiceOverCutOff: true},
+		{Text: "Room 12  x", VoiceOver: true, NVDA: true},
+	}, voTextSettings{numbers: preset.VoiceOverNumbersDigits, repeatedSpaces: preset.VoiceOverRepeatedSpacesPlayTone})
+	want = []preset.Announcement{
+		{Text: voMisspelledTone, VoiceOver: true},
+		{Text: "teh cat", VoiceOver: true, VoiceOverCutOff: true},
+		{Text: "Room 1 2", VoiceOver: true},
+		{Text: voSpacesTone, VoiceOver: true},
+		{Text: "x", VoiceOver: true},
+		{Text: "Room 12  x", NVDA: true},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("tones: got\n%+v\nwant\n%+v", got, want)
 	}
 }
 
@@ -306,7 +351,7 @@ func TestCLDRSymbols(t *testing.T) {
 // VoiceOver's own wording (a hint) is left as written at every level.
 func TestSpeakVoiceOverSymbolsOwnWording(t *testing.T) {
 	hint := "To click this button, press Control-Option-Space."
-	got := speakVoiceOverSymbols("", []preset.Announcement{{Text: hint, VoiceOver: true, Own: true}}, preset.VoiceOverPunctuationAll)
+	got := speakVoiceOverSymbols("", []preset.Announcement{{Text: hint, VoiceOver: true, Own: true}}, voTextSettings{punctuation: preset.VoiceOverPunctuationAll})
 	if len(got) != 1 || got[0].Text != hint {
 		t.Errorf("own wording changed: %+v", got)
 	}

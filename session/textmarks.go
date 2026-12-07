@@ -1,8 +1,10 @@
 package session
 
 import (
-	"fmt"
+	"reflect"
+	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
@@ -111,8 +113,23 @@ type markedText struct {
 	runs []markRun
 }
 
+// marksCache is the last textMarksOf result per CDP session, reused while
+// the page's marked text nodes and their markers are the same (the nodes
+// are compared in the page, so a replaced node never matches).
+var marksCache struct {
+	sync.Mutex
+	by map[playwright.CDPSession]marksCached
+}
+
+type marksCached struct {
+	value any
+	out   map[int]markedText
+}
+
 // textMarksOf is the page's marked text nodes by backendDOMNodeId (none
-// when the page has no highlights, or on any failure).
+// when the page has no highlights, or on any failure). The page's marked
+// nodes are walked in one call; their backend ids are looked up only when
+// they or their markers changed since the last call.
 func textMarksOf(s playwright.CDPSession) map[int]markedText {
 	var res struct {
 		Result struct {
@@ -126,22 +143,62 @@ func textMarksOf(s playwright.CDPSession) map[int]markedText {
 		"expression":    "(" + textMarksJS + ")()",
 		"returnByValue": true,
 	}, &res); err != nil || len(res.Result.Value) == 0 {
+		marksCache.Lock()
+		delete(marksCache.by, s)
+		marksCache.Unlock()
 		return nil
 	}
 	const group = "aclio-textmarks"
+	var same struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
+	_ = cdpSend(s, "Runtime.evaluate", map[string]any{
+		"expression": `(function () {
+  const p = globalThis.__aclioMarkPrev, n = globalThis.__aclioMarkNodes;
+  globalThis.__aclioMarkPrev = n;
+  return !!p && p.length === n.length && n.every((x, i) => x === p[i] && x.isConnected);
+})()`,
+		"returnByValue": true,
+	}, &same)
+	marksCache.Lock()
+	cached, ok := marksCache.by[s]
+	marksCache.Unlock()
+	if ok && same.Result.Value && reflect.DeepEqual(cached.value, res.Result.Value) {
+		return cached.out
+	}
 	defer s.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": group})                     //nolint:errcheck // best-effort cleanup
 	defer s.Send("Runtime.evaluate", map[string]any{"expression": "delete globalThis.__aclioMarkNodes"}) //nolint:errcheck // best-effort cleanup
+	var props struct {
+		Result []struct {
+			Name  string `json:"name"`
+			Value struct {
+				ObjectID string `json:"objectId"`
+			} `json:"value"`
+		} `json:"result"`
+	}
+	var arr struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	ids := map[int]string{}
+	if cdpSend(s, "Runtime.evaluate", map[string]any{
+		"expression":  "globalThis.__aclioMarkNodes",
+		"objectGroup": group,
+	}, &arr) == nil && arr.Result.ObjectID != "" &&
+		cdpSend(s, "Runtime.getProperties", map[string]any{"objectId": arr.Result.ObjectID, "ownProperties": true}, &props) == nil {
+		for _, p := range props.Result {
+			if i, err := strconv.Atoi(p.Name); err == nil && p.Value.ObjectID != "" {
+				ids[i] = p.Value.ObjectID
+			}
+		}
+	}
 	out := map[int]markedText{}
 	for i, v := range res.Result.Value {
-		var obj struct {
-			Result struct {
-				ObjectID string `json:"objectId"`
-			} `json:"result"`
-		}
-		if cdpSend(s, "Runtime.evaluate", map[string]any{
-			"expression":  fmt.Sprintf("globalThis.__aclioMarkNodes[%d]", i),
-			"objectGroup": group,
-		}, &obj) != nil || obj.Result.ObjectID == "" {
+		objectID, found := ids[i]
+		if !found {
 			continue
 		}
 		var node struct {
@@ -149,7 +206,7 @@ func textMarksOf(s playwright.CDPSession) map[int]markedText {
 				BackendNodeID int `json:"backendNodeId"`
 			} `json:"node"`
 		}
-		if cdpSend(s, "DOM.describeNode", map[string]any{"objectId": obj.Result.ObjectID}, &node) != nil {
+		if cdpSend(s, "DOM.describeNode", map[string]any{"objectId": objectID}, &node) != nil {
 			continue
 		}
 		mt := markedText{text: v.Text}
@@ -168,6 +225,14 @@ func textMarksOf(s playwright.CDPSession) map[int]markedText {
 			}
 		}
 		out[node.Node.BackendNodeID] = mt
+	}
+	if len(out) == len(res.Result.Value) {
+		marksCache.Lock()
+		if marksCache.by == nil {
+			marksCache.by = map[playwright.CDPSession]marksCached{}
+		}
+		marksCache.by[s] = marksCached{value: res.Result.Value, out: out}
+		marksCache.Unlock()
 	}
 	return out
 }

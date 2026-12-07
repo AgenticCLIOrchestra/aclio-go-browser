@@ -995,7 +995,9 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 
 // The text commands read the line, paragraph, sentence, word and character
 // at the VoiceOver cursor; VO-W-W spells the word, VO-C-C reads the
-// character phonetically; VO-A reads from the cursor to the end.
+// character phonetically; VO-A reads from the cursor to the end. The Text
+// settings of votext.go mark misspelled words and say numbers and repeated
+// punctuation as set.
 func TestE2EVoiceOverTextCommands(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, voServer(t), "/")
@@ -1122,6 +1124,44 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
 			t.Errorf("symbols %q %s: NVDA %q, VoiceOver %q, want %q", c.level, c.key, nvda, vo, c.want)
+		}
+	}
+	// The rest of the Text settings (votext.go) in the text commands and
+	// VO+A: "misspelled" (or its tone) before a word under a spelling-error
+	// highlight, numbers as digits, repeated punctuation counted or cut to 3.
+	// The defaults read the text as it is.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Spelling</title>
+<p id="p">teh room 42 is free!!!!! Come in.</p>
+<script>
+const r = new Range(); r.setStart(document.getElementById('p').firstChild, 0); r.setEnd(document.getElementById('p').firstChild, 3);
+const h = new Highlight(r); h.type = 'spelling-error'; CSS.highlights.set('spelling', h);
+</script>`), "/")
+	browseStep(t, b, press("VO+ArrowRight"))
+	for _, c := range []struct {
+		set  func()
+		key  string
+		want []string
+	}{
+		{func() {}, "VO+L", []string{"teh room 42 is free!!!!! Come in."}},
+		{func() { SetVoiceOverMisspelled(b, preset.VoiceOverMisspelledChangePitch) }, "VO+L", []string{"teh room 42 is free!!!!! Come in."}},
+		{func() { SetVoiceOverMisspelled(b, preset.VoiceOverMisspelledSpeak) }, "VO+L", []string{"misspelled teh room 42 is free!!!!! Come in."}},
+		{func() {}, "VO+P", []string{"misspelled teh room 42 is free!!!!! Come in."}},
+		{func() {}, "VO+S", []string{"misspelled teh room 42 is free!!!!!"}},
+		{func() {}, "VO+W", []string{"misspelled", "teh"}},
+		{func() {}, "VO+W", []string{"t", "e", "h"}}, // spelled: no mark
+		{func() { SetVoiceOverMisspelled(b, preset.VoiceOverMisspelledPlayTone) }, "VO+L", []string{voMisspelledTone, "teh room 42 is free!!!!! Come in."}},
+		{func() {
+			SetVoiceOverMisspelled(b, "")
+			SetVoiceOverNumbers(b, preset.VoiceOverNumbersDigits)
+			SetVoiceOverRepeatedPunctuation(b, preset.VoiceOverRepeatedPunctuationCount)
+		}, "VO+L", []string{"teh room 4 2 is free 5 exclamation points Come in."}},
+		{func() { SetVoiceOverRepeatedPunctuation(b, preset.VoiceOverRepeatedPunctuationTimes) }, "VO+S", []string{"teh room 4 2 is free!!!"}},
+		{func() { SetVoiceOverMisspelled(b, preset.VoiceOverMisspelledSpeak) }, "VO+A", []string{"misspelled teh room 4 2 is free!!! Come in."}},
+	} {
+		c.set()
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("text settings %s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
 		}
 	}
 	// VO+Shift+A in a focused text field selects all its text, echoed as a

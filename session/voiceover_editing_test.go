@@ -108,6 +108,28 @@ func TestVoiceOverEcho(t *testing.T) {
 		{"punctuation all: line", voTextSettings{punctuation: preset.VoiceOverPunctuationAll}, true, at("one\nHi, you.", 1), at("one\nHi, you.", 5), []string{"Hi, you."}},
 		{"punctuation none: line", voTextSettings{punctuation: preset.VoiceOverPunctuationNone}, true, at("one\nHi, don't.", 1), at("one\nHi, don't.", 5), []string{"Hi, don't."}},
 		{"punctuation none: a comma typed", voTextSettings{punctuation: preset.VoiceOverPunctuationNone}, false, at("", 0), at(",", 1), []string{"comma"}},
+		// The rest of the Text settings (votext.go).
+		{"right of cursor: arrow right", voTextSettings{cursor: preset.VoiceOverMovingCursorRight}, false, at("abc", 0), at("abc", 1), []string{"b"}},
+		{"right of cursor: arrow left", voTextSettings{cursor: preset.VoiceOverMovingCursorRight}, false, at("abc", 2), at("abc", 1), []string{"b"}},
+		{"right of cursor: at the end", voTextSettings{cursor: preset.VoiceOverMovingCursorRight}, false, at("abc", 2), at("abc", 3), nil},
+		{"right of cursor: word right", voTextSettings{cursor: preset.VoiceOverMovingCursorRight}, false, at("hi there you", 0), at("hi there you", 2), []string{"there"}},
+		{"right of cursor: word left", voTextSettings{cursor: preset.VoiceOverMovingCursorRight}, false, at("hi there", 8), at("hi there", 3), []string{"there"}},
+		{"right of cursor: home", voTextSettings{cursor: preset.VoiceOverMovingCursorRight}, false, at("hi there", 8), at("hi there", 0), []string{"hi"}},
+		{"right of cursor: line unchanged", voTextSettings{cursor: preset.VoiceOverMovingCursorRight}, true, at("one\ntwo", 1), at("one\ntwo", 5), []string{"two"}},
+		{"right of cursor: typing unchanged", voTextSettings{cursor: preset.VoiceOverMovingCursorRight}, false, at("h", 1), at("hi", 2), []string{"i"}},
+		{"indentation: spaces and tabs", voTextSettings{indentation: preset.VoiceOverIndentationSpacesAndTabs}, true, at("one\n    two", 1), at("one\n    two", 5), []string{"4 spaces", "    two"}},
+		{"indentation: a tab and a space", voTextSettings{indentation: preset.VoiceOverIndentationSpacesAndTabs}, true, at("one\n\t two", 1), at("one\n\t two", 5), []string{"1 tab 1 space", "\t two"}},
+		{"indentation: level", voTextSettings{indentation: preset.VoiceOverIndentationLevel}, true, at("one\n    two", 1), at("one\n    two", 5), []string{"indent level 1", "    two"}},
+		{"indentation: level of a tab and 8 spaces", voTextSettings{indentation: preset.VoiceOverIndentationLevel}, true, at("one\n\t        two", 1), at("one\n\t        two", 5), []string{"indent level 3", "\t        two"}},
+		{"indentation: level tone", voTextSettings{indentation: preset.VoiceOverIndentationLevelTone}, true, at("one\n    two", 1), at("one\n    two", 5), []string{"(sound: indent level 1)", "    two"}},
+		{"indentation: under a level", voTextSettings{indentation: preset.VoiceOverIndentationLevel}, true, at("one\n  two", 1), at("one\n  two", 5), []string{"  two"}},
+		{"indentation: none", voTextSettings{indentation: preset.VoiceOverIndentationSpacesAndTabs}, true, at("one\ntwo", 1), at("one\ntwo", 5), []string{"two"}},
+		{"indentation: default", voTextSettings{}, true, at("one\n    two", 1), at("one\n    two", 5), []string{"    two"}},
+		{"indentation: blank line", voTextSettings{indentation: preset.VoiceOverIndentationSpacesAndTabs}, true, at("one\n   \ntwo", 1), at("one\n   \ntwo", 5), []string{"blank"}},
+		{"repeated spaces: count passed", voTextSettings{repeatedSpaces: preset.VoiceOverRepeatedSpacesCount}, false, at("a    b", 1), at("a    b", 5), []string{"4 spaces"}},
+		{"repeated spaces: tone passed", voTextSettings{repeatedSpaces: preset.VoiceOverRepeatedSpacesPlayTone}, false, at("a    b", 1), at("a    b", 5), []string{voSpacesTone}},
+		{"repeated spaces: one space", voTextSettings{repeatedSpaces: preset.VoiceOverRepeatedSpacesCount}, false, at("a b", 1), at("a b", 2), []string{"space"}},
+		{"repeated spaces: default", voTextSettings{}, false, at("a    b", 1), at("a    b", 5), []string{"space"}},
 	} {
 		if got := voiceOverEcho(voSpeech{text: c.text}, c.line, c.before, c.after); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)

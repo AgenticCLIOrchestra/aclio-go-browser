@@ -12,8 +12,8 @@ import (
 // The simulated VoiceOver in an editable field (one preset.NVDAEditable
 // accepts), described here with VoiceOver Utility's defaults (Verbosity >
 // Text), which the preset and the Verbosity rotor (VO+V) change
-// (voverbosity.go: typing echo, deleting, capitals, punctuation). Chromium
-// on macOS tells VoiceOver only what a key did: a value change carries the
+// (voverbosity.go: typing echo, deleting, capitals, punctuation; votext.go).
+// Chromium on macOS tells VoiceOver only what a key did: a value change carries the
 // text inserted and the text deleted (AXTextChangeValues, typing for one
 // character), and a selection change the old and new caret, from which
 // VoiceOver works out the text the caret passed. So VoiceOver never re-reads
@@ -31,7 +31,11 @@ import (
 //   - moving the caret ("When moving the cursor: Speak text the cursor
 //     passes"): the character passed by an arrow, the word (or text) passed
 //     by a word move, the line arrived on by ArrowUp / ArrowDown and Page Up /
-//     Page Down ("blank" for an empty one);
+//     Page Down ("blank" for an empty one), after its indentation when "Line
+//     Indentation" says it; with "Speak text to the right of the cursor" the
+//     character (or word) right of the caret instead of the text passed; in
+//     a rich text editor "misspelled" before a misspelled word passed when
+//     "When encountering a misspelled word" says so (votext.go);
 //   - selecting: Chromium posts the new selected range with
 //     NSAccessibilitySelectedTextChangedNotification, and VoiceOver says how
 //     it changed (voiceOverSelection): the text a Shift+arrow (by
@@ -232,17 +236,32 @@ func voiceOverRichMove(a *announcer, line bool, before *voiceOverCaret, after fi
 		return nil
 	}
 	text := []rune(lineText(buf.lines[l]))
+	v := voSpeechOf(a)
+	var misspelled []markRun
+	if voMisspelledMark(v.text) != "" {
+		misspelled = voLineSpelling(buf, l)
+	}
 	switch {
 	case line && strings.TrimSpace(string(text)) == "":
 		return []string{"blank"}
 	case line:
-		return []string{strings.TrimSpace(string(text))}
+		// The line's indentation, then its text, a misspelled word marked.
+		said := voIndentation(v.text, buf.lines[l].indent+string(text))
+		start := len(text) - len([]rune(strings.TrimLeftFunc(string(text), unicode.IsSpace)))
+		end := len([]rune(strings.TrimRightFunc(string(text), unicode.IsSpace)))
+		if mark := voMisspelledMark(v.text); mark != "" && len(voClipRuns(misspelled, start, end)) > 0 {
+			return append(said, voSplitTones(voMarkMisspelled(string(text[start:end]), voClipRuns(misspelled, start, end), mark))...)
+		}
+		return append(said, string(text[start:end]))
 	case l != before.line:
-		return voiceOverText(voSpeechOf(a), []rune{'\n'})
+		return voiceOverText(v, []rune{'\n'})
 	}
 	lo, hi := min(before.off, off), max(before.off, off)
 	lo, hi = min(max(lo, 0), len(text)), min(max(hi, 0), len(text))
-	return voiceOverText(voSpeechOf(a), text[lo:hi])
+	if v.text.cursor == preset.VoiceOverMovingCursorRight {
+		return voRightOfCaret(v, text, min(max(off, 0), len(text)), hi-lo, misspelled)
+	}
+	return voMarkedText(v, text, lo, hi, misspelled)
 }
 
 // sayVoiceOver adds what VoiceOver alone says.
@@ -278,12 +297,15 @@ func voiceOverEcho(v voSpeech, line bool, before, after fieldCaret) []string {
 	text := []rune(after.Text)
 	if line {
 		if l := fieldLineText(text, after.Wraps, after.Start); strings.TrimSpace(l) != "" {
-			return []string{l}
+			return append(voIndentation(v.text, l), l)
 		}
 		return []string{"blank"}
 	}
 	lo, hi := min(before.Start, after.Start), max(before.Start, after.Start)
 	lo, hi = min(max(lo, 0), len(text)), min(max(hi, 0), len(text))
+	if v.text.cursor == preset.VoiceOverMovingCursorRight {
+		return voRightOfCaret(v, text, after.Start, hi-lo, nil)
+	}
 	return voiceOverText(v, text[lo:hi])
 }
 
@@ -412,7 +434,8 @@ func voiceOverWordRune(r rune) bool {
 // voiceOverText is text inserted, deleted or passed, as VoiceOver says it:
 // one character by its name ("cap" before a capital when v speaks capitals
 // so), more as they are (trimmed) at v's punctuation setting, white space
-// alone by its first character's name.
+// alone by its first character's name (two or more spaces as v's "Repeated
+// spaces" has them: "4 spaces", a tone).
 func voiceOverText(v voSpeech, text []rune) []string {
 	switch {
 	case len(text) == 0:
@@ -422,6 +445,15 @@ func voiceOverText(v voSpeech, text []rune) []string {
 	}
 	if s := strings.TrimSpace(string(text)); s != "" {
 		return []string{s}
+	}
+	if !strings.ContainsFunc(string(text), func(r rune) bool { return !voSpaceRune(r) }) {
+		// Spaces alone, as "Repeated spaces" has them (votext.go).
+		switch v.text.repeatedSpaces {
+		case preset.VoiceOverRepeatedSpacesCount:
+			return []string{voCountOf(len(text), "space", "spaces")}
+		case preset.VoiceOverRepeatedSpacesPlayTone:
+			return []string{voSpacesTone}
+		}
 	}
 	return []string{voiceOverCharName(v.lang, text[0])}
 }

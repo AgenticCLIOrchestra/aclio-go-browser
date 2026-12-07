@@ -112,6 +112,50 @@ type Preset struct {
 	// Tone says "(sound: attribute tone)" there instead. Chromium gives
 	// VoiceOver no font name, so a font family change isn't one.
 	VoiceOverTextAttributes VoiceOverTextAttributes
+	// VoiceOverRepeatedPunctuation is VoiceOver Utility's Verbosity >
+	// Text > "Repeated punctuation", for a preset that perceives the
+	// focused element: the zero value is Always, taken as VoiceOver's
+	// default (Apple doesn't state it; low confidence), each mark of a run
+	// ("!!!") as the punctuation setting has it. With a Count says the run
+	// as "3 exclamation points"; A Specific Number of Times says no more
+	// than 3 of it (VoiceOver Utility's chosen number isn't simulated).
+	VoiceOverRepeatedPunctuation VoiceOverRepeatedPunctuation
+	// VoiceOverRepeatedSpaces is VoiceOver Utility's Verbosity > Text >
+	// "Repeated spaces", for a preset that perceives the focused element:
+	// the zero value is Do Nothing, taken as VoiceOver's default (low
+	// confidence). Speak Count says a run of spaces inside text as "4
+	// spaces"; Play Tone says "(sound: spaces tone)" there.
+	VoiceOverRepeatedSpaces VoiceOverRepeatedSpaces
+	// VoiceOverIndentation is VoiceOver Utility's Verbosity > Text > "Line
+	// Indentation", for a preset that perceives the focused element: the
+	// zero value is Do Nothing, taken as VoiceOver's default (low
+	// confidence). Before the line the caret arrives on in a field (or
+	// VoiceOver reads there by line), Speak Spaces and Tabs says its
+	// leading white space ("4 spaces", "1 tab"); Speak Level its
+	// indentation level ("indent level 1", a tab or 4 spaces a level);
+	// Play Level Tone "(sound: indent level 1)".
+	VoiceOverIndentation VoiceOverIndentation
+	// VoiceOverMovingCursor is VoiceOver Utility's Verbosity > Text >
+	// "When moving the cursor", for a preset that perceives the focused
+	// element: the zero value is Speak Text the Cursor Passes, taken as
+	// VoiceOver's default (low confidence). Speak Text to the Right of the
+	// Cursor says, after an arrow in a field, the character (after a word
+	// move or Home / End, the word; after a line move, the line) to the
+	// right of the caret instead of the text it passed.
+	VoiceOverMovingCursor VoiceOverMovingCursor
+	// VoiceOverMisspelled is VoiceOver Utility's Verbosity > Text > "When
+	// encountering a misspelled word", for a preset that perceives the
+	// focused element: the zero value is Do Nothing, taken as VoiceOver's
+	// default (low confidence). Speak Attributes says "misspelled" before a
+	// misspelled word VoiceOver reads or the caret passes (a spelling
+	// marker, as VO+T has it); Play Tone says "(sound: misspelled tone)"
+	// there; Change Pitch (a pitch can't be written down) adds nothing.
+	VoiceOverMisspelled VoiceOverMisspelled
+	// VoiceOverNumbers is VoiceOver Utility's Verbosity > Text > "Read
+	// numbers as", for a preset that perceives the focused element: the
+	// zero value is Words, taken as VoiceOver's default (low confidence).
+	// Digits says each digit of a number: "123" is "1 2 3".
+	VoiceOverNumbers VoiceOverNumbers
 	// VoiceOverStatusChanges is VoiceOver Utility's Verbosity >
 	// Announcements > "When status text changes under VoiceOver cursor", for
 	// a preset that perceives the focused element: the zero value is Speak

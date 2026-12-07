@@ -321,7 +321,8 @@ VO+I opens VoiceOver's Item Chooser, every item in the window in order, used
 as the rotor's lists are. VO+V opens VoiceOver's Verbosity rotor: ArrowRight /
 ArrowLeft go to the next / previous setting, saying it and its value
 ("Punctuation Some"; then Typing Echo, Text Attributes, Capitals, Deleting
-Text, Links), ArrowUp / ArrowDown say each value, Space (or Return) selects
+Text, Links, Repeated Punctuation, Repeated Spaces, Line Indentation, Moving
+the Cursor, Misspelled Words, Numbers), ArrowUp / ArrowDown say each value, Space (or Return) selects
 the one said, for the rest of the session, and Escape closes it. Keys go to
 it, not the page, until it closes.`
 
@@ -357,6 +358,38 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 		lines = append(lines, `VoiceOver says the text attributes that changed ("bold", "not bold", "24 point") before text whose bold, italic, underline or font size differs from the text it read before.`)
 	case preset.VoiceOverTextAttributesPlayTone:
 		lines = append(lines, `VoiceOver plays "(sound: attribute tone)" before text whose bold, italic, underline or font size differs from the text it read before.`)
+	}
+	switch p.VoiceOverRepeatedPunctuation {
+	case preset.VoiceOverRepeatedPunctuationCount:
+		lines = append(lines, `VoiceOver says repeated punctuation as a count ("!!!" is "3 exclamation points").`)
+	case preset.VoiceOverRepeatedPunctuationTimes:
+		lines = append(lines, `VoiceOver says no more than 3 marks of repeated punctuation ("!!!!!" as "!!!").`)
+	}
+	switch p.VoiceOverRepeatedSpaces {
+	case preset.VoiceOverRepeatedSpacesCount:
+		lines = append(lines, `VoiceOver says repeated spaces inside text as a count ("4 spaces").`)
+	case preset.VoiceOverRepeatedSpacesPlayTone:
+		lines = append(lines, `VoiceOver plays "(sound: spaces tone)" for repeated spaces inside text.`)
+	}
+	switch p.VoiceOverIndentation {
+	case preset.VoiceOverIndentationSpacesAndTabs:
+		lines = append(lines, `Before a line the caret arrives on in a field, VoiceOver says its indentation in spaces and tabs ("4 spaces", "1 tab").`)
+	case preset.VoiceOverIndentationLevel:
+		lines = append(lines, `Before a line the caret arrives on in a field, VoiceOver says its indentation level ("indent level 1": a tab or 4 spaces a level).`)
+	case preset.VoiceOverIndentationLevelTone:
+		lines = append(lines, `Before a line the caret arrives on in a field, VoiceOver plays its indentation level ("(sound: indent level 1)").`)
+	}
+	if p.VoiceOverMovingCursor == preset.VoiceOverMovingCursorRight {
+		lines = append(lines, `When an arrow moves the caret in a field, VoiceOver says the character (after a word move, the word) to the right of the caret, not the text the caret passed.`)
+	}
+	switch p.VoiceOverMisspelled {
+	case preset.VoiceOverMisspelledSpeak:
+		lines = append(lines, `VoiceOver says "misspelled" before a misspelled word it reads or the caret passes.`)
+	case preset.VoiceOverMisspelledPlayTone:
+		lines = append(lines, `VoiceOver plays "(sound: misspelled tone)" before a misspelled word it reads or the caret passes.`)
+	}
+	if p.VoiceOverNumbers == preset.VoiceOverNumbersDigits {
+		lines = append(lines, `VoiceOver reads numbers as digits ("123" is "1 2 3").`)
 	}
 	if len(lines) == 0 {
 		return ""
