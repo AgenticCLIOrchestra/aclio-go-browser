@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.188.0] - 2026-12-07
+
+### Added
+- VoiceOver's table item grouping, VoiceOver Utility's Web › Navigation › "When navigating web tables: Group items within" ("Hear a summary of a table and a summary of each cell as you navigate the table using the arrow keys"; off by default, as before):
+  - **VO+Command+=** (Apple's VO-Command-Equals; Playwright's `Equal` works too) turns it on or off for the session, saying "Table item grouping on" / "Table item grouping off" (Apple prints no words: low confidence); it is in the Commands menu and keyboard help under Web
+  - with it on, VO+ArrowRight / VO+ArrowLeft take a table as one item, said by its name, "table" and its size ("3 rows, 2 columns"), and step over it as VO+Shift+ArrowRight does; only VO+Shift+ArrowDown enters it, its cells said as before (a cell's "summary" isn't documented: low confidence)
+  - preset field `VoiceOverGroupTableItems` and `session.SetVoiceOverGroupTableItems`, which `Run` passes on; the agent's prompt names it when on (`voiceOverWebDiffGuide`)
+- NVDA is unchanged: its table navigation and speech are as before
+- `TestE2EVoiceOverGroupTableItems`, `TestParseKeyVoiceOver`, `TestVoiceOverKeys` and `TestVoiceOverWebNavigationInPrompt` cover it
+
+### Changed
+- The README (the preset's fields, the VoiceOver cursor, web commands) and `agent/SCREEN_READER.md` describe it
+
 ## [0.187.0] - 2026-12-07
 
 ### Fixed
@@ -2105,6 +2118,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.188.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.184.0...v0.185.0

@@ -135,6 +135,56 @@ func TestE2EVoiceOverCursorWalksThroughTable(t *testing.T) {
 	}
 }
 
+// VoiceOver's "Group items within" (web tables) on: VO-Right / VO-Left take
+// the table as one item, said by its name, "table" and size, and step over
+// it; only VO-Shift-Down enters it, its cells said as before.
+// VO-Command-Equals (or Playwright's Equal) turns it off and on again,
+// saying so: off, VO-Right walks into the table. NVDA hears none of it.
+func TestE2EVoiceOverGroupTableItems(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Group</title>
+<h1>Scores</h1>
+<table aria-label="Ages">
+<tr><th>Name</th><th>Age</th></tr>
+<tr><th>Ann</th><td>30</td></tr>
+<tr><th>Bob</th><td>70</td></tr>
+</table>
+<p>After</p>`), "/")
+	SetVoiceOverGroupTableItems(b, true)
+	const hint = "To start interacting with the items in this table, press Control-Option-Shift-Down Arrow."
+	table := []string{"Ages", "table", "3 rows, 2 columns", hint}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"Scores", "heading level 1"}},
+		{"VO+ArrowRight", table},
+		{"VO+ArrowRight", []string{"After"}}, // over the table
+		{"VO+ArrowLeft", table},
+		{"VO+ArrowLeft", []string{"Scores", "heading level 1"}},
+		{"VO+ArrowRight", table},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Name", "column header"}},
+		{"VO+ArrowRight", []string{"Age", "column header"}},
+		{"VO+ArrowRight", []string{voSoundBoundary}}, // the row's end
+		{"VO+ArrowDown", []string{"30", "Ann", "row 2 of 3, column 2 of 2"}},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of table"}},
+		{"VO+ArrowRight", []string{"After"}},
+		{"VO+Command+=", []string{"Table item grouping off"}},
+		{"VO+ArrowLeft", []string{"70", "Age", "Bob", "row 3 of 3, column 2 of 2"}}, // into the table, cell by cell
+		{"VO+Command+Equal", []string{"Table item grouping on"}},
+		{"VO+ArrowRight", []string{"After"}}, // out of the table, from it
+		{"VO+ArrowLeft", table},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
+		}
+		if len(nvda) != 0 {
+			t.Errorf("%s: NVDA said %q", c.key, nvda)
+		}
+	}
+}
+
 // The VoiceOver cursor moving focus onto a grid cell it is already
 // interacting with (nothing focused before): focus speech enters neither the
 // grid nor says the column header the cursor was just on, only the cell and
