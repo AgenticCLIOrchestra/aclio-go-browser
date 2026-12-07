@@ -1270,6 +1270,14 @@ func TestVoMultiSelect(t *testing.T) {
 			t.Errorf("voMultiItem(%d) = %d, %d; want %d, %d", c.el, it, ct, c.item, c.container)
 		}
 	}
+	// a list box's option is selectable; a plain list's item or table's cell only with a selected state
+	if !voMultiSelectable(tr, 2, 1) || voMultiSelectable(tr, 6, 4) {
+		t.Error("voMultiSelectable: plain cell")
+	}
+	tr.nodes[6].selectable = true
+	if !voMultiSelectable(tr, 6, 4) {
+		t.Error("voMultiSelectable: cell with a selected state")
+	}
 	if !voWithin(tr, 3, 1) || voWithin(tr, 1, 1) || voWithin(tr, 9, 1) {
 		t.Error("voWithin")
 	}

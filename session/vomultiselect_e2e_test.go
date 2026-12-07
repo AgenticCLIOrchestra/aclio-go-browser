@@ -61,7 +61,7 @@ func TestE2EVoiceOverMultipleSelection(t *testing.T) {
 		{"VO+ArrowRight", "", " |  | ", true, false},
 		{"VO+ArrowRight", "", " |  | s", true, true}, // the native list box, focused
 		// Off an item: nothing selected, the mode not started.
-		{"VO+Command+Return", "isn't an item of a list or table", " |  | s", true, false},
+		{"VO+Command+Return", "isn't a selectable item of a list or table", " |  | s", true, false},
 		{"VO+Command+F4", "isn't selecting multiple items", " |  | s", true, false},
 		{"VO+Shift+ArrowDown", "", " |  | s", true, false},
 		{"VO+Command+Return", "started multiple selection in the list box", "Apple |  | s", false, false},
@@ -103,5 +103,33 @@ func TestE2EVoiceOverMultipleSelection(t *testing.T) {
 		if (len(nvda) != 0) != c.nvda || !strings.Contains(res, c.result) || state() != c.state || tracking() != c.tracking {
 			t.Errorf("%d %s: NVDA %q, results %q, state %q, tracking %v; want %q, %q, tracking %v", i, c.key, nvda, results, state(), tracking(), c.result, c.state, c.tracking)
 		}
+	}
+}
+
+// A plain list's item has no selection state in Chromium: VO-Command-Return
+// on its link doesn't start multiple selection and doesn't click it (a
+// Command-click would open the link in a new tab).
+func TestE2EVoiceOverMultipleSelectionPlainList(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Nav</title>
+<ul><li><a href="/x" style="display:block">Home</a></li><li><a href="/y" style="display:block">About</a></li></ul>
+<script>window.clicks = 0; document.addEventListener('click', () => window.clicks++, true);</script>`), "/")
+	for _, k := range []string{"VO+ArrowRight", "VO+ArrowRight", "VO+Command+Return"} {
+		_, _, results := browseStep(t, b, press(k))
+		if k == "VO+Command+Return" && !strings.Contains(strings.Join(results, " "), "isn't a selectable item") {
+			t.Errorf("VO+Command+Return on a plain list item: %q", results)
+		}
+	}
+	v, err := b.active.Evaluate(`() => window.clicks`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := v.(float64); n != 0 {
+		t.Errorf("clicks on the plain list: %v, want 0", v)
+	}
+	b.announcer.mu.Lock()
+	defer b.announcer.mu.Unlock()
+	if !voTracking(b.announcer) {
+		t.Error("cursor tracking is off")
 	}
 }

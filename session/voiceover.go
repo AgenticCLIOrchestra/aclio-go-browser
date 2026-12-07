@@ -229,6 +229,9 @@ type voCursor struct {
 	// for its stop to restore (vomultiselect.go).
 	multi          string
 	multiUntracked bool
+	// keyTree is the tree voCursorKey read for the key being handled, for
+	// voMultiSelectLeft to check the cursor against without reading it again.
+	keyTree *voTree
 	// stickyDown is set while VO-Command-Shift-Space's sticky mouse holds
 	// the button down in the tab, until it is pressed again (mouse up).
 	stickyDown bool
@@ -568,6 +571,9 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 // (vomultiselect.go) stops once the key took the cursor out of its list or
 // table.
 func voKey(a *announcer, k key) (bool, *string, error) {
+	if a.page != nil {
+		voCursorOf(a).keyTree = nil
+	}
 	ok, msg, err := voKeyCommand(a, k)
 	if err == nil {
 		if left := voMultiSelectLeft(a); left != "" && msg != nil {
@@ -2144,9 +2150,12 @@ type voNode struct {
 	name      string
 	focusable bool
 	selected  bool // Chromium's selected state (an option, a row, …)
-	ignored   bool
-	parent    int // -1 for the root
-	children  []int
+	// selectable is set when Chromium exposes a selected state at all (true or
+	// false): the item can be selected, unlike a plain list item or cell.
+	selectable bool
+	ignored    bool
+	parent     int // -1 for the root
+	children   []int
 }
 
 type voKindOf int
@@ -2264,6 +2273,7 @@ func voTreeOf(nodes []cdpAXNode) *voTree {
 				vn.focusable, _ = p.Value.Value.(bool)
 			case "selected":
 				vn.selected, _ = p.Value.Value.(bool)
+				vn.selectable = true
 			}
 		}
 		t.nodes = append(t.nodes, vn)
@@ -2597,6 +2607,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	if err != nil {
 		return nil, err
 	}
+	cur.keyTree = t
 	if t.root < 0 {
 		return msg("VoiceOver has nothing to read in this page: " + voHandled)
 	}
@@ -4826,6 +4837,9 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		// "Temporarily turn cursor tracking on or off", for this tab.
 		cur := voCursorOf(a)
 		cur.untracked = !cur.untracked
+		if cur.multi != "" {
+			cur.multiUntracked = cur.untracked // an explicit choice, kept when multiple selection stops
+		}
 		if cur.untracked {
 			sayVOOwn(a, voWords["trackingOff"])
 			return handled("VoiceOver turned cursor tracking off: its cursor no longer follows keyboard focus, and focus no longer follows its cursor, until VO+Shift+Fn+F3 again (VO+Shift+Fn+F4 / VO+Fn+Command+F4 still bring one to the other); the key didn't reach the page or NVDA.")

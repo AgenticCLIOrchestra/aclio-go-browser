@@ -88,6 +88,18 @@ func voMultiItem(t *voTree, el int) (item, container int) {
 	return -1, -1
 }
 
+// voMultiSelectable reports whether item it of container c can hold a
+// selection: any item of a list box, grid, tree grid or tree, or one Chromium
+// gives a selected state (a plain list's item or table's cell has none, and
+// a Command-click on it could open a link instead).
+func voMultiSelectable(t *voTree, it, c int) bool {
+	switch t.nodes[c].role {
+	case "listbox", "grid", "treegrid", "tree":
+		return true
+	}
+	return t.nodes[it].selectable
+}
+
 // voWithin reports whether node n is inside node c (not c itself).
 func voWithin(t *voTree, n, c int) bool {
 	for p := t.nodes[n].parent; p >= 0; p = t.nodes[p].parent {
@@ -143,9 +155,13 @@ func voMultiSelectLeft(a *announcer) string {
 		return ""
 	}
 	cur := voCursorOf(a)
-	t, err := buildVoTree(a)
-	if err != nil {
-		return ""
+	t := cur.keyTree // read by the key's own cursor command
+	cur.keyTree = nil
+	if t == nil {
+		var err error
+		if t, err = buildVoTree(a); err != nil {
+			return ""
+		}
 	}
 	c, okC := t.byID[cur.multi]
 	n, okN := t.byID[cur.item]
@@ -182,8 +198,11 @@ func voMultiSelectKey(a *announcer, t *voTree, k key, item, el int, cur *voCurso
 		if el >= 0 {
 			it, c = voMultiItem(t, el)
 		}
+		if it >= 0 && !voMultiSelectable(t, it, c) {
+			it = -1
+		}
 		if it < 0 {
-			return msg("The item under the VoiceOver cursor isn't an item of a list or table (an option, list item, row, grid cell or tree item): VoiceOver didn't start multiple selection, and nothing was selected. " + voHandled)
+			return msg("The item under the VoiceOver cursor isn't a selectable item of a list or table (an option, row, grid cell or tree item of a list box, grid or tree, or a list item or cell with a selected state; a click on a plain list item or cell could follow a link): VoiceOver didn't start multiple selection, and nothing was selected. " + voHandled)
 		}
 		what := voMultiContainers[t.nodes[c].role]
 		started := cur.multi != t.nodes[c].id
