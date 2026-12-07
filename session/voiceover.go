@@ -928,9 +928,9 @@ func voTurnRotor(a *announcer, buf *vbuf, forward bool) string {
 // Chooser lists them: each element read as one piece (a link, a heading, a
 // form control, …) by its VoiceOverItem text, and each run of text by its
 // text. A list marker goes with the text after it ("bullet Apples", "1.
-// Wash"), as the VoiceOver cursor reads a list item (voListMarker, voGroupItemMarker); before
-// an element (a link in a list item) it isn't listed, as the cursor doesn't
-// say it there.
+// Wash"), as the VoiceOver cursor reads a list item (voListMarker,
+// voGroupItemMarker); before an element (a link in a list item) it isn't
+// listed, as the cursor doesn't say it there.
 func voChooserItems(a *announcer, buf *vbuf) []voItem {
 	scope := voScope(buf)
 	var out []voItem
