@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In a text field VoiceOver interacts with, VO+Home / VO+End ([cpvokys06](https://support.apple.com/guide/voiceover/cpvokys06/mac): "Move to the beginning of text, scrolling if necessary", "Move to the end of text, scrolling if necessary") move VoiceOver's own position to the text's first / last word, and VO+Shift+Home / VO+Shift+End ("Move to the first visible word", "Move to the last visible word") to the first / last word of the lines the field's box shows (`voTextEdge`, `voVisibleLines`), saying the word ("blank" when there is none). The caret doesn't move, the field isn't scrolled and VoiceOver goes on interacting; before, the keys moved the VoiceOver cursor as elsewhere, which stopped interacting. Apple prints nothing said beyond the word: low confidence
 - The Commands menu's Text category lists VO+L, VO+P, VO+S, VO+W, VO+C, VO+Home, VO+End, VO+Shift+Home and VO+Shift+End in Apple's words; keyboard help still says their navigation command
 
+### Changed
+- Version bump to 0.206.0, past 0.205.0 (the VoiceOver speech verbosity setting and rotor list), which is already on master
+
 ### Fixed
 - VO+L / VO+P / VO+S / VO+W / VO+C on a text field (a text box, search box, text area or contenteditable) read its label ("Message"), not its text. They now read the field's text (`voFieldTextCommand`): at VoiceOver's own position while it interacts with the field, as VO+Fn+F3 does; at the caret when the field is focused (the word the caret is just after counts as the word there; a contenteditable's caret placed in its rich text lines); else from the start of its text. An empty line or field says "blank"; VoiceOver's punctuation, number and capitals settings apply, and VO+W+W / VO+W+W+W and VO+C+C spell as before. A password field says nothing, so its text isn't revealed (low confidence)
 - NVDA is unchanged: VO keys never reach it, and its feed stays empty for them
