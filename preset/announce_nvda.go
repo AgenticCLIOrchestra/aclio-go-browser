@@ -605,7 +605,6 @@ func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []Cont
 	for _, w := range []string{"not selected", "not pressed", "not checked", "off"} {
 		negatives = append(negatives, nvdalocale.T(loc, "", w))
 	}
-	negatives = append(negatives, notSortedNVDA(loc))
 	var out [][]string
 	for i := 1; i <= len(cur) && i <= len(prev); i++ {
 		c, p := cur[len(cur)-i], prev[len(prev)-i]
