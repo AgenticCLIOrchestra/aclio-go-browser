@@ -279,7 +279,7 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of table"}, ""},
 		{"VO+C", []string{"S"}, ""}, // the table's name's first character
 		{"VO+R", nil, "isn't on a table cell"},
-		{"VO+ArrowUp", []string{voSoundNotFound}, "no previous item"}, // off the cells, by the rotor's list (Headings): none above the table
+		{"VO+ArrowUp", []string{voSoundNotFound}, "no previous item"}, // off the cells, by the rotor's list (Window Spots, the headings and landmarks here): none above the table
 		{"VO+Shift+ArrowRight", []string{"Gaps", "table", "2 rows, 3 columns", "To start interacting with the items in this table, press Control-Option-Shift-Down Arrow."}, ""},
 		{"VO+Shift+ArrowDown", []string{voSoundInteract, "A", "column header"}, ""},
 		{"VO+ArrowDown", []string{"1", "row 2 of 2, column 1 of 3"}, ""},

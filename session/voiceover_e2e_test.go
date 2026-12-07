@@ -60,8 +60,8 @@ func voCursorAt(a *announcer) int {
 	return cur.backend
 }
 
-// VO+U opens the rotor on its first list, Headings; ArrowRight goes round
-// the lists, saying each name, back to Headings; ArrowDown says the next
+// VO+U opens the rotor on its first list, Window Spots; ArrowRight goes round
+// the lists, saying each name, to Headings; ArrowDown says the next
 // heading; Return jumps there, moving VoiceOver's cursor (a heading takes
 // no focus), which VO+Command+ArrowDown then goes on from. All of it is
 // VoiceOver's: NVDA says nothing, and no key reaches the page.
@@ -72,12 +72,14 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"VO+U", []string{"Headings", "Welcome heading level 1"}},
+		{"VO+U", []string{"Window Spots", "Site navigation"}},
+		{"ArrowRight", []string{"Headings", "Welcome heading level 1"}},
 		{"ArrowRight", []string{"Links", "Home link"}},
 		{"ArrowRight", []string{"Form Controls", "Query edit text"}},
 		{"ArrowRight", []string{"Tables"}},
 		{"ArrowRight", []string{"Landmarks", "Site navigation"}},
 		{"ArrowRight", []string{"Web Spots", "Site navigation"}},
+		{"ArrowRight", []string{"Window Spots", "Site navigation"}},
 		{"ArrowRight", []string{"Headings", "Welcome heading level 1"}},
 		{"ArrowDown", []string{"Products heading level 2"}},
 		{"Enter", []string{"Products heading level 2"}},
@@ -158,6 +160,64 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 			t.Errorf("%s: VoiceOver %q (NVDA %q), results %q, want %q", c.key, vo, nvda, results, c.want)
 		}
 	}
+	// The rotor's Window Spots list holds the items VO+] / VO+[ walk, in the
+	// page's order; its Web Spots list starts with the web spots set (Prices,
+	// The end.), then the auto web spots. VO+Command+} twice makes The end.
+	// the sweet spot, at the very top of Web Spots; removing it puts Prices
+	// first again.
+	menuItems := func(name string) []string {
+		t.Helper()
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		var out []string
+		if a.vo.menu == nil {
+			return nil
+		}
+		for _, l := range a.vo.menu.lists {
+			if l.name == name {
+				for _, it := range l.items {
+					out = append(out, it.text)
+				}
+			}
+		}
+		return out
+	}
+	const mainSpot = "Welcome Intro text. Products See the shop now. Prices Query Details The end. main"
+	windowSpots := []string{"Site navigation", mainSpot, "Welcome heading level 1", "Products heading level 2",
+		"Prices heading level 2", "Details heading level 3", "The end."}
+	webSpots := []string{"Prices heading level 2", "The end.", "Site navigation", mainSpot, "Welcome heading level 1",
+		"Products heading level 2", "Details heading level 3"}
+	for _, c := range []struct {
+		key  string
+		want []string
+		list string   // the open rotor's list to compare
+		all  []string // its items
+	}{
+		{"VO+U", []string{"Headings", "Welcome heading level 1"}, "Window Spots", windowSpots},
+		{"ArrowLeft", []string{"Window Spots", "Site navigation"}, "Web Spots", webSpots},
+		{"ArrowLeft", []string{"Web Spots", "Prices heading level 2"}, "", nil},
+		{"Escape", nil, "", nil},
+		{"VO+Command+]", []string{"The end."}, "", nil},
+		{"VO+Command+Shift+}", []string{"Web spot created"}, "", nil},
+		{"VO+Command+Shift+}", []string{"Sweet spot set"}, "", nil},
+		{"VO+U", []string{"Web Spots", "The end."}, "Web Spots", append([]string{"The end.", "Prices heading level 2"}, webSpots[2:]...)},
+		{"ArrowDown", []string{"Prices heading level 2"}, "", nil},
+		{"ArrowDown", []string{"Site navigation"}, "", nil},
+		{"Escape", nil, "", nil},
+		{"VO+Command+Shift+{", []string{"Web spot removed"}, "", nil},
+		{"VO+U", []string{"Web Spots", "Prices heading level 2"}, "Web Spots", append([]string{"Prices heading level 2"}, webSpots[2:]...)},
+		{"Escape", nil, "", nil},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if !sameSpeech(vo, c.want) || len(nvda) != 0 {
+			t.Errorf("%s: VoiceOver %q (NVDA %q), want %q", c.key, vo, nvda, c.want)
+		}
+		if c.list != "" {
+			if got := menuItems(c.list); !reflect.DeepEqual(got, c.all) {
+				t.Errorf("%s: the rotor's %s %q, want %q", c.key, c.list, got, c.all)
+			}
+		}
+	}
 	if keys := pageKeys(t, b); len(keys) != 0 {
 		t.Errorf("the page got keys %v", keys)
 	}
@@ -174,7 +234,8 @@ func TestE2EVoiceOverRotorFilter(t *testing.T) {
 		want   []string
 		result string
 	}{
-		{press("VO+U"), []string{"Headings", "Welcome heading level 1"}, "4 items"},
+		{press("VO+U"), []string{"Window Spots", "Site navigation"}, "6 items"},
+		{press("ArrowRight"), []string{"Headings", "Welcome heading level 1"}, "4 items"},
 		{press("2"), []string{"Products heading level 2"}, "2 items"},
 		{press("ArrowDown"), []string{"Prices heading level 2"}, "item 2 of 2"},
 		{press("ArrowDown"), nil, "no item that way"},
@@ -208,7 +269,7 @@ func TestE2EVoiceOverRotorFilter(t *testing.T) {
 	}
 }
 
-// VO+Command+ArrowRight turns the rotor to Links, saying it;
+// VO+Command+ArrowRight turns the rotor past Headings to Links, saying each;
 // VO+Command+ArrowDown then jumps from link to link, focus following (its
 // focus announcement is what both readers say); VO+Shift+U speaks the link's
 // address.
@@ -216,6 +277,9 @@ func TestE2EVoiceOverRotorKeys(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, rotorServer(t), "/")
 	srvURL := strings.TrimSuffix(b.active.URL(), "/")
+	if nvda, vo, _ := browseStep(t, b, press("VO+Command+ArrowRight")); !reflect.DeepEqual(vo, []string{"Headings"}) || len(nvda) != 0 {
+		t.Errorf("first VO+Command+ArrowRight: VoiceOver %q (NVDA %q)", vo, nvda)
+	}
 	if nvda, vo, _ := browseStep(t, b, press("VO+Command+ArrowRight")); !reflect.DeepEqual(vo, []string{"Links"}) || len(nvda) != 0 {
 		t.Errorf("VO+Command+ArrowRight: VoiceOver %q (NVDA %q)", vo, nvda)
 	}
@@ -596,7 +660,7 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 // on: Left / Right are VO-Left / VO-Right (into a group as they come to
 // it), Shift+Left / Shift+Right VO-Shift-Left / Right, Right+Down / Left+Down
 // VO-Shift-Down / VO-Shift-Up, Up+Down VO-Space; Up / Down move by the
-// rotor (on Headings until it is turned) as VO+Command+ArrowDown / ArrowUp
+// rotor (on Window Spots until it is turned) as VO+Command+ArrowDown / ArrowUp
 // do, Left+Up / Right+Up turn it; the arrows don't reach the page.
 func TestE2EVoiceOverArrowQuickNav(t *testing.T) {
 	e2e(t)
@@ -609,7 +673,7 @@ func TestE2EVoiceOverArrowQuickNav(t *testing.T) {
 		{"ArrowRight", []string{"Intro"}},
 		{"ArrowRight", []string{"strong"}},
 		{"ArrowLeft", []string{"Intro"}},
-		{"ArrowDown", []string{"Mid heading level 2"}}, // the rotor's Headings, worded as its items are
+		{"ArrowDown", []string{"Mid heading level 2"}}, // the rotor's Window Spots, worded as its items are
 		{"ArrowRight", []string{"list", "2 items", listHint}},
 		{"ArrowRight", []string{"bullet", "One", "1 of 2"}}, // into the list: VoiceOver interacts with it automatically
 		{"ArrowRight", []string{"bullet", "Two", "2 of 2"}},
@@ -618,8 +682,10 @@ func TestE2EVoiceOverArrowQuickNav(t *testing.T) {
 		{"Shift+ArrowRight", []string{"list", "2 items", listHint}},                    // VO-Shift-Right: onto the list, not into it
 		{"ArrowRight+ArrowDown", []string{voSoundInteract, "bullet", "One", "1 of 2"}}, // VO-Shift-Down: interacting with the list
 		{"ArrowLeft+ArrowDown", []string{voSoundStopInteracting, "out of list"}},
+		{"ArrowRight+ArrowUp", []string{"Headings"}},
 		{"ArrowRight+ArrowUp", []string{"Links"}},
 		{"ArrowLeft+ArrowUp", []string{"Headings"}},
+		{"ArrowLeft+ArrowUp", []string{"Window Spots"}},
 		{"ArrowLeft+ArrowUp", []string{"Web Spots"}}, // round to the last of the rotor's lists
 		// The control after the list: focus follows the cursor onto it.
 		{"VO+Command+J", []string{"Cancel", "button", buttonHint}},
@@ -788,7 +854,8 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	// Off a table and a control VoiceOver interacts with, VO-Up / VO-Down
 	// move by the rotor's current list in DOM order ("Moving up and down in
 	// DOM mode is based on items included in the VoiceOver rotor"), as
-	// VO-Command-Up / Down do: before any list is chosen, Headings. Up from
+	// VO-Command-Up / Down do: before any list is chosen, Window Spots (here
+	// the one heading). Up from
 	// the button to the heading; with none that way VoiceOver plays its
 	// not-found sound. NVDA hears none of it.
 	for _, c := range []struct {
@@ -796,7 +863,7 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 		want   []string
 		result string
 	}{
-		{"VO+ArrowUp", []string{"Welcome heading level 1"}, "previous item of its Headings list"},
+		{"VO+ArrowUp", []string{"Welcome heading level 1"}, "previous item of its Window Spots list"},
 		{"VO+ArrowUp", []string{voSoundNotFound}, "no previous item"},
 		{"VO+ArrowDown", []string{voSoundNotFound}, "no next item"},
 	} {
@@ -805,8 +872,12 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q, %q", c.key, nvda, vo, results, c.want, c.result)
 		}
 	}
-	// With the rotor on Links, VO-Down goes to the next link, focused as a
-	// rotor jump focuses it; past the last link the not-found sound.
+	// With the rotor on Links (past Headings), VO-Down goes to the next link,
+	// focused as a rotor jump focuses it; past the last link the not-found
+	// sound.
+	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowRight")); !reflect.DeepEqual(vo, []string{"Headings"}) {
+		t.Errorf("VO+Command+ArrowRight: VoiceOver %q, want Headings", vo)
+	}
 	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowRight")); !reflect.DeepEqual(vo, []string{"Links"}) {
 		t.Errorf("VO+Command+ArrowRight: VoiceOver %q, want Links", vo)
 	}

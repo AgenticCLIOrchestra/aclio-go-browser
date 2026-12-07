@@ -329,9 +329,10 @@ const voiceOverRotorGuide = `VoiceOver has keys of its own, written with its VO+
 CapsLock+, which are NVDA's). They work only while VoiceOver is on (NVDA in
 focus mode), only VoiceOver speaks for them, and they never reach NVDA or the
 page. VO+U opens VoiceOver's rotor menus, on the list used last (the first time
-Headings; then Links, Form Controls, Tables, Landmarks, Web Spots, and
-Articles when the page has any, unless this preset changes the lists, as you
-are told below): ArrowRight /
+Window Spots, the items VO+] / VO+[ walk; then Headings, Links, Form Controls,
+Tables, Landmarks, Web Spots (the web spots you created, the sweet spot first,
+then the auto web spots), and Articles when the page has any, unless this
+preset changes the lists, as you are told below): ArrowRight /
 ArrowLeft go to the next / previous list, saying its name, and ArrowUp /
 ArrowDown move through its items ("Welcome heading level 1"). Typing letters
 keeps only the items containing them; in Headings, a digit keeps only headings
@@ -495,7 +496,7 @@ func voiceOverWebDiffGuide(p preset.Preset) string {
 		for i, l := range p.VoiceOverWebRotor {
 			names[i] = string(l)
 		}
-		lines = append(lines, `VoiceOver's rotor (VO+U, VO+Command+ArrowLeft / ArrowRight, arrow-key Quick Nav, and VO+ArrowUp / ArrowDown by its list) has these lists, in this order: `+strings.Join(names, ", ")+` (Headings, Links, Form Controls, Tables, Landmarks and Web Spots always, the others when the page has any). The page load summary counts only the headings and links among them, VO+Shift+I only the headings, links, form controls, tables and landmarks; single-key Quick Nav, the find commands and VO+Command+N / F are unchanged.`)
+		lines = append(lines, `VoiceOver's rotor (VO+U, VO+Command+ArrowLeft / ArrowRight, arrow-key Quick Nav, and VO+ArrowUp / ArrowDown by its list) has these lists, in this order: `+strings.Join(names, ", ")+` (Window Spots, Headings, Links, Form Controls, Tables, Landmarks and Web Spots always, the others when the page has any). The page load summary counts only the headings and links among them, VO+Shift+I only the headings, links, form controls, tables and landmarks; single-key Quick Nav, the find commands and VO+Command+N / F are unchanged.`)
 	}
 	if len(lines) == 0 {
 		return ""
@@ -692,7 +693,8 @@ change. VO+F opens VoiceOver's Find field (type the text, then Enter); VO+G /
 VO+Shift+G find it again forwards / backwards. VO+Command+N / VO+Command+F
 (with Shift, back) move to the next auto web spot (a heading or landmark) /
 frame. VO+Command+Shift+} sets a web spot on the item in the VoiceOver cursor
-("Web spot created"), VO+Command+Shift+{ removes it, and VO+Command+] /
+("Web spot created"; pressed again at once, "Sweet spot set": it leads the
+rotor's Web Spots list), VO+Command+Shift+{ removes it, and VO+Command+] /
 VO+Command+[ move to the next / previous web spot (kept per tab and page);
 VO+] / VO+[ to the next / previous window spot of all (web and auto web
 spots). Hot spots: VO+Shift+1 … 0 sets that one on the cursor's item ("Hot

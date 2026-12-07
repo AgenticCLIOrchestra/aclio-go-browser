@@ -193,7 +193,7 @@ type Preset struct {
     VoiceOverWebAnnouncementsOff bool // "Enable Web Announcements" off: VoiceOver ignores live regions and ariaNotify (on by default, taken as VoiceOver's)
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
     VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it for the table the cursor is in)
-    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Form Controls, Tables, Landmarks, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text
+    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Window Spots, Headings, Links, Form Controls, Tables, Landmarks, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text
 }
 ```
 
@@ -2045,19 +2045,28 @@ does nothing. Everything below is spoken by VoiceOver alone.
   Space jumps to the item and closes the menus (a space in a `type` action is filter text once text has been typed, so multi-word filters work; Return still jumps); Escape or Fn+Tab closes them without moving. Every key goes to the
   menus, not the page, while they are open (a `type` action's characters too). They open on the list used last.
 - **The lists** are those of VoiceOver Utility's Web Rotor tab, filled as Chromium's `AXUIElementsForSearchPredicate`
-  search keys fill them, in document order: by default Headings, Links, Form Controls, Tables, Landmarks and Web Spots
-  always, then Articles when the page has any. Apple doesn't publish the default lists or their order: in
+  search keys fill them, in document order: by default Window Spots, Headings, Links, Form Controls, Tables, Landmarks
+  and Web Spots always, then Articles when the page has any. Apple doesn't publish the default lists or their order: in
   [Mozilla bug 1662155](https://bugzilla.mozilla.org/show_bug.cgi?id=1662155) Marco Zehe writes that the Web Rotor
   items with bugs of their own (headings, links, form elements, tables, landmarks, articles) are on by default and the
   rest (frames, images, the individual form controls, lists, static text, visited links) are not, so Visited Links,
-  Images and Frames aren't shown by default (medium confidence, as is what VoiceOver says in the menus); Web Spots
-  stands in for VoiceOver's automatic web spots by the page's headings and landmarks (low confidence).
+  Images and Frames aren't shown by default (medium confidence, as is what VoiceOver says in the menus).
+  - **Web Spots** holds the web spots you created (VO+Command+Shift+}, below) for the tab and URL first, the sweet spot
+    at the very top (Apple's [web spots](https://support.apple.com/en-asia/guide/voiceover/vo27959/9/mac): it "appears
+    first in the list of web spots in the VoiceOver rotor") and the others in the page's order, then VoiceOver's
+    automatic web spots, each item once. The page's headings and landmarks stand in for the automatic web spots (low
+    confidence).
+  - **Window Spots** holds exactly the items VO+] / VO+[ walk (below): the web spots you created and the automatic web
+    spots, each once, in the page's order. Apple's [rotor page](https://support.apple.com/guide/voiceover/mchlp2719/mac)
+    names it among the rotor's lists ("such as Window Spots, Headings, or Audio Graphs") but not where it sits: it comes
+    first, as Apple lists it first (low confidence).
+  - Neither is counted by the webpage summary or VO+Shift+I.
   `Preset.VoiceOverWebRotor` (`session.SetVoiceOverWebRotor`) is the
   [Web Rotor pane](https://support.apple.com/guide/voiceover/cpvouwebrotor/mac) ("specify which items to include, and
   in what order"): the lists shown, in its order, of `preset.VoiceOverRotorListsAll`: the default ones and Visited
   Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists and Static Text (each run of text; Apple
-  doesn't print the names: low to medium confidence). Headings, Links, Form Controls, Tables, Landmarks and Web Spots
-  are shown always when included, the others when the page has any. It changes the rotor menus, VO+Command+arrows,
+  doesn't print the names: low to medium confidence). Window Spots, Headings, Links, Form Controls, Tables, Landmarks and
+  Web Spots are shown always when included, the others when the page has any. It changes the rotor menus, VO+Command+arrows,
   arrow-key Quick Nav, VO+ArrowUp / ArrowDown, the webpage summary and VO+Shift+I; not single-key Quick Nav, the find commands, VO+Command+N
   / F or the window spots. NVDA's Elements List is separate and unchanged. An item is its name, then its role in VoiceOver's
   wording (`preset.VoiceOverItem`: "Welcome heading level 1", "Home link", "Query edit text"; a native `<select>` "Size pop-up button", as is a button with `aria-haspopup`: Chromium's role description, with no popup state, which only focus speech has). Inside an active
@@ -2076,15 +2085,19 @@ does nothing. Everything below is spoken by VoiceOver alone.
 - **Web commands** (Apple's [web commands](https://support.apple.com/en-in/guide/voiceover/vo27972/8)), all from
   VoiceOver's cursor, moving it as the rotor's jumps do (focus too, onto an item that can take it), "(sound: not found)" when
   there is none that way:
-  - **VO+Command+N / VO+Command+Shift+N** move to the next / previous auto web spot: the rotor's Web Spots items, its
-    headings and landmarks (the same low-confidence stand-in).
+  - **VO+Command+N / VO+Command+Shift+N** move to the next / previous auto web spot: the page's headings and landmarks
+    (the same low-confidence stand-in), not the web spots you created.
   - **VO+Command+F / VO+Command+Shift+F** move to the next / previous frame (an iframe, worded as the rotor's Frames
     list words it: its name, else its text, then "frame").
   - **VO+Command+Shift+}** sets a web spot on the item in VoiceOver's cursor, **VO+Command+Shift+{** removes it, and
     **VO+Command+] / VO+Command+[** move to the next / previous web spot. Web spots are kept per tab and URL (its
     fragment aside) for the session. Apple doesn't document what VoiceOver says as one is set or removed: "Web spot
     created" / "Web spot removed" (low confidence). Playwright's `BracketRight` / `BracketLeft` work too, and Shift with
-    `]` / `[` is `}` / `{`. The sweet spot (VO-Command-Shift-}-}) isn't simulated.
+    `]` / `[` is `}` / `{`.
+  - **VO+Command+Shift+} pressed twice** (Apple's VO-Command-}-}, the second press right after the first, as VO+W+W is
+    counted) makes that web spot the sweet spot of the tab and URL, in place of any other: it leads the rotor's Web
+    Spots list. Apple doesn't document what VoiceOver says: "Sweet spot set" (low confidence). Removing the web spot
+    (VO+Command+Shift+{) removes the sweet spot too.
   - **VO+Command+=** turns table item grouping on or off for the table the cursor is on or in, without moving the cursor (see the VoiceOver cursor above).
   - **VO+B** reads from the top of the web page to the cursor's item, as VO+A does onwards; the cursor stays.
   - **VO+Command+PageDown / VO+Command+PageUp** read the next / previous sentence of the cursor's paragraph (split as
@@ -2113,7 +2126,8 @@ does nothing. Everything below is spoken by VoiceOver alone.
   - **VO+Shift+X** opens the Hot Spot Chooser, the hot spots by number (1 to 9, then 0), which filters, moves and
     jumps as the Item Chooser does ("Hot Spot Chooser" is said as it opens).
   - **VO+} / VO+{** move to the next / previous hot spot in the page's order; **VO+] / VO+[** to the next / previous
-    window spot of all, the web spots set and the auto web spots (VO+Command+] / [ keep to the web spots set).
+    window spot of all, the web spots set and the auto web spots, the rotor's Window Spots items (VO+Command+] / [ keep
+    to the web spots set).
   - Apple names the commands but prints none of the words: the confirmations, the toggle's words, the chooser's
     items and the watched change's wording are low confidence. `VO+Shift+!` and Playwright's `Digit1` work too.
 - Quick Nav, VO-arrow cursor navigation and interacting with groups are simulated as the VoiceOver cursor's section

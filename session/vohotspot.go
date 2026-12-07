@@ -30,8 +30,9 @@ import (
 //     of the hot spots by number.
 //   - VO-Right Brace / Left Brace move to the next / previous hot spot in
 //     the page's order; VO-Right Bracket / Left Bracket to the next /
-//     previous window spot of all (web spots and auto web spots), where
-//     VO-Command-Bracket keeps to the web spots the user set (voWebSpotKey).
+//     previous window spot of all (web spots and auto web spots, the
+//     rotor's Window Spots list: voWindowSpotItems), where VO-Command-Bracket
+//     keeps to the web spots the user set (voWebSpotKey).
 //   - With none, VoiceOver plays voSoundNotFound and says nothing.
 //
 // Apple prints none of what VoiceOver says for them: the confirmations
@@ -378,15 +379,7 @@ func voSpotKey(a *announcer, which string) (bool, *string, error) {
 		slices.SortFunc(items, func(x, y voItem) int { return buf.orderOf[x.node] - buf.orderOf[y.node] })
 	} else {
 		what, none = "window spot", "This page has no web spots or auto web spots"
-		url, _, _ := strings.Cut(a.page.URL(), "#")
-		var ids []int
-		if a.vo.spots != nil {
-			ids = append(ids, a.vo.spots[a.page][url]...)
-		}
-		for _, it := range voRotorItems(a, buf, preset.VoiceOverRotorWebSpots) {
-			ids = append(ids, buf.nodes[it.node].ax.BackendNodeID)
-		}
-		items = voSpotItems(a, buf, ids)
+		items = voWindowSpotItems(a, buf) // the rotor's Window Spots
 	}
 	it, ok := voNext(a, buf, items, forward)
 	if !ok {

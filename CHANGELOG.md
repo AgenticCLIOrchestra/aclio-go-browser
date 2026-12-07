@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.209.0] - 2026-12-07
+
+### Added
+- VoiceOver's sweet spot ([web spots](https://support.apple.com/en-asia/guide/voiceover/vo27959/9/mac): "mark one of the web spots you create as the sweet spot", VO-Command-}-}): VO+Command+Shift+} pressed again right after (counted as VO+W+W is) makes that web spot the tab's and URL's one sweet spot. VoiceOver says "Sweet spot set" (`voWords`; Apple prints no words: low confidence); removing the web spot removes it too
+- A "Window Spots" rotor list (`preset.VoiceOverRotorWindowSpots`; Apple's [rotor page](https://support.apple.com/guide/voiceover/mchlp2719/mac) names it: "such as Window Spots, Headings, or Audio Graphs"), holding exactly the items VO+] / VO+[ walk: the web spots created and the auto web spots, in the page's order (`voWindowSpotItems`). It is first in `preset.VoiceOverRotorDefault`, as Apple's page lists it first (where it sits: low confidence), so VO+U, VO+Command+arrows, arrow-key Quick Nav and VO+ArrowUp / ArrowDown start on it. It is shown always and never counted by the webpage summary or VO+Shift+I
+
+### Changed
+- Version bump to 0.209.0, past 0.208.0, which is already on master
+- The rotor's Web Spots list starts with the web spots created with VO+Command+Shift+} for the tab and URL, the sweet spot at the very top ("appears first in the list of web spots in the VoiceOver rotor") and the others in the page's order, then the auto web spots, each item once. VO+Command+N / Shift+N keep to the auto web spots
+- Rotor steps (VO+Command+ArrowDown / ArrowUp, VO+ArrowDown / ArrowUp, Quick Nav) go to the nearest item in the page's order, whatever order the list shows them in
+- NVDA is unchanged: its Elements List never reads the rotor's lists or the web spots
+- `TestE2EVoiceOverRotor`, `TestVoRotorEnabled`, `TestVoPageStatistics` and `TestVoPageSummary` cover them; the README, `agent/SCREEN_READER.md` and the agent's VoiceOver guide describe them
+
 ## [0.208.0] - 2026-12-07
 
 ### Changed
@@ -2471,6 +2484,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.209.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.208.0...v0.209.0
 [0.208.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.207.1...v0.208.0
 [0.207.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.207.0...v0.207.1
 [0.207.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.206.1...v0.207.0
