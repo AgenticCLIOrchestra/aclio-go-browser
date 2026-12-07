@@ -1034,6 +1034,11 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 			moveTo(0, false)
 		case "End":
 			moveTo(len(text), false)
+		case "PageUp", "PageDown":
+			if k.ctrl {
+				// NVDA binds only the plain keys; Chromium scrolls.
+				return what + ": that key does nothing in its field, and it didn't reach the page."
+			}
 		}
 	case editMoveWord:
 		if k.base == "ArrowLeft" {
