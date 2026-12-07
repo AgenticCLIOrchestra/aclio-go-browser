@@ -284,8 +284,7 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		}
 		return &content, nil
 	case action.NVDAChangeMode:
-		cutOffForKey(b, "NVDA+Space") // as the keys that change the mode would
-		return nil, setNVDAMode(b, d.Mode)
+		return nil, changeNVDAMode(b, d.Mode)
 	case action.ListArtifacts:
 		names, err := listArtifacts(b.artifactsDir)
 		if err != nil {
@@ -367,4 +366,16 @@ func evaluate(page playwright.Page, code string) (*string, error) {
 		s = s[:maxScriptResult] + "…(truncated)"
 	}
 	return &s, nil
+}
+
+// changeNVDAMode is nvdaChangeMode: it cancels speech as the keys that change
+// the mode (NVDA+Space) would, then sets the mode. It isn't a key NVDA passes
+// on to the page, so it ends one-key pass-through first, which would
+// otherwise keep the cancel from happening.
+func changeNVDAMode(b *Browser, m action.NVDAMode) error {
+	if st := nvdaOf(b); modeOf(st) == action.NVDAModeOneKeyPass {
+		passThroughDone(st)
+	}
+	cutOffForKey(b, "NVDA+Space")
+	return setNVDAMode(b, m)
 }

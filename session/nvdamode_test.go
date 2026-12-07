@@ -148,6 +148,38 @@ func TestOneKeyPassThroughSpeech(t *testing.T) {
 	}
 }
 
+// A mode change during one-key pass-through isn't a passed key: it cancels
+// as NVDA+Space would.
+func TestOneKeyPassThroughModeChangeCancels(t *testing.T) {
+	b := &Browser{}
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	a := b.announcer
+	if err := setNVDAMode(b, action.NVDAModeBrowse); err != nil {
+		t.Fatal(err)
+	}
+	startBatch(a)
+	a.said = appendSaid(a, preset.Announcement{Text: "Line 2", NVDA: true})
+	if err := setNVDAMode(b, action.NVDAModeOneKeyPass); err != nil {
+		t.Fatal(err)
+	}
+	a.said = appendSaid(a, preset.Announcement{Text: "after", NVDA: true})
+	if err := changeNVDAMode(b, action.NVDAModeFocus); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range a.said[a.batchFrom:] {
+		if strings.HasPrefix(s.Text, "(sound") {
+			continue // the new mode's sound comes after the cancel
+		}
+		if s.NVDA && !s.NVDACutOff {
+			t.Errorf("%q not cut off by the mode change", s.Text)
+		}
+	}
+	if NVDAMode(b) != action.NVDAModeFocus {
+		t.Errorf("mode %q, want focus", NVDAMode(b))
+	}
+	endBatch(a)
+}
+
 // Input help says a key's name, the character it would type when that's
 // different, and its command's description in the mode NVDA was in, instead
 // of doing anything; NVDA+1 turns it on and off, back in the mode NVDA was in.
