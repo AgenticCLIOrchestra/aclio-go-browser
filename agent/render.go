@@ -569,7 +569,7 @@ var nvdaSettingDiffs = []struct {
 // nvdaSettingsDiffGuide tells the agent how p's NVDA settings differ from
 // NVDA's defaults, or is empty when they don't.
 func nvdaSettingsDiffGuide(p preset.Preset) string {
-	if p.NVDASettings == nil || *p.NVDASettings == preset.NVDADefaults() {
+	if p.NVDASettings == nil {
 		return ""
 	}
 	s, d := *p.NVDASettings, preset.NVDADefaults()
@@ -673,6 +673,9 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	if n := preset.NVDAMaxSelectionReportingLengthOf(s); n != preset.NVDAMaxSelectionReportingLengthOf(d) {
 		lines = append(lines, fmt.Sprintf(`From %d characters on (512 by default), NVDA says how many characters a selection has ("%d characters selected") instead of its text.`, n, n+27))
 	}
+	if g := nvdaGesturesGuide(s.Gestures); g != "" {
+		lines = append(lines, g)
+	}
 	if !s.CLDRSymbols {
 		lines = append(lines, `NVDA's Unicode CLDR symbol dictionary is off: emoji and other characters it names ("✅" as "check mark button") are left as they are.`)
 	}
@@ -680,6 +683,43 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 		return ""
 	}
 	return "NVDA's settings here differ from its defaults. " + strings.Join(lines, " ")
+}
+
+// nvdaGesturesGuide tells the agent which keys gestures (NVDASettings'
+// Gestures) bind to NVDA's unbound quick navigation scripts, or is empty
+// when none are bound.
+func nvdaGesturesGuide(gestures map[string]string) string {
+	ids := make([]string, 0, len(gestures))
+	for id := range gestures {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	var binds []string
+	for _, id := range ids {
+		item, forward, ok := preset.NVDAGestureScript(gestures[id])
+		if !ok {
+			continue
+		}
+		parts := strings.Split(preset.NVDAGestureKey(id), "+")
+		for i, p := range parts[:len(parts)-1] {
+			switch p {
+			case "nvda":
+				parts[i] = "NVDA"
+			case "ctrl", "control":
+				parts[i] = "Control"
+			case "windows":
+				parts[i] = "Meta"
+			default:
+				parts[i] = strings.ToUpper(p[:1]) + p[1:]
+			}
+		}
+		binds = append(binds, fmt.Sprintf("%s %s", strings.Join(parts, "+"), preset.NVDAGestureDoc(item, forward)))
+	}
+	if len(binds) == 0 {
+		return ""
+	}
+	return "In browse mode, keys bound in NVDA's Input Gestures run quick navigation commands NVDA has no key for by default, instead of what the key did: " +
+		strings.Join(binds, "; ") + `. Each reads the item it moves to (a clickable element by line), or says "no next …" / "no previous …" when there is none.`
 }
 
 // voiceOverFindGuide explains VoiceOver's find commands and Quick Nav, for

@@ -3,6 +3,10 @@ package preset
 import (
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode/utf8"
 )
 
 // NVDASettings are the simulated NVDA's verbosity settings, as NVDA's
@@ -282,6 +286,199 @@ type NVDASettings struct {
 	// ("✅" "check mark button"; speech.symbolDictionaries, on by
 	// default). Off, they are left as they are.
 	CLDRSymbols bool
+	// Gestures are keys the user gave browse mode's unbound quick
+	// navigation scripts in NVDA's Input Gestures dialog (gestures.ini's
+	// [browseMode.BrowseModeTreeInterceptor] section): a key, as NVDA's
+	// gesture id names it ("kb:j", "kb:shift+j", "kb:nvda+alt+a"; "kb:"
+	// may be left out), to a script, "next" or "previous" and the item
+	// type, capitalised, as browseMode's addQuickNav names it
+	// ("nextArticle", "previousToggleButton"). See NVDAGestureItems for
+	// the item types. In browse mode, such a key runs its script instead of
+	// what it did (a letter's own quick navigation, say); a character key
+	// does nothing with single letter navigation off. Nil (NVDA's default):
+	// none are bound.
+	Gestures map[string]string
+}
+
+// NVDAGestureItems are browseMode's quick navigation item types that have
+// no key by default (addQuickNav's key=None), which NVDASettings.Gestures
+// can bind, in browseMode's order. sameStyle, differentStyle and
+// verticalParagraph, also unbound, aren't simulated: they compare text
+// formatting and the paragraphs' place on screen.
+var NVDAGestureItems = []string{
+	"slider", "clickable", "article", "grouping", "tab", "figure", "menuItem",
+	"toggleButton", "progressBar", "math", "reference",
+}
+
+// nvdaGestureWhat is each of NVDAGestureItems as its scripts' messages
+// name it (browseMode's nextDoc / nextError: "moves to the next toggle
+// button", "no next toggle button").
+var nvdaGestureWhat = map[string]string{
+	"slider": "slider", "clickable": "clickable element", "article": "article", "grouping": "grouping",
+	"tab": "tab", "figure": "figure", "menuItem": "menu item", "toggleButton": "toggle button",
+	"progressBar": "progress bar", "math": "math formula", "reference": "reference",
+}
+
+// NVDAGestureWhat is item as its quick navigation scripts' messages name
+// it: "toggle button" for toggleButton.
+func NVDAGestureWhat(item string) string { return nvdaGestureWhat[item] }
+
+// NVDAGestureDoc is the description of the quick navigation script for
+// item (its nextDoc / prevDoc, in English): "moves to the next article".
+func NVDAGestureDoc(item string, forward bool) string {
+	if forward {
+		return "moves to the next " + nvdaGestureWhat[item]
+	}
+	return "moves to the previous " + nvdaGestureWhat[item]
+}
+
+// nvdaUnsimulatedGestureItems are browseMode's unbound item types the
+// simulation leaves out.
+var nvdaUnsimulatedGestureItems = []string{"verticalParagraph", "sameStyle", "differentStyle"}
+
+// nvdaGestureModifiers are the modifier names a gesture id may have.
+var nvdaGestureModifiers = []string{"nvda", "ctrl", "control", "alt", "shift", "windows"}
+
+// nvdaKeyNames are NVDA's key names (source/vkCodes.py byCode, lower-cased)
+// of keys that aren't one character, without the mouse buttons and modifiers.
+var nvdaKeyNames = func() map[string]bool {
+	m := map[string]bool{}
+	for _, n := range strings.Fields(`break backspace tab numpad5 enter numpadenter pause capslock
+		imefinalmode escape imeconvert imenonconvert imeaccept imemodechange space pageup numpad9
+		pagedown numpad3 end numpad1 home numpad7 leftarrow numpad4 uparrow numpad8 rightarrow
+		numpad6 downarrow numpad2 select print execute printscreen insert numpadinsert delete
+		numpaddelete help applications sleep numlocknumpad0 numlocknumpad1 numlocknumpad2
+		numlocknumpad3 numlocknumpad4 numlocknumpad5 numlocknumpad6 numlocknumpad7 numlocknumpad8
+		numlocknumpad9 numpadmultiply numpadplus numpadseparator numpadminus numpaddecimal
+		numpaddivide numlock scrolllock browserback browserforward browserrefresh browserstop
+		browsersearch browserfavorites browserhome volumemute volumedown volumeup medianexttrack
+		mediaprevtrack mediastop mediaplaypause launchmail launchmediaplayer launchapp1 launchapp2`) {
+		m[n] = true
+	}
+	for i := 1; i <= 24; i++ {
+		m[fmt.Sprintf("f%d", i)] = true
+	}
+	return m
+}()
+
+// isNVDAKeyName is whether k, lower-cased, is a key NVDA names: a single
+// character or one of nvdaKeyNames.
+func isNVDAKeyName(k string) bool {
+	return utf8.RuneCountInString(k) == 1 || nvdaKeyNames[k]
+}
+
+// gestureSource is a gesture id's source and keyboard layout, if any:
+// "kb:", "kb(laptop):", "br(freedomScientific):".
+var gestureSource = regexp.MustCompile(`^[a-z]+(\([^)]*\))?:`)
+
+// NVDAGestureScript is the item type and direction of script, a
+// Gestures value ("nextArticle" is "article", forward), and whether it is
+// one NVDAGestureItems has.
+func NVDAGestureScript(script string) (item string, forward bool, ok bool) {
+	rest, forward := strings.CutPrefix(script, "next")
+	if !forward {
+		var prev bool
+		if rest, prev = strings.CutPrefix(script, "previous"); !prev {
+			return "", false, false
+		}
+	}
+	for _, it := range NVDAGestureItems {
+		if rest == strings.ToUpper(it[:1])+it[1:] {
+			return it, forward, true
+		}
+	}
+	return "", false, false
+}
+
+// NVDAGestureKey is a Gestures key without its "kb:" prefix, lower case:
+// what a key parser reads ("shift+j").
+func NVDAGestureKey(id string) string {
+	id = strings.ToLower(strings.TrimSpace(id))
+	id, _ = strings.CutPrefix(id, "kb:")
+	return id
+}
+
+// normalizedNVDAGestureKey is NVDAGestureKey with NVDA's normalization
+// (inputCore.normalizeGestureIdentifier): "control" is "ctrl", the modifiers
+// are sorted and the key comes last.
+func normalizedNVDAGestureKey(id string) string {
+	k := NVDAGestureKey(id)
+	parts := strings.Split(k, "+")
+	if strings.HasSuffix(k, "++") || k == "+" {
+		parts = append(strings.Split(strings.TrimSuffix(k, "++"), "+"), "+")
+	}
+	if len(parts) < 2 {
+		return k
+	}
+	mods := parts[:len(parts)-1]
+	for i, m := range mods {
+		if m == "control" {
+			mods[i] = "ctrl"
+		}
+	}
+	slices.Sort(mods)
+	return strings.Join(mods, "+") + "+" + parts[len(parts)-1]
+}
+
+// validateNVDAGestures is what is wrong with gestures, nil when nothing is.
+func validateNVDAGestures(gestures map[string]string) []error {
+	var errs []error
+	seen := map[string]string{}
+	ids := make([]string, 0, len(gestures))
+	for id := range gestures {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		script := gestures[id]
+		k := NVDAGestureKey(id)
+		lower := strings.ToLower(strings.TrimSpace(id))
+		if src := gestureSource.FindString(lower); src != "" && src != "kb:" {
+			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: only keyboard gestures (\"kb:\"), for every keyboard layout, are simulated", id))
+			continue
+		}
+		parts := strings.Split(k, "+")
+		if strings.HasSuffix(k, "++") || k == "+" {
+			parts = append(strings.Split(strings.TrimSuffix(k, "++"), "+"), "+")
+		}
+		bad := false
+		for i, p := range parts {
+			if p == "" || strings.ContainsAny(p, " \t") {
+				bad = true
+				break
+			}
+			if i < len(parts)-1 && !slices.Contains(nvdaGestureModifiers, p) {
+				bad = true
+				break
+			}
+			if i == len(parts)-1 && (slices.Contains(nvdaGestureModifiers, p) || !isNVDAKeyName(p)) {
+				bad = true // a modifier alone, or a name NVDA doesn't know
+			}
+		}
+		if bad {
+			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q isn't a key: modifiers (%s) then a key, joined with \"+\", as NVDA's gesture ids are (\"kb:shift+j\")", id, strings.Join(nvdaGestureModifiers, ", ")))
+			continue
+		}
+		nk := normalizedNVDAGestureKey(id)
+		if other, ok := seen[nk]; ok {
+			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q and %q are the same key", other, id))
+			continue
+		}
+		seen[nk] = id
+		if _, _, ok := NVDAGestureScript(script); !ok {
+			for _, it := range nvdaUnsimulatedGestureItems {
+				suffix := strings.ToUpper(it[:1]) + it[1:]
+				if script == "next"+suffix || script == "previous"+suffix {
+					errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: %q isn't simulated (it compares text formatting or the paragraphs' place on screen)", id, script))
+					ok = true
+				}
+			}
+			if !ok {
+				errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: unknown script %q (\"next\" or \"previous\" and one of %s, capitalised: \"nextArticle\")", id, script, strings.Join(NVDAGestureItems, ", ")))
+			}
+		}
+	}
+	return errs
 }
 
 // NVDASpellingErrorReport is how NVDA reports a spelling or grammar error
@@ -678,5 +875,6 @@ func validateNVDASettings(s NVDASettings) error {
 			errs = append(errs, fmt.Errorf("NVDASettings.%s: unknown value %q", e.name, e.v))
 		}
 	}
+	errs = append(errs, validateNVDAGestures(s.Gestures)...)
 	return errors.Join(errs...)
 }

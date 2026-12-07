@@ -1503,6 +1503,31 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return handled(browseableKey(a, buf, k))
 	}
+	// A quick navigation script the user bound a key to (Gestures; see
+	// gesturenav.go): browse mode's binding comes before NVDA's global
+	// commands (scriptHandler asks the tree interceptor first) and the
+	// key's own. A character key with single letter navigation off goes
+	// to the page (getAlternativeScript).
+	if item, forward, ok := boundGesture(st, pressed); ok && (mode == action.NVDAModeBrowse || mode == action.NVDAModeReview && st.before == action.NVDAModeBrowse) && a.cdp != nil && !st.noDoc &&
+		!(st.letterNavOff && !pressed.ctrl && !pressed.alt && !pressed.meta && !pressed.nvda && (singleChar(pressed) || pressed.base == "Space")) {
+		buf, err := vbufFor(a)
+		if err != nil {
+			return true, nil, err
+		}
+		from, focusMoves, saidFrom := saveCursor(st), st.focusMoves, len(a.said)
+		gestureQuickNav(a, buf, item, forward)
+		if moved := st.line != from.line || st.offset != from.offset; moved {
+			st.caretByFocus = false
+			reviewFollow(st)
+			// Skim reading: say all goes on from the item, not read itself
+			// (the script's resumeSayAllMode).
+			if skim && nvdaSettingsOf(st).AllowSkimReadingInSayAll && st.focusMoves == focusMoves && len(a.said) >= saidFrom {
+				a.said = a.said[:saidFrom]
+				sayAll(a, buf)
+			}
+		}
+		return handled(nvdaHandled)
+	}
 	// Typing echo and command keys (NVDA+2, NVDA+3, NVDA+4), and the symbol
 	// level (NVDA+P).
 	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta {
@@ -2540,7 +2565,18 @@ func quickNav(a *announcer, buf *vbuf, name string, forward bool) {
 		return
 	}
 	q := quickNavKeys[name]
-	st := a.nvda
+	found := quickNavFind(a.nvda, buf, forward, func(n int) bool { return quickNavMatch(buf, n, q) })
+	if found < 0 {
+		sayNVDA(a, quickNavError(localeOf(a), name, forward))
+		return
+	}
+	speakNode(a, buf, found)
+}
+
+// quickNavFind is the next (or previous) node after the cursor that match
+// takes, -1 for none: going back, not one the cursor is inside (the
+// buffer's search starts from the cursor's node).
+func quickNavFind(st *nvdaState, buf *vbuf, forward bool, match func(n int) bool) int {
 	cur := -1
 	if s, ok := segAt(buf, st.line, st.offset); ok {
 		cur = s.node
@@ -2552,24 +2588,20 @@ func quickNav(a *announcer, buf *vbuf, name string, forward bool) {
 	found := -1
 	if forward {
 		for p := curOrder + 1; p < len(buf.order); p++ {
-			if n := buf.order[p]; quickNavMatch(buf, n, q) {
+			if n := buf.order[p]; match(n) {
 				found = n
 				break
 			}
 		}
 	} else {
 		for p := curOrder - 1; p >= 0; p-- {
-			if n := buf.order[p]; quickNavMatch(buf, n, q) && !(cur >= 0 && buf.isInside(cur, n)) {
+			if n := buf.order[p]; match(n) && !(cur >= 0 && buf.isInside(cur, n)) {
 				found = n
 				break
 			}
 		}
 	}
-	if found < 0 {
-		sayNVDA(a, quickNavError(localeOf(a), name, forward))
-		return
-	}
-	speakNode(a, buf, found)
+	return found
 }
 
 func quickNavMatch(buf *vbuf, n int, q quickNavKey) bool {

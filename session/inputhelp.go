@@ -57,7 +57,13 @@ func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound bool) str
 	if c := inputHelpCharacter(pressed); c != "" && c != name {
 		sayNVDA(a, c)
 	}
-	if doc := commandDoc(localeOf(a), k, st.before); doc != "" && !unbound {
+	if item, forward, ok := boundGesture(st, pressed); ok && st.before == action.NVDAModeBrowse && !st.noDoc &&
+		!(st.letterNavOff && !pressed.ctrl && !pressed.alt && !pressed.meta && !pressed.nvda && (singleChar(pressed) || pressed.base == "Space")) {
+		// A quick navigation script bound in Gestures: its nextDoc / prevDoc.
+		// NVDA's getAlternativeScript gives none for a character key while
+		// single letter navigation is off.
+		sayNVDA(a, gestureDoc(localeOf(a), item, forward))
+	} else if doc := commandDoc(localeOf(a), k, st.before); doc != "" && !unbound {
 		sayNVDA(a, doc)
 	}
 	return "NVDA input help described this key instead of performing it: nothing happened, and it didn't reach the page."

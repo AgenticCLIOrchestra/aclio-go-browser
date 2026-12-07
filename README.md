@@ -1626,6 +1626,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
 - **CLDR symbols:** `CLDRSymbols` (NVDA's `cldr` entry of `speech.symbolDictionaries`, on) off leaves emoji and the
   other characters only `cldr.dic` names as they are ("✅ Saved"), in English and a locale's `cldr.dic` alike
   (`nvdalocale.WithoutCLDR`); `symbols.dic`'s symbols are still named.
+- **Input gestures:** `Gestures` (NVDA's `gestures.ini`, empty by default) binds keys to browse mode's unbound quick
+  navigation scripts (see bindable quick navigation in the browse mode section).
 
 Five keys toggle settings in every mode, as NVDA's `globalCommands` do:
 - **NVDA+5:** live regions ("report dynamic content changes off").
@@ -1769,6 +1771,39 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     (`NOT_LINK_BLOCK_MIN_LEN`), read from there to the end of its line ("no more text after a block of links").
   - **W (error):** "Not supported in this document". Chrome's buffer has no search for errors, which are text markers
     there, not elements.
+- **Bindable quick navigation (Input Gestures):** browse mode's quick navigation scripts NVDA binds no key to
+  (`browseMode.py`'s `addQuickNav` with `key=None`) get keys from `NVDASettings.Gestures`, as NVDA's Input Gestures
+  dialog gives them: a key, as NVDA's gesture id names it (`"kb:j"`, `"kb:shift+j"`, `"kb:nvda+alt+a"`; `kb:` may be
+  left out, modifiers are `nvda`, `ctrl` / `control`, `alt`, `shift`, `windows`), to a script, `next` or `previous`
+  and the item type capitalised (`"nextArticle"`, `"previousToggleButton"`). Validation rejects anything else, and
+  keys for other devices or one keyboard layout only (`kb(laptop):`). In browse mode such a key runs its script before
+  anything else does: a letter's own quick navigation, or an NVDA command (NVDA asks the browse mode document first;
+  the sleep mode key and input help come before it);
+  with single letter navigation off, a bound character key reaches the page; in focus mode the bindings don't apply.
+  Input help says the script's description ("moves to the next article"), and the agent's prompt lists the bindings.
+  The items, as NVDA's Chrome buffer finds them (`gecko_ia2.py`'s `_searchableAttribsForNodeType`, by the IA2 role
+  Chromium gives, or its MSAA role when it gives none), each with its own messages ("no next article", "no previous
+  toggle button"):
+  - **slider:** a slider (`<input type="range">`, `role="slider"`).
+  - **clickable** ("clickable element"): an element with Chromium's click action (as `ReportClickable` says
+    "clickable"), read by line (its `readUnit`): from its start to the end of its line.
+  - **article:** an element with `role="article"`. Chromium gives a native `<article>` no `xml-roles`, so NVDA
+    doesn't find one.
+  - **grouping:** a named `role="group"` or `role="radiogroup"`, or a named `<fieldset>` (its `<legend>`).
+  - **tab:** a tab.
+  - **figure:** a `<figure>` or `role="figure"` (gecko_ia2's role branch is keyed `Iaccessible::role`, which never
+    matches, so a plain grouping doesn't count).
+  - **menuItem** ("menu item"): a `menuitem` (not a check or radio menu item, which have IA2 roles of their own), or a
+    menu button (a button with `aria-haspopup` other than `dialog`, Chromium's pop-up button).
+  - **toggleButton** ("toggle button"): a button with `aria-pressed`, or a switch.
+  - **progressBar** ("progress bar"): a progress bar or a `<meter>`.
+  - **math** ("math formula"): `<math>` or `role="math"`.
+  - **reference:** "Not supported in this document": references are Word's; Chrome's buffer has no search for them.
+
+  Every item but clickable is read whole, as NVDA reads one with no `readUnit`. Not simulated: **sameStyle**,
+  **differentStyle** and **verticalParagraph** ("No next same style text", "no next vertically aligned paragraph"),
+  which compare text formatting runs and where paragraphs start on screen; validation rejects binding them.
+  VoiceOver's Quick Nav is separate and unchanged.
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them
   ("list", "with 2 items", "main landmark", "Prefs", "form", tables "with 3 rows and 4 columns") and, except landmarks,

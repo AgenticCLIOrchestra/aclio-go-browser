@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.216.0] - 2026-12-07
+
+### Added
+- NVDA's unbound browse mode quick navigation scripts, bindable as NVDA's Input Gestures dialog binds them (`session/gesturenav.go`; browseMode's `addQuickNav` with `key=None`): `NVDASettings.Gestures` maps a key, as NVDA's gesture id names it (`"kb:j"`, `"kb:shift+j"`), to a script (`"nextArticle"`, `"previousToggleButton"`):
+  - slider, clickable, article, grouping, tab, figure, menuItem, toggleButton, progressBar and math find what gecko_ia2's `_searchableAttribsForNodeType` finds in Chrome's buffer, by the IA2 (or MSAA) role Chromium gives, its `xml-roles` (an explicit `role` only: a native `<article>` isn't an article), a `<fieldset>` or `<figure>` tag, a name for a grouping, and Chromium's click action
+  - Each is read as `_quickNavScript` reads it: clickable by line (its `readUnit`), the others whole. When there is none NVDA says its own message ("no next article", "no previous toggle button"); reference, Word's only, is "Not supported in this document"
+  - In browse mode a bound key runs its script before the key's own command (a letter's quick navigation, an NVDA command); with single letter navigation off a bound character key reaches the page, and focus mode ignores the bindings. Skim reading and the review cursor follow it as other quick navigation
+  - Input help says the script's `nextDoc` / `prevDoc` ("moves to the next article"); the agent's NVDA settings guide lists the bound keys
+  - Validation (`TestValidateNVDASettings`) rejects an unknown script, a key that isn't a keyboard gesture for every layout, and the same key twice. sameStyle, differentStyle and verticalParagraph, which need text formatting runs and on-screen layout, aren't simulated, and binding them is an error; the README says so
+  - VoiceOver is unchanged
+- `TestE2ENVDACustomQuickNav` covers it; the README's quick navigation section lists the bindable items
+
+### Changed
+- `NVDASettings` holds a map now, so it can't be compared with `==`: compare with `reflect.DeepEqual`
+
 ## [0.215.0] - 2026-12-07
 
 ### Added
@@ -2561,6 +2576,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.216.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.215.0...v0.216.0
 [0.215.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.214.0...v0.215.0
 [0.214.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.213.0...v0.214.0
 [0.213.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.212.0...v0.213.0

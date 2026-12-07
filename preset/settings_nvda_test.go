@@ -170,6 +170,54 @@ func TestValidateNVDASettings(t *testing.T) {
 			t.Errorf("Validate = %v, want a %s error", err, field)
 		}
 	}
+	// Gestures: keyboard gesture ids, "kb:" or not, to browseMode's unbound
+	// quick navigation scripts.
+	p.NVDASettings = with(func(s *NVDASettings) {
+		s.Gestures = map[string]string{
+			"kb:j": "nextArticle", "kb:shift+j": "previousArticle", "NVDA+Control+t": "nextToggleButton",
+			"kb:alt+windows+=": "previousClickable", "kb:ctrl+shift++": "nextReference", "kb:9": "nextMenuItem",
+			"kb:numLockNumpad5": "nextTab", "kb:numpad7": "nextMath", "kb:launchMediaPlayer": "nextSlider", "kb:f24": "previousTab",
+		}
+	})
+	if err := Validate(p); err != nil {
+		t.Errorf("Validate(Gestures %v): %v", p.NVDASettings.Gestures, err)
+	}
+	for name, c := range map[string]struct {
+		gestures map[string]string
+		want     string
+	}{
+		"unknown script":     {map[string]string{"kb:j": "nextBanana"}, "unknown script"},
+		"no direction":       {map[string]string{"kb:j": "article"}, "unknown script"},
+		"lower case item":    {map[string]string{"kb:j": "nextarticle"}, "unknown script"},
+		"a bound item":       {map[string]string{"kb:j": "nextHeading"}, "unknown script"},
+		"same style":         {map[string]string{"kb:j": "nextSameStyle"}, "isn't simulated"},
+		"vertical paragraph": {map[string]string{"kb:j": "previousVerticalParagraph"}, "isn't simulated"},
+		"braille":            {map[string]string{"br(freedomScientific):leftWizWheelUp": "nextArticle"}, "only keyboard gestures"},
+		"laptop layout":      {map[string]string{"kb(laptop):j": "nextArticle"}, "only keyboard gestures"},
+		"modifier alone":     {map[string]string{"kb:shift": "nextArticle"}, "isn't a key"},
+		"unknown modifier":   {map[string]string{"kb:hyper+j": "nextArticle"}, "isn't a key"},
+		"unknown key":        {map[string]string{"kb:banana": "nextArticle"}, "isn't a key"},
+		"two letters":        {map[string]string{"kb:shift+jj": "nextArticle"}, "isn't a key"},
+		"playwright name":    {map[string]string{"kb:arrowdown": "nextArticle"}, "isn't a key"},
+		"empty":              {map[string]string{"kb:": "nextArticle"}, "isn't a key"},
+		"numpad home":        {map[string]string{"kb:numpadhome": "nextArticle"}, "isn't a key"},
+		"numpad zero":        {map[string]string{"kb:numpad0": "nextArticle"}, "isn't a key"},
+		"media select":       {map[string]string{"kb:launchmediaselect": "nextArticle"}, "isn't a key"},
+		"modifier order":     {map[string]string{"kb:nvda+shift+j": "nextArticle", "kb:shift+nvda+j": "nextTab"}, "the same key"},
+		"ctrl or control":    {map[string]string{"kb:ctrl+j": "nextArticle", "kb:control+j": "nextTab"}, "the same key"},
+		"same key twice":     {map[string]string{"kb:j": "nextArticle", "J": "nextTab"}, "the same key"},
+	} {
+		p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = c.gestures })
+		if err := Validate(p); err == nil || !strings.Contains(err.Error(), "Gestures") || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: Validate = %v, want a Gestures error with %q", name, err, c.want)
+		}
+	}
+	if item, forward, ok := NVDAGestureScript("previousToggleButton"); item != "toggleButton" || forward || !ok {
+		t.Errorf("NVDAGestureScript(previousToggleButton) = %q, %v, %v", item, forward, ok)
+	}
+	if got, want := NVDAGestureDoc("toggleButton", true), "moves to the next toggle button"; got != want {
+		t.Errorf("NVDAGestureDoc = %q, want %q", got, want)
+	}
 }
 
 // NVDA's defaults for the settings added with reportLinkType and the rest,
