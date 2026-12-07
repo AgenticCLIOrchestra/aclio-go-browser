@@ -56,6 +56,9 @@ type tabDoc struct {
 	docRoot      int
 	docCursors   map[int]cursorState
 	focus        int // the backendDOMNodeId of the element last focused (_lastFocusObj), 0 for none
+	// noDoc is set for an editable top document, which has no browse mode
+	// document (editabledoc.go).
+	noDoc bool
 }
 
 // docMode is the browse or focus mode of the active tab's document: NVDA's
@@ -93,9 +96,10 @@ func leaveTabDoc(a *announcer, st *nvdaState) {
 		sel: st.sel, format: st.format, browseIndent: st.browseIndent,
 		docRoot: st.docRoot, docCursors: st.docCursors,
 	}
-	if a.last != nil {
+	if a.last != nil && !docHeld(a) {
 		d.focus = a.last.NodeID
 	}
+	d.noDoc = st.noDoc
 	st.tabDocs[a.page] = d
 }
 
@@ -125,6 +129,10 @@ func enterTabDoc(a *announcer, st *nvdaState, d tabDoc, was action.NVDAMode) {
 	st.letterNavOff = d.letterNavOff
 	st.anchorAt, st.sel, st.format, st.browseIndent = d.anchorAt, d.sel, d.format, d.browseIndent
 	st.docRoot, st.docCursors = d.docRoot, d.docCursors
+	if d.noDoc {
+		enterTabNoDoc(a, st, was)
+		return
+	}
 	if d.mode == "" {
 		return
 	}

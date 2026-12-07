@@ -163,6 +163,73 @@ func TestE2EPageLoadFocusedField(t *testing.T) {
 	}
 }
 
+// A top document Chromium makes editable (designMode on: its root web area
+// editable, so without the read-only state) has no browse mode document in
+// NVDA (chromium.Document's treeInterceptorClass with the EDITABLE state):
+// loading it from browse mode, NVDA plays no sound, reads no say all and
+// speaks the document as focus ("Design document editable" and the line at
+// its caret), in focus mode. Keys reach the page as in a rich text editor;
+// NVDA+Space finds no document to create and does nothing; NVDA+F7 has no
+// Elements List. VoiceOver, on with NVDA in focus mode, says the web area
+// as on any page load. The next page is compared with the mode NVDA last
+// reported, browse mode: no sound. A <body contenteditable> alone leaves
+// the root web area read-only, the body being the editor: browse mode, as
+// any page.
+func TestE2EPageLoadEditableDocument(t *testing.T) {
+	e2e(t)
+	srv := liveServer(t)
+	b := openAnnouncing(t, srv, "/blank")
+	do(t, b, nvdaMode(action.NVDAModeBrowse))
+	TakeAnnouncements(b)
+	nvda, vo, _ := browseStep(t, b, goTo(srv.URL+"/designmode"))
+	if want := []string{"Design", "document", "editable", "Hello world"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("loading /designmode: NVDA %q, want %q", nvda, want)
+	}
+	if want := []string{"Design", "HTML content"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("loading /designmode: VoiceOver %q, want %q", vo, want)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Fatalf("mode after loading /designmode = %q, want focus", got)
+	}
+
+	// Keys reach the page, NVDA echoing them as in an editor.
+	if nvda, _, _ := browseStep(t, b, press("x")); !reflect.DeepEqual(nvda, []string{"x"}) {
+		t.Errorf("typing x: NVDA %q, want x", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"Second line"}) {
+		t.Errorf("ArrowDown: NVDA %q, want the second line", nvda)
+	}
+	if v, _ := b.active.Evaluate(`() => document.querySelector("p").textContent`); v != "xHello world" {
+		t.Errorf("first paragraph = %q, want xHello world", v)
+	}
+
+	// NVDA+Space: nothing to create, nothing said, still focus mode.
+	nvda, vo, res := browseStep(t, b, press("NVDA+Space"))
+	if len(nvda) != 0 || len(vo) != 0 || NVDAMode(b) != action.NVDAModeFocus {
+		t.Errorf("NVDA+Space: NVDA %q, VoiceOver %q, mode %q; want nothing, focus mode", nvda, vo, NVDAMode(b))
+	}
+	if len(res) != 1 || !strings.Contains(res[0], "no browse mode document") {
+		t.Errorf("NVDA+Space result = %q", res)
+	}
+	// NVDA+F7: no Elements List, the key unbound.
+	if nvda, _, res := browseStep(t, b, press("NVDA+F7")); len(nvda) != 0 || b.nvda.dialog != nil || len(res) != 1 || res[0] != nvdaUnbound {
+		t.Errorf("NVDA+F7: NVDA %q, result %q, dialog open %v; want nothing, unbound", nvda, res, b.nvda.dialog != nil)
+	}
+
+	// Leaving it: the next page in browse mode, with no sound (browse mode
+	// was the mode last reported).
+	nvda, _, _ = browseStep(t, b, goTo(srv.URL+"/bodyeditable"))
+	if want := []string{"Notes", "Hello world"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("loading /bodyeditable: NVDA %q, want %q", nvda, want)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode after loading /bodyeditable = %q, want browse", got)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Space")); !reflect.DeepEqual(nvda, []string{"(sound: focus mode)"}) {
+		t.Errorf("NVDA+Space on /bodyeditable: NVDA %q, want focus mode", nvda)
+	}
+}
+
 // With NVDA kept in focus mode (a VoiceOver preset's modes), a page that
 // loads without focusing an element moves VoiceOver's cursor to its web
 // area, which VoiceOver says: the title, then "HTML content"; NVDA, its

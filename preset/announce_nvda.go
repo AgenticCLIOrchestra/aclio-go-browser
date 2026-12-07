@@ -1247,6 +1247,13 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 	if st.Multiline {
 		add(20, "multi line")
 	}
+	// An editable root web area (designMode="on"): Chromium's
+	// IA2_STATE_EDITABLE on a focusable DOCUMENT, whose EDITABLE NVDA drops
+	// only on an EDITABLETEXT or an object that isn't focusable
+	// (_processPositiveStates).
+	if st.Editable && r.kind == "DOCUMENT" && e.chromeRole == "RootWebArea" {
+		add(26, "editable")
+	}
 	if query {
 		// Chromium's STATE_SYSTEM_LINKED on every link, IA2_STATE_MODAL (a
 		// modal dialog) and STATE_SYSTEM_OFFSCREEN.

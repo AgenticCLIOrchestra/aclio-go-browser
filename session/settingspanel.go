@@ -443,11 +443,17 @@ var documentFormattingCtls = []panelCtl{
 
 // browseModeCtls are BrowseModePanel's controls.
 var browseModeCtls = []panelCtl{
-	// The spin controls take 0 to 1000 and 5 to 150; 0 characters a line
-	// being the setting's "NVDA's default", the least here is 1.
-	{kind: ctlSpin, label: "&Maximum number of characters on one line", min: 1, max: 1000,
+	// The spin controls take 0 to 1000 (NVDA 2027.2's min=0) and 5 to 150.
+	// 0 characters a line is NVDA's "lines are no longer split by length",
+	// the setting's NVDAMaxLineLengthUnbounded (its 0 being NVDA's default).
+	{kind: ctlSpin, label: "&Maximum number of characters on one line", min: 0, max: 1000,
 		get: func(s panelSettings) int { return preset.NVDAMaxLineLengthOf(s.NVDASettings) },
-		set: func(s *panelSettings, v int) { s.MaxLineLength = v }},
+		set: func(s *panelSettings, v int) {
+			if v == 0 {
+				v = preset.NVDAMaxLineLengthUnbounded
+			}
+			s.MaxLineLength = v
+		}},
 	{kind: ctlSpin, label: "&Number of lines per page", min: 5, max: 150,
 		get: func(s panelSettings) int { return preset.NVDALinesPerPageOf(s.NVDASettings) },
 		set: func(s *panelSettings, v int) { s.LinesPerPage = v }},

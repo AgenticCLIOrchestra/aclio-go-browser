@@ -264,7 +264,9 @@ type NVDASettings struct {
 	// MaxLineLength is the most characters on one line of NVDA's browse
 	// mode buffer, past which a line wraps at a word
 	// (virtualBuffers.maxLineLength): 0 is NVDA's default, 100; NVDA's
-	// dialog takes up to 1000.
+	// dialog takes up to 1000. NVDAMaxLineLengthUnbounded (-1) is NVDA's 0:
+	// "lines are no longer split by length" (NVDA 2027.2; VBuf_getLineOffsets
+	// wraps by length only when maxLineLength > 0).
 	MaxLineLength int
 	// LinesPerPage is how many lines Page Down / Page Up (with Shift,
 	// selecting) move in browse mode (virtualBuffers.linesPerPage): 0 is
@@ -323,10 +325,19 @@ func NVDASpellingErrorsOf(s NVDASettings) (speech, sound, on bool) {
 	return true, false, true
 }
 
-// NVDAMaxLineLengthOf is s's MaxLineLength, 0 being 100.
+// NVDAMaxLineLengthUnbounded is MaxLineLength's value for NVDA's 0, "lines
+// are no longer split by length" (NVDA 2027.2), 0 here being NVDA's default.
+const NVDAMaxLineLengthUnbounded = -1
+
+// NVDAMaxLineLengthOf is s's MaxLineLength as NVDA's
+// virtualBuffers.maxLineLength has it: 0 being 100, and
+// NVDAMaxLineLengthUnbounded NVDA's 0, no limit.
 func NVDAMaxLineLengthOf(s NVDASettings) int {
-	if s.MaxLineLength == 0 {
+	switch s.MaxLineLength {
+	case 0:
 		return nvdaMaxLineLength
+	case NVDAMaxLineLengthUnbounded:
+		return 0
 	}
 	return s.MaxLineLength
 }
@@ -646,7 +657,14 @@ func validateNVDASettings(s NVDASettings) error {
 		{"LinesPerPage", s.LinesPerPage, 5, 150},
 		{"MaxSelectionReportingLength", s.MaxSelectionReportingLength, 1, 10000},
 	} {
+		if n.name == "MaxLineLength" && n.v == NVDAMaxLineLengthUnbounded {
+			continue // NVDA's 0: no limit
+		}
 		if n.v != 0 && (n.v < n.min || n.v > n.max) {
+			if n.name == "MaxLineLength" {
+				errs = append(errs, fmt.Errorf("NVDASettings.%s: %d is out of range (%d to %d, 0 for NVDA's default, or %d for no limit)", n.name, n.v, n.min, n.max, NVDAMaxLineLengthUnbounded))
+				continue
+			}
 			errs = append(errs, fmt.Errorf("NVDASettings.%s: %d is out of range (%d to %d, or 0 for NVDA's default)", n.name, n.v, n.min, n.max))
 		}
 	}

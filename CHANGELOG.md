@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.210.0] - 2026-12-07
+
+### Added
+- NVDA gives an editable top document no browse mode (`session/editabledoc.go`). This is a page whose root web area Chromium makes editable: `designMode="on"`, checked in Chrome through CDP's `editable` property on it. NVDA's `chromium.Document._get_treeInterceptorClass` refuses its buffer with the EDITABLE state, and `ia2Web.Document._get_shouldCreateTreeInterceptor` needs the read-only state, which Chromium withholds from a richly editable node (`ax_platform_node_win.cc`, `ShouldHaveReadonlyStateByDefault`):
+  - Page load: no browse mode sound and no say all. NVDA speaks the document as focus ("Design", "document", "editable", then the line at its caret, or its first line) and stays in focus mode. The next page's sound is compared with the mode NVDA was in before (`reportPassThrough.last`)
+  - Keys reach the page as a rich text editor's do (typing echo, caret lines; NVDA+Tab says the document)
+  - NVDA+Space finds nothing to create and does nothing (`script_toggleVirtualBufferPassThrough` returns)
+  - NVDA+F7 and the Find commands have no document: unbound, they reach the page
+  - A focus loss in the page leaves NVDA's focus on the document, unspoken. Tabs keep it per document
+  - A `<body contenteditable>` alone leaves the root web area read-only (the body is the editor, checked in Chrome), so it loads in browse mode as before. An iframe's document stays part of the top document's browse mode
+  - VoiceOver is unchanged: its page load is as with NVDA in focus mode (the title and "HTML content"), and its focus and cursor stay the page's (`voFocused`)
+  - NVDA's "editable" state word, for an editable root web area (`_processPositiveStates` drops EDITABLE only on an edit field or an object that isn't focusable)
+- `preset.NVDAMaxLineLengthUnbounded` (-1) for `NVDASettings.MaxLineLength` is NVDA 2027.2's 0, "lines are no longer split by length" (`VBuf_getLineOffsets` wraps by length only when `maxLineLength > 0`). Browse mode's lines then don't wrap by length. 0 stays NVDA's default, 100, for existing callers (VoiceOver's rich editor buffer included). The Browse Mode panel's spin control goes down to 0 (NVDA's `min=0`), saved as no limit. The agent prompt says "NVDA's browse mode lines aren't split by length"
+- `TestE2EPageLoadEditableDocument`, `TestAnnounceNVDAEditableDocument`, and additions to `TestVbufLines`, `TestSettingsPanel`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec` and `TestNVDAReadingSettingsInPrompt` cover them. The README's NVDA settings, virtual buffer and page load sections describe them
+
 ## [0.209.0] - 2026-12-07
 
 ### Added
@@ -2483,6 +2498,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.210.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.208.0...v0.209.0
 [0.208.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.207.1...v0.208.0
 [0.207.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.207.0...v0.207.1

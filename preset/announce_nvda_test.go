@@ -640,3 +640,23 @@ func TestNVDAReportFocusQueryStates(t *testing.T) {
 		t.Errorf("VoiceOver %q, with Unfocused and Offscreen %q", a, b)
 	}
 }
+
+// An editable root web area (designMode) is a focusable DOCUMENT with
+// Chromium's IA2_STATE_EDITABLE, which NVDA says ("editable"); a document
+// role element that isn't the root web area keeps saying none, and a
+// rich text editor's line is read by the session.
+func TestAnnounceNVDAEditableDocument(t *testing.T) {
+	role, name, text := "document", "Design", "Hello world"
+	fe := &FocusedElement{Role: &role, Name: &name, Value: &text, ChromeRole: "RootWebArea", Caret: &FieldCaret{Rich: true}}
+	fe.Editable = true
+	if got, want := AnnounceNVDA(nil, nil, fe, nil), []string{"Design", "document", "editable"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("editable root web area: %q, want %q", got, want)
+	}
+	if !NVDAEditable(fe) {
+		t.Error("the editable root web area isn't editable to NVDA")
+	}
+	fe.ChromeRole = ""
+	if got := AnnounceNVDA(nil, nil, fe, nil); slices.Contains(got, "editable") {
+		t.Errorf("editable document element: %q, want no editable state", got)
+	}
+}
