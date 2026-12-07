@@ -1677,8 +1677,13 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		document.body.appendChild(d);
 	})()`))
 	browseStep(t, b)
+	// The report leaves no trace the page can observe.
+	do(t, b, js(`(() => { window.muts = 0; new MutationObserver(r => { window.muts += r.length; }).observe(document.documentElement, {subtree: true, childList: true, attributes: true, characterData: true}); })()`))
 	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
 	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "overlapped by Overlay"})
+	if muts, err := b.active.Evaluate(`() => window.muts`); err != nil || (muts != 0 && muts != float64(0)) {
+		t.Errorf("the page saw %v DOM mutations from the overlap report (%v), want 0", muts, err)
+	}
 	do(t, b, js(`document.getElementById('ghost').remove()`))
 	browseStep(t, b)
 

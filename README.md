@@ -1141,7 +1141,7 @@ F7 are the Mac's media keys and no VoiceOver command. From Apple's VoiceOver gui
   the screen" ("center of the screen" in the middle). Twice (VO-Fn-Command-F3-F3, "Hear the position of the current
   item and whether anything overlaps it") it says its box's top left on the screen as VO+Fn+F5-F5 words the pointer's,
   "x 120, y 340", then "nothing overlaps it", or "overlapped by" and the name of each other item (up to three, not one it
-  is in or holds) whose box covers part of it and is painted above it (not one drawn beneath it; a click-through `pointer-events: none` overlay counts). Apple doesn't document the words: low confidence, kept in `voWords`.
+  is in or holds) whose box covers part of it and is painted above it (not one drawn beneath it; a click-through `pointer-events: none` overlay counts, tested through an inspector style sheet the page's MutationObservers can't see). Apple doesn't document the words: low confidence, kept in `voWords`.
 - **VO+Fn+F3 in a text field VoiceOver interacts with** (VO+Shift+ArrowDown; Apple's text commands,
   [cpvokys06](https://support.apple.com/guide/voiceover/cpvokys06/mac): "Reads the current word and character in the
   VoiceOver cursor") says the word at VoiceOver's own position in the text (the one VO+arrows read last, else the first)

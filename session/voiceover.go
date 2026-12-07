@@ -4812,6 +4812,12 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 	sayVOOwn(a, fmt.Sprintf(voWords["pointerAt"], int(math.Round(box.left+screen[0])), int(math.Round(box.top+screen[1]))))
 	var over []string
 	boxOf := voBoxer(a, t)
+	var restore func() // the click-through override, made on the first candidate
+	defer func() {
+		if restore != nil {
+			restore()
+		}
+	}()
 	for _, o := range voFlat(t, t.root, nil) {
 		if len(over) == 3 {
 			break
@@ -4826,6 +4832,9 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 		}
 		cx := (max(b.left, box.left) + min(b.right, box.right)) / 2
 		cy := (max(b.top, box.top) + min(b.bottom, box.bottom)) / 2
+		if restore == nil {
+			restore = voClickThrough(a)
+		}
 		if !voPaintedAbove(a, t, o, n, cx, cy) {
 			continue
 		}
@@ -4843,11 +4852,44 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 	return handled(fmt.Sprintf("VoiceOver said where the item in the VoiceOver cursor is on the screen, its top left in points, and the %d item(s) whose boxes overlap it (up to 3; the words are low confidence: Apple doesn't document them)", len(over)) + unchanged)
 }
 
+// voClickThrough makes every element hit-testable (`* { pointer-events: auto
+// !important }`) in an inspector style sheet (CSS.createStyleSheet: not a DOM
+// node the page can observe) and returns the function that blanks it. When the
+// inspector can't make the sheet, the override is skipped.
+func voClickThrough(a *announcer) func() {
+	var tree struct {
+		FrameTree struct {
+			Frame struct {
+				ID string `json:"id"`
+			} `json:"frame"`
+		} `json:"frameTree"`
+	}
+	var out map[string]any
+	if cdpSend(a.cdp, "Page.getFrameTree", map[string]any{}, &tree) != nil ||
+		cdpSend(a.cdp, "DOM.enable", map[string]any{}, &out) != nil ||
+		cdpSend(a.cdp, "CSS.enable", map[string]any{}, &out) != nil {
+		return func() {}
+	}
+	var sheet struct {
+		StyleSheetID string `json:"styleSheetId"`
+	}
+	if cdpSend(a.cdp, "CSS.createStyleSheet", map[string]any{"frameId": tree.FrameTree.Frame.ID}, &sheet) != nil || sheet.StyleSheetID == "" {
+		return func() {}
+	}
+	blank := func() {
+		a.cdp.Send("CSS.setStyleSheetText", map[string]any{"styleSheetId": sheet.StyleSheetID, "text": ""}) //nolint:errcheck // best-effort cleanup
+	}
+	if cdpSend(a.cdp, "CSS.setStyleSheetText", map[string]any{"styleSheetId": sheet.StyleSheetID, "text": "* { pointer-events: auto !important }"}, &out) != nil {
+		blank()
+	}
+	return blank
+}
+
 // voPaintedAbove reports whether item o is painted above item n at the
 // viewport point (x, y) (document.elementsFromPoint, topmost first: o's
 // element, or one inside it, comes before n's; pointer-events:none is
-// overridden for the hit test so click-through overlays count). False when either has no
-// element or the page can't say.
+// overridden by voClickThrough so click-through overlays count). False when
+// either has no element or the page can't say.
 func voPaintedAbove(a *announcer, t *voTree, o, n int, x, y float64) bool {
 	oe, ne := voElementOf(t, o), voElementOf(t, n)
 	if oe < 0 || ne < 0 || t.nodes[oe].backend == 0 || t.nodes[ne].backend == 0 {
@@ -4870,12 +4912,7 @@ func voPaintedAbove(a *announcer, t *voTree, o, n int, x, y float64) bool {
 	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
 		"objectId": other,
 		"functionDeclaration": `function(item, x, y) {
-				// pointer-events:none items are skipped by the hit test but still painted
-			const st = document.createElement('style');
-			st.textContent = '* { pointer-events: auto !important }';
-			document.documentElement.appendChild(st);
-			let els;
-			try { els = document.elementsFromPoint(x, y); } finally { st.remove(); }
+			const els = document.elementsFromPoint(x, y);
 			const oi = els.findIndex(e => this.contains(e));
 			const ii = els.findIndex(e => item.contains(e));
 			return oi >= 0 && (ii < 0 || oi < ii);
