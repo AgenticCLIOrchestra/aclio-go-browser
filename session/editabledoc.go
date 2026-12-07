@@ -47,10 +47,18 @@ func editableRootWebArea(a *announcer) (int, bool) {
 	if a.cdp == nil {
 		return 0, false
 	}
+	var doc struct {
+		Root struct {
+			BackendNodeID int `json:"backendNodeId"`
+		} `json:"root"`
+	}
+	if cdpSend(a.cdp, "DOM.getDocument", map[string]any{"depth": 0}, &doc) != nil || doc.Root.BackendNodeID == 0 {
+		return 0, false
+	}
 	var tree struct {
 		Nodes []cdpAXNode `json:"nodes"`
 	}
-	if cdpSend(a.cdp, "Accessibility.getFullAXTree", map[string]any{"depth": 1}, &tree) != nil {
+	if cdpSend(a.cdp, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": doc.Root.BackendNodeID, "fetchRelatives": false}, &tree) != nil {
 		return 0, false
 	}
 	for _, n := range tree.Nodes {
