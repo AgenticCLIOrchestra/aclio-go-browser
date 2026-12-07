@@ -73,11 +73,15 @@ func VoiceOverRowCount(rows int) string {
 	return plural(max(rows, 0), "row", "rows")
 }
 
-// VoiceOverProgressValue is a progress bar's value as Chromium gives it
-// (its aria-valuetext, else its value), which VoiceOver speaks as it changes
-// under its cursor; false when fe isn't a progress bar.
+// VoiceOverProgressValue is a progress bar's value as VoiceOver says it
+// (voiceOverValue: its value text, else its number as a percentage of its
+// range, "40 percent"), which VoiceOver speaks as it changes under its
+// cursor; false when fe isn't a progress bar (as NVDAProgressValue has it).
 func VoiceOverProgressValue(fe *FocusedElement) (string, bool) {
-	return NVDAProgressValue(fe)
+	if _, ok := NVDAProgressValue(fe); !ok {
+		return "", false
+	}
+	return voiceOverValue(elementOf(fe)), true
 }
 
 // validateVoiceOverAnnouncements reports each of p's VoiceOver announcement

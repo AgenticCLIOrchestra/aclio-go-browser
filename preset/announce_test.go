@@ -3,6 +3,7 @@ package preset
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -114,6 +115,18 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("doc-chapter"), Name: ptr("One")}, []string{"One", "chapter"}},
 		{&FocusedElement{Role: ptr("doc-noteref"), Name: ptr("1")}, []string{"1", "note reference"}},
 		{&FocusedElement{Role: ptr("doc-backlink"), Name: ptr("Back")}, []string{"Back", "back link"}},
+		// TetraLogical (VoiceOver with Chrome 139): a progress bar's value as a
+		// percentage of its range, its value text as it is, an indeterminate
+		// one's none; a meter's value before its name, none when
+		// aria-labelledby names it; a term's number among its list's terms.
+		{&FocusedElement{Role: ptr("progressbar"), Value: ptr("0.4000000059604645"), AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(1.0)}}, []string{"40 percent", "progress indicator"}},
+		{&FocusedElement{Role: ptr("progressbar"), Name: ptr("Upload"), Value: ptr("40"), AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(200.0)}}, []string{"Upload", "20 percent", "progress indicator"}},
+		{&FocusedElement{Role: ptr("progressbar"), Name: ptr("Upload"), Value: ptr("10"), AXState: AXState{ValueMin: ptr(5.0), ValueMax: ptr(20.0)}}, []string{"Upload", "33 percent", "progress indicator"}},
+		{&FocusedElement{Role: ptr("progressbar"), Name: ptr("Upload"), Value: ptr("3"), AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(10.0)}, Aria: map[string]string{"aria-valuetext": "Step 3"}}, []string{"Upload", "Step 3", "progress indicator"}},
+		{&FocusedElement{Role: ptr("progressbar"), Name: ptr("Upload"), AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(1.0)}}, []string{"Upload", "progress indicator"}},
+		{&FocusedElement{Role: ptr("meter"), Name: ptr("Disk"), Value: ptr("0.6"), AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(1.0)}}, []string{"0.6", "Disk", "level indicator"}},
+		{&FocusedElement{Role: ptr("meter"), Name: ptr("Disk"), Value: ptr("0.6"), NameSources: []NameSource{{From: "aria-labelledby", Value: "Disk"}}}, []string{"Disk", "level indicator"}},
+		{&FocusedElement{Role: ptr("term"), Name: ptr("Apple"), PosInSet: ptr(1), SetSize: ptr(3)}, []string{"Apple", "term", "1 of 3"}},
 	} {
 		if got := Announce(c.fe, nil, ""); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("Announce(%s) = %q, want %q", deref(c.fe.Name), got, c.want)
@@ -187,6 +200,17 @@ func TestAnnounceSameElement(t *testing.T) {
 	was := &FocusedElement{Role: ptr("slider"), Name: ptr("Volume"), NodeID: 5, Value: ptr("5")}
 	if got, want := Announce(slid, was, ""), []string{"6"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("slider = %q, want %q", got, want)
+	}
+	// A progress bar's new value as a percentage of its range; NVDA's is
+	// its value as Chromium gives it.
+	rng := AXState{ValueMin: ptr(0.0), ValueMax: ptr(200.0)}
+	grown := &FocusedElement{Role: ptr("progressbar"), Name: ptr("Upload"), NodeID: 7, Value: ptr("100"), AXState: rng}
+	small := &FocusedElement{Role: ptr("progressbar"), Name: ptr("Upload"), NodeID: 7, Value: ptr("40"), AXState: rng}
+	if got, want := Announce(grown, small, ""), []string{"50 percent"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("progress bar = %q, want %q", got, want)
+	}
+	if got := AnnounceNVDA(nil, nil, grown, small); slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, "percent") }) {
+		t.Errorf("NVDA progress bar = %q, want no VoiceOver percentage", got)
 	}
 }
 
@@ -412,6 +436,10 @@ func TestVoiceOverItem(t *testing.T) {
 		{BrowseField{Role: "combobox", Name: "Size"}, "", "Size pop-up button"},
 		{BrowseField{Role: "button", Name: "Share", AXState: AXState{HasPopup: ptr("dialog")}}, "", "Share pop-up button"},
 		{BrowseField{Role: "button", Name: "Photo", AXState: AXState{InputType: "file"}}, "", "Photo file upload button"},
+		// No value or position in an item: only the name and role.
+		{BrowseField{Role: "progressbar", Name: "Upload", AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(1.0)}}, "", "Upload progress indicator"},
+		{BrowseField{Role: "meter", Name: "Disk"}, "", "Disk level indicator"},
+		{BrowseField{Role: "term", Content: "Apple"}, "", "Apple term"},
 	} {
 		if got := VoiceOverItem(c.lang, c.f); got != c.want {
 			t.Errorf("VoiceOverItem(%+v) = %q, want %q", c.f, got, c.want)

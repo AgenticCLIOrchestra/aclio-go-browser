@@ -1166,14 +1166,16 @@ const focusedElementJS = `function () {
   // VoiceOver's position in a set ("2 of 5"), which the accessibility tree
   // CDP gives doesn't have: the page's aria-posinset / aria-setsize,
   // otherwise counted from the DOM: radios sharing a name in the same form,
-  // or visible siblings with the same role. NVDA's is Chromium's ordered
-  // set computation instead (orderedset.go).
-  const SET_ROLES = new Set(['radio', 'option', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'treeitem', 'listitem']);
+  // or visible siblings with the same role (a <dl>'s terms among its
+  // definitions, through the <div>s that may group them). NVDA's is
+  // Chromium's ordered set computation instead (orderedset.go).
+  const SET_ROLES = new Set(['radio', 'option', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'treeitem', 'listitem', 'term']);
   const roleOf = (n) => {
     const r = (n.getAttribute('role') || '').trim().split(/\s+/)[0];
     if (r) return r;
     if (n.tagName === 'LI') return 'listitem';
     if (n.tagName === 'OPTION') return 'option';
+    if (n.tagName === 'DT') return 'term';
     if (n.tagName === 'INPUT' && n.type === 'radio') return 'radio';
     return '';
   };
@@ -1184,6 +1186,10 @@ const focusedElementJS = `function () {
       const root = n.form || n.getRootNode();
       set = Array.from(root.querySelectorAll('input[type="radio"]'))
         .filter((r) => r.name === n.name && r.form === n.form && !isHidden(r));
+    } else if (n.tagName === 'DT' && !n.hasAttribute('role') && n.closest('dl')) {
+      const dl = n.closest('dl');
+      set = Array.from(dl.querySelectorAll(':scope > dt, :scope > div > dt'))
+        .filter((c) => roleOf(c) === role && !isHidden(c));
     } else if (SET_ROLES.has(role) && n.parentElement) {
       set = Array.from(n.parentElement.children).filter((c) => roleOf(c) === role && !isHidden(c));
     }
