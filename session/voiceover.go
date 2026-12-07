@@ -1780,7 +1780,15 @@ func voMoveTo(a *announcer, buf *vbuf, n int) {
 		sayVO(a, voNodeText(buf, n))
 	default:
 		fe := objectElement(buf, n)
-		sayVO(a, voAnnounce(a, fe, nil)...)
+		spoken := voAnnounce(a, fe, nil)
+		if len(spoken) == 0 {
+			// A node with no wording of its own (a canvas with fallback
+			// content) is read as its text, as VO+ArrowRight does.
+			if t := voNodeText(buf, n); t != "" {
+				spoken = []string{t}
+			}
+		}
+		sayVO(a, spoken...)
 		noteItemHint(a, voLandedGroup(a, id, fe))
 	}
 	if id != 0 {

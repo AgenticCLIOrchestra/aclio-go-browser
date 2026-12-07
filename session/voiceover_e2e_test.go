@@ -554,7 +554,7 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 		{"w", []string{voSoundNotFound}},
 		{"Shift+W", []string{"Site", "navigation", landmarkHint("navigation")}},
 		{"i", []string{"Logo", "image"}},
-		{"i", nil}, // the canvas with fallback content, as the rotor's Images lists it (its generic role has no wording)
+		{"i", []string{"Chart fallback"}}, // the canvas with fallback content, as the rotor's Images lists it, read as its text
 	})
 	// Focus follows the cursor onto the controls; NVDA words the focus
 	// change its own way.
