@@ -179,6 +179,7 @@ type Preset struct {
     VoiceOverNavigateImages preset.VoiceOverNavigateImages // Web > Navigation > "Navigate Images": "with descriptions" (default), "never", "always"
     VoiceOverWebAnnouncementsOff bool // "Enable Web Announcements" off: VoiceOver ignores live regions and ariaNotify (on by default, taken as VoiceOver's)
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
+    VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it for the table the cursor is in)
 }
 ```
 
@@ -281,6 +282,15 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   coming to a group they say it ("list", "2 items"), the next press goes on into its first item ("Apples", "1 of
   2"), and after its last item on past the group. VO+ArrowLeft comes into a group at its last item. At the first or
   last item of the page the cursor stays, with VoiceOver's boundary sound, `(sound: boundary)` (see "Sounds" below).
+- **VO+Command+=** (Apple's "Turn table item grouping on or off", VO-Command-Equals; Playwright's `Equal` works too)
+  turns "Group items within" on or off for the web table the cursor is on or in only, as Apple says (other tables keep the setting; off a table it does nothing), remembered for that table (by page and place, across reloads) for the session ("Hear a summary of a table and a summary of each
+  cell as you navigate the table using the arrow keys"), saying "Table item grouping on" / "Table item grouping off"
+  (Apple prints no words for it: low confidence). `Preset.VoiceOverGroupTableItems`
+  (`session.SetVoiceOverGroupTableItems`) starts the session with it on. With it on, VO+ArrowRight / VO+ArrowLeft take
+  a table (or grid) as one item: coming to it they say its name, "table" and its size ("Scores", "table", "3 rows, 2
+  columns", then its hint), and the next press steps over it as VO+Shift+ArrowRight does (from inside the table, they
+  go on from the table). Only VO+Shift+ArrowDown enters it, where its cells are said as without grouping (what a
+  cell's "summary" is Apple doesn't say: low confidence). NVDA's tables are unchanged.
 - **VO+Shift+ArrowRight / VO+Shift+ArrowLeft** move to the next / previous item at the cursor's level without
   interacting with a group ("Navigate without automatically interacting with a group on a webpage"): a list is
   stepped over; inside a group they stay in it (at its last or first item, the cursor stays, with the boundary sound). **VO+Home / VO+End**
@@ -1709,6 +1719,7 @@ does nothing. Everything below is spoken by VoiceOver alone.
     fragment aside) for the session. Apple doesn't document what VoiceOver says as one is set or removed: "Web spot
     created" / "Web spot removed" (low confidence). Playwright's `BracketRight` / `BracketLeft` work too, and Shift with
     `]` / `[` is `}` / `{`. The sweet spot (VO-Command-Shift-}-}) isn't simulated.
+  - **VO+Command+=** turns table item grouping on or off for the table the cursor is on or in, without moving the cursor (see the VoiceOver cursor above).
   - **VO+B** reads from the top of the web page to the cursor's item, as VO+A does onwards; the cursor stays.
   - **VO+Command+PageDown / VO+Command+PageUp** read the next / previous sentence of the cursor's paragraph (split as
     VO+S splits it), then go on to the next / previous item outside that paragraph (its first sentence; going back,

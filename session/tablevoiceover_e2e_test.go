@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
 
 // VoiceOver on a grid: tabbing into it says the table's name, "table" and
@@ -135,6 +137,58 @@ func TestE2EVoiceOverCursorWalksThroughTable(t *testing.T) {
 	}
 }
 
+// VoiceOver's "Group items within" (web tables) on: VO-Right / VO-Left take
+// the table as one item, said by its name, "table" and size, and step over
+// it; only VO-Shift-Down enters it, its cells said as before.
+// VO-Command-Equals (or Playwright's Equal) turns it off and on again,
+// saying so: off, VO-Right walks into the table. NVDA hears none of it.
+func TestE2EVoiceOverGroupTableItems(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Group</title>
+<h1>Scores</h1>
+<table aria-label="Ages">
+<tr><th>Name</th><th>Age</th></tr>
+<tr><th>Ann</th><td>30</td></tr>
+<tr><th>Bob</th><td>70</td></tr>
+</table>
+<p>After</p>`), "/")
+	SetVoiceOverGroupTableItems(b, true)
+	const hint = "To start interacting with the items in this table, press Control-Option-Shift-Down Arrow."
+	table := []string{"Ages", "table", "3 rows, 2 columns", hint}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"Scores", "heading level 1"}},
+		{"VO+ArrowRight", table},
+		{"VO+ArrowRight", []string{"After"}}, // over the table
+		{"VO+ArrowLeft", table},
+		{"VO+ArrowLeft", []string{"Scores", "heading level 1"}},
+		{"VO+ArrowRight", table},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Name", "column header"}},
+		{"VO+ArrowRight", []string{"Age", "column header"}},
+		{"VO+ArrowRight", []string{voSoundBoundary}}, // the row's end
+		{"VO+ArrowDown", []string{"30", "Ann", "row 2 of 3, column 2 of 2"}},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of table"}},
+		{"VO+ArrowRight", []string{"After"}},
+		{"VO+Command+=", []string{}}, // off a table, it does nothing
+		{"VO+ArrowLeft", table},
+		{"VO+Command+=", []string{"Table item grouping off"}}, // this table only
+		{"VO+ArrowRight", []string{"To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}}, // into the table: its first row
+		{"VO+Command+Equal", []string{"Table item grouping on"}},
+		{"VO+ArrowRight", []string{"After"}}, // out of the table, from it
+		{"VO+ArrowLeft", table},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
+		}
+		if len(nvda) != 0 {
+			t.Errorf("%s: NVDA said %q", c.key, nvda)
+		}
+	}
+}
+
 // The VoiceOver cursor moving focus onto a grid cell it is already
 // interacting with (nothing focused before): focus speech enters neither the
 // grid nor says the column header the cursor was just on, only the cell and
@@ -218,6 +272,56 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 		}
 		if len(results) != 1 || !strings.Contains(results[0], "didn't reach the page") || !strings.Contains(results[0], c.result) {
 			t.Errorf("%s: result %q, want it to say %q", c.key, results, c.result)
+		}
+	}
+}
+
+// VO-Command-Equals affects only the table the cursor is in, and
+// VO-Shift-End / VO-Shift-Home treat a grouped table as one item.
+func TestE2EVoiceOverGroupTableItemsPerTable(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Two</title>
+<h1>Top</h1>
+<table aria-label="One"><tr><th>A</th><th>B</th></tr><tr><td>a1</td><td>b1</td></tr></table>
+<table aria-label="Two"><tr><th>C</th><th>D</th></tr><tr><td>c1</td><td>d1</td></tr></table>`)
+	b := openAnnouncing(t, srv, "/")
+	SetVoiceOverGroupTableItems(b, true)
+	hint := func(n string) []string {
+		return []string{n, "table", "2 rows, 2 columns", "To start interacting with the items in this table, press Control-Option-Shift-Down Arrow."}
+	}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+Shift+End", hint("Two")},
+		{"VO+Command+=", []string{"Table item grouping off"}}, // table Two only
+		{"VO+ArrowLeft", hint("One")},                         // One is still grouped
+		{"VO+ArrowRight", hint("Two")},
+		{"VO+ArrowRight", []string{"To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}}, // Two is walked into: its first row
+		{"reload", nil}, // the setting is remembered for table Two across a reload
+		{"hash", nil},   // and across a hash change
+		{"VO+Shift+End", []string{"d1", "D", "row 2 of 2, column 2 of 2"}}, // Two is still walked into
+		{"VO+ArrowLeft", []string{"c1", "C", "row 2 of 2, column 1 of 2"}},
+		{"VO+Shift+Home", []string{"Top", "heading level 1"}},
+	} {
+		if c.key == "hash" {
+			browseStep(t, b, js("location.hash='x'"))
+			continue
+		}
+		if c.key == "reload" {
+			browseStep(t, b, js("window.__beforeReload = true"))
+			browseStep(t, b, goTo(srv.URL+"/"), nvdaMode(action.NVDAModeFocus))
+			if _, _, res := browseStep(t, b, js("String(window.__beforeReload)")); len(res) != 1 || !strings.Contains(res[0], "undefined") {
+				t.Errorf("the page was not reloaded: %q", res)
+			}
+			continue
+		}
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
+		}
+		if len(nvda) != 0 {
+			t.Errorf("%s: NVDA said %q", c.key, nvda)
 		}
 	}
 }

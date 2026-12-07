@@ -154,6 +154,7 @@ var voCommandTable = []voCommand{
 	{"VO+Command+[", "Web", "Move to the previous web spot"},
 	{"VO+Command+Shift+}", "Web", "Create a web spot"},
 	{"VO+Command+Shift+{", "Web", "Remove a web spot"},
+	{"VO+Command+=", "Web", "Turn table item grouping on or off"},
 	{"VO+Command+PageDown", "Web", "Read the next sentence"},
 	{"VO+Command+PageUp", "Web", "Read the previous sentence"},
 }
@@ -223,6 +224,8 @@ func voCommandID(k key) string {
 		k.base = "Backslash"
 	case "Semicolon":
 		k.base = ";"
+	case "Equal":
+		k.base = "="
 	}
 	return voGestureID(k)
 }
@@ -238,7 +241,7 @@ var voKeyNames = map[string]string{
 	"Backslash": "Backslash", `\`: "Backslash", ";": "Semicolon", "Semicolon": "Semicolon",
 	"[": "Left Bracket", "]": "Right Bracket", "BracketLeft": "Left Bracket", "BracketRight": "Right Bracket",
 	"{": "Left Brace", "}": "Right Brace", "|": "Vertical Line", ",": "Comma", ".": "Period",
-	"'": "Apostrophe", "-": "Hyphen", "=": "Equals", "`": "Grave Accent",
+	"'": "Apostrophe", "-": "Hyphen", "=": "Equals", "Equal": "Equals", "`": "Grave Accent",
 }
 
 // voKeyName is k's name as VoiceOver's keyboard help says it: its

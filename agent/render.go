@@ -409,6 +409,9 @@ func voiceOverWebDiffGuide(p preset.Preset) string {
 	if p.VoiceOverRowColumnNumbersOff {
 		lines = append(lines, `VoiceOver doesn't speak a table cell's row and column numbers ("row 2 of 3, column 2 of 2") as it reaches the cell; VO+Shift+T still says them.`)
 	}
+	if p.VoiceOverGroupTableItems {
+		lines = append(lines, `VoiceOver's table item grouping is on: VO+ArrowRight / VO+ArrowLeft take a table as one item, said by its name and size ("3 rows, 2 columns"), and step over it; VO+Shift+ArrowDown interacts with its cells (VO+Command+= turns it off for the table the cursor is on or in).`)
+	}
 	if len(lines) == 0 {
 		return ""
 	}

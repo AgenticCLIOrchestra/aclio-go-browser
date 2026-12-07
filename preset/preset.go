@@ -161,6 +161,15 @@ type Preset struct {
 	// with "row 2 of 3, column 2 of 2". VO+Shift+T still says them. NVDA's
 	// table speech is unaffected.
 	VoiceOverRowColumnNumbersOff bool
+	// VoiceOverGroupTableItems turns on VoiceOver Utility's Web >
+	// Navigation > "When navigating web tables: Group items within" (off by
+	// default; "Hear a summary of a table and a summary of each cell as you
+	// navigate the table using the arrow keys"), for a preset that perceives
+	// the focused element: VO+ArrowRight / VO+ArrowLeft then take a table as
+	// one item, said by its name, "table" and its size, and step over it;
+	// only VO+Shift+ArrowDown enters it. VO+Command+= turns it on or off for
+	// the table the cursor is in, during the session. NVDA is unaffected.
+	VoiceOverGroupTableItems bool
 	// NVDAModes are the modes an nvdaChangeMode action may set, for a preset
 	// that allows it; nil means every mode (action.NVDAModes). When set, it
 	// must include action.NVDAModeFocus, the default, so VoiceOver can always

@@ -7,11 +7,11 @@ import (
 
 // VoiceOver Utility's Web > Navigation settings
 // (https://support.apple.com/guide/voiceover/cpvouwebnavigation/mac), as
-// Preset's VoiceOverNavigateImages, VoiceOverWebAnnouncementsOff and
-// VoiceOverRowColumnNumbersOff set them. The zero value of each is
-// VoiceOver's default. "Navigate webpages by" is DOM order, its default,
-// always: Grouping items isn't simulated, nor are "Group items within" (web
-// tables) and "Always allow keyboard commands to navigate websites".
+// Preset's VoiceOverNavigateImages, VoiceOverWebAnnouncementsOff,
+// VoiceOverRowColumnNumbersOff and VoiceOverGroupTableItems set them. The
+// zero value of each is VoiceOver's default. "Navigate webpages by" is DOM
+// order, its default, always: Grouping items isn't simulated, nor is
+// "Always allow keyboard commands to navigate websites".
 
 // VoiceOverNavigateImages is VoiceOver's "Navigate Images" setting: which
 // images the VoiceOver cursor stops on.

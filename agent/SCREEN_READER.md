@@ -39,7 +39,8 @@ it). By
 default an image with no alt text is not a VoiceOver cursor item: VoiceOver
 only goes to images with alt text (its "Navigate Images" setting; when this
 preset changes it, or turns off VoiceOver's web announcements or its
-speaking of a table cell's row and column numbers, you are told below).
+speaking of a table cell's row and column numbers, or turns on its table
+item grouping, you are told below).
 VoiceOver's interaction keys act on the
 item under its cursor: VO+Shift+Space clicks the mouse there (twice, a
 double-click), VO+Return selects a menu or list item, VO+Backslash opens or
@@ -61,7 +62,10 @@ In a table, the VoiceOver cursor moves by cell (VO+ArrowDown / VO+ArrowUp down
 and up the column; once interacting with VO+Shift+ArrowDown, VO+ArrowRight /
 VO+ArrowLeft keep to the row, else they walk on through the rows and out), and
 VO+R, VO+C and VO+Shift+T say a cell's row header, column header and "row R
-of N, column C of M".
+of N, column C of M". VO+Command+= turns VoiceOver's table item grouping, for the table the cursor is on or in only (nothing off a table), on
+("Table item grouping on") or off: on, VO+ArrowRight / VO+ArrowLeft take a
+table as one item, said by its name and size ("3 rows, 2 columns"), and step
+over it, and only VO+Shift+ArrowDown goes into its cells.
 VoiceOver's sounds are in its feed as "(sound: …)", not speech: "(sound: not
 found)" when it finds nothing, "(sound: boundary)" when its cursor can't move
 past an edge (the page's first or last item, top or bottom line, a table's

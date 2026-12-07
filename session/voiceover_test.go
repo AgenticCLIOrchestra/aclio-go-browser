@@ -58,6 +58,9 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+N", key{base: "n", vo: true}},
 		{"VO+Semicolon", key{base: "Semicolon", vo: true}},
 		{"VO+;", key{base: ";", vo: true}},
+		// Table item grouping, by its character or Playwright's key name.
+		{"VO+Command+=", key{base: "=", vo: true, cmd: true}},
+		{"VO+Command+Equal", key{base: "Equal", vo: true, cmd: true}},
 	} {
 		if got := parseKey(c.in); got != c.want {
 			t.Errorf("parseKey(%q) = %+v, want %+v", c.in, got, c.want)
@@ -490,6 +493,8 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+N", "vo+n", "Control+Alt+n"},
 		{"VO+Semicolon", "vo+;", "Control+Alt+Semicolon"},
 		{"VO+;", "vo+;", "Control+Alt+;"},
+		{"VO+Command+=", "vo+cmd+=", "Control+Alt+Meta+="},
+		{"VO+Command+Equal", "vo+cmd+equal", "Control+Alt+Meta+Equal"},
 	} {
 		k := parseKey(c.key)
 		if !k.vo || k.nvda {
@@ -507,6 +512,7 @@ func TestVoiceOverKeys(t *testing.T) {
 		"VO+Shift+PageDown": "Read the next paragraph", "VO+Shift+PageUp": "Read the previous paragraph",
 		"VO+Shift+A":      "Select all text in the VoiceOver cursor",
 		"VO+Command+Home": "Move to the top of a window", "VO+Command+End": "Move to the lower-right of a window",
+		"VO+Command+=": "Turn table item grouping on or off", "VO+Command+Equal": "Turn table item grouping on or off",
 	} {
 		if got := voCommandDoc(parseKey(in)); got != want {
 			t.Errorf("voCommandDoc(%s) = %q, want %q", in, got, want)

@@ -179,6 +179,12 @@ type voCursor struct {
 	// interacting with (VO-Shift-Down on it), "" when it isn't: only then
 	// do VO-Right / VO-Left keep to a cell's row (votable.go).
 	table string
+	// groupTables is VO-Command-Equals's per-table override of Group items
+	// within (web tables), by the page's URL and the table's index among its
+	// tables (voTableGroupKey), so it is remembered for that table across reloads,
+	// as Apple says: only the table the cursor is in is affected. A table not in it
+	// has the VoiceOver Utility setting (voWebSettings.groupTables).
+	groupTables map[string]bool
 	// untracked is set while cursor tracking is off (VO-Shift-Fn-F3): the
 	// cursor doesn't follow keyboard focus, nor focus the cursor. It is the
 	// tab's, and lasts across its page loads until VO-Shift-Fn-F3 again.
@@ -501,6 +507,9 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 			return voWebJump(a, "Web Spots", "auto web spot", !k.shift)
 		}
 		return voWebJump(a, "Frames", "frame", !k.shift)
+	case (k.cmd || k.meta) && !k.shift && !k.ctrl && !k.alt && !k.nvda && voEquals(k):
+		msg, err := voCursorKey(a, k)
+		return true, msg, err
 	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && voBracket(k) != "":
 		return voWebSpotKey(a, voBracket(k))
 	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && isLetterKey(k):
@@ -2143,7 +2152,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (by line; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp, VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (by line; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T and VO+Command+Y / VO+Command+Shift+Y, VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3, VO+Fn+F4 (twice: the insertion point), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -2224,16 +2233,45 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	// comes to a group, then goes on into its items (VoiceOver interacts
 	// with a web page's groups automatically), and on after its last.
 	all := voFlat(t, t.root, nil)
+	// The walk is what VO-Right / VO-Left go through: all, or with Group items
+	// within (web tables) on, all with each table one item and its items
+	// left out (VO-Shift-Down alone enters it).
+	// The tables are numbered once per key, and only when an override is set.
+	var indexes map[int]int
+	tableGrouped := func(n int) bool {
+		if len(cur.groupTables) == 0 {
+			return a.voWeb.groupTables
+		}
+		if indexes == nil {
+			indexes = voTableIndexes(t)
+		}
+		return voTableGrouped(a, cur, indexes, n)
+	}
 	// onGroup is what the result adds when the cursor lands on group n.
 	onGroup := func(n int) string {
 		if voTreeKind(t, n) != voGroup {
 			return ""
 		}
+		if slices.Contains(tableRoles, t.nodes[n].role) && tableGrouped(n) {
+			return "The VoiceOver cursor is on a table, one item as table item grouping is on: VO+ArrowRight steps over it, VO+Shift+ArrowDown interacts with its cells. "
+		}
 		return "The VoiceOver cursor is on a group: VO+ArrowRight goes on into its items, VO+Shift+ArrowRight steps over it. "
 	}
 	switch {
+	case cmdOnly && voEquals(k):
+		return msg(voGroupTablesKey(a, cur, t, item, stack))
 	case plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft"):
+		all := voFlatGrouped(t, t.root, nil, tableGrouped)
 		at := slices.Index(all, item)
+		if at < 0 {
+			// In a table's items: from the outermost table the cursor is
+			// in, the item the walk has.
+			for _, g := range stack {
+				if at = slices.Index(all, g); at >= 0 {
+					break
+				}
+			}
+		}
 		next := at + 1
 		if k.base == "ArrowLeft" {
 			next = at - 1
@@ -2255,6 +2293,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		return msg(onGroup(all[next]) + voHandled)
 	case shiftOnly && (k.base == "Home" || k.base == "End" || k.base == "Escape"),
 		cmdOnly && (k.base == "Home" || k.base == "End"):
+		all := voFlatGrouped(t, t.root, nil, tableGrouped)
 		// The first or last item of the web page; VO-Shift-Escape ("Jump to
 		// the top level of an app") the top of the page. VO-Command-Home /
 		// End ("Move to the top of a window", "to the lower-right of a
@@ -3279,6 +3318,11 @@ var voWords = map[string]string{
 	"not bold":      "not bold",
 	"not italic":    "not italic",
 	"not underline": "not underline",
+
+	// VO-Command-Equals (voweb.go; low confidence: Apple publishes no
+	// words for it).
+	"groupTablesOn":  "Table item grouping on",
+	"groupTablesOff": "Table item grouping off",
 }
 
 // voClickableRoles are the roles Chromium's ui::IsClickable has (the
