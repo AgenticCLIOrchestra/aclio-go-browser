@@ -1433,6 +1433,22 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		t.Errorf("VO+Shift+Fn+F5: focus on %q, want it on the text area still", activeID())
 	}
 
+	// The pointer over an iframe's empty part: VoiceOver describes the
+	// frame's own web area, as Chromium's hit test stops there.
+	do(t, b, js(`(() => {
+		const f = document.createElement('iframe');
+		f.id = 'pf';
+		f.style.cssText = 'position:fixed;left:0;top:0;width:200px;height:120px';
+		f.srcdoc = '<title>Inner</title><p>Inside frame</p>';
+		document.body.appendChild(f);
+		return new Promise(r => { f.onload = () => r(1); });
+	})()`))
+	browseStep(t, b)
+	browseStep(t, b, hover("#pf"))
+	voOnly("VO+Fn+F5", []string{"Inner", "HTML content"})
+	do(t, b, js(`document.getElementById('pf').remove()`))
+	browseStep(t, b)
+
 	// No VO key reached the page; VO+Tab lets the next one through, as the
 	// keys VO+ stands for.
 	keys := func() string {

@@ -2649,12 +2649,12 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		// "Move the VoiceOver cursor to the mouse pointer": the item under
 		// it, said (focused when it can take focus) as any move.
 		x, y := voPointer(a)
-		n, err := voPointerItem(a, t, x, y)
+		n, area, err := voPointerItem(a, t, x, y)
 		if err != nil {
 			return nil, err
 		}
 		if n < 0 {
-			said, err := voWebAreaSpeech(a)
+			said, err := voAreaSpeech(a, t, area)
 			if err != nil {
 				return nil, err
 			}
@@ -4139,12 +4139,12 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		if err != nil {
 			return nil, true, err
 		}
-		n, err := voPointerItem(a, t, x, y)
+		n, area, err := voPointerItem(a, t, x, y)
 		if err != nil {
 			return nil, true, err
 		}
 		if n < 0 {
-			said, err := voWebAreaSpeech(a)
+			said, err := voAreaSpeech(a, t, area)
 			if err != nil {
 				return nil, true, err
 			}
@@ -4362,24 +4362,45 @@ func voPointerMoved(a *announcer, x, y float64) {
 // voPointerItem is VoiceOver's item in t under the pointer at (x, y) (the
 // item the node there is in, as its hit test finds it, going into child
 // frames and taking only a node whose box holds the point), -1 for none:
-// nothing there but the web area.
-func voPointerItem(a *announcer, t *voTree, x, y float64) (int, error) {
+// nothing there but a web area. area is that web area's node when it is a
+// child frame's (the hit test stops at the frame's own web area), -1 for the
+// page's.
+func voPointerItem(a *announcer, t *voTree, x, y float64) (item, area int, err error) {
 	var res struct {
-		BackendNodeID int `json:"backendNodeId"`
+		BackendNodeID int    `json:"backendNodeId"`
+		FrameID       string `json:"frameId"`
 	}
 	if err := cdpSend(a.cdp, "DOM.getNodeForLocation", map[string]any{
 		"x": int(math.Floor(x)), "y": int(math.Floor(y)),
 	}, &res); err != nil {
 		// No node at the point (outside the viewport): the web area.
-		return -1, nil //nolint:nilerr // CDP reports no node as an error
+		return -1, -1, nil //nolint:nilerr // CDP reports no node as an error
 	}
 	n, ok := t.byBackend[res.BackendNodeID]
 	if !ok {
-		return -1, nil
+		// A node the tree has none for (a frame's <html>): the web area of
+		// the frame it is in.
+		frames, _ := childFrames(a.cdp)
+		for _, f := range frames {
+			if f.id == res.FrameID {
+				if w, ok := t.byBackend[f.doc]; ok {
+					return -1, w, nil
+				}
+			}
+		}
+		return -1, -1, nil
 	}
 	for p := n; p >= 0; p = t.nodes[p].parent {
 		if it, _ := voLocate(t, p); it >= 0 {
-			return it, nil
+			return it, -1, nil
+		}
+	}
+	// The web area the node is in, when a child frame's.
+	area = -1
+	for p := n; p >= 0; p = t.nodes[p].parent {
+		if p != t.root && t.nodes[p].role == "RootWebArea" {
+			area = p
+			break
 		}
 	}
 	// The element there is no item (a paragraph's own box): the item inside
@@ -4412,11 +4433,20 @@ func voPointerItem(a *announcer, t *voTree, x, y float64) (int, error) {
 				minY, maxY = min(minY, quad[i+1]), max(maxY, quad[i+1])
 			}
 			if x >= minX && x <= maxX && y >= minY && y <= maxY {
-				return d, nil
+				return d, -1, nil
 			}
 		}
 	}
-	return -1, nil
+	return -1, area, nil
+}
+
+// voAreaSpeech is VoiceOver's description of the web area at node area of t
+// (a child frame's: its title, then "HTML content"), the page's for -1.
+func voAreaSpeech(a *announcer, t *voTree, area int) ([]string, error) {
+	if area < 0 {
+		return voWebAreaSpeech(a)
+	}
+	return []string{strings.Join(strings.Fields(t.nodes[area].name), " "), "HTML content"}, nil
 }
 
 // insertionPointJS is where the caret is in the text item this is (a text
