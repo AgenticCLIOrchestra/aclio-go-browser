@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - An `<hr>` or `role="separator"` without a value says its orientation before "splitter" ("horizontal splitter", "vertical splitter" with `aria-orientation="vertical"`; `preset/announce.go`: `roleWord`, `separatorOrientation`). A splitter control (a focusable separator with a value) is still a "splitter" (medium confidence)
   - An image without alt text, which the cursor reaches when Navigate Images is Always, says its file name (the src's last path segment, decoded, without the query) before "image" ("red apple.png", "image"; `voImageSrc`, `imageFileName`). One with a `data:` or `blob:` URL, a path ending in "/", or no src, is still a bare "image" (low-medium confidence)
 - NVDA is unchanged: its browse mode list markers (`session/browse.go`) and its separator wording aren't touched
-- `TestE2EVoiceOverListMarkers` covers `<ul>`, `<ol>`, `<hr>`, a vertical separator, VO-P and the Item Chooser; `TestE2EVoiceOverNavigateImages` an image with a file name
+- `TestE2EVoiceOverListMarkers` covers `<ul>`, `<ol>`, `<hr>`, a vertical separator, VO-P and the Item Chooser; `TestE2EVoiceOverListMarkerEdges` VO-S on an `<ol>` item, an empty list item and a list item with a link in it; `TestE2EVoiceOverListMarkerGroupItems` the cursor on list items with a link or a nested list; `TestE2EVoiceOverNavigateImages` an image with a file name
 
 ## [0.198.2] - 2026-12-07
 

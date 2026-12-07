@@ -1997,8 +1997,27 @@ func TestE2EVoiceOverListMarkerEdges(t *testing.T) {
 		items = append(items, it.text)
 	}
 	a.mu.Unlock()
-	t.Logf("items %q", items)
-	if len(items) < 3 || items[0] != "1. Wash the fruit. Then dry it." || items[1] != "After empty" || items[2] != "bullet See" {
-		t.Errorf("Item Chooser %q", items)
+	want := []string{"1. Wash the fruit. Then dry it.", "After empty", "bullet See", "docs link", "now"}
+	if !reflect.DeepEqual(items, want) {
+		t.Errorf("Item Chooser %q, want %q", items, want)
+	}
+}
+
+// The cursor says a list item's marker before its first text when the item
+// has a link or a nested list in it, as the Item Chooser lists it.
+func TestE2EVoiceOverListMarkerGroupItems(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Lists</title>
+<ul><li>See <a href="#x">docs</a> now</li></ul>
+<ul><li>Fruit<ul><li>Apple</li></ul></li></ul>`), "/")
+	var all [][]string
+	for range 6 {
+		_, vo, _ := browseStep(t, b, press("VO+ArrowRight"))
+		all = append(all, vo)
+	}
+	for i, want := range map[int][]string{1: {"bullet", "See"}, 5: {"bullet", "Fruit"}} {
+		if !reflect.DeepEqual(all[i], want) {
+			t.Errorf("VO+ArrowRight %d: %q, want %q", i+1, all[i], want)
+		}
 	}
 }

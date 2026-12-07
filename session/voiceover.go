@@ -4709,7 +4709,7 @@ func voGroupItemMarker(t *voTree, n int) string {
 		if t.nodes[p].role != "listitem" || t.nodes[p].ignored {
 			continue
 		}
-		if voTreeKind(t, p) != voGroup {
+		if voTreeKind(t, p) == voLeaf {
 			return ""
 		}
 		if items := voItems(t, p); len(items) > 0 && items[0] == n {
