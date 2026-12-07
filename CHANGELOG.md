@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.207.0] - 2026-12-07
+
+### Added
+- NVDA's menuStart: a `role="menu"` element that goes from ignored to shown in Chromium's tree takes NVDA's focus while the page's focus stays where it was (`session/menustart.go`). Chromium fires its menu-popup-start event only on that change (`ax_event_generator.cc` `OnIgnoredChanged`; not for a menu created, "Do not fire MENU_POPUP_START merely because a menu is created"), Windows' EVENT_SYSTEM_MENUPOPUPSTART, and NVDA's `IAccessibleHandler.processMenuStartWinEvent` gives the menu a focus event (`processFocusNVDAEvent(menu, force=True)`) after its batch's focus events:
+  - NVDA speaks it as focus, the ancestors it enters, then "Actions", "menu"; browse mode switches to focus mode with its sound (POPUPMENU is in `ALWAYS_SWITCH_TO_PASS_THROUGH_ROLES`; "Menus sometimes get focus due to menuStart events"); NVDA+Tab and the navigator have the menu (NVDA+Tab without "focused"). `document.activeElement` is unchanged
+  - A focus event to a menu or menu item in the same batch wins (its `validFocus` check against ROLE_SYSTEM_MENUPOPUP / ROLE_SYSTEM_MENUITEM: `preset.NVDAMenuFocus`): a menu shown with its first item focused says only the item. A menu shown as another element is focused takes NVDA's focus after it
+  - Hiding the menu (menuEnd) with no focus event in its batch has NVDA look for the real focus 50 ms later (`processFakeFocusWinEvent` / `_fakeFocus`): with NVDA's focus still on the menu, the focused element is spoken again as any focus change, browse mode switching back; with NVDA's focus on it already, nothing. Changes to the page's focused element meanwhile aren't NVDA's focus's, so NVDA says nothing for them
+  - Checked in Chrome with CDP (each node's `ignored` flag and AX node id): `visibility:hidden`, `aria-hidden`, `display:none`, the `hidden` attribute and a class with `display:none`, on the menu or an ancestor, keep it in the tree as the same ignored node, so revealing it by any of them counts. The page checks its menus once the task that changed them ended (`announcerJS`'s menu entries)
+  - Asleep, nothing happens; NVDA's speech modes apply as usual. VoiceOver hears none of it: its focus, cursor and feed stay the page's (`voFocused`)
+- `TestE2EMenuStartFocus`, `TestNVDAMenuStartRoles` and `TestAnnounceNVDAContext` cover it; the README's NVDA section describes it
+
+### Changed
+- Version bump to 0.207.0, past 0.206.1 (NVDA deferring invalid and autocomplete speech), which is already on master
+
 ## [0.206.1] - 2026-12-07
 
 ### Fixed
@@ -2444,6 +2458,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.207.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.206.1...v0.207.0
 [0.206.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.206.0...v0.206.1
 [0.206.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.205.0...v0.206.0
 [0.205.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.204.0...v0.205.0

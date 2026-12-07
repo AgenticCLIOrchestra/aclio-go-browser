@@ -154,8 +154,8 @@ func voWatchCursor(a *announcer) {
 			}
 		}
 	}
-	if a.last != nil && a.last.NodeID == id {
-		w.snap = voAlone(a.last)
+	if f := voFocused(a); f != nil && f.NodeID == id {
+		w.snap = voAlone(f)
 	} else if fe, err := focusedOf(a.cdp, obj); err == nil && fe != nil {
 		w.snap = voAlone(fe)
 	}
@@ -173,19 +173,20 @@ func voAlone(fe *preset.FocusedElement) *preset.FocusedElement {
 // cursor as focus speech heard of it last, when it is the element that had
 // focus: its changes are VoiceOver's to hear from now on.
 func voCursorFocusLost(a *announcer) {
-	if a.vo != nil && a.last != nil && a.last.NodeID != 0 && a.vo.watch.page == a.page && a.vo.watch.backend == a.last.NodeID {
-		a.vo.watch.snap = voAlone(a.last)
+	if f := voFocused(a); a.vo != nil && f != nil && f.NodeID != 0 && a.vo.watch.page == a.page && a.vo.watch.backend == f.NodeID {
+		a.vo.watch.snap = voAlone(f)
 	}
 }
 
 // voFocusedNode reports whether the element with backendDOMNodeId id is the
 // focused element or its active descendant.
 func voFocusedNode(a *announcer, id int) bool {
-	if a.last == nil || id == 0 {
+	f := voFocused(a)
+	if f == nil || id == 0 {
 		return false
 	}
-	ad := a.last.ActiveDescendant
-	return a.last.NodeID == id || ad != nil && ad.NodeID == id
+	ad := f.ActiveDescendant
+	return f.NodeID == id || ad != nil && ad.NodeID == id
 }
 
 // voCursorChange handles a cursor entry from src's queue (its JSON): the

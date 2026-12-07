@@ -296,7 +296,7 @@ func voCellPlace(a *announcer, t *voTree, n int) *preset.BrowseTableCell {
 // is untouched.
 func voCellBeforeFocus(a *announcer, t *voTree, n int, before, place *preset.BrowseTableCell) func() {
 	node := t.nodes[n]
-	if before == nil || place == nil || !node.focusable || node.backend == 0 || a.last != nil && a.last.NodeID == node.backend {
+	if before == nil || place == nil || !node.focusable || node.backend == 0 || voFocusID(a) == node.backend {
 		return func() {}
 	}
 	var cp preset.FocusedElement

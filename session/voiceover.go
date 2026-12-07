@@ -1099,10 +1099,10 @@ func voCursorNode(a *announcer, buf *vbuf) int {
 
 // voFocusID is the focused element's backendDOMNodeId, 0 for none.
 func voFocusID(a *announcer) int {
-	if a.last == nil {
-		return 0
+	if fe := voFocused(a); fe != nil {
+		return fe.NodeID
 	}
-	return a.last.NodeID
+	return 0
 }
 
 // voNext is the first of items after VoiceOver's cursor (forward), or the
@@ -1332,7 +1332,8 @@ func voTakesTyping(b *Browser) bool {
 
 // inTextField reports whether focus is in a field that takes typed text.
 func inTextField(a *announcer) bool {
-	return a.last != nil && a.last.Editable
+	fe := voFocused(a)
+	return fe != nil && fe.Editable
 }
 
 // typeThroughVoiceOverKeys types text key by key while VoiceOver takes
@@ -2817,7 +2818,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		return msg("VoiceOver moved its cursor to the linked item. " + onGroup(target) + voHandled)
 	case voGestureID(k) == "vo+fn+shift+f4":
 		// "Move the VoiceOver cursor to the keyboard focus".
-		if a.last == nil || a.last.NodeID == 0 {
+		if f := voFocused(a); f == nil || f.NodeID == 0 {
 			said, err := voDescribeFocus(a)
 			if err != nil {
 				return nil, err
@@ -2826,7 +2827,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			sayVO(a, said...)
 			return msg("Nothing has keyboard focus: the VoiceOver cursor went to the web area. " + voHandled)
 		}
-		n, ok := t.byBackend[a.last.NodeID]
+		n, ok := t.byBackend[voFocusID(a)]
 		if ok {
 			n, _ = voLocate(t, n)
 		}
@@ -2848,7 +2849,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if n < 0 || !t.nodes[n].focusable || t.nodes[n].backend == 0 {
 			return msg("The item under the VoiceOver cursor can't take keyboard focus: focus stayed where it was, and nothing was said. " + voHandled)
 		}
-		if a.last != nil && a.last.NodeID == t.nodes[n].backend {
+		if f := voFocused(a); f != nil && f.NodeID == t.nodes[n].backend {
 			return msg("Keyboard focus is on the item under the VoiceOver cursor already: nothing changed. " + voHandled)
 		}
 		if _, err := voFocusBackend(a, t.nodes[n].backend); err != nil {
@@ -2984,7 +2985,7 @@ func voFocus(a *announcer, t *voTree, n int) (bool, error) {
 // it sets off (a live region a focus handler updates): VoiceOver's own
 // words for the item would only repeat it.
 func voFocusBackend(a *announcer, id int) (bool, error) {
-	if a.last != nil && a.last.NodeID == id {
+	if f := voFocused(a); f != nil && f.NodeID == id {
 		return false, nil
 	}
 	obj, err := resolveBackend(a.cdp, id, voGroupName)
@@ -3001,7 +3002,8 @@ func voFocusBackend(a *announcer, id int) (bool, error) {
 		return false, err
 	}
 	processLocked(a) // its focus event speaks it
-	return a.last != nil && a.last.NodeID == id, nil
+	f := voFocused(a)
+	return f != nil && f.NodeID == id, nil
 }
 
 // voGroupName is the CDP object group of the VoiceOver cursor's element
@@ -3301,8 +3303,8 @@ func voCallBackend(a *announcer, id int, fn string, args ...any) error {
 // focused element when n has focus (with the active descendant VoiceOver
 // reads in it), else n alone; nil when it can't be read.
 func voItemElement(a *announcer, t *voTree, n int) *preset.FocusedElement {
-	if a.last != nil && a.last.NodeID != 0 && a.last.NodeID == t.nodes[n].backend {
-		return a.last
+	if f := voFocused(a); f != nil && f.NodeID != 0 && f.NodeID == t.nodes[n].backend {
+		return f
 	}
 	return voElement(a, t, n)
 }
@@ -4685,17 +4687,17 @@ func voCursorItem(a *announcer) (*voTree, int, error) {
 func voCursorElement(a *announcer) *preset.FocusedElement {
 	t, n, err := voCursorItem(a)
 	if err != nil || n < 0 {
-		return a.last
+		return voFocused(a)
 	}
 	if fe := voItemElement(a, t, n); fe != nil {
-		if fe == a.last {
+		if fe == voFocused(a) {
 			// The cursor followed focus: focus is in it, not on a group
 			// it hasn't interacted with.
 			return fe
 		}
 		return voAsGroup(t, n, fe)
 	}
-	return a.last
+	return voFocused(a)
 }
 
 // voAsGroup is fe, item n's element, marked as a group the VoiceOver
@@ -4749,7 +4751,7 @@ func noteItemHint(a *announcer, fe *preset.FocusedElement) {
 // focus, read as it is now: preset.Announce's full announcement of it,
 // without the containers it is in; with nothing focused, the web area.
 func voDescribeFocus(a *announcer) ([]string, error) {
-	fe := a.last
+	fe := voFocused(a)
 	if fe != nil {
 		if id, err := focusObject(a); err == nil && id != "" {
 			if now, err := focusedOf(a.cdp, id); err == nil && now != nil {

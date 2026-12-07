@@ -88,7 +88,7 @@ func voiceOverEditing(a *announcer) bool {
 	if a == nil || a.cdp == nil || modeOf(a.nvda) != action.NVDAModeFocus || (a.nvda != nil && a.nvda.inReview) {
 		return false
 	}
-	return preset.NVDAEditable(a.last)
+	return preset.NVDAEditable(voFocused(a))
 }
 
 // voiceOverCaretOf reads a's focused field for VoiceOver, its offsets in

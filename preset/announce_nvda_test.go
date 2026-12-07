@@ -169,6 +169,20 @@ func TestAnnounceNVDAContext(t *testing.T) {
 		t.Errorf("VoiceOver into menu bar = %q, want its menu bar", got)
 	}
 
+	// A menu NVDA's focus moves to on a menuStart (shown while the page's
+	// focus stays on its button) is spoken as focus: the ancestors it
+	// enters, then its name and "menu"; focus coming back to the button
+	// enters the button's.
+	trigger := &FocusedElement{Role: ptr("button"), Name: ptr("Actions"), NodeID: 22, Context: []ContextItem{{Role: "main"}}}
+	popup := &FocusedElement{Role: ptr("menu"), Name: ptr("Actions"), NodeID: 23, Context: []ContextItem{
+		{Role: "main"}, {Role: "region", Name: "Tools"}}}
+	if got, want := AnnounceNVDA(nil, nil, popup, trigger), []string{"Tools", "region", "Actions", "menu"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("menuStart = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, nil, trigger, popup), []string{"Actions", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("back from the menu = %q, want %q", got, want)
+	}
+
 	// A table cell focus enters says where it is, as a focused cell does:
 	// its row's and column's headers and numbers, as they changed. Rows stay
 	// silent.
