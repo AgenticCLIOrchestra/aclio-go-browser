@@ -205,6 +205,7 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 		session.SetVoiceOverCapsLock(b, !p.VoiceOverCapsLockOff)
 		session.SetVoiceOverModifierKeys(b, p.VoiceOverModifierKeys)
 		session.SetVoiceOverTableRowHeader(b, !p.VoiceOverTableRowHeaderOff)
+		session.SetVoiceOverNavigateBy(b, p.VoiceOverNavigateBy)
 		session.SetVoiceOverNavigateImages(b, p.VoiceOverNavigateImages)
 		session.SetVoiceOverWebAnnouncements(b, !p.VoiceOverWebAnnouncementsOff)
 		session.SetVoiceOverRowColumnNumbers(b, !p.VoiceOverRowColumnNumbersOff)

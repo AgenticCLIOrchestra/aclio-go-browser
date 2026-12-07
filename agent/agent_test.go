@@ -629,6 +629,7 @@ func TestVoiceOverWebNavigationInPrompt(t *testing.T) {
 		{func(p *preset.Preset) { p.VoiceOverWebAnnouncementsOff = true }, "VoiceOver's web announcements are off"},
 		{func(p *preset.Preset) { p.VoiceOverRowColumnNumbersOff = true }, "VO+Shift+T still says them"},
 		{func(p *preset.Preset) { p.VoiceOverGroupTableItems = true }, "VoiceOver's table item grouping is on"},
+		{func(p *preset.Preset) { p.VoiceOverNavigateBy = preset.VoiceOverNavigateGrouping }, "VoiceOver navigates webpages by grouping items"},
 		{func(p *preset.Preset) {
 			p.VoiceOverWebRotor = []preset.VoiceOverRotorList{preset.VoiceOverRotorImages, preset.VoiceOverRotorHeadings}
 		}, "has these lists, in this order: Images, Headings"},

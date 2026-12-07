@@ -203,6 +203,18 @@ type Preset struct {
 	// says its column's header text. VO+C still says it. NVDA's table
 	// speech is unaffected.
 	VoiceOverTableRowHeaderOff bool
+	// VoiceOverNavigateBy is VoiceOver Utility's Web > Navigation >
+	// "Navigate webpages by", for a preset that perceives the focused
+	// element: the zero value is VoiceOver's default, DOM order. Grouping
+	// items ("Move the VoiceOver cursor from one group of information to the
+	// next, such as from one paragraph to the next paragraph") has
+	// VO+ArrowRight / VO+ArrowLeft move by paragraph-level groups (a
+	// paragraph, heading, list item, cell, or a run of text between block
+	// boundaries), each read whole as VO+P reads it, and VO+ArrowUp /
+	// VO+ArrowDown to the group above or below on the screen;
+	// VO+Shift+ArrowDown reaches a group's links and controls one by one.
+	// Apple prints no words for it: low confidence. NVDA is unaffected.
+	VoiceOverNavigateBy VoiceOverNavigateBy
 	// VoiceOverNavigateImages is VoiceOver Utility's Web > Navigation >
 	// "Navigate Images", for a preset that perceives the focused element:
 	// the zero value is VoiceOver's default, With Descriptions (the

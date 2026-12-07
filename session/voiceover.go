@@ -647,10 +647,11 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 		sayVOOwn(a, voWords["lockOff"])
 		return handled("VoiceOver unlocked its VO modifier: keys reach the page and NVDA as before.")
 	}
-	if plainVO && (k.base == "ArrowUp" || k.base == "ArrowDown") && !k.fn && a.page != nil {
+	if plainVO && (k.base == "ArrowUp" || k.base == "ArrowDown") && !k.fn && a.page != nil && a.voWeb.navigateBy != preset.VoiceOverNavigateGrouping {
 		// Off a control VoiceOver interacts with and a table, these keys are
-		// the rotor's: one fetch of the page serves the check and the step
-		// (voCursorKey would fetch its tree besides).
+		// the rotor's in DOM order: one fetch of the page serves the check
+		// and the step (voCursorKey would fetch its tree besides). Navigating
+		// by grouping items, voCursorKey moves by the screen instead.
 		if cur := voCursorOf(a); cur.control == "" && cur.table == "" {
 			buf, err := voBuf(a)
 			if err != nil {
@@ -1943,6 +1944,11 @@ type voTree struct {
 	// images is VoiceOver's Navigate Images setting ("" for With
 	// Descriptions; see voweb.go and voImageSkipped).
 	images preset.VoiceOverNavigateImages
+	// grouping is set when VoiceOver navigates webpages by grouping items
+	// (its Navigate webpages by setting; see voweb.go and
+	// voGroupingNode), groupingOf voGroupingNode's answers.
+	grouping   bool
+	groupingOf map[int]bool
 }
 
 // voGroupRoles are the roles VoiceOver reads as a group: an item of its own
@@ -1998,6 +2004,7 @@ func buildVoTree(a *announcer) (*voTree, error) {
 	t := voTreeOf(nodes)
 	t.noLinkWord, t.linkTone = voLinksSilent(a.voText), voLinkTonePlayed(a.voText)
 	t.images = a.voWeb.images
+	t.grouping = a.voWeb.navigateBy == preset.VoiceOverNavigateGrouping
 	voNoteMisspelled(a, t)
 	return t, nil
 }
@@ -2057,6 +2064,15 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 	n := t.nodes[i]
 	if n.ignored {
 		return voTransparent
+	}
+	if voGroupingNode(t, i) {
+		// Navigate webpages by Grouping items: a group of information, one
+		// item; with links or controls in it, they are its items, reached
+		// by interacting with it (VO-Shift-Down).
+		if voHasInner(t, i) {
+			return voGroup
+		}
+		return voLeaf
 	}
 	switch n.role {
 	case "StaticText":
@@ -2432,6 +2448,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if slices.Contains(tableRoles, t.nodes[n].role) && tableGrouped(n) {
 			return "The VoiceOver cursor is on a table, one item as table item grouping is on: VO+ArrowRight steps over it, VO+Shift+ArrowDown interacts with its cells. "
 		}
+		if voGroupingNode(t, n) {
+			return "The VoiceOver cursor is on a group of information, read whole as VoiceOver navigates by grouping items: VO+ArrowRight goes on to the next group, VO+Shift+ArrowDown interacts with it to reach its links and controls one by one. "
+		}
 		return "The VoiceOver cursor is on a group: VO+ArrowRight goes on into its items, VO+Shift+ArrowRight steps over it. "
 	}
 	switch {
@@ -2450,10 +2469,11 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			}
 		}
 		if at < 0 {
-			// In a table's items: from the outermost table the cursor is
-			// in, the item the walk has.
-			for _, g := range stack {
-				if at = slices.Index(all, g); at >= 0 {
+			// In a grouped table's or a group of information's items
+			// (grouping items): from the innermost group the cursor is in
+			// that the walk has, as one item.
+			for i := len(stack) - 1; i >= 0; i-- {
+				if at = slices.Index(all, stack[i]); at >= 0 {
 					break
 				}
 			}
@@ -2650,7 +2670,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if item >= 0 {
 			from = max(slices.Index(all, item), 0)
 		}
-		voReadAttrsAll(a, t, all[from:], func(n int) { sayVO(a, voSpeak(a, t, n)...) })
+		voReadAttrsAll(a, t, voReadOnce(t, all[from:]), func(n int) { sayVO(a, voSpeak(a, t, n)...) })
 		if len(all) > from {
 			voSetItem(cur, t, all[len(all)-1])
 		}
@@ -2662,7 +2682,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if item < 0 || to < 0 {
 			return msg("The VoiceOver cursor is at the top of the web page: there is nothing before it to read. " + voHandled)
 		}
-		for _, n := range all[:to+1] {
+		for _, n := range voReadOnce(t, all[:to+1]) {
 			sayVO(a, voSpeak(a, t, n)...)
 		}
 		return msg("VoiceOver read from the top of the web page to the VoiceOver cursor, which stayed where it was. " + voHandled)
@@ -2737,6 +2757,22 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		sayVOOwn(a, voAttributesSpeech(*f))
 		return msg("VoiceOver spoke the text attributes of the text at the VoiceOver cursor (its size, bold, italic, underline, strikethrough, a colour other than black, a spelling error; Chromium gives VoiceOver no font name). " + voHandled)
+	case plainMods && (k.base == "ArrowUp" || k.base == "ArrowDown") && t.grouping:
+		// Navigate webpages by Grouping items: movement "in any
+		// direction", to the group above or below on the screen
+		// (voGroupingVertical), off a table's cells and a control
+		// VoiceOver interacts with, as below.
+		down := k.base == "ArrowDown"
+		dir := map[bool]string{true: "below", false: "above"}[down]
+		n, ok := voGroupingVertical(a, t, voFlatGrouped(t, t.root, nil, tableGrouped), item, down)
+		if !ok {
+			sayVO(a, voSoundBoundary)
+			return msg(fmt.Sprintf("There is no group %s the VoiceOver cursor on the screen: it didn't move (VoiceOver plays its boundary sound). %s", dir, voHandled))
+		}
+		if err := moveTo(n); err != nil {
+			return nil, err
+		}
+		return msg(fmt.Sprintf("VoiceOver moved its cursor to the group %s, by its place on the screen (it navigates by grouping items). %s%s", dir, onGroup(n), voHandled))
 	case plainMods && (k.base == "ArrowUp" || k.base == "ArrowDown"):
 		// "Move the VoiceOver cursor up / down", off a table's cells
 		// (votable.go) and a control VoiceOver interacts with
@@ -2877,7 +2913,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		// "Read the visible contents of the window": the items with a box
 		// in the viewport, as VO-A reads them; the cursor stays.
 		var visible []int
-		for _, n := range voVisibleItems(a, t, all) {
+		for _, n := range voVisibleItems(a, t, voReadOnce(t, all)) {
 			visible = append(visible, n)
 			sayVO(a, voSpeak(a, t, n)...)
 		}
@@ -3016,6 +3052,9 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 			return []string{m, voStaticText(t, n)}
 		}
 		return []string{voStaticText(t, n)}
+	}
+	if said := voGroupingSpeech(t, n); said != nil {
+		return said
 	}
 	var marker []string // a list item's marker, said first
 	if node.role == "listitem" && voTreeKind(t, n) == voLeaf {
@@ -3934,10 +3973,11 @@ var voBlockRoles = map[string]bool{
 }
 
 // voBlock is the paragraph item n is in: the nearest paragraph, heading,
-// list item, cell, … around it, else the item.
+// list item, cell, … around it (navigating by grouping items, a run of text
+// that is one group too: voGroupingNode), else the item.
 func voBlock(t *voTree, n int) int {
 	for p := n; p >= 0 && p != t.root; p = t.nodes[p].parent {
-		if voBlockRoles[t.nodes[p].role] && !t.nodes[p].ignored {
+		if (voBlockRoles[t.nodes[p].role] && !t.nodes[p].ignored) || voGroupingNode(t, p) {
 			return p
 		}
 	}
@@ -3949,9 +3989,15 @@ func voBlock(t *voTree, n int) int {
 // link, at its "link").
 func voParagraph(t *voTree, n int) (string, int) {
 	block := voBlock(t, n)
-	if nd := t.nodes[n]; block == n && nd.role != "link" && !voBlockRoles[nd.role] {
+	if nd := t.nodes[n]; block == n && nd.role != "link" && !voBlockRoles[nd.role] && !voGroupingNode(t, n) {
 		return voItemLine(t, n), 0
 	}
+	return voParagraphIn(t, block, n)
+}
+
+// voParagraphIn is block's text as voParagraph reads it, "link" before each
+// link's text, and where item n's text starts in it, in runes.
+func voParagraphIn(t *voTree, block, n int) (string, int) {
 	var parts []string
 	at, pos := -1, 0
 	link := false // inside a link whose "link" isn't said yet
