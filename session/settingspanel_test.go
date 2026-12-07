@@ -77,10 +77,31 @@ func TestSettingsPanel(t *testing.T) {
 	if got, want := step(a, "Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("object presentation Space: %q, want %q", got, want)
 	}
-	a.nvda.settingsPanel = nil
+	// Focus mode with an announced element, so closing needs no page.
+	a.last = &preset.FocusedElement{}
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
+	if a.nvda.settingsPanel != nil {
+		t.Error("still open after Escape")
+	}
 	if !a.nvda.settings.ReportKeyboardShortcuts {
 		t.Error("Escape saved the change")
 	}
+
+	// A shared access key moves focus from control to control.
+	open(a, panelDocumentFormatting)
+	var seen []string
+	for range 4 {
+		step(a, "Alt+C")
+		d := a.nvda.settingsPanel
+		seen = append(seen, d.ctls[d.focus].label)
+	}
+	if want := []string{"&Colors", "Arti&cles", "&Clickable", "&Colors"}; !reflect.DeepEqual(seen, want) {
+		t.Errorf("Alt+C: %q, want %q", seen, want)
+	}
+	if a.nvda.settings.ReportColor != preset.NVDADefaults().ReportColor {
+		t.Error("a shared access key toggled a check box")
+	}
+	a.nvda.settingsPanel = nil
 
 	// Browse mode: the spin controls.
 	if got, want := open(a, panelBrowseMode), []string{

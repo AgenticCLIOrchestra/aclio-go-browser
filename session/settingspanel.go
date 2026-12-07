@@ -396,21 +396,34 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		return name + " dialog is open: that command isn't simulated there, and the key didn't reach the page."
 	case k.alt && !k.ctrl && singleChar(k):
 		r, _ := utf8.DecodeRuneInString(strings.ToLower(k.base))
+		// Controls sharing the key: each press goes to the next one after
+		// the focused control, wrapping; a lone check box is also toggled.
+		var hits []int
 		for _, i := range panelTabOrder(d) {
 			if i < 0 {
 				continue
 			}
 			if _, acc := stripAccel(nvdalocale.T(localeOf(a), "", d.ctls[i].label)); acc == r {
-				commitSpin(d)
-				d.focus = i
-				if d.ctls[i].kind == ctlCheck {
-					d.vals[i] = 1 - d.vals[i]
-					saySettingsControl(a, d)
-					return name + ": toggled that check box (not saved until OK)."
-				}
-				saySettingsControl(a, d)
-				return name + ": focus moved to that control."
+				hits = append(hits, i)
 			}
+		}
+		if len(hits) > 0 {
+			commitSpin(d)
+			i := hits[0]
+			for _, h := range hits {
+				if h > d.focus {
+					i = h
+					break
+				}
+			}
+			d.focus = i
+			if len(hits) == 1 && d.ctls[i].kind == ctlCheck {
+				d.vals[i] = 1 - d.vals[i]
+				saySettingsControl(a, d)
+				return name + ": toggled that check box (not saved until OK)."
+			}
+			saySettingsControl(a, d)
+			return name + ": focus moved to that control."
 		}
 		return name + ": no control has that access key."
 	case k.base == "Tab" && !k.ctrl && !k.alt:

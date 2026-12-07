@@ -1149,7 +1149,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
   - **Keys:** focus starts on the panel's first control (`setPostInitFocus`). Tab and Shift+Tab move between the
     controls, skipping a disabled one; Space toggles a check box; the arrows (and Home / End) choose a combo box's
     option; ArrowUp / ArrowDown step a spin control, and digits type a number over it (Backspace deletes), kept in its
-    range as focus leaves it; Alt plus a label's access key goes to its control, toggling a check box. Enter is OK
+    range as focus leaves it; Alt plus a label's access key goes to its control, toggling a check box when it is the only one with that key; a shared key moves on to the next control with it. Enter is OK
     (the default button) from any control: the settings are saved as `onSave` writes them, as
     `session.SetNVDASettings` would set them, and take effect at once. Escape (or Cancel) drops them. Either way NVDA
     speaks the document's focus again, as the Elements List's Escape does. Other NVDA commands do nothing while it is
