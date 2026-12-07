@@ -152,12 +152,18 @@ func voMultiStopKey(k key) bool {
 // out of it, a move or jump elsewhere), and reports what to add to the key's
 // result, "" when it goes on.
 func voMultiSelectLeft(a *announcer) string {
-	if !voMultiSelecting(a) {
+	if a.vo == nil || a.page == nil {
 		return ""
 	}
-	cur := voCursorOf(a)
-	t := cur.keyTree // read by the key's own cursor command
-	cur.keyTree = nil
+	cur := a.vo.cursors[a.page]
+	if cur == nil {
+		return ""
+	}
+	t := cur.keyTree  // read by the key's own cursor command
+	cur.keyTree = nil // dropped even when the mode is off
+	if cur.multi == "" {
+		return ""
+	}
 	if t == nil {
 		var err error
 		if t, err = buildVoTree(a); err != nil {
