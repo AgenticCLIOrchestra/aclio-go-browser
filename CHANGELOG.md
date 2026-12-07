@@ -12,7 +12,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A "Window Spots" rotor list (`preset.VoiceOverRotorWindowSpots`; Apple's [rotor page](https://support.apple.com/guide/voiceover/mchlp2719/mac) names it: "such as Window Spots, Headings, or Audio Graphs"), holding exactly the items VO+] / VO+[ walk: the web spots created and the auto web spots, in the page's order (`voWindowSpotItems`). It is in `preset.VoiceOverRotorDefault` just before Web Spots (Apple does not say where it sits: low confidence), so VO+U and the rest still start on Headings. It is shown always and never counted by the webpage summary or VO+Shift+I
 
 ### Changed
-- Version bump to 0.209.0, past 0.208.0, which is already on master
 - The rotor's Web Spots list starts with the web spots created with VO+Command+Shift+} for the tab and URL, the sweet spot at the very top ("appears first in the list of web spots in the VoiceOver rotor") and the others in the page's order, then the auto web spots, each item once. VO+Command+N / Shift+N keep to the auto web spots
 - Rotor steps (VO+Command+ArrowDown / ArrowUp, VO+ArrowDown / ArrowUp, Quick Nav) go to the nearest item in the page's order, whatever order the list shows them in
 - NVDA is unchanged: its Elements List never reads the rotor's lists or the web spots
