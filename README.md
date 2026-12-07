@@ -1794,7 +1794,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **figure:** a `<figure>` or `role="figure"` (gecko_ia2's role branch is keyed `Iaccessible::role`, which never
     matches, so a plain grouping doesn't count).
   - **menuItem** ("menu item"): a `menuitem` (not a check or radio menu item, which have IA2 roles of their own), or a
-    menu button (a button with `aria-haspopup`).
+    menu button (a button with `aria-haspopup` other than `dialog`, Chromium's pop-up button).
   - **toggleButton** ("toggle button"): a button with `aria-pressed`, or a switch.
   - **progressBar** ("progress bar"): a progress bar or a `<meter>`.
   - **math** ("math formula"): `<math>` or `role="math"`.
