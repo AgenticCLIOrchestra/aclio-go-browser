@@ -1524,6 +1524,37 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		t.Errorf("VO+Fn+F4 after another key: VoiceOver %q, want the item again", vo)
 	}
 
+	// Interacting with the text area, VO+Fn+F3 reads the word and character
+	// at VoiceOver's position in it, twice its total and visible lines
+	// (a two-row text area); off it, it describes the item again.
+	do(t, b, js(`(() => { const t = document.getElementById('t'); t.value = 'ab\ncd\nef'; t.setSelectionRange(8, 8); })()`))
+	browseStep(t, b)
+	step("VO+Shift+ArrowDown")
+	voOnly("VO+Fn+F3", []string{"ab", "a"})
+	voOnly("VO+Fn+F3", []string{"3 lines", "2 visible"})
+	step("VO+ArrowRight")
+	step("VO+ArrowRight")
+	voOnly("VO+Fn+3", []string{"cd", "c"})
+	step("VO+Shift+ArrowUp")
+	if _, vo, _ := step("VO+Fn+F3"); len(vo) == 0 || vo[0] != "Notes" {
+		t.Errorf("VO+Fn+F3 after interacting: VoiceOver %q, want the item described", vo)
+	}
+	do(t, b, js(`(() => { const t = document.getElementById('t'); t.value = 'ab\ncd'; t.setSelectionRange(4, 4); })()`))
+	browseStep(t, b)
+
+	// VO+Fn+F7 twice and three times (battery, network): not simulated.
+	step("VO+Fn+F7")
+	if nvda, vo, res := step("VO+Fn+F7"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "battery") {
+		t.Errorf("VO+Fn+F7 twice: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	if nvda, vo, res := step("VO+Fn+F7"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "network") {
+		t.Errorf("VO+Fn+F7 three times: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	// VO+Slash (create a custom label): not simulated.
+	if nvda, vo, res := step("VO+Slash"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "custom label") {
+		t.Errorf("VO+Slash: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+
 	// VO+Fn+F6 reads the selected text, the not-found sound with none.
 	voOnly("VO+Fn+F6", []string{voSoundNotFound})
 	do(t, b, js(`document.getElementById('t').setSelectionRange(0, 2)`))
@@ -1585,6 +1616,40 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	if activeID() != "t" {
 		t.Errorf("VO+Shift+Fn+F5: focus on %q, want it on the text area still", activeID())
 	}
+
+	// VO+Fn+Command+F3 on the heading: its size in points and the ninth of
+	// the screen it is in; twice its top left on the screen and what
+	// overlaps it.
+	v, err = b.active.Evaluate(`() => {
+		const r = document.querySelector('h1').getBoundingClientRect();
+		const dw = Math.max(0, outerWidth - innerWidth), dh = Math.max(0, outerHeight - innerHeight);
+		const ox = dw / 2 + screenX, oy = dh - dw / 2 + screenY;
+		const third = (f) => Math.min(Math.max(Math.floor(f * 3), 0), 2);
+		const row = ['top', '', 'bottom'][third((r.y + r.height / 2 + oy) / screen.height)];
+		const col = ['left', '', 'right'][third((r.x + r.width / 2 + ox) / screen.width)];
+		const section = (row + ' ' + col).trim() || 'center';
+		return ['width ' + Math.round(r.width) + ', height ' + Math.round(r.height), section + ' of the screen',
+			'x ' + Math.round(r.x + ox) + ', y ' + Math.round(r.y + oy)];
+	}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	place := v.([]any)
+	voOnly("VO+Fn+Command+F3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "nothing overlaps it"})
+	do(t, b, js(`(() => {
+		const d = document.createElement('div');
+		d.id = 'over';
+		d.textContent = 'Banner';
+		const r = document.querySelector('h1').getBoundingClientRect();
+		d.style.cssText = 'position:absolute;left:' + (r.x + scrollX) + 'px;top:' + (r.y + scrollY) + 'px;width:80px;height:10px;background:#fff';
+		document.body.appendChild(d);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "overlapped by Banner"})
+	do(t, b, js(`document.getElementById('over').remove()`))
+	browseStep(t, b)
 
 	// The pointer over an iframe's empty part: VoiceOver describes the
 	// frame's own web area, as Chromium's hit test stops there.
@@ -1898,6 +1963,10 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Fn+F5"), []string{"Control-Option-Fn-F5", "Describe the item under the mouse pointer"}, "described this key")
 	step(press("VO+Shift+Fn+F5"), []string{"Control-Option-Shift-Fn-F5", "Move the VoiceOver cursor to the mouse pointer"}, "described this key")
 	step(press("VO+Fn+Command+F5"), []string{"Control-Option-Command-Fn-F5", "Move the mouse pointer to the VoiceOver cursor"}, "described this key")
+	step(press("VO+Fn+Command+F3"), []string{"Control-Option-Command-Fn-F3", "Hear the dimensions of the current item and the section of the screen where it's located"}, "described this key")
+	// VO+Home and VO+Shift+Home in Apple's words (cpvokys04).
+	step(press("VO+Home"), []string{"Control-Option-Home", "Move to the top of the area, scrolling if necessary"}, "described this key")
+	step(press("VO+Shift+Home"), []string{"Control-Option-Shift-Home", "Move to the top of the visible area"}, "described this key")
 	// The hot spot and window spot keys, described, not done.
 	step(press("VO+Shift+1"), []string{"Control-Option-Shift-1", "Set or remove hot spot 1"}, "described this key")
 	step(press("VO+3"), []string{"Control-Option-3", "Jump to hot spot 3"}, "described this key")
@@ -1932,7 +2001,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	// Interacting with a slider or a text field, the VO arrows and VO+Return
 	// do Apple's Interaction and Text commands, listed there too.
 	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list")
-	step(press("ArrowRight"), []string{"Text", "Read the next word, Control-Option-Right Arrow"}, "Text list (5 items")
+	step(press("ArrowRight"), []string{"Text", "Read the next word, Control-Option-Right Arrow"}, "Text list (6 items")
 	step(press("Escape"), nil, "closed without moving")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
 	step(press("Fn+Tab"), nil, "closed without moving")
