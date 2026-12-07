@@ -4854,46 +4854,86 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 	return handled(fmt.Sprintf("VoiceOver said where the item in the VoiceOver cursor is on the screen, its top left in points, and the %d item(s) whose boxes overlap it (up to 3; the words are low confidence: Apple doesn't document them)", len(over)) + unchanged)
 }
 
-// voPaintOrders is each element's paint order (backend node id -> order, a
-// later-painted element has a higher one) from one DOMSnapshot.captureSnapshot
-// with includePaintOrder. It is the page's own stacking, whether or not the
-// element is in the viewport and whatever its pointer-events, and the page
-// sees nothing of it. Nil when the snapshot can't be taken.
-func voPaintOrders(a *announcer) map[int]int {
+// voPaint is an element's place in the page's paint order.
+type voPaint struct {
+	layer int  // its PaintLayer's pre-order number (DOMSnapshot paintOrders)
+	doc   int  // its place in document order
+	below bool // it or an ancestor has a negative z-index: painted beneath the in-flow content
+}
+
+// voPaintOrders is each element's place in the page's paint order (backend
+// node id -> voPaint) from one DOMSnapshot.captureSnapshot with
+// includePaintOrder and the z-index. It is whether or not the element is in
+// the viewport and whatever its pointer-events, and the page sees nothing of
+// it. Nil when the snapshot can't be taken.
+func voPaintOrders(a *announcer) map[int]voPaint {
 	var snap struct {
 		Documents []struct {
 			Nodes struct {
 				BackendNodeID []int `json:"backendNodeId"`
+				ParentIndex   []int `json:"parentIndex"`
 			} `json:"nodes"`
 			Layout struct {
-				NodeIndex  []int `json:"nodeIndex"`
-				PaintOrder []int `json:"paintOrders"`
+				NodeIndex  []int   `json:"nodeIndex"`
+				PaintOrder []int   `json:"paintOrders"`
+				Styles     [][]int `json:"styles"`
 			} `json:"layout"`
 		} `json:"documents"`
+		Strings []string `json:"strings"`
 	}
-	if err := cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{}, "includePaintOrder": true}, &snap); err != nil || len(snap.Documents) == 0 {
+	if err := cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{"z-index"}, "includePaintOrder": true}, &snap); err != nil || len(snap.Documents) == 0 {
 		return nil
 	}
 	d := snap.Documents[0]
-	order := map[int]int{}
+	negative := map[int]bool{} // node index -> its own z-index is negative
 	for i, ni := range d.Layout.NodeIndex {
-		if ni >= 0 && ni < len(d.Nodes.BackendNodeID) && i < len(d.Layout.PaintOrder) {
-			order[d.Nodes.BackendNodeID[ni]] = d.Layout.PaintOrder[i]
+		if i < len(d.Layout.Styles) && len(d.Layout.Styles[i]) > 0 {
+			if si := d.Layout.Styles[i][0]; si >= 0 && si < len(snap.Strings) {
+				if z, err := strconv.Atoi(snap.Strings[si]); err == nil && z < 0 {
+					negative[ni] = true
+				}
+			}
 		}
+	}
+	order := map[int]voPaint{}
+	for i, ni := range d.Layout.NodeIndex {
+		if ni < 0 || ni >= len(d.Nodes.BackendNodeID) || i >= len(d.Layout.PaintOrder) {
+			continue
+		}
+		below := false
+		for p, n := ni, 0; p >= 0 && p < len(d.Nodes.ParentIndex) && n < 100000; p, n = d.Nodes.ParentIndex[p], n+1 {
+			if negative[p] {
+				below = true
+				break
+			}
+		}
+		order[d.Nodes.BackendNodeID[ni]] = voPaint{layer: d.Layout.PaintOrder[i], doc: ni, below: below}
 	}
 	return order
 }
 
 // voPaintedAbove reports whether item o is painted above item n, from their
-// elements' paint orders (voPaintOrders). False when either has none.
-func voPaintedAbove(t *voTree, order map[int]int, o, n int) bool {
+// elements' paint orders (voPaintOrders): an element in a negative z-index
+// context is beneath one that isn't, otherwise the later paint layer is
+// above, and within one layer the later in the document. False when either
+// has none.
+func voPaintedAbove(t *voTree, order map[int]voPaint, o, n int) bool {
 	oe, ne := voElementOf(t, o), voElementOf(t, n)
 	if oe < 0 || ne < 0 {
 		return false
 	}
 	po, ok1 := order[t.nodes[oe].backend]
 	pn, ok2 := order[t.nodes[ne].backend]
-	return ok1 && ok2 && po > pn
+	if !ok1 || !ok2 {
+		return false
+	}
+	if po.below != pn.below {
+		return pn.below
+	}
+	if po.layer != pn.layer {
+		return po.layer > pn.layer
+	}
+	return po.doc > pn.doc
 }
 
 // voTreeRelated reports whether node o of t is node n's ancestor or

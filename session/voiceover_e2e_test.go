@@ -1666,6 +1666,20 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "nothing overlaps it"})
 	do(t, b, js(`(() => { document.getElementById('under').remove(); document.querySelector('h1').style.cssText = ''; })()`))
 	browseStep(t, b)
+	// So does one with a negative z-index, though its paint layer is numbered after the page's.
+	do(t, b, js(`(() => {
+		const d = document.createElement('div');
+		d.id = 'behind';
+		d.textContent = 'Behind';
+		const r = document.querySelector('h1').getBoundingClientRect();
+		d.style.cssText = 'position:absolute;z-index:-1;left:' + (r.x + scrollX) + 'px;top:' + (r.y + scrollY) + 'px;width:80px;height:10px';
+		document.body.appendChild(d);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "nothing overlaps it"})
+	do(t, b, js(`document.getElementById('behind').remove()`))
+	browseStep(t, b)
 
 	// A click-through overlay (pointer-events:none) painted over it still overlaps it.
 	do(t, b, js(`(() => {
