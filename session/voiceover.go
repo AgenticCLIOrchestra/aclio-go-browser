@@ -68,8 +68,7 @@ import (
 // default: low confidence), holds the items VO-] / VO-[ walk: the web spots
 // and auto web spots in the page's order. Arrow-key Quick Nav turns the same
 // rotor (Left+Up / Right+Up) and moves by it (Up / Down), as VO-Command-arrows
-// do; its
-// other arrows are VoiceOver cursor commands (Left / Right VO-Left /
+// do; its other arrows are VoiceOver cursor commands (Left / Right VO-Left /
 // Right, Right+Down / Left+Down VO-Shift-Down / Up, Up+Down VO-Space).
 //
 // Apple's web commands (vo27972): VO-Command-N / Shift-N move to the next /

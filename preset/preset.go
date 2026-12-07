@@ -289,10 +289,10 @@ type Preset struct {
 	// Fields, Checkboxes, Radio Groups, Lists and Static Text are off by
 	// default). Headings, Links, Form Controls, Tables, Landmarks, Window
 	// Spots and Web Spots are shown always, the others when the page has
-	// any. Apple: "The items you
-	// include in the VoiceOver rotor determine the details VoiceOver speaks
-	// in the webpage summary", so the page load summary and VO+Shift+I count
-	// only the lists included (never Window Spots or Web Spots).
+	// any. Apple: "The items you include in the VoiceOver rotor determine
+	// the details VoiceOver speaks in the webpage summary", so the page
+	// load summary and VO+Shift+I count only the lists included (never
+	// Window Spots or Web Spots).
 	// VO+ArrowUp / VO+ArrowDown move by the rotor's list; single-key Quick
 	// Nav, the find commands and VO+Command+N / F are unaffected, as is
 	// NVDA's Elements List.
