@@ -2,6 +2,7 @@ package session
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
@@ -155,22 +156,41 @@ const docSelectionJS = `function() {
 
 var docSpaces = regexp.MustCompile(`[ \t\n\r\f]+`)
 
+// docResolveJS defines docEnd(r, start): the node the range's start or end
+// is at. A text node's container is itself; an element container at an
+// offset is the child there (the one at the offset for a start, before it
+// for an end), passing white space only text nodes, which the accessibility
+// tree has no piece for; the container itself when there is none.
+const docResolveJS = `const docEnd = (r, start) => {
+  const c = start ? r.startContainer : r.endContainer;
+  if (c.nodeType !== Node.ELEMENT_NODE) return c;
+  const blank = (n) => n && n.nodeType === Node.TEXT_NODE && !n.data.trim();
+  let n = start ? c.childNodes[r.startOffset] : c.childNodes[r.endOffset - 1];
+  while (blank(n)) n = start ? n.nextSibling : n.previousSibling;
+  return n || c;
+};`
+
 // docSelectionEndsJS gives the page's selection range ends when it isn't
-// collapsed: for each, whether its container is a text node, and the text
-// of it the range holds (a start's from its offset on, an end's up to it,
-// both when the same node), and the data's length.
+// collapsed: for each (docEnd's node), whether it is a text node, and the
+// text of it the range holds (a start's from its offset on, an end's up to
+// it, both when the same node; the whole of one reached through an element
+// container), and the data's length.
 const docSelectionEndsJS = `(() => {
+  ` + docResolveJS + `
   const s = getSelection();
   if (!s || s.isCollapsed || !s.rangeCount) return null;
   const r = s.getRangeAt(0);
   const same = r.startContainer === r.endContainer;
-  const end = (n, from, to) => n.nodeType === Node.TEXT_NODE
-    ? { text: true, len: n.data.length, from, to, held: n.data.slice(from, to) }
-    : { text: false };
+  const end = (n, c, from, to) => {
+    if (n.nodeType !== Node.TEXT_NODE) return { text: false };
+    if (n !== c) { from = 0; to = n.data.length; }
+    return { text: true, len: n.data.length, from, to, held: n.data.slice(from, to) };
+  };
+  const sn = docEnd(r, true), en = docEnd(r, false);
   const sc = r.startContainer, ec = r.endContainer;
   return {
-    s: end(sc, r.startOffset, same ? r.endOffset : sc.nodeType === Node.TEXT_NODE ? sc.data.length : 0),
-    e: end(ec, same ? r.startOffset : 0, r.endOffset),
+    s: end(sn, sc, r.startOffset, same ? r.endOffset : sc.nodeType === Node.TEXT_NODE ? sc.data.length : 0),
+    e: end(en, ec, same ? r.startOffset : 0, r.endOffset),
   };
 })()`
 
@@ -182,16 +202,15 @@ type docSelEnd struct {
 	Held string `json:"held"`
 }
 
-// docEndNode is the backend node id of the selection range's start or end
-// container (expr: "startContainer" or "endContainer").
-func docEndNode(a *announcer, container string) int {
+// docEndNode is the backend node id of the selection range's start or end (docEnd's node).
+func docEndNode(a *announcer, start bool) int {
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
 	var res struct {
 		Result struct {
 			ObjectID string `json:"objectId"`
 		} `json:"result"`
 	}
-	if cdpSend(a.cdp, "Runtime.evaluate", map[string]any{"expression": "getSelection().getRangeAt(0)." + container, "objectGroup": reportGroup}, &res) != nil || res.Result.ObjectID == "" {
+	if cdpSend(a.cdp, "Runtime.evaluate", map[string]any{"expression": "(() => { " + docResolveJS + " return docEnd(getSelection().getRangeAt(0), " + strconv.FormatBool(start) + "); })()", "objectGroup": reportGroup}, &res) != nil || res.Result.ObjectID == "" {
 		return 0
 	}
 	var desc struct {
@@ -238,8 +257,8 @@ func docSelectionFast(a *announcer, buf *vbuf, pieces []docPiece) (text string, 
 	for i, p := range pieces {
 		byNode[p.node] = i
 	}
-	si, sOwn := docPieceOf(buf, byNode, docEndNode(a, "startContainer"))
-	ei, eOwn := docPieceOf(buf, byNode, docEndNode(a, "endContainer"))
+	si, sOwn := docPieceOf(buf, byNode, docEndNode(a, true))
+	ei, eOwn := docPieceOf(buf, byNode, docEndNode(a, false))
 	if si < 0 || ei < 0 || si > ei {
 		return "", false
 	}
