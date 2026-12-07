@@ -5,12 +5,6 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.197.0] - 2026-12-07
-
-### Added
-- `TestE2EDocumentTitleChange` checks that NVDA and VoiceOver say nothing when a script changes `document.title` with nothing focused, in browse and focus mode
-- The README (focus section) and `agent/SCREEN_READER.md` document that NVDA says nothing for a title change: Chromium's `AXEventGenerator` adds no `NAME_CHANGED` event for the tree's root (`ax_event_generator.cc`), only `DOCUMENT_TITLE_CHANGED`, which Windows ignores
-
 ## [0.198.0] - 2026-12-07
 
 ### Added
@@ -28,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - In `prompt()`, a character typed over the selected default now says "selection removed" after its echo, and Backspace over it says "selection removed" instead of the whole text: the caret is at the selection's start, so nothing is before it (`_backspaceScriptHelper`)
 - VoiceOver is unchanged for typing and Backspace (`jsFieldEchoVO`, `sayJSDialogVO`). Delete and Control+Backspace are echoed as its Deleting Text setting has it, through the same field echo (`voiceOverEdit`). That echo doesn't cover caret or selection moves, so VoiceOver says nothing for the arrows, Home and End in the field
+
+## [0.197.0] - 2026-12-07
+
+### Added
+- `TestE2EDocumentTitleChange` checks that NVDA and VoiceOver say nothing when a script changes `document.title` with nothing focused, in browse and focus mode
+- The README (focus section) and `agent/SCREEN_READER.md` document that NVDA says nothing for a title change: Chromium's `AXEventGenerator` adds no `NAME_CHANGED` event for the tree's root (`ax_event_generator.cc`), only `DOCUMENT_TITLE_CHANGED`, which Windows ignores
 
 ## [0.196.1] - 2026-12-07
 
