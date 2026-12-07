@@ -1506,8 +1506,8 @@ type voSingleKeyDef struct {
 // landmark"), medium confidence. R text field, C form control, I image and S
 // static text: a community table (blindcarefoundation.org), low to medium
 // confidence; it gives M as "items of the same type", which conflicts with
-// the find command, so M stays heading of the same level. Each matches as
-// the rotor's list of that name does.
+// the find command, so M stays heading of the same level. Each but B
+// matches with the rotor's list test of that name (voRotorGather).
 var voSingleKeys = map[string]voSingleKeyDef{
 	"b": {what: "button", match: roleIn("button")},
 	"w": {what: "landmark", list: preset.VoiceOverRotorLandmarks},
@@ -1542,21 +1542,21 @@ func voSingleKey(a *announcer, k key) (bool, *string, error) {
 		}
 		match := func(n int) bool { return voStop(buf, n) && def.match(buf.nodes[n].field) }
 		if l, ok := voRotorLists[def.list]; ok {
+			// The rotor's own test (voRotorGather), so each letter finds
+			// what its list lists.
+			scope := voScope(buf)
 			match = func(n int) bool {
-				if l.text {
-					return voStop(buf, n) && buf.nodes[n].internal == "StaticText"
+				if !voReaches(buf, n, scope) {
+					return false
 				}
-				return voStop(buf, n) && l.match(buf.nodes[n].field)
+				if l.text {
+					return buf.nodes[n].internal == "StaticText" && voStop(buf, n)
+				}
+				return l.match != nil && l.match(buf.nodes[n].field)
 			}
 		}
 		ok, msg, err := voJumpWith(a, buf, voCursorNode(a, buf), forward, match)
-		if msg != nil && *msg == voNotFound {
-			dir := "next"
-			if !forward {
-				dir = "previous"
-			}
-			*msg = fmt.Sprintf("VoiceOver found no %s %s (it plays a sound and says nothing).", dir, def.what)
-		}
+		voNotFoundMsg(msg, forward, def.what)
 		return ok, msg, err
 	}
 	if _, ok := voFindKeys[name]; ok {
@@ -1707,14 +1707,20 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		return true, &msg, nil
 	}
 	ok, msg, err := voJumpWith(a, buf, cur, forward, match)
-	if msg != nil && *msg == voNotFound {
-		dir := "next"
-		if !forward {
-			dir = "previous"
-		}
-		*msg = fmt.Sprintf("VoiceOver found no %s %s (it plays a sound and says nothing).", dir, voFindKeys[name].what)
-	}
+	voNotFoundMsg(msg, forward, voFindKeys[name].what)
 	return ok, msg, err
+}
+
+// voNotFoundMsg words a jump's not-found result for what, in place.
+func voNotFoundMsg(msg *string, forward bool, what string) {
+	if msg == nil || *msg != voNotFound {
+		return
+	}
+	dir := "next"
+	if !forward {
+		dir = "previous"
+	}
+	*msg = fmt.Sprintf("VoiceOver found no %s %s (it plays a sound and says nothing).", dir, what)
 }
 
 // voNotFound is voJumpWith's result when nothing matched.

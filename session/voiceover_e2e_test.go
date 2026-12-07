@@ -523,7 +523,7 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 	do(t, b, js(voicePage))
 	// Landmarks, an image and more controls, after the last heading.
 	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<nav aria-label="Site"><p>Menu text</p></nav>'
-		+ '<img alt="Logo" width="1" height="1" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">'
+		+ '<img alt="Logo" width="1" height="1" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><canvas>Chart fallback</canvas>'
 		+ '<input type="checkbox" aria-label="Agree"><input type="search" aria-label="Find">'
 		+ '<footer><p>Small print</p></footer>')`))
 	TakeAnnouncements(b)
@@ -554,6 +554,7 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 		{"w", []string{voSoundNotFound}},
 		{"Shift+W", []string{"Site", "navigation", landmarkHint("navigation")}},
 		{"i", []string{"Logo", "image"}},
+		{"i", nil}, // the canvas with fallback content, as the rotor's Images lists it (its generic role has no wording)
 	})
 	// Focus follows the cursor onto the controls; NVDA words the focus
 	// change its own way.
