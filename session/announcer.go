@@ -774,7 +774,7 @@ func processAnnouncements(a *announcer) {
 // mid-navigation, a closed tab) end the round; what is still queued is read
 // next time, and a queue lost with its document is lost with it.
 func processLocked(a *announcer) {
-	if a.cdp == nil || a.gate.isOpen() || (a.nvda != nil && a.nvda.jsDialog != nil) {
+	if a.cdp == nil || dialogOpen(a.gate) || (a.nvda != nil && a.nvda.jsDialog != nil) {
 		return // no page, or a frozen one (a JavaScript dialog is open, or closing: see closeJSDialog)
 	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": announcerGroup}) //nolint:errcheck // best-effort cleanup
@@ -1164,7 +1164,7 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 	a.page, a.cdp, a.last, a.hint = p, cdp, nil, nil
 	if a.gate != nil {
 		a.cdp = gatedCDP{CDPSession: cdp, gate: a.gate}
-		a.gate.setPage(p)
+		setDialogPage(a.gate, p)
 	}
 	if st := a.nvda; entered {
 		switch modeOf(st) {

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,7 +15,7 @@ import (
 )
 
 // The page's JavaScript dialogs (alert, confirm, prompt, beforeunload), as
-// Chrome shows them on Windows: a native modal dialog of its own views UI,
+// Chrome shows them on Windows: a tab-modal dialog (views) of its own,
 // titled "<site> says" ("Leave site?" for beforeunload), with its message as
 // static text, an OK button (Leave for beforeunload), a Cancel button for
 // all but alert, and for prompt a text field before them holding the default
@@ -56,8 +57,9 @@ import (
 // IDS_BEFOREUNLOAD_MESSAGEBOX_TITLE and its message and Leave button (a
 // reload's "Reload site?" / "Reload" variant isn't told apart: Playwright
 // doesn't say), IDS_APP_OK and IDS_APP_CANCEL. The prompt's field is named
-// with the message, as Chrome's MessageBoxView names its prompt field (also
-// medium confidence).
+// with the message, as Chrome's MessageBoxView names its prompt field, which
+// hides the message itself from assistive technology (SetIsLeaf): a prompt's
+// dialog has no text, and NVDA says the message once, as the field's name.
 const (
 	jsDialogTitle             = "%s says"
 	jsDialogTitleNoHost       = "This page says"
@@ -92,8 +94,8 @@ func newDialogGate() *dialogGate {
 	return &dialogGate{opened: make(chan struct{})}
 }
 
-// isOpen reports whether a dialog is open.
-func (g *dialogGate) isOpen() bool {
+// dialogOpen reports whether a dialog is open.
+func dialogOpen(g *dialogGate) bool {
 	if g == nil {
 		return false
 	}
@@ -102,8 +104,8 @@ func (g *dialogGate) isOpen() bool {
 	return g.dialog != nil
 }
 
-// setPage makes p the tab whose dialogs are held.
-func (g *dialogGate) setPage(p playwright.Page) {
+// setDialogPage makes p the tab whose dialogs are held.
+func setDialogPage(g *dialogGate, p playwright.Page) {
 	if g == nil {
 		return
 	}
@@ -112,9 +114,9 @@ func (g *dialogGate) setPage(p playwright.Page) {
 	g.mu.Unlock()
 }
 
-// release forgets the open dialog, once it is answered, and returns the
+// releaseDialog forgets the open dialog, once it is answered, and returns the
 // action that opened it (nil for none).
-func (g *dialogGate) release() chan struct{} {
+func releaseDialog(g *dialogGate) chan struct{} {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	pending := g.pending
@@ -218,7 +220,7 @@ func holdDialog(a *announcer, d playwright.Dialog) {
 	g.mu.Unlock()
 	defer close(shown)
 	if !lockWithin(&a.mu, dialogWait) {
-		g.release()
+		releaseDialog(g)
 		letGo(d)
 		return
 	}
@@ -279,8 +281,8 @@ func newJSDialog(d playwright.Dialog, pageURL string) *jsDialog {
 	return jd
 }
 
-// controls are jd's controls in tab order.
-func (jd *jsDialog) controls() []jsControl {
+// jsDialogControls are jd's controls in tab order.
+func jsDialogControls(jd *jsDialog) []jsControl {
 	switch jd.kind {
 	case "alert":
 		return []jsControl{jsOK}
@@ -295,6 +297,11 @@ func (jd *jsDialog) controls() []jsControl {
 func jsDialogElement(jd *jsDialog) *preset.FocusedElement {
 	str := func(s string) *string { return &s }
 	dialog := []preset.ContextItem{{Role: "dialog", Name: jd.title, Description: jd.message}}
+	if jd.kind == "prompt" {
+		// Chrome's MessageBoxView hides the message from assistive technology
+		// in a prompt (the field is named with it instead): no dialog text.
+		dialog[0].Description = ""
+	}
 	switch jd.focus {
 	case jsField:
 		fe := &preset.FocusedElement{Role: str("textbox"), Name: str(jd.message), Value: str(string(jd.text)), NodeID: 420, Context: dialog}
@@ -373,7 +380,7 @@ func performHeld(b *Browser, act action.Action) (*string, error) {
 	if g == nil {
 		return perform(b, act)
 	}
-	if g.isOpen() {
+	if dialogOpen(g) {
 		return performInDialog(b, act)
 	}
 	g.mu.Lock()
@@ -388,7 +395,7 @@ func performHeld(b *Browser, act action.Action) (*string, error) {
 	}()
 	select {
 	case <-done:
-		if !errors.Is(err, errDialogOpen) && !g.isOpen() {
+		if !errors.Is(err, errDialogOpen) && !dialogOpen(g) {
 			return result, err
 		}
 	case <-opened:
@@ -409,7 +416,7 @@ func performHeld(b *Browser, act action.Action) (*string, error) {
 	a.mu.Lock()
 	jd := a.nvda.jsDialog
 	a.mu.Unlock()
-	if jd == nil || !g.isOpen() {
+	if jd == nil || !dialogOpen(g) {
 		// Let go (the announcer was never free): the action goes on.
 		<-done
 		if errors.Is(err, errDialogOpen) {
@@ -434,7 +441,7 @@ func performInDialog(b *Browser, act action.Action) (*string, error) {
 		}
 		var msg *string
 		for i, r := range d.Text {
-			if !gateOf(b).isOpen() {
+			if !dialogOpen(gateOf(b)) {
 				// It closed: the rest goes on as usual.
 				return performHeld(b, action.Action{Type: act.Type, Data: action.Typing{Text: d.Text[i:]}})
 			}
@@ -505,7 +512,7 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, c
 		name := jsDialogElement(&jsDialog{kind: jd.kind, focus: jsOK}).Name
 		return fmt.Sprintf("Pressed %s: %s closed, accepted.", *name, what), true, true
 	}
-	ctrls := jd.controls()
+	ctrls := jsDialogControls(jd)
 	switch {
 	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda && !k.meta:
 		return fmt.Sprintf("Escape: %s closed, dismissed.", what), false, true
@@ -534,6 +541,16 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, c
 		return press(jd.focus)
 	case k.base == "Space" && k.plain() && jd.focus != jsField:
 		return press(jd.focus)
+	case jd.focus == jsField && strings.EqualFold(k.base, "a") && (k.ctrl || k.meta) && !k.shift && !k.alt && !k.nvda:
+		// Select all (Control+A, or Command+A as a Mac sends it).
+		if len(jd.text) == 0 {
+			return "The JavaScript dialog's field is empty.", false, false
+		}
+		jd.selected = true
+		if modeOf(a.nvda) != action.NVDAModeSleep {
+			sayNVDA(a, nvdalocale.TF(localeOf(a), "", "selected %s", string(jd.text)))
+		}
+		return "The JavaScript dialog: the field's text is selected.", false, false
 	case k.nvda || k.meta || k.ctrl || k.alt:
 		return fmt.Sprintf("%s is open: that key isn't simulated there, and it didn't reach the page.", what), false, false
 	case jd.focus == jsField:
@@ -544,7 +561,8 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, c
 
 // jsFieldKey handles k in a prompt's field: a typed character is added
 // (replacing the text while it is all selected; echoed as NVDA echoes
-// typing), Backspace takes the last off (or all of a selected text).
+// typing), Backspace takes the last off (or all of a selected text). The
+// caret keys (arrows, Home, End, Delete) aren't simulated there.
 func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 	st := a.nvda
 	asleep := modeOf(st) == action.NVDAModeSleep
@@ -602,7 +620,7 @@ func closeJSDialog(b *Browser, jd *jsDialog, accept bool) error {
 	default:
 		err = jd.d.Dismiss()
 	}
-	if pending := g.release(); pending != nil {
+	if pending := releaseDialog(g); pending != nil {
 		select {
 		case <-pending:
 		case <-time.After(dialogWait):
@@ -674,7 +692,7 @@ func mouseOf(a *announcer) playwright.Mouse {
 // is open (Focused, for the snapshot: the page itself is frozen).
 func jsDialogFocused(b *Browser) (*preset.FocusedElement, bool) {
 	g := gateOf(b)
-	if !g.isOpen() {
+	if !dialogOpen(g) {
 		return nil, false
 	}
 	a := b.announcer

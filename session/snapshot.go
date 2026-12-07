@@ -40,7 +40,7 @@ func Snapshot(b *Browser, perceive preset.Perception, dir string) (preset.State,
 	}
 	var st preset.State
 
-	if (perceive.Screenshot || perceive.DOM) && !gateOf(b).isOpen() {
+	if (perceive.Screenshot || perceive.DOM) && !dialogOpen(gateOf(b)) {
 		abs, err := filepath.Abs(dir)
 		if err != nil {
 			return preset.State{}, fmt.Errorf("session: snapshot dir: %w", err)
@@ -92,7 +92,7 @@ func WriteDOM(b *Browser, path string) error {
 	if err := checkOpen(b); err != nil {
 		return err
 	}
-	if gateOf(b).isOpen() {
+	if dialogOpen(gateOf(b)) {
 		return nil
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

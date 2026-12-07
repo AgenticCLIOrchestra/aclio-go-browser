@@ -70,7 +70,7 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{"Save", "button"}) || len(vo) == 0 || vo[0] != "Save" {
 		t.Errorf("Enter on the alert: NVDA %q, VoiceOver %q", nvda, vo)
 	}
-	if gateOf(b).isOpen() {
+	if dialogOpen(gateOf(b)) {
 		t.Fatal("the alert is still open")
 	}
 
@@ -102,8 +102,11 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	// prompt(): the field has the default text, selected; typing replaces
 	// it, echoed, and OK returns it. Escape returns null.
 	nvda, _, _ = browseStep(t, b, click("#p"))
-	if !ends(nvda, []string{title, "dialog", "Name?", "Name?", "edit", "selected Ann"}) {
+	if !ends(nvda, []string{title, "dialog", "Name?", "edit", "selected Ann"}) {
 		t.Errorf("prompt: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Control+a")); !reflect.DeepEqual(nvda, []string{"selected Ann"}) {
+		t.Errorf("select all in the prompt: NVDA %q", nvda)
 	}
 	if nvda, _, _ := browseStep(t, b, typeKeys("Bob")); !reflect.DeepEqual(nvda, []string{"B", "o", "b"}) {
 		t.Errorf("typing in the prompt: NVDA %q", nvda)

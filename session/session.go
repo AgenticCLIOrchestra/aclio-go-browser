@@ -296,6 +296,9 @@ func Navigate(b *Browser, url string) error {
 	if err := checkOpen(b); err != nil {
 		return err
 	}
+	if dialogOpen(gateOf(b)) {
+		return errors.New("session: a JavaScript dialog is open and the page waits for it: close it first (Enter presses its focused button, Escape cancels it)")
+	}
 	if _, err := b.active.Goto(url); err != nil {
 		return fmt.Errorf("session: navigating to %q: %w", url, err)
 	}
