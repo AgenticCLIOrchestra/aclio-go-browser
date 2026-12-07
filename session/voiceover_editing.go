@@ -498,3 +498,11 @@ func voiceOverCharName(lang preset.Language, r rune) string {
 	}
 	return string(r)
 }
+
+// voiceOverWordText is a word (or selected text) read as voiceOverText says
+// it, but without the phonetic word: that goes only on a character read as
+// such, and a one-letter word ("a") isn't one.
+func voiceOverWordText(v voSpeech, text []rune) []string {
+	v.text.phonetic = false
+	return voiceOverText(v, text)
+}

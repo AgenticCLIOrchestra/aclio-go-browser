@@ -2730,7 +2730,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if err != nil {
 			return nil, err
 		}
-		said := voiceOverText(voSpeechOf(a), []rune(text))
+		said := voiceOverWordText(voSpeechOf(a), []rune(text))
 		if len(said) == 0 {
 			return msg("The item under the VoiceOver cursor has no text: nothing was selected, and nothing was said. " + voHandled)
 		}
@@ -5132,7 +5132,7 @@ func voTextReport(a *announcer) (*string, bool, error) {
 	}
 	at := max(pos, words[w][0])
 	r := ft.text[at]
-	said := voiceOverText(voSpeechOf(a), ft.text[words[w][0]:words[w][1]])
+	said := voiceOverWordText(voSpeechOf(a), ft.text[words[w][0]:words[w][1]])
 	sayVO(a, append(said, voCapital(voTextOf(a), r, voCharName(langOf(a), r, false))...)...)
 	return handled("VoiceOver read the word and the character at its own position in the text field it interacts with (VO+Fn+F3 again says its line counts)" + unchanged)
 }

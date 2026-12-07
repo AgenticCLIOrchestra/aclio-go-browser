@@ -211,3 +211,14 @@ func TestVoiceOverKeyMoves(t *testing.T) {
 		}
 	}
 }
+
+// A one-letter word isn't a character read as such: no phonetic word.
+func TestVoiceOverWordTextNoPhonetic(t *testing.T) {
+	v := voSpeech{text: voTextSettings{phonetic: true}}
+	if got := voiceOverWordText(v, []rune("a")); !reflect.DeepEqual(got, []string{"a"}) {
+		t.Errorf("word a: %q, want [a]", got)
+	}
+	if got := voiceOverText(v, []rune("a")); !reflect.DeepEqual(got, []string{"a alpha"}) {
+		t.Errorf("character a: %q, want [a alpha]", got)
+	}
+}
