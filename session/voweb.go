@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -119,10 +120,35 @@ func SetVoiceOverGroupTableItems(b *Browser, on bool) {
 // "Equal"), VO-Command-Equals's.
 func voEquals(k key) bool { return k.base == "=" || k.base == "Equal" }
 
+// voTableGroupKey identifies table n so that the override survives a reload of the
+// same page (accessibility node ids don't): the page's URL and the table's
+// place among the page's tables in document order.
+func voTableGroupKey(cur *voCursor, t *voTree, n int) string {
+	idx, found := 0, false
+	var walk func(int)
+	walk = func(c int) {
+		if found || c < 0 {
+			return
+		}
+		if c == n {
+			found = true
+			return
+		}
+		if slices.Contains(tableRoles, t.nodes[c].role) {
+			idx++
+		}
+		for _, ch := range t.nodes[c].children {
+			walk(ch)
+		}
+	}
+	walk(t.root)
+	return fmt.Sprintf("%s#%d", cur.url, idx)
+}
+
 // voTableGrouped reports whether table n is one item: the cursor's
 // VO+Command+= override for it, else the Group items within setting.
 func voTableGrouped(a *announcer, cur *voCursor, t *voTree, n int) bool {
-	if on, ok := cur.groupTables[t.nodes[n].id]; ok {
+	if on, ok := cur.groupTables[voTableGroupKey(cur, t, n)]; ok {
 		return on
 	}
 	return a.voWeb.groupTables
@@ -151,7 +177,7 @@ func voGroupTablesKey(a *announcer, cur *voCursor, t *voTree, item int, stack []
 	if cur.groupTables == nil {
 		cur.groupTables = map[string]bool{}
 	}
-	cur.groupTables[t.nodes[tbl].id] = on
+	cur.groupTables[voTableGroupKey(cur, t, tbl)] = on
 	if on {
 		sayVOOwn(a, voWords["groupTablesOn"])
 		return "VoiceOver turned table item grouping on for this table only: VO+ArrowRight / VO+ArrowLeft take it as one item, said by its name and size, and step over it; VO+Shift+ArrowDown interacts with its cells. Other tables are as they were. The key reached neither NVDA nor the page."

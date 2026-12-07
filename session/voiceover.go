@@ -180,8 +180,9 @@ type voCursor struct {
 	// do VO-Right / VO-Left keep to a cell's row (votable.go).
 	table string
 	// groupTables is VO-Command-Equals's per-table override of Group items
-	// within (web tables), by the table's accessibility node id: Apple
-	// says only the table the cursor is in is affected. A table not in it
+	// within (web tables), by the page's URL and the table's index among its
+	// tables (voTableGroupKey), so it is remembered for that table across reloads,
+	// as Apple says: only the table the cursor is in is affected. A table not in it
 	// has the VoiceOver Utility setting (voWebSettings.groupTables).
 	groupTables map[string]bool
 	// untracked is set while cursor tracking is off (VO-Shift-Fn-F3): the

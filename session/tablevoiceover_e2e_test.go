@@ -295,6 +295,9 @@ func TestE2EVoiceOverGroupTableItemsPerTable(t *testing.T) {
 		{"VO+ArrowLeft", hint("One")},                         // One is still grouped
 		{"VO+ArrowRight", hint("Two")},
 		{"VO+ArrowRight", []string{"To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}}, // Two is walked into: its first row
+		{"F5", []string{}}, // the setting is remembered for table Two across a reload
+		{"VO+Shift+End", []string{"d1", "D", "row 2 of 2, column 2 of 2"}}, // Two is still walked into
+		{"VO+ArrowLeft", []string{"c1", "C", "row 2 of 2, column 1 of 2"}},
 		{"VO+Shift+Home", []string{"Top", "heading level 1"}},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))

@@ -283,7 +283,7 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   2"), and after its last item on past the group. VO+ArrowLeft comes into a group at its last item. At the first or
   last item of the page the cursor stays, with VoiceOver's boundary sound, `(sound: boundary)` (see "Sounds" below).
 - **VO+Command+=** (Apple's "Turn table item grouping on or off", VO-Command-Equals; Playwright's `Equal` works too)
-  turns "Group items within" on or off for the web table the cursor is on or in only, as Apple says (other tables keep the setting; off a table it does nothing), for the session ("Hear a summary of a table and a summary of each
+  turns "Group items within" on or off for the web table the cursor is on or in only, as Apple says (other tables keep the setting; off a table it does nothing), remembered for that table (by page and place, across reloads) for the session ("Hear a summary of a table and a summary of each
   cell as you navigate the table using the arrow keys"), saying "Table item grouping on" / "Table item grouping off"
   (Apple prints no words for it: low confidence). `Preset.VoiceOverGroupTableItems`
   (`session.SetVoiceOverGroupTableItems`) starts the session with it on. With it on, VO+ArrowRight / VO+ArrowLeft take
