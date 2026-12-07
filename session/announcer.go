@@ -77,8 +77,8 @@ type announcer struct {
 	// voAnnounce are VoiceOver's Verbosity > Announcements settings for
 	// changes under its cursor, as the preset set them (vocursorchange.go).
 	voAnnounce voAnnounceSettings
-	// voWeb are VoiceOver's Web > Navigation settings, as the preset set
-	// them (voweb.go).
+	// voWeb are VoiceOver's Web > Navigation and Web Rotor settings, as the
+	// preset set them (voweb.go).
 	voWeb voWebSettings
 	// gate holds the active tab's JavaScript dialog while it is open (see
 	// jsdialog.go): cdp goes through it, so nothing reads the frozen page.

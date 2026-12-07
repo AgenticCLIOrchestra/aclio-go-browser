@@ -383,12 +383,8 @@ func voSpotKey(a *announcer, which string) (bool, *string, error) {
 		if a.vo.spots != nil {
 			ids = append(ids, a.vo.spots[a.page][url]...)
 		}
-		for _, l := range voRotor(a, buf) {
-			if l.name == "Web Spots" {
-				for _, it := range l.items {
-					ids = append(ids, buf.nodes[it.node].ax.BackendNodeID)
-				}
-			}
+		for _, it := range voRotorItems(a, buf, preset.VoiceOverRotorWebSpots) {
+			ids = append(ids, buf.nodes[it.node].ax.BackendNodeID)
 		}
 		items = voSpotItems(a, buf, ids)
 	}

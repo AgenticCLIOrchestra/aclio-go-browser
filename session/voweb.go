@@ -8,11 +8,11 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
-// VoiceOver Utility's Web > Navigation settings
+// VoiceOver Utility's Web > Navigation and Web Rotor settings
 // (https://support.apple.com/guide/voiceover/cpvouwebnavigation/mac), which
 // the preset sets (preset.Preset's VoiceOverNavigateImages,
 // VoiceOverWebAnnouncementsOff, VoiceOverRowColumnNumbersOff,
-// VoiceOverGroupTableItems):
+// VoiceOverGroupTableItems, VoiceOverWebRotor):
 //
 //   - Navigate Images: With Descriptions (the default) is an image item for
 //     the VoiceOver cursor only when it has a name (alt text); Never makes
@@ -43,14 +43,25 @@ import (
 //
 // "Navigate webpages by" is always DOM order, its default: Grouping items
 // isn't simulated. NVDA hears none of it.
+//
+// Web > Web Rotor (https://support.apple.com/guide/voiceover/cpvouwebrotor/mac,
+// preset.Preset's VoiceOverWebRotor) chooses the rotor's lists and their
+// order (voRotor); the webpage summary and VO-Shift-I count only the lists it
+// includes (Apple, vo15219: "The items you include in the VoiceOver rotor
+// determine the details VoiceOver speaks in the webpage summary").
+// VO-Command-F / N, the hot and window spots, single-key Quick Nav and the
+// find commands are unaffected (voRotorItems).
 
-// voWebSettings are VoiceOver's Web > Navigation settings, the zero value
-// its defaults.
+// voWebSettings are VoiceOver's Web > Navigation and Web Rotor settings, the
+// zero value its defaults.
 type voWebSettings struct {
 	images           preset.VoiceOverNavigateImages
 	announcementsOff bool
 	numbersOff       bool
 	groupTables      bool
+	// rotor is Web > Web Rotor's lists, in order; nil for VoiceOver's
+	// default (preset.VoiceOverRotorDefault).
+	rotor []preset.VoiceOverRotorList
 }
 
 // voWebOf is a's VoiceOver's Web settings, the defaults for no announcer.
@@ -119,6 +130,30 @@ func SetVoiceOverRowColumnNumbers(b *Browser, on bool) {
 // turns it the other way for the table the cursor is in.
 func SetVoiceOverGroupTableItems(b *Browser, on bool) {
 	setVoiceOverWeb(b, func(s *voWebSettings) { s.groupTables = on })
+}
+
+// SetVoiceOverWebRotor sets VoiceOver's Web > Web Rotor for b
+// (preset.Preset's VoiceOverWebRotor): the lists its rotor shows, in that
+// order; nil (or empty) is VoiceOver's default, preset.VoiceOverRotorDefault.
+// A name that isn't one of preset.VoiceOverRotorListsAll, or given again, is
+// left out (preset.Validate refuses them).
+func SetVoiceOverWebRotor(b *Browser, lists []preset.VoiceOverRotorList) {
+	var rotor []preset.VoiceOverRotorList
+	for _, l := range lists {
+		if slices.Contains(preset.VoiceOverRotorListsAll(), l) && !slices.Contains(rotor, l) {
+			rotor = append(rotor, l)
+		}
+	}
+	setVoiceOverWeb(b, func(s *voWebSettings) { s.rotor = rotor })
+}
+
+// voRotorEnabled is the lists a's VoiceOver's rotor includes, in order (its
+// Web Rotor setting, else the default).
+func voRotorEnabled(a *announcer) []preset.VoiceOverRotorList {
+	if r := voWebOf(a).rotor; len(r) > 0 {
+		return r
+	}
+	return preset.VoiceOverRotorDefault()
 }
 
 // voEquals reports whether k's key is Equals ("=", or Playwright's

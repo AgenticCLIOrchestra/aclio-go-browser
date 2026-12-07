@@ -209,6 +209,7 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 		session.SetVoiceOverWebAnnouncements(b, !p.VoiceOverWebAnnouncementsOff)
 		session.SetVoiceOverRowColumnNumbers(b, !p.VoiceOverRowColumnNumbersOff)
 		session.SetVoiceOverGroupTableItems(b, p.VoiceOverGroupTableItems)
+		session.SetVoiceOverWebRotor(b, p.VoiceOverWebRotor)
 	}
 	// One session for the whole task: with Claude, one CLI process serves
 	// every turn rather than a resumed process per turn.

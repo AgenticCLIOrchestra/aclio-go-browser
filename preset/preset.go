@@ -238,6 +238,22 @@ type Preset struct {
 	// only VO+Shift+ArrowDown enters it. VO+Command+= turns it on or off for
 	// the table the cursor is in, during the session. NVDA is unaffected.
 	VoiceOverGroupTableItems bool
+	// VoiceOverWebRotor is VoiceOver Utility's Web > Web Rotor, for a preset
+	// that perceives the focused element: which lists the rotor (VO+U,
+	// VO+Command+ArrowLeft / ArrowRight) shows, in that order. nil is
+	// VoiceOver's default (VoiceOverRotorDefault: Headings, Links, Form
+	// Controls, Tables, Landmarks, Web Spots, Articles); when set, it must
+	// name at least one list, each once, of VoiceOverRotorListsAll (Visited
+	// Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups,
+	// Lists and Static Text are off by default). Headings, Links, Form
+	// Controls, Tables, Landmarks and Web Spots are shown always, the others
+	// when the page has any. Apple: "The items you include in the VoiceOver
+	// rotor determine the details VoiceOver speaks in the webpage summary",
+	// so the page load summary and VO+Shift+I count only the lists included.
+	// VO+ArrowUp / VO+ArrowDown move by the rotor's list; single-key Quick
+	// Nav, the find commands and VO+Command+N / F are unaffected, as is
+	// NVDA's Elements List.
+	VoiceOverWebRotor []VoiceOverRotorList
 	// NVDAModes are the modes an nvdaChangeMode action may set, for a preset
 	// that allows it; nil means every mode (action.NVDAModes). When set, it
 	// must include action.NVDAModeFocus, the default, so VoiceOver can always

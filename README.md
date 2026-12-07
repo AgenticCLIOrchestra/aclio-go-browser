@@ -189,6 +189,7 @@ type Preset struct {
     VoiceOverWebAnnouncementsOff bool // "Enable Web Announcements" off: VoiceOver ignores live regions and ariaNotify (on by default, taken as VoiceOver's)
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
     VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it for the table the cursor is in)
+    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Form Controls, Tables, Landmarks, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text
 }
 ```
 
@@ -527,7 +528,9 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   webpage" options have it:
   - `Preset.VoiceOverSpeakSummary` (`session.SetVoiceOverSpeakSummary`), "Speak webpage summary": the headings and
     links counted from the rotor's lists, "3 headings, 12 links" (low confidence on the wording: Apple's guide only
-    gives "… has 14 headers 52 links…").
+    gives "… has 14 headers 52 links…"). Apple: "The items you include in the VoiceOver rotor determine the details
+    VoiceOver speaks in the webpage summary" ([vo15219](https://support.apple.com/guide/voiceover/vo15219/mac)), so a
+    list `Preset.VoiceOverWebRotor` leaves out isn't counted ("12 links" without Headings; nothing without either).
   - `Preset.VoiceOverAutoSpeak` (`session.SetVoiceOverAutoSpeak`), "Automatically speak the webpage": the page read
     from the top as VO+A reads it, the cursor ending on the last item read.
 
@@ -1948,10 +1951,21 @@ does nothing. Everything below is spoken by VoiceOver alone.
   Space jumps to the item and closes the menus (a space in a `type` action is filter text once text has been typed, so multi-word filters work; Return still jumps); Escape or Fn+Tab closes them without moving. Every key goes to the
   menus, not the page, while they are open (a `type` action's characters too). They open on the list used last.
 - **The lists** are those of VoiceOver Utility's Web Rotor tab, filled as Chromium's `AXUIElementsForSearchPredicate`
-  search keys fill them, in document order: Headings, Links, Form Controls, Tables, Landmarks and Web Spots always,
-  then Visited Links, Images, Articles and Frames when the page has any. Apple doesn't publish the default order, so
-  it is of medium confidence, as is what VoiceOver says in the menus; Web Spots stands in for VoiceOver's automatic web
-  spots by the page's headings and landmarks (low confidence). An item is its name, then its role in VoiceOver's
+  search keys fill them, in document order: by default Headings, Links, Form Controls, Tables, Landmarks and Web Spots
+  always, then Articles when the page has any. Apple doesn't publish the default lists or their order: in
+  [Mozilla bug 1662155](https://bugzilla.mozilla.org/show_bug.cgi?id=1662155) Marco Zehe writes that the Web Rotor
+  items with bugs of their own (headings, links, form elements, tables, landmarks, articles) are on by default and the
+  rest (frames, images, the individual form controls, lists, static text, visited links) are not, so Visited Links,
+  Images and Frames aren't shown by default (medium confidence, as is what VoiceOver says in the menus); Web Spots
+  stands in for VoiceOver's automatic web spots by the page's headings and landmarks (low confidence).
+  `Preset.VoiceOverWebRotor` (`session.SetVoiceOverWebRotor`) is the
+  [Web Rotor pane](https://support.apple.com/guide/voiceover/cpvouwebrotor/mac) ("specify which items to include, and
+  in what order"): the lists shown, in its order, of `preset.VoiceOverRotorListsAll`: the default ones and Visited
+  Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists and Static Text (each run of text; Apple
+  doesn't print the names: low to medium confidence). Headings, Links, Form Controls, Tables, Landmarks and Web Spots
+  are shown always when included, the others when the page has any. It changes the rotor menus, VO+Command+arrows,
+  arrow-key Quick Nav, VO+ArrowUp / ArrowDown, the webpage summary and VO+Shift+I; not single-key Quick Nav, the find commands, VO+Command+N
+  / F or the window spots. NVDA's Elements List is separate and unchanged. An item is its name, then its role in VoiceOver's
   wording (`preset.VoiceOverItem`: "Welcome heading level 1", "Home link", "Query edit text"; a native `<select>` "Size pop-up button", as is a button with `aria-haspopup`: Chromium's role description, with no popup state, which only focus speech has). Inside an active
   `aria-modal` dialog only its items are listed, as Chromium on macOS prunes the rest.
 - **VoiceOver's cursor** is the VoiceOver cursor of "VoiceOver's keys and the VoiceOver cursor" above: the rotor
@@ -1983,7 +1997,8 @@ does nothing. Everything below is spoken by VoiceOver alone.
     VO+S splits it), then go on to the next / previous item outside that paragraph (its first sentence; going back,
     its last), the cursor moving there.
   - **VO+Shift+I** reads the page's statistics, counted from the rotor's lists: "3 headings, 12 links, 2 form
-    controls, 1 table, 4 landmarks". Apple doesn't document the wording (low confidence). Apple's current page writes
+    controls, 1 table, 4 landmarks", each only when `Preset.VoiceOverWebRotor` includes its list (none of them:
+    nothing). Apple doesn't document the wording (low confidence). Apple's current page writes
     the key VO-Shift-Vertical Line, so `VO+Shift+|` does the same.
 - **Hot spots and window spots** (Apple's [navigation commands](https://support.apple.com/guide/voiceover/cpvokys04/mac)
   and [hot spots](https://support.apple.com/guide/voiceover/vo14092/mac)). Up to ten hot spots, one for each number

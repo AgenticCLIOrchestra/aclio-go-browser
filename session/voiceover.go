@@ -52,11 +52,14 @@ import (
 //
 // The rotor's lists are those of VoiceOver Utility's Web Rotor tab, filled
 // as Chromium's AXUIElementsForSearchPredicate search keys fill them, in
-// document order. Apple doesn't publish the default list order; this one
-// (Headings, Links, Form Controls, Tables, Landmarks, Web Spots, then
-// Visited Links, Images, Articles and Frames where the page has any) is of
-// medium confidence, as is what VoiceOver says in the menus (the list's
-// name, then the selected item). Web Spots stands in for VoiceOver's
+// document order. Apple doesn't publish the default lists or their order;
+// these (Headings, Links, Form Controls, Tables, Landmarks, Web Spots, then
+// Articles where the page has any; Visited Links, Images, Frames and the
+// rest are off, as Mozilla bug 1662155 has it) are of medium confidence, as
+// is what VoiceOver says in the menus (the list's name, then the selected
+// item). The preset's VoiceOverWebRotor (SetVoiceOverWebRotor) chooses the
+// lists and their order, as the Web Rotor pane does; the webpage summary and
+// VO-Shift-I count only those it includes. Web Spots stands in for VoiceOver's
 // automatic web spots by the page's headings and landmarks (low
 // confidence). Arrow-key Quick Nav turns the same rotor (Left+Up /
 // Right+Up) and moves by it (Up / Down), as VO-Command-arrows do; its
@@ -235,25 +238,49 @@ const (
 )
 
 // voRotorList is one of the rotor's lists: always shown, or only when the
-// page has such an element.
+// page has such an element. match is given a buffer node's field; text
+// lists the page's runs of text instead (Static Text).
 type voRotorList struct {
-	name   string
+	name   preset.VoiceOverRotorList
 	always bool
 	match  func(preset.BrowseField) bool
+	text   bool
 }
 
-// voRotorLists are the rotor's lists, in order.
-var voRotorLists = []voRotorList{
-	{"Headings", true, roleIn("heading")},
-	{"Links", true, roleIn("link")},
-	{"Form Controls", true, voFormControl},
-	{"Tables", true, roleIn("table", "grid", "treegrid")},
-	{"Landmarks", true, voLandmark},
-	{"Web Spots", true, func(f preset.BrowseField) bool { return f.Role == "heading" || voLandmark(f) }},
-	{"Visited Links", false, func(f preset.BrowseField) bool { return f.Role == "link" && f.Visited }},
-	{"Images", false, roleIn("img", "image")},
-	{"Articles", false, roleIn("article")},
-	{"Frames", false, roleIn("iframe")},
+// voRotorLists are every list VoiceOver Utility's Web Rotor may include
+// (preset.VoiceOverRotorListsAll), by name; which of them the rotor shows,
+// and in what order, is its setting (voRotorEnabled). Buttons, Text Fields,
+// Checkboxes, Radio Groups and Lists match as Chromium's AXButtonSearchKey,
+// AXTextFieldSearchKey, AXCheckBoxSearchKey, AXRadioGroupSearchKey and
+// AXListSearchKey do, with their predicates' roles (switches, menu item
+// checkboxes, list boxes, description lists; medium confidence), Static Text as
+// AXStaticTextSearchKey, each run of text.
+var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
+	preset.VoiceOverRotorHeadings:     {name: preset.VoiceOverRotorHeadings, always: true, match: roleIn("heading")},
+	preset.VoiceOverRotorLinks:        {name: preset.VoiceOverRotorLinks, always: true, match: roleIn("link")},
+	preset.VoiceOverRotorFormControls: {name: preset.VoiceOverRotorFormControls, always: true, match: voFormControl},
+	preset.VoiceOverRotorTables:       {name: preset.VoiceOverRotorTables, always: true, match: roleIn("table", "grid", "treegrid")},
+	preset.VoiceOverRotorLandmarks:    {name: preset.VoiceOverRotorLandmarks, always: true, match: voLandmark},
+	preset.VoiceOverRotorWebSpots:     {name: preset.VoiceOverRotorWebSpots, always: true, match: func(f preset.BrowseField) bool { return f.Role == "heading" || voLandmark(f) }},
+	preset.VoiceOverRotorArticles:     {name: preset.VoiceOverRotorArticles, match: roleIn("article")},
+	preset.VoiceOverRotorVisitedLinks: {name: preset.VoiceOverRotorVisitedLinks, match: func(f preset.BrowseField) bool { return f.Role == "link" && f.Visited }},
+	preset.VoiceOverRotorImages:       {name: preset.VoiceOverRotorImages, match: voGraphic},
+	preset.VoiceOverRotorFrames:       {name: preset.VoiceOverRotorFrames, match: roleIn("iframe")},
+	preset.VoiceOverRotorButtons:      {name: preset.VoiceOverRotorButtons, match: roleIn("button", "switch")},
+	preset.VoiceOverRotorTextFields:   {name: preset.VoiceOverRotorTextFields, match: func(f preset.BrowseField) bool { return f.Role == "textbox" || f.Role == "searchbox" || f.Editable }},
+	preset.VoiceOverRotorCheckboxes:   {name: preset.VoiceOverRotorCheckboxes, match: roleIn("checkbox", "menuitemcheckbox")},
+	preset.VoiceOverRotorRadioGroups:  {name: preset.VoiceOverRotorRadioGroups, match: roleIn("radiogroup")},
+	preset.VoiceOverRotorLists:        {name: preset.VoiceOverRotorLists, match: voIsList},
+	preset.VoiceOverRotorStaticText:   {name: preset.VoiceOverRotorStaticText, text: true},
+}
+
+// voGraphic matches Chromium's graphic search key (IsImageOrVideo): images and
+// svgs, and the video and canvas, which carry the generic role here and their
+// own ChromeRole. Doc covers are left out (no role here). A canvas without
+// fallback content has no line in the buffer, so voReaches skips it and the
+// list does not show it; only a canvas with fallback content is listed.
+func voGraphic(f preset.BrowseField) bool {
+	return f.Role == "img" || f.Role == "image" || f.ChromeRole == "Canvas" || f.ChromeRole == "Video"
 }
 
 // voFormControl matches Chromium's form control search key: the controls a
@@ -498,6 +525,10 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 			return true, nil, err
 		}
 		lists := voRotor(a, buf)
+		if len(lists) == 0 {
+			sayVO(a, voSoundNotFound)
+			return handled(voNoRotorLists)
+		}
 		m := &voMenu{buf: buf, url: a.page.URL(), lists: lists, list: voRotorIndex(a, lists)}
 		a.vo.menu = m
 		voFilter(m)
@@ -529,9 +560,9 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 		return handled("VoiceOver's cursor isn't on a link, so it has no internet address to speak: nothing was said.")
 	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && (base == "n" || base == "f"):
 		if base == "n" {
-			return voWebJump(a, "Web Spots", "auto web spot", !k.shift)
+			return voWebJump(a, preset.VoiceOverRotorWebSpots, "auto web spot", !k.shift)
 		}
-		return voWebJump(a, "Frames", "frame", !k.shift)
+		return voWebJump(a, preset.VoiceOverRotorFrames, "frame", !k.shift)
 	case (k.cmd || k.meta) && !k.shift && !k.ctrl && !k.alt && !k.nvda && voEquals(k):
 		msg, err := voCursorKey(a, k)
 		return true, msg, err
@@ -561,6 +592,9 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 				return true, nil, err
 			}
 			name := voTurnRotor(a, buf, k.base == "ArrowRight")
+			if name == "" {
+				return handled(voNoRotorLists)
+			}
 			return handled(fmt.Sprintf("VoiceOver's rotor is on %s: VO+Command+ArrowDown / ArrowUp move to the next / previous of them.", name))
 		case "ArrowDown", "ArrowUp":
 			buf, err := voBuf(a)
@@ -878,29 +912,56 @@ func voReaches(buf *vbuf, n, scope int) bool {
 	return scope < 0 || buf.isInside(n, scope)
 }
 
-// voRotor gathers the rotor's lists: each always-shown list, and the others
-// the page has elements for, their items in document order.
+// voRotor gathers the rotor's lists, those its Web Rotor setting includes
+// (voRotorEnabled) in its order: each always-shown list, and the others the
+// page has elements for, their items in document order.
 func voRotor(a *announcer, buf *vbuf) []voList {
-	scope := voScope(buf)
 	var out []voList
-	for _, def := range voRotorLists {
-		l := voList{name: def.name}
-		for _, n := range buf.order {
-			f := buf.nodes[n].field
-			if !voReaches(buf, n, scope) || !def.match(f) {
-				continue
-			}
-			it := voItem{node: n, text: preset.VoiceOverItem(a.lang, f), name: voName(f)}
-			if f.Role == "heading" && f.Level != nil {
-				it.level = *f.Level
-			}
-			l.items = append(l.items, it)
+	for _, name := range voRotorEnabled(a) {
+		def, ok := voRotorLists[name]
+		if !ok {
+			continue
 		}
-		if def.always || len(l.items) > 0 {
+		if l := voRotorGather(a, buf, def); def.always || len(l.items) > 0 {
 			out = append(out, l)
 		}
 	}
 	return out
+}
+
+// voRotorItems are the items of the rotor's list name on the page, whether
+// or not the rotor includes it: VO+Command+F's frames and VO+Command+N's auto
+// web spots, which the Web Rotor setting doesn't change.
+func voRotorItems(a *announcer, buf *vbuf, name preset.VoiceOverRotorList) []voItem {
+	return voRotorGather(a, buf, voRotorLists[name]).items
+}
+
+// voRotorGather fills the rotor's list def from buf, in document order.
+func voRotorGather(a *announcer, buf *vbuf, def voRotorList) voList {
+	scope := voScope(buf)
+	l := voList{name: string(def.name)}
+	for _, n := range buf.order {
+		if !voReaches(buf, n, scope) {
+			continue
+		}
+		if def.text {
+			if buf.nodes[n].internal == "StaticText" && voStop(buf, n) {
+				t := voNodeText(buf, n)
+				l.items = append(l.items, voItem{node: n, text: t, name: t})
+			}
+			continue
+		}
+		f := buf.nodes[n].field
+		if def.match == nil || !def.match(f) {
+			continue
+		}
+		it := voItem{node: n, text: preset.VoiceOverItem(a.lang, f), name: voName(f)}
+		if f.Role == "heading" && f.Level != nil {
+			it.level = *f.Level
+		}
+		l.items = append(l.items, it)
+	}
+	return l
 }
 
 // voRotorIndex is the rotor's chosen list in lists (the first when it
@@ -914,10 +975,18 @@ func voRotorIndex(a *announcer, lists []voList) int {
 	return 0
 }
 
+// voNoRotorLists is the result when the rotor's setting leaves it no list the
+// page has an item for.
+const voNoRotorLists = "VoiceOver's rotor has no list on this page (none of the lists its setting chooses has an item here), so it played its not-found sound and did nothing."
+
 // voTurnRotor turns the rotor to the next (previous) of buf's lists, says
 // its name, and returns it.
 func voTurnRotor(a *announcer, buf *vbuf, forward bool) string {
 	lists := voRotor(a, buf)
+	if len(lists) == 0 {
+		sayVO(a, voSoundNotFound)
+		return ""
+	}
 	i := voRotorIndex(a, lists)
 	if forward {
 		i = (i + 1) % len(lists)
@@ -1057,22 +1126,18 @@ func voNext(a *announcer, buf *vbuf, items []voItem, forward bool) (voItem, bool
 }
 
 // voWebJump moves VoiceOver's cursor to the next (previous) item of the
-// rotor's list (what names its items) from the cursor, as a rotor jump does:
+// rotor's list (what names its items; whether or not the rotor includes it)
+// from the cursor, as a rotor jump does:
 // VO-Command-N / Shift-N the auto web spots (Web Spots), VO-Command-F /
 // Shift-F the frames (Frames). With none that way VoiceOver plays a sound
 // (voSoundNotFound).
-func voWebJump(a *announcer, list, what string, forward bool) (bool, *string, error) {
+func voWebJump(a *announcer, list preset.VoiceOverRotorList, what string, forward bool) (bool, *string, error) {
 	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
 	buf, err := voBuf(a)
 	if err != nil {
 		return true, nil, err
 	}
-	var items []voItem
-	for _, l := range voRotor(a, buf) {
-		if l.name == list {
-			items = l.items
-		}
-	}
+	items := voRotorItems(a, buf, list)
 	dir := map[bool]string{true: "next", false: "previous"}[forward]
 	it, ok := voNext(a, buf, items, forward)
 	if !ok {
@@ -1367,6 +1432,9 @@ func voArrowKey(a *announcer, k key, chord string) (bool, *string, error) {
 			return true, nil, err
 		}
 		name := voTurnRotor(a, buf, chord == "Right+Up")
+		if name == "" {
+			return handled(voNoRotorLists)
+		}
 		return handled(fmt.Sprintf("VoiceOver's rotor is on %s: Up / Down move to the previous / next one.", name))
 	case "":
 	default:
@@ -1394,6 +1462,10 @@ func voArrowKey(a *announcer, k key, chord string) (bool, *string, error) {
 func voRotorStep(a *announcer, buf *vbuf, down, notFound bool) (string, error) {
 	dir := map[bool]string{true: "next", false: "previous"}[down]
 	lists := voRotor(a, buf)
+	if len(lists) == 0 {
+		sayVO(a, voSoundNotFound)
+		return voNoRotorLists, nil
+	}
 	l := lists[voRotorIndex(a, lists)]
 	it, ok := voNext(a, buf, l.items, down)
 	if !ok {
@@ -4383,7 +4455,11 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		if err != nil {
 			return nil, true, err
 		}
-		sayVOOwn(a, voPageStatistics(voRotor(a, buf)))
+		s := voPageStatistics(voRotor(a, buf))
+		if s == "" {
+			return handled("VoiceOver's rotor includes none of the lists its web page statistics count (Headings, Links, Form Controls, Tables, Landmarks), so it said nothing" + unchanged)
+		}
+		sayVOOwn(a, s)
 		return handled("VoiceOver read the web page's statistics, counted from its rotor's lists (the wording is low confidence: Apple doesn't document it)" + unchanged)
 	case "vo+tab":
 		a.vo.passNext = true
@@ -4723,4 +4799,11 @@ func voGroupItemMarker(t *voTree, n int) string {
 		return ""
 	}
 	return ""
+}
+
+// voIsList matches Chromium's IsList: lists, list boxes, list grids,
+// bibliographies and description lists. A <dl> has no ARIA role; its Chromium
+// role is the field's ChromeRole.
+func voIsList(f preset.BrowseField) bool {
+	return f.ChromeRole == "DescriptionList" || roleIn("list", "listbox", "listgrid", "doc-bibliography")(f)
 }

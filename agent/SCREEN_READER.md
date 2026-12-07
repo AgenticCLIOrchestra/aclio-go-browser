@@ -58,7 +58,11 @@ default an image with no alt text is not a VoiceOver cursor item: VoiceOver
 only goes to images with alt text (its "Navigate Images" setting; when this
 preset changes it, or turns off VoiceOver's web announcements or its
 speaking of a table cell's row and column numbers, or turns on its table
-item grouping, you are told below).
+item grouping, you are told below). VoiceOver's rotor has its default lists
+(Headings, Links, Form Controls, Tables, Landmarks, Web Spots, and Articles
+when the page has any; no Images, Visited Links or Frames) unless this
+preset changes them, when you are told below which lists it has, in order;
+VO+Shift+I and the page load summary then count only the lists it has.
 VoiceOver's interaction keys act on the
 item under its cursor: VO+Shift+Space clicks the mouse there (twice, a
 double-click), VO+Return selects a menu or list item, VO+Backslash opens or

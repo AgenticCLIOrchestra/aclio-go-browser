@@ -8,7 +8,8 @@ import (
 // VoiceOver Utility's Web > Navigation settings
 // (https://support.apple.com/guide/voiceover/cpvouwebnavigation/mac), as
 // Preset's VoiceOverNavigateImages, VoiceOverWebAnnouncementsOff,
-// VoiceOverRowColumnNumbersOff and VoiceOverGroupTableItems set them. The
+// VoiceOverRowColumnNumbersOff and VoiceOverGroupTableItems set them, and
+// its Web > Web Rotor lists, as VoiceOverWebRotor sets them. The
 // zero value of each is VoiceOver's default. "Navigate webpages by" is DOM
 // order, its default, always: Grouping items isn't simulated, nor is
 // "Always allow keyboard commands to navigate websites".
@@ -45,11 +46,74 @@ type VoiceOverOptions struct {
 	TableRowHeaderOff bool
 }
 
+// VoiceOverRotorList is one of the lists of VoiceOver Utility's Web > Web
+// Rotor pane ("specify which items to include, and in what order, in the
+// VoiceOver rotor when viewing webpages",
+// https://support.apple.com/guide/voiceover/cpvouwebrotor/mac), by the name
+// the rotor says. Apple doesn't print the pane's items: the names of those
+// off by default are of low to medium confidence.
+type VoiceOverRotorList string
+
+const (
+	VoiceOverRotorHeadings     VoiceOverRotorList = "Headings"
+	VoiceOverRotorLinks        VoiceOverRotorList = "Links"
+	VoiceOverRotorFormControls VoiceOverRotorList = "Form Controls"
+	VoiceOverRotorTables       VoiceOverRotorList = "Tables"
+	VoiceOverRotorLandmarks    VoiceOverRotorList = "Landmarks"
+	VoiceOverRotorWebSpots     VoiceOverRotorList = "Web Spots"
+	VoiceOverRotorArticles     VoiceOverRotorList = "Articles"
+	VoiceOverRotorVisitedLinks VoiceOverRotorList = "Visited Links"
+	VoiceOverRotorImages       VoiceOverRotorList = "Images"
+	VoiceOverRotorFrames       VoiceOverRotorList = "Frames"
+	VoiceOverRotorButtons      VoiceOverRotorList = "Buttons"
+	VoiceOverRotorTextFields   VoiceOverRotorList = "Text Fields"
+	VoiceOverRotorCheckboxes   VoiceOverRotorList = "Checkboxes"
+	VoiceOverRotorRadioGroups  VoiceOverRotorList = "Radio Groups"
+	VoiceOverRotorLists        VoiceOverRotorList = "Lists"
+	VoiceOverRotorStaticText   VoiceOverRotorList = "Static Text"
+)
+
+// VoiceOverRotorDefault returns the Web Rotor's lists on by default, in
+// order. Apple doesn't publish them: in Mozilla bug 1662155 Marco Zehe
+// writes that the items with bugs of their own (under bug 1613749:
+// headings, links, form elements, tables, landmarks, articles) are on by
+// default and the rest (frames, images, the individual form controls,
+// lists, static text, visited links, …) are not (medium confidence). Web
+// Spots stands in for VoiceOver's auto web spots.
+func VoiceOverRotorDefault() []VoiceOverRotorList {
+	return []VoiceOverRotorList{VoiceOverRotorHeadings, VoiceOverRotorLinks, VoiceOverRotorFormControls,
+		VoiceOverRotorTables, VoiceOverRotorLandmarks, VoiceOverRotorWebSpots, VoiceOverRotorArticles}
+}
+
+// VoiceOverRotorListsAll returns every VoiceOverRotorList: those on by
+// default first, in their default order (VoiceOverRotorDefault), then the
+// others.
+func VoiceOverRotorListsAll() []VoiceOverRotorList {
+	return append(VoiceOverRotorDefault(),
+		VoiceOverRotorVisitedLinks, VoiceOverRotorImages, VoiceOverRotorFrames, VoiceOverRotorButtons,
+		VoiceOverRotorTextFields, VoiceOverRotorCheckboxes, VoiceOverRotorRadioGroups, VoiceOverRotorLists,
+		VoiceOverRotorStaticText)
+}
+
 // validateVoiceOverWeb reports p's VoiceOver Web settings that are neither
 // empty (the default) nor one of VoiceOver's.
 func validateVoiceOverWeb(p Preset) []error {
+	var errs []error
 	if v := p.VoiceOverNavigateImages; v != "" && !slices.Contains(VoiceOverNavigateImagesSettings(), v) {
-		return []error{fmt.Errorf("VoiceOverNavigateImages: unknown setting %q", v)}
+		errs = append(errs, fmt.Errorf("VoiceOverNavigateImages: unknown setting %q", v))
 	}
-	return nil
+	if p.VoiceOverWebRotor != nil {
+		if len(p.VoiceOverWebRotor) == 0 {
+			errs = append(errs, fmt.Errorf("VoiceOverWebRotor must include at least one list (nil is VoiceOver's default)"))
+		}
+		for i, l := range p.VoiceOverWebRotor {
+			switch {
+			case !slices.Contains(VoiceOverRotorListsAll(), l):
+				errs = append(errs, fmt.Errorf("VoiceOverWebRotor: unknown list %q", l))
+			case slices.Contains(p.VoiceOverWebRotor[:i], l):
+				errs = append(errs, fmt.Errorf("VoiceOverWebRotor: list %q given twice", l))
+			}
+		}
+	}
+	return errs
 }

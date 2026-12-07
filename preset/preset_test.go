@@ -201,6 +201,29 @@ func TestValidateCustom(t *testing.T) {
 	if err := Validate(web); err == nil || !strings.Contains(err.Error(), `VoiceOverNavigateImages: unknown setting "Always"`) {
 		t.Errorf("unknown Navigate Images: %v", err)
 	}
+
+	// VoiceOver's Web Rotor: nil (the default) or lists of VoiceOver's,
+	// each once, at least one.
+	rotor := ok
+	rotor.VoiceOverWebRotor = VoiceOverRotorListsAll()
+	if err := Validate(rotor); err != nil {
+		t.Fatalf("valid Web Rotor: %v", err)
+	}
+	rotor.VoiceOverWebRotor = []VoiceOverRotorList{VoiceOverRotorImages, VoiceOverRotorHeadings}
+	if err := Validate(rotor); err != nil {
+		t.Fatalf("valid Web Rotor: %v", err)
+	}
+	rotor.VoiceOverWebRotor = []VoiceOverRotorList{"images", VoiceOverRotorLinks, VoiceOverRotorLinks}
+	err = Validate(rotor)
+	for _, want := range []string{`VoiceOverWebRotor: unknown list "images"`, `VoiceOverWebRotor: list "Links" given twice`} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("bad Web Rotor: error %v lacks %q", err, want)
+		}
+	}
+	rotor.VoiceOverWebRotor = []VoiceOverRotorList{}
+	if err := Validate(rotor); err == nil || !strings.Contains(err.Error(), "VoiceOverWebRotor must include at least one list") {
+		t.Errorf("empty Web Rotor: %v", err)
+	}
 }
 
 func TestDescribe(t *testing.T) {

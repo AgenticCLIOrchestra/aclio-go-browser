@@ -3,6 +3,7 @@ package session
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -232,7 +233,9 @@ func voPageLoad(a *announcer, js string) {
 	sayVO(a, strings.Join(strings.Fields(title), " "), "HTML content")
 	if a.voLoad.summary {
 		if buf, err := voBuf(a); err == nil {
-			sayVOOwn(a, voPageSummary(voRotor(a, buf)))
+			if s := voPageSummary(voRotor(a, buf)); s != "" {
+				sayVOOwn(a, s)
+			}
 		}
 	}
 	if a.voLoad.autoSpeak {
@@ -250,37 +253,50 @@ func voPageLoad(a *announcer, js string) {
 	}
 }
 
-// voPageSummary is VoiceOver's summary of a page with the rotor's lists:
-// its headings and links counted ("3 headings, 1 link").
+// voPageSummary is VoiceOver's summary of a page with the rotor's lists
+// (voRotor): its headings and links counted ("3 headings, 1 link"). Apple:
+// "The items you include in the VoiceOver rotor determine the details
+// VoiceOver speaks in the webpage summary", so a list the rotor's Web Rotor
+// setting leaves out isn't counted ("1 link" without Headings; "" with
+// neither).
 func voPageSummary(lists []voList) string {
-	return voListCount(lists, "Headings", "heading", "headings") + ", " + voListCount(lists, "Links", "link", "links")
+	return voListCounts(lists, voSummaryCounts[:2])
 }
 
-// voPageStatistics is what VO-Shift-I says of a page with the rotor's lists:
-// its headings, links, form controls, tables and landmarks counted ("3
-// headings, 12 links, 2 form controls, 1 table, 4 landmarks"). Apple doesn't
-// document the wording: low confidence, kept here alone.
+// voPageStatistics is what VO-Shift-I says of a page with the rotor's lists
+// (voRotor): its headings, links, form controls, tables and landmarks
+// counted ("3 headings, 12 links, 2 form controls, 1 table, 4 landmarks"),
+// each only when the rotor includes its list, as the webpage summary. Apple
+// doesn't document the wording: low confidence, kept here alone.
 func voPageStatistics(lists []voList) string {
-	return strings.Join([]string{
-		voListCount(lists, "Headings", "heading", "headings"),
-		voListCount(lists, "Links", "link", "links"),
-		voListCount(lists, "Form Controls", "form control", "form controls"),
-		voListCount(lists, "Tables", "table", "tables"),
-		voListCount(lists, "Landmarks", "landmark", "landmarks"),
-	}, ", ")
+	return voListCounts(lists, voSummaryCounts)
 }
 
-// voListCount counts the items of the rotor's list name in lists, worded
-// with one or many ("1 heading", "3 headings"; none: "0 headings").
-func voListCount(lists []voList, name, one, many string) string {
-	n := 0
-	for _, l := range lists {
-		if l.name == name {
-			n = len(l.items)
+// voSummaryCounts are the rotor's lists the webpage summary and statistics
+// count, in order, with the words for one item and for many.
+var voSummaryCounts = []struct{ name, one, many string }{
+	{"Headings", "heading", "headings"},
+	{"Links", "link", "links"},
+	{"Form Controls", "form control", "form controls"},
+	{"Tables", "table", "tables"},
+	{"Landmarks", "landmark", "landmarks"},
+}
+
+// voListCounts counts the items of each of counts' lists in lists, worded
+// with one or many ("1 heading", "3 headings"; none: "0 headings"), joined
+// with commas. A list not in lists (one the rotor leaves out) isn't said.
+func voListCounts(lists []voList, counts []struct{ name, one, many string }) string {
+	var out []string
+	for _, c := range counts {
+		i := slices.IndexFunc(lists, func(l voList) bool { return l.name == c.name })
+		if i < 0 {
+			continue
+		}
+		if n := len(lists[i].items); n == 1 {
+			out = append(out, "1 "+c.one)
+		} else {
+			out = append(out, fmt.Sprintf("%d %s", n, c.many))
 		}
 	}
-	if n == 1 {
-		return "1 " + one
-	}
-	return fmt.Sprintf("%d %s", n, many)
+	return strings.Join(out, ", ")
 }
