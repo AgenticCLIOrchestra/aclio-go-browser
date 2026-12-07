@@ -252,7 +252,8 @@ type voRotorList struct {
 // and in what order, is its setting (voRotorEnabled). Buttons, Text Fields,
 // Checkboxes, Radio Groups and Lists match as Chromium's AXButtonSearchKey,
 // AXTextFieldSearchKey, AXCheckBoxSearchKey, AXRadioGroupSearchKey and
-// AXListSearchKey do (medium confidence), Static Text as
+// AXListSearchKey do, with their predicates' roles (switches, menu item
+// checkboxes, list boxes, description lists; medium confidence), Static Text as
 // AXStaticTextSearchKey, each run of text.
 var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
 	preset.VoiceOverRotorHeadings:     {name: preset.VoiceOverRotorHeadings, always: true, match: roleIn("heading")},
@@ -265,11 +266,11 @@ var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
 	preset.VoiceOverRotorVisitedLinks: {name: preset.VoiceOverRotorVisitedLinks, match: func(f preset.BrowseField) bool { return f.Role == "link" && f.Visited }},
 	preset.VoiceOverRotorImages:       {name: preset.VoiceOverRotorImages, match: roleIn("img", "image")},
 	preset.VoiceOverRotorFrames:       {name: preset.VoiceOverRotorFrames, match: roleIn("iframe")},
-	preset.VoiceOverRotorButtons:      {name: preset.VoiceOverRotorButtons, match: roleIn("button")},
+	preset.VoiceOverRotorButtons:      {name: preset.VoiceOverRotorButtons, match: roleIn("button", "switch")},
 	preset.VoiceOverRotorTextFields:   {name: preset.VoiceOverRotorTextFields, match: func(f preset.BrowseField) bool { return f.Role == "textbox" || f.Role == "searchbox" || f.Editable }},
-	preset.VoiceOverRotorCheckboxes:   {name: preset.VoiceOverRotorCheckboxes, match: roleIn("checkbox")},
+	preset.VoiceOverRotorCheckboxes:   {name: preset.VoiceOverRotorCheckboxes, match: roleIn("checkbox", "menuitemcheckbox")},
 	preset.VoiceOverRotorRadioGroups:  {name: preset.VoiceOverRotorRadioGroups, match: roleIn("radiogroup")},
-	preset.VoiceOverRotorLists:        {name: preset.VoiceOverRotorLists, match: roleIn("list")},
+	preset.VoiceOverRotorLists:        {name: preset.VoiceOverRotorLists, match: roleIn("list", "listbox", "DescriptionList", "listgrid", "doc-bibliography")},
 	preset.VoiceOverRotorStaticText:   {name: preset.VoiceOverRotorStaticText, text: true},
 }
 
@@ -515,6 +516,10 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 			return true, nil, err
 		}
 		lists := voRotor(a, buf)
+		if len(lists) == 0 {
+			sayVO(a, voSoundNotFound)
+			return handled(voNoRotorLists)
+		}
 		m := &voMenu{buf: buf, url: a.page.URL(), lists: lists, list: voRotorIndex(a, lists)}
 		a.vo.menu = m
 		voFilter(m)
@@ -578,6 +583,9 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 				return true, nil, err
 			}
 			name := voTurnRotor(a, buf, k.base == "ArrowRight")
+			if name == "" {
+				return handled(voNoRotorLists)
+			}
 			return handled(fmt.Sprintf("VoiceOver's rotor is on %s: VO+Command+ArrowDown / ArrowUp move to the next / previous of them.", name))
 		case "ArrowDown", "ArrowUp":
 			buf, err := voBuf(a)
@@ -958,10 +966,18 @@ func voRotorIndex(a *announcer, lists []voList) int {
 	return 0
 }
 
+// voNoRotorLists is the result when the rotor's setting leaves it no list the
+// page has an item for.
+const voNoRotorLists = "VoiceOver's rotor has no list on this page (none of the lists its setting chooses has an item here), so it played its not-found sound and did nothing."
+
 // voTurnRotor turns the rotor to the next (previous) of buf's lists, says
 // its name, and returns it.
 func voTurnRotor(a *announcer, buf *vbuf, forward bool) string {
 	lists := voRotor(a, buf)
+	if len(lists) == 0 {
+		sayVO(a, voSoundNotFound)
+		return ""
+	}
 	i := voRotorIndex(a, lists)
 	if forward {
 		i = (i + 1) % len(lists)
@@ -1407,6 +1423,9 @@ func voArrowKey(a *announcer, k key, chord string) (bool, *string, error) {
 			return true, nil, err
 		}
 		name := voTurnRotor(a, buf, chord == "Right+Up")
+		if name == "" {
+			return handled(voNoRotorLists)
+		}
 		return handled(fmt.Sprintf("VoiceOver's rotor is on %s: Up / Down move to the previous / next one.", name))
 	case "":
 	default:
@@ -1434,6 +1453,10 @@ func voArrowKey(a *announcer, k key, chord string) (bool, *string, error) {
 func voRotorStep(a *announcer, buf *vbuf, down, notFound bool) (string, error) {
 	dir := map[bool]string{true: "next", false: "previous"}[down]
 	lists := voRotor(a, buf)
+	if len(lists) == 0 {
+		sayVO(a, voSoundNotFound)
+		return voNoRotorLists, nil
+	}
 	l := lists[voRotorIndex(a, lists)]
 	it, ok := voNext(a, buf, l.items, down)
 	if !ok {

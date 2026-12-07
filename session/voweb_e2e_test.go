@@ -183,4 +183,13 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 	if _, vo, _ := browseStep(t, b, press("VO+Command+F")); len(vo) != 1 || vo[0] == voSoundNotFound {
 		t.Errorf("VO+Command+F without the Frames list: VoiceOver %q, want the frame", vo)
 	}
+	// A rotor whose chosen lists the page has no item for has no list at all.
+	srv2 := pageServer(t, `<!doctype html><title>Plain</title><h1>Hi</h1><p>text</p>`)
+	b = openAnnouncing(t, srv2, "/")
+	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorImages})
+	for _, k := range []string{"VO+U", "VO+Command+ArrowRight", "VO+Command+ArrowDown"} {
+		if _, vo, _ := browseStep(t, b, press(k)); !reflect.DeepEqual(vo, []string{voSoundNotFound}) {
+			t.Errorf("%s with no rotor list: VoiceOver %q, want the not-found sound", k, vo)
+		}
+	}
 }
