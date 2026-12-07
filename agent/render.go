@@ -396,7 +396,7 @@ func voiceOverWebDiffGuide(p preset.Preset) string {
 		lines = append(lines, `VoiceOver's "Navigate Images" is "always": the VoiceOver cursor also stops on images without alt text, said as "image".`)
 	}
 	if p.VoiceOverWebAnnouncementsOff {
-		lines = append(lines, `VoiceOver's web announcements are off: it says nothing when a live region changes or the page calls ariaNotify (NVDA still speaks them), and VO+N doesn't list them.`)
+		lines = append(lines, `VoiceOver's web announcements are off: it says nothing when a live region changes or the page calls ariaNotify (NVDA still speaks them), except a role=status under the VoiceOver cursor, and VO+N doesn't list them.`)
 	}
 	if p.VoiceOverRowColumnNumbersOff {
 		lines = append(lines, `VoiceOver doesn't speak a table cell's row and column numbers ("row 2 of 3, column 2 of 2") as it reaches the cell; VO+Shift+T still says them.`)

@@ -20,8 +20,7 @@ import "github.com/agenticcliorchestra/aclio-go-browser/preset"
 //     can't speak a stale region. A live role="status" under the VoiceOver
 //     cursor ("When status text changes under VoiceOver cursor", a separate
 //     setting) is then spoken by the cursor, as nothing else says it. Apple
-//     doesn't state the default; it is
-//     taken to be on.
+//     doesn't state the default; it is taken to be on.
 //   - Speak column and row numbers (on by default): with it off, a table
 //     cell's speech, on focus and from the VoiceOver cursor, leaves out "row
 //     R of N, column C of M" (preset.VoiceOverOptions); VO+Shift+T still

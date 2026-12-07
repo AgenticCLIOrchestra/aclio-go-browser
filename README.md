@@ -215,7 +215,8 @@ The two hear the same events, each in its own wording and order (see below), but
     `Preset.VoiceOverWebAnnouncementsOff` (`session.SetVoiceOverWebAnnouncements(b, false)`) VoiceOver says nothing
     for a live region's change or an `ariaNotify` call, which Chrome posts to it the same way (as an announcement), cuts
     nothing off for them, and its Notifications menu (VO+N) doesn't list them (medium confidence for `ariaNotify`). A
-    busy region is still tracked meanwhile. NVDA speaks them as ever.
+    busy region is still tracked meanwhile. The exception is a live `role="status"` under the VoiceOver cursor, which the
+    cursor speaks (see "When status text changes under VoiceOver cursor"). NVDA speaks them as ever.
   - **Tooltips:** a `role="tooltip"` that appears isn't announced. NVDA reports a tooltip as it shows only for Windows'
     own tooltips (its `ToolTip` behaviour is for the `tooltips_class32` window class), and only with `reportTooltips`
     on, off by default. A tooltip that describes the focused element (`aria-describedby`) is read as its description.
