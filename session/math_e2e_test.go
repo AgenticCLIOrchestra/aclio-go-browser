@@ -59,7 +59,7 @@ func TestE2EMath(t *testing.T) {
 	step("Control+C", []string{"copy as mathml"}, press("Control+C"))
 	// The navigation position, the <msup> (MathCAT's, with its ids), in a
 	// <math> with MathML's namespace.
-	if got := b.nvda.clipboard; !strings.HasPrefix(got, "<math xmlns='http://www.w3.org/1998/Math/MathML'>\n <msup id=") || !strings.HasSuffix(got, "</msup>\n</math>") {
+	if got := b.nvda.clipboard; !strings.HasPrefix(got, "<math xmlns='http://www.w3.org/1998/Math/MathML'>\n <msup>") || !strings.HasSuffix(got, "</msup>\n</math>") {
 		t.Errorf("Control+C copied %q", got)
 	}
 	step("Control+Shift+ArrowUp", []string{"x", "squared"}, press("Control+Shift+ArrowUp"))

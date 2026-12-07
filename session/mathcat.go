@@ -193,7 +193,11 @@ const mathMLOfJS = `function () {
     const kids = Array.from(el.children).filter((c) => c.localName === 'math');
     return kids.length === 1 ? of(kids[0]) : null;
   };
-  return of(this);
+  const r = of(this);
+  if (!r) return null;
+  const l = this.closest('[lang],[xml\\:lang]');
+  r.lang = l ? (l.getAttribute('lang') || l.getAttribute('xml:lang') || '') : '';
+  return r;
 }`
 
 // mathLangAttr is mathPres's RE_MATH_LANG: a <math> tag's xml:lang.
@@ -207,14 +211,44 @@ var mathTagEnd = regexp.MustCompile(`(<math[^>]*)>`)
 // Chromium's) goes on the <math>: as xml:lang on one NVDA builds, or into a
 // data-mathml that has none (insertLanguageIntoMath).
 func mathMLOf(a *announcer, buf *vbuf, n int) (string, bool) {
-	var got *struct {
-		Inner *string `json:"inner"`
-		Data  *string `json:"data"`
-	}
-	if err := callOnNode(a, buf, n, mathMLOfJS, &got); err != nil || got == nil {
+	if n < 0 || n >= len(buf.nodes) {
 		return "", false
 	}
 	lang := buf.nodes[n].lang
+	return mathMLOfBackend(a, buf.nodes[n].ax.BackendNodeID, &lang)
+}
+
+// mathMLOfBackend is mathMLOf for the DOM node of backend id, without a
+// buffer: lang is the language to use, nil for that of the nearest lang
+// attribute above the node.
+func mathMLOfBackend(a *announcer, id int, lang *string) (string, bool) {
+	if id == 0 {
+		return "", false
+	}
+	var got *struct {
+		Inner *string `json:"inner"`
+		Data  *string `json:"data"`
+		Lang  string  `json:"lang"`
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+	obj, err := resolveBackend(a.cdp, id, reportGroup)
+	if err != nil || obj == "" {
+		return "", false
+	}
+	if err := callOn(a, obj, mathMLOfJS, &got); err != nil || got == nil {
+		return "", false
+	}
+	var lg string
+	if lang != nil {
+		lg = *lang
+	} else if strings.TrimSpace(got.Lang) != "" {
+		lg = normalizeLang(got.Lang)
+	}
+	return mathMLWithLang(got.Inner, got.Data, lg)
+}
+
+func mathMLWithLang(inner, data *string, lang string) (string, bool) {
+	got := struct{ Inner, Data *string }{inner, data}
 	switch {
 	case got.Data != nil:
 		ml := *got.Data
@@ -271,15 +305,7 @@ func mathFocus(a *announcer, fe *preset.FocusedElement) {
 	if id == 0 || (derefString(fe.Role) != "math" && fe.ChromeRole != "MathMLMath") {
 		return
 	}
-	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
-	if err != nil {
-		return
-	}
-	n, ok := buf.byBackend[id]
-	if !ok || !isMathNode(buf, n) {
-		return
-	}
-	if ml, ok := mathMLOf(a, buf, n); ok {
+	if ml, ok := mathMLOfBackend(a, id, nil); ok {
 		fe.MathSpeech = withoutLangItems(mathSpeech(a, ml))
 	}
 }

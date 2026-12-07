@@ -288,6 +288,10 @@ var (
 	startsWithMath = regexp.MustCompile(`^\s*?<math`)
 	// mathTagHasNameSpace is _mathTagHasNameSpace, matched at the start.
 	mathTagHasNameSpace = regexp.MustCompile(`^<math .*?xmlns.+?>`)
+	// mathSyntheticTag is a tag of an element MathCAT gave an id, and
+	// mathIDAttr that id.
+	mathSyntheticTag = regexp.MustCompile(`<[^<>]*data-id-added=(?:"true"|'true')[^<>]*>`)
+	mathIDAttr       = regexp.MustCompile(`\s+id=(?:"[^"]*"|'[^']*')`)
 	// mathDataAttr is _hasDataAttr (` data-[^=]+=(['"]).*?\1`), each quote
 	// apart: Go's regexp has no backreferences.
 	mathDataAttr = regexp.MustCompile(` data-[^=]+=(?:"[^"]*"|'[^']*')`)
@@ -316,6 +320,11 @@ func copyMath(a *announcer, st *nvdaState) {
 	} else if st.math != nil && st.math.mathml != "" {
 		ml = st.math.mathml
 	}
+	// removeSyntheticIdsFromMathMl: the id of each element MathCAT marked
+	// data-id-added="true" goes, before the data- attributes.
+	ml = mathSyntheticTag.ReplaceAllStringFunc(ml, func(tag string) string {
+		return mathIDAttr.ReplaceAllString(tag, "")
+	})
 	ml = mathDataAttr.ReplaceAllString(ml, "")
 	if !mathTagHasNameSpace.MatchString(ml) {
 		ml = strings.Replace(ml, "math", "math xmlns='http://www.w3.org/1998/Math/MathML'", 1)
