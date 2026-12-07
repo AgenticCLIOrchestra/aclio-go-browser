@@ -215,7 +215,7 @@ func voPageLoad(a *announcer, js string) {
 	// focus to the element the page focused; the menus and Find field close
 	// with the old document.
 	cur := voCursorOf(a)
-	cur.item, cur.backend, cur.url = "", 0, a.page.URL()
+	cur.item, cur.backend, cur.area, cur.url = "", 0, "", a.page.URL()
 	voStopControl(cur)
 	a.vo.menu, a.vo.findOpen = nil, false
 	if e.Focused {

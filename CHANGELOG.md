@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.193.0] - 2026-12-07
+
+### Added
+- VoiceOver's mouse pointer commands (Apple's cpvokys03 / cpvokys04), instead of answering that the command isn't simulated; Fn plus 5 stands in for F5:
+  - **VO+Fn+F5** ("Hear a description of the item under the pointer") describes the item under the mouse pointer (where the last `hover`, NVDA's mouse keys or VoiceOver's own pointer moves left it) as VO+Fn+F3 describes the cursor's item, its state included; with nothing there but the page, the web area ("<title>", "HTML content")
+  - **VO+Fn+F5 twice / three times** (counted as VO+Fn+F4-F4 is) say the pointer's x and y on the screen, then relative to the window, in points (Announcements' "Speak size and position in", taken as Points): "x 120, y 340". The window's chrome is taken as above the page. Apple prints no words: low confidence, kept in `voWords`
+  - **VO+Shift+Fn+F5** ("Move the VoiceOver cursor to the mouse pointer") moves the cursor to the item under the pointer and says it, focusing it when it can take focus, as other cursor moves do
+  - **VO+Fn+Command+F5** ("Move the mouse pointer to the VoiceOver cursor") moves the real pointer to the centre of the cursor's item, scrolled into view, without clicking: the page gets mouseover / mouseenter, so a hover menu or tooltip opens, heard as any change
+- **VO+Command+Shift+Space** ("Perform a sticky mouse down or mouse up", cpvokys07): the first press holds the mouse button down at the centre of the cursor's item, the second moves the pointer, still down, to the cursor's item then and lets it go, a real drag with pointer and drag events. VoiceOver says nothing
+- The four keys are in `voCommandTable` (the Commands menu and keyboard help: "Describe the item under the mouse pointer", "Move the VoiceOver cursor to the mouse pointer", "Move the mouse pointer to the VoiceOver cursor", "Perform a sticky mouse down or mouse up"), the README and `agent/SCREEN_READER.md`
+- `TestE2EVoiceOverActivate` (a hover menu opened by VO+Fn+Command+F5; a draggable list reordered by VO+Command+Shift+Space twice), `TestE2EVoiceOverReportCommands` (VO+Fn+F5 and its repeats, VO+Shift+Fn+F5), `TestE2EVoiceOverHelpMenus`, `TestParseKeyVoiceOver` and `TestVoiceOverKeys` cover them
+
+### Changed
+- VoiceOver's pointer moves (VO+Shift+Space's click, VO+Fn+Command+F5, the sticky mouse) now record where the pointer is, so VO+Fn+F5 and NVDA's mouse keys after them use it. NVDA is unchanged: VO keys never reach it, and its mouse tracking doesn't hear these moves
+
 ## [0.192.0] - 2026-12-07
 
 ### Added
@@ -2175,6 +2190,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.193.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.192.0...v0.193.0
 [0.192.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.191.0...v0.192.0
 [0.191.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.189.0...v0.190.0

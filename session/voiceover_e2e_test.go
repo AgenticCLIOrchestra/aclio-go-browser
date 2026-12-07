@@ -943,6 +943,54 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 	if _, vo, _ := first("VO+Fn+F3"); !reflect.DeepEqual(vo, []string{"Right-click me"}) {
 		t.Errorf("VO+Fn+F3 after VO+Shift+W: VoiceOver %q, want the cursor where it was", vo)
 	}
+
+	// VO-Fn-Command-F5 moves the mouse pointer to the VoiceOver cursor's
+	// item, without a click: a menu that opens on mouseover opens, and
+	// neither reader says anything for the move.
+	do(t, b, js(`document.body.innerHTML = '<p style="display:inline-block" onmouseover="document.getElementById(\'sub\').hidden = false" onclick="document.title = \'clicked\'">Products</p>'
+		+ '<ul id="sub" hidden><li>Laptops</li></ul>'`))
+	TakeAnnouncements(b)
+	if _, vo, _ := first("VO+Shift+Home"); !reflect.DeepEqual(vo, []string{"Products"}) {
+		t.Fatalf("VO+Shift+Home: VoiceOver %q, want the menu's paragraph", vo)
+	}
+	if nvda, vo, results := first("VO+Fn+Command+F5"); len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "moved the mouse pointer") {
+		t.Errorf("VO+Fn+Command+F5: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if v, _ := b.active.Evaluate(`() => [document.getElementById('sub').hidden, document.title].join(' ')`); v != "false menu 2" {
+		t.Errorf("VO+Fn+Command+F5: hidden and title %v, want the menu opened by mouseover, no click", v)
+	}
+	// The pointer is there: VO-Fn-F5 describes the item under it.
+	if _, vo, _ := first("VO+Fn+F5"); !reflect.DeepEqual(vo, []string{"Products"}) {
+		t.Errorf("VO+Fn+F5 after VO+Fn+Command+F5: VoiceOver %q, want the item under the pointer", vo)
+	}
+
+	// VO-Command-Shift-Space twice: a sticky mouse down at the cursor's
+	// item, then up at the item it moved to, drags the one onto the other.
+	do(t, b, js(`(() => { document.body.innerHTML = '<ul id="dl"><li draggable="true">One</li><li draggable="true">Two</li><li draggable="true">Three</li></ul>';
+		let dragged = null;
+		const ul = document.getElementById('dl');
+		ul.addEventListener('dragstart', (e) => { dragged = e.target; e.dataTransfer.setData('text/plain', e.target.textContent); });
+		ul.addEventListener('dragover', (e) => e.preventDefault());
+		ul.addEventListener('drop', (e) => { e.preventDefault(); const li = e.target.closest('li'); if (li && dragged && li !== dragged) li.after(dragged); });
+		return 1; })()`))
+	TakeAnnouncements(b)
+	first("VO+Shift+Home") // the list
+	if _, vo, _ := first("VO+ArrowRight"); len(vo) == 0 || vo[0] != "One" {
+		t.Fatalf("VO+ArrowRight: VoiceOver %q, want One", vo)
+	}
+	if nvda, vo, results := first("VO+Command+Shift+Space"); len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "sticky mouse down") {
+		t.Errorf("VO+Command+Shift+Space: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	first("VO+ArrowRight")
+	if _, vo, _ := first("VO+ArrowRight"); len(vo) == 0 || vo[0] != "Three" {
+		t.Fatalf("VO+ArrowRight: VoiceOver %q, want Three", vo)
+	}
+	if nvda, vo, results := first("VO+Command+Shift+Space"); len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "sticky mouse up") {
+		t.Errorf("VO+Command+Shift+Space again: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if v, _ := b.active.Evaluate(`() => [...document.querySelectorAll('#dl li')].map((li) => li.textContent).join(' ')`); v != "Two Three One" {
+		t.Errorf("sticky mouse drag: list %v, want One dropped after Three", v)
+	}
 }
 
 // The text commands read the line, paragraph, sentence, word and character
@@ -1359,6 +1407,72 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	voOnly("VO+Fn+F3", []string{"Agree", "checked", "checkbox"})
 	step("Tab")
 
+	// VO+Fn+F5 describes the item under the mouse pointer; again, the
+	// pointer's x and y on the screen, a third time in the window (points
+	// from the top left, the window's chrome above the page).
+	browseStep(t, b, hover("h1"))
+	v, err := b.active.Evaluate(`() => {
+		const r = document.querySelector('h1').getBoundingClientRect();
+		const dw = Math.max(0, outerWidth - innerWidth), dh = Math.max(0, outerHeight - innerHeight);
+		const x = r.x + r.width / 2 + dw / 2, y = r.y + r.height / 2 + dh - dw / 2;
+		return ['x ' + Math.round(x + screenX) + ', y ' + Math.round(y + screenY), 'x ' + Math.round(x) + ', y ' + Math.round(y)];
+	}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := v.([]any)
+	voOnly("VO+Fn+F5", []string{"Settings", "heading level 1"})
+	voOnly("VO+Fn+F5", []string{at[0].(string)})
+	voOnly("VO+Fn+5", []string{at[1].(string)})
+	voOnly("VO+Fn+F5", []string{"Settings", "heading level 1"})
+	// VO+Shift+Fn+F5 brings the VoiceOver cursor to the pointer's item,
+	// focus staying (a heading takes none).
+	voOnly("VO+Shift+Fn+F5", []string{"Settings", "heading level 1"})
+	voOnly("VO+Fn+F3", []string{"Settings", "heading level 1"})
+	if activeID() != "t" {
+		t.Errorf("VO+Shift+Fn+F5: focus on %q, want it on the text area still", activeID())
+	}
+
+	// The pointer over an iframe's empty part: VoiceOver describes the
+	// frame's own web area, as Chromium's hit test stops there.
+	do(t, b, js(`(() => {
+		const f = document.createElement('iframe');
+		f.id = 'pf';
+		f.style.cssText = 'position:fixed;left:0;top:0;width:200px;height:120px';
+		f.srcdoc = '<title>Inner</title><p>Inside frame</p>';
+		document.body.appendChild(f);
+		return new Promise(r => { f.onload = () => r(1); });
+	})()`))
+	browseStep(t, b)
+	browseStep(t, b, hover("#pf"))
+	voOnly("VO+Fn+F5", []string{"Inner", "HTML content"})
+	voOnly("VO+Shift+Fn+F5", []string{"Inner", "HTML content"})
+	voOnly("VO+Fn+F3", []string{"Inner", "HTML content"})
+	// VO+Fn+Command+F5 from the frame's web area puts the pointer over the iframe.
+	browseStep(t, b, hover("h1"))
+	if _, _, res := step("VO+Fn+Command+F5"); len(res) == 0 || !strings.Contains(res[0], "moved the mouse pointer") {
+		t.Errorf("VO+Fn+Command+F5 on the frame's web area: results %q, want the pointer moved", res)
+	}
+	voOnly("VO+Fn+F5", []string{"Inner", "HTML content"})
+	voOnly("VO+Shift+Fn+F5", []string{"Inner", "HTML content"})
+	if _, vo, _ := step("VO+ArrowRight"); len(vo) == 0 || !strings.Contains(strings.Join(vo, " "), "Inside frame") {
+		t.Errorf("VO+ArrowRight after VO+Shift+Fn+F5 on the frame: VoiceOver %q, want it to go into the frame to \"Inside frame\"", vo)
+	}
+	// VO+ArrowLeft from the frame goes to the item just before it, not into
+	// the frame and not two items back.
+	voOnly("VO+Shift+Fn+F5", []string{"Inner", "HTML content"})
+	if _, vo, _ := step("VO+ArrowLeft"); len(vo) == 0 || strings.Contains(strings.Join(vo, " "), "Inside frame") {
+		t.Errorf("VO+ArrowLeft after VO+Shift+Fn+F5 on the frame: VoiceOver %q, want the item before the frame", vo)
+	}
+	// VO+Shift+Fn+F4 sends the cursor back to the page's web area, leaving the frame.
+	voOnly("VO+Shift+Fn+F5", []string{"Inner", "HTML content"})
+	step("VO+Shift+Fn+F4")
+	if _, vo, _ := step("VO+Fn+F3"); strings.Contains(strings.Join(vo, " "), "Inner") {
+		t.Errorf("VO+Fn+F3 after VO+Shift+Fn+F4: VoiceOver %q, want the cursor off the frame", vo)
+	}
+	do(t, b, js(`document.getElementById('pf').remove()`))
+	browseStep(t, b)
+
 	// No VO key reached the page; VO+Tab lets the next one through, as the
 	// keys VO+ stands for.
 	keys := func() string {
@@ -1614,6 +1728,11 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("Tab"), []string{"Tab"}, "said the key's name")
 	step(press("VO+Shift+F"), []string{"Control-Option-Shift-F", "Open the Find Commands menu"}, "described this key")
 	step(typeKeys("x"), []string{"X"}, "took 1 of the typed characters")
+	// The mouse pointer commands and the sticky mouse, described, not done.
+	step(press("VO+Fn+F5"), []string{"Control-Option-Fn-F5", "Describe the item under the mouse pointer"}, "described this key")
+	step(press("VO+Shift+Fn+F5"), []string{"Control-Option-Shift-Fn-F5", "Move the VoiceOver cursor to the mouse pointer"}, "described this key")
+	step(press("VO+Fn+Command+F5"), []string{"Control-Option-Command-Fn-F5", "Move the mouse pointer to the VoiceOver cursor"}, "described this key")
+	step(press("VO+Command+Shift+Space"), []string{"Control-Option-Shift-Command-Space", "Perform a sticky mouse down or mouse up"}, "described this key")
 	if after := cursor(); after != before {
 		t.Errorf("keyboard help moved the VoiceOver cursor from %d to %d", before, after)
 	}

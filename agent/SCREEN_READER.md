@@ -50,6 +50,16 @@ VO+Shift+L describes an image, VO+Command+Space opens its Actions menu (Press,
 Increment, Decrement, Show menu; keys go to the menu until Return or Escape)
 and VO+Shift+Escape goes to the top of the page. They say nothing themselves
 but as noted; what the page does is heard as any change.
+VoiceOver reaches what only appears on hover or drag through the mouse
+pointer: VO+Fn+Command+F5 moves the pointer to the centre of the item under
+its cursor without clicking (mouseover: a hover menu or tooltip opens),
+VO+Shift+Fn+F5 moves its cursor to the item under the pointer and says it,
+and VO+Fn+F5 describes the item under the pointer (twice, the pointer's
+place on the screen, "x 120, y 340" in points; three times, in the window).
+VO+Command+Shift+Space is the sticky mouse: pressed once it holds the mouse
+button down on the cursor's item, pressed again after you move the cursor it
+lets it go on the item there, dragging the one to the other. The pointer
+moves are VoiceOver's: NVDA's mouse tracking doesn't hear them.
 VoiceOver also speaks changes to the item under its VoiceOver cursor when it
 isn't focused, by default: what focus speech would say of the change
 ("checked" after VO+Space on a checkbox that can't take focus, "expanded"
