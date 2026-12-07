@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // NVDASettings are the simulated NVDA's verbosity settings, as NVDA's
@@ -338,6 +339,34 @@ var nvdaUnsimulatedGestureItems = []string{"verticalParagraph", "sameStyle", "di
 // nvdaGestureModifiers are the modifier names a gesture id may have.
 var nvdaGestureModifiers = []string{"nvda", "ctrl", "control", "alt", "shift", "windows"}
 
+// nvdaKeyNames are NVDA's names (keyboardHandler vkCodes) of keys that aren't
+// one character, lower-cased.
+var nvdaKeyNames = func() map[string]bool {
+	m := map[string]bool{}
+	for _, n := range strings.Fields(`backspace tab pause capslock escape space pageup pagedown end home
+		leftarrow uparrow rightarrow downarrow insert delete enter numlock scrolllock applications printscreen
+		numpadmultiply numpadplus numpadminus numpaddivide numpadenter numpaddelete numpadinsert numpadhome
+		numpadend numpadpageup numpadpagedown numpadleftarrow numpaduparrow numpadrightarrow numpaddownarrow
+		browserback browserforward browserrefresh browserstop browsersearch browserfavorites
+		browserhome volumemute volumedown volumeup medianexttrack mediaprevtrack mediastop
+		mediaplaypause launchmail launchmediaselect launchapp1 launchapp2 sleep`) {
+		m[n] = true
+	}
+	for i := 0; i <= 9; i++ {
+		m[fmt.Sprintf("numpad%d", i)] = true
+	}
+	for i := 1; i <= 24; i++ {
+		m[fmt.Sprintf("f%d", i)] = true
+	}
+	return m
+}()
+
+// isNVDAKeyName is whether k, lower-cased, is a key NVDA names: a single
+// character or one of nvdaKeyNames.
+func isNVDAKeyName(k string) bool {
+	return utf8.RuneCountInString(k) == 1 || nvdaKeyNames[k]
+}
+
 // gestureSource is a gesture id's source and keyboard layout, if any:
 // "kb:", "kb(laptop):", "br(freedomScientific):".
 var gestureSource = regexp.MustCompile(`^[a-z]+(\([^)]*\))?:`)
@@ -422,8 +451,8 @@ func validateNVDAGestures(gestures map[string]string) []error {
 				bad = true
 				break
 			}
-			if i == len(parts)-1 && slices.Contains(nvdaGestureModifiers, p) {
-				bad = true // a modifier alone
+			if i == len(parts)-1 && (slices.Contains(nvdaGestureModifiers, p) || !isNVDAKeyName(p)) {
+				bad = true // a modifier alone, or a name NVDA doesn't know
 			}
 		}
 		if bad {
