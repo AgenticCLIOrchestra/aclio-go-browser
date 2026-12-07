@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.206.1] - 2026-12-07
+
+### Fixed
+- NVDA no longer speaks "invalid entry" or "has auto complete" when only `aria-invalid` or `aria-autocomplete` changes on the focused element (or its active descendant) or on a focus ancestor. Chromium never tells NVDA: `AXEventGenerator::OnIntAttributeChanged` gives an invalid state change only INVALID_STATUS_CHANGED (no WIN_IACCESSIBLE_STATE_CHANGED, as checked, has-popup, restriction and the boolean states get), which `BrowserAccessibilityManagerWin` makes UI Automation events alone, and AUTO_COMPLETE_CHANGED is unused on Windows; NVDA speaks states on a change only on `event_stateChange` (and ia2Web's IA2AttributeChange for sort and `aria-current`). So live validation setting `aria-invalid="true"` while the user is in the field is silent with real NVDA, which the simulation hid
+- NVDA's speech cache (`_speakObjectPropertiesCache`, the states it last spoke) is modelled: the next state change NVDA hears of on the same element says the invalid difference too, in its state order ("required invalid entry"). `NVDAAncestorStates` carries it as `Cached` / `DescendantCached` (`NVDACachedStates`, by depth, 0 the element itself), beside the ancestors it has had a state change for, and forgets it as focus moves. A lost invalid state is never said (`_processNegativeStates` has no negative for it)
+- Focus speech, NVDA+Tab, browse mode and the `aria-errormessage` text are unchanged, as is VoiceOver ("invalid data"). `TestAnnounceNVDASilentStates`, `TestAnnounceNVDAAncestorState` and `TestE2EFieldLiveValidation` cover it; the README's NVDA "Changes:" describes it
+
 ## [0.206.0] - 2026-12-07
 
 ### Added
@@ -2437,6 +2444,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.206.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.206.0...v0.206.1
 [0.206.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.205.0...v0.206.0
 [0.205.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.204.0...v0.205.0
 [0.204.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.203.1...v0.204.0

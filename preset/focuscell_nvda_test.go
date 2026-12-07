@@ -283,6 +283,28 @@ func TestAnnounceNVDAAncestorState(t *testing.T) {
 	if !reflect.DeepEqual(st, NVDAAncestorStates{}) {
 		t.Errorf("after focus moved: %v, want none", st)
 	}
+	// An ancestor's aria-invalid changing alone isn't heard; its next heard
+	// change says it too. A presented (named) group, its cache filled.
+	group := func(invalid *string, expanded bool) *FocusedElement {
+		return &FocusedElement{Role: ptr("button"), Name: ptr("Pick"), NodeID: 6, Context: []ContextItem{
+			{Role: "group", Name: "Address", State: AXState{Invalid: invalid, Expanded: ptr(expanded)}}}}
+	}
+	for _, c := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		want      [][]string
+	}{
+		{"ancestor invalid", group(ptr("true"), false), group(nil, false), nil},
+		{"ancestor expanded", group(ptr("true"), true), group(ptr("true"), false), [][]string{{"expanded", "invalid entry"}}},
+		{"ancestor collapsed", group(ptr("true"), false), group(ptr("true"), true), [][]string{{"collapsed"}}},
+	} {
+		if got := step(c.cur, c.prev); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	if got := Announce(group(ptr("true"), false), group(nil, false), ""); len(got) != 0 {
+		t.Errorf("VoiceOver, ancestor invalid: %q, want nothing", got)
+	}
 	// Moving focus speaks the ancestors entered, not their states' changes.
 	moved := row(true, "true")
 	moved.NodeID = 5

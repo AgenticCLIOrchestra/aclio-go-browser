@@ -293,6 +293,77 @@ func TestAnnounceNVDASameElement(t *testing.T) {
 	}
 }
 
+// Chromium fires no state change NVDA hears for aria-invalid or
+// aria-autocomplete alone, so their change isn't spoken; NVDA's speech
+// cache keeps the states it last spoke, and the next state change it hears
+// of says the difference too.
+func TestAnnounceNVDASilentStates(t *testing.T) {
+	field := func(invalid, autocomplete *string, required bool) *FocusedElement {
+		return &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 4,
+			AXState: AXState{Editable: true, Invalid: invalid, Autocomplete: autocomplete, Required: required}}
+	}
+	var st NVDAAncestorStates
+	step := func(cur, prev *FocusedElement) []string {
+		cur.TrackAncestorStates, cur.LastAncestorStates = true, st
+		got := AnnounceNVDA(nil, nil, cur, prev)
+		st = NVDAAncestorStatesAfter(nil, cur, prev)
+		return got
+	}
+	valid, invalid := field(nil, nil, false), field(ptr("true"), nil, false)
+	if got := step(invalid, valid); len(got) != 0 {
+		t.Errorf("invalid: %q, want nothing", got)
+	}
+	// VoiceOver's speech is unchanged.
+	if got, want := Announce(invalid, valid, ""), []string{"invalid data"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("VoiceOver: %q, want %q", got, want)
+	}
+	// Untracked, the element before stands for what NVDA spoke.
+	if got := AnnounceNVDA(nil, nil, field(nil, ptr("list"), false), valid); len(got) != 0 {
+		t.Errorf("autocomplete: %q, want nothing", got)
+	}
+	if got, want := AnnounceNVDA(nil, nil, field(nil, ptr("list"), true), field(nil, nil, false)), []string{"required", "has auto complete"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("required and autocomplete: %q, want %q", got, want)
+	}
+	// A heard change (required) says it with the pending invalid state, in
+	// NVDA's State order; then the cache holds both.
+	if got, want := step(field(ptr("true"), nil, true), field(ptr("true"), nil, false)), []string{"required", "invalid entry"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("required: %q, want %q", got, want)
+	}
+	if len(st.Cached) != 0 {
+		t.Errorf("after a heard change: %v, want no record", st.Cached)
+	}
+	// Valid then invalid again before a heard change: nothing is pending.
+	if got := step(field(nil, nil, true), field(ptr("true"), nil, true)); len(got) != 0 {
+		t.Errorf("valid: %q, want nothing", got)
+	}
+	if got := step(field(ptr("true"), nil, true), field(nil, nil, true)); len(got) != 0 {
+		t.Errorf("invalid once more: %q, want nothing", got)
+	}
+	if len(st.Cached) != 0 {
+		t.Errorf("back to the spoken states: %v, want no record", st.Cached)
+	}
+	// A lost invalid state is never said (_processNegativeStates has no
+	// negative for it): a heard change then says only its own states.
+	if got := step(field(nil, nil, true), field(ptr("true"), nil, true)); len(got) != 0 {
+		t.Errorf("valid at last: %q, want nothing", got)
+	}
+	if got := step(field(nil, nil, false), field(nil, nil, true)); len(got) != 0 {
+		t.Errorf("not required: %q, want nothing", got)
+	}
+	if got, want := step(field(nil, nil, true), field(nil, nil, false)), []string{"required"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("required again: %q, want %q", got, want)
+	}
+	// Focus moving forgets the record: NVDA speaks the new focus whole.
+	if got := step(field(ptr("true"), nil, false), field(nil, nil, false)); len(got) != 0 {
+		t.Errorf("invalid before moving: %q", got)
+	}
+	other := &FocusedElement{Role: ptr("button"), Name: ptr("Send"), NodeID: 9}
+	step(other, field(ptr("true"), nil, false))
+	if !reflect.DeepEqual(st, NVDAAncestorStates{}) {
+		t.Errorf("after focus moved: %v, want none", st)
+	}
+}
+
 // Groups around an active descendant (inside the focused element) are
 // announced as NVDA enters them, and context descriptions after the name
 // and role.
