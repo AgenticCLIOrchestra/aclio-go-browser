@@ -8,12 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.197.0] - 2026-12-07
 
 ### Added
-- NVDA speaks the page's new title when a script changes `document.title` while the document is its focus (no element focused: after a page load that focused nothing, in browse mode, after focus was lost): Chromium fires `EVENT_OBJECT_NAMECHANGE` on the root web area, whose name comes from `<title>` (its name source in CDP's accessibility tree, not its contents), and `NVDAObject.event_nameChange` speaks the name of NVDA's focus (`speakObjectProperties(name=True, reason=OutputReason.CHANGE)`). One utterance ("Settings – App"), in browse and focus mode alike, through NVDA's symbols and speech mode (on-demand: silent; beeps: one beep), kept as NVDA+X's last speech (`session/titlechange.go`). The page script watches the active tab's top document's `<title>` once it has loaded (a `title` queue entry); nothing is said for an unchanged title, a title set while the page loads (the page load says it), a change while an element has focus, or asleep
-- `TestE2EDocumentTitleChange` covers it, and checks the root's name source through CDP
-- The README (focus lost, page load) and `agent/SCREEN_READER.md` describe it
-
-### Changed
-- VoiceOver is unchanged: its feed hears nothing of a title change
+- `TestE2EDocumentTitleChange` checks that NVDA and VoiceOver say nothing when a script changes `document.title` with nothing focused, in browse and focus mode
+- The README (focus section) and `agent/SCREEN_READER.md` document that NVDA says nothing for a title change: Chromium's `AXEventGenerator` adds no `NAME_CHANGED` event for the tree's root (`ax_event_generator.cc`), only `DOCUMENT_TITLE_CHANGED`, which Windows ignores
 
 ## [0.196.1] - 2026-12-07
 

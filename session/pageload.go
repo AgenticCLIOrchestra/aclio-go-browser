@@ -45,7 +45,6 @@ func pageLoad(a *announcer, js string) {
 		return
 	}
 	st := a.nvda
-	a.title = ""            // a new document: its title not spoken yet
 	st.letterNavOff = false // a new document's browse mode starts with single letter navigation on
 	st.native = false       // and native selection mode off (cursorManager's _nativeAppSelectionMode)
 	// It hasn't had NVDA's first focus yet, whatever mode NVDA is in: loaded
@@ -84,7 +83,6 @@ func pageLoad(a *announcer, js string) {
 		return
 	}
 	title = strings.TrimSpace(title)
-	a.title = title // the load says it: a change to it queued meanwhile is part of the load (titleChangeNVDA)
 	document := nvdalocale.T(localeOf(a), "", "document")
 	if !set.EnableOnPageLoad {
 		switchMode(a, st, action.NVDAModeFocus, false)
