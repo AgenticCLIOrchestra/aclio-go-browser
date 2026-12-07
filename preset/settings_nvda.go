@@ -460,17 +460,19 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 			"toggleFollowMouse", "toggleFollowSystemFocus", "toggleFollowReview", "toggleFollowNavigatorObject",
 			"toggleAllFollow", "cycleTrackingModes",
 		},
-		"braille isn't simulated":                 {
+		"braille isn't simulated": {
 			"toggleReportSpellingErrorsInBraille", "toggleBrailleViewer",
-			"braille_toggleShowCursor", "braille_cycleCursorShape", "braille_toggleShowSelection",
+			"braille_toggleShowCursor", "braille_cycleCursorShape", "braille_cycleShowSelection",
+			"braille_cycleShowMessages", "braille_toggleFocusContextPresentation", "braille_toggleSpeakOnRouting",
+			"braille_cycleReviewRoutingMovesSystemCaret", "braille_cycleUnicodeNormalization",
 		},
 		// NVDA's is a three-way feature flag (Default (Enabled), Enabled,
 		// Disabled), the simulation's only on or off.
-		"a three-way feature flag is here only on or off": {"speech_cycleUnicodeNormalization"},
-		"OCR isn't simulated":                     {"cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult"},
-		"Remote Access isn't simulated":           {"toggleRemoteMute"},
-		"the Speech Viewer isn't simulated":       {"toggleSpeechViewer"},
-		"configuration profiles aren't simulated": {"toggleConfigProfileTriggers"},
+		"a three-way feature flag is here only on or off":                           {"speech_cycleUnicodeNormalization"},
+		"OCR isn't simulated":                                                       {"cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult"},
+		"Remote Access isn't simulated":                                             {"toggleRemoteMute"},
+		"the Speech Viewer isn't simulated":                                         {"toggleSpeechViewer"},
+		"configuration profiles aren't simulated":                                   {"toggleConfigProfileTriggers"},
 		"the keyboard layout isn't one of NVDASettings (see SetNVDAKeyboardLayout)": {"toggleKeyboardLayout"},
 	} {
 		for _, s := range scripts {
