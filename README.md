@@ -179,7 +179,7 @@ type Preset struct {
     VoiceOverNavigateImages preset.VoiceOverNavigateImages // Web > Navigation > "Navigate Images": "with descriptions" (default), "never", "always"
     VoiceOverWebAnnouncementsOff bool // "Enable Web Announcements" off: VoiceOver ignores live regions and ariaNotify (on by default, taken as VoiceOver's)
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
-    VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it)
+    VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it for the table the cursor is in)
 }
 ```
 
@@ -283,7 +283,7 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   2"), and after its last item on past the group. VO+ArrowLeft comes into a group at its last item. At the first or
   last item of the page the cursor stays, with VoiceOver's boundary sound, `(sound: boundary)` (see "Sounds" below).
 - **VO+Command+=** (Apple's "Turn table item grouping on or off", VO-Command-Equals; Playwright's `Equal` works too)
-  turns "Group items within" web tables on or off for the session ("Hear a summary of a table and a summary of each
+  turns "Group items within" on or off for the web table the cursor is on or in only, as Apple says (other tables keep the setting; off a table it does nothing), for the session ("Hear a summary of a table and a summary of each
   cell as you navigate the table using the arrow keys"), saying "Table item grouping on" / "Table item grouping off"
   (Apple prints no words for it: low confidence). `Preset.VoiceOverGroupTableItems`
   (`session.SetVoiceOverGroupTableItems`) starts the session with it on. With it on, VO+ArrowRight / VO+ArrowLeft take
@@ -1719,7 +1719,7 @@ does nothing. Everything below is spoken by VoiceOver alone.
     fragment aside) for the session. Apple doesn't document what VoiceOver says as one is set or removed: "Web spot
     created" / "Web spot removed" (low confidence). Playwright's `BracketRight` / `BracketLeft` work too, and Shift with
     `]` / `[` is `}` / `{`. The sweet spot (VO-Command-Shift-}-}) isn't simulated.
-  - **VO+Command+=** turns table item grouping on or off, without moving the cursor (see the VoiceOver cursor above).
+  - **VO+Command+=** turns table item grouping on or off for the table the cursor is on or in, without moving the cursor (see the VoiceOver cursor above).
   - **VO+B** reads from the top of the web page to the cursor's item, as VO+A does onwards; the cursor stays.
   - **VO+Command+PageDown / VO+Command+PageUp** read the next / previous sentence of the cursor's paragraph (split as
     VO+S splits it), then go on to the next / previous item outside that paragraph (its first sentence; going back,

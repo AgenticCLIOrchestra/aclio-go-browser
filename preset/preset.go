@@ -167,8 +167,8 @@ type Preset struct {
 	// navigate the table using the arrow keys"), for a preset that perceives
 	// the focused element: VO+ArrowRight / VO+ArrowLeft then take a table as
 	// one item, said by its name, "table" and its size, and step over it;
-	// only VO+Shift+ArrowDown enters it. VO+Command+= turns it on or off
-	// during the session. NVDA is unaffected.
+	// only VO+Shift+ArrowDown enters it. VO+Command+= turns it on or off for
+	// the table the cursor is in, during the session. NVDA is unaffected.
 	VoiceOverGroupTableItems bool
 	// NVDAModes are the modes an nvdaChangeMode action may set, for a preset
 	// that allows it; nil means every mode (action.NVDAModes). When set, it

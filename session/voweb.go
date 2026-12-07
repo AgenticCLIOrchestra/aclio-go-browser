@@ -37,7 +37,7 @@ import (
 //     and step over it as VO-Shift-Right / Left do; only VO-Shift-Down
 //     enters it, where its cells are said as before (Apple doesn't say what
 //     a cell's summary is: low confidence). VO-Command-Equals turns it on or
-//     off for the session (voGroupTablesKey).
+//     off for the table the cursor is on or in only (voGroupTablesKey).
 //
 // "Navigate webpages by" is always DOM order, its default: Grouping items
 // isn't simulated. NVDA hears none of it.
@@ -110,7 +110,7 @@ func SetVoiceOverRowColumnNumbers(b *Browser, on bool) {
 // SetVoiceOverGroupTableItems turns VoiceOver's Web > Navigation > "When
 // navigating web tables: Group items within" on or off for b
 // (preset.Preset's VoiceOverGroupTableItems; off by default). VO+Command+=
-// turns it the other way too, for the rest of the session.
+// turns it the other way for the table the cursor is in.
 func SetVoiceOverGroupTableItems(b *Browser, on bool) {
 	setVoiceOverWeb(b, func(s *voWebSettings) { s.groupTables = on })
 }
@@ -119,28 +119,54 @@ func SetVoiceOverGroupTableItems(b *Browser, on bool) {
 // "Equal"), VO-Command-Equals's.
 func voEquals(k key) bool { return k.base == "=" || k.base == "Equal" }
 
-// voGroupTablesKey handles VO-Command-Equals, "Turn table item grouping
-// on or off", with a's lock held: it turns Group items within
-// (web tables) the other way for the session, says so and gives back what
-// to report. Apple prints no words for it: low confidence.
-func voGroupTablesKey(a *announcer) string {
-	a.voWeb.groupTables = !a.voWeb.groupTables
-	if a.voWeb.groupTables {
-		sayVOOwn(a, voWords["groupTablesOn"])
-		return "VoiceOver turned table item grouping on: VO+ArrowRight / VO+ArrowLeft take a table as one item, said by its name and size, and step over it; VO+Shift+ArrowDown interacts with its cells. The key reached neither NVDA nor the page."
+// voTableGrouped reports whether table n is one item: the cursor's
+// VO+Command+= override for it, else the Group items within setting.
+func voTableGrouped(a *announcer, cur *voCursor, t *voTree, n int) bool {
+	if on, ok := cur.groupTables[t.nodes[n].id]; ok {
+		return on
 	}
-	sayVOOwn(a, voWords["groupTablesOff"])
-	return "VoiceOver turned table item grouping off: VO+ArrowRight / VO+ArrowLeft walk into a table, cell by cell, again. The key reached neither NVDA nor the page."
+	return a.voWeb.groupTables
 }
 
-// voFlatGrouped is voFlat with each table one item, its items left out:
-// what VO-Right / VO-Left walk through with Group items within (web
-// tables) on.
-func voFlatGrouped(t *voTree, c int, out []int) []int {
+// voGroupTablesKey handles VO-Command-Equals, "Turn table item grouping
+// on or off", with a's lock held, for the table the cursor is on or in (the
+// innermost, from item and stack): only that table is affected, as Apple
+// says; the others keep the setting. Off a table it does nothing. It says
+// the words and gives back what to report. Apple prints no words for it:
+// low confidence.
+func voGroupTablesKey(a *announcer, cur *voCursor, t *voTree, item int, stack []int) string {
+	tbl := -1
+	if item >= 0 && slices.Contains(tableRoles, t.nodes[item].role) {
+		tbl = item
+	}
+	for i := len(stack) - 1; tbl < 0 && i >= 0; i-- {
+		if slices.Contains(tableRoles, t.nodes[stack[i]].role) {
+			tbl = stack[i]
+		}
+	}
+	if tbl < 0 {
+		return "The VoiceOver cursor isn't on or in a table: VO+Command+= does nothing, and says nothing. The key reached neither NVDA nor the page."
+	}
+	on := !voTableGrouped(a, cur, t, tbl)
+	if cur.groupTables == nil {
+		cur.groupTables = map[string]bool{}
+	}
+	cur.groupTables[t.nodes[tbl].id] = on
+	if on {
+		sayVOOwn(a, voWords["groupTablesOn"])
+		return "VoiceOver turned table item grouping on for this table only: VO+ArrowRight / VO+ArrowLeft take it as one item, said by its name and size, and step over it; VO+Shift+ArrowDown interacts with its cells. Other tables are as they were. The key reached neither NVDA nor the page."
+	}
+	sayVOOwn(a, voWords["groupTablesOff"])
+	return "VoiceOver turned table item grouping off for this table only: VO+ArrowRight / VO+ArrowLeft walk into it, cell by cell, again. Other tables are as they were. The key reached neither NVDA nor the page."
+}
+
+// voFlatGrouped is voFlat with each table grouped(table) says is one item
+// just that, its items left out: what VO-Right / VO-Left walk through.
+func voFlatGrouped(t *voTree, c int, out []int, grouped func(int) bool) []int {
 	for _, it := range voItems(t, c) {
 		out = append(out, it)
-		if voTreeKind(t, it) == voGroup && !slices.Contains(tableRoles, t.nodes[it].role) {
-			out = voFlatGrouped(t, it, out)
+		if voTreeKind(t, it) == voGroup && !(slices.Contains(tableRoles, t.nodes[it].role) && grouped(it)) {
+			out = voFlatGrouped(t, it, out, grouped)
 		}
 	}
 	return out

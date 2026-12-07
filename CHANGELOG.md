@@ -9,11 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - VoiceOver's table item grouping, VoiceOver Utility's Web › Navigation › "When navigating web tables: Group items within" ("Hear a summary of a table and a summary of each cell as you navigate the table using the arrow keys"; off by default, as before):
-  - **VO+Command+=** (Apple's VO-Command-Equals; Playwright's `Equal` works too) turns it on or off for the session, saying "Table item grouping on" / "Table item grouping off" (Apple prints no words: low confidence); it is in the Commands menu and keyboard help under Web
-  - with it on, VO+ArrowRight / VO+ArrowLeft take a table as one item, said by its name, "table" and its size ("3 rows, 2 columns"), and step over it as VO+Shift+ArrowRight does; only VO+Shift+ArrowDown enters it, its cells said as before (a cell's "summary" isn't documented: low confidence)
+  - **VO+Command+=** (Apple's VO-Command-Equals; Playwright's `Equal` works too) turns it on or off for the table the cursor is on or in only (as Apple says: other tables keep the setting, a preset's included; off a table it does nothing and says nothing), saying "Table item grouping on" / "Table item grouping off" (Apple prints no words: low confidence); it is in the Commands menu and keyboard help under Web
+  - with it on, VO+ArrowRight / VO+ArrowLeft take a table as one item, said by its name, "table" and its size ("3 rows, 2 columns"), and step over it as VO+Shift+ArrowRight does; VO+Shift+Home / End / Escape and VO+Command+Home / End use the same items, so a page ending in a grouped table ends on the table; only VO+Shift+ArrowDown enters it, its cells said as before (a cell's "summary" isn't documented: low confidence)
   - preset field `VoiceOverGroupTableItems` and `session.SetVoiceOverGroupTableItems`, which `Run` passes on; the agent's prompt names it when on (`voiceOverWebDiffGuide`)
 - NVDA is unchanged: its table navigation and speech are as before
-- `TestE2EVoiceOverGroupTableItems`, `TestParseKeyVoiceOver`, `TestVoiceOverKeys` and `TestVoiceOverWebNavigationInPrompt` cover it
+- `TestE2EVoiceOverGroupTableItems`, `TestE2EVoiceOverGroupTableItemsPerTable`, `TestParseKeyVoiceOver`, `TestVoiceOverKeys` and `TestVoiceOverWebNavigationInPrompt` cover it
 
 ### Changed
 - The README (the preset's fields, the VoiceOver cursor, web commands) and `agent/SCREEN_READER.md` describe it

@@ -179,6 +179,11 @@ type voCursor struct {
 	// interacting with (VO-Shift-Down on it), "" when it isn't: only then
 	// do VO-Right / VO-Left keep to a cell's row (votable.go).
 	table string
+	// groupTables is VO-Command-Equals's per-table override of Group items
+	// within (web tables), by the table's accessibility node id: Apple
+	// says only the table the cursor is in is affected. A table not in it
+	// has the VoiceOver Utility setting (voWebSettings.groupTables).
+	groupTables map[string]bool
 	// untracked is set while cursor tracking is off (VO-Shift-Fn-F3): the
 	// cursor doesn't follow keyboard focus, nor focus the cursor. It is the
 	// tab's, and lasts across its page loads until VO-Shift-Fn-F3 again.
@@ -502,7 +507,8 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 		}
 		return voWebJump(a, "Frames", "frame", !k.shift)
 	case (k.cmd || k.meta) && !k.shift && !k.ctrl && !k.alt && !k.nvda && voEquals(k):
-		return handled(voGroupTablesKey(a))
+		msg, err := voCursorKey(a, k)
+		return true, msg, err
 	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && voBracket(k) != "":
 		return voWebSpotKey(a, voBracket(k))
 	case (k.cmd || k.meta) && !k.ctrl && !k.alt && !k.nvda && isLetterKey(k):
@@ -2229,25 +2235,25 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	// walk is what VO-Right / VO-Left go through: all, or with Group items
 	// within (web tables) on, all with each table one item and its items
 	// left out (VO-Shift-Down alone enters it).
-	walk, grouped := all, a.voWeb.groupTables
-	if grouped {
-		walk = voFlatGrouped(t, t.root, nil)
-	}
+	tableGrouped := func(n int) bool { return voTableGrouped(a, cur, t, n) }
+	walk := voFlatGrouped(t, t.root, nil, tableGrouped)
 	// onGroup is what the result adds when the cursor lands on group n.
 	onGroup := func(n int) string {
 		if voTreeKind(t, n) != voGroup {
 			return ""
 		}
-		if grouped && slices.Contains(tableRoles, t.nodes[n].role) {
+		if slices.Contains(tableRoles, t.nodes[n].role) && tableGrouped(n) {
 			return "The VoiceOver cursor is on a table, one item as table item grouping is on: VO+ArrowRight steps over it, VO+Shift+ArrowDown interacts with its cells. "
 		}
 		return "The VoiceOver cursor is on a group: VO+ArrowRight goes on into its items, VO+Shift+ArrowRight steps over it. "
 	}
 	switch {
+	case cmdOnly && voEquals(k):
+		return msg(voGroupTablesKey(a, cur, t, item, stack))
 	case plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft"):
 		all := walk
 		at := slices.Index(all, item)
-		if at < 0 && grouped {
+		if at < 0 {
 			// In a table's items: from the outermost table the cursor is
 			// in, the item the walk has.
 			for _, g := range stack {
@@ -2277,6 +2283,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		return msg(onGroup(all[next]) + voHandled)
 	case shiftOnly && (k.base == "Home" || k.base == "End" || k.base == "Escape"),
 		cmdOnly && (k.base == "Home" || k.base == "End"):
+		all := walk
 		// The first or last item of the web page; VO-Shift-Escape ("Jump to
 		// the top level of an app") the top of the page. VO-Command-Home /
 		// End ("Move to the top of a window", "to the lower-right of a
