@@ -214,9 +214,9 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 		{"VO+Shift+N", []string{buttonHint}},
 		{"VO+ArrowRight", []string{"list", "2 items", listHint}},
 		{"VO+Shift+N", []string{listHint}},
-		{"VO+ArrowRight", []string{"Apples", "1 of 2"}},
+		{"VO+ArrowRight", []string{"bullet", "Apples", "1 of 2"}},
 		{"VO+Shift+N", []string{}},
-		{"VO+ArrowRight", []string{"Pears", "2 of 2"}},
+		{"VO+ArrowRight", []string{"bullet", "Pears", "2 of 2"}},
 		{"VO+ArrowRight", []string{"Small", "unselected", "radio button", "1 of 1", radioHint}},
 		{"VO+Shift+N", []string{radioHint}},
 	} {

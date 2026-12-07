@@ -657,8 +657,31 @@ func roleWord(e element, w wording) string {
 		if isSelect(e) {
 			return w.roles["button"]
 		}
+	case "separator":
+		if !isSplitterControl(e) {
+			return separatorOrientation(e) + " " + w.roles[e.role]
+		}
 	}
 	return w.roles[e.role]
+}
+
+// separatorOrientation is a separator's orientation as VoiceOver says it
+// before "splitter" (AXOrientation): aria-orientation, "horizontal" by
+// default (an <hr>, ARIA's default for the separator role). TetraLogical
+// heard an <hr> as "horizontal splitter" with macOS 15.5 and Chrome 139
+// (medium confidence).
+func separatorOrientation(e element) string {
+	if o := deref(e.state.Orientation); o == "vertical" {
+		return o
+	}
+	return "horizontal"
+}
+
+// isSplitterControl reports whether separator e is a splitter control (a
+// focusable separator, which ARIA gives a value), not a static <hr> or
+// role="separator": it keeps the bare "splitter".
+func isSplitterControl(e element) bool {
+	return e.value != "" || e.state.ValueMin != nil || e.state.ValueMax != nil || e.state.ValueText != nil
 }
 
 // contextRoleWord is the role VoiceOver speaks for c as focus enters it: the

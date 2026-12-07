@@ -927,16 +927,35 @@ func voTurnRotor(a *announcer, buf *vbuf, forward bool) string {
 // voChooserItems are every item in the window, in order, as the Item
 // Chooser lists them: each element read as one piece (a link, a heading, a
 // form control, …) by its VoiceOverItem text, and each run of text by its
-// text.
+// text. A list marker goes with the text after it ("bullet Apples", "1.
+// Wash"), as the VoiceOver cursor reads a list item (voListMarker,
+// voGroupItemMarker); before an element (a link in a list item) it isn't
+// listed, as the cursor doesn't say it there.
 func voChooserItems(a *announcer, buf *vbuf) []voItem {
 	scope := voScope(buf)
 	var out []voItem
 	seen := map[int]bool{}
-	lastText := -1 // the text node the last item is (it may go on over lines)
+	lastText := -1   // the text node the last item is (it may go on over lines)
+	marker := ""     // the list marker the next run of text starts with
+	markerItem := -1 // the list item that marker is in
 	for _, l := range buf.lines {
 		for _, s := range l.segs {
 			if scope >= 0 && !buf.isInside(s.node, scope) {
 				continue
+			}
+			if buf.nodes[s.node].internal == "ListMarker" {
+				marker, lastText = voMarkerWord(strings.TrimSpace(s.text)), -1
+				markerItem = -1
+				for p := s.node; p >= 0; p = buf.nodes[p].parent {
+					if buf.nodes[p].field.Role == "listitem" {
+						markerItem = p
+						break
+					}
+				}
+				continue
+			}
+			if marker != "" && markerItem >= 0 && !buf.isInside(s.node, markerItem) {
+				marker = "" // the list item had no text of its own
 			}
 			// The elements read as one piece the segment is in, outermost
 			// first (a heading, then the link in it).
@@ -947,7 +966,7 @@ func voChooserItems(a *announcer, buf *vbuf) []voItem {
 				}
 			}
 			if len(fields) > 0 {
-				lastText = -1
+				lastText, marker = -1, ""
 				for _, n := range fields {
 					if seen[n] {
 						continue
@@ -972,6 +991,9 @@ func voChooserItems(a *announcer, buf *vbuf) []voItem {
 				out[len(out)-1].text += " " + text
 				out[len(out)-1].name = out[len(out)-1].text
 				continue
+			}
+			if marker != "" {
+				text, marker = marker+" "+text, ""
 			}
 			out = append(out, voItem{node: s.node, text: text, name: text})
 			lastText = s.node
@@ -1962,6 +1984,8 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		}
 		return voText
 	case "InlineTextBox", "LineBreak", "ListMarker":
+		// A list marker isn't an item of its own: its list item says it
+		// first ("bullet"; voListMarker).
 		return voSkip
 	case "RootWebArea", "Iframe", "generic", "none", "presentation", "paragraph":
 		// A focusable generic element (a clickable <div tabindex>) with
@@ -2863,6 +2887,13 @@ const voGroupName = "aclio-voiceover"
 // voElement is what Chromium says of element node n, as an object alone
 // (no context, no active descendant); nil when it can't be read.
 func voElement(a *announcer, t *voTree, n int) *preset.FocusedElement {
+	return voElementWith(a, t, n, nil)
+}
+
+// voElementWith is voElement, calling with on the element's object and what
+// was read of it while the object is still held (nil for none), so a second
+// read needs no new reference.
+func voElementWith(a *announcer, t *voTree, n int, with func(obj string, fe *preset.FocusedElement)) *preset.FocusedElement {
 	node := t.nodes[n]
 	if node.backend == 0 {
 		return nil
@@ -2875,6 +2906,9 @@ func voElement(a *announcer, t *voTree, n int) *preset.FocusedElement {
 	fe, err := focusedOf(a.cdp, obj)
 	if err != nil || fe == nil {
 		return nil
+	}
+	if with != nil {
+		with(obj, fe)
 	}
 	fe.Context, fe.ActiveDescendant = nil, nil
 	return fe
@@ -2894,21 +2928,44 @@ func voSpeak(a *announcer, t *voTree, n int) []string {
 func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell) []string {
 	node := t.nodes[n]
 	if node.role == "StaticText" {
+		if m := voGroupItemMarker(t, n); m != "" {
+			return []string{m, voStaticText(t, n)}
+		}
 		return []string{voStaticText(t, n)}
 	}
-	fe := voElement(a, t, n)
+	var marker []string // a list item's marker, said first
+	if node.role == "listitem" && voTreeKind(t, n) == voLeaf {
+		if m := voListMarker(t, n); m != "" {
+			marker = []string{m}
+		}
+	}
+	var src string // an unnamed image's source, read with its element
+	var withSrc func(string, *preset.FocusedElement)
+	if node.role == "image" || node.role == "img" {
+		withSrc = func(obj string, fe *preset.FocusedElement) {
+			if fe.Name == nil || strings.TrimSpace(*fe.Name) == "" {
+				src = voImageSrc(a, obj)
+			}
+		}
+	}
+	fe := voElementWith(a, t, n, withSrc)
 	if fe == nil {
 		if s := collapseSpace(node.name); s != "" {
-			return []string{s}
+			return append(marker, s)
 		}
 		if s := voTreeText(t, n); s != "" {
-			return []string{s}
+			return append(marker, s)
 		}
-		return nil
+		return marker
 	}
 	if fe.Name == nil || strings.TrimSpace(*fe.Name) == "" {
-		if voTreeKind(t, n) == voLeaf && !voControlRoles[node.role] {
+		switch {
+		case voTreeKind(t, n) == voLeaf && !voControlRoles[node.role]:
 			if s := voTreeText(t, n); s != "" {
+				fe.Name = &s
+			}
+		case node.role == "image" || node.role == "img":
+			if s := imageFileName(src); s != "" {
 				fe.Name = &s
 			}
 		}
@@ -2920,7 +2977,115 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 	if node.role == "list" && voTreeKind(t, n) == voGroup {
 		words = append(words, voItemCount(voListItemCount(t, n)))
 	}
-	return words
+	return append(marker, words...)
+}
+
+// voListMarker is how VoiceOver reads list item n's marker (Chromium's
+// AXListMarker, its text): a bullet as its name ("bullet"), a number as it
+// is ("1."); "" for none. TetraLogical heard "bullet" before an unordered
+// list item's text with macOS 15.5 and Chrome 139 (medium confidence).
+// A nested list's markers are its own items'.
+func voListMarker(t *voTree, n int) string {
+	var find func(int) int
+	find = func(i int) int {
+		for _, c := range t.nodes[i].children {
+			switch nd := t.nodes[c]; {
+			case nd.role == "ListMarker" && !nd.ignored:
+				return c
+			case nd.role == "list" || nd.role == "listitem":
+			default:
+				if m := find(c); m >= 0 {
+					return m
+				}
+			}
+		}
+		return -1
+	}
+	if m := find(n); m >= 0 {
+		return voMarkerOf(t, m)
+	}
+	return ""
+}
+
+// voMarkerOf is how VoiceOver reads ListMarker node m: its text (its name,
+// else its static text) as voMarkerWord says it.
+func voMarkerOf(t *voTree, m int) string {
+	text := strings.TrimSpace(t.nodes[m].name)
+	if text == "" {
+		var parts []string
+		var walk func(int)
+		walk = func(i int) {
+			for _, c := range t.nodes[i].children {
+				if nd := t.nodes[c]; nd.role == "StaticText" && !nd.ignored {
+					parts = append(parts, strings.TrimSpace(nd.name))
+				} else {
+					walk(c)
+				}
+			}
+		}
+		walk(m)
+		text = strings.TrimSpace(strings.Join(parts, ""))
+	}
+	return voMarkerWord(text)
+}
+
+// voMarkerWord is how VoiceOver says a list marker's text: Chromium's
+// bullets (list-style-type disc, circle, square) by their Unicode names,
+// as VoiceOver speaks a symbol, anything else (a number, "1.") as it is.
+func voMarkerWord(text string) string {
+	switch text {
+	case "•":
+		return "bullet"
+	case "◦":
+		return "white bullet"
+	case "▪":
+		return "black small square"
+	case "■":
+		return "black square"
+	}
+	return text
+}
+
+// voImageSrcJS is an image's source URL, "" for none.
+const voImageSrcJS = `function () {
+  return (this.nodeType === 1 && (this.currentSrc || this.getAttribute('src') && this.src)) || '';
+}`
+
+// voImageSrc is the source URL of image object obj, "" for none. Its file
+// name (imageFileName: the last segment of its path, without the query,
+// decoded) is what VoiceOver reads in place of a name for an image without
+// alt text (Chromium's AXURL): TetraLogical heard "file src name + 'image'"
+// with macOS 15.5 and Chrome 139 (low-medium confidence). It is "" for a
+// data: or blob: URL, an element with no src (role="img").
+func voImageSrc(a *announcer, obj string) string {
+	var res struct {
+		Result struct {
+			Value string `json:"value"`
+		} `json:"result"`
+	}
+	if cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            obj,
+		"functionDeclaration": voImageSrcJS,
+		"returnByValue":       true,
+	}, &res) != nil {
+		return ""
+	}
+	return res.Result.Value
+}
+
+// imageFileName is the last segment of src's path, without its query or
+// fragment, percent-decoded; "" for a data: or blob: URL or a path with no
+// file name.
+func imageFileName(src string) string {
+	u, err := neturl.Parse(strings.TrimSpace(src))
+	if err != nil || u.Opaque != "" || u.Scheme == "data" || u.Scheme == "blob" {
+		return ""
+	}
+	p := u.Path // a path ending in "/" has no file name
+	if i := strings.LastIndex(p, "/"); i >= 0 {
+		p = p[i+1:]
+	}
+	return strings.TrimSpace(p)
 }
 
 // voRoleWords is group n's role as VoiceOver words it ("list", "heading
@@ -3711,6 +3876,10 @@ func voParagraph(t *voTree, n int) (string, int) {
 			return
 		}
 		if nd.role == "ListMarker" {
+			// Read as its list item reads it ("bullet", "1.").
+			if m := voMarkerOf(t, i); m != "" && !nd.ignored {
+				add(m, in)
+			}
 			return
 		}
 		saved := link
@@ -3782,6 +3951,18 @@ func voSentences(t *voTree, n int) ([]string, int) {
 	p, at := voParagraph(t, n)
 	starts := sentences(p)
 	r := []rune(p)
+	// A list marker ("1.") isn't a sentence of its own: it goes with the
+	// first sentence.
+	if m := voListMarker(t, voBlock(t, n)); m != "" && strings.HasPrefix(p, m+" ") {
+		end := utf8.RuneCountInString(m) + 1
+		kept := starts[:1]
+		for _, st := range starts[1:] {
+			if st > end || st >= len(r) {
+				kept = append(kept, st)
+			}
+		}
+		starts = kept
+	}
 	var out []string
 	cur := 0
 	for i := 0; i+1 < len(starts); i++ {
@@ -4518,4 +4699,23 @@ func langOf(a *announcer) preset.Language {
 		return preset.LanguageEnUS
 	}
 	return a.lang
+}
+
+// voGroupItemMarker is the list marker said before text item n: n is the
+// first item of a list item that is a group (text with a link or a nested
+// list in it), as the Item Chooser lists it. "" for any other text.
+func voGroupItemMarker(t *voTree, n int) string {
+	for p := t.nodes[n].parent; p >= 0 && p != t.root; p = t.nodes[p].parent {
+		if t.nodes[p].role != "listitem" || t.nodes[p].ignored {
+			continue
+		}
+		if voTreeKind(t, p) == voLeaf {
+			return ""
+		}
+		if items := voItems(t, p); len(items) > 0 && items[0] == n {
+			return voListMarker(t, p)
+		}
+		return ""
+	}
+	return ""
 }

@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.198.3] - 2026-12-07
+
+### Fixed
+- The VoiceOver cursor reads list markers, separators and images without alt text as TetraLogical heard VoiceOver with Chrome 139 on macOS 15.5:
+  - A list item says its marker before its text (`voListMarker`, `voMarkerWord`): "bullet", "Apples", "1 of 2" in a `<ul>`; the number in an `<ol>` ("1.", "Wash", "1 of 2"); "white bullet", "black small square" for the circle and square bullets. VO-P, VO-L, VO-S and VO+Shift+PageDown / PageUp read it with the item's text ("bullet Apples"; `voParagraph`), VO+A and VO+B as VO-Right does. A list item whose link or control is the cursor's item still says no marker (medium confidence)
+  - The Item Chooser lists a marker with its item's text ("bullet Apples", "1. Wash"), not as an item of its own ("•") (`voChooserItems`); the cursor says the marker too before the first text of a list item with a link or a nested list in it (`voGroupItemMarker`), VO-S keeps a number marker with the first sentence (`voSentences`), and a marker before an empty list item isn't carried to the next paragraph
+  - An `<hr>` or `role="separator"` without a value says its orientation before "splitter" ("horizontal splitter", "vertical splitter" with `aria-orientation="vertical"`; `preset/announce.go`: `roleWord`, `separatorOrientation`). A splitter control (a focusable separator with a value) is still a "splitter" (medium confidence)
+  - An image without alt text, which the cursor reaches when Navigate Images is Always, says its file name (the src's last path segment, decoded, without the query) before "image" ("red apple.png", "image"; `voImageSrc`, `imageFileName`). One with a `data:` or `blob:` URL, a path ending in "/", or no src, is still a bare "image" (low-medium confidence)
+- NVDA is unchanged: its browse mode list markers (`session/browse.go`) and its separator wording aren't touched
+- `TestE2EVoiceOverListMarkers` covers `<ul>`, `<ol>`, `<hr>`, a vertical separator, VO-P and the Item Chooser; `TestE2EVoiceOverListMarkerEdges` VO-S on an `<ol>` item, an empty list item and a list item with a link in it; `TestE2EVoiceOverListMarkerGroupItems` the cursor on list items with a link or a nested list; `TestE2EVoiceOverNavigateImages` an image with a file name
+
 ## [0.198.2] - 2026-12-07
 
 ### Fixed
@@ -2296,6 +2307,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.198.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.2...v0.198.3
 [0.198.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.1...v0.198.2
 [0.198.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.0...v0.198.1
 [0.198.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.197.0...v0.198.0
