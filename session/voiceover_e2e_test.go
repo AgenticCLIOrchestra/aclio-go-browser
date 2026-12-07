@@ -947,7 +947,7 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 	// VO-Fn-Command-F5 moves the mouse pointer to the VoiceOver cursor's
 	// item, without a click: a menu that opens on mouseover opens, and
 	// neither reader says anything for the move.
-	do(t, b, js(`document.body.innerHTML = '<p onmouseover="document.getElementById(\'sub\').hidden = false" onclick="document.title = \'clicked\'">Products</p>'
+	do(t, b, js(`document.body.innerHTML = '<p style="display:inline-block" onmouseover="document.getElementById(\'sub\').hidden = false" onclick="document.title = \'clicked\'">Products</p>'
 		+ '<ul id="sub" hidden><li>Laptops</li></ul>'`))
 	TakeAnnouncements(b)
 	if _, vo, _ := first("VO+Shift+Home"); !reflect.DeepEqual(vo, []string{"Products"}) {

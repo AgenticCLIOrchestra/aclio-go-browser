@@ -4359,55 +4359,62 @@ func voPointerMoved(a *announcer, x, y float64) {
 	}
 }
 
-// voPointJS is the node at (x, y) in the viewport: the text node there
-// (caretRangeFromPoint) when textToo and it is in the element there, else
-// the element.
-const voPointJS = `([x, y, textToo]) => {
-  const el = document.elementFromPoint(x, y);
-  if (!el || !textToo) return el;
-  const r = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
-  const t = r && r.startContainer;
-  return t && t.nodeType === 3 && el.contains(t) ? t : el;
-}`
-
 // voPointerItem is VoiceOver's item in t under the pointer at (x, y) (the
-// item the text or element there is in, as its hit test finds it), -1 for
-// none: nothing there but the web area.
+// item the node there is in, as its hit test finds it, going into child
+// frames and taking only a node whose box holds the point), -1 for none:
+// nothing there but the web area.
 func voPointerItem(a *announcer, t *voTree, x, y float64) (int, error) {
-	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
-	for _, textToo := range []bool{true, false} {
-		var res struct {
-			Result struct {
-				ObjectID string `json:"objectId"`
-			} `json:"result"`
+	var res struct {
+		BackendNodeID int `json:"backendNodeId"`
+	}
+	if err := cdpSend(a.cdp, "DOM.getNodeForLocation", map[string]any{
+		"x": int(math.Floor(x)), "y": int(math.Floor(y)),
+	}, &res); err != nil {
+		// No node at the point (outside the viewport): the web area.
+		return -1, nil //nolint:nilerr // CDP reports no node as an error
+	}
+	n, ok := t.byBackend[res.BackendNodeID]
+	if !ok {
+		return -1, nil
+	}
+	for p := n; p >= 0; p = t.nodes[p].parent {
+		if it, _ := voLocate(t, p); it >= 0 {
+			return it, nil
 		}
-		arg, _ := json.Marshal([]any{x, y, textToo})
-		if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
-			"expression": "(" + voPointJS + ")(" + string(arg) + ")", "objectGroup": reportGroup,
-		}, &res); err != nil {
-			return -1, err
-		}
-		if res.Result.ObjectID == "" {
-			return -1, nil
-		}
-		var desc struct {
-			Node struct {
-				BackendNodeID int `json:"backendNodeId"`
-			} `json:"node"`
-		}
-		if err := cdpSend(a.cdp, "DOM.describeNode", map[string]any{"objectId": res.Result.ObjectID}, &desc); err != nil {
-			return -1, err
-		}
-		n, ok := t.byBackend[desc.Node.BackendNodeID]
-		if !ok {
+	}
+	// The element there is no item (a paragraph's own box): the item inside
+	// it whose box holds the point, as Chromium's hit test takes a child
+	// whose bounds contain the point.
+	queue := []int{n}
+	for seen := 0; len(queue) > 0 && seen < 200; seen++ {
+		d := queue[0]
+		queue = queue[1:]
+		queue = append(queue, t.nodes[d].children...)
+		if d == n || t.nodes[d].backend == 0 {
 			continue
 		}
-		for p := n; p >= 0; p = t.nodes[p].parent {
-			if it, _ := voLocate(t, p); it >= 0 {
-				return it, nil
+		if it, _ := voLocate(t, d); it != d {
+			continue
+		}
+		var q struct {
+			Quads [][]float64 `json:"quads"`
+		}
+		if cdpSend(a.cdp, "DOM.getContentQuads", map[string]any{"backendNodeId": t.nodes[d].backend}, &q) != nil {
+			continue
+		}
+		for _, quad := range q.Quads {
+			if len(quad) != 8 {
+				continue
+			}
+			minX, maxX, minY, maxY := quad[0], quad[0], quad[1], quad[1]
+			for i := 0; i < 8; i += 2 {
+				minX, maxX = min(minX, quad[i]), max(maxX, quad[i])
+				minY, maxY = min(minY, quad[i+1]), max(maxY, quad[i+1])
+			}
+			if x >= minX && x <= maxX && y >= minY && y <= maxY {
+				return d, nil
 			}
 		}
-		return -1, nil
 	}
 	return -1, nil
 }
