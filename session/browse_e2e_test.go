@@ -272,8 +272,6 @@ func TestE2EBrowseModeSwitching(t *testing.T) {
 	// A focus handler that moves focus on: the element at the cursor
 	// doesn't keep focus, so the result doesn't claim it did.
 	browseStep(t, b, press("NVDA+Space"), goTo(srv.URL+"/redirect"), press("Control+Home"))
-	// b already redirected (NVDA says Other); the cursor goes back to Alpha.
-	browseStep(t, b, press("b"), press("Control+Home"))
 	nvda, _, results = browseStep(t, b, press("NVDA+Space"))
 	if active() != "o" || !reflect.DeepEqual(nvda, []string{"(sound: focus mode)", "Other", "button"}) || len(results) != 1 || strings.Contains(results[0], "focused the element at its cursor") || !strings.Contains(results[0], "switched to focus mode: keys reach the page") {
 		t.Errorf("NVDA+Space on the redirecting button: focus on %q, NVDA %q, results %q", active(), nvda, results)
