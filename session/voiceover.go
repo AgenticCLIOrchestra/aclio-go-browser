@@ -2686,10 +2686,11 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	case voGestureID(k) == "vo+fn+cmd+f5":
 		// "Move the mouse pointer to the VoiceOver cursor": a real pointer
 		// move to its item's centre (mouseover, mouseenter), no click.
-		if item < 0 {
+		at := voPointerTarget(t, cur, item)
+		if at < 0 {
 			return msg("The VoiceOver cursor isn't on an item: the mouse pointer stayed where it was. " + voHandled)
 		}
-		x, y, ok := voItemCentre(a, t, item)
+		x, y, ok := voItemCentre(a, t, at)
 		if !ok {
 			return msg("The item under the VoiceOver cursor has no place on the screen: the mouse pointer stayed where it was. " + voHandled)
 		}
@@ -2700,7 +2701,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		return msg(fmt.Sprintf("VoiceOver moved the mouse pointer to the centre of the item under the VoiceOver cursor (%.0f, %.0f in the page: real pointer events, mouseover and mouseenter, no click; NVDA's mouse tracking doesn't hear it). It says nothing itself: what the page does is heard as any change. %s", x, y, voHandled))
 	case voGestureID(k) == "vo+shift+cmd+space":
 		// "Perform a sticky mouse down or mouse up".
-		s, err := voStickyMouse(a, cur, t, item)
+		s, err := voStickyMouse(a, cur, t, voPointerTarget(t, cur, item))
 		if err != nil {
 			return nil, err
 		}
@@ -3011,6 +3012,19 @@ func voItemCentre(a *announcer, t *voTree, n int) (x, y float64, ok bool) {
 		}
 	}
 	return 0, 0, false
+}
+
+// voPointerTarget is the node whose box the pointer commands use: the
+// cursor's item, or, on a child frame's web area, that area (its box is
+// the iframe), -1 for neither.
+func voPointerTarget(t *voTree, cur *voCursor, item int) int {
+	if item >= 0 || cur.area == "" {
+		return item
+	}
+	if i, ok := t.byID[cur.area]; ok {
+		return i
+	}
+	return -1
 }
 
 // voStickyMouse is VO-Command-Shift-Space at item n (-1 for none): the

@@ -5,20 +5,6 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.192.0] - 2026-12-07
-
-### Added
-- VoiceOver interacts with a control, as Apple's "Use sliders, steppers and splitters" has it ("Start interacting with the control (press VO-Shift-Down Arrow …)", "Then increase or decrease the setting (use the VO and arrow keys …)", "stop interacting with the control (press VO-Shift-Up Arrow …)"), so the slider's hint ("To begin interacting with this slider, press Control-Option-Shift-Down Arrow.") now leads somewhere. Before, VO+Shift+ArrowDown on anything but a group answered that it isn't a group:
-  - **VO+Shift+ArrowDown** on a slider, a stepper (spin button), a splitter (a focusable separator with a value), a text field, a text area or a contenteditable plays `(sound: interact)` and the VoiceOver cursor remembers the control (`voCursor.control`, `session/vocontrol.go`); **VO+Shift+ArrowUp** plays `(sound: stop interacting)` and says "out of" and its role ("out of slider", "out of stepper"), the cursor staying on it, as for a group. Moving the cursor off the control stops interacting too
-  - with a slider or stepper, **VO+ArrowUp / VO+ArrowRight** increase its value and **VO+ArrowDown / VO+ArrowLeft** decrease it, through the Actions menu's Increment / Decrement (`voPerform`: a native range or number input steps, firing `input` and `change`; an ARIA one gets the arrow key Chromium synthesizes). The new value is said as focus speech's value change ("7"; a focused number input's as VoiceOver's editing echo says the text put in), or as a change under the VoiceOver cursor when the control isn't focused; nothing at its limit. Chromium gives a splitter no Increment or Decrement action, so the keys do nothing on one
-  - with a text field (Apple's text commands), **VO+ArrowRight / VO+ArrowLeft** read the next / previous word and **VO+ArrowDown / VO+ArrowUp** the next / previous line ("blank" for an empty one; a text area's lines as laid out, a contenteditable's as the rich text echo has them) from VoiceOver's own position in the text, starting before its first word. The caret doesn't move. Past either end `(sound: boundary)`. **VO+Return** starts a VoiceOver text selection ("Start text selection") and stops it, saying the text from where it started to what was read last, then "selected" ("End text selection" when empty); text selection tracking is taken as on, and the page's selection is left alone. Apple prints none of these words: low confidence, in `voWords`
-  - the Commands menu (VO+H+H) lists the keys again under Interaction ("Increase the setting of a slider or stepper", …) and a new Text category ("Read the next word", "Read the previous word", "Read the next line", "Read the previous line", "Start and stop text selection in a text field"); keyboard help still says each key's navigation command
-- `TestE2EVoiceOverCursor` (ARIA slider and stepper), `TestE2EVoiceOverActionsMenu` (native slider and number input), `TestE2EVoiceOverTextCommands` (a text area: words, lines, the boundary sound, VO+Return, and a contenteditable's lines), `TestE2EVoiceOverHints` (the slider's hint followed), `TestE2EVoiceOverHelpMenus`, `TestVoiceOverKeys`, `TestParseKeyVoiceOver` and `TestVoiceOverInteractionKeysInPrompt` cover it
-
-### Changed
-- NVDA is unchanged: VO keys never reach NVDA or the page, and a value VoiceOver adjusts is heard by NVDA too (except a native number input's, which NVDA leaves to editing), as for the Actions menu's Increment. NVDA's editing speech is as before (`TestE2EFocusModeEditing`)
-- The README ("VoiceOver's keys and the VoiceOver cursor": Interacting with a control; the Commands menu's categories; the slider's hint) and `agent/SCREEN_READER.md` describe it
-
 ## [0.193.0] - 2026-12-07
 
 ### Added
@@ -33,6 +19,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - VoiceOver's pointer moves (VO+Shift+Space's click, VO+Fn+Command+F5, the sticky mouse) now record where the pointer is, so VO+Fn+F5 and NVDA's mouse keys after them use it. NVDA is unchanged: VO keys never reach it, and its mouse tracking doesn't hear these moves
+
+## [0.192.0] - 2026-12-07
+
+### Added
+- VoiceOver interacts with a control, as Apple's "Use sliders, steppers and splitters" has it ("Start interacting with the control (press VO-Shift-Down Arrow …)", "Then increase or decrease the setting (use the VO and arrow keys …)", "stop interacting with the control (press VO-Shift-Up Arrow …)"), so the slider's hint ("To begin interacting with this slider, press Control-Option-Shift-Down Arrow.") now leads somewhere. Before, VO+Shift+ArrowDown on anything but a group answered that it isn't a group:
+  - **VO+Shift+ArrowDown** on a slider, a stepper (spin button), a splitter (a focusable separator with a value), a text field, a text area or a contenteditable plays `(sound: interact)` and the VoiceOver cursor remembers the control (`voCursor.control`, `session/vocontrol.go`); **VO+Shift+ArrowUp** plays `(sound: stop interacting)` and says "out of" and its role ("out of slider", "out of stepper"), the cursor staying on it, as for a group. Moving the cursor off the control stops interacting too
+  - with a slider or stepper, **VO+ArrowUp / VO+ArrowRight** increase its value and **VO+ArrowDown / VO+ArrowLeft** decrease it, through the Actions menu's Increment / Decrement (`voPerform`: a native range or number input steps, firing `input` and `change`; an ARIA one gets the arrow key Chromium synthesizes). The new value is said as focus speech's value change ("7"; a focused number input's as VoiceOver's editing echo says the text put in), or as a change under the VoiceOver cursor when the control isn't focused; nothing at its limit. Chromium gives a splitter no Increment or Decrement action, so the keys do nothing on one
+  - with a text field (Apple's text commands), **VO+ArrowRight / VO+ArrowLeft** read the next / previous word and **VO+ArrowDown / VO+ArrowUp** the next / previous line ("blank" for an empty one; a text area's lines as laid out, a contenteditable's as the rich text echo has them) from VoiceOver's own position in the text, starting before its first word. The caret doesn't move. Past either end `(sound: boundary)`. **VO+Return** starts a VoiceOver text selection ("Start text selection") and stops it, saying the text from where it started to what was read last, then "selected" ("End text selection" when empty); text selection tracking is taken as on, and the page's selection is left alone. Apple prints none of these words: low confidence, in `voWords`
+  - the Commands menu (VO+H+H) lists the keys again under Interaction ("Increase the setting of a slider or stepper", …) and a new Text category ("Read the next word", "Read the previous word", "Read the next line", "Read the previous line", "Start and stop text selection in a text field"); keyboard help still says each key's navigation command
+- `TestE2EVoiceOverCursor` (ARIA slider and stepper), `TestE2EVoiceOverActionsMenu` (native slider and number input), `TestE2EVoiceOverTextCommands` (a text area: words, lines, the boundary sound, VO+Return, and a contenteditable's lines), `TestE2EVoiceOverHints` (the slider's hint followed), `TestE2EVoiceOverHelpMenus`, `TestVoiceOverKeys`, `TestParseKeyVoiceOver` and `TestVoiceOverInteractionKeysInPrompt` cover it
+
+### Changed
+- NVDA is unchanged: VO keys never reach NVDA or the page, and a value VoiceOver adjusts is heard by NVDA too (except a native number input's, which NVDA leaves to editing), as for the Actions menu's Increment. NVDA's editing speech is as before (`TestE2EFocusModeEditing`)
+- The README ("VoiceOver's keys and the VoiceOver cursor": Interacting with a control; the Commands menu's categories; the slider's hint) and `agent/SCREEN_READER.md` describe it
 
 ## [0.191.0] - 2026-12-07
 

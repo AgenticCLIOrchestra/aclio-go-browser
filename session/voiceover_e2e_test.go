@@ -1448,6 +1448,13 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	voOnly("VO+Fn+F5", []string{"Inner", "HTML content"})
 	voOnly("VO+Shift+Fn+F5", []string{"Inner", "HTML content"})
 	voOnly("VO+Fn+F3", []string{"Inner", "HTML content"})
+	// VO+Fn+Command+F5 from the frame's web area puts the pointer over the iframe.
+	browseStep(t, b, hover("h1"))
+	if _, _, res := step("VO+Fn+Command+F5"); len(res) == 0 || !strings.Contains(res[0], "moved the mouse pointer") {
+		t.Errorf("VO+Fn+Command+F5 on the frame's web area: results %q, want the pointer moved", res)
+	}
+	voOnly("VO+Fn+F5", []string{"Inner", "HTML content"})
+	voOnly("VO+Shift+Fn+F5", []string{"Inner", "HTML content"})
 	if _, vo, _ := step("VO+ArrowRight"); len(vo) == 0 || !strings.Contains(strings.Join(vo, " "), "Inside frame") {
 		t.Errorf("VO+ArrowRight after VO+Shift+Fn+F5 on the frame: VoiceOver %q, want it to go into the frame to \"Inside frame\"", vo)
 	}
