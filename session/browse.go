@@ -2844,7 +2844,7 @@ func passThrough(a *announcer, buf *vbuf) error {
 // browse mode (announceFocus's pendingFocus overlap is browse mode's only):
 // event_gainFocus with passThrough on speaks it as any focus
 // (_replayFocusEnteredEvents, then nextHandler), after the mode's sound.
-// It reports whether it moved focus.
+// It reports whether focus ended on that element.
 func focusAtCursor(a *announcer) (bool, error) {
 	if a.cdp == nil {
 		return false, nil
@@ -2861,7 +2861,12 @@ func focusAtCursor(a *announcer) (bool, error) {
 	if a.last != nil && a.last.NodeID == id {
 		return false, nil
 	}
-	return true, focusSilently(a, id, obj)
+	if err := focusSilently(a, id, obj); err != nil {
+		return false, err
+	}
+	// A focus handler may have sent focus elsewhere: only report the move
+	// when the element at the cursor kept it.
+	return a.last != nil && a.last.NodeID == id, nil
 }
 
 // focusJS focuses an element, reporting whether it took focus (an element
