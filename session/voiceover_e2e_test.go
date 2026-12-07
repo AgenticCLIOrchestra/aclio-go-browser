@@ -1488,36 +1488,42 @@ d4</textarea>
 		t.Fatal(err)
 	}
 	browseStep(t, b)
-	for i, c := range []struct {
-		key  string
-		want []string
+	for _, c := range []struct {
+		key   string
+		want  []string
+		setup string // JS run before the key
 	}{
-		{"VO+L", []string{"two"}},
-		{"VO+W", []string{"two"}}, // the caret is just after it
-		{"VO+C", []string{"blank"}},
-		{"VO+Shift+ArrowDown", []string{voSoundInteract}},
-		{"VO+ArrowRight", []string{"one"}},
-		{"VO+W", []string{"one"}},
-		{"VO+End", []string{"two"}},
-		{"VO+W", []string{"two"}},
-		{"VO+W", []string{"t", "w", "o"}},
-		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of edit text"}},
-		{"VO+ArrowRight", nil},                            // onto the scrolled text area
-		{"VO+Shift+ArrowDown", []string{voSoundInteract}}, // the text area scrolled by a line first
-		{"VO+Shift+Home", []string{"b2"}},
-		{"VO+Shift+End", []string{"c3"}},
-		{"VO+End", []string{"d4"}},
-		{"VO+Home", []string{"a1"}},
-		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of edit text"}},
-		{"VO+ArrowRight", nil}, // onto the Message field
-		{"VO+W", []string{"Hello"}},
-		{"VO+L", []string{"Hello world"}},
-		{"VO+ArrowRight", nil}, // onto the password field
-		{"VO+L", []string{}},
-		{"VO+W", []string{}},
+		{"VO+L", []string{"two"}, ""},
+		{"VO+W", []string{"two"}, ""}, // the caret is just after it
+		{"VO+C", []string{"blank"}, ""},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract}, ""},
+		{"VO+ArrowRight", []string{"one"}, ""},
+		{"VO+W", []string{"one"}, ""},
+		{"VO+End", []string{"two"}, ""},
+		{"VO+W", []string{"two"}, ""},
+		{"VO+W", []string{"t", "w", "o"}, ""},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of edit text"}, ""},
+		{"VO+ArrowRight", nil, ""}, // onto the scrolled text area
+		{"VO+Shift+ArrowDown", []string{voSoundInteract}, `() => { document.getElementById('v').scrollTop = 20; }`}, // the text area scrolled by a line first
+		{"VO+Shift+Home", []string{"b2"}, ""},
+		{"VO+Shift+End", []string{"c3"}, ""},
+		{"VO+End", []string{"d4"}, ""},
+		{"VO+Home", []string{"a1"}, ""},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of edit text"}, ""},
+		{"VO+ArrowRight", nil, ""}, // onto the Message field
+		{"VO+W", []string{"Hello"}, ""},
+		{"VO+L", []string{"Hello world"}, ""},
+		{"VO+ArrowRight", nil, ""}, // onto the password field
+		{"VO+L", []string{}, ""},
+		{"VO+W", []string{}, ""},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract}, ""},
+		{"VO+Home", []string{}, ""},
+		{"VO+Shift+End", []string{}, ""},
+		{"VO+End", []string{}, ""},
+		{"VO+Shift+Home", []string{}, ""},
 	} {
-		if c.key == "VO+Shift+ArrowDown" && i == 11 {
-			if _, err := b.active.Evaluate(`() => { document.getElementById('v').scrollTop = 20; }`); err != nil {
+		if c.setup != "" {
+			if _, err := b.active.Evaluate(c.setup); err != nil {
 				t.Fatal(err)
 			}
 			browseStep(t, b)
