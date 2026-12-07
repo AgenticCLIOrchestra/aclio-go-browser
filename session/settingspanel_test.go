@@ -136,6 +136,27 @@ func TestSettingsPanel(t *testing.T) {
 	if s.MaxLineLength != 101 || s.LinesPerPage != 150 || s.AutoPassThroughOnFocusChange {
 		t.Errorf("after OK: max line length %d, lines per page %d (999 kept in range), auto pass-through %v", s.MaxLineLength, s.LinesPerPage, s.AutoPassThroughOnFocusChange)
 	}
+	// The line length goes down to 0 (NVDA 2027.2's min=0): no limit,
+	// NVDAMaxLineLengthUnbounded, and below it the spin control stops.
+	a.nvda.settings.MaxLineLength = 1
+	open(a, panelBrowseMode)
+	if got, want := step(a, "ArrowDown"), []string{"0"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("spin ArrowDown to 0: %q, want %q", got, want)
+	}
+	if got := step(a, "ArrowDown"); len(got) != 0 {
+		t.Errorf("spin ArrowDown below 0: %q, want nothing", got)
+	}
+	saveAndClose(a)
+	if s := a.nvda.settings; s.MaxLineLength != preset.NVDAMaxLineLengthUnbounded {
+		t.Errorf("after OK at 0: max line length %d, want %d (no limit)", s.MaxLineLength, preset.NVDAMaxLineLengthUnbounded)
+	}
+	if got := open(a, panelBrowseMode); len(got) < 7 || got[6] != "0" {
+		t.Errorf("reopened with no limit: %q, want the spin control at 0", got)
+	}
+	saveAndClose(a)
+	if s := a.nvda.settings; s.MaxLineLength != preset.NVDAMaxLineLengthUnbounded {
+		t.Errorf("reopened and saved: max line length %d, want %d", s.MaxLineLength, preset.NVDAMaxLineLengthUnbounded)
+	}
 
 	// Speech (NVDA+Control+V): the voice panel's controls, the dialog and
 	// the property page as the other panels have them.

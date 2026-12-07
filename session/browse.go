@@ -182,6 +182,12 @@ type nvdaState struct {
 	inApp         bool
 	appModeBefore action.NVDAMode
 	appAutoBefore bool
+	// noDoc is set while the active tab's top document is editable to
+	// Chromium (designMode="on"), which NVDA gives no browse mode document
+	// (see editabledoc.go), and noDocWas is the mode NVDA last reported
+	// before it (reportPassThrough.last).
+	noDoc    bool
+	noDocWas action.NVDAMode
 	// mouseX and mouseY are where the pointer is (in the page's CSS
 	// pixels), mouseChunk the chunk of text NVDA last spoke under it, and
 	// leftLocked / rightLocked whether NVDA holds a button down (see
@@ -1595,6 +1601,11 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	// NVDA+F7 opens the Elements List, in any mode with a document.
 	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta && k.base == "F7" {
+		if st.noDoc && mode != action.NVDAModeBrowse {
+			// No browse mode document (editabledoc.go): browse mode's script
+			// isn't there, so the key is unbound.
+			return unboundNVDAKey()
+		}
 		buf, err := vbufFor(a)
 		if err != nil {
 			return true, nil, err
@@ -1670,6 +1681,11 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return true, nil, err
 		}
 		return handled(msg)
+	case k.nvda && !k.shift && !k.ctrl && k.base == "Space" && st.noDoc && mode != action.NVDAModeBrowse:
+		// An editable top document (designMode): no object from the focus up
+		// offers a tree interceptor class, so toggleVirtualBufferPassThrough
+		// returns, saying nothing (see editabledoc.go).
+		return handled("NVDA found no browse mode document to create: the page's document is editable (designMode), which NVDA gives no browse mode. Nothing happened, and the key didn't reach the page.")
 	case k.nvda && !k.shift && !k.ctrl && k.base == "Space" && st.inApp && !st.appBrowse:
 		// In an application, NVDA+Space makes it a browse mode document of
 		// its own (toggleVirtualBufferPassThrough forcing a tree

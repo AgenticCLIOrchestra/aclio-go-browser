@@ -78,7 +78,8 @@ type vbufLine struct {
 
 // vbufMaxLineLength is NVDA's maximum line length in browse mode under set
 // (virtualBuffers.maxLineLength, 100 by default): longer lines wrap at a
-// word boundary.
+// word boundary. 0 is no limit (NVDA 2027.2's 0: VBuf_getLineOffsets wraps
+// by length only when maxLineLength > 0).
 func vbufMaxLineLength(set *preset.NVDASettings) int {
 	if set == nil {
 		return preset.NVDAMaxLineLengthOf(preset.NVDADefaults())
@@ -973,7 +974,7 @@ func (b *vbuf) stackOf(i int) []int {
 // vbufWalker lays the tree out in lines.
 type vbufWalker struct {
 	b      *vbuf
-	maxLen int // the maximum line length (vbufMaxLineLength)
+	maxLen int // the maximum line length (vbufMaxLineLength; 0: none)
 	cur    vbufLine
 	n      int // characters on cur
 	added  int // segments laid out so far
@@ -998,6 +999,12 @@ func (w *vbufWalker) wrap() {
 
 func (w *vbufWalker) add(s vbufSeg) {
 	w.added++
+	if w.maxLen <= 0 {
+		// No maximum line length: lines aren't split by length.
+		w.cur.segs = append(w.cur.segs, s)
+		w.n += utf8.RuneCountInString(s.text) + 1
+		return
+	}
 	if s.field || utf8.RuneCountInString(s.text) <= w.maxLen-w.n {
 		w.cur.segs = append(w.cur.segs, s)
 		w.n += utf8.RuneCountInString(s.text) + 1

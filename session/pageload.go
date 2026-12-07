@@ -24,6 +24,9 @@ import (
 //     the cursor to the end (say all); off, it says "<title> document" and
 //     the cursor's line.
 //   - With enableOnPageLoad off: focus mode, and "<title> document".
+//   - An editable top document (designMode="on": Chromium's root web area
+//     editable) has no browse mode document at all: no sound, no say all,
+//     the document spoken as focus in focus mode (see editabledoc.go).
 //
 // A new document starts with single letter navigation on and native
 // selection mode off (each browse mode document has its own, cursorManager's
@@ -56,12 +59,20 @@ func pageLoad(a *announcer, js string) {
 	if !e.Focused {
 		a.last = nil // focus is on the document
 	}
+	leaveNoDoc(a, st) // the editable document before, if it was one, is gone
 	switch modeOf(st) {
 	case action.NVDAModeFocus, action.NVDAModeBrowse, action.NVDAModeNativeSelection:
 	default:
 		return // asleep, reviewing, input help, a key passing through
 	}
 	if !modeAllowed(st, action.NVDAModeBrowse) {
+		return
+	}
+	// An editable root web area (designMode): no browse mode document, so
+	// no sound and no say all; NVDA speaks the document as focus, in focus
+	// mode (see editabledoc.go).
+	if _, ok := editableRootWebArea(a); ok {
+		enterNoDoc(a, st)
 		return
 	}
 	set := nvdaSettingsOf(st)

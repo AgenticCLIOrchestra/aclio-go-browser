@@ -427,6 +427,13 @@ func TestNVDAReadingSettingsInPrompt(t *testing.T) {
 	if !strings.Contains(got, "NVDA doesn't announce") || !strings.Contains(got, "inserted and deleted content") {
 		t.Error("revisions off not in the announce list")
 	}
+	// NVDA's 0 characters a line: no limit.
+	s = preset.NVDADefaults()
+	s.MaxLineLength = preset.NVDAMaxLineLengthUnbounded
+	p.NVDASettings = &s
+	if got, err := RenderInitial(initial(t, p)); err != nil || !strings.Contains(got, "NVDA's browse mode lines aren't split by length") {
+		t.Errorf("no line length limit not in the prompt (err %v)", err)
+	}
 	s = preset.NVDADefaults()
 	s.SpellingErrorReport = preset.NVDASpellingSpeechAndSound
 	p.NVDASettings = &s

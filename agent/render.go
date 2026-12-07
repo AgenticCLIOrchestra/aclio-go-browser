@@ -662,7 +662,9 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 			lines = append(lines, "NVDA reports spelling and grammar errors in braille only: reading text doesn't say them.")
 		}
 	}
-	if n := preset.NVDAMaxLineLengthOf(s); n != preset.NVDAMaxLineLengthOf(d) {
+	if n := preset.NVDAMaxLineLengthOf(s); n == 0 {
+		lines = append(lines, "NVDA's browse mode lines aren't split by length (at most 100 characters by default): a paragraph's text stays on one line.")
+	} else if n != preset.NVDAMaxLineLengthOf(d) {
 		lines = append(lines, fmt.Sprintf("NVDA's browse mode lines hold at most %d characters (100 by default): longer text goes on on the next line.", n))
 	}
 	if n := preset.NVDALinesPerPageOf(s); n != preset.NVDALinesPerPageOf(d) {

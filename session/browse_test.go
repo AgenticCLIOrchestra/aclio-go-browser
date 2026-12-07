@@ -206,7 +206,7 @@ func TestVbufLines(t *testing.T) {
 	// default, 100.
 	for _, c := range []struct {
 		max, lines, at int
-	}{{40, 6, 40}, {0, 4, 100}, {1000, 3, 1000}} {
+	}{{40, 6, 40}, {0, 4, 100}, {1000, 3, 1000}, {preset.NVDAMaxLineLengthUnbounded, 3, 1000}} {
 		set := preset.NVDADefaults()
 		set.MaxLineLength = c.max
 		buf := vbufFromNodes(nodes, pageDOM{display: display}, &set)
@@ -218,6 +218,21 @@ func TestVbufLines(t *testing.T) {
 				t.Errorf("max line length %d: line of %d characters: %q", c.max, n, lineText(l))
 			}
 		}
+	}
+	// NVDA 2027.2's 0 (NVDAMaxLineLengthUnbounded): lines aren't split by
+	// length, however long (VBuf_getLineOffsets wraps only with
+	// maxLineLength > 0), so a 1500 character paragraph is one line.
+	longer := ""
+	for range 300 {
+		longer += "word "
+	}
+	nodes[len(nodes)-1] = axn("71", "7", "StaticText", true, longer)
+	nodes[len(nodes)-1].BackendNodeID = len(nodes)
+	set := preset.NVDADefaults()
+	set.MaxLineLength = preset.NVDAMaxLineLengthUnbounded
+	buf = vbufFromNodes(nodes, pageDOM{display: display}, &set)
+	if len(buf.lines) != 3 || lineText(buf.lines[2]) != longer[:len(longer)-1] || buf.lines[2].wraps {
+		t.Errorf("no limit: %d lines, last %d characters (wraps %v), want 3 and the whole paragraph", len(buf.lines), len([]rune(lineText(buf.lines[len(buf.lines)-1]))), buf.lines[len(buf.lines)-1].wraps)
 	}
 }
 

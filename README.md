@@ -1400,7 +1400,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     Link type (enabled with links on), Graphics, Lists, Block quotes, Groupings, Landmarks and regions, Articles,
     Frames, Figures and captions, Clickable. Document Navigation: Paragraph style (Default (Handled by application) /
     Handled by application / Single line break / Multi line break). Browse Mode: Maximum number of characters on one
-    line and Number of lines per page (spin controls, 1 to 1000 and 5 to 150), Use screen layout, Enable browse mode on
+    line and Number of lines per page (spin controls, 0 to 1000 and 5 to 150; 0 characters is no limit), Use screen layout, Enable browse mode on
     page load, Automatic Say All on page load, Include layout tables, Automatic focus mode for focus changes, Automatic
     focus mode for caret movement, Audio indication of focus and browse modes, Trap all non-command gestures, Native
     selection mode on page load (Default (Disabled) / Disabled / Enabled). Object Presentation: Report object shortcut
@@ -1513,7 +1513,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   element, as NVDA's line search stops before any element with content of its own: "Read the" then "link terms
   first.".
   `MaxLineLength` (NVDA's `virtualBuffers.maxLineLength`, 100; 0 is the default, up to 1000) is the most
-  characters on one browse mode line, longer text wrapping at a word; `LinesPerPage` (`linesPerPage`, 25; 0 is the
+  characters on one browse mode line, longer text wrapping at a word; `preset.NVDAMaxLineLengthUnbounded` (-1) is NVDA
+  2027.2's 0, "lines are no longer split by length" (`VBuf_getLineOffsets` wraps only when it is above 0); `LinesPerPage` (`linesPerPage`, 25; 0 is the
   default, else 5 to 150) is how far Page Up / Page Down move, selecting with Shift.
 - **Review cursor:** `FollowCaret` (the browse mode cursor moves the review cursor) and `FollowFocus` (focus moves the
   navigator object). `FollowMouse` (NVDA's `followMouse`, off) moves the navigator object to the object under the
@@ -1620,7 +1621,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 
 - **The virtual buffer:** the active tab as lines, built from Chromium's accessibility tree (what NVDA
   reads through Chrome) and each element's CSS `display` (a block starts a new line, inline content stays on it),
-  wrapping at 100 characters (`NVDASettings.MaxLineLength`). A text's own line feeds (a `<pre>`'s, which Chromium keeps) break lines too, as NVDA's
+  wrapping at 100 characters (`NVDASettings.MaxLineLength`; `NVDAMaxLineLengthUnbounded`: no wrapping by length). A text's own line feeds (a `<pre>`'s, which Chromium keeps) break lines too, as NVDA's
   buffer does, so code reads line by line. A link, button, heading or form field is read as one piece. Iframes' documents
   (same-origin, cross-origin and `srcdoc` alike) are in it, inside their `<iframe>`, as in NVDA's Chrome buffer: an
   iframe is a frame container ("Pay frame" entering it, named by its `title`, "out of frame" leaving), and its
@@ -1884,6 +1885,17 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     `NativeSelectionMode` on, the page starts in native selection mode first, with no message (NVDA's
     `_initialize_nativeAppSelectionModeSupport`: the page's selection cleared, then NVDA's put into it); off, it starts
     with native selection mode off, whatever the page before had.
+  - **An editable top document** (`session/editabledoc.go`): a page whose root web area Chromium makes editable
+    (`designMode="on"`; CDP's `editable` property on it) gets no browse mode at all. NVDA's `chromium.Document`
+    offers no tree interceptor class with the EDITABLE state, and `ia2Web.Document` needs the read-only state, which
+    Chromium withholds from a richly editable node (`ax_platform_node_win.cc`). So: no sound and no say all; NVDA
+    speaks the document as focus ("Design document editable", then the line at its caret, or its first line) and stays
+    in focus mode. Keys reach the page as a rich text editor's do (typing echo, caret lines). NVDA+Space finds nothing
+    to create and does nothing. NVDA+F7 and the Find commands have no document, so they are unbound and reach the page.
+    The next page's sound is compared with the mode NVDA was in before (`reportPassThrough.last`). A `<body
+    contenteditable>` alone leaves the root web area read-only (the body is the editor): browse mode as on any page.
+    An iframe's document stays part of the top document's browse mode, as before. VoiceOver is unchanged: it speaks the
+    page load as with NVDA in focus mode, and its focus stays the page's.
 
   Only loads after `StartAnnouncing` count, so `Run`'s start pages don't, and a tab that loaded in the background
   counts when it becomes active. Nothing happens in sleep, review or input help mode, or for a preset whose modes

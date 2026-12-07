@@ -56,6 +56,10 @@ type announcer struct {
 	// nvdaMenu is the menu a menuStart moved NVDA's focus to (menustart.go),
 	// held while a.last is still it: the page's focus is then a.voLast's.
 	nvdaMenu *preset.FocusedElement
+	// nvdaDoc is the editable top document as NVDA's focus
+	// (editabledoc.go), held while a.last is still it: the page has no
+	// focused element, so VoiceOver's focus is a.voLast's.
+	nvdaDoc *preset.FocusedElement
 	// voCellPrev, while set, stands in for VoiceOver's previous element at
 	// the next focus change: the cell the VoiceOver cursor spoke last, as the
 	// cursor moves focus onto a table cell (voCellBeforeFocus).
@@ -1032,6 +1036,9 @@ func processLocked(a *announcer) {
 			continue
 		case ev.Result.ClassName == "HTMLDocument": // focus was lost: the document has it
 			voCursorFocusLost(a) // the cursor's item, if it was focused, as last heard of
+			if docHeld(a) {
+				continue // NVDA's focus is the editable document already: no change (editabledoc.go)
+			}
 			var followed struct {
 				Result struct {
 					Value bool `json:"value"`
@@ -1046,6 +1053,12 @@ func processLocked(a *announcer) {
 			if a.nvda != nil {
 				a.nvda.autoSel = nil // terminateAutoSelectDetection
 				a.nvda.enterFocus = 0
+			}
+			if a.nvda != nil && a.nvda.noDoc && src.frame == nil {
+				// The editable top document is NVDA's focus again (editabledoc.go).
+				if fe := noDocFocus(a); fe != nil {
+					holdDoc(a, fe, false)
+				}
 			}
 			continue
 		}
@@ -1180,7 +1193,14 @@ func focusLostNVDA(a *announcer) {
 		return
 	}
 	from := len(a.said)
-	sayNVDA(a, strings.TrimSpace(title), nvdalocale.T(localeOf(a), "", "document"))
+	items := []string{strings.TrimSpace(title), nvdalocale.T(localeOf(a), "", "document")}
+	if a.nvda.noDoc {
+		// The editable top document: "editable" too (editabledoc.go).
+		if fe := noDocFocus(a); fe != nil {
+			items = preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, nil)
+		}
+	}
+	sayNVDA(a, items...)
 	if !a.batching || len(a.said) == from {
 		return
 	}
@@ -1297,7 +1317,11 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 		st.tabNative[a.page] = st.native
 		st.native = st.tabNative[p]
 		was = docMode(st)
+		if st.noDoc {
+			was = st.noDocWas // the mode NVDA last reported (editabledoc.go)
+		}
 		leaveTabDoc(a, st)
+		leaveNoDoc(a, st)
 		for q := range st.tabNative {
 			if q.IsClosed() {
 				delete(st.tabNative, q)

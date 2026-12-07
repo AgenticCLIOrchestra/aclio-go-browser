@@ -239,6 +239,32 @@ func TestE2EBrowseModeSettings(t *testing.T) {
 			t.Errorf("%s: NVDA %q, want %q", c.label, got, c.want)
 		}
 	}
+
+	// NVDA 2027.2's maxLineLength 0 (NVDAMaxLineLengthUnbounded): lines
+	// aren't split by length, so a 150 character paragraph is one line,
+	// which the default's 100 wraps.
+	long := strings.TrimSpace(strings.Repeat("word ", 30))
+	do(t, b, js(`document.body.innerHTML = '<p>`+long+`</p><p>Next</p>'`))
+	for _, c := range []struct {
+		label string
+		max   int
+		want  [][]string
+	}{
+		{"default line length", 0, [][]string{{strings.TrimSpace(strings.Repeat("word ", 20))}, {strings.TrimSpace(strings.Repeat("word ", 10))}}},
+		{"no line length limit", preset.NVDAMaxLineLengthUnbounded, [][]string{{long}, {"Next"}}},
+	} {
+		s := preset.NVDADefaults()
+		s.MaxLineLength = c.max
+		SetNVDASettings(b, &s)
+		var got [][]string
+		for _, k := range []string{"Control+Home", "ArrowDown"} {
+			nvda, _, _ := browseStep(t, b, press(k))
+			got = append(got, nvda)
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: NVDA %q, want %q", c.label, got, c.want)
+		}
+	}
 }
 
 // With focus moving the navigator object off (NVDA+7), the navigator stays

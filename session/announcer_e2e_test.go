@@ -26,6 +26,11 @@ func liveServer(t *testing.T) *httptest.Server {
 		"/redirect":  `<!doctype html><title>Redirect</title><button onfocus="document.getElementById('o').focus()">Alpha</button><button id="o">Other</button>`,
 		"/blank":     `<!doctype html><title>Blank</title><body></body>`,
 		"/autofocus": `<!doctype html><title>Autofocus</title><p>Top</p><input aria-label="Search"><script>document.querySelector('input').focus()</script>`,
+		// A top document Chromium makes editable: designMode on (its root web
+		// area editable), the caret put in the first paragraph; and a
+		// <body contenteditable> alone, whose root web area stays read-only.
+		"/designmode":   `<!doctype html><title>Design</title><body contenteditable><p>Hello world</p><p>Second line</p><script>document.designMode = "on"; getSelection().collapse(document.querySelector("p").firstChild, 0)</script></body>`,
+		"/bodyeditable": `<!doctype html><title>Notes</title><body contenteditable><p>Hello world</p></body>`,
 		"/form": `<!doctype html><title>Form</title><main><form aria-label="Prefs">
 <label for="a">First</label><input id="a">
 <label for="b">Second</label><input id="b">

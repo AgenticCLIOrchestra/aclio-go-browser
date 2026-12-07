@@ -61,9 +61,10 @@ func menuHeld(a *announcer) bool {
 
 // voFocused is the focused element as VoiceOver has it: a.last, but while
 // NVDA's focus is on a menu menuStart gave it, the element the page's focus
-// is on, as VoiceOver last heard of it.
+// is on, as VoiceOver last heard of it; likewise while NVDA's focus is the
+// editable top document NVDA alone was given (docHeld, editabledoc.go).
 func voFocused(a *announcer) *preset.FocusedElement {
-	if menuHeld(a) {
+	if menuHeld(a) || docHeld(a) {
 		return a.voLast
 	}
 	return a.last

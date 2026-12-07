@@ -150,6 +150,8 @@ func TestValidateNVDASettings(t *testing.T) {
 		func(s *NVDASettings) {
 			s.SpellingErrorReport, s.MaxLineLength, s.LinesPerPage, s.MaxSelectionReportingLength = NVDASpellingBraille, 1000, 150, 10000
 		},
+		// NVDA 2027.2's 0, no limit.
+		func(s *NVDASettings) { s.MaxLineLength = NVDAMaxLineLengthUnbounded },
 	} {
 		p.NVDASettings = with(set)
 		if err := Validate(p); err != nil {
@@ -159,11 +161,12 @@ func TestValidateNVDASettings(t *testing.T) {
 	for field, set := range map[string]func(*NVDASettings){
 		"SpellingErrorReport":         func(s *NVDASettings) { s.SpellingErrorReport = "beep" },
 		"MaxLineLength":               func(s *NVDASettings) { s.MaxLineLength = 1001 },
+		"MaxLineLength (-2)":          func(s *NVDASettings) { s.MaxLineLength = -2 },
 		"LinesPerPage":                func(s *NVDASettings) { s.LinesPerPage = 4 },
 		"MaxSelectionReportingLength": func(s *NVDASettings) { s.MaxSelectionReportingLength = -1 },
 	} {
 		p.NVDASettings = with(set)
-		if err := Validate(p); err == nil || !strings.Contains(err.Error(), field) {
+		if err := Validate(p); err == nil || !strings.Contains(err.Error(), strings.Fields(field)[0]) {
 			t.Errorf("Validate = %v, want a %s error", err, field)
 		}
 	}
@@ -215,6 +218,11 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 			t.Errorf("line length %d, lines per page %d, selection length %d; want 100, 25, 512",
 				NVDAMaxLineLengthOf(s), NVDALinesPerPageOf(s), NVDAMaxSelectionReportingLengthOf(s))
 		}
+	}
+	// NVDA 2027.2's maxLineLength 0, "lines are no longer split by length",
+	// is NVDAMaxLineLengthUnbounded here.
+	if n := NVDAMaxLineLengthOf(NVDASettings{MaxLineLength: NVDAMaxLineLengthUnbounded}); n != 0 {
+		t.Errorf("unbounded line length = %d, want NVDA's 0", n)
 	}
 }
 
