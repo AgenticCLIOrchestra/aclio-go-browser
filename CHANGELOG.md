@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.197.0] - 2026-12-07
+
+### Added
+- `TestE2EDocumentTitleChange` checks that NVDA and VoiceOver say nothing when a script changes `document.title` with nothing focused, in browse and focus mode
+- The README (focus section) and `agent/SCREEN_READER.md` document that NVDA says nothing for a title change: Chromium's `AXEventGenerator` adds no `NAME_CHANGED` event for the tree's root (`ax_event_generator.cc`), only `DOCUMENT_TITLE_CHANGED`, which Windows ignores
+
 ## [0.196.1] - 2026-12-07
 
 ### Fixed
@@ -2249,6 +2255,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.197.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.196.1...v0.197.0
 [0.196.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.196.0...v0.196.1
 [0.196.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.195.0...v0.196.0
 [0.195.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.194.0...v0.195.0

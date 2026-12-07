@@ -130,6 +130,11 @@ browse mode NVDA says nothing of it). A keyboard user has lost their place
 there; when the action closed a dialog or removed an item, focus should have
 been moved somewhere sensible. VoiceOver says nothing for it.
 
+NVDA says nothing when the page's script changes `document.title` (a
+single-page app's route change, an unread count): Chromium sends NVDA no
+name-change event for the document, so a title change alone is not announced.
+To have it heard, the page needs a live region. VoiceOver says nothing either.
+
 After a pause on an item, VoiceOver speaks its hint: how to use it ("To click
 this button, press Control-Option-Space.") and then its help tag, a
 description that isn't from aria-describedby or aria-description (a title),
