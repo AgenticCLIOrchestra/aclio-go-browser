@@ -144,6 +144,14 @@ func TestVoiceOverInstructions(t *testing.T) {
 		{&FocusedElement{Role: ptr("heading"), Name: ptr("Intro")}, nil},
 		{&FocusedElement{Role: ptr("radio"), Name: ptr("Small")}, []string{"To select this radio button, press Control-Option-Space."}},
 		{&FocusedElement{Role: ptr("slider"), Name: ptr("Volume")}, []string{"To begin interacting with this slider, press Control-Option-Shift-Down Arrow."}},
+		// A stepper (an ARIA spin button, or a number input, which Chromium
+		// gives VoiceOver as AXIncrementor too) and a splitter (a separator
+		// with a value) are interacted with as a slider is; an <hr> isn't.
+		{&FocusedElement{Role: ptr("spinbutton"), Name: ptr("Seats")}, []string{"To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("spinbutton"), Name: ptr("Age"), AXState: AXState{InputType: "number"}}, []string{"To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("separator"), Name: ptr("Panes"), Value: ptr("50")}, []string{"To begin interacting with this splitter, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("separator"), Name: ptr("Panes"), AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(100.0)}}, []string{"To begin interacting with this splitter, press Control-Option-Shift-Down Arrow."}},
+		{&FocusedElement{Role: ptr("separator"), Name: ptr("")}, nil},
 		{&FocusedElement{Role: ptr("tab"), Name: ptr("Prices")}, []string{"To select this tab, press Control-Option-Space."}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("More"), ChromeRole: "DisclosureTriangle"}, []string{"To expand or collapse this disclosure triangle, press Control-Option-Space."}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("More"), ChromeRole: "DisclosureTriangleGrouped"}, []string{"To expand or collapse this disclosure triangle, press Control-Option-Space."}},
@@ -199,6 +207,29 @@ func TestVoiceOverHintOnlyOnLanding(t *testing.T) {
 	}
 	if got := VoiceOverHint(radio(7), radio(6), ""); !reflect.DeepEqual(got, []string{"To select this radio button, press Control-Option-Space."}) {
 		t.Errorf("radio landed on: VoiceOverHint = %q", got)
+	}
+	// A stepper and a splitter: the hint when focus lands on them, none
+	// while it stays; VO-Shift-N reads it.
+	for _, c := range []struct {
+		fe   func(id int) *FocusedElement
+		want []string
+	}{
+		{func(id int) *FocusedElement {
+			return &FocusedElement{Role: ptr("spinbutton"), Name: ptr("Seats"), Value: ptr("2"), NodeID: id}
+		}, []string{"To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."}},
+		{func(id int) *FocusedElement {
+			return &FocusedElement{Role: ptr("separator"), Name: ptr("Panes"), Value: ptr("50"), NodeID: id}
+		}, []string{"To begin interacting with this splitter, press Control-Option-Shift-Down Arrow."}},
+	} {
+		if got := VoiceOverHint(c.fe(11), c.fe(11), ""); got != nil {
+			t.Errorf("%s stayed focused: VoiceOverHint = %q, want none", *c.fe(0).Role, got)
+		}
+		if got := VoiceOverHint(c.fe(11), &FocusedElement{NodeID: 10}, ""); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s landed on: VoiceOverHint = %q, want %q", *c.fe(0).Role, got, c.want)
+		}
+		if got := VoiceOverItemHint(c.fe(11)); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: VoiceOverItemHint = %q, want %q", *c.fe(0).Role, got, c.want)
+		}
 	}
 	// A group the cursor landed on (the session marks it) has the hint to
 	// interact with it, then its help tag; VO-Shift-N reads the same.

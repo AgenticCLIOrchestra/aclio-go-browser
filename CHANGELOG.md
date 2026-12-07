@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.214.0] - 2026-12-07
+
+### Added
+- VoiceOver's hint for a stepper and a splitter, as for a slider: Apple's ["Use sliders, steppers and splitters"](https://support.apple.com/guide/voiceover/mchlp2700/mac) has all three start interacting with VO-Shift-Down Arrow, which the simulation already did. After a pause on a stepper (a spin button) VoiceOver says "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow.", and on a splitter (a separator with a value, `isSplitterControl`) "To begin interacting with this splitter, press Control-Option-Shift-Down Arrow.". VO+Shift+N reads them, and the VoiceOver cursor landing on one notes its hint. Apple doesn't publish the sentences. They follow the slider's pattern: low confidence, in `preset/hints.go`'s table
+- A native `<input type=number>` gets the stepper hint. Blink gives it the spin button role, and Chromium (`ax_platform_node_cocoa.mm`) gives every spin button, native or ARIA, to VoiceOver as `AXIncrementor`. VoiceOver already said it as a "stepper" and VO+Shift+ArrowDown interacted with it, but it had no hint at all. It doesn't get the text field hint
+- `TestVoiceOverInstructions`, `TestVoiceOverHintOnlyOnLanding`, `TestE2EVoiceOverHints` (an ARIA stepper, a number input and a splitter tabbed to, then VO+Shift+N) and `TestE2EVoiceOverCursorHints` (the cursor landing on a stepper and a splitter) cover it; the README's hints paragraph lists them
+
+### Changed
+- NVDA is unchanged: it has no hints
+
 ## [0.213.0] - 2026-12-07
 
 ### Changed
@@ -2540,6 +2550,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.214.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.213.0...v0.214.0
 [0.213.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.212.0...v0.213.0
 [0.212.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.211.0...v0.212.0
 [0.211.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.210.0...v0.211.0
