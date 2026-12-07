@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.199.0] - 2026-12-07
 
 ### Added
-- VoiceOver plays its secure-input sound for each character typed into a password field, recorded in its feed as `(sound: secure character)` (`voSoundSecureCharacter`), instead of echoing nothing. TetraLogical heard VoiceOver with Chrome 139 on macOS 15.5: "Characters aren't spoken; a noise signals secure input" ([VO-mac](https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html)). Typing "ab" gives two sounds (`voiceOverSecureEcho`, counted from the caret since the text is masked)
+- VoiceOver plays its secure-input sound for each character typed into a password field, recorded in its feed as `(sound: secure character)` (`voSoundSecureCharacter`), instead of echoing nothing. TetraLogical heard VoiceOver with Chrome 139 on macOS 15.5: "instead a noise indicates this is secure information" ([VO-mac](https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html)). Typing "ab" gives two sounds (`voiceOverSecureEcho`, counted from the caret since the text is masked)
   - Like VoiceOver's other sounds it is not speech: never marked cut off, never repeated by VO+Z. Apple doesn't name it (low confidence on the name)
   - Typing echo "nothing" (`VoiceOverTypingEcho`) leaves it silent too, and deleting, caret moves and selection changes in a password field stay silent (low confidence)
 - NVDA is unchanged: it still says "star" for each character typed into a password field

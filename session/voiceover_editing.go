@@ -26,8 +26,8 @@ import (
 //     punctuation with no word before it is named ("space", "comma"). In a
 //     password field no character is spoken: VoiceOver plays its
 //     secure-input sound for each typed character instead
-//     (voSoundSecureCharacter; "Characters aren't spoken; a noise signals
-//     secure input", TetraLogical, macOS 15.5, Chrome 139), none with
+//     (voSoundSecureCharacter; TetraLogical: "instead a noise indicates
+//     this is secure information", macOS 15.5, Chrome 139), none with
 //     "While typing speak: Nothing" (low confidence). Deleting, moving the
 //     caret and selecting in it are silent;
 //   - deleting ("When deleting text: Change Pitch"): the text deleted, a
@@ -322,7 +322,7 @@ func voiceOverEcho(v voSpeech, line bool, before, after fieldCaret) []string {
 // masked, so what was typed is counted from the caret: from the start of
 // the selection the key replaced to the caret after it.
 func voiceOverSecureEcho(v voSpeech, before, after fieldCaret) []string {
-	if before.Text == after.Text || after.Start != after.End || !voEchoCharacters(v.text) && !voEchoWords(v.text) {
+	if before.Text == after.Text || after.Start != after.End || v.text.typing == preset.VoiceOverTypingNothing {
 		return nil
 	}
 	var out []string

@@ -228,8 +228,8 @@ const (
 	voSoundInteract        = "(sound: interact)"
 	voSoundStopInteracting = "(sound: stop interacting)"
 	// voSoundSecureCharacter is played in place of each character typed
-	// into a password field ("Characters aren't spoken; a noise signals
-	// secure input": TetraLogical, VoiceOver on macOS 15.5 with Chrome
+	// into a password field (TetraLogical: "instead a noise indicates
+	// this is secure information"; VoiceOver on macOS 15.5 with Chrome
 	// 139).
 	voSoundSecureCharacter = "(sound: secure character)"
 )
