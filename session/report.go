@@ -267,6 +267,7 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 		}
 		q := *fe // a copy: a.last stays as it was
 		q.Unfocused, q.Offscreen = false, focusOffscreen(a, fe, focusID)
+		focusMathSpeech(a, &q) // math: its MathML's speech (see math.go)
 		obj = &q
 		if fe.Name != nil {
 			name = *fe.Name

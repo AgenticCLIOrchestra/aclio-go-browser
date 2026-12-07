@@ -937,6 +937,10 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	if desc != "" {
 		fe.Description = &desc
 	}
+	// Math: its MathML's speech (see math.go).
+	if m := bufMath(buf, n); m != nil && m.mathml != "" {
+		fe.MathSpeech = append([]string{}, m.speech.text...)
+	}
 	return fe
 }
 

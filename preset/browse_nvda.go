@@ -354,6 +354,13 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		out = append(out, detailsNVDA(loc, f.Details)...)
 		return appendNonEmpty(out, description, level, summary)
 	case BrowseMarker:
+		if r.kind == "MATH" && reason != BrowseQuickNav {
+			// Math's role isn't said by line, by character or word, or in
+			// say all (getPropertiesSpeech leaves Role.MATH out for the
+			// CARET and SAYALL reasons): its speech follows (see the
+			// session's math speech).
+			role = ""
+		}
 		out := appendNonEmpty(nil, f.Name, role)
 		out = append(out, states...)
 		out = appendNonEmpty(out, description)

@@ -124,10 +124,14 @@ var (
 // roleOfNVDA is e's role as NVDA sees it in Chrome: a button with
 // aria-pressed is a toggle button, one with a popup a menu button; a date,
 // time or colour input has the role Chromium gives it on Windows
-// (nvdaInputRoles), not its ARIA stand-in's.
+// (nvdaInputRoles), not its ARIA stand-in's; a <math> (Chromium's
+// MathMLMath, ROLE_SYSTEM_EQUATION on Windows) is math.
 func roleOfNVDA(e element) nvdaRole {
 	if r, ok := nvdaInputRoles[e.chromeRole]; ok {
 		return r
+	}
+	if e.chromeRole == "MathMLMath" {
+		return nvdaRoles["math"]
 	}
 	if e.role == "generic" && !e.state.Editable {
 		// Chrome's IA2 roles for what has no ARIA role: a generic container
@@ -776,6 +780,10 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 	case navigable:
 		// Its empty line, after the placeholder (getTextInfoSpeech's blank).
 		out = append(out, nvdalocale.T(loc, "", "blank"))
+	case r.kind == "MATH":
+		// Math, which has no navigable text: its MathML as the math speech
+		// provider speaks it (getObjectSpeech's Role.MATH case).
+		out = append(out, e.math...)
 	}
 	return out
 }

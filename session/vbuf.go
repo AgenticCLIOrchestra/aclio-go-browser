@@ -107,6 +107,20 @@ func buildVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang fu
 // buildVbufAt is buildVbuf for the browse mode document focus is in
 // (docRoot; forceApp: an application NVDA+Space made one for).
 func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string) (*vbuf, error) {
+	return buildVbufWith(s, set, forceApp, contentLang, nil)
+}
+
+// buildNVDAVbufAt is buildVbufAt for NVDA's own browse mode document, its
+// math as NVDA's Chrome buffer has it: a marker without its contents, its
+// MathML spoken by MathCAT (see math.go). VoiceOver's buffers leave math as
+// Chromium's tree has it.
+func buildNVDAVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string) (*vbuf, error) {
+	return buildVbufWith(s, set, forceApp, contentLang, nvdaMathOf(s, set))
+}
+
+// buildVbufWith is buildVbufAt with the math of NVDA's buffer from
+// mathOf, nil for none.
+func buildVbufWith(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string, mathOf func([]cdpAXNode) map[int]*vbufMath) (*vbuf, error) {
 	var tree struct {
 		Nodes []cdpAXNode `json:"nodes"`
 	}
@@ -133,6 +147,9 @@ func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp boo
 	dom.marks = textMarksOf(s)
 	if readingFormatOn(set) {
 		dom.formats = textFormatsOf(s)
+	}
+	if mathOf != nil {
+		dom.math = mathOf(nodes)
 	}
 	return vbufFromNodesAt(nodes, dom, set, forceApp), nil
 }
@@ -197,6 +214,10 @@ type pageDOM struct {
 	// sets is what the position NVDA reads is worked out from besides the
 	// tree (see orderedset.go).
 	sets setDOM
+	// math is each math node's MathML and speech, by backendDOMNodeId, in
+	// NVDA's own buffer (see math.go); nil in any other (VoiceOver's), which
+	// leaves math as Chromium's tree has it.
+	math map[int]*vbufMath
 }
 
 // embeddedTags are the tags of embedded objects to NVDA's Chrome buffer
@@ -566,6 +587,9 @@ func vbufFromNodesAt(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, f
 	}
 	for i := range b.nodes {
 		b.nodes[i].field = browseField(b, i)
+		if b.dom.math != nil && isMathNode(b, i) && b.nodes[i].field.Role == "" {
+			b.nodes[i].field.Role = "math" // a <math>, Role.MATH to NVDA (see math.go)
+		}
 		b.nodes[i].lang = nodeLang(b, i)
 	}
 	assignTableCells(b)
@@ -1127,6 +1151,11 @@ func (w *vbufWalker) visit(i int) {
 			text = n.field.Name
 		}
 		w.add(vbufSeg{node: i, text: text, field: true})
+		w.markVisited(i)
+	case b.dom.math != nil && isMathNode(b, i):
+		// Math in NVDA's buffer: a marker without its contents (see
+		// math.go).
+		w.add(vbufSeg{node: i, field: true})
 		w.markVisited(i)
 	case n.cat == preset.BrowseMarker && len(n.children) == 0:
 		w.add(vbufSeg{node: i, field: true})

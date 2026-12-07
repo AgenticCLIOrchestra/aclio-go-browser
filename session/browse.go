@@ -203,6 +203,9 @@ type nvdaState struct {
 	// jsDialog is the page's JavaScript dialog while it is open (see
 	// jsdialog.go).
 	jsDialog *jsDialog
+	// math is NVDA's math interaction while it lasts (NVDA+Alt+M, see
+	// math.go): it has the keys.
+	math *mathInteraction
 	// typingBurst is set while the type action types its second character
 	// on: keys come within NVDA's timers then (the Elements List's
 	// type-ahead search), as an agent's separate presses never do.
@@ -715,6 +718,11 @@ func setNVDAMode(b *Browser, m action.NVDAMode) error {
 // focus moves on to something else. Manual focus mode is as before.
 func announceFocus(a *announcer, fe *preset.FocusedElement) {
 	st := a.nvda
+	if st.math != nil && (a.last == nil || fe.NodeID == 0 || fe.NodeID != a.last.NodeID) {
+		// Focus moved in the page: NVDA's focus leaves its math interaction.
+		closeMathInteraction(st)
+	}
+	focusMathSpeech(a, fe) // math: its MathML's speech (see math.go)
 	if modeOf(st) == action.NVDAModeReview {
 		// Focus is handled as in the mode NVDA was in (which may switch
 		// between browse and focus mode), then the review cursor follows it.
@@ -915,7 +923,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 		return nil, fmt.Errorf("session: no page to read")
 	}
 	st := a.nvda
-	buf, err := buildVbufAt(a.cdp, settingsOf(a), st.appBrowse, contentLangsOf(a))
+	buf, err := buildNVDAVbufAt(a.cdp, settingsOf(a), st.appBrowse, contentLangsOf(a))
 	if err != nil {
 		return nil, err
 	}
@@ -1145,6 +1153,11 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 			fields(fieldLang(buf, s.node, preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[s.node].field, reason)))
 		case s.field:
 			fields(preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[s.node].field, reason))
+		}
+		switch {
+		case s.field:
+			// Math's speech, after its field's (see math.go).
+			out = append(out, bufMathSpeech(loc, buf, s.node)...)
 		case buf.nodes[s.node].internal == "ListMarker":
 			fields([]string{symbolName(loc, s.text)})
 		case s.text != "" && fc != nil:
@@ -1222,9 +1235,10 @@ func speakNode(a *announcer, buf *vbuf, n int) {
 	to := buf.stackOf(n)
 	var items []string
 	switch cat := buf.nodes[n].cat; {
-	case cat == preset.BrowseSingleLine || (cat == preset.BrowseMarker && (len(buf.nodes[n].children) == 0 || embeddedApp(buf, n))):
+	case cat == preset.BrowseSingleLine || (cat == preset.BrowseMarker && (len(buf.nodes[n].children) == 0 || embeddedApp(buf, n) || bufMath(buf, n) != nil)):
 		items = append(transition(localeOf(a), buf, from, to, preset.BrowseQuickNav, &st.cell),
 			fieldLang(buf, n, preset.NVDABrowseEnter(localeOf(a), buf.settings, buf.nodes[n].field, preset.BrowseQuickNav))...)
+		items = append(items, bufMathSpeech(localeOf(a), buf, n)...)
 	default:
 		if cat == preset.BrowseContainer || cat == preset.BrowseMarker || cat == preset.BrowseCell {
 			to = append(to, n)
@@ -1443,6 +1457,14 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return handled(notFoundKey(a, buf, k))
 		}
 		return handled(findKey(a, buf, k))
+	}
+	// And its math interaction (see math.go), those global commands and
+	// input help aside; leaving the page ends it.
+	if st.math != nil && (a.cdp == nil || a.page == nil || a.page.URL() != st.math.url) {
+		closeMathInteraction(st)
+	}
+	if st.math != nil && !mathGlobal(k) {
+		return handled(mathKey(a, st, k))
 	}
 	// And its browseable message windows (see browseable.go), but for the
 	// global commands that don't look at the page, which work there as
@@ -1883,6 +1905,13 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		sayNVDA(a, spellCharAt(a, buf, st.line, text, st.offset)...)
 	case k.base == "Enter" || k.base == "Space":
+		// Math starts NVDA's math interaction instead (see math.go).
+		if msg, ok, err := activateMath(a, st, buf); ok || err != nil {
+			if err != nil {
+				return true, nil, err
+			}
+			return handled(msg)
+		}
 		if err := activate(a, buf); err != nil {
 			return true, nil, err
 		}
@@ -1935,8 +1964,8 @@ func nvdaTakesKeys(b *Browser) bool {
 	if b.announcer == nil {
 		return false
 	}
-	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.notFound != "" || b.nvda.message != nil || b.nvda.jsDialog != nil) {
-		return true // NVDA's Elements List, settings dialog, Find dialog or message box, or a JavaScript dialog, has the keys
+	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.notFound != "" || b.nvda.message != nil || b.nvda.jsDialog != nil || b.nvda.math != nil) {
+		return true // NVDA's Elements List, settings dialog, Find dialog or message box, its math interaction, or a JavaScript dialog, has the keys
 	}
 	switch NVDAMode(b) {
 	case action.NVDAModeBrowse, action.NVDAModeNativeSelection, action.NVDAModeOneKeyPass, action.NVDAModeInputHelp:
@@ -1964,9 +1993,9 @@ func typeThroughNVDA(b *Browser, text string) (*string, error) {
 			ch = "Enter"
 		}
 		cutOffForKey(b, ch)
-		if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.message != nil) {
-			// NVDA's own dialog takes the typing: what it made of it is
-			// spoken, and none of it is the page's.
+		if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.message != nil || b.nvda.math != nil) {
+			// NVDA's own dialog (or math interaction) takes the typing: what
+			// it made of it is spoken, and none of it is the page's.
 			setTypingBurst(b, i > 0)
 			_, _, err := nvdaKey(b, ch)
 			setTypingBurst(b, false)
@@ -2203,6 +2232,7 @@ func detailFields(a *announcer, buf *vbuf, fromLine, fromOffset, line, offset in
 			*cs = preset.NVDAEnterTable(*cs)
 		}
 		out = append(out, preset.NVDABrowseEnter(loc, buf.settings, f, preset.BrowseDetail)...)
+		out = append(out, bufMathSpeech(loc, buf, n)...)
 	}
 	return out
 }

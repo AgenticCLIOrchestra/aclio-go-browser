@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.192.0] - 2026-12-07
+
+### Added
+- NVDA speaks math as it does through MathCAT, its bundled math speech provider (`mathPres.MathCAT`, `libmathcat_py`): MathCAT 0.7.5 (NVDA's `nvda-mathcat` version) runs from its WebAssembly build in the new package `session/mathcat` (its rules zipped in; MIT-licensed, the licence and build steps beside it as `session/cldr` keeps CLDR's; run with wazero, no cgo), with NVDA's default math preferences (`MathCATUserPreferences.defaults`: TTS SSML, ClearSpeak, Medium verbosity, Blindness, language "en") and its SSML converted as `convertSSMLTextForNVDA` does for OneCore. The MathML is what `ia2Web.Math._get_mathMl` gets from Chromium: a `<math>`'s inner HTML (comments stripped) in a `<math>`, a `data-mathml` attribute, or a single `<math>` child's
+- In browse mode a math element is a marker of its own with no contents (gecko_ia2 renders no children of `ROLE_SYSTEM_EQUATION`), a native `<math>` now NVDA's math role too, and its speech is MathCAT's in place of Chromium's text (`_extendSpeechSequence_addMathForTextInfo`): `<math><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>1</mn></math>` reads "x", "squared plus 1" by line, by character or word and in say all, without the role (dropped for CARET and SAYALL), and "math" first on a quick navigation key or a focus change in browse mode
+- Focus on math, NVDA+Tab, object navigation and NVDA+Numpad Star speak its role, then its MathCAT speech (`getObjectSpeech`'s `Role.MATH` case): "math", "1 half"
+- NVDA+Alt+M on math, and Enter or Space on math in browse mode (`_activatePosition`, which no longer clicks it), start MathCAT's interaction (`interactWithMathMl`): NVDA says "math", then MathCAT's `ZoomIn` ("x", "squared"). While it lasts it has the keys, as NVDA's own windows do: NVDA's MathCAT navigation commands (`navCommands.py`: arrows, Control/Shift/Control+Shift+arrows, Enter, Control+Enter, Space and its modifiers, Home/End and their modifiers, Backspace, digits) run `DoNavigateCommand` and speak what it returns ("plus", "1"), or "Error in navigating math"; input help names them; Escape ("Exit math interaction") leaves, silently in browse mode and with the focus spoken again in focus mode. Other keys don't reach the page, but for the window global commands and input help; a focus change or another page ends it. Invalid MathML says "Invalid MathML found." and starts nothing
+- `TestE2EMath` covers reading by line, say all, focus (browse and focus mode), NVDA+Tab, NVDA+Alt+M navigation, Enter, input help and Escape; `TestSpeakMathML` and `TestMathSSMLText` the MathML-to-speech call and the SSML conversion; `TestEngine` the MathCAT engine
+
+### Changed
+- NVDA+Alt+M on math no longer answers "NVDA command not simulated"; "Not math" is as before
+- The README's math paragraph describes MathCAT's speech and interaction, and the keys NVDA's math interaction keeps. VoiceOver is unchanged: its reading of math and its feed are as before (its buffers leave math as Chromium's tree has it)
+
 ## [0.191.0] - 2026-12-07
 
 ### Added
@@ -2161,6 +2174,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.192.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.191.0...v0.192.0
 [0.191.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.188.0...v0.189.0

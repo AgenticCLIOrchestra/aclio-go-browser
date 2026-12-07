@@ -1,0 +1,25 @@
+[package]
+name = "mathcat-wasm"
+version = "0.7.5"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+mathcat = { version = "=0.7.5", features = ["include-zip"] }
+
+[profile.release]
+lto = true
+opt-level = "s"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# MathCAT's build.rs zips its Rules with DEFLATE for a wasm target, using its
+# host build-dependency zip, which it only gives bzip2: unify deflate in.
+[build-dependencies]
+zip = { version = "6.0", default-features = false, features = ["deflate"] }

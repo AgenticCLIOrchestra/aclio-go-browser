@@ -57,7 +57,11 @@ func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound bool) str
 	if c := inputHelpCharacter(pressed); c != "" && c != name {
 		sayNVDA(a, c)
 	}
-	if doc := commandDoc(localeOf(a), k, st.before); doc != "" && !unbound {
+	doc := commandDoc(localeOf(a), k, st.before)
+	if st.math != nil && !mathGlobal(k) {
+		doc = mathCommandDoc(localeOf(a), k) // the math interaction's commands (see math.go)
+	}
+	if doc != "" && !unbound {
 		sayNVDA(a, doc)
 	}
 	return "NVDA input help described this key instead of performing it: nothing happened, and it didn't reach the page."

@@ -232,6 +232,14 @@ type FocusedElement struct {
 	// instructions to interact with it (voiceOverInstructions' "group").
 	// It is not part of the JSON.
 	VoiceOverGroup bool `json:"-"`
+
+	// MathSpeech is NVDA's speech for the element's MathML when it is math
+	// (set by the session from MathCAT, NVDA's math speech provider:
+	// getSpeechForMathMl, "x", "squared plus 1"), which NVDA says after the
+	// rest of its object speech (speech.getObjectSpeech's Role.MATH case);
+	// nil for anything else. VoiceOver doesn't read it. It is not part of
+	// the JSON.
+	MathSpeech []string `json:"-"`
 }
 
 // NameSource is one source of an element's accessible name that had a value,
