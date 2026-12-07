@@ -2720,7 +2720,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 				return nil, err
 			}
 			a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
-			voiceOverEnd(a, before, false)
+			voiceOverEnd(a, before, false, false)
 			return msg("VoiceOver selected all the text in the focused text field (it echoes what the selection added). " + voHandled)
 		}
 		if item < 0 {

@@ -168,7 +168,7 @@ func voControlKey(a *announcer, t *voTree, k key, item int, cur *voCursor) (*str
 		if err := voPerform(a, t.nodes[el].backend, act); err != nil {
 			return nil, true, err
 		}
-		voiceOverEnd(a, before, false)
+		voiceOverEnd(a, before, false, false)
 		// The page changed: both readers hear the value change, as for the
 		// Actions menu's Increment.
 		processLocked(a)

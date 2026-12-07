@@ -222,3 +222,34 @@ func TestVoiceOverWordTextNoPhonetic(t *testing.T) {
 		t.Errorf("character a: %q, want [a alpha]", got)
 	}
 }
+
+// A move, selection or delete by word reads text by word: no phonetic word,
+// even over a one-letter word.
+func TestVoiceOverKeyByWord(t *testing.T) {
+	word, other := "Control", "Alt"
+	if runtime.GOOS == "darwin" {
+		word, other = other, word
+	}
+	for _, c := range []struct {
+		key  string
+		want bool
+	}{
+		{word + "+ArrowLeft", true}, {"Shift+" + word + "+ArrowLeft", true},
+		{word + "+ArrowRight", true}, {word + "+Backspace", true}, {word + "+Delete", true},
+		{other + "+ArrowLeft", false}, {"ArrowLeft", false}, {"Backspace", false}, {"a", false},
+		{word + "+Home", false},
+	} {
+		if got := voiceOverKeyByWord(parseKey(c.key)); got != c.want {
+			t.Errorf("%s: %v, want %v", c.key, got, c.want)
+		}
+	}
+	v := voSpeech{text: voTextSettings{phonetic: true}}
+	before, after := fieldCaret{Text: "x a", Start: 3, End: 3}, fieldCaret{Text: "x a", Start: 2, End: 2}
+	if got := voiceOverEcho(v, false, before, after); !reflect.DeepEqual(got, []string{"a alpha"}) {
+		t.Errorf("by character: %q", got)
+	}
+	v.text.phonetic = false // what voiceOverEnd does for a key by word
+	if got := voiceOverEcho(v, false, before, after); !reflect.DeepEqual(got, []string{"a"}) {
+		t.Errorf("by word: %q", got)
+	}
+}

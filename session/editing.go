@@ -428,7 +428,7 @@ func pressInField(b *Browser, key string, press func() error) error {
 	}
 	var echo func()
 	if vo != nil {
-		echo = func() { voiceOverEnd(a, vo, line) }
+		echo = func() { voiceOverEnd(a, vo, line, voiceOverKeyByWord(k)) }
 	}
 	return pressInFieldNVDA(b, key, press, echo)
 }
@@ -712,7 +712,7 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 		} else {
 			err = keyboard.Type(string(r))
 			if err == nil {
-				voiceOverEnd(a, vo, false)
+				voiceOverEnd(a, vo, false, false)
 			}
 		}
 		if a.nvda != nil {
