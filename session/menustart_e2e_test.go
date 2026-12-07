@@ -120,6 +120,19 @@ func TestE2EMenuStartFocus(t *testing.T) {
 	check("hidden, back to Other", nvda, nil, []string{"Other", "button"}, nil)
 	browseStep(t, b, js(`document.getElementById('trigger').focus()`))
 
+	// Hidden and shown again within 50 ms: NVDA's focus stays on the menu
+	// (_fakeFocus drops the hidden event, its focus having changed).
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	browseStep(t, b, show)
+	browseStep(t, b, js(`(() => { const m = document.getElementById('menu'); m.style.visibility = 'hidden'; setTimeout(() => { m.style.visibility = 'visible' }, 10) })()`))
+	nvda, _, _ = browseStep(t, b, press("NVDA+Tab"))
+	check("hidden and shown again, NVDA+Tab", nvda, nil, []string{"Actions", "menu"}, nil)
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Errorf("hidden and shown again: mode %q, want focus", got)
+	}
+	browseStep(t, b, hide)
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+
 	// Each way of hiding the menu (or an ancestor) that keeps it in Chrome's
 	// tree as ignored; inserting it, shown or hidden, fires nothing.
 	for _, k := range []struct{ name, attrs, inner, show, hide string }{

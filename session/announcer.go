@@ -524,7 +524,7 @@ const announcerJS = `(() => {
   // for none): when NVDA's _fakeFocus looks for the focus.
   const MENU_ATTRS = ['style', 'class', 'hidden', 'aria-hidden', 'inert', 'role', 'aria-activedescendant'];
   const menuState = new WeakMap(); // menu → {shown, gen}: as last checked, at check gen
-  let menuGen = 0, menuPending = false, menuMoved = false;
+  let menuGen = 0, menuSeq = 0, menuPending = false, menuMoved = false;
   const menuShown = (el) => !el.closest('[aria-hidden="true" i], [inert]')
     && (el.checkVisibility ? el.checkVisibility({ visibilityProperty: true }) : getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden');
   const menuCheck = () => {
@@ -542,11 +542,15 @@ const announcerJS = `(() => {
     }
     if (!last) return;
     const id = idOf(last.el);
+    const seq = ++menuSeq;
     if (last.shown) {
       push({ kind: 'menu', json: JSON.stringify({ id, shown: true, moved }) });
       return;
     }
     setTimeout(() => {
+      // A menu entry queued since (shown again): NVDA's _fakeFocus finds its
+      // focus changed and drops this one.
+      if (seq !== menuSeq) return;
       const f = focused();
       if (f && isFrame(f)) return; // the focus is in a frame's document
       push({ kind: 'menu', json: JSON.stringify({ id, shown: false, moved, focus: idOf(f) }) });
