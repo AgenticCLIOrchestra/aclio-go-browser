@@ -129,6 +129,10 @@ func TestInputHelp(t *testing.T) {
 		// NVDA's commands the simulation doesn't perform are described too.
 		{"NVDA+F7", []string{"insert plus f 7", "Lists various types of elements in this document"}},
 		{"NVDA+Control+f", []string{"insert plus ctrl plus f", "find a text string from the current cursor position"}},
+		// The settings panel keys are described as before, not opened.
+		{"NVDA+Control+V", []string{"insert plus ctrl plus v", "Shows NVDA's speech settings"}},
+		{"NVDA+Control+K", []string{"insert plus ctrl plus k", "Shows NVDA's keyboard settings"}},
+		{"NVDA+Control+M", []string{"insert plus ctrl plus m", "Shows NVDA's mouse settings"}},
 		{"<", []string{"less", "Moves to the start of the container element, such as a list or table"}},
 		{"NVDA+Tab", []string{"insert plus tab", "Reports the object with focus. If pressed twice, spells the information. Pressing three times spells it using character descriptions."}},
 		{"Shift+Numpad7", []string{"shift plus numpad 7", "Moves the review cursor to the top line of the current navigator object and speaks it"}},

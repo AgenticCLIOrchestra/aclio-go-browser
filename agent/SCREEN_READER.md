@@ -200,15 +200,24 @@ NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space and
 NVDA+Control+Alt+arrows) are such keys. NVDA's own windows (its
 Elements List, Find dialog, settings dialog and message windows) keep every key.
 
-NVDA+Control+D, NVDA+Control+B and NVDA+Control+O open NVDA's settings
-dialog on its Document Formatting, Browse Mode and Object Presentation
-panels, as an NVDA user changes what NVDA reports: "Articles", "Landmarks
-and regions", "Tables", "Include layout tables", "Report object
+NVDA+Control+V, NVDA+Control+K, NVDA+Control+M, NVDA+Control+O,
+NVDA+Control+B and NVDA+Control+D open NVDA's settings dialog on its Speech,
+Keyboard, Mouse, Object Presentation, Browse Mode and Document Formatting
+panels, as an NVDA user changes what NVDA reports and how: "Punctuation/symbol
+level", "Say cap before capitals", "Speak typed characters", "Speech
+interrupt for typed characters", "Text unit resolution", "Articles",
+"Landmarks and regions", "Include layout tables", "Report object
 descriptions", "Automatic focus mode for focus changes" and the like. Focus
 starts on the panel's first control; Tab and Shift+Tab move between them,
-Space toggles a check box, the arrows change a combo box or a number. Enter
-(OK) saves the settings, Escape (Cancel) drops them; either way NVDA reads
-where you are in the page again. VoiceOver hears none of it.
+Space toggles a check box (or the selected item of a check list, whose items
+the arrows move between), the arrows change a combo box or a number.
+Shift+Tab from the first control reaches the categories list, where the
+arrows choose another panel (Review Cursor, with Follow system focus, and
+Document Navigation, with Paragraph style, have no key of their own) and Tab
+goes into it; Control+Tab moves to the next panel from anywhere. Enter (OK)
+saves the settings of every panel you changed, at once; Escape (Cancel)
+drops them; either way NVDA reads where you are in the page again.
+VoiceOver hears none of it.
 
 When the page calls `alert()`, `confirm()` or `prompt()`, or asks before you
 leave it (`beforeunload`), the browser shows its own dialog: titled "<site>

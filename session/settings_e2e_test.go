@@ -282,4 +282,64 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {
 		t.Errorf("Tab onto the field: mode %q, want browse", got)
 	}
+
+	// NVDA+Control+V, K and M open the Speech, Keyboard and Mouse panels,
+	// none of them "not simulated"; VoiceOver hears none of it.
+	for _, c := range []struct{ key, title string }{
+		{"NVDA+Control+V", "Speech"}, {"NVDA+Control+K", "Keyboard"}, {"NVDA+Control+M", "Mouse"},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		want := []string{"NVDA Settings: " + c.title + " (normal configuration)", "dialog", c.title, "property page"}
+		if len(nvda) < 4 || !reflect.DeepEqual(nvda[:4], want) || len(vo) != 0 || strings.Contains(strings.Join(results, " "), "not simulated") {
+			t.Errorf("%s: NVDA %q (VoiceOver %q, %q), want %q first", c.key, nvda, vo, results, want)
+		}
+		browseStep(t, b, press("Escape"))
+	}
+
+	// Speak typed characters Off (Keyboard) silences typing echo; Escape
+	// first leaves it on.
+	do(t, b, js(`document.body.innerHTML = '<input aria-label="Name"><textarea aria-label="Notes" rows="6">A1\nA2\n\nB1\nB2</textarea>'`))
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	typedChars := func(ok string) []string {
+		t.Helper()
+		browseStep(t, b, press("NVDA+Control+K"))
+		if nvda, _, _ := browseStep(t, b, press("Alt+C"), press("ArrowUp")); !reflect.DeepEqual(nvda, []string{"Speak typed characters:", "combo box", "Only in edit controls", "collapsed", "Alt plus C", "Off"}) {
+			t.Errorf("Speak typed characters Off: NVDA %q", nvda)
+		}
+		browseStep(t, b, press(ok))
+		nvda, _, _ := browseStep(t, b, press("x"))
+		return nvda
+	}
+	if got, want := typedChars("Escape"), []string{"x"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("typing after Escape: NVDA %q, want %q", got, want)
+	}
+	if got := typedChars("Enter"); len(got) != 0 || NVDASettings(b).SpeakTypedCharacters != preset.NVDAEchoOff {
+		t.Errorf("typing after Enter: NVDA %q, want nothing (typed characters %q)", got, NVDASettings(b).SpeakTypedCharacters)
+	}
+
+	// Paragraph style, on the Document Navigation panel, which only the
+	// categories list reaches: single line break, and Control+ArrowDown in
+	// the text area moves by line, NVDA moving the caret itself.
+	browseStep(t, b, press("Tab"))
+	b.active.Evaluate(`() => document.activeElement.setSelectionRange(0, 0)`)
+	browseStep(t, b, press("NVDA+Control+M"))
+	if nvda, _, _ := browseStep(t, b, press("Shift+Tab")); !reflect.DeepEqual(nvda, []string{"Categories:", "list", "Alt plus C", "Mouse", "9 of 20"}) {
+		t.Errorf("Shift+Tab to the categories: NVDA %q", nvda)
+	}
+	for range 6 {
+		browseStep(t, b, press("ArrowDown"))
+	}
+	if nvda, _, _ := browseStep(t, b, press("Tab")); len(nvda) < 3 || nvda[0] != "Document Navigation" || nvda[2] != "Paragraph style:" {
+		t.Errorf("Tab into Document Navigation: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown"), press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"Handled by application", "Single line break"}) {
+		t.Errorf("paragraph style: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Enter"))
+	if got := NVDASettings(b).ParagraphStyle; got != preset.NVDAParagraphSingleLineBreak {
+		t.Errorf("paragraph style after OK: %q", got)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Control+ArrowDown")); !reflect.DeepEqual(nvda, []string{"A 2"}) {
+		t.Errorf("Control+ArrowDown by single line break: NVDA %q, want A 2", nvda)
+	}
 }
