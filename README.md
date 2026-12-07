@@ -314,7 +314,7 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     VO+ArrowLeft** its Decrement, as the Actions menu does (a native range or number input steps its value, firing
     `input` and `change`; an ARIA one gets the arrow key Chromium synthesizes). The new value is said as focus speech
     says a value change ("7"; a number input's as VoiceOver's editing echo says the text put in), or as a change under
-    the VoiceOver cursor (below) when the control isn't focused; nothing at its limit. NVDA hears the change too, as it does for the
+    the VoiceOver cursor (below) when the control isn't focused; nothing at its limit. NVDA hears the change too (except a native number input's, which NVDA leaves to editing), as it does for the
     Actions menu's Increment. Chromium gives a splitter no Increment or Decrement action, so the keys do nothing on one;
   - with a text field (Apple's [text commands](https://support.apple.com/guide/voiceover/cpvokys06/mac)),
     **VO+ArrowRight / VO+ArrowLeft** "Read the next word" / "Read the previous word" (word segments with a letter or
@@ -332,7 +332,7 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
 
   The keys are listed again in the Commands menu (VO+H+H) under Interaction ("Increase the setting of a slider or
   stepper") and a Text category ("Read the next word", …); keyboard help (VO+K) still says their navigation command.
-  They are VO keys: neither NVDA nor the page gets them; NVDA's feed is empty for the text keys, but a slider's or stepper's new value is heard by NVDA too (as for the Actions menu's Increment).
+  They are VO keys: neither NVDA nor the page gets them; NVDA's feed is empty for the text keys, but a slider's or stepper's new value is heard by NVDA too, except a native number input's, which NVDA leaves to editing (as for the Actions menu's Increment).
 - **VO+Space** performs the item's default action, as Chromium's AXPress: a text field is focused, anything else
   clicked (a static text's element). It says nothing itself; what the page does is heard as any page change.
 - **Changes under the VoiceOver cursor**: Chromium on macOS posts its value changed notification (checked state, range
