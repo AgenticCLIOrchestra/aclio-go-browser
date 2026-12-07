@@ -63,7 +63,7 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	if !ends(nvda, []string{title, "dialog", "Saved", "OK", "button"}) {
 		t.Errorf("alert: NVDA %q", nvda)
 	}
-	if !ends(vo, []string{title, "dialog", "Saved", "OK", "button"}) {
+	if !ends(vo, []string{title, "dialog", "Saved", "OK", "button", "To click this button, press Control-Option-Space."}) {
 		t.Errorf("alert: VoiceOver %q", vo)
 	}
 	if len(results) != 1 || !strings.Contains(results[0], "JavaScript alert dialog") || !strings.Contains(results[0], "Escape") {
@@ -91,7 +91,7 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 		{"VO+ArrowLeft", []string{title}},
 		{"VO+ArrowLeft", []string{"(sound: boundary)"}},
 		{"VO+ArrowRight", []string{"Saved"}},
-		{"VO+ArrowRight", []string{"OK", "button"}},
+		{"VO+ArrowRight", []string{"OK", "button", "To click this button, press Control-Option-Space."}},
 		{"VO+ArrowRight", []string{"(sound: boundary)"}},
 	} {
 		if nvda, vo, _ := browseStep(t, b, press(step.key)); len(nvda) != 0 || !reflect.DeepEqual(vo, step.want) {
@@ -143,7 +143,7 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	}
 	// VoiceOver: the dialog, then the field (named with the message, which
 	// Chrome hides from the dialog itself), its default text and role.
-	if !ends(vo, []string{title, "dialog", "Name?", "Ann", "edit text"}) {
+	if !ends(vo, []string{title, "dialog", "Name?", "Ann", "edit text", "To enter text in this field, type."}) {
 		t.Errorf("prompt: VoiceOver %q", vo)
 	}
 	// Already selected: select all says nothing, as in NVDA.
@@ -157,10 +157,10 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 		t.Errorf("select all after typing: NVDA %q", nvda)
 	}
 	// Tab and Shift+Tab: VoiceOver speaks each control in its words.
-	if _, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(vo, []string{"OK", "button"}) {
+	if _, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(vo, []string{"OK", "button", "To click this button, press Control-Option-Space."}) {
 		t.Errorf("Tab in the prompt: VoiceOver %q", vo)
 	}
-	if _, vo, _ := browseStep(t, b, press("Shift+Tab")); !reflect.DeepEqual(vo, []string{"Name?", "Bob", "edit text"}) {
+	if _, vo, _ := browseStep(t, b, press("Shift+Tab")); !reflect.DeepEqual(vo, []string{"Name?", "Bob", "edit text", "To enter text in this field, type."}) {
 		t.Errorf("Shift+Tab in the prompt: VoiceOver %q", vo)
 	}
 	browseStep(t, b, press("Enter"))
@@ -188,10 +188,10 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	if !ends(nvda, []string{"Leave site?", "dialog", "Changes you made may not be saved.", "Leave", "button"}) {
 		t.Errorf("beforeunload: NVDA %q", nvda)
 	}
-	if !ends(vo, []string{"Leave site?", "dialog", "Changes you made may not be saved.", "Leave", "button"}) {
+	if !ends(vo, []string{"Leave site?", "dialog", "Changes you made may not be saved.", "Leave", "button", "To click this button, press Control-Option-Space."}) {
 		t.Errorf("beforeunload: VoiceOver %q", vo)
 	}
-	if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Cancel", "button"}) || !reflect.DeepEqual(vo, []string{"Cancel", "button"}) {
+	if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Cancel", "button"}) || !reflect.DeepEqual(vo, []string{"Cancel", "button", "To click this button, press Control-Option-Space."}) {
 		t.Errorf("Tab in beforeunload: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	browseStep(t, b, press("Enter"))

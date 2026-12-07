@@ -427,6 +427,7 @@ func sayJSDialogVO(a *announcer, jd *jsDialog) {
 		prev = &preset.FocusedElement{Context: cur.Context} // the dialog is said
 	}
 	sayVO(a, voAnnounce(a, cur, prev)...)
+	noteHint(a, cur, prev)
 }
 
 // openJSDialog makes d NVDA's to handle, and says it as focus lands in it:
@@ -642,6 +643,7 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 		default:
 			fe := jsDialogElement(&jsDialog{kind: jd.kind, title: jd.title, message: jd.message, text: jd.text, focus: it.control})
 			sayVO(a, voAnnounce(a, fe, &preset.FocusedElement{Context: fe.Context})...)
+			noteItemHint(a, fe)
 		}
 		return fmt.Sprintf("VoiceOver moved its cursor in %s; the key reached neither NVDA nor the page.", what), false, false
 	case plain && k.base == "Space":
@@ -716,6 +718,10 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, c
 			jd.selected = true
 			if modeOf(a.nvda) != action.NVDAModeSleep {
 				sayNVDA(a, selectionMessage(localeOf(a), settingsOf(a), "%s selected", jd.text))
+			}
+			if voiceOverOn(a) {
+				t, n := string(jd.text), len(jd.text)
+				sayVO(a, voiceOverSelection(voSpeechOf(a), fieldCaret{Text: t, Start: n, End: n}, fieldCaret{Text: t, Start: 0, End: n})...)
 			}
 		}
 		return "The JavaScript dialog: the field's text is selected.", false, false
