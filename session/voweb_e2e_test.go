@@ -112,4 +112,25 @@ func TestE2EVoiceOverRowColumnNumbersOff(t *testing.T) {
 			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.nvda)
 		}
 	}
+
+	// "Speak header when navigating across a table row" off too: the cell
+	// across the row is its content alone; VO+C still says its column's
+	// header, and NVDA's speech is as before.
+	SetVoiceOverTableRowHeader(b, false)
+	for _, c := range []struct {
+		key      string
+		vo, nvda []string
+	}{
+		{"VO+ArrowRight", []string{"Rome"}, []string{"Rome", "City", "column 3"}},
+		{"VO+C", []string{"City"}, nil},
+	} {
+		do(t, b, press(c.key))
+		vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
+		if !reflect.DeepEqual(vo, c.vo) {
+			t.Errorf("header off, %s: VoiceOver %q, want %q", c.key, vo, c.vo)
+		}
+		if !reflect.DeepEqual(nvda, c.nvda) && !(len(nvda) == 0 && len(c.nvda) == 0) {
+			t.Errorf("header off, %s: NVDA %q, want %q", c.key, nvda, c.nvda)
+		}
+	}
 }

@@ -234,7 +234,8 @@ func TestE2ETypingEchoAndSymbolLevelSettings(t *testing.T) {
 
 // Caps Lock: a CapsLock press turns it on ("caps lock on"), a letter key
 // then types the other case, and a lowercase letter typed beeps, with
-// beepForLowercaseWithCapslock; off, it doesn't.
+// beepForLowercaseWithCapslock; off, it doesn't. VoiceOver says "caps lock on"
+// too, never the beep.
 func TestE2ECapsLockBeep(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Caps</title><label>Name <input id="f"></label>`), "/")
@@ -276,7 +277,12 @@ func TestE2ECapsLockBeep(t *testing.T) {
 	if !reflect.DeepEqual(nvda, []string{"d"}) {
 		t.Errorf("Shift+D with the beep off: NVDA %q", nvda)
 	}
-	notVoiceOvers(t, "caps lock", append(voOn, voOff...), lowercaseCapsBeep, "caps lock on")
+	// The beep is NVDA's alone; VoiceOver says Caps Lock's state itself
+	// ("Announce when the Caps Lock key is pressed", on by default).
+	notVoiceOvers(t, "caps lock", append(voOn, voOff...), lowercaseCapsBeep)
+	if !slices.Contains(voOn, "caps lock on") {
+		t.Errorf("CapsLock: VoiceOver %q, want its \"caps lock on\"", voOn)
+	}
 	if nvda, _, _ := browseStep(t, b, press("CapsLock")); !reflect.DeepEqual(nvda, []string{"caps lock off"}) {
 		t.Errorf("CapsLock again: NVDA %q", nvda)
 	}

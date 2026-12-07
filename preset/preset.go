@@ -179,6 +179,30 @@ type Preset struct {
 	// VoiceOver cursor is in changes. Play Tone says "(sound: rows tone)"
 	// instead; Do Nothing nothing.
 	VoiceOverRowChanges VoiceOverRowChanges
+	// VoiceOverCapsLockOff turns off VoiceOver Utility's Verbosity >
+	// Announcements > "Announce when the Caps Lock key is pressed" ("Hear
+	// when you press the key that makes all letters uppercase"), for a
+	// preset that perceives the focused element. Apple doesn't state the
+	// default; it is taken to be on (medium-low confidence), so the zero
+	// value says "caps lock on" / "caps lock off" as Caps Lock toggles while
+	// VoiceOver is on. NVDA's own report of the key is unaffected.
+	VoiceOverCapsLockOff bool
+	// VoiceOverModifierKeys turns on Verbosity > Announcements > "Announce
+	// when a modifier key is pressed" ("Hear when you press a modifier
+	// key"), for a preset that perceives the focused element: a lone Shift,
+	// Control, Option (Alt) or Command (Meta) press says "shift",
+	// "control", "option" or "command" (low confidence). Apple doesn't
+	// state the default; it is taken to be off, the zero value. NVDA is
+	// unaffected.
+	VoiceOverModifierKeys bool
+	// VoiceOverTableRowHeaderOff turns off Verbosity > Announcements >
+	// "Speak header when navigating across a table row" ("Hear header text
+	// in a table row"; taken to be on by default), for a preset that
+	// perceives the focused element: a table cell reached across a row (on
+	// focus, as an active descendant, or by the VoiceOver cursor) no longer
+	// says its column's header text. VO+C still says it. NVDA's table
+	// speech is unaffected.
+	VoiceOverTableRowHeaderOff bool
 	// VoiceOverNavigateImages is VoiceOver Utility's Web > Navigation >
 	// "Navigate Images", for a preset that perceives the focused element:
 	// the zero value is VoiceOver's default, With Descriptions (the

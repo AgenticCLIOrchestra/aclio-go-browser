@@ -603,6 +603,9 @@ func TestVoiceOverWebNavigationInPrompt(t *testing.T) {
 		{func(p *preset.Preset) { p.VoiceOverWebAnnouncementsOff = true }, "VoiceOver's web announcements are off"},
 		{func(p *preset.Preset) { p.VoiceOverRowColumnNumbersOff = true }, "VO+Shift+T still says them"},
 		{func(p *preset.Preset) { p.VoiceOverGroupTableItems = true }, "VoiceOver's table item grouping is on"},
+		{func(p *preset.Preset) { p.VoiceOverTableRowHeaderOff = true }, "column header as it moves across a table row"},
+		{func(p *preset.Preset) { p.VoiceOverCapsLockOff = true }, `doesn't say "caps lock on"`},
+		{func(p *preset.Preset) { p.VoiceOverModifierKeys = true }, `"shift", "control", "option" (Alt), "command" (Meta)`},
 	} {
 		p := preset.Blind()
 		c.set(&p)

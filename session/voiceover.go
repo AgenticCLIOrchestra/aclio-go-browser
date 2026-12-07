@@ -3500,6 +3500,17 @@ var voWords = map[string]string{
 	// text, then "selected", as VoiceOver's selection echo does.
 	"textSelectionStart": "Start text selection",
 	"textSelectionEnd":   "End text selection",
+
+	// Verbosity > Announcements' "Announce when the Caps Lock key is
+	// pressed" (medium-low confidence: commonly heard, Apple prints no
+	// words) and "Announce when a modifier key is pressed" (low
+	// confidence) (vokeyannounce.go).
+	"capsLockOn":      "caps lock on",
+	"capsLockOff":     "caps lock off",
+	"modifierShift":   "shift",
+	"modifierControl": "control",
+	"modifierOption":  "option",
+	"modifierCommand": "command",
 }
 
 // voClickableRoles are the roles Chromium's ui::IsClickable has (the

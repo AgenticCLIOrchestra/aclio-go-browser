@@ -64,7 +64,11 @@ func voWebOf(a *announcer) voWebSettings {
 // voOptions is a's VoiceOver's settings for focus speech
 // (preset.AnnounceWith).
 func voOptions(a *announcer) preset.VoiceOverOptions {
-	return preset.VoiceOverOptions{RowColumnNumbersOff: voWebOf(a).numbersOff}
+	o := preset.VoiceOverOptions{RowColumnNumbersOff: voWebOf(a).numbersOff}
+	if a != nil {
+		o.TableRowHeaderOff = a.voAnnounce.rowHeaderOff
+	}
+	return o
 }
 
 // voAnnounce is what a's VoiceOver says of fe after prev (preset.AnnounceWith,

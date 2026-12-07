@@ -82,6 +82,28 @@ func TestE2EVoiceOverGridCells(t *testing.T) {
 			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.nvda)
 		}
 	}
+
+	// VoiceOver's "Speak header when navigating across a table row" off:
+	// focus moving across the row leaves the column header out; moving up
+	// the column still says the row's. NVDA's speech is as before.
+	SetVoiceOverTableRowHeader(b, false)
+	for _, c := range []struct {
+		key      string
+		vo, nvda []string
+	}{
+		{"ArrowRight", []string{"Rome", "row 3 of 10, column 3 of 3"}, []string{"Rome", "City", "column 3"}},
+		{"ArrowUp", []string{"Oslo", "Ann", "row 2 of 10, column 3 of 3"}, []string{"Oslo", "Ann", "row 2"}},
+		{"ArrowLeft", []string{"30", "row 2 of 10, column 2 of 3"}, []string{"30", "Age", "column 2"}},
+	} {
+		do(t, b, press(c.key))
+		vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
+		if !reflect.DeepEqual(vo, c.vo) {
+			t.Errorf("header off, %s: VoiceOver %q, want %q", c.key, vo, c.vo)
+		}
+		if !reflect.DeepEqual(nvda, c.nvda) {
+			t.Errorf("header off, %s: NVDA %q, want %q", c.key, nvda, c.nvda)
+		}
+	}
 }
 
 const voTablePage = `<!doctype html><title>Scores</title>
@@ -272,6 +294,26 @@ func TestE2EVoiceOverCursorTable(t *testing.T) {
 		}
 		if len(results) != 1 || !strings.Contains(results[0], "didn't reach the page") || !strings.Contains(results[0], c.result) {
 			t.Errorf("%s: result %q, want it to say %q", c.key, results, c.result)
+		}
+	}
+
+	// "Speak header when navigating across a table row" off: the cursor
+	// moving across a row leaves the column header out, moving up its
+	// column doesn't change it; VO+C still says it.
+	SetVoiceOverTableRowHeader(b, false)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowLeft", []string{"1", "row 2 of 2, column 1 of 3"}}, // the blank column passed over
+		{"VO+C", []string{"A"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 {
+			t.Errorf("header off, %s: NVDA said %q, want nothing", c.key, nvda)
+		}
+		if !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("header off, %s: VoiceOver %q, want %q", c.key, vo, c.want)
 		}
 	}
 }

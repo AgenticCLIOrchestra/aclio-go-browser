@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.195.0] - 2026-12-07
+
+### Added
+- Three more of VoiceOver Utility's Verbosity > Announcements settings ([Announcements tab](https://support.apple.com/guide/voiceover/announcements-tab-cpvouverbann/mac); `session/vokeyannounce.go`), each a preset field and a session setter, passed by `Run` as `VoiceOverStatusChanges` is, the zero value VoiceOver's default:
+  - **"Announce when the Caps Lock key is pressed"** ("Hear when you press the key that makes all letters uppercase"): VoiceOver, while on, now says "caps lock on" / "caps lock off" as Caps Lock toggles (in `press`, a `CapsLock+` key and a JavaScript dialog alike), beside NVDA's own report. Before, VoiceOver said nothing. Apple states neither the default nor the words: on, and these words, are what users commonly report (medium-low confidence, in `voWords`). Num Lock and Scroll Lock still say nothing in VoiceOver's feed. `Preset.VoiceOverCapsLockOff` / `session.SetVoiceOverCapsLock` turn it off
+  - **"Announce when a modifier key is pressed"** ("Hear when you press a modifier key"): with `Preset.VoiceOverModifierKeys` / `session.SetVoiceOverModifierKeys` (off by default, low confidence), a lone `Shift`, `Control`, `Alt` (Option) or `Meta` (Command) says "shift", "control", "option", "command" (low confidence, in `voWords`)
+  - **"Speak header when navigating across a table row"** ("Hear header text in a table row"; on by default, as before): with `Preset.VoiceOverTableRowHeaderOff` / `session.SetVoiceOverTableRowHeader` (`preset.VoiceOverOptions.TableRowHeaderOff`, beside `RowColumnNumbersOff`), a cell reached across its row (focus, the active descendant or the VoiceOver cursor coming from another cell of the same row of the same table) leaves out its column's header text; a cell reached from another row or from outside the table still says it, and VO+C still reads it
+- The agent's prompt names each of them when the preset sets it away from VoiceOver's default (`voiceOverWebDiffGuide`); the README and `agent/SCREEN_READER.md` describe them
+- `TestE2EToggleKeys` (VoiceOver's feed: Caps Lock's state, nothing for Num Lock and Scroll Lock, the setting off, the modifier names), `TestCapsLockTyping`, `TestAnnounceVoiceOverTableCell`, `TestE2EVoiceOverGridCells`, `TestE2EVoiceOverCursorTable`, `TestE2EVoiceOverRowColumnNumbersOff`, `TestValidateCustom` and `TestVoiceOverWebNavigationInPrompt` cover them
+
+### Changed
+- NVDA is unchanged: its toggle key report ("caps lock on", "num lock off", in the modes it had it), its lowercase-with-Caps-Lock beep and its table speech are as before, whatever these settings; it still says nothing for a lone modifier
+
 ## [0.194.0] - 2026-12-07
 
 ### Added
@@ -2208,6 +2221,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.195.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.194.0...v0.195.0
 [0.194.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.193.0...v0.194.0
 [0.193.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.192.0...v0.193.0
 [0.192.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.191.0...v0.192.0

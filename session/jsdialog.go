@@ -582,8 +582,11 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 	if voiceOverOn(a) && voCutsSpeech(pressed) {
 		cutOffVO(a, a.batchFrom, len(a.said)) // its echo, or what it does, starts
 	}
+	voModifierKey(a, pressed) // VoiceOver names a lone modifier (vokeyannounce.go)
 	if toggleKeys[pressed.base] {
-		reportToggleKey(a, pressed.base, flipToggle(&st.keys, pressed.base))
+		on := flipToggle(&st.keys, pressed.base)
+		reportToggleKey(a, pressed.base, on)
+		voToggleKey(a, pressed.base, on)
 		a.mu.Unlock()
 		return handled("The key toggled; the JavaScript dialog is still open.")
 	}

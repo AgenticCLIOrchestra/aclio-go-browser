@@ -68,6 +68,10 @@ table or tree grid the cursor is on or in expands or collapses and the count cha
 that isn't a live region. That is VoiceOver's alone: NVDA's feed is empty
 for it. A preset may set any of these to a tone ("(sound: progress tone)",
 "(sound: rows tone)", "(sound: status tone)") or to nothing.
+VoiceOver doesn't name a modifier key (Shift, Control, Alt, Meta) pressed on
+its own, by default, and a table cell says its column's header when you move
+across a row; when this preset changes either, or silences VoiceOver's "caps
+lock on", you are told below.
 In a table, the VoiceOver cursor moves by cell (VO+ArrowDown / VO+ArrowUp down
 and up the column; once interacting with VO+Shift+ArrowDown, VO+ArrowRight /
 VO+ArrowLeft keep to the row, else they walk on through the rows and out), and
@@ -220,7 +224,9 @@ urgent announcement (an assertive live region or alert) comes.
 
 The keyboard has Caps Lock, Num Lock and Scroll Lock, all off to start with.
 Pressing one toggles it, and NVDA says its new state ("caps lock on", "num
-lock off"); that is NVDA's own message, not the page's. While Caps Lock is on,
+lock off"); that is NVDA's own message, not the page's. VoiceOver, while on,
+says Caps Lock's too ("caps lock on" / "caps lock off"), not Num Lock's or
+Scroll Lock's. While Caps Lock is on,
 letters type as capitals (and Shift with a letter as lowercase, for which NVDA
 beeps). While Num Lock is off, the numpad keys are NVDA's review commands and
 never reach the page; with it on, they type digits on the page. NVDA's key is

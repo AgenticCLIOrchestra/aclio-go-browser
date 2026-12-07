@@ -190,6 +190,13 @@ func TestValidateCustom(t *testing.T) {
 			t.Fatalf("valid VoiceOver Web settings (%q): %v", v, err)
 		}
 	}
+	// VoiceOver's Verbosity > Announcements switches for the keys and a
+	// table row's header.
+	keys := ok
+	keys.VoiceOverCapsLockOff, keys.VoiceOverModifierKeys, keys.VoiceOverTableRowHeaderOff = true, true, true
+	if err := Validate(keys); err != nil {
+		t.Fatalf("valid VoiceOver announcement switches: %v", err)
+	}
 	web.VoiceOverNavigateImages = "Always"
 	if err := Validate(web); err == nil || !strings.Contains(err.Error(), `VoiceOverNavigateImages: unknown setting "Always"`) {
 		t.Errorf("unknown Navigate Images: %v", err)

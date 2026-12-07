@@ -37,6 +37,12 @@ type VoiceOverOptions struct {
 	// VoiceOverRowColumnNumbersOff): a table cell's speech leaves out its
 	// "row 2 of 3, column 2 of 2".
 	RowColumnNumbersOff bool
+	// TableRowHeaderOff is Verbosity > Announcements > "Speak header when
+	// navigating across a table row" off (Preset's
+	// VoiceOverTableRowHeaderOff): a table cell reached across a row (in the
+	// same row of the same table as the cell before) leaves out its column's
+	// header text.
+	TableRowHeaderOff bool
 }
 
 // validateVoiceOverWeb reports p's VoiceOver Web settings that are neither

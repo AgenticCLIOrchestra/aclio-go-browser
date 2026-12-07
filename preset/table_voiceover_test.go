@@ -53,6 +53,40 @@ func TestAnnounceVoiceOverTableCell(t *testing.T) {
 		t.Errorf("after the cursor's cell: %q, want %q", got, want)
 	}
 
+	// "Speak header when navigating across a table row" off: a cell reached
+	// across its row (focus, or the VoiceOver cursor's cell before) leaves
+	// out its column header; one reached from another row, from outside
+	// the table or from another table still says it. NVDA's speech is the
+	// same either way.
+	noHeader := VoiceOverOptions{TableRowHeaderOff: true}
+	ageAlone := *age // the cursor's item, read without its containers
+	ageAlone.Context = nil
+	for _, c := range []struct {
+		name      string
+		cur, prev *FocusedElement
+		want      []string
+	}{
+		{"into the grid, header off", age, nil, []string{"People", "table", "3 rows, 2 columns", "30", "Age", "Ann", "row 2 of 3, column 2 of 2"}},
+		{"next column, header off", age, ann, []string{"30", "row 2 of 3, column 2 of 2"}},
+		{"next row, header off", bob, age, []string{"41", "Bob", "row 3 of 3, column 2 of 2"}},
+		{"back, header off", ann, bob, []string{"Ann", "Name", "row 2 of 3, column 1 of 2"}},
+		{"another table, header off", other, age, []string{"x", "Age", "Ann", "row 2 of 3, column 2 of 2"}},
+		{"after the cursor's cell, header off", &ageAlone, &FocusedElement{TableCell: ann.TableCell}, []string{"30", "row 2 of 3, column 2 of 2"}},
+	} {
+		if got := AnnounceWith(c.cur, c.prev, "", noHeader); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	if got, want := AnnounceWith(age, ann, "", VoiceOverOptions{TableRowHeaderOff: true, RowColumnNumbersOff: true}), []string{"30"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("next column, header and numbers off: %q, want %q", got, want)
+	}
+	if on, off := AnnounceAllSinceWith(age, ann, ann, "", VoiceOverOptions{}, nil, nil), AnnounceAllSinceWith(age, ann, ann, "", noHeader, nil, nil); !reflect.DeepEqual(NVDASaid(on), NVDASaid(off)) {
+		t.Errorf("NVDA with VoiceOver's header off: %q, want %q", NVDASaid(off), NVDASaid(on))
+	}
+	if got, want := VoiceOverColumnHeader(*age.TableCell), []string{"Age"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("VO-C, header off: %q, want %q", got, want)
+	}
+
 	// VoiceOver's table commands in a cell: VO-R, VO-C, VO-Shift-T and
 	// VO-Shift-T-T.
 	if got, want := VoiceOverRowHeader(*bob.TableCell), []string{"Bob"}; !reflect.DeepEqual(got, want) {
