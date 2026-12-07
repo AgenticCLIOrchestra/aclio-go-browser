@@ -106,7 +106,7 @@ type Preset struct {
 	// "When text attributes change", for a preset that perceives the
 	// focused element: the zero value is Do Nothing, taken as VoiceOver's
 	// default (Apple doesn't state it; low confidence). Speak Attributes
-	// says what changed ("bold", "not italic", "18 point") before text whose
+	// says what changed ("bold", "not italic", "24 point") before text whose
 	// bold, italic, underline or font size differs from the text read
 	// before (VO+arrows, VO+A, VO+L, the caret's echo in a field); Play
 	// Tone says "(sound: attribute tone)" there instead. Chromium gives

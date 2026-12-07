@@ -2425,10 +2425,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if item >= 0 {
 			from = max(slices.Index(all, item), 0)
 		}
-		for _, n := range all[from:] {
-			voReadAttrs(a, t, n)
-			sayVO(a, voSpeak(a, t, n)...)
-		}
+		voReadAttrsAll(a, t, all[from:], func(n int) { sayVO(a, voSpeak(a, t, n)...) })
 		if len(all) > from {
 			voSetItem(cur, t, all[len(all)-1])
 		}

@@ -203,7 +203,7 @@ VoiceOver cursor to the end, VO+B from the top of the page to the cursor
 (which stays). VO+L / VO+P / VO+S / VO+W / VO+C read the line,
 paragraph, sentence, word and character there; VO+W again spells the word,
 VO+C again says the character phonetically ("alpha"). VO+T says the
-attributes of the text there ("12 point, bold": size, bold, italic, underline,
+attributes of the text there ("16 point, bold": size, bold, italic, underline,
 strikethrough, a colour other than black; no font name). VO+Command+PageDown /
 VO+Command+PageUp read the next / previous sentence, going on past the
 paragraph; VO+Shift+PageDown / VO+Shift+PageUp the next / previous paragraph,
@@ -354,7 +354,7 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 	}
 	switch p.VoiceOverTextAttributes {
 	case preset.VoiceOverTextAttributesSpeak:
-		lines = append(lines, `VoiceOver says the text attributes that changed ("bold", "not bold", "18 point") before text whose bold, italic, underline or font size differs from the text it read before.`)
+		lines = append(lines, `VoiceOver says the text attributes that changed ("bold", "not bold", "24 point") before text whose bold, italic, underline or font size differs from the text it read before.`)
 	case preset.VoiceOverTextAttributesPlayTone:
 		lines = append(lines, `VoiceOver plays "(sound: attribute tone)" before text whose bold, italic, underline or font size differs from the text it read before.`)
 	}

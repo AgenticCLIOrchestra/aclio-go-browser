@@ -360,12 +360,12 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
 - **VO+T** ("Speak text attributes", [text commands](https://support.apple.com/guide/voiceover/cpvokys06/mac)) says the
   attributes of the text at the cursor (the first text in its item, else the item's element): its size, then bold,
   italic, underline, strikethrough, its colour when it isn't black and "misspelled" for a spelling marker, as
-  "12 point, bold" or "12 point, strikethrough, bright red text color". The facts are those NVDA+F reads (the computed
+  "16 point, bold" or "16 point, strikethrough, bright red text color". The facts are those NVDA+F reads (the computed
   style at the text, its colour named as `preset.NVDAColorName` names it), as Chromium hands them to VoiceOver in its
   attributed string (`ax_platform_node_cocoa.mm`: size, bold, italic, colours, underline, strikethrough, the
   misspelled marker). There is no font name: Chromium leaves the font family and name out (a TODO, crbug.com/41456329),
   so VoiceOver with Chrome can't say one, unlike the "bold, 16 point Helvetica" users report from other apps. Apple
-  publishes no wording: the words are of low confidence, kept in `voWords`. The cursor stays; NVDA hears nothing.
+  publishes no wording: the words are of low confidence, kept in `voWords`. The size is Chromium's CSS pixels said as "point" (its Cocoa node passes the pixel size on unconverted; only IA2 converts to points), so body text is "16 point"; bold is a font weight of exactly 700 (`TextStyle::kBold`), so 600 and 900 are not bold. The cursor stays; NVDA hears nothing.
 - **VO+Shift+PageDown / VO+Shift+PageUp** ("Read the next / previous paragraph",
   [text commands](https://support.apple.com/guide/voiceover/cpvokys06/mac)) read the next / previous paragraph from
   the cursor's item, as VO+P splits it (the paragraph, heading, list item or cell; an item outside one is its own),
@@ -558,7 +558,7 @@ does nothing, and the action's result says VoiceOver is off.
   above. Text Attributes ("When text attributes change") acts before text whose bold, italic, underline or font size
   differs from the text VoiceOver read before, as the cursor moves (VO+arrows and its other moves), VO+A reads, VO+L
   reads a line and the caret's echo passes text in a field: Speak Attributes says what changed first ("bold",
-  "not bold", "italic", "18 point"; low confidence, `voWords`), Play Tone "(sound: attribute tone)", Do Nothing
+  "not bold", "italic", "24 point"; low confidence, `voWords`), Play Tone "(sound: attribute tone)", Do Nothing
   nothing. Do Nothing is taken as the default (Apple doesn't state it). A font family change is none, as Chromium gives
   VoiceOver no font name; set from the rotor, the text at the cursor is the text read before. The preset sets the same
   settings (`VoiceOverPunctuation`, `VoiceOverTypingEcho`, `VoiceOverCapitals`, `VoiceOverDeleting`,

@@ -39,7 +39,10 @@ const voAttributeTone = "(sound: attribute tone)"
 const voAttrGroup = "aclio-voiceover-attributes"
 
 // voAttrs are the attributes whose change VoiceOver announces: Chromium's
-// font dictionary (size, bold, italic) and underline.
+// font dictionary (size, bold, italic) and underline. size is in CSS pixels,
+// as Chromium's Cocoa node passes it to VoiceOver (NSAccessibilityFontSizeKey,
+// no conversion to points: Blink serialises it "in pixels"), and bold is a
+// font weight of exactly 700 (TextStyle::kBold).
 type voAttrs struct {
 	size                    float64
 	bold, italic, underline bool
@@ -47,12 +50,12 @@ type voAttrs struct {
 
 // voAttrsOf are f's attributes whose change VoiceOver announces.
 func voAttrsOf(f preset.TextFormat) voAttrs {
-	return voAttrs{size: f.FontSizePt, bold: f.Bold, italic: f.Italic, underline: f.Underline}
+	return voAttrs{size: f.FontSizePx, bold: f.BoldExact, italic: f.Italic, underline: f.Underline}
 }
 
-// voPointSize is a size in points as VoiceOver says it: "12 point".
-func voPointSize(pt float64) string {
-	return strconv.FormatFloat(float64(float32(pt)), 'g', -1, 32) + " " + voWords["point"]
+// voPointSize is a size as VoiceOver says it: "16 point" for 16px text.
+func voPointSize(size float64) string {
+	return strconv.FormatFloat(float64(float32(size)), 'g', -1, 32) + " " + voWords["point"]
 }
 
 // voAttributesSpeech is what VO-T says for f: its size, bold, italic,
@@ -60,13 +63,13 @@ func voPointSize(pt float64) string {
 // "misspelled" for a spelling marker, in one utterance.
 func voAttributesSpeech(f preset.TextFormat) string {
 	var parts []string
-	if f.FontSizePt > 0 {
-		parts = append(parts, voPointSize(f.FontSizePt))
+	if f.FontSizePx > 0 {
+		parts = append(parts, voPointSize(f.FontSizePx))
 	}
 	for _, on := range []struct {
 		set  bool
 		word string
-	}{{f.Bold, "bold"}, {f.Italic, "italic"}, {f.Underline, "underline"}, {f.Strike, "strikethrough"}} {
+	}{{f.BoldExact, "bold"}, {f.Italic, "italic"}, {f.Underline, "underline"}, {f.Strike, "strikethrough"}} {
 		if on.set {
 			parts = append(parts, voWords[on.word])
 		}
@@ -81,7 +84,7 @@ func voAttributesSpeech(f preset.TextFormat) string {
 }
 
 // voAttrChangeSpeech is what Speak Attributes says going from was to now:
-// each attribute that changed, as it is now ("bold", "not bold", "18 point").
+// each attribute that changed, as it is now ("bold", "not bold", "24 point").
 func voAttrChangeSpeech(was, now voAttrs) string {
 	var parts []string
 	if now.size != was.size && now.size > 0 {
@@ -150,6 +153,99 @@ func voFormatOfBackend(a *announcer, id int) *preset.TextFormat {
 	return f
 }
 
+// voAttrFnJS reads the attributes VoiceOver announces from a node: the size
+// in pixels, bold for a weight of exactly 700, italic and underline (the
+// ancestors' text decorations, as formatJS walks them). It is far lighter
+// than formatJS, which also reads colours, fonts and highlights.
+const voAttrFnJS = `function (n) {
+  const el = n.nodeType === 1 ? n : n.parentElement;
+  if (!el) return null;
+  const cs = getComputedStyle(el);
+  let u = false;
+  for (let e = el; e; e = e.parentElement) {
+    const s = getComputedStyle(e);
+    if ((s.textDecorationLine || '').includes('underline')) u = true;
+    if (e !== el && (s.display.startsWith('inline-') || s.float !== 'none' || s.position === 'absolute' || s.position === 'fixed')) break;
+  }
+  return { Size: parseFloat(cs.fontSize), Bold: parseInt(cs.fontWeight, 10) === 700, Italic: cs.fontStyle === 'italic', Underline: u };
+}`
+
+// voAttrsJSON is what voAttrFnJS returns.
+type voAttrsJSON struct {
+	Size                    float64
+	Bold, Italic, Underline bool
+}
+
+func (j *voAttrsJSON) attrs() *voAttrs {
+	if j == nil {
+		return nil
+	}
+	return &voAttrs{size: j.Size, bold: j.Bold, italic: j.Italic, underline: j.Underline}
+}
+
+// voAttrsBatch are the attributes of the nodes with the backendDOMNodeIds
+// ids, in one Runtime.callFunctionOn for all (nil for one that can't be
+// read). Nodes in different frames can't share a call: then each is read on
+// its own.
+func voAttrsBatch(a *announcer, ids []int) []*voAttrs {
+	out := make([]*voAttrs, len(ids))
+	if len(ids) == 0 {
+		return out
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voAttrGroup}) //nolint:errcheck // best-effort cleanup
+	objs := make([]string, len(ids))
+	var args []map[string]any
+	var at []int
+	for i, id := range ids {
+		if id == 0 {
+			continue
+		}
+		if o, err := resolveBackend(a.cdp, id, voAttrGroup); err == nil && o != "" {
+			objs[i] = o
+			args = append(args, map[string]any{"objectId": o})
+			at = append(at, i)
+		}
+	}
+	if len(args) == 0 {
+		return out
+	}
+	var res struct {
+		Result struct {
+			Value []*voAttrsJSON `json:"value"`
+		} `json:"result"`
+		ExceptionDetails any `json:"exceptionDetails"`
+	}
+	err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            objs[at[0]],
+		"functionDeclaration": "function (...nodes) { const f = " + voAttrFnJS + "; return nodes.map(f); }",
+		"arguments":           args,
+		"returnByValue":       true,
+	}, &res)
+	if err == nil && res.ExceptionDetails == nil && len(res.Result.Value) == len(at) {
+		for k, i := range at {
+			out[i] = res.Result.Value[k].attrs()
+		}
+		return out
+	}
+	for _, i := range at {
+		var j *voAttrsJSON
+		if callOn(a, objs[i], "function () { return ("+voAttrFnJS+")(this); }", &j) == nil {
+			out[i] = j.attrs()
+		}
+	}
+	return out
+}
+
+// voAttrsAt are the attributes of the text in t's item n (voTextNode), nil
+// when it has none.
+func voAttrsAt(a *announcer, t *voTree, n int) *voAttrs {
+	s := voTextNode(t, n)
+	if s < 0 {
+		return nil
+	}
+	return voAttrsBatch(a, []int{t.nodes[s].backend})[0]
+}
+
 // voAttrsOn reports whether VoiceOver does anything for an attribute
 // change: "When text attributes change" isn't Do Nothing.
 func voAttrsOn(a *announcer) bool {
@@ -164,8 +260,30 @@ func voReadAttrs(a *announcer, t *voTree, n int) {
 	if n < 0 || !voAttrsOn(a) {
 		return
 	}
-	if f := voFormatOf(a, t, n, false); f != nil {
-		voAttrsChanged(a, voAttrsOf(*f))
+	if now := voAttrsAt(a, t, n); now != nil {
+		voAttrsChanged(a, *now)
+	}
+}
+
+// voReadAttrsAll is voReadAttrs for each of items, in order, as the
+// attributes are said before the item they belong to: it reads them all in
+// one call, then calls say(n) for each item after noting its attributes.
+func voReadAttrsAll(a *announcer, t *voTree, items []int, say func(n int)) {
+	var nows []*voAttrs
+	if voAttrsOn(a) {
+		ids := make([]int, len(items))
+		for i, n := range items {
+			if s := voTextNode(t, n); s >= 0 {
+				ids[i] = t.nodes[s].backend
+			}
+		}
+		nows = voAttrsBatch(a, ids)
+	}
+	for i, n := range items {
+		if nows != nil && nows[i] != nil {
+			voAttrsChanged(a, *nows[i])
+		}
+		say(n)
 	}
 }
 
@@ -189,11 +307,11 @@ func voAttrsChanged(a *announcer, now voAttrs) {
 	}
 }
 
-// voCaretFormatJS is formatJS at the caret of the focused field: in a rich
+// voCaretAttrsJS is voAttrFnJS at the caret of the focused field: in a rich
 // text editor the node the selection's focus is in (the text before it when
 // that is an element), else the field itself.
-const voCaretFormatJS = `function () {
-  const fmt = ` + formatJS + `;
+const voCaretAttrsJS = `function () {
+  const attrs = ` + voAttrFnJS + `;
   let n = this;
   if (this.isContentEditable) {
     const root = this.getRootNode();
@@ -203,7 +321,7 @@ const voCaretFormatJS = `function () {
       if (n.nodeType === 1) n = n.childNodes[Math.max(s.focusOffset - 1, 0)] || n;
     }
   }
-  return fmt.call(n);
+  return attrs(n);
 }`
 
 // voCaretAttrs notes the attributes of the text at the focused field's
@@ -213,11 +331,11 @@ func voCaretAttrs(a *announcer) {
 	if !voAttrsOn(a) {
 		return
 	}
-	var f *preset.TextFormat
-	err := callOnFocus(a, voCaretFormatJS, &f)
+	var j *voAttrsJSON
+	err := callOnFocus(a, voCaretAttrsJS, &j)
 	a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
-	if err == nil && f != nil {
-		voAttrsChanged(a, voAttrsOf(*f))
+	if err == nil && j != nil {
+		voAttrsChanged(a, *j.attrs())
 	}
 }
 
@@ -235,8 +353,10 @@ func voSeedAttrs(a *announcer) {
 	if err != nil || n < 0 {
 		return
 	}
-	if f := voFormatOf(a, t, n, false); f != nil {
-		now := voAttrsOf(*f)
-		a.vo.attrs = &now
+	if now := voAttrsAt(a, t, n); now != nil {
+		if a.vo == nil {
+			a.vo = &voState{}
+		}
+		a.vo.attrs = now
 	}
 }

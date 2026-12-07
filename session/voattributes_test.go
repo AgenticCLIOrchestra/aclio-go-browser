@@ -14,10 +14,10 @@ func TestVoAttributesSpeech(t *testing.T) {
 		f    preset.TextFormat
 		want string
 	}{
-		{preset.TextFormat{FontFamily: "Helvetica", FontSizePt: 12}, "12 point"},
-		{preset.TextFormat{FontSizePt: 13.5, Bold: true, Italic: true}, "13.5 point, bold, italic"},
-		{preset.TextFormat{FontSizePt: 12, Underline: true, Strike: true, Color: preset.RGB{R: 255}}, "12 point, underline, strikethrough, bright red text color"},
-		{preset.TextFormat{FontSizePt: 12, SpellingError: true}, "12 point, misspelled"},
+		{preset.TextFormat{FontFamily: "Helvetica", FontSizePx: 16}, "16 point"},
+		{preset.TextFormat{FontSizePx: 13.5, BoldExact: true, Italic: true}, "13.5 point, bold, italic"},
+		{preset.TextFormat{FontSizePx: 16, Underline: true, Strike: true, Color: preset.RGB{R: 255}}, "16 point, underline, strikethrough, bright red text color"},
+		{preset.TextFormat{FontSizePx: 16, SpellingError: true}, "16 point, misspelled"},
 	} {
 		if got := voAttributesSpeech(c.f); got != c.want {
 			t.Errorf("%+v: %q, want %q", c.f, got, c.want)
@@ -27,10 +27,10 @@ func TestVoAttributesSpeech(t *testing.T) {
 		was, now voAttrs
 		want     string
 	}{
-		{voAttrs{size: 12}, voAttrs{size: 12, bold: true}, "bold"},
-		{voAttrs{size: 12, bold: true, italic: true}, voAttrs{size: 12}, "not bold, not italic"},
-		{voAttrs{size: 12}, voAttrs{size: 18, underline: true}, "18 point, underline"},
-		{voAttrs{size: 12, underline: true}, voAttrs{size: 12}, "not underline"},
+		{voAttrs{size: 16}, voAttrs{size: 16, bold: true}, "bold"},
+		{voAttrs{size: 16, bold: true, italic: true}, voAttrs{size: 16}, "not bold, not italic"},
+		{voAttrs{size: 16}, voAttrs{size: 24, underline: true}, "24 point, underline"},
+		{voAttrs{size: 16, underline: true}, voAttrs{size: 16}, "not underline"},
 	} {
 		if got := voAttrChangeSpeech(c.was, c.now); got != c.want {
 			t.Errorf("%+v to %+v: %q, want %q", c.was, c.now, got, c.want)
@@ -50,9 +50,9 @@ func TestVoAttrsChanged(t *testing.T) {
 		{preset.VoiceOverTextAttributesSpeak, []string{"bold"}},
 	} {
 		a := &announcer{voText: voTextSettings{attributes: c.set}}
-		voAttrsChanged(a, voAttrs{size: 12})
-		voAttrsChanged(a, voAttrs{size: 12})
-		voAttrsChanged(a, voAttrs{size: 12, bold: true})
+		voAttrsChanged(a, voAttrs{size: 16})
+		voAttrsChanged(a, voAttrs{size: 16})
+		voAttrsChanged(a, voAttrs{size: 16, bold: true})
 		var got []string
 		for _, s := range a.said {
 			got = append(got, s.Text)

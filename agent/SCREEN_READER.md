@@ -109,9 +109,9 @@ change this: typing echo "words" says only "hi", "characters" no word,
 before a capital letter; punctuation "all" names each mark in the text it
 reads ("Hello comma world period"); links "do nothing" drops the "link" ("play tone" says "(sound: link tone)")
 VO+L / P / S say before a link's text; text attributes "speak attributes"
-says what changed ("bold", "not bold", "18 point") before text styled
+says what changed ("bold", "not bold", "24 point") before text styled
 otherwise than the text read before, "play tone" "(sound: attribute tone)".
-VO+T says the attributes of the text at the VoiceOver cursor ("12 point,
+VO+T says the attributes of the text at the VoiceOver cursor ("16 point,
 bold"; no font name). A silence or difference from these
 settings is not a defect of the page. NVDA's echo is unchanged.
 
