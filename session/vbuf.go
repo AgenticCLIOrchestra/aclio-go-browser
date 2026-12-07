@@ -174,8 +174,15 @@ type pageDOM struct {
 	// colspan, not its aria-rowspan and aria-colspan.
 	cellTag map[int]bool
 	// tag is the tag name (lower case) of each element whose tag NVDA
-	// searches by: embeddedTags.
+	// searches by: embeddedTags, and fieldset and figure (gecko_ia2's grouping and
+	// figure searches; see gesturenav.go).
 	tag map[int]string
+	// xmlRoles is each element's role attribute, lower case, by
+	// backendDOMNodeId: Chromium's IA2 xml-roles object attribute, which
+	// NVDA's buffer searches by word (article, grouping and figure; see
+	// gesturenav.go). Chromium gives it only for an explicit role (and
+	// landmarks), not a native element's, as an <article>.
+	xmlRoles map[int]string
 	// clickable is set for each node Blink says responds to mouse clicks
 	// (DOMSnapshot's isClickable, WillRespondToMouseClickEvents: a mouse
 	// button listener, contenteditable, a link or form control).
@@ -273,7 +280,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 		return pageDOM{}, err
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{}, inputType: map[int]string{},
-		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{}, ariaDescription: map[int]string{},
+		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, xmlRoles: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{}, ariaDescription: map[int]string{},
 		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
@@ -327,7 +334,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 			if tag == "td" || tag == "th" {
 				dom.cellTag[id] = true
 			}
-			if embeddedTags[tag] {
+			if embeddedTags[tag] || tag == "fieldset" {
 				dom.tag[id] = tag
 			}
 			var httpEquiv, content string
@@ -353,6 +360,10 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 				case (name == "lang" || name == "xml:lang") && strings.TrimSpace(value) != "":
 					// An empty one is none: the language is inherited.
 					dom.lang[id] = normalizeLang(value) // compared by root or dialect, see langKey
+				case name == "role":
+					if r := strings.ToLower(strings.TrimSpace(value)); r != "" {
+						dom.xmlRoles[id] = r
+					}
 				case name == "aria-description":
 					if d := strings.Join(strings.Fields(value), " "); d != "" {
 						dom.ariaDescription[id] = d

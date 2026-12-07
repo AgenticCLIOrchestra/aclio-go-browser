@@ -166,6 +166,13 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 		!strings.Contains(got, "NVDA announces articles in browse mode too") || !strings.Contains(got, "a key with no NVDA command reaches the page") {
 		t.Errorf("a preset with changed NVDA settings should say how they differ (err %v)", err)
 	}
+	// Keys bound to NVDA's unbound quick navigation scripts (Input Gestures).
+	bound := preset.NVDADefaults()
+	bound.Gestures = map[string]string{"kb:j": "nextArticle", "kb:shift+j": "previousArticle", "kb:nvda+alt+t": "nextToggleButton"}
+	tuned.NVDASettings = &bound
+	if got, err := RenderInitial(initial(t, tuned)); err != nil || !strings.Contains(got, "j moves to the next article; NVDA+Alt+t moves to the next toggle button; Shift+j moves to the previous article") {
+		t.Errorf("a preset binding quick navigation keys should name them (err %v)", err)
+	}
 	if !strings.Contains(text, `"Native selection" is browse mode with NVDA's native selection mode on`) || !strings.Contains(text, "Control+C copies the selection") {
 		t.Error("blind preset's prompt doesn't explain selection and native selection")
 	}

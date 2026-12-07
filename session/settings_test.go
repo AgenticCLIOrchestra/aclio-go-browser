@@ -50,7 +50,7 @@ func TestSettingKeys(t *testing.T) {
 // SetNVDASettings sets the settings; nil puts NVDA's defaults back.
 func TestSetNVDASettings(t *testing.T) {
 	b := &Browser{}
-	if got := NVDASettings(b); got != preset.NVDADefaults() {
+	if got := NVDASettings(b); !reflect.DeepEqual(got, preset.NVDADefaults()) {
 		t.Errorf("settings before any = %+v, want NVDA's defaults", got)
 	}
 	s := preset.NVDADefaults()
@@ -60,7 +60,7 @@ func TestSetNVDASettings(t *testing.T) {
 		t.Error("ReportLinks still on")
 	}
 	SetNVDASettings(b, nil)
-	if got := NVDASettings(b); got != preset.NVDADefaults() {
+	if got := NVDASettings(b); !reflect.DeepEqual(got, preset.NVDADefaults()) {
 		t.Errorf("settings after nil = %+v, want NVDA's defaults", got)
 	}
 }
@@ -197,7 +197,7 @@ func TestNVDAConfigurationKeys(t *testing.T) {
 	if got := press("NVDA+control+r"); !reflect.DeepEqual(got, []string{"Configuration applied"}) {
 		t.Errorf("NVDA+Control+R said %q", got)
 	}
-	if st.settings != p || st.layout != preset.NVDAKeyboardLaptop || !reflect.DeepEqual(st.speechCycle, modes) || speechOf(st) != preset.NVDASpeechTalk {
+	if !reflect.DeepEqual(st.settings, p) || st.layout != preset.NVDAKeyboardLaptop || !reflect.DeepEqual(st.speechCycle, modes) || speechOf(st) != preset.NVDASpeechTalk {
 		t.Errorf("after NVDA+Control+R: settings %+v, layout %q, speech modes %q, speech %q", st.settings, st.layout, st.speechCycle, speechOf(st))
 	}
 	if r := ringOf(st); r.rate != 50 || r.current != ringInitial {
@@ -214,7 +214,7 @@ func TestNVDAConfigurationKeys(t *testing.T) {
 	press("NVDA+Shift+Control+ArrowRight") // Rate boost
 	press("NVDA+p")
 	press("NVDA+control+r")
-	if r := ringOf(st); st.settings != saved || r.rate != 55 || r.current != ringInitial {
+	if r := ringOf(st); !reflect.DeepEqual(st.settings, saved) || r.rate != 55 || r.current != ringInitial {
 		t.Errorf("after saving and NVDA+Control+R: settings %+v, ring %+v", st.settings, *r)
 	}
 	if got := press("NVDA+control+r"); len(got) != 0 {
@@ -223,7 +223,7 @@ func TestNVDAConfigurationKeys(t *testing.T) {
 	if got := press("NVDA+control+r"); !reflect.DeepEqual(got, []string{"Configuration restored to factory defaults"}) {
 		t.Errorf("NVDA+Control+R three times said %q", got)
 	}
-	if r := ringOf(st); st.settings != preset.NVDADefaults() || st.layout != "" || st.speechCycle != nil || r.rate != 50 {
+	if r := ringOf(st); !reflect.DeepEqual(st.settings, preset.NVDADefaults()) || st.layout != "" || st.speechCycle != nil || r.rate != 50 {
 		t.Errorf("after the reset: settings %+v, layout %q, speech modes %q, ring %+v", st.settings, st.layout, st.speechCycle, *r)
 	}
 	if got := press("NVDA+control+r"); len(got) != 0 {
@@ -231,7 +231,7 @@ func TestNVDAConfigurationKeys(t *testing.T) {
 	}
 	press("NVDA+2")
 	press("NVDA+control+r")
-	if st.settings != saved || st.layout != preset.NVDAKeyboardLaptop {
+	if !reflect.DeepEqual(st.settings, saved) || st.layout != preset.NVDAKeyboardLaptop {
 		t.Errorf("NVDA+Control+R after the reset: settings %+v, layout %q, want the saved ones", st.settings, st.layout)
 	}
 }
