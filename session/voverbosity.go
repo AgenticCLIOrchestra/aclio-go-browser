@@ -11,7 +11,8 @@ import (
 // VoiceOver Utility's Verbosity > Text settings
 // (https://support.apple.com/guide/voiceover/cpvouverbtext/mac), which the
 // preset sets (preset.Preset's VoiceOverPunctuation, VoiceOverTypingEcho,
-// VoiceOverCapitals, VoiceOverDeleting, VoiceOverLinks) and VoiceOver's
+// VoiceOverCapitals, VoiceOverDeleting, VoiceOverLinks,
+// VoiceOverTextAttributes) and VoiceOver's
 // Verbosity rotor (VO+V) changes for the session:
 //
 //   - Punctuation (the text VoiceOver reads with its text commands, VO+L /
@@ -32,10 +33,10 @@ import (
 //   - Links ("When encountering a link/attachment"): Speak (the default)
 //     says "link" before a link's text in VO+L / P / S; Play Tone says
 //     "(sound: link tone)" in its place; the others say nothing.
-//   - Text Attributes ("When text attributes change"): Do Nothing (the
-//     default), Play Tone or Speak Attributes. Only the rotor has it, and
-//     nothing simulated changes with it: VoiceOver here hears no attribute
-//     changes as the caret moves.
+//   - Text Attributes ("When text attributes change"): Do Nothing (taken as
+//     the default), Play Tone or Speak Attributes: before text whose bold,
+//     italic, underline or font size differs from the text read before, a
+//     tone or the attributes that changed (voattributes.go).
 //
 // The rotor (Apple's "Hear punctuation", "Change typing echo"): VO+V opens
 // it on the list used last (Punctuation the first time), saying the list's
@@ -57,7 +58,7 @@ type voTextSettings struct {
 	capitals    preset.VoiceOverCapitals
 	deleting    preset.VoiceOverDeleting
 	links       preset.VoiceOverLinks
-	attributes  string // the rotor's Text Attributes setting, "" for Do Nothing
+	attributes  preset.VoiceOverTextAttributes
 }
 
 // voSpeakCap reports whether VoiceOver says "cap" before a capital letter.
@@ -222,8 +223,8 @@ var voVerbosityLists = []voVerbosityList{
 		[]preset.VoiceOverTypingEcho{preset.VoiceOverTypingCharactersAndWords, preset.VoiceOverTypingWords, preset.VoiceOverTypingCharacters, preset.VoiceOverTypingNothing}, preset.VoiceOverTypingCharactersAndWords,
 		func(s *voTextSettings) *preset.VoiceOverTypingEcho { return &s.typing }),
 	voVerbosityOf("Text Attributes", []string{"Do Nothing", "Play Tone", "Speak Attributes"},
-		[]string{"do nothing", "play tone", "speak attributes"}, "do nothing",
-		func(s *voTextSettings) *string { return &s.attributes }),
+		preset.VoiceOverTextAttributesSettings(), preset.VoiceOverTextAttributesDoNothing,
+		func(s *voTextSettings) *preset.VoiceOverTextAttributes { return &s.attributes }),
 	voVerbosityOf("Capitals", []string{"Change Pitch", "Play Tone", "Speak Cap", "Do Nothing"},
 		preset.VoiceOverCapitalsSettings(), preset.VoiceOverCapitalsChangePitch,
 		func(s *voTextSettings) *preset.VoiceOverCapitals { return &s.capitals }),
@@ -291,12 +292,11 @@ func voVerbosityKey(a *announcer, k key) string {
 		return fmt.Sprintf("%s says %s's value %q (Space selects it; it isn't selected yet).", voVerbosityName, l.name, l.labels[m.sel])
 	case (k.base == "Space" || k.base == "Enter" || k.base == "NumpadEnter") && !mods:
 		l.set(&a.voText, m.sel)
-		sayVO(a, l.labels[m.sel])
-		msg := fmt.Sprintf("%s set %s to %q for the session; it is still open (Escape closes it).", voVerbosityName, l.name, l.labels[m.sel])
 		if l.name == "Text Attributes" {
-			msg += " Text attribute changes aren't simulated, so nothing heard changes with it."
+			voSeedAttrs(a)
 		}
-		return msg
+		sayVO(a, l.labels[m.sel])
+		return fmt.Sprintf("%s set %s to %q for the session; it is still open (Escape closes it).", voVerbosityName, l.name, l.labels[m.sel])
 	}
 	return voVerbosityName + " is open: that key does nothing there, and it reached neither the page nor NVDA (Escape closes it)."
 }
@@ -304,3 +304,10 @@ func voVerbosityKey(a *announcer, k key) string {
 // voLinksSilent reports whether VoiceOver says nothing before a link's text:
 // neither "link" nor a tone.
 func voLinksSilent(s voTextSettings) bool { return !voSpeakLink(s) && !voLinkTonePlayed(s) }
+
+// SetVoiceOverTextAttributes sets VoiceOver's Verbosity > Text > "When text
+// attributes change" for b (preset.Preset's VoiceOverTextAttributes; "" is
+// Do Nothing, taken as the default).
+func SetVoiceOverTextAttributes(b *Browser, v preset.VoiceOverTextAttributes) {
+	setVoiceOverText(b, func(s *voTextSettings) { s.attributes = v })
+}

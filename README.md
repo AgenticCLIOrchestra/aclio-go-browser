@@ -172,6 +172,7 @@ type Preset struct {
     VoiceOverCapitals    preset.VoiceOverCapitals    // "When reading a capital letter": "change pitch" (default), "play tone", "speak cap", "do nothing"
     VoiceOverDeleting    preset.VoiceOverDeleting    // "When deleting text": "change pitch" (default), "play tone", "speak", "do nothing"
     VoiceOverLinks       preset.VoiceOverLinks       // "When encountering a link/attachment": "speak" (default), "change pitch", "play tone", "do nothing"
+    VoiceOverTextAttributes preset.VoiceOverTextAttributes // "When text attributes change": "do nothing" (default), "play tone", "speak attributes"
     VoiceOverStatusChanges   preset.VoiceOverStatusChanges   // Announcements > "When status text changes under VoiceOver cursor": "speak text" (default), "play tone", "do nothing"
     VoiceOverProgressChanges preset.VoiceOverProgressChanges // "When progress indicator changes under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
     VoiceOverRowChanges      preset.VoiceOverRowChanges      // "When number of rows change under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
@@ -356,6 +357,15 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   can't be). VO+W and VO+C read the word and character as they are, without "link". The preset's
   `VoiceOverLinks` (`session.SetVoiceOverLinks`), or the Verbosity rotor's Links list (VO+V), set to Change Pitch or
   Do Nothing drops the "link" ("Read the terms before you sign"); Play Tone says "(sound: link tone)" in its place.
+- **VO+T** ("Speak text attributes", [text commands](https://support.apple.com/guide/voiceover/cpvokys06/mac)) says the
+  attributes of the text at the cursor (the first text in its item, else the item's element): its size, then bold,
+  italic, underline, strikethrough, its colour when it isn't black and "misspelled" for a spelling marker, as
+  "12 point, bold" or "12 point, strikethrough, bright red text color". The facts are those NVDA+F reads (the computed
+  style at the text, its colour named as `preset.NVDAColorName` names it), as Chromium hands them to VoiceOver in its
+  attributed string (`ax_platform_node_cocoa.mm`: size, bold, italic, colours, underline, strikethrough, the
+  misspelled marker). There is no font name: Chromium leaves the font family and name out (a TODO, crbug.com/41456329),
+  so VoiceOver with Chrome can't say one, unlike the "bold, 16 point Helvetica" users report from other apps. Apple
+  publishes no wording: the words are of low confidence, kept in `voWords`. The cursor stays; NVDA hears nothing.
 - **VO+Shift+PageDown / VO+Shift+PageUp** ("Read the next / previous paragraph",
   [text commands](https://support.apple.com/guide/voiceover/cpvokys06/mac)) read the next / previous paragraph from
   the cursor's item, as VO+P splits it (the paragraph, heading, list item or cell; an item outside one is its own),
@@ -545,9 +555,14 @@ does nothing, and the action's result says VoiceOver is off.
   Play Tone, Speak, Do Nothing) and Links (Speak, Change Pitch, Play Tone, Do Nothing), of medium confidence. The
   settings' names are VoiceOver Utility's (low confidence beyond them, and on Typing Echo's order, taken so ArrowDown
   goes from the default to Words). What they change is in "VoiceOver in an editable field" (Other settings) and VO+L
-  above; Text Attributes changes nothing heard, as attribute changes aren't simulated. The preset sets the same
+  above. Text Attributes ("When text attributes change") acts before text whose bold, italic, underline or font size
+  differs from the text VoiceOver read before, as the cursor moves (VO+arrows and its other moves), VO+A reads, VO+L
+  reads a line and the caret's echo passes text in a field: Speak Attributes says what changed first ("bold",
+  "not bold", "italic", "18 point"; low confidence, `voWords`), Play Tone "(sound: attribute tone)", Do Nothing
+  nothing. Do Nothing is taken as the default (Apple doesn't state it). A font family change is none, as Chromium gives
+  VoiceOver no font name; set from the rotor, the text at the cursor is the text read before. The preset sets the same
   settings (`VoiceOverPunctuation`, `VoiceOverTypingEcho`, `VoiceOverCapitals`, `VoiceOverDeleting`,
-  `VoiceOverLinks`; `session.SetVoiceOverPunctuation` and the others). NVDA's own settings don't change.
+  `VoiceOverLinks`, `VoiceOverTextAttributes`; `session.SetVoiceOverPunctuation` and the others). NVDA's own settings don't change.
 - **When both readers would take a key:** NVDA's browse mode wins. VoiceOver is off in browse mode (and NVDA's other
   modes but `Focus`), so its Quick Nav waits, on or off, and every letter and arrow does what it did for NVDA. In
   focus mode NVDA hands letters and arrows to the page, so a Quick Nav that is on takes them first (an arrow then

@@ -102,6 +102,16 @@ type Preset struct {
 	// VO+S. Do Nothing drops that "link", as do Change Pitch and Play Tone
 	// (a pitch or tone, which can't be written down).
 	VoiceOverLinks VoiceOverLinks
+	// VoiceOverTextAttributes is VoiceOver Utility's Verbosity > Text >
+	// "When text attributes change", for a preset that perceives the
+	// focused element: the zero value is Do Nothing, taken as VoiceOver's
+	// default (Apple doesn't state it; low confidence). Speak Attributes
+	// says what changed ("bold", "not italic", "18 point") before text whose
+	// bold, italic, underline or font size differs from the text read
+	// before (VO+arrows, VO+A, VO+L, the caret's echo in a field); Play
+	// Tone says "(sound: attribute tone)" there instead. Chromium gives
+	// VoiceOver no font name, so a font family change isn't one.
+	VoiceOverTextAttributes VoiceOverTextAttributes
 	// VoiceOverStatusChanges is VoiceOver Utility's Verbosity >
 	// Announcements > "When status text changes under VoiceOver cursor", for
 	// a preset that perceives the focused element: the zero value is Speak

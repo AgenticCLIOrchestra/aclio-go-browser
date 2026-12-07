@@ -574,6 +574,8 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"ArrowDown", []string{"Speak Cap"}},
 		{"Space", []string{"Speak Cap"}},
 		{"ArrowLeft", []string{"Text Attributes", "Do Nothing"}},
+		{"ArrowDown", []string{"Play Tone"}},
+		{"Space", []string{"Play Tone"}},
 		{"ArrowLeft", []string{"Typing Echo", "Words"}},
 		{"h", nil},
 	} {
@@ -584,7 +586,7 @@ func TestVoiceOverKeys(t *testing.T) {
 	if a.vo.menu == nil {
 		t.Fatal("the Verbosity rotor closed before Escape")
 	}
-	want := voTextSettings{typing: preset.VoiceOverTypingWords, links: preset.VoiceOverLinksDoNothing, capitals: preset.VoiceOverCapitalsSpeakCap}
+	want := voTextSettings{typing: preset.VoiceOverTypingWords, links: preset.VoiceOverLinksDoNothing, capitals: preset.VoiceOverCapitalsSpeakCap, attributes: preset.VoiceOverTextAttributesPlayTone}
 	if a.voText != want {
 		t.Errorf("settings %+v, want %+v", a.voText, want)
 	}
@@ -606,6 +608,8 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Command+Shift+K", "Control-Option-Shift-Command-K", "Find the previous color change"},
 		{"VO+Command+}", "Control-Option-Command-Right Brace", "Create a web spot"},
 		{"VO+Command+/", "Control-Option-Command-Slash", "Read additional content, when available"},
+		{"VO+T", "Control-Option-T", "Speak text attributes"},
+		{"VO+Shift+T", "Control-Option-Shift-T", "Read the row and column numbers"},
 		{"VO+Fn+3", "Control-Option-Fn-3", "Describe the item in the VoiceOver cursor"},
 		{"VO+K", "Control-Option-K", "Start keyboard help"},
 		{"VO+H", "Control-Option-H", "Open the VoiceOver Help menu"},

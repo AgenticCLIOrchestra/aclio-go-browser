@@ -119,6 +119,7 @@ var voCommandTable = []voCommand{
 	{"VO+S", "Navigation", "Read the current sentence"},
 	{"VO+W", "Navigation", "Read the current word"},
 	{"VO+C", "Navigation", "Read the current character"},
+	{"VO+T", "Navigation", "Speak text attributes"},
 	{"VO+Shift+PageDown", "Navigation", "Read the next paragraph"},
 	{"VO+Shift+PageUp", "Navigation", "Read the previous paragraph"},
 	{"VO+Shift+A", "Navigation", "Select all text in the VoiceOver cursor"},

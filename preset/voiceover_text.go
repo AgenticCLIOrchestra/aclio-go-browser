@@ -8,7 +8,7 @@ import (
 // VoiceOver Utility's Verbosity > Text settings
 // (https://support.apple.com/guide/voiceover/cpvouverbtext/mac), as
 // Preset's VoiceOverPunctuation, VoiceOverTypingEcho, VoiceOverCapitals,
-// VoiceOverDeleting and VoiceOverLinks set them. Each value is Apple's menu
+// VoiceOverDeleting, VoiceOverLinks and VoiceOverTextAttributes set them. Each value is Apple's menu
 // wording in lower case; the empty string is VoiceOver's default. VoiceOver's
 // Verbosity rotor (VO+V) changes them for the session.
 
@@ -93,6 +93,25 @@ func VoiceOverLinksSettings() []VoiceOverLinks {
 	return []VoiceOverLinks{VoiceOverLinksSpeak, VoiceOverLinksChangePitch, VoiceOverLinksPlayTone, VoiceOverLinksDoNothing}
 }
 
+// VoiceOverTextAttributes is VoiceOver's "When text attributes change"
+// setting: what it does before text whose bold, italic, underline or font
+// size differs from the text it read before.
+type VoiceOverTextAttributes string
+
+const (
+	// VoiceOverTextAttributesDoNothing is taken as the default (Apple doesn't
+	// state it; low confidence).
+	VoiceOverTextAttributesDoNothing VoiceOverTextAttributes = "do nothing"
+	VoiceOverTextAttributesPlayTone  VoiceOverTextAttributes = "play tone"
+	VoiceOverTextAttributesSpeak     VoiceOverTextAttributes = "speak attributes"
+)
+
+// VoiceOverTextAttributesSettings returns every VoiceOverTextAttributes, in
+// VoiceOver Utility's order.
+func VoiceOverTextAttributesSettings() []VoiceOverTextAttributes {
+	return []VoiceOverTextAttributes{VoiceOverTextAttributesDoNothing, VoiceOverTextAttributesPlayTone, VoiceOverTextAttributesSpeak}
+}
+
 // validateVoiceOverText reports each of p's VoiceOver text verbosity
 // settings that is neither empty (the default) nor one of VoiceOver's.
 func validateVoiceOverText(p Preset) []error {
@@ -107,5 +126,6 @@ func validateVoiceOverText(p Preset) []error {
 	check("VoiceOverCapitals", string(p.VoiceOverCapitals), slices.Contains(VoiceOverCapitalsSettings(), p.VoiceOverCapitals))
 	check("VoiceOverDeleting", string(p.VoiceOverDeleting), slices.Contains(VoiceOverDeletingSettings(), p.VoiceOverDeleting))
 	check("VoiceOverLinks", string(p.VoiceOverLinks), slices.Contains(VoiceOverLinksSettings(), p.VoiceOverLinks))
+	check("VoiceOverTextAttributes", string(p.VoiceOverTextAttributes), slices.Contains(VoiceOverTextAttributesSettings(), p.VoiceOverTextAttributes))
 	return errs
 }

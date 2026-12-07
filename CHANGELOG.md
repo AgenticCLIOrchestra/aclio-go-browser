@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.185.0] - 2026-12-07
+
+### Added
+- VoiceOver's `VO+T` ("Speak text attributes", Apple's text commands) says the attributes of the text at the VoiceOver cursor (the first text in its item, else its element): its size, then bold, italic, underline, strikethrough, its colour when it isn't black and "misspelled" for a spelling marker ("12 point, bold", "12 point, strikethrough, bright red text color"). The facts are NVDA+F's extraction (`formatJS`, the colour named by `preset.NVDAColorName`), which is what Chromium's attributed string gives VoiceOver (`ax_platform_node_cocoa.mm`). There's no font name: Chromium doesn't give VoiceOver the font family or name (crbug.com/41456329), so it can't say "16 point Helvetica" as other apps do. Apple publishes no wording, so the words are low confidence and live in `voWords`. The cursor stays, and NVDA hears nothing
+- VoiceOver Utility's Verbosity > Text > "When text attributes change" now takes effect: before text whose bold, italic, underline or font size differs from the text read before, as the VoiceOver cursor moves (VO+arrows and its other moves), VO+A reads, VO+L reads a line and the caret's echo passes text in a field, Speak Attributes says what changed ("bold", "not bold", "18 point"; low confidence), Play Tone `(sound: attribute tone)`, Do Nothing (taken as the default, as before) nothing. Set from the Verbosity rotor, the text at the cursor counts as the text read before
+- `preset.Preset`'s `VoiceOverTextAttributes` ("do nothing", "play tone", "speak attributes"), validated like `VoiceOverLinks` and set by `Run` through `session.SetVoiceOverTextAttributes`. The agent's prompt names it when it isn't the default
+- Keyboard help (`VO+K`) and the Commands menu list `VO+T` (`voCommandTable`)
+- NVDA is unchanged: NVDA+F and its formatting reporting share only the data extraction
+- `TestE2EVoiceOverTextCommands` (VO+T on heading, plain, bold, italic underlined and struck coloured text), `TestE2EVoiceOverVerbosityRotor` (Play Tone and Speak Attributes on VO+ArrowRight, VO+L, VO+A and a rich text editor's caret), `TestVoiceOverKeys`, `TestVoAttributesSpeech`, `TestVoAttrsChanged`, `TestValidateCustom` and `TestVoiceOverTextVerbosityInPrompt` cover it
+
+### Changed
+- The README, `agent/SCREEN_READER.md` and the agent's VoiceOver guide describe `VO+T` and the Text Attributes setting; the Verbosity rotor no longer says Text Attributes changes nothing
+
 ## [0.184.0] - 2026-12-07
 
 ### Fixed
@@ -2068,6 +2081,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.185.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.184.0...v0.185.0
 [0.184.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.181.0...v0.182.0
