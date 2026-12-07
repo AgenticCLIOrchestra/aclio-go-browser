@@ -119,9 +119,11 @@ const (
 	// voInputTimeWord is a time input's (Chromium's InputTime): AXTimeField.
 	// Low confidence.
 	voInputTimeWord = "time field"
-	// voSecureFieldWord is a password field's (AXState.Protected): AppKit's
-	// word for AXTextField with the AXSecureTextField subrole, as
-	// TetraLogical heard it (macOS 15.5, Chrome 139). Medium-high confidence.
+	// voSecureFieldWord is a password field's (AXState.Protected). Chromium
+	// gives no role description for it (AppKit's would be "secure text
+	// field"); VoiceOver rewords it, as it does "text field" to "edit text",
+	// and TetraLogical heard "secure edit text" (macOS 15.5, Chrome 139).
+	// Medium-high confidence.
 	voSecureFieldWord = "secure edit text"
 	// voFileUploadWord is a file input's, as TetraLogical heard it. Medium
 	// confidence.
@@ -682,7 +684,14 @@ func VoiceOverItem(lang Language, f BrowseField) string {
 	if name == "" {
 		name = f.Content
 	}
-	role := roleWord(element{role: f.Role, chromeRole: f.ChromeRole, state: f.AXState}, w)
+	e := element{role: f.Role, chromeRole: f.ChromeRole, state: f.AXState}
+	role := roleWord(e, w)
+	if popupWord(e) != "" {
+		// The rotor and Item Chooser list Chromium's AXRoleDescription, "pop
+		// up button", for a <select> and a popup button; the popup type as a
+		// state is only in focus speech.
+		role = "pop-up button"
+	}
 	if f.Role == "iframe" && role == "" {
 		role = "frame"
 	}

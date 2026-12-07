@@ -8,9 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.198.1] - 2026-12-07
 
 ### Fixed
-- VoiceOver's focus speech words these controls as Chrome hands them to VoiceOver on macOS (`preset/announce.go`: `roleWords`, `roleWord`, `stateWords`, `announceElement`). The VoiceOver cursor, rotor and Item Chooser (`preset.VoiceOverItem`) use the same words:
+- VoiceOver's focus speech words these controls as Chrome hands them to VoiceOver on macOS (`preset/announce.go`: `roleWords`, `roleWord`, `stateWords`, `announceElement`). The VoiceOver cursor, rotor and Item Chooser (`preset.VoiceOverItem`) use the same words, except that a `<select>` and a button with `aria-haspopup` are a "pop-up button" there (Chromium's role description, no popup state):
   - A search field (`role="searchbox"`, `<input type="search">`) is a "search text field", not a "search box": Chromium's `IDS_AX_ROLE_SEARCH_BOX` (`ui/strings/ax_strings.grd`) is "search box" on Windows only
-  - A password field (`AXState.Protected`) is a "secure edit text" (AppKit's `AXSecureTextField`, as TetraLogical heard it with macOS 15.5 and Chrome 139)
+  - A password field (`AXState.Protected`) is a "secure edit text": Chromium gives it no role description (AppKit's would be "secure text field"), VoiceOver rewords it, as TetraLogical heard it with macOS 15.5 and Chrome 139
   - A native `<select>` says its value, then its name, then "menu pop-up", "collapsed" / "expanded", "button" ("Medium", "Size", "menu pop-up", "collapsed", "button"), not "Size, Medium, collapsed, pop-up button"
   - A button with `aria-haspopup` says its popup's type as a state before "button" ("Share", "dialog pop-up", "button"; "menu pop-up" for `menu` and `true`, "listbox pop-up", "tree pop-up", "grid pop-up"), kept in one table (`voPopupWords`)
   - An unchecked radio button says "unselected" ("Red", "unselected", "radio button", "1 of 3"). Options, tree items and rows still say nothing when unselected

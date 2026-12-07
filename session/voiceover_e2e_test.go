@@ -1783,7 +1783,7 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 	}
 	browseStep(t, b, press("Escape"))
 	for _, w := range []string{"Email email", "Phone telephone", "Site url", "Born date picker", "Week week picker", "Ink color well",
-		"Query search text field", "PIN secure edit text", "Size button", "Photo file upload button"} {
+		"Query search text field", "PIN secure edit text", "Size pop-up button", "Photo file upload button"} {
 		if !slices.Contains(controls, w) {
 			t.Errorf("rotor's Form Controls %q, want %q among them", controls, w)
 		}
