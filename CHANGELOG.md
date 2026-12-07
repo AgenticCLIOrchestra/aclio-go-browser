@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.198.2] - 2026-12-07
+
+### Fixed
+- VO+ArrowDown / VO+ArrowUp ("Move the VoiceOver cursor down / up") outside a table's cells and a control VoiceOver is interacting with now move to the next / previous item of the rotor's current list in DOM order, as VO+Command+ArrowDown / ArrowUp and arrow-key Quick Nav's Down / Up do, instead of to the item on the line below / above by screen boxes (`voLineStep`, removed). VoiceOver Utility's Web > Navigation page says, for "Navigate webpages by: DOM order" (the default, and the only mode simulated): "Moving up and down in DOM mode is based on items included in the VoiceOver rotor when viewing webpages" ([Navigation tab](https://support.apple.com/guide/voiceover/navigation-tab-cpvouwebnavigation/mac))
+  - The list is the one VO+Command+ArrowRight / ArrowLeft or VO+U last chose; before any choice, the first, Headings (Apple doesn't say which: low confidence)
+  - The item is focused or spoken as a rotor jump does it (`voJump`); with none that way the cursor stays and VoiceOver plays `(sound: not found)`, as its other jumps do (Apple doesn't say: low confidence), instead of the boundary sound and "top line" / "bottom line"
+  - A table's cells (VO+ArrowDown / VO+ArrowUp down and up the column), a text field's lines and a slider's or stepper's increment / decrement while interacting are unchanged; NVDA doesn't hear VO keys, so it is unchanged
+- `TestE2EVoiceOverCursor` and `TestE2EVoiceOverCursorTable` expect the rotor's list (Headings, then Links) for VO+ArrowUp / VO+ArrowDown; the README, `agent/SCREEN_READER.md` and the VoiceOver command list (`voCommands`) describe it. Apple's command names in `voCommandTable` ("Move the VoiceOver cursor up / down") stay
+
 ## [0.198.1] - 2026-12-07
 
 ### Fixed
@@ -2287,6 +2296,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.198.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.1...v0.198.2
 [0.198.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.198.0...v0.198.1
 [0.198.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.197.0...v0.198.0
 [0.197.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.196.1...v0.197.0

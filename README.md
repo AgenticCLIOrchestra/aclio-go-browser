@@ -471,13 +471,16 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   **VO+C** says its column header, again reads the column from the cursor down (outside a table VO+C is the
   character, as above); **VO+Shift+T** says "row 3 of 3, column 2 of 3", again the table's size, "3 rows,
   3 columns". The cursor stays. Outside a table's cells VO+R, VO+Shift+T and VO+Command+Y do nothing, said in the
-  result; VO+ArrowUp / VO+ArrowDown move by line (below).
-- **VO+ArrowUp / VO+ArrowDown** ("Move the VoiceOver cursor up / down") outside a table's cells move to the item on
-  the line above / below, by the items' boxes on the screen: of the items (not groups) drawn wholly above / below the
-  cursor's, those on the nearest line, and of them the one nearest the cursor's left edge across (the first in reading
-  order on a tie); from a group, from its first item. The item is said as VO+ArrowRight says it (focus following onto
-  an item that can take focus); at the top / bottom line the cursor stays, with VoiceOver's boundary sound,
-  `(sound: boundary)`. Apple says only "move up / down": medium confidence on the line logic.
+  result; VO+ArrowUp / VO+ArrowDown move by the rotor's list (below).
+- **VO+ArrowUp / VO+ArrowDown** ("Move the VoiceOver cursor up / down") outside a table's cells and a control
+  VoiceOver is interacting with move to the previous / next item of the rotor's current list, in DOM order, as
+  VO+Command+ArrowUp / ArrowDown and arrow-key Quick Nav's Up / Down do: VoiceOver Utility's Web > Navigation
+  ([Navigation tab](https://support.apple.com/guide/voiceover/navigation-tab-cpvouwebnavigation/mac)) navigates webpages by DOM order
+  by default (the only mode simulated), where "Moving up and down in DOM mode is based on items included in the
+  VoiceOver rotor when viewing webpages". The list is the one VO+Command+ArrowRight / ArrowLeft or VO+U last chose;
+  before any choice, the first, Headings (Apple doesn't say which: low confidence). The item is focused or spoken as
+  a rotor jump does it. With none that way the cursor stays and VoiceOver plays its not-found sound,
+  `(sound: not found)`, as its other jumps do (Apple doesn't say: low confidence).
 - **VO+J** ("Jump to a linked item") moves the cursor to the first of the item's linked elements, as Chromium fills
   `AXLinkedUIElements` (`accessibilityLinkedUIElements` in `ax_platform_node_cocoa.mm`, in its order): its
   `aria-controls` targets, its `aria-flowto` targets, a same-page link's target (an id, an anchor's name, `#top` the
@@ -597,7 +600,7 @@ does nothing, and the action's result says VoiceOver is off.
 - **Sounds:** VoiceOver's sound effects (VoiceOver Utility › Audio, "Mute sound effects: Turn off VoiceOver sound
   effects. This option doesn't affect VoiceOver speech") go in its feed as NVDA's sounds do, `(sound: …)`, VoiceOver's
   alone: `(sound: not found)` when nothing is found, `(sound: boundary)` when the cursor can't move past an edge
-  (the page's first or last item, the top or bottom line, a table's edge), `(sound: interact)` and `(sound: stop
+  (the page's first or last item, a text field's first or last line, a table's edge), `(sound: interact)` and `(sound: stop
   interacting)` before what VO+Shift+ArrowDown / VO+Shift+ArrowUp say. Apple names none of them, so which play, and
   their names, are low confidence. A sound is not speech: VO+Z doesn't repeat it, VO+Shift+C doesn't copy it, the
   punctuation level leaves it alone, and it is never marked cut off nor cuts off speech.

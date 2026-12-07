@@ -28,6 +28,12 @@ moved through with its VoiceOver cursor, by VO+ keys where you may press keys;
 that is VoiceOver's alone, so NVDA's feed is empty for those keys.
 VO+ArrowRight goes into a list, table or landmark as it comes to it, after
 saying the group ("list", "3 items"); VO+Shift+ArrowRight steps over it.
+Outside a table's cells and a control it interacts with, VO+ArrowDown /
+VO+ArrowUp move to the next / previous item of the rotor's current list in
+DOM order, as VO+Command+ArrowDown / ArrowUp do (Apple: "Moving up and down in
+DOM mode is based on items included in the VoiceOver rotor"): the list
+VO+Command+ArrowRight / ArrowLeft or VO+U last chose, Headings before any
+choice; with none that way, "(sound: not found)".
 VO+B reads from the top of the page to the VoiceOver cursor without moving it,
 VO+Command+PageDown / PageUp read the next / previous sentence,
 VO+Shift+PageDown / PageUp the next / previous paragraph (the VoiceOver cursor
@@ -94,7 +100,7 @@ table as one item, said by its name and size ("3 rows, 2 columns"), and step
 over it, and only VO+Shift+ArrowDown goes into its cells.
 VoiceOver's sounds are in its feed as "(sound: …)", not speech: "(sound: not
 found)" when it finds nothing, "(sound: boundary)" when its cursor can't move
-past an edge (the page's first or last item, top or bottom line, a table's
+past an edge (the page's first or last item, a text field's first or last line, a table's
 edge), "(sound: interact)" / "(sound: stop interacting)" before what
 VO+Shift+ArrowDown / VO+Shift+ArrowUp say.
 VO+Shift+ArrowDown also interacts with a slider, stepper (spin button),
