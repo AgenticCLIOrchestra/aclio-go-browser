@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.211.0] - 2026-12-07
+
+### Added
+- Apple's Fn spellings of VoiceOver's Home / End / Page keys ([navigation commands](https://support.apple.com/guide/voiceover/navigation-commands-cpvokys04/mac), "On some keyboards, press": VO-Fn-Left Arrow for VO-Home, VO-Shift-Fn-Right Arrow for VO-Shift-End, VO-Command-Fn-Left Arrow for VO-Command-Home): a VO key with Fn and an arrow is the key it stands for on every Mac keyboard ([Mac keyboard shortcuts](https://support.apple.com/en-us/102650): Fn-Left / Right / Up / Down Arrow are Home / End / Page Up / Page Down), Fn dropped (`voFnArrow`), before VoiceOver handles it. So VO+Fn+ArrowRight does what VO+End does, VO+Shift+Fn+ArrowLeft what VO+Shift+Home does, VO+Shift+Fn+ArrowDown reads the next paragraph and VO+Command+Fn+ArrowLeft goes to the top of the page, in the VoiceOver cursor, a text field VoiceOver interacts with, a table's cells and the sentence and paragraph keys alike; repeats count across both spellings, and a VO key VO-Tab lets through reaches the page as Control+Option with the key it stands for
+- Keyboard help (VO+K) names such a key as Apple writes it ("Control-Option-Fn-Left Arrow") and says the command of the key it stands for
+- Apple's text commands page lists the Fn forms of Home and End with Shift swapped (VO-Fn-Left Arrow for VO-Shift-Home); the physical keys and the navigation page are followed, and the code says so
+
+### Fixed
+- VO+Fn+ArrowLeft / ArrowRight answered "VoiceOver command not simulated", and VO+Command+Fn+arrows turned the rotor or moved by it
+
+### Changed
+- Fn with an arrow is rewritten only in VO keys and the keys VoiceOver's menus and Quick Nav take. NVDA is unchanged: a key without VO reaches NVDA and the page as before. Fn plus a number key is still the function key
+- With a VoiceOver menu open (the rotor, for one), Fn with an arrow is Home / End / PageUp / PageDown, which the menus don't handle: it no longer moves the selection or switches the list
+- `TestParseKey`, `TestParseKeyVoiceOver`, `TestVoiceOverKeys`, `TestE2EVoiceOverCursor`, `TestE2EVoiceOverTextCommands`, `TestE2EVoiceOverCursorTable` and `TestE2EVoiceOverHelpMenus` cover it; the README, `agent/SCREEN_READER.md` and the agent's VoiceOver guide describe it
+
 ## [0.210.0] - 2026-12-07
 
 ### Added
@@ -2498,6 +2513,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.211.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.210.0...v0.211.0
 [0.210.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.208.0...v0.209.0
 [0.208.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.207.1...v0.208.0

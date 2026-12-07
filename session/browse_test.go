@@ -31,6 +31,7 @@ func TestParseKey(t *testing.T) {
 		"Fn+Tab":               {base: "Tab", fn: true},
 		"VO+Command+H":         {base: "h", vo: true, cmd: true},
 		"VO+Command+Shift+H":   {base: "h", vo: true, cmd: true, shift: true},
+		"VO+Fn+ArrowLeft":      {base: "ArrowLeft", vo: true, fn: true}, // VO-Home is voFnArrow's, not parseKey's
 		"VO+Q":                 {base: "q", vo: true},
 		"VO+Shift+Q":           {base: "q", vo: true, shift: true},
 	} {

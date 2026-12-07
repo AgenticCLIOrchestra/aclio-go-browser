@@ -48,7 +48,10 @@ moving to its first item; at the first or last paragraph a boundary sound,
 the cursor staying), VO+Shift+A selects the text of the item in the
 VoiceOver cursor (in a focused text field, all its text) and says it, then
 "selected", VO+Command+Home / End go to the first / last item of the page as
-VO+Shift+Home / End do, VO+Shift+I the
+VO+Shift+Home / End do (Apple's spelling for keyboards without these keys
+works too: Fn with ArrowLeft / ArrowRight / ArrowUp / ArrowDown is Home / End /
+PageUp / PageDown in a VO key, so VO+Fn+ArrowRight is VO+End and
+VO+Shift+Fn+ArrowDown VO+Shift+PageDown), VO+Shift+I the
 page's counts of headings, links, form controls, tables and landmarks, and
 VO+Command+N / F / ] (with Shift or [, back) move to the next auto web spot,
 frame or web spot (VO+Command+Shift+} sets one, pressed twice it is the

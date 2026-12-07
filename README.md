@@ -557,7 +557,8 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     tracking doesn't hear it (as VO+Shift+Space's).
   - **VO+Fn+F6** ("Read the selected item") reads the selected text: the focused text field's, or the page's (the
     selection NVDA+Shift+ArrowUp reads outside browse mode); with nothing selected, the not-found sound, `(sound: not found)`.
-  - Fn plus a number key stands in for the function key here too (`VO+Shift+Fn+3`, `VO+Fn+Command+4`, `VO+Fn+6`).
+  - Fn plus a number key stands in for the function key here too (`VO+Shift+Fn+3`, `VO+Fn+Command+4`, `VO+Fn+6`),
+    and Fn with an arrow for Home / End / PageUp / PageDown (`VO+Fn+ArrowRight` for `VO+End`).
 - **Page load** (`session/pageload.go`): when the active tab's top document finishes loading (`goTo`, a link, a
   reload; not an iframe, not a fragment change), the tab's VoiceOver cursor starts over. Chromium posts load-complete
   (`kAXLoadCompleteNotification`) on the root web area, and VoiceOver "responds to this notification by changing
@@ -1148,7 +1149,15 @@ parsed apart from NVDA's `NVDA+` / `Insert+`. A VO key is VoiceOver's alone: it 
 (it doesn't cut NVDA's speech off, and NVDA's last speech, clipboard reports and repeat counts are as they were), and
 what VoiceOver says goes in its feed only. VoiceOver is off whenever NVDA's mode isn't `Focus` (see NVDA's mode): a VO
 key then does nothing. Fn plus a number key stands in for the function key (`VO+Fn+3` for `VO+Fn+F3`); without Fn, F2 …
-F7 are the Mac's media keys and no VoiceOver command. From Apple's VoiceOver guide (navigation and general commands):
+F7 are the Mac's media keys and no VoiceOver command. Fn with ArrowLeft / ArrowRight / ArrowUp / ArrowDown is Home /
+End / PageUp / PageDown, as on every Mac keyboard, so Apple's spellings for keyboards without those keys ("VO-Fn-Left
+Arrow" for VO-Home, "VO-Shift-Fn-Right Arrow" for VO-Shift-End, "VO-Command-Fn-Left Arrow" for VO-Command-Home) do
+what the keys written out do: `VO+Shift+Fn+ArrowDown` reads the next paragraph, `VO+Command+Fn+ArrowDown` the next
+sentence, keyboard help (VO+K) names the key as written ("Control-Option-Fn-Left Arrow") with the command it stands
+for, and repeats count across both spellings. Apple's text commands page lists the Fn forms of Home and End with Shift
+swapped (VO-Fn-Left Arrow for VO-Shift-Home); the physical keys and the navigation page are followed instead. Only VO
+keys, and the keys VoiceOver's menus and Quick Nav take, are rewritten: NVDA and the page get any other key as it was.
+From Apple's VoiceOver guide (navigation and general commands):
 - **VO+Z** repeats VoiceOver's last spoken phrase: its last utterance (a focus change's whole announcement, a live
   region's text), not NVDA's.
 - **VO+Shift+C** copies the last spoken phrase to the clipboard, its parts joined by ", " ("Agree, checked,
