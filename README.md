@@ -1141,7 +1141,7 @@ F7 are the Mac's media keys and no VoiceOver command. From Apple's VoiceOver gui
   the screen" ("center of the screen" in the middle). Twice (VO-Fn-Command-F3-F3, "Hear the position of the current
   item and whether anything overlaps it") it says its box's top left on the screen as VO+Fn+F5-F5 words the pointer's,
   "x 120, y 340", then "nothing overlaps it", or "overlapped by" and the name of each other item (up to three, not one it
-  is in or holds) whose box covers part of it and is painted above it (not one drawn beneath it; a
+  is in or holds, nor one inside an item already listed: a dialog counts once, not with each item in it) whose box covers part of it and is painted above it (not one drawn beneath it; a
   click-through `pointer-events: none` overlay counts, and so does one below the fold: the order is the page's own
   paint order from a DOM snapshot, which the page's
   MutationObservers can't see). Apple doesn't document the words: low confidence, kept in `voWords`.
