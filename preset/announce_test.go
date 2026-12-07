@@ -402,6 +402,8 @@ func TestVoiceOverItem(t *testing.T) {
 		{BrowseField{Role: "doc-toc", Name: "Contents"}, "", "Contents table of contents"},
 		{BrowseField{Role: "searchbox", Name: "Find"}, "", "Find search text field"},
 		{BrowseField{Role: "textbox", Name: "PIN", AXState: AXState{Protected: true}}, "", "PIN secure edit text"},
+		{BrowseField{Role: "combobox", Name: "Size", AXState: AXState{RoleDescription: ptr("picker")}}, "", "Size picker"},
+		{BrowseField{Role: "button", Name: "Next", AXState: AXState{HasPopup: ptr("menu"), RoleDescription: ptr("Slide")}}, "", "Next slide"},
 		{BrowseField{Role: "combobox", Name: "Size"}, "", "Size pop-up button"},
 		{BrowseField{Role: "button", Name: "Share", AXState: AXState{HasPopup: ptr("dialog")}}, "", "Share pop-up button"},
 		{BrowseField{Role: "button", Name: "Photo", AXState: AXState{InputType: "file"}}, "", "Photo file upload button"},

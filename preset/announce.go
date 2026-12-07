@@ -686,7 +686,7 @@ func VoiceOverItem(lang Language, f BrowseField) string {
 	}
 	e := element{role: f.Role, chromeRole: f.ChromeRole, state: f.AXState}
 	role := roleWord(e, w)
-	if popupWord(e) != "" {
+	if popupWord(e) != "" && deref(f.AXState.RoleDescription) == "" {
 		// The rotor and Item Chooser list Chromium's AXRoleDescription, "pop
 		// up button", for a <select> and a popup button; the popup type as a
 		// state is only in focus speech.
