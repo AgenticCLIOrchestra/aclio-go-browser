@@ -1,11 +1,11 @@
 package session
 
 import (
-	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"reflect"
 	"testing"
 	"time"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -60,6 +60,8 @@ x.addEventListener('click', () => x.setAttribute('aria-expanded', x.getAttribute
 	// VO+Backslash on an unfocusable aria-expanded element.
 	browseStep(t, b, press("VO+ArrowRight"))
 	step("VO+Backslash", []string{"expanded"}, nil, press("VO+Backslash"))
+	// aria-disabled and aria-label changes are not value or expanded notifications.
+	step("aria-disabled and aria-label", nil, nil, js(`var x = document.getElementById('x'); x.setAttribute('aria-disabled', 'true'); x.setAttribute('aria-label', 'New')`))
 
 	// Rows added to the table the cursor is on.
 	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"table", "2 rows, 1 column"}) {

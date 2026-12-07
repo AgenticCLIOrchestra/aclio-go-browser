@@ -64,9 +64,6 @@ type voWatch struct {
 	backend, token int
 	// snap is the item as VoiceOver last heard of it, nil when unknown.
 	snap *preset.FocusedElement
-	// rows is the row count of the table it is in, when rowsKnown.
-	rows      int
-	rowsKnown bool
 }
 
 // voTablesSelector matches the tables a row count change is heard in.
@@ -90,15 +87,15 @@ func voCursorBackend(a *announcer) int {
 }
 
 // voMarkJS marks this node as the item under the VoiceOver cursor in its
-// document, and returns the table it is in (null for none).
+// document,.
 const voMarkJS = `function (token) {
   const an = window.__aclioAnnouncer;
-  return an && an.cursor ? an.cursor(this, token) : null;
+  if (an && an.cursor) an.cursor(this, token);
 }`
 
 // voWatchCursor has the page watch the item under the VoiceOver cursor,
 // when it moved since, while VoiceOver is on: the item's document marks it,
-// and what VoiceOver knows of it (the item, its table's row count) is noted.
+// and what VoiceOver knows of it is noted.
 // A mark left in another document carries an old token, so its entries are
 // dropped.
 func voWatchCursor(a *announcer) {
@@ -136,11 +133,6 @@ func voWatchCursor(a *announcer) {
 		w.snap = voAlone(a.last)
 	} else if fe, err := focusedOf(a.cdp, obj); err == nil && fe != nil {
 		w.snap = voAlone(fe)
-	}
-	if res.Result.ObjectID != "" {
-		if fe, err := focusedOf(a.cdp, res.Result.ObjectID); err == nil && fe != nil {
-			w.rows, w.rowsKnown = fe.TableRows, true
-		}
 	}
 }
 
@@ -202,9 +194,7 @@ func voCursorChange(a *announcer, src queueSource, js string) {
 	}
 	switch e.What {
 	case "rows":
-		known, before := w.rowsKnown, w.rows
-		w.rows, w.rowsKnown = fe.TableRows, true
-		if known && fe.TableRows != before && voiceOverOn(a) {
+		if voiceOverOn(a) {
 			sayVOOwn(a, voRowsSpeech(a.voAnnounce, fe.TableRows)...)
 		}
 	case "state":
