@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.189.0] - 2026-12-07
+
+### Added
+- NVDA+Control+D, NVDA+Control+B and NVDA+Control+O open NVDA's settings dialog on its Document Formatting, Browse Mode and Object Presentation panel (globalCommands' `activateDocumentFormattingDialog`, `activateBrowseModeDialog`, `activateObjectPresentationDialog`), in every mode, instead of answering that the command isn't simulated. A tester can now change settings that have no toggle key (`ReportArticles`, `ReportLandmarks`, `ReportTables`, `ReportTableHeaders`, `ReportTableCellCoords`, `IncludeLayoutTables`, `ReportObjectDescriptions`, `ReportPositionInfo`, `AutoPassThroughOnFocusChange`, `AutoSayAllOnPageLoad`, …) mid-session, as an NVDA user does
+- The dialog is NVDA's own window, as the Elements List and Find dialog are: keys go to it, not the page. Focus starts on the panel's first control (`setPostInitFocus`). The controls are `gui/settingsDialogs.py`'s (`DocumentFormattingPanel`, `BrowseModePanel`, `ObjectPresentationPanel`), in NVDA's order and with its labels, looked up through `nvdalocale`, but only those for settings `preset.NVDASettings` has: check boxes, combo boxes (Font attributes, Line indentation reporting, Headers, Native selection mode on page load, Progress bar output) and the browse mode spin controls. A control disabled in NVDA is skipped (Ignore blank lines with line indentation off, Link type with links off)
+- Tab and Shift+Tab move between the controls, then OK and Cancel; Space toggles a check box; the arrows choose a combo box's option or step a spin control, digits type over it; Alt plus an access key goes to its control. Enter (OK) saves the settings as each panel's `onSave` writes them, as `session.SetNVDASettings` would; Escape (Cancel) drops them. On closing NVDA speaks the document's focus again, as the Elements List's Escape does
+- NVDA speaks the controls as it speaks any object, with the dialog ("NVDA Settings: Document Formatting (normal configuration)", `_getDialogTitle`), the panel (a property page with its description) and the group box as focus enters them: "Articles", "check box", "not checked", "Alt plus C"
+- `TestE2ENVDASettingsPanels` (Articles saved with Enter, dropped with Escape; automatic focus mode for focus changes unticked keeps browse mode as Tab lands on a field) and `TestSettingsPanel` cover it
+
+### Changed
+- Input help still describes the three keys as before ("Shows NVDA's document formatting settings"). VoiceOver is unaffected: its settings and feed don't change
+- The README ("NVDA's settings", which lists the controls left out: Report tooltips, Small Caps, Comments, Spelling or grammar errors, Cell borders, Keep search history, the categories list, the Apply button and the others with no setting here) and `agent/SCREEN_READER.md` describe the keys
+
 ## [0.188.0] - 2026-12-07
 
 ### Added
@@ -2119,6 +2132,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.189.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.188.0...v0.189.0
 [0.188.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.185.0...v0.186.0
