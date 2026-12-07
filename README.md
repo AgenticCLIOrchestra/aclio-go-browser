@@ -1812,6 +1812,15 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   until changed, and Escape then reaches the page. Each switch between the two plays NVDA's sound, recorded in the NVDA
   feed as `(sound: focus mode)` / `(sound: browse mode)`. In browse mode a focus change reads the focused element
   content first and moves the reading cursor to it.
+- **NVDA+Space into focus mode** (NVDA's `toggleVirtualBufferPassThrough`, then `_set_disableAutoPassThrough`'s
+  `_focusLastFocusableObject`): NVDA turns focus mode on, then focuses the innermost focusable element at its
+  reading cursor, since the user "probably want[s] to interact with the focus". The NVDA feed has the sound (or
+  "Focus mode" with `PassThroughAudioIndication` off), then that element spoken as a focus change in focus mode (any
+  focus ancestors entered, then the element: "Go", "button"), and the keys that follow reach it. Focus doesn't move
+  when there is no focusable element at the cursor (plain text: only the sound), when it already has focus, or when it
+  is an application, dialog or embedded object (`_shouldSetFocusToObj`). VoiceOver, back on in focus mode, hears the
+  focus move as any. The `nvdaChangeMode` action to `Focus` only sets the mode and doesn't move focus: NVDA has no
+  such action, and it is also how VoiceOver is turned back on, which mustn't move the page's focus.
 - **Applications and dialogs** (NVDA's Chrome buffer's embedded apps, browseMode's `APPLICATION_ROLES`): a
   `role=application`, a `role=dialog` / `alertdialog` and an embedded object (`<embed>`, `<object>`) are outside the
   page's browse mode document:

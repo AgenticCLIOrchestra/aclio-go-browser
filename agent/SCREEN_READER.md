@@ -253,6 +253,12 @@ shown as "(sound: default beep)" in NVDA's feed, once per character. That is
 how NVDA users find out they aren't in a field: move focus into the field
 first. It is a sound, heard in any speech mode.
 
+NVDA+Space from browse mode to focus mode first moves the page's focus to
+the focusable element at NVDA's reading cursor, as NVDA does: the mode's
+sound, then that element spoken as focus ("Submit", "button"), and the keys
+that follow reach it. On plain text, or on the element that already has
+focus, focus stays where it is and only the sound plays.
+
 A line in NVDA's feed ending "(cut off)" is speech NVDA cut itself off from,
 as it does when it gets a key or focus moves on: the next key or focus move
 came straight after it, in the same batch of actions, so a user wouldn't have

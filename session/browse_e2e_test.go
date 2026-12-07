@@ -171,7 +171,8 @@ func TestE2EBrowseSamePageLink(t *testing.T) {
 // moves on to a button; typing in browse mode is quick navigation, not text.
 func TestE2EBrowseModeSwitching(t *testing.T) {
 	e2e(t)
-	b := openAnnouncing(t, liveServer(t), "/doc")
+	srv := liveServer(t)
+	b := openAnnouncing(t, srv, "/doc")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 
 	// Typing without focusing the field: letters are NVDA's keys.
@@ -226,6 +227,54 @@ func TestE2EBrowseModeSwitching(t *testing.T) {
 	nvda, _, results = browseStep(t, b, press("NVDA+Space"), press("Control+Home"), press("NVDA+ArrowDown"))
 	if len(nvda) == 0 || !strings.Contains(strings.Join(nvda, "|"), "Read the|same page|link|terms|first.") || !strings.Contains(results[len(results)-1], "say all") {
 		t.Errorf("say all: NVDA %q, results %q", nvda, results)
+	}
+
+	// NVDA+Space into focus mode focuses the element at the cursor
+	// (_set_disableAutoPassThrough's _focusLastFocusableObject): the
+	// sound, then the element's focus speech, and keys reach it.
+	active := func() string {
+		v, _ := b.active.Evaluate(`() => document.activeElement.id || document.activeElement.textContent`)
+		s, _ := v.(string)
+		return s
+	}
+	browseStep(t, b, press("Control+Home"))
+	if nvda, _, _ := browseStep(t, b, press("b")); !reflect.DeepEqual(nvda, []string{"Go", "button"}) || active() == "go" {
+		t.Fatalf("b to the button: NVDA %q, focus on %q", nvda, active())
+	}
+	// VoiceOver, back on in focus mode, hears the focus move as any.
+	nvda, vo, results = browseStep(t, b, press("NVDA+Space"))
+	if NVDAMode(b) != action.NVDAModeFocus || active() != "go" || !reflect.DeepEqual(nvda, []string{"(sound: focus mode)", "Go", "button"}) || !reflect.DeepEqual(vo, []string{"Go", "button", "To click this button, press Control-Option-Space."}) || len(results) != 1 || !strings.Contains(results[0], "focused the element at its cursor") {
+		t.Errorf("NVDA+Space on the button: mode %q, focus on %q, NVDA %q, VoiceOver %q, results %q", NVDAMode(b), active(), nvda, vo, results)
+	}
+	if _, err := b.active.Evaluate(`() => { document.getElementById('out').textContent = '' }`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b, press("Enter"))
+	if v, _ := b.active.Evaluate(`() => document.getElementById('out').textContent`); v != "Searched cats" {
+		t.Errorf("Enter after NVDA+Space on the button: out = %q", v)
+	}
+	// A link.
+	browseStep(t, b, press("NVDA+Space"), press("Control+Home"), press("k"))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Space")); active() != "terms" || !reflect.DeepEqual(nvda, []string{"(sound: focus mode)", "terms", "link"}) {
+		t.Errorf("NVDA+Space on the link: focus on %q, NVDA %q", active(), nvda)
+	}
+	// On the element already focused, and on plain text, focus stays: only
+	// the sound.
+	browseStep(t, b, press("NVDA+Space"))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Space")); active() != "terms" || !reflect.DeepEqual(nvda, []string{"(sound: focus mode)"}) {
+		t.Errorf("NVDA+Space on the focused link: focus on %q, NVDA %q", active(), nvda)
+	}
+	browseStep(t, b, press("NVDA+Space"), press("Control+Home"))
+	nvda, _, results = browseStep(t, b, press("NVDA+Space"))
+	if active() != "terms" || !reflect.DeepEqual(nvda, []string{"(sound: focus mode)"}) || len(results) != 1 || !strings.Contains(results[0], "switched to focus mode: keys reach the page") {
+		t.Errorf("NVDA+Space on the heading: focus on %q, NVDA %q, results %q", active(), nvda, results)
+	}
+	// A focus handler that moves focus on: the element at the cursor
+	// doesn't keep focus, so the result doesn't claim it did.
+	browseStep(t, b, press("NVDA+Space"), goTo(srv.URL+"/redirect"), press("Control+Home"))
+	nvda, _, results = browseStep(t, b, press("NVDA+Space"))
+	if active() != "o" || !reflect.DeepEqual(nvda, []string{"(sound: focus mode)", "Other", "button"}) || len(results) != 1 || strings.Contains(results[0], "focused the element at its cursor") || !strings.Contains(results[0], "switched to focus mode: keys reach the page") {
+		t.Errorf("NVDA+Space on the redirecting button: focus on %q, NVDA %q, results %q", active(), nvda, results)
 	}
 }
 

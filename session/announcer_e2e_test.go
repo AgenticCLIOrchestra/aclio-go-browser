@@ -23,6 +23,7 @@ import (
 func liveServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	pages := map[string]string{
+		"/redirect":  `<!doctype html><title>Redirect</title><button onfocus="document.getElementById('o').focus()">Alpha</button><button id="o">Other</button>`,
 		"/blank":     `<!doctype html><title>Blank</title><body></body>`,
 		"/autofocus": `<!doctype html><title>Autofocus</title><p>Top</p><input aria-label="Search"><script>document.querySelector('input').focus()</script>`,
 		"/form": `<!doctype html><title>Form</title><main><form aria-label="Prefs">

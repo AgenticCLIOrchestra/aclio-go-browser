@@ -625,8 +625,11 @@ func docFirstFocus(a *announcer, st *nvdaState) {
 // Focus), as nvdaChangeMode does. Any mode but Focus turns VoiceOver off,
 // Focus turns it back on. What was queued before the change is processed
 // first, so it keeps who said it. Entering browse mode puts the reading
-// cursor where focus is. One-key pass-through lasts one key, then NVDA is
-// back in the mode it was in.
+// cursor where focus is. Entering focus mode only sets the mode: unlike
+// NVDA+Space (see focusAtCursor), it doesn't focus the element at the
+// reading cursor. NVDA has no such action, and Focus is also how VoiceOver
+// is turned back on, which mustn't move the page's focus. One-key
+// pass-through lasts one key, then NVDA is back in the mode it was in.
 func setNVDAMode(b *Browser, m action.NVDAMode) error {
 	m, err := action.ResolveNVDAMode(m)
 	if err != nil {
@@ -1679,7 +1682,18 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 					_ = updateAppSelection(a, buf)
 				}
 			}
+			// script_toggleVirtualBufferPassThrough: pass-through on first,
+			// then disableAutoPassThrough, which focuses the element at the
+			// cursor (_set_disableAutoPassThrough): its focus is spoken after
+			// the sound, in focus mode.
 			switchMode(a, st, action.NVDAModeFocus, false)
+			moved, err := focusAtCursor(a)
+			if err != nil {
+				return true, nil, err
+			}
+			if moved {
+				return handled("NVDA switched to focus mode and focused the element at its cursor: keys reach it.")
+			}
 			return handled("NVDA switched to focus mode: keys reach the page.")
 		}
 		switchMode(a, st, action.NVDAModeBrowse, false)
@@ -2651,25 +2665,38 @@ func focusableAtCursor(a *announcer, buf *vbuf) (int, string, *preset.FocusedEle
 
 // focusSilently focuses the element with backendDOMNodeId id (CDP object
 // obj) as NVDA focuses the element at its cursor itself: the focus overlaps
-// the cursor, so nothing is said. Already focused, nothing happens. Its
-// focus event is handled before the key that follows.
+// the cursor, so nothing is said in browse mode (in focus mode, as
+// focusAtCursor calls it, the focus is spoken). Already focused, nothing
+// happens. Its focus event is handled before the key that follows.
 func focusSilently(a *announcer, id int, obj string) error {
+	_, err := focusKept(a, id, obj)
+	return err
+}
+
+// focusKept is focusSilently, reporting whether the element still had
+// focus when its focus() returned: false when a focus handler sent focus
+// elsewhere (or it couldn't take it). Already focused, it reports true.
+func focusKept(a *announcer, id int, obj string) (bool, error) {
 	st := a.nvda
 	if a.last != nil && a.last.NodeID == id {
-		return nil
+		return true, nil
 	}
 	st.pendingFocus = id
 	defer func() { st.pendingFocus = 0 }()
-	var out map[string]any
+	var out struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
 	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
 		"objectId":            obj,
 		"functionDeclaration": focusJS,
 		"returnByValue":       true,
 	}, &out); err != nil {
-		return err
+		return false, err
 	}
 	processLocked(a)
-	return nil
+	return out.Result.Value, nil
 }
 
 // caretPassThrough is browseMode's _set_selection for a caret move with
@@ -2817,6 +2844,38 @@ func passThrough(a *announcer, buf *vbuf) error {
 		return err
 	}
 	return focusSilently(a, buf.nodes[n].ax.BackendNodeID, obj)
+}
+
+// focusAtCursor is browseMode's _focusLastFocusableObject as entering focus
+// mode by hand calls it (_set_disableAutoPassThrough: "since the user is
+// switching to focus mode, they probably want to interact with the focus,
+// so sync the focus here"): the innermost focusable element at the cursor is
+// focused, unless it is the document itself, an application or embedded
+// object (_shouldSetFocusToObj) or focused already. NVDA is in focus mode
+// by then, so its focus event isn't the silent one focusSilently gives in
+// browse mode (announceFocus's pendingFocus overlap is browse mode's only):
+// event_gainFocus with passThrough on speaks it as any focus
+// (_replayFocusEnteredEvents, then nextHandler), after the mode's sound.
+// It reports whether focus ended on that element.
+func focusAtCursor(a *announcer) (bool, error) {
+	if a.cdp == nil {
+		return false, nil
+	}
+	buf, err := vbufFor(a)
+	if err != nil {
+		return false, err
+	}
+	n, obj, _, err := focusableAtCursor(a, buf)
+	if err != nil || n < 0 || n == buf.root || embeddedApp(buf, n) {
+		return false, err
+	}
+	id := buf.nodes[n].ax.BackendNodeID
+	if a.last != nil && a.last.NodeID == id {
+		return false, nil
+	}
+	// A focus handler may have sent focus elsewhere: only report the move
+	// when the element at the cursor kept it.
+	return focusKept(a, id, obj)
 }
 
 // focusJS focuses an element, reporting whether it took focus (an element
