@@ -418,9 +418,11 @@ func setCachedAt(m map[int]NVDACachedStates, i int, c *NVDACachedStates) map[int
 }
 
 // NVDAAncestorStatesAfter is which focus ancestors NVDA has had a state
-// change for once it has said AnnounceNVDA(loc, s, cur, prev)
-// (cur.LastAncestorStates, when cur.TrackAncestorStates, is the set
-// before).
+// change for, and the states it last spoke that Chromium changes silently
+// (Cached, DescendantCached), once it has said AnnounceNVDA(loc, s, cur,
+// prev) (cur.LastAncestorStates, when cur.TrackAncestorStates, is the set
+// before; callers must feed the result back through it, or deferred speech
+// like "required invalid entry" is lost).
 func NVDAAncestorStatesAfter(s *NVDASettings, cur, prev *FocusedElement) NVDAAncestorStates {
 	return speechNVDA(nil, settingsOrDefaults(s), cur, prev).ancestors
 }
@@ -451,7 +453,8 @@ func cellStateBefore(s NVDASettings, cur, prev *FocusedElement) NVDATableCellSta
 // nvdaSpeech is what NVDA says for a focus change or a change on the
 // focused element (its speak calls, said), the table cell it last spoke
 // after it (NVDATableCellAfter), the focus ancestors it has had a state
-// change for (NVDAAncestorStatesAfter), and cancelAt: how many of said's
+// change for and the silently changed states it last spoke
+// (NVDAAncestorStatesAfter), and cancelAt: how many of said's
 // utterances come before NVDA cancelled its speech, focus entering a menu
 // (NVDAFocusCancel), -1 when it didn't.
 type nvdaSpeech struct {

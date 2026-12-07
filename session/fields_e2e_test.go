@@ -340,7 +340,9 @@ func TestE2EFieldLiveValidation(t *testing.T) {
 		{"invalid", `() => document.getElementById('e').setAttribute('aria-invalid', 'true')`, nil, []string{"invalid data"}},
 		{"required", `() => document.getElementById('e').setAttribute('aria-required', 'true')`, []string{"required", "invalid entry"}, []string{"required"}},
 	} {
-		b.active.Evaluate(c.script)
+		if _, err := b.active.Evaluate(c.script); err != nil {
+			t.Fatal(err)
+		}
 		if nvda, vo, _ := browseStep(t, b); !reflect.DeepEqual(nvda, c.nvda) && (len(nvda) != 0 || len(c.nvda) != 0) || !reflect.DeepEqual(vo, c.vo) && (len(vo) != 0 || len(c.vo) != 0) {
 			t.Errorf("%s: NVDA %q VoiceOver %q, want NVDA %q VoiceOver %q", c.name, nvda, vo, c.nvda, c.vo)
 		}
