@@ -198,7 +198,17 @@ field types "h", and NVDA+Control+F reaches the page as Control+F. In focus
 mode browse mode's own NVDA+ keys (NVDA+V, NVDA+Control+F, NVDA+F3,
 NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space and
 NVDA+Control+Alt+arrows) are such keys. NVDA's own windows (its
-Elements List, Find dialog and message windows) keep every key.
+Elements List, Find dialog, settings dialog and message windows) keep every key.
+
+NVDA+Control+D, NVDA+Control+B and NVDA+Control+O open NVDA's settings
+dialog on its Document Formatting, Browse Mode and Object Presentation
+panels, as an NVDA user changes what NVDA reports: "Articles", "Landmarks
+and regions", "Tables", "Include layout tables", "Report object
+descriptions", "Automatic focus mode for focus changes" and the like. Focus
+starts on the panel's first control; Tab and Shift+Tab move between them,
+Space toggles a check box, the arrows change a combo box or a number. Enter
+(OK) saves the settings, Escape (Cancel) drops them; either way NVDA reads
+where you are in the page again. VoiceOver hears none of it.
 
 When the page calls `alert()`, `confirm()` or `prompt()`, or asks before you
 leave it (`beforeunload`), the browser shows its own dialog: titled "<site>

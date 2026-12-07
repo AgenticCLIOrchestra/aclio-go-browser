@@ -142,6 +142,9 @@ type nvdaState struct {
 	// activated or moved to; ElementsListDialog.lastSelectedElementType).
 	dialog       *elementsList
 	elementsType int
+	// settingsPanel is NVDA's settings dialog while it is open on one of
+	// its panels (see settingspanel.go).
+	settingsPanel *settingsPanel
 	// keys is the keyboard's Caps Lock, Num Lock and Scroll Lock state
 	// (see togglekeys.go), all off to start with.
 	keys toggles
@@ -1414,6 +1417,18 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return handled(elementsListKey(a, buf, k))
 	}
+	// So does its settings dialog (see settingspanel.go).
+	if st.settingsPanel != nil {
+		if a.cdp == nil {
+			st.settingsPanel = nil
+			return handled("NVDA's settings dialog closed without saving: there is no page.")
+		}
+		buf, err := vbufFor(a)
+		if err != nil {
+			return true, nil, err
+		}
+		return handled(settingsPanelKeyPressed(a, buf, k))
+	}
 	// So do its Find dialog and "0 matches" message box (see find.go).
 	if st.find != nil || st.notFound != "" {
 		if a.cdp == nil {
@@ -1560,6 +1575,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		openElementsList(a, buf)
 		return handled("NVDA opened its Elements List: keys go to it (Tab between its controls, arrows in the tree, type to search or, in the filter field, to filter; Enter activates or moves to the element, Escape closes it).")
+	}
+	// NVDA+Control+D, B and O open NVDA's settings dialog on its Document
+	// Formatting, Browse Mode and Object Presentation panels, in every mode.
+	if kind, ok := settingsPanelKey(k); ok {
+		openSettingsPanel(a, kind)
+		return handled("NVDA opened its settings dialog on its " + settingsPanels[kind].title + " panel: keys go to it (Tab and Shift+Tab between its controls, Space toggles a check box, arrows change a combo box or a spin control; Enter is OK, saving the settings, Escape is Cancel, dropping them).")
 	}
 	// NVDA+Alt+M, math interaction, in every mode (see math.go).
 	if k.nvda && k.alt && !k.shift && !k.ctrl && !k.meta && strings.EqualFold(k.base, "m") {
@@ -1913,8 +1934,8 @@ func nvdaTakesKeys(b *Browser) bool {
 	if b.announcer == nil {
 		return false
 	}
-	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.find != nil || b.nvda.notFound != "" || b.nvda.message != nil || b.nvda.jsDialog != nil) {
-		return true // NVDA's Elements List, Find dialog or message box, or a JavaScript dialog, has the keys
+	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.notFound != "" || b.nvda.message != nil || b.nvda.jsDialog != nil) {
+		return true // NVDA's Elements List, settings dialog, Find dialog or message box, or a JavaScript dialog, has the keys
 	}
 	switch NVDAMode(b) {
 	case action.NVDAModeBrowse, action.NVDAModeNativeSelection, action.NVDAModeOneKeyPass, action.NVDAModeInputHelp:
@@ -1942,7 +1963,7 @@ func typeThroughNVDA(b *Browser, text string) (*string, error) {
 			ch = "Enter"
 		}
 		cutOffForKey(b, ch)
-		if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.find != nil || b.nvda.message != nil) {
+		if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.message != nil) {
 			// NVDA's own dialog takes the typing: what it made of it is
 			// spoken, and none of it is the page's.
 			setTypingBurst(b, i > 0)

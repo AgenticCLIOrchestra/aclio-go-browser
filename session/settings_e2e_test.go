@@ -217,3 +217,69 @@ func TestE2EFocusMovesNavigatorObject(t *testing.T) {
 		t.Errorf("navigator object after focus moved with NVDA+7 off: NVDA %q, want One", nvda)
 	}
 }
+
+// NVDA's settings dialog (NVDA+Control+D, NVDA+Control+B): keys go to it,
+// VoiceOver hearing none of it. Tab to Articles, Space ticks it and Enter
+// (OK) saves it: an article is announced in browse mode. Escape (Cancel)
+// drops it instead. Unticking automatic focus mode for focus changes keeps
+// browse mode as Tab lands on a field.
+func TestE2ENVDASettingsPanels(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<article><p>Hello</p></article><p>After</p><input aria-label="Name">'`))
+	TakeAnnouncements(b)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	// tabTo tabs through the dialog to the control labelled label.
+	tabTo := func(label string) {
+		t.Helper()
+		for range 40 {
+			nvda, vo, _ := browseStep(t, b, press("Tab"))
+			if len(vo) != 0 {
+				t.Errorf("VoiceOver heard the dialog: %q", vo)
+			}
+			if slices.Contains(nvda, label) {
+				return
+			}
+		}
+		t.Fatalf("Tab never reached %q", label)
+	}
+	articles := func(ok string) []string {
+		t.Helper()
+		nvda, vo, _ := browseStep(t, b, press("NVDA+Control+D"))
+		if want := []string{"NVDA Settings: Document Formatting (normal configuration)", "dialog", "Document Formatting", "property page"}; len(nvda) < 4 || !reflect.DeepEqual(nvda[:4], want) || len(vo) != 0 {
+			t.Errorf("NVDA+Control+D: NVDA %q (VoiceOver %q), want %q first", nvda, vo, want)
+		}
+		tabTo("Articles")
+		if nvda, _, _ := browseStep(t, b, press("Space")); !reflect.DeepEqual(nvda, []string{"checked"}) {
+			t.Errorf("Space on Articles: NVDA %q, want checked", nvda)
+		}
+		if nvda, vo, _ := browseStep(t, b, press(ok)); !slices.Contains(nvda, "document") || len(vo) != 0 {
+			t.Errorf("%s: NVDA %q (VoiceOver %q), want the document again", ok, nvda, vo)
+		}
+		nvda, _, _ = browseStep(t, b, press("Control+Home"))
+		return nvda
+	}
+	if got, want := articles("Escape"), []string{"Hello"}; !reflect.DeepEqual(got, want) || NVDASettings(b).ReportArticles {
+		t.Errorf("Escape: the top line %q, want %q (articles %v)", got, want, NVDASettings(b).ReportArticles)
+	}
+	if got, want := articles("Enter"), []string{"article", "Hello"}; !reflect.DeepEqual(got, want) || !NVDASettings(b).ReportArticles {
+		t.Errorf("Enter: the top line %q, want %q (articles %v)", got, want, NVDASettings(b).ReportArticles)
+	}
+
+	nvda, vo, _ := browseStep(t, b, press("NVDA+Control+B"))
+	if len(nvda) < 2 || nvda[0] != "NVDA Settings: Browse Mode (normal configuration)" || len(vo) != 0 {
+		t.Errorf("NVDA+Control+B: NVDA %q (VoiceOver %q)", nvda, vo)
+	}
+	tabTo("Automatic focus mode for focus changes")
+	if nvda, _, _ := browseStep(t, b, press("Space")); !reflect.DeepEqual(nvda, []string{"not checked"}) {
+		t.Errorf("Space on automatic focus mode: NVDA %q, want not checked", nvda)
+	}
+	browseStep(t, b, press("Enter"))
+	if NVDASettings(b).AutoPassThroughOnFocusChange {
+		t.Error("automatic focus mode for focus changes still on after OK")
+	}
+	browseStep(t, b, press("Control+Home"), press("Tab"))
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("Tab onto the field: mode %q, want browse", got)
+	}
+}
