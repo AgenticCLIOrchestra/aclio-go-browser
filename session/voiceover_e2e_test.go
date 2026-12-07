@@ -2581,7 +2581,7 @@ func TestE2EVoiceOverInlineTerm(t *testing.T) {
 			t.Errorf("VoiceOver said %q", bad)
 		}
 	}
-	for _, want := range []string{"R1|term|1 of 2", "R2|term|2 of 2"} {
+	for _, want := range []string{"R1|term|1 of 2", "R2|term|2 of 2", "widget|term", "gadget|term"} {
 		if !heard[want] {
 			t.Errorf("VoiceOver never said %q; heard %v", want, heard)
 		}
