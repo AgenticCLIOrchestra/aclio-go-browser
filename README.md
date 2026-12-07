@@ -334,10 +334,10 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   the control (press VO-Shift-Down Arrow …)", "Then increase or decrease the setting (use the VO and arrow keys …)",
   "stop interacting with the control (press VO-Shift-Up Arrow …)"): **VO+Shift+ArrowDown** on a slider, a stepper (spin
   button), a splitter (a focusable separator with a value), a text field, a text area or a contenteditable plays
-  `(sound: interact)` and the cursor remembers the control, as the hints of a slider, stepper and splitter say ("To
-  begin interacting with this slider, press Control-Option-Shift-Down Arrow."); **VO+Shift+ArrowUp** stops, the cursor staying on it, with
-  `(sound: stop interacting)` and "out of" and its role ("out of slider", "out of stepper"), as for a group. Moving the
-  cursor off the control (or focus moving it) stops interacting too. While VoiceOver interacts:
+  `(sound: interact)` and the cursor remembers the control, as their hints say ("To begin interacting with this
+  slider/stepper/splitter, press Control-Option-Shift-Down Arrow."); **VO+Shift+ArrowUp** stops, the cursor staying on
+  it, with `(sound: stop interacting)` and "out of" and its role ("out of slider", "out of stepper"), as for a group.
+  Moving the cursor off the control (or focus moving it) stops interacting too. While VoiceOver interacts:
   - with a slider or stepper, **VO+ArrowUp / VO+ArrowRight** do Chromium's Increment action and **VO+ArrowDown /
     VO+ArrowLeft** its Decrement, as the Actions menu does (a native range or number input steps its value, firing
     `input` and `change`; an ARIA one gets the arrow key Chromium synthesizes). The new value is said as focus speech
