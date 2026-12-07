@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.187.0] - 2026-12-07
+
+### Fixed
+- Each tab is its own NVDA browse mode document (a BrowseModeDocumentTreeInterceptor per Chrome document, whose buffer stays alive while its tab is hidden). Its mode (browse or focus, and whether NVDA entered focus mode by itself), reading cursor, selection, format cache and the element last focused there are kept per tab, next to its native selection mode, and switching back restores them. Before, NVDA's mode was one for all tabs and the cursor went back to the top of every tab entered
+- Coming back to a tab NVDA has been in is spoken as browseMode's `event_treeInterceptor_gainFocus` speaks it: `reportPassThrough`'s sound when the tab's mode differs from the one NVDA was in (heard first; its words, with the sound setting off, after the rest in browse mode and before "<title> document" in focus mode), then in browse mode "<title> document" (`speakObject(rootNVDAObject, FOCUS)`) and the selected text, "selected …" (`speakPreselectedText`), or the line at the cursor (`speakTextInfo`, `UNIT_LINE`). The focus event for the element NVDA last saw focused there is ignored (`event_gainFocus`: `_lastFocusObj == obj`), so the cursor doesn't jump; focus that moved while the tab was hidden is spoken as any focus change. In focus mode the focus is spoken as before, and "<title> document" when the document has it, where nothing was said. Speech mode and sleep apply; a tab entered for the first time, or whose document changed while hidden (another address, or the same one loaded again, as by a reload), still has its first focus (`docFirstFocus`, the page load)
+- Single letter navigation (NVDA+Shift+Space) is kept per tab too, as NVDA keeps `singleLetterNavEnabled` on each browse mode document: turned off in one tab, it stays off there and is unchanged in the others; a tab entered for the first time or after a reload has it on
+- VoiceOver is unchanged: its own per-tab cursor handling and its feed are as before
+- The new `TestE2ETabSwitchNVDA` covers it
+
+### Changed
+- The README's tab switching describes it
+
 ## [0.186.0] - 2026-12-07
 
 ### Added
@@ -2093,6 +2105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.187.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.184.0...v0.185.0
 [0.184.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.183.0...v0.184.0

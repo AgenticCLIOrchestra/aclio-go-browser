@@ -213,11 +213,16 @@ type nvdaState struct {
 	// new one starts with it off (see pageLoad), and tabNative keeps each
 	// other tab's while it isn't active (see attachAnnouncer). focusedDocs
 	// marks each tab whose document has had NVDA's first focus
-	// (_hadFirstGainFocus, see docFirstFocus).
+	// (_hadFirstGainFocus, see docFirstFocus). tabDocs keeps the rest of
+	// each other tab's browse mode document (its mode, cursor, selection and
+	// last focus, see tabdoc.go), and enterFocus is the element NVDA last saw
+	// focused in the tab just entered, whose focus event NVDA ignores.
 	sel         *selection
 	native      bool
 	tabNative   map[playwright.Page]bool
 	focusedDocs map[playwright.Page]bool
+	tabDocs     map[playwright.Page]tabDoc
+	enterFocus  int
 	// clipboard is the text on the clipboard, as NVDA+C reads it: what NVDA
 	// or the page copied last (see announcerJS); "" until something is.
 	clipboard string
@@ -568,6 +573,16 @@ func switchMode(a *announcer, st *nvdaState, m action.NVDAMode, auto bool) {
 	if a == nil || old == m {
 		return
 	}
+	reportPassThrough(a, st, old, m)
+	if m == action.NVDAModeBrowse {
+		docFirstFocus(a, st) // the start page's first browse mode, say
+	}
+}
+
+// reportPassThrough is browseMode.reportPassThrough for a change from mode
+// old to m: between browse and focus mode, the mode's sound or, with
+// passThroughAudioIndication off, its name.
+func reportPassThrough(a *announcer, st *nvdaState, old, m action.NVDAMode) {
 	sound := nvdaSettingsOf(st).PassThroughAudioIndication
 	switch {
 	case old == action.NVDAModeBrowse && m == action.NVDAModeFocus && sound:
@@ -578,9 +593,6 @@ func switchMode(a *announcer, st *nvdaState, m action.NVDAMode, auto bool) {
 		sayNVDA(a, "(sound: browse mode)")
 	case old == action.NVDAModeFocus && m == action.NVDAModeBrowse:
 		sayNVDA(a, tr(a, "Browse mode"))
-	}
-	if m == action.NVDAModeBrowse {
-		docFirstFocus(a, st) // the start page's first browse mode, say
 	}
 }
 
