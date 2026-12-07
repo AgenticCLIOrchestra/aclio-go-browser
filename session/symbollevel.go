@@ -317,6 +317,9 @@ func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announc
 		if normalize {
 			processed = unicodeNormalize(processed)
 		}
+		// An embedded object character (U+FFFC) the locale's symbols left
+		// is nothing to the synthesizer.
+		processed = strings.ReplaceAll(processed, "￼", " ")
 		if processed == it.Text {
 			out = append(out, it)
 			continue

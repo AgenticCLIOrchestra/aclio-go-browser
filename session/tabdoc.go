@@ -168,7 +168,9 @@ func enterTabDoc(a *announcer, st *nvdaState, d tabDoc, was action.NVDAMode) {
 		sayNVDA(a, strings.TrimSpace(title), document)
 		sayDocCursor(a)
 	} else if where == "document" {
-		sayNVDA(a, strings.TrimSpace(title), document) // the document has focus
+		// The document has focus: spoken with its text (doctext.go).
+		sayNVDA(a, strings.TrimSpace(title), document)
+		sayDocText(a, nil)
 	}
 	if was != "" && !sound && d.mode == action.NVDAModeBrowse {
 		reportPassThrough(a, st, was, d.mode) // a message, queued after

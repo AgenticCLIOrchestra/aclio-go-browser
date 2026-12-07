@@ -17,7 +17,7 @@ import (
 // nothing, and hands it the key; a collapsed one puts NVDA in focus mode,
 // with its sound, then the page expands it ("expanded"). Focus landing on
 // it again next brings NVDA back to browse mode; focus lost to the document
-// first ("<title> document") forgets it, NVDA staying in focus mode.
+// first ("<title> document" and its first line) forgets it, NVDA staying in focus mode.
 // Anywhere else the keys move by sentence.
 func TestE2ECollapseOrExpand(t *testing.T) {
 	e2e(t)
@@ -66,6 +66,14 @@ c.addEventListener('keydown', (e) => {
 	if got := NVDAMode(b); got != action.NVDAModeFocus {
 		t.Errorf("mode after focus returned = %q, want focus", got)
 	}
+	// With text directly in the body, the document's first line follows
+	// "document" (getObjectSpeech, doctext.go); the paragraph before was an
+	// embedded object, unspoken.
+	browseStep(t, b, js(`document.body.prepend("Choose ")`))
+	if nvda, _, _ := browseStep(t, b, press("Enter"), wait); !reflect.DeepEqual(nvda, []string{"Expand", "document", "Choose", "City", "combo box", "collapsed", "blank"}) {
+		t.Errorf("Enter with text in the body: NVDA %q", nvda)
+	}
+	browseStep(t, b, js(`document.body.firstChild.remove()`))
 	// VoiceOver's VO-Backslash opens and closes a disclosure triangle (a
 	// <summary>) by clicking it; the state change is heard as any is, as
 	// when Enter toggles it (the <details> element's open attribute: NVDA

@@ -15,7 +15,8 @@ import (
 // (role application, dialog or alertdialog) or an embedded object is
 // outside it (browseMode's APPLICATION_ROLES, gecko_ia2's embedded apps):
 // with focus in one, NVDA focuses the page's document and speaks it as focus
-// coming back ("<title> document" and the cursor's line in browse mode).
+// coming back ("<title> document" and the cursor's line in browse mode, the
+// document's text in focus mode: doctext.go).
 // Anywhere else there is no document around the page's, so nothing happens.
 
 // embeddedAppRoles are the roles whose element is outside the page's browse

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
@@ -301,6 +302,12 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 	// A rich text editor's line at its caret, with its fields.
 	if fe != nil && fe.Caret != nil && fe.Caret.Rich && fe.Caret.Selected == "" && fe.Value != nil && strings.TrimSpace(*fe.Value) != "" {
 		richObjectLine(a, fe)
+	}
+	// The document itself in focus mode: its text (doctext.go). In browse
+	// mode, the root of a browse mode document not passing keys through
+	// reports none.
+	if fe == nil && a.nvda != nil && modeOf(a.nvda) == action.NVDAModeFocus {
+		sayDocText(a, nil)
 	}
 	return nil
 }

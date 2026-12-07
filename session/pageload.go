@@ -99,7 +99,9 @@ func pageLoad(a *announcer, js string) {
 	if !set.EnableOnPageLoad {
 		switchMode(a, st, action.NVDAModeFocus, false)
 		if a.last == nil {
+			// The document as focus, with its text (doctext.go).
 			sayNVDA(a, title, document)
+			sayDocText(a, nil)
 		}
 		return
 	}

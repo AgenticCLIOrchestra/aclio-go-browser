@@ -14,7 +14,8 @@ const focusLostPage = `<!doctype html><html lang="en"><head><title>Lost</title><
 // Focus lost (the focused element removed, hidden with display:none, or
 // blurred): Chromium makes the document the focus, and NVDA in focus mode
 // says "<title> document" (browseMode's event_gainFocus on its root, passed
-// on in pass-through), staying in focus mode with no sound. In browse mode it
+// on in pass-through), then the document's text (its first line, or its
+// selection), staying in focus mode with no sound. In browse mode it
 // says nothing. VoiceOver says nothing for it either way. A focus coming
 // straight after wins.
 func TestE2EFocusLost(t *testing.T) {
@@ -74,6 +75,56 @@ func TestE2EFocusLost(t *testing.T) {
 		heardBoth(t, b, "", 300*time.Millisecond)
 	}
 
+	// In focus mode, the document's text after "document" (getObjectSpeech
+	// with its text content, doctext.go): the root's first line, whose child
+	// objects are embedded object characters, unspoken (the <p> above:
+	// nothing); the text directly in the body is read up to the first
+	// block; an empty document is "blank"; a selection is "selected …",
+	// the root's own text in it read, a child object reached into not.
+	// VoiceOver still says nothing.
+	for _, c := range []struct {
+		label, body, sel string
+		want             []string
+	}{
+		{"text in the body", `Hello <button id="x">OK</button><p>Next</p>`, "", []string{"Lost", "document", "Hello"}},
+		{"empty", `<button id="x">Gone</button>`, "", []string{"Lost", "document", "blank"}},
+		{"text selected", `Hello there <button id="x">OK</button><p>Next</p>`,
+			`const r = document.createRange(); r.setStart(document.body.firstChild, 6); r.setEnd(document.body.firstChild, 11); getSelection().removeAllRanges(); getSelection().addRange(r)`,
+			[]string{"Lost", "document", "selected there"}},
+		{"body contents selected", `Hello there <button id="x">OK</button><p>Next</p>`,
+			`getSelection().selectAllChildren(document.body)`,
+			[]string{"Lost", "document", "selected Hello there"}},
+		{"a child object selected", `Hello <button id="x">OK</button><p>Next</p>`,
+			`getSelection().selectAllChildren(document.querySelector('p'))`,
+			[]string{"Lost", "document", "selected"}},
+	} {
+		do(t, b, js(`document.body.innerHTML = '`+c.body+`'; getSelection().removeAllRanges(); document.getElementById('x').focus(); `+c.sel))
+		heardBoth(t, b, "", 500*time.Millisecond)
+		lose := `document.getElementById('x').blur()`
+		if c.label == "empty" {
+			lose = `document.getElementById('x').remove()`
+		}
+		do(t, b, js(lose))
+		vo, nvda := heardBoth(t, b, c.want[len(c.want)-1], 2*time.Second)
+		if !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("focus mode, %s: NVDA %q, want %q", c.label, nvda, c.want)
+		}
+		if len(vo) != 0 {
+			t.Errorf("focus mode, %s: VoiceOver %q, want nothing", c.label, vo)
+		}
+	}
+	// Browse mode: still nothing, text or not.
+	do(t, b, js(`document.body.innerHTML = 'Hello <button id="x">OK</button>'; document.getElementById('x').focus()`))
+	heardBoth(t, b, "", 500*time.Millisecond)
+	do(t, b, nvdaMode(action.NVDAModeBrowse))
+	heardBoth(t, b, "", 300*time.Millisecond)
+	do(t, b, js(`document.getElementById('x').blur()`))
+	if vo, nvda := heardBoth(t, b, "", 700*time.Millisecond); len(vo)+len(nvda) != 0 {
+		t.Errorf("browse mode, text in the body: VoiceOver %q, NVDA %q, want nothing", vo, nvda)
+	}
+	do(t, b, nvdaMode(action.NVDAModeFocus))
+	heardBoth(t, b, "", 300*time.Millisecond)
+
 	// A focus in the next timer task after the loss wins: NVDA says only the
 	// new focus (the announcer's followed path). A refocus in the same task
 	// never loses focus as far as the observer sees.
@@ -86,4 +137,28 @@ func TestE2EFocusLost(t *testing.T) {
 	if want := []string{"Next", "button"}; len(vo) < 2 || !reflect.DeepEqual(vo[:2], want) { // then its hint
 		t.Errorf("blurred then focus: VoiceOver %q, want %q", vo, want)
 	}
+}
+
+const focusLostInlinePage = `<!doctype html><html lang="en"><head><title>Lost</title></head><body>Hello <a href="#">l</a> <button id="x">OK</button></body></html>`
+
+// A body of inline content alone is an unignored generic (Blink keeps a
+// block flow "unless it directly parents inline children"), so the root's
+// text is its one embedded object character: nothing after "document".
+func TestE2EFocusLostInlineBody(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, focusLostInlinePage), "/")
+	do(t, b, js(`document.getElementById('x').focus()`))
+	heardBoth(t, b, "", 500*time.Millisecond)
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Fatalf("mode before %q", got)
+	}
+	do(t, b, js(`document.getElementById('x').blur()`))
+	vo, nvda := heardBoth(t, b, "document", 2*time.Second)
+	if want := []string{"Lost", "document"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("NVDA %q, want %q", nvda, want)
+	}
+	if len(vo) != 0 {
+		t.Errorf("VoiceOver %q, want nothing", vo)
+	}
+	heardBoth(t, b, "", 700*time.Millisecond) // nothing more follows
 }

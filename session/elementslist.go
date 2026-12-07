@@ -568,7 +568,7 @@ func closeElementsList(a *announcer, buf *vbuf, d *elementsList, button listCont
 // returnToDocument is what NVDA says as focus comes back to the document
 // from its dialog: in browse mode the document ("<title> document") and the
 // cursor's line (event_treeInterceptor_gainFocus), else the focused element,
-// or the document when nothing in it has focus.
+// or the document when nothing in it has focus, with its text (doctext.go).
 func returnToDocument(a *announcer, buf *vbuf) {
 	st := a.nvda
 	if modeOf(st) == action.NVDAModeFocus && a.last != nil {
@@ -578,7 +578,11 @@ func returnToDocument(a *announcer, buf *vbuf) {
 	var title string
 	_ = evalValue(a, `document.title`, &title)
 	sayNVDA(a, strings.TrimSpace(title), nvdalocale.T(localeOf(a), "", "document"))
-	if modeOf(st) != action.NVDAModeFocus && st.line >= 0 && st.line < len(buf.lines) {
+	if modeOf(st) == action.NVDAModeFocus {
+		sayDocText(a, buf)
+		return
+	}
+	if st.line >= 0 && st.line < len(buf.lines) {
 		items, _ := speakSegs(localeOf(a), buf, buf.lines[st.line].segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell)
 		sayNVDA(a, items...)
 	}

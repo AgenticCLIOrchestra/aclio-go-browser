@@ -661,7 +661,8 @@ func TestE2ESelectionPerDocument(t *testing.T) {
 // Each tab is its own browse mode document to NVDA, keeping its mode and
 // cursor: switching back says the mode's sound when it changed, "<title>
 // document" and the line at the cursor, which reading goes on from
-// (browseMode's event_treeInterceptor_gainFocus).
+// (browseMode's event_treeInterceptor_gainFocus). In focus mode, with
+// the document focused, the document's own first line follows "document".
 func TestE2ETabSwitchNVDA(t *testing.T) {
 	e2e(t)
 	srv := liveServer(t)
@@ -676,6 +677,9 @@ func TestE2ETabSwitchNVDA(t *testing.T) {
 	if got := NVDAMode(b); got != action.NVDAModeFocus {
 		t.Fatalf("mode in the second tab = %q, want focus", got)
 	}
+	// Text directly in its body: the root document's first line, read after
+	// "document" when the document has focus in focus mode (doctext.go).
+	browseStep(t, b, js(`document.body.prepend("Intro ")`))
 
 	nvda, vo, _ := browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
 	if want := append([]string{"(sound: browse mode)", "Doc", "document"}, line...); !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
@@ -699,7 +703,7 @@ func TestE2ETabSwitchNVDA(t *testing.T) {
 	browseStep(t, b, press("NVDA+Shift+Space"))
 
 	nvda, _, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
-	if want := []string{"(sound: focus mode)", "Paras", "document"}; !reflect.DeepEqual(nvda, want) {
+	if want := []string{"(sound: focus mode)", "Paras", "document", "Intro"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("back in the second tab: NVDA %q, want %q", nvda, want)
 	}
 	if got := NVDAMode(b); got != action.NVDAModeFocus {
@@ -721,7 +725,7 @@ func TestE2ETabSwitchNVDA(t *testing.T) {
 	s.PassThroughAudioIndication = false
 	SetNVDASettings(b, &s)
 	nvda, _, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
-	if want := []string{"Focus mode", "Paras", "document"}; !reflect.DeepEqual(nvda, want) {
+	if want := []string{"Focus mode", "Paras", "document", "Intro"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("back in the second tab, sound off: NVDA %q, want %q", nvda, want)
 	}
 }
