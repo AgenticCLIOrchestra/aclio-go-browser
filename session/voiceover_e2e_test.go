@@ -1703,6 +1703,8 @@ const roleWordsPage = `<!doctype html><title>Role words</title>
 <div role="treegrid" tabindex="0" aria-label="Files"><div role="row"><div role="gridcell">a.go</div></div></div>
 <blockquote>Quoted</blockquote>
 <dl><dt>Tea</dt><dd>Hot</dd></dl>
+<p><input type="search" aria-label="Query"> <input type="password" aria-label="PIN"> <select aria-label="Size"><option>Small</option><option selected>Medium</option></select></p>
+<p><button aria-haspopup="dialog">Share</button> <input type="radio" name="r" aria-label="Red"> <input type="file" aria-label="Photo"></p>
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`
 
 // VoiceOver says the role Chromium gives it as AXRoleDescription: a text
@@ -1738,6 +1740,16 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 		{`[aria-label="Ink"]`, []string{"Ink", "number sign 000000", "color well"}}, // "#" by VoiceOver's punctuation level
 		{`[role="tooltip"]`, []string{"Tip", "tooltip"}},
 		{`[role="treegrid"]`, []string{"Files", "tree grid"}},
+		// Chromium's "search text field" (not Windows' "search box"), AppKit's
+		// secure text field; a <select>'s and a file input's value first, a
+		// popup as a state before "button", an unchecked radio "unselected"
+		// (TetraLogical's VoiceOver with Chrome).
+		{`[type="search"]`, []string{"Query", "search text field"}},
+		{`[type="password"]`, []string{"PIN", "secure edit text"}},
+		{`select`, []string{"Medium", "Size", "menu pop-up", "collapsed", "button"}},
+		{`[aria-haspopup="dialog"]`, []string{"Share", "dialog pop-up", "button"}},
+		{`[type="radio"]`, []string{"Red", "unselected", "radio button", "1 of 1"}},
+		{`[type="file"]`, []string{"No file chosen", "Photo", "file upload button"}},
 	} {
 		if err := b.active.Focus(c.sel); err != nil {
 			t.Fatal(err)
@@ -1770,7 +1782,8 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 		}
 	}
 	browseStep(t, b, press("Escape"))
-	for _, w := range []string{"Email email", "Phone telephone", "Site url", "Born date picker", "Week week picker", "Ink color well"} {
+	for _, w := range []string{"Email email", "Phone telephone", "Site url", "Born date picker", "Week week picker", "Ink color well",
+		"Query search text field", "PIN secure edit text", "Size button", "Photo file upload button"} {
 		if !slices.Contains(controls, w) {
 			t.Errorf("rotor's Form Controls %q, want %q among them", controls, w)
 		}

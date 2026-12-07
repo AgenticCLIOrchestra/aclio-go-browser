@@ -57,7 +57,7 @@ func TestE2EFieldProperties(t *testing.T) {
 		{[]string{"Other", "link", "visited"}, []string{"Other", "visited", "link", linkHint}},
 		{[]string{"Home", "link", "visited", "current page"}, []string{"Home", "visited", "current page", "link", linkHint}},           // the page itself is visited
 		{[]string{"Email", "edit", "name at example dot com", "blank"}, []string{"Email", "name at example.com", "edit text", fieldHint}}, // NVDA's symbol level, "some"; then its empty text
-		{[]string{"Password", "edit", "protected", "blank"}, []string{"Password", "edit text", fieldHint}},
+		{[]string{"Password", "edit", "protected", "blank"}, []string{"Password", "secure edit text", fieldHint}},
 		{[]string{"Notes", "edit", "multi line", "blank"}, []string{"Notes", "edit text", fieldHint}},
 		{[]string{"Code", "edit", "invalid entry", "Code must be 6 digits", "selected 12"}, []string{"Code", "12", "invalid data", "edit text", fieldHint}}, // Tab selects its text; NVDA reads it last
 		{[]string{"Save", "button", "has comment"}, []string{"Save", "button", buttonHint}},
