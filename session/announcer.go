@@ -73,6 +73,9 @@ type announcer struct {
 	// voText are VoiceOver's Verbosity > Text settings, as the preset set them
 	// and its Verbosity rotor (VO+V) changed them (voverbosity.go).
 	voText voTextSettings
+	// voAnnounce are VoiceOver's Verbosity > Announcements settings for
+	// changes under its cursor, as the preset set them (vocursorchange.go).
+	voAnnounce voAnnounceSettings
 
 	signal chan struct{} // the page has queued something
 	done   chan struct{} // closed by Close
@@ -87,17 +90,19 @@ const announcerSignal = "__aclioAnnouncerSignal"
 // focus moved, for tracking the modal dialog, liveFocusMove), {kind: "batch",
 // json} entries (a delivery's DOM changes as data, liveBatch), {kind:
 // "value", json} entries (the elements whose range value changed,
-// valueChange), {kind: "load", json} entries (the top document loaded,
-// pageLoad), {kind: "anchor", json} entries (the top document scrolled to a
-// fragment's target, scrolledToAnchor), {kind: "select", el} entries (the
-// focused field's selection changed, for NVDA's auto select detection,
-// autoselect.go) and {kind: "clip", text} entries (text the page put on the
-// clipboard, for NVDA+C); next() hands over a focus entry's element (the
-// document when focus was lost), a focusin's JSON behind 'm', a batch's
-// behind 'd', a value entry's behind 'v', a load entry's behind 'l', an
-// anchor entry's behind 'a', a select entry as 's1' when focus has moved on
-// since (its entry queued after) or 's0', and a clipboard entry's text
-// behind 'c'; node(id) the node a batch or value entry calls id.
+// valueChange), {kind: "cursor", json} entries (the item under the
+// VoiceOver cursor changed, voCursorChange), {kind: "load", json} entries
+// (the top document loaded, pageLoad), {kind: "anchor", json} entries (the
+// top document scrolled to a fragment's target, scrolledToAnchor), {kind:
+// "select", el} entries (the focused field's selection changed, for NVDA's
+// auto select detection, autoselect.go) and {kind: "clip", text} entries
+// (text the page put on the clipboard, for NVDA+C); next() hands over a
+// focus entry's element (the document when focus was lost), a focusin's JSON
+// behind 'm', a batch's behind 'd', a value entry's behind 'v', a cursor
+// entry's behind 'u', a load entry's behind 'l', an anchor entry's behind
+// 'a', a select entry as 's1' when focus has moved on since (its entry queued
+// after) or 's0', and a clipboard entry's text behind 'c'; node(id) the node
+// a batch, value or cursor entry calls id.
 //
 // Focus: it queues the focused element on every focusin, on input / change
 // events of the focused element, and on changes to the attributes of the
@@ -488,6 +493,50 @@ const announcerJS = `(() => {
     for (const m of ms) if (m.target.nodeType === 1 && m.target.isConnected) els.add(m.target);
     if (els.size) push({ kind: 'value', json: JSON.stringify({ ids: Array.from(els, idOf) }) });
   }).observe(document, { attributes: true, subtree: true, attributeFilter: ['aria-valuenow', 'aria-valuetext', 'value'] });
+  // The item under the VoiceOver cursor (Go marks it, cursor(), with a
+  // token naming the mark; voWatchCursor): changes to it that Chromium
+  // tells VoiceOver of for any element, not only the focused one
+  // (voCursorChange). 'state': a WATCH attribute of it changed, or it fired
+  // input / change, while it isn't the focused element or its active
+  // descendant (whose changes record() queues). 'rows': elements were added
+  // to or removed from the table it is in, or its aria-rowcount changed.
+  // 'status': the text of the status (role="status") it is in changed, with
+  // whether its live region speaks that already (aria-live isn't "off").
+  let cursorRef = null, cursorToken = 0;
+  const TABLES = '` + voTablesSelector + `';
+  const cursorEl = () => { const el = cursorRef && cursorRef.deref(); return el && el.isConnected ? el : null; };
+  const tableOf = (el) => el.closest(TABLES);
+  const statusOf = (el) => { for (let x = el; x; x = x.parentElement) if (roleOf(x) === 'status') return x; return null; };
+  const pushCursor = (what, el, extra) => push({ kind: 'cursor', json: JSON.stringify(Object.assign({ token: cursorToken, what, id: idOf(el) }, extra || {})) });
+  const isFocusOrActive = (el) => {
+    const f = focused();
+    if (!f) return false;
+    if (f === el) return true;
+    const ad = activeOf(f);
+    return ad === el;
+  };
+  new MutationObserver((ms) => {
+    const el = cursorEl();
+    if (!el) return;
+    if (!isFocusOrActive(el) && ms.some((m) => m.type === 'attributes' && m.target === el && WATCH.includes(m.attributeName))) pushCursor('state', el);
+    const table = tableOf(el);
+    if (table && ms.some((m) => table.contains(m.target) && (
+      (m.type === 'attributes' && m.target === table && m.attributeName === 'aria-rowcount')
+      || (m.type === 'childList' && Array.from(m.addedNodes).concat(Array.from(m.removedNodes)).some((n) => n.nodeType === 1))))) {
+      pushCursor('rows', table);
+    }
+    const st = statusOf(el);
+    if (st && ms.some((m) => (m.type === 'childList' || m.type === 'characterData') && st.contains(m.target))) {
+      const r = regionOf(st);
+      pushCursor('status', st, { text: st.innerText || st.textContent || '', live: !!r && r.politeness !== 'off' });
+    }
+  }).observe(document, { attributes: true, childList: true, characterData: true, subtree: true, attributeFilter: WATCH.concat(['aria-rowcount']) });
+  for (const type of ['input', 'change']) {
+    document.addEventListener(type, (e) => {
+      const el = cursorEl();
+      if (el && e.target === el && !isFocusOrActive(el)) pushCursor('state', el);
+    }, true);
+  }
   // Where focus already is, as if it had just moved there.
   {
     let f = document.activeElement;
@@ -570,6 +619,7 @@ const announcerJS = `(() => {
       if (e.kind === 'batch') return 'd' + e.json;
       if (e.kind === 'focusin') return 'm' + e.json;
       if (e.kind === 'value') return 'v' + e.json;
+      if (e.kind === 'cursor') return 'u' + e.json;
       if (e.kind === 'load') return 'l' + e.json;
       if (e.kind === 'anchor') return 'a' + e.json;
       if (e.kind === 'notify') return 'n' + e.json;
@@ -580,6 +630,15 @@ const announcerJS = `(() => {
     },
     // node is the node a batch calls id, undefined once it is gone.
     node: nodeOf,
+    // cursor marks n (its element, for a text node) as the item under the
+    // VoiceOver cursor, its entries carrying token; it returns the table it
+    // is in, null for none.
+    cursor: (n, token) => {
+      const el = n && (n.nodeType === 1 ? n : n.parentElement);
+      cursorRef = el ? new WeakRef(el) : null;
+      cursorToken = token;
+      return el ? tableOf(el) : null;
+    },
   };
 })()`
 
@@ -613,7 +672,8 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 		return nil
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
-		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText}
+		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, voLoad: b.voiceOverLoad, voText: b.voiceOverText,
+		voAnnounce: b.voiceOverAnnounce}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
 		return fmt.Errorf("session: installing the announcer: %w", err)
@@ -697,6 +757,8 @@ func processLocked(a *announcer) {
 		return
 	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": announcerGroup}) //nolint:errcheck // best-effort cleanup
+	// The page watches the item the VoiceOver cursor is on by then.
+	defer voWatchCursor(a)
 	// The queues: the top document's, then each iframe's (see frames.go).
 	sources := []queueSource{{}}
 	frames, _ := childFrames(a.cdp)
@@ -752,6 +814,10 @@ func processLocked(a *announcer) {
 			}
 			if v != "" && v[0] == 'v' { // range values changed: progress bar updates
 				valueChange(a, src, v[1:])
+				continue
+			}
+			if v != "" && v[0] == 'u' { // the item under the VoiceOver cursor changed
+				voCursorChange(a, src, v[1:])
 				continue
 			}
 			if v != "" && v[0] == 'm' { // focus moved: the active modal dialog may change
@@ -826,6 +892,7 @@ func processLocked(a *announcer) {
 			}
 			continue
 		case ev.Result.ClassName == "HTMLDocument": // focus was lost
+			voCursorFocusLost(a) // the cursor's item, if it was focused, as last heard of
 			a.last, a.hint = nil, nil
 			if a.nvda != nil {
 				a.nvda.autoSel = nil // terminateAutoSelectDetection

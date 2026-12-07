@@ -138,6 +138,9 @@ type voState struct {
 	// playwright.Page), then per URL (without its fragment), the
 	// backendDOMNodeIds of their items, for the session.
 	spots map[any]map[string][]int
+	// watch is the item under the VoiceOver cursor the page watches for
+	// changes (vocursorchange.go).
+	watch voWatch
 }
 
 // voCursor is the VoiceOver cursor in one tab.

@@ -1,0 +1,314 @@
+package session
+
+import (
+	"encoding/json"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// Changes to the item under the VoiceOver cursor. Chromium on macOS posts
+// NSAccessibilityValueChangedNotification for an element's checked state,
+// range value, selected value and text field value, kAXExpandedChangedNotification
+// (NSAccessibilityRowExpanded / CollapsedNotification on a row or tree item)
+// for its expanded state, and NSAccessibilityRowCountChangedNotification for
+// a table's row count (browser_accessibility_manager_mac.mm), for every
+// element, not only the focused one. VoiceOver speaks those of the item under
+// its cursor, as VoiceOver Utility's Verbosity > Announcements settings have
+// it (https://support.apple.com/en-au/guide/voiceover/cpvouverbann/10/mac/27;
+// preset.Preset's VoiceOverStatusChanges, VoiceOverProgressChanges and
+// VoiceOverRowChanges):
+//
+//   - A value or state change of the item: what focus speech says for the
+//     same change of the focused element (preset.Announce: the new value, or
+//     the states gained, "checked", "expanded"; medium confidence). A
+//     progress bar instead says its new value as Chromium gives it
+//     (aria-valuetext, else its value), or "(sound: progress tone)", or
+//     nothing, per "When progress indicator changes under VoiceOver cursor".
+//   - The row count of the table the item is in changing: "5 rows" (low
+//     confidence), "(sound: rows tone)" or nothing, per "When number of rows
+//     change under VoiceOver cursor".
+//   - The text of the status (role="status") the item is in changing: its
+//     text, "(sound: status tone)" or nothing, per "When status text changes
+//     under VoiceOver cursor". A status is a polite live region, whose
+//     changes VoiceOver's live region speech already says
+//     (livevoiceover.go): Speak Text says the text only when that doesn't
+//     (aria-live="off"), so it is never said twice.
+//
+// Apple prints neither the defaults nor the words: Speak Text / Speak Update
+// are taken as the defaults (low confidence). The focused element (and its
+// active descendant) is left out: focus speech already says its changes. It
+// is VoiceOver's alone, while VoiceOver is on; NVDA hears none of it (its
+// progress bar beeps are valueChange's, unchanged).
+
+// voAnnounceSettings are VoiceOver's Verbosity > Announcements settings for
+// changes under its cursor, "" for each default.
+type voAnnounceSettings struct {
+	status   preset.VoiceOverStatusChanges
+	progress preset.VoiceOverProgressChanges
+	rows     preset.VoiceOverRowChanges
+}
+
+// Sounds VoiceOver plays for the Play Tone settings (the names are low
+// confidence, like VoiceOver's other sounds).
+const (
+	voProgressTone = "(sound: progress tone)"
+	voStatusTone   = "(sound: status tone)"
+	voRowsTone     = "(sound: rows tone)"
+)
+
+// voWatch is the item under the VoiceOver cursor the page watches.
+type voWatch struct {
+	// page is the tab and backend the item's backendDOMNodeId (0 for none);
+	// token names the mark, which the page's entries carry.
+	page           any
+	backend, token int
+	// snap is the item as VoiceOver last heard of it, nil when unknown.
+	snap *preset.FocusedElement
+	// rows is the row count of the table it is in, when rowsKnown.
+	rows      int
+	rowsKnown bool
+}
+
+// voTablesSelector matches the tables a row count change is heard in.
+const voTablesSelector = `table, [role~="table" i], [role~="grid" i], [role~="treegrid" i]`
+
+// voCursorBackend is the backendDOMNodeId of the item under the VoiceOver
+// cursor of a's tab: the element focus moved to, when the cursor is to
+// follow it at its next key; 0 for none.
+func voCursorBackend(a *announcer) int {
+	if a.vo == nil || a.page == nil {
+		return 0
+	}
+	cur := a.vo.cursors[a.page]
+	if cur == nil {
+		return 0
+	}
+	if cur.focus != 0 {
+		return cur.focus
+	}
+	return cur.backend
+}
+
+// voMarkJS marks this node as the item under the VoiceOver cursor in its
+// document, and returns the table it is in (null for none).
+const voMarkJS = `function (token) {
+  const an = window.__aclioAnnouncer;
+  return an && an.cursor ? an.cursor(this, token) : null;
+}`
+
+// voWatchCursor has the page watch the item under the VoiceOver cursor,
+// when it moved since, while VoiceOver is on: the item's document marks it,
+// and what VoiceOver knows of it (the item, its table's row count) is noted.
+// A mark left in another document carries an old token, so its entries are
+// dropped.
+func voWatchCursor(a *announcer) {
+	if a.cdp == nil || a.page == nil || a.vo == nil || !voiceOverOn(a) {
+		return
+	}
+	id := voCursorBackend(a)
+	w := &a.vo.watch
+	if w.page == a.page && w.backend == id {
+		return
+	}
+	*w = voWatch{page: a.page, backend: id, token: w.token + 1}
+	if id == 0 {
+		return
+	}
+	obj, err := resolveBackend(a.cdp, id, voGroupName)
+	if err != nil || obj == "" {
+		return
+	}
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
+	var res struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            obj,
+		"functionDeclaration": voMarkJS,
+		"arguments":           []map[string]any{{"value": w.token}},
+		"objectGroup":         voGroupName,
+	}, &res); err != nil {
+		return
+	}
+	if a.last != nil && a.last.NodeID == id {
+		w.snap = voAlone(a.last)
+	} else if fe, err := focusedOf(a.cdp, obj); err == nil && fe != nil {
+		w.snap = voAlone(fe)
+	}
+	if res.Result.ObjectID != "" {
+		if fe, err := focusedOf(a.cdp, res.Result.ObjectID); err == nil && fe != nil {
+			w.rows, w.rowsKnown = fe.TableRows, true
+		}
+	}
+}
+
+// voAlone is a copy of fe as an object alone (no context, no active
+// descendant).
+func voAlone(fe *preset.FocusedElement) *preset.FocusedElement {
+	c := *fe
+	c.Context, c.ActiveDescendant = nil, nil
+	return &c
+}
+
+// voCursorFocusLost notes, as focus is lost, the item under the VoiceOver
+// cursor as focus speech heard of it last, when it is the element that had
+// focus: its changes are VoiceOver's to hear from now on.
+func voCursorFocusLost(a *announcer) {
+	if a.vo != nil && a.last != nil && a.last.NodeID != 0 && a.vo.watch.page == a.page && a.vo.watch.backend == a.last.NodeID {
+		a.vo.watch.snap = voAlone(a.last)
+	}
+}
+
+// voFocusedNode reports whether the element with backendDOMNodeId id is the
+// focused element or its active descendant.
+func voFocusedNode(a *announcer, id int) bool {
+	if a.last == nil || id == 0 {
+		return false
+	}
+	ad := a.last.ActiveDescendant
+	return a.last.NodeID == id || ad != nil && ad.NodeID == id
+}
+
+// voCursorChange handles a cursor entry from src's queue (its JSON): the
+// item under the VoiceOver cursor changed ("state"), or the table it is in
+// ("rows") or the status it is in ("status"). VoiceOver says it, when on.
+func voCursorChange(a *announcer, src queueSource, js string) {
+	var e struct {
+		Token int    `json:"token"`
+		What  string `json:"what"`
+		ID    int    `json:"id"`
+		Text  string `json:"text"`
+		Live  bool   `json:"live"`
+	}
+	if err := json.Unmarshal([]byte(js), &e); err != nil || a.vo == nil || a.vo.watch.page != a.page || e.Token != a.vo.watch.token {
+		return
+	}
+	w := &a.vo.watch
+	if e.What == "status" {
+		if voiceOverOn(a) {
+			sayVO(a, voStatusSpeech(a.voAnnounce, collapseSpace(e.Text), e.Live)...)
+		}
+		return
+	}
+	obj := liveNodeObject(a, src, e.ID)
+	if obj == "" {
+		return
+	}
+	fe, err := focusedOf(a.cdp, obj)
+	if err != nil || fe == nil {
+		return
+	}
+	switch e.What {
+	case "rows":
+		known, before := w.rowsKnown, w.rows
+		w.rows, w.rowsKnown = fe.TableRows, true
+		if known && fe.TableRows != before && voiceOverOn(a) {
+			sayVOOwn(a, voRowsSpeech(a.voAnnounce, fe.TableRows)...)
+		}
+	case "state":
+		prev := w.snap
+		w.snap = voAlone(fe)
+		if voFocusedNode(a, fe.NodeID) || !voiceOverOn(a) {
+			return // focus speech says it
+		}
+		sayVO(a, voCursorStateSpeech(a.lang, a.voAnnounce, w.snap, prev)...)
+	}
+}
+
+// voCursorStateSpeech is what VoiceOver says as the item under its cursor
+// changes from prev to cur: a progress bar's new value (voProgressSpeech),
+// else what focus speech says for the same change (preset.Announce).
+// Nothing when prev isn't known, or is another element.
+func voCursorStateSpeech(lang preset.Language, s voAnnounceSettings, cur, prev *preset.FocusedElement) []string {
+	if cur == nil || prev == nil || cur.NodeID == 0 || cur.NodeID != prev.NodeID {
+		return nil
+	}
+	if v, ok := preset.VoiceOverProgressValue(cur); ok {
+		if old, _ := preset.VoiceOverProgressValue(prev); v == old {
+			return nil
+		}
+		return voProgressSpeech(s, v)
+	}
+	return preset.Announce(cur, prev, lang)
+}
+
+// voProgressSpeech is what VoiceOver says as the progress bar under its
+// cursor changes to value, per "When progress indicator changes under
+// VoiceOver cursor".
+func voProgressSpeech(s voAnnounceSettings, value string) []string {
+	switch s.progress {
+	case preset.VoiceOverProgressPlayTone:
+		return []string{voProgressTone}
+	case preset.VoiceOverProgressDoNothing:
+		return nil
+	}
+	if value == "" {
+		return nil
+	}
+	return []string{value}
+}
+
+// voRowsSpeech is what VoiceOver says as the row count of the table under
+// its cursor changes to rows, per "When number of rows change under
+// VoiceOver cursor".
+func voRowsSpeech(s voAnnounceSettings, rows int) []string {
+	switch s.rows {
+	case preset.VoiceOverRowsPlayTone:
+		return []string{voRowsTone}
+	case preset.VoiceOverRowsDoNothing:
+		return nil
+	}
+	return []string{preset.VoiceOverRowCount(rows)}
+}
+
+// voStatusSpeech is what VoiceOver says as the text of the status under its
+// cursor changes to text, per "When status text changes under VoiceOver
+// cursor": with Speak Text, the text only when its live region doesn't say
+// it already (live).
+func voStatusSpeech(s voAnnounceSettings, text string, live bool) []string {
+	switch s.status {
+	case preset.VoiceOverStatusPlayTone:
+		return []string{voStatusTone}
+	case preset.VoiceOverStatusDoNothing:
+		return nil
+	}
+	if live || text == "" {
+		return nil
+	}
+	return []string{text}
+}
+
+// setVoiceOverAnnounce changes b's VoiceOver announcement settings with set,
+// on its announcer too.
+func setVoiceOverAnnounce(b *Browser, set func(*voAnnounceSettings)) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		set(&a.voAnnounce)
+	}
+	set(&b.voiceOverAnnounce)
+}
+
+// SetVoiceOverStatusChanges sets VoiceOver's Verbosity > Announcements >
+// "When status text changes under VoiceOver cursor" for b (preset.Preset's
+// VoiceOverStatusChanges; "" is Speak Text, the default).
+func SetVoiceOverStatusChanges(b *Browser, v preset.VoiceOverStatusChanges) {
+	setVoiceOverAnnounce(b, func(s *voAnnounceSettings) { s.status = v })
+}
+
+// SetVoiceOverProgressChanges sets VoiceOver's Verbosity > Announcements >
+// "When progress indicator changes under VoiceOver cursor" for b
+// (preset.Preset's VoiceOverProgressChanges; "" is Speak Update, the
+// default).
+func SetVoiceOverProgressChanges(b *Browser, v preset.VoiceOverProgressChanges) {
+	setVoiceOverAnnounce(b, func(s *voAnnounceSettings) { s.progress = v })
+}
+
+// SetVoiceOverRowChanges sets VoiceOver's Verbosity > Announcements > "When
+// number of rows change under VoiceOver cursor" for b (preset.Preset's
+// VoiceOverRowChanges; "" is Speak Update, the default).
+func SetVoiceOverRowChanges(b *Browser, v preset.VoiceOverRowChanges) {
+	setVoiceOverAnnounce(b, func(s *voAnnounceSettings) { s.rows = v })
+}

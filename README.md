@@ -172,6 +172,9 @@ type Preset struct {
     VoiceOverCapitals    preset.VoiceOverCapitals    // "When reading a capital letter": "change pitch" (default), "play tone", "speak cap", "do nothing"
     VoiceOverDeleting    preset.VoiceOverDeleting    // "When deleting text": "change pitch" (default), "play tone", "speak", "do nothing"
     VoiceOverLinks       preset.VoiceOverLinks       // "When encountering a link/attachment": "speak" (default), "change pitch", "play tone", "do nothing"
+    VoiceOverStatusChanges   preset.VoiceOverStatusChanges   // Announcements > "When status text changes under VoiceOver cursor": "speak text" (default), "play tone", "do nothing"
+    VoiceOverProgressChanges preset.VoiceOverProgressChanges // "When progress indicator changes under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
+    VoiceOverRowChanges      preset.VoiceOverRowChanges      // "When number of rows change under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
 }
 ```
 
@@ -274,6 +277,30 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   then saying "out of" and its role ("out of list"; Apple doesn't document the phrase).
 - **VO+Space** performs the item's default action, as Chromium's AXPress: a text field is focused, anything else
   clicked (a static text's element). It says nothing itself; what the page does is heard as any page change.
+- **Changes under the VoiceOver cursor**: Chromium on macOS posts its value changed notification (checked state, range
+  value, selected value, a text field's value), its expanded changed notification (row expanded / collapsed on a row
+  or tree item) and its row count changed notification for every element, not only the focused one
+  ([`browser_accessibility_manager_mac.mm`](https://raw.githubusercontent.com/chromium/chromium/main/ui/accessibility/platform/browser_accessibility_manager_mac.mm)),
+  and VoiceOver speaks those of the item under its cursor, per VoiceOver Utility's Verbosity > Announcements
+  ([Announcements verbosity](https://support.apple.com/en-au/guide/voiceover/cpvouverbann/10/mac/27)). So when the item
+  under the cursor isn't focused (focus speech already says the focused element's changes, and its active
+  descendant's), VoiceOver alone, while on, says:
+  - its value or state change as focus speech words the same change of the focused element: VO+Space on an
+    unfocusable `<div role="checkbox">` "checked", VO+Backslash on an unfocusable `aria-expanded` element
+    "expanded", a new value (medium confidence);
+  - a progress bar's new value as Chromium gives it (`aria-valuetext`, else the value; "When progress indicator
+    changes under VoiceOver cursor");
+  - the table's new row count when rows are added to or removed from the table it is on or in, "3 rows" (as a table's size
+    is worded; "When number of rows change under VoiceOver cursor");
+  - the text of the status (`role="status"`) it is in as it changes ("When status text changes under VoiceOver
+    cursor"). A status is a polite live region, which VoiceOver's live region speech says already: the text is said
+    only for one that isn't live (`aria-live="off"`), so it is never said twice.
+
+  Apple prints neither the defaults nor the words: Speak Text / Speak Update are taken as the defaults (low
+  confidence). The preset's `VoiceOverStatusChanges`, `VoiceOverProgressChanges` and `VoiceOverRowChanges`
+  (`session.SetVoiceOverStatusChanges` and the others) set Play Tone, which records VoiceOver's sound,
+  `(sound: status tone)`, `(sound: progress tone)`, `(sound: rows tone)` (names of low confidence), or Do Nothing.
+  NVDA is unchanged: its progress bar beeps and focus speech are its own.
 - Apple's [interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac) on the item under the cursor
   (a static text's element). None says anything itself but as noted; what the page does is heard as any change:
   - **VO+Shift+Space** ("Click the mouse") clicks the mouse at the centre of the item, scrolled into view: a real

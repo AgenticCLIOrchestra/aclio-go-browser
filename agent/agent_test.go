@@ -515,6 +515,46 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	}
 }
 
+// The prompt names VoiceOver's announcement settings for changes under its
+// cursor only when a preset sets them apart from the defaults.
+func TestVoiceOverAnnounceSettingsInPrompt(t *testing.T) {
+	const intro = "VoiceOver's announcement settings here differ from its defaults."
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, intro) {
+		t.Error("prompt names announcement settings at their defaults")
+	}
+	p.VoiceOverStatusChanges = preset.VoiceOverStatusDoNothing
+	p.VoiceOverProgressChanges = preset.VoiceOverProgressPlayTone
+	p.VoiceOverRowChanges = preset.VoiceOverRowsDoNothing
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		intro,
+		"doesn't say the text of a status under its cursor",
+		`plays "(sound: progress tone)"`,
+		"says nothing when the number of rows",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("prompt lacks %q", want)
+		}
+	}
+	// The defaults, set explicitly, are no difference.
+	p.VoiceOverStatusChanges = preset.VoiceOverStatusSpeakText
+	p.VoiceOverProgressChanges = preset.VoiceOverProgressSpeakUpdate
+	p.VoiceOverRowChanges = preset.VoiceOverRowsSpeakUpdate
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, intro) {
+		t.Error("prompt names the default announcement settings as a difference")
+	}
+}
+
 // The prompt says what VoiceOver says when a page loads, and when a preset
 // turns on its webpage summary or automatic speaking.
 func TestVoiceOverPageLoadInPrompt(t *testing.T) {

@@ -1,0 +1,100 @@
+package session
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// What VoiceOver says as the item under its cursor changes: what focus
+// speech says for the same change, a progress bar its new value per its
+// setting; nothing without a known item before, or for another element.
+func TestVoCursorStateSpeech(t *testing.T) {
+	box := func(checked string) *preset.FocusedElement {
+		return &preset.FocusedElement{NodeID: 5, Role: ptr("checkbox"), Name: ptr("Agree"), AXState: preset.AXState{Checked: ptr(checked)}}
+	}
+	disclosure := func(expanded bool) *preset.FocusedElement {
+		return &preset.FocusedElement{NodeID: 6, Role: ptr("button"), Name: ptr("More"), AXState: preset.AXState{Expanded: ptr(expanded)}}
+	}
+	bar := func(v string) *preset.FocusedElement {
+		return &preset.FocusedElement{NodeID: 7, Role: ptr("progressbar"), Name: ptr("Upload"), Value: ptr(v)}
+	}
+	stepBar := &preset.FocusedElement{NodeID: 7, Role: ptr("progressbar"), Name: ptr("Upload"), Value: ptr("2"), AXState: preset.AXState{ValueText: ptr("Step 2")}}
+	def := voAnnounceSettings{}
+	tone := voAnnounceSettings{progress: preset.VoiceOverProgressPlayTone}
+	off := voAnnounceSettings{progress: preset.VoiceOverProgressDoNothing}
+	for _, c := range []struct {
+		name      string
+		s         voAnnounceSettings
+		cur, prev *preset.FocusedElement
+		want      []string
+	}{
+		{"checked", def, box("true"), box("false"), []string{"checked"}},
+		{"unchecked", def, box("false"), box("true"), []string{"unchecked"}},
+		{"expanded", def, disclosure(true), disclosure(false), []string{"expanded"}},
+		{"no change", def, box("true"), box("true"), []string{}},
+		{"unknown before", def, box("true"), nil, nil},
+		{"another element", def, box("true"), disclosure(false), nil},
+		{"progress", def, bar("40"), bar("10"), []string{"40"}},
+		{"progress valuetext", def, stepBar, bar("1"), []string{"Step 2"}},
+		{"progress unchanged", def, bar("40"), bar("40"), nil},
+		{"progress tone", tone, bar("40"), bar("10"), []string{voProgressTone}},
+		{"progress off", off, bar("40"), bar("10"), nil},
+		// The progress settings are for progress bars alone.
+		{"checkbox, progress off", off, box("true"), box("false"), []string{"checked"}},
+	} {
+		if got := voCursorStateSpeech(preset.LanguageEnUS, c.s, c.cur, c.prev); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// A row count change says "N rows", a tone or nothing; a status's text is
+// said only when its live region doesn't say it, as a tone or nothing.
+func TestVoCursorRowsAndStatusSpeech(t *testing.T) {
+	for _, c := range []struct {
+		s    voAnnounceSettings
+		rows int
+		want []string
+	}{
+		{voAnnounceSettings{}, 5, []string{"5 rows"}},
+		{voAnnounceSettings{}, 1, []string{"1 row"}},
+		{voAnnounceSettings{rows: preset.VoiceOverRowsSpeakUpdate}, 0, []string{"0 rows"}},
+		{voAnnounceSettings{rows: preset.VoiceOverRowsPlayTone}, 5, []string{voRowsTone}},
+		{voAnnounceSettings{rows: preset.VoiceOverRowsDoNothing}, 5, nil},
+	} {
+		if got := voRowsSpeech(c.s, c.rows); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("rows %d, %+v: %q, want %q", c.rows, c.s, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		s    voAnnounceSettings
+		text string
+		live bool
+		want []string
+	}{
+		{voAnnounceSettings{}, "Saved", false, []string{"Saved"}},
+		{voAnnounceSettings{}, "Saved", true, nil}, // its live region says it
+		{voAnnounceSettings{}, "", false, nil},
+		{voAnnounceSettings{status: preset.VoiceOverStatusSpeakText}, "Saved", false, []string{"Saved"}},
+		{voAnnounceSettings{status: preset.VoiceOverStatusPlayTone}, "Saved", true, []string{voStatusTone}},
+		{voAnnounceSettings{status: preset.VoiceOverStatusDoNothing}, "Saved", false, nil},
+	} {
+		if got := voStatusSpeech(c.s, c.text, c.live); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("status %q live %v, %+v: %q, want %q", c.text, c.live, c.s, got, c.want)
+		}
+	}
+}
+
+// The setters change the Browser's settings, and a running announcer's.
+func TestSetVoiceOverAnnounce(t *testing.T) {
+	b := &Browser{announcer: &announcer{}}
+	SetVoiceOverStatusChanges(b, preset.VoiceOverStatusDoNothing)
+	SetVoiceOverProgressChanges(b, preset.VoiceOverProgressPlayTone)
+	SetVoiceOverRowChanges(b, preset.VoiceOverRowsDoNothing)
+	want := voAnnounceSettings{status: preset.VoiceOverStatusDoNothing, progress: preset.VoiceOverProgressPlayTone, rows: preset.VoiceOverRowsDoNothing}
+	if b.voiceOverAnnounce != want || b.announcer.voAnnounce != want {
+		t.Errorf("Browser %+v, announcer %+v, want %+v", b.voiceOverAnnounce, b.announcer.voAnnounce, want)
+	}
+}

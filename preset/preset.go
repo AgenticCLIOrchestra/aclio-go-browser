@@ -102,6 +102,29 @@ type Preset struct {
 	// VO+S. Do Nothing drops that "link", as do Change Pitch and Play Tone
 	// (a pitch or tone, which can't be written down).
 	VoiceOverLinks VoiceOverLinks
+	// VoiceOverStatusChanges is VoiceOver Utility's Verbosity >
+	// Announcements > "When status text changes under VoiceOver cursor", for
+	// a preset that perceives the focused element: the zero value is Speak
+	// Text, taken as VoiceOver's default (low confidence), the text of a
+	// status (role="status") the VoiceOver cursor is in, as it changes, when
+	// its live region doesn't speak it already (aria-live="off"). Play Tone
+	// says "(sound: status tone)" instead; Do Nothing nothing.
+	VoiceOverStatusChanges VoiceOverStatusChanges
+	// VoiceOverProgressChanges is Verbosity > Announcements > "When progress
+	// indicator changes under VoiceOver cursor", for a preset that perceives
+	// the focused element: the zero value is Speak Update, taken as
+	// VoiceOver's default (low confidence), the new value of the progress
+	// bar under the VoiceOver cursor (its aria-valuetext, else its value),
+	// when it isn't focused (focus speech says that). Play Tone says
+	// "(sound: progress tone)" instead; Do Nothing nothing.
+	VoiceOverProgressChanges VoiceOverProgressChanges
+	// VoiceOverRowChanges is Verbosity > Announcements > "When number of
+	// rows change under VoiceOver cursor", for a preset that perceives the
+	// focused element: the zero value is Speak Update, taken as VoiceOver's
+	// default (low confidence), "5 rows" as the row count of the table the
+	// VoiceOver cursor is in changes. Play Tone says "(sound: rows tone)"
+	// instead; Do Nothing nothing.
+	VoiceOverRowChanges VoiceOverRowChanges
 	// NVDAModes are the modes an nvdaChangeMode action may set, for a preset
 	// that allows it; nil means every mode (action.NVDAModes). When set, it
 	// must include action.NVDAModeFocus, the default, so VoiceOver can always
@@ -233,6 +256,7 @@ func Validate(p Preset) error {
 		}
 	}
 	errs = append(errs, validateVoiceOverText(p)...)
+	errs = append(errs, validateVoiceOverAnnouncements(p)...)
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("preset %q: %w", p.Name, err)
 	}

@@ -121,6 +121,10 @@ type Browser struct {
 	// voiceOverText are VoiceOver's Verbosity > Text settings (SetVoiceOverPunctuation
 	// and the others; see voverbosity.go).
 	voiceOverText voTextSettings
+	// voiceOverAnnounce are VoiceOver's Verbosity > Announcements settings
+	// for changes under its cursor (SetVoiceOverStatusChanges and the
+	// others; see vocursorchange.go).
+	voiceOverAnnounce voAnnounceSettings
 }
 
 // Engine reports which browser b is.
