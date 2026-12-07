@@ -2,6 +2,7 @@ package preset
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -328,8 +329,92 @@ func NVDAFocusCancel(s *NVDASettings, cur, prev *FocusedElement) (n int, cancell
 // descendant's. An ancestor isn't told from another with the same role,
 // name and description (two unnamed rows), so a focus move forgets them
 // all.
+//
+// Cached and DescendantCached are, for the focused element (depth 0) and
+// its focus ancestors (by depth, as above), and for its active descendant
+// and the ancestors in its context, the states NVDA last spoke (its
+// _speakObjectPropertiesCache) that Chromium changes without telling NVDA
+// (NVDACachedStates), kept only while the element's differ from them.
 type NVDAAncestorStates struct {
-	Context, Descendant []int
+	Context, Descendant      []int
+	Cached, DescendantCached map[int]NVDACachedStates
+}
+
+// NVDACachedStates is an element's aria-invalid and aria-autocomplete as
+// NVDA last spoke its states. Chromium tells NVDA of neither changing: its
+// AXEventGenerator gives an invalid state change only INVALID_STATUS_CHANGED
+// (no WIN_IACCESSIBLE_STATE_CHANGED, as checked, has-popup, restriction and
+// the boolean states get), which BrowserAccessibilityManagerWin makes UI
+// Automation events alone, and AUTO_COMPLETE_CHANGED is unused on Windows.
+// NVDA, reading Chrome through IAccessible2, says nothing then, but its
+// speech cache keeps the states it last spoke: the next state change it
+// does hear of on the element (event_stateChange) says the difference too.
+type NVDACachedStates struct {
+	Invalid, Autocomplete *string
+}
+
+// cachedStatesOf is st's states that Chromium changes silently for NVDA.
+func cachedStatesOf(st AXState) NVDACachedStates {
+	return NVDACachedStates{Invalid: st.Invalid, Autocomplete: st.Autocomplete}
+}
+
+// sameCachedStates reports whether a and b are the same states.
+func sameCachedStates(a, b NVDACachedStates) bool {
+	return deref(a.Invalid) == deref(b.Invalid) && (a.Invalid == nil) == (b.Invalid == nil) &&
+		deref(a.Autocomplete) == deref(b.Autocomplete) && (a.Autocomplete == nil) == (b.Autocomplete == nil)
+}
+
+// stateChangeNVDA is how NVDA hears of e's states changing since before
+// (the same element, still the focus or a focus ancestor), given cached,
+// its record of the states NVDA last spoke for it that Chromium changes
+// silently (nil when they are before's). heard reports whether Chromium
+// fires a state change NVDA speaks (event_stateChange: an IAccessible
+// state, or ia2Web's IA2AttributeChange for sort and aria-current); was is
+// then the element as NVDA last spoke its states, to compare e's with. A
+// change to aria-invalid or aria-autocomplete alone isn't heard. after is
+// the record once NVDA has handled it: none once heard (NVDA's cache then
+// holds e's states), otherwise the states NVDA still has cached, while
+// they differ from e's.
+func stateChangeNVDA(loc *nvdalocale.Locale, s NVDASettings, e, before element, cached *NVDACachedStates) (was element, heard bool, after *NVDACachedStates) {
+	silent := func(x element) element {
+		x.state.Invalid, x.state.Autocomplete = nil, nil
+		return x
+	}
+	se, sb := silent(e), silent(before)
+	heard = !slices.Equal(stateWordsNVDA(loc, s, se, roleOfNVDA(se), nvdaChange), stateWordsNVDA(loc, s, sb, roleOfNVDA(sb), nvdaChange)) ||
+		deref(e.state.Current) != deref(before.state.Current)
+	last := cachedStatesOf(before.state)
+	if cached != nil {
+		last = *cached
+	}
+	was = before
+	was.state.Invalid, was.state.Autocomplete = last.Invalid, last.Autocomplete
+	if heard || sameCachedStates(last, cachedStatesOf(e.state)) {
+		return was, heard, nil
+	}
+	return was, false, &last
+}
+
+// cachedAt is m's record for depth i, nil when there is none.
+func cachedAt(m map[int]NVDACachedStates, i int) *NVDACachedStates {
+	if c, ok := m[i]; ok {
+		return &c
+	}
+	return nil
+}
+
+// setCachedAt stores c as m's record for depth i (none when c is nil),
+// giving back m.
+func setCachedAt(m map[int]NVDACachedStates, i int, c *NVDACachedStates) map[int]NVDACachedStates {
+	if c == nil {
+		delete(m, i)
+		return m
+	}
+	if m == nil {
+		m = map[int]NVDACachedStates{}
+	}
+	m[i] = *c
+	return m
 }
 
 // NVDAAncestorStatesAfter is which focus ancestors NVDA has had a state
@@ -386,6 +471,8 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 	sp := nvdaSpeech{cell: cellStateBefore(s, cur, prev), cancelAt: -1}
 	if cur.TrackAncestorStates {
 		sp.ancestors = cur.LastAncestorStates
+		sp.ancestors.Cached = maps.Clone(sp.ancestors.Cached)
+		sp.ancestors.DescendantCached = maps.Clone(sp.ancestors.DescendantCached)
 	}
 	if cur.Ignored {
 		return sp
@@ -427,18 +514,20 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 	// A focus ancestor's state changing is spoken (event_stateChange on a
 	// focus ancestor), outermost first.
 	anc := &sp.ancestors
-	said, changed := ancestorStatesNVDA(loc, s, cur.Context, prev.Context, anc.Context)
+	said, changed, cached := ancestorStatesNVDA(loc, s, cur.Context, prev.Context, anc.Context, anc.Cached)
 	for _, items := range said {
 		add(items)
 	}
 	anc.Context = changed
 	now, before := elementOf(cur), elementOf(prev)
-	add(append(nameChangeNVDA(now, before), changedItemsNVDA(loc, s, now, before)...))
+	items, c := changedItemsNVDA(loc, s, now, before, cachedAt(cached, 0))
+	anc.Cached = setCachedAt(cached, 0, c)
+	add(append(nameChangeNVDA(now, before), items...))
 	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
 	case ad == nil:
-		anc.Descendant = nil
+		anc.Descendant, anc.DescendantCached = nil, nil
 	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID:
-		anc.Descendant = nil
+		anc.Descendant, anc.DescendantCached = nil, nil
 		// NVDA treats the active descendant as focused: the groups around it
 		// it moved into are announced first, as focus ancestors entered.
 		var was *element
@@ -450,12 +539,14 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 		enter(enteredContextNVDA(ad.Context, wasCtx))
 		add(announceElementNVDA(loc, s, descendantOf(ad), was, &sp.cell))
 	default:
-		said, anc.Descendant = ancestorStatesNVDA(loc, s, ad.Context, pad.Context, anc.Descendant)
+		said, anc.Descendant, cached = ancestorStatesNVDA(loc, s, ad.Context, pad.Context, anc.Descendant, anc.DescendantCached)
 		for _, items := range said {
 			add(items)
 		}
 		a, b := descendantOf(ad), descendantOf(pad)
-		add(append(nameChangeNVDA(a, b), changedItemsNVDA(loc, s, a, b)...))
+		items, c := changedItemsNVDA(loc, s, a, b, cachedAt(cached, 0))
+		anc.DescendantCached = setCachedAt(cached, 0, c)
+		add(append(nameChangeNVDA(a, b), items...))
 	}
 	return sp
 }
@@ -498,8 +589,13 @@ func nameChangeNVDA(e, before element) []string {
 // outermost first. They are matched from the innermost, by role. had is
 // which of them (by depth from the innermost) NVDA has had a state change
 // for since focus moved; it is given back with those changing now added.
-func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []ContextItem, had []int) ([][]string, []int) {
+// cached is the states NVDA last spoke for them that Chromium changes
+// without telling it (by depth; NVDAAncestorStates.Cached), given back
+// updated: a change to those alone isn't spoken (stateChangeNVDA), and the
+// next one NVDA hears of says them too.
+func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []ContextItem, had []int, cached map[int]NVDACachedStates) ([][]string, []int, map[int]NVDACachedStates) {
 	had = slices.Clone(had)
+	cached = maps.Clone(cached)
 	// The words for a state that is off, which NVDA says only for a state
 	// lost (never from an empty cache).
 	var negatives []string
@@ -513,13 +609,18 @@ func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []Cont
 			break
 		}
 		e, b := element{role: c.Role, state: c.State}, element{role: p.Role, state: p.State}
+		b, heard, after := stateChangeNVDA(loc, s, e, b, cachedAt(cached, i))
+		cached = setCachedAt(cached, i, after)
+		if !heard {
+			continue
+		}
 		// NVDA's change filter compares with the object's speech cache, which
 		// is filled once the ancestor was spoken. One NVDA doesn't present
 		// (an unnamed grouping or row, a menu; presentableNVDA) isn't as
 		// focus enters it, so its cache is empty until its first state change
 		// stores it: NVDA then says all its current states, and no lost ones.
-		// After that, it compares with the states it had. A table cell NVDA
-		// presents was spoken, its place too.
+		// After that, it compares with the states it had (as it last spoke
+		// them). A table cell NVDA presents was spoken, its place too.
 		now, was := stateWordsNVDA(loc, s, e, roleOfNVDA(e), nvdaChange), stateWordsNVDA(loc, s, b, roleOfNVDA(b), nvdaChange)
 		empty := !slices.Contains(had, i) && c.Name == "" && !presentableNVDA(s, c)
 		var gained []string
@@ -531,12 +632,12 @@ func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []Cont
 		if len(gained) > 0 {
 			out = append(out, gained)
 		}
-		if !slices.Equal(now, was) && !slices.Contains(had, i) {
+		if !slices.Contains(had, i) {
 			had = append(had, i)
 		}
 	}
 	slices.Reverse(out)
-	return out, had
+	return out, had, cached
 }
 
 // contextElement is ancestor c as an element.
@@ -904,10 +1005,14 @@ func roleWordNVDA(loc *nvdalocale.Locale, e element, r nvdaRole) string {
 
 // changedItemsNVDA is what NVDA says when e is still focused but has changed
 // since before: its new value, then the state words it didn't have
-// (including the negative ones, e.g. "not checked").
-func changedItemsNVDA(loc *nvdalocale.Locale, s NVDASettings, e, before element) []string {
+// (including the negative ones, e.g. "not checked") when NVDA hears of a
+// state change (stateChangeNVDA: not of aria-invalid or aria-autocomplete
+// alone), compared with the states it last spoke (cached, its record of
+// those Chromium changes silently; nil when they are before's). The record
+// after it is given back.
+func changedItemsNVDA(loc *nvdalocale.Locale, s NVDASettings, e, before element, cached *NVDACachedStates) ([]string, *NVDACachedStates) {
 	if e.ignored {
-		return nil
+		return nil, cached
 	}
 	r := roleOfNVDA(e)
 	var out []string
@@ -920,10 +1025,13 @@ func changedItemsNVDA(loc *nvdalocale.Locale, s NVDASettings, e, before element)
 	if valueNVDA(e) != valueNVDA(before) && !slices.Contains(nvdaSilentValueRoles, r.kind) && !editableNVDA(e, r) && r.kind != "PROGRESSBAR" {
 		out = appendNonEmpty(out, valueNVDA(e))
 	}
-	was := stateWordsNVDA(loc, s, before, roleOfNVDA(before), nvdaChange)
-	for _, w := range stateWordsNVDA(loc, s, e, r, nvdaChange) {
-		if !slices.Contains(was, w) {
-			out = append(out, w)
+	spoken, heard, after := stateChangeNVDA(loc, s, e, before, cached)
+	if heard {
+		was := stateWordsNVDA(loc, s, spoken, roleOfNVDA(spoken), nvdaChange)
+		for _, w := range stateWordsNVDA(loc, s, e, r, nvdaChange) {
+			if !slices.Contains(was, w) {
+				out = append(out, w)
+			}
 		}
 	}
 	// A changed aria-current is reported (ia2Web's IA2AttributeChange); none
@@ -937,7 +1045,7 @@ func changedItemsNVDA(loc *nvdalocale.Locale, s NVDASettings, e, before element)
 	if e.description != before.description {
 		out = appendNonEmpty(out, e.description)
 	}
-	return out
+	return out, after
 }
 
 // readOnlyByDefaultNVDA reports whether Chromium gives e

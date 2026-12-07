@@ -55,7 +55,7 @@ func TestE2EFieldProperties(t *testing.T) {
 	for _, c := range []struct{ nvda, vo []string }{
 		{[]string{"main landmark", "Skip", "link"}, []string{"main", "Skip", "link", linkHint}},
 		{[]string{"Other", "link", "visited"}, []string{"Other", "visited", "link", linkHint}},
-		{[]string{"Home", "link", "visited", "current page"}, []string{"Home", "visited", "current page", "link", linkHint}},           // the page itself is visited
+		{[]string{"Home", "link", "visited", "current page"}, []string{"Home", "visited", "current page", "link", linkHint}},              // the page itself is visited
 		{[]string{"Email", "edit", "name at example dot com", "blank"}, []string{"Email", "name at example.com", "edit text", fieldHint}}, // NVDA's symbol level, "some"; then its empty text
 		{[]string{"Password", "edit", "protected", "blank"}, []string{"Password", "secure edit text", fieldHint}},
 		{[]string{"Notes", "edit", "multi line", "blank"}, []string{"Notes", "edit text", fieldHint}},
@@ -317,4 +317,32 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 		}
 	}
 	browseStep(t, b, press("Escape"))
+}
+
+// Live validation setting aria-invalid on the focused field: Chromium fires
+// no state change NVDA hears (only UI Automation events), so NVDA says
+// nothing, while VoiceOver speaks it. NVDA's speech cache keeps the states
+// it last spoke: the field's next state change it does hear of (becoming
+// required) says the invalid state too, in NVDA's order.
+func TestE2EFieldLiveValidation(t *testing.T) {
+	e2e(t)
+	srv := fieldsServer(t)
+	b := openAnnouncing(t, srv, "/fields")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if err := b.active.Focus("#e"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	for _, c := range []struct {
+		name, script string
+		nvda, vo     []string
+	}{
+		{"invalid", `() => document.getElementById('e').setAttribute('aria-invalid', 'true')`, nil, []string{"invalid data"}},
+		{"required", `() => document.getElementById('e').setAttribute('aria-required', 'true')`, []string{"required", "invalid entry"}, []string{"required"}},
+	} {
+		b.active.Evaluate(c.script)
+		if nvda, vo, _ := browseStep(t, b); !reflect.DeepEqual(nvda, c.nvda) && (len(nvda) != 0 || len(c.nvda) != 0) || !reflect.DeepEqual(vo, c.vo) && (len(vo) != 0 || len(c.vo) != 0) {
+			t.Errorf("%s: NVDA %q VoiceOver %q, want NVDA %q VoiceOver %q", c.name, nvda, vo, c.nvda, c.vo)
+		}
+	}
 }
