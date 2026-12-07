@@ -748,6 +748,15 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, b, press("VO+Shift+End")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Go", "button", buttonHint}) {
 		t.Errorf("VO+Shift+End: NVDA %q, VoiceOver %q, want the button (focused already)", nvda, vo)
 	}
+	// VO-Command-Home / VO-Command-End (the top / the lower-right of a
+	// window) are the same in a web page, from inside the list too.
+	browseStep(t, b, press("VO+Shift+Home"), press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"), press("VO+ArrowRight"))
+	if nvda, vo, _ := browseStep(t, b, press("VO+Command+Home")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Welcome", "heading level 1"}) {
+		t.Errorf("VO+Command+Home in the list: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if nvda, vo, _ := browseStep(t, b, press("VO+Command+End")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Go", "button", buttonHint}) {
+		t.Errorf("VO+Command+End: NVDA %q, VoiceOver %q, want the button (focused already)", nvda, vo)
+	}
 	// VO-Shift-Space clicks the mouse there, with pointer events; pressed
 	// again right after, a double-click. Neither says anything.
 	pointer := func() string { // pointer ups, and whether a double-click came
@@ -926,10 +935,36 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 		{"VO+Command+PageUp", []string{"Welcome"}},
 		{"VO+Command+PageUp", []string{voSoundNotFound}},
 		{"VO+S", []string{"Welcome"}}, // the cursor moved with the sentences
+		// VO+Shift+PageDown / PageUp read the next / previous paragraph as
+		// VO+P does, the cursor on its first item; voSoundBoundary at the
+		// ends, the cursor staying.
+		{"VO+Shift+PageUp", []string{voSoundBoundary}},
+		{"VO+Shift+PageDown", []string{"Fresh fruit daily. Order today."}},
+		{"VO+Shift+PageDown", []string{"Logo"}},
+		{"VO+Shift+PageDown", []string{"Apples"}},
+		{"VO+Shift+PageDown", []string{"Pears"}},
+		{"VO+Shift+PageDown", []string{"link Top"}},
+		{"VO+Shift+PageDown", []string{"Go"}},
+		{"VO+Shift+PageDown", []string{voSoundBoundary}},
+		{"VO+Shift+PageUp", []string{"link Top"}},
+		{"VO+Shift+PageUp", []string{"Pears"}},
+		{"VO+Shift+PageUp", []string{"Apples"}},
+		{"VO+Shift+PageUp", []string{"Logo"}},
+		{"VO+Shift+PageUp", []string{"Fresh fruit daily. Order today."}},
+		{"VO+S", []string{"Fresh fruit daily."}}, // the cursor moved with the paragraphs
+		// VO+Shift+A selects the cursor's text in the page, echoed as a
+		// selection.
+		{"VO+Shift+A", []string{"Fresh fruit daily. Order today.", "selected"}},
+		{"VO+Shift+PageUp", []string{"Welcome"}},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
 			t.Errorf("%s: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
+		}
+		if c.key == "VO+Shift+A" {
+			if v, err := b.active.Evaluate(`() => window.getSelection().toString().trim()`); err != nil || v != "Fresh fruit daily. Order today." {
+				t.Errorf("VO+Shift+A: the page's selection is %q, %v", v, err)
+			}
 		}
 	}
 	// A link in a paragraph: VO+L, VO+P and VO+S say "link" before its text
@@ -983,6 +1018,38 @@ func TestE2EVoiceOverTextCommands(t *testing.T) {
 		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
 			t.Errorf("symbols %q %s: NVDA %q, VoiceOver %q, want %q", c.level, c.key, nvda, vo, c.want)
 		}
+	}
+	// VO+Shift+A in a focused text field selects all its text, echoed as a
+	// selection. The key doesn't reach NVDA, but the field's selection
+	// changing is a page change its auto select detection hears, as a
+	// script's select() (autoselect.go).
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Name</title>
+<label>Name <input id="n" value="Ann Lee"></label>`), "/")
+	browseStep(t, b, press("Tab"))
+	browseStep(t, b, press("End")) // Tab selected the field's text: the caret at its end
+	nvda, vo, _ = browseStep(t, b, press("VO+Shift+A"))
+	if !reflect.DeepEqual(nvda, []string{"Ann Lee selected"}) || !reflect.DeepEqual(vo, []string{"Ann Lee", "selected"}) {
+		t.Errorf("field VO+Shift+A: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if v, err := b.active.Evaluate(`() => { const n = document.getElementById('n'); return n.selectionStart + ',' + n.selectionEnd; }`); err != nil || v != "0,7" {
+		t.Errorf("field VO+Shift+A selection: %v, %v", v, err)
+	}
+	// With the VoiceOver cursor off the field (focus still in it), the
+	// command selects the cursor's item, not the field's text.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Name</title>
+<p>Between.</p><input id="n" value="Ann Lee">`), "/")
+	browseStep(t, b, press("Tab"))
+	browseStep(t, b, press("End"))
+	_, vo, _ = browseStep(t, b, press("VO+ArrowLeft"))
+	if !reflect.DeepEqual(vo, []string{"Between."}) {
+		t.Errorf("VO+ArrowLeft off the field: VoiceOver %q", vo)
+	}
+	_, vo, _ = browseStep(t, b, press("VO+Shift+A"))
+	if !reflect.DeepEqual(vo, []string{"Between.", "selected"}) {
+		t.Errorf("VO+Shift+A off the field: VoiceOver %q", vo)
+	}
+	if v, err := b.active.Evaluate(`() => window.getSelection().toString().trim()`); err != nil || v != "Between." {
+		t.Errorf("VO+Shift+A off the field: the page's selection is %q, %v", v, err)
 	}
 }
 

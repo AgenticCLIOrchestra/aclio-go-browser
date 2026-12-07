@@ -34,6 +34,11 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Command+Shift+}", key{base: "}", shift: true, vo: true, cmd: true}},
 		{"VO+Command+Shift+{", key{base: "{", shift: true, vo: true, cmd: true}},
 		{"VO+Command+PageDown", key{base: "PageDown", vo: true, cmd: true}},
+		{"VO+Shift+PageDown", key{base: "PageDown", shift: true, vo: true}},
+		{"VO+Shift+PageUp", key{base: "PageUp", shift: true, vo: true}},
+		{"VO+Shift+A", key{base: "a", shift: true, vo: true}},
+		{"VO+Command+Home", key{base: "Home", vo: true, cmd: true}},
+		{"VO+Command+End", key{base: "End", vo: true, cmd: true}},
 		{"VO+B", key{base: "b", vo: true}},
 		{"VO+Shift+I", key{base: "i", shift: true, vo: true}},
 		// Navigation and orientation commands.
@@ -415,6 +420,11 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Command+]", "vo+cmd+]", "Control+Alt+Meta+]"},
 		{"VO+Command+PageDown", "vo+cmd+pagedown", "Control+Alt+Meta+PageDown"},
 		{"VO+Command+PageUp", "vo+cmd+pageup", "Control+Alt+Meta+PageUp"},
+		{"VO+Shift+PageDown", "vo+shift+pagedown", "Control+Alt+Shift+PageDown"},
+		{"VO+Shift+PageUp", "vo+shift+pageup", "Control+Alt+Shift+PageUp"},
+		{"VO+Shift+A", "vo+shift+a", "Control+Alt+Shift+a"},
+		{"VO+Command+Home", "vo+cmd+home", "Control+Alt+Meta+Home"},
+		{"VO+Command+End", "vo+cmd+end", "Control+Alt+Meta+End"},
 		{"VO+Shift+I", "vo+shift+i", "Control+Alt+Shift+i"},
 		{"VO+B", "vo+b", "Control+Alt+b"},
 		{"VO+R", "vo+r", "Control+Alt+r"},
@@ -451,6 +461,16 @@ func TestVoiceOverKeys(t *testing.T) {
 		}
 		if got := voPhysicalKey(k); got != c.physical {
 			t.Errorf("%s: physical key %q, want %q", c.key, got, c.physical)
+		}
+	}
+	// Keyboard help describes them in Apple's words.
+	for in, want := range map[string]string{
+		"VO+Shift+PageDown": "Read the next paragraph", "VO+Shift+PageUp": "Read the previous paragraph",
+		"VO+Shift+A":      "Select all text in the VoiceOver cursor",
+		"VO+Command+Home": "Move to the top of a window", "VO+Command+End": "Move to the lower-right of a window",
+	} {
+		if got := voCommandDoc(parseKey(in)); got != want {
+			t.Errorf("voCommandDoc(%s) = %q, want %q", in, got, want)
 		}
 	}
 	if k := parseKey("NVDA+z"); k.vo {

@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.181.0] - 2026-12-07
+
+### Added
+- VoiceOver's `VO+Shift+PageDown` / `VO+Shift+PageUp` ("Read the next / previous paragraph", Apple's text commands) read the next / previous paragraph from the cursor's item, as `VO+P` splits it (at the punctuation level, with the link word or tone), and move the VoiceOver cursor to its first item without focusing it. At the first or last paragraph of the page VoiceOver plays its boundary sound and the cursor stays (medium confidence)
+- `VO+Shift+A` ("Select all text in the VoiceOver cursor") selects the text of the cursor's item in the page (a DOM Range over it) and says it, then "selected", as VoiceOver's selection echo. In a focused text field it selects all the field's text, echoed as any selection change there; NVDA's auto select detection hears that change as it hears a script's `select()`
+- `VO+Command+Home` / `VO+Command+End` ("Move to the top of a window", "Move to the lower-right of a window", Apple's navigation commands) go to the first / last item of the web page, as `VO+Shift+Home` / `VO+Shift+End` do
+- Keyboard help (`VO+K`) and the Commands menu describe the five keys in Apple's words (`voCommandTable`)
+- NVDA is unchanged: VO keys never reach it
+- `TestE2EVoiceOverTextCommands` (paragraph steps both ways with the boundary sound at the ends, `VO+Shift+A` in the page and in a text field), `TestE2EVoiceOverActivate` (`VO+Command+Home` / `End`), `TestVoiceOverKeys` and `TestParseKeyVoiceOver` cover them
+
+### Changed
+- The README's "VoiceOver's keys and the VoiceOver cursor", `agent/SCREEN_READER.md` and the agent's VoiceOver guide describe them
+
 ## [0.180.0] - 2026-12-06
 
 ### Fixed
@@ -2010,6 +2023,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.181.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.178.0...v0.179.0
 [0.178.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.177.0...v0.178.0
