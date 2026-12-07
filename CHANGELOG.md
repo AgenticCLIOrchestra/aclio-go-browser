@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.183.0] - 2026-12-07
+
+### Added
+- VoiceOver Utility's Web › Navigation settings, as preset fields (validated like `VoiceOverLinks`) and session setters that `Run` passes on; the zero value of each is VoiceOver's default:
+  - `VoiceOverNavigateImages` (`session.SetVoiceOverNavigateImages`), "Navigate Images": "with descriptions" (the default, as before: the VoiceOver cursor stops only on an image with alt text), "never" (no image is a cursor item; an image that takes focus stays one, as any focusable element) or "always" (an image without alt text is an item too, said as "image"). The rotor's Images list and Quick Nav's G are unchanged
+  - `VoiceOverWebAnnouncementsOff` (`session.SetVoiceOverWebAnnouncements`), "Enable Web Announcements" off: VoiceOver says nothing for a live region's change or an `ariaNotify` call, cuts nothing off for them and doesn't list them in VO+N; busy regions are still tracked. Apple doesn't state the default; it is taken as on (medium confidence for `ariaNotify`, which Chrome posts as the same NSAccessibility announcement)
+  - `VoiceOverRowColumnNumbersOff` (`session.SetVoiceOverRowColumnNumbers`), "Speak column and row numbers" off: a table cell, focused, an active descendant or reached by the VoiceOver cursor, is said without "row R of N, column C of M"; VO+Shift+T, an explicit command, still says them (medium confidence). `preset.AnnounceWith` / `AnnounceAllSinceWith` take the setting as `preset.VoiceOverOptions`
+- With web announcements off, a live `role="status"` under the VoiceOver cursor is spoken by "When status text changes under VoiceOver cursor" (Speak Text), as its live region says nothing
+- The agent's prompt names each of them set to a non-default value (`voiceOverWebDiffGuide`)
+- "Navigate webpages by" stays "DOM order", its default: "Grouping items" isn't simulated, and is documented so
+- NVDA is unchanged: its live regions, `ariaNotify`, table speech and images are as before (`TestE2EVoiceOverWebAnnouncementsOff` checks `TestE2ELiveRegionNVDA`'s NVDA feed)
+- `TestVoTreeItems` (Navigate Images), `TestVoiceOverLiveSpoken` (web announcements off), `TestAnnounceVoiceOverRowColumnNumbersOff`, `TestValidateCustom`, `TestVoiceOverWebNavigationInPrompt`, `TestE2EVoiceOverNavigateImages`, `TestE2EVoiceOverWebAnnouncementsOff` and `TestE2EVoiceOverRowColumnNumbersOff` cover them
+
+### Changed
+- The README (the preset's fields, the VoiceOver cursor, live regions and VoiceOver's tables) and `agent/SCREEN_READER.md` describe them
+
 ## [0.182.0] - 2026-12-07
 
 ### Fixed
@@ -20,21 +36,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `preset.Preset`'s `VoiceOverStatusChanges`, `VoiceOverProgressChanges` and `VoiceOverRowChanges` (Apple's Play Tone, Speak Text / Speak Update, Do Nothing; Speak Text / Speak Update taken as the defaults, low confidence), validated as `VoiceOverLinks` is, set by `Run` through `session.SetVoiceOverStatusChanges`, `SetVoiceOverProgressChanges` and `SetVoiceOverRowChanges`. Play Tone records `(sound: status tone)`, `(sound: progress tone)` or `(sound: rows tone)`. The agent's prompt names them when they aren't the default; `TestValidateVoiceOverAnnouncements`, `TestVoiceOverRowCount`, `TestVoiceOverProgressValue` and `TestVoiceOverAnnounceSettingsInPrompt` cover them
 - The README and `agent/SCREEN_READER.md` describe them
-
-## [0.183.0] - 2026-12-07
-
-### Added
-- VoiceOver Utility's Web › Navigation settings, as preset fields (validated like `VoiceOverLinks`) and session setters that `Run` passes on; the zero value of each is VoiceOver's default:
-  - `VoiceOverNavigateImages` (`session.SetVoiceOverNavigateImages`), "Navigate Images": "with descriptions" (the default, as before: the VoiceOver cursor stops only on an image with alt text), "never" (no image is a cursor item; an image that takes focus stays one, as any focusable element) or "always" (an image without alt text is an item too, said as "image"). The rotor's Images list and Quick Nav's G are unchanged
-  - `VoiceOverWebAnnouncementsOff` (`session.SetVoiceOverWebAnnouncements`), "Enable Web Announcements" off: VoiceOver says nothing for a live region's change or an `ariaNotify` call, cuts nothing off for them and doesn't list them in VO+N; busy regions are still tracked. Apple doesn't state the default; it is taken as on (medium confidence for `ariaNotify`, which Chrome posts as the same NSAccessibility announcement)
-  - `VoiceOverRowColumnNumbersOff` (`session.SetVoiceOverRowColumnNumbers`), "Speak column and row numbers" off: a table cell, focused, an active descendant or reached by the VoiceOver cursor, is said without "row R of N, column C of M"; VO+Shift+T, an explicit command, still says them (medium confidence). `preset.AnnounceWith` / `AnnounceAllSinceWith` take the setting as `preset.VoiceOverOptions`
-- The agent's prompt names each of them set to a non-default value (`voiceOverWebDiffGuide`)
-- "Navigate webpages by" stays "DOM order", its default: "Grouping items" isn't simulated, and is documented so
-- NVDA is unchanged: its live regions, `ariaNotify`, table speech and images are as before (`TestE2EVoiceOverWebAnnouncementsOff` checks `TestE2ELiveRegionNVDA`'s NVDA feed)
-- `TestVoTreeItems` (Navigate Images), `TestVoiceOverLiveSpoken` (web announcements off), `TestAnnounceVoiceOverRowColumnNumbersOff`, `TestValidateCustom`, `TestVoiceOverWebNavigationInPrompt`, `TestE2EVoiceOverNavigateImages`, `TestE2EVoiceOverWebAnnouncementsOff` and `TestE2EVoiceOverRowColumnNumbersOff` cover them
-
-### Changed
-- The README (the preset's fields, the VoiceOver cursor, live regions and VoiceOver's tables) and `agent/SCREEN_READER.md` describe them
 
 ## [0.181.0] - 2026-12-07
 

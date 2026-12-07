@@ -17,7 +17,10 @@ import "github.com/agenticcliorchestra/aclio-go-browser/preset"
 //     live region's change (liveSaid) or an ariaNotify call, doesn't cut
 //     itself off for them, and its Notifications menu (VO+N) doesn't list
 //     them. The busy regions are still tracked, so turning it on mid-way
-//     can't speak a stale region. Apple doesn't state the default; it is
+//     can't speak a stale region. A live role="status" under the VoiceOver
+//     cursor ("When status text changes under VoiceOver cursor", a separate
+//     setting) is then spoken by the cursor, as nothing else says it. Apple
+//     doesn't state the default; it is
 //     taken to be on.
 //   - Speak column and row numbers (on by default): with it off, a table
 //     cell's speech, on focus and from the VoiceOver cursor, leaves out "row
