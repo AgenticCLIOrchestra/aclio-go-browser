@@ -581,12 +581,12 @@ func TestE2EVoiceOverArrowQuickNav(t *testing.T) {
 		{"ArrowLeft", []string{"Intro"}},
 		{"ArrowDown", []string{"Mid heading level 2"}}, // the rotor's Headings, worded as its items are
 		{"ArrowRight", []string{"list", "2 items", listHint}},
-		{"ArrowRight", []string{"One", "1 of 2"}}, // into the list: VoiceOver interacts with it automatically
-		{"ArrowRight", []string{"Two", "2 of 2"}},
+		{"ArrowRight", []string{"bullet", "One", "1 of 2"}}, // into the list: VoiceOver interacts with it automatically
+		{"ArrowRight", []string{"bullet", "Two", "2 of 2"}},
 		{"ArrowLeft+ArrowDown", []string{voSoundStopInteracting, "out of list"}}, // VO-Shift-Up
 		{"Shift+ArrowLeft", []string{"Mid", "heading level 2"}},
-		{"Shift+ArrowRight", []string{"list", "2 items", listHint}}, // VO-Shift-Right: onto the list, not into it
-		{"ArrowRight+ArrowDown", []string{voSoundInteract, "One", "1 of 2"}},         // VO-Shift-Down: interacting with the list
+		{"Shift+ArrowRight", []string{"list", "2 items", listHint}},                    // VO-Shift-Right: onto the list, not into it
+		{"ArrowRight+ArrowDown", []string{voSoundInteract, "bullet", "One", "1 of 2"}}, // VO-Shift-Down: interacting with the list
 		{"ArrowLeft+ArrowDown", []string{voSoundStopInteracting, "out of list"}},
 		{"ArrowRight+ArrowUp", []string{"Links"}},
 		{"ArrowLeft+ArrowUp", []string{"Headings"}},
@@ -1040,14 +1040,14 @@ func TestE2EVoiceOverActivate(t *testing.T) {
 		return 1; })()`))
 	TakeAnnouncements(b)
 	first("VO+Shift+Home") // the list
-	if _, vo, _ := first("VO+ArrowRight"); len(vo) == 0 || vo[0] != "One" {
+	if _, vo, _ := first("VO+ArrowRight"); len(vo) < 2 || vo[0] != "bullet" || vo[1] != "One" {
 		t.Fatalf("VO+ArrowRight: VoiceOver %q, want One", vo)
 	}
 	if nvda, vo, results := first("VO+Command+Shift+Space"); len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "sticky mouse down") {
 		t.Errorf("VO+Command+Shift+Space: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
 	first("VO+ArrowRight")
-	if _, vo, _ := first("VO+ArrowRight"); len(vo) == 0 || vo[0] != "Three" {
+	if _, vo, _ := first("VO+ArrowRight"); len(vo) < 2 || vo[0] != "bullet" || vo[1] != "Three" {
 		t.Fatalf("VO+ArrowRight: VoiceOver %q, want Three", vo)
 	}
 	if nvda, vo, results := first("VO+Command+Shift+Space"); len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "sticky mouse up") {
