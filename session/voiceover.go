@@ -4845,7 +4845,8 @@ func voItemPlaceReport(a *announcer, again bool) (*string, bool, error) {
 
 // voPaintedAbove reports whether item o is painted above item n at the
 // viewport point (x, y) (document.elementsFromPoint, topmost first: o's
-// element, or one inside it, comes before n's). False when either has no
+// element, or one inside it, comes before n's; pointer-events:none is
+// overridden for the hit test so click-through overlays count). False when either has no
 // element or the page can't say.
 func voPaintedAbove(a *announcer, t *voTree, o, n int, x, y float64) bool {
 	oe, ne := voElementOf(t, o), voElementOf(t, n)
@@ -4869,7 +4870,12 @@ func voPaintedAbove(a *announcer, t *voTree, o, n int, x, y float64) bool {
 	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
 		"objectId": other,
 		"functionDeclaration": `function(item, x, y) {
-			const els = document.elementsFromPoint(x, y);
+				// pointer-events:none items are skipped by the hit test but still painted
+			const st = document.createElement('style');
+			st.textContent = '* { pointer-events: auto !important }';
+			document.documentElement.appendChild(st);
+			let els;
+			try { els = document.elementsFromPoint(x, y); } finally { st.remove(); }
 			const oi = els.findIndex(e => this.contains(e));
 			const ii = els.findIndex(e => item.contains(e));
 			return oi >= 0 && (ii < 0 || oi < ii);

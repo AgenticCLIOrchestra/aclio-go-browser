@@ -1667,6 +1667,21 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	do(t, b, js(`(() => { document.getElementById('under').remove(); document.querySelector('h1').style.cssText = ''; })()`))
 	browseStep(t, b)
 
+	// A click-through overlay (pointer-events:none) painted over it still overlaps it.
+	do(t, b, js(`(() => {
+		const d = document.createElement('div');
+		d.id = 'ghost';
+		d.textContent = 'Overlay';
+		const r = document.querySelector('h1').getBoundingClientRect();
+		d.style.cssText = 'position:absolute;pointer-events:none;background:rgba(255,0,0,.8);left:' + (r.x + scrollX) + 'px;top:' + (r.y + scrollY) + 'px;width:80px;height:10px';
+		document.body.appendChild(d);
+	})()`))
+	browseStep(t, b)
+	voOnly("VO+Command+Fn+3", []string{place[0].(string), place[1].(string)})
+	voOnly("VO+Fn+Command+F3", []string{place[2].(string), "overlapped by Overlay"})
+	do(t, b, js(`document.getElementById('ghost').remove()`))
+	browseStep(t, b)
+
 	// The pointer over an iframe's empty part: VoiceOver describes the
 	// frame's own web area, as Chromium's hit test stops there.
 	do(t, b, js(`(() => {
