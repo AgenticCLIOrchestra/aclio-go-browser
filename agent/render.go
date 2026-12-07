@@ -353,8 +353,9 @@ it, not the page, until it closes. Verbosity Medium or Low is kept, but this
 simulation still speaks as at High (Apple doesn't document what they leave
 out), so unchanged speech after it is not a defect of the page.`
 
-// voiceOverTextDiffGuide says which of VoiceOver's Verbosity > Text settings and its default speech verbosity
-// p sets to something other than VoiceOver's default, "" when none.
+// voiceOverTextDiffGuide says which of VoiceOver's Verbosity > Text settings
+// and its default speech verbosity p sets to something other than
+// VoiceOver's default, "" when none.
 func voiceOverTextDiffGuide(p preset.Preset) string {
 	var lines []string
 	switch p.VoiceOverSpeechVerbosity {
