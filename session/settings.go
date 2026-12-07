@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
@@ -73,13 +74,18 @@ func toggleSetting(a *announcer, st *nvdaState, key string) string {
 
 // valueChange handles a value entry from src's queue (its JSON, the ids of
 // the elements whose range value changed): each that is a progress bar to
-// NVDA, read from the accessibility tree while it is there, gets NVDA's
-// progress bar update (progressUpdate), in any mode but sleep.
+// NVDA, read from the accessibility tree while it is there, gets what
+// NVDA's ProgressBar.event_valueChange does with it (progressBarChange),
+// in any mode but sleep (asleep, NVDA handles no events). A hidden bar
+// (STATE_SYSTEM_INVISIBLE: ignored) isn't a progress bar to
+// preset.NVDAProgressValue and gets nothing. A focused bar's value change
+// is said here alone: NVDA's focus speech leaves a progress bar's value
+// changes out (preset.AnnounceNVDA).
 func valueChange(a *announcer, src queueSource, js string) {
 	var v struct {
 		IDs []int `json:"ids"`
 	}
-	if err := json.Unmarshal([]byte(js), &v); err != nil || a.nvda == nil {
+	if err := json.Unmarshal([]byte(js), &v); err != nil || a.nvda == nil || modeOf(a.nvda) == action.NVDAModeSleep {
 		return
 	}
 	for _, id := range v.IDs {
@@ -92,9 +98,72 @@ func valueChange(a *announcer, src queueSource, js string) {
 			continue
 		}
 		if value, ok := preset.NVDAProgressValue(fe); ok {
-			sayNVDA(a, progressUpdate(localeOf(a), a.nvda, fe.NodeID, value)...)
+			sayNVDA(a, progressBarChange(localeOf(a), a.nvda, value, isFocusObject(a, fe),
+				func() bool { return nodeOffscreen(a, obj) },
+				func() progressPlace { r, _ := rectOf(a, obj); return progressPlaceOf(r) })...)
 		}
 	}
+}
+
+// progressBarChange is what NVDA says when a progress bar's value changes
+// to value, as Chromium gives it (its aria-valuetext, else its value),
+// under st's settings (behaviors.ProgressBar.event_valueChange): with
+// output on, the bar on screen and a value that is a number, the beep or
+// percentage progressUpdate has for the bar's centre on screen (at) and
+// nothing else. With output off, a bar Chromium has off screen (offscreen:
+// offscreenJS, its STATE_SYSTEM_OFFSCREEN) or a value that isn't a number
+// (a valuetext like "Step 2"), NVDA leaves the change to
+// NVDAObject.event_valueChange instead, which speaks the new value only
+// when the bar is the focus object (focus: the focused element, or its
+// active descendant). offscreen and at are asked for only when needed.
+func progressBarChange(loc *nvdalocale.Locale, st *nvdaState, value string, focus bool, offscreen func() bool, at func() progressPlace) []string {
+	p, ok := progressPercent(value)
+	if st.settings.ProgressBarOutput == preset.NVDAProgressOff || offscreen() || !ok {
+		if focus && value != "" {
+			return []string{value}
+		}
+		return nil
+	}
+	return progressUpdate(loc, st, at(), p)
+}
+
+// nodeOffscreen reports whether the node with object id is off screen to
+// Chromium (offscreenJS); false when that can't be told.
+func nodeOffscreen(a *announcer, id string) bool {
+	var off bool
+	if callOn(a, id, offscreenJS, &off) != nil {
+		return false
+	}
+	return off
+}
+
+// isFocusObject reports whether fe is NVDA's focus object: the focused
+// element, or its active descendant when it has one.
+func isFocusObject(a *announcer, fe *preset.FocusedElement) bool {
+	f := a.last
+	if f == nil || f.Ignored || fe.NodeID == 0 {
+		return false
+	}
+	if ad := f.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored && ad.NodeID != 0 {
+		return ad.NodeID == fe.NodeID
+	}
+	return f.NodeID == fe.NodeID
+}
+
+// progressPlace is where a progress bar is on screen, as NVDA's
+// progressValueCache keys it: the centre of its location in whole screen
+// pixels (left + width // 2, top + height // 2).
+type progressPlace struct{ x, y int }
+
+// progressPlaceOf is the progressPlace of a bar whose box on screen is r
+// (screenRect, as Chromium gives NVDA locations, in whole pixels); (0, 0)
+// when it has none, as NVDA takes a location it can't get.
+func progressPlaceOf(r screenRect) progressPlace {
+	if !r.OK {
+		return progressPlace{}
+	}
+	left, top, width, height := int(r.X), int(r.Y), int(r.W), int(r.H)
+	return progressPlace{left + width/2, top + height/2}
 }
 
 // NVDA's progress bar intervals (progressBarUpdates' beepPercentageInterval
@@ -104,37 +173,45 @@ const (
 	progressSpeechInterval = 10
 )
 
-// progressUpdate is what NVDA does when the value of progress bar node
-// (a backendDOMNodeId) changes to value, as Chromium gives it (its
-// aria-valuetext, else its value), under st's settings
+// progressPercent is the percentage NVDA's progress bar reads from value,
+// as Chromium gives it (its aria-valuetext, else its value): the number,
+// any "%" or NUL around it stripped, clamped to 0..100; false when it isn't
+// a number (a valuetext like "Step 2").
+func progressPercent(value string) (float64, bool) {
+	p, err := strconv.ParseFloat(strings.TrimSpace(strings.Trim(value, "%\x00")), 64)
+	if err != nil || math.IsNaN(p) {
+		return 0, false
+	}
+	return math.Min(math.Max(0, p), 100), true
+}
+
+// progressUpdate is what NVDA does when the value of the progress bar at
+// place at on screen changes to percentage p, under st's settings
 // (behaviors.ProgressBar.event_valueChange): a beep, recorded as "(sound:
 // progress beep 40%)", once the percentage moved by 1 since the last beep
-// for it; "40 percent" once it moved by 10 since the last time it was
-// spoken; per ProgressBarOutput. A value that isn't a number (a valuetext
-// like "Step 2") says nothing, nor does an update while output is off.
-func progressUpdate(loc *nvdalocale.Locale, st *nvdaState, node int, value string) []string {
+// at that place; "40 percent" once it moved by 10 since it was last spoken
+// there; per ProgressBarOutput (nothing while it is off). The last values
+// are kept by place, not by element (progressValueCache's "beep,x,y" and
+// "speech,x,y", shared by all bars): a bar the page re-creates in the same
+// place goes on from the one before.
+func progressUpdate(loc *nvdalocale.Locale, st *nvdaState, at progressPlace, p float64) []string {
 	mode := st.settings.ProgressBarOutput
 	if mode == preset.NVDAProgressOff {
 		return nil
 	}
-	p, err := strconv.ParseFloat(strings.TrimSpace(strings.Trim(value, "%\x00")), 64)
-	if err != nil || math.IsNaN(p) {
-		return nil
-	}
-	p = math.Min(math.Max(0, p), 100)
 	if st.progressBeep == nil {
-		st.progressBeep, st.progressSpeech = map[int]float64{}, map[int]float64{}
+		st.progressBeep, st.progressSpeech = map[progressPlace]float64{}, map[progressPlace]float64{}
 	}
 	var out []string
-	if last, ok := st.progressBeep[node]; (mode == preset.NVDAProgressBeep || mode == preset.NVDAProgressBoth) &&
+	if last, ok := st.progressBeep[at]; (mode == preset.NVDAProgressBeep || mode == preset.NVDAProgressBoth) &&
 		(!ok || math.Abs(p-last) >= progressBeepInterval) {
 		out = append(out, "(sound: progress beep "+strconv.Itoa(int(p))+"%)")
-		st.progressBeep[node] = p
+		st.progressBeep[at] = p
 	}
-	if last, ok := st.progressSpeech[node]; (mode == preset.NVDAProgressSpeak || mode == preset.NVDAProgressBoth) &&
+	if last, ok := st.progressSpeech[at]; (mode == preset.NVDAProgressSpeak || mode == preset.NVDAProgressBoth) &&
 		(!ok || math.Abs(p-last) >= progressSpeechInterval) {
 		out = append(out, nvdalocale.TN(loc, "", "%d percent", "%d percent", int(p), int(p)))
-		st.progressSpeech[node] = p
+		st.progressSpeech[at] = p
 	}
 	return out
 }

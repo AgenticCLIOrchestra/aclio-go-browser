@@ -1356,7 +1356,14 @@ the defaults. `session.NVDASettings` reads them as they are now.
 - **Progress bars** (`progressBarOutputMode`): when a `progressbar` or `meter` value changes, NVDA beeps once it has moved
   a percent ("(sound: progress beep 40%)"), as its `ProgressBar` behaviour does with the value Chromium gives it
   (`aria-valuetext` if any, else the number, taken as a percentage). It can also speak ("40 percent", every 10 percent),
-  do both, or say nothing. A value that isn't a number gets nothing.
+  do both, or say nothing. NVDA keeps the last beeped and spoken percentages by the bar's centre on screen
+  (`progressValueCache`'s "beep,x,y" / "speech,x,y", in the screen pixels NVDA+Numpad Delete reports), not by element,
+  so a bar the page re-creates in the same place with the same value doesn't beep again. A bar off screen (Chromium's
+  `STATE_SYSTEM_OFFSCREEN`, as NVDA+Tab has it: none of it within the viewport or a box clipping it, e.g. an upload bar
+  below the fold) or hidden (`STATE_SYSTEM_INVISIBLE`) gets no beep or percentage, nor does a value that isn't a number
+  or any bar with output off: NVDA then leaves the change to its generic value change, which speaks the new value only
+  when the bar is the focus (or the active descendant). A focused bar that beeps or speaks a percentage doesn't also
+  speak its value. Asleep, NVDA hears none of it.
 - **Document formatting:** with links, graphics, headings, lists, tables, block quotes, groupings, landmarks (and
   regions), figures, frames or highlights turned off, NVDA reads those fields in browse mode as plain text, with no role,
   states or "out of …" (`ControlField.getPresentationCategory`'s layout). Articles are off by default, so an article
