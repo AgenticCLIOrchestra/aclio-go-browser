@@ -1467,6 +1467,30 @@ End</textarea>
 			t.Errorf("contenteditable %s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q", c.key, nvda, vo, results, c.want)
 		}
 	}
+	// Two editors with the same text: the second reads at its own caret, not
+	// from the first's cached lines.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Two</title>
+<div contenteditable="true" aria-label="A"><p>One two</p><p>Three</p></div>
+<div contenteditable="true" aria-label="B"><p>One two</p><p>Three</p></div>`), "/")
+	browseStep(t, b, press("Tab"))
+	browseStep(t, b, press("VO+L"))
+	browseStep(t, b, press("Tab"))
+	if _, err := b.active.Evaluate(`() => { const t = document.querySelectorAll('[aria-label=B] p')[1].firstChild; getSelection().collapse(t, 2); }`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+L", []string{"Three"}},
+		{"VO+C", []string{"r"}},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("second editor %s: NVDA %q, VoiceOver %q, results %q; want VoiceOver %q", c.key, nvda, vo, results, c.want)
+		}
+	}
 	// VO+L at the caret on a text area's second line; interacting, VO+W
 	// reads the word read last and VO+End moves to the last word. A text
 	// area scrolled by a line: VO+Shift+Home / VO+Shift+End the first / last

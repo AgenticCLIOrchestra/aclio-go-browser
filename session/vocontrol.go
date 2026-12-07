@@ -75,6 +75,8 @@ type voTextPos struct {
 	// richFor, so the page's buffer is built once, not on every key.
 	rich    voFieldText
 	richFor string
+	// richID is the backend id of the editor rich was built for.
+	richID int
 	// richBuf is the buffer rich was built from, and richIdx the buffer line
 	// of each of rich's lines, so a focused editor's caret is looked up again
 	// without building the page's buffer again.
@@ -240,25 +242,42 @@ func voFieldTextRead(a *announcer, t *voTree, el int, p *voTextPos, withCaret bo
 		return voFieldText{}
 	}
 	if c.Rich {
-		if !p.rich.ok || p.richFor != c.Text || p.richBuf == nil {
+		fresh := false
+		build := func() bool {
 			ft, buf, idx, ok := voRichFieldText(a, id)
 			if !ok {
+				return false
+			}
+			p.rich, p.richFor, p.richID, p.richBuf, p.richIdx = ft, c.Text, id, buf, idx
+			fresh = true
+			return true
+		}
+		if !p.rich.ok || p.richFor != c.Text || p.richID != id || p.richBuf == nil {
+			if !build() {
 				text := []rune(c.Text)
 				return voFieldText{text: text, lines: fieldLines(text, nil), ok: true}
 			}
-			p.rich, p.richFor, p.richBuf, p.richIdx = ft, c.Text, buf, idx
 		}
-		ft := p.rich
-		if withCaret {
+		if !withCaret {
+			return p.rich
+		}
+		// The cached buffer may be stale (the page changed under the same
+		// text): when the caret's line isn't in it, build it once afresh.
+		for {
+			ft := p.rich
+			found := false
 			if line, off, ok := richCaret(a, p.richBuf); ok {
 				for i, bi := range p.richIdx {
 					if bi == line {
 						ft.caret = ft.lines[i].start + min(max(off, 0), ft.lines[i].end-ft.lines[i].start)
+						found = true
 					}
 				}
 			}
+			if found || fresh || !build() {
+				return ft
+			}
 		}
-		return ft
 	}
 	if !c.Protected {
 		for i, w := range c.Wraps {
