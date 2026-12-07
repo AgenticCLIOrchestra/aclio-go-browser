@@ -582,11 +582,11 @@ copy handlers run). Moving the cursor without selecting clears the page's select
 turning focus mode on by hand (NVDA+Space) first puts NVDA's selection into the page, or a caret at the cursor when
 nothing is selected (NVDA's `updateAppSelection`, from `_set_disableAutoPassThrough`). Turning it off (NVDA+Shift+F10,
 or setting `Browse`) leaves the page a caret, a collapsed selection, at the start of NVDA's selection, or at the cursor
-when nothing is selected (`collapseAppSelection`). It lasts across switches to
-focus mode and back, as NVDA's does; setting `Browse` turns it off.
-It belongs to the page, as NVDA's `_nativeAppSelectionMode` belongs to each browse mode document: a new page (`goTo`,
-a link, a reload) starts with it off, back in `Browse` with Control+C copying NVDA's own selection (unless
-`NVDASettings.NativeSelectionMode` is on), and each tab keeps its own, which switching back to it restores.
+when nothing is selected (`collapseAppSelection`). It lasts across switches to focus mode and back, as NVDA's does;
+setting `Browse` turns it off. It belongs to the page, as NVDA's `_nativeAppSelectionMode` belongs to each browse mode
+document: a new page (`goTo`, a link, a reload) starts with it off, back in `Browse` with Control+C copying NVDA's
+own selection (unless `NVDASettings.NativeSelectionMode` is on), and each tab keeps its own, which switching back to
+it restores.
 `Sleep` puts NVDA to sleep (also NVDA+Shift+S, NVDA+Shift+Z in the laptop layout, as NVDA's
 `toggleCurrentAppSleepMode`): NVDA says "Sleep mode on" and then ignores the page's events, saying nothing for focus
 moves, typing, alert events, `ariaNotify`, progress bars, page loads, same-page links or the mouse (and VoiceOver is off),

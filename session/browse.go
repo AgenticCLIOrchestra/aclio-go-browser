@@ -1674,12 +1674,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 				// Focus mode turned on by hand in native selection mode puts
 				// NVDA's selection, or a caret at the cursor, into the page
 				// first (_set_disableAutoPassThrough's updateAppSelection).
-				buf, err := vbufFor(a)
-				if err != nil {
-					return true, nil, err
-				}
-				if err := updateAppSelection(a, buf); err != nil {
-					return true, nil, err
+				// NVDA logs a failure and switches anyway.
+				if buf, err := vbufFor(a); err == nil {
+					_ = updateAppSelection(a, buf)
 				}
 			}
 			switchMode(a, st, action.NVDAModeFocus, false)
