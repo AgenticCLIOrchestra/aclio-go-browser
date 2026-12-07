@@ -247,22 +247,23 @@ func mathMLOfBackend(a *announcer, id int, lang *string) (string, bool) {
 	return mathMLWithLang(got.Inner, got.Data, lg)
 }
 
+// mathMLWithLang is the MathML of an inner HTML or data-mathml, with lang on
+// its <math> (insertLanguageIntoMath).
 func mathMLWithLang(inner, data *string, lang string) (string, bool) {
-	got := struct{ Inner, Data *string }{inner, data}
 	switch {
-	case got.Data != nil:
-		ml := *got.Data
+	case data != nil:
+		ml := *data
 		// The first <math> tag only (count=1).
 		if loc := mathTagEnd.FindStringSubmatchIndex(ml); lang != "" && loc != nil && !mathLangAttr.MatchString(ml) {
 			ml = ml[:loc[3]] + ` xml:lang="` + lang + `"` + ml[loc[3]:]
 		}
 		return ml, true
-	case got.Inner != nil:
+	case inner != nil:
 		attrs := ""
 		if lang != "" {
 			attrs = ` xml:lang="` + lang + `"`
 		}
-		return "<math" + attrs + ">" + *got.Inner + "</math>", true
+		return "<math" + attrs + ">" + *inner + "</math>", true
 	}
 	return "", false
 }
