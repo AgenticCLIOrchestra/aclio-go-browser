@@ -66,8 +66,9 @@ import (
 // headings and landmarks stand in for (low confidence). Window Spots, which
 // Apple's rotor page names among the rotor's lists (where it sits by
 // default: low confidence), holds the items VO-] / VO-[ walk: the web spots
-// and auto web spots in the page's order. Arrow-key Quick Nav turns the same rotor (Left+Up /
-// Right+Up) and moves by it (Up / Down), as VO-Command-arrows do; its
+// and auto web spots in the page's order. Arrow-key Quick Nav turns the same
+// rotor (Left+Up / Right+Up) and moves by it (Up / Down), as VO-Command-arrows
+// do; its
 // other arrows are VoiceOver cursor commands (Left / Right VO-Left /
 // Right, Right+Down / Left+Down VO-Shift-Down / Up, Up+Down VO-Space).
 //
