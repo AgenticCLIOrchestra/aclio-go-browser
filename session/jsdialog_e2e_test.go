@@ -153,8 +153,8 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, b, typeKeys("Bob")); !reflect.DeepEqual(nvda, []string{"B", "o", "b"}) || !reflect.DeepEqual(vo, []string{"B", "o", "b"}) {
 		t.Errorf("typing in the prompt: NVDA %q, VoiceOver %q", nvda, vo)
 	}
-	if nvda, _, _ := browseStep(t, b, press("Control+a")); !reflect.DeepEqual(nvda, []string{"Bob selected"}) {
-		t.Errorf("select all after typing: NVDA %q", nvda)
+	if nvda, vo, _ := browseStep(t, b, press("Control+a")); !reflect.DeepEqual(nvda, []string{"Bob selected"}) || !reflect.DeepEqual(vo, []string{"Bob", "selected"}) {
+		t.Errorf("select all after typing: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	// Tab and Shift+Tab: VoiceOver speaks each control in its words.
 	if _, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(vo, []string{"OK", "button", "To click this button, press Control-Option-Space."}) {
