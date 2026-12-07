@@ -441,6 +441,9 @@ func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 // Rotor settings p sets to something other than VoiceOver's default, "" when none.
 func voiceOverWebDiffGuide(p preset.Preset) string {
 	var lines []string
+	if p.VoiceOverNavigateBy == preset.VoiceOverNavigateGrouping {
+		lines = append(lines, `VoiceOver navigates webpages by grouping items: VO+ArrowRight / VO+ArrowLeft move from one group of information to the next (a paragraph, heading, list item, cell, or run of text), each read whole with "link" before each link's text; VO+ArrowUp / VO+ArrowDown move to the group above or below on the screen; VO+Shift+ArrowDown interacts with a group to reach its links and controls one by one.`)
+	}
 	switch p.VoiceOverNavigateImages {
 	case preset.VoiceOverImagesNever:
 		lines = append(lines, `VoiceOver's "Navigate Images" is "never": the VoiceOver cursor (VO+ArrowRight / VO+ArrowLeft) skips every image, with alt text or not.`)

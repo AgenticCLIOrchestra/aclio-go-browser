@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.202.0] - 2026-12-07
+
+### Added
+- VoiceOver Utility's Web > Navigation > "Navigate webpages by" as `Preset.VoiceOverNavigateBy` (`preset.VoiceOverNavigateBy`: "dom order", the default, or "grouping items"; validated in `validateVoiceOverWeb`) and `session.SetVoiceOverNavigateBy`. Apple ([Navigation tab](https://support.apple.com/guide/voiceover/navigation-tab-cpvouwebnavigation/mac)): Grouping items "Move the VoiceOver cursor from one group of information to the next, such as from one paragraph to the next paragraph", moving in any direction. With it:
+  - A paragraph, block quote, caption, figure caption, a list item with links or controls in it, or a run of text in an element with text of its own and no block inside is one item (`session/voweb.go`: `voGroupingNode`, `voGroupingRun`); headings, cells and text-only list items are items already
+  - VO+ArrowRight / VO+ArrowLeft step from group to group, each read whole as VO+P reads it, "link" before each link's text (`voGroupingSpeech`, `voParagraphIn`); a group with links or controls is stepped over, VO+Shift+ArrowDown interacts with it to reach them one by one, and VO+ArrowRight from inside it goes on to the next group
+  - VO+ArrowUp / VO+ArrowDown move to the group above or below by its box on the screen (`voGroupingVertical`, on `voBoxer`), in place of the rotor's list; with none that way, `(sound: boundary)`
+  - VO+P inside a run reads the run; VO+A, VO+B and VO+Shift+W read each group once (`voReadOnce`)
+  - Apple prints no words for it: low confidence. DOM order is unchanged, and NVDA is unaffected
+- The agent's prompt says when a preset navigates by grouping items (`voiceOverWebDiffGuide`, `agent/SCREEN_READER.md`); the README describes it
+- `TestE2EVoiceOverNavigateGroupingItems` covers VO+ArrowRight over two paragraphs each with a link, VO+ArrowUp / ArrowDown, VO+Shift+ArrowDown onto the link and on to the next paragraph, and DOM order unchanged; `TestVoTreeItems`, `TestValidateCustom` and `TestVoiceOverWebNavigationInPrompt` cover the items, the speech, the validation and the prompt
+
+### Fixed
+- VO+ArrowRight / VO+ArrowLeft from inside a grouped table go on from the innermost group the walk has, not from an outer group (a landmark) around it
+
 ## [0.201.1] - 2026-12-07
 
 ### Fixed
@@ -2369,6 +2384,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.202.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.201.1...v0.202.0
 [0.201.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.201.0...v0.201.1
 [0.201.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.200.1...v0.201.0
 [0.200.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.200.0...v0.200.1

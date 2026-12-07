@@ -185,6 +185,7 @@ type Preset struct {
     VoiceOverCapsLockOff bool // "Announce when the Caps Lock key is pressed" off: VoiceOver no longer says "caps lock on" / "caps lock off" (on by default, taken as VoiceOver's)
     VoiceOverModifierKeys bool // "Announce when a modifier key is pressed" on: a lone Shift / Control / Alt / Meta says "shift" / "control" / "option" / "command" (off by default)
     VoiceOverTableRowHeaderOff bool // "Speak header when navigating across a table row" off: a cell reached across its row leaves out its column header (on by default)
+    VoiceOverNavigateBy preset.VoiceOverNavigateBy // Web > Navigation > "Navigate webpages by": "dom order" (default), "grouping items" (VO+ArrowRight / VO+ArrowLeft by paragraph-level groups read whole; low confidence)
     VoiceOverNavigateImages preset.VoiceOverNavigateImages // Web > Navigation > "Navigate Images": "with descriptions" (default), "never", "always"
     VoiceOverWebAnnouncementsOff bool // "Enable Web Announcements" off: VoiceOver ignores live regions and ariaNotify (on by default, taken as VoiceOver's)
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
@@ -278,9 +279,9 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   makes no image an item (an image that takes focus stays one, as any focusable element), "always" makes an image
   without alt text one too, said as "image" (an `<img alt="">` is presentational to Chromium, never an item). The
   rotor's Images list and Quick Nav's G are unchanged by it (Apple doesn't say they change; low confidence).
-  "Navigate webpages by" is always "DOM order", its default: "Grouping items" (moving by paragraph-level groups) isn't
-  simulated. A list, table, row, group, toolbar, form, article, figure or landmark (any group with items of
-  its own) is an item of its own, with its items after it. Each item is said as `preset.Announce` words it (name,
+  "Navigate webpages by" is "DOM order" by default; `Preset.VoiceOverNavigateBy` (`session.SetVoiceOverNavigateBy`)
+  set to "grouping items" moves by paragraph-level groups instead (see **Grouping items** below). A list, table, row,
+  group, toolbar, form, article, figure or landmark (any group with items of its own) is an item of its own, with its items after it. Each item is said as `preset.Announce` words it (name,
   value, states, role, position, description: "Welcome", "heading level 1"; "Logo", "image"; "list"); a list group
   adds its count of list items ("list", "2 items"; heard in Safari and Chrome, Apple doesn't print it: medium
   confidence); a static text is its text; a list item or cell with no name of its own is named by its text ("Apples",
@@ -292,6 +293,20 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   coming to a group they say it ("list", "2 items"), the next press goes on into its first item ("Apples", "1 of
   2"), and after its last item on past the group. VO+ArrowLeft comes into a group at its last item. At the first or
   last item of the page the cursor stays, with VoiceOver's boundary sound, `(sound: boundary)` (see "Sounds" below).
+- **Grouping items** (VoiceOver Utility's Web > Navigation > "Navigate webpages by", set by
+  `Preset.VoiceOverNavigateBy: preset.VoiceOverNavigateGrouping`, "grouping items"; Apple: "Move the VoiceOver cursor
+  from one group of information to the next, such as from one paragraph to the next paragraph", moving in any
+  direction to give context) makes each paragraph-level group one item: a paragraph, block quote, caption or figure
+  caption, a list item with links or controls in it, or a run of text in an element with text of its own and no block
+  inside (the accessibility tree doesn't say which elements are blocks: a `<div>` with its own text is the run);
+  headings, cells and list items with only text are items already. VO+ArrowRight / VO+ArrowLeft step from group to
+  group, each read whole as VO+P splits and reads it, "link" before each link's text ("Read the link report now."),
+  a list item's marker first; one with links or controls is a group they step over, VO+Shift+ArrowDown interacts with
+  it to reach them one by one, and VO+ArrowRight from inside it goes on to the next group. VO+ArrowUp / VO+ArrowDown
+  (outside a table's cells and a control VoiceOver interacts with) move to the group above or below by its box on the
+  screen, one overlapping the cursor's across first, in place of the rotor's list; with none that way,
+  `(sound: boundary)`. VO+A, VO+B and VO+Shift+W read each group once. Apple prints nothing VoiceOver says for a group,
+  nor what a group is beyond a paragraph: low confidence. NVDA is unchanged.
 - **VO+Command+=** (Apple's "Turn table item grouping on or off", VO-Command-Equals; Playwright's `Equal` works too)
   turns "Group items within" on or off for the web table the cursor is on or in only, as Apple says (other tables keep the setting; off a table it does nothing), remembered for that table (by page and place, across reloads) for the session ("Hear a summary of a table and a summary of each
   cell as you navigate the table using the arrow keys"), saying "Table item grouping on" / "Table item grouping off"
@@ -487,8 +502,9 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   VoiceOver is interacting with move to the previous / next item of the rotor's current list, in DOM order, as
   VO+Command+ArrowUp / ArrowDown and arrow-key Quick Nav's Up / Down do: VoiceOver Utility's Web > Navigation
   ([Navigation tab](https://support.apple.com/guide/voiceover/navigation-tab-cpvouwebnavigation/mac))
-  navigates webpages by DOM order by default (the only mode simulated), where "Moving up and down in DOM mode is
-  based on items included in the VoiceOver rotor when viewing webpages". The list is the one VO+Command+ArrowRight /
+  navigates webpages by DOM order by default, where "Moving up and down in DOM mode is based on items included in the
+  VoiceOver rotor when viewing webpages" (navigating by grouping items, they move by the screen instead: see
+  **Grouping items** above). The list is the one VO+Command+ArrowRight /
   ArrowLeft or VO+U last chose; before any choice, the first, Headings (Apple doesn't say which: low confidence). The
   item is focused or spoken as a rotor jump does it. With none that way the cursor stays and VoiceOver plays its
   not-found sound, `(sound: not found)`, as its other jumps do (Apple doesn't say: low confidence).

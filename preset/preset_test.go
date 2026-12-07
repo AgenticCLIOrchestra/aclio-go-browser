@@ -197,6 +197,20 @@ func TestValidateCustom(t *testing.T) {
 	if err := Validate(keys); err != nil {
 		t.Fatalf("valid VoiceOver announcement switches: %v", err)
 	}
+	// Navigate webpages by is "" (DOM order, the default) or one of
+	// VoiceOver Utility's.
+	for _, v := range VoiceOverNavigateBySettings() {
+		by := ok
+		by.VoiceOverNavigateBy = v
+		if err := Validate(by); err != nil {
+			t.Fatalf("valid VoiceOver Navigate webpages by (%q): %v", v, err)
+		}
+	}
+	by := ok
+	by.VoiceOverNavigateBy = "Grouping"
+	if err := Validate(by); err == nil || !strings.Contains(err.Error(), `VoiceOverNavigateBy: unknown setting "Grouping"`) {
+		t.Errorf("unknown Navigate webpages by: %v", err)
+	}
 	web.VoiceOverNavigateImages = "Always"
 	if err := Validate(web); err == nil || !strings.Contains(err.Error(), `VoiceOverNavigateImages: unknown setting "Always"`) {
 		t.Errorf("unknown Navigate Images: %v", err)

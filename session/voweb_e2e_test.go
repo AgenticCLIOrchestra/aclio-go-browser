@@ -202,3 +202,55 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 		}
 	}
 }
+
+// VoiceOver's Navigate webpages by Grouping items: VO+ArrowRight reads each
+// paragraph whole, its link with "link" before its text, in one step;
+// VO+ArrowUp / ArrowDown go to the group above or below on the screen;
+// VO+Shift+ArrowDown into a paragraph reaches its link on its own, and
+// VO+ArrowRight from there goes on to the next paragraph. DOM order (the
+// default) still walks the paragraph's text and link one by one.
+func TestE2EVoiceOverNavigateGroupingItems(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>News</title>
+<h1>News</h1>
+<p>Read the <a href="#r">report</a> now.</p>
+<p>See <a href="#m">more</a> here.</p>
+<p>End</p>`)
+	type step struct {
+		key string
+		vo  []string
+	}
+	run := func(name string, by preset.VoiceOverNavigateBy, steps []step) {
+		t.Run(name, func(t *testing.T) {
+			b := openAnnouncing(t, srv, "/")
+			SetVoiceOverHints(b, false)
+			SetVoiceOverNavigateBy(b, by)
+			for i, s := range steps {
+				_, vo, results := browseStep(t, b, press(s.key))
+				if !reflect.DeepEqual(vo, s.vo) {
+					t.Errorf("step %d, %s: VoiceOver %q, want %q (%q)", i+1, s.key, vo, s.vo, results)
+				}
+			}
+		})
+	}
+	run("grouping items", preset.VoiceOverNavigateGrouping, []step{
+		{"VO+ArrowRight", []string{"News", "heading level 1"}},
+		{"VO+ArrowRight", []string{"Read the link report now."}},
+		{"VO+ArrowRight", []string{"See link more here."}},
+		{"VO+ArrowRight", []string{"End"}},
+		{"VO+ArrowRight", []string{voSoundBoundary}},
+		{"VO+ArrowUp", []string{"See link more here."}},
+		{"VO+ArrowUp", []string{"Read the link report now."}},
+		{"VO+ArrowDown", []string{"See link more here."}},
+		{"VO+ArrowLeft", []string{"Read the link report now."}},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Read the"}},
+		{"VO+Shift+ArrowRight", []string{"report", "link"}},
+		{"VO+ArrowRight", []string{"See link more here."}},
+	})
+	run("DOM order", "", []step{
+		{"VO+ArrowRight", []string{"News", "heading level 1"}},
+		{"VO+ArrowRight", []string{"Read the"}},
+		{"VO+ArrowRight", []string{"report", "link"}},
+		{"VO+ArrowRight", []string{"now."}},
+	})
+}

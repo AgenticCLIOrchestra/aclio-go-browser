@@ -244,6 +244,80 @@ func TestVoTreeItems(t *testing.T) {
 	if got := voLine(nil, tr, tr.byID["8"]); got != "link Pears" {
 		t.Errorf("link's line %q", got)
 	}
+
+	// Navigate webpages by Grouping items: a paragraph, a run of text in a
+	// <div>, a list item with a link are one item each, read whole as VO-P
+	// reads them; those with links are groups VO-Right steps over and
+	// VO-Shift-Down enters. A text-only paragraph is one item too. In DOM
+	// order (the default) the same page is item by item.
+	grouped := func(grouping bool) *voTree {
+		g := voTreeOf([]cdpAXNode{
+			voAXNode("1", "RootWebArea", true, "News", "2", "3", "4", "5", "6"),
+			voAXNode("2", "heading", false, "Today", "2t"),
+			voAXNode("3", "paragraph", false, "", "3a", "3l", "3b"),
+			voAXNode("4", "paragraph", false, "", "4a", "4b"),
+			voAXNode("5", "generic", false, "", "5a", "5l"),
+			voAXNode("6", "list", false, "", "7"),
+			voAXNode("7", "listitem", false, "", "7m", "7l"),
+			voAXNode("2t", "StaticText", true, "Today"),
+			voAXNode("3a", "StaticText", true, "Read the"),
+			voAXNode("3l", "link", false, "report", "3lt"),
+			voAXNode("3lt", "StaticText", true, "report"),
+			voAXNode("3b", "StaticText", true, "now."),
+			voAXNode("4a", "StaticText", true, "Plain"),
+			voAXNode("4b", "StaticText", true, "text."),
+			voAXNode("5a", "StaticText", true, "See"),
+			voAXNode("5l", "link", false, "more", "5lt"),
+			voAXNode("5lt", "StaticText", true, "more"),
+			voAXNode("7m", "ListMarker", true, "• "),
+			voAXNode("7l", "link", false, "Home", "7lt"),
+			voAXNode("7lt", "StaticText", true, "Home"),
+		})
+		g.grouping = grouping
+		return g
+	}
+	dom := grouped(false)
+	if got := voTreeIDs(dom, voFlatGrouped(dom, dom.root, nil, func(int) bool { return false })); !reflect.DeepEqual(got,
+		[]string{"2", "3a", "3l", "3b", "4a", "4b", "5a", "5l", "6", "7l"}) {
+		t.Errorf("DOM order walk %q", got)
+	}
+	g := grouped(true)
+	walk := voFlatGrouped(g, g.root, nil, func(int) bool { return false })
+	if got := voTreeIDs(g, walk); !reflect.DeepEqual(got, []string{"2", "3", "4", "5", "6", "7"}) {
+		t.Errorf("grouping items walk %q", got)
+	}
+	for id, want := range map[string]voKindOf{"3": voGroup, "4": voLeaf, "5": voGroup, "7": voGroup, "2": voLeaf} {
+		if got := voTreeKind(g, g.byID[id]); got != want {
+			t.Errorf("grouping items: %s is kind %d, want %d", id, got, want)
+		}
+	}
+	for id, want := range map[string][]string{
+		"3": {"Read the link report now."},
+		"4": {"Plain text."},
+		"5": {"See link more"},
+		"7": {"bullet link Home"},
+	} {
+		if got := voGroupingSpeech(g, g.byID[id]); !reflect.DeepEqual(got, want) {
+			t.Errorf("grouping items: %s said %q, want %q", id, got, want)
+		}
+	}
+	if voGroupingSpeech(g, g.byID["2"]) != nil || voGroupingSpeech(dom, dom.byID["3"]) != nil {
+		t.Error("a heading, and a paragraph in DOM order, aren't read as a group of information")
+	}
+	// VO-Shift-Down into a paragraph reaches its link on its own.
+	if got := voTreeIDs(g, voItems(g, g.byID["3"])); !reflect.DeepEqual(got, []string{"3a", "3l", "3b"}) {
+		t.Errorf("paragraph's items %q", got)
+	}
+	if item, stack := voLocate(g, g.byID["3lt"]); g.nodes[item].id != "3l" || !reflect.DeepEqual(voTreeIDs(g, stack), []string{"3"}) {
+		t.Errorf("grouping items: locate %q in %q", g.nodes[item].id, voTreeIDs(g, stack))
+	}
+	// VO-P in a run reads the run; VO-A reads each group once.
+	if p, _ := voParagraph(g, g.byID["5l"]); p != "See link more" {
+		t.Errorf("run's paragraph %q", p)
+	}
+	if got := voTreeIDs(g, voReadOnce(g, voFlat(g, g.root, nil))); !reflect.DeepEqual(got, []string{"2", "3", "4", "5", "6", "7"}) {
+		t.Errorf("read once %q", got)
+	}
 }
 
 func TestVoWordsAndCharacters(t *testing.T) {

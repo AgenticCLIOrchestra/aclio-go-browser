@@ -7,12 +7,32 @@ import (
 
 // VoiceOver Utility's Web > Navigation settings
 // (https://support.apple.com/guide/voiceover/cpvouwebnavigation/mac), as
-// Preset's VoiceOverNavigateImages, VoiceOverWebAnnouncementsOff,
-// VoiceOverRowColumnNumbersOff and VoiceOverGroupTableItems set them, and
-// its Web > Web Rotor lists, as VoiceOverWebRotor sets them. The
-// zero value of each is VoiceOver's default. "Navigate webpages by" is DOM
-// order, its default, always: Grouping items isn't simulated, nor is
-// "Always allow keyboard commands to navigate websites".
+// Preset's VoiceOverNavigateBy, VoiceOverNavigateImages,
+// VoiceOverWebAnnouncementsOff, VoiceOverRowColumnNumbersOff and
+// VoiceOverGroupTableItems set them, and its Web > Web Rotor lists, as
+// VoiceOverWebRotor sets them. The zero value of each is VoiceOver's
+// default. "Always allow keyboard commands to navigate websites" isn't
+// simulated.
+
+// VoiceOverNavigateBy is VoiceOver's "Navigate webpages by" setting: how the
+// VoiceOver cursor moves through a webpage. Apple: DOM order, the default,
+// "Move the VoiceOver cursor through a webpage based on the page's Document
+// Object Model (DOM)"; Grouping items "Move the VoiceOver cursor from one
+// group of information to the next, such as from one paragraph to the next
+// paragraph", in any direction, to give context. Apple prints nothing
+// VoiceOver says for a group: low confidence.
+type VoiceOverNavigateBy string
+
+const (
+	VoiceOverNavigateDOMOrder VoiceOverNavigateBy = "dom order" // the default
+	VoiceOverNavigateGrouping VoiceOverNavigateBy = "grouping items"
+)
+
+// VoiceOverNavigateBySettings returns every VoiceOverNavigateBy, in
+// VoiceOver Utility's order.
+func VoiceOverNavigateBySettings() []VoiceOverNavigateBy {
+	return []VoiceOverNavigateBy{VoiceOverNavigateDOMOrder, VoiceOverNavigateGrouping}
+}
 
 // VoiceOverNavigateImages is VoiceOver's "Navigate Images" setting: which
 // images the VoiceOver cursor stops on.
@@ -99,6 +119,9 @@ func VoiceOverRotorListsAll() []VoiceOverRotorList {
 // empty (the default) nor one of VoiceOver's.
 func validateVoiceOverWeb(p Preset) []error {
 	var errs []error
+	if v := p.VoiceOverNavigateBy; v != "" && !slices.Contains(VoiceOverNavigateBySettings(), v) {
+		errs = append(errs, fmt.Errorf("VoiceOverNavigateBy: unknown setting %q", v))
+	}
 	if v := p.VoiceOverNavigateImages; v != "" && !slices.Contains(VoiceOverNavigateImagesSettings(), v) {
 		errs = append(errs, fmt.Errorf("VoiceOverNavigateImages: unknown setting %q", v))
 	}

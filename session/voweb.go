@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
@@ -41,8 +42,20 @@ import (
 //     a cell's summary is: low confidence). VO-Command-Equals turns it on or
 //     off for the table the cursor is on or in only (voGroupTablesKey).
 //
-// "Navigate webpages by" is always DOM order, its default: Grouping items
-// isn't simulated. NVDA hears none of it.
+//   - Navigate webpages by: DOM order (the default) walks the page item by
+//     item. Grouping items ("Move the VoiceOver cursor from one group of
+//     information to the next, such as from one paragraph to the next
+//     paragraph", in any direction) makes each paragraph-level group one
+//     item (voGroupingNode): a paragraph, block quote, figure caption or
+//     list item, or a run of text in an element with no block inside, as
+//     well as a heading or cell, items already. VO-Right / VO-Left step
+//     from group to group, each said whole as VO-P reads it, "link" before
+//     each link's text (voGroupingSpeech); VO-Up / VO-Down go to the group
+//     above or below on the screen (voGroupingVertical); VO-Shift-Down
+//     enters a group with links or controls, item by item. Apple prints no
+//     words for it: low confidence.
+//
+// NVDA hears none of it.
 //
 // Web > Web Rotor (https://support.apple.com/guide/voiceover/cpvouwebrotor/mac,
 // preset.Preset's VoiceOverWebRotor) chooses the rotor's lists and their
@@ -55,6 +68,7 @@ import (
 // voWebSettings are VoiceOver's Web > Navigation and Web Rotor settings, the
 // zero value its defaults.
 type voWebSettings struct {
+	navigateBy       preset.VoiceOverNavigateBy
 	images           preset.VoiceOverNavigateImages
 	announcementsOff bool
 	numbersOff       bool
@@ -101,6 +115,13 @@ func setVoiceOverWeb(b *Browser, set func(*voWebSettings)) {
 		set(&a.voWeb)
 	}
 	set(&b.voiceOverWeb)
+}
+
+// SetVoiceOverNavigateBy sets VoiceOver's Web > Navigation > "Navigate
+// webpages by" for b (preset.Preset's VoiceOverNavigateBy; "" is DOM order,
+// the default).
+func SetVoiceOverNavigateBy(b *Browser, v preset.VoiceOverNavigateBy) {
+	setVoiceOverWeb(b, func(s *voWebSettings) { s.navigateBy = v })
 }
 
 // SetVoiceOverNavigateImages sets VoiceOver's Web > Navigation > "Navigate
@@ -247,13 +268,232 @@ func voGroupTablesKey(a *announcer, cur *voCursor, t *voTree, item int, stack []
 }
 
 // voFlatGrouped is voFlat with each table grouped(table) says is one item
-// just that, its items left out: what VO-Right / VO-Left walk through.
+// just that, its items left out, and so each group of information when
+// navigating by grouping items (voGroupingNode): what VO-Right / VO-Left
+// walk through.
 func voFlatGrouped(t *voTree, c int, out []int, grouped func(int) bool) []int {
 	for _, it := range voItems(t, c) {
 		out = append(out, it)
-		if voTreeKind(t, it) == voGroup && !(slices.Contains(tableRoles, t.nodes[it].role) && grouped(it)) {
+		if voTreeKind(t, it) == voGroup && !voGroupingNode(t, it) && !(slices.Contains(tableRoles, t.nodes[it].role) && grouped(it)) {
 			out = voFlatGrouped(t, it, out, grouped)
 		}
 	}
 	return out
+}
+
+// voGroupingBlockRoles are the paragraph-level elements (VO-P's split,
+// voBlockRoles) that navigating by grouping items makes one group of
+// information each, read whole (voGroupingNode); a heading, a cell, a term
+// and a definition are items already.
+var voGroupingBlockRoles = map[string]bool{
+	"paragraph": true, "blockquote": true, "caption": true, "figcaption": true, "listitem": true,
+}
+
+// voGroupingNode reports whether node i is a group of information of its
+// own as VoiceOver navigates by grouping items (t.grouping; never in DOM
+// order): a paragraph, block quote, caption or figure caption with text or
+// items in it, a list item with links or controls in it (one without is an
+// item already), or a run of text between block boundaries
+// (voGroupingRun). One with a paragraph or heading inside isn't: those are
+// the groups. A focusable element is an item, as ever.
+func voGroupingNode(t *voTree, i int) bool {
+	if !t.grouping || i == t.root || i < 0 {
+		return false
+	}
+	if v, ok := t.groupingOf[i]; ok {
+		return v
+	}
+	n := t.nodes[i]
+	is := false
+	switch {
+	case n.ignored || n.focusable:
+	case n.role == "listitem":
+		is = voHasInner(t, i) && !voGroupingHasBlock(t, i)
+	case voGroupingBlockRoles[n.role]:
+		is = (voTreeText(t, i) != "" || voHasInner(t, i)) && !voGroupingHasBlock(t, i)
+	case n.role == "generic" || n.role == "none":
+		is = voGroupingRun(t, i)
+	}
+	if t.groupingOf == nil {
+		t.groupingOf = map[int]bool{}
+	}
+	t.groupingOf[i] = is
+	return is
+}
+
+// voGroupingHasBlock reports whether a paragraph or heading is inside node
+// i.
+func voGroupingHasBlock(t *voTree, i int) bool {
+	for _, c := range t.nodes[i].children {
+		nd := t.nodes[c]
+		if !nd.ignored && (nd.role == "paragraph" || nd.role == "heading" || nd.role == "blockquote") {
+			return true
+		}
+		if voGroupingHasBlock(t, c) {
+			return true
+		}
+	}
+	return false
+}
+
+// voGroupingRun reports whether generic element i is a run of text between
+// block boundaries, a group of information when navigating by grouping
+// items: text of its own (not only inside a child element), no
+// paragraph-level element or group inside it, and none around it (a
+// paragraph, list item, cell, … or such a run). The accessibility tree
+// doesn't say which elements are blocks: a <div> with text of its own is
+// taken as the run, a text beside block children isn't one.
+func voGroupingRun(t *voTree, i int) bool {
+	var ownText func(int) bool
+	ownText = func(n int) bool {
+		for _, c := range t.nodes[n].children {
+			nd := t.nodes[c]
+			if nd.role == "StaticText" && !nd.ignored && strings.TrimSpace(nd.name) != "" {
+				return true
+			}
+			if nd.ignored && ownText(c) {
+				return true
+			}
+		}
+		return false
+	}
+	if !ownText(i) {
+		return false
+	}
+	var blockInside func(int) bool
+	blockInside = func(n int) bool {
+		for _, c := range t.nodes[n].children {
+			nd := t.nodes[c]
+			if !nd.ignored && (voBlockRoles[nd.role] || voGroupRoles[nd.role]) {
+				return true
+			}
+			if blockInside(c) {
+				return true
+			}
+		}
+		return false
+	}
+	if blockInside(i) {
+		return false
+	}
+	for p := t.nodes[i].parent; p >= 0 && p != t.root; p = t.nodes[p].parent {
+		nd := t.nodes[p]
+		if nd.ignored {
+			continue
+		}
+		if voBlockRoles[nd.role] || voLeafRoles[nd.role] || nd.focusable {
+			return false
+		}
+		if (nd.role == "generic" || nd.role == "none") && ownText(p) {
+			return false
+		}
+	}
+	return true
+}
+
+// voGroupingSpeech is what VoiceOver says for group of information n when
+// navigating by grouping items: its text whole, as VO-P reads it ("link"
+// before each link's text, a list item's marker first); nil when n isn't
+// one.
+func voGroupingSpeech(t *voTree, n int) []string {
+	if !voGroupingNode(t, n) {
+		return nil
+	}
+	p, _ := voParagraphIn(t, n, n)
+	if strings.TrimSpace(p) == "" {
+		return nil
+	}
+	return voSplitTones(p)
+}
+
+// voReadOnce is items (in reading order) without those inside a group of
+// information among them (voGroupingNode), which reads them already: what
+// VO-A, VO-B and VO-Shift-W say when navigating by grouping items.
+func voReadOnce(t *voTree, items []int) []int {
+	if !t.grouping {
+		return items
+	}
+	var out []int
+	var group []int
+	for _, n := range items {
+		for len(group) > 0 && !voUnder(t, n, group[len(group)-1]) {
+			group = group[:len(group)-1]
+		}
+		if len(group) > 0 {
+			continue
+		}
+		out = append(out, n)
+		if voGroupingNode(t, n) {
+			group = append(group, n)
+		}
+	}
+	return out
+}
+
+// voGroupingVertical is the item VO-Down (down) or VO-Up moves the
+// VoiceOver cursor to when navigating by grouping items, which moves "in
+// any direction": of walk (VO-Right's items), those not walked into (a
+// group whose items walk has is passed over), the nearest below (above)
+// item's box on the screen, one overlapping it across first, then the
+// nearest across, then in reading order. Off any item, VO-Down goes to the
+// first. It reports false with none that way.
+func voGroupingVertical(a *announcer, t *voTree, walk []int, item int, down bool) (int, bool) {
+	var stops []int
+	for i, n := range walk {
+		if i+1 < len(walk) && voUnder(t, walk[i+1], n) {
+			continue // a container walked into: its items are the stops
+		}
+		stops = append(stops, n)
+	}
+	if item < 0 {
+		if down && len(stops) > 0 {
+			return stops[0], true
+		}
+		return -1, false
+	}
+	boxOf := voBoxer(a, t)
+	from, ok := boxOf(item)
+	if !ok {
+		// Not drawn: the next (previous) stop in reading order.
+		at := slices.Index(walk, item)
+		for i := range stops {
+			j := i
+			if !down {
+				j = len(stops) - 1 - i
+			}
+			if k := slices.Index(walk, stops[j]); (down && k > at) || (!down && at >= 0 && k < at) {
+				return stops[j], true
+			}
+		}
+		return -1, false
+	}
+	const slack = 1 // px of overlap between lines
+	best, bestOver, bestGap, bestAcross := -1, false, 0.0, 0.0
+	for _, n := range stops {
+		if n == item || voUnder(t, item, n) || voUnder(t, n, item) {
+			continue
+		}
+		b, ok := boxOf(n)
+		if !ok {
+			continue
+		}
+		var gap float64
+		switch {
+		case down && b.top >= from.bottom-slack:
+			gap = b.top - from.bottom
+		case !down && b.bottom <= from.top+slack:
+			gap = from.top - b.bottom
+		default:
+			continue
+		}
+		across := max(b.left-from.right, from.left-b.right, 0)
+		over := across == 0
+		better := best < 0 ||
+			(over && !bestOver) ||
+			(over == bestOver && (gap < bestGap || (gap == bestGap && across < bestAcross)))
+		if better {
+			best, bestOver, bestGap, bestAcross = n, over, gap, across
+		}
+	}
+	return best, best >= 0
 }

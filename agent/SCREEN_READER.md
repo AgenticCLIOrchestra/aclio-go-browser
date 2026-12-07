@@ -34,6 +34,13 @@ DOM order, as VO+Command+ArrowDown / ArrowUp do (Apple: "Moving up and down in
 DOM mode is based on items included in the VoiceOver rotor"): the list
 VO+Command+ArrowRight / ArrowLeft or VO+U last chose, Headings before any
 choice; with none that way, "(sound: not found)".
+When this preset has VoiceOver navigate webpages by grouping items (you are
+told below), VO+ArrowRight / VO+ArrowLeft move from one group of information to
+the next instead: a paragraph, heading, list item, cell or run of text, read
+whole with "link" before each link's text; VO+Shift+ArrowDown interacts with a
+group to reach its links and controls one by one, and VO+ArrowDown /
+VO+ArrowUp move to the group below or above on the screen. Apple prints no
+words for this mode, so its speech here is a low-confidence approximation.
 VO+B reads from the top of the page to the VoiceOver cursor without moving it,
 VO+Command+PageDown / PageUp read the next / previous sentence,
 VO+Shift+PageDown / PageUp the next / previous paragraph (the VoiceOver cursor
