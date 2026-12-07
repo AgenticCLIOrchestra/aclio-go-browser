@@ -162,12 +162,13 @@ func voURLNoFragment(u string) string {
 }
 
 // voTableGrouped reports whether table n is one item: the cursor's
-// VO+Command+= override for it, else the Group items within setting.
-func voTableGrouped(a *announcer, cur *voCursor, t *voTree, n int) bool {
+// VO+Command+= override for it, else the Group items within setting. indexes
+// is voTableIndexes of the page's tree; it may be nil when cur has no override.
+func voTableGrouped(a *announcer, cur *voCursor, indexes map[int]int, n int) bool {
 	if len(cur.groupTables) == 0 {
 		return a.voWeb.groupTables
 	}
-	if on, ok := cur.groupTables[voTableGroupKey(cur, voTableIndexes(t), n)]; ok {
+	if on, ok := cur.groupTables[voTableGroupKey(cur, indexes, n)]; ok {
 		return on
 	}
 	return a.voWeb.groupTables
@@ -192,11 +193,12 @@ func voGroupTablesKey(a *announcer, cur *voCursor, t *voTree, item int, stack []
 	if tbl < 0 {
 		return "The VoiceOver cursor isn't on or in a table: VO+Command+= does nothing, and says nothing. The key reached neither NVDA nor the page."
 	}
-	on := !voTableGrouped(a, cur, t, tbl)
+	indexes := voTableIndexes(t)
+	on := !voTableGrouped(a, cur, indexes, tbl)
 	if cur.groupTables == nil {
 		cur.groupTables = map[string]bool{}
 	}
-	cur.groupTables[voTableGroupKey(cur, voTableIndexes(t), tbl)] = on
+	cur.groupTables[voTableGroupKey(cur, indexes, tbl)] = on
 	if on {
 		sayVOOwn(a, voWords["groupTablesOn"])
 		return "VoiceOver turned table item grouping on for this table only: VO+ArrowRight / VO+ArrowLeft take it as one item, said by its name and size, and step over it; VO+Shift+ArrowDown interacts with its cells. Other tables are as they were. The key reached neither NVDA nor the page."

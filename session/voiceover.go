@@ -2245,10 +2245,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if indexes == nil {
 			indexes = voTableIndexes(t)
 		}
-		if on, ok := cur.groupTables[voTableGroupKey(cur, indexes, n)]; ok {
-			return on
-		}
-		return a.voWeb.groupTables
+		return voTableGrouped(a, cur, indexes, n)
 	}
 	// onGroup is what the result adds when the cursor lands on group n.
 	onGroup := func(n int) string {
