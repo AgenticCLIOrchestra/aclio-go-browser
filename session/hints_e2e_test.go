@@ -18,6 +18,8 @@ const (
 	fieldHint    = "To enter text in this field, type."
 	checkboxHint = "To select or deselect this checkbox, press Control-Option-Space."
 	radioHint    = "To select this radio button, press Control-Option-Space."
+	stepperHint  = "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."
+	splitterHint = "To begin interacting with this splitter, press Control-Option-Shift-Down Arrow."
 	listHint     = "To start interacting with the items in this list, press Control-Option-Shift-Down Arrow."
 )
 
@@ -32,6 +34,9 @@ const hintsPage = `<!doctype html><title>Hints</title>
 <details><summary>More</summary>Details</details>
 <p><input type="range" aria-label="Volume"></p>
 <p><input type="email" aria-label="Mail"> <input type="tel" aria-label="Phone"> <input type="url" aria-label="Site"></p>
+<div id="seats" role="spinbutton" tabindex="0" aria-label="Seats" aria-valuemin="1" aria-valuemax="9" aria-valuenow="2"></div>
+<input type="number" aria-label="Age" value="3">
+<div id="panes" role="separator" tabindex="0" aria-label="Panes" aria-valuenow="50"></div>
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`
 
 func hintsServer(t *testing.T) *httptest.Server {
@@ -145,6 +150,25 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		check(f[1]+" field", nvda, vo, []string{f[0], "edit", "blank"}, []string{f[0], f[1], fieldHint})
 	}
 
+	// A stepper (an ARIA spin button, and a number input: Chromium gives
+	// VoiceOver both as AXIncrementor) and a splitter (a focusable
+	// separator with a value) have the slider's kind of instructions, as
+	// VO+Shift+ArrowDown interacts with them; VO+Shift+N reads them. NVDA
+	// reads them as before.
+	for _, c := range []struct {
+		what, hint string
+		nvda, vo   []string
+	}{
+		{"stepper", stepperHint, []string{"Seats", "spin button", "2"}, []string{"Seats", "2", "stepper"}},
+		{"number input", stepperHint, []string{"Age", "spin button", "3"}, []string{"Age", "3", "stepper"}},
+		{"splitter", splitterHint, []string{"Panes", "separator", "50"}, []string{"Panes", "50", "splitter"}},
+	} {
+		nvda, vo, _ = browseStep(t, b, press("Tab"))
+		check(c.what, nvda, vo, c.nvda, append(c.vo, c.hint))
+		nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
+		check(c.what+" VO+Shift+N", nvda, vo, []string{}, []string{c.hint})
+	}
+
 	// VO+Shift+N reads the hint again, VO+Shift+H the help tag; neither
 	// reaches NVDA or the page.
 	focusOn("save")
@@ -217,7 +241,9 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 <ul><li>Apples</li><li>Pears</li></ul>
 <p><input type="radio" name="size" id="small" aria-label="Small"></p>
 <p>End</p>
-<div role="button" title="Opens help">Help</div>`)
+<div role="button" title="Opens help">Help</div>
+<div role="spinbutton" tabindex="0" aria-label="Seats" aria-valuenow="2"></div>
+<div role="separator" tabindex="0" aria-label="Panes" aria-valuenow="50"></div>`)
 	}))
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
@@ -259,6 +285,11 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 		{"VO+ArrowRight", []string{"Help", "button", buttonHint}},
 		{"VO+Shift+N", []string{buttonHint, "Opens help"}},
 		{"VO+Shift+H", []string{"Opens help"}},
+		// A stepper and a splitter the cursor lands on: their instructions.
+		{"VO+ArrowRight", []string{"Seats", "2", "stepper", stepperHint}},
+		{"VO+Shift+N", []string{stepperHint}},
+		{"VO+ArrowRight", []string{"Panes", "50", "splitter", splitterHint}},
+		{"VO+Shift+N", []string{splitterHint}},
 	} {
 		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
 			t.Errorf("help tags do nothing, %s: VoiceOver %q, want %q", s.key, vo, s.want)

@@ -24,6 +24,10 @@ import (
 // they can be corrected. Apple documents only the keys: VO-Space selects or
 // clicks a control, VO-Shift-Down Arrow starts interacting with a group. A
 // group's "<role>" is its role as VoiceOver speaks it ("list", "table").
+// The stepper's and splitter's follow the slider's pattern (low
+// confidence): Apple's "Use sliders, steppers and splitters"
+// (https://support.apple.com/guide/voiceover/mchlp2700/mac) has all three
+// start interacting with VO-Shift-Down Arrow.
 var voiceOverInstructions = map[string]string{
 	"link":                "To click this link, press Control-Option-Space.",
 	"button":              "To click this button, press Control-Option-Space.",
@@ -32,6 +36,8 @@ var voiceOverInstructions = map[string]string{
 	"text field":          "To enter text in this field, type.",
 	"button with a popup": "To display a list of options, press Control-Option-Space.",
 	"slider":              "To begin interacting with this slider, press Control-Option-Shift-Down Arrow.",
+	"stepper":             "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow.",
+	"splitter":            "To begin interacting with this splitter, press Control-Option-Shift-Down Arrow.",
 	"tab":                 "To select this tab, press Control-Option-Space.",
 	"disclosure triangle": "To expand or collapse this disclosure triangle, press Control-Option-Space.",
 	"group":               "To start interacting with the items in this <role>, press Control-Option-Shift-Down Arrow.",
@@ -46,7 +52,13 @@ var voiceOverInstructions = map[string]string{
 // typed into (a native <select>) a button with a popup (VoiceOver's "menu
 // pop-up, button", popupWord); a file input ("file upload button") a button;
 // a search or password field ("search text field", "secure edit text") a
-// text field; "" for an item with no instructions.
+// text field; a spin button (AXIncrementor, VoiceOver's "stepper") a
+// stepper, a native <input type=number> too: Blink gives it the same role
+// and Chromium (ax_platform_node_cocoa.mm) maps kSpinButton to
+// NSAccessibilityIncrementorRole, native or ARIA, so it has a stepper's
+// instructions, not a text field's; a separator with a value
+// (isSplitterControl: the splitter VO-Shift-Down Arrow interacts with,
+// AXSplitter) a splitter; "" for an item with no instructions.
 func instructionKind(e element) string {
 	if e.group {
 		return "group"
@@ -56,6 +68,12 @@ func instructionKind(e element) string {
 		return e.role
 	case "radio":
 		return "radio button"
+	case "spinbutton":
+		return "stepper"
+	case "separator":
+		if isSplitterControl(e) {
+			return "splitter"
+		}
 	case "button":
 		switch {
 		case isDisclosureTriangle(e):
