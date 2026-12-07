@@ -562,16 +562,8 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 			if err != nil {
 				return true, nil, err
 			}
-			lists := voRotor(a, buf)
-			l := lists[voRotorIndex(a, lists)]
-			it, ok := voNext(a, buf, l.items, k.base == "ArrowDown")
-			if !ok {
-				return handled(fmt.Sprintf("VoiceOver found no %s item in that direction (its rotor is on %s): its cursor stayed, and nothing was said.", map[bool]string{true: "next", false: "previous"}[k.base == "ArrowDown"], l.name))
-			}
-			if err := voJump(a, buf, it); err != nil {
-				return true, nil, err
-			}
-			return handled(fmt.Sprintf("VoiceOver moved its cursor to the %s item of its %s list.", map[bool]string{true: "next", false: "previous"}[k.base == "ArrowDown"], l.name))
+			res, err := voRotorStep(a, buf, k.base == "ArrowDown", false)
+			return true, &res, err
 		}
 	case plainVO && base == "q":
 		a.vo.single = !a.vo.single
@@ -612,8 +604,38 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 		sayVOOwn(a, voWords["lockOff"])
 		return handled("VoiceOver unlocked its VO modifier: keys reach the page and NVDA as before.")
 	}
+	if plainVO && (k.base == "ArrowUp" || k.base == "ArrowDown") && !k.fn && a.page != nil {
+		// Off a control VoiceOver interacts with and a table, these keys are
+		// the rotor's: one fetch of the page serves the check and the step
+		// (voCursorKey would fetch its tree besides).
+		if cur := voCursorOf(a); cur.control == "" && cur.table == "" {
+			buf, err := voBuf(a)
+			if err != nil {
+				return true, nil, err
+			}
+			if !voInTable(buf, voCursorNode(a, buf)) {
+				res, err := voRotorStep(a, buf, k.base == "ArrowDown", true)
+				if err != nil {
+					return true, nil, err
+				}
+				res += " " + voHandled
+				return true, &res, nil
+			}
+		}
+	}
 	msg, err := voCursorKey(a, k)
 	return true, msg, err
+}
+
+// voInTable reports whether buffer node n is in a table, grid or tree grid
+// (-1: none).
+func voInTable(buf *vbuf, n int) bool {
+	for ; n >= 0; n = buf.nodes[n].parent {
+		if slices.Contains(tableRoles, buf.nodes[n].field.Role) {
+			return true
+		}
+	}
+	return false
 }
 
 // voMenuKey handles k while the rotor menus or Item Chooser are open.
@@ -1332,17 +1354,32 @@ func voArrowKey(a *announcer, k key, chord string) (bool, *string, error) {
 	if err != nil {
 		return true, nil, err
 	}
+	res, err := voRotorStep(a, buf, k.base == "ArrowDown", true)
+	return true, &res, err
+}
+
+// voRotorStep moves VoiceOver's cursor to the next (down) or previous item of
+// the rotor's current list, as VO-Command-ArrowDown / ArrowUp, Quick Nav's
+// Up / Down and VO-ArrowDown / ArrowUp do, and reports what it did. With no
+// item that way the cursor stays; notFound has VoiceOver play its not-found
+// sound then (VO-Command-ArrowDown / ArrowUp stay silent: Apple documents
+// neither).
+func voRotorStep(a *announcer, buf *vbuf, down, notFound bool) (string, error) {
+	dir := map[bool]string{true: "next", false: "previous"}[down]
 	lists := voRotor(a, buf)
 	l := lists[voRotorIndex(a, lists)]
-	it, ok := voNext(a, buf, l.items, k.base == "ArrowDown")
+	it, ok := voNext(a, buf, l.items, down)
 	if !ok {
-		sayVO(a, voSoundNotFound)
-		return handled(fmt.Sprintf("VoiceOver found no %s item in that direction (its rotor is on %s): its cursor stayed.", map[bool]string{true: "next", false: "previous"}[k.base == "ArrowDown"], l.name))
+		if notFound {
+			sayVO(a, voSoundNotFound)
+			return fmt.Sprintf("VoiceOver found no %s item in that direction (its rotor is on %s): its cursor stayed, and it played its not-found sound.", dir, l.name), nil
+		}
+		return fmt.Sprintf("VoiceOver found no %s item in that direction (its rotor is on %s): its cursor stayed, and nothing was said.", dir, l.name), nil
 	}
 	if err := voJump(a, buf, it); err != nil {
-		return true, nil, err
+		return "", err
 	}
-	return handled(fmt.Sprintf("VoiceOver moved its cursor to the %s item of its %s list.", map[bool]string{true: "next", false: "previous"}[k.base == "ArrowDown"], l.name))
+	return fmt.Sprintf("VoiceOver moved its cursor to the %s item of its %s list.", dir, l.name), nil
 }
 
 // voSingleKey is a character key with single-key Quick Nav on.
@@ -2602,23 +2639,15 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		// ArrowDown / ArrowUp do. Before a list is chosen, the first
 		// (Headings), and with none that way the not-found sound VoiceOver's
 		// other jumps play: Apple says neither, low confidence.
-		down := k.base == "ArrowDown"
-		dir := map[bool]string{true: "next", false: "previous"}[down]
 		buf, err := voBuf(a)
 		if err != nil {
 			return nil, err
 		}
-		lists := voRotor(a, buf)
-		l := lists[voRotorIndex(a, lists)]
-		it, ok := voNext(a, buf, l.items, down)
-		if !ok {
-			sayVO(a, voSoundNotFound)
-			return msg(fmt.Sprintf("VoiceOver found no %s item in that direction (its rotor is on %s: in DOM order VO+ArrowUp / VO+ArrowDown move by the rotor's list): its cursor stayed (VoiceOver plays a sound and says nothing). %s", dir, l.name, voHandled))
-		}
-		if err := voJump(a, buf, it); err != nil {
+		res, err := voRotorStep(a, buf, k.base == "ArrowDown", true)
+		if err != nil {
 			return nil, err
 		}
-		return msg(fmt.Sprintf("VoiceOver moved its cursor to the %s item of its %s list (in DOM order VO+ArrowUp / VO+ArrowDown move by the rotor's list, which VO+Command+ArrowLeft / ArrowRight or VO+U choose). %s", dir, l.name, voHandled))
+		return msg(res + " " + voHandled)
 	case plainMods && k.base == "j":
 		// "Jump to a linked item": the first of Chromium's
 		// AXLinkedUIElements.
@@ -3089,12 +3118,9 @@ func voStickyMouse(a *announcer, cur *voCursor, t *voTree, n int) (string, error
 }
 
 // voBox is where an item is drawn, in CSS pixels from the top left of the
-// viewport: the box around all of it, and the tops and bottoms of its first
-// and last lines (a text's line boxes, else the box itself).
+// viewport: the box around all of it.
 type voBox struct {
 	top, bottom, left, right float64
-	firstTop, firstBottom    float64
-	lastTop, lastBottom      float64
 }
 
 // voBoxOf is item n's box on the screen (DOM.getContentQuads, a static text
@@ -3202,17 +3228,11 @@ func voBoxFromQuads(quads [][]float64) (voBox, bool) {
 			continue
 		}
 		if !found {
-			b = voBox{top: minY, bottom: maxY, left: minX, right: maxX, firstTop: minY, firstBottom: maxY, lastTop: minY, lastBottom: maxY}
+			b = voBox{top: minY, bottom: maxY, left: minX, right: maxX}
 			found = true
 			continue
 		}
 		b.top, b.bottom, b.left, b.right = min(b.top, minY), max(b.bottom, maxY), min(b.left, minX), max(b.right, maxX)
-		if minY >= b.lastTop {
-			b.lastTop, b.lastBottom = minY, maxY
-		}
-		if minY < b.firstTop {
-			b.firstTop, b.firstBottom = minY, maxY
-		}
 	}
 	return b, found
 }
