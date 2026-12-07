@@ -1233,7 +1233,7 @@ func focusLostNVDA(a *announcer) bool {
 	if doc != nil {
 		richFocusLine(a, doc)
 	} else if !a.nvda.noDoc {
-		sayDocText(a)
+		sayDocText(a, nil)
 	}
 	if !a.batching || len(a.said) == from {
 		return doc != nil

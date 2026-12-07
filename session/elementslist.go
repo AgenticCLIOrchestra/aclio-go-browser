@@ -579,7 +579,7 @@ func returnToDocument(a *announcer, buf *vbuf) {
 	_ = evalValue(a, `document.title`, &title)
 	sayNVDA(a, strings.TrimSpace(title), nvdalocale.T(localeOf(a), "", "document"))
 	if modeOf(st) == action.NVDAModeFocus {
-		sayDocText(a)
+		sayDocText(a, buf)
 		return
 	}
 	if st.line >= 0 && st.line < len(buf.lines) {

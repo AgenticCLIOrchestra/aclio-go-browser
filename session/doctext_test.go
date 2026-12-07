@@ -1,6 +1,9 @@
 package session
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // The root web area's first line, as Chromium's line boundary on its
 // hypertext gives it, and how NVDA speaks it.
@@ -23,7 +26,7 @@ func TestDocFirstLine(t *testing.T) {
 	}
 	for _, c := range cases {
 		line := docFirstLine(c.pieces)
-		if got := docSpoken(line); got != c.spoken {
+		if got := strings.Join(strings.Fields(strings.ReplaceAll(docSpoken(line), string(embeddedChar), " ")), " "); got != c.spoken {
 			t.Errorf("%s: spoken %q, want %q", c.name, got, c.spoken)
 		}
 		if got := docBlank(line); got != c.blank {

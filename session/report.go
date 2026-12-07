@@ -307,7 +307,7 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 	// mode, the root of a browse mode document not passing keys through
 	// reports none.
 	if fe == nil && a.nvda != nil && modeOf(a.nvda) == action.NVDAModeFocus {
-		sayDocText(a)
+		sayDocText(a, nil)
 	}
 	return nil
 }

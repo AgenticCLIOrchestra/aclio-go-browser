@@ -10,7 +10,9 @@ import (
 // The text NVDA reads after "<title> document" when it speaks the page's
 // document as an object with its text: on focus in focus mode (the page's
 // focus lost, a page loading with browse mode off on load, a tab come back
-// to in focus mode) and on NVDA+Tab there. speech.getObjectSpeech reports
+// to in focus mode, focus coming back to the document from NVDA's dialogs
+// and messages or an application left: returnToDocument) and on NVDA+Tab
+// there. speech.getObjectSpeech reports
 // an object's text content when its _hasNavigableText is true, which
 // NVDAObject gives Role.DOCUMENT, unless it is the root of a browse mode
 // document not passing keys through (browse mode) or the reason is
@@ -25,9 +27,9 @@ import (
 // into child objects: Chromium's hypertext for the root web area holds the
 // text of its own text children and one embedded object character (U+FFFC)
 // for each other child (a paragraph, a heading, a button, …). NVDA hands
-// that character to the synthesizer as it is (English symbols.dic has no
-// entry for it, and it isn't one of isBlank's characters): spoken, it is
-// nothing, so a line of child objects alone says nothing at all, not
+// that character to the symbol processing and the synthesizer as it is
+// (English symbols.dic has no entry for it, other locales' may, and it isn't
+// one of isBlank's characters): spoken, it is nothing, so a line of child objects alone says nothing at all, not
 // "blank".
 //
 // Where the line is: IA2TextTextInfo's selection is IAccessibleText's
@@ -128,10 +130,12 @@ func docBlank(t string) bool {
 	return strings.Trim(t, " \n\r\x00 ") == ""
 }
 
-// docSpoken is text as heard: the embedded object characters say nothing,
-// and white space runs are one space.
+// docSpoken is text as NVDA hands it over: white space runs are one space,
+// the embedded object characters kept for the locale's symbols (as
+// speakSymbols runs them); what is left of one after them is nothing to
+// the synthesizer, and speakSymbols drops it.
 func docSpoken(t string) string {
-	return strings.Join(strings.Fields(strings.ReplaceAll(t, string(embeddedChar), " ")), " ")
+	return strings.Join(strings.Fields(t), " ")
 }
 
 // docSelectionJS gives, for this, a root web area's child, what of it the
@@ -151,12 +155,132 @@ const docSelectionJS = `function() {
 
 var docSpaces = regexp.MustCompile(`[ \t\n\r\f]+`)
 
+// docSelectionEndsJS gives the page's selection range ends when it isn't
+// collapsed: for each, whether its container is a text node, and the text
+// of it the range holds (a start's from its offset on, an end's up to it,
+// both when the same node), and the data's length.
+const docSelectionEndsJS = `(() => {
+  const s = getSelection();
+  if (!s || s.isCollapsed || !s.rangeCount) return null;
+  const r = s.getRangeAt(0);
+  const same = r.startContainer === r.endContainer;
+  const end = (n, from, to) => n.nodeType === Node.TEXT_NODE
+    ? { text: true, len: n.data.length, from, to, held: n.data.slice(from, to) }
+    : { text: false };
+  const sc = r.startContainer, ec = r.endContainer;
+  return {
+    s: end(sc, r.startOffset, same ? r.endOffset : sc.nodeType === Node.TEXT_NODE ? sc.data.length : 0),
+    e: end(ec, same ? r.startOffset : 0, r.endOffset),
+  };
+})()`
+
+type docSelEnd struct {
+	Text bool   `json:"text"`
+	Len  int    `json:"len"`
+	From int    `json:"from"`
+	To   int    `json:"to"`
+	Held string `json:"held"`
+}
+
+// docEndNode is the backend node id of the selection range's start or end
+// container (expr: "startContainer" or "endContainer").
+func docEndNode(a *announcer, container string) int {
+	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+	var res struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	if cdpSend(a.cdp, "Runtime.evaluate", map[string]any{"expression": "getSelection().getRangeAt(0)." + container, "objectGroup": reportGroup}, &res) != nil || res.Result.ObjectID == "" {
+		return 0
+	}
+	var desc struct {
+		Node struct {
+			BackendNodeID int `json:"backendNodeId"`
+		} `json:"node"`
+	}
+	if cdpSend(a.cdp, "DOM.describeNode", map[string]any{"objectId": res.Result.ObjectID}, &desc) != nil {
+		return 0
+	}
+	return desc.Node.BackendNodeID
+}
+
+// docPieceOf is the index in pieces of the piece the buffer's node with
+// backend id id is, or is inside, and whether it is the piece's own node;
+// -1 when it is in none.
+func docPieceOf(buf *vbuf, byNode map[int]int, id int) (int, bool) {
+	n, ok := buf.byBackend[id]
+	if !ok {
+		return -1, false
+	}
+	for start := n; n >= 0; n = buf.nodes[n].parent {
+		if i, ok := byNode[n]; ok {
+			return i, n == start
+		}
+	}
+	return -1, false
+}
+
+// docSelectionFast is docSelection with a few page calls however many
+// pieces there are: the pieces between the range's start and end are
+// reached, and the two ends give their text. ok false when it can't tell (an
+// end outside the pieces, or in an element at an offset), for the
+// piece-by-piece way.
+func docSelectionFast(a *announcer, buf *vbuf, pieces []docPiece) (text string, ok bool) {
+	var ends struct {
+		S docSelEnd `json:"s"`
+		E docSelEnd `json:"e"`
+	}
+	if err := evalValue(a, docSelectionEndsJS, &ends); err != nil {
+		return "", false
+	}
+	byNode := make(map[int]int, len(pieces))
+	for i, p := range pieces {
+		byNode[p.node] = i
+	}
+	si, sOwn := docPieceOf(buf, byNode, docEndNode(a, "startContainer"))
+	ei, eOwn := docPieceOf(buf, byNode, docEndNode(a, "endContainer"))
+	if si < 0 || ei < 0 || si > ei {
+		return "", false
+	}
+	var sel strings.Builder
+	for i := si; i <= ei; i++ {
+		p := pieces[i]
+		end := ends.S
+		if i == ei {
+			end = ends.E
+		}
+		own := (i == si && sOwn) || (i == ei && eOwn)
+		switch {
+		case p.embedded || p.text == "\n":
+			sel.WriteString(p.text)
+		case !own && i != si && i != ei:
+			sel.WriteString(p.text) // between the ends: whole
+		case !own || !end.Text:
+			return "", false // an end inside a text piece's node but not it: can't tell
+		default:
+			if end.From >= end.To {
+				continue
+			}
+			if end.From == 0 && end.To == end.Len {
+				sel.WriteString(p.text)
+			} else {
+				sel.WriteString(docSpaces.ReplaceAllString(end.Held, " "))
+			}
+		}
+	}
+	return sel.String(), true
+}
+
 // docSelection is the root's selected hypertext, ok false when the page's
 // selection is collapsed (or there is none).
 func docSelection(a *announcer, buf *vbuf, pieces []docPiece) (string, bool) {
 	var collapsed bool
 	if err := evalValue(a, `(() => { const s = getSelection(); return !s || !s.rangeCount || s.isCollapsed; })()`, &collapsed); err != nil || collapsed {
 		return "", false
+	}
+	if text, ok := docSelectionFast(a, buf, pieces); ok {
+		return text, true
 	}
 	var sel strings.Builder
 	reached := false
@@ -189,13 +313,16 @@ func docSelection(a *announcer, buf *vbuf, pieces []docPiece) (string, bool) {
 // sayDocText says what NVDA reads after "<title> document" for the active
 // tab's (non-editable) top document spoken as an object with its text:
 // "selected …" for its selection, else its first line, "blank" when blank.
-func sayDocText(a *announcer) {
+// buf is the page's buffer when the caller has one (nil: built here).
+func sayDocText(a *announcer, buf *vbuf) {
 	if a.cdp == nil {
 		return
 	}
-	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a))
-	if err != nil {
-		return
+	if buf == nil {
+		var err error
+		if buf, err = buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a)); err != nil {
+			return
+		}
 	}
 	pieces, root := docPieces(buf)
 	if root < 0 {

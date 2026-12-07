@@ -101,7 +101,7 @@ func pageLoad(a *announcer, js string) {
 		if a.last == nil {
 			// The document as focus, with its text (doctext.go).
 			sayNVDA(a, title, document)
-			sayDocText(a)
+			sayDocText(a, nil)
 		}
 		return
 	}

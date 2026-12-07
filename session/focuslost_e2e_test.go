@@ -135,3 +135,27 @@ func TestE2EFocusLost(t *testing.T) {
 		t.Errorf("blurred then focus: VoiceOver %q, want %q", vo, want)
 	}
 }
+
+const focusLostInlinePage = `<!doctype html><html lang="en"><head><title>Lost</title></head><body>Hello <a href="#">l</a> <button id="x">OK</button></body></html>`
+
+// A body of inline content alone is an unignored generic (Blink keeps a
+// block flow "unless it directly parents inline children"), so the root's
+// text is its one embedded object character: nothing after "document".
+func TestE2EFocusLostInlineBody(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, focusLostInlinePage), "/")
+	do(t, b, js(`document.getElementById('x').focus()`))
+	heardBoth(t, b, "", 500*time.Millisecond)
+	if got := NVDAMode(b); got != action.NVDAModeFocus {
+		t.Fatalf("mode before %q", got)
+	}
+	do(t, b, js(`document.getElementById('x').blur()`))
+	vo, nvda := heardBoth(t, b, "document", 2*time.Second)
+	if want := []string{"Lost", "document"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("NVDA %q, want %q", nvda, want)
+	}
+	if len(vo) != 0 {
+		t.Errorf("VoiceOver %q, want nothing", vo)
+	}
+	heardBoth(t, b, "", 700*time.Millisecond) // nothing more follows
+}
