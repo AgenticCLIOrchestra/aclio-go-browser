@@ -54,6 +54,9 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Shift+Fn+F3", key{base: "F3", shift: true, vo: true, fn: true}},
 		{"VO+Shift+Fn+F4", key{base: "F4", shift: true, vo: true, fn: true}},
 		{"VO+Fn+Command+F4", key{base: "F4", vo: true, cmd: true, fn: true}},
+		// Multiple selection: VO-Command-F4 without Fn, apart from the one above.
+		{"VO+Command+Return", key{base: "Return", vo: true, cmd: true}},
+		{"VO+Command+F4", key{base: "F4", vo: true, cmd: true}},
 		// Mouse pointer commands and the sticky mouse.
 		{"VO+Fn+F5", key{base: "F5", vo: true, fn: true}},
 		{"VO+Fn+5", key{base: "5", vo: true, fn: true}},
@@ -724,6 +727,9 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Shift+Fn+F4", "vo+fn+shift+f4", "Control+Alt+Shift+F4"},
 		{"VO+Fn+Command+F4", "vo+fn+cmd+f4", "Control+Alt+Meta+F4"},
 		{"VO+Command+Fn+4", "vo+fn+cmd+f4", "Control+Alt+Meta+4"},
+		{"VO+Command+F4", "vo+cmd+f4", "Control+Alt+Meta+F4"},
+		{"VO+Command+Return", "vo+cmd+return", "Control+Alt+Meta+Return"},
+		{"VO+Command+Enter", "vo+cmd+enter", "Control+Alt+Meta+Enter"},
 		{"VO+Fn+F5", "vo+fn+f5", "Control+Alt+F5"},
 		{"VO+Fn+5", "vo+fn+f5", "Control+Alt+5"},
 		{"VO+Shift+Fn+F5", "vo+fn+shift+f5", "Control+Alt+Shift+F5"},
@@ -797,6 +803,11 @@ func TestVoiceOverKeys(t *testing.T) {
 	}
 	// Keyboard help describes them in Apple's words.
 	for in, want := range map[string]string{
+		// Multiple selection, in Apple's words; VO-Fn-Command-F4 keeps its own.
+		"VO+Command+Return": "Start multiple selection in a list or table, and select each item",
+		"VO+Command+Enter":  "Start multiple selection in a list or table, and select each item",
+		"VO+Command+F4":     "Deselect all items except the one in the VoiceOver cursor",
+		"VO+Fn+Command+F4":  "Move the keyboard focus to the VoiceOver cursor",
 		"VO+Shift+PageDown": "Read the next paragraph", "VO+Shift+PageUp": "Read the previous paragraph",
 		"VO+Shift+A":      "Select all text in the VoiceOver cursor",
 		"VO+Command+Home": "Move to the top of a window", "VO+Command+End": "Move to the lower-right corner of a window",
@@ -1009,6 +1020,8 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+ArrowRight", "Control-Option-Right Arrow", "Move to next item"},
 		{"VO+Shift+ArrowDown", "Control-Option-Shift-Down Arrow", "Start interacting with an item"},
 		{"VO+Enter", "Control-Option-Return", "Select a menu or list item"},
+		{"VO+Command+Enter", "Control-Option-Command-Return", "Start multiple selection in a list or table, and select each item"},
+		{"VO+Command+F4", "Control-Option-Command-F4", "Deselect all items except the one in the VoiceOver cursor"},
 		{"VO+Command+H", "Control-Option-Command-H", "Find the next heading"},
 		{"VO+Command+Shift+K", "Control-Option-Shift-Command-K", "Find the previous color change"},
 		{"VO+Command+}", "Control-Option-Command-Right Brace", "Create a web spot"},
@@ -1237,4 +1250,48 @@ func voTreeIDs(tr *voTree, ns []int) []string {
 		out = append(out, tr.nodes[n].id)
 	}
 	return out
+}
+
+// Multiple selection: the item VO-Command-Return selects and its list or
+// table; starting turns tracking off, stopping restores what it was; Escape
+// and Fn-Tab stop it.
+func TestVoMultiSelect(t *testing.T) {
+	// 0 web area > 1 list box > 2 option > 3 text; 0 > 4 table > 5 row > 6
+	// cell > 7 text; 0 > 8 paragraph > 9 text.
+	tr := &voTree{nodes: []voNode{
+		{role: "RootWebArea", parent: -1}, {role: "listbox", parent: 0}, {role: "option", parent: 1}, {role: "StaticText", parent: 2},
+		{role: "table", parent: 0}, {role: "row", parent: 4}, {role: "cell", parent: 5}, {role: "StaticText", parent: 6},
+		{role: "paragraph", parent: 0}, {role: "StaticText", parent: 8},
+	}}
+	for _, c := range []struct{ el, item, container int }{
+		{2, 2, 1}, {3, 2, 1}, {6, 6, 4}, {5, 5, 4}, {9, -1, -1}, {1, -1, -1},
+	} {
+		if it, ct := voMultiItem(tr, c.el); it != c.item || ct != c.container {
+			t.Errorf("voMultiItem(%d) = %d, %d; want %d, %d", c.el, it, ct, c.item, c.container)
+		}
+	}
+	if !voWithin(tr, 3, 1) || voWithin(tr, 1, 1) || voWithin(tr, 9, 1) {
+		t.Error("voWithin")
+	}
+	for _, was := range []bool{false, true} {
+		cur := &voCursor{untracked: was}
+		voStartMultiSelect(cur, "lb")
+		voStartMultiSelect(cur, "lb") // again: still what it was before the first
+		if cur.multi != "lb" || !cur.untracked {
+			t.Errorf("started (tracking off before: %v): multi %q, untracked %v", was, cur.multi, cur.untracked)
+		}
+		if !voStopMultiSelect(cur) || cur.multi != "" || cur.untracked != was {
+			t.Errorf("stopped (tracking off before: %v): multi %q, untracked %v", was, cur.multi, cur.untracked)
+		}
+		if voStopMultiSelect(cur) {
+			t.Error("stopped twice")
+		}
+	}
+	for in, want := range map[string]bool{
+		"Escape": true, "Fn+Tab": true, "Tab": false, "Shift+Escape": false, "VO+Escape": false, "Control+Escape": false,
+	} {
+		if got := voMultiStopKey(parseKey(in)); got != want {
+			t.Errorf("voMultiStopKey(%s) = %v, want %v", in, got, want)
+		}
+	}
 }

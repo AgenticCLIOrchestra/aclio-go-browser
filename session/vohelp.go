@@ -150,6 +150,9 @@ var voCommandTable = slices.Concat([]voCommand{
 	{"VO+Shift+Space", "Interaction", "Click the mouse"},
 	{"VO+Command+Shift+Space", "Interaction", "Perform a sticky mouse down or mouse up"},
 	{"VO+Return", "Interaction", "Select a menu or list item"},
+	// Multiple selection (cpvokys07, vo2735; vomultiselect.go).
+	{"VO+Command+Return", "Interaction", "Start multiple selection in a list or table, and select each item"},
+	{"VO+Command+F4", "Interaction", "Deselect all items except the one in the VoiceOver cursor"},
 	{"VO+Backslash", "Interaction", "Open or close a disclosure triangle"},
 	{"VO+Command+Space", "Interaction", "Open the Actions menu"},
 	{"VO+Command+Slash", "Interaction", "Read additional content, when available"},
