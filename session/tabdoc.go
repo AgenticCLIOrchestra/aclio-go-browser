@@ -55,7 +55,9 @@ type tabDoc struct {
 	browseIndent string
 	docRoot      int
 	docCursors   map[int]cursorState
-	focus        int // the backendDOMNodeId of the element last focused (_lastFocusObj), 0 for none
+	innerDoc     int          // nvdaState.innerDoc
+	innerFocused map[int]bool // nvdaState.innerDocsFocused
+	focus        int          // the backendDOMNodeId of the element last focused (_lastFocusObj), 0 for none
 	// noDoc is set for an editable top document, which has no browse mode
 	// document (editabledoc.go).
 	noDoc bool
@@ -94,7 +96,7 @@ func leaveTabDoc(a *announcer, st *nvdaState) {
 		docURL: a.page.URL(), origin: docOrigin(a.page), mode: docMode(st), auto: st.auto, letterNavOff: st.letterNavOff,
 		cursor: saveCursor(st), anchorAt: st.anchorAt,
 		sel: st.sel, format: st.format, browseIndent: st.browseIndent,
-		docRoot: st.docRoot, docCursors: st.docCursors,
+		docRoot: st.docRoot, docCursors: st.docCursors, innerDoc: st.innerDoc, innerFocused: st.innerDocsFocused,
 	}
 	if a.last != nil && !docHeld(a) {
 		d.focus = a.last.NodeID
@@ -129,6 +131,7 @@ func enterTabDoc(a *announcer, st *nvdaState, d tabDoc, was action.NVDAMode) {
 	st.letterNavOff = d.letterNavOff
 	st.anchorAt, st.sel, st.format, st.browseIndent = d.anchorAt, d.sel, d.format, d.browseIndent
 	st.docRoot, st.docCursors = d.docRoot, d.docCursors
+	st.innerDoc, st.innerDocsFocused = d.innerDoc, d.innerFocused
 	if d.noDoc {
 		enterTabNoDoc(a, st, was)
 		return

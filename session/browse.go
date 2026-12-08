@@ -200,6 +200,12 @@ type nvdaState struct {
 	inApp         bool
 	appModeBefore action.NVDAMode
 	appAutoBefore bool
+	// innerDoc is the backend id of the role="document" in an application
+	// whose browse mode document focus is in, 0 for none (see
+	// innerDocFocus), and innerDocsFocused those of the page that had their
+	// first focus (browseMode's _hadFirstGainFocus).
+	innerDoc         int
+	innerDocsFocused map[int]bool
 	// noDoc is set while the active tab's top document is editable to
 	// Chromium (designMode="on"), which NVDA gives no browse mode document
 	// (see editabledoc.go), and noDocWas is the mode NVDA last reported
@@ -837,6 +843,11 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 				st.reviewStale = false // the review cursor is at the browse mode cursor already
 			}
 		}()
+		// Into a role="document" in an application: its own browse mode
+		// document gains focus (innerDocFocus).
+		if innerDocFocus(a, fe, say) {
+			return
+		}
 	}
 	switch {
 	case mode == action.NVDAModeBrowse && same:
@@ -877,7 +888,7 @@ func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 	// Into a dialog's own document: the dialog first, as focus entering it
 	// (its name and role; an alert dialog's text too).
 	if a.nvda.docRoot != prev && buf.root >= 0 && embeddedApp(buf, buf.root) {
-		if _, d := innermostApp(fe); d.Role != "" {
+		if role, d := innermostApp(fe, innerDocs(a.nvda)); role == "dialog" || role == "alertdialog" {
 			sayNVDA(a, d.Name, tr(a, "dialog"), d.Description)
 		}
 	}
@@ -1001,6 +1012,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 		st.url = url
 		st.letterNavOff = false // another document: single letter navigation is on again
 		st.docRoot, st.docCursors = doc, nil
+		st.innerDoc, st.innerDocsFocused = 0, nil
 	} else if doc != st.docRoot {
 		// Another browse mode document in the page (a dialog focus moved
 		// into, or out of): each keeps its own cursor, as NVDA's tree

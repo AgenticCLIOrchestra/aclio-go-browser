@@ -52,8 +52,9 @@ func pageLoad(a *announcer, js string) {
 		return
 	}
 	st := a.nvda
-	st.letterNavOff = false // a new document's browse mode starts with single letter navigation on
-	st.native = false       // and native selection mode off (cursorManager's _nativeAppSelectionMode)
+	st.letterNavOff = false                   // a new document's browse mode starts with single letter navigation on
+	st.native = false                         // and native selection mode off (cursorManager's _nativeAppSelectionMode)
+	st.innerDoc, st.innerDocsFocused = 0, nil // focus is in none of its role="document"s yet
 	// It hasn't had NVDA's first focus yet, whatever mode NVDA is in:
 	// loaded while reviewing, it has it at the first switch to browse mode
 	// after (switchMode's docFirstFocus).
@@ -84,47 +85,66 @@ func pageLoad(a *announcer, js string) {
 // fake gainFocus that first treeInterceptor_gainFocus runs speaks it (the
 // load's own focus event went unheard), before NVDA reads the document.
 func docLoaded(a *announcer, st *nvdaState, wake bool) {
+	var focus func()
+	if wake {
+		focus = func() { wakeFocus(a) }
+	}
+	docFirstGainFocus(a, st, nil, focus)
+}
+
+// docFirstGainFocus is browseMode's first event_treeInterceptor_gainFocus
+// on a browse mode document: the active tab's top document (root nil, see
+// docLoaded), or the document of a role="document" in an application,
+// root, focus having just entered it (innerDocFocus). focus, if not nil,
+// speaks the focus as the fake gainFocus it starts with does; a.last is
+// the focus. The top document is spoken by its title, root by its own name
+// and states.
+func docFirstGainFocus(a *announcer, st *nvdaState, root *preset.FocusedElement, focus func()) {
 	switch modeOf(st) {
 	case action.NVDAModeFocus, action.NVDAModeBrowse, action.NVDAModeNativeSelection:
 	default:
 		return // asleep, reviewing, input help, a key passing through
 	}
 	if !modeAllowed(st, action.NVDAModeBrowse) {
-		if wake {
-			wakeFocus(a)
+		if focus != nil {
+			focus()
 		}
 		return
 	}
 	// An editable root web area (designMode): no browse mode document, so
 	// no sound and no say all; NVDA speaks the document as focus, in focus
 	// mode (see editabledoc.go).
-	if _, ok := editableRootWebArea(a); ok {
-		enterNoDoc(a, st)
-		return
+	if root == nil {
+		if _, ok := editableRootWebArea(a); ok {
+			enterNoDoc(a, st)
+			return
+		}
 	}
 	set := nvdaSettingsOf(st)
 	// Reloaded, the address is the same and the cursor already where it
 	// was; a new address takes where the cursor was when it was last left.
-	moved := a.page != nil && a.page.URL() != st.url
+	moved := root == nil && a.page != nil && a.page.URL() != st.url
 	// A new document's first focus, before the focus event and the mode it
 	// brings: native selection mode with the setting on.
-	docFirstFocus(a, st)
+	if root == nil {
+		docFirstFocus(a, st)
+	}
 	if a.last != nil && set.AutoPassThroughOnFocusChange && preset.NVDAShouldPassThrough(a.last) {
 		if modeOf(st) != action.NVDAModeFocus {
 			switchMode(a, st, action.NVDAModeFocus, true)
 		} else {
 			st.auto = true
 		}
-		if wake {
-			wakeFocus(a) // the field, spoken in focus mode (nextHandler)
+		if focus != nil {
+			focus() // the field, spoken in focus mode (nextHandler)
 		}
 		return
 	}
 	document := nvdalocale.T(localeOf(a), "", "document")
 	if !set.EnableOnPageLoad {
 		switchMode(a, st, action.NVDAModeFocus, false)
-		if wake {
-			wakeFocus(a)
+		if focus != nil {
+			focus()
 		}
 		if a.last == nil {
 			title, ok := docTitle(a)
@@ -137,15 +157,24 @@ func docLoaded(a *announcer, st *nvdaState, wake bool) {
 		}
 		return
 	}
-	if wake {
-		wakeFocus(a) // the fake focus event, before the browse mode document reads
+	if focus != nil {
+		focus() // the fake focus event, before the browse mode document reads
 	}
 	if modeOf(st) == action.NVDAModeFocus {
 		switchMode(a, st, action.NVDAModeBrowse, false)
 	}
-	title, ok := docTitle(a)
-	if !ok {
-		return
+	// What NVDA says for the document: its name and states before a say all
+	// (speakObjectProperties), the object otherwise (speakObject).
+	var named, object []string
+	if root == nil {
+		title, ok := docTitle(a)
+		if !ok {
+			return
+		}
+		named, object = []string{title}, []string{title, document}
+	} else {
+		named = preset.NVDANameAndStates(localeOf(a), settingsOf(a), root)
+		object = preset.AnnounceNVDA(localeOf(a), settingsOf(a), root, nil)
 	}
 	buf, err := vbufFor(a)
 	if err != nil {
@@ -159,15 +188,15 @@ func docLoaded(a *announcer, st *nvdaState, wake bool) {
 		cursorToFocus(a)
 	}
 	if len(buf.lines) == 0 {
-		sayNVDA(a, title, document)
+		sayNVDA(a, object...)
 		return
 	}
 	if set.AutoSayAllOnPageLoad {
-		sayNVDA(a, title)
+		sayNVDA(a, named...)
 		sayAll(a, buf, false) // readText(CURSOR.CARET): not startedFromScript
 		return
 	}
-	sayNVDA(a, title, document)
+	sayNVDA(a, object...)
 	speakLine(a, buf, st.line)
 }
 

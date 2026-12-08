@@ -38,4 +38,29 @@ func TestE2EExitEmbedded(t *testing.T) {
 			t.Errorf("%s: mode %q, want the page's browse mode", sel, got)
 		}
 	}
+	// From a role="document" in an application, its own browse mode
+	// document, and from a dialog in an application, which has none: the
+	// page's document.
+	for _, c := range []struct{ path, sel, title string }{{"/appdoc", "#m", "Mail"}, {"/appdialog", "#ok", "Panel"}} {
+		b := openAnnouncing(t, liveServer(t), c.path)
+		browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+		if err := b.active.Focus(c.sel); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, b)
+		nvda, _, _ := browseStep(t, b, press("NVDA+Control+Space"))
+		if len(nvda) < 2 || !reflect.DeepEqual(nvda[:2], []string{c.title, "document"}) {
+			t.Errorf("%s: NVDA %q, want the page's document", c.path, nvda)
+		}
+		if active, err := b.active.Evaluate(`() => document.activeElement === document.body`); err != nil || active != true {
+			t.Errorf("%s: focus still on an element (%v, %v)", c.path, active, err)
+		}
+		if got := NVDAMode(b); got != action.NVDAModeBrowse {
+			t.Errorf("%s: mode %q, want the page's browse mode", c.path, got)
+		}
+		// The page's document reads the application as a marker.
+		if nvda, _, _ := browseStep(t, b, press("Control+End")); len(nvda) == 0 || nvda[len(nvda)-1] != "After" {
+			t.Errorf("%s: Control+End: NVDA %q, want the page's last line", c.path, nvda)
+		}
+	}
 }

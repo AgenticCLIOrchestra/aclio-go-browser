@@ -264,6 +264,21 @@ func NVDAMouseObject(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElemen
 	return append(out, detailsOfNVDA(loc, set, e.state.Details)...)
 }
 
+// NVDANameAndStates is what NVDA says for obj with speechObjectProperties'
+// name and states alone, for focus (speakObjectProperties(obj, name=True,
+// states=True, reason=FOCUS)): its name and the states it has, without its
+// role, as NVDA reads a browse mode document's root before the say all of
+// its first focus (browseMode's event_treeInterceptor_gainFocus), in loc
+// under settings s. It is nil for nil or an ignored element.
+func NVDANameAndStates(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElement) []string {
+	if obj == nil || obj.Ignored {
+		return nil
+	}
+	e := elementOf(obj)
+	out := appendNonEmpty(nil, e.name)
+	return append(out, stateWordsNVDA(loc, settingsOrDefaults(s), e, roleOfNVDA(e), nvdaFocus)...)
+}
+
 // NVDAReportFocus is what NVDA says for cur on NVDA+Tab (globalCommands'
 // reportCurrentFocus, speaking the focus object with OutputReason.QUERY): the
 // focused element alone, without the ancestors focus entered, or its active

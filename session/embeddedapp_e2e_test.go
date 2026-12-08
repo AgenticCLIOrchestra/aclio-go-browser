@@ -56,4 +56,56 @@ func TestE2EEmbeddedApps(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"application", "Editor"}) {
 		t.Errorf("ArrowDown back in the page: NVDA %q", nvda)
 	}
+	// A role="document" in an application is a browse mode document of its
+	// own: focus entering it the first time is a page load's first focus
+	// (browse mode, its sound, the document's name, a say all); coming back
+	// later, the document and the line at its cursor, then the sound.
+	t.Run("document in application", func(t *testing.T) {
+		b := openAnnouncing(t, liveServer(t), "/appdoc")
+		browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+		if err := b.active.Focus("#s"); err != nil {
+			t.Fatal(err)
+		}
+		if nvda, _, _ := browseStep(t, b); !reflect.DeepEqual(nvda, []string{"(sound: focus mode)", "Search", "edit", "blank"}) {
+			t.Errorf("focus on Search: NVDA %q", nvda)
+		}
+		steps := []struct {
+			key  string
+			want []string
+			mode action.NVDAMode
+		}{
+			{"Tab", []string{"(sound: browse mode)", "Message", "Hi"}, action.NVDAModeBrowse},
+			{"ArrowDown", []string{"Hi"}, action.NVDAModeBrowse}, // only the document's contents: "After" isn't in it
+			{"Shift+Tab", []string{"(sound: focus mode)", "Search", "edit", "blank"}, action.NVDAModeFocus},
+			{"Tab", []string{"Message", "document", "Hi", "(sound: browse mode)"}, action.NVDAModeBrowse},
+		}
+		for _, s := range steps {
+			nvda, _, _ := browseStep(t, b, press(s.key))
+			if len(nvda)+len(s.want) > 0 && !reflect.DeepEqual(nvda, s.want) {
+				t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
+			}
+			if got := NVDAMode(b); got != s.mode {
+				t.Errorf("%s: mode %q, want %q", s.key, got, s.mode)
+			}
+		}
+	})
+	// A dialog in an application has no browse mode document: focus in it
+	// stays in focus mode, with no sound, keys reaching the page.
+	t.Run("dialog in application", func(t *testing.T) {
+		b := openAnnouncing(t, liveServer(t), "/appdialog")
+		browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+		if err := b.active.Focus("#ok"); err != nil {
+			t.Fatal(err)
+		}
+		nvda, _, _ := browseStep(t, b)
+		if !reflect.DeepEqual(nvda, []string{"application", "D", "dialog", "OK", "button"}) {
+			t.Errorf("focus on OK: NVDA %q", nvda)
+		}
+		if got := NVDAMode(b); got != action.NVDAModeFocus {
+			t.Errorf("mode %q, want focus", got)
+		}
+		if nvda, _, _ := browseStep(t, b, press("h")); len(nvda) != 0 {
+			t.Errorf("h: NVDA %q, want the key passed to the page", nvda)
+		}
+	})
 }

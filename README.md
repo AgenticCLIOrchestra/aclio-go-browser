@@ -2140,17 +2140,30 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   page's browse mode document:
   - **In the page:** each is a marker, its name its text and its contents left out: by line "application", "Editor";
     by quick navigation (O) "Settings", "dialog".
-  - **A dialog** is a browse mode document of its own (NVDA gives a web dialog its own buffer): focus moving into it
-    says the dialog ("Settings", "dialog", an alert dialog's text too), then browse mode reads only inside it, with
-    its own cursor; back in the page, the page's cursor is where it was.
-  - **An application** has no browse mode document: with focus in it, NVDA passes every key to the page, in focus
-    mode but with no mode sound, as nothing reports pass-through outside a document. NVDA+Space makes it a browse mode
-    document of its own ("(sound: browse mode)"), reading only inside it. Leaving it, NVDA is back in the mode it was
-    in, silently.
+  - **A dialog** in the page (or in another dialog, or in a document in an application, below) is a browse mode
+    document of its own (NVDA's `WebDialog` gets one when its parent is in one): focus moving into it says the dialog
+    ("Settings", "dialog", an alert dialog's text too), then browse mode reads only inside it, with its own cursor;
+    back in the page, the page's cursor is where it was.
+  - **An application** has no browse mode document, and neither has a dialog inside one: with focus in it, NVDA
+    passes every key to the page, in focus mode but with no mode sound, as nothing reports pass-through outside a
+    document. NVDA+Space makes it (or the dialog in it focus is in) a browse mode document of its own ("(sound:
+    browse mode)"), reading only inside it. Leaving it, NVDA is back in the mode it was in, silently.
+  - **A `role=document` in an application** (the message pane of a mail or chat app) is a browse mode document of
+    its own, rooted at it: Chromium gives a `role=document` `STATE_SYSTEM_READONLY`, which NVDA's web `Document` wants
+    for one (`shouldCreateTreeInterceptor`). Not an article, nor an editable one (`contenteditable`, which Chromium
+    leaves without READONLY), nor any with `enableOnPageLoad` off; a `role=document` in the page is part of the
+    page's. Focus entering it the first time is that document's first focus, as on a page load: the focus spoken
+    (nothing when it is the document itself), browse mode with its sound if NVDA last reported focus mode, then the
+    document's name and states and a say all from the focus (`autoSayAllOnPageLoad`; off: "Message", "document" and
+    the line). On a field, focus mode instead. Coming back later from outside: "Message", "document", the line at its
+    own cursor, the mode's sound, then the focus. Leaving it into the application, NVDA is back in pass-through,
+    silently. Browse mode reads, and the Elements List and Find search, only inside it. VoiceOver says the same as
+    before, but like for any browse mode it is off once focus enters such a document (it is on only in focus mode).
 - **Leaving an application or dialog** (NVDA+Control+Space, NVDA's `moveToParentTreeInterceptor`): with focus in (or
-  on) one of them, focus moves to the page's document, and NVDA speaks it as focus coming back ("<title> document"
-  and the cursor's line in browse mode, the document's text in focus mode: see focus lost), in the page's mode. Anywhere else there is no document around the page's, so
-  nothing happens.
+  on) one of them, or in a `role=document`'s own document in an application, focus moves to the page's document, and
+  NVDA speaks it as focus coming back ("<title> document" and the cursor's line in browse mode, the document's text in
+  focus mode: see focus lost), in the page's mode. Anywhere else there is no document around the page's, so nothing
+  happens.
 - **Page load** (NVDA's `event_treeInterceptor_gainFocus`, the first time a new document's browse mode gains focus).
   When the active tab's page finishes loading (its `load` event), whatever the mode was:
   - **Focus on a field** or a widget NVDA can't operate in browse mode: focus mode, as for any focus change.
