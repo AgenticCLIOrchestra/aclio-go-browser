@@ -277,8 +277,6 @@ func exitEmbedded(a *announcer) (string, error) {
 	returnToDocument(a, buf)
 	if inner {
 		reportPassThrough(a, a.nvda, left, modeOf(a.nvda))
-	}
-	if inner {
 		return "NVDA moved focus out of the document in the application, which has its own browse mode document, to the page's document.", nil
 	}
 	return "NVDA moved focus out of the application or dialog to the page's document.", nil
