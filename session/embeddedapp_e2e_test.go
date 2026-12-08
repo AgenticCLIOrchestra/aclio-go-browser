@@ -96,7 +96,8 @@ func TestE2EEmbeddedApps(t *testing.T) {
 	})
 	// Entering the inner document on a link: spoken from the document's own
 	// buffer (no "application" around it). Left in focus mode with NVDA+Space
-	// and back to the page, whose own mode (browse) returns, with its sound.
+	// and back to the page, whose own mode (browse) returns: its cursor line,
+	// then the sound, then the link.
 	t.Run("link in document in application", func(t *testing.T) {
 		b := openAnnouncing(t, liveServer(t), "/appdoc2")
 		browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
@@ -117,8 +118,8 @@ func TestE2EEmbeddedApps(t *testing.T) {
 			t.Fatal(err)
 		}
 		nvda, _, _ = browseStep(t, b)
-		if len(nvda) == 0 || nvda[0] != "(sound: browse mode)" {
-			t.Errorf("back on the page link: NVDA %q, want the browse mode sound first", nvda)
+		if i := slices.Index(nvda, "(sound: browse mode)"); i < 1 {
+			t.Errorf("back on the page link: NVDA %q, want the page's cursor line, then the browse mode sound", nvda)
 		}
 		if got := NVDAMode(b); got != action.NVDAModeBrowse {
 			t.Errorf("page mode %q, want browse", got)

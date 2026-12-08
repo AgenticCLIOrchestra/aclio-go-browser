@@ -802,6 +802,13 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 		// its mode, reported as a change from the one just left.
 		st.leftInner = false
 		if !inApp {
+			// The page's tree interceptor gaining focus in browse mode
+			// speaks the line at its cursor first.
+			if modeOf(st) == action.NVDAModeBrowse && a.cdp != nil {
+				if buf, err := vbufFor(a); err == nil && st.line >= 0 && st.line < len(buf.lines) {
+					speakLine(a, buf, st.line)
+				}
+			}
 			reportPassThrough(a, st, st.innerLeft, modeOf(st))
 		}
 	}
