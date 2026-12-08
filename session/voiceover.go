@@ -2452,8 +2452,7 @@ func voTreeOf(nodes []cdpAXNode) *voTree {
 }
 
 // voFigcaption reports whether figure node i has a <figcaption> among its
-// own children (as the HTML spec has it, and Blink's GetChildFigcaption;
-// not through wrappers).
+// own children that is exposed (not ignored; not through wrappers).
 func voFigcaption(t *voTree, i int) bool {
 	for _, c := range t.nodes[i].children {
 		if nd := t.nodes[c]; nd.role == "Figcaption" && !nd.ignored {
