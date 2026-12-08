@@ -1361,6 +1361,7 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 			if q.IsClosed() {
 				delete(st.tabNative, q)
 				delete(st.focusedDocs, q)
+				delete(st.sleepLoads, q)
 			}
 		}
 		for q := range st.tabDocs {

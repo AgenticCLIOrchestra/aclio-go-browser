@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.230.1] - 2026-12-08
+
+### Fixed
+- Waking NVDA (NVDA+Shift+S, NVDA+Shift+Z in the laptop layout, or `nvdaChangeMode`) after the active tab's page loaded while asleep (`goTo`, a link, a reload, or a tab first entered asleep) now does what NVDA does on a page load, after "Sleep mode off": NVDA makes no browse mode document in sleep mode (`treeInterceptorHandler.update`), so the `gainFocus` that `toggleCurrentAppSleepMode` fires on waking creates it and runs its first `event_treeInterceptor_gainFocus` (`session/sleep.go`, `session/pageload.go`'s `docLoaded`). From the mode NVDA was in before sleeping: the focus spoken (the fake focus event), native selection mode with `NativeSelectionMode`, then browse mode with its sound if NVDA was in focus mode, the title and say all (the cursor left at the last chunk read), or "<title> document" and the line; focus mode on a focused field (auto pass-through); with `EnableOnPageLoad` off, focus mode and the document's text. Before, only "Sleep mode off" was heard, and NVDA stayed in focus mode if it had been in it
+  - Recorded per tab, until waking on it or its first focus awake; a page unchanged while asleep wakes as before (the focused element announced again)
+  - VoiceOver is unchanged: off while asleep, its page load ran at load time and isn't repeated
+- `TestSleepMode` (a load asleep in focus mode: "Sleep mode off", "(sound: browse mode)"; then the page unchanged) and `TestE2ESleepMode` (waking after `goTo` in browse mode and in focus mode, and unchanged); README's Sleep and Page load paragraphs updated
+
 ## [0.230.0] - 2026-12-08
 
 ### Added
@@ -2810,6 +2818,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.230.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.0...v0.230.1
 [0.230.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.229.2...v0.230.0
 [0.229.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.229.1...v0.229.2
 [0.229.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.229.0...v0.229.1

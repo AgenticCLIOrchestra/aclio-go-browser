@@ -11,6 +11,12 @@ import (
 // mode (allowInSleepMode),
 // which wakes NVDA: "Sleep mode off", then the focused element is announced
 // again (NVDA's gainFocus on waking), and NVDA is back in the mode it was in.
+// A document that loaded while asleep (a tab's too, its load handled once
+// the tab is active, so a tab first entered asleep) has no browse mode document yet
+// (treeInterceptorHandler.update makes none in sleep mode): that gainFocus
+// creates it, and NVDA does what it does on a page load (see pageload.go),
+// from the mode it was in: browse mode and its sound, the title and say
+// all, or focus mode on a focused field.
 
 // enterSleep puts NVDA to sleep, remembering the mode it was in. a is nil
 // when b doesn't announce.
@@ -26,7 +32,8 @@ func enterSleep(a *announcer, st *nvdaState) {
 }
 
 // leaveSleep wakes NVDA, back in the mode it was in, and announces the
-// focused element again, in full.
+// focused element again, in full, or, when the active tab's document loaded
+// while asleep, handles that load as NVDA's first focus on it.
 func leaveSleep(a *announcer, st *nvdaState) {
 	st.mode = st.before
 	switch st.mode {
@@ -38,6 +45,20 @@ func leaveSleep(a *announcer, st *nvdaState) {
 		return
 	}
 	sayNVDA(a, tr(a, "Sleep mode off"))
+	if st.sleepLoads[a.page] {
+		// The document loaded (or the tab was first entered) while asleep:
+		// NVDA's gainFocus on waking creates its browse mode document, whose
+		// first treeInterceptor_gainFocus is a page load's.
+		delete(st.sleepLoads, a.page)
+		docLoaded(a, st, true)
+		return
+	}
+	wakeFocus(a)
+}
+
+// wakeFocus announces the focused element again, in full, as NVDA's
+// gainFocus on waking does.
+func wakeFocus(a *announcer) {
 	if fe := a.last; fe != nil {
 		a.last = nil // a full announcement, as on gaining focus
 		announceFocus(a, fe)

@@ -882,7 +882,8 @@ func TestE2ESpeechMode(t *testing.T) {
 // content changes are off; ariaNotify and focus moves stay silent.
 func TestE2ESleepMode(t *testing.T) {
 	e2e(t)
-	b := openAnnouncing(t, liveServer(t), "/doc")
+	srv := liveServer(t)
+	b := openAnnouncing(t, srv, "/doc")
 	keys := func() string {
 		v, _ := b.active.Evaluate(`() => window.keys.join(",")`)
 		s, _ := v.(string)
@@ -964,6 +965,37 @@ func TestE2ESleepMode(t *testing.T) {
 	sleep()
 	if nvda, vo := live(update); len(nvda) != 0 || len(vo) != 0 {
 		t.Errorf("asleep, dynamic content changes off: NVDA %+v, VoiceOver %q; want silence", nvda, vo)
+	}
+
+	// A page that loads while asleep has NVDA's page load on waking, after
+	// "Sleep mode off" (the gainFocus toggleCurrentAppSleepMode fires
+	// creates its browse mode document): its title and say all, the cursor
+	// left at the last chunk read. VoiceOver, off, says nothing.
+	wake()
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"), goTo(srv.URL+"/spaces")) // /doc left with the cursor at its top
+	sleep()
+	if nvda, vo, _ := browseStep(t, b, goTo(srv.URL+"/doc")); len(nvda) != 0 || len(vo) != 0 {
+		t.Errorf("asleep, loading /doc: NVDA %q, VoiceOver %q, want silence", nvda, vo)
+	}
+	nvda, vo, _ = browseStep(t, b, press("NVDA+Shift+S"))
+	if want := append([]string{"Sleep mode off", "Doc"}, docSayAll...); !reflect.DeepEqual(nvda, want) || len(vo) != 0 || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("waking after loading /doc: NVDA %q, VoiceOver %q, mode %q; want NVDA %q in browse mode", nvda, vo, NVDAMode(b), want)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp")); !reflect.DeepEqual(nvda, []string{"Query", "edit", "button", "Go"}) {
+		t.Errorf("after waking's say all, the cursor's line: NVDA %q", nvda)
+	}
+	// Asleep in focus mode, waking to the new page plays browse mode's
+	// sound first.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	sleep()
+	browseStep(t, b, goTo(srv.URL+"/spaces"))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+S")); len(nvda) < 3 || !reflect.DeepEqual(nvda[:3], []string{"Sleep mode off", "(sound: browse mode)", "Spaces"}) || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("waking from focus mode after loading /spaces: NVDA %q, mode %q", nvda, NVDAMode(b))
+	}
+	// The page unchanged: waking is as before, nothing read again.
+	sleep()
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+S")); !reflect.DeepEqual(nvda, []string{"Sleep mode off"}) || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("waking, page unchanged: NVDA %q, mode %q", nvda, NVDAMode(b))
 	}
 }
 

@@ -659,7 +659,13 @@ except its live regions: in Chrome NVDA speaks those from its in-process hook (`
 `aria-live` polite or assertive region's change (or a status, log or alert's) is spoken as awake, by the same rules, in the
 speech mode, and kept for NVDA+X; not with dynamic content changes off (NVDA+5). Every key reaches the page, browse mode's and NVDA's commands included, except that key, the one
 command NVDA allows in sleep mode. It (or `nvdaChangeMode`) wakes NVDA: "Sleep mode off", the focused element is announced again in full (wherever keys moved focus
-while asleep), and NVDA is back in the mode it was in. `Preset.NVDAModes` limits the modes a preset may set (nil: all
+while asleep), and NVDA is back in the mode it was in. If the active tab's page loaded while asleep (`goTo`, a link, a
+reload, or a tab entered for the first time), it had no browse mode document (`treeInterceptorHandler.update` makes
+none in sleep mode): waking creates it, and after "Sleep mode off" NVDA does what it does on a page load (see NVDA's
+Page load below), from the mode it was in: the focus spoken, native selection mode with `NativeSelectionMode`, then browse mode
+(its sound if NVDA was in focus mode), the title and say all (or "<title> document" and the line), or focus mode on a
+focused field, or with `EnableOnPageLoad` off focus mode and the document's text. VoiceOver's page load already ran
+asleep and isn't repeated. `Preset.NVDAModes` limits the modes a preset may set (nil: all
 of them; it must include `Focus`); `preset.Check` refuses the others and the schema doesn't offer them. `Run` passes
 them to the session too (`session.SetNVDAModes`), so a key can't enter a mode the preset leaves out either: NVDA+Shift+S
 then does nothing. `Blind()` leaves out `Sleep`: it silences NVDA, which, with VoiceOver off, would leave a blind user
@@ -2135,7 +2141,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     page load as with NVDA in focus mode, and its focus stays the page's.
 
   Only loads after `StartAnnouncing` count, so `Run`'s start pages don't, and a tab that loaded in the background
-  counts when it becomes active. Nothing happens in sleep, review or input help mode, or for a preset whose modes
+  counts when it becomes active. A load in sleep mode is handled when NVDA wakes, after "Sleep mode off" (see `Sleep`
+  among `nvdaChangeMode`'s modes). Nothing happens in review or input help mode, or for a preset whose modes
   leave out browse mode. `Run` gives a preset with neither `nvdaChangeMode` nor `press` focus mode alone, since it
   couldn't leave browse mode. An `autofocus` field is focused after the load event, so its page is read first and then
   focus mode takes over. What VoiceOver says when a page loads is its own (see the VoiceOver cursor's page load).

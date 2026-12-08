@@ -245,6 +245,9 @@ type nvdaState struct {
 	// each other tab's browse mode document (its mode, cursor, selection and
 	// last focus, see tabdoc.go), and enterFocus is the element NVDA last saw
 	// focused in the tab just entered, whose focus event NVDA ignores.
+	// sleepLoads marks each tab whose document loaded while NVDA was asleep
+	// and hasn't had NVDA's first focus since (see leaveSleep).
+	sleepLoads  map[playwright.Page]bool
 	sel         *selection
 	native      bool
 	tabNative   map[playwright.Page]bool
@@ -635,6 +638,8 @@ func docFirstFocus(a *announcer, st *nvdaState) {
 	if a == nil || a.page == nil || st.focusedDocs[a.page] {
 		return
 	}
+	delete(st.sleepLoads, a.page) // its first focus, had awake
+
 	if st.focusedDocs == nil {
 		st.focusedDocs = map[playwright.Page]bool{}
 	}
