@@ -904,6 +904,53 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 		}
 	}
 
+	// A deletion, an insertion, a highlight, a suggestion and a comment in
+	// running text are items of their own, each its word before its text
+	// (Chromium's AXGroup with AXDeleteStyleGroup / AXInsertStyleGroup, its
+	// text annotations); a blockquote is a group, "blockquote" before it is
+	// entered. NVDA hears none of the VO keys.
+	runs := openAnnouncing(t, pageServer(t, `<!doctype html><title>Runs</title>
+<p>Price <del>$10</del> <ins>$8</ins></p>
+<p>Sale <mark>today</mark> <span role="suggestion"><span role="insertion">soon</span></span> <span role="comment">Nice</span></p>
+<blockquote><p>Quoted</p></blockquote>
+<p>After</p>`), "/")
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"Price"}},
+		{"VO+ArrowRight", []string{"deletion", "dollar sign 10"}}, // "$" by VoiceOver's punctuation level
+		{"VO+ArrowRight", []string{"insertion", "dollar sign 8"}},
+		{"VO+ArrowRight", []string{"Sale"}},
+		{"VO+ArrowRight", []string{"highlighted", "today"}},
+		{"VO+ArrowRight", []string{"suggestion", "insertion soon"}},
+		{"VO+ArrowRight", []string{"comment", "Nice"}},
+		{"VO+ArrowRight", []string{"blockquote", "To start interacting with the items in this blockquote, press Control-Option-Shift-Down Arrow."}},
+		{"VO+ArrowRight", []string{"Quoted"}},
+		{"VO+ArrowRight", []string{"After"}},
+		{"VO+ArrowLeft", []string{"Quoted"}},
+		{"VO+ArrowLeft", []string{"blockquote", "To start interacting with the items in this blockquote, press Control-Option-Shift-Down Arrow."}},
+	} {
+		nvda, vo, _ := browseStep(t, runs, press(c.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("runs %s: NVDA %q, VoiceOver %q, want VoiceOver %q", c.key, nvda, vo, c.want)
+		}
+	}
+	// VO-L and VO-P say the same word before the run's text.
+	browseStep(t, runs, press("VO+Home"), press("VO+ArrowRight"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+L", []string{"deletion dollar sign 10"}},
+		{"VO+P", []string{"Price deletion dollar sign 10 insertion dollar sign 8"}},
+	} {
+		nvda, vo, _ := browseStep(t, runs, press(c.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("runs %s on the deletion: NVDA %q, VoiceOver %q, want VoiceOver %q", c.key, nvda, vo, c.want)
+		}
+	}
+
 	// An ARIA slider and stepper: VO+Shift+ArrowDown interacts, the VO arrows
 	// send them the arrow key Chromium synthesizes for its Increment /
 	// Decrement action, and the new value is said as focus speech's value
@@ -2272,6 +2319,7 @@ const roleWordsPage = `<!doctype html><title>Role words</title>
 <p><progress tabindex="0" value="0.4"></progress> <progress tabindex="0" aria-label="Copy" value="40" max="200"></progress> <meter tabindex="0" aria-label="Disk" value="0.5"></meter></p>
 <p><input role="combobox" aria-label="City" aria-expanded="false" aria-controls="cities"> <div role="combobox" tabindex="0" aria-label="Fruit" aria-expanded="false">Apple</div></p>
 <ul id="cities" role="listbox" hidden><li role="option">Paris</li></ul>
+<p><del tabindex="0">Old</del> <ins tabindex="0">New</ins> <span role="comment" tabindex="0">Note</span> <span role="suggestion" tabindex="0">Maybe</span></p>
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`
 
 // VoiceOver says the role Chromium gives it as AXRoleDescription: a text
@@ -2327,6 +2375,12 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 		{`progress:not([aria-label])`, []string{"40 percent", "progress indicator"}},
 		{`progress[aria-label="Copy"]`, []string{"Copy", "20 percent", "progress indicator"}},
 		{`meter`, []string{"0.5", "Disk", "level indicator"}},
+		// Chromium's role descriptions for a deletion, an insertion, a
+		// comment and a suggestion (IDS_AX_ROLE_CONTENT_DELETION, …).
+		{`del`, []string{"Old", "deletion"}},
+		{`ins`, []string{"New", "insertion"}},
+		{`[role="comment"]`, []string{"comment"}}, // no name from its contents
+		{`[role="suggestion"]`, []string{"suggestion"}},
 	} {
 		if err := b.active.Focus(c.sel); err != nil {
 			t.Fatal(err)
@@ -2394,6 +2448,10 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 	}
 	if !saw("definition list") {
 		t.Errorf("VO+ArrowRight past the tree grid: VoiceOver %q, want \"definition list\" among them", heard)
+	}
+	// A blockquote is a group, as a list is: "blockquote", then its text.
+	if i := slices.IndexFunc(heard, func(vo []string) bool { return len(vo) > 0 && vo[0] == "blockquote" }); i < 0 || i+1 >= len(heard) || !slices.Equal(heard[i+1], []string{"Quoted"}) {
+		t.Errorf("VO+ArrowRight past the tree grid: VoiceOver %q, want \"blockquote\" then [\"Quoted\"] among them", heard)
 	}
 	// A term with its number among the list's terms (TetraLogical: "the
 	// current dt list item number out of the overall number of dt elements

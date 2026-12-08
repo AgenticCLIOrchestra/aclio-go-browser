@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.228.0] - 2026-12-08
+
+### Added
+- The VoiceOver cursor reads deletions, insertions, highlights, suggestions, comments and blockquotes as Chromium gives them to VoiceOver (`ax_platform_node_cocoa.mm`: an `AXGroup` each, `<del>` with `AXDeleteStyleGroup`, `<ins>` with `AXInsertStyleGroup`, the text of a `<mark>` and a suggestion annotated) (`session/voiceover.go`):
+  - A `<del>`, `<ins>`, `<mark>`, `role="suggestion"` or `role="comment"` in running text is an item of its own, its word, then its text: `<p>Price <del>$10</del> <ins>$8</ins></p>` is "Price", "deletion", "$10", "insertion", "$8" with VO+ArrowRight. Before, their text was read bare
+  - The words: Chromium's role descriptions "deletion", "insertion", "comment", "suggestion" (`ax_strings.grd`); TetraLogical heard "deletion" and "insertion" with the text (macOS 15.5, Chrome 139; medium confidence); "highlighted" for a `<mark>` as TetraLogical heard it, not Chromium's "highlight" (medium-low confidence; `voHighlightWord`, one constant beside `voPercentWord`); a suggestion and a comment taken to be said the same way (low confidence)
+  - VO+L, VO+P, VO+S, VO+A and grouping items say the same word before the run's text (low confidence on its placement; one helper, `voRunWord`)
+  - A `<blockquote>` is a group (`voGroupRoles`), as a list is: VO+ArrowRight says "blockquote", then goes into it
+  - `preset.VoiceOverRunWord`; `roleWords` has "deletion", "insertion", "comment" and "suggestion", so a focusable one says its role ("Old", "deletion"). Focus moving into one says no word for it, as before
+  - NVDA, whose browse mode reports them its own way, is unchanged
+- `TestVoTreeItems`, `TestAnnounceRoles`, `TestE2EVoiceOverCursor` and `TestE2EVoiceOverRoleDescriptions` cover them
+
 ## [0.227.1] - 2026-12-08
 
 ### Fixed
@@ -2754,6 +2766,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.228.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.227.1...v0.228.0
 [0.227.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.227.0...v0.227.1
 [0.227.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.226.0...v0.227.0
 [0.226.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.225.0...v0.226.0

@@ -229,6 +229,53 @@ func TestVoTreeItems(t *testing.T) {
 			t.Errorf("Navigate Images %q: image inside a list item is an item %v, want %v", c.images, inner, want)
 		}
 	}
+	// A deletion, insertion, highlight, comment or suggestion in running
+	// text is an item of its own, its word before its text; one with a link
+	// in it isn't (the link is the item). A blockquote is a group.
+	runs := voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "Shop", "2", "20"),
+		voAXNode("2", "paragraph", false, "", "2t", "3", "4", "5", "6", "7", "8"),
+		voAXNode("2t", "StaticText", true, "Price"),
+		voAXNode("3", "deletion", false, "", "3t"),
+		voAXNode("3t", "StaticText", true, "$10"),
+		voAXNode("4", "insertion", false, "", "4t"),
+		voAXNode("4t", "StaticText", true, "$8"),
+		voAXNode("5", "mark", false, "", "5t"),
+		voAXNode("5t", "StaticText", true, "today"),
+		voAXNode("6", "suggestion", false, "", "6t"),
+		voAXNode("6t", "StaticText", true, "maybe"),
+		voAXNode("7", "comment", false, "", "7t"),
+		voAXNode("7t", "StaticText", true, "nice"),
+		voAXNode("8", "insertion", false, "", "9"),
+		voAXNode("9", "link", false, "More", "9t"),
+		voAXNode("9t", "StaticText", true, "More"),
+		voAXNode("20", "blockquote", false, "", "21"),
+		voAXNode("21", "paragraph", false, "", "21t"),
+		voAXNode("21t", "StaticText", true, "Quoted"),
+	})
+	if got := voTreeIDs(runs, voItems(runs, runs.root)); !reflect.DeepEqual(got, []string{"2t", "3", "4", "5", "6", "7", "9", "20"}) {
+		t.Errorf("runs: top items %q", got)
+	}
+	if voTreeKind(runs, runs.byID["20"]) != voGroup {
+		t.Error("a blockquote with text in it is a group")
+	}
+	for id, want := range map[string]string{"3": "deletion", "4": "insertion", "5": "highlighted", "6": "suggestion", "7": "comment", "8": "insertion", "2": "", "20": ""} {
+		if got := voRunWord(runs, runs.byID[id]); got != want {
+			t.Errorf("voRunWord(%s) = %q, want %q", id, got, want)
+		}
+	}
+	if got := voItemLine(runs, runs.byID["3"]); got != "deletion $10" {
+		t.Errorf("deletion line %q", got)
+	}
+	if got := voTreeText(runs, runs.byID["2"]); got != "Price deletion $10 insertion $8 highlighted today suggestion maybe comment nice insertion More" {
+		t.Errorf("paragraph text %q", got)
+	}
+	if got, at := voParagraph(runs, runs.byID["4"]); got != "Price deletion $10 insertion $8 highlighted today suggestion maybe comment nice insertion link More" || at != len("Price deletion $10 ") {
+		t.Errorf("paragraph %q at %d", got, at)
+	}
+	if got := voItemText(runs, runs.byID["3"]); got != "$10" {
+		t.Errorf("deletion text %q (VO-W's, VO-C's: no word)", got)
+	}
 	if got := voListItemCount(tr, list); got != 2 {
 		t.Errorf("list item count %d, want 2", got)
 	}
