@@ -96,7 +96,7 @@ func TestE2EMath(t *testing.T) {
 	do(t, b, js(`document.body.insertAdjacentHTML('beforeend',
 		'<div role="math" tabindex="0" id="frac" data-mathml="<math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>"></div>')`))
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
-	if nvda, vo, _ := browseStep(t, b, js(`document.getElementById('frac').focus()`)); !reflect.DeepEqual(nvda, []string{"math", "a", "over", "b"}) || !reflect.DeepEqual(vo, []string{"math"}) {
+	if nvda, vo, _ := browseStep(t, b, js(`document.getElementById('frac').focus()`)); !reflect.DeepEqual(nvda, []string{"math", "a", "over", "b"}) || !reflect.DeepEqual(vo, []string{"math", onPage("math")}) {
 		t.Errorf("focus on math: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	step("NVDA+Tab on math", []string{"math", "focused", "a", "over", "b"}, press("NVDA+Tab"))

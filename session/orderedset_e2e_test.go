@@ -84,9 +84,9 @@ func TestE2ENVDAPosition(t *testing.T) {
 	key("NVDA+Tab", []string{"Leek", "list item", "focused", "selected", "4 of 5"})
 	// Focus entering the menu says nothing for it in NVDA, which cancels its
 	// speech instead (preset.NVDAFocusCancel).
-	focus("#wrap", []string{"Wrap", "not checked", "2 of 3"}, []string{"Edit", "menu", "Wrap", "unchecked", "menu item", "1 of 1"})
-	focus("#bgo", []string{"Files", "tree view", "level 2", "b dot go", "2 of 2"}, []string{"Files", "outline", "b.go", "selected", "outline row", "3 of 5"})
-	focus("#readme", []string{"readme", "1 of 1", "level 2"}, []string{"readme", "selected", "outline row", "5 of 5"})
+	focus("#wrap", []string{"Wrap", "not checked", "2 of 3"}, []string{"Edit", "menu", "Wrap", "unchecked", "menu item", "1 of 1", onIn("menu item", "menu")})
+	focus("#bgo", []string{"Files", "tree view", "level 2", "b dot go", "2 of 2"}, []string{"Files", "outline", "b.go", "selected", "outline row", "3 of 5", onIn("outline row", "outline")})
+	focus("#readme", []string{"readme", "1 of 1", "level 2"}, []string{"readme", "selected", "outline row", "5 of 5", onIn("outline row", "outline")})
 	key("NVDA+Numpad5", []string{"level 2", "readme", "tree view item", "focused", "selected", "1 of 1"})
 	// aria-posinset past aria-setsize: Chromium makes the size the larger.
 	focus("#big", []string{"Sizes", "list", "Big", "6 of 6"}, []string{"Sizes", "list box", "Big", "selected", "6 of 5"})
