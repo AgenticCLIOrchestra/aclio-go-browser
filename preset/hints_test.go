@@ -218,6 +218,11 @@ func TestVoiceOverHintLocation(t *testing.T) {
 		// named.
 		{"link in a frame", link(ContextItem{Role: "list"}, ContextItem{Role: "iframe"}, ContextItem{Role: "frameDocument"}),
 			[]string{on("link", "HTML content"), "To click this link, press Control-Option-Space."}},
+		// A <summary> is a "summary" and its <details> a "group" (as
+		// VoiceOver with Chrome says them); its instructions still name a
+		// disclosure triangle.
+		{"summary in a <details>", &FocusedElement{Role: ptr("button"), Name: ptr("More"), ChromeRole: "DisclosureTriangle", Context: []ContextItem{{Role: "group", State: AXState{DetailsElement: true}}}},
+			[]string{on("summary", "group"), "To expand or collapse this disclosure triangle, press Control-Option-Space."}},
 		// Items with no instructions.
 		{"footer", &FocusedElement{Role: ptr("contentinfo"), Name: ptr("")}, []string{on("content information", "HTML content")}},
 		{"heading", &FocusedElement{Role: ptr("heading"), Name: ptr("Intro"), AXState: AXState{Level: ptr(2)}, Context: []ContextItem{{Role: "main"}}},

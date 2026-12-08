@@ -176,7 +176,7 @@ func voAncestorStates(a *announcer) func(int) preset.AXState {
 }
 
 // voAncestorState is what VoiceOver's role word takes of the ancestor with
-// backendDOMNodeId backend besides its role (DetailsElement, RoleDescription),
+// backendDOMNodeId backend besides its role (RoleDescription, DetailsElement),
 // read from its element as the focus context and the buffer have it. Empty
 // when backend is 0 or the element can't be read.
 func voAncestorState(a *announcer, backend int) preset.AXState {

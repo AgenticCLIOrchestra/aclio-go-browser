@@ -780,8 +780,9 @@ func currentWord(c *string) string {
 }
 
 // isDisclosureTriangle reports whether e is a <summary>: Chromium's
-// DisclosureTriangle or DisclosureTriangleGrouped, which it describes to
-// VoiceOver as a "disclosure triangle".
+// DisclosureTriangle or DisclosureTriangleGrouped (AXDisclosureTriangle to
+// VoiceOver), which VoiceOver with Chrome speaks as "summary"
+// (voSummaryWord).
 func isDisclosureTriangle(e element) bool {
 	return e.chromeRole == "DisclosureTriangle" || e.chromeRole == "DisclosureTriangleGrouped"
 }
@@ -789,9 +790,9 @@ func isDisclosureTriangle(e element) bool {
 // roleWord is e's role as spoken: its aria-roledescription if it has one;
 // Chromium's word for its internal role (voChromeRoleWords, dateTimeWord:
 // "date picker", "week picker", "color well", "definition list", …);
-// "disclosure triangle" for a <summary>; "heading level N"; "details" for a
-// <details>; "secure edit text" for a password field; "email", "telephone"
-// or "url" for a text field of that input type; "toggle button" for a
+// "summary" for a <summary> (voSummaryWord); "heading level N"; "secure
+// edit text" for a password field; "email", "telephone" or "url" for a
+// text field of that input type; "toggle button" for a
 // button with aria-pressed (Chromium's toggle button role, which wins over a
 // popup); "file upload button" for a file input; "button" for a native
 // <select> (isSelect), whose popup, like a button's, is a state
@@ -810,10 +811,6 @@ func roleWord(e element, w wording) string {
 		return word
 	}
 	switch e.role {
-	case "group":
-		if e.state.DetailsElement {
-			return "details" // IDS_AX_ROLE_DETAILS
-		}
 	case "textbox":
 		if e.state.Protected {
 			return voSecureFieldWord
@@ -827,7 +824,7 @@ func roleWord(e element, w wording) string {
 		}
 	case "button":
 		if isDisclosureTriangle(e) {
-			return "disclosure triangle"
+			return voSummaryWord
 		}
 		if e.state.Pressed != nil {
 			return "toggle button"
@@ -846,6 +843,22 @@ func roleWord(e element, w wording) string {
 	}
 	return w.roles[e.role]
 }
+
+// voSummaryWord is the role VoiceOver with Chrome speaks for a <summary>
+// (isDisclosureTriangle). TetraLogical heard VoiceOver with Chrome 139 on
+// macOS 15.5 (https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html)
+// say a <summary> as its content, "expanded" or "collapsed", then "summary"
+// (Safari: "disclosure triangle, group"), and a <details> as "group" ("in
+// Safari 'summary', 'group' on additional browsers"). Medium confidence:
+// the recordings disagree with Chromium's string table
+// (ui/strings/ax_strings.grd), whose IDS_AX_ROLE_DISCLOSURE_TRIANGLE is
+// "disclosure triangle" and IDS_AX_ROLE_DETAILS "details"; as for other
+// Chrome results (an <hr>'s "horizontal splitter", separatorOrientation),
+// TetraLogical's recordings are followed. VO+Backslash still treats a
+// <summary> as Apple's disclosure triangle (AXDisclosureTriangle), and
+// its hint still says "disclosure triangle" (instructionKind); NVDA's
+// words are its own ("button").
+const voSummaryWord = "summary"
 
 // separatorOrientation is a separator's orientation as VoiceOver says it
 // before "splitter" (AXOrientation): aria-orientation, "horizontal" by
@@ -867,13 +880,11 @@ func isSplitterControl(e element) bool {
 }
 
 // contextRoleWord is the role VoiceOver speaks for c as focus enters it: the
-// wording's word for its role, "details" for a <details>. A deletion,
-// insertion, comment or suggestion around the focus has none: VoiceOver
-// says its word with its text (VoiceOverRunWord), not as focus enters it.
+// wording's word for its role (a <details> is a plain group, see
+// voSummaryWord's comment). A deletion, insertion, comment or suggestion
+// around the focus has none: VoiceOver says its word with its text
+// (VoiceOverRunWord), not as focus enters it.
 func contextRoleWord(c ContextItem, w wording) string {
-	if c.Role == "group" && c.State.DetailsElement {
-		return "details" // IDS_AX_ROLE_DETAILS
-	}
 	if voRunRoles[c.Role] && c.Role != "mark" {
 		return ""
 	}
