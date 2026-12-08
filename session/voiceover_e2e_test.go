@@ -675,7 +675,7 @@ func TestE2EVoiceOverArrowQuickNav(t *testing.T) {
 		{"ArrowRight", []string{"Intro"}},
 		{"ArrowRight", []string{"strong"}},
 		{"ArrowLeft", []string{"Intro"}},
-		{"ArrowDown", []string{"Mid heading level 2"}}, // the rotor's Headings, worded as its items are
+		{"ArrowDown", []string{"Mid heading level 2", onPage("heading level 2")}}, // the rotor's Headings, worded as its items are
 		{"ArrowRight", []string{"list", "2 items", onPage("list"), listHint}},
 		{"ArrowRight", []string{"bullet", "One", "1 of 2"}}, // into the list: VoiceOver interacts with it automatically
 		{"ArrowRight", []string{"bullet", "Two", "2 of 2"}},
