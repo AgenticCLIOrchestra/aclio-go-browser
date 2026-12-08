@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.234.1] - 2026-12-08
+
+### Fixed
+- NVDA now gives a `role="document"` inside a `role="application"` a browse mode document of its own, and a dialog inside an application none, as NVDA does in Chrome. Before, both were the other way round: focus in a document in an application had no browse mode document, and a dialog in one always had one
+  - Which objects get one: ia2Web's `findExtraOverlayClasses` makes Chromium's `ROLE_SYSTEM_DOCUMENT` (an article aside) a `Document`, whose `shouldCreateTreeInterceptor` wants READONLY, which Chromium sets on a `role="document"` unless it is richly editable (`ShouldHaveReadonlyStateByDefault`); the page's document leaves out whatever is in an application (`_isNVDAObjectInApplication`), so `treeInterceptorHandler.update` roots a new one at the inner document. A `contenteditable` document, one with `enableOnPageLoad` off, and a `role="document"` in the page get none of their own. A dialog gets one only when its parent is in one (`WebDialog`), so a dialog in an application has none, and one in a document in an application has
+  - `docOf` (`session/embedded.go`) follows these rules down from the page; `innermostApp`, `appFocus` and `docRoot` (`session/vbuf.go`) use it. VoiceOver's buffer keeps its rule (`voDocRoot`)
+  - Focus entering such a document the first time runs the page load path, `docLoaded`'s `docFirstGainFocus` (`session/pageload.go`), with the document as root (`innerDocFocus`): the focus spoken (nothing when it is the document), browse mode with its sound if NVDA last reported focus mode, the document's name and states (`preset.NVDANameAndStates`) and a say all, or "Message", "document" and the line with `autoSayAllOnPageLoad` off; focus mode on a field. Coming back later from outside: the document, the line at its cursor, the mode's sound, then the focus; a document left in focus mode speaks only the focus. Leaving into the application is pass-through again, silently
+  - NVDA+Control+Space from inside it moves to the page's document; NVDA+Space in a dialog in an application makes the dialog a document; the Elements List and Find work inside the inner document
+  - VoiceOver's wording and cursor are unchanged; like for any browse mode, it is off once focus enters such a document
+  - The page's own mode (its tree interceptor's `passThrough`) is kept when focus enters an inner document and restored on leaving it into the page, with `reportPassThrough`; the buffer's context stops at the document root, so a first entry on a link no longer says "application"
+- `TestInEmbeddedApp` (`innermostApp` cases), new `TestDocRoot` and `TestDocOf` (`session/vbuf_test.go`), new `TestE2EInnerDocViaApp` (inner document in focus mode → application → page) and `TestE2EInnerDocViaAppExit` (… → NVDA+Control+Space, which reports the page's mode), and `TestE2EEmbeddedApps` and `TestE2EExitEmbedded` with a document and a dialog inside an application cover it; README's "Applications and dialogs" paragraph updated
+
 ## [0.234.0] - 2026-12-08
 
 ### Added
@@ -2905,6 +2917,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.234.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.234.0...v0.234.1
 [0.234.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.233.1...v0.234.0
 [0.233.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.233.0...v0.233.1
 [0.233.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.232.1...v0.233.0

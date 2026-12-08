@@ -200,6 +200,21 @@ type nvdaState struct {
 	inApp         bool
 	appModeBefore action.NVDAMode
 	appAutoBefore bool
+	// innerDoc is the backend id of the role="document" in an application
+	// whose browse mode document focus is in, 0 for none (see
+	// innerDocFocus), and innerDocsFocused those of the page that had their
+	// first focus (browseMode's _hadFirstGainFocus).
+	innerDoc         int
+	innerDocsFocused map[int]bool
+	innerModes       map[int]action.NVDAMode // the mode each inner document was left in
+	// pageMode / pageAuto are the page's own mode from before focus entered an
+	// inner document (its tree interceptor keeps its passThrough), restored on
+	// leaving it; innerLeft is the mode that document was left in, for the
+	// mode report, set by leftInner.
+	pageMode  action.NVDAMode
+	pageAuto  bool
+	innerLeft action.NVDAMode
+	leftInner bool
 	// noDoc is set while the active tab's top document is editable to
 	// Chromium (designMode="on"), which NVDA gives no browse mode document
 	// (see editabledoc.go), and noDocWas is the mode NVDA last reported
@@ -781,7 +796,23 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 	}
 	// Focus in an application: no browse mode document, NVDA passes keys
 	// (see appFocus); its focus is spoken as any object's.
-	if appFocus(st, fe) {
+	inApp := appFocus(st, fe)
+	if st.leftInner && !inApp {
+		// Back from a role="document"'s browse mode document to the page's:
+		// its mode, reported as a change from the one just left.
+		st.leftInner = false
+		// The page's tree interceptor gaining focus in browse mode
+		// speaks the line at its cursor first.
+		// A dialog in the page has its own tree interceptor (browseFocus
+		// announces it), not the page's.
+		if r, _ := innermostApp(fe, innerDocs(st)); r != "dialog" && r != "alertdialog" && modeOf(st) == action.NVDAModeBrowse && a.cdp != nil {
+			if buf, err := vbufFor(a); err == nil && st.line >= 0 && st.line < len(buf.lines) {
+				speakLine(a, buf, st.line)
+			}
+		}
+		reportPassThrough(a, st, st.innerLeft, modeOf(st))
+	}
+	if inApp {
 		if a.last != nil && nvdaNodeID(fe) != 0 && nvdaNodeID(fe) == nvdaNodeID(a.last) {
 			sayFocusNVDA(a, fe)
 		} else {
@@ -837,6 +868,11 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 				st.reviewStale = false // the review cursor is at the browse mode cursor already
 			}
 		}()
+		// Into a role="document" in an application: its own browse mode
+		// document gains focus (innerDocFocus).
+		if innerDocFocus(a, fe, say) {
+			return
+		}
 	}
 	switch {
 	case mode == action.NVDAModeBrowse && same:
@@ -877,7 +913,7 @@ func browseFocus(a *announcer, fe *preset.FocusedElement) bool {
 	// Into a dialog's own document: the dialog first, as focus entering it
 	// (its name and role; an alert dialog's text too).
 	if a.nvda.docRoot != prev && buf.root >= 0 && embeddedApp(buf, buf.root) {
-		if _, d := innermostApp(fe); d.Role != "" {
+		if role, d := innermostApp(fe, innerDocs(a.nvda)); role == "dialog" || role == "alertdialog" {
 			sayNVDA(a, d.Name, tr(a, "dialog"), d.Description)
 		}
 	}
@@ -1001,6 +1037,8 @@ func vbufFor(a *announcer) (*vbuf, error) {
 		st.url = url
 		st.letterNavOff = false // another document: single letter navigation is on again
 		st.docRoot, st.docCursors = doc, nil
+		st.innerDoc, st.innerDocsFocused, st.innerModes = 0, nil, nil
+		st.leftInner = false
 	} else if doc != st.docRoot {
 		// Another browse mode document in the page (a dialog focus moved
 		// into, or out of): each keeps its own cursor, as NVDA's tree

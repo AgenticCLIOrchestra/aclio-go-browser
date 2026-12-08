@@ -122,6 +122,22 @@ lb.addEventListener('keydown', (e) => {
 <div role="application" aria-label="Editor"><button id="b">Bold</button></div>
 <div role="dialog" aria-label="Settings"><button id="d">OK</button></div>
 <p>After</p>`,
+		"/appdoc3": `<!doctype html><title>Mail</title>
+<p><a href="#p" id="pl">Page link</a></p>
+<div role="application"><button id="tool">Tool</button><div role="document" aria-label="Message"><p>Hi</p><a href="#x" id="l">Link</a></div></div>
+<p>After</p>`,
+		"/appdoc2": `<!doctype html><title>Mail</title>
+<p><a href="#p" id="pl">Page link</a></p>
+<div role="application"><div role="document" aria-label="Message"><p>Hi</p><a href="#x" id="l">Link</a></div></div>
+<p>After</p>`,
+		"/appdoc": `<!doctype html><title>Mail</title>
+<p><input id="s" aria-label="Search"></p>
+<div role="application"><div role="document" tabindex="0" aria-label="Message" id="m"><p>Hi</p></div></div>
+<p>After</p>`,
+		"/appdialog": `<!doctype html><title>Panel</title>
+<p>Before</p>
+<div role="application"><div role="dialog" aria-label="D"><button id="ok">OK</button></div></div>
+<p>After</p>`,
 		"/sorted": `<!doctype html><title>Sorted</title>
 <table><tr><th aria-sort="ascending">Name</th><th aria-sort="descending">Score</th><th aria-sort="other">Team</th><th aria-sort="none">Notes</th></tr>
 <tr><td>Ann</td><td>1</td><td>Red</td><td>-</td></tr></table>

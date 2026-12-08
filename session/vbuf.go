@@ -521,11 +521,14 @@ func embeddedApp(b *vbuf, i int) bool {
 	return slices.Contains(embeddedAppRoles, n.Role.Value)
 }
 
-// docRoot is the root of the browse mode document focus is in: a dialog
-// around the focused node (the innermost; NVDA gives a web dialog a buffer
-// of its own), an application around it when NVDA+Space made one for it
-// (forceApp), else the page's root. An application gives no document of
-// its own otherwise (see appFocus).
+// docRoot is the root of the browse mode document focus is in, as NVDA's
+// tree interceptors have it (docOf): a dialog around the focused node in
+// a document (the innermost; NVDA gives a web dialog a buffer of its own),
+// a role="document" in an application, an application (or a dialog in
+// one) when NVDA+Space made one for it (forceApp), else the page's root.
+// An application gives no document of its own otherwise (see appFocus).
+// VoiceOver's buffer (voiceOver) keeps its own rule: the innermost dialog
+// around the focused node, else the page's root (voDocRoot).
 func docRoot(b *vbuf, forceApp bool) int {
 	page := -1
 	for i := range b.nodes {
@@ -542,6 +545,38 @@ func docRoot(b *vbuf, forceApp bool) int {
 			}
 		}
 	}
+	if b.voiceOver {
+		return voDocRoot(b, page, focused, forceApp)
+	}
+	var path []int // the focused node's ancestors below the page's root and it, innermost first
+	for p := focused; p >= 0 && p != page; p = b.nodes[p].parent {
+		path = append(path, p)
+	}
+	slices.Reverse(path)
+	chain := make([]docLevel, len(path))
+	for i, p := range path {
+		n := b.nodes[p].ax
+		switch {
+		case n.Ignored || n.Role == nil:
+		case embeddedApp(b, p) && n.Role.Type == "internalRole":
+			chain[i].role = "embeddedObject"
+		case n.Role.Type == "role":
+			chain[i].role = n.Role.Value
+			chain[i].editable = axEditable(n)
+			chain[i].disabled = axDisabled(n)
+		}
+	}
+	innerDocs := b.settings == nil || b.settings.EnableOnPageLoad
+	if root, in := docOf(chain, forceApp, innerDocs); in && root >= 0 {
+		return path[root]
+	}
+	return page
+}
+
+// voDocRoot is docRoot for VoiceOver's buffer: the innermost dialog around
+// focused (a dialog or alert dialog, even in an application), the
+// application around it with forceApp, else the page's root.
+func voDocRoot(b *vbuf, page, focused int, forceApp bool) int {
 	for p := focused; p >= 0 && p != page; p = b.nodes[p].parent {
 		if !embeddedApp(b, p) {
 			continue
@@ -1016,6 +1051,9 @@ func (b *vbuf) stackOf(i int) []int {
 			(c == preset.BrowseLayout && b.nodes[p].field.DescriptionFromAria) {
 			out = append(out, p)
 		}
+		if p == b.root {
+			break // what is above the document isn't in its buffer
+		}
 	}
 	for l, r := 0, len(out)-1; l < r; l, r = l+1, r-1 {
 		out[l], out[r] = out[r], out[l]
@@ -1315,6 +1353,17 @@ func voDateField(f preset.BrowseField) bool {
 	switch f.ChromeRole {
 	case "Date", "DateTime", "InputTime":
 		return true
+	}
+	return false
+}
+
+// axDisabled reports whether n is aria-disabled or natively disabled.
+func axDisabled(n cdpAXNode) bool {
+	for _, p := range n.Properties {
+		if p.Name == "disabled" {
+			b, _ := p.Value.Value.(bool)
+			return b
+		}
 	}
 	return false
 }
