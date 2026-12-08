@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `"Iframe"` joins `preset.VoiceOverGroupRoles`, and Chromium's `Iframe` role is worded "frame" (`voChromeRoleWords`), so the hint says "You are currently on a frame, inside of …" and "To start interacting with the items in this frame, press Control-Option-Shift-Down Arrow."; VO+Command+F / Shift+F, which still land on the frame with the rotor's wording, now give the same hint (`voJump`)
   - VO+Shift+Fn+F5 on a frame's empty part still puts the cursor on the frame's own web area, not the frame item around it (`voPointerItem` stops at a child frame's web area)
   - NVDA is unchanged (its "frame" / "out of frame" lines and focus speech)
-- New `TestE2EVoiceOverFrames` (a titled and an untitled same-origin iframe), a frame case in `TestVoiceOverHintLocation`, and `TestE2EVoiceOverWebRotor` expects the frame's hint after VO+Command+F; README's VoiceOver cursor paragraph and `agent/SCREEN_READER.md` updated
+- New `TestE2EVoiceOverFrames` (a titled and an untitled same-origin iframe), a frame case in `TestVoiceOverHintLocation`, and `TestE2EVoiceOverWebRotor` and `TestE2ELiveRegionTabsAndFrames` expect the frame's hint after VO+Command+F; README's VoiceOver cursor paragraph and `agent/SCREEN_READER.md` updated
 
 ## [0.233.0] - 2026-12-08
 
