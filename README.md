@@ -290,15 +290,16 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   rotor's Images list and Quick Nav's G are unchanged by it (Apple doesn't say they change; low confidence).
   "Navigate webpages by" is "DOM order" by default; `Preset.VoiceOverNavigateBy` (`session.SetVoiceOverNavigateBy`)
   set to "grouping items" moves by paragraph-level groups instead (see **Grouping items** below). A list, table, row,
-  group, toolbar, form, article, figure, landmark or iframe with content (any group with items of its own) is an item
-  of its own, with its items after it. Each item is said as `preset.Announce` words it (name,
-  value, states, role, position, description: "Welcome", "heading level 1"; "Logo", "image"; "list"); a list group
-  adds its count of list items ("list", "2 items"; heard in Safari and Chrome, Apple doesn't print it: medium
-  confidence); an iframe is its title then "frame" ("Checkout", "frame"), an untitled one "frame" and its 1-based
-  number among the page's iframes the cursor stops at (not hidden, with content), in document order ("frame 2"; TetraLogical, Chrome 139 and macOS 15.5, records "'frame' + the frame
-  number" but not how the number is said: low confidence), its hint "You are currently on a frame, …" and the
-  group's "To start interacting with the items in this frame, …" (NVDA's frame wording is unchanged); a static
-  text is its text; a list item or cell with no name of its own is named by its text ("Apples", "1 of 2"). It starts before the first item of each document.
+  group, toolbar, form, article, figure, landmark or iframe with content (any group with items of its own) is an
+  item of its own, with its items after it. Each item is said as `preset.Announce` words it (name, value, states,
+  role, position, description: "Welcome", "heading level 1"; "Logo", "image"; "list"); a list group adds its
+  count of list items ("list", "2 items"; heard in Safari and Chrome, Apple doesn't print it: medium confidence);
+  an iframe is its title then "frame" ("Checkout", "frame"), an untitled one "frame" and its 1-based number among
+  the page's iframes the cursor stops at (not hidden, with content), in document order ("frame 2"; TetraLogical,
+  Chrome 139 and macOS 15.5, records "'frame' + the frame number" but not how the number is said: low confidence),
+  its hint "You are currently on a frame, …" and the group's "To start interacting with the items in this frame,
+  …" (NVDA's frame wording is unchanged); a static text is its text; a list item or cell with no name of its
+  own is named by its text ("Apples", "1 of 2"). It starts before the first item of each document.
 - **Deletions, insertions, highlights, suggestions, comments and blockquotes** are given to VoiceOver as Chromium's
   macOS accessibility gives them (`ax_platform_node_cocoa.mm`: an `AXGroup` each, a `<del>` with the
   `AXDeleteStyleGroup` subrole, an `<ins>` with `AXInsertStyleGroup`, the text in a `<mark>` and a suggestion
