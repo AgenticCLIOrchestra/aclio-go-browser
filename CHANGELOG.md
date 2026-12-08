@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.230.3] - 2026-12-08
+
+### Fixed
+- VoiceOver now speaks the web area when a tab is switched to (`tabSwitch`, or a `tabClose` that activates a neighbour) and nothing in it has focus: the page's title (whitespace collapsed), then "HTML content" (`preset.VoiceOverWebArea`), as on a page load or VO+Fn+F3 with nothing focused, with VoiceOver's cursor on the web area so VO+Right starts at the top (`voTabEntered` in `session/pageload.go`, called by `attachAnnouncer`). Chrome on macOS fires a focus event on the focused node whenever the tab's web contents gains window focus (`BrowserAccessibilityManager::OnWindowFocused`, `FireFocusEventsIfNeeded`; `OnWindowBlurred` forgets the last focus, so it fires on every return), the root web area when nothing is focused, posted as `NSAccessibilityFocusedUIElementChangedNotification`. Before, VoiceOver said nothing
+  - A focused element in the tab entered is spoken in full by its focus change, as before, without the web area
+  - A document still loading, or that loaded while hidden (its load entry still queued), is left to VoiceOver's page load handling, the one utterance
+  - A new blank tab (`tabOpen`) stays silent: Chrome focuses its address bar, not the web contents, and a blank page has no title
+  - Silent while VoiceOver is off (NVDA not in focus mode, decided after NVDA's own tab-return handling); NVDA is unchanged
+- `TestE2ETabSwitchNVDA` expects VoiceOver's "<title>", "HTML content" in focus mode and silence in browse mode; new `TestE2EVoiceOverTabSwitch`; README's tab-switching paragraph updated
+
 ## [0.230.2] - 2026-12-08
 
 ### Fixed
@@ -2829,6 +2839,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.230.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.2...v0.230.3
 [0.230.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.1...v0.230.2
 [0.230.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.0...v0.230.1
 [0.230.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.229.2...v0.230.0

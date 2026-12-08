@@ -1311,7 +1311,8 @@ func sayAlertNVDA(a *announcer, src queueSource, al nvdaAlert) {
 // now on, the page side installed in its current document if missing, and
 // its focused element queued, so a screen reader's "where am I" after the
 // switch is heard. NVDA's browse mode document of the tab left is kept, and
-// that of a tab NVDA has been in comes back (see tabdoc.go).
+// that of a tab NVDA has been in comes back (see tabdoc.go); with nothing
+// focused in it, VoiceOver speaks its web area (voTabEntered, pageload.go).
 func attachAnnouncer(a *announcer, p playwright.Page) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -1338,6 +1339,7 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 		cdp.Detach() //nolint:errcheck
 		return fmt.Errorf("session: attaching the announcer: %w", err)
 	}
+	switched := a.page != nil && a.page != p
 	entered, back := false, false
 	var doc tabDoc
 	var was action.NVDAMode
@@ -1409,6 +1411,11 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 		// there); its menus and Find field close with the document.
 		delete(a.vo.cursors, p)
 		a.vo.menu, a.vo.findOpen = nil, false
+	}
+	if switched {
+		// The tab's web contents gains window focus: with nothing focused
+		// in it, VoiceOver speaks its web area (pageload.go).
+		voTabEntered(a)
 	}
 	return nil
 }
