@@ -7,9 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.229.2] - 2026-12-08
 
-### Fixed
-- VoiceOver announces a `<del>` or `<ins>` nested in other inline elements (`<em><del>`, `<mark><del>`) with its word, as a direct child: each is an item of its own, its word then its text (`voRunWord`, `session/voiceover.go`), whatever inline elements sit around it. No code change was needed beyond that; NVDA and the rest of VoiceOver unchanged
-- The tree test in `session/voiceover_test.go` covers a deletion in an emphasis and in a highlight
+### Changed
+- The tree test in `session/voiceover_test.go` covers a `<del>` nested in an `<em>` and in a `<mark>`; test only, no behaviour change (the words already come from `voRunWord` in `session/voiceover.go`)
 
 ## [0.229.1] - 2026-12-08
 
