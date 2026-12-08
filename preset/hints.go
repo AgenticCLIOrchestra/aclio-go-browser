@@ -130,11 +130,11 @@ func locationOf(e element, ctx []ContextItem) string {
 // DisclosureTriangle, AXDisclosureTriangle to VoiceOver) a disclosure
 // triangle, whose instructions keep that word though VoiceOver with Chrome
 // speaks its role as "summary" (roleWord, voSummaryWord); a toggle button
-// (aria-pressed) a button, as roleWord has it ahead of a popup; a button that opens a popup, a native <select>
-// (VoiceOver's "menu pop-up, button", popupWord) and a select-only ARIA
-// combo box a button with a popup; an editable combo box a text field; a
-// file input ("file upload button") a button;
-// a search or password field ("search text field", "secure edit text") a
+// (aria-pressed) a button, as roleWord has it ahead of a popup; a button
+// that opens a popup, a native <select> (VoiceOver's "menu pop-up, button",
+// popupWord) and a select-only ARIA combo box a button with a popup; an
+// editable combo box a text field; a file input ("file upload button") a
+// button; a search or password field ("search text field", "secure edit text") a
 // text field; a spin button (AXIncrementor, VoiceOver's "stepper") a
 // stepper, a native <input type=number> too: Blink gives it the same role
 // and Chromium (ax_platform_node_cocoa.mm) maps kSpinButton to
