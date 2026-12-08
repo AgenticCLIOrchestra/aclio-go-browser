@@ -553,9 +553,9 @@ func progressPercent(value string, valueMin, valueMax *float64) (string, bool) {
 // headers and coordinates (after before, the cell spoken before it, nil for
 // none: see cellSpeechVoiceOver), a header's sort direction
 // (sortSpeechVoiceOver), position, description, key shortcuts
-// (appendKeyShortcutsVoiceOver). A description VoiceOver gets as the help tag (helpTagOf)
-// isn't spoken here but as the hint (VoiceOverHint). An ignored element says
-// nothing.
+// (appendKeyShortcutsVoiceOver). A description VoiceOver gets as the help
+// tag (helpTagOf) isn't spoken here but as the hint (VoiceOverHint). An
+// ignored element says nothing.
 func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if e.ignored {
 		return nil
