@@ -9,6 +9,7 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
 )
 
 // A page loading, as NVDA's browse mode meets a new document the first time
@@ -38,34 +39,60 @@ import (
 // Only a top document that loads while the screen readers are announcing
 // does this, in the active tab (a tab that loaded in the background does it
 // when it becomes active), when NVDA is in focus, browse or native
-// selection mode and its modes include browse mode.
+// selection mode and its modes include browse mode. One that loads while
+// NVDA is asleep does it when NVDA wakes, after "Sleep mode off" (see
+// leaveSleep), from the mode NVDA was in before sleeping.
 
 // pageLoad handles a load entry (its JSON: whether an element had focus).
 func pageLoad(a *announcer, js string) {
 	var e struct {
 		Focused bool `json:"focused"`
 	}
-	if json.Unmarshal([]byte(js), &e) != nil || a.nvda == nil || a.cdp == nil {
+	if json.Unmarshal([]byte(js), &e) != nil || a.nvda == nil {
 		return
 	}
 	st := a.nvda
 	st.letterNavOff = false // a new document's browse mode starts with single letter navigation on
 	st.native = false       // and native selection mode off (cursorManager's _nativeAppSelectionMode)
-	// It hasn't had NVDA's first focus yet, whatever mode NVDA is in: loaded
-	// while asleep (or reviewing), it has it at the first switch to browse
-	// mode after (switchMode's docFirstFocus), as NVDA's tree interceptor
-	// gains focus only once NVDA is awake.
+	// It hasn't had NVDA's first focus yet, whatever mode NVDA is in:
+	// loaded while reviewing, it has it at the first switch to browse mode
+	// after (switchMode's docFirstFocus).
 	delete(st.focusedDocs, a.page)
+	delete(st.sleepLoads, a.page)
 	if !e.Focused {
 		a.last = nil // focus is on the document
 	}
 	leaveNoDoc(a, st) // the editable document before, if it was one, is gone
+	if modeOf(st) == action.NVDAModeSleep {
+		// Loaded while asleep, it gets no browse mode document
+		// (treeInterceptorHandler.update returns none in sleep mode): its
+		// first focus comes on waking, with the gainFocus
+		// toggleCurrentAppSleepMode fires (see leaveSleep).
+		if st.sleepLoads == nil {
+			st.sleepLoads = map[playwright.Page]bool{}
+		}
+		st.sleepLoads[a.page] = true
+		return
+	}
+	docLoaded(a, st, false)
+}
+
+// docLoaded is NVDA's first focus on the active tab's new document
+// (browseMode's first event_treeInterceptor_gainFocus): pageLoad runs it as
+// the document loads, leaveSleep on waking (wake set) after it loaded while
+// NVDA was asleep. Waking, the focus NVDA hadn't seen is spoken too, as the
+// fake gainFocus that first treeInterceptor_gainFocus runs speaks it (the
+// load's own focus event went unheard), before NVDA reads the document.
+func docLoaded(a *announcer, st *nvdaState, wake bool) {
 	switch modeOf(st) {
 	case action.NVDAModeFocus, action.NVDAModeBrowse, action.NVDAModeNativeSelection:
 	default:
 		return // asleep, reviewing, input help, a key passing through
 	}
 	if !modeAllowed(st, action.NVDAModeBrowse) {
+		if wake {
+			wakeFocus(a)
+		}
 		return
 	}
 	// An editable root web area (designMode): no browse mode document, so
@@ -78,7 +105,7 @@ func pageLoad(a *announcer, js string) {
 	set := nvdaSettingsOf(st)
 	// Reloaded, the address is the same and the cursor already where it
 	// was; a new address takes where the cursor was when it was last left.
-	moved := a.page.URL() != st.url
+	moved := a.page != nil && a.page.URL() != st.url
 	// A new document's first focus, before the focus event and the mode it
 	// brings: native selection mode with the setting on.
 	docFirstFocus(a, st)
@@ -88,25 +115,37 @@ func pageLoad(a *announcer, js string) {
 		} else {
 			st.auto = true
 		}
+		if wake {
+			wakeFocus(a) // the field, spoken in focus mode (nextHandler)
+		}
 		return
 	}
-	var title string
-	if err := evalValue(a, `document.title`, &title); err != nil {
-		return
-	}
-	title = strings.TrimSpace(title)
 	document := nvdalocale.T(localeOf(a), "", "document")
 	if !set.EnableOnPageLoad {
 		switchMode(a, st, action.NVDAModeFocus, false)
+		if wake {
+			wakeFocus(a)
+		}
 		if a.last == nil {
+			title, ok := docTitle(a)
+			if !ok {
+				return
+			}
 			// The document as focus, with its text (doctext.go).
 			sayNVDA(a, title, document)
 			sayDocText(a, nil)
 		}
 		return
 	}
+	if wake {
+		wakeFocus(a) // the fake focus event, before the browse mode document reads
+	}
 	if modeOf(st) == action.NVDAModeFocus {
 		switchMode(a, st, action.NVDAModeBrowse, false)
+	}
+	title, ok := docTitle(a)
+	if !ok {
+		return
 	}
 	buf, err := vbufFor(a)
 	if err != nil {
@@ -130,6 +169,19 @@ func pageLoad(a *announcer, js string) {
 	}
 	sayNVDA(a, title, document)
 	speakLine(a, buf, st.line)
+}
+
+// docTitle is the active tab's document title, trimmed: the name of its
+// root web area.
+func docTitle(a *announcer) (string, bool) {
+	if a.cdp == nil {
+		return "", false
+	}
+	var title string
+	if err := evalValue(a, `document.title`, &title); err != nil {
+		return "", false
+	}
+	return strings.TrimSpace(title), true
 }
 
 // rememberCaret keeps where the reading cursor is in st's web document

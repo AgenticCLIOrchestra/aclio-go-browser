@@ -1361,6 +1361,7 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 			if q.IsClosed() {
 				delete(st.tabNative, q)
 				delete(st.focusedDocs, q)
+				delete(st.sleepLoads, q)
 			}
 		}
 		for q := range st.tabDocs {
@@ -1379,9 +1380,17 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 	if st := a.nvda; st != nil {
 		st.enterFocus = 0
 	}
+	loadedAsleep := false
 	if st := a.nvda; entered {
 		switch modeOf(st) {
 		case action.NVDAModeFocus, action.NVDAModeBrowse, action.NVDAModeNativeSelection:
+			// A document that loaded while NVDA was asleep has no tree
+			// interceptor: this first awake focus creates it, a page load's
+			// (docLoaded below), not a return to the document as it was left.
+			loadedAsleep = st.sleepLoads[p]
+			if loadedAsleep {
+				back = false
+			}
 			docFirstFocus(a, st) // a tab NVDA hasn't been in yet
 		}
 	}
@@ -1390,6 +1399,9 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 			enterTabDoc(a, a.nvda, doc, was) // a tab NVDA has been in: its document as it was left
 		} else {
 			resetCursor(a.nvda) // another document: NVDA's reading cursor starts at its top
+		}
+		if loadedAsleep {
+			docLoaded(a, a.nvda, false)
 		}
 	}
 	if a.vo != nil {

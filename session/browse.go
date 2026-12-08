@@ -245,6 +245,9 @@ type nvdaState struct {
 	// each other tab's browse mode document (its mode, cursor, selection and
 	// last focus, see tabdoc.go), and enterFocus is the element NVDA last saw
 	// focused in the tab just entered, whose focus event NVDA ignores.
+	// sleepLoads marks each tab whose document loaded while NVDA was asleep
+	// and hasn't had NVDA's first focus since (see leaveSleep).
+	sleepLoads  map[playwright.Page]bool
 	sel         *selection
 	native      bool
 	tabNative   map[playwright.Page]bool
@@ -639,6 +642,7 @@ func docFirstFocus(a *announcer, st *nvdaState) {
 		st.focusedDocs = map[playwright.Page]bool{}
 	}
 	st.focusedDocs[a.page] = true
+	delete(st.sleepLoads, a.page) // its first focus, had awake
 	if nvdaSettingsOf(st).NativeSelectionMode && modeAllowed(st, action.NVDAModeBrowse) {
 		st.sel = nil
 		_ = setNativeSelection(a, true)
@@ -706,7 +710,14 @@ func setNVDAMode(b *Browser, m action.NVDAMode) error {
 	case modeOf(a.nvda) == action.NVDAModeInputHelp:
 		leaveInputHelp(a, a.nvda) // then on to the mode asked for
 	case modeOf(a.nvda) == action.NVDAModeSleep:
+		loaded := a.nvda.sleepLoads[a.page]
 		leaveSleep(a, a.nvda) // then on to the mode asked for
+		if loaded && modeOf(a.nvda) != m && !(m == action.NVDAModeNativeSelection && modeOf(a.nvda) == action.NVDAModeBrowse) {
+			// The wake handled a page load, whose say all the mode change
+			// cancels, as NVDA+Space after NVDA+Shift+S would.
+			cutOffNVDA(a, a.batchFrom, len(a.said))
+			stopSayAll(a)
+		}
 	}
 	if a.nvda.inReview && modeOf(a.nvda) == action.NVDAModeReview {
 		leaveReview(a.nvda) // then on to the mode asked for

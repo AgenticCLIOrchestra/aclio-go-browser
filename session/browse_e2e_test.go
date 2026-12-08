@@ -882,7 +882,8 @@ func TestE2ESpeechMode(t *testing.T) {
 // content changes are off; ariaNotify and focus moves stay silent.
 func TestE2ESleepMode(t *testing.T) {
 	e2e(t)
-	b := openAnnouncing(t, liveServer(t), "/doc")
+	srv := liveServer(t)
+	b := openAnnouncing(t, srv, "/doc")
 	keys := func() string {
 		v, _ := b.active.Evaluate(`() => window.keys.join(",")`)
 		s, _ := v.(string)
@@ -964,6 +965,66 @@ func TestE2ESleepMode(t *testing.T) {
 	sleep()
 	if nvda, vo := live(update); len(nvda) != 0 || len(vo) != 0 {
 		t.Errorf("asleep, dynamic content changes off: NVDA %+v, VoiceOver %q; want silence", nvda, vo)
+	}
+
+	// A page that loads while asleep has NVDA's page load on waking, after
+	// "Sleep mode off" (the gainFocus toggleCurrentAppSleepMode fires
+	// creates its browse mode document): its title and say all, the cursor
+	// left at the last chunk read. VoiceOver, off, says nothing.
+	wake()
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"), goTo(srv.URL+"/spaces")) // /doc left with the cursor at its top
+	sleep()
+	if nvda, vo, _ := browseStep(t, b, goTo(srv.URL+"/doc")); len(nvda) != 0 || len(vo) != 0 {
+		t.Errorf("asleep, loading /doc: NVDA %q, VoiceOver %q, want silence", nvda, vo)
+	}
+	nvda, vo, _ = browseStep(t, b, press("NVDA+Shift+S"))
+	if want := append([]string{"Sleep mode off", "Doc"}, docSayAll...); !reflect.DeepEqual(nvda, want) || len(vo) != 0 || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("waking after loading /doc: NVDA %q, VoiceOver %q, mode %q; want NVDA %q in browse mode", nvda, vo, NVDAMode(b), want)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+ArrowUp")); !reflect.DeepEqual(nvda, []string{"Query", "edit", "button", "Go"}) {
+		t.Errorf("after waking's say all, the cursor's line: NVDA %q", nvda)
+	}
+	// Asleep in focus mode, waking to the new page plays browse mode's
+	// sound first.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	sleep()
+	browseStep(t, b, goTo(srv.URL+"/spaces"))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+S")); len(nvda) < 3 || !reflect.DeepEqual(nvda[:3], []string{"Sleep mode off", "(sound: browse mode)", "Spaces"}) || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("waking from focus mode after loading /spaces: NVDA %q, mode %q", nvda, NVDAMode(b))
+	}
+	// Woken by nvdaChangeMode into another mode than the load ends in: the
+	// mode change cancels the say all, as NVDA+Space after NVDA+Shift+S
+	// would, leaving the cursor where it started.
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	sleep()
+	browseStep(t, b, goTo(srv.URL+"/doc"))
+	nvda, _, _ = browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if NVDAMode(b) != action.NVDAModeFocus || len(nvda) < 2 || nvda[0] != "Sleep mode off" || nvda[len(nvda)-1] != "(sound: focus mode)" {
+		t.Errorf("nvdaChangeMode Focus waking after loading /doc: NVDA %q, mode %q", nvda, NVDAMode(b))
+	}
+	// The say all was stopped: the cursor is still at the top of /doc.
+	if nvda, _, _ := browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("NVDA+ArrowUp")); len(nvda) < 5 || !reflect.DeepEqual(nvda[len(nvda)-5:], []string{"main landmark", "Query", "edit", "button", "Go"}) {
+		t.Errorf("after nvdaChangeMode Focus waking, the cursor's line: NVDA %q, want the top of /doc", nvda)
+	}
+	// The page unchanged: waking is as before, nothing read again.
+	sleep()
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+S")); !reflect.DeepEqual(nvda, []string{"Sleep mode off"}) || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("waking, page unchanged: NVDA %q, mode %q", nvda, NVDAMode(b))
+	}
+	// A tab that loaded while asleep, entered awake after waking on another
+	// tab: its first awake focus is a page load's (the title and say all),
+	// not a return to the document as it was left.
+	browseStep(t, b, action.Action{Type: action.TypeTabOpen, Data: action.TabOpen{}}, goTo(srv.URL+"/blank"))
+	browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
+	sleep()
+	browseStep(t, b, goTo(srv.URL+"/spaces"))
+	browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+S")); !reflect.DeepEqual(nvda, []string{"Sleep mode off"}) {
+		t.Errorf("waking on the other tab: NVDA %q", nvda)
+	}
+	nvda, _, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
+	if len(nvda) < 2 || nvda[0] != "Spaces" || nvda[1] == "document" {
+		t.Errorf("entering the tab loaded while asleep: NVDA %q, want its page load (title, say all)", nvda)
 	}
 }
 

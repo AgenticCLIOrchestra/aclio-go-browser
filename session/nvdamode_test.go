@@ -625,6 +625,29 @@ func TestSleepMode(t *testing.T) {
 	if err := setNVDAMode(b, action.NVDAModeFocus); err != nil || NVDAMode(b) != action.NVDAModeFocus {
 		t.Errorf("nvdaChangeMode Focus: mode %q, err %v", NVDAMode(b), err)
 	}
+	// A page that loads while asleep gets NVDA's page load on waking, after
+	// "Sleep mode off": asleep in focus mode, browse mode and its sound
+	// (the title and say all need a page, see TestE2ESleepMode).
+	SetNVDAKeyboardLayout(b, preset.NVDAKeyboardDesktop)
+	nvdaKey(b, "NVDA+Shift+S")
+	pageLoad(b.announcer, `{"focused":false}`)
+	b.announcer.said = nil
+	if handled, _, _ := nvdaKey(b, "NVDA+Shift+S"); !handled || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("waking after a load: handled %v, mode %q, want Browse", handled, NVDAMode(b))
+	}
+	if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, []string{"Sleep mode off", "(sound: browse mode)"}) {
+		t.Errorf("waking after a load: %q", got)
+	}
+	// Once: the page unchanged, waking is as before.
+	setNVDAMode(b, action.NVDAModeFocus)
+	nvdaKey(b, "NVDA+Shift+S")
+	b.announcer.said = nil
+	if handled, _, _ := nvdaKey(b, "NVDA+Shift+S"); !handled || NVDAMode(b) != action.NVDAModeFocus {
+		t.Errorf("waking, page unchanged: handled %v, mode %q, want Focus", handled, NVDAMode(b))
+	}
+	if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, []string{"Sleep mode off"}) {
+		t.Errorf("waking, page unchanged: %q", got)
+	}
 }
 
 // A preset that leaves out Sleep (Blind) can't reach it with the key either:
