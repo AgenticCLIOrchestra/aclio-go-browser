@@ -33,14 +33,15 @@ import (
 //     (handleCaretMove). A field is reviewed by line, as Chromium draws it
 //     (reviewCursor.followFocus and followCaret, on by default). It moves
 //     lazily, when a review key next needs it.
-//   - Object navigation, in NVDA's simple review mode (on by default):
-//     NVDA+Numpad8 / 2 / 4 / 6 to the parent, first child, previous and next
-//     object, NVDA+Numpad3 / 9 the next / previous in a flattened view,
-//     NVDA+Numpad5 the current one, NVDA+NumpadMinus to focus,
-//     NVDA+Shift+NumpadMinus moving focus to it, NVDA+NumpadEnter
-//     activating what is at the review cursor. Layout objects (unnamed
-//     sections, paragraphs, groupings, …) are skipped, as their content
-//     isn't.
+//   - Object navigation: NVDA+Numpad8 / 2 / 4 / 6 to the parent, first
+//     child, previous and next object, NVDA+Numpad3 / 9 the next / previous
+//     in a flattened view, NVDA+Numpad5 the current one, NVDA+NumpadMinus
+//     to focus, NVDA+Shift+NumpadMinus moving focus to it, NVDA+NumpadEnter
+//     activating what is at the review cursor. In simple review mode
+//     (reviewCursor.simpleReviewMode, on by default) layout objects
+//     (unnamed sections, paragraphs, groupings, …) are skipped, as their
+//     content isn't; with it off NVDA+Numpad8 / 2 / 4 / 6 walk the plain
+//     tree, layout objects included. The flattened view is simple always.
 //   - Copying: NVDA+F9 marks the start, NVDA+Shift+F9 goes back to it, and
 //     NVDA+F10 selects up to the review cursor (document review), then,
 //     pressed again right after, copies it.
@@ -796,13 +797,42 @@ func simpleEdgeChild(buf *vbuf, n int, last bool) int {
 	return findSimpleNext(buf, c, true, false, last)
 }
 
+// NVDA+Numpad8 / 2 / 4 / 6's steps: in simple review mode the simple
+// parent, first child, previous and next object; with it off the plain
+// tree's (globalCommands' script_navigatorObject_parent / firstChild /
+// previous / next), which stay among an object's siblings.
+
+func navParentOf(buf *vbuf, n int, simple bool) int {
+	if simple {
+		return simpleParent(buf, n)
+	}
+	return objParent(buf, n)
+}
+
+func navFirstChildOf(buf *vbuf, n int, simple bool) int {
+	if simple {
+		return simpleEdgeChild(buf, n, false)
+	}
+	return objEdgeChild(buf, n, false)
+}
+
+func navSiblingOf(buf *vbuf, n int, previous, simple bool) int {
+	if simple {
+		return findSimpleNext(buf, n, false, true, previous)
+	}
+	return objSibling(buf, n, previous)
+}
+
 // navigate moves the navigator object and says the object it lands on, as
 // speakObject does with OutputReason.FOCUS, or NVDA's message when there is
 // nowhere to go. navCurrent reports it instead, with OutputReason.QUERY
 // (preset.NVDAReportFocus): Chromium's focused state only on the focus,
-// its off screen state, a table's size.
+// its off screen state, a table's size. The flattened view (NVDA+Numpad3 /
+// 9) is simple whatever the setting, as NVDA's nextInFlow / previousInFlow
+// are.
 func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 	cur := navNode(a, st, buf)
+	simple := nvdaSettingsOf(st).SimpleReviewMode
 	to := -1
 	switch cmd {
 	case navCurrent:
@@ -828,17 +858,17 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 			}
 		}
 	case navParent:
-		if to = simpleParent(buf, cur); to < 0 {
+		if to = navParentOf(buf, cur, simple); to < 0 {
 			sayNVDA(a, tr(a, "No containing object"))
 			return
 		}
 	case navFirstChild:
-		if to = simpleEdgeChild(buf, cur, false); to < 0 {
+		if to = navFirstChildOf(buf, cur, simple); to < 0 {
 			sayNVDA(a, tr(a, "No objects inside"))
 			return
 		}
 	case navNext, navPrevious:
-		if to = findSimpleNext(buf, cur, false, true, cmd == navPrevious); to < 0 {
+		if to = navSiblingOf(buf, cur, cmd == navPrevious, simple); to < 0 {
 			if cmd == navNext {
 				sayNVDA(a, tr(a, "No next"))
 			} else {

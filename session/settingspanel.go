@@ -32,7 +32,7 @@ import (
 // their order, with their labels, but only those for settings
 // preset.NVDASettings, the keyboard layout or the speech modes have: the
 // others (the synthesizer and its voice, Report tooltips, Small Caps, Cell
-// borders, Simple review mode, …) are left out, and so are every control of
+// borders, …) are left out, and so are every control of
 // the other categories (General, Braille, Audio, …), which the categories
 // list still names. The Apply button is left out too.
 //
@@ -368,6 +368,7 @@ var reviewCursorCtls = []panelCtl{
 	check("", "Follow system &focus", func(s *preset.NVDASettings) *bool { return &s.FollowFocus }),
 	check("", "Follow System &Caret", func(s *preset.NVDASettings) *bool { return &s.FollowCaret }),
 	check("", "Follow &mouse cursor", func(s *preset.NVDASettings) *bool { return &s.FollowMouse }),
+	check("", "&Simple review mode", func(s *preset.NVDASettings) *bool { return &s.SimpleReviewMode }),
 }
 
 // documentNavigationCtls are DocumentNavigationPanel's controls.

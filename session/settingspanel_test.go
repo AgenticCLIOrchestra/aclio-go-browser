@@ -287,6 +287,14 @@ func TestSettingsPanel(t *testing.T) {
 		t.Errorf("Tab into Review Cursor: %q, want %q", got, want)
 	}
 	step(a, "Space")
+	step(a, "Tab")
+	step(a, "Tab")
+	if got, want := step(a, "Tab"), []string{"Simple review mode", "check box", "checked", "Alt plus S"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Simple review mode: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Space on Simple review mode: %q, want %q", got, want)
+	}
 	// Control+Tab: the next panel, Input Composition, has no control
 	// simulated, so focus is on the list.
 	if got, want := step(a, "Control+Tab"), []string{"Categories:", "list", "Alt plus C", "Input Composition", "11 of 20"}; !reflect.DeepEqual(got, want) {
@@ -307,8 +315,8 @@ func TestSettingsPanel(t *testing.T) {
 	}
 	saveAndClose(a)
 	s = a.nvda.settings
-	if s.MouseTextUnit != preset.NVDAMouseLine || s.FollowFocus || s.ParagraphStyle != preset.NVDAParagraphSingleLineBreak {
-		t.Errorf("after OK on three panels: text unit %q, follow focus %v, paragraph style %q", s.MouseTextUnit, s.FollowFocus, s.ParagraphStyle)
+	if s.MouseTextUnit != preset.NVDAMouseLine || s.FollowFocus || s.SimpleReviewMode || s.ParagraphStyle != preset.NVDAParagraphSingleLineBreak {
+		t.Errorf("after OK on three panels: text unit %q, follow focus %v, simple review mode %v, paragraph style %q", s.MouseTextUnit, s.FollowFocus, s.SimpleReviewMode, s.ParagraphStyle)
 	}
 	// Escape drops every panel's changes.
 	open(a, panelMouse)

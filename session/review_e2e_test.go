@@ -71,6 +71,27 @@ func TestE2EReviewEverywhere(t *testing.T) {
 		{"NVDA+Numpad9", []string{"terms", "link"}},
 		{"NVDA+NumpadSubtract", []string{"Move to focus", "Query", "edit", "cats"}},
 	})
+	// Simple review mode off (reviewCursor.simpleReviewMode): the plain
+	// tree, the paragraph an object of its own, next and previous staying
+	// among siblings; the flattened view is still simple.
+	off := preset.NVDADefaults()
+	off.SimpleReviewMode = false
+	SetNVDASettings(b, &off)
+	check([]step{
+		{"NVDA+Numpad8", []string{"main landmark"}},
+		{"NVDA+Numpad2", []string{"Welcome", "heading", "level 1"}},
+		{"NVDA+Numpad6", []string{"paragraph"}},
+		{"NVDA+Numpad2", []string{"Read the"}},
+		{"NVDA+Numpad4", []string{"No previous"}},
+		{"NVDA+Numpad6", []string{"terms", "link"}},
+		{"NVDA+Numpad6", []string{"first."}},
+		{"NVDA+Numpad6", []string{"No next"}},
+		{"NVDA+Numpad8", []string{"paragraph"}},
+		{"NVDA+Numpad9", []string{"Welcome"}}, // the heading's text, as simple review mode has it
+		{"NVDA+Numpad3", []string{"Read the"}},
+		{"NVDA+NumpadSubtract", []string{"Move to focus", "Query", "edit", "cats"}},
+	})
+	SetNVDASettings(b, nil)
 	if v, _ := b.active.Evaluate(`() => window.keys.join(",")`); v != "" {
 		t.Errorf("numpad keys reached the page: %q", v)
 	}
@@ -109,6 +130,15 @@ func TestE2EReviewEverywhere(t *testing.T) {
 	if got := NVDAKeyboardLayout(b); got != preset.NVDAKeyboardLaptop {
 		t.Errorf("layout %q", got)
 	}
+	// Simple review mode off, on the laptop keys: the plain tree too.
+	SetNVDASettings(b, &off)
+	check([]step{
+		{"NVDA+Shift+DownArrow", []string{"Welcome", "heading", "level 1"}},
+		{"NVDA+Shift+RightArrow", []string{"paragraph"}},
+		{"NVDA+Shift+DownArrow", []string{"Read the"}},
+		{"NVDA+Shift+UpArrow", []string{"paragraph"}},
+		{"NVDA+Shift+LeftArrow", []string{"Welcome", "heading", "level 1"}},
+	})
 }
 
 // NVDA+Numpad5 and NVDA+Shift+NumpadMinus pressed again
@@ -155,6 +185,18 @@ func TestE2ENavigatorRepeats(t *testing.T) {
 		{"NVDA+Numpad5", []string{"Copied to clipboard: terms terms"}},
 		{"NVDA+c", []string{"terms terms"}},
 	})
+
+	// Simple review mode off: the paragraph is the link's parent, an object
+	// of its own, said and reported (NVDA+Numpad5) by its role.
+	off := preset.NVDADefaults()
+	off.SimpleReviewMode = false
+	SetNVDASettings(b, &off)
+	check([]step{
+		{"NVDA+Numpad8", []string{"paragraph"}},
+		{"NVDA+Numpad5", []string{"paragraph"}},
+		{"NVDA+Numpad6", []string{"list"}}, // its next sibling
+	})
+	SetNVDASettings(b, nil)
 
 	// A focused field in object review: its caret goes to the review cursor.
 	// Focused in focus mode, object review (api.setNavigatorObject), the

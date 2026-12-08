@@ -407,15 +407,14 @@ func TestNVDAKeyboardAndAnnotationSettingsInPrompt(t *testing.T) {
 	}
 }
 
-// reportRevisions, reportSpellingErrors2's sound, the line length, lines
-// per page, selection reporting length and the cldr dictionary, off their
-// defaults, are in the prompt; the browse mode guide gives the page size and
-// selection length in effect.
+// reportRevisions, reportSpellingErrors2's sound, the line length, lines per page, selection reporting length, the
+// cldr dictionary and simple review mode, off their defaults, are in the prompt; the browse mode guide gives the page
+// size and selection length in effect.
 func TestNVDAReadingSettingsInPrompt(t *testing.T) {
 	p := preset.Blind()
 	p.Name = "tuned"
 	s := preset.NVDADefaults()
-	s.ReportRevisions, s.CLDRSymbols = false, false
+	s.ReportRevisions, s.CLDRSymbols, s.SimpleReviewMode = false, false, false
 	s.SpellingErrorReport = preset.NVDASpellingSound
 	s.MaxLineLength, s.LinesPerPage, s.MaxSelectionReportingLength = 60, 10, 100
 	p.NVDASettings = &s
@@ -429,6 +428,7 @@ func TestNVDAReadingSettingsInPrompt(t *testing.T) {
 		"NVDA's browse mode lines hold at most 60 characters (100 by default)",
 		"In browse mode Page Down / Page Up move 10 lines (25 by default).",
 		"From 100 characters on (512 by default), NVDA says how many characters a selection has",
+		"Simple review mode is off: NVDA+Numpad8 / 2 / 4 / 6 (NVDA+Shift+arrows on a laptop) walk the plain object tree",
 		"NVDA's Unicode CLDR symbol dictionary is off",
 		"PageDown / PageUp move 10 lines,",
 		`"… unselected"; from 100 characters,`, `"127 characters selected"), Control+A`,

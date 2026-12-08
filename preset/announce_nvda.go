@@ -24,7 +24,7 @@ type nvdaRole struct {
 }
 
 // nvdaRoles maps each ARIA role to NVDA's role, as Chrome exposes it. A role
-// that isn't here has no label (generic, paragraph, …).
+// that isn't here has no label (generic, none, …).
 var nvdaRoles = map[string]nvdaRole{
 	"alert": {"ALERT", "alert"}, "alertdialog": {"DIALOG", "dialog"},
 	"application": {"APPLICATION", "application"}, "article": {"ARTICLE", "article"},
@@ -44,7 +44,11 @@ var nvdaRoles = map[string]nvdaRole{
 	"listitem": {"LISTITEM", "list item"}, "log": {"GROUPING", "grouping"},
 	"main": {"LANDMARK", "main landmark"}, "marquee": {"ANIMATION", "animation"},
 	"math": {"MATH", "math"}, "menu": {"POPUPMENU", "menu"}, "menubar": {"MENUBAR", "menu bar"},
-	"menuitem": {"MENUITEM", "menu item"}, "menuitemcheckbox": {"CHECKMENUITEM", "check menu item"},
+	// A <p> (or role="paragraph"): Chrome's IA2_ROLE_PARAGRAPH, NVDA's
+	// PARAGRAPH, said where NVDA speaks it as an object (focused, or the
+	// navigator object with simple review mode off).
+	"paragraph": {"PARAGRAPH", "paragraph"},
+	"menuitem":  {"MENUITEM", "menu item"}, "menuitemcheckbox": {"CHECKMENUITEM", "check menu item"},
 	"menuitemradio": {"RADIOMENUITEM", "radio menu item"}, "meter": {"PROGRESSBAR", "progress bar"},
 	"navigation": {"LANDMARK", "navigation landmark"}, "note": {"NOTE", "note"},
 	"option": {"LISTITEM", "list item"}, "progressbar": {"PROGRESSBAR", "progress bar"},
@@ -588,11 +592,14 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 }
 
 // enteredContextNVDA is enteredContext as NVDA tells its focus ancestors
-// apart: by the table cell they are too, so moving to a cell like the one
-// left (two cells with the same name in a row) enters it.
+// apart: by the aria-roledescription and the table cell they are too, so
+// moving to a cell like the one left (two cells with the same name in a row)
+// enters it, and so does gaining or changing a roledescription.
 func enteredContextNVDA(cur, prev []ContextItem) []ContextItem {
 	i := 0
-	for i < len(cur) && i < len(prev) && sameContext(cur[i], prev[i]) && sameCellNVDA(cur[i].TableCell, prev[i].TableCell) {
+	for i < len(cur) && i < len(prev) && sameContext(cur[i], prev[i]) &&
+		deref(cur[i].State.RoleDescription) == deref(prev[i].State.RoleDescription) &&
+		sameCellNVDA(cur[i].TableCell, prev[i].TableCell) {
 		i++
 	}
 	return cur[i:]
@@ -741,7 +748,8 @@ var nvdaCancelRoles = []string{"MENUBAR", "POPUPMENU", "MENUITEM"}
 // with an aria-roledescription is content, even unnamed), and never a tree
 // item, list item, progress bar, edit field or row, nor a menu bar, menu or
 // menu item (focusEntered cancels speech for those instead), nor a role
-// NVDA has no label for. A date editor (the date input an NVDAFocus spin
+// NVDA has no label for, nor a paragraph without an aria-roledescription
+// (layout, named or not). A date editor (the date input an NVDAFocus spin
 // button is in) isn't left out (NVDAObject._get_isPresentableFocusAncestor).
 func presentableNVDA(s NVDASettings, c ContextItem) bool {
 	r := contextRoleNVDA(c)
@@ -754,6 +762,9 @@ func presentableNVDA(s NVDASettings, c ContextItem) bool {
 	}
 	if deref(c.State.RoleDescription) != "" {
 		return true
+	}
+	if r.kind == "PARAGRAPH" {
+		return false
 	}
 	if strings.TrimSpace(c.Name) == "" && strings.TrimSpace(c.Description) == "" {
 		switch r.kind {

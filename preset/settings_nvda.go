@@ -199,6 +199,14 @@ type NVDASettings struct {
 	// FollowMouse: the review cursor follows the mouse pointer, to the
 	// character under it, as it moves (followMouse, off by default).
 	FollowMouse bool
+	// SimpleReviewMode: object navigation (NVDA+Numpad8 / 2 / 4 / 6 and
+	// their laptop keys) passes through layout objects (unnamed sections,
+	// paragraphs, groupings, empty text) to their content: the simple
+	// parent, first child, previous and next object. Off, it walks the
+	// plain tree, each layout object an object of its own
+	// (reviewCursor.simpleReviewMode, on by default). The flattened view
+	// (NVDA+Numpad3 / 9) is simple either way, as in NVDA.
+	SimpleReviewMode bool
 	// ReportLinkType: a link into the page it is on says "same page"
 	// (documentFormatting.reportLinkType, on by default: its link type
 	// states, processAndLabelStates' STATES_LINK_TYPE).
@@ -879,6 +887,7 @@ func NVDADefaults() NVDASettings {
 		TrapNonCommandGestures:                 true,
 		FollowFocus:                            true,
 		FollowCaret:                            true,
+		SimpleReviewMode:                       true,
 		ReportLinkType:                         true,
 		ReportMultiSelect:                      false,
 		ReportDetails:                          true,
