@@ -143,6 +143,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TestSettingsPanel`, `TestE2ENVDASettingsPanels`, `TestE2EReportDetails` and `TestE2EReportAriaDescription` cover it: unchecking "Report aria-description always" there and pressing OK stops browse mode reading an `aria-description` by line
 
 ### Changed
+- The README's settings panels paragraph lists the Advanced panel's controls instead of naming Advanced among the categories with none
 
 ## [0.223.0] - 2026-12-08
 
