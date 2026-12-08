@@ -1049,8 +1049,11 @@ func TestE2EVoiceOverFrames(t *testing.T) {
 			_, _ = w.Write([]byte(`<!doctype html><title>Pay</title><h2>Card details</h2>`))
 		case "/video":
 			_, _ = w.Write([]byte(`<!doctype html><title>Video</title><p>Play video</p>`))
+		case "/empty":
+			_, _ = w.Write([]byte(`<!doctype html><title>Empty</title>`))
 		default:
 			_, _ = w.Write([]byte(`<!doctype html><title>Frames</title><h1>Shop</h1>
+<iframe src="/empty"></iframe>
 <iframe title="Checkout" src="/pay"></iframe>
 <iframe src="/video"></iframe>
 <p>After</p>`))

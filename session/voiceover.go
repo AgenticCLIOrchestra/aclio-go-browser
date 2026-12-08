@@ -3535,7 +3535,8 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 const voFrameWord = "frame"
 
 // voFrameNumber is the 1-based number of Iframe node n among the iframes of
-// t, in document order (child frames' own iframes included), which
+// t that the cursor can stop at (not ignored, with content), in document order
+// (child frames' own iframes included), which
 // VoiceOver says after "frame" for an untitled one. TetraLogical (Chrome
 // 139, macOS 15.5) records "'frame' + the frame number" but not how the
 // number is said: "frame 2" is low confidence, kept here alone so it can be
@@ -3547,7 +3548,7 @@ func voFrameNumber(t *voTree, n int) int {
 		if found {
 			return
 		}
-		if t.nodes[i].role == "Iframe" {
+		if t.nodes[i].role == "Iframe" && (i == n || !t.nodes[i].ignored && voTreeKind(t, i) == voGroup) {
 			count++
 			if i == n {
 				found = true
