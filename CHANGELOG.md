@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.234.2] - 2026-12-08
+
+### Fixed
+- The changelog gets its missing compare link for 0.230.5 (`v0.230.4...v0.230.5`)
+
 ## [0.234.1] - 2026-12-08
 
 ### Fixed
@@ -2916,6 +2921,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.234.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.234.1...v0.234.2
 [0.234.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.234.0...v0.234.1
 [0.234.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.233.1...v0.234.0
 [0.233.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.233.0...v0.233.1
@@ -2923,6 +2929,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.232.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.232.0...v0.232.1
 [0.232.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.231.0...v0.232.0
 [0.231.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.4...v0.231.0
+[0.230.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.4...v0.230.5
 [0.230.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.3...v0.230.4
 [0.230.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.2...v0.230.3
 [0.230.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.1...v0.230.2
