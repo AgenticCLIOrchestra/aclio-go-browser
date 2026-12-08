@@ -73,8 +73,8 @@ type styleSource struct {
 	paras   map[int][]stylePiece       // by the paragraph's first line
 }
 
-// textFormat is text node n's format, and whether it has one.
-func (ss *styleSource) textFormat(n int) (preset.TextFormat, bool) {
+// styleTextFormat is text node n's format, and whether it has one.
+func styleTextFormat(ss *styleSource, n int) (preset.TextFormat, bool) {
 	vn := ss.buf.nodes[n]
 	if vn.format != nil {
 		return *vn.format, true
@@ -89,9 +89,9 @@ func (ss *styleSource) textFormat(n int) (preset.TextFormat, bool) {
 	return f, ok
 }
 
-// elementFormat is the format of the element node n is, or is in (its
+// styleElementFormat is the format of the element node n is, or is in (its
 // nearest ancestor with a DOM node), as formatJS takes it.
-func (ss *styleSource) elementFormat(n int) (preset.TextFormat, bool) {
+func styleElementFormat(ss *styleSource, n int) (preset.TextFormat, bool) {
 	buf := ss.buf
 	for n >= 0 && buf.nodes[n].ax.BackendNodeID == 0 {
 		n = buf.nodes[n].parent
@@ -146,9 +146,9 @@ func firstStaticText(buf *vbuf, n int) int {
 	return -1
 }
 
-// segPieces are segment s's runs of text in one style, s starting at
+// segStylePieces are segment s's runs of text in one style, s starting at
 // offset pos of line l.
-func (ss *styleSource) segPieces(l, pos int, s vbufSeg) []stylePiece {
+func segStylePieces(ss *styleSource, l, pos int, s vbufSeg) []stylePiece {
 	buf := ss.buf
 	vn := buf.nodes[s.node]
 	n := utf8.RuneCountInString(s.text)
@@ -156,7 +156,7 @@ func (ss *styleSource) segPieces(l, pos int, s vbufSeg) []stylePiece {
 	switch {
 	case !s.field && vn.internal == "StaticText":
 		// Text, split where its highlights start and end.
-		f, ok := ss.textFormat(s.node)
+		f, ok := styleTextFormat(ss, s.node)
 		style := func(i int) textStyle {
 			marked := mark || marksAt(buf, s.node, s.at+i).marked
 			if !ok {
@@ -176,14 +176,14 @@ func (ss *styleSource) segPieces(l, pos int, s vbufSeg) []stylePiece {
 	case vn.internal == "ListMarker":
 		// A list marker's text has its list item's style (::marker inherits
 		// it).
-		if f, ok := ss.elementFormat(vn.parent); ok {
+		if f, ok := styleElementFormat(ss, vn.parent); ok {
 			return []stylePiece{{l, pos, n, styleOf(f, mark)}}
 		}
 	default:
 		// A field read as one piece: its text's style (a link's, a
 		// button's).
 		if t := firstStaticText(buf, s.node); t >= 0 {
-			if f, ok := ss.textFormat(t); ok {
+			if f, ok := styleTextFormat(ss, t); ok {
 				return []stylePiece{{l, pos, n, styleOf(f, mark || marksAt(buf, t, 0).marked)}}
 			}
 		}
@@ -191,9 +191,9 @@ func (ss *styleSource) segPieces(l, pos int, s vbufSeg) []stylePiece {
 	return []stylePiece{{l, pos, n, textStyle{marked: mark}}}
 }
 
-// pieces are the runs of text in one style of the paragraph of lines first
+// stylePieces are the runs of text in one style of the paragraph of lines first
 // to last, in order.
-func (ss *styleSource) pieces(first, last int) []stylePiece {
+func stylePieces(ss *styleSource, first, last int) []stylePiece {
 	if p, ok := ss.paras[first]; ok {
 		return p
 	}
@@ -204,7 +204,7 @@ func (ss *styleSource) pieces(first, last int) []stylePiece {
 			if s.text == "" {
 				continue
 			}
-			out = append(out, ss.segPieces(l, pos, s)...)
+			out = append(out, segStylePieces(ss, l, pos, s)...)
 			pos += utf8.RuneCountInString(s.text) + 1
 		}
 	}
@@ -219,18 +219,18 @@ func (ss *styleSource) pieces(first, last int) []stylePiece {
 // _expandStyle go through (their MAX_ITER_LIMIT).
 const maxStyleParagraphs = 1000
 
-// expandForward follows text of style that runs to end, the end of the
+// expandStyleForward follows text of style that runs to end, the end of the
 // paragraph of lines first to last, into the paragraphs after it
 // (_expandStyle): where it ends, and the paragraph and piece where the text
 // after it starts (ok false at the document's end).
-func (ss *styleSource) expandForward(first, last int, style textStyle, end bufPos) (bufPos, int, int, int, bool) {
+func expandStyleForward(ss *styleSource, first, last int, style textStyle, end bufPos) (bufPos, int, int, int, bool) {
 	buf := ss.buf
 	for range maxStyleParagraphs {
 		if last+1 >= len(buf.lines) {
 			return end, 0, 0, 0, false
 		}
 		first, last = paragraphOf(buf, last+1)
-		pcs := ss.pieces(first, last)
+		pcs := stylePieces(ss, first, last)
 		k := 0
 		for k < len(pcs) && pcs[k].style == style {
 			k++
@@ -249,17 +249,17 @@ func (ss *styleSource) expandForward(first, last int, style textStyle, end bufPo
 	return end, first, last, 0, true
 }
 
-// expandBackward is expandForward going back from start, the start of the
+// expandStyleBackward is expandStyleForward going back from start, the start of the
 // paragraph of lines first to last: where the text of style starts, and the
 // paragraph and the last piece of the text before it.
-func (ss *styleSource) expandBackward(first, last int, style textStyle, start bufPos) (bufPos, int, int, int, bool) {
+func expandStyleBackward(ss *styleSource, first, last int, style textStyle, start bufPos) (bufPos, int, int, int, bool) {
 	buf := ss.buf
 	for range maxStyleParagraphs {
 		if first == 0 {
 			return start, 0, 0, 0, false
 		}
 		first, last = paragraphOf(buf, first-1)
-		pcs := ss.pieces(first, last)
+		pcs := stylePieces(ss, first, last)
 		k := len(pcs) - 1
 		for k >= 0 && pcs[k].style == style {
 			k--
@@ -275,16 +275,16 @@ func (ss *styleSource) expandBackward(first, last int, style textStyle, start bu
 		return start, 0, 0, 0, false
 	}
 	first, last = paragraphOf(buf, first-1)
-	return start, first, last, len(ss.pieces(first, last)) - 1, true
+	return start, first, last, len(stylePieces(ss, first, last)) - 1, true
 }
 
 // findStyleRun is _iterTextStyle's first item from cur: the next (or
 // previous) run of text whose style is the one at cur (same) or another,
 // from its start to its end.
-func (ss *styleSource) findStyleRun(cur bufPos, same, forward bool) (bufPos, bufPos, bool) {
+func findStyleRun(ss *styleSource, cur bufPos, same, forward bool) (bufPos, bufPos, bool) {
 	buf := ss.buf
 	first, last := paragraphOf(buf, cur.line)
-	pcs := ss.pieces(first, last)
+	pcs := stylePieces(ss, first, last)
 	if forward {
 		// The style at the cursor, and past the rest of its text.
 		idx := -1
@@ -304,12 +304,12 @@ func (ss *styleSource) findStyleRun(cur bufPos, same, forward bool) (bufPos, buf
 		}
 		if k == len(pcs) {
 			var ok bool
-			if _, first, last, k, ok = ss.expandForward(first, last, initial, pcs[k-1].end()); !ok {
+			if _, first, last, k, ok = expandStyleForward(ss, first, last, initial, pcs[k-1].end()); !ok {
 				return bufPos{}, bufPos{}, false
 			}
 		}
 		for range maxStyleParagraphs {
-			pcs = ss.pieces(first, last)
+			pcs = stylePieces(ss, first, last)
 			for i := k; i < len(pcs); {
 				j := i + 1
 				for j < len(pcs) && pcs[j].style == pcs[i].style {
@@ -318,7 +318,7 @@ func (ss *styleSource) findStyleRun(cur bufPos, same, forward bool) (bufPos, buf
 				if (pcs[i].style == initial) == same {
 					start, end := pcs[i].start(), pcs[j-1].end()
 					if j == len(pcs) {
-						end, _, _, _, _ = ss.expandForward(first, last, pcs[i].style, end)
+						end, _, _, _, _ = expandStyleForward(ss, first, last, pcs[i].style, end)
 					}
 					return start, end, true
 				}
@@ -349,12 +349,12 @@ func (ss *styleSource) findStyleRun(cur bufPos, same, forward bool) (bufPos, buf
 	}
 	if k < 0 {
 		var ok bool
-		if _, first, last, k, ok = ss.expandBackward(first, last, initial, pcs[0].start()); !ok {
+		if _, first, last, k, ok = expandStyleBackward(ss, first, last, initial, pcs[0].start()); !ok {
 			return bufPos{}, bufPos{}, false
 		}
 	}
 	for range maxStyleParagraphs {
-		pcs = ss.pieces(first, last)
+		pcs = stylePieces(ss, first, last)
 		for j := k; j >= 0; {
 			i := j
 			for i > 0 && pcs[i-1].style == pcs[j].style {
@@ -363,7 +363,7 @@ func (ss *styleSource) findStyleRun(cur bufPos, same, forward bool) (bufPos, buf
 			if (pcs[j].style == initial) == same {
 				start, end := pcs[i].start(), pcs[j].end()
 				if i == 0 {
-					start, _, _, _, _ = ss.expandBackward(first, last, pcs[j].style, start)
+					start, _, _, _, _ = expandStyleBackward(ss, first, last, pcs[j].style, start)
 				}
 				return start, end, true
 			}
@@ -373,7 +373,7 @@ func (ss *styleSource) findStyleRun(cur bufPos, same, forward bool) (bufPos, buf
 			break
 		}
 		first, last = paragraphOf(buf, first-1)
-		k = len(ss.pieces(first, last)) - 1
+		k = len(stylePieces(ss, first, last)) - 1
 	}
 	return bufPos{}, bufPos{}, false
 }
@@ -395,7 +395,7 @@ func styleNav(a *announcer, buf *vbuf, same, forward bool) {
 		defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
 	}
 	ss := &styleSource{a: a, buf: buf}
-	start, end, ok := ss.findStyleRun(bufPos{st.line, st.offset}, same, forward)
+	start, end, ok := findStyleRun(ss, bufPos{st.line, st.offset}, same, forward)
 	if !ok {
 		sayNVDA(a, gestureError(localeOf(a), item, forward))
 		return
@@ -414,11 +414,79 @@ type screenX struct {
 	ok bool
 }
 
+// edgeSource gives paragraphs' left edges from one
+// DOMSnapshot.captureSnapshot per key press (a round trip per paragraph
+// would make the time grow with the page): each layout node's box, in screen
+// pixels as NVDA+Numpad Delete takes them (screenRectJS). An element with no
+// layout node (display:none) has no location; with frames in the page, an
+// element the snapshot lacks is measured by itself.
+type edgeSource struct {
+	a       *announcer
+	buf     *vbuf
+	taken   bool
+	frames  bool
+	left    map[int]float64 // by backendNodeId, in viewport pixels
+	offsetX float64         // screen pixels of the viewport's left edge
+	dpr     float64
+	edges   map[int]screenX // by the paragraph's first line
+}
+
+// take takes the snapshot, once.
+func (es *edgeSource) take() {
+	if es.taken {
+		return
+	}
+	es.taken = true
+	es.frames = true // until the snapshot says otherwise: measure each element by itself
+	snap := voCapture(es.a, nil)
+	if snap == nil {
+		return
+	}
+	var win struct {
+		Result struct {
+			Value struct {
+				X, DPR float64
+			} `json:"value"`
+		} `json:"result"`
+	}
+	if cdpSend(es.a.cdp, "Runtime.evaluate", map[string]any{"returnByValue": true, "expression": `(function () {
+  const frameX = Math.max(0, (window.outerWidth - window.innerWidth) / 2);
+  return { X: window.screenX + frameX, DPR: window.devicePixelRatio || 1 };
+})()`}, &win) != nil {
+		return
+	}
+	es.offsetX, es.dpr = win.Result.Value.X, win.Result.Value.DPR
+	d := snap.Documents[0]
+	es.frames = len(snap.Documents) > 1
+	es.left = map[int]float64{}
+	for i, ni := range d.Layout.NodeIndex {
+		if ni >= 0 && ni < len(d.Nodes.BackendNodeID) && i < len(d.Layout.Bounds) && len(d.Layout.Bounds[i]) == 4 {
+			es.left[d.Nodes.BackendNodeID[ni]] = d.Layout.Bounds[i][0] - d.ScrollOffsetX
+		}
+	}
+}
+
 // paragraphX is the left edge on screen of the paragraph starting at line
 // first: of the object at its start, the deepest element of the buffer
 // there (a <p>, a link; not the text, which isn't an object to NVDA, nor an
-// element Chromium leaves out of its tree, as a <b>).
-func paragraphX(a *announcer, buf *vbuf, first int) screenX {
+// element Chromium leaves out of its tree, as a <b>). An element with an
+// empty box has its left edge (Chromium's accLocation fills the rect in
+// before it returns S_FALSE); only an element that can't be measured has
+// none.
+func paragraphX(es *edgeSource, first int) screenX {
+	if x, ok := es.edges[first]; ok {
+		return x
+	}
+	x := measureParagraphX(es, first)
+	if es.edges == nil {
+		es.edges = map[int]screenX{}
+	}
+	es.edges[first] = x
+	return x
+}
+
+func measureParagraphX(es *edgeSource, first int) screenX {
+	a, buf := es.a, es.buf
 	segs := buf.lines[first].segs
 	if len(segs) == 0 || a.cdp == nil {
 		return screenX{}
@@ -431,7 +499,15 @@ func paragraphX(a *announcer, buf *vbuf, first int) screenX {
 	if n < 0 {
 		return screenX{}
 	}
-	id, err := resolveBackend(a.cdp, buf.nodes[n].ax.BackendNodeID, reportGroup)
+	backend := buf.nodes[n].ax.BackendNodeID
+	es.take()
+	if left, ok := es.left[backend]; ok {
+		return screenX{int((es.offsetX + left) * es.dpr), true}
+	}
+	if !es.frames {
+		return screenX{}
+	}
+	id, err := resolveBackend(a.cdp, backend, reportGroup)
 	if err != nil {
 		return screenX{}
 	}
@@ -455,7 +531,8 @@ func verticalParagraphNav(a *announcer, buf *vbuf, forward bool) {
 		defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
 	}
 	first, last := paragraphOf(buf, max(0, min(st.line, len(buf.lines)-1)))
-	want := paragraphX(a, buf, first)
+	es := &edgeSource{a: a, buf: buf}
+	want := paragraphX(es, first)
 	for range maxSimilarParagraphs {
 		if forward {
 			if last+1 >= len(buf.lines) {
@@ -468,7 +545,7 @@ func verticalParagraphNav(a *announcer, buf *vbuf, forward bool) {
 			}
 			first, last = paragraphOf(buf, first-1)
 		}
-		if paragraphX(a, buf, first) == want {
+		if paragraphX(es, first) == want {
 			speakParagraph(a, buf, first, last)
 			return
 		}
