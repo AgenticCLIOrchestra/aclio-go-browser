@@ -1484,10 +1484,10 @@ func TestVoFindFieldKeys(t *testing.T) {
 		{"ArrowUp", []string{"two"}, "two"},
 		{"ArrowUp", []string{"one"}, "one"},
 		{"ArrowUp", []string{voSoundBoundary}, "one"},
-		{"Meta+Backspace", nil, ""}, // deletes "one": the field as it opened
+		{"Meta+Backspace", []string{"one"}, ""}, // deletes "one": the field as it opened
 		{"ArrowDown", []string{voSoundBoundary}, ""},
 		{"ArrowUp", []string{"two"}, "two"},
-		{"Command+Backspace", nil, ""},
+		{"Command+Backspace", []string{"two"}, ""},
 		{"ArrowUp", []string{voSoundBoundary}, ""},
 		{"Meta+Backspace", nil, ""}, // nothing shown
 	} {

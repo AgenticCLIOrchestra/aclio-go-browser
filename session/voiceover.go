@@ -1854,7 +1854,8 @@ func voFindFieldKey(a *announcer, k key) (bool, *string, error) {
 		// The field is left empty, as when it opened: ArrowUp shows the most
 		// recent search again (Apple doesn't say: low confidence).
 		a.vo.findHistory = voDeleteFindHistory(a.vo.findHistory, a.vo.findAt)
-		a.vo.findField, a.vo.findAt = "", -1
+		// The text leaves the field as typed text does: echoed as a deletion.
+		edit("")
 		return handled(fmt.Sprintf("VoiceOver deleted the past search %q; its Find field is empty.", gone))
 	case plain && k.base == "Backspace":
 		r := []rune(a.vo.findField)
