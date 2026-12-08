@@ -177,6 +177,8 @@ func TestValidateNVDASettings(t *testing.T) {
 			"kb:j": "nextArticle", "kb:shift+j": "previousArticle", "NVDA+Control+t": "nextToggleButton",
 			"kb:alt+windows+=": "previousClickable", "kb:ctrl+shift++": "nextReference", "kb:9": "nextMenuItem",
 			"kb:numLockNumpad5": "nextTab", "kb:numpad7": "nextMath", "kb:launchMediaPlayer": "nextSlider", "kb:f24": "previousTab",
+			"kb:nvda+8": "nextSameStyle", "kb:nvda+shift+8": "previousSameStyle", "kb:nvda+9": "nextDifferentStyle",
+			"kb:nvda+shift+9": "previousDifferentStyle", "kb:nvda+0": "nextVerticalParagraph", "kb:nvda+shift+0": "previousVerticalParagraph",
 		}
 	})
 	if err := Validate(p); err != nil {
@@ -210,26 +212,26 @@ func TestValidateNVDASettings(t *testing.T) {
 		gestures map[string]string
 		want     string
 	}{
-		"unknown script":     {map[string]string{"kb:j": "nextBanana"}, "unknown script"},
-		"no direction":       {map[string]string{"kb:j": "article"}, "unknown script"},
-		"lower case item":    {map[string]string{"kb:j": "nextarticle"}, "unknown script"},
-		"a bound item":       {map[string]string{"kb:j": "nextHeading"}, "unknown script"},
-		"same style":         {map[string]string{"kb:j": "nextSameStyle"}, "isn't simulated"},
-		"vertical paragraph": {map[string]string{"kb:j": "previousVerticalParagraph"}, "isn't simulated"},
-		"braille":            {map[string]string{"br(freedomScientific):leftWizWheelUp": "nextArticle"}, "only keyboard gestures"},
-		"laptop layout":      {map[string]string{"kb(laptop):j": "nextArticle"}, "only keyboard gestures"},
-		"modifier alone":     {map[string]string{"kb:shift": "nextArticle"}, "isn't a key"},
-		"unknown modifier":   {map[string]string{"kb:hyper+j": "nextArticle"}, "isn't a key"},
-		"unknown key":        {map[string]string{"kb:banana": "nextArticle"}, "isn't a key"},
-		"two letters":        {map[string]string{"kb:shift+jj": "nextArticle"}, "isn't a key"},
-		"playwright name":    {map[string]string{"kb:arrowdown": "nextArticle"}, "isn't a key"},
-		"empty":              {map[string]string{"kb:": "nextArticle"}, "isn't a key"},
-		"numpad home":        {map[string]string{"kb:numpadhome": "nextArticle"}, "isn't a key"},
-		"numpad zero":        {map[string]string{"kb:numpad0": "nextArticle"}, "isn't a key"},
-		"media select":       {map[string]string{"kb:launchmediaselect": "nextArticle"}, "isn't a key"},
-		"modifier order":     {map[string]string{"kb:nvda+shift+j": "nextArticle", "kb:shift+nvda+j": "nextTab"}, "the same key"},
-		"ctrl or control":    {map[string]string{"kb:ctrl+j": "nextArticle", "kb:control+j": "nextTab"}, "the same key"},
-		"same key twice":     {map[string]string{"kb:j": "nextArticle", "J": "nextTab"}, "the same key"},
+		"unknown script":   {map[string]string{"kb:j": "nextBanana"}, "unknown script"},
+		"no direction":     {map[string]string{"kb:j": "article"}, "unknown script"},
+		"lower case item":  {map[string]string{"kb:j": "nextarticle"}, "unknown script"},
+		"a bound item":     {map[string]string{"kb:j": "nextHeading"}, "unknown script"},
+		"lower case style": {map[string]string{"kb:j": "nextsameStyle"}, "unknown script"},
+		"no paragraph":     {map[string]string{"kb:j": "previousVertical"}, "unknown script"},
+		"braille":          {map[string]string{"br(freedomScientific):leftWizWheelUp": "nextArticle"}, "only keyboard gestures"},
+		"laptop layout":    {map[string]string{"kb(laptop):j": "nextArticle"}, "only keyboard gestures"},
+		"modifier alone":   {map[string]string{"kb:shift": "nextArticle"}, "isn't a key"},
+		"unknown modifier": {map[string]string{"kb:hyper+j": "nextArticle"}, "isn't a key"},
+		"unknown key":      {map[string]string{"kb:banana": "nextArticle"}, "isn't a key"},
+		"two letters":      {map[string]string{"kb:shift+jj": "nextArticle"}, "isn't a key"},
+		"playwright name":  {map[string]string{"kb:arrowdown": "nextArticle"}, "isn't a key"},
+		"empty":            {map[string]string{"kb:": "nextArticle"}, "isn't a key"},
+		"numpad home":      {map[string]string{"kb:numpadhome": "nextArticle"}, "isn't a key"},
+		"numpad zero":      {map[string]string{"kb:numpad0": "nextArticle"}, "isn't a key"},
+		"media select":     {map[string]string{"kb:launchmediaselect": "nextArticle"}, "isn't a key"},
+		"modifier order":   {map[string]string{"kb:nvda+shift+j": "nextArticle", "kb:shift+nvda+j": "nextTab"}, "the same key"},
+		"ctrl or control":  {map[string]string{"kb:ctrl+j": "nextArticle", "kb:control+j": "nextTab"}, "the same key"},
+		"same key twice":   {map[string]string{"kb:j": "nextArticle", "J": "nextTab"}, "the same key"},
 		// globalCommands' scripts: unknown ones, NVDA's bound ones, and
 		// unbound ones whose setting isn't simulated.
 		"unknown toggle":         {map[string]string{"kb:j": "toggleReportBananas"}, "unknown script"},
@@ -261,6 +263,31 @@ func TestValidateNVDASettings(t *testing.T) {
 	}
 	if got, want := NVDAGestureDoc("toggleButton", true), "moves to the next toggle button"; got != want {
 		t.Errorf("NVDAGestureDoc = %q, want %q", got, want)
+	}
+	if item, forward, ok := NVDAGestureScript("nextDifferentStyle"); item != "differentStyle" || !forward || !ok {
+		t.Errorf("NVDAGestureScript(nextDifferentStyle) = %q, %v, %v", item, forward, ok)
+	}
+	// browseMode's qn() messages: the style items' errors start with a
+	// capital.
+	for _, c := range []struct {
+		item     string
+		forward  bool
+		doc, err string
+	}{
+		{"verticalParagraph", true, "moves to the next vertically aligned paragraph", "no next vertically aligned paragraph"},
+		{"verticalParagraph", false, "moves to the previous vertically aligned paragraph", "no previous vertically aligned paragraph"},
+		{"sameStyle", true, "moves to the next same style text", "No next same style text"},
+		{"sameStyle", false, "moves to the previous same style text", "No previous same style text"},
+		{"differentStyle", true, "moves to the next different style text", "No next different style text"},
+		{"differentStyle", false, "moves to the previous different style text", "No previous different style text"},
+		{"toggleButton", false, "moves to the previous toggle button", "no previous toggle button"},
+	} {
+		if got := NVDAGestureDoc(c.item, c.forward); got != c.doc {
+			t.Errorf("NVDAGestureDoc(%s, %v) = %q, want %q", c.item, c.forward, got, c.doc)
+		}
+		if got := NVDAGestureError(c.item, c.forward); got != c.err {
+			t.Errorf("NVDAGestureError(%s, %v) = %q, want %q", c.item, c.forward, got, c.err)
+		}
 	}
 }
 

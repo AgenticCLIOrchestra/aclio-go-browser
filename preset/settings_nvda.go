@@ -492,12 +492,14 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 
 // NVDAGestureItems are browseMode's quick navigation item types that have
 // no key by default (addQuickNav's key=None), which NVDASettings.Gestures
-// can bind, in browseMode's order. sameStyle, differentStyle and
-// verticalParagraph, also unbound, aren't simulated: they compare text
-// formatting and the paragraphs' place on screen.
+// can bind, in browseMode's order: the elements gecko_ia2 searches for,
+// verticalParagraph (the next paragraph whose left edge on screen is the
+// current one's), sameStyle and differentStyle (the next run of text in the
+// cursor's style, or in another one), and reference.
 var NVDAGestureItems = []string{
 	"slider", "clickable", "article", "grouping", "tab", "figure", "menuItem",
-	"toggleButton", "progressBar", "math", "reference",
+	"toggleButton", "progressBar", "math", "verticalParagraph", "sameStyle",
+	"differentStyle", "reference",
 }
 
 // nvdaGestureWhat is each of NVDAGestureItems as its scripts' messages
@@ -506,7 +508,26 @@ var NVDAGestureItems = []string{
 var nvdaGestureWhat = map[string]string{
 	"slider": "slider", "clickable": "clickable element", "article": "article", "grouping": "grouping",
 	"tab": "tab", "figure": "figure", "menuItem": "menu item", "toggleButton": "toggle button",
-	"progressBar": "progress bar", "math": "math formula", "reference": "reference",
+	"progressBar": "progress bar", "math": "math formula", "verticalParagraph": "vertically aligned paragraph",
+	"sameStyle": "same style text", "differentStyle": "different style text", "reference": "reference",
+}
+
+// nvdaGestureCapitalError are the items whose nextError / prevError start
+// with a capital (browseMode's qn(): "No next same style text").
+var nvdaGestureCapitalError = map[string]bool{"sameStyle": true, "differentStyle": true}
+
+// NVDAGestureError is what NVDA says when the quick navigation script for
+// item finds none (its nextError / prevError, in English): "no next
+// article", "No previous same style text".
+func NVDAGestureError(item string, forward bool) string {
+	no, dir := "no ", "next "
+	if nvdaGestureCapitalError[item] {
+		no = "No "
+	}
+	if !forward {
+		dir = "previous "
+	}
+	return no + dir + nvdaGestureWhat[item]
 }
 
 // NVDAGestureWhat is item as its quick navigation scripts' messages name
@@ -521,10 +542,6 @@ func NVDAGestureDoc(item string, forward bool) string {
 	}
 	return "moves to the previous " + nvdaGestureWhat[item]
 }
-
-// nvdaUnsimulatedGestureItems are browseMode's unbound item types the
-// simulation leaves out.
-var nvdaUnsimulatedGestureItems = []string{"verticalParagraph", "sameStyle", "differentStyle"}
 
 // nvdaGestureModifiers are the modifier names a gesture id may have.
 var nvdaGestureModifiers = []string{"nvda", "ctrl", "control", "alt", "shift", "windows"}
@@ -663,16 +680,7 @@ func validateNVDAGestures(gestures map[string]string) []error {
 			continue
 		}
 		if _, _, ok := NVDAGestureScript(script); !ok {
-			for _, it := range nvdaUnsimulatedGestureItems {
-				suffix := strings.ToUpper(it[:1]) + it[1:]
-				if script == "next"+suffix || script == "previous"+suffix {
-					errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: %q isn't simulated (it compares text formatting or the paragraphs' place on screen)", id, script))
-					ok = true
-				}
-			}
-			if !ok {
-				errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: unknown script %q (\"next\" or \"previous\" and one of %s, capitalised: \"nextArticle\"; or one of %s)", id, script, strings.Join(NVDAGestureItems, ", "), strings.Join(NVDAGlobalScripts, ", ")))
-			}
+			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: unknown script %q (\"next\" or \"previous\" and one of %s, capitalised: \"nextArticle\"; or one of %s)", id, script, strings.Join(NVDAGestureItems, ", "), strings.Join(NVDAGlobalScripts, ", ")))
 		}
 	}
 	return errs

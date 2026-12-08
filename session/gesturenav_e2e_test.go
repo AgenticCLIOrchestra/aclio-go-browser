@@ -151,3 +151,79 @@ func TestE2ENVDACustomQuickNav(t *testing.T) {
 		t.Errorf("j in focus mode: NVDA %q", nvda)
 	}
 }
+
+// sameStyle, differentStyle and verticalParagraph bound to keys: from plain
+// text to the next bold run and back, past the rest of a run of the
+// cursor's style (into the next paragraph when it reaches its end), to the
+// next paragraph whose left edge on screen is the current one's, and
+// NVDA's "No next same style text" (capitalised) / "no next vertically
+// aligned paragraph" at the ends. The formatting is compared with every
+// font setting off, NVDA's default, and isn't spoken.
+func TestE2ENVDAStyleQuickNav(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<p>Plain start <b>bold one</b> plain middle <b>bold two</b> tail</p>'
+		+ '<p><i>Italic line</i></p>'`))
+	s := preset.NVDADefaults()
+	s.Gestures = map[string]string{
+		"kb:j": "nextSameStyle", "kb:shift+j": "previousSameStyle",
+		"kb:y": "nextDifferentStyle", "kb:shift+y": "previousDifferentStyle",
+		"kb:nvda+0": "nextVerticalParagraph", "kb:nvda+shift+0": "previousVerticalParagraph",
+	}
+	SetNVDASettings(b, &s)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"y", []string{"bold one"}},
+		{"j", []string{"bold two"}},
+		// Plain "tail" and the italic paragraph after it: no more bold.
+		{"j", []string{"No next same style text"}},
+		{"Shift+J", []string{"bold one"}},
+		{"Shift+Y", []string{"Plain start"}},
+		{"Shift+Y", []string{"No previous different style text"}},
+		{"j", []string{"plain middle"}},
+		{"y", []string{"bold two"}},
+		{"y", []string{"tail"}},
+		// Past "tail", the run reaching the paragraph's end, to the italic
+		// paragraph.
+		{"y", []string{"Italic line"}},
+		{"y", []string{"No next different style text"}},
+		{"Shift+J", []string{"No previous same style text"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
+
+	// Input help says the scripts' descriptions.
+	browseStep(t, b, press("NVDA+1"))
+	if nvda, _, _ := browseStep(t, b, press("y")); len(nvda) == 0 || nvda[len(nvda)-1] != "moves to the next different style text" {
+		t.Errorf("input help, y: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("NVDA+1"))
+
+	// Vertically aligned paragraphs: the indented ones line up, the flush
+	// ones too.
+	do(t, b, js(`document.body.innerHTML = '<p>Flush one</p>'
+		+ '<p style="margin-left: 40px">Indented one</p>'
+		+ '<p>Flush two</p>'
+		+ '<p style="margin-left: 40px">Indented <b>two</b></p>'`))
+	browseStep(t, b, press("Control+Home"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+0", []string{"Flush two"}},
+		{"ArrowUp", []string{"Indented one"}},
+		{"NVDA+0", []string{"Indented", "two"}},
+		{"NVDA+0", []string{"no next vertically aligned paragraph"}},
+		{"NVDA+Shift+0", []string{"Indented one"}},
+		{"NVDA+Shift+0", []string{"no previous vertically aligned paragraph"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
+}

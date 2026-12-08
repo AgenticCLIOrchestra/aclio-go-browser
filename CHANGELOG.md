@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.222.0] - 2026-12-08
+
+### Added
+- browseMode's sameStyle, differentStyle and verticalParagraph quick navigation scripts, bindable with `NVDASettings.Gestures` (`"nextSameStyle"`, `"previousDifferentStyle"`, `"nextVerticalParagraph"`, …) and performed (`session/stylequicknav.go`):
+  - verticalParagraph (`_iterSimilarParagraph` with `info.location[0]`): the next (or previous) paragraph whose left edge on screen is the current one's, the left edge of the object at the paragraph's start (its buffer element, not the text nor an inline element Chromium leaves out), in screen pixels as NVDA+Numpad Delete takes them (`rectOf`); a paragraph with no location matches one with none. Read as the caret's paragraph (`OutputReason.CARET`, `UNIT_PARAGRAPH`), as P reads one; "no next vertically aligned paragraph"
+  - sameStyle / differentStyle (`_iterTextStyle`): from the style at the cursor (going back, the character at it), past the rest of its run, across paragraphs (`_expandStyle`), to the next run of text in the same style, or in another (`_extractStyles`, `_mergeIdenticalStyles`), read with `OutputReason.CARET`; a run reaching its paragraph's edge goes on while the next paragraphs keep its style; at most 1000 paragraphs. "No next same style text", "No previous different style text", capitalised as browseMode's qn() has them (`preset.NVDAGestureError`)
+  - A style is browseMode's `STYLE_ATTRIBUTES`: font, size, color, background color, bold, italic, underline, strikethrough and marked (a highlight, or a `<mark>`'s MARKED_CONTENT). `_extractStyles` turns every font setting on, so the text's formatting (NVDA+F's, `textFormatsOf`) is taken from the page when the buffer has none (every font setting off, NVDA's default); nothing more is spoken. Text with no text attributes of its own (an image's name, a control with no text) has an empty style; a list marker has its item's
+  - Input help says their descriptions ("moves to the next same style text")
+  - VoiceOver's Quick Nav, its style and colour find commands included, is unchanged
+- `TestE2ENVDAStyleQuickNav`; `TestValidateNVDASettings` accepts the six scripts and checks their messages
+
+### Changed
+- Validation of `NVDASettings.Gestures` no longer rejects sameStyle, differentStyle and verticalParagraph as not simulated
+- The README's "Bindable quick navigation (Input Gestures)" section describes the three items
+
 ## [0.221.0] - 2026-12-08
 
 ### Added
@@ -2644,6 +2659,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.222.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.221.0...v0.222.0
 [0.221.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.220.0...v0.221.0
 [0.220.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.219.0...v0.220.0
 [0.219.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.218.0...v0.219.0

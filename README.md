@@ -1808,11 +1808,23 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **toggleButton** ("toggle button"): a button with `aria-pressed`, or a switch.
   - **progressBar** ("progress bar"): a progress bar or a `<meter>`.
   - **math** ("math formula"): `<math>` or `role="math"`, read as "math" and MathCAT's speech (see the math paragraph).
+  - **verticalParagraph** ("vertically aligned paragraph"): the next paragraph whose left edge on screen is the
+    current one's (`_iterSimilarParagraph` with `info.location[0]`): the left edge of the object at the paragraph's
+    start (its element: a `<p>`, a link; not an inline element Chromium leaves out, as a `<b>`), in screen pixels as
+    NVDA+Numpad Delete takes them. A paragraph with no location matches one with none. Read as the caret's paragraph,
+    as P reads one.
+  - **sameStyle** / **differentStyle** ("same style text", "different style text"; their messages capitalised: "No
+    next same style text"): `_iterTextStyle`. From the style of the text at the cursor (going back, of the character at
+    it), past the rest of the text in that style, across paragraphs, to the next run of text in the same style, or in
+    another, read whole as the caret's text is; a run reaching its paragraph's end (or start, going back) goes on into
+    the next paragraphs while their text keeps its style. At most 1000 paragraphs are searched, as NVDA does. A style is
+    browseMode's `STYLE_ATTRIBUTES`: font, size, color, background color, bold, italic, underline, strikethrough and
+    marked (a highlight, or text in a `<mark>`). NVDA turns every font setting on for it, so the formatting is NVDA+F's,
+    taken from the page when no font setting is on; nothing more is spoken. Text with no text attributes of its own
+    (an image's name, a control with no text) has an empty style.
   - **reference:** "Not supported in this document": references are Word's; Chrome's buffer has no search for them.
 
-  Every item but clickable is read whole, as NVDA reads one with no `readUnit`. Not simulated: **sameStyle**,
-  **differentStyle** and **verticalParagraph** ("No next same style text", "no next vertically aligned paragraph"),
-  which compare text formatting runs and where paragraphs start on screen; validation rejects binding them.
+  Every item but clickable and verticalParagraph is read whole, as NVDA reads one with no `readUnit`.
   VoiceOver's Quick Nav is separate and unchanged.
 
   `NVDASettings.Gestures` also binds globalCommands' scripts NVDA ships without a key that change a setting the

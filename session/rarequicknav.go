@@ -99,17 +99,25 @@ func textParagraphNav(a *announcer, buf *vbuf, forward bool) {
 		if ok, _ := textParagraphRegex.MatchString(paragraphText(buf, first, last)); !ok {
 			continue
 		}
-		var segs []vbufSeg
-		for l := first; l <= last; l++ {
-			segs = append(segs, buf.lines[l].segs...)
-		}
-		items, stack := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell, &st.format)
-		sayNVDA(a, items...)
-		st.stack = backendIDs(buf, stack)
-		setCursor(st, buf, first, 0)
+		speakParagraph(a, buf, first, last)
 		return
 	}
 	sayNVDA(a, quickNavError(localeOf(a), "p", forward))
+}
+
+// speakParagraph moves the cursor to the start of the paragraph of lines
+// first to last and reads it, as _iterSimilarParagraph's item is read
+// (OutputReason.CARET, readUnit UNIT_PARAGRAPH).
+func speakParagraph(a *announcer, buf *vbuf, first, last int) {
+	st := a.nvda
+	var segs []vbufSeg
+	for l := first; l <= last; l++ {
+		segs = append(segs, buf.lines[l].segs...)
+	}
+	items, stack := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell, &st.format)
+	sayNVDA(a, items...)
+	st.stack = backendIDs(buf, stack)
+	setCursor(st, buf, first, 0)
 }
 
 // bufPos is a place in the buffer: a line and a character offset in it.
