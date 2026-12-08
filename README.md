@@ -715,7 +715,7 @@ does nothing, and the action's result says VoiceOver is off.
   `VoiceOverDeleting` has it. VoiceOver keeps its own past searches for the session (most recent first, no duplicates
   in any case, 20 kept; separate from NVDA's Find history): in the open field ArrowUp / ArrowDown step through them,
   each said by its text alone and put in the field, "(sound: boundary)" past either end, Return finds the one shown, and
-  Command+Backspace (`Meta+Backspace`; Apple's Command-Delete) deletes it, leaving the field empty ([Apple: Use
+  Command+Backspace (`Meta+Backspace`; Apple's Command-Delete) deletes it, leaving the field empty (on typed text, with no past search shown, it clears the text and echoes the deletion as `VoiceOverDeleting` has it; other Command keys do nothing in the field) ([Apple: Use
   VoiceOver to navigate by Find](https://support.apple.com/guide/voiceover/vo14100/mac): "To review past searches,
   press VO-F to display the search panel, then press the Up Arrow or Down Arrow key", "Repeat a previous search: Press
   Return", "Delete a search: Press Command-Delete"; Apple prints no words for these, so the wording, the ends' sound,
