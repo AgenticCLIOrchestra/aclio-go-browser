@@ -132,6 +132,9 @@ type nvdaState struct {
 	fieldKey bool
 	// ring is the synth settings ring (see synthring.go).
 	ring synthRing
+	// audio is NVDA's audio ducking mode and sound split state (see
+	// globalinfo.go).
+	audio audioState
 	// letterNavOff is set while single letter navigation is off
 	// (NVDA+Shift+Space; singleLetterNavEnabled): in browse mode, character
 	// keys reach the page. Each new document starts with it on.
@@ -1667,6 +1670,18 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	case gestureID(parseKey("NVDA+f12")):
 		onDemand(st, func() { sayDateTime(a, repeats) })
 		return handled("NVDA said the time (pressed again, the date); the key didn't reach the page.")
+	case gestureID(parseKey("NVDA+shift+b")):
+		onDemand(st, func() { sayNVDA(a, tr(a, "No system battery")) })
+		return handled("NVDA reported the battery status: the machine is a desktop, with no battery. The key didn't reach the page.")
+	case gestureID(parseKey("NVDA+control+f1")):
+		onDemand(st, func() { sayNVDA(a, appModuleInfo(localeOf(a), st.message != nil)) })
+		return handled("NVDA said which program has the focus (and its app module, when NVDA has one for it); the key didn't reach the page.")
+	case gestureID(parseKey("NVDA+shift+d")):
+		sayNVDA(a, cycleDucking(localeOf(a), st))
+		return handled("NVDA moved on to its next audio ducking mode (when it lowers other programs' volume) and said it; nothing on the page changes. The key didn't reach the page.")
+	case gestureID(parseKey("NVDA+alt+s")):
+		sayNVDA(a, cycleSoundSplit(localeOf(a), st))
+		return handled("NVDA moved on to its next sound split mode (which stereo channels NVDA and other programs play in) and said it; nothing on the page changes. The key didn't reach the page.")
 	case gestureID(parseKey("NVDA+b")):
 		return handled("NVDA command not simulated: NVDA+B reads every object in the browser window, Chrome's own toolbars and tabs included, which the simulation doesn't have. Nothing happened, and the key didn't reach the page.")
 	}

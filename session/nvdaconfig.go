@@ -23,8 +23,10 @@ import (
 // The configuration here is what the simulation keeps of it: the settings
 // (SetNVDASettings, NVDA+2 to NVDA+7, NVDA+P, NVDA+U, NVDA+M, NVDA+V, the
 // settings dialog), the keyboard layout (keyboardLayout), the speech modes
-// NVDA+S cycles through (excludedSpeechModes) and the synth settings ring's
-// values (the synthesizer's rate, pitch, volume, voice and rate boost). The
+// NVDA+S cycles through (excludedSpeechModes), the synth settings ring's
+// values (the synthesizer's rate, pitch, volume, voice and rate boost) and
+// the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S
+// cycle (audioDuckingMode, soundSplitState). The
 // saved copy starts as the preset's, as Run and Loop set them. NVDA's
 // settings dialog applies its settings without saving them (only
 // NVDA+Control+C, or saveConfigurationOnExit at exit, saves), so
@@ -41,6 +43,7 @@ type nvdaConfig struct {
 	layout      preset.NVDAKeyboardLayout
 	speechCycle []preset.NVDASpeechMode
 	ring        synthRing
+	audio       audioState
 }
 
 // factoryConfig is NVDA's factory default configuration (its configSpec):
@@ -67,6 +70,7 @@ func saveConfig(st *nvdaState) {
 		layout:      st.layout,
 		speechCycle: slices.Clone(st.speechCycle),
 		ring:        st.ring,
+		audio:       st.audio,
 	}
 }
 
@@ -80,7 +84,7 @@ func resetConfig(st *nvdaState, factoryDefaults bool) {
 		c = factoryConfig()
 	}
 	st.settings, st.layout, st.speechCycle = c.settings, c.layout, slices.Clone(c.speechCycle)
-	st.ring = c.ring
+	st.ring, st.audio = c.ring, c.audio
 	if st.ring.set {
 		st.ring.current = ringInitial
 	}

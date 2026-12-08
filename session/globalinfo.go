@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
@@ -34,9 +35,29 @@ import (
 //     of the screen. The focus object is the focused element, or with
 //     nothing focused the document, whose location in Chromium is its web
 //     area's: the viewport.
-//   - NVDA+B (speakForeground) reads every object in the foreground window,
-//     Chrome's own toolbars and tabs included, which the simulation doesn't
-//     have: it isn't simulated.
+//   - NVDA+Shift+B (say_battery_status): the machine is a desktop, whose
+//     power status has BatteryFlag's NO_SYSTEM_BATTERY set, so NVDA says
+//     "No system battery" (winAPI._powerTracking).
+//   - NVDA+Control+F1 (reportAppModuleInfo): NVDA has no app module for
+//     Chrome, so only " chrome.exe is currently running." (its leading
+//     space NVDA's); in NVDA's own browseable message window, whose process
+//     is NVDA's, " nvda module is loaded.  nvda.exe is currently running."
+//
+// And, not spoken on demand (their scripts aren't speakOnDemand):
+//
+//   - NVDA+Shift+D (cycleAudioDuckingMode): an installed NVDA supports
+//     audio ducking, so the mode moves on from NVDA's default (No ducking)
+//     and its name is said.
+//   - NVDA+Alt+S (cycleSoundSplit): the sound split state moves on through
+//     includedSoundSplitModes (by default: disabled, NVDA on the left and
+//     applications on the right, NVDA on the left and applications in both
+//     channels) and its name is said; every audio session is stereo, so no
+//     warning follows.
+//
+// NVDA+B (speakForeground) reads every object in the foreground window,
+// Chrome's own toolbars and tabs included, which the simulation doesn't
+// have: it isn't simulated. Nor is NVDA+Control+Escape (toggleScreenCurtain),
+// which opens a warning dialog first.
 
 // clock is the time NVDA+F12 reports (time.Now; tests replace it).
 var clock = time.Now
@@ -200,4 +221,62 @@ func sayReviewLocation(a *announcer, st *nvdaState) error {
 		sayNVDA(a, positionedAt(localeOf(a), r))
 	}
 	return nil
+}
+
+// audioState is the audio configuration the simulation keeps of NVDA's: its
+// audio ducking mode (config's audioDuckingMode, an
+// audioDucking.AudioDuckingMode) and sound split state (soundSplitState, an
+// audio.SoundSplitState), both 0 (No ducking, Sound split disabled) by
+// default.
+type audioState struct {
+	ducking, soundSplit int
+}
+
+// duckingModes are AudioDuckingMode's display strings, by value.
+var duckingModes = []string{"No ducking", "Duck when outputting speech and sounds", "Always duck"}
+
+// soundSplitStates are SoundSplitState's display strings, by value, each
+// with its pgettext context ("" for none).
+var soundSplitStates = [][2]string{
+	{"SoundSplit", "Sound split disabled"},
+	{"SoundSplit", "NVDA in both channels and applications in both channels"},
+	{"", "NVDA on the left and applications on the right"},
+	{"", "NVDA on the left and applications in both channels"},
+	{"", "NVDA on the right and applications on the left"},
+	{"", "NVDA on the right and applications in both channels"},
+	{"", "NVDA in both channels and applications on the left"},
+	{"", "NVDA in both channels and applications on the right"},
+}
+
+// includedSoundSplitModes are the states NVDA+Alt+S cycles through, as
+// NVDA's configuration has them by default (includedSoundSplitModes).
+var includedSoundSplitModes = []int{0, 2, 3}
+
+// cycleDucking moves st's audio ducking mode on to the next
+// (script_cycleAudioDuckingMode) and returns its name, in loc.
+func cycleDucking(loc *nvdalocale.Locale, st *nvdaState) string {
+	st.audio.ducking = (st.audio.ducking + 1) % len(duckingModes)
+	return nvdalocale.T(loc, "", duckingModes[st.audio.ducking])
+}
+
+// cycleSoundSplit moves st's sound split state on to the next of
+// includedSoundSplitModes, or to their first when it isn't one of them
+// (soundSplit._toggleSoundSplitState), and returns its name, in loc.
+func cycleSoundSplit(loc *nvdalocale.Locale, st *nvdaState) string {
+	i := slices.Index(includedSoundSplitModes, st.audio.soundSplit)
+	st.audio.soundSplit = includedSoundSplitModes[(i+1)%len(includedSoundSplitModes)]
+	s := soundSplitStates[st.audio.soundSplit]
+	return nvdalocale.T(loc, s[0], s[1])
+}
+
+// appModuleInfo is what NVDA+Control+F1 says, in loc: in NVDA's own window
+// (inNVDA: a browseable message, in NVDA's process) that its nvda app
+// module is loaded and nvda.exe running, else that chrome.exe, which NVDA
+// has no app module for, is running.
+func appModuleInfo(loc *nvdalocale.Locale, inNVDA bool) string {
+	running := func(exe string) string { return nvdalocale.TF(loc, "", " %s is currently running.", exe) }
+	if inNVDA {
+		return nvdalocale.TF(loc, "", " %s module is loaded. ", "nvda") + running("nvda.exe")
+	}
+	return running("chrome.exe")
 }

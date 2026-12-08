@@ -1084,6 +1084,20 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
   Delete gives the focus object's edges (`reportFocusObjectLocation`: the focused element's, or with nothing focused
   the document's, its web area's, the viewport) and NVDA+Shift+Numpad Delete the navigator object's
   (`reportCurrentNavigatorObjectLocation`), "Object edges positioned …".
+- **NVDA+Shift+B** (`say_battery_status`): "No system battery", as Windows reports for a desktop (`_powerTracking`'s
+  `NO_SYSTEM_BATTERY`).
+- **NVDA+Control+F1** (`reportAppModuleInfo`): " chrome.exe is currently running." (spoken "chrome dot exe is currently
+  running."), as NVDA has no app module for Chrome. In NVDA's own browseable message window, whose process is NVDA's,
+  " nvda module is loaded.  nvda.exe is currently running."
+- **NVDA+Shift+D** (`cycleAudioDuckingMode`): an installed NVDA supports audio ducking, so it moves on to the next mode
+  and says it. From NVDA's default (No ducking): "Duck when outputting speech and sounds", "Always duck", "No ducking".
+- **NVDA+Alt+S** (`cycleSoundSplit`): moves on to the next of NVDA's default `includedSoundSplitModes` and says it:
+  "NVDA on the left and applications on the right", "NVDA on the left and applications in both channels", "Sound split
+  disabled". Every audio session is stereo, so no warning follows. The ducking mode and sound split state are part of
+  NVDA's configuration, which NVDA+Control+C saves and NVDA+Control+R puts back. Neither changes anything audible here.
+- NVDA+Shift+B and NVDA+Control+F1 speak in on-demand speech mode; NVDA+Shift+D and NVDA+Alt+S change their setting
+  silently there (their scripts aren't `speakOnDemand`). All four work in every mode, and in NVDA's message windows and
+  a JavaScript dialog, and keep the key from the page.
 - **NVDA+B** (`speakForeground`) isn't simulated: it reads every object in the browser window, Chrome's own toolbars
   and tabs included, which the simulation doesn't have.
 
@@ -1287,8 +1301,8 @@ or voice. NVDA's user speech dictionaries (default, voice and temporary) are emp
 change no wording and aren't simulated; its mandatory `builtin` dictionary, always on, is (see NVDA's symbol level).
 
 **NVDA's saved configuration** (`script_saveConfiguration`, `script_revertConfiguration`): NVDA keeps a saved copy of
-its configuration: its settings (`NVDASettings`), keyboard layout, the speech modes NVDA+S cycles through and the synth
-settings ring's values. It starts as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`,
+its configuration: its settings (`NVDASettings`), keyboard layout, the speech modes NVDA+S cycles through, the synth
+settings ring's values, and the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S cycle. It starts as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`,
 `SetNVDAKeyboardLayout`, `SetNVDASpeechModes`). In every mode, and in NVDA's message windows and a JavaScript dialog:
 - **NVDA+Control+C** saves the current configuration into it: "Configuration saved".
 - **NVDA+Control+R** puts the saved configuration back: "Configuration applied". Pressed three times
@@ -2157,6 +2171,9 @@ An NVDA+ key, in any mode, does what NVDA does with it (`inputCore.executeGestur
 NVDA's bindings (the descriptions input help has, the laptop layout's keys, and the one key NVDA binds with no
 description, NVDA+Control+F2):
 - **Bound, but not simulated:** nothing happens, and the key doesn't reach the page ("NVDA command not simulated").
+  Of the global information keys, that's NVDA+B (see above); NVDA+Shift+B, NVDA+Control+F1, NVDA+Shift+D and
+  NVDA+Alt+S speak NVDA's message. NVDA+Control+Escape (`toggleScreenCurtain`) isn't simulated either: NVDA first
+  opens a warning dialog about the screen curtain, and the simulation shows no screen to black out.
 - **Not bound** (NVDA+H; in focus mode, browse mode's own keys, whose scripts NVDA doesn't run while it passes keys
   through: NVDA+V, NVDA+Control+F, NVDA+F3, NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space, the
   NVDA+Control+Alt+arrows table reading keys): NVDA keeps only the NVDA key, which it never passes on, and the rest
