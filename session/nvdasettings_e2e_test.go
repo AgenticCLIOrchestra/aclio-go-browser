@@ -77,6 +77,41 @@ func TestE2EReportMultiSelect(t *testing.T) {
 	}
 }
 
+// uncheckAnnotation turns an annotations setting off as an NVDA user does:
+// NVDA+Control+V, the categories list down to Advanced, Tab to its warning
+// check box, Space to enable the Annotations group, Tab to the check box
+// labelled label, Space, then Enter (OK). VoiceOver hears none of it.
+func uncheckAnnotation(t *testing.T, b *Browser, label string) {
+	t.Helper()
+	var vo []string
+	_, v, _ := browseStep(t, b, press("NVDA+Control+V"), press("Shift+Tab"), press("End"))
+	vo = append(vo, v...)
+	nvda, v, _ := browseStep(t, b, press("Tab"))
+	vo = append(vo, v...)
+	if want := []string{"I understand that changing these settings may cause NVDA to function incorrectly.", "check box", "not checked"}; len(nvda) < 3 || !reflect.DeepEqual(nvda[len(nvda)-3:], want) {
+		t.Fatalf("Tab into Advanced: NVDA %q, want the warning check box", nvda)
+	}
+	if nvda, v, _ := browseStep(t, b, press("Space")); !reflect.DeepEqual(nvda, []string{"checked"}) || len(v) != 0 {
+		t.Errorf("Space on the warning box: NVDA %q (VoiceOver %q), want checked", nvda, v)
+	}
+	for range 3 {
+		nvda, v, _ := browseStep(t, b, press("Tab"))
+		vo = append(vo, v...)
+		if !slices.Contains(nvda, label) {
+			continue
+		}
+		if nvda, _, _ := browseStep(t, b, press("Space")); !reflect.DeepEqual(nvda, []string{"not checked"}) {
+			t.Errorf("Space on %s: NVDA %q, want not checked", label, nvda)
+		}
+		_, v, _ = browseStep(t, b, press("Enter"))
+		if vo = append(vo, v...); len(vo) != 0 {
+			t.Errorf("VoiceOver heard NVDA's settings dialog: %q", vo)
+		}
+		return
+	}
+	t.Fatalf("Tab never reached %q", label)
+}
+
 // reportDetails: off, focus on an element with aria-details doesn't say
 // "has comment".
 func TestE2EReportDetails(t *testing.T) {
@@ -100,6 +135,22 @@ func TestE2EReportDetails(t *testing.T) {
 		t.Errorf("off: NVDA %q, want %q", off, want)
 	}
 	sameVoiceOver(t, "details", voOn, voOff)
+
+	// Off from the Advanced panel's Annotations group, as a tester turns it
+	// off.
+	SetNVDASettings(b, nil)
+	uncheckAnnotation(t, b, "Report has details' for structured annotations")
+	if NVDASettings(b).ReportDetails {
+		t.Error("Report 'has details' still on after OK")
+	}
+	do(t, b, js(`document.getElementById('start').focus()`))
+	TakeAnnouncements(b)
+	if got, want := func() []string {
+		nvda, _, _ := browseStep(t, b, js(`document.getElementById('b').focus()`))
+		return nvda
+	}(), []string{"Save", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("off from the Advanced panel: NVDA %q, want %q", got, want)
+	}
 }
 
 // reportAriaDescription: by line, NVDA reads an aria-description (a layout
@@ -112,14 +163,18 @@ func TestE2EReportAriaDescription(t *testing.T) {
 <p><button id="d" aria-describedby="hint">Send</button></p>
 <p><span aria-description="Editor's note">Mind the gap</span></p>
 <p id="hint">Sends it now</p>`), "/")
-	lines := func(s *preset.NVDASettings) ([][]string, []string) {
+	readLines := func() ([][]string, []string) {
 		t.Helper()
-		SetNVDASettings(b, s)
 		browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 		first, vo, _ := browseStep(t, b, press("Control+Home"))
 		second, vo2, _ := browseStep(t, b, press("ArrowDown"))
 		third, vo3, _ := browseStep(t, b, press("ArrowDown"))
 		return [][]string{first, second, third}, append(append(vo, vo2...), vo3...)
+	}
+	lines := func(s *preset.NVDASettings) ([][]string, []string) {
+		t.Helper()
+		SetNVDASettings(b, s)
+		return readLines()
 	}
 	on, voOn := lines(nil)
 	if want := [][]string{{"button", "Saves the draft", "Save"}, {"button", "Send"}, {"Editor's note", "Mind the gap"}}; !reflect.DeepEqual(on, want) {
@@ -130,6 +185,20 @@ func TestE2EReportAriaDescription(t *testing.T) {
 		t.Errorf("off: NVDA %q, want %q", off, want)
 	}
 	sameVoiceOver(t, "by line", voOn, voOff)
+
+	// Off from the Advanced panel (Report aria-description always), as a
+	// tester turns it off: by line, browse mode no longer reads it.
+	SetNVDASettings(b, nil)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	uncheckAnnotation(t, b, "Report aria-description always")
+	if NVDASettings(b).ReportAriaDescription {
+		t.Error("Report aria-description always still on after OK")
+	}
+	if got, voPanel := readLines(); !reflect.DeepEqual(got, off) {
+		t.Errorf("off from the Advanced panel: NVDA %q, want %q", got, off)
+	} else {
+		sameVoiceOver(t, "by line, off from the panel", voOn, voPanel)
+	}
 
 	// Focus mode, descriptions off: the aria-description only.
 	focusOn := func(s *preset.NVDASettings, id string) []string {

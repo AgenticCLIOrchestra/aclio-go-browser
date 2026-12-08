@@ -330,6 +330,104 @@ func TestSettingsPanel(t *testing.T) {
 	if s := a.nvda.settings; !s.MouseTracking || s.FollowFocus {
 		t.Errorf("Escape saved: mouse tracking %v, follow focus %v", s.MouseTracking, s.FollowFocus)
 	}
+
+	// Advanced, the last category: its warning check box (unchecked), the
+	// description its warning header and explanation; Restore defaults; the
+	// Annotations group disabled until the warning box is checked.
+	a = &announcer{nvda: nvdaOf(&Browser{}), last: &preset.FocusedElement{}}
+	advanced := func() *settingsPanel {
+		t.Helper()
+		open(a, panelSpeech)
+		step(a, "Shift+Tab")
+		if got, want := step(a, "End"), []string{"Advanced", "20 of 20"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("categories End: %q, want %q", got, want)
+		}
+		return a.nvda.settingsPanel
+	}
+	advanced()
+	if got, want := step(a, "Tab"), []string{"Advanced", "property page",
+		"Warning! The following settings are for advanced users. Changing them may cause NVDA to function incorrectly. " +
+			"Please only change these if you know what you are doing or have been specifically instructed by NVDA developers.",
+		"I understand that changing these settings may cause NVDA to function incorrectly.", "check box", "not checked",
+	}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab into Advanced: %q, want %q", got, want)
+	}
+	if d := a.nvda.settingsPanel; settingsControlElement(nil, d).Context[1].Description !=
+		"Warning!\nThe following settings are for advanced users. Changing them may cause NVDA to function incorrectly. "+
+			"Please only change these if you know what you are doing or have been specifically instructed by NVDA developers." {
+		t.Errorf("Advanced description %q, want the header on its own line", settingsControlElement(nil, d).Context[1].Description)
+	}
+	if got, want := step(a, "Tab"), []string{"Restore defaults", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Restore defaults: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Tab"), []string{"OK", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab past the disabled annotations: %q, want %q", got, want)
+	}
+	step(a, "Shift+Tab")
+	step(a, "Shift+Tab")
+	if got, want := step(a, "Space"), []string{"checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Space on the warning box: %q, want %q", got, want)
+	}
+	step(a, "Tab")
+	if got, want := step(a, "Tab"), []string{"Annotations", "grouping", "Report has details' for structured annotations", "check box", "checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Report 'has details': %q, want %q", got, want)
+	}
+	step(a, "Space")
+	if got, want := step(a, "Tab"), []string{"Report aria-description always", "check box", "checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Report aria-description always: %q, want %q", got, want)
+	}
+	step(a, "Space")
+	saveAndClose(a)
+	if s := a.nvda.settings; s.ReportDetails || s.ReportAriaDescription {
+		t.Errorf("Advanced after OK: details %v, aria-description %v, want both off", s.ReportDetails, s.ReportAriaDescription)
+	}
+	if want := settingsWith(func(s *preset.NVDASettings) { s.ReportDetails, s.ReportAriaDescription = false, false }); !reflect.DeepEqual(a.nvda.settings, *want) {
+		t.Errorf("Advanced OK changed more than its controls: %+v", a.nvda.settings)
+	}
+	// Made again, the warning box is unchecked. Restore defaults (Enter on
+	// it, focus staying there, nothing said) sets the annotations back, and
+	// OK saves them even with the warning box unchecked
+	// (haveConfigDefaultsBeenRestored).
+	d = advanced()
+	step(a, "Tab")
+	step(a, "Tab")
+	if got := step(a, "Enter"); len(got) != 0 || a.nvda.settingsPanel == nil || d.ctls[d.focus].label != "Restore defaults" {
+		t.Fatalf("Enter on Restore defaults: %q, want nothing, the dialog open on the button", got)
+	}
+	if d.vals[2] != 1 || d.vals[3] != 1 || d.vals[0] != 0 {
+		t.Errorf("after Restore defaults: values %v, want the annotations checked, the warning box not", d.vals)
+	}
+	saveAndClose(a)
+	if s := a.nvda.settings; !s.ReportDetails || !s.ReportAriaDescription {
+		t.Errorf("defaults restored with the warning box unchecked: details %v, aria-description %v, want both on", s.ReportDetails, s.ReportAriaDescription)
+	}
+	// With the warning box checked, they are saved too.
+	advanced()
+	step(a, "Tab")
+	step(a, "Space")
+	step(a, "Tab")
+	step(a, "Space")
+	saveAndClose(a)
+	if s := a.nvda.settings; !s.ReportDetails || !s.ReportAriaDescription {
+		t.Errorf("defaults restored with the warning box checked: details %v, aria-description %v, want both on", s.ReportDetails, s.ReportAriaDescription)
+	}
+	// A change made, then the warning box unchecked: OK writes nothing of
+	// the panel, and the warning box is never a setting.
+	advanced()
+	step(a, "Tab")
+	step(a, "Space")
+	for range 3 {
+		step(a, "Tab")
+	}
+	step(a, "Space")
+	step(a, "Shift+Tab")
+	step(a, "Shift+Tab")
+	step(a, "Shift+Tab")
+	step(a, "Space")
+	saveAndClose(a)
+	if !reflect.DeepEqual(a.nvda.settings, preset.NVDADefaults()) {
+		t.Errorf("Advanced with the warning box unchecked saved: %+v", a.nvda.settings)
+	}
 }
 
 // saveAndClose is OK without the page: the settings saved, the dialog

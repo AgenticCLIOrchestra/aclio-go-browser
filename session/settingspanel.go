@@ -28,13 +28,14 @@ import (
 // The panels' controls are gui/settingsDialogs.py's (SpeechSettingsPanel with
 // the VoiceSettingsPanel it embeds, KeyboardSettingsPanel,
 // MouseSettingsPanel, ReviewCursorPanel, ObjectPresentationPanel,
-// BrowseModePanel, DocumentFormattingPanel, DocumentNavigationPanel), in
-// their order, with their labels, but only those for settings
-// preset.NVDASettings, the keyboard layout or the speech modes have: the
-// others (the synthesizer and its voice, Report tooltips, Small Caps, Cell
-// borders, …) are left out, and so are every control of
-// the other categories (General, Braille, Audio, …), which the categories
-// list still names. The Apply button is left out too.
+// BrowseModePanel, DocumentFormattingPanel, DocumentNavigationPanel,
+// AdvancedPanel with the AdvancedPanelControls it holds), in their order,
+// with their labels, but only those for settings preset.NVDASettings, the
+// keyboard layout or the speech modes have: the others (the synthesizer and
+// its voice, Report tooltips, Small Caps, Cell borders, UI Automation, …)
+// are left out, and so are every control of the other categories (General,
+// Braille, Audio, …), which the categories list still names. The Apply
+// button is left out too.
 //
 // Focus goes, with Tab, from the categories list ("&Categories:", a list
 // view: its items say their place, "Speech 2 of 20") to the panel's
@@ -93,6 +94,7 @@ const (
 	ctlCombo                         // wx.Choice (and FeatureFlagCombo)
 	ctlSpin                          // wx.SpinCtrl (SelectOnFocusSpinCtrl)
 	ctlCheckList                     // CustomCheckListBox, its items check boxes
+	ctlButton                        // wx.Button, which press presses
 )
 
 // panelChoice is a combo box option or a check list box item: its message
@@ -126,6 +128,9 @@ type panelSettings struct {
 // check box: 1 checked; a combo box: the option's index; a spin control: the
 // number; a check list box: a bit for each item checked) and writes it
 // back, and when it is enabled (nil: always), from the dialog as it is now.
+// A button has what pressing it does (press), and no setting; advanced is
+// one of the Advanced panel's AdvancedPanelControls, which Restore defaults
+// resets.
 type panelCtl struct {
 	kind     panelCtlKind
 	label    string
@@ -137,6 +142,8 @@ type panelCtl struct {
 	get      func(s panelSettings) int
 	set      func(s *panelSettings, v int)
 	enabled  func(d *settingsPanel) bool
+	press    func(d *settingsPanel)
+	advanced bool
 }
 
 // check is a check box for a bool setting.
@@ -485,12 +492,82 @@ var objectPresentationCtls = []panelCtl{
 	check("", "Report dynamic &content changes", func(s *preset.NVDASettings) *bool { return &s.ReportDynamicContentChanges }),
 }
 
+// advancedWarningLabel is the Advanced panel's warning check box's label
+// (enableControlsCheckBox).
+const advancedWarningLabel = "I understand that changing these settings may cause NVDA to function incorrectly."
+
+// advancedWarningChecked reports whether the Advanced panel's warning box is
+// checked, enabling its other controls (onEnableControlsCheckBox).
+func advancedWarningChecked(d *settingsPanel) bool { return valueOf(d, advancedWarningLabel) == 1 }
+
+// advancedCtl is c, one of AdvancedPanelControls: enabled with the warning
+// box checked (advancedControls.Enable) and reset by Restore defaults.
+func advancedCtl(c panelCtl) panelCtl {
+	c.advanced = true
+	return enabledWith(c, advancedWarningChecked)
+}
+
+// advancedCtls are AdvancedPanel's controls: its warning group (a group box
+// with no label, so a grouping NVDA doesn't speak) with the warning check
+// box, not a setting (unchecked whenever the panel is made), and the Restore
+// defaults button (always enabled, outside advancedControls), then
+// AdvancedPanelControls' Annotations group. Neither has an access key.
+var advancedCtls = []panelCtl{
+	{kind: ctlCheck, label: advancedWarningLabel,
+		get: func(panelSettings) int { return 0 },
+		set: func(*panelSettings, int) {}},
+	{kind: ctlButton, label: "Restore defaults",
+		get:   func(panelSettings) int { return 0 },
+		set:   func(*panelSettings, int) {},
+		press: restoreAdvancedDefaults},
+	advancedCtl(check("Annotations", "Report 'has details' for structured annotations", func(s *preset.NVDASettings) *bool { return &s.ReportDetails })),
+	advancedCtl(check("Annotations", "Report aria-description always", func(s *preset.NVDASettings) *bool { return &s.ReportAriaDescription })),
+}
+
+// restoreAdvancedDefaults is Restore defaults (restoreToDefaults): each of
+// the shown Advanced panel's advancedControls takes its default value
+// (configSpec's, preset.NVDADefaults), the warning box staying as it is,
+// and the panel notes that defaults were restored (_defaultsRestored).
+func restoreAdvancedDefaults(d *settingsPanel) {
+	def := panelSettings{NVDASettings: preset.NVDADefaults()}
+	for i, c := range d.ctls {
+		if c.advanced {
+			d.vals[i] = c.get(def)
+		}
+	}
+	d.pages[d.kind].restored = true
+}
+
+// advancedSaves is AdvancedPanel.onSave's rule: its controls are saved when
+// the warning box is checked, or when haveConfigDefaultsBeenRestored, which
+// asks for defaults restored and each control still at its default value
+// (the Speak passwords box is compared to its default like the others).
+func advancedSaves(p *settingsPage) bool {
+	if p.vals[ctlIndex(p.ctls, advancedWarningLabel)] == 1 {
+		return true
+	}
+	if !p.restored {
+		return false
+	}
+	def := panelSettings{NVDASettings: preset.NVDADefaults()}
+	for i, c := range p.ctls {
+		if c.advanced && p.vals[i] != c.get(def) {
+			return false
+		}
+	}
+	return true
+}
+
 // settingsPanelInfo is a category: its title (in context titleCtx), its
-// description (panelDescription; most have none) and the controls
-// simulated (none for most).
+// description (panelDescription; most have none), a header before it on its
+// own line (descriptionHeader: AdvancedPanel's warningHeader, its own
+// message), the controls simulated (none for most) and when onSave writes
+// them (nil: always).
 type settingsPanelInfo struct {
 	title, titleCtx, description string
+	descriptionHeader            string
 	ctls                         []panelCtl
+	saves                        func(p *settingsPage) bool
 }
 
 // settingsPanels are the categories, in the categories list's order.
@@ -518,7 +595,12 @@ var settingsPanels = [panelCount]settingsPanelInfo{
 	panelMath:               {title: "Math", titleCtx: "math"},
 	panelAddonStore:         {title: "Add-on Store"},
 	panelWindowsOCR:         {title: "Windows OCR"},
-	panelAdvanced:           {title: "Advanced"},
+	panelAdvanced: {title: "Advanced", descriptionHeader: "Warning!",
+		description: "The following settings are for advanced users. " +
+			"Changing them may cause NVDA to function incorrectly. " +
+			"Please only change these if you know what you are doing or " +
+			"have been specifically instructed by NVDA developers.",
+		ctls: advancedCtls, saves: advancedSaves},
 }
 
 // ctlIndex is the index of the control labelled label in ctls.
@@ -542,11 +624,13 @@ const (
 const categoriesLabel = "&Categories:"
 
 // settingsPage is a panel the dialog has shown: its controls, their values
-// (as get reads them) and, for a check list box, the item selected.
+// (as get reads them), for a check list box the item selected, and whether
+// its defaults were restored (the Advanced panel's _defaultsRestored).
 type settingsPage struct {
-	ctls []panelCtl
-	vals []int
-	sel  []int
+	ctls     []panelCtl
+	vals     []int
+	sel      []int
+	restored bool
 }
 
 // panelMessage is a message box over the dialog (gui.messageBox): its
@@ -721,7 +805,11 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	}
 	ctx = append(ctx, preset.ContextItem{Role: "tabpanel", Name: title})
 	if p.description != "" {
-		ctx[len(ctx)-1].Description = nvdalocale.T(loc, "", p.description)
+		desc := nvdalocale.T(loc, "", p.description)
+		if p.descriptionHeader != "" {
+			desc = nvdalocale.T(loc, "", p.descriptionHeader) + "\n" + desc
+		}
+		ctx[len(ctx)-1].Description = desc
 	}
 	c := d.ctls[d.focus]
 	if c.group != "" {
@@ -750,6 +838,8 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	case ctlCombo:
 		collapsed := false
 		fe.Role, fe.Value, fe.Expanded = str("combobox"), str(choiceLabel(loc, c.choices[v])), &collapsed
+	case ctlButton:
+		fe.Role = str("button")
 	case ctlSpin:
 		text := strconv.Itoa(v)
 		if d.spinText != nil {
@@ -896,6 +986,9 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		d.focus = order[i]
 		saySettingsControl(a, d)
 		return name + ": focus moved to the next control."
+	case k.base == "Enter" && !k.ctrl && !k.alt && d.focus >= 0 && d.ctls[d.focus].kind == ctlButton:
+		// A focused button takes Enter, not the dialog's default one.
+		return pressPanelButton(d, d.ctls[d.focus], name)
 	case k.base == "Enter" && !k.ctrl && !k.alt:
 		commitSpin(d)
 		return closeSettingsPanel(a, buf, d, d.focus != panelCancel)
@@ -959,8 +1052,20 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		return spinKey(a, d, c, k, name)
 	case ctlCheckList:
 		return checkListKey(a, d, c, k, name)
+	case ctlButton:
+		if k.base == "Space" && k.plain() {
+			return pressPanelButton(d, c, name)
+		}
 	}
 	return name + ": that key does nothing here, and it didn't reach the page."
+}
+
+// pressPanelButton presses button c (Restore defaults), focus staying on it;
+// NVDA says nothing, as setting the controls' values fires no event.
+func pressPanelButton(d *settingsPanel, c panelCtl, name string) string {
+	c.press(d)
+	return name + ": pressed " + c.label + ": the panel's controls are back to NVDA's defaults, " +
+		"applied by OK (not saved: NVDA+Control+C saves)."
 }
 
 // checkListKey handles k in check list box c: the arrows, Home and End move
@@ -1119,11 +1224,15 @@ func invalidPanel(loc *nvdalocale.Locale, d *settingsPanel) *panelMessage {
 }
 
 // savedSettings are s with d's panels saved (onSave): each control whose
-// value differs from what s gives it writes its setting.
+// value differs from what s gives it writes its setting, on a panel whose
+// onSave writes (the Advanced panel's only as advancedSaves says).
 func savedSettings(s panelSettings, d *settingsPanel) panelSettings {
 	for kind := range panelCount {
 		p, ok := d.pages[kind]
 		if !ok {
+			continue
+		}
+		if saves := settingsPanels[kind].saves; saves != nil && !saves(p) {
 			continue
 		}
 		for i, c := range p.ctls {
