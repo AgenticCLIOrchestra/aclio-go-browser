@@ -1460,9 +1460,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
     (Space or Enter; it sets the two annotation check boxes back to `preset.NVDADefaults()`, focus staying on it, nothing
     said), and the Annotations group's Report 'has details' for structured annotations (`ReportDetails`) and Report
     aria-description always (`ReportAriaDescription`), disabled (Tab skips them) until the warning box is checked. As
-    `AdvancedPanel.onSave` has it, OK applies them only with the warning box checked, or with defaults restored and
-    kept, which NVDA's `haveConfigDefaultsBeenRestored` never finds here (it also wants Speak passwords in all
-    enhanced terminals checked, a box left out here at its default, unchecked). Left out, with no setting here: the Synthesizer group (its name and Change...
+    `AdvancedPanel.onSave` has it, OK applies them when the warning box is checked, or when defaults were restored and
+    every control is still at its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the
+    defaults even with the warning box unchecked. Left out, with no setting here: the Synthesizer group (its name and Change...
     button) and the voice's own settings (voice, rate, pitch, …), Trust voice's language, Speech dictionaries,
     Capital pitch change percentage, Use spelling functionality, Handle keys from other applications, Multiple key
     press timeout, Report mouse shape changes, the audio coordinates, Ignore mouse input from other applications, Word

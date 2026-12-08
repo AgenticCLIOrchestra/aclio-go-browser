@@ -540,18 +540,13 @@ func restoreAdvancedDefaults(d *settingsPanel) {
 
 // advancedSaves is AdvancedPanel.onSave's rule: its controls are saved when
 // the warning box is checked, or when haveConfigDefaultsBeenRestored, which
-// asks for defaults restored and each control still at its default value.
-// That check also asks for "Speak passwords in all enhanced terminals"
-// (winConsoleSpeakPasswordsCheckBox) to be checked, with no comparison to
-// its default, unchecked; that box has no setting here and stays at its
-// default, so, as in NVDA, defaults restored are saved only with the
-// warning box checked.
+// asks for defaults restored and each control still at its default value
+// (the Speak passwords box is compared to its default like the others).
 func advancedSaves(p *settingsPage) bool {
 	if p.vals[ctlIndex(p.ctls, advancedWarningLabel)] == 1 {
 		return true
 	}
-	const speakPasswordsChecked = false // not simulated: configSpec's default
-	if !p.restored || !speakPasswordsChecked {
+	if !p.restored {
 		return false
 	}
 	def := panelSettings{NVDASettings: preset.NVDADefaults()}
@@ -1069,8 +1064,8 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 // NVDA says nothing, as setting the controls' values fires no event.
 func pressPanelButton(d *settingsPanel, c panelCtl, name string) string {
 	c.press(d)
-	return name + ": pressed Restore defaults: the panel's controls are back to NVDA's defaults, " +
-		"applied by OK only with the warning check box checked (not saved: NVDA+Control+C saves)."
+	return name + ": pressed " + c.label + ": the panel's controls are back to NVDA's defaults, " +
+		"applied by OK (not saved: NVDA+Control+C saves)."
 }
 
 // checkListKey handles k in check list box c: the arrows, Home and End move

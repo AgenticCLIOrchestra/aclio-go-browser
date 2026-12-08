@@ -385,9 +385,9 @@ func TestSettingsPanel(t *testing.T) {
 		t.Errorf("Advanced OK changed more than its controls: %+v", a.nvda.settings)
 	}
 	// Made again, the warning box is unchecked. Restore defaults (Enter on
-	// it, focus staying there, nothing said) sets the annotations back, but
-	// with the warning box unchecked OK doesn't save them
-	// (haveConfigDefaultsBeenRestored wants Speak passwords checked).
+	// it, focus staying there, nothing said) sets the annotations back, and
+	// OK saves them even with the warning box unchecked
+	// (haveConfigDefaultsBeenRestored).
 	d = advanced()
 	step(a, "Tab")
 	step(a, "Tab")
@@ -398,10 +398,10 @@ func TestSettingsPanel(t *testing.T) {
 		t.Errorf("after Restore defaults: values %v, want the annotations checked, the warning box not", d.vals)
 	}
 	saveAndClose(a)
-	if s := a.nvda.settings; s.ReportDetails || s.ReportAriaDescription {
-		t.Errorf("defaults restored with the warning box unchecked were saved: details %v, aria-description %v", s.ReportDetails, s.ReportAriaDescription)
+	if s := a.nvda.settings; !s.ReportDetails || !s.ReportAriaDescription {
+		t.Errorf("defaults restored with the warning box unchecked: details %v, aria-description %v, want both on", s.ReportDetails, s.ReportAriaDescription)
 	}
-	// With the warning box checked, they are.
+	// With the warning box checked, they are saved too.
 	advanced()
 	step(a, "Tab")
 	step(a, "Space")
