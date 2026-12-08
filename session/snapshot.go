@@ -358,8 +358,9 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 // what Chromium's tree for CDP leaves out of its states, read from its
 // attributes as Chromium reads them: a row or column header's aria-sort
 // (ariaSort), and any item's aria-current (ariaCurrent), which NVDA says as
-// focus enters it; and whether it is a <details> (preset.AXState's
-// DetailsElement).
+// focus enters it; whether it is a <details> (preset.AXState's
+// DetailsElement); and whether a figure has a <figcaption> child
+// (hasFigcaption), which VoiceOver reads as focus enters it.
 func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
 	for i := range ctx {
 		if i >= len(ids) || ids[i] == 0 {
