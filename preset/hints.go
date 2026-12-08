@@ -280,9 +280,10 @@ func validateVoiceOverHints(p Preset) []error {
 // hintOf is e's hint, e in ctx (its ancestors, outermost first), each part
 // an item of its own: where it is (locationOf: "You are currently on a
 // link, inside of HTML content."), its instructions, its access key
-// (accessKeyOf: "Access key available: S"), then its help tag as tags ("When an item has a help tag") has it: the help tag itself (Speak
-// Help, the default), VoiceOverHelpTagSound in its place (Speak
-// Notification) or nothing (Do Nothing).
+// (accessKeyOf: "Access key available: S"), then its help tag as tags
+// ("When an item has a help tag") has it: the help tag itself (Speak Help,
+// the default), VoiceOverHelpTagSound in its place (Speak Notification) or
+// nothing (Do Nothing).
 func hintOf(e element, ctx []ContextItem, tags VoiceOverHelpTags) []string {
 	if e.ignored {
 		return nil
@@ -318,14 +319,13 @@ func accessKeyOf(e element) string {
 // (cur, prev) has put its cursor on an item: where the item is
 // (voiceOverLocation, its container taken from cur's Context), its
 // instructions (voiceOverInstructions), its access key (accessKeyOf), then
-// its help tag (a description Chromium gives
-// it as AXHelp: a title the name didn't use, say) as tags, VoiceOver's "When
-// an item has a help tag", has it (hintOf; "" is the default, Speak Help).
-// It is nil when VoiceOver's cursor didn't land on an item (focus stayed on
-// the element and its active descendant didn't move), or the item has no
-// hint. With prev nil it is the hint of the item the cursor is on with cur
-// focused. The session speaks it only if nothing else is said in the
-// meantime.
+// its help tag (a description Chromium gives it as AXHelp: a title the name
+// didn't use, say) as tags, VoiceOver's "When an item has a help tag", has
+// it (hintOf; "" is the default, Speak Help). It is nil when VoiceOver's
+// cursor didn't land on an item (focus stayed on the element and its active
+// descendant didn't move), or the item has no hint. With prev nil it is the
+// hint of the item the cursor is on with cur focused. The session speaks it
+// only if nothing else is said in the meantime.
 func VoiceOverHint(cur, prev *FocusedElement, tags VoiceOverHelpTags) []string {
 	if cur == nil || cur.Ignored {
 		return nil
@@ -342,8 +342,8 @@ func VoiceOverHint(cur, prev *FocusedElement, tags VoiceOverHelpTags) []string {
 
 // VoiceOverItemHint is the hint of the item the VoiceOver cursor is on with
 // fe focused, as VO-Shift-N reads it: where it is, its instructions, its
-// access key, then its help tag, whatever "When an item has a help tag" is. nil when fe is nil or the item
-// has none.
+// access key, then its help tag, whatever "When an item has a help tag" is.
+// nil when fe is nil or the item has none.
 func VoiceOverItemHint(fe *FocusedElement) []string {
 	if fe == nil || fe.Ignored {
 		return nil
