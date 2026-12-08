@@ -1820,11 +1820,12 @@ func voFindFieldKey(a *announcer, k key) (bool, *string, error) {
 		return handled("VoiceOver's Find field: " + text)
 	}
 	commandOnly := (k.meta || k.cmd) && !k.shift && !k.ctrl && !k.alt && !k.nvda && !k.vo
+	plain := k.plain() && !k.cmd
 	switch {
-	case k.plain() && k.base == "Escape":
+	case plain && k.base == "Escape":
 		a.vo.findOpen = false
 		return handled("VoiceOver closed its Find field.")
-	case k.plain() && (k.base == "Enter" || k.base == "Return"):
+	case plain && (k.base == "Enter" || k.base == "Return"):
 		a.vo.findOpen = false
 		if a.vo.findField == "" {
 			return handled("VoiceOver closed its Find field: there was nothing to find.")
@@ -1832,7 +1833,7 @@ func voFindFieldKey(a *announcer, k key) (bool, *string, error) {
 		a.vo.find = a.vo.findField
 		a.vo.findHistory = voAddFindHistory(a.vo.findHistory, a.vo.find)
 		return voFindText(a, true)
-	case k.plain() && (k.base == "ArrowUp" || k.base == "ArrowDown"):
+	case plain && (k.base == "ArrowUp" || k.base == "ArrowDown"):
 		at, ok := voFindHistoryStep(a.vo.findHistory, a.vo.findAt, k.base == "ArrowUp")
 		if !ok {
 			sayVO(a, voSoundBoundary)
@@ -1843,6 +1844,10 @@ func voFindFieldKey(a *announcer, k key) (bool, *string, error) {
 		return handled(fmt.Sprintf("VoiceOver's Find field shows past search %d of %d: %q (Return finds it, Command+Backspace deletes it).", at+1, len(a.vo.findHistory), a.vo.findField))
 	case commandOnly && k.base == "Backspace":
 		if a.vo.findAt < 0 {
+			if a.vo.findField != "" {
+				// Typed text: Command-Delete deletes to the start of the line.
+				return edit("")
+			}
 			return handled("VoiceOver's Find field shows no past search to delete (ArrowUp / ArrowDown step through them): nothing happened.")
 		}
 		gone := a.vo.findHistory[a.vo.findAt]
@@ -1851,15 +1856,15 @@ func voFindFieldKey(a *announcer, k key) (bool, *string, error) {
 		a.vo.findHistory = voDeleteFindHistory(a.vo.findHistory, a.vo.findAt)
 		a.vo.findField, a.vo.findAt = "", -1
 		return handled(fmt.Sprintf("VoiceOver deleted the past search %q; its Find field is empty.", gone))
-	case k.plain() && k.base == "Backspace":
+	case plain && k.base == "Backspace":
 		r := []rune(a.vo.findField)
 		if len(r) == 0 {
 			return handled("VoiceOver's Find field is empty: nothing happened.")
 		}
 		return edit(string(r[:len(r)-1]))
-	case k.plain() && k.base == "Space":
+	case plain && k.base == "Space":
 		return edit(a.vo.findField + " ")
-	case k.isChar():
+	case k.isChar() && !k.cmd:
 		r := k.base
 		if k.shift {
 			r = strings.ToUpper(r)

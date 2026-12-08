@@ -1498,6 +1498,17 @@ func TestVoFindFieldKeys(t *testing.T) {
 	if len(a.vo.findHistory) != 0 {
 		t.Errorf("history %q after deleting both", a.vo.findHistory)
 	}
+	// Command keys are the text field's own, not typing or history steps;
+	// Command-Delete on typed text clears it.
+	a = &announcer{vo: &voState{findOpen: true, findAt: -1, findHistory: []string{"two"}, findField: "ab"}}
+	for _, key := range []string{"Command+a", "Command+ArrowUp", "Command+Escape", "Command+Enter"} {
+		if got := press(key); len(got) != 0 || a.vo.findField != "ab" || a.vo.findAt != -1 || !a.vo.findOpen {
+			t.Errorf("%s: said %q, field %q, at %d, open %v", key, got, a.vo.findField, a.vo.findAt, a.vo.findOpen)
+		}
+	}
+	if got := press("Command+Backspace"); len(got) == 0 || a.vo.findField != "" || len(a.vo.findHistory) != 1 {
+		t.Errorf("Command+Backspace on typed text: said %q, field %q, history %q", got, a.vo.findField, a.vo.findHistory)
+	}
 	// Characters only (no words), and Nothing.
 	a.vo.findField = ""
 	a.voText.typing = preset.VoiceOverTypingCharacters
