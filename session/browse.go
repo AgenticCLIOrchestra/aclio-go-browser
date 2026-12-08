@@ -2871,7 +2871,7 @@ func focusableAtCursor(a *announcer, buf *vbuf) (int, string, *preset.FocusedEle
 }
 
 // markFocused sets fe.Focused from whether the element (CDP object id) is
-// the document's active element.
+// the active element of its root (document or shadow root).
 func markFocused(s playwright.CDPSession, id string, fe *preset.FocusedElement) error {
 	var res struct {
 		Result struct {
