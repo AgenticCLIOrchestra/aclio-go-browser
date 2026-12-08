@@ -128,7 +128,7 @@ func voInTree(t *voTree, n int, state func(backend int) preset.AXState, fe *pres
 				st = state(nd.backend)
 			}
 			c := hintAncestor(nd.role, nd.name, st)
-			c.Caption = nd.caption
+			c.HasFigcaption = nd.hasFigcaption
 			ctx = append(ctx, c)
 		}
 	}
@@ -154,8 +154,8 @@ func voInBuffer(buf *vbuf, n int, fe *preset.FocusedElement) *preset.FocusedElem
 		if nd.internal != "" {
 			c.ChromeRole = nd.internal
 		}
-		if c.Role == "figure" && strings.TrimSpace(c.Name) == "" {
-			c.Caption = bufFigcaption(buf, p)
+		if c.Role == "figure" {
+			c.HasFigcaption = bufFigcaption(buf, p)
 		}
 		ctx = append(ctx, c)
 	}
@@ -165,21 +165,15 @@ func voInBuffer(buf *vbuf, n int, fe *preset.FocusedElement) *preset.FocusedElem
 	return &g
 }
 
-// bufFigcaption is the text of the <figcaption> of figure node i in buf (its
-// first one, through wrappers), as voFigcaption; "" for none.
-func bufFigcaption(buf *vbuf, i int) string {
+// bufFigcaption reports whether figure node i in buf has a <figcaption>
+// among its own children, as voFigcaption.
+func bufFigcaption(buf *vbuf, i int) bool {
 	for _, c := range buf.nodes[i].children {
-		nd := buf.nodes[c]
-		if nd.internal == "Figcaption" && !nd.ax.Ignored {
-			return buf.textOf(c)
-		}
-		if nd.ax.Ignored || nd.field.Role == "generic" || nd.field.Role == "none" {
-			if s := bufFigcaption(buf, c); s != "" {
-				return s
-			}
+		if nd := buf.nodes[c]; nd.internal == "Figcaption" && !nd.ax.Ignored {
+			return true
 		}
 	}
-	return ""
+	return false
 }
 
 // hintAncestor is an ancestor with role (an ARIA role, or Chromium's

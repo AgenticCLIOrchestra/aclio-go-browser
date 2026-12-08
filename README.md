@@ -293,9 +293,9 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   group, toolbar, form, article, figure, landmark or iframe with content (any group with items of its own) is an
   item of its own, with its items after it. A figure with no accessible name and no `<figcaption>` isn't: VoiceOver
   doesn't say "figure" for it, its contents (an image, its text) being the items in its place, and focus moving into
-  it says nothing for it, nor does a hint name it as the container; one named by `aria-label`, `aria-labelledby` or
-  its `<figcaption>` (whose text Chromium names it by on macOS) is said "<name>", "figure" (TetraLogical's VoiceOver
-  with Chrome; medium confidence). NVDA is unchanged. Each item is said as `preset.Announce` words it (name, value,
+  it says nothing for it, nor does a hint name it as the container; one named by `aria-label` or `aria-labelledby`,
+  or with a `<figcaption>` as a direct child (which only makes it count: Chromium names no figure from it, on macOS
+  either), is said "<name>" if it has one, "figure" (TetraLogical's VoiceOver with Chrome; medium confidence). NVDA is unchanged. Each item is said as `preset.Announce` words it (name, value,
   states, role, position, description: "Welcome", "heading level 1"; "Logo", "image"; "list"); a list group adds its
   count of list items ("list", "2 items"; heard in Safari and Chrome, Apple doesn't print it: medium confidence);
   an iframe is its title then "frame" ("Checkout", "frame"), an untitled one "frame" and its 1-based number among

@@ -184,15 +184,15 @@ func TestAnnounceRoles(t *testing.T) {
 		t.Errorf("Announce(button in a comment, a suggestion, …) = %q, want [\"Reply\" \"button\"]", got)
 	}
 	// Focus entering a figure with no name says nothing for it; a named
-	// figure (its figcaption) says its name and "figure".
+	// figure, or one with a figcaption, says "figure" (not the caption as a name).
 	inFigure := &FocusedElement{Role: ptr("link"), Name: ptr("Cat"), Context: []ContextItem{{Role: "figure"}}}
 	if got := Announce(inFigure, nil, ""); !reflect.DeepEqual(got, []string{"Cat", "link"}) {
 		t.Errorf("Announce(link in an unnamed figure) = %q, want [\"Cat\" \"link\"]", got)
 	}
 	nvdaUnnamed := AnnounceNVDA(nil, nil, inFigure, nil)
-	inFigure.Context[0].Caption = "My cat"
-	if got := Announce(inFigure, nil, ""); !reflect.DeepEqual(got, []string{"My cat", "figure", "Cat", "link"}) {
-		t.Errorf("Announce(link in a figure with a figcaption) = %q, want [\"My cat\" \"figure\" \"Cat\" \"link\"]", got)
+	inFigure.Context[0].HasFigcaption = true
+	if got := Announce(inFigure, nil, ""); !reflect.DeepEqual(got, []string{"figure", "Cat", "link"}) {
+		t.Errorf("Announce(link in a figure with a figcaption) = %q, want [\"figure\" \"Cat\" \"link\"]", got)
 	}
 	if got := AnnounceNVDA(nil, nil, inFigure, nil); !reflect.DeepEqual(got, nvdaUnnamed) {
 		t.Errorf("AnnounceNVDA(link in a figure with a figcaption) = %q, want %q: NVDA doesn't read the caption", got, nvdaUnnamed)

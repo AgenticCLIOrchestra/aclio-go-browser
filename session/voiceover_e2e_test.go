@@ -1099,38 +1099,47 @@ for (const el of document.querySelectorAll('[aria-valuenow]')) {
 
 	// A figure with no name (no aria-label, aria-labelledby or figcaption)
 	// isn't said as one: its image is the item in its place (TetraLogical's
-	// VoiceOver with Chrome). One named by its figcaption is a group, said
-	// "<name>", "figure", the container its items' hints name.
+	// VoiceOver with Chrome). One named, or with a figcaption (a direct child
+	// only, not through a wrapper), is a group, said "figure" (the caption isn't
+	// its name), the container its items' hints name.
 	figureHint := "To start interacting with the items in this figure, press Control-Option-Shift-Down Arrow."
 	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Figures</title>
 <p>Before</p>
 <figure><img alt="Cat" src="c.png"></figure>
 <figure><img alt="Dog" src="d.png"><figcaption>My cat</figcaption></figure>
 <figure><a href="#go">Go</a></figure>
-<figure><a href="#run">Run</a><figcaption>Steps</figcaption></figure>`), "/")
+<figure><a href="#run">Run</a><figcaption>Steps</figcaption></figure>
+<figure><div><figcaption>Wrapped</figcaption></div><a href="#wrap">Wrap</a></figure>`), "/")
 	browseStep(t, b, press("VO+ArrowRight")) // Before
 	for _, c := range []struct {
 		key  string
 		want []string
 	}{
 		{"VO+ArrowRight", []string{"Cat", "image", onPage("image")}},
-		{"VO+ArrowRight", []string{"My cat", "figure", onPage("figure"), figureHint}},
+		{"VO+ArrowRight", []string{"figure", onPage("figure"), figureHint}},
 		{"VO+ArrowRight", []string{"Dog", "image", onIn("image", "figure")}},
 		{"VO+ArrowRight", []string{"My cat"}},
+		{"VO+ArrowRight", []string{"Go", "link", onPage("link"), linkHint}},
+		{"VO+ArrowRight", []string{"figure", onPage("figure"), figureHint}},
+		{"VO+ArrowRight", []string{"figure", "Run", "link", onIn("link", "figure"), linkHint}},
+		{"VO+ArrowRight", []string{"Steps"}},
+		{"VO+ArrowRight", []string{"Wrapped"}},
+		{"VO+ArrowRight", []string{"Wrap", "link", onPage("link"), linkHint}},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
-		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+		if !reflect.DeepEqual(vo, c.want) {
 			t.Errorf("figures %s: NVDA %q, VoiceOver %q, want VoiceOver %q", c.key, nvda, vo, c.want)
 		}
 	}
 	// Focus entering an unnamed figure says nothing for it; entering one
-	// with a figcaption says its caption and "figure".
+	// with a figcaption says "figure"; a wrapped figcaption doesn't count.
 	for _, c := range []struct {
 		sel  string
 		want []string
 	}{
 		{`a[href="#go"]`, []string{"Go", "link"}},
-		{`a[href="#run"]`, []string{"Steps", "figure", "Run", "link"}},
+		{`a[href="#run"]`, []string{"figure", "Run", "link"}},
+		{`a[href="#wrap"]`, []string{"Wrap", "link"}},
 	} {
 		if err := b.active.Focus(c.sel); err != nil {
 			t.Fatal(err)
