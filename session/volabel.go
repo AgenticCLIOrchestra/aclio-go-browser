@@ -16,7 +16,10 @@ import (
 //     field's name, "Label" (voWords: Apple prints no words for the dialog,
 //     low confidence), and nothing as it saves or cancels. Escape cancels.
 //     Typed keys and type actions go into the field, as into the Find
-//     field (VO-F); VO keys stay VoiceOver's.
+//     field (VO-F); VO keys stay VoiceOver's. VO+F, a VO key that moves
+//     the VoiceOver cursor off the item, or one that opens a menu or
+//     keyboard help (VO+H+H included) closes the field unsaved, and the
+//     result says so.
 //   - "You can't create labels for toolbars or groups": on a group (an item
 //     VoiceOver interacts with, voGroup) or a toolbar, no field opens and
 //     nothing is said.

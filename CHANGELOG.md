@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - VoiceOver's VO+Slash, "Create a custom label" ([cpvokys07](https://support.apple.com/guide/voiceover/cpvokys07/mac), [vo27942](https://support.apple.com/guide/voiceover/vo27942/mac)), instead of the "not simulated" stub (`session/volabel.go`):
-  - On the element or link in the VoiceOver cursor it opens a label field, modelled on VO+F's Find field: VoiceOver says "Label" (low confidence: Apple prints no words for the dialog; `voWords`). Typed keys and `type` actions go into it, Return saves, Escape cancels, VO keys stay VoiceOver's
+  - On the element or link in the VoiceOver cursor it opens a label field, modelled on VO+F's Find field: VoiceOver says "Label" (low confidence: Apple prints no words for the dialog; `voWords`). Typed keys and `type` actions go into it, Return saves, Escape cancels, VO keys stay VoiceOver's, except that VO+F, a VO key that moves the VoiceOver cursor off the item, or one that opens a menu or keyboard help (VO+H+H included) closes the field unsaved, and the result says so ("VoiceOver's custom label field closed, unsaved.")
   - While a label exists, VoiceOver says it in place of the element's accessible name: focus speech, the VoiceOver cursor, VO+Fn+F3, the rotor and the Item Chooser. An unnamed icon button labelled "Close" is "Close", "button"
   - Labels are kept per tab and URL (its fragment aside), by the element's backendDOMNodeId, as hot spots and web spots are, for the session
   - VO+Slash again renames a label; saving an empty field removes it (Apple documents neither: low confidence)

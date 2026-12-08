@@ -1298,7 +1298,9 @@ From Apple's VoiceOver guide (navigation and general commands):
   [vo27942](https://support.apple.com/guide/voiceover/vo27942/mac)) opens a label field for the element or link in the
   VoiceOver cursor (`session/volabel.go`): VoiceOver says "Label" (low confidence: Apple prints no words for the
   dialog, `voWords`). Typed keys and `type` actions go into it, Return saves the label, Escape cancels; VO keys stay
-  VoiceOver's. While the label exists VoiceOver says it in place of the element's accessible name: focus speech, the
+  VoiceOver's. VO+F, a VO key that moves the VoiceOver cursor off the item, or one that opens a menu or keyboard help
+  (VO+H+H included) closes the field unsaved, and the result says so ("VoiceOver's custom label field closed,
+  unsaved."). While the label exists VoiceOver says it in place of the element's accessible name: focus speech, the
   VoiceOver cursor, VO+Fn+F3, the rotor and the Item Chooser (an unnamed icon button labelled "Close" is "Close",
   "button"). Labels are kept per tab and URL (its fragment aside), by the element's backendDOMNodeId, as hot spots are,
   for the session: an element the page replaces loses its label, as Apple says a moved one may. VO+Slash on a labelled
