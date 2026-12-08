@@ -1144,6 +1144,22 @@ func TestVoRotorEnabled(t *testing.T) {
 	}
 }
 
+// Opening the rotor or changing its list says "<Name> menu" and the selected
+// item, or "No items in", "<Name> menu" for an empty list (VoiceOver's "No
+// items in, Articles menu.").
+func TestVoRotorMenuSpeech(t *testing.T) {
+	m := &voMenu{lists: []voList{{name: "Headings", items: []voItem{{text: "Welcome heading level 1"}}}, {name: "Articles"}}}
+	voFilter(m)
+	if got, want := voRotorMenuSpeech(m), []string{"Headings menu", "Welcome heading level 1"}; !slices.Equal(got, want) {
+		t.Errorf("Headings: %q, want %q", got, want)
+	}
+	m.list = 1
+	voFilter(m)
+	if got, want := voRotorMenuSpeech(m), []string{"No items in", "Articles menu"}; !slices.Equal(got, want) {
+		t.Errorf("empty Articles: %q, want %q", got, want)
+	}
+}
+
 // The Actions menu lists Chromium's actions for an element, in its order:
 // Press for a clickable one, Decrement / Increment for a slider or spin
 // button, Show menu for a pop-up button or a <select>.
