@@ -2075,6 +2075,22 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	browseStep(t, b, typeKeys("Shut"))
 	step("Enter")
 	voOnly("VO+Fn+F3", []string{"Shut", "button"})
+	// VO+F and a VO key that moves the cursor close the open label field,
+	// unsaved, and the result says so.
+	for _, k := range []string{"VO+F", "VO+ArrowLeft"} {
+		step("VO+Slash")
+		browseStep(t, b, typeKeys("Zed"))
+		if _, _, res := step(k); len(res) != 1 || !strings.Contains(res[0], "custom label field closed, unsaved") {
+			t.Errorf("%s with the label field open: results %q", k, res)
+		}
+		if k == "VO+F" {
+			step("Escape") // closes the Find field
+		}
+		if k == "VO+ArrowLeft" {
+			step("VO+ArrowRight") // back to the button
+		}
+		voOnly("VO+Fn+F3", []string{"Shut", "button"})
+	}
 	// On a group (the main landmark, left with VO+Shift+ArrowUp) no field
 	// opens and nothing is said.
 	step("VO+Shift+ArrowUp")

@@ -593,7 +593,7 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 	if a.page != nil {
 		voCursorOf(a).keyTree = nil
 	}
-	var focus0, item0 = 0, ""
+	focus0, item0 := 0, ""
 	wasOpen := a.page != nil && a.vo != nil && a.vo.labelOpen
 	if wasOpen {
 		focus0, item0 = voCursorOf(a).focus, voCursorOf(a).item
@@ -601,6 +601,10 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 	ok, msg, err := voKeyCommand(a, k)
 	if wasOpen && a.vo.labelOpen && (voCursorOf(a).focus != focus0 || voCursorOf(a).item != item0) {
 		a.vo.labelOpen = false // the cursor left the item: the label field closes
+	}
+	if wasOpen && !a.vo.labelOpen && err == nil && msg != nil {
+		s := *msg + " VoiceOver's custom label field closed, unsaved."
+		msg = &s
 	}
 	if err == nil {
 		if left := voMultiSelectLeft(a); left != "" && msg != nil {
