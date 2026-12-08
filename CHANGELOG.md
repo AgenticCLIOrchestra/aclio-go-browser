@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A page load's say all (`readText(CURSOR.CARET)`, not started from a script) and the title before it are dropped in off, beeps (one beep each) and on-demand modes, and the cursor stays where the load put it: the top, the focused element, or where it was left
   - In on-demand mode a say all started from a key, and a skim reading resume of it, reads as in talk mode
   - VoiceOver, its page-load reading included, is unchanged
-- `TestSayAllSpeechMode`; `TestE2ESpeechMode` covers say all in beeps mode and page loads in on-demand and beeps modes
+- `TestSayAllSpeechMode`; `TestE2ESayAllBeepsOtherPaths` covers the review, table, field and rich editor say all in beeps mode; `TestE2ESpeechMode` covers say all in beeps mode and page loads in on-demand and beeps modes
 
 ### Changed
 - The README's "NVDA's speech mode" paragraph describes say all stalling and the cursor staying put

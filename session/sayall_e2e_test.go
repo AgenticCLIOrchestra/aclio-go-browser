@@ -395,7 +395,7 @@ func TestE2ESayAllBeepsOtherPaths(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
 		fmt.Fprint(w, `<!doctype html><title>Mixed</title><table><tr><th>Name</th><th>Score</th></tr><tr><td>Ann</td><td>1</td></tr></table><textarea aria-label="Notes">One. Two.
-Three</textarea>`)
+Three</textarea><div contenteditable="true" role="textbox" aria-label="Rich">Alpha. Beta.</div>`)
 	}))
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
@@ -420,11 +420,23 @@ Three</textarea>`)
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
 	b.active.Evaluate(`() => document.querySelector('textarea').setSelectionRange(0, 0)`)
 	check("field say all", "NVDA+ArrowDown")
+	if b.nvda.sayAllWaiting != sayAllFieldWaiting {
+		t.Errorf("after the field say all: waiting %v, want the field's", b.nvda.sayAllWaiting)
+	}
 	// The caret stayed, and the next key stops the waiting say all.
 	if nvda, _, _ := browseStep(t, b, press("ArrowRight")); len(nvda) == 0 || nvda[len(nvda)-1] != "(beep)" {
 		t.Errorf("after the field say all: NVDA %q", nvda)
 	}
 	if pos, _ := b.active.Evaluate(`() => document.querySelector('textarea').selectionStart`); fmt.Sprint(pos) != "1" {
 		t.Errorf("caret %v, want 1: the dropped say all must not have moved it", pos)
+	}
+	if b.nvda.sayAllWaiting != sayAllNotWaiting {
+		t.Errorf("after the next key: waiting %v, want none", b.nvda.sayAllWaiting)
+	}
+	browseStep(t, b, press("Tab"))
+	b.active.Evaluate(`() => { const r = document.createRange(), e = document.querySelector('[contenteditable]'); r.setStart(e.firstChild, 0); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r) }`)
+	check("rich say all", "NVDA+ArrowDown")
+	if off, _ := b.active.Evaluate(`() => getSelection().anchorOffset`); fmt.Sprint(off) != "0" {
+		t.Errorf("rich editor caret %v, want 0: the dropped say all must not have moved it", off)
 	}
 }
