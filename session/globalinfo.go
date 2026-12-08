@@ -89,17 +89,30 @@ const screenRectJS = `function () {
 // object's location (NVDAObject.location) has it: a document, or its body or
 // root element (what document.activeElement gives with nothing focused), is
 // its web area, whose bounds in Chromium are the window's inner area (the
-// viewport); anything else as screenRectJS.
+// viewport, a frame's document its frame's view); anything else as
+// screenRectJS.
 const objectRectJS = `function () {
   const doc = this.nodeType === 9 ? this : this.ownerDocument;
   if (doc && (this === doc || this === doc.body || this === doc.documentElement)) {
     const w = doc.defaultView || window;
     if (!w.innerWidth && !w.innerHeight) return { OK: false };
+    // A frame's window has the top window's place and outer size but its
+    // own inner size: the place is the top window's, plus the offsets of the
+    // frame elements up to it.
+    let top = w, offX = 0, offY = 0;
+    try {
+      while (top.frameElement) {
+        const r = top.frameElement.getBoundingClientRect();
+        offX += r.left + top.frameElement.clientLeft;
+        offY += r.top + top.frameElement.clientTop;
+        top = top.parent;
+      }
+    } catch (e) {}
     const dpr = w.devicePixelRatio || 1;
-    const frameX = Math.max(0, (w.outerWidth - w.innerWidth) / 2);
-    const frameY = Math.max(0, w.outerHeight - w.innerHeight - frameX);
+    const frameX = Math.max(0, (top.outerWidth - top.innerWidth) / 2);
+    const frameY = Math.max(0, top.outerHeight - top.innerHeight - frameX);
     return {
-      X: (w.screenX + frameX) * dpr, Y: (w.screenY + frameY) * dpr,
+      X: (top.screenX + frameX + offX) * dpr, Y: (top.screenY + frameY + offY) * dpr,
       W: w.innerWidth * dpr, H: w.innerHeight * dpr,
       ScreenW: w.screen.width * dpr, ScreenH: w.screen.height * dpr, OK: true,
     };

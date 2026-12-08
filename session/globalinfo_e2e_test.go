@@ -47,12 +47,14 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 			t.Errorf("NVDA+NumpadDecimal pressed again (%d): NVDA %q, want the document's edges, %q", i+1, got, viewport)
 		}
 	}
-	if got, _, _ := browseStep(t, b, press("NVDA+Shift+NumpadDecimal")); !reflect.DeepEqual(got, nvda) {
+	got, _, _ := browseStep(t, b, press("NVDA+Shift+NumpadDecimal"))
+	if !reflect.DeepEqual(got, nvda) {
 		t.Errorf("NVDA+Shift+NumpadDecimal: NVDA %q, want the review cursor's place, %q", got, nvda)
 	}
 	// Pressed again, the navigator object's edges: the heading the review
 	// cursor is on.
-	if got, want := pressedAgain(t, b, "NVDA+Shift+NumpadDecimal"), []string{edgesOf(t, b, "h1")}; !reflect.DeepEqual(got, want) {
+	got, _, _ = browseStep(t, b, press("NVDA+Shift+NumpadDecimal"))
+	if want := []string{edgesOf(t, b, "h1")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA+Shift+NumpadDecimal pressed again: NVDA %q, want the navigator object's edges, %q", got, want)
 	}
 	if nvda, _, results := browseStep(t, b, press("NVDA+b")); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "not simulated") {
@@ -93,16 +95,10 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+NumpadDecimal")); len(nvda) != 1 || !strings.HasPrefix(nvda[0], "Positioned at ") {
 		t.Errorf("NVDA+NumpadDecimal on the button: NVDA %q", nvda)
 	}
-	if got, want := pressedAgain(t, b, "NVDA+NumpadDecimal"), []string{edgesOf(t, b, "#go")}; !reflect.DeepEqual(got, want) {
+	got, _, _ = browseStep(t, b, press("NVDA+NumpadDecimal"))
+	if want := []string{edgesOf(t, b, "#go")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA+NumpadDecimal pressed again on the button: NVDA %q, want %q", got, want)
 	}
-}
-
-// pressedAgain presses key, the key just pressed, again: what NVDA said.
-func pressedAgain(t *testing.T, b *Browser, key string) []string {
-	t.Helper()
-	nvda, _, _ := browseStep(t, b, press(key))
-	return nvda
 }
 
 // edgesOf is NVDA's object location message for the element selector
