@@ -1080,6 +1080,10 @@ focused element, as NVDA does. They change nothing, and the key doesn't reach th
   (`reportReviewCursorLocation`) gives the review cursor's, or, reviewing an object, its edges as parts of the screen
   ("Object edges positioned 2.0 percent from left edge of screen, …"). Screen pixels are the page's CSS pixels offset
   by the window's place and frame, times the device pixel ratio. With no location, "No location information".
+  Pressed again (and a third time; `caretPos_currentDimensions` and `navigatorObject_currentDimensions`), NVDA+Numpad
+  Delete gives the focus object's edges (`reportFocusObjectLocation`: the focused element's, or with nothing focused
+  the document's, its web area's, the viewport) and NVDA+Shift+Numpad Delete the navigator object's
+  (`reportCurrentNavigatorObjectLocation`), "Object edges positioned …".
 - **NVDA+B** (`speakForeground`) isn't simulated: it reads every object in the browser window, Chrome's own toolbars
   and tabs included, which the simulation doesn't have.
 
