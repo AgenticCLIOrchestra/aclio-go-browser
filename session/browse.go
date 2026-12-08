@@ -2864,9 +2864,6 @@ func focusableAtCursor(a *announcer, buf *vbuf) (int, string, *preset.FocusedEle
 	if err != nil || fe == nil {
 		return -1, "", nil, err
 	}
-	if err := markFocused(a.cdp, res.Object.ObjectID, fe); err != nil {
-		return -1, "", nil, err
-	}
 	return n, res.Object.ObjectID, fe, nil
 }
 
@@ -2933,8 +2930,14 @@ func focusKept(a *announcer, id int, obj string) (bool, error) {
 // focus mode, by itself (so focus moving on brings it back).
 func caretPassThrough(a *announcer, buf *vbuf) error {
 	n, obj, fe, err := focusableAtCursor(a, buf)
-	if err != nil || n < 0 || embeddedApp(buf, n) || !preset.NVDAShouldPassThroughOnActivate(fe) {
+	if err != nil || n < 0 || embeddedApp(buf, n) {
 		return err
+	}
+	if err := markFocused(a.cdp, obj, fe); err != nil {
+		return err
+	}
+	if !preset.NVDAShouldPassThroughOnActivate(fe) {
+		return nil
 	}
 	if err := focusSilently(a, buf.nodes[n].ax.BackendNodeID, obj); err != nil {
 		return err
