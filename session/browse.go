@@ -2880,7 +2880,7 @@ func markFocused(s playwright.CDPSession, id string, fe *preset.FocusedElement) 
 	}
 	if err := cdpSend(s, "Runtime.callFunctionOn", map[string]any{
 		"objectId":            id,
-		"functionDeclaration": "function () { return document.activeElement === this; }",
+		"functionDeclaration": "function () { return this.getRootNode().activeElement === this; }",
 		"returnByValue":       true,
 	}, &res); err != nil {
 		return err
