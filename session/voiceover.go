@@ -2526,7 +2526,10 @@ func voFlat(t *voTree, c int, out []int) []int {
 // voTreeText is node i's text: a static text's, or the static text inside it,
 // with the word VoiceOver says before a deletion's, insertion's,
 // highlight's, … inside it (voRunWord; not node i's own).
-func voTreeText(t *voTree, i int) string {
+func voTreeText(t *voTree, i int) string { return voTreeTextWords(t, i, true) }
+
+// voTreeTextWords is voTreeText with the run words only when words is set.
+func voTreeTextWords(t *voTree, i int, words bool) string {
 	var parts []string
 	var walk func(int)
 	walk = func(n int) {
@@ -2540,7 +2543,7 @@ func voTreeText(t *voTree, i int) string {
 		if nd.role == "ListMarker" {
 			return
 		}
-		if w := voRunWord(t, n); w != "" && n != i {
+		if w := voRunWord(t, n); words && w != "" && n != i {
 			before := len(parts)
 			for _, c := range nd.children {
 				walk(c)
@@ -4276,7 +4279,11 @@ const voLineJS = `function () {
 
 // voItemText is item n's text, as the text commands read it: a static
 // text's, else its name, else the text inside it.
-func voItemText(t *voTree, n int) string {
+func voItemText(t *voTree, n int) string { return voItemTextWords(t, n, false) }
+
+// voItemTextWords is voItemText, with the words of the runs inside it when
+// words is set (VO-L, VO-P and VO-S; VO-W and VO-C read only the text).
+func voItemTextWords(t *voTree, n int, words bool) string {
 	node := t.nodes[n]
 	if node.role == "StaticText" {
 		return collapseSpace(node.name)
@@ -4284,7 +4291,7 @@ func voItemText(t *voTree, n int) string {
 	if s := collapseSpace(node.name); s != "" {
 		return s
 	}
-	return voTreeText(t, n)
+	return voTreeTextWords(t, n, words)
 }
 
 // voLinkWord is what the text commands (VO-L, VO-P, VO-S) say before a
@@ -4309,7 +4316,7 @@ func voLinkWordOf(t *voTree) string {
 // voItemLine is item n's text (voItemText) as VO-L, VO-P and VO-S read
 // it, "link" before a link's.
 func voItemLine(t *voTree, n int) string {
-	s := voItemText(t, n)
+	s := voItemTextWords(t, n, true)
 	if t.nodes[n].role == "StaticText" {
 		s = voStaticText(t, n)
 	}

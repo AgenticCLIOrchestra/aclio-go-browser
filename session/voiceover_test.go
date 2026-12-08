@@ -276,6 +276,22 @@ func TestVoTreeItems(t *testing.T) {
 	if got := voItemText(runs, runs.byID["3"]); got != "$10" {
 		t.Errorf("deletion text %q (VO-W's, VO-C's: no word)", got)
 	}
+	// A suggestion wrapping an insertion: VO-W and VO-C read the text, not
+	// the insertion's word; VO-L still says it.
+	nest := voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "Shop", "2"),
+		voAXNode("2", "paragraph", false, "", "2t", "6"),
+		voAXNode("2t", "StaticText", true, "Sale"),
+		voAXNode("6", "suggestion", false, "", "7"),
+		voAXNode("7", "insertion", false, "", "7t"),
+		voAXNode("7t", "StaticText", true, "soon"),
+	})
+	if got := voItemText(nest, nest.byID["6"]); got != "soon" {
+		t.Errorf("suggestion text %q, want \"soon\"", got)
+	}
+	if got := voItemLine(nest, nest.byID["6"]); got != "suggestion insertion soon" {
+		t.Errorf("suggestion line %q", got)
+	}
 	if got := voListItemCount(tr, list); got != 2 {
 		t.Errorf("list item count %d, want 2", got)
 	}
