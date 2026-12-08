@@ -166,6 +166,12 @@ func TestAnnounceNVDAContext(t *testing.T) {
 		}
 	}
 
+	// With an aria-roledescription it is content, even unnamed.
+	rd := &FocusedElement{Role: ptr("link"), Name: ptr("docs"), NodeID: 2, Context: []ContextItem{{Role: "paragraph", State: AXState{RoleDescription: ptr("note")}}}}
+	if got, want := AnnounceNVDA(nil, nil, rd, nil), []string{"note", "docs", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("link in paragraph with roledescription = %q, want %q", got, want)
+	}
+
 	// A menu bar, a menu and a menu item say nothing as focus enters them:
 	// NVDA cancels its speech instead, cutting off what it said before.
 	file := &FocusedElement{Role: ptr("menuitem"), Name: ptr("File"), NodeID: 20, Context: []ContextItem{
