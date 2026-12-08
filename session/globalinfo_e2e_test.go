@@ -2,9 +2,6 @@ package session
 
 import (
 	"encoding/json"
-	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -108,18 +105,15 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 // the iframe's content box, inside its border and padding.
 func TestE2EGlobalInfoFrameEdges(t *testing.T) {
 	e2e(t)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-		fmt.Fprint(w, `<!doctype html><title>Framed</title><body style="margin:0">
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Framed</title><body style="margin:0">
 <iframe title="Box" style="position:absolute;left:400px;top:300px;width:300px;height:150px;border:5px solid;padding:20px;box-sizing:content-box" srcdoc="<p>Inside</p>"></iframe>
-<div id="box" style="position:absolute;left:425px;top:325px;width:300px;height:150px"></div>`)
-	}))
-	t.Cleanup(srv.Close)
-	b := openAnnouncing(t, srv, "/")
+<div id="box" style="position:absolute;left:425px;top:325px;width:300px;height:150px"></div>`), "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	browseStep(t, b, press("ArrowDown"))
 	nvda, _, _ := browseStep(t, b, press("NVDA+Numpad8"))
-	t.Logf("NVDA+Numpad8: %q", nvda)
+	if !reflect.DeepEqual(nvda, []string{"document"}) {
+		t.Fatalf("NVDA+Numpad8: NVDA %q, want the frame's document", nvda)
+	}
 	if got, _, _ := browseStep(t, b, press("NVDA+Shift+NumpadDecimal")); len(got) != 1 || !strings.HasPrefix(got[0], "Positioned at ") {
 		t.Fatalf("NVDA+Shift+NumpadDecimal: NVDA %q", got)
 	}

@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - NVDA+Numpad Delete (`reportFocusObjectLocation`): the focus object's edges, the focused element's, or with nothing focused the document's, whose location in Chromium is its web area's: the viewport (the window's inner area), not the body's box
   - NVDA+Shift+Numpad Delete (`reportCurrentNavigatorObjectLocation`): the navigator object's edges, the object NVDA+Numpad 5 reads
   - Spoken on demand too. VoiceOver is unchanged
-- `TestLocationMessages` and `TestE2EGlobalInfoCommands` cover the second presses: the document with nothing focused, the heading under the review cursor, a focused button
+- `TestLocationMessages` and `TestE2EGlobalInfoCommands` cover the second presses: the document with nothing focused, the heading under the review cursor, a focused button; `TestE2EGlobalInfoFrameEdges` a frame's document, measured as its frame's view: the iframe's content box, border and padding included
 
 ## [0.225.0] - 2026-12-08
 
