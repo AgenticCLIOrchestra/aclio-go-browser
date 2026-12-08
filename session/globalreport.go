@@ -158,26 +158,13 @@ func sayNavigatorLocation(a *announcer, st *nvdaState) error {
 	return sayObjectLocation(a, id)
 }
 
-// viewportRectJS is the document's own box in screen pixels (screenRect):
-// Chromium's root web area is the part of the window the page is shown in.
-const viewportRectJS = `(() => {
-  const dpr = window.devicePixelRatio || 1;
-  const frameX = Math.max(0, (window.outerWidth - window.innerWidth) / 2);
-  const frameY = Math.max(0, window.outerHeight - window.innerHeight - frameX);
-  return {
-    X: (window.screenX + frameX) * dpr, Y: (window.screenY + frameY) * dpr,
-    W: window.innerWidth * dpr, H: window.innerHeight * dpr,
-    ScreenW: window.screen.width * dpr, ScreenH: window.screen.height * dpr, OK: window.innerWidth > 0 || window.innerHeight > 0,
-  };
-})()`
-
 // sayFocusLocation says where the focus object is
 // (reportFocusObjectLocation): the focused element, or with nothing
 // focused, the document.
 func sayFocusLocation(a *announcer) error {
 	if a.last == nil {
 		var r screenRect
-		if err := evalValue(a, viewportRectJS, &r); err != nil {
+		if err := evalValue(a, `(`+objectRectJS+`).call(document)`, &r); err != nil {
 			return err
 		}
 		if !r.OK {

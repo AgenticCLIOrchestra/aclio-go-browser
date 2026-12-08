@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - NVDA+Numpad Delete and NVDA+Shift+Numpad Delete pressed again (laptop NVDA+Delete and NVDA+Shift+Delete), as `script_caretPos_currentDimensions` and `script_navigatorObject_currentDimensions` do with `getLastScriptRepeatCount() > 0` (a third press too): the object's `locationText`, "Object edges positioned … percent from left edge of screen, …", or "No location information". Before, the second press repeated the first
   - NVDA+Numpad Delete (`reportFocusObjectLocation`): the focus object's edges, the focused element's, or with nothing focused the document's, whose location in Chromium is its web area's: the viewport (the window's inner area), not the body's box
   - NVDA+Shift+Numpad Delete (`reportCurrentNavigatorObjectLocation`): the navigator object's edges, the object NVDA+Numpad 5 reads
+  - `sayObjectLocation` measures with `objectRectJS`, so the bindable `reportCurrentNavigatorObjectLocation` script (`NVDASettings.Gestures`) changed too: with the navigator on a document, or a frame's document, it gives the viewport, or the frame's content box, not the body's box
   - Spoken on demand too. VoiceOver is unchanged
 - `TestLocationMessages` and `TestE2EGlobalInfoCommands` cover the second presses: the document with nothing focused, the heading under the review cursor, a focused button; `TestE2EGlobalInfoFrameEdges` a frame's document, measured as its frame's view: the iframe's content box, border and padding included
 
