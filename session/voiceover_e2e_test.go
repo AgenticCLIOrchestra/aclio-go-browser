@@ -83,9 +83,9 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 		{"ArrowRight", []string{"No items in", "Articles menu"}},
 		{"ArrowRight", []string{"Headings menu", "Welcome heading level 1"}},
 		{"ArrowDown", []string{"Products heading level 2"}},
-		{"Enter", []string{"Products heading level 2"}},
-		{"VO+Command+ArrowDown", []string{"Prices heading level 2"}},
-		{"VO+Command+ArrowUp", []string{"Products heading level 2"}},
+		{"Enter", []string{"Products heading level 2", onIn("heading level 2", "main")}},
+		{"VO+Command+ArrowDown", []string{"Prices heading level 2", onIn("heading level 2", "main")}},
+		{"VO+Command+ArrowUp", []string{"Products heading level 2", onIn("heading level 2", "main")}},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
 		if !reflect.DeepEqual(vo, c.want) || len(nvda) != 0 {
@@ -114,10 +114,10 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"VO+Command+N", []string{"Prices heading level 2"}},
-		{"VO+Command+Shift+N", []string{"Products heading level 2"}},
-		{"VO+Command+N", []string{"Prices heading level 2"}},
-		{"VO+Command+N", []string{"Details heading level 3"}},
+		{"VO+Command+N", []string{"Prices heading level 2", onIn("heading level 2", "main")}},
+		{"VO+Command+Shift+N", []string{"Products heading level 2", onIn("heading level 2", "main")}},
+		{"VO+Command+N", []string{"Prices heading level 2", onIn("heading level 2", "main")}},
+		{"VO+Command+N", []string{"Details heading level 3", onIn("heading level 3", "main")}},
 		{"VO+Command+N", []string{voSoundNotFound}},
 		{"VO+Shift+I", []string{"4 headings, 3 links, 1 form control, 0 tables, 2 landmarks"}},
 		{"VO+Command+F", []string{voSoundNotFound}}, // no frames
@@ -130,31 +130,31 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 		{"VO+Command+1", []string{voSoundNotFound}},
 		{"VO+Shift+X", []string{voSoundNotFound}},
 		{"VO+Shift+1", []string{"Hot spot 1 set"}}, // on Details
-		{"VO+Command+Shift+N", []string{"Prices heading level 2"}},
+		{"VO+Command+Shift+N", []string{"Prices heading level 2", onIn("heading level 2", "main")}},
 		{"VO+Shift+2", []string{"Hot spot 2 set"}},
 		{"VO+Command+1", []string{"Details heading level 3"}}, // the cursor stays on Prices
 		{"VO+{", []string{voSoundNotFound}},
-		{"VO+}", []string{"Details heading level 3"}},
+		{"VO+}", []string{"Details heading level 3", onIn("heading level 3", "main")}},
 		{"VO+}", []string{voSoundNotFound}},
-		{"VO+{", []string{"Prices heading level 2"}},
-		{"VO+1", []string{"Details heading level 3"}},
+		{"VO+{", []string{"Prices heading level 2", onIn("heading level 2", "main")}},
+		{"VO+1", []string{"Details heading level 3", onIn("heading level 3", "main")}},
 		{"VO+Shift+1", []string{"Hot spot 1 removed"}},
 		{"VO+1", []string{voSoundNotFound}},
-		{"VO+2", []string{"Prices heading level 2"}},
+		{"VO+2", []string{"Prices heading level 2", onIn("heading level 2", "main")}},
 		// Window spots: VO+] / VO+[ move over all of them, the web spots set
 		// (the end paragraph) and the auto web spots (headings, landmarks);
 		// VO+Command+] / [ over the web spots alone.
 		{"VO+Command+Shift+}", []string{"Web spot created"}}, // on Prices
-		{"VO+Command+N", []string{"Details heading level 3"}},
+		{"VO+Command+N", []string{"Details heading level 3", onIn("heading level 3", "main")}},
 		{"VO+ArrowRight", []string{"The end."}},
 		{"VO+Command+Shift+}", []string{"Web spot created"}},
-		{"VO+[", []string{"Details heading level 3"}},
-		{"VO+[", []string{"Prices heading level 2"}},
-		{"VO+[", []string{"Products heading level 2"}},
-		{"VO+]", []string{"Prices heading level 2"}},
+		{"VO+[", []string{"Details heading level 3", onIn("heading level 3", "main")}},
+		{"VO+[", []string{"Prices heading level 2", onIn("heading level 2", "main")}},
+		{"VO+[", []string{"Products heading level 2", onIn("heading level 2", "main")}},
+		{"VO+]", []string{"Prices heading level 2", onIn("heading level 2", "main")}},
 		{"VO+Command+]", []string{"The end."}},
 		{"VO+]", []string{voSoundNotFound}},
-		{"VO+Command+[", []string{"Prices heading level 2"}},
+		{"VO+Command+[", []string{"Prices heading level 2", onIn("heading level 2", "main")}},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		if !reflect.DeepEqual(vo, c.want) || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "reach") {
@@ -326,7 +326,7 @@ func TestE2EVoiceOverRotorKeys(t *testing.T) {
 		t.Errorf("VO+Command+ArrowLeft: VoiceOver %q", vo)
 	}
 	// From the focused shop link, back to the heading before it.
-	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowUp")); !reflect.DeepEqual(vo, []string{"Products heading level 2"}) {
+	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowUp")); !reflect.DeepEqual(vo, []string{"Products heading level 2", onIn("heading level 2", "main")}) {
 		t.Errorf("VO+Command+ArrowUp: VoiceOver %q", vo)
 	}
 	if keys := pageKeys(t, b); len(keys) != 0 {

@@ -1451,6 +1451,9 @@ func voJump(a *announcer, buf *vbuf, it voItem) error {
 		processLocked(a) // its focus event speaks it
 	} else {
 		sayVO(a, it.text)
+		if buf.nodes[it.node].internal != "StaticText" {
+			noteItemHint(a, voLandedGroup(a, id, voInBuffer(buf, it.node, objectElement(buf, it.node))))
+		}
 	}
 	if id != 0 {
 		voCursorOf(a).focus = id
