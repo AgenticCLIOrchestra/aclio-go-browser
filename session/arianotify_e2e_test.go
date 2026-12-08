@@ -2,8 +2,6 @@ package session
 
 import (
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -93,12 +91,7 @@ func testAriaNotifySayAll(t *testing.T) {
 	for i := 1; i <= 15; i++ {
 		fmt.Fprintf(&page, "<p>Line %d</p>", i)
 	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-		fmt.Fprint(w, page.String())
-	}))
-	t.Cleanup(srv.Close)
-	b := openAnnouncing(t, srv, "/")
+	b := openAnnouncing(t, pageServer(t, page.String()), "/")
 	if v, err := b.active.Evaluate(`() => typeof document.ariaNotify`); err != nil || v != "function" {
 		t.Skipf("this Chromium has no ariaNotify (%v)", v)
 	}
