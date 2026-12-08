@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.232.0] - 2026-12-08
+
+### Added
+- VoiceOver's Find field (VO+F) echoes what is typed in it, as VoiceOver does in any text field (the search panel is a native macOS text field): each key goes through `voiceOverEdit` (`session/voiceover_editing.go`) at the session's `VoiceOverTypingEcho`, capitals, punctuation and phonetics settings ("t", "w", "o" for typing "two", then "two" when a space finishes the word, by default), and Backspace says the deleted character as `VoiceOverDeleting` has it. Before, typing was silent until Enter. Nothing reaches the page or NVDA, as before
+- VoiceOver's own past searches, as Apple has them ([Use VoiceOver to navigate by Find](https://support.apple.com/guide/voiceover/vo14100/mac): "To review past searches, press VO-F to display the search panel, then press the Up Arrow or Down Arrow key", "Repeat a previous search: Press Return", "Delete a search: Press Command-Delete"): kept for the session, most recent first, without duplicates (any case, as the search), at most 20 (`voAddFindHistory`, `voFindHistoryMax`). In the open Find field ArrowUp / ArrowDown step through them, each said by its text alone and put in the field, "(sound: boundary)" past either end; Return finds the one shown, as Enter does; Command+Backspace (`Meta+Backspace`) deletes it and leaves the field empty (the deletion is echoed as `VoiceOverDeleting` has it; on typed text, with no past search shown, it clears the text the same way; other Command keys and Fn keys do nothing in the field)
+  - Low confidence: Apple prints no words for these, so the entry's text alone, the boundary sound, the cap (NVDA's 20) and the field left empty after a deletion are guesses
+  - Separate from NVDA's Find history (`browseState.findHistory`): NVDA's Find dialog and its history are unchanged
+- `TestVoFindHistory` (order, dedupe, cap, stepping, deleting, edges), `TestVoFindFieldKeys`; `TestE2EVoiceOverFindCommands` now expects the echo ("t", "w", "x", the deleted "x", "o") before "Two" on Enter, and ArrowUp recalling "two", Return finding it again
+
+### Fixed
+- VO+F then Escape (or Enter on an empty field) no longer forgets the last search: the field's text is kept apart from the text searched last, so VO+G / VO+Shift+G keep finding the previous search, as on a Mac. Before, VO+G then said "(sound: not found)"
+
 ## [0.231.0] - 2026-12-08
 
 ### Added
@@ -2853,6 +2865,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.232.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.231.0...v0.232.0
 [0.231.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.4...v0.231.0
 [0.230.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.3...v0.230.4
 [0.230.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.2...v0.230.3

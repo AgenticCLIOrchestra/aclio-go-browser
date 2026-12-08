@@ -126,10 +126,15 @@ type voState struct {
 	menu *voMenu
 	// arrows and single are arrow-key and single-key Quick Nav.
 	arrows, single bool
-	// find is VoiceOver's Find field while it is open (findOpen), and the
-	// text searched last.
-	find     string
-	findOpen bool
+	// find is the text VoiceOver searched last (VO-G finds it again);
+	// findField is the text of its Find field while it is open (findOpen).
+	find, findField string
+	findOpen        bool
+	// findHistory is VoiceOver's own list of past searches for the session,
+	// most recent first (voAddFindHistory), apart from NVDA's; findAt is the
+	// entry the open Find field shows (ArrowUp / ArrowDown), -1 for none.
+	findHistory []string
+	findAt      int
 	// lastSpeech is the text of VoiceOver's last utterance, which VO-Z
 	// repeats and VO-Shift-C copies (rememberVoiceOverSpeech).
 	lastSpeech []string
@@ -707,9 +712,9 @@ func voKeyCommand(a *announcer, k key) (bool, *string, error) {
 	case shiftVO && base == "q":
 		return handled(voToggleArrows(a))
 	case plainVO && base == "f":
-		a.vo.findOpen, a.vo.find = true, ""
+		a.vo.findOpen, a.vo.findField, a.vo.findAt = true, "", -1
 		sayVO(a, "Find")
-		return handled("VoiceOver opened its Find field: type the text and press Enter to find it from the VoiceOver cursor (Escape closes it); VO+G / VO+Shift+G then find it again, forwards / backwards.")
+		return handled("VoiceOver opened its Find field: type the text and press Enter to find it from the VoiceOver cursor (Escape closes it); ArrowUp / ArrowDown step through past searches, Command+Backspace deletes the one shown; VO+G / VO+Shift+G then find it again, forwards / backwards.")
 	case (plainVO || shiftVO) && base == "g":
 		if a.vo.find == "" {
 			sayVO(a, voSoundNotFound)
@@ -1757,36 +1762,117 @@ func voSingleKey(a *announcer, k key) (bool, *string, error) {
 	return handled("Not a single-key Quick Nav key: VoiceOver kept it from the page, and nothing happened.")
 }
 
-// voFindFieldKey is a key typed into VoiceOver's open Find field.
+// voFindHistoryMax is how many past searches VoiceOver's Find field keeps
+// (Apple gives no number: low confidence, NVDA's findHistoryMax).
+const voFindHistoryMax = 20
+
+// voAddFindHistory is history (most recent first) with text searched now:
+// first, an earlier entry of the same text (any case, as the search) dropped,
+// at most voFindHistoryMax kept.
+func voAddFindHistory(history []string, text string) []string {
+	out := []string{text}
+	for _, h := range history {
+		if !strings.EqualFold(h, text) && len(out) < voFindHistoryMax {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// voFindHistoryStep is the entry of history (most recent first) the Find
+// field shows after ArrowUp (older: an older search) or ArrowDown from entry
+// at (-1: the field's own text, before the most recent), and false past
+// either end, where the field keeps at.
+func voFindHistoryStep(history []string, at int, older bool) (int, bool) {
+	next := at - 1
+	if older {
+		next = at + 1
+	}
+	if next < 0 || next >= len(history) {
+		return at, false
+	}
+	return next, true
+}
+
+// voDeleteFindHistory is history without entry at (history itself for no
+// such entry).
+func voDeleteFindHistory(history []string, at int) []string {
+	if at < 0 || at >= len(history) {
+		return history
+	}
+	return slices.Delete(slices.Clone(history), at, at+1)
+}
+
+// voFindFieldKey is a key typed into VoiceOver's open Find field, a native
+// macOS text field: typing and deleting are echoed as in any text field
+// (voiceOverEdit, at the session's typing and deleting settings), and
+// ArrowUp / ArrowDown, Return and Command-Delete review, repeat and delete
+// past searches, as Apple has them. Nothing reaches the page or NVDA.
 func voFindFieldKey(a *announcer, k key) (bool, *string, error) {
 	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
+	// edit sets the field's text, the caret at its end, echoing the change.
+	edit := func(text string) (bool, *string, error) {
+		old := a.vo.findField
+		a.vo.findField, a.vo.findAt = text, -1
+		n, m := utf8.RuneCountInString(old), utf8.RuneCountInString(text)
+		sayVoiceOver(a, voiceOverEdit(voSpeechOf(a),
+			fieldCaret{Text: old, Start: n, End: n}, fieldCaret{Text: text, Start: m, End: m})...)
+		return handled("VoiceOver's Find field: " + text)
+	}
+	commandOnly := (k.meta || k.cmd) && !k.shift && !k.ctrl && !k.alt && !k.nvda && !k.vo && !k.fn
+	plain := k.plain() && !k.cmd && !k.fn
 	switch {
-	case k.plain() && k.base == "Escape":
+	case plain && k.base == "Escape":
 		a.vo.findOpen = false
 		return handled("VoiceOver closed its Find field.")
-	case k.plain() && k.base == "Enter":
+	case plain && (k.base == "Enter" || k.base == "Return"):
 		a.vo.findOpen = false
-		if a.vo.find == "" {
+		if a.vo.findField == "" {
 			return handled("VoiceOver closed its Find field: there was nothing to find.")
 		}
+		a.vo.find = a.vo.findField
+		a.vo.findHistory = voAddFindHistory(a.vo.findHistory, a.vo.find)
 		return voFindText(a, true)
-	case k.plain() && k.base == "Backspace":
-		if r := []rune(a.vo.find); len(r) > 0 {
-			a.vo.find = string(r[:len(r)-1])
+	case plain && (k.base == "ArrowUp" || k.base == "ArrowDown"):
+		at, ok := voFindHistoryStep(a.vo.findHistory, a.vo.findAt, k.base == "ArrowUp")
+		if !ok {
+			sayVO(a, voSoundBoundary)
+			return handled("VoiceOver's Find field has no more past searches that way: it keeps " + strconv.Quote(a.vo.findField) + ".")
 		}
-		return handled("VoiceOver's Find field: " + a.vo.find)
-	case k.plain() && k.base == "Space":
-		a.vo.find += " "
-		return handled("VoiceOver's Find field: " + a.vo.find)
-	case k.isChar():
+		a.vo.findAt, a.vo.findField = at, a.vo.findHistory[at]
+		sayVO(a, a.vo.findField)
+		return handled(fmt.Sprintf("VoiceOver's Find field shows past search %d of %d: %q (Return finds it, Command+Backspace deletes it).", at+1, len(a.vo.findHistory), a.vo.findField))
+	case commandOnly && k.base == "Backspace":
+		if a.vo.findAt < 0 {
+			if a.vo.findField != "" {
+				// Typed text: Command-Delete deletes to the start of the line.
+				return edit("")
+			}
+			return handled("VoiceOver's Find field shows no past search to delete (ArrowUp / ArrowDown step through them): nothing happened.")
+		}
+		gone := a.vo.findHistory[a.vo.findAt]
+		// The field is left empty, as when it opened: ArrowUp shows the most
+		// recent search again (Apple doesn't say: low confidence).
+		a.vo.findHistory = voDeleteFindHistory(a.vo.findHistory, a.vo.findAt)
+		// The text leaves the field as typed text does: echoed as a deletion.
+		edit("")
+		return handled(fmt.Sprintf("VoiceOver deleted the past search %q; its Find field is empty.", gone))
+	case plain && k.base == "Backspace":
+		r := []rune(a.vo.findField)
+		if len(r) == 0 {
+			return handled("VoiceOver's Find field is empty: nothing happened.")
+		}
+		return edit(string(r[:len(r)-1]))
+	case plain && k.base == "Space":
+		return edit(a.vo.findField + " ")
+	case k.isChar() && !k.cmd && !k.fn:
 		r := k.base
 		if k.shift {
 			r = strings.ToUpper(r)
 		}
-		a.vo.find += r
-		return handled("VoiceOver's Find field: " + a.vo.find)
+		return edit(a.vo.findField + r)
 	}
-	return handled("VoiceOver's Find field has the keys (Enter finds, Escape closes it): nothing happened.")
+	return handled("VoiceOver's Find field has the keys (Enter finds, Escape closes it, ArrowUp / ArrowDown step through past searches): nothing happened.")
 }
 
 // voFindText finds VoiceOver's searched text from its cursor, forwards or
