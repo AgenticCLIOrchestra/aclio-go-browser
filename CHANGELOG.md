@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.225.0] - 2026-12-08
+## [0.224.1] - 2026-12-08
 
 ### Fixed
 - VoiceOver's rotor menus now say a list as VoiceOver does: VO+U and ArrowLeft / ArrowRight in them say "<Name> menu" then the selected item ("Headings menu", "Welcome heading level 1"), and for a list with no item on the page "No items in", "<Name> menu" ("No items in", "Articles menu"). This wording is from a recorded VoiceOver session ([The Gymnasium](https://thegymnasium.com/take5/introduction-to-screen-readers-using-voiceover): "No items in, Articles menu.", "Links menu.", "No items in, Web Spots menu."; medium confidence, VoiceOver with Safari, but the rotor is VoiceOver's own). The selected item after the name is kept from before; the recording does not show it (low confidence). Before, only the bare name ("Headings"), and an empty list's name alone
@@ -2693,7 +2693,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
-[0.225.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.224.0...v0.225.0
+[0.224.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.224.0...v0.224.1
 [0.224.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.223.0...v0.224.0
 [0.223.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.222.0...v0.223.0
 [0.222.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.221.0...v0.222.0
