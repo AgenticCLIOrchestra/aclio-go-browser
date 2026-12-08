@@ -1886,8 +1886,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	case mode != action.NVDAModeBrowse && k.nvda && k.base == "ArrowDown" && !k.ctrl && !k.alt && !k.shift:
 		// Say all at the caret: the focused field's, not the document's
 		// (see sayallfocus.go).
-		n := 0
-		onDemand(st, func() { n = fieldSayAll(a, true) })
+		n := fieldSayAll(a, true)
 		if st.sayAllWaiting != sayAllNotWaiting {
 			return handled(stalledResult(st, "the field's caret"))
 		}
@@ -2028,8 +2027,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	}
 	switch {
 	case k.nvda && k.base == "ArrowDown" && !k.ctrl && !k.alt:
-		n := 0
-		onDemand(st, func() { n = sayAll(a, buf, true) })
+		n := sayAll(a, buf, true)
 		if st.sayAllWaiting != sayAllNotWaiting {
 			return handled(stalledResult(st, "its browse mode cursor"))
 		}
