@@ -1685,6 +1685,13 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled("NVDA reported the focused element's shortcut key; the key didn't reach the page.")
 	case gestureID(parseKey("NVDA+numpadDelete")):
 		var err error
+		if repeats > 0 { // pressed again: reportFocusObjectLocation
+			onDemand(st, func() { err = sayFocusLocation(a) })
+			if err != nil {
+				return true, nil, err
+			}
+			return handled("NVDA reported where the focused object's edges are on screen; the key didn't reach the page.")
+		}
 		onDemand(st, func() { err = sayCaretLocation(a, mode == action.NVDAModeBrowse) })
 		if err != nil {
 			return true, nil, err
@@ -1692,6 +1699,13 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled("NVDA reported where the text at its cursor is on screen; the key didn't reach the page.")
 	case gestureID(parseKey("NVDA+shift+numpadDelete")):
 		var err error
+		if repeats > 0 { // pressed again: reportCurrentNavigatorObjectLocation
+			onDemand(st, func() { err = sayNavigatorLocation(a, st) })
+			if err != nil {
+				return true, nil, err
+			}
+			return handled("NVDA reported where its navigator object's edges are on screen; the key didn't reach the page.")
+		}
 		onDemand(st, func() { err = sayReviewLocation(a, st) })
 		if err != nil {
 			return true, nil, err

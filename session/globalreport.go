@@ -121,8 +121,8 @@ func runGlobalReport(a *announcer, st *nvdaState, script string, mode action.NVD
 // object id (NVDAObject's locationText: its edges as parts of the screen),
 // or "No location information".
 func sayObjectLocation(a *announcer, id string) error {
-	r, err := rectOf(a, id)
-	if err != nil {
+	var r screenRect
+	if err := callOn(a, id, objectRectJS, &r); err != nil {
 		return err
 	}
 	if !r.OK {

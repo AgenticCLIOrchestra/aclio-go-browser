@@ -13,4 +13,11 @@ func TestLocationMessages(t *testing.T) {
 	if got := objectEdges(nil, r); got != want {
 		t.Errorf("objectEdges = %q", got)
 	}
+	// The second press of NVDA+Numpad Delete with nothing focused: the
+	// document, a viewport filling the screen below a 120 pixel frame.
+	doc := screenRect{X: 0, Y: 120, W: 1920, H: 960, ScreenW: 1920, ScreenH: 1080, OK: true}
+	want = "Object edges positioned 0.0 percent from left edge of screen, 11.1 percent from top edge of screen, width is 100.0 percent of screen, height is 88.9 percent of screen"
+	if got := objectEdges(nil, doc); got != want {
+		t.Errorf("objectEdges(document) = %q", got)
+	}
 }

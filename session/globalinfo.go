@@ -27,6 +27,13 @@ import (
 //     the same at the review cursor, or, reviewing an object, its edges as
 //     parts of the screen ("Object edges positioned 2.0 percent from left
 //     edge of screen, …"). With no location, "No location information".
+//     Pressed again (getLastScriptRepeatCount() > 0, so a third press too),
+//     NVDA+Numpad Delete says the focus object's locationText
+//     (reportFocusObjectLocation), NVDA+Shift+Numpad Delete the navigator
+//     object's (reportCurrentNavigatorObjectLocation): its edges as parts
+//     of the screen. The focus object is the focused element, or with
+//     nothing focused the document, whose location in Chromium is its web
+//     area's: the viewport.
 //   - NVDA+B (speakForeground) reads every object in the foreground window,
 //     Chrome's own toolbars and tabs included, which the simulation doesn't
 //     have: it isn't simulated.
@@ -76,6 +83,28 @@ const screenRectJS = `function () {
     W: r.width * dpr, H: r.height * dpr,
     ScreenW: window.screen.width * dpr, ScreenH: window.screen.height * dpr, OK: true,
   };
+}`
+
+// objectRectJS is the object this is in screen pixels (screenRect), as an
+// object's location (NVDAObject.location) has it: a document, or its body or
+// root element (what document.activeElement gives with nothing focused), is
+// its web area, whose bounds in Chromium are the window's inner area (the
+// viewport); anything else as screenRectJS.
+const objectRectJS = `function () {
+  const doc = this.nodeType === 9 ? this : this.ownerDocument;
+  if (doc && (this === doc || this === doc.body || this === doc.documentElement)) {
+    const w = doc.defaultView || window;
+    if (!w.innerWidth && !w.innerHeight) return { OK: false };
+    const dpr = w.devicePixelRatio || 1;
+    const frameX = Math.max(0, (w.outerWidth - w.innerWidth) / 2);
+    const frameY = Math.max(0, w.outerHeight - w.innerHeight - frameX);
+    return {
+      X: (w.screenX + frameX) * dpr, Y: (w.screenY + frameY) * dpr,
+      W: w.innerWidth * dpr, H: w.innerHeight * dpr,
+      ScreenW: w.screen.width * dpr, ScreenH: w.screen.height * dpr, OK: true,
+    };
+  }
+  return (` + screenRectJS + `).call(this);
 }`
 
 // rectOf is the screen box of the element with object id.
