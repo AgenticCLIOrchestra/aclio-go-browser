@@ -49,8 +49,9 @@ var voiceOverInstructions = map[string]string{
 // its own that VO-Right then goes into (on a web page VoiceOver interacts
 // with it automatically), VO-Shift-Right steps over and VO-Shift-Down
 // interacts with. An ARIA role, or Chromium's internal one (a <dl>'s
-// DescriptionList). The nearest one an item is in is the container its hint
-// names (voiceOverContainer).
+// DescriptionList, an <iframe>'s Iframe). The nearest one an item is in is
+// the container its hint names (voiceOverContainer); an item inside a frame
+// is in the frame's own web area first.
 var VoiceOverGroupRoles = map[string]bool{
 	"list": true, "table": true, "grid": true, "treegrid": true, "tree": true, "listbox": true,
 	"row": true, "group": true, "radiogroup": true, "toolbar": true, "menu": true, "menubar": true,
@@ -58,6 +59,7 @@ var VoiceOverGroupRoles = map[string]bool{
 	"contentinfo": true, "complementary": true, "region": true, "form": true, "search": true,
 	"article": true, "figure": true, "dialog": true, "alertdialog": true, "feed": true,
 	"application": true, "document": true, "DescriptionList": true, "blockquote": true,
+	"Iframe": true,
 }
 
 // VoiceOver's hint starts with where its cursor is: "You are currently on a
