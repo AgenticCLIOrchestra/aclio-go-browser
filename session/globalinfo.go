@@ -97,14 +97,15 @@ const objectRectJS = `function () {
     const w = doc.defaultView || window;
     if (!w.innerWidth && !w.innerHeight) return { OK: false };
     // A frame's window has the top window's place and outer size but its
-    // own inner size: the place is the top window's, plus the offsets of the
+    // own inner size: the place is the top window's, plus the content-box offsets of the
     // frame elements up to it.
     let top = w, offX = 0, offY = 0;
     try {
       while (top.frameElement) {
         const r = top.frameElement.getBoundingClientRect();
-        offX += r.left + top.frameElement.clientLeft;
-        offY += r.top + top.frameElement.clientTop;
+        const cs = top.parent.getComputedStyle(top.frameElement);
+        offX += r.left + top.frameElement.clientLeft + (parseFloat(cs.paddingLeft) || 0);
+        offY += r.top + top.frameElement.clientTop + (parseFloat(cs.paddingTop) || 0);
         top = top.parent;
       }
     } catch (e) {}
