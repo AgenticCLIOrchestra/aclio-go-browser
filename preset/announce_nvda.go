@@ -596,7 +596,9 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 // left (two cells with the same name in a row) enters it.
 func enteredContextNVDA(cur, prev []ContextItem) []ContextItem {
 	i := 0
-	for i < len(cur) && i < len(prev) && sameContext(cur[i], prev[i]) && sameCellNVDA(cur[i].TableCell, prev[i].TableCell) {
+	for i < len(cur) && i < len(prev) && sameContext(cur[i], prev[i]) &&
+		deref(cur[i].State.RoleDescription) == deref(prev[i].State.RoleDescription) &&
+		sameCellNVDA(cur[i].TableCell, prev[i].TableCell) {
 		i++
 	}
 	return cur[i:]
@@ -745,9 +747,9 @@ var nvdaCancelRoles = []string{"MENUBAR", "POPUPMENU", "MENUITEM"}
 // with an aria-roledescription is content, even unnamed), and never a tree
 // item, list item, progress bar, edit field or row, nor a menu bar, menu or
 // menu item (focusEntered cancels speech for those instead), nor a role
-// NVDA has no label for, nor a paragraph without an aria-roledescription (layout, named or not). A date
-// editor (the date input an NVDAFocus spin button is in) isn't left out
-// (NVDAObject._get_isPresentableFocusAncestor).
+// NVDA has no label for, nor a paragraph without an aria-roledescription
+// (layout, named or not). A date editor (the date input an NVDAFocus spin
+// button is in) isn't left out (NVDAObject._get_isPresentableFocusAncestor).
 func presentableNVDA(s NVDASettings, c ContextItem) bool {
 	r := contextRoleNVDA(c)
 	if r.label == "" || slices.Contains(nvdaCancelRoles, r.kind) ||
