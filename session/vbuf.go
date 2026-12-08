@@ -170,8 +170,11 @@ type pageDOM struct {
 	// inputType is each <input>'s type attribute, lower case, by
 	// backendDOMNodeId (preset.AXState's InputType).
 	inputType map[int]string
-	visited   map[string]bool
-	url       string
+	// selectEl is set for each <select>, by backendDOMNodeId
+	// (preset.AXState's SelectElement).
+	selectEl map[int]bool
+	visited  map[string]bool
+	url      string
 	// table holds each element's table attributes, by backendDOMNodeId:
 	// rowspan / colspan (a <td> or <th>), aria-rowspan / aria-colspan,
 	// aria-rowindex / aria-colindex and aria-rowcount / aria-colcount, by
@@ -286,7 +289,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 	if err := cdpSend(s, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{"display", "white-space"}}, &snap); err != nil {
 		return pageDOM{}, err
 	}
-	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{}, inputType: map[int]string{},
+	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{}, inputType: map[int]string{}, selectEl: map[int]bool{},
 		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, xmlRoles: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{}, ariaDescription: map[int]string{},
 		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}}
 	str := func(i int) string {
@@ -338,6 +341,9 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 				tag = strings.ToLower(str(doc.Nodes.NodeName[i]))
 			}
 			input := tag == "input"
+			if tag == "select" {
+				dom.selectEl[id] = true
+			}
 			if tag == "td" || tag == "th" {
 				dom.cellTag[id] = true
 			}
@@ -740,6 +746,7 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	f.ChromeRole = ax.ChromeRole
 	f.InputType = b.dom.inputType[n.BackendNodeID]
 	f.DetailsElement = b.dom.sets.details[n.BackendNodeID]
+	f.SelectElement = b.dom.selectEl[n.BackendNodeID]
 	if ax.URL != "" {
 		f.Visited = b.dom.visited[ax.URL]
 		f.SamePage = isSamePage(ax.URL, b.dom.url)

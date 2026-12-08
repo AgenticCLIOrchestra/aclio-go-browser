@@ -139,13 +139,17 @@ const (
 	voPercentWord = "percent"
 )
 
-// voPopupWords are the states VoiceOver says, before the role word
-// "button", for a button that opens a popup, by its aria-haspopup
-// (AXState.HasPopup; "true" is a menu). TetraLogical heard "dialog pop-up,
-// button" in Chrome (medium confidence); the other types are worded the
-// same way (lower confidence), kept here alone so they can be corrected.
+// voPopupWords are the states VoiceOver says, before the role word, for a
+// button that opens a popup and for a combo box that isn't a native
+// <select>, by its aria-haspopup (AXState.HasPopup, Chromium's
+// AXHasPopup / AXPopupValue; "true" is a menu). TetraLogical heard "dialog
+// pop-up, button" in Chrome (medium confidence), and an input with a
+// datalist as "list box pop-up, combobox" (Chrome 139, macOS 15.5), so
+// "list box" is two words (medium confidence either way: it is heard, not
+// printed); the other types are worded the same way (lower confidence),
+// kept here alone so they can be corrected.
 var voPopupWords = map[string]string{
-	"true": "menu pop-up", "menu": "menu pop-up", "listbox": "listbox pop-up",
+	"true": "menu pop-up", "menu": "menu pop-up", "listbox": "list box pop-up",
 	"tree": "tree pop-up", "grid": "grid pop-up", "dialog": "dialog pop-up",
 }
 
@@ -568,10 +572,38 @@ func isMeter(e element) bool {
 	return e.role == "meter"
 }
 
-// isSelect reports whether e is a combo box that isn't typed into (a native
-// <select>).
+// isSelect reports whether e is a native <select> (AXState.SelectElement, not
+// editable): CDP gives it as a plain combobox, as it does an ARIA combo box,
+// but Chromium (ax_platform_node_cocoa.mm, +nativeRoleFromAXRole:) gives
+// only kComboBoxSelect to VoiceOver as NSAccessibilityPopUpButtonRole, with
+// the role description IDS_AX_ROLE_POP_UP_BUTTON. An editable ARIA combo box
+// (kTextFieldWithComboBox) and a select-only one (kComboBoxMenuButton, a
+// <div role=combobox>) are NSAccessibilityComboBoxRole: see isComboBox.
 func isSelect(e element) bool {
-	return e.role == "combobox" && e.state.Autocomplete == nil
+	return e.role == "combobox" && e.state.SelectElement && !e.state.Editable
+}
+
+// isComboBox reports whether e is a combo box VoiceOver gets as one
+// (NSAccessibilityComboBoxRole, AppKit's "combo box"): any combobox but a
+// native <select> (isSelect).
+func isComboBox(e element) bool {
+	return e.role == "combobox" && !isSelect(e)
+}
+
+// comboBoxPopupWord is the popup state VoiceOver says for a combo box that
+// isn't a native <select>: Chromium's AXPopupValue, its aria-haspopup
+// (AXState.HasPopup) worded as voPopupWords, else "listbox", Blink's
+// implicit popup for a combo box: "City, list box pop-up, collapsed, combo
+// box".
+func comboBoxPopupWord(e element) string {
+	p := "listbox"
+	if h := deref(e.state.HasPopup); h != "" && h != "false" {
+		p = h
+	}
+	if w, ok := voPopupWords[p]; ok {
+		return w
+	}
+	return voPopupWords["listbox"]
 }
 
 // isFileInput reports whether e is an <input type="file">.
@@ -579,14 +611,17 @@ func isFileInput(e element) bool {
 	return e.role == "button" && e.state.InputType == "file"
 }
 
-// popupWord is the popup state VoiceOver says for e, before its role word
-// "button": a native <select>'s voSelectPopupWord; a button's with
+// popupWord is the popup state VoiceOver says for e, before its role word:
+// a native <select>'s voSelectPopupWord; another combo box's
+// (comboBoxPopupWord, "list box pop-up" by default); a button's with
 // aria-haspopup (not a toggle button, a <summary> or a file input, which
 // have their own role words) from voPopupWords; "" for none.
 func popupWord(e element) string {
 	switch {
 	case isSelect(e):
 		return voSelectPopupWord
+	case isComboBox(e):
+		return comboBoxPopupWord(e)
 	case e.role == "button" && e.state.HasPopup != nil && e.state.Pressed == nil &&
 		!isDisclosureTriangle(e) && !isFileInput(e):
 		return voPopupWords[*e.state.HasPopup]
@@ -704,9 +739,12 @@ func isDisclosureTriangle(e element) bool {
 // <details>; "secure edit text" for a password field; "email", "telephone"
 // or "url" for a text field of that input type; "toggle button" for a
 // button with aria-pressed (Chromium's toggle button role, which wins over a
-// popup); "file upload button" for a file input; "button" for a combobox
-// that isn't typed into (a native <select>), whose popup, like a button's,
-// is a state (popupWord); otherwise the wording's word for the role.
+// popup); "file upload button" for a file input; "button" for a native
+// <select> (isSelect), whose popup, like a button's, is a state
+// (popupWord); otherwise the wording's word for the role ("combo box" for
+// any other combo box, AppKit's word for NSAccessibilityComboBoxRole, as
+// Chromium gives kTextFieldWithComboBox and kComboBoxMenuButton no role
+// description of its own).
 func roleWord(e element, w wording) string {
 	if d := deref(e.state.RoleDescription); d != "" {
 		return strings.ToLower(d) // Chromium lowercases it for VoiceOver
@@ -799,10 +837,11 @@ func VoiceOverItem(lang Language, f BrowseField) string {
 	}
 	e := element{role: f.Role, chromeRole: f.ChromeRole, state: f.AXState}
 	role := roleWord(e, w)
-	if popupWord(e) != "" && deref(f.AXState.RoleDescription) == "" {
+	if popupWord(e) != "" && !isComboBox(e) && deref(f.AXState.RoleDescription) == "" {
 		// The rotor and Item Chooser list Chromium's AXRoleDescription, "pop
 		// up button", for a <select> and a popup button; the popup type as a
-		// state is only in focus speech.
+		// state is only in focus speech. Another combo box has no role
+		// description from Chromium, so it is AppKit's "combo box".
 		role = "pop-up button"
 	}
 	if f.Role == "iframe" && role == "" {

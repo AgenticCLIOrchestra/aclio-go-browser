@@ -58,11 +58,18 @@ func TestAnnounceRoles(t *testing.T) {
 		want []string
 	}{
 		{&FocusedElement{Role: ptr("heading"), Name: ptr("Settings"), AXState: AXState{Level: ptr(2)}}, []string{"Settings", "heading level 2"}},
-		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Size"), Value: ptr("Large"), AXState: AXState{Expanded: ptr(false)}}, []string{"Large", "Size", "menu pop-up", "collapsed", "button"}},
-		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{Autocomplete: ptr("list")}}, []string{"City", "combo box"}},
+		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Size"), Value: ptr("Large"), AXState: AXState{Expanded: ptr(false), SelectElement: true}}, []string{"Large", "Size", "menu pop-up", "collapsed", "button"}},
+		// An ARIA combo box isn't a native <select>: Chromium gives it to
+		// VoiceOver as a combo box, with its popup (Blink's implicit listbox
+		// when it has no aria-haspopup) as a state.
+		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{Editable: true, Expanded: ptr(false)}}, []string{"City", "list box pop-up", "collapsed", "combo box"}},
+		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), Value: ptr("Paris"), AXState: AXState{Editable: true, Expanded: ptr(true), HasPopup: ptr("listbox"), Required: true}}, []string{"City", "Paris", "list box pop-up", "expanded", "required", "combo box"}},
+		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Tag"), AXState: AXState{Editable: true, HasPopup: ptr("grid"), Placeholder: ptr("Pick one")}}, []string{"Tag", "Pick one", "grid pop-up", "combo box"}},
+		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Fruit"), Value: ptr("Apple"), AXState: AXState{Expanded: ptr(false), HasPopup: ptr("listbox")}}, []string{"Fruit", "Apple", "list box pop-up", "collapsed", "combo box"}},
+		{&FocusedElement{Role: ptr("combobox"), Name: ptr("City"), AXState: AXState{Autocomplete: ptr("list")}}, []string{"City", "list box pop-up", "combo box"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Menu"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(true)}}, []string{"Menu", "menu pop-up", "expanded", "button"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Share"), AXState: AXState{HasPopup: ptr("dialog")}}, []string{"Share", "dialog pop-up", "button"}},
-		{&FocusedElement{Role: ptr("button"), Name: ptr("Pick"), AXState: AXState{HasPopup: ptr("listbox")}}, []string{"Pick", "listbox pop-up", "button"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Pick"), AXState: AXState{HasPopup: ptr("listbox")}}, []string{"Pick", "list box pop-up", "button"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("More"), AXState: AXState{HasPopup: ptr("true")}}, []string{"More", "menu pop-up", "button"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Photo"), Value: ptr("No file chosen"), AXState: AXState{InputType: "file"}}, []string{"No file chosen", "Photo", "file upload button"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Password"), AXState: AXState{Protected: true, InputType: "password"}}, []string{"Password", "secure edit text"}},
@@ -433,7 +440,11 @@ func TestVoiceOverItem(t *testing.T) {
 		{BrowseField{Role: "textbox", Name: "PIN", AXState: AXState{Protected: true}}, "", "PIN secure edit text"},
 		{BrowseField{Role: "combobox", Name: "Size", AXState: AXState{RoleDescription: ptr("picker")}}, "", "Size picker"},
 		{BrowseField{Role: "button", Name: "Next", AXState: AXState{HasPopup: ptr("menu"), RoleDescription: ptr("Slide")}}, "", "Next slide"},
-		{BrowseField{Role: "combobox", Name: "Size"}, "", "Size pop-up button"},
+		{BrowseField{Role: "combobox", Name: "Size", AXState: AXState{SelectElement: true}}, "", "Size pop-up button"},
+		// An ARIA combo box, editable or select-only, is AppKit's "combo box".
+		{BrowseField{Role: "combobox", Name: "City", Editable: true}, "", "City combo box"},
+		{BrowseField{Role: "combobox", Name: "City", AXState: AXState{Editable: true, HasPopup: ptr("listbox")}}, "", "City combo box"},
+		{BrowseField{Role: "combobox", Name: "Fruit"}, "", "Fruit combo box"},
 		{BrowseField{Role: "button", Name: "Share", AXState: AXState{HasPopup: ptr("dialog")}}, "", "Share pop-up button"},
 		{BrowseField{Role: "button", Name: "Photo", AXState: AXState{InputType: "file"}}, "", "Photo file upload button"},
 		// No value or position in an item: only the name and role.
