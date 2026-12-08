@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.230.2] - 2026-12-08
+
+### Fixed
+- NVDA now speaks `ariaNotify` by the UI Automation notification processing Chrome on Windows raises it with (`BrowserAccessibilityManagerWin::FireAriaNotificationEvent`), as NVDA's `event_UIA_notification` does (`session/arianotify.go`'s `uiaProcessing`):
+  - `{ interrupt: "pending", priority: "high" }` (`ImportantMostRecent`, which Chrome resolves as `"all"`) now cancels NVDA's speech, as `{ interrupt: "all" }` (`MostRecent`) does; `"pending"` alone (`CurrentThenMostRecent`) still doesn't
+  - During a say all started in the same batch, one of those no longer marks the say all cut off: NVDA speaks it at once (`Spri.NOW`) and the say all resumes. It is put after the reading chunk being said
+  - `{ priority: "high" }` (`ImportantAll`, `Spri.NEXT`) goes after the say all's chunk being said, and a normal one after the chunks queued, as assertive and polite live regions do (`sayAllLiveAt`); outside say all both are appended, nothing cut off, as before
+  - NVDA still says nothing of it in sleep mode (`insertSaid`, an `appendSaid`-based `insertLiveSaid`). VoiceOver is unchanged
+- `TestE2EAriaNotify` covers pending with and without priority high, priority high after focus speech, and each kind during a say all; README's `ariaNotify` paragraph and the comments in `session/arianotify.go` and `session/interrupt.go` describe the rules
+
 ## [0.230.1] - 2026-12-08
 
 ### Fixed
@@ -2819,6 +2829,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.230.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.1...v0.230.2
 [0.230.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.0...v0.230.1
 [0.230.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.229.2...v0.230.0
 [0.229.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.229.1...v0.229.2

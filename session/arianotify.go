@@ -13,13 +13,28 @@ import (
 // speaks as a message whatever object it is reading Chrome through
 // (UIAHandler's notification handler, NVDAObjects.UIA's
 // event_UIA_notification); with Chrome's UI Automation provider off it
-// puts the announcement in hidden live regions NVDA reads instead. Interrupt
-// "all" (UI Automation's MostRecent processing) cancels what NVDA was saying
-// first; "none" and "pending" don't. On macOS, Chrome posts it to
-// VoiceOver as an announcement, which VoiceOver speaks: with priority "high"
-// or interrupt "all" or "pending" as NSAccessibilityPriorityHigh, which cuts
-// off what VoiceOver was saying first, else NSAccessibilityPriorityMedium,
-// queued (BrowserAccessibilityManagerMac::FireAriaNotificationEvent; see
+// puts the announcement in hidden live regions NVDA reads instead. Chrome
+// maps interrupt and priority to UI Automation's NotificationProcessing
+// (uiaProcessing), and NVDA speaks by it:
+//
+//   - Interrupt "all", or "pending" with priority "high" (MostRecent,
+//     ImportantMostRecent): NVDA cancels its speech first
+//     (speech.cancelSpeech), unless say all is running: then it speaks it at
+//     once (Spri.NOW) and the say all resumes after it, not cut off.
+//   - Priority "high" otherwise (ImportantAll): spoken after the utterance
+//     being said, before the speech queued (Spri.NEXT), as an assertive live
+//     region; nothing is cut off.
+//   - Otherwise (All, CurrentThenMostRecent): queued (normal priority), as
+//     a polite live region; "pending" alone cuts nothing off.
+//
+// During a say all of this batch, the last two go into it as live regions
+// do (sayAllLiveAt), and the first after the chunk being said.
+//
+// On macOS, Chrome posts it to VoiceOver as an announcement, which VoiceOver
+// speaks: with priority "high" or interrupt "all" or "pending" as
+// NSAccessibilityPriorityHigh, which cuts off what VoiceOver was saying
+// first, else NSAccessibilityPriorityMedium, queued
+// (BrowserAccessibilityManagerMac::FireAriaNotificationEvent; see
 // interrupt.go).
 
 // ariaNotification is an ariaNotify call: its announcement, priority
@@ -28,6 +43,39 @@ type ariaNotification struct {
 	Text      string `json:"text"`
 	Priority  string `json:"priority"`
 	Interrupt string `json:"interrupt"`
+}
+
+// UI Automation's NotificationProcessing values Chrome raises an ariaNotify
+// call with.
+const (
+	uiaImportantAll        = "ImportantAll"
+	uiaImportantMostRecent = "ImportantMostRecent"
+	uiaAll                 = "All"
+	uiaMostRecent          = "MostRecent"
+	uiaCurrentThenMost     = "CurrentThenMostRecent"
+)
+
+// uiaProcessing is the NotificationProcessing Chrome on Windows raises n
+// with (BrowserAccessibilityManagerWin::FireAriaNotificationEvent): pending
+// with priority high is resolved as interrupt all.
+func uiaProcessing(n ariaNotification) string {
+	high := n.Priority == "high"
+	switch n.Interrupt {
+	case "all":
+		if high {
+			return uiaImportantMostRecent
+		}
+		return uiaMostRecent
+	case "pending":
+		if high {
+			return uiaImportantMostRecent
+		}
+		return uiaCurrentThenMost
+	}
+	if high {
+		return uiaImportantAll
+	}
+	return uiaAll
 }
 
 // ariaNotify speaks the ariaNotify call raw (its JSON) as both readers
@@ -41,8 +89,20 @@ func ariaNotify(a *announcer, raw string) {
 	if text == "" {
 		return
 	}
-	if n.Interrupt == "all" {
-		cutOffNVDA(a, a.batchFrom, len(a.said))
+	// NVDA's event_UIA_notification: where its message goes.
+	pos, inSayAll := 0, false
+	switch uiaProcessing(n) {
+	case uiaMostRecent, uiaImportantMostRecent:
+		if sayAllPending(a) && a.nvda.paused == nil {
+			// Spri.NOW: said at once, the say all resuming after it.
+			pos, inSayAll = sayAllLiveAt(a, true)
+		} else {
+			cutOffNVDA(a, a.batchFrom, len(a.said)) // speech.cancelSpeech
+		}
+	case uiaImportantAll:
+		pos, inSayAll = sayAllLiveAt(a, true) // Spri.NEXT
+	default:
+		pos, inSayAll = sayAllLiveAt(a, false) // normal priority
 	}
 	// With VoiceOver's "Enable Web Announcements" off (voweb.go) VoiceOver
 	// ignores the announcement: no cut-off, no VO-N entry, nothing said.
@@ -53,5 +113,16 @@ func ariaNotify(a *announcer, raw string) {
 	if vo {
 		voRecordNotification(a, text) // for VoiceOver's Notifications menu (vohelp.go)
 	}
-	a.said = appendSaid(a, preset.Announcement{Text: text, NVDA: true, VoiceOver: vo})
+	item := preset.Announcement{Text: text, NVDA: true, VoiceOver: vo}
+	if !inSayAll {
+		a.said = appendSaid(a, item)
+		return
+	}
+	// NVDA speaks it within the say all; VoiceOver, not reading the page,
+	// at once.
+	if vo {
+		a.said = appendSaid(a, preset.Announcement{Text: text, VoiceOver: true})
+	}
+	item.VoiceOver = false
+	insertSaid(a, pos, item)
 }
