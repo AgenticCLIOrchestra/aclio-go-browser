@@ -1002,7 +1002,10 @@ func TestE2ESleepMode(t *testing.T) {
 	if NVDAMode(b) != action.NVDAModeFocus || len(nvda) < 2 || nvda[0] != "Sleep mode off" || nvda[len(nvda)-1] != "(sound: focus mode)" {
 		t.Errorf("nvdaChangeMode Focus waking after loading /doc: NVDA %q, mode %q", nvda, NVDAMode(b))
 	}
-	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	// The say all was stopped: the cursor is still at the top of /doc.
+	if nvda, _, _ := browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("NVDA+ArrowUp")); len(nvda) < 5 || !reflect.DeepEqual(nvda[len(nvda)-5:], []string{"main landmark", "Query", "edit", "button", "Go"}) {
+		t.Errorf("after nvdaChangeMode Focus waking, the cursor's line: NVDA %q, want the top of /doc", nvda)
+	}
 	// The page unchanged: waking is as before, nothing read again.
 	sleep()
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+S")); !reflect.DeepEqual(nvda, []string{"Sleep mode off"}) || NVDAMode(b) != action.NVDAModeBrowse {
