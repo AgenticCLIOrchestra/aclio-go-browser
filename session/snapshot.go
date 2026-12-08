@@ -193,6 +193,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 	fe.Fieldset = caret.Fieldset && !fe.Ignored
 	if !fe.Ignored {
 		fe.InputType, fe.DetailsElement, fe.SelectElement = caret.InputType, caret.DetailsElement, caret.SelectElement
+		fe.AccessKey = caret.AccessKey
 	}
 	if ad := fe.ActiveDescendant; ad != nil && caret.Descendant != nil && !ad.Ignored && !ad.Missing {
 		if ad.Description != nil {
@@ -201,6 +202,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		}
 		ad.Fieldset = caret.Descendant.Fieldset
 		ad.InputType, ad.DetailsElement, ad.SelectElement = caret.Descendant.InputType, caret.Descendant.DetailsElement, caret.Descendant.SelectElement
+		ad.AccessKey = caret.Descendant.AccessKey
 	}
 	if err := selectMenuView(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("select menu: %w", err)
@@ -236,6 +238,9 @@ type describedFrom struct {
 	InputType      string `json:"inputType"`
 	DetailsElement bool   `json:"detailsElement"`
 	SelectElement  bool   `json:"selectElement"`
+	// AccessKey is preset.AXState's: the accesskey attribute, trimmed
+	// (domRole in focusedElementJS).
+	AccessKey string `json:"accessKey"`
 }
 
 // descriptionFrom is where an element's accessible description desc came
@@ -1126,10 +1131,11 @@ const focusedElementJS = `function () {
     })) o.describedBy = true;
     if (n.tagName === 'FIELDSET') o.fieldset = true;
   };
-  // domRole notes in o what preset.AXState's InputType, DetailsElement and
-  // SelectElement take from the DOM, which Chromium words some roles to
-  // VoiceOver by: an <input>'s type attribute (lower case) and whether n is
-  // a <details> or a <select>.
+  // domRole notes in o what preset.AXState's InputType, DetailsElement,
+  // SelectElement and AccessKey take from the DOM, which Chromium gives
+  // VoiceOver: an <input>'s type attribute (lower case) and whether n is a
+  // <details> or a <select>, which it words some roles by, and its
+  // accesskey attribute (trimmed), its AXAccessKey.
   const domRole = (n, o) => {
     if (n.tagName === 'INPUT') {
       const t = (n.getAttribute('type') || '').trim().toLowerCase();
@@ -1137,6 +1143,8 @@ const focusedElementJS = `function () {
     }
     if (n.tagName === 'DETAILS') o.detailsElement = true;
     if (n.tagName === 'SELECT') o.selectElement = true;
+    const k = (n.getAttribute('accesskey') || '').trim();
+    if (k) o.accessKey = k;
   };
   // aria-* attributes another field already covers: the name and its sources,
   // the value, the states and properties from the accessibility tree (incl.

@@ -300,6 +300,7 @@ type AXState struct {
 	ValueText       *string  `json:"valueText,omitempty"`       // range widgets' human-readable value, when Chromium has one
 	Autocomplete    *string  `json:"autocomplete,omitempty"`    // "list", "inline" or "both"
 	KeyShortcuts    *string  `json:"keyShortcuts,omitempty"`    // aria-keyshortcuts, e.g. "Alt+S"
+	AccessKey       string   `json:"-"`                         // the HTML accesskey attribute, trimmed, from the DOM: Chromium's AXAccessKey, in VoiceOver's hint only ("Access key available: S", see VoiceOverHint). Not part of the JSON
 	RoleDescription *string  `json:"roleDescription,omitempty"` // aria-roledescription, spoken instead of the role
 	Current         *string  `json:"current,omitempty"`         // aria-current: "page", "step", "location", "date", "time" or "true"
 	Sort            *string  `json:"sort,omitempty"`            // a row or column header's aria-sort: "ascending", "descending" or "other" (any other value but "none")
