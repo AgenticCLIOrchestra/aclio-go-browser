@@ -3522,7 +3522,8 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 		words = append(words, voItemCount(voListItemCount(t, n)))
 	}
 	if node.role == "Iframe" && (fe.Name == nil || strings.TrimSpace(*fe.Name) == "") {
-		// An untitled frame: "frame" and its number among the page's frames.
+		// An untitled frame: "frame" and its number among the frames the cursor
+		// stops at.
 		if i := slices.Index(words, voFrameWord); i >= 0 {
 			words[i] = voFrameWord + " " + strconv.Itoa(voFrameNumber(t, n))
 		}

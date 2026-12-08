@@ -1037,7 +1037,7 @@ for (const el of document.querySelectorAll('[aria-valuenow]')) {
 
 // An iframe is an item of its own for the VoiceOver cursor, a group: its
 // title then "frame" (an untitled one "frame" and its number among the
-// page's iframes), said before VO-Right goes in to its first item.
+// frames the cursor stops at), said before VO-Right goes in to its first item.
 // VO-Shift-Right steps over it, VO-Shift-Down interacts with it, and
 // VO-Command-F lands on it. NVDA hears none of it.
 func TestE2EVoiceOverFrames(t *testing.T) {
