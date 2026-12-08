@@ -72,14 +72,15 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"VO+U", []string{"Headings", "Welcome heading level 1"}},
-		{"ArrowRight", []string{"Links", "Home link"}},
-		{"ArrowRight", []string{"Form Controls", "Query edit text"}},
-		{"ArrowRight", []string{"Tables"}},
-		{"ArrowRight", []string{"Landmarks", "Site navigation"}},
-		{"ArrowRight", []string{"Window Spots", "Site navigation"}},
-		{"ArrowRight", []string{"Web Spots", "Site navigation"}},
-		{"ArrowRight", []string{"Headings", "Welcome heading level 1"}},
+		{"VO+U", []string{"Headings menu", "Welcome heading level 1"}},
+		{"ArrowRight", []string{"Links menu", "Home link"}},
+		{"ArrowRight", []string{"Form Controls menu", "Query edit text"}},
+		{"ArrowRight", []string{"No items in", "Tables menu"}},
+		{"ArrowRight", []string{"Landmarks menu", "Site navigation"}},
+		{"ArrowRight", []string{"Window Spots menu", "Site navigation"}},
+		{"ArrowRight", []string{"Web Spots menu", "Site navigation"}},
+		{"ArrowRight", []string{"No items in", "Articles menu"}},
+		{"ArrowRight", []string{"Headings menu", "Welcome heading level 1"}},
 		{"ArrowDown", []string{"Products heading level 2"}},
 		{"Enter", []string{"Products heading level 2"}},
 		{"VO+Command+ArrowDown", []string{"Prices heading level 2"}},
@@ -192,19 +193,20 @@ func TestE2EVoiceOverRotor(t *testing.T) {
 		list string   // the open rotor's list to compare
 		all  []string // its items
 	}{
-		{"VO+U", []string{"Headings", "Welcome heading level 1"}, "Window Spots", windowSpots},
-		{"ArrowLeft", []string{"Web Spots", "Prices heading level 2"}, "Web Spots", webSpots},
+		{"VO+U", []string{"Headings menu", "Welcome heading level 1"}, "Window Spots", windowSpots},
+		{"ArrowLeft", []string{"No items in", "Articles menu"}, "", nil},
+		{"ArrowLeft", []string{"Web Spots menu", "Prices heading level 2"}, "Web Spots", webSpots},
 		{"Escape", nil, "", nil},
 		{"VO+Command+]", []string{"The end."}, "", nil},
 		{"VO+Command+Shift+}", []string{"Web spot created"}, "", nil},
 		{"VO+Command+Shift+}", []string{"Sweet spot set"}, "", nil},
 		{"VO+Command+Shift+}", []string{"Sweet spot set"}, "", nil}, // a third press keeps it the sweet spot
-		{"VO+U", []string{"Web Spots", "The end."}, "Web Spots", append([]string{"The end.", "Prices heading level 2"}, webSpots[2:]...)},
+		{"VO+U", []string{"Web Spots menu", "The end."}, "Web Spots", append([]string{"The end.", "Prices heading level 2"}, webSpots[2:]...)},
 		{"ArrowDown", []string{"Prices heading level 2"}, "", nil},
 		{"ArrowDown", []string{"Site navigation"}, "", nil},
 		{"Escape", nil, "", nil},
 		{"VO+Command+Shift+{", []string{"Web spot removed"}, "", nil},
-		{"VO+U", []string{"Web Spots", "Prices heading level 2"}, "Web Spots", append([]string{"Prices heading level 2"}, webSpots[2:]...)},
+		{"VO+U", []string{"Web Spots menu", "Prices heading level 2"}, "Web Spots", append([]string{"Prices heading level 2"}, webSpots[2:]...)},
 		{"Escape", nil, "", nil},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
@@ -233,7 +235,7 @@ func TestE2EVoiceOverRotorFilter(t *testing.T) {
 		want   []string
 		result string
 	}{
-		{press("VO+U"), []string{"Headings", "Welcome heading level 1"}, "4 items"},
+		{press("VO+U"), []string{"Headings menu", "Welcome heading level 1"}, "4 items"},
 		{press("2"), []string{"Products heading level 2"}, "2 items"},
 		{press("ArrowDown"), []string{"Prices heading level 2"}, "item 2 of 2"},
 		{press("ArrowDown"), nil, "no item that way"},
@@ -241,7 +243,7 @@ func TestE2EVoiceOverRotorFilter(t *testing.T) {
 		{typeKeys("det"), []string{"Products heading level 2", "Details heading level 3"}, "1 item"}, // "d", then "de",
 		{press("x"), nil, "no item matches"},
 		{press("Delete"), []string{"Welcome heading level 1"}, "4 items"},
-		{press("ArrowRight"), []string{"Links", "Home link"}, "3 items"},
+		{press("ArrowRight"), []string{"Links menu", "Home link"}, "3 items"},
 		{typeKeys("sh"), []string{"shop link"}, "1 item"}, // "s" and "sh" both select it,
 		{press("Escape"), nil, "closed without moving"},
 	} {
@@ -679,7 +681,7 @@ func TestE2EVoiceOverArrowQuickNav(t *testing.T) {
 		{"ArrowLeft+ArrowDown", []string{voSoundStopInteracting, "out of list"}},
 		{"ArrowRight+ArrowUp", []string{"Links"}},
 		{"ArrowLeft+ArrowUp", []string{"Headings"}},
-		{"ArrowLeft+ArrowUp", []string{"Web Spots"}}, // round to the last of the rotor's lists
+		{"ArrowLeft+ArrowUp", []string{"Articles"}}, // round to the last of the rotor's lists, empty here
 		// The control after the list: focus follows the cursor onto it.
 		{"VO+Command+J", []string{"Cancel", "button", buttonHint}},
 		{"ArrowUp+ArrowDown", nil}, // VO-Space presses it
@@ -2342,7 +2344,7 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 	var controls []string
 	for i := 0; i < 6; i++ {
 		_, vo, _ := browseStep(t, b, press("ArrowRight"))
-		if len(vo) > 0 && vo[0] == "Form Controls" {
+		if len(vo) > 0 && vo[0] == "Form Controls menu" {
 			b.announcer.mu.Lock()
 			for _, l := range b.announcer.vo.menu.lists {
 				if l.name == "Form Controls" {

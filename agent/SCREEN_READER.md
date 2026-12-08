@@ -71,7 +71,7 @@ preset changes it, or turns off VoiceOver's web announcements or its
 speaking of a table cell's row and column numbers, or turns on its table
 item grouping, you are told below). VoiceOver's rotor has its default lists
 (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots,
-and Articles when the page has any; no Images, Visited Links or Frames) unless this
+and Articles, each even when the page has none of its items; no Images, Visited Links or Frames) unless this
 preset changes them, when you are told below which lists it has, in order;
 VO+Shift+I and the page load summary then count only the lists it has.
 VoiceOver's interaction keys act on the

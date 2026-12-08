@@ -260,16 +260,16 @@ const (
 	voSoundSecureCharacter = "(sound: secure character)"
 )
 
-// voRotorList is one of the rotor's lists: always shown, or only when the
-// page has such an element. match is given a buffer node's field; text
+// voRotorList is one of the rotor's lists, shown whenever the Web Rotor
+// setting includes it, even with no item on the page (VoiceOver's "No items
+// in, Articles menu."). match is given a buffer node's field; text
 // lists the page's runs of text instead (Static Text). spots adds the web
 // spots the user created to the items match finds (voRotor).
 type voRotorList struct {
-	name   preset.VoiceOverRotorList
-	always bool
-	match  func(preset.BrowseField) bool
-	text   bool
-	spots  voRotorSpots
+	name  preset.VoiceOverRotorList
+	match func(preset.BrowseField) bool
+	text  bool
+	spots voRotorSpots
 }
 
 // voRotorSpots is how a rotor list holds the web spots the user created
@@ -303,13 +303,13 @@ func voAutoWebSpot(f preset.BrowseField) bool {
 // the auto web spots (voAutoWebSpot) and the web spots the user created
 // (voRotorSpots).
 var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
-	preset.VoiceOverRotorHeadings:     {name: preset.VoiceOverRotorHeadings, always: true, match: roleIn("heading")},
-	preset.VoiceOverRotorLinks:        {name: preset.VoiceOverRotorLinks, always: true, match: roleIn("link")},
-	preset.VoiceOverRotorFormControls: {name: preset.VoiceOverRotorFormControls, always: true, match: voFormControl},
-	preset.VoiceOverRotorTables:       {name: preset.VoiceOverRotorTables, always: true, match: roleIn("table", "grid", "treegrid")},
-	preset.VoiceOverRotorLandmarks:    {name: preset.VoiceOverRotorLandmarks, always: true, match: voLandmark},
-	preset.VoiceOverRotorWindowSpots:  {name: preset.VoiceOverRotorWindowSpots, always: true, match: voAutoWebSpot, spots: voSpotsInOrder},
-	preset.VoiceOverRotorWebSpots:     {name: preset.VoiceOverRotorWebSpots, always: true, match: voAutoWebSpot, spots: voSpotsFirst},
+	preset.VoiceOverRotorHeadings:     {name: preset.VoiceOverRotorHeadings, match: roleIn("heading")},
+	preset.VoiceOverRotorLinks:        {name: preset.VoiceOverRotorLinks, match: roleIn("link")},
+	preset.VoiceOverRotorFormControls: {name: preset.VoiceOverRotorFormControls, match: voFormControl},
+	preset.VoiceOverRotorTables:       {name: preset.VoiceOverRotorTables, match: roleIn("table", "grid", "treegrid")},
+	preset.VoiceOverRotorLandmarks:    {name: preset.VoiceOverRotorLandmarks, match: voLandmark},
+	preset.VoiceOverRotorWindowSpots:  {name: preset.VoiceOverRotorWindowSpots, match: voAutoWebSpot, spots: voSpotsInOrder},
+	preset.VoiceOverRotorWebSpots:     {name: preset.VoiceOverRotorWebSpots, match: voAutoWebSpot, spots: voSpotsFirst},
 	preset.VoiceOverRotorArticles:     {name: preset.VoiceOverRotorArticles, match: roleIn("article")},
 	preset.VoiceOverRotorVisitedLinks: {name: preset.VoiceOverRotorVisitedLinks, match: func(f preset.BrowseField) bool { return f.Role == "link" && f.Visited }},
 	preset.VoiceOverRotorImages:       {name: preset.VoiceOverRotorImages, match: voGraphic},
@@ -631,7 +631,7 @@ func voKeyCommand(a *announcer, k key) (bool, *string, error) {
 		m := &voMenu{buf: buf, url: a.page.URL(), lists: lists, list: voRotorIndex(a, lists)}
 		a.vo.menu = m
 		voFilter(m)
-		sayVO(a, m.lists[m.list].name, voSelected(m))
+		sayVO(a, voRotorMenuSpeech(m)...)
 		return handled(fmt.Sprintf("VoiceOver opened its rotor menus, on its %s list (%s): ArrowLeft / ArrowRight change list, ArrowUp / ArrowDown move through it, typing filters it, Enter or Space jumps to the item, Escape closes. Keys go to the rotor, not the page.", m.lists[m.list].name, voCount(m)))
 	case plainVO && base == "i":
 		buf, err := voBuf(a)
@@ -850,7 +850,11 @@ func voMenuKey(a *announcer, k key) (string, error) {
 		}
 		m.text, m.level = nil, 0
 		voFilter(m)
-		voSayMenu(a, m, m.lists[m.list].name, voSelected(m))
+		if m.kind == "" {
+			sayVO(a, voRotorMenuSpeech(m)...)
+		} else {
+			voSayMenu(a, m, m.lists[m.list].name, voSelected(m))
+		}
 		return fmt.Sprintf("%s is on its %s list (%s).", what, m.lists[m.list].name, voCount(m)), nil
 	case (k.base == "ArrowDown" || k.base == "ArrowUp") && !mods && !k.shift:
 		step := 1
@@ -966,6 +970,18 @@ func voSelected(m *voMenu) string {
 	return m.lists[m.list].items[m.shown[m.sel]].text
 }
 
+// voRotorMenuSpeech is what VoiceOver says on opening its rotor menus or
+// changing their list: "<Name> menu" then the selected item, or "No items
+// in", "<Name> menu" for an empty list (The Gymnasium's VoiceOver
+// transcript: "No items in, Articles menu.", "Links menu.").
+func voRotorMenuSpeech(m *voMenu) []string {
+	name := m.lists[m.list].name + " menu"
+	if m.sel < 0 {
+		return []string{"No items in", name}
+	}
+	return []string{name, voSelected(m)}
+}
+
 // voCount says how many items m shows.
 func voCount(m *voMenu) string {
 	if len(m.shown) == 1 {
@@ -1036,8 +1052,8 @@ func voReaches(buf *vbuf, n, scope int) bool {
 }
 
 // voRotor gathers the rotor's lists, those its Web Rotor setting includes
-// (voRotorEnabled) in its order: each always-shown list, and the others the
-// page has elements for, their items in document order. Web Spots starts
+// (voRotorEnabled) in its order, each even when the page has no element for
+// it, their items in document order. Web Spots starts
 // with the web spots the user created for the tab and URL, the sweet spot
 // at the very top; Window Spots holds them among the auto web spots, in the
 // page's order, as VO-] / VO-[ walk them (voWindowSpotItems).
@@ -1055,9 +1071,7 @@ func voRotor(a *announcer, buf *vbuf) []voList {
 		case voSpotsInOrder:
 			l.items = voWindowSpotItems(a, buf, l.items)
 		}
-		if def.always || len(l.items) > 0 {
-			out = append(out, l)
-		}
+		out = append(out, l)
 	}
 	return out
 }

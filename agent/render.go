@@ -331,9 +331,10 @@ focus mode), only VoiceOver speaks for them, and they never reach NVDA or the
 page. VO+U opens VoiceOver's rotor menus, on the list used last (the first time
 Headings; then Links, Form Controls, Tables, Landmarks, Window Spots (the items
 VO+] / VO+[ walk), Web Spots (the web spots you created, the sweet spot first,
-then the auto web spots), and Articles when the page has any, unless this
+then the auto web spots), and Articles, each even when the page has none of its items, unless this
 preset changes the lists, as you are told below): ArrowRight /
-ArrowLeft go to the next / previous list, saying its name, and ArrowUp /
+ArrowLeft go to the next / previous list, saying "<Name> menu" and its selected item ("No items in",
+"Articles menu" when it is empty), and ArrowUp /
 ArrowDown move through its items ("Welcome heading level 1"). Typing letters
 keeps only the items containing them; in Headings, a digit keeps only headings
 of that level. Backspace (Delete) shows all items again. Enter or Space jumps (a space in a "type" action after text is part of the filter)
@@ -496,7 +497,7 @@ func voiceOverWebDiffGuide(p preset.Preset) string {
 		for i, l := range p.VoiceOverWebRotor {
 			names[i] = string(l)
 		}
-		lines = append(lines, `VoiceOver's rotor (VO+U, VO+Command+ArrowLeft / ArrowRight, arrow-key Quick Nav, and VO+ArrowUp / ArrowDown by its list) has these lists, in this order: `+strings.Join(names, ", ")+` (Headings, Links, Form Controls, Tables, Landmarks, Window Spots and Web Spots always, the others when the page has any). The page load summary counts only the headings and links among them, VO+Shift+I only the headings, links, form controls, tables and landmarks; single-key Quick Nav, the find commands and VO+Command+N / F are unchanged.`)
+		lines = append(lines, `VoiceOver's rotor (VO+U, VO+Command+ArrowLeft / ArrowRight, arrow-key Quick Nav, and VO+ArrowUp / ArrowDown by its list) has these lists, in this order: `+strings.Join(names, ", ")+` (each even when the page has none of its items). The page load summary counts only the headings and links among them, VO+Shift+I only the headings, links, form controls, tables and landmarks; single-key Quick Nav, the find commands and VO+Command+N / F are unchanged.`)
 	}
 	if len(lines) == 0 {
 		return ""

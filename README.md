@@ -2225,15 +2225,19 @@ own keys are written with its `VO+` modifier (`VO+U`, `VO+Command+ArrowDown`, `V
 Control-Option or Caps Lock, but here Caps Lock stays NVDA's (`CapsLock+` is `NVDA+`). A VO key is VoiceOver's alone: it
 never reaches NVDA (no cut-off, command or state) or the page, and while VoiceOver is off (NVDA not in focus mode) it
 does nothing. Everything below is spoken by VoiceOver alone.
-- **The rotor menus** (VO+U): ArrowRight / ArrowLeft go to the next / previous list (round), saying its name and its
-  selected item; ArrowUp / ArrowDown move through the items, saying each. Typing narrows the list to the items whose
+- **The rotor menus** (VO+U): ArrowRight / ArrowLeft go to the next / previous list (round), saying "<Name> menu" and its
+  selected item ("Headings menu", "Welcome heading level 1"), or "No items in", "<Name> menu" for a list with no item
+  on the page; VO+U opens them the same way. The wording is from a recorded VoiceOver session
+  ([The Gymnasium](https://thegymnasium.com/take5/introduction-to-screen-readers-using-voiceover): "No items in,
+  Articles menu.", "Links menu.", "No items in, Web Spots menu."; medium confidence: it is VoiceOver with Safari, but the
+  rotor is VoiceOver's own). ArrowUp / ArrowDown move through the items, saying each. Typing narrows the list to the items whose
   name contains what was typed, ignoring case; in Headings a digit 1–6 narrows it to that heading level. Backspace
   (Delete) shows all items again. A filter selects the first item left, said when the selection moved. Return (Enter) or
   Space jumps to the item and closes the menus (a space in a `type` action is filter text once text has been typed, so multi-word filters work; Return still jumps); Escape or Fn+Tab closes them without moving. Every key goes to the
   menus, not the page, while they are open (a `type` action's characters too). They open on the list used last.
 - **The lists** are those of VoiceOver Utility's Web Rotor tab, filled as Chromium's `AXUIElementsForSearchPredicate`
-  search keys fill them, in document order: by default Headings, Links, Form Controls, Tables, Landmarks, Window Spots
-  and Web Spots always, then Articles when the page has any. Apple doesn't publish the default lists or their order: in
+  search keys fill them, in document order: by default Headings, Links, Form Controls, Tables, Landmarks, Window Spots,
+  Web Spots and Articles, each shown even when the page has none of its items (as in the recording above). Apple doesn't publish the default lists or their order: in
   [Mozilla bug 1662155](https://bugzilla.mozilla.org/show_bug.cgi?id=1662155) Marco Zehe writes that the Web Rotor
   items with bugs of their own (headings, links, form elements, tables, landmarks, articles) are on by default and the
   rest (frames, images, the individual form controls, lists, static text, visited links) are not, so Visited Links,
@@ -2252,8 +2256,8 @@ does nothing. Everything below is spoken by VoiceOver alone.
   [Web Rotor pane](https://support.apple.com/guide/voiceover/cpvouwebrotor/mac) ("specify which items to include, and
   in what order"): the lists shown, in its order, of `preset.VoiceOverRotorListsAll`: the default ones and Visited
   Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists and Static Text (each run of text; Apple
-  doesn't print the names: low to medium confidence). Headings, Links, Form Controls, Tables, Landmarks, Window Spots and
-  Web Spots are shown always when included, the others when the page has any. It changes the rotor menus, VO+Command+arrows,
+  doesn't print the names: low to medium confidence). Every list included is shown, even with no item on the page; on an empty
+  one, VO+Command+ArrowDown / ArrowUp and Quick Nav find nothing there as on any list with no next item. It changes the rotor menus, VO+Command+arrows,
   arrow-key Quick Nav, VO+ArrowUp / ArrowDown, the webpage summary and VO+Shift+I; not single-key Quick Nav, the find commands, VO+Command+N
   / F or the window spots. NVDA's Elements List is separate and unchanged. An item is its name, then its role in VoiceOver's
   wording (`preset.VoiceOverItem`: "Welcome heading level 1", "Home link", "Query edit text"; a native `<select>` "Size pop-up button", as is a button with `aria-haspopup`: Chromium's role description, with no popup state, which only focus speech has; an ARIA combo box "City combo box"). Inside an active

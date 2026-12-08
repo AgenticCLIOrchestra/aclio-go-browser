@@ -140,7 +140,8 @@ func TestE2EVoiceOverRowColumnNumbersOff(t *testing.T) {
 }
 
 // VoiceOver's Web Rotor: by default the rotor shows Headings, Links, Form
-// Controls, Tables, Landmarks, Window Spots, Web Spots and Articles (the page has one), not
+// Controls, Tables, Landmarks, Window Spots, Web Spots and Articles, each even
+// when the page has none of its items (Tables here), not
 // Images, Visited Links or Frames though the page has them. Set to Images,
 // Visited Links and Headings, it shows those, in that order, and VO+Shift+I
 // counts only the headings; VO+Command+F still finds the frame.
@@ -154,12 +155,23 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 <article><p>News</p></article>
 <iframe title="Ad" srcdoc="<p>Buy</p>"></iframe>
 <dl><dt>Term</dt><dd>Meaning</dd></dl>`)
+	// name is the list VoiceOver names on opening or changing to it:
+	// "<Name> menu", or "No items in", "<Name> menu" for an empty list.
+	name := func(vo []string) string {
+		if len(vo) > 1 && vo[0] == "No items in" {
+			vo = vo[1:]
+		}
+		if len(vo) == 0 {
+			return ""
+		}
+		return strings.TrimSuffix(vo[0], " menu")
+	}
 	lists := func(b *Browser) []string {
 		t.Helper()
 		_, vo, _ := browseStep(t, b, press("VO+U"))
 		var names []string
-		for len(vo) > 0 && !slices.Contains(names, vo[0]) {
-			names = append(names, vo[0])
+		for n := name(vo); n != "" && !slices.Contains(names, n); n = name(vo) {
+			names = append(names, n)
 			_, vo, _ = browseStep(t, b, press("ArrowRight"))
 		}
 		browseStep(t, b, press("Escape"))
@@ -175,7 +187,7 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 	if got, want := lists(b), []string{"Images", "Visited Links", "Headings"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("rotor lists set %q, want %q", got, want)
 	}
-	if _, vo, _ := browseStep(t, b, press("VO+U")); !reflect.DeepEqual(vo, []string{"Images", "Logo image"}) {
+	if _, vo, _ := browseStep(t, b, press("VO+U")); !reflect.DeepEqual(vo, []string{"Images menu", "Logo image"}) {
 		t.Errorf("VO+U on Images: VoiceOver %q", vo)
 	}
 	browseStep(t, b, press("Escape"))
@@ -188,18 +200,26 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 	// Lists includes a <dl>, which has no ARIA role.
 	b = openAnnouncing(t, srv, "/")
 	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorLists})
-	if _, vo, _ := browseStep(t, b, press("VO+U")); len(vo) < 2 || vo[0] != "Lists" || !strings.Contains(strings.Join(vo, " "), "list") {
+	if _, vo, _ := browseStep(t, b, press("VO+U")); len(vo) < 2 || vo[0] != "Lists menu" || !strings.Contains(strings.Join(vo, " "), "list") {
 		t.Errorf("VO+U on Lists: VoiceOver %q", vo)
 	}
 	browseStep(t, b, press("Escape"))
-	// A rotor whose chosen lists the page has no item for has no list at all.
+	// A list the rotor includes stays in it with no item on the page:
+	// "No items in, Images menu", as VoiceOver says "No items in, Articles
+	// menu.". VO+Command+ArrowRight turns to it, the only list; going down
+	// it finds nothing, saying nothing, as on any list with no next item.
 	srv2 := pageServer(t, `<!doctype html><title>Plain</title><h1>Hi</h1><p>text</p>`)
 	b = openAnnouncing(t, srv2, "/")
 	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorImages})
-	for _, k := range []string{"VO+U", "VO+Command+ArrowRight", "VO+Command+ArrowDown"} {
-		if _, vo, _ := browseStep(t, b, press(k)); !reflect.DeepEqual(vo, []string{voSoundNotFound}) {
-			t.Errorf("%s with no rotor list: VoiceOver %q, want the not-found sound", k, vo)
-		}
+	if _, vo, results := browseStep(t, b, press("VO+U")); !reflect.DeepEqual(vo, []string{"No items in", "Images menu"}) || len(results) == 0 || !strings.Contains(results[len(results)-1], "Images list (0 items") {
+		t.Errorf("VO+U with an empty list: VoiceOver %q, results %q", vo, results)
+	}
+	browseStep(t, b, press("Escape"))
+	if _, vo, _ := browseStep(t, b, press("VO+Command+ArrowRight")); !reflect.DeepEqual(vo, []string{"Images"}) {
+		t.Errorf("VO+Command+ArrowRight with one empty list: VoiceOver %q", vo)
+	}
+	if _, vo, results := browseStep(t, b, press("VO+Command+ArrowDown")); len(vo) != 0 || len(results) == 0 || !strings.Contains(results[0], "found no next item") {
+		t.Errorf("VO+Command+ArrowDown on an empty list: VoiceOver %q, results %q", vo, results)
 	}
 }
 
