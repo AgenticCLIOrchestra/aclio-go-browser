@@ -40,7 +40,7 @@ func TestAudioCyclesAndAppModuleInfo(t *testing.T) {
 			t.Errorf("cycleSoundSplit = %q, want %q", got, want)
 		}
 	}
-	// A state not included starts again from the first included one's next.
+	// A state not included goes to the first included one (Sound split disabled).
 	st.audio.soundSplit = 5
 	if got, want := cycleSoundSplit(nil, st), "Sound split disabled"; got != want {
 		t.Errorf("cycleSoundSplit from 5 = %q, want %q", got, want)

@@ -1678,10 +1678,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled("NVDA said which program has the focus (and its app module, when NVDA has one for it); the key didn't reach the page.")
 	case gestureID(parseKey("NVDA+shift+d")):
 		sayNVDA(a, cycleDucking(localeOf(a), st))
-		return handled("NVDA moved on to its next audio ducking mode (when it lowers other programs' volume) and said it; nothing on the page changes. The key didn't reach the page.")
+		return handled("NVDA moved on to its next audio ducking mode (when it lowers other programs' volume); nothing on the page changes. The key didn't reach the page.")
 	case gestureID(parseKey("NVDA+alt+s")):
 		sayNVDA(a, cycleSoundSplit(localeOf(a), st))
-		return handled("NVDA moved on to its next sound split mode (which stereo channels NVDA and other programs play in) and said it; nothing on the page changes. The key didn't reach the page.")
+		return handled("NVDA moved on to its next sound split mode (which stereo channels NVDA and other programs play in); nothing on the page changes. The key didn't reach the page.")
 	case gestureID(parseKey("NVDA+b")):
 		return handled("NVDA command not simulated: NVDA+B reads every object in the browser window, Chrome's own toolbars and tabs included, which the simulation doesn't have. Nothing happened, and the key didn't reach the page.")
 	}
