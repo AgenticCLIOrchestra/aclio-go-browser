@@ -117,6 +117,8 @@ func TestDocOf(t *testing.T) {
 		{[]docLevel{l("document"), l("button")}, false, -1, true}, // part of the page's
 		{[]docLevel{l("dialog"), l("application"), l("document")}, false, 2, true},
 		{[]docLevel{l("embeddedObject")}, false, -1, false},
+		{[]docLevel{l("application"), l("graphics-document"), l("button")}, false, 1, true},
+		{[]docLevel{l("application"), {role: "document", disabled: true}, l("button")}, false, -1, false},
 		{[]docLevel{l("application"), l("button")}, true, 0, true},
 	} {
 		root, in := docOf(c.chain, c.force, true)

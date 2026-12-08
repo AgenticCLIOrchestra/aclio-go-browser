@@ -206,6 +206,7 @@ type nvdaState struct {
 	// first focus (browseMode's _hadFirstGainFocus).
 	innerDoc         int
 	innerDocsFocused map[int]bool
+	innerModes       map[int]action.NVDAMode // the mode each inner document was left in
 	// noDoc is set while the active tab's top document is editable to
 	// Chromium (designMode="on"), which NVDA gives no browse mode document
 	// (see editabledoc.go), and noDocWas is the mode NVDA last reported
@@ -1012,7 +1013,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 		st.url = url
 		st.letterNavOff = false // another document: single letter navigation is on again
 		st.docRoot, st.docCursors = doc, nil
-		st.innerDoc, st.innerDocsFocused = 0, nil
+		st.innerDoc, st.innerDocsFocused, st.innerModes = 0, nil, nil
 	} else if doc != st.docRoot {
 		// Another browse mode document in the page (a dialog focus moved
 		// into, or out of): each keeps its own cursor, as NVDA's tree

@@ -563,6 +563,7 @@ func docRoot(b *vbuf, forceApp bool) int {
 		case n.Role.Type == "role":
 			chain[i].role = n.Role.Value
 			chain[i].editable = axEditable(n)
+			chain[i].disabled = axDisabled(n)
 		}
 	}
 	innerDocs := b.settings == nil || b.settings.EnableOnPageLoad
@@ -1349,6 +1350,17 @@ func voDateField(f preset.BrowseField) bool {
 	switch f.ChromeRole {
 	case "Date", "DateTime", "InputTime":
 		return true
+	}
+	return false
+}
+
+// axDisabled reports whether n is aria-disabled or natively disabled.
+func axDisabled(n cdpAXNode) bool {
+	for _, p := range n.Properties {
+		if p.Name == "disabled" {
+			b, _ := p.Value.Value.(bool)
+			return b
+		}
 	}
 	return false
 }

@@ -50,6 +50,50 @@ func inEmbeddedApp(fe *preset.FocusedElement) bool {
 type docLevel struct {
 	role     string
 	editable bool
+	disabled bool // aria-disabled: Chromium gives it UNAVAILABLE, not READONLY
+}
+
+// isDocumentRole reports whether role is one Chromium maps to
+// ROLE_SYSTEM_DOCUMENT (document, graphics-document), which NVDA's Document
+// overlay takes.
+func isDocumentRole(role string) bool {
+	return role == "document" || role == "graphics-document"
+}
+
+// saveInnerMode remembers the mode of the inner document focus is leaving
+// (st.innerDoc): each NVDA tree interceptor keeps its own passThrough.
+func saveInnerMode(st *nvdaState) {
+	if st.innerDoc == 0 {
+		return
+	}
+	if m := modeOf(st); m == action.NVDAModeBrowse || m == action.NVDAModeFocus {
+		if st.innerModes == nil {
+			st.innerModes = map[int]action.NVDAMode{}
+		}
+		st.innerModes[st.innerDoc] = m
+	}
+}
+
+// sameInnerDoc reports whether focus moving from prev to fe stays in one
+// inner document, judged from the objects around them (role and name down
+// to the document), so no accessibility tree is needed.
+func sameInnerDoc(prev, fe *preset.FocusedElement, inner bool) bool {
+	if prev.Ignored || fe.Ignored {
+		return false
+	}
+	pc, fc := focusChain(prev), focusChain(fe)
+	pr, pin := docOf(pc, false, inner)
+	fr, fin := docOf(fc, false, inner)
+	if !pin || !fin || pr < 0 || pr != fr || !isDocumentRole(pc[pr].role) {
+		return false
+	}
+	for i := 0; i <= pr; i++ {
+		x, y := focusItem(prev, i), focusItem(fe, i)
+		if x.Role != y.Role || x.Name != y.Name {
+			return false
+		}
+	}
+	return true
 }
 
 // docOf follows NVDA's browse mode documents down chain, the objects from
@@ -87,7 +131,7 @@ func docOf(chain []docLevel, forceApp, innerDocs bool) (root int, in bool) {
 			} else {
 				force = i
 			}
-		case l.role == "document" && !l.editable && !in:
+		case isDocumentRole(l.role) && !l.editable && !l.disabled && !in:
 			if innerDocs {
 				root, in = i, true
 			} else {
@@ -106,13 +150,13 @@ func docOf(chain []docLevel, forceApp, innerDocs bool) (root int, in bool) {
 func focusChain(fe *preset.FocusedElement) []docLevel {
 	chain := make([]docLevel, 0, len(fe.Context)+1)
 	for _, c := range fe.Context {
-		chain = append(chain, docLevel{role: c.Role, editable: c.State.Editable})
+		chain = append(chain, docLevel{role: c.Role, editable: c.State.Editable, disabled: c.State.Disabled})
 	}
 	role := ""
 	if fe.Role != nil {
 		role = *fe.Role
 	}
-	return append(chain, docLevel{role: role, editable: fe.Editable})
+	return append(chain, docLevel{role: role, editable: fe.Editable, disabled: fe.AXState.Disabled})
 }
 
 // focusItem is fe's context item at i, fe itself at len(fe.Context).
@@ -165,7 +209,8 @@ func innerDocs(st *nvdaState) bool {
 // was in, silently. It reports whether fe is in such an application.
 func appFocus(st *nvdaState, fe *preset.FocusedElement) bool {
 	role, _ := innermostApp(fe, innerDocs(st))
-	if role != "document" {
+	if !isDocumentRole(role) {
+		saveInnerMode(st)
 		st.innerDoc = 0 // out of a role="document"'s own document
 	}
 	in := role == "application"
@@ -207,6 +252,7 @@ func exitEmbedded(a *announcer) (string, error) {
 	a.last = nil // the document has focus now
 	leaveApp(a.nvda)
 	inner := a.nvda.innerDoc != 0
+	saveInnerMode(a.nvda)
 	a.nvda.innerDoc = 0
 	buf, err := vbufFor(a)
 	if err != nil {
@@ -247,8 +293,11 @@ func innerDocFocus(a *announcer, fe *preset.FocusedElement, say func(*announcer,
 		return false
 	}
 	role, d := innermostApp(fe, innerDocs(st))
-	if role != "document" {
+	if !isDocumentRole(role) {
 		return false
+	}
+	if st.innerDoc != 0 && a.last != nil && sameInnerDoc(a.last, fe, innerDocs(st)) {
+		return false // still in the document: no buffer needed to know
 	}
 	prev := st.docRoot
 	buf, err := vbufFor(a)
@@ -256,8 +305,11 @@ func innerDocFocus(a *announcer, fe *preset.FocusedElement, say func(*announcer,
 		return false
 	}
 	rootNode := buf.nodes[buf.root].ax
-	if rootNode.Role == nil || rootNode.Role.Value != "document" || (st.docRoot == prev && st.innerDoc == st.docRoot) {
+	if rootNode.Role == nil || !isDocumentRole(rootNode.Role.Value) || (st.docRoot == prev && st.innerDoc == st.docRoot) {
 		return false
+	}
+	if st.innerDoc != st.docRoot {
+		saveInnerMode(st) // the document left keeps its mode
 	}
 	st.innerDoc = st.docRoot
 	seen := st.innerDocsFocused[st.docRoot]
@@ -292,11 +344,16 @@ func innerDocFocus(a *announcer, fe *preset.FocusedElement, say func(*announcer,
 		a.last = was
 		return true
 	}
-	if pass {
-		return false // focus mode, the field spoken as any focus
+	// The document's own mode (its tree interceptor's passThrough): browse
+	// unless NVDA+Space left it in focus mode, whatever the focus is on.
+	m := action.NVDAModeBrowse
+	if sm, ok := st.innerModes[st.docRoot]; ok {
+		m = sm
 	}
 	old := modeOf(st)
-	if old == action.NVDAModeFocus {
+	if m == action.NVDAModeFocus {
+		st.mode, st.auto = action.NVDAModeFocus, false
+	} else if old == action.NVDAModeFocus {
 		st.mode, st.auto = action.NVDAModeBrowse, false
 	}
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), root, nil)...)
@@ -304,7 +361,13 @@ func innerDocFocus(a *announcer, fe *preset.FocusedElement, say func(*announcer,
 		speakLine(a, buf, st.line)
 	}
 	reportPassThrough(a, st, old, modeOf(st))
-	if !isRoot && !browseFocus(a, fe) {
+	switch {
+	case modeOf(st) == action.NVDAModeFocus:
+		say(a, fe)
+	case pass:
+		switchMode(a, st, action.NVDAModeFocus, true) // the field's own gainFocus
+		say(a, fe)
+	case !isRoot && !browseFocus(a, fe):
 		sayFocusNVDA(a, fe)
 	}
 	return true
