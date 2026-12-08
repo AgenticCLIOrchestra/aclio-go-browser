@@ -387,6 +387,11 @@ type ContextItem struct {
 	// NVDAFocus is inside, which NVDA enters as a date editor or grouping.
 	// Not part of the JSON.
 	ChromeRole string `json:"-"`
+	// Focusable is set when it can take focus (Chromium's focusable
+	// property; STATE_SYSTEM_FOCUSABLE on Windows): NVDA switches to focus
+	// mode on a focused list item, read-only by default as it is, when its
+	// list is focusable (#13221). Not part of the JSON.
+	Focusable bool `json:"-"`
 }
 
 // ActiveDescendant is the item a focused composite widget designates via

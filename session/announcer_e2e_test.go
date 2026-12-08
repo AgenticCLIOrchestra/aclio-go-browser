@@ -157,6 +157,21 @@ lb.addEventListener('keydown', (e) => {
 <fieldset><legend>Ship</legend><p>Inside</p></fieldset>
 <div role="group" aria-label="Pay"><p>Card</p></div>
 <table aria-label="Prices"><tr><th>Item</th></tr><tr><td>Tea</td></tr></table>`,
+		// NVDA's test_focus_mode_on_focusable_read_only_lists (#13221): a
+		// focusable list's item; and a list item in a plain list.
+		"/focusablelist": `<!doctype html><title>Focusable list</title>
+<a href="#">before Target</a>
+<div role="list" aria-label="Messages" tabindex="-1">
+	<div role="listitem" tabindex="0" aria-label="Todd Kloots Hello all. At 1:30 PM">
+		<div role="document" aria-roledescription="message">
+			<a href="/kloots" class="sender">Todd Kloots</a> <a href="/time" class="time">1:30 PM</a>
+			<p>Hello all.</p>
+		</div>
+	</div>
+</div>`,
+		"/plainlistitem": `<!doctype html><title>Plain list item</title>
+<a href="#">before</a>
+<ul><li id="li" tabindex="0" onclick="window.clicks = (window.clicks || 0) + 1">Inbox</li></ul>`,
 		"/nested": `<!doctype html><title>Nested</title>
 <ul><li tabindex="0">Fruit<ul><li tabindex="0">Apples</li><li tabindex="0">Pears</li></ul></li><li tabindex="0">Veg</li></ul>`,
 		"/long": `<!doctype html><title>Long</title>` +

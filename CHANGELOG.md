@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.230.4] - 2026-12-08
+
+### Fixed
+- In browse mode, NVDA now stays in browse mode when focus lands on a list item (`<li tabindex="0">`, `role="listitem"`), and Enter or Space on one clicks it instead of focusing it and switching to focus mode. Chromium gives a list item `STATE_SYSTEM_READONLY` by default on Windows (`ShouldHaveReadonlyStateByDefault`), and NVDA's `shouldPassThrough` returns False for anything read-only except its exempt roles. `shouldPassThroughNVDA` (`preset/browse_nvda.go`) now also counts these default read-only roles as read-only (`readOnlyByDefaultNVDA`), which takes the place of the special case for a focused plain `role=list`. Before, NVDA played the focus mode sound and VoiceOver came back on
+  - NVDA's exception (#13221) is kept: a focused list item whose list is focusable (`<div role="list" tabindex="-1">`, Slack's message list) still switches on a focus change. `ContextItem.Focusable`, from Chromium's `focusable` property, records whether the list is focusable
+  - An option (`kListBoxOption`, not read-only by default) still switches, on focus and on activation; Alt+ArrowDown/Up on a list item is unchanged (`NVDAExpandableControl` ignores read-only, as NVDA's `_isExpandableControlAtCaret` does)
+  - VoiceOver's wording is unchanged; it stays off on such an item, following NVDA's mode
+- `TestNVDAShouldPassThrough` and `TestNVDAShouldPassThroughOnActivate` (list item, option, a list item in a focusable list) and `TestE2EBrowseModeSwitching` (NVDA's `test_focus_mode_on_focusable_read_only_lists` markup, and a plain `<li tabindex="0">`) cover it; README's browse mode Switching paragraph updated
+
 ## [0.230.3] - 2026-12-08
 
 ### Fixed
@@ -2839,6 +2848,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.230.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.3...v0.230.4
 [0.230.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.2...v0.230.3
 [0.230.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.1...v0.230.2
 [0.230.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.0...v0.230.1

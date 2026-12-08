@@ -171,6 +171,7 @@ func TestNVDAShouldPassThrough(t *testing.T) {
 		"textbox": true, "searchbox": true, "combobox": true, "listbox": true, "option": true, "slider": true,
 		"spinbutton": true, "tree": true, "treeitem": true, "menu": true, "menuitem": true, "radio": true, "tab": true,
 		"gridcell": true, "link": false, "button": false, "checkbox": false, "heading": false, "list": false,
+		"listitem": false,
 	} {
 		if got := NVDAShouldPassThrough(&FocusedElement{Role: ptr(role)}); got != want {
 			t.Errorf("%s: %v, want %v", role, got, want)
@@ -208,6 +209,23 @@ func TestNVDAShouldPassThrough(t *testing.T) {
 	if !NVDAShouldPassThrough(&FocusedElement{Role: ptr("textbox"), AXState: AXState{ReadOnly: true}}) {
 		t.Error("a read-only text field should switch")
 	}
+	// A list item is read-only by default in Chromium, so stays in browse
+	// mode, unless its list is focusable (#13221); an option isn't.
+	inList := &FocusedElement{Role: ptr("listitem"), Context: []ContextItem{{Role: "list"}}}
+	if NVDAShouldPassThrough(inList) {
+		t.Error("a list item in a plain list shouldn't switch")
+	}
+	inFocusable := &FocusedElement{Role: ptr("listitem"), Context: []ContextItem{{Role: "list", Focusable: true}}}
+	if !NVDAShouldPassThrough(inFocusable) {
+		t.Error("a list item in a focusable list should switch")
+	}
+	nested := &FocusedElement{Role: ptr("listitem"), Context: []ContextItem{{Role: "list", Focusable: true}, {Role: "group"}}}
+	if NVDAShouldPassThrough(nested) {
+		t.Error("a list item whose parent isn't the focusable list shouldn't switch")
+	}
+	if !NVDAShouldPassThrough(&FocusedElement{Role: ptr("option"), Context: []ContextItem{{Role: "listbox"}}}) {
+		t.Error("an option should switch")
+	}
 }
 
 // Activating in browse mode switches to focus mode for fields and widgets
@@ -217,6 +235,7 @@ func TestNVDAShouldPassThroughOnActivate(t *testing.T) {
 	for role, want := range map[string]bool{
 		"textbox": true, "combobox": true, "listbox": true, "slider": true, "spinbutton": true, "tree": true,
 		"radio": false, "tab": false, "menuitem": false, "link": false, "button": false, "checkbox": false,
+		"listitem": false, "option": true,
 	} {
 		if got := NVDAShouldPassThroughOnActivate(&FocusedElement{Role: ptr(role)}); got != want {
 			t.Errorf("%s: %v, want %v", role, got, want)
@@ -225,6 +244,14 @@ func TestNVDAShouldPassThroughOnActivate(t *testing.T) {
 	inToolbar := &FocusedElement{Role: ptr("button"), Context: []ContextItem{{Role: "toolbar"}}}
 	if NVDAShouldPassThroughOnActivate(inToolbar) {
 		t.Error("a button in a toolbar should be clicked")
+	}
+	// A list item, read-only by default, is clicked, its list focusable or
+	// not: the #13221 exception is for the item focus lands on.
+	for _, focusable := range []bool{false, true} {
+		li := &FocusedElement{Role: ptr("listitem"), Context: []ContextItem{{Role: "list", Focusable: focusable}}}
+		if NVDAShouldPassThroughOnActivate(li) {
+			t.Errorf("a list item (list focusable %v) should be clicked", focusable)
+		}
 	}
 }
 

@@ -1000,6 +1000,7 @@ func axContextNodes(nodes []cdpAXNode, id string) ([]preset.ContextItem, []int, 
 			item.Description = n.Description.Value
 		}
 		item.State = axState(n)
+		item.Focusable = axBool(n, "focusable")
 		var rel axInfo
 		axRelations(n, &rel)
 		ctx = append(ctx, item)
