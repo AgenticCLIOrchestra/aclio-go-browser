@@ -133,6 +133,7 @@ func enterTabDoc(a *announcer, st *nvdaState, d tabDoc, was action.NVDAMode) {
 	st.anchorAt, st.sel, st.format, st.browseIndent = d.anchorAt, d.sel, d.format, d.browseIndent
 	st.docRoot, st.docCursors = d.docRoot, d.docCursors
 	st.innerDoc, st.innerDocsFocused, st.innerModes = d.innerDoc, d.innerFocused, d.innerModes
+	st.leftInner = false
 	if d.noDoc {
 		enterTabNoDoc(a, st, was)
 		return

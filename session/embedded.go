@@ -279,6 +279,12 @@ func exitEmbedded(a *announcer) (string, error) {
 		reportPassThrough(a, a.nvda, left, modeOf(a.nvda))
 		return "NVDA moved focus out of the document in the application, which has its own browse mode document, to the page's document.", nil
 	}
+	if a.nvda.leftInner {
+		// Focus left the inner document earlier (into this application):
+		// the page's tree interceptor gaining focus reports its mode now.
+		a.nvda.leftInner = false
+		reportPassThrough(a, a.nvda, a.nvda.innerLeft, modeOf(a.nvda))
+	}
 	return "NVDA moved focus out of the application or dialog to the page's document.", nil
 }
 

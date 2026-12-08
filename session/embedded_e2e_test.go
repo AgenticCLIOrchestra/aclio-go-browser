@@ -115,3 +115,32 @@ func TestE2EInnerDocViaApp(t *testing.T) {
 		t.Errorf("mode %q, want browse", got)
 	}
 }
+
+// Inner document left in focus mode into the application, then
+// NVDA+Control+Space: the page's tree interceptor gains focus there, so the
+// mode sound comes at the exit and the next page focus repeats nothing.
+func TestE2EInnerDocViaAppExit(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/appdoc3")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if err := b.active.Focus("#l"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("NVDA+Space"))
+	if err := b.active.Focus("#tool"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	nvda, _, _ := browseStep(t, b, press("NVDA+Control+Space"))
+	if !slices.Contains(nvda, "(sound: browse mode)") {
+		t.Errorf("NVDA+Control+Space: NVDA %q, want the browse mode sound", nvda)
+	}
+	if err := b.active.Focus("#pl"); err != nil {
+		t.Fatal(err)
+	}
+	nvda, _, _ = browseStep(t, b)
+	if slices.Contains(nvda, "(sound: browse mode)") {
+		t.Errorf("page link: NVDA %q, want no second mode sound", nvda)
+	}
+}

@@ -1038,6 +1038,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 		st.letterNavOff = false // another document: single letter navigation is on again
 		st.docRoot, st.docCursors = doc, nil
 		st.innerDoc, st.innerDocsFocused, st.innerModes = 0, nil, nil
+		st.leftInner = false
 	} else if doc != st.docRoot {
 		// Another browse mode document in the page (a dialog focus moved
 		// into, or out of): each keeps its own cursor, as NVDA's tree

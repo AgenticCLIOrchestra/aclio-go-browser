@@ -54,6 +54,7 @@ func pageLoad(a *announcer, js string) {
 	st := a.nvda
 	st.letterNavOff = false                                       // a new document's browse mode starts with single letter navigation on
 	st.native = false                                             // and native selection mode off (cursorManager's _nativeAppSelectionMode)
+	st.leftInner = false
 	st.innerDoc, st.innerDocsFocused, st.innerModes = 0, nil, nil // focus is in none of its role="document"s yet
 	// It hasn't had NVDA's first focus yet, whatever mode NVDA is in:
 	// loaded while reviewing, it has it at the first switch to browse mode
