@@ -61,7 +61,9 @@ type wording struct {
 // in ui/accessibility/platform/ax_platform_node_cocoa.mm): for most roles
 // Chromium's own localized role description (GetLocalizedStringForRoleDescription
 // in browser_accessibility.cc, the strings in ui/strings/ax_strings.grd:
-// "tooltip", "tree grid", "highlight", "blockquote", the doc-* roles' IDS_AX_ROLE_DOC_*;
+// "tooltip", "tree grid", "highlight", "blockquote", "deletion" and
+// "insertion" (IDS_AX_ROLE_CONTENT_DELETION, _INSERTION), "comment",
+// "suggestion", the doc-* roles' IDS_AX_ROLE_DOC_*;
 // a searchbox IDS_AX_ROLE_SEARCH_BOX, "search box" on Windows only, "search
 // text field" everywhere else),
 // for a few AppKit's NSAccessibilityRoleDescription (a tree is AXOutline,
@@ -70,11 +72,11 @@ var roleWords = map[string]string{
 	"alert": "alert", "alertdialog": "alert dialog", "application": "application",
 	"article": "article", "banner": "banner", "blockquote": "blockquote", "button": "button",
 	"cell": "", "columnheader": "column header", "combobox": "combo box",
-	"complementary": "complementary", "contentinfo": "content information",
-	"definition": "definition", "dialog": "dialog", "document": "document",
+	"comment": "comment", "complementary": "complementary", "contentinfo": "content information",
+	"definition": "definition", "deletion": "deletion", "dialog": "dialog", "document": "document",
 	"feed": "feed", "figure": "figure", "form": "form", "grid": "table",
 	"gridcell": "", "group": "group", "heading": "heading", "image": "image",
-	"img": "image", "link": "link", "list": "list", "listbox": "list box",
+	"img": "image", "insertion": "insertion", "link": "link", "list": "list", "listbox": "list box",
 	"listitem": "", "log": "log", "main": "main", "mark": "highlight", "marquee": "marquee",
 	"math": "math", "menu": "menu", "menubar": "menu bar", "menuitem": "menu item",
 	"menuitemcheckbox": "menu item", "menuitemradio": "menu item",
@@ -83,7 +85,7 @@ var roleWords = map[string]string{
 	"radiogroup": "radio group", "region": "region", "row": "", "rowheader": "row header",
 	"scrollbar": "scroll bar", "search": "search", "searchbox": "search text field",
 	"separator": "splitter", "slider": "slider", "spinbutton": "stepper",
-	"status": "status", "switch": "switch", "tab": "tab", "table": "table",
+	"status": "status", "suggestion": "suggestion", "switch": "switch", "tab": "tab", "table": "table",
 	"tablist": "tab group", "tabpanel": "tab panel", "term": "term",
 	"textbox": "edit text", "timer": "timer", "toolbar": "toolbar",
 	"tooltip": "tooltip", "tree": "outline", "treegrid": "tree grid",
@@ -137,7 +139,45 @@ const (
 	// percentage value" without its words. Low confidence on the form "40
 	// percent".
 	voPercentWord = "percent"
+	// voHighlightWord is what the VoiceOver cursor says before a highlight's
+	// (<mark>'s) text (VoiceOverRunWord): TetraLogical heard "highlighted"
+	// (macOS 15.5, Chrome 139), where Chromium's role description
+	// (IDS_AX_ROLE_MARK, roleWords' "mark") is "highlight". Medium-low
+	// confidence on the word.
+	voHighlightWord = "highlighted"
 )
+
+// voRunRoles are the roles of a run of text VoiceOver marks as it reads it
+// (VoiceOverRunWord). Chromium gives each to VoiceOver as an AXGroup, a
+// deletion with the AXDeleteStyleGroup subrole, an insertion with
+// AXInsertStyleGroup (BuildSubroleMap in ax_platform_node_cocoa.mm), and
+// annotates the text in a highlight (AXHighlight), a suggestion
+// (AXIsSuggestion) and its deletions and insertions (AXIsSuggestedDeletion,
+// AXIsSuggestedInsertion; addTextAnnotationsIn:to:).
+var voRunRoles = map[string]bool{"deletion": true, "insertion": true, "mark": true, "comment": true, "suggestion": true}
+
+// VoiceOverRunWord is what VoiceOver says, in lang (the zero value meaning
+// DefaultLanguage), before the text of a run of role role (a CDP role:
+// "deletion" for <del>, "insertion" for <ins>, "mark", "comment",
+// "suggestion"): its role description ("deletion", "insertion", "comment",
+// "suggestion"), voHighlightWord for a highlight; "" for any other role.
+// TetraLogical heard "deletion" and "insertion" with a <del>'s and an
+// <ins>'s text (macOS 15.5, Chrome 139; medium confidence); a comment and a
+// suggestion are taken to be said the same way (low confidence), and the
+// word before the text (low confidence).
+func VoiceOverRunWord(lang Language, role string) string {
+	if !voRunRoles[role] {
+		return ""
+	}
+	if role == "mark" {
+		return voHighlightWord
+	}
+	w, ok := wordings[lang]
+	if !ok {
+		w = wordings[DefaultLanguage]
+	}
+	return w.roles[role]
+}
 
 // voPopupWords are the states VoiceOver says, before the role word, for a
 // button that opens a popup and for a combo box that isn't a native
@@ -813,10 +853,15 @@ func isSplitterControl(e element) bool {
 }
 
 // contextRoleWord is the role VoiceOver speaks for c as focus enters it: the
-// wording's word for its role, "details" for a <details>.
+// wording's word for its role, "details" for a <details>. A deletion,
+// insertion, comment or suggestion around the focus has none: VoiceOver
+// says its word with its text (VoiceOverRunWord), not as focus enters it.
 func contextRoleWord(c ContextItem, w wording) string {
 	if c.Role == "group" && c.State.DetailsElement {
 		return "details" // IDS_AX_ROLE_DETAILS
+	}
+	if voRunRoles[c.Role] && c.Role != "mark" {
+		return ""
 	}
 	return w.roles[c.Role]
 }

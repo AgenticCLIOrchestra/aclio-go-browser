@@ -289,6 +289,21 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   adds its count of list items ("list", "2 items"; heard in Safari and Chrome, Apple doesn't print it: medium
   confidence); a static text is its text; a list item or cell with no name of its own is named by its text ("Apples",
   "1 of 2"). It starts before the first item of each document.
+- **Deletions, insertions, highlights, suggestions, comments and blockquotes** are given to VoiceOver as Chromium's
+  macOS accessibility gives them (`ax_platform_node_cocoa.mm`: an `AXGroup` each, a `<del>` with the
+  `AXDeleteStyleGroup` subrole, an `<ins>` with `AXInsertStyleGroup`, the text in a `<mark>` and a suggestion
+  annotated). A `<del>`, `<ins>`, `<mark>`, `role="suggestion"` or `role="comment"` in running text is an item of
+  its own, its word, then its text: `<p>Price <del>$10</del> <ins>$8</ins></p>` is "Price", "deletion", "$10",
+  "insertion", "$8" with VO+ArrowRight ("$" said by the punctuation level). The words are Chromium's role
+  descriptions (`ax_strings.grd`: "deletion", "insertion", "comment", "suggestion"); TetraLogical heard "deletion" and
+  "insertion" with the text (macOS 15.5, Chrome 139: medium confidence), and "highlighted" for a `<mark>`, where
+  Chromium's word is "highlight" (medium-low confidence; `voHighlightWord` in `preset/announce.go`). A suggestion's and
+  a comment's word is taken to be said the same way (low confidence), and the word before the text (low confidence).
+  One with a link or control in it leaves those items of their own. VO+L, VO+P, VO+S, VO+A and a group read by
+  grouping items say the same word before the run's text (low confidence on its placement; `voRunWord` in
+  `session/voiceover.go`). A focusable one says its role after its name ("Old", "deletion"); focus moving into one
+  says no word for it. A `<blockquote>` is a group, as a list is: VO+ArrowRight says "blockquote" (and its hint),
+  then goes into it. NVDA reads them as before.
 - **VO+ArrowRight / VO+ArrowLeft** move to the next / previous item of the page in DOM order, interacting with web
   groups automatically, as VoiceOver does on a web page by default (Apple's
   [interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac); "Group items within" web tables is

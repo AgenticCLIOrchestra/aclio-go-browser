@@ -115,6 +115,12 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("treeitem"), Name: ptr("a.go")}, []string{"a.go", "outline row"}},
 		{&FocusedElement{Role: ptr("mark"), Name: ptr("")}, []string{"highlight"}},
 		{&FocusedElement{Role: ptr("blockquote"), Name: ptr("")}, []string{"blockquote"}},
+		// Chromium's IDS_AX_ROLE_CONTENT_DELETION, _INSERTION, _COMMENT,
+		// _SUGGESTION.
+		{&FocusedElement{Role: ptr("deletion"), Name: ptr("Old")}, []string{"Old", "deletion"}},
+		{&FocusedElement{Role: ptr("insertion"), Name: ptr("")}, []string{"insertion"}},
+		{&FocusedElement{Role: ptr("comment"), Name: ptr("Note")}, []string{"Note", "comment"}},
+		{&FocusedElement{Role: ptr("suggestion"), Name: ptr("")}, []string{"suggestion"}},
 		{&FocusedElement{Role: ptr("group"), Name: ptr(""), AXState: AXState{DetailsElement: true}}, []string{"details"}},
 		{&FocusedElement{Role: ptr("group"), Name: ptr("Sort")}, []string{"Sort", "group"}},
 		{&FocusedElement{Role: ptr("doc-footnote"), Name: ptr("")}, []string{"footnote"}},
@@ -138,6 +144,20 @@ func TestAnnounceRoles(t *testing.T) {
 		if got := Announce(c.fe, nil, ""); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("Announce(%s) = %q, want %q", deref(c.fe.Name), got, c.want)
 		}
+	}
+	// The word VoiceOver says before a run's text: its role description, a
+	// highlight's voHighlightWord; none for another role.
+	for role, want := range map[string]string{"deletion": "deletion", "insertion": "insertion", "comment": "comment", "suggestion": "suggestion", "mark": voHighlightWord, "blockquote": "", "link": "", "": ""} {
+		for _, lang := range append(Languages(), "") {
+			if got := VoiceOverRunWord(lang, role); got != want {
+				t.Errorf("VoiceOverRunWord(%q, %q) = %q, want %q", lang, role, got, want)
+			}
+		}
+	}
+	// Focus entering one says no word for it.
+	inRuns := &FocusedElement{Role: ptr("button"), Name: ptr("Reply"), Context: []ContextItem{{Role: "comment"}, {Role: "suggestion"}, {Role: "insertion"}, {Role: "deletion"}}}
+	if got := Announce(inRuns, nil, ""); !reflect.DeepEqual(got, []string{"Reply", "button"}) {
+		t.Errorf("Announce(button in a comment, a suggestion, …) = %q, want [\"Reply\" \"button\"]", got)
 	}
 	// NVDA doesn't word by the input type or a <details>.
 	for _, st := range []AXState{{InputType: "email"}, {InputType: "tel"}, {DetailsElement: true}} {

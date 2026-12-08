@@ -2185,6 +2185,9 @@ type voTree struct {
 	root      int
 	kinds     map[int]voKindOf
 	itemsOf   map[int][]int
+	// lang is the language VoiceOver speaks the tree's words in (voRunWord;
+	// the zero value preset.DefaultLanguage).
+	lang preset.Language
 	// noLinkWord is set when VoiceOver says no "link" before a link's text
 	// (its Links verbosity isn't Speak; see voverbosity.go).
 	noLinkWord bool
@@ -2215,7 +2218,7 @@ var voGroupRoles = map[string]bool{
 	"tablist": true, "tabpanel": true, "navigation": true, "main": true, "banner": true,
 	"contentinfo": true, "complementary": true, "region": true, "form": true, "search": true,
 	"article": true, "figure": true, "dialog": true, "alertdialog": true, "feed": true,
-	"application": true, "document": true, "DescriptionList": true,
+	"application": true, "document": true, "DescriptionList": true, "blockquote": true,
 }
 
 // voLeafRoles are the roles VoiceOver reads as one item.
@@ -2257,6 +2260,7 @@ func buildVoTree(a *announcer) (*voTree, error) {
 		nodes = graftFrame(nodes, sub.Nodes, f.owner, "f"+strconv.Itoa(i)+":")
 	}
 	t := voTreeOf(nodes)
+	t.lang = langOf(a)
 	t.noLinkWord, t.linkTone = voLinksSilent(a.voText), voLinkTonePlayed(a.voText)
 	t.images = a.voWeb.images
 	t.grouping = a.voWeb.navigateBy == preset.VoiceOverNavigateGrouping
@@ -2370,7 +2374,28 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 	if voLeafRoles[n.role] || n.focusable {
 		return voLeaf
 	}
+	if voRunWord(t, i) != "" && !voHasInner(t, i) && voTreeText(t, i) != "" {
+		// A deletion, insertion, highlight, comment or suggestion in running
+		// text (Chromium's AXGroup with its subrole or text annotation): one
+		// item, its word then its text (voSpeakAfter). One with links or
+		// controls in it leaves them items of their own.
+		return voLeaf
+	}
 	return voTransparent
+}
+
+// voRunWord is what VoiceOver says before the text of node i, a deletion,
+// insertion, highlight, comment or suggestion (preset.VoiceOverRunWord:
+// "deletion", "insertion", "highlighted", …), "" for any other node. The
+// VoiceOver cursor, the text commands (VO-L, VO-P, VO-S), VO-A and a group
+// of information read by grouping items say it before the run's text: in
+// one place here, as where VoiceOver says it is of low confidence.
+func voRunWord(t *voTree, i int) string {
+	n := t.nodes[i]
+	if n.ignored {
+		return ""
+	}
+	return preset.VoiceOverRunWord(t.lang, n.role)
 }
 
 // voHasInner reports whether an element VoiceOver reads as an item of its own
@@ -2498,8 +2523,13 @@ func voFlat(t *voTree, c int, out []int) []int {
 	return out
 }
 
-// voTreeText is node i's text: a static text's, or the static text inside it.
-func voTreeText(t *voTree, i int) string {
+// voTreeText is node i's text: a static text's, or the static text inside it,
+// with the word VoiceOver says before a deletion's, insertion's,
+// highlight's, … inside it (voRunWord; not node i's own).
+func voTreeText(t *voTree, i int) string { return voTreeTextWords(t, i, true) }
+
+// voTreeTextWords is voTreeText with the run words only when words is set.
+func voTreeTextWords(t *voTree, i int, words bool) string {
 	var parts []string
 	var walk func(int)
 	walk = func(n int) {
@@ -2511,6 +2541,16 @@ func voTreeText(t *voTree, i int) string {
 			return
 		}
 		if nd.role == "ListMarker" {
+			return
+		}
+		if w := voRunWord(t, n); words && w != "" && n != i {
+			before := len(parts)
+			for _, c := range nd.children {
+				walk(c)
+			}
+			if len(parts) > before {
+				parts = slices.Insert(parts, before, w)
+			}
 			return
 		}
 		for _, c := range nd.children {
@@ -3325,6 +3365,13 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 	}
 	if said := voGroupingSpeech(t, n); said != nil {
 		return said
+	}
+	if w := voRunWord(t, n); w != "" && !node.focusable && voTreeKind(t, n) == voLeaf {
+		// A deletion, insertion, highlight, … in running text: its word,
+		// then its text ("deletion", "$10").
+		if s := voTreeText(t, n); s != "" {
+			return []string{w, s}
+		}
 	}
 	var marker []string // a list item's marker, said first
 	if node.role == "listitem" && voTreeKind(t, n) == voLeaf {
@@ -4232,7 +4279,11 @@ const voLineJS = `function () {
 
 // voItemText is item n's text, as the text commands read it: a static
 // text's, else its name, else the text inside it.
-func voItemText(t *voTree, n int) string {
+func voItemText(t *voTree, n int) string { return voItemTextWords(t, n, false) }
+
+// voItemTextWords is voItemText, with the words of the runs inside it when
+// words is set (VO-L, VO-P and VO-S; VO-W and VO-C read only the text).
+func voItemTextWords(t *voTree, n int, words bool) string {
 	node := t.nodes[n]
 	if node.role == "StaticText" {
 		return collapseSpace(node.name)
@@ -4240,7 +4291,7 @@ func voItemText(t *voTree, n int) string {
 	if s := collapseSpace(node.name); s != "" {
 		return s
 	}
-	return voTreeText(t, n)
+	return voTreeTextWords(t, n, words)
 }
 
 // voLinkWord is what the text commands (VO-L, VO-P, VO-S) say before a
@@ -4265,12 +4316,15 @@ func voLinkWordOf(t *voTree) string {
 // voItemLine is item n's text (voItemText) as VO-L, VO-P and VO-S read
 // it, "link" before a link's.
 func voItemLine(t *voTree, n int) string {
-	s := voItemText(t, n)
+	s := voItemTextWords(t, n, true)
 	if t.nodes[n].role == "StaticText" {
 		s = voStaticText(t, n)
 	}
 	if s != "" && t.nodes[n].role == "link" && !t.noLinkWord {
 		return voLinkWordOf(t) + " " + s
+	}
+	if w := voRunWord(t, n); s != "" && w != "" {
+		return w + " " + s
 	}
 	return s
 }
@@ -4374,6 +4428,10 @@ func voParagraphIn(t *voTree, block, n int) (string, int) {
 				add(m, in)
 			}
 			return
+		}
+		if w := voRunWord(t, i); w != "" && voTreeText(t, i) != "" {
+			// A deletion, insertion, highlight, …: its word before its text.
+			add(w, in)
 		}
 		saved := link
 		if nd.role == "link" && !nd.ignored {
