@@ -319,8 +319,9 @@ func voPageLoad(a *announcer, js string) {
 	}
 }
 
-// A tab entered (tabSwitch, or a tabClose activating its neighbour), as VoiceOver meets it in Chrome: the web contents gaining
-// window focus fires a focus event on its focused node
+// A tab entered (tabSwitch, or a tabClose activating its neighbour), as
+// VoiceOver meets it in Chrome: the web contents gaining window focus fires
+// a focus event on its focused node
 // (BrowserAccessibilityManager::OnWindowFocused, FireFocusEventsIfNeeded,
 // always again on return since OnWindowBlurred forgot the last focus), which
 // Cocoa posts as NSAccessibilityFocusedUIElementChangedNotification. With

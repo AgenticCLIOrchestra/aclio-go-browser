@@ -2681,7 +2681,11 @@ func TestE2EVoiceOverTabSwitch(t *testing.T) {
 	b := openAnnouncing(t, srv, "/")
 	SetNVDAModes(b, []action.NVDAMode{action.NVDAModeFocus})
 	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight")) // the cursor past the top
-	browseStep(t, b, action.Action{Type: action.TypeTabOpen, Data: action.TabOpen{}}, goTo(srv.URL+"/"))
+	// A new blank tab has focus in the address bar: no focus event, silence.
+	if _, vo, _ := browseStep(t, b, action.Action{Type: action.TypeTabOpen, Data: action.TabOpen{}}); len(vo) != 0 {
+		t.Errorf("new blank tab: VoiceOver %q, want nothing", vo)
+	}
+	browseStep(t, b, goTo(srv.URL+"/"))
 	browseStep(t, b, js(`document.title = 'Other'; document.querySelector('button').focus()`))
 
 	_, vo, _ := browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
