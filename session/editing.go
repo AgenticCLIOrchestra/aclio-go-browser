@@ -228,8 +228,8 @@ func nvdaEditing(a *announcer) bool {
 }
 
 // nvdaTyping reports whether keys reach the page with NVDA listening: focus
-// mode (or review mode over it). Typed characters are echoed then, as NVDA's
-// typing echo settings say.
+// mode (or review mode over it), where the focused field's own speech runs
+// for them. Typed characters are echoed in more modes (see nvdaHears).
 func nvdaTyping(a *announcer) bool {
 	if a == nil || a.nvda == nil || a.cdp == nil {
 		return false
@@ -241,6 +241,23 @@ func nvdaTyping(a *announcer) bool {
 		return a.nvda.before == action.NVDAModeFocus
 	}
 	return false
+}
+
+// nvdaHears reports whether NVDA hears the characters that keys reaching
+// the page type: whenever it is awake and not in input help, browse mode
+// included (single letter navigation or trapNonCommandGestures off, one-key
+// pass-through, a still-focused field). A typed character fires
+// event_typedCharacter on the focus whatever the mode, browse mode having no
+// handler of its own; only sleep mode drops it (eventHandler's sleepMode).
+func nvdaHears(a *announcer) bool {
+	if a == nil || a.nvda == nil || a.cdp == nil {
+		return false
+	}
+	switch modeOf(a.nvda) {
+	case action.NVDAModeSleep, action.NVDAModeInputHelp, action.NVDAModeOneKeyPass:
+		return false
+	}
+	return true
 }
 
 // NVDA's typing echo settings (config's TypingEcho; preset.NVDASettings'
@@ -524,6 +541,11 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 		default:
 			a.nvda.edit.at = false // the text changed: an editor's lines move on
 		}
+	}
+	// NVDA's typing echo (event_typedCharacter on the focus), in every mode
+	// NVDA hears the page's keys in, browse mode too: the focus's editable
+	// and read-only state decides.
+	if nvdaHears(a) {
 		if r, ok := typedRune(k); ok {
 			if k.isChar() && a.nvda.keys.capsLock {
 				r = capsLockRune(r) // as perform pressed it (capsLockPress)
@@ -634,9 +656,10 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 }
 
 // typeInField types text on the page, character by character with NVDA's
-// typing echo when keys reach the page with NVDA listening (focus mode),
-// otherwise at once. A line break is Enter and a tab Tab, which NVDA's
-// "speak command keys" names.
+// typing echo and field speech when keys reach the page with NVDA listening
+// (focus mode), with its typing echo alone when NVDA hears them elsewhere
+// (see nvdaHears), otherwise at once. A line break is Enter and a tab Tab,
+// which NVDA's "speak command keys" names.
 func typeInField(b *Browser, text string) error {
 	return typeIn(b, text, true)
 }
@@ -652,7 +675,7 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 		return keyboard.Type(text)
 	}
 	a.mu.Lock()
-	typing := nvdaTyping(a)
+	typing, hears := nvdaTyping(a), nvdaHears(a)
 	a.mu.Unlock()
 	// A key that opens a JavaScript dialog returns at once (see jsdialog.go),
 	// with a.mu held or not.
@@ -670,6 +693,26 @@ func typeIn(b *Browser, text string, commandKeys bool) error {
 		default:
 			cutOffForKey(b, string(r))
 		}
+	}
+	if !typing && hears {
+		// NVDA outside focus mode (browse mode passing the characters to
+		// the page): its typing echo for each, before the page has it, but
+		// none of a field's own speech.
+		for _, r := range text {
+			cut(r)
+			typed := r
+			if r == '\n' {
+				typed = '\r' // Enter's character
+			}
+			a.mu.Lock()
+			typedCharacter(a, typed)
+			a.mu.Unlock()
+			if err := keyboard.Type(string(r)); err != nil {
+				return err
+			}
+			processAnnouncements(a)
+		}
+		return nil
 	}
 	if !typing {
 		if text != "" {

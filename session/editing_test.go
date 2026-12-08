@@ -6,6 +6,7 @@ import (
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
 )
 
 func TestEditKindOf(t *testing.T) {
@@ -99,6 +100,58 @@ func TestTypedCharacter(t *testing.T) {
 			t.Errorf("typedRune(%q) typed something", k)
 		}
 	}
+	// NVDA hears the characters that reach the page in every mode but sleep
+	// and input help (event_typedCharacter, which browse mode doesn't
+	// handle); the field's own speech is focus mode's alone.
+	for _, c := range []struct {
+		mode, before  action.NVDAMode
+		hears, typing bool
+	}{
+		{action.NVDAModeFocus, "", true, true},
+		{action.NVDAModeBrowse, "", true, false},
+		{action.NVDAModeReview, action.NVDAModeBrowse, true, false},
+		{action.NVDAModeReview, action.NVDAModeFocus, true, true},
+		{action.NVDAModeSleep, "", false, false},
+		{action.NVDAModeInputHelp, "", false, false},
+	} {
+		b := &Browser{}
+		a := &announcer{nvda: nvdaOf(b), cdp: pageCDP{}}
+		a.nvda.mode, a.nvda.before = c.mode, c.before
+		if got := nvdaHears(a); got != c.hears {
+			t.Errorf("%s (from %q): nvdaHears = %v, want %v", c.mode, c.before, got, c.hears)
+		}
+		if got := nvdaTyping(a); got != c.typing {
+			t.Errorf("%s (from %q): nvdaTyping = %v, want %v", c.mode, c.before, got, c.typing)
+		}
+	}
+	if nvdaHears(&announcer{nvda: nvdaOf(&Browser{})}) {
+		t.Error("NVDA hears keys with no page")
+	}
+	// In browse mode: the focused document (read-only, so not editable)
+	// echoes only with "Always"; a still-focused field echoes by default.
+	for _, c := range []struct {
+		chars    preset.NVDATypingEcho
+		editable bool
+		want     []string
+	}{
+		{preset.NVDAEchoEditControls, false, nil},
+		{preset.NVDAEchoAlways, false, []string{"a", "b"}},
+		{preset.NVDAEchoEditControls, true, []string{"a", "b"}},
+	} {
+		b := &Browser{}
+		a := &announcer{nvda: nvdaOf(b), cdp: pageCDP{}, last: focusedDocument()}
+		a.nvda.mode = action.NVDAModeBrowse
+		a.nvda.settings.SpeakTypedCharacters = c.chars
+		if c.editable {
+			a.last = &preset.FocusedElement{Role: ptrStr("textbox")}
+		}
+		for _, r := range "ab" {
+			typedCharacter(a, r)
+		}
+		if got := preset.NVDASaid(a.said); !reflect.DeepEqual(got, c.want) && !(len(got) == 0 && len(c.want) == 0) {
+			t.Errorf("browse mode, %+v: said %q, want %q", c, got, c.want)
+		}
+	}
 }
 
 func ptrStr(s string) *string { return &s }
@@ -184,6 +237,17 @@ func TestCapsLockTyping(t *testing.T) {
 	if got, want := preset.NVDASaid(a.said), []string{"a"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("typed a, beep off: %q, want %q", got, want)
 	}
+	// Whatever the echo setting: the document focused in browse mode, by
+	// default silent, still beeps for Shift+a (event_typedCharacter's beep).
+	a.said = nil
+	a.nvda.settings.BeepForLowercaseWithCapsLock = true
+	a.nvda.mode = action.NVDAModeBrowse
+	a.last = focusedDocument()
+	typedCharacter(a, 'a')
+	if got, want := preset.NVDASaid(a.said), []string{lowercaseCapsBeep}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Shift+a on the document with Caps Lock: %q, want %q", got, want)
+	}
+	a.nvda.mode = ""
 	for r, want := range map[rune]bool{' ': true, ',': true, '.': true, '1': true, '\r': true, 'a': false, '\'': false, 0x7f: false, 'é': false} {
 		if got := endsWord(r); got != want {
 			t.Errorf("endsWord(%q) = %v, want %v", r, got, want)
@@ -234,4 +298,15 @@ func TestCapsLockTyping(t *testing.T) {
 	if len(a.said) != 0 {
 		t.Errorf("VoiceOver off: %q", preset.VoiceOverSaid(a.said))
 	}
+}
+
+// pageCDP stands for a page's CDP session where a test needs one there.
+type pageCDP struct{ playwright.CDPSession }
+
+// focusedDocument is a focused page document as Chromium gives it to NVDA:
+// read-only (ShouldHaveReadonlyStateByDefault), so not editable.
+func focusedDocument() *preset.FocusedElement {
+	fe := &preset.FocusedElement{Role: ptrStr("document")}
+	fe.ReadOnly = true
+	return fe
 }
