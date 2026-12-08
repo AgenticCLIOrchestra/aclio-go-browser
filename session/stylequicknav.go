@@ -441,7 +441,7 @@ func pxOf(s string) float64 {
 	return v
 }
 
-// take takes the snapshot, once.
+// takeEdges takes es's snapshot, once: each layout node's left edge, frames' documents included.
 func takeEdges(es *edgeSource) {
 	if es.taken {
 		return
