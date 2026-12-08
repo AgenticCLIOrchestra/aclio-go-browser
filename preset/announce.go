@@ -790,9 +790,9 @@ func isDisclosureTriangle(e element) bool {
 // roleWord is e's role as spoken: its aria-roledescription if it has one;
 // Chromium's word for its internal role (voChromeRoleWords, dateTimeWord:
 // "date picker", "week picker", "color well", "definition list", …);
-// "summary" for a <summary> (voSummaryWord); "heading level N"; the
-// wording's "group" for a <details> (voSummaryWord); "secure edit text" for a password field; "email", "telephone"
-// or "url" for a text field of that input type; "toggle button" for a
+// "summary" for a <summary> (voSummaryWord); "heading level N"; "secure
+// edit text" for a password field; "email", "telephone" or "url" for a
+// text field of that input type; "toggle button" for a
 // button with aria-pressed (Chromium's toggle button role, which wins over a
 // popup); "file upload button" for a file input; "button" for a native
 // <select> (isSelect), whose popup, like a button's, is a state
@@ -811,10 +811,6 @@ func roleWord(e element, w wording) string {
 		return word
 	}
 	switch e.role {
-	case "group":
-		if e.state.DetailsElement {
-			return w.roles["group"] // not IDS_AX_ROLE_DETAILS: see voSummaryWord
-		}
 	case "textbox":
 		if e.state.Protected {
 			return voSecureFieldWord
@@ -884,14 +880,11 @@ func isSplitterControl(e element) bool {
 }
 
 // contextRoleWord is the role VoiceOver speaks for c as focus enters it: the
-// wording's word for its role, "group" for a <details> too (voSummaryWord).
+// wording's word for its role (a <details> is a group: voSummaryWord).
 // A deletion, insertion, comment or suggestion around the focus has none:
 // VoiceOver says its word with its text (VoiceOverRunWord), not as focus
 // enters it.
 func contextRoleWord(c ContextItem, w wording) string {
-	if c.Role == "group" && c.State.DetailsElement {
-		return w.roles["group"] // not IDS_AX_ROLE_DETAILS: see voSummaryWord
-	}
 	if voRunRoles[c.Role] && c.Role != "mark" {
 		return ""
 	}

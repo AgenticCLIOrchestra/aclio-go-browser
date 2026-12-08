@@ -129,8 +129,8 @@ func locationOf(e element, ctx []ContextItem) string {
 // marks it, FocusedElement.VoiceOverGroup); a <summary> (Chromium's
 // DisclosureTriangle, AXDisclosureTriangle to VoiceOver) a disclosure
 // triangle, whose instructions keep that word though VoiceOver with Chrome
-// speaks its role as "summary" (roleWord, voSummaryWord); a toggle button (aria-pressed) a button, as roleWord has it
-// ahead of a popup; a button that opens a popup, a native <select>
+// speaks its role as "summary" (roleWord, voSummaryWord); a toggle button
+// (aria-pressed) a button, as roleWord has it ahead of a popup; a button that opens a popup, a native <select>
 // (VoiceOver's "menu pop-up, button", popupWord) and a select-only ARIA
 // combo box a button with a popup; an editable combo box a text field; a
 // file input ("file upload button") a button;
