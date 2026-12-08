@@ -278,13 +278,13 @@ func voPageLoad(a *announcer, js string) {
 		return
 	}
 	// A new document: the cursor starts over, at the web area, or follows
-	// focus to the element the page focused; the menus and Find field close
+	// focus to the element the page focused; the menus, Find field and label field close
 	// with the old document.
 	cur := voCursorOf(a)
 	cur.item, cur.backend, cur.area, cur.url = "", 0, "", a.page.URL()
 	voStopControl(cur)
 	voStopMultiSelect(cur) // its list went with the old document
-	a.vo.menu, a.vo.findOpen = nil, false
+	a.vo.menu, a.vo.findOpen, a.vo.labelOpen = nil, false, false
 	if e.Focused {
 		return
 	}

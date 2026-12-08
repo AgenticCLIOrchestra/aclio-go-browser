@@ -332,6 +332,27 @@ func TestE2EVoiceOverRotorKeys(t *testing.T) {
 	if keys := pageKeys(t, b); len(keys) != 0 {
 		t.Errorf("the page got keys %v", keys)
 	}
+
+	// An unnamed icon button labelled "Close" with VO+Slash is listed by its
+	// label in the rotor's Form Controls.
+	labelUnnamedButton(t, b, "Close")
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+U", []string{"Headings menu", "Welcome heading level 1"}},
+		{"ArrowRight", []string{"Links menu", "Home link"}},
+		{"ArrowRight", []string{"Form Controls menu", "Query edit text"}},
+		{"ArrowDown", []string{"Close button"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) || len(nvda) != 0 {
+			t.Errorf("rotor with the labelled button, %s: VoiceOver %q (NVDA %q), want %q", c.key, vo, nvda, c.want)
+		}
+	}
+	browseStep(t, b, press("Escape"))
+	if keys := pageKeys(t, b); len(keys) != 0 {
+		t.Errorf("the page got keys %v", keys)
+	}
 }
 
 // VO+I lists every item in the window, in order; typing narrows it, and
@@ -399,6 +420,48 @@ func TestE2EVoiceOverItemChooser(t *testing.T) {
 	}
 	if _, vo, _ := browseStep(t, b, press("VO+3")); !reflect.DeepEqual(vo, []string{"Details heading level 3", onIn("heading level 3", "main")}) {
 		t.Errorf("VO+3 after the Hot Spot Chooser: VoiceOver %q", vo)
+	}
+
+	// An unnamed icon button labelled "Close" with VO+Slash is listed by its
+	// label, and typing the label finds it.
+	labelUnnamedButton(t, b, "Close")
+	browseStep(t, b, press("VO+I"))
+	a.mu.Lock()
+	items = nil
+	if a.vo.menu != nil {
+		for _, it := range a.vo.menu.lists[0].items {
+			items = append(items, it.text)
+		}
+	}
+	a.mu.Unlock()
+	if !slices.Contains(items, "Close button") {
+		t.Errorf("Item Chooser with the labelled button: items %q, want \"Close button\" among them", items)
+	}
+	if nvda, vo, _ := browseStep(t, b, typeKeys("close")); len(vo) == 0 || vo[len(vo)-1] != "Close button" || len(nvda) != 0 {
+		t.Errorf("typing the label in the Item Chooser: VoiceOver %q (NVDA %q)", vo, nvda)
+	}
+	browseStep(t, b, press("Escape"))
+}
+
+// labelUnnamedButton adds an unnamed icon button (an aria-hidden SVG in
+// it) to the end of b's page, focuses it, and labels it with VO+Slash,
+// typing label and pressing Return. VoiceOver says the label on focus,
+// NVDA still says the button unnamed.
+func labelUnnamedButton(t *testing.T, b *Browser, label string) {
+	t.Helper()
+	do(t, b, js(`(() => { const x = document.createElement('button'); x.id = 'unnamed'; x.innerHTML = '<svg aria-hidden="true" width="10" height="10"></svg>'; document.body.appendChild(x); x.focus(); })()`))
+	browseStep(t, b)
+	if _, vo, _ := browseStep(t, b, press("VO+Slash")); !reflect.DeepEqual(vo, []string{"Label"}) {
+		t.Fatalf("VO+Slash on the unnamed button: VoiceOver %q", vo)
+	}
+	if nvda, vo, res := browseStep(t, b, typeKeys(label), press("Enter")); len(nvda) != 0 || len(vo) != 0 || len(res) == 0 || !strings.Contains(res[len(res)-1], "saved the custom label") {
+		t.Fatalf("typing the label and Return: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	do(t, b, js(`document.activeElement.blur()`))
+	browseStep(t, b)
+	nvda, vo, _ := browseStep(t, b, js(`document.getElementById('unnamed').focus()`))
+	if len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{label, "button"}) || slices.Contains(nvda, label) || !slices.Contains(nvda, "button") {
+		t.Errorf("focus on the labelled button: VoiceOver %q, NVDA %q; want VoiceOver %q, \"button\", NVDA the button unnamed", vo, nvda, label)
 	}
 }
 
@@ -1977,10 +2040,94 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	if nvda, vo, res := step("VO+Fn+F7"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "network") {
 		t.Errorf("VO+Fn+F7 three times: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
 	}
-	// VO+Slash (create a custom label): not simulated.
-	if nvda, vo, res := step("VO+Slash"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "custom label") {
+	// VO+Slash creates a custom label: on an unnamed icon button VoiceOver
+	// opens its label field ("Label"); typed text goes into it, Return saves
+	// it. VoiceOver then says the label in place of the name, NVDA still
+	// says the button unnamed, and the page keeps it unnamed.
+	do(t, b, js(`(() => { const x = document.createElement('button'); x.id = 'x'; x.innerHTML = '<svg aria-hidden="true" width="10" height="10"></svg>'; document.querySelector('main').appendChild(x); })()`))
+	browseStep(t, b)
+	if _, vo, _ := step("Tab"); !slices.Contains(vo, "button") || slices.Contains(vo, "Close") {
+		t.Errorf("Tab to the unnamed button: VoiceOver %q", vo)
+	}
+	if nvda, vo, res := step("VO+Slash"); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Label"}) || len(res) != 1 || !strings.Contains(res[0], "label field") {
 		t.Errorf("VO+Slash: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
 	}
+	if nvda, vo, _ := browseStep(t, b, typeKeys("Clos"), press("e")); len(nvda) != 0 || len(vo) != 0 {
+		t.Errorf("typing the label: NVDA %q, VoiceOver %q; want nothing said", nvda, vo)
+	}
+	if nvda, vo, res := step("Enter"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], `saved the custom label "Close"`) {
+		t.Errorf("Enter in the label field: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	voOnly("VO+Fn+F3", []string{"Close", "button"})
+	step("Shift+Tab")
+	if nvda, vo, _ := step("Tab"); len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"Close", "button"}) || slices.Contains(nvda, "Close") || !slices.Contains(nvda, "button") {
+		t.Errorf("Tab to the labelled button: VoiceOver %q, NVDA %q; want VoiceOver the label, NVDA the button unnamed", vo, nvda)
+	}
+	if v, err := b.active.Evaluate(`() => document.getElementById('x').getAttribute('aria-label')`); err != nil || v != nil {
+		t.Errorf("the page's button: aria-label %v (%v), want none", v, err)
+	}
+	// Escape cancels; VO+Slash again renames it.
+	step("VO+Slash")
+	browseStep(t, b, typeKeys("Shut"))
+	step("Escape")
+	voOnly("VO+Fn+F3", []string{"Close", "button"})
+	step("VO+Slash")
+	browseStep(t, b, typeKeys("Shut"))
+	step("Enter")
+	voOnly("VO+Fn+F3", []string{"Shut", "button"})
+	// VO+F and a VO key that moves the cursor close the open label field,
+	// unsaved, and the result says so.
+	for _, k := range []string{"VO+F", "VO+ArrowLeft"} {
+		step("VO+Slash")
+		browseStep(t, b, typeKeys("Zed"))
+		if _, _, res := step(k); len(res) != 1 || !strings.Contains(res[0], "custom label field closed, unsaved") {
+			t.Errorf("%s with the label field open: results %q", k, res)
+		}
+		if k == "VO+F" {
+			step("Escape") // closes the Find field
+		}
+		if k == "VO+ArrowLeft" {
+			step("VO+ArrowRight") // back to the button
+		}
+		voOnly("VO+Fn+F3", []string{"Shut", "button"})
+	}
+	// A VO key that opens a menu closes the field too: the rotor's Enter moves
+	// the cursor, and typing then saves nothing.
+	step("VO+Slash")
+	browseStep(t, b, typeKeys("Zed"))
+	if _, _, res := step("VO+U"); len(res) != 1 || !strings.Contains(res[0], "custom label field closed, unsaved") {
+		t.Errorf("VO+U with the label field open: results %q", res)
+	}
+	step("Enter") // the rotor jumps to its first item, moving the cursor
+	browseStep(t, b, typeKeys("Zed"))
+	step("Enter")
+	step("VO+Shift+Fn+F4") // the cursor back to the focused button
+	voOnly("VO+Fn+F3", []string{"Shut", "button"})
+	// VO+H+H opens the Commands menu and closes the field the same way.
+	step("VO+Slash")
+	browseStep(t, b, typeKeys("Zed"))
+	if _, _, res := step("VO+H+H"); len(res) != 1 || !strings.Contains(res[0], "custom label field closed, unsaved") {
+		t.Errorf("VO+H+H with the label field open: results %q", res)
+	}
+	step("Escape") // closes the menu
+	browseStep(t, b, typeKeys("Q"))
+	voOnly("VO+Fn+F3", []string{"Shut", "button"})
+	// On a group (the main landmark, left with VO+Shift+ArrowUp) no field
+	// opens and nothing is said.
+	step("VO+Shift+ArrowUp")
+	if nvda, vo, res := step("VO+Slash"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "can't create labels for toolbars or groups") {
+		t.Errorf("VO+Slash on a group: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	step("VO+Shift+Fn+F4") // the cursor back to the focused button
+	// An empty label removes it.
+	step("VO+Slash")
+	if _, _, res := step("Enter"); len(res) != 1 || !strings.Contains(res[0], "removed") {
+		t.Errorf("Enter in an empty label field: results %q", res)
+	}
+	voOnly("VO+Fn+F3", []string{"button"})
+	step("Shift+Tab")
+	do(t, b, js(`document.getElementById('x').remove()`))
+	browseStep(t, b)
 
 	// VO+Fn+F6 reads the selected text, the not-found sound with none.
 	voOnly("VO+Fn+F6", []string{voSoundNotFound})
@@ -2638,7 +2785,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("ArrowRight"), []string{"Navigation", "Move to next item, Control-Option-Right Arrow"}, "Navigation list")
 	// Interacting with a slider or a text field, the VO arrows and VO+Return
 	// do Apple's Interaction and Text commands, listed there too.
-	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (16 items")
+	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (17 items")
 	step(press("ArrowRight"), []string{"Text", "Read the line in the VoiceOver cursor, Control-Option-L"}, "Text list (15 items")
 	step(press("Escape"), nil, "closed without moving")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")

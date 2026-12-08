@@ -39,9 +39,9 @@ import (
 // cut-off, no command, no state) or the page, and VoiceOver hears it only
 // while it is on, NVDA in focus mode. While the rotor menus, the Item
 // Chooser, the Actions menu, the help menus (VO-H, VO-H-H, VO-Shift-F,
-// VO-N) or the Find field are open, or keyboard help (VO-K) or the VO lock
-// (VO-Semicolon) is on, keys go to VoiceOver instead of the page (see
-// vohelp.go).
+// VO-N), the Find field or the custom label field are open, or keyboard help
+// (VO-K) or the VO lock (VO-Semicolon) is on, keys go to VoiceOver instead of
+// the page (see vohelp.go).
 // Everything they say is VoiceOver's alone.
 //
 // In focus mode NVDA passes letters and arrows to the page, so VoiceOver's
@@ -135,6 +135,16 @@ type voState struct {
 	// entry the open Find field shows (ArrowUp / ArrowDown), -1 for none.
 	findHistory []string
 	findAt      int
+	// label is VoiceOver's custom label field's text while it is open
+	// (labelOpen, VO-Slash), labelFor the backendDOMNodeId of the item it
+	// labels (volabel.go).
+	label     string
+	labelOpen bool
+	labelFor  int
+	// labels are the custom labels set with VO-Slash: per tab (by its
+	// playwright.Page), then per URL (without its fragment), by the item's
+	// backendDOMNodeId, for the session (volabel.go).
+	labels map[any]map[string]map[int]string
 	// lastSpeech is the text of VoiceOver's last utterance, which VO-Z
 	// repeats and VO-Shift-C copies (rememberVoiceOverSpeech).
 	lastSpeech []string
@@ -470,8 +480,9 @@ func arrowChord(s string) string {
 
 // voiceOverKey handles key as VoiceOver would, before NVDA and the page get
 // it, and reports whether it did (the key then reaches neither NVDA nor the
-// page) and what to report back: a VO key, any key while VoiceOver's menus
-// or Find field are open, and the keys Quick Nav takes while it is on.
+// page) and what to report back: a VO key, any key while VoiceOver's menus,
+// Find field or custom label field are open, and the keys Quick Nav takes
+// while it is on.
 func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	k := parseKey(key)
 	chord := arrowChord(key)
@@ -486,11 +497,11 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	open := a.vo != nil && a.vo.menu != nil
-	quick := a.vo != nil && (a.vo.arrows || a.vo.single || a.vo.findOpen || a.vo.keyHelp || a.vo.locked)
+	quick := a.vo != nil && (a.vo.arrows || a.vo.single || a.vo.findOpen || a.vo.labelOpen || a.vo.keyHelp || a.vo.locked)
 	// Escape or Fn-Tab stops multiple selection (vomultiselect.go), then goes
 	// on as before.
 	stopMulti := !k.vo && !open && chord == "" && voMultiStopKey(k) && voMultiSelecting(a) &&
-		!a.vo.findOpen && !a.vo.keyHelp && !a.vo.locked
+		!a.vo.findOpen && !a.vo.labelOpen && !a.vo.keyHelp && !a.vo.locked
 	// A key VoiceOver can't take goes on untouched (the page's queued
 	// events still waiting for NVDA, as before).
 	if !k.vo && !open && !quick && chord == "" && !stopMulti {
@@ -555,6 +566,9 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	if a.vo.findOpen && !k.vo {
 		return voFindFieldKey(a, k)
 	}
+	if a.vo.labelOpen && !k.vo {
+		return voLabelFieldKey(a, k)
+	}
 	if a.vo.keyHelp && !k.nvda {
 		return voKeyHelpKey(a, raw, key, chord)
 	}
@@ -565,7 +579,14 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		return voQuickNavChecked(a, k, chord)
 	}
 	if voDoubleH(key) {
-		return voOpenCommands(a)
+		wasOpen := a.vo.labelOpen
+		a.vo.labelOpen = false // the Commands menu takes the keys: the label field closes
+		ok, msg, err := voOpenCommands(a)
+		if wasOpen && err == nil && msg != nil {
+			s := *msg + " VoiceOver's custom label field closed, unsaved."
+			msg = &s
+		}
+		return ok, msg, err
 	}
 	return voKey(a, k)
 }
@@ -579,7 +600,22 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 	if a.page != nil {
 		voCursorOf(a).keyTree = nil
 	}
+	focus0, item0 := 0, ""
+	wasOpen := a.page != nil && a.vo != nil && a.vo.labelOpen
+	if wasOpen {
+		focus0, item0 = voCursorOf(a).focus, voCursorOf(a).item
+	}
 	ok, msg, err := voKeyCommand(a, k)
+	if wasOpen && a.vo.labelOpen && (a.vo.menu != nil || a.vo.keyHelp || a.vo.findOpen) {
+		a.vo.labelOpen = false // a menu, keyboard help or Find took the keys: the label field closes
+	}
+	if wasOpen && a.vo.labelOpen && (voCursorOf(a).focus != focus0 || voCursorOf(a).item != item0) {
+		a.vo.labelOpen = false // the cursor left the item: the label field closes
+	}
+	if wasOpen && !a.vo.labelOpen && err == nil && msg != nil {
+		s := *msg + " VoiceOver's custom label field closed, unsaved."
+		msg = &s
+	}
 	if err == nil {
 		if left := voMultiSelectLeft(a); left != "" && msg != nil {
 			s := *msg + left
@@ -713,6 +749,7 @@ func voKeyCommand(a *announcer, k key) (bool, *string, error) {
 		return handled(voToggleArrows(a))
 	case plainVO && base == "f":
 		a.vo.findOpen, a.vo.findField, a.vo.findAt = true, "", -1
+		a.vo.labelOpen = false // the label field is a modal sheet: one field at a time
 		sayVO(a, "Find")
 		return handled("VoiceOver opened its Find field: type the text and press Enter to find it from the VoiceOver cursor (Escape closes it); ArrowUp / ArrowDown step through past searches, Command+Backspace deletes the one shown; VO+G / VO+Shift+G then find it again, forwards / backwards.")
 	case (plainVO || shiftVO) && base == "g":
@@ -991,7 +1028,9 @@ func voCount(m *voMenu) string {
 // voBuf builds the page's buffer as VoiceOver reads it: NVDA's settings and
 // reading cursor play no part.
 func voBuf(a *announcer) (*vbuf, error) {
-	return buildVoVbuf(a.cdp, nil, contentLangsOf(a))
+	buf, err := buildVoVbuf(a.cdp, nil, contentLangsOf(a))
+	voLabelBuf(a, buf) // VoiceOver's custom labels (volabel.go)
+	return buf, err
 }
 
 // voFindBuf is the page as VoiceOver's find commands and Quick Nav walk it:
@@ -1006,7 +1045,9 @@ func voFindBuf(a *announcer, format bool) (*vbuf, error) {
 	if format {
 		set.ReportFontName, set.ReportFontSize, set.ReportFontAttributes, set.ReportColor = true, true, true, true
 	}
-	return buildVoVbuf(a.cdp, &set, contentLangsOf(a))
+	buf, err := buildVoVbuf(a.cdp, &set, contentLangsOf(a))
+	voLabelBuf(a, buf) // VoiceOver's custom labels (volabel.go)
+	return buf, err
 }
 
 // voScope is the active aria-modal dialog focus is in (the node), which
@@ -1521,15 +1562,16 @@ func voName(f preset.BrowseField) string {
 }
 
 // voTakesTyping reports whether a type action's characters go to VoiceOver
-// key by key: its Find field is open, or single-key Quick Nav is on outside
-// a text field (with VoiceOver on and NVDA not taking the keys itself).
+// key by key: its Find field or custom label field is open, or single-key
+// Quick Nav is on outside a text field (with VoiceOver on and NVDA not
+// taking the keys itself).
 func voTakesTyping(b *Browser) bool {
 	a := b.announcer
 	if a == nil {
 		return false
 	}
 	a.mu.Lock()
-	wants := a.vo != nil && (a.vo.findOpen || a.vo.single || a.vo.keyHelp || a.vo.locked)
+	wants := a.vo != nil && (a.vo.findOpen || a.vo.labelOpen || a.vo.single || a.vo.keyHelp || a.vo.locked)
 	a.mu.Unlock()
 	if !wants || nvdaTakesKeys(b) {
 		return false
@@ -1537,7 +1579,7 @@ func voTakesTyping(b *Browser) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	processLocked(a)
-	return voiceOverOn(a) && (a.vo.findOpen || a.vo.keyHelp || a.vo.locked || a.vo.single && !inTextField(a))
+	return voiceOverOn(a) && (a.vo.findOpen || a.vo.labelOpen || a.vo.keyHelp || a.vo.locked || a.vo.single && !inTextField(a))
 }
 
 // inTextField reports whether focus is in a field that takes typed text.
@@ -1592,7 +1634,7 @@ func typeThroughRest(b *Browser, text string) (*string, error) {
 }
 
 func voKeptResult(kept int) string {
-	return fmt.Sprintf("VoiceOver took %d of the typed characters as its own keys (single-key Quick Nav, its Find field, keyboard help or the VO lock): they didn't reach the page.", kept)
+	return fmt.Sprintf("VoiceOver took %d of the typed characters as its own keys (single-key Quick Nav, its Find or custom label field, keyboard help or the VO lock): they didn't reach the page.", kept)
 }
 
 // voQuickNavKey is a key that isn't a VO key, with Quick Nav on (or two
@@ -2350,6 +2392,7 @@ func buildVoTree(a *announcer) (*voTree, error) {
 		nodes = graftFrame(nodes, sub.Nodes, f.owner, "f"+strconv.Itoa(i)+":")
 	}
 	t := voTreeOf(nodes)
+	voLabelTree(a, t) // VoiceOver's custom labels (volabel.go)
 	t.lang = langOf(a)
 	t.noLinkWord, t.linkTone = voLinksSilent(a.voText), voLinkTonePlayed(a.voText)
 	t.images = a.voWeb.images
@@ -3441,6 +3484,7 @@ func voElementWith(a *announcer, t *voTree, n int, with func(obj string, fe *pre
 	if err != nil || fe == nil {
 		return nil
 	}
+	fe = voLabelled(a, fe) // VoiceOver's custom label (volabel.go)
 	if with != nil {
 		with(obj, fe)
 	}
@@ -3760,7 +3804,7 @@ func voCallBackend(a *announcer, id int, fn string, args ...any) error {
 // reads in it), else n alone; nil when it can't be read.
 func voItemElement(a *announcer, t *voTree, n int) *preset.FocusedElement {
 	if f := voFocused(a); f != nil && f.NodeID != 0 && f.NodeID == t.nodes[n].backend {
-		return f
+		return voLabelled(a, f) // a copy when labelled: NVDA reads f
 	}
 	return voElement(a, t, n)
 }
@@ -4207,7 +4251,8 @@ const (
 // and the counts and words of the Verbosity > Text settings votext.go
 // simulates (low confidence); the hot spots' confirmations, watching
 // toggle and chooser (vohotspot.go; low confidence); and the sweet spot's
-// confirmation (low confidence).
+// confirmation (low confidence); and the custom label field's name
+// (volabel.go; low confidence: Apple prints no words for the dialog).
 var voWords = map[string]string{
 	"actions":                 "Actions",
 	string(voPressAction):     "Press",
@@ -4225,6 +4270,7 @@ var voWords = map[string]string{
 	"commandsMenu":            "Commands",
 	"findCommandsMenu":        "Find Commands",
 	"notificationsMenu":       "Notifications",
+	"labelField":              "Label",
 	// VO-T and "When text attributes change" (voattributes.go; low
 	// confidence: Apple publishes no words for them).
 	"point":         "point",
@@ -4897,8 +4943,8 @@ func voCharName(lang preset.Language, r rune, phonetic bool) string {
 //   - In a text field VoiceOver interacts with, VO-Fn-F3 reads the word and
 //     character at VoiceOver's position, pressed twice the text's line counts
 //     (voTextReport, cpvokys06).
-//   - VO-Slash, "Create a custom label" (cpvokys07), is not simulated: it is
-//     reported as such, and nothing is said.
+//   - VO-Slash, "Create a custom label" (cpvokys07), opens the label field
+//     for the item in the VoiceOver cursor (volabel.go).
 //   - VO-Tab ignores the next key: a VO key then reaches the page as the
 //     keys it is (Control+Option, so Control+Alt in Playwright's names);
 //     any other key goes on as ever, VoiceOver having nothing to do with it.
@@ -5090,8 +5136,8 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 	case "vo+fn+cmd+f3":
 		return voItemPlaceReport(a, voCursorOf(a).repeats%2 == 1)
 	case "vo+slash", "vo+/":
-		// "Create a custom label" (cpvokys07).
-		return handled("VO+Slash creates a custom label for the item in the VoiceOver cursor, which the simulation doesn't do: VoiceOver opened no label field and said nothing (not simulated)" + unchanged)
+		// "Create a custom label" (cpvokys07, vo27942; volabel.go).
+		return voOpenLabel(a)
 	case "vo+shift+i", "vo+shift+|":
 		// VO-Shift-I in Apple's web commands (vo27972/8), VO-Shift-Vertical
 		// Line on its current page.
@@ -5190,7 +5236,7 @@ func voCursorElement(a *announcer) *preset.FocusedElement {
 		return voFocused(a)
 	}
 	if fe := voItemElement(a, t, n); fe != nil {
-		if fe == voFocused(a) {
+		if f := voFocused(a); f != nil && f.NodeID != 0 && fe.NodeID == f.NodeID {
 			// The cursor followed focus: focus is in it, not on a group
 			// it hasn't interacted with.
 			return fe

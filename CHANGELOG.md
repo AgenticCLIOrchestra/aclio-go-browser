@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.234.0] - 2026-12-08
+
+### Added
+- VoiceOver's VO+Slash, "Create a custom label" ([cpvokys07](https://support.apple.com/guide/voiceover/cpvokys07/mac), [vo27942](https://support.apple.com/guide/voiceover/vo27942/mac)), instead of the "not simulated" stub (`session/volabel.go`):
+  - On the element or link in the VoiceOver cursor it opens a label field, modelled on VO+F's Find field: VoiceOver says "Label" (low confidence: Apple prints no words for the dialog; `voWords`). Typed keys and `type` actions go into it, Return saves, Escape cancels, VO keys stay VoiceOver's, except that VO+F, a VO key that moves the VoiceOver cursor off the item, or one that opens a menu or keyboard help (VO+H+H included) closes the field unsaved, and the result says so ("VoiceOver's custom label field closed, unsaved.")
+  - While a label exists, VoiceOver says it in place of the element's accessible name: focus speech, the VoiceOver cursor, VO+Fn+F3, the rotor and the Item Chooser. An unnamed icon button labelled "Close" is "Close", "button"
+  - Labels are kept per tab and URL (its fragment aside), by the element's backendDOMNodeId, as hot spots and web spots are, for the session
+  - VO+Slash again renames a label; saving an empty field removes it (Apple documents neither: low confidence)
+  - On a group or toolbar ("You can't create labels for toolbars or groups") no field opens, nothing is said, and the result says so
+  - The page, the DOM and NVDA's speech are untouched (`preset.AnnounceEachSinceWith` gives VoiceOver's focus speech its labelled copy of the element)
+  - Keyboard help and the Commands menu list "Create a custom label" (`voCommandTable`)
+- `TestVoiceOverKeys`, `TestE2EVoiceOverReportCommands`, `TestE2EVoiceOverRotorKeys` and `TestE2EVoiceOverItemChooser` cover it
+
 ## [0.233.1] - 2026-12-08
 
 ### Fixed
@@ -2892,6 +2905,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.234.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.233.1...v0.234.0
 [0.233.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.233.0...v0.233.1
 [0.233.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.232.1...v0.233.0
 [0.232.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.232.0...v0.232.1
