@@ -687,6 +687,8 @@ func TestE2ESelectionPerDocument(t *testing.T) {
 // document" and the line at the cursor, which reading goes on from
 // (browseMode's event_treeInterceptor_gainFocus). In focus mode, with
 // the document focused, the document's own first line follows "document".
+// VoiceOver, off in browse mode, says nothing; on in focus mode, the web
+// area gaining focus, "<title>", "HTML content".
 func TestE2ETabSwitchNVDA(t *testing.T) {
 	e2e(t)
 	srv := liveServer(t)
@@ -707,7 +709,7 @@ func TestE2ETabSwitchNVDA(t *testing.T) {
 
 	nvda, vo, _ := browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
 	if want := append([]string{"(sound: browse mode)", "Doc", "document"}, line...); !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
-		t.Errorf("back in the first tab: NVDA %q, VoiceOver %q, want NVDA %q", nvda, vo, want)
+		t.Errorf("back in the first tab: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver off", nvda, vo, want)
 	}
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {
 		t.Errorf("mode back in the first tab = %q, want browse", got)
@@ -726,9 +728,11 @@ func TestE2ETabSwitchNVDA(t *testing.T) {
 	}
 	browseStep(t, b, press("NVDA+Shift+Space"))
 
-	nvda, _, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
-	if want := []string{"(sound: focus mode)", "Paras", "document", "Intro"}; !reflect.DeepEqual(nvda, want) {
-		t.Errorf("back in the second tab: NVDA %q, want %q", nvda, want)
+	// VoiceOver, on in focus mode, hears the web area gain focus, the
+	// document having it (Chromium's OnWindowFocused).
+	nvda, vo, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
+	if want, wantVO := []string{"(sound: focus mode)", "Paras", "document", "Intro"}, []string{"Paras", "HTML content"}; !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
+		t.Errorf("back in the second tab: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver %q", nvda, vo, want, wantVO)
 	}
 	if got := NVDAMode(b); got != action.NVDAModeFocus {
 		t.Errorf("mode back in the second tab = %q, want focus", got)
@@ -739,18 +743,18 @@ func TestE2ETabSwitchNVDA(t *testing.T) {
 	if _, err := b.context.Pages()[0].Reload(); err != nil {
 		t.Fatal(err)
 	}
-	nvda, _, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
-	if len(nvda) < 4 || !reflect.DeepEqual(nvda[:3], []string{"(sound: browse mode)", "Doc", "main landmark"}) {
-		t.Errorf("the first tab reloaded while hidden: NVDA %q, want its page load", nvda)
+	nvda, vo, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
+	if len(nvda) < 4 || !reflect.DeepEqual(nvda[:3], []string{"(sound: browse mode)", "Doc", "main landmark"}) || len(vo) != 0 {
+		t.Errorf("the first tab reloaded while hidden: NVDA %q, VoiceOver %q, want its page load, VoiceOver off", nvda, vo)
 	}
 
 	// Sound off: in focus mode the words come before the document.
 	s := preset.NVDADefaults()
 	s.PassThroughAudioIndication = false
 	SetNVDASettings(b, &s)
-	nvda, _, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
-	if want := []string{"Focus mode", "Paras", "document", "Intro"}; !reflect.DeepEqual(nvda, want) {
-		t.Errorf("back in the second tab, sound off: NVDA %q, want %q", nvda, want)
+	nvda, vo, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
+	if want, wantVO := []string{"Focus mode", "Paras", "document", "Intro"}, []string{"Paras", "HTML content"}; !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
+		t.Errorf("back in the second tab, sound off: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver %q", nvda, vo, want, wantVO)
 	}
 }
 

@@ -319,6 +319,52 @@ func voPageLoad(a *announcer, js string) {
 	}
 }
 
+// A tab entered (tabSwitch, tabOpen, or a tabClose activating its
+// neighbour), as VoiceOver meets it in Chrome: the web contents gaining
+// window focus fires a focus event on its focused node
+// (BrowserAccessibilityManager::OnWindowFocused, FireFocusEventsIfNeeded,
+// always again on return since OnWindowBlurred forgot the last focus), which
+// Cocoa posts as NSAccessibilityFocusedUIElementChangedNotification. With
+// nothing focused in the page, that node is the root web area ("In web
+// content, if nothing is focused, then the top document has the focus"),
+// which VoiceOver speaks as on a page load or VO-Fn-F3: the page's title,
+// then preset.VoiceOverWebArea, its cursor on the web area. An element with
+// focus is spoken by the focus change itself (attachAnnouncer's now()).
+
+// voTabEntered handles the active tab's document gaining window focus for
+// VoiceOver, after NVDA's tab-return handling (whose mode decides whether
+// VoiceOver is on). A document still loading, or whose load entry is still
+// queued (it loaded while hidden), is left to voPageLoad, the one utterance.
+func voTabEntered(a *announcer) {
+	if a.cdp == nil || a.page == nil {
+		return
+	}
+	var st struct {
+		Focused bool `json:"focused"`
+		Load    bool `json:"load"`
+	}
+	const js = `(() => {
+	  const el = document.activeElement;
+	  const an = window.__aclioAnnouncer;
+	  return {
+	    focused: !!el && el !== document.body && el !== document.documentElement,
+	    load: document.readyState !== 'complete' || !!(an && an.q.some((x) => x.kind === 'load')),
+	  };
+	})()`
+	if evalValue(a, js, &st) != nil || st.Focused || st.Load {
+		return
+	}
+	cur := voCursorOf(a)
+	cur.item, cur.backend, cur.area, cur.url = "", 0, "", a.page.URL()
+	cur.focus = 0
+	if !voiceOverOn(a) {
+		return
+	}
+	if said, err := voWebAreaSpeech(a); err == nil {
+		sayVO(a, said...)
+	}
+}
+
 // voPageSummary is VoiceOver's summary of a page with the rotor's lists
 // (voRotor): its headings and links counted ("3 headings, 1 link"). Apple:
 // "The items you include in the VoiceOver rotor determine the details

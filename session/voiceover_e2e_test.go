@@ -2669,3 +2669,31 @@ func TestE2EVoiceOverInlineTerm(t *testing.T) {
 		}
 	}
 }
+
+// Entering a tab, its web contents gaining window focus, fires a focus event
+// on its focused node (Chromium's OnWindowFocused): with nothing focused in
+// the page, the web area, which VoiceOver speaks as on a page load (its
+// title, then "HTML content"), its cursor starting at the top; with an
+// element focused, that element's focus speech alone.
+func TestE2EVoiceOverTabSwitch(t *testing.T) {
+	e2e(t)
+	srv := voServer(t)
+	b := openAnnouncing(t, srv, "/")
+	SetNVDAModes(b, []action.NVDAMode{action.NVDAModeFocus})
+	browseStep(t, b, press("VO+ArrowRight"), press("VO+ArrowRight")) // the cursor past the top
+	browseStep(t, b, action.Action{Type: action.TypeTabOpen, Data: action.TabOpen{}}, goTo(srv.URL+"/"))
+	browseStep(t, b, js(`document.title = 'Other'; document.querySelector('button').focus()`))
+
+	_, vo, _ := browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
+	if want := []string{"Shop", "HTML content"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("back in the first tab, nothing focused: VoiceOver %q, want %q", vo, want)
+	}
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"Welcome", "heading level 1", onPage("heading level 1")}) {
+		t.Errorf("VO+ArrowRight after the switch: VoiceOver %q, want the first item", vo)
+	}
+
+	_, vo, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
+	if want := []string{"Go", "button", onPage("button"), buttonHint}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("back in the second tab, its button focused: VoiceOver %q, want %q", vo, want)
+	}
+}
