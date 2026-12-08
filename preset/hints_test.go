@@ -214,6 +214,14 @@ func TestVoiceOverHintLocation(t *testing.T) {
 			[]string{on("link", "definition list"), "To click this link, press Control-Option-Space."}},
 		{"link in a custom group", link(ContextItem{Role: "region", State: AXState{RoleDescription: ptr("Slide")}}),
 			[]string{on("link", "slide"), "To click this link, press Control-Option-Space."}},
+		// A figure with no name isn't one to VoiceOver: the container around
+		// it is named. A named one (its figcaption) is.
+		{"link in an unnamed figure", link(ContextItem{Role: "main"}, ContextItem{Role: "figure"}),
+			[]string{on("link", "main"), "To click this link, press Control-Option-Space."}},
+		{"link in a named figure", link(ContextItem{Role: "main"}, ContextItem{Role: "figure", Name: "My cat"}),
+			[]string{on("link", "figure"), "To click this link, press Control-Option-Space."}},
+		{"link in a figure with a figcaption", link(ContextItem{Role: "main"}, ContextItem{Role: "figure", Caption: "My cat"}),
+			[]string{on("link", "figure"), "To click this link, press Control-Option-Space."}},
 		// A frame's document is a web area: the list around the frame isn't
 		// named.
 		{"link in a frame", link(ContextItem{Role: "list"}, ContextItem{Role: "iframe"}, ContextItem{Role: "frameDocument"}),

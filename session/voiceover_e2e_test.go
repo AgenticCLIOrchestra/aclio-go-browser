@@ -1096,6 +1096,50 @@ for (const el of document.querySelectorAll('[aria-valuenow]')) {
 	if v, _ := b.active.Evaluate(`() => document.getElementById('s').getAttribute('aria-valuenow') + ',' + document.getElementById('p').getAttribute('aria-valuenow')`); v != "4,1" {
 		t.Errorf("after interacting: values %v, want 4,1", v)
 	}
+
+	// A figure with no name (no aria-label, aria-labelledby or figcaption)
+	// isn't said as one: its image is the item in its place (TetraLogical's
+	// VoiceOver with Chrome). One named by its figcaption is a group, said
+	// "<name>", "figure", the container its items' hints name.
+	figureHint := "To start interacting with the items in this figure, press Control-Option-Shift-Down Arrow."
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Figures</title>
+<p>Before</p>
+<figure><img alt="Cat" src="c.png"></figure>
+<figure><img alt="Dog" src="d.png"><figcaption>My cat</figcaption></figure>
+<figure><a href="#go">Go</a></figure>
+<figure><a href="#run">Run</a><figcaption>Steps</figcaption></figure>`), "/")
+	browseStep(t, b, press("VO+ArrowRight")) // Before
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"Cat", "image", onPage("image")}},
+		{"VO+ArrowRight", []string{"My cat", "figure", onPage("figure"), figureHint}},
+		{"VO+ArrowRight", []string{"Dog", "image", onIn("image", "figure")}},
+		{"VO+ArrowRight", []string{"My cat"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("figures %s: NVDA %q, VoiceOver %q, want VoiceOver %q", c.key, nvda, vo, c.want)
+		}
+	}
+	// Focus entering an unnamed figure says nothing for it; entering one
+	// with a figcaption says its caption and "figure".
+	for _, c := range []struct {
+		sel  string
+		want []string
+	}{
+		{`a[href="#go"]`, []string{"Go", "link"}},
+		{`a[href="#run"]`, []string{"Steps", "figure", "Run", "link"}},
+	} {
+		if err := b.active.Focus(c.sel); err != nil {
+			t.Fatal(err)
+		}
+		_, vo, _ := browseStep(t, b)
+		if len(vo) < len(c.want) || !reflect.DeepEqual(vo[:len(c.want)], c.want) {
+			t.Errorf("focus %s: VoiceOver %q, want it to start %q", c.sel, vo, c.want)
+		}
+	}
 }
 
 // An iframe is an item of its own for the VoiceOver cursor, a group: its

@@ -62,6 +62,32 @@ var VoiceOverGroupRoles = map[string]bool{
 	"Iframe": true,
 }
 
+// VoiceOverUnnamedFigure reports whether an element of role with accessible
+// name name is a figure VoiceOver doesn't read as one. TetraLogical (Chrome
+// 139, macOS 15.5,
+// https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html):
+// "'Figure' is not announced if the element does not have an accessible
+// name or contain a <figcaption> element", its content being read instead.
+// Chrome names a figure from its <figcaption> (HTML-AAM), so name is its
+// accessible name, else its figcaption's text (which the tree Chromium
+// gives CDP leaves out), and an empty one is the test (medium confidence).
+// Such a figure is no group for the VoiceOver cursor, no container a hint
+// names, and says nothing as focus enters it; a named one keeps "<name>",
+// "figure".
+func VoiceOverUnnamedFigure(role, name string) bool {
+	return role == "figure" && strings.TrimSpace(name) == ""
+}
+
+// voiceOverContextName is the name VoiceOver speaks for c as focus enters
+// it, or as the container its hint names: its accessible name, else a
+// figure's figcaption text (ContextItem.Caption).
+func voiceOverContextName(c ContextItem) string {
+	if strings.TrimSpace(c.Name) == "" && c.Role == "figure" {
+		return c.Caption
+	}
+	return c.Name
+}
+
 // VoiceOver's hint starts with where its cursor is: "You are currently on a
 // <role>, inside of <container>." The Gymnasium's transcript
 // (https://thegymnasium.com/take5/introduction-to-screen-readers-using-voiceover)
@@ -86,7 +112,8 @@ const (
 // voiceOverContainer is the role, as VoiceOver speaks it, of the container
 // an item with ancestors ctx (outermost first) is in, for its hint: the
 // nearest ancestor VoiceOver reads as a group (VoiceOverGroupRoles) that has
-// a role word (a row has none, so its table is named), else the web area
+// a role word (a row has none, so its table is named; an unnamed figure,
+// VoiceOverUnnamedFigure, is skipped), else the web area
 // (VoiceOverWebArea), which a frame's document is too. Which ancestor
 // VoiceOver names is a guess (low confidence), kept here alone so it can be
 // corrected.
@@ -97,6 +124,9 @@ func voiceOverContainer(ctx []ContextItem) string {
 			break
 		}
 		if !VoiceOverGroupRoles[c.Role] && !VoiceOverGroupRoles[c.ChromeRole] {
+			continue
+		}
+		if VoiceOverUnnamedFigure(c.Role, voiceOverContextName(c)) {
 			continue
 		}
 		if w := roleWord(element{role: c.Role, chromeRole: c.ChromeRole, state: c.State}, wordings[DefaultLanguage]); w != "" {

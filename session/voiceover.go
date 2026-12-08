@@ -2301,6 +2301,9 @@ type voNode struct {
 	ignored    bool
 	parent     int // -1 for the root
 	children   []int
+	// caption is, for a figure with no name, its figcaption's text
+	// (voFigcaption), its name to VoiceOver (voFigureName).
+	caption string
 }
 
 type voKindOf int
@@ -2440,7 +2443,39 @@ func voTreeOf(nodes []cdpAXNode) *voTree {
 	if len(t.nodes) > 0 {
 		t.root = 0
 	}
+	for i, n := range t.nodes {
+		if n.role == "figure" && !n.ignored && strings.TrimSpace(n.name) == "" {
+			t.nodes[i].caption = voFigcaption(t, i)
+		}
+	}
 	return t
+}
+
+// voFigcaption is the text of the <figcaption> of figure node i (its first
+// one, through wrappers), which names the figure to Chrome on macOS
+// (HTML-AAM) but not in the tree Chromium gives CDP; "" for none.
+func voFigcaption(t *voTree, i int) string {
+	for _, c := range t.nodes[i].children {
+		nd := t.nodes[c]
+		if nd.role == "Figcaption" && !nd.ignored {
+			return voTreeTextWords(t, c, false)
+		}
+		if nd.ignored || nd.role == "generic" || nd.role == "none" {
+			if s := voFigcaption(t, c); s != "" {
+				return s
+			}
+		}
+	}
+	return ""
+}
+
+// voFigureName is the name VoiceOver reads for node n: its accessible name,
+// else a figure's figcaption text (caption).
+func voFigureName(n voNode) string {
+	if strings.TrimSpace(n.name) == "" {
+		return n.caption
+	}
+	return n.name
 }
 
 // voTreeKind is how the VoiceOver cursor reads node i.
@@ -2502,6 +2537,11 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		// default, VoiceOver navigates only to images with alt text.
 		return voSkip
 	}
+	if preset.VoiceOverUnnamedFigure(n.role, voFigureName(n)) {
+		// A figure with no name (no aria-label, aria-labelledby or
+		// <figcaption>) isn't read as a figure: its contents are the items.
+		return voTransparent
+	}
 	if voGroupRoles[n.role] {
 		if len(voItems(t, i)) > 0 {
 			return voGroup
@@ -2550,7 +2590,7 @@ func voHasInner(t *voTree, i int) bool {
 			if voTreeKind(t, c) == voGroup {
 				return true
 			}
-		} else if !n.ignored && !voImageSkipped(t, n) && (voGroupRoles[n.role] || voLeafRoles[n.role] || n.focusable) {
+		} else if !n.ignored && !voImageSkipped(t, n) && !preset.VoiceOverUnnamedFigure(n.role, voFigureName(n)) && (voGroupRoles[n.role] || voLeafRoles[n.role] || n.focusable) {
 			return true
 		}
 		if voHasInner(t, c) {
@@ -3548,6 +3588,9 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 	}
 	if fe.Name == nil || strings.TrimSpace(*fe.Name) == "" {
 		switch {
+		case node.role == "figure" && node.caption != "":
+			// Named by its figcaption ("My cat", "figure").
+			fe.Name = &node.caption
 		case voTreeKind(t, n) == voLeaf && !voControlRoles[node.role]:
 			if s := voTreeText(t, n); s != "" {
 				fe.Name = &s

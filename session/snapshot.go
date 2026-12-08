@@ -376,6 +376,9 @@ func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []
 			continue
 		}
 		ctx[i].State.DetailsElement = strings.EqualFold(desc.Node.NodeName, "details")
+		if ctx[i].Role == "figure" && strings.TrimSpace(ctx[i].Name) == "" {
+			ctx[i].Caption = figcaptionText(s, ids[i])
+		}
 		for j := 0; j+1 < len(desc.Node.Attributes); j += 2 {
 			switch name := strings.ToLower(desc.Node.Attributes[j]); {
 			case name == "aria-sort" && header:
@@ -387,6 +390,33 @@ func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []
 			}
 		}
 	}
+}
+
+// figcaptionText is the text of the first <figcaption> child of the element
+// with backendNodeId id, which names a figure to Chrome on macOS (HTML-AAM)
+// but not in the tree Chromium gives CDP; "" for none. VoiceOver reads it
+// (preset.ContextItem's Caption).
+func figcaptionText(s playwright.CDPSession, id int) string {
+	obj, err := resolveBackend(s, id, "")
+	if err != nil || obj == "" {
+		return ""
+	}
+	defer s.Send("Runtime.releaseObject", map[string]any{"objectId": obj}) //nolint:errcheck // best-effort cleanup
+	var res struct {
+		Result struct {
+			Value string `json:"value"`
+		} `json:"result"`
+	}
+	if cdpSend(s, "Runtime.callFunctionOn", map[string]any{
+		"objectId": obj, "returnByValue": true,
+		"functionDeclaration": `function () {
+  const c = Array.from(this.children || []).find((e) => e.localName === 'figcaption');
+  return c ? (c.innerText || c.textContent || '').replace(/\s+/g, ' ').trim() : '';
+}`,
+	}, &res) != nil {
+		return ""
+	}
+	return res.Result.Value
 }
 
 // contextExtras gives each item of ctx (with backendDOMNodeIds ids, and its

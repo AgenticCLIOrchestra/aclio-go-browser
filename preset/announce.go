@@ -377,7 +377,7 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 		}
 		for _, c := range enteredContext(cur.Context, prevCtx) {
 			if word := contextRoleWord(c, w); word != "" {
-				out = appendNonEmpty(out, c.Name, word, tableSizeVoiceOver(c.Role, c.TableRows, c.TableColumns),
+				out = appendNonEmpty(out, voiceOverContextName(c), word, tableSizeVoiceOver(c.Role, c.TableRows, c.TableColumns),
 					sortSpeechVoiceOver(element{role: c.Role, state: c.State}))
 			}
 		}
@@ -893,8 +893,12 @@ func isSplitterControl(e element) bool {
 // wording's word for its role (a <details> is a plain group, see
 // voSummaryWord's comment). A deletion, insertion, comment or suggestion
 // around the focus has none: VoiceOver says its word with its text
-// (VoiceOverRunWord), not as focus enters it.
+// (VoiceOverRunWord), not as focus enters it; nor has a figure with no name
+// (VoiceOverUnnamedFigure).
 func contextRoleWord(c ContextItem, w wording) string {
+	if VoiceOverUnnamedFigure(c.Role, voiceOverContextName(c)) {
+		return ""
+	}
 	if voRunRoles[c.Role] && c.Role != "mark" {
 		return ""
 	}
@@ -938,10 +942,11 @@ func VoiceOverItem(lang Language, f BrowseField) string {
 
 // enteredContext is the part of cur not shared with prev, counted from the
 // outermost: the contexts focus has just moved into. An ancestor is the same
-// by its role, name and description, whatever its states.
+// by its role, name and description, whatever its states, and a figure by
+// the figcaption VoiceOver names it by (Caption).
 func enteredContext(cur, prev []ContextItem) []ContextItem {
 	i := 0
-	for i < len(cur) && i < len(prev) && sameContext(cur[i], prev[i]) {
+	for i < len(cur) && i < len(prev) && sameContext(cur[i], prev[i]) && cur[i].Caption == prev[i].Caption {
 		i++
 	}
 	return cur[i:]
