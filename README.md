@@ -1006,7 +1006,7 @@ only in NVDA's focus mode.
 
 **NVDA's report commands.** NVDA's `globalCommands` that report something work in browse and focus mode alike (and
 in review mode, as in the mode NVDA was in). In browse mode they look at the browse mode cursor, otherwise at the
-focused element, as NVDA does. They change nothing, and the key doesn't reach the page.
+focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and NVDA+Alt+S change NVDA's own audio settings), and the key doesn't reach the page.
 - **NVDA+Up arrow** (`reportCurrentLine`) reads the line. In browse mode that's the cursor's line, read as moving to it
   reads it. Otherwise it's the line of the focused text field the caret is on, or the start of the element's text; in
   a rich text editor, read with its fields as moving by line reads it. An empty line is "blank".

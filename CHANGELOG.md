@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The README's "Bound, but not simulated" paragraph names NVDA+B as the one global information key left unsimulated, and NVDA+Control+Escape (screen curtain, which opens a warning dialog) as not simulated either
+
 ## [0.226.0] - 2026-12-08
 
 ### Changed
