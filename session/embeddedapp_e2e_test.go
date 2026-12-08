@@ -78,6 +78,10 @@ func TestE2EEmbeddedApps(t *testing.T) {
 			{"ArrowDown", []string{"Hi"}, action.NVDAModeBrowse}, // only the document's contents: "After" isn't in it
 			{"Shift+Tab", []string{"(sound: focus mode)", "Search", "edit", "blank"}, action.NVDAModeFocus},
 			{"Tab", []string{"Message", "document", "Hi", "(sound: browse mode)"}, action.NVDAModeBrowse},
+			// Left in focus mode with NVDA+Space: back in focus mode, only the focus spoken.
+			{"NVDA+Space", []string{"(sound: focus mode)"}, action.NVDAModeFocus},
+			{"Shift+Tab", []string{"Search", "edit", "blank"}, action.NVDAModeFocus},
+			{"Tab", []string{"application", "Message", "document"}, action.NVDAModeFocus},
 		}
 		for _, s := range steps {
 			nvda, _, _ := browseStep(t, b, press(s.key))

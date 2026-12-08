@@ -356,9 +356,11 @@ func innerDocFocus(a *announcer, fe *preset.FocusedElement, say func(*announcer,
 	} else if old == action.NVDAModeFocus {
 		st.mode, st.auto = action.NVDAModeBrowse, false
 	}
-	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), root, nil)...)
-	if st.line >= 0 && st.line < len(buf.lines) {
-		speakLine(a, buf, st.line)
+	if m != action.NVDAModeFocus { // a document left in focus mode says only the focus
+		sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), root, nil)...)
+		if st.line >= 0 && st.line < len(buf.lines) {
+			speakLine(a, buf, st.line)
+		}
 	}
 	reportPassThrough(a, st, old, modeOf(st))
 	switch {
