@@ -3,6 +3,7 @@ package session
 import (
 	"reflect"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -1399,5 +1400,121 @@ func TestVoMultiSelect(t *testing.T) {
 		if got := voMultiStopKey(parseKey(in)); got != want {
 			t.Errorf("voMultiStopKey(%s) = %v, want %v", in, got, want)
 		}
+	}
+}
+
+// VoiceOver's past searches: most recent first, an earlier entry of the
+// same text (any case) dropped, voFindHistoryMax kept.
+func TestVoFindHistory(t *testing.T) {
+	var h []string
+	for _, s := range []string{"one", "two", "three", "TWO"} {
+		h = voAddFindHistory(h, s)
+	}
+	if want := []string{"TWO", "three", "one"}; !slices.Equal(h, want) {
+		t.Errorf("history %q, want %q", h, want)
+	}
+	var long []string
+	for i := range voFindHistoryMax + 5 {
+		long = voAddFindHistory(long, strconv.Itoa(i))
+	}
+	if len(long) != voFindHistoryMax || long[0] != strconv.Itoa(voFindHistoryMax+4) || long[len(long)-1] != "5" {
+		t.Errorf("capped history %q", long)
+	}
+	// Stepping: ArrowUp from the field's own text (-1) to the most recent,
+	// on to older ones; past either end it stays.
+	for _, c := range []struct {
+		at    int
+		older bool
+		want  int
+		ok    bool
+	}{
+		{-1, true, 0, true}, {0, true, 1, true}, {2, true, 2, false},
+		{2, false, 1, true}, {0, false, 0, false}, {-1, false, -1, false},
+	} {
+		if got, ok := voFindHistoryStep(h, c.at, c.older); got != c.want || ok != c.ok {
+			t.Errorf("step from %d (older %v): %d %v, want %d %v", c.at, c.older, got, ok, c.want, c.ok)
+		}
+	}
+	if _, ok := voFindHistoryStep(nil, -1, true); ok {
+		t.Error("stepping an empty history moved")
+	}
+	// Deleting: the entry goes, the history passed in is kept.
+	if got := voDeleteFindHistory(h, 1); !slices.Equal(got, []string{"TWO", "one"}) || !slices.Equal(h, []string{"TWO", "three", "one"}) {
+		t.Errorf("deleting three: %q (history %q)", got, h)
+	}
+	if got := voDeleteFindHistory(h, 0); !slices.Equal(got, []string{"three", "one"}) {
+		t.Errorf("deleting the most recent: %q", got)
+	}
+	if got := voDeleteFindHistory(h, 2); !slices.Equal(got, []string{"TWO", "three"}) {
+		t.Errorf("deleting the oldest: %q", got)
+	}
+	for _, at := range []int{-1, 3} {
+		if got := voDeleteFindHistory(h, at); !slices.Equal(got, h) {
+			t.Errorf("deleting %d: %q", at, got)
+		}
+	}
+}
+
+// VoiceOver's Find field echoes typing and deleting as a text field does,
+// and steps through its own past searches, apart from NVDA's.
+func TestVoFindFieldKeys(t *testing.T) {
+	a := &announcer{vo: &voState{findOpen: true, findAt: -1, findHistory: []string{"two", "one"}}}
+	press := func(key string) []string {
+		from := len(a.said)
+		voFindFieldKey(a, parseKey(key))
+		var got []string
+		for _, it := range a.said[from:] {
+			if !it.VoiceOver || it.NVDA {
+				t.Errorf("%s: %q not VoiceOver's alone", key, it.Text)
+			}
+			got = append(got, it.Text)
+		}
+		return got
+	}
+	for _, c := range []struct {
+		key   string
+		want  []string
+		field string
+	}{
+		{"a", []string{"a"}, "a"},
+		{"Shift+B", []string{"B"}, "aB"}, // a capital by pitch, the default
+		{"Space", []string{"aB"}, "aB "},
+		{"Backspace", []string{"space"}, "aB"},
+		{"ArrowDown", []string{voSoundBoundary}, "aB"},
+		{"ArrowUp", []string{"two"}, "two"},
+		{"ArrowUp", []string{"one"}, "one"},
+		{"ArrowUp", []string{voSoundBoundary}, "one"},
+		{"Meta+Backspace", nil, ""}, // deletes "one": the field as it opened
+		{"ArrowDown", []string{voSoundBoundary}, ""},
+		{"ArrowUp", []string{"two"}, "two"},
+		{"Command+Backspace", nil, ""},
+		{"ArrowUp", []string{voSoundBoundary}, ""},
+		{"Meta+Backspace", nil, ""}, // nothing shown
+	} {
+		if got := press(c.key); !slices.Equal(got, c.want) || a.vo.findField != c.field {
+			t.Errorf("%s: said %q, field %q; want %q, %q", c.key, got, a.vo.findField, c.want, c.field)
+		}
+	}
+	if len(a.vo.findHistory) != 0 {
+		t.Errorf("history %q after deleting both", a.vo.findHistory)
+	}
+	// Characters only (no words), and Nothing.
+	a.vo.findField = ""
+	a.voText.typing = preset.VoiceOverTypingCharacters
+	if got := press("a"); !slices.Equal(got, []string{"a"}) {
+		t.Errorf("Characters: %q", got)
+	}
+	if got := press("Space"); !slices.Equal(got, []string{"space"}) {
+		t.Errorf("Characters, space: %q", got)
+	}
+	a.voText.typing = preset.VoiceOverTypingNothing
+	if got := press("b"); len(got) != 0 {
+		t.Errorf("Nothing: %q", got)
+	}
+	// Escape keeps the search VO-G finds again.
+	a.vo.find = "two"
+	press("Escape")
+	if a.vo.findOpen || a.vo.find != "two" {
+		t.Errorf("Escape: open %v, last search %q", a.vo.findOpen, a.vo.find)
 	}
 }

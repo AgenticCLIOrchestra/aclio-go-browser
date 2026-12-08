@@ -516,7 +516,8 @@ func withoutVOHint(vo []string) []string {
 
 // VO+Command+letter finds the next item of a kind (with Shift, the
 // previous one) from the VoiceOver cursor, said as VoiceOver words an item;
-// nothing found is voSoundNotFound. VO-F finds typed text, VO-G again. VO keys
+// nothing found is voSoundNotFound. VO-F finds typed text (echoed as typed),
+// VO-G again; in the Find field ArrowUp recalls a past search. VO keys
 // reach neither NVDA nor the page, and in browse mode VoiceOver is off.
 func TestE2EVoiceOverFindCommands(t *testing.T) {
 	e2e(t)
@@ -556,12 +557,31 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 	if _, vo, _ := browseStep(t, b, press("VO+F")); !reflect.DeepEqual(vo, []string{"Find"}) {
 		t.Errorf("VO+F: VoiceOver %q", vo)
 	}
-	if _, vo, _ := browseStep(t, b, typeKeys("two"), press("Enter")); !reflect.DeepEqual(vo, []string{"Two"}) {
+	// The field echoes typing as any text field does (characters and words
+	// by default), Backspace the deleted character.
+	if _, vo, _ := browseStep(t, b, typeKeys("twx"), press("Backspace"), typeKeys("o")); !reflect.DeepEqual(vo, []string{"t", "w", "x", "x", "o"}) {
+		t.Errorf("typing two: VoiceOver %q", vo)
+	}
+	if _, vo, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(vo, []string{"Two"}) {
 		t.Errorf("finding two: VoiceOver %q", vo)
 	}
 	voSteps(t, b, []voKeyStep{
 		{"VO+G", []string{voSoundNotFound}},
 		{"VO+Shift+G", []string{voSoundNotFound}}, // the one found is the cursor's
+		// Escape keeps the last search: VO+G still has it.
+		{"VO+F", []string{"Find"}},
+		{"Escape", nil},
+		{"VO+G", []string{voSoundNotFound}},
+	})
+	// Past searches: ArrowUp recalls the previous one, Return finds it again.
+	do(t, b, press("VO+Command+Shift+H"))
+	TakeAnnouncements(b)
+	voSteps(t, b, []voKeyStep{
+		{"VO+F", []string{"Find"}},
+		{"ArrowDown", []string{voSoundBoundary}},
+		{"ArrowUp", []string{"two"}},
+		{"ArrowUp", []string{voSoundBoundary}},
+		{"Return", []string{"Two"}},
 	})
 	if got := takePageKeys(t, b); len(got) != 0 {
 		t.Errorf("the page got %q, want nothing", got)
