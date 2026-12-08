@@ -38,6 +38,12 @@ type nvdaState struct {
 	// sayAllCut is set when the key NVDA gets now came during say all
 	// (cutOffForKey), for skim reading (see skimKey).
 	sayAllCut bool
+	// sayAllScript is the last say all's startedFromScript (sayAll's
+	// SayAllHandler.startedFromScript), which a skim reading resume keeps;
+	// sayAllWaiting is the say all at the caret whose speech the speech
+	// mode dropped, which waits until a key stops it (see stallSayAll).
+	sayAllScript  bool
+	sayAllWaiting stalledSayAll
 	// indent is the focused field's indentation NVDA last read, browseIndent
 	// the browse mode document's (see indentation.go); sayingAll is set
 	// during say all, which reports none.
@@ -1230,10 +1236,25 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 // default): OffsetsTextInfo's, over the paragraph (the buffer's line
 // without its length limit, so across wrapped lines), the first from the
 // cursor on. NVDA reads on until a key stops it; a key in the same batch
-// marks what it hadn't got to as cut off (see interrupt.go).
-func sayAll(a *announcer, buf *vbuf) int {
+// marks what it hadn't got to as cut off (see interrupt.go). fromScript is
+// NVDA's startedFromScript: set for NVDA+Down arrow, unset for a page load.
+// When the speech mode drops say all's speech (sayAllDropped), the cursor
+// stays where it is and nothing is read: it returns 0 (see stallSayAll).
+func sayAll(a *announcer, buf *vbuf, fromScript bool) int {
 	st := a.nvda
 	st.sayAllMark = &sayAllMark{said: len(a.said), line: st.line, offset: st.offset, anchor: st.anchor, stack: slices.Clone(st.stack)}
+	st.sayAllScript, st.sayAllWaiting = fromScript, sayAllNotWaiting
+	if sayAllDropped(st, fromScript) {
+		stallSayAll(a, sayAllDocWaiting)
+		return 0
+	}
+	if fromScript {
+		// Spoken in on-demand mode too (speech.speak), a skim reading
+		// resume's included.
+		was := st.onDemand
+		st.onDemand = true
+		defer func() { st.onDemand = was }()
+	}
 	n := 0
 	// Say all reads by reading chunk, not by line: no indentation.
 	st.sayingAll = true
@@ -1572,7 +1593,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			// (the script's resumeSayAllMode).
 			if skim && nvdaSettingsOf(st).AllowSkimReadingInSayAll && st.focusMoves == focusMoves && len(a.said) >= saidFrom {
 				a.said = a.said[:saidFrom]
-				sayAll(a, buf)
+				sayAll(a, buf, st.sayAllScript) // startedFromScript=None: the say all's own
 			}
 		}
 		return handled(nvdaHandled)
@@ -1866,7 +1887,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		// Say all at the caret: the focused field's, not the document's
 		// (see sayallfocus.go).
 		n := 0
-		onDemand(st, func() { n = fieldSayAll(a) })
+		onDemand(st, func() { n = fieldSayAll(a, true) })
+		if st.sayAllWaiting != sayAllNotWaiting {
+			return handled(stalledResult(st, "the field's caret"))
+		}
 		if n == 0 {
 			return handled("NVDA's say all had nothing to read: in focus mode it reads the focused field from its caret, and the caret is at the field's end or the focus has no text caret.")
 		}
@@ -1907,7 +1931,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			if (st.line != from.line || st.offset != from.offset) && st.focusMoves == focusMoves && len(a.said) >= saidFrom {
 				a.said = a.said[:saidFrom]
 			}
-			sayAll(a, buf)
+			sayAll(a, buf, st.sayAllScript) // startedFromScript=None: the say all's own
 		}
 	}()
 	defer func() {
@@ -2005,7 +2029,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	switch {
 	case k.nvda && k.base == "ArrowDown" && !k.ctrl && !k.alt:
 		n := 0
-		onDemand(st, func() { n = sayAll(a, buf) })
+		onDemand(st, func() { n = sayAll(a, buf, true) })
+		if st.sayAllWaiting != sayAllNotWaiting {
+			return handled(stalledResult(st, "its browse mode cursor"))
+		}
 		return handled(fmt.Sprintf("NVDA read %d %s with say all, to the end of the page.", n, sayAllUnits(nvdaSettingsOf(st))))
 	case k.nvda && nvdaBinds(k, true):
 		return handled(nvdaNotSimulated)

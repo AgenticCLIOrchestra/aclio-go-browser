@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.227.1] - 2026-12-08
+
+### Fixed
+- NVDA's say all stalls without moving the cursor where the speech mode drops its speech, as in NVDA: say all moves the caret only from the `CallbackCommand` at the start of each chunk (`say-all:lineReached`, `speech/sayAll.py`), which never runs when `speech.speak` returns before the synthesizer. Before, every say all read to the end of the document and left the cursor at the last chunk, whatever the speech mode (`sayAllDropped`, `stallSayAll` in `session/speech.go`)
+  - In off and beeps modes, NVDA+Down arrow (browse mode, a focused field, a rich text editor), Numpad plus (the review cursor) and NVDA+Control+Alt+arrows (a table) leave the cursor, review cursor or caret where it was. Beeps mode records one "(beep)", for the first chunks `speakWithoutPauses` speaks, not one per chunk; off mode nothing. The result says NVDA read nothing and didn't move
+  - The stalled say all waits until the next key, which stops it (`cancelSpeech`), even in a later batch; with skim reading on, a skim key resumes it (`startedFromScript=None`: the say all's own), stalling again
+  - A page load's say all (`readText(CURSOR.CARET)`, not started from a script) and the title before it are dropped in off, beeps (one beep each) and on-demand modes, and the cursor stays where the load put it: the top, the focused element, or where it was left
+  - In on-demand mode a say all started from a key, and a skim reading resume of it, reads as in talk mode
+  - VoiceOver, its page-load reading included, is unchanged
+- `TestSayAllSpeechMode`; `TestE2ESpeechMode` covers say all in beeps mode and page loads in on-demand and beeps modes
+
+### Changed
+- The README's "NVDA's speech mode" paragraph describes say all stalling and the cursor staying put
+
 ## [0.227.0] - 2026-12-08
 
 ### Added

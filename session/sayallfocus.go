@@ -126,14 +126,30 @@ func fieldChunks(text []rune, wraps []int, from int, unit preset.NVDASayAllUnit)
 // fieldSayAll reads the focused field from its caret to its end as NVDA's
 // say all does there, leaving its caret at the last chunk read, and
 // returns how many chunks it read (0 with no caret to read from); a rich
-// text editor is read from the virtual buffer (see richSayAll).
-func fieldSayAll(a *announcer) int {
+// text editor is read from the virtual buffer (see richSayAll). fromScript
+// is NVDA's startedFromScript (NVDA+Down arrow's; a skim reading resume
+// keeps the say all's). When the speech mode drops say all's speech
+// (sayAllDropped), the caret stays where it is and nothing is read: it
+// returns 0, a.nvda's sayAllWaiting set (see stallSayAll).
+func fieldSayAll(a *announcer, fromScript bool) int {
+	st := a.nvda
 	markFieldSayAll(a)
+	st.sayAllScript, st.sayAllWaiting = fromScript, sayAllNotWaiting
+	if fromScript {
+		// Spoken in on-demand mode too (speech.speak).
+		was := st.onDemand
+		st.onDemand = true
+		defer func() { st.onDemand = was }()
+	}
 	c := caretOf(a)
 	if c.Rich {
 		return richSayAll(a)
 	}
 	if !c.OK {
+		return 0
+	}
+	if sayAllDropped(st, fromScript) {
+		stallSayAll(a, sayAllFieldWaiting)
 		return 0
 	}
 	text := []rune(c.Text)

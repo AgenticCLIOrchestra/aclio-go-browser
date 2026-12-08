@@ -83,6 +83,63 @@ func onDemand(st *nvdaState, fn func()) {
 	fn()
 }
 
+// stalledSayAll is which say all at the caret is waiting, its speech dropped
+// by the speech mode (nvdaState's sayAllWaiting).
+type stalledSayAll int
+
+const (
+	sayAllNotWaiting   stalledSayAll = iota
+	sayAllDocWaiting                 // the browse mode document's
+	sayAllFieldWaiting               // the focused field's
+)
+
+// sayAllDropped reports whether NVDA's speech mode drops say all's speech,
+// which then never reaches the synthesizer (speech.speak): in off and beeps
+// mode always; in on-demand mode unless the say all was started from a
+// script (SayAllHandler.startedFromScript: NVDA+Down arrow, Numpad plus, the
+// table say all, but not the say all of a page that loads). Say all moves
+// the caret or the review cursor only from a CallbackCommand at the start
+// of each chunk's speech (say-all:lineReached), which asks for the next
+// chunk too, so a say all whose speech is dropped moves nothing and stalls
+// (see stallSayAll).
+func sayAllDropped(st *nvdaState, fromScript bool) bool {
+	switch speechOf(st) {
+	case preset.NVDASpeechOff, preset.NVDASpeechBeeps:
+		return true
+	case preset.NVDASpeechOnDemand:
+		return !fromScript
+	}
+	return false
+}
+
+// stallSayAll records what NVDA gives for a say all whose speech the speech
+// mode drops (sayAllDropped): in beeps mode one beep, for the first chunks
+// speakWithoutPauses hands to speech.speak (those up to the first pause, or
+// ten of them, or all of them as finish flushes them), whose
+// CallbackCommand never runs, so no other chunk follows; in off and
+// on-demand mode nothing. Say all is left running, waiting (waiting, for
+// skim reading: the next key stops it, as cancelSpeech does, see
+// cutOffForKey), and the cursor stays where it was.
+func stallSayAll(a *announcer, waiting stalledSayAll) {
+	st := a.nvda
+	st.sayAllChunks = nil
+	st.sayAllWaiting = waiting
+	if speechOf(st) == preset.NVDASpeechBeeps {
+		a.said = append(a.said, preset.Announcement{Text: "(beep)", NVDA: true})
+	}
+}
+
+// stalledResult is the action result for a say all whose speech the speech
+// mode dropped: what reads and moves says nothing and moves nothing.
+func stalledResult(st *nvdaState, what string) string {
+	heard := "said nothing"
+	if speechOf(st) == preset.NVDASpeechBeeps {
+		heard = "beeped once"
+	}
+	return "NVDA's say all " + heard + " and read nothing: speech mode " + string(speechOf(st)) +
+		" drops its speech, and say all moves " + what + " only as each chunk's speech starts, so it didn't move. Say all waits until the next key stops it."
+}
+
 // speechFilter applies NVDA's speech mode to items, which NVDA speaks as
 // utterances separate utterances (speak calls): off says nothing; beeps
 // beeps once per utterance instead (recorded as "(beep)"); on-demand says

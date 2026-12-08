@@ -201,7 +201,7 @@ func moveFieldParagraph(a *announcer, c fieldCaret, style preset.NVDAParagraphSt
 	callOnFocus(a, fmt.Sprintf(`function () { if (typeof this.setSelectionRange === 'function') this.setSelectionRange(%d, %d); }`, u, u), nil) //nolint:errcheck // best effort: the speech goes on from there
 	a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup})                                                        //nolint:errcheck // best-effort cleanup
 	if skim {
-		fieldSayAll(a)
+		fieldSayAll(a, a.nvda.sayAllScript) // startedFromScript=None: the say all's own
 		return
 	}
 	sayNVDA(a, paragraphSpeech(a, text, lines, to, multi))

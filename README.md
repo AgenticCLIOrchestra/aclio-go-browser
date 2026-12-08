@@ -1285,6 +1285,16 @@ element and one for its active descendant; a line, a quick navigation jump or a 
 `on-demand` records NVDA only for the commands that report something (`speakOnDemand` in NVDA's source: say all, the
 report commands, the review cursor's current line, word and character, its say all and formatting, the current navigator object, input help). It changes only NVDA: VoiceOver, a
 separate screen reader, goes on talking, and NVDA's browse / focus mode sounds play in any speech mode.
+Say all moves the cursor only as each chunk's speech starts (a `CallbackCommand` at its start, `say-all:lineReached`,
+which also asks for the next chunk), so where the speech mode drops say all's speech (`speech.speak` returns before the
+synthesizer) it moves nothing and stalls: in `off` and `beeps`, NVDA+Down arrow (browse mode, a focused field, a rich
+text editor), Numpad plus (the review cursor) and NVDA+Control+Alt+arrows (a table) leave the cursor, review cursor or
+caret where it was; `beeps` records one `(beep)`, for the first chunks `speakWithoutPauses` speaks, `off` nothing, and
+the result says NVDA read nothing and didn't move. Say all then waits until the next key stops it (a skim reading key
+resumes it, stalling again). With `AutoSayAllOnPageLoad`, a page that loads isn't read in `off`, `beeps` or
+`on-demand` (its say all isn't started from a script, `startedFromScript`): the title and the say all are dropped (one
+`(beep)` each in `beeps`), and the cursor stays where the load put it (the top, the focused element, or where it was
+left). In `on-demand`, a say all started from a key reads as in `talk`.
 `session.NVDASpeechMode` reads it, `State.NVDASpeechMode` carries it each turn, and while it isn't `talk`,
 `DescribeAnnouncement` reminds the agent first (`NVDA's speech mode is "on-demand" (NVDA+S changes it): …`).
 `Preset.NVDASpeechModes` limits the modes NVDA+S cycles through, as NVDA's `excludedSpeechModes` setting does (nil:

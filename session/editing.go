@@ -604,7 +604,7 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 	}
 	after := caretNow()
 	if skim && after.OK {
-		fieldSayAll(a)
+		fieldSayAll(a, a.nvda.sayAllScript) // startedFromScript=None: the say all's own
 		a.mu.Unlock()
 		return nil
 	}

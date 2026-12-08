@@ -327,6 +327,14 @@ func tableReadKey(a *announcer, buf *vbuf, axis tableAxis, first bool) string {
 		sel.trueCol, sel.colSpan = old.trueCol, old.colSpan
 	}
 	st.tableSel = sel
+	// It is a say all (SayAllHandler.readText(CURSOR.TABLE, …,
+	// startedFromScript=True)): when the speech mode drops its speech, the
+	// cursor stays (see stallSayAll).
+	st.sayAllScript, st.sayAllWaiting = true, sayAllNotWaiting
+	if sayAllDropped(st, true) {
+		stallSayAll(a, sayAllNotWaiting) // a table say all: no caret skim reading resumes it
+		return stalledResult(st, "its reading cursor")
+	}
 	line, offset := st.line, st.offset
 	n := 0
 	onDemand(st, func() {

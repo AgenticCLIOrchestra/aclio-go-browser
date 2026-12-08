@@ -125,7 +125,7 @@ func pageLoad(a *announcer, js string) {
 	}
 	if set.AutoSayAllOnPageLoad {
 		sayNVDA(a, title)
-		sayAll(a, buf)
+		sayAll(a, buf, false) // readText(CURSOR.CARET): not startedFromScript
 		return
 	}
 	sayNVDA(a, title, document)

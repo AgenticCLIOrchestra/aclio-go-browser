@@ -792,10 +792,13 @@ func TestE2ESelectionWhitespaceAndParagraphs(t *testing.T) {
 
 // NVDA+S cycles NVDA's speech mode in any NVDA mode. In on-demand, moving
 // around is silent and say all speaks; in beeps, NVDA beeps instead of
-// speaking; VoiceOver is unaffected.
+// speaking; VoiceOver is unaffected. Where the speech mode drops say all's
+// speech (off and beeps, and on-demand for a page load's), the cursor stays
+// where say all started.
 func TestE2ESpeechMode(t *testing.T) {
 	e2e(t)
-	b := openAnnouncing(t, liveServer(t), "/doc")
+	srv := liveServer(t)
+	b := openAnnouncing(t, srv, "/doc")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	if nvda, _, _ := browseStep(t, b, press("NVDA+s")); !reflect.DeepEqual(nvda, []string{"Speech mode on-demand"}) || NVDASpeechMode(b) != preset.NVDASpeechOnDemand || NVDAMode(b) != action.NVDAModeBrowse {
 		t.Errorf("NVDA+S: NVDA %q, speech %q, mode %q", nvda, NVDASpeechMode(b), NVDAMode(b))
@@ -817,6 +820,21 @@ func TestE2ESpeechMode(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("Control+Home")); !reflect.DeepEqual(nvda, []string{"(beep)"}) {
 		t.Errorf("beeps: NVDA %q, want one beep", nvda)
 	}
+	// Say all's speech never reaches the synthesizer in beeps mode, so its
+	// callback that moves the caret never runs: one beep, the cursor stays
+	// at the top, and ArrowDown goes on to the line after it.
+	if nvda, _, results := browseStep(t, b, press("NVDA+ArrowDown")); !reflect.DeepEqual(nvda, []string{"(beep)"}) || b.nvda.line != 0 ||
+		len(results) != 1 || !strings.Contains(results[0], "beeped once and read nothing") {
+		t.Errorf("beeps, say all: NVDA %q, line %d, results %q; want one beep, the cursor at the top", nvda, b.nvda.line, results)
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"(beep)"}) || b.nvda.line != 1 {
+		t.Errorf("beeps, ArrowDown after say all: NVDA %q, line %d, want one beep and line 1", nvda, b.nvda.line)
+	}
+	browseStep(t, b, press("NVDA+s"), press("ArrowUp")) // talk, back at the top
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); len(nvda) == 0 || nvda[0] != "Read the" {
+		t.Errorf("talk, ArrowDown from the top: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("NVDA+s"), press("NVDA+s"), press("NVDA+s")) // beeps again
 	// VoiceOver keeps talking in focus mode whatever NVDA's speech mode.
 	nvda, vo, _ := browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
 	if len(vo) == 0 || !strings.Contains(strings.Join(nvda, "|"), "(beep)") || strings.Contains(strings.Join(nvda, "|"), "link") {
@@ -825,6 +843,26 @@ func TestE2ESpeechMode(t *testing.T) {
 	browseStep(t, b, press("NVDA+s"))
 	if NVDASpeechMode(b) != preset.NVDASpeechTalk {
 		t.Errorf("back to talk: %q", NVDASpeechMode(b))
+	}
+
+	// A page load's say all isn't started from a script: in on-demand mode
+	// NVDA drops the title and the say all, and the cursor stays at the top;
+	// in beeps mode, one beep for each.
+	b = openAnnouncing(t, srv, "/blank")
+	browseStep(t, b, press("NVDA+s")) // on-demand
+	nvda, _, _ = browseStep(t, b, goTo(srv.URL+"/doc"))
+	if !reflect.DeepEqual(nvda, []string{"(sound: browse mode)"}) || b.nvda.line != 0 || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("on-demand, loading /doc: NVDA %q, line %d, mode %q; want the sound alone, the cursor at the top", nvda, b.nvda.line, NVDAMode(b))
+	}
+	browseStep(t, b, press("NVDA+s"), press("NVDA+s"), press("NVDA+s")) // off, beeps, talk
+	// Nothing was read: the landmark is entered on the line after the top.
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, append([]string{"main landmark"}, docSayAll[4:9]...)) {
+		t.Errorf("talk, ArrowDown after the load: NVDA %q, want the line after the top", nvda)
+	}
+	browseStep(t, b, press("NVDA+s"), press("NVDA+s"), press("NVDA+s")) // on-demand, off, beeps
+	nvda, _, _ = browseStep(t, b, goTo(srv.URL+"/spaces"))
+	if !reflect.DeepEqual(nvda, []string{"(beep)", "(beep)"}) || b.nvda.line != 0 {
+		t.Errorf("beeps, loading /spaces: NVDA %q, line %d; want two beeps (the title, say all), the cursor at the top", nvda, b.nvda.line)
 	}
 }
 
