@@ -2783,6 +2783,9 @@ func activate(a *announcer, buf *vbuf) error {
 	if err != nil {
 		return err
 	}
+	if err := markFocused(a.cdp, res.Object.ObjectID, fe); err != nil {
+		return err
+	}
 	if preset.NVDAShouldPassThroughOnActivate(fe) {
 		var focused struct {
 			Result struct {
@@ -2861,7 +2864,29 @@ func focusableAtCursor(a *announcer, buf *vbuf) (int, string, *preset.FocusedEle
 	if err != nil || fe == nil {
 		return -1, "", nil, err
 	}
+	if err := markFocused(a.cdp, res.Object.ObjectID, fe); err != nil {
+		return -1, "", nil, err
+	}
 	return n, res.Object.ObjectID, fe, nil
+}
+
+// markFocused sets fe.Focused from whether the element (CDP object id) is
+// the document's active element.
+func markFocused(s playwright.CDPSession, id string, fe *preset.FocusedElement) error {
+	var res struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
+	if err := cdpSend(s, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            id,
+		"functionDeclaration": "function () { return document.activeElement === this; }",
+		"returnByValue":       true,
+	}, &res); err != nil {
+		return err
+	}
+	fe.Focused = res.Result.Value
+	return nil
 }
 
 // focusSilently focuses the element with backendDOMNodeId id (CDP object

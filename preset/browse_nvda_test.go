@@ -245,12 +245,14 @@ func TestNVDAShouldPassThroughOnActivate(t *testing.T) {
 	if NVDAShouldPassThroughOnActivate(inToolbar) {
 		t.Error("a button in a toolbar should be clicked")
 	}
-	// A list item, read-only by default, is clicked, its list focusable or
-	// not: the #13221 exception is for the item focus lands on.
+	// A list item, read-only by default, is clicked, unless it has focus and
+	// its list is focusable (#13221: NVDA tests the focused state).
 	for _, focusable := range []bool{false, true} {
-		li := &FocusedElement{Role: ptr("listitem"), Context: []ContextItem{{Role: "list", Focusable: focusable}}}
-		if NVDAShouldPassThroughOnActivate(li) {
-			t.Errorf("a list item (list focusable %v) should be clicked", focusable)
+		for _, focused := range []bool{false, true} {
+			li := &FocusedElement{Role: ptr("listitem"), Focused: focused, Context: []ContextItem{{Role: "list", Focusable: focusable}}}
+			if got, want := NVDAShouldPassThroughOnActivate(li), focused && focusable; got != want {
+				t.Errorf("a list item (list focusable %v, focused %v): %v, want %v", focusable, focused, got, want)
+			}
 		}
 	}
 }

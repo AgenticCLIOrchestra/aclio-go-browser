@@ -181,7 +181,11 @@ type FocusedElement struct {
 	NVDAPosInSet int           `json:"-"`                      // the position NVDA reads, see above
 	NVDASetSize  int           `json:"-"`                      // the set size NVDA reads
 	NodeID       int           `json:"-"`                      // Chromium's DOM node id, to tell whether focus moved
-	ChromeRole   string        `json:"-"`                      // Chromium's internal role (Video, Canvas, …) when Role stands in for one
+	// Focused is set by the session when the element has focus
+	// (document.activeElement) before NVDA acts on it, for the focused
+	// state NVDA's #13221 exception tests on a list item.
+	Focused    bool   `json:"-"`
+	ChromeRole string `json:"-"` // Chromium's internal role (Video, Canvas, …) when Role stands in for one
 	// Caret is an editable field's text at its caret, which NVDA reads on
 	// focus in place of its value (see NVDA's focus speech); nil when
 	// unknown.
