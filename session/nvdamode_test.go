@@ -465,6 +465,72 @@ func TestSpeechFilter(t *testing.T) {
 	}
 }
 
+// Say all's speech never reaches the synthesizer in off and beeps mode, nor
+// in on-demand mode unless started from a script (speech.speak), so the
+// CallbackCommand that moves the cursor never runs: the cursor stays, beeps
+// mode beeps once, and say all waits until the next key, which stops it (a
+// skim reading key resumes it).
+func TestSayAllSpeechMode(t *testing.T) {
+	for _, c := range []struct {
+		mode       preset.NVDASpeechMode
+		fromScript bool
+		want       bool
+	}{
+		{preset.NVDASpeechTalk, false, false},
+		{preset.NVDASpeechTalk, true, false},
+		{preset.NVDASpeechOff, true, true},
+		{preset.NVDASpeechBeeps, true, true},
+		{preset.NVDASpeechOnDemand, true, false}, // NVDA+Down arrow, Numpad plus
+		{preset.NVDASpeechOnDemand, false, true}, // a page load's
+		{preset.NVDASpeechBeeps, false, true},
+	} {
+		if got := sayAllDropped(&nvdaState{speech: c.mode}, c.fromScript); got != c.want {
+			t.Errorf("sayAllDropped(%s, from script %v) = %v", c.mode, c.fromScript, got)
+		}
+	}
+	buf := &vbuf{lines: []vbufLine{
+		{segs: []vbufSeg{{text: "One."}}},
+		{segs: []vbufSeg{{text: "Two."}}},
+		{segs: []vbufSeg{{text: "Three."}}},
+	}}
+	for _, c := range []struct {
+		mode       preset.NVDASpeechMode
+		fromScript bool
+		want       []preset.Announcement
+	}{
+		{preset.NVDASpeechBeeps, true, []preset.Announcement{{Text: "(beep)", NVDA: true}}},
+		{preset.NVDASpeechOff, true, nil},
+		{preset.NVDASpeechOnDemand, false, nil},
+	} {
+		b := &Browser{}
+		b.announcer = &announcer{nvda: nvdaOf(b)}
+		if err := setNVDAMode(b, action.NVDAModeBrowse); err != nil {
+			t.Fatal(err)
+		}
+		a, st := b.announcer, b.nvda
+		st.speech, st.line = c.mode, 1
+		a.said = nil
+		if n := sayAll(a, buf, c.fromScript); n != 0 {
+			t.Errorf("%s: read %d chunks", c.mode, n)
+		}
+		if !reflect.DeepEqual(a.said, c.want) {
+			t.Errorf("%s: said %+v, want %+v", c.mode, a.said, c.want)
+		}
+		if st.line != 1 || st.offset != 0 || st.sayAllMark == nil || st.sayAllMark.line != 1 {
+			t.Errorf("%s: cursor at %d:%d, mark %+v; want it where say all started", c.mode, st.line, st.offset, st.sayAllMark)
+		}
+		if st.sayAllWaiting != sayAllDocWaiting {
+			t.Errorf("%s: say all isn't waiting", c.mode)
+		}
+		// The next key, in a later batch too, stops it, and came during it.
+		st.sayAllMark = nil
+		cutOffForKey(b, "ArrowDown")
+		if st.sayAllWaiting != sayAllNotWaiting || !st.sayAllCut {
+			t.Errorf("%s: after a key, waiting %v, sayAllCut %v", c.mode, st.sayAllWaiting, st.sayAllCut)
+		}
+	}
+}
+
 // NVDA speaks a focus change as separate utterances, as its focusEntered
 // and gainFocus events do: one per ancestor focus enters, the element, and
 // its active descendant.

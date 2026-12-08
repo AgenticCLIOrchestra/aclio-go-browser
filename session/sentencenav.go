@@ -77,7 +77,7 @@ func moveBySentence(a *announcer, before fieldCaret, forward, skim bool) {
 	callOnFocus(a, fmt.Sprintf(`function () { if (typeof this.setSelectionRange === 'function') this.setSelectionRange(%d, %d); }`, u, u), nil) //nolint:errcheck // best effort: the speech goes on from to
 	a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup})                                                        //nolint:errcheck // best-effort cleanup
 	if skim {
-		fieldSayAll(a)
+		fieldSayAll(a, a.nvda.sayAllScript) // startedFromScript=None: the say all's own
 		return
 	}
 	sayNVDA(a, append(fieldFormatSpeech(a), inFieldLang(before, fieldSentenceAt(localeOf(a), text, to))...)...)

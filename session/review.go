@@ -380,7 +380,15 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 		case reviewSayAll:
 			// By reading chunk, as the caret's say all (sayAll's
 			// _ReviewTextReader): sentences from the review position on,
-			// the review cursor moving to each.
+			// the review cursor moving to each. Numpad plus starts it from
+			// a script (startedFromScript): when the speech mode drops its
+			// speech anyway, the review cursor stays (see stallSayAll).
+			st.sayAllScript, st.sayAllWaiting = true, sayAllNotWaiting
+			if sayAllDropped(st, true) {
+				stallSayAll(a, sayAllNotWaiting) // review say all: no caret skim reading resumes it
+				result = stalledResult(st, "its review cursor")
+				break
+			}
 			n := 0
 			for _, c := range readingChunks(buf, st.line, max(st.offset, 0), last) {
 				sayRange(a, buf, c.l0, c.o0, c.l1, c.o1, true)

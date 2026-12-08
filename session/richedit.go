@@ -321,6 +321,10 @@ func richSayAll(a *announcer) int {
 	if !ok {
 		l, off = first, 0
 	}
+	if sayAllDropped(st, st.sayAllScript) {
+		stallSayAll(a, sayAllFieldWaiting) // the caret stays (see fieldSayAll)
+		return 0
+	}
 	if st.edit.editor != a.last.NodeID {
 		st.edit = newRichEdit(a.last.NodeID)
 	}
@@ -488,7 +492,7 @@ func moveRichParagraph(a *announcer, rt richText, style preset.NVDAParagraphStyl
 	}
 	richCaretTo(a, rt, rt.lines[to].start)
 	if skim {
-		fieldSayAll(a)
+		fieldSayAll(a, a.nvda.sayAllScript) // startedFromScript=None: the say all's own
 		return
 	}
 	sayNVDA(a, paragraphSpeech(a, rt.text, rt.lines, to, multi))
@@ -532,7 +536,7 @@ func moveRichSentence(a *announcer, rt richText, forward, skim bool) {
 	to, _ := sentenceMove(text, end, forward)
 	richCaretTo(a, rt, to)
 	if skim {
-		fieldSayAll(a)
+		fieldSayAll(a, a.nvda.sayAllScript) // startedFromScript=None: the say all's own
 		return
 	}
 	at := min(to, len(text)-1)

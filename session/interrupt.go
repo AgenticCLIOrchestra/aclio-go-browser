@@ -145,6 +145,18 @@ func cutOffForKey(b *Browser, k string) {
 	}
 	cutOffNVDA(a, a.batchFrom, len(a.said))
 	stopSayAll(a)
+	// A say all whose speech the speech mode dropped waits, running, in
+	// any batch after (see stallSayAll): this key came during it
+	// (gesture.wasInSayAll), and stops it.
+	if st := a.nvda; st != nil {
+		switch st.sayAllWaiting {
+		case sayAllDocWaiting:
+			st.sayAllCut = true
+		case sayAllFieldWaiting:
+			st.fieldSayAllCut = true
+		}
+		st.sayAllWaiting = sayAllNotWaiting
+	}
 }
 
 // stopSayAll stops the batch's say all, as speech.cancelSpeech does
