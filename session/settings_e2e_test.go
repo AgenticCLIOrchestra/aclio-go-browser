@@ -408,4 +408,34 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("Control+ArrowDown")); !reflect.DeepEqual(nvda, []string{"A 2"}) {
 		t.Errorf("Control+ArrowDown by single line break: NVDA %q, want A 2", nvda)
 	}
+
+	// Advanced, the last category: Tab reaches its warning check box, then
+	// Restore defaults; the Annotations group is disabled until the warning
+	// box is checked, so Tab goes on to OK, and after Space it reaches the
+	// group. Escape drops it all.
+	browseStep(t, b, press("NVDA+Control+V"), press("Shift+Tab"))
+	if nvda, _, _ := browseStep(t, b, press("End")); !reflect.DeepEqual(nvda, []string{"Advanced", "20 of 20"}) {
+		t.Errorf("End in the categories: NVDA %q", nvda)
+	}
+	nvda, vo, _ = browseStep(t, b, press("Tab"))
+	if want := []string{"Advanced", "property page",
+		"Warning! The following settings are for advanced users. Changing them may cause NVDA to function incorrectly. " +
+			"Please only change these if you know what you are doing or have been specifically instructed by NVDA developers.",
+		"I understand that changing these settings may cause NVDA to function incorrectly.", "check box", "not checked",
+	}; !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+		t.Errorf("Tab into Advanced: NVDA %q (VoiceOver %q), want %q", nvda, vo, want)
+	}
+	for _, want := range [][]string{{"Restore defaults", "button"}, {"OK", "button"}} {
+		if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("Tab with the warning box unchecked: NVDA %q, want %q", nvda, want)
+		}
+	}
+	browseStep(t, b, press("Shift+Tab"), press("Shift+Tab"), press("Space"), press("Tab"))
+	if nvda, _, _ := browseStep(t, b, press("Tab")); len(nvda) < 2 || !reflect.DeepEqual(nvda[:2], []string{"Annotations", "grouping"}) {
+		t.Errorf("Tab with the warning box checked: NVDA %q, want the Annotations grouping", nvda)
+	}
+	browseStep(t, b, press("Space"), press("Escape"))
+	if !NVDASettings(b).ReportDetails {
+		t.Error("Escape saved the Advanced panel")
+	}
 }

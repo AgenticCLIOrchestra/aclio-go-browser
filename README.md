@@ -1417,12 +1417,13 @@ the defaults. `session.NVDASettings` reads them as they are now.
   `activateMouseSettingsDialog`, `activateObjectPresentationDialog`, `activateBrowseModeDialog`,
   `activateDocumentFormattingDialog`), in every mode with a page: NVDA's settings dialog opens on its Speech, Keyboard,
   Mouse, Object Presentation, Browse Mode or Document Formatting panel, so a tester changes these settings mid-session
-  as an NVDA user does. Its categories list reaches the others, the Review Cursor and Document Navigation panels
+  as an NVDA user does. Its categories list reaches the others, the Review Cursor, Document Navigation and Advanced panels
   included, which have no key. NVDA's own window, as the Elements List is: keys go to it, not the page, and VoiceOver
   hears none of it (its settings and feed are unchanged).
   - **Controls:** each panel's from `gui/settingsDialogs.py` (`SpeechSettingsPanel` with the `VoiceSettingsPanel` it
     embeds, `KeyboardSettingsPanel`, `MouseSettingsPanel`, `ReviewCursorPanel`, `ObjectPresentationPanel`,
-    `BrowseModePanel`, `DocumentFormattingPanel`, `DocumentNavigationPanel`), in NVDA's order and with its labels and
+    `BrowseModePanel`, `DocumentFormattingPanel`, `DocumentNavigationPanel`, `AdvancedPanel` with its
+    `AdvancedPanelControls`), in NVDA's order and with its labels and
     access keys (through NVDA's catalogue in its language), but only those for settings `preset.NVDASettings`, the
     keyboard layout or the speech modes have. Speech: Automatic language switching, Automatic dialect switching, Report
     language changes while reading, Report when switching to language is not supported by synthesizer (Speech / Beep /
@@ -1453,7 +1454,15 @@ the defaults. `session.NVDASettings` reads them as they are now.
     indication of focus and browse modes, Trap all non-command gestures, Native selection mode on page load (Default
     (Disabled) / Disabled / Enabled). Object Presentation: Report object shortcut keys, Report object position
     information, Report when objects support multiple selection, Report object descriptions, Progress bar output,
-    Report dynamic content changes. Left out, with no setting here: the Synthesizer group (its name and Change...
+    Report dynamic content changes. Advanced (its property page described by its warning, "Warning!" then "The
+    following settings are for advanced users. …"): the check box "I understand that changing these settings may cause
+    NVDA to function incorrectly." (not a setting: unchecked whenever the panel is made), the Restore defaults button
+    (Space or Enter; it sets the two annotation check boxes back to `preset.NVDADefaults()`, focus staying on it, nothing
+    said), and the Annotations group's Report 'has details' for structured annotations (`ReportDetails`) and Report
+    aria-description always (`ReportAriaDescription`), disabled (Tab skips them) until the warning box is checked. As
+    `AdvancedPanel.onSave` has it, OK applies them only with the warning box checked, or with defaults restored and
+    kept, which NVDA's `haveConfigDefaultsBeenRestored` never finds here (it also wants Speak passwords in all
+    enhanced terminals checked, a box left out here at its default, unchecked). Left out, with no setting here: the Synthesizer group (its name and Change...
     button) and the voice's own settings (voice, rate, pitch, …), Trust voice's language, Speech dictionaries,
     Capital pitch change percentage, Use spelling functionality, Handle keys from other applications, Multiple key
     press timeout, Report mouse shape changes, the audio coordinates, Ignore mouse input from other applications, Word
@@ -1461,9 +1470,10 @@ the defaults. `session.NVDASettings` reads them as they are now.
     progress bars, the auto-suggestions sound, Small Caps, Emphasis, Style, Comments, Bookmarks, Spelling or grammar
     errors (its check list's flags; `ReportSpellingErrors` and `SpellingErrorReport` stay the preset's), Pages, Line
     numbers, Indent tone duration, Line spacing, Cell borders, Report formatting changes after the cursor, Keep search
-    history and Touch navigation elements, and every control of the other categories (General, Braille, Audio, Privacy
-    and Security, Vision, Magnifier, Input Composition, Remote Access, Math, Add-on Store, Windows OCR, Advanced),
-    which the categories list still names. The Apply button is left out too: Tab goes from Cancel to the categories
+    history, Touch navigation elements and the Advanced panel's other controls (UI Automation, terminals, Chromium
+    virtual buffer, logging, …), and every control of the other categories (General, Braille, Audio, Privacy
+    and Security, Vision, Magnifier, Input Composition, Remote Access, Math, Add-on Store, Windows OCR), which the
+    categories list still names. The Apply button is left out too: Tab goes from Cancel to the categories
     list.
   - **Categories list** ("Categories:", `MultiCategorySettingsDialog`'s list view): NVDA's categories, in its order
     (`NVDASettingsDialog.categoryClasses` on a Windows without touch: General, Speech, Braille, Audio, Privacy and

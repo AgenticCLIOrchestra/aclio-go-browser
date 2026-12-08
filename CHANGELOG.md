@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.224.0] - 2026-12-08
+
+### Added
+- The Advanced panel of NVDA's settings dialog has its controls for the simulated annotation settings, from `AdvancedPanel` and `AdvancedPanelControls` (`gui/settingsDialogs.py`), in NVDA's order, labels through NVDA's catalogue (none has an access key):
+  - The property page is described by its warning: "Warning!" and "The following settings are for advanced users. …", two catalogue messages on two lines (`panelDescription`)
+  - The warning check box "I understand that changing these settings may cause NVDA to function incorrectly.", in a group box with no label (a grouping NVDA doesn't speak). It is not a setting: it is unchecked whenever the panel is made
+  - The Restore defaults button (a new button control: Space or Enter presses it, focus staying on it, nothing said), always enabled, which sets the two annotation check boxes back to `preset.NVDADefaults()` (`restoreToDefaults`)
+  - The "Annotations grouping" with "Report 'has details' for structured annotations" (`ReportDetails`) and "Report aria-description always" (`ReportAriaDescription`), disabled and skipped by Tab until the warning box is checked (`advancedControls.Enable`)
+  - OK applies them as `session.SetNVDASettings` would, only as `AdvancedPanel.onSave` does: with the warning box checked, or with defaults restored and every control still at its default (`haveConfigDefaultsBeenRestored`), which also wants Speak passwords in all enhanced terminals checked, a control left out here at its default (unchecked), so here as in NVDA only the warning box lets them be applied
+  - The Advanced panel's other controls (UI Automation, terminals, logging, …) have no simulated setting and are left out. VoiceOver is unchanged
+- `TestSettingsPanel`, `TestE2ENVDASettingsPanels`, `TestE2EReportDetails` and `TestE2EReportAriaDescription` cover it: unchecking "Report aria-description always" there and pressing OK stops browse mode reading an `aria-description` by line
+
+### Changed
+- The README's settings panels paragraph lists the Advanced panel's controls instead of naming Advanced among the categories with none
+
 ## [0.223.0] - 2026-12-08
 
 ### Fixed
