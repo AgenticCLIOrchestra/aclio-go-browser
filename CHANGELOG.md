@@ -5,18 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.233.1] - 2026-12-08
+## [0.232.1] - 2026-12-08
 
 ### Fixed
 - VoiceOver now says a `<summary>` as "summary" and a `<details>` as "group", as TetraLogical heard VoiceOver with Chrome 139 on macOS 15.5 ([VO-mac.html](https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html): a summary is "In Chrome, announced as element content + 'expanded/collapsed, summary'", Safari's "disclosure triangle, group"; a details is "'group' on additional browsers"). Tab to a `<summary>` now gives "group", "More", "collapsed", "summary", where it gave "details", "More", "collapsed", "disclosure triangle" (`roleWord` in `preset/announce.go`, `voSummaryWord`; a `<details>` is now spoken as any group). Medium confidence: Chromium's string table has "disclosure triangle" (`IDS_AX_ROLE_DISCLOSURE_TRIANGLE`) and "details" (`IDS_AX_ROLE_DETAILS`); the recordings are followed, as for other Chrome results (0.217.0)
-  - The rotor and Item Chooser ("More summary", "More group") and the hint's location ("You are currently on a summary, inside of group.") follow; the hint's instructions are unchanged ("To expand or collapse this disclosure triangle, press Control-Option-Space.")
-  - VO+Backslash ("Open or close a disclosure triangle") and its results are unchanged; NVDA is unchanged ("button")
-- `TestAnnounceRoles`, `TestAnnounceVisitedCurrentToggle`, `TestVoiceOverItem`, `TestVoiceOverHintLocation`, `TestVoAsGroupHint` and `TestE2EVoiceOverHints` expect the new words; README's wording and hints paragraphs updated
-
-## [0.233.0] - 2026-12-08
-
-### Fixed
-- VoiceOver now says a `<summary>` as "summary" and a `<details>` as "group", as TetraLogical heard VoiceOver with Chrome 139 on macOS 15.5 ([VO-mac.html](https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html): a summary is "In Chrome, announced as element content + 'expanded/collapsed, summary'", Safari's "disclosure triangle, group"; a details is "'group' on additional browsers"). Tab to a `<summary>` now gives "group", "More", "collapsed", "summary", where it gave "details", "More", "collapsed", "disclosure triangle" (`roleWord` and `contextRoleWord` in `preset/announce.go`, `voSummaryWord`). Medium confidence: Chromium's string table has "disclosure triangle" (`IDS_AX_ROLE_DISCLOSURE_TRIANGLE`) and "details" (`IDS_AX_ROLE_DETAILS`); the recordings are followed, as for other Chrome results (0.217.0)
   - The rotor and Item Chooser ("More summary", "More group") and the hint's location ("You are currently on a summary, inside of group.") follow; the hint's instructions are unchanged ("To expand or collapse this disclosure triangle, press Control-Option-Space.")
   - VO+Backslash ("Open or close a disclosure triangle") and its results are unchanged; NVDA is unchanged ("button")
 - `TestAnnounceRoles`, `TestAnnounceVisitedCurrentToggle`, `TestVoiceOverItem`, `TestVoiceOverHintLocation`, `TestVoAsGroupHint` and `TestE2EVoiceOverHints` expect the new words; README's wording and hints paragraphs updated
@@ -2881,8 +2873,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
-[0.233.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.233.0...v0.233.1
-[0.233.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.232.0...v0.233.0
+[0.232.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.232.0...v0.232.1
 [0.232.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.231.0...v0.232.0
 [0.231.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.4...v0.231.0
 [0.230.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.3...v0.230.4

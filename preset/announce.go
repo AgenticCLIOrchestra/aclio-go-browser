@@ -880,7 +880,8 @@ func isSplitterControl(e element) bool {
 }
 
 // contextRoleWord is the role VoiceOver speaks for c as focus enters it: the
-// wording's word for its role (a <details> is a group: voSummaryWord).
+// wording's word for its role (a <details> is a plain group, see
+// voSummaryWord's comment).
 // A deletion, insertion, comment or suggestion around the focus has none:
 // VoiceOver says its word with its text (VoiceOverRunWord), not as focus
 // enters it.
