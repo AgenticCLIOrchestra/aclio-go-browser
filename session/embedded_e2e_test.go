@@ -93,12 +93,10 @@ func TestE2EInnerDocViaApp(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/appdoc3")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
-	for _, sel := range []string{"#l"} {
-		if err := b.active.Focus(sel); err != nil {
-			t.Fatal(err)
-		}
-		browseStep(t, b)
+	if err := b.active.Focus("#l"); err != nil {
+		t.Fatal(err)
 	}
+	browseStep(t, b)
 	browseStep(t, b, press("NVDA+Space"))
 	if err := b.active.Focus("#tool"); err != nil {
 		t.Fatal(err)
@@ -110,8 +108,8 @@ func TestE2EInnerDocViaApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	nvda, _, _ := browseStep(t, b)
-	if !slices.Contains(nvda, "(sound: browse mode)") {
-		t.Errorf("page link: NVDA %q, want the browse mode sound", nvda)
+	if slices.Index(nvda, "(sound: browse mode)") < 1 {
+		t.Errorf("page link: NVDA %q, want the page's cursor line, then the browse mode sound", nvda)
 	}
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {
 		t.Errorf("mode %q, want browse", got)
