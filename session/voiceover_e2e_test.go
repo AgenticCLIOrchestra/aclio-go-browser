@@ -378,9 +378,9 @@ func TestE2EVoiceOverItemChooser(t *testing.T) {
 	}{
 		{"VO+Shift+X", []string{voSoundNotFound}, "no hot spots"},
 		{"VO+Shift+0", []string{"Hot spot 0 set"}, "set hot spot 0"}, // on The end.
-		{"VO+Command+ArrowUp", []string{"Details heading level 3"}, "previous item"},
+		{"VO+Command+ArrowUp", []string{"Details heading level 3", onIn("heading level 3", "main")}, "previous item"},
 		{"VO+Shift+3", []string{"Hot spot 3 set"}, "set hot spot 3"},
-		{"VO+Command+ArrowUp", []string{"Prices heading level 2"}, "previous item"},
+		{"VO+Command+ArrowUp", []string{"Prices heading level 2", onIn("heading level 2", "main")}, "previous item"},
 		{"VO+Shift+X", []string{"Hot Spot Chooser", "Details heading level 3"}, "2 items"},
 		{"ArrowDown", []string{"The end."}, "item 2 of 2"},
 		{"Escape", nil, "Hot Spot Chooser closed without moving"},
@@ -397,7 +397,7 @@ func TestE2EVoiceOverItemChooser(t *testing.T) {
 	if voMenuOpen(b) {
 		t.Error("the Hot Spot Chooser is still open after Return")
 	}
-	if _, vo, _ := browseStep(t, b, press("VO+3")); !reflect.DeepEqual(vo, []string{"Details heading level 3"}) {
+	if _, vo, _ := browseStep(t, b, press("VO+3")); !reflect.DeepEqual(vo, []string{"Details heading level 3", onIn("heading level 3", "main")}) {
 		t.Errorf("VO+3 after the Hot Spot Chooser: VoiceOver %q", vo)
 	}
 }
@@ -545,12 +545,12 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 		{"VO+Command+Shift+}", []string{"Web spot created"}},
 		{"VO+Command+H", []string{"Mid", "heading level 2", onPage("heading level 2")}},
 		{"VO+Command+Shift+}", []string{"Web spot created"}},
-		{"VO+Command+[", []string{"Save button"}}, // focused already: VoiceOver says it
-		{"VO+Command+]", []string{"Mid heading level 2"}},
+		{"VO+Command+[", []string{"Save button", onPage("button"), buttonHint}}, // focused already: VoiceOver says it
+		{"VO+Command+]", []string{"Mid heading level 2", onPage("heading level 2")}},
 		{"VO+Command+]", []string{voSoundNotFound}},
 		{"VO+Command+Shift+{", []string{"Web spot removed"}},
 		{"VO+Command+Shift+{", nil}, // none here now
-		{"VO+Command+[", []string{"Save button"}},
+		{"VO+Command+[", []string{"Save button", onPage("button"), buttonHint}},
 		{"VO+Command+]", []string{voSoundNotFound}},
 	})
 	if _, vo, _ := browseStep(t, b, press("VO+F")); !reflect.DeepEqual(vo, []string{"Find"}) {
