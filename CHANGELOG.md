@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.229.1] - 2026-12-08
+
+### Fixed
+- NVDA's typing echo and Caps Lock's lowercase beep for characters that reach the page outside focus mode, as in NVDA: a typed character fires `event_typedCharacter` on the focus whatever the mode (browse mode has no handler of its own; only sleep mode drops it), which speaks it with `speech.speakTypedCharacters` and then beeps for a lowercase letter with Caps Lock on. Before, only focus mode (and review mode entered from it) echoed or beeped (`nvdaHears` in `session/editing.go`)
+  - Covers single letter navigation off, `TrapNonCommandGestures` off, the key one-key pass-through (NVDA+F2) passes from browse mode, and a field still focused after NVDA+Space, for `press` and `type` alike; never sleep mode, input help, or a key NVDA keeps (quick navigation, a trapped key)
+  - The focus decides, as `isFocusEditable` does: a still-focused text field echoes with the default "Only in edit controls", the page's document (read-only, Chromium's `ShouldHaveReadonlyStateByDefault`) only with "Always"; a password field's characters are "star". The lowercase beep plays whatever the echo setting
+  - The field's own speech (caret, selection, deleted text, auto select detection) stays focus mode's
+  - VoiceOver, off outside focus mode, is unchanged
+- `TestTypedCharacter` covers which modes hear typing (`nvdaHears`) and the focus's editable/"Always" decision, `TestCapsLockTyping` the beep on the read-only document; `TestE2ESingleLetterNavigation` covers "Always" and the Caps Lock beep with letters off, `TestE2EOneKeyPassThrough` a key passed from browse mode on a focused field
+
+### Changed
+- The README's typing echo paragraph describes the echo outside focus mode, and its Caps Lock paragraph the beep in browse mode
+
 ## [0.229.0] - 2026-12-08
 
 ### Added
@@ -2776,6 +2789,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.229.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.229.0...v0.229.1
 [0.229.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.228.0...v0.229.0
 [0.228.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.227.1...v0.228.0
 [0.227.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.227.0...v0.227.1

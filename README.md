@@ -847,6 +847,14 @@ VoiceOver in an editable field below).
   off), which the keys change:
   - **NVDA+2** cycles typed characters through "Off", "Only in edit controls" and "Always" ("Speak typed characters
     Always"). With "Always", a character typed with focus on anything in focus mode (a button, say) is spoken too.
+  - **Outside focus mode** the echo goes on for every character that reaches the page while NVDA is awake and not
+    in input help, as NVDA's `event_typedCharacter` fires on the focus whatever the mode (browse mode has no handler
+    of its own; sleep mode drops it). This covers single letter navigation off, `TrapNonCommandGestures` off, the key
+    one-key pass-through (NVDA+F2) passes from browse mode, and a field still focused after NVDA+Space. The focus
+    decides: a still-focused text field echoes by default, while the page's document doesn't (Chromium makes it
+    read-only, `ShouldHaveReadonlyStateByDefault`), so with "Always" only. Caps Lock's lowercase beep plays there
+    too, whatever the echo setting. Keys NVDA keeps (quick navigation, trapped keys) aren't echoed. The field's own
+    speech (caret, selection, deleted text) stays focus mode's. VoiceOver is off outside focus mode and unchanged.
   - **NVDA+3** cycles typed words the same way ("Speak typed words Only in edit controls"). A word is letters, marks
     and digits, and Backspace takes one off. It's spoken as soon as anything else is typed: a space, punctuation,
     Enter or Tab ("h", "i", "hi", "space"). Moving the caret or focus forgets the word, and in a password field words
@@ -866,7 +874,8 @@ VoiceOver in an editable field below).
     `type` alike, whatever reads the page (VoiceOver hears the capital too: it's the text typed). Quick navigation
     still gets the key as pressed. With `BeepForLowercaseWithCapsLock` (on) a lowercase letter typed then plays
     "(sound: lowercase with caps lock beep)" after its echo (`event_typedCharacter`'s `tones.beep(3000, 40)`): a tone,
-    not speech, so like NVDA's other sounds it plays in every speech mode.
+    not speech, so like NVDA's other sounds it plays in every speech mode, and whatever the echo setting, in browse
+    mode too for a letter that reaches the page (single letter navigation off, say).
   - **Num Lock** on, the numpad's digit and decimal keys are NVDA's `numLockNumpad0`…`9` and `numpadDecimal`, and Num
     Lock is a modifier of its / * - + keys. No command is bound to them, in either layout, so they reach the page and
     type their character ("8", echoed as typed), in focus mode and in browse mode alike (they aren't character keys to

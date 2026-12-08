@@ -47,6 +47,24 @@ func TestE2ESingleLetterNavigation(t *testing.T) {
 	if got, want := keys(), []string{"h", "Shift", "H", ",", " ", "z"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("the page got %q, want %q", got, want)
 	}
+	// NVDA hears what reaches the page (event_typedCharacter, which browse
+	// mode doesn't handle): Caps Lock's lowercase beep whatever the echo,
+	// and with "Always" the characters on the (read-only) document.
+	browseStep(t, b, press("CapsLock"))
+	if nvda, _, _ := browseStep(t, b, press("Shift+a")); !reflect.DeepEqual(nvda, []string{lowercaseCapsBeep}) {
+		t.Errorf("Shift+a with Caps Lock, letters off: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("CapsLock"))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+2")); !reflect.DeepEqual(nvda, []string{"Speak typed characters Always"}) {
+		t.Fatalf("NVDA+2: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, action.Action{Type: action.TypeType, Data: action.Typing{Text: "ab"}}); !reflect.DeepEqual(nvda, []string{"a", "b"}) {
+		t.Errorf("typing ab with letters off, echo always: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("NVDA+2"), press("NVDA+2")) // back to "Only in edit controls"
+	if got, want := keys(), []string{"CapsLock", "a", "CapsLock", "a", "b"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the page got %q, want %q", got, want)
+	}
 	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); len(nvda) == 0 {
 		t.Error("ArrowDown didn't read a line with letters off")
 	}

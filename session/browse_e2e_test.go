@@ -321,6 +321,15 @@ func TestE2EOneKeyPassThrough(t *testing.T) {
 	if keys() != "h,z,Insert,h" || !reflect.DeepEqual(nvda, []string{"h"}) || NVDAMode(b) != action.NVDAModeFocus || len(results) != 1 || !strings.Contains(results[0], "passed this key straight through") {
 		t.Errorf("NVDA+F2, NVDA+h: page keys %q, NVDA %q, mode %q, results %q", keys(), nvda, NVDAMode(b), results)
 	}
+	// From browse mode with the field still focused: NVDA is back in browse
+	// mode before the key, and echoes it (event_typedCharacter on the
+	// editable focus, which browse mode doesn't handle).
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	browseStep(t, b, press("NVDA+F2"))
+	nvda, _, _ = browseStep(t, b, press("h"))
+	if keys() != "h,z,Insert,h,h" || !reflect.DeepEqual(nvda, []string{"h"}) || NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("NVDA+F2, h in browse mode on the field: page keys %q, NVDA %q, mode %q", keys(), nvda, NVDAMode(b))
+	}
 }
 
 // The key NVDA passes through never reaches inputCore.executeGesture
