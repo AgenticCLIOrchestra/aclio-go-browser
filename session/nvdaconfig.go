@@ -23,12 +23,14 @@ import (
 // The configuration here is what the simulation keeps of it: the settings
 // (SetNVDASettings, NVDA+2 to NVDA+7, NVDA+P, NVDA+U, NVDA+M, NVDA+V, the
 // settings dialog), the keyboard layout (keyboardLayout), the speech modes
-// NVDA+S cycles through (excludedSpeechModes) and the synth settings ring's
-// values (the synthesizer's rate, pitch, volume, voice and rate boost). The
-// saved copy starts as the preset's, as Run and Loop set them. NVDA's
-// settings dialog applies its settings without saving them (only
-// NVDA+Control+C, or saveConfigurationOnExit at exit, saves), so
-// NVDA+Control+R undoes its changes too.
+// NVDA+S cycles through (excludedSpeechModes), the synth settings ring's
+// values (the synthesizer's rate, pitch, volume, voice and rate boost) and
+// the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S
+// cycle (audioDuckingMode, soundSplitState). The saved copy starts as the
+// preset's, as Run and Loop set them. NVDA's settings dialog applies its
+// settings without saving them (only NVDA+Control+C, or
+// saveConfigurationOnExit at exit, saves), so NVDA+Control+R undoes its
+// changes too.
 //
 // A reset also restarts speech (speech.terminate and initialize), whose new
 // SpeechState is in talk mode, and the synthesizer, whose new settings ring
@@ -41,6 +43,7 @@ type nvdaConfig struct {
 	layout      preset.NVDAKeyboardLayout
 	speechCycle []preset.NVDASpeechMode
 	ring        synthRing
+	audio       audioState
 }
 
 // factoryConfig is NVDA's factory default configuration (its configSpec):
@@ -67,6 +70,7 @@ func saveConfig(st *nvdaState) {
 		layout:      st.layout,
 		speechCycle: slices.Clone(st.speechCycle),
 		ring:        st.ring,
+		audio:       st.audio,
 	}
 }
 
@@ -80,7 +84,7 @@ func resetConfig(st *nvdaState, factoryDefaults bool) {
 		c = factoryConfig()
 	}
 	st.settings, st.layout, st.speechCycle = c.settings, c.layout, slices.Clone(c.speechCycle)
-	st.ring = c.ring
+	st.ring, st.audio = c.ring, c.audio
 	if st.ring.set {
 		st.ring.current = ringInitial
 	}
@@ -95,17 +99,17 @@ func configKey(a *announcer, st *nvdaState, id string, repeats int) (string, boo
 	case gestureID(parseKey("NVDA+control+c")):
 		saveConfig(st)
 		sayNVDA(a, tr(a, "Configuration saved"))
-		return "NVDA saved its configuration (its settings, keyboard layout, speech modes and synth settings): NVDA+Control+R now goes back to it. The key didn't reach the page.", true
+		return "NVDA saved its configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking and sound split): NVDA+Control+R now goes back to it. The key didn't reach the page.", true
 	case gestureID(parseKey("NVDA+control+r")):
 		switch repeats {
 		case 0:
 			resetConfig(st, false)
 			sayNVDA(a, tr(a, "Configuration applied"))
-			return "NVDA went back to its saved configuration (its settings, keyboard layout, speech modes and synth settings), and its speech mode to talk; the key didn't reach the page.", true
+			return "NVDA went back to its saved configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking and sound split), and its speech mode to talk; the key didn't reach the page.", true
 		case 2:
 			resetConfig(st, true)
 			sayNVDA(a, tr(a, "Configuration restored to factory defaults"))
-			return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes and synth settings), and its speech mode to talk; the saved configuration is unchanged. The key didn't reach the page.", true
+			return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synth settings, audio ducking and sound split), and its speech mode to talk; the saved configuration is unchanged. The key didn't reach the page.", true
 		}
 		return "NVDA did nothing more (NVDA+Control+R pressed three times resets to factory defaults); the key didn't reach the page.", true
 	}

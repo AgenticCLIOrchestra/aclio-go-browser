@@ -12,7 +12,9 @@ import (
 
 // NVDA's global information commands: the status line (none in Chrome),
 // the time and date, the focused element's shortcut key, and the location
-// of the text at the caret and review cursor; NVDA+B isn't simulated.
+// of the text at the caret and review cursor, the battery status, the
+// program's name and the audio ducking and sound split cycles; NVDA+B
+// isn't simulated.
 func TestE2EGlobalInfoCommands(t *testing.T) {
 	e2e(t)
 	saved := clock
@@ -29,11 +31,23 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 		{"NVDA+F12", []string{"3:04 PM"}},
 		{"NVDA+F12", []string{"Wednesday, December 2, 2026"}},
 		{"Shift+Numpad2", []string{"No shortcut key"}}, // nothing focused
+		{"NVDA+Shift+B", []string{"No system battery"}},
+		{"NVDA+Control+F1", []string{"chrome dot exe is currently running."}}, // " chrome.exe …", its symbols spoken
+		{"NVDA+Shift+D", []string{"Duck when outputting speech and sounds"}},
+		{"NVDA+Shift+D", []string{"Always duck"}},
+		{"NVDA+Shift+D", []string{"No ducking"}},
+		{"NVDA+Alt+S", []string{"NVDA on the left and applications on the right"}},
+		{"NVDA+Alt+S", []string{"NVDA on the left and applications in both channels"}},
+		{"NVDA+Alt+S", []string{"Sound split disabled"}},
 	}
+	b.active.Evaluate(`() => window.keys.splice(0)`)
 	for _, s := range steps {
 		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) {
 			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
 		}
+	}
+	if v, err := b.active.Evaluate(`() => window.keys.join(",")`); err != nil || v != "" {
+		t.Errorf("the page got %v (%v), want no key", v, err)
 	}
 	nvda, _, _ := browseStep(t, b, press("NVDA+NumpadDecimal"))
 	if len(nvda) != 1 || !strings.HasPrefix(nvda[0], "Positioned at ") {
@@ -98,6 +112,37 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 	got, _, _ = browseStep(t, b, press("NVDA+NumpadDecimal"))
 	if want := []string{edgesOf(t, b, "#go")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA+NumpadDecimal pressed again on the button: NVDA %q, want %q", got, want)
+	}
+	// In focus mode, and in on-demand speech mode, where battery status and
+	// app module info speak and the audio cycles change silently.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+B")); !reflect.DeepEqual(nvda, []string{"No system battery"}) {
+		t.Errorf("NVDA+Shift+B in focus mode: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("NVDA+s")) // on-demand
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+Shift+B", []string{"No system battery"}},
+		{"NVDA+Control+F1", []string{"chrome dot exe is currently running."}}, // " chrome.exe …", its symbols spoken
+		{"NVDA+Shift+D", []string{}},
+		{"NVDA+Alt+S", []string{}},
+	} {
+		if nvda, _, results := browseStep(t, b, press(s.key)); (len(nvda) != 0 || len(s.want) != 0) && !reflect.DeepEqual(nvda, s.want) || len(results) != 1 || strings.Contains(results[0], "not simulated") {
+			t.Errorf("%s on demand: NVDA %q, want %q; results %q", s.key, nvda, s.want, results)
+		}
+	}
+	browseStep(t, b, press("NVDA+s"), press("NVDA+s"), press("NVDA+s")) // off, beeps, talk
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+D")); !reflect.DeepEqual(nvda, []string{"Always duck"}) {
+		t.Errorf("NVDA+Shift+D after on-demand: NVDA %q, want the mode after the silent change", nvda)
+	}
+	// In NVDA's own message window, whose process is NVDA's.
+	browseStep(t, b, press("NVDA+x"), press("NVDA+x"))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F1")); len(nvda) != 1 || !strings.HasPrefix(nvda[0], "nvda module is loaded.") || !strings.Contains(nvda[0], "nvda dot exe is currently running.") {
+		t.Errorf("NVDA+Control+F1 in a message window: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+B")); !reflect.DeepEqual(nvda, []string{"No system battery"}) {
+		t.Errorf("NVDA+Shift+B in a message window: NVDA %q", nvda)
 	}
 }
 

@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.227.0] - 2026-12-08
+
+### Added
+- NVDA's messages for four bound global commands that were "not simulated", in every mode NVDA takes keys in, in NVDA's message windows and a JavaScript dialog, the key kept from the page (`session/globalinfo.go`), worded from NVDA's source and catalogue:
+  - NVDA+Shift+B (say_battery_status): "No system battery", as on a desktop (`winAPI/_powerTracking.py`)
+  - NVDA+Control+F1 (reportAppModuleInfo): " chrome.exe is currently running." (NVDA has no app module for Chrome); in NVDA's own browseable message window, " nvda module is loaded.  nvda.exe is currently running."
+  - NVDA+Shift+D (cycleAudioDuckingMode): the next audio ducking mode from NVDA's default ("Duck when outputting speech and sounds", "Always duck", "No ducking")
+  - NVDA+Alt+S (cycleSoundSplit): the next of NVDA's default `includedSoundSplitModes` ("NVDA on the left and applications on the right", "NVDA on the left and applications in both channels", "Sound split disabled", in pgettext's "SoundSplit" context)
+  - Battery status and app module info speak in on-demand speech mode (`speakOnDemand`); the ducking and sound split cycles change silently there
+  - The ducking mode and sound split state are part of the configuration NVDA+Control+C saves and NVDA+Control+R puts back
+  - VoiceOver never gets NVDA+ keys and is unchanged
+- `TestAudioCyclesAndAppModuleInfo`, `TestAudioCyclesTranslated`; `TestE2EGlobalInfoCommands` covers each key
+
+### Changed
+- The README's "Bound, but not simulated" paragraph names NVDA+B as the one global information key left unsimulated, and NVDA+Control+Escape (screen curtain, which opens a warning dialog) as not simulated either
+
 ## [0.226.0] - 2026-12-08
 
 ### Changed
@@ -2724,6 +2740,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.227.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.226.0...v0.227.0
 [0.226.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.225.0...v0.226.0
 [0.225.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.224.1...v0.225.0
 [0.224.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.224.0...v0.224.1

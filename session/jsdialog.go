@@ -689,7 +689,8 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 // jsDialogGlobal reports whether k is one of NVDA's global commands that
 // work in the JavaScript dialog as anywhere (windowGlobalKeys): repeating
 // the last speech, the status line, the time, the speech mode, the setting
-// keys, and saving and reverting the configuration. NVDA+C is a report
+// keys, the battery status, the program's name, the audio ducking and sound
+// split modes, and saving and reverting the configuration. NVDA+C is a report
 // command there (jsDialogReport); NVDA+Control+X, which copies through the
 // frozen page, isn't simulated.
 func jsDialogGlobal(k key) bool {
