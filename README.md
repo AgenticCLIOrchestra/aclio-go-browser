@@ -2227,7 +2227,7 @@ never reaches NVDA (no cut-off, command or state) or the page, and while VoiceOv
 does nothing. Everything below is spoken by VoiceOver alone.
 - **The rotor menus** (VO+U): ArrowRight / ArrowLeft go to the next / previous list (round), saying "<Name> menu" and its
   selected item ("Headings menu", "Welcome heading level 1"), or "No items in", "<Name> menu" for a list with no item
-  on the page; VO+U opens them the same way. The wording is from a recorded VoiceOver session
+  on the page; VO+U opens them the same way. The "<Name> menu" and "No items in" wording is from a recorded VoiceOver session (the selected item after the name is kept from before; the recording does not show it, low confidence)
   ([The Gymnasium](https://thegymnasium.com/take5/introduction-to-screen-readers-using-voiceover): "No items in,
   Articles menu.", "Links menu.", "No items in, Web Spots menu."; medium confidence: it is VoiceOver with Safari, but the
   rotor is VoiceOver's own). ArrowUp / ArrowDown move through the items, saying each. Typing narrows the list to the items whose

@@ -61,7 +61,8 @@ func voCursorAt(a *announcer) int {
 }
 
 // VO+U opens the rotor on its first list, Headings; ArrowRight goes round
-// the lists, saying each name, back to Headings; ArrowDown says the next
+// the lists, saying each as "<Name> menu" and its selected item ("No items
+// in", "<Name> menu" when empty), back to Headings; ArrowDown says the next
 // heading; Return jumps there, moving VoiceOver's cursor (a heading takes
 // no focus), which VO+Command+ArrowDown then goes on from. All of it is
 // VoiceOver's: NVDA says nothing, and no key reaches the page.

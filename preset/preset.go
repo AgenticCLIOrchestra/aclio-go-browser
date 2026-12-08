@@ -287,9 +287,9 @@ type Preset struct {
 	// set, it must name at least one list, each once, of
 	// VoiceOverRotorListsAll (Visited Links, Images, Frames, Buttons, Text
 	// Fields, Checkboxes, Radio Groups, Lists and Static Text are off by
-	// default). Headings, Links, Form Controls, Tables, Landmarks, Window
-	// Spots and Web Spots are shown always, the others when the page has
-	// any. Apple: "The items you include in the VoiceOver rotor determine
+	// default). Every included list stays in the rotor even when the page
+	// has none of its items; the menu then says "No items in", "<Name>
+	// menu". Apple: "The items you include in the VoiceOver rotor determine
 	// the details VoiceOver speaks in the webpage summary", so the page
 	// load summary and VO+Shift+I count only the lists included (never
 	// Window Spots or Web Spots).
