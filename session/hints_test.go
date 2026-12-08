@@ -111,7 +111,7 @@ func TestVoAsGroupHint(t *testing.T) {
 	// tree has it in (voInTree), the web area at the top, a row's table
 	// (a row has no role word), a <dl> by its internal role.
 	tr = voTreeOf([]cdpAXNode{
-		voAXNode("1", "RootWebArea", true, "Shop", "2", "5", "8"),
+		voAXNode("1", "RootWebArea", true, "Shop", "2", "5", "8", "10", "12"),
 		voAXNode("2", "navigation", false, "Site", "3"),
 		voAXNode("3", "list", false, "", "4"),
 		voAXNode("4", "listitem", false, "", "4l"),
@@ -122,7 +122,23 @@ func TestVoAsGroupHint(t *testing.T) {
 		voAXNode("7b", "button", false, "Edit"),
 		voAXNode("8", "DescriptionList", true, "", "9"),
 		voAXNode("9", "heading", false, "Tea"),
+		voAXNode("10", "group", false, "", "11"),
+		voAXNode("11", "heading", false, "InDetails"),
+		voAXNode("12", "region", false, "", "13"),
+		voAXNode("13", "button", false, "Next"),
 	})
+	// Ancestors read for what their role word takes besides the role.
+	tr.nodes[tr.byID["10"]].backend, tr.nodes[tr.byID["12"]].backend = 10, 12
+	slide := "slide"
+	states := func(b int) preset.AXState {
+		switch b {
+		case 10:
+			return preset.AXState{DetailsElement: true}
+		case 12:
+			return preset.AXState{RoleDescription: &slide}
+		}
+		return preset.AXState{}
+	}
 	link := &preset.FocusedElement{Role: ptrStr("link"), Name: ptrStr("Home")}
 	for _, c := range []struct {
 		id   string
@@ -134,8 +150,10 @@ func TestVoAsGroupHint(t *testing.T) {
 		{"2", &preset.FocusedElement{Role: ptrStr("navigation"), Name: ptrStr("Site")}, "You are currently on a navigation, inside of HTML content."},
 		{"7b", &preset.FocusedElement{Role: ptrStr("button"), Name: ptrStr("Edit")}, "You are currently on a button, inside of table."},
 		{"9", &preset.FocusedElement{Role: ptrStr("heading"), Name: ptrStr("Tea")}, "You are currently on a heading, inside of definition list."},
+		{"11", &preset.FocusedElement{Role: ptrStr("heading"), Name: ptrStr("InDetails")}, "You are currently on a heading, inside of details."},
+		{"13", &preset.FocusedElement{Role: ptrStr("button"), Name: ptrStr("Next")}, "You are currently on a button, inside of slide."},
 	} {
-		if h := preset.VoiceOverItemHint(voInTree(tr, tr.byID[c.id], voAsGroup(tr, tr.byID[c.id], c.fe))); len(h) == 0 || h[0] != c.want {
+		if h := preset.VoiceOverItemHint(voInTree(tr, tr.byID[c.id], states, voAsGroup(tr, tr.byID[c.id], c.fe))); len(h) == 0 || h[0] != c.want {
 			t.Errorf("%s: hint %q, want %q first", c.id, h, c.want)
 		}
 	}

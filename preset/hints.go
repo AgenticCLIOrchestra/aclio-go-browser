@@ -70,7 +70,7 @@ var VoiceOverGroupRoles = map[string]bool{
 // Control-Option-Shift-Down Arrow.": the sentence comes before the
 // instructions, as an item of its own. Medium confidence. Both are Safari,
 // whose web area is "web content"; Chrome's is "HTML content"
-// (IDS_AX_ROLE_WEB_AREA, its AXRoleDescription), voiceOverWebArea. The
+// (IDS_AX_ROLE_WEB_AREA, its AXRoleDescription), VoiceOverWebArea. The
 // article is always "a", the only one recorded ("a content information", "a
 // group"): taken to be a fixed template, so "a image" too (low confidence).
 // The transcript's other form, "You are currently in a group." with no
@@ -78,14 +78,14 @@ var VoiceOverGroupRoles = map[string]bool{
 // that <aside> as a group).
 const (
 	voiceOverLocation = "You are currently on a <role>, inside of <container>."
-	voiceOverWebArea  = "HTML content"
+	VoiceOverWebArea  = "HTML content"
 )
 
 // voiceOverContainer is the role, as VoiceOver speaks it, of the container
 // an item with ancestors ctx (outermost first) is in, for its hint: the
 // nearest ancestor VoiceOver reads as a group (VoiceOverGroupRoles) that has
 // a role word (a row has none, so its table is named), else the web area
-// (voiceOverWebArea), which a frame's document is too. Which ancestor
+// (VoiceOverWebArea), which a frame's document is too. Which ancestor
 // VoiceOver names is a guess (low confidence), kept here alone so it can be
 // corrected.
 func voiceOverContainer(ctx []ContextItem) string {
@@ -101,7 +101,7 @@ func voiceOverContainer(ctx []ContextItem) string {
 			return w
 		}
 	}
-	return voiceOverWebArea
+	return VoiceOverWebArea
 }
 
 // locationOf is the sentence a hint starts with for e, in ctx

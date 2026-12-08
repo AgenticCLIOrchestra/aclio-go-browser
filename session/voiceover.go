@@ -2700,7 +2700,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		if !moved {
 			sayVO(a, voSpeakAfter(a, t, n, before)...)
-			noteItemHint(a, voInTree(t, n, voAsGroup(t, n, voElement(a, t, n))))
+			noteItemHint(a, voInTree(t, n, voAncestorStates(a), voAsGroup(t, n, voElement(a, t, n))))
 		}
 		return nil
 	}
@@ -5045,7 +5045,7 @@ func voCursorElement(a *announcer) *preset.FocusedElement {
 			// it hasn't interacted with.
 			return fe
 		}
-		return voInTree(t, n, voAsGroup(t, n, fe))
+		return voInTree(t, n, voAncestorStates(a), voAsGroup(t, n, fe))
 	}
 	return voFocused(a)
 }
@@ -5118,13 +5118,13 @@ func voDescribeFocus(a *announcer) ([]string, error) {
 }
 
 // voWebAreaSpeech is VoiceOver's description of the web area itself: its
-// title, then "HTML content".
+// title, then preset.VoiceOverWebArea.
 func voWebAreaSpeech(a *announcer) ([]string, error) {
 	var title string
 	if err := evalValue(a, `document.title`, &title); err != nil {
 		return nil, err
 	}
-	return []string{strings.Join(strings.Fields(title), " "), "HTML content"}, nil
+	return []string{strings.Join(strings.Fields(title), " "), preset.VoiceOverWebArea}, nil
 }
 
 // voWindowFrameJS is the window's place on the screen and its chrome
@@ -5619,12 +5619,12 @@ func voPointerItem(a *announcer, t *voTree, x, y float64) (item, area int, err e
 }
 
 // voAreaSpeech is VoiceOver's description of the web area at node area of t
-// (a child frame's: its title, then "HTML content"), the page's for -1.
+// (a child frame's: its title, then preset.VoiceOverWebArea), the page's for -1.
 func voAreaSpeech(a *announcer, t *voTree, area int) ([]string, error) {
 	if area < 0 {
 		return voWebAreaSpeech(a)
 	}
-	return []string{strings.Join(strings.Fields(t.nodes[area].name), " "), "HTML content"}, nil
+	return []string{strings.Join(strings.Fields(t.nodes[area].name), " "), preset.VoiceOverWebArea}, nil
 }
 
 // insertionPointJS is where the caret is in the text item this is (a text
