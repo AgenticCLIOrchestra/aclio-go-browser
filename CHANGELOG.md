@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - A paragraph (`<p>`, `role="paragraph"`) is NVDA's paragraph role in the preset's NVDA wording, Chrome's IA2_ROLE_PARAGRAPH (`ax_platform_node_win.cc`), which NVDA calls Role.PARAGRAPH: spoken as an object ("paragraph"), as the navigator object with simple review mode off, focused, or on mouse enter with `ReportObjectRoleOnMouseEnter`. Before, it had no role label. Browse mode doesn't say it, as before
+  - A paragraph isn't announced as focus enters a control inside it (it is layout to NVDA), unless it has an `aria-roledescription`, which makes it content. Focus ancestors are also told apart by roledescription, so moving from a plain paragraph into one with a roledescription announces it (`TestAnnounceNVDAContext`)
 
 ## [0.220.0] - 2026-12-07
 

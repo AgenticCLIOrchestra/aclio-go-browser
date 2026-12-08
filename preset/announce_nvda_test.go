@@ -172,6 +172,13 @@ func TestAnnounceNVDAContext(t *testing.T) {
 		t.Errorf("link in paragraph with roledescription = %q, want %q", got, want)
 	}
 
+	// Tab from a control in a plain paragraph into a link in one with an
+	// aria-roledescription enters it: the roledescription tells them apart.
+	prevP := &FocusedElement{Role: ptr("textbox"), Name: ptr("q"), NodeID: 1, Context: []ContextItem{{Role: "paragraph"}}}
+	if got, want := AnnounceNVDA(nil, nil, rd, prevP), []string{"note", "docs", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into paragraph with roledescription = %q, want %q", got, want)
+	}
+
 	// A menu bar, a menu and a menu item say nothing as focus enters them:
 	// NVDA cancels its speech instead, cutting off what it said before.
 	file := &FocusedElement{Role: ptr("menuitem"), Name: ptr("File"), NodeID: 20, Context: []ContextItem{
