@@ -72,7 +72,7 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		b.announcer.said = nil
 		k := strings.TrimPrefix(keys[script], "kb:")
 		handled, result, err := nvdaKey(b, k)
-		if err != nil || !handled || result == nil || !strings.Contains(*result, script) && !strings.Contains(*result, "report links is off") {
+		if err != nil || !handled || result == nil || !strings.Contains(*result, script) && !strings.Contains(*result, "report links is off") && !strings.Contains(*result, "NVDA reported this") {
 			t.Fatalf("%s (%s): handled %v, result %v, err %v", script, k, handled, result, err)
 		}
 		return preset.NVDASaid(b.announcer.said)
@@ -160,8 +160,26 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		{"cycleParagraphStyle", "Single line break", func(s preset.NVDASettings) bool { return s.ParagraphStyle == preset.NVDAParagraphSingleLineBreak }},
 		{"cycleParagraphStyle", "Multi line break", func(s preset.NVDASettings) bool { return s.ParagraphStyle == preset.NVDAParagraphMultiLineBreak }},
 		{"cycleParagraphStyle", "Handled by application", func(s preset.NVDASettings) bool { return s.ParagraphStyle == preset.NVDAParagraphApplication }},
+		// reviewCursor.simpleReviewMode, on by default.
+		{"toggleSimpleReviewMode", "Simple review mode off", func(s preset.NVDASettings) bool { return !s.SimpleReviewMode }},
+		{"toggleSimpleReviewMode", "Simple review mode on", func(s preset.NVDASettings) bool { return s.SimpleReviewMode }},
+		// Configuration profiles aren't simulated: the normal one is active.
+		{"reportActiveConfigurationProfile", "normal configuration profile active", func(s preset.NVDASettings) bool { return true }},
 	}
+	// The other reporting scripts need a page (TestE2ENVDACustomGlobalGestures):
+	// with none, they say nothing.
 	covered := map[string]bool{}
+	for _, script := range []string{
+		"reportReviewCursorLocation", "reportCurrentNavigatorObjectLocation", "reportCaretLocation",
+		"reportFocusObjectLocation", "review_currentSymbol", "reportFormattingAtReview", "showFormattingAtReview",
+		"reportFormatting", "reportFormattingAtCaret", "showFormattingAtCaret", "activateReviewCursorDialog",
+		"activateDocumentNavigationDialog", "reportLinkDestinationInWindow", "reportCaretLanguage",
+	} {
+		if got := press(script); len(got) != 0 {
+			t.Errorf("%s with no page said %q", script, got)
+		}
+		covered[script] = true
+	}
 	for i, c := range steps {
 		covered[c.script] = true
 		if got := press(c.script); !reflect.DeepEqual(got, []string{c.want}) {
@@ -204,6 +222,19 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 	if got := press("toggleReportLinks"); !reflect.DeepEqual(got, []string{"report links off"}) {
 		t.Errorf("focus mode: said %q", got)
 	}
+	// In on-demand speech mode a script marked speakOnDemand speaks; one
+	// that isn't (toggleSimpleReviewMode) changes its setting silently.
+	b.nvda.speech = preset.NVDASpeechOnDemand
+	if got := press("reportActiveConfigurationProfile"); !reflect.DeepEqual(got, []string{"normal configuration profile active"}) {
+		t.Errorf("on-demand: reportActiveConfigurationProfile said %q", got)
+	}
+	if got := press("toggleSimpleReviewMode"); len(got) != 0 || NVDASettings(b).SimpleReviewMode {
+		t.Errorf("on-demand: toggleSimpleReviewMode said %q, simple review mode %v", got, NVDASettings(b).SimpleReviewMode)
+	}
+	b.nvda.speech = preset.NVDASpeechTalk
+	if got := press("toggleSimpleReviewMode"); !reflect.DeepEqual(got, []string{"Simple review mode on"}) {
+		t.Errorf("talk: toggleSimpleReviewMode said %q", got)
+	}
 	// A key bound to a quick navigation script isn't a global one.
 	if _, ok := boundGlobalScript(b.nvda, parseKey("NVDA+Alt+F1")); !ok {
 		t.Error("NVDA+Alt+F1 isn't bound to a global script")
@@ -232,6 +263,7 @@ func TestGlobalScriptRuns(t *testing.T) {
 		trapOff   bool
 		letterOff bool
 		mode      action.NVDAMode
+		before    action.NVDAMode // the mode review mode was entered from
 		editable  bool
 		want      bool
 	}{
@@ -253,9 +285,16 @@ func TestGlobalScriptRuns(t *testing.T) {
 		{key: "ArrowDown", mode: action.NVDAModeFocus, want: true},
 		{key: "ArrowDown", mode: action.NVDAModeFocus, editable: true, want: false},
 		{key: "Backspace", mode: action.NVDAModeFocus, editable: true, want: false},
+		// Review mode (where review_currentSymbol and the location scripts are
+		// used): as in the mode it was entered from.
+		{key: "NVDA+Alt+l", mode: action.NVDAModeReview, before: browse, want: true},
+		{key: "ArrowDown", mode: action.NVDAModeReview, before: browse, want: false},
+		{key: "j", mode: action.NVDAModeReview, before: browse, want: false},
+		{key: "ArrowDown", mode: action.NVDAModeReview, before: action.NVDAModeFocus, want: true},
 	} {
 		st.settings.TrapNonCommandGestures = !c.trapOff
 		st.letterNavOff = c.letterOff
+		st.before = c.before
 		a.last = nil
 		if c.editable {
 			a.last = &preset.FocusedElement{Role: ptr("textbox")}

@@ -294,6 +294,8 @@ func TestInputHelp(t *testing.T) {
 	// NVDA's own command for the key, and nothing changes.
 	b.nvda.settings.Gestures = map[string]string{
 		"kb:j": "toggleReportLinks", "kb:nvda+t": "cycleParagraphStyle", "kb:nvda+alt+h": "toggleReportTableHeaders",
+		"kb:nvda+alt+s": "toggleSimpleReviewMode", "kb:nvda+alt+c": "reportCaretLanguage", "kb:nvda+alt+y": "review_currentSymbol",
+		"kb:nvda+alt+p": "reportActiveConfigurationProfile", "kb:nvda+alt+r": "activateReviewCursorDialog", "kb:nvda+alt+o": "reportFocusObjectLocation",
 	}
 	for _, c := range []struct {
 		key  string
@@ -302,6 +304,12 @@ func TestInputHelp(t *testing.T) {
 		{"j", []string{"j", "Toggles on and off the reporting of links"}},
 		{"NVDA+t", []string{"NVDA plus t", "Cycles through paragraph navigation styles"}},
 		{"NVDA+Alt+h", []string{"NVDA plus alt plus h", "Cycle through the possible modes to report table row and column headers"}},
+		{"NVDA+Alt+s", []string{"NVDA plus alt plus s", "Toggles simple review mode on and off"}},
+		{"NVDA+Alt+c", []string{"NVDA plus alt plus c", "Reports the language for the text under the caret. If pressed twice, presents the information in browse mode"}},
+		{"NVDA+Alt+y", []string{"NVDA plus alt plus y", "Reports the symbol where the review cursor is positioned. Pressed twice, shows the symbol and the text used to speak it in browse mode"}},
+		{"NVDA+Alt+p", []string{"NVDA plus alt plus p", "Reports the name of the current NVDA configuration profile"}},
+		{"NVDA+Alt+r", []string{"NVDA plus alt plus r", "Shows NVDA's review cursor settings"}},
+		{"NVDA+Alt+o", []string{"NVDA plus alt plus o", "Reports information about the location of the currently focused object."}},
 	} {
 		b.announcer.said = nil
 		nvdaKey(b, c.key)
@@ -309,7 +317,7 @@ func TestInputHelp(t *testing.T) {
 			t.Errorf("%s bound to a global script: NVDA said %q, want %q", c.key, got, c.want)
 		}
 	}
-	if s := b.nvda.settings; !s.ReportLinks || s.ParagraphStyle != preset.NVDAParagraphApplication || s.ReportTableHeaders != preset.NVDATableHeadersRowsAndColumns {
+	if s := b.nvda.settings; !s.ReportLinks || s.ParagraphStyle != preset.NVDAParagraphApplication || s.ReportTableHeaders != preset.NVDATableHeadersRowsAndColumns || !s.SimpleReviewMode || b.nvda.settingsPanel != nil {
 		t.Errorf("input help changed settings: %+v", s)
 	}
 	b.nvda.settings.Gestures = nil

@@ -8,11 +8,14 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
-// globalCommands' scripts NVDA ships without a key that change a setting
-// (preset.NVDAGlobalScripts), which a user gives keys in NVDA's Input
-// Gestures dialog (gestures.ini's [globalCommands.GlobalCommands]) and
-// preset.NVDASettings.Gestures binds here. Each changes its setting and says
-// its own message through ui.message, as globalCommands.py has them.
+// globalCommands' scripts NVDA ships without a key whose feature is
+// simulated (preset.NVDAGlobalScripts), which a user gives keys in NVDA's
+// Input Gestures dialog (gestures.ini's [globalCommands.GlobalCommands]) and
+// preset.NVDASettings.Gestures binds here. A setting's script changes it and
+// says its own message through ui.message, as globalCommands.py has them;
+// the others report something or open a settings panel (globalreport.go).
+// Those marked speakOnDemand speak in on-demand speech mode too
+// (preset.NVDAGlobalScriptSpeaksOnDemand).
 
 // boundGlobalScript is the globalCommands script k is bound to in st's
 // settings (Gestures), if any.
@@ -105,9 +108,11 @@ func globalScriptRuns(a *announcer, st *nvdaState, pressed, k key, mode action.N
 	return true
 }
 
-// globalScriptDoc is script's description, as input help says it, in loc.
+// globalScriptDoc is script's description, as input help says it, in loc
+// (in its translation context: reportCaretLanguage's is pgettext's
+// "reportLanguage").
 func globalScriptDoc(loc *nvdalocale.Locale, script string) string {
-	return nvdalocale.T(loc, "", preset.NVDAGlobalScriptDoc(script))
+	return nvdalocale.T(loc, preset.NVDAGlobalScriptDocContext(script), preset.NVDAGlobalScriptDoc(script))
 }
 
 // nvdaOnOffScripts are NVDAGlobalScripts that toggle a setting on and off,
@@ -148,6 +153,9 @@ var nvdaOnOffScripts = map[string]struct {
 	"toggleDelayedCharacterDescriptions": {func(s *preset.NVDASettings) *bool { return &s.DelayedCharacterDescriptions },
 		"delayed character descriptions on", "delayed character descriptions off"},
 	"toggleReportCLDR": {func(s *preset.NVDASettings) *bool { return &s.CLDRSymbols }, "report CLDR characters on", "report CLDR characters off"},
+	// reviewCursor.simpleReviewMode: object navigation walks the plain tree
+	// with it off (review.go).
+	"toggleSimpleReviewMode": {func(s *preset.NVDASettings) *bool { return &s.SimpleReviewMode }, "Simple review mode on", "Simple review mode off"},
 }
 
 // The cycles' values, in the order the scripts go through them, with their
@@ -194,9 +202,27 @@ func cycleIndex[T comparable](values []T, v, dflt T) int {
 }
 
 // runGlobalScript runs script, one of preset.NVDAGlobalScripts, as
-// globalCommands does: it changes its setting and says its message. It
-// returns the result for the agent.
-func runGlobalScript(a *announcer, st *nvdaState, script string) string {
+// globalCommands does, in mode (the mode NVDA is in), repeats being the
+// presses of the same key just before (getLastScriptRepeatCount): a
+// setting's script changes its setting and says its message, the others
+// report what they report (runGlobalReport). It returns the result for the
+// agent.
+func runGlobalScript(a *announcer, st *nvdaState, script string, mode action.NVDAMode, repeats int) (string, error) {
+	if !preset.IsNVDAGlobalSettingScript(script) {
+		if preset.NVDAGlobalScriptSpeaksOnDemand(script) {
+			var result string
+			var err error
+			onDemand(st, func() { result, err = runGlobalReport(a, st, script, mode, repeats) })
+			return result, err
+		}
+		return runGlobalReport(a, st, script, mode, repeats)
+	}
+	return runGlobalSetting(a, st, script), nil
+}
+
+// runGlobalSetting runs script, one of preset.NVDAGlobalScripts that change
+// a setting: it changes it and says its message.
+func runGlobalSetting(a *announcer, st *nvdaState, script string) string {
 	s := &st.settings
 	loc := localeOf(a)
 	say := func(msg string) { sayNVDA(a, msg) }

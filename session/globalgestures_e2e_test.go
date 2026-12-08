@@ -3,6 +3,7 @@ package session
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -91,5 +92,120 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	}
 	if nvda, _, _ := browseStep(t, b, press("h")); !slices.Contains(nvda, "report headings off") || NVDASettings(b).ReportHeadings {
 		t.Errorf("focus mode, h: NVDA %q, report headings %v", nvda, NVDASettings(b).ReportHeadings)
+	}
+}
+
+// Keys a preset binds to globalCommands' unbound scripts that report
+// something: the language at the caret ("German (not supported)"; the
+// page's own, the browser's en-US, "English (United States)"), the symbol
+// at the review cursor ("and"; pressed twice, in a window), the link's
+// destination in a window, the caret's, focus's and navigator object's
+// locations, the configuration profile, simple review mode's toggle and the
+// Review Cursor panel, in browse and focus mode; in on-demand speech mode
+// only those marked speakOnDemand speak.
+func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<p lang="de">Guten Tag</p>'
+		+ '<p>&amp; more</p>'
+		+ '<p><a href="/docs">the docs</a></p>'
+		+ '<p><input aria-label="Name"></p>'`))
+	s := preset.NVDADefaults()
+	s.Gestures = map[string]string{
+		"kb:nvda+alt+c": "reportCaretLanguage", "kb:nvda+alt+y": "review_currentSymbol",
+		"kb:nvda+alt+n": "reportLinkDestinationInWindow", "kb:nvda+alt+p": "reportActiveConfigurationProfile",
+		"kb:nvda+alt+s": "toggleSimpleReviewMode", "kb:nvda+alt+r": "activateReviewCursorDialog",
+		"kb:nvda+alt+o": "reportFocusObjectLocation", "kb:nvda+alt+v": "reportCaretLocation",
+		"kb:nvda+alt+b": "reportCurrentNavigatorObjectLocation", "kb:nvda+alt+w": "reportReviewCursorLocation",
+	}
+	SetNVDASettings(b, &s)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for i, c := range []struct {
+		key  string
+		want []string // nil: not checked
+	}{
+		{"NVDA+Alt+c", []string{"German (not supported)"}},
+		{"NVDA+Alt+y", []string{"No symbol replacement"}}, // "G"
+		{"NVDA+Alt+p", []string{"normal configuration profile active"}},
+		{"NVDA+Alt+s", []string{"Simple review mode off"}},
+		{"NVDA+Alt+s", []string{"Simple review mode on"}},
+		{"ArrowDown", nil},
+		{"NVDA+Alt+c", []string{"English (United States)"}},
+		{"NVDA+Alt+y", []string{"and"}},
+		{"NVDA+Alt+n", []string{"Not a link."}},
+	} {
+		nvda, _, results := browseStep(t, b, press(c.key))
+		if c.want != nil && !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("%d: %s: NVDA %q, want %q", i, c.key, nvda, c.want)
+		}
+		if len(results) != 1 {
+			t.Errorf("%d: %s: results %q", i, c.key, results)
+		}
+	}
+	if NVDASettings(b).SimpleReviewMode != true {
+		t.Error("simple review mode left off")
+	}
+	// Pressed twice, the symbol and its replacement in a window.
+	browseStep(t, b, press("NVDA+Alt+y"))
+	if b.nvda.message != nil {
+		t.Error("review_currentSymbol once opened a window")
+	}
+	browseStep(t, b, press("NVDA+Alt+y"))
+	if m := b.nvda.message; m == nil || m.title != "Expanded symbol (English (United States))" || m.text != "Character: &\nReplacement: and" {
+		t.Errorf("review_currentSymbol twice: message %+v", m)
+	}
+	browseStep(t, b, press("Escape"))
+	// The link's destination, in a window at the first press.
+	browseStep(t, b, press("ArrowDown"))
+	if _, _, results := browseStep(t, b, press("NVDA+Alt+n")); len(results) != 1 || !strings.Contains(results[0], "window") {
+		t.Errorf("reportLinkDestinationInWindow: results %q", results)
+	}
+	if m := b.nvda.message; m == nil || m.title != "Destination of: the docs" || !strings.HasSuffix(m.text, "/docs") {
+		t.Errorf("reportLinkDestinationInWindow: message %+v", m)
+	}
+	browseStep(t, b, press("Escape"))
+	// Locations, in screen pixels and as parts of the screen.
+	for _, c := range []struct{ key, prefix string }{
+		{"NVDA+Alt+v", "Positioned at "},
+		{"NVDA+Alt+w", "Positioned at "},
+		{"NVDA+Alt+b", "Object edges positioned "},
+		{"NVDA+Alt+o", "Object edges positioned "},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); len(nvda) != 1 || !strings.HasPrefix(nvda[0], c.prefix) {
+			t.Errorf("%s: NVDA %q, want %q…", c.key, nvda, c.prefix)
+		}
+	}
+	// On-demand speech: the speakOnDemand scripts speak, the toggle doesn't.
+	b.nvda.speech = preset.NVDASpeechOnDemand
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+c")); !reflect.DeepEqual(nvda, []string{"English (United States)"}) {
+		t.Errorf("on-demand, reportCaretLanguage: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+s")); len(nvda) != 0 || NVDASettings(b).SimpleReviewMode {
+		t.Errorf("on-demand, toggleSimpleReviewMode: NVDA %q, simple review mode %v", nvda, NVDASettings(b).SimpleReviewMode)
+	}
+	b.nvda.speech = preset.NVDASpeechTalk
+	browseStep(t, b, press("NVDA+Alt+s"))
+	// The Review Cursor panel opens; Escape cancels it.
+	browseStep(t, b, press("NVDA+Alt+r"))
+	if d := b.nvda.settingsPanel; d == nil || d.kind != panelReviewCursor {
+		t.Errorf("activateReviewCursorDialog: panel %+v", d)
+	}
+	browseStep(t, b, press("Escape"))
+	if b.nvda.settingsPanel != nil {
+		t.Error("the Review Cursor panel stayed open")
+	}
+	// In focus mode, in the field: its language, and the focus's location.
+	browseStep(t, b, press("e"), press("Enter"))
+	if NVDAMode(b) != action.NVDAModeFocus {
+		t.Fatalf("mode %q in the field, want focus", NVDAMode(b))
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+c")); !reflect.DeepEqual(nvda, []string{"English (United States)"}) {
+		t.Errorf("focus mode, reportCaretLanguage: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+o")); len(nvda) != 1 || !strings.HasPrefix(nvda[0], "Object edges positioned ") {
+		t.Errorf("focus mode, reportFocusObjectLocation: NVDA %q", nvda)
+	}
+	if v, _ := b.active.Evaluate(`() => document.querySelector('input').value`); v != "" {
+		t.Errorf("the field has %q: a bound key reached the page", v)
 	}
 }

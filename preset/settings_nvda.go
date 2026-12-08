@@ -306,15 +306,17 @@ type NVDASettings struct {
 	// does nothing with single letter navigation off.
 	//
 	// A key may also be given one of globalCommands' scripts NVDA ships
-	// without a key, which change a setting here (gestures.ini's
+	// without a key whose feature is simulated here (gestures.ini's
 	// [globalCommands.GlobalCommands] section, the script's name without
-	// "script_": "toggleReportLinks", "toggleReportTableHeaders"); see
-	// NVDAGlobalScripts. Such a key runs its script in every mode NVDA takes
-	// keys in, unless the browse mode document (a quick navigation letter, an
-	// arrow, a character key kept from the page with TrapNonCommandGestures)
-	// or the focused text field (its caret keys) has a script of its own for
-	// it, as NVDA asks them first; it says the script's own message ("report
-	// links off"). Nil (NVDA's default): none are bound.
+	// "script_": "toggleReportLinks", "toggleReportTableHeaders",
+	// "toggleSimpleReviewMode", "reportCaretLanguage",
+	// "review_currentSymbol", "reportCaretLocation"); see NVDAGlobalScripts.
+	// Such a key runs its script in every mode NVDA takes keys in, unless the
+	// browse mode document (a quick navigation letter, an arrow, a character
+	// key kept from the page with TrapNonCommandGestures) or the focused text
+	// field (its caret keys) has a script of its own for it, as NVDA asks
+	// them first; it says the script's own message ("report links off",
+	// "English (United States)"). Nil (NVDA's default): none are bound.
 	Gestures map[string]string
 
 	// fontAttributesBraille and spellingErrorsBraille are the braille bit of
@@ -391,10 +393,14 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 	s.spellingErrorsBraille = v&3 != 0 && v&4 != 0
 }
 
-// NVDAGlobalScripts are globalCommands' scripts NVDA binds no key to that
-// change one of NVDASettings, which NVDASettings.Gestures can bind, in
+// NVDAGlobalScripts are globalCommands' scripts NVDA binds no key to whose
+// feature is simulated, which NVDASettings.Gestures can bind, in
 // globalCommands' order, named as gestures.ini names them (the script's name
-// without "script_").
+// without "script_"): those that change one of NVDASettings
+// (IsNVDAGlobalSettingScript), and those that report something or open a
+// settings panel (reportCaretLocation, review_currentSymbol,
+// reportCaretLanguage, activateReviewCursorDialog, …). reportFormatting,
+// NVDA+Shift+F's, is here too: NVDA lets it have another key.
 var NVDAGlobalScripts = []string{
 	"toggleReportFontName", "toggleReportFontSize", "toggleReportFontAttributes",
 	"toggleReportSuperscriptsAndSubscripts", "toggleReportRevisions", "toggleReportHighlightedText",
@@ -405,11 +411,53 @@ var NVDAGlobalScripts = []string{
 	"toggleReportLists", "toggleReportHeadings", "toggleReportGroupings", "toggleReportBlockQuotes",
 	"toggleReportLandmarks", "toggleReportArticles", "toggleReportFrames", "toggleReportClickable",
 	"toggleReportFigures", "cycleSpeechAutomaticLanguageSwitching", "toggleDelayedCharacterDescriptions",
-	"toggleMouseTextResolution", "toggleReportCLDR", "cycleParagraphStyle",
+	"toggleSimpleReviewMode", "reportReviewCursorLocation", "reportCurrentNavigatorObjectLocation",
+	"reportCaretLocation", "reportFocusObjectLocation", "review_currentSymbol",
+	"reportFormattingAtReview", "showFormattingAtReview", "reportFormatting",
+	"reportFormattingAtCaret", "showFormattingAtCaret",
+	"toggleMouseTextResolution", "activateReviewCursorDialog", "activateDocumentNavigationDialog",
+	"reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
+	"toggleReportCLDR", "cycleParagraphStyle", "reportCaretLanguage",
 }
 
+// nvdaGlobalReportScripts are the NVDAGlobalScripts that change no setting:
+// they report something, or open a settings panel.
+var nvdaGlobalReportScripts = map[string]bool{
+	"reportReviewCursorLocation": true, "reportCurrentNavigatorObjectLocation": true,
+	"reportCaretLocation": true, "reportFocusObjectLocation": true, "review_currentSymbol": true,
+	"reportFormattingAtReview": true, "showFormattingAtReview": true, "reportFormatting": true,
+	"reportFormattingAtCaret": true, "showFormattingAtCaret": true,
+	"activateReviewCursorDialog": true, "activateDocumentNavigationDialog": true,
+	"reportActiveConfigurationProfile": true, "reportLinkDestinationInWindow": true,
+	"reportCaretLanguage": true,
+}
+
+// IsNVDAGlobalSettingScript reports whether script is one of
+// NVDAGlobalScripts that changes a setting and says its new state
+// ("toggleReportLinks"), not one that reports something or opens a
+// settings panel.
+func IsNVDAGlobalSettingScript(script string) bool {
+	return IsNVDAGlobalScript(script) && !nvdaGlobalReportScripts[script]
+}
+
+// nvdaGlobalSpeakOnDemand are the NVDAGlobalScripts whose @script has
+// speakOnDemand=True. toggleSimpleReviewMode, showFormattingAtReview,
+// showFormattingAtCaret, reportLinkDestinationInWindow and the settings
+// panels' have none, nor have the setting toggles.
+var nvdaGlobalSpeakOnDemand = map[string]bool{
+	"reportReviewCursorLocation": true, "reportCurrentNavigatorObjectLocation": true,
+	"reportCaretLocation": true, "reportFocusObjectLocation": true, "review_currentSymbol": true,
+	"reportFormattingAtReview": true, "reportFormatting": true, "reportFormattingAtCaret": true,
+	"reportActiveConfigurationProfile": true, "reportCaretLanguage": true,
+}
+
+// NVDAGlobalScriptSpeaksOnDemand reports whether script, one of
+// NVDAGlobalScripts, is marked speakOnDemand in globalCommands: what it
+// says is spoken in on-demand speech mode too.
+func NVDAGlobalScriptSpeaksOnDemand(script string) bool { return nvdaGlobalSpeakOnDemand[script] }
+
 // nvdaGlobalScriptDocs are NVDAGlobalScripts' descriptions (their @script
-// description), in English, as input help says them.
+// description), in English, word for word, as input help says them.
 var nvdaGlobalScriptDocs = map[string]string{
 	"toggleReportFontName":                           "Toggles on and off the reporting of font changes",
 	"toggleReportFontSize":                           "Toggles on and off the reporting of font size changes",
@@ -443,6 +491,39 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"toggleMouseTextResolution":                      "Toggles how much text will be spoken when the mouse moves",
 	"toggleReportCLDR":                               "Toggles on and off the reporting of CLDR characters, such as emojis",
 	"cycleParagraphStyle":                            "Cycles through paragraph navigation styles",
+	"toggleSimpleReviewMode":                         "Toggles simple review mode on and off",
+	"reportReviewCursorLocation": "Reports information about the location of the text at the review cursor, " +
+		"or location of the navigator object if there is no text under review cursor.",
+	"reportCurrentNavigatorObjectLocation": "Reports information about the location of the current navigator object.",
+	"reportCaretLocation": "Reports information about the location of the text at the caret, " +
+		"or location of the currently focused object if there is no caret.",
+	"reportFocusObjectLocation": "Reports information about the location of the currently focused object.",
+	"review_currentSymbol": "Reports the symbol where the review cursor is positioned. " +
+		"Pressed twice, shows the symbol and the text used to speak it in browse mode",
+	"reportFormattingAtReview": "Reports formatting info for the current review cursor position.",
+	"showFormattingAtReview":   "Presents, in browse mode, formatting info for the current review cursor position.",
+	"reportFormatting": "Reports formatting info for the current review cursor position." +
+		" If pressed twice, presents the information in browse mode",
+	"reportFormattingAtCaret":          "Reports formatting info for the text under the caret.",
+	"showFormattingAtCaret":            "Presents, in browse mode, formatting info for the text under the caret.",
+	"activateReviewCursorDialog":       "Shows NVDA's review cursor settings",
+	"activateDocumentNavigationDialog": "Shows NVDA's document navigation settings",
+	"reportActiveConfigurationProfile": "Reports the name of the current NVDA configuration profile",
+	"reportLinkDestinationInWindow": "Displays the destination URL of the link at the position of caret or focus in a window, " +
+		"instead of just speaking it. May be preferred by braille users.",
+	// pgettext("reportLanguage", …): see NVDAGlobalScriptDocContext.
+	"reportCaretLanguage": "Reports the language for the text under the caret. " +
+		"If pressed twice, presents the information in browse mode",
+}
+
+// NVDAGlobalScriptDocContext is the translation context (pgettext's) of
+// script's description: "reportLanguage" for reportCaretLanguage, "" for
+// the rest.
+func NVDAGlobalScriptDocContext(script string) string {
+	if script == "reportCaretLanguage" {
+		return "reportLanguage"
+	}
+	return ""
 }
 
 // NVDAGlobalScriptDoc is the description of script, one of
@@ -460,7 +541,7 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 		"its setting isn't simulated": {
 			"toggleReportEmphasis", "toggleReportStyle", "toggleReportPage", "toggleReportLineNumber",
 			"toggleReportLineSpacing", "toggleReportCellBorders", "toggleReportComments",
-			"toggleSpeakingOnNavigatingByUnit", "toggleMouseAudioCoordinates", "toggleSimpleReviewMode",
+			"toggleSpeakingOnNavigatingByUnit", "toggleMouseAudioCoordinates",
 		},
 		// toggleFollowMouse is the magnifier's mouse tracking, not the review
 		// cursor's FollowMouse.

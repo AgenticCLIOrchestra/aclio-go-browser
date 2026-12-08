@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.225.0] - 2026-12-08
+
+### Added
+- NVDA's other unbound globalCommands scripts whose feature is simulated, bindable with `NVDASettings.Gestures` and run in every mode NVDA takes keys in (`preset.NVDAGlobalScripts`; `session/globalreport.go`), as `globalCommands.py` words them:
+  - toggleSimpleReviewMode: "Simple review mode on" / "Simple review mode off" (`NVDASettings.SimpleReviewMode`)
+  - reportCaretLocation and reportReviewCursorLocation (NVDA+Numpad Delete's and NVDA+Shift+Numpad Delete's), reportCurrentNavigatorObjectLocation and reportFocusObjectLocation ("Object edges positioned …"), "No location information" when there is none
+  - review_currentSymbol: the symbol replacement of the character at the review cursor, in its language, else the synthesizer's ("and" for "&"), or "No symbol replacement"; pressed twice, a browseable message "Character: &\nReplacement: and" titled "Expanded symbol (English (United States))"
+  - reportCaretLanguage: the language of the character at the caret, as `getLanguageDescription` names it ("English (United States)"), "{languageDescription} (not supported)" when the OneCore synthesizer has no voice for it, whatever `ReportNotSupportedLanguage` is, or "Unknown language"; pressed twice, a browseable message titled "Language at caret position"; its strings in pgettext's "reportLanguage" context
+  - reportFormattingAtCaret, showFormattingAtCaret, reportFormattingAtReview, showFormattingAtReview and reportFormatting (NVDA+Shift+F's script, on another key)
+  - reportLinkDestinationInWindow: NVDA+K's destination in a browseable message at the first press
+  - activateReviewCursorDialog and activateDocumentNavigationDialog: the settings dialog on its Review Cursor or Document Navigation panel
+  - reportActiveConfigurationProfile: "normal configuration profile active"
+  - Those `globalCommands.py` marks `speakOnDemand` (the locations, review_currentSymbol, reportCaretLanguage, reportFormattingAtCaret, reportFormattingAtReview, reportFormatting, reportActiveConfigurationProfile) speak in on-demand speech mode; toggleSimpleReviewMode, the show scripts, reportLinkDestinationInWindow and the panels' don't. With no page, those that need one say nothing
+  - Input help says each script's description word for word; the agent's prompt lists the reporting scripts apart from the setting toggles (`preset.IsNVDAGlobalSettingScript`)
+  - VoiceOver doesn't read `NVDASettings` and is unchanged
+- `TestE2ENVDACustomGlobalGesturesReports`; `TestValidateNVDASettings`, `TestSettingKeysGlobalGestures`, `TestGlobalScriptRuns`, `TestInputHelp`, `TestE2EInputHelp` and `TestScreenReaderGuideFollowsPreset` cover them
+
+### Changed
+- Validation of `NVDASettings.Gestures` no longer rejects toggleSimpleReviewMode as not simulated (its setting is since 0.221.0)
+- The README's "Bindable quick navigation (Input Gestures)" section and its object navigation paragraph describe the new scripts
+
 ## [0.224.1] - 2026-12-08
 
 ### Fixed
@@ -2693,6 +2714,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.225.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.224.1...v0.225.0
 [0.224.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.224.0...v0.224.1
 [0.224.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.223.0...v0.224.0
 [0.223.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.222.0...v0.223.0

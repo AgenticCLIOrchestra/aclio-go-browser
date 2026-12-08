@@ -179,6 +179,13 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 		strings.Contains(got, "quick navigation commands NVDA has no key for") {
 		t.Errorf("a preset binding global scripts should name them (err %v)", err)
 	}
+	// globalCommands' unbound reporting scripts aren't worded as settings.
+	bound.Gestures = map[string]string{"kb:nvda+alt+c": "reportCaretLanguage"}
+	if got, err := RenderInitial(initial(t, tuned)); err != nil ||
+		!strings.Contains(got, "NVDA+Alt+c: Reports the language for the text under the caret. If pressed twice, presents the information in browse mode (reportCaretLanguage)") ||
+		!strings.Contains(got, "run NVDA commands that report something") || strings.Contains(got, "change NVDA settings NVDA has no key for") {
+		t.Errorf("a preset binding reporting global scripts should name them as reports (err %v)", err)
+	}
 	if !strings.Contains(text, `"Native selection" is browse mode with NVDA's native selection mode on`) || !strings.Contains(text, "Control+C copies the selection") {
 		t.Error("blind preset's prompt doesn't explain selection and native selection")
 	}

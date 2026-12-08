@@ -391,6 +391,14 @@ func TestE2EInputHelp(t *testing.T) {
 		s, _ := v.(string)
 		return s
 	}
+	// globalCommands' unbound scripts bound in Gestures: input help says
+	// their descriptions, running none.
+	s := preset.NVDADefaults()
+	s.Gestures = map[string]string{
+		"kb:nvda+alt+c": "reportCaretLanguage", "kb:nvda+alt+y": "review_currentSymbol",
+		"kb:nvda+alt+s": "toggleSimpleReviewMode", "kb:nvda+alt+n": "reportLinkDestinationInWindow",
+	}
+	SetNVDASettings(b, &s)
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	nvda, vo, _ := browseStep(t, b, press("NVDA+1"))
 	if !reflect.DeepEqual(nvda, []string{"input help on. Press NVDA plus 1 again to turn it off."}) || len(vo) != 0 {
@@ -404,6 +412,10 @@ func TestE2EInputHelp(t *testing.T) {
 		{"Tab", []string{"tab"}},
 		{"ArrowDown", []string{"down arrow"}},
 		{"NVDA+h", []string{"NVDA plus h"}}, // no command: kept from the page too
+		{"NVDA+Alt+c", []string{"NVDA plus alt plus c", "Reports the language for the text under the caret. If pressed twice, presents the information in browse mode"}},
+		{"NVDA+Alt+y", []string{"NVDA plus alt plus y", "Reports the symbol where the review cursor is positioned. Pressed twice, shows the symbol and the text used to speak it in browse mode"}},
+		{"NVDA+Alt+s", []string{"NVDA plus alt plus s", "Toggles simple review mode on and off"}},
+		{"NVDA+Alt+n", []string{"NVDA plus alt plus n", "Displays the destination URL of the link at the position of caret or focus in a window, instead of just speaking it. May be preferred by braille users."}},
 	} {
 		if nvda, _, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) || len(results) != 1 || !strings.Contains(results[0], "described this key") {
 			t.Errorf("%s: NVDA %q, results %q, want NVDA %q", c.key, nvda, results, c.want)
@@ -415,6 +427,9 @@ func TestE2EInputHelp(t *testing.T) {
 	}
 	if keys() != "" {
 		t.Errorf("keys reached the page: %q", keys())
+	}
+	if !NVDASettings(b).SimpleReviewMode || b.nvda.message != nil {
+		t.Errorf("input help ran a bound script: simple review mode %v, message %+v", NVDASettings(b).SimpleReviewMode, b.nvda.message)
 	}
 	if nvda, _, _ := browseStep(t, b, press("NVDA+1")); !reflect.DeepEqual(nvda, []string{"NVDA plus 1", "input help off"}) || NVDAMode(b) != action.NVDAModeBrowse {
 		t.Errorf("NVDA+1 again: NVDA %q, mode %q", nvda, NVDAMode(b))

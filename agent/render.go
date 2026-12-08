@@ -691,15 +691,15 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 
 // nvdaGesturesGuide tells the agent which keys gestures (NVDASettings'
 // Gestures) bind to NVDA's unbound quick navigation scripts and to its
-// unbound globalCommands scripts (setting toggles), or is empty when none
-// are bound.
+// unbound globalCommands scripts (setting toggles, and commands that report
+// something or open a settings panel), or is empty when none are bound.
 func nvdaGesturesGuide(gestures map[string]string) string {
 	ids := make([]string, 0, len(gestures))
 	for id := range gestures {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	var binds, globals []string
+	var binds, globals, reports []string
 	for _, id := range ids {
 		parts := strings.Split(preset.NVDAGestureKey(id), "+")
 		for i, p := range parts[:len(parts)-1] {
@@ -715,8 +715,11 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 			}
 		}
 		name := strings.Join(parts, "+")
-		if script := gestures[id]; preset.IsNVDAGlobalScript(script) {
+		if script := gestures[id]; preset.IsNVDAGlobalSettingScript(script) {
 			globals = append(globals, fmt.Sprintf("%s: %s (%s)", name, preset.NVDAGlobalScriptDoc(script), script))
+			continue
+		} else if preset.IsNVDAGlobalScript(script) {
+			reports = append(reports, fmt.Sprintf("%s: %s (%s)", name, preset.NVDAGlobalScriptDoc(script), script))
 			continue
 		}
 		item, forward, ok := preset.NVDAGestureScript(gestures[id])
@@ -732,7 +735,14 @@ func nvdaGesturesGuide(gestures map[string]string) string {
 	}
 	if len(globals) > 0 {
 		out = append(out, "Keys bound in NVDA's Input Gestures change NVDA settings NVDA has no key for by default, in any mode, and NVDA says the new state (\"report links off\"): "+
-			strings.Join(globals, "; ")+". In browse mode a key the document has a command for (a quick navigation letter, an arrow) keeps it, and a character key with no command is kept from the page with a beep while non-command keys are trapped; in a text field its caret keys keep theirs.")
+			strings.Join(globals, "; ")+".")
+	}
+	if len(reports) > 0 {
+		out = append(out, "Keys bound in NVDA's Input Gestures run NVDA commands that report something or open its settings dialog, in any mode, changing nothing (pressed twice, some show what they report in a window): "+
+			strings.Join(reports, "; ")+".")
+	}
+	if len(globals) > 0 || len(reports) > 0 {
+		out = append(out, "In browse mode a key the document has a command for (a quick navigation letter, an arrow) keeps it, and a character key with no command is kept from the page with a beep while non-command keys are trapped; in a text field its caret keys keep theirs.")
 	}
 	return strings.Join(out, " ")
 }
