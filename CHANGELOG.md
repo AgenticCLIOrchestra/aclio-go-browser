@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.229.0] - 2026-12-08
+
+### Added
+- VoiceOver speaks an element's `aria-keyshortcuts`, which Chromium gives it as `AXKeyShortcutsValue`, the raw string (`ax_platform_node_cocoa.mm`), and which VoiceOver speaks on focus and with VO-Right Arrow (WebKit bug 221997, verified fixed on macOS 14.1.1 with Chrome 119):
+  - For the focused element, its active descendant and the item the VoiceOver cursor speaks, as one item, last: after the position and the description (also when the description is the help tag), before the hint (`preset.Announce`, `appendKeyShortcutsVoiceOver`). Low confidence on the words and the place: no source gives them
+  - Passed through VoiceOver's punctuation level like other page text: at "some", "Save", "button", "Control plus S"
+  - Not said for an ancestor focus enters, in the rotor's or Item Chooser's items, or in hints
+  - NVDA is unchanged
+- `TestAnnounceFull` and `TestAnnounceRoles` cover it, with an active descendant and a help tag; `TestE2EFocusEnteredStates` (none for the entered group, said for a focused button), `TestE2EFieldProperties` and `TestE2EVoiceOverCursor` too
+
 ## [0.228.0] - 2026-12-08
 
 ### Added
@@ -2766,6 +2776,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.229.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.228.0...v0.229.0
 [0.228.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.227.1...v0.228.0
 [0.227.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.227.0...v0.227.1
 [0.227.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.226.0...v0.227.0

@@ -22,6 +22,24 @@ func TestAnnounceFull(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Announce =\n%q\nwant\n%q", got, want)
 	}
+	// aria-keyshortcuts (AXKeyShortcutsValue), as written, last: after the
+	// position and the description; the entered context's isn't said.
+	fe := radioAsc()
+	fe.Context[2].State.KeyShortcuts = ptr("Alt+S")
+	fe.KeyShortcuts, fe.Description = ptr("Control+A"), ptr("Sorts up")
+	got = Announce(fe, nil, "")
+	want = []string{"main", "Prefs", "form", "Sort by", "group", "Ascending", "selected", "radio button", "1 of 2", "Sorts up", "Control+A"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Announce with shortcuts =\n%q\nwant\n%q", got, want)
+	}
+	// An active descendant's too.
+	box := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 9,
+		ActiveDescendant: &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 10, AXState: AXState{KeyShortcuts: ptr("Alt+A")}}}
+	got = Announce(box, nil, "")
+	want = []string{"Fruit", "list box", "Apple", "Alt+A"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Announce active descendant =\n%q\nwant\n%q", got, want)
+	}
 }
 
 func TestAnnounceLanguages(t *testing.T) {
@@ -140,6 +158,12 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("meter"), Name: ptr("Disk"), Value: ptr("0.6"), AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(1.0)}}, []string{"0.6", "Disk", "level indicator"}},
 		{&FocusedElement{Role: ptr("meter"), Name: ptr("Disk"), Value: ptr("0.6"), NameSources: []NameSource{{From: "aria-labelledby", Value: "Disk"}}}, []string{"Disk", "level indicator"}},
 		{&FocusedElement{Role: ptr("term"), Name: ptr("Apple"), PosInSet: ptr(1), SetSize: ptr(3)}, []string{"Apple", "term", "1 of 3"}},
+		// aria-keyshortcuts (AXKeyShortcutsValue), as written (VoiceOver's
+		// punctuation level says its "+" later), last; also when the
+		// description is the help tag, said as the hint instead.
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Save"), AXState: AXState{KeyShortcuts: ptr("Control+S")}}, []string{"Save", "button", "Control+S"}},
+		{&FocusedElement{Role: ptr("treeitem"), Name: ptr("a.go"), PosInSet: ptr(1), SetSize: ptr(2), AXState: AXState{KeyShortcuts: ptr("Control+Shift+L")}}, []string{"a.go", "outline row", "1 of 2", "Control+Shift+L"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Undo"), Description: ptr("Undo typing"), AXState: AXState{DescriptionFrom: "title", KeyShortcuts: ptr("Meta+Z")}}, []string{"Undo", "button", "Meta+Z"}},
 	} {
 		if got := Announce(c.fe, nil, ""); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("Announce(%s) = %q, want %q", deref(c.fe.Name), got, c.want)
