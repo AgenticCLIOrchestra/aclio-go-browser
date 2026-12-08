@@ -1303,8 +1303,8 @@ change no wording and aren't simulated; its mandatory `builtin` dictionary, alwa
 **NVDA's saved configuration** (`script_saveConfiguration`, `script_revertConfiguration`): NVDA keeps a saved copy of
 its configuration: its settings (`NVDASettings`), keyboard layout, the speech modes NVDA+S cycles through, the synth
 settings ring's values, and the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S cycle. It starts
-as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`,
-`SetNVDAKeyboardLayout`, `SetNVDASpeechModes`). In every mode, and in NVDA's message windows and a JavaScript dialog:
+as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNVDAKeyboardLayout`,
+`SetNVDASpeechModes`). In every mode, and in NVDA's message windows and a JavaScript dialog:
 - **NVDA+Control+C** saves the current configuration into it: "Configuration saved".
 - **NVDA+Control+R** puts the saved configuration back: "Configuration applied". Pressed three times
   (`getLastScriptRepeatCount() == 2`), it puts back NVDA's factory defaults (`preset.NVDADefaults()`, the desktop

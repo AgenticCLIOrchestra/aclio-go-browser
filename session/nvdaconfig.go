@@ -27,10 +27,10 @@ import (
 // values (the synthesizer's rate, pitch, volume, voice and rate boost) and
 // the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S
 // cycle (audioDuckingMode, soundSplitState). The saved copy starts as the
-// preset's, as Run and Loop set them. NVDA's
-// settings dialog applies its settings without saving them (only
-// NVDA+Control+C, or saveConfigurationOnExit at exit, saves), so
-// NVDA+Control+R undoes its changes too.
+// preset's, as Run and Loop set them. NVDA's settings dialog applies its
+// settings without saving them (only NVDA+Control+C, or
+// saveConfigurationOnExit at exit, saves), so NVDA+Control+R undoes its
+// changes too.
 //
 // A reset also restarts speech (speech.terminate and initialize), whose new
 // SpeechState is in talk mode, and the synthesizer, whose new settings ring
