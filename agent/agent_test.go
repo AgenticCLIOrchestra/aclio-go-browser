@@ -407,10 +407,9 @@ func TestNVDAKeyboardAndAnnotationSettingsInPrompt(t *testing.T) {
 	}
 }
 
-// reportRevisions, reportSpellingErrors2's sound, the line length, lines
-// per page, selection reporting length, the cldr dictionary and simple
-// review mode, off their defaults, are in the prompt; the browse mode guide gives the page size and
-// selection length in effect.
+// reportRevisions, reportSpellingErrors2's sound, the line length, lines per page, selection reporting length, the
+// cldr dictionary and simple review mode, off their defaults, are in the prompt; the browse mode guide gives the page
+// size and selection length in effect.
 func TestNVDAReadingSettingsInPrompt(t *testing.T) {
 	p := preset.Blind()
 	p.Name = "tuned"

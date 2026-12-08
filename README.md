@@ -1440,30 +1440,31 @@ the defaults. `session.NVDASettings` reads them as they are now.
     Say All, Beep if typing lowercase letters when caps lock is on, Speak command keys, Play sound for spelling errors
     while typing (disabled with `ReportSpellingErrors` off). Mouse: Enable mouse tracking, Text unit resolution
     (character / word / line / paragraph), Report object when mouse enters it. Review Cursor: Follow system focus,
-    Follow System Caret, Follow mouse cursor, Simple review mode (`SimpleReviewMode`). Document Formatting: Font
-    name, Font size, Font attributes (Off /
-    Speech / Braille / Speech and braille; on is Speech), Superscripts and subscripts, Highlighted (marked) text,
-    Colors, Editor revisions, Line indentation reporting, Ignore blank lines for line indentation reporting (enabled
-    with line indentation on), Paragraph indentation, Alignment, Tables, Headers, Cell coordinates, Headings, Links,
-    Link type (enabled with links on), Graphics, Lists, Block quotes, Groupings, Landmarks and regions, Articles,
-    Frames, Figures and captions, Clickable. Document Navigation: Paragraph style (Default (Handled by application) /
-    Handled by application / Single line break / Multi line break). Browse Mode: Maximum number of characters on one
-    line and Number of lines per page (spin controls, 0 to 1000 and 5 to 150; 0 characters is no limit), Use screen layout, Enable browse mode on
-    page load, Automatic Say All on page load, Include layout tables, Automatic focus mode for focus changes, Automatic
-    focus mode for caret movement, Audio indication of focus and browse modes, Trap all non-command gestures, Native
-    selection mode on page load (Default (Disabled) / Disabled / Enabled). Object Presentation: Report object shortcut
-    keys, Report object position information, Report when objects support multiple selection, Report object
-    descriptions, Progress bar output, Report dynamic content changes. Left out, with no setting here: the
-    Synthesizer group (its name and Change... button) and the voice's own settings (voice, rate, pitch, …), Trust
-    voice's language, Speech dictionaries, Capital pitch change percentage, Use spelling functionality, Handle keys
-    from other applications, Multiple key press timeout, Report mouse shape changes, the audio coordinates, Ignore
-    mouse input from other applications, Word Segmentation Standard, Report tooltips, Report notifications, Guess object position information, Report background progress bars, the auto-suggestions sound,
-    Small Caps, Emphasis, Style, Comments, Bookmarks, Spelling or grammar errors (its check list's flags;
-    `ReportSpellingErrors` and `SpellingErrorReport` stay the preset's), Pages, Line numbers, Indent tone duration,
-    Line spacing, Cell borders, Report formatting changes after the cursor, Keep search history and Touch navigation
-    elements, and every control of the other categories (General, Braille, Audio, Privacy and Security, Vision,
-    Magnifier, Input Composition, Remote Access, Math, Add-on Store, Windows OCR, Advanced), which the categories
-    list still names. The Apply button is left out too: Tab goes from Cancel to the categories list.
+    Follow System Caret, Follow mouse cursor, Simple review mode (`SimpleReviewMode`). Document Formatting: Font name,
+    Font size, Font attributes (Off / Speech / Braille / Speech and braille; on is Speech), Superscripts and
+    subscripts, Highlighted (marked) text, Colors, Editor revisions, Line indentation reporting, Ignore blank lines for
+    line indentation reporting (enabled with line indentation on), Paragraph indentation, Alignment, Tables, Headers,
+    Cell coordinates, Headings, Links, Link type (enabled with links on), Graphics, Lists, Block quotes, Groupings,
+    Landmarks and regions, Articles, Frames, Figures and captions, Clickable. Document Navigation: Paragraph style
+    (Default (Handled by application) / Handled by application / Single line break / Multi line break). Browse Mode:
+    Maximum number of characters on one line and Number of lines per page (spin controls, 0 to 1000 and 5 to 150; 0
+    characters is no limit), Use screen layout, Enable browse mode on page load, Automatic Say All on page load,
+    Include layout tables, Automatic focus mode for focus changes, Automatic focus mode for caret movement, Audio
+    indication of focus and browse modes, Trap all non-command gestures, Native selection mode on page load (Default
+    (Disabled) / Disabled / Enabled). Object Presentation: Report object shortcut keys, Report object position
+    information, Report when objects support multiple selection, Report object descriptions, Progress bar output,
+    Report dynamic content changes. Left out, with no setting here: the Synthesizer group (its name and Change...
+    button) and the voice's own settings (voice, rate, pitch, …), Trust voice's language, Speech dictionaries,
+    Capital pitch change percentage, Use spelling functionality, Handle keys from other applications, Multiple key
+    press timeout, Report mouse shape changes, the audio coordinates, Ignore mouse input from other applications, Word
+    Segmentation Standard, Report tooltips, Report notifications, Guess object position information, Report background
+    progress bars, the auto-suggestions sound, Small Caps, Emphasis, Style, Comments, Bookmarks, Spelling or grammar
+    errors (its check list's flags; `ReportSpellingErrors` and `SpellingErrorReport` stay the preset's), Pages, Line
+    numbers, Indent tone duration, Line spacing, Cell borders, Report formatting changes after the cursor, Keep search
+    history and Touch navigation elements, and every control of the other categories (General, Braille, Audio, Privacy
+    and Security, Vision, Magnifier, Input Composition, Remote Access, Math, Add-on Store, Windows OCR, Advanced),
+    which the categories list still names. The Apply button is left out too: Tab goes from Cancel to the categories
+    list.
   - **Categories list** ("Categories:", `MultiCategorySettingsDialog`'s list view): NVDA's categories, in its order
     (`NVDASettingsDialog.categoryClasses` on a Windows without touch: General, Speech, Braille, Audio, Privacy and
     Security, Vision, Magnifier, Keyboard, Mouse, Review Cursor, Input Composition, Object Presentation, Browse Mode,

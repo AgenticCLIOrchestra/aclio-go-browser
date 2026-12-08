@@ -157,6 +157,15 @@ func TestAnnounceNVDAContext(t *testing.T) {
 		}
 	}
 
+	// A paragraph is layout to NVDA, named or not: it isn't said as focus
+	// enters a control inside it.
+	for _, name := range []string{"", "Intro"} {
+		fe := &FocusedElement{Role: ptr("link"), Name: ptr("terms"), NodeID: 2, Context: []ContextItem{{Role: "paragraph", Name: name}}}
+		if got, want := AnnounceNVDA(nil, nil, fe, nil), []string{"terms", "link"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("link in paragraph %q = %q, want %q", name, got, want)
+		}
+	}
+
 	// A menu bar, a menu and a menu item say nothing as focus enters them:
 	// NVDA cancels its speech instead, cutting off what it said before.
 	file := &FocusedElement{Role: ptr("menuitem"), Name: ptr("File"), NodeID: 20, Context: []ContextItem{

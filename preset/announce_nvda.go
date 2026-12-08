@@ -745,11 +745,11 @@ var nvdaCancelRoles = []string{"MENUBAR", "POPUPMENU", "MENUITEM"}
 // with an aria-roledescription is content, even unnamed), and never a tree
 // item, list item, progress bar, edit field or row, nor a menu bar, menu or
 // menu item (focusEntered cancels speech for those instead), nor a role
-// NVDA has no label for. A date editor (the date input an NVDAFocus spin
+// NVDA has no label for, nor a paragraph (layout, named or not). A date editor (the date input an NVDAFocus spin
 // button is in) isn't left out (NVDAObject._get_isPresentableFocusAncestor).
 func presentableNVDA(s NVDASettings, c ContextItem) bool {
 	r := contextRoleNVDA(c)
-	if r.label == "" || slices.Contains(nvdaCancelRoles, r.kind) ||
+	if r.label == "" || r.kind == "PARAGRAPH" || slices.Contains(nvdaCancelRoles, r.kind) ||
 		slices.Contains([]string{"TREEVIEWITEM", "LISTITEM", "PROGRESSBAR", "EDITABLETEXT", "TABLEROW"}, r.kind) {
 		return false
 	}
