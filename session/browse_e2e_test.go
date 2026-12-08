@@ -992,6 +992,17 @@ func TestE2ESleepMode(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+S")); len(nvda) < 3 || !reflect.DeepEqual(nvda[:3], []string{"Sleep mode off", "(sound: browse mode)", "Spaces"}) || NVDAMode(b) != action.NVDAModeBrowse {
 		t.Errorf("waking from focus mode after loading /spaces: NVDA %q, mode %q", nvda, NVDAMode(b))
 	}
+	// Woken by nvdaChangeMode into another mode than the load ends in: the
+	// mode change cancels the say all, as NVDA+Space after NVDA+Shift+S
+	// would, leaving the cursor where it started.
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	sleep()
+	browseStep(t, b, goTo(srv.URL+"/doc"))
+	nvda, _, _ = browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if NVDAMode(b) != action.NVDAModeFocus || len(nvda) < 2 || nvda[0] != "Sleep mode off" || nvda[len(nvda)-1] != "(sound: focus mode)" {
+		t.Errorf("nvdaChangeMode Focus waking after loading /doc: NVDA %q, mode %q", nvda, NVDAMode(b))
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 	// The page unchanged: waking is as before, nothing read again.
 	sleep()
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+S")); !reflect.DeepEqual(nvda, []string{"Sleep mode off"}) || NVDAMode(b) != action.NVDAModeBrowse {
