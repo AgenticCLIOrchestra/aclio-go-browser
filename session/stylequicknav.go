@@ -1,6 +1,8 @@
 package session
 
 import (
+	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -15,7 +17,7 @@ import (
 //     readUnit UNIT_PARAGRAPH). The left edge is that of the object at the
 //     paragraph's start (TextInfo.location, NVDAObjectAtStart's): the
 //     buffer's field there, in screen pixels as NVDA+Numpad Delete takes
-//     them (rectOf). A paragraph with no location matches one with none.
+//     them, from one DOMSnapshot per key press. A paragraph with no location matches one with none.
 //   - sameStyle and differentStyle (_iterTextStyle): from the style of the
 //     text at the cursor (going back, of the character at it), past the rest
 //     of the text in that style (_expandStyle, across paragraphs), to the
@@ -417,18 +419,26 @@ type screenX struct {
 // edgeSource gives paragraphs' left edges from one
 // DOMSnapshot.captureSnapshot per key press (a round trip per paragraph
 // would make the time grow with the page): each layout node's box, in screen
-// pixels as NVDA+Numpad Delete takes them (screenRectJS). An element with no
-// layout node (display:none) has no location; with frames in the page, an
-// element the snapshot lacks is measured by itself.
+// pixels as NVDA+Numpad Delete takes them (screenRectJS), frames' documents
+// included (each offset by its frame's content box in its parent). An
+// element with no layout node (display:none) has no location.
 type edgeSource struct {
 	a       *announcer
 	buf     *vbuf
 	taken   bool
-	frames  bool
 	left    map[int]float64 // by backendNodeId, in viewport pixels
 	offsetX float64         // screen pixels of the viewport's left edge
 	dpr     float64
 	edges   map[int]screenX // by the paragraph's first line
+}
+
+// pxOf reads a computed length ("2px"); 0 when it isn't one.
+func pxOf(s string) float64 {
+	v, err := strconv.ParseFloat(strings.TrimSuffix(s, "px"), 64)
+	if err != nil {
+		return 0
+	}
+	return v
 }
 
 // take takes the snapshot, once.
@@ -437,8 +447,8 @@ func (es *edgeSource) take() {
 		return
 	}
 	es.taken = true
-	es.frames = true // until the snapshot says otherwise: measure each element by itself
-	snap := voCapture(es.a, nil)
+	es.left = map[int]float64{}
+	snap := voCapture(es.a, []string{"border-left-width", "padding-left"})
 	if snap == nil {
 		return
 	}
@@ -456,12 +466,43 @@ func (es *edgeSource) take() {
 		return
 	}
 	es.offsetX, es.dpr = win.Result.Value.X, win.Result.Value.DPR
-	d := snap.Documents[0]
-	es.frames = len(snap.Documents) > 1
-	es.left = map[int]float64{}
-	for i, ni := range d.Layout.NodeIndex {
-		if ni >= 0 && ni < len(d.Nodes.BackendNodeID) && i < len(d.Layout.Bounds) && len(d.Layout.Bounds[i]) == 4 {
-			es.left[d.Nodes.BackendNodeID[ni]] = d.Layout.Bounds[i][0] - d.ScrollOffsetX
+	str := func(i int) string {
+		if i >= 0 && i < len(snap.Strings) {
+			return snap.Strings[i]
+		}
+		return ""
+	}
+	// origin[d] is where document d's own x = 0 is, in viewport pixels.
+	origin := make([]float64, len(snap.Documents))
+	done := make([]bool, len(snap.Documents))
+	origin[0], done[0] = -snap.Documents[0].ScrollOffsetX, true
+	for todo := []int{0}; len(todo) > 0; {
+		di := todo[0]
+		todo = todo[1:]
+		d := snap.Documents[di]
+		layoutOf := map[int]int{} // node index -> layout index
+		for i, ni := range d.Layout.NodeIndex {
+			if ni >= 0 && ni < len(d.Nodes.BackendNodeID) && i < len(d.Layout.Bounds) && len(d.Layout.Bounds[i]) == 4 {
+				layoutOf[ni] = i
+				es.left[d.Nodes.BackendNodeID[ni]] = origin[di] + d.Layout.Bounds[i][0]
+			}
+		}
+		cd := d.Nodes.ContentDocumentIndex
+		for k, ni := range cd.Index {
+			if k >= len(cd.Value) || cd.Value[k] <= 0 || cd.Value[k] >= len(snap.Documents) || done[cd.Value[k]] {
+				continue
+			}
+			li, ok := layoutOf[ni]
+			if !ok {
+				continue
+			}
+			x := origin[di] + d.Layout.Bounds[li][0]
+			if li < len(d.Layout.Styles) && len(d.Layout.Styles[li]) >= 2 {
+				x += pxOf(str(d.Layout.Styles[li][0])) + pxOf(str(d.Layout.Styles[li][1]))
+			}
+			c := cd.Value[k]
+			origin[c], done[c] = x-snap.Documents[c].ScrollOffsetX, true
+			todo = append(todo, c)
 		}
 	}
 }
@@ -472,7 +513,7 @@ func (es *edgeSource) take() {
 // element Chromium leaves out of its tree, as a <b>). An element with an
 // empty box has its left edge (Chromium's accLocation fills the rect in
 // before it returns S_FALSE); only an element that can't be measured has
-// none.
+// none (a cross-process frame's, which the snapshot lacks).
 func paragraphX(es *edgeSource, first int) screenX {
 	if x, ok := es.edges[first]; ok {
 		return x
@@ -504,18 +545,7 @@ func measureParagraphX(es *edgeSource, first int) screenX {
 	if left, ok := es.left[backend]; ok {
 		return screenX{int((es.offsetX + left) * es.dpr), true}
 	}
-	if !es.frames {
-		return screenX{}
-	}
-	id, err := resolveBackend(a.cdp, backend, reportGroup)
-	if err != nil {
-		return screenX{}
-	}
-	r, err := rectOf(a, id)
-	if err != nil || !r.OK {
-		return screenX{}
-	}
-	return screenX{int(r.X), true}
+	return screenX{}
 }
 
 // verticalParagraphNav moves to the next (or previous) paragraph whose
