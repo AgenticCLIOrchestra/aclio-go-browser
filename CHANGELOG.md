@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The focus decides, as `isFocusEditable` does: a still-focused text field echoes with the default "Only in edit controls", the page's document (read-only, Chromium's `ShouldHaveReadonlyStateByDefault`) only with "Always"; a password field's characters are "star". The lowercase beep plays whatever the echo setting
   - The field's own speech (caret, selection, deleted text, auto select detection) stays focus mode's
   - VoiceOver, off outside focus mode, is unchanged
-- `TestTypedCharacter` and `TestCapsLockTyping` cover browse mode; `TestE2ESingleLetterNavigation` covers "Always" and the Caps Lock beep with letters off, `TestE2EOneKeyPassThrough` a key passed from browse mode on a focused field
+- `TestTypedCharacter` covers which modes hear typing (`nvdaHears`) and the focus's editable/"Always" decision, `TestCapsLockTyping` the beep on the read-only document; `TestE2ESingleLetterNavigation` covers "Always" and the Caps Lock beep with letters off, `TestE2EOneKeyPassThrough` a key passed from browse mode on a focused field
 
 ### Changed
 - The README's typing echo paragraph describes the echo outside focus mode, and its Caps Lock paragraph the beep in browse mode

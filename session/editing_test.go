@@ -127,7 +127,8 @@ func TestTypedCharacter(t *testing.T) {
 	if nvdaHears(&announcer{nvda: nvdaOf(&Browser{})}) {
 		t.Error("NVDA hears keys with no page")
 	}
-	// In browse mode: the focused document (read-only, so not editable)
+	// Outside focus mode the echo is the focus's decision alone (the mode
+	// gate is nvdaHears, above): the document (read-only, so not editable)
 	// echoes only with "Always"; a still-focused field echoes by default.
 	for _, c := range []struct {
 		chars    preset.NVDATypingEcho
@@ -140,7 +141,6 @@ func TestTypedCharacter(t *testing.T) {
 	} {
 		b := &Browser{}
 		a := &announcer{nvda: nvdaOf(b), cdp: pageCDP{}, last: focusedDocument()}
-		a.nvda.mode = action.NVDAModeBrowse
 		a.nvda.settings.SpeakTypedCharacters = c.chars
 		if c.editable {
 			a.last = &preset.FocusedElement{Role: ptrStr("textbox")}
@@ -237,17 +237,15 @@ func TestCapsLockTyping(t *testing.T) {
 	if got, want := preset.NVDASaid(a.said), []string{"a"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("typed a, beep off: %q, want %q", got, want)
 	}
-	// Whatever the echo setting: the document focused in browse mode, by
+	// Whatever the echo setting: the read-only document, by
 	// default silent, still beeps for Shift+a (event_typedCharacter's beep).
 	a.said = nil
 	a.nvda.settings.BeepForLowercaseWithCapsLock = true
-	a.nvda.mode = action.NVDAModeBrowse
 	a.last = focusedDocument()
 	typedCharacter(a, 'a')
 	if got, want := preset.NVDASaid(a.said), []string{lowercaseCapsBeep}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Shift+a on the document with Caps Lock: %q, want %q", got, want)
 	}
-	a.nvda.mode = ""
 	for r, want := range map[rune]bool{' ': true, ',': true, '.': true, '1': true, '\r': true, 'a': false, '\'': false, 0x7f: false, 'é': false} {
 		if got := endsWord(r); got != want {
 			t.Errorf("endsWord(%q) = %v, want %v", r, got, want)
