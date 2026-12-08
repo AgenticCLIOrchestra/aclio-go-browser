@@ -108,9 +108,12 @@ func voiceOverContainer(ctx []ContextItem) string {
 // (voiceOverLocation): its role as VoiceOver speaks it (roleWord: "link",
 // "content information", "heading level 2"; a group with none "group", as
 // in its instructions), and its container. "" when VoiceOver speaks no role
-// for e (static text, a list item, a cell, an option): what it says for
-// them isn't recorded.
+// for e (static text, a run of marked text such as a deletion or a mark, a
+// list item, a cell, an option): what it says for them isn't recorded.
 func locationOf(e element, ctx []ContextItem) string {
+	if voRunRoles[e.role] {
+		return ""
+	}
 	role := roleWord(e, wordings[DefaultLanguage])
 	if role == "" && instructionKind(e) == "group" {
 		role = "group"

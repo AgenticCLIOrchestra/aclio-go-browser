@@ -870,7 +870,7 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 		want   []string
 		result string
 	}{
-		{"VO+ArrowUp", []string{"Welcome heading level 1"}, "previous item of its Headings list"},
+		{"VO+ArrowUp", []string{"Welcome heading level 1", onPage("heading level 1")}, "previous item of its Headings list"},
 		{"VO+ArrowUp", []string{voSoundNotFound}, "no previous item"},
 		{"VO+ArrowDown", []string{voSoundNotFound}, "no next item"},
 	} {
@@ -931,12 +931,12 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 		want []string
 	}{
 		{"VO+ArrowRight", []string{"Price"}},
-		{"VO+ArrowRight", []string{"deletion", "dollar sign 10", onPage("deletion")}}, // "$" by VoiceOver's punctuation level
-		{"VO+ArrowRight", []string{"insertion", "dollar sign 8", onPage("insertion")}},
+		{"VO+ArrowRight", []string{"deletion", "dollar sign 10"}}, // "$" by VoiceOver's punctuation level
+		{"VO+ArrowRight", []string{"insertion", "dollar sign 8"}},
 		{"VO+ArrowRight", []string{"Sale"}},
-		{"VO+ArrowRight", []string{"highlighted", "today", onPage("highlight")}},
-		{"VO+ArrowRight", []string{"suggestion", "insertion soon", onPage("suggestion")}},
-		{"VO+ArrowRight", []string{"comment", "Nice", onPage("comment")}},
+		{"VO+ArrowRight", []string{"highlighted", "today"}},
+		{"VO+ArrowRight", []string{"suggestion", "insertion soon"}},
+		{"VO+ArrowRight", []string{"comment", "Nice"}},
 		{"VO+ArrowRight", []string{"blockquote", onPage("blockquote"), "To start interacting with the items in this blockquote, press Control-Option-Shift-Down Arrow."}},
 		{"VO+ArrowRight", []string{"Quoted"}},
 		{"VO+ArrowRight", []string{"After"}},
