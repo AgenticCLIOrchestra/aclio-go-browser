@@ -126,6 +126,7 @@ func voOpenLabel(a *announcer) (*string, bool, error) {
 	if role := t.nodes[n].role; voTreeKind(t, n) == voGroup || role == "toolbar" || role == "group" {
 		return handled("VoiceOver can't create labels for toolbars or groups, and the VoiceOver cursor is on one (" + voItemDesc(t, n) + "): no label field opened, and VoiceOver said nothing" + unchanged)
 	}
+	a.vo.findOpen = false // one field at a time, as a modal sheet
 	a.vo.labelOpen, a.vo.label, a.vo.labelFor = true, "", t.nodes[n].backend
 	sayVO(a, voWords["labelField"])
 	msg := "VoiceOver opened its custom label field for the item in its cursor (" + voItemDesc(t, n) + "): type the label and press Enter to save it (an empty one removes the item's label), Escape cancels. Keys go to the field, not the page."

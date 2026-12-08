@@ -189,7 +189,7 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			text = rest
 		}
 		if voTakesTyping(b) {
-			return typeThroughVoiceOverKeys(b, text) // VoiceOver's Find field, or single-key Quick Nav
+			return typeThroughVoiceOverKeys(b, text) // VoiceOver's Find or label field, or single-key Quick Nav
 		}
 		if !nvdaTakesKeys(b) {
 			return nil, typeInField(b, text)
@@ -210,8 +210,8 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		if pass, result, ok := voPassKey(b, d.Key); ok {
 			return result, keyboard.Press(pass)
 		}
-		// VoiceOver's keys first (VO+…, every key while its menus or Find
-		// field are open, and its Quick Nav while on): what it takes reaches
+		// VoiceOver's keys first (VO+…, every key while its menus, Find
+		// or label field are open, and its Quick Nav while on): what it takes reaches
 		// neither NVDA nor the page, and NVDA doesn't hear it (see
 		// voiceover.go, and hints.go for VO+Shift+N and VO+Shift+H).
 		if handled, result, err := voiceOverKey(b, d.Key); handled {

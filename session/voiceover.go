@@ -39,9 +39,9 @@ import (
 // cut-off, no command, no state) or the page, and VoiceOver hears it only
 // while it is on, NVDA in focus mode. While the rotor menus, the Item
 // Chooser, the Actions menu, the help menus (VO-H, VO-H-H, VO-Shift-F,
-// VO-N) or the Find field are open, or keyboard help (VO-K) or the VO lock
-// (VO-Semicolon) is on, keys go to VoiceOver instead of the page (see
-// vohelp.go).
+// VO-N), the Find field or the custom label field are open, or keyboard help
+// (VO-K) or the VO lock (VO-Semicolon) is on, keys go to VoiceOver instead of
+// the page (see vohelp.go).
 // Everything they say is VoiceOver's alone.
 //
 // In focus mode NVDA passes letters and arrows to the page, so VoiceOver's
@@ -480,8 +480,9 @@ func arrowChord(s string) string {
 
 // voiceOverKey handles key as VoiceOver would, before NVDA and the page get
 // it, and reports whether it did (the key then reaches neither NVDA nor the
-// page) and what to report back: a VO key, any key while VoiceOver's menus
-// or Find field are open, and the keys Quick Nav takes while it is on.
+// page) and what to report back: a VO key, any key while VoiceOver's menus,
+// Find field or custom label field are open, and the keys Quick Nav takes
+// while it is on.
 func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	k := parseKey(key)
 	chord := arrowChord(key)
@@ -592,7 +593,15 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 	if a.page != nil {
 		voCursorOf(a).keyTree = nil
 	}
+	var focus0, item0 = 0, ""
+	wasOpen := a.page != nil && a.vo != nil && a.vo.labelOpen
+	if wasOpen {
+		focus0, item0 = voCursorOf(a).focus, voCursorOf(a).item
+	}
 	ok, msg, err := voKeyCommand(a, k)
+	if wasOpen && a.vo.labelOpen && (voCursorOf(a).focus != focus0 || voCursorOf(a).item != item0) {
+		a.vo.labelOpen = false // the cursor left the item: the label field closes
+	}
 	if err == nil {
 		if left := voMultiSelectLeft(a); left != "" && msg != nil {
 			s := *msg + left
@@ -726,6 +735,7 @@ func voKeyCommand(a *announcer, k key) (bool, *string, error) {
 		return handled(voToggleArrows(a))
 	case plainVO && base == "f":
 		a.vo.findOpen, a.vo.findField, a.vo.findAt = true, "", -1
+		a.vo.labelOpen = false // the label field is a modal sheet: one field at a time
 		sayVO(a, "Find")
 		return handled("VoiceOver opened its Find field: type the text and press Enter to find it from the VoiceOver cursor (Escape closes it); ArrowUp / ArrowDown step through past searches, Command+Backspace deletes the one shown; VO+G / VO+Shift+G then find it again, forwards / backwards.")
 	case (plainVO || shiftVO) && base == "g":
@@ -1538,8 +1548,9 @@ func voName(f preset.BrowseField) string {
 }
 
 // voTakesTyping reports whether a type action's characters go to VoiceOver
-// key by key: its Find field or custom label field is open, or single-key Quick Nav is on outside
-// a text field (with VoiceOver on and NVDA not taking the keys itself).
+// key by key: its Find field or custom label field is open, or single-key
+// Quick Nav is on outside a text field (with VoiceOver on and NVDA not
+// taking the keys itself).
 func voTakesTyping(b *Browser) bool {
 	a := b.announcer
 	if a == nil {
@@ -1609,7 +1620,7 @@ func typeThroughRest(b *Browser, text string) (*string, error) {
 }
 
 func voKeptResult(kept int) string {
-	return fmt.Sprintf("VoiceOver took %d of the typed characters as its own keys (single-key Quick Nav, its Find field, keyboard help or the VO lock): they didn't reach the page.", kept)
+	return fmt.Sprintf("VoiceOver took %d of the typed characters as its own keys (single-key Quick Nav, its Find or custom label field, keyboard help or the VO lock): they didn't reach the page.", kept)
 }
 
 // voQuickNavKey is a key that isn't a VO key, with Quick Nav on (or two

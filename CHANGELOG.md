@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - On a group or toolbar ("You can't create labels for toolbars or groups") no field opens, nothing is said, and the result says so
   - The page, the DOM and NVDA's speech are untouched (`preset.AnnounceEachSinceWith` gives VoiceOver's focus speech its labelled copy of the element)
   - Keyboard help and the Commands menu list "Create a custom label" (`voCommandTable`)
-- `TestVoiceOverKeys`, `TestE2EVoiceOverReportCommands`, `TestE2EVoiceOverRotor` and `TestE2EVoiceOverItemChooser` cover it
+- `TestVoiceOverKeys`, `TestE2EVoiceOverReportCommands`, `TestE2EVoiceOverRotorKeys` and `TestE2EVoiceOverItemChooser` cover it
+
 ## [0.233.1] - 2026-12-08
 
 ### Fixed
@@ -35,7 +36,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The session reads the attribute from the DOM into `AXState.AccessKey` (not in the JSON) for the focused element, its active descendant and the item the VoiceOver cursor lands on (`domRole` in `session/snapshot.go`)
   - It follows the hint's rules: spoken after the pause, dropped by a key, read again by VO+Shift+N, silent with `Preset.VoiceOverHintsOff`. Focus speech, the rotor and the Item Chooser don't say it; NVDA (focus, browse mode, the Elements List) is unchanged
 - `TestVoiceOverHintAccessKey`; `TestE2EVoiceOverHints` gains a focused link with an accesskey, `TestE2EVoiceOverCursorHints` one VO+ArrowRight lands on; README's hints paragraph describes it
-
 
 ## [0.232.1] - 2026-12-08
 
