@@ -100,7 +100,7 @@ func TestVoAsGroupHint(t *testing.T) {
 	}{
 		{"2", &preset.FocusedElement{Role: ptrStr("treegrid"), Name: ptrStr("Files")}, "tree grid"},
 		{"4", &preset.FocusedElement{ChromeRole: "DescriptionList", Name: ptrStr("")}, "definition list"},
-		{"6", &preset.FocusedElement{Role: ptrStr("group"), Name: ptrStr(""), AXState: preset.AXState{DetailsElement: true}}, "details"},
+		{"6", &preset.FocusedElement{Role: ptrStr("group"), Name: ptrStr(""), AXState: preset.AXState{DetailsElement: true}}, "group"},
 	} {
 		want := []string{"You are currently on a " + c.role + ", inside of HTML content.", "To start interacting with the items in this " + c.role + ", press Control-Option-Shift-Down Arrow."}
 		if h := preset.VoiceOverItemHint(voAsGroup(tr, tr.byID[c.id], c.fe)); !reflect.DeepEqual(h, want) {
@@ -150,7 +150,7 @@ func TestVoAsGroupHint(t *testing.T) {
 		{"2", &preset.FocusedElement{Role: ptrStr("navigation"), Name: ptrStr("Site")}, "You are currently on a navigation, inside of HTML content."},
 		{"7b", &preset.FocusedElement{Role: ptrStr("button"), Name: ptrStr("Edit")}, "You are currently on a button, inside of table."},
 		{"9", &preset.FocusedElement{Role: ptrStr("heading"), Name: ptrStr("Tea")}, "You are currently on a heading, inside of definition list."},
-		{"11", &preset.FocusedElement{Role: ptrStr("heading"), Name: ptrStr("InDetails")}, "You are currently on a heading, inside of details."},
+		{"11", &preset.FocusedElement{Role: ptrStr("heading"), Name: ptrStr("InDetails")}, "You are currently on a heading, inside of group."},
 		{"13", &preset.FocusedElement{Role: ptrStr("button"), Name: ptrStr("Next")}, "You are currently on a button, inside of slide."},
 	} {
 		if h := preset.VoiceOverItemHint(voInTree(tr, tr.byID[c.id], states, voAsGroup(tr, tr.byID[c.id], c.fe))); len(h) == 0 || h[0] != c.want {

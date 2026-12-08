@@ -139,7 +139,7 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("insertion"), Name: ptr("")}, []string{"insertion"}},
 		{&FocusedElement{Role: ptr("comment"), Name: ptr("Note")}, []string{"Note", "comment"}},
 		{&FocusedElement{Role: ptr("suggestion"), Name: ptr("")}, []string{"suggestion"}},
-		{&FocusedElement{Role: ptr("group"), Name: ptr(""), AXState: AXState{DetailsElement: true}}, []string{"details"}},
+		{&FocusedElement{Role: ptr("group"), Name: ptr(""), AXState: AXState{DetailsElement: true}}, []string{"group"}},
 		{&FocusedElement{Role: ptr("group"), Name: ptr("Sort")}, []string{"Sort", "group"}},
 		{&FocusedElement{Role: ptr("doc-footnote"), Name: ptr("")}, []string{"footnote"}},
 		{&FocusedElement{Role: ptr("doc-toc"), Name: ptr("Contents")}, []string{"Contents", "table of contents"}},
@@ -283,7 +283,7 @@ func TestAnnounceVisitedCurrentToggle(t *testing.T) {
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("false")}}, []string{"Bold", "toggle button"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("mixed")}}, []string{"Bold", "mixed", "toggle button"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Font"), AXState: AXState{Pressed: ptr("false"), HasPopup: ptr("menu")}}, []string{"Font", "toggle button"}},
-		{&FocusedElement{Role: ptr("button"), Name: ptr("More"), ChromeRole: "DisclosureTriangle", AXState: AXState{Expanded: ptr(false)}}, []string{"More", "collapsed", "disclosure triangle"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("More"), ChromeRole: "DisclosureTriangle", AXState: AXState{Expanded: ptr(false)}}, []string{"More", "collapsed", "summary"}},
 	} {
 		if got := Announce(c.fe, nil, ""); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("Announce(%s %+v) = %q, want %q", deref(c.fe.Name), c.fe.AXState, got, c.want)
@@ -476,7 +476,8 @@ func TestVoiceOverItem(t *testing.T) {
 		{BrowseField{Role: "textbox", ChromeRole: "DateTime", Name: "Wk", AXState: AXState{InputType: "week"}}, "", "Wk week picker"},
 		{BrowseField{Role: "button", ChromeRole: "ColorWell", Name: "Ink"}, "", "Ink color well"},
 		{BrowseField{ChromeRole: "DescriptionList", Content: "a b"}, "", "a b definition list"},
-		{BrowseField{Role: "group", Content: "More", AXState: AXState{DetailsElement: true}}, "", "More details"},
+		{BrowseField{Role: "group", Content: "More", AXState: AXState{DetailsElement: true}}, "", "More group"},
+		{BrowseField{Role: "button", ChromeRole: "DisclosureTriangle", Name: "More"}, "", "More summary"},
 		{BrowseField{Role: "treegrid", Name: "Files"}, "", "Files tree grid"},
 		{BrowseField{Role: "tooltip", Content: "Tip"}, "", "Tip tooltip"},
 		{BrowseField{Role: "doc-toc", Name: "Contents"}, "", "Contents table of contents"},
