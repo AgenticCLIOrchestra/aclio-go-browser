@@ -1011,6 +1011,21 @@ func TestE2ESleepMode(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+S")); !reflect.DeepEqual(nvda, []string{"Sleep mode off"}) || NVDAMode(b) != action.NVDAModeBrowse {
 		t.Errorf("waking, page unchanged: NVDA %q, mode %q", nvda, NVDAMode(b))
 	}
+	// A tab that loaded while asleep, entered awake after waking on another
+	// tab: its first awake focus is a page load's (the title and say all),
+	// not a return to the document as it was left.
+	browseStep(t, b, action.Action{Type: action.TypeTabOpen, Data: action.TabOpen{}}, goTo(srv.URL+"/blank"))
+	browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
+	sleep()
+	browseStep(t, b, goTo(srv.URL+"/spaces"))
+	browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 2}})
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+S")); !reflect.DeepEqual(nvda, []string{"Sleep mode off"}) {
+		t.Errorf("waking on the other tab: NVDA %q", nvda)
+	}
+	nvda, _, _ = browseStep(t, b, action.Action{Type: action.TypeTabSwitch, Data: action.TabSwitch{Index: 1}})
+	if len(nvda) < 2 || nvda[0] != "Spaces" || nvda[1] == "document" {
+		t.Errorf("entering the tab loaded while asleep: NVDA %q, want its page load (title, say all)", nvda)
+	}
 }
 
 // Escape in focus mode NVDA entered by itself reaches the page, NVDA staying
