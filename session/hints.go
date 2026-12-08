@@ -127,7 +127,9 @@ func voInTree(t *voTree, n int, state func(backend int) preset.AXState, fe *pres
 			if state != nil {
 				st = state(nd.backend)
 			}
-			ctx = append(ctx, hintAncestor(nd.role, nd.name, st))
+			c := hintAncestor(nd.role, nd.name, st)
+			c.HasFigcaption = nd.hasFigcaption
+			ctx = append(ctx, c)
 		}
 	}
 	slices.Reverse(ctx)
@@ -152,12 +154,26 @@ func voInBuffer(buf *vbuf, n int, fe *preset.FocusedElement) *preset.FocusedElem
 		if nd.internal != "" {
 			c.ChromeRole = nd.internal
 		}
+		if c.Role == "figure" {
+			c.HasFigcaption = bufFigcaption(buf, p)
+		}
 		ctx = append(ctx, c)
 	}
 	slices.Reverse(ctx)
 	g := *fe
 	g.Context = ctx
 	return &g
+}
+
+// bufFigcaption reports whether figure node i in buf has a <figcaption>
+// among its own children, as voFigcaption.
+func bufFigcaption(buf *vbuf, i int) bool {
+	for _, c := range buf.nodes[i].children {
+		if nd := buf.nodes[c]; nd.internal == "Figcaption" && !nd.ax.Ignored {
+			return true
+		}
+	}
+	return false
 }
 
 // hintAncestor is an ancestor with role (an ARIA role, or Chromium's

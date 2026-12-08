@@ -62,6 +62,22 @@ var VoiceOverGroupRoles = map[string]bool{
 	"Iframe": true,
 }
 
+// VoiceOverUnnamedFigure reports whether an element of role with accessible
+// name name, and hasFigcaption (a <figcaption> among its own children), is
+// a figure VoiceOver doesn't read as one. TetraLogical (Chrome 139, macOS
+// 15.5, https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html):
+// "'Figure' is not announced if the element does not have an accessible
+// name or contain a <figcaption> element", its content being read instead.
+// The figcaption only makes the figure count: Chromium names no figure from
+// it on macOS either (its figcaption-expected-mac.txt has a bare AXGroup),
+// so VoiceOver says "figure" without a name, not the caption as one (medium
+// confidence). Such a figure is no group for the VoiceOver cursor, no
+// container a hint names, and says nothing as focus enters it; a named one
+// or one with a figcaption keeps its "figure".
+func VoiceOverUnnamedFigure(role, name string, hasFigcaption bool) bool {
+	return role == "figure" && !hasFigcaption && strings.TrimSpace(name) == ""
+}
+
 // VoiceOver's hint starts with where its cursor is: "You are currently on a
 // <role>, inside of <container>." The Gymnasium's transcript
 // (https://thegymnasium.com/take5/introduction-to-screen-readers-using-voiceover)
@@ -86,7 +102,8 @@ const (
 // voiceOverContainer is the role, as VoiceOver speaks it, of the container
 // an item with ancestors ctx (outermost first) is in, for its hint: the
 // nearest ancestor VoiceOver reads as a group (VoiceOverGroupRoles) that has
-// a role word (a row has none, so its table is named), else the web area
+// a role word (a row has none, so its table is named; an unnamed figure,
+// VoiceOverUnnamedFigure, is skipped), else the web area
 // (VoiceOverWebArea), which a frame's document is too. Which ancestor
 // VoiceOver names is a guess (low confidence), kept here alone so it can be
 // corrected.
@@ -97,6 +114,9 @@ func voiceOverContainer(ctx []ContextItem) string {
 			break
 		}
 		if !VoiceOverGroupRoles[c.Role] && !VoiceOverGroupRoles[c.ChromeRole] {
+			continue
+		}
+		if VoiceOverUnnamedFigure(c.Role, c.Name, c.HasFigcaption) {
 			continue
 		}
 		if w := roleWord(element{role: c.Role, chromeRole: c.ChromeRole, state: c.State}, wordings[DefaultLanguage]); w != "" {

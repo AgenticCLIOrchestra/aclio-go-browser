@@ -399,6 +399,11 @@ type ContextItem struct {
 	// mode on a focused list item, read-only by default as it is, when its
 	// list is focusable (#13221). Not part of the JSON.
 	Focusable bool `json:"-"`
+	// HasFigcaption is set for a figure with a <figcaption> among its own
+	// children: VoiceOver reads it as a figure though it has no name
+	// (VoiceOverUnnamedFigure), but not its text as a name. NVDA's speech
+	// doesn't use it. Not part of the JSON.
+	HasFigcaption bool `json:"-"`
 }
 
 // ActiveDescendant is the item a focused composite widget designates via

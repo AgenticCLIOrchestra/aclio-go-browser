@@ -358,8 +358,9 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 // what Chromium's tree for CDP leaves out of its states, read from its
 // attributes as Chromium reads them: a row or column header's aria-sort
 // (ariaSort), and any item's aria-current (ariaCurrent), which NVDA says as
-// focus enters it; and whether it is a <details> (preset.AXState's
-// DetailsElement).
+// focus enters it; whether it is a <details> (preset.AXState's
+// DetailsElement); and whether a figure has a <figcaption> child
+// (hasFigcaption), which VoiceOver reads as focus enters it.
 func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
 	for i := range ctx {
 		if i >= len(ids) || ids[i] == 0 {
@@ -376,6 +377,9 @@ func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []
 			continue
 		}
 		ctx[i].State.DetailsElement = strings.EqualFold(desc.Node.NodeName, "details")
+		if ctx[i].Role == "figure" {
+			ctx[i].HasFigcaption = hasFigcaption(s, ids[i])
+		}
 		for j := 0; j+1 < len(desc.Node.Attributes); j += 2 {
 			switch name := strings.ToLower(desc.Node.Attributes[j]); {
 			case name == "aria-sort" && header:
@@ -387,6 +391,34 @@ func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []
 			}
 		}
 	}
+}
+
+// hasFigcaption reports whether the figure with backendNodeId id has a
+// <figcaption> among its own children in the AX tree that is exposed (not
+// ignored, not through wrappers), as the VoiceOver cursor's voFigcaption
+// sees it: VoiceOver reads such a figure as one though it has no name
+// (preset.ContextItem's HasFigcaption).
+func hasFigcaption(s playwright.CDPSession, id int) bool {
+	var rel struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(s, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": id, "fetchRelatives": true}, &rel) != nil {
+		return false
+	}
+	byID := map[string]cdpAXNode{}
+	self := ""
+	for _, n := range rel.Nodes {
+		byID[n.NodeID] = n
+		if n.BackendNodeID == id && self == "" {
+			self = n.NodeID
+		}
+	}
+	for _, c := range byID[self].ChildIDs {
+		if n, ok := byID[c]; ok && !n.Ignored && n.Role != nil && n.Role.Value == "Figcaption" {
+			return true
+		}
+	}
+	return false
 }
 
 // contextExtras gives each item of ctx (with backendDOMNodeIds ids, and its

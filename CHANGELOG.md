@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.234.2] - 2026-12-08
+
+### Fixed
+- VoiceOver no longer says "figure" for a `<figure>` (or `role="figure"`) with no accessible name and no `<figcaption>`, as TetraLogical heard with Chrome 139 on macOS 15.5 ("'Figure' is not announced if the element does not have an accessible name or contain a `<figcaption>` element"; medium confidence). Before, its cursor stopped on every figure as a group, said "figure" and the interact hint, and focus moving into one said "figure"
+  - VoiceOver's cursor (`voTreeKindOf`) reads such a figure as transparent: its contents are the items in its place, so VO+ArrowRight on `<figure><img alt="Cat"></figure>` says "Cat", "image"; it no longer makes a list item or grouping around it count as having an item inside (`voHasInner`)
+  - Focus moving into one says nothing for it (`contextRoleWord`), and a hint's "inside of" skips it for the container around it (`voiceOverContainer`); `preset.VoiceOverUnnamedFigure` holds the rule
+  - A figure named by `aria-label` or `aria-labelledby`, or with a `<figcaption>` as a direct child (not through a wrapper; one that is hidden or has another role doesn't count, on focus as on the cursor), keeps "figure" and its group behaviour. The figcaption only makes the figure count (`ContextItem.HasFigcaption`, the cursor tree's `voFigcaption`): Chromium names no figure from it, on macOS either (its `figcaption-expected-mac.txt` is a bare AXGroup), so the caption isn't spoken as the figure's name; two figures differing in having one are different contexts
+  - NVDA is unchanged: `ContextItem.HasFigcaption` is VoiceOver's alone
+- `TestE2EVoiceOverCursor` (an unnamed figure around an image, a figure with a figcaption, focus into each), `TestAnnounceRoles` and `TestVoiceOverHintLocation` cover it; README's VoiceOver cursor paragraph updated
+
 ## [0.234.1] - 2026-12-08
 
 ### Fixed
@@ -2917,6 +2927,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.234.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.234.1...v0.234.2
 [0.234.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.234.0...v0.234.1
 [0.234.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.233.1...v0.234.0
 [0.233.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.233.0...v0.233.1

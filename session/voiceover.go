@@ -2301,6 +2301,9 @@ type voNode struct {
 	ignored    bool
 	parent     int // -1 for the root
 	children   []int
+	// hasFigcaption is set for a figure with a <figcaption> among its
+	// children (voFigcaption).
+	hasFigcaption bool
 }
 
 type voKindOf int
@@ -2440,7 +2443,23 @@ func voTreeOf(nodes []cdpAXNode) *voTree {
 	if len(t.nodes) > 0 {
 		t.root = 0
 	}
+	for i, n := range t.nodes {
+		if n.role == "figure" && !n.ignored {
+			t.nodes[i].hasFigcaption = voFigcaption(t, i)
+		}
+	}
 	return t
+}
+
+// voFigcaption reports whether figure node i has a <figcaption> among its
+// own children that is exposed (not ignored; not through wrappers).
+func voFigcaption(t *voTree, i int) bool {
+	for _, c := range t.nodes[i].children {
+		if nd := t.nodes[c]; nd.role == "Figcaption" && !nd.ignored {
+			return true
+		}
+	}
+	return false
 }
 
 // voTreeKind is how the VoiceOver cursor reads node i.
@@ -2502,6 +2521,11 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		// default, VoiceOver navigates only to images with alt text.
 		return voSkip
 	}
+	if preset.VoiceOverUnnamedFigure(n.role, n.name, n.hasFigcaption) {
+		// A figure with no name (no aria-label, aria-labelledby or
+		// <figcaption>) isn't read as a figure: its contents are the items.
+		return voTransparent
+	}
 	if voGroupRoles[n.role] {
 		if len(voItems(t, i)) > 0 {
 			return voGroup
@@ -2550,7 +2574,7 @@ func voHasInner(t *voTree, i int) bool {
 			if voTreeKind(t, c) == voGroup {
 				return true
 			}
-		} else if !n.ignored && !voImageSkipped(t, n) && (voGroupRoles[n.role] || voLeafRoles[n.role] || n.focusable) {
+		} else if !n.ignored && !voImageSkipped(t, n) && !preset.VoiceOverUnnamedFigure(n.role, n.name, n.hasFigcaption) && (voGroupRoles[n.role] || voLeafRoles[n.role] || n.focusable) {
 			return true
 		}
 		if voHasInner(t, c) {
