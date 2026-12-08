@@ -482,6 +482,9 @@ func TestVoiceOverHintsInPrompt(t *testing.T) {
 	if !strings.Contains(got, "To start interacting with the items in this list, press\nControl-Option-Shift-Down Arrow.") {
 		t.Error("prompt doesn't give a group's hint")
 	}
+	if !strings.Contains(got, "are currently on a button, inside of HTML content.") {
+		t.Error("prompt doesn't say a hint starts with where the item is")
+	}
 	if strings.Contains(got, "VoiceOver's hints are off here") {
 		t.Error("prompt says hints are off with them on")
 	}

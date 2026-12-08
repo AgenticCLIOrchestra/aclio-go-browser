@@ -7,7 +7,9 @@ import (
 )
 
 // VoiceOver's hints (VoiceOver Utility > Verbosity > Hints): after a short
-// pause on an item, VoiceOver speaks the instructions for using it ("Speak
+// pause on an item, VoiceOver says where it is ("You are currently on a
+// link, inside of HTML content.", voiceOverLocation), then speaks the
+// instructions for using it ("Speak
 // instructions for using the item in the VoiceOver cursor", on by default)
 // and its help tag ("When an item has a help tag": Speak Help). VO-Shift-N
 // reads the hint again, VO-Shift-H the help tag.
@@ -41,6 +43,82 @@ var voiceOverInstructions = map[string]string{
 	"tab":                 "To select this tab, press Control-Option-Space.",
 	"disclosure triangle": "To expand or collapse this disclosure triangle, press Control-Option-Space.",
 	"group":               "To start interacting with the items in this <role>, press Control-Option-Shift-Down Arrow.",
+}
+
+// VoiceOverGroupRoles are the roles VoiceOver reads as a group: an item of
+// its own that VO-Right then goes into (on a web page VoiceOver interacts
+// with it automatically), VO-Shift-Right steps over and VO-Shift-Down
+// interacts with. An ARIA role, or Chromium's internal one (a <dl>'s
+// DescriptionList). The nearest one an item is in is the container its hint
+// names (voiceOverContainer).
+var VoiceOverGroupRoles = map[string]bool{
+	"list": true, "table": true, "grid": true, "treegrid": true, "tree": true, "listbox": true,
+	"row": true, "group": true, "radiogroup": true, "toolbar": true, "menu": true, "menubar": true,
+	"tablist": true, "tabpanel": true, "navigation": true, "main": true, "banner": true,
+	"contentinfo": true, "complementary": true, "region": true, "form": true, "search": true,
+	"article": true, "figure": true, "dialog": true, "alertdialog": true, "feed": true,
+	"application": true, "document": true, "DescriptionList": true, "blockquote": true,
+}
+
+// VoiceOver's hint starts with where its cursor is: "You are currently on a
+// <role>, inside of <container>." The Gymnasium's transcript
+// (https://thegymnasium.com/take5/introduction-to-screen-readers-using-voiceover)
+// has "You are currently on a content information, inside of web content."
+// for a footer reached from the rotor, and egghead's
+// (https://egghead.io/lessons/screen-reader-navigate-a-webpage-with-voiceover-in-safari)
+// "You are currently on web content. To enter the web area, press
+// Control-Option-Shift-Down Arrow.": the sentence comes before the
+// instructions, as an item of its own. Medium confidence. Both are Safari,
+// whose web area is "web content"; Chrome's is "HTML content"
+// (IDS_AX_ROLE_WEB_AREA, its AXRoleDescription), voiceOverWebArea. The
+// article is always "a", the only one recorded ("a content information", "a
+// group"): taken to be a fixed template, so "a image" too (low confidence).
+// The transcript's other form, "You are currently in a group." with no
+// container, is left out: when VoiceOver uses it isn't known (Safari exposed
+// that <aside> as a group).
+const (
+	voiceOverLocation = "You are currently on a <role>, inside of <container>."
+	voiceOverWebArea  = "HTML content"
+)
+
+// voiceOverContainer is the role, as VoiceOver speaks it, of the container
+// an item with ancestors ctx (outermost first) is in, for its hint: the
+// nearest ancestor VoiceOver reads as a group (VoiceOverGroupRoles) that has
+// a role word (a row has none, so its table is named), else the web area
+// (voiceOverWebArea), which a frame's document is too. Which ancestor
+// VoiceOver names is a guess (low confidence), kept here alone so it can be
+// corrected.
+func voiceOverContainer(ctx []ContextItem) string {
+	for i := len(ctx) - 1; i >= 0; i-- {
+		c := ctx[i]
+		if c.Role == "frameDocument" || c.Role == "RootWebArea" || c.ChromeRole == "RootWebArea" {
+			break
+		}
+		if !VoiceOverGroupRoles[c.Role] && !VoiceOverGroupRoles[c.ChromeRole] {
+			continue
+		}
+		if w := roleWord(element{role: c.Role, chromeRole: c.ChromeRole, state: c.State}, wordings[DefaultLanguage]); w != "" {
+			return w
+		}
+	}
+	return voiceOverWebArea
+}
+
+// locationOf is the sentence a hint starts with for e, in ctx
+// (voiceOverLocation): its role as VoiceOver speaks it (roleWord: "link",
+// "content information", "heading level 2"; a group with none "group", as
+// in its instructions), and its container. "" when VoiceOver speaks no role
+// for e (static text, a list item, a cell, an option): what it says for
+// them isn't recorded.
+func locationOf(e element, ctx []ContextItem) string {
+	role := roleWord(e, wordings[DefaultLanguage])
+	if role == "" && instructionKind(e) == "group" {
+		role = "group"
+	}
+	if role == "" {
+		return ""
+	}
+	return strings.NewReplacer("<role>", role, "<container>", voiceOverContainer(ctx)).Replace(voiceOverLocation)
 }
 
 // instructionKind is the kind of item e is for voiceOverInstructions: a
@@ -149,6 +227,16 @@ func itemOf(fe *FocusedElement) element {
 	return elementOf(fe)
 }
 
+// itemContextOf is the ancestors, outermost first, of the item the
+// VoiceOver cursor is on with fe focused (itemOf): fe's Context, then fe
+// itself when the item is its active descendant.
+func itemContextOf(fe *FocusedElement) []ContextItem {
+	if fe.ActiveDescendant == nil {
+		return fe.Context
+	}
+	return append(slices.Clip(fe.Context), ContextItem{Role: deref(fe.Role), Name: deref(fe.Name), State: fe.AXState, ChromeRole: fe.ChromeRole})
+}
+
 // VoiceOverHelpTags is VoiceOver Utility's Verbosity > Hints > "When an
 // item has a help tag" setting
 // (https://support.apple.com/guide/voiceover/hints-tab-cpvouverbhint/mac):
@@ -185,11 +273,13 @@ func validateVoiceOverHints(p Preset) []error {
 	return nil
 }
 
-// hintOf is e's hint: its instructions, then its help tag as tags ("When an
-// item has a help tag") has it: the help tag itself (Speak Help, the
-// default), VoiceOverHelpTagSound in its place (Speak Notification) or
-// nothing (Do Nothing).
-func hintOf(e element, tags VoiceOverHelpTags) []string {
+// hintOf is e's hint, e in ctx (its ancestors, outermost first), each part
+// an item of its own: where it is (locationOf: "You are currently on a
+// link, inside of HTML content."), its instructions, then its help tag as
+// tags ("When an item has a help tag") has it: the help tag itself (Speak
+// Help, the default), VoiceOverHelpTagSound in its place (Speak
+// Notification) or nothing (Do Nothing).
+func hintOf(e element, ctx []ContextItem, tags VoiceOverHelpTags) []string {
 	if e.ignored {
 		return nil
 	}
@@ -202,12 +292,13 @@ func hintOf(e element, tags VoiceOverHelpTags) []string {
 			tag = VoiceOverHelpTagSound
 		}
 	}
-	return appendNonEmpty(nil, instructionsOf(e), tag)
+	return appendNonEmpty(nil, locationOf(e, ctx), instructionsOf(e), tag)
 }
 
 // VoiceOverHint is the hint VoiceOver speaks, after a pause, once Announce
-// (cur, prev) has put its cursor on an item: the item's instructions
-// (voiceOverInstructions), then its help tag (a description Chromium gives
+// (cur, prev) has put its cursor on an item: where the item is
+// (voiceOverLocation, its container taken from cur's Context), its
+// instructions (voiceOverInstructions), then its help tag (a description Chromium gives
 // it as AXHelp: a title the name didn't use, say) as tags, VoiceOver's "When
 // an item has a help tag", has it (hintOf; "" is the default, Speak Help).
 // It is nil when VoiceOver's cursor didn't land on an item (focus stayed on
@@ -220,24 +311,24 @@ func VoiceOverHint(cur, prev *FocusedElement, tags VoiceOverHelpTags) []string {
 		return nil
 	}
 	if prev == nil || cur.NodeID == 0 || cur.NodeID != prev.NodeID {
-		return hintOf(itemOf(cur), tags)
+		return hintOf(itemOf(cur), itemContextOf(cur), tags)
 	}
 	ad, pad := cur.ActiveDescendant, prev.ActiveDescendant
 	if ad != nil && (pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID) {
-		return hintOf(descendantOf(ad), tags)
+		return hintOf(descendantOf(ad), itemContextOf(cur), tags)
 	}
 	return nil
 }
 
 // VoiceOverItemHint is the hint of the item the VoiceOver cursor is on with
-// fe focused, as VO-Shift-N reads it: its instructions, then its help tag,
-// whatever "When an item has a help tag" is. nil when fe is nil or the item
+// fe focused, as VO-Shift-N reads it: where it is, its instructions, then
+// its help tag, whatever "When an item has a help tag" is. nil when fe is nil or the item
 // has none.
 func VoiceOverItemHint(fe *FocusedElement) []string {
 	if fe == nil || fe.Ignored {
 		return nil
 	}
-	return hintOf(itemOf(fe), VoiceOverHelpTagsSpeakHelp)
+	return hintOf(itemOf(fe), itemContextOf(fe), VoiceOverHelpTagsSpeakHelp)
 }
 
 // VoiceOverHelpTag is the help tag of the item the VoiceOver cursor is on

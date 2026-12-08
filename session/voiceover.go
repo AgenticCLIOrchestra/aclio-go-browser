@@ -1978,7 +1978,7 @@ func voMoveTo(a *announcer, buf *vbuf, n int) {
 			}
 		}
 		sayVO(a, spoken...)
-		noteItemHint(a, voLandedGroup(a, id, fe))
+		noteItemHint(a, voLandedGroup(a, id, voInBuffer(buf, n, fe)))
 	}
 	if id != 0 {
 		voCursorOf(a).focus = id
@@ -2212,14 +2212,9 @@ type voTree struct {
 // voGroupRoles are the roles VoiceOver reads as a group: an item of its own
 // that VO-Right then goes into (on a web page VoiceOver interacts with it
 // automatically), VO-Shift-Right steps over and VO-Shift-Down interacts with.
-var voGroupRoles = map[string]bool{
-	"list": true, "table": true, "grid": true, "treegrid": true, "tree": true, "listbox": true,
-	"row": true, "group": true, "radiogroup": true, "toolbar": true, "menu": true, "menubar": true,
-	"tablist": true, "tabpanel": true, "navigation": true, "main": true, "banner": true,
-	"contentinfo": true, "complementary": true, "region": true, "form": true, "search": true,
-	"article": true, "figure": true, "dialog": true, "alertdialog": true, "feed": true,
-	"application": true, "document": true, "DescriptionList": true, "blockquote": true,
-}
+// They are preset's, where the nearest one an item is in is the container
+// its hint names.
+var voGroupRoles = preset.VoiceOverGroupRoles
 
 // voLeafRoles are the roles VoiceOver reads as one item.
 var voLeafRoles = map[string]bool{
@@ -2705,7 +2700,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		if !moved {
 			sayVO(a, voSpeakAfter(a, t, n, before)...)
-			noteItemHint(a, voAsGroup(t, n, voElement(a, t, n)))
+			noteItemHint(a, voInTree(t, n, voAsGroup(t, n, voElement(a, t, n))))
 		}
 		return nil
 	}
@@ -5050,7 +5045,7 @@ func voCursorElement(a *announcer) *preset.FocusedElement {
 			// it hasn't interacted with.
 			return fe
 		}
-		return voAsGroup(t, n, fe)
+		return voInTree(t, n, voAsGroup(t, n, fe))
 	}
 	return voFocused(a)
 }

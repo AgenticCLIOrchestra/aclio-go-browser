@@ -27,9 +27,9 @@ func TestE2EVoiceOverNavigateImages(t *testing.T) {
 		images preset.VoiceOverNavigateImages
 		want   [][]string
 	}{
-		{"", [][]string{{"Shop", "heading level 1"}, {"Logo", "image"}, {"End"}}},
-		{preset.VoiceOverImagesNever, [][]string{{"Shop", "heading level 1"}, {"End"}}},
-		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1"}, {"image"}, {"red apple.png", "image"}, {"Logo", "image"}, {"End"}}},
+		{"", [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {"Logo", "image", onPage("image")}, {"End"}}},
+		{preset.VoiceOverImagesNever, [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {"End"}}},
+		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {"image", onPage("image")}, {"red apple.png", "image", onPage("image")}, {"Logo", "image", onPage("image")}, {"End"}}},
 	} {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverNavigateImages(b, c.images)

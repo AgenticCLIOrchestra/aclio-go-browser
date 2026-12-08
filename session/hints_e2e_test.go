@@ -11,7 +11,17 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
-// VoiceOver's hints for the roles the tests meet (preset.VoiceOverHint).
+// onIn is where an item with role (as VoiceOver speaks it) is, inside the
+// container in, as a VoiceOver hint starts (preset.VoiceOverHint); onPage
+// the same for an item in no group, inside the web area.
+func onIn(role, in string) string {
+	return "You are currently on a " + role + ", inside of " + in + "."
+}
+
+func onPage(role string) string { return onIn(role, "HTML content") }
+
+// VoiceOver's instructions for the roles the tests meet, which a hint has
+// after where the item is (preset.VoiceOverHint).
 const (
 	linkHint     = "To click this link, press Control-Option-Space."
 	buttonHint   = "To click this button, press Control-Option-Space."
@@ -75,55 +85,55 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	nvda, vo, _ := browseStep(t, b, press("Tab"))
 	check("title-described button", nvda, vo,
 		[]string{"Save", "button", "Saves the draft"},
-		[]string{"Save", "button", buttonHint, "Saves the draft"})
+		[]string{"Save", "button", onPage("button"), buttonHint, "Saves the draft"})
 
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
-	check("a link that stays focused", nvda, vo, []string{"First", "link"}, []string{"First", "link", linkHint})
+	check("a link that stays focused", nvda, vo, []string{"First", "link"}, []string{"First", "link", onPage("link"), linkHint})
 
 	focusOn("save")
 	nvda, vo, _ = browseStep(t, b, press("Tab"), press("Tab"))
 	check("a link tabbed past", nvda, vo,
 		[]string{"First", "link", "Second", "link"},
-		[]string{"First", "link", "Second", "link", linkHint})
+		[]string{"First", "link", "Second", "link", onPage("link"), linkHint})
 
 	focusOn("save")
 	nvda, vo, _ = browseStep(t, b, press("Tab"), action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 300}}, press("Tab"))
 	check("a wait between", nvda, vo,
 		[]string{"First", "link", "Second", "link"},
-		[]string{"First", "link", linkHint, "Second", "link", linkHint})
+		[]string{"First", "link", onPage("link"), linkHint, "Second", "link", onPage("link"), linkHint})
 
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("aria-describedby", nvda, vo,
 		[]string{"Name", "edit", "Enter your full name", "blank"},
-		[]string{"Name", "edit text", "Enter your full name", fieldHint})
+		[]string{"Name", "edit text", "Enter your full name", onPage("edit text"), fieldHint})
 
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("aria-description", nvda, vo,
 		[]string{"Agree", "check box", "not checked", "Required to go on"},
-		[]string{"Agree", "unchecked", "checkbox", "Required to go on", "To select or deselect this checkbox, press Control-Option-Space."})
+		[]string{"Agree", "unchecked", "checkbox", "Required to go on", onPage("checkbox"), "To select or deselect this checkbox, press Control-Option-Space."})
 
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("select", nvda, vo,
 		[]string{"Fruit", "combo box", "Apples", "collapsed"},
-		[]string{"Apples", "Fruit", "menu pop-up", "collapsed", "button", "To display a list of options, press Control-Option-Space."})
+		[]string{"Apples", "Fruit", "menu pop-up", "collapsed", "button", onPage("button"), "To display a list of options, press Control-Option-Space."})
 
 	// A fieldset's description is its help tag whatever its source.
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("fieldset", nvda, vo,
 		[]string{"Ship", "grouping", "Where to send it"},
-		[]string{"Ship", "group", "Where to send it"})
+		[]string{"Ship", "group", onPage("group"), "Where to send it"})
 
 	// A <summary> (Chromium's DisclosureTriangle) and a slider have their own
 	// instructions; NVDA reads them as before.
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("summary", nvda, vo,
 		[]string{"More", "button", "collapsed", "1 of 1"},
-		[]string{"details", "More", "collapsed", "disclosure triangle", "To expand or collapse this disclosure triangle, press Control-Option-Space."})
+		[]string{"details", "More", "collapsed", "disclosure triangle", onIn("disclosure triangle", "details"), "To expand or collapse this disclosure triangle, press Control-Option-Space."})
 
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("slider", nvda, vo,
 		[]string{"Volume", "slider", "50"},
-		[]string{"Volume", "50", "slider", "To begin interacting with this slider, press Control-Option-Shift-Down Arrow."})
+		[]string{"Volume", "50", "slider", onPage("slider"), "To begin interacting with this slider, press Control-Option-Shift-Down Arrow."})
 
 	// The hint leads somewhere: VO+Shift+ArrowDown interacts with the slider,
 	// VO+ArrowUp then increases its value, VO+Shift+ArrowUp stops. NVDA
@@ -147,7 +157,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	// as any edit field.
 	for _, f := range [][2]string{{"Mail", "email"}, {"Phone", "telephone"}, {"Site", "url"}} {
 		nvda, vo, _ = browseStep(t, b, press("Tab"))
-		check(f[1]+" field", nvda, vo, []string{f[0], "edit", "blank"}, []string{f[0], f[1], fieldHint})
+		check(f[1]+" field", nvda, vo, []string{f[0], "edit", "blank"}, []string{f[0], f[1], onPage(f[1]), fieldHint})
 	}
 
 	// A stepper (an ARIA spin button, and a number input: Chromium gives
@@ -156,17 +166,18 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	// VO+Shift+ArrowDown interacts with them; VO+Shift+N reads them. NVDA
 	// reads them as before.
 	for _, c := range []struct {
-		what, hint string
-		nvda, vo   []string
+		what     string
+		hint     []string
+		nvda, vo []string
 	}{
-		{"stepper", stepperHint, []string{"Seats", "spin button", "2"}, []string{"Seats", "2", "stepper"}},
-		{"number input", stepperHint, []string{"Age", "spin button", "3"}, []string{"Age", "3", "stepper"}},
-		{"splitter", splitterHint, []string{"Panes", "separator", "50"}, []string{"Panes", "50", "splitter"}},
+		{"stepper", []string{onPage("stepper"), stepperHint}, []string{"Seats", "spin button", "2"}, []string{"Seats", "2", "stepper"}},
+		{"number input", []string{onPage("stepper"), stepperHint}, []string{"Age", "spin button", "3"}, []string{"Age", "3", "stepper"}},
+		{"splitter", []string{onPage("splitter"), splitterHint}, []string{"Panes", "separator", "50"}, []string{"Panes", "50", "splitter"}},
 	} {
 		nvda, vo, _ = browseStep(t, b, press("Tab"))
-		check(c.what, nvda, vo, c.nvda, append(c.vo, c.hint))
+		check(c.what, nvda, vo, c.nvda, append(c.vo, c.hint...))
 		nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
-		check(c.what+" VO+Shift+N", nvda, vo, []string{}, []string{c.hint})
+		check(c.what+" VO+Shift+N", nvda, vo, []string{}, c.hint)
 	}
 
 	// VO+Shift+N reads the hint again, VO+Shift+H the help tag; neither
@@ -176,7 +187,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		t.Fatal(err)
 	}
 	nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
-	check("VO+Shift+N", nvda, vo, []string{}, []string{buttonHint, "Saves the draft"})
+	check("VO+Shift+N", nvda, vo, []string{}, []string{onPage("button"), buttonHint, "Saves the draft"})
 	nvda, vo, _ = browseStep(t, b, press("VO+Shift+H"))
 	check("VO+Shift+H", nvda, vo, []string{}, []string{"Saves the draft"})
 	if keys, _ := b.active.Evaluate(`() => window.keys.length`); keys != 0 {
@@ -193,7 +204,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	check("hints off", nvda, vo, []string{"Save", "button", "Saves the draft"}, []string{"Save", "button"})
 	_, vo, _ = browseStep(t, b, press("VO+Shift+N"))
-	if want := []string{buttonHint, "Saves the draft"}; !reflect.DeepEqual(vo, want) {
+	if want := []string{onPage("button"), buttonHint, "Saves the draft"}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("VO+Shift+N with hints off: VoiceOver %q, want %q", vo, want)
 	}
 	SetVoiceOverHints(b, true)
@@ -205,15 +216,15 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		tags preset.VoiceOverHelpTags
 		want []string
 	}{
-		{preset.VoiceOverHelpTagsDoNothing, []string{"Save", "button", buttonHint}},
-		{preset.VoiceOverHelpTagsSpeakNotification, []string{"Save", "button", buttonHint, preset.VoiceOverHelpTagSound}},
+		{preset.VoiceOverHelpTagsDoNothing, []string{"Save", "button", onPage("button"), buttonHint}},
+		{preset.VoiceOverHelpTagsSpeakNotification, []string{"Save", "button", onPage("button"), buttonHint, preset.VoiceOverHelpTagSound}},
 	} {
 		SetVoiceOverHelpTags(b, c.tags)
 		focusOn("start")
 		nvda, vo, _ = browseStep(t, b, press("Tab"))
 		check("help tags "+string(c.tags), nvda, vo, []string{"Save", "button", "Saves the draft"}, c.want)
 		nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
-		check("VO+Shift+N, help tags "+string(c.tags), nvda, vo, []string{}, []string{buttonHint, "Saves the draft"})
+		check("VO+Shift+N, help tags "+string(c.tags), nvda, vo, []string{}, []string{onPage("button"), buttonHint, "Saves the draft"})
 		nvda, vo, _ = browseStep(t, b, press("VO+Shift+H"))
 		check("VO+Shift+H, help tags "+string(c.tags), nvda, vo, []string{}, []string{"Saves the draft"})
 	}
@@ -255,19 +266,19 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 		key  string
 		want []string
 	}{
-		{"VO+Shift+N", []string{linkHint}},
-		{"VO+ArrowRight", []string{"Section", "heading level 2"}},
-		{"VO+Shift+N", []string{}},
+		{"VO+Shift+N", []string{onPage("link"), linkHint}},
+		{"VO+ArrowRight", []string{"Section", "heading level 2", onPage("heading level 2")}},
+		{"VO+Shift+N", []string{onPage("heading level 2")}},
 		{"VO+Shift+H", []string{}},
-		{"VO+ArrowRight", []string{"Fake button", "button", buttonHint}},
-		{"VO+Shift+N", []string{buttonHint}},
-		{"VO+ArrowRight", []string{"list", "2 items", listHint}},
-		{"VO+Shift+N", []string{listHint}},
+		{"VO+ArrowRight", []string{"Fake button", "button", onPage("button"), buttonHint}},
+		{"VO+Shift+N", []string{onPage("button"), buttonHint}},
+		{"VO+ArrowRight", []string{"list", "2 items", onPage("list"), listHint}},
+		{"VO+Shift+N", []string{onPage("list"), listHint}},
 		{"VO+ArrowRight", []string{"bullet", "Apples", "1 of 2"}},
 		{"VO+Shift+N", []string{}},
 		{"VO+ArrowRight", []string{"bullet", "Pears", "2 of 2"}},
-		{"VO+ArrowRight", []string{"Small", "unselected", "radio button", "1 of 1", radioHint}},
-		{"VO+Shift+N", []string{radioHint}},
+		{"VO+ArrowRight", []string{"Small", "unselected", "radio button", "1 of 1", onPage("radio button"), radioHint}},
+		{"VO+Shift+N", []string{onPage("radio button"), radioHint}},
 	} {
 		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
 			t.Errorf("%s: VoiceOver %q, want %q", s.key, vo, s.want)
@@ -282,14 +293,14 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 		want []string
 	}{
 		{"VO+ArrowRight", []string{"End"}},
-		{"VO+ArrowRight", []string{"Help", "button", buttonHint}},
-		{"VO+Shift+N", []string{buttonHint, "Opens help"}},
+		{"VO+ArrowRight", []string{"Help", "button", onPage("button"), buttonHint}},
+		{"VO+Shift+N", []string{onPage("button"), buttonHint, "Opens help"}},
 		{"VO+Shift+H", []string{"Opens help"}},
 		// A stepper and a splitter the cursor lands on: their instructions.
-		{"VO+ArrowRight", []string{"Seats", "2", "stepper", stepperHint}},
-		{"VO+Shift+N", []string{stepperHint}},
-		{"VO+ArrowRight", []string{"Panes", "50", "splitter", splitterHint}},
-		{"VO+Shift+N", []string{splitterHint}},
+		{"VO+ArrowRight", []string{"Seats", "2", "stepper", onPage("stepper"), stepperHint}},
+		{"VO+Shift+N", []string{onPage("stepper"), stepperHint}},
+		{"VO+ArrowRight", []string{"Panes", "50", "splitter", onPage("splitter"), splitterHint}},
+		{"VO+Shift+N", []string{onPage("splitter"), splitterHint}},
 	} {
 		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
 			t.Errorf("help tags do nothing, %s: VoiceOver %q, want %q", s.key, vo, s.want)

@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.230.0] - 2026-12-08
+
+### Added
+- VoiceOver's hint now starts with where the item is: "You are currently on a <role>, inside of <container>." (`voiceOverLocation` in `preset/hints.go`), spoken as an item of its own before the instructions and the help tag, after a pause and by VO+Shift+N. A focused link's hint is "You are currently on a link, inside of HTML content.", "To click this link, press Control-Option-Space."
+  - Every item VoiceOver lands on gets it: one with no instructions too. A heading, a landmark, an image or a read-only field now has a hint ("You are currently on a content information, inside of HTML content." for a `<footer>` reached from the rotor or Quick Nav), and VO+Shift+N reads it rather than saying the item has none
+  - The role is the item's as VoiceOver speaks it (`roleWord`: "link", "heading level 2", "content information"; "group" for a group with none). An item VoiceOver speaks no role for (static text, a list item, a cell, an option) has no such sentence: what VoiceOver says for it isn't recorded
+  - The container is the nearest ancestor VoiceOver reads as a group (`preset.VoiceOverGroupRoles`, moved from the session's `voGroupRoles`) with a role word, so a row is passed over for its table; else the web area, "HTML content", Chrome's AXRoleDescription for it (Safari's is "web content"), a frame's document too. It is taken from `FocusedElement.Context` (with the focused element itself for an active descendant); an item the VoiceOver cursor reaches without focus (VO arrows, the rotor, Quick Nav, VO+Shift+N) has its ancestors from VoiceOver's tree or the browse buffer (`voInTree`, `voInBuffer`). Low confidence on which ancestor VoiceOver names, kept in one place (`voiceOverContainer`)
+  - A group keeps its "To start interacting with the items in this <role>…" after the sentence; the help tag stays last
+  - The article is always "a", the only one recorded ("a content information", "a group"), so "a image" (low confidence); the recordings' other form, "You are currently in a group." with no container, isn't modelled
+  - Sources (medium confidence): [The Gymnasium](https://thegymnasium.com/take5/introduction-to-screen-readers-using-voiceover) ("You are currently on a content information, inside of web content.") and [egghead](https://egghead.io/lessons/screen-reader-navigate-a-webpage-with-voiceover-in-safari) ("You are currently on web content. To enter the web area, press Control-Option-Shift-Down Arrow."), both VoiceOver with Safari
+  - NVDA is unchanged: it has no hints
+- `TestVoiceOverHintLocation`, `TestVoAsGroupHint` (containers from VoiceOver's tree) and the VoiceOver browser tests cover it; the native `<select>` transcripts (`testdata/select*.golden`) have the sentence
+
+### Changed
+- The README's hints section and the agent's screen reader guide (`agent/SCREEN_READER.md`) describe the sentence
+
 ## [0.229.2] - 2026-12-08
 
 ### Changed
@@ -127,7 +143,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TestSettingsPanel`, `TestE2ENVDASettingsPanels`, `TestE2EReportDetails` and `TestE2EReportAriaDescription` cover it: unchecking "Report aria-description always" there and pressing OK stops browse mode reading an `aria-description` by line
 
 ### Changed
-- The README's settings panels paragraph lists the Advanced panel's controls instead of naming Advanced among the categories with none
 
 ## [0.223.0] - 2026-12-08
 
@@ -2794,6 +2809,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.230.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.229.2...v0.230.0
 [0.229.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.229.1...v0.229.2
 [0.229.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.229.0...v0.229.1
 [0.229.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.228.0...v0.229.0

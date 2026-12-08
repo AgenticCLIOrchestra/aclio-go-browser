@@ -74,13 +74,13 @@ func TestE2EFrames(t *testing.T) {
 		nvda, vo  []string
 		frameName string // Focused's frame afterwards
 	}{
-		{"Tab", []string{"Same", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button", buttonHint}, "Same"},
-		{"Tab", []string{"Cross", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button", buttonHint}, "Cross"},
+		{"Tab", []string{"Same", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button", onPage("button"), buttonHint}, "Same"},
+		{"Tab", []string{"Cross", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button", onPage("button"), buttonHint}, "Cross"},
 		{"Enter", []string{"Clicked cross"}, []string{"Clicked cross"}, "Cross"}, // its live region
 		{"NVDA+Tab", []string{"Inner button", "button", "focused"}, nil, "Cross"},
 		{"NVDA+ArrowUp", []string{"Inner button"}, nil, "Cross"},
-		{"Shift+Tab", []string{"Same", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button", buttonHint}, "Same"},
-		{"Shift+Tab", []string{"Before", "button"}, []string{"Before", "button", buttonHint}, ""},
+		{"Shift+Tab", []string{"Same", "frame", "Inner", "document", "Inner button", "button"}, []string{"Inner button", "button", onPage("button"), buttonHint}, "Same"},
+		{"Shift+Tab", []string{"Before", "button"}, []string{"Before", "button", onIn("button", "main"), buttonHint}, ""},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
 		if !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) && len(vo)+len(c.vo) > 0 {

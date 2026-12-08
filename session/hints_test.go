@@ -62,7 +62,7 @@ func TestVoAsGroupHint(t *testing.T) {
 	})
 	list := &preset.FocusedElement{Role: ptrStr("list"), Name: ptrStr("Fruit")}
 	got := voAsGroup(tr, tr.byID["2"], list)
-	want := []string{"To start interacting with the items in this list, press Control-Option-Shift-Down Arrow."}
+	want := []string{"You are currently on a list, inside of HTML content.", "To start interacting with the items in this list, press Control-Option-Shift-Down Arrow."}
 	if h := preset.VoiceOverItemHint(got); !reflect.DeepEqual(h, want) {
 		t.Errorf("list group: hint %q, want %q", h, want)
 	}
@@ -70,11 +70,11 @@ func TestVoAsGroupHint(t *testing.T) {
 		t.Error("voAsGroup changed the element it was given")
 	}
 	empty := &preset.FocusedElement{Role: ptrStr("list"), Name: ptrStr("")}
-	if g := voAsGroup(tr, tr.byID["4"], empty); g.VoiceOverGroup || preset.VoiceOverItemHint(g) != nil {
+	if g := voAsGroup(tr, tr.byID["4"], empty); g.VoiceOverGroup || !reflect.DeepEqual(preset.VoiceOverItemHint(g), []string{"You are currently on a list, inside of HTML content."}) {
 		t.Errorf("empty list: marked %v, hint %q", g.VoiceOverGroup, preset.VoiceOverItemHint(g))
 	}
 	radio := &preset.FocusedElement{Role: ptrStr("radio"), Name: ptrStr("Small")}
-	want = []string{"To select this radio button, press Control-Option-Space."}
+	want = []string{"You are currently on a radio button, inside of HTML content.", "To select this radio button, press Control-Option-Space."}
 	if h := preset.VoiceOverItemHint(voAsGroup(tr, tr.byID["5"], radio)); !reflect.DeepEqual(h, want) {
 		t.Errorf("radio: hint %q, want %q", h, want)
 	}
@@ -102,9 +102,44 @@ func TestVoAsGroupHint(t *testing.T) {
 		{"4", &preset.FocusedElement{ChromeRole: "DescriptionList", Name: ptrStr("")}, "definition list"},
 		{"6", &preset.FocusedElement{Role: ptrStr("group"), Name: ptrStr(""), AXState: preset.AXState{DetailsElement: true}}, "details"},
 	} {
-		want := []string{"To start interacting with the items in this " + c.role + ", press Control-Option-Shift-Down Arrow."}
+		want := []string{"You are currently on a " + c.role + ", inside of HTML content.", "To start interacting with the items in this " + c.role + ", press Control-Option-Shift-Down Arrow."}
 		if h := preset.VoiceOverItemHint(voAsGroup(tr, tr.byID[c.id], c.fe)); !reflect.DeepEqual(h, want) {
 			t.Errorf("%s group: hint %q, want %q", c.role, h, want)
 		}
+	}
+	// An item read alone has no context: the hint names the group VoiceOver's
+	// tree has it in (voInTree), the web area at the top, a row's table
+	// (a row has no role word), a <dl> by its internal role.
+	tr = voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "Shop", "2", "5", "8"),
+		voAXNode("2", "navigation", false, "Site", "3"),
+		voAXNode("3", "list", false, "", "4"),
+		voAXNode("4", "listitem", false, "", "4l"),
+		voAXNode("4l", "link", false, "Home"),
+		voAXNode("5", "table", false, "People", "6"),
+		voAXNode("6", "row", false, "", "7"),
+		voAXNode("7", "cell", false, "", "7b"),
+		voAXNode("7b", "button", false, "Edit"),
+		voAXNode("8", "DescriptionList", true, "", "9"),
+		voAXNode("9", "heading", false, "Tea"),
+	})
+	link := &preset.FocusedElement{Role: ptrStr("link"), Name: ptrStr("Home")}
+	for _, c := range []struct {
+		id   string
+		fe   *preset.FocusedElement
+		want string
+	}{
+		{"4l", link, "You are currently on a link, inside of list."},
+		{"3", &preset.FocusedElement{Role: ptrStr("list"), Name: ptrStr("")}, "You are currently on a list, inside of navigation."},
+		{"2", &preset.FocusedElement{Role: ptrStr("navigation"), Name: ptrStr("Site")}, "You are currently on a navigation, inside of HTML content."},
+		{"7b", &preset.FocusedElement{Role: ptrStr("button"), Name: ptrStr("Edit")}, "You are currently on a button, inside of table."},
+		{"9", &preset.FocusedElement{Role: ptrStr("heading"), Name: ptrStr("Tea")}, "You are currently on a heading, inside of definition list."},
+	} {
+		if h := preset.VoiceOverItemHint(voInTree(tr, tr.byID[c.id], voAsGroup(tr, tr.byID[c.id], c.fe))); len(h) == 0 || h[0] != c.want {
+			t.Errorf("%s: hint %q, want %q first", c.id, h, c.want)
+		}
+	}
+	if link.Context != nil {
+		t.Error("voInTree changed the element it was given")
 	}
 }

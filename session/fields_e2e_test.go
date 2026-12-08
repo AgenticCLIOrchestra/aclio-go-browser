@@ -53,14 +53,14 @@ func TestE2EFieldProperties(t *testing.T) {
 	// mode, where VoiceOver speaks too.
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	for _, c := range []struct{ nvda, vo []string }{
-		{[]string{"main landmark", "Skip", "link"}, []string{"main", "Skip", "link", linkHint}},
-		{[]string{"Other", "link", "visited"}, []string{"Other", "visited", "link", linkHint}},
-		{[]string{"Home", "link", "visited", "current page"}, []string{"Home", "visited", "current page", "link", linkHint}},              // the page itself is visited
-		{[]string{"Email", "edit", "name at example dot com", "blank"}, []string{"Email", "name at example.com", "edit text", fieldHint}}, // NVDA's symbol level, "some"; then its empty text
-		{[]string{"Password", "edit", "protected", "blank"}, []string{"Password", "secure edit text", fieldHint}},
-		{[]string{"Notes", "edit", "multi line", "blank"}, []string{"Notes", "edit text", fieldHint}},
-		{[]string{"Code", "edit", "invalid entry", "Code must be 6 digits", "selected 12"}, []string{"Code", "12", "invalid data", "edit text", fieldHint}}, // Tab selects its text; NVDA reads it last
-		{[]string{"Save", "button", "Control plus S", "has comment"}, []string{"Save", "button", "Control plus S", buttonHint}},                             // the shortcut's "+" said by both readers' symbol levels
+		{[]string{"main landmark", "Skip", "link"}, []string{"main", "Skip", "link", onIn("link", "main"), linkHint}},
+		{[]string{"Other", "link", "visited"}, []string{"Other", "visited", "link", onIn("link", "main"), linkHint}},
+		{[]string{"Home", "link", "visited", "current page"}, []string{"Home", "visited", "current page", "link", onIn("link", "main"), linkHint}},                   // the page itself is visited
+		{[]string{"Email", "edit", "name at example dot com", "blank"}, []string{"Email", "name at example.com", "edit text", onIn("edit text", "main"), fieldHint}}, // NVDA's symbol level, "some"; then its empty text
+		{[]string{"Password", "edit", "protected", "blank"}, []string{"Password", "secure edit text", onIn("secure edit text", "main"), fieldHint}},
+		{[]string{"Notes", "edit", "multi line", "blank"}, []string{"Notes", "edit text", onIn("edit text", "main"), fieldHint}},
+		{[]string{"Code", "edit", "invalid entry", "Code must be 6 digits", "selected 12"}, []string{"Code", "12", "invalid data", "edit text", onIn("edit text", "main"), fieldHint}}, // Tab selects its text; NVDA reads it last
+		{[]string{"Save", "button", "Control plus S", "has comment"}, []string{"Save", "button", "Control plus S", onIn("button", "main"), buttonHint}},                                // the shortcut's "+" said by both readers' symbol levels
 	} {
 		if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) {
 			t.Errorf("Tab: NVDA %q VoiceOver %q, want NVDA %q VoiceOver %q", nvda, vo, c.nvda, c.vo)
@@ -242,7 +242,7 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 	if want := []string{"Born", "date edit", month.name, "spin button", month.value}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("Tab to the date input: NVDA %q, want %q", nvda, want)
 	}
-	if want := []string{"Born", "date picker", fieldHint}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"Born", "date picker", onPage("date picker"), fieldHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("Tab to the date input: VoiceOver %q, want %q", vo, want)
 	}
 	voKeepsInput := func(when string) {
@@ -289,11 +289,11 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 		sel      string
 		nvda, vo []string
 	}{
-		{`[aria-label="At"]`, []string{"At", "grouping", "Hours Hours", "spin button", "0"}, []string{"At", "time field", fieldHint}},
+		{`[aria-label="At"]`, []string{"At", "grouping", "Hours Hours", "spin button", "0"}, []string{"At", "time field", onPage("time field"), fieldHint}},
 		{`[aria-label="Ink"]`, []string{"Ink", "color chooser", "0 percent red 0 percent green 0 percent blue"}, nil},
-		{`[role="timer"]`, []string{"Countdown", "clock"}, []string{"Countdown", "timer"}},
-		{`[role="comment"] button`, []string{"comment", "Reply", "button"}, []string{"Reply", "button", buttonHint}},
-		{`[role="suggestion"] button`, []string{"suggestion", "inserted", "Accept", "button"}, []string{"Accept", "button", buttonHint}},
+		{`[role="timer"]`, []string{"Countdown", "clock"}, []string{"Countdown", "timer", onPage("timer")}},
+		{`[role="comment"] button`, []string{"comment", "Reply", "button"}, []string{"Reply", "button", onPage("button"), buttonHint}},
+		{`[role="suggestion"] button`, []string{"suggestion", "inserted", "Accept", "button"}, []string{"Accept", "button", onPage("button"), buttonHint}},
 	} {
 		if err := b.active.Focus(c.sel); err != nil {
 			t.Fatal(err)

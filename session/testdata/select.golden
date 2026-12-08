@@ -2,7 +2,7 @@
 # closed: stepping
 
 ## reset, Tab onto the select
-VoiceOver: ["main" "Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["main" "Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["main landmark" "Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -74,7 +74,7 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[\"keydown
 focused: role combobox, name "Fruit", value "Apples", expanded false
 
 ## re-read: Shift+Tab, Tab
-VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[\"keydown Shift\",\"keydown Tab\"]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -82,7 +82,7 @@ focused: role combobox, name "Fruit", value "Apples", expanded false
 # closed: type-ahead
 
 ## reset, Tab onto the select
-VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -100,7 +100,7 @@ page: "{\"value\":\"Figs\",\"index\":5,\"focused\":\"s\",\"events\":[\"keydown d
 focused: role combobox, name "Fruit", value "Figs", expanded false
 
 ## re-read: Shift+Tab, Tab
-VoiceOver: ["Before" "button" "form" "Figs" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Figs" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Figs" "collapsed"]
 page: "{\"value\":\"Figs\",\"index\":5,\"focused\":\"s\",\"events\":[\"keydown Shift\",\"keydown Tab\"]}"
 focused: role combobox, name "Fruit", value "Figs", expanded false
@@ -108,7 +108,7 @@ focused: role combobox, name "Fruit", value "Figs", expanded false
 # opening with Space, ArrowDown, Escape
 
 ## reset, Tab onto the select
-VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -138,7 +138,7 @@ page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Da
 focused: role combobox, name "Fruit", value "Dates", expanded false
 
 ## re-read: Shift+Tab, Tab
-VoiceOver: ["Before" "button" "form" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Dates" "collapsed"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"keydown Shift\",\"keydown Tab\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false
@@ -146,7 +146,7 @@ focused: role combobox, name "Fruit", value "Dates", expanded false
 # opening with Enter, ArrowDown, Escape
 
 ## reset, Tab onto the select
-VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -176,7 +176,7 @@ page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Da
 focused: role combobox, name "Fruit", value "Dates", expanded false
 
 ## re-read: Shift+Tab, Tab
-VoiceOver: ["Before" "button" "form" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Dates" "collapsed"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"keydown Shift\",\"keydown Tab\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false
@@ -184,7 +184,7 @@ focused: role combobox, name "Fruit", value "Dates", expanded false
 # opening with F4, ArrowDown, Escape
 
 ## reset, Tab onto the select
-VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -214,7 +214,7 @@ page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Da
 focused: role combobox, name "Fruit", value "Dates", expanded false
 
 ## re-read: Shift+Tab, Tab
-VoiceOver: ["Before" "button" "form" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Dates" "collapsed"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"keydown Shift\",\"keydown Tab\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false
@@ -222,7 +222,7 @@ focused: role combobox, name "Fruit", value "Dates", expanded false
 # opening with Alt+ArrowDown, ArrowDown, Escape
 
 ## reset, Tab onto the select
-VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -252,7 +252,7 @@ page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Da
 focused: role combobox, name "Fruit", value "Dates", expanded false
 
 ## re-read: Shift+Tab, Tab
-VoiceOver: ["Before" "button" "form" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Dates" "collapsed"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"keydown Shift\",\"keydown Tab\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false
@@ -260,7 +260,7 @@ focused: role combobox, name "Fruit", value "Dates", expanded false
 # opening with Alt+ArrowUp, ArrowDown, Escape
 
 ## reset, Tab onto the select
-VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -290,7 +290,7 @@ page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Da
 focused: role combobox, name "Fruit", value "Dates", expanded false
 
 ## re-read: Shift+Tab, Tab
-VoiceOver: ["Before" "button" "form" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Dates" "collapsed"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"keydown Shift\",\"keydown Tab\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false
@@ -298,7 +298,7 @@ focused: role combobox, name "Fruit", value "Dates", expanded false
 # open, move, Enter
 
 ## reset, Tab onto the select
-VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -328,7 +328,7 @@ page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Da
 focused: role combobox, name "Fruit", value "Dates", expanded false
 
 ## re-read: Shift+Tab, Tab
-VoiceOver: ["Before" "button" "form" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Dates" "collapsed"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"keydown Shift\",\"keydown Tab\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false
@@ -336,7 +336,7 @@ focused: role combobox, name "Fruit", value "Dates", expanded false
 # open, move, Space
 
 ## reset, Tab onto the select
-VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -360,7 +360,7 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded true, active descendant option "Bananas"
 
 ## re-read: Shift+Tab, Tab
-VoiceOver: ["Bananas" "collapsed" "Showing Bananas" "After" "button" "To click this button, press Control-Option-Space."]
+VoiceOver: ["Bananas" "collapsed" "Showing Bananas" "After" "button" "You are currently on a button, inside of main." "To click this button, press Control-Option-Space."]
 NVDA: ["Bananas" "collapsed" "Showing Bananas" "After" "button"]
 page: "{\"value\":\"Bananas\",\"index\":1,\"focused\":\"after\",\"events\":[\"input Bananas\",\"change Bananas\",\"keydown Tab\"]}"
 focused: role button, name "After", value "-", expanded -
@@ -368,7 +368,7 @@ focused: role button, name "After", value "-", expanded -
 # open, move, Alt+ArrowUp
 
 ## reset, Tab onto the select
-VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -392,7 +392,7 @@ page: "{\"value\":\"Bananas\",\"index\":1,\"focused\":\"s\",\"events\":[\"input 
 focused: role combobox, name "Fruit", value "Bananas", expanded false
 
 ## re-read: Shift+Tab, Tab
-VoiceOver: ["Before" "button" "form" "Bananas" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Bananas" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Bananas" "collapsed"]
 page: "{\"value\":\"Bananas\",\"index\":1,\"focused\":\"s\",\"events\":[\"keydown Shift\",\"keydown Tab\"]}"
 focused: role combobox, name "Fruit", value "Bananas", expanded false
@@ -400,7 +400,7 @@ focused: role combobox, name "Fruit", value "Bananas", expanded false
 # open, End, Home, PageDown
 
 ## reset, Tab onto the select
-VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -436,7 +436,7 @@ page: "{\"value\":\"Figs\",\"index\":5,\"focused\":\"s\",\"events\":[\"input Fig
 focused: role combobox, name "Fruit", value "Figs", expanded false
 
 ## re-read: Shift+Tab, Tab
-VoiceOver: ["Before" "button" "form" "Figs" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Figs" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Figs" "collapsed"]
 page: "{\"value\":\"Figs\",\"index\":5,\"focused\":\"s\",\"events\":[\"keydown Shift\",\"keydown Tab\"]}"
 focused: role combobox, name "Fruit", value "Figs", expanded false
@@ -444,7 +444,7 @@ focused: role combobox, name "Fruit", value "Figs", expanded false
 # open, move, Tab away
 
 ## reset, Tab onto the select
-VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -468,7 +468,7 @@ page: "{\"value\":\"Bananas\",\"index\":1,\"focused\":\"s\",\"events\":[\"input 
 focused: role combobox, name "Fruit", value "Bananas", expanded false
 
 ## Shift+Tab
-VoiceOver: ["Before" "button" "To click this button, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "You are currently on a button, inside of main." "To click this button, press Control-Option-Space."]
 NVDA: ["Before" "button"]
 page: "{\"value\":\"Bananas\",\"index\":1,\"focused\":\"before\",\"events\":[\"keydown Shift\",\"keydown Tab\"]}"
 focused: role button, name "Before", value "-", expanded -
@@ -476,7 +476,7 @@ focused: role button, name "Before", value "-", expanded -
 # open, type-ahead, Enter
 
 ## reset, Tab onto the select
-VoiceOver: ["form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -500,7 +500,7 @@ page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"input Da
 focused: role combobox, name "Fruit", value "Dates", expanded false
 
 ## re-read: Shift+Tab, Tab
-VoiceOver: ["Before" "button" "form" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Dates" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Dates" "collapsed"]
 page: "{\"value\":\"Dates\",\"index\":3,\"focused\":\"s\",\"events\":[\"keydown Shift\",\"keydown Tab\"]}"
 focused: role combobox, name "Fruit", value "Dates", expanded false
@@ -508,7 +508,7 @@ focused: role combobox, name "Fruit", value "Dates", expanded false
 # NVDA browse mode
 
 ## reset, Tab onto the select
-VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -520,7 +520,7 @@ page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"before\",\"events\":[]}"
 focused: role button, name "Before", value "-", expanded -
 
 ## Tab
-VoiceOver: ["form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["(sound: focus mode)" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false
@@ -577,7 +577,7 @@ focused: role combobox, name "Fruit", value "Elderberries", expanded false
 # NVDA on-demand speech mode
 
 ## reset, Tab onto the select
-VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "To display a list of options, press Control-Option-Space."]
+VoiceOver: ["Before" "button" "form" "Apples" "Fruit" "menu pop-up" "collapsed" "button" "You are currently on a button, inside of form." "To display a list of options, press Control-Option-Space."]
 NVDA: ["Before" "button" "Fruit" "combo box" "Apples" "collapsed"]
 page: "{\"value\":\"Apples\",\"index\":0,\"focused\":\"s\",\"events\":[]}"
 focused: role combobox, name "Fruit", value "Apples", expanded false

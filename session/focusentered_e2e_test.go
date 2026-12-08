@@ -64,9 +64,9 @@ func TestE2EFocusEnteredTableCell(t *testing.T) {
 	for _, s := range []struct {
 		vo, nvda []string
 	}{
-		{[]string{"People", "table", "3 rows, 2 columns", "Ann", "link", linkHint}, []string{"People", "table", "Ann", "row 2", "Name", "column 1", "Ann", "link"}},
-		{[]string{"Write", "link", linkHint}, []string{"Write", "Mail", "column 2", "Write", "link"}},
-		{[]string{"Bob", "link", linkHint}, []string{"Bob", "row 3", "Name", "column 1", "Bob", "link"}},
+		{[]string{"People", "table", "3 rows, 2 columns", "Ann", "link", onIn("link", "table"), linkHint}, []string{"People", "table", "Ann", "row 2", "Name", "column 1", "Ann", "link"}},
+		{[]string{"Write", "link", onIn("link", "table"), linkHint}, []string{"Write", "Mail", "column 2", "Write", "link"}},
+		{[]string{"Bob", "link", onIn("link", "table"), linkHint}, []string{"Bob", "row 3", "Name", "column 1", "Bob", "link"}},
 	} {
 		do(t, b, press("Tab"))
 		last := s.nvda[len(s.nvda)-1]
@@ -165,7 +165,7 @@ func TestE2EFocusEnteredStates(t *testing.T) {
 	if want := []string{"Save", "button", "Control plus S"}; !reflect.DeepEqual(nvda, want) { // NVDA's symbol level, "some"
 		t.Errorf("Save: NVDA %q, want %q", nvda, want)
 	}
-	if want := []string{"Save", "button", "Control plus S", buttonHint}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"Save", "button", "Control plus S", onPage("button"), buttonHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("Save: VoiceOver %q, want %q", vo, want)
 	}
 }
