@@ -854,6 +854,38 @@ func TestVoiceOverKeys(t *testing.T) {
 			t.Errorf("%s: physical key %q, want %q", c.key, got, c.physical)
 		}
 	}
+	// VO+Slash's label field takes typed characters, Space and Backspace,
+	// as the Find field does; other keys aren't typed into it.
+	field := ""
+	for _, s := range []string{"Shift+c", "l", "o", "s", "Space", "x", "Backspace", "Backspace"} {
+		if !voFieldEdit(&field, parseKey(s)) {
+			t.Errorf("voFieldEdit(%s) didn't type", s)
+		}
+	}
+	if field != "Clos" {
+		t.Errorf("label field %q, want \"Clos\"", field)
+	}
+	if voFieldEdit(&field, parseKey("Enter")) || voFieldEdit(&field, parseKey("ArrowLeft")) || field != "Clos" {
+		t.Errorf("Enter or ArrowLeft typed into the label field: %q", field)
+	}
+	// A custom label names VoiceOver's copy of the element, per tab and URL
+	// (its fragment aside); the element itself, which NVDA reads, keeps its
+	// name.
+	page := &fakePage{url: "http://x/a#top"}
+	la := &announcer{vo: &voState{}, page: page}
+	voLabelsOf(la, true)[7] = "Close"
+	page.url = "http://x/a#other"
+	fe := &preset.FocusedElement{NodeID: 7}
+	if got := voLabelled(la, fe); got == fe || got.Name == nil || *got.Name != "Close" || fe.Name != nil {
+		t.Errorf("voLabelled: %+v (original name %v), want a copy named Close", got, fe.Name)
+	}
+	if other := (&preset.FocusedElement{NodeID: 8}); voLabelled(la, other) != other {
+		t.Error("voLabelled changed an unlabelled element")
+	}
+	page.url = "http://x/b"
+	if got := voLabelled(la, fe); got != fe {
+		t.Error("voLabelled used another URL's label")
+	}
 	// Fn with an arrow is the key it stands for on a Mac keyboard (Apple's
 	// "VO-Fn-Left Arrow" for VO-Home, and so on): the same gesture (so
 	// repeats count across both spellings), keys, and command; Fn with a
@@ -904,6 +936,7 @@ func TestVoiceOverKeys(t *testing.T) {
 		"VO+Fn+Command+F5":       "Move the mouse pointer to the VoiceOver cursor",
 		"VO+Command+Shift+Space": "Perform a sticky mouse down or mouse up",
 		"VO+|":                   "Jump to the sort button in a column header",
+		"VO+Slash":               "Create a custom label", "VO+/": "Create a custom label",
 		// Hot spots, in any of the ways a caller may write the number key,
 		// and the window spot keys.
 		"VO+Shift+1": "Set or remove hot spot 1", "VO+!": "Set or remove hot spot 1", "VO+Shift+Digit1": "Set or remove hot spot 1",

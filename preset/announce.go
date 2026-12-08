@@ -317,7 +317,14 @@ func AnnounceAllSince(cur, voiceOverPrev, nvdaPrev *FocusedElement, lang Languag
 // AnnounceAllSinceWith is AnnounceAllSince with VoiceOver's settings o
 // (AnnounceWith); NVDA's speech doesn't depend on them.
 func AnnounceAllSinceWith(cur, voiceOverPrev, nvdaPrev *FocusedElement, lang Language, o VoiceOverOptions, nvda *nvdalocale.Locale, s *NVDASettings) []Announcement {
-	return mergeFeeds(AnnounceWith(cur, voiceOverPrev, lang, o), AnnounceNVDA(nvda, s, cur, nvdaPrev))
+	return AnnounceEachSinceWith(cur, voiceOverPrev, cur, nvdaPrev, lang, o, nvda, s)
+}
+
+// AnnounceEachSinceWith is AnnounceAllSinceWith when VoiceOver reads the
+// focused element as voiceOverCur (named by its custom label, say) and NVDA
+// as nvdaCur.
+func AnnounceEachSinceWith(voiceOverCur, voiceOverPrev, nvdaCur, nvdaPrev *FocusedElement, lang Language, o VoiceOverOptions, nvda *nvdalocale.Locale, s *NVDASettings) []Announcement {
+	return mergeFeeds(AnnounceWith(voiceOverCur, voiceOverPrev, lang, o), AnnounceNVDA(nvda, s, nvdaCur, nvdaPrev))
 }
 
 // mergeFeeds marks each item of voiceOver and nvda with who says it, keeping

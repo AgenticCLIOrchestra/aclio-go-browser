@@ -1294,8 +1294,17 @@ From Apple's VoiceOver guide (navigation and general commands):
 - **VO+Fn+F7** reads the date and time, in macOS's long format: "Sunday, December 6, 2026 at 3:45 PM". Twice and three
   times (VO-Fn-F7-F7, VO-Fn-F7-F7-F7) it reads the Mac's battery and network status: the simulation has neither, so
   VoiceOver says nothing and the result says so.
-- **VO+Slash** ("Create a custom label", [cpvokys07](https://support.apple.com/guide/voiceover/cpvokys07/mac)) is not
-  simulated: nothing is said, and the result says so.
+- **VO+Slash** ("Create a custom label", [cpvokys07](https://support.apple.com/guide/voiceover/cpvokys07/mac);
+  [vo27942](https://support.apple.com/guide/voiceover/vo27942/mac)) opens a label field for the element or link in the
+  VoiceOver cursor (`session/volabel.go`): VoiceOver says "Label" (low confidence: Apple prints no words for the
+  dialog, `voWords`). Typed keys and `type` actions go into it, Return saves the label, Escape cancels; VO keys stay
+  VoiceOver's. While the label exists VoiceOver says it in place of the element's accessible name: focus speech, the
+  VoiceOver cursor, VO+Fn+F3, the rotor and the Item Chooser (an unnamed icon button labelled "Close" is "Close",
+  "button"). Labels are kept per tab and URL (its fragment aside), by the element's backendDOMNodeId, as hot spots are,
+  for the session: an element the page replaces loses its label, as Apple says a moved one may. VO+Slash on a labelled
+  element renames it; saving an empty field removes the label (Apple documents neither: low confidence). "You can't
+  create labels for toolbars or groups": on one, no field opens, nothing is said, and the result says so. The page,
+  the DOM and NVDA's speech are untouched.
 - **VO+Tab** makes VoiceOver ignore the next key: a VO key then reaches the page as the keys it is, Control+Alt with
   it ("Control+Alt+z"); any other key goes on as ever.
 

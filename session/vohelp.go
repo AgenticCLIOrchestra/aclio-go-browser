@@ -156,6 +156,7 @@ var voCommandTable = slices.Concat([]voCommand{
 	{"VO+Backslash", "Interaction", "Open or close a disclosure triangle"},
 	{"VO+Command+Space", "Interaction", "Open the Actions menu"},
 	{"VO+Command+Slash", "Interaction", "Read additional content, when available"},
+	{"VO+Slash", "Interaction", "Create a custom label"}, // volabel.go
 	{"VO+Shift+L", "Interaction", "Describe an image or photo"},
 	{"VO+Shift+M", "Interaction", "Open a shortcut menu"},
 	{"VO+Shift+Escape", "Interaction", "Jump to the top level of an app"},
