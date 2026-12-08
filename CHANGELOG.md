@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.233.0] - 2026-12-08
+
+### Added
+- VoiceOver's hint now announces an item's HTML `accesskey`: "Access key available: S" as an item of its own, after the instructions and before the help tag (`accessKeyOf`, `preset.VoiceOverAccessKey` in `preset/hints.go`), as Apple's "Use access keys" has it (VoiceOver Utility > Verbosity > Hints) and Chromium gives VoiceOver the key as `AXAccessKey`. `<a href=x accesskey=s>Home</a>`'s hint is "You are currently on a link, inside of HTML content.", "To click this link, press Control-Option-Space.", "Access key available: S"
+  - The key is taken as written, trimmed and upper-cased as in Apple's example (low confidence, as is the place)
+  - The session reads the attribute from the DOM into `AXState.AccessKey` (not in the JSON) for the focused element, its active descendant and the item the VoiceOver cursor lands on (`domRole` in `session/snapshot.go`)
+  - It follows the hint's rules: spoken after the pause, dropped by a key, read again by VO+Shift+N, silent with `Preset.VoiceOverHintsOff`. Focus speech, the rotor and the Item Chooser don't say it; NVDA (focus, browse mode, the Elements List) is unchanged
+- `TestVoiceOverHintAccessKey`; `TestE2EVoiceOverHints` gains a focused link with an accesskey, `TestE2EVoiceOverCursorHints` one VO+ArrowRight lands on; README's hints paragraph describes it
+
 ## [0.232.1] - 2026-12-08
 
 ### Fixed
@@ -2873,6 +2882,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.233.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.232.1...v0.233.0
 [0.232.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.232.0...v0.232.1
 [0.232.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.231.0...v0.232.0
 [0.231.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.4...v0.231.0

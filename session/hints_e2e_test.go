@@ -47,6 +47,7 @@ const hintsPage = `<!doctype html><title>Hints</title>
 <div id="seats" role="spinbutton" tabindex="0" aria-label="Seats" aria-valuemin="1" aria-valuemax="9" aria-valuenow="2"></div>
 <input type="number" aria-label="Age" value="3">
 <div id="panes" role="separator" tabindex="0" aria-label="Panes" aria-valuenow="50"></div>
+<p><a href="#h" id="home" accesskey="s">Home</a></p>
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`
 
 func hintsServer(t *testing.T) *httptest.Server {
@@ -180,6 +181,27 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		check(c.what+" VO+Shift+N", nvda, vo, []string{}, c.hint)
 	}
 
+	// A link with an accesskey (Chromium's AXAccessKey): "Access key
+	// available: S" after its instructions, the key upper-cased. VO+Shift+N
+	// reads it, hints off leaves it out, a key in the same batch drops it.
+	// Focus speech (both readers) has the "Alt+s" Chromium gives as the key
+	// shortcuts, as before; NVDA reads the link as before.
+	accessHint := []string{onPage("link"), linkHint, "Access key available: S"}
+	nvda, vo, _ = browseStep(t, b, press("Tab"))
+	check("accesskey link", nvda, vo, []string{"Home", "link", "Alt plus s"}, append([]string{"Home", "link", "Alt plus s"}, accessHint...))
+	nvda, vo, _ = browseStep(t, b, press("VO+Shift+N"))
+	check("accesskey link VO+Shift+N", nvda, vo, []string{}, accessHint)
+	nvda, vo, _ = browseStep(t, b, press("Shift+Tab"), press("Tab"))
+	check("accesskey link, a key after", nvda, vo,
+		[]string{"Panes", "separator", "50", "Home", "link", "Alt plus s"},
+		append([]string{"Panes", "50", "splitter", "Home", "link", "Alt plus s"}, accessHint...))
+	SetVoiceOverHints(b, false)
+	nvda, vo, _ = browseStep(t, b, press("Shift+Tab"), action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 300}}, press("Tab"))
+	check("accesskey link, hints off", nvda, vo,
+		[]string{"Panes", "separator", "50", "Home", "link", "Alt plus s"},
+		[]string{"Panes", "50", "splitter", "Home", "link", "Alt plus s"})
+	SetVoiceOverHints(b, true)
+
 	// VO+Shift+N reads the hint again, VO+Shift+H the help tag; neither
 	// reaches NVDA or the page.
 	focusOn("save")
@@ -254,7 +276,8 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 <p>End</p>
 <div role="button" title="Opens help">Help</div>
 <div role="spinbutton" tabindex="0" aria-label="Seats" aria-valuenow="2"></div>
-<div role="separator" tabindex="0" aria-label="Panes" aria-valuenow="50"></div>`)
+<div role="separator" tabindex="0" aria-label="Panes" aria-valuenow="50"></div>
+<p><a href="#y" accesskey="k">Keyed</a></p>`)
 	}))
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
@@ -301,6 +324,10 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 		{"VO+Shift+N", []string{onPage("stepper"), stepperHint}},
 		{"VO+ArrowRight", []string{"Panes", "50", "splitter", onPage("splitter"), splitterHint}},
 		{"VO+Shift+N", []string{onPage("splitter"), splitterHint}},
+		// A link with an accesskey the cursor lands on: "Access key
+		// available: K" after its instructions.
+		{"VO+ArrowRight", []string{"Keyed", "link", "Alt plus k", onPage("link"), linkHint, "Access key available: K"}},
+		{"VO+Shift+N", []string{onPage("link"), linkHint, "Access key available: K"}},
 	} {
 		if _, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(vo, s.want) {
 			t.Errorf("help tags do nothing, %s: VoiceOver %q, want %q", s.key, vo, s.want)

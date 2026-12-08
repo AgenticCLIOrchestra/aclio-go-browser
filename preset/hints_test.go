@@ -326,3 +326,61 @@ func TestVoiceOverHintOnlyOnLanding(t *testing.T) {
 		t.Errorf("group: VoiceOverItemHint = %q, want %q", got, want)
 	}
 }
+
+// An item with an HTML accesskey (Chromium's AXAccessKey) has "Access key
+// available: <key>" in its hint, after its instructions and before its help
+// tag, the key upper-cased as in Apple's example. Focus speech, VoiceOver's
+// item wording and NVDA (focus, browse mode, the Elements List) don't say
+// it.
+func TestVoiceOverHintAccessKey(t *testing.T) {
+	// <a href=x accesskey=s>Home</a>
+	link := func(key string) *FocusedElement {
+		return &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 4, AXState: AXState{AccessKey: key}}
+	}
+	want := []string{"You are currently on a link, inside of HTML content.", "To click this link, press Control-Option-Space.", "Access key available: S"}
+	if got := VoiceOverHint(link("s"), nil, ""); !reflect.DeepEqual(got, want) {
+		t.Errorf("VoiceOverHint = %q, want %q", got, want)
+	}
+	if got := VoiceOverItemHint(link("s")); !reflect.DeepEqual(got, want) {
+		t.Errorf("VoiceOverItemHint = %q, want %q", got, want)
+	}
+	if got := VoiceOverHint(link("s"), link("s"), ""); got != nil {
+		t.Errorf("focus stayed: VoiceOverHint = %q, want none", got)
+	}
+	// Before the help tag.
+	titled := link("s")
+	titled.Description, titled.DescriptionFrom = ptr("Go home"), "title"
+	if got := VoiceOverItemHint(titled); !reflect.DeepEqual(got, append(slices.Clone(want), "Go home")) {
+		t.Errorf("with a help tag: VoiceOverItemHint = %q", got)
+	}
+	// An item with no instructions still has it.
+	heading := &FocusedElement{Role: ptr("heading"), Name: ptr("Intro"), AXState: AXState{Level: ptr(2), AccessKey: "1"}}
+	if got := VoiceOverItemHint(heading); !reflect.DeepEqual(got, []string{"You are currently on a heading level 2, inside of HTML content.", "Access key available: 1"}) {
+		t.Errorf("heading: VoiceOverItemHint = %q", got)
+	}
+	// An active descendant's.
+	lb := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 9,
+		ActiveDescendant: &ActiveDescendant{Role: ptr("option"), Name: ptr("Apple"), NodeID: 2, AXState: AXState{AccessKey: "a"}}}
+	if got := VoiceOverItemHint(lb); !reflect.DeepEqual(got, []string{"Access key available: A"}) {
+		t.Errorf("active descendant: VoiceOverItemHint = %q", got)
+	}
+	// Nothing else speaks it.
+	if got, before := Announce(link("s"), nil, ""), Announce(link(""), nil, ""); !reflect.DeepEqual(got, before) {
+		t.Errorf("Announce = %q, want %q", got, before)
+	}
+	if got, before := AnnounceNVDA(nil, nil, link("s"), nil), AnnounceNVDA(nil, nil, link(""), nil); !reflect.DeepEqual(got, before) {
+		t.Errorf("AnnounceNVDA = %q, want %q (unchanged)", got, before)
+	}
+	field := func(key string) BrowseField {
+		return BrowseField{Role: "link", Name: "Home", AXState: AXState{AccessKey: key}}
+	}
+	if got, before := NVDABrowseEnter(nil, nil, field("s"), BrowseCaret), NVDABrowseEnter(nil, nil, field(""), BrowseCaret); !reflect.DeepEqual(got, before) {
+		t.Errorf("NVDABrowseEnter = %q, want %q (unchanged)", got, before)
+	}
+	if got, before := NVDAElementsListLabel(nil, nil, "link", field("s"), "Home"), NVDAElementsListLabel(nil, nil, "link", field(""), "Home"); got != before {
+		t.Errorf("NVDAElementsListLabel = %q, want %q (unchanged)", got, before)
+	}
+	if got, before := VoiceOverItem(DefaultLanguage, field("s")), VoiceOverItem(DefaultLanguage, field("")); got != before {
+		t.Errorf("VoiceOverItem = %q, want %q", got, before)
+	}
+}
