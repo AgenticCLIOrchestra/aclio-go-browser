@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"sync"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
@@ -45,6 +46,11 @@ type Opts struct {
 	// Viewport is the page size, which is also the size of the recorded
 	// video. nil means DefaultViewport().
 	Viewport *Size
+	// Locale is the browser's locale, a BCP 47 language tag such as en-GB or
+	// cs-CZ: what navigator.language says, the Accept-Language header, and
+	// how pages format dates, times and numbers. "" leaves the browser's own
+	// (en-US).
+	Locale string
 	// UserDataDir is a browser profile directory, for a persistent context.
 	// nil launches an anonymous, non-persistent context with no profile
 	// directory at all.
@@ -205,9 +211,31 @@ func validateOpts(opts Opts) error {
 	if v := opts.Viewport; v != nil && (v.Width <= 0 || v.Height <= 0) {
 		errs = append(errs, fmt.Errorf("Viewport %dx%d must be positive", v.Width, v.Height))
 	}
+	if opts.Locale != "" && !ValidLocale(opts.Locale) {
+		errs = append(errs, fmt.Errorf("Locale %q is no language tag (e.g. en-GB, cs-CZ)", opts.Locale))
+	}
 	errs = append(errs, validateConsoleLog(opts)...)
 	errs = append(errs, validateNetworkLog(opts)...)
 	return errors.Join(errs...)
+}
+
+// localePattern is a BCP 47 language tag, as far as a browser's locale
+// goes: a language, then subtags (script, region, variant), e.g. en,
+// en-GB, zh-Hant-TW.
+var localePattern = regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
+
+// ValidLocale reports whether tag is a language tag a browser's locale can
+// be set to (Opts.Locale).
+func ValidLocale(tag string) bool {
+	return localePattern.MatchString(tag)
+}
+
+// locale is Opts.Locale for Playwright: nil for the browser's own.
+func locale(tag string) *string {
+	if tag == "" {
+		return nil
+	}
+	return playwright.String(tag)
 }
 
 func viewport(v *Size) *playwright.Size {
@@ -235,6 +263,7 @@ func launch(b *Browser, bt playwright.BrowserType, opts Opts, size *playwright.S
 		ctx, err := bt.LaunchPersistentContext(*opts.UserDataDir, playwright.BrowserTypeLaunchPersistentContextOptions{
 			Headless:    headless,
 			Viewport:    size,
+			Locale:      locale(opts.Locale),
 			RecordVideo: video,
 		})
 		if err != nil {
@@ -251,6 +280,7 @@ func launch(b *Browser, bt playwright.BrowserType, opts Opts, size *playwright.S
 	b.browser = br
 	ctx, err := br.NewContext(playwright.BrowserNewContextOptions{
 		Viewport:    size,
+		Locale:      locale(opts.Locale),
 		RecordVideo: video,
 	})
 	if err != nil {

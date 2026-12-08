@@ -47,11 +47,11 @@ func TestValidateOpts(t *testing.T) {
 	if err := validateOpts(ok); err != nil {
 		t.Fatal(err)
 	}
-	err := validateOpts(Opts{VideoDir: "rel", UserDataDir: ptr("rel"), Viewport: &Size{Width: 0, Height: 10}})
+	err := validateOpts(Opts{VideoDir: "rel", UserDataDir: ptr("rel"), Viewport: &Size{Width: 0, Height: 10}, Locale: "Czech"})
 	if err == nil {
 		t.Fatal("want error")
 	}
-	for _, want := range []string{"VideoDir", "ArtifactsDir", "UserDataDir", "Viewport"} {
+	for _, want := range []string{"VideoDir", "ArtifactsDir", "UserDataDir", "Viewport", "Locale"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q lacks %q", err, want)
 		}
@@ -126,5 +126,21 @@ func TestAnnouncingChecks(t *testing.T) {
 	}
 	if got := TakeAnnouncements(nil); got != nil {
 		t.Errorf("TakeAnnouncements(nil) = %v", got)
+	}
+}
+
+func TestValidLocale(t *testing.T) {
+	for _, tag := range []string{"en", "en-US", "cs-CZ", "zh-Hant-TW", "de-CH-1996"} {
+		if !ValidLocale(tag) {
+			t.Errorf("%q rejected", tag)
+		}
+	}
+	for _, tag := range []string{"", "Czech", "en_US", "en-", "-US", "e", "en US"} {
+		if ValidLocale(tag) {
+			t.Errorf("%q accepted", tag)
+		}
+	}
+	if locale("") != nil || *locale("cs-CZ") != "cs-CZ" {
+		t.Error("locale")
 	}
 }
