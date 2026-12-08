@@ -392,36 +392,32 @@ func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []
 	}
 }
 
-// hasFigcaption reports whether the element with backendNodeId id has a
-// <figcaption> among its own children that is exposed (not hidden, not given
-// another role, as the AX tree's voFigcaption sees it): VoiceOver reads such a figure as one
-// though it has no name (preset.ContextItem's HasFigcaption).
+// hasFigcaption reports whether the figure with backendNodeId id has a
+// <figcaption> among its own children in the AX tree that is exposed (not
+// ignored, not through wrappers), as the VoiceOver cursor's voFigcaption
+// sees it: VoiceOver reads such a figure as one though it has no name
+// (preset.ContextItem's HasFigcaption).
 func hasFigcaption(s playwright.CDPSession, id int) bool {
-	obj, err := resolveBackend(s, id, "")
-	if err != nil || obj == "" {
+	var rel struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(s, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": id, "fetchRelatives": true}, &rel) != nil {
 		return false
 	}
-	defer s.Send("Runtime.releaseObject", map[string]any{"objectId": obj}) //nolint:errcheck // best-effort cleanup
-	var res struct {
-		Result struct {
-			Value bool `json:"value"`
-		} `json:"result"`
+	byID := map[string]cdpAXNode{}
+	self := ""
+	for _, n := range rel.Nodes {
+		byID[n.NodeID] = n
+		if n.BackendNodeID == id && self == "" {
+			self = n.NodeID
+		}
 	}
-	if cdpSend(s, "Runtime.callFunctionOn", map[string]any{
-		"objectId": obj, "returnByValue": true,
-		"functionDeclaration": `function () {
-  return Array.from(this.children || []).some((e) => {
-    if (e.localName !== 'figcaption') return false;
-    const r = (e.getAttribute('role') || '').trim().toLowerCase();
-    if (r && r !== 'figcaption') return false;
-    if (e.getAttribute('aria-hidden') === 'true') return false;
-    return e.checkVisibility ? e.checkVisibility({visibilityProperty: true}) : !e.hidden;
-  });
-}`,
-	}, &res) != nil {
-		return false
+	for _, c := range byID[self].ChildIDs {
+		if n, ok := byID[c]; ok && !n.Ignored && n.Role != nil && n.Role.Value == "Figcaption" {
+			return true
+		}
 	}
-	return res.Result.Value
+	return false
 }
 
 // contextExtras gives each item of ctx (with backendDOMNodeIds ids, and its
