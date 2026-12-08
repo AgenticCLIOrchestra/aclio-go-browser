@@ -664,7 +664,8 @@ reload, or a tab entered for the first time), it had no browse mode document (`t
 none in sleep mode): waking creates it, and after "Sleep mode off" NVDA does what it does on a page load (see NVDA's
 Page load below), from the mode it was in: the focus spoken, native selection mode with `NativeSelectionMode`, then browse mode
 (its sound if NVDA was in focus mode), the title and say all (or "<title> document" and the line), or focus mode on a
-focused field, or with `EnableOnPageLoad` off focus mode and the document's text. VoiceOver's page load already ran
+focused field, or with `EnableOnPageLoad` off focus mode and the document's text. Woken by `nvdaChangeMode` into another mode than the one the load ends in, that mode change cuts the
+page load's speech off and stops its say all, as NVDA+Space after NVDA+Shift+S would. VoiceOver's page load already ran
 asleep and isn't repeated. `Preset.NVDAModes` limits the modes a preset may set (nil: all
 of them; it must include `Focus`); `preset.Check` refuses the others and the schema doesn't offer them. `Run` passes
 them to the session too (`session.SetNVDAModes`), so a key can't enter a mode the preset leaves out either: NVDA+Shift+S
