@@ -319,8 +319,7 @@ func voPageLoad(a *announcer, js string) {
 	}
 }
 
-// A tab entered (tabSwitch, tabOpen, or a tabClose activating its
-// neighbour), as VoiceOver meets it in Chrome: the web contents gaining
+// A tab entered (tabSwitch, or a tabClose activating its neighbour), as VoiceOver meets it in Chrome: the web contents gaining
 // window focus fires a focus event on its focused node
 // (BrowserAccessibilityManager::OnWindowFocused, FireFocusEventsIfNeeded,
 // always again on return since OnWindowBlurred forgot the last focus), which
@@ -335,6 +334,8 @@ func voPageLoad(a *announcer, js string) {
 // VoiceOver, after NVDA's tab-return handling (whose mode decides whether
 // VoiceOver is on). A document still loading, or whose load entry is still
 // queued (it loaded while hidden), is left to voPageLoad, the one utterance.
+// A new blank tab (tabOpen) is silent: Chrome puts focus in its address bar,
+// not the web contents, so the page gets no focus event.
 func voTabEntered(a *announcer) {
 	if a.cdp == nil || a.page == nil {
 		return
@@ -342,6 +343,7 @@ func voTabEntered(a *announcer) {
 	var st struct {
 		Focused bool `json:"focused"`
 		Load    bool `json:"load"`
+		Blank   bool `json:"blank"`
 	}
 	const js = `(() => {
 	  const el = document.activeElement;
@@ -349,9 +351,10 @@ func voTabEntered(a *announcer) {
 	  return {
 	    focused: !!el && el !== document.body && el !== document.documentElement,
 	    load: document.readyState !== 'complete' || !!(an && an.q.some((x) => x.kind === 'load')),
+	    blank: location.href === 'about:blank' && document.title === '',
 	  };
 	})()`
-	if evalValue(a, js, &st) != nil || st.Focused || st.Load {
+	if evalValue(a, js, &st) != nil || st.Focused || st.Load || st.Blank {
 		return
 	}
 	cur := voCursorOf(a)
