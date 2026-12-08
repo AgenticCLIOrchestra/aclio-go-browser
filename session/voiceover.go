@@ -3759,8 +3759,12 @@ func voBoxer(a *announcer, t *voTree) func(n int) (voBox, bool) {
 type voSnapshot struct {
 	Documents []struct {
 		Nodes struct {
-			BackendNodeID []int `json:"backendNodeId"`
-			ParentIndex   []int `json:"parentIndex"`
+			BackendNodeID        []int `json:"backendNodeId"`
+			ParentIndex          []int `json:"parentIndex"`
+			ContentDocumentIndex struct {
+				Index []int `json:"index"`
+				Value []int `json:"value"`
+			} `json:"contentDocumentIndex"`
 		} `json:"nodes"`
 		Layout struct {
 			NodeIndex       []int       `json:"nodeIndex"`

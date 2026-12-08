@@ -138,8 +138,17 @@ func gestureKey(g string) key {
 // gestureQuickNav runs the quick navigation script for item: it moves to
 // the next (or previous) one and reads it, or says there is none ("no next
 // article"), or, for an item Chrome's buffer can't search, "Not supported in
-// this document".
+// this document". verticalParagraph, sameStyle and differentStyle move by
+// paragraphs and runs of text instead (see stylequicknav.go).
 func gestureQuickNav(a *announcer, buf *vbuf, item string, forward bool) {
+	switch item {
+	case "verticalParagraph":
+		verticalParagraphNav(a, buf, forward)
+		return
+	case "sameStyle", "differentStyle":
+		styleNav(a, buf, item == "sameStyle", forward)
+		return
+	}
 	it := gestureItems[item]
 	if it.match == nil {
 		sayNVDA(a, tr(a, "Not supported in this document"))
@@ -166,13 +175,9 @@ func gestureQuickNav(a *announcer, buf *vbuf, item string, forward bool) {
 }
 
 // gestureError is item's nextError / prevError, in loc: "no next article",
-// "no previous toggle button".
+// "No previous same style text".
 func gestureError(loc *nvdalocale.Locale, item string, forward bool) string {
-	dir := "next"
-	if !forward {
-		dir = "previous"
-	}
-	return nvdalocale.T(loc, "", "no "+dir+" "+preset.NVDAGestureWhat(item))
+	return nvdalocale.T(loc, "", preset.NVDAGestureError(item, forward))
 }
 
 // gestureDoc is item's nextDoc / prevDoc, as input help says it, in loc:
