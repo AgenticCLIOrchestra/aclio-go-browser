@@ -2157,7 +2157,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     document's name and states and a say all from the focus (`autoSayAllOnPageLoad`; off: "Message", "document" and
     the line). On a field, focus mode instead. Coming back later from outside: "Message", "document", the line at its
     own cursor, the mode's sound, then the focus (a document left in focus mode with NVDA+Space speaks only the focus,
-    with no sound). Leaving it into the application, NVDA is back in pass-through,
+    with the focus mode sound if NVDA last reported browse mode). Leaving it into the page, the page's own mode returns, with the mode's sound if it differs from the one left; into the application, NVDA is back in pass-through,
     silently. Browse mode reads, and the Elements List and Find search, only inside it. VoiceOver says the same as
     before, but like for any browse mode it is off once focus enters such a document (it is on only in focus mode).
 - **Leaving an application or dialog** (NVDA+Control+Space, NVDA's `moveToParentTreeInterceptor`): with focus in (or

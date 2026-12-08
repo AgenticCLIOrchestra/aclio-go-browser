@@ -207,6 +207,14 @@ type nvdaState struct {
 	innerDoc         int
 	innerDocsFocused map[int]bool
 	innerModes       map[int]action.NVDAMode // the mode each inner document was left in
+	// pageMode / pageAuto are the page's own mode from before focus entered an
+	// inner document (its tree interceptor keeps its passThrough), restored on
+	// leaving it; innerLeft is the mode that document was left in, for the
+	// mode report, set by leftInner.
+	pageMode  action.NVDAMode
+	pageAuto  bool
+	innerLeft action.NVDAMode
+	leftInner bool
 	// noDoc is set while the active tab's top document is editable to
 	// Chromium (designMode="on"), which NVDA gives no browse mode document
 	// (see editabledoc.go), and noDocWas is the mode NVDA last reported
@@ -788,7 +796,16 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 	}
 	// Focus in an application: no browse mode document, NVDA passes keys
 	// (see appFocus); its focus is spoken as any object's.
-	if appFocus(st, fe) {
+	inApp := appFocus(st, fe)
+	if st.leftInner {
+		// Back from a role="document"'s browse mode document to the page's:
+		// its mode, reported as a change from the one just left.
+		st.leftInner = false
+		if !inApp {
+			reportPassThrough(a, st, st.innerLeft, modeOf(st))
+		}
+	}
+	if inApp {
 		if a.last != nil && nvdaNodeID(fe) != 0 && nvdaNodeID(fe) == nvdaNodeID(a.last) {
 			sayFocusNVDA(a, fe)
 		} else {

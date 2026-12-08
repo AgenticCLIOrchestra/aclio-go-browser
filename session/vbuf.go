@@ -1051,6 +1051,9 @@ func (b *vbuf) stackOf(i int) []int {
 			(c == preset.BrowseLayout && b.nodes[p].field.DescriptionFromAria) {
 			out = append(out, p)
 		}
+		if p == b.root {
+			break // what is above the document isn't in its buffer
+		}
 	}
 	for l, r := 0, len(out)-1; l < r; l, r = l+1, r-1 {
 		out[l], out[r] = out[r], out[l]

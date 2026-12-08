@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -91,6 +92,36 @@ func TestE2EEmbeddedApps(t *testing.T) {
 			if got := NVDAMode(b); got != s.mode {
 				t.Errorf("%s: mode %q, want %q", s.key, got, s.mode)
 			}
+		}
+	})
+	// Entering the inner document on a link: spoken from the document's own
+	// buffer (no "application" around it). Left in focus mode with NVDA+Space
+	// and back to the page, whose own mode (browse) returns, with its sound.
+	t.Run("link in document in application", func(t *testing.T) {
+		b := openAnnouncing(t, liveServer(t), "/appdoc2")
+		browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+		if err := b.active.Focus("#l"); err != nil {
+			t.Fatal(err)
+		}
+		nvda, _, _ := browseStep(t, b)
+		if len(nvda) == 0 || nvda[0] != "Link" || slices.Contains(nvda, "application") {
+			t.Errorf("first focus on the inner link: NVDA %q", nvda)
+		}
+		if got := NVDAMode(b); got != action.NVDAModeBrowse {
+			t.Errorf("mode %q, want browse", got)
+		}
+		if nvda, _, _ := browseStep(t, b, press("NVDA+Space")); !reflect.DeepEqual(nvda, []string{"(sound: focus mode)"}) {
+			t.Errorf("NVDA+Space: NVDA %q", nvda)
+		}
+		if err := b.active.Focus("#pl"); err != nil {
+			t.Fatal(err)
+		}
+		nvda, _, _ = browseStep(t, b)
+		if len(nvda) == 0 || nvda[0] != "(sound: browse mode)" {
+			t.Errorf("back on the page link: NVDA %q, want the browse mode sound first", nvda)
+		}
+		if got := NVDAMode(b); got != action.NVDAModeBrowse {
+			t.Errorf("page mode %q, want browse", got)
 		}
 	})
 	// A dialog in an application has no browse mode document: focus in it

@@ -210,8 +210,17 @@ func innerDocs(st *nvdaState) bool {
 func appFocus(st *nvdaState, fe *preset.FocusedElement) bool {
 	role, _ := innermostApp(fe, innerDocs(st))
 	if !isDocumentRole(role) {
-		saveInnerMode(st)
-		st.innerDoc = 0 // out of a role="document"'s own document
+		if st.innerDoc != 0 {
+			// Out of a role="document"'s own document: the page's own
+			// tree interceptor has its mode back (reported by the caller
+			// when focus lands in the page, see leftInner).
+			saveInnerMode(st)
+			st.innerLeft, st.leftInner = modeOf(st), true
+			if m := st.pageMode; m == action.NVDAModeBrowse || m == action.NVDAModeFocus {
+				st.mode, st.auto = m, st.pageAuto
+			}
+		}
+		st.innerDoc = 0
 	}
 	in := role == "application"
 	switch {
@@ -298,6 +307,9 @@ func innerDocFocus(a *announcer, fe *preset.FocusedElement, say func(*announcer,
 	}
 	if st.innerDoc != 0 && a.last != nil && sameInnerDoc(a.last, fe, innerDocs(st)) {
 		return false // still in the document: no buffer needed to know
+	}
+	if st.innerDoc == 0 {
+		st.pageMode, st.pageAuto = modeOf(st), st.auto // the page's passThrough, kept for its return
 	}
 	prev := st.docRoot
 	buf, err := vbufFor(a)
