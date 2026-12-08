@@ -1819,8 +1819,8 @@ func voFindFieldKey(a *announcer, k key) (bool, *string, error) {
 			fieldCaret{Text: old, Start: n, End: n}, fieldCaret{Text: text, Start: m, End: m})...)
 		return handled("VoiceOver's Find field: " + text)
 	}
-	commandOnly := (k.meta || k.cmd) && !k.shift && !k.ctrl && !k.alt && !k.nvda && !k.vo
-	plain := k.plain() && !k.cmd
+	commandOnly := (k.meta || k.cmd) && !k.shift && !k.ctrl && !k.alt && !k.nvda && !k.vo && !k.fn
+	plain := k.plain() && !k.cmd && !k.fn
 	switch {
 	case plain && k.base == "Escape":
 		a.vo.findOpen = false
@@ -1864,7 +1864,7 @@ func voFindFieldKey(a *announcer, k key) (bool, *string, error) {
 		return edit(string(r[:len(r)-1]))
 	case plain && k.base == "Space":
 		return edit(a.vo.findField + " ")
-	case k.isChar() && !k.cmd:
+	case k.isChar() && !k.cmd && !k.fn:
 		r := k.base
 		if k.shift {
 			r = strings.ToUpper(r)
