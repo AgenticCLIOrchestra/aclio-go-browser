@@ -39,8 +39,8 @@ func TestE2EFocusGridCells(t *testing.T) {
 	}{
 		{"a30", []string{"People", "table", "3 rows, 2 columns", "30", "Age", "Ann", "row 2 of 3, column 2 of 2"}, []string{"People", "table", "30", "Ann", "row 2", "Age", "column 2"}},
 		{"b41", []string{"41", "Bob", "row 3 of 3, column 2 of 2"}, []string{"41", "Bob", "row 3"}},
-		{"bob", []string{"Bob", "row header"}, []string{"Bob", "row header", "Name", "column 1"}},
-		{"ann", []string{"Ann", "row header"}, []string{"Ann", "row header", "row 2"}},
+		{"bob", []string{"Bob", "row header", onIn("row header", "table")}, []string{"Bob", "row header", "Name", "column 1"}},
+		{"ann", []string{"Ann", "row header", onIn("row header", "table")}, []string{"Ann", "row header", "row 2"}},
 	} {
 		focus(c.id)
 		vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)

@@ -177,12 +177,15 @@ single-page app's route change, an unread count): Chromium sends NVDA no
 name-change event for the document, so a title change alone is not announced.
 To have it heard, the page needs a live region. VoiceOver says nothing either.
 
-After a pause on an item, VoiceOver speaks its hint: how to use it ("To click
+After a pause on an item, VoiceOver speaks its hint: where the item is ("You
+are currently on a button, inside of HTML content.", the container the list,
+table or landmark the item is in, else the page), how to use it ("To click
 this button, press Control-Option-Space.") and then its help tag, a
 description that isn't from aria-describedby or aria-description (a title),
-which VoiceOver doesn't speak with the element. A group its cursor is on
-without interacting (a list, a table, a landmark) has the hint to interact
-with it ("To start interacting with the items in this list, press
+which VoiceOver doesn't speak with the element. An item with nothing to do
+(a heading, a landmark, an image) has where it is alone. A group its cursor
+is on without interacting (a list, a table, a landmark) has the hint to
+interact with it ("To start interacting with the items in this list, press
 Control-Option-Shift-Down Arrow."), as a slider does. It skips the hint when
 something else is said, or a key pressed, in the same batch of actions.
 VO+Shift+N reads the hint again and VO+Shift+H the help tag; they are

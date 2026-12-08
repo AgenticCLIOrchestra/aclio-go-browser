@@ -1,13 +1,16 @@
 package session
 
 import (
+	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // VoiceOver's hints (preset.VoiceOverHint): after a short pause on the item
-// its cursor lands on, VoiceOver speaks the item's instructions and help tag.
+// its cursor lands on, VoiceOver says where the item is, then its
+// instructions and help tag.
 // The pause is modelled by the batch of actions (Perform): the hint waits
 // (announcer.hint) and is spoken once the element has stayed focused, when
 // the batch ends, a wait in it gives VoiceOver time to speak, or the
@@ -107,4 +110,96 @@ func voHintKey(a *announcer, k key) (string, bool) {
 		sayVO(a, said...)
 	}
 	return "VoiceOver read the item's " + map[bool]string{true: "hint", false: "help tag"}[strings.EqualFold(k.base, "n")] + "; the key reached neither NVDA nor the page.", true
+}
+
+// voInTree is fe, the element of item n in t, with n's ancestors in t as its
+// Context (outermost first), for the container its hint names
+// (preset.VoiceOverHint): an element read alone has none. A copy; fe itself
+// when it is nil or n is none.
+func voInTree(t *voTree, n int, state func(backend int) preset.AXState, fe *preset.FocusedElement) *preset.FocusedElement {
+	if fe == nil || n < 0 || n >= len(t.nodes) {
+		return fe
+	}
+	var ctx []preset.ContextItem
+	for p := t.nodes[n].parent; p >= 0; p = t.nodes[p].parent {
+		if nd := t.nodes[p]; !nd.ignored {
+			var st preset.AXState
+			if state != nil {
+				st = state(nd.backend)
+			}
+			ctx = append(ctx, hintAncestor(nd.role, nd.name, st))
+		}
+	}
+	slices.Reverse(ctx)
+	g := *fe
+	g.Context = ctx
+	return &g
+}
+
+// voInBuffer is fe, the element of node n in buf, with n's ancestors in buf
+// as its Context, as voInTree.
+func voInBuffer(buf *vbuf, n int, fe *preset.FocusedElement) *preset.FocusedElement {
+	if fe == nil || n < 0 || n >= len(buf.nodes) {
+		return fe
+	}
+	var ctx []preset.ContextItem
+	for p := buf.nodes[n].parent; p >= 0; p = buf.nodes[p].parent {
+		nd := buf.nodes[p]
+		if nd.ax.Ignored {
+			continue
+		}
+		c := hintAncestor(nd.field.Role, nd.field.Name, nd.field.AXState)
+		if nd.internal != "" {
+			c.ChromeRole = nd.internal
+		}
+		ctx = append(ctx, c)
+	}
+	slices.Reverse(ctx)
+	g := *fe
+	g.Context = ctx
+	return &g
+}
+
+// hintAncestor is an ancestor with role (an ARIA role, or Chromium's
+// internal one: RootWebArea, DescriptionList) as a preset.ContextItem.
+func hintAncestor(role, name string, st preset.AXState) preset.ContextItem {
+	if role != "" && unicode.IsUpper(rune(role[0])) {
+		return preset.ContextItem{ChromeRole: role, Name: name, State: st}
+	}
+	return preset.ContextItem{Role: role, Name: name, State: st}
+}
+
+// voAncestorStates is the state func voInTree takes, reading each ancestor's
+// element through a.
+func voAncestorStates(a *announcer) func(int) preset.AXState {
+	return func(backend int) preset.AXState { return voAncestorState(a, backend) }
+}
+
+// voAncestorState is what VoiceOver's role word takes of the ancestor with
+// backendDOMNodeId backend besides its role (DetailsElement, RoleDescription),
+// read from its element as the focus context and the buffer have it. Empty
+// when backend is 0 or the element can't be read.
+func voAncestorState(a *announcer, backend int) preset.AXState {
+	var st preset.AXState
+	if a == nil || a.cdp == nil || backend == 0 {
+		return st
+	}
+	var desc struct {
+		Node struct {
+			NodeName   string   `json:"nodeName"`
+			Attributes []string `json:"attributes"`
+		} `json:"node"`
+	}
+	if cdpSend(a.cdp, "DOM.describeNode", map[string]any{"backendNodeId": backend}, &desc) != nil {
+		return st
+	}
+	st.DetailsElement = strings.EqualFold(desc.Node.NodeName, "details")
+	for j := 0; j+1 < len(desc.Node.Attributes); j += 2 {
+		if strings.EqualFold(desc.Node.Attributes[j], "aria-roledescription") {
+			if d := desc.Node.Attributes[j+1]; d != "" {
+				st.RoleDescription = &d
+			}
+		}
+	}
+	return st
 }

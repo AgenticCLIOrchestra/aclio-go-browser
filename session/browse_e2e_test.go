@@ -185,7 +185,7 @@ func TestE2EBrowseModeSwitching(t *testing.T) {
 	}
 
 	nvda, vo, _ := browseStep(t, b, press("Enter"))
-	if NVDAMode(b) != action.NVDAModeFocus || len(nvda) == 0 || nvda[0] != "(sound: focus mode)" || !reflect.DeepEqual(vo[len(vo)-3:], []string{"Query", "edit text", fieldHint}) {
+	if NVDAMode(b) != action.NVDAModeFocus || len(nvda) == 0 || len(vo) < 4 || nvda[0] != "(sound: focus mode)" || !reflect.DeepEqual(vo[len(vo)-4:], []string{"Query", "edit text", onIn("edit text", "main"), fieldHint}) {
 		t.Errorf("Enter on the field: mode %q, NVDA %q, VoiceOver %q", NVDAMode(b), nvda, vo)
 	}
 	browseStep(t, b, typeText("#q", "cats"))
@@ -243,7 +243,7 @@ func TestE2EBrowseModeSwitching(t *testing.T) {
 	}
 	// VoiceOver, back on in focus mode, hears the focus move as any.
 	nvda, vo, results = browseStep(t, b, press("NVDA+Space"))
-	if NVDAMode(b) != action.NVDAModeFocus || active() != "go" || !reflect.DeepEqual(nvda, []string{"(sound: focus mode)", "Go", "button"}) || !reflect.DeepEqual(vo, []string{"Go", "button", "To click this button, press Control-Option-Space."}) || len(results) != 1 || !strings.Contains(results[0], "focused the element at its cursor") {
+	if NVDAMode(b) != action.NVDAModeFocus || active() != "go" || !reflect.DeepEqual(nvda, []string{"(sound: focus mode)", "Go", "button"}) || !reflect.DeepEqual(vo, []string{"Go", "button", onIn("button", "main"), "To click this button, press Control-Option-Space."}) || len(results) != 1 || !strings.Contains(results[0], "focused the element at its cursor") {
 		t.Errorf("NVDA+Space on the button: mode %q, focus on %q, NVDA %q, VoiceOver %q, results %q", NVDAMode(b), active(), nvda, vo, results)
 	}
 	if _, err := b.active.Evaluate(`() => { document.getElementById('out').textContent = '' }`); err != nil {

@@ -41,7 +41,7 @@ func TestE2ESortedHeaders(t *testing.T) {
 	if !reflect.DeepEqual(nvda, []string{"table", "Date", "column header", "sorted ascending", "row 1", "column 1"}) {
 		t.Errorf("focus: NVDA %q", nvda)
 	}
-	if len(vo) < 3 || !reflect.DeepEqual(vo[len(vo)-3:], []string{"Date", "column header", "sort up"}) || slices.Contains(vo, "sorted ascending") {
+	if len(vo) < 4 || vo[len(vo)-1] != onIn("column header", "table") || !reflect.DeepEqual(vo[len(vo)-4:len(vo)-1], []string{"Date", "column header", "sort up"}) || slices.Contains(vo, "sorted ascending") {
 		t.Errorf("focus: VoiceOver %q, want it to end \"Date\", \"column header\", \"sort up\"", vo)
 	}
 	// Still focused, its sort set to "none": NVDA says "not sorted"

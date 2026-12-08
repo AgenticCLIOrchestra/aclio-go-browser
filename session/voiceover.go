@@ -1451,6 +1451,9 @@ func voJump(a *announcer, buf *vbuf, it voItem) error {
 		processLocked(a) // its focus event speaks it
 	} else {
 		sayVO(a, it.text)
+		if buf.nodes[it.node].internal != "StaticText" {
+			noteItemHint(a, voLandedGroup(a, id, voInBuffer(buf, it.node, objectElement(buf, it.node))))
+		}
 	}
 	if id != 0 {
 		voCursorOf(a).focus = id
@@ -1978,7 +1981,7 @@ func voMoveTo(a *announcer, buf *vbuf, n int) {
 			}
 		}
 		sayVO(a, spoken...)
-		noteItemHint(a, voLandedGroup(a, id, fe))
+		noteItemHint(a, voLandedGroup(a, id, voInBuffer(buf, n, fe)))
 	}
 	if id != 0 {
 		voCursorOf(a).focus = id
@@ -2212,14 +2215,9 @@ type voTree struct {
 // voGroupRoles are the roles VoiceOver reads as a group: an item of its own
 // that VO-Right then goes into (on a web page VoiceOver interacts with it
 // automatically), VO-Shift-Right steps over and VO-Shift-Down interacts with.
-var voGroupRoles = map[string]bool{
-	"list": true, "table": true, "grid": true, "treegrid": true, "tree": true, "listbox": true,
-	"row": true, "group": true, "radiogroup": true, "toolbar": true, "menu": true, "menubar": true,
-	"tablist": true, "tabpanel": true, "navigation": true, "main": true, "banner": true,
-	"contentinfo": true, "complementary": true, "region": true, "form": true, "search": true,
-	"article": true, "figure": true, "dialog": true, "alertdialog": true, "feed": true,
-	"application": true, "document": true, "DescriptionList": true, "blockquote": true,
-}
+// They are preset's, where the nearest one an item is in is the container
+// its hint names.
+var voGroupRoles = preset.VoiceOverGroupRoles
 
 // voLeafRoles are the roles VoiceOver reads as one item.
 var voLeafRoles = map[string]bool{
@@ -2705,7 +2703,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		if !moved {
 			sayVO(a, voSpeakAfter(a, t, n, before)...)
-			noteItemHint(a, voAsGroup(t, n, voElement(a, t, n)))
+			noteItemHint(a, voInTree(t, n, voAncestorStates(a), voAsGroup(t, n, voElement(a, t, n))))
 		}
 		return nil
 	}
@@ -5050,7 +5048,7 @@ func voCursorElement(a *announcer) *preset.FocusedElement {
 			// it hasn't interacted with.
 			return fe
 		}
-		return voAsGroup(t, n, fe)
+		return voInTree(t, n, voAncestorStates(a), voAsGroup(t, n, fe))
 	}
 	return voFocused(a)
 }
@@ -5123,13 +5121,13 @@ func voDescribeFocus(a *announcer) ([]string, error) {
 }
 
 // voWebAreaSpeech is VoiceOver's description of the web area itself: its
-// title, then "HTML content".
+// title, then preset.VoiceOverWebArea.
 func voWebAreaSpeech(a *announcer) ([]string, error) {
 	var title string
 	if err := evalValue(a, `document.title`, &title); err != nil {
 		return nil, err
 	}
-	return []string{strings.Join(strings.Fields(title), " "), "HTML content"}, nil
+	return []string{strings.Join(strings.Fields(title), " "), preset.VoiceOverWebArea}, nil
 }
 
 // voWindowFrameJS is the window's place on the screen and its chrome
@@ -5624,12 +5622,12 @@ func voPointerItem(a *announcer, t *voTree, x, y float64) (item, area int, err e
 }
 
 // voAreaSpeech is VoiceOver's description of the web area at node area of t
-// (a child frame's: its title, then "HTML content"), the page's for -1.
+// (a child frame's: its title, then preset.VoiceOverWebArea), the page's for -1.
 func voAreaSpeech(a *announcer, t *voTree, area int) ([]string, error) {
 	if area < 0 {
 		return voWebAreaSpeech(a)
 	}
-	return []string{strings.Join(strings.Fields(t.nodes[area].name), " "), "HTML content"}, nil
+	return []string{strings.Join(strings.Fields(t.nodes[area].name), " "), preset.VoiceOverWebArea}, nil
 }
 
 // insertionPointJS is where the caret is in the text item this is (a text

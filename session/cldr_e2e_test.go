@@ -43,7 +43,7 @@ func TestE2ECLDRSymbols(t *testing.T) {
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	focus("button")
 	step("focus", []string{"magnifying glass tilted left", "button"},
-		[]string{"magnifying glass tilted left", "button", "To click this button, press Control-Option-Space."})
+		[]string{"magnifying glass tilted left", "button", onPage("button"), "To click this button, press Control-Option-Space."})
 	step("live region", []string{"check mark button Saved"}, []string{"check mark button Saved"},
 		js(`document.getElementById('s').textContent = '✅ Saved'`))
 	focus("#t")
@@ -90,7 +90,7 @@ func TestE2ECLDRSymbolsOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	step("focus", []string{"🔍", "button"},
-		[]string{"magnifying glass tilted left", "button", "To click this button, press Control-Option-Space."})
+		[]string{"magnifying glass tilted left", "button", onPage("button"), "To click this button, press Control-Option-Space."})
 	step("live region", []string{"✅ Saved"}, []string{"check mark button Saved"},
 		js(`document.getElementById('s').textContent = '✅ Saved'`))
 	if err := b.active.Focus("#t"); err != nil {
