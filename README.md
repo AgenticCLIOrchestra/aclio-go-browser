@@ -2502,6 +2502,7 @@ type Options struct {
     UserDataDir  *string         // nil: anonymous session, no profile dir anywhere
     Headed       bool            // show the browser window; headless by default
     Viewport     *browser.Size   // nil: browser.DefaultViewport() (1280x720)
+    Locale       string          // "": the browser's own (en-US); e.g. "cs-CZ"
     NoConsoleLog bool            // don't keep the console log in the debug dir
     NoNetworkLog bool            // don't keep the network log in the debug dir
     NetworkLogAll bool           // the network log records every request, not just failures
@@ -2514,6 +2515,7 @@ type Options struct {
 - **`ArtifactsDir`** is the only place the `screenshot`, `createArtifact`, `readArtifact` and `listArtifacts` actions can reach, and the agent only ever reaches it through them, never with a file tool. Artifacts are create-only: nothing edits, overwrites or deletes one. The directory is created on the first write.
 - **`UserDataDir`** is a browser profile to run with, so logins and cookies carry over between runs. A profile belongs to one browser, so don't share a directory between Chromium and Firefox. When it's nil the run is anonymous: a fresh, non-persistent browser context with no profile directory at all, not even a temporary one.
 - **`Viewport`** is the page size in CSS pixels, and also the size of the recorded video.
+- **`Locale`** is the browser's locale, a BCP 47 language tag such as `en-GB` or `cs-CZ`: what `navigator.language` says, the `Accept-Language` header, and how pages format dates, times and numbers (`toLocaleTimeString`, `Intl`). Empty leaves the browser's own, en-US. A malformed tag is an error before anything starts.
 - **`NoConsoleLog`** turns off the [console log](#console-log), which `Run` otherwise keeps whenever there is a debug dir.
 - **`NoNetworkLog`** turns off the [network log](#network-log), kept the same way; **`NetworkLogAll`** makes it record every request instead of only failures.
 - **`NativeSelectMenus`** keeps Chromium's own native `<select>` dropdowns. Chromium draws a native `<select>`'s

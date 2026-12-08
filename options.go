@@ -37,6 +37,11 @@ type Options struct {
 	// Viewport is the page size in CSS pixels, which is also the size of the
 	// recorded video. nil means DefaultViewport() (1280x720).
 	Viewport *Size
+	// Locale is the browser's locale, a BCP 47 language tag such as en-GB or
+	// cs-CZ: what navigator.language says, the Accept-Language header, and how
+	// pages format dates, times and numbers. "" leaves the browser's own
+	// (en-US).
+	Locale string
 	// Browser is the browser to drive. The zero value means Chromium.
 	Browser Browser
 	// Headed shows the browser window. The default is headless.

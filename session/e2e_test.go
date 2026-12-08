@@ -158,3 +158,25 @@ func TestE2EConcurrentBrowsers(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// The locale reaches the page: navigator.language, and how it formats times.
+func TestE2ELocale(t *testing.T) {
+	e2e(t)
+	dir := t.TempDir()
+	b, err := Open(Opts{VideoDir: filepath.Join(dir, "video"), ArtifactsDir: filepath.Join(dir, "artifacts"), Locale: "cs-CZ"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close(b) })
+	page, err := b.context.NewPage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := page.Evaluate(`() => navigator.language + " " + new Date(2000, 0, 1, 22, 22, 22).toLocaleTimeString()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "cs-CZ 22:22:22" {
+		t.Fatalf("got %q", got)
+	}
+}

@@ -368,6 +368,9 @@ func checkBrowserOptions(o Options) error {
 	if v := o.Viewport; v != nil && (v.Width <= 0 || v.Height <= 0) {
 		return fmt.Errorf("browser: Viewport %dx%d must be positive", v.Width, v.Height)
 	}
+	if o.Locale != "" && !session.ValidLocale(o.Locale) {
+		return fmt.Errorf("browser: Locale %q is no language tag (e.g. en-GB, cs-CZ)", o.Locale)
+	}
 	return nil
 }
 
@@ -376,6 +379,7 @@ func sessionOpts(o Options, dirs Dirs) session.Opts {
 		Browser:           o.Browser,
 		Headed:            o.Headed,
 		Viewport:          o.Viewport,
+		Locale:            o.Locale,
 		UserDataDir:       dirs.UserData,
 		VideoDir:          filepath.Join(dirs.Working, videoSubdir),
 		ArtifactsDir:      dirs.Artifacts,

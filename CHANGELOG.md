@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.231.0] - 2026-12-08
+
+### Added
+- `Options.Locale` (and `session.Opts.Locale`): the browser's locale, a BCP 47 language tag such as `en-GB` or `cs-CZ`, set on the browser context (fresh or persistent): `navigator.language`, the `Accept-Language` header, and how pages format dates, times and numbers. Empty leaves the browser's own, en-US, as before. `session.ValidLocale` checks a tag; a malformed one is an option error before anything starts. `TestE2ELocale` checks that a page in `cs-CZ` reports it and writes 22:22:22 as such; README's Options section covers it
+
 ## [0.230.4] - 2026-12-08
 
 ### Fixed
@@ -2848,6 +2853,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.231.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.4...v0.231.0
 [0.230.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.3...v0.230.4
 [0.230.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.2...v0.230.3
 [0.230.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.230.1...v0.230.2

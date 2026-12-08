@@ -146,9 +146,9 @@ func TestAgentRequest(t *testing.T) {
 
 func TestSessionOpts(t *testing.T) {
 	ud := "/profile"
-	o := sessionOpts(Options{Browser: Firefox, Headed: true, Viewport: &Size{Width: 800, Height: 600}},
+	o := sessionOpts(Options{Browser: Firefox, Headed: true, Viewport: &Size{Width: 800, Height: 600}, Locale: "cs-CZ"},
 		Dirs{Working: "/w", Artifacts: "/a", UserData: &ud})
-	if o.Browser != Firefox || !o.Headed || o.Viewport.Width != 800 || *o.UserDataDir != "/profile" {
+	if o.Browser != Firefox || !o.Headed || o.Viewport.Width != 800 || *o.UserDataDir != "/profile" || o.Locale != "cs-CZ" {
 		t.Errorf("opts = %+v", o)
 	}
 	if o.VideoDir != filepath.Join("/w", "video") || o.ArtifactsDir != "/a" {
@@ -237,5 +237,14 @@ func TestDebugLogPath(t *testing.T) {
 	}
 	if got := debugLogPath(aclio.Request{Provider: aclio.Claude}, dirs, now, "network"); got != "/w/debug/20261120-230222.337-browser-network.jsonl" {
 		t.Errorf("network path = %q", got)
+	}
+}
+
+func TestCheckBrowserOptionsLocale(t *testing.T) {
+	if err := checkBrowserOptions(Options{Locale: "cs-CZ"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkBrowserOptions(Options{Locale: "cs_CZ"}); err == nil || !strings.Contains(err.Error(), "Locale") {
+		t.Fatalf("got %v", err)
 	}
 }
