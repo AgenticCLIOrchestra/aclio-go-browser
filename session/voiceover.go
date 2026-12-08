@@ -579,7 +579,14 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		return voQuickNavChecked(a, k, chord)
 	}
 	if voDoubleH(key) {
-		return voOpenCommands(a)
+		wasOpen := a.vo.labelOpen
+		a.vo.labelOpen = false // the Commands menu takes the keys: the label field closes
+		ok, msg, err := voOpenCommands(a)
+		if wasOpen && err == nil && msg != nil {
+			s := *msg + " VoiceOver's custom label field closed, unsaved."
+			msg = &s
+		}
+		return ok, msg, err
 	}
 	return voKey(a, k)
 }

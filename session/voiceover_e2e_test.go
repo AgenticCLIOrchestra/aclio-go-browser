@@ -2103,6 +2103,15 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	step("Enter")
 	step("VO+Shift+Fn+F4") // the cursor back to the focused button
 	voOnly("VO+Fn+F3", []string{"Shut", "button"})
+	// VO+H+H opens the Commands menu and closes the field the same way.
+	step("VO+Slash")
+	browseStep(t, b, typeKeys("Zed"))
+	if _, _, res := step("VO+H+H"); len(res) != 1 || !strings.Contains(res[0], "custom label field closed, unsaved") {
+		t.Errorf("VO+H+H with the label field open: results %q", res)
+	}
+	step("Escape") // closes the menu
+	browseStep(t, b, typeKeys("Q"))
+	voOnly("VO+Fn+F3", []string{"Shut", "button"})
 	// On a group (the main landmark, left with VO+Shift+ArrowUp) no field
 	// opens and nothing is said.
 	step("VO+Shift+ArrowUp")
