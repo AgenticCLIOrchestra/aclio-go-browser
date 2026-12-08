@@ -427,7 +427,8 @@ func NVDABrowseExitDetail(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField
 // for a focus change): an editable field, and a widget NVDA can't operate in
 // browse mode (a combo box, list box, slider, tab list, menu, tree, spin
 // button, grid cell, …), a radio button, tab, menu item or option, or
-// anything inside a toolbar.
+// anything inside a toolbar. A list item, read-only by default in Chromium,
+// stays in browse mode unless its list is focusable (#13221).
 func NVDAShouldPassThrough(fe *FocusedElement) bool {
 	return shouldPassThroughNVDA(fe, true)
 }
@@ -473,9 +474,11 @@ func NVDAMenuFocus(fe *FocusedElement) bool {
 // mode (Enter or Space on it) focuses it and switches to focus mode instead
 // of clicking it, as browseMode's _activatePosition does when
 // shouldPassThrough (with no reason) holds: an editable field, or a widget
-// NVDA can't operate in browse mode (a combo box, list box, slider, tab list,
-// menu, tree, spin button, grid cell, …). Unlike on a focus change, a radio
-// button, tab, menu item or option, or anything inside a toolbar, is clicked.
+// NVDA can't operate in browse mode (a combo box, list box, option, slider,
+// tab list, menu, tree, spin button, grid cell, …). Unlike on a focus change,
+// a radio button, tab or menu item, or anything inside a toolbar, is clicked.
+// So is a list item, read-only by default in Chromium (an option isn't),
+// unless it has focus (fe.Focused) and its list is focusable (#13221).
 func NVDAShouldPassThroughOnActivate(fe *FocusedElement) bool {
 	return shouldPassThroughNVDA(fe, false)
 }
@@ -540,11 +543,22 @@ func shouldPassThroughNVDA(fe *FocusedElement, focus bool) bool {
 	}
 	always := alwaysPassThroughNVDA
 	onFocus := []string{"LISTITEM", "RADIOBUTTON", "TAB", "MENUITEM", "RADIOMENUITEM", "CHECKMENUITEM"}
-	if fe.ReadOnly && !slices.Contains([]string{"EDITABLETEXT", "COMBOBOX", "TABLEROW", "TABLECELL", "TABLEROWHEADER", "TABLECOLUMNHEADER"}, r.kind) {
-		return false
-	}
-	if r.kind == "LIST" && fe.Role != nil && *fe.Role == "list" {
-		return false // a plain list is read-only to NVDA
+	// Read-only: a read-only restriction, or one of the roles Chromium makes
+	// read-only by default on Windows (a plain list, a list item, …; not an
+	// option).
+	if fe.ReadOnly || readOnlyByDefaultNVDA(e) {
+		// #13221: a focused list item (it has the focused state, as on a
+		// focus change, or as the item Enter or Space is on) whose list is
+		// focusable is passed through, read-only as both are (Slack's
+		// message list).
+		if r.kind == "LISTITEM" && (focus || fe.Focused) && len(fe.Context) > 0 {
+			if p := fe.Context[len(fe.Context)-1]; contextRoleNVDA(p).kind == "LIST" && p.Focusable {
+				return true
+			}
+		}
+		if !slices.Contains([]string{"EDITABLETEXT", "COMBOBOX", "TABLEROW", "TABLECELL", "TABLEROWHEADER", "TABLECOLUMNHEADER"}, r.kind) {
+			return false
+		}
 	}
 	if slices.Contains(always, r.kind) {
 		return true

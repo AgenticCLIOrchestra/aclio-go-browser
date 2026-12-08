@@ -181,7 +181,12 @@ type FocusedElement struct {
 	NVDAPosInSet int           `json:"-"`                      // the position NVDA reads, see above
 	NVDASetSize  int           `json:"-"`                      // the set size NVDA reads
 	NodeID       int           `json:"-"`                      // Chromium's DOM node id, to tell whether focus moved
-	ChromeRole   string        `json:"-"`                      // Chromium's internal role (Video, Canvas, …) when Role stands in for one
+	// Focused is set by the session when the element has focus
+	// (the active element of its root, document or shadow root)
+	// before NVDA acts on it, for the focused state NVDA's #13221
+	// exception tests on a list item.
+	Focused    bool   `json:"-"`
+	ChromeRole string `json:"-"` // Chromium's internal role (Video, Canvas, …) when Role stands in for one
 	// Caret is an editable field's text at its caret, which NVDA reads on
 	// focus in place of its value (see NVDA's focus speech); nil when
 	// unknown.
@@ -387,6 +392,11 @@ type ContextItem struct {
 	// NVDAFocus is inside, which NVDA enters as a date editor or grouping.
 	// Not part of the JSON.
 	ChromeRole string `json:"-"`
+	// Focusable is set when it can take focus (Chromium's focusable
+	// property; STATE_SYSTEM_FOCUSABLE on Windows): NVDA switches to focus
+	// mode on a focused list item, read-only by default as it is, when its
+	// list is focusable (#13221). Not part of the JSON.
+	Focusable bool `json:"-"`
 }
 
 // ActiveDescendant is the item a focused composite widget designates via

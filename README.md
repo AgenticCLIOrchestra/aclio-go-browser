@@ -2086,8 +2086,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **Switching:** like NVDA, it switches to focus mode by itself when focus lands on a text field or a widget it can't
   operate in browse mode (combo box, list box, option, slider, tab list, menu, menu item, tree, tree item, spin button,
   grid cell, radio button, tab, or anything in a toolbar), with VoiceOver back on, and back to browse mode when focus
-  moves on to something else or on Escape. With a menu item (a check or radio menu item too) or a grid or table cell
-  focused, though, Escape reaches the page and NVDA stays in focus mode, with no sound, as NVDA's
+  moves on to something else or on Escape. A list item (`<li>`, `role="listitem"`), which Chromium makes read-only by
+  default, keeps NVDA in browse mode, and Enter or Space on it clicks it, unless its list is focusable (a `tabindex` on
+  the `<ul>` or `role="list"`): then the item with focus switches to focus mode, when focus lands on it or on Enter or
+  Space (NVDA's #13221). With a menu item (a check or radio menu item too) or a grid or table cell focused,
+  though, Escape reaches the page and NVDA stays in focus mode, with no sound, as NVDA's
   `IGNORE_DISABLE_PASS_THROUGH_WHEN_FOCUSED_ROLES` has it (ARIA menus get Escape unconditionally); a column or row
   header doesn't count. Focus mode set by hand (`nvdaChangeMode`, NVDA+Space, the default) stays
   until changed, and Escape then reaches the page. Each switch between the two plays NVDA's sound, recorded in the NVDA

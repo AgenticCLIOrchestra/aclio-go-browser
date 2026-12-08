@@ -276,6 +276,27 @@ func TestE2EBrowseModeSwitching(t *testing.T) {
 	if active() != "o" || !reflect.DeepEqual(nvda, []string{"(sound: focus mode)", "Other", "button"}) || len(results) != 1 || strings.Contains(results[0], "focused the element at its cursor") || !strings.Contains(results[0], "switched to focus mode: keys reach the page") {
 		t.Errorf("NVDA+Space on the redirecting button: focus on %q, NVDA %q, results %q", active(), nvda, results)
 	}
+
+	// A list item is read-only by default in Chromium, so NVDA stays in
+	// browse mode on it (and VoiceOver off), and Enter clicks it; unless its
+	// list is focusable (#13221, NVDA's
+	// test_focus_mode_on_focusable_read_only_lists).
+	browseStep(t, b, goTo(srv.URL+"/plainlistitem"), nvdaMode(action.NVDAModeBrowse), press("Tab"))
+	nvda, vo, _ = browseStep(t, b, press("Tab"))
+	if NVDAMode(b) != action.NVDAModeBrowse || slices.Contains(nvda, "(sound: focus mode)") || len(vo) != 0 || !slices.Contains(nvda, "Inbox") {
+		t.Errorf("Tab to a plain list item: mode %q, NVDA %q, VoiceOver %q", NVDAMode(b), nvda, vo)
+	}
+	// Enter on its text (End: off the list marker, a pseudo-element the
+	// session can't click).
+	nvda, _, _ = browseStep(t, b, press("End"), press("Enter"))
+	if v, _ := b.active.Evaluate(`() => String(window.clicks || 0)`); NVDAMode(b) != action.NVDAModeBrowse || slices.Contains(nvda, "(sound: focus mode)") || v != "1" {
+		t.Errorf("Enter on a plain list item: mode %q, NVDA %q, clicks %v", NVDAMode(b), nvda, v)
+	}
+	browseStep(t, b, goTo(srv.URL+"/focusablelist"), nvdaMode(action.NVDAModeBrowse), press("Tab"))
+	nvda, _, _ = browseStep(t, b, press("Tab"))
+	if want := []string{"(sound: focus mode)", "Messages", "list", "level 1", "Todd Kloots Hello all. At 1:30 PM", "1 of 1"}; NVDAMode(b) != action.NVDAModeFocus || !reflect.DeepEqual(nvda, want) {
+		t.Errorf("Tab to a focusable list's item: mode %q, NVDA %q, want %q", NVDAMode(b), nvda, want)
+	}
 }
 
 // One-key pass-through (NVDA+F2, or nvdaChangeMode) lets exactly one key

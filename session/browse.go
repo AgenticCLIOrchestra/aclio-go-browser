@@ -2783,6 +2783,9 @@ func activate(a *announcer, buf *vbuf) error {
 	if err != nil {
 		return err
 	}
+	if err := markFocused(a.cdp, res.Object.ObjectID, fe); err != nil {
+		return err
+	}
 	if preset.NVDAShouldPassThroughOnActivate(fe) {
 		var focused struct {
 			Result struct {
@@ -2864,6 +2867,25 @@ func focusableAtCursor(a *announcer, buf *vbuf) (int, string, *preset.FocusedEle
 	return n, res.Object.ObjectID, fe, nil
 }
 
+// markFocused sets fe.Focused from whether the element (CDP object id) is
+// the active element of its root (document or shadow root).
+func markFocused(s playwright.CDPSession, id string, fe *preset.FocusedElement) error {
+	var res struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
+	if err := cdpSend(s, "Runtime.callFunctionOn", map[string]any{
+		"objectId":            id,
+		"functionDeclaration": "function () { return this.getRootNode().activeElement === this; }",
+		"returnByValue":       true,
+	}, &res); err != nil {
+		return err
+	}
+	fe.Focused = res.Result.Value
+	return nil
+}
+
 // focusSilently focuses the element with backendDOMNodeId id (CDP object
 // obj) as NVDA focuses the element at its cursor itself: the focus overlaps
 // the cursor, so nothing is said in browse mode (in focus mode, as
@@ -2908,8 +2930,14 @@ func focusKept(a *announcer, id int, obj string) (bool, error) {
 // focus mode, by itself (so focus moving on brings it back).
 func caretPassThrough(a *announcer, buf *vbuf) error {
 	n, obj, fe, err := focusableAtCursor(a, buf)
-	if err != nil || n < 0 || embeddedApp(buf, n) || !preset.NVDAShouldPassThroughOnActivate(fe) {
+	if err != nil || n < 0 || embeddedApp(buf, n) {
 		return err
+	}
+	if err := markFocused(a.cdp, obj, fe); err != nil {
+		return err
+	}
+	if !preset.NVDAShouldPassThroughOnActivate(fe) {
+		return nil
 	}
 	if err := focusSilently(a, buf.nodes[n].ax.BackendNodeID, obj); err != nil {
 		return err
