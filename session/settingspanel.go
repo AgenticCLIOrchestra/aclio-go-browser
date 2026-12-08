@@ -697,6 +697,12 @@ func openSettingsPanel(a *announcer, kind settingsPanelKind) {
 	saySettingsControl(a, d)
 }
 
+// settingsPanelOpened is the result for the agent of opening NVDA's
+// settings dialog on panel kind.
+func settingsPanelOpened(kind settingsPanelKind) string {
+	return "NVDA opened its settings dialog on its " + settingsPanels[kind].title + " panel: keys go to it (Tab and Shift+Tab between the categories list, the panel's controls and the buttons; arrows in the categories list, or Control+Tab, switch panels; Space toggles a check box or a check list item, arrows change a combo box or a spin control or move in a check list; Enter is OK, applying the settings without saving them (NVDA+Control+C saves), Escape is Cancel, dropping them)."
+}
+
 // showPanel shows category kind's panel, made from the settings the dialog
 // opened with the first time it is shown (_getCategoryPanel), as it was
 // left after.

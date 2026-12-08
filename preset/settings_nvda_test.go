@@ -196,6 +196,14 @@ func TestValidateNVDASettings(t *testing.T) {
 		"toggleignoreBlankLinesForReportLineIndentation", "toggleReportParagraphIndentation", "toggleReportLinkType",
 		"cycleSpeechAutomaticLanguageSwitching", "toggleDelayedCharacterDescriptions", "toggleReportCLDR",
 		"toggleMouseTextResolution", "cycleParagraphStyle",
+		// Its setting is NVDASettings.SimpleReviewMode.
+		"toggleSimpleReviewMode",
+		// And those that report something or open a settings panel.
+		"reportReviewCursorLocation", "reportCurrentNavigatorObjectLocation", "reportCaretLocation",
+		"reportFocusObjectLocation", "review_currentSymbol", "reportFormattingAtReview", "showFormattingAtReview",
+		"reportFormatting", "reportFormattingAtCaret", "showFormattingAtCaret", "activateReviewCursorDialog",
+		"activateDocumentNavigationDialog", "reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
+		"reportCaretLanguage",
 	} {
 		p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = map[string]string{"kb:nvda+alt+j": script, "kb:j": "nextArticle"} })
 		if err := Validate(p); err != nil {
@@ -205,8 +213,51 @@ func TestValidateNVDASettings(t *testing.T) {
 			t.Errorf("%s has no description", script)
 		}
 	}
-	if len(NVDAGlobalScripts) != 32 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 32", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 48 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 48", len(NVDAGlobalScripts))
+	}
+	// Their descriptions word for word, in their translation context, and
+	// globalCommands' speakOnDemand flags.
+	for _, c := range []struct {
+		script, doc, ctx  string
+		setting, onDemand bool
+	}{
+		{"toggleReportLinks", "Toggles on and off the reporting of links", "", true, false},
+		{"toggleSimpleReviewMode", "Toggles simple review mode on and off", "", true, false},
+		{"reportReviewCursorLocation", "Reports information about the location of the text at the review cursor, or location of the navigator object if there is no text under review cursor.", "", false, true},
+		{"reportCurrentNavigatorObjectLocation", "Reports information about the location of the current navigator object.", "", false, true},
+		{"reportCaretLocation", "Reports information about the location of the text at the caret, or location of the currently focused object if there is no caret.", "", false, true},
+		{"reportFocusObjectLocation", "Reports information about the location of the currently focused object.", "", false, true},
+		{"review_currentSymbol", "Reports the symbol where the review cursor is positioned. Pressed twice, shows the symbol and the text used to speak it in browse mode", "", false, true},
+		{"reportFormattingAtReview", "Reports formatting info for the current review cursor position.", "", false, true},
+		{"showFormattingAtReview", "Presents, in browse mode, formatting info for the current review cursor position.", "", false, false},
+		{"reportFormatting", "Reports formatting info for the current review cursor position. If pressed twice, presents the information in browse mode", "", false, true},
+		{"reportFormattingAtCaret", "Reports formatting info for the text under the caret.", "", false, true},
+		{"showFormattingAtCaret", "Presents, in browse mode, formatting info for the text under the caret.", "", false, false},
+		{"activateReviewCursorDialog", "Shows NVDA's review cursor settings", "", false, false},
+		{"activateDocumentNavigationDialog", "Shows NVDA's document navigation settings", "", false, false},
+		{"reportActiveConfigurationProfile", "Reports the name of the current NVDA configuration profile", "", false, true},
+		{"reportLinkDestinationInWindow", "Displays the destination URL of the link at the position of caret or focus in a window, instead of just speaking it. May be preferred by braille users.", "", false, false},
+		{"reportCaretLanguage", "Reports the language for the text under the caret. If pressed twice, presents the information in browse mode", "reportLanguage", false, true},
+	} {
+		if got := NVDAGlobalScriptDoc(c.script); got != c.doc {
+			t.Errorf("NVDAGlobalScriptDoc(%s) = %q, want %q", c.script, got, c.doc)
+		}
+		if got := NVDAGlobalScriptDocContext(c.script); got != c.ctx {
+			t.Errorf("NVDAGlobalScriptDocContext(%s) = %q, want %q", c.script, got, c.ctx)
+		}
+		if got := IsNVDAGlobalSettingScript(c.script); got != c.setting {
+			t.Errorf("IsNVDAGlobalSettingScript(%s) = %v, want %v", c.script, got, c.setting)
+		}
+		if got := NVDAGlobalScriptSpeaksOnDemand(c.script); got != c.onDemand {
+			t.Errorf("NVDAGlobalScriptSpeaksOnDemand(%s) = %v, want %v", c.script, got, c.onDemand)
+		}
+	}
+	// No script is both bindable and refused.
+	for _, script := range NVDAGlobalScripts {
+		if why, ok := nvdaUnsimulatedGlobalScripts[script]; ok {
+			t.Errorf("%s is bindable but refused (%s)", script, why)
+		}
 	}
 	for name, c := range map[string]struct {
 		gestures map[string]string
@@ -247,7 +298,6 @@ func TestValidateNVDASettings(t *testing.T) {
 		"comments":               {map[string]string{"kb:j": "toggleReportComments"}, "isn't simulated"},
 		"speaking by unit":       {map[string]string{"kb:j": "toggleSpeakingOnNavigatingByUnit"}, "isn't simulated"},
 		"mouse audio":            {map[string]string{"kb:j": "toggleMouseAudioCoordinates"}, "isn't simulated"},
-		"simple review mode":     {map[string]string{"kb:j": "toggleSimpleReviewMode"}, "isn't simulated"},
 		"magnifier follow mouse": {map[string]string{"kb:j": "toggleFollowMouse"}, "magnifier"},
 		"braille spelling":       {map[string]string{"kb:j": "toggleReportSpellingErrorsInBraille"}, "braille"},
 		"ocr":                    {map[string]string{"kb:j": "cycleOcrLanguage"}, "OCR"},

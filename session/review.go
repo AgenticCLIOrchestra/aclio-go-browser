@@ -179,6 +179,9 @@ const (
 	reviewFormatting
 	reviewSelectionStart
 	reviewSelectionEnd
+	// reviewSymbol is review_currentSymbol, which NVDA binds no key to (see
+	// globalreport.go).
+	reviewSymbol
 )
 
 // reviewKeys are the commands' desktop keys, in NVDA's gesture notation.
@@ -222,7 +225,7 @@ func reviewKey(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 	var err error
 	run := func() { result, err = reviewRun(a, st, cmd, repeats) }
 	switch cmd {
-	case reviewCurrentLine, reviewCurrentWord, reviewCurrentCharacter, reviewSayAll, navCurrent, reviewFormatting:
+	case reviewCurrentLine, reviewCurrentWord, reviewCurrentCharacter, reviewSayAll, navCurrent, reviewFormatting, reviewSymbol:
 		// Commands that report something: spoken in on-demand speech mode too.
 		onDemand(st, run)
 	default:
@@ -287,6 +290,13 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 			return "", err
 		}
 		return formattingResult(shown, repeats), nil
+	case reviewSymbol:
+		var shown bool
+		withReview(st, func() { shown = reviewCurrentSymbol(a, reviewText(a, st, full), st.line, st.offset, repeats) })
+		if shown {
+			return browseableResult("the character at its review cursor and its symbol replacement"), nil
+		}
+		return "NVDA reported this; nothing changed, and the key didn't reach the page.", nil
 	}
 	result := moved
 	withReview(st, func() {

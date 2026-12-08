@@ -782,7 +782,8 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
     `previous`, `next`), on the laptop keys too: each layout object is an object of its own, spoken as NVDA speaks any
     object (an unnamed `<p>`, Chrome's IA2_ROLE_PARAGRAPH, says "paragraph"; a `<div>` "section"), and previous / next
     stay among the object's siblings ("No next" after a paragraph's last child). NVDA gives its toggle
-    (`toggleSimpleReviewMode`) no key, and neither does this simulation.
+    (`toggleSimpleReviewMode`) no key; `NVDASettings.Gestures` can give it one, as NVDA's Input Gestures dialog does
+    ("Simple review mode off" / "Simple review mode on").
   - NVDA+Numpad3 / NVDA+Numpad9 move to the next / previous object in a flattened view, passing through layout objects
     whatever simple review mode is, as NVDA's `nextInFlow` / `previousInFlow` do.
   - NVDA+Numpad5 says the current object, its role always, as NVDA+Tab says the focus (`OutputReason.QUERY`): "focused"
@@ -1837,10 +1838,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   Every item but clickable and verticalParagraph is read whole, as NVDA reads one with no `readUnit`.
   VoiceOver's Quick Nav is separate and unchanged.
 
-  `NVDASettings.Gestures` also binds globalCommands' scripts NVDA ships without a key that change a setting the
-  simulation has (`preset.NVDAGlobalScripts`), named as gestures.ini's `[globalCommands.GlobalCommands]` section names
-  them, the script's name without `script_` (`"kb:nvda+alt+l": "toggleReportLinks"`). Each changes its setting and
-  says its own message, as `globalCommands.py` words it:
+  `NVDASettings.Gestures` also binds globalCommands' scripts NVDA ships without a key whose feature the simulation
+  has (`preset.NVDAGlobalScripts`), named as gestures.ini's `[globalCommands.GlobalCommands]` section names them, the
+  script's name without `script_` (`"kb:nvda+alt+l": "toggleReportLinks"`). A setting's script changes its setting
+  and says its own message, as `globalCommands.py` words it:
   - **On / off** ("report links off" / "report links on"): toggleReportLinks, toggleReportHeadings, toggleReportLists,
     toggleReportTables, toggleReportTableCellCoords ("report table cell coordinates"), toggleReportGraphics,
     toggleReportLandmarks ("report landmarks and regions"), toggleReportArticles, toggleReportFrames,
@@ -1850,8 +1851,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     toggleReportColor ("report colors"), toggleReportAlignment, toggleReportParagraphIndentation,
     toggleignoreBlankLinesForReportLineIndentation ("Ignore blank lines for line indentation reporting on"),
     toggleDelayedCharacterDescriptions ("delayed character descriptions on"), toggleReportCLDR ("report CLDR
-    characters on", `CLDRSymbols`). toggleReportLinkType says "Report link type on" / "off", and with report links off
-    "The report links setting must be enabled to toggle report link type", changing nothing.
+    characters on", `CLDRSymbols`), toggleSimpleReviewMode ("Simple review mode off" / "Simple review mode on",
+    `SimpleReviewMode`). toggleReportLinkType says "Report link type on" / "off", and with report links off "The report
+    links setting must be enabled to toggle report link type", changing nothing.
   - **Cycles:** toggleReportFontAttributes (off, speech, braille, speech and braille: "Do not report font attributes",
     "Speak font attributes", "Braille font attributes", "Speak and braille font attributes"; `ReportFontAttributes`
     is its speech, the braille bit kept beside it, as the settings dialog's combo box shows it);
@@ -1864,18 +1866,48 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     character", then word, line, paragraph); cycleParagraphStyle ("Handled by application", "Single line break",
     "Multi line break", never back to the default).
 
+  The others report something or open the settings dialog, changing nothing:
+  - **Locations:** reportCaretLocation (NVDA+Numpad Delete's) and reportReviewCursorLocation (NVDA+Shift+Numpad
+    Delete's): "Positioned at {x}, {y}"; reportCurrentNavigatorObjectLocation and reportFocusObjectLocation (the
+    document's own box with nothing focused): the object's edges as parts of the screen ("Object edges positioned 2.0
+    percent from left edge of screen, …"). With no location, "No location information".
+  - **review_currentSymbol:** the symbol replacement of the character at the review cursor (`processSpeechSymbol`, in
+    the character's language, else the synthesizer's, en_US), "and" for "&", or "No symbol replacement" for a character
+    with none; pressed twice, a browseable message "Character: &" / "Replacement: and" titled "Expanded symbol
+    (English (United States))".
+  - **reportCaretLanguage:** the language of the character at the caret, browse mode's or the focused element's, as
+    Chromium gives NVDA a text's language (its lang attribute, else its document's), named as
+    `getLanguageDescription` names it: "English (United States)", or "German (not supported)" for a language the
+    OneCore synthesizer (English only) has no voice for, whatever `ReportNotSupportedLanguage` is; "Unknown language"
+    for none. Pressed twice, a browseable message titled "Language at caret position". Its strings are in pgettext's
+    "reportLanguage" context.
+  - **Formatting:** reportFormattingAtCaret / showFormattingAtCaret speak, or show in a browseable message, NVDA+F's
+    formatting; reportFormattingAtReview / showFormattingAtReview NVDA+Shift+F's, and reportFormatting is
+    NVDA+Shift+F's own script (spoken, shown when pressed twice), on another key.
+  - **reportLinkDestinationInWindow:** NVDA+K's link destination, in a browseable message at the first press ("Not a
+    link." and "Link has no apparent destination" are still spoken).
+  - **activateReviewCursorDialog, activateDocumentNavigationDialog:** NVDA's settings dialog on its Review Cursor or
+    Document Navigation panel.
+  - **reportActiveConfigurationProfile:** "normal configuration profile active" (configuration profiles aren't
+    simulated).
+
+  With no page, those that need one say nothing. In on-demand speech mode the scripts `globalCommands.py` marks
+  `speakOnDemand` speak (the locations, review_currentSymbol, reportCaretLanguage, reportFormattingAtCaret,
+  reportFormattingAtReview, reportFormatting and reportActiveConfigurationProfile); the settings' scripts,
+  showFormattingAtCaret, showFormattingAtReview, reportLinkDestinationInWindow and the settings panels' don't (a
+  browseable message's window opens either way).
+
   Such a key works in every mode NVDA takes keys in (the sleep mode key, input help, MathCAT's interaction and NVDA's
   own dialogs come first), its binding before NVDA's own command for the key (`getGlobalMapScripts`), after the browse
   mode document's and the focused object's, as `scriptHandler` asks them first: in browse mode a key the document has
   a script for (a quick navigation letter, an arrow, Enter, NVDA+F7) keeps it, and a character key with none is
   trapped (a beep) while `TrapNonCommandGestures` is on (`getAlternativeScript`'s `trapNonCommandGesture`); with
-  trapping or single letter navigation off it toggles. In focus mode it toggles even in a text field, whose caret keys
-  (arrows, Home, Backspace, …) keep their scripts, and the key doesn't reach the page. Input help says the script's
-  description ("Toggles on and off the reporting of links"), and the agent's prompt lists the bindings. Validation
-  rejects unbound scripts whose setting isn't simulated, each saying why: toggleReportEmphasis, toggleReportStyle,
-  toggleReportPage, toggleReportLineNumber, toggleReportLineSpacing, toggleReportCellBorders, toggleReportComments,
-  toggleSpeakingOnNavigatingByUnit, toggleMouseAudioCoordinates, toggleSimpleReviewMode (no simple review mode
-  here), toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the magnifier's other toggles, the
+  trapping or single letter navigation off it runs its script. In focus mode it runs even in a text field, whose caret
+  keys (arrows, Home, Backspace, …) keep their scripts, and the key doesn't reach the page. Input help says the
+  script's description ("Toggles on and off the reporting of links"), and the agent's prompt lists the bindings.
+  Validation rejects unbound scripts whose setting isn't simulated, each saying why: toggleReportEmphasis,
+  toggleReportStyle, toggleReportPage, toggleReportLineNumber, toggleReportLineSpacing, toggleReportCellBorders,
+  toggleReportComments, toggleSpeakingOnNavigatingByUnit, toggleMouseAudioCoordinates, toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the magnifier's other toggles, the
   OCR, Remote Access, braille (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing and Unicode normalization scripts), Speech Viewer and
   configuration profile toggles, speech_cycleUnicodeNormalization (NVDA's is a three-way feature flag, here only on or
   off), and toggleKeyboardLayout (the layout is `SetNVDAKeyboardLayout`'s). VoiceOver doesn't read `NVDASettings`, so it is unchanged.
