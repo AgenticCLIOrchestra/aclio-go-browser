@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Recorded per tab, until waking on it or its first focus awake (a tab entered awake after waking on another does the page load then, not a return to its kept document); a page unchanged while asleep wakes as before (the focused element announced again)
   - Woken by `nvdaChangeMode` into another mode than the one the load ends in, that mode change cuts the page load's speech off and stops its say all, as NVDA+Space after NVDA+Shift+S would, so the cursor stays where the say all started
   - VoiceOver is unchanged: off while asleep, its page load ran at load time and isn't repeated
-- `TestSleepMode` (a load asleep in focus mode: "Sleep mode off", "(sound: browse mode)"; then the page unchanged) and `TestE2ESleepMode` (waking after `goTo` in browse mode and in focus mode, woken by `nvdaChangeMode` into focus mode after a load, and unchanged, with NVDA+Up checking the stopped say all left the cursor at the top), `TestE2EFirstFocusNativeSelectionMode` (changed for the wake page load); README's Sleep and Page load paragraphs updated
+- `TestSleepMode` (a load asleep in focus mode: "Sleep mode off", "(sound: browse mode)"; then the page unchanged) and `TestE2ESleepMode` (waking after `goTo` in browse mode and in focus mode, woken by `nvdaChangeMode` into focus mode after a load, and unchanged, and a tab loaded asleep entered awake after waking on another tab, which gets its page load, with NVDA+Up checking the stopped say all left the cursor at the top), `TestE2EFirstFocusNativeSelectionMode` (changed for the wake page load); README's Sleep and Page load paragraphs updated
 
 ## [0.230.0] - 2026-12-08
 
