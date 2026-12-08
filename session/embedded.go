@@ -263,11 +263,21 @@ func exitEmbedded(a *announcer) (string, error) {
 	inner := a.nvda.innerDoc != 0
 	saveInnerMode(a.nvda)
 	a.nvda.innerDoc = 0
+	left := modeOf(a.nvda)
+	if inner {
+		// The page's tree interceptor has its own passThrough back.
+		if m := a.nvda.pageMode; m == action.NVDAModeBrowse || m == action.NVDAModeFocus {
+			a.nvda.mode, a.nvda.auto = m, a.nvda.pageAuto
+		}
+	}
 	buf, err := vbufFor(a)
 	if err != nil {
 		return "", err
 	}
 	returnToDocument(a, buf)
+	if inner {
+		reportPassThrough(a, a.nvda, left, modeOf(a.nvda))
+	}
 	if inner {
 		return "NVDA moved focus out of the document in the application, which has its own browse mode document, to the page's document.", nil
 	}

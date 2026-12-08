@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -61,6 +62,27 @@ func TestE2EExitEmbedded(t *testing.T) {
 		// The page's document reads the application as a marker.
 		if nvda, _, _ := browseStep(t, b, press("Control+End")); len(nvda) == 0 || nvda[len(nvda)-1] != "After" {
 			t.Errorf("%s: Control+End: NVDA %q, want the page's last line", c.path, nvda)
+		}
+	}
+	// An inner document left in focus mode (NVDA+Space): the page's browse
+	// mode is back, with its sound.
+	{
+		b := openAnnouncing(t, liveServer(t), "/appdoc")
+		browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+		if err := b.active.Focus("#m"); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, b)
+		browseStep(t, b, press("NVDA+Space"))
+		if got := NVDAMode(b); got != action.NVDAModeFocus {
+			t.Fatalf("mode %q after NVDA+Space, want focus", got)
+		}
+		nvda, _, _ := browseStep(t, b, press("NVDA+Control+Space"))
+		if !slices.Contains(nvda, "(sound: browse mode)") {
+			t.Errorf("focus mode left: NVDA %q, want the browse mode sound", nvda)
+		}
+		if got := NVDAMode(b); got != action.NVDAModeBrowse {
+			t.Errorf("focus mode left: mode %q, want the page's browse mode", got)
 		}
 	}
 }
