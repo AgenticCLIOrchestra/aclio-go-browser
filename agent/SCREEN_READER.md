@@ -26,8 +26,9 @@ is not a defect, and a difference in wording alone is not a finding.
 VoiceOver also reads what can't be focused (text, headings, images) when
 moved through with its VoiceOver cursor, by VO+ keys where you may press keys;
 that is VoiceOver's alone, so NVDA's feed is empty for those keys.
-VO+ArrowRight goes into a list, table or landmark as it comes to it, after
-saying the group ("list", "3 items"); VO+Shift+ArrowRight steps over it.
+VO+ArrowRight goes into a list, table, landmark or iframe as it comes to it,
+after saying the group ("list", "3 items"; "Checkout", "frame");
+VO+Shift+ArrowRight steps over it.
 Outside a table's cells and a control it interacts with, VO+ArrowDown /
 VO+ArrowUp move to the next / previous item of the rotor's current list in
 DOM order, as VO+Command+ArrowDown / ArrowUp do (Apple: "Moving up and down in

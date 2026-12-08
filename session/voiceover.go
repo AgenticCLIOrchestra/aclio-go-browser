@@ -1456,8 +1456,14 @@ func voJump(a *announcer, buf *vbuf, it voItem) error {
 		processLocked(a) // its focus event speaks it
 	} else {
 		sayVO(a, it.text)
-		if buf.nodes[it.node].internal != "StaticText" {
-			noteItemHint(a, voLandedGroup(a, id, voInBuffer(buf, it.node, objectElement(buf, it.node))))
+		if internal := buf.nodes[it.node].internal; internal != "StaticText" {
+			fe := objectElement(buf, it.node)
+			if internal == "Iframe" {
+				// A frame (VO-Command-F): its hint is a frame's, a group's
+				// ("You are currently on a frame, …").
+				fe.ChromeRole = internal
+			}
+			noteItemHint(a, voLandedGroup(a, id, voInBuffer(buf, it.node, fe)))
 		}
 	}
 	if id != 0 {
@@ -2431,7 +2437,16 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		// A list marker isn't an item of its own: its list item says it
 		// first ("bullet"; voListMarker).
 		return voSkip
-	case "RootWebArea", "Iframe", "generic", "none", "presentation", "paragraph":
+	case "Iframe":
+		// An <iframe> with content is a group (TetraLogical, Chrome 139,
+		// macOS 15.5: "focusable via VO navigation", said as its title then
+		// "frame"): VO-Right says it, then goes in. One with nothing to read
+		// (its document not in the tree) stays out of the way.
+		if len(voItems(t, i)) > 0 {
+			return voGroup
+		}
+		return voTransparent
+	case "RootWebArea", "generic", "none", "presentation", "paragraph":
 		// A focusable generic element (a clickable <div tabindex>) with
 		// nothing but text in it is read as one item.
 		if n.focusable && n.role == "generic" && !voHasInner(t, i) {
@@ -2487,7 +2502,12 @@ func voRunWord(t *voTree, i int) string {
 func voHasInner(t *voTree, i int) bool {
 	for _, c := range t.nodes[i].children {
 		n := t.nodes[c]
-		if !n.ignored && !voImageSkipped(t, n) && (voGroupRoles[n.role] || voLeafRoles[n.role] || n.focusable) {
+		if n.role == "Iframe" && !n.ignored {
+			// A frame is an item only with content (voTreeKindOf).
+			if voTreeKind(t, c) == voGroup {
+				return true
+			}
+		} else if !n.ignored && !voImageSkipped(t, n) && (voGroupRoles[n.role] || voLeafRoles[n.role] || n.focusable) {
 			return true
 		}
 		if voHasInner(t, c) {
@@ -3501,7 +3521,48 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 	if node.role == "list" && voTreeKind(t, n) == voGroup {
 		words = append(words, voItemCount(voListItemCount(t, n)))
 	}
+	if node.role == "Iframe" && (fe.Name == nil || strings.TrimSpace(*fe.Name) == "") {
+		// An untitled frame: "frame" and its number among the frames the cursor
+		// stops at.
+		if i := slices.Index(words, voFrameWord); i >= 0 {
+			words[i] = voFrameWord + " " + strconv.Itoa(voFrameNumber(t, n))
+		}
+	}
 	return append(marker, words...)
+}
+
+// voFrameWord is VoiceOver's role word for an <iframe> (preset's
+// voChromeRoleWords).
+const voFrameWord = "frame"
+
+// voFrameNumber is the 1-based number of Iframe node n among the iframes of
+// t that the cursor can stop at (not ignored, with content), in document
+// order (child frames' own iframes included), which VoiceOver says after
+// "frame" for an untitled one. TetraLogical (Chrome 139, macOS 15.5)
+// records "'frame' + the frame number" but not how the number is said:
+// "frame 2" is low confidence, kept here alone so it can be corrected.
+func voFrameNumber(t *voTree, n int) int {
+	count, found := 0, false
+	var walk func(int)
+	walk = func(i int) {
+		if found {
+			return
+		}
+		if t.nodes[i].role == "Iframe" && (i == n || !t.nodes[i].ignored && voTreeKind(t, i) == voGroup) {
+			count++
+			if i == n {
+				found = true
+				return
+			}
+		}
+		for _, c := range t.nodes[i].children {
+			walk(c)
+		}
+	}
+	if t.root >= 0 {
+		walk(t.root)
+	}
+	return count
 }
 
 // voListMarker is how VoiceOver reads list item n's marker (Chromium's
@@ -5658,6 +5719,10 @@ func voPointerItem(a *announcer, t *voTree, x, y float64) (item, area int, err e
 		return -1, -1, nil
 	}
 	for p := n; p >= 0; p = t.nodes[p].parent {
+		if p != t.root && t.nodes[p].role == "RootWebArea" {
+			// A child frame's web area: not the frame item around it.
+			break
+		}
 		if it, _ := voLocate(t, p); it >= 0 {
 			return it, -1, nil
 		}

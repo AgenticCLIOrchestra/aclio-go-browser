@@ -637,7 +637,9 @@ func TestE2ELiveRegionTabsAndFrames(t *testing.T) {
 		want []string
 	}{
 		{"VO+Command+Shift+F", []string{voSoundNotFound}},
-		{"VO+Command+F", []string{"in a frame Frame error Retry frame"}}, // an unnamed frame named by its text, as the rotor words it
+		{"VO+Command+F", []string{"in a frame Frame error Retry frame", // an unnamed frame named by its text, as the rotor words it
+			"You are currently on a frame, inside of HTML content.",
+			"To start interacting with the items in this frame, press Control-Option-Shift-Down Arrow."}},
 		{"VO+Command+F", []string{voSoundNotFound}},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))

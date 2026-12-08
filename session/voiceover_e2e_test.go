@@ -1035,6 +1035,70 @@ for (const el of document.querySelectorAll('[aria-valuenow]')) {
 	}
 }
 
+// An iframe is an item of its own for the VoiceOver cursor, a group: its
+// title then "frame" (an untitled one "frame" and its number among the
+// frames the cursor stops at), said before VO-Right goes in to its first item.
+// VO-Shift-Right steps over it, VO-Shift-Down interacts with it, and
+// VO-Command-F lands on it. NVDA hears none of it.
+func TestE2EVoiceOverFrames(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		switch r.URL.Path {
+		case "/pay":
+			_, _ = w.Write([]byte(`<!doctype html><title>Pay</title><h2>Card details</h2>`))
+		case "/video":
+			_, _ = w.Write([]byte(`<!doctype html><title>Video</title><p>Play video</p>`))
+		case "/empty":
+			_, _ = w.Write([]byte(`<!doctype html><title>Empty</title>`))
+		default:
+			_, _ = w.Write([]byte(`<!doctype html><title>Frames</title><h1>Shop</h1>
+<iframe src="/empty"></iframe>
+<iframe title="Checkout" src="/pay"></iframe>
+<iframe src="/video"></iframe>
+<p>After</p>`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	const frameHint = "To start interacting with the items in this frame, press Control-Option-Shift-Down Arrow."
+	checkout := []string{"Checkout", "frame", onPage("frame"), frameHint}
+	untitled := []string{"frame 2", onPage("frame"), frameHint}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"Shop", "heading level 1", onPage("heading level 1")}},
+		{"VO+ArrowRight", checkout},
+		{"VO+ArrowRight", []string{"Card details", "heading level 2", onPage("heading level 2")}}, // into the frame
+		{"VO+ArrowRight", untitled},
+		{"VO+ArrowRight", []string{"Play video"}},
+		{"VO+ArrowRight", []string{"After"}},
+		{"VO+ArrowLeft", []string{"Play video"}},
+		{"VO+ArrowLeft", untitled},
+		{"VO+ArrowLeft", []string{"Card details", "heading level 2", onPage("heading level 2")}},
+		{"VO+ArrowLeft", checkout},
+		{"VO+Shift+ArrowRight", untitled}, // over the Checkout frame, onto the next
+		{"VO+Shift+ArrowRight", []string{"After"}},
+		{"VO+Shift+ArrowLeft", untitled},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "Play video"}},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of frame"}},
+		{"VO+Home", []string{"Shop", "heading level 1", onPage("heading level 1")}},
+		{"VO+Command+F", []string{"Checkout frame", onPage("frame"), frameHint}},
+		{"VO+ArrowRight", []string{"Card details", "heading level 2", onPage("heading level 2")}},
+		{"VO+Command+F", []string{"Play video frame", onPage("frame"), frameHint}}, // the rotor's wording, by its text
+		{"VO+ArrowRight", []string{"Play video"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if len(nvda) != 0 {
+			t.Errorf("%s: NVDA said %q, want nothing", c.key, nvda)
+		}
+		if !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q", c.key, vo, c.want)
+		}
+	}
+}
+
 // VO+Space on a button the VoiceOver cursor moved to clicks it; VO-Home and
 // VO-End go to the first and last items; an unknown VO key does nothing.
 func TestE2EVoiceOverActivate(t *testing.T) {

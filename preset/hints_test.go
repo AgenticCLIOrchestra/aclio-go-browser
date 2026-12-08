@@ -233,6 +233,9 @@ func TestVoiceOverHintLocation(t *testing.T) {
 		// around it.
 		{"list group", &FocusedElement{Role: ptr("list"), Name: ptr("Fruit"), VoiceOverGroup: true, Context: []ContextItem{{Role: "complementary"}}},
 			[]string{on("list", "complementary"), "To start interacting with the items in this list, press Control-Option-Shift-Down Arrow."}},
+		// An iframe the VoiceOver cursor is on is a frame, a group.
+		{"frame", &FocusedElement{Role: ptr("generic"), ChromeRole: "Iframe", Name: ptr("Checkout"), VoiceOverGroup: true, Context: []ContextItem{{Role: "main"}}},
+			[]string{on("frame", "main"), "To start interacting with the items in this frame, press Control-Option-Shift-Down Arrow."}},
 	} {
 		if got := VoiceOverHint(c.fe, nil, ""); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: VoiceOverHint = %q, want %q", c.what, got, c.want)

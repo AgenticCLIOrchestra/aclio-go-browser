@@ -197,12 +197,15 @@ var voPopupWords = map[string]string{
 // that CDP gives in place of an ARIA role (FocusedElement.ChromeRole), or
 // with none (DescriptionList): Chromium's localized role descriptions
 // (IDS_AX_ROLE_DATE, IDS_AX_ROLE_DESCRIPTION_LIST), or AppKit's. A DateTime
-// is worded by its input type (dateTimeWord).
+// is worded by its input type (dateTimeWord). An <iframe> is a "frame", as
+// TetraLogical heard VoiceOver say it with Chrome 139 and macOS 15.5 (its
+// title, then "frame") and as the rotor's Frames list has it (VoiceOverItem).
 var voChromeRoleWords = map[string]string{
 	"Date":            "date picker",
 	"ColorWell":       voColorWellWord,
 	"InputTime":       voInputTimeWord,
 	"DescriptionList": "definition list",
+	"Iframe":          "frame",
 }
 
 // dateTimeWord is Chromium's word for its DateTime role (an <input> of type

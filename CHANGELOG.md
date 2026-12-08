@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.233.1] - 2026-12-08
+
+### Fixed
+- The VoiceOver cursor now makes an `<iframe>` with content an item of its own, a group: VO+ArrowRight says it, its title then "frame" ("Checkout", "frame"), before going in to the frame's first item; VO+Shift+ArrowRight steps over it and VO+Shift+ArrowDown interacts with it ("out of frame" on stopping). TetraLogical (Chrome 139, macOS 15.5) has VoiceOver announce an iframe as title + "frame", "focusable via VO navigation". Before, the cursor went from the item before the frame straight to its first item and nothing said "frame"
+  - An untitled frame says "frame" and its 1-based number among the page's iframes the cursor stops at (not hidden, with content), in document order ("frame 2"; how VoiceOver says the number isn't recorded: low confidence, `voFrameNumber` in `session/voiceover.go`)
+  - `"Iframe"` joins `preset.VoiceOverGroupRoles`, and Chromium's `Iframe` role is worded "frame" (`voChromeRoleWords`), so the hint says "You are currently on a frame, inside of …" and "To start interacting with the items in this frame, press Control-Option-Shift-Down Arrow."; VO+Command+F / Shift+F, which still land on the frame with the rotor's wording, now give the same hint (`voJump`)
+  - VO+Shift+Fn+F5 on a frame's empty part still puts the cursor on the frame's own web area, not the frame item around it (`voPointerItem` stops at a child frame's web area)
+  - NVDA is unchanged (its "frame" / "out of frame" lines and focus speech)
+- New `TestE2EVoiceOverFrames` (a titled and an untitled same-origin iframe), a frame case in `TestVoiceOverHintLocation`, and `TestE2EVoiceOverWebRotor` and `TestE2ELiveRegionTabsAndFrames` expect the frame's hint after VO+Command+F; README's VoiceOver cursor paragraph and `agent/SCREEN_READER.md` updated
+
 ## [0.233.0] - 2026-12-08
 
 ### Added
@@ -2882,6 +2892,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.233.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.233.0...v0.233.1
 [0.233.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.232.1...v0.233.0
 [0.232.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.232.0...v0.232.1
 [0.232.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.231.0...v0.232.0

@@ -194,8 +194,10 @@ func TestE2EVoiceOverWebRotor(t *testing.T) {
 	if _, vo, _ := browseStep(t, b, press("VO+Shift+I")); !reflect.DeepEqual(vo, []string{"1 heading"}) {
 		t.Errorf("VO+Shift+I: VoiceOver %q, want the headings alone", vo)
 	}
-	if _, vo, _ := browseStep(t, b, press("VO+Command+F")); len(vo) != 1 || vo[0] == voSoundNotFound {
-		t.Errorf("VO+Command+F without the Frames list: VoiceOver %q, want the frame", vo)
+	// The frame is a group: its hint is a frame's.
+	frame := []string{"Ad frame", onPage("frame"), "To start interacting with the items in this frame, press Control-Option-Shift-Down Arrow."}
+	if _, vo, _ := browseStep(t, b, press("VO+Command+F")); !reflect.DeepEqual(vo, frame) {
+		t.Errorf("VO+Command+F without the Frames list: VoiceOver %q, want the frame %q", vo, frame)
 	}
 	// Lists includes a <dl>, which has no ARIA role.
 	b = openAnnouncing(t, srv, "/")
