@@ -292,6 +292,25 @@ func TestVoTreeItems(t *testing.T) {
 	if got := voItemLine(nest, nest.byID["6"]); got != "suggestion insertion soon" {
 		t.Errorf("suggestion line %q", got)
 	}
+	// A deletion inside an emphasis, and a deletion inside a highlight, are
+	// items with their word as well.
+	inl := voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "Price", "2"),
+		voAXNode("2", "paragraph", false, "", "2t", "3", "5"),
+		voAXNode("2t", "StaticText", true, "Price "),
+		voAXNode("3", "emphasis", false, "", "4"),
+		voAXNode("4", "deletion", false, "", "4t"),
+		voAXNode("4t", "StaticText", true, "$10"),
+		voAXNode("5", "mark", false, "", "6"),
+		voAXNode("6", "deletion", false, "", "6t"),
+		voAXNode("6t", "StaticText", true, "$9"),
+	})
+	if got := voItemLine(inl, inl.byID["4"]); got != "deletion $10" {
+		t.Errorf("deletion in emphasis line %q", got)
+	}
+	if got := voItemLine(inl, inl.byID["6"]); got != "deletion $9" {
+		t.Errorf("deletion in highlight line %q", got)
+	}
 	if got := voListItemCount(tr, list); got != 2 {
 		t.Errorf("list item count %d, want 2", got)
 	}
