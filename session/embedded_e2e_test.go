@@ -86,3 +86,34 @@ func TestE2EExitEmbedded(t *testing.T) {
 		}
 	}
 }
+
+// Inner document left in focus mode into the application, then on to the
+// page: the page's cursor line and the browse mode sound come only there.
+func TestE2EInnerDocViaApp(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/appdoc3")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	for _, sel := range []string{"#l"} {
+		if err := b.active.Focus(sel); err != nil {
+			t.Fatal(err)
+		}
+		browseStep(t, b)
+	}
+	browseStep(t, b, press("NVDA+Space"))
+	if err := b.active.Focus("#tool"); err != nil {
+		t.Fatal(err)
+	}
+	if nvda, _, _ := browseStep(t, b); slices.Contains(nvda, "(sound: browse mode)") {
+		t.Errorf("Tool: NVDA %q, want no mode sound yet", nvda)
+	}
+	if err := b.active.Focus("#pl"); err != nil {
+		t.Fatal(err)
+	}
+	nvda, _, _ := browseStep(t, b)
+	if !slices.Contains(nvda, "(sound: browse mode)") {
+		t.Errorf("page link: NVDA %q, want the browse mode sound", nvda)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode %q, want browse", got)
+	}
+}

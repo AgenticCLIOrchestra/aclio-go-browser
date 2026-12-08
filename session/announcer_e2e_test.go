@@ -122,6 +122,10 @@ lb.addEventListener('keydown', (e) => {
 <div role="application" aria-label="Editor"><button id="b">Bold</button></div>
 <div role="dialog" aria-label="Settings"><button id="d">OK</button></div>
 <p>After</p>`,
+		"/appdoc3": `<!doctype html><title>Mail</title>
+<p><a href="#p" id="pl">Page link</a></p>
+<div role="application"><button id="tool">Tool</button><div role="document" aria-label="Message"><p>Hi</p><a href="#x" id="l">Link</a></div></div>
+<p>After</p>`,
 		"/appdoc2": `<!doctype html><title>Mail</title>
 <p><a href="#p" id="pl">Page link</a></p>
 <div role="application"><div role="document" aria-label="Message"><p>Hi</p><a href="#x" id="l">Link</a></div></div>

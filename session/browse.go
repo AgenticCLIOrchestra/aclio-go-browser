@@ -797,11 +797,11 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 	// Focus in an application: no browse mode document, NVDA passes keys
 	// (see appFocus); its focus is spoken as any object's.
 	inApp := appFocus(st, fe)
-	if st.leftInner {
+	if st.leftInner && !inApp {
 		// Back from a role="document"'s browse mode document to the page's:
 		// its mode, reported as a change from the one just left.
 		st.leftInner = false
-		if !inApp {
+		{
 			// The page's tree interceptor gaining focus in browse mode
 			// speaks the line at its cursor first.
 			// A dialog in the page has its own tree interceptor (browseFocus
