@@ -2,6 +2,9 @@ package session
 
 import (
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -98,6 +101,31 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 	got, _, _ = browseStep(t, b, press("NVDA+NumpadDecimal"))
 	if want := []string{edgesOf(t, b, "#go")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA+NumpadDecimal pressed again on the button: NVDA %q, want %q", got, want)
+	}
+}
+
+// With the navigator on a frame's document, the edges are its frame's view:
+// the iframe's content box, inside its border and padding.
+func TestE2EGlobalInfoFrameEdges(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Framed</title><body style="margin:0">
+<iframe title="Box" style="position:absolute;left:400px;top:300px;width:300px;height:150px;border:5px solid;padding:20px;box-sizing:content-box" srcdoc="<p>Inside</p>"></iframe>
+<div id="box" style="position:absolute;left:425px;top:325px;width:300px;height:150px"></div>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	browseStep(t, b, press("ArrowDown"))
+	nvda, _, _ := browseStep(t, b, press("NVDA+Numpad8"))
+	t.Logf("NVDA+Numpad8: %q", nvda)
+	if got, _, _ := browseStep(t, b, press("NVDA+Shift+NumpadDecimal")); len(got) != 1 || !strings.HasPrefix(got[0], "Positioned at ") {
+		t.Fatalf("NVDA+Shift+NumpadDecimal: NVDA %q", got)
+	}
+	got, _, _ := browseStep(t, b, press("NVDA+Shift+NumpadDecimal"))
+	if want := []string{edgesOf(t, b, "#box")}; !reflect.DeepEqual(got, want) {
+		t.Errorf("edges of the frame's document: NVDA %q, want its content box, %q", got, want)
 	}
 }
 
