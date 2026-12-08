@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - NVDA+Control+Space from inside it moves to the page's document; NVDA+Space in a dialog in an application makes the dialog a document; the Elements List and Find work inside the inner document
   - VoiceOver's wording and cursor are unchanged; like for any browse mode, it is off once focus enters such a document
   - The page's own mode (its tree interceptor's `passThrough`) is kept when focus enters an inner document and restored on leaving it into the page, with `reportPassThrough`; the buffer's context stops at the document root, so a first entry on a link no longer says "application"
-- `TestInEmbeddedApp` (`innermostApp` cases), new `TestDocRoot` and `TestDocOf` (`session/vbuf_test.go`), and `TestE2EEmbeddedApps` and `TestE2EExitEmbedded` with a document and a dialog inside an application cover it; README's "Applications and dialogs" paragraph updated
+- `TestInEmbeddedApp` (`innermostApp` cases), new `TestDocRoot` and `TestDocOf` (`session/vbuf_test.go`), new `TestE2EInnerDocViaApp` (inner document in focus mode → application → page), and `TestE2EEmbeddedApps` and `TestE2EExitEmbedded` with a document and a dialog inside an application cover it; README's "Applications and dialogs" paragraph updated
 
 ## [0.234.0] - 2026-12-08
 
