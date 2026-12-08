@@ -1574,6 +1574,13 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return handled(nvdaHandled)
 	}
+	// A globalCommands script the user bound a key to (Gestures; see
+	// globalgestures.go), in any mode: the user's binding comes before
+	// NVDA's own global command for the key (getGlobalMapScripts), after
+	// the browse mode document's scripts and the focused field's.
+	if script, ok := boundGlobalScript(st, pressed); ok && globalScriptRuns(a, st, pressed, k, mode) {
+		return handled(runGlobalScript(a, st, script))
+	}
 	// Typing echo and command keys (NVDA+2, NVDA+3, NVDA+4), and the symbol
 	// level (NVDA+P).
 	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta {

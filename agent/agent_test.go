@@ -173,6 +173,12 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 	if got, err := RenderInitial(initial(t, tuned)); err != nil || !strings.Contains(got, "j moves to the next article; NVDA+Alt+t moves to the next toggle button; Shift+j moves to the previous article") {
 		t.Errorf("a preset binding quick navigation keys should name them (err %v)", err)
 	}
+	// And keys bound to globalCommands' unbound scripts.
+	bound.Gestures = map[string]string{"kb:nvda+alt+l": "toggleReportLinks"}
+	if got, err := RenderInitial(initial(t, tuned)); err != nil || !strings.Contains(got, "NVDA+Alt+l: Toggles on and off the reporting of links (toggleReportLinks)") ||
+		strings.Contains(got, "quick navigation commands NVDA has no key for") {
+		t.Errorf("a preset binding global scripts should name them (err %v)", err)
+	}
 	if !strings.Contains(text, `"Native selection" is browse mode with NVDA's native selection mode on`) || !strings.Contains(text, "Control+C copies the selection") {
 		t.Error("blind preset's prompt doesn't explain selection and native selection")
 	}

@@ -290,6 +290,29 @@ func TestInputHelp(t *testing.T) {
 			t.Errorf("%s from focus mode: NVDA said %q, want %q", c.key, got, c.want)
 		}
 	}
+	// A globalCommands script bound in Gestures: its description, over
+	// NVDA's own command for the key, and nothing changes.
+	b.nvda.settings.Gestures = map[string]string{
+		"kb:j": "toggleReportLinks", "kb:nvda+t": "cycleParagraphStyle", "kb:nvda+alt+h": "toggleReportTableHeaders",
+	}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"j", []string{"j", "Toggles on and off the reporting of links"}},
+		{"NVDA+t", []string{"NVDA plus t", "Cycles through paragraph navigation styles"}},
+		{"NVDA+Alt+h", []string{"NVDA plus alt plus h", "Cycle through the possible modes to report table row and column headers"}},
+	} {
+		b.announcer.said = nil
+		nvdaKey(b, c.key)
+		if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s bound to a global script: NVDA said %q, want %q", c.key, got, c.want)
+		}
+	}
+	if s := b.nvda.settings; !s.ReportLinks || s.ParagraphStyle != preset.NVDAParagraphApplication || s.ReportTableHeaders != preset.NVDATableHeadersRowsAndColumns {
+		t.Errorf("input help changed settings: %+v", s)
+	}
+	b.nvda.settings.Gestures = nil
 	// Setting another mode turns it off.
 	b.announcer.said = nil
 	if err := setNVDAMode(b, action.NVDAModeBrowse); err != nil || NVDAMode(b) != action.NVDAModeBrowse {

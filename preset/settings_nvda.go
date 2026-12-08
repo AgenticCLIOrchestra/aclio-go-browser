@@ -295,10 +295,192 @@ type NVDASettings struct {
 	// ("nextArticle", "previousToggleButton"). See NVDAGestureItems for
 	// the item types. In browse mode, such a key runs its script instead of
 	// what it did (a letter's own quick navigation, say); a character key
-	// does nothing with single letter navigation off. Nil (NVDA's default):
-	// none are bound.
+	// does nothing with single letter navigation off.
+	//
+	// A key may also be given one of globalCommands' scripts NVDA ships
+	// without a key, which change a setting here (gestures.ini's
+	// [globalCommands.GlobalCommands] section, the script's name without
+	// "script_": "toggleReportLinks", "toggleReportTableHeaders"); see
+	// NVDAGlobalScripts. Such a key runs its script in every mode NVDA takes
+	// keys in, unless the browse mode document (a quick navigation letter, an
+	// arrow, a character key kept from the page with TrapNonCommandGestures)
+	// or the focused text field (its caret keys) has a script of its own for
+	// it, as NVDA asks them first; it says the script's own message ("report
+	// links off"). Nil (NVDA's default): none are bound.
 	Gestures map[string]string
+
+	// fontAttributesBraille and spellingErrorsBraille are the braille bit of
+	// fontAttributeReporting and reportSpellingErrors2, which a bound
+	// toggleReportFontAttributes or toggleReportSpellingErrors sets, and the
+	// settings dialog's font attributes combo box (see
+	// NVDAFontAttributeReporting and NVDASpellingErrorFlags): braille isn't
+	// simulated, but the scripts cycle through it.
+	fontAttributesBraille, spellingErrorsBraille bool
 }
+
+// NVDAFontAttributeReporting is s's documentFormatting.fontAttributeReporting
+// (OutputMode): 0 off, 1 speech, 2 braille, 3 speech and braille.
+// ReportFontAttributes is its speech bit.
+func NVDAFontAttributeReporting(s NVDASettings) int {
+	v := 0
+	if s.ReportFontAttributes {
+		v |= 1
+	}
+	if s.fontAttributesBraille {
+		v |= 2
+	}
+	return v
+}
+
+// SetNVDAFontAttributeReporting sets s's fontAttributeReporting to v (see
+// NVDAFontAttributeReporting).
+func SetNVDAFontAttributeReporting(s *NVDASettings, v int) {
+	s.ReportFontAttributes, s.fontAttributesBraille = v&1 != 0, v&2 != 0
+}
+
+// NVDASpellingErrorFlags is s's documentFormatting.reportSpellingErrors2
+// (ReportSpellingErrors' flags): 0 off, 1 speech, 2 sound, 3 speech and
+// sound, with 4 for braille; NVDASpellingBraille is 4 alone.
+func NVDASpellingErrorFlags(s NVDASettings) int {
+	if !s.ReportSpellingErrors {
+		return 0
+	}
+	v := 1
+	switch s.SpellingErrorReport {
+	case NVDASpellingSound:
+		v = 2
+	case NVDASpellingSpeechAndSound:
+		v = 3
+	case NVDASpellingBraille:
+		return 4
+	}
+	if s.spellingErrorsBraille {
+		v |= 4
+	}
+	return v
+}
+
+// SetNVDASpellingErrorFlags sets s's reportSpellingErrors2 to v (see
+// NVDASpellingErrorFlags): 0 is ReportSpellingErrors off, 4 alone
+// NVDASpellingBraille.
+func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
+	s.spellingErrorsBraille = false
+	switch v & 3 {
+	case 0:
+		if v&4 == 0 {
+			s.ReportSpellingErrors = false
+			return
+		}
+		s.SpellingErrorReport = NVDASpellingBraille
+	case 1:
+		s.SpellingErrorReport = NVDASpellingSpeech
+	case 2:
+		s.SpellingErrorReport = NVDASpellingSound
+	case 3:
+		s.SpellingErrorReport = NVDASpellingSpeechAndSound
+	}
+	s.ReportSpellingErrors = true
+	s.spellingErrorsBraille = v&3 != 0 && v&4 != 0
+}
+
+// NVDAGlobalScripts are globalCommands' scripts NVDA binds no key to that
+// change one of NVDASettings, which NVDASettings.Gestures can bind, in
+// globalCommands' order, named as gestures.ini names them (the script's name
+// without "script_").
+var NVDAGlobalScripts = []string{
+	"toggleReportFontName", "toggleReportFontSize", "toggleReportFontAttributes",
+	"toggleReportSuperscriptsAndSubscripts", "toggleReportRevisions", "toggleReportHighlightedText",
+	"toggleReportColor", "toggleReportAlignment", "toggleReportSpellingErrors",
+	"toggleReportLineIndentation", "toggleignoreBlankLinesForReportLineIndentation",
+	"toggleReportParagraphIndentation", "toggleReportTables", "toggleReportTableHeaders",
+	"toggleReportTableCellCoords", "toggleReportLinks", "toggleReportLinkType", "toggleReportGraphics",
+	"toggleReportLists", "toggleReportHeadings", "toggleReportGroupings", "toggleReportBlockQuotes",
+	"toggleReportLandmarks", "toggleReportArticles", "toggleReportFrames", "toggleReportClickable",
+	"toggleReportFigures", "cycleSpeechAutomaticLanguageSwitching", "toggleDelayedCharacterDescriptions",
+	"toggleMouseTextResolution", "toggleReportCLDR", "cycleParagraphStyle",
+}
+
+// nvdaGlobalScriptDocs are NVDAGlobalScripts' descriptions (their @script
+// description), in English, as input help says them.
+var nvdaGlobalScriptDocs = map[string]string{
+	"toggleReportFontName":                           "Toggles on and off the reporting of font changes",
+	"toggleReportFontSize":                           "Toggles on and off the reporting of font size changes",
+	"toggleReportFontAttributes":                     "Cycles font attribute reporting between speech, braille, speech and braille, and off.",
+	"toggleReportSuperscriptsAndSubscripts":          "Toggles on and off the reporting of superscripts and subscripts",
+	"toggleReportRevisions":                          "Toggles on and off the reporting of revisions",
+	"toggleReportHighlightedText":                    "Toggles on and off the reporting of highlighted text",
+	"toggleReportColor":                              "Toggles on and off the reporting of colors",
+	"toggleReportAlignment":                          "Toggles on and off the reporting of text alignment",
+	"toggleReportSpellingErrors":                     "Cycles through options for how to report spelling or grammar errors",
+	"toggleReportLineIndentation":                    "Cycles through line indentation settings",
+	"toggleignoreBlankLinesForReportLineIndentation": "Toggles on and off the ignoring of blank lines for line indentation reporting",
+	"toggleReportParagraphIndentation":               "Toggles on and off the reporting of paragraph indentation",
+	"toggleReportTables":                             "Toggles on and off the reporting of tables",
+	"toggleReportTableHeaders":                       "Cycle through the possible modes to report table row and column headers",
+	"toggleReportTableCellCoords":                    "Toggles on and off the reporting of table cell coordinates",
+	"toggleReportLinks":                              "Toggles on and off the reporting of links",
+	"toggleReportLinkType":                           "Toggles on and off the reporting of link type",
+	"toggleReportGraphics":                           "Toggles on and off the reporting of graphics",
+	"toggleReportLists":                              "Toggles on and off the reporting of lists",
+	"toggleReportHeadings":                           "Toggles on and off the reporting of headings",
+	"toggleReportGroupings":                          "Toggles on and off the reporting of groupings",
+	"toggleReportBlockQuotes":                        "Toggles on and off the reporting of block quotes",
+	"toggleReportLandmarks":                          "Toggles on and off the reporting of landmarks",
+	"toggleReportArticles":                           "Toggles on and off the reporting of articles",
+	"toggleReportFrames":                             "Toggles on and off the reporting of frames",
+	"toggleReportClickable":                          "Toggles on and off reporting if clickable",
+	"toggleReportFigures":                            "Toggles on and off the reporting of figures and captions",
+	"cycleSpeechAutomaticLanguageSwitching":          "Cycles through the possible choices for automatic language switching: off, language only and language and dialect.",
+	"toggleDelayedCharacterDescriptions":             "Toggles on and off delayed descriptions for characters on cursor movement",
+	"toggleMouseTextResolution":                      "Toggles how much text will be spoken when the mouse moves",
+	"toggleReportCLDR":                               "Toggles on and off the reporting of CLDR characters, such as emojis",
+	"cycleParagraphStyle":                            "Cycles through paragraph navigation styles",
+}
+
+// NVDAGlobalScriptDoc is the description of script, one of
+// NVDAGlobalScripts, in English: "Toggles on and off the reporting of links".
+func NVDAGlobalScriptDoc(script string) string { return nvdaGlobalScriptDocs[script] }
+
+// IsNVDAGlobalScript reports whether script is one of NVDAGlobalScripts.
+func IsNVDAGlobalScript(script string) bool { return slices.Contains(NVDAGlobalScripts, script) }
+
+// nvdaUnsimulatedGlobalScripts are globalCommands' other scripts NVDA binds
+// no key to, which Gestures can't bind, and why.
+var nvdaUnsimulatedGlobalScripts = func() map[string]string {
+	m := map[string]string{}
+	for why, scripts := range map[string][]string{
+		"its setting isn't simulated": {
+			"toggleReportEmphasis", "toggleReportStyle", "toggleReportPage", "toggleReportLineNumber",
+			"toggleReportLineSpacing", "toggleReportCellBorders", "toggleReportComments",
+			"toggleSpeakingOnNavigatingByUnit", "toggleMouseAudioCoordinates", "toggleSimpleReviewMode",
+		},
+		// toggleFollowMouse is the magnifier's mouse tracking, not the review
+		// cursor's FollowMouse.
+		"it is the magnifier's, which isn't simulated": {
+			"toggleFollowMouse", "toggleFollowSystemFocus", "toggleFollowReview", "toggleFollowNavigatorObject",
+			"toggleAllFollow", "cycleTrackingModes",
+		},
+		"braille isn't simulated": {
+			"toggleReportSpellingErrorsInBraille", "toggleBrailleViewer",
+			"braille_toggleShowCursor", "braille_cycleCursorShape", "braille_cycleShowSelection",
+			"braille_cycleShowMessages", "braille_toggleFocusContextPresentation", "braille_toggleSpeakOnRouting",
+			"braille_cycleReviewRoutingMovesSystemCaret", "braille_cycleUnicodeNormalization",
+		},
+		// NVDA's is a three-way feature flag (Default (Enabled), Enabled,
+		// Disabled), the simulation's only on or off.
+		"a three-way feature flag is here only on or off":                           {"speech_cycleUnicodeNormalization"},
+		"OCR isn't simulated":                                                       {"cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult"},
+		"Remote Access isn't simulated":                                             {"toggleRemoteMute"},
+		"the Speech Viewer isn't simulated":                                         {"toggleSpeechViewer"},
+		"configuration profiles aren't simulated":                                   {"toggleConfigProfileTriggers"},
+		"the keyboard layout isn't one of NVDASettings (see SetNVDAKeyboardLayout)": {"toggleKeyboardLayout"},
+	} {
+		for _, s := range scripts {
+			m[s] = why
+		}
+	}
+	return m
+}()
 
 // NVDAGestureItems are browseMode's quick navigation item types that have
 // no key by default (addQuickNav's key=None), which NVDASettings.Gestures
@@ -465,6 +647,13 @@ func validateNVDAGestures(gestures map[string]string) []error {
 			continue
 		}
 		seen[nk] = id
+		if IsNVDAGlobalScript(script) {
+			continue
+		}
+		if why, ok := nvdaUnsimulatedGlobalScripts[script]; ok {
+			errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: %q isn't simulated (%s)", id, script, why))
+			continue
+		}
 		if _, _, ok := NVDAGestureScript(script); !ok {
 			for _, it := range nvdaUnsimulatedGestureItems {
 				suffix := strings.ToUpper(it[:1]) + it[1:]
@@ -474,7 +663,7 @@ func validateNVDAGestures(gestures map[string]string) []error {
 				}
 			}
 			if !ok {
-				errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: unknown script %q (\"next\" or \"previous\" and one of %s, capitalised: \"nextArticle\")", id, script, strings.Join(NVDAGestureItems, ", ")))
+				errs = append(errs, fmt.Errorf("NVDASettings.Gestures: %q: unknown script %q (\"next\" or \"previous\" and one of %s, capitalised: \"nextArticle\"; or one of %s)", id, script, strings.Join(NVDAGestureItems, ", "), strings.Join(NVDAGlobalScripts, ", ")))
 			}
 		}
 	}

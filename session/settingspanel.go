@@ -396,17 +396,12 @@ var documentNavigationCtls = []panelCtl{
 var documentFormattingCtls = []panelCtl{
 	check("Font", "&Font name", func(s *preset.NVDASettings) *bool { return &s.ReportFontName }),
 	check("Font", "Font &size", func(s *preset.NVDASettings) *bool { return &s.ReportFontSize }),
-	// fontAttributeReporting is OutputMode's flags; the setting is its
-	// speech: Speech when on, Off when not.
+	// fontAttributeReporting is OutputMode's flags; ReportFontAttributes is
+	// its speech, the braille bit kept beside it.
 	{kind: ctlCombo, group: "Font", label: "Font attrib&utes",
 		choices: []panelChoice{{id: "Off"}, {id: "Speech"}, {id: "Braille"}, {id: "Speech and braille"}},
-		get: func(s panelSettings) int {
-			if s.ReportFontAttributes {
-				return 1
-			}
-			return 0
-		},
-		set: func(s *panelSettings, v int) { s.ReportFontAttributes = v == 1 || v == 3 },
+		get:     func(s panelSettings) int { return preset.NVDAFontAttributeReporting(s.NVDASettings) },
+		set:     func(s *panelSettings, v int) { preset.SetNVDAFontAttributeReporting(&s.NVDASettings, v) },
 	},
 	check("Font", "Su&perscripts and subscripts", func(s *preset.NVDASettings) *bool { return &s.ReportSuperscriptsAndSubscripts }),
 	check("Font", "Highlighted (mar&ked) text", func(s *preset.NVDASettings) *bool { return &s.ReportHighlight }),

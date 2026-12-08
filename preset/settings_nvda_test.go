@@ -182,6 +182,30 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(Gestures %v): %v", p.NVDASettings.Gestures, err)
 	}
+	// globalCommands' unbound scripts that change a simulated setting, keyed
+	// as gestures.ini's [globalCommands.GlobalCommands] names them.
+	for _, script := range []string{
+		"toggleReportLinks", "toggleReportHeadings", "toggleReportLists", "toggleReportTables", "toggleReportTableHeaders",
+		"toggleReportTableCellCoords", "toggleReportGraphics", "toggleReportLandmarks", "toggleReportArticles",
+		"toggleReportFrames", "toggleReportFigures", "toggleReportClickable", "toggleReportGroupings",
+		"toggleReportBlockQuotes", "toggleReportFontName", "toggleReportFontSize", "toggleReportFontAttributes",
+		"toggleReportSuperscriptsAndSubscripts", "toggleReportRevisions", "toggleReportHighlightedText",
+		"toggleReportColor", "toggleReportAlignment", "toggleReportSpellingErrors", "toggleReportLineIndentation",
+		"toggleignoreBlankLinesForReportLineIndentation", "toggleReportParagraphIndentation", "toggleReportLinkType",
+		"cycleSpeechAutomaticLanguageSwitching", "toggleDelayedCharacterDescriptions", "toggleReportCLDR",
+		"toggleMouseTextResolution", "cycleParagraphStyle",
+	} {
+		p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = map[string]string{"kb:nvda+alt+j": script, "kb:j": "nextArticle"} })
+		if err := Validate(p); err != nil {
+			t.Errorf("Validate(%s): %v", script, err)
+		}
+		if NVDAGlobalScriptDoc(script) == "" {
+			t.Errorf("%s has no description", script)
+		}
+	}
+	if len(NVDAGlobalScripts) != 32 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 32", len(NVDAGlobalScripts))
+	}
 	for name, c := range map[string]struct {
 		gestures map[string]string
 		want     string
@@ -206,6 +230,26 @@ func TestValidateNVDASettings(t *testing.T) {
 		"modifier order":     {map[string]string{"kb:nvda+shift+j": "nextArticle", "kb:shift+nvda+j": "nextTab"}, "the same key"},
 		"ctrl or control":    {map[string]string{"kb:ctrl+j": "nextArticle", "kb:control+j": "nextTab"}, "the same key"},
 		"same key twice":     {map[string]string{"kb:j": "nextArticle", "J": "nextTab"}, "the same key"},
+		// globalCommands' scripts: unknown ones, NVDA's bound ones, and
+		// unbound ones whose setting isn't simulated.
+		"unknown toggle":         {map[string]string{"kb:j": "toggleReportBananas"}, "unknown script"},
+		"lower case toggle":      {map[string]string{"kb:j": "togglereportlinks"}, "unknown script"},
+		"script_ prefix":         {map[string]string{"kb:j": "script_toggleReportLinks"}, "unknown script"},
+		"bound global":           {map[string]string{"kb:j": "toggleReportDynamicContentChanges"}, "unknown script"},
+		"emphasis":               {map[string]string{"kb:j": "toggleReportEmphasis"}, "isn't simulated"},
+		"style":                  {map[string]string{"kb:j": "toggleReportStyle"}, "isn't simulated"},
+		"page":                   {map[string]string{"kb:j": "toggleReportPage"}, "isn't simulated"},
+		"line number":            {map[string]string{"kb:j": "toggleReportLineNumber"}, "isn't simulated"},
+		"line spacing":           {map[string]string{"kb:j": "toggleReportLineSpacing"}, "isn't simulated"},
+		"cell borders":           {map[string]string{"kb:j": "toggleReportCellBorders"}, "isn't simulated"},
+		"comments":               {map[string]string{"kb:j": "toggleReportComments"}, "isn't simulated"},
+		"speaking by unit":       {map[string]string{"kb:j": "toggleSpeakingOnNavigatingByUnit"}, "isn't simulated"},
+		"mouse audio":            {map[string]string{"kb:j": "toggleMouseAudioCoordinates"}, "isn't simulated"},
+		"simple review mode":     {map[string]string{"kb:j": "toggleSimpleReviewMode"}, "isn't simulated"},
+		"magnifier follow mouse": {map[string]string{"kb:j": "toggleFollowMouse"}, "magnifier"},
+		"braille spelling":       {map[string]string{"kb:j": "toggleReportSpellingErrorsInBraille"}, "braille"},
+		"ocr":                    {map[string]string{"kb:j": "cycleOcrLanguage"}, "OCR"},
+		"remote":                 {map[string]string{"kb:j": "toggleRemoteMute"}, "Remote Access"},
 	} {
 		p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = c.gestures })
 		if err := Validate(p); err == nil || !strings.Contains(err.Error(), "Gestures") || !strings.Contains(err.Error(), c.want) {
