@@ -552,7 +552,8 @@ func progressPercent(value string, valueMin, valueMax *float64) (string, bool) {
 // states, role, a table's size, a table cell's
 // headers and coordinates (after before, the cell spoken before it, nil for
 // none: see cellSpeechVoiceOver), a header's sort direction
-// (sortSpeechVoiceOver), position, description. A description VoiceOver gets as the help tag (helpTagOf)
+// (sortSpeechVoiceOver), position, description, key shortcuts
+// (appendKeyShortcutsVoiceOver). A description VoiceOver gets as the help tag (helpTagOf)
 // isn't spoken here but as the hint (VoiceOverHint). An ignored element says
 // nothing.
 func announceElement(e element, w wording, before *BrowseTableCell) []string {
@@ -591,10 +592,23 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}
-	if helpTagOf(e) != "" {
-		return out
+	if helpTagOf(e) == "" {
+		out = appendNonEmpty(out, e.description)
 	}
-	return appendNonEmpty(out, e.description)
+	return appendKeyShortcutsVoiceOver(out, e)
+}
+
+// appendKeyShortcutsVoiceOver appends e's aria-keyshortcuts, as one item and
+// as written ("Control+S"; VoiceOver's punctuation level then says the "+":
+// "Control plus S"), to what VoiceOver says of it in full. Chromium gives
+// VoiceOver the raw string as AXKeyShortcutsValue (ax_platform_node_cocoa.mm),
+// and VoiceOver speaks it on focus and with VO-Right Arrow (WebKit bug 221997,
+// verified fixed on macOS 14.1.1 with Chrome 119). Low confidence: no source
+// gives VoiceOver's words or their place; it goes last, after the position and
+// the description (also when the description is the help tag), before the
+// hint.
+func appendKeyShortcutsVoiceOver(out []string, e element) []string {
+	return appendNonEmpty(out, deref(e.state.KeyShortcuts))
 }
 
 // valueFirst reports whether VoiceOver says e's value before its name: a

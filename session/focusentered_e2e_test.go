@@ -140,13 +140,15 @@ func TestE2EControlsSelection(t *testing.T) {
 
 // An ancestor focus enters says its states, aria-current and details, as
 // NVDA's focusEntered speaks it, but not its keyboard shortcut; VoiceOver
-// says its name and role alone.
+// says its name and role alone, but a focused element's keyboard shortcut,
+// last, before the hint, its "+" said by the punctuation level.
 func TestE2EFocusEnteredStates(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
 	do(t, b, js(`document.body.innerHTML = '<button id="start">Start</button>'
 		+ '<div role="radiogroup" aria-label="Size" aria-required="true" aria-current="step" aria-details="help" aria-keyshortcuts="Alt+S">'
-		+ '<input type="radio" name="s" aria-label="Small"></div><div id="help">Pick one</div>'`))
+		+ '<input type="radio" name="s" aria-label="Small"></div><div id="help">Pick one</div>'
+		+ '<button aria-keyshortcuts="Control+S">Save</button>'`))
 	do(t, b, js(`document.getElementById('start').focus()`))
 	TakeAnnouncements(b)
 	do(t, b, press("Tab"))
@@ -154,7 +156,16 @@ func TestE2EFocusEnteredStates(t *testing.T) {
 	if want := []string{"Size", "grouping", "required", "current step", "has details", "Small", "radio button", "not checked", "1 of 1"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("NVDA %q, want %q", nvda, want)
 	}
-	if len(vo) < 2 || vo[0] != "Size" || slices.Contains(vo, "current step") {
-		t.Errorf("VoiceOver %q, want the group's name and role alone first", vo)
+	if len(vo) < 2 || vo[0] != "Size" || slices.Contains(vo, "current step") ||
+		slices.Contains(vo, "Alt plus S") || slices.Contains(vo, "Alt+S") {
+		t.Errorf("VoiceOver %q, want the group's name and role alone first, no shortcut", vo)
+	}
+	do(t, b, press("Tab"))
+	vo, nvda = heardBoth(t, b, buttonHint, 2*time.Second)
+	if want := []string{"Save", "button", "Control plus S"}; !reflect.DeepEqual(nvda, want) { // NVDA's symbol level, "some"
+		t.Errorf("Save: NVDA %q, want %q", nvda, want)
+	}
+	if want := []string{"Save", "button", "Control plus S", buttonHint}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("Save: VoiceOver %q, want %q", vo, want)
 	}
 }

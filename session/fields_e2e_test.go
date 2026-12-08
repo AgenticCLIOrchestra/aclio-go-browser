@@ -17,7 +17,7 @@ const fieldsPage = `<!doctype html><title>Fields</title><main>
 <label for="p">Password</label> <input id="p" type="password">
 <label for="n">Notes</label> <textarea id="n"></textarea>
 <label for="c">Code</label> <input id="c" aria-invalid="true" aria-errormessage="err" value="12"> <span id="err">Code must be 6 digits</span>
-<button aria-details="note">Save</button> <div role="comment" id="note">Check first</div>
+<button aria-details="note" aria-keyshortcuts="Control+S">Save</button> <div role="comment" id="note">Check first</div>
 <p id="end">End</p>
 </main>`
 
@@ -38,9 +38,9 @@ func fieldsServer(t *testing.T) *httptest.Server {
 // NVDA's field properties, in focus and browse mode: visited and same page
 // links, aria-current, a placeholder (only while the field is empty),
 // protected and multi line fields, an invalid field's aria-errormessage and
-// aria-details ("has comment"). VoiceOver says only the visited links and
-// aria-current, as its states, and an empty field's placeholder, in its
-// value's place.
+// aria-details ("has comment"), aria-keyshortcuts. VoiceOver says only the
+// visited links and aria-current, as its states, an empty field's
+// placeholder, in its value's place, and the keyboard shortcut, last.
 func TestE2EFieldProperties(t *testing.T) {
 	e2e(t)
 	srv := fieldsServer(t)
@@ -60,7 +60,7 @@ func TestE2EFieldProperties(t *testing.T) {
 		{[]string{"Password", "edit", "protected", "blank"}, []string{"Password", "secure edit text", fieldHint}},
 		{[]string{"Notes", "edit", "multi line", "blank"}, []string{"Notes", "edit text", fieldHint}},
 		{[]string{"Code", "edit", "invalid entry", "Code must be 6 digits", "selected 12"}, []string{"Code", "12", "invalid data", "edit text", fieldHint}}, // Tab selects its text; NVDA reads it last
-		{[]string{"Save", "button", "has comment"}, []string{"Save", "button", buttonHint}},
+		{[]string{"Save", "button", "Control plus S", "has comment"}, []string{"Save", "button", "Control plus S", buttonHint}},                             // the shortcut's "+" said by both readers' symbol levels
 	} {
 		if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) {
 			t.Errorf("Tab: NVDA %q VoiceOver %q, want NVDA %q VoiceOver %q", nvda, vo, c.nvda, c.vo)
@@ -105,7 +105,7 @@ func TestE2EFieldProperties(t *testing.T) {
 		{"Control+Home", []string{"same page", "link", "Skip", "visited", "link", "Other", "visited", "same page", "link", "current page", "Home"}},
 		{"ArrowDown", []string{"Email", "edit", "name at example dot com", "Password", "edit", "protected", "Notes"}},
 		{"ArrowDown", []string{"edit", "multi line"}}, // its visible <label> was read as text, on the line before
-		{"ArrowDown", []string{"Code", "edit", "invalid entry", "12", "Code must be 6 digits", "Code must be 6 digits", "button", "has comment", "Save"}},
+		{"ArrowDown", []string{"Code", "edit", "invalid entry", "12", "Code must be 6 digits", "Code must be 6 digits", "button", "has comment", "Control plus S", "Save"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
 			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)

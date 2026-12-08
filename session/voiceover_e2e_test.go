@@ -844,8 +844,16 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	if nvda, vo, _ := browseStep(t, b, press("VO+B")); len(nvda) != 0 || !reflect.DeepEqual(vo, want) {
 		t.Errorf("VO+B: NVDA %q, VoiceOver %q, want %q", nvda, vo, want)
 	}
-	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"Go", "button", buttonHint}) {
-		t.Errorf("VO+ArrowRight after VO+B: VoiceOver %q, want the button after the link", vo)
+	// The item the cursor lands on says its aria-keyshortcuts last, before
+	// the hint, its "+" said by the punctuation level.
+	if _, err := b.active.Evaluate(`() => document.querySelector('button').setAttribute('aria-keyshortcuts', 'Alt+G')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"Go", "button", "Alt plus G", buttonHint}) {
+		t.Errorf("VO+ArrowRight after VO+B: VoiceOver %q, want the button after the link, with its shortcut", vo)
+	}
+	if _, err := b.active.Evaluate(`() => document.querySelector('button').removeAttribute('aria-keyshortcuts')`); err != nil {
+		t.Fatal(err)
 	}
 	// Off a table and a control VoiceOver interacts with, VO-Up / VO-Down
 	// move by the rotor's current list in DOM order ("Moving up and down in
