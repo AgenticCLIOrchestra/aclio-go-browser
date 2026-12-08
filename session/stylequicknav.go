@@ -442,7 +442,7 @@ func pxOf(s string) float64 {
 }
 
 // take takes the snapshot, once.
-func (es *edgeSource) take() {
+func takeEdges(es *edgeSource) {
 	if es.taken {
 		return
 	}
@@ -541,7 +541,7 @@ func measureParagraphX(es *edgeSource, first int) screenX {
 		return screenX{}
 	}
 	backend := buf.nodes[n].ax.BackendNodeID
-	es.take()
+	takeEdges(es)
 	if left, ok := es.left[backend]; ok {
 		return screenX{int((es.offsetX + left) * es.dpr), true}
 	}
