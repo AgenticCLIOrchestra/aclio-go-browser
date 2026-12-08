@@ -39,7 +39,10 @@ import (
 // An assertive live region (NVDA's Spri.NEXT) or an alert (Spri.NOW) doesn't
 // cut anything off: it goes before the speech waiting, and what it
 // interrupts resumes afterwards. During a say all not yet heard, a live
-// region's speech goes into it (sayAllLiveAt).
+// region's speech goes into it (sayAllLiveAt). An ariaNotify call NVDA
+// cancels its speech for (UI Automation's MostRecent processing) cuts off
+// what it said in the batch, except during such a say all, which it goes
+// into (Spri.NOW), not cut off (arianotify.go).
 //
 // VoiceOver cuts its own speech off in the same batches, marked apart
 // (preset.Announcement's VoiceOverCutOff), NVDA's marking untouched. Apple
@@ -274,9 +277,7 @@ func sayAllLiveAt(a *announcer, assertive bool) (int, bool) {
 	if st.paused != nil {
 		return 0, false // paused: speaking cancels the paused say all first
 	}
-	pending := st.sayAllMark != nil && st.sayAllMark.said >= a.batchFrom ||
-		st.fieldSayAllMark != nil && st.fieldSayAllMark.said >= a.batchFrom
-	if !pending {
+	if !sayAllPending(a) {
 		return 0, false
 	}
 	after := sayAllBuffered
@@ -289,6 +290,15 @@ func sayAllLiveAt(a *announcer, assertive bool) (int, bool) {
 	return st.sayAllChunks[after], true
 }
 
+// sayAllPending reports whether a say all of this batch is still being said
+// (SayAllHandler.isRunning): its mark stays until the next batch, or a wait
+// in this one, takes the speech before it as heard.
+func sayAllPending(a *announcer) bool {
+	st := a.nvda
+	return st != nil && (st.sayAllMark != nil && st.sayAllMark.said >= a.batchFrom ||
+		st.fieldSayAllMark != nil && st.fieldSayAllMark.said >= a.batchFrom)
+}
+
 // sayAllBuffered is how many reading chunks say all queues ahead of the one
 // being spoken (sayAll's MAX_BUFFERED_LINES).
 const sayAllBuffered = 10
@@ -297,8 +307,20 @@ const sayAllBuffered = 10
 // (so in sleep mode too), into the feed at pos, moving what was recorded of
 // the feed after it along.
 func insertLiveSaid(a *announcer, pos int, item preset.Announcement) {
+	insertSaidWith(a, pos, item, appendLiveSaid)
+}
+
+// insertSaid is insertLiveSaid for an item processed as appendSaid does:
+// in sleep mode NVDA says nothing of it.
+func insertSaid(a *announcer, pos int, item preset.Announcement) {
+	insertSaidWith(a, pos, item, appendSaid)
+}
+
+// insertSaidWith puts item, processed by add, into the feed at pos, moving
+// what was recorded of the feed after it along.
+func insertSaidWith(a *announcer, pos int, item preset.Announcement, add func(*announcer, ...preset.Announcement) []preset.Announcement) {
 	before := len(a.said)
-	a.said = appendLiveSaid(a, item)
+	a.said = add(a, item)
 	added := slices.Clone(a.said[before:])
 	a.said = slices.Insert(a.said[:before], pos, added...)
 	k := len(added)

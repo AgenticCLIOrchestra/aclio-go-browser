@@ -224,8 +224,14 @@ The two hear the same events, each in its own wording and order (see below), but
   - **Alerts:** an inserted or revealed `alert` (or an element given the role) is NVDA's alert event, not a live region change. NVDA speaks it as an object: its name, "alert", and its text as its description (NVDA's dialog text). Then it speaks its focusable parts ("Undo", "button"), or, for an alert with no text of its own, its headings, lists and list items too. It's spoken even if `aria-busy` or `aria-live="off"`, but not when focus is in it.
   - **`ariaNotify`:** `document.ariaNotify(text)` (or an element's) is spoken by both readers. Chrome on Windows raises
     it as a UI Automation notification, which NVDA speaks as a message whatever it reads Chrome with, and on macOS posts
-    it to VoiceOver as an announcement. `{ interrupt: "all" }` cuts off what NVDA was still saying first; `"none"` and
-    `"pending"` don't. (With Chrome's UI Automation provider off, Chrome puts it in hidden live regions instead.)
+    it to VoiceOver as an announcement. NVDA speaks it by the UI Automation notification processing Chrome raises it
+    with (`event_UIA_notification`): `{ interrupt: "all" }` (`MostRecent`) and `{ interrupt: "pending", priority:
+    "high" }` (`ImportantMostRecent`, which Chrome resolves as `"all"`) cut off what NVDA was still saying first, except
+    during a say all, when NVDA speaks it at once and the say all goes on after it, not cut off. `{ priority: "high" }`
+    (`ImportantAll`) cuts nothing off and is spoken next (`Spri.NEXT`), as an assertive live region; anything else,
+    `"pending"` alone included, is queued, as a polite one. During a say all, NVDA speaks a high-priority one after the
+    chunk being read and a normal one after the chunks queued, as live regions. (With Chrome's UI Automation provider
+    off, Chrome puts it in hidden live regions instead.)
   - **VoiceOver's "Enable Web Announcements"** (VoiceOver Utility's Web > Navigation, "Have VoiceOver speak automatic
     updates on webpages, such as live scores or messages"): Apple doesn't state its default; it is taken as on. With
     `Preset.VoiceOverWebAnnouncementsOff` (`session.SetVoiceOverWebAnnouncements(b, false)`) VoiceOver says nothing
