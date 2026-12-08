@@ -599,6 +599,9 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 		focus0, item0 = voCursorOf(a).focus, voCursorOf(a).item
 	}
 	ok, msg, err := voKeyCommand(a, k)
+	if wasOpen && a.vo.labelOpen && (a.vo.menu != nil || a.vo.keyHelp || a.vo.findOpen) {
+		a.vo.labelOpen = false // a menu, keyboard help or Find took the keys: the label field closes
+	}
 	if wasOpen && a.vo.labelOpen && (voCursorOf(a).focus != focus0 || voCursorOf(a).item != item0) {
 		a.vo.labelOpen = false // the cursor left the item: the label field closes
 	}

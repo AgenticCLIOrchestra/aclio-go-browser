@@ -2091,6 +2091,18 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		}
 		voOnly("VO+Fn+F3", []string{"Shut", "button"})
 	}
+	// A VO key that opens a menu closes the field too: the rotor's Enter moves
+	// the cursor, and typing then saves nothing.
+	step("VO+Slash")
+	browseStep(t, b, typeKeys("Zed"))
+	if _, _, res := step("VO+U"); len(res) != 1 || !strings.Contains(res[0], "custom label field closed, unsaved") {
+		t.Errorf("VO+U with the label field open: results %q", res)
+	}
+	step("Enter") // the rotor jumps to its first item, moving the cursor
+	browseStep(t, b, typeKeys("Zed"))
+	step("Enter")
+	step("VO+Shift+Fn+F4") // the cursor back to the focused button
+	voOnly("VO+Fn+F3", []string{"Shut", "button"})
 	// On a group (the main landmark, left with VO+Shift+ArrowUp) no field
 	// opens and nothing is said.
 	step("VO+Shift+ArrowUp")
