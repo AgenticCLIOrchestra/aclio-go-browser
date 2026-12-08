@@ -343,9 +343,9 @@ type AXState struct {
 	// date pickers to VoiceOver by it (see roleWord). Not part of the JSON.
 	InputType string `json:"-"`
 	// DetailsElement is set on a <details>, which CDP gives as a group and
-	// VoiceOver with Chrome speaks as "group", the same word
-	// as any plain group (see voSummaryWord's comment), so it changes no output; it is kept to tell a <details>
-	// from another group. Not part of the JSON.
+	// VoiceOver with Chrome speaks as "group", the same word as any plain
+	// group (see voSummaryWord's comment), so it changes no output; it is
+	// kept to tell a <details> from another group. Not part of the JSON.
 	DetailsElement bool `json:"-"`
 	// SelectElement is set on a native <select>, which CDP gives as a plain
 	// combobox, as it does an ARIA combo box, but Chromium gives VoiceOver as
