@@ -388,7 +388,8 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   [navigation commands](https://support.apple.com/guide/voiceover/cpvokys04/mac)) in a web page.
 - **VO+Shift+ArrowDown** interacts with the group under the cursor, onto its first item, playing VoiceOver's interact
   sound first, `(sound: interact)`; **VO+Shift+ArrowUp** stops, back on the group, playing `(sound: stop interacting)`
-  then saying "out of" and its role ("out of list"; Apple doesn't document the phrase).
+  then saying "out of" and its role ("out of list"; Apple doesn't document the phrase). A `<math>` is such a group,
+  its parts the items, VO+ArrowRight / VO+ArrowLeft staying among them (see VoiceOver's math, after NVDA's).
 - **VoiceOver Utility's Navigation category** (`session/vonav.go`;
   [Apple](https://support.apple.com/guide/voiceover/navigation-category-cpvounav/mac)) is simulated by the preset's
   fields below, each by a `session.SetVoiceOver…` setter. Apple states a default only for Mouse pointer (Ignores
@@ -2510,7 +2511,31 @@ MathCAT's). The Math settings panel's controls aren't simulated, so these can't 
   cursor; in focus mode it speaks the focus again. Input help describes each of these keys. Other keys find no browse
   mode document around the math object, so they work as in focus mode; focus moving ends the interaction.
 
-VoiceOver's reading of math is unchanged.
+VoiceOver reads math its own way, not with MathCAT (whose speech is NVDA's; NVDA is unchanged). Apple: "VoiceOver can read
+aloud math equations … encoded using MathML on the web" and "announces 'math' before it begins reading an equation"
+([iOS help](https://help.apple.com/ipod-touch/7/en.lproj/iphb89056596.html)); Chromium gives the Mac the structure
+(`AXMathBase`, `AXMathSuperscript`, `AXMathSubscript`, `AXMathFractionNumerator` / `Denominator`, `AXMathRootRadicand` /
+`Index`, `AXMathUnder` / `Over`, `AXMathPostscripts` / `Prescripts`, in `ax_platform_node_cocoa.mm`), and Mac users go
+into an equation with VO-Shift-Down Arrow and out with VO-Shift-Up Arrow (`session/vomath.go`):
+- A `<math>` is one item, said "math", then its expression in words: a superscript 2 "squared", 3 "cubed", any other
+  "to the power of n"; a fraction "a over b"; a square root "square root of …" (an `<mroot>` with index 3 "cube root of
+  …", any other "root with index n of …"); a subscript "sub" ("z sub 1"); an under- or overscript "under" / "over";
+  a prescript "presub" / "presuperscript". Chromium's mathematical italic letters (𝑥) are read as plain ones; operators
+  are read as their symbols, which VoiceOver's punctuation names ("plus"). `<math><msup><mi>x</mi><mn>2</mn></msup></math>`
+  is "math", "x squared". So say the VoiceOver cursor, focus speech (a focusable `<math>`; `FocusedElement.VoiceOverMath`,
+  not in the JSON), VO+A and the Item Chooser ("math x squared"). Its hint is a group's: "You are currently on a math,
+  inside of HTML content." and "To start interacting with the items in this math, press Control-Option-Shift-Down Arrow."
+  VO+ArrowRight steps over it: its parts aren't in the walk.
+- **VO+Shift+ArrowDown** interacts with it, onto its first top-level part (a `<math>` or row holding one element has
+  that element's parts: x²'s are its base and exponent). **VO+ArrowRight / VO+ArrowLeft** step through the parts
+  without leaving it (`(sound: boundary)` at either end), each said in the same words as its place in the expression
+  has it: "x", then "squared"; a fraction's "a", then "over b"; a subscript "sub 1"; a root's index "index 3". A part
+  with parts of its own (a fraction, root, script or row) is a group ("You are currently on a group, inside of math."):
+  VO+Shift+ArrowDown goes one level deeper, and **VO+Shift+ArrowUp** back out (`(sound: stop interacting)`, then "out
+  of math" leaving the `<math>` itself).
+- Apple publishes none of the Mac's math words, so all of them ("squared", "cubed", "to the power of", "over", "square
+  root of", "sub", …) are low confidence, kept in one table (`voWords` in `session/voiceover.go`) to be corrected. A
+  `role="math"` element is as before ("math" alone; VoiceOver doesn't read `data-mathml`).
 
 It is recorded as it happens, not worked out from where the page ends up: `Run` and `Loop` call `session.StartAnnouncing` for a preset that perceives the focused element. From then on the page queues the element focused at every `focusin`, and at every change to the focused element or its active descendant (`input`, `change`, and the attributes a screen reader announces). Some changes it queues for NVDA alone, which VoiceOver isn't told of and goes on from the element as it last heard of it: a change to the text inside the `aria-describedby` targets of the focused element or its active descendant (its description), an `aria-sort`, and those attributes on any of their ancestors (a focus ancestor's states). Go turns each into an announcement, in the background as the page signals, after each action `Perform` runs, and when a turn takes them with `session.TakeAnnouncements`, which also empties the store. So a batch of actions (Tab, Tab, Space, …) is heard step by step, and so are changes the page makes by itself, such as a dialog taking focus while the agent is thinking. Switching tabs announces where focus is in the new one; NVDA, which keeps a browse mode document per tab (its mode, reading cursor, selection and the element last focused there), says on coming back to a tab it has been in what its `event_treeInterceptor_gainFocus` does: the mode's sound when the tab's mode differs from the one NVDA was in (its name, "Browse mode" / "Focus mode", after the rest in browse mode and before "<title> document" in focus mode, with `PassThroughAudioIndication` off), then in browse mode "<title> document" and the selected text ("selected …") or the line at the cursor, which reading goes on from, without re-announcing the element it last saw focused there (focus that moved while the tab was hidden is spoken, moving the cursor); in focus mode the focus, "<title> document" when it is on the document, then the document's text (its first line, or "selected …": see focus lost). Asleep it says nothing. A tab entered for the first time, or whose document changed while hidden, is met as a page load. VoiceOver hears what Chrome on macOS posts when the tab's web contents gains window focus (`OnWindowFocused`, a focus event on the focused node every time): an element focused there is its focus change, spoken in full; with nothing focused, the root web area, which it speaks as on a page load, the page's title then "HTML content", its cursor starting over at the top. A document still loading, or that loaded while hidden, gets only VoiceOver's page load (see Page load); while VoiceOver is off (NVDA not in focus mode), nothing. Focus inside an iframe is heard too: each frame's document queues its own focus (its `<iframe>` element, the parent's active element then, isn't), and the frames' queues are read together in the order things happened. Its `context` includes the page's context of the `<iframe>`, then the frame (role `iframe`, named by its `title`) and its document (role `frameDocument`, named by its title): NVDA announces both as it enters them ("Pay frame", "Card document"), as presentable focus ancestors; VoiceOver has no word for either. Every iframe Chromium runs in the tab's process is reached, which in the browser Playwright drives is all of them, cross-origin ones included; one in another process would stay silent and empty.
 

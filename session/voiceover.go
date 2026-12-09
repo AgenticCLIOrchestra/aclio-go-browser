@@ -2518,6 +2518,10 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		}
 		return voLeaf
 	}
+	if k, ok := voMathKind(t, i); ok {
+		// A <math> and its parts (vomath.go).
+		return k
+	}
 	switch n.role {
 	case "StaticText":
 		if strings.TrimSpace(n.name) == "" {
@@ -2759,11 +2763,11 @@ func voLocate(t *voTree, i int) (int, []int) {
 }
 
 // voFlat is every item in container c and in the groups among them, in
-// reading order.
+// reading order, a <math>'s parts apart (VO-Shift-Down alone enters it).
 func voFlat(t *voTree, c int, out []int) []int {
 	for _, it := range voItems(t, c) {
 		out = append(out, it)
-		if voTreeKind(t, it) == voGroup {
+		if voTreeKind(t, it) == voGroup && t.nodes[it].role != voMathRole {
 			out = voFlat(t, it, out)
 		}
 	}
@@ -3041,7 +3045,29 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if voGroupingNode(t, n) {
 			return "The VoiceOver cursor is on a group of information, read whole as VoiceOver navigates by grouping items: VO+ArrowRight goes on to the next group, VO+Shift+ArrowDown interacts with it to reach its links and controls one by one. "
 		}
+		if t.nodes[n].role == voMathRole {
+			return "The VoiceOver cursor is on math, one item: VO+ArrowRight steps over it, VO+Shift+ArrowDown interacts with its parts. "
+		}
+		if voMathOf(t, n) >= 0 {
+			return "The VoiceOver cursor is on a part of the math with parts of its own: VO+Shift+ArrowDown interacts with them. "
+		}
 		return "The VoiceOver cursor is on a group: VO+ArrowRight goes on into its items, VO+Shift+ArrowRight steps over it. "
+	}
+	if plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft") && item >= 0 && len(stack) > 0 && voMathInteracting(t, stack[len(stack)-1]) {
+		// Interacting with a <math> (or a part of it): VO-Right / VO-Left
+		// step through its parts at this level, staying in it.
+		next := pos + 1
+		if k.base == "ArrowLeft" {
+			next = pos - 1
+		}
+		if pos < 0 || next < 0 || next >= len(level) {
+			sayVO(a, voSoundBoundary)
+			return msg("The VoiceOver cursor is at the edge of the math it is interacting with: it didn't move (VoiceOver plays its boundary sound; VO+Shift+ArrowUp stops interacting). " + voHandled)
+		}
+		if err := moveTo(level[next]); err != nil {
+			return nil, err
+		}
+		return msg(onGroup(level[next]) + voHandled)
 	}
 	switch {
 	case cmdOnly && voEquals(k):
@@ -3167,6 +3193,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		sayVO(a, voSoundInteract)
 		if err := moveTo(voItems(t, item)[0]); err != nil {
 			return nil, err
+		}
+		if voMathOf(t, item) >= 0 {
+			return msg("VoiceOver is interacting with the math: VO+ArrowRight / VO+ArrowLeft step through its parts without leaving it, VO+Shift+ArrowDown on a part with parts of its own goes one level deeper, VO+Shift+ArrowUp goes back out. " + voHandled)
 		}
 		return msg("VoiceOver is interacting with the group: VO+Shift+ArrowRight / VO+Shift+ArrowLeft move among its items without leaving it, VO+Shift+ArrowUp stops interacting. " + voHandled)
 	case shiftOnly && k.base == "ArrowUp":
@@ -3676,6 +3705,13 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 	if said := voGroupingSpeech(t, n); said != nil {
 		return said
 	}
+	if node.role != voMathRole && voMathOf(t, n) >= 0 {
+		// A part of a <math>, VO-Shift-Down interacting with it: its words
+		// as its place has them ("squared"; vomath.go).
+		if w := voMathPartWords(t, n); w != "" {
+			return []string{w}
+		}
+	}
 	if voLabelledOptGroup(t, n) {
 		// TetraLogical: "the label content is announced as "dimmed"".
 		return preset.VoiceOverOptGroupWords(collapseSpace(node.name))
@@ -3703,6 +3739,10 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 		}
 	}
 	fe := voElementWith(a, t, n, withSrc)
+	if fe != nil && node.role == voMathRole {
+		// "math", then its expression in words (vomath.go).
+		fe.VoiceOverMath = voMathExpr(voTreeMath{t}, n)
+	}
 	if fe == nil {
 		if s := collapseSpace(node.name); s != "" {
 			return append(marker, s)
@@ -4423,7 +4463,9 @@ const (
 // simulates (low confidence); the hot spots' confirmations, watching
 // toggle and chooser (vohotspot.go; low confidence); and the sweet spot's
 // confirmation (low confidence); and the custom label field's name
-// (volabel.go; low confidence: Apple prints no words for the dialog).
+// (volabel.go; low confidence: Apple prints no words for the dialog); and
+// MathML's words, "squared", "over", "square root of", "sub", … (vomath.go;
+// low confidence: Apple publishes none of the Mac's math words).
 var voWords = map[string]string{
 	"actions": "Actions",
 	// Grouping behavior (vonav.go): Bookend groups ("VoiceOver marks where an
@@ -4539,6 +4581,27 @@ var voWords = map[string]string{
 	// confidence: Apple names the command, "mark one of the web spots you
 	// create as the sweet spot", but prints no words for it).
 	"sweetSpotSet": "Sweet spot set",
+
+	// MathML read as words (vomath.go): a <math> is "math", then its
+	// expression in these words, and its parts are said in them as
+	// VO-Shift-Down interacts with it. Low confidence: Apple says VoiceOver
+	// reads MathML and "announces 'math' before it begins reading an
+	// equation" (iOS help), and Chromium gives the Mac the structure
+	// (AXMathBase, AXMathSuperscript, AXMathFractionNumerator, …), but
+	// Apple publishes none of the Mac's words for the parts.
+	"mathSquared":    "squared",
+	"mathCubed":      "cubed",
+	"mathPower":      "to the power of %s",
+	"mathOver":       "over %s",
+	"mathSquareRoot": "square root of %s",
+	"mathCubeRoot":   "cube root of %s",
+	"mathRoot":       "root with index %s of %s",
+	"mathRootIndex":  "index %s",
+	"mathSub":        "sub %s",
+	"mathUnder":      "under %s",
+	"mathOverscript": "over %s",
+	"mathPreSub":     "presub %s",
+	"mathPreSuper":   "presuperscript %s",
 }
 
 // voClickableRoles are the roles Chromium's ui::IsClickable has (the

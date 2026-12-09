@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.242.0] - 2026-12-10
+
+### Added
+- VoiceOver reads MathML as math: a `<math>` is one item, said "math", then its expression in words, and VO+Shift+ArrowDown interacts with its parts. Apple: "VoiceOver can read aloud math equations … encoded using MathML on the web" and "announces 'math' before it begins reading an equation" (https://help.apple.com/ipod-touch/7/en.lproj/iphb89056596.html); Chromium gives the Mac the structure (`AXMathBase`, `AXMathSuperscript`, `AXMathFractionNumerator`, … in `ax_platform_node_cocoa.mm`); Mac users go in with VO-Shift-Down Arrow and out with VO-Shift-Up Arrow (https://support.apple.com/guide/voiceover/cpvokys07/mac). Before, the VoiceOver cursor read a `<math>`'s bare tokens ("𝑥", "2"), with no "math" and no structure
+  - The words: a superscript 2 "squared", 3 "cubed", any other "to the power of n"; a fraction "a over b"; a square root "square root of …"; a subscript "sub"; an `<mroot>`, under- and overscripts and prescripts likewise. `x²` is "math", "x squared" in the VoiceOver cursor, focus speech (`FocusedElement.VoiceOverMath`, not in the JSON), VO+A and the Item Chooser ("math x squared"). Apple publishes none of the Mac's math words: low confidence, kept in one table (`voWords`, `session/voiceover.go`)
+  - Its hint is a group's, "To start interacting with the items in this math, press Control-Option-Shift-Down Arrow." (`preset.VoiceOverGroupRoles` has `MathMLMath`, "math" its role word). VO+ArrowRight steps over it
+  - VO+Shift+ArrowDown goes onto its first top-level part (x²'s base, "x"); VO+ArrowRight / VO+ArrowLeft step through the parts without leaving it ("squared", then the boundary sound), each in the same words; VO+Shift+ArrowDown on a part with parts of its own (a fraction, root, script or row) goes one level deeper, VO+Shift+ArrowUp back out (`(sound: stop interacting)`, "out of math")
+  - NVDA is unchanged: MathCAT, `session/math.go`, `session/mathcat.go` and NVDA+Alt+M are as they were, and NVDA's buffer keeps `<math>` its math marker. A `role="math"` element is still "math" alone to VoiceOver
+- The new `TestVoMath` and `TestAnnounceVoiceOverMath`, and `TestE2EMath` (its VoiceOver walk over x²), `TestMathNavCommands` (`mathImgBuf` now holds x²: VoiceOver's buffer has it as one item, NVDA's as before) and `TestVoiceOverHintLocation` cover it. README (VoiceOver's math, after NVDA's) is updated
+
 ## [0.241.0] - 2026-12-10
 
 ### Added
@@ -3082,6 +3092,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.242.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.240.0...v0.241.0
 [0.240.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.239.1...v0.240.0
 [0.239.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.239.0...v0.239.1

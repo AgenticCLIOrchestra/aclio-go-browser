@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"strconv"
 	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // MathCAT's SSML as NVDA speaks it (convertSSMLTextForNVDA, for OneCore):
@@ -110,19 +112,41 @@ func TestMathNavCommands(t *testing.T) {
 	if f := vo.nodes[3].field; f.Role != "math" || f.MathGraphic || !gestureItems["math"].match(vo, 3) {
 		t.Errorf(`VoiceOver's <img role="math">: role %q, MathGraphic %v, math %v; want unchanged math`, f.Role, f.MathGraphic, gestureItems["math"].match(vo, 3))
 	}
+	// VoiceOver's buffer has the <math> as one item, its content its
+	// expression in VoiceOver's words, the Item Chooser's "math x squared";
+	// as an object it is "math", "x squared". NVDA's keeps it its math
+	// marker, MathCAT's to speak, its content not VoiceOver's words.
+	if f := vo.nodes[1].field; vo.nodes[1].cat != preset.BrowseSingleLine || f.Content != "x squared" {
+		t.Errorf("VoiceOver's <math>: category %v, content %q; want a single line, \"x squared\"", vo.nodes[1].cat, f.Content)
+	}
+	if got := preset.VoiceOverItem(preset.DefaultLanguage, vo.nodes[1].field); got != "math x squared" {
+		t.Errorf("VoiceOver's <math> in the Item Chooser: %q, want \"math x squared\"", got)
+	}
+	if got := preset.Announce(objectElement(vo, 1), nil, preset.DefaultLanguage); !reflect.DeepEqual(got, []string{"math", "x squared"}) {
+		t.Errorf("VoiceOver's <math> as an object: %q, want \"math\", \"x squared\"", got)
+	}
+	if f := buf.nodes[1].field; buf.nodes[1].cat == preset.BrowseSingleLine || f.Content == "x squared" || objectElement(buf, 1).VoiceOverMath != "" {
+		t.Errorf("NVDA's <math>: category %v, content %q, VoiceOver's words %q; want NVDA's math marker as before", buf.nodes[1].cat, f.Content, objectElement(buf, 1).VoiceOverMath)
+	}
 }
 
-// mathImgBuf is a buffer (VoiceOver's when voiceOver is set) with a <math>,
-// a <div role="math">, an <img role="math"> without and with data-mathml,
-// and a plain <img>.
+// mathImgBuf is a buffer (VoiceOver's when voiceOver is set) with a <math>
+// holding x² (<msup><mi>x</mi><mn>2</mn></msup>, Chromium's mathematical
+// italic x), a <div role="math">, an <img role="math"> without and with
+// data-mathml, and a plain <img>.
 func mathImgBuf(voiceOver bool) *vbuf {
 	nodes := []cdpAXNode{
 		axn("0", "", "RootWebArea", true, "", "1", "2", "3", "4", "5"),
-		axn("1", "0", "MathMLMath", true, ""),
+		axn("1", "0", "MathMLMath", true, "", "6"),
 		axn("2", "0", "math", false, "x squared"),
 		axn("3", "0", "math", false, "E equals m c squared"),
 		axn("4", "0", "math", false, "a plus b"),
 		axn("5", "0", "image", false, "A cat"),
+		axn("6", "1", "MathMLSup", true, "", "7", "9"),
+		axn("7", "6", "MathMLIdentifier", true, "", "8"),
+		axn("8", "7", "StaticText", true, "𝑥"),
+		axn("9", "6", "MathMLNumber", true, "", "10"),
+		axn("10", "9", "StaticText", true, "2"),
 	}
 	for i := range nodes {
 		nodes[i].BackendNodeID = 10 + i

@@ -283,7 +283,7 @@ func voGroupTablesKey(a *announcer, cur *voCursor, t *voTree, item int, stack []
 func voFlatGrouped(t *voTree, c int, out []int, grouped func(int) bool) []int {
 	for _, it := range voItems(t, c) {
 		out = append(out, it)
-		if voTreeKind(t, it) == voGroup && !voGroupingNode(t, it) && !(slices.Contains(tableRoles, t.nodes[it].role) && grouped(it)) {
+		if voTreeKind(t, it) == voGroup && !voGroupingNode(t, it) && !(slices.Contains(tableRoles, t.nodes[it].role) && grouped(it)) && t.nodes[it].role != voMathRole {
 			out = voFlatGrouped(t, it, out, grouped)
 		}
 	}

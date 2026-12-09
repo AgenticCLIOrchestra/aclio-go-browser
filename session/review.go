@@ -990,6 +990,11 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	if said := buf.math(n); len(said) > 0 {
 		fe.MathSpeech = withoutLangItems(said)
 	}
+	// A <math> in VoiceOver's buffer: "math", then its expression in words
+	// (vomath.go).
+	if buf.voiceOver && f.ChromeRole == voMathRole {
+		fe.ChromeRole, fe.VoiceOverMath = f.ChromeRole, f.Content
+	}
 	// Math on an <img>, a graphic field in NVDA's buffer, is math as an
 	// object when it has MathML (ia2Web.Math._get_role), a graphic only
 	// without.

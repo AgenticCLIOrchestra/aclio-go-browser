@@ -273,6 +273,13 @@ func TestVoiceOverHintLocation(t *testing.T) {
 			[]string{on("link", "list box"), "To click this link, press Control-Option-Space."}},
 		{"link in an optgroup labelled otherwise", link(ContextItem{Role: "listbox", Name: "Food"}, ContextItem{Role: "group", Name: "Veg", NameFrom: "attribute"}),
 			[]string{on("link", "group"), "To click this link, press Control-Option-Space."}},
+		// A <math> the cursor is on is "math", a group: VO-Shift-Down
+		// interacts with its parts (preset/hints.go's group instructions); a
+		// part with parts of its own is a group inside the math.
+		{"math", &FocusedElement{ChromeRole: "MathMLMath", Name: ptr(""), VoiceOverGroup: true, VoiceOverMath: "x squared", Context: []ContextItem{{Role: "paragraph"}}},
+			[]string{on("math", "HTML content"), "To start interacting with the items in this math, press Control-Option-Shift-Down Arrow."}},
+		{"fraction in math", &FocusedElement{ChromeRole: "MathMLFraction", Name: ptr(""), VoiceOverGroup: true, Context: []ContextItem{{ChromeRole: "MathMLMath"}}},
+			[]string{on("group", "math"), "To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}},
 	} {
 		if got := VoiceOverHint(c.fe, nil, ""); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: VoiceOverHint = %q, want %q", c.what, got, c.want)

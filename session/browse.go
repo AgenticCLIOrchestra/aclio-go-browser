@@ -820,6 +820,8 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 	}
 	// Math focused is spoken with MathCAT's speech (see mathcat.go).
 	mathFocus(a, fe)
+	// VoiceOver says it as math in its own words (see vomath.go).
+	voMathFocus(a, fe)
 	if modeOf(st) == action.NVDAModeReview {
 		// Focus is handled as in the mode NVDA was in (which may switch
 		// between browse and focus mode), then the review cursor follows it.
