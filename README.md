@@ -199,7 +199,7 @@ type Preset struct {
     VoiceOverGrouping preset.VoiceOverGrouping // Navigation > "Grouping behavior": "standard" (default, low confidence), "bookend groups", "announce groups", "ignore groups" (no stop on a group; tables still need VO+Shift+ArrowDown)
     VoiceOverCursorTrackingOff bool // "Synchronize keyboard focus and VoiceOver cursor" off: each tab starts with cursor tracking off (on by default)
     VoiceOverMousePointer preset.VoiceOverMousePointer // Navigation > "Mouse pointer": "ignores" (default), "follows" (the pointer goes to each cursor item), "moves" (a hover moves the cursor)
-    VoiceOverCursorWrapping bool // "Allow cursor wrapping" on: VO+ArrowRight / VO+ArrowLeft past the last / first item go to the first / last (off by default)
+    VoiceOverCursorWrapping bool // "Allow cursor wrapping" on: VO+ArrowRight / VO+ArrowLeft past the last / first item go to the first / last; VO+ArrowDown / VO+ArrowUp likewise when navigating by grouping items (off by default)
     VoiceOverSkipRedundantLabels bool // "Skip redundant labels" on: a control's name VoiceOver just said is left out (off by default)
     VoiceOverTabInteract bool // "Automatically interact when using tab key" on: Tab to a slider, stepper, splitter or text field starts interacting (off by default)
     VoiceOverFastSearching bool // "Enable fast searching" on: Command+letter jumps to the next item starting with the letter, with Shift the previous (off by default)
@@ -405,7 +405,8 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     changes nothing). A group of information navigating by grouping items is unaffected.
   - **Allow cursor wrapping** (`Preset.VoiceOverCursorWrapping`, off by default): VO+ArrowRight on the last item of
     the page goes to the first, VO+ArrowLeft on the first to the last (VO+Shift+ArrowRight / VO+Shift+ArrowLeft
-    likewise at their level; VO+ArrowDown / VO+ArrowUp past the last / first group when navigating by grouping items), with no `(sound: boundary)`.
+    likewise at their level; VO+ArrowDown / VO+ArrowUp past the last / first group when navigating by grouping
+    items), with no `(sound: boundary)`.
   - **Synchronize keyboard focus and VoiceOver cursor** (`Preset.VoiceOverCursorTrackingOff` turns it off; on by
     default): each tab's cursor starts with cursor tracking off, as VO+Shift+Fn+F3 turns it off (which turns it on
     again, "Cursor tracking on").

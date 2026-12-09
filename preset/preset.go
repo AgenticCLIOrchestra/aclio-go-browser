@@ -353,9 +353,8 @@ type Preset struct {
 	// that perceives the focused element: VO+ArrowRight / VO+ArrowLeft (and
 	// with Shift) on the last / first item go to the first / last one, and
 	// VO+ArrowDown / VO+ArrowUp on the last / first group when navigating by
-	// grouping items likewise,
-	// rather than playing the boundary sound. Low confidence. NVDA is
-	// unaffected.
+	// grouping items likewise, rather than playing the boundary sound. Low
+	// confidence. NVDA is unaffected.
 	VoiceOverCursorWrapping bool
 	// VoiceOverSkipRedundantLabels turns on VoiceOver Utility's Navigation >
 	// "Skip redundant labels" (taken to be off by default), for a preset
