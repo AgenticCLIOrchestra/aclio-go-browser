@@ -121,8 +121,9 @@ const (
 	// AXState.HasPopup), in place of "menu item". Not a menu bar's item (the
 	// bug's desired behaviour for those is "menu") and not a menuitemcheckbox
 	// or menuitemradio (the bug tests only menuitem): unsourced, so
-	// unchanged. Chromium (ax_platform_node_cocoa.mm) gives a menu item no subrole and no role
-	// description for a popup, so the word is AppKit's and VoiceOver's: in
+	// unchanged. Chromium (ax_platform_node_cocoa.mm) gives a menu item no
+	// subrole and no role description for a popup, so the word is AppKit's
+	// and VoiceOver's: in
 	// WebKit bug 216707 (https://bugs.webkit.org/show_bug.cgi?id=216707,
 	// comment 10, 2023-11-30) "Submenus now correctly announced as
 	// "submenu" by VO" (macOS 14.1.1, Chrome 119 and Safari 17.1), as the
