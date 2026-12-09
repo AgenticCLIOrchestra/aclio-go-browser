@@ -418,7 +418,13 @@ func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	from := len(a.said)
 	// VoiceOver reads a copy of fe and voPrev named by their custom labels
 	// (volabel.go); NVDA reads fe as it is.
-	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), preset.AnnounceEachSinceWith(voLabelled(a, fe), voLabelled(a, voPrev), fe, a.last, a.lang, voOptions(a), localeOf(a), settingsOf(a))...)
+	said := preset.AnnounceEachSinceWith(voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, voPrev)), fe, a.last, a.lang, voOptions(a), localeOf(a), settingsOf(a))
+	if fe != nil && fe.Name != nil {
+		// VoiceOver's Skip redundant labels: its share of a name it has just
+		// said is dropped, NVDA's kept (vonav.go).
+		said = voSkipRedundantSaid(a, *fe.Name, said)
+	}
+	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), said...)
 	cancelForFocus(a, fe, a.last, from)
 	noteHint(a, fe, voPrev) // VoiceOver's hint, after its pause (hints.go)
 	if moved {

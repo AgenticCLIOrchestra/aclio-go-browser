@@ -334,18 +334,22 @@ func voPageLoad(a *announcer, js string) {
 			}
 		}
 	}
-	if a.voLoad.autoSpeak {
-		t, err := buildVoTree(a)
-		if err != nil || t.root < 0 {
-			return
-		}
-		all := voFlat(t, t.root, nil)
-		for _, n := range all {
-			sayVO(a, voSpeak(a, t, n)...)
-		}
-		if len(all) > 0 {
-			voSetItem(cur, t, all[len(all)-1])
-		}
+	if !a.voLoad.autoSpeak {
+		// Initial position of VoiceOver cursor: First item in window
+		// (vonav.go).
+		voInitialFirstItem(a, cur)
+		return
+	}
+	t, err := buildVoTree(a)
+	if err != nil || t.root < 0 {
+		return
+	}
+	all := voFlat(t, t.root, nil)
+	for _, n := range all {
+		sayVO(a, voSpeak(a, t, n)...)
+	}
+	if len(all) > 0 {
+		voSetItem(cur, t, all[len(all)-1])
 	}
 }
 
@@ -397,6 +401,7 @@ func voTabEntered(a *announcer) {
 	if said, err := voWebAreaSpeech(a); err == nil {
 		sayVO(a, said...)
 	}
+	voInitialFirstItem(a, cur) // Initial position of VoiceOver cursor: First item in window (vonav.go)
 }
 
 // voPageSummary is VoiceOver's summary of a page with the rotor's lists

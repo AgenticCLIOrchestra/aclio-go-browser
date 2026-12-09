@@ -226,6 +226,9 @@ func voURLNoFragment(u string) string {
 // VO+Command+= override for it, else the Group items within setting. indexes
 // is voTableIndexes of the page's tree; it may be nil when cur has no override.
 func voTableGrouped(a *announcer, cur *voCursor, indexes map[int]int, n int) bool {
+	if voFlatGroups(a) {
+		return true // Grouping behavior not Standard: "Tables always require interaction" (vonav.go)
+	}
 	if len(cur.groupTables) == 0 {
 		return a.voWeb.groupTables
 	}
@@ -253,6 +256,11 @@ func voGroupTablesKey(a *announcer, cur *voCursor, t *voTree, item int, stack []
 	}
 	if tbl < 0 {
 		return "The VoiceOver cursor isn't on or in a table: VO+Command+= does nothing, and says nothing. The key reached neither NVDA nor the page."
+	}
+	if voFlatGroups(a) {
+		// Grouping behavior other than Standard: "Tables always require
+		// interaction" (vonav.go).
+		return "VoiceOver's grouping behavior isn't Standard, so tables always require interaction: every table is one item, VO+Shift+ArrowDown entering it, and VO+Command+= changes nothing (it says nothing). The key reached neither NVDA nor the page."
 	}
 	indexes := voTableIndexes(t)
 	on := !voTableGrouped(a, cur, indexes, tbl)
@@ -438,8 +446,23 @@ func voReadOnce(t *voTree, items []int) []int {
 // group whose items walk has is passed over), the nearest below (above)
 // item's box on the screen, one overlapping it across first, then the
 // nearest across, then in reading order. Off any item, VO-Down goes to the
-// first. It reports false with none that way.
-func voGroupingVertical(a *announcer, t *voTree, walk []int, item int, down bool) (int, bool) {
+// first. It reports false with none that way, and whether it wrapped.
+func voGroupingVertical(a *announcer, t *voTree, walk []int, item int, down bool) (n int, ok, wrapped bool) {
+	n, ok = voGroupingStep(a, t, walk, item, down)
+	if ok || item < 0 {
+		return n, ok, false
+	}
+	// Cursor wrapping goes on round to the first (last) stop (vonav.go).
+	stops := voGroupingStops(t, walk)
+	if i := voWrapTo(a, len(stops), down); i >= 0 {
+		return stops[i], true, true
+	}
+	return -1, false, false
+}
+
+// voGroupingStops are the items of walk VoiceOver stops on navigating by
+// grouping items: those not walked into.
+func voGroupingStops(t *voTree, walk []int) []int {
 	var stops []int
 	for i, n := range walk {
 		if i+1 < len(walk) && voUnder(t, walk[i+1], n) {
@@ -447,6 +470,12 @@ func voGroupingVertical(a *announcer, t *voTree, walk []int, item int, down bool
 		}
 		stops = append(stops, n)
 	}
+	return stops
+}
+
+// voGroupingStep is voGroupingVertical without wrapping.
+func voGroupingStep(a *announcer, t *voTree, walk []int, item int, down bool) (int, bool) {
+	stops := voGroupingStops(t, walk)
 	if item < 0 {
 		if down && len(stops) > 0 {
 			return stops[0], true

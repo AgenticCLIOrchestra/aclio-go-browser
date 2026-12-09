@@ -149,6 +149,9 @@ func screenReaderText(p preset.Preset) string {
 	if g := voiceOverWebDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
+	if g := voiceOverNavDiffGuide(p); g != "" {
+		text += "\n\n" + g
+	}
 	if g := nvdaSettingsDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -529,6 +532,48 @@ func voiceOverWebDiffGuide(p preset.Preset) string {
 		return ""
 	}
 	return "VoiceOver's web navigation settings here differ from its defaults. " + strings.Join(lines, " ")
+}
+
+// voiceOverNavDiffGuide says which of VoiceOver Utility's Navigation
+// settings p sets to something other than the default, "" when none.
+func voiceOverNavDiffGuide(p preset.Preset) string {
+	var lines []string
+	if p.VoiceOverInitialPosition == preset.VoiceOverInitialFirstItem {
+		lines = append(lines, `The VoiceOver cursor's initial position is the first item in the window: when a page loads or a tab is entered with nothing focused, VoiceOver says the web area, then the page's first item, its cursor there.`)
+	}
+	switch p.VoiceOverGrouping {
+	case preset.VoiceOverGroupingBookend:
+		lines = append(lines, `VoiceOver's grouping behavior is "bookend groups": the VoiceOver cursor doesn't stop on a group (a list, landmark, …), VO+ArrowRight / VO+ArrowLeft go straight to its items, VoiceOver saying its role ("list") as the cursor enters it and "end of" its role ("end of list") as it leaves. Tables always require interaction: a table is one item, VO+Shift+ArrowDown enters its cells.`)
+	case preset.VoiceOverGroupingAnnounce:
+		lines = append(lines, `VoiceOver's grouping behavior is "announce groups": the VoiceOver cursor doesn't stop on a group (a list, landmark, …), VO+ArrowRight / VO+ArrowLeft go straight to its items, VoiceOver saying its role ("list") as the cursor enters it and "out of" its role ("out of list") as it leaves. Tables always require interaction: a table is one item, VO+Shift+ArrowDown enters its cells.`)
+	case preset.VoiceOverGroupingIgnore:
+		lines = append(lines, `VoiceOver's grouping behavior is "ignore groups": the VoiceOver cursor doesn't stop on a group (a list, landmark, …) nor say it, VO+ArrowRight / VO+ArrowLeft going straight to its items. Tables always require interaction: a table is one item, VO+Shift+ArrowDown enters its cells.`)
+	}
+	if p.VoiceOverCursorTrackingOff {
+		lines = append(lines, `VoiceOver doesn't synchronize keyboard focus and its cursor: each tab starts with cursor tracking off (the VoiceOver cursor doesn't follow focus, nor focus the cursor) until VO+Shift+Fn+F3 turns it on.`)
+	}
+	switch p.VoiceOverMousePointer {
+	case preset.VoiceOverPointerFollows:
+		lines = append(lines, `VoiceOver's mouse pointer follows its cursor: each move of the VoiceOver cursor moves the real pointer to the item (mouseover events), as VO+Fn+Command+F5 does.`)
+	case preset.VoiceOverPointerMoves:
+		lines = append(lines, `VoiceOver's mouse pointer moves its cursor: a hover moves the VoiceOver cursor to the item under the pointer, which VoiceOver says, as VO+Shift+Fn+F5 does.`)
+	}
+	if p.VoiceOverCursorWrapping {
+		lines = append(lines, `VoiceOver's cursor wrapping is on: VO+ArrowRight on the last item goes to the first one, VO+ArrowLeft on the first to the last (likewise with Shift, and VO+ArrowDown / VO+ArrowUp past the last / first group when navigating by grouping items), with no boundary sound.`)
+	}
+	if p.VoiceOverSkipRedundantLabels {
+		lines = append(lines, `VoiceOver skips redundant labels: a control whose name it has just said (its label's text, read by the VoiceOver cursor) is said without it ("edit text" alone); NVDA still says it.`)
+	}
+	if p.VoiceOverTabInteract {
+		lines = append(lines, `VoiceOver interacts automatically when Tab focuses a slider, stepper, splitter or text field (its interact sound), as VO+Shift+ArrowDown would; VO+Shift+ArrowUp stops.`)
+	}
+	if p.VoiceOverFastSearching {
+		lines = append(lines, `VoiceOver's fast searching is on: Meta+letter (Command), out of a text field, moves the VoiceOver cursor to the next item starting with that letter (Meta+Shift+letter the previous one), the key reaching neither NVDA nor the page.`)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "VoiceOver's navigation settings here differ from its defaults. " + strings.Join(lines, " ")
 }
 
 // nvdaSettingDiffs name the settings NVDA reads differently from its

@@ -195,6 +195,14 @@ type Preset struct {
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
     VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it for the table the cursor is in)
     VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text
+    VoiceOverInitialPosition preset.VoiceOverInitialPosition // Navigation > "Initial position of VoiceOver cursor": "keyboard focused item" (default, low confidence), "first item in window"
+    VoiceOverGrouping preset.VoiceOverGrouping // Navigation > "Grouping behavior": "standard" (default, low confidence), "bookend groups", "announce groups", "ignore groups" (no stop on a group; tables still need VO+Shift+ArrowDown)
+    VoiceOverCursorTrackingOff bool // "Synchronize keyboard focus and VoiceOver cursor" off: each tab starts with cursor tracking off (on by default)
+    VoiceOverMousePointer preset.VoiceOverMousePointer // Navigation > "Mouse pointer": "ignores" (default), "follows" (the pointer goes to each cursor item), "moves" (a hover moves the cursor)
+    VoiceOverCursorWrapping bool // "Allow cursor wrapping" on: VO+ArrowRight / VO+ArrowLeft past the last / first item go to the first / last; VO+ArrowDown / VO+ArrowUp likewise when navigating by grouping items (off by default)
+    VoiceOverSkipRedundantLabels bool // "Skip redundant labels" on: a control's name VoiceOver just said is left out (off by default)
+    VoiceOverTabInteract bool // "Automatically interact when using tab key" on: Tab to a slider, stepper, splitter or text field starts interacting (off by default)
+    VoiceOverFastSearching bool // "Enable fast searching" on: Command+letter jumps to the next item starting with the letter, with Shift the previous (off by default)
 }
 ```
 
@@ -381,6 +389,45 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
 - **VO+Shift+ArrowDown** interacts with the group under the cursor, onto its first item, playing VoiceOver's interact
   sound first, `(sound: interact)`; **VO+Shift+ArrowUp** stops, back on the group, playing `(sound: stop interacting)`
   then saying "out of" and its role ("out of list"; Apple doesn't document the phrase).
+- **VoiceOver Utility's Navigation category** (`session/vonav.go`;
+  [Apple](https://support.apple.com/guide/voiceover/navigation-category-cpvounav/mac)) is simulated by the preset's
+  fields below, each by a `session.SetVoiceOver…` setter. Apple states a default only for Mouse pointer (Ignores
+  VoiceOver cursor); each other default is taken as the behaviour described above (low confidence), so the zero
+  values change nothing. NVDA is unchanged by every one, and the keys VoiceOver takes reach neither NVDA nor the page.
+  - **Grouping behavior** (`Preset.VoiceOverGrouping`): "standard" (the default) is the above. "bookend groups"
+    ("VoiceOver marks where an area or group starts and ends"), "announce groups" ("announces when you enter or leave
+    an area or group") and "ignore groups" ("doesn't identify or announce areas or groups") never stop on a group:
+    VO+ArrowRight / VO+ArrowLeft (and VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Home / VO+End) go straight to its
+    items, with no interaction step. Bookend says the group's role as the cursor enters it and "end of" its role as it
+    leaves ("list", then "end of list"), Announce its role and "out of" its role ("list", "out of list"), Ignore
+    nothing. Apple prints none of these words (low confidence). "Tables always require interaction": a table is one
+    item, said by its name, "table" and its size, and VO+Shift+ArrowDown alone enters its cells (VO+Command+= then
+    changes nothing). A group of information navigating by grouping items is unaffected.
+  - **Allow cursor wrapping** (`Preset.VoiceOverCursorWrapping`, off by default): VO+ArrowRight on the last item of
+    the page goes to the first, VO+ArrowLeft on the first to the last (VO+Shift+ArrowRight / VO+Shift+ArrowLeft
+    likewise at their level; VO+ArrowDown / VO+ArrowUp past the last / first group when navigating by grouping
+    items), with no `(sound: boundary)`.
+  - **Synchronize keyboard focus and VoiceOver cursor** (`Preset.VoiceOverCursorTrackingOff` turns it off; on by
+    default): each tab's cursor starts with cursor tracking off, as VO+Shift+Fn+F3 turns it off (which turns it on
+    again, "Cursor tracking on").
+  - **Mouse pointer** (`Preset.VoiceOverMousePointer`): "ignores" (the default); "follows" moves the real pointer to
+    each item the VoiceOver cursor moves to (mouseover, no click), as VO+Fn+Command+F5 does; "moves" has a hover move
+    the VoiceOver cursor to the item under the pointer and say it, as VO+Shift+Fn+F5 does (nothing when the cursor is
+    on that item already). NVDA's mouse tracking hears the hover as ever, not VoiceOver's pointer moves.
+  - **Skip redundant labels** (`Preset.VoiceOverSkipRedundantLabels`, off by default): a control whose name VoiceOver
+    has just said (its label's text, read by the VoiceOver cursor) is said without it ("edit text", not "Email",
+    "edit text"), on focus as from the cursor; NVDA still says it. Low confidence.
+  - **Initial position of VoiceOver cursor** (`Preset.VoiceOverInitialPosition`): "keyboard focused item" (the
+    default) leaves the cursor on the web area when a page loads or a tab is entered with nothing focused; "first item
+    in window" puts it on the page's first item, said after the web area ("Shop", "HTML content", "Welcome", "heading
+    level 1"). A page that focuses an element is followed there either way.
+  - **Automatically interact when using tab key** (`Preset.VoiceOverTabInteract`, off by default): Tab focusing a
+    slider, stepper, splitter or text field starts interacting with it, `(sound: interact)` after its focus speech, as
+    VO+Shift+ArrowDown would (VO+Shift+ArrowUp stops). Low confidence.
+  - **Enable fast searching** (`Preset.VoiceOverFastSearching`, off by default): Command+letter (`Meta+s`) out of a
+    text field moves the VoiceOver cursor to the next item whose text (its name, or a group's own name) starts with
+    the letter, with Shift the previous one; with none, `(sound: not found)`. In a text field the key is the field's.
+    Low confidence on the key: Apple names Left or Right Command.
 - **Interacting with a control** (`session/vocontrol.go`; Apple's
   [sliders, steppers and splitters](https://support.apple.com/guide/voiceover/mchlp2700/mac): "Start interacting with
   the control (press VO-Shift-Down Arrow …)", "Then increase or decrease the setting (use the VO and arrow keys …)",

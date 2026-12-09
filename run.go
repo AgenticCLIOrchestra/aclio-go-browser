@@ -215,6 +215,14 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 		session.SetVoiceOverRowColumnNumbers(b, !p.VoiceOverRowColumnNumbersOff)
 		session.SetVoiceOverGroupTableItems(b, p.VoiceOverGroupTableItems)
 		session.SetVoiceOverWebRotor(b, p.VoiceOverWebRotor)
+		session.SetVoiceOverInitialPosition(b, p.VoiceOverInitialPosition)
+		session.SetVoiceOverGrouping(b, p.VoiceOverGrouping)
+		session.SetVoiceOverCursorTracking(b, !p.VoiceOverCursorTrackingOff)
+		session.SetVoiceOverMousePointer(b, p.VoiceOverMousePointer)
+		session.SetVoiceOverCursorWrapping(b, p.VoiceOverCursorWrapping)
+		session.SetVoiceOverSkipRedundantLabels(b, p.VoiceOverSkipRedundantLabels)
+		session.SetVoiceOverTabInteract(b, p.VoiceOverTabInteract)
+		session.SetVoiceOverFastSearching(b, p.VoiceOverFastSearching)
 	}
 	// One session for the whole task: with Claude, one CLI process serves
 	// every turn rather than a resumed process per turn.

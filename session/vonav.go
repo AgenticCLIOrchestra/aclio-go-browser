@@ -1,0 +1,510 @@
+package session
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// VoiceOver Utility's Navigation category
+// (https://support.apple.com/guide/voiceover/cpvounav/mac), which the preset
+// sets (preset.Preset's VoiceOverInitialPosition, VoiceOverGrouping,
+// VoiceOverCursorTrackingOff, VoiceOverMousePointer, VoiceOverCursorWrapping,
+// VoiceOverSkipRedundantLabels, VoiceOverTabInteract, VoiceOverFastSearching).
+// Apple states a default only for Mouse pointer (Ignores VoiceOver cursor);
+// each other default is taken as the behaviour simulated before (low
+// confidence): the zero value of voNavSettings changes nothing.
+//
+//   - Initial position of VoiceOver cursor: Keyboard focused item (the
+//     default) leaves a page that loads, or a tab entered, with nothing
+//     focused, with its cursor on the web area (voPageLoad, voTabEntered);
+//     First item in window puts it on the page's first item, said after the
+//     web area (voInitialFirstItem). A page that focuses an element is
+//     followed there either way.
+//   - Grouping behavior: Standard (the default) stops on a group, then goes
+//     into it (VO-Right; VO-Shift-Down interacts). Bookend, Announce and
+//     Ignore groups step over no group (voFlatGroup): VO-Right / VO-Left go
+//     straight to its items, Bookend saying "<role>" as the cursor enters a
+//     group and "end of <role>" as it leaves it, Announce "<role>" and "out
+//     of <role>", Ignore nothing (voGroupCrossing; the words are voWords',
+//     as Apple prints none: low confidence). "Tables always require
+//     interaction": a table is one item, VO-Shift-Down alone enters it.
+//   - Synchronize keyboard focus and VoiceOver cursor: off, each tab's
+//     cursor starts with cursor tracking off (voCursorOf), as VO-Shift-Fn-F3
+//     turns it off; VO-Shift-Fn-F3 turns it on again.
+//   - Mouse pointer: Follows moves the real pointer to each item the cursor
+//     moves to (voPointerFollow), as VO-Fn-Command-F5 does; Moves has a hover
+//     move the cursor to the item under the pointer and say it
+//     (voPointerMovesCursor), as VO-Shift-Fn-F5 does, when that is another
+//     item.
+//   - Allow cursor wrapping: VO-Right / VO-Left (and with Shift) on the last
+//     / first item go to the first / last one, not the boundary sound.
+//     With Grouping items, VO-Down / VO-Up wrap too.
+//   - Skip redundant labels: a control whose name VoiceOver has just said
+//     (its label's text, read by the cursor) is said without it
+//     (voSkipRedundant, voSkipRedundantSaid).
+//   - Automatically interact when using tab key: Tab focusing a control
+//     VoiceOver interacts with (a slider, stepper, splitter or text field)
+//     starts interacting with it, with the interact sound (voTabInteract).
+//   - Enable fast searching: Command+letter, out of a text field, moves the
+//     cursor to the next item whose text starts with the letter, with Shift
+//     the previous (voFastSearch); not found, the not-found sound.
+//
+// NVDA hears none of it, and the keys VoiceOver takes reach neither NVDA nor
+// the page.
+
+// voNavSettings are VoiceOver's Navigation settings, the zero value its
+// defaults.
+type voNavSettings struct {
+	initial      preset.VoiceOverInitialPosition
+	grouping     preset.VoiceOverGrouping
+	trackingOff  bool
+	pointer      preset.VoiceOverMousePointer
+	wrap         bool
+	skipLabels   bool
+	tabInteract  bool
+	fastSearches bool
+}
+
+// voNavOf is a's VoiceOver's Navigation settings, the defaults for no
+// announcer.
+func voNavOf(a *announcer) voNavSettings {
+	if a == nil {
+		return voNavSettings{}
+	}
+	return a.voNav
+}
+
+// setVoiceOverNav changes b's VoiceOver Navigation settings with set, on its
+// announcer too.
+func setVoiceOverNav(b *Browser, set func(*voNavSettings)) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		set(&a.voNav)
+	}
+	set(&b.voiceOverNav)
+}
+
+// SetVoiceOverInitialPosition sets VoiceOver's Navigation > "Initial
+// position of VoiceOver cursor" for b (preset.Preset's
+// VoiceOverInitialPosition; "" is Keyboard focused item, the default).
+func SetVoiceOverInitialPosition(b *Browser, v preset.VoiceOverInitialPosition) {
+	setVoiceOverNav(b, func(s *voNavSettings) { s.initial = v })
+}
+
+// SetVoiceOverGrouping sets VoiceOver's Navigation > "Grouping behavior"
+// for b (preset.Preset's VoiceOverGrouping; "" is Standard, the default).
+func SetVoiceOverGrouping(b *Browser, v preset.VoiceOverGrouping) {
+	setVoiceOverNav(b, func(s *voNavSettings) { s.grouping = v })
+}
+
+// SetVoiceOverCursorTracking turns VoiceOver's Navigation > "Synchronize
+// keyboard focus and VoiceOver cursor" on or off for b (preset.Preset's
+// VoiceOverCursorTrackingOff; on by default): with it off, each tab's
+// VoiceOver cursor made from now on starts with cursor tracking off.
+func SetVoiceOverCursorTracking(b *Browser, on bool) {
+	setVoiceOverNav(b, func(s *voNavSettings) { s.trackingOff = !on })
+}
+
+// SetVoiceOverMousePointer sets VoiceOver's Navigation > "Mouse pointer"
+// for b (preset.Preset's VoiceOverMousePointer; "" is Ignores VoiceOver
+// cursor, the default).
+func SetVoiceOverMousePointer(b *Browser, v preset.VoiceOverMousePointer) {
+	setVoiceOverNav(b, func(s *voNavSettings) { s.pointer = v })
+}
+
+// SetVoiceOverCursorWrapping turns VoiceOver's Navigation > "Allow cursor
+// wrapping" on or off for b (preset.Preset's VoiceOverCursorWrapping; off by
+// default).
+func SetVoiceOverCursorWrapping(b *Browser, on bool) {
+	setVoiceOverNav(b, func(s *voNavSettings) { s.wrap = on })
+}
+
+// SetVoiceOverSkipRedundantLabels turns VoiceOver's Navigation > "Skip
+// redundant labels" on or off for b (preset.Preset's
+// VoiceOverSkipRedundantLabels; off by default).
+func SetVoiceOverSkipRedundantLabels(b *Browser, on bool) {
+	setVoiceOverNav(b, func(s *voNavSettings) { s.skipLabels = on })
+}
+
+// SetVoiceOverTabInteract turns VoiceOver's Navigation > "Automatically
+// interact when using tab key" on or off for b (preset.Preset's
+// VoiceOverTabInteract; off by default).
+func SetVoiceOverTabInteract(b *Browser, on bool) {
+	setVoiceOverNav(b, func(s *voNavSettings) { s.tabInteract = on })
+}
+
+// SetVoiceOverFastSearching turns VoiceOver's Navigation > "Enable fast
+// searching" on or off for b (preset.Preset's VoiceOverFastSearching; off by
+// default).
+func SetVoiceOverFastSearching(b *Browser, on bool) {
+	setVoiceOverNav(b, func(s *voNavSettings) { s.fastSearches = on })
+}
+
+// voFlatGroups reports whether a's VoiceOver steps over no group (Grouping
+// behavior Bookend, Announce or Ignore groups).
+func voFlatGroups(a *announcer) bool {
+	g := voNavOf(a).grouping
+	return g == preset.VoiceOverGroupingBookend || g == preset.VoiceOverGroupingAnnounce || g == preset.VoiceOverGroupingIgnore
+}
+
+// voFlatGroup reports whether node n of t is a group the VoiceOver cursor
+// doesn't stop on, its Grouping behavior not Standard (t.flatGroups): any
+// group but a table ("Tables always require interaction") and a group of
+// information navigating by grouping items (voGroupingNode, an item read
+// whole).
+func voFlatGroup(t *voTree, n int) bool {
+	return t.flatGroups && n >= 0 && voTreeKind(t, n) == voGroup &&
+		!slices.Contains(tableRoles, t.nodes[n].role) && !voGroupingNode(t, n)
+}
+
+// voDropFlatGroups is items without the groups the cursor doesn't stop on
+// (voFlatGroup), items itself when it stops on every group.
+func voDropFlatGroups(t *voTree, items []int) []int {
+	if !t.flatGroups {
+		return items
+	}
+	return slices.DeleteFunc(slices.Clone(items), func(n int) bool { return voFlatGroup(t, n) })
+}
+
+// voLevelItems are container c's items as VO-Shift-Right / VO-Shift-Left
+// step through them: its items, each group the cursor doesn't stop on
+// (voFlatGroup) replaced by its own.
+func voLevelItems(t *voTree, c int) []int {
+	if !t.flatGroups {
+		return voItems(t, c)
+	}
+	var out []int
+	for _, it := range voItems(t, c) {
+		if voFlatGroup(t, it) {
+			out = append(out, voLevelItems(t, it)...)
+			continue
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// voFlatGroupsOf are the groups the cursor doesn't stop on that node n is
+// in, n itself first when it is one, innermost first.
+func voFlatGroupsOf(t *voTree, n int) []int {
+	var out []int
+	for p := n; p >= 0; p = t.nodes[p].parent {
+		if voFlatGroup(t, p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// voGroupCrossing says what a's VoiceOver says as its cursor moves from
+// item from (-1 for none) to item to of t, Grouping behavior Bookend or
+// Announce groups: for each group it leaves, innermost first, "end of
+// <role>" (Bookend) or "out of <role>" (Announce); then for each group it
+// enters, outermost first, "<role>". Standard and Ignore say nothing.
+//
+// focusing is set when the move focuses the item: its focus speech names the
+// groups it enters itself, so none are said here for them.
+func voGroupCrossing(a *announcer, t *voTree, from, to int, focusing bool) {
+	g := voNavOf(a).grouping
+	if !t.flatGroups || (g != preset.VoiceOverGroupingBookend && g != preset.VoiceOverGroupingAnnounce) {
+		return
+	}
+	was, now := voFlatGroupsOf(t, from), voFlatGroupsOf(t, to)
+	leave, enter := "groupBookendEnd", "groupBookendStart"
+	if g == preset.VoiceOverGroupingAnnounce {
+		leave, enter = "groupAnnounceLeave", "groupAnnounceEnter"
+	}
+	var said []string
+	for _, p := range was {
+		if !slices.Contains(now, p) {
+			if w := voRoleWords(a, t, p); w != "" {
+				said = append(said, fmt.Sprintf(voWords[leave], w))
+			}
+		}
+	}
+	for i := len(now) - 1; i >= 0 && !focusing; i-- {
+		if p := now[i]; !slices.Contains(was, p) {
+			if w := voRoleWords(a, t, p); w != "" {
+				said = append(said, fmt.Sprintf(voWords[enter], w))
+			}
+		}
+	}
+	sayVOOwn(a, said...)
+}
+
+// voWillFocus reports whether voFocus moves keyboard focus to item n of t.
+func voWillFocus(a *announcer, t *voTree, n int) bool {
+	if n < 0 {
+		return false
+	}
+	node := t.nodes[n]
+	if !node.focusable || node.backend == 0 || !voTracking(a) {
+		return false
+	}
+	f := voFocused(a)
+	return f == nil || f.NodeID != node.backend
+}
+
+// voIgnoreGroups is fe with the groups VoiceOver doesn't announce left out
+// of its context, with Grouping behavior Ignore groups (tables stay: they
+// always require interaction); fe itself for any other. NVDA reads fe as
+// it is.
+func voIgnoreGroups(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement {
+	if fe == nil || len(fe.Context) == 0 || voNavOf(a).grouping != preset.VoiceOverGroupingIgnore {
+		return fe
+	}
+	keep := make([]preset.ContextItem, 0, len(fe.Context))
+	for _, c := range fe.Context {
+		if voGroupRoles[c.Role] && c.Role != "row" && !slices.Contains(tableRoles, c.Role) {
+			continue
+		}
+		keep = append(keep, c)
+	}
+	if len(keep) == len(fe.Context) {
+		return fe
+	}
+	c := *fe
+	c.Context = keep
+	return &c
+}
+
+// voWrapTo is the index of items VoiceOver's cursor goes to past an edge:
+// the first (forward) or last, with cursor wrapping on; -1 with it off, or
+// no items.
+func voWrapTo(a *announcer, n int, forward bool) int {
+	if !voNavOf(a).wrap || n == 0 {
+		return -1
+	}
+	if forward {
+		return 0
+	}
+	return n - 1
+}
+
+// voPointerFollow moves the real mouse pointer to item n of t, as
+// VO-Fn-Command-F5 does, when a's VoiceOver's Mouse pointer follows its
+// cursor; best effort: an item with no place leaves it.
+func voPointerFollow(a *announcer, t *voTree, n int) error {
+	if voNavOf(a).pointer != preset.VoiceOverPointerFollows || n < 0 {
+		return nil
+	}
+	x, y, ok := voItemCentre(a, t, n)
+	if !ok {
+		return nil
+	}
+	if err := mouseOf(a).Move(x, y); err != nil {
+		return err
+	}
+	voPointerMoved(a, x, y)
+	return nil
+}
+
+// voPointerMovesCursor is the pointer moved to (x, y) by a hover, with a's
+// lock held: when VoiceOver's Mouse pointer moves its cursor, the cursor
+// goes to the item there and says it, as VO-Shift-Fn-F5 does, unless it is
+// on that item already. NVDA's mouse tracking heard the move as ever.
+func voPointerMovesCursor(a *announcer, x, y float64) error {
+	if voNavOf(a).pointer != preset.VoiceOverPointerMoves || a.cdp == nil || a.page == nil || !voiceOverOn(a) {
+		return nil
+	}
+	cur := voCursorOf(a)
+	if at := [2]float64{x, y}; cur.hoverSet && cur.hoverAt == at {
+		return nil // the pointer hasn't moved since the last check
+	} else {
+		cur.hoverAt, cur.hoverSet = at, true
+	}
+	t, err := buildVoTree(a)
+	if err != nil || t.root < 0 {
+		return err
+	}
+	n, _, err := voPointerItem(a, t, x, y)
+	if err != nil || n < 0 {
+		return err
+	}
+	if cur.focus == 0 && cur.item == t.nodes[n].id {
+		return nil
+	}
+	cutOffVO(a, a.batchFrom, len(a.said))
+	cur.readyTree = t // the key reads no tree of its own
+	_, err = voCursorKey(a, parseKey("VO+Shift+Fn+F5"))
+	cur.readyTree = nil
+	return err
+}
+
+// voRedundantName reports whether name is what a's VoiceOver has just said
+// (its last utterance, whole), with Skip redundant labels on.
+func voRedundantName(a *announcer, name string) bool {
+	name = collapseSpace(name)
+	if !voNavOf(a).skipLabels || name == "" || a.vo == nil || len(a.vo.lastSpeech) == 0 {
+		return false
+	}
+	return strings.EqualFold(collapseSpace(strings.Join(a.vo.lastSpeech, " ")), name)
+}
+
+// voSkipRedundant is words, VoiceOver's speech for a control named name,
+// without its name when VoiceOver has just said it (Skip redundant labels).
+// A control said by its name alone keeps it.
+func voSkipRedundant(a *announcer, name string, words []string) []string {
+	if len(words) < 2 || !voRedundantName(a, name) {
+		return words
+	}
+	i := slices.IndexFunc(words, func(w string) bool { return strings.EqualFold(collapseSpace(w), collapseSpace(name)) })
+	if i < 0 {
+		return words
+	}
+	return slices.Delete(slices.Clone(words), i, i+1)
+}
+
+// voSkipRedundantSaid is voSkipRedundant for focus speech, items merged
+// with NVDA's: VoiceOver's share of the name is dropped, NVDA's kept.
+func voSkipRedundantSaid(a *announcer, name string, items []preset.Announcement) []preset.Announcement {
+	if !voRedundantName(a, name) {
+		return items
+	}
+	vo := 0
+	for _, it := range items {
+		if it.VoiceOver {
+			vo++
+		}
+	}
+	if vo < 2 {
+		return items
+	}
+	for i, it := range items {
+		if it.VoiceOver && strings.EqualFold(collapseSpace(it.Text), collapseSpace(name)) {
+			out := slices.Clone(items)
+			if it.NVDA {
+				out[i].VoiceOver = false
+				return out
+			}
+			return slices.Delete(out, i, i+1)
+		}
+	}
+	return items
+}
+
+// voFastSearchKey reports whether k is fast searching's key for a's
+// VoiceOver: Command (Meta) and a letter, with Shift or not, fast searching
+// on, out of a text field (where Command-letter edits).
+func voFastSearchKey(a *announcer, k key) bool {
+	return voNavOf(a).fastSearches && !k.vo && !k.nvda && !k.ctrl && !k.alt && !k.fn &&
+		(k.meta || k.cmd) && isLetterKey(k) && a.page != nil && !inTextField(a)
+}
+
+// voFastSearch moves a's VoiceOver cursor, with t its page and all the
+// items in reading order, to the next item (forward) after item (-1 for
+// none) whose text starts with letter, else the previous one; with none,
+// it plays the not-found sound. It reports what happened.
+func voFastSearch(a *announcer, t *voTree, all []int, item int, letter string, forward bool, moveTo func(int) error) (string, error) {
+	at := slices.Index(all, item)
+	match := func(n int) bool {
+		s := voFastSearchText(a, t, n)
+		r, _ := utf8.DecodeRuneInString(s)
+		return s != "" && strings.EqualFold(string(r), letter)
+	}
+	dir := map[bool]string{true: "next", false: "previous"}[forward]
+	if forward {
+		for i := at + 1; i < len(all); i++ {
+			if match(all[i]) {
+				return voFastSearchFound(all[i], dir, letter, moveTo)
+			}
+		}
+	} else {
+		if at < 0 {
+			at = len(all)
+		}
+		for i := at - 1; i >= 0; i-- {
+			if match(all[i]) {
+				return voFastSearchFound(all[i], dir, letter, moveTo)
+			}
+		}
+	}
+	sayVO(a, voSoundNotFound)
+	return fmt.Sprintf("VoiceOver's fast searching found no %s item starting with %q: it plays a sound and says nothing, its cursor stayed. %s", dir, letter, voHandled), nil
+}
+
+// voFastSearchFound moves the cursor to n, fast searching's find.
+func voFastSearchFound(n int, dir, letter string, moveTo func(int) error) (string, error) {
+	if err := moveTo(n); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("VoiceOver's fast searching moved its cursor to the %s item starting with %q. %s", dir, letter, voHandled), nil
+}
+
+// voFastSearchText is the text item n of t starts with, for fast searching:
+// its name, else its text (a group's own name alone: its items' text is
+// theirs), leading spaces and punctuation left out.
+func voFastSearchText(a *announcer, t *voTree, n int) string {
+	s := collapseSpace(t.nodes[n].name)
+	if s == "" && voTreeKind(t, n) != voGroup || t.nodes[n].role == "StaticText" {
+		s = voTreeTextWords(t, n, false)
+	}
+	return strings.TrimLeftFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+}
+
+// voInitialFirstItem puts a's VoiceOver cursor on its page's first item and
+// says it, with Initial position First item in window; it reports whether
+// it did.
+func voInitialFirstItem(a *announcer, cur *voCursor) bool {
+	if voNavOf(a).initial != preset.VoiceOverInitialFirstItem {
+		return false
+	}
+	t, err := buildVoTree(a)
+	if err != nil || t.root < 0 {
+		return false
+	}
+	all := voDropFlatGroups(t, voFlat(t, t.root, nil))
+	if len(all) == 0 {
+		return false
+	}
+	voSetItem(cur, t, all[0])
+	cur.cell = voCellPlace(a, t, all[0])
+	voGroupCrossing(a, t, -1, all[0], false)
+	sayVO(a, voSpeak(a, t, all[0])...)
+	return true
+}
+
+// voTabInteract starts interacting with the control focus moved to by Tab
+// (backendDOMNodeId id), with "Automatically interact when using tab key"
+// on: a slider, stepper, splitter or text field, as VO-Shift-Down does, its
+// interact sound played. Anything else is left as focus speech says it.
+func voTabInteract(a *announcer, id int) {
+	if !voNavOf(a).tabInteract || id == 0 || a.page == nil || !voiceOverOn(a) {
+		return
+	}
+	cur := voCursorOf(a)
+	if cur.untracked {
+		return
+	}
+	t, err := buildVoTree(a)
+	if err != nil || t.root < 0 {
+		return
+	}
+	n, ok := t.byBackend[id]
+	if !ok {
+		return
+	}
+	item, _ := voLocate(t, n)
+	if item < 0 || voInteractKindOf(a, t, voElementOf(t, item)) == voNotInteractive {
+		return
+	}
+	voSetItem(cur, t, item)
+	cur.control, cur.text = t.nodes[item].id, voTextPos{}
+	sayVO(a, voSoundInteract)
+}
+
+// noteTabKey records whether the action b performs now is a Tab key press
+// (tab), for "Automatically interact when using tab key".
+func noteTabKey(b *Browser, tab bool) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		a.voTab = tab
+		a.mu.Unlock()
+	}
+}

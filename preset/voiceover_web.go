@@ -50,6 +50,69 @@ func VoiceOverNavigateImagesSettings() []VoiceOverNavigateImages {
 	return []VoiceOverNavigateImages{VoiceOverImagesNever, VoiceOverImagesWithDescriptions, VoiceOverImagesAlways}
 }
 
+// VoiceOver Utility's Navigation category
+// (https://support.apple.com/guide/voiceover/cpvounav/mac), as Preset's
+// VoiceOverInitialPosition, VoiceOverGrouping, VoiceOverCursorTrackingOff,
+// VoiceOverMousePointer, VoiceOverCursorWrapping,
+// VoiceOverSkipRedundantLabels, VoiceOverTabInteract and
+// VoiceOverFastSearching set them. Apple states a default only for Mouse
+// pointer (Ignores VoiceOver cursor); the others are taken as the behaviour
+// simulated before they were (Keyboard focused item, Standard, synchronised,
+// the rest off): low confidence. The zero value of each is that default.
+
+// VoiceOverInitialPosition is VoiceOver's "Initial position of VoiceOver
+// cursor" setting: where its cursor starts in a page.
+type VoiceOverInitialPosition string
+
+const (
+	VoiceOverInitialFocused   VoiceOverInitialPosition = "keyboard focused item" // the default (low confidence)
+	VoiceOverInitialFirstItem VoiceOverInitialPosition = "first item in window"
+)
+
+// VoiceOverInitialPositionSettings returns every VoiceOverInitialPosition,
+// in VoiceOver Utility's order.
+func VoiceOverInitialPositionSettings() []VoiceOverInitialPosition {
+	return []VoiceOverInitialPosition{VoiceOverInitialFocused, VoiceOverInitialFirstItem}
+}
+
+// VoiceOverGrouping is VoiceOver's "Grouping behavior" setting: how the
+// VoiceOver cursor treats areas and groups. Apple: Standard "press
+// VO-Shift-Down Arrow to interact … On webpages, VoiceOver may interact with
+// some groups automatically"; Bookend groups "VoiceOver marks where an area
+// or group starts and ends"; Announce groups "announces when you enter or
+// leave an area or group"; Ignore groups "doesn't identify or announce areas
+// or groups"; "Tables always require interaction."
+type VoiceOverGrouping string
+
+const (
+	VoiceOverGroupingStandard VoiceOverGrouping = "standard" // the default (low confidence)
+	VoiceOverGroupingBookend  VoiceOverGrouping = "bookend groups"
+	VoiceOverGroupingAnnounce VoiceOverGrouping = "announce groups"
+	VoiceOverGroupingIgnore   VoiceOverGrouping = "ignore groups"
+)
+
+// VoiceOverGroupingSettings returns every VoiceOverGrouping, in VoiceOver
+// Utility's order.
+func VoiceOverGroupingSettings() []VoiceOverGrouping {
+	return []VoiceOverGrouping{VoiceOverGroupingStandard, VoiceOverGroupingBookend, VoiceOverGroupingAnnounce, VoiceOverGroupingIgnore}
+}
+
+// VoiceOverMousePointer is VoiceOver's "Mouse pointer" setting: how the
+// mouse pointer and the VoiceOver cursor go together.
+type VoiceOverMousePointer string
+
+const (
+	VoiceOverPointerIgnores VoiceOverMousePointer = "ignores" // Ignores VoiceOver cursor, Apple's stated default
+	VoiceOverPointerFollows VoiceOverMousePointer = "follows" // Follows VoiceOver cursor
+	VoiceOverPointerMoves   VoiceOverMousePointer = "moves"   // Moves VoiceOver cursor
+)
+
+// VoiceOverMousePointerSettings returns every VoiceOverMousePointer, in
+// VoiceOver Utility's order.
+func VoiceOverMousePointerSettings() []VoiceOverMousePointer {
+	return []VoiceOverMousePointer{VoiceOverPointerIgnores, VoiceOverPointerFollows, VoiceOverPointerMoves}
+}
+
 // VoiceOverOptions are the VoiceOver settings that change its focus speech
 // (AnnounceWith) beyond its language; the zero value is VoiceOver's
 // defaults.
@@ -138,6 +201,15 @@ func validateVoiceOverWeb(p Preset) []error {
 	}
 	if v := p.VoiceOverNavigateImages; v != "" && !slices.Contains(VoiceOverNavigateImagesSettings(), v) {
 		errs = append(errs, fmt.Errorf("VoiceOverNavigateImages: unknown setting %q", v))
+	}
+	if v := p.VoiceOverInitialPosition; v != "" && !slices.Contains(VoiceOverInitialPositionSettings(), v) {
+		errs = append(errs, fmt.Errorf("VoiceOverInitialPosition: unknown setting %q", v))
+	}
+	if v := p.VoiceOverGrouping; v != "" && !slices.Contains(VoiceOverGroupingSettings(), v) {
+		errs = append(errs, fmt.Errorf("VoiceOverGrouping: unknown setting %q", v))
+	}
+	if v := p.VoiceOverMousePointer; v != "" && !slices.Contains(VoiceOverMousePointerSettings(), v) {
+		errs = append(errs, fmt.Errorf("VoiceOverMousePointer: unknown setting %q", v))
 	}
 	if p.VoiceOverWebRotor != nil {
 		if len(p.VoiceOverWebRotor) == 0 {

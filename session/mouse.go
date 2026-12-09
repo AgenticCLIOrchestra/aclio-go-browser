@@ -70,7 +70,11 @@ func mouseMoved(b *Browser, x, y float64) error {
 	if a.nvda == nil {
 		a.nvda = st
 	}
-	return mouseMovedLocked(a, x, y)
+	if err := mouseMovedLocked(a, x, y); err != nil {
+		return err
+	}
+	// VoiceOver's Mouse pointer "Moves VoiceOver cursor" (vonav.go).
+	return voPointerMovesCursor(a, x, y)
 }
 
 // mouseMovedLocked is mouseMoved with a.mu held: with reportObjectRoleOnMouseEnter

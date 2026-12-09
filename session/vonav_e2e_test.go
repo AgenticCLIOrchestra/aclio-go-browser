@@ -1,0 +1,237 @@
+package session
+
+import (
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/engine"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// VoiceOver Utility's Navigation settings (vonav.go), each changing
+// VoiceOver's feed from its default as the preset sets it: Bookend,
+// Announce and Ignore groups step into a list with no stop on it (saying
+// "list" / "end of list", "list" / "out of list", nothing), a table still
+// one item; cursor wrapping goes from the last item to the first; Skip
+// redundant labels leaves out a field's name just said by its label;
+// Synchronize off starts the tab untracked; Mouse pointer Follows moves the
+// pointer with the cursor and Moves has a hover move the cursor; fast
+// searching's Command-letter finds the next item starting with it;
+// Initial position First item in window puts the cursor on the first item
+// as the page loads; Tab auto-interact starts interacting with a text
+// field. NVDA hears none of it.
+func TestE2EVoiceOverNavigationSettings(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Nav</title>
+<h1>Top</h1>
+<ul><li>One</li><li>Two</li></ul>
+<table><tr><th>A</th></tr><tr><td>1</td></tr></table>
+<label for="e">Email</label> <input id="e">
+<p id="end" onmouseover="document.title = 'over'">End</p>`)
+	type step struct {
+		key string
+		vo  []string
+	}
+	run := func(name string, set func(*Browser), steps []step) {
+		t.Run(name, func(t *testing.T) {
+			b := openAnnouncing(t, srv, "/")
+			SetVoiceOverHints(b, false)
+			set(b)
+			for i, s := range steps {
+				_, vo, results := browseStep(t, b, press(s.key))
+				if !reflect.DeepEqual(vo, s.vo) {
+					t.Errorf("step %d, %s: VoiceOver %q, want %q (%q)", i+1, s.key, vo, s.vo, results)
+				}
+			}
+		})
+	}
+	run("standard", func(*Browser) {}, []step{
+		{"VO+ArrowRight", []string{"Top", "heading level 1"}},
+		{"VO+ArrowRight", []string{"list", "2 items"}},
+		{"VO+ArrowRight", []string{"bullet", "One", "1 of 2"}},
+	})
+	run("bookend groups", func(b *Browser) { SetVoiceOverGrouping(b, preset.VoiceOverGroupingBookend) }, []step{
+		{"VO+ArrowRight", []string{"Top", "heading level 1"}},
+		{"VO+ArrowRight", []string{"list", "bullet", "One", "1 of 2"}},
+		{"VO+ArrowRight", []string{"bullet", "Two", "2 of 2"}},
+		{"VO+ArrowRight", []string{"end of list", "table", "2 rows, 1 column"}},
+		{"VO+ArrowLeft", []string{"list", "bullet", "Two", "2 of 2"}},
+	})
+	run("announce groups", func(b *Browser) { SetVoiceOverGrouping(b, preset.VoiceOverGroupingAnnounce) }, []step{
+		{"VO+ArrowRight", []string{"Top", "heading level 1"}},
+		{"VO+ArrowRight", []string{"list", "bullet", "One", "1 of 2"}},
+		{"VO+ArrowRight", []string{"bullet", "Two", "2 of 2"}},
+		{"VO+ArrowRight", []string{"out of list", "table", "2 rows, 1 column"}},
+	})
+	run("ignore groups", func(b *Browser) { SetVoiceOverGrouping(b, preset.VoiceOverGroupingIgnore) }, []step{
+		{"VO+ArrowRight", []string{"Top", "heading level 1"}},
+		{"VO+ArrowRight", []string{"bullet", "One", "1 of 2"}},
+		{"VO+ArrowRight", []string{"bullet", "Two", "2 of 2"}},
+		{"VO+ArrowRight", []string{"table", "2 rows, 1 column"}},
+		// Tables always require interaction.
+		{"VO+ArrowRight", []string{"Email"}},
+	})
+	run("cursor wrapping", func(b *Browser) { SetVoiceOverCursorWrapping(b, true) }, []step{
+		{"VO+Shift+End", []string{"End"}},
+		{"VO+ArrowRight", []string{"Top", "heading level 1"}},
+		{"VO+ArrowLeft", []string{"End"}},
+	})
+	t.Run("cursor wrapping by grouping items", func(t *testing.T) {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverHints(b, false)
+		SetVoiceOverNavigateBy(b, preset.VoiceOverNavigateGrouping)
+		SetVoiceOverCursorWrapping(b, true)
+		browseStep(t, b, press("VO+Shift+End"))
+		_, vo, results := browseStep(t, b, press("VO+ArrowDown"))
+		if len(vo) == 0 || vo[0] == voSoundBoundary || !strings.Contains(strings.Join(results, " "), "wrapped around") {
+			t.Errorf("VO+ArrowDown past the last group: VoiceOver %q (%q), want a wrap", vo, results)
+		}
+	})
+	run("no cursor wrapping", func(*Browser) {}, []step{
+		{"VO+Shift+End", []string{"End"}},
+		{"VO+ArrowRight", []string{voSoundBoundary}},
+	})
+	run("skip redundant labels", func(b *Browser) { SetVoiceOverSkipRedundantLabels(b, true) }, []step{
+		{"VO+Shift+End", []string{"End"}},
+		{"VO+ArrowLeft", []string{"Email", "edit text"}}, // "End" said last: the name stays
+		{"VO+ArrowLeft", []string{"Email"}},
+		{"VO+ArrowRight", []string{"edit text"}}, // the label just said it
+	})
+	run("fast searching", func(b *Browser) { SetVoiceOverFastSearching(b, true) }, []step{
+		{"Meta+e", []string{"Email"}},
+		{"Meta+Shift+t", []string{"bullet", "Two", "2 of 2"}},
+		{"Meta+Shift+t", []string{"Top", "heading level 1"}},
+		{"Meta+o", []string{"bullet", "One", "1 of 2"}},
+		{"Meta+z", []string{voSoundNotFound}},
+		{"Meta+e", []string{"Email"}},
+		// The field takes focus: Command-letter is the field's again.
+		{"Meta+e", []string{"Email", "edit text"}},
+	})
+	t.Run("skip redundant labels leaves NVDA alone", func(t *testing.T) {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverHints(b, false)
+		SetVoiceOverSkipRedundantLabels(b, true)
+		// The VoiceOver cursor reads the label, focus left where it was (cursor
+		// tracking off); Tab then focuses the field.
+		browseStep(t, b, press("VO+Shift+Fn+F3"), press("VO+Shift+End"), press("VO+ArrowLeft"), press("VO+ArrowLeft"))
+		nvda, vo, _ := browseStep(t, b, press("Tab"))
+		if !reflect.DeepEqual(vo, []string{"edit text"}) || !slices.Contains(nvda, "Email") {
+			t.Errorf("focus on the field after its label: NVDA %q, VoiceOver %q, want NVDA to keep the name", nvda, vo)
+		}
+	})
+
+	t.Run("fast searching in a text field", func(t *testing.T) {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverFastSearching(b, true)
+		browseStep(t, b, press("Tab"))
+		if _, vo, results := browseStep(t, b, press("Meta+t")); len(vo) != 0 || len(results) != 0 {
+			t.Errorf("Meta+t in a text field: VoiceOver %q, results %q, want the key the field's", vo, results)
+		}
+	})
+	run("tab auto-interact", func(b *Browser) { SetVoiceOverTabInteract(b, true) }, []step{
+		{"Tab", []string{"Email", "edit text", voSoundInteract}},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of edit text"}},
+	})
+
+	t.Run("not synchronised", func(t *testing.T) {
+		// Set before the announcer starts, so the tab's cursor is made with it.
+		b, _ := open(t, engine.Chromium)
+		if err := Navigate(b, srv.URL+"/"); err != nil {
+			t.Fatal(err)
+		}
+		SetVoiceOverCursorTracking(b, false)
+		if err := StartAnnouncing(b, ""); err != nil {
+			t.Fatal(err)
+		}
+		TakeAnnouncements(b)
+		SetVoiceOverHints(b, false)
+		browseStep(t, b, press("Tab")) // focus on the field: the cursor doesn't follow
+		if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"Top", "heading level 1"}) {
+			t.Errorf("VO+ArrowRight after Tab with Synchronize off: VoiceOver %q, want the first item (the cursor didn't follow focus)", vo)
+		}
+		if _, vo, _ := browseStep(t, b, press("VO+Shift+Fn+F3")); !reflect.DeepEqual(vo, []string{voWords["trackingOn"]}) {
+			t.Errorf("VO+Shift+Fn+F3 with Synchronize off: VoiceOver %q, want tracking turned on", vo)
+		}
+	})
+
+	t.Run("mouse pointer follows", func(t *testing.T) {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverHints(b, false)
+		SetVoiceOverMousePointer(b, preset.VoiceOverPointerFollows)
+		if _, vo, _ := browseStep(t, b, press("VO+Shift+End")); !reflect.DeepEqual(vo, []string{"End"}) {
+			t.Errorf("VO+Shift+End: VoiceOver %q", vo)
+		}
+		if title, _ := b.active.Title(); title != "over" {
+			t.Errorf("title %q, want the pointer moved onto the cursor's item (mouseover)", title)
+		}
+	})
+
+	t.Run("mouse pointer moves", func(t *testing.T) {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverHints(b, false)
+		SetVoiceOverMousePointer(b, preset.VoiceOverPointerMoves)
+		if _, vo, _ := browseStep(t, b, hover("h1")); !reflect.DeepEqual(vo, []string{"Top", "heading level 1"}) {
+			t.Errorf("hover over the heading: VoiceOver %q, want the heading said", vo)
+		}
+		if _, vo, _ := browseStep(t, b, hover("h1")); len(vo) != 0 {
+			t.Errorf("hover over the heading again: VoiceOver %q, want nothing", vo)
+		}
+		if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"list", "2 items"}) {
+			t.Errorf("VO+ArrowRight after the hover: VoiceOver %q, want the item after the heading", vo)
+		}
+	})
+
+	t.Run("pointer ignored by default", func(t *testing.T) {
+		b := openAnnouncing(t, srv, "/")
+		if _, vo, _ := browseStep(t, b, hover("h1")); len(vo) != 0 {
+			t.Errorf("hover with Mouse pointer Ignores: VoiceOver %q, want nothing", vo)
+		}
+	})
+
+	t.Run("initial position first item", func(t *testing.T) {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverHints(b, false)
+		SetVoiceOverInitialPosition(b, preset.VoiceOverInitialFirstItem)
+		SetNVDAModes(b, []action.NVDAMode{action.NVDAModeFocus}) // VoiceOver stays on as the page loads
+		nvda, vo, _ := browseStep(t, b, goTo(srv.URL+"/"))
+		if want := []string{"Nav", preset.VoiceOverWebArea, "Top", "heading level 1"}; !reflect.DeepEqual(vo, want) {
+			t.Errorf("page load: VoiceOver %q, want %q (NVDA %q)", vo, want, nvda)
+		}
+		if _, vo, results := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{"list", "2 items"}) {
+			t.Errorf("VO+ArrowRight after the load: VoiceOver %q (%q), want the item after the first", vo, strings.Join(results, " "))
+		}
+	})
+}
+
+// A focusable item's focus speech names the groups it enters itself: with
+// Bookend or Announce they aren't said twice, and with Ignore not at all.
+func TestE2EVoiceOverNavigationFocusableGroups(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Links</title>
+<h2>Top</h2>
+<nav><ul><li><a href="#a">Alpha</a></li><li><a href="#b">Beta</a></li></ul></nav>
+<p>End</p>`)
+	for _, c := range []struct {
+		name string
+		g    preset.VoiceOverGrouping
+		want []string
+	}{
+		{"bookend", preset.VoiceOverGroupingBookend, []string{"navigation", "list", "Alpha", "link"}},
+		{"announce", preset.VoiceOverGroupingAnnounce, []string{"navigation", "list", "Alpha", "link"}},
+		{"ignore", preset.VoiceOverGroupingIgnore, []string{"Alpha", "link"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b := openAnnouncing(t, srv, "/")
+			SetVoiceOverHints(b, false)
+			SetVoiceOverGrouping(b, c.g)
+			browseStep(t, b, press("VO+ArrowRight"))
+			_, vo, results := browseStep(t, b, press("VO+ArrowRight"))
+			if !reflect.DeepEqual(vo, c.want) {
+				t.Errorf("VoiceOver %q, want %q (%q)", vo, c.want, results)
+			}
+		})
+	}
+}
