@@ -467,6 +467,12 @@ func TestE2EInputHelp(t *testing.T) {
 		want []string
 	}{
 		{"h", []string{"h", "moves to the next heading"}},
+		// Every character key has a script in browse mode, so no character
+		// is said; the key's name is at symbol level all, a shifted symbol
+		// named by its key.
+		{"Shift+H", []string{"shift plus h", "moves to the previous heading"}},
+		{"Shift+Z", []string{"shift plus z"}},
+		{"<", []string{"shift plus comma,", "Moves to the start of the container element, such as a list or table"}},
 		{"Tab", []string{"tab"}},
 		{"ArrowDown", []string{"down arrow"}},
 		{"NVDA+h", []string{"NVDA plus h"}}, // no command: kept from the page too
@@ -496,6 +502,25 @@ func TestE2EInputHelp(t *testing.T) {
 	// second heading next.
 	if nvda, _, _ := browseStep(t, b, press("h")); !reflect.DeepEqual(nvda, []string{"Search", "heading", "level 2"}) {
 		t.Errorf("h after input help: NVDA %q", nvda)
+	}
+	// From focus mode, a key with no command says the character it types,
+	// a capital spelled, and "!" is named by its key.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("NVDA+1"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Shift+H", []string{"shift plus h", "H"}},
+		{"!", []string{"shift plus 1", "bang"}},
+		{",", []string{"comma,"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("focus mode input help, %s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
+	browseStep(t, b, press("NVDA+1"))
+	if keys() != "" {
+		t.Errorf("keys reached the page: %q", keys())
 	}
 }
 

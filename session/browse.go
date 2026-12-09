@@ -611,6 +611,22 @@ func sayNVDA(a *announcer, items ...string) {
 	}
 }
 
+// sayNVDASymbolsAll is sayNVDA for text NVDA speaks at symbol level all,
+// whatever its symbol level setting (speech.speakText with symbolLevel
+// SymbolLevel.ALL, as input help speaks a key's name): "," is "comma", "["
+// "left bracket".
+func sayNVDASymbolsAll(a *announcer, items ...string) {
+	var said []preset.Announcement
+	for _, t := range items {
+		if t != "" {
+			said = append(said, preset.Announcement{Text: t, NVDA: true, NVDASymbolsAll: true})
+		}
+	}
+	if len(said) > 0 {
+		appendSaid(a, said...)
+	}
+}
+
 // switchMode sets st's mode. Between browse and focus mode NVDA plays a
 // sound (its default, virtualBuffers.passThroughAudioIndication), recorded
 // as "(sound: focus mode)" / "(sound: browse mode)", or with that setting

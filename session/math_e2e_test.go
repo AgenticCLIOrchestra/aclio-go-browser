@@ -67,7 +67,7 @@ func TestE2EMath(t *testing.T) {
 	browseStep(t, b, press("NVDA+1"))
 	step("input help, ArrowRight", []string{"right arrow", "Move to next item in math"}, press("ArrowRight"))
 	step("input help, Escape", []string{"escape", "Exit math interaction"}, press("Escape"))
-	step("input help, Shift+3", []string{"shift plus 3", "3", "Read placemarker 3 in math"}, press("Shift+3"))
+	step("input help, Shift+3", []string{"shift plus 3", "Read placemarker 3 in math"}, press("Shift+3")) // a script: no character
 	browseStep(t, b, press("NVDA+1"))
 	notMath("while interacting")
 	// Escape: back to the document, which says so and reads its line.

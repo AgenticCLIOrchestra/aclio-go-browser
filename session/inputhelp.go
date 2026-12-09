@@ -2,9 +2,12 @@ package session
 
 import (
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // The simulated NVDA's input help mode (NVDA+1, as globalCommands'
@@ -39,45 +42,134 @@ func leaveInputHelp(a *announcer, st *nvdaState) {
 	}
 }
 
-// inputHelpKey is input help for key k: NVDA says the key's name, the
-// character it would type when that's different, and the description of the
-// command bound to it in the mode NVDA was in, if any. Nothing else happens,
-// except for NVDA+1, which turns input help off.
+// inputHelpKey is input help for key k, as inputCore's _handleInputHelp: NVDA
+// says the key's name, at symbol level all whatever its setting ("comma",
+// "shift plus comma"), then the character it would type, if the key has no
+// script and the character sounds different from the name, then the
+// description of the command bound to it in the mode NVDA was in, if any,
+// at the user's level (speakMessage). Nothing else happens, except for
+// NVDA+1, which turns input help off.
 //
 // pressed is the key as pressed, k as its keyboard layout reads it (the
 // desktop key of a laptop key's command); unbound is set for a key the
 // layout leaves without a command.
 func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound bool) string {
 	name := keyDisplayName(localeOf(a), pressed)
-	sayNVDA(a, name)
+	sayNVDASymbolsAll(a, name)
 	if k.nvda && k.base == "1" {
 		leaveInputHelp(a, st)
 		return "NVDA turned input help off."
 	}
-	if c := inputHelpCharacter(pressed); c != "" && c != name {
-		sayNVDA(a, c)
+	doc, script := inputHelpDoc(a, st, pressed, k, unbound)
+	if !script {
+		// KeyboardInputGesture._get_inputHelpCharacter: none for a key with
+		// a script (its command's behaviour is kept) or an NVDA modifier
+		// (inputHelpCharacter has none for one).
+		sayInputHelpCharacter(a, name, inputHelpCharacter(pressed))
 	}
-	if st.math != nil {
-		// Interacting with math: its object's commands, else the global
-		// ones (no browse mode document is around it).
-		if doc, ok := mathCommandDoc(localeOf(a), k); ok {
-			sayNVDA(a, doc)
-		} else if doc := commandDoc(localeOf(a), k, action.NVDAModeFocus); doc != "" && !unbound {
-			sayNVDA(a, doc)
-		}
-	} else if item, forward, ok := boundGesture(st, pressed); ok && st.before == action.NVDAModeBrowse && !st.noDoc &&
-		!(st.letterNavOff && !pressed.ctrl && !pressed.alt && !pressed.meta && !pressed.nvda && (singleChar(pressed) || pressed.base == "Space")) {
-		// A quick navigation script bound in Gestures: its nextDoc / prevDoc.
-		// NVDA's getAlternativeScript gives none for a character key while
-		// single letter navigation is off.
-		sayNVDA(a, gestureDoc(localeOf(a), item, forward))
-	} else if script, ok := boundGlobalScript(st, pressed); ok && globalScriptRuns(a, st, pressed, k, st.before) {
-		// A globalCommands script bound in Gestures: its description.
-		sayNVDA(a, globalScriptDoc(localeOf(a), script))
-	} else if doc := commandDoc(localeOf(a), k, st.before); doc != "" && !unbound {
+	if doc != "" {
 		sayNVDA(a, doc)
 	}
 	return "NVDA input help described this key instead of performing it: nothing happened, and it didn't reach the page."
+}
+
+// inputHelpDoc is the description input help says for key k (pressed as
+// pressed) in the mode NVDA was in, "" for none, and whether the key has a
+// script there (gesture.script), described or not: in browse mode every
+// character key has one while TrapNonCommandGestures is on, NVDA's
+// getAlternativeScript giving one with none script_trapNonCommandGesture,
+// which has no description; with single letter navigation off it gives
+// none for a character key.
+func inputHelpDoc(a *announcer, st *nvdaState, pressed, k key, unbound bool) (string, bool) {
+	loc := localeOf(a)
+	if st.math != nil {
+		// Interacting with math: its object's commands, else the global
+		// ones (no browse mode document is around it).
+		if doc, ok := mathCommandDoc(loc, k); ok {
+			return doc, true
+		}
+		if doc := commandDoc(loc, k, action.NVDAModeFocus); doc != "" && !unbound {
+			return doc, true
+		}
+		return "", false
+	}
+	browse := st.before == action.NVDAModeBrowse && !st.noDoc
+	character := !pressed.ctrl && !pressed.alt && !pressed.meta && !pressed.nvda && (singleChar(pressed) || pressed.base == "Space") // gesture.isCharacter
+	if item, forward, ok := boundGesture(st, pressed); ok && browse && !(st.letterNavOff && character) {
+		// A quick navigation script bound in Gestures: its nextDoc / prevDoc.
+		// NVDA's getAlternativeScript gives none for a character key while
+		// single letter navigation is off.
+		return gestureDoc(loc, item, forward), true
+	}
+	if script, ok := boundGlobalScript(st, pressed); ok && globalScriptRuns(a, st, pressed, k, st.before) {
+		// A globalCommands script bound in Gestures: its description.
+		return globalScriptDoc(loc, script), true
+	}
+	mode := st.before
+	if browse && character && st.letterNavOff {
+		mode = action.NVDAModeFocus // the browse mode document gives it no script
+	}
+	if doc := commandDoc(loc, k, mode); doc != "" && !unbound {
+		return doc, true
+	}
+	trapped := browse && character && !st.letterNavOff && nvdaSettingsOf(st).TrapNonCommandGestures
+	return "", trapped
+}
+
+// sayInputHelpCharacter says character c (none for "") after key name name,
+// as _handleInputHelp does: only when the two, as spoken and case-folded,
+// sound different; spelled (speakSpelling, so a capital is "cap H" with
+// SayCapForCapitals) when it is whitespace or one upper-case letter
+// (_shouldSpellInputHelpCharacter), else spoken at symbol level all.
+func sayInputHelpCharacter(a *announcer, name, c string) {
+	if c == "" {
+		return
+	}
+	r, _ := utf8.DecodeRuneInString(c)
+	spell := strings.TrimSpace(c) == "" || utf8.RuneCountInString(c) == 1 && unicode.IsLetter(r) && unicode.IsUpper(r)
+	var spelled []string
+	said := ""
+	if spell {
+		spelled = spellItems(localeOf(a), settingsOf(a), c, false)
+		var text []string
+		for _, s := range spelled {
+			if !strings.HasPrefix(s, "(sound: ") {
+				text = append(text, s)
+			}
+		}
+		said = inputHelpSpeech(a, strings.Join(text, " "), symbolChar)
+	} else {
+		said = inputHelpSpeech(a, c, symbolAll)
+	}
+	if inputHelpSpeech(a, name, symbolAll) == said {
+		return
+	}
+	if spell {
+		sayNVDA(a, spelled...)
+	} else {
+		sayNVDASymbolsAll(a, c)
+	}
+}
+
+// inputHelpSpeech is text as NVDA speaks it at level, case-folded
+// (_getNormalizedInputHelpTextSpeech; at symbolChar, a spelled character's
+// names are left as they are).
+func inputHelpSpeech(a *announcer, text string, level symbolLevel) string {
+	if level == symbolChar {
+		return strings.ToLower(text)
+	}
+	var st *nvdaState
+	if a != nil {
+		st = a.nvda
+	}
+	items := speakSymbols(func(code string) *nvdalocale.Locale { return localeFor(a, code) },
+		[]preset.Announcement{{Text: text, NVDA: true}}, level,
+		st != nil && nvdaSettingsOf(st).UnicodeNormalization, st == nil || nvdaSettingsOf(st).CLDRSymbols)
+	var out []string
+	for _, it := range items {
+		out = append(out, it.Text)
+	}
+	return strings.ToLower(strings.Join(out, " "))
 }
 
 // commandDoc is the description of NVDA's command bound to k in mode (the
@@ -119,8 +211,11 @@ var keyLabels = map[string]string{
 // tab key's in context "keyLabel"). NVDA's modifier key (Insert, or Caps
 // Lock when it is one) is "NVDA", as a modifier and alone, in every language:
 // KeyboardInputGesture's modifierNames and mainKeyName name it "NVDA", and
-// localizedKeyLabels has no "nvda" to translate. A
-// numpad key with Num Lock on is NVDA's Num Lock key ("numLock numpad 8",
+// localizedKeyLabels has no "nvda" to translate. A symbol typed with Shift
+// on a US keyboard is Shift and its unshifted key ("<" is "shift+,", "!"
+// "shift+1"), as mainKeyName names the key by its virtual key, whose
+// character MapVirtualKeyEx gives unshifted (shiftedSymbols, as gestureID).
+// A numpad key with Num Lock on is NVDA's Num Lock key ("numLock numpad 8",
 // "ctrl+num lock+numpad plus": Num Lock, as a modifier, comes after the
 // others, just before the main key, as KeyboardInputGesture._get_displayName
 // puts it).
@@ -130,6 +225,9 @@ func keyDisplayName(loc *nvdalocale.Locale, k key) string {
 			return nvdalocale.T(loc, "keyLabel", s)
 		}
 		return nvdalocale.T(loc, "", s)
+	}
+	if b, ok := shiftedSymbols[k.base]; ok {
+		k.base, k.shift = b, true
 	}
 	var parts []string
 	numLockName := numLockKeyName(loc, k)
@@ -166,14 +264,23 @@ func keyDisplayName(loc *nvdalocale.Locale, k key) string {
 
 // inputHelpCharacter is the character k would type, or "" for a key that
 // types none: a character key's, or a numpad key's with Num Lock on ("8").
+// Shift with a symbol's key types the shifted symbol on a US keyboard
+// ("shift+," types "<", see shiftedSymbols).
 func inputHelpCharacter(k key) string {
 	if r, ok := numLockRune(k); ok {
 		return string(r)
+	}
+	if k.base == "Space" && !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo {
+		// Space and Shift+Space type a space, which NVDA spells "space".
+		return " "
 	}
 	if !k.isChar() {
 		return ""
 	}
 	if k.shift {
+		if s, ok := unshiftedSymbols[k.base]; ok {
+			return s
+		}
 		return strings.ToUpper(k.base)
 	}
 	return k.base

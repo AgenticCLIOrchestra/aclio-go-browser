@@ -198,9 +198,16 @@ func TestInputHelp(t *testing.T) {
 		want []string
 	}{
 		{"h", []string{"h", "moves to the next heading"}},
-		// Key names are spoken through NVDA's symbol processing ("some"), so
-		// "NVDA+t" is said "NVDA plus t", and "<" "less".
-		{"Shift+H", []string{"shift plus h", "H", "moves to the previous heading"}},
+		// Key names are spoken through NVDA's symbol processing at level all
+		// (_INPUT_HELP_SPEECH_SYMBOL_LEVEL), so "NVDA+t" is said "NVDA plus
+		// t", and "<", named by its key, "shift plus comma" (the comma kept,
+		// as symbols.dic preserves it). A key with a script says no
+		// character (_get_inputHelpCharacter): in browse mode every
+		// character key has one, a quick navigation key's or, with
+		// TrapNonCommandGestures on, script_trapNonCommandGesture.
+		{"Shift+H", []string{"shift plus h", "moves to the previous heading"}},
+		{"Shift+Z", []string{"shift plus z"}},
+		{"[", []string{"left bracket"}},
 		{"2", []string{"2", "Moves to the next heading at level 2"}},
 		// NVDA 2025.2 and later: 1-9 (_addQuickNavHeading(range(1, 10))).
 		{"9", []string{"9", "Moves to the next heading at level 9"}},
@@ -219,7 +226,7 @@ func TestInputHelp(t *testing.T) {
 		{"NVDA+Control+V", []string{"NVDA plus ctrl plus v", "Shows NVDA's speech settings"}},
 		{"NVDA+Control+K", []string{"NVDA plus ctrl plus k", "Shows NVDA's keyboard settings"}},
 		{"NVDA+Control+M", []string{"NVDA plus ctrl plus m", "Shows NVDA's mouse settings"}},
-		{"<", []string{"less", "Moves to the start of the container element, such as a list or table"}},
+		{"<", []string{"shift plus comma,", "Moves to the start of the container element, such as a list or table"}},
 		{"NVDA+Tab", []string{"NVDA plus tab", "Reports the object with focus. If pressed twice, spells the information. Pressing three times spells it using character descriptions."}},
 		{"Shift+Numpad7", []string{"shift plus numpad 7", "Moves the review cursor to the top line of the current navigator object and speaks it"}},
 		{"NumpadAdd", []string{"numpad plus", "Reads from the review cursor up to the end of the current text, moving the review cursor as it goes"}},
@@ -291,6 +298,18 @@ func TestInputHelp(t *testing.T) {
 		// The elements list works in focus mode too, and global commands do.
 		{"NVDA+F7", []string{"NVDA plus f 7", "Lists various types of elements in this document"}},
 		{"Numpad8", []string{"numpad 8", nvdaGlobalCommandDocs["numpad8"]}},
+		// With no command, the character it types, when it sounds
+		// different from the key's name, at symbol level all; a capital
+		// spelled (speakSpelling).
+		{"Shift+H", []string{"shift plus h", "H"}},
+		{"Shift+z", []string{"shift plus z", "Z"}},
+		{"Shift+Space", []string{"shift plus space", "space"}},
+		{",", []string{"comma,"}},
+		{"Shift+1", []string{"shift plus 1", "bang"}},
+		{"!", []string{"shift plus 1", "bang"}},
+		{"Shift+/", []string{"shift plus slash", "question"}},
+		{"'", []string{"tick"}},
+		{"[", []string{"left bracket"}},
 	} {
 		b.announcer.said = nil
 		nvdaKey(b, c.key)
@@ -298,6 +317,40 @@ func TestInputHelp(t *testing.T) {
 			t.Errorf("%s from focus mode: NVDA said %q, want %q", c.key, got, c.want)
 		}
 	}
+	// A capital is spelled as NVDASettings has it: "cap H", or a beep first.
+	b.nvda.settings.SayCapForCapitals = true
+	b.announcer.said = nil
+	nvdaKey(b, "Shift+H")
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"shift plus h", "cap", "H"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Shift+H with SayCapForCapitals: NVDA said %q, want %q", got, want)
+	}
+	b.nvda.settings.SayCapForCapitals, b.nvda.settings.BeepForCapitals = false, true
+	b.announcer.said = nil
+	nvdaKey(b, "Shift+H")
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"shift plus h", "(sound: capital beep)", "H"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Shift+H with BeepForCapitals: NVDA said %q, want %q", got, want)
+	}
+	b.nvda.settings.BeepForCapitals = false
+	// The key's name and character are at level all whatever the symbol
+	// level; the description keeps it.
+	b.nvda.settings.SymbolLevel = preset.NVDASymbolNone
+	b.announcer.said = nil
+	nvdaKey(b, "Shift+1")
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"shift plus 1", "bang"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Shift+1 at symbol level none: NVDA said %q, want %q", got, want)
+	}
+	b.nvda.settings.SymbolLevel = ""
+	// In on-demand speech mode NVDA speaks while input help is on
+	// (speech.speak's isInputHelpActive): its own speech, and anything else
+	// that comes meanwhile, such as a focus change.
+	b.nvda.speech = preset.NVDASpeechOnDemand
+	b.announcer.said = nil
+	nvdaKey(b, "Shift+H")
+	appendSaid(b.announcer, preset.Announcement{Text: "Save button", NVDA: true})
+	if got, want := preset.NVDASaid(b.announcer.said), []string{"shift plus h", "H", "Save button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("on-demand speech in input help: NVDA said %q, want %q", got, want)
+	}
+	b.nvda.speech = ""
 	// A globalCommands script bound in Gestures: its description, over
 	// NVDA's own command for the key, and nothing changes.
 	b.nvda.settings.Gestures = map[string]string{
@@ -465,6 +518,12 @@ func TestSpeechFilter(t *testing.T) {
 		if got := speechFilter(st, []preset.Announcement{both, nvda, sound}, 1); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s (on demand %v): %+v, want %+v", c.mode, c.onDemand, got, c.want)
 		}
+	}
+	// In on-demand mode, everything is spoken while input help is on, as for
+	// a speakOnDemand script (speech.speak's isInputHelpActive).
+	help := &nvdaState{speech: preset.NVDASpeechOnDemand, mode: action.NVDAModeInputHelp}
+	if got, want := speechFilter(help, []preset.Announcement{both, nvda, sound}, 1), []preset.Announcement{both, nvda, sound}; !reflect.DeepEqual(got, want) {
+		t.Errorf("on-demand in input help: %+v, want %+v", got, want)
 	}
 	// In beeps, one beep per speak call: a focus change into a landmark and
 	// a form is three utterances (two ancestors entered, then the element).

@@ -644,7 +644,16 @@ the action's result says so, and NVDA is then back in the mode it was in. `Input
 as NVDA's `toggleInputHelp`): NVDA says "input help on. Press NVDA+1 again to turn it off.", and from then on every
 key (and every character of a `type` action) says what it would do instead of doing it, as NVDA's `_handleInputHelp`
 does: the key's name as NVDA says it ("shift+h", "ctrl+home", "down arrow", "NVDA+f2"; the NVDA key, Insert or Caps
-Lock, is "NVDA", alone too, in every language), the character it would type when that's different ("H"), and the description of the command bound to it in the mode NVDA was in, word for word
+Lock, is "NVDA", alone too, in every language; a symbol typed with Shift is Shift and its key, as NVDA's `mainKeyName` names
+the key by its virtual key: "<" is "shift+,", "?" "shift+/", "!" "shift+1"), spoken at symbol level all whatever
+`NVDASettings.SymbolLevel` (`_INPUT_HELP_SPEECH_SYMBOL_LEVEL`: "," is "comma" and "shift+," "shift plus comma", each recorded with the comma symbols.dic keeps after it, "[" "left bracket",
+"'" "tick"), then the character it would type, only for a key with no script (`_get_inputHelpCharacter`) and when the two,
+as spoken and case-folded, sound different: in focus mode with no command, Shift+H says "shift plus h" then "H", and
+"!" "shift plus 1" then "bang". A capital letter or whitespace is spelled (`speakSpelling`: "cap H" with
+`SayCapForCapitals`, a beep first with `BeepForCapitals`), anything else spoken at level all. In browse mode every character
+key has a script (its quick navigation, or with `TrapNonCommandGestures` on `getAlternativeScript`'s
+`script_trapNonCommandGesture`; none with single letter navigation off), so Shift+H says only "shift plus h", "moves to
+the previous heading", and Shift+Z "shift plus z". Last comes the description of the command bound to it in the mode NVDA was in, at the user's symbol level, word for word
 from NVDA's source ("moves to the next heading", "Activates the current object in the document"; the cursor movement
 keys have none there, so only their name). It covers all of NVDA's keyboard commands in the desktop layout, global
 ones in every mode and browse mode's in browse mode (the elements list, NVDA+F7, in focus mode too), including those
@@ -1374,7 +1383,8 @@ or review mode stays as it was. `off` records nothing from NVDA; `beeps` records
 NVDA's speak calls (a focus change is one per ancestor focus enters, as NVDA's `focusEntered` events, plus one for the
 element and one for its active descendant; a line, a quick navigation jump or a message is one);
 `on-demand` records NVDA only for the commands that report something (`speakOnDemand` in NVDA's source: say all, the
-report commands, the review cursor's current line, word and character, its say all and formatting, the current navigator object, input help). It changes only NVDA: VoiceOver, a
+report commands, the review cursor's current line, word and character, its say all and formatting, the current navigator object), and everything
+while input help is on (`speech.speak`'s `isInputHelpActive`: what it says, and a focus change or live region that comes meanwhile). It changes only NVDA: VoiceOver, a
 separate screen reader, goes on talking, and NVDA's browse / focus mode sounds play in any speech mode.
 Say all moves the cursor only as each chunk's speech starts (a `CallbackCommand` at its start, `say-all:lineReached`,
 which also asks for the next chunk), so where the speech mode drops say all's speech (`speech.speak` returns before the
@@ -1428,8 +1438,8 @@ level most").
   third takes any Unicode letter, a number that isn't a decimal digit or `_` before a decimal digit. Spelling is
   unchanged: each character is its own item, which none of the rules changes.
 - **At or below the level:** a symbol is spoken by its name. At `some`, "Q&A #1" is "Q and A number 1",
-  "name@example.com" is "name at example dot com" and "50%" is "50 percent", and in input help "NVDA+t" is "NVDA
-  plus t".
+  "name@example.com" is "name at example dot com" and "50%" is "50 percent". Input help speaks a key's name (and the
+  character it types) at `all` whatever the level, as NVDA's `_handleInputHelp` does: "NVDA+t" is "NVDA plus t", "," "comma".
 - **Above the level:** a symbol is dropped, unless NVDA keeps it in the text, as for the synthesiser to pause on. A full
   stop ending a sentence, the colon ending a phrase, commas, brackets, dashes and a word's apostrophe are kept. So
   "Close (Esc)", "Saved." and "don't" are unchanged at `some`, and quotes are dropped.
