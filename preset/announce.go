@@ -411,6 +411,9 @@ func mergeFeeds(voiceOver, nvda []string) []Announcement {
 func VoiceOverRoleWords(fe *FocusedElement, lang Language, o VoiceOverOptions) []string {
 	w := voWording(lang, o)
 	w.noBlank = true
+	// A Custom order decides what is said on focus, not the role word that
+	// "out of …" names.
+	w.controls = nil
 	return announce(fe, nil, w)
 }
 

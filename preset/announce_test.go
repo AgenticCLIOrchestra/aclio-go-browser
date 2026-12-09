@@ -704,6 +704,12 @@ func TestVoiceOverRoleWords(t *testing.T) {
 	if got, want := VoiceOverRoleWords(&FocusedElement{Role: ptr("textbox")}, "", VoiceOverOptions{}), []string{"edit text"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("textbox = %q, want %q", got, want)
 	}
+	// A Custom order doesn't change the role word "out of …" names.
+	o := VoiceOverOptions{Controls: map[string]VoiceOverControlSetting{
+		VoiceOverControlTextField: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartName}}}}
+	if got, want := VoiceOverRoleWords(&FocusedElement{Role: ptr("textbox")}, "", o), []string{"edit text"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("textbox, custom name only = %q, want %q", got, want)
+	}
 	if got, want := VoiceOverRoleWords(&FocusedElement{Role: ptr("group"), AXState: AXState{RoleDescription: ptr("blank")}}, "", VoiceOverOptions{}), []string{"blank"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("roledescription blank = %q, want %q", got, want)
 	}

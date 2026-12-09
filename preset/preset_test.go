@@ -197,6 +197,7 @@ func TestValidateCustom(t *testing.T) {
 		"checkbox":     {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{"status", "label", "status"}},
 		"heading":      {Verbosity: VoiceOverControlHigh},
 		"link":         {Verbosity: "Low"},
+		"menu item":    {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartPosition}},
 		"radio button": {Verbosity: VoiceOverControlCustom},
 		"text field":   {Verbosity: VoiceOverControlMedium, Order: []VoiceOverSpeechPart{VoiceOverPartName}},
 	}
@@ -209,6 +210,7 @@ func TestValidateCustom(t *testing.T) {
 		`VoiceOverControlVerbosity["checkbox"]: part "status" is listed twice in Order`,
 		`VoiceOverControlVerbosity["heading"]: unknown control "heading"`,
 		`VoiceOverControlVerbosity["link"]: unknown verbosity "Low"`,
+		`VoiceOverControlVerbosity["menu item"]: Order must include name or role`,
 		`VoiceOverControlVerbosity["radio button"]: custom verbosity needs an Order`,
 		`VoiceOverControlVerbosity["text field"]: Order is only used with the custom verbosity, not "medium"`,
 	} {

@@ -188,6 +188,9 @@ func validateVoiceOverControls(p Preset) []error {
 		case c.Verbosity != VoiceOverControlCustom && len(c.Order) > 0:
 			errs = append(errs, fmt.Errorf("%s: Order is only used with the custom verbosity, not %q", field, c.Verbosity))
 		}
+		if len(c.Order) > 0 && !slices.Contains(c.Order, VoiceOverPartName) && !slices.Contains(c.Order, VoiceOverPartRole) {
+			errs = append(errs, fmt.Errorf("%s: Order must include name or role: a control with neither says nothing (%v)", field, c.Order))
+		}
 		for i, part := range c.Order {
 			if !slices.Contains(parts, part) {
 				errs = append(errs, fmt.Errorf("%s: unknown part %q in Order: it must be one of %v", field, part, parts))
