@@ -52,6 +52,114 @@ func TestAnnounceFull(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Announce textarea =\n%q\nwant\n%q", got, want)
 	}
+	// Per-control settings that aren't Custom, or another control's Custom,
+	// keep the default order.
+	o := VoiceOverOptions{Controls: map[string]VoiceOverControlSetting{
+		VoiceOverControlRadioButton: {Verbosity: VoiceOverControlLow},
+		VoiceOverControlCheckbox:    {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartRole}},
+	}}
+	got = AnnounceWith(radioAsc(), nil, "", o)
+	want = []string{"main", "Prefs", "form", "Sort by", "group", "Ascending", "selected", "radio button", "1 of 2"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("AnnounceWith other controls' settings =\n%q\nwant\n%q", got, want)
+	}
+}
+
+// A control set to Custom in VoiceOver's "Additional options" says its parts
+// in its order, that control alone; the context before it, its key shortcuts
+// after it and NVDA's speech are unchanged.
+func TestAnnounceCustomOrder(t *testing.T) {
+	custom := func(control string, parts ...VoiceOverSpeechPart) VoiceOverOptions {
+		return VoiceOverOptions{Controls: map[string]VoiceOverControlSetting{
+			control: {Verbosity: VoiceOverControlCustom, Order: parts}}}
+	}
+	statusFirst := custom(VoiceOverControlCheckbox, VoiceOverPartStatus, VoiceOverPartName, VoiceOverPartRole,
+		VoiceOverPartValue, VoiceOverPartPosition, VoiceOverPartDescription)
+	agree := func() *FocusedElement {
+		return &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), NodeID: 1, AXState: AXState{Checked: ptr("true")}}
+	}
+	for _, c := range []struct {
+		name string
+		fe   *FocusedElement
+		o    VoiceOverOptions
+		want []string
+	}{
+		{"default", agree(), VoiceOverOptions{}, []string{"Agree", "checked", "checkbox"}},
+		{"status first", agree(), statusFirst, []string{"checked", "Agree", "checkbox"}},
+		{"status first, en-GB", agree(), statusFirst, []string{"ticked", "Agree", "tick box"}},
+		{"another control", radioAsc(), statusFirst, []string{"main", "Prefs", "form", "Sort by", "group", "Ascending", "selected", "radio button", "1 of 2"}},
+		{"radio, position first", radioAsc(), custom(VoiceOverControlRadioButton, VoiceOverPartPosition, VoiceOverPartRole, VoiceOverPartName, VoiceOverPartStatus),
+			[]string{"main", "Prefs", "form", "Sort by", "group", "1 of 2", "radio button", "Ascending", "selected"}},
+		// A part not listed isn't said; key shortcuts stay last.
+		{"left out", &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), NodeID: 1, Description: ptr("Terms"),
+			AXState: AXState{Checked: ptr("false"), Required: true, KeyShortcuts: ptr("Alt+A")}},
+			custom(VoiceOverControlCheckbox, VoiceOverPartRole, VoiceOverPartDescription, VoiceOverPartName),
+			[]string{"checkbox", "Terms", "Agree", "Alt+A"}},
+		// The value has the place the order gives it, not valueFirst's.
+		{"select", &FocusedElement{Role: ptr("combobox"), Name: ptr("Size"), Value: ptr("Medium"), NodeID: 2,
+			AXState: AXState{SelectElement: true, Expanded: ptr(false)}},
+			custom(VoiceOverControlPopUpButton, VoiceOverPartName, VoiceOverPartValue, VoiceOverPartRole, VoiceOverPartStatus),
+			[]string{"Size", "Medium", "button", "menu pop-up", "collapsed"}},
+		// A text field: the placeholder in the value's place, "blank" with
+		// the role.
+		{"text field", &FocusedElement{Role: ptr("textbox"), Name: ptr("Birthday"), NodeID: 3, AXState: AXState{Placeholder: ptr("MM/DD"), Required: true}},
+			custom(VoiceOverControlTextField, VoiceOverPartRole, VoiceOverPartStatus, VoiceOverPartName, VoiceOverPartValue),
+			[]string{"edit text", "required", "Birthday", "MM/DD"}},
+		{"blank", &FocusedElement{Role: ptr("textbox"), NodeID: 4},
+			custom(VoiceOverControlTextField, VoiceOverPartStatus, VoiceOverPartRole, VoiceOverPartName),
+			[]string{"edit text", "blank"}},
+		// A name the same as the value is said once, where the first comes.
+		{"same name and value", &FocusedElement{Role: ptr("textbox"), Name: ptr("Hi"), Value: ptr("Hi"), NodeID: 5},
+			custom(VoiceOverControlTextField, VoiceOverPartValue, VoiceOverPartRole, VoiceOverPartName),
+			[]string{"Hi", "edit text"}},
+		// An active descendant that is a control of its own.
+		{"active descendant", &FocusedElement{Role: ptr("menu"), Name: ptr("File"), NodeID: 6,
+			ActiveDescendant: &ActiveDescendant{Role: ptr("menuitemcheckbox"), Name: ptr("Wrap"), NodeID: 7, AXState: AXState{Checked: ptr("true")}}},
+			custom(VoiceOverControlMenuItem, VoiceOverPartStatus, VoiceOverPartName),
+			[]string{"File", "menu", "checked", "Wrap"}},
+	} {
+		lang := Language("")
+		if strings.HasSuffix(c.name, "en-GB") {
+			lang = LanguageEnGB
+		}
+		if got := AnnounceWith(c.fe, nil, lang, c.o); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: AnnounceWith =\n%q\nwant\n%q", c.name, got, c.want)
+		}
+		// NVDA doesn't read VoiceOver's settings: its feed in the merged
+		// list is its own.
+		nvda := AnnounceNVDA(nil, nil, c.fe, nil)
+		if got := NVDASaid(AnnounceEachSinceWith(c.fe, nil, c.fe, nil, lang, c.o, nil, nil)); !reflect.DeepEqual(got, nvda) {
+			t.Errorf("%s: NVDA said %q, want %q", c.name, got, nvda)
+		}
+	}
+
+	// A change to the focused checkbox is its new state alone, as before.
+	before, after := agree(), agree()
+	before.Checked = ptr("false")
+	if got, want := AnnounceWith(after, before, "", statusFirst), []string{"checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("change: %q, want %q", got, want)
+	}
+
+	// The rotor and Item Chooser list the name and role in the order.
+	for _, c := range []struct {
+		name string
+		f    BrowseField
+		o    VoiceOverOptions
+		want string
+	}{
+		{"status first", BrowseField{Role: "checkbox", Name: "Agree"}, statusFirst, "Agree checkbox"},
+		{"role first", BrowseField{Role: "checkbox", Name: "Agree"}, custom(VoiceOverControlCheckbox, VoiceOverPartRole, VoiceOverPartName), "checkbox Agree"},
+		{"no role", BrowseField{Role: "link", Name: "Home"}, custom(VoiceOverControlLink, VoiceOverPartName), "Home"},
+		{"no name", BrowseField{Role: "link", Name: "Home"}, custom(VoiceOverControlLink, VoiceOverPartRole), "link"},
+		{"neither", BrowseField{Role: "link", Name: "Home"}, custom(VoiceOverControlLink, VoiceOverPartStatus), "Home link"},
+		{"pop-up button", BrowseField{Role: "combobox", Name: "Size", AXState: AXState{SelectElement: true}},
+			custom(VoiceOverControlPopUpButton, VoiceOverPartRole, VoiceOverPartName), "pop-up button Size"},
+		{"another control", BrowseField{Role: "link", Name: "Home"}, custom(VoiceOverControlCheckbox, VoiceOverPartRole, VoiceOverPartName), "Home link"},
+	} {
+		if got := VoiceOverItemWith("", c.f, c.o); got != c.want {
+			t.Errorf("%s: VoiceOverItemWith = %q, want %q", c.name, got, c.want)
+		}
+	}
 }
 
 func TestAnnounceLanguages(t *testing.T) {
@@ -494,6 +602,13 @@ func TestMergeFeeds(t *testing.T) {
 		// A <select>: VoiceOver says its value first, NVDA last.
 		{"select", []string{"Large", "Size", "menu pop-up", "collapsed", "button"}, []string{"Size", "combo box", "collapsed", "Large"},
 			[]Announcement{vo("Large"), both("Size"), vo("menu pop-up"), nvda("combo box"), both("collapsed"), vo("button"), nvda("Large")}},
+		// VoiceOver's feed reordered by a Custom order (Status first): the
+		// shared items still pair as far as both orders allow, and NVDA's
+		// feed is its own, in its order.
+		{"custom order", []string{"checked", "Agree", "checkbox", "required"}, []string{"Agree", "check box", "checked", "required"},
+			[]Announcement{vo("checked"), both("Agree"), vo("checkbox"), nvda("check box"), nvda("checked"), both("required")}},
+		{"custom order, role first", []string{"radio button", "Ascending", "selected", "1 of 2"}, []string{"Ascending", "radio button", "checked", "1 of 2"},
+			[]Announcement{vo("radio button"), both("Ascending"), vo("selected"), nvda("radio button"), nvda("checked"), both("1 of 2")}},
 	} {
 		got := mergeFeeds(c.voice, c.nv)
 		if !reflect.DeepEqual(got, c.want) {
@@ -588,6 +703,12 @@ func TestVoiceOverItem(t *testing.T) {
 func TestVoiceOverRoleWords(t *testing.T) {
 	if got, want := VoiceOverRoleWords(&FocusedElement{Role: ptr("textbox")}, "", VoiceOverOptions{}), []string{"edit text"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("textbox = %q, want %q", got, want)
+	}
+	// A Custom order doesn't change the role word "out of …" names.
+	o := VoiceOverOptions{Controls: map[string]VoiceOverControlSetting{
+		VoiceOverControlTextField: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartName}}}}
+	if got, want := VoiceOverRoleWords(&FocusedElement{Role: ptr("textbox")}, "", o), []string{"edit text"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("textbox, custom name only = %q, want %q", got, want)
 	}
 	if got, want := VoiceOverRoleWords(&FocusedElement{Role: ptr("group"), AXState: AXState{RoleDescription: ptr("blank")}}, "", VoiceOverOptions{}), []string{"blank"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("roledescription blank = %q, want %q", got, want)

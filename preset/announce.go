@@ -53,6 +53,10 @@ type wording struct {
 	// noBlank leaves out voBlankWord: a role's words alone (VoiceOverRoleWords)
 	// aren't an announcement of a field.
 	noBlank bool
+	// controls are VoiceOver's per-control settings
+	// (VoiceOverOptions.Controls): a Custom order (customOrder) reorders
+	// that control's speech.
+	controls map[string]VoiceOverControlSetting
 }
 
 // roleWords are the spoken roles both English variants share. A role that
@@ -312,7 +316,9 @@ func Announce(cur, prev *FocusedElement, lang Language) []string {
 // AnnounceWith is Announce with VoiceOver's settings o (Announce has its
 // defaults): with "Speak column and row numbers" off, a table cell's
 // coordinates are left out; with "Speak header when navigating across a
-// table row" off, a cell reached across a row leaves out its column header.
+// table row" off, a cell reached across a row leaves out its column header;
+// a control set to Custom in "Additional options" (o.Controls) says its
+// parts in its order ("checked", "Agree", "checkbox" for Status first).
 func AnnounceWith(cur, prev *FocusedElement, lang Language, o VoiceOverOptions) []string {
 	return announce(cur, prev, voWording(lang, o))
 }
@@ -325,6 +331,7 @@ func voWording(lang Language, o VoiceOverOptions) wording {
 	}
 	w.noCellNumbers = o.RowColumnNumbersOff
 	w.noRowHeader = o.TableRowHeaderOff
+	w.controls = o.Controls
 	return w
 }
 
@@ -404,6 +411,9 @@ func mergeFeeds(voiceOver, nvda []string) []Announcement {
 func VoiceOverRoleWords(fe *FocusedElement, lang Language, o VoiceOverOptions) []string {
 	w := voWording(lang, o)
 	w.noBlank = true
+	// A Custom order decides what is said on focus, not the role word that
+	// "out of …" names.
+	w.controls = nil
 	return announce(fe, nil, w)
 }
 
@@ -626,7 +636,9 @@ func progressPercent(value string, valueMin, valueMax *float64) (string, bool) {
 // (sortSpeechVoiceOver), position, description, key shortcuts
 // (appendKeyShortcutsVoiceOver). A description VoiceOver gets as the help
 // tag (helpTagOf) isn't spoken here but as the hint (VoiceOverHint). An
-// ignored element says nothing.
+// ignored element says nothing. A control set to Custom in VoiceOver's
+// "Additional options" (w.controls) says its parts in its order instead
+// (announceInOrder).
 func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if e.ignored {
 		return nil
@@ -638,6 +650,9 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 		// aria-labelledby attribute, the value is not announced by VO in
 		// Chrome."
 		value = ""
+	}
+	if order := customOrder(w.controls, e); order != nil {
+		return announceInOrder(e, w, before, value, order)
 	}
 	if valueFirst(e) {
 		out = appendNonEmpty(out, value)
@@ -672,6 +687,55 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	}
 	if helpTagOf(e) == "" {
 		out = appendNonEmpty(out, e.description)
+	}
+	return appendKeyShortcutsVoiceOver(out, e)
+}
+
+// announceInOrder is announceElement for a control set to Custom in
+// VoiceOver's "Additional options" (customOrder): e's parts in order, each
+// as announceElement words it, a part not in order left out. value is the
+// value VoiceOver says (announceElement's); it replaces valueFirst and
+// valueLast. The name and the value are said once when they are the same
+// text, where the first of them comes. The role carries what follows it
+// (an unnamed empty field's "blank", a table's size, a cell's headers and
+// coordinates, a sort direction); key shortcuts stay last.
+func announceInOrder(e element, w wording, before *BrowseTableCell, value string, order []VoiceOverSpeechPart) []string {
+	var out []string
+	nameSaid, valueSaid := false, false
+	for _, part := range order {
+		switch part {
+		case VoiceOverPartName:
+			if e.name != "" && !(valueSaid && value == e.name) {
+				out = append(out, e.name)
+				nameSaid = true
+			}
+		case VoiceOverPartValue:
+			if value != "" && !(nameSaid && value == e.name) {
+				out = append(out, value)
+				valueSaid = true
+			}
+			if p := deref(e.state.Placeholder); e.value == "" && p != e.name {
+				out = appendNonEmpty(out, p)
+			}
+		case VoiceOverPartStatus:
+			out = append(out, stateWords(e, w)...)
+		case VoiceOverPartRole:
+			out = appendNonEmpty(out, roleWord(e, w))
+			if isBlankTextField(e) && !w.noBlank {
+				out = append(out, voBlankWord)
+			}
+			out = appendNonEmpty(out, tableSizeVoiceOver(e.role, e.tableRows, e.tableColumns))
+			out = append(out, cellSpeechVoiceOver(e, before, !w.noCellNumbers, !w.noRowHeader)...)
+			out = appendNonEmpty(out, sortSpeechVoiceOver(e))
+		case VoiceOverPartPosition:
+			if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
+				out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
+			}
+		case VoiceOverPartDescription:
+			if helpTagOf(e) == "" {
+				out = appendNonEmpty(out, e.description)
+			}
+		}
 	}
 	return appendKeyShortcutsVoiceOver(out, e)
 }
@@ -1019,10 +1083,17 @@ func contextRoleWord(c ContextItem, w wording) string {
 // 1", "Home link", "Query edit text"); an iframe is a "frame". Either may be
 // missing.
 func VoiceOverItem(lang Language, f BrowseField) string {
-	w, ok := wordings[lang]
-	if !ok {
-		w = wordings[DefaultLanguage]
-	}
+	return VoiceOverItemWith(lang, f, VoiceOverOptions{})
+}
+
+// VoiceOverItemWith is VoiceOverItem with VoiceOver's settings o: a control
+// set to Custom in "Additional options" (o.Controls) lists its name and role
+// in its order ("checkbox Agree" for role, name), leaving out either when
+// the order does (both stay when it leaves out both, which Validate rejects:
+// only an unvalidated preset reaches that). The list has no states, so a
+// Status first changes nothing there.
+func VoiceOverItemWith(lang Language, f BrowseField, o VoiceOverOptions) string {
+	w := voWording(lang, o)
 	name := f.Name
 	if name == "" {
 		name = f.Content
@@ -1038,6 +1109,21 @@ func VoiceOverItem(lang Language, f BrowseField) string {
 	}
 	if f.Role == "iframe" && role == "" {
 		role = "frame"
+	}
+	if order := customOrder(w.controls, e); order != nil {
+		n, r := slices.Index(order, VoiceOverPartName), slices.Index(order, VoiceOverPartRole)
+		switch {
+		case n < 0 && r < 0:
+		case n < 0:
+			name = ""
+		case r < 0:
+			role = ""
+		case r < n:
+			if name == "" || role == "" {
+				return name + role
+			}
+			return role + " " + name
+		}
 	}
 	switch {
 	case name == "":

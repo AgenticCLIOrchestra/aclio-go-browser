@@ -1193,7 +1193,7 @@ func voRotorGather(a *announcer, buf *vbuf, def voRotorList) voList {
 		if def.match == nil || !def.match(f) {
 			continue
 		}
-		it := voItem{node: n, text: preset.VoiceOverItem(a.lang, f), name: voName(f)}
+		it := voItem{node: n, text: preset.VoiceOverItemWith(a.lang, f, voOptions(a)), name: voName(f)}
 		if f.Role == "heading" && f.Level != nil {
 			it.level = *f.Level
 		}
@@ -1277,7 +1277,7 @@ func voChooserItems(a *announcer, buf *vbuf) []voItem {
 					}
 					seen[n] = true
 					f := buf.nodes[n].field
-					it := voItem{node: n, text: preset.VoiceOverItem(a.lang, f), name: voName(f)}
+					it := voItem{node: n, text: preset.VoiceOverItemWith(a.lang, f, voOptions(a)), name: voName(f)}
 					if f.Role == "heading" && f.Level != nil {
 						it.level = *f.Level
 					}

@@ -227,4 +227,55 @@ CSS.highlights.set('spelling', h);
 	}
 	browseStep(t, b)
 	vo("misspelled, right of the caret", []string{"misspelled", "t"}, "ArrowRight")
+
+	// Verbosity > Speech > "Additional options": a checkbox set to Custom
+	// with Status first says its state first, on focus; a link's Low level
+	// is kept, its speech as at High. Another control and NVDA are
+	// unchanged. The Verbosity rotor's result names both.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Controls</title>
+<input type="checkbox" id="agree" aria-label="Agree" checked> <a href="#x" id="home">Home</a> <button id="go">Go</button>`), "/")
+	focus := func(sel string) (nvda, vo []string) {
+		t.Helper()
+		if err := b.active.Focus(sel); err != nil {
+			t.Fatal(err)
+		}
+		nvda, vo, _ = browseStep(t, b)
+		return nvda, vo
+	}
+	focus("#go")
+	nvdaAgree, voAgree := focus("#agree")
+	if want := []string{"Agree", "checked", "checkbox"}; len(voAgree) < len(want) || !reflect.DeepEqual(voAgree[:len(want)], want) {
+		t.Errorf("default order: VoiceOver %q, want it to start %q", voAgree, want)
+	}
+	_, voHome := focus("#home")
+	SetVoiceOverControlVerbosity(b, map[string]preset.VoiceOverControlSetting{
+		preset.VoiceOverControlCheckbox: {Verbosity: preset.VoiceOverControlCustom,
+			Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartStatus, preset.VoiceOverPartName, preset.VoiceOverPartRole}},
+		preset.VoiceOverControlLink: {Verbosity: preset.VoiceOverControlLow},
+	})
+	focus("#go")
+	nvda, said = focus("#agree")
+	if want := []string{"checked", "Agree", "checkbox"}; len(said) < len(want) || !reflect.DeepEqual(said[:len(want)], want) {
+		t.Errorf("status first: VoiceOver %q, want it to start %q", said, want)
+	}
+	if !reflect.DeepEqual(nvda, nvdaAgree) {
+		t.Errorf("status first: NVDA %q, want %q as before", nvda, nvdaAgree)
+	}
+	if _, got := focus("#home"); !reflect.DeepEqual(got, voHome) {
+		t.Errorf("link at Low: VoiceOver %q, want %q as at High", got, voHome)
+	}
+	b.announcer.mu.Lock()
+	linkLevel := voControlVerbosity(b.announcer.voText, b.announcer.voControls, preset.VoiceOverControlLink)
+	buttonLevel := voControlVerbosity(b.announcer.voText, b.announcer.voControls, preset.VoiceOverControlButton)
+	b.announcer.mu.Unlock()
+	if linkLevel != preset.VoiceOverControlLow || buttonLevel != preset.VoiceOverControlHigh {
+		t.Errorf("control levels: link %q, button %q, want low and high (the default level)", linkLevel, buttonLevel)
+	}
+	vo("open", []string{"Verbosity", "High"}, "VO+V")
+	_, _, results = browseStep(t, b, press("Space"))
+	if r := strings.Join(results, " "); !strings.Contains(r, "Per-control levels (Additional options) are kept: link low; their speech too is as at High.") ||
+		!strings.Contains(r, "Per-control custom orders (Additional options) apply, whatever this level: checkbox (status, name, role).") {
+		t.Errorf("Space on Verbosity: result %q doesn't name the per-control settings", r)
+	}
+	vo("close", nil, "Escape")
 }

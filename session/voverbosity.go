@@ -2,7 +2,9 @@ package session
 
 import (
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 	"unicode"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -46,7 +48,10 @@ import (
 // (https://support.apple.com/guide/voiceover/cpvouverbgeneral/mac: "High,
 // Medium, or Low"; High by default), which the preset's
 // VoiceOverSpeechVerbosity sets. Apple doesn't say what Medium or Low leave
-// out, so speech stays as at High (voSpeechVerbosity).
+// out, so speech stays as at High (voSpeechVerbosity). Its "Additional
+// options" set a level per control (SetVoiceOverControlVerbosity,
+// voControlVerbosity), kept the same way; a control's Custom order is
+// applied to its focus speech and its rotor and Item Chooser entry.
 //
 // The rotor (Apple's "Hear punctuation", "Change typing echo", and "To use
 // the Verbosity rotor to change the default verbosity level while working,
@@ -114,6 +119,70 @@ func voSpeechVerbosityNote(s voTextSettings) string {
 // (voSpeechVerbosity). NVDA is unaffected.
 func SetVoiceOverSpeechVerbosity(b *Browser, v preset.VoiceOverSpeechVerbosity) {
 	setVoiceOverText(b, func(s *voTextSettings) { s.speech = v })
+}
+
+// SetVoiceOverControlVerbosity sets VoiceOver Utility's Verbosity > Speech >
+// "Additional options" for b (preset.Preset's VoiceOverControlVerbosity, by
+// control; nil keeps every control at Default): "a list of controls for
+// which you can individually set a verbosity level". A control's Low,
+// Medium or High is kept (voControlVerbosity) but speech stays as at High,
+// as for the default level; Custom says the control's parts in its order,
+// as focus reaches it and in the rotor and Item Chooser (voOptions). NVDA is
+// unaffected.
+func SetVoiceOverControlVerbosity(b *Browser, c map[string]preset.VoiceOverControlSetting) {
+	c = maps.Clone(c)
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		a.voControls = c
+		a.mu.Unlock()
+	}
+	b.voiceOverControls = c
+}
+
+// voControlVerbosity is the verbosity VoiceOver keeps for control (one of
+// preset.VoiceOverControls) under controls and the text settings s: its own
+// level, or for Default the default speech verbosity (voSpeechVerbosity);
+// Custom for a custom order. Like voSpeechVerbosity, it is the one place
+// that reads a control's level: Apple doesn't say what Medium or Low leave
+// out, so speech stays as at High for them.
+func voControlVerbosity(s voTextSettings, controls map[string]preset.VoiceOverControlSetting, control string) preset.VoiceOverControlLevel {
+	switch l := controls[control].Verbosity; l {
+	case "", preset.VoiceOverControlDefault:
+		return preset.VoiceOverControlLevel(voSpeechVerbosity(s))
+	default:
+		return l
+	}
+}
+
+// voControlVerbosityNote is what the Verbosity rotor's result adds about
+// "Additional options": each control whose own level isn't Default (its
+// level kept, speech as at High below High; Custom's order), "" when none.
+func voControlVerbosityNote(s voTextSettings, controls map[string]preset.VoiceOverControlSetting) string {
+	var lower, custom []string
+	for _, c := range preset.VoiceOverControls() {
+		set, ok := controls[c]
+		if !ok || set.Verbosity == "" || set.Verbosity == preset.VoiceOverControlDefault {
+			continue
+		}
+		switch l := voControlVerbosity(s, controls, c); l {
+		case preset.VoiceOverControlCustom:
+			parts := make([]string, len(set.Order))
+			for i, p := range set.Order {
+				parts[i] = string(p)
+			}
+			custom = append(custom, fmt.Sprintf("%s (%s)", c, strings.Join(parts, ", ")))
+		case preset.VoiceOverControlLow, preset.VoiceOverControlMedium:
+			lower = append(lower, fmt.Sprintf("%s %s", c, l))
+		}
+	}
+	note := ""
+	if len(lower) > 0 {
+		note += fmt.Sprintf(" Per-control levels (Additional options) are kept: %s; their speech too is as at High.", strings.Join(lower, ", "))
+	}
+	if len(custom) > 0 {
+		note += fmt.Sprintf(" Per-control custom orders (Additional options) apply, whatever this level: %s.", strings.Join(custom, "; "))
+	}
+	return note
 }
 
 // voSpeakCap reports whether VoiceOver says "cap" before a capital letter.
@@ -396,7 +465,7 @@ func voVerbosityKey(a *announcer, k key) string {
 		sayVO(a, l.labels[m.sel])
 		note := ""
 		if l.name == "Verbosity" {
-			note = voSpeechVerbosityNote(a.voText)
+			note = voSpeechVerbosityNote(a.voText) + voControlVerbosityNote(a.voText, a.voControls)
 		}
 		return fmt.Sprintf("%s set %s to %q for the session; it is still open (Escape closes it).%s", voVerbosityName, l.name, l.labels[m.sel], note)
 	}

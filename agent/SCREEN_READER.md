@@ -239,7 +239,12 @@ The rotor's first list, Verbosity, is VoiceOver's default speech verbosity
 (High, the default, Medium or Low). Medium and Low are kept, but this
 simulation still speaks as at High, because Apple doesn't document what the
 lower levels leave out: speech unchanged after selecting one is not a defect
-of the page.
+of the page. A preset may also set a verbosity per control (VoiceOver
+Utility's "Additional options"): a Low or Medium level there is kept but
+spoken as at High too; a Custom order says that control's parts (name,
+value, status, role, position, description) in its order, leaving out those
+not listed ("checked", "Agree", "checkbox" for status first). Your prompt
+names the controls a preset sets so.
 
 VO+K starts VoiceOver's keyboard help: each key then says its name and, for a
 VO key, what its command does ("Move to next item"), without doing it, until

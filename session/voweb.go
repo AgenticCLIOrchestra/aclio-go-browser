@@ -92,6 +92,7 @@ func voOptions(a *announcer) preset.VoiceOverOptions {
 	o := preset.VoiceOverOptions{RowColumnNumbersOff: voWebOf(a).numbersOff}
 	if a != nil {
 		o.TableRowHeaderOff = a.voAnnounce.rowHeaderOff
+		o.Controls = a.voControls
 	}
 	return o
 }

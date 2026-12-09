@@ -182,6 +182,43 @@ func TestValidateCustom(t *testing.T) {
 		}
 	}
 
+	// VoiceOver's "Additional options": known controls, levels and parts,
+	// each part once, an Order with Custom alone.
+	ctl := ok
+	ctl.VoiceOverControlVerbosity = map[string]VoiceOverControlSetting{
+		VoiceOverControlCheckbox: {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartName, VoiceOverPartRole}},
+		VoiceOverControlLink:     {Verbosity: VoiceOverControlLow},
+		VoiceOverControlButton:   {},
+	}
+	if err := Validate(ctl); err != nil {
+		t.Fatalf("valid VoiceOver control verbosity: %v", err)
+	}
+	ctl.VoiceOverControlVerbosity = map[string]VoiceOverControlSetting{
+		"checkbox":     {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{"status", "label", "status"}},
+		"heading":      {Verbosity: VoiceOverControlHigh},
+		"link":         {Verbosity: "Low"},
+		"menu item":    {Verbosity: VoiceOverControlCustom, Order: []VoiceOverSpeechPart{VoiceOverPartStatus, VoiceOverPartPosition}},
+		"radio button": {Verbosity: VoiceOverControlCustom},
+		"text field":   {Verbosity: VoiceOverControlMedium, Order: []VoiceOverSpeechPart{VoiceOverPartName}},
+	}
+	err = Validate(ctl)
+	if err == nil {
+		t.Fatal("want error for bad VoiceOver control verbosity")
+	}
+	for _, want := range []string{
+		`VoiceOverControlVerbosity["checkbox"]: unknown part "label" in Order`,
+		`VoiceOverControlVerbosity["checkbox"]: part "status" is listed twice in Order`,
+		`VoiceOverControlVerbosity["heading"]: unknown control "heading"`,
+		`VoiceOverControlVerbosity["link"]: unknown verbosity "Low"`,
+		`VoiceOverControlVerbosity["menu item"]: Order must include name or role`,
+		`VoiceOverControlVerbosity["radio button"]: custom verbosity needs an Order`,
+		`VoiceOverControlVerbosity["text field"]: Order is only used with the custom verbosity, not "medium"`,
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q lacks %q", err, want)
+		}
+	}
+
 	// VoiceOver's Web > Navigation settings: Navigate Images is "" (the
 	// default) or one of VoiceOver Utility's; the others are switches.
 	web := ok

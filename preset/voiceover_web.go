@@ -64,6 +64,11 @@ type VoiceOverOptions struct {
 	// same row of the same table as the cell before) leaves out its column's
 	// header text.
 	TableRowHeaderOff bool
+	// Controls are Verbosity > Speech > "Additional options", by control
+	// (Preset's VoiceOverControlVerbosity): a control set to Custom says its
+	// parts in its Order (focus speech and VoiceOverItemWith); the other
+	// levels speak as at High. Nil keeps VoiceOver's own order.
+	Controls map[string]VoiceOverControlSetting
 }
 
 // VoiceOverRotorList is one of the lists of VoiceOver Utility's Web > Web

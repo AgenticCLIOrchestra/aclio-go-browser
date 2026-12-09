@@ -112,7 +112,7 @@ func voSpotItem(a *announcer, buf *vbuf, id int) (voItem, bool) {
 	if id == 0 || !ok || !voReaches(buf, n, voScope(buf)) {
 		return voItem{}, false
 	}
-	text := preset.VoiceOverItem(a.lang, buf.nodes[n].field)
+	text := preset.VoiceOverItemWith(a.lang, buf.nodes[n].field, voOptions(a))
 	if buf.nodes[n].internal == "StaticText" {
 		text = voNodeText(buf, n)
 	}

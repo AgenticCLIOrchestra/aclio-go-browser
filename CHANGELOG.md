@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.238.0] - 2026-12-09
+
+### Added
+- VoiceOver Utility's Verbosity > Speech > "Additional options" (Apple, https://support.apple.com/guide/voiceover/cpvouverbgeneral/mac: "Display a list of controls for which you can individually set a verbosity level ... (Default, Low, Medium, or High)", and "To customize or reorder the information VoiceOver provides (for example, to hear Status first), choose Custom") as the preset's new `VoiceOverControlVerbosity` (`map[string]preset.VoiceOverControlSetting`), set by `session.SetVoiceOverControlVerbosity`. Before, only the default level was simulated
+  - Keyed by control, named by VoiceOver's role words (`preset.VoiceOverControls`: button, checkbox, combo box, link, menu item, pop-up button, radio button, slider, switch, tab, text field). Apple doesn't print the list: low confidence
+  - A control's Low, Medium or High is kept (`voControlVerbosity`; Default follows the default level), and speech stays as at High, as for the default level: Apple doesn't say what Low or Medium leave out
+  - Custom takes an `Order` of the parts of VoiceOver's focus speech (`preset.VoiceOverSpeechParts`: name, value, status (the state words), role, position, description; low confidence on the names) and says that control's parts in it, a part not listed left out, key shortcuts last: a checkbox with status, name, role says "checked", "Agree", "checkbox". It applies to that control's focus speech (`announceElement`, through `VoiceOverOptions.Controls`) and its rotor and Item Chooser entry (the new `preset.VoiceOverItemWith`: name and role in the order). With no entries, the default, nothing changes
+  - `preset.Validate` rejects an unknown control, level or part, a part listed twice, Custom without an `Order`, an `Order` without Custom and a Custom `Order` with neither name nor role (the control would say nothing), saying why. The role word "out of …" names (`preset.VoiceOverRoleWords`) ignores a Custom order and keeps VoiceOver's own wording
+  - The Verbosity rotor's result for its Verbosity list and the agent's prompt name the per-control levels (spoken as at High) and orders. NVDA is unchanged: it doesn't read the setting, and the merged feed still pairs the items both say as far as the two orders allow
+- `TestAnnounceCustomOrder`, `TestAnnounceFull`, `TestMergeFeeds`, `TestValidateCustom`, `TestVoiceOverRoleWords`, `TestVoiceOverTextVerbosityInPrompt` and `TestE2EVoiceOverVerbosityRotor` cover it. README (the Verbosity rotor paragraph, the preset fields) and the agent guide (`agent/SCREEN_READER.md`) are updated
+
 ## [0.237.4] - 2026-12-09
 
 ### Fixed
@@ -3007,6 +3018,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.238.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.4...v0.238.0
 [0.237.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.3...v0.237.4
 [0.237.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.2...v0.237.3
 [0.237.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.1...v0.237.2

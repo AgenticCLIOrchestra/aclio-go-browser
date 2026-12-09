@@ -182,6 +182,7 @@ type Preset struct {
     VoiceOverMisspelled     preset.VoiceOverMisspelled     // "When encountering a misspelled word": "do nothing" (default), "play tone", "speak attributes", "change pitch"
     VoiceOverNumbers        preset.VoiceOverNumbers        // "Read numbers as": "words" (default), "digits"
     VoiceOverSpeechVerbosity preset.VoiceOverSpeechVerbosity // Verbosity > Speech > "Default Speech Verbosity": "high" (default), "medium", "low" (kept; speech stays as at High)
+    VoiceOverControlVerbosity map[string]preset.VoiceOverControlSetting // Speech > "Additional options", by control ("checkbox", "radio button", "button", "link", "text field", "pop-up button", …): Verbosity "default" (default), "low", "medium", "high" (kept; speech stays as at High) or "custom" with an Order of "name", "value", "status", "role", "position", "description"
     VoiceOverStatusChanges   preset.VoiceOverStatusChanges   // Announcements > "When status text changes under VoiceOver cursor": "speak text" (default), "play tone", "do nothing"
     VoiceOverProgressChanges preset.VoiceOverProgressChanges // "When progress indicator changes under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
     VoiceOverRowChanges      preset.VoiceOverRowChanges      // "When number of rows change under VoiceOver cursor": "speak update" (default), "play tone", "do nothing"
@@ -804,8 +805,23 @@ does nothing, and the action's result says VoiceOver is off.
   working, press VO-V"); High is the default ("By default, VoiceOver provides a high level of detail",
   [vo27984](https://support.apple.com/guide/voiceover/vo27984/mac)). Apple doesn't say what Medium or Low leave out, so
   the level is kept (`voSpeechVerbosity`, the one place to add the omissions from evidence) but speech stays as at
-  High; the result of selecting Medium or Low says so, as does the agent's prompt. Per-control levels ("Additional
-  options") aren't simulated. The preset sets it as `VoiceOverSpeechVerbosity` (`session.SetVoiceOverSpeechVerbosity`).
+  High; the result of selecting Medium or Low says so, as does the agent's prompt. The preset sets it as
+  `VoiceOverSpeechVerbosity` (`session.SetVoiceOverSpeechVerbosity`). Its "Additional options" ("Display a list of
+  controls for which you can individually set a verbosity level ... (Default, Low, Medium, or High)") are the preset's
+  `VoiceOverControlVerbosity` (`session.SetVoiceOverControlVerbosity`), keyed by control: `preset.VoiceOverControls`,
+  named by VoiceOver's role words (button, checkbox, combo box, link, menu item, pop-up button, radio button, slider,
+  switch, tab, text field; low confidence, Apple doesn't print the list). A control's level is kept like the default
+  level (Default follows it), and speech stays as at High. Custom ("To customize or reorder the information VoiceOver
+  provides (for example, to hear Status first), choose Custom") takes an `Order` of the parts of VoiceOver's focus
+  speech (`preset.VoiceOverSpeechParts`: name, value, status (the state words), role, position, description; their
+  names are low confidence) and says that control's parts in it, leaving out a part not listed (key shortcuts stay
+  last): a checkbox with status, name, role says "checked", "Agree", "checkbox". It applies to that control's focus
+  speech and its rotor and Item Chooser entry (name and role in the order), not to other controls; with no entries the
+  order is VoiceOver's own. An unknown control, level or part, a part listed twice, Custom without an `Order`, an
+  `Order` without Custom or a Custom `Order` with neither name nor role fails the preset's validation. The role word
+  "out of …" names keep VoiceOver's own wording whatever the order. The Verbosity rotor's result for its Verbosity
+  list names the per-control levels and orders, and the agent's prompt does too. NVDA doesn't read them: its speech
+  is unchanged, and in the merged feed the items both say still pair as far as the two orders allow.
   The Text lists: Punctuation (All, Some, None), Typing Echo
   (Characters and Words, Words, Characters, Nothing) and Text Attributes (Do Nothing, Play Tone, Speak Attributes),
   which Apple documents, then Capitals (Change Pitch, Play Tone, Speak Cap, Do Nothing), Deleting Text (Change Pitch,
