@@ -194,7 +194,7 @@ const mathMLOfJS = `function () {
     return kids.length === 1 ? of(kids[0]) : null;
   };
   const r = of(this);
-  if (!r) return null;
+  if (!r) return { img: this.nodeType === 1 && this.localName === 'img' };
   const l = this.closest('[lang],[xml\\:lang]');
   r.lang = l ? (l.getAttribute('lang') || l.getAttribute('xml:lang') || '') : '';
   return r;
@@ -222,21 +222,33 @@ func mathMLOf(a *announcer, buf *vbuf, n int) (string, bool) {
 // buffer: lang is the language to use, nil for that of the nearest lang
 // attribute above the node.
 func mathMLOfBackend(a *announcer, id int, lang *string) (string, bool) {
+	ml, ok, _ := mathMLAndImg(a, id, lang)
+	return ml, ok
+}
+
+// mathMLAndImg is mathMLOfBackend, also telling whether the node is an
+// <img> (read in the same call, which returns {img} when there is no
+// MathML).
+func mathMLAndImg(a *announcer, id int, lang *string) (ml string, ok, img bool) {
 	if id == 0 {
-		return "", false
+		return "", false, false
 	}
 	var got *struct {
 		Inner *string `json:"inner"`
 		Data  *string `json:"data"`
 		Lang  string  `json:"lang"`
+		Img   bool    `json:"img"`
 	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
 	obj, err := resolveBackend(a.cdp, id, reportGroup)
 	if err != nil || obj == "" {
-		return "", false
+		return "", false, false
 	}
 	if err := callOn(a, obj, mathMLOfJS, &got); err != nil || got == nil {
-		return "", false
+		return "", false, false
+	}
+	if got.Inner == nil && got.Data == nil {
+		return "", false, got.Img
 	}
 	var lg string
 	if lang != nil {
@@ -244,7 +256,8 @@ func mathMLOfBackend(a *announcer, id int, lang *string) (string, bool) {
 	} else if strings.TrimSpace(got.Lang) != "" {
 		lg = normalizeLang(got.Lang)
 	}
-	return mathMLWithLang(got.Inner, got.Data, lg)
+	ml, ok = mathMLWithLang(got.Inner, got.Data, lg)
+	return ml, ok, got.Img
 }
 
 // mathMLWithLang is the MathML of an inner HTML or data-mathml, with lang on
@@ -308,18 +321,14 @@ func mathFocus(a *announcer, fe *preset.FocusedElement) {
 	if id == 0 || (derefString(fe.Role) != "math" && fe.ChromeRole != "MathMLMath") {
 		return
 	}
-	if ml, ok := mathMLOfBackend(a, id, nil); ok {
+	ml, ok, img := mathMLAndImg(a, id, nil)
+	if ok {
 		fe.MathSpeech = withoutLangItems(mathSpeech(a, ml))
 		return
 	}
 	// With no MathML, role="math" on an <img> is a graphic to NVDA
 	// (ia2Web.Math._get_role, #16007).
 	if derefString(fe.Role) == "math" && fe.ChromeRole != "MathMLMath" {
-		var img bool
-		if obj, err := resolveBackend(a.cdp, id, reportGroup); err == nil && obj != "" {
-			_ = callOn(a, obj, `function () { return this.nodeType === 1 && this.localName === 'img'; }`, &img)
-			a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
-		}
 		fe.MathGraphic = img
 	}
 }
