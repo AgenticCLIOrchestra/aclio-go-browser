@@ -496,18 +496,18 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     only for one that isn't live (`aria-live="off"`), so it is never said twice.
 
   Apple's guide says VoiceOver announces these changes by default, so not Do Nothing ([Hear changes in progress or
-  status](https://support.apple.com/guide/voiceover/vo14110/mac): "By default, VoiceOver announces when the progress bar
-  or status text in the VoiceOver cursor changes"). It gives both a spoken example ("Installation 45 percent
+  status](https://support.apple.com/guide/voiceover/vo14110/mac): "By default, VoiceOver announces when the progress
+  bar or status text in the VoiceOver cursor changes"). It gives both a spoken example ("Installation 45 percent
   completed") and a ticking sound (Play Tone), and Speak Text / Speak Update is taken over Play Tone (medium-low
-  confidence). TetraLogical's test
-  (VoiceOver with Chrome 139, macOS 15.5, [VO-mac.html](https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html))
-  notes "VO does not announce the new value of the progress bar if the `value` attribute is updated"; it doesn't say
-  where the VoiceOver cursor was, and a tester changing the value from a button leaves the cursor on the button, outside
-  this setting, so Apple's default is kept over it. Apple says nothing of the row count: Speak Update is taken
-  as its default (low confidence). Apple prints none of the words. The preset's
-  `VoiceOverStatusChanges`, `VoiceOverProgressChanges` and `VoiceOverRowChanges` (`session.SetVoiceOverStatusChanges` and the others) set Play Tone, which records VoiceOver's sound,
-  `(sound: status tone)`, `(sound: progress tone)`, `(sound: rows tone)` (names of low confidence), or Do Nothing.
-  NVDA is unchanged: its progress bar beeps and focus speech are its own.
+  confidence). TetraLogical's test (VoiceOver with Chrome 139, macOS 15.5,
+  [VO-mac.html](https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html)) notes "VO does not announce
+  the new value of the progress bar if the `value` attribute is updated"; it doesn't say where the VoiceOver cursor
+  was, and a tester changing the value from a button leaves the cursor on the button, outside this setting, so Apple's
+  default is kept over it. Apple says nothing of the row count: Speak Update is taken as its default (low
+  confidence). Apple prints none of the words. The preset's `VoiceOverStatusChanges`, `VoiceOverProgressChanges` and
+  `VoiceOverRowChanges` (`session.SetVoiceOverStatusChanges` and the others) set Play Tone, which records
+  VoiceOver's sound, `(sound: status tone)`, `(sound: progress tone)`, `(sound: rows tone)` (names of low
+  confidence), or Do Nothing. NVDA is unchanged: its progress bar beeps and focus speech are its own.
 - **Keys and a table row's header** (the rest of Verbosity > Announcements,
   [Announcements tab](https://support.apple.com/guide/voiceover/announcements-tab-cpvouverbann/mac); `session/vokeyannounce.go`):
   - "Announce when the Caps Lock key is pressed" ("Hear when you press the key that makes all letters uppercase"):
