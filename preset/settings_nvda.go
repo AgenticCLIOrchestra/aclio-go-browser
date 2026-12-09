@@ -400,9 +400,11 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 // (IsNVDAGlobalSettingScript), and those that report something or open a
 // settings panel (reportCaretLocation, review_currentSymbol,
 // reportCaretLanguage, activateReviewCursorDialog, …). reportFormatting,
-// NVDA+Shift+F's, is here too: NVDA lets it have another key.
+// NVDA+Shift+F's, is here too: NVDA lets it have another key. So is
+// toggleKeyboardLayout, which switches the keyboard layout NVDA runs with
+// (not the saved one, see SetNVDAKeyboardLayout) and says it.
 var NVDAGlobalScripts = []string{
-	"toggleReportFontName", "toggleReportFontSize", "toggleReportFontAttributes",
+	"toggleKeyboardLayout", "toggleReportFontName", "toggleReportFontSize", "toggleReportFontAttributes",
 	"toggleReportSuperscriptsAndSubscripts", "toggleReportRevisions", "toggleReportHighlightedText",
 	"toggleReportColor", "toggleReportAlignment", "toggleReportSpellingErrors",
 	"toggleReportLineIndentation", "toggleignoreBlankLinesForReportLineIndentation",
@@ -416,7 +418,7 @@ var NVDAGlobalScripts = []string{
 	"reportFormattingAtReview", "showFormattingAtReview", "reportFormatting",
 	"reportFormattingAtCaret", "showFormattingAtCaret",
 	"toggleMouseTextResolution", "activateReviewCursorDialog", "activateDocumentNavigationDialog",
-	"reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
+	"activateMathSettings", "activateAdvancedSettings", "reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
 	"toggleReportCLDR", "cycleParagraphStyle", "reportCaretLanguage",
 }
 
@@ -428,7 +430,7 @@ var nvdaGlobalReportScripts = map[string]bool{
 	"reportFormattingAtReview": true, "showFormattingAtReview": true, "reportFormatting": true,
 	"reportFormattingAtCaret": true, "showFormattingAtCaret": true,
 	"activateReviewCursorDialog": true, "activateDocumentNavigationDialog": true,
-	"reportActiveConfigurationProfile": true, "reportLinkDestinationInWindow": true,
+	"activateMathSettings": true, "activateAdvancedSettings": true, "reportActiveConfigurationProfile": true, "reportLinkDestinationInWindow": true,
 	"reportCaretLanguage": true,
 }
 
@@ -459,6 +461,7 @@ func NVDAGlobalScriptSpeaksOnDemand(script string) bool { return nvdaGlobalSpeak
 // nvdaGlobalScriptDocs are NVDAGlobalScripts' descriptions (their @script
 // description), in English, word for word, as input help says them.
 var nvdaGlobalScriptDocs = map[string]string{
+	"toggleKeyboardLayout":                           "Toggles between desktop and laptop keyboard layout",
 	"toggleReportFontName":                           "Toggles on and off the reporting of font changes",
 	"toggleReportFontSize":                           "Toggles on and off the reporting of font size changes",
 	"toggleReportFontAttributes":                     "Cycles font attribute reporting between speech, braille, speech and braille, and off.",
@@ -508,6 +511,8 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"showFormattingAtCaret":            "Presents, in browse mode, formatting info for the text under the caret.",
 	"activateReviewCursorDialog":       "Shows NVDA's review cursor settings",
 	"activateDocumentNavigationDialog": "Shows NVDA's document navigation settings",
+	"activateMathSettings":             "Shows NVDA's math settings",
+	"activateAdvancedSettings":         "Shows NVDA's Advanced settings",
 	"reportActiveConfigurationProfile": "Reports the name of the current NVDA configuration profile",
 	"reportLinkDestinationInWindow": "Displays the destination URL of the link at the position of caret or focus in a window, " +
 		"instead of just speaking it. May be preferred by braille users.",
@@ -557,12 +562,16 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 		},
 		// NVDA's is a three-way feature flag (Default (Enabled), Enabled,
 		// Disabled), the simulation's only on or off.
-		"a three-way feature flag is here only on or off":                           {"speech_cycleUnicodeNormalization"},
-		"OCR isn't simulated":                                                       {"cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult"},
-		"Remote Access isn't simulated":                                             {"toggleRemoteMute"},
-		"the Speech Viewer isn't simulated":                                         {"toggleSpeechViewer"},
-		"configuration profiles aren't simulated":                                   {"toggleConfigProfileTriggers"},
-		"the keyboard layout isn't one of NVDASettings (see SetNVDAKeyboardLayout)": {"toggleKeyboardLayout"},
+		"a three-way feature flag is here only on or off": {"speech_cycleUnicodeNormalization"},
+		"OCR isn't simulated":                             {"cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult"},
+		"Remote Access isn't simulated":                   {"toggleRemoteMute"},
+		"the Speech Viewer isn't simulated":               {"toggleSpeechViewer"},
+		"configuration profiles aren't simulated":         {"toggleConfigProfileTriggers"},
+		// The settings dialog lists these categories, with no controls.
+		"its settings panel's settings aren't simulated": {
+			"activatePrivacyAndSecuritySettings", "activateVisionSettingsDialog", "activateRemoteAccessSettings",
+			"activateAddonStoreSettings", "activateWindowsOCRSettings",
+		},
 	} {
 		for _, s := range scripts {
 			m[s] = why

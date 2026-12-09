@@ -59,10 +59,7 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 	s.Gestures = map[string]string{}
 	keys := map[string]string{}
 	for i, script := range preset.NVDAGlobalScripts {
-		id := fmt.Sprintf("kb:nvda+alt+f%d", i%24+1)
-		if i >= 24 {
-			id = fmt.Sprintf("kb:nvda+ctrl+alt+f%d", i-23)
-		}
+		id := fmt.Sprintf("kb:%sf%d", []string{"nvda+alt+", "nvda+ctrl+alt+", "nvda+shift+alt+"}[i/24], i%24+1)
 		s.Gestures[id] = script
 		keys[script] = id
 	}
@@ -173,7 +170,8 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		"reportReviewCursorLocation", "reportCurrentNavigatorObjectLocation", "reportCaretLocation",
 		"reportFocusObjectLocation", "review_currentSymbol", "reportFormattingAtReview", "showFormattingAtReview",
 		"reportFormatting", "reportFormattingAtCaret", "showFormattingAtCaret", "activateReviewCursorDialog",
-		"activateDocumentNavigationDialog", "reportLinkDestinationInWindow", "reportCaretLanguage",
+		"activateDocumentNavigationDialog", "activateMathSettings", "activateAdvancedSettings",
+		"reportLinkDestinationInWindow", "reportCaretLanguage",
 	} {
 		if got := press(script); len(got) != 0 {
 			t.Errorf("%s with no page said %q", script, got)
@@ -189,6 +187,20 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 			t.Errorf("%d: %s left settings %+v", i, c.script, NVDASettings(b))
 		}
 	}
+	// toggleKeyboardLayout switches the layout NVDA runs with, not the saved
+	// one, saying it as keyboardHandler's LAYOUTS names it.
+	for _, want := range []preset.NVDAKeyboardLayout{preset.NVDAKeyboardLaptop, preset.NVDAKeyboardDesktop} {
+		if got := press("toggleKeyboardLayout"); !reflect.DeepEqual(got, []string{string(want) + " layout"}) {
+			t.Errorf("toggleKeyboardLayout said %q, want %q", got, string(want)+" layout")
+		}
+		if got := NVDAKeyboardLayout(b); got != want {
+			t.Errorf("toggleKeyboardLayout: layout %q, want %q", got, want)
+		}
+		if got := savedConfig(b.nvda).layout; got == preset.NVDAKeyboardLaptop {
+			t.Errorf("toggleKeyboardLayout saved the layout %q", got)
+		}
+	}
+	covered["toggleKeyboardLayout"] = true
 	for _, script := range preset.NVDAGlobalScripts {
 		if !covered[script] {
 			t.Errorf("%s isn't covered", script)

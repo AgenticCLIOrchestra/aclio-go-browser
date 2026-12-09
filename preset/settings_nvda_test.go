@@ -196,13 +196,16 @@ func TestValidateNVDASettings(t *testing.T) {
 		"toggleignoreBlankLinesForReportLineIndentation", "toggleReportParagraphIndentation", "toggleReportLinkType",
 		"cycleSpeechAutomaticLanguageSwitching", "toggleDelayedCharacterDescriptions", "toggleReportCLDR",
 		"toggleMouseTextResolution", "cycleParagraphStyle",
+		// The keyboard layout, the session's (not one of NVDASettings).
+		"toggleKeyboardLayout",
 		// Its setting is NVDASettings.SimpleReviewMode.
 		"toggleSimpleReviewMode",
 		// And those that report something or open a settings panel.
 		"reportReviewCursorLocation", "reportCurrentNavigatorObjectLocation", "reportCaretLocation",
 		"reportFocusObjectLocation", "review_currentSymbol", "reportFormattingAtReview", "showFormattingAtReview",
 		"reportFormatting", "reportFormattingAtCaret", "showFormattingAtCaret", "activateReviewCursorDialog",
-		"activateDocumentNavigationDialog", "reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
+		"activateDocumentNavigationDialog", "activateMathSettings", "activateAdvancedSettings",
+		"reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
 		"reportCaretLanguage",
 	} {
 		p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = map[string]string{"kb:nvda+alt+j": script, "kb:j": "nextArticle"} })
@@ -213,8 +216,13 @@ func TestValidateNVDASettings(t *testing.T) {
 			t.Errorf("%s has no description", script)
 		}
 	}
-	if len(NVDAGlobalScripts) != 48 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 48", len(NVDAGlobalScripts))
+	// NVDA's gesture notation, as gestures.ini writes it.
+	p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = map[string]string{"kb:NVDA+shift+j": "toggleKeyboardLayout"} })
+	if err := Validate(p); err != nil {
+		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
+	}
+	if len(NVDAGlobalScripts) != 51 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 51", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -224,6 +232,7 @@ func TestValidateNVDASettings(t *testing.T) {
 	}{
 		{"toggleReportLinks", "Toggles on and off the reporting of links", "", true, false},
 		{"toggleSimpleReviewMode", "Toggles simple review mode on and off", "", true, false},
+		{"toggleKeyboardLayout", "Toggles between desktop and laptop keyboard layout", "", true, false},
 		{"reportReviewCursorLocation", "Reports information about the location of the text at the review cursor, or location of the navigator object if there is no text under review cursor.", "", false, true},
 		{"reportCurrentNavigatorObjectLocation", "Reports information about the location of the current navigator object.", "", false, true},
 		{"reportCaretLocation", "Reports information about the location of the text at the caret, or location of the currently focused object if there is no caret.", "", false, true},
@@ -236,6 +245,8 @@ func TestValidateNVDASettings(t *testing.T) {
 		{"showFormattingAtCaret", "Presents, in browse mode, formatting info for the text under the caret.", "", false, false},
 		{"activateReviewCursorDialog", "Shows NVDA's review cursor settings", "", false, false},
 		{"activateDocumentNavigationDialog", "Shows NVDA's document navigation settings", "", false, false},
+		{"activateMathSettings", "Shows NVDA's math settings", "", false, false},
+		{"activateAdvancedSettings", "Shows NVDA's Advanced settings", "", false, false},
 		{"reportActiveConfigurationProfile", "Reports the name of the current NVDA configuration profile", "", false, true},
 		{"reportLinkDestinationInWindow", "Displays the destination URL of the link at the position of caret or focus in a window, instead of just speaking it. May be preferred by braille users.", "", false, false},
 		{"reportCaretLanguage", "Reports the language for the text under the caret. If pressed twice, presents the information in browse mode", "reportLanguage", false, true},
@@ -302,6 +313,12 @@ func TestValidateNVDASettings(t *testing.T) {
 		"braille spelling":       {map[string]string{"kb:j": "toggleReportSpellingErrorsInBraille"}, "braille"},
 		"ocr":                    {map[string]string{"kb:j": "cycleOcrLanguage"}, "OCR"},
 		"remote":                 {map[string]string{"kb:j": "toggleRemoteMute"}, "Remote Access"},
+		// Settings panels whose settings aren't simulated.
+		"vision panel":       {map[string]string{"kb:j": "activateVisionSettingsDialog"}, "settings panel"},
+		"ocr panel":          {map[string]string{"kb:j": "activateWindowsOCRSettings"}, "settings panel"},
+		"add-on store panel": {map[string]string{"kb:j": "activateAddonStoreSettings"}, "settings panel"},
+		"remote panel":       {map[string]string{"kb:j": "activateRemoteAccessSettings"}, "settings panel"},
+		"privacy panel":      {map[string]string{"kb:j": "activatePrivacyAndSecuritySettings"}, "settings panel"},
 	} {
 		p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = c.gestures })
 		if err := Validate(p); err == nil || !strings.Contains(err.Error(), "Gestures") || !strings.Contains(err.Error(), c.want) {

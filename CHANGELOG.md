@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.236.0] - 2026-12-09
+
+### Added
+- `NVDASettings.Gestures` now binds three more of NVDA's `globalCommands` scripts that have no default key, worded as `globalCommands.py` words them. Before, the first two were rejected as an "unknown script" and the third was refused
+  - `toggleKeyboardLayout` ("Toggles between desktop and laptop keyboard layout", NVDA 2026.2, #19211) switches the keyboard layout between desktop and laptop and says "laptop layout" / "desktop layout" (`"{layout} layout"` with `KeyboardInputGesture.LAYOUTS`' names, through the locale catalogue). The laptop keys (NVDA+L, …) work from the next key on. Like NVDA's script, it changes only the running configuration: NVDA+Control+C saves the layout, NVDA+Control+R goes back to the saved one (`SetNVDAKeyboardLayout` sets both)
+  - `activateAdvancedSettings` ("Shows NVDA's Advanced settings") and `activateMathSettings` ("Shows NVDA's math settings", NVDA 2027.2, #21158) open NVDA's settings dialog on its Advanced or Math panel, spoken as NVDA+Control+V's panels are. Math has no controls, so focus is on the categories list
+  - Input help describes each key with its script's description. The Privacy and Security, Vision, Remote Access, Add-on Store and Windows OCR panels' commands are refused, saying their settings aren't simulated
+  - VoiceOver is unchanged
+- `TestValidateNVDASettings`, `TestSettingKeysGlobalGestures`, `TestE2ENVDACustomGlobalGestures` (NVDA+Shift+J: "laptop layout", then NVDA+L, then "desktop layout"; input help) and `TestE2ENVDACustomGlobalGesturesReports` (the Advanced and Math panels) cover it. README's bindable global scripts and keyboard layout paragraphs are updated
+
 ## [0.235.0] - 2026-12-09
 
 ### Added

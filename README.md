@@ -863,7 +863,8 @@ NVDA's source is read as its command's desktop key, and a desktop-only key does 
 NVDA+arrows, NVDA+Shift+. / NVDA+Control+. / NVDA+. and NVDA+Home / End. Objects are on NVDA+Shift+arrows,
 NVDA+Shift+O and NVDA+Backspace; review modes on NVDA+PageUp / PageDown. Say all is NVDA+A, the current line NVDA+L,
 the selection NVDA+Shift+S, and sleep mode NVDA+Shift+Z. The numpad keys work in both layouts (with Num Lock on, they type in both). The agent's prompt
-lists the laptop keys when its preset uses that layout.
+lists the laptop keys when its preset uses that layout. A key `NVDASettings.Gestures` binds to `toggleKeyboardLayout`
+switches the layout while NVDA runs, without saving it (see the bindable global scripts in the browse mode section).
 `Default()`, `Full()` and `Motor()` hear no screen reader, so they don't get the action.
 
 **NVDA in an editable field** (focus mode; NVDA's `editableText` scripts and `speech.speakTypedCharacters`, with its
@@ -1963,6 +1964,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     switching on", "Automatic language switching off"); toggleMouseTextResolution ("Mouse text unit resolution
     character", then word, line, paragraph); cycleParagraphStyle ("Handled by application", "Single line break",
     "Multi line break", never back to the default).
+  - **toggleKeyboardLayout:** switches the keyboard layout between desktop and laptop, saying "laptop layout" /
+    "desktop layout" (`keyboardHandler.KeyboardInputGesture.LAYOUTS`'s names). The laptop keys work from the next key
+    on. Like NVDA's script it changes only the running configuration: NVDA+Control+C saves it, NVDA+Control+R goes
+    back to the saved layout (`SetNVDAKeyboardLayout`'s, unless saved since).
 
   The others report something or open the settings dialog, changing nothing:
   - **Locations:** reportCaretLocation (NVDA+Numpad Delete's) and reportReviewCursorLocation (NVDA+Shift+Numpad
@@ -1984,8 +1989,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     NVDA+Shift+F's own script (spoken, shown when pressed twice), on another key.
   - **reportLinkDestinationInWindow:** NVDA+K's link destination, in a browseable message at the first press ("Not a
     link." and "Link has no apparent destination" are still spoken).
-  - **activateReviewCursorDialog, activateDocumentNavigationDialog:** NVDA's settings dialog on its Review Cursor or
-    Document Navigation panel.
+  - **activateReviewCursorDialog, activateDocumentNavigationDialog, activateMathSettings, activateAdvancedSettings:**
+    NVDA's settings dialog on its Review Cursor, Document Navigation, Math or Advanced panel, spoken as NVDA+Control+V's
+    panels are (Math has no controls, so focus is on the categories list). The other panels' commands (Privacy and
+    Security, Vision, Remote Access, Add-on Store, Windows OCR) are refused: their settings aren't simulated.
   - **reportActiveConfigurationProfile:** "normal configuration profile active" (configuration profiles aren't
     simulated).
 
@@ -2008,7 +2015,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   toggleReportComments, toggleSpeakingOnNavigatingByUnit, toggleMouseAudioCoordinates, toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the magnifier's other toggles, the
   OCR, Remote Access, braille (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing and Unicode normalization scripts), Speech Viewer and
   configuration profile toggles, speech_cycleUnicodeNormalization (NVDA's is a three-way feature flag, here only on or
-  off), and toggleKeyboardLayout (the layout is `SetNVDAKeyboardLayout`'s). VoiceOver doesn't read `NVDASettings`, so it is unchanged.
+  off), and the Privacy and Security, Vision, Remote Access, Add-on Store and Windows OCR panels' commands (their
+  settings aren't simulated). VoiceOver doesn't read `NVDASettings`, so it is unchanged.
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them
   ("list", "with 2 items", "main landmark", "Prefs", "form", tables "with 3 rows and 4 columns") and, except landmarks,

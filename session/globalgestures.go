@@ -242,6 +242,19 @@ func runGlobalSetting(a *announcer, st *nvdaState, script string) string {
 		return done
 	}
 	switch script {
+	case "toggleKeyboardLayout":
+		// keyboard.keyboardLayout in the running configuration only: the
+		// saved one is unchanged (NVDA+Control+R puts it back), and the
+		// next key is read in the new layout (layoutKey).
+		layout, name := preset.NVDAKeyboardLaptop, "laptop"
+		if st.layout == preset.NVDAKeyboardLaptop {
+			layout, name = preset.NVDAKeyboardDesktop, "desktop"
+		}
+		st.layout = layout
+		// KeyboardInputGesture.LAYOUTS names it.
+		say(nvdalocale.TNamed(loc, "", "{layout} layout", map[string]string{"layout": tr(a, name)}))
+		return "NVDA ran " + script + ", the script NVDASettings.Gestures binds this key to: its keyboard layout is now " + name +
+			" (not saved: NVDA+Control+C saves it, NVDA+Control+R goes back to the saved one), and it said so; the key didn't reach the page."
 	case "toggleReportFontAttributes":
 		v := (preset.NVDAFontAttributeReporting(*s) + 1) % 4
 		preset.SetNVDAFontAttributeReporting(s, v)
