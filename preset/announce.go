@@ -50,6 +50,9 @@ type wording struct {
 	// noRowHeader is VoiceOver's "Speak header when navigating across a
 	// table row" off (VoiceOverOptions.TableRowHeaderOff).
 	noRowHeader bool
+	// noBlank leaves out voBlankWord: a role's words alone (VoiceOverRoleWords)
+	// aren't an announcement of a field.
+	noBlank bool
 }
 
 // roleWords are the spoken roles both English variants share. A role that
@@ -153,9 +156,6 @@ const (
 	// (TetraLogical lists input[search] as plain "search text field" and a
 	// textarea as name + "edit text" + value): low confidence.
 	voBlankWord = "blank"
-	// VoiceOverBlankWord is voBlankWord, for the session's role words alone
-	// ("out of edit text"), which aren't an announcement and don't say it.
-	VoiceOverBlankWord = voBlankWord
 	// voFileUploadWord is a file input's, as TetraLogical heard it. Medium
 	// confidence.
 	voFileUploadWord = "file upload button"
@@ -391,6 +391,20 @@ func mergeFeeds(voiceOver, nvda []string) []Announcement {
 		}
 	}
 	return out
+}
+
+// VoiceOverRoleWords is what VoiceOver says of fe taken as its role alone
+// ("out of edit text"): AnnounceWith, without the voBlankWord a nameless text
+// field gets.
+func VoiceOverRoleWords(fe *FocusedElement, lang Language, o VoiceOverOptions) []string {
+	w, ok := wordings[lang]
+	if !ok {
+		w = wordings[DefaultLanguage]
+	}
+	w.noCellNumbers = o.RowColumnNumbersOff
+	w.noRowHeader = o.TableRowHeaderOff
+	w.noBlank = true
+	return announce(fe, nil, w)
 }
 
 func announce(cur, prev *FocusedElement, w wording) []string {
@@ -647,7 +661,7 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if valueLast(e) && value != e.name {
 		out = appendNonEmpty(out, value)
 	}
-	if isBlankTextField(e) {
+	if isBlankTextField(e) && !w.noBlank {
 		out = append(out, voBlankWord)
 	}
 	out = appendNonEmpty(out, tableSizeVoiceOver(e.role, e.tableRows, e.tableColumns))

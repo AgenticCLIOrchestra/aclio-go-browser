@@ -582,3 +582,14 @@ func TestVoiceOverItem(t *testing.T) {
 		}
 	}
 }
+
+// A role's words alone leave out the "blank" of an empty field, but not a
+// page's own role description of "blank".
+func TestVoiceOverRoleWords(t *testing.T) {
+	if got, want := VoiceOverRoleWords(&FocusedElement{Role: ptr("textbox")}, "", VoiceOverOptions{}), []string{"edit text"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("textbox = %q, want %q", got, want)
+	}
+	if got, want := VoiceOverRoleWords(&FocusedElement{Role: ptr("group"), AXState: AXState{RoleDescription: ptr("blank")}}, "", VoiceOverOptions{}), []string{"blank"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("roledescription blank = %q, want %q", got, want)
+	}
+}
