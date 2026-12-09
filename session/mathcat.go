@@ -287,9 +287,10 @@ func mathSpeechFor(a *announcer, buf *vbuf) {
 }
 
 // math is MathCAT's speech for node n of b when it is math with MathML
-// (nil otherwise, or in a buffer that doesn't speak it: VoiceOver's).
+// (nil otherwise, or in a buffer that doesn't speak it: VoiceOver's), not
+// an <img>, a graphic field in NVDA's buffer.
 func (b *vbuf) math(n int) []string {
-	if b.mathSpeech == nil || b.voiceOver || !isMathNode(b, n) {
+	if b.mathSpeech == nil || b.voiceOver || !mathField(b, n) {
 		return nil
 	}
 	return b.mathSpeech(n)
@@ -297,7 +298,8 @@ func (b *vbuf) math(n int) []string {
 
 // mathFocus gives fe, focused (or the object NVDA speaks as such), MathCAT's
 // speech when it is math with MathML, which NVDA's object speech ends with
-// (getObjectSpeech).
+// (getObjectSpeech); role="math" on an <img> with none is a graphic to NVDA
+// (MathGraphic).
 func mathFocus(a *announcer, fe *preset.FocusedElement) {
 	if fe == nil || fe.MathSpeech != nil || a.cdp == nil || a.nvda == nil {
 		return
@@ -308,6 +310,17 @@ func mathFocus(a *announcer, fe *preset.FocusedElement) {
 	}
 	if ml, ok := mathMLOfBackend(a, id, nil); ok {
 		fe.MathSpeech = withoutLangItems(mathSpeech(a, ml))
+		return
+	}
+	// With no MathML, role="math" on an <img> is a graphic to NVDA
+	// (ia2Web.Math._get_role, #16007).
+	if derefString(fe.Role) == "math" && fe.ChromeRole != "MathMLMath" {
+		var img bool
+		if obj, err := resolveBackend(a.cdp, id, reportGroup); err == nil && obj != "" {
+			_ = callOn(a, obj, `function () { return this.nodeType === 1 && this.localName === 'img'; }`, &img)
+			a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+		}
+		fe.MathGraphic = img
 	}
 }
 

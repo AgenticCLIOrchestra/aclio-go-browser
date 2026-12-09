@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"strconv"
 	"testing"
 )
 
@@ -24,6 +25,20 @@ func TestMathSSMLSpeech(t *testing.T) {
 		if got := mathSSMLSpeech(c.ssml, "en"); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%q: %q, want %q", c.ssml, got, c.want)
 		}
+	}
+
+	// The buffer speaks MathCAT's speech for math, but not for role="math"
+	// on an <img>, a graphic field in NVDA's buffer whatever its MathML.
+	buf := mathImgBuf(false)
+	buf.mathSpeech = func(n int) []string { return []string{"said " + strconv.Itoa(n)} }
+	for n, want := range map[int][]string{1: {"said 1"}, 2: {"said 2"}, 3: nil, 4: nil, 5: nil} {
+		if got := buf.math(n); !reflect.DeepEqual(got, want) {
+			t.Errorf("node %d: buffer math speech %q, want %q", n, got, want)
+		}
+	}
+	// As an object with MathML, it is math, with MathCAT's speech.
+	if got := objectElement(buf, 4).MathSpeech; !reflect.DeepEqual(got, []string{"said 4"}) {
+		t.Errorf(`<img role="math" data-mathml> object: math speech %q, want "said 4"`, got)
 	}
 }
 
@@ -59,4 +74,59 @@ func TestMathNavCommands(t *testing.T) {
 			t.Errorf("%s: a math command, want none", key)
 		}
 	}
+
+	// role="math" on an <img> is a graphic in NVDA's buffer (gecko_ia2,
+	// #16007), MathML or not: not math to its quick navigation, G finds it;
+	// a <math> and a <div role="math"> are math as before, and VoiceOver's
+	// buffer is unchanged.
+	buf := mathImgBuf(false)
+	math, g := gestureItems["math"].match, quickNavKeys["g"].match
+	for _, c := range []struct {
+		n             int
+		what, role    string
+		math, graphic bool
+	}{
+		{1, "<math>", "", true, false}, // its role is MathMLMath, internal
+		{2, `<div role="math">`, "math", true, false},
+		{3, `<img role="math">`, "image", false, true},
+		{4, `<img role="math" data-mathml>`, "image", false, true},
+		{5, "<img>", "image", false, true},
+	} {
+		f := buf.nodes[c.n].field
+		if f.Role != c.role || math(buf, c.n) != c.math || collapsedMath(buf, c.n) != c.math || g(f) != c.graphic || f.MathGraphic != (c.n == 3 || c.n == 4) {
+			t.Errorf("%s: role %q, math %v, collapsed %v, G %v, MathGraphic %v; want %q, math %v, G %v",
+				c.what, f.Role, math(buf, c.n), collapsedMath(buf, c.n), g(f), f.MathGraphic, c.role, c.math, c.graphic)
+		}
+	}
+	// As objects (navigator), the one with MathML is math, the other a
+	// graphic (ia2Web.Math._get_role).
+	if r := derefString(objectElement(buf, 3).Role); r != "image" {
+		t.Errorf(`<img role="math"> object: role %q, want "image"`, r)
+	}
+	if o := objectElement(buf, 4); derefString(o.Role) != "math" || o.MathGraphic {
+		t.Errorf(`<img role="math" data-mathml> object: role %q (MathGraphic %v), want "math"`, derefString(o.Role), o.MathGraphic)
+	}
+	vo := mathImgBuf(true)
+	if f := vo.nodes[3].field; f.Role != "math" || f.MathGraphic || !gestureItems["math"].match(vo, 3) {
+		t.Errorf(`VoiceOver's <img role="math">: role %q, MathGraphic %v, math %v; want unchanged math`, f.Role, f.MathGraphic, gestureItems["math"].match(vo, 3))
+	}
+}
+
+// mathImgBuf is a buffer (VoiceOver's when voiceOver is set) with a <math>,
+// a <div role="math">, an <img role="math"> without and with data-mathml,
+// and a plain <img>.
+func mathImgBuf(voiceOver bool) *vbuf {
+	nodes := []cdpAXNode{
+		axn("0", "", "RootWebArea", true, "", "1", "2", "3", "4", "5"),
+		axn("1", "0", "MathMLMath", true, ""),
+		axn("2", "0", "math", false, "x squared"),
+		axn("3", "0", "math", false, "E equals m c squared"),
+		axn("4", "0", "math", false, "a plus b"),
+		axn("5", "0", "image", false, "A cat"),
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = 10 + i
+	}
+	dom := pageDOM{tag: map[int]string{13: "img", 14: "img", 15: "img"}, imgMathML: map[int]bool{14: true}}
+	return vbufFromNodesFor(nodes, dom, nil, false, voiceOver)
 }

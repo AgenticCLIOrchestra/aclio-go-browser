@@ -116,10 +116,12 @@ func TestE2ENVDACustomQuickNav(t *testing.T) {
 
 	// Math: one field, its role (said by quick navigation) then MathCAT's
 	// ClearSpeak; a role="math" element with no MathML is math too, with
-	// nothing more to say.
+	// nothing more to say. role="math" on an <img> is a graphic (gecko_ia2,
+	// #16007): G finds it, nextMath doesn't.
 	do(t, b, js(`document.body.innerHTML = '<p>Top</p>'
 		+ '<p>Half is <math><mfrac><mn>1</mn><mn>2</mn></mfrac></math> here</p>'
-		+ '<div role="math" aria-label="y plus 1">y+1</div>'`))
+		+ '<div role="math" aria-label="y plus 1">y+1</div>'
+		+ '<p><img role="math" alt="E equals m c squared" src="`+gif1x1+`"></p>'`))
 	s.Gestures = map[string]string{"kb:q": "nextMath", "kb:shift+q": "previousMath"}
 	SetNVDASettings(b, &s)
 	browseStep(t, b, press("Control+Home"))
@@ -132,6 +134,8 @@ func TestE2ENVDACustomQuickNav(t *testing.T) {
 		{"q", []string{"no next math formula"}},
 		{"Shift+Q", []string{"math", "1 half"}},
 		{"Shift+Q", []string{"no previous math formula"}},
+		{"g", []string{"E equals m c squared", "graphic"}},
+		{"Shift+Q", []string{"y plus 1", "math"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
 			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)

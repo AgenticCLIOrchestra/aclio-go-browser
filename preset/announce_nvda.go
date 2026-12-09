@@ -165,6 +165,12 @@ func roleOfNVDA(e element) nvdaRole {
 	if e.chromeRole == "MathMLMath" {
 		return nvdaRoles["math"]
 	}
+	// role="math" on an <img> with no MathML: NVDA's Math object is a
+	// graphic (ia2Web.Math._get_role, #16007: publishers setting role=math
+	// on images with alt text).
+	if e.role == "math" && e.state.MathGraphic {
+		return nvdaRoles["image"]
+	}
 	if e.role == "generic" && !e.state.Editable {
 		// Chrome's IA2 roles for what has no ARIA role: a generic container
 		// (a <div> or <span>) is an IA2_ROLE_SECTION, "section" to NVDA;
@@ -1153,7 +1159,8 @@ func changedItemsNVDA(loc *nvdalocale.Locale, s NVDASettings, e, before element,
 // root web area, term, timer, toolbar, tooltip), unless it is richly
 // editable or disabled (Chromium's restriction then is unavailable).
 func readOnlyByDefaultNVDA(e element) bool {
-	if e.state.Editable || e.state.Disabled {
+	// Math NVDA has as a graphic is Chromium's math (kMath), not an image.
+	if e.state.Editable || e.state.Disabled || e.state.MathGraphic {
 		return false
 	}
 	switch e.role {

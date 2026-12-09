@@ -185,8 +185,13 @@ type pageDOM struct {
 	cellTag map[int]bool
 	// tag is the tag name (lower case) of each element whose tag NVDA
 	// searches by: embeddedTags, and fieldset and figure (gecko_ia2's grouping and
-	// figure searches; see gesturenav.go).
+	// figure searches; see gesturenav.go); and img, Chromium's IA2 tag
+	// attribute that turns math back into a graphic (see imgMath).
 	tag map[int]string
+	// imgMathML is set for each <img> with MathML as NVDA gets it
+	// (ia2Web.Math._get_mathMl, hasMathMLJS): a data-mathml attribute, or
+	// exactly one <math> child.
+	imgMathML map[int]bool
 	// xmlRoles is each element's role attribute, lower case, by
 	// backendDOMNodeId: Chromium's IA2 xml-roles object attribute, which
 	// NVDA's buffer searches by word (article, grouping and figure; see
@@ -291,7 +296,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{}, inputType: map[int]string{}, selectEl: map[int]bool{},
 		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, xmlRoles: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{}, ariaDescription: map[int]string{},
-		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}}
+		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}, imgMathML: map[int]bool{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
 			return snap.Strings[i]
@@ -306,6 +311,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 	if cdpSend(s, "Runtime.evaluate", map[string]any{"expression": "(navigator.languages && navigator.languages[0]) || ''", "returnByValue": true}, &accept) == nil {
 		dom.rootLang = normalizeLang(accept.Result.Value)
 	}
+	mathKids := map[int]int{} // each <img>'s <math> children, by backendDOMNodeId
 	for _, doc := range snap.Documents {
 		// The document's own language (see doclang.go): its <html>'s lang,
 		// its last content-language meta, its header.
@@ -347,8 +353,14 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 			if tag == "td" || tag == "th" {
 				dom.cellTag[id] = true
 			}
-			if embeddedTags[tag] || tag == "fieldset" {
+			if embeddedTags[tag] || tag == "fieldset" || tag == "img" {
 				dom.tag[id] = tag
+			}
+			// An <img>'s single <math> child is MathML of its own.
+			if tag == "math" && i < len(doc.Nodes.ParentIndex) {
+				if p := doc.Nodes.ParentIndex[i]; p >= 0 && p < len(doc.Nodes.BackendNodeID) && p < len(doc.Nodes.NodeName) && strings.EqualFold(str(doc.Nodes.NodeName[p]), "img") {
+					mathKids[doc.Nodes.BackendNodeID[p]]++
+				}
 			}
 			var httpEquiv, content string
 			for j := 0; j+1 < len(attrs); j += 2 {
@@ -377,6 +389,8 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 					if r := strings.ToLower(strings.TrimSpace(value)); r != "" {
 						dom.xmlRoles[id] = r
 					}
+				case name == "data-mathml" && tag == "img" && value != "":
+					dom.imgMathML[id] = true
 				case name == "aria-description":
 					if d := strings.Join(strings.Fields(value), " "); d != "" {
 						dom.ariaDescription[id] = d
@@ -413,6 +427,11 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 				lang = normalizeLang(htmlLang)
 			}
 			dom.docLang[doc.Nodes.BackendNodeID[0]] = lang
+		}
+	}
+	for id, n := range mathKids {
+		if n == 1 {
+			dom.imgMathML[id] = true
 		}
 	}
 	var h struct {
@@ -755,6 +774,12 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	f := preset.BrowseField{AXState: ax.State, InMenu: inMenu(b, i)}
 	if ax.Role != nil {
 		f.Role = *ax.Role
+	}
+	// Math on an <img> is a graphic in NVDA's buffer (gecko_ia2 forces
+	// ROLE_SYSTEM_EQUATION back to ROLE_SYSTEM_GRAPHIC for the tag img,
+	// #16007), so that all its graphic rules apply, MathML or not.
+	if imgMath(b, i) {
+		f.Role, f.MathGraphic = "image", true
 	}
 	if b.nodes[i].internal == "Iframe" {
 		f.Role = "iframe" // NVDA's frame (an internal frame), a container

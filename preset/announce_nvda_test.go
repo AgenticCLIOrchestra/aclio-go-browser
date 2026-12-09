@@ -88,6 +88,12 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		// focus ancestor is silent).
 		{&FocusedElement{Role: ptr("menubar"), Name: ptr("Main")}, []string{"Main", "menu bar"}},
 		{&FocusedElement{Role: ptr("menu"), Name: ptr("File")}, []string{"File", "menu"}},
+		// role="math" and a <math> are math; on an <img> with no MathML it
+		// is a graphic (ia2Web.Math._get_role, #16007), with MathML math.
+		{&FocusedElement{Role: ptr("math"), Name: ptr("x squared")}, []string{"x squared", "math"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "MathMLMath", Name: ptr("y")}, []string{"y", "math"}},
+		{&FocusedElement{Role: ptr("math"), Name: ptr("E equals m c squared"), AXState: AXState{MathGraphic: true}}, []string{"E equals m c squared", "graphic"}},
+		{&FocusedElement{Role: ptr("math"), Name: ptr("a plus b"), MathSpeech: []string{"a plus b"}}, []string{"a plus b", "math", "a plus b"}},
 	} {
 		if got := AnnounceNVDA(nil, nil, c.fe, nil); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("AnnounceNVDA(%s) = %q, want %q", deref(c.fe.Name), got, c.want)
@@ -701,6 +707,11 @@ func TestNVDAReportFocusQueryStates(t *testing.T) {
 			[]string{"Scores", "table", "focused", "with 3 rows and 2 columns"}},
 		{"table, rows only", &FocusedElement{Role: ptr("table"), Name: ptr("Log"), Unfocused: true, TableRows: 1},
 			[]string{"Log", "table", "with 1 row"}},
+		// An image is read-only by default to Chromium; role="math" on an
+		// <img>, a graphic to NVDA, is still Chromium's math, which isn't.
+		{"image (NVDA+Numpad5)", &FocusedElement{Role: ptr("image"), Name: ptr("A cat"), Unfocused: true}, []string{"A cat", "graphic", "read only"}},
+		{"img role=math, no MathML", &FocusedElement{Role: ptr("math"), Name: ptr("E equals m c squared"), AXState: AXState{MathGraphic: true}},
+			[]string{"E equals m c squared", "graphic", "focused"}},
 	}
 	for _, c := range cases {
 		if got := NVDAReportFocus(nil, nil, c.cur); !reflect.DeepEqual(got, c.want) {
@@ -729,6 +740,11 @@ func TestNVDAReportFocusQueryStates(t *testing.T) {
 	marked := &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 3, Unfocused: true, Offscreen: true}
 	if a, b := Announce(plain, nil, DefaultLanguage), Announce(marked, nil, DefaultLanguage); !reflect.DeepEqual(a, b) {
 		t.Errorf("VoiceOver %q, with Unfocused and Offscreen %q", a, b)
+	}
+	math := &FocusedElement{Role: ptr("math"), Name: ptr("E equals m c squared"), NodeID: 4}
+	graphic := &FocusedElement{Role: ptr("math"), Name: ptr("E equals m c squared"), NodeID: 4, AXState: AXState{MathGraphic: true}}
+	if a, b := Announce(math, nil, DefaultLanguage), Announce(graphic, nil, DefaultLanguage); !reflect.DeepEqual(a, b) {
+		t.Errorf("VoiceOver %q, with MathGraphic %q", a, b)
 	}
 }
 

@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.237.3] - 2026-12-09
+
+### Fixed
+- In NVDA, `role="math"` on an `<img>` is a graphic, as NVDA has it (#16007: publishers setting `role=math` on images with alt text). Before, the simulation counted any `role="math"` as math, so `<img role="math" alt="E equals m c squared">` said "math" (or MathCAT's reading), G missed it and the math quick navigation found it
+  - Browse mode: NVDA's buffer turns Chromium's `ROLE_SYSTEM_EQUATION` back into `ROLE_SYSTEM_GRAPHIC` when the IA2 tag is `img` (gecko_ia2), with `data-mathml` or not, so the field is a graphic: by line "graphic", then its alt text; by G and Shift+G "E equals m c squared", "graphic"; not math to the bindable `nextMath` / `previousMath`, nor to NVDA+Alt+M at the review cursor ("Not math" without MathML). The buffer reads the tag, and whether an `<img>` has MathML (`data-mathml`, or a single `<math>` child), from its DOM snapshot
+  - Focus, NVDA+Tab and the navigator object: with no MathML it is a graphic (`ia2Web.Math._get_role`), its alt text then "graphic", without Chromium's image read-only state (Chromium's role is still math); with `data-mathml` it is math, with MathCAT's speech, as before. `preset.AXState` has a new `MathGraphic` field for this (not in its JSON), which the session sets
+  - `<math>` and other `role="math"` elements are unchanged, and so is VoiceOver
+- `TestMathSSMLSpeech`, `TestMathNavCommands`, `TestAnnounceNVDARoles`, `TestNVDAReportFocusQueryStates`, `TestE2EMath` and `TestE2ENVDACustomQuickNav` cover it. README (the math paragraph, `nextMath`) is updated
+
 ## [0.237.2] - 2026-12-09
 
 ### Fixed
@@ -2989,6 +2998,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.237.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.2...v0.237.3
 [0.237.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.1...v0.237.2
 [0.237.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.0...v0.237.1
 [0.237.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.236.0...v0.237.0

@@ -100,4 +100,29 @@ func TestE2EMath(t *testing.T) {
 		t.Errorf("focus on math: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	step("NVDA+Tab on math", []string{"math", "focused", "a", "over", "b"}, press("NVDA+Tab"))
+
+	// role="math" on an <img> is a graphic to NVDA (#16007): focused with
+	// no MathML, its alt text then "graphic"; with data-mathml it is math
+	// as an object. In browse mode it is a graphic either way: read by line
+	// ("graphic", then its alt text) and by G, not math to NVDA+Alt+M at
+	// the review cursor. VoiceOver says what it said before.
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend',
+		'<p><img role="math" tabindex="0" id="emc" alt="E equals m c squared" src="`+gif1x1+`"></p>'
+		+ '<p><img role="math" tabindex="0" id="ab" alt="a over b" data-mathml="<math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>" src="`+gif1x1+`"></p>')`))
+	if nvda, vo, _ := browseStep(t, b, js(`document.getElementById('emc').focus()`)); !reflect.DeepEqual(nvda, []string{"E equals m c squared", "graphic"}) || !reflect.DeepEqual(vo, []string{"E equals m c squared", "math", onPage("math")}) {
+		t.Errorf(`focus on <img role="math">: NVDA %q, VoiceOver %q`, nvda, vo)
+	}
+	step(`NVDA+Tab on <img role="math">`, []string{"E equals m c squared", "graphic", "focused"}, press("NVDA+Tab"))
+	if nvda, vo, _ := browseStep(t, b, js(`document.getElementById('ab').focus()`)); !reflect.DeepEqual(nvda, []string{"a over b", "math", "a", "over", "b"}) || !reflect.DeepEqual(vo, []string{"a over b", "math", onPage("math")}) {
+		t.Errorf(`focus on <img role="math" data-mathml>: NVDA %q, VoiceOver %q`, nvda, vo)
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	step("G to the <img role=\"math\">", []string{"E equals m c squared", "graphic"}, press("g"))
+	notMath(`on <img role="math">`)
+	step("ArrowDown to the <img role=\"math\" data-mathml>", []string{"graphic", "a over b"}, press("ArrowDown"))
+	step("G past the last graphic", []string{"no next graphic"}, press("g"))
+	step("Shift+G", []string{"E equals m c squared", "graphic"}, press("Shift+G"))
 }
+
+// gif1x1 is a 1×1 GIF image, as a data URL.
+const gif1x1 = "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="

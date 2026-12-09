@@ -38,9 +38,15 @@ import (
 // MathML (ia2Web.Math's mathMl) is always there for a <math>; for a
 // role="math" element only from a data-mathml attribute or a single <math>
 // child, else NVDA finds no MathML (LookupError) and says "Not math".
+//
+// role="math" on an <img> (Chromium's IA2 tag attribute "img") is a
+// graphic to NVDA (#16007: publishers setting role=math on images with alt
+// text): always in its buffer (gecko_ia2), so the review cursor finds no
+// math there; as an object (ia2Web.Math._get_role) when it has no MathML,
+// else math still, which NVDA+Alt+M takes as the navigator object.
 
-// isMathNode reports whether buf's node n is math: a <math> element or
-// role="math".
+// isMathNode reports whether buf's node n is math as an object: a <math>
+// element or role="math", on an <img> too (see imgMath).
 func isMathNode(buf *vbuf, n int) bool {
 	if n < 0 || n >= len(buf.nodes) {
 		return false
@@ -52,11 +58,25 @@ func isMathNode(buf *vbuf, n int) bool {
 	return ax.Role.Type == "internalRole" && ax.Role.Value == "MathMLMath" || ax.Role.Type == "role" && ax.Role.Value == "math"
 }
 
+// imgMath reports whether node n of buf is math on an <img> in NVDA's
+// buffer, where it is a graphic (gecko_ia2: ROLE_SYSTEM_EQUATION with the
+// tag img is ROLE_SYSTEM_GRAPHIC), with MathML or not. VoiceOver's buffer
+// has none.
+func imgMath(buf *vbuf, n int) bool {
+	return !buf.voiceOver && isMathNode(buf, n) && tagOf(buf, n) == "img"
+}
+
+// mathField reports whether node n of buf is math in its buffer: math, but
+// not an <img> in NVDA's (imgMath).
+func mathField(buf *vbuf, n int) bool {
+	return isMathNode(buf, n) && !imgMath(buf, n)
+}
+
 // collapsedMath reports whether node n of buf is math NVDA's buffer has as
 // one field, its children not rendered: any math (with MathML or not) in
-// NVDA's buffer, none in VoiceOver's.
+// NVDA's buffer but an <img>, a graphic there; none in VoiceOver's.
 func collapsedMath(buf *vbuf, n int) bool {
-	return !buf.voiceOver && isMathNode(buf, n)
+	return !buf.voiceOver && mathField(buf, n)
 }
 
 // hasMathMLJS reports whether an element NVDA sees as math has MathML
@@ -84,13 +104,16 @@ func mathAt(a *announcer, st *nvdaState, buf *vbuf) (int, error) {
 		return ok, err
 	}
 	for n := reviewNodeAt(a, st, buf); n >= 0; n = buf.nodes[n].parent {
-		if !isMathNode(buf, n) {
+		// A math field: an <img>'s is a graphic field in NVDA's buffer.
+		if !mathField(buf, n) {
 			continue
 		}
 		if ok, err := hasMathML(n); err != nil || ok {
 			return n, err
 		}
 	}
+	// The navigator object: an <img> is math as an object only with MathML
+	// (ia2Web.Math._get_role), which hasMathML asks for anyway.
 	if n := navNode(a, st, buf); isMathNode(buf, n) {
 		if ok, err := hasMathML(n); err != nil || ok {
 			return n, err
