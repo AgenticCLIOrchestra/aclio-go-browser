@@ -1860,7 +1860,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   cursor, and hands it the key instead of moving by sentence. A collapsed one puts NVDA in focus mode, with its sound,
   and focus landing on it again next (its list closed) brings NVDA back to browse mode; any other focus event first,
   the document's when focus is lost included, forgets it (`currentExpandedControl`).
-- **Quick navigation:** H (heading), 1–6 (heading of that level), K (link), F (form field), E (edit field), B (button),
+- **Quick navigation:** H (heading), 1–9 (heading of that level, as since NVDA 2025.2), K (link), F (form field), E (edit field), B (button),
   X (check box), R (radio button), C (combo box), L (list), I (list item), G (graphic), D (landmark), T (table),
   S (separator), Q (block quote); with Shift, backwards. When there is none: "no next heading", "no previous link", ….
   X, B and F match what NVDA's Chrome buffer searches find (`gecko_ia2.py`), by the IAccessible2 roles Chromium gives

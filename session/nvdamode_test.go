@@ -202,6 +202,8 @@ func TestInputHelp(t *testing.T) {
 		// "NVDA+t" is said "NVDA plus t", and "<" "less".
 		{"Shift+H", []string{"shift plus h", "H", "moves to the previous heading"}},
 		{"2", []string{"2", "Moves to the next heading at level 2"}},
+		// NVDA 2025.2 and later: 1-9 (_addQuickNavHeading(range(1, 10))).
+		{"9", []string{"9", "Moves to the next heading at level 9"}},
 		{"Enter", []string{"enter", "Activates the current object in the document"}},
 		{"ArrowDown", []string{"down arrow"}}, // no description in NVDA's source
 		{"Control+Home", []string{"ctrl plus home"}},
@@ -342,6 +344,8 @@ func TestQuickNavWording(t *testing.T) {
 		{"k", false, "no previous link", "moves to the previous link"},
 		{"3", true, "No next heading at level 3", "Moves to the next heading at level 3"},
 		{"3", false, "No previous heading at level 3", "Moves to the previous heading at level 3"},
+		{"8", true, "No next heading at level 8", "Moves to the next heading at level 8"},
+		{"9", false, "No previous heading at level 9", "Moves to the previous heading at level 9"},
 		{"e", true, "no next edit field", "moves to the next edit field"},
 	} {
 		if got := quickNavError(nil, c.key, c.forward); got != c.err {

@@ -686,6 +686,7 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 		{"2", []string{"Mid", "heading level 2", onPage("heading level 2")}},
 		{"l", []string{"Go there", "link", onPage("link"), linkHint}},
 		{"z", nil}, // no command, kept from the page
+		{"7", nil}, // VoiceOver's heading levels stop at 6 (NVDA's browse mode goes to 9)
 	})
 	if _, vo, _ := browseStep(t, b, typeKeys("h")); !reflect.DeepEqual(vo, []string{"End", "heading level 2", onPage("heading level 2")}) {
 		t.Errorf("typed h: VoiceOver %q", vo)
