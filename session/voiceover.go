@@ -1770,7 +1770,8 @@ func voSingleKey(a *announcer, k key) (bool, *string, error) {
 		base, forward = string(rune('1'+i)), false
 	}
 	name := strings.ToLower(base)
-	if l := headingLevel(name); l > 0 {
+	// VoiceOver's heading levels stay 1-6; NVDA's headingLevel goes to 9.
+	if l := headingLevel(name); l > 0 && l <= 6 {
 		buf, err := voFindBuf(a, false)
 		if err != nil {
 			return true, nil, err

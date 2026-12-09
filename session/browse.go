@@ -1419,7 +1419,7 @@ func segAt(buf *vbuf, l, off int) (vbufSeg, bool) {
 // mode: NVDA+Space toggles browse and focus mode; Escape leaves focus mode
 // NVDA entered by itself. In browse mode: the arrow keys, Home / End,
 // Page Up / Page Down and Control+Home / End move the reading cursor; Enter
-// and Space activate what is under it; the quick navigation letters (H, 1–6,
+// and Space activate what is under it; the quick navigation letters (H, 1–9,
 // K, F, L, I, B, E, R, C, X, G, D, T, S, Q; with Shift, backwards) jump;
 // NVDA+Down arrow reads to the end (say all); any other character key is
 // kept from the page. NVDA's modifier is written NVDA+ or Insert+, and
@@ -2571,9 +2571,10 @@ type quickNavKey struct {
 }
 
 // headingLevel is the heading level quick navigation key k (lower case)
-// moves by: 1-6 for the digit keys, 0 otherwise.
+// moves by: 1-9 for the digit keys (browseMode.py's
+// _addQuickNavHeading(range(1, 10)), NVDA 2025.2 and later), 0 otherwise.
 func headingLevel(k string) int {
-	if len(k) == 1 && k[0] >= '1' && k[0] <= '6' {
+	if len(k) == 1 && k[0] >= '1' && k[0] <= '9' {
 		return int(k[0] - '0')
 	}
 	return 0
@@ -2672,6 +2673,9 @@ var quickNavKeys = map[string]quickNavKey{
 	"4": {"heading", headingAt(4)},
 	"5": {"heading", headingAt(5)},
 	"6": {"heading", headingAt(6)},
+	"7": {"heading", headingAt(7)},
+	"8": {"heading", headingAt(8)},
+	"9": {"heading", headingAt(9)},
 	"k": {"link", roleIn("link")},
 	"f": {"form field", formFieldNVDA},
 	"l": {"list", roleIn("list", "listbox")},

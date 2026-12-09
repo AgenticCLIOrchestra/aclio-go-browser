@@ -912,7 +912,7 @@ Control+ArrowUp the next / previous paragraph (read whole), Alt+ArrowDown /
 Alt+ArrowUp the next / previous sentence, PageDown / PageUp move ` + strconv.Itoa(lines) + ` lines,
 Control+Home / Control+End go to the top / bottom, and
 NVDA+ArrowDown reads from the cursor to the end (say all). Single letters jump
-to the next element of a kind (with Shift, the previous one): H heading, 1-6
+to the next element of a kind (with Shift, the previous one): H heading, 1-9
 heading of that level, K link, F form field, E edit field, B button, X check
 box, R radio button, C combo box, L list, I list item, G graphic, D landmark,
 T table, S separator, Q block quote, M frame, O embedded object (video, audio,

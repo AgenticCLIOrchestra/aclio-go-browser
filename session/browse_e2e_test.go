@@ -106,6 +106,34 @@ func TestE2EBrowseModeReading(t *testing.T) {
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {
 		t.Errorf("mode = %q", got)
 	}
+	// Since NVDA 2025.2, 1-9 each move by a heading level
+	// (_addQuickNavHeading(range(1, 10))); aria-level 7-9 is Chromium's
+	// hierarchical level, as for 1-6.
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend',
+		'<div role="heading" aria-level="9">Nine</div><div role="heading" aria-level="7">Seven</div>')`))
+	TakeAnnouncements(b)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Control+Home", []string{"out of list", "heading", "level 1", "Welcome"}}, // from Apples
+		{"7", []string{"Seven", "heading", "level 7"}},
+		{"Shift+9", []string{"Nine", "heading", "level 9"}},
+		{"8", []string{"No next heading at level 8"}},
+	} {
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
+			t.Errorf("%s: NVDA %q (VoiceOver %q), want NVDA %q", c.key, nvda, vo, c.want)
+		}
+		if len(results) != 1 || !strings.Contains(results[0], "didn't reach the page") {
+			t.Errorf("%s: results %q", c.key, results)
+		}
+	}
+	// In focus mode the digits reach the page.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if _, _, results := browseStep(t, b, press("7")); len(results) == 1 && strings.Contains(results[0], "didn't reach the page") {
+		t.Errorf("7 in focus mode: results %q", results)
+	}
 }
 
 // A same-page link followed: Chromium's scroll to its target

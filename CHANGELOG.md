@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.235.0] - 2026-12-09
+
+### Added
+- NVDA's browse mode now moves by heading level with 7, 8 and 9 too (Shift: the previous one), as NVDA does since 2025.2 (#18014; `browseMode.py`'s `_addQuickNavHeading(range(1, 10))`). Before, these keys were kept from the page with the default beep
+  - Same wording as 1-6, from NVDA's source: "No next heading at level 8" / "No previous heading at level 9" when there is none, and in input help "Moves to the next heading at level 9" / "Moves to the previous heading at level 7"
+  - The level matched is Chromium's hierarchical level, so `<div role="heading" aria-level="8">` is found by 8 and said "heading", "level 8"
+  - `headingLevel` (`session/browse.go`) goes to 9 and `quickNavKeys` has "7", "8" and "9"; in focus mode the digits still reach the page
+  - VoiceOver is unchanged: single-key Quick Nav (`voSingleKey`) keeps its levels 1-6, so 7, 8 and 9 are still keys with no command there
+- `TestE2EBrowseModeReading` (aria-level 9 and 7 headings: 7, Shift+9, 8, and 7 in focus mode), `TestInputHelp`, `TestQuickNavWording` and `TestE2EVoiceOverSingleKeyQuickNav` (7 does nothing) cover it; README's quick navigation list and the agent's prompt say 1-9
+
 ## [0.234.3] - 2026-12-09
 
 ### Fixed
@@ -2935,6 +2945,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.235.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.234.3...v0.235.0
 [0.234.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.234.2...v0.234.3
 [0.234.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.234.1...v0.234.2
 [0.234.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.234.0...v0.234.1
