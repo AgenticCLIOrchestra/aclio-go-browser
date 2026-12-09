@@ -203,7 +203,8 @@ type Preset struct {
 	// Announcements > "When status text changes under VoiceOver cursor", for
 	// a preset that perceives the focused element: the zero value is Speak
 	// Text, VoiceOver's default per Apple's "Hear changes in progress or
-	// status" (vo14110; medium confidence), the text of a
+	// status" (vo14110: announced by default, Speak taken over Play Tone;
+	// medium-low confidence), the text of a
 	// status (role="status") the VoiceOver cursor is in, as it changes, when
 	// its live region doesn't speak it already (aria-live="off"). Play Tone
 	// says "(sound: status tone)" instead; Do Nothing nothing.
@@ -212,7 +213,7 @@ type Preset struct {
 	// indicator changes under VoiceOver cursor", for a preset that perceives
 	// the focused element: the zero value is Speak Update, VoiceOver's
 	// default per Apple's "Hear changes in progress or status" (vo14110;
-	// medium confidence, kept over TetraLogical's note that VoiceOver didn't
+	// medium-low confidence, kept over TetraLogical's note that VoiceOver didn't
 	// announce a progress bar's new value, which doesn't say where the
 	// VoiceOver cursor was), the new value of the progress
 	// bar under the VoiceOver cursor (its aria-valuetext, else its value),

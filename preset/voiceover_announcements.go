@@ -18,8 +18,9 @@ import (
 // lower case; the empty string is the default. Apple's "Hear changes in
 // progress or status" (https://support.apple.com/guide/voiceover/vo14110/mac)
 // says "By default, VoiceOver announces when the progress bar or status text
-// in the VoiceOver cursor changes": Speak Text / Speak Update for status and
-// progress (medium confidence; TetraLogical's contrary progress note is
+// in the VoiceOver cursor changes" (so not Do Nothing; it gives both a spoken
+// example and a ticking sound): Speak Text / Speak Update is taken over Play
+// Tone for status and progress (medium-low confidence; TetraLogical's contrary progress note is
 // weighed in session/vocursorchange.go). Apple doesn't print the rows
 // default: Speak Update is taken as it (low confidence).
 
@@ -29,7 +30,7 @@ type VoiceOverStatusChanges string
 
 const (
 	VoiceOverStatusPlayTone  VoiceOverStatusChanges = "play tone"
-	VoiceOverStatusSpeakText VoiceOverStatusChanges = "speak text" // the default (medium confidence)
+	VoiceOverStatusSpeakText VoiceOverStatusChanges = "speak text" // the default (medium-low confidence)
 	VoiceOverStatusDoNothing VoiceOverStatusChanges = "do nothing"
 )
 
@@ -45,7 +46,7 @@ type VoiceOverProgressChanges string
 
 const (
 	VoiceOverProgressPlayTone    VoiceOverProgressChanges = "play tone"
-	VoiceOverProgressSpeakUpdate VoiceOverProgressChanges = "speak update" // the default (medium confidence)
+	VoiceOverProgressSpeakUpdate VoiceOverProgressChanges = "speak update" // the default (medium-low confidence)
 	VoiceOverProgressDoNothing   VoiceOverProgressChanges = "do nothing"
 )
 
