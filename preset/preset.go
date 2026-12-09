@@ -185,6 +185,20 @@ type Preset struct {
 	// for them here; the setting is kept, and the Verbosity rotor (VO+V)
 	// shows and changes it. NVDA is unaffected.
 	VoiceOverSpeechVerbosity VoiceOverSpeechVerbosity
+	// VoiceOverControlVerbosity is VoiceOver Utility's Verbosity > Speech >
+	// "Additional options", for a preset that perceives the focused element:
+	// each control's own verbosity level, keyed by the control
+	// (VoiceOverControls: "checkbox", "radio button", "button", "link",
+	// "text field", "pop-up button", …). Default, Low, Medium or High: the
+	// level is kept, but speech stays as at High, as for the default level.
+	// Custom ("To customize or reorder the information VoiceOver provides
+	// (for example, to hear Status first), choose Custom") says the
+	// control's parts (VoiceOverSpeechParts: name, value, status, role,
+	// position, description) in its Order, as focus reaches it and in the
+	// rotor and Item Chooser: Order {status, name, role} says a checkbox as
+	// "checked", "Agree", "checkbox". The zero value (no entries) keeps
+	// VoiceOver's own order. NVDA is unaffected.
+	VoiceOverControlVerbosity map[string]VoiceOverControlSetting
 	// VoiceOverStatusChanges is VoiceOver Utility's Verbosity >
 	// Announcements > "When status text changes under VoiceOver cursor", for
 	// a preset that perceives the focused element: the zero value is Speak
@@ -428,6 +442,7 @@ func Validate(p Preset) error {
 		}
 	}
 	errs = append(errs, validateVoiceOverText(p)...)
+	errs = append(errs, validateVoiceOverControls(p)...)
 	errs = append(errs, validateVoiceOverAnnouncements(p)...)
 	errs = append(errs, validateVoiceOverHints(p)...)
 	errs = append(errs, validateVoiceOverWeb(p)...)

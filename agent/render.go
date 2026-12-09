@@ -364,6 +364,7 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 	case preset.VoiceOverSpeechVerbosityMedium, preset.VoiceOverSpeechVerbosityLow:
 		lines = append(lines, fmt.Sprintf(`VoiceOver's default speech verbosity is %q, but this simulation speaks as at "high" (Apple doesn't document what the lower levels leave out): unchanged speech is not a defect of the page.`, p.VoiceOverSpeechVerbosity))
 	}
+	lines = append(lines, voiceOverControlDiffLines(p)...)
 	switch p.VoiceOverTypingEcho {
 	case preset.VoiceOverTypingCharacters:
 		lines = append(lines, `VoiceOver's typing echo is "characters": it says each typed character, not the word it finishes.`)
@@ -429,6 +430,31 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 		return ""
 	}
 	return "VoiceOver's verbosity settings here differ from its defaults. " + strings.Join(lines, " ")
+}
+
+// voiceOverControlDiffLines says which controls p sets a verbosity of their
+// own for in VoiceOver's Verbosity > Speech > "Additional options", in
+// preset.VoiceOverControls' order: a custom order as it is spoken, a Low or
+// Medium level as kept but spoken as at High. Default and High say nothing.
+func voiceOverControlDiffLines(p preset.Preset) []string {
+	var lines []string
+	for _, c := range preset.VoiceOverControls() {
+		set, ok := p.VoiceOverControlVerbosity[c]
+		if !ok {
+			continue
+		}
+		switch set.Verbosity {
+		case preset.VoiceOverControlCustom:
+			parts := make([]string, len(set.Order))
+			for i, part := range set.Order {
+				parts[i] = string(part)
+			}
+			lines = append(lines, fmt.Sprintf(`VoiceOver speaks a %s in a custom order (Additional options): %s, as focus reaches it, then its key shortcuts; the rotor and Item Chooser list its name and role in that order. A part not listed isn't said.`, c, strings.Join(parts, ", ")))
+		case preset.VoiceOverControlLow, preset.VoiceOverControlMedium:
+			lines = append(lines, fmt.Sprintf(`VoiceOver's speech verbosity for a %s is %q (Additional options), but this simulation speaks it as at "high" (Apple doesn't document what the lower levels leave out): unchanged speech is not a defect of the page.`, c, set.Verbosity))
+		}
+	}
+	return lines
 }
 
 // voiceOverAnnounceDiffGuide says which of VoiceOver's Verbosity >

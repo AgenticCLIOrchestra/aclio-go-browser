@@ -82,6 +82,9 @@ type announcer struct {
 	// voText are VoiceOver's Verbosity > Text settings, as the preset set them
 	// and its Verbosity rotor (VO+V) changed them (voverbosity.go).
 	voText voTextSettings
+	// voControls are VoiceOver's Verbosity > Speech > "Additional options",
+	// by control, as the preset set them (SetVoiceOverControlVerbosity).
+	voControls map[string]preset.VoiceOverControlSetting
 	// voAnnounce are VoiceOver's Verbosity > Announcements settings for
 	// changes under its cursor, as the preset set them (vocursorchange.go).
 	voAnnounce voAnnounceSettings
@@ -818,7 +821,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 		return nil
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
-		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, helpTags: b.voiceOverHelpTags, voLoad: b.voiceOverLoad, voText: b.voiceOverText,
+		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, helpTags: b.voiceOverHelpTags, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
 		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, gate: newDialogGate()}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {

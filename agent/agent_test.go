@@ -553,12 +553,18 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	p.VoiceOverMisspelled = preset.VoiceOverMisspelledSpeak
 	p.VoiceOverNumbers = preset.VoiceOverNumbersDigits
 	p.VoiceOverSpeechVerbosity = preset.VoiceOverSpeechVerbosityLow
+	p.VoiceOverControlVerbosity = map[string]preset.VoiceOverControlSetting{
+		preset.VoiceOverControlCheckbox: {Verbosity: preset.VoiceOverControlCustom, Order: []preset.VoiceOverSpeechPart{preset.VoiceOverPartStatus, preset.VoiceOverPartName, preset.VoiceOverPartRole}},
+		preset.VoiceOverControlLink:     {Verbosity: preset.VoiceOverControlMedium},
+	}
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
 		"VoiceOver's verbosity settings here differ from its defaults.",
 		`VoiceOver's default speech verbosity is "low", but this simulation speaks as at "high"`,
+		`VoiceOver speaks a checkbox in a custom order (Additional options): status, name, role`,
+		`VoiceOver's speech verbosity for a link is "medium" (Additional options), but this simulation speaks it as at "high"`,
 		"VoiceOver's punctuation level is All here",
 		`VoiceOver's typing echo is "words"`,
 		`VoiceOver says "cap" before a capital letter`,
@@ -590,6 +596,10 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	p.VoiceOverMisspelled = preset.VoiceOverMisspelledDoNothing
 	p.VoiceOverNumbers = preset.VoiceOverNumbersWords
 	p.VoiceOverSpeechVerbosity = preset.VoiceOverSpeechVerbosityHigh
+	p.VoiceOverControlVerbosity = map[string]preset.VoiceOverControlSetting{
+		preset.VoiceOverControlCheckbox: {Verbosity: preset.VoiceOverControlDefault},
+		preset.VoiceOverControlLink:     {Verbosity: preset.VoiceOverControlHigh},
+	}
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
 	}
