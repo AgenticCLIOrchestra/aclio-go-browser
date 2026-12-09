@@ -23,23 +23,21 @@ import (
 // enter and leave an equation's parts (low confidence: Apple documents no
 // Mac math navigation).
 //
-//   - A <math> (Chromium's MathMLMath) is one item, said "math", then its
-//     expression in words (voMathExpr): x² is "x squared", a fraction "a over
-//     b", a square root "square root of y", a subscript "z sub 1". So say
-//     the VoiceOver cursor, focus speech, VO-A and the Item Chooser
-//     ("math x squared"). Its hint is the group's: "To start interacting
-//     with the items in this math, press Control-Option-Shift-Down Arrow."
-//   - VO-Shift-Down interacts with it: its top-level parts are the items
-//     (a <math> or row with one child is that child's parts: x²'s are its
-//     base and exponent), VO-Right / VO-Left step through them, staying in
-//     it (the boundary sound at its ends), each said in the same words as
-//     its place in the expression has it ("x", "squared"; "a", "over b").
-//     VO-Shift-Down on a part with parts of its own (a fraction, a root, a
-//     row) goes one level deeper, VO-Shift-Up back out.
+// The cursor (voTreeKindOf): a <math> is one item of the walk (VO-Right
+// steps over it, as table item grouping does a table: voFlat), a group
+// VO-Shift-Down interacts with. Inside, its parts are in order: a
+// fraction's numerator then denominator, a script's base then its scripts,
+// a root's radicand (then its index), a row's elements. A layout element
+// that is its parent's only part (the <msup> in <math><msup>…) is no part
+// of its own: its parts are its parent's. A token (<mi>, <mn>, <mo>,
+// <mtext>, <ms>) is a leaf. While interacting, VO-Right / VO-Left move among
+// the parts at that level, VO-Shift-Up comes back out ("out
+// of math" from the <math>).
 //
-// The words are voWords' (low confidence: Apple publishes none of the
-// Mac's math words). MathCAT's speech is NVDA's (mathcat.go), not reused
-// here; NVDA's buffer and speech are unchanged.
+// What is spoken: a <math> and its parts are read from Chromium's tree
+// (voMathOfTree), so the cursor's walk makes no round trip per <math>; a
+// role="math" gets its expression from its data-mathml (mathMLOfBackend,
+// fetched on focus); the words (voMathWords) are VoiceOver's own, not MathCAT's.
 
 // voMathSource is a tree the math words are read from: the VoiceOver
 // cursor's (voTree) or VoiceOver's buffer (vbuf).

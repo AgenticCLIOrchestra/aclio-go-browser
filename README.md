@@ -365,6 +365,26 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   cursor reaches it and as focus enters it; an ARIA group in a list box so labelled too; medium-low confidence), one
   labelled by its `label` attribute still a group. Chromium names a `<video>` it can't play "Unable to play
   media.", which counts as a name. NVDA is unchanged ("grouping" for a video, its own abbreviation handling).
+- **Math** (`session/vomath.go`) is given to VoiceOver as Chromium's macOS accessibility gives it
+  (`ax_platform_node_cocoa.mm`): a `<math>` or `role="math"` is an `AXGroup` with the subrole `AXDocumentMath` and the
+  role description "math", its MathML elements groups with their parts as attributes (`AXMathFractionNumerator` /
+  `Denominator`, `AXMathRootRadicand` / `Index`, `AXMathBase`, `AXMathSubscript` / `Superscript`, `AXMathUnder` /
+  `Over`, `AXMathPostscripts` / `Prescripts`). VoiceOver reads it whole, its expression then "math" (Apple: VoiceOver
+  "says 'math' before it starts reading an equation", iOS; AppleVis on a Mac: "read in its entirety with the prefix or
+  suffix 'math'", Chrome "more or less the exact same way" as Safari): `<math><msup><mi>x</mi><mn>2</mn></msup></math>`
+  is "x squared", "math"; an `<mfrac>` "a over b", an `<msqrt>` "square root of x", an `<msub>` "x sub 1". The
+  expression of a `<math>` is read from Chromium's tree (no round trip to the page per item); a `role="math"` gets it
+  from its `data-mathml`, and with none is read by its name or text, as before. So say VO+ArrowRight / VO+ArrowLeft, VO+A,
+  focus, and the hint ("To start interacting with the items in this math, …"). A `<math>` is one item of the walk:
+  VO+ArrowRight steps over it. VO+Shift+ArrowDown interacts with it (with the interact sound), on its parts in order
+  (a fraction's numerator then denominator, a script's base then its scripts, a root's radicand then its index, a
+  row's elements; an element that is its parent's only part, the `<msup>` above, gives its parts in its place), each
+  said by its expression alone ("x", "2"); VO+ArrowRight / VO+ArrowLeft then walk them (the boundary sound at either
+  end), VO+Shift+ArrowDown on a part with parts goes into it, VO+Shift+ArrowUp comes back out ("out of math"). A
+  `role="math"` with `data-mathml` has no parts in the tree to interact with. Confidence: the structure and the "math"
+  marker are medium; Apple publishes none of the spoken words ("squared", "cubed", "super", "sub", "over", "square
+  root of", "cube root of", "root with index … of", "under", "with … above", "pre sub", "pre super"), so they are low,
+  kept in one table (`voMathWords`); they are not MathCAT's. NVDA is unchanged.
 - **VO+ArrowRight / VO+ArrowLeft** move to the next / previous item of the page in DOM order, interacting with web
   groups automatically, as VoiceOver does on a web page by default (Apple's
   [interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac); "Group items within" web tables is
