@@ -1089,7 +1089,8 @@ func VoiceOverItem(lang Language, f BrowseField) string {
 // VoiceOverItemWith is VoiceOverItem with VoiceOver's settings o: a control
 // set to Custom in "Additional options" (o.Controls) lists its name and role
 // in its order ("checkbox Agree" for role, name), leaving out either when
-// the order does (both stay when it leaves out both). The list has no
+// the order does (both stay when it leaves out both, which Validate rejects: only an
+// unvalidated preset reaches that). The list has no
 // states, so a Status first changes nothing there.
 func VoiceOverItemWith(lang Language, f BrowseField, o VoiceOverOptions) string {
 	w := voWording(lang, o)

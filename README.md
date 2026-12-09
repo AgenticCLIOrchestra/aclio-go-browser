@@ -817,8 +817,9 @@ does nothing, and the action's result says VoiceOver is off.
   names are low confidence) and says that control's parts in it, leaving out a part not listed (key shortcuts stay
   last): a checkbox with status, name, role says "checked", "Agree", "checkbox". It applies to that control's focus
   speech and its rotor and Item Chooser entry (name and role in the order), not to other controls; with no entries the
-  order is VoiceOver's own. An unknown control, level or part, a part listed twice, Custom without an `Order` or an
-  `Order` without Custom fails the preset's validation. The Verbosity rotor's result for its Verbosity list names the
+  order is VoiceOver's own. An unknown control, level or part, a part listed twice, Custom without an `Order`, an
+  `Order` without Custom or a Custom `Order` with neither name nor role fails the preset's validation. The role word
+  "out of …" names keep VoiceOver's own wording whatever the order. The Verbosity rotor's result for its Verbosity list names the
   per-control levels and orders, and the agent's prompt does too. NVDA doesn't read them: its speech is unchanged, and
   in the merged feed the items both say still pair as far as the two orders allow.
   The Text lists: Punctuation (All, Some, None), Typing Echo

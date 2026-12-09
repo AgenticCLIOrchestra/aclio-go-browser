@@ -164,7 +164,8 @@ func customOrder(controls map[string]VoiceOverControlSetting, e element) []Voice
 // validateVoiceOverControls reports each entry of p's
 // VoiceOverControlVerbosity that VoiceOver Utility couldn't have: an
 // unknown control or level, Custom without an order, an order without
-// Custom, an unknown part, a part listed twice.
+// Custom, an unknown part, a part listed twice, a Custom order with neither
+// name nor role.
 func validateVoiceOverControls(p Preset) []error {
 	var errs []error
 	keys := make([]string, 0, len(p.VoiceOverControlVerbosity))
