@@ -7,7 +7,9 @@ results, errors or "Saved". Like a real screen reader, it speaks when focus move
 as a landmark or group, then the element: its name, value, states, role,
 position such as "2 of 5", and description; VoiceOver says a native dropdown's or
 file input's value before its name: "Medium", "Size", "menu pop-up",
-"collapsed", "button") and when the focused element
+"collapsed", "button", and a multi-line field's value after its role: "Notes",
+"edit text", "Hello"; it says "blank" after the role of an empty, unlabelled
+text field: "edit text", "blank") and when the focused element
 changes (e.g. "checked" after Space on a checkbox). When nothing changed it
 says nothing. Move focus with the keyboard (Tab, Shift+Tab, arrow keys) to
 hear more.

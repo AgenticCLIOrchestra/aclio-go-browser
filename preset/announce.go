@@ -142,6 +142,16 @@ const (
 	// and TetraLogical heard "secure edit text" (macOS 15.5, Chrome 139).
 	// Medium-high confidence.
 	voSecureFieldWord = "secure edit text"
+	// voBlankWord follows the role word of a text field with no name, no
+	// value and no placeholder (isBlankTextField): TetraLogical (VoiceOver
+	// with Chrome 139, macOS 15.5, VO-mac.html), input[text]: "Announces as
+	// "edit text, blank" when there is no associated label"; a labelled one is
+	// label + "edit text". Medium confidence: one test, which doesn't say
+	// whether a placeholder silences it (here it does, being said instead).
+	voBlankWord = "blank"
+	// VoiceOverBlankWord is voBlankWord, for the session's role words alone
+	// ("out of edit text"), which aren't an announcement and don't say it.
+	VoiceOverBlankWord = voBlankWord
 	// voFileUploadWord is a file input's, as TetraLogical heard it. Medium
 	// confidence.
 	voFileUploadWord = "file upload button"
@@ -589,8 +599,10 @@ func progressPercent(value string, valueMin, valueMax *float64) (string, bool) {
 // announceElement is e announced in full: name, value (voiceOverValue; an
 // empty field's placeholder in its place; a native <select>'s, a file
 // input's and a meter's value comes before the name: "Medium, Size, menu
-// pop-up, collapsed, button"; a meter named by aria-labelledby says none),
-// states, role, a table's size, a table cell's
+// pop-up, collapsed, button"; a meter named by aria-labelledby says none;
+// a multi-line text field's comes after the role, valueLast), states, role
+// ("blank" after it for an unnamed, empty text field, isBlankTextField), a
+// table's size, a table cell's
 // headers and coordinates (after before, the cell spoken before it, nil for
 // none: see cellSpeechVoiceOver), a header's sort direction
 // (sortSpeechVoiceOver), position, description, key shortcuts
@@ -616,7 +628,7 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 		}
 	} else {
 		out = appendNonEmpty(out, e.name)
-		if value != e.name {
+		if value != e.name && !valueLast(e) {
 			out = appendNonEmpty(out, value)
 		}
 	}
@@ -627,7 +639,14 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 		out = appendNonEmpty(out, p)
 	}
 	out = append(out, stateWords(e, w)...)
-	out = appendNonEmpty(out, roleWord(e, w), tableSizeVoiceOver(e.role, e.tableRows, e.tableColumns))
+	out = appendNonEmpty(out, roleWord(e, w))
+	if valueLast(e) && value != e.name {
+		out = appendNonEmpty(out, value)
+	}
+	if isBlankTextField(e) {
+		out = append(out, voBlankWord)
+	}
+	out = appendNonEmpty(out, tableSizeVoiceOver(e.role, e.tableRows, e.tableColumns))
 	out = append(out, cellSpeechVoiceOver(e, before, !w.noCellNumbers, !w.noRowHeader)...)
 	out = appendNonEmpty(out, sortSpeechVoiceOver(e))
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
@@ -660,6 +679,39 @@ func appendKeyShortcutsVoiceOver(out []string, e element) []string {
 // modelled as a name (Chromium gives a meter none), so only the value says.
 func valueFirst(e element) bool {
 	return isSelect(e) || isFileInput(e) || isMeter(e)
+}
+
+// valueLast reports whether VoiceOver says e's value after its role word: a
+// multi-line text field's (a <textarea>, AXState.Multiline). TetraLogical
+// (VoiceOver with Chrome 139, macOS 15.5, VO-mac.html), textarea: "Announced
+// as accessible name (if present) + "edit text", followed by the value if
+// there is any text in the edit field". Medium-low confidence: no Apple
+// document, and TetraLogical gives no value order for a single-line input,
+// which keeps name, value, role.
+func valueLast(e element) bool {
+	return e.state.Multiline && isTextField(e)
+}
+
+// isTextField reports whether e is a text field VoiceOver says "edit text"
+// (or its input type's word) for: a textbox, a searchbox or an editable combo
+// box.
+func isTextField(e element) bool {
+	switch e.role {
+	case "textbox", "searchbox":
+		return true
+	case "combobox":
+		return e.state.Editable
+	}
+	return false
+}
+
+// isBlankTextField reports whether VoiceOver says voBlankWord after e's role
+// word: a text field (isTextField) with no name, no value and no placeholder.
+// A password field (AXState.Protected) doesn't: VoiceOver never reveals its
+// text, and TetraLogical says nothing of "blank" for it.
+func isBlankTextField(e element) bool {
+	return isTextField(e) && !e.state.Protected &&
+		e.name == "" && e.value == "" && deref(e.state.Placeholder) == ""
 }
 
 // isMeter reports whether e is a meter (a <meter> or role=meter).

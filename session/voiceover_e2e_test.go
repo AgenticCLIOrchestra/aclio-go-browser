@@ -2054,7 +2054,7 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	// starts over.
 	do(t, b, typeText("#t", "ab\ncd"), press("ArrowLeft"))
 	browseStep(t, b)
-	voOnly("VO+Fn+F4", []string{"Notes", "ab\ncd", "edit text"})
+	voOnly("VO+Fn+F4", []string{"Notes", "edit text", "ab\ncd"}) // a textarea's value after its role
 	voOnly("VO+Fn+F4", []string{"line 2, column 2"})
 	voOnly("VO+Fn+4", []string{"line 2, column 2"})
 	step("ArrowLeft")
