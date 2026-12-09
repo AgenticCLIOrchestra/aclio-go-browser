@@ -695,7 +695,7 @@ shortcut fires, so `press` performs them, once NVDA has declined the key (input 
 dialogs and sleep mode's wake key come first), as Chrome's `accelerator_table.cc` binds them: Alt+ArrowLeft /
 Alt+ArrowRight go back / forward (Playwright's `GoBack` / `GoForward`), F5 and Control+R reload, Control+F5,
 Control+Shift+R and Shift+F5 reload ignoring the cache, Control+Tab / Control+PageDown and Control+Shift+Tab / Control+PageUp go to
-the next / previous tab, wrapping round, Control+1 … 8 (or Control+Numpad1 … 8) to that tab, Control+9 (Control+Numpad9) to the last one, and Control+W or Control+F4 close the
+the next / previous tab, wrapping round, Control+1 … 8 to that tab, Control+9 to the last one (the numpad digits too, but only with Num Lock on, where they are Control+1 … 9; off, the numpad sends End, arrows and so on, which Chrome doesn't bind), and Control+W or Control+F4 close the
 active tab. The action's result says what Chrome did (`Chrome went back to "Doc" (…)`, `Chrome switched to tab 1 of 2,
 …`), or why nothing happened: no history entry that way, no such tab, already on it, or Control+W on the only tab
 (Chrome would close its window; here the tab stays). What the screen readers say is what they say for the same change
@@ -704,7 +704,7 @@ cursor kept per address; VoiceOver's "<title>", "HTML content" while NVDA is in 
 `tabSwitch` / `tabClose` (`switchTab` / `closeTab`). As in Chrome, a page's keydown handler can cancel the keys Chrome
 doesn't reserve (back, forward, the reloads, Control+1 … 9: the key reaches the page first, and Chrome acts only if
 `preventDefault` wasn't called), but never the reserved ones (Control+Tab, Control+Shift+Tab, Control+PageDown,
-Control+PageUp, Control+W: `IsReservedCommandOrKey`'s `kReservedCommandIds`), which don't reach the page. In input help
+Control+PageUp, Control+W, Control+F4: `IsReservedCommandOrKey`'s `kReservedCommandIds`), which don't reach the page. In input help
 the key is only named; passed through (NVDA+F2) it reaches Chrome; asleep, the page loads unheard and NVDA meets it on
 waking. These are the Windows keys: the Mac's (Command+[ and so on) are not simulated, and VoiceOver's keys are
 unchanged. `Blind()`, which has no `goTo`, can so go back, forward and reload.

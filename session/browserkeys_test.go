@@ -32,9 +32,6 @@ func TestBrowserKey(t *testing.T) {
 		{"Control+W", browserKeyCmd{cmd: cmdCloseTab}, true},
 		{"Shift+F5", browserKeyCmd{cmd: cmdReloadIgnoreCache}, false},
 		{"Control+F4", browserKeyCmd{cmd: cmdCloseTab}, true},
-		{"Control+Numpad1", browserKeyCmd{cmd: cmdSelectTab, tab: 1}, false},
-		{"Control+Numpad8", browserKeyCmd{cmd: cmdSelectTab, tab: 8}, false},
-		{"Control+Numpad9", browserKeyCmd{cmd: cmdLastTab}, false},
 	} {
 		got, ok := browserKey(c.key)
 		if !ok || got != c.want {
@@ -49,6 +46,8 @@ func TestBrowserKey(t *testing.T) {
 		"r", "Alt+r", "Control+Alt+r", "Tab", "Shift+Tab", "Control+Shift+PageDown", "Control+0", "1",
 		"Alt+1", "Control+Shift+1", "w", "Control+Shift+W", "Meta+ArrowLeft", "Command+[", "Command+r",
 		"VO+ArrowLeft",
+		// Num Lock must be on for the numpad digits (numLockPress makes them Control+1 …); off, they are End, arrows …
+		"Control+Numpad1", "Control+Numpad8", "Control+Numpad9",
 	} {
 		if got, ok := browserKey(k); ok {
 			t.Errorf("browserKey(%q) = %+v, want no browser key", k, got)

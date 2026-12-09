@@ -26,7 +26,7 @@ import (
 // its command only when the page's keydown didn't call preventDefault;
 // reserved keys never reach the page (BrowserCommandController::
 // IsReservedCommandOrKey, accelerator_table.cc's kReservedCommandIds:
-// IDC_CLOSE_TAB, IDC_SELECT_NEXT_TAB, IDC_SELECT_PREVIOUS_TAB,
+// IDC_CLOSE_TAB (Control+W, Control+F4), IDC_SELECT_NEXT_TAB, IDC_SELECT_PREVIOUS_TAB,
 // IDC_CYCLE_TO_NEXT_TAB and IDC_CYCLE_TO_PREV_TAB among them; not
 // IDC_BACK, IDC_FORWARD, IDC_RELOAD, IDC_RELOAD_BYPASSING_CACHE,
 // IDC_SELECT_TAB_0 … 7 or IDC_SELECT_LAST_TAB).
@@ -73,7 +73,10 @@ func (c browserKeyCmd) reserved() bool {
 // Control+Tab / Control+PageDown and Control+Shift+Tab / Control+PageUp
 // (next / previous tab), Control+1 … 8 (that tab), Control+9 (the last
 // tab) and Control+W or Control+F4 (close the tab); also Shift+F5 (reload
-// ignoring the cache) and Control+Numpad1 … 9 (as Control+1 … 9).
+// ignoring the cache). Control+Numpad1 … 9 aren't here: with Num Lock off
+// (as the session starts) the numpad sends End, arrow keys and so on, which
+// Chrome doesn't bind, and with it on numLockPress already turns them into
+// Control+1 … 9.
 func browserKey(s string) (browserKeyCmd, bool) {
 	k := parseKey(s)
 	if k.meta || k.nvda || k.vo || k.cmd || k.fn || k.numLock {
@@ -117,7 +120,7 @@ func browserKey(s string) (browserKeyCmd, bool) {
 		case "w", "keyw", "f4":
 			return browserKeyCmd{cmd: cmdCloseTab}, true
 		}
-		digit := strings.TrimPrefix(strings.TrimPrefix(base, "digit"), "numpad")
+		digit := strings.TrimPrefix(base, "digit")
 		if len(digit) == 1 && digit[0] >= '1' && digit[0] <= '9' {
 			if digit == "9" {
 				return browserKeyCmd{cmd: cmdLastTab}, true
