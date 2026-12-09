@@ -44,9 +44,8 @@ type State struct {
 //
 // VoiceOverCutOff marks the same for VoiceOver: in the same batch of
 // actions, a key VoiceOver gets (a VO key, a typed character, Control), the
-// VoiceOver cursor or focus landing on another item, or a high-priority
-// announcement (an assertive live region, a high-priority or interrupting
-// ariaNotify) came straight after it.
+// VoiceOver cursor or focus landing on another item, an assertive live
+// region or an ariaNotify with priority "high" came straight after it.
 type Announcement struct {
 	Text            string `json:"text"`
 	VoiceOver       bool   `json:"voiceOver"`

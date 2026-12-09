@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.237.2] - 2026-12-09
+
+### Fixed
+- VoiceOver's live-region and `ariaNotify` handling now follows Chromium's macOS code (`BrowserAccessibilityManagerMac`, https://raw.githubusercontent.com/chromium/chromium/main/ui/accessibility/platform/browser_accessibility_manager_mac.mm). Before, the README and comments said Chrome posts a live region to VoiceOver as an announcement with a priority, and `ariaNotify`'s `interrupt` cut VoiceOver off
+  - A live region's change in an ordinary Chrome window is the native `kAXLiveRegionChangedNotification` on the changed node (20 ms later, `kLiveRegionChangeIntervalMS`, and only if the node is still there), with no text and no priority; an alert posts `kAXLiveRegionCreatedNotification` first. Chromium posts a live region as an announcement (`PostAnnouncementNotification`, assertive at `NSAccessibilityPriorityHigh`) only in an app-shim (PWA) window. An assertive region cutting VoiceOver off and a polite one queuing is now given as VoiceOver's own reading of `AXARIALive`, at lower confidence. What VoiceOver says for live regions is unchanged
+  - `ariaNotify` is still an announcement, but `FireAriaNotificationEvent` maps only its priority (`"high"` to `NSAccessibilityPriorityHigh`, else `NSAccessibilityPriorityMedium`) and never reads `interrupt`. So `{ interrupt: "all" }` or `{ interrupt: "pending" }` without `priority: "high"` no longer cuts VoiceOver off: it's queued. NVDA is unchanged, still cutting off for them
+  - `Preset.VoiceOverWebAnnouncementsOff` still silences both live regions and `ariaNotify`, as Apple's "speak automatic updates on webpages" covers both; the README no longer says Chrome delivers them the same way
+- `TestE2EAriaNotify`'s VoiceOver assertions for `interrupt: "all"` and `interrupt: "pending"` alone now expect no cut-off. README (VoiceOver's cut-off speech, "Enable Web Announcements") and the comments in `session/interrupt.go`, `session/arianotify.go`, `session/announcer.go` and `preset/state.go` are updated, and so is the agent guide (`agent/SCREEN_READER.md`), whose VoiceOver cut-off now includes a high-priority `ariaNotify`
+
 ## [0.237.1] - 2026-12-09
 
 ### Fixed
@@ -2980,6 +2989,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.237.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.1...v0.237.2
 [0.237.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.0...v0.237.1
 [0.237.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.236.0...v0.237.0
 [0.236.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.235.0...v0.236.0

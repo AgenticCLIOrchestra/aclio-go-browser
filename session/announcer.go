@@ -1006,9 +1006,10 @@ func processLocked(a *announcer) {
 						if it.NVDA && k < len(nv) {
 							politeness, k = nv[k].Politeness, k+1
 						}
-						// An assertive region is VoiceOver's high priority
-						// announcement: it cuts off what VoiceOver was saying
-						// (interrupt.go); a polite one is queued.
+						// Chromium posts kAXLiveRegionChangedNotification with
+						// no priority; VoiceOver reads AXARIALive itself, an
+						// assertive region cutting off what it was saying
+						// (interrupt.go) and a polite one queued.
 						if it.VoiceOver && voPoliteness[i] == "assertive" {
 							voHighPriority(a)
 						}

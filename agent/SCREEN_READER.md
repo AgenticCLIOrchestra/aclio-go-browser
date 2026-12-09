@@ -327,7 +327,8 @@ included. Shift alone pauses it, and Shift again, before NVDA says anything
 new, resumes it; speech paused and never resumed isn't heard. VoiceOver's feed marks its
 own the same way: VoiceOver cuts itself off when it gets a key (a VO key, a
 typed character) or its cursor or focus lands on another item, and when an
-urgent announcement (an assertive live region or alert) comes.
+urgent announcement (an assertive live region or alert, or an `ariaNotify`
+with priority "high") comes. `interrupt` alone doesn't cut VoiceOver off.
 
 The keyboard has Caps Lock, Num Lock and Scroll Lock, all off to start with.
 Pressing one toggles it, and NVDA says its new state ("caps lock on", "num
