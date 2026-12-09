@@ -250,6 +250,11 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		// types its other case; Num Lock on, a numpad key its digit (see
 		// togglekeys.go).
 		pressed := numLockPress(b, capsLockPress(b, key))
+		// Chrome's own keys (back, forward, reload, the tab keys), which
+		// NVDA lets through to Chrome (see browserkeys.go).
+		if c, ok := browserKey(pressed); ok {
+			return pressBrowserKey(b, c, pressed, echoKey, result)
+		}
 		return result, pressInField(b, echoKey, func() error { return keyboard.Press(pressed) })
 	case action.Wait:
 		page.WaitForTimeout(float64(d.Milliseconds))

@@ -898,7 +898,9 @@ you are told so.`,
 		lines, sel := preset.NVDALinesPerPageOf(set), preset.NVDAMaxSelectionReportingLengthOf(set)
 		text += `
 
-When a new page loads (after goTo, a link, a reload), NVDA switches to
+When a new page loads (after goTo, a link, a reload, or Chrome's own
+Alt+ArrowLeft / Alt+ArrowRight back / forward and F5 reload, which NVDA
+lets through in every mode), NVDA switches to
 "Browse" mode by itself, as it does for every page: it says the page's title
 and reads the page from the top (say all; a key you press cuts it off), or
 goes to "Focus" mode if the page put focus in a field. Back on a page you

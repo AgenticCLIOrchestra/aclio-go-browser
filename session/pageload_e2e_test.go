@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -289,5 +290,135 @@ func TestE2EVoiceOverPageLoad(t *testing.T) {
 		"bullet", "Apples", "1 of 2", "bullet", "Pears", "2 of 2", "Top", "link", "Go", "button"})
 	if _, vo, results := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{voSoundBoundary}) || len(results) != 1 || !strings.Contains(results[0], "last item") {
 		t.Errorf("VO+ArrowRight after reading the page: VoiceOver %q, result %q, want the cursor on the last item", vo, results)
+	}
+}
+
+// Chrome's own keys, which NVDA binds nowhere and lets through to Chrome
+// (browserkeys.go): Alt+ArrowLeft and Alt+ArrowRight go back and forward,
+// F5 reloads, each heard as the page load NVDA meets (a revisit starting
+// where the cursor was left); the tab keys switch tabs as tabSwitch and
+// tabClose do. A page's keydown can cancel back and reload, not the tab
+// keys; in input help the key is only named; passed through (NVDA+F2) it
+// reaches Chrome; asleep, the page loads unheard until NVDA wakes.
+func TestE2EBrowserKeys(t *testing.T) {
+	e2e(t)
+	srv := liveServer(t)
+	b := openAnnouncing(t, srv, "/blank")
+	browseStep(t, b, goTo(srv.URL+"/doc"))
+	browseStep(t, b, press("Control+Home"), press("ArrowDown"))
+	// Following a link to /spaces, the cursor left on /doc's second line.
+	browseStep(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<a id="away" href="/spaces">Away</a>')`))
+	browseStep(t, b, js(`document.getElementById('away').click()`), action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 300}})
+	if !strings.HasSuffix(b.active.URL(), "/spaces") {
+		t.Fatalf("following the link: at %s", b.active.URL())
+	}
+
+	nvda, vo, results := browseStep(t, b, press("Alt+ArrowLeft"))
+	if want := append([]string{"Doc"}, append([]string{"main landmark"}, docSayAll[4:]...)...); !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+		t.Errorf("Alt+ArrowLeft: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver off", nvda, vo, want)
+	}
+	if !strings.HasSuffix(b.active.URL(), "/doc") || len(results) != 1 || !strings.Contains(results[0], `Chrome went back to "Doc"`) {
+		t.Errorf("Alt+ArrowLeft: at %s, results %q", b.active.URL(), results)
+	}
+	_, _, results = browseStep(t, b, press("Alt+ArrowRight"))
+	if !strings.HasSuffix(b.active.URL(), "/spaces") || len(results) != 1 || !strings.Contains(results[0], `Chrome went forward to "Spaces"`) {
+		t.Errorf("Alt+ArrowRight: at %s, results %q", b.active.URL(), results)
+	}
+	if _, _, results = browseStep(t, b, press("Alt+ArrowRight")); len(results) != 1 || !strings.Contains(results[0], "no next page") {
+		t.Errorf("Alt+ArrowRight at the end of the history: results %q", results)
+	}
+	browseStep(t, b, press("Alt+ArrowLeft"))
+
+	// F5: a new document, read from the cursor as on any reload.
+	browseStep(t, b, js(`window.marker = 1`))
+	nvda, _, results = browseStep(t, b, press("F5"))
+	if v, _ := b.active.Evaluate(`() => window.marker === undefined`); v != true {
+		t.Errorf("F5 didn't reload the page")
+	}
+	if len(nvda) < 2 || nvda[0] != "Doc" || len(results) != 1 || !strings.Contains(results[0], `Chrome reloaded "Doc"`) {
+		t.Errorf("F5: NVDA %q, results %q, want the page load", nvda, results)
+	}
+
+	// Passed through (NVDA+F2), the key reaches Chrome all the same.
+	browseStep(t, b, js(`window.marker = 1`), press("NVDA+F2"))
+	_, _, results = browseStep(t, b, press("F5"))
+	if v, _ := b.active.Evaluate(`() => window.marker === undefined`); v != true || len(results) != 1 || !strings.Contains(results[0], "passed this key") || !strings.Contains(results[0], `Chrome reloaded "Doc"`) {
+		t.Errorf("F5 passed through: reloaded %v, results %q", v, results)
+	}
+
+	// The page cancels Alt+ArrowLeft and F5: Chrome stays put. It can't
+	// cancel Control+Tab (reserved).
+	browseStep(t, b, js(`window.marker = 1; addEventListener('keydown', (e) => { if ((e.altKey && e.key === 'ArrowLeft') || e.key === 'F5' || e.key === 'Tab') e.preventDefault() })`))
+	nvda, _, results = browseStep(t, b, press("Alt+ArrowLeft"), press("F5"))
+	if v, _ := b.active.Evaluate(`() => window.marker === 1`); v != true || !strings.HasSuffix(b.active.URL(), "/doc") {
+		t.Errorf("cancelled keys: at %s, reloaded or gone", b.active.URL())
+	}
+	if len(nvda) != 0 || len(results) != 2 || !strings.Contains(results[0], "cancelled Alt+ArrowLeft") || !strings.Contains(results[1], "cancelled F5") {
+		t.Errorf("cancelled keys: NVDA %q, results %q", nvda, results)
+	}
+
+	// A focused frame's handler cancels F5 as well: its keydown doesn't
+	// reach the top window, but Chrome asks the focused frame.
+	if _, err := b.active.Evaluate(`() => new Promise((resolve) => {
+	  const f = document.createElement('iframe');
+	  f.id = 'cancelframe';
+	  f.srcdoc = '<input id="i" onkeydown="if (event.key===\'F5\') event.preventDefault()">';
+	  f.onload = () => { f.contentDocument.getElementById('i').focus(); resolve(true); };
+	  document.body.appendChild(f);
+	})`); err != nil {
+		t.Fatal(err)
+	}
+	_, _, results = browseStep(t, b, press("F5"))
+	if v, _ := b.active.Evaluate(`() => window.marker === 1`); v != true || len(results) != 1 || !strings.Contains(results[0], "cancelled F5") {
+		t.Errorf("F5 cancelled in a frame: reloaded %v, results %q", v, results)
+	}
+	_, _ = b.active.Evaluate(`() => { document.getElementById('cancelframe').remove(); document.activeElement.blur() }`)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+
+	// Input help: the key is named, nothing else happens.
+	browseStep(t, b, press("NVDA+1"))
+	nvda, _, results = browseStep(t, b, press("Alt+ArrowLeft"))
+	if !reflect.DeepEqual(nvda, []string{"alt plus left arrow"}) || !strings.HasSuffix(b.active.URL(), "/doc") || len(results) != 1 || !strings.Contains(results[0], "described this key") {
+		t.Errorf("Alt+ArrowLeft in input help: NVDA %q, at %s, results %q", nvda, b.active.URL(), results)
+	}
+	browseStep(t, b, press("NVDA+1"))
+
+	// The tab keys, as TestE2ETabSwitchNVDA's tabSwitch: back in the first
+	// tab (Control+Tab wrapping round), the mode's sound, "Doc document"
+	// and the cursor's line.
+	browseStep(t, b, press("Control+Home"), press("ArrowDown"), press("ArrowDown"))
+	line, _, _ := browseStep(t, b, press("ArrowDown"))
+	browseStep(t, b, action.Action{Type: action.TypeTabOpen, Data: action.TabOpen{}}, goTo(srv.URL+"/paras"), nvdaMode(action.NVDAModeFocus))
+	nvda, vo, results = browseStep(t, b, press("Control+Tab"))
+	if want := append([]string{"(sound: browse mode)", "Doc", "document"}, line...); !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+		t.Errorf("Control+Tab: NVDA %q, VoiceOver %q, want NVDA %q, VoiceOver off", nvda, vo, want)
+	}
+	if len(results) != 1 || !strings.Contains(results[0], `Chrome switched to tab 1 of 2, "Doc"`) {
+		t.Errorf("Control+Tab: results %q", results)
+	}
+	if _, _, results = browseStep(t, b, press("Control+1")); len(results) != 1 || !strings.Contains(results[0], "already the active tab") {
+		t.Errorf("Control+1 on tab 1: results %q", results)
+	}
+	if _, _, results = browseStep(t, b, press("Control+9")); len(results) != 1 || !strings.Contains(results[0], "switched to tab 2 of 2") {
+		t.Errorf("Control+9: results %q", results)
+	}
+	if _, _, results = browseStep(t, b, press("Control+W")); len(results) != 1 || !strings.Contains(results[0], "Chrome closed tab 2; now on tab 1 of 1") || len(b.context.Pages()) != 1 {
+		t.Errorf("Control+W: results %q, %d tabs", results, len(b.context.Pages()))
+	}
+	if _, _, results = browseStep(t, b, press("Control+W")); len(results) != 1 || !strings.Contains(results[0], "only tab") || len(b.context.Pages()) != 1 {
+		t.Errorf("Control+W on the only tab: results %q, %d tabs", results, len(b.context.Pages()))
+	}
+
+	// Asleep, Control+Shift+R (which the page doesn't cancel) reloads,
+	// ignoring the cache, unheard; waking, NVDA meets the new document.
+	browseStep(t, b, press("NVDA+Shift+S"))
+	if nvda, _, results = browseStep(t, b, press("Control+Shift+R")); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "ignoring its cache") {
+		t.Errorf("Control+Shift+R asleep: NVDA %q, results %q, want silence", nvda, results)
+	}
+	if v, _ := b.active.Evaluate(`() => window.marker === undefined`); v != true {
+		t.Errorf("Control+Shift+R didn't reload the page")
+	}
+	if nvda, _, _ = browseStep(t, b, press("NVDA+Shift+S")); len(nvda) < 2 || nvda[0] != "Sleep mode off" || !slices.Contains(nvda, "Doc") {
+		t.Errorf("waking after the reload: NVDA %q, want Sleep mode off and the page load", nvda)
 	}
 }

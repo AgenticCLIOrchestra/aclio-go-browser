@@ -152,10 +152,23 @@ while interacting, at the caret when the field is focused, else from its
 start ("blank" for an empty line); a password field says nothing. The text keys are in VoiceOver's feed alone: NVDA's is
 empty for them, and the page gets none of the keys. A slider's or stepper's new value is heard by NVDA too, except a native number input's, which NVDA leaves to editing, as for the Actions menu's Increment.
 
-When a new page loads (after goTo, a link, a reload) without the page putting
+When a new page loads (after goTo, a link, a reload, Alt+ArrowLeft) without the page putting
 focus on an element, VoiceOver moves its VoiceOver cursor to the page and says
 its title, then "HTML content" (VoiceOver's alone; NVDA has its own page load
 speech).
+
+Chrome's own keys work with the press action, as on Windows (NVDA keeps none
+of them, so they reach Chrome): Alt+ArrowLeft / Alt+ArrowRight go back /
+forward in the tab's history, F5 or Control+R reloads the page and
+Control+F5, Control+Shift+R or Shift+F5 reloads it ignoring the cache, Control+Tab or
+Control+PageDown goes to the next tab and Control+Shift+Tab or
+Control+PageUp to the previous one (wrapping round), Control+1 to
+Control+8 go to that tab and Control+9 to the last one (the numpad digits too, only with Num Lock on), and Control+W or Control+F4
+closes the tab (not the only one). The result says what Chrome did
+("Chrome went back to …"), or why nothing happened (no page to go back to,
+or the page's own key handler cancelled it: a page can cancel back,
+forward, reload and Control+1-9, not the other tab keys). You then hear
+the new page load, or the tab you are in, as after goTo or tabSwitch.
 
 A same-page link (such as "Skip to content", or a script changing the page's
 #fragment) doesn't load a new page. NVDA moves its reading cursor to the link's
