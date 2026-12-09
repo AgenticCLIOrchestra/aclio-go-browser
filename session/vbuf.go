@@ -729,13 +729,30 @@ func axEditable(n cdpAXNode) bool {
 	return false
 }
 
+// inMenu reports whether node i's nearest ancestor that the tree names (not
+// ignored, not a plain generic wrapper) has role "menu".
+func inMenu(b *vbuf, i int) bool {
+	for p := b.nodes[i].parent; p >= 0; p = b.nodes[p].parent {
+		n := b.nodes[p].ax
+		if n.Ignored {
+			continue
+		}
+		r := axFromNode(n).Role
+		if r == nil || *r == "generic" || *r == "none" || *r == "" {
+			continue
+		}
+		return *r == "menu"
+	}
+	return false
+}
+
 func browseField(b *vbuf, i int) preset.BrowseField {
 	n := b.nodes[i].ax
 	if n.Ignored {
 		return preset.BrowseField{}
 	}
 	ax := axFromNode(n)
-	f := preset.BrowseField{AXState: ax.State}
+	f := preset.BrowseField{AXState: ax.State, InMenu: inMenu(b, i)}
 	if ax.Role != nil {
 		f.Role = *ax.Role
 	}

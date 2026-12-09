@@ -71,6 +71,7 @@ func TestAnnounceLanguages(t *testing.T) {
 }
 
 func TestAnnounceRoles(t *testing.T) {
+	inMenu := []ContextItem{{Role: "menu"}}
 	for _, c := range []struct {
 		fe   *FocusedElement
 		want []string
@@ -89,12 +90,14 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Share"), AXState: AXState{HasPopup: ptr("dialog")}}, []string{"Share", "dialog pop-up", "button"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Pick"), AXState: AXState{HasPopup: ptr("listbox")}}, []string{"Pick", "list box pop-up", "button"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("More"), AXState: AXState{HasPopup: ptr("true")}}, []string{"More", "menu pop-up", "button"}},
-		// A menu item that opens a submenu is VoiceOver's "submenu"
-		// (voSubmenuWord), with no popup state; one without stays "menu item".
-		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Facts"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(false)}}, []string{"Facts", "collapsed", "submenu"}},
-		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Facts"), AXState: AXState{HasPopup: ptr("true"), Expanded: ptr(true)}}, []string{"Facts", "expanded", "submenu"}},
-		{&FocusedElement{Role: ptr("menuitemcheckbox"), Name: ptr("Ruler"), AXState: AXState{HasPopup: ptr("menu")}}, []string{"Ruler", "submenu"}},
-		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), AXState: AXState{HasPopup: ptr("false")}}, []string{"Open", "menu item"}},
+		// A menuitem in a menu that opens a submenu is VoiceOver's "submenu"
+		// (voSubmenuWord), with no popup state; one without, one in a menu bar
+		// and a menuitemcheckbox stay as they were.
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Facts"), Context: inMenu, AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(false)}}, []string{"menu", "Facts", "collapsed", "submenu"}},
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Facts"), Context: inMenu, AXState: AXState{HasPopup: ptr("true"), Expanded: ptr(true)}}, []string{"menu", "Facts", "expanded", "submenu"}},
+		{&FocusedElement{Role: ptr("menuitemcheckbox"), Name: ptr("Ruler"), Context: inMenu, AXState: AXState{HasPopup: ptr("menu")}}, []string{"menu", "Ruler", "menu item"}},
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("View"), Context: []ContextItem{{Role: "menubar"}}, AXState: AXState{HasPopup: ptr("menu")}}, []string{"menu bar", "View", "menu item"}},
+		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), Context: inMenu, AXState: AXState{HasPopup: ptr("false")}}, []string{"menu", "Open", "menu item"}},
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Open")}, []string{"Open", "menu item"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Photo"), Value: ptr("No file chosen"), AXState: AXState{InputType: "file"}}, []string{"No file chosen", "Photo", "file upload button"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Password"), AXState: AXState{Protected: true, InputType: "password"}}, []string{"Password", "secure edit text"}},
@@ -518,7 +521,7 @@ func TestVoiceOverItem(t *testing.T) {
 		{BrowseField{Role: "button", Name: "Share", AXState: AXState{HasPopup: ptr("dialog")}}, "", "Share pop-up button"},
 		{BrowseField{Role: "button", Name: "Photo", AXState: AXState{InputType: "file"}}, "", "Photo file upload button"},
 		// A submenu item is "submenu", not a "pop-up button".
-		{BrowseField{Role: "menuitem", Name: "Facts", AXState: AXState{HasPopup: ptr("menu")}}, "", "Facts submenu"},
+		{BrowseField{Role: "menuitem", Name: "Facts", InMenu: true, AXState: AXState{HasPopup: ptr("menu")}}, "", "Facts submenu"},
 		{BrowseField{Role: "menuitem", Name: "Open"}, "", "Open menu item"},
 		// No value or position in an item: only the name and role.
 		{BrowseField{Role: "progressbar", Name: "Upload", AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(1.0)}}, "", "Upload progress indicator"},

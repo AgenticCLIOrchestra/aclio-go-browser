@@ -44,19 +44,29 @@ func TestE2EFocusEnteredMenuBar(t *testing.T) {
 		t.Errorf("File: heard %v, cut off %v; want heard whole (%v)", ok, c, cut)
 	}
 
-	// A menu item that opens a submenu: VoiceOver's role word is "submenu"
-	// (preset.voSubmenuWord), its expanded state kept; NVDA's words are its
-	// own: in focus mode, no role for a menu item, and its submenu state.
-	do(t, b, js(`document.querySelector('[role=menubar]').insertAdjacentHTML('beforeend',
-		'<div role="menuitem" id="facts" aria-haspopup="menu" aria-expanded="false" tabindex="-1">Facts</div>')`))
+	// A menu item in a menu that opens a submenu: VoiceOver's role word is
+	// "submenu" (preset.voSubmenuWord), its expanded state kept; NVDA's words
+	// are its own: in focus mode, no role for a menu item, and its submenu
+	// state. A menu bar's item that opens a menu stays a "menu item".
+	do(t, b, js(`document.getElementById('before').insertAdjacentHTML('afterend',
+		'<div role="menu" id="more"><div role="menuitem" tabindex="-1">Cut</div>'
+		+ '<div role="menuitem" id="facts" aria-haspopup="menu" aria-expanded="false" tabindex="-1">Facts</div></div>')`))
 	TakeAnnouncements(b)
 	do(t, b, js(`document.getElementById('facts').focus()`))
 	vo, nvda = heardBoth(t, b, "Facts", 2*time.Second)
-	if want := []string{"Facts", "collapsed", "submenu", "3 of 3", onIn("submenu", "menu bar")}; !reflect.DeepEqual(vo, want) {
+	if want := []string{"menu", "Facts", "collapsed", "submenu", "2 of 2", onIn("submenu", "menu")}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("submenu item: VoiceOver %q, want %q", vo, want)
 	}
-	if want := []string{"Facts", "sub Menu", "3 of 3"}; !reflect.DeepEqual(nvda, want) {
+	if want := []string{"Facts", "sub Menu", "2 of 2"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("submenu item: NVDA %q, want %q", nvda, want)
+	}
+	do(t, b, js(`document.querySelector('[role=menubar]').insertAdjacentHTML('beforeend',
+		'<div role="menuitem" id="view" aria-haspopup="menu" aria-expanded="false" tabindex="-1">View</div>')`))
+	TakeAnnouncements(b)
+	do(t, b, js(`document.getElementById('view').focus()`))
+	vo, _ = heardBoth(t, b, "View", 2*time.Second)
+	if want := []string{"Main", "menu bar", "View", "collapsed", "menu item", "3 of 3", onIn("menu item", "menu bar")}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("menu bar item with a popup: VoiceOver %q, want %q", vo, want)
 	}
 }
 

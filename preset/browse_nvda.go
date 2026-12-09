@@ -55,6 +55,9 @@ type BrowseField struct {
 	// Cell is where a table cell is in its table, nil for anything else and
 	// for a cell outside a table with rows and columns.
 	Cell *BrowseTableCell
+	// InMenu is set when its nearest named ancestor is a menu: a menuitem
+	// there that opens a popup is VoiceOver's "submenu".
+	InMenu bool
 }
 
 // BrowseCategory is how NVDA presents a field in browse mode.
