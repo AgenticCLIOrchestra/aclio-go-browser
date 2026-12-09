@@ -177,7 +177,8 @@ func mathSSMLSpeech(ssml, lang string) []string {
 }
 
 // mathMLOfJS is the MathML NVDA gets for an element it sees as math
-// (ia2Web.Math._get_mathMl), or null for none (LookupError): for a native
+// (ia2Web.Math._get_mathMl), or, for none (LookupError), {img}: whether the
+// element is an <img>, which mathFocus reads for MathGraphic. For a native
 // <math>, Chromium's IA2 "math" attribute, its inner HTML, comments
 // stripped; else its data-mathml attribute; else, for a <math>, its inner
 // HTML; else the MathML of its single <math> child. Go wraps the inner HTML
