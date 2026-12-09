@@ -495,8 +495,15 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     cursor"). A status is a polite live region, which VoiceOver's live region speech says already: the text is said
     only for one that isn't live (`aria-live="off"`), so it is never said twice.
 
-  Apple prints neither the defaults nor the words: Speak Text / Speak Update are taken as the defaults (low
-  confidence). The preset's `VoiceOverStatusChanges`, `VoiceOverProgressChanges` and `VoiceOverRowChanges`
+  Apple's guide states the default for status and progress ([Hear changes in progress or
+  status](https://support.apple.com/guide/voiceover/vo14110/mac): "By default, VoiceOver announces when the progress bar
+  or status text in the VoiceOver cursor changes", e.g. "Installation 45 percent completed", or a ticking sound, the
+  Play Tone option), so Speak Text / Speak Update are their defaults (medium confidence). TetraLogical's test
+  (VoiceOver with Chrome 139, macOS 15.5, [VO-mac.html](https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html))
+  notes "VO does not announce the new value of the progress bar if the `value` attribute is updated"; it doesn't say
+  where the VoiceOver cursor was, and a tester changing the value from a button leaves the cursor on the button, outside
+  this setting, so Apple's stated default is kept over it. Apple says nothing of the row count: Speak Update is taken
+  as its default (low confidence). Apple prints none of the words. The preset's `VoiceOverStatusChanges`, `VoiceOverProgressChanges` and `VoiceOverRowChanges`
   (`session.SetVoiceOverStatusChanges` and the others) set Play Tone, which records VoiceOver's sound,
   `(sound: status tone)`, `(sound: progress tone)`, `(sound: rows tone)` (names of low confidence), or Do Nothing.
   NVDA is unchanged: its progress bar beeps and focus speech are its own.

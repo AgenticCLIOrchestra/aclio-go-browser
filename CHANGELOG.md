@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.239.1] - 2026-12-10
+
+### Fixed
+- The default for VoiceOver's "When progress indicator changes under VoiceOver cursor" was re-checked against TetraLogical's test (VoiceOver with Chrome 139, macOS 15.5, https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html: "VO does not announce the new value of the progress bar if the value attribute is updated"). It stays Speak Update: Apple's "Hear changes in progress or status" (https://support.apple.com/guide/voiceover/vo14110/mac) says "By default, VoiceOver announces when the progress bar or status text in the VoiceOver cursor changes", and TetraLogical's note doesn't say where the VoiceOver cursor was (a tester changing the value from a button leaves it on the button). Behaviour is unchanged
+  - The README, `session/vocursorchange.go` and `preset` no longer say Apple doesn't print the default: they cite Apple's page, record TetraLogical's contrary note and why it isn't followed, and raise Speak Text / Speak Update for status and progress from low to medium confidence. The row count default stays low confidence
+  - Focus speech of a focused progress bar's value change (`preset.Announce`) is unchanged: TetraLogical's note is about a native `<progress>`, which can't take focus. The agent's prompt is unchanged, since the default is. NVDA's progress bar beeps and speech are unchanged
+
 ## [0.239.0] - 2026-12-09
 
 ### Added
@@ -3045,6 +3052,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.239.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.239.0...v0.239.1
 [0.239.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.238.1...v0.239.0
 [0.238.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.238.0...v0.238.1
 [0.238.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.4...v0.238.0

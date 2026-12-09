@@ -34,8 +34,20 @@ import (
 //     (livevoiceover.go): Speak Text says the text only when that doesn't
 //     (aria-live="off"), so it is never said twice.
 //
-// Apple prints neither the defaults nor the words: Speak Text / Speak Update
-// are taken as the defaults (low confidence). The focused element (and its
+// Apple's guide "Hear changes in progress or status"
+// (https://support.apple.com/guide/voiceover/vo14110/mac) states the default:
+// "By default, VoiceOver announces when the progress bar or status text in
+// the VoiceOver cursor changes" ("Installation 45 percent completed", or a
+// ticking sound, the Play Tone option), so Speak Text / Speak Update are the
+// defaults for status and progress (medium confidence). TetraLogical's test
+// (VoiceOver with Chrome 139, macOS 15.5,
+// https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html)
+// notes "VO does not announce the new value of the progress bar if the value
+// attribute is updated"; it doesn't say where the VoiceOver cursor was, and a
+// tester who updates the value from a button leaves the cursor on the button,
+// outside this setting, so Apple's stated default is kept over it. Apple says
+// nothing of rows: Speak Update is taken as their default (low confidence),
+// and Apple prints none of the words. The focused element (and its
 // active descendant) is left out: focus speech already says its changes. It
 // is VoiceOver's alone, while VoiceOver is on; NVDA hears none of it (its
 // progress bar beeps are valueChange's, unchanged).
