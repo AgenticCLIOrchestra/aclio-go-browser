@@ -718,6 +718,48 @@ func TestVoiceOverWebNavigationInPrompt(t *testing.T) {
 	}
 }
 
+// The prompt names VoiceOver Utility's Navigation settings a preset sets to
+// something other than the defaults, and only those.
+func TestVoiceOverNavigationInPrompt(t *testing.T) {
+	p := preset.Blind()
+	p.VoiceOverGrouping = preset.VoiceOverGroupingStandard
+	p.VoiceOverMousePointer = preset.VoiceOverPointerIgnores
+	p.VoiceOverInitialPosition = preset.VoiceOverInitialFocused
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "VoiceOver's navigation settings here differ") {
+		t.Error("prompt names navigation settings at their defaults")
+	}
+	for _, c := range []struct {
+		set  func(*preset.Preset)
+		want string
+	}{
+		{func(p *preset.Preset) { p.VoiceOverInitialPosition = preset.VoiceOverInitialFirstItem }, "initial position is the first item in the window"},
+		{func(p *preset.Preset) { p.VoiceOverGrouping = preset.VoiceOverGroupingBookend }, `"end of" its role ("end of list")`},
+		{func(p *preset.Preset) { p.VoiceOverGrouping = preset.VoiceOverGroupingAnnounce }, `"out of" its role ("out of list")`},
+		{func(p *preset.Preset) { p.VoiceOverGrouping = preset.VoiceOverGroupingIgnore }, `grouping behavior is "ignore groups"`},
+		{func(p *preset.Preset) { p.VoiceOverCursorTrackingOff = true }, "each tab starts with cursor tracking off"},
+		{func(p *preset.Preset) { p.VoiceOverMousePointer = preset.VoiceOverPointerFollows }, "mouse pointer follows its cursor"},
+		{func(p *preset.Preset) { p.VoiceOverMousePointer = preset.VoiceOverPointerMoves }, "mouse pointer moves its cursor"},
+		{func(p *preset.Preset) { p.VoiceOverCursorWrapping = true }, "cursor wrapping is on"},
+		{func(p *preset.Preset) { p.VoiceOverSkipRedundantLabels = true }, "skips redundant labels"},
+		{func(p *preset.Preset) { p.VoiceOverTabInteract = true }, "interacts automatically when Tab focuses"},
+		{func(p *preset.Preset) { p.VoiceOverFastSearching = true }, "fast searching is on"},
+	} {
+		p := preset.Blind()
+		c.set(&p)
+		got, err := RenderInitial(initial(t, p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got, "VoiceOver's navigation settings here differ from its defaults.") || !strings.Contains(got, c.want) {
+			t.Errorf("prompt lacks %q", c.want)
+		}
+	}
+}
+
 // The prompt says what VoiceOver says when a page loads, and when a preset
 // turns on its webpage summary or automatic speaking.
 func TestVoiceOverPageLoadInPrompt(t *testing.T) {

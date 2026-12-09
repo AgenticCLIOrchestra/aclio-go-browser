@@ -139,6 +139,7 @@ func perform(b *Browser, a action.Action) (*string, error) {
 	if !isPress || !parseKey(press.Key).vo {
 		resetVORepeats(b) // likewise VoiceOver's (VO-W-W)
 	}
+	noteTabKey(b, isPress && parseKey(press.Key).base == "Tab") // VoiceOver's Tab auto-interact (vonav.go)
 
 	switch d := a.Data.(type) {
 	case action.Click:

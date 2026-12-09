@@ -91,3 +91,55 @@ func TestNVDAProgressValueUnchanged(t *testing.T) {
 		t.Errorf("NVDAProgressValue = %q %v, want \"40\" true", got, ok)
 	}
 }
+
+// VoiceOver Utility's Navigation settings: "" (the default) or one of
+// VoiceOver Utility's, in its order; an unknown one is refused.
+func TestValidateVoiceOverNavigation(t *testing.T) {
+	p := Blind()
+	for _, v := range VoiceOverInitialPositionSettings() {
+		p.VoiceOverInitialPosition = v
+		if err := Validate(p); err != nil {
+			t.Errorf("VoiceOverInitialPosition %q: %v", v, err)
+		}
+	}
+	for _, v := range VoiceOverGroupingSettings() {
+		p.VoiceOverGrouping = v
+		if err := Validate(p); err != nil {
+			t.Errorf("VoiceOverGrouping %q: %v", v, err)
+		}
+	}
+	for _, v := range VoiceOverMousePointerSettings() {
+		p.VoiceOverMousePointer = v
+		if err := Validate(p); err != nil {
+			t.Errorf("VoiceOverMousePointer %q: %v", v, err)
+		}
+	}
+	p.VoiceOverCursorTrackingOff, p.VoiceOverCursorWrapping, p.VoiceOverSkipRedundantLabels = true, true, true
+	p.VoiceOverTabInteract, p.VoiceOverFastSearching = true, true
+	if err := Validate(p); err != nil {
+		t.Errorf("Navigation switches on: %v", err)
+	}
+	if got := VoiceOverGroupingSettings(); len(got) != 4 || got[0] != VoiceOverGroupingStandard || got[1] != VoiceOverGroupingBookend ||
+		got[2] != VoiceOverGroupingAnnounce || got[3] != VoiceOverGroupingIgnore {
+		t.Errorf("grouping settings %q, want VoiceOver Utility's order", got)
+	}
+	if got := VoiceOverMousePointerSettings(); len(got) != 3 || got[0] != VoiceOverPointerIgnores || got[1] != VoiceOverPointerFollows || got[2] != VoiceOverPointerMoves {
+		t.Errorf("mouse pointer settings %q, want VoiceOver Utility's order", got)
+	}
+	if got := VoiceOverInitialPositionSettings(); len(got) != 2 || got[0] != VoiceOverInitialFocused || got[1] != VoiceOverInitialFirstItem {
+		t.Errorf("initial position settings %q, want VoiceOver Utility's order", got)
+	}
+	p.VoiceOverInitialPosition = "first item"
+	p.VoiceOverGrouping = "Bookend"
+	p.VoiceOverMousePointer = "follow"
+	err := Validate(p)
+	if err == nil {
+		t.Fatal("want error for unknown VoiceOver Navigation settings")
+	}
+	for _, want := range []string{`VoiceOverInitialPosition: unknown setting "first item"`,
+		`VoiceOverGrouping: unknown setting "Bookend"`, `VoiceOverMousePointer: unknown setting "follow"`} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q lacks %q", err, want)
+		}
+	}
+}

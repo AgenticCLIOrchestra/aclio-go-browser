@@ -91,6 +91,11 @@ type announcer struct {
 	// voWeb are VoiceOver's Web > Navigation and Web Rotor settings, as the
 	// preset set them (voweb.go).
 	voWeb voWebSettings
+	// voNav are VoiceOver's Navigation settings, as the preset set them
+	// (vonav.go); voTab is set while the action is a Tab key press, for
+	// "Automatically interact when using tab key" (voTabInteract).
+	voNav voNavSettings
+	voTab bool
 	// gate holds the active tab's JavaScript dialog while it is open (see
 	// jsdialog.go): cdp goes through it, so nothing reads the frozen page.
 	gate *dialogGate
@@ -822,7 +827,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
 		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, helpTags: b.voiceOverHelpTags, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
-		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, gate: newDialogGate()}
+		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voNav: b.voiceOverNav, gate: newDialogGate()}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
 		return fmt.Errorf("session: installing the announcer: %w", err)

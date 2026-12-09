@@ -311,6 +311,71 @@ type Preset struct {
 	// Nav, the find commands and VO+Command+N / F are unaffected, as is
 	// NVDA's Elements List.
 	VoiceOverWebRotor []VoiceOverRotorList
+	// VoiceOverInitialPosition is VoiceOver Utility's Navigation > "Initial
+	// position of VoiceOver cursor", for a preset that perceives the focused
+	// element: the zero value is "keyboard focused item" (taken as the
+	// default; Apple doesn't state it). "first item in window" puts the
+	// VoiceOver cursor on the page's first item, saying it after the web
+	// area, when a page loads or a tab is entered with nothing focused.
+	// Low confidence. NVDA is unaffected.
+	VoiceOverInitialPosition VoiceOverInitialPosition
+	// VoiceOverGrouping is VoiceOver Utility's Navigation > "Grouping
+	// behavior", for a preset that perceives the focused element: the zero
+	// value is Standard (taken as the default), today's behaviour: the
+	// cursor stops on a group, then goes into it. "bookend groups" ("marks
+	// where an area or group starts and ends"), "announce groups"
+	// ("announces when you enter or leave an area or group") and "ignore
+	// groups" ("doesn't identify or announce areas or groups") step over no
+	// group: VO+ArrowRight / VO+ArrowLeft go straight to its items, Bookend
+	// saying "<role>" on entering and "end of <role>" on leaving it,
+	// Announce "<role>" and "out of <role>", Ignore nothing. "Tables always
+	// require interaction": a table is one item, entered by
+	// VO+Shift+ArrowDown. Apple prints no words: low confidence. NVDA is
+	// unaffected.
+	VoiceOverGrouping VoiceOverGrouping
+	// VoiceOverCursorTrackingOff turns off VoiceOver Utility's Navigation >
+	// "Synchronize keyboard focus and VoiceOver cursor" (taken to be on by
+	// default), for a preset that perceives the focused element: each tab
+	// starts with cursor tracking off, as VO+Shift+Fn+F3 turns it off (which
+	// turns it on again). NVDA is unaffected.
+	VoiceOverCursorTrackingOff bool
+	// VoiceOverMousePointer is VoiceOver Utility's Navigation > "Mouse
+	// pointer", for a preset that perceives the focused element: the zero
+	// value is "ignores" (Ignores VoiceOver cursor, Apple's stated
+	// default). "follows" moves the real pointer to each item the VoiceOver
+	// cursor moves to, as VO+Fn+Command+F5 does; "moves" has a hover move
+	// the VoiceOver cursor to the item under the pointer and say it, as
+	// VO+Shift+Fn+F5 does. NVDA is unaffected (its mouse tracking hears a
+	// hover as ever, not VoiceOver's pointer moves).
+	VoiceOverMousePointer VoiceOverMousePointer
+	// VoiceOverCursorWrapping turns on VoiceOver Utility's Navigation >
+	// "Allow cursor wrapping" (taken to be off by default), for a preset
+	// that perceives the focused element: VO+ArrowRight / VO+ArrowLeft (and
+	// with Shift) on the last / first item go to the first / last one,
+	// rather than playing the boundary sound. Low confidence. NVDA is
+	// unaffected.
+	VoiceOverCursorWrapping bool
+	// VoiceOverSkipRedundantLabels turns on VoiceOver Utility's Navigation >
+	// "Skip redundant labels" (taken to be off by default), for a preset
+	// that perceives the focused element: a control whose name VoiceOver
+	// has just said (its label's text, read by the VoiceOver cursor) is said
+	// without it. Low confidence. NVDA is unaffected.
+	VoiceOverSkipRedundantLabels bool
+	// VoiceOverTabInteract turns on VoiceOver Utility's Navigation >
+	// "Automatically interact when using tab key" (taken to be off by
+	// default), for a preset that perceives the focused element: Tab
+	// focusing a control VoiceOver interacts with (a slider, stepper,
+	// splitter or text field) starts interacting with it, with the interact
+	// sound, as VO+Shift+ArrowDown would. Low confidence. NVDA is
+	// unaffected.
+	VoiceOverTabInteract bool
+	// VoiceOverFastSearching turns on VoiceOver Utility's Navigation >
+	// "Enable fast searching" (taken to be off by default), for a preset
+	// that perceives the focused element: Command+letter (Meta+letter) out
+	// of a text field moves the VoiceOver cursor to the next item whose
+	// text starts with that letter, with Shift the previous one; the key
+	// reaches neither NVDA nor the page. Low confidence.
+	VoiceOverFastSearching bool
 	// NVDAModes are the modes an nvdaChangeMode action may set, for a preset
 	// that allows it; nil means every mode (action.NVDAModes). When set, it
 	// must include action.NVDAModeFocus, the default, so VoiceOver can always

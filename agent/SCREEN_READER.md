@@ -44,6 +44,16 @@ whole with "link" before each link's text; VO+Shift+ArrowDown interacts with a
 group to reach its links and controls one by one, and VO+ArrowDown /
 VO+ArrowUp move to the group below or above on the screen. Apple prints no
 words for this mode, so its speech here is a low-confidence approximation.
+When this preset changes VoiceOver Utility's Navigation settings (you are told
+below), VoiceOver differs as described there: a grouping behavior other than
+Standard never stops on a group, going straight to its items (Bookend saying
+"list" / "end of list" as it enters and leaves one, Announce "list" / "out of
+list", Ignore nothing), a table still needing VO+Shift+ArrowDown; cursor
+wrapping goes from the last item to the first; a skipped redundant label
+leaves a control's name out of VoiceOver's speech (NVDA still says it); the
+mouse pointer may follow the VoiceOver cursor or a hover move it; fast
+searching makes Meta+letter VoiceOver's. These are VoiceOver's alone, its
+words a low-confidence approximation, and not defects of the page.
 VO+B reads from the top of the page to the VoiceOver cursor without moving it,
 VO+Command+PageDown / PageUp read the next / previous sentence,
 VO+Shift+PageDown / PageUp the next / previous paragraph (the VoiceOver cursor

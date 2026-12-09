@@ -502,9 +502,11 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	// on as before.
 	stopMulti := !k.vo && !open && chord == "" && voMultiStopKey(k) && voMultiSelecting(a) &&
 		!a.vo.findOpen && !a.vo.labelOpen && !a.vo.keyHelp && !a.vo.locked
+	// Enable fast searching's Command-letter (vonav.go) is VoiceOver's too.
+	fast := !k.vo && !open && chord == "" && voFastSearchKey(a, k)
 	// A key VoiceOver can't take goes on untouched (the page's queued
 	// events still waiting for NVDA, as before).
-	if !k.vo && !open && !quick && chord == "" && !stopMulti {
+	if !k.vo && !open && !quick && chord == "" && !stopMulti && !fast {
 		return false, nil, nil
 	}
 	if !open {
@@ -574,6 +576,11 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	}
 	if a.vo.locked && !k.vo && !k.nvda && chord == "" {
 		k.vo = true // the VO lock: the key is VO and the key
+	}
+	if !k.vo && fast && voFastSearchKey(a, k) {
+		voCursorOf(a).keyTree = nil
+		msg, err := voCursorKey(a, k) // the next item starting with the letter (vonav.go)
+		return true, msg, err
 	}
 	if !k.vo {
 		return voQuickNavChecked(a, k, chord)
@@ -2354,6 +2361,9 @@ type voTree struct {
 	// voGroupingNode), groupingOf voGroupingNode's answers.
 	grouping   bool
 	groupingOf map[int]bool
+	// flatGroups is set when VoiceOver's Grouping behavior isn't Standard:
+	// its cursor stops on no group but a table (voFlatGroup, vonav.go).
+	flatGroups bool
 }
 
 // voGroupRoles are the roles VoiceOver reads as a group: an item of its own
@@ -2407,6 +2417,7 @@ func buildVoTree(a *announcer) (*voTree, error) {
 	t.noLinkWord, t.linkTone = voLinksSilent(a.voText), voLinkTonePlayed(a.voText)
 	t.images = a.voWeb.images
 	t.grouping = a.voWeb.navigateBy == preset.VoiceOverNavigateGrouping
+	t.flatGroups = voFlatGroups(a)
 	voNoteMisspelled(a, t)
 	return t, nil
 }
@@ -2802,7 +2813,9 @@ func voCursorOf(a *announcer) *voCursor {
 	}
 	cur := a.vo.cursors[a.page]
 	if cur == nil {
-		cur = &voCursor{}
+		// Synchronize keyboard focus and VoiceOver cursor off: the tab starts
+		// with cursor tracking off (vonav.go).
+		cur = &voCursor{untracked: a.voNav.trackingOff}
 		a.vo.cursors[a.page] = cur
 	}
 	return cur
@@ -2829,6 +2842,9 @@ func voFollowFocus(a *announcer, id int) {
 	}
 	if cur := voCursorOf(a); !cur.untracked {
 		cur.focus = id
+		if a.voTab {
+			voTabInteract(a, id) // Automatically interact when using tab key (vonav.go)
+		}
 	}
 }
 
@@ -2907,18 +2923,30 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		cur.item, cur.backend, cur.area = "", 0, ""
 	}
 	_, stack := voLocate(t, item)
+	if t.flatGroups {
+		// Grouping behavior Bookend, Announce or Ignore groups: VoiceOver
+		// interacts with no group its cursor doesn't stop on (vonav.go).
+		stack = slices.DeleteFunc(stack, func(g int) bool { return voFlatGroup(t, g) })
+	}
 	container := t.root
 	if item >= 0 && len(stack) > 0 {
 		container = stack[len(stack)-1]
 	}
-	level := voItems(t, container)
+	level := voLevelItems(t, container)
 	pos := slices.Index(level, item)
 
 	// moveTo puts the cursor on item n, focusing it when it is focusable
 	// (the focus change then says it, for both readers), else saying it. A
 	// table cell says only the header that changed since the cell the
-	// cursor spoke before.
+	// cursor spoke before. With Grouping behavior Bookend or Announce
+	// groups, the groups it leaves and enters are said first; with Mouse
+	// pointer Follows, the pointer goes to it (vonav.go).
 	moveTo := func(n int) error {
+		from := -1
+		if i, ok := t.byID[cur.item]; ok && cur.item != "" {
+			from, _ = voLocate(t, i)
+		}
+		voGroupCrossing(a, t, from, n)
 		voSetItem(cur, t, n)
 		voReadAttrs(a, t, n) // an attribute change, before the item
 
@@ -2933,10 +2961,19 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			return err
 		}
 		if !moved {
-			sayVO(a, voSpeakAfter(a, t, n, before)...)
+			sayVO(a, voSkipRedundant(a, t.nodes[n].name, voSpeakAfter(a, t, n, before))...)
 			noteItemHint(a, voInTree(t, n, voAncestorStates(a), voAsGroup(t, n, voElement(a, t, n))))
 		}
-		return nil
+		return voPointerFollow(a, t, n)
+	}
+	if !k.vo {
+		// Enable fast searching's Command-letter (voFastSearchKey): the next
+		// (with Shift the previous) item starting with the letter.
+		s, err := voFastSearch(a, t, voDropFlatGroups(t, voFlat(t, t.root, nil)), item, strings.ToLower(k.base), !k.shift, moveTo)
+		if err != nil {
+			return nil, err
+		}
+		return msg(s)
 	}
 	plainMods := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.fn && !k.nvda
 	cmdOnly := (k.cmd || k.meta) && !k.shift && !k.ctrl && !k.alt && !k.fn && !k.nvda
@@ -2959,13 +2996,18 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	// The page in reading order, every group's items after it: VO-Right
 	// comes to a group, then goes on into its items (VoiceOver interacts
 	// with a web page's groups automatically), and on after its last.
-	all := voFlat(t, t.root, nil)
+	// With Grouping behavior other than Standard, the groups the cursor
+	// doesn't stop on are left out (vonav.go).
+	all := voDropFlatGroups(t, voFlat(t, t.root, nil))
 	// The walk is what VO-Right / VO-Left go through: all, or with Group items
 	// within (web tables) on, all with each table one item and its items
 	// left out (VO-Shift-Down alone enters it).
 	// The tables are numbered once per key, and only when an override is set.
 	var indexes map[int]int
 	tableGrouped := func(n int) bool {
+		if t.flatGroups {
+			return true // "Tables always require interaction" (vonav.go)
+		}
 		if len(cur.groupTables) == 0 {
 			return a.voWeb.groupTables
 		}
@@ -2980,6 +3022,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			return ""
 		}
 		if slices.Contains(tableRoles, t.nodes[n].role) && tableGrouped(n) {
+			if t.flatGroups {
+				return "The VoiceOver cursor is on a table, one item as tables always require interaction (VoiceOver's grouping behavior isn't Standard): VO+ArrowRight steps over it, VO+Shift+ArrowDown interacts with its cells. "
+			}
 			return "The VoiceOver cursor is on a table, one item as table item grouping is on: VO+ArrowRight steps over it, VO+Shift+ArrowDown interacts with its cells. "
 		}
 		if voGroupingNode(t, n) {
@@ -2991,8 +3036,18 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	case cmdOnly && voEquals(k):
 		return msg(voGroupTablesKey(a, cur, t, item, stack))
 	case plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft"):
-		all := voFlatGrouped(t, t.root, nil, tableGrouped)
+		all := voDropFlatGroups(t, voFlatGrouped(t, t.root, nil, tableGrouped))
 		at := slices.Index(all, item)
+		if at < 0 && voFlatGroup(t, item) {
+			// On a group the cursor doesn't stop on (the rotor, a find or focus
+			// took it there; vonav.go): just before its first item.
+			if first := slices.IndexFunc(all, func(n int) bool { return voUnder(t, n, item) }); first >= 0 {
+				at = first
+				if k.base == "ArrowRight" {
+					at = first - 1
+				}
+			}
+		}
 		if item < 0 {
 			// On a child frame's web area: just before its first item.
 			if first := voAreaFirst(t, cur.area, all); first >= 0 {
@@ -3019,21 +3074,26 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 				next = -1
 			}
 		}
+		wrapped := ""
 		if next < 0 || next >= len(all) {
 			edge := "last"
 			if k.base == "ArrowLeft" {
 				edge = "first"
 			}
-			sayVO(a, voSoundBoundary)
-			return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item of the web page: it didn't move (VoiceOver plays its boundary sound). %s", edge, voHandled))
+			// Allow cursor wrapping (vonav.go): on to the first / last item.
+			if next = voWrapTo(a, len(all), k.base == "ArrowRight"); next < 0 {
+				sayVO(a, voSoundBoundary)
+				return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item of the web page: it didn't move (VoiceOver plays its boundary sound). %s", edge, voHandled))
+			}
+			wrapped = fmt.Sprintf("The VoiceOver cursor was at the %s item of the web page: it wrapped around (cursor wrapping is on). ", edge)
 		}
 		if err := moveTo(all[next]); err != nil {
 			return nil, err
 		}
-		return msg(onGroup(all[next]) + voHandled)
+		return msg(wrapped + onGroup(all[next]) + voHandled)
 	case shiftOnly && (k.base == "Home" || k.base == "End" || k.base == "Escape"),
 		cmdOnly && (k.base == "Home" || k.base == "End"):
-		all := voFlatGrouped(t, t.root, nil, tableGrouped)
+		all := voDropFlatGroups(t, voFlatGrouped(t, t.root, nil, tableGrouped))
 		// The first or last item of the web page; VO-Shift-Escape ("Jump to
 		// the top level of an app") the top of the page. VO-Command-Home /
 		// End ("Move to the top of a window", "to the lower-right of a
@@ -3059,18 +3119,23 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 				next = -1
 			}
 		}
+		wrapped := ""
 		if next < 0 || next >= len(level) {
 			edge := "last"
 			if k.base == "ArrowLeft" {
 				edge = "first"
 			}
-			sayVO(a, voSoundBoundary)
-			return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item here: it didn't move (VoiceOver plays its boundary sound). %s", edge, voHandled))
+			// Allow cursor wrapping (vonav.go): on to the first / last item here.
+			if next = voWrapTo(a, len(level), k.base == "ArrowRight"); next < 0 {
+				sayVO(a, voSoundBoundary)
+				return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item here: it didn't move (VoiceOver plays its boundary sound). %s", edge, voHandled))
+			}
+			wrapped = fmt.Sprintf("The VoiceOver cursor was at the %s item here: it wrapped around (cursor wrapping is on). ", edge)
 		}
 		if err := moveTo(level[next]); err != nil {
 			return nil, err
 		}
-		return msg(onGroup(level[next]) + voHandled)
+		return msg(wrapped + onGroup(level[next]) + voHandled)
 	case plainMods && (k.base == "Home" || k.base == "End"):
 		if len(level) == 0 {
 			return msg("There are no items here: " + voHandled)
@@ -3302,7 +3367,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		// VoiceOver interacts with, as below.
 		down := k.base == "ArrowDown"
 		dir := map[bool]string{true: "below", false: "above"}[down]
-		n, ok := voGroupingVertical(a, t, voFlatGrouped(t, t.root, nil, tableGrouped), item, down)
+		n, ok := voGroupingVertical(a, t, voDropFlatGroups(t, voFlatGrouped(t, t.root, nil, tableGrouped)), item, down)
 		if !ok {
 			sayVO(a, voSoundBoundary)
 			return msg(fmt.Sprintf("There is no group %s the VoiceOver cursor on the screen: it didn't move (VoiceOver plays its boundary sound). %s", dir, voHandled))
@@ -4345,7 +4410,16 @@ const (
 // confirmation (low confidence); and the custom label field's name
 // (volabel.go; low confidence: Apple prints no words for the dialog).
 var voWords = map[string]string{
-	"actions":                 "Actions",
+	"actions": "Actions",
+	// Grouping behavior (vonav.go): Bookend groups ("VoiceOver marks where an
+	// area or group starts and ends") and Announce groups ("announces when
+	// you enter or leave an area or group"), each with the group's role
+	// words. Apple prints none of them: low confidence; "out of" is what
+	// VO-Shift-Up says.
+	"groupBookendStart":       "%s",
+	"groupBookendEnd":         "end of %s",
+	"groupAnnounceEnter":      "%s",
+	"groupAnnounceLeave":      "out of %s",
 	string(voPressAction):     "Press",
 	string(voDecrementAction): "Decrement",
 	string(voIncrementAction): "Increment",

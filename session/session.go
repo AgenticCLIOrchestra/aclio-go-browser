@@ -141,6 +141,9 @@ type Browser struct {
 	// voiceOverWeb are VoiceOver's Web > Navigation and Web Rotor settings (SetVoiceOverNavigateImages
 	// and the others; see voweb.go).
 	voiceOverWeb voWebSettings
+	// voiceOverNav are VoiceOver's Navigation settings (SetVoiceOverGrouping
+	// and the others; see vonav.go).
+	voiceOverNav voNavSettings
 }
 
 // Engine reports which browser b is.
