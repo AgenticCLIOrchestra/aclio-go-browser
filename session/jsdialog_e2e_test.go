@@ -174,7 +174,9 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	// character (or word) at the caret, Shift with them the selection's
 	// change, a character typed over a selection its echo, then "selection
 	// removed"; Delete the character now at the caret, Backspace the one it
-	// deleted. VoiceOver echoes the text's changes, not the caret's moves.
+	// deleted. VoiceOver echoes the text's changes, and the caret's moves as
+	// in a page's field: the text passed (by character, by word, to Home /
+	// End), the selection's change "… selected" / "… unselected".
 	// NVDA's report commands report the field and the dialog, its typed
 	// words echo with NVDA+3, NVDA+X repeats its last speech.
 	browseStep(t, b, click("#p"))
@@ -182,17 +184,24 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 		key      string
 		nvda, vo []string
 	}{
-		{"End", []string{"blank", "Ann unselected"}, nil},
-		{"ArrowLeft", []string{"n"}, nil},
-		{"Control+ArrowLeft", []string{"Ann"}, nil},
-		{"Shift+End", []string{"Ann selected"}, nil},
+		{"End", []string{"blank", "Ann unselected"}, []string{"Ann", "unselected"}},
+		{"ArrowLeft", []string{"n"}, []string{"n"}},
+		{"Control+ArrowLeft", []string{"Ann"}, []string{"An"}},
+		{"End", []string{"blank"}, []string{"Ann"}},
+		{"ArrowLeft", []string{"n"}, []string{"n"}},
+		{"ArrowRight", []string{"blank"}, []string{"n"}},
+		{"ArrowLeft", []string{"n"}, []string{"n"}},
+		{"Shift+ArrowLeft", []string{"n selected"}, []string{"n", "selected"}},
+		{"Shift+ArrowRight", []string{"n unselected"}, []string{"n", "unselected"}},
+		{"Home", []string{"A"}, []string{"An"}},
+		{"Shift+End", []string{"Ann selected"}, []string{"Ann", "selected"}},
 		{"x", []string{"x", "selection removed"}, []string{"x"}},
 		{"NVDA+ArrowUp", []string{"x"}, nil},
 		{"NVDA+Shift+ArrowUp", []string{"No selection"}, nil},
 		{"NVDA+t", []string{title}, nil},
 		{"NVDA+Tab", []string{"Name?", "edit", "focused", "x"}, nil},
 		{"Delete", []string{"blank"}, nil},
-		{"Shift+Home", []string{"x selected"}, nil},
+		{"Shift+Home", []string{"x selected"}, []string{"x", "selected"}},
 		{"NVDA+Shift+ArrowUp", []string{"x selected"}, nil},
 		{"Backspace", []string{"selection removed"}, []string{"x"}},
 		{"NVDA+3", []string{"Speak typed words Only in edit controls"}, nil},

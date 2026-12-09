@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.245.1] - 2026-12-10
+
+### Fixed
+- VoiceOver now echoes caret moves and selection changes in a JavaScript `prompt()` field. Before, it echoed only text changes there. Real VoiceOver echoes them in every native text field: Text verbosity's "When moving the cursor" applies to any field (https://support.apple.com/guide/voiceover/cpvouverbtext/mac), and Chrome's views Textfield posts the same selected-text-changed notification through `ax_platform_node_cocoa.mm` as a page's field. `jsFieldKey` (`session/jsdialog.go`) speaks what a page's field speaks (`voiceOverEcho`)
+  - The arrows say the character passed ("n"). Control with them says the word passed, with no phonetic word. Home and End, with or without Control, say the text passed. The echo follows `VoiceOverMovingCursor`, `VoiceOverCapitals`, `VoiceOverPunctuation` and `VoiceOverPhoneticCharacters`
+  - Shift with them says the text newly selected, then "selected" ("n", "selected"), or the text that left the selection, then "unselected". A plain arrow collapsing a selection says its text, then "unselected"
+  - `jsFieldEchoVO` now passes the field's real carets to `voiceOverEdit`. This is cleanup only: `voiceOverEdit` diffs the texts alone, so what it says is unchanged
+  - NVDA is unchanged: its `speakEdit` and `speakSelectionChange` calls stay as they were
+- `TestE2EJavaScriptDialogs` covers it. Its VoiceOver expectations for the prompt's caret and Shift keys are now the echo, and new steps (End, ArrowLeft, ArrowRight, Shift+ArrowLeft, Shift+ArrowRight, Home) check both readers. The README's JavaScript dialog paragraph is updated
+
 ## [0.245.0] - 2026-12-10
 
 ### Added
@@ -3122,6 +3132,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.245.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.245.0...v0.245.1
 [0.245.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.244.0...v0.245.0
 [0.244.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.243.0...v0.244.0
 [0.243.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.242.0...v0.243.0

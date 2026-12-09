@@ -957,8 +957,12 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 // simulated there.
 //
 // VoiceOver echoes a change to the text as before (jsFieldEchoVO, through
-// voiceOverEdit, which reads the text alone); a move of the caret or the
-// selection, which voiceOverEdit doesn't cover, it doesn't echo.
+// voiceOverEdit), and a move of the caret or the selection as in a page's
+// field (voiceOverEcho; Chrome's views Textfield posts the same selected
+// text change): the character or word the caret passed, the text Home or
+// End passed, as its "When moving the cursor" setting has it; with Shift the
+// text newly selected, then "selected", or the text that left the selection,
+// then "unselected", as a plain arrow collapsing a selection has it too.
 func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 	const what = "The JavaScript dialog"
 	kind := editKindOf(k)
@@ -1079,21 +1083,31 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		speakSelectionChange(a, jd.text, old, jsSel(jd), changed)
 	}
 	if changed {
-		jsFieldEchoVO(a, before.Text, jd)
+		jsFieldEchoVO(a, before, jd)
 		jd.last = jsDialogElement(jd)
+	} else if voiceOverOn(a) && (kind == editMoveChar || kind == editMoveWord || kind == editMoveLine || kind == editSelect) {
+		// The caret or the selection moved: VoiceOver echoes it as in a
+		// page's field (voiceOverEnd): the text passed, the line arrived on
+		// for a move by line (none here: the field is one line, and Control+
+		// Home / End pass text), the selection's change; by word with no
+		// phonetic word.
+		v := voSpeechOf(a)
+		if k.ctrl && (k.base == "ArrowLeft" || k.base == "ArrowRight") {
+			v.text.phonetic = false
+		}
+		_, line := voiceOverKeyEchoes(k)
+		sayVO(a, voiceOverEcho(v, line, before, jsFieldCaret(jd))...)
 	}
 	return msg
 }
 
-// jsFieldEchoVO is VoiceOver's echo of the prompt field's text going from
-// before to jd's, the caret at the end, as it echoes any field's edit
-// (voiceOverEdit): a typed character as its typing echo has it, deleted
-// text as its Deleting Text setting has it. The field VoiceOver last heard
-// of follows the text.
-func jsFieldEchoVO(a *announcer, before string, jd *jsDialog) {
+// jsFieldEchoVO is VoiceOver's echo of the prompt field going from before to
+// jd's, as it echoes any field's edit (voiceOverEdit): a typed character as
+// its typing echo has it, deleted text as its Deleting Text setting has it.
+// The field VoiceOver last heard of follows the text.
+func jsFieldEchoVO(a *announcer, before fieldCaret, jd *jsDialog) {
 	if voiceOverOn(a) {
-		b, n := len([]rune(before)), len(jd.text)
-		sayVO(a, voiceOverEdit(voSpeechOf(a), fieldCaret{Text: before, Start: b, End: b}, fieldCaret{Text: string(jd.text), Start: n, End: n})...)
+		sayVO(a, voiceOverEdit(voSpeechOf(a), before, jsFieldCaret(jd))...)
 	}
 	if jd.voLast != nil && jd.focus == jsField {
 		jd.voLast = jsDialogElement(jd)

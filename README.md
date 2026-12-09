@@ -1469,9 +1469,13 @@ focus speech words it, name then role ("127.0.0.1:8080 says", "dialog", "Saved",
 "Ann", "edit text"). Apple prints no words: the order is of medium confidence, the role word ("dialog", Chrome's dialog
 role description, kept in `voWords`) of medium to low. Tab and Shift+Tab are spoken in its words too ("Cancel",
 "button"), and typing in `prompt()` is echoed as its typing echo has it; so are Backspace and Delete, as its Deleting
-Text setting has the deleted text, through its field echo of a text change (`voiceOverEdit`). That echo doesn't cover a
-move of the caret or the selection, so VoiceOver says nothing for the arrows, Home, End and Shift with them in the field
-(Control+A, select all, is echoed "… selected" as before). VO+ArrowRight / VO+ArrowLeft move its cursor
+Text setting has the deleted text, through its field echo of a text change (`voiceOverEdit`). A move of the caret or the
+selection is echoed as in a page's field (`voiceOverEcho`; Chrome's views Textfield posts the same selected-text-changed
+notification): the arrows say the character passed, Control with them the word (no phonetic word), Home and End
+(Control with them too) the text passed, as Text verbosity's "When moving the cursor" has it, with its Capitals,
+Punctuation and phonetics settings; Shift with them the text newly selected, then "selected", or the text that left the
+selection, then "unselected", and a plain arrow collapsing a selection its text, then "unselected" (Control+A, select
+all, is echoed "… selected" as before). VO+ArrowRight / VO+ArrowLeft move its cursor
 over the title, the message and the controls (focus following it onto a control, both readers hearing the change; its
 boundary sound at either end), and VO+Space presses the button it is on; its other VO keys do nothing there. As the
 dialog closes it speaks the page's focus again, as NVDA does. "When system dialogs are displayed" (a tone every 30
