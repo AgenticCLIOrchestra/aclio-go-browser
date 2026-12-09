@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.237.1] - 2026-12-09
+
+### Fixed
+- NVDA's input help (NVDA+1, `nvdaChangeMode` `Input help`) now speaks as NVDA's `inputCore._handleInputHelp` does (#6621). Before, it said the character after every key name, browse mode's command keys included, named shifted symbols by the symbol, and spoke the name at the user's symbol level, so punctuation keys were misnamed or silent
+  - The character a key types is said only when the key has no script, as `KeyboardInputGesture._get_inputHelpCharacter` returns none for one with a script or an NVDA modifier. In browse mode every character key has one (its quick navigation, or with `TrapNonCommandGestures` on `browseMode.getAlternativeScript`'s `script_trapNonCommandGesture`), so Shift+H says "shift plus h", "moves to the previous heading", with no "H", and Shift+Z just "shift plus z". With single letter navigation off a character key has no browse mode script: it says its character, and a quick navigation key's description is no longer said. In focus mode with no command, Shift+H still says "shift plus h", then "H". A math command key says no character either. The Num Lock numpad ("numLock numpad 8", "8") is unchanged
+  - A symbol typed with Shift is named Shift and its key, as `_get_mainKeyName` names the key by its virtual key ("<" is "shift+,", "?" "shift+/", "!" "shift+1"), reusing `gestureID`'s `shiftedSymbols`; that table also gives the character Shift with a symbol's key types ("shift+," types "<")
+  - The key's name, and the character when said, are spoken at symbol level all whatever `NVDASettings.SymbolLevel` (`_INPUT_HELP_SPEECH_SYMBOL_LEVEL`): "," is "comma", "shift+," "shift plus comma" (with the comma symbols.dic keeps after it), "!" "bang", "[" "left bracket", "'" "tick". The description keeps the user's level (`speakMessage`). `preset.Announcement` has a new `NVDASymbolsAll` field for this (not in its JSON), which the session sets and clears as it speaks
+  - The character is said only when it and the name, as spoken and case-folded, sound different, and a capital letter or whitespace is spelled (`speakSpelling`, `_shouldSpellInputHelpCharacter`): "cap H" with `SayCapForCapitals`, "(sound: capital beep)" first with `BeepForCapitals`
+  - In on-demand speech mode, everything NVDA says while input help is on is heard, as `speech.speak` lets it through (`inputCore.manager.isInputHelpActive`): a focus change or live region arriving meanwhile too, not only input help's own speech
+  - VoiceOver is unchanged, its keyboard help (VO+K) included
+- `TestInputHelp` (Shift+H, Shift+Z, "[" and "<" in browse mode; Shift+H, Shift+Z, ",", Shift+1, "!", Shift+/, "'" and "[" from focus mode; `SayCapForCapitals`, `BeepForCapitals`, symbol level none, and on-demand speech with a focus change), `TestSpeechFilter` (on-demand in input help), `TestE2EInputHelp`, `TestE2ENVDACustomGlobalGestures`, `TestE2ENVDACustomQuickNav` and `TestE2EMath` cover it. README (input help under `nvdaChangeMode`, the speech modes, symbol levels) and the agent's prompt (`SCREEN_READER.md`) are updated
+
 ## [0.237.0] - 2026-12-09
 
 ### Added
@@ -2968,6 +2980,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.237.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.0...v0.237.1
 [0.237.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.236.0...v0.237.0
 [0.236.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.235.0...v0.236.0
 [0.235.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.234.3...v0.235.0

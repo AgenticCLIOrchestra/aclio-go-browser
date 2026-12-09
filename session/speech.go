@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
@@ -143,11 +144,14 @@ func stalledResult(st *nvdaState, what string) string {
 // speechFilter applies NVDA's speech mode to items, which NVDA speaks as
 // utterances separate utterances (speak calls): off says nothing; beeps
 // beeps once per utterance instead (recorded as "(beep)"); on-demand says
-// nothing unless a reporting command speaks; talk says them. Only NVDA's share is affected: what VoiceOver says stays, and
+// nothing unless a reporting command speaks, or while input help is on
+// (speech.speak lets everything through then, inputCore.manager's
+// isInputHelpActive: what input help says, and anything else that comes
+// meanwhile, a focus change or a live region); talk says them. Only NVDA's share is affected: what VoiceOver says stays, and
 // NVDA's sounds (the browse / focus mode sounds) play in any speech mode.
 func speechFilter(st *nvdaState, items []preset.Announcement, utterances int) []preset.Announcement {
 	mode := speechOf(st)
-	if mode == preset.NVDASpeechTalk || (mode == preset.NVDASpeechOnDemand && st.onDemand) {
+	if mode == preset.NVDASpeechTalk || (mode == preset.NVDASpeechOnDemand && (st.onDemand || modeOf(st) == action.NVDAModeInputHelp)) {
 		return items
 	}
 	out := make([]preset.Announcement, 0, len(items))

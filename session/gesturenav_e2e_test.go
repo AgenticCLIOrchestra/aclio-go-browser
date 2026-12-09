@@ -64,7 +64,7 @@ func TestE2ENVDACustomQuickNav(t *testing.T) {
 		want []string
 	}{
 		{"j", []string{"j", "moves to the next article"}},
-		{"Shift+Y", []string{"shift plus y", "Y", "moves to the previous toggle button"}},
+		{"Shift+Y", []string{"shift plus y", "moves to the previous toggle button"}}, // a script: no "Y"
 		{"h", []string{"h", "moves to the next tab"}},
 		{"k", []string{"k", "moves to the next link"}}, // unbound: its own
 	} {

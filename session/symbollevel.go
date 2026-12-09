@@ -293,6 +293,12 @@ next:
 func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announcement, level symbolLevel, normalize, cldr bool) []preset.Announcement {
 	out := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
+		// An item NVDA speaks at level all whatever its setting (speakText's
+		// symbolLevel, as input help passes it).
+		level := level
+		if it.NVDASymbolsAll {
+			level, it.NVDASymbolsAll = symbolAll, false
+		}
 		if !it.NVDA || strings.HasPrefix(it.Text, "(sound: ") || it.Text == "(beep)" {
 			out = append(out, it)
 			continue

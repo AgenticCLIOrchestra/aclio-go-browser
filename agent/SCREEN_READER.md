@@ -340,7 +340,10 @@ never reach the page; with it on, they type digits on the page. NVDA's key is
 written NVDA+ or Insert+; CapsLock+ is Caps Lock pressed, then the key, unless
 your setup makes Caps Lock an NVDA key. NVDA itself names that key "NVDA",
 whichever key it is: input help and speak command keys say "NVDA+f2" ("NVDA
-plus f 2"), not "insert". An NVDA+ key NVDA has no command for
+plus f 2"), not "insert". Input help names a symbol typed with Shift by its
+key, punctuation spoken in full ("<" is "shift plus comma", "!" "shift plus
+1"), and says the character a key types only when the key has no command:
+in browse mode every character key has one. An NVDA+ key NVDA has no command for
 reaches the page without the NVDA key, which NVDA keeps: NVDA+H in a text
 field types "h", and NVDA+Control+F reaches the page as Control+F. In focus
 mode browse mode's own NVDA+ keys (NVDA+V, NVDA+Control+F, NVDA+F3,

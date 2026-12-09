@@ -91,6 +91,10 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 		{"NVDA+Shift+j", []string{"NVDA plus shift plus j", "Toggles between desktop and laptop keyboard layout"}},
 		{"h", []string{"h", "moves to the next heading"}},
 		{"j", []string{"j"}},
+		// Trapped (script_trapNonCommandGesture), J has a script: no "J"
+		// after its name (_get_inputHelpCharacter).
+		{"Shift+J", []string{"shift plus j"}},
+		{"Shift+h", []string{"shift plus h", "moves to the previous heading"}},
 	} {
 		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
 			t.Errorf("input help, %s: NVDA %q, want %q", c.key, nvda, c.want)
