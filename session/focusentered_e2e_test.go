@@ -43,6 +43,21 @@ func TestE2EFocusEnteredMenuBar(t *testing.T) {
 	if c, ok := cut["File"]; !ok || c {
 		t.Errorf("File: heard %v, cut off %v; want heard whole (%v)", ok, c, cut)
 	}
+
+	// A menu item that opens a submenu: VoiceOver's role word is "submenu"
+	// (preset.voSubmenuWord), its expanded state kept; NVDA's words are its
+	// own: in focus mode, no role for a menu item, and its submenu state.
+	do(t, b, js(`document.querySelector('[role=menubar]').insertAdjacentHTML('beforeend',
+		'<div role="menuitem" id="facts" aria-haspopup="menu" aria-expanded="false" tabindex="-1">Facts</div>')`))
+	TakeAnnouncements(b)
+	do(t, b, js(`document.getElementById('facts').focus()`))
+	vo, nvda = heardBoth(t, b, "Facts", 2*time.Second)
+	if want := []string{"Facts", "collapsed", "submenu", "3 of 3", onIn("submenu", "menu bar")}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("submenu item: VoiceOver %q, want %q", vo, want)
+	}
+	if want := []string{"Facts", "sub Menu", "3 of 3"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("submenu item: NVDA %q, want %q", nvda, want)
+	}
 }
 
 // Tabbing to a link in a data table's cell: NVDA says the cell as focus

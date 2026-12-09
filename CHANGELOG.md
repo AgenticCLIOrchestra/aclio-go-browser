@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.234.3] - 2026-12-09
+
+### Fixed
+- VoiceOver now says a menu item that opens a submenu (`role="menuitem"`, `menuitemcheckbox` or `menuitemradio` with `aria-haspopup` other than `"false"`, `AXState.HasPopup`) as "submenu", not "menu item": `<div role="menuitem" aria-haspopup="menu" aria-expanded="false">Facts</div>` in a menu bar is "Facts, collapsed, submenu". Source: [WebKit bug 216707](https://bugs.webkit.org/show_bug.cgi?id=216707), comment 10 (2023-11-30): "Submenus now correctly announced as "submenu" by VO" (macOS 14.1.1, Chrome 119.0.6045.199 and Safari 17.1), where the native menu says "Facts, submenu" (comment 8). Chromium's `ax_platform_node_cocoa.mm` gives a menu item no subrole and no role description for a popup, so the word comes from AppKit and VoiceOver. Medium confidence: the source is a bug verification comment, not an Apple document
+  - The word is `voSubmenuWord` in `preset/announce.go`, used by `roleWord`, so focus speech, the VoiceOver cursor, the rotor and Item Chooser (`VoiceOverItem`) and hints ("You are currently on a submenu, inside of …") all say it. "expanded" / "collapsed" are kept; no popup state is added (`popupWord` is still for buttons and combo boxes only)
+  - NVDA is unchanged
+- `TestAnnounceRoles`, `TestVoiceOverItem`, `TestVoiceOverHintLocation`, `TestVoiceOverHintAccessKey` and `TestE2EFocusEnteredMenuBar` (a submenu item in the menu bar, with NVDA's words checked as unchanged) cover it; README's VoiceOver wording paragraph updated
+
 ## [0.234.2] - 2026-12-08
 
 ### Fixed

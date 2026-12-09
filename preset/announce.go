@@ -116,6 +116,17 @@ const (
 	// voTreeItemWord is a tree item's: AXRow with the AXOutlineRow subrole.
 	// Medium confidence.
 	voTreeItemWord = "outline row"
+	// voSubmenuWord is a menu item's (menuitem, menuitemcheckbox,
+	// menuitemradio) that opens a submenu (aria-haspopup other than "false",
+	// AXState.HasPopup), in place of "menu item". Chromium
+	// (ax_platform_node_cocoa.mm) gives a menu item no subrole and no role
+	// description for a popup, so the word is AppKit's and VoiceOver's: in
+	// WebKit bug 216707 (https://bugs.webkit.org/show_bug.cgi?id=216707,
+	// comment 10, 2023-11-30) "Submenus now correctly announced as
+	// "submenu" by VO" (macOS 14.1.1, Chrome 119 and Safari 17.1), as the
+	// native menu's "Facts, submenu" (comment 8). Medium confidence: a bug
+	// verification, not an Apple document.
+	voSubmenuWord = "submenu"
 	// voColorWellWord is a colour input's (Chromium's ColorWell): AXColorWell.
 	// Medium confidence.
 	voColorWellWord = "color well"
@@ -806,7 +817,8 @@ func isDisclosureTriangle(e element) bool {
 // button with aria-pressed (Chromium's toggle button role, which wins over a
 // popup); "file upload button" for a file input; "button" for a native
 // <select> (isSelect), whose popup, like a button's, is a state
-// (popupWord); otherwise the wording's word for the role ("combo box" for
+// (popupWord); "submenu" for a menu item with aria-haspopup
+// (voSubmenuWord), which has no popup state; otherwise the wording's word for the role ("combo box" for
 // any other combo box, AppKit's word for NSAccessibilityComboBoxRole, as
 // Chromium gives kTextFieldWithComboBox and kComboBoxMenuButton no role
 // description of its own).
@@ -849,6 +861,10 @@ func roleWord(e element, w wording) string {
 	case "separator":
 		if !isSplitterControl(e) {
 			return separatorOrientation(e) + " " + w.roles[e.role]
+		}
+	case "menuitem", "menuitemcheckbox", "menuitemradio":
+		if h := deref(e.state.HasPopup); h != "" && h != "false" {
+			return voSubmenuWord
 		}
 	}
 	return w.roles[e.role]
