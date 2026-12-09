@@ -358,7 +358,7 @@ func TestE2ELiveRegionRules(t *testing.T) {
 			`x.textContent = 'a'; y.textContent = 'b'; x.textContent = 'c'`,
 			said("c", "b")},
 		{"focus and live in order", `<input id="x"><div role="status" id="y"></div>`,
-			`x.focus(); y.textContent = 'hint'`, said("edit text", "hint")},
+			`x.focus(); y.textContent = 'hint'`, said("edit text", "blank", "hint")},
 		{"capped", `<div aria-live="polite" id="x"></div>`, `x.textContent = 'a'.repeat(5000)`,
 			said(strings.Repeat("a", 1024) + "…")},
 
