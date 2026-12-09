@@ -232,7 +232,7 @@ func TestVoTreeItems(t *testing.T) {
 	}
 	// A deletion, insertion, highlight, comment or suggestion in running
 	// text is an item of its own, its word before its text; one with a link
-	// in it isn't (the link is the item). A blockquote is a group.
+	// in it isn't (the link is the item). A blockquote is no item.
 	runs := voTreeOf([]cdpAXNode{
 		voAXNode("1", "RootWebArea", true, "Shop", "2", "20"),
 		voAXNode("2", "paragraph", false, "", "2t", "3", "4", "5", "6", "7", "8"),
@@ -254,11 +254,49 @@ func TestVoTreeItems(t *testing.T) {
 		voAXNode("21", "paragraph", false, "", "21t"),
 		voAXNode("21t", "StaticText", true, "Quoted"),
 	})
-	if got := voTreeIDs(runs, voItems(runs, runs.root)); !reflect.DeepEqual(got, []string{"2t", "3", "4", "5", "6", "7", "9", "20"}) {
+	if got := voTreeIDs(runs, voItems(runs, runs.root)); !reflect.DeepEqual(got, []string{"2t", "3", "4", "5", "6", "7", "9", "21t"}) {
 		t.Errorf("runs: top items %q", got)
 	}
-	if voTreeKind(runs, runs.byID["20"]) != voGroup {
-		t.Error("a blockquote with text in it is a group")
+	if voTreeKind(runs, runs.byID["20"]) != voTransparent {
+		t.Error("a blockquote is read as normal text (TetraLogical), not as a group")
+	}
+	// TetraLogical's VoiceOver with Chrome: a named <output> (role status)
+	// and a titled <abbr> are one item each, an unnamed one's text read in
+	// its place; a named <video> is a group of its controls, an unnamed
+	// one's controls are read one by one; a list box's <optgroup> labelled
+	// by aria-label is said "dimmed", one labelled otherwise isn't.
+	heard := voTreeOf([]cdpAXNode{
+		voAXNode("1", "RootWebArea", true, "Shop", "2", "3", "4", "5", "6", "7", "8"),
+		voAXNode("2", "status", false, "Total", "2t"),
+		voAXNode("2t", "StaticText", true, "42"),
+		voAXNode("3", "status", false, "", "3t"),
+		voAXNode("3t", "StaticText", true, "7"),
+		voAXNode("4", "Abbr", true, "World Health Organization", "4t"),
+		voAXNode("4t", "StaticText", true, "WHO"),
+		voAXNode("5", "Abbr", true, "", "5t"),
+		voAXNode("5t", "StaticText", true, "UN"),
+		voAXNode("6", "Video", true, "Intro", "6g"),
+		voAXNode("6g", "generic", false, "", "6b"),
+		voAXNode("6b", "button", false, "play"),
+		voAXNode("7", "Video", true, "", "7b"),
+		voAXNode("7b", "button", false, "play"),
+		voAXNode("8", "listbox", false, "Food", "8a", "8b"),
+		voAXNode("8a", "group", false, "Fruit", "8ao"),
+		voAXNode("8ao", "option", false, "Apple"),
+		voAXNode("8b", "group", false, "Veg", "8bo"),
+		voAXNode("8bo", "option", false, "Leek"),
+	})
+	heard.nodes[heard.byID["7"]].focusable = true
+	heard.nodes[heard.byID["8a"]].nameFrom = "aria-label"
+	heard.nodes[heard.byID["8b"]].nameFrom = "attribute"
+	if got, want := voTreeIDs(heard, voItems(heard, heard.root)), []string{"2", "3t", "4", "5t", "6", "7b", "8"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("heard: top items %q, want %q", got, want)
+	}
+	if voTreeKind(heard, heard.byID["6"]) != voGroup || voTreeKind(heard, heard.byID["2"]) != voLeaf || voTreeKind(heard, heard.byID["4"]) != voLeaf {
+		t.Error("a named video is a group, a named output and a titled abbr one item each")
+	}
+	if !voLabelledOptGroup(heard, heard.byID["8a"]) || voLabelledOptGroup(heard, heard.byID["8b"]) {
+		t.Error("only the optgroup labelled by aria-label is said \"dimmed\"")
 	}
 	for id, want := range map[string]string{"3": "deletion", "4": "insertion", "5": "highlighted", "6": "suggestion", "7": "comment", "8": "insertion", "2": "", "20": ""} {
 		if got := voRunWord(runs, runs.byID[id]); got != want {

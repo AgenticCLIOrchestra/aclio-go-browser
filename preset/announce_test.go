@@ -284,7 +284,26 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("tree"), Name: ptr("Files")}, []string{"Files", "outline"}},
 		{&FocusedElement{Role: ptr("treeitem"), Name: ptr("a.go")}, []string{"a.go", "outline row"}},
 		{&FocusedElement{Role: ptr("mark"), Name: ptr("")}, []string{"highlight"}},
-		{&FocusedElement{Role: ptr("blockquote"), Name: ptr("")}, []string{"blockquote"}},
+		// TetraLogical (VoiceOver with Chrome 139, voHeardWords): a blockquote
+		// says no word; a named <output> its value (its text) then "status",
+		// not its name, an unnamed one its text alone; a titled <abbr> its
+		// title, "group", its text; a named <video> its name, "group", an
+		// unnamed one nothing. A labelled <optgroup> as focus enters it:
+		// its label, "dimmed".
+		{&FocusedElement{Role: ptr("blockquote"), Name: ptr("")}, []string{}},
+		{&FocusedElement{Role: ptr("blockquote"), Name: ptr(""), Context: []ContextItem{{Role: "blockquote"}}}, []string{}},
+		{&FocusedElement{Role: ptr("status"), Name: ptr("Total"), Text: ptr("42")}, []string{"42", "status"}},
+		{&FocusedElement{Role: ptr("status"), Name: ptr(""), Text: ptr("42")}, []string{"42"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr("World Health Organization"), Text: ptr("WHO")}, []string{"World Health Organization", "group", "WHO"}},
+		// A focusable one is named from its contents, its title its
+		// description: the title is still said first.
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr("WHO"), NameSources: []NameSource{{From: "contents", Value: "WHO"}}, Description: ptr("World Health Organization"), AXState: AXState{DescriptionFrom: "title"}, Text: ptr("WHO")}, []string{"World Health Organization", "group", "WHO"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr(""), Text: ptr("WHO")}, []string{}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr("UN"), NameSources: []NameSource{{From: "contents", Value: "UN"}}, Text: ptr("UN")}, []string{"UN"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Video", Name: ptr("Intro")}, []string{"Intro", "group"}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Video", Name: ptr("")}, []string{}},
+		{&FocusedElement{Role: ptr("option"), Name: ptr("Apple"), Context: []ContextItem{{Role: "listbox", Name: "Food"}, {Role: "group", Name: "Fruit", NameFrom: "aria-label"}}}, []string{"Food", "list box", "Fruit", "dimmed", "Apple"}},
+		{&FocusedElement{Role: ptr("option"), Name: ptr("Leek"), Context: []ContextItem{{Role: "listbox", Name: "Food"}, {Role: "group", Name: "Veg", NameFrom: "attribute"}}}, []string{"Food", "list box", "Veg", "group", "Leek"}},
 		// Chromium's IDS_AX_ROLE_CONTENT_DELETION, _INSERTION, _COMMENT,
 		// _SUGGESTION.
 		{&FocusedElement{Role: ptr("deletion"), Name: ptr("Old")}, []string{"Old", "deletion"}},
@@ -691,6 +710,15 @@ func TestVoiceOverItem(t *testing.T) {
 		{BrowseField{Role: "progressbar", Name: "Upload", AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(1.0)}}, "", "Upload progress indicator"},
 		{BrowseField{Role: "meter", Name: "Disk"}, "", "Disk level indicator"},
 		{BrowseField{Role: "term", Content: "Apple"}, "", "Apple term"},
+		// TetraLogical's words (voHeardWords): a named status, video or abbr
+		// has its word, an unnamed one none; a blockquote none.
+		{BrowseField{Role: "status", Name: "Total"}, "", "Total status"},
+		{BrowseField{Role: "status", Content: "42"}, "", "42"},
+		{BrowseField{Role: "generic", ChromeRole: "Video", Name: "Intro"}, "", "Intro group"},
+		{BrowseField{Role: "generic", ChromeRole: "Video"}, "", ""},
+		{BrowseField{Role: "generic", ChromeRole: "Abbr", Name: "World Health Organization"}, "", "World Health Organization group"},
+		{BrowseField{Role: "generic", ChromeRole: "Abbr", Content: "WHO"}, "", "WHO"},
+		{BrowseField{Role: "blockquote", Content: "Quoted"}, "", "Quoted"},
 	} {
 		if got := VoiceOverItem(c.lang, c.f); got != c.want {
 			t.Errorf("VoiceOverItem(%+v) = %q, want %q", c.f, got, c.want)

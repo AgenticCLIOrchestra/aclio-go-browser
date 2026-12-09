@@ -68,16 +68,18 @@ type wording struct {
 // in ui/accessibility/platform/ax_platform_node_cocoa.mm): for most roles
 // Chromium's own localized role description (GetLocalizedStringForRoleDescription
 // in browser_accessibility.cc, the strings in ui/strings/ax_strings.grd:
-// "tooltip", "tree grid", "highlight", "blockquote", "deletion" and
+// "tooltip", "tree grid", "highlight", "deletion" and
 // "insertion" (IDS_AX_ROLE_CONTENT_DELETION, _INSERTION), "comment",
 // "suggestion", the doc-* roles' IDS_AX_ROLE_DOC_*;
 // a searchbox IDS_AX_ROLE_SEARCH_BOX, "search box" on Windows only, "search
 // text field" everywhere else),
 // for a few AppKit's NSAccessibilityRoleDescription (a tree is AXOutline,
-// "outline"; a tree item AXOutlineRow, voTreeItemWord).
+// "outline"; a tree item AXOutlineRow, voTreeItemWord). Where TetraLogical
+// heard VoiceOver with Chrome say otherwise (a blockquote, which has no
+// word; a status, said only when named), voHeardWords has it.
 var roleWords = map[string]string{
 	"alert": "alert", "alertdialog": "alert dialog", "application": "application",
-	"article": "article", "banner": "banner", "blockquote": "blockquote", "button": "button",
+	"article": "article", "banner": "banner", "button": "button",
 	"cell": "", "columnheader": "column header", "combobox": "combo box",
 	"comment": "comment", "complementary": "complementary", "contentinfo": "content information",
 	"definition": "definition", "deletion": "deletion", "dialog": "dialog", "document": "document",
@@ -223,6 +225,126 @@ func VoiceOverRunWord(lang Language, role string) string {
 var voPopupWords = map[string]string{
 	"true": "menu pop-up", "menu": "menu pop-up", "listbox": "list box pop-up",
 	"tree": "tree pop-up", "grid": "grid pop-up", "dialog": "dialog pop-up",
+}
+
+// voHeardWords are VoiceOver's words for elements TetraLogical heard with
+// Chrome 139 on macOS 15.5
+// (https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html)
+// other than Chromium's role descriptions have them, by ARIA role or
+// Chromium's internal role (FocusedElement.ChromeRole). Each but the
+// blockquote's is said only for an element with an accessible name
+// (heardRoleWord); one without says none. As for <summary> and <hr>
+// (voSummaryWord, separatorOrientation), the recordings are followed.
+var voHeardWords = map[string]string{
+	// An <output> or role=status: "VO only recognises the element as
+	// "output/status" if the output element has an accessible name", and
+	// "In Chrome, when the output element has an accessible name, it is
+	// announced as output value + "status"": its text, then the word, its
+	// name not said (statusName). Without a name, only its text. Medium
+	// confidence (a Chrome note); extending it to any role=status, low.
+	"status": "status",
+	// An <abbr> with a title (Chromium names it from the title): "Expands
+	// abbreviation if title attribute is present, announces as "group"": the
+	// title, "group", then its text ("World Health Organization", "group",
+	// "WHO"). Without a title, only its text. Medium-low confidence: no
+	// Chrome-specific note.
+	"Abbr": "group",
+	// A <video> with an accessible name: its name then "group" in Chrome
+	// ("video player" in Safari); "The video element is ignored by VO unless
+	// an accessible name is provided", its controls read one by one. Medium
+	// confidence (a Chrome note).
+	"Video": "group",
+	// An <optgroup> (Chromium's group in a list box) labelled by aria-label
+	// or aria-labelledby: "the label content is announced as "dimmed""
+	// (VoiceOverLabelledOptGroup, VoiceOverOptGroupWords). Medium-low
+	// confidence: no Chrome-specific note.
+	voOptGroupKey: "dimmed",
+	// A <blockquote>: "Reads content as normal text", "No additional
+	// semantics conveyed": no word, no group, no hint (VO-Command-Q / W
+	// still find it). Chromium gives VoiceOver the role description
+	// "blockquote" (IDS_AX_ROLE_BLOCKQUOTE) on an AXGroup, and TetraLogical's
+	// note may mean only that it isn't said while reading. Medium-low
+	// confidence: no Chrome-specific note.
+	"blockquote": "",
+}
+
+// voOptGroupKey is voHeardWords' key for a labelled <optgroup>'s word.
+const voOptGroupKey = "optgroup"
+
+// heardRoleWord is the role word voHeardWords gives an element of role
+// role, Chromium's internal role chromeRole, with accessible name name: its
+// word when it has a name (none for a blockquote), "" when it hasn't. ok is
+// false when voHeardWords doesn't have it.
+func heardRoleWord(role, chromeRole, name string) (word string, ok bool) {
+	key := chromeRole
+	if _, found := voHeardWords[key]; !found || key == "" {
+		key = role
+	}
+	if key == voOptGroupKey {
+		return "", false
+	}
+	word, ok = voHeardWords[key]
+	if !ok || strings.TrimSpace(name) == "" {
+		return "", ok
+	}
+	return word, true
+}
+
+// VoiceOverHeardName is the name to give heardRoleWord for an element of
+// Chromium's internal role chromeRole named name from nameFrom
+// (NameSource.From), its description from descFrom (AXState.DescriptionFrom):
+// name, except for an <abbr> with no title: Chromium names a focusable one
+// from its contents, which is no title unless its description is the title
+// (descFrom "title"), so it has "" and VoiceOver says its text alone.
+func VoiceOverHeardName(chromeRole, name, nameFrom, descFrom string) string {
+	if chromeRole == "Abbr" && nameFrom == "contents" && descFrom != "title" {
+		return ""
+	}
+	return name
+}
+
+// VoiceOverNamedRoleWord is the role word VoiceOver says for an element of
+// role role (Chromium's internal role chromeRole) named name when
+// voHeardWords has it ("status", "group"; "" without a name); ok is false
+// for any other role.
+func VoiceOverNamedRoleWord(role, chromeRole, name string) (word string, ok bool) {
+	return heardRoleWord(role, chromeRole, name)
+}
+
+// heardGroup reports whether VoiceOver reads an element of role
+// role (Chromium's internal role chromeRole) named name as a group by
+// voHeardWords: a named <video>, a titled <abbr>.
+func heardGroup(role, chromeRole, name string) bool {
+	w, ok := heardRoleWord(role, chromeRole, name)
+	return ok && w == "group"
+}
+
+// VoiceOverHeardNamed reports whether an element of role role (Chromium's
+// internal role chromeRole) named name is one voHeardWords says only with a
+// name, and has one: a named <output> or status, a titled <abbr>, a named
+// <video>. The VoiceOver cursor reads it as an item of its own; without a
+// name it is ignored, its contents read in its place.
+func VoiceOverHeardNamed(role, chromeRole, name string) bool {
+	w, ok := heardRoleWord(role, chromeRole, name)
+	return ok && w != ""
+}
+
+// VoiceOverLabelledOptGroup reports whether a group of role role, named
+// name from nameFrom (NameSource.From of its first source not superseded:
+// "aria-label", "aria-labelledby", …), in a parent of role parentRole is an
+// <optgroup> labelled by aria-label or aria-labelledby in a list box, which
+// VoiceOver says as its label then "dimmed" (VoiceOverOptGroupWords). An
+// ARIA group in a list box, which Chromium gives VoiceOver the same way, is
+// taken as one. It is no group to the VoiceOver cursor's hint.
+func VoiceOverLabelledOptGroup(role, parentRole, nameFrom, name string) bool {
+	return role == "group" && parentRole == "listbox" && strings.TrimSpace(name) != "" &&
+		(nameFrom == "aria-label" || nameFrom == "aria-labelledby")
+}
+
+// VoiceOverOptGroupWords is what VoiceOver says of a labelled <optgroup>
+// named name (VoiceOverLabelledOptGroup): "Fruit", "dimmed".
+func VoiceOverOptGroupWords(name string) []string {
+	return []string{name, voHeardWords[voOptGroupKey]}
 }
 
 // voChromeRoleWords are VoiceOver's words for Chromium's internal roles
@@ -427,7 +549,16 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 		if prev != nil {
 			prevCtx = prev.Context
 		}
-		for _, c := range enteredContext(cur.Context, prevCtx) {
+		entered := enteredContext(cur.Context, prevCtx)
+		for i, c := range entered {
+			parent := ""
+			if j := len(cur.Context) - len(entered) + i - 1; j >= 0 {
+				parent = cur.Context[j].Role
+			}
+			if VoiceOverLabelledOptGroup(c.Role, parent, c.NameFrom, c.Name) {
+				out = append(out, VoiceOverOptGroupWords(c.Name)...)
+				continue
+			}
 			if word := contextRoleWord(c, w); word != "" {
 				out = appendNonEmpty(out, c.Name, word, tableSizeVoiceOver(c.Role, c.TableRows, c.TableColumns),
 					sortSpeechVoiceOver(element{role: c.Role, state: c.State}))
@@ -465,10 +596,14 @@ type element struct {
 	ignored bool
 	// inMenu is set when its parent is a menu (role "menu"): a menuitem there
 	// that opens a popup is a "submenu" (voSubmenuWord).
-	inMenu      bool
-	role        string
-	chromeRole  string // Chromium's internal role, when role stands in for one
-	name        string
+	inMenu     bool
+	role       string
+	chromeRole string // Chromium's internal role, when role stands in for one
+	name       string
+	// text is its text content (FocusedElement.Text): what VoiceOver says
+	// of a status in place of its name (statusName), and of a titled <abbr>
+	// after its role.
+	text        string
 	value       string
 	description string
 	state       AXState
@@ -489,6 +624,10 @@ type element struct {
 	nameFromContents bool
 	// nameFromLabelledBy is set when its name comes from aria-labelledby.
 	nameFromLabelledBy bool
+	// nameFrom is where its name comes from (nameFrom): a labelled
+	// <optgroup> is one labelled by aria-label or aria-labelledby
+	// (VoiceOverLabelledOptGroup).
+	nameFrom string
 	// valueText is set when value is a value text (Chromium's, else
 	// aria-valuetext), not the number.
 	valueText bool
@@ -532,9 +671,9 @@ func parentIsMenu(ctx []ContextItem) bool {
 
 func elementOf(fe *FocusedElement) element {
 	return element{
-		ignored: fe.Ignored, inMenu: parentIsMenu(fe.Context), role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name),
+		ignored: fe.Ignored, inMenu: parentIsMenu(fe.Context), role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name), text: deref(fe.Text),
 		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
-		valueText: hasValueText(fe.ValueText, fe.Aria), nameFromLabelledBy: nameFrom(fe.NameSources) == "aria-labelledby",
+		valueText: hasValueText(fe.ValueText, fe.Aria), nameFrom: nameFrom(fe.NameSources), nameFromLabelledBy: nameFrom(fe.NameSources) == "aria-labelledby",
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
 		nvdaPosInSet: fe.NVDAPosInSet, nvdaSetSize: fe.NVDASetSize,
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
@@ -556,9 +695,9 @@ func descendantOf(ad *ActiveDescendant) element {
 		return element{ignored: true}
 	}
 	return element{
-		ignored: ad.Ignored, role: deref(ad.Role), chromeRole: ad.ChromeRole, name: deref(ad.Name),
+		ignored: ad.Ignored, role: deref(ad.Role), chromeRole: ad.ChromeRole, name: deref(ad.Name), text: deref(ad.Text),
 		value: spokenValue(ad.Value, ad.ValueText, ad.Aria), description: deref(ad.Description),
-		valueText: hasValueText(ad.ValueText, ad.Aria), nameFromLabelledBy: nameFrom(ad.NameSources) == "aria-labelledby",
+		valueText: hasValueText(ad.ValueText, ad.Aria), nameFrom: nameFrom(ad.NameSources), nameFromLabelledBy: nameFrom(ad.NameSources) == "aria-labelledby",
 		state: ad.AXState, posInSet: derefInt(ad.PosInSet), setSize: derefInt(ad.SetSize),
 		nvdaPosInSet: ad.NVDAPosInSet, nvdaSetSize: ad.NVDASetSize,
 		lastTreeLevel: ad.LastTreeLevel, trackLevel: ad.TrackTreeLevel,
@@ -654,27 +793,37 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if order := customOrder(w.controls, e); order != nil {
 		return announceInOrder(e, w, before, value, order)
 	}
+	name := e.name
+	if e.role == "status" {
+		name, value = statusName(e, value)
+	}
+	if t := abbrTitle(e); t != "" {
+		name = t
+	}
 	if valueFirst(e) {
 		out = appendNonEmpty(out, value)
-		if e.name != value {
-			out = appendNonEmpty(out, e.name)
+		if name != value {
+			out = appendNonEmpty(out, name)
 		}
 	} else {
-		out = appendNonEmpty(out, e.name)
-		if value != e.name && !valueLast(e) {
+		out = appendNonEmpty(out, name)
+		if value != name && !valueLast(e) {
 			out = appendNonEmpty(out, value)
 		}
 	}
 	// An empty field's placeholder (Chromium's AXPlaceholderValue), in its
 	// value's place: VoiceOver says "My birthday, M M D D Y Y Y Y, edit text".
 	// A typed value silences it.
-	if p := deref(e.state.Placeholder); e.value == "" && p != e.name {
+	if p := deref(e.state.Placeholder); e.value == "" && p != name {
 		out = appendNonEmpty(out, p)
 	}
 	out = append(out, stateWords(e, w)...)
 	out = appendNonEmpty(out, roleWord(e, w))
-	if valueLast(e) && value != e.name {
+	if valueLast(e) && value != name {
 		out = appendNonEmpty(out, value)
+	}
+	if t := abbrText(e); t != "" {
+		out = append(out, t)
 	}
 	if isBlankTextField(e) && !w.noBlank {
 		out = append(out, voBlankWord)
@@ -751,6 +900,55 @@ func announceInOrder(e element, w wording, before *BrowseTableCell, value string
 // hint.
 func appendKeyShortcutsVoiceOver(out []string, e element) []string {
 	return appendNonEmpty(out, deref(e.state.KeyShortcuts))
+}
+
+// statusName is the name and value VoiceOver says for e, a status (an
+// <output>, role=status), whose value VoiceOver says is value: its value,
+// else its text, in place of both (voHeardWords' "status": "announced as
+// output value + "status""), its name not said. A named one's role word
+// follows (heardRoleWord); an unnamed one says its text alone.
+func statusName(e element, value string) (string, string) {
+	if value == "" {
+		value = collapseSpaces(e.text)
+	}
+	return "", value
+}
+
+// abbrTitle is the title VoiceOver says first for e when e is a titled
+// <abbr> (Chromium's Abbr; voHeardWords): its name, which Chromium takes
+// from the title, or, for a focusable one Chromium names from its contents,
+// its description when that is the title. "" for anything else.
+func abbrTitle(e element) string {
+	if e.chromeRole != "Abbr" {
+		return ""
+	}
+	if e.nameFromContents {
+		if e.state.DescriptionFrom == "title" && strings.TrimSpace(e.description) != "" {
+			return e.description
+		}
+		return "" // named from its contents: no title
+	}
+	return strings.TrimSpace(e.name)
+}
+
+// abbrText is what VoiceOver says after the role word of e when e is a
+// titled <abbr> (abbrTitle): its text ("World Health Organization",
+// "group", "WHO"; voHeardWords). "" for anything else, or when the text is
+// the title.
+func abbrText(e element) string {
+	title := abbrTitle(e)
+	if title == "" {
+		return ""
+	}
+	if t := collapseSpaces(e.text); t != title {
+		return t
+	}
+	return ""
+}
+
+// collapseSpaces is s with its runs of white space one space, trimmed.
+func collapseSpaces(s string) string {
+	return strings.Join(strings.Fields(s), " ")
 }
 
 // valueFirst reports whether VoiceOver says e's value before its name: a
@@ -965,7 +1163,9 @@ func isDisclosureTriangle(e element) bool {
 }
 
 // roleWord is e's role as spoken: its aria-roledescription if it has one;
-// Chromium's word for its internal role (voChromeRoleWords, dateTimeWord:
+// TetraLogical's word where it heard VoiceOver with Chrome say otherwise
+// (voHeardWords: "status" and "group" only with a name, none for a
+// blockquote); Chromium's word for its internal role (voChromeRoleWords, dateTimeWord:
 // "date picker", "week picker", "color well", "definition list", …);
 // "summary" for a <summary> (voSummaryWord); "heading level N"; "secure
 // edit text" for a password field; "email", "telephone" or "url" for a
@@ -984,6 +1184,9 @@ func roleWord(e element, w wording) string {
 	}
 	if e.chromeRole == "DateTime" {
 		return dateTimeWord(e.state.InputType)
+	}
+	if word, ok := heardRoleWord(e.role, e.chromeRole, VoiceOverHeardName(e.chromeRole, e.name, e.nameFrom, e.state.DescriptionFrom)); ok {
+		return word
 	}
 	if word, ok := voChromeRoleWords[e.chromeRole]; ok {
 		return word
@@ -1066,13 +1269,19 @@ func isSplitterControl(e element) bool {
 // voSummaryWord's comment). A deletion, insertion, comment or suggestion
 // around the focus has none: VoiceOver says its word with its text
 // (VoiceOverRunWord), not as focus enters it; nor has a figure with no name
-// (VoiceOverUnnamedFigure).
+// (VoiceOverUnnamedFigure). Where TetraLogical heard otherwise
+// (voHeardWords) its word: none for a blockquote or an unnamed status,
+// "group" for a named <video>. A labelled <optgroup> isn't worded here
+// (announce says VoiceOverOptGroupWords for it).
 func contextRoleWord(c ContextItem, w wording) string {
 	if VoiceOverUnnamedFigure(c.Role, c.Name, c.HasFigcaption) {
 		return ""
 	}
 	if voRunRoles[c.Role] && c.Role != "mark" {
 		return ""
+	}
+	if word, ok := heardRoleWord(c.Role, c.ChromeRole, VoiceOverHeardName(c.ChromeRole, c.Name, c.NameFrom, c.State.DescriptionFrom)); ok {
+		return word
 	}
 	return w.roles[c.Role]
 }
@@ -1098,7 +1307,7 @@ func VoiceOverItemWith(lang Language, f BrowseField, o VoiceOverOptions) string 
 	if name == "" {
 		name = f.Content
 	}
-	e := element{role: f.Role, chromeRole: f.ChromeRole, state: f.AXState, inMenu: f.InMenu}
+	e := element{role: f.Role, chromeRole: f.ChromeRole, name: f.Name, state: f.AXState, inMenu: f.InMenu}
 	role := roleWord(e, w)
 	if popupWord(e) != "" && !isComboBox(e) && deref(f.AXState.RoleDescription) == "" {
 		// The rotor and Item Chooser list Chromium's AXRoleDescription, "pop
@@ -1174,3 +1383,7 @@ func derefInt(i *int) int {
 	}
 	return *i
 }
+
+// NameSourcesFrom is where the name sources' name comes from: the first one
+// not superseded's From ("contents", "aria-label", …); "" for none.
+func NameSourcesFrom(sources []NameSource) string { return nameFrom(sources) }
