@@ -227,6 +227,12 @@ func TestInputHelp(t *testing.T) {
 		// A key NVDA doesn't bind: its name only, and it doesn't reach the
 		// page either, as input help keeps every key.
 		{"NVDA+h", []string{"NVDA plus h"}},
+		// Chrome's own keys, which NVDA binds nowhere (browserkeys.go):
+		// named only, and Chrome doesn't act on them either.
+		{"Alt+ArrowLeft", []string{"alt plus left arrow"}},
+		{"F5", []string{"f 5"}},
+		{"Control+Tab", []string{"ctrl plus tab"}},
+		{"Control+w", []string{"ctrl plus w"}},
 		// The NVDA key alone is "NVDA" too (mainKeyName).
 		{"Insert", []string{"NVDA"}},
 		{"NVDA", []string{"NVDA"}},

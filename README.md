@@ -688,6 +688,27 @@ then does nothing. `Blind()` leaves out `Sleep`: it silences NVDA, which, with V
 with no speech at all. In key names, a capital letter after a modifier is just the key (`NVDA+S` is speech mode,
 `Control+C` is copy); Shift applies only when written, or to a capital letter on its own (`H`).
 
+**Chrome's own keys** (`session/browserkeys.go`). NVDA binds none of Chrome's history, reload and tab keys, in any mode
+(they are in neither `nvdaGlobalCommandDocs` nor `nvdaBrowseCommandDocs`; plain F5 is not NVDA+F5), so on Windows they
+go through NVDA to Chrome, which performs them itself. Playwright's keyboard only reaches the renderer, where no browser
+shortcut fires, so `press` performs them, once NVDA has declined the key (input help, NVDA's own windows, JavaScript
+dialogs and sleep mode's wake key come first), as Chrome's `accelerator_table.cc` binds them: Alt+ArrowLeft /
+Alt+ArrowRight go back / forward (Playwright's `GoBack` / `GoForward`), F5 and Control+R reload, Control+F5 and
+Control+Shift+R reload ignoring the cache, Control+Tab / Control+PageDown and Control+Shift+Tab / Control+PageUp go to
+the next / previous tab, wrapping round, Control+1 … 8 to that tab, Control+9 to the last one, and Control+W closes the
+active tab. The action's result says what Chrome did (`Chrome went back to "Doc" (…)`, `Chrome switched to tab 1 of 2,
+…`), or why nothing happened: no history entry that way, no such tab, already on it, or Control+W on the only tab
+(Chrome would close its window; here the tab stays). What the screen readers say is what they say for the same change
+by other means: a back, forward or reload is a page load (NVDA's say all or "<title> document", the mode's sound, the
+cursor kept per address; VoiceOver's "<title>", "HTML content" while NVDA is in focus mode), and a tab key is
+`tabSwitch` / `tabClose` (`switchTab` / `closeTab`). As in Chrome, a page's keydown handler can cancel the keys Chrome
+doesn't reserve (back, forward, the reloads, Control+1 … 9: the key reaches the page first, and Chrome acts only if
+`preventDefault` wasn't called), but never the reserved ones (Control+Tab, Control+Shift+Tab, Control+PageDown,
+Control+PageUp, Control+W: `IsReservedCommandOrKey`'s `kReservedCommandIds`), which don't reach the page. In input help
+the key is only named; passed through (NVDA+F2) it reaches Chrome; asleep, the page loads unheard and NVDA meets it on
+waking. These are the Windows keys: the Mac's (Command+[ and so on) are not simulated, and VoiceOver's keys are
+unchanged. `Blind()`, which has no `goTo`, can so go back, forward and reload.
+
 **VoiceOver's keys** (`session/voiceover.go`). VoiceOver's modifier is written `VO+` (Control+Option on a Mac), parsed
 apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`; `Command+` (or `Cmd+`) is the Mac's Command key (`VO+Command+H`). A `VO+` key
 never reaches NVDA or the page. VoiceOver is on only while NVDA is in `Focus` (see above): in any other mode a `VO+` key
@@ -2177,7 +2198,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   focus mode: see focus lost), in the page's mode. Anywhere else there is no document around the page's, so nothing
   happens.
 - **Page load** (NVDA's `event_treeInterceptor_gainFocus`, the first time a new document's browse mode gains focus).
-  When the active tab's page finishes loading (its `load` event), whatever the mode was:
+  When the active tab's page finishes loading (its `load` event; `goTo`, a link, a reload, or Chrome's own back, forward
+  and reload keys, see Chrome's own keys), whatever the mode was:
   - **Focus on a field** or a widget NVDA can't operate in browse mode: focus mode, as for any focus change.
   - **Otherwise:** browse mode, with its sound if the mode changed (`enableOnPageLoad`). The cursor goes to the focused
     element; or, on a web address NVDA left before, where it was then (NVDA's remembered caret positions: a reload

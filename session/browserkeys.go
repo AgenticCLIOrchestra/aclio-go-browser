@@ -1,0 +1,365 @@
+package session
+
+import (
+	"encoding/json"
+	"fmt"
+	"runtime"
+	"slices"
+	"strings"
+
+	"github.com/mxschmitt/playwright-go"
+)
+
+// Chrome's own keys on Windows: back and forward, reload, and the tab keys.
+// NVDA binds none of them, in any mode (nvdaGlobalCommandDocs,
+// nvdaBrowseCommandDocs), so they go through it to Chrome, which performs
+// them itself (chrome/browser/ui/accelerator_table.cc's kAcceleratorMap).
+// Playwright's keyboard sends key events to the renderer over CDP, where no
+// browser accelerator fires, so press performs them here, after NVDA
+// declined the key (input help, NVDA's own windows, JavaScript dialogs and
+// sleep mode keep their precedence). What the user then hears is NVDA's
+// response to the new document or tab: the page load (pageload.go) for
+// back, forward and reload, the tab switch for the tab keys (switchTab,
+// closeTab), as for goTo, a link and tabSwitch / tabClose.
+//
+// Chrome sends a key that isn't reserved to the page first, and performs
+// its command only when the page's keydown didn't call preventDefault;
+// reserved keys never reach the page (BrowserCommandController::
+// IsReservedCommandOrKey, accelerator_table.cc's kReservedCommandIds:
+// IDC_CLOSE_TAB, IDC_SELECT_NEXT_TAB, IDC_SELECT_PREVIOUS_TAB,
+// IDC_CYCLE_TO_NEXT_TAB and IDC_CYCLE_TO_PREV_TAB among them; not
+// IDC_BACK, IDC_FORWARD, IDC_RELOAD, IDC_RELOAD_BYPASSING_CACHE,
+// IDC_SELECT_TAB_0 … 7 or IDC_SELECT_LAST_TAB).
+//
+// These are the Windows keys: VoiceOver's keys (and the Mac's Command+[ and
+// so on) are not among them, and VoiceOver hears only the load or the tab
+// switch that follows.
+
+// browserCommand is one of Chrome's commands a browser key runs.
+type browserCommand int
+
+const (
+	cmdBack              browserCommand = iota + 1 // IDC_BACK
+	cmdForward                                     // IDC_FORWARD
+	cmdReload                                      // IDC_RELOAD
+	cmdReloadIgnoreCache                           // IDC_RELOAD_BYPASSING_CACHE
+	cmdNextTab                                     // IDC_CYCLE_TO_NEXT_TAB, IDC_SELECT_NEXT_TAB
+	cmdPrevTab                                     // IDC_CYCLE_TO_PREV_TAB, IDC_SELECT_PREVIOUS_TAB
+	cmdSelectTab                                   // IDC_SELECT_TAB_0 … 7
+	cmdLastTab                                     // IDC_SELECT_LAST_TAB
+	cmdCloseTab                                    // IDC_CLOSE_TAB
+)
+
+// browserKeyCmd is what a browser key does: its command, and for
+// cmdSelectTab the tab's number (1-8).
+type browserKeyCmd struct {
+	cmd browserCommand
+	tab int
+}
+
+// reserved reports whether Chrome keeps the key from the page, so its
+// keydown can't cancel it (kReservedCommandIds).
+func (c browserKeyCmd) reserved() bool {
+	switch c.cmd {
+	case cmdNextTab, cmdPrevTab, cmdCloseTab:
+		return true
+	}
+	return false
+}
+
+// browserKey recognises s as one of Chrome's keys press performs:
+// Alt+ArrowLeft / Alt+ArrowRight (back / forward), F5 and Control+R
+// (reload), Control+F5 and Control+Shift+R (reload ignoring the cache),
+// Control+Tab / Control+PageDown and Control+Shift+Tab / Control+PageUp
+// (next / previous tab), Control+1 … 8 (that tab), Control+9 (the last
+// tab) and Control+W (close the tab).
+func browserKey(s string) (browserKeyCmd, bool) {
+	k := parseKey(s)
+	if k.meta || k.nvda || k.vo || k.cmd || k.fn || k.numLock {
+		return browserKeyCmd{}, false
+	}
+	base := strings.ToLower(k.base)
+	switch {
+	case k.alt && !k.ctrl && !k.shift:
+		switch base {
+		case "arrowleft":
+			return browserKeyCmd{cmd: cmdBack}, true
+		case "arrowright":
+			return browserKeyCmd{cmd: cmdForward}, true
+		}
+	case k.alt:
+	case !k.ctrl && !k.shift:
+		if base == "f5" {
+			return browserKeyCmd{cmd: cmdReload}, true
+		}
+	case k.ctrl && k.shift:
+		switch base {
+		case "r", "keyr":
+			return browserKeyCmd{cmd: cmdReloadIgnoreCache}, true
+		case "tab":
+			return browserKeyCmd{cmd: cmdPrevTab}, true
+		}
+	case k.ctrl:
+		switch base {
+		case "r", "keyr":
+			return browserKeyCmd{cmd: cmdReload}, true
+		case "f5":
+			return browserKeyCmd{cmd: cmdReloadIgnoreCache}, true
+		case "tab", "pagedown":
+			return browserKeyCmd{cmd: cmdNextTab}, true
+		case "pageup":
+			return browserKeyCmd{cmd: cmdPrevTab}, true
+		case "w", "keyw":
+			return browserKeyCmd{cmd: cmdCloseTab}, true
+		}
+		digit := strings.TrimPrefix(base, "digit")
+		if len(digit) == 1 && digit[0] >= '1' && digit[0] <= '9' {
+			if digit == "9" {
+				return browserKeyCmd{cmd: cmdLastTab}, true
+			}
+			return browserKeyCmd{cmd: cmdSelectTab, tab: int(digit[0] - '0')}, true
+		}
+	}
+	return browserKeyCmd{}, false
+}
+
+// pressBrowserKey performs browser key c, pressed as key (echoKey: as NVDA
+// echoes it in a field), after NVDA let it through with result (nil for
+// nothing to say). A key the page can cancel goes to the page first, and
+// Chrome acts only when its keydown wasn't cancelled.
+func pressBrowserKey(b *Browser, c browserKeyCmd, key, echoKey string, result *string) (*string, error) {
+	report := func(msg string) (*string, error) {
+		if result != nil {
+			msg = *result + " " + msg
+		}
+		return &msg, nil
+	}
+	if !c.reserved() {
+		page := b.active
+		var kd keydownSeen
+		if err := pressInField(b, echoKey, func() error {
+			armKeydownWatch(page)
+			if err := page.Keyboard().Press(key); err != nil {
+				return err
+			}
+			kd = keydownResult(page)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+		if kd.Prevented {
+			return report(fmt.Sprintf("The page cancelled %s (its keydown handler called preventDefault), so Chrome didn't %s.", key, c.verb()))
+		}
+		// On a Mac host, Chromium's renderer takes Alt+ArrowLeft /
+		// ArrowRight in an editable element as a word move (its editing
+		// key bindings), which handles the key before Chrome could: it
+		// stays the word move it was, as the host's keyboard has it.
+		if kd.Editable && runtime.GOOS == "darwin" && (c.cmd == cmdBack || c.cmd == cmdForward) {
+			return result, nil
+		}
+	}
+	msg, err := runBrowserCommand(b, c)
+	if err != nil {
+		return nil, err
+	}
+	return report(msg)
+}
+
+// verb is what Chrome does for c, for a result saying it didn't.
+func (c browserKeyCmd) verb() string {
+	switch c.cmd {
+	case cmdBack:
+		return "go back"
+	case cmdForward:
+		return "go forward"
+	case cmdReload:
+		return "reload the page"
+	case cmdReloadIgnoreCache:
+		return "reload the page ignoring its cache"
+	case cmdSelectTab:
+		return fmt.Sprintf("switch to tab %d", c.tab)
+	case cmdLastTab:
+		return "switch to the last tab"
+	}
+	return "act"
+}
+
+// armKeydownWatch notes the next keydown event the page's top document
+// sees, so keydownResult can tell whether a handler cancelled it. A page
+// mid-navigation just isn't watched.
+func armKeydownWatch(page playwright.Page) {
+	_, _ = page.Evaluate(`() => {
+	  if (window.__aclioKeydownWatch) removeEventListener('keydown', window.__aclioKeydownWatch, true);
+	  window.__aclioKeydownEvent = null;
+	  window.__aclioKeydownWatch = (e) => {
+	    const t = e.composedPath()[0];
+	    window.__aclioKeydownEvent = { e, editable: !!t && (!!t.isContentEditable || (t.matches && t.matches('input, textarea'))) };
+	  };
+	  addEventListener('keydown', window.__aclioKeydownWatch, true);
+	}`)
+}
+
+// keydownSeen is what the page's top document saw of a keydown: whether a
+// handler called preventDefault, and whether it went to an editable
+// element.
+type keydownSeen struct {
+	Prevented bool `json:"prevented"`
+	Editable  bool `json:"editable"`
+}
+
+// keydownResult is what the page saw of the keydown armKeydownWatch
+// watched for (nothing, if it didn't see one), and stops watching.
+func keydownResult(page playwright.Page) keydownSeen {
+	v, err := page.Evaluate(`() => {
+	  const seen = window.__aclioKeydownEvent;
+	  if (window.__aclioKeydownWatch) removeEventListener('keydown', window.__aclioKeydownWatch, true);
+	  delete window.__aclioKeydownWatch;
+	  delete window.__aclioKeydownEvent;
+	  return { prevented: !!(seen && seen.e.defaultPrevented), editable: !!(seen && seen.editable) };
+	}`)
+	var kd keydownSeen
+	if err != nil {
+		return kd
+	}
+	if raw, err := json.Marshal(v); err == nil {
+		_ = json.Unmarshal(raw, &kd)
+	}
+	return kd
+}
+
+// runBrowserCommand runs Chrome's command c on b and says what happened.
+func runBrowserCommand(b *Browser, c browserKeyCmd) (string, error) {
+	switch c.cmd {
+	case cmdBack, cmdForward:
+		return goThroughHistory(b, c.cmd == cmdBack)
+	case cmdReload:
+		if _, err := b.active.Reload(); err != nil {
+			return "", err
+		}
+		return "Chrome reloaded " + pageName(b.active) + ".", nil
+	case cmdReloadIgnoreCache:
+		if err := reloadIgnoringCache(b.active); err != nil {
+			return "", err
+		}
+		return "Chrome reloaded " + pageName(b.active) + ", ignoring its cache.", nil
+	}
+	return browserTabCommand(b, c)
+}
+
+// goThroughHistory goes back (or forward) one entry in the active tab's
+// session history, as IDC_BACK and IDC_FORWARD do; with no entry there,
+// nothing happens.
+func goThroughHistory(b *Browser, back bool) (string, error) {
+	page := b.active
+	word, none := "forward", "no next page"
+	if back {
+		word, none = "back", "no previous page"
+	}
+	index, count, err := historyPosition(page)
+	if err != nil {
+		return "", err
+	}
+	if (back && index <= 0) || (!back && index >= count-1) {
+		return fmt.Sprintf("This tab's history has %s, so Chrome didn't go %s: nothing happened.", none, word), nil
+	}
+	if back {
+		_, err = page.GoBack()
+	} else {
+		_, err = page.GoForward()
+	}
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("Chrome went %s to %s.", word, pageName(page)), nil
+}
+
+// historyPosition is the current entry's index in page's session history
+// and the number of entries (CDP's Page.getNavigationHistory).
+func historyPosition(page playwright.Page) (index, count int, err error) {
+	cdp, err := page.Context().NewCDPSession(page)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer cdp.Detach() //nolint:errcheck
+	v, err := cdp.Send("Page.getNavigationHistory", nil)
+	if err != nil {
+		return 0, 0, fmt.Errorf("reading the tab's history: %w", err)
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return 0, 0, err
+	}
+	var h struct {
+		CurrentIndex int   `json:"currentIndex"`
+		Entries      []any `json:"entries"`
+	}
+	if err := json.Unmarshal(raw, &h); err != nil {
+		return 0, 0, err
+	}
+	return h.CurrentIndex, len(h.Entries), nil
+}
+
+// reloadIgnoringCache reloads page bypassing the cache (CDP's Page.reload
+// with ignoreCache, as IDC_RELOAD_BYPASSING_CACHE), waiting for the new
+// document's load event as Playwright's Reload does.
+func reloadIgnoringCache(page playwright.Page) error {
+	cdp, err := page.Context().NewCDPSession(page)
+	if err != nil {
+		return err
+	}
+	defer cdp.Detach() //nolint:errcheck
+	_, err = page.ExpectEvent("load", func() error {
+		_, err := cdp.Send("Page.reload", map[string]any{"ignoreCache": true})
+		return err
+	})
+	return err
+}
+
+// pageName is page's title in quotes and its address, for a result.
+func pageName(page playwright.Page) string {
+	title, _ := page.Title()
+	return fmt.Sprintf("%q (%s)", strings.TrimSpace(title), page.URL())
+}
+
+// browserTabCommand runs one of Chrome's tab commands through switchTab and
+// closeTab, so the screen readers hear what tabSwitch and tabClose make
+// them say.
+func browserTabCommand(b *Browser, c browserKeyCmd) (string, error) {
+	pages := b.context.Pages()
+	n := len(pages)
+	current := slices.Index(pages, b.active) + 1 // 1-based; 0 if not found
+	target := 0
+	switch c.cmd {
+	case cmdNextTab:
+		target = current%n + 1 // wrapping round to the first
+	case cmdPrevTab:
+		target = (current+n-2)%n + 1 // wrapping round to the last
+	case cmdSelectTab:
+		if c.tab > n {
+			return fmt.Sprintf("There is no tab %d (%d open), so Chrome stayed on tab %d: nothing happened.", c.tab, n, current), nil
+		}
+		target = c.tab
+	case cmdLastTab:
+		target = n
+	case cmdCloseTab:
+		if n <= 1 {
+			return "This is the only tab: Chrome would close its window with it, which isn't simulated, so the tab stayed open and nothing happened.", nil
+		}
+		if err := closeTab(b, current); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("Chrome closed tab %d; now on tab %d of %d, %s.", current, tabNumber(b), n-1, pageName(b.active)), nil
+	}
+	if target == current {
+		return fmt.Sprintf("Tab %d of %d is already the active tab, so Chrome stayed on it: nothing happened.", current, n), nil
+	}
+	if err := switchTab(b, target); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("Chrome switched to tab %d of %d, %s.", target, n, pageName(b.active)), nil
+}
+
+// tabNumber is the active tab's 1-based position.
+func tabNumber(b *Browser) int {
+	return slices.Index(b.context.Pages(), b.active) + 1
+}
