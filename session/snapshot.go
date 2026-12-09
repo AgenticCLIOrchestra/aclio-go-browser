@@ -712,6 +712,28 @@ type cdpName struct {
 	Sources []cdpNameSource `json:"sources"`
 }
 
+// cdpNameFrom is where name n comes from, as preset.NameSource's From of
+// its first source with a value that isn't superseded ("aria-label",
+// "aria-labelledby", "contents", …); "" for none.
+func cdpNameFrom(n *cdpName) string {
+	if n == nil {
+		return ""
+	}
+	for _, src := range n.Sources {
+		if src.Value == nil || src.Superseded {
+			continue
+		}
+		switch {
+		case src.Attribute != "":
+			return src.Attribute
+		case src.NativeSource != "":
+			return src.NativeSource
+		}
+		return src.Type
+	}
+	return ""
+}
+
 type cdpNameSource struct {
 	Type         string `json:"type"`
 	Attribute    string `json:"attribute"`
@@ -1032,6 +1054,7 @@ func axContextNodes(nodes []cdpAXNode, id string) ([]preset.ContextItem, []int, 
 		item := preset.ContextItem{Role: n.Role.Value}
 		if n.Name != nil {
 			item.Name = n.Name.Value
+			item.NameFrom = cdpNameFrom(n.Name)
 		}
 		if n.Description != nil {
 			item.Description = n.Description.Value

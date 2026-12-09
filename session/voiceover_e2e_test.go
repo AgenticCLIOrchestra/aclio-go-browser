@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -1003,13 +1004,18 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	// A deletion, an insertion, a highlight, a suggestion and a comment in
 	// running text are items of their own, each its word before its text
 	// (Chromium's AXGroup with AXDeleteStyleGroup / AXInsertStyleGroup, its
-	// text annotations); a blockquote is a group, "blockquote" before it is
-	// entered. NVDA hears none of the VO keys.
+	// text annotations). As TetraLogical heard VoiceOver with Chrome: a
+	// blockquote's content is read as normal text, no word, no group; a
+	// named <output> is its value then "status", an unnamed one its value
+	// alone; a titled <abbr> its title, "group", its text. NVDA hears none
+	// of the VO keys.
 	runs := openAnnouncing(t, pageServer(t, `<!doctype html><title>Runs</title>
 <p>Price <del>$10</del> <ins>$8</ins></p>
 <p>Sale <mark>today</mark> <span role="suggestion"><span role="insertion">soon</span></span> <span role="comment">Nice</span></p>
 <blockquote><p>Quoted</p></blockquote>
-<p>After</p>`), "/")
+<p>After</p>
+<p><label for="sum">Total</label> <output id="sum">42</output> <output>7</output></p>
+<p>The <abbr title="World Health Organization">WHO</abbr> said</p>`), "/")
 	for _, c := range []struct {
 		key  string
 		want []string
@@ -1021,16 +1027,79 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 		{"VO+ArrowRight", []string{"highlighted", "today"}},
 		{"VO+ArrowRight", []string{"suggestion", "insertion soon"}},
 		{"VO+ArrowRight", []string{"comment", "Nice"}},
-		{"VO+ArrowRight", []string{"blockquote", onPage("blockquote"), "To start interacting with the items in this blockquote, press Control-Option-Shift-Down Arrow."}},
 		{"VO+ArrowRight", []string{"Quoted"}},
 		{"VO+ArrowRight", []string{"After"}},
 		{"VO+ArrowLeft", []string{"Quoted"}},
-		{"VO+ArrowLeft", []string{"blockquote", onPage("blockquote"), "To start interacting with the items in this blockquote, press Control-Option-Shift-Down Arrow."}},
+		{"VO+ArrowLeft", []string{"comment", "Nice"}},
+		{"VO+ArrowRight", []string{"Quoted"}},
+		{"VO+ArrowRight", []string{"After"}},
+		{"VO+ArrowRight", []string{"Total"}},
+		{"VO+ArrowRight", []string{"42", "status", onPage("status")}},
+		{"VO+ArrowRight", []string{"7"}},
+		{"VO+ArrowRight", []string{"The"}},
+		{"VO+ArrowRight", []string{"World Health Organization", "group", "WHO", onPage("group")}},
+		{"VO+ArrowRight", []string{"said"}},
 	} {
 		nvda, vo, _ := browseStep(t, runs, press(c.key))
 		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {
 			t.Errorf("runs %s: NVDA %q, VoiceOver %q, want VoiceOver %q", c.key, nvda, vo, c.want)
 		}
+	}
+	// VO-Command-Q / Shift-Q still find the blockquote, said as its text.
+	if nvda, vo, _ := browseStep(t, runs, press("VO+Command+Shift+Q")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Quoted"}) {
+		t.Errorf("runs VO+Command+Shift+Q: NVDA %q, VoiceOver %q, want VoiceOver [\"Quoted\"]", nvda, vo)
+	}
+	// A list box's <optgroup> labelled by aria-label is said as its label,
+	// "dimmed" (TetraLogical), with no hint; one labelled by its label
+	// attribute stays a group.
+	opts := openAnnouncing(t, pageServer(t, `<!doctype html><title>Options</title>
+<select size="4" aria-label="Food"><optgroup aria-label="Fruit"><option>Apple</option></optgroup><optgroup label="Veg"><option>Leek</option></optgroup></select>`), "/")
+	for _, want := range [][]string{
+		{"Food", "list box", onPage("list box")},
+		{"Fruit", "dimmed"},
+		{"Apple", "1 of 1"},
+		{"Veg", "group", onIn("group", "list box"), "To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."},
+	} {
+		if _, vo, _ := browseStep(t, opts, press("VO+ArrowRight")); !reflect.DeepEqual(vo, want) {
+			t.Errorf("options VO+ArrowRight: VoiceOver %q, want %q", vo, want)
+		}
+	}
+	// A named <video> is its name, "group", then its controls; an unnamed
+	// one is ignored, its controls read one by one (TetraLogical).
+	wav := silenceWAV()
+	media := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/silence.wav" {
+			w.Header().Set("Content-Type", "audio/wav")
+			w.Write(wav) //nolint:errcheck // the test page's media
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Videos</title>
+<p>Before</p>
+<video controls aria-label="Intro" src="/silence.wav" width="300" height="150"></video>
+<p>Between</p>
+<video controls src="/silence.wav" width="300" height="150"></video>`)
+	}))
+	t.Cleanup(media.Close)
+	vids := openAnnouncing(t, media, "/")
+	if _, err := vids.active.Evaluate(`() => Promise.all([...document.querySelectorAll('video')].map((v) => new Promise((ok) => { if (v.readyState >= 1) ok(); else v.addEventListener('loadedmetadata', ok, { once: true }); })))`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, vids, press("VO+ArrowRight")) // Before
+	if _, vo, _ := browseStep(t, vids, press("VO+ArrowRight")); len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"Intro", "group"}) {
+		t.Errorf("onto the named video: VoiceOver %q, want it to start \"Intro\", \"group\"", vo)
+	}
+	if _, vo, _ := browseStep(t, vids, press("VO+ArrowRight")); len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"play", "button"}) {
+		t.Errorf("into the named video: VoiceOver %q, want its play button", vo)
+	}
+	var heard [][]string
+	for i := 0; i < 8; i++ {
+		_, vo, _ := browseStep(t, vids, press("VO+ArrowRight"))
+		heard = append(heard, vo)
+	}
+	between := slices.IndexFunc(heard, func(vo []string) bool { return slices.Equal(vo, []string{"Between"}) })
+	if between < 0 || between+1 >= len(heard) || len(heard[between+1]) < 2 || !slices.Equal(heard[between+1][:2], []string{"play", "button"}) {
+		t.Errorf("past the named video: VoiceOver %q, want \"Between\", then the unnamed video's play button", heard)
 	}
 	// VO-L and VO-P say the same word before the run's text.
 	browseStep(t, runs, press("VO+Home"), press("VO+ArrowRight"))
@@ -2617,6 +2686,8 @@ const roleWordsPage = `<!doctype html><title>Role words</title>
 <p><input role="combobox" aria-label="City" aria-expanded="false" aria-controls="cities"> <div role="combobox" tabindex="0" aria-label="Fruit" aria-expanded="false">Apple</div></p>
 <ul id="cities" role="listbox" hidden><li role="option">Paris</li></ul>
 <p><del tabindex="0">Old</del> <ins tabindex="0">New</ins> <span role="comment" tabindex="0">Note</span> <span role="suggestion" tabindex="0">Maybe</span></p>
+<p><label for="sum">Total</label> <output id="sum" tabindex="0">42</output> <output id="bare" tabindex="0">7</output> <abbr tabindex="0" title="World Health Organization">WHO</abbr></p>
+<div role="listbox" aria-label="Food"><div role="group" aria-label="Fruit"><div role="option" tabindex="0" id="apple">Apple</div></div></div>
 <script>window.keys = []; document.addEventListener('keydown', (e) => window.keys.push(e.key), true);</script>`
 
 // VoiceOver says the role Chromium gives it as AXRoleDescription: a text
@@ -2678,6 +2749,14 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 		{`ins`, []string{"New", "insertion"}},
 		{`[role="comment"]`, []string{"comment"}}, // no name from its contents
 		{`[role="suggestion"]`, []string{"suggestion"}},
+		// As TetraLogical heard VoiceOver with Chrome: a named <output> its
+		// value then "status" (not its name), an unnamed one its value alone;
+		// a titled <abbr> its title, "group", its text; a list box's group
+		// labelled by aria-label its label, "dimmed", as focus enters it.
+		{`#sum`, []string{"42", "status"}},
+		{`#bare`, []string{"7"}},
+		{`abbr`, []string{"World Health Organization", "group", "WHO"}},
+		{`#apple`, []string{"Food", "list box", "Fruit", "dimmed", "Apple"}},
 	} {
 		if err := b.active.Focus(c.sel); err != nil {
 			t.Fatal(err)
@@ -2685,6 +2764,9 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 		_, vo, _ := browseStep(t, b)
 		if len(vo) < len(c.want) || !reflect.DeepEqual(vo[:len(c.want)], c.want) {
 			t.Errorf("%s: VoiceOver %q, want it to start %q", c.sel, vo, c.want)
+		}
+		if c.sel == "#bare" && !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want only %q (no \"status\" without a name)", c.sel, vo, c.want)
 		}
 	}
 	// The rotor's Form Controls and the Item Chooser word them the same.
@@ -2746,9 +2828,10 @@ func TestE2EVoiceOverRoleDescriptions(t *testing.T) {
 	if !saw("definition list") {
 		t.Errorf("VO+ArrowRight past the tree grid: VoiceOver %q, want \"definition list\" among them", heard)
 	}
-	// A blockquote is a group, as a list is: "blockquote", then its text.
-	if i := slices.IndexFunc(heard, func(vo []string) bool { return len(vo) > 0 && vo[0] == "blockquote" }); i < 0 || i+1 >= len(heard) || !slices.Equal(heard[i+1], []string{"Quoted"}) {
-		t.Errorf("VO+ArrowRight past the tree grid: VoiceOver %q, want \"blockquote\" then [\"Quoted\"] among them", heard)
+	// A blockquote's content is read as normal text (TetraLogical's
+	// VoiceOver with Chrome): no "blockquote", no group, its text an item.
+	if saw("blockquote") || !slices.ContainsFunc(heard, func(vo []string) bool { return slices.Equal(vo, []string{"Quoted"}) }) {
+		t.Errorf("VO+ArrowRight past the tree grid: VoiceOver %q, want [\"Quoted\"] and no \"blockquote\" among them", heard)
 	}
 	// A term with its number among the list's terms (TetraLogical: "the
 	// current dt list item number out of the overall number of dt elements

@@ -417,6 +417,13 @@ type ContextItem struct {
 	// (VoiceOverUnnamedFigure), but not its text as a name. NVDA's speech
 	// doesn't use it. Not part of the JSON.
 	HasFigcaption bool `json:"-"`
+	// NameFrom is where its name comes from (NameSource.From of the first
+	// source not superseded: "aria-label", "aria-labelledby", "contents",
+	// …): VoiceOver says a group in a list box labelled by aria-label or
+	// aria-labelledby as its label then "dimmed"
+	// (VoiceOverLabelledOptGroup). NVDA's speech doesn't use it. Not part of
+	// the JSON.
+	NameFrom string `json:"-"`
 }
 
 // ActiveDescendant is the item a focused composite widget designates via

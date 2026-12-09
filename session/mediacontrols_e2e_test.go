@@ -81,7 +81,9 @@ func TestE2ENVDAMediaControls(t *testing.T) {
 	if want := []string{"Intro", "grouping"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("Tab to the video: NVDA %q, want %q", nvda, want)
 	}
-	if want := []string{"Intro"}; !reflect.DeepEqual(vo, want) {
+	// VoiceOver with Chrome: a named video is its name, "group"
+	// (TetraLogical), then where it is.
+	if want := []string{"Intro", "group", onPage("group")}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("Tab to the video: VoiceOver %q, want %q", vo, want)
 	}
 	nvda, vo, _ = browseStep(t, b, press("Tab"))

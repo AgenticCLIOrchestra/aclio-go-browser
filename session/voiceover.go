@@ -2305,6 +2305,9 @@ type voNode struct {
 	// hasFigcaption is set for a figure with a <figcaption> among its
 	// children (voFigcaption).
 	hasFigcaption bool
+	// nameFrom is where its name comes from (cdpNameFrom: "aria-label",
+	// "aria-labelledby", …): a labelled <optgroup> (voLabelledOptGroup).
+	nameFrom string
 }
 
 type voKindOf int
@@ -2415,6 +2418,7 @@ func voTreeOf(nodes []cdpAXNode) *voTree {
 		}
 		if n.Name != nil {
 			vn.name = n.Name.Value
+			vn.nameFrom = cdpNameFrom(n.Name)
 		}
 		for _, p := range n.Properties {
 			switch p.Name {
@@ -2527,6 +2531,29 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		// <figcaption>) isn't read as a figure: its contents are the items.
 		return voTransparent
 	}
+	switch {
+	case n.role == "Video" && !voHeardNamed(n):
+		// TetraLogical (Chrome 139, macOS 15.5): "The video element is
+		// ignored by VO unless an accessible name is provided", its controls
+		// read one by one.
+		return voTransparent
+	case n.role == "Video":
+		// A named one: its name, "group" (preset's voHeardWords), its
+		// controls its items.
+		if len(voItems(t, i)) > 0 {
+			return voGroup
+		}
+		return voLeaf
+	case voHeardNamed(n):
+		// A named <output> or status ("42", "status") or a titled <abbr>
+		// ("World Health Organization", "group", "WHO"): one item, said with
+		// its text; links or controls in it are its items. Unnamed, its text
+		// is read as it is.
+		if voHasInner(t, i) {
+			return voGroup
+		}
+		return voLeaf
+	}
 	if voGroupRoles[n.role] {
 		if len(voItems(t, i)) > 0 {
 			return voGroup
@@ -2565,6 +2592,30 @@ func voRunWord(t *voTree, i int) string {
 	return preset.VoiceOverRunWord(t.lang, n.role)
 }
 
+// voHeardNamed reports whether n is a named <output> or status, a titled
+// <abbr> or a named <video>, which VoiceOver reads as an item of its own
+// only with a name (preset.VoiceOverHeardNamed; its role, internal or not,
+// is the node's).
+func voHeardNamed(n voNode) bool {
+	return !n.ignored && preset.VoiceOverHeardNamed(n.role, n.role, n.name)
+}
+
+// voLabelledOptGroup reports whether node i is an <optgroup> labelled by
+// aria-label or aria-labelledby in a list box (preset.VoiceOverLabelledOptGroup),
+// which VoiceOver says as its label, "dimmed": its parent the nearest
+// ancestor that isn't ignored or a generic wrapper.
+func voLabelledOptGroup(t *voTree, i int) bool {
+	n := t.nodes[i]
+	if n.ignored || n.role != "group" {
+		return false
+	}
+	p := n.parent
+	for p >= 0 && (t.nodes[p].ignored || t.nodes[p].role == "generic" || t.nodes[p].role == "none") {
+		p = t.nodes[p].parent
+	}
+	return p >= 0 && preset.VoiceOverLabelledOptGroup(n.role, t.nodes[p].role, n.nameFrom, n.name)
+}
+
 // voHasInner reports whether an element VoiceOver reads as an item of its own
 // is inside node i.
 func voHasInner(t *voTree, i int) bool {
@@ -2575,7 +2626,7 @@ func voHasInner(t *voTree, i int) bool {
 			if voTreeKind(t, c) == voGroup {
 				return true
 			}
-		} else if !n.ignored && !voImageSkipped(t, n) && !preset.VoiceOverUnnamedFigure(n.role, n.name, n.hasFigcaption) && (voGroupRoles[n.role] || voLeafRoles[n.role] || n.focusable) {
+		} else if !n.ignored && !voImageSkipped(t, n) && !preset.VoiceOverUnnamedFigure(n.role, n.name, n.hasFigcaption) && (voGroupRoles[n.role] || voLeafRoles[n.role] || n.focusable || voHeardNamed(n)) && !(n.role == "Video" && !voHeardNamed(n)) {
 			return true
 		}
 		if voHasInner(t, c) {
@@ -3539,6 +3590,10 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 	if said := voGroupingSpeech(t, n); said != nil {
 		return said
 	}
+	if voLabelledOptGroup(t, n) {
+		// TetraLogical: "the label content is announced as "dimmed"".
+		return preset.VoiceOverOptGroupWords(collapseSpace(node.name))
+	}
 	if w := voRunWord(t, n); w != "" && !node.focusable && voTreeKind(t, n) == voLeaf {
 		// A deletion, insertion, highlight, … in running text: its word,
 		// then its text ("deletion", "$10").
@@ -3750,6 +3805,9 @@ func voRoleWords(a *announcer, t *voTree, n int) string {
 	fe := voElement(a, t, n)
 	if fe == nil {
 		return ""
+	}
+	if w, ok := preset.VoiceOverNamedRoleWord(derefString(fe.Role), fe.ChromeRole, derefString(fe.Name)); ok && fe.RoleDescription == nil {
+		return w // said only with a name ("out of group" for a named video)
 	}
 	only := preset.FocusedElement{Role: fe.Role, ChromeRole: fe.ChromeRole}
 	only.Level, only.RoleDescription, only.HasPopup, only.Autocomplete = fe.Level, fe.RoleDescription, fe.HasPopup, fe.Autocomplete

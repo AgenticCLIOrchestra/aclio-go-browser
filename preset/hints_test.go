@@ -248,6 +248,31 @@ func TestVoiceOverHintLocation(t *testing.T) {
 		// An iframe the VoiceOver cursor is on is a frame, a group.
 		{"frame", &FocusedElement{Role: ptr("generic"), ChromeRole: "Iframe", Name: ptr("Checkout"), VoiceOverGroup: true, Context: []ContextItem{{Role: "main"}}},
 			[]string{on("frame", "main"), "To start interacting with the items in this frame, press Control-Option-Shift-Down Arrow."}},
+		// TetraLogical's words (voHeardWords): a blockquote is no group, so
+		// its container is named; a named video is a "group", around its
+		// controls too, an unnamed one isn't; a named status is a "status",
+		// an unnamed one has no role to place; a titled abbr a "group".
+		{"link in a blockquote", link(ContextItem{Role: "main"}, ContextItem{Role: "blockquote"}, ContextItem{Role: "paragraph"}),
+			[]string{on("link", "main"), "To click this link, press Control-Option-Space."}},
+		{"blockquote", &FocusedElement{Role: ptr("blockquote"), Name: ptr("")}, nil},
+		{"named video", &FocusedElement{Role: ptr("generic"), ChromeRole: "Video", Name: ptr("Intro"), VoiceOverGroup: true, Context: []ContextItem{{Role: "main"}}},
+			[]string{on("group", "main"), "To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}},
+		{"button in a named video", &FocusedElement{Role: ptr("button"), Name: ptr("play"), Context: []ContextItem{{Role: "main"}, {ChromeRole: "Video", Name: "Intro"}}},
+			[]string{on("button", "group"), "To click this button, press Control-Option-Space."}},
+		{"button in an unnamed video", &FocusedElement{Role: ptr("button"), Name: ptr("play"), Context: []ContextItem{{Role: "main"}, {ChromeRole: "Video"}}},
+			[]string{on("button", "main"), "To click this button, press Control-Option-Space."}},
+		{"named status", &FocusedElement{Role: ptr("status"), Name: ptr("Total"), Text: ptr("42")}, []string{on("status", "HTML content")}},
+		{"unnamed status", &FocusedElement{Role: ptr("status"), Name: ptr(""), Text: ptr("42")}, nil},
+		{"titled abbr", &FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr("World Health Organization"), Text: ptr("WHO")}, []string{on("group", "HTML content")}},
+		{"focusable titled abbr", &FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr("WHO"), NameSources: []NameSource{{From: "contents", Value: "WHO"}}, Description: ptr("World Health Organization"), AXState: AXState{DescriptionFrom: "title"}, Text: ptr("WHO")}, []string{on("group", "HTML content")}},
+		// A labelled optgroup says its label, "dimmed": no hint of its own,
+		// and its options' container is the list box. One labelled
+		// otherwise (<optgroup label>) is a group.
+		{"labelled optgroup", &FocusedElement{Role: ptr("group"), Name: ptr("Fruit"), NameSources: []NameSource{{From: "aria-label", Value: "Fruit"}}, VoiceOverGroup: true, Context: []ContextItem{{Role: "listbox", Name: "Food"}}}, nil},
+		{"link in a labelled optgroup", link(ContextItem{Role: "listbox", Name: "Food"}, ContextItem{Role: "group", Name: "Fruit", NameFrom: "aria-labelledby"}),
+			[]string{on("link", "list box"), "To click this link, press Control-Option-Space."}},
+		{"link in an optgroup labelled otherwise", link(ContextItem{Role: "listbox", Name: "Food"}, ContextItem{Role: "group", Name: "Veg", NameFrom: "attribute"}),
+			[]string{on("link", "group"), "To click this link, press Control-Option-Space."}},
 	} {
 		if got := VoiceOverHint(c.fe, nil, ""); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: VoiceOverHint = %q, want %q", c.what, got, c.want)

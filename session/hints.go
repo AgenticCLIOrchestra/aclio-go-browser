@@ -129,6 +129,7 @@ func voInTree(t *voTree, n int, state func(backend int) preset.AXState, fe *pres
 			}
 			c := hintAncestor(nd.role, nd.name, st)
 			c.HasFigcaption = nd.hasFigcaption
+			c.NameFrom = nd.nameFrom
 			ctx = append(ctx, c)
 		}
 	}

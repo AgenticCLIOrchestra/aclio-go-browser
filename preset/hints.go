@@ -58,9 +58,13 @@ var VoiceOverGroupRoles = map[string]bool{
 	"tablist": true, "tabpanel": true, "navigation": true, "main": true, "banner": true,
 	"contentinfo": true, "complementary": true, "region": true, "form": true, "search": true,
 	"article": true, "figure": true, "dialog": true, "alertdialog": true, "feed": true,
-	"application": true, "document": true, "DescriptionList": true, "blockquote": true,
-	"Iframe": true,
+	"application": true, "document": true, "DescriptionList": true, "Iframe": true,
 }
+
+// A <blockquote> isn't among VoiceOverGroupRoles: TetraLogical heard
+// VoiceOver with Chrome read its content as normal text (voHeardWords). A
+// named <video> and a titled <abbr> are groups by their name
+// (heardGroup), not by their role alone.
 
 // VoiceOverUnnamedFigure reports whether an element of role with accessible
 // name name, and hasFigcaption (a <figcaption> among its own children), is
@@ -103,7 +107,9 @@ const (
 // an item with ancestors ctx (outermost first) is in, for its hint: the
 // nearest ancestor VoiceOver reads as a group (VoiceOverGroupRoles) that has
 // a role word (a row has none, so its table is named; an unnamed figure,
-// VoiceOverUnnamedFigure, is skipped), else the web area
+// VoiceOverUnnamedFigure, and a labelled <optgroup>,
+// VoiceOverLabelledOptGroup, are skipped; a named <video> or a titled
+// <abbr> is a "group", heardGroup), else the web area
 // (VoiceOverWebArea), which a frame's document is too. Which ancestor
 // VoiceOver names is a guess (low confidence), kept here alone so it can be
 // corrected.
@@ -113,13 +119,16 @@ func voiceOverContainer(ctx []ContextItem) string {
 		if c.Role == "frameDocument" || c.Role == "RootWebArea" || c.ChromeRole == "RootWebArea" {
 			break
 		}
-		if !VoiceOverGroupRoles[c.Role] && !VoiceOverGroupRoles[c.ChromeRole] {
+		if !VoiceOverGroupRoles[c.Role] && !VoiceOverGroupRoles[c.ChromeRole] && !heardGroup(c.Role, c.ChromeRole, c.Name) {
 			continue
 		}
 		if VoiceOverUnnamedFigure(c.Role, c.Name, c.HasFigcaption) {
 			continue
 		}
-		if w := roleWord(element{role: c.Role, chromeRole: c.ChromeRole, state: c.State}, wordings[DefaultLanguage]); w != "" {
+		if i > 0 && VoiceOverLabelledOptGroup(c.Role, ctx[i-1].Role, c.NameFrom, c.Name) {
+			continue
+		}
+		if w := roleWord(element{role: c.Role, chromeRole: c.ChromeRole, name: c.Name, state: c.State}, wordings[DefaultLanguage]); w != "" {
 			return w
 		}
 	}
@@ -310,7 +319,15 @@ func hintOf(e element, ctx []ContextItem, tags VoiceOverHelpTags) []string {
 	if e.ignored {
 		return nil
 	}
+	if len(ctx) > 0 && VoiceOverLabelledOptGroup(e.role, ctx[len(ctx)-1].Role, e.nameFrom, e.name) {
+		// Said as its label, "dimmed" (VoiceOverOptGroupWords): no group to
+		// interact with, no role to place. Low confidence.
+		return nil
+	}
 	tag := helpTagOf(e)
+	if tag == abbrTitle(e) {
+		tag = "" // said first, as the abbreviation's title
+	}
 	if tag != "" {
 		switch tags {
 		case VoiceOverHelpTagsDoNothing:
