@@ -231,6 +231,10 @@ func TestVoiceOverHintLocation(t *testing.T) {
 		// disclosure triangle.
 		{"summary in a <details>", &FocusedElement{Role: ptr("button"), Name: ptr("More"), ChromeRole: "DisclosureTriangle", Context: []ContextItem{{Role: "group", State: AXState{DetailsElement: true}}}},
 			[]string{on("summary", "group"), "To expand or collapse this disclosure triangle, press Control-Option-Space."}},
+		// A menu item that opens a submenu is a "submenu" (voSubmenuWord).
+		{"submenu item", &FocusedElement{Role: ptr("menuitem"), Name: ptr("Facts"), Context: []ContextItem{{Role: "menu"}}, AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(false)}},
+			[]string{on("submenu", "menu")}},
+		{"menu item", &FocusedElement{Role: ptr("menuitem"), Name: ptr("Open")}, []string{on("menu item", "HTML content")}},
 		// Items with no instructions.
 		{"footer", &FocusedElement{Role: ptr("contentinfo"), Name: ptr("")}, []string{on("content information", "HTML content")}},
 		{"heading", &FocusedElement{Role: ptr("heading"), Name: ptr("Intro"), AXState: AXState{Level: ptr(2)}, Context: []ContextItem{{Role: "main"}}},
@@ -368,6 +372,10 @@ func TestVoiceOverHintAccessKey(t *testing.T) {
 	heading := &FocusedElement{Role: ptr("heading"), Name: ptr("Intro"), AXState: AXState{Level: ptr(2), AccessKey: "1"}}
 	if got := VoiceOverItemHint(heading); !reflect.DeepEqual(got, []string{"You are currently on a heading level 2, inside of HTML content.", "Access key available: 1"}) {
 		t.Errorf("heading: VoiceOverItemHint = %q", got)
+	}
+	submenu := &FocusedElement{Role: ptr("menuitem"), Name: ptr("Facts"), Context: []ContextItem{{Role: "menu"}}, AXState: AXState{HasPopup: ptr("menu"), AccessKey: "f"}}
+	if got := VoiceOverItemHint(submenu); !reflect.DeepEqual(got, []string{"You are currently on a submenu, inside of menu.", "Access key available: F"}) {
+		t.Errorf("submenu item: VoiceOverItemHint = %q", got)
 	}
 	// An active descendant's.
 	lb := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 9,

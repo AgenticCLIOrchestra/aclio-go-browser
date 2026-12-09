@@ -248,7 +248,7 @@ func helpTagOf(e element) string {
 // descendant when it has one, else fe.
 func itemOf(fe *FocusedElement) element {
 	if ad := fe.ActiveDescendant; ad != nil {
-		return descendantOf(ad)
+		return descendantIn(fe, ad)
 	}
 	return elementOf(fe)
 }
@@ -357,7 +357,7 @@ func VoiceOverHint(cur, prev *FocusedElement, tags VoiceOverHelpTags) []string {
 	}
 	ad, pad := cur.ActiveDescendant, prev.ActiveDescendant
 	if ad != nil && (pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID) {
-		return hintOf(descendantOf(ad), itemContextOf(cur), tags)
+		return hintOf(descendantIn(cur, ad), itemContextOf(cur), tags)
 	}
 	return nil
 }

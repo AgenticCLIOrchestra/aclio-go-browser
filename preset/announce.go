@@ -116,6 +116,20 @@ const (
 	// voTreeItemWord is a tree item's: AXRow with the AXOutlineRow subrole.
 	// Medium confidence.
 	voTreeItemWord = "outline row"
+	// voSubmenuWord is a menuitem's, inside a menu (its parent has role
+	// "menu"), that opens a submenu (aria-haspopup other than "false",
+	// AXState.HasPopup), in place of "menu item". Not a menu bar's item (the
+	// bug's desired behaviour for those is "menu") and not a menuitemcheckbox
+	// or menuitemradio (the bug tests only menuitem): unsourced, so
+	// unchanged. Chromium (ax_platform_node_cocoa.mm) gives a menu item no
+	// subrole and no role description for a popup, so the word is AppKit's
+	// and VoiceOver's: in
+	// WebKit bug 216707 (https://bugs.webkit.org/show_bug.cgi?id=216707,
+	// comment 10, 2023-11-30) "Submenus now correctly announced as
+	// "submenu" by VO" (macOS 14.1.1, Chrome 119 and Safari 17.1), as the
+	// native menu's "Facts, submenu" (comment 8). Medium confidence: a bug
+	// verification, not an Apple document.
+	voSubmenuWord = "submenu"
 	// voColorWellWord is a colour input's (Chromium's ColorWell): AXColorWell.
 	// Medium confidence.
 	voColorWellWord = "color well"
@@ -384,7 +398,7 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 		before := spokenCellVoiceOver(prev)
 		out = append(out, announceElement(elementOf(cur), w, before)...)
 		if ad := cur.ActiveDescendant; ad != nil {
-			out = append(out, announceElement(descendantOf(ad), w, before)...)
+			out = append(out, announceElement(descendantIn(cur, ad), w, before)...)
 		}
 		return out
 	}
@@ -397,9 +411,9 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
 	case ad == nil:
 	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID:
-		out = append(out, announceElement(descendantOf(ad), w, spokenCellVoiceOver(prev))...)
+		out = append(out, announceElement(descendantIn(cur, ad), w, spokenCellVoiceOver(prev))...)
 	default:
-		a, b := descendantOf(ad), descendantOf(pad)
+		a, b := descendantIn(cur, ad), descendantIn(prev, pad)
 		if a.name != b.name {
 			out = appendNonEmpty(out, a.name)
 		}
@@ -410,7 +424,10 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 
 // element is what Announce needs of a FocusedElement or an ActiveDescendant.
 type element struct {
-	ignored     bool
+	ignored bool
+	// inMenu is set when its parent is a menu (role "menu"): a menuitem there
+	// that opens a popup is a "submenu" (voSubmenuWord).
+	inMenu      bool
 	role        string
 	chromeRole  string // Chromium's internal role, when role stands in for one
 	name        string
@@ -469,9 +486,15 @@ func nameFrom(sources []NameSource) string {
 	return ""
 }
 
+// parentIsMenu reports whether the nearest ancestor in ctx (outermost
+// first) is a menu.
+func parentIsMenu(ctx []ContextItem) bool {
+	return len(ctx) > 0 && ctx[len(ctx)-1].Role == "menu"
+}
+
 func elementOf(fe *FocusedElement) element {
 	return element{
-		ignored: fe.Ignored, role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name),
+		ignored: fe.Ignored, inMenu: parentIsMenu(fe.Context), role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name),
 		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
 		valueText: hasValueText(fe.ValueText, fe.Aria), nameFromLabelledBy: nameFrom(fe.NameSources) == "aria-labelledby",
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
@@ -480,6 +503,14 @@ func elementOf(fe *FocusedElement) element {
 		nameFromContents: nameFromContents(fe.NameSources), cell: fe.TableCell,
 		tableRows: fe.TableRows, tableColumns: fe.TableColumns, group: fe.VoiceOverGroup, math: fe.MathSpeech,
 	}
+}
+
+// descendantIn is fe's active descendant ad as VoiceOver sees it: ad's Context
+// holds its ancestors inside fe, so when that is empty its parent is fe itself.
+func descendantIn(fe *FocusedElement, ad *ActiveDescendant) element {
+	e := descendantOf(ad)
+	e.inMenu = parentIsMenu(ad.Context) || (len(ad.Context) == 0 && deref(fe.Role) == "menu")
+	return e
 }
 
 func descendantOf(ad *ActiveDescendant) element {
@@ -806,10 +837,11 @@ func isDisclosureTriangle(e element) bool {
 // button with aria-pressed (Chromium's toggle button role, which wins over a
 // popup); "file upload button" for a file input; "button" for a native
 // <select> (isSelect), whose popup, like a button's, is a state
-// (popupWord); otherwise the wording's word for the role ("combo box" for
-// any other combo box, AppKit's word for NSAccessibilityComboBoxRole, as
-// Chromium gives kTextFieldWithComboBox and kComboBoxMenuButton no role
-// description of its own).
+// (popupWord); "submenu" for a menuitem in a menu with aria-haspopup
+// (voSubmenuWord), which has no popup state; otherwise the wording's word
+// for the role ("combo box" for any other combo box, AppKit's word for
+// NSAccessibilityComboBoxRole, as Chromium gives kTextFieldWithComboBox and
+// kComboBoxMenuButton no role description of its own).
 func roleWord(e element, w wording) string {
 	if d := deref(e.state.RoleDescription); d != "" {
 		return strings.ToLower(d) // Chromium lowercases it for VoiceOver
@@ -849,6 +881,10 @@ func roleWord(e element, w wording) string {
 	case "separator":
 		if !isSplitterControl(e) {
 			return separatorOrientation(e) + " " + w.roles[e.role]
+		}
+	case "menuitem":
+		if h := deref(e.state.HasPopup); e.inMenu && h != "" && h != "false" {
+			return voSubmenuWord
 		}
 	}
 	return w.roles[e.role]
@@ -919,7 +955,7 @@ func VoiceOverItem(lang Language, f BrowseField) string {
 	if name == "" {
 		name = f.Content
 	}
-	e := element{role: f.Role, chromeRole: f.ChromeRole, state: f.AXState}
+	e := element{role: f.Role, chromeRole: f.ChromeRole, state: f.AXState, inMenu: f.InMenu}
 	role := roleWord(e, w)
 	if popupWord(e) != "" && !isComboBox(e) && deref(f.AXState.RoleDescription) == "" {
 		// The rotor and Item Chooser list Chromium's AXRoleDescription, "pop
