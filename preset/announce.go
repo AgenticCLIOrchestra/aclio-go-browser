@@ -146,8 +146,12 @@ const (
 	// value and no placeholder (isBlankTextField): TetraLogical (VoiceOver
 	// with Chrome 139, macOS 15.5, VO-mac.html), input[text]: "Announces as
 	// "edit text, blank" when there is no associated label"; a labelled one is
-	// label + "edit text". Medium confidence: one test, which doesn't say
-	// whether a placeholder silences it (here it does, being said instead).
+	// label + "edit text". Medium confidence for that single-line text input
+	// alone; the test doesn't say whether a placeholder silences it (here it
+	// does, being said instead). Applying it to search fields, editable combo
+	// boxes, textareas and contenteditable textboxes is an untested extension
+	// (TetraLogical lists input[search] as plain "search text field" and a
+	// textarea as name + "edit text" + value): low confidence.
 	voBlankWord = "blank"
 	// VoiceOverBlankWord is voBlankWord, for the session's role words alone
 	// ("out of edit text"), which aren't an announcement and don't say it.
@@ -707,6 +711,8 @@ func isTextField(e element) bool {
 
 // isBlankTextField reports whether VoiceOver says voBlankWord after e's role
 // word: a text field (isTextField) with no name, no value and no placeholder.
+// Only a single-line text input is tested (medium confidence); the other
+// field types are an untested extension (low confidence), see voBlankWord.
 // A password field (AXState.Protected) doesn't: VoiceOver never reveals its
 // text, and TetraLogical says nothing of "blank" for it.
 func isBlankTextField(e element) bool {
