@@ -1952,7 +1952,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     menu button (a button with `aria-haspopup` other than `dialog`, Chromium's pop-up button).
   - **toggleButton** ("toggle button"): a button with `aria-pressed`, or a switch.
   - **progressBar** ("progress bar"): a progress bar or a `<meter>`.
-  - **math** ("math formula"): `<math>` or `role="math"`, read as "math" and MathCAT's speech (see the math paragraph).
+  - **math** ("math formula"): `<math>` or `role="math"`, read as "math" and MathCAT's speech (see the math paragraph);
+    not `role="math"` on an `<img>`, a graphic in NVDA's buffer.
   - **verticalParagraph** ("vertically aligned paragraph"): the next paragraph whose left edge on screen is the
     current one's (`_iterSimilarParagraph` with `info.location[0]`): the left edge of the object at the paragraph's
     start (its element: a `<p>`, a link; not an inline element Chromium leaves out, as a `<b>`), in screen pixels as
@@ -2338,9 +2339,14 @@ MathCAT's). The Math settings panel's controls aren't simulated, so these can't 
 - **Browse mode:** NVDA's buffer renders no child of math, so a `<math>` is one line of its own (its display, `math`,
   isn't inline), read as MathCAT's speech: "x", "squared" for `x²`. By line and in say all the field says no role;
   by quick navigation (the bindable `nextMath`) and on focus it is "math" first. A `role="math"` element with no MathML
-  is still math, with nothing more to say.
+  is still math, with nothing more to say, except on an `<img>`: NVDA's buffer makes `role="math"` on an `<img>` a
+  graphic, with MathML or not (gecko_ia2, #16007: publishers putting `role=math` on images with alt text), so it is
+  read as any image ("graphic", then its alt text, by line; "E equals m c squared", "graphic" by G), found by G and
+  Shift+G and not by `nextMath`, and isn't math to NVDA+Alt+M at the review cursor.
 - **Focus and the navigator object:** NVDA's object speech ends with MathCAT's: focusing `<div role="math"
-  data-mathml="…">` says "math", "a", "over", "b"; so do NVDA+Tab and object navigation.
+  data-mathml="…">` says "math", "a", "over", "b"; so do NVDA+Tab and object navigation. `role="math"` on an `<img>`
+  with no MathML is a graphic as an object too (`ia2Web.Math._get_role`): focused it says its alt text, "graphic";
+  with MathML (`data-mathml`) it is math, as any `role="math"` element.
 - **NVDA+Alt+M** ("Begins interaction with math content") is NVDA's in every mode and never reaches the page. It looks
   for math with MathML around the review cursor's position, then at the navigator object; with none, NVDA says "Not
   math". On math, NVDA's focus moves to its math object, which says "math", then MathCAT zooming in ("in base", "x").

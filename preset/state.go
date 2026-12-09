@@ -357,6 +357,15 @@ type AXState struct {
 	// a pop-up button (kComboBoxSelect) where an ARIA one is a combo box
 	// (see isSelect). Not part of the JSON.
 	SelectElement bool `json:"-"`
+	// MathGraphic is set (by the session) on role="math" on an <img> where
+	// NVDA has it as a graphic, not math (#16007): always in its browse
+	// mode buffer (gecko_ia2, whose field the session gives the role
+	// "image"), and as an object (focus, NVDA+Tab) when it has no MathML,
+	// no data-mathml nor a single <math> child (ia2Web.Math._get_role).
+	// Chromium's role is still math (ROLE_SYSTEM_EQUATION), not read-only
+	// by default as an image is. VoiceOver's speech doesn't use it. Not
+	// part of the JSON.
+	MathGraphic bool `json:"-"`
 }
 
 // FieldCaret is an editable field's text at its caret: the text selected,

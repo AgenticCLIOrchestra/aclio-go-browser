@@ -990,6 +990,18 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	if said := buf.math(n); len(said) > 0 {
 		fe.MathSpeech = withoutLangItems(said)
 	}
+	// Math on an <img>, a graphic field in NVDA's buffer, is math as an
+	// object when it has MathML (ia2Web.Math._get_role), a graphic only
+	// without.
+	if imgMath(buf, n) && buf.dom.imgMathML[buf.nodes[n].ax.BackendNodeID] {
+		role = "math"
+		fe.Role, fe.MathGraphic = &role, false
+		if buf.mathSpeech != nil {
+			if said := buf.mathSpeech(n); len(said) > 0 {
+				fe.MathSpeech = withoutLangItems(said)
+			}
+		}
+	}
 	return fe
 }
 

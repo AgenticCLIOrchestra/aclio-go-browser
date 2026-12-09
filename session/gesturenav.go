@@ -75,9 +75,10 @@ var gestureItems = map[string]gestureItem{
 		r := buf.nodes[n].field.Role
 		return r == "progressbar" || r == "meter"
 	}, false},
-	// ROLE_SYSTEM_EQUATION: <math> or role="math".
+	// ROLE_SYSTEM_EQUATION: <math> or role="math", but not on an <img>,
+	// which gecko_ia2 makes a graphic (#16007).
 	"math": {func(buf *vbuf, n int) bool {
-		return isMathNode(buf, n)
+		return mathField(buf, n)
 	}, false},
 	// References are Word's (winword's and UIA wordDocument's searches):
 	// Chrome's buffer has none.
