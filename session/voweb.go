@@ -446,18 +446,18 @@ func voReadOnce(t *voTree, items []int) []int {
 // group whose items walk has is passed over), the nearest below (above)
 // item's box on the screen, one overlapping it across first, then the
 // nearest across, then in reading order. Off any item, VO-Down goes to the
-// first. It reports false with none that way.
-func voGroupingVertical(a *announcer, t *voTree, walk []int, item int, down bool) (int, bool) {
-	n, ok := voGroupingStep(a, t, walk, item, down)
+// first. It reports false with none that way, and whether it wrapped.
+func voGroupingVertical(a *announcer, t *voTree, walk []int, item int, down bool) (n int, ok, wrapped bool) {
+	n, ok = voGroupingStep(a, t, walk, item, down)
 	if ok || item < 0 {
-		return n, ok
+		return n, ok, false
 	}
 	// Cursor wrapping goes on round to the first (last) stop (vonav.go).
 	stops := voGroupingStops(t, walk)
 	if i := voWrapTo(a, len(stops), down); i >= 0 {
-		return stops[i], true
+		return stops[i], true, true
 	}
-	return -1, false
+	return -1, false, false
 }
 
 // voGroupingStops are the items of walk VoiceOver stops on navigating by

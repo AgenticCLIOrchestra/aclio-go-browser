@@ -3378,13 +3378,17 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		// VoiceOver interacts with, as below.
 		down := k.base == "ArrowDown"
 		dir := map[bool]string{true: "below", false: "above"}[down]
-		n, ok := voGroupingVertical(a, t, voDropFlatGroups(t, voFlatGrouped(t, t.root, nil, tableGrouped)), item, down)
+		n, ok, wrapped := voGroupingVertical(a, t, voDropFlatGroups(t, voFlatGrouped(t, t.root, nil, tableGrouped)), item, down)
 		if !ok {
 			sayVO(a, voSoundBoundary)
 			return msg(fmt.Sprintf("There is no group %s the VoiceOver cursor on the screen: it didn't move (VoiceOver plays its boundary sound). %s", dir, voHandled))
 		}
 		if err := moveTo(n); err != nil {
 			return nil, err
+		}
+		if wrapped {
+			edge := map[bool]string{true: "last", false: "first"}[down]
+			return msg(fmt.Sprintf("The VoiceOver cursor was at the %s group on the screen: it wrapped around (cursor wrapping is on). %s%s", edge, onGroup(n), voHandled))
 		}
 		return msg(fmt.Sprintf("VoiceOver moved its cursor to the group %s, by its place on the screen (it navigates by grouping items). %s%s", dir, onGroup(n), voHandled))
 	case plainMods && (k.base == "ArrowUp" || k.base == "ArrowDown"):

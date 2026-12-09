@@ -559,7 +559,7 @@ func voiceOverNavDiffGuide(p preset.Preset) string {
 		lines = append(lines, `VoiceOver's mouse pointer moves its cursor: a hover moves the VoiceOver cursor to the item under the pointer, which VoiceOver says, as VO+Shift+Fn+F5 does.`)
 	}
 	if p.VoiceOverCursorWrapping {
-		lines = append(lines, `VoiceOver's cursor wrapping is on: VO+ArrowRight on the last item goes to the first one, VO+ArrowLeft on the first to the last (likewise with Shift), with no boundary sound.`)
+		lines = append(lines, `VoiceOver's cursor wrapping is on: VO+ArrowRight on the last item goes to the first one, VO+ArrowLeft on the first to the last (likewise with Shift, and VO+ArrowDown / VO+ArrowUp past the last / first group when navigating by grouping items), with no boundary sound.`)
 	}
 	if p.VoiceOverSkipRedundantLabels {
 		lines = append(lines, `VoiceOver skips redundant labels: a control whose name it has just said (its label's text, read by the VoiceOver cursor) is said without it ("edit text" alone); NVDA still says it.`)

@@ -79,6 +79,17 @@ func TestE2EVoiceOverNavigationSettings(t *testing.T) {
 		{"VO+ArrowRight", []string{"Top", "heading level 1"}},
 		{"VO+ArrowLeft", []string{"End"}},
 	})
+	t.Run("cursor wrapping by grouping items", func(t *testing.T) {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverHints(b, false)
+		SetVoiceOverNavigateBy(b, preset.VoiceOverNavigateGrouping)
+		SetVoiceOverCursorWrapping(b, true)
+		browseStep(t, b, press("VO+Shift+End"))
+		_, vo, results := browseStep(t, b, press("VO+ArrowDown"))
+		if len(vo) == 0 || vo[0] == voSoundBoundary || !strings.Contains(strings.Join(results, " "), "wrapped around") {
+			t.Errorf("VO+ArrowDown past the last group: VoiceOver %q (%q), want a wrap", vo, results)
+		}
+	})
 	run("no cursor wrapping", func(*Browser) {}, []step{
 		{"VO+Shift+End", []string{"End"}},
 		{"VO+ArrowRight", []string{voSoundBoundary}},
