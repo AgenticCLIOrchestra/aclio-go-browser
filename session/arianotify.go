@@ -30,12 +30,15 @@ import (
 // During a say all of this batch, the last two go into it as live regions
 // do (sayAllLiveAt), and the first after the chunk being said.
 //
-// On macOS, Chrome posts it to VoiceOver as an announcement, which VoiceOver
-// speaks: with priority "high" or interrupt "all" or "pending" as
-// NSAccessibilityPriorityHigh, which cuts off what VoiceOver was saying
-// first, else NSAccessibilityPriorityMedium, queued
-// (BrowserAccessibilityManagerMac::FireAriaNotificationEvent; see
-// interrupt.go).
+// On macOS, Chrome posts it to VoiceOver as an announcement
+// (PostAnnouncementNotification), which VoiceOver speaks: priority "high"
+// as NSAccessibilityPriorityHigh, which cuts off what VoiceOver was saying
+// first, else NSAccessibilityPriorityMedium, queued. Chrome doesn't read
+// interrupt on macOS, so "all" or "pending" alone is Medium: queued,
+// cutting nothing off (BrowserAccessibilityManagerMac::
+// FireAriaNotificationEvent, https://raw.githubusercontent.com/chromium/chromium/main/ui/accessibility/platform/browser_accessibility_manager_mac.mm;
+// see interrupt.go). Unlike a live region, which Chrome posts to VoiceOver
+// natively (kAXLiveRegionChangedNotification), this is an announcement.
 
 // ariaNotification is an ariaNotify call: its announcement, priority
 // ("normal" or "high") and interrupt ("none", "all" or "pending").
@@ -107,7 +110,7 @@ func ariaNotify(a *announcer, raw string) {
 	// With VoiceOver's "Enable Web Announcements" off (voweb.go) VoiceOver
 	// ignores the announcement: no cut-off, no VO-N entry, nothing said.
 	vo := voWebAnnouncements(a)
-	if vo && (n.Priority == "high" || n.Interrupt == "all" || n.Interrupt == "pending") {
+	if vo && n.Priority == "high" { // NSAccessibilityPriorityHigh; interrupt isn't read on macOS
 		voHighPriority(a)
 	}
 	if vo {

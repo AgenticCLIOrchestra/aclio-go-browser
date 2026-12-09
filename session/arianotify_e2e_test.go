@@ -17,7 +17,8 @@ import (
 // the same batch, unless a say all is running, which it goes into, and
 // which goes on; priority "high" goes after the say all's chunk being said,
 // a normal one after the chunks buffered. VoiceOver cuts off for priority
-// "high" or interrupt "all" or "pending".
+// "high" only: Chrome on macOS doesn't read interrupt
+// (BrowserAccessibilityManagerMac::FireAriaNotificationEvent).
 func TestE2EAriaNotify(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/doc")
@@ -38,9 +39,10 @@ func TestE2EAriaNotify(t *testing.T) {
 	if len(got) != 2 || !got[0].NVDACutOff || got[1].NVDACutOff || got[1].Text != "Second" {
 		t.Errorf("interrupt all: %+v", got)
 	}
-	// VoiceOver: interrupt or priority "high" is NSAccessibilityPriorityHigh,
-	// which cuts off what it was saying; otherwise it queues.
-	if len(got) != 2 || !got[0].VoiceOverCutOff || got[1].VoiceOverCutOff {
+	// VoiceOver: priority "high" is NSAccessibilityPriorityHigh, which cuts
+	// off what it was saying; otherwise, interrupt alone included, it is
+	// NSAccessibilityPriorityMedium and queues.
+	if len(got) != 2 || got[0].VoiceOverCutOff || got[1].VoiceOverCutOff {
 		t.Errorf("interrupt all, VoiceOver: %+v", got)
 	}
 	got = said(`document.ariaNotify('First'); document.ariaNotify('Second', { priority: 'high' })`)
@@ -53,13 +55,14 @@ func TestE2EAriaNotify(t *testing.T) {
 	}
 	// Pending with priority high is ImportantMostRecent, as interrupt all:
 	// NVDA cancels its speech. Pending alone (CurrentThenMostRecent) is
-	// queued. VoiceOver cuts off for both.
+	// queued. VoiceOver cuts off for the first, by its priority, and queues
+	// the second.
 	got = said(`document.ariaNotify('First'); document.ariaNotify('Second', { interrupt: 'pending', priority: 'high' })`)
 	if len(got) != 2 || !got[0].NVDACutOff || got[1].NVDACutOff || !got[0].VoiceOverCutOff || got[1].VoiceOverCutOff || got[1].Text != "Second" {
 		t.Errorf("pending, priority high: %+v", got)
 	}
 	got = said(`document.ariaNotify('First'); document.ariaNotify('Second', { interrupt: 'pending' })`)
-	if len(got) != 2 || got[0].NVDACutOff || got[1].NVDACutOff || !got[0].VoiceOverCutOff || got[1].VoiceOverCutOff {
+	if len(got) != 2 || got[0].NVDACutOff || got[1].NVDACutOff || got[0].VoiceOverCutOff || got[1].VoiceOverCutOff {
 		t.Errorf("pending: %+v", got)
 	}
 	// Priority high (Spri.NEXT) while focus speech is queued: nothing of

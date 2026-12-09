@@ -55,11 +55,27 @@ import (
 //     (a character, the space, Enter, Backspace or Delete with Shift at
 //     most, voCutsSpeech), whose echo cuts off the one before.
 //   - Focus landing on another element cuts off all it was still saying.
-//   - A high-priority announcement cuts off all it was saying: Chromium
-//     posts an assertive live region (an alert's too) and an ariaNotify with
-//     priority "high" or interrupt "all" or "pending" with
-//     NSAccessibilityPriorityHigh. A polite one (NSAccessibilityPriorityMedium)
-//     is queued, and cuts nothing off.
+//   - An assertive live region (an alert's too) cuts off all it was saying;
+//     a polite one is queued, and cuts nothing off. This is VoiceOver's own
+//     reading of the region's AXARIALive, at lower confidence: in an
+//     ordinary Chrome window Chromium posts the native
+//     kAXLiveRegionChangedNotification on the changed node, 20 ms later
+//     (kLiveRegionChangeIntervalMS, Safari's WebKit value) and only if the
+//     node is still alive, with no text and no priority; VoiceOver reads the
+//     region itself from AXARIALive, AXARIARelevant, AXARIAAtomic and
+//     AXARIABusy. An alert posts kAXLiveRegionCreatedNotification first.
+//     Only in an app-shim (PWA) window, an NSAccessibilityRemoteUIElement,
+//     does Chromium post a live region as an announcement with a priority;
+//     that window isn't simulated.
+//   - An ariaNotify with priority "high" is an announcement at
+//     NSAccessibilityPriorityHigh and cuts off all it was saying; a normal
+//     one (NSAccessibilityPriorityMedium) is queued, and cuts nothing off.
+//     Chromium doesn't read interrupt on macOS, so "all" or "pending" alone
+//     queues.
+//
+// Both are BrowserAccessibilityManagerMac's (FireGeneratedEvent's
+// LIVE_REGION_CHANGED and ALERT, FireAriaNotificationEvent):
+// https://raw.githubusercontent.com/chromium/chromium/main/ui/accessibility/platform/browser_accessibility_manager_mac.mm
 
 // sayAllMark is where a say all started: where its speech starts in the
 // feed (a.said), and the cursor and its containers then. Say all moves
@@ -443,9 +459,10 @@ func voCutsSpeech(k key) bool {
 	return utf8.RuneCountInString(k.base) == 1
 }
 
-// voHighPriority cuts off what VoiceOver said so far in the batch, as a
-// high-priority announcement (NSAccessibilityPriorityHigh) comes, VoiceOver
-// listening. Call it with a.mu held.
+// voHighPriority cuts off what VoiceOver said so far in the batch, as an
+// ariaNotify announcement at NSAccessibilityPriorityHigh or an assertive
+// live region (VoiceOver's own reading of AXARIALive; Chromium gives a live
+// region no priority) comes, VoiceOver listening. Call it with a.mu held.
 func voHighPriority(a *announcer) {
 	if voiceOverOn(a) {
 		cutOffVO(a, a.batchFrom, len(a.said))
