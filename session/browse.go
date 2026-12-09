@@ -1538,6 +1538,16 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return false, nil, nil
 	}
 	if unbound {
+		// A user binding written as kb: works in every layout (a key
+		// press's identifiers include the plain kb: one), so a desktop-only
+		// key the user bound to a global script still runs it.
+		if script, ok := boundGlobalScript(st, pressed); ok && globalScriptRuns(a, st, pressed, pressed, mode) {
+			result, err := runGlobalScript(a, st, script, mode, repeats)
+			if err != nil {
+				return true, nil, err
+			}
+			return handled(result)
+		}
 		if k.nvda {
 			return unboundNVDAKey()
 		}

@@ -59,10 +59,7 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 	s.Gestures = map[string]string{}
 	keys := map[string]string{}
 	for i, script := range preset.NVDAGlobalScripts {
-		id := fmt.Sprintf("kb:nvda+alt+f%d", i%24+1)
-		if i >= 24 {
-			id = fmt.Sprintf("kb:nvda+ctrl+alt+f%d", i-23)
-		}
+		id := fmt.Sprintf("kb:%sf%d", []string{"nvda+alt+", "nvda+ctrl+alt+", "nvda+shift+alt+"}[i/24], i%24+1)
 		s.Gestures[id] = script
 		keys[script] = id
 	}
@@ -173,7 +170,8 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		"reportReviewCursorLocation", "reportCurrentNavigatorObjectLocation", "reportCaretLocation",
 		"reportFocusObjectLocation", "review_currentSymbol", "reportFormattingAtReview", "showFormattingAtReview",
 		"reportFormatting", "reportFormattingAtCaret", "showFormattingAtCaret", "activateReviewCursorDialog",
-		"activateDocumentNavigationDialog", "reportLinkDestinationInWindow", "reportCaretLanguage",
+		"activateDocumentNavigationDialog", "activateAdvancedSettings",
+		"reportLinkDestinationInWindow", "reportCaretLanguage",
 	} {
 		if got := press(script); len(got) != 0 {
 			t.Errorf("%s with no page said %q", script, got)
@@ -188,6 +186,45 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		if !c.check(NVDASettings(b)) {
 			t.Errorf("%d: %s left settings %+v", i, c.script, NVDASettings(b))
 		}
+	}
+	// toggleKeyboardLayout switches the layout NVDA runs with, not the saved
+	// one, saying it as keyboardHandler's LAYOUTS names it.
+	for _, want := range []preset.NVDAKeyboardLayout{preset.NVDAKeyboardLaptop, preset.NVDAKeyboardDesktop} {
+		if got := press("toggleKeyboardLayout"); !reflect.DeepEqual(got, []string{string(want) + " layout"}) {
+			t.Errorf("toggleKeyboardLayout said %q, want %q", got, string(want)+" layout")
+		}
+		if got := NVDAKeyboardLayout(b); got != want {
+			t.Errorf("toggleKeyboardLayout: layout %q, want %q", got, want)
+		}
+		if got := savedConfig(b.nvda).layout; got == preset.NVDAKeyboardLaptop {
+			t.Errorf("toggleKeyboardLayout saved the layout %q", got)
+		}
+	}
+	covered["toggleKeyboardLayout"] = true
+	// A kb: binding works in every layout: on a desktop-only key it still
+	// toggles in the laptop layout, so the agent can switch back.
+	{
+		set := NVDASettings(b)
+		set.Gestures = map[string]string{"kb:nvda+control+f2": "toggleKeyboardLayout"}
+		SetNVDASettings(b, &set)
+		if _, unbound := layoutKey(preset.NVDAKeyboardLaptop, parseKey("NVDA+Control+F2")); !unbound {
+			t.Fatal("NVDA+Control+F2 isn't desktop-only")
+		}
+		for i, want := range []string{"laptop layout", "desktop layout", "laptop layout", "desktop layout"} {
+			b.announcer.said = nil
+			handled, result, err := nvdaKey(b, "NVDA+Control+F2")
+			if err != nil || !handled || result == nil {
+				t.Fatalf("press %d: handled %v, result %v, err %v", i, handled, result, err)
+			}
+			if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, []string{want}) {
+				t.Errorf("press %d said %q, want %q", i, got, want)
+			}
+		}
+		set.Gestures = map[string]string{}
+		for _, script := range preset.NVDAGlobalScripts {
+			set.Gestures[keys[script]] = script
+		}
+		SetNVDASettings(b, &set)
 	}
 	for _, script := range preset.NVDAGlobalScripts {
 		if !covered[script] {

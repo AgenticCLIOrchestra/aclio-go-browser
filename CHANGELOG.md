@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.236.0] - 2026-12-09
+
+### Added
+- `NVDASettings.Gestures` now binds two more of NVDA's `globalCommands` scripts that have no default key, worded as `globalCommands.py` words them. Before, they were rejected as an "unknown script"
+  - `toggleKeyboardLayout` ("Toggles between desktop and laptop keyboard layout", NVDA 2026.2, #19211) switches the keyboard layout between desktop and laptop and says "laptop layout" / "desktop layout" (`"{layout} layout"` with `KeyboardInputGesture.LAYOUTS`' names, through the locale catalogue). The laptop keys (NVDA+L, …) work from the next key on. Like NVDA's script, it changes only the running configuration: NVDA+Control+C saves the layout, NVDA+Control+R goes back to the saved one (`SetNVDAKeyboardLayout` sets both)
+  - `activateAdvancedSettings` ("Shows NVDA's Advanced settings") opens NVDA's settings dialog on its Advanced panel, spoken as NVDA+Control+V's panels are
+  - Input help describes each key with its script's description. The Privacy and Security, Vision, Remote Access, Add-on Store, Math and Windows OCR panels' commands are refused, saying their settings aren't simulated
+  - A `kb:` binding works in every layout, as in NVDA: a desktop-only key bound to a global script still runs it in the laptop layout (so `toggleKeyboardLayout` can switch back)
+  - VoiceOver is unchanged
+- `TestValidateNVDASettings`, `TestSettingKeysGlobalGestures` (including toggling twice on a desktop-only key), `TestE2ENVDACustomGlobalGestures` (NVDA+Shift+J: "laptop layout", then NVDA+L, then "desktop layout"; input help) and `TestE2ENVDACustomGlobalGesturesReports` (the Advanced panel) cover it. README's bindable global scripts and keyboard layout paragraphs are updated
+
 ## [0.235.0] - 2026-12-09
 
 ### Added
@@ -2945,6 +2956,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.236.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.235.0...v0.236.0
 [0.235.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.234.3...v0.235.0
 [0.234.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.234.2...v0.234.3
 [0.234.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.234.1...v0.234.2
