@@ -314,13 +314,18 @@ func Announce(cur, prev *FocusedElement, lang Language) []string {
 // coordinates are left out; with "Speak header when navigating across a
 // table row" off, a cell reached across a row leaves out its column header.
 func AnnounceWith(cur, prev *FocusedElement, lang Language, o VoiceOverOptions) []string {
+	return announce(cur, prev, voWording(lang, o))
+}
+
+// voWording is the wording for lang with VoiceOver's settings o.
+func voWording(lang Language, o VoiceOverOptions) wording {
 	w, ok := wordings[lang]
 	if !ok {
 		w = wordings[DefaultLanguage]
 	}
 	w.noCellNumbers = o.RowColumnNumbersOff
 	w.noRowHeader = o.TableRowHeaderOff
-	return announce(cur, prev, w)
+	return w
 }
 
 // AnnounceAll is Announce for both modelled screen readers: what VoiceOver
@@ -397,12 +402,7 @@ func mergeFeeds(voiceOver, nvda []string) []Announcement {
 // ("out of edit text"): AnnounceWith, without the voBlankWord a nameless text
 // field gets.
 func VoiceOverRoleWords(fe *FocusedElement, lang Language, o VoiceOverOptions) []string {
-	w, ok := wordings[lang]
-	if !ok {
-		w = wordings[DefaultLanguage]
-	}
-	w.noCellNumbers = o.RowColumnNumbersOff
-	w.noRowHeader = o.TableRowHeaderOff
+	w := voWording(lang, o)
 	w.noBlank = true
 	return announce(fe, nil, w)
 }
