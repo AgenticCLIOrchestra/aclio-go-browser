@@ -20,9 +20,10 @@ import (
 // says "By default, VoiceOver announces when the progress bar or status text
 // in the VoiceOver cursor changes" (so not Do Nothing; it gives both a spoken
 // example and a ticking sound): Speak Text / Speak Update is taken over Play
-// Tone for status and progress (medium-low confidence; TetraLogical's contrary progress note is
-// weighed in session/vocursorchange.go). Apple doesn't print the rows
-// default: Speak Update is taken as it (low confidence).
+// Tone for status and progress (medium-low confidence; TetraLogical's
+// contrary progress note is weighed in session/vocursorchange.go). Apple
+// doesn't print the rows default: Speak Update is taken as it (low
+// confidence).
 
 // VoiceOverStatusChanges is VoiceOver's "When status text changes under
 // VoiceOver cursor" setting.
