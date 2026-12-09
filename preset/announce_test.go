@@ -299,6 +299,7 @@ func TestAnnounceRoles(t *testing.T) {
 		// description: the title is still said first.
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr("WHO"), NameSources: []NameSource{{From: "contents", Value: "WHO"}}, Description: ptr("World Health Organization"), AXState: AXState{DescriptionFrom: "title"}, Text: ptr("WHO")}, []string{"World Health Organization", "group", "WHO"}},
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr(""), Text: ptr("WHO")}, []string{}},
+		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Abbr", Name: ptr("UN"), NameSources: []NameSource{{From: "contents", Value: "UN"}}, Text: ptr("UN")}, []string{"UN"}},
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Video", Name: ptr("Intro")}, []string{"Intro", "group"}},
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "Video", Name: ptr("")}, []string{}},
 		{&FocusedElement{Role: ptr("option"), Name: ptr("Apple"), Context: []ContextItem{{Role: "listbox", Name: "Food"}, {Role: "group", Name: "Fruit", NameFrom: "aria-label"}}}, []string{"Food", "list box", "Fruit", "dimmed", "Apple"}},

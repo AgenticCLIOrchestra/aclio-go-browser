@@ -119,7 +119,7 @@ func voiceOverContainer(ctx []ContextItem) string {
 		if c.Role == "frameDocument" || c.Role == "RootWebArea" || c.ChromeRole == "RootWebArea" {
 			break
 		}
-		if !VoiceOverGroupRoles[c.Role] && !VoiceOverGroupRoles[c.ChromeRole] && !heardGroup(c.Role, c.ChromeRole, c.Name) {
+		if !VoiceOverGroupRoles[c.Role] && !VoiceOverGroupRoles[c.ChromeRole] && !heardGroup(c.Role, c.ChromeRole, VoiceOverHeardName(c.ChromeRole, c.Name, c.NameFrom, c.State.DescriptionFrom)) {
 			continue
 		}
 		if VoiceOverUnnamedFigure(c.Role, c.Name, c.HasFigcaption) {

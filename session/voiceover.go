@@ -2308,6 +2308,9 @@ type voNode struct {
 	// nameFrom is where its name comes from (cdpNameFrom: "aria-label",
 	// "aria-labelledby", …): a labelled <optgroup> (voLabelledOptGroup).
 	nameFrom string
+	// descFrom is "title" when it has a description (an abbr title,
+	// voHeardWords), else "".
+	descFrom string
 }
 
 type voKindOf int
@@ -2419,6 +2422,9 @@ func voTreeOf(nodes []cdpAXNode) *voTree {
 		if n.Name != nil {
 			vn.name = n.Name.Value
 			vn.nameFrom = cdpNameFrom(n.Name)
+		}
+		if n.Description != nil && strings.TrimSpace(n.Description.Value) != "" {
+			vn.descFrom = "title"
 		}
 		for _, p := range n.Properties {
 			switch p.Name {
@@ -2597,7 +2603,7 @@ func voRunWord(t *voTree, i int) string {
 // only with a name (preset.VoiceOverHeardNamed; its role, internal or not,
 // is the node's).
 func voHeardNamed(n voNode) bool {
-	return !n.ignored && preset.VoiceOverHeardNamed(n.role, n.role, n.name)
+	return !n.ignored && preset.VoiceOverHeardNamed(n.role, n.role, preset.VoiceOverHeardName(n.role, n.name, n.nameFrom, n.descFrom))
 }
 
 // voLabelledOptGroup reports whether node i is an <optgroup> labelled by
@@ -3806,7 +3812,7 @@ func voRoleWords(a *announcer, t *voTree, n int) string {
 	if fe == nil {
 		return ""
 	}
-	if w, ok := preset.VoiceOverNamedRoleWord(derefString(fe.Role), fe.ChromeRole, derefString(fe.Name)); ok && fe.RoleDescription == nil {
+	if w, ok := preset.VoiceOverNamedRoleWord(derefString(fe.Role), fe.ChromeRole, preset.VoiceOverHeardName(fe.ChromeRole, derefString(fe.Name), preset.NameSourcesFrom(fe.NameSources), fe.DescriptionFrom)); ok && fe.RoleDescription == nil {
 		return w // said only with a name ("out of group" for a named video)
 	}
 	only := preset.FocusedElement{Role: fe.Role, ChromeRole: fe.ChromeRole}

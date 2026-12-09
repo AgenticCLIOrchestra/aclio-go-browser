@@ -290,6 +290,19 @@ func heardRoleWord(role, chromeRole, name string) (word string, ok bool) {
 	return word, true
 }
 
+// VoiceOverHeardName is the name to give heardRoleWord for an element of
+// Chromium's internal role chromeRole named name from nameFrom
+// (NameSource.From), its description from descFrom (AXState.DescriptionFrom):
+// name, except for an <abbr> with no title: Chromium names a focusable one
+// from its contents, which is no title unless its description is the title
+// (descFrom "title"), so it has "" and VoiceOver says its text alone.
+func VoiceOverHeardName(chromeRole, name, nameFrom, descFrom string) string {
+	if chromeRole == "Abbr" && nameFrom == "contents" && descFrom != "title" {
+		return ""
+	}
+	return name
+}
+
 // VoiceOverNamedRoleWord is the role word VoiceOver says for an element of
 // role role (Chromium's internal role chromeRole) named name when
 // voHeardWords has it ("status", "group"; "" without a name); ok is false
@@ -909,8 +922,11 @@ func abbrTitle(e element) string {
 	if e.chromeRole != "Abbr" {
 		return ""
 	}
-	if e.nameFromContents && e.state.DescriptionFrom == "title" && strings.TrimSpace(e.description) != "" {
-		return e.description
+	if e.nameFromContents {
+		if e.state.DescriptionFrom == "title" && strings.TrimSpace(e.description) != "" {
+			return e.description
+		}
+		return "" // named from its contents: no title
 	}
 	return strings.TrimSpace(e.name)
 }
@@ -1169,7 +1185,7 @@ func roleWord(e element, w wording) string {
 	if e.chromeRole == "DateTime" {
 		return dateTimeWord(e.state.InputType)
 	}
-	if word, ok := heardRoleWord(e.role, e.chromeRole, e.name); ok {
+	if word, ok := heardRoleWord(e.role, e.chromeRole, VoiceOverHeardName(e.chromeRole, e.name, e.nameFrom, e.state.DescriptionFrom)); ok {
 		return word
 	}
 	if word, ok := voChromeRoleWords[e.chromeRole]; ok {
@@ -1264,7 +1280,7 @@ func contextRoleWord(c ContextItem, w wording) string {
 	if voRunRoles[c.Role] && c.Role != "mark" {
 		return ""
 	}
-	if word, ok := heardRoleWord(c.Role, c.ChromeRole, c.Name); ok {
+	if word, ok := heardRoleWord(c.Role, c.ChromeRole, VoiceOverHeardName(c.ChromeRole, c.Name, c.NameFrom, c.State.DescriptionFrom)); ok {
 		return word
 	}
 	return w.roles[c.Role]
@@ -1367,3 +1383,7 @@ func derefInt(i *int) int {
 	}
 	return *i
 }
+
+// NameSourcesFrom is where the name sources' name comes from: the first one
+// not superseded's From ("contents", "aria-label", …); "" for none.
+func NameSourcesFrom(sources []NameSource) string { return nameFrom(sources) }
