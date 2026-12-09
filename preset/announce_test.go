@@ -40,6 +40,18 @@ func TestAnnounceFull(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Announce active descendant =\n%q\nwant\n%q", got, want)
 	}
+	// An unnamed, empty text field: its role word, then "blank".
+	got = Announce(&FocusedElement{Role: ptr("textbox"), NodeID: 11}, nil, "")
+	want = []string{"edit text", "blank"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Announce unnamed empty textbox =\n%q\nwant\n%q", got, want)
+	}
+	// A textarea with text: name, role, then its value.
+	got = Announce(&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), Value: ptr("Hello"), NodeID: 12, AXState: AXState{Multiline: true}}, nil, "")
+	want = []string{"Notes", "edit text", "Hello"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Announce textarea =\n%q\nwant\n%q", got, want)
+	}
 }
 
 func TestAnnounceLanguages(t *testing.T) {
@@ -115,6 +127,25 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Birthday"), Value: ptr("1"), AXState: AXState{Placeholder: ptr("MM/DD/YYYY")}}, []string{"Birthday", "1", "edit text"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), AXState: AXState{Placeholder: ptr("name@example.com"), Required: true, InputType: "email"}}, []string{"Email", "name@example.com", "required", "email"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Find"), AXState: AXState{Placeholder: ptr("Find")}}, []string{"Find", "edit text"}},
+		// An unnamed, empty text field says "blank" after its role word
+		// (TetraLogical: "edit text, blank"); a named one, one with a value or
+		// a placeholder, and a password field don't.
+		{&FocusedElement{Role: ptr("textbox")}, []string{"edit text", "blank"}},
+		{&FocusedElement{Role: ptr("textbox"), AXState: AXState{Required: true}}, []string{"required", "edit text", "blank"}},
+		{&FocusedElement{Role: ptr("textbox"), AXState: AXState{InputType: "email"}}, []string{"email", "blank"}},
+		{&FocusedElement{Role: ptr("searchbox")}, []string{"search text field", "blank"}},
+		{&FocusedElement{Role: ptr("combobox"), AXState: AXState{Editable: true}}, []string{"list box pop-up", "combo box", "blank"}},
+		{&FocusedElement{Role: ptr("textbox"), Value: ptr("Hi")}, []string{"Hi", "edit text"}},
+		{&FocusedElement{Role: ptr("textbox"), AXState: AXState{Placeholder: ptr("Search")}}, []string{"Search", "edit text"}},
+		{&FocusedElement{Role: ptr("textbox"), AXState: AXState{Protected: true, InputType: "password"}}, []string{"secure edit text"}},
+		{&FocusedElement{Role: ptr("combobox"), AXState: AXState{Expanded: ptr(false), HasPopup: ptr("listbox")}}, []string{"list box pop-up", "collapsed", "combo box"}},
+		// A multi-line field (<textarea>) says its value after its role word
+		// (TetraLogical: name + "edit text", followed by the value).
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), Value: ptr("Hello"), AXState: AXState{Multiline: true}}, []string{"Notes", "edit text", "Hello"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), Value: ptr("Hello"), AXState: AXState{Multiline: true, Required: true}}, []string{"Notes", "required", "edit text", "Hello"}},
+		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), AXState: AXState{Multiline: true}}, []string{"Notes", "edit text"}},
+		{&FocusedElement{Role: ptr("textbox"), Value: ptr("Hello"), AXState: AXState{Multiline: true}}, []string{"edit text", "Hello"}},
+		{&FocusedElement{Role: ptr("textbox"), AXState: AXState{Multiline: true}}, []string{"edit text", "blank"}},
 		{&FocusedElement{Role: ptr("generic"), Name: ptr("")}, []string{}},
 		{&FocusedElement{Role: ptr("radio"), Name: ptr("Desc"), AXState: AXState{Checked: ptr("false")}}, []string{"Desc", "unselected", "radio button"}},
 		// Chromium's AXRoleDescription: its localized role descriptions by
@@ -424,6 +455,21 @@ func TestAnnounceAllNotSelected(t *testing.T) {
 	}
 }
 
+func TestAnnounceAllBlank(t *testing.T) {
+	both := func(text string) Announcement { return Announcement{Text: text, VoiceOver: true, NVDA: true} }
+	vo := func(text string) Announcement { return Announcement{Text: text, VoiceOver: true} }
+	nvda := func(text string) Announcement { return Announcement{Text: text, NVDA: true} }
+	// Both say "blank" for an unnamed, empty field; only NVDA for a named one.
+	if got, want := AnnounceAll(&FocusedElement{Role: ptr("textbox"), NodeID: 1}, nil, "", nil, nil),
+		[]Announcement{vo("edit text"), nvda("edit"), both("blank")}; !reflect.DeepEqual(got, want) {
+		t.Errorf("unnamed empty field = %v, want %v", got, want)
+	}
+	if got, want := AnnounceAll(&FocusedElement{Role: ptr("textbox"), Name: ptr("Name"), NodeID: 2}, nil, "", nil, nil),
+		[]Announcement{both("Name"), vo("edit text"), nvda("edit"), nvda("blank")}; !reflect.DeepEqual(got, want) {
+		t.Errorf("named empty field = %v, want %v", got, want)
+	}
+}
+
 // mergeFeeds keeps what both screen readers say as one item, and puts what
 // only one says in its place, VoiceOver's before NVDA's; each feed comes back
 // out unchanged.
@@ -534,5 +580,16 @@ func TestVoiceOverItem(t *testing.T) {
 		if got := VoiceOverItem(c.lang, c.f); got != c.want {
 			t.Errorf("VoiceOverItem(%+v) = %q, want %q", c.f, got, c.want)
 		}
+	}
+}
+
+// A role's words alone leave out the "blank" of an empty field, but not a
+// page's own role description of "blank".
+func TestVoiceOverRoleWords(t *testing.T) {
+	if got, want := VoiceOverRoleWords(&FocusedElement{Role: ptr("textbox")}, "", VoiceOverOptions{}), []string{"edit text"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("textbox = %q, want %q", got, want)
+	}
+	if got, want := VoiceOverRoleWords(&FocusedElement{Role: ptr("group"), AXState: AXState{RoleDescription: ptr("blank")}}, "", VoiceOverOptions{}), []string{"blank"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("roledescription blank = %q, want %q", got, want)
 	}
 }

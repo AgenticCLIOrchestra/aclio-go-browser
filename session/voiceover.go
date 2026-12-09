@@ -3743,7 +3743,9 @@ func imageFileName(src string) string {
 }
 
 // voRoleWords is group n's role as VoiceOver words it ("list", "heading
-// level 2"), "" for a role it doesn't speak.
+// level 2"), "" for a role it doesn't speak. A text field's is its role
+// word alone, without the "blank" an unnamed, empty one is announced with
+// ("out of edit text").
 func voRoleWords(a *announcer, t *voTree, n int) string {
 	fe := voElement(a, t, n)
 	if fe == nil {
@@ -3751,7 +3753,7 @@ func voRoleWords(a *announcer, t *voTree, n int) string {
 	}
 	only := preset.FocusedElement{Role: fe.Role, ChromeRole: fe.ChromeRole}
 	only.Level, only.RoleDescription, only.HasPopup, only.Autocomplete = fe.Level, fe.RoleDescription, fe.HasPopup, fe.Autocomplete
-	return strings.Join(voAnnounce(a, &only, nil), " ")
+	return strings.Join(preset.VoiceOverRoleWords(&only, a.lang, voOptions(a)), " ")
 }
 
 // voActivateJS is Chromium's default action (AXPress) on an element: a

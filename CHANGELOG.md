@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.237.4] - 2026-12-09
+
+### Fixed
+- VoiceOver's focus and cursor speech for text fields now follows TetraLogical's tests (VoiceOver with Chrome 139, macOS 15.5, https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html)
+  - A text field (a textbox, searchbox or editable combo box) with no name, no value and no placeholder says "blank" after its role word: "edit text", "blank" (TetraLogical: "Announces as "edit text, blank" when there is no associated label"). Before, it said only "edit text". A labelled field, one with a value or a placeholder, and a password field are unchanged. Medium confidence for a single-line text input, the only case TetraLogical tests; low confidence for the extension to search fields, editable combo boxes, textareas and contenteditable textboxes, for which it gives no "blank". The word is `voBlankWord`, next to `voSecureFieldWord`
+  - A multi-line field (a `<textarea>`, `AXState.Multiline`) says its value after its role word: "Notes", "edit text", "Hello" (TetraLogical: "accessible name (if present) + "edit text", followed by the value"). Before, the value came before the role. Single-line fields keep name, value, role. Medium-low confidence
+  - Both reach focus, VO+Fn+F3 / VO+Fn+F4 and the VoiceOver cursor. The rotor, the Item Chooser (`VoiceOverItem`) and NVDA are unchanged. In the merged feed an unnamed empty field's "blank" is now said by both readers, and a named one's is still NVDA's alone
+- `TestAnnounceRoles`, `TestAnnounceFull`, the new `TestAnnounceAllBlank` and `TestVoiceOverRoleWords` cover it. The new exported `preset.VoiceOverRoleWords` (VoiceOver's words for an element taken as its role alone, without the empty-field "blank") keeps "out of edit text" as it was. README (VoiceOver's wording of these properties) and the agent guide (`agent/SCREEN_READER.md`) are updated
+
 ## [0.237.3] - 2026-12-09
 
 ### Fixed
@@ -2998,6 +3007,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.237.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.3...v0.237.4
 [0.237.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.2...v0.237.3
 [0.237.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.1...v0.237.2
 [0.237.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.237.0...v0.237.1
