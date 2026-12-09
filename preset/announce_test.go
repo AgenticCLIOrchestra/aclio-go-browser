@@ -99,6 +99,9 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("View"), Context: []ContextItem{{Role: "menubar"}}, AXState: AXState{HasPopup: ptr("menu")}}, []string{"menu bar", "View", "menu item"}},
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Open"), Context: inMenu, AXState: AXState{HasPopup: ptr("false")}}, []string{"menu", "Open", "menu item"}},
 		{&FocusedElement{Role: ptr("menuitem"), Name: ptr("Open")}, []string{"Open", "menu item"}},
+		// An active-descendant item with no context of its own is inside the focused menu.
+		{&FocusedElement{Role: ptr("menu"), Name: ptr("More"), ActiveDescendant: &ActiveDescendant{Role: ptr("menuitem"), Name: ptr("Facts"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(false)}}}, []string{"More", "menu", "Facts", "collapsed", "submenu"}},
+		{&FocusedElement{Role: ptr("listbox"), Name: ptr("More"), ActiveDescendant: &ActiveDescendant{Role: ptr("menuitem"), Name: ptr("Facts"), AXState: AXState{HasPopup: ptr("menu")}}}, []string{"More", "list box", "Facts", "menu item"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Photo"), Value: ptr("No file chosen"), AXState: AXState{InputType: "file"}}, []string{"No file chosen", "Photo", "file upload button"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Password"), AXState: AXState{Protected: true, InputType: "password"}}, []string{"Password", "secure edit text"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Bold"), AXState: AXState{Pressed: ptr("true")}}, []string{"Bold", "selected", "toggle button"}},

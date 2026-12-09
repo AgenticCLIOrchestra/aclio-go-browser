@@ -397,7 +397,7 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 		before := spokenCellVoiceOver(prev)
 		out = append(out, announceElement(elementOf(cur), w, before)...)
 		if ad := cur.ActiveDescendant; ad != nil {
-			out = append(out, announceElement(descendantOf(ad), w, before)...)
+			out = append(out, announceElement(descendantIn(cur, ad), w, before)...)
 		}
 		return out
 	}
@@ -410,9 +410,9 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
 	case ad == nil:
 	case pad == nil || ad.NodeID == 0 || ad.NodeID != pad.NodeID:
-		out = append(out, announceElement(descendantOf(ad), w, spokenCellVoiceOver(prev))...)
+		out = append(out, announceElement(descendantIn(cur, ad), w, spokenCellVoiceOver(prev))...)
 	default:
-		a, b := descendantOf(ad), descendantOf(pad)
+		a, b := descendantIn(cur, ad), descendantIn(prev, pad)
 		if a.name != b.name {
 			out = appendNonEmpty(out, a.name)
 		}
@@ -502,6 +502,14 @@ func elementOf(fe *FocusedElement) element {
 		nameFromContents: nameFromContents(fe.NameSources), cell: fe.TableCell,
 		tableRows: fe.TableRows, tableColumns: fe.TableColumns, group: fe.VoiceOverGroup, math: fe.MathSpeech,
 	}
+}
+
+// descendantIn is fe's active descendant ad as VoiceOver sees it: ad's Context
+// holds its ancestors inside fe, so when that is empty its parent is fe itself.
+func descendantIn(fe *FocusedElement, ad *ActiveDescendant) element {
+	e := descendantOf(ad)
+	e.inMenu = parentIsMenu(ad.Context) || (len(ad.Context) == 0 && deref(fe.Role) == "menu")
+	return e
 }
 
 func descendantOf(ad *ActiveDescendant) element {
