@@ -270,14 +270,16 @@ func inputHelpCharacter(k key) string {
 	if r, ok := numLockRune(k); ok {
 		return string(r)
 	}
+	if k.base == "Space" && !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo {
+		// Space and Shift+Space type a space, which NVDA spells "space".
+		return " "
+	}
 	if !k.isChar() {
 		return ""
 	}
 	if k.shift {
-		for shifted, unshifted := range shiftedSymbols {
-			if unshifted == k.base {
-				return shifted
-			}
+		if s, ok := unshiftedSymbols[k.base]; ok {
+			return s
 		}
 		return strings.ToUpper(k.base)
 	}

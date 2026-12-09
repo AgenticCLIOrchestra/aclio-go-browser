@@ -289,3 +289,13 @@ var shiftedSymbols = map[string]string{
 	"+": "=", "_": "-", "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7",
 	"*": "8", "(": "9", ")": "0",
 }
+
+// unshiftedSymbols is shiftedSymbols the other way round: the symbol typed
+// with Shift, by the key it is typed with.
+var unshiftedSymbols = func() map[string]string {
+	m := make(map[string]string, len(shiftedSymbols))
+	for shifted, unshifted := range shiftedSymbols {
+		m[unshifted] = shifted
+	}
+	return m
+}()

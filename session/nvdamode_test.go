@@ -303,6 +303,7 @@ func TestInputHelp(t *testing.T) {
 		// spelled (speakSpelling).
 		{"Shift+H", []string{"shift plus h", "H"}},
 		{"Shift+z", []string{"shift plus z", "Z"}},
+		{"Shift+Space", []string{"shift plus space", "space"}},
 		{",", []string{"comma,"}},
 		{"Shift+1", []string{"shift plus 1", "bang"}},
 		{"!", []string{"shift plus 1", "bang"}},
