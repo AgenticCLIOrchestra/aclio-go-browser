@@ -30,6 +30,11 @@ func TestBrowserKey(t *testing.T) {
 		{"Control+9", browserKeyCmd{cmd: cmdLastTab}, false},
 		{"Control+w", browserKeyCmd{cmd: cmdCloseTab}, true},
 		{"Control+W", browserKeyCmd{cmd: cmdCloseTab}, true},
+		{"Shift+F5", browserKeyCmd{cmd: cmdReloadIgnoreCache}, false},
+		{"Control+F4", browserKeyCmd{cmd: cmdCloseTab}, true},
+		{"Control+Numpad1", browserKeyCmd{cmd: cmdSelectTab, tab: 1}, false},
+		{"Control+Numpad8", browserKeyCmd{cmd: cmdSelectTab, tab: 8}, false},
+		{"Control+Numpad9", browserKeyCmd{cmd: cmdLastTab}, false},
 	} {
 		got, ok := browserKey(c.key)
 		if !ok || got != c.want {

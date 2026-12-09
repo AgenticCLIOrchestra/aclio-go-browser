@@ -357,6 +357,24 @@ func TestE2EBrowserKeys(t *testing.T) {
 		t.Errorf("cancelled keys: NVDA %q, results %q", nvda, results)
 	}
 
+	// A focused frame's handler cancels F5 as well: its keydown doesn't
+	// reach the top window, but Chrome asks the focused frame.
+	if _, err := b.active.Evaluate(`() => new Promise((resolve) => {
+	  const f = document.createElement('iframe');
+	  f.id = 'cancelframe';
+	  f.srcdoc = '<input id="i" onkeydown="if (event.key===\'F5\') event.preventDefault()">';
+	  f.onload = () => { f.contentDocument.getElementById('i').focus(); resolve(true); };
+	  document.body.appendChild(f);
+	})`); err != nil {
+		t.Fatal(err)
+	}
+	_, _, results = browseStep(t, b, press("F5"))
+	if v, _ := b.active.Evaluate(`() => window.marker === 1`); v != true || len(results) != 1 || !strings.Contains(results[0], "cancelled F5") {
+		t.Errorf("F5 cancelled in a frame: reloaded %v, results %q", v, results)
+	}
+	_, _ = b.active.Evaluate(`() => { document.getElementById('cancelframe').remove(); document.activeElement.blur() }`)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+
 	// Input help: the key is named, nothing else happens.
 	browseStep(t, b, press("NVDA+1"))
 	nvda, _, results = browseStep(t, b, press("Alt+ArrowLeft"))

@@ -72,7 +72,8 @@ func (c browserKeyCmd) reserved() bool {
 // (reload), Control+F5 and Control+Shift+R (reload ignoring the cache),
 // Control+Tab / Control+PageDown and Control+Shift+Tab / Control+PageUp
 // (next / previous tab), Control+1 … 8 (that tab), Control+9 (the last
-// tab) and Control+W (close the tab).
+// tab) and Control+W or Control+F4 (close the tab); also Shift+F5 (reload
+// ignoring the cache) and Control+Numpad1 … 9 (as Control+1 … 9).
 func browserKey(s string) (browserKeyCmd, bool) {
 	k := parseKey(s)
 	if k.meta || k.nvda || k.vo || k.cmd || k.fn || k.numLock {
@@ -92,6 +93,10 @@ func browserKey(s string) (browserKeyCmd, bool) {
 		if base == "f5" {
 			return browserKeyCmd{cmd: cmdReload}, true
 		}
+	case !k.ctrl && k.shift:
+		if base == "f5" { // Shift+F5
+			return browserKeyCmd{cmd: cmdReloadIgnoreCache}, true
+		}
 	case k.ctrl && k.shift:
 		switch base {
 		case "r", "keyr":
@@ -109,10 +114,10 @@ func browserKey(s string) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdNextTab}, true
 		case "pageup":
 			return browserKeyCmd{cmd: cmdPrevTab}, true
-		case "w", "keyw":
+		case "w", "keyw", "f4":
 			return browserKeyCmd{cmd: cmdCloseTab}, true
 		}
-		digit := strings.TrimPrefix(base, "digit")
+		digit := strings.TrimPrefix(strings.TrimPrefix(base, "digit"), "numpad")
 		if len(digit) == 1 && digit[0] >= '1' && digit[0] <= '9' {
 			if digit == "9" {
 				return browserKeyCmd{cmd: cmdLastTab}, true
@@ -184,11 +189,17 @@ func (c browserKeyCmd) verb() string {
 	return "act"
 }
 
-// armKeydownWatch notes the next keydown event the page's top document
-// sees, so keydownResult can tell whether a handler cancelled it. A page
+// armKeydownWatch notes the next keydown event each of the page's frames
+// sees, so keydownResult can tell whether a handler cancelled it: Chrome
+// sends the key to the focused frame, which may be any of them. A frame
 // mid-navigation just isn't watched.
 func armKeydownWatch(page playwright.Page) {
-	_, _ = page.Evaluate(`() => {
+	for _, f := range page.Frames() {
+		_, _ = f.Evaluate(armKeydownScript)
+	}
+}
+
+const armKeydownScript = `() => {
 	  if (window.__aclioKeydownWatch) removeEventListener('keydown', window.__aclioKeydownWatch, true);
 	  window.__aclioKeydownEvent = null;
 	  window.__aclioKeydownWatch = (e) => {
@@ -196,10 +207,9 @@ func armKeydownWatch(page playwright.Page) {
 	    window.__aclioKeydownEvent = { e, editable: !!t && (!!t.isContentEditable || (t.matches && t.matches('input, textarea'))) };
 	  };
 	  addEventListener('keydown', window.__aclioKeydownWatch, true);
-	}`)
-}
+	}`
 
-// keydownSeen is what the page's top document saw of a keydown: whether a
+// keydownSeen is what the page's frames saw of a keydown: whether a
 // handler called preventDefault, and whether it went to an editable
 // element.
 type keydownSeen struct {
@@ -210,22 +220,29 @@ type keydownSeen struct {
 // keydownResult is what the page saw of the keydown armKeydownWatch
 // watched for (nothing, if it didn't see one), and stops watching.
 func keydownResult(page playwright.Page) keydownSeen {
-	v, err := page.Evaluate(`() => {
+	var kd keydownSeen
+	for _, f := range page.Frames() {
+		v, err := f.Evaluate(keydownResultScript)
+		if err != nil {
+			continue
+		}
+		var one keydownSeen
+		if raw, err := json.Marshal(v); err == nil {
+			_ = json.Unmarshal(raw, &one)
+		}
+		kd.Prevented = kd.Prevented || one.Prevented
+		kd.Editable = kd.Editable || one.Editable
+	}
+	return kd
+}
+
+const keydownResultScript = `() => {
 	  const seen = window.__aclioKeydownEvent;
 	  if (window.__aclioKeydownWatch) removeEventListener('keydown', window.__aclioKeydownWatch, true);
 	  delete window.__aclioKeydownWatch;
 	  delete window.__aclioKeydownEvent;
 	  return { prevented: !!(seen && seen.e.defaultPrevented), editable: !!(seen && seen.editable) };
-	}`)
-	var kd keydownSeen
-	if err != nil {
-		return kd
-	}
-	if raw, err := json.Marshal(v); err == nil {
-		_ = json.Unmarshal(raw, &kd)
-	}
-	return kd
-}
+	}`
 
 // runBrowserCommand runs Chrome's command c on b and says what happened.
 func runBrowserCommand(b *Browser, c browserKeyCmd) (string, error) {

@@ -693,9 +693,9 @@ with no speech at all. In key names, a capital letter after a modifier is just t
 go through NVDA to Chrome, which performs them itself. Playwright's keyboard only reaches the renderer, where no browser
 shortcut fires, so `press` performs them, once NVDA has declined the key (input help, NVDA's own windows, JavaScript
 dialogs and sleep mode's wake key come first), as Chrome's `accelerator_table.cc` binds them: Alt+ArrowLeft /
-Alt+ArrowRight go back / forward (Playwright's `GoBack` / `GoForward`), F5 and Control+R reload, Control+F5 and
-Control+Shift+R reload ignoring the cache, Control+Tab / Control+PageDown and Control+Shift+Tab / Control+PageUp go to
-the next / previous tab, wrapping round, Control+1 … 8 to that tab, Control+9 to the last one, and Control+W closes the
+Alt+ArrowRight go back / forward (Playwright's `GoBack` / `GoForward`), F5 and Control+R reload, Control+F5,
+Control+Shift+R and Shift+F5 reload ignoring the cache, Control+Tab / Control+PageDown and Control+Shift+Tab / Control+PageUp go to
+the next / previous tab, wrapping round, Control+1 … 8 (or Control+Numpad1 … 8) to that tab, Control+9 (Control+Numpad9) to the last one, and Control+W or Control+F4 close the
 active tab. The action's result says what Chrome did (`Chrome went back to "Doc" (…)`, `Chrome switched to tab 1 of 2,
 …`), or why nothing happened: no history entry that way, no such tab, already on it, or Control+W on the only tab
 (Chrome would close its window; here the tab stays). What the screen readers say is what they say for the same change

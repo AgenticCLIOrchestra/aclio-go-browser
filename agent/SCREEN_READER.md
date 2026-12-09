@@ -160,10 +160,10 @@ speech).
 Chrome's own keys work with the press action, as on Windows (NVDA keeps none
 of them, so they reach Chrome): Alt+ArrowLeft / Alt+ArrowRight go back /
 forward in the tab's history, F5 or Control+R reloads the page and
-Control+F5 or Control+Shift+R reloads it ignoring the cache, Control+Tab or
+Control+F5, Control+Shift+R or Shift+F5 reloads it ignoring the cache, Control+Tab or
 Control+PageDown goes to the next tab and Control+Shift+Tab or
 Control+PageUp to the previous one (wrapping round), Control+1 to
-Control+8 go to that tab and Control+9 to the last one, and Control+W
+Control+8 (or Control+Numpad1 to 8) go to that tab and Control+9 to the last one, and Control+W or Control+F4
 closes the tab (not the only one). The result says what Chrome did
 ("Chrome went back to …"), or why nothing happened (no page to go back to,
 or the page's own key handler cancelled it: a page can cancel back,
