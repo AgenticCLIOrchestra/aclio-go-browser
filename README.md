@@ -1989,10 +1989,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     NVDA+Shift+F's own script (spoken, shown when pressed twice), on another key.
   - **reportLinkDestinationInWindow:** NVDA+K's link destination, in a browseable message at the first press ("Not a
     link." and "Link has no apparent destination" are still spoken).
-  - **activateReviewCursorDialog, activateDocumentNavigationDialog, activateMathSettings, activateAdvancedSettings:**
-    NVDA's settings dialog on its Review Cursor, Document Navigation, Math or Advanced panel, spoken as NVDA+Control+V's
-    panels are (Math has no controls, so focus is on the categories list). The other panels' commands (Privacy and
-    Security, Vision, Remote Access, Add-on Store, Windows OCR) are refused: their settings aren't simulated.
+  - **activateReviewCursorDialog, activateDocumentNavigationDialog, activateAdvancedSettings:**
+    NVDA's settings dialog on its Review Cursor, Document Navigation or Advanced panel, spoken as NVDA+Control+V's
+    panels are. The other panels' commands (Privacy and Security, Vision, Remote Access, Add-on Store, Math, Windows OCR) are refused: their settings aren't simulated.
   - **reportActiveConfigurationProfile:** "normal configuration profile active" (configuration profiles aren't
     simulated).
 
@@ -2015,7 +2014,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   toggleReportComments, toggleSpeakingOnNavigatingByUnit, toggleMouseAudioCoordinates, toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the magnifier's other toggles, the
   OCR, Remote Access, braille (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing and Unicode normalization scripts), Speech Viewer and
   configuration profile toggles, speech_cycleUnicodeNormalization (NVDA's is a three-way feature flag, here only on or
-  off), and the Privacy and Security, Vision, Remote Access, Add-on Store and Windows OCR panels' commands (their
+  off), and the Privacy and Security, Vision, Remote Access, Add-on Store, Math and Windows OCR panels' commands (their
   settings aren't simulated). VoiceOver doesn't read `NVDASettings`, so it is unchanged.
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them

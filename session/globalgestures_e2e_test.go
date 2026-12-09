@@ -127,7 +127,7 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 // at the review cursor ("and"; pressed twice, in a window), the link's
 // destination in a window, the caret's, focus's and navigator object's
 // locations, the configuration profile, simple review mode's toggle and the
-// Review Cursor, Advanced and Math panels, in browse and focus mode; in
+// Review Cursor and Advanced panels, in browse and focus mode; in
 // on-demand speech mode only those marked speakOnDemand speak.
 func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 	e2e(t)
@@ -143,7 +143,7 @@ func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 		"kb:nvda+alt+s": "toggleSimpleReviewMode", "kb:nvda+alt+r": "activateReviewCursorDialog",
 		"kb:nvda+alt+o": "reportFocusObjectLocation", "kb:nvda+alt+v": "reportCaretLocation",
 		"kb:nvda+alt+b": "reportCurrentNavigatorObjectLocation", "kb:nvda+alt+w": "reportReviewCursorLocation",
-		"kb:nvda+alt+a": "activateAdvancedSettings", "kb:nvda+alt+m": "activateMathSettings",
+		"kb:nvda+alt+a": "activateAdvancedSettings",
 	}
 	SetNVDASettings(b, &s)
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
@@ -221,8 +221,7 @@ func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 	if b.nvda.settingsPanel != nil {
 		t.Error("the Review Cursor panel stayed open")
 	}
-	// The Advanced panel opens on its warning check box; Math's has no
-	// controls, so focus is on the categories list.
+	// The Advanced panel opens on its warning check box.
 	for _, c := range []struct {
 		key  string
 		kind settingsPanelKind
@@ -232,7 +231,6 @@ func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 			"Warning! The following settings are for advanced users. Changing them may cause NVDA to function incorrectly. " +
 				"Please only change these if you know what you are doing or have been specifically instructed by NVDA developers.",
 			"I understand that changing these settings may cause NVDA to function incorrectly.", "check box", "not checked"}},
-		{"NVDA+Alt+m", panelMath, []string{"NVDA Settings: Math (normal configuration)", "dialog", "Categories:", "list", "Alt plus C", "Math", "17 of 20"}},
 	} {
 		nvda, _, results := browseStep(t, b, press(c.key))
 		if d := b.nvda.settingsPanel; d == nil || d.kind != c.kind {

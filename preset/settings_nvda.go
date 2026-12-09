@@ -418,7 +418,7 @@ var NVDAGlobalScripts = []string{
 	"reportFormattingAtReview", "showFormattingAtReview", "reportFormatting",
 	"reportFormattingAtCaret", "showFormattingAtCaret",
 	"toggleMouseTextResolution", "activateReviewCursorDialog", "activateDocumentNavigationDialog",
-	"activateMathSettings", "activateAdvancedSettings", "reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
+	"activateAdvancedSettings", "reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
 	"toggleReportCLDR", "cycleParagraphStyle", "reportCaretLanguage",
 }
 
@@ -430,7 +430,7 @@ var nvdaGlobalReportScripts = map[string]bool{
 	"reportFormattingAtReview": true, "showFormattingAtReview": true, "reportFormatting": true,
 	"reportFormattingAtCaret": true, "showFormattingAtCaret": true,
 	"activateReviewCursorDialog": true, "activateDocumentNavigationDialog": true,
-	"activateMathSettings": true, "activateAdvancedSettings": true, "reportActiveConfigurationProfile": true, "reportLinkDestinationInWindow": true,
+	"activateAdvancedSettings": true, "reportActiveConfigurationProfile": true, "reportLinkDestinationInWindow": true,
 	"reportCaretLanguage": true,
 }
 
@@ -511,7 +511,6 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"showFormattingAtCaret":            "Presents, in browse mode, formatting info for the text under the caret.",
 	"activateReviewCursorDialog":       "Shows NVDA's review cursor settings",
 	"activateDocumentNavigationDialog": "Shows NVDA's document navigation settings",
-	"activateMathSettings":             "Shows NVDA's math settings",
 	"activateAdvancedSettings":         "Shows NVDA's Advanced settings",
 	"reportActiveConfigurationProfile": "Reports the name of the current NVDA configuration profile",
 	"reportLinkDestinationInWindow": "Displays the destination URL of the link at the position of caret or focus in a window, " +
@@ -570,7 +569,7 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 		// The settings dialog lists these categories, with no controls.
 		"its settings panel's settings aren't simulated": {
 			"activatePrivacyAndSecuritySettings", "activateVisionSettingsDialog", "activateRemoteAccessSettings",
-			"activateAddonStoreSettings", "activateWindowsOCRSettings",
+			"activateAddonStoreSettings", "activateWindowsOCRSettings", "activateMathSettings",
 		},
 	} {
 		for _, s := range scripts {

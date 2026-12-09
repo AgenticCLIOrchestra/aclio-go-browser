@@ -204,7 +204,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		"reportReviewCursorLocation", "reportCurrentNavigatorObjectLocation", "reportCaretLocation",
 		"reportFocusObjectLocation", "review_currentSymbol", "reportFormattingAtReview", "showFormattingAtReview",
 		"reportFormatting", "reportFormattingAtCaret", "showFormattingAtCaret", "activateReviewCursorDialog",
-		"activateDocumentNavigationDialog", "activateMathSettings", "activateAdvancedSettings",
+		"activateDocumentNavigationDialog", "activateAdvancedSettings",
 		"reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
 		"reportCaretLanguage",
 	} {
@@ -221,8 +221,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 51 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 51", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 50 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 50", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -245,7 +245,6 @@ func TestValidateNVDASettings(t *testing.T) {
 		{"showFormattingAtCaret", "Presents, in browse mode, formatting info for the text under the caret.", "", false, false},
 		{"activateReviewCursorDialog", "Shows NVDA's review cursor settings", "", false, false},
 		{"activateDocumentNavigationDialog", "Shows NVDA's document navigation settings", "", false, false},
-		{"activateMathSettings", "Shows NVDA's math settings", "", false, false},
 		{"activateAdvancedSettings", "Shows NVDA's Advanced settings", "", false, false},
 		{"reportActiveConfigurationProfile", "Reports the name of the current NVDA configuration profile", "", false, true},
 		{"reportLinkDestinationInWindow", "Displays the destination URL of the link at the position of caret or focus in a window, instead of just speaking it. May be preferred by braille users.", "", false, false},
@@ -318,6 +317,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		"ocr panel":          {map[string]string{"kb:j": "activateWindowsOCRSettings"}, "settings panel"},
 		"add-on store panel": {map[string]string{"kb:j": "activateAddonStoreSettings"}, "settings panel"},
 		"remote panel":       {map[string]string{"kb:j": "activateRemoteAccessSettings"}, "settings panel"},
+		"math panel":         {map[string]string{"kb:j": "activateMathSettings"}, "settings panel"},
 		"privacy panel":      {map[string]string{"kb:j": "activatePrivacyAndSecuritySettings"}, "settings panel"},
 	} {
 		p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = c.gestures })
