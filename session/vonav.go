@@ -43,6 +43,7 @@ import (
 //     item.
 //   - Allow cursor wrapping: VO-Right / VO-Left (and with Shift) on the last
 //     / first item go to the first / last one, not the boundary sound.
+//     With Grouping items, VO-Down / VO-Up wrap too.
 //   - Skip redundant labels: a control whose name VoiceOver has just said
 //     (its label's text, read by the cursor) is said without it
 //     (voSkipRedundant, voSkipRedundantSaid).
@@ -206,7 +207,10 @@ func voFlatGroupsOf(t *voTree, n int) []int {
 // Announce groups: for each group it leaves, innermost first, "end of
 // <role>" (Bookend) or "out of <role>" (Announce); then for each group it
 // enters, outermost first, "<role>". Standard and Ignore say nothing.
-func voGroupCrossing(a *announcer, t *voTree, from, to int) {
+//
+// focusing is set when the move focuses the item: its focus speech names the
+// groups it enters itself, so none are said here for them.
+func voGroupCrossing(a *announcer, t *voTree, from, to int, focusing bool) {
 	g := voNavOf(a).grouping
 	if !t.flatGroups || (g != preset.VoiceOverGroupingBookend && g != preset.VoiceOverGroupingAnnounce) {
 		return
@@ -224,7 +228,7 @@ func voGroupCrossing(a *announcer, t *voTree, from, to int) {
 			}
 		}
 	}
-	for i := len(now) - 1; i >= 0; i-- {
+	for i := len(now) - 1; i >= 0 && !focusing; i-- {
 		if p := now[i]; !slices.Contains(was, p) {
 			if w := voRoleWords(a, t, p); w != "" {
 				said = append(said, fmt.Sprintf(voWords[enter], w))
@@ -232,6 +236,42 @@ func voGroupCrossing(a *announcer, t *voTree, from, to int) {
 		}
 	}
 	sayVOOwn(a, said...)
+}
+
+// voWillFocus reports whether voFocus moves keyboard focus to item n of t.
+func voWillFocus(a *announcer, t *voTree, n int) bool {
+	if n < 0 {
+		return false
+	}
+	node := t.nodes[n]
+	if !node.focusable || node.backend == 0 || !voTracking(a) {
+		return false
+	}
+	f := voFocused(a)
+	return f == nil || f.NodeID != node.backend
+}
+
+// voIgnoreGroups is fe with the groups VoiceOver doesn't announce left out
+// of its context, with Grouping behavior Ignore groups (tables stay: they
+// always require interaction); fe itself for any other. NVDA reads fe as
+// it is.
+func voIgnoreGroups(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement {
+	if fe == nil || len(fe.Context) == 0 || voNavOf(a).grouping != preset.VoiceOverGroupingIgnore {
+		return fe
+	}
+	keep := make([]preset.ContextItem, 0, len(fe.Context))
+	for _, c := range fe.Context {
+		if voGroupRoles[c.Role] && c.Role != "row" && !slices.Contains(tableRoles, c.Role) {
+			continue
+		}
+		keep = append(keep, c)
+	}
+	if len(keep) == len(fe.Context) {
+		return fe
+	}
+	c := *fe
+	c.Context = keep
+	return &c
 }
 
 // voWrapTo is the index of items VoiceOver's cursor goes to past an edge:
@@ -273,6 +313,12 @@ func voPointerMovesCursor(a *announcer, x, y float64) error {
 	if voNavOf(a).pointer != preset.VoiceOverPointerMoves || a.cdp == nil || a.page == nil || !voiceOverOn(a) {
 		return nil
 	}
+	cur := voCursorOf(a)
+	if at := [2]float64{x, y}; cur.hoverSet && cur.hoverAt == at {
+		return nil // the pointer hasn't moved since the last check
+	} else {
+		cur.hoverAt, cur.hoverSet = at, true
+	}
 	t, err := buildVoTree(a)
 	if err != nil || t.root < 0 {
 		return err
@@ -281,11 +327,13 @@ func voPointerMovesCursor(a *announcer, x, y float64) error {
 	if err != nil || n < 0 {
 		return err
 	}
-	if cur := voCursorOf(a); cur.focus == 0 && cur.item == t.nodes[n].id {
+	if cur.focus == 0 && cur.item == t.nodes[n].id {
 		return nil
 	}
 	cutOffVO(a, a.batchFrom, len(a.said))
+	cur.readyTree = t // the key reads no tree of its own
 	_, err = voCursorKey(a, parseKey("VO+Shift+Fn+F5"))
+	cur.readyTree = nil
 	return err
 }
 
@@ -417,7 +465,7 @@ func voInitialFirstItem(a *announcer, cur *voCursor) bool {
 	}
 	voSetItem(cur, t, all[0])
 	cur.cell = voCellPlace(a, t, all[0])
-	voGroupCrossing(a, t, -1, all[0])
+	voGroupCrossing(a, t, -1, all[0], false)
 	sayVO(a, voSpeak(a, t, all[0])...)
 	return true
 }

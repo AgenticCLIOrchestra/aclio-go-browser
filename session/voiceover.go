@@ -247,6 +247,13 @@ type voCursor struct {
 	// keyTree is the tree voCursorKey read for the key being handled, for
 	// voMultiSelectLeft to check the cursor against without reading it again.
 	keyTree *voTree
+	// readyTree is a tree just built for voCursorKey to use, not building
+	// another (voPointerMovesCursor); it is used once.
+	readyTree *voTree
+	// hoverAt is where the pointer was last checked by a hover (vonav.go),
+	// hoverSet whether it was.
+	hoverAt  [2]float64
+	hoverSet bool
 	// stickyDown is set while VO-Command-Shift-Space's sticky mouse holds
 	// the button down in the tab, until it is pressed again (mouse up).
 	stickyDown bool
@@ -577,7 +584,7 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	if a.vo.locked && !k.vo && !k.nvda && chord == "" {
 		k.vo = true // the VO lock: the key is VO and the key
 	}
-	if !k.vo && fast && voFastSearchKey(a, k) {
+	if !k.vo && fast {
 		voCursorOf(a).keyTree = nil
 		msg, err := voCursorKey(a, k) // the next item starting with the letter (vonav.go)
 		return true, msg, err
@@ -2896,9 +2903,13 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		return msg("VoiceOver has no page to read: this VO key did nothing.")
 	}
 	cur := voCursorOf(a)
-	t, err := buildVoTree(a)
-	if err != nil {
-		return nil, err
+	t := cur.readyTree
+	cur.readyTree = nil
+	if t == nil {
+		var err error
+		if t, err = buildVoTree(a); err != nil {
+			return nil, err
+		}
 	}
 	cur.keyTree = t
 	if t.root < 0 {
@@ -2946,7 +2957,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if i, ok := t.byID[cur.item]; ok && cur.item != "" {
 			from, _ = voLocate(t, i)
 		}
-		voGroupCrossing(a, t, from, n)
+		voGroupCrossing(a, t, from, n, voWillFocus(a, t, n))
 		voSetItem(cur, t, n)
 		voReadAttrs(a, t, n) // an attribute change, before the item
 

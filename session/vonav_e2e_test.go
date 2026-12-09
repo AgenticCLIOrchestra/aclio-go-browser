@@ -194,3 +194,33 @@ func TestE2EVoiceOverNavigationSettings(t *testing.T) {
 		}
 	})
 }
+
+// A focusable item's focus speech names the groups it enters itself: with
+// Bookend or Announce they aren't said twice, and with Ignore not at all.
+func TestE2EVoiceOverNavigationFocusableGroups(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Links</title>
+<h2>Top</h2>
+<nav><ul><li><a href="#a">Alpha</a></li><li><a href="#b">Beta</a></li></ul></nav>
+<p>End</p>`)
+	for _, c := range []struct {
+		name string
+		g    preset.VoiceOverGrouping
+		want []string
+	}{
+		{"bookend", preset.VoiceOverGroupingBookend, []string{"navigation", "list", "Alpha", "link"}},
+		{"announce", preset.VoiceOverGroupingAnnounce, []string{"navigation", "list", "Alpha", "link"}},
+		{"ignore", preset.VoiceOverGroupingIgnore, []string{"Alpha", "link"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b := openAnnouncing(t, srv, "/")
+			SetVoiceOverHints(b, false)
+			SetVoiceOverGrouping(b, c.g)
+			browseStep(t, b, press("VO+ArrowRight"))
+			_, vo, results := browseStep(t, b, press("VO+ArrowRight"))
+			if !reflect.DeepEqual(vo, c.want) {
+				t.Errorf("VoiceOver %q, want %q (%q)", vo, c.want, results)
+			}
+		})
+	}
+}
