@@ -755,6 +755,9 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	if !s.TrapNonCommandGestures {
 		lines = append(lines, "In browse mode, a key with no NVDA command reaches the page.")
 	}
+	if !s.FindHistory {
+		lines = append(lines, `NVDA's Find dialog (NVDA+Control+F) keeps no search history: its "Type the text you wish to find" field is a plain edit (still holding the text searched for last), ArrowUp / ArrowDown recall nothing, and searches aren't remembered in a history.`)
+	}
 	if !s.FollowCaret {
 		lines = append(lines, "Moving the browse mode cursor doesn't move the review cursor (NVDA+6 turns it on).")
 	}

@@ -194,6 +194,35 @@ func TestSettingsPanel(t *testing.T) {
 	if s := a.nvda.settings; s.MaxLineLength != preset.NVDAMaxLineLengthUnbounded {
 		t.Errorf("reopened and saved: max line length %d, want %d", s.MaxLineLength, preset.NVDAMaxLineLengthUnbounded)
 	}
+	// Keep search history (virtualBuffers.findHistory), a FeatureFlagCombo:
+	// Default (Enabled), Disabled, Enabled, each saved as itself.
+	open(a, panelBrowseMode)
+	if got, want := step(a, "Alt+K"), []string{"Keep search history", "combo box", "Default (Enabled)", "collapsed", "Alt plus K"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("keep search history: %q, want %q", got, want)
+	}
+	if got, want := step(a, "ArrowDown"), []string{"Disabled"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("keep search history ArrowDown: %q, want %q", got, want)
+	}
+	saveAndClose(a)
+	if s := a.nvda.settings; s.FindHistory || preset.NVDAFindHistory(s) != preset.NVDABoolFlagDisabled {
+		t.Errorf("search history after choosing Disabled: %v, %q", s.FindHistory, preset.NVDAFindHistory(s))
+	}
+	open(a, panelBrowseMode)
+	step(a, "Alt+K")
+	step(a, "End")
+	saveAndClose(a)
+	if s := a.nvda.settings; !s.FindHistory || preset.NVDAFindHistory(s) != preset.NVDABoolFlagEnabled {
+		t.Errorf("search history after choosing Enabled: %v, %q", s.FindHistory, preset.NVDAFindHistory(s))
+	}
+	open(a, panelBrowseMode)
+	if got, want := step(a, "Alt+K"), []string{"Keep search history", "combo box", "Enabled", "collapsed", "Alt plus K"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("keep search history reopened: %q, want %q", got, want)
+	}
+	step(a, "Home")
+	saveAndClose(a)
+	if s := a.nvda.settings; !s.FindHistory || preset.NVDAFindHistory(s) != preset.NVDABoolFlagDefault {
+		t.Errorf("search history after choosing Default: %v, %q", s.FindHistory, preset.NVDAFindHistory(s))
+	}
 
 	// Speech (NVDA+Control+V): the voice panel's controls, the dialog and
 	// the property page as the other panels have them.
@@ -533,7 +562,7 @@ func TestSettingsPanelTabOrder(t *testing.T) {
 		panelBrowseMode: {"&Maximum number of characters on one line", "&Number of lines per page", "Use &screen layout (when supported)",
 			"&Enable browse mode on page load", "Automatic &Say All on page load", "Include l&ayout tables",
 			"Automatic focus mode for focus changes", "Automatic focus mode for caret movement", "Audio indication of focus and browse modes",
-			"&Trap all non-command gestures from reaching the document", "Nati&ve selection mode on page load"},
+			"&Trap all non-command gestures from reaching the document", "&Keep search history", "Nati&ve selection mode on page load"},
 		// Line indentation off: Ignore blank lines and Indent tone duration
 		// are disabled.
 		panelDocumentFormatting: {"&Font name", "Font &size", "Font attrib&utes", "Su&perscripts and subscripts", "Small Caps", "E&mphasis",

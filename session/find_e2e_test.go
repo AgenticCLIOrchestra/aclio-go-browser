@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // NVDA+Control+F opens NVDA's Find dialog; typing and Enter search from the
@@ -109,6 +110,32 @@ func TestE2EFind(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F"), press("Escape")); !reflect.DeepEqual(nvda, append(append(dialog, "selected WELCOME"), "Doc", "document", "Read the", "same page", "link", "terms", "first.")) {
 		t.Errorf("Escape: NVDA %q", nvda)
 	}
+
+	// Keep search history Disabled (virtualBuffers.findHistory): the field
+	// is a plain edit (wx.TextCtrl), still on the last text; the arrows
+	// recall nothing, and a search isn't added to the history, which keeps
+	// what it had for when the setting is back on.
+	s := preset.NVDADefaults()
+	preset.SetNVDAFindHistory(&s, preset.NVDABoolFlagDisabled)
+	SetNVDASettings(b, &s)
+	plain := []string{"Find", "dialog", "Type the text you wish to find", "edit"}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F")); !reflect.DeepEqual(nvda, append(slices.Clone(plain), "selected WELCOME")) {
+		t.Errorf("NVDA+Control+F, history off: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); len(nvda) != 0 {
+		t.Errorf("ArrowDown, history off: NVDA %q, want nothing", nvda)
+	}
+	// No "terms" after the cursor: the message box, closed by Escape.
+	if nvda, _, _ := browseStep(t, b, typeKeys("terms"), press("Enter")); !slices.Contains(nvda, "text terms not found") {
+		t.Errorf("terms, history off: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Escape"))
+	SetNVDASettings(b, nil)
+	browseStep(t, b, press("NVDA+Control+F"))
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"WELCOME"}) {
+		t.Errorf("ArrowDown, history back on: NVDA %q, want WELCOME (terms not added)", nvda)
+	}
+	browseStep(t, b, press("Escape"))
 }
 
 // The find keys are browse mode's: in focus mode NVDA has no command for

@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.253.0] - 2026-12-10
+
+### Added
+- NVDA's "Keep search history" setting (`virtualBuffers.findHistory`, a BoolFlag feature flag whose default is enabled), until now left out: `preset.NVDASettings.FindHistory` (on in `NVDADefaults`), with `preset.NVDAFindHistory` / `SetNVDAFindHistory` keeping Default (Enabled) and Enabled apart as `UnicodeNormalization` does. Each of its three values passes `preset.Validate`
+  - The Browse Mode panel (NVDA+Control+B) has NVDA's "&Keep search history" `FeatureFlagCombo` (Default (Enabled), Disabled, Enabled) where NVDA has it, after "Trap all non-command gestures from reaching the document". NVDA+Control+C saves it and NVDA+Control+R reverts it
+  - With it Disabled, NVDA's Find dialog (NVDA+Control+F) gives a plain edit (`wx.TextCtrl`, cursorManager's `FindDialog.__init__`): "Find dialog Type the text you wish to find edit", with no combo box. The field still holds the text searched for last, selected. ArrowUp / ArrowDown recall nothing. A search isn't added to the history (`doFindText`), but the history keeps what it had, back when the setting is. The field stays as the setting was when the dialog opened. The default doesn't change, and neither does VoiceOver's own find history
+  - `TestE2EFind`, `TestAddFindHistory`, the new `TestFindFieldHistorySetting`, `TestSettingsPanel`, `TestSettingsPanelTabOrder`, `TestE2EBrowseModeSettings`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec` and `TestSetNVDASettings` cover it. The README's Find and Browse Mode panel sections are updated, Keep search history is gone from the list of controls left out, and the agent's prompt says when a preset turns history off
+
 ## [0.252.0] - 2026-12-10
 
 ### Added

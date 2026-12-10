@@ -3,6 +3,8 @@ package session
 import (
 	"reflect"
 	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // findIn searches as OffsetsTextInfo.find: forwards from one past the
@@ -66,5 +68,43 @@ func TestAddFindHistory(t *testing.T) {
 	}
 	if len(h) != findHistoryMax || h[0] != string(rune('d'+29)) {
 		t.Errorf("history = %q", h)
+	}
+	// doFindText: the text and its case are kept either way; the history
+	// grows only while findHistory is on, and keeps what it has while off.
+	st := &nvdaState{settings: preset.NVDADefaults()}
+	rememberFind(st, "one", false)
+	preset.SetNVDAFindHistory(&st.settings, preset.NVDABoolFlagDisabled)
+	rememberFind(st, "two", true)
+	if st.findText != "two" || !st.findCase || !reflect.DeepEqual(st.findHistory, []string{"one"}) {
+		t.Errorf("history off: last %q (case %v), history %q; want two, true, [one]", st.findText, st.findCase, st.findHistory)
+	}
+	preset.SetNVDAFindHistory(&st.settings, preset.NVDABoolFlagEnabled)
+	rememberFind(st, "three", false)
+	if !reflect.DeepEqual(st.findHistory, []string{"three", "one"}) {
+		t.Errorf("history back on: %q, want [three one]", st.findHistory)
+	}
+}
+
+// The Find dialog's field: an edit in a combo box while findHistory is on
+// (the default), a plain edit with no history while it is off, pre-filled
+// with the text searched for last either way.
+func TestFindFieldHistorySetting(t *testing.T) {
+	for _, on := range []bool{true, false} {
+		st := &nvdaState{settings: preset.NVDADefaults(), findText: "one", findHistory: []string{"one", "two"}}
+		if !on {
+			preset.SetNVDAFindHistory(&st.settings, preset.NVDABoolFlagDisabled)
+		}
+		a := &announcer{nvda: st}
+		openFind(a, false)
+		d := st.find
+		fe := findElement(nil, d)
+		combo := len(fe.Context) == 2 && fe.Context[1].Role == "combobox"
+		if d.combo != on || combo != on || string(d.text) != "one" || !d.selected {
+			t.Errorf("history %v: combo %v (context %v), text %q selected %v", on, d.combo, fe.Context, string(d.text), d.selected)
+		}
+		findFieldKey(a, d, parseKey("ArrowDown"))
+		if want := map[bool]string{true: "two", false: "one"}[on]; string(d.text) != want {
+			t.Errorf("history %v: ArrowDown shows %q, want %q", on, string(d.text), want)
+		}
 	}
 }

@@ -247,14 +247,18 @@ func TestE2EBrowseModeSettings(t *testing.T) {
 
 	// The panel (NVDA+Control+B): Touch navigation elements is disabled on
 	// a Windows without touch, so neither Tab nor its access key, Alt+O,
-	// reaches it; Native selection mode is the last control before OK.
+	// reaches it; Native selection mode is the last control before OK, after
+	// Keep search history.
 	browseStep(t, b, press("NVDA+Control+B"))
 	if nvda, vo, results := browseStep(t, b, press("Alt+o")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "no control has that access key") {
 		t.Errorf("Alt+O: NVDA %q (VoiceOver %q), results %q; want nothing said", nvda, vo, results)
 	}
-	var last []string
+	var last, keep []string
 	for range 30 {
 		nvda, _, _ := browseStep(t, b, press("Tab"))
+		if len(nvda) > 0 && nvda[0] == "Keep search history" {
+			keep = nvda
+		}
 		if slices.Contains(nvda, "Touch navigation elements:") {
 			t.Errorf("Tab reached Touch navigation elements: %q", nvda)
 		}
@@ -265,6 +269,11 @@ func TestE2EBrowseModeSettings(t *testing.T) {
 	}
 	if len(last) == 0 || last[0] != "Native selection mode on page load" {
 		t.Errorf("before OK: NVDA %q, want Native selection mode on page load", last)
+	}
+	// Keep search history (virtualBuffers.findHistory) comes before it, a
+	// FeatureFlagCombo on its default.
+	if want := []string{"Keep search history", "combo box", "Default (Enabled)", "collapsed", "Alt plus K"}; !reflect.DeepEqual(keep, want) {
+		t.Errorf("Keep search history: NVDA %q, want %q", keep, want)
 	}
 	browseStep(t, b, press("Escape"))
 

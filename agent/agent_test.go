@@ -161,9 +161,11 @@ func TestScreenReaderGuideFollowsPreset(t *testing.T) {
 	tuned.Name = "tuned"
 	s := preset.NVDADefaults()
 	s.ReportLinks, s.ReportArticles, s.TrapNonCommandGestures = false, true, false
+	s.FindHistory = false
 	tuned.NVDASettings = &s
 	if got, err := RenderInitial(initial(t, tuned)); err != nil || !strings.Contains(got, "NVDA doesn't announce links in browse mode") ||
-		!strings.Contains(got, "NVDA announces articles in browse mode too") || !strings.Contains(got, "a key with no NVDA command reaches the page") {
+		!strings.Contains(got, "NVDA announces articles in browse mode too") || !strings.Contains(got, "a key with no NVDA command reaches the page") ||
+		!strings.Contains(got, "Find dialog (NVDA+Control+F) keeps no search history") {
 		t.Errorf("a preset with changed NVDA settings should say how they differ (err %v)", err)
 	}
 	// Keys bound to NVDA's unbound quick navigation scripts (Input Gestures).
