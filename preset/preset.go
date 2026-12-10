@@ -93,8 +93,17 @@ type Preset struct {
 	// punctuation mark in the text VoiceOver reads (its text commands,
 	// VO+L / P / S, and what it echoes in a field passing or pasting text):
 	// "Hello comma world period"; None leaves the marks out, except between
-	// letters or digits ("don't", "3.5").
+	// letters or digits ("don't", "3.5"). It may also name one of
+	// VoiceOverPunctuationGroups.
 	VoiceOverPunctuation VoiceOverPunctuation
+	// VoiceOverPunctuationGroups are VoiceOver Utility's custom punctuation
+	// groups (Verbosity > Text > Punctuation > Customize), for a preset that
+	// perceives the focused element: each named, based on All, Some or None
+	// and inheriting that level's entries, with entries that Ignore (leave
+	// the symbol unnamed, as written), Replace (say the given text instead)
+	// or Remove (drop) a symbol. VoiceOverPunctuation names the one in use;
+	// the Verbosity rotor's Punctuation list offers them after None.
+	VoiceOverPunctuationGroups []VoiceOverPunctuationGroup
 	// VoiceOverTypingEcho is VoiceOver Utility's Verbosity > Text > "While
 	// typing speak", for a preset that perceives the focused element: the
 	// zero value is VoiceOver's default, Characters and Words (each typed

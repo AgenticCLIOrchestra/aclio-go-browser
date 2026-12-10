@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.248.0] - 2026-12-10
+
+### Added
+- VoiceOver's custom punctuation groups (VoiceOver Utility's Verbosity > Text > Punctuation > Customize, https://support.apple.com/guide/voiceover/vod1f1248b5e/mac): `Preset.VoiceOverPunctuationGroups` (`preset.VoiceOverPunctuationGroup`: a `Name`, a `Base` of `all`, `some` or `none`, and `Entries` of a `Symbol`, an `Action` and a `Replacement`; `session.SetVoiceOverPunctuationGroups`), and `Preset.VoiceOverPunctuation` may name one. A group "will inherit and include the punctuation entries from All, Some, or None": each symbol without an entry is spoken as at its base. An entry's action is Apple's: `replace` says the replacement, set off by spaces as a name ("*" as "star"); `remove` drops the symbol, as None does; `ignore` leaves it unnamed, as written ("Some punctuation you set to Ignore may still be read, depending on the language and voice"; how it differs audibly from Remove is low confidence)
+  - It applies wherever the level does: the editing echo, VO+L / P / S, VO+Command+PageDown / PageUp, VO+A and the cursor's moves. VoiceOver's own wording, a single character named alone (VO+C, a character typed), a decimal point, a minus and an emoji sequence keep their wording
+  - The Verbosity rotor's Punctuation list (VO+V) offers the groups after None, and selects one for the session
+  - `preset.Validate` refuses an empty, duplicate or built-in group name, an unknown base or action, an empty symbol (or one of more than one character, or repeated in a group), and Replace without a replacement
+  - The agent's prompt (`agent/SCREEN_READER.md` and the punctuation part of the prompt) describes the group in use and names the rotor's groups
+- The built-in levels and NVDA (its symbol level and `symbols.dic` processing) are unchanged. New cases in `TestVoiceOverSymbols`, `TestSpeakVoiceOverSymbols`, `TestSpeakVoiceOverSymbolsOwnWording`, `TestVoiceOverEcho`, `TestVoiceOverKeys`, preset's VoiceOverPunctuation validation cases (`TestDescribeAnnouncementSpeechMode`), `TestVoiceOverPunctuationInPrompt`, `TestE2EVoiceOverVerbosityRotor` and `TestE2EVoiceOverEditingEcho` cover each action; the README's punctuation level, editing echo, Verbosity rotor and preset sections are updated
+
 ## [0.247.1] - 2026-12-10
 
 ### Fixed

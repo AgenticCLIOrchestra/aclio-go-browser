@@ -809,6 +809,34 @@ func TestVoiceOverPunctuationInPrompt(t *testing.T) {
 			t.Errorf("prompt doesn't say %q", want)
 		}
 	}
+	// A custom punctuation group: its base and each entry's action, and the
+	// groups the Verbosity rotor offers.
+	p.VoiceOverPunctuationGroups = []preset.VoiceOverPunctuationGroup{
+		{Name: "Code", Base: preset.VoiceOverPunctuationAll, Entries: []preset.VoiceOverPunctuationEntry{
+			{Symbol: "*", Action: preset.VoiceOverPunctuationReplace, Replacement: "star"},
+			{Symbol: "!", Action: preset.VoiceOverPunctuationRemove},
+			{Symbol: "?", Action: preset.VoiceOverPunctuationIgnore},
+		}},
+		{Name: "Email"},
+	}
+	p.VoiceOverPunctuation = "Code"
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`VoiceOver's punctuation is the custom group "Code" here, based on All`,
+		`"*" is said as "star"`, `"!" is removed`, `"?" is ignored (left unnamed, as written)`,
+		`lists the custom punctuation groups "Code", "Email" after None`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("prompt doesn't say %q", want)
+		}
+	}
+	p.VoiceOverPunctuation = ""
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "VoiceOver's punctuation is the custom group") || !strings.Contains(got, `groups "Code", "Email" after None`) {
+		t.Error("prompt at Some with groups: wants the rotor's groups alone")
+	}
 }
 
 // The prompt lists VoiceOver's interaction keys where keys may be pressed.

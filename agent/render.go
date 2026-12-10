@@ -137,7 +137,7 @@ func screenReaderText(p preset.Preset) string {
 	if p.VoiceOverAutoSpeak {
 		text += "\n\n" + voiceOverAutoSpeakGuide
 	}
-	if g := voiceOverPunctuationGuide(p.VoiceOverPunctuation); g != "" {
+	if g := voiceOverPunctuationGuide(p); g != "" {
 		text += "\n\n" + g
 	}
 	if g := voiceOverTextDiffGuide(p); g != "" {
@@ -279,9 +279,34 @@ title, VoiceOver reads the page from the top as VO+A does, and its VoiceOver
 cursor ends on the last item read.`
 
 // voiceOverPunctuationGuide tells an agent whose preset sets VoiceOver's
-// punctuation level to All or None how that changes VoiceOver's text; ""
-// at Some, the default, which the screen reader guide describes.
-func voiceOverPunctuationGuide(level preset.VoiceOverPunctuation) string {
+// punctuation level to All or None, or to one of its custom punctuation
+// groups, how that changes VoiceOver's text, and names the groups the
+// Verbosity rotor offers; "" at Some, the default, which the screen reader
+// guide describes, without groups.
+func voiceOverPunctuationGuide(p preset.Preset) string {
+	text := ""
+	level := p.VoiceOverPunctuation
+	if g, ok := preset.VoiceOverPunctuationGroupOf(p.VoiceOverPunctuationGroups, level); ok {
+		text = voiceOverPunctuationGroupGuide(g)
+	} else {
+		text = voiceOverPunctuationLevelGuide(level)
+	}
+	if len(p.VoiceOverPunctuationGroups) > 0 {
+		names := make([]string, len(p.VoiceOverPunctuationGroups))
+		for i, g := range p.VoiceOverPunctuationGroups {
+			names[i] = strconv.Quote(g.Name)
+		}
+		if text != "" {
+			text += "\n"
+		}
+		text += "VoiceOver's Verbosity rotor (VO+V) lists the custom punctuation groups " + strings.Join(names, ", ") + " after None."
+	}
+	return text
+}
+
+// voiceOverPunctuationLevelGuide is voiceOverPunctuationGuide's text for a
+// built-in level: All or None, "" for Some.
+func voiceOverPunctuationLevelGuide(level preset.VoiceOverPunctuation) string {
 	switch level {
 	case preset.VoiceOverPunctuationAll:
 		return `VoiceOver's punctuation level is All here: it names sentence punctuation too,
@@ -292,6 +317,36 @@ func voiceOverPunctuationGuide(level preset.VoiceOverPunctuation) string {
 instead of naming them, so "a+b@x.com" is "a b x.com"; sentence punctuation stays.`
 	}
 	return ""
+}
+
+// voiceOverPunctuationGroupGuide is voiceOverPunctuationGuide's text for
+// the custom punctuation group g: its base level and its entries.
+func voiceOverPunctuationGroupGuide(g preset.VoiceOverPunctuationGroup) string {
+	base := g.Base
+	if base == "" {
+		base = preset.VoiceOverPunctuationSome
+	}
+	label := map[preset.VoiceOverPunctuation]string{
+		preset.VoiceOverPunctuationAll:  "All",
+		preset.VoiceOverPunctuationSome: "Some",
+		preset.VoiceOverPunctuationNone: "None",
+	}[base]
+	var entries []string
+	for _, e := range g.Entries {
+		switch e.Action {
+		case preset.VoiceOverPunctuationReplace:
+			entries = append(entries, fmt.Sprintf("%q is said as %q", e.Symbol, strings.TrimSpace(e.Replacement)))
+		case preset.VoiceOverPunctuationRemove:
+			entries = append(entries, fmt.Sprintf("%q is removed", e.Symbol))
+		case preset.VoiceOverPunctuationIgnore:
+			entries = append(entries, fmt.Sprintf("%q is ignored (left unnamed, as written)", e.Symbol))
+		}
+	}
+	text := fmt.Sprintf("VoiceOver's punctuation is the custom group %q here, based on %s: every symbol\nwithout an entry is spoken as at %s", g.Name, label, label)
+	if len(entries) > 0 {
+		text += "; " + strings.Join(entries, ", ")
+	}
+	return text + ". Single characters (VO+C, a character typed) keep their names."
 }
 
 // nvdaSettingsKeysGuide explains the keys that toggle NVDA's settings, for a

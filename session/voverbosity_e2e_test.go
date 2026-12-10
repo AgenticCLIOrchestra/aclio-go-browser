@@ -228,6 +228,36 @@ CSS.highlights.set('spelling', h);
 	browseStep(t, b)
 	vo("misspelled, right of the caret", []string{"misspelled", "t"}, "ArrowRight")
 
+	// Custom punctuation groups: one the preset sets, then each picked in
+	// the Punctuation list after None. Code (on All) Ignores "?", Replaces
+	// "*" with "star" and "." with "dot", Removes "!"; Email (on Some)
+	// Removes "?", Ignores "+", Replaces "@" and ","; None is as before.
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Groups</title>
+<p>Why? a*b! Mail a+b@x.com</p>`), "/")
+	SetVoiceOverPunctuationGroups(b, voTestGroups)
+	vo("some", []string{"Why? a asterisk b! Mail a plus b at x.com"}, "VO+ArrowRight")
+	SetVoiceOverPunctuation(b, "Code")
+	vo("preset's group", []string{"Why? a star b Mail a plus b at x dot com"}, "VO+L")
+	SetVoiceOverPunctuation(b, "")
+	vo("open", []string{"Verbosity", "High"}, "VO+V")
+	vo("punctuation", []string{"Punctuation", "Some"}, "ArrowRight")
+	vo("none", []string{"None"}, "ArrowDown")
+	vo("code", []string{"Code"}, "ArrowDown")
+	vo("email", []string{"Email"}, "ArrowDown")
+	vo("select", []string{"Email"}, "Space")
+	vo("close", nil, "Escape")
+	vo("email", []string{"Why a asterisk b! Mail a+b at sign x.com"}, "VO+L")
+	vo("open", []string{"Punctuation", "Email"}, "VO+V")
+	vo("code", []string{"Code"}, "ArrowUp")
+	vo("select", []string{"Code"}, "Space")
+	vo("close", nil, "Escape")
+	vo("code", []string{"Why? a star b Mail a plus b at x dot com"}, "VO+L")
+	vo("open", []string{"Punctuation", "Code"}, "VO+V")
+	vo("none", []string{"None"}, "ArrowUp")
+	vo("select", []string{"None"}, "Space")
+	vo("close", nil, "Escape")
+	vo("none as before", []string{"Why? a b! Mail a b x.com"}, "VO+L")
+
 	// Verbosity > Speech > "Additional options": a checkbox set to Custom
 	// with Status first says its state first, on focus; a link's Low level
 	// is kept, its speech as at High. Another control and NVDA are

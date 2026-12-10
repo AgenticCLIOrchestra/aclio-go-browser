@@ -216,6 +216,17 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	expect("phonetic arrow left", []string{"a alpha"}, nil, press("ArrowLeft"))
 	SetVoiceOverPhoneticCharacters(b, false)
 	expect("phonetic off", []string{"a"}, nil, press("ArrowRight"))
+	// A custom punctuation group: Email (on Some) Ignores "+", Replaces ","
+	// with "pause" and "@" with "at sign", Removes "?". A character typed
+	// alone keeps its name; the word or line echoed takes the group, as do
+	// the characters the caret passes. NVDA's echo doesn't change.
+	SetVoiceOverPunctuationGroups(b, voTestGroups)
+	SetVoiceOverPunctuation(b, "Email")
+	expect("group typing", []string{"new line", "a", "a", "plus", "b", "b", "comma", "x", "x", "at", "y", "y", "question mark"},
+		[]string{"a", "plus", "b", "comma", "x", "at", "y", "question"}, typeText("#ta", "\na+b,x@y?"))
+	expect("group line up", []string{"onea"}, nil, press("ArrowUp"))
+	expect("group line down", []string{"a+b pause x at sign y"}, nil, press("ArrowDown"))
+	SetVoiceOverPunctuation(b, "")
 
 	// A rich text editor's lines are its blocks, as NVDA reads them: the
 	// caret's moves are worked out from those, not from its innerText.
