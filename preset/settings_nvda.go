@@ -319,6 +319,11 @@ type NVDASettings struct {
 	// "English (United States)"). Nil (NVDA's default): none are bound.
 	Gestures map[string]string
 
+	// Math are NVDA's math settings (config.conf["math"], its Math
+	// settings panel): how MathCAT speaks and navigates math. See
+	// NVDAMathSettings.
+	Math NVDAMathSettings
+
 	// fontAttributesBraille and spellingErrorsBraille are the braille bit of
 	// fontAttributeReporting and reportSpellingErrors2, which a bound
 	// toggleReportFontAttributes or toggleReportSpellingErrors sets, and the
@@ -389,6 +394,12 @@ const (
 	NVDADetectFormatAfterCursor NVDAInertSetting = "detectFormatAfterCursor"
 	// Document Navigation.
 	NVDAWordSegmentationStandard NVDAInertSetting = "wordSegmentationStandard" // 0 Default (Automatic)
+	// Math (config.conf["math"]: [[other]] decimalSeparator, [[braille]]
+	// brailleCode and brailleNavHighlight, [[other]] useWordNativeMath).
+	NVDAMathDecimalSeparator    NVDAInertSetting = "math.decimalSeparator"    // 0 Automatic, 1 ".", 2 ","
+	NVDAMathBrailleCode         NVDAInertSetting = "math.brailleCode"         // 0 Automatic, then the braille codes (see NVDAMathBrailleCodes)
+	NVDAMathBrailleNavHighlight NVDAInertSetting = "math.brailleNavHighlight" // 0 Off, 1 FirstChar, 2 EndPoints, 3 All
+	NVDAMathUseWordNativeMath   NVDAInertSetting = "math.useWordNativeMath"
 )
 
 // nvdaInertSettings are the NVDAInertSettings with NVDA's defaults
@@ -410,6 +421,7 @@ var nvdaInertSettings = [...]struct {
 	{NVDAReportPage, 1}, {NVDAReportLineNumber, 0}, {NVDAIndentToneDuration, 40}, {NVDAReportLineSpacing, 0},
 	{NVDAReportCellBorders, 0}, {NVDADetectFormatAfterCursor, 0},
 	{NVDAWordSegmentationStandard, 0},
+	{NVDAMathDecimalSeparator, 0}, {NVDAMathBrailleCode, 0}, {NVDAMathBrailleNavHighlight, 2}, {NVDAMathUseWordNativeMath, 0},
 }
 
 // nvdaInertCount is how many NVDAInertSettings there are.
@@ -526,8 +538,8 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 // without "script_"): those that change one of NVDASettings
 // (IsNVDAGlobalSettingScript), and those that report something or open a
 // settings panel (reportCaretLocation, review_currentSymbol,
-// reportCaretLanguage, activateReviewCursorDialog, …). reportFormatting,
-// NVDA+Shift+F's, is here too: NVDA lets it have another key. So is
+// reportCaretLanguage, activateReviewCursorDialog, activateMathSettings,
+// …). reportFormatting, NVDA+Shift+F's, is here too: NVDA lets it have another key. So is
 // toggleKeyboardLayout, which switches the keyboard layout NVDA runs with
 // (not the saved one, see SetNVDAKeyboardLayout) and says it. So are those
 // changing one of the NVDAInertSettings (toggleReportEmphasis,
@@ -550,7 +562,7 @@ var NVDAGlobalScripts = []string{
 	"reportFormattingAtReview", "showFormattingAtReview", "reportFormatting",
 	"reportFormattingAtCaret", "showFormattingAtCaret",
 	"toggleMouseTextResolution", "activateReviewCursorDialog", "activateDocumentNavigationDialog",
-	"activateAdvancedSettings", "reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
+	"activateMathSettings", "activateAdvancedSettings", "reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
 	"toggleReportCLDR", "cycleParagraphStyle", "reportCaretLanguage",
 }
 
@@ -562,8 +574,8 @@ var nvdaGlobalReportScripts = map[string]bool{
 	"reportFormattingAtReview": true, "showFormattingAtReview": true, "reportFormatting": true,
 	"reportFormattingAtCaret": true, "showFormattingAtCaret": true,
 	"activateReviewCursorDialog": true, "activateDocumentNavigationDialog": true,
-	"activateAdvancedSettings": true, "reportActiveConfigurationProfile": true, "reportLinkDestinationInWindow": true,
-	"reportCaretLanguage": true,
+	"activateMathSettings": true, "activateAdvancedSettings": true, "reportActiveConfigurationProfile": true,
+	"reportLinkDestinationInWindow": true, "reportCaretLanguage": true,
 }
 
 // IsNVDAGlobalSettingScript reports whether script is one of
@@ -650,6 +662,7 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"showFormattingAtCaret":            "Presents, in browse mode, formatting info for the text under the caret.",
 	"activateReviewCursorDialog":       "Shows NVDA's review cursor settings",
 	"activateDocumentNavigationDialog": "Shows NVDA's document navigation settings",
+	"activateMathSettings":             "Shows NVDA's math settings",
 	"activateAdvancedSettings":         "Shows NVDA's Advanced settings",
 	"reportActiveConfigurationProfile": "Reports the name of the current NVDA configuration profile",
 	"reportLinkDestinationInWindow": "Displays the destination URL of the link at the position of caret or focus in a window, " +
@@ -706,7 +719,7 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 		// The settings dialog lists these categories, with no controls.
 		"its settings panel's settings aren't simulated": {
 			"activatePrivacyAndSecuritySettings", "activateVisionSettingsDialog", "activateRemoteAccessSettings",
-			"activateAddonStoreSettings", "activateWindowsOCRSettings", "activateMathSettings",
+			"activateAddonStoreSettings", "activateWindowsOCRSettings",
 		},
 	} {
 		for _, s := range scripts {
@@ -1138,6 +1151,7 @@ func NVDADefaults() NVDASettings {
 		LinesPerPage:                           nvdaLinesPerPage,
 		MaxSelectionReportingLength:            nvdaMaxSelectionReportingLength,
 		CLDRSymbols:                            true,
+		Math:                                   NVDAMathDefaults(),
 	}
 }
 
@@ -1308,5 +1322,6 @@ func validateNVDASettings(s NVDASettings) error {
 		}
 	}
 	errs = append(errs, validateNVDAGestures(s.Gestures)...)
+	errs = append(errs, validateNVDAMath(s.Math)...)
 	return errors.Join(errs...)
 }

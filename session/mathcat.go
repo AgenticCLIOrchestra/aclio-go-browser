@@ -27,45 +27,21 @@ import (
 // false for ROLE_SYSTEM_EQUATION), so math is one field there, its text
 // MathCAT's speech (see the vbuf walker); VoiceOver's buffer is unchanged.
 //
-// MathCAT runs with NVDA's math preferences, its defaults (config's [math]
-// section, applyUserPreferences): Blindness, English ("en", NVDA's default
-// math language, whatever NVDA's own language is), Medium verbosity,
-// ClearSpeak (getConfigForSpeechStyle: English has it), no sounds,
-// SpellOut chemistry, Enhanced navigation with Medium navigation
-// verbosity, and TTS SSML, which convertSSMLTextForNVDA turns into speech.
+// MathCAT runs with NVDA's math settings (config's [math] section, the Math
+// settings panel: preset.NVDAMathSettings), given to it as NVDA's
+// applyUserPreferences does, as MathCAT starts and again as the Math panel
+// is saved (or a preset sets them: SetNVDASettings). By default: Blindness,
+// English ("en", NVDA's default math language, whatever NVDA's own language
+// is), Medium verbosity, ClearSpeak (getConfigForSpeechStyle: English has
+// it), no sounds, SpellOut chemistry, Enhanced navigation with Medium
+// navigation verbosity, and TTS SSML, which convertSSMLTextForNVDA turns
+// into speech. NVDA+Control+R puts NVDA's configuration back, but not
+// MathCAT's preferences, as in NVDA (nothing applies them then).
 
-// mathPrefs are NVDA's MathCAT preferences, in the order
-// applyUserPreferences sets them (MathCATUserPreferences.defaults, its
-// Speech, Navigation and Braille categories; BrailleCode, set from the
-// braille table, is left out: there is no braille).
-var mathPrefs = [][2]string{
-	{"TTS", "SSML"}, // MathCAT.__init__, before the user's preferences
-	{"Impairment", "Blindness"},
-	{"Language", mathLanguage},
-	{"Verbosity", "Medium"},
-	{"MathRate", "100"},
-	{"PauseFactor", "100"},
-	{"SpeechSound", "None"},
-	{"SpeechStyle", "ClearSpeak"},
-	{"SubjectArea", "General"},
-	{"Chemistry", "SpellOut"},
-	{"NavMode", "Enhanced"},
-	{"ResetNavMode", "false"},
-	{"Overview", "false"},
-	{"ResetOverview", "true"},
-	{"NavVerbosity", "Medium"},
-	{"AutoZoomOut", "true"},
-	{"CopyAs", "MathML"},
-	{"BrailleNavHighlight", "EndPoints"},
-}
-
-// mathLanguage is NVDA's math language (config's math.speech.language,
-// "en" by default; getLanguageToUse).
-const mathLanguage = "en"
-
-// mathEngine is st's MathCAT, started with NVDA's preferences the first
-// time it is needed. A preference MathCAT refuses is left as MathCAT has it,
-// as NVDA logs and goes on.
+// mathEngine is st's MathCAT, started with NVDA's math settings the first
+// time it is needed (MathCAT.__init__: TTS SSML, then
+// applyUserPreferences). A preference MathCAT refuses is left as MathCAT
+// has it, as NVDA logs and goes on.
 func mathEngine(st *nvdaState) (*mathcat.Engine, error) {
 	if st.mathcat != nil {
 		return st.mathcat, nil
@@ -74,12 +50,29 @@ func mathEngine(st *nvdaState) (*mathcat.Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, p := range mathPrefs {
-		_ = e.SetPreference(p[0], p[1])
-	}
+	_ = e.SetPreference("TTS", "SSML")
+	setMathPrefs(e, nvdaSettingsOf(st))
 	st.mathcat = e
 	runtime.AddCleanup(st, func(e *mathcat.Engine) { e.Close() }, e)
 	return e, nil
+}
+
+// setMathPrefs gives e NVDA's math settings set (applyUserPreferences).
+func setMathPrefs(e *mathcat.Engine, set preset.NVDASettings) {
+	for _, p := range preset.NVDAMathPrefs(set) {
+		_ = e.SetPreference(p[0], p[1])
+	}
+}
+
+// applyMathSettings gives st's MathCAT, when it has started, NVDA's math
+// settings as they are now (MathCATUserPreferences.fromNVDAConfig().apply(),
+// as the Math panel's onSave does), and drops the math speech NVDA's
+// buffers keep (see mathSpeechFor), now spoken under them.
+func applyMathSettings(st *nvdaState) {
+	st.mathGen++
+	if st.mathcat != nil {
+		setMathPrefs(st.mathcat, nvdaSettingsOf(st))
+	}
 }
 
 // mathLanguageOf is the language MathCAT speaks in (getLanguageToUse: its
@@ -284,10 +277,15 @@ func mathMLWithLang(inner, data *string, lang string) (string, bool) {
 
 // mathSpeechFor gives buf, NVDA's buffer of a's page, MathCAT's speech for
 // its math (see vbuf.math), each fetched and spoken the first time it is
-// read.
+// read, and again once NVDA's math settings are applied anew
+// (applyMathSettings).
 func mathSpeechFor(a *announcer, buf *vbuf) {
 	cache := map[int][]string{}
+	gen := mathGenOf(a)
 	buf.mathSpeech = func(n int) []string {
+		if g := mathGenOf(a); g != gen {
+			cache, gen = map[int][]string{}, g
+		}
 		if said, ok := cache[n]; ok {
 			return said
 		}
@@ -345,4 +343,13 @@ func withoutLangItems(items []string) []string {
 		}
 	}
 	return out
+}
+
+// mathGenOf is how many times a's NVDA has applied its math settings anew
+// (applyMathSettings).
+func mathGenOf(a *announcer) int {
+	if a == nil || a.nvda == nil {
+		return 0
+	}
+	return a.nvda.mathGen
 }

@@ -1758,13 +1758,13 @@ the defaults. `session.NVDASettings` reads them as they are now.
   `activateObjectPresentationDialog`, `activateBrowseModeDialog`, `activateDocumentFormattingDialog`), in every mode
   with a page: NVDA's settings dialog opens on its General, Speech, Keyboard, Mouse, Object Presentation, Browse Mode
   or Document Formatting panel, so a tester changes these settings mid-session as an NVDA user does. Its categories
-  list reaches the others, the Review Cursor, Document Navigation and Advanced panels included, which have no key.
+  list reaches the others, the Review Cursor, Document Navigation, Math and Advanced panels included, which have no key.
   NVDA's own window, as the Elements List is: keys go to it, not the page, and VoiceOver hears none of it (its
   settings and feed are unchanged).
   - **Controls:** each panel's from `gui/settingsDialogs.py` (`GeneralSettingsPanel`, `SpeechSettingsPanel` with the
     `VoiceSettingsPanel` it embeds, `KeyboardSettingsPanel`, `MouseSettingsPanel`, `ReviewCursorPanel`,
-    `ObjectPresentationPanel`, `BrowseModePanel`, `DocumentFormattingPanel`, `DocumentNavigationPanel`, `AdvancedPanel`
-    with its `AdvancedPanelControls`), in NVDA's order and with its labels, access keys and defaults (`configSpec`'s;
+    `ObjectPresentationPanel`, `BrowseModePanel`, `DocumentFormattingPanel`, `DocumentNavigationPanel`,
+    `MathSettingsPanel`, `AdvancedPanel` with its `AdvancedPanelControls`), in NVDA's order and with its labels, access keys and defaults (`configSpec`'s;
     through NVDA's catalogue in its language). Those marked *inert* are `preset.NVDAInertSettings`
     (`preset.NVDAInertOf`, `preset.SetNVDAInert`; not in the preset's JSON, NVDA's defaults to start with): they hold
     their value while the dialog is open, OK applies them and NVDA+Control+C / NVDA+Control+R save and revert them with
@@ -1817,7 +1817,31 @@ the defaults. `session.NVDASettings` reads them as they are now.
     and captions, Clickable; then, outside the groups, Report formatting changes after the cursor (can cause a lag)
     (inert, off). Document Navigation: Paragraph style (Default (Handled by application) / Handled by application /
     Single line break / Multi line break), Word Segmentation Standard (inert; Default (Automatic) / Automatic /
-    Chinese / Unicode (ICU) / Legacy (Uniscribe)). Browse Mode: Maximum number of characters on one line and Number of
+    Chinese / Unicode (ICU) / Legacy (Uniscribe)). Math (`MathSettingsPanel`, its property page described by "The
+    following options control the presentation of mathematical content."; no access keys; labels and options in
+    pgettext's "math" context; see the math section below): the Speech group's Impairment (Learning disabilities /
+    Blindness / Low vision), Language (MathCAT 0.7.2's rules' languages in NVDA's order: German, English (United
+    Kingdom) (en-GB), English, Spanish, Finnish, Indonesian, Norwegian Bokmål, Swedish, Vietnamese, Chinese
+    (Traditional, Taiwan) (zh-TW), named as an English Windows names them, low confidence; choosing another one
+    reloads Speech style's options, `onLanguageChange`), Decimal separator for numbers (inert, as in NVDA, which never
+    gives it to MathCAT; Automatic / . / ,), Speech style (the language's styles sorted, then LiteralSpeak:
+    ClearSpeak / SimpleSpeak / LiteralSpeak, zh-TW's SimpleSpeak / LiteralSpeak; saved for the language saved),
+    Speech verbosity (Terse / Medium / Verbose), Relative speech rate (a slider, 10 to 100), Pause factor (a slider,
+    0 to 14 on NVDA's log scale: s is `pauseFactor` 0 for 0, else round(9.5 × 1.4^s), 7 for 100), Beep at the
+    beginning and end of math, Chemical formulae (Spell it out (H 2 O) / Off (H sub 2 O); AsCompound, which the
+    configuration takes, shows and is saved as the first), When entering an equation (Speak / Describe overview,
+    `overview`); the Navigation group's Default navigation mode (Enhanced / Simple / Character), Reset to the default
+    navigation mode for each new equation (it shows `resetOverview` and writes both `resetNavMode` and
+    `resetOverview`, as `onSave` does), Automatically zoom out of two-dimensional notation, Navigation verbosity
+    (Terse / Medium / Verbose), Copy math as (MathML / LaTeX / ASCIIMath / Speech); the Braille group's Output code
+    (inert; Automatic (UEB), named by NVDA's language's code as `getAutoBrailleCode` picks it, then ASCIIMath,
+    ASCIIMath-fi, CMU, LaTeX, Nemeth, Swedish, UEB, Vietnam) and Highlight navigation focus with dots 7 and 8 (inert;
+    Off / First character / Endpoints / All, Endpoints); the Application support group's Use native math support in
+    Word and Outlook (inert, off). As `MathSettingsPanel.onSave` does, OK writes every one of its controls, changed or
+    not, then gives MathCAT the settings (`MathCATUserPreferences.fromNVDAConfig().apply()`). A slider
+    (`EnhancedInputSlider`) says "slider" and its value; ArrowUp / ArrowRight add one, ArrowDown / ArrowLeft take one
+    away, PageUp / PageDown a page (wx.Slider's, a tenth of its range, at least 1), Home goes to its most and End to
+    its least. Browse Mode: Maximum number of characters on one line and Number of
     lines per page (spin controls, 0 to 1000 and 5 to 150; 0 characters is no limit), Use screen layout, Enable browse
     mode on page load, Automatic Say All on page load, Include layout tables, Automatic focus mode for focus changes,
     Automatic focus mode for caret movement, Audio indication of focus and browse modes, Trap all non-command
@@ -1838,8 +1862,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
     warning box unchecked. Left out: the Speech panel's Synthesizer group (its name and Change... button) and the
     voice's own settings (voice, rate, pitch, …), Browse Mode's Keep search history, the Advanced panel's other
     controls (UI Automation, terminals, Chromium virtual buffer, logging, …), and every control of the other
-    categories (Braille, Audio, Privacy and Security, Vision, Magnifier, Input Composition, Remote Access, Math, Add-on
-    Store, Windows OCR), which the categories list still names. The Apply button is left out too: Tab goes from Cancel
+    categories (Braille, Audio, Privacy and Security, Vision, Magnifier, Input Composition, Remote Access, Add-on Store,
+    Windows OCR), which the categories list still names. The Apply button is left out too: Tab goes from Cancel
     to the categories list.
   - **Categories list** ("Categories:", `MultiCategorySettingsDialog`'s list view): NVDA's categories, in its order
     (`NVDASettingsDialog.categoryClasses` on a Windows without touch: General, Speech, Braille, Audio, Privacy and
@@ -1853,7 +1877,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   - **Keys:** focus starts on the panel's first control (`setPostInitFocus`). Tab and Shift+Tab move between the
     categories list, the controls, OK and Cancel, skipping a disabled control; Space toggles a check box; the arrows
     (and Home / End) choose a combo box's option; ArrowUp / ArrowDown step a spin control, and digits type a number
-    over it (Backspace deletes), kept in its range as focus leaves it; in a check list (`CustomCheckListBox`)
+    over it (Backspace deletes), kept in its range as focus leaves it; the arrows, PageUp / PageDown, Home and End move
+    a slider (the Math panel's); in a check list (`CustomCheckListBox`)
     ArrowUp / ArrowDown, Home and End move between its items and Space toggles one; Alt plus a label's access key goes
     to its control, toggling a check box when it is the only one with that key; a shared key moves on to the next
     control with it. Enter is OK (the default button) from any control: the panels shown are checked (`isValid`) and
@@ -2261,9 +2286,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     NVDA+Shift+F's own script (spoken, shown when pressed twice), on another key.
   - **reportLinkDestinationInWindow:** NVDA+K's link destination, in a browseable message at the first press ("Not a
     link." and "Link has no apparent destination" are still spoken).
-  - **activateReviewCursorDialog, activateDocumentNavigationDialog, activateAdvancedSettings:**
-    NVDA's settings dialog on its Review Cursor, Document Navigation or Advanced panel, spoken as NVDA+Control+V's
-    panels are. The other panels' commands (Privacy and Security, Vision, Remote Access, Add-on Store, Math, Windows OCR) are refused: their settings aren't simulated.
+  - **activateReviewCursorDialog, activateDocumentNavigationDialog, activateMathSettings, activateAdvancedSettings:**
+    NVDA's settings dialog on its Review Cursor, Document Navigation, Math or Advanced panel, spoken as NVDA+Control+V's
+    panels are. The other panels' commands (Privacy and Security, Vision, Remote Access, Add-on Store, Windows OCR) are
+    refused: their settings aren't simulated.
   - **reportActiveConfigurationProfile:** "normal configuration profile active" (configuration profiles aren't
     simulated).
 
@@ -2284,8 +2310,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   Validation rejects unbound scripts whose setting isn't simulated, each saying why: toggleSpeakingOnNavigatingByUnit, toggleMouseAudioCoordinates, toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the magnifier's other toggles, the
   Windows OCR settings (its language, automatic refresh), Remote Access, braille (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing and Unicode normalization scripts), Speech Viewer and
   configuration profile toggles, speech_cycleUnicodeNormalization (NVDA's is a three-way feature flag, here only on or
-  off), and the Privacy and Security, Vision, Remote Access, Add-on Store, Math and Windows OCR panels' commands (their
-  settings aren't simulated). VoiceOver doesn't read `NVDASettings`, so it is unchanged.
+  off), and the Privacy and Security, Vision, Remote Access, Add-on Store and Windows OCR panels' commands (their settings
+  aren't simulated). VoiceOver doesn't read `NVDASettings`, so it is unchanged.
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them
   ("list", "with 2 items", "main landmark", "Prefs", "form", tables "with 3 rows and 4 columns") and, except landmarks,
@@ -2567,11 +2593,27 @@ itself, the version NVDA ships (0.7.2) with its own rules: the `mathcat` package
 (`mathcat/mathcat.wasm`, from `mathcat/wasm`, rebuilt with `mathcat/wasm/build.sh`) and runs it with wazero, so it
 needs neither cgo nor Rust. Math is a `<math>` element or a `role="math"` element; its MathML is what NVDA's
 `ia2Web.Math` takes: a `<math>`'s inner HTML (Chromium's IA2 `math` attribute) in a `<math>` with the element's
-language, else a `data-mathml` attribute, else a single `<math>` child's. MathCAT gets NVDA's math preferences, its
-defaults: English (NVDA's math language is its own setting, `en`, not NVDA's language), ClearSpeak, Medium verbosity,
-no sounds, Enhanced navigation, SSML speech that NVDA turns into its speech (`convertSSMLTextForNVDA`: each run of text
-an item, a character in character mode an item of its own, breaks and prosody silent, the language switched to
-MathCAT's). The Math settings panel's controls aren't simulated, so these can't be changed.
+language, else a `data-mathml` attribute, else a single `<math>` child's. MathCAT gets NVDA's math settings
+(`NVDASettings.Math`, `preset.NVDAMathSettings`: `config.conf["math"]`), as `applyUserPreferences` gives them as
+MathCAT starts and again as the Math settings panel is saved (OK, `MathSettingsPanel.onSave`) or a preset sets them
+(`session.SetNVDASettings`); NVDA+Control+R puts the settings back but not MathCAT's preferences, as in NVDA. Math
+already read is spoken anew under them. NVDA's defaults (`configSpec`'s `[math]`, `preset.NVDAMathDefaults`): English
+(`Language`, `en`; NVDA's math language is its own setting, not NVDA's language), ClearSpeak (`SpeechStyles`, by
+language: a language with none set speaks ClearSpeak if it has it, else its first style, `getConfigForSpeechStyle`;
+zh-TW has SimpleSpeak alone), Medium verbosity (`Verbosity`), no sounds (`SpeechSound`), Spell it out chemistry,
+Blindness, Enhanced navigation (`NavMode`) with Medium navigation verbosity (`NavVerbosity`), each new equation
+spoken, not described (`Overview` off, `ResetOverview` on), zoom out automatic (`AutoZoomOut`), Control+C copying
+MathML (`CopyAs`). "" and 0 stand for the defaults; `preset.Validate` takes configSpec's options and ranges (the rate
+10 to 100, the pause factor 1 to 1056 or `preset.NVDAMathPauseFactorNone` for NVDA's 0) and the languages and speech
+styles NVDA's panel lists (`preset.NVDAMathLanguages`, `preset.NVDAMathSpeechStyles`). SimpleSpeak, Terse or
+Verbose change every word said for math: `1/(x+1)` is "the fraction with numerator 1", "and denominator", "x",
+"plus 1" in ClearSpeak and "fraction", "1 over", "x", "plus 1", "end fraction" in SimpleSpeak. A beep
+(`SpeechSound` Beep, "Beep at the beginning and end of math") puts "(sound: math start beep)" before math's speech
+and "(sound: math end beep)" after it. The rate and the pause factor aren't heard as words (MathCAT's prosody and
+breaks), though with no pauses MathCAT's runs of text are spoken as one. MathCAT speaks in SSML that NVDA turns into
+its speech (`convertSSMLTextForNVDA`: each run of text an item, a character in character mode an item of its own,
+breaks and prosody silent, the language switched to MathCAT's).
+
 - **Browse mode:** NVDA's buffer renders no child of math, so a `<math>` is one line of its own (its display, `math`,
   isn't inline), read as MathCAT's speech: "x", "squared" for `x²`. By line and in say all the field says no role;
   by quick navigation (the bindable `nextMath`) and on focus it is "math" first. A `role="math"` element with no MathML
@@ -2591,12 +2633,19 @@ MathCAT's). The Math settings panel's controls aren't simulated, so these can't 
   describe or zoom all the way, Enter and Control+Enter say where you are, Space and its modifiers read, describe or
   toggle the speak mode, Home / End and their modifiers go to a start or end, Backspace back, digits to placemarkers
   (with Control set them, with Shift read them, with Control+Shift describe them), each spoken as MathCAT says it.
-  Control+C copies the math at the navigation position as MathML ("copy as mathml"). Escape ("Exit math interaction")
+  The math settings shape it: the Default navigation mode (`NavMode`) is the mode it starts in (Character: "in
+  numerator", "1"), Describe overview (`Overview`) zooms in with an overview ("fraction") instead of the expression,
+  Verbose navigation (`NavVerbosity`) says the move first ("zoom in", "move right"), and `ResetNavMode` /
+  `ResetOverview` and `AutoZoomOut` are MathCAT's own. Control+C copies the math at the navigation position as
+  Copy math as (`CopyAs`) says (`script_rawdataToClip`): MathML ("copy as mathml"), the default; Speech, MathCAT's
+  words for it with no SSML ("copy as speech"); LaTeX and ASCIIMath, which NVDA takes from MathCAT's braille in that
+  code, which the simulation's MathCAT doesn't give: NVDA says "copy as latex" / "copy as ASCIIMath" and the
+  clipboard is left as it is (the result says so). Escape ("Exit math interaction")
   gives focus back: in browse mode NVDA says "<title> document" when the document had focus, then the line at the
   cursor; in focus mode it speaks the focus again. Input help describes each of these keys. Other keys find no browse
   mode document around the math object, so they work as in focus mode; focus moving ends the interaction.
 
-VoiceOver reads math its own way, not with MathCAT (whose speech is NVDA's; NVDA is unchanged). Apple: "VoiceOver can read
+VoiceOver reads math its own way, not with MathCAT (whose speech is NVDA's; NVDA is unchanged; NVDA's math settings don't reach it). Apple: "VoiceOver can read
 aloud math equations … encoded using MathML on the web" and "announces 'math' before it begins reading an equation"
 ([iOS help](https://help.apple.com/ipod-touch/7/en.lproj/iphb89056596.html)); Chromium gives the Mac the structure
 (`AXMathBase`, `AXMathSuperscript`, `AXMathSubscript`, `AXMathFractionNumerator` / `Denominator`, `AXMathRootRadicand` /

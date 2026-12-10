@@ -169,6 +169,7 @@ func SetNVDATextLocales(b *Browser, m map[string]*nvdalocale.Locale) {
 // configuration (which NVDA+Control+R goes back to, see nvdaconfig.go), as the
 // preset does at start (Run and Loop); nil puts back NVDA's defaults
 // (preset.NVDADefaults). NVDA's settings dialog only applies, see settingspanel.go.
+// NVDA's MathCAT gets its math settings anew (applyMathSettings).
 func SetNVDASettings(b *Browser, s *preset.NVDASettings) {
 	st := nvdaOf(b)
 	if a := b.announcer; a != nil {
@@ -181,6 +182,7 @@ func SetNVDASettings(b *Browser, s *preset.NVDASettings) {
 		st.settings = *s
 	}
 	savedConfig(st).settings = st.settings
+	applyMathSettings(st)
 }
 
 // NVDASettings are b's simulated NVDA's verbosity settings now, the changes of

@@ -170,6 +170,47 @@ func TestValidateNVDASettings(t *testing.T) {
 			t.Errorf("Validate = %v, want a %s error", err, field)
 		}
 	}
+	// Math settings: configSpec's options and ranges ("" or 0 the default),
+	// the languages and styles NVDA's Math panel lists.
+	for _, set := range []func(*NVDASettings){
+		func(s *NVDASettings) { s.Math = NVDAMathSettings{} },
+		func(s *NVDASettings) {
+			s.Math = NVDAMathSettings{Impairment: NVDAMathLowVision, Language: "zh-TW", Verbosity: NVDAMathVerbose,
+				MathRate: 10, PauseFactor: 1056, SpeechSound: NVDAMathBeep, Chemistry: NVDAMathAsCompound, NavMode: NVDAMathCharacter,
+				NavVerbosity: NVDAMathTerse, CopyAs: NVDAMathCopySpeech, SpeechStyles: map[string]string{"zh-TW": "LiteralSpeak", "en": "SimpleSpeak"}}
+		},
+		func(s *NVDASettings) {
+			s.Math.PauseFactor, s.Math.MathRate, s.Math.Language = NVDAMathPauseFactorNone, 100, "en-GB"
+		},
+	} {
+		p.NVDASettings = with(set)
+		if err := Validate(p); err != nil {
+			t.Errorf("Validate(Math %+v): %v", p.NVDASettings.Math, err)
+		}
+	}
+	for field, set := range map[string]func(*NVDASettings){
+		"Math.Impairment":         func(s *NVDASettings) { s.Math.Impairment = "Deafness" },
+		"Math.Language":           func(s *NVDASettings) { s.Math.Language = "fr" },
+		"Math.Language (Auto)":    func(s *NVDASettings) { s.Math.Language = "Auto" },
+		"Math.Verbosity":          func(s *NVDASettings) { s.Math.Verbosity = "verbose" },
+		"Math.MathRate":           func(s *NVDASettings) { s.Math.MathRate = 9 },
+		"Math.MathRate (101)":     func(s *NVDASettings) { s.Math.MathRate = 101 },
+		"Math.PauseFactor":        func(s *NVDASettings) { s.Math.PauseFactor = 1057 },
+		"Math.PauseFactor (-2)":   func(s *NVDASettings) { s.Math.PauseFactor = -2 },
+		"Math.SpeechSound":        func(s *NVDASettings) { s.Math.SpeechSound = "Bell" },
+		"Math.Chemistry":          func(s *NVDASettings) { s.Math.Chemistry = "On" },
+		"Math.NavMode":            func(s *NVDASettings) { s.Math.NavMode = "Word" },
+		"Math.NavVerbosity":       func(s *NVDASettings) { s.Math.NavVerbosity = "Loud" },
+		"Math.CopyAs":             func(s *NVDASettings) { s.Math.CopyAs = "MathType" },
+		"Math.SpeechStyles":       func(s *NVDASettings) { s.Math.SpeechStyles = map[string]string{"fr": "ClearSpeak"} },
+		"Math.SpeechStyles (zh)":  func(s *NVDASettings) { s.Math.SpeechStyles = map[string]string{"zh-TW": "ClearSpeak"} },
+		"Math.SpeechStyles (bad)": func(s *NVDASettings) { s.Math.SpeechStyles = map[string]string{"en": "MathSpeak"} },
+	} {
+		p.NVDASettings = with(set)
+		if err := Validate(p); err == nil || !strings.Contains(err.Error(), strings.Fields(field)[0]) {
+			t.Errorf("Validate = %v, want a %s error", err, field)
+		}
+	}
 	// Gestures: keyboard gesture ids, "kb:" or not, to browseMode's unbound
 	// quick navigation scripts.
 	p.NVDASettings = with(func(s *NVDASettings) {
@@ -207,7 +248,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		"reportReviewCursorLocation", "reportCurrentNavigatorObjectLocation", "reportCaretLocation",
 		"reportFocusObjectLocation", "review_currentSymbol", "reportFormattingAtReview", "showFormattingAtReview",
 		"reportFormatting", "reportFormattingAtCaret", "showFormattingAtCaret", "activateReviewCursorDialog",
-		"activateDocumentNavigationDialog", "activateAdvancedSettings",
+		"activateDocumentNavigationDialog", "activateMathSettings", "activateAdvancedSettings",
 		"reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
 		"reportCaretLanguage",
 	} {
@@ -224,8 +265,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 57 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 57", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 58 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 58", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -255,6 +296,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		{"showFormattingAtCaret", "Presents, in browse mode, formatting info for the text under the caret.", "", false, false},
 		{"activateReviewCursorDialog", "Shows NVDA's review cursor settings", "", false, false},
 		{"activateDocumentNavigationDialog", "Shows NVDA's document navigation settings", "", false, false},
+		{"activateMathSettings", "Shows NVDA's math settings", "", false, false},
 		{"activateAdvancedSettings", "Shows NVDA's Advanced settings", "", false, false},
 		{"reportActiveConfigurationProfile", "Reports the name of the current NVDA configuration profile", "", false, true},
 		{"reportLinkDestinationInWindow", "Displays the destination URL of the link at the position of caret or focus in a window, instead of just speaking it. May be preferred by braille users.", "", false, false},
@@ -323,7 +365,6 @@ func TestValidateNVDASettings(t *testing.T) {
 		"ocr panel":          {map[string]string{"kb:j": "activateWindowsOCRSettings"}, "settings panel"},
 		"add-on store panel": {map[string]string{"kb:j": "activateAddonStoreSettings"}, "settings panel"},
 		"remote panel":       {map[string]string{"kb:j": "activateRemoteAccessSettings"}, "settings panel"},
-		"math panel":         {map[string]string{"kb:j": "activateMathSettings"}, "settings panel"},
 		"privacy panel":      {map[string]string{"kb:j": "activatePrivacyAndSecuritySettings"}, "settings panel"},
 	} {
 		p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = c.gestures })
@@ -435,6 +476,51 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		if got := NVDAInertOf(d, k); got != want || NVDAInertDefault(k) != want {
 			t.Errorf("NVDAInertOf(NVDADefaults(), %s) = %d (default %d), want %d", k, got, NVDAInertDefault(k), want)
 		}
+	}
+	// The math settings: configSpec's [math] defaults, the preferences NVDA
+	// gives MathCAT with them (applyUserPreferences' order), "" and 0 the
+	// same, and their inert ones (decimalSeparator Auto, brailleCode Auto,
+	// brailleNavHighlight EndPoints, useWordNativeMath off).
+	if !reflect.DeepEqual(d.Math, NVDAMathDefaults()) {
+		t.Errorf("NVDADefaults().Math = %+v, want NVDAMathDefaults()", d.Math)
+	}
+	wantPrefs := [][2]string{
+		{"Impairment", "Blindness"}, {"Language", "en"}, {"Verbosity", "Medium"}, {"MathRate", "100"},
+		{"PauseFactor", "100"}, {"SpeechSound", "None"}, {"SpeechStyle", "ClearSpeak"}, {"SubjectArea", "General"},
+		{"Chemistry", "SpellOut"}, {"NavMode", "Enhanced"}, {"ResetNavMode", "false"}, {"Overview", "false"},
+		{"ResetOverview", "true"}, {"NavVerbosity", "Medium"}, {"AutoZoomOut", "true"}, {"CopyAs", "MathML"},
+		{"BrailleNavHighlight", "EndPoints"},
+	}
+	if got := NVDAMathPrefs(d); !reflect.DeepEqual(got, wantPrefs) {
+		t.Errorf("NVDAMathPrefs(NVDADefaults()) = %q, want %q", got, wantPrefs)
+	}
+	unset := d
+	unset.Math = NVDAMathSettings{ResetOverview: true, AutoZoomOut: true}
+	if got := NVDAMathPrefs(unset); !reflect.DeepEqual(got, wantPrefs) {
+		t.Errorf(`NVDAMathPrefs with "" and 0 = %q, want the defaults`, got)
+	}
+	for k, want := range map[NVDAInertSetting]int{
+		NVDAMathDecimalSeparator: 0, NVDAMathBrailleCode: 0, NVDAMathBrailleNavHighlight: 2, NVDAMathUseWordNativeMath: 0,
+	} {
+		if got := NVDAInertOf(d, k); got != want {
+			t.Errorf("NVDAInertOf(NVDADefaults(), %s) = %d, want %d", k, got, want)
+		}
+	}
+	// getConfigForSpeechStyle: ClearSpeak where the language has it, else
+	// its first; a style set holds, for its language alone.
+	s2 := NVDADefaults()
+	SetNVDAMathSpeechStyle(&s2, "en", "SimpleSpeak")
+	if NVDAMathSpeechStyleOf(s2, "en") != "SimpleSpeak" || NVDAMathSpeechStyleOf(d, "en") != "ClearSpeak" ||
+		NVDAMathSpeechStyleOf(s2, "de") != "ClearSpeak" || NVDAMathSpeechStyleOf(d, "zh-TW") != "SimpleSpeak" {
+		t.Errorf("speech styles: en %q (defaults %q), de %q, zh-TW %q", NVDAMathSpeechStyleOf(s2, "en"),
+			NVDAMathSpeechStyleOf(d, "en"), NVDAMathSpeechStyleOf(s2, "de"), NVDAMathSpeechStyleOf(d, "zh-TW"))
+	}
+	SetNVDAMathSpeechStyle(&s2, "en", "ClearSpeak")
+	if !reflect.DeepEqual(s2, NVDADefaults()) {
+		t.Error("speech style set back to the default, the settings differ from NVDADefaults")
+	}
+	if got := NVDAMathSpeechStyles("en"); !reflect.DeepEqual(got, []string{"ClearSpeak", "SimpleSpeak", "LiteralSpeak"}) {
+		t.Errorf(`NVDAMathSpeechStyles("en") = %q`, got)
 	}
 	// Set, a value holds; set back to the default, the settings equal
 	// NVDADefaults again; a copy keeps its own.

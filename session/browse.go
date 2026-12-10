@@ -164,6 +164,9 @@ type nvdaState struct {
 	// while it is (see math.go).
 	mathcat *mathcat.Engine
 	math    *mathInteraction
+	// mathGen counts the times NVDA's math settings were applied anew
+	// (applyMathSettings), so math speech kept from before is spoken again.
+	mathGen int
 	// recog is NVDA's content recognition Result document while it has
 	// NVDA's focus (NVDA+R, see recog.go).
 	recog *recogDoc

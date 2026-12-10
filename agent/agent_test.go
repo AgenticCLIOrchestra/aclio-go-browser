@@ -829,3 +829,35 @@ func TestVoiceOverInteractionKeysInPrompt(t *testing.T) {
 		}
 	}
 }
+
+// NVDA's math settings off their defaults are in the prompt: MathCAT's
+// speech style, verbosity, beeps and navigation; the rate alone, which
+// says no other words, isn't.
+func TestNVDAMathSettingsInPrompt(t *testing.T) {
+	p := preset.Blind()
+	p.Name = "math"
+	s := preset.NVDADefaults()
+	s.Math.SpeechStyles = map[string]string{"en": "SimpleSpeak"}
+	s.Math.Verbosity, s.Math.SpeechSound, s.Math.Overview = preset.NVDAMathVerbose, preset.NVDAMathBeep, true
+	s.Math.NavMode, s.Math.CopyAs = preset.NVDAMathSimple, preset.NVDAMathCopySpeech
+	p.NVDASettings = &s
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"NVDA speaks math (MathCAT) with speech style SimpleSpeak, verbosity Verbose",
+		`NVDA beeps before and after math's speech ("(sound: math start beep)", "(sound: math end beep)").`,
+		"NVDA+Alt+M's math navigation runs with navigation mode Simple, Control+C copying as Speech, describing an equation",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("prompt doesn't say %q", want)
+		}
+	}
+	s = preset.NVDADefaults()
+	s.Math.MathRate = 50
+	p.NVDASettings = &s
+	if got, err := RenderInitial(initial(t, p)); err != nil || strings.Contains(got, "NVDA's settings here differ") {
+		t.Errorf("the math rate alone said to differ (err %v)", err)
+	}
+}

@@ -757,6 +757,9 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	if !s.CLDRSymbols {
 		lines = append(lines, `NVDA's Unicode CLDR symbol dictionary is off: emoji and other characters it names ("✅" as "check mark button") are left as they are.`)
 	}
+	if m := nvdaMathGuide(s); m != "" {
+		lines = append(lines, m)
+	}
 	if len(lines) == 0 {
 		return ""
 	}
@@ -1151,4 +1154,65 @@ func artifactsGuide(p preset.Preset) string {
 		}
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// nvdaMathGuide tells the agent how s's math settings (NVDA's Math panel,
+// MathCAT's preferences) differ from NVDA's defaults, or is empty when they
+// don't change what NVDA says (the rate and pauses aren't heard as words).
+func nvdaMathGuide(s preset.NVDASettings) string {
+	d := preset.NVDADefaults()
+	prefs, defs := preset.NVDAMathPrefs(s), preset.NVDAMathPrefs(d)
+	of := func(prefs [][2]string, name string) string {
+		for _, p := range prefs {
+			if p[0] == name {
+				return p[1]
+			}
+		}
+		return ""
+	}
+	var speech, nav []string
+	for _, c := range []struct {
+		name, what string
+		nav        bool
+	}{
+		{"Language", "language %q", false},
+		{"SpeechStyle", "speech style %s", false},
+		{"Verbosity", "verbosity %s", false},
+		{"Impairment", "impairment %s", false},
+		{"Chemistry", "chemistry %s", false},
+		{"NavMode", "navigation mode %s", true},
+		{"NavVerbosity", "navigation verbosity %s", true},
+		{"CopyAs", "Control+C copying as %s", true},
+	} {
+		if v := of(prefs, c.name); v != of(defs, c.name) {
+			if c.nav {
+				nav = append(nav, fmt.Sprintf(c.what, v))
+			} else {
+				speech = append(speech, fmt.Sprintf(c.what, v))
+			}
+		}
+	}
+	var out []string
+	if len(speech) > 0 {
+		out = append(out, "NVDA speaks math (MathCAT) with "+strings.Join(speech, ", ")+" (English ClearSpeak, Medium, by default).")
+	}
+	if of(prefs, "SpeechSound") == string(preset.NVDAMathBeep) {
+		out = append(out, `NVDA beeps before and after math's speech ("(sound: math start beep)", "(sound: math end beep)").`)
+	}
+	if s.Math.Overview {
+		nav = append(nav, `describing an equation as NVDA+Alt+M enters it ("fraction") instead of speaking it`)
+	}
+	if s.Math.ResetNavMode {
+		nav = append(nav, "each new equation starting in that navigation mode")
+	}
+	if !s.Math.ResetOverview {
+		nav = append(nav, "the speak or describe choice kept from equation to equation")
+	}
+	if !s.Math.AutoZoomOut {
+		nav = append(nav, "no automatic zoom out of fractions, roots and scripts")
+	}
+	if len(nav) > 0 {
+		out = append(out, "NVDA+Alt+M's math navigation runs with "+strings.Join(nav, ", ")+" (Enhanced, Medium, MathML by default).")
+	}
+	return strings.Join(out, " ")
 }

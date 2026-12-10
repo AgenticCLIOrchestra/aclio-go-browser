@@ -182,7 +182,7 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		"reportReviewCursorLocation", "reportCurrentNavigatorObjectLocation", "reportCaretLocation",
 		"reportFocusObjectLocation", "review_currentSymbol", "reportFormattingAtReview", "showFormattingAtReview",
 		"reportFormatting", "reportFormattingAtCaret", "showFormattingAtCaret", "activateReviewCursorDialog",
-		"activateDocumentNavigationDialog", "activateAdvancedSettings",
+		"activateDocumentNavigationDialog", "activateMathSettings", "activateAdvancedSettings",
 		"reportLinkDestinationInWindow", "reportCaretLanguage",
 	} {
 		if got := press(script); len(got) != 0 {
