@@ -327,8 +327,8 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   (those `focus()` scrolls already): VO+ArrowRight / VO+ArrowLeft and their Shift forms, VO+Home / VO+End,
   VO+ArrowUp / VO+ArrowDown (the rotor's list or grouping items), rotor and Item Chooser jumps, Quick Nav, the
   VO+Command find commands, VO+F / VO+G, VO+J, web spots, hot spots, frames and auto web spots, table cell moves,
-  VO+Shift+PageDown / PageUp, VO+Command+PageDown / PageUp, VO+Shift+Fn+F4, VO+Shift+Fn+F5, and the item VO+A or a
-  page's auto-speak finishes on. It moves no focus, clicks nothing and says nothing: what the move says is unchanged,
+  VO+Shift+PageDown / PageUp, VO+Command+PageDown / PageUp, VO+Shift+Fn+F4, VO+Shift+Fn+F5, and each item VO+A or a
+  page's auto-speak reads. It moves no focus, clicks nothing and says nothing: what the move says is unchanged,
   and both readers hear only what the page does on the scroll (an `IntersectionObserver` or scroll handler loading
   more content, a live region it fills), as for any page change. NVDA's keys, speech and browse mode cursor are
   unchanged.

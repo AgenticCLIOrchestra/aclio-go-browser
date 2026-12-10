@@ -1540,7 +1540,8 @@ func voWebSpotKey(a *announcer, which string) (bool, *string, error) {
 
 // voJump moves VoiceOver's cursor to it, and focus too when it can take
 // focus: focus moving speaks it, as any focus change; otherwise VoiceOver
-// says its text and scrolls it into view (voScrollToItem). The cursor is on the item from the next key.
+// says its text and scrolls it into view (voScrollToBufNode). The cursor is
+// on the item from the next key.
 func voJump(a *announcer, buf *vbuf, it voItem) error {
 	id := buf.nodes[it.node].ax.BackendNodeID
 	if id != 0 && isFocusable(buf, it.node) && voFocusID(a) != id && voTracking(a) {
@@ -2148,7 +2149,7 @@ func voJumpWith(a *announcer, buf *vbuf, cur int, forward bool, match func(int) 
 // voMoveTo puts the VoiceOver cursor on n, focusing it when it is focusable
 // (keyboard focus follows the VoiceOver cursor, the focus change saying it
 // for both readers), else saying it as VoiceOver words an item
-// (preset.Announce) and scrolling it into view (voScrollToItem).
+// (preset.Announce) and scrolling it into view (voScrollToBufNode).
 func voMoveTo(a *announcer, buf *vbuf, n int) {
 	id := buf.nodes[n].ax.BackendNodeID
 	moved := false
@@ -3372,7 +3373,10 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if item >= 0 {
 			from = max(slices.Index(all, item), 0)
 		}
-		voReadAttrsAll(a, t, voReadOnce(t, all[from:]), func(n int) { sayVO(a, voSpeak(a, t, n)...) })
+		voReadAttrsAll(a, t, voReadOnce(t, all[from:]), func(n int) {
+			sayVO(a, voSpeak(a, t, n)...)
+			voScrollReading(a, t, n) // the cursor moves onto each item as it reads it
+		})
 		if len(all) > from {
 			voSetItem(cur, t, all[len(all)-1])
 		}
@@ -6277,4 +6281,19 @@ func voGroupItemMarker(t *voTree, n int) string {
 // role is the field's ChromeRole.
 func voIsList(f preset.BrowseField) bool {
 	return f.ChromeRole == "DescriptionList" || roleIn("list", "listbox", "listgrid", "doc-bibliography")(f)
+}
+
+// voScrollReading is voScrollToItem for an item VoiceOver reads on its way
+// through the page (VO-A, a page's auto-speak): the page then draws a frame
+// before the cursor moves on, as it does while VoiceOver speaks, so what the
+// scroll brought into view (IntersectionObserver, scroll-driven loading)
+// fires for every item, not only the last. Best effort.
+func voScrollReading(a *announcer, t *voTree, n int) {
+	if voScrollToItem(a, t, n) == 0 {
+		return
+	}
+	_ = cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+		"expression":   "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))",
+		"awaitPromise": true,
+	}, &map[string]any{})
 }

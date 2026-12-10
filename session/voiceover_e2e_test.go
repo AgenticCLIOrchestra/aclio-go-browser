@@ -1293,6 +1293,35 @@ new IntersectionObserver((entries, obs) => {
 	}
 }
 
+// VO+A moves the cursor onto each item as it reads it, so each is scrolled
+// into view on its way, not only the last one.
+func TestE2EVoiceOverReadAllScrollsEachItem(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Feed</title>
+<p id="a">First.</p>
+<div style="height:3000px"></div>
+<p id="b">Second.</p>
+<div style="height:3000px"></div>
+<p id="c">Third.</p>
+<div style="height:3000px"></div>
+<p>End.</p>
+<script>
+window.seen = [];
+const o = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) window.seen.push(e.target.id); }));
+for (const id of ['a', 'b', 'c']) o.observe(document.getElementById(id));
+</script>`), "/")
+	if _, vo, _ := browseStep(t, b, press("VO+A")); len(vo) != 4 || vo[3] != "End." {
+		t.Fatalf("VO+A: VoiceOver %q, want the four paragraphs", vo)
+	}
+	v, err := b.active.Evaluate(`() => window.seen.join(',')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v != "a,b,c" {
+		t.Errorf("paragraphs scrolled into view while VO+A read them: %v, want a,b,c", v)
+	}
+}
+
 // An iframe is an item of its own for the VoiceOver cursor, a group: its
 // title then "frame" (an untitled one "frame" and its number among the
 // frames the cursor stops at), said before VO-Right goes in to its first item.

@@ -347,10 +347,10 @@ func voPageLoad(a *announcer, js string) {
 	all := voFlat(t, t.root, nil)
 	for _, n := range all {
 		sayVO(a, voSpeak(a, t, n)...)
+		voScrollReading(a, t, n) // the cursor moves onto each item as it reads it
 	}
 	if len(all) > 0 {
 		voSetItem(cur, t, all[len(all)-1])
-		voScrollToItem(a, t, all[len(all)-1]) // as VO-A, scrolled to the item it ends on
 	}
 }
 
