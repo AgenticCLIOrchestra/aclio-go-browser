@@ -195,7 +195,7 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 		{"Shift+ArrowRight", []string{"n unselected"}, []string{"n", "unselected"}},
 		{"Home", []string{"A"}, []string{"An"}},
 		{"Control+End", []string{"Ann"}, []string{"Ann"}},
-		{"ArrowUp", []string{"Ann"}, []string{}},
+		{"ArrowUp", []string{"Ann"}, nil},
 		{"Control+Home", []string{"Ann"}, []string{"Ann"}},
 		{"Shift+Control+ArrowRight", []string{"Ann selected"}, []string{"Ann", "selected"}},
 		{"Shift+Control+ArrowLeft", []string{"Ann unselected"}, []string{"Ann", "unselected"}},
@@ -212,7 +212,7 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 		{"NVDA+3", []string{"Speak typed words Only in edit controls"}, nil},
 		{"NVDA+x", []string{"Speak typed words Only in edit controls"}, nil},
 	} {
-		if nvda, vo, _ := browseStep(t, b, press(step.key)); !reflect.DeepEqual(nvda, step.nvda) || step.vo != nil && len(step.vo) == 0 && len(vo) > 0 || len(vo)+len(step.vo) > 0 && !reflect.DeepEqual(vo, step.vo) {
+		if nvda, vo, _ := browseStep(t, b, press(step.key)); !reflect.DeepEqual(nvda, step.nvda) || len(vo)+len(step.vo) > 0 && !reflect.DeepEqual(vo, step.vo) {
 			t.Errorf("%s in the prompt: NVDA %q, VoiceOver %q, want %q, %q", step.key, nvda, vo, step.nvda, step.vo)
 		}
 	}
