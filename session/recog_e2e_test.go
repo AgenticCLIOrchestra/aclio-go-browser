@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -67,6 +68,9 @@ func TestE2ENVDAOcr(t *testing.T) {
 	// NVDA+F7 and NVDA+Space do nothing in the Result: no tree interceptor.
 	step("NVDA+F7 in the Result", []string{}, "NVDA+F7")
 	step("NVDA+Space in the Result", []string{}, "NVDA+Space")
+	if _, _, res := browseStep(t, b, press("NVDA+Space")); len(res) != 1 || !strings.Contains(res[0], "no browse mode document for its Result document") {
+		t.Errorf("NVDA+Space in the Result: results %q, want NVDA's nothing-happened note", res)
+	}
 	if b.nvda.recog == nil {
 		t.Fatal("NVDA+F7 or NVDA+Space closed the Result document")
 	}

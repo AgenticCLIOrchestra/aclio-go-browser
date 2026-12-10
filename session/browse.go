@@ -1947,6 +1947,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return true, nil, err
 		}
 		return handled(msg)
+	case st.recog != nil && k.nvda && !k.shift && !k.ctrl && k.base == "Space":
+		// toggleVirtualBufferPassThrough finds the page's tree interceptor
+		// from the focus's ancestors and returns, as the Result isn't in it.
+		return handled("NVDA found no browse mode document for its Result document: nothing happened, and the key didn't reach the page.")
 	case st.recog == nil && k.nvda && !k.shift && !k.ctrl && k.base == "Space" && st.noDoc && mode != action.NVDAModeBrowse:
 		// An editable top document (designMode): no object from the focus up
 		// offers a tree interceptor class, so toggleVirtualBufferPassThrough
