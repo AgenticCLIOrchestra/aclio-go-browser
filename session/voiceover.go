@@ -1540,7 +1540,7 @@ func voWebSpotKey(a *announcer, which string) (bool, *string, error) {
 
 // voJump moves VoiceOver's cursor to it, and focus too when it can take
 // focus: focus moving speaks it, as any focus change; otherwise VoiceOver
-// says its text. The cursor is on the item from the next key.
+// says its text and scrolls it into view (voScrollToItem). The cursor is on the item from the next key.
 func voJump(a *announcer, buf *vbuf, it voItem) error {
 	id := buf.nodes[it.node].ax.BackendNodeID
 	if id != 0 && isFocusable(buf, it.node) && voFocusID(a) != id && voTracking(a) {
@@ -1559,6 +1559,7 @@ func voJump(a *announcer, buf *vbuf, it voItem) error {
 			}
 			noteItemHint(a, voLandedGroup(a, id, voInBuffer(buf, it.node, fe)))
 		}
+		voScrollToBufNode(a, buf, it.node) // focus scrolls the item it moves to
 	}
 	if id != 0 {
 		voCursorOf(a).focus = id
@@ -2147,7 +2148,7 @@ func voJumpWith(a *announcer, buf *vbuf, cur int, forward bool, match func(int) 
 // voMoveTo puts the VoiceOver cursor on n, focusing it when it is focusable
 // (keyboard focus follows the VoiceOver cursor, the focus change saying it
 // for both readers), else saying it as VoiceOver words an item
-// (preset.Announce).
+// (preset.Announce) and scrolling it into view (voScrollToItem).
 func voMoveTo(a *announcer, buf *vbuf, n int) {
 	id := buf.nodes[n].ax.BackendNodeID
 	moved := false
@@ -2170,6 +2171,9 @@ func voMoveTo(a *announcer, buf *vbuf, n int) {
 		}
 		sayVO(a, spoken...)
 		noteItemHint(a, voLandedGroup(a, id, voInBuffer(buf, n, fe)))
+	}
+	if !moved {
+		voScrollToBufNode(a, buf, n) // focus scrolled a focused item already
 	}
 	if id != 0 {
 		voCursorOf(a).focus = id
@@ -2976,6 +2980,20 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	if item < 0 && cur.item != "" {
 		cur.item, cur.backend, cur.area = "", 0, ""
 	}
+	// Whatever item the key leaves the cursor on, VoiceOver asks Chrome to
+	// scroll it into view (AXScrollToVisible): VO-arrows, VO-Home / End,
+	// VO-Up / Down, table moves, paragraphs, sentences, the item VO-A ends
+	// on, VO-Shift-Fn-F4 / F5. Not the item it found by following focus:
+	// focus scrolled that already.
+	from := cur.item
+	defer func() {
+		if cur.item == "" || cur.item == from {
+			return
+		}
+		if n, ok := t.byID[cur.item]; ok {
+			voScrollToItem(a, t, n)
+		}
+	}()
 	_, stack := voLocate(t, item)
 	if t.flatGroups {
 		// Grouping behavior Bookend, Announce or Ignore groups: VoiceOver
@@ -4134,18 +4152,51 @@ func voMouseClick(a *announcer, t *voTree, n, count int, mods ...string) (clicke
 	return true, mouse.Up(playwright.MouseUpOptions{ClickCount: playwright.Int(count)})
 }
 
-// voItemCentre is where VoiceOver puts the mouse pointer on item n (the
-// nearest with a DOM node): scrolled into view, the centre of its first
-// box with an area, in the viewport's CSS pixels; false when it has none.
-func voItemCentre(a *announcer, t *voTree, n int) (x, y float64, ok bool) {
+// voScrollToItem scrolls item n of t (the nearest with a DOM node, for a
+// text run) into view if it isn't, as VoiceOver asks Chrome to scroll each
+// item its cursor lands on (AXScrollToVisible, "scrolling if necessary"):
+// best effort, without moving focus, clicking or saying anything. It
+// returns the backendDOMNodeId it scrolled, 0 for none.
+func voScrollToItem(a *announcer, t *voTree, n int) int {
 	for n >= 0 && t.nodes[n].backend == 0 {
 		n = t.nodes[n].parent
 	}
 	if n < 0 {
-		return 0, 0, false
+		return 0
 	}
 	id := t.nodes[n].backend
+	voScrollBackend(a, id)
+	return id
+}
+
+// voScrollToBufNode is voScrollToItem for node n of a browse buffer (the
+// rotor, Item Chooser, Quick Nav, find, web spot and hot spot moves).
+func voScrollToBufNode(a *announcer, buf *vbuf, n int) {
+	for n >= 0 && buf.nodes[n].ax.BackendNodeID == 0 {
+		n = buf.nodes[n].parent
+	}
+	if n >= 0 {
+		voScrollBackend(a, buf.nodes[n].ax.BackendNodeID)
+	}
+}
+
+// voScrollBackend scrolls the DOM node with backendDOMNodeId id into view
+// if it isn't (DOM.scrollIntoViewIfNeeded), best effort.
+func voScrollBackend(a *announcer, id int) {
+	if id == 0 || a.cdp == nil {
+		return
+	}
 	_ = cdpSend(a.cdp, "DOM.scrollIntoViewIfNeeded", map[string]any{"backendNodeId": id}, &map[string]any{}) // best effort: a text node may not scroll
+}
+
+// voItemCentre is where VoiceOver puts the mouse pointer on item n (the
+// nearest with a DOM node): scrolled into view, the centre of its first
+// box with an area, in the viewport's CSS pixels; false when it has none.
+func voItemCentre(a *announcer, t *voTree, n int) (x, y float64, ok bool) {
+	id := voScrollToItem(a, t, n)
+	if id == 0 {
+		return 0, 0, false
+	}
 	var res struct {
 		Quads [][]float64 `json:"quads"`
 	}
