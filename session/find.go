@@ -205,7 +205,11 @@ func findFieldKey(a *announcer, d *findDialog, k key) string {
 	st := a.nvda
 	switch {
 	case (k.base == "ArrowDown" || k.base == "ArrowUp") && k.plain() && !d.combo:
-		sayNVDA(a, string(d.text))
+		if len(d.text) == 0 {
+			sayNVDA(a, nvdalocale.T(localeOf(a), "", "blank"))
+		} else {
+			sayNVDA(a, string(d.text))
+		}
 		return "NVDA's Find dialog: the field is a plain edit (Keep search history is off), with no search history to go through."
 	case (k.base == "ArrowDown" || k.base == "ArrowUp") && k.plain():
 		next := d.history + 1

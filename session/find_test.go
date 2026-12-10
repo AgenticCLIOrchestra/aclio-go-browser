@@ -108,3 +108,19 @@ func TestFindFieldHistorySetting(t *testing.T) {
 		}
 	}
 }
+
+// In the plain edit (history off), ArrowDown speaks the field's line: its
+// text, or "blank" when the field is empty.
+func TestFindPlainEditArrowSpeech(t *testing.T) {
+	for _, tc := range []struct{ text, want string }{{"one", "one"}, {"", "blank"}} {
+		st := &nvdaState{settings: preset.NVDADefaults(), findText: tc.text}
+		preset.SetNVDAFindHistory(&st.settings, preset.NVDABoolFlagDisabled)
+		a := &announcer{nvda: st}
+		openFind(a, false)
+		a.said = nil
+		findFieldKey(a, st.find, parseKey("ArrowDown"))
+		if len(a.said) != 1 || a.said[0].Text != tc.want {
+			t.Errorf("text %q: said %v, want %q", tc.text, a.said, tc.want)
+		}
+	}
+}

@@ -39,10 +39,10 @@ import (
 // change nothing said in a page. Left out are the Speech panel's Synthesizer
 // group and the voice's own settings, the Advanced panel's other controls
 // (UI Automation, …) and every control of the other categories (Braille,
-// Audio, …), which the categories list still names. The Apply button is left out
-// too. NVDA runs on a Windows without touch, so Browse Mode's Touch navigation elements is disabled, and as an
-// installed copy, not in secure mode, with its update check: the General
-// panel's controls are all enabled.
+// Audio, …), which the categories list still names. The Apply button is left
+// out too. NVDA runs on a Windows without touch, so Browse Mode's Touch
+// navigation elements is disabled, and as an installed copy, not in secure
+// mode, with its update check: the General panel's controls are all enabled.
 //
 // Focus goes, with Tab, from the categories list ("&Categories:", a list
 // view: its items say their place, "Speech 2 of 20") to the panel's

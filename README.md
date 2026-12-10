@@ -2633,7 +2633,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **Keep search history:** `FindHistory` (NVDA's `virtualBuffers.findHistory`, a BoolFlag feature flag on by
     default; `preset.NVDAFindHistory` / `SetNVDAFindHistory` tell Default (Enabled) from Enabled) off, the field is a
     plain edit (`wx.TextCtrl`: "Find dialog Type the text you wish to find edit selected terms"), still on the text
-    searched for last; ArrowDown / ArrowUp recall nothing (they speak the field's text, as NVDA's line movement does in an edit), and a search isn't added to the history, which keeps what
+    searched for last; ArrowDown / ArrowUp recall nothing (they speak the field's text, as NVDA's line movement
+    does in an edit, or "blank" when it is empty), and a search isn't added to the history, which keeps what
     it had for when the setting is back on (`doFindText`). The field is as the setting was when the dialog opened.
   - **The search:** over the browse mode buffer's text, as NVDA's `OffsetsTextInfo.find` does it, from the cursor:
     forwards from one past it, backwards for the match ending last at or before it, ignoring case unless asked. A
