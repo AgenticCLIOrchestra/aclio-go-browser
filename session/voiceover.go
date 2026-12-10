@@ -595,17 +595,17 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		return ok, msg, err
 	}
 	if _, ok := voDoubleCommand(key); ok {
-		return voKeyAgain(a, k) // VO-Fn-F2-F2, VO-M-M, … written as one key
+		return voKeyAgain(a, k, voPresses(key)) // VO-Fn-F2-F2, VO-M-M, … written as one key
 	}
 	return voKey(a, k)
 }
 
 // voKeyAgain does VO key k as pressed a second time right after the first:
 // a key written double ("VO+Fn+F2+F2", voDoubleCommand), or one run from
-// the Commands menu.
-func voKeyAgain(a *announcer, k key) (bool, *string, error) {
+// the Commands menu; presses is how many presses it makes (voPresses).
+func voKeyAgain(a *announcer, k key, presses int) (bool, *string, error) {
 	cur := voCursorOf(a)
-	cur.lastKey, cur.repeats = voGestureID(voFnArrow(k)), 0
+	cur.lastKey, cur.repeats = voGestureID(voFnArrow(k)), max(presses-2, 0)
 	return voKey(a, k)
 }
 

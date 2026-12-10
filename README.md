@@ -1562,7 +1562,8 @@ From Apple's VoiceOver guide (navigation and general commands):
   Guide). VoiceOver says nothing, its cursor stays, and the result says the key leaves the browser and isn't simulated.
   Keyboard help and the Commands menu give each Apple's description.
 - Keys pressed twice can be written as one key, Apple's way, as `VO+H+H` is: `VO+Fn+F2+F2`, `VO+Fn+F1+F1`,
-  `VO+Fn+Command+F2+F2`, `VO+M+M`. Apple prints none of the words VoiceOver speaks for the window and app commands: the
+  `VO+Fn+Command+F2+F2`, `VO+Fn+Command+F3+F3`, `VO+Fn+F4+F4`, `VO+Fn+F5+F5`, `VO+Fn+F5+F5+F5`, `VO+M+M` (the
+  doubles and the triple the table lists). Apple prints none of the words VoiceOver speaks for the window and app commands: the
   counts, the choosers' names and the window's size and place are low confidence, kept in `voWords`.
 - **VO+Fn+F7** reads the date and time, in macOS's long format: "Sunday, December 6, 2026 at 3:45 PM". Twice and three
   times (VO-Fn-F7-F7, VO-Fn-F7-F7-F7) it reads the Mac's battery and network status: the simulation has neither, so
@@ -1597,7 +1598,7 @@ kept in one table (`voCommandTable`), medium to low confidence.
 - **VO+H** opens the VoiceOver Help menu ("Help"): Commands and Keyboard Help. VO+H again (VO-H-H; `VO+H+H` as one key)
   opens the **Commands menu** ("Commands"): every simulated VO command, under Apple's categories General, Orientation
   (Apple's [orientation commands](https://support.apple.com/guide/voiceover/cpvokys03/mac), in its order: VO+Fn+F1 and
-  F1-F1, VO+Fn+F2 and F2-F2, VO+Fn+Command+F2 and F2-F2, VO+Fn+F3, VO+Fn+Command+F3, VO+Fn+F4 to F6, VO+A,
+  F1-F1, VO+Fn+F2 and F2-F2, VO+Fn+Command+F2 and F2-F2, VO+Fn+F3, VO+Fn+Command+F3 and F3-F3, VO+Fn+F4 and F4-F4, VO+Fn+F5, F5-F5 and F5-F5-F5, VO+Fn+F6, VO+A,
   VO+Shift+W, VO+Z, VO+Shift+C, VO+Shift+Z; VO+Fn+F7 stays under General), Navigation, Interaction, Text (the keys a
   control VoiceOver interacts with takes), Find and Web (ArrowRight / ArrowLeft change category, saying it), each item
   its description and key ("Move to next item, Control-Option-Right Arrow"; a key pressed twice "Open the Window

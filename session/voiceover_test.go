@@ -970,7 +970,7 @@ func TestVoiceOverKeys(t *testing.T) {
 		"VO+Fn+Command+F3": "Hear the dimensions of the current item and the section of the screen where it's located",
 		"VO+Command+Fn+3":  "Hear the dimensions of the current item and the section of the screen where it's located",
 		"VO+Command+=":     "Turn table item grouping on or off", "VO+Command+Equal": "Turn table item grouping on or off",
-		"VO+Fn+F5": "Describe the item under the mouse pointer", "VO+Fn+5": "Describe the item under the mouse pointer",
+		"VO+Fn+F5": "Hear a description of the item under the pointer, including the item's current state, such as whether a checkbox is selected, or the percent value of a slider", "VO+Fn+5": "Hear a description of the item under the pointer, including the item's current state, such as whether a checkbox is selected, or the percent value of a slider",
 		"VO+Shift+Fn+F5":         "Move the VoiceOver cursor to the mouse pointer",
 		"VO+Fn+Command+F5":       "Move the mouse pointer to the VoiceOver cursor",
 		"VO+Command+Shift+Space": "Perform a sticky mouse down or mouse up",
@@ -987,7 +987,7 @@ func TestVoiceOverKeys(t *testing.T) {
 		"VO+]":           "Move to the next window spot (automatically created spots and spots you created)",
 		"VO+BracketLeft": "Move to the previous window spot (automatically created spots and spots you created)",
 		"VO+Command+]":   "Move to the next web spot",
-		"VO+Fn+3":        "Describe the item in the VoiceOver cursor",
+		"VO+Fn+3":        "Hear a description of the item in the VoiceOver cursor, including the item's current state, such as whether a checkbox is selected, or the percent value of a slider",
 	} {
 		if got := voCommandDoc(parseKey(in)); got != want {
 			t.Errorf("voCommandDoc(%s) = %q, want %q", in, got, want)
@@ -1216,7 +1216,7 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Command+/", "Control-Option-Command-Slash", "Read additional content, when available"},
 		{"VO+T", "Control-Option-T", "Speak text attributes"},
 		{"VO+Shift+T", "Control-Option-Shift-T", "Read the row and column numbers"},
-		{"VO+Fn+3", "Control-Option-Fn-3", "Describe the item in the VoiceOver cursor"},
+		{"VO+Fn+3", "Control-Option-Fn-3", "Hear a description of the item in the VoiceOver cursor, including the item's current state, such as whether a checkbox is selected, or the percent value of a slider"},
 		{"VO+Fn+ArrowLeft", "Control-Option-Fn-Left Arrow", "Move to the top of the area, scrolling if necessary"},
 		{"VO+Shift+Fn+ArrowRight", "Control-Option-Shift-Fn-Right Arrow", "Move to the bottom of the visible area"},
 		{"VO+Command+Fn+ArrowLeft", "Control-Option-Command-Fn-Left Arrow", "Move to the top of a window"},
@@ -1281,7 +1281,7 @@ func TestVoiceOverKeys(t *testing.T) {
 	if !voDoubleH("vo+h+h") || voDoubleH("VO+H") {
 		t.Error("voDoubleH")
 	}
-	for _, k := range []string{"VO+H+H", "VO+Fn+F1+F1", "VO+Fn+F2+F2", "VO+Fn+Command+F2+F2", "VO+M+M"} {
+	for _, k := range []string{"VO+H+H", "VO+Fn+F1+F1", "VO+Fn+F2+F2", "VO+Fn+Command+F2+F2", "VO+Fn+Command+F3+F3", "VO+Fn+F4+F4", "VO+Fn+F5+F5", "VO+Fn+F5+F5+F5", "VO+M+M"} {
 		if !doubles[k] {
 			t.Errorf("the Commands menu lacks %s", k)
 		}
@@ -1291,7 +1291,7 @@ func TestVoiceOverKeys(t *testing.T) {
 	if c, ok := voDoubleCommand("VO+Command+Fn+2+2"); !ok || c.key != "VO+Fn+Command+F2+F2" {
 		t.Errorf("voDoubleCommand(VO+Command+Fn+2+2) = %+v, %v", c, ok)
 	}
-	for _, s := range []string{"VO+Fn+F2", "VO+Fn+F3+F3", "VO+Command++", "VO+M"} {
+	for _, s := range []string{"VO+Fn+F2", "VO+Fn+F3+F3", "VO+Fn+F5+F5+F5+F5", "VO+Fn+F4+F4+F4", "VO+Command++", "VO+M"} {
 		if c, ok := voDoubleCommand(s); ok {
 			t.Errorf("voDoubleCommand(%s) = %+v", s, c)
 		}
@@ -1305,7 +1305,7 @@ func TestVoiceOverKeys(t *testing.T) {
 		}
 	}
 	if want := []string{"VO+Fn+F1", "VO+Fn+F1+F1", "VO+Fn+F2", "VO+Fn+F2+F2", "VO+Fn+Command+F2", "VO+Fn+Command+F2+F2",
-		"VO+Fn+F3", "VO+Fn+Command+F3", "VO+Fn+F4", "VO+Fn+F5", "VO+Fn+F6", "VO+A", "VO+Shift+W", "VO+Z", "VO+Shift+C", "VO+Shift+Z"}; !reflect.DeepEqual(orientation, want) {
+		"VO+Fn+F3", "VO+Fn+Command+F3", "VO+Fn+Command+F3+F3", "VO+Fn+F4", "VO+Fn+F4+F4", "VO+Fn+F5", "VO+Fn+F5+F5", "VO+Fn+F5+F5+F5", "VO+Fn+F6", "VO+A", "VO+Shift+W", "VO+Z", "VO+Shift+C", "VO+Shift+Z"}; !reflect.DeepEqual(orientation, want) {
 		t.Errorf("Orientation %q, want %q", orientation, want)
 	}
 	if !slices.Contains(voCommandCategories, "Orientation") {

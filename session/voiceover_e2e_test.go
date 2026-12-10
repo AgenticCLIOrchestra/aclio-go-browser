@@ -2372,6 +2372,9 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 	voOnly("VO+Fn+F5", []string{at[0].(string)})
 	voOnly("VO+Fn+5", []string{at[1].(string)})
 	voOnly("VO+Fn+F5", []string{"Settings", "heading level 1"})
+	// Written as one key: Apple's VO-Fn-F5-F5 and VO-Fn-F5-F5-F5.
+	voOnly("VO+Fn+F5+F5", []string{at[0].(string)})
+	voOnly("VO+Fn+F5+F5+F5", []string{at[1].(string)})
 	// VO+Shift+Fn+F5 brings the VoiceOver cursor to the pointer's item,
 	// focus staying (a heading takes none).
 	voOnly("VO+Shift+Fn+F5", []string{"Settings", "heading level 1", onIn("heading level 1", "main")})
@@ -2938,7 +2941,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Shift+F"), []string{"Control-Option-Shift-F", "Open the Find Commands menu"}, "described this key")
 	step(typeKeys("x"), []string{"X"}, "took 1 of the typed characters")
 	// The mouse pointer commands and the sticky mouse, described, not done.
-	step(press("VO+Fn+F5"), []string{"Control-Option-Fn-F5", "Describe the item under the mouse pointer"}, "described this key")
+	step(press("VO+Fn+F5"), []string{"Control-Option-Fn-F5", "Hear a description of the item under the pointer, including the item's current state, such as whether a checkbox is selected, or the percent value of a slider"}, "described this key")
 	step(press("VO+Shift+Fn+F5"), []string{"Control-Option-Shift-Fn-F5", "Move the VoiceOver cursor to the mouse pointer"}, "described this key")
 	step(press("VO+Fn+Command+F5"), []string{"Control-Option-Command-Fn-F5", "Move the mouse pointer to the VoiceOver cursor"}, "described this key")
 	step(press("VO+Fn+Command+F3"), []string{"Control-Option-Command-Fn-F3", "Hear the dimensions of the current item and the section of the screen where it's located"}, "described this key")
@@ -2971,6 +2974,11 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Fn+F2+F2"), []string{"Control-Option-Fn-F2-F2", "Open the Window Chooser to access open windows and system dialogs"}, "described this key")
 	step(press("VO+Fn+Command+F2"), []string{"Control-Option-Command-Fn-F2", "Hear the dimensions of the current window and the section of the screen where it's located"}, "described this key")
 	step(press("VO+Fn+Command+F2+F2"), []string{"Control-Option-Command-Fn-F2-F2", "Hear the position of the current window and whether anything overlaps it"}, "described this key")
+	step(press("VO+Fn+1+1"), []string{"Control-Option-Fn-1-1", "Open the Application Chooser"}, "described this key")
+	step(press("VO+Fn+Command+3+3"), []string{"Control-Option-Command-Fn-3-3", "Hear the position of the current item and whether anything overlaps it"}, "described this key")
+	step(press("VO+Fn+F4+F4"), []string{"Control-Option-Fn-F4-F4", "Hear details about the item that has keyboard focus"}, "described this key")
+	step(press("VO+Fn+F5+F5"), []string{"Control-Option-Fn-F5-F5", "Hear the location of the pointer as x and y coordinates on the screen, relative to the top-left corner of the screen"}, "described this key")
+	step(press("VO+Fn+F5+F5+F5"), []string{"Control-Option-Fn-F5-F5-F5", "Hear the location of the pointer as x and y coordinates relative to the current window"}, "described this key")
 	step(press("VO+Shift+Fn+F2"), []string{"Control-Option-Shift-Fn-F2", "Move the window containing the VoiceOver cursor to the front, making it the active window"}, "described this key")
 	step(press("VO+Shift+Z"), []string{"Control-Option-Shift-Z", "Save the last spoken phrase and the crash log to a file on the desktop for troubleshooting"}, "described this key")
 	step(press("VO+D"), []string{"Control-Option-D", "Move to the Dock"}, "described this key")
@@ -3002,7 +3010,7 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+H"), []string{"Help", "Commands"}, "Help menu (2 items)")
 	step(press("VO+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
 	// Orientation, Apple's grouping (cpvokys03), after General.
-	step(press("ArrowRight"), []string{"Orientation", "Hear a summary of open apps, Control-Option-Fn-F1"}, "Orientation list (16 items")
+	step(press("ArrowRight"), []string{"Orientation", "Hear a summary of open apps, Control-Option-Fn-F1"}, "Orientation list (20 items")
 	step(press("ArrowRight"), []string{"Navigation", "Move to next item, Control-Option-Right Arrow"}, "Navigation list")
 	// Interacting with a slider or a text field, the VO arrows and VO+Return
 	// do Apple's Interaction and Text commands, listed there too.
@@ -3012,9 +3020,9 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
 	// A command pressed twice runs as its second press: the Window Chooser.
 	step(press("ArrowRight"), []string{"Orientation", "Hear a summary of open apps, Control-Option-Fn-F1"}, "Orientation list")
-	step(press("ArrowDown"), []string{"Open the Application Chooser, Control-Option-Fn-F1-F1"}, "item 2 of 16")
-	step(press("ArrowDown"), []string{"Hear a summary of the current window, Control-Option-Fn-F2"}, "item 3 of 16")
-	step(press("ArrowDown"), []string{"Open the Window Chooser to access open windows and system dialogs, Control-Option-Fn-F2-F2"}, "item 4 of 16")
+	step(press("ArrowDown"), []string{"Open the Application Chooser, Control-Option-Fn-F1-F1"}, "item 2 of 20")
+	step(press("ArrowDown"), []string{"Hear a summary of the current window, Control-Option-Fn-F2"}, "item 3 of 20")
+	step(press("ArrowDown"), []string{"Open the Window Chooser to access open windows and system dialogs, Control-Option-Fn-F2-F2"}, "item 4 of 20")
 	step(press("Enter"), []string{"Window Chooser", "Rotor"}, "ran VO+Fn+F2+F2")
 	step(press("Enter"), nil, "active one already")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")

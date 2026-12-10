@@ -100,15 +100,19 @@ var voCommandTable = slices.Concat([]voCommand{
 	{"VO+Fn+F2+F2", "Orientation", "Open the Window Chooser to access open windows and system dialogs"},
 	{"VO+Fn+Command+F2", "Orientation", "Hear the dimensions of the current window and the section of the screen where it's located"},
 	{"VO+Fn+Command+F2+F2", "Orientation", "Hear the position of the current window and whether anything overlaps it"},
-	{"VO+Fn+F3", "Orientation", "Describe the item in the VoiceOver cursor"},
+	{"VO+Fn+F3", "Orientation", "Hear a description of the item in the VoiceOver cursor, including the item's current state, such as whether a checkbox is selected, or the percent value of a slider"},
 	{"VO+Fn+Command+F3", "Orientation", "Hear the dimensions of the current item and the section of the screen where it's located"},
-	{"VO+Fn+F4", "Orientation", "Describe the item that has the keyboard focus"},
-	{"VO+Fn+F5", "Orientation", "Describe the item under the mouse pointer"},
+	{"VO+Fn+Command+F3+F3", "Orientation", "Hear the position of the current item and whether anything overlaps it"},
+	{"VO+Fn+F4", "Orientation", "Hear a description of the item that has keyboard focus, including its current state, such as whether a checkbox is selected, or the percent value of a slider"},
+	{"VO+Fn+F4+F4", "Orientation", "Hear details about the item that has keyboard focus"},
+	{"VO+Fn+F5", "Orientation", "Hear a description of the item under the pointer, including the item's current state, such as whether a checkbox is selected, or the percent value of a slider"},
+	{"VO+Fn+F5+F5", "Orientation", "Hear the location of the pointer as x and y coordinates on the screen, relative to the top-left corner of the screen"},
+	{"VO+Fn+F5+F5+F5", "Orientation", "Hear the location of the pointer as x and y coordinates relative to the current window"},
 	{"VO+Fn+F6", "Orientation", "Read the selected item"},
-	{"VO+A", "Orientation", "Read from the VoiceOver cursor to the end"},
-	{"VO+Shift+W", "Orientation", "Read the visible contents of the window"},
+	{"VO+A", "Orientation", "Read the contents of the VoiceOver cursor"},
+	{"VO+Shift+W", "Orientation", "Read the visible contents of the window, the Dock, or your desktop, depending on your location"},
 	{"VO+Z", "Orientation", "Repeat the last spoken phrase"},
-	{"VO+Shift+C", "Orientation", "Copy the last spoken phrase to the clipboard"},
+	{"VO+Shift+C", "Orientation", "Copy the last spoken phrase to the Clipboard (also called the Pasteboard)"},
 	{"VO+Shift+Z", "Orientation", "Save the last spoken phrase and the crash log to a file on the desktop for troubleshooting"},
 	// Navigation (cpvokys04).
 	{"VO+ArrowRight", "Navigation", "Move to next item"},
@@ -307,6 +311,33 @@ func voDoubleOf(s string) (string, bool) {
 	return parts[n-1], true
 }
 
+// voPresses is how many times key s presses its last key: 2 for
+// "VO+Fn+F5+F5", 3 for "VO+Fn+F5+F5+F5" (VO-Fn-F5-F5-F5), 1 otherwise.
+func voPresses(s string) int {
+	last, ok := voDoubleOf(s)
+	if !ok {
+		return 1
+	}
+	parts := splitKeyParts(strings.ReplaceAll(s, " ", ""))
+	n := 0
+	for i := len(parts) - 1; i > 0 && strings.EqualFold(parts[i], last); i-- {
+		n++
+	}
+	return n
+}
+
+// voPressedName is name, VoiceOver's name for the key s writes pressed
+// several times, with its last key's name repeated as often as it is written
+// again ("Control-Option-Fn-F5-F5"), as s writes it.
+func voPressedName(name, s string) string {
+	if last, ok := voDoubleOf(s); ok {
+		for i := 1; i < voPresses(s); i++ {
+			name += "-" + voKeyName(key{base: last})
+		}
+	}
+	return name
+}
+
 // voDoubleCommand is the command of the table bound to key s pressed twice
 // (VO-H-H, VO-Fn-F2-F2, VO-M-M; voDoubleOf), however s writes the key, and
 // reports whether s is one.
@@ -316,7 +347,7 @@ func voDoubleCommand(s string) (voCommand, bool) {
 	}
 	want := voCommandID(parseKey(s))
 	for _, c := range voCommandTable {
-		if _, double := voDoubleOf(c.key); double && voCommandID(parseKey(c.key)) == want {
+		if _, double := voDoubleOf(c.key); double && voCommandID(parseKey(c.key)) == want && voPresses(c.key) == voPresses(s) {
 			return c, true
 		}
 	}
@@ -430,9 +461,8 @@ func voKeyHelpKey(a *announcer, k key, raw, chord string) (bool, *string, error)
 	doc := voCommandDoc(k)
 	if c, ok := voDoubleCommand(raw); ok {
 		// Written pressed twice (VO+H+H, VO+Fn+F2+F2): that command.
-		last, _ := voDoubleOf(c.key)
 		doc = c.desc
-		name += "-" + voKeyName(key{base: last})
+		name = voPressedName(name, raw)
 	}
 	sayVOOwn(a, name)
 	if doc != "" {
@@ -477,9 +507,7 @@ func voOpenMenu(a *announcer, kind voMenuKind, name string, lists []voList, abou
 // as VoiceOver names it.
 func voCommandItem(c voCommand) voItem {
 	name := voKeyName(parseKey(c.key))
-	if last, ok := voDoubleOf(c.key); ok {
-		name += "-" + voKeyName(key{base: last}) // pressed twice: "Control-Option-H-H"
-	}
+	name = voPressedName(name, c.key) // pressed twice: "Control-Option-H-H"
 	return voItem{text: c.desc + ", " + name, name: c.desc, key: c.key}
 }
 
@@ -546,7 +574,7 @@ func voRunMenuItem(a *announcer, m *voMenu, what string) (string, error) {
 	if voDoubleH(it.key) {
 		_, msg, err = voOpenCommands(a)
 	} else if _, ok := voDoubleOf(it.key); ok {
-		_, msg, err = voKeyAgain(a, parseKey(it.key)) // its second press
+		_, msg, err = voKeyAgain(a, parseKey(it.key), voPresses(it.key)) // its last press
 	} else {
 		_, msg, err = voKey(a, parseKey(it.key))
 	}
