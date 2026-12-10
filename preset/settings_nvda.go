@@ -699,7 +699,7 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 		// NVDA's is a three-way feature flag (Default (Enabled), Enabled,
 		// Disabled), the simulation's only on or off.
 		"a three-way feature flag is here only on or off": {"speech_cycleUnicodeNormalization"},
-		"OCR isn't simulated":                             {"cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult"},
+		"Windows OCR's settings aren't simulated":         {"cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult"},
 		"Remote Access isn't simulated":                   {"toggleRemoteMute"},
 		"the Speech Viewer isn't simulated":               {"toggleSpeechViewer"},
 		"configuration profiles aren't simulated":         {"toggleConfigProfileTriggers"},

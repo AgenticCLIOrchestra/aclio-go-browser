@@ -164,6 +164,9 @@ type nvdaState struct {
 	// while it is (see math.go).
 	mathcat *mathcat.Engine
 	math    *mathInteraction
+	// recog is NVDA's content recognition Result document while it has
+	// NVDA's focus (NVDA+R, see recog.go).
+	recog *recogDoc
 	// keys is the keyboard's Caps Lock, Num Lock and Scroll Lock state
 	// (see togglekeys.go), all off to start with.
 	keys toggles
@@ -810,6 +813,11 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 	if st != nil && st.math != nil && (a.last == nil || nvdaNodeID(fe) != nvdaNodeID(a.last)) {
 		st.math = nil
 	}
+	// So does NVDA's content recognition Result document (see recog.go):
+	// focus moving elsewhere dismisses it.
+	if st != nil && st.recog != nil && (a.last == nil || nvdaNodeID(fe) != nvdaNodeID(a.last)) {
+		st.recog = nil
+	}
 	// Math focused is spoken with MathCAT's speech (see mathcat.go).
 	mathFocus(a, fe)
 	if modeOf(st) == action.NVDAModeReview {
@@ -1060,7 +1068,8 @@ func vbufFor(a *announcer) (*vbuf, error) {
 	} else if url != st.url {
 		rememberCaret(st)
 		resetCursor(st)
-		st.math = nil // its math interaction ended with the document
+		st.math = nil  // its math interaction ended with the document
+		st.recog = nil // and a Result document: the new one has the focus
 		st.url = url
 		st.letterNavOff = false // another document: single letter navigation is on again
 		st.docRoot, st.docCursors = doc, nil
@@ -1661,12 +1670,23 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return handled(browseableKey(a, buf, k))
 	}
+	// And its content recognition Result document (see recog.go): a fake focus
+	// object, so only its own keys go to it; the others go the normal way.
+	if st.recog != nil {
+		if a.cdp == nil {
+			st.recog = nil
+		} else if msg, own, err := recogKey(a, st, k, repeats); err != nil {
+			return true, nil, err
+		} else if own {
+			return handled(msg)
+		}
+	}
 	// A quick navigation script the user bound a key to (Gestures; see
 	// gesturenav.go): browse mode's binding comes before NVDA's global
 	// commands (scriptHandler asks the tree interceptor first) and the
 	// key's own. A character key with single letter navigation off goes
 	// to the page (getAlternativeScript).
-	if item, forward, ok := boundGesture(st, pressed); ok && (mode == action.NVDAModeBrowse || mode == action.NVDAModeReview && st.before == action.NVDAModeBrowse) && a.cdp != nil && !st.noDoc &&
+	if item, forward, ok := boundGesture(st, pressed); ok && st.recog == nil && (mode == action.NVDAModeBrowse || mode == action.NVDAModeReview && st.before == action.NVDAModeBrowse) && a.cdp != nil && !st.noDoc &&
 		!(st.letterNavOff && !pressed.ctrl && !pressed.alt && !pressed.meta && !pressed.nvda && (singleChar(pressed) || pressed.base == "Space")) {
 		buf, err := vbufFor(a)
 		if err != nil {
@@ -1696,6 +1716,15 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return true, nil, err
 		}
 		return handled(result)
+	}
+	// Content recognition (NVDA+R, recognizeWithUwpOcr), a global command:
+	// in browse, focus and review mode alike (see recog.go).
+	if gestureID(k) == gestureID(parseKey("NVDA+r")) && a.cdp != nil {
+		msg, err := recognizeNavigator(a, st)
+		if err != nil {
+			return true, nil, err
+		}
+		return handled(msg)
 	}
 	// Typing echo and command keys (NVDA+2, NVDA+3, NVDA+4), and the symbol
 	// level (NVDA+P).
@@ -1837,7 +1866,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled("NVDA reported where its review cursor is on screen; the key didn't reach the page.")
 	}
 	// NVDA+F7 opens the Elements List, in any mode with a document.
-	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta && k.base == "F7" {
+	if st.recog == nil && k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta && k.base == "F7" {
 		if st.noDoc && mode != action.NVDAModeBrowse {
 			// No browse mode document (editabledoc.go): browse mode's script
 			// isn't there, so the key is unbound.
@@ -1918,12 +1947,16 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return true, nil, err
 		}
 		return handled(msg)
-	case k.nvda && !k.shift && !k.ctrl && k.base == "Space" && st.noDoc && mode != action.NVDAModeBrowse:
+	case st.recog != nil && k.nvda && !k.shift && !k.ctrl && k.base == "Space":
+		// toggleVirtualBufferPassThrough finds the page's tree interceptor
+		// from the focus's ancestors and returns, as the Result isn't in it.
+		return handled("NVDA found no browse mode document for its Result document: nothing happened, and the key didn't reach the page.")
+	case st.recog == nil && k.nvda && !k.shift && !k.ctrl && k.base == "Space" && st.noDoc && mode != action.NVDAModeBrowse:
 		// An editable top document (designMode): no object from the focus up
 		// offers a tree interceptor class, so toggleVirtualBufferPassThrough
 		// returns, saying nothing (see editabledoc.go).
 		return handled("NVDA found no browse mode document to create: the page's document is editable (designMode), which NVDA gives no browse mode. Nothing happened, and the key didn't reach the page.")
-	case k.nvda && !k.shift && !k.ctrl && k.base == "Space" && st.inApp && !st.appBrowse:
+	case st.recog == nil && k.nvda && !k.shift && !k.ctrl && k.base == "Space" && st.inApp && !st.appBrowse:
 		// In an application, NVDA+Space makes it a browse mode document of
 		// its own (toggleVirtualBufferPassThrough forcing a tree
 		// interceptor), in browse mode.
@@ -1931,7 +1964,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		switchMode(a, st, action.NVDAModeBrowse, false)
 		cursorToFocus(a)
 		return handled("NVDA made the application a browse mode document of its own, in browse mode: NVDA keeps the reading keys there.")
-	case k.nvda && !k.shift && !k.ctrl && k.base == "Space":
+	case st.recog == nil && k.nvda && !k.shift && !k.ctrl && k.base == "Space":
 		if mode == action.NVDAModeBrowse {
 			if st.native && a.cdp != nil {
 				// Focus mode turned on by hand in native selection mode puts
@@ -1982,7 +2015,8 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return handled("NVDA's say all had nothing to read: in focus mode it reads the focused field from its caret, and the caret is at the field's end or the focus has no text caret.")
 		}
 		return handled(fmt.Sprintf("NVDA read %d chunks of the focused field with say all, from its caret to its end, and left its caret at the last.", n))
-	case mode != action.NVDAModeBrowse:
+	case mode != action.NVDAModeBrowse || st.recog != nil:
+		// (The Result document has no tree interceptor either.)
 		// Browse mode's commands aren't run here (scriptHandler drops a tree
 		// interceptor's script while it passes keys through), so a key is
 		// only bound if globalCommands binds it.

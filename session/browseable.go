@@ -133,6 +133,12 @@ func browseableKey(a *announcer, buf *vbuf, k key) string {
 	loc := localeOf(a)
 	closeIt := func() string {
 		st.message = nil
+		if st.recog != nil {
+			// Opened from its Result document (see recog.go), which gets
+			// the focus back.
+			sayRecogFocus(a, st.recog)
+			return "NVDA closed its message window, back in its Result document."
+		}
 		returnToDocument(a, buf)
 		return "NVDA closed its message window, back in the page."
 	}
