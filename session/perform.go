@@ -59,6 +59,9 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 			}
 		}
 		processAnnouncements(b.announcer)
+		// NVDA's content recognition result, automatically refreshed,
+		// recognised again as the action's time goes by (see recog.go).
+		recogAutoRefresh(b.announcer)
 		if p.Type == action.TypeWait {
 			startBatch(b.announcer) // time to finish speaking
 		}

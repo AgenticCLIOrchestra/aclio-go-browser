@@ -544,4 +544,22 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 	if !NVDASettings(b).ReportDetails {
 		t.Error("Escape saved the Advanced panel")
 	}
+
+	// Windows OCR, before it: Recognition language (Windows OCR's one), then
+	// its two check boxes. OK writes all three, the language included.
+	browseStep(t, b, press("NVDA+Control+V"), press("Shift+Tab"), press("End"))
+	if nvda, _, _ := browseStep(t, b, press("ArrowUp")); !reflect.DeepEqual(nvda, []string{"Windows OCR", "19 of 20"}) {
+		t.Errorf("ArrowUp to Windows OCR: NVDA %q", nvda)
+	}
+	nvda, vo, _ = browseStep(t, b, press("Tab"))
+	if want := []string{"Windows OCR", "property page", "Recognition language:", "combo box", "English (United States)", "collapsed", "Alt plus L"}; !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+		t.Errorf("Tab into Windows OCR: NVDA %q (VoiceOver %q), want %q", nvda, vo, want)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Periodically refresh recognized content", "check box", "not checked", "Alt plus R"}) {
+		t.Errorf("Tab to Periodically refresh: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Space"), press("Tab"), press("Space"), press("Enter"))
+	if s := NVDASettings(b); s.OCRLanguage != "en-US" || !s.OCRAutoRefresh || !s.OCRAutoSayAllOnResult {
+		t.Errorf("Windows OCR after OK: language %q, auto refresh %v, say all on result %v; want en-US, on, on", s.OCRLanguage, s.OCRAutoRefresh, s.OCRAutoSayAllOnResult)
+	}
 }

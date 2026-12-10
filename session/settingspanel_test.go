@@ -620,6 +620,30 @@ func TestSettingsPanel(t *testing.T) {
 	if !reflect.DeepEqual(a.nvda.settings, preset.NVDADefaults()) {
 		t.Errorf("Advanced with the warning box unchecked saved: %+v", a.nvda.settings)
 	}
+
+	// Windows OCR (UwpOcrPanel): its language, the first Windows OCR has
+	// when none is set, and two check boxes, off by default. OK writes all
+	// three (onSave), the language too.
+	if got, want := open(a, panelWindowsOCR), []string{
+		"NVDA Settings: Windows OCR (normal configuration)", "dialog", "Windows OCR", "property page",
+		"Recognition language:", "combo box", "English (United States)", "collapsed", "Alt plus L",
+	}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Windows OCR open: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Tab"), []string{"Periodically refresh recognized content", "check box", "not checked", "Alt plus R"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Periodically refresh: %q, want %q", got, want)
+	}
+	step(a, "Space")
+	if got, want := step(a, "Tab"), []string{"Automatically say all on result", "check box", "not checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Automatically say all: %q, want %q", got, want)
+	}
+	step(a, "Space")
+	saveAndClose(a)
+	if want := settingsWith(func(s *preset.NVDASettings) {
+		s.OCRLanguage, s.OCRAutoRefresh, s.OCRAutoSayAllOnResult = "en-US", true, true
+	}); !reflect.DeepEqual(a.nvda.settings, *want) {
+		t.Errorf("Windows OCR after OK: %+v", a.nvda.settings)
+	}
 }
 
 // Each panel's controls Tab reaches with NVDA's defaults, in
@@ -672,6 +696,7 @@ func TestSettingsPanelTabOrder(t *testing.T) {
 			"When entering an equation:", "Default navigation mode:", "Reset to the default navigation mode for each new equation",
 			"Automatically zoom out of two-dimensional notation", "Navigation verbosity:", "Copy math as:", "Output code:",
 			"Highlight navigation focus with dots 7 and 8", "Use native math support in Word and Outlook"},
+		panelWindowsOCR: {"Recognition &language:", "Periodically &refresh recognized content", "Automatically say all on result"},
 	} {
 		a := &announcer{nvda: nvdaOf(&Browser{})}
 		openSettingsPanel(a, kind)

@@ -26,8 +26,9 @@ import (
 //     the destination always in a browseable message ("Not a link." and
 //     "Link has no apparent destination" still spoken).
 //   - activateReviewCursorDialog, activateDocumentNavigationDialog,
-//     activateMathSettings, activateAdvancedSettings: NVDA's settings
-//     dialog on that panel (settingspanel.go).
+//     activateMathSettings, activateWindowsOCRSettings,
+//     activateAdvancedSettings: NVDA's settings dialog on that panel
+//     (settingspanel.go).
 //   - reportActiveConfigurationProfile: configuration profiles aren't
 //     simulated, so the normal configuration is always the active one.
 //   - reportScreenCurtainState: "Temporary Screen curtain, enabled until
@@ -108,6 +109,9 @@ func runGlobalReport(a *announcer, st *nvdaState, script string, mode action.NVD
 	case "activateMathSettings":
 		openSettingsPanel(a, panelMath)
 		return settingsPanelOpened(panelMath), nil
+	case "activateWindowsOCRSettings":
+		openSettingsPanel(a, panelWindowsOCR)
+		return settingsPanelOpened(panelWindowsOCR), nil
 	case "activateAdvancedSettings":
 		openSettingsPanel(a, panelAdvanced)
 		return settingsPanelOpened(panelAdvanced), nil

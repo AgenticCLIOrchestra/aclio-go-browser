@@ -32,7 +32,7 @@ import (
 // SpeechSettingsPanel with the VoiceSettingsPanel it embeds, AudioPanel,
 // KeyboardSettingsPanel, MouseSettingsPanel, ReviewCursorPanel,
 // ObjectPresentationPanel, BrowseModePanel, DocumentFormattingPanel,
-// DocumentNavigationPanel, MathSettingsPanel (see mathpanel.go),
+// DocumentNavigationPanel, MathSettingsPanel (see mathpanel.go), UwpOcrPanel,
 // AdvancedPanel with the AdvancedPanelControls it holds), in their order,
 // with their labels: those for settings preset.NVDASettings, the keyboard
 // layout, the speech modes or the audio ducking and sound split state
@@ -763,6 +763,27 @@ var generalCtls = []panelCtl{
 	inertCheck("", "Prevent &display from turning off during say all or reading with braille", preset.NVDAPreventDisplayTurningOff),
 }
 
+// windowsOCRCtls are UwpOcrPanel's controls: Recognition language, its
+// options Windows OCR's languages (preset.NVDAOCRLanguages) named by
+// languageHandler.getLanguageDescription (Windows' name, raw), the one set
+// chosen, or the first when none is; Periodically refresh recognized content
+// (OCRAutoRefresh) and Automatically say all on result
+// (OCRAutoSayAllOnResult). Its onSave writes all three.
+var windowsOCRCtls = []panelCtl{
+	{kind: ctlCombo, label: "Recognition &language:",
+		choices: func() []panelChoice {
+			var out []panelChoice
+			for _, lc := range preset.NVDAOCRLanguages {
+				out = append(out, panelChoice{id: languageName(nil, normalizeLang(lc)), raw: true})
+			}
+			return out
+		}(),
+		get: func(s panelSettings) int { return max(0, slices.Index(preset.NVDAOCRLanguages, s.OCRLanguage)) },
+		set: func(s *panelSettings, v int) { s.OCRLanguage = preset.NVDAOCRLanguages[v] }},
+	check("", "Periodically &refresh recognized content", func(s *preset.NVDASettings) *bool { return &s.OCRAutoRefresh }),
+	check("", "Automatically say all on result", func(s *preset.NVDASettings) *bool { return &s.OCRAutoSayAllOnResult }),
+}
+
 // boolInt is 1 for true, 0 for false.
 func boolInt(b bool) int {
 	if b {
@@ -843,7 +864,8 @@ func advancedSaves(p *settingsPage) bool {
 // message), the controls simulated (none for most) and when onSave writes
 // them (nil: always). A panel whose onSave writes every control, changed or
 // not, has saveAll (the Math panel: one control writing two settings, an
-// option it can't show written as the one it shows); the others write those
+// option it can't show written as the one it shows; the Windows OCR panel,
+// whose language is written even when none was set); the others write those
 // changed. Its description is in context descriptionCtx. A panel whose
 // isValid can refuse has invalid, giving the message and option its
 // _validationErrorMessageBox names ("" when it can be saved).
@@ -910,7 +932,7 @@ var settingsPanels = [panelCount]settingsPanelInfo{
 	panelMath: {title: "Math", titleCtx: "math", descriptionCtx: "math",
 		description: "The following options control the presentation of mathematical content.", ctls: mathCtls, saveAll: true},
 	panelAddonStore: {title: "Add-on Store"},
-	panelWindowsOCR: {title: "Windows OCR"},
+	panelWindowsOCR: {title: "Windows OCR", ctls: windowsOCRCtls, saveAll: true},
 	panelAdvanced: {title: "Advanced", descriptionHeader: "Warning!",
 		description: "The following settings are for advanced users. " +
 			"Changing them may cause NVDA to function incorrectly. " +

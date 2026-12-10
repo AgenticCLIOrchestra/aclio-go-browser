@@ -334,6 +334,23 @@ type NVDASettings struct {
 	// NVDAMathSettings.
 	Math NVDAMathSettings
 
+	// OCRLanguage is Windows OCR's recognition language
+	// (uwpOcr.language), one of NVDAOCRLanguages: "" (NVDA's default)
+	// until NVDA+R first recognises, which sets it to the language Windows
+	// OCR has for NVDA's own (getConfigLanguage), "en-US". Text is
+	// recognised the same in any.
+	OCRLanguage string
+	// OCRAutoRefresh: a content recognition result (NVDA+R) is recognised
+	// again every 1.5 s (uwpOcr.autoRefresh, autoRefreshInterval 1500;
+	// off by default) while it has NVDA's focus, the new lines spoken, and
+	// NVDA+F5 says "The result of content recognition is already
+	// automatically updated".
+	OCRAutoRefresh bool
+	// OCRAutoSayAllOnResult: a content recognition result is read through
+	// with say all as it first gets NVDA's focus (uwpOcr.autoSayAllOnResult,
+	// off by default).
+	OCRAutoSayAllOnResult bool
+
 	// fontAttributesBraille and spellingErrorsBraille are the braille bit of
 	// fontAttributeReporting and reportSpellingErrors2, which a bound
 	// toggleReportFontAttributes or toggleReportSpellingErrors sets, and the
@@ -618,7 +635,9 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 // (IsNVDAGlobalSettingScript), and those that report something or open a
 // settings panel (reportCaretLocation, review_currentSymbol,
 // reportCaretLanguage, activateReviewCursorDialog, activateMathSettings,
-// …). reportFormatting, NVDA+Shift+F's, is here too: NVDA lets it have another key. So is
+// activateWindowsOCRSettings, …). cycleOcrLanguage and
+// toggleAutomaticRefreshOfRecogResult change Windows OCR's settings
+// (OCRLanguage, OCRAutoRefresh). reportFormatting, NVDA+Shift+F's, is here too: NVDA lets it have another key. So is
 // toggleKeyboardLayout, which switches the keyboard layout NVDA runs with
 // (not the saved one, see SetNVDAKeyboardLayout) and says it. So are those
 // changing one of the NVDAInertSettings (toggleReportEmphasis,
@@ -643,8 +662,10 @@ var NVDAGlobalScripts = []string{
 	"reportFormattingAtReview", "showFormattingAtReview", "reportFormatting",
 	"reportFormattingAtCaret", "showFormattingAtCaret",
 	"toggleMouseTextResolution", "activateReviewCursorDialog", "activateDocumentNavigationDialog",
-	"activateMathSettings", "activateAdvancedSettings", "reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
-	"toggleReportCLDR", "speech_cycleUnicodeNormalization", "reportScreenCurtainState", "cycleParagraphStyle", "reportCaretLanguage",
+	"activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings", "reportActiveConfigurationProfile",
+	"reportLinkDestinationInWindow", "cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult",
+	"toggleReportCLDR", "speech_cycleUnicodeNormalization", "reportScreenCurtainState", "cycleParagraphStyle",
+	"reportCaretLanguage",
 }
 
 // nvdaGlobalReportScripts are the NVDAGlobalScripts that change no setting:
@@ -655,8 +676,9 @@ var nvdaGlobalReportScripts = map[string]bool{
 	"reportFormattingAtReview": true, "showFormattingAtReview": true, "reportFormatting": true,
 	"reportFormattingAtCaret": true, "showFormattingAtCaret": true,
 	"activateReviewCursorDialog": true, "activateDocumentNavigationDialog": true,
-	"activateMathSettings": true, "activateAdvancedSettings": true, "reportActiveConfigurationProfile": true,
-	"reportLinkDestinationInWindow": true, "reportCaretLanguage": true, "reportScreenCurtainState": true,
+	"activateMathSettings": true, "activateWindowsOCRSettings": true, "activateAdvancedSettings": true,
+	"reportActiveConfigurationProfile": true, "reportLinkDestinationInWindow": true, "reportCaretLanguage": true,
+	"reportScreenCurtainState": true,
 }
 
 // IsNVDAGlobalSettingScript reports whether script is one of
@@ -745,11 +767,14 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"activateReviewCursorDialog":       "Shows NVDA's review cursor settings",
 	"activateDocumentNavigationDialog": "Shows NVDA's document navigation settings",
 	"activateMathSettings":             "Shows NVDA's math settings",
+	"activateWindowsOCRSettings":       "Shows NVDA's Windows OCR settings",
 	"activateAdvancedSettings":         "Shows NVDA's Advanced settings",
 	"reportActiveConfigurationProfile": "Reports the name of the current NVDA configuration profile",
 	"reportScreenCurtainState":         "Reports the state of the screen curtain.",
 	"reportLinkDestinationInWindow": "Displays the destination URL of the link at the position of caret or focus in a window, " +
 		"instead of just speaking it. May be preferred by braille users.",
+	"cycleOcrLanguage":                    "Cycles through the available languages for Windows OCR",
+	"toggleAutomaticRefreshOfRecogResult": "Toggle periodical refresh of a Windows OCR result",
 	// pgettext("reportLanguage", …): see NVDAGlobalScriptDocContext.
 	"reportCaretLanguage": "Reports the language for the text under the caret. " +
 		"If pressed twice, presents the information in browse mode",
@@ -792,14 +817,13 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 			"braille_cycleShowMessages", "braille_toggleFocusContextPresentation", "braille_toggleSpeakOnRouting",
 			"braille_cycleReviewRoutingMovesSystemCaret", "braille_cycleUnicodeNormalization",
 		},
-		"Windows OCR's settings aren't simulated": {"cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult"},
 		"Remote Access isn't simulated":           {"toggleRemoteMute"},
 		"the Speech Viewer isn't simulated":       {"toggleSpeechViewer"},
 		"configuration profiles aren't simulated": {"toggleConfigProfileTriggers"},
 		// The settings dialog lists these categories, with no controls.
 		"its settings panel's settings aren't simulated": {
 			"activatePrivacyAndSecuritySettings", "activateVisionSettingsDialog", "activateRemoteAccessSettings",
-			"activateAddonStoreSettings", "activateWindowsOCRSettings",
+			"activateAddonStoreSettings",
 		},
 	} {
 		for _, s := range scripts {
@@ -1236,6 +1260,11 @@ func NVDADefaults() NVDASettings {
 	}
 }
 
+// NVDAOCRLanguages are the languages Windows OCR has installed
+// (uwpOcr.getLanguages), the codes NVDASettings.OCRLanguage takes: English
+// (United States) alone, as on an English Windows.
+var NVDAOCRLanguages = []string{"en-US"}
+
 // NVDASymbolLevelOf is s's symbol level, "" being "some".
 func NVDASymbolLevelOf(s NVDASettings) NVDASymbolLevel {
 	if s.SymbolLevel == "" {
@@ -1401,6 +1430,10 @@ func validateNVDASettings(s NVDASettings) error {
 		default:
 			errs = append(errs, fmt.Errorf("NVDASettings.%s: unknown value %q", e.name, e.v))
 		}
+	}
+	if s.OCRLanguage != "" && !slices.Contains(NVDAOCRLanguages, s.OCRLanguage) {
+		errs = append(errs, fmt.Errorf("NVDASettings.OCRLanguage: unknown language %q (Windows OCR here has %q, or \"\" for NVDA's default)",
+			s.OCRLanguage, NVDAOCRLanguages))
 	}
 	errs = append(errs, validateNVDAGestures(s.Gestures)...)
 	errs = append(errs, validateNVDAMath(s.Math)...)

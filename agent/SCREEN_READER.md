@@ -433,7 +433,12 @@ page; other keys go the normal way, to the page or a global command.
 the text is approximated from what the browser drew as text in that box, not
 read from pixels: text inside images, canvas or SVG drawings isn't
 recognised (a Result reading "blank" over an image doesn't prove a real OCR
-would find nothing). VoiceOver has no such key.
+would find nothing). With Windows OCR's automatic refresh on, the Result is
+recognised again after each of your later actions (a wait included) while it
+has the focus, its new lines spoken, which is how a user follows text that
+changes in the box; NVDA+F5 then only says it is already automatically
+updated. With automatic say all on result on, NVDA+R reads the whole Result
+after its first line. VoiceOver has no such key.
 
 NVDA+Control+G, NVDA+Control+V, NVDA+Control+U, NVDA+Control+W,
 NVDA+Control+K, NVDA+Control+M, NVDA+Control+O, NVDA+Control+B and

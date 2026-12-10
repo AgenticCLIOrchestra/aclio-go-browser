@@ -174,6 +174,23 @@ func TestValidateNVDASettings(t *testing.T) {
 			t.Errorf("Validate = %v, want a %s error", err, field)
 		}
 	}
+	// Windows OCR's settings: its language one Windows OCR has, or "" (the
+	// default); automatic refresh and say all on result on or off.
+	for _, set := range []func(*NVDASettings){
+		func(s *NVDASettings) { s.OCRLanguage, s.OCRAutoRefresh, s.OCRAutoSayAllOnResult = "", false, false },
+		func(s *NVDASettings) { s.OCRLanguage, s.OCRAutoRefresh, s.OCRAutoSayAllOnResult = "en-US", true, true },
+	} {
+		p.NVDASettings = with(set)
+		if err := Validate(p); err != nil {
+			t.Errorf("Validate(OCR %q, %v, %v): %v", p.NVDASettings.OCRLanguage, p.NVDASettings.OCRAutoRefresh, p.NVDASettings.OCRAutoSayAllOnResult, err)
+		}
+	}
+	for _, lang := range []string{"fr-FR", "en_US", "en"} {
+		p.NVDASettings = with(func(s *NVDASettings) { s.OCRLanguage = lang })
+		if err := Validate(p); err == nil || !strings.Contains(err.Error(), "OCRLanguage") {
+			t.Errorf("Validate(OCRLanguage %q) = %v, want an OCRLanguage error", lang, err)
+		}
+	}
 	// Math settings: configSpec's options and ranges ("" or 0 the default),
 	// the languages and styles NVDA's Math panel lists.
 	for _, set := range []func(*NVDASettings){
@@ -241,6 +258,8 @@ func TestValidateNVDASettings(t *testing.T) {
 		"toggleignoreBlankLinesForReportLineIndentation", "toggleReportParagraphIndentation", "toggleReportLinkType",
 		"cycleSpeechAutomaticLanguageSwitching", "toggleDelayedCharacterDescriptions", "toggleReportCLDR",
 		"toggleMouseTextResolution", "cycleParagraphStyle", "speech_cycleUnicodeNormalization",
+		// Windows OCR's settings (OCRLanguage, OCRAutoRefresh).
+		"cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult",
 		// Settings that change nothing said in a page (NVDAInertSettings).
 		"toggleReportEmphasis", "toggleReportStyle", "toggleReportPage", "toggleReportLineNumber",
 		"toggleReportLineSpacing", "toggleReportCellBorders", "toggleReportComments",
@@ -252,7 +271,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		"reportReviewCursorLocation", "reportCurrentNavigatorObjectLocation", "reportCaretLocation",
 		"reportFocusObjectLocation", "review_currentSymbol", "reportFormattingAtReview", "showFormattingAtReview",
 		"reportFormatting", "reportFormattingAtCaret", "showFormattingAtCaret", "activateReviewCursorDialog",
-		"activateDocumentNavigationDialog", "activateMathSettings", "activateAdvancedSettings",
+		"activateDocumentNavigationDialog", "activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
 		"reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
 		"reportCaretLanguage", "reportScreenCurtainState",
 	} {
@@ -269,8 +288,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 60 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 60", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 63 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 63", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -302,6 +321,9 @@ func TestValidateNVDASettings(t *testing.T) {
 		{"activateReviewCursorDialog", "Shows NVDA's review cursor settings", "", false, false},
 		{"activateDocumentNavigationDialog", "Shows NVDA's document navigation settings", "", false, false},
 		{"activateMathSettings", "Shows NVDA's math settings", "", false, false},
+		{"activateWindowsOCRSettings", "Shows NVDA's Windows OCR settings", "", false, false},
+		{"cycleOcrLanguage", "Cycles through the available languages for Windows OCR", "", true, false},
+		{"toggleAutomaticRefreshOfRecogResult", "Toggle periodical refresh of a Windows OCR result", "", true, false},
 		{"activateAdvancedSettings", "Shows NVDA's Advanced settings", "", false, false},
 		{"reportActiveConfigurationProfile", "Reports the name of the current NVDA configuration profile", "", false, true},
 		{"reportLinkDestinationInWindow", "Displays the destination URL of the link at the position of caret or focus in a window, instead of just speaking it. May be preferred by braille users.", "", false, false},
@@ -361,14 +383,12 @@ func TestValidateNVDASettings(t *testing.T) {
 		"mouse audio":            {map[string]string{"kb:j": "toggleMouseAudioCoordinates"}, "isn't simulated"},
 		"magnifier follow mouse": {map[string]string{"kb:j": "toggleFollowMouse"}, "magnifier"},
 		"braille spelling":       {map[string]string{"kb:j": "toggleReportSpellingErrorsInBraille"}, "braille"},
-		"ocr":                    {map[string]string{"kb:j": "cycleOcrLanguage"}, "OCR"},
 		"remote":                 {map[string]string{"kb:j": "toggleRemoteMute"}, "Remote Access"},
 		"speech viewer":          {map[string]string{"kb:j": "toggleSpeechViewer"}, "Speech Viewer"},
 		"braille viewer":         {map[string]string{"kb:j": "toggleBrailleViewer"}, "braille"},
 		"magnifier tracking":     {map[string]string{"kb:j": "cycleTrackingModes"}, "magnifier"},
 		// Settings panels whose settings aren't simulated.
 		"vision panel":       {map[string]string{"kb:j": "activateVisionSettingsDialog"}, "settings panel"},
-		"ocr panel":          {map[string]string{"kb:j": "activateWindowsOCRSettings"}, "settings panel"},
 		"add-on store panel": {map[string]string{"kb:j": "activateAddonStoreSettings"}, "settings panel"},
 		"remote panel":       {map[string]string{"kb:j": "activateRemoteAccessSettings"}, "settings panel"},
 		"privacy panel":      {map[string]string{"kb:j": "activatePrivacyAndSecuritySettings"}, "settings panel"},
@@ -433,6 +453,9 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		"NativeSelectionMode":          {d.NativeSelectionMode, false},
 		"ReportRevisions":              {d.ReportRevisions, true},
 		"CLDRSymbols":                  {d.CLDRSymbols, true},
+		// [uwpOcr] autoRefresh, autoSayAllOnResult.
+		"OCRAutoRefresh":        {d.OCRAutoRefresh, false},
+		"OCRAutoSayAllOnResult": {d.OCRAutoSayAllOnResult, false},
 	} {
 		if c.got != c.want {
 			t.Errorf("NVDADefaults().%s = %v, want %v", name, c.got, c.want)
@@ -477,6 +500,11 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	}
 	if got := NVDAFindHistory(NVDASettings{}); got != NVDABoolFlagDisabled {
 		t.Errorf("FindHistory false: %q, want DISABLED", got)
+	}
+	// [uwpOcr] language = string(default=""): none until NVDA first
+	// recognises.
+	if d.OCRLanguage != "" {
+		t.Errorf("NVDADefaults().OCRLanguage = %q, want \"\"", d.OCRLanguage)
 	}
 	// "" stands for the default.
 	var zero NVDASettings
