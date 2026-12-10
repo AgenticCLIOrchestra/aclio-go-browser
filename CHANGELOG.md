@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Shift with them says the text newly selected, then "selected" ("n", "selected"), or the text that left the selection, then "unselected". A plain arrow collapsing a selection says its text, then "unselected"
   - `jsFieldEchoVO` now passes the field's real carets to `voiceOverEdit`. This is cleanup only: `voiceOverEdit` diffs the texts alone, so what it says is unchanged
   - NVDA is unchanged: its `speakEdit` and `speakSelectionChange` calls stay as they were
-- `TestE2EJavaScriptDialogs` covers it. Its VoiceOver expectations for the prompt's caret and Shift keys are now the echo, and new steps (End, ArrowLeft, ArrowRight, Shift+ArrowLeft, Shift+ArrowRight, Home) check both readers. The README's JavaScript dialog paragraph is updated
+- `TestE2EJavaScriptDialogs` covers it. Its VoiceOver expectations for the prompt's caret and Shift keys are now the echo, and new steps (End, ArrowLeft, ArrowRight, Shift+ArrowLeft, Shift+ArrowRight, Home, Control+End, ArrowUp (VoiceOver silent), Control+Home, Shift+Control+ArrowRight, Shift+Control+ArrowLeft) check both readers. The README's JavaScript dialog paragraph is updated
 
 ## [0.245.0] - 2026-12-10
 
