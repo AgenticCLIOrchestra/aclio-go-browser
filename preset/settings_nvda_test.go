@@ -503,7 +503,9 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	// defaults: capPitchChange 30, multiPressTimeout 500, indentToneDuration
 	// 40, reportCellBorders 0, reportPage, reportComments, reportBookmarks,
 	// reportHelpBalloons on, reportEmphasis, reportStyle, reportLineNumber,
-	// reportLineSpacing, reportTooltips off, both speech dictionaries on.
+	// reportLineSpacing, reportTooltips off, both speech dictionaries on;
+	// [audio]'s outputDevice the default, soundVolumeFollowsVoice off,
+	// soundVolume 100, audioAwakeTime 30.
 	for k, want := range map[NVDAInertSetting]int{
 		NVDACapPitchChange: 30, NVDAMultiPressTimeout: 500, NVDAIndentToneDuration: 40, NVDAReportCellBorders: 0,
 		NVDAReportPage: 1, NVDAReportComments: 1, NVDAReportBookmarks: 1, NVDAReportHelpBalloons: 1,
@@ -514,6 +516,7 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		NVDAReportBackgroundProgressBars: 0, NVDAReportAutoSuggestionsWithSound: 1, NVDASpeechDictionaries: 0b11,
 		NVDAWordSegmentationStandard: 0, NVDALanguage: 0, NVDASaveConfigurationOnExit: 1, NVDAAskToExit: 1,
 		NVDAPlayStartAndExitSounds: 1, NVDAAutoCheckForUpdates: 1, NVDAUpdateStartupNotify: 1, NVDAPreventDisplayTurningOff: 1,
+		NVDAAudioOutputDevice: 0, NVDASoundVolumeFollowsVoice: 0, NVDASoundVolume: 100, NVDAAudioAwakeTime: 30,
 	} {
 		if got := NVDAInertOf(d, k); got != want || NVDAInertDefault(k) != want {
 			t.Errorf("NVDAInertOf(NVDADefaults(), %s) = %d (default %d), want %d", k, got, NVDAInertDefault(k), want)

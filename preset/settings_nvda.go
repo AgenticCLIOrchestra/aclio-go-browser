@@ -387,6 +387,11 @@ const (
 	NVDASpeechDictionaries       NVDAInertSetting = "speechDictionaries" // bits: the default dictionary, the voice's
 	NVDACapPitchChange           NVDAInertSetting = "capPitchChange"
 	NVDAUseSpellingFunctionality NVDAInertSetting = "useSpellingFunctionality"
+	// Audio.
+	NVDAAudioOutputDevice       NVDAInertSetting = "outputDevice" // the option's index, 0 "Default output device"
+	NVDASoundVolumeFollowsVoice NVDAInertSetting = "soundVolumeFollowsVoice"
+	NVDASoundVolume             NVDAInertSetting = "soundVolume"
+	NVDAAudioAwakeTime          NVDAInertSetting = "audioAwakeTime"
 	// Keyboard.
 	NVDAHandleInjectedKeys NVDAInertSetting = "handleInjectedKeys"
 	NVDAMultiPressTimeout  NVDAInertSetting = "multiPressTimeout"
@@ -433,6 +438,7 @@ var nvdaInertSettings = [...]struct {
 	{NVDAAutoCheckForUpdates, 1}, {NVDAUpdateStartupNotify, 1}, {NVDAPreventDisplayTurningOff, 1},
 	// speechDictionaries = string_list(default=list("default", "voice")).
 	{NVDATrustVoiceLanguage, 1}, {NVDASpeechDictionaries, 0b11}, {NVDACapPitchChange, 30}, {NVDAUseSpellingFunctionality, 1},
+	{NVDAAudioOutputDevice, 0}, {NVDASoundVolumeFollowsVoice, 0}, {NVDASoundVolume, 100}, {NVDAAudioAwakeTime, 30},
 	{NVDAHandleInjectedKeys, 1}, {NVDAMultiPressTimeout, 500},
 	{NVDAReportMouseShapeChanges, 0}, {NVDAAudioCoordinatesOnMouseMove, 0}, {NVDAAudioCoordinatesBrightness, 0},
 	{NVDAIgnoreInjectedMouseInput, 0},

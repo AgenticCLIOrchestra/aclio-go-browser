@@ -49,10 +49,10 @@ import (
 //     audio ducking, so the mode moves on from NVDA's default (No ducking)
 //     and its name is said.
 //   - NVDA+Alt+S (cycleSoundSplit): the sound split state moves on through
-//     includedSoundSplitModes (by default: disabled, NVDA on the left and
-//     applications on the right, NVDA on the left and applications in both
-//     channels) and its name is said; every audio session is stereo, so no
-//     warning follows.
+//     includedSoundSplitModes (the Audio panel's check list; by default:
+//     disabled, NVDA on the left and applications on the right, NVDA on the
+//     left and applications in both channels) and its name is said; every
+//     audio session is stereo, so no warning follows.
 //
 // NVDA+B (speakForeground) reads every object in the foreground window,
 // Chrome's own toolbars and tabs included, which the simulation doesn't
@@ -227,9 +227,13 @@ func sayReviewLocation(a *announcer, st *nvdaState) error {
 // audio ducking mode (config's audioDuckingMode, an
 // audioDucking.AudioDuckingMode) and sound split state (soundSplitState, an
 // audio.SoundSplitState), both 0 (No ducking, Sound split disabled) by
-// default.
+// default, and the sound split states NVDA+Alt+S cycles through
+// (includedSoundSplitModes; see soundSplitModesOf).
 type audioState struct {
 	ducking, soundSplit int
+	// splitModes has a bit for each state included, by value; 0 is NVDA's
+	// default, defaultSoundSplitModes (the Audio panel never saves none).
+	splitModes int
 }
 
 // duckingModes are AudioDuckingMode's display strings, by value.
@@ -248,9 +252,40 @@ var soundSplitStates = [][2]string{
 	{"", "NVDA in both channels and applications on the right"},
 }
 
-// includedSoundSplitModes are the states NVDA+Alt+S cycles through, as
-// NVDA's configuration has them by default (includedSoundSplitModes).
-var includedSoundSplitModes = []int{0, 2, 3}
+// defaultSoundSplitModes are the states NVDA's configuration includes by
+// default (includedSoundSplitModes = int_list(default=list(0, 2, 3))), a bit
+// for each.
+const defaultSoundSplitModes = 1<<0 | 1<<2 | 1<<3
+
+// soundSplitModesOf are the states au includes, a bit for each.
+func soundSplitModesOf(au audioState) int {
+	if au.splitModes == 0 {
+		return defaultSoundSplitModes
+	}
+	return au.splitModes
+}
+
+// setSoundSplitModes sets the states au includes to modes, a bit for each,
+// NVDA's default kept as 0.
+func setSoundSplitModes(au *audioState, modes int) {
+	if modes == defaultSoundSplitModes {
+		modes = 0
+	}
+	au.splitModes = modes
+}
+
+// includedSoundSplitModes are the states st's NVDA+Alt+S cycles through, in
+// order.
+func includedSoundSplitModes(st *nvdaState) []int {
+	var out []int
+	modes := soundSplitModesOf(st.audio)
+	for i := range soundSplitStates {
+		if modes&(1<<i) != 0 {
+			out = append(out, i)
+		}
+	}
+	return out
+}
 
 // cycleDucking moves st's audio ducking mode on to the next
 // (script_cycleAudioDuckingMode) and returns its name, in loc.
@@ -263,8 +298,9 @@ func cycleDucking(loc *nvdalocale.Locale, st *nvdaState) string {
 // includedSoundSplitModes, or to their first when it isn't one of them
 // (soundSplit._toggleSoundSplitState), and returns its name, in loc.
 func cycleSoundSplit(loc *nvdalocale.Locale, st *nvdaState) string {
-	i := slices.Index(includedSoundSplitModes, st.audio.soundSplit)
-	st.audio.soundSplit = includedSoundSplitModes[(i+1)%len(includedSoundSplitModes)]
+	included := includedSoundSplitModes(st)
+	i := slices.Index(included, st.audio.soundSplit)
+	st.audio.soundSplit = included[(i+1)%len(included)]
 	s := soundSplitStates[st.audio.soundSplit]
 	return nvdalocale.T(loc, s[0], s[1])
 }

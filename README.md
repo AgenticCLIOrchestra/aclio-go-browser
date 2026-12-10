@@ -1339,10 +1339,12 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
   " nvda module is loaded.  nvda.exe is currently running."
 - **NVDA+Shift+D** (`cycleAudioDuckingMode`): an installed NVDA supports audio ducking, so it moves on to the next mode
   and says it. From NVDA's default (No ducking): "Duck when outputting speech and sounds", "Always duck", "No ducking".
-- **NVDA+Alt+S** (`cycleSoundSplit`): moves on to the next of NVDA's default `includedSoundSplitModes` and says it:
-  "NVDA on the left and applications on the right", "NVDA on the left and applications in both channels", "Sound split
-  disabled". Every audio session is stereo, so no warning follows. The ducking mode and sound split state are part of
-  NVDA's configuration, which NVDA+Control+C saves and NVDA+Control+R puts back. Neither changes anything audible here.
+- **NVDA+Alt+S** (`cycleSoundSplit`): moves on to the next of `includedSoundSplitModes` and says it. With NVDA's
+  default modes: "NVDA on the left and applications on the right", "NVDA on the left and applications in both
+  channels", "Sound split disabled". Every audio session is stereo, so no warning follows. The ducking mode, sound split
+  state and the modes cycled through are part of NVDA's configuration, which NVDA+Control+C saves and NVDA+Control+R
+  puts back, and the Audio settings panel (NVDA+Control+U, see NVDA's settings below) shows and changes them. Neither
+  changes anything audible here.
 - NVDA+Shift+B and NVDA+Control+F1 speak in on-demand speech mode; NVDA+Shift+D and NVDA+Alt+S change their setting
   silently there (their scripts aren't `speakOnDemand`). All four work in every mode, and in NVDA's message windows and
   a JavaScript dialog, and keep the key from the page.
@@ -1793,18 +1795,24 @@ read in its language, its role and states in NVDA's ("same page link Hilfe und R
 **NVDA's settings.** `Preset.NVDASettings` (or `session.SetNVDASettings`) holds the settings NVDA's settings dialog has
 for what it says; nil is NVDA's own defaults (`preset.NVDADefaults()`, from its `configSpec`). To change a few, start from
 the defaults. `session.NVDASettings` reads them as they are now.
-- **Settings panels** (NVDA+Control+G, NVDA+Control+V, NVDA+Control+K, NVDA+Control+M, NVDA+Control+O,
-  NVDA+Control+B, NVDA+Control+D; globalCommands' `activateGeneralSettingsDialog`, `activateVoiceDialog`
-  (`onSpeechSettingsCommand`), `activateKeyboardSettingsDialog`, `activateMouseSettingsDialog`,
+- **Settings panels** (NVDA+Control+G, NVDA+Control+V, NVDA+Control+U, NVDA+Control+W, NVDA+Control+K,
+  NVDA+Control+M, NVDA+Control+O, NVDA+Control+B, NVDA+Control+D; globalCommands' `activateGeneralSettingsDialog`,
+  `activateVoiceDialog` (`onSpeechSettingsCommand`), `activateAudioSettingsDialog`,
+  `activateMagnifierSettingsDialog`, `activateKeyboardSettingsDialog`, `activateMouseSettingsDialog`,
   `activateObjectPresentationDialog`, `activateBrowseModeDialog`, `activateDocumentFormattingDialog`), in every mode
-  with a page: NVDA's settings dialog opens on its General, Speech, Keyboard, Mouse, Object Presentation, Browse Mode
-  or Document Formatting panel, so a tester changes these settings mid-session as an NVDA user does. Its categories
+  with a page: NVDA's settings dialog opens on its General, Speech, Audio, Magnifier, Keyboard, Mouse, Object
+  Presentation, Browse Mode or Document Formatting panel ("NVDA Settings: Audio (normal configuration)"), so a tester
+  changes these settings mid-session as an NVDA user does. The Magnifier panel has none of its controls here (the
+  magnifier isn't simulated), so focus starts on the categories list, as for the other panels without controls. Its categories
   list reaches the others, the Review Cursor, Document Navigation, Math and Advanced panels included, which have no key.
+  NVDA+Control+S (`activateSynthesizerDialog`, NVDA's Select Synthesizer dialog) isn't simulated: the dialog lists the
+  synthesizer drivers installed (`getSynthList`) and its OK switches NVDA's synthesizer, and the simulation knows no
+  drivers but the OneCore voices it speaks with. The key does nothing, and its result says why.
   NVDA's own window, as the Elements List is: keys go to it, not the page (NVDA's global commands run there, see
   Keys below), and VoiceOver hears none of it (its
   settings and feed are unchanged).
   - **Controls:** each panel's from `gui/settingsDialogs.py` (`GeneralSettingsPanel`, `SpeechSettingsPanel` with the
-    `VoiceSettingsPanel` it embeds, `KeyboardSettingsPanel`, `MouseSettingsPanel`, `ReviewCursorPanel`,
+    `VoiceSettingsPanel` it embeds, `AudioPanel`, `KeyboardSettingsPanel`, `MouseSettingsPanel`, `ReviewCursorPanel`,
     `ObjectPresentationPanel`, `BrowseModePanel`, `DocumentFormattingPanel`, `DocumentNavigationPanel`,
     `MathSettingsPanel`, `AdvancedPanel` with its `AdvancedPanelControls`), in NVDA's order and with its labels, access keys and defaults (`configSpec`'s;
     through NVDA's catalogue in its language). Those marked *inert* are `preset.NVDAInertSettings`
@@ -1836,7 +1844,18 @@ the defaults. `session.NVDASettings` reads them as they are now.
     checked), Capital pitch change percentage (inert; a spin control, -100 to 100, 30), Say cap before capitals, Beep
     for capitals, Use spelling functionality if supported (inert, on), Speak selected text if it has fewer characters
     than (a spin control, 1 to 10000), Modes available in the Cycle speech mode command (a check list: off, beeps,
-    talk, on-demand; `session.SetNVDASpeechModes`' modes, all checked by default). Keyboard: Keyboard layout (desktop /
+    talk, on-demand; `session.SetNVDASpeechModes`' modes, all checked by default). Audio (NVDA running as an installed
+    copy, with audio ducking supported and Windows' audio components there, so all are enabled): Audio output device
+    (inert; `getOutputDevices(includeDefault=True)`'s "Default output device" alone, the machine's own devices not
+    being known here), Audio ducking mode (No ducking / Duck when outputting speech and sounds / Always duck: the mode
+    NVDA+Shift+D cycles), Volume of NVDA sounds follows voice volume (inert, off), Volume of NVDA sounds (inert; a
+    slider, 0 to 100, 100; disabled while it follows the voice's, `_onSoundVolChange`), Sound split mode (all eight
+    `SoundSplitState`s, "Sound split disabled" first: the state NVDA+Alt+S cycles), Modes available in the 'Cycle sound
+    split mode' command (a check list of the same eight; the modes NVDA+Alt+S cycles through,
+    `includedSoundSplitModes`, by default Sound split disabled, NVDA on the left and applications on the right, NVDA on
+    the left and applications in both channels), Time to keep audio device awake after speech (seconds) (inert; a spin
+    control, 0 to 3600, 30). As `AudioPanel.onSave` does, OK writes every one of its controls, changed or not, so the
+    panel opened after NVDA+Shift+D or NVDA+Alt+S shows their new value. Keyboard: Keyboard layout (desktop /
     laptop, `session.SetNVDAKeyboardLayout`'s), Select NVDA Modifier Keys (a check list: caps lock, `CapsLockNVDAKey`,
     and numpad insert and insert, which are always NVDA keys here: Space doesn't toggle them), Speak typed characters
     and Speak typed words (Off / Only in edit controls / Always), Speech interrupt for typed characters, Speech
@@ -1906,7 +1925,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     warning box unchecked. Left out: the Speech panel's Synthesizer group (its name and Change... button) and the
     voice's own settings (voice, rate, pitch, …), the Advanced panel's other
     controls (UI Automation, terminals, Chromium virtual buffer, logging, …), and every control of the other
-    categories (Braille, Audio, Privacy and Security, Vision, Magnifier, Input Composition, Remote Access, Add-on Store,
+    categories (Braille, Privacy and Security, Vision, Magnifier, Input Composition, Remote Access, Add-on Store,
     Windows OCR), which the categories list still names. The Apply button is left out too: Tab goes from Cancel
     to the categories list.
   - **Categories list** ("Categories:", `MultiCategorySettingsDialog`'s list view): NVDA's categories, in its order
@@ -1937,9 +1956,10 @@ the defaults. `session.NVDASettings` reads them as they are now.
     selection").
   - **Message boxes:** unchecking talk in the speech modes asks first (`_onSpeechModesListChange`: "Warning", "You did
     not choose Talk as one of your speech mode options. …", Yes / No; No, or N, checks it again; Tab and the arrows
-    move between the buttons). OK with fewer than two speech modes saves nothing and says why ("Invalid
-    configuration", "At least two speech modes have to be checked." with its category and option); Enter closes it,
-    back in the dialog.
+    move between the buttons). OK with fewer than two speech modes, or with no sound split mode checked, saves nothing
+    and says why ("Invalid configuration", "At least two speech modes have to be checked." or "At least one sound
+    split mode has to be checked." with its category and option; the first panel shown that refuses,
+    `_validateAllPanels`); Enter closes it, back in the dialog.
   - **Speech:** NVDA speaks the controls as it speaks any object, the dialog ("NVDA Settings: Document Formatting
     (normal configuration)", `_getDialogTitle`), the panel (a property page with its `panelDescription`; Speech,
     Keyboard, Mouse, Review Cursor, Browse Mode and Document Navigation have none) and the group box a control is in
@@ -2737,7 +2757,8 @@ description, NVDA+Control+F2):
   NVDA+Alt+S speak NVDA's message, and NVDA+F1 opens the Log Viewer. Of the Tools keys, NVDA+Control+Shift+F1
   (`log_markStartThenCopy`, marking the end of NVDA's log as the start of a fragment to copy) isn't simulated: the
   simulation keeps no log but NVDA+F1's entry. NVDA+Control+Escape toggles the screen curtain, with its warning dialog
-  (see above). NVDA+N and NVDA+Q
+  (see above). Of the configuration keys, NVDA+Control+S (Select Synthesizer) isn't simulated, its result saying why
+  (see NVDA's settings above). NVDA+N and NVDA+Q
   open the NVDA menu and the Exit dialog (see above); of the menu's items only Settings..., View log, Revert to saved
   configuration, Reset configuration to factory defaults, Save configuration and Exit are simulated, and the Exit
   dialog's OK doesn't exit or restart: the result says so.

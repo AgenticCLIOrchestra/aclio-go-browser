@@ -47,6 +47,26 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 			t.Errorf("%s: NVDA %q, want %q", s.key, nvda, s.want)
 		}
 	}
+	// NVDA's Audio panel (NVDA+Control+U) shows the ducking mode and sound
+	// split state the keys left; VoiceOver hears none of it. Cycled on
+	// round again after, back to NVDA's defaults.
+	browseStep(t, b, press("NVDA+Shift+D"), press("NVDA+Alt+S"))
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+Control+U")); len(nvda) < 1 || nvda[0] != "NVDA Settings: Audio (normal configuration)" || len(vo) != 0 {
+		t.Errorf("NVDA+Control+U: NVDA %q (VoiceOver %q)", nvda, vo)
+	}
+	if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Audio ducking mode:", "combo box",
+		"Duck when outputting speech and sounds", "collapsed", "Alt plus U"}) || len(vo) != 0 {
+		t.Errorf("the Audio panel's ducking mode: NVDA %q (VoiceOver %q)", nvda, vo)
+	}
+	if nvda, vo, _ := browseStep(t, b, press("Alt+s")); !reflect.DeepEqual(nvda, []string{"Sound split mode:", "combo box",
+		"NVDA on the left and applications on the right", "collapsed", "Alt plus S"}) || len(vo) != 0 {
+		t.Errorf("the Audio panel's sound split mode: NVDA %q (VoiceOver %q)", nvda, vo)
+	}
+	browseStep(t, b, press("Escape"), press("NVDA+Shift+D"), press("NVDA+Shift+D"), press("NVDA+Alt+S"), press("NVDA+Alt+S"))
+	// NVDA+Control+S, the Select Synthesizer dialog, isn't simulated.
+	if nvda, _, results := browseStep(t, b, press("NVDA+Control+s")); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "not simulated") || !strings.Contains(results[0], "Select Synthesizer") {
+		t.Errorf("NVDA+Control+S: NVDA %q, results %q", nvda, results)
+	}
 	if v, err := b.active.Evaluate(`() => window.keys.join(",")`); err != nil || v != "" {
 		t.Errorf("the page got %v (%v), want no key", v, err)
 	}

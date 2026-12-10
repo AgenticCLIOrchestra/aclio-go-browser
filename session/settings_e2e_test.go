@@ -449,13 +449,19 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 		t.Errorf("Tab onto the field: mode %q, want browse", got)
 	}
 
-	// NVDA+Control+G, V, K and M open the General, Speech, Keyboard and
-	// Mouse panels, none of them "not simulated"; VoiceOver hears none of it.
+	// NVDA+Control+G, V, U, W, K and M open the General, Speech, Audio,
+	// Magnifier, Keyboard and Mouse panels, none of them "not simulated";
+	// VoiceOver hears none of it.
 	for _, c := range []struct{ key, title string }{
-		{"NVDA+Control+G", "General"}, {"NVDA+Control+V", "Speech"}, {"NVDA+Control+K", "Keyboard"}, {"NVDA+Control+M", "Mouse"},
+		{"NVDA+Control+G", "General"}, {"NVDA+Control+V", "Speech"}, {"NVDA+Control+U", "Audio"}, {"NVDA+Control+W", "Magnifier"},
+		{"NVDA+Control+K", "Keyboard"}, {"NVDA+Control+M", "Mouse"},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		want := []string{"NVDA Settings: " + c.title + " (normal configuration)", "dialog", c.title, "property page"}
+		if c.title == "Magnifier" {
+			// None of its controls is simulated: focus is on the categories list.
+			want = []string{"NVDA Settings: Magnifier (normal configuration)", "dialog", "Categories:", "list"}
+		}
 		if len(nvda) < 4 || !reflect.DeepEqual(nvda[:4], want) || len(vo) != 0 || strings.Contains(strings.Join(results, " "), "not simulated") {
 			t.Errorf("%s: NVDA %q (VoiceOver %q, %q), want %q first", c.key, nvda, vo, results, want)
 		}

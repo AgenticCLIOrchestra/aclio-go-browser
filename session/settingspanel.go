@@ -12,7 +12,9 @@ import (
 
 // NVDA's settings dialog on one of its panels (globalCommands'
 // activateGeneralSettingsDialog, NVDA+Control+G; onSpeechSettingsCommand,
-// NVDA+Control+V; activateKeyboardSettingsDialog, NVDA+Control+K;
+// NVDA+Control+V; activateAudioSettingsDialog, NVDA+Control+U;
+// activateMagnifierSettingsDialog, NVDA+Control+W;
+// activateKeyboardSettingsDialog, NVDA+Control+K;
 // activateMouseSettingsDialog, NVDA+Control+M;
 // activateObjectPresentationDialog, NVDA+Control+O; activateBrowseModeDialog,
 // NVDA+Control+B; activateDocumentFormattingDialog, NVDA+Control+D): a window
@@ -27,19 +29,22 @@ import (
 // (preset.AnnounceNVDA). VoiceOver hears nothing of it.
 //
 // The panels' controls are gui/settingsDialogs.py's (GeneralSettingsPanel,
-// SpeechSettingsPanel with the VoiceSettingsPanel it embeds,
+// SpeechSettingsPanel with the VoiceSettingsPanel it embeds, AudioPanel,
 // KeyboardSettingsPanel, MouseSettingsPanel, ReviewCursorPanel,
 // ObjectPresentationPanel, BrowseModePanel, DocumentFormattingPanel,
 // DocumentNavigationPanel, MathSettingsPanel (see mathpanel.go),
 // AdvancedPanel with the AdvancedPanelControls it holds), in their order,
 // with their labels: those for settings preset.NVDASettings, the keyboard
-// layout or the speech modes have, and
+// layout, the speech modes or the audio ducking and sound split state
+// (audioState, which NVDA+Shift+D and NVDA+Alt+S cycle) have, and
 // those for preset.NVDAInertSettings (Report tooltips, Small Caps, Cell
-// borders, the General panel's, …), which hold their value and are saved but
+// borders, the General panel's, the Audio panel's output device, volume
+// and awake time, …), which hold their value and are saved but
 // change nothing said in a page. Left out are the Speech panel's Synthesizer
 // group and the voice's own settings, the Advanced panel's other controls
 // (UI Automation, …) and every control of the other categories (Braille,
-// Audio, …), which the categories list still names. The Apply button is left
+// Magnifier, …), which the categories list still names (NVDA+Control+W
+// opens the Magnifier panel with none). The Apply button is left
 // out too. NVDA runs on a Windows without touch, so Browse Mode's Touch
 // navigation elements is disabled, and as an installed copy, not in secure
 // mode, with its update check: the General panel's controls are all enabled.
@@ -136,13 +141,15 @@ func featureDefault(ctx, id string) panelChoice {
 
 // panelSettings are the settings the panels read and write: NVDA's
 // verbosity settings, its keyboard layout ("" is desktop), the speech
-// modes NVDA+S cycles through (nil: all of them; excludedSpeechModes) and
-// whether NVDA starts after and during sign-in.
+// modes NVDA+S cycles through (nil: all of them; excludedSpeechModes),
+// whether NVDA starts after and during sign-in, and its audio ducking mode,
+// sound split state and the sound split states NVDA+Alt+S cycles through.
 type panelSettings struct {
 	preset.NVDASettings
 	layout      preset.NVDAKeyboardLayout
 	speechModes []preset.NVDASpeechMode
 	logon       logonSettings
+	audio       audioState
 }
 
 // logonSettings are whether NVDA starts after sign-in and during sign-in
@@ -411,6 +418,58 @@ var speechCtls = []panelCtl{
 			}
 			s.speechModes = modes
 		}},
+}
+
+// soundSplitModesLabel is the Audio panel's sound split modes list's label.
+const soundSplitModesLabel = "&Modes available in the 'Cycle sound split mode' command:"
+
+// soundSplitChoices are SoundSplitState's display strings, as the Audio
+// panel's combo box and check list have them.
+var soundSplitChoices = func() []panelChoice {
+	var out []panelChoice
+	for _, s := range soundSplitStates {
+		out = append(out, panelChoice{ctx: s[0], id: s[1]})
+	}
+	return out
+}()
+
+// audioCtls are AudioPanel's controls. NVDA runs as an installed copy, with
+// audio ducking supported and Windows' audio components there: all are
+// enabled but the sound volume slider while it follows the voice's
+// (_onSoundVolChange). The output devices are getOutputDevices'
+// (includeDefault): the default one, the machine's own devices not being
+// known here.
+var audioCtls = []panelCtl{
+	inertCombo("", "Audio output &device:", []panelChoice{{id: "Default output device"}}, preset.NVDAAudioOutputDevice),
+	// AudioDuckingMode's display strings: the mode NVDA+Shift+D cycles.
+	{kind: ctlCombo, label: "Audio d&ucking mode:",
+		choices: func() []panelChoice {
+			var out []panelChoice
+			for _, m := range duckingModes {
+				out = append(out, panelChoice{id: m})
+			}
+			return out
+		}(),
+		get: func(s panelSettings) int { return s.audio.ducking },
+		set: func(s *panelSettings, v int) { s.audio.ducking = v }},
+	inertCheck("", "Volume of NVDA sounds follows voice volume", preset.NVDASoundVolumeFollowsVoice),
+	// An EnhancedInputSlider, 0 to 100 (soundVolume's range in configSpec);
+	// wx.Slider's page, a tenth of it.
+	enabledWith(func() panelCtl {
+		c := inert(ctlSlider, "", "Volume of NVDA sounds", preset.NVDASoundVolume)
+		c.min, c.max, c.page = 0, 100, 10
+		return c
+	}(), func(d *settingsPanel) bool { return valueOf(d, "Volume of NVDA sounds follows voice volume") == 0 }),
+	// Every SoundSplitState: the state NVDA+Alt+S cycles.
+	{kind: ctlCombo, label: "&Sound split mode:", choices: soundSplitChoices,
+		get: func(s panelSettings) int { return s.audio.soundSplit },
+		set: func(s *panelSettings, v int) { s.audio.soundSplit = v }},
+	// The states NVDA+Alt+S cycles through (includedSoundSplitModes).
+	{kind: ctlCheckList, label: soundSplitModesLabel, choices: soundSplitChoices,
+		get: func(s panelSettings) int { return soundSplitModesOf(s.audio) },
+		set: func(s *panelSettings, v int) { setSoundSplitModes(&s.audio, v) }},
+	// A SelectOnFocusSpinCtrl, audioAwakeTime's range in configSpec.
+	inertSpin("", "Time to &keep audio device awake after speech (seconds)", 0, 3600, preset.NVDAAudioAwakeTime),
 }
 
 // keyboardCtls are KeyboardSettingsPanel's controls.
@@ -785,7 +844,9 @@ func advancedSaves(p *settingsPage) bool {
 // them (nil: always). A panel whose onSave writes every control, changed or
 // not, has saveAll (the Math panel: one control writing two settings, an
 // option it can't show written as the one it shows); the others write those
-// changed. Its description is in context descriptionCtx.
+// changed. Its description is in context descriptionCtx. A panel whose
+// isValid can refuse has invalid, giving the message and option its
+// _validationErrorMessageBox names ("" when it can be saved).
 type settingsPanelInfo struct {
 	title, titleCtx, description string
 	descriptionCtx               string
@@ -793,14 +854,43 @@ type settingsPanelInfo struct {
 	ctls                         []panelCtl
 	saves                        func(p *settingsPage) bool
 	saveAll                      bool
+	invalid                      func(p *settingsPage) (message, option string)
+}
+
+// checkedCount is how many items check list box label checks in p.
+func checkedCount(p *settingsPage, label string) int {
+	n := 0
+	for v := p.vals[ctlIndex(p.ctls, label)]; v != 0; v &= v - 1 {
+		n++
+	}
+	return n
+}
+
+// speechInvalid is VoiceSettingsPanel.isValid: fewer than two speech modes.
+func speechInvalid(p *settingsPage) (string, string) {
+	if checkedCount(p, speechModesLabel) >= 2 {
+		return "", ""
+	}
+	return "At least two speech modes have to be checked.", "Modes available in the Cycle speech mode command"
+}
+
+// audioInvalid is AudioPanel.isValid: no sound split mode (sound split
+// being available).
+func audioInvalid(p *settingsPage) (string, string) {
+	if checkedCount(p, soundSplitModesLabel) >= 1 {
+		return "", ""
+	}
+	return "At least one sound split mode has to be checked.", "Modes available in the 'Cycle sound split mode' command"
 }
 
 // settingsPanels are the categories, in the categories list's order.
 var settingsPanels = [panelCount]settingsPanelInfo{
-	panelGeneral:          {title: "General", ctls: generalCtls},
-	panelSpeech:           {title: "Speech", ctls: speechCtls},
-	panelBraille:          {title: "Braille"},
-	panelAudio:            {title: "Audio"},
+	panelGeneral: {title: "General", ctls: generalCtls},
+	panelSpeech:  {title: "Speech", ctls: speechCtls, invalid: speechInvalid},
+	panelBraille: {title: "Braille"},
+	// AudioPanel.onSave writes the sound split and ducking settings, changed
+	// or not.
+	panelAudio:            {title: "Audio", ctls: audioCtls, saveAll: true, invalid: audioInvalid},
 	panelPrivacy:          {title: "Privacy and Security"},
 	panelVision:           {title: "Vision", description: "Configure visual aids."},
 	panelMagnifier:        {title: "Magnifier"},
@@ -872,6 +962,9 @@ type panelMessage struct {
 type settingsPanel struct {
 	kind  settingsPanelKind // the category shown
 	pages map[settingsPanelKind]*settingsPage
+	// shown are the categories pages has, in the order they were first
+	// shown (catIdToInstanceMap's), the order _validateAllPanels checks.
+	shown []settingsPanelKind
 	// ctls, vals and sel are the shown panel's (its page's).
 	ctls  []panelCtl
 	vals  []int
@@ -888,8 +981,8 @@ type settingsPanel struct {
 	voiceDict string
 }
 
-// settingsPanelKey is the panel key k opens (NVDA+Control+G, V, K, M, O, B
-// or D), if any.
+// settingsPanelKey is the panel key k opens (NVDA+Control+G, V, U, W, K, M,
+// O, B or D), if any.
 func settingsPanelKey(k key) (settingsPanelKind, bool) {
 	if !k.nvda || !k.ctrl || k.shift || k.alt || k.meta {
 		return 0, false
@@ -899,6 +992,10 @@ func settingsPanelKey(k key) (settingsPanelKind, bool) {
 		return panelGeneral, true
 	case "v":
 		return panelSpeech, true
+	case "u":
+		return panelAudio, true
+	case "w":
+		return panelMagnifier, true
 	case "k":
 		return panelKeyboard, true
 	case "m":
@@ -915,7 +1012,8 @@ func settingsPanelKey(k key) (settingsPanelKind, bool) {
 
 // panelSettingsOf are NVDA's settings now, as the panels read them.
 func panelSettingsOf(st *nvdaState) panelSettings {
-	return panelSettings{NVDASettings: st.settings, layout: st.layout, speechModes: slices.Clone(st.speechCycle), logon: st.logon}
+	return panelSettings{NVDASettings: st.settings, layout: st.layout, speechModes: slices.Clone(st.speechCycle), logon: st.logon,
+		audio: st.audio}
 }
 
 // voiceDictFile is the voice's speech dictionary's file name, as the Speech
@@ -942,7 +1040,11 @@ func openSettingsPanel(a *announcer, kind settingsPanelKind) {
 // settingsPanelOpened is the result for the agent of opening NVDA's
 // settings dialog on panel kind.
 func settingsPanelOpened(kind settingsPanelKind) string {
-	return "NVDA opened its settings dialog on its " + settingsPanels[kind].title + " panel: keys go to it (Tab and Shift+Tab between the categories list, the panel's controls and the buttons; arrows in the categories list, or Control+Tab, switch panels; Space toggles a check box or a check list item, arrows change a combo box, a spin control or a slider (a slider also takes PageUp / PageDown and Home / End) or move in a check list; Enter is OK, applying the settings without saving them (NVDA+Control+C saves), Escape is Cancel, dropping them)."
+	note := ""
+	if len(settingsPanels[kind].ctls) == 0 {
+		note = " (none of that panel's controls is simulated: focus is on the categories list)"
+	}
+	return "NVDA opened its settings dialog on its " + settingsPanels[kind].title + " panel" + note + ": keys go to it (Tab and Shift+Tab between the categories list, the panel's controls and the buttons; arrows in the categories list, or Control+Tab, switch panels; Space toggles a check box or a check list item, arrows change a combo box, a spin control or a slider (a slider also takes PageUp / PageDown and Home / End) or move in a check list; Enter is OK, applying the settings without saving them (NVDA+Control+C saves), Escape is Cancel, dropping them)."
 }
 
 // showPanel shows category kind's panel, made from the settings the dialog
@@ -957,6 +1059,7 @@ func showPanel(d *settingsPanel, kind settingsPanelKind) {
 			p.sel = append(p.sel, 0) // Select(0)
 		}
 		d.pages[kind] = p
+		d.shown = append(d.shown, kind)
 	}
 	d.kind, d.ctls, d.vals, d.sel = kind, p.ctls, p.vals, p.sel
 }
@@ -1505,26 +1608,28 @@ func spinKey(a *announcer, d *settingsPanel, c panelCtl, k key, name string) str
 }
 
 // invalidPanel is the message box NVDA shows when a panel shown can't be
-// saved (_validateAllPanels; VoiceSettingsPanel.isValid: fewer than two
-// speech modes), nil when all can.
-func invalidPanel(loc *nvdalocale.Locale, d *settingsPanel) *panelMessage {
-	p, ok := d.pages[panelSpeech]
-	if !ok {
-		return nil
+// saved (_validateAllPanels, the first panel in the order they were shown
+// whose isValid refuses: VoiceSettingsPanel's fewer than two speech modes,
+// AudioPanel's no sound split mode), with its message in English for the
+// agent; nil when all can.
+func invalidPanel(loc *nvdalocale.Locale, d *settingsPanel) (*panelMessage, string) {
+	for _, kind := range d.shown {
+		invalid := settingsPanels[kind].invalid
+		if invalid == nil {
+			continue
+		}
+		msg, option := invalid(d.pages[kind])
+		if msg == "" {
+			continue
+		}
+		text := nvdalocale.TNamed(loc, "", "{message}\n\nCategory: \"{category}\"\nOption: \"{option}\"", map[string]string{
+			"message":  nvdalocale.T(loc, "", msg),
+			"category": panelTitle(loc, kind),
+			"option":   nvdalocale.T(loc, "", option),
+		})
+		return &panelMessage{title: nvdalocale.T(loc, "", "Invalid configuration"), text: text}, msg
 	}
-	n := 0
-	for v := p.vals[ctlIndex(p.ctls, speechModesLabel)]; v != 0; v &= v - 1 {
-		n++
-	}
-	if n >= 2 {
-		return nil
-	}
-	text := nvdalocale.TNamed(loc, "", "{message}\n\nCategory: \"{category}\"\nOption: \"{option}\"", map[string]string{
-		"message":  nvdalocale.T(loc, "", "At least two speech modes have to be checked."),
-		"category": panelTitle(loc, panelSpeech),
-		"option":   nvdalocale.T(loc, "", "Modes available in the Cycle speech mode command"),
-	})
-	return &panelMessage{title: nvdalocale.T(loc, "", "Invalid configuration"), text: text}
+	return nil, ""
 }
 
 // savedSettings are s with d's panels saved (onSave): each control whose
@@ -1549,12 +1654,13 @@ func savedSettings(s panelSettings, d *settingsPanel) panelSettings {
 	return s
 }
 
-// saveSettingsPanel saves d's panels to NVDA's settings, keyboard layout and
-// speech modes. The Math panel, when shown, then gives MathCAT the math
-// settings anew (its onSave's MathCATUserPreferences.fromNVDAConfig().apply()).
+// saveSettingsPanel saves d's panels to NVDA's settings, keyboard layout,
+// speech modes and audio state. The Math panel, when shown, then gives
+// MathCAT the math settings anew (its onSave's
+// MathCATUserPreferences.fromNVDAConfig().apply()).
 func saveSettingsPanel(st *nvdaState, d *settingsPanel) {
 	s := savedSettings(panelSettingsOf(st), d)
-	st.settings, st.layout, st.speechCycle, st.logon = s.NVDASettings, s.layout, s.speechModes, s.logon
+	st.settings, st.layout, st.speechCycle, st.logon, st.audio = s.NVDASettings, s.layout, s.speechModes, s.logon, s.audio
 	if _, ok := d.pages[panelMath]; ok {
 		applyMathSettings(st)
 	}
@@ -1568,9 +1674,10 @@ func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) stri
 	st := a.nvda
 	name := settingsPanelName(d)
 	if ok {
-		if m := invalidPanel(localeOf(a), d); m != nil {
+		if m, why := invalidPanel(localeOf(a), d); m != nil {
 			openPanelMessage(a, d, m)
-			return "NVDA didn't save: its \"" + m.title + "\" message box says at least two speech modes have to be checked (Enter closes it, back in the dialog)."
+			why = strings.ToLower(why[:1]) + strings.TrimSuffix(why[1:], ".")
+			return "NVDA didn't save: its \"" + m.title + "\" message box says " + why + " (Enter closes it, back in the dialog)."
 		}
 		saveSettingsPanel(st, d)
 	}
