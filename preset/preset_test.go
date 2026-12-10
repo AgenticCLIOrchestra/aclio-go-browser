@@ -452,10 +452,15 @@ func TestDescribeAnnouncementSpeechMode(t *testing.T) {
 			{Symbol: "!", Action: "skip"},
 			{Symbol: "ab", Action: VoiceOverPunctuationRemove},
 			{Symbol: "*", Action: VoiceOverPunctuationRemove},
+			{Symbol: "a", Action: VoiceOverPunctuationRemove},
+			{Symbol: " ", Action: VoiceOverPunctuationRemove},
+			{Symbol: "\u2764\ufe0f", Action: VoiceOverPunctuationIgnore},
+			{Symbol: "\u2764", Action: VoiceOverPunctuationRemove},
 		}},
 		{Name: "Code"},
 		{Name: " "},
 		{Name: "All"},
+		{Name: " Pad "},
 	}
 	err := Validate(punct)
 	if err == nil {
@@ -468,6 +473,10 @@ func TestDescribeAnnouncementSpeechMode(t *testing.T) {
 		`VoiceOverPunctuationGroups[0].Entries[2]: unknown action "skip"`,
 		`VoiceOverPunctuationGroups[0].Entries[3]: symbol "ab" is not one character`,
 		`VoiceOverPunctuationGroups[0].Entries[4]: duplicate symbol "*"`,
+		`Entries[5]: symbol "a" is not punctuation or a symbol`,
+		`Entries[6]: symbol " " is not punctuation or a symbol`,
+		`Entries[8]: duplicate symbol`,
+		`VoiceOverPunctuationGroups[4]: name " Pad " has leading or trailing white space`,
 		`VoiceOverPunctuationGroups[1]: duplicate name "Code"`,
 		`VoiceOverPunctuationGroups[2]: empty name`,
 		`VoiceOverPunctuationGroups[3]: name "All" is a built-in punctuation level`,

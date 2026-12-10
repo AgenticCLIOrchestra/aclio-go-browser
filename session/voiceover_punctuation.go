@@ -239,7 +239,7 @@ func voPunctuationGroup(level preset.VoiceOverPunctuation, groups []preset.Voice
 	}
 	entries := make(map[rune]preset.VoiceOverPunctuationEntry, len(g.Entries))
 	for _, e := range g.Entries {
-		if rs := []rune(e.Symbol); len(rs) == 1 {
+		if rs := []rune(preset.VoiceOverPunctuationSymbol(e.Symbol)); len(rs) == 1 {
 			entries[rs[0]] = e
 		}
 	}
@@ -278,7 +278,7 @@ func voiceOverSymbols(lang preset.Language, text string, level preset.VoiceOverP
 		return i
 	}
 	for i := 0; i < len(rs); {
-		r := rs[i]
+		start, r := i, rs[i]
 		name, n := voEmoji(rs, i)
 		e, entry := entries[r]
 		if n > 1 && !(n == 2 && (rs[i+1] == '️' || rs[i+1] == '︎')) {
@@ -327,7 +327,7 @@ func voiceOverSymbols(lang preset.Language, text string, level preset.VoiceOverP
 			out.WriteByte(' ')
 		}
 		space, lastSpace = false, unicode.IsSpace(r)
-		out.WriteRune(r)
+		out.WriteString(string(rs[start:i]))
 	}
 	return out.String()
 }

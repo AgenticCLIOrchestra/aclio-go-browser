@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -78,25 +79,30 @@ func validateVoiceOverPunctuationGroups(p Preset) []error {
 			errs = append(errs, fmt.Errorf("%s: empty name", field))
 		case slices.ContainsFunc(VoiceOverPunctuations(), func(l VoiceOverPunctuation) bool { return strings.EqualFold(string(l), name) }):
 			errs = append(errs, fmt.Errorf("%s: name %q is a built-in punctuation level", field, g.Name))
-		case seen[g.Name]:
+		case name != g.Name:
+			errs = append(errs, fmt.Errorf("%s: name %q has leading or trailing white space", field, g.Name))
+		case seen[name]:
 			errs = append(errs, fmt.Errorf("%s: duplicate name %q", field, g.Name))
 		}
-		seen[g.Name] = true
+		seen[strings.TrimSpace(g.Name)] = true
 		if g.Base != "" && !slices.Contains(VoiceOverPunctuations(), g.Base) {
 			errs = append(errs, fmt.Errorf("%s: unknown base %q (all, some or none)", field, g.Base))
 		}
 		symbols := map[string]bool{}
 		for j, e := range g.Entries {
 			ef := fmt.Sprintf("%s.Entries[%d]", field, j)
+			sym := VoiceOverPunctuationSymbol(e.Symbol)
 			switch {
 			case e.Symbol == "":
 				errs = append(errs, fmt.Errorf("%s: empty symbol", ef))
-			case utf8.RuneCountInString(e.Symbol) != 1:
+			case utf8.RuneCountInString(sym) != 1:
 				errs = append(errs, fmt.Errorf("%s: symbol %q is not one character", ef, e.Symbol))
-			case symbols[e.Symbol]:
+			case strings.ContainsFunc(sym, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsSpace(r) }):
+				errs = append(errs, fmt.Errorf("%s: symbol %q is not punctuation or a symbol", ef, e.Symbol))
+			case symbols[sym]:
 				errs = append(errs, fmt.Errorf("%s: duplicate symbol %q", ef, e.Symbol))
 			}
-			symbols[e.Symbol] = true
+			symbols[sym] = true
 			switch {
 			case !slices.Contains(VoiceOverPunctuationActions(), e.Action):
 				errs = append(errs, fmt.Errorf("%s: unknown action %q (ignore, replace or remove)", ef, e.Action))
@@ -106,4 +112,10 @@ func validateVoiceOverPunctuationGroups(p Preset) []error {
 		}
 	}
 	return errs
+}
+
+// VoiceOverPunctuationSymbol is symbol without a trailing emoji variation
+// selector (U+FE0E or U+FE0F), as emoji are typed or pasted.
+func VoiceOverPunctuationSymbol(symbol string) string {
+	return strings.TrimRight(symbol, "\uFE0E\uFE0F")
 }
