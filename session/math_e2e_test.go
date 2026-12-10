@@ -66,6 +66,26 @@ func TestE2EMath(t *testing.T) {
 		}
 	}
 
+	// A part with parts of its own is a group, left as one: "out of group".
+	do(t, b, js(`document.querySelector('p:nth-of-type(2)').insertAdjacentHTML('afterend',
+		'<p id="nest"><math><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>+</mo><mn>1</mn></math></p>')`))
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"here"}},
+		{"VO+ArrowRight", []string{"math", "a over b plus 1", onPage("math"), mathHint}},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "a over b", "You are currently on a group, inside of math.", "To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "a"}},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of group"}},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of math"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); len(nvda) != 0 || !reflect.DeepEqual(vo, s.want) {
+			t.Errorf("%s: VoiceOver %q (NVDA %q), want %q", s.key, vo, nvda, s.want)
+		}
+	}
+	do(t, b, js(`document.getElementById('nest').remove()`))
+
 	// Browse mode, off math, then on the <math>: one line, MathCAT's
 	// ClearSpeak ("x" said as a character, then "squared"), its role left
 	// out by line.

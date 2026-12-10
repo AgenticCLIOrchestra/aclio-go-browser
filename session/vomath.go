@@ -17,9 +17,11 @@ import (
 // gives the Mac the structure VoiceOver reads (ax_platform_node_cocoa.mm:
 // AXMathBase, AXMathSuperscript, AXMathSubscript, AXMathFractionNumerator /
 // Denominator, AXMathRootRadicand / Index, AXMathUnder / Over,
-// AXMathPostscripts / Prescripts, and math subroles), and Mac users drill
-// into an equation with VO-Shift-Down Arrow and out with VO-Shift-Up Arrow
-// (https://support.apple.com/guide/voiceover/cpvokys07/mac).
+// AXMathPostscripts / Prescripts, and math subroles). VO-Shift-Down /
+// VO-Shift-Up, VoiceOver's interaction commands
+// (https://support.apple.com/guide/voiceover/cpvokys07/mac), are assumed to
+// enter and leave an equation's parts (low confidence: Apple documents no
+// Mac math navigation).
 //
 //   - A <math> (Chromium's MathMLMath) is one item, said "math", then its
 //     expression in words (voMathExpr): x² is "x squared", a fraction "a over

@@ -3208,7 +3208,13 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if _, err := voFocus(a, t, g); err != nil {
 			return nil, err
 		}
-		if w := voRoleWords(a, t, g); w != "" {
+		w := voRoleWords(a, t, g)
+		if w == "" && voMathOf(t, g) >= 0 {
+			// A part of a math with parts of its own (a fraction, root, row),
+			// which the hint calls a group: low confidence.
+			w = "group"
+		}
+		if w != "" {
 			sayVOOwn(a, "out of "+w)
 		}
 		return msg(voHandled)

@@ -2515,8 +2515,9 @@ VoiceOver reads math its own way, not with MathCAT (whose speech is NVDA's; NVDA
 aloud math equations … encoded using MathML on the web" and "announces 'math' before it begins reading an equation"
 ([iOS help](https://help.apple.com/ipod-touch/7/en.lproj/iphb89056596.html)); Chromium gives the Mac the structure
 (`AXMathBase`, `AXMathSuperscript`, `AXMathSubscript`, `AXMathFractionNumerator` / `Denominator`, `AXMathRootRadicand` /
-`Index`, `AXMathUnder` / `Over`, `AXMathPostscripts` / `Prescripts`, in `ax_platform_node_cocoa.mm`), and Mac users go
-into an equation with VO-Shift-Down Arrow and out with VO-Shift-Up Arrow (`session/vomath.go`):
+`Index`, `AXMathUnder` / `Over`, `AXMathPostscripts` / `Prescripts`, in `ax_platform_node_cocoa.mm`). VO-Shift-Down /
+VO-Shift-Up, VoiceOver's [interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac), are assumed
+to enter and leave an equation's parts (low confidence: Apple documents no Mac math navigation) (`session/vomath.go`):
 - A `<math>` is one item, said "math", then its expression in words: a superscript 2 "squared", 3 "cubed", any other
   "to the power of n"; a fraction "a over b"; a square root "square root of …" (an `<mroot>` with index 3 "cube root of
   …", any other "root with index n of …"); a subscript "sub" ("z sub 1"); an under- or overscript "under" / "over";
@@ -2532,7 +2533,7 @@ into an equation with VO-Shift-Down Arrow and out with VO-Shift-Up Arrow (`sessi
   has it: "x", then "squared"; a fraction's "a", then "over b"; a subscript "sub 1"; a root's index "index 3". A part
   with parts of its own (a fraction, root, script or row) is a group ("You are currently on a group, inside of math."):
   VO+Shift+ArrowDown goes one level deeper, and **VO+Shift+ArrowUp** back out (`(sound: stop interacting)`, then "out
-  of math" leaving the `<math>` itself).
+  of group" leaving such a part (low confidence), "out of math" leaving the `<math>` itself).
 - Apple publishes none of the Mac's math words, so all of them ("squared", "cubed", "to the power of", "over", "square
   root of", "sub", …) are low confidence, kept in one table (`voWords` in `session/voiceover.go`) to be corrected. A
   `role="math"` element is as before ("math" alone; VoiceOver doesn't read `data-mathml`).
