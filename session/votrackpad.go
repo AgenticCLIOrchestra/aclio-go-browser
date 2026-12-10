@@ -33,6 +33,7 @@ const (
 	voTrackpadReadTop                         // the page from the top, as VO-A reads
 	voTrackpadEscape                          // Escape
 	voTrackpadNone                            // no simulated effect beyond cutting speech off
+	voTrackpadSpeakItem                       // the item in the VoiceOver cursor, or the blank-area sound
 )
 
 // voTrackpadCommand is the command a gesture is: its kind, the VO key it
@@ -45,22 +46,22 @@ type voTrackpadCommand struct {
 }
 
 // voTrackpadCommands are the gestures' commands, one per action.VOGestures,
-// in Apple's words.
+// with what Apple's table says each does (paraphrased where not quoted).
 var voTrackpadCommands = map[action.VOGestureName]voTrackpadCommand{
 	// General.
-	action.VOGestureVORotateClockwise:        {voTrackpadOn, "", "turn on trackpad gesture control"},
-	action.VOGestureVORotateCounterclockwise: {voTrackpadOff, "", "turn off trackpad gesture control"},
+	action.VOGestureVORotateClockwise:        {voTrackpadOn, "", "turn on the option to control VoiceOver with trackpad gestures"},
+	action.VOGestureVORotateCounterclockwise: {voTrackpadOff, "", "turn off the option to control VoiceOver with trackpad gestures"},
 	action.VOGestureThreeFingerDoubleTap:     {voTrackpadNone, "", "mute or unmute VoiceOver"},
 	action.VOGestureThreeFingerTripleTap:     {voTrackpadNone, "", "turn the screen curtain on or off"},
 	// Navigation.
 	action.VOGestureFlickRight:            {voTrackpadKey, "VO+ArrowRight", "move to the next item"},
 	action.VOGestureFlickLeft:             {voTrackpadKey, "VO+ArrowLeft", "move to the previous item"},
-	action.VOGestureThreeFingerFlickRight: {voTrackpadNone, "", "scroll"},
-	action.VOGestureThreeFingerFlickLeft:  {voTrackpadNone, "", "scroll"},
+	action.VOGestureThreeFingerFlickRight: {voTrackpadNone, "", "move content or the scroll bar"},
+	action.VOGestureThreeFingerFlickLeft:  {voTrackpadNone, "", "move content or the scroll bar"},
 	// Interaction.
-	action.VOGestureTouch:                {voTrackpadKey, "VO+Fn+F5", "speak the item under your finger"},
-	action.VOGestureTap:                  {voTrackpadKey, "VO+Fn+F5", "speak the item under your finger"},
-	action.VOGestureDrag:                 {voTrackpadKey, "VO+Fn+F5", "speak the item under your finger"},
+	action.VOGestureTouch:                {voTrackpadSpeakItem, "", "speak the item in the VoiceOver cursor or, if there isn't an item, play a sound effect to indicate a blank area"},
+	action.VOGestureTap:                  {voTrackpadSpeakItem, "", "speak the item in the VoiceOver cursor or, if there isn't an item, play a sound effect to indicate a blank area"},
+	action.VOGestureDrag:                 {voTrackpadSpeakItem, "", "speak the item in the VoiceOver cursor or, if there isn't an item, play a sound effect to indicate a blank area"},
 	action.VOGestureDoubleTap:            {voTrackpadKey, "VO+Space", "select an item"},
 	action.VOGestureSplitTap:             {voTrackpadKey, "VO+Space", "select an item"},
 	action.VOGestureTwoFingerFlickRight:  {voTrackpadKey, "VO+Shift+ArrowDown", "start interacting with an item"},
@@ -68,8 +69,8 @@ var voTrackpadCommands = map[action.VOGestureName]voTrackpadCommand{
 	action.VOGestureThreeFingerFlickDown: {voTrackpadNone, "", "scroll one page"},
 	action.VOGestureThreeFingerFlickUp:   {voTrackpadNone, "", "scroll one page"},
 	action.VOGestureTwoFingerScrub:       {voTrackpadEscape, "Escape", "Escape"},
-	action.VOGestureFlickDown:            {voTrackpadRotorStep, "VO+ArrowDown", "move to the next item by the rotor (on a slider or stepper: decrease it)"},
-	action.VOGestureFlickUp:              {voTrackpadRotorStep, "VO+ArrowUp", "move to the previous item by the rotor (on a slider or stepper: increase it)"},
+	action.VOGestureFlickDown:            {voTrackpadRotorStep, "VO+ArrowDown", "move to the next item by the rotor (VO+Command+ArrowDown); on a slider or stepper, decrease it"},
+	action.VOGestureFlickUp:              {voTrackpadRotorStep, "VO+ArrowUp", "move to the previous item by the rotor (VO+Command+ArrowUp); on a slider or stepper, increase it"},
 	// Text.
 	action.VOGestureTwoFingerFlickUp:   {voTrackpadReadTop, "VO+A", "read the current page, starting at the top"},
 	action.VOGestureTwoFingerFlickDown: {voTrackpadKey, "VO+A", "read from the VoiceOver cursor to the end of the current page"},
@@ -77,8 +78,8 @@ var voTrackpadCommands = map[action.VOGestureName]voTrackpadCommand{
 	action.VOGestureTwoFingerTap:       {voTrackpadNone, "", "pause or resume speaking"},
 	action.VOGestureTripleTap:          {voTrackpadKey, "VO+Fn+F3", "describe what's in the VoiceOver cursor"},
 	// Rotor.
-	action.VOGestureRotateClockwise:        {voTrackpadKey, "VO+Command+ArrowRight", "change the rotor"},
-	action.VOGestureRotateCounterclockwise: {voTrackpadKey, "VO+Command+ArrowLeft", "change the rotor"},
+	action.VOGestureRotateClockwise:        {voTrackpadKey, "VO+Command+ArrowRight", "change the rotor settings"},
+	action.VOGestureRotateCounterclockwise: {voTrackpadKey, "VO+Command+ArrowLeft", "change the rotor settings"},
 }
 
 // voTrackpadNotSimulated is why a voTrackpadNone gesture does nothing
@@ -131,7 +132,7 @@ func voiceOverGesture(b *Browser, g action.VOGestureName) (*string, error) {
 	if err != nil || res == nil {
 		return res, err
 	}
-	s := fmt.Sprintf("Trackpad Commander, %s (Apple: %s): %s", g, cmd.what, *res)
+	s := fmt.Sprintf("Trackpad Commander, %s (%s): %s", g, cmd.what, *res)
 	return &s, nil
 }
 
@@ -195,12 +196,27 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 				return res, err
 			}
 		}
-		buf, err := voBuf(a)
+		// Else the rotor's step, as the VO key it is (silent past the
+		// last item, as VO+Command+ArrowDown is).
+		rk := "VO+Command+ArrowUp"
+		if cmd.key == "VO+ArrowDown" {
+			rk = "VO+Command+ArrowDown"
+		}
+		_, res, err := voKey(a, parseKey(rk))
+		return res, err
+	case voTrackpadSpeakItem:
+		// Apple: speak the item in the VoiceOver cursor, else a sound
+		// for a blank area.
+		said, ok, err := voCursorItemSpeech(a)
 		if err != nil {
 			return nil, err
 		}
-		res, err := voRotorStep(a, buf, cmd.key == "VO+ArrowDown", true)
-		return &res, err
+		if !ok {
+			sayVO(a, voSoundBlank)
+			return msg("The VoiceOver cursor is on no item: VoiceOver played the blank-area sound. The gesture reached neither NVDA nor the page.")
+		}
+		sayVO(a, said...)
+		return msg("VoiceOver described the item in its cursor, with its state. The gesture reached neither NVDA nor the page.")
 	case voTrackpadReadTop:
 		// VO-A from before the page's first item: the cursor leaves its
 		// item (and the focus it would follow), and reads on from the top.

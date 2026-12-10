@@ -95,9 +95,9 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	if vo := step(action.VOGestureTwoFingerFlickDown, "VO+A"); len(vo) < 2 || vo[0] != "list" || !reflect.DeepEqual(vo[len(vo)-2:], []string{"End", "heading level 2"}) {
 		t.Errorf("twoFingerFlickDown: VoiceOver %q, want it reading to the last heading", vo)
 	}
-	// A flick down past the rotor's last item: the not-found sound.
-	if _, vo, _ := browseStep(t, gest, voGesture(action.VOGestureFlickDown)); !reflect.DeepEqual(vo, []string{voSoundNotFound}) {
-		t.Errorf("flickDown past the last heading: VoiceOver %q, want %q", vo, voSoundNotFound)
+	// A flick down past the rotor's last item: silent, as VO+Command+ArrowDown is.
+	if _, vo, _ := browseStep(t, gest, voGesture(action.VOGestureFlickDown)); len(vo) != 0 {
+		t.Errorf("flickDown past the last heading: VoiceOver %q, want nothing said", vo)
 	}
 	// Two-finger flick up reads the page from the top, as VO-A from before its
 	// first item.

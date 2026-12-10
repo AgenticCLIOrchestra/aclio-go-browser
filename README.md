@@ -875,12 +875,12 @@ does nothing, and the action's result says VoiceOver is off.
   gesture runs the handler of the VO key whose command Apple gives it (`session/votrackpad.go`), so its words and
   sounds are that key's:
   - `flickRight` / `flickLeft`: VO+ArrowRight / VO+ArrowLeft, the next / previous item.
-  - `touch`, `tap`, `drag`: VO+Fn+F5, the item under the mouse pointer (the finger).
+  - `touch`, `tap`, `drag`: speak the item in the VoiceOver cursor, or play `(sound: blank area)` when it is on no item (Apple: "play a sound effect to indicate a blank area"; the sound's name is a guess).
   - `doubleTap`, `splitTap`: VO+Space. `twoFingerFlickRight` / `twoFingerFlickLeft`: VO+Shift+ArrowDown /
     VO+Shift+ArrowUp, start / stop interacting (`(sound: interact)` / `(sound: stop interacting)`).
   - `twoFingerRotateClockwise` / `twoFingerRotateCounterclockwise`: VO+Command+ArrowRight / ArrowLeft, the rotor's next
     / previous list, said. `flickDown` / `flickUp`: the rotor's next / previous item, as VO+Command+ArrowDown /
-    ArrowUp, with `(sound: not found)` when there is none; on a slider or stepper VoiceOver interacts with, VO+ArrowDown
+    ArrowUp (silent when there is none, as the keys are); on a slider or stepper VoiceOver interacts with, VO+ArrowDown
     / VO+ArrowUp, which decrease / increase it.
   - `twoFingerFlickDown`: VO+A, from the cursor to the end. `twoFingerFlickUp`: the page from the top, as VO+A reads
     from before its first item. `threeFingerTap`: VO+Shift+W, what is in view. `tripleTap`: VO+Fn+F3.

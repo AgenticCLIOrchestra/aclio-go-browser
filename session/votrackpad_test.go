@@ -27,7 +27,7 @@ func TestVOTrackpadCommands(t *testing.T) {
 			t.Errorf("%s: kind %d, reason given %v", g, cmd.kind, why)
 		}
 		switch cmd.kind {
-		case voTrackpadOn, voTrackpadOff, voTrackpadNone:
+		case voTrackpadOn, voTrackpadOff, voTrackpadNone, voTrackpadSpeakItem:
 			if cmd.key != "" {
 				t.Errorf("%s: key %q, want none", g, cmd.key)
 			}
@@ -46,9 +46,9 @@ func TestVOTrackpadCommands(t *testing.T) {
 		action.VOGestureFlickLeft:              "VO+ArrowLeft",
 		action.VOGestureDoubleTap:              "VO+Space",
 		action.VOGestureSplitTap:               "VO+Space",
-		action.VOGestureTouch:                  "VO+Fn+F5",
-		action.VOGestureTap:                    "VO+Fn+F5",
-		action.VOGestureDrag:                   "VO+Fn+F5",
+		action.VOGestureTouch:                  "",
+		action.VOGestureTap:                    "",
+		action.VOGestureDrag:                   "",
 		action.VOGestureTwoFingerFlickRight:    "VO+Shift+ArrowDown",
 		action.VOGestureTwoFingerFlickLeft:     "VO+Shift+ArrowUp",
 		action.VOGestureTwoFingerFlickDown:     "VO+A",
@@ -71,6 +71,7 @@ func TestVOTrackpadCommands(t *testing.T) {
 		action.VOGestureFlickDown:                voTrackpadRotorStep,
 		action.VOGestureFlickUp:                  voTrackpadRotorStep,
 		action.VOGestureTwoFingerFlickUp:         voTrackpadReadTop,
+		action.VOGestureTouch:                    voTrackpadSpeakItem,
 		action.VOGestureTwoFingerFlickDown:       voTrackpadKey,
 		action.VOGestureThreeFingerDoubleTap:     voTrackpadNone, // mute
 		action.VOGestureThreeFingerTripleTap:     voTrackpadNone, // screen curtain

@@ -272,6 +272,8 @@ const (
 	// nothing.
 	voSoundNotFound = "(sound: not found)"
 	// voSoundBoundary is played when the cursor can't move past an edge.
+	// voSoundBlank: a touch on a blank area (Apple: "play a sound effect to indicate a blank area").
+	voSoundBlank = "(sound: blank area)"
 	voSoundBoundary = "(sound: boundary)"
 	// voSoundInteract / voSoundStopInteracting are played on starting /
 	// stopping interaction (VO-Shift-Down / VO-Shift-Up), before what is

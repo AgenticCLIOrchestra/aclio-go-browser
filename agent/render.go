@@ -965,11 +965,11 @@ VO+ArrowLeft, "doubleTap" or "splitTap" VO+Space, "twoFingerFlickRight" /
 "twoFingerFlickLeft" VO+Shift+ArrowDown / VO+Shift+ArrowUp (start / stop
 interacting), "twoFingerRotateClockwise" / "twoFingerRotateCounterclockwise"
 VO+Command+ArrowRight / ArrowLeft (turn the rotor), "flickDown" / "flickUp"
-the rotor's next / previous item ("(sound: not found)" when there is none;
+the rotor's next / previous item (VO+Command+ArrowDown / ArrowUp, silent past the last;
 on a slider or stepper VoiceOver interacts with, VO+ArrowDown / VO+ArrowUp),
 "twoFingerFlickDown" VO+A, "twoFingerFlickUp" reads the page from the top,
-"threeFingerTap" VO+Shift+W, "tripleTap" VO+Fn+F3, "touch", "tap" or "drag"
-VO+Fn+F5 (the item under the mouse pointer), "twoFingerScrub" Escape in
+"threeFingerTap" VO+Shift+W, "tripleTap" VO+Fn+F3, "touch", "tap" or "drag" say
+the item in the VoiceOver cursor (a blank-area sound when none), "twoFingerScrub" Escape in
 VoiceOver's menus, Find field, label field and keyboard help. Muting
 ("threeFingerDoubleTap"), the screen curtain ("threeFingerTripleTap"),
 scrolling (the three-finger flicks) and pausing speech ("twoFingerTap") have
