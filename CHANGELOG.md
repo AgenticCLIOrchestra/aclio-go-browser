@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.245.0] - 2026-12-10
+
+### Added
+- VoiceOver's Trackpad Commander: VoiceOver driven by trackpad gestures, the new `voGesture` action (`{"gesture": "flickRight"}`; `action.VOGestures`, validated in the `action` package; `session/votrackpad.go`). Apple's table (https://support.apple.com/guide/voiceover/vo27992/mac, https://support.apple.com/guide/voiceover/cpvokys10/mac) gives each gesture a command the session already has, and the gesture runs that VO key's handler, so its words and sounds are the key's
+  - Like a VO key, a gesture is heard only while VoiceOver is on (NVDA in focus mode), cuts VoiceOver's speech off, and reaches neither NVDA nor the page: NVDA's feed is empty for every gesture. `action.IsScreenReader` covers it, so `Default` and `Full` leave it out; `Blind` allows it, and `preset.Validate` refuses it without `Perceive.Focused`
+  - Off by default: `voTwoFingerRotateClockwise` (VO with a two-finger rotate clockwise) turns it on, `voTwoFingerRotateCounterclockwise` off, said "Trackpad Commander on" / "Trackpad Commander off" (Apple prints no words for them: low confidence, kept in `voWords` as "Quick Nav on" is). Every other gesture does nothing until it is on
+  - `flickRight` / `flickLeft` are VO+ArrowRight / VO+ArrowLeft; `touch`, `tap`, `drag` VO+Fn+F5; `doubleTap`, `splitTap` VO+Space; `twoFingerFlickRight` / `twoFingerFlickLeft` VO+Shift+ArrowDown / VO+Shift+ArrowUp, with their sounds; `twoFingerRotateClockwise` / `twoFingerRotateCounterclockwise` VO+Command+ArrowRight / ArrowLeft; `flickDown` / `flickUp` the rotor's next / previous item ("(sound: not found)" when there is none), or VO+ArrowDown / VO+ArrowUp on a slider or stepper VoiceOver interacts with; `twoFingerFlickDown` VO+A, `twoFingerFlickUp` the page from the top; `threeFingerTap` VO+Shift+W; `tripleTap` VO+Fn+F3; `twoFingerScrub` Escape to VoiceOver's menus, Find field, label field and keyboard help
+  - Mute (`threeFingerDoubleTap`), the screen curtain (`threeFingerTripleTap`), scrolling (the three-finger flicks) and pausing speech (`twoFingerTap`) have no backing command: they only cut speech off, and the action's result says so
+- `TestVOGestures`, `TestVOTrackpadCommands`, `TestVoiceOverGestureNoAnnouncer` and `TestE2EVoiceOverTrackpadCommander` cover it; README (after arrow-key Quick Nav, the action and preset tables), `agent/SCREEN_READER.md` and the agent's guide (`agent/render.go`) document it
+
 ## [0.244.0] - 2026-12-10
 
 ### Changed

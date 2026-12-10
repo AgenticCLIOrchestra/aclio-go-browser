@@ -45,6 +45,7 @@ var registry = []entry{
 	{TypeReadArtifact, ReadArtifact{}, decodeAs[ReadArtifact], targetNone, true},
 	{TypeListArtifacts, ListArtifacts{}, decodeAs[ListArtifacts], targetNone, true},
 	{TypeNVDAChangeMode, NVDAChangeMode{}, decodeAs[NVDAChangeMode], targetNone, false},
+	{TypeVOGesture, VOGesture{}, decodeAs[VOGesture], targetNone, false},
 }
 
 func decodeAs[T Data](raw json.RawMessage) (Data, error) {
@@ -87,10 +88,10 @@ func ArtifactTypes() []Type {
 }
 
 // IsScreenReader reports whether t acts on the simulated screen readers
-// (nvdaChangeMode) rather than the page. It only makes sense to an agent that
-// hears them.
+// (nvdaChangeMode, voGesture) rather than the page. It only makes sense to an
+// agent that hears them.
 func IsScreenReader(t Type) bool {
-	return t == TypeNVDAChangeMode
+	return t == TypeNVDAChangeMode || t == TypeVOGesture
 }
 
 // Known reports whether t is a built-in Type.

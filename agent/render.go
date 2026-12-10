@@ -158,6 +158,9 @@ func screenReaderText(p preset.Preset) string {
 	if preset.Allows(p, action.TypeNVDAChangeMode) {
 		text += "\n\n" + nvdaModeGuide(p)
 	}
+	if preset.Allows(p, action.TypeVOGesture) {
+		text += "\n\n" + fmt.Sprintf(voiceOverGestureGuide, action.TypeVOGesture)
+	}
 	if preset.Allows(p, action.TypePress) {
 		text += "\n\n" + nvdaEditingGuide + "\n\n" + nvdaReportGuide + "\n\n" + voiceOverReportGuide + "\n\n" + nvdaReviewGuide + "\n\n" + nvdaSettingsKeysGuide +
 			"\n\n" + nvdaElementsListGuide + "\n\n" + voiceOverKeysGuide + "\n\n" + voiceOverRotorGuide + "\n\n" + voiceOverFindGuide
@@ -948,6 +951,29 @@ the date and time, and VO+Tab lets the next key through to the page. Fn plus a
 number key stands in for the function key (VO+Fn+4), and Fn with ArrowLeft /
 ArrowRight / ArrowUp / ArrowDown for Home / End / PageUp / PageDown
 (VO+Fn+ArrowRight is VO+End).`
+
+// voiceOverGestureGuide explains the voGesture action (its type filled in),
+// for a preset that allows it.
+const voiceOverGestureGuide = `The %s action makes a VoiceOver trackpad gesture (VoiceOver's Trackpad
+Commander), heard by VoiceOver alone while NVDA is in "Focus" mode, as a VO+
+key: it cuts VoiceOver's speech off and reaches neither NVDA nor the page.
+Gestures do nothing until "voTwoFingerRotateClockwise" (VO with a two-finger
+rotate clockwise) turns Trackpad Commander on ("Trackpad Commander on");
+"voTwoFingerRotateCounterclockwise" turns it off. Each gesture is a VO key's
+command, said the same: "flickRight" / "flickLeft" VO+ArrowRight /
+VO+ArrowLeft, "doubleTap" or "splitTap" VO+Space, "twoFingerFlickRight" /
+"twoFingerFlickLeft" VO+Shift+ArrowDown / VO+Shift+ArrowUp (start / stop
+interacting), "twoFingerRotateClockwise" / "twoFingerRotateCounterclockwise"
+VO+Command+ArrowRight / ArrowLeft (turn the rotor), "flickDown" / "flickUp"
+the rotor's next / previous item ("(sound: not found)" when there is none;
+on a slider or stepper VoiceOver interacts with, VO+ArrowDown / VO+ArrowUp),
+"twoFingerFlickDown" VO+A, "twoFingerFlickUp" reads the page from the top,
+"threeFingerTap" VO+Shift+W, "tripleTap" VO+Fn+F3, "touch", "tap" or "drag"
+VO+Fn+F5 (the item under the mouse pointer), "twoFingerScrub" Escape in
+VoiceOver's menus, Find field, label field and keyboard help. Muting
+("threeFingerDoubleTap"), the screen curtain ("threeFingerTripleTap"),
+scrolling (the three-finger flicks) and pausing speech ("twoFingerTap") have
+no simulated effect beyond cutting VoiceOver's speech off.`
 
 // nvdaModeGuide explains the nvdaChangeMode action and the modes p allows,
 // for a preset that allows it.

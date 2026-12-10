@@ -110,6 +110,14 @@ type NVDAChangeMode struct {
 	Mode NVDAMode `json:"mode,omitempty" enum:"Focus,Browse,One-key pass-through,Sleep,Input help,Review,Native selection" description:"nvdaChangeMode: NVDA's mode; Focus (the default) keeps VoiceOver on, any other mode turns VoiceOver off"`
 }
 
+// VOGesture makes one of VoiceOver's Trackpad Commander gestures. Like a VO
+// key it reaches VoiceOver alone (heard only while NVDA is in focus mode),
+// never NVDA or the page; every gesture but the one turning Trackpad
+// Commander on does nothing until it is on.
+type VOGesture struct {
+	Gesture VOGestureName `json:"gesture" enum:"voTwoFingerRotateClockwise,voTwoFingerRotateCounterclockwise,threeFingerDoubleTap,threeFingerTripleTap,flickRight,flickLeft,threeFingerFlickRight,threeFingerFlickLeft,touch,tap,drag,doubleTap,splitTap,twoFingerFlickRight,twoFingerFlickLeft,threeFingerFlickDown,threeFingerFlickUp,twoFingerScrub,flickDown,flickUp,twoFingerFlickUp,twoFingerFlickDown,threeFingerTap,twoFingerTap,tripleTap,twoFingerRotateClockwise,twoFingerRotateCounterclockwise" description:"voGesture: a VoiceOver trackpad gesture; voTwoFingerRotateClockwise (VO + two-finger rotate) turns VoiceOver's Trackpad Commander on, voTwoFingerRotateCounterclockwise off"`
+}
+
 // Javascript evaluates Code in the active page.
 type Javascript struct {
 	Code string `json:"code" description:"javascript: script to evaluate in the active page"`
@@ -161,6 +169,7 @@ func (TabOpen) isData()        {}
 func (TabSwitch) isData()      {}
 func (TabClose) isData()       {}
 func (NVDAChangeMode) isData() {}
+func (VOGesture) isData()      {}
 func (Javascript) isData()     {}
 func (Screenshot) isData()     {}
 func (CreateArtifact) isData() {}

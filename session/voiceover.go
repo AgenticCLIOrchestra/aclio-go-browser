@@ -126,6 +126,9 @@ type voState struct {
 	menu *voMenu
 	// arrows and single are arrow-key and single-key Quick Nav.
 	arrows, single bool
+	// trackpad is on while Trackpad Commander, trackpad gesture control,
+	// is (votrackpad.go).
+	trackpad bool
 	// find is the text VoiceOver searched last (VO-G finds it again);
 	// findField is the text of its Find field while it is open (findOpen).
 	find, findField string
@@ -546,24 +549,7 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 			return false, nil, nil
 		}
 	}
-	// VoiceOver takes the key: what it was still saying in the batch is cut
-	// off (interrupt.go).
-	cutOffVO(a, a.batchFrom, len(a.said))
-	if a.vo == nil {
-		a.vo = &voState{}
-	}
-	// Only a new document starts the cursor over (attachAnnouncer,
-	// voPageLoad): a same-page link or a pushState route keeps it, and a fragment moves it
-	// to the element it names, as VoiceOver follows a link into the page.
-	if cur := voCursorOf(a); a.page != nil && a.page.URL() != cur.url {
-		url := a.page.URL()
-		if frag, ok := fragmentMove(cur.url, url); ok {
-			if id := fragmentTarget(a, frag); id != 0 {
-				cur.focus = id
-			}
-		}
-		cur.url = url
-	}
+	voTakeKey(a)
 	// From here on VoiceOver takes the key: Fn with an arrow is the key it
 	// stands for (voFnArrow). Keyboard help names the key as written.
 	raw := k
@@ -603,6 +589,28 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		return ok, msg, err
 	}
 	return voKey(a, k)
+}
+
+// voTakeKey is VoiceOver taking a key (or a trackpad gesture, votrackpad.go),
+// with a's lock held: what it was still saying in the batch is cut off
+// (interrupt.go), and its cursor catches up with the page's URL.
+func voTakeKey(a *announcer) {
+	cutOffVO(a, a.batchFrom, len(a.said))
+	if a.vo == nil {
+		a.vo = &voState{}
+	}
+	// Only a new document starts the cursor over (attachAnnouncer,
+	// voPageLoad): a same-page link or a pushState route keeps it, and a fragment moves it
+	// to the element it names, as VoiceOver follows a link into the page.
+	if cur := voCursorOf(a); a.page != nil && a.page.URL() != cur.url {
+		url := a.page.URL()
+		if frag, ok := fragmentMove(cur.url, url); ok {
+			if id := fragmentTarget(a, frag); id != 0 {
+				cur.focus = id
+			}
+		}
+		cur.url = url
+	}
 }
 
 // voKey handles VO key k with VoiceOver on and a's lock held, as
@@ -4486,6 +4494,8 @@ const (
 // toggle and chooser (vohotspot.go; low confidence); and the sweet spot's
 // confirmation (low confidence); and the custom label field's name
 // (volabel.go; low confidence: Apple prints no words for the dialog); and
+// Trackpad Commander turned on and off (votrackpad.go; low confidence: Apple
+// prints no words for it); and
 // MathML's words, "squared", "over", "square root of", "sub", … (vomath.go;
 // low confidence: Apple publishes none of the Mac's math words).
 var voWords = map[string]string{
@@ -4515,6 +4525,12 @@ var voWords = map[string]string{
 	"findCommandsMenu":        "Find Commands",
 	"notificationsMenu":       "Notifications",
 	"labelField":              "Label",
+
+	// Trackpad Commander turned on / off (VO with a two-finger rotate,
+	// votrackpad.go; low confidence: Apple prints no words for it).
+	"trackpadOn":  "Trackpad Commander on",
+	"trackpadOff": "Trackpad Commander off",
+
 	// VO-T and "When text attributes change" (voattributes.go; low
 	// confidence: Apple publishes no words for them).
 	"point":         "point",

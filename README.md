@@ -126,7 +126,7 @@ Every action has exactly one payload shape, and every JSON name is camelCase.
 | Page          | `wait`, `goTo`, `javascript`                                                                                                                                                                                                                                                                                                                                        |
 | Tabs          | `tabOpen`, `tabSwitch`, `tabClose`                                                                                                                                                                                                                                                                                                                                  |
 | Artifacts     | `screenshot`, `createArtifact`, `readArtifact`, `listArtifacts`: create-only files in the artifacts directory (never edited or overwritten)                                                                                                                                                                                                                         |
-| Screen reader | `nvdaChangeMode`: sets the simulated NVDA's mode (`mode`: `Focus`, the default, `Browse`, `One-key pass-through`, `Sleep`, `Input help`, `Review` or `Native selection`; NVDA's speech mode isn't one of them, see NVDA+S below). Any mode but `Focus` turns VoiceOver off. Only for a preset that perceives the focused element (`preset.Validate` refuses it otherwise); `action.IsScreenReader` tells it apart |
+| Screen reader | `nvdaChangeMode`: sets the simulated NVDA's mode (`mode`: `Focus`, the default, `Browse`, `One-key pass-through`, `Sleep`, `Input help`, `Review` or `Native selection`; NVDA's speech mode isn't one of them, see NVDA+S below). Any mode but `Focus` turns VoiceOver off. Only for a preset that perceives the focused element (`preset.Validate` refuses it otherwise); `action.IsScreenReader` tells it apart. `voGesture`: a VoiceOver trackpad gesture (`gesture`: one of `action.VOGestures`, e.g. `flickRight`), VoiceOver's alone, as a VO key; see Trackpad Commander below. The same rules apply to it |
 
 Elements are picked with a `Target`: a CSS `selector` **or** a viewport `point`, never both.
 
@@ -210,9 +210,9 @@ type Preset struct {
 
 | Preset      | Actions                                                                             | Targeting       | Perceives                                                               |
 |-------------|-------------------------------------------------------------------------------------|-----------------|-------------------------------------------------------------------------|
-| `Default()` | everything except the artifact actions and `nvdaChangeMode` (`javascript` included) | selector, point | screenshot, DOM, tabs                                                   |
-| `Full()`    | everything except `nvdaChangeMode`                                                  | selector, point | screenshot, DOM, tabs                                                   |
-| `Blind()`   | `type`, `press`, `wait`, tabs, `nvdaChangeMode` (not `Sleep`), NVDA+S: talk / on-demand | none            | what two screen readers say, VoiceOver and NVDA (focused element), tabs |
+| `Default()` | everything except the artifact actions, `nvdaChangeMode` and `voGesture` (`javascript` included) | selector, point | screenshot, DOM, tabs                                                   |
+| `Full()`    | everything except `nvdaChangeMode` and `voGesture`                                 | selector, point | screenshot, DOM, tabs                                                   |
+| `Blind()`   | `type`, `press`, `wait`, tabs, `nvdaChangeMode` (not `Sleep`), `voGesture`, NVDA+S: talk / on-demand | none            | what two screen readers say, VoiceOver and NVDA (focused element), tabs |
 | `Motor()`   | `Blind`'s actions plus `goTo`                                                       | none            | screenshot, DOM, tabs                                                   |
 
 **`Blind()` runs on Chromium only.** Any preset that perceives the focused element (`Blind()` and every copy of it, renamed or not) is refused on Firefox: its screen-reader view comes partly from Chromium's own accessibility tree (the computed `role`, the accessible `name`, the `value`, the `description`, the states and properties and the `context`), which Firefox doesn't expose. `Run` refuses before creating any directory or launching the browser; `Loop` refuses before the first turn. `Default()`, `Full()` and `Motor()` run on either browser.
@@ -864,6 +864,34 @@ does nothing, and the action's result says VoiceOver is off.
     the find commands' other letters (X, J, G, M, V, P, E, Q, D, U, K, O; M stays heading of the same level, though
     the community table gives it as item of the same type). They are one table in the code (`voSingleKeys`), and the
     VO+Command find commands keep their letters. Another character key does nothing.
+- **Trackpad Commander** (Apple's [VoiceOver gestures on Mac](https://support.apple.com/guide/voiceover/vo27992/mac)
+  and [trackpad commands](https://support.apple.com/guide/voiceover/cpvokys10/mac)), VoiceOver driven by trackpad
+  gestures: the `voGesture` action, `{"gesture": "flickRight"}`, one of a fixed set of gesture names (validated in the
+  `action` package, `action.VOGestures`; the blind preset allows it). Like a VO key a gesture is heard only while
+  VoiceOver is on (NVDA in focus mode), cuts VoiceOver's speech off, and never reaches NVDA or the page: NVDA's feed is
+  empty for every gesture. It is off by default: `voTwoFingerRotateClockwise` (VO with a two-finger rotate clockwise)
+  turns it on, `voTwoFingerRotateCounterclockwise` off, said "Trackpad Commander on" / "Trackpad Commander off" (Apple
+  prints no words for them: low confidence, kept in `voWords`); every other gesture does nothing until it is on. Each
+  gesture runs the handler of the VO key whose command Apple gives it (`session/votrackpad.go`), so its words and
+  sounds are that key's:
+  - `flickRight` / `flickLeft`: VO+ArrowRight / VO+ArrowLeft, the next / previous item.
+  - `touch`, `tap`, `drag`: VO+Fn+F5, the item under the mouse pointer (the finger).
+  - `doubleTap`, `splitTap`: VO+Space. `twoFingerFlickRight` / `twoFingerFlickLeft`: VO+Shift+ArrowDown /
+    VO+Shift+ArrowUp, start / stop interacting (`(sound: interact)` / `(sound: stop interacting)`).
+  - `twoFingerRotateClockwise` / `twoFingerRotateCounterclockwise`: VO+Command+ArrowRight / ArrowLeft, the rotor's next
+    / previous list, said. `flickDown` / `flickUp`: the rotor's next / previous item, as VO+Command+ArrowDown /
+    ArrowUp, with `(sound: not found)` when there is none; on a slider or stepper VoiceOver interacts with, VO+ArrowDown
+    / VO+ArrowUp, which decrease / increase it.
+  - `twoFingerFlickDown`: VO+A, from the cursor to the end. `twoFingerFlickUp`: the page from the top, as VO+A reads
+    from before its first item. `threeFingerTap`: VO+Shift+W, what is in view. `tripleTap`: VO+Fn+F3.
+  - `twoFingerScrub`: Escape, to VoiceOver's open rotor menus, Item Chooser, Actions or help menus, Find field, custom
+    label field or keyboard help (closing it), or stopping multiple selection; Escape sent on to the page isn't
+    simulated, as the gesture reaches neither NVDA nor the page.
+  - No simulated effect beyond cutting speech off, said so in the action's result: `threeFingerDoubleTap` (mute),
+    `threeFingerTripleTap` (the screen curtain, with no audible effect), the three-finger flicks (scrolling) and
+    `twoFingerTap` (pause or resume speaking: the speech is cut off, a second tap doesn't resume it). With a menu, Find,
+    the label field or keyboard help open, gestures other than the scrub do nothing. Two-finger double-taps near the
+    trackpad's edges (menu bar, Dock, choosers) and Command-drag (granularity) are outside the browser and left out.
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and
   [General commands](https://support.apple.com/guide/voiceover/cpvokys01/mac)) changes VoiceOver Utility's Verbosity >

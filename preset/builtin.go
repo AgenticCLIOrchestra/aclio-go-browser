@@ -14,7 +14,7 @@ import (
 // WithArtifacts to add them to any other preset.
 
 // Default is the most capable persona that stays inside the browser: every
-// action except the artifact ones and the screen-reader one (it hears no
+// action except the artifact ones and the screen-reader ones (it hears no
 // screen reader), including javascript, with selector and point targeting,
 // and a screenshot + DOM each turn.
 func Default() Preset {
@@ -28,7 +28,7 @@ func Default() Preset {
 }
 
 // Full is Default plus the artifact actions: everything but the
-// screen-reader action, since it hears no screen reader.
+// screen-reader actions, since it hears no screen reader.
 func Full() Preset {
 	p := WithArtifacts(Default())
 	p.Name = "full"
@@ -43,7 +43,7 @@ func Full() Preset {
 func Blind() Preset {
 	return Preset{
 		Name:     "blind",
-		Actions:  append(keyboardOnly(), action.TypeNVDAChangeMode),
+		Actions:  append(keyboardOnly(), action.TypeNVDAChangeMode, action.TypeVOGesture),
 		Perceive: Perception{Focused: true, Tabs: true},
 		// Not Sleep: it silences NVDA, and with VoiceOver off in any mode
 		// but Focus, a blind user would be left with no speech at all. For

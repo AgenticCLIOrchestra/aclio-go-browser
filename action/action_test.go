@@ -38,6 +38,7 @@ var valid = map[Type]Data{
 	TypeReadArtifact:   ReadArtifact{Name: "notes.md"},
 	TypeListArtifacts:  ListArtifacts{},
 	TypeNVDAChangeMode: NVDAChangeMode{Mode: NVDAModeBrowse},
+	TypeVOGesture:      VOGesture{Gesture: VOGestureFlickRight},
 }
 
 func TestSamplesCoverRegistry(t *testing.T) {
@@ -219,6 +220,8 @@ func TestValidateRejects(t *testing.T) {
 		"artifact escapes dir":               {Type: TypeCreateArtifact, Data: CreateArtifact{Name: "../../some-shit.md"}},
 		"read escapes dir":                   {Type: TypeReadArtifact, Data: ReadArtifact{Name: "../secret"}},
 		"unknown NVDA mode":                  {Type: TypeNVDAChangeMode, Data: NVDAChangeMode{Mode: "browse"}},
+		"unknown gesture":                    {Type: TypeVOGesture, Data: VOGesture{Gesture: "swipe"}},
+		"no gesture":                         {Type: TypeVOGesture, Data: VOGesture{}},
 	}
 	for name, a := range cases {
 		if err := Validate(a); err == nil {
@@ -299,5 +302,37 @@ func TestNVDAModes(t *testing.T) {
 		if !strings.Contains(string(b), `"`+string(m)+`"`) {
 			t.Errorf("schema lacks mode %q: %s", m, b)
 		}
+	}
+}
+
+// Every Trackpad Commander gesture is valid and offered by the schema, in
+// VOGestures' order; any other name, or none, is refused.
+func TestVOGestures(t *testing.T) {
+	for _, g := range VOGestures() {
+		if err := Validate(Action{Type: TypeVOGesture, Data: VOGesture{Gesture: g}}); err != nil {
+			t.Errorf("%q: %v", g, err)
+		}
+	}
+	for _, bad := range []VOGestureName{"", "FlickRight", "flick right", "fourFingerFlickUp", "rotateClockwise"} {
+		if err := Validate(Action{Type: TypeVOGesture, Data: VOGesture{Gesture: bad}}); err == nil {
+			t.Errorf("%q: want error", bad)
+		}
+	}
+	if VOGestures()[0] != VOGestureVORotateClockwise {
+		t.Errorf("first gesture %q, want the one turning Trackpad Commander on", VOGestures()[0])
+	}
+	f, _ := reflect.TypeOf(VOGesture{}).FieldByName("Gesture")
+	want := make([]string, 0, len(VOGestures()))
+	for _, g := range VOGestures() {
+		if slices.Contains(want, string(g)) {
+			t.Errorf("gesture %q listed twice", g)
+		}
+		want = append(want, string(g))
+	}
+	if got := strings.Split(f.Tag.Get("enum"), ","); !slices.Equal(got, want) {
+		t.Errorf("schema enum %q, want %q", got, want)
+	}
+	if !IsScreenReader(TypeVOGesture) || RequiresTarget(TypeVOGesture) || IsArtifact(TypeVOGesture) {
+		t.Errorf("%s: a screen-reader action without target or artifacts", TypeVOGesture)
 	}
 }
