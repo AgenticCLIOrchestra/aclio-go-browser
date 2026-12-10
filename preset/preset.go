@@ -482,6 +482,9 @@ func Validate(p Preset) error {
 	if Allows(p, action.TypeNVDAChangeMode) && !p.Perceive.Focused {
 		errs = append(errs, fmt.Errorf("%s needs Perceive.Focused: without it there is no screen reader to switch", action.TypeNVDAChangeMode))
 	}
+	if Allows(p, action.TypeVOGesture) && !p.Perceive.Focused {
+		errs = append(errs, fmt.Errorf("%s needs Perceive.Focused: without it there is no VoiceOver to hear the gesture", action.TypeVOGesture))
+	}
 	if p.NVDAModes != nil {
 		for _, m := range p.NVDAModes {
 			if _, err := action.ResolveNVDAMode(m); err != nil || m == "" {

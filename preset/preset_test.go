@@ -41,18 +41,20 @@ func TestDefaultVersusFull(t *testing.T) {
 	if want := slices.DeleteFunc(action.All(), action.IsScreenReader); !UsesArtifacts(full) || !slices.Equal(full.Actions, want) {
 		t.Errorf("full should allow every action but the screen-reader one, got %v", full.Actions)
 	}
-	for _, p := range []Preset{def, full, Motor()} {
-		if Allows(p, action.TypeNVDAChangeMode) {
-			t.Errorf("%s hears no screen reader, but allows %s", p.Name, action.TypeNVDAChangeMode)
+	for _, typ := range []action.Type{action.TypeNVDAChangeMode, action.TypeVOGesture} {
+		for _, p := range []Preset{def, full, Motor()} {
+			if Allows(p, typ) {
+				t.Errorf("%s hears no screen reader, but allows %s", p.Name, typ)
+			}
 		}
-	}
-	if !Allows(Blind(), action.TypeNVDAChangeMode) {
-		t.Errorf("blind should allow %s", action.TypeNVDAChangeMode)
-	}
-	bad := Default()
-	bad.Actions = append(bad.Actions, action.TypeNVDAChangeMode)
-	if err := Validate(bad); err == nil {
-		t.Errorf("Validate should refuse %s without Perceive.Focused", action.TypeNVDAChangeMode)
+		if !Allows(Blind(), typ) {
+			t.Errorf("blind should allow %s", typ)
+		}
+		bad := Default()
+		bad.Actions = append(bad.Actions, typ)
+		if err := Validate(bad); err == nil {
+			t.Errorf("Validate should refuse %s without Perceive.Focused", typ)
+		}
 	}
 }
 

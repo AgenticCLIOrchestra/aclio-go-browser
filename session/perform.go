@@ -291,6 +291,8 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		return &content, nil
 	case action.NVDAChangeMode:
 		return nil, changeNVDAMode(b, d.Mode)
+	case action.VOGesture:
+		return voiceOverGesture(b, d.Gesture) // VoiceOver's alone, as a VO key (votrackpad.go)
 	case action.ListArtifacts:
 		names, err := listArtifacts(b.artifactsDir)
 		if err != nil {

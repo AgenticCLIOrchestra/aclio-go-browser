@@ -13,6 +13,7 @@ package action
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 )
@@ -42,6 +43,7 @@ const (
 	TypeReadArtifact   Type = "readArtifact"
 	TypeListArtifacts  Type = "listArtifacts"
 	TypeNVDAChangeMode Type = "nvdaChangeMode"
+	TypeVOGesture      Type = "voGesture"
 )
 
 // NVDAMode is a mode of the simulated NVDA screen reader, set with
@@ -76,6 +78,74 @@ func ResolveNVDAMode(m NVDAMode) (NVDAMode, error) {
 		return m, nil
 	}
 	return "", fmt.Errorf("mode %q is not one of %q", m, NVDAModes())
+}
+
+// VOGestureName is one of VoiceOver's Trackpad Commander gestures, made with
+// TypeVOGesture. Apple's table of them ("VoiceOver gestures on Mac",
+// https://support.apple.com/guide/voiceover/vo27992/mac) gives what each
+// does; the names are this package's. A "vo" gesture is made holding
+// VoiceOver's modifier (Control-Option).
+type VOGestureName string
+
+const (
+	// General.
+	VOGestureVORotateClockwise        VOGestureName = "voTwoFingerRotateClockwise"        // Trackpad Commander on
+	VOGestureVORotateCounterclockwise VOGestureName = "voTwoFingerRotateCounterclockwise" // Trackpad Commander off
+	VOGestureThreeFingerDoubleTap     VOGestureName = "threeFingerDoubleTap"              // mute or unmute VoiceOver
+	VOGestureThreeFingerTripleTap     VOGestureName = "threeFingerTripleTap"              // the screen curtain
+	// Navigation.
+	VOGestureFlickRight            VOGestureName = "flickRight"            // the next item
+	VOGestureFlickLeft             VOGestureName = "flickLeft"             // the previous item
+	VOGestureThreeFingerFlickRight VOGestureName = "threeFingerFlickRight" // scroll
+	VOGestureThreeFingerFlickLeft  VOGestureName = "threeFingerFlickLeft"  // scroll
+	// Interaction.
+	VOGestureTouch                VOGestureName = "touch"                // speak the item in the VoiceOver cursor
+	VOGestureTap                  VOGestureName = "tap"                  // speak the item in the VoiceOver cursor
+	VOGestureDrag                 VOGestureName = "drag"                 // speak the item in the VoiceOver cursor
+	VOGestureDoubleTap            VOGestureName = "doubleTap"            // select (activate) the item
+	VOGestureSplitTap             VOGestureName = "splitTap"             // likewise
+	VOGestureTwoFingerFlickRight  VOGestureName = "twoFingerFlickRight"  // start interacting
+	VOGestureTwoFingerFlickLeft   VOGestureName = "twoFingerFlickLeft"   // stop interacting
+	VOGestureThreeFingerFlickDown VOGestureName = "threeFingerFlickDown" // scroll one page
+	VOGestureThreeFingerFlickUp   VOGestureName = "threeFingerFlickUp"   // scroll one page
+	VOGestureTwoFingerScrub       VOGestureName = "twoFingerScrub"       // Escape
+	VOGestureFlickDown            VOGestureName = "flickDown"            // the rotor's next item; a slider's decrease
+	VOGestureFlickUp              VOGestureName = "flickUp"              // the rotor's previous item; a slider's increase
+	// Text.
+	VOGestureTwoFingerFlickUp   VOGestureName = "twoFingerFlickUp"   // read the page from the top
+	VOGestureTwoFingerFlickDown VOGestureName = "twoFingerFlickDown" // read from the cursor to the end
+	VOGestureThreeFingerTap     VOGestureName = "threeFingerTap"     // read the current scroll page
+	VOGestureTwoFingerTap       VOGestureName = "twoFingerTap"       // pause or resume speaking
+	VOGestureTripleTap          VOGestureName = "tripleTap"          // describe the item in the VoiceOver cursor
+	// Rotor.
+	VOGestureRotateClockwise        VOGestureName = "twoFingerRotateClockwise"        // the rotor's next list
+	VOGestureRotateCounterclockwise VOGestureName = "twoFingerRotateCounterclockwise" // the rotor's previous list
+)
+
+// VOGestures returns every VOGestureName, the one turning Trackpad Commander
+// on first.
+func VOGestures() []VOGestureName {
+	return []VOGestureName{
+		VOGestureVORotateClockwise, VOGestureVORotateCounterclockwise, VOGestureThreeFingerDoubleTap, VOGestureThreeFingerTripleTap,
+		VOGestureFlickRight, VOGestureFlickLeft, VOGestureThreeFingerFlickRight, VOGestureThreeFingerFlickLeft,
+		VOGestureTouch, VOGestureTap, VOGestureDrag, VOGestureDoubleTap, VOGestureSplitTap,
+		VOGestureTwoFingerFlickRight, VOGestureTwoFingerFlickLeft, VOGestureThreeFingerFlickDown, VOGestureThreeFingerFlickUp,
+		VOGestureTwoFingerScrub, VOGestureFlickDown, VOGestureFlickUp,
+		VOGestureTwoFingerFlickUp, VOGestureTwoFingerFlickDown, VOGestureThreeFingerTap, VOGestureTwoFingerTap, VOGestureTripleTap,
+		VOGestureRotateClockwise, VOGestureRotateCounterclockwise,
+	}
+}
+
+// ValidateVOGesture reports an error for a gesture that isn't one of
+// VOGestures.
+func ValidateVOGesture(g VOGestureName) error {
+	if g == "" {
+		return errors.New("gesture is empty")
+	}
+	if !slices.Contains(VOGestures(), g) {
+		return fmt.Errorf("gesture %q is not one of %q", g, VOGestures())
+	}
+	return nil
 }
 
 // Data is an Action's payload. It is a closed set: only the payload structs in

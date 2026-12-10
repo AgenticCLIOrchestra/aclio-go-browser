@@ -95,6 +95,8 @@ func validateData(d Data) error {
 	case NVDAChangeMode:
 		_, err := ResolveNVDAMode(d.Mode)
 		return err
+	case VOGesture:
+		return ValidateVOGesture(d.Gesture)
 	}
 	return nil
 }
