@@ -1888,7 +1888,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
     lines per page (spin controls, 0 to 1000 and 5 to 150; 0 characters is no limit), Use screen layout, Enable browse
     mode on page load, Automatic Say All on page load, Include layout tables, Automatic focus mode for focus changes,
     Automatic focus mode for caret movement, Audio indication of focus and browse modes, Trap all non-command
-    gestures, Native selection mode on page load (Default (Disabled) / Disabled / Enabled), and Touch navigation
+    gestures, Keep search history (`FindHistory`: Default (Enabled) / Disabled / Enabled), Native selection mode on page
+    load (Default (Disabled) / Disabled / Enabled), and Touch navigation
     elements, disabled (Tab and Alt+O pass it) as NVDA has it on a Windows without touch (`touchSupported`). Object
     Presentation: Report tooltips (inert, off), Report notifications (inert, on), Report object shortcut keys, Report
     object position information, Guess object position information when unavailable (inert, off), Report when
@@ -1903,7 +1904,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     it, OK applies them when the warning box is checked, or when defaults were restored and every control is still at
     its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the defaults even with the
     warning box unchecked. Left out: the Speech panel's Synthesizer group (its name and Change... button) and the
-    voice's own settings (voice, rate, pitch, …), Browse Mode's Keep search history, the Advanced panel's other
+    voice's own settings (voice, rate, pitch, …), the Advanced panel's other
     controls (UI Automation, terminals, Chromium virtual buffer, logging, …), and every control of the other
     categories (Braille, Audio, Privacy and Security, Vision, Magnifier, Input Composition, Remote Access, Add-on Store,
     Windows OCR), which the categories list still names. The Apply button is left out too: Tab goes from Cancel
@@ -2624,11 +2625,17 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **The dialog:** NVDA's own, so keys go to it, not the page, but for NVDA's global commands, which run there as in the
     Elements List (NVDA+T says "Find"; NVDA+Up arrow the field's text, NVDA+Shift+Up arrow its selection, "terms
     selected" as it opens). Its controls, in tab order: the "Type the text you
-    wish to find" combo box (editable, NVDA's search history being on by default), the "Case sensitive" check box
-    (Alt+S toggles it), OK and Cancel. It opens on the text searched for last, all selected so typing replaces it,
+    wish to find" combo box (editable; a plain edit with `FindHistory` off, see below), the "Case sensitive" check
+    box (Alt+S toggles it), OK and Cancel. It opens on the text searched for last, all selected so typing replaces it,
     and NVDA says so ("Find dialog … edit selected terms"). Typing is echoed as NVDA echoes it, and ArrowDown /
     ArrowUp go through the search history (most recent first, at most 20, kept across pages). Enter (or OK) searches,
     Escape (or Cancel) goes back to the document.
+  - **Keep search history:** `FindHistory` (NVDA's `virtualBuffers.findHistory`, a BoolFlag feature flag on by
+    default; `preset.NVDAFindHistory` / `SetNVDAFindHistory` tell Default (Enabled) from Enabled) off, the field is a
+    plain edit (`wx.TextCtrl`: "Find dialog Type the text you wish to find edit selected terms"), still on the text
+    searched for last; ArrowDown / ArrowUp recall nothing (they speak the field's text, as NVDA's line movement
+    does in an edit, or "blank" when it is empty), and a search isn't added to the history, which keeps what
+    it had for when the setting is back on (`doFindText`). The field is as the setting was when the dialog opened.
   - **The search:** over the browse mode buffer's text, as NVDA's `OffsetsTextInfo.find` does it, from the cursor:
     forwards from one past it, backwards for the match ending last at or before it, ignoring case unless asked. A
     block's text runs straight on into the next one's, as in NVDA's buffer. Found, the cursor moves to the match's

@@ -20,13 +20,19 @@ import (
 // the end of its line. Not found, NVDA shows a message box ("0 matches",
 // 'text "…" not found'). The text searched for, its case sensitivity and
 // the search history (the dialog's drop down, most recent first, at most
-// 20) are NVDA's, kept across documents. The scripts are browse mode's: in
-// focus mode they aren't NVDA's.
+// 20) are NVDA's, kept across documents. A search is added to the history
+// while virtualBuffers.findHistory ("Keep search history", on by default;
+// preset.NVDASettings.FindHistory) is on (doFindText): off, it isn't, but
+// what the history holds stays, back when the setting is. The scripts are
+// browse mode's: in focus mode they aren't NVDA's.
 //
 // The dialog's controls, in tab order: the "Type the text you wish to find"
-// combo box (an editable one, findHistory being on by default; focus starts
-// in it with its text selected), the "Case sensitive" check box (Alt+S), and
-// the OK and Cancel buttons. Keys go to the dialog while it is open, but
+// field (focus starts in it with its text selected), the "Case sensitive"
+// check box (Alt+S), and the OK and Cancel buttons. The field is an editable
+// combo box whose drop down holds the history while findHistory is on, a
+// plain edit (wx.TextCtrl, no history) while it is off, as the setting was
+// when the dialog opened (FindDialog.__init__); either way it starts on the
+// text searched for last. Keys go to the dialog while it is open, but
 // for NVDA's global commands that don't look at the page (windowGlobalKeys),
 // which work there as anywhere; its report commands answer at the focused
 // control (see nvdawindow.go). NVDA speaks its controls as it speaks any
@@ -53,7 +59,8 @@ type findDialog struct {
 	matchCase,
 	reverse bool // opened by NVDA+Shift+F3: OK searches backwards
 	focus   findControl
-	history int // the history entry the field shows (ArrowUp / ArrowDown), -1 for none
+	combo   bool // the field is a combo box holding the history (findHistory on as the dialog opened), else a plain edit
+	history int  // the history entry the field shows (ArrowUp / ArrowDown), -1 for none
 	last    *preset.FocusedElement
 }
 
@@ -61,9 +68,13 @@ type findDialog struct {
 // last.
 func openFind(a *announcer, reverse bool) {
 	st := a.nvda
-	d := &findDialog{text: []rune(st.findText), matchCase: st.findCase, reverse: reverse, history: -1}
+	d := &findDialog{text: []rune(st.findText), matchCase: st.findCase, reverse: reverse, history: -1,
+		combo: nvdaSettingsOf(st).FindHistory}
 	d.selected = len(d.text) > 0
 	for i, h := range st.findHistory {
+		if !d.combo {
+			break // a plain edit: no drop down
+		}
 		if h == st.findText { // the drop down's item the field shows
 			d.history = i
 			break
@@ -80,8 +91,10 @@ func findElement(loc *nvdalocale.Locale, d *findDialog) *preset.FocusedElement {
 	switch d.focus {
 	case findText:
 		label := nvdalocale.T(loc, "", "Type the text you wish to find")
-		fe := &preset.FocusedElement{Role: str("textbox"), Name: str(label), Value: str(string(d.text)), NodeID: 400,
-			Context: append(dialog, preset.ContextItem{Role: "combobox", Name: label})}
+		fe := &preset.FocusedElement{Role: str("textbox"), Name: str(label), Value: str(string(d.text)), NodeID: 400, Context: dialog}
+		if d.combo { // the combo box's edit
+			fe.Context = append(dialog, preset.ContextItem{Role: "combobox", Name: label})
+		}
 		fe.Editable = true
 		return fe
 	case findCase:
@@ -185,10 +198,19 @@ func findKey(a *announcer, buf *vbuf, k key) string {
 // findFieldKey handles k in the dialog's field: a typed character is added
 // (replacing the text while it is all selected; echoed as NVDA echoes
 // typing), Backspace takes the last off (or all of a selected text), and
-// ArrowDown / ArrowUp go through the search history, NVDA reading each.
+// ArrowDown / ArrowUp go through the search history, NVDA reading each (in
+// the combo box; a plain edit has no history, and there NVDA's line movement
+// speaks the field's line, its text, whether or not the caret moved).
 func findFieldKey(a *announcer, d *findDialog, k key) string {
 	st := a.nvda
 	switch {
+	case (k.base == "ArrowDown" || k.base == "ArrowUp") && k.plain() && !d.combo:
+		if len(d.text) == 0 {
+			sayNVDA(a, nvdalocale.T(localeOf(a), "", "blank"))
+		} else {
+			sayNVDA(a, string(d.text))
+		}
+		return "NVDA's Find dialog: the field is a plain edit (Keep search history is off), with no search history to go through."
 	case (k.base == "ArrowDown" || k.base == "ArrowUp") && k.plain():
 		next := d.history + 1
 		if k.base == "ArrowUp" {
@@ -256,12 +278,12 @@ func findAgain(a *announcer, buf *vbuf, reverse bool) string {
 // doFind searches buf for text from the cursor (doFindText): found, the
 // cursor moves to the match's start and NVDA reads from it to the end of its
 // line; else NVDA shows its "0 matches" message box. The text is remembered
-// either way. fromDialog: focus comes back to the document from the Find
-// dialog first; NVDA's speech of that is cut off by the match's.
+// either way (rememberFind). fromDialog: focus comes back to the document
+// from the Find dialog first; NVDA's speech of that is cut off by the
+// match's.
 func doFind(a *announcer, buf *vbuf, text string, reverse, matchCase, fromDialog bool) string {
 	st := a.nvda
-	st.findText, st.findCase = text, matchCase
-	st.findHistory = addFindHistory(st.findHistory, text)
+	rememberFind(st, text, matchCase)
 	story, starts := storyText(buf)
 	caret := 0
 	if st.line >= 0 && st.line < len(starts) {
@@ -280,6 +302,16 @@ func doFind(a *announcer, buf *vbuf, text string, reverse, matchCase, fromDialog
 	sayFrom(a, buf, l, off)
 	reviewFollow(st) // the review cursor follows the caret (_set_selection)
 	return "NVDA found the text: its reading cursor is at the match, and it read from there to the end of the line."
+}
+
+// rememberFind keeps text and its case sensitivity as the search made last
+// (_lastFindText, _lastCaseSensitivity), and adds text to the search
+// history while findHistory is on (doFindText's _updateSearchHistory).
+func rememberFind(st *nvdaState, text string, matchCase bool) {
+	st.findText, st.findCase = text, matchCase
+	if nvdaSettingsOf(st).FindHistory {
+		st.findHistory = addFindHistory(st.findHistory, text)
+	}
 }
 
 // addFindHistory is history with text in front (_updateSearchHistory): an

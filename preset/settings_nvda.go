@@ -173,6 +173,14 @@ type NVDASettings struct {
 	// TrapNonCommandGestures: in browse mode, a key that isn't one of
 	// NVDA's commands is kept from the page (trapNonCommandGestures).
 	TrapNonCommandGestures bool
+	// FindHistory: NVDA's Find dialog keeps the text searched for in a
+	// search history, its field an editable combo box whose drop down holds
+	// it ("Keep search history", virtualBuffers.findHistory, on by default);
+	// off, the field is a plain edit and searches aren't added to the
+	// history (the text searched for last is still put in the field). NVDA's
+	// is a three-way feature flag: true is its Default (Enabled) or Enabled,
+	// false Disabled (see NVDAFindHistory).
+	FindHistory bool
 	// FollowFocus: the navigator object follows focus (followFocus; NVDA+7
 	// toggles it).
 	FollowFocus bool
@@ -339,6 +347,11 @@ type NVDASettings struct {
 	// NVDAUnicodeNormalization). Both normalise; the settings dialog and a
 	// bound speech_cycleUnicodeNormalization tell them apart.
 	unicodeNormalizationEnabled bool
+
+	// findHistoryEnabled: virtualBuffers.findHistory is Enabled, not
+	// Default (Enabled), while FindHistory is on (see NVDAFindHistory).
+	// Both keep the history; the settings dialog tells them apart.
+	findHistoryEnabled bool
 
 	// inert are the NVDAInertSettings' values, by their place in
 	// nvdaInertSettings, each NVDA's default until set (see NVDAInertOf).
@@ -525,6 +538,26 @@ func NVDAUnicodeNormalization(s NVDASettings) NVDABoolFlag {
 // for the others. A v that isn't one of BoolFlag's values is its Default.
 func SetNVDAUnicodeNormalization(s *NVDASettings, v NVDABoolFlag) {
 	s.UnicodeNormalization, s.unicodeNormalizationEnabled = v != NVDABoolFlagDisabled, v == NVDABoolFlagEnabled
+}
+
+// NVDAFindHistory is s's virtualBuffers.findHistory, a BoolFlag whose
+// default behaviour is enabled: Disabled when FindHistory is off, else
+// Default or Enabled (Default unless SetNVDAFindHistory set Enabled).
+func NVDAFindHistory(s NVDASettings) NVDABoolFlag {
+	switch {
+	case !s.FindHistory:
+		return NVDABoolFlagDisabled
+	case s.findHistoryEnabled:
+		return NVDABoolFlagEnabled
+	}
+	return NVDABoolFlagDefault
+}
+
+// SetNVDAFindHistory sets s's virtualBuffers.findHistory to v (see
+// NVDAFindHistory): FindHistory is off for Disabled, on for the others. A v
+// that isn't one of BoolFlag's values is its Default.
+func SetNVDAFindHistory(s *NVDASettings, v NVDABoolFlag) {
+	s.FindHistory, s.findHistoryEnabled = v != NVDABoolFlagDisabled, v == NVDABoolFlagEnabled
 }
 
 // NVDASpellingErrorFlags is s's documentFormatting.reportSpellingErrors2
@@ -1173,6 +1206,7 @@ func NVDADefaults() NVDASettings {
 		AutoPassThroughOnFocusChange:           true,
 		PassThroughAudioIndication:             true,
 		TrapNonCommandGestures:                 true,
+		FindHistory:                            true,
 		FollowFocus:                            true,
 		FollowCaret:                            true,
 		SimpleReviewMode:                       true,

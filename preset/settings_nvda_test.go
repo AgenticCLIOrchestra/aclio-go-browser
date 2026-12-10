@@ -152,6 +152,10 @@ func TestValidateNVDASettings(t *testing.T) {
 		},
 		// NVDA 2027.2's 0, no limit.
 		func(s *NVDASettings) { s.MaxLineLength = NVDAMaxLineLengthUnbounded },
+		// Keep search history's three values.
+		func(s *NVDASettings) { SetNVDAFindHistory(s, NVDABoolFlagDisabled) },
+		func(s *NVDASettings) { SetNVDAFindHistory(s, NVDABoolFlagEnabled) },
+		func(s *NVDASettings) { SetNVDAFindHistory(s, NVDABoolFlagDefault) },
 	} {
 		p.NVDASettings = with(set)
 		if err := Validate(p); err != nil {
@@ -455,6 +459,24 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	}
 	if got := NVDAUnicodeNormalization(NVDASettings{}); got != NVDABoolFlagDisabled {
 		t.Errorf("UnicodeNormalization false: %q, want DISABLED", got)
+	}
+	// virtualBuffers.findHistory: featureFlag(BoolFlag,
+	// behaviorOfDefault="enabled"), DEFAULT; the same three ways.
+	if got := NVDAFindHistory(d); got != NVDABoolFlagDefault || !d.FindHistory {
+		t.Errorf("NVDADefaults() findHistory %q (%v), want DEFAULT", got, d.FindHistory)
+	}
+	for _, v := range []NVDABoolFlag{NVDABoolFlagDisabled, NVDABoolFlagEnabled, NVDABoolFlagDefault} {
+		u := d
+		SetNVDAFindHistory(&u, v)
+		if got := NVDAFindHistory(u); got != v || u.FindHistory != (v != NVDABoolFlagDisabled) {
+			t.Errorf("findHistory set to %q: %q (%v)", v, got, u.FindHistory)
+		}
+		if v == NVDABoolFlagDefault && !reflect.DeepEqual(u, d) {
+			t.Error("findHistory set back to DEFAULT, the settings differ from NVDADefaults")
+		}
+	}
+	if got := NVDAFindHistory(NVDASettings{}); got != NVDABoolFlagDisabled {
+		t.Errorf("FindHistory false: %q, want DISABLED", got)
 	}
 	// "" stands for the default.
 	var zero NVDASettings

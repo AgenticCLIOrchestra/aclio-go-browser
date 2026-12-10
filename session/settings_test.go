@@ -405,6 +405,22 @@ func TestSetNVDASettings(t *testing.T) {
 	if got := NVDASettings(b); !reflect.DeepEqual(got, s) || preset.NVDAFontAttributeReporting(got) != 0 {
 		t.Errorf("settings set again = %+v, want %+v", got, s)
 	}
+	// Keep search history (virtualBuffers.findHistory) is set, saved with
+	// NVDA+Control+C and put back with NVDA+Control+R, Enabled told apart
+	// from Default.
+	s = preset.NVDADefaults()
+	preset.SetNVDAFindHistory(&s, preset.NVDABoolFlagDisabled)
+	SetNVDASettings(b, &s)
+	if got := NVDASettings(b); got.FindHistory || preset.NVDAFindHistory(got) != preset.NVDABoolFlagDisabled {
+		t.Errorf("search history set Disabled: %v, %q", got.FindHistory, preset.NVDAFindHistory(got))
+	}
+	preset.SetNVDAFindHistory(&b.announcer.nvda.settings, preset.NVDABoolFlagEnabled)
+	nvdaKey(b, "NVDA+Control+c")
+	preset.SetNVDAFindHistory(&b.announcer.nvda.settings, preset.NVDABoolFlagDisabled)
+	nvdaKey(b, "NVDA+Control+r")
+	if got := NVDASettings(b); !got.FindHistory || preset.NVDAFindHistory(got) != preset.NVDABoolFlagEnabled {
+		t.Errorf("search history saved Enabled, then reverted: %v, %q", got.FindHistory, preset.NVDAFindHistory(got))
+	}
 }
 
 // A progress bar beeps every percent and speaks every 10 percent, by its

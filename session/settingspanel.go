@@ -37,13 +37,12 @@ import (
 // those for preset.NVDAInertSettings (Report tooltips, Small Caps, Cell
 // borders, the General panel's, …), which hold their value and are saved but
 // change nothing said in a page. Left out are the Speech panel's Synthesizer
-// group and the voice's own settings, Browse Mode's Keep search history, the
-// Advanced panel's other controls (UI Automation, …) and every control of
-// the other categories (Braille, Audio, …), which the categories list still
-// names. The Apply button is left out too. NVDA runs on a Windows without
-// touch, so Browse Mode's Touch navigation elements is disabled, and as an
-// installed copy, not in secure mode, with its update check: the General
-// panel's controls are all enabled.
+// group and the voice's own settings, the Advanced panel's other controls
+// (UI Automation, …) and every control of the other categories (Braille,
+// Audio, …), which the categories list still names. The Apply button is left
+// out too. NVDA runs on a Windows without touch, so Browse Mode's Touch
+// navigation elements is disabled, and as an installed copy, not in secure
+// mode, with its update check: the General panel's controls are all enabled.
 //
 // Focus goes, with Tab, from the categories list ("&Categories:", a list
 // view: its items say their place, "Speech 2 of 20") to the panel's
@@ -594,6 +593,16 @@ var browseModeCtls = []panelCtl{
 	check("", "Automatic focus mode for caret movement", func(s *preset.NVDASettings) *bool { return &s.AutoPassThroughOnCaretMove }),
 	check("", "Audio indication of focus and browse modes", func(s *preset.NVDASettings) *bool { return &s.PassThroughAudioIndication }),
 	check("", "&Trap all non-command gestures from reaching the document", func(s *preset.NVDASettings) *bool { return &s.TrapNonCommandGestures }),
+	// A FeatureFlagCombo whose default behaviour is enabled: BoolFlag's
+	// Default, Disabled and Enabled.
+	{kind: ctlCombo, label: "&Keep search history",
+		choices: []panelChoice{featureDefault("", "Enabled"), {id: "Disabled"}, {id: "Enabled"}},
+		get: func(s panelSettings) int {
+			return cycleIndex(nvdaBoolFlagCycle, preset.NVDAFindHistory(s.NVDASettings), preset.NVDABoolFlagDefault)
+		},
+		set: func(s *panelSettings, v int) {
+			preset.SetNVDAFindHistory(&s.NVDASettings, nvdaBoolFlagCycle[v])
+		}},
 	// A FeatureFlagCombo: "Default (Disabled)", "Disabled", "Enabled"; on is
 	// Enabled, off the default.
 	{kind: ctlCombo, label: "Nati&ve selection mode on page load",
