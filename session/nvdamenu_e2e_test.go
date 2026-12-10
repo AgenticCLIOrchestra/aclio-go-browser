@@ -94,9 +94,12 @@ func TestE2ENVDAMenu(t *testing.T) {
 	if NVDASettings(b).ReportArticles {
 		t.Error("articles still on after the factory reset")
 	}
-	// A modal message box blocks NVDA+N and NVDA+Q.
+	// A modal message box blocks NVDA+N; NVDA+Q isn't blocked, but stacking
+	// the Exit dialog over the box isn't simulated.
 	step("NVDA+n", "Action unavailable while a dialog requires a response")
-	step("NVDA+q")
+	if got := step("NVDA+q"); len(got) != 1 || !strings.Contains(got[0], "isn't simulated") {
+		t.Errorf("NVDA+Q over the box: %q", got)
+	}
 	step("Tab", "Undo", "button", "Alt plus U")
 	if got := step("Escape"); got[len(got)-2] != "Factory reset undone. Previous configuration restored." || !NVDASettings(b).ReportArticles {
 		t.Errorf("Undo: %q (articles %v)", got, NVDASettings(b).ReportArticles)

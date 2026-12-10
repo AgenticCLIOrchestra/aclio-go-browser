@@ -375,6 +375,9 @@ func nvdaGuiKey(a *announcer, k key) (msg string, ok bool, err error) {
 		// script_quit has no blockAction: NVDA would open the modeless Exit
 		// dialog over the box. That stacking isn't simulated.
 		return "NVDA would open its Exit dialog over the message box (NVDA+Q isn't blocked by it): that stacking isn't simulated, so nothing happened and NVDA said nothing; the box keeps its focus (Enter or Escape closes it). The key didn't reach the page.", true, nil
+	case quit && modalBoxOpen(st):
+		// askToExit is off (the case above took the other): NVDA exits at once.
+		return exitCommand(a, buf, false), true, nil
 	case st.factoryUndo != nil:
 		return factoryUndoKey(a, buf, k), true, nil
 	case st.nvdaMenu != nil:
