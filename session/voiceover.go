@@ -403,6 +403,9 @@ type voItem struct {
 // one of them.
 type voMenu struct {
 	chooser bool
+	// system is set for the Window and Application Choosers (VO-Fn-F2-F2,
+	// VO-Fn-F1-F1; voorient.go): Return keeps the window or app.
+	system bool
 	// verbosity is set for the Verbosity rotor (VO+V, voverbosity.go): its
 	// list is voVerbosityListsOf(voText)[list], sel the setting said last.
 	verbosity bool
@@ -591,6 +594,18 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return ok, msg, err
 	}
+	if _, ok := voDoubleCommand(key); ok {
+		return voKeyAgain(a, k) // VO-Fn-F2-F2, VO-M-M, … written as one key
+	}
+	return voKey(a, k)
+}
+
+// voKeyAgain does VO key k as pressed a second time right after the first:
+// a key written double ("VO+Fn+F2+F2", voDoubleCommand), or one run from
+// the Commands menu.
+func voKeyAgain(a *announcer, k key) (bool, *string, error) {
+	cur := voCursorOf(a)
+	cur.lastKey, cur.repeats = voGestureID(voFnArrow(k)), 0
 	return voKey(a, k)
 }
 
@@ -880,6 +895,9 @@ func voMenuKey(a *announcer, k key) (string, error) {
 		if m.kind != "" {
 			return voRunMenuItem(a, m, what)
 		}
+		if m.system {
+			return voSystemChooserKept(m, what), nil
+		}
 		if m.actions != nil {
 			i := m.shown[m.sel]
 			if err := voPerform(a, m.target, m.actions[i]); err != nil {
@@ -951,6 +969,8 @@ func voMenuName(m *voMenu) string {
 		return voVerbosityName
 	case m.actions != nil:
 		return "VoiceOver's Actions menu"
+	case m.system:
+		return "VoiceOver's " + m.lists[0].name
 	case m.chooser && len(m.lists) == 1 && m.lists[0].name == voWords["hotSpotChooser"]:
 		return "VoiceOver's Hot Spot Chooser"
 	case m.chooser:
@@ -2907,7 +2927,7 @@ func voCountRepeat(cur *voCursor, k key) {
 
 const (
 	voHandled  = "VoiceOver handled this key: it didn't reach the page, and NVDA ignored it."
-	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line, VO+Return starts and stops a text selection, VO+Home / VO+End go to its first / last word and VO+Shift+Home / VO+Shift+End its first / last visible word), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Command+Return (multiple selection in a list or table, cursor tracking off: each press toggles the item; while it is on VO+Command+F4 deselects all but the cursor's item, Escape or Fn+Tab stop it), VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (the next / previous item of the rotor's list; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T, VO+Command+Y / VO+Command+Shift+Y and VO+| (the sort button in the column header), VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} (twice: the sweet spot) / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F2, VO+Fn+F3 (interacting with a text field: the word and character, twice: the line counts), VO+Fn+Command+F3 (the item's size and place, twice: its position and what overlaps it), VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key, Fn with ArrowLeft / ArrowRight / ArrowUp / ArrowDown for Home / End / PageUp / PageDown)"
+	voCommands = "VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Shift+ArrowDown / VO+Shift+ArrowUp (a group, table, slider, stepper, splitter or text field; interacting with a slider or stepper VO+arrows adjust it, with a text field they read it by word and line, VO+Return starts and stops a text selection, VO+Home / VO+End go to its first / last word and VO+Shift+Home / VO+Shift+End its first / last visible word), VO+Home / VO+End, VO+Shift+Home / VO+Shift+End, VO+Shift+Escape, VO+Space, VO+Shift+Space (twice: a double-click), VO+Return, VO+Command+Return (multiple selection in a list or table, cursor tracking off: each press toggles the item; while it is on VO+Command+F4 deselects all but the cursor's item, Escape or Fn+Tab stop it), VO+Backslash, VO+Command+Space, VO+Command+Slash, VO+Shift+L, VO+A, VO+B, VO+L, VO+P, VO+S, VO+W, VO+C, VO+T, VO+Command+PageDown / VO+Command+PageUp, VO+Shift+PageDown / VO+Shift+PageUp, VO+Shift+A, VO+Command+Home / VO+Command+End, VO+ArrowUp / VO+ArrowDown (the next / previous item of the rotor's list; in a table's cells by column), VO+J, VO+Shift+M, VO+Shift+W, VO+Shift+Fn+F4, VO+Fn+Command+F4, VO+Shift+Fn+F5, VO+Fn+Command+F5, VO+Command+Shift+Space (the sticky mouse), VO+Shift+Fn+F3, VO+Fn+F6, in a table's cells VO+R, VO+C (the column header), VO+Shift+T, VO+Command+Y / VO+Command+Shift+Y and VO+| (the sort button in the column header), VO+U, VO+Command+arrows, VO+Shift+U, VO+I, VO+Command+letter (VO+Command+N auto web spots, VO+Command+F frames), VO+Command+] / VO+Command+[, VO+Command+Shift+} (twice: the sweet spot) / VO+Command+Shift+{, VO+Command+= (table item grouping), VO+Shift+I, VO+F, VO+G, VO+Q, VO+Shift+Q, VO+V, VO+Shift+N, VO+Shift+H, VO+Z, VO+Shift+C, VO+Fn+F1 (twice: the Application Chooser), VO+Fn+F2 (twice: the Window Chooser), VO+Fn+Command+F2 (the window's size and place, twice: its position and what overlaps it), VO+Fn+F3 (interacting with a text field: the word and character, twice: the line counts), VO+Fn+Command+F3 (the item's size and place, twice: its position and what overlaps it), VO+Fn+F4 (twice: the insertion point), VO+Fn+F5 (twice / three times: the pointer's place on the screen / in the window), VO+Fn+F7, VO+Tab, VO+K, VO+H, VO+H+H, VO+Shift+F, VO+N, VO+Semicolon (Fn plus a number key standing in for the function key, Fn with ArrowLeft / ArrowRight / ArrowUp / ArrowDown for Home / End / PageUp / PageDown)"
 )
 
 // voCursorKey handles VO key k as a VoiceOver cursor command, with
@@ -4623,6 +4643,17 @@ var voWords = map[string]string{
 	// create as the sweet spot", but prints no words for it).
 	"sweetSpotSet": "Sweet spot set",
 
+	// VO-Fn-F1 / VO-Fn-F1-F1 and VO-Fn-F2-F2 (voorient.go): the app, its
+	// window count and the choosers' names (low confidence: Apple names the
+	// commands and choosers but prints no words for them). VO-Fn-Command-F2
+	// words the window's size and place as VO-Fn-Command-F3 does an item's
+	// ("itemSize", "screenSection", "pointerAt", "noOverlap").
+	"chromeApp":      "Google Chrome",
+	"windowCountOne": "1 window",
+	"windowCount":    "%d windows",
+	"windowChooser":  "Window Chooser",
+	"appChooser":     "Application Chooser",
+
 	// MathML read as words (vomath.go): a <math> is "math", then its
 	// expression in these words, and its parts are said in them as
 	// VO-Shift-Down interacts with it. Low confidence: Apple says VoiceOver
@@ -5213,6 +5244,9 @@ func voCharName(lang preset.Language, r rune, phonetic bool) string {
 //   - VO-Fn-F2 summarises the window: Chrome's window title on a Mac, the
 //     page's title without " - Google Chrome" (Browser::GetWindowTitleForCurrentTab
 //     adds no application name on Mac), or its address when it has none.
+//     Pressed twice it opens the Window Chooser; VO-Fn-F1 (the open apps),
+//     VO-Fn-Command-F2 (the window's size and place) and the keys that leave
+//     the browser are in voorient.go.
 //   - VO-Shift-Fn-F3 turns cursor tracking off for the tab, and on again
 //     (voWords' "Cursor tracking off" / "on", low confidence).
 //   - VO-Fn-F6 reads the selected text: the focused text field's, or the
@@ -5287,6 +5321,11 @@ func voPassKey(b *Browser, s string) (string, *string, bool) {
 func voReportKey(a *announcer, k key) (*string, bool, error) {
 	handled := func(msg string) (*string, bool, error) { return &msg, true, nil }
 	const unchanged = "; nothing changed, and the key didn't reach the page or NVDA."
+	// The window and app orientation commands and the keys that leave the
+	// browser (voorient.go).
+	if msg, ok, err := voOrientationKey(a, k); ok {
+		return msg, true, err
+	}
 	switch id := voGestureID(k); id {
 	case "vo+z":
 		if len(a.vo.lastSpeech) == 0 {
@@ -5308,7 +5347,7 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 			return nil, true, err
 		}
 		sayVO(a, title)
-		return handled("VoiceOver read the window's title (Chrome's on a Mac: the page's title)" + unchanged)
+		return handled("VoiceOver read the window's title (Chrome's on a Mac: the page's title; VO+Fn+F2 again opens the Window Chooser)" + unchanged)
 	case "vo+fn+f3":
 		if msg, ok, err := voTextReport(a); ok || err != nil {
 			return msg, true, err

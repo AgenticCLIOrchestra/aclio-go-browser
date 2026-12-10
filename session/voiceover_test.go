@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -1244,11 +1245,20 @@ func TestVoiceOverKeys(t *testing.T) {
 	// under another category, and keyboard help says its first.
 	seen := map[string]bool{}
 	first := map[string]bool{}
+	doubles := map[string]bool{}
 	for _, c := range voAllCommands() {
-		if c.key == "VO+H+H" {
-			if !voDoubleH(c.key) {
+		if _, double := voDoubleOf(c.key); double {
+			// A key pressed twice: its own command, never its single press's.
+			if c.key == "VO+H+H" && !voDoubleH(c.key) {
 				t.Error("VO+H+H isn't VO-H-H")
 			}
+			if got, ok := voDoubleCommand(c.key); !ok || got != c {
+				t.Errorf("voDoubleCommand(%s) = %+v, %v", c.key, got, ok)
+			}
+			if voCommandDoc(parseKey(c.key)) == c.desc {
+				t.Errorf("%s: keyboard help gives the double press's command for one press", c.key)
+			}
+			doubles[c.key] = true
 			continue
 		}
 		id := voCommandID(parseKey(c.key))
@@ -1271,6 +1281,161 @@ func TestVoiceOverKeys(t *testing.T) {
 	if !voDoubleH("vo+h+h") || voDoubleH("VO+H") {
 		t.Error("voDoubleH")
 	}
+	for _, k := range []string{"VO+H+H", "VO+Fn+F1+F1", "VO+Fn+F2+F2", "VO+Fn+Command+F2+F2", "VO+M+M"} {
+		if !doubles[k] {
+			t.Errorf("the Commands menu lacks %s", k)
+		}
+	}
+	// A double written another way is the same command; a key that isn't one,
+	// or a double the table has no command for, is none.
+	if c, ok := voDoubleCommand("VO+Command+Fn+2+2"); !ok || c.key != "VO+Fn+Command+F2+F2" {
+		t.Errorf("voDoubleCommand(VO+Command+Fn+2+2) = %+v, %v", c, ok)
+	}
+	for _, s := range []string{"VO+Fn+F2", "VO+Fn+F3+F3", "VO+Command++", "VO+M"} {
+		if c, ok := voDoubleCommand(s); ok {
+			t.Errorf("voDoubleCommand(%s) = %+v", s, c)
+		}
+	}
+	// The Orientation category follows Apple's orientation table (cpvokys03),
+	// in its order; VO-Fn-F7 stays a general command.
+	var orientation []string
+	for _, c := range voAllCommands() {
+		if c.category == "Orientation" {
+			orientation = append(orientation, c.key)
+		}
+	}
+	if want := []string{"VO+Fn+F1", "VO+Fn+F1+F1", "VO+Fn+F2", "VO+Fn+F2+F2", "VO+Fn+Command+F2", "VO+Fn+Command+F2+F2",
+		"VO+Fn+F3", "VO+Fn+Command+F3", "VO+Fn+F4", "VO+Fn+F5", "VO+Fn+F6", "VO+A", "VO+Shift+W", "VO+Z", "VO+Shift+C", "VO+Shift+Z"}; !reflect.DeepEqual(orientation, want) {
+		t.Errorf("Orientation %q, want %q", orientation, want)
+	}
+	if !slices.Contains(voCommandCategories, "Orientation") {
+		t.Error("the Commands menu has no Orientation category")
+	}
+	if !slices.Contains(voAllCommands(), voCommand{"VO+Fn+F7", "General", "Read the current date and time"}) {
+		t.Error("VO+Fn+F7 left General")
+	}
+	// Every key that leaves the browser has Apple's description.
+	for k := range voOSKeys {
+		if voCommandDoc(parseKey(k)) == "" {
+			t.Errorf("%s: no description", k)
+		}
+	}
+}
+
+// The window and app orientation commands and the keys that leave the
+// browser, with keyboard help (VO+K) describing each in Apple's words, in
+// any of the ways a caller may write the key.
+func TestVoiceOverKeysOrientation(t *testing.T) {
+	for _, c := range []struct{ key, id, name, doc string }{
+		{"VO+Fn+F1", "vo+fn+f1", "Control-Option-Fn-F1", "Hear a summary of open apps"},
+		{"VO+Fn+1", "vo+fn+f1", "Control-Option-Fn-1", "Hear a summary of open apps"},
+		{"VO+Fn+F2", "vo+fn+f2", "Control-Option-Fn-F2", "Hear a summary of the current window"},
+		{"VO+Fn+Command+F2", "vo+fn+cmd+f2", "Control-Option-Command-Fn-F2", "Hear the dimensions of the current window and the section of the screen where it's located"},
+		{"VO+Command+Fn+2", "vo+fn+cmd+f2", "Control-Option-Command-Fn-2", "Hear the dimensions of the current window and the section of the screen where it's located"},
+		{"VO+Shift+Fn+F2", "vo+fn+shift+f2", "Control-Option-Shift-Fn-F2", "Move the window containing the VoiceOver cursor to the front, making it the active window"},
+		{"VO+Shift+Z", "vo+shift+z", "Control-Option-Shift-Z", "Save the last spoken phrase and the crash log to a file on the desktop for troubleshooting"},
+		{"VO+D", "vo+d", "Control-Option-D", "Move to the Dock"},
+		{"VO+Shift+D", "vo+shift+d", "Control-Option-Shift-D", "Move to the desktop"},
+		{"VO+M", "vo+m", "Control-Option-M", "Move to the menu bar"},
+		{"VO+O", "vo+o", "Control-Option-O", "Open or close Notification Center"},
+		{"VO+Shift+O", "vo+shift+o", "Control-Option-Shift-O", "Open or close Control Center"},
+		{"VO+Shift+J", "vo+shift+j", "Control-Option-Shift-J", "Jump from the current location to any displayed input method or auto correction panel, and then jump back to the original location"},
+		{"VO+Command+Backslash", "vo+cmd+backslash", "Control-Option-Command-Backslash", "Jump back to a parent folder"},
+		{`VO+Command+\`, `vo+cmd+\`, "Control-Option-Command-Backslash", "Jump back to a parent folder"},
+		{"VO+Shift+K", "vo+shift+k", "Control-Option-Shift-K", "Turn the option to control VoiceOver with Option keys on or off"},
+		{"VO+Fn+F8", "vo+fn+f8", "Control-Option-Fn-F8", "Open VoiceOver Utility"},
+		{"VO+Fn+8", "vo+fn+f8", "Control-Option-Fn-8", "Open VoiceOver Utility"},
+		{"VO+Fn+Command+F8", "vo+fn+cmd+f8", "Control-Option-Command-Fn-F8", "Open the VoiceOver Tutorial"},
+		{"VO+?", "vo+?", "Control-Option-Question Mark", "Open the VoiceOver User Guide"},
+		{"VO+Shift+Slash", "vo+shift+slash", "Control-Option-Shift-Slash", "Open the VoiceOver User Guide"},
+		{"VO+Shift+/", "vo+shift+/", "Control-Option-Shift-Slash", "Open the VoiceOver User Guide"},
+	} {
+		k := parseKey(c.key)
+		if !k.vo || k.nvda {
+			t.Errorf("%s: vo %v, nvda %v", c.key, k.vo, k.nvda)
+		}
+		if got := voGestureID(k); got != c.id {
+			t.Errorf("%s: gesture %q, want %q", c.key, got, c.id)
+		}
+		if got := voKeyName(k); got != c.name {
+			t.Errorf("voKeyName(%s) = %q, want %q", c.key, got, c.name)
+		}
+		if got := voCommandDoc(k); got != c.doc {
+			t.Errorf("voCommandDoc(%s) = %q, want %q", c.key, got, c.doc)
+		}
+	}
+	// VO+Slash keeps its own command; VO+Command+Slash too.
+	if got := voCommandDoc(parseKey("VO+Slash")); got != "Create a custom label" {
+		t.Errorf("voCommandDoc(VO+Slash) = %q", got)
+	}
+	if got := voCommandDoc(parseKey("VO+Command+Slash")); got != "Read additional content, when available" {
+		t.Errorf("voCommandDoc(VO+Command+Slash) = %q", got)
+	}
+
+	// The keys that leave the browser say nothing; their result says so. VO-M
+	// pressed again goes to the status menus.
+	a := &announcer{vo: &voState{}}
+	for _, s := range []string{"VO+D", "VO+Shift+D", "VO+M", "VO+O", "VO+Shift+O", "VO+Shift+J", "VO+Command+Backslash", "VO+Shift+K", "VO+Fn+F8", "VO+Fn+8", "VO+Fn+Command+F8", "VO+?", "VO+Shift+Slash"} {
+		k := parseKey(s)
+		voCountRepeat(voCursorOf(a), k)
+		msg, ok := voOSKey(a, k)
+		if !ok || !strings.Contains(msg, "out of the browser") || !strings.Contains(msg, "isn't simulated") || !strings.Contains(msg, voCommandDoc(k)) {
+			t.Errorf("voOSKey(%s) = %q, %v", s, msg, ok)
+		}
+		resetCursorRepeats(a)
+	}
+	voCountRepeat(voCursorOf(a), parseKey("VO+M"))
+	voCountRepeat(voCursorOf(a), parseKey("VO+M"))
+	if msg, ok := voOSKey(a, parseKey("VO+M")); !ok || !strings.Contains(msg, "status menus") {
+		t.Errorf("VO+M twice: %q, %v", msg, ok)
+	}
+	for _, s := range []string{"VO+Fn+F2", "VO+Shift+Fn+F2", "VO+Shift+Z", "VO+Slash", "VO+Shift+M", "VO+J"} {
+		if msg, ok := voOSKey(a, parseKey(s)); ok {
+			t.Errorf("voOSKey(%s) = %q", s, msg)
+		}
+	}
+	if len(a.said) != 0 {
+		t.Errorf("the keys said %+v", a.said)
+	}
+	// The window's count, one or more.
+	if got := voWindowCount(1); got != "1 window" {
+		t.Errorf("voWindowCount(1) = %q", got)
+	}
+	if got := voWindowCount(3); got != "3 windows" {
+		t.Errorf("voWindowCount(3) = %q", got)
+	}
+	// The Window and Application Choosers: named in results, typing filters,
+	// Return keeps the window, saying nothing.
+	m := &voMenu{chooser: true, system: true, lists: []voList{{name: "Window Chooser", items: []voItem{{node: -1, text: "VO Keys", name: "VO Keys"}}}}}
+	a.vo.menu = m
+	voFilter(m)
+	if got := voMenuName(m); got != "VoiceOver's Window Chooser" {
+		t.Errorf("voMenuName = %q", got)
+	}
+	if msg := voTypeRune(a, m, voMenuName(m), "z"); m.sel >= 0 || !strings.Contains(msg, "no item matches") {
+		t.Errorf("typing z: %q, selection %d", msg, m.sel)
+	}
+	if _, err := voMenuKey(a, parseKey("Backspace")); err != nil || m.sel != 0 || len(a.said) != 1 || a.said[0].Text != "VO Keys" {
+		t.Errorf("Backspace: %v, selection %d, said %+v", err, m.sel, a.said)
+	}
+	a.said = nil
+	msg, err := voMenuKey(a, parseKey("Enter"))
+	if err != nil || a.vo.menu != nil || !strings.Contains(msg, `"VO Keys" is the active one already`) {
+		t.Errorf("Enter: %q, %v, menu %v", msg, err, a.vo.menu)
+	}
+	if len(a.said) != 0 {
+		t.Errorf("Enter said %+v", a.said)
+	}
+	app := &voMenu{chooser: true, system: true, lists: []voList{{name: "Application Chooser"}}}
+	if got := voMenuName(app); got != "VoiceOver's Application Chooser" {
+		t.Errorf("voMenuName = %q", got)
+	}
+}
+
+// resetCursorRepeats forgets a's last VO key, as another action does.
+func resetCursorRepeats(a *announcer) {
+	cur := voCursorOf(a)
+	cur.lastKey, cur.repeats = "", 0
 }
 
 // VO-Shift-I's statistics count the rotor's headings, links, form

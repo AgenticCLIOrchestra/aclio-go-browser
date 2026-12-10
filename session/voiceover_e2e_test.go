@@ -476,7 +476,8 @@ func TestE2EVoiceOverKeysOff(t *testing.T) {
 	if len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "VoiceOver is off") {
 		t.Errorf("VO+U in browse mode: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
-	for _, key := range []string{"VO+Command+Space", "VO+Shift+Space", "VO+Return", "VO+Backslash", "VO+Command+Slash", "VO+Shift+L", "VO+Shift+Escape", "VO+K", "VO+H", "VO+H+H", "VO+Shift+F", "VO+N", "VO+Semicolon"} {
+	for _, key := range []string{"VO+Command+Space", "VO+Shift+Space", "VO+Return", "VO+Backslash", "VO+Command+Slash", "VO+Shift+L", "VO+Shift+Escape", "VO+K", "VO+H", "VO+H+H", "VO+Shift+F", "VO+N", "VO+Semicolon",
+		"VO+Fn+F1", "VO+Fn+F2+F2", "VO+Fn+Command+F2", "VO+Shift+Fn+F2", "VO+Shift+Z", "VO+D", "VO+M+M", "VO+Shift+K", "VO+?"} {
 		if nvda, vo, results := browseStep(t, b, press(key)); len(nvda) != 0 || len(vo) != 0 || !strings.Contains(results[0], "VoiceOver is off") {
 			t.Errorf("%s in browse mode: NVDA %q, VoiceOver %q, results %q", key, nvda, vo, results)
 		}
@@ -2125,7 +2126,60 @@ func TestE2EVoiceOverReportCommands(t *testing.T) {
 		t.Errorf("NVDA+C after VO+Shift+C: NVDA %q", nvda)
 	}
 
+	takePageKeys(t, b)
 	voOnly("VO+Fn+F2", []string{"VO Keys"})
+	// VO+Fn+F2 again: the Window Chooser, the one window by that title; typing
+	// filters it, Return keeps the window.
+	if nvda, vo, res := step("VO+Fn+F2"); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Window Chooser", "VO Keys"}) || len(res) != 1 || !strings.Contains(res[0], "Window Chooser (1 item") {
+		t.Errorf("VO+Fn+F2 twice: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	if nvda, vo, res := browseStep(t, b, typeKeys("zz")); len(nvda) != 0 || len(vo) != 0 || len(res) == 0 || !strings.Contains(res[len(res)-1], "no item matches") {
+		t.Errorf("typing in the Window Chooser: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	voOnly("Backspace", []string{"VO Keys"})
+	if nvda, vo, res := step("Enter"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "active one already") || voMenuOpen(b) {
+		t.Errorf("Return in the Window Chooser: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
+	}
+	voOnly("VO+Fn+F2+F2", []string{"Window Chooser", "VO Keys"}) // written as one key
+	step("Escape")
+	// VO+Fn+F1: the app and its windows; again the Application Chooser.
+	voOnly("VO+Fn+F1", []string{"Google Chrome", "1 window"})
+	voOnly("VO+Fn+1", []string{"Application Chooser", "Google Chrome"})
+	if _, _, res := step("Escape"); len(res) != 1 || !strings.Contains(res[0], "Application Chooser closed") {
+		t.Errorf("Escape in the Application Chooser: results %q", res)
+	}
+	// VO+Fn+Command+F2: the window's size and ninth of the screen; again its
+	// top left and that nothing overlaps it.
+	wv, werr := b.active.Evaluate(`() => {
+		const w = outerWidth || innerWidth, h = outerHeight || innerHeight;
+		const third = (f) => Math.min(Math.max(Math.floor(f * 3), 0), 2);
+		const row = ['top', '', 'bottom'][third((screenY + h / 2) / screen.height)];
+		const col = ['left', '', 'right'][third((screenX + w / 2) / screen.width)];
+		return ['width ' + w + ', height ' + h, ((row + ' ' + col).trim() || 'center') + ' of the screen', 'x ' + screenX + ', y ' + screenY];
+	}`)
+	if werr != nil {
+		t.Fatal(werr)
+	}
+	win := wv.([]any)
+	voOnly("VO+Fn+Command+F2", []string{win[0].(string), win[1].(string)})
+	voOnly("VO+Command+Fn+2", []string{win[2].(string), "nothing overlaps it"})
+	voOnly("VO+Fn+Command+F2+F2", []string{win[2].(string), "nothing overlaps it"})
+	// The keys with nothing to do, and those that leave the browser: nothing
+	// said, the result says why.
+	for key, why := range map[string]string{
+		"VO+Shift+Fn+F2": "active one already", "VO+Shift+Z": "not simulated",
+		"VO+D": "to the Dock", "VO+Shift+D": "to the desktop", "VO+M": "to the menu bar", "VO+M+M": "status menus",
+		"VO+O": "Notification Center", "VO+Shift+O": "Control Center", "VO+Shift+J": "input method",
+		"VO+Command+Backslash": "parent folder", "VO+Shift+K": "Option key", "VO+Fn+F8": "VoiceOver Utility",
+		"VO+Fn+Command+F8": "VoiceOver Tutorial", "VO+?": "VoiceOver User Guide",
+	} {
+		if nvda, vo, res := step(key); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], why) || voMenuOpen(b) {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, results %q; want nothing said, the result naming %q", key, nvda, vo, res, why)
+		}
+	}
+	if keys := takePageKeys(t, b); len(keys) != 0 {
+		t.Errorf("the page got keys %v", keys)
+	}
 	voOnly("VO+Fn+F7", []string{"Sunday, December 6, 2026 at 3:45 PM"})
 	if nvda, vo, res := step("VO+F4"); len(nvda) != 0 || len(vo) != 0 || len(res) != 1 || !strings.Contains(res[0], "not simulated") {
 		t.Errorf("VO+F4 without Fn: NVDA %q, VoiceOver %q, results %q", nvda, vo, res)
@@ -2909,6 +2963,22 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	step(press("VO+Command+Return"), []string{"Control-Option-Command-Return", "Start multiple selection in a list or table, and select each item"}, "described this key")
 	step(press("VO+Command+F4"), []string{"Control-Option-Command-F4", "Deselect all items except the one in the VoiceOver cursor"}, "described this key")
 	step(press("VO+Fn+Command+F4"), []string{"Control-Option-Command-Fn-F4", "Move the keyboard focus to the VoiceOver cursor"}, "described this key")
+	// The window and app orientation commands, pressed twice written as one
+	// key, and the keys that leave the browser, in Apple's words.
+	step(press("VO+Fn+F1"), []string{"Control-Option-Fn-F1", "Hear a summary of open apps"}, "described this key")
+	step(press("VO+Fn+F1+F1"), []string{"Control-Option-Fn-F1-F1", "Open the Application Chooser"}, "described this key")
+	step(press("VO+Fn+F2"), []string{"Control-Option-Fn-F2", "Hear a summary of the current window"}, "described this key")
+	step(press("VO+Fn+F2+F2"), []string{"Control-Option-Fn-F2-F2", "Open the Window Chooser to access open windows and system dialogs"}, "described this key")
+	step(press("VO+Fn+Command+F2"), []string{"Control-Option-Command-Fn-F2", "Hear the dimensions of the current window and the section of the screen where it's located"}, "described this key")
+	step(press("VO+Fn+Command+F2+F2"), []string{"Control-Option-Command-Fn-F2-F2", "Hear the position of the current window and whether anything overlaps it"}, "described this key")
+	step(press("VO+Shift+Fn+F2"), []string{"Control-Option-Shift-Fn-F2", "Move the window containing the VoiceOver cursor to the front, making it the active window"}, "described this key")
+	step(press("VO+Shift+Z"), []string{"Control-Option-Shift-Z", "Save the last spoken phrase and the crash log to a file on the desktop for troubleshooting"}, "described this key")
+	step(press("VO+D"), []string{"Control-Option-D", "Move to the Dock"}, "described this key")
+	step(press("VO+M+M"), []string{"Control-Option-M-M", "Move to the status menus in the menu bar"}, "described this key")
+	step(press("VO+Shift+O"), []string{"Control-Option-Shift-O", "Open or close Control Center"}, "described this key")
+	step(press("VO+Command+Backslash"), []string{"Control-Option-Command-Backslash", "Jump back to a parent folder"}, "described this key")
+	step(press("VO+Fn+F8"), []string{"Control-Option-Fn-F8", "Open VoiceOver Utility"}, "described this key")
+	step(press("VO+?"), []string{"Control-Option-Question Mark", "Open the VoiceOver User Guide"}, "described this key")
 	if after := cursor(); after != before {
 		t.Errorf("keyboard help moved the VoiceOver cursor from %d to %d", before, after)
 	}
@@ -2931,12 +3001,22 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	// The Help menu, and VO+H again (VO-H-H) the Commands menu by category.
 	step(press("VO+H"), []string{"Help", "Commands"}, "Help menu (2 items)")
 	step(press("VO+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
+	// Orientation, Apple's grouping (cpvokys03), after General.
+	step(press("ArrowRight"), []string{"Orientation", "Hear a summary of open apps, Control-Option-Fn-F1"}, "Orientation list (16 items")
 	step(press("ArrowRight"), []string{"Navigation", "Move to next item, Control-Option-Right Arrow"}, "Navigation list")
 	// Interacting with a slider or a text field, the VO arrows and VO+Return
 	// do Apple's Interaction and Text commands, listed there too.
 	step(press("ArrowRight"), []string{"Interaction", "Perform the default action for the item, Control-Option-Space"}, "Interaction list (17 items")
 	step(press("ArrowRight"), []string{"Text", "Read the line in the VoiceOver cursor, Control-Option-L"}, "Text list (15 items")
 	step(press("Escape"), nil, "closed without moving")
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
+	// A command pressed twice runs as its second press: the Window Chooser.
+	step(press("ArrowRight"), []string{"Orientation", "Hear a summary of open apps, Control-Option-Fn-F1"}, "Orientation list")
+	step(press("ArrowDown"), []string{"Open the Application Chooser, Control-Option-Fn-F1-F1"}, "item 2 of 16")
+	step(press("ArrowDown"), []string{"Hear a summary of the current window, Control-Option-Fn-F2"}, "item 3 of 16")
+	step(press("ArrowDown"), []string{"Open the Window Chooser to access open windows and system dialogs, Control-Option-Fn-F2-F2"}, "item 4 of 16")
+	step(press("Enter"), []string{"Window Chooser", "Rotor"}, "ran VO+Fn+F2+F2")
+	step(press("Enter"), nil, "active one already")
 	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
 	step(press("Fn+Tab"), nil, "closed without moving")
 	step(press("VO+H"), []string{"Help", "Commands"}, "Help menu")
