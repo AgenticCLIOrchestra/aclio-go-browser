@@ -903,7 +903,7 @@ does nothing, and the action's result says VoiceOver is off.
     gesture moves content instead of scroll bar" is by default (off: the gesture moves the scroll bar, so a flick down
     scrolls down). They say nothing; where the page can't go further, `(sound: boundary)`.
   - `threeFingerTap` ("Read the current scroll page"): "Page N of M", N = floor(scrollTop / clientHeight) + 1 and M =
-    ceil(scrollHeight / clientHeight) of the document, with " and Horizontal page X of Y" only when it scrolls
+    ceil(scrollHeight / clientHeight) of the document (N = M once scrolled to the end, the same for X / Y), with " and Horizontal page X of Y" only when it scrolls
     sideways (Apple's example, "Page 4 of 15 and Horizontal page 1 of 2": medium confidence, in `voWords`).
   - `twoFingerScrub`: Escape, to VoiceOver's open rotor menus, Item Chooser, Actions or help menus, Find field, custom
     label field, keyboard help or scrolling (VO+Shift+S) (closing it), or stopping multiple selection; Escape sent on
