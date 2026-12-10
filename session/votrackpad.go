@@ -10,9 +10,11 @@ import (
 // (the voGesture action). Apple's table, "VoiceOver gestures on Mac"
 // (https://support.apple.com/guide/voiceover/vo27992/mac; its commands,
 // https://support.apple.com/guide/voiceover/cpvokys10/mac), gives a command
-// for each gesture, and each is the command of a VO key the session already
-// has: the gesture runs that key's handler (voKey, voRotorStep, VO-A), so
-// the wording and sounds are the key's. Like a VO key a gesture reaches
+// for each gesture, and most are the command of a VO key the session already
+// has: the gesture runs that key's handler (voKey), so the wording and
+// sounds are the key's. Touch, tap and drag are their own command: they say
+// the cursor's item (voCursorItemSpeech) or play voSoundBlank, the one sound
+// no key plays; read from the top is its own too. Like a VO key a gesture reaches
 // VoiceOver alone (heard only while NVDA is in focus mode), cuts its speech
 // off, and never reaches NVDA or the page.
 //

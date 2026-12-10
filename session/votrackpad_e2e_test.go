@@ -41,6 +41,11 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 		t.Errorf("VO + two-finger rotate clockwise: VoiceOver %q, NVDA %q", vo, nvda)
 	}
 
+	// A touch with no item in the VoiceOver cursor plays the blank-area sound.
+	if nvda, vo, _ := browseStep(t, gest, voGesture(action.VOGestureTouch)); !reflect.DeepEqual(vo, []string{voSoundBlank}) || len(nvda) != 0 {
+		t.Errorf("touch before any item: VoiceOver %q, NVDA %q, want the blank-area sound", vo, nvda)
+	}
+
 	// step makes gesture g and presses key, and checks both are heard
 	// alike; it returns what VoiceOver said.
 	step := func(g action.VOGestureName, key string) []string {
@@ -54,6 +59,10 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	}
 	if vo := step(action.VOGestureFlickRight, "VO+ArrowRight"); !reflect.DeepEqual(vo, []string{"Top", "heading level 1", onPage("heading level 1")}) {
 		t.Errorf("flickRight: VoiceOver %q, want the first heading", vo)
+	}
+	// A touch speaks the item in the cursor, as VO+Fn+F3 describes it.
+	if vo := step(action.VOGestureTouch, "VO+Fn+F3"); !reflect.DeepEqual(vo, []string{"Top", "heading level 1"}) {
+		t.Errorf("touch on the first heading: VoiceOver %q, want it described", vo)
 	}
 	step(action.VOGestureFlickRight, "VO+ArrowRight")
 	if vo := step(action.VOGestureFlickLeft, "VO+ArrowLeft"); !reflect.DeepEqual(vo, []string{"Top", "heading level 1", onPage("heading level 1")}) {

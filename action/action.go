@@ -99,9 +99,9 @@ const (
 	VOGestureThreeFingerFlickRight VOGestureName = "threeFingerFlickRight" // scroll
 	VOGestureThreeFingerFlickLeft  VOGestureName = "threeFingerFlickLeft"  // scroll
 	// Interaction.
-	VOGestureTouch                VOGestureName = "touch"                // speak the item under the finger
-	VOGestureTap                  VOGestureName = "tap"                  // likewise
-	VOGestureDrag                 VOGestureName = "drag"                 // likewise
+	VOGestureTouch                VOGestureName = "touch"                // speak the item in the VoiceOver cursor
+	VOGestureTap                  VOGestureName = "tap"                  // speak the item in the VoiceOver cursor
+	VOGestureDrag                 VOGestureName = "drag"                 // speak the item in the VoiceOver cursor
 	VOGestureDoubleTap            VOGestureName = "doubleTap"            // select (activate) the item
 	VOGestureSplitTap             VOGestureName = "splitTap"             // likewise
 	VOGestureTwoFingerFlickRight  VOGestureName = "twoFingerFlickRight"  // start interacting
