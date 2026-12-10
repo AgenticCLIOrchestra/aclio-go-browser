@@ -17,8 +17,9 @@ func voGesture(g action.VOGestureName) action.Action {
 const trackpadPage = voicePage + `
 	window.clicks = 0; document.querySelector('button').addEventListener('click', () => window.clicks++);`
 
-// VoiceOver's Trackpad Commander: each gesture is the command of a VO key,
-// said as that key says it. The gestures are made on one page and the keys
+// VoiceOver's Trackpad Commander: most gestures are the command of a VO key,
+// said as that key says it (touch, tap and drag speak the cursor's item, and
+// twoFingerFlickUp reads from the top). The gestures are made on one page and the keys
 // on the same page in another browser, step by step, and VoiceOver and NVDA
 // must hear the same for both: NVDA hears no gesture (nor key), only the
 // focus change one makes. Nothing reaches the page; the gestures do nothing

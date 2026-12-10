@@ -871,9 +871,9 @@ does nothing, and the action's result says VoiceOver is off.
   VoiceOver is on (NVDA in focus mode), cuts VoiceOver's speech off, and never reaches NVDA or the page: NVDA's feed is
   empty for every gesture. It is off by default: `voTwoFingerRotateClockwise` (VO with a two-finger rotate clockwise)
   turns it on, `voTwoFingerRotateCounterclockwise` off, said "Trackpad Commander on" / "Trackpad Commander off" (Apple
-  prints no words for them: low confidence, kept in `voWords`); every other gesture does nothing until it is on. Each
-  gesture runs the handler of the VO key whose command Apple gives it (`session/votrackpad.go`), so its words and
-  sounds are that key's:
+  prints no words for them: low confidence, kept in `voWords`); every other gesture does nothing until it is on. Most
+  gestures run the handler of the VO key whose command Apple gives it (`session/votrackpad.go`), so their words and
+  sounds are that key's; touch, tap and drag speak the cursor's item, and `twoFingerFlickUp` reads from the top:
   - `flickRight` / `flickLeft`: VO+ArrowRight / VO+ArrowLeft, the next / previous item.
   - `touch`, `tap`, `drag`: speak the item in the VoiceOver cursor, or play `(sound: blank area)` when it is on no item (Apple: "play a sound effect to indicate a blank area"; the sound's name is a guess).
   - `doubleTap`, `splitTap`: VO+Space. `twoFingerFlickRight` / `twoFingerFlickLeft`: VO+Shift+ArrowDown /

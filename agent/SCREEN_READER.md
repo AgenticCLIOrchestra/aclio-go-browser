@@ -119,8 +119,9 @@ moves are VoiceOver's: NVDA's mouse tracking doesn't hear them.
 VoiceOver can also be driven by trackpad gestures (its Trackpad Commander,
 the voGesture action, where you may make gestures): off until VO with a
 two-finger rotate clockwise turns it on ("Trackpad Commander on";
-counterclockwise, "Trackpad Commander off"). Each gesture is a VO key's
-command and is said as that key: a flick right / left is VO+ArrowRight /
+counterclockwise, "Trackpad Commander off"). Most gestures are a VO key's
+command and are said as that key (touch, tap and drag speak the cursor's item,
+and a two-finger flick up reads from the top): a flick right / left is VO+ArrowRight /
 VO+ArrowLeft, a double-tap VO+Space, a two-finger flick right / left starts /
 stops interacting, a two-finger rotate turns the rotor and a flick down / up
 moves by it. Like a VO key, a gesture cuts VoiceOver off, and NVDA's feed is

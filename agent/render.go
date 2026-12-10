@@ -959,8 +959,9 @@ Commander), heard by VoiceOver alone while NVDA is in "Focus" mode, as a VO+
 key: it cuts VoiceOver's speech off and reaches neither NVDA nor the page.
 Gestures do nothing until "voTwoFingerRotateClockwise" (VO with a two-finger
 rotate clockwise) turns Trackpad Commander on ("Trackpad Commander on");
-"voTwoFingerRotateCounterclockwise" turns it off. Each gesture is a VO key's
-command, said the same: "flickRight" / "flickLeft" VO+ArrowRight /
+"voTwoFingerRotateCounterclockwise" turns it off. Most gestures are a VO key's
+command, said the same (touch, tap and drag speak the cursor's item, and
+"twoFingerFlickUp" reads from the top): "flickRight" / "flickLeft" VO+ArrowRight /
 VO+ArrowLeft, "doubleTap" or "splitTap" VO+Space, "twoFingerFlickRight" /
 "twoFingerFlickLeft" VO+Shift+ArrowDown / VO+Shift+ArrowUp (start / stop
 interacting), "twoFingerRotateClockwise" / "twoFingerRotateCounterclockwise"
