@@ -241,6 +241,12 @@ type FocusedElement struct {
 	// doesn't use it.
 	MathSpeech []string `json:"-"`
 
+	// VoiceOverMath is VoiceOver's words for a <math> (ChromeRole MathMLMath)
+	// with an expression: "x squared", "a over b" (set by the session, which
+	// reads them from Chromium's MathML tree; low confidence). VoiceOver says
+	// "math", then them, in place of a name. NVDA's speech doesn't use it.
+	VoiceOverMath string `json:"-"`
+
 	// VoiceOverGroup is set (by the session) when the VoiceOver cursor is
 	// on the element as a group it hasn't interacted with: an element with
 	// items of its own (a list, a table, a landmark). Its hint is then the

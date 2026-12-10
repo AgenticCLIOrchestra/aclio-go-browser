@@ -18,7 +18,8 @@ import (
 // leaves, the document and the line at the cursor announced again. A
 // role="math" element with no MathML (no data-mathml, no <math> child)
 // isn't math to NVDA. Input help describes the commands. VoiceOver hears
-// none of it.
+// none of it; it reads a <math> its own way: "math", then its expression in
+// words, its parts reached by interacting with it.
 func TestE2EMath(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/math")
@@ -38,6 +39,52 @@ func TestE2EMath(t *testing.T) {
 	// Focus mode, the review cursor on the document.
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	notMath("in focus mode")
+
+	// VoiceOver (on in focus mode) reads the <math> as one item, "math"
+	// and its expression in words, with the group's hint; VO+Shift+ArrowDown
+	// interacts with its parts (x²'s base and exponent), VO+ArrowRight /
+	// VO+ArrowLeft step through them without leaving it, VO+Shift+ArrowUp
+	// stops interacting. NVDA hears none of it.
+	mathHint := "To start interacting with the items in this math, press Control-Option-Shift-Down Arrow."
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"Before"}},
+		{"VO+ArrowRight", []string{"Area"}},
+		{"VO+ArrowRight", []string{"math", "x squared", onPage("math"), mathHint}},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "x"}},
+		{"VO+ArrowRight", []string{"squared"}},
+		{"VO+ArrowRight", []string{voSoundBoundary}},
+		{"VO+ArrowLeft", []string{"x"}},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of math"}},
+		{"VO+ArrowRight", []string{"here"}},
+		{"VO+ArrowLeft", []string{"math", "x squared", onPage("math"), mathHint}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); len(nvda) != 0 || !reflect.DeepEqual(vo, s.want) {
+			t.Errorf("%s: VoiceOver %q (NVDA %q), want %q", s.key, vo, nvda, s.want)
+		}
+	}
+
+	// A part with parts of its own is a group, left as one: "out of group".
+	do(t, b, js(`document.querySelector('p:nth-of-type(2)').insertAdjacentHTML('afterend',
+		'<p id="nest"><math><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>+</mo><mn>1</mn></math></p>')`))
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowRight", []string{"here"}},
+		{"VO+ArrowRight", []string{"math", "a over b plus 1", onPage("math"), mathHint}},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "a over b", "You are currently on a group, inside of math.", "To start interacting with the items in this group, press Control-Option-Shift-Down Arrow."}},
+		{"VO+Shift+ArrowDown", []string{voSoundInteract, "a"}},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of group"}},
+		{"VO+Shift+ArrowUp", []string{voSoundStopInteracting, "out of math"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); len(nvda) != 0 || !reflect.DeepEqual(vo, s.want) {
+			t.Errorf("%s: VoiceOver %q (NVDA %q), want %q", s.key, vo, nvda, s.want)
+		}
+	}
+	do(t, b, js(`document.getElementById('nest').remove()`))
 
 	// Browse mode, off math, then on the <math>: one line, MathCAT's
 	// ClearSpeak ("x" said as a character, then "squared"), its role left

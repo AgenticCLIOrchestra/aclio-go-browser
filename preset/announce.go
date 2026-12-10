@@ -354,12 +354,15 @@ func VoiceOverOptGroupWords(name string) []string {
 // is worded by its input type (dateTimeWord). An <iframe> is a "frame", as
 // TetraLogical heard VoiceOver say it with Chrome 139 and macOS 15.5 (its
 // title, then "frame") and as the rotor's Frames list has it (VoiceOverItem).
+// A <math> (MathMLMath) is "math", as Apple has VoiceOver announce it
+// before an equation (VoiceOverMath).
 var voChromeRoleWords = map[string]string{
 	"Date":            "date picker",
 	"ColorWell":       voColorWellWord,
 	"InputTime":       voInputTimeWord,
 	"DescriptionList": "definition list",
 	"Iframe":          "frame",
+	"MathMLMath":      "math",
 }
 
 // dateTimeWord is Chromium's word for its DateTime role (an <input> of type
@@ -644,6 +647,9 @@ type element struct {
 	// math is MathCAT's speech for it, when it is math
 	// (FocusedElement.MathSpeech).
 	math []string
+	// voMath is VoiceOver's words for a <math>'s expression
+	// (FocusedElement.VoiceOverMath).
+	voMath string
 }
 
 // nameFromContents reports whether the name sources give a name that comes
@@ -678,7 +684,7 @@ func elementOf(fe *FocusedElement) element {
 		nvdaPosInSet: fe.NVDAPosInSet, nvdaSetSize: fe.NVDASetSize,
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
 		nameFromContents: nameFromContents(fe.NameSources), cell: fe.TableCell,
-		tableRows: fe.TableRows, tableColumns: fe.TableColumns, group: fe.VoiceOverGroup, math: fe.MathSpeech,
+		tableRows: fe.TableRows, tableColumns: fe.TableColumns, group: fe.VoiceOverGroup, math: fe.MathSpeech, voMath: fe.VoiceOverMath,
 	}
 }
 
@@ -790,6 +796,9 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 		// Chrome."
 		value = ""
 	}
+	if e.voMath != "" && e.chromeRole == "MathMLMath" {
+		return voMathWords(e, w)
+	}
 	if order := customOrder(w.controls, e); order != nil {
 		return announceInOrder(e, w, before, value, order)
 	}
@@ -834,6 +843,19 @@ func announceElement(e element, w wording, before *BrowseTableCell) []string {
 	if setRoles[e.role] && e.posInSet > 0 && e.setSize > 0 {
 		out = append(out, strconv.Itoa(e.posInSet)+" of "+strconv.Itoa(e.setSize))
 	}
+	if helpTagOf(e) == "" {
+		out = appendNonEmpty(out, e.description)
+	}
+	return appendKeyShortcutsVoiceOver(out, e)
+}
+
+// voMathWords is what VoiceOver says for e, a <math> with an expression
+// (element.voMath): "math" first, as Apple has VoiceOver announce it
+// before an equation, then the expression in words ("x squared"), in place
+// of a name; then its description and key shortcuts, as any element's.
+func voMathWords(e element, w wording) []string {
+	out := appendNonEmpty(nil, roleWord(e, w))
+	out = append(out, e.voMath)
 	if helpTagOf(e) == "" {
 		out = appendNonEmpty(out, e.description)
 	}
@@ -1318,6 +1340,11 @@ func VoiceOverItemWith(lang Language, f BrowseField, o VoiceOverOptions) string 
 	}
 	if f.Role == "iframe" && role == "" {
 		role = "frame"
+	}
+	if f.ChromeRole == "MathMLMath" && f.Content != "" {
+		// A <math>: "math", then its expression in words, as VoiceOver
+		// says it (VoiceOverMath; the session puts the words in Content).
+		return role + " " + f.Content
 	}
 	if order := customOrder(w.controls, e); order != nil {
 		n, r := slices.Index(order, VoiceOverPartName), slices.Index(order, VoiceOverPartRole)

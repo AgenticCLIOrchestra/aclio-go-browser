@@ -679,9 +679,11 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 			b.nodes[i].cat = preset.BrowseSingleLine
 		}
 		// A <math> is NVDA's math marker (MathMLMath, ROLE_SYSTEM_EQUATION);
-		// VoiceOver's walk keeps it the layout it reads through.
-		if voiceOver && b.nodes[i].field.ChromeRole == "MathMLMath" {
-			b.nodes[i].cat = preset.BrowseLayout
+		// to VoiceOver it is one item, read as "math" and its expression in
+		// words, its content (vomath.go): the Item Chooser's "math x squared".
+		if voiceOver && b.nodes[i].field.ChromeRole == voMathRole {
+			b.nodes[i].cat = preset.BrowseSingleLine
+			b.nodes[i].field.Content = voMathExpr(vbufMath{b}, i)
 		}
 	}
 	if root >= 0 {

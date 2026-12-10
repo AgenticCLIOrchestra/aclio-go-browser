@@ -742,3 +742,25 @@ func TestVoiceOverRoleWords(t *testing.T) {
 		t.Errorf("roledescription blank = %q, want %q", got, want)
 	}
 }
+
+// A <math> with its expression in VoiceOver's words (VoiceOverMath, set by
+// the session) is "math", then the expression, in focus speech and the
+// Item Chooser; without, it is "math" alone. NVDA's speech doesn't use the
+// words: its math is MathCAT's (MathSpeech).
+func TestAnnounceVoiceOverMath(t *testing.T) {
+	fe := &FocusedElement{ChromeRole: "MathMLMath", Name: ptr(""), VoiceOverMath: "x squared", MathSpeech: []string{"x", "squared"}}
+	if got := Announce(fe, nil, DefaultLanguage); !reflect.DeepEqual(got, []string{"math", "x squared"}) {
+		t.Errorf("VoiceOver: %q, want \"math\", \"x squared\"", got)
+	}
+	without := *fe
+	without.VoiceOverMath = ""
+	if got := Announce(&without, nil, DefaultLanguage); !reflect.DeepEqual(got, []string{"math"}) {
+		t.Errorf("VoiceOver without words: %q, want \"math\"", got)
+	}
+	if got, want := AnnounceNVDA(nil, nil, fe, nil), AnnounceNVDA(nil, nil, &without, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA: %q, want %q as without VoiceOver's words", got, want)
+	}
+	if got := VoiceOverItem(DefaultLanguage, BrowseField{ChromeRole: "MathMLMath", Content: "a over b"}); got != "math a over b" {
+		t.Errorf("Item Chooser: %q, want \"math a over b\"", got)
+	}
+}
