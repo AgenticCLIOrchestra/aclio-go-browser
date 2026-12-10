@@ -934,7 +934,7 @@ func openSettingsPanel(a *announcer, kind settingsPanelKind) {
 // settingsPanelOpened is the result for the agent of opening NVDA's
 // settings dialog on panel kind.
 func settingsPanelOpened(kind settingsPanelKind) string {
-	return "NVDA opened its settings dialog on its " + settingsPanels[kind].title + " panel: keys go to it (Tab and Shift+Tab between the categories list, the panel's controls and the buttons; arrows in the categories list, or Control+Tab, switch panels; Space toggles a check box or a check list item, arrows change a combo box or a spin control or move in a check list; Enter is OK, applying the settings without saving them (NVDA+Control+C saves), Escape is Cancel, dropping them)."
+	return "NVDA opened its settings dialog on its " + settingsPanels[kind].title + " panel: keys go to it (Tab and Shift+Tab between the categories list, the panel's controls and the buttons; arrows in the categories list, or Control+Tab, switch panels; Space toggles a check box or a check list item, arrows change a combo box, a spin control or a slider (a slider also takes PageUp / PageDown and Home / End) or move in a check list; Enter is OK, applying the settings without saving them (NVDA+Control+C saves), Escape is Cancel, dropping them)."
 }
 
 // showPanel shows category kind's panel, made from the settings the dialog
@@ -1307,6 +1307,7 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		}
 	case ctlCombo:
 		choices := ctlChoices(d, c)
+		old := d.vals[d.focus]
 		step := map[string]int{"ArrowDown": 1, "ArrowRight": 1, "ArrowUp": -1, "ArrowLeft": -1}
 		if s, ok := step[k.base]; ok && k.plain() {
 			v := d.vals[d.focus] + s
@@ -1322,7 +1323,7 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		} else {
 			break
 		}
-		if c.changed != nil {
+		if c.changed != nil && d.vals[d.focus] != old {
 			c.changed(d)
 		}
 		saySettingsControl(a, d)

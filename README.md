@@ -1842,7 +1842,6 @@ the defaults. `session.NVDASettings` reads them as they are now.
     (`EnhancedInputSlider`) says "slider" and its value; ArrowUp / ArrowRight add one, ArrowDown / ArrowLeft take one
     away, PageUp / PageDown a page (wx.Slider's, a tenth of its range, at least 1), Home goes to its most and End to
     its least. Browse Mode: Maximum number of characters on one line and Number of
-
     lines per page (spin controls, 0 to 1000 and 5 to 150; 0 characters is no limit), Use screen layout, Enable browse
     mode on page load, Automatic Say All on page load, Include layout tables, Automatic focus mode for focus changes,
     Automatic focus mode for caret movement, Audio indication of focus and browse modes, Trap all non-command
