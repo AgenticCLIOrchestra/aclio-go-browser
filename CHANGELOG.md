@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `press` now performs Chrome's Mac keys, for the VoiceOver user (VoiceOver on macOS with Chrome), as it already did the Windows ones. Until now every Command (Meta) key was turned away, so the VoiceOver user couldn't go back, reload, close a tab or switch tabs with the keys they know, and `Blind()` has no `goTo`
-  - From Chrome's `accelerators_cocoa.mm`: Command+[ / Command+] go back / forward, Command+R reloads, Command+Shift+R reloads ignoring the cache, Command+W closes the tab. From `global_keyboard_shortcuts_mac.mm`: Command+Shift+] / Command+Shift+[ and Command+Option+ArrowRight / ArrowLeft go to the next / previous tab, Command+1 … 8 and the keypad's digits to that tab, Command+9 to the last one. Command+ArrowLeft / ArrowRight go back / forward as Chrome's delayed shortcuts, which web content handles first: in a text field they stay the field's caret move. Control+Tab, Control+Shift+Tab and Control+PageDown / PageUp are the same keys as on Windows. Chrome's interface is English, so back and forward aren't swapped as in a right-to-left locale
+  - From Chrome's `accelerators_cocoa.mm`: `Command+[` / `Command+]` go back / forward, Command+R reloads, Command+Shift+R reloads ignoring the cache, Command+W closes the tab. From `global_keyboard_shortcuts_mac.mm`: `Command+Shift+]` / `Command+Shift+[` and Command+Option+ArrowRight / ArrowLeft go to the next / previous tab, Command+1 … 8 and the keypad's digits to that tab, Command+9 to the last one. Command+ArrowLeft / ArrowRight go back / forward as Chrome's delayed shortcuts, which web content handles first: in a text field they stay the field's caret move. Control+Tab, Control+Shift+Tab and Control+PageDown / PageUp are the same keys as on Windows. Chrome's interface is English, so back and forward aren't swapped as in a right-to-left locale
   - Command is written `Meta+` (or `Command+` / `Cmd+`, pressed on the page as Meta). `Command+R` is no longer read as Command+Shift+R: as after Control, a capital after Command is just the key's name
   - Command+W and the tab keys are reserved; back, forward, the reloads and Command+1 … 9 can be cancelled by the page's keydown, as for the Windows keys
   - What VoiceOver keeps still comes first: VO keys (VO+Command+[ …), Command+letter while fast searching is on outside a text field, and every key while its rotor, Find field (Command+Backspace), label field, keyboard help, VO lock or scroll mode has them. Command+A stays the page's select-all
@@ -3250,6 +3250,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.256.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.255.0...v0.256.0
 [0.255.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.254.0...v0.255.0
 [0.254.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.253.0...v0.254.0
 [0.253.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.252.0...v0.253.0
