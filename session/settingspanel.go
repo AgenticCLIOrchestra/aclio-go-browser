@@ -615,7 +615,7 @@ var objectPresentationCtls = []panelCtl{
 }
 
 // nvdaLanguages are the General panel's languages after "User default"
-// (getAvailableLanguages(presentational=True): NVDA's locales, each "{desc},
+// (getAvailableLanguages(presentational=True): NVDA's locales with an nvda.mo, each "{desc},
 // {lc}"), sorted by name. The names are Windows' (GetLocaleInfo's
 // SLANGDISPLAYNAME, SLANGUAGE for a locale with a country), as an English
 // Windows has them, except those NVDA names itself (localesData'
@@ -625,20 +625,20 @@ var nvdaLanguages = func() []panelChoice {
 	out := []panelChoice{}
 	for _, l := range [][2]string{
 		{"af_ZA", "Afrikaans (South Africa)"}, {"sq", "Albanian"}, {"am", "Amharic"}, {"ar", "Arabic"},
-		{"as", "Assamese"}, {"az", "Azerbaijani"}, {"bn", "Bangla"}, {"be", "Belarusian"}, {"bs", "Bosnian"},
+		{"az", "Azerbaijani"}, {"bs", "Bosnian"},
 		{"bg", "Bulgarian"}, {"ca", "Catalan"}, {"zh_CN", "Chinese (Simplified, China)"},
 		{"zh_HK", "Chinese (Traditional, Hong Kong SAR)"}, {"zh_TW", "Chinese (Traditional, Taiwan)"},
 		{"hr", "Croatian"}, {"cs", "Czech"}, {"da", "Danish"}, {"nl", "Dutch"}, {"en", "English"},
 		{"fi", "Finnish"}, {"fr", "French"}, {"gl", "Galician"}, {"ka", "Georgian"}, {"de", "German"},
-		{"de_CH", "German (Switzerland)"}, {"el", "Greek"}, {"gu", "Gujarati"}, {"he", "Hebrew"}, {"hi", "Hindi"},
+		{"de_CH", "German (Switzerland)"}, {"el", "Greek"}, {"he", "Hebrew"}, {"hi", "Hindi"},
 		{"hu", "Hungarian"}, {"is", "Icelandic"}, {"id", "Indonesian"}, {"ga", "Irish"}, {"it", "Italian"},
-		{"ja", "Japanese"}, {"kn", "Kannada"}, {"km", "Khmer"}, {"kok", "Konkani"}, {"ko", "Korean"},
-		{"ky", "Kyrgyz"}, {"lt", "Lithuanian"}, {"lb", "Luxembourgish"}, {"mk", "Macedonian"}, {"ml", "Malayalam"},
-		{"mni", "Manipuri"}, {"mn", "Mongolian"}, {"ne", "Nepali"}, {"nb_NO", "Norwegian Bokmål (Norway)"},
+		{"ja", "Japanese"}, {"kn", "Kannada"}, {"km", "Khmer"}, {"ko", "Korean"},
+		{"ky", "Kyrgyz"}, {"lt", "Lithuanian"}, {"mk", "Macedonian"},
+		{"mn", "Mongolian"}, {"ne", "Nepali"}, {"nb_NO", "Norwegian Bokmål (Norway)"},
 		{"nn_NO", "Norwegian Nynorsk (Norway)"}, {"fa", "Persian"}, {"pl", "Polish"}, {"pt_BR", "Portuguese (Brazil)"},
 		{"pt_PT", "Portuguese (Portugal)"}, {"pa", "Punjabi"}, {"ro", "Romanian"}, {"ru", "Russian"}, {"sr", "Serbian"},
 		{"sk", "Slovak"}, {"sl", "Slovenian"}, {"es", "Spanish"}, {"es_CO", "Spanish (Colombia)"}, {"sv", "Swedish"},
-		{"ta", "Tamil"}, {"te", "Telugu"}, {"th", "Thai"}, {"tr", "Turkish"}, {"tk", "Turkmen"}, {"uk", "Ukrainian"},
+		{"ta", "Tamil"}, {"th", "Thai"}, {"tr", "Turkish"}, {"tk", "Turkmen"}, {"uk", "Ukrainian"},
 		{"ur", "Urdu"}, {"vi", "Vietnamese"},
 	} {
 		out = append(out, panelChoice{id: l[1], lc: l[0], raw: true})

@@ -1654,7 +1654,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     the rest, but they change nothing said in a page, as with Chrome's IA2 NVDA reads none of them (`reportEmphasis`,
     say, is fed only by `virtualBuffers/MSHTML.py`), or they are about the synthesizer, keys and the mouse from other
     applications, Windows or NVDA itself. General (NVDA running as an installed copy, not in secure mode, with its
-    update check, so all are enabled): NVDA Language (requires restart) (inert; User default, then NVDA's locales as
+    update check, so all are enabled): NVDA Language (requires restart) (inert; User default, then NVDA's locales that have an nvda.mo as
     "{desc}, {lc}", "Afrikaans (South Africa), af_ZA", named as an English Windows names them, or by NVDA for Aragonese,
     Burmese, Central Kurdish, Northern Kurdish and Somali, sorted by name; low confidence for Windows' names and so the
     order), Save configuration when exiting NVDA, Show exit options when exiting NVDA, Play sounds when starting or
