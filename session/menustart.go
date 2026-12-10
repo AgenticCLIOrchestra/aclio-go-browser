@@ -67,10 +67,16 @@ func menuHeld(a *announcer) bool {
 // focus is on inside it (preset.VoiceOverFocus: a spin button, a media
 // control), which VoiceOver follows (shadowfocus.go).
 func voFocused(a *announcer) *preset.FocusedElement {
+	return preset.VoiceOverFocus(voPageFocus(a))
+}
+
+// voPageFocus is the element the page's focus is on as VoiceOver last heard of
+// it: a.last, or a.voLast while a menu or the editable document is held.
+func voPageFocus(a *announcer) *preset.FocusedElement {
 	if menuHeld(a) || docHeld(a) {
-		return preset.VoiceOverFocus(a.voLast)
+		return a.voLast
 	}
-	return preset.VoiceOverFocus(a.last)
+	return a.last
 }
 
 // menuChanged handles the page's menu entry data, from src's document;

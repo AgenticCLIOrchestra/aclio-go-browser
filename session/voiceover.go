@@ -3670,15 +3670,6 @@ func voFocusBackend(a *announcer, id int) (bool, error) {
 	return page == nil || page.NVDAFocus == nil || page.NodeID == host, nil
 }
 
-// voPageFocus is the element the page's focus is on as VoiceOver last heard of
-// it: a.last, or a.voLast while a menu or the editable document is held.
-func voPageFocus(a *announcer) *preset.FocusedElement {
-	if menuHeld(a) || docHeld(a) {
-		return a.voLast
-	}
-	return a.last
-}
-
 // voGroupName is the CDP object group of the VoiceOver cursor's element
 // references.
 const voGroupName = "aclio-voiceover"
