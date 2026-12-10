@@ -818,7 +818,7 @@ keys are reserved; back, forward, the reloads and Command+1 … 9 can be cancell
 interface is English, so back and forward aren't swapped as in a right-to-left locale. What VoiceOver keeps comes
 first: every VO key (VO+Command+[ and so on), Command+letter while fast searching is on and the cursor is out of a text
 field, and every key while its rotor, Find field (Command+Backspace there), label field, keyboard help, VO lock or
-scroll mode has them; Command+A stays the page's select-all. What is heard is the same as for the Windows keys:
+scroll mode has them; Command+A is not taken by press (on a Mac host it stays the page's select-all). What is heard is the same as for the Windows keys:
 VoiceOver's page load ("<title>", "HTML content") or tab switch, and NVDA's page load or tab switch, NVDA binding none
 of them. `Blind()`, which has no `goTo`, can so go back, forward and reload.
 
