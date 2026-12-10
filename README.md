@@ -2677,10 +2677,13 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   the dialog closes, NVDA says nothing, and the result says what NVDA would have done. With `askToExit` off, NVDA
   would exit at once: nothing is said, and the result says so. The dialog is a singleton: NVDA+Q with it open leaves
   it as it is. NVDA+N opens the menu over it.
-- **Blocked by a message box:** NVDA+N and NVDA+Q (`blockAction.when(MODAL_DIALOG_OPEN)`) say "Action unavailable
-  while a dialog requires a response" while a modal message box waits for an answer (the Find dialog's "0 matches",
-  a settings dialog's message box, "Factory Defaults Restored"), which keeps the focus. In sleep mode both keys reach
-  the page, and input help only describes them.
+- **Blocked by a message box:** NVDA+N (`blockAction.when(MODAL_DIALOG_OPEN)` on `script_showGui`) says "Action
+  unavailable while a dialog requires a response" while a modal message box waits for an answer (the Find dialog's
+  "0 matches", a settings dialog's message box, "Factory Defaults Restored"), which keeps the focus. NVDA+Q has no
+  such block (`script_quit`): NVDA would open the modeless Exit dialog over the box, which isn't simulated, so
+  nothing is said and the result says so (with `askToExit` off NVDA exits at once, as anywhere). In sleep mode both
+  keys reach the page, and input help only describes them.
+- **Exit dialog choice:** a letter chooses the next choice starting with it (a drop-down list's type-ahead).
 
 Letters with no simulated command are kept from the page, as unbound keys are.
 

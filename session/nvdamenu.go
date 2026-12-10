@@ -52,11 +52,14 @@ import (
 // off NVDA would exit at once: nothing is said, and the result says so.
 // The dialog is a singleton: NVDA+Q with it open leaves it as it is.
 //
-// Both scripts are blocked while a modal message box waits for an answer
-// (blockAction.Context.MODAL_DIALOG_OPEN: the Find dialog's "0 matches",
-// the settings dialog's message boxes, "Factory Defaults Restored"): NVDA
-// says "Action unavailable while a dialog requires a response". They work
-// from NVDA's other windows (the Elements List, the Find dialog, the
+// NVDA+N is blocked while a modal message box waits for an answer
+// (blockAction.Context.MODAL_DIALOG_OPEN on script_showGui: the Find
+// dialog's "0 matches", the settings dialog's message boxes, "Factory
+// Defaults Restored"): NVDA says "Action unavailable while a dialog requires
+// a response". script_quit has no such block, but stacking the Exit dialog
+// over a message box isn't simulated: NVDA+Q says nothing there and the
+// result says so (with askToExit off NVDA exits at once, as anywhere). Both
+// work from NVDA's other windows (the Elements List, the Find dialog, the
 // settings dialog, the Log Viewer and message windows), which keep their
 // state under the menu or the Exit dialog. NVDA's global commands that
 // don't look at the page (windowGlobalKeys) work in them as in those, and
@@ -363,11 +366,15 @@ func nvdaGuiKey(a *announcer, k key) (msg string, ok bool, err error) {
 		return "", true, err
 	}
 	switch {
-	case (showGui || quit) && modalBoxOpen(st):
+	case showGui && modalBoxOpen(st):
 		// blockAction.when(MODAL_DIALOG_OPEN): ui.delayedMessage, the box
 		// keeping its focus.
 		sayNVDA(a, tr(a, modalBlocked))
 		return "NVDA did nothing: one of its message boxes waits for an answer first (Enter or Escape closes it). The key didn't reach the page.", true, nil
+	case quit && modalBoxOpen(st) && preset.NVDAInertOf(st.settings, preset.NVDAAskToExit) != 0:
+		// script_quit has no blockAction: NVDA would open the modeless Exit
+		// dialog over the box. That stacking isn't simulated.
+		return "NVDA would open its Exit dialog over the message box (NVDA+Q isn't blocked by it): that stacking isn't simulated, so nothing happened and NVDA said nothing; the box keeps its focus (Enter or Escape closes it). The key didn't reach the page.", true, nil
 	case st.factoryUndo != nil:
 		return factoryUndoKey(a, buf, k), true, nil
 	case st.nvdaMenu != nil:
@@ -643,6 +650,20 @@ func exitDialogKey(a *announcer, buf *vbuf, k key) string {
 		d.focus = exitChoice
 		sayExitControl(a, d)
 		return "NVDA's Exit dialog: focus moved to its choice of what to do."
+	case d.focus == exitChoice && !k.ctrl && !k.alt && !k.meta && !k.nvda && singleChar(k):
+		// wx.Choice type-ahead: the next choice (after the current one,
+		// wrapping) whose label starts with the letter.
+		loc := localeOf(a)
+		for i := 1; i < len(exitActions); i++ {
+			c := (d.choice + i) % len(exitActions)
+			lab := nvdalocale.T(loc, "", exitActions[c].label)
+			if strings.HasPrefix(strings.ToLower(lab), strings.ToLower(k.base)) {
+				d.choice = c
+				sayExitControl(a, d)
+				return "NVDA's Exit dialog: chose \"" + exitActions[c].label + "\" by its first letter (OK does it)."
+			}
+		}
+		return "NVDA's Exit dialog: no other choice starts with that letter, so the choice didn't change."
 	case d.focus == exitChoice && k.plain() && (k.base == "ArrowDown" || k.base == "ArrowUp" || k.base == "ArrowRight" || k.base == "ArrowLeft" || k.base == "Home" || k.base == "End"):
 		c := d.choice
 		switch k.base {

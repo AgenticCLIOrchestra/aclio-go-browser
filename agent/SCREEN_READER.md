@@ -454,8 +454,9 @@ the menu closes and the action's result says so. NVDA+Q, or Exit, opens the
 "Exit NVDA" dialog: a combo box of what to do (Exit, Restart, …), then OK
 and Cancel; Escape cancels. OK doesn't end anything: the dialog closes and
 the result says NVDA would have exited (or restarted). While one of NVDA's
-message boxes waits for an answer, NVDA+N and NVDA+Q only say "Action
-unavailable while a dialog requires a response". VoiceOver hears none of it.
+message boxes waits for an answer, NVDA+N only says "Action unavailable
+while a dialog requires a response"; NVDA+Q would open the Exit dialog over
+it, which isn't simulated, so it says nothing. VoiceOver hears none of it.
 
 When the page calls `alert()`, `confirm()` or `prompt()`, or asks before you
 leave it (`beforeunload`), the browser shows its own dialog: titled "<site>

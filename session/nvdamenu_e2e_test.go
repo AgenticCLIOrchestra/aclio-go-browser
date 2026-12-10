@@ -96,7 +96,7 @@ func TestE2ENVDAMenu(t *testing.T) {
 	}
 	// A modal message box blocks NVDA+N and NVDA+Q.
 	step("NVDA+n", "Action unavailable while a dialog requires a response")
-	step("NVDA+q", "Action unavailable while a dialog requires a response")
+	step("NVDA+q")
 	step("Tab", "Undo", "button", "Alt plus U")
 	if got := step("Escape"); got[len(got)-2] != "Factory reset undone. Previous configuration restored." || !NVDASettings(b).ReportArticles {
 		t.Errorf("Undo: %q (articles %v)", got, NVDASettings(b).ReportArticles)
@@ -108,6 +108,9 @@ func TestE2ENVDAMenu(t *testing.T) {
 	step("ArrowDown", "Restart with add-ons disabled and debug logging enabled")
 	step("ArrowDown", "Restart with debug logging enabled")
 	step("Home", "Exit")
+	step("r", "Restart")
+	step("r", "Restart with add-ons disabled and debug logging enabled")
+	step("e", "Exit")
 	step("Tab", "OK", "button")
 	if got := step("Escape"); !slices.Contains(got, "document") {
 		t.Errorf("Escape from the Exit dialog: %q, want the document again", got)
