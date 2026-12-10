@@ -44,7 +44,7 @@ func TestDevInfoLines(t *testing.T) {
 		name: &name, role: "TOGGLEBUTTON", value: &value, location: &[4]int{120, 340, 80, 24},
 		pyClass: classToggleButton, appVersion: "139.0.7258.5",
 		accRole: "ROLE_SYSTEM_PUSHBUTTON", accState: msaaFocused | msaaPressed | msaaFocusable,
-		ia2Role: "IA2_ROLE_TOGGLE_BUTTON", ia2State: ia2Opaque | ia2Checkable,
+		ia2Role: "IA2_ROLE_TOGGLE_BUTTON", ia2State: ia2Opaque,
 		attributes: "display:inline-block;tag:button;name-from:contents;",
 		relations:  []devInfoRelation{{"controllerFor", 1}, {"labelFor", 2}},
 		uniqueID:   -42,
@@ -87,7 +87,7 @@ func TestDevInfoLines(t *testing.T) {
 		"IAccessible2 windowHandle: 1312346",
 		"IAccessible2 uniqueID: -42",
 		"IAccessible2 role: IA2_ROLE_TOGGLE_BUTTON",
-		"IAccessible2 states: IA2_STATE_OPAQUE, IA2_STATE_CHECKABLE (263168)",
+		"IAccessible2 states: IA2_STATE_OPAQUE (1024)",
 		"IAccessible2 attributes: 'display:inline-block;tag:button;name-from:contents;'",
 		"IAccessible2 relations: controllerFor * 1, labelFor * 2",
 	}
@@ -131,9 +131,11 @@ func TestDevInfoStates(t *testing.T) {
 		{"autocomplete", devInfoObject{role: "COMBOBOX", accState: msaaHasPopup, ia2State: ia2Autocompletion, haspopup: "listbox"}, []string{"AUTOCOMPLETE"}},
 		{"same-page link", devInfoObject{role: "LINK", accState: msaaLinked | msaaTraversed, linkInPage: true}, []string{"VISITED", "LINKED", "INTERNAL_LINK"}},
 		{"sorted header", devInfoObject{role: "TABLECOLUMNHEADER", sort: "descending"}, []string{"SORTED_DESCENDING"}},
+		{"toggle button", devInfoObject{role: "TOGGLEBUTTON", accState: msaaPressed | msaaFocusable, ia2State: ia2Checkable, pyClass: classToggleButton}, []string{"PRESSED", "FOCUSABLE"}},
+		{"checked switch", devInfoObject{role: "SWITCH", accState: msaaFocused | msaaPressed | msaaChecked | msaaFocusable, ia2State: ia2Checkable, pyClass: classSwitch}, []string{"FOCUSED", "FOCUSABLE", "ON"}},
 		{"grid cell", devInfoObject{role: "TABLECELL", gridcell: true}, []string{"FOCUSABLE"}},
 	} {
-		if got := c.o.nvdaStates(); !reflect.DeepEqual(got, c.want) {
+		if got := devInfoStates(&c.o); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: states %q, want %q", c.name, got, c.want)
 		}
 	}

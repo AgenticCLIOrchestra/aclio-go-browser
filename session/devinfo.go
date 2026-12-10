@@ -296,6 +296,7 @@ const (
 	classEditor
 	classEditorChunk
 	classToggleButton
+	classSwitch
 )
 
 // devInfoMRO is each class's __mro__, by module and class name.
@@ -310,6 +311,7 @@ var devInfoMRO = func() map[devInfoClass][]string {
 		classDocument:     join([]string{"NVDAObjects.IAccessible.chromium.Document", "NVDAObjects.IAccessible.ia2Web.Document"}, tail, base),
 		classEditorChunk:  join([]string{"NVDAObjects.IAccessible.ia2Web.EditorChunk"}, tail, base),
 		classToggleButton: join([]string{"NVDAObjects.IAccessible.chromium.ToggleButton"}, tail, base),
+		classSwitch:       join([]string{"NVDAObjects.IAccessible.ia2Web.Switch"}, tail, base),
 		// ia2Web.Editor(Ia2Web, documentBase.DocumentWithTableNavigation):
 		// C3 puts DocumentWithTableNavigation after NVDAObject.
 		classEditor: join([]string{"NVDAObjects.IAccessible.chromium.Editor", "NVDAObjects.IAccessible.ia2Web.Editor"},
@@ -392,9 +394,9 @@ func flagNames(flags []struct {
 	return strings.Join(names, ", ") + fmt.Sprintf(" (%d)", v)
 }
 
-// nvdaStates are the NVDA states of o, from its MSAA and IA2 states as
+// devInfoStates are the NVDA states of o, from its MSAA and IA2 states as
 // IAccessible._get_states and its subclasses make them.
-func (o *devInfoObject) nvdaStates() []string {
+func devInfoStates(o *devInfoObject) []string {
 	set := map[string]bool{}
 	for _, m := range msaaToNVDA {
 		if o.accState&m.bit != 0 {
@@ -445,6 +447,15 @@ func (o *devInfoObject) nvdaStates() []string {
 	if o.pyClass == classToggleButton {
 		delete(set, "CHECKABLE")
 	}
+	// ia2Web.Switch._get_states: no PRESSED or CHECKABLE, CHECKED is ON.
+	if o.pyClass == classSwitch {
+		delete(set, "PRESSED")
+		delete(set, "CHECKABLE")
+		if set["CHECKED"] {
+			delete(set, "CHECKED")
+			set["ON"] = true
+		}
+	}
 	var out []string
 	for _, s := range nvdaStateOrder {
 		if set[s] {
@@ -456,7 +467,7 @@ func (o *devInfoObject) nvdaStates() []string {
 
 // devInfoLines is o's devInfo, as NVDA logs it.
 func devInfoLines(o *devInfoObject) []string {
-	states := o.nvdaStates()
+	states := devInfoStates(o)
 	location := "None"
 	if o.location != nil {
 		l := o.location
@@ -905,6 +916,10 @@ func collectDevInfo(a *announcer, buf *vbuf, n int) (*devInfoObject, error) {
 	if xmlRoles != "" {
 		add("xml-roles", xmlRoles)
 		o.gridcell = slices.Contains(strings.Fields(xmlRoles), "gridcell")
+		// ia2Web.findExtraOverlayClasses: the first xml-role is switch.
+		if o.pyClass == classIa2Web && strings.Fields(xmlRoles)[0] == "switch" {
+			o.pyClass = classSwitch
+		}
 	}
 	if f.Placeholder != nil && *f.Placeholder != "" {
 		add("placeholder", *f.Placeholder)
@@ -1014,7 +1029,7 @@ func collectDevInfo(a *announcer, buf *vbuf, n int) (*devInfoObject, error) {
 	switch {
 	case key == "searchbox":
 		add("text-input-type", "search")
-	case dom.Atomic && dom.Type != "":
+	case textField && dom.Atomic && dom.Type != "":
 		add("text-input-type", dom.Type)
 	}
 	if len(f.Details) > 0 {

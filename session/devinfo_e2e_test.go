@@ -23,6 +23,7 @@ func TestE2ENVDADevInfo(t *testing.T) {
 <p><button id="save" class="primary">Save</button></p>
 <p><a href="#end" target="_self">Jump</a></p>
 <p><label for="who">Name</label> <input id="who" name="who" required></p>
+<p><input type="checkbox" id="cb"></p>
 <p id="end">End</p>`), "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	type check struct {
@@ -44,6 +45,9 @@ func TestE2ENVDADevInfo(t *testing.T) {
 			"IAccessible accRole: ROLE_SYSTEM_LINK",
 			"IAccessible accState: STATE_SYSTEM_FOCUSED, STATE_SYSTEM_FOCUSABLE, STATE_SYSTEM_LINKED, STATE_SYSTEM_VALID (5242884)",
 			"IAccessible2 attributes: 'display:inline;tag:a;name-from:contents;link-target:_self;'",
+		}},
+		{"#cb", []string{
+			"role: CHECKBOX", "IAccessible2 attributes: 'display:inline-block;tag:input;checkable:true;id:cb;'",
 		}},
 		{"#who", []string{
 			"name: 'Name'", "role: EDITABLETEXT", "states: FOCUSED, REQUIRED, FOCUSABLE, EDITABLE",
