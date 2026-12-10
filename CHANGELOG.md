@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.249.0] - 2026-12-10
+
+### Added
+- VoiceOver's window and app orientation commands (Apple's orientation commands, https://support.apple.com/guide/voiceover/cpvokys03/mac; `session/voorient.go`):
+  - VO+Fn+F1 ("Hear a summary of open apps") says "Google Chrome" and its window count ("1 window"); VO-Fn-F1-F1 ("Open the Application Chooser") opens an Application Chooser with that one app
+  - VO-Fn-F2-F2 ("Open the Window Chooser to access open windows and system dialogs") opens a Window Chooser listing the simulated Chrome window by the title VO+Fn+F2 says, filtered, moved and closed as the Hot Spot Chooser is; Return keeps the window, saying nothing
+  - VO+Fn+Command+F2 ("Hear the dimensions of the current window and the section of the screen where it's located") says the browser window's width and height in points and its ninth of the screen, worded as VO+Fn+Command+F3 ("width 1280, height 720", "center of the screen"); pressed twice its top left, worded as VO-Fn-F5-F5 ("x 0, y 0"), and "nothing overlaps it"
+  - VO+Shift+Fn+F2 (window to the front) and VO+Shift+Z (save the last phrase and crash log to the desktop) say nothing; the result says why
+- The VO keys that leave the browser, VO+D, VO+Shift+D, VO+M, VO-M-M, VO+O, VO+Shift+O, VO+Shift+J, VO+Command+Backslash (navigation, cpvokys04), VO+Shift+K, VO+Fn+F8, VO+Fn+Command+F8 and VO+Question Mark (`VO+?` / `VO+Shift+Slash`; general, cpvokys01), have Apple's descriptions in keyboard help (VO+K) and the Commands menu; pressed, VoiceOver says nothing and the result says the key leaves the browser and isn't simulated, where before it was "VoiceOver command not simulated"
+- The Commands menu has an Orientation category after General, following cpvokys03 in its order (all 20 rows: VO+Fn+F1 to F6 with their doubles and VO-Fn-F5-F5-F5, VO+Fn+Command+F2 / F3 with theirs, VO+A, VO+Shift+W, VO+Z, VO+Shift+C, VO+Shift+Z); VO+Fn+F7 stays under General. Their descriptions are Apple's words from that table
+- A key pressed twice can be written as one key, as `VO+H+H` is (`VO+Fn+F2+F2`, `VO+Fn+F1+F1`, `VO+Fn+Command+F2+F2`, `VO+Fn+Command+F3+F3`, `VO+Fn+F4+F4`, `VO+Fn+F5+F5`, `VO+Fn+F5+F5+F5`, `VO+M+M`; only the repeats the table lists): it runs as its last press, keyboard help names it as written ("Control-Option-Fn-F2-F2", "Control-Option-Fn-1-1") with its own command, and Return on it in the Commands menu runs its last press
+- Apple prints none of the spoken words: "Google Chrome", the window count and the choosers' names are low confidence, kept in `voWords`. These are VO keys: they reach neither the page nor NVDA, and NVDA's feed, repeat counts and cut-off are unchanged. `TestVoiceOverKeysOrientation`, new cases in `TestVoiceOverKeys`, `TestE2EVoiceOverReportCommands`, `TestE2EVoiceOverHelpMenus` and `TestE2EVoiceOverKeysOff` cover them; the README's VoiceOver report commands and help menus sections are updated
+
 ## [0.248.0] - 2026-12-10
 
 ### Added
@@ -3168,6 +3181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.249.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.248.0...v0.249.0
 [0.248.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.247.1...v0.248.0
 [0.247.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.247.0...v0.247.1
 [0.247.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.246.0...v0.247.0

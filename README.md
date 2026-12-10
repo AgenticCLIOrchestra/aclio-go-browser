@@ -1540,6 +1540,31 @@ From Apple's VoiceOver guide (navigation and general commands):
   on the words). Off a text field, VO+Fn+F3 describes the item as above.
 - **VO+Fn+F2** summarises the window: its title, which Chrome on a Mac gives without " - Google Chrome"
   (`Browser::GetWindowTitleForCurrentTab` adds no application name on Mac), or the page's address when it has no title.
+  Twice (VO-Fn-F2-F2, "Open the Window Chooser to access open windows and system dialogs",
+  [cpvokys03](https://support.apple.com/guide/voiceover/cpvokys03/mac)) it opens the **Window Chooser** ("Window
+  Chooser", then the selected window): the simulated Chrome window, one, by that title. It filters, moves and closes as
+  the Hot Spot Chooser does; Return (or Space) keeps the window, the active one already, saying nothing.
+- **VO+Fn+F1** ("Hear a summary of open apps") says the one app the simulation has and its windows: "Google Chrome", "1
+  window". Twice (VO-Fn-F1-F1, "Open the Application Chooser") it opens the **Application Chooser** ("Application
+  Chooser", "Google Chrome"), which works as the Window Chooser does.
+- **VO+Fn+Command+F2** ("Hear the dimensions of the current window and the section of the screen where it's located")
+  says the browser window's width and height in points and the ninth of the screen its centre is in, worded as
+  VO+Fn+Command+F3 words an item's: "width 1280, height 720", "center of the screen". Twice (VO-Fn-Command-F2-F2, "Hear
+  the position of the current window and whether anything overlaps it") its top left on the screen, worded as
+  VO+Fn+F5-F5 words the pointer's, "x 0, y 0", then "nothing overlaps it" (the simulation has no other window).
+- **VO+Shift+Fn+F2** (bring the VoiceOver cursor's window to the front) and **VO+Shift+Z** (save the last spoken phrase
+  and the crash log to a file on the desktop) say nothing: the window is in front already, and there is no desktop; the
+  result says so.
+- **The keys that leave the browser**: VO+D (the Dock), VO+Shift+D (the desktop), VO+M and VO-M-M (the menu bar, its
+  status menus), VO+O (Notification Center), VO+Shift+O (Control Center), VO+Shift+J (an input method or autocorrection
+  panel), VO+Command+Backslash (the parent folder), VO+Shift+K (Option key commander), VO+Fn+F8 (VoiceOver Utility),
+  VO+Fn+Command+F8 (the VoiceOver Tutorial) and VO+Question Mark (`VO+?` or `VO+Shift+Slash`, the VoiceOver User
+  Guide). VoiceOver says nothing, its cursor stays, and the result says the key leaves the browser and isn't simulated.
+  Keyboard help and the Commands menu give each Apple's description.
+- Keys pressed twice can be written as one key, Apple's way, as `VO+H+H` is: `VO+Fn+F2+F2`, `VO+Fn+F1+F1`,
+  `VO+Fn+Command+F2+F2`, `VO+Fn+Command+F3+F3`, `VO+Fn+F4+F4`, `VO+Fn+F5+F5`, `VO+Fn+F5+F5+F5`, `VO+M+M` (the
+  doubles and the triple the table lists). Apple prints none of the words VoiceOver speaks for the window and app commands: the
+  counts, the choosers' names and the window's size and place are low confidence, kept in `voWords`.
 - **VO+Fn+F7** reads the date and time, in macOS's long format: "Sunday, December 6, 2026 at 3:45 PM". Twice and three
   times (VO-Fn-F7-F7, VO-Fn-F7-F7-F7) it reads the Mac's battery and network status: the simulation has neither, so
   VoiceOver says nothing and the result says so.
@@ -1566,12 +1591,19 @@ confidence; the commands' descriptions follow Apple's command tables (navigation
 kept in one table (`voCommandTable`), medium to low confidence.
 - **VO+K** starts keyboard help ("keyboard help on"), as NVDA's input help does for NVDA: each key (and each character of
   a `type` action) says its name the way Apple writes keys ("Control-Option-Right Arrow", "Tab"), and a VO key also the
-  description of its command ("Move to next item", "Find the next heading"), without doing it. Escape leaves it
+  description of its command ("Move to next item", "Find the next heading"; a key written pressed twice,
+  `VO+Fn+F2+F2`, its second press's: "Control-Option-Fn-F2-F2", "Open the Window Chooser to access open windows and
+  system dialogs"), without doing it. Escape leaves it
   ("keyboard help off").
 - **VO+H** opens the VoiceOver Help menu ("Help"): Commands and Keyboard Help. VO+H again (VO-H-H; `VO+H+H` as one key)
-  opens the **Commands menu** ("Commands"): every simulated VO command, under Apple's categories General, Navigation,
-  Interaction, Text (the keys a control VoiceOver interacts with takes), Find and Web (ArrowRight / ArrowLeft change category, saying it), each item its description and key
-  ("Move to next item, Control-Option-Right Arrow").
+  opens the **Commands menu** ("Commands"): every simulated VO command, under Apple's categories General, Orientation
+  (Apple's [orientation commands](https://support.apple.com/guide/voiceover/cpvokys03/mac), in its order: VO+Fn+F1 and
+  F1-F1, VO+Fn+F2 and F2-F2, VO+Fn+Command+F2 and F2-F2, VO+Fn+F3, VO+Fn+Command+F3 and F3-F3, VO+Fn+F4 and F4-F4, VO+Fn+F5, F5-F5 and F5-F5-F5, VO+Fn+F6, VO+A,
+  VO+Shift+W, VO+Z, VO+Shift+C, VO+Shift+Z; VO+Fn+F7 stays under General), Navigation, Interaction, Text (the keys a
+  control VoiceOver interacts with takes), Find and Web (ArrowRight / ArrowLeft change category, saying it), each item
+  its description and key ("Move to next item, Control-Option-Right Arrow"; a key pressed twice "Open the Window
+  Chooser to access open windows and system dialogs, Control-Option-Fn-F2-F2", which Return runs as its second press).
+  The keys that leave the browser are listed with Apple's descriptions too, under General and Navigation.
 - **VO+Shift+F** opens the **Find Commands menu** ("Find Commands"): the VO+Command+letter find commands, next and
   previous ("Find the next heading, Control-Option-Command-H").
 - **VO+N** opens the **Notifications menu** ("Notifications"): VoiceOver's recent live region and ariaNotify
