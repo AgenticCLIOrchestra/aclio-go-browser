@@ -11,8 +11,9 @@ import (
 )
 
 // NVDA's settings dialog on one of its panels (globalCommands'
-// onSpeechSettingsCommand, NVDA+Control+V; activateKeyboardSettingsDialog,
-// NVDA+Control+K; activateMouseSettingsDialog, NVDA+Control+M;
+// activateGeneralSettingsDialog, NVDA+Control+G; onSpeechSettingsCommand,
+// NVDA+Control+V; activateKeyboardSettingsDialog, NVDA+Control+K;
+// activateMouseSettingsDialog, NVDA+Control+M;
 // activateObjectPresentationDialog, NVDA+Control+O; activateBrowseModeDialog,
 // NVDA+Control+B; activateDocumentFormattingDialog, NVDA+Control+D): a window
 // of NVDA's own, in any mode with a document. NVDASettingsDialog opens on the
@@ -25,17 +26,23 @@ import (
 // the page, and NVDA speaks its controls as it speaks any object
 // (preset.AnnounceNVDA). VoiceOver hears nothing of it.
 //
-// The panels' controls are gui/settingsDialogs.py's (SpeechSettingsPanel with
-// the VoiceSettingsPanel it embeds, KeyboardSettingsPanel,
-// MouseSettingsPanel, ReviewCursorPanel, ObjectPresentationPanel,
-// BrowseModePanel, DocumentFormattingPanel, DocumentNavigationPanel,
-// AdvancedPanel with the AdvancedPanelControls it holds), in their order,
-// with their labels, but only those for settings preset.NVDASettings, the
-// keyboard layout or the speech modes have: the others (the synthesizer and
-// its voice, Report tooltips, Small Caps, Cell borders, UI Automation, …)
-// are left out, and so are every control of the other categories (General,
-// Braille, Audio, …), which the categories list still names. The Apply
-// button is left out too.
+// The panels' controls are gui/settingsDialogs.py's (GeneralSettingsPanel,
+// SpeechSettingsPanel with the VoiceSettingsPanel it embeds,
+// KeyboardSettingsPanel, MouseSettingsPanel, ReviewCursorPanel,
+// ObjectPresentationPanel, BrowseModePanel, DocumentFormattingPanel,
+// DocumentNavigationPanel, AdvancedPanel with the AdvancedPanelControls it
+// holds), in their order, with their labels: those for settings
+// preset.NVDASettings, the keyboard layout or the speech modes have, and
+// those for preset.NVDAInertSettings (Report tooltips, Small Caps, Cell
+// borders, the General panel's, …), which hold their value and are saved but
+// change nothing said in a page. Left out are the Speech panel's Synthesizer
+// group and the voice's own settings, Browse Mode's Keep search history, the
+// Advanced panel's other controls (UI Automation, …) and every control of
+// the other categories (Braille, Audio, …), which the categories list still
+// names. The Apply button is left out too. NVDA runs on a Windows without
+// touch, so Browse Mode's Touch navigation elements is disabled, and as an
+// installed copy, not in secure mode, with its update check: the General
+// panel's controls are all enabled.
 //
 // Focus goes, with Tab, from the categories list ("&Categories:", a list
 // view: its items say their place, "Speech 2 of 20") to the panel's
@@ -95,14 +102,22 @@ const (
 	ctlSpin                          // wx.SpinCtrl (SelectOnFocusSpinCtrl)
 	ctlCheckList                     // CustomCheckListBox, its items check boxes
 	ctlButton                        // wx.Button, which press presses
+	ctlText                          // a read-only ExpandoTextCtrl, showing text
 )
 
 // panelChoice is a combo box option or a check list box item: its message
 // id, in context ctx. A FeatureFlagCombo's default option has dflt, the
-// option whose behaviour the default has ("Default ({default})").
+// option whose behaviour the default has ("Default ({default})"). A
+// language has its code lc, said after its name ("{desc}, {lc}"), the name
+// Windows' (raw, not NVDA's message) unless NVDA names it itself
+// (localesData). voiceDict is the voice's speech dictionary, named by its
+// file ("Voice dictionary (%s)").
 type panelChoice struct {
-	ctx, id string
-	dflt    *panelChoice
+	ctx, id   string
+	dflt      *panelChoice
+	lc        string
+	raw       bool
+	voiceDict bool
 }
 
 // featureDefault is a FeatureFlagCombo's default option, behaving as the
@@ -112,12 +127,21 @@ func featureDefault(ctx, id string) panelChoice {
 }
 
 // panelSettings are the settings the panels read and write: NVDA's
-// verbosity settings, its keyboard layout ("" is desktop) and the speech
-// modes NVDA+S cycles through (nil: all of them; excludedSpeechModes).
+// verbosity settings, its keyboard layout ("" is desktop), the speech
+// modes NVDA+S cycles through (nil: all of them; excludedSpeechModes) and
+// whether NVDA starts after and during sign-in.
 type panelSettings struct {
 	preset.NVDASettings
 	layout      preset.NVDAKeyboardLayout
 	speechModes []preset.NVDASpeechMode
+	logon       logonSettings
+}
+
+// logonSettings are whether NVDA starts after sign-in and during sign-in
+// (config.getStartAfterLogon and getStartOnLogonScreen; off, as NVDA's
+// installer leaves them on a fresh install).
+type logonSettings struct {
+	afterLogon, onLogonScreen bool
 }
 
 // panelCtl is one of a panel's controls: its kind, its label (with the
@@ -128,8 +152,10 @@ type panelSettings struct {
 // check box: 1 checked; a combo box: the option's index; a spin control: the
 // number; a check list box: a bit for each item checked) and writes it
 // back, and when it is enabled (nil: always), from the dialog as it is now.
-// A button has what pressing it does (press), and no setting; advanced is
-// one of the Advanced panel's AdvancedPanelControls, which Restore defaults
+// A button has what pressing it does (press; nil for one opening a window
+// that isn't simulated), and no setting; a read-only text box has the text
+// it shows (text, a message id), no label and no setting; advanced is one
+// of the Advanced panel's AdvancedPanelControls, which Restore defaults
 // resets.
 type panelCtl struct {
 	kind     panelCtlKind
@@ -143,7 +169,43 @@ type panelCtl struct {
 	set      func(s *panelSettings, v int)
 	enabled  func(d *settingsPanel) bool
 	press    func(d *settingsPanel)
+	text     string
 	advanced bool
+}
+
+// inert is a control of kind for k, one of preset.NVDAInertSettings, which
+// holds its value and is saved but changes nothing said in a page.
+func inert(kind panelCtlKind, group, label string, k preset.NVDAInertSetting) panelCtl {
+	return panelCtl{kind: kind, group: group, label: label,
+		get: func(s panelSettings) int { return preset.NVDAInertOf(s.NVDASettings, k) },
+		set: func(s *panelSettings, v int) { preset.SetNVDAInert(&s.NVDASettings, k, v) },
+	}
+}
+
+// inertCheck is a check box for k.
+func inertCheck(group, label string, k preset.NVDAInertSetting) panelCtl {
+	return inert(ctlCheck, group, label, k)
+}
+
+// inertCombo is a combo box for k, its options choices.
+func inertCombo(group, label string, choices []panelChoice, k preset.NVDAInertSetting) panelCtl {
+	c := inert(ctlCombo, group, label, k)
+	c.choices = choices
+	return c
+}
+
+// inertSpin is a spin control for k, from lo to hi.
+func inertSpin(group, label string, lo, hi int, k preset.NVDAInertSetting) panelCtl {
+	c := inert(ctlSpin, group, label, k)
+	c.min, c.max = lo, hi
+	return c
+}
+
+// panelButton is a button opening a window of NVDA's that isn't simulated.
+func panelButton(group, label string) panelCtl {
+	return panelCtl{kind: ctlButton, group: group, label: label,
+		get: func(panelSettings) int { return 0 },
+		set: func(*panelSettings, int) {}}
 }
 
 // check is a check box for a bool setting.
@@ -244,14 +306,15 @@ var speechCtls = []panelCtl{
 	// (onAutoLanguageSwitchingChange).
 	func() panelCtl {
 		c := enumCombo("", "Report when switching to language is not s&upported by synthesizer", []panelChoice{
-			{"reportLanguage", "Speech", nil}, {"reportLanguage", "Beep", nil}, {"reportLanguage", "Off", nil},
+			{ctx: "reportLanguage", id: "Speech"}, {ctx: "reportLanguage", id: "Beep"}, {ctx: "reportLanguage", id: "Off"},
 		}, notSupportedValues, preset.NVDANotSupportedSpeech, func(s *preset.NVDASettings) *preset.NVDANotSupportedReport { return &s.ReportNotSupportedLanguage })
 		c.labelCtx = "reportLanguage"
 		return enabledWith(c, func(d *settingsPanel) bool { return valueOf(d, "Automatic language switching (when supported)") == 1 })
 	}(),
 	enumCombo("", "Punctuation/symbol &level:", []panelChoice{
-		{"symbolLevel", "none", nil}, {"symbolLevel", "some", nil}, {"symbolLevel", "most", nil}, {"symbolLevel", "all", nil},
+		{ctx: "symbolLevel", id: "none"}, {ctx: "symbolLevel", id: "some"}, {ctx: "symbolLevel", id: "most"}, {ctx: "symbolLevel", id: "all"},
 	}, symbolLevelValues, preset.NVDASymbolSome, func(s *preset.NVDASettings) *preset.NVDASymbolLevel { return &s.SymbolLevel }),
+	inertCheck("", "Trust voice's language when processing characters and symbols", preset.NVDATrustVoiceLanguage),
 	// A FeatureFlagCombo whose default behaviour is enabled: on is the
 	// default, off Disabled.
 	{kind: ctlCombo, label: "Unicode normali&zation",
@@ -265,8 +328,8 @@ var speechCtls = []panelCtl{
 		set: func(s *panelSettings, v int) { s.UnicodeNormalization = v != 1 }},
 	// SayAllReadingUnitFlag: "" is the default, a sentence.
 	{kind: ctlCombo, label: "Say all reads by",
-		choices: []panelChoice{featureDefault("sayAll", "Sentence where possible"), {"sayAll", "Sentence where possible", nil},
-			{"sayAll", "Paragraph", nil}, {"sayAll", "Line", nil}},
+		choices: []panelChoice{featureDefault("sayAll", "Sentence where possible"), {ctx: "sayAll", id: "Sentence where possible"},
+			{ctx: "sayAll", id: "Paragraph"}, {ctx: "sayAll", id: "Line"}},
 		get: func(s panelSettings) int {
 			return max(0, slices.Index([]preset.NVDASayAllUnit{"", preset.NVDASayAllSentence, preset.NVDASayAllParagraph, preset.NVDASayAllLine}, s.SayAllReadingUnit))
 		},
@@ -287,15 +350,27 @@ var speechCtls = []panelCtl{
 		},
 		set: func(s *panelSettings, v int) { s.CLDRSymbols = v&1 != 0 }},
 	check("", "&Delayed descriptions for characters on cursor movement", func(s *preset.NVDASettings) *bool { return &s.DelayedCharacterDescriptions }),
+	// The speech dictionaries a user sees (listAvailableSpeechDictDefinitions
+	// for display, the temporary and builtin ones being mandatory, hidden),
+	// sorted by name: the default dictionary, then the voice's, named by its
+	// file (OneCore's, for the voice the synth settings ring has).
+	func() panelCtl {
+		c := inert(ctlCheckList, "", "Sp&eech dictionaries:", preset.NVDASpeechDictionaries)
+		c.choices = []panelChoice{{id: "Default Dictionary"}, {id: "Voice dictionary (%s)", voiceDict: true}}
+		return c
+	}(),
+	// capPitchChange's range in configSpec (OneCore's section).
+	inertSpin("", "Capital pitch change percentage", -100, 100, preset.NVDACapPitchChange),
 	check("", "Say &cap before capitals", func(s *preset.NVDASettings) *bool { return &s.SayCapForCapitals }),
 	check("", "&Beep for capitals", func(s *preset.NVDASettings) *bool { return &s.BeepForCapitals }),
+	inertCheck("", "Use &spelling functionality if supported", preset.NVDAUseSpellingFunctionality),
 	{kind: ctlSpin, label: "Speak selected &text if it has fewer characters than", min: 1, max: 10000,
 		get: func(s panelSettings) int { return preset.NVDAMaxSelectionReportingLengthOf(s.NVDASettings) },
 		set: func(s *panelSettings, v int) { s.MaxSelectionReportingLength = v }},
 	// speech.SpeechMode, in its order: those checked are the ones NVDA+S
 	// cycles through.
 	{kind: ctlCheckList, label: speechModesLabel,
-		choices: []panelChoice{{"speechModes", "off", nil}, {"speechModes", "beeps", nil}, {"speechModes", "talk", nil}, {"speechModes", "on-demand", nil}},
+		choices: []panelChoice{{ctx: "speechModes", id: "off"}, {ctx: "speechModes", id: "beeps"}, {ctx: "speechModes", id: "talk"}, {ctx: "speechModes", id: "on-demand"}},
 		get: func(s panelSettings) int {
 			modes := s.speechModes
 			if modes == nil {
@@ -360,14 +435,21 @@ var keyboardCtls = []panelCtl{
 	// off), as the panel is made.
 	enabledWith(check("", "Play sound for &spelling errors while typing", func(s *preset.NVDASettings) *bool { return &s.AlertForSpellingErrors }),
 		func(d *settingsPanel) bool { return d.base.ReportSpellingErrors }),
+	inertCheck("", "Handle keys from other &applications", preset.NVDAHandleInjectedKeys),
+	// multiPressTimeout's range in configSpec.
+	inertSpin("", "&Multiple key press timeout (ms):", 100, 20000, preset.NVDAMultiPressTimeout),
 }
 
 // mouseCtls are MouseSettingsPanel's controls.
 var mouseCtls = []panelCtl{
+	inertCheck("", "Report mouse &shape changes", preset.NVDAReportMouseShapeChanges),
 	check("", "Enable mouse &tracking", func(s *preset.NVDASettings) *bool { return &s.MouseTracking }),
 	enumCombo("", "Text &unit resolution:", []panelChoice{{id: "character"}, {id: "word"}, {id: "line"}, {id: "paragraph"}},
 		mouseTextUnitValues, preset.NVDAMouseParagraph, func(s *preset.NVDASettings) *preset.NVDAMouseTextUnit { return &s.MouseTextUnit }),
 	check("", "Report &object when mouse enters it", func(s *preset.NVDASettings) *bool { return &s.ReportObjectRoleOnMouseEnter }),
+	inertCheck("", "&Play audio coordinates when mouse moves", preset.NVDAAudioCoordinatesOnMouseMove),
+	inertCheck("", "&Brightness controls audio coordinates volume", preset.NVDAAudioCoordinatesBrightness),
+	inertCheck("", "Ignore mouse input from other &applications", preset.NVDAIgnoreInjectedMouseInput),
 }
 
 // reviewCursorCtls are ReviewCursorPanel's controls.
@@ -398,6 +480,9 @@ var documentNavigationCtls = []panelCtl{
 			s.ParagraphStyle = []preset.NVDAParagraphStyle{preset.NVDAParagraphApplication, preset.NVDAParagraphApplication,
 				preset.NVDAParagraphSingleLineBreak, preset.NVDAParagraphMultiLineBreak}[v]
 		}},
+	// WordNavigationUnitFlag, whose default behaviour is Auto.
+	inertCombo("", "&Word Segmentation Standard:", []panelChoice{featureDefault("", "Automatic"), {id: "Automatic"},
+		{id: "Chinese"}, {id: "Unicode (ICU)"}, {id: "Legacy (Uniscribe)"}}, preset.NVDAWordSegmentationStandard),
 }
 
 // documentFormattingCtls are DocumentFormattingPanel's controls.
@@ -412,22 +497,45 @@ var documentFormattingCtls = []panelCtl{
 		set:     func(s *panelSettings, v int) { preset.SetNVDAFontAttributeReporting(&s.NVDASettings, v) },
 	},
 	check("Font", "Su&perscripts and subscripts", func(s *preset.NVDASettings) *bool { return &s.ReportSuperscriptsAndSubscripts }),
+	inertCheck("Font", "Small Caps", preset.NVDAReportSmallCaps),
+	inertCheck("Font", "E&mphasis", preset.NVDAReportEmphasis),
 	check("Font", "Highlighted (mar&ked) text", func(s *preset.NVDASettings) *bool { return &s.ReportHighlight }),
+	inertCheck("Font", "St&yle", preset.NVDAReportStyle),
 	check("Font", "&Colors", func(s *preset.NVDASettings) *bool { return &s.ReportColor }),
+	inertCheck("Document information", "Commen&ts", preset.NVDAReportComments),
+	inertCheck("Document information", "&Bookmarks", preset.NVDAReportBookmarks),
 	check("Document information", "&Editor revisions", func(s *preset.NVDASettings) *bool { return &s.ReportRevisions }),
+	// reportSpellingErrors2's flags (ReportSpellingErrors' members: speech,
+	// sound, braille), ReportSpellingErrors and SpellingErrorReport with the
+	// braille bit beside them (see preset.NVDASpellingErrorFlags).
+	{kind: ctlCheckList, group: "Document information", label: "Spelling or grammar e&rrors",
+		choices: []panelChoice{{ctx: "reportSpellingErrorsSetting", id: "Speech"}, {ctx: "reportSpellingErrorsSetting", id: "Sound"},
+			{ctx: "reportSpellingErrorsSetting", id: "Braille"}},
+		get: func(s panelSettings) int { return preset.NVDASpellingErrorFlags(s.NVDASettings) },
+		set: func(s *panelSettings, v int) { preset.SetNVDASpellingErrorFlags(&s.NVDASettings, v) }},
+	inertCheck("Pages and spacing", "&Pages", preset.NVDAReportPage),
+	inertCheck("Pages and spacing", "Line &numbers", preset.NVDAReportLineNumber),
 	enumCombo("Pages and spacing", "Line &indentation reporting:", []panelChoice{
-		{"line indentation setting", "Off", nil}, {"line indentation setting", "Speech", nil},
-		{"line indentation setting", "Tones", nil}, {"line indentation setting", "Both Speech and Tones", nil},
+		{ctx: "line indentation setting", id: "Off"}, {ctx: "line indentation setting", id: "Speech"},
+		{ctx: "line indentation setting", id: "Tones"}, {ctx: "line indentation setting", id: "Both Speech and Tones"},
 	}, lineIndentationValues, preset.NVDAIndentationOff, func(s *preset.NVDASettings) *preset.NVDALineIndentation { return &s.ReportLineIndentation }),
 	// Enabled with line indentation reported (_onLineIndentationChange).
 	enabledWith(check("Pages and spacing", "Ignore &blank lines for line indentation reporting", func(s *preset.NVDASettings) *bool { return &s.IgnoreBlankLinesForRLI }),
 		func(d *settingsPanel) bool { return valueOf(d, "Line &indentation reporting:") != 0 }),
+	// A wx.SpinCtrl, enabled with tones reported (Tones, Both Speech and
+	// Tones; _onLineIndentationChange).
+	enabledWith(inertSpin("Pages and spacing", "Indent tone &duration (ms):", 10, 2000, preset.NVDAIndentToneDuration),
+		func(d *settingsPanel) bool { v := valueOf(d, "Line &indentation reporting:"); return v == 2 || v == 3 }),
 	check("Pages and spacing", "&Paragraph indentation", func(s *preset.NVDASettings) *bool { return &s.ReportParagraphIndentation }),
+	inertCheck("Pages and spacing", "&Line spacing", preset.NVDAReportLineSpacing),
 	check("Pages and spacing", "&Alignment", func(s *preset.NVDASettings) *bool { return &s.ReportAlignment }),
 	check("Table information", "&Tables", func(s *preset.NVDASettings) *bool { return &s.ReportTables }),
 	enumCombo("Table information", "H&eaders", []panelChoice{{id: "Off"}, {id: "Rows and columns"}, {id: "Rows"}, {id: "Columns"}},
 		tableHeaderValues, preset.NVDATableHeadersRowsAndColumns, func(s *preset.NVDASettings) *preset.NVDATableHeaders { return &s.ReportTableHeaders }),
 	check("Table information", "Cell c&oordinates", func(s *preset.NVDASettings) *bool { return &s.ReportTableCellCoords }),
+	// ReportCellBorders' display strings.
+	inertCombo("Table information", "Cell &borders:", []panelChoice{{id: "Off"}, {id: "Styles"}, {id: "Both Colors and Styles"}},
+		preset.NVDAReportCellBorders),
 	check("Elements", "&Headings", func(s *preset.NVDASettings) *bool { return &s.ReportHeadings }),
 	check("Elements", "Lin&ks", func(s *preset.NVDASettings) *bool { return &s.ReportLinks }),
 	// Enabled with links reported (_onLinksChange).
@@ -442,6 +550,8 @@ var documentFormattingCtls = []panelCtl{
 	check("Elements", "Fra&mes", func(s *preset.NVDASettings) *bool { return &s.ReportFrames }),
 	check("Elements", "&Figures and captions", func(s *preset.NVDASettings) *bool { return &s.ReportFigures }),
 	check("Elements", "&Clickable", func(s *preset.NVDASettings) *bool { return &s.ReportClickable }),
+	// Outside the group boxes, last.
+	inertCheck("", "Report formatting chan&ges after the cursor (can cause a lag)", preset.NVDADetectFormatAfterCursor),
 }
 
 // browseModeCtls are BrowseModePanel's controls.
@@ -479,17 +589,102 @@ var browseModeCtls = []panelCtl{
 			return 0
 		},
 		set: func(s *panelSettings, v int) { s.NativeSelectionMode = v == 2 }},
+	// Enabled only where touch is supported (touchHandler.touchSupported),
+	// which it isn't here: Tab and its access key never reach it, so its
+	// items (browse mode's touch navigation element types) aren't listed.
+	{kind: ctlCheckList, label: "T&ouch navigation elements:",
+		get:     func(panelSettings) int { return 0 },
+		set:     func(*panelSettings, int) {},
+		enabled: func(*settingsPanel) bool { return false }},
 }
 
 // objectPresentationCtls are ObjectPresentationPanel's controls.
 var objectPresentationCtls = []panelCtl{
+	inertCheck("", "Report &tooltips", preset.NVDAReportTooltips),
+	inertCheck("", "Report &notifications", preset.NVDAReportHelpBalloons),
 	check("", "Report object shortcut &keys", func(s *preset.NVDASettings) *bool { return &s.ReportKeyboardShortcuts }),
 	check("", "Report object &position information", func(s *preset.NVDASettings) *bool { return &s.ReportPositionInfo }),
+	inertCheck("", "&Guess object position information when unavailable", preset.NVDAGuessPositionInfo),
 	check("", "Report when objects support &multiple selection", func(s *preset.NVDASettings) *bool { return &s.ReportMultiSelect }),
 	check("", "Report object &descriptions", func(s *preset.NVDASettings) *bool { return &s.ReportObjectDescriptions }),
 	enumCombo("", "Progress &bar output:", []panelChoice{{id: "off"}, {id: "Speak"}, {id: "Beep"}, {id: "Speak and beep"}},
 		progressValues, preset.NVDAProgressBeep, func(s *preset.NVDASettings) *preset.NVDAProgressBarOutput { return &s.ProgressBarOutput }),
+	inertCheck("", "Report backg&round progress bars", preset.NVDAReportBackgroundProgressBars),
 	check("", "Report dynamic &content changes", func(s *preset.NVDASettings) *bool { return &s.ReportDynamicContentChanges }),
+	inertCheck("", "Play a sound when &auto-suggestions appear", preset.NVDAReportAutoSuggestionsWithSound),
+}
+
+// nvdaLanguages are the General panel's languages after "User default"
+// (getAvailableLanguages(presentational=True): NVDA's locales, each "{desc},
+// {lc}"), sorted by name. The names are Windows' (GetLocaleInfo's
+// SLANGDISPLAYNAME, SLANGUAGE for a locale with a country), as an English
+// Windows has them, except those NVDA names itself (localesData'
+// LANG_NAMES_TO_LOCALIZED_DESCS, in context "languageName"). Low
+// confidence: Windows' names, and so their order, vary with its version.
+var nvdaLanguages = func() []panelChoice {
+	out := []panelChoice{}
+	for _, l := range [][2]string{
+		{"af_ZA", "Afrikaans (South Africa)"}, {"sq", "Albanian"}, {"am", "Amharic"}, {"ar", "Arabic"},
+		{"as", "Assamese"}, {"az", "Azerbaijani"}, {"bn", "Bangla"}, {"be", "Belarusian"}, {"bs", "Bosnian"},
+		{"bg", "Bulgarian"}, {"ca", "Catalan"}, {"zh_CN", "Chinese (Simplified, China)"},
+		{"zh_HK", "Chinese (Traditional, Hong Kong SAR)"}, {"zh_TW", "Chinese (Traditional, Taiwan)"},
+		{"hr", "Croatian"}, {"cs", "Czech"}, {"da", "Danish"}, {"nl", "Dutch"}, {"en", "English"},
+		{"fi", "Finnish"}, {"fr", "French"}, {"gl", "Galician"}, {"ka", "Georgian"}, {"de", "German"},
+		{"de_CH", "German (Switzerland)"}, {"el", "Greek"}, {"gu", "Gujarati"}, {"he", "Hebrew"}, {"hi", "Hindi"},
+		{"hu", "Hungarian"}, {"is", "Icelandic"}, {"id", "Indonesian"}, {"ga", "Irish"}, {"it", "Italian"},
+		{"ja", "Japanese"}, {"kn", "Kannada"}, {"km", "Khmer"}, {"kok", "Konkani"}, {"ko", "Korean"},
+		{"ky", "Kyrgyz"}, {"lt", "Lithuanian"}, {"lb", "Luxembourgish"}, {"mk", "Macedonian"}, {"ml", "Malayalam"},
+		{"mni", "Manipuri"}, {"mn", "Mongolian"}, {"ne", "Nepali"}, {"nb_NO", "Norwegian Bokmål (Norway)"},
+		{"nn_NO", "Norwegian Nynorsk (Norway)"}, {"fa", "Persian"}, {"pl", "Polish"}, {"pt_BR", "Portuguese (Brazil)"},
+		{"pt_PT", "Portuguese (Portugal)"}, {"pa", "Punjabi"}, {"ro", "Romanian"}, {"ru", "Russian"}, {"sr", "Serbian"},
+		{"sk", "Slovak"}, {"sl", "Slovenian"}, {"es", "Spanish"}, {"es_CO", "Spanish (Colombia)"}, {"sv", "Swedish"},
+		{"ta", "Tamil"}, {"te", "Telugu"}, {"th", "Thai"}, {"tr", "Turkish"}, {"tk", "Turkmen"}, {"uk", "Ukrainian"},
+		{"ur", "Urdu"}, {"vi", "Vietnamese"},
+	} {
+		out = append(out, panelChoice{id: l[1], lc: l[0], raw: true})
+	}
+	// Named by NVDA, placed by their English names.
+	for _, l := range [][2]string{{"an", "Aragonese"}, {"my", "Burmese"}, {"ckb", "Central Kurdish"},
+		{"kmr", "Northern Kurdish"}, {"so", "Somali"}} {
+		i := slices.IndexFunc(out, func(c panelChoice) bool { return c.id > l[1] })
+		out = slices.Insert(out, i, panelChoice{ctx: "languageName", id: l[1], lc: l[0]})
+	}
+	return out
+}()
+
+// generalCtls are GeneralSettingsPanel's controls, all of them
+// preset.NVDAInertSettings but the sign-in ones (Windows' registry) and the
+// buttons, which open windows of NVDA's that aren't simulated (copying the
+// settings asks for administrator rights, Change... opens Set NVDA Update
+// Mirror). The Update mirror group's read-only text box shows the mirror,
+// none ("No mirror", serverURL's default).
+var generalCtls = []panelCtl{
+	inertCombo("", "NVDA &Language (requires restart):", append([]panelChoice{{id: "User default"}}, nvdaLanguages...), preset.NVDALanguage),
+	inertCheck("", "&Save configuration when exiting NVDA", preset.NVDASaveConfigurationOnExit),
+	inertCheck("", "Sho&w exit options when exiting NVDA", preset.NVDAAskToExit),
+	inertCheck("", "&Play sounds when starting or exiting NVDA", preset.NVDAPlayStartAndExitSounds),
+	{kind: ctlCheck, label: "St&art NVDA after I sign in",
+		get: func(s panelSettings) int { return boolInt(s.logon.afterLogon) },
+		set: func(s *panelSettings, v int) { s.logon.afterLogon = v == 1 }},
+	{kind: ctlCheck, label: "Use NVDA during sign-in (requires administrator privileges)",
+		get: func(s panelSettings) int { return boolInt(s.logon.onLogonScreen) },
+		set: func(s *panelSettings, v int) { s.logon.onLogonScreen = v == 1 }},
+	panelButton("", "Use currently saved settings during sign-in and on secure screens (requires administrator privileges)"),
+	inertCheck("", "Automatically check for &updates to NVDA", preset.NVDAAutoCheckForUpdates),
+	inertCheck("", "Notify for &pending update on startup", preset.NVDAUpdateStartupNotify),
+	{kind: ctlText, group: "Update mirror", text: "No mirror",
+		get: func(panelSettings) int { return 0 },
+		set: func(*panelSettings, int) {}},
+	panelButton("Update mirror", "Change..."),
+	inertCheck("", "Prevent &display from turning off during say all or reading with braille", preset.NVDAPreventDisplayTurningOff),
+}
+
+// boolInt is 1 for true, 0 for false.
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // advancedWarningLabel is the Advanced panel's warning check box's label
@@ -572,7 +767,7 @@ type settingsPanelInfo struct {
 
 // settingsPanels are the categories, in the categories list's order.
 var settingsPanels = [panelCount]settingsPanelInfo{
-	panelGeneral:          {title: "General"},
+	panelGeneral:          {title: "General", ctls: generalCtls},
 	panelSpeech:           {title: "Speech", ctls: speechCtls},
 	panelBraille:          {title: "Braille"},
 	panelAudio:            {title: "Audio"},
@@ -657,15 +852,20 @@ type settingsPanel struct {
 	spinText []rune
 	last     *preset.FocusedElement // the control NVDA spoke last
 	msg      *panelMessage          // a message box, while one is open
+	// voiceDict is the voice's speech dictionary's file, as the Speech
+	// panel names it (see voiceDictFile).
+	voiceDict string
 }
 
-// settingsPanelKey is the panel key k opens (NVDA+Control+V, K, M, O, B or
-// D), if any.
+// settingsPanelKey is the panel key k opens (NVDA+Control+G, V, K, M, O, B
+// or D), if any.
 func settingsPanelKey(k key) (settingsPanelKind, bool) {
 	if !k.nvda || !k.ctrl || k.shift || k.alt || k.meta {
 		return 0, false
 	}
 	switch strings.ToLower(k.base) {
+	case "g":
+		return panelGeneral, true
 	case "v":
 		return panelSpeech, true
 	case "k":
@@ -684,13 +884,24 @@ func settingsPanelKey(k key) (settingsPanelKind, bool) {
 
 // panelSettingsOf are NVDA's settings now, as the panels read them.
 func panelSettingsOf(st *nvdaState) panelSettings {
-	return panelSettings{NVDASettings: st.settings, layout: st.layout, speechModes: slices.Clone(st.speechCycle)}
+	return panelSettings{NVDASettings: st.settings, layout: st.layout, speechModes: slices.Clone(st.speechCycle), logon: st.logon}
+}
+
+// voiceDictFile is the voice's speech dictionary's file name, as the Speech
+// panel names it: OneCore's, for the synth settings ring's voice
+// (createVoiceDictFileName's "{synth}-{voice}.dic").
+func voiceDictFile(st *nvdaState) string {
+	voice := 0
+	if st.ring.set {
+		voice = st.ring.voice
+	}
+	return "oneCore-" + ringVoices[voice] + ".dic"
 }
 
 // openSettingsPanel opens NVDA's settings dialog on panel kind, focus on its
 // first control, its values the settings as they are now.
 func openSettingsPanel(a *announcer, kind settingsPanelKind) {
-	d := &settingsPanel{pages: map[settingsPanelKind]*settingsPage{}, base: panelSettingsOf(a.nvda)}
+	d := &settingsPanel{pages: map[settingsPanelKind]*settingsPage{}, base: panelSettingsOf(a.nvda), voiceDict: voiceDictFile(a.nvda)}
 	showPanel(d, kind)
 	d.focus = firstControl(d)
 	a.nvda.settingsPanel = d
@@ -740,10 +951,20 @@ func panelTabOrder(d *settingsPanel) []int {
 	return append(out, panelOK, panelCancel)
 }
 
-// choiceLabel is combo box option ch's label in loc.
-func choiceLabel(loc *nvdalocale.Locale, ch panelChoice) string {
-	if ch.dflt != nil {
+// choiceLabel is combo box option or check list item ch's label in loc, in
+// dialog d.
+func choiceLabel(loc *nvdalocale.Locale, d *settingsPanel, ch panelChoice) string {
+	switch {
+	case ch.dflt != nil:
 		return nvdalocale.TNamed(loc, "", ch.id, map[string]string{"default": nvdalocale.T(loc, ch.dflt.ctx, ch.dflt.id)})
+	case ch.voiceDict:
+		return nvdalocale.TF(loc, ch.ctx, ch.id, d.voiceDict)
+	case ch.lc != "":
+		desc := ch.id
+		if !ch.raw {
+			desc = nvdalocale.T(loc, ch.ctx, ch.id)
+		}
+		return nvdalocale.TNamed(loc, "", "{desc}, {lc}", map[string]string{"desc": desc, "lc": ch.lc})
 	}
 	return nvdalocale.T(loc, ch.ctx, ch.id)
 }
@@ -756,6 +977,9 @@ func panelTitle(loc *nvdalocale.Locale, kind settingsPanelKind) string {
 
 // ctlLabel is control c's label in loc, with its access key's "&".
 func ctlLabel(loc *nvdalocale.Locale, c panelCtl) string {
+	if c.label == "" {
+		return "" // a read-only text box: not gettext's header
+	}
 	return nvdalocale.T(loc, c.labelCtx, c.label)
 }
 
@@ -831,7 +1055,7 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 		list := preset.ContextItem{Role: "list", Name: name}
 		list.State.KeyShortcuts = accelOf(label)
 		i := d.sel[d.focus]
-		fe := &preset.FocusedElement{Role: str("checkbox"), Name: str(choiceLabel(loc, c.choices[i])), NodeID: id + 1 + i,
+		fe := &preset.FocusedElement{Role: str("checkbox"), Name: str(choiceLabel(loc, d, c.choices[i])), NodeID: id + 1 + i,
 			Context: append(ctx, list)}
 		fe.Checked = str(strconv.FormatBool(v&(1<<i) != 0))
 		return fe
@@ -843,9 +1067,14 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 		fe.Role, fe.Checked = str("checkbox"), str(strconv.FormatBool(v == 1))
 	case ctlCombo:
 		collapsed := false
-		fe.Role, fe.Value, fe.Expanded = str("combobox"), str(choiceLabel(loc, c.choices[v])), &collapsed
+		fe.Role, fe.Value, fe.Expanded = str("combobox"), str(choiceLabel(loc, d, c.choices[v])), &collapsed
 	case ctlButton:
 		fe.Role = str("button")
+	case ctlText:
+		// A read-only multi-line edit with no label of its own, showing its
+		// text.
+		fe.Role, fe.Value = str("textbox"), str(nvdalocale.T(loc, "", c.text))
+		fe.ReadOnly, fe.Multiline = true, true
 	case ctlSpin:
 		text := strconv.Itoa(v)
 		if d.spinText != nil {
@@ -1067,8 +1296,12 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 }
 
 // pressPanelButton presses button c (Restore defaults), focus staying on it;
-// NVDA says nothing, as setting the controls' values fires no event.
+// NVDA says nothing, as setting the controls' values fires no event. A
+// button opening a window of NVDA's that isn't simulated does nothing.
 func pressPanelButton(d *settingsPanel, c panelCtl, name string) string {
+	if c.press == nil {
+		return name + ": " + c.label + " opens a window of NVDA's (or Windows') that isn't simulated: nothing happened, focus is still on the button."
+	}
 	c.press(d)
 	return name + ": pressed " + c.label + ": the panel's controls are back to NVDA's defaults, " +
 		"applied by OK (not saved: NVDA+Control+C saves)."
@@ -1254,7 +1487,7 @@ func savedSettings(s panelSettings, d *settingsPanel) panelSettings {
 // speech modes.
 func saveSettingsPanel(st *nvdaState, d *settingsPanel) {
 	s := savedSettings(panelSettingsOf(st), d)
-	st.settings, st.layout, st.speechCycle = s.NVDASettings, s.layout, s.speechModes
+	st.settings, st.layout, st.speechCycle, st.logon = s.NVDASettings, s.layout, s.speechModes, s.logon
 }
 
 // closeSettingsPanel closes d: with ok (OK, onOk) the panels shown are

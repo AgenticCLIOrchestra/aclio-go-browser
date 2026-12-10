@@ -369,14 +369,19 @@ NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space and
 NVDA+Control+Alt+arrows) are such keys. NVDA's own windows (its
 Elements List, Find dialog, settings dialog and message windows) keep every key.
 
-NVDA+Control+V, NVDA+Control+K, NVDA+Control+M, NVDA+Control+O,
-NVDA+Control+B and NVDA+Control+D open NVDA's settings dialog on its Speech,
-Keyboard, Mouse, Object Presentation, Browse Mode and Document Formatting
-panels, as an NVDA user changes what NVDA reports and how: "Punctuation/symbol
-level", "Say cap before capitals", "Speak typed characters", "Speech
-interrupt for typed characters", "Text unit resolution", "Articles",
-"Landmarks and regions", "Include layout tables", "Report object
-descriptions", "Automatic focus mode for focus changes" and the like. Focus
+NVDA+Control+G, NVDA+Control+V, NVDA+Control+K, NVDA+Control+M,
+NVDA+Control+O, NVDA+Control+B and NVDA+Control+D open NVDA's settings dialog
+on its General, Speech, Keyboard, Mouse, Object Presentation, Browse Mode and
+Document Formatting panels, as an NVDA user changes what NVDA reports and
+how: "Punctuation/symbol level", "Say cap before capitals", "Speak typed
+characters", "Speech interrupt for typed characters", "Text unit
+resolution", "Articles", "Landmarks and regions", "Include layout tables",
+"Report object descriptions", "Automatic focus mode for focus changes" and
+the like. Each panel has NVDA's controls in NVDA's order, with its access
+keys. Some ("Report tooltips", "Emphasis", "Cell borders", "Capital pitch
+change percentage", the General panel's) keep the value you give them, but
+NVDA reads none of them in a Chrome page, so they change nothing you hear
+there. Focus
 starts on the panel's first control; Tab and Shift+Tab move between them,
 Space toggles a check box (or the selected item of a check list, whose items
 the arrows move between), the arrows change a combo box or a number.

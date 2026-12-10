@@ -326,6 +326,133 @@ type NVDASettings struct {
 	// NVDAFontAttributeReporting and NVDASpellingErrorFlags): braille isn't
 	// simulated, but the scripts cycle through it.
 	fontAttributesBraille, spellingErrorsBraille bool
+
+	// inert are the NVDAInertSettings' values, by their place in
+	// nvdaInertSettings, each NVDA's default until set (see NVDAInertOf).
+	inert [nvdaInertCount]nvdaInertValue
+}
+
+// NVDAInertSetting is one of NVDA's settings (named as its configSpec has
+// it) that the simulation keeps but that changes nothing it says: with
+// Chrome's IA2, NVDA reads none of them in a page (reportEmphasis, say, is
+// fed only by virtualBuffers/MSHTML.py), or they are about the synthesizer,
+// keys and mouse from other applications, Windows or NVDA itself. NVDA's
+// settings dialog shows them, OK saving them, and some of globalCommands'
+// scripts change them (toggleReportEmphasis), saying their own message.
+// NVDA+Control+C saves them with the rest, NVDA+Control+R puts them back.
+// Each holds an int: 1 or 0 for a check box, the option's index for a combo
+// box (0 for a feature flag's Default), the number for a spin control, a
+// bit for each item checked for a check list. They aren't in the preset's
+// JSON: NVDADefaults has NVDA's own defaults.
+type NVDAInertSetting string
+
+// The NVDAInertSettings, by panel of NVDA's settings dialog.
+const (
+	// General.
+	NVDALanguage                 NVDAInertSetting = "language" // the option's index, 0 "User default" (Windows)
+	NVDASaveConfigurationOnExit  NVDAInertSetting = "saveConfigurationOnExit"
+	NVDAAskToExit                NVDAInertSetting = "askToExit"
+	NVDAPlayStartAndExitSounds   NVDAInertSetting = "playStartAndExitSounds"
+	NVDAAutoCheckForUpdates      NVDAInertSetting = "autoCheck"
+	NVDAUpdateStartupNotify      NVDAInertSetting = "startupNotification"
+	NVDAPreventDisplayTurningOff NVDAInertSetting = "preventDisplayTurningOff"
+	// Speech.
+	NVDATrustVoiceLanguage       NVDAInertSetting = "trustVoiceLanguage"
+	NVDASpeechDictionaries       NVDAInertSetting = "speechDictionaries" // bits: the default dictionary, the voice's
+	NVDACapPitchChange           NVDAInertSetting = "capPitchChange"
+	NVDAUseSpellingFunctionality NVDAInertSetting = "useSpellingFunctionality"
+	// Keyboard.
+	NVDAHandleInjectedKeys NVDAInertSetting = "handleInjectedKeys"
+	NVDAMultiPressTimeout  NVDAInertSetting = "multiPressTimeout"
+	// Mouse.
+	NVDAReportMouseShapeChanges     NVDAInertSetting = "reportMouseShapeChanges"
+	NVDAAudioCoordinatesOnMouseMove NVDAInertSetting = "audioCoordinatesOnMouseMove"
+	NVDAAudioCoordinatesBrightness  NVDAInertSetting = "audioCoordinates_detectBrightness"
+	NVDAIgnoreInjectedMouseInput    NVDAInertSetting = "ignoreInjectedMouseInput"
+	// Object Presentation.
+	NVDAReportTooltips                 NVDAInertSetting = "reportTooltips"
+	NVDAReportHelpBalloons             NVDAInertSetting = "reportHelpBalloons"
+	NVDAGuessPositionInfo              NVDAInertSetting = "guessObjectPositionInformationWhenUnavailable"
+	NVDAReportBackgroundProgressBars   NVDAInertSetting = "reportBackgroundProgressBars"
+	NVDAReportAutoSuggestionsWithSound NVDAInertSetting = "reportAutoSuggestionsWithSound"
+	// Document Formatting.
+	NVDAReportSmallCaps         NVDAInertSetting = "reportSmallCaps"
+	NVDAReportEmphasis          NVDAInertSetting = "reportEmphasis"
+	NVDAReportStyle             NVDAInertSetting = "reportStyle"
+	NVDAReportComments          NVDAInertSetting = "reportComments"
+	NVDAReportBookmarks         NVDAInertSetting = "reportBookmarks"
+	NVDAReportPage              NVDAInertSetting = "reportPage"
+	NVDAReportLineNumber        NVDAInertSetting = "reportLineNumber"
+	NVDAIndentToneDuration      NVDAInertSetting = "indentToneDuration"
+	NVDAReportLineSpacing       NVDAInertSetting = "reportLineSpacing"
+	NVDAReportCellBorders       NVDAInertSetting = "reportCellBorders" // 0 off, 1 styles, 2 both colors and styles
+	NVDADetectFormatAfterCursor NVDAInertSetting = "detectFormatAfterCursor"
+	// Document Navigation.
+	NVDAWordSegmentationStandard NVDAInertSetting = "wordSegmentationStandard" // 0 Default (Automatic)
+)
+
+// nvdaInertSettings are the NVDAInertSettings with NVDA's defaults
+// (config/configSpec.py).
+var nvdaInertSettings = [...]struct {
+	key NVDAInertSetting
+	def int
+}{
+	{NVDALanguage, 0}, {NVDASaveConfigurationOnExit, 1}, {NVDAAskToExit, 1}, {NVDAPlayStartAndExitSounds, 1},
+	{NVDAAutoCheckForUpdates, 1}, {NVDAUpdateStartupNotify, 1}, {NVDAPreventDisplayTurningOff, 1},
+	// speechDictionaries = string_list(default=list("default", "voice")).
+	{NVDATrustVoiceLanguage, 1}, {NVDASpeechDictionaries, 0b11}, {NVDACapPitchChange, 30}, {NVDAUseSpellingFunctionality, 1},
+	{NVDAHandleInjectedKeys, 1}, {NVDAMultiPressTimeout, 500},
+	{NVDAReportMouseShapeChanges, 0}, {NVDAAudioCoordinatesOnMouseMove, 0}, {NVDAAudioCoordinatesBrightness, 0},
+	{NVDAIgnoreInjectedMouseInput, 0},
+	{NVDAReportTooltips, 0}, {NVDAReportHelpBalloons, 1}, {NVDAGuessPositionInfo, 0}, {NVDAReportBackgroundProgressBars, 0},
+	{NVDAReportAutoSuggestionsWithSound, 1},
+	{NVDAReportSmallCaps, 0}, {NVDAReportEmphasis, 0}, {NVDAReportStyle, 0}, {NVDAReportComments, 1}, {NVDAReportBookmarks, 1},
+	{NVDAReportPage, 1}, {NVDAReportLineNumber, 0}, {NVDAIndentToneDuration, 40}, {NVDAReportLineSpacing, 0},
+	{NVDAReportCellBorders, 0}, {NVDADetectFormatAfterCursor, 0},
+	{NVDAWordSegmentationStandard, 0},
+}
+
+// nvdaInertCount is how many NVDAInertSettings there are.
+const nvdaInertCount = len(nvdaInertSettings)
+
+// nvdaInertValue is an NVDAInertSetting's value, set (else its default).
+type nvdaInertValue struct {
+	set bool
+	v   int
+}
+
+// nvdaInertIndex is k's place in nvdaInertSettings; it panics for a k that
+// isn't one.
+func nvdaInertIndex(k NVDAInertSetting) int {
+	for i, x := range nvdaInertSettings {
+		if x.key == k {
+			return i
+		}
+	}
+	panic("preset: no NVDA setting " + string(k))
+}
+
+// NVDAInertDefault is NVDA's default for k.
+func NVDAInertDefault(k NVDAInertSetting) int { return nvdaInertSettings[nvdaInertIndex(k)].def }
+
+// NVDAInertOf is s's value for k: NVDA's default until SetNVDAInert sets
+// it.
+func NVDAInertOf(s NVDASettings, k NVDAInertSetting) int {
+	i := nvdaInertIndex(k)
+	if s.inert[i].set {
+		return s.inert[i].v
+	}
+	return nvdaInertSettings[i].def
+}
+
+// SetNVDAInert sets s's k to v. NVDA's default is kept as unset, so
+// settings with every value at its default equal NVDADefaults.
+func SetNVDAInert(s *NVDASettings, k NVDAInertSetting, v int) {
+	i := nvdaInertIndex(k)
+	s.inert[i] = nvdaInertValue{set: v != nvdaInertSettings[i].def, v: v}
+	if !s.inert[i].set {
+		s.inert[i].v = 0
+	}
 }
 
 // NVDAFontAttributeReporting is s's documentFormatting.fontAttributeReporting
@@ -402,15 +529,20 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 // reportCaretLanguage, activateReviewCursorDialog, …). reportFormatting,
 // NVDA+Shift+F's, is here too: NVDA lets it have another key. So is
 // toggleKeyboardLayout, which switches the keyboard layout NVDA runs with
-// (not the saved one, see SetNVDAKeyboardLayout) and says it.
+// (not the saved one, see SetNVDAKeyboardLayout) and says it. So are those
+// changing one of the NVDAInertSettings (toggleReportEmphasis,
+// toggleReportStyle, toggleReportPage, toggleReportLineNumber,
+// toggleReportLineSpacing, toggleReportCellBorders, toggleReportComments),
+// which say their message and change nothing else.
 var NVDAGlobalScripts = []string{
 	"toggleKeyboardLayout", "toggleReportFontName", "toggleReportFontSize", "toggleReportFontAttributes",
-	"toggleReportSuperscriptsAndSubscripts", "toggleReportRevisions", "toggleReportHighlightedText",
-	"toggleReportColor", "toggleReportAlignment", "toggleReportSpellingErrors",
+	"toggleReportSuperscriptsAndSubscripts", "toggleReportRevisions", "toggleReportEmphasis", "toggleReportHighlightedText",
+	"toggleReportColor", "toggleReportAlignment", "toggleReportStyle", "toggleReportSpellingErrors",
+	"toggleReportPage", "toggleReportLineNumber",
 	"toggleReportLineIndentation", "toggleignoreBlankLinesForReportLineIndentation",
-	"toggleReportParagraphIndentation", "toggleReportTables", "toggleReportTableHeaders",
-	"toggleReportTableCellCoords", "toggleReportLinks", "toggleReportLinkType", "toggleReportGraphics",
-	"toggleReportLists", "toggleReportHeadings", "toggleReportGroupings", "toggleReportBlockQuotes",
+	"toggleReportParagraphIndentation", "toggleReportLineSpacing", "toggleReportTables", "toggleReportTableHeaders",
+	"toggleReportTableCellCoords", "toggleReportCellBorders", "toggleReportLinks", "toggleReportLinkType", "toggleReportGraphics",
+	"toggleReportComments", "toggleReportLists", "toggleReportHeadings", "toggleReportGroupings", "toggleReportBlockQuotes",
 	"toggleReportLandmarks", "toggleReportArticles", "toggleReportFrames", "toggleReportClickable",
 	"toggleReportFigures", "cycleSpeechAutomaticLanguageSwitching", "toggleDelayedCharacterDescriptions",
 	"toggleSimpleReviewMode", "reportReviewCursorLocation", "reportCurrentNavigatorObjectLocation",
@@ -467,6 +599,13 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"toggleReportFontAttributes":                     "Cycles font attribute reporting between speech, braille, speech and braille, and off.",
 	"toggleReportSuperscriptsAndSubscripts":          "Toggles on and off the reporting of superscripts and subscripts",
 	"toggleReportRevisions":                          "Toggles on and off the reporting of revisions",
+	"toggleReportEmphasis":                           "Toggles on and off the reporting of emphasis",
+	"toggleReportStyle":                              "Toggles on and off the reporting of style changes",
+	"toggleReportPage":                               "Toggles on and off the reporting of pages",
+	"toggleReportLineNumber":                         "Toggles on and off the reporting of line numbers",
+	"toggleReportLineSpacing":                        "Toggles on and off the reporting of line spacing",
+	"toggleReportCellBorders":                        "Cycles through the cell border reporting settings",
+	"toggleReportComments":                           "Toggles on and off the reporting of comments",
 	"toggleReportHighlightedText":                    "Toggles on and off the reporting of highlighted text",
 	"toggleReportColor":                              "Toggles on and off the reporting of colors",
 	"toggleReportAlignment":                          "Toggles on and off the reporting of text alignment",
@@ -543,8 +682,6 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 	m := map[string]string{}
 	for why, scripts := range map[string][]string{
 		"its setting isn't simulated": {
-			"toggleReportEmphasis", "toggleReportStyle", "toggleReportPage", "toggleReportLineNumber",
-			"toggleReportLineSpacing", "toggleReportCellBorders", "toggleReportComments",
 			"toggleSpeakingOnNavigatingByUnit", "toggleMouseAudioCoordinates",
 		},
 		// toggleFollowMouse is the magnifier's mouse tracking, not the review

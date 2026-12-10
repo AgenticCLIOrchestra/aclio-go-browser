@@ -734,7 +734,7 @@ the previous heading", and Shift+Z "shift plus z". Last comes the description of
 from NVDA's source ("moves to the next heading", "Activates the current object in the document"; the cursor movement
 keys have none there, so only their name). It covers all of NVDA's keyboard commands in the desktop layout, global
 ones in every mode and browse mode's in browse mode (the elements list, NVDA+F7, in focus mode too), including those
-the simulation doesn't perform (NVDA's other settings dialogs, such as its general settings, NVDA+Control+G, ...). In the laptop layout it
+the simulation doesn't perform (NVDA's other settings dialogs, such as its synthesizer selection, NVDA+Control+S, ...). In the laptop layout it
 describes the laptop keys (see below). Numpad keys get NVDA's names: with Num Lock off ("numpad 8"), as at the start, or on ("num Lock numpad 8", its label "numLock numpad 8" through the builtin dictionary, then the "8" it types; see the toggle keys). Caps Lock and Scroll Lock are named without toggling; Num Lock bypasses input help, toggling. Nothing else happens and no key reaches the page until NVDA+1 again (or
 `nvdaChangeMode`) turns it off ("input help off"), back in the mode NVDA was in. `Review` puts the review cursor (see
 below) in document review, with VoiceOver off (NVDA says "Document review"); other keys do what they did in the mode
@@ -1635,69 +1635,95 @@ read in its language, its role and states in NVDA's ("same page link Hilfe und R
 **NVDA's settings.** `Preset.NVDASettings` (or `session.SetNVDASettings`) holds the settings NVDA's settings dialog has
 for what it says; nil is NVDA's own defaults (`preset.NVDADefaults()`, from its `configSpec`). To change a few, start from
 the defaults. `session.NVDASettings` reads them as they are now.
-- **Settings panels** (NVDA+Control+V, NVDA+Control+K, NVDA+Control+M, NVDA+Control+O, NVDA+Control+B,
-  NVDA+Control+D; globalCommands' `activateVoiceDialog` (`onSpeechSettingsCommand`), `activateKeyboardSettingsDialog`,
-  `activateMouseSettingsDialog`, `activateObjectPresentationDialog`, `activateBrowseModeDialog`,
-  `activateDocumentFormattingDialog`), in every mode with a page: NVDA's settings dialog opens on its Speech, Keyboard,
-  Mouse, Object Presentation, Browse Mode or Document Formatting panel, so a tester changes these settings mid-session
-  as an NVDA user does. Its categories list reaches the others, the Review Cursor, Document Navigation and Advanced panels
-  included, which have no key. NVDA's own window, as the Elements List is: keys go to it, not the page, and VoiceOver
-  hears none of it (its settings and feed are unchanged).
-  - **Controls:** each panel's from `gui/settingsDialogs.py` (`SpeechSettingsPanel` with the `VoiceSettingsPanel` it
-    embeds, `KeyboardSettingsPanel`, `MouseSettingsPanel`, `ReviewCursorPanel`, `ObjectPresentationPanel`,
-    `BrowseModePanel`, `DocumentFormattingPanel`, `DocumentNavigationPanel`, `AdvancedPanel` with its
-    `AdvancedPanelControls`), in NVDA's order and with its labels and
-    access keys (through NVDA's catalogue in its language), but only those for settings `preset.NVDASettings`, the
-    keyboard layout or the speech modes have. Speech: Automatic language switching, Automatic dialect switching, Report
-    language changes while reading, Report when switching to language is not supported by synthesizer (Speech / Beep /
-    Off; enabled with automatic language switching on), Punctuation/symbol level (none / some / most / all), Unicode
-    normalization (Default (Enabled) / Disabled / Enabled), Say all reads by (Default (Sentence where possible) /
-    Sentence where possible / Paragraph / Line), Report 'Normalized' when navigating by character (enabled with
-    normalization on), Extra dictionaries for character and symbol processing (a check list: Unicode Consortium data
-    (including emoji), `CLDRSymbols`), Delayed descriptions for characters on cursor movement, Say cap before capitals,
-    Beep for capitals, Speak selected text if it has fewer characters than (a spin control, 1 to 10000), Modes
-    available in the Cycle speech mode command (a check list: off, beeps, talk, on-demand; `session.SetNVDASpeechModes`'
-    modes, all checked by default). Keyboard: Keyboard layout (desktop / laptop, `session.SetNVDAKeyboardLayout`'s),
-    Select NVDA Modifier Keys (a check list: caps lock, `CapsLockNVDAKey`, and numpad insert and insert, which are
-    always NVDA keys here: Space doesn't toggle them), Speak typed characters and Speak typed words (Off / Only in edit
-    controls / Always), Speech interrupt for typed characters, Speech interrupt for Enter key, Allow skim reading in
-    Say All, Beep if typing lowercase letters when caps lock is on, Speak command keys, Play sound for spelling errors
-    while typing (disabled with `ReportSpellingErrors` off). Mouse: Enable mouse tracking, Text unit resolution
-    (character / word / line / paragraph), Report object when mouse enters it. Review Cursor: Follow system focus,
-    Follow System Caret, Follow mouse cursor, Simple review mode (`SimpleReviewMode`). Document Formatting: Font name,
-    Font size, Font attributes (Off / Speech / Braille / Speech and braille; on is Speech), Superscripts and
-    subscripts, Highlighted (marked) text, Colors, Editor revisions, Line indentation reporting, Ignore blank lines for
-    line indentation reporting (enabled with line indentation on), Paragraph indentation, Alignment, Tables, Headers,
-    Cell coordinates, Headings, Links, Link type (enabled with links on), Graphics, Lists, Block quotes, Groupings,
-    Landmarks and regions, Articles, Frames, Figures and captions, Clickable. Document Navigation: Paragraph style
-    (Default (Handled by application) / Handled by application / Single line break / Multi line break). Browse Mode:
-    Maximum number of characters on one line and Number of lines per page (spin controls, 0 to 1000 and 5 to 150; 0
-    characters is no limit), Use screen layout, Enable browse mode on page load, Automatic Say All on page load,
-    Include layout tables, Automatic focus mode for focus changes, Automatic focus mode for caret movement, Audio
-    indication of focus and browse modes, Trap all non-command gestures, Native selection mode on page load (Default
-    (Disabled) / Disabled / Enabled). Object Presentation: Report object shortcut keys, Report object position
-    information, Report when objects support multiple selection, Report object descriptions, Progress bar output,
-    Report dynamic content changes. Advanced (its property page described by its warning, "Warning!" then "The
-    following settings are for advanced users. …"): the check box "I understand that changing these settings may cause
-    NVDA to function incorrectly." (not a setting: unchecked whenever the panel is made), the Restore defaults button
-    (Space or Enter; it sets the two annotation check boxes back to `preset.NVDADefaults()`, focus staying on it, nothing
-    said), and the Annotations group's Report 'has details' for structured annotations (`ReportDetails`) and Report
-    aria-description always (`ReportAriaDescription`), disabled (Tab skips them) until the warning box is checked. As
-    `AdvancedPanel.onSave` has it, OK applies them when the warning box is checked, or when defaults were restored and
-    every control is still at its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the
-    defaults even with the warning box unchecked. Left out, with no setting here: the Synthesizer group (its name and Change...
-    button) and the voice's own settings (voice, rate, pitch, …), Trust voice's language, Speech dictionaries,
-    Capital pitch change percentage, Use spelling functionality, Handle keys from other applications, Multiple key
-    press timeout, Report mouse shape changes, the audio coordinates, Ignore mouse input from other applications, Word
-    Segmentation Standard, Report tooltips, Report notifications, Guess object position information, Report background
-    progress bars, the auto-suggestions sound, Small Caps, Emphasis, Style, Comments, Bookmarks, Spelling or grammar
-    errors (its check list's flags; `ReportSpellingErrors` and `SpellingErrorReport` stay the preset's), Pages, Line
-    numbers, Indent tone duration, Line spacing, Cell borders, Report formatting changes after the cursor, Keep search
-    history, Touch navigation elements and the Advanced panel's other controls (UI Automation, terminals, Chromium
-    virtual buffer, logging, …), and every control of the other categories (General, Braille, Audio, Privacy
-    and Security, Vision, Magnifier, Input Composition, Remote Access, Math, Add-on Store, Windows OCR), which the
-    categories list still names. The Apply button is left out too: Tab goes from Cancel to the categories
-    list.
+- **Settings panels** (NVDA+Control+G, NVDA+Control+V, NVDA+Control+K, NVDA+Control+M, NVDA+Control+O,
+  NVDA+Control+B, NVDA+Control+D; globalCommands' `activateGeneralSettingsDialog`, `activateVoiceDialog`
+  (`onSpeechSettingsCommand`), `activateKeyboardSettingsDialog`, `activateMouseSettingsDialog`,
+  `activateObjectPresentationDialog`, `activateBrowseModeDialog`, `activateDocumentFormattingDialog`), in every mode
+  with a page: NVDA's settings dialog opens on its General, Speech, Keyboard, Mouse, Object Presentation, Browse Mode
+  or Document Formatting panel, so a tester changes these settings mid-session as an NVDA user does. Its categories
+  list reaches the others, the Review Cursor, Document Navigation and Advanced panels included, which have no key.
+  NVDA's own window, as the Elements List is: keys go to it, not the page, and VoiceOver hears none of it (its
+  settings and feed are unchanged).
+  - **Controls:** each panel's from `gui/settingsDialogs.py` (`GeneralSettingsPanel`, `SpeechSettingsPanel` with the
+    `VoiceSettingsPanel` it embeds, `KeyboardSettingsPanel`, `MouseSettingsPanel`, `ReviewCursorPanel`,
+    `ObjectPresentationPanel`, `BrowseModePanel`, `DocumentFormattingPanel`, `DocumentNavigationPanel`, `AdvancedPanel`
+    with its `AdvancedPanelControls`), in NVDA's order and with its labels, access keys and defaults (`configSpec`'s;
+    through NVDA's catalogue in its language). Those marked *inert* are `preset.NVDAInertSettings`
+    (`preset.NVDAInertOf`, `preset.SetNVDAInert`; not in the preset's JSON, NVDA's defaults to start with): they hold
+    their value while the dialog is open, OK applies them and NVDA+Control+C / NVDA+Control+R save and revert them with
+    the rest, but they change nothing said in a page, as with Chrome's IA2 NVDA reads none of them (`reportEmphasis`,
+    say, is fed only by `virtualBuffers/MSHTML.py`), or they are about the synthesizer, keys and the mouse from other
+    applications, Windows or NVDA itself. General (NVDA running as an installed copy, not in secure mode, with its
+    update check, so all are enabled): NVDA Language (requires restart) (inert; User default, then NVDA's locales as
+    "{desc}, {lc}", "Afrikaans (South Africa), af_ZA", named as an English Windows names them, or by NVDA for Aragonese,
+    Burmese, Central Kurdish, Northern Kurdish and Somali, sorted by name; low confidence for Windows' names and so the
+    order), Save configuration when exiting NVDA, Show exit options when exiting NVDA, Play sounds when starting or
+    exiting NVDA (inert, on), Start NVDA after I sign in and Use NVDA during sign-in (requires administrator
+    privileges) (off, as NVDA's installer leaves them; Windows' registry, not NVDA's configuration, so OK applies them
+    but NVDA+Control+R leaves them), the Use currently saved settings during sign-in and on secure screens button,
+    Automatically check for updates to NVDA, Notify for pending update on startup (inert, on), the Update mirror
+    group's read-only text box ("No mirror") and Change... button, Prevent display from turning off during say all or
+    reading with braille (inert, on). The two buttons open windows that aren't simulated: pressing one does nothing.
+    Speech: Automatic language switching, Automatic dialect switching, Report language changes while reading, Report
+    when switching to language is not supported by synthesizer (Speech / Beep / Off; enabled with automatic language
+    switching on), Punctuation/symbol level (none / some / most / all), Trust voice's language when processing
+    characters and symbols (inert, on), Unicode normalization (Default (Enabled) / Disabled / Enabled), Say all reads by
+    (Default (Sentence where possible) / Sentence where possible / Paragraph / Line), Report 'Normalized' when
+    navigating by character (enabled with normalization on), Extra dictionaries for character and symbol processing (a
+    check list: Unicode Consortium data (including emoji), `CLDRSymbols`), Delayed descriptions for characters on
+    cursor movement, Speech dictionaries (inert; a check list: Default Dictionary, then the voice's, named by its file,
+    "Voice dictionary (oneCore-Microsoft David - English (United States).dic)" for the synth settings ring's voice; both
+    checked), Capital pitch change percentage (inert; a spin control, -100 to 100, 30), Say cap before capitals, Beep
+    for capitals, Use spelling functionality if supported (inert, on), Speak selected text if it has fewer characters
+    than (a spin control, 1 to 10000), Modes available in the Cycle speech mode command (a check list: off, beeps,
+    talk, on-demand; `session.SetNVDASpeechModes`' modes, all checked by default). Keyboard: Keyboard layout (desktop /
+    laptop, `session.SetNVDAKeyboardLayout`'s), Select NVDA Modifier Keys (a check list: caps lock, `CapsLockNVDAKey`,
+    and numpad insert and insert, which are always NVDA keys here: Space doesn't toggle them), Speak typed characters
+    and Speak typed words (Off / Only in edit controls / Always), Speech interrupt for typed characters, Speech
+    interrupt for Enter key, Allow skim reading in Say All, Beep if typing lowercase letters when caps lock is on, Speak
+    command keys, Play sound for spelling errors while typing (disabled with `ReportSpellingErrors` off), Handle keys
+    from other applications (inert, on), Multiple key press timeout (ms) (inert; a spin control, 100 to 20000, 500).
+    Mouse: Report mouse shape changes (inert, off), Enable mouse tracking, Text unit resolution (character / word /
+    line / paragraph), Report object when mouse enters it, Play audio coordinates when mouse moves, Brightness controls
+    audio coordinates volume, Ignore mouse input from other applications (inert, off). Review Cursor: Follow system
+    focus, Follow System Caret, Follow mouse cursor, Simple review mode (`SimpleReviewMode`). Document Formatting: the
+    Font group's Font name, Font size, Font attributes (Off / Speech / Braille / Speech and braille; on is Speech),
+    Superscripts and subscripts, Small Caps, Emphasis (inert, off), Highlighted (marked) text, Style (inert, off),
+    Colors; Document information's Comments, Bookmarks (inert, on), Editor revisions, Spelling or grammar errors (a
+    check list: Speech, Sound, Braille; `ReportSpellingErrors` and `SpellingErrorReport` with the braille bit, so it
+    changes what is said); Pages and spacing's Pages (inert, on), Line numbers (inert, off), Line indentation
+    reporting, Ignore blank lines for line indentation reporting (enabled with line indentation on), Indent tone
+    duration (ms) (inert; a spin control, 10 to 2000, 40; enabled with tones, Tones or Both Speech and Tones),
+    Paragraph indentation, Line spacing (inert, off), Alignment; Table information's Tables, Headers, Cell
+    coordinates, Cell borders (inert; Off / Styles / Both Colors and Styles); Elements' Headings, Links, Link type
+    (enabled with links on), Graphics, Lists, Block quotes, Groupings, Landmarks and regions, Articles, Frames, Figures
+    and captions, Clickable; then, outside the groups, Report formatting changes after the cursor (can cause a lag)
+    (inert, off). Document Navigation: Paragraph style (Default (Handled by application) / Handled by application /
+    Single line break / Multi line break), Word Segmentation Standard (inert; Default (Automatic) / Automatic /
+    Chinese / Unicode (ICU) / Legacy (Uniscribe)). Browse Mode: Maximum number of characters on one line and Number of
+    lines per page (spin controls, 0 to 1000 and 5 to 150; 0 characters is no limit), Use screen layout, Enable browse
+    mode on page load, Automatic Say All on page load, Include layout tables, Automatic focus mode for focus changes,
+    Automatic focus mode for caret movement, Audio indication of focus and browse modes, Trap all non-command
+    gestures, Native selection mode on page load (Default (Disabled) / Disabled / Enabled), and Touch navigation
+    elements, disabled (Tab and Alt+O pass it) as NVDA has it on a Windows without touch (`touchSupported`). Object
+    Presentation: Report tooltips (inert, off), Report notifications (inert, on), Report object shortcut keys, Report
+    object position information, Guess object position information when unavailable (inert, off), Report when
+    objects support multiple selection, Report object descriptions, Progress bar output, Report background progress
+    bars (inert, off), Report dynamic content changes, Play a sound when auto-suggestions appear (inert, on). Advanced
+    (its property page described by its warning, "Warning!" then "The following settings are for advanced users. …"):
+    the check box "I understand that changing these settings may cause NVDA to function incorrectly." (not a setting:
+    unchecked whenever the panel is made), the Restore defaults button (Space or Enter; it sets the two annotation
+    check boxes back to `preset.NVDADefaults()`, focus staying on it, nothing said), and the Annotations group's Report
+    'has details' for structured annotations (`ReportDetails`) and Report aria-description always
+    (`ReportAriaDescription`), disabled (Tab skips them) until the warning box is checked. As `AdvancedPanel.onSave` has
+    it, OK applies them when the warning box is checked, or when defaults were restored and every control is still at
+    its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the defaults even with the
+    warning box unchecked. Left out: the Speech panel's Synthesizer group (its name and Change... button) and the
+    voice's own settings (voice, rate, pitch, …), Browse Mode's Keep search history, the Advanced panel's other
+    controls (UI Automation, terminals, Chromium virtual buffer, logging, …), and every control of the other
+    categories (Braille, Audio, Privacy and Security, Vision, Magnifier, Input Composition, Remote Access, Math, Add-on
+    Store, Windows OCR), which the categories list still names. The Apply button is left out too: Tab goes from Cancel
+    to the categories list.
   - **Categories list** ("Categories:", `MultiCategorySettingsDialog`'s list view): NVDA's categories, in its order
     (`NVDASettingsDialog.categoryClasses` on a Windows without touch: General, Speech, Braille, Audio, Privacy and
     Security, Vision, Magnifier, Keyboard, Mouse, Review Cursor, Input Composition, Object Presentation, Browse Mode,
@@ -2077,6 +2103,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     characters on", `CLDRSymbols`), toggleSimpleReviewMode ("Simple review mode off" / "Simple review mode on",
     `SimpleReviewMode`). toggleReportLinkType says "Report link type on" / "off", and with report links off "The report
     links setting must be enabled to toggle report link type", changing nothing.
+  - **Inert on / off** (`preset.NVDAInertSettings`, changing nothing said in a page: only the message is heard):
+    toggleReportEmphasis ("report emphasis on" / "report emphasis off"), toggleReportStyle ("report style"),
+    toggleReportPage ("report pages"), toggleReportLineNumber ("report line numbers"), toggleReportLineSpacing ("report
+    line spacing"), toggleReportComments ("report comments"); the settings dialog's check boxes show the new value.
   - **Cycles:** toggleReportFontAttributes (off, speech, braille, speech and braille: "Do not report font attributes",
     "Speak font attributes", "Braille font attributes", "Speak and braille font attributes"; `ReportFontAttributes`
     is its speech, the braille bit kept beside it, as the settings dialog's combo box shows it);
@@ -2087,7 +2117,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     cycleSpeechAutomaticLanguageSwitching ("Automatic language switching on", "Automatic language and dialect
     switching on", "Automatic language switching off"); toggleMouseTextResolution ("Mouse text unit resolution
     character", then word, line, paragraph); cycleParagraphStyle ("Handled by application", "Single line break",
-    "Multi line break", never back to the default).
+    "Multi line break", never back to the default); toggleReportCellBorders, inert ("Report cell borders Off" /
+    "Styles" / "Both Colors and Styles", `ReportCellBorders`' display strings).
   - **toggleKeyboardLayout:** switches the keyboard layout between desktop and laptop, saying "laptop layout" /
     "desktop layout" (`keyboardHandler.KeyboardInputGesture.LAYOUTS`'s names). The laptop keys work from the next key
     on. Like NVDA's script it changes only the running configuration: NVDA+Control+C saves it, NVDA+Control+R goes
@@ -2133,9 +2164,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   trapping or single letter navigation off it runs its script. In focus mode it runs even in a text field, whose caret
   keys (arrows, Home, Backspace, …) keep their scripts, and the key doesn't reach the page. Input help says the
   script's description ("Toggles on and off the reporting of links"), and the agent's prompt lists the bindings.
-  Validation rejects unbound scripts whose setting isn't simulated, each saying why: toggleReportEmphasis,
-  toggleReportStyle, toggleReportPage, toggleReportLineNumber, toggleReportLineSpacing, toggleReportCellBorders,
-  toggleReportComments, toggleSpeakingOnNavigatingByUnit, toggleMouseAudioCoordinates, toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the magnifier's other toggles, the
+  Validation rejects unbound scripts whose setting isn't simulated, each saying why: toggleSpeakingOnNavigatingByUnit, toggleMouseAudioCoordinates, toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the magnifier's other toggles, the
   OCR, Remote Access, braille (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing and Unicode normalization scripts), Speech Viewer and
   configuration profile toggles, speech_cycleUnicodeNormalization (NVDA's is a three-way feature flag, here only on or
   off), and the Privacy and Security, Vision, Remote Access, Add-on Store, Math and Windows OCR panels' commands (their

@@ -158,6 +158,21 @@ var nvdaOnOffScripts = map[string]struct {
 	"toggleSimpleReviewMode": {func(s *preset.NVDASettings) *bool { return &s.SimpleReviewMode }, "Simple review mode on", "Simple review mode off"},
 }
 
+// nvdaInertOnOffScripts are NVDAGlobalScripts that toggle one of
+// preset.NVDAInertSettings, with their messages as on, off: the setting
+// changes nothing said in a page, only the message is heard.
+var nvdaInertOnOffScripts = map[string]struct {
+	key     preset.NVDAInertSetting
+	on, off string
+}{
+	"toggleReportEmphasis":    {preset.NVDAReportEmphasis, "report emphasis on", "report emphasis off"},
+	"toggleReportStyle":       {preset.NVDAReportStyle, "report style on", "report style off"},
+	"toggleReportPage":        {preset.NVDAReportPage, "report pages on", "report pages off"},
+	"toggleReportLineNumber":  {preset.NVDAReportLineNumber, "report line numbers on", "report line numbers off"},
+	"toggleReportLineSpacing": {preset.NVDAReportLineSpacing, "report line spacing on", "report line spacing off"},
+	"toggleReportComments":    {preset.NVDAReportComments, "report comments on", "report comments off"},
+}
+
 // The cycles' values, in the order the scripts go through them, with their
 // display strings (configFlags' and textInfos' labels, and their contexts).
 var (
@@ -183,6 +198,8 @@ var (
 		preset.NVDAParagraphApplication, preset.NVDAParagraphSingleLineBreak, preset.NVDAParagraphMultiLineBreak,
 	}
 	nvdaParagraphStyleLabels = []string{"Handled by application", "Single line break", "Multi line break"}
+	// ReportCellBorders' display strings, by value (off, styles, both).
+	nvdaCellBordersLabels = []string{"Off", "Styles", "Both Colors and Styles"}
 )
 
 // cycleIndex is the index of v in values, or of dflt when v isn't there
@@ -241,7 +258,22 @@ func runGlobalSetting(a *announcer, st *nvdaState, script string) string {
 		}
 		return done
 	}
+	if t, ok := nvdaInertOnOffScripts[script]; ok {
+		if preset.NVDAInertOf(*s, t.key) == 0 {
+			preset.SetNVDAInert(s, t.key, 1)
+			say(tr(a, t.on))
+		} else {
+			preset.SetNVDAInert(s, t.key, 0)
+			say(tr(a, t.off))
+		}
+		return done
+	}
 	switch script {
+	case "toggleReportCellBorders":
+		// ReportCellBorders: off, styles, both colors and styles, and back.
+		v := (preset.NVDAInertOf(*s, preset.NVDAReportCellBorders) + 1) % len(nvdaCellBordersLabels)
+		preset.SetNVDAInert(s, preset.NVDAReportCellBorders, v)
+		say(nvdalocale.TNamed(loc, "", "Report cell borders {mode}", map[string]string{"mode": tr(a, nvdaCellBordersLabels[v])}))
 	case "toggleKeyboardLayout":
 		// keyboard.keyboardLayout in the running configuration only: the
 		// saved one is unchanged (NVDA+Control+R puts it back), and the
