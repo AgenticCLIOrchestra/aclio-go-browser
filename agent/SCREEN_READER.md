@@ -124,8 +124,17 @@ command and are said as that key (touch, tap and drag speak the cursor's item,
 and a two-finger flick up reads from the top): a flick right / left is VO+ArrowRight /
 VO+ArrowLeft, a double-tap VO+Space, a two-finger flick right / left starts /
 stops interacting, a two-finger rotate turns the rotor and a flick down / up
-moves by it. Like a VO key, a gesture cuts VoiceOver off, and NVDA's feed is
-empty for it.
+moves by it. A three-finger flick down / up scrolls the page one viewport
+down / up (right / left, sideways), silently, "(sound: boundary)" when it
+can't go further; a three-finger tap says the scroll page ("Page 2 of 5", and
+"and Horizontal page 1 of 2" when the page scrolls sideways). Like a VO key,
+a gesture cuts VoiceOver off, and NVDA's feed is empty for it.
+VO+Shift+S ("Interact with scroll bars") starts scrolling the page, or the
+scroll area the VoiceOver cursor's item is in ("Scrolling"): the arrow keys
+scroll a little, PageUp / PageDown a page (with Shift, sideways), silently,
+"(sound: boundary)" when it can't scroll any farther; Escape or Fn+Tab stops.
+Meanwhile no other VoiceOver command works and keys reach neither NVDA nor
+the page.
 VoiceOver also speaks changes to the item under its VoiceOver cursor when it
 isn't focused, by default: what focus speech would say of the change
 ("checked" after VO+Space on a checkbox that can't take focus, "expanded"

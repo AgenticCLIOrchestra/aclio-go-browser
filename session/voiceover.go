@@ -157,6 +157,9 @@ type voState struct {
 	// keyHelp is on while VoiceOver's keyboard help (VO-K) has the keys,
 	// locked while its VO modifier is locked (VO-Semicolon); see vohelp.go.
 	keyHelp, locked bool
+	// scrolling is on while VoiceOver interacts with scroll bars (VO-Shift-S,
+	// voscroll.go): keys scroll, Escape or Fn-Tab stops.
+	scrolling bool
 	// notifications are VoiceOver's recent announcements (live regions,
 	// ariaNotify), oldest first, for its Notifications menu (VO-N).
 	notifications []string
@@ -513,11 +516,11 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	open := a.vo != nil && a.vo.menu != nil
-	quick := a.vo != nil && (a.vo.arrows || a.vo.single || a.vo.findOpen || a.vo.labelOpen || a.vo.keyHelp || a.vo.locked)
+	quick := a.vo != nil && (a.vo.arrows || a.vo.single || a.vo.findOpen || a.vo.labelOpen || a.vo.keyHelp || a.vo.locked || a.vo.scrolling)
 	// Escape or Fn-Tab stops multiple selection (vomultiselect.go), then goes
 	// on as before.
 	stopMulti := !k.vo && !open && chord == "" && voMultiStopKey(k) && voMultiSelecting(a) &&
-		!a.vo.findOpen && !a.vo.labelOpen && !a.vo.keyHelp && !a.vo.locked
+		!a.vo.findOpen && !a.vo.labelOpen && !a.vo.keyHelp && !a.vo.locked && !a.vo.scrolling
 	// Enable fast searching's Command-letter (vonav.go) is VoiceOver's too.
 	fast := !k.vo && !open && chord == "" && voFastSearchKey(a, k)
 	// A key VoiceOver can't take goes on untouched (the page's queued
@@ -563,6 +566,9 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	if open {
 		msg, err := voMenuKey(a, k)
 		return true, &msg, err
+	}
+	if a.vo.scrolling {
+		return voScrollKey(a, raw, chord) // every key, as the rotor's (voscroll.go)
 	}
 	if a.vo.findOpen && !k.vo {
 		return voFindFieldKey(a, k)
@@ -800,6 +806,8 @@ func voKeyCommand(a *announcer, k key) (bool, *string, error) {
 		return voFindText(a, !k.shift)
 	case shiftVO && base == "f":
 		return voOpenFindCommands(a)
+	case shiftVO && base == "s":
+		return voStartScroll(a) // voscroll.go
 	case plainVO && base == "k":
 		a.vo.keyHelp = true
 		sayVOOwn(a, voWords["keyHelpOn"])
@@ -1616,7 +1624,7 @@ func voTakesTyping(b *Browser) bool {
 		return false
 	}
 	a.mu.Lock()
-	wants := a.vo != nil && (a.vo.findOpen || a.vo.labelOpen || a.vo.single || a.vo.keyHelp || a.vo.locked)
+	wants := a.vo != nil && (a.vo.findOpen || a.vo.labelOpen || a.vo.single || a.vo.keyHelp || a.vo.locked || a.vo.scrolling)
 	a.mu.Unlock()
 	if !wants || nvdaTakesKeys(b) {
 		return false
@@ -1624,7 +1632,7 @@ func voTakesTyping(b *Browser) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	processLocked(a)
-	return voiceOverOn(a) && (a.vo.findOpen || a.vo.labelOpen || a.vo.keyHelp || a.vo.locked || a.vo.single && !inTextField(a))
+	return voiceOverOn(a) && (a.vo.findOpen || a.vo.labelOpen || a.vo.keyHelp || a.vo.locked || a.vo.scrolling || a.vo.single && !inTextField(a))
 }
 
 // inTextField reports whether focus is in a field that takes typed text.
@@ -1679,7 +1687,7 @@ func typeThroughRest(b *Browser, text string) (*string, error) {
 }
 
 func voKeptResult(kept int) string {
-	return fmt.Sprintf("VoiceOver took %d of the typed characters as its own keys (single-key Quick Nav, its Find or custom label field, keyboard help or the VO lock): they didn't reach the page.", kept)
+	return fmt.Sprintf("VoiceOver took %d of the typed characters as its own keys (single-key Quick Nav, its Find or custom label field, keyboard help, the VO lock or scrolling): they didn't reach the page.", kept)
 }
 
 // voQuickNavKey is a key that isn't a VO key, with Quick Nav on (or two
@@ -4518,7 +4526,8 @@ const (
 // confirmation (low confidence); and the custom label field's name
 // (volabel.go; low confidence: Apple prints no words for the dialog); and
 // Trackpad Commander turned on and off (votrackpad.go; low confidence: Apple
-// prints no words for it); and
+// prints no words for it); and VO-Shift-S's scroll mode (low confidence) and
+// the three-finger tap's scroll page (medium confidence; voscroll.go); and
 // MathML's words, "squared", "over", "square root of", "sub", … (vomath.go;
 // low confidence: Apple publishes none of the Mac's math words).
 var voWords = map[string]string{
@@ -4553,6 +4562,14 @@ var voWords = map[string]string{
 	// votrackpad.go; low confidence: Apple prints no words for it).
 	"trackpadOn":  "Trackpad Commander on",
 	"trackpadOff": "Trackpad Commander off",
+
+	// VO-Shift-S starting scroll mode (voscroll.go; low confidence: Apple
+	// prints no words for it).
+	"scrollOn": "Scrolling",
+	// The three-finger tap's scroll page (voscroll.go; medium confidence:
+	// Apple's example, "Page 4 of 15 and Horizontal page 1 of 2").
+	"scrollPage":       "Page %d of %d",
+	"scrollPageAcross": "%s and Horizontal page %d of %d",
 
 	// VO-T and "When text attributes change" (voattributes.go; low
 	// confidence: Apple publishes no words for them).

@@ -575,6 +575,17 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     while it is open. An item with none says nothing. The words (medium to low confidence: Apple doesn't print them)
     are in one table, `voWords`.
   - **VO+Shift+Escape** ("Jump to the top level") moves the cursor to the top of the page, as VO+Shift+Home does.
+  - **VO+Shift+S** ("Interact with scroll bars"; Apple's
+    [scrolling procedure](https://support.apple.com/guide/voiceover/vo2702/mac)) starts scrolling: in a web page the
+    scroll bars Chromium exposes for the web area (`accessibilityVerticalScrollBar` /
+    `accessibilityHorizontalScrollBar` in `ax_platform_node_cocoa.mm`), so it scrolls the document, or the nearest
+    scrollable ancestor of the cursor's item when it is in one (medium confidence). VoiceOver says "Scrolling" (Apple
+    prints no words: low confidence, in `voWords`). Then ArrowUp / ArrowDown / ArrowLeft / ArrowRight scroll (40 pixels,
+    Chrome's own arrow step), PageUp / PageDown a page vertically, Shift+PageUp / Shift+PageDown a page horizontally,
+    silently; at the limit `(sound: boundary)` ("a sound effect means you can't scroll any farther"). Escape or Fn+Tab
+    stops. "Other VoiceOver commands are unavailable while you scroll": every key (a type action's characters too) goes
+    to VoiceOver and reaches neither NVDA nor the page, as the rotor's keys; the scrub gesture is Escape. NVDA hears only
+    what the page does when it scrolls (`session/voscroll.go`).
   - **VO+Shift+M** ("Open a shortcut menu") dispatches a `contextmenu` event (right button) at the centre of the item,
     as a right-click fires it; the browser's own menu isn't simulated. What the page's menu does is heard as any change.
 - **VO+A** reads from the cursor to the end of the document, groups' items included; the cursor ends on the last item.
@@ -886,14 +897,22 @@ does nothing, and the action's result says VoiceOver is off.
     ArrowUp (silent when there is none, as the keys are); on a slider or stepper VoiceOver interacts with, VO+ArrowDown
     / VO+ArrowUp, which decrease / increase it.
   - `twoFingerFlickDown`: VO+A, from the cursor to the end. `twoFingerFlickUp`: the page from the top, as VO+A reads
-    from before its first item. `threeFingerTap`: VO+Shift+W, what is in view. `tripleTap`: VO+Fn+F3.
+    from before its first item. `tripleTap`: VO+Fn+F3.
+  - `threeFingerFlickDown` / `threeFingerFlickUp` ("Three-finger flick up or down": scroll one page) scroll the page
+    down / up by one viewport height, `threeFingerFlickRight` / `threeFingerFlickLeft` ("Three-finger flick in any
+    direction": move content or the scroll bar) right / left by one viewport width, as VoiceOver Utility's "Scroll
+    gesture moves content instead of scroll bar" is by default (off: the gesture moves the scroll bar, so a flick down
+    scrolls down). They say nothing; where the page can't go further, `(sound: boundary)`.
+  - `threeFingerTap` ("Read the current scroll page"): "Page N of M", N = floor(scrollTop / clientHeight) + 1 and M =
+    ceil(scrollHeight / clientHeight) of the document, with " and Horizontal page X of Y" only when it scrolls
+    sideways (Apple's example, "Page 4 of 15 and Horizontal page 1 of 2": medium confidence, in `voWords`).
   - `twoFingerScrub`: Escape, to VoiceOver's open rotor menus, Item Chooser, Actions or help menus, Find field, custom
-    label field or keyboard help (closing it), or stopping multiple selection; Escape sent on to the page isn't
-    simulated, as the gesture reaches neither NVDA nor the page.
+    label field, keyboard help or scrolling (VO+Shift+S) (closing it), or stopping multiple selection; Escape sent on
+    to the page isn't simulated, as the gesture reaches neither NVDA nor the page.
   - No simulated effect beyond cutting speech off, said so in the action's result: `threeFingerDoubleTap` (mute),
-    `threeFingerTripleTap` (the screen curtain, with no audible effect), the three-finger flicks (scrolling) and
-    `twoFingerTap` (pause or resume speaking: the speech is cut off, a second tap doesn't resume it). With a menu, Find,
-    the label field or keyboard help open, gestures other than the scrub do nothing. Two-finger double-taps near the
+    `threeFingerTripleTap` (the screen curtain, with no audible effect) and `twoFingerTap` (pause or resume speaking:
+    the speech is cut off, a second tap doesn't resume it). With a menu, Find, the label field, keyboard help or
+    scrolling open, gestures other than the scrub do nothing. Two-finger double-taps near the
     trackpad's edges (menu bar, Dock, choosers) and Command-drag (granularity) are outside the browser and left out.
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)
   and [Change typing echo](https://support.apple.com/guide/voiceover/mchlp2708/mac), and

@@ -14,7 +14,9 @@ import (
 // has: the gesture runs that key's handler (voKey), so the wording and
 // sounds are the key's. Touch, tap and drag are their own command: they say
 // the cursor's item (voCursorItemSpeech) or play voSoundBlank, the one sound
-// no key plays; read from the top is its own too. Like a VO key a gesture reaches
+// no key plays; read from the top is its own too, and so are the three-finger
+// flicks, which scroll the page a page, and the three-finger tap, which says
+// its scroll page (voscroll.go). Like a VO key a gesture reaches
 // VoiceOver alone (heard only while NVDA is in focus mode), cuts its speech
 // off, and never reaches NVDA or the page.
 //
@@ -28,14 +30,16 @@ import (
 type voTrackpadKind int
 
 const (
-	voTrackpadKey       voTrackpadKind = iota // the VO key's command (voKey)
-	voTrackpadOn                              // gesture control on
-	voTrackpadOff                             // gesture control off
-	voTrackpadRotorStep                       // the rotor's next / previous item; a slider's or stepper's VO-Up / VO-Down
-	voTrackpadReadTop                         // the page from the top, as VO-A reads
-	voTrackpadEscape                          // Escape
-	voTrackpadNone                            // no simulated effect beyond cutting speech off
-	voTrackpadSpeakItem                       // the item in the VoiceOver cursor, or the blank-area sound
+	voTrackpadKey        voTrackpadKind = iota // the VO key's command (voKey)
+	voTrackpadOn                               // gesture control on
+	voTrackpadOff                              // gesture control off
+	voTrackpadRotorStep                        // the rotor's next / previous item; a slider's or stepper's VO-Up / VO-Down
+	voTrackpadReadTop                          // the page from the top, as VO-A reads
+	voTrackpadEscape                           // Escape
+	voTrackpadNone                             // no simulated effect beyond cutting speech off
+	voTrackpadSpeakItem                        // the item in the VoiceOver cursor, or the blank-area sound
+	voTrackpadScroll                           // the page scrolled a page (voscroll.go)
+	voTrackpadScrollPage                       // the page's scroll page said (voscroll.go)
 )
 
 // voTrackpadCommand is the command a gesture is: its kind, the VO key it
@@ -58,8 +62,8 @@ var voTrackpadCommands = map[action.VOGestureName]voTrackpadCommand{
 	// Navigation.
 	action.VOGestureFlickRight:            {voTrackpadKey, "VO+ArrowRight", "move to the next item"},
 	action.VOGestureFlickLeft:             {voTrackpadKey, "VO+ArrowLeft", "move to the previous item"},
-	action.VOGestureThreeFingerFlickRight: {voTrackpadNone, "", "move content or the scroll bar"},
-	action.VOGestureThreeFingerFlickLeft:  {voTrackpadNone, "", "move content or the scroll bar"},
+	action.VOGestureThreeFingerFlickRight: {voTrackpadScroll, "", "move content or the scroll bar"},
+	action.VOGestureThreeFingerFlickLeft:  {voTrackpadScroll, "", "move content or the scroll bar"},
 	// Interaction.
 	action.VOGestureTouch:                {voTrackpadSpeakItem, "", "speak the item in the VoiceOver cursor or, if there isn't an item, play a sound effect to indicate a blank area"},
 	action.VOGestureTap:                  {voTrackpadSpeakItem, "", "speak the item in the VoiceOver cursor or, if there isn't an item, play a sound effect to indicate a blank area"},
@@ -68,15 +72,15 @@ var voTrackpadCommands = map[action.VOGestureName]voTrackpadCommand{
 	action.VOGestureSplitTap:             {voTrackpadKey, "VO+Space", "select an item"},
 	action.VOGestureTwoFingerFlickRight:  {voTrackpadKey, "VO+Shift+ArrowDown", "start interacting with an item"},
 	action.VOGestureTwoFingerFlickLeft:   {voTrackpadKey, "VO+Shift+ArrowUp", "stop interacting with an item"},
-	action.VOGestureThreeFingerFlickDown: {voTrackpadNone, "", "scroll one page"},
-	action.VOGestureThreeFingerFlickUp:   {voTrackpadNone, "", "scroll one page"},
+	action.VOGestureThreeFingerFlickDown: {voTrackpadScroll, "", "scroll one page down"},
+	action.VOGestureThreeFingerFlickUp:   {voTrackpadScroll, "", "scroll one page up"},
 	action.VOGestureTwoFingerScrub:       {voTrackpadEscape, "Escape", "Escape"},
 	action.VOGestureFlickDown:            {voTrackpadRotorStep, "VO+ArrowDown", "move to the next item by the rotor (VO+Command+ArrowDown); on a slider or stepper, decrease it"},
 	action.VOGestureFlickUp:              {voTrackpadRotorStep, "VO+ArrowUp", "move to the previous item by the rotor (VO+Command+ArrowUp); on a slider or stepper, increase it"},
 	// Text.
 	action.VOGestureTwoFingerFlickUp:   {voTrackpadReadTop, "VO+A", "read the current page, starting at the top"},
 	action.VOGestureTwoFingerFlickDown: {voTrackpadKey, "VO+A", "read from the VoiceOver cursor to the end of the current page"},
-	action.VOGestureThreeFingerTap:     {voTrackpadKey, "VO+Shift+W", "read the current scroll page"},
+	action.VOGestureThreeFingerTap:     {voTrackpadScrollPage, "", "read the current scroll page"},
 	action.VOGestureTwoFingerTap:       {voTrackpadNone, "", "pause or resume speaking"},
 	action.VOGestureTripleTap:          {voTrackpadKey, "VO+Fn+F3", "describe what's in the VoiceOver cursor"},
 	// Rotor.
@@ -87,13 +91,9 @@ var voTrackpadCommands = map[action.VOGestureName]voTrackpadCommand{
 // voTrackpadNotSimulated is why a voTrackpadNone gesture does nothing
 // more than cut VoiceOver's speech off.
 var voTrackpadNotSimulated = map[action.VOGestureName]string{
-	action.VOGestureThreeFingerDoubleTap:  "VoiceOver's mute isn't simulated: it keeps speaking after this",
-	action.VOGestureThreeFingerTripleTap:  "the screen curtain has no audible effect",
-	action.VOGestureThreeFingerFlickRight: "VoiceOver's scrolling isn't simulated: the page didn't scroll",
-	action.VOGestureThreeFingerFlickLeft:  "VoiceOver's scrolling isn't simulated: the page didn't scroll",
-	action.VOGestureThreeFingerFlickDown:  "VoiceOver's scrolling isn't simulated: the page didn't scroll",
-	action.VOGestureThreeFingerFlickUp:    "VoiceOver's scrolling isn't simulated: the page didn't scroll",
-	action.VOGestureTwoFingerTap:          "pausing and resuming VoiceOver's speech isn't simulated: what it was saying is cut off, as any gesture cuts it off, and a second two-finger tap doesn't resume it",
+	action.VOGestureThreeFingerDoubleTap: "VoiceOver's mute isn't simulated: it keeps speaking after this",
+	action.VOGestureThreeFingerTripleTap: "the screen curtain has no audible effect",
+	action.VOGestureTwoFingerTap:         "pausing and resuming VoiceOver's speech isn't simulated: what it was saying is cut off, as any gesture cuts it off, and a second two-finger tap doesn't resume it",
 }
 
 // voiceOverGesture makes gesture g, as VoiceOver's Trackpad Commander, and
@@ -153,11 +153,11 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 		sayVOOwn(a, voWords["trackpadOff"])
 		return msg("VoiceOver turned trackpad gesture control off: gestures do nothing until it is on again.")
 	}
-	// VoiceOver's menus, Find field, custom label field and keyboard help
-	// take only the scrub, as the Escape it is.
-	if open || a.vo.findOpen || a.vo.labelOpen || a.vo.keyHelp {
+	// VoiceOver's menus, Find field, custom label field, keyboard help and
+	// scrolling (VO-Shift-S) take only the scrub, as the Escape it is.
+	if open || a.vo.findOpen || a.vo.labelOpen || a.vo.keyHelp || a.vo.scrolling {
 		if cmd.kind != voTrackpadEscape {
-			return msg("VoiceOver's menu, Find field, custom label field or keyboard help has the keys: the gesture isn't simulated there, and nothing happened (twoFingerScrub, Escape, closes it).")
+			return msg("VoiceOver's menu, Find field, custom label field, keyboard help or scrolling has the keys: the gesture isn't simulated there, and nothing happened (twoFingerScrub, Escape, closes it).")
 		}
 		esc := parseKey("Escape")
 		var res *string
@@ -171,12 +171,18 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 			_, res, err = voFindFieldKey(a, esc)
 		case a.vo.labelOpen:
 			_, res, err = voLabelFieldKey(a, esc)
+		case a.vo.scrolling:
+			_, res, err = voScrollKey(a, esc, "")
 		default:
 			_, res, err = voKeyHelpKey(a, esc, "Escape", "")
 		}
 		return res, err
 	}
 	switch cmd.kind {
+	case voTrackpadScroll:
+		return voFlickScroll(a, g)
+	case voTrackpadScrollPage:
+		return voSayScrollPage(a)
 	case voTrackpadNone:
 		return msg(voTrackpadNotSimulated[g] + ". Nothing else happened, and the gesture reached neither NVDA nor the page.")
 	case voTrackpadEscape:

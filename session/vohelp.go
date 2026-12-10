@@ -190,6 +190,7 @@ var voCommandTable = slices.Concat([]voCommand{
 	{"VO+Shift+L", "Interaction", "Describe an image or photo"},
 	{"VO+Shift+M", "Interaction", "Open a shortcut menu"},
 	{"VO+Shift+Escape", "Interaction", "Jump to the top level of an app"},
+	{"VO+Shift+S", "Interaction", "Interact with scroll bars"}, // voscroll.go
 	// Interacting with a slider, stepper or splitter (mchlp2700): the VO
 	// arrows "increase or decrease the setting".
 	{"VO+ArrowUp", "Interaction", "Increase the setting of a slider or stepper"},

@@ -86,6 +86,8 @@ func TestParseKeyVoiceOver(t *testing.T) {
 		{"VO+Command+3", key{base: "3", vo: true, cmd: true}},
 		{"VO+Command+Shift+Digit4", key{base: "Digit4", shift: true, vo: true, cmd: true}},
 		{"VO+Shift+X", key{base: "x", shift: true, vo: true}},
+		// Interacting with scroll bars (voscroll.go).
+		{"VO+Shift+S", key{base: "s", shift: true, vo: true}},
 		{"VO+}", key{base: "}", vo: true}},
 		{"VO+Shift+[", key{base: "[", shift: true, vo: true}},
 		{"VO+]", key{base: "]", vo: true}},
@@ -878,6 +880,7 @@ func TestVoiceOverKeys(t *testing.T) {
 		{"VO+Command+4", "vo+cmd+4", "Control+Alt+Meta+4"},
 		{"VO+Command+Shift+0", "vo+shift+cmd+0", "Control+Alt+Shift+Meta+0"},
 		{"VO+Shift+X", "vo+shift+x", "Control+Alt+Shift+x"},
+		{"VO+Shift+S", "vo+shift+s", "Control+Alt+Shift+s"},
 		{"VO+]", "vo+]", "Control+Alt+]"},
 		{"VO+[", "vo+[", "Control+Alt+["},
 		{"VO+|", "vo+|", "Control+Alt+|"},

@@ -1429,9 +1429,9 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 	}
 	if a.vo != nil {
 		// And VoiceOver's cursor in this tab starts over (it follows focus
-		// there); its menus, Find field and label field close with the document.
+		// there); its menus, Find field, label field and scrolling close with the document.
 		delete(a.vo.cursors, p)
-		a.vo.menu, a.vo.findOpen, a.vo.labelOpen = nil, false, false
+		a.vo.menu, a.vo.findOpen, a.vo.labelOpen, a.vo.scrolling = nil, false, false, false
 	}
 	if switched {
 		// The tab's web contents gains window focus: with nothing focused

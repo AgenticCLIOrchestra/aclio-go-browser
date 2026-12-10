@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.255.0] - 2026-12-10
+
+### Added
+- VoiceOver's scrolling (`session/voscroll.go`), until now not simulated:
+  - VO+Shift+S ("Interact with scroll bars", Apple's interaction commands; the procedure of vo2702) starts scrolling the scroll bars Chromium exposes for the web area: the document, or the nearest scrollable ancestor of the VoiceOver cursor's item when it is in one (medium confidence). VoiceOver says "Scrolling" (low confidence, in `voWords`: Apple prints no words). The arrow keys scroll (40 pixels), PageUp / PageDown a page vertically, Shift+PageUp / Shift+PageDown a page horizontally, silently, with `(sound: boundary)` when it can't scroll any farther; Escape or Fn+Tab stops. Other VoiceOver commands are unavailable meanwhile: every key (a type action's characters too) goes to VoiceOver and reaches neither NVDA nor the page, as the rotor's keys, and the scrub gesture is Escape. It is in the Commands menu under Interaction and in keyboard help (VO+K)
+  - Trackpad Commander's three-finger flicks scroll the page one viewport: down / up for `threeFingerFlickDown` / `threeFingerFlickUp` ("scroll one page"), right / left for `threeFingerFlickRight` / `threeFingerFlickLeft`, as "Scroll gesture moves content instead of scroll bar" is by default (off). `(sound: boundary)` where the page can't go further; the "not simulated" result is gone
+  - The three-finger tap says the scroll page, "Page N of M" (N = floor(scrollTop / clientHeight) + 1, M = ceil(scrollHeight / clientHeight)), with " and Horizontal page X of Y" only when the document scrolls sideways (Apple's example; medium confidence, in `voWords`), instead of running VO+Shift+W
+- NVDA's behaviour doesn't change: it hears only what the page does when it scrolls. `TestE2EVoiceOverTrackpadCommander` (a tall page: flicks, the tap, VO+Shift+S with PageDown to the boundary), `TestE2EVoiceOverHelpMenus`, `TestVOTrackpadCommands`, `TestVoiceOverKeys` and `TestParseKeyVoiceOver` cover it; the README's interaction commands and Trackpad Commander list and `agent/SCREEN_READER.md` are updated
+
 ## [0.254.0] - 2026-12-10
 
 ### Added
@@ -3230,6 +3239,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.255.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.254.0...v0.255.0
 [0.254.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.253.0...v0.254.0
 [0.253.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.252.0...v0.253.0
 [0.252.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.251.0...v0.252.0
