@@ -252,9 +252,10 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		// togglekeys.go).
 		pressed := numLockPress(b, capsLockPress(b, key))
 		// Chrome's own keys (back, forward, reload, the tab keys), which
-		// NVDA lets through to Chrome (see browserkeys.go).
+		// NVDA lets through to Chrome (see browserkeys.go), the Mac's
+		// Command keys too, pressed on the page as Meta.
 		if c, ok := browserKey(pressed); ok {
-			return pressBrowserKey(b, c, pressed, echoKey, result)
+			return pressBrowserKey(b, c, commandAsMeta(pressed), commandAsMeta(echoKey), result)
 		}
 		return result, pressInField(b, echoKey, func() error { return keyboard.Press(pressed) })
 	case action.Wait:

@@ -31,9 +31,25 @@ import (
 // IDC_BACK, IDC_FORWARD, IDC_RELOAD, IDC_RELOAD_BYPASSING_CACHE,
 // IDC_SELECT_TAB_0 … 7 or IDC_SELECT_LAST_TAB).
 //
-// These are the Windows keys: VoiceOver's keys (and the Mac's Command+[ and
-// so on) are not among them, and VoiceOver hears only the load or the tab
-// switch that follows.
+// Chrome's Mac keys are here too, for the VoiceOver user (VoiceOver runs on
+// macOS, with Chrome's Mac keys): Command+[ / Command+] (back / forward),
+// Command+R (reload), Command+Shift+R (reload ignoring the cache) and
+// Command+W (close the tab), from chrome/browser/ui/cocoa/
+// accelerators_cocoa.mm; Command+Shift+] / Command+Shift+[ and
+// Command+Option+ArrowRight / ArrowLeft (next / previous tab), Command+1 …
+// 8 and the keypad's (that tab) and Command+9 (the last tab), from
+// global_keyboard_shortcuts_mac.mm's GetShortcutsNotPresentInMainMenu; and
+// Command+ArrowLeft / ArrowRight (back / forward), its delayed shortcuts,
+// which web content handles first: in a text field they stay the page's
+// caret move. Control+Tab, Control+Shift+Tab and Control+PageDown / PageUp
+// are the same keys on both. Chrome's interface is English here, never
+// right to left, so back and forward aren't swapped (as base::i18n::IsRTL
+// would). VoiceOver binds none of these keys (its own need VO), so they
+// reach Chrome; what VoiceOver keeps comes first (voiceOverKey): every VO
+// key, Command+letter while fast searching is on, and all keys while its
+// Find field, rotor or other windows have them. NVDA binds none either, and
+// with either screen reader what is heard is the load or the tab switch
+// that follows.
 
 // browserCommand is one of Chrome's commands a browser key runs.
 type browserCommand int
@@ -55,6 +71,10 @@ const (
 type browserKeyCmd struct {
 	cmd browserCommand
 	tab int
+	// delayed: a Mac shortcut web content handles first (Command+ArrowLeft
+	// / ArrowRight, GetDelayedShortcutsNotPresentInMainMenu), so in an
+	// editable element it stays the page's caret move.
+	delayed bool
 }
 
 // reserved reports whether Chrome keeps the key from the page, so its
@@ -76,11 +96,15 @@ func (c browserKeyCmd) reserved() bool {
 // ignoring the cache). Control+Numpad1 … 9 aren't here: with Num Lock off
 // (as the session starts) the numpad sends End, arrow keys and so on, which
 // Chrome doesn't bind, and with it on numLockPress already turns them into
-// Control+1 … 9.
+// Control+1 … 9. The Mac's Command keys (Meta, or Command / Cmd) are
+// macBrowserKey's.
 func browserKey(s string) (browserKeyCmd, bool) {
 	k := parseKey(s)
-	if k.meta || k.nvda || k.vo || k.cmd || k.fn || k.numLock {
+	if k.nvda || k.vo || k.fn || k.numLock {
 		return browserKeyCmd{}, false
+	}
+	if k.meta || k.cmd {
+		return macBrowserKey(k)
 	}
 	base := strings.ToLower(k.base)
 	switch {
@@ -131,6 +155,74 @@ func browserKey(s string) (browserKeyCmd, bool) {
 	return browserKeyCmd{}, false
 }
 
+// macBrowserKey recognises k, a key with Command (Meta), as one of Chrome's
+// Mac keys press performs (see the file comment). Command+A, Command with a
+// letter Chrome doesn't bind here, and Command with Control are not.
+func macBrowserKey(k key) (browserKeyCmd, bool) {
+	if k.ctrl {
+		return browserKeyCmd{}, false
+	}
+	base := strings.ToLower(k.base)
+	switch {
+	case k.alt && !k.shift:
+		switch base {
+		case "arrowright":
+			return browserKeyCmd{cmd: cmdNextTab}, true
+		case "arrowleft":
+			return browserKeyCmd{cmd: cmdPrevTab}, true
+		}
+	case k.alt:
+	case k.shift:
+		switch base {
+		case "]", "}", "bracketright":
+			return browserKeyCmd{cmd: cmdNextTab}, true
+		case "[", "{", "bracketleft":
+			return browserKeyCmd{cmd: cmdPrevTab}, true
+		case "r", "keyr":
+			return browserKeyCmd{cmd: cmdReloadIgnoreCache}, true
+		}
+	default:
+		switch base {
+		case "[", "bracketleft":
+			return browserKeyCmd{cmd: cmdBack}, true
+		case "]", "bracketright":
+			return browserKeyCmd{cmd: cmdForward}, true
+		case "{": // Shift's character: Command+Shift+[
+			return browserKeyCmd{cmd: cmdPrevTab}, true
+		case "}":
+			return browserKeyCmd{cmd: cmdNextTab}, true
+		case "arrowleft":
+			return browserKeyCmd{cmd: cmdBack, delayed: true}, true
+		case "arrowright":
+			return browserKeyCmd{cmd: cmdForward, delayed: true}, true
+		case "r", "keyr":
+			return browserKeyCmd{cmd: cmdReload}, true
+		case "w", "keyw":
+			return browserKeyCmd{cmd: cmdCloseTab}, true
+		}
+		digit := strings.TrimPrefix(strings.TrimPrefix(base, "digit"), "numpad")
+		if len(digit) == 1 && digit[0] >= '1' && digit[0] <= '9' {
+			if digit == "9" {
+				return browserKeyCmd{cmd: cmdLastTab}, true
+			}
+			return browserKeyCmd{cmd: cmdSelectTab, tab: int(digit[0] - '0')}, true
+		}
+	}
+	return browserKeyCmd{}, false
+}
+
+// commandAsMeta is key s with the Mac's Command modifier (Command, Cmd)
+// named Meta, the name Playwright knows.
+func commandAsMeta(s string) string {
+	parts := splitKeyParts(s)
+	for i, m := range parts[:len(parts)-1] {
+		if strings.EqualFold(m, "command") || strings.EqualFold(m, "cmd") {
+			parts[i] = "Meta"
+		}
+	}
+	return strings.Join(parts, "+")
+}
+
 // pressBrowserKey performs browser key c, pressed as key (echoKey: as NVDA
 // echoes it in a field), after NVDA let it through with result (nil for
 // nothing to say). A key the page can cancel goes to the page first, and
@@ -163,6 +255,12 @@ func pressBrowserKey(b *Browser, c browserKeyCmd, key, echoKey string, result *s
 		// key bindings), which handles the key before Chrome could: it
 		// stays the word move it was, as the host's keyboard has it.
 		if kd.Editable && runtime.GOOS == "darwin" && (c.cmd == cmdBack || c.cmd == cmdForward) {
+			return result, nil
+		}
+		// Chrome's delayed Mac shortcuts (Command+ArrowLeft / ArrowRight)
+		// go to web content first, and an editable element takes them as
+		// its caret move to the line's start or end: Chrome never sees them.
+		if kd.Editable && c.delayed {
 			return result, nil
 		}
 	}

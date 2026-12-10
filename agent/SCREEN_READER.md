@@ -201,6 +201,19 @@ or the page's own key handler cancelled it: a page can cancel back,
 forward, reload and Control+1-9, not the other tab keys). You then hear
 the new page load, or the tab you are in, as after goTo or tabSwitch.
 
+Chrome's Mac keys work too, as for a VoiceOver user on a Mac (write Command
+as Meta): Meta+BracketLeft / Meta+BracketRight (Command+[ / Command+]) go
+back / forward, Meta+r reloads and Meta+Shift+r reloads ignoring the cache,
+Meta+Shift+BracketRight / Meta+Shift+BracketLeft and Meta+Alt+ArrowRight /
+Meta+Alt+ArrowLeft (Command+Option+arrows) go to the next / previous tab,
+Meta+1 to Meta+8 go to that tab and Meta+9 to the last one, and Meta+w closes
+the tab. Meta+ArrowLeft / Meta+ArrowRight go back / forward too, but not in a
+text field, where they move to the start or end of the line. A page can
+cancel back, forward, reload and Meta+1-9, not Meta+w or the other tab keys.
+VoiceOver's own keys come first: a VO key, Command+letter while fast searching
+is on, and any key while its rotor or Find field is open. VoiceOver says the
+new page's title, then "HTML content", or what it says on a tab switch.
+
 A same-page link (such as "Skip to content", or a script changing the page's
 #fragment) doesn't load a new page. NVDA moves its reading cursor to the link's
 target and reads that line, as ArrowDown would ("heading", "level 2",

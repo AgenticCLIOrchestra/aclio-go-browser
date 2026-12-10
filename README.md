@@ -806,8 +806,21 @@ doesn't reserve (back, forward, the reloads, Control+1 … 9: the key reaches th
 `preventDefault` wasn't called), but never the reserved ones (Control+Tab, Control+Shift+Tab, Control+PageDown,
 Control+PageUp, Control+W, Control+F4: `IsReservedCommandOrKey`'s `kReservedCommandIds`), which don't reach the page. In input help
 the key is only named; passed through (NVDA+F2) it reaches Chrome; asleep, the page loads unheard and NVDA meets it on
-waking. These are the Windows keys: the Mac's (Command+[ and so on) are not simulated, and VoiceOver's keys are
-unchanged. `Blind()`, which has no `goTo`, can so go back, forward and reload.
+waking. The Mac's keys work too, for the VoiceOver user (VoiceOver runs on macOS with Chrome's Mac keys), as Chrome's
+`accelerators_cocoa.mm` and `global_keyboard_shortcuts_mac.mm` bind them; write Command as `Meta+` (or `Command+` /
+`Cmd+`, pressed on the page as Meta): Command+[ / Command+] go back / forward, Command+R reloads, Command+Shift+R
+reloads ignoring the cache, Command+Shift+] / Command+Shift+[ and Command+Option+ArrowRight / ArrowLeft
+(`Meta+Alt+ArrowRight`) go to the next / previous tab, Command+1 … 8 (and the keypad's digits) to that tab, Command+9
+to the last one, and Command+W closes the tab; Control+Tab, Control+Shift+Tab and Control+PageDown / PageUp are the same
+keys on both. Command+ArrowLeft / ArrowRight go back / forward too, but as Chrome's delayed shortcuts, which web
+content handles first: in a text field they stay the field's move to the line's start or end. Command+W and the tab
+keys are reserved; back, forward, the reloads and Command+1 … 9 can be cancelled by the page, as on Windows. Chrome's
+interface is English, so back and forward aren't swapped as in a right-to-left locale. What VoiceOver keeps comes
+first: every VO key (VO+Command+[ and so on), Command+letter while fast searching is on and the cursor is out of a text
+field, and every key while its rotor, Find field (Command+Backspace there), label field, keyboard help, VO lock or
+scroll mode has them; Command+A stays the page's select-all. What is heard is the same as for the Windows keys:
+VoiceOver's page load ("<title>", "HTML content") or tab switch, and NVDA's page load or tab switch, NVDA binding none
+of them. `Blind()`, which has no `goTo`, can so go back, forward and reload.
 
 **VoiceOver's keys** (`session/voiceover.go`). VoiceOver's modifier is written `VO+` (Control+Option on a Mac), parsed
 apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`; `Command+` (or `Cmd+`) is the Mac's Command key (`VO+Command+H`). A `VO+` key
