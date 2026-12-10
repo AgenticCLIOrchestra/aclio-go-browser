@@ -337,7 +337,7 @@ var speechCtls = []panelCtl{
 	{kind: ctlCombo, label: "Unicode normali&zation",
 		choices: []panelChoice{featureDefault("", "Enabled"), {id: "Disabled"}, {id: "Enabled"}},
 		get: func(s panelSettings) int {
-			return max(0, slices.Index(nvdaBoolFlagCycle, preset.NVDAUnicodeNormalization(s.NVDASettings)))
+			return cycleIndex(nvdaBoolFlagCycle, preset.NVDAUnicodeNormalization(s.NVDASettings), preset.NVDABoolFlagDefault)
 		},
 		set: func(s *panelSettings, v int) {
 			preset.SetNVDAUnicodeNormalization(&s.NVDASettings, nvdaBoolFlagCycle[v])

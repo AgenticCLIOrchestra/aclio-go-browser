@@ -2265,8 +2265,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     character", then word, line, paragraph); cycleParagraphStyle ("Handled by application", "Single line break",
     "Multi line break", never back to the default); speech_cycleUnicodeNormalization ("Speech Unicode normalization
     Disabled", "Speech Unicode normalization Enabled", "Speech Unicode normalization default (Enabled)", in that
-    order, `BoolFlag`'s display strings; Default and Enabled both normalise); toggleReportCellBorders, inert ("Report cell borders Off" /
-    "Styles" / "Both Colors and Styles", `ReportCellBorders`' display strings).
+    order, `BoolFlag`'s display strings; Default and Enabled both normalise); toggleReportCellBorders, inert
+    ("Report cell borders Off" / "Styles" / "Both Colors and Styles", `ReportCellBorders`' display strings).
   - **toggleKeyboardLayout:** switches the keyboard layout between desktop and laptop, saying "laptop layout" /
     "desktop layout" (`keyboardHandler.KeyboardInputGesture.LAYOUTS`'s names). The laptop keys work from the next key
     on. Like NVDA's script it changes only the running configuration: NVDA+Control+C saves it, NVDA+Control+R goes
@@ -2313,10 +2313,13 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   trapping or single letter navigation off it runs its script. In focus mode it runs even in a text field, whose caret
   keys (arrows, Home, Backspace, …) keep their scripts, and the key doesn't reach the page. Input help says the
   script's description ("Toggles on and off the reporting of links"), and the agent's prompt lists the bindings.
-  Validation rejects unbound scripts whose setting isn't simulated, each saying why: toggleSpeakingOnNavigatingByUnit, toggleMouseAudioCoordinates, toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the magnifier's other toggles, the
-  Windows OCR settings (its language, automatic refresh), Remote Access, braille (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing and Unicode normalization scripts), Speech Viewer and
-  configuration profile toggles, and the Privacy and Security, Vision, Remote Access, Add-on Store and Windows OCR panels' commands (their settings
-  aren't simulated). VoiceOver doesn't read `NVDASettings`, so it is unchanged.
+  Validation rejects unbound scripts whose setting isn't simulated, each saying why: toggleSpeakingOnNavigatingByUnit,
+  toggleMouseAudioCoordinates, toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the
+  magnifier's other toggles, the Windows OCR settings (its language, automatic refresh), Remote Access, braille
+  (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing
+  and Unicode normalization scripts), Speech Viewer and configuration profile toggles, and the Privacy and Security,
+  Vision, Remote Access, Add-on Store and Windows OCR panels' commands (their settings aren't simulated). VoiceOver
+  doesn't read `NVDASettings`, so it is unchanged.
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them
   ("list", "with 2 items", "main landmark", "Prefs", "form", tables "with 3 rows and 4 columns") and, except landmarks,
