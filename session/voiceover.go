@@ -3636,6 +3636,9 @@ func voFocusBackend(a *announcer, id int) (bool, error) {
 	if f := voFocused(a); f != nil && f.NodeID == id {
 		return false, nil
 	}
+	if page := voPageFocus(a); page != nil && page.NodeID == id {
+		return false, nil // the host is focused already (its inner field is VoiceOver's focus)
+	}
 	obj, err := resolveBackend(a.cdp, id, voGroupName)
 	if err != nil || obj == "" {
 		return false, err
@@ -3654,18 +3657,26 @@ func voFocusBackend(a *announcer, id int) (bool, error) {
 		host = was.NodeID
 	}
 	processLocked(a) // its focus event speaks it
-	f := voFocused(a)
+	f, page := voFocused(a), voPageFocus(a)
+	if page != nil && page.NodeID == id {
+		return true, nil // focus speech said the element itself
+	}
 	if f == nil || f.NodeID != id {
 		return false, nil
 	}
 	// Focus reaching a date, time or media element speaks the element, not
 	// the field or control inside it Chrome focused (preset.AnnounceWith):
 	// only a move inside the element it was on already spoke id.
-	page := a.last
-	if menuHeld(a) || docHeld(a) {
-		page = a.voLast
-	}
 	return page == nil || page.NVDAFocus == nil || page.NodeID == host, nil
+}
+
+// voPageFocus is the element the page's focus is on as VoiceOver last heard of
+// it: a.last, or a.voLast while a menu or the editable document is held.
+func voPageFocus(a *announcer) *preset.FocusedElement {
+	if menuHeld(a) || docHeld(a) {
+		return a.voLast
+	}
+	return a.last
 }
 
 // voGroupName is the CDP object group of the VoiceOver cursor's element
