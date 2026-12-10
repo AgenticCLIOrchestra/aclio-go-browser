@@ -18,7 +18,9 @@ import (
 // (VO+V) changes them for the session.
 
 // VoiceOverPunctuation is VoiceOver's "Punctuation" setting: how much
-// punctuation it speaks in the text it reads.
+// punctuation it speaks in the text it reads. Besides its three levels it
+// may name one of Preset's VoiceOverPunctuationGroups
+// (voiceover_punctuation.go).
 type VoiceOverPunctuation string
 
 const (
@@ -254,7 +256,8 @@ func VoiceOverSpeechVerbositySettings() []VoiceOverSpeechVerbosity {
 
 // validateVoiceOverText reports each of p's VoiceOver text verbosity
 // settings (and its default speech verbosity) that is neither empty (the
-// default) nor one of VoiceOver's.
+// default) nor one of VoiceOver's (VoiceOverPunctuation may name one of its
+// custom groups), and each problem of its custom punctuation groups.
 func validateVoiceOverText(p Preset) []error {
 	var errs []error
 	check := func(field, v string, ok bool) {
@@ -263,7 +266,9 @@ func validateVoiceOverText(p Preset) []error {
 		}
 	}
 	check("VoiceOverSpeechVerbosity", string(p.VoiceOverSpeechVerbosity), slices.Contains(VoiceOverSpeechVerbositySettings(), p.VoiceOverSpeechVerbosity))
-	check("VoiceOverPunctuation", string(p.VoiceOverPunctuation), slices.Contains(VoiceOverPunctuations(), p.VoiceOverPunctuation))
+	_, group := VoiceOverPunctuationGroupOf(p.VoiceOverPunctuationGroups, p.VoiceOverPunctuation)
+	check("VoiceOverPunctuation", string(p.VoiceOverPunctuation), group || slices.Contains(VoiceOverPunctuations(), p.VoiceOverPunctuation))
+	errs = append(errs, validateVoiceOverPunctuationGroups(p)...)
 	check("VoiceOverTypingEcho", string(p.VoiceOverTypingEcho), slices.Contains(VoiceOverTypingEchoes(), p.VoiceOverTypingEcho))
 	check("VoiceOverCapitals", string(p.VoiceOverCapitals), slices.Contains(VoiceOverCapitalsSettings(), p.VoiceOverCapitals))
 	check("VoiceOverDeleting", string(p.VoiceOverDeleting), slices.Contains(VoiceOverDeletingSettings(), p.VoiceOverDeleting))

@@ -21,7 +21,10 @@ import (
 //     P / S and VO+Command+Page Down / Up, and what it echoes in a field
 //     passing, pasting or selecting text): Some, the default, is the text as
 //     it is; All names each punctuation mark or symbol ("Hello comma world
-//     period"); None leaves them out but between letters or digits.
+//     period"); None leaves them out but between letters or digits. A
+//     custom punctuation group (SetVoiceOverPunctuationGroups) speaks at its
+//     base level but for its entries' symbols, Ignored, Replaced or Removed
+//     (voiceover_punctuation.go); the rotor lists the groups after None.
 //   - Typing Echo ("While typing speak"): Characters and Words, the
 //     default, Characters, Words or Nothing (voiceOverTyped).
 //   - Capitals ("When reading a capital letter"): Speak Cap says "cap"
@@ -72,6 +75,9 @@ import (
 // default.
 type voTextSettings struct {
 	punctuation preset.VoiceOverPunctuation
+	// punctGroups are the custom punctuation groups punctuation may name
+	// (SetVoiceOverPunctuationGroups).
+	punctGroups []preset.VoiceOverPunctuationGroup
 	typing      preset.VoiceOverTypingEcho
 	capitals    preset.VoiceOverCapitals
 	deleting    preset.VoiceOverDeleting
@@ -258,9 +264,19 @@ func setVoiceOverText(b *Browser, set func(*voTextSettings)) {
 }
 
 // SetVoiceOverPunctuation sets VoiceOver's Verbosity > Text > Punctuation
-// for b (preset.Preset's VoiceOverPunctuation; "" is Some, the default).
+// for b (preset.Preset's VoiceOverPunctuation; "" is Some, the default). v
+// may name one of the custom groups SetVoiceOverPunctuationGroups gives.
 func SetVoiceOverPunctuation(b *Browser, v preset.VoiceOverPunctuation) {
 	setVoiceOverText(b, func(s *voTextSettings) { s.punctuation = v })
+}
+
+// SetVoiceOverPunctuationGroups sets VoiceOver Utility's custom punctuation
+// groups for b (preset.Preset's VoiceOverPunctuationGroups; nil for none):
+// SetVoiceOverPunctuation and the Verbosity rotor's Punctuation list, after
+// None, may choose one. NVDA is unaffected.
+func SetVoiceOverPunctuationGroups(b *Browser, groups []preset.VoiceOverPunctuationGroup) {
+	groups = slices.Clone(groups)
+	setVoiceOverText(b, func(s *voTextSettings) { s.punctGroups = groups })
 }
 
 // SetVoiceOverTypingEcho sets VoiceOver's Verbosity > Text > "While typing
@@ -350,19 +366,60 @@ func voVerbosityOf[T ~string](name string, labels []string, values []T, def T, f
 	}
 }
 
+// voPunctuationList is the Verbosity rotor's Punctuation list: All, Some
+// and None, then each of groups by its name ("use the Verbosity rotor to
+// switch between the standard punctuation levels and your custom groups";
+// their place after None is low confidence). A setting naming no group of
+// them is Some, as voPunctuationGroup speaks it.
+func voPunctuationList(groups []preset.VoiceOverPunctuationGroup) voVerbosityList {
+	labels := []string{"All", "Some", "None"}
+	values := preset.VoiceOverPunctuations()
+	for _, g := range groups {
+		labels = append(labels, g.Name)
+		values = append(values, preset.VoiceOverPunctuation(g.Name))
+	}
+	return voVerbosityList{
+		name:   "Punctuation",
+		labels: labels,
+		get: func(s voTextSettings) int {
+			if i := slices.Index(values, s.punctuation); i >= 0 {
+				return i
+			}
+			return slices.Index(values, preset.VoiceOverPunctuationSome)
+		},
+		set: func(s *voTextSettings, i int) { s.punctuation = values[i] },
+	}
+}
+
+// voVerbosityListsOf are the Verbosity rotor's lists under the text
+// settings s: voVerbosityLists, with s's custom punctuation groups in the
+// Punctuation list.
+func voVerbosityListsOf(s voTextSettings) []voVerbosityList {
+	if len(s.punctGroups) == 0 {
+		return voVerbosityLists
+	}
+	lists := slices.Clone(voVerbosityLists)
+	for i, l := range lists {
+		if l.name == "Punctuation" {
+			lists[i] = voPunctuationList(s.punctGroups)
+		}
+	}
+	return lists
+}
+
 // voVerbosityLists are the Verbosity rotor's lists, in order: the default
 // speech verbosity ("To use the Verbosity rotor to change the default
 // verbosity level while working, press VO-V"; its name on the rotor is low
 // confidence), Apple's documented three Text settings, then the three of
 // medium confidence, then the six of low confidence (votext.go). Each list's
-// settings are in VoiceOver Utility's order but Typing Echo's.
+// settings are in VoiceOver Utility's order but Typing Echo's. Punctuation's
+// lists the built-in levels alone here; voVerbosityListsOf adds the custom
+// groups.
 var voVerbosityLists = []voVerbosityList{
 	voVerbosityOf("Verbosity", []string{"High", "Medium", "Low"},
 		preset.VoiceOverSpeechVerbositySettings(), preset.VoiceOverSpeechVerbosityHigh,
 		func(s *voTextSettings) *preset.VoiceOverSpeechVerbosity { return &s.speech }),
-	voVerbosityOf("Punctuation", []string{"All", "Some", "None"},
-		preset.VoiceOverPunctuations(), preset.VoiceOverPunctuationSome,
-		func(s *voTextSettings) *preset.VoiceOverPunctuation { return &s.punctuation }),
+	voPunctuationList(nil),
 	// Typing Echo from the default on: ArrowDown goes from Characters and
 	// Words to Words (low confidence on the rotor's order; VoiceOver Utility
 	// lists Characters first).
@@ -409,11 +466,11 @@ const voVerbosityName = "VoiceOver's Verbosity rotor"
 // voOpenVerbosity opens the Verbosity rotor (VO+V) on the list used last,
 // saying its name and current setting.
 func voOpenVerbosity(a *announcer) string {
-	list := max(slices.IndexFunc(voVerbosityLists, func(l voVerbosityList) bool { return l.name == a.vo.verbosity }), 0)
+	list := max(slices.IndexFunc(voVerbosityListsOf(a.voText), func(l voVerbosityList) bool { return l.name == a.vo.verbosity }), 0)
 	m := &voMenu{verbosity: true, url: a.page.URL(), list: list}
 	a.vo.menu = m
 	voShowVerbosity(a, m)
-	l := voVerbosityLists[list]
+	l := voVerbosityListsOf(a.voText)[list]
 	return fmt.Sprintf("%s opened on %s, now %q: ArrowRight / ArrowLeft go to the next / previous setting (Verbosity, Punctuation, Typing Echo, Text Attributes, Capitals, Deleting Text, Links, Repeated Punctuation, Repeated Spaces, Line Indentation, Moving the Cursor, Misspelled Words, Numbers), ArrowUp / ArrowDown say each value, Space selects the one said (for the session), Escape closes. Keys go to it, not the page.",
 		voVerbosityName, l.name, l.labels[m.sel])
 }
@@ -421,7 +478,7 @@ func voOpenVerbosity(a *announcer) string {
 // voShowVerbosity puts m on its list's current setting and says the list's
 // name and that setting.
 func voShowVerbosity(a *announcer, m *voMenu) {
-	l := voVerbosityLists[m.list]
+	l := voVerbosityListsOf(a.voText)[m.list]
 	m.sel = l.get(a.voText)
 	a.vo.verbosity = l.name
 	sayVO(a, l.name, l.labels[m.sel])
@@ -430,21 +487,21 @@ func voShowVerbosity(a *announcer, m *voMenu) {
 // voVerbosityKey handles k while the Verbosity rotor is open.
 func voVerbosityKey(a *announcer, k key) string {
 	m := a.vo.menu
-	l := voVerbosityLists[m.list]
+	l := voVerbosityListsOf(a.voText)[m.list]
 	mods := k.ctrl || k.alt || k.meta || k.cmd || k.nvda || k.vo || k.shift
 	switch {
 	case (k.base == "Escape" && !mods) || (k.fn && k.base == "Tab"):
 		a.vo.menu = nil
 		return voVerbosityName + " closed; its settings stay for the session. Keys reach the page again."
 	case (k.base == "ArrowLeft" || k.base == "ArrowRight") && !mods:
-		n := len(voVerbosityLists)
+		n := len(voVerbosityListsOf(a.voText))
 		if k.base == "ArrowRight" {
 			m.list = (m.list + 1) % n
 		} else {
 			m.list = (m.list - 1 + n) % n
 		}
 		voShowVerbosity(a, m)
-		l = voVerbosityLists[m.list]
+		l = voVerbosityListsOf(a.voText)[m.list]
 		return fmt.Sprintf("%s is on %s, now %q (ArrowUp / ArrowDown say its values, Space selects one).", voVerbosityName, l.name, l.labels[m.sel])
 	case (k.base == "ArrowDown" || k.base == "ArrowUp") && !mods:
 		step := 1

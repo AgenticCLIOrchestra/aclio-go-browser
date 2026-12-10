@@ -141,8 +141,31 @@ func TestVoiceOverSymbols(t *testing.T) {
 		{"", some, "Up 100%. (50%)", "Up 100 percent. (50 percent)"},
 		{"", none, "+ 5 and 1 + 1", "5 and 1 1"},
 	} {
-		if got := voiceOverSymbols(c.lang, c.text, c.level); got != c.want {
+		if got := voiceOverSymbols(c.lang, c.text, c.level, nil); got != c.want {
 			t.Errorf("%s %q: got %q, want %q", c.level, c.text, got, c.want)
+		}
+	}
+	// Custom punctuation groups: the base level for every symbol but the
+	// entries', each Ignored (as written), Replaced (the text, set off by
+	// spaces) or Removed (dropped, as at None).
+	for _, c := range []struct {
+		level      preset.VoiceOverPunctuation
+		text, want string
+	}{
+		{"Code", "Why? a*b! ok.", "Why? a star b ok dot"},                                       // All: ? ignored, * replaced, ! removed, . replaced
+		{"Code", "Pi is 3.5, x = -5 or 3 - 2", "Pi is 3.5 comma x equals minus 5 or 3 minus 2"}, // numbers stay numbers
+		{"Code", "Party 🎉 time 🇬🇧", "Party time flag United Kingdom"},                           // a single emoji removed, a sequence named
+		{"Code", "I ❤️ you", "I ❤️ you"},                                                        // Ignore matches an emoji written with its variation selector
+		{"Email", "Hi, a+b@x.com?", "Hi pause a+b at sign x.com"},                               // Some: , replaced, + ignored, @ replaced, ? removed
+		{"Email", "Q&A: 50% off!", "Q ampersand A: 50 percent off!"},                            // the rest as at Some
+		{"Quiet", "Q & A + 50%", "Q A + 50 per cent"},                                           // None: + ignored, % replaced
+		{"Quiet", "a+b, c=d.", "a+b, c d."},                                                     // the rest as at None
+		{"Missing", "a+b", "a plus b"},                                                          // naming no group: Some
+		{"", "a+b", "a plus b"},
+		{preset.VoiceOverPunctuationAll, "a+b?", "a plus b question mark"}, // the built-in levels unchanged
+	} {
+		if got := voiceOverSymbols("", c.text, c.level, voTestGroups); got != c.want {
+			t.Errorf("group %s %q: got %q, want %q", c.level, c.text, got, c.want)
 		}
 	}
 	// The rest of VoiceOver's Text settings (votext.go): numbers as digits,
@@ -215,6 +238,26 @@ func TestSpeakVoiceOverSymbols(t *testing.T) {
 	}
 	if got, want := preset.VoiceOverSaid(both), []string{"Q ampersand A a plus b", "Saved 50 percent"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("VoiceOver's feed %q, want %q", got, want)
+	}
+	// A custom group: Replace and Ignore change VoiceOver's copy alone, a
+	// symbol Removed alone leaves VoiceOver nothing; NVDA's items stay.
+	email := voTextSettings{punctuation: "Email", punctGroups: voTestGroups}
+	got = speakVoiceOverSymbols("", []preset.Announcement{
+		{Text: "a@b, c+d", VoiceOver: true, NVDA: true},
+		{Text: "?", VoiceOver: true, NVDA: true},
+		{Text: "x+y", VoiceOver: true},
+	}, email)
+	if want := []preset.Announcement{
+		{Text: "a at sign b pause c+d", VoiceOver: true},
+		{Text: "a@b, c+d", NVDA: true},
+		{Text: "?", NVDA: true},
+		{Text: "x+y", VoiceOver: true},
+	}; !reflect.DeepEqual(got, want) {
+		t.Errorf("group: got %+v, want %+v", got, want)
+	}
+	nvdaOnly = speakSymbols(nil, items, symbolSome, false, true)
+	if got, want := preset.NVDASaid(speakVoiceOverSymbols("", nvdaOnly, email)), preset.NVDASaid(nvdaOnly); !reflect.DeepEqual(got, want) {
+		t.Errorf("group: NVDA's feed changed: %q, want %q", got, want)
 	}
 	// A sound standing in VoiceOver's text (a misspelled word's tone, the
 	// repeated spaces' tone) is an item of its own; NVDA's item is as it was.
@@ -351,8 +394,39 @@ func TestCLDRSymbols(t *testing.T) {
 // VoiceOver's own wording (a hint) is left as written at every level.
 func TestSpeakVoiceOverSymbolsOwnWording(t *testing.T) {
 	hint := "To click this button, press Control-Option-Space."
-	got := speakVoiceOverSymbols("", []preset.Announcement{{Text: hint, VoiceOver: true, Own: true}}, voTextSettings{punctuation: preset.VoiceOverPunctuationAll})
-	if len(got) != 1 || got[0].Text != hint {
-		t.Errorf("own wording changed: %+v", got)
+	for _, s := range []voTextSettings{
+		{punctuation: preset.VoiceOverPunctuationAll},
+		{punctuation: "Code", punctGroups: voTestGroups},  // removes "-", replaces "."
+		{punctuation: "Email", punctGroups: voTestGroups}, // replaces ","
+	} {
+		got := speakVoiceOverSymbols("", []preset.Announcement{{Text: hint, VoiceOver: true, Own: true}}, s)
+		if len(got) != 1 || got[0].Text != hint {
+			t.Errorf("%s: own wording changed: %+v", s.punctuation, got)
+		}
 	}
+}
+
+// voTestGroups are custom punctuation groups on each base level, with an
+// entry for each action.
+var voTestGroups = []preset.VoiceOverPunctuationGroup{
+	{Name: "Code", Base: preset.VoiceOverPunctuationAll, Entries: []preset.VoiceOverPunctuationEntry{
+		{Symbol: "?", Action: preset.VoiceOverPunctuationIgnore},
+		{Symbol: "*", Action: preset.VoiceOverPunctuationReplace, Replacement: "star"},
+		{Symbol: "!", Action: preset.VoiceOverPunctuationRemove},
+		{Symbol: ".", Action: preset.VoiceOverPunctuationReplace, Replacement: "dot"},
+		{Symbol: "-", Action: preset.VoiceOverPunctuationRemove},
+		{Symbol: "🎉", Action: preset.VoiceOverPunctuationRemove},
+		{Symbol: "🇬", Action: preset.VoiceOverPunctuationRemove},
+		{Symbol: "❤️", Action: preset.VoiceOverPunctuationIgnore}, // an emoji with its variation selector
+	}},
+	{Name: "Email", Entries: []preset.VoiceOverPunctuationEntry{
+		{Symbol: ",", Action: preset.VoiceOverPunctuationReplace, Replacement: "pause"},
+		{Symbol: "+", Action: preset.VoiceOverPunctuationIgnore},
+		{Symbol: "@", Action: preset.VoiceOverPunctuationReplace, Replacement: "at sign"},
+		{Symbol: "?", Action: preset.VoiceOverPunctuationRemove},
+	}},
+	{Name: "Quiet", Base: preset.VoiceOverPunctuationNone, Entries: []preset.VoiceOverPunctuationEntry{
+		{Symbol: "+", Action: preset.VoiceOverPunctuationIgnore},
+		{Symbol: "%", Action: preset.VoiceOverPunctuationReplace, Replacement: "per cent"},
+	}},
 }

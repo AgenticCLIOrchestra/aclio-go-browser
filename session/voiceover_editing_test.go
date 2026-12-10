@@ -130,6 +130,10 @@ func TestVoiceOverEcho(t *testing.T) {
 		{"punctuation all: line", voTextSettings{punctuation: preset.VoiceOverPunctuationAll}, true, at("one\nHi, you.", 1), at("one\nHi, you.", 5), []string{"Hi, you."}},
 		{"punctuation none: line", voTextSettings{punctuation: preset.VoiceOverPunctuationNone}, true, at("one\nHi, don't.", 1), at("one\nHi, don't.", 5), []string{"Hi, don't."}},
 		{"punctuation none: a comma typed", voTextSettings{punctuation: preset.VoiceOverPunctuationNone}, false, at("", 0), at(",", 1), []string{"comma"}},
+		// A custom group leaves a single character's name too.
+		{"group replace: a comma typed", voTextSettings{punctuation: "Email", punctGroups: voTestGroups}, false, at("", 0), at(",", 1), []string{"comma"}},
+		{"group remove: a question mark typed", voTextSettings{punctuation: "Email", punctGroups: voTestGroups}, false, at("a", 1), at("a?", 2), []string{"a", "question mark"}},
+		{"group ignore: a plus passed", voTextSettings{punctuation: "Quiet", punctGroups: voTestGroups}, false, at("a+b", 1), at("a+b", 2), []string{"plus"}},
 		// The rest of the Text settings (votext.go).
 		{"right of cursor: arrow right", voTextSettings{cursor: preset.VoiceOverMovingCursorRight}, false, at("abc", 0), at("abc", 1), []string{"b"}},
 		{"right of cursor: arrow left", voTextSettings{cursor: preset.VoiceOverMovingCursorRight}, false, at("abc", 2), at("abc", 1), []string{"b"}},

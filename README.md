@@ -169,7 +169,8 @@ type Preset struct {
     VoiceOverPhoneticCharacters bool // Hints > "Append phonetic pronunciation to single characters": "a alpha" (off by default)
     VoiceOverSpeakSummary bool   // a page that loads: VoiceOver counts its headings and links (off by default)
     VoiceOverAutoSpeak bool      // a page that loads: VoiceOver reads it from the top (off by default)
-    VoiceOverPunctuation preset.VoiceOverPunctuation // Verbosity > Text > Punctuation: "some" (default), "all", "none"
+    VoiceOverPunctuation preset.VoiceOverPunctuation // Verbosity > Text > Punctuation: "some" (default), "all", "none", or a custom group's name
+    VoiceOverPunctuationGroups []preset.VoiceOverPunctuationGroup // Punctuation > Customize: named groups on a base level, entries "ignore" / "replace" / "remove"
     VoiceOverTypingEcho  preset.VoiceOverTypingEcho  // "While typing speak": "characters and words" (default), "characters", "words", "nothing"
     VoiceOverCapitals    preset.VoiceOverCapitals    // "When reading a capital letter": "change pitch" (default), "play tone", "speak cap", "do nothing"
     VoiceOverDeleting    preset.VoiceOverDeleting    // "When deleting text": "change pitch" (default), "play tone", "speak", "do nothing"
@@ -925,7 +926,7 @@ does nothing, and the action's result says VoiceOver is off.
   "out of …" names keep VoiceOver's own wording whatever the order. The Verbosity rotor's result for its Verbosity
   list names the per-control levels and orders, and the agent's prompt does too. NVDA doesn't read them: its speech
   is unchanged, and in the merged feed the items both say still pair as far as the two orders allow.
-  The Text lists: Punctuation (All, Some, None), Typing Echo
+  The Text lists: Punctuation (All, Some, None, then the preset's custom punctuation groups by name), Typing Echo
   (Characters and Words, Words, Characters, Nothing) and Text Attributes (Do Nothing, Play Tone, Speak Attributes),
   which Apple documents, then Capitals (Change Pitch, Play Tone, Speak Cap, Do Nothing), Deleting Text (Change Pitch,
   Play Tone, Speak, Do Nothing) and Links (Speak, Change Pitch, Play Tone, Do Nothing), of medium confidence. Then
@@ -1208,7 +1209,9 @@ only in NVDA's focus mode.
   the letter; the others add nothing (a pitch can't be written down). Punctuation "all" names each punctuation mark and symbol in the text echoed (passed,
   pasted, selected, the line arrived on) and read by VO+L / VO+P / VO+S and VO+Command+PageDown / PageUp ("Hello
   comma world period"); "none" leaves them out but between letters or digits ("Hello world", "don't", "3.5"); "some",
-  the default, reads the text as it is. A character named alone ("comma") is named at every level. NVDA's echo and its
+  the default, reads the text as it is; a custom punctuation group reads it as its base level but for its entries
+  (see VoiceOver's punctuation level below). A character named alone ("comma") is named at every level and in every
+  group. NVDA's echo and its
   own settings (NVDA+2, NVDA+3, NVDA+P) are unchanged.
 - **Phonetic characters** ([Hints](https://support.apple.com/guide/voiceover/hints-tab-cpvouverbhint/mac): "Append phonetic pronunciation to single characters", "when VoiceOver reads text by character, it says 'a alpha n november t tango.'"): the preset's `VoiceOverPhoneticCharacters` (`session.SetVoiceOverPhoneticCharacters`; off by default) has every single character VoiceOver says followed by its phonetic word: the typed character ("a alpha", "1 one"), the character deleted or passed, VO+C ("F foxtrot"; VO+C-C still says "foxtrot" alone), VO+W-W's spelling ("F foxtrot", "r romeo", …; VO+W-W-W still says the phonetic words alone) and VO+Fn+F3's character in a text field ("c charlie"). A character with no phonetic word (punctuation, a space) is said as before ("period"), a capital with "cap" first as set ("cap A alpha"), and a word is said as it is (also a one-letter word, moved over, selected or deleted by word: Control with an arrow or Backspace, Alt on macOS). NVDA's echo is unchanged.
 - **The rest of the Text settings** ([Text verbosity](https://support.apple.com/guide/voiceover/cpvouverbtext/mac);
@@ -2717,7 +2720,7 @@ default (Apple doesn't state the default; medium confidence). The names are in o
 `session/voiceover_punctuation.go`); Apple prints only "plus sign" and "asterisk", so the rest are medium to low
 confidence. Its sounds (`(sound: not found)` too) are left alone, and so is VoiceOver's own wording: hints, the VO+F7 date, page statistics, tracking and Quick Nav messages, "out of …", and the table size and coordinates, which keep their punctuation at All. NVDA's feed is unchanged: an item both readers say that the
 level changes is split, VoiceOver's processed text its own and NVDA's as before. VO+Z repeats what was said, processed or own as it was and
-VO+Shift+C copies the raw text. Apple's Customize level isn't simulated.
+VO+Shift+C copies the raw text. Apple's Customize is simulated as custom punctuation groups (see below).
 - **`some`** ("Hear keyboard symbols and many math symbols, such as + (plus sign)"): keyboard and math symbols are
   spoken by name, set off by spaces: + "plus", - "minus" as a lone operator or before a number, = "equals", @ "at", # "number sign", $ "dollar
   sign", % "percent", & "ampersand", * "asterisk", / "slash", \ "backslash", < "less than", > "greater than", ^
@@ -2733,6 +2736,29 @@ VO+Shift+C copies the raw text. Apple's Customize level isn't simulated.
   started walking again." is "She turned and stopped comma then started walking again period".
 - **`none`** ("Hear text as you would normally read it, with pauses for commas and periods"): the keyboard and math
   symbols are dropped and the text and sentence punctuation kept: "a+b@x.com" is "a b x.com".
+- **A custom group** ("Customize: Create a custom punctuation group to use as needed"): `Preset.VoiceOverPunctuationGroups`
+  (`session.SetVoiceOverPunctuationGroups`), each a `preset.VoiceOverPunctuationGroup` with a `Name`, a `Base` (`all`,
+  `some` or `none`; empty is `some`) and `Entries` of a one-character `Symbol`, an `Action` and, for Replace, its
+  `Replacement`. `Preset.VoiceOverPunctuation` names the group in use, and the Verbosity rotor's Punctuation list (VO+V)
+  offers the groups after None ("use the Verbosity rotor to switch between the standard punctuation levels and your
+  custom groups"; their place in it is low confidence). "Your custom group will inherit and include the punctuation
+  entries from All, Some, or None": every symbol without an entry is spoken as at the base. An entry's action is
+  Apple's:
+  - **`replace`**: the replacement is said in the symbol's place, set off by spaces as a name is (Apple's example: "*"
+    replaced with "star", so "a*b" is "a star b").
+  - **`remove`**: the symbol is dropped, as None drops one (a space where it joined two words): "Why?" is "Why".
+  - **`ignore`**: the symbol is left unnamed, as written, as None leaves sentence punctuation ("Some punctuation you set
+    to Ignore may still be read, depending on the language and voice. Changing the action to Remove can prevent this").
+    How Ignore and Remove differ audibly can't be written down beyond "left as written" and "dropped" (low confidence).
+
+  A group applies wherever the level does: the editing echo, VO+L / P / S, VO+Command+PageDown / PageUp, VO+A and the
+  VoiceOver cursor's moves. A decimal point and a minus are read as part of their number, and an emoji sequence (a
+  flag, a keycap) by its name, whatever the group says (low confidence). VoiceOver's own wording stays as written, and a
+  single character named alone (VO+C, a character typed) keeps its name, as at every level. `preset.Validate` refuses
+  an empty or duplicate group name (or a built-in level's), an unknown base or action, an empty symbol, a letter, digit or
+  white space, one of more than one character (an emoji's variation selector aside) or one repeated in a group, a
+  name with surrounding white space, and Replace without a replacement. The agent's prompt describes the group in
+  use and names the rotor's groups. NVDA's symbol level and `symbols.dic` processing don't change.
 - **At every level** an emoji is spoken by its CLDR name, from the `cldr.dic` NVDA's emoji names come from ("🎉" "party
   popper"; Apple's names follow CLDR, medium confidence). A symbol in the emoji ranges that `cldr.dic` leaves out takes
   `symbols.dic`'s name ("✔" "check", "→" "right arrow"), except ⌘ and ⌥, which are "command" and "option" (VoiceOver

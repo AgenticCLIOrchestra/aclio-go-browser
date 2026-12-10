@@ -337,6 +337,11 @@ messages, table sizes) is not processed: at All an agent hears a hint with its
 punctuation as written. VO+C, VO+W
 spelled and its typing echo name single characters the same way ("at",
 "left paren").
+A custom punctuation group (VoiceOver Utility's Customize; the preset may set
+one, and the Verbosity rotor lists them after None) speaks as its base level
+(All, Some or None) but for its entries: a symbol set to Replace is said as the
+given text ("*" as "star"), Remove drops it, Ignore leaves it unnamed, as
+written. Single characters keep their names, and VoiceOver's own wording stays.
 
 In NVDA's browse mode, a character key with no NVDA command (a letter typed
 while not in a field) is kept from the page and plays Windows' default beep,

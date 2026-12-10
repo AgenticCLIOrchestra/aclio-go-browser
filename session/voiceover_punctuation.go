@@ -1,6 +1,7 @@
 package session
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 
@@ -20,6 +21,14 @@ import (
 //     started walking again period").
 //   - None: "Hear text as you would normally read it, with pauses for commas
 //     and periods": the symbols are dropped, the sentence punctuation kept.
+//   - Customize: "Create a custom punctuation group to use as needed"
+//     (preset.VoiceOverPunctuationGroup). It "will inherit and include the
+//     punctuation entries from All, Some, or None", its base; each of its
+//     entries Ignores (unnamed, left as written: "Some punctuation you set
+//     to Ignore may still be read, depending on the language and voice"),
+//     Replaces (the given text, set off by spaces as a name: "*" as "star")
+//     or Removes (dropped, as at None) its symbol. How Ignore and Remove
+//     differ audibly is low confidence beyond that.
 //
 // At every level an emoji is spoken by its CLDR name (NVDA's cldr.dic, see
 // cldr.go: "🎉" "party popper"; Apple's names follow CLDR, medium
@@ -215,12 +224,40 @@ func voIsMinus(rs []rune, i int) bool {
 		unicode.IsDigit(rs[i-2]) && unicode.IsDigit(rs[next+1])
 }
 
+// voPunctuationGroup is the punctuation level VoiceOver speaks at under
+// level, one of the built-in levels or a custom group's name among groups:
+// the level itself, or the group's base (Some for "") and its entries by
+// symbol. A name neither level nor group is Some.
+func voPunctuationGroup(level preset.VoiceOverPunctuation, groups []preset.VoiceOverPunctuationGroup) (preset.VoiceOverPunctuation, map[rune]preset.VoiceOverPunctuationEntry) {
+	level = voPunctuationLevel(level)
+	if slices.Contains(preset.VoiceOverPunctuations(), level) {
+		return level, nil
+	}
+	g, ok := preset.VoiceOverPunctuationGroupOf(groups, level)
+	if !ok {
+		return preset.VoiceOverPunctuationSome, nil
+	}
+	entries := make(map[rune]preset.VoiceOverPunctuationEntry, len(g.Entries))
+	for _, e := range g.Entries {
+		if rs := []rune(preset.VoiceOverPunctuationSymbol(e.Symbol)); len(rs) == 1 {
+			entries[rs[0]] = e
+		}
+	}
+	return voPunctuationLevel(g.Base), entries
+}
+
 // voiceOverSymbols is text as VoiceOver speaks it in lang at punctuation
 // level: each symbol at or below the level replaced by its name, set off by
 // spaces; at None, each keyboard or math symbol dropped (a space where it
-// joined two words); anything else as written.
-func voiceOverSymbols(lang preset.Language, text string, level preset.VoiceOverPunctuation) string {
-	level = voPunctuationLevel(level)
+// joined two words); anything else as written. level may name one of
+// groups, a custom punctuation group: its base level applies to every
+// symbol its entries leave alone; an entry's symbol is said as its
+// Replacement (set off by spaces, as a name), dropped for Remove (as None
+// drops one) or left unnamed, as written, for Ignore. A decimal point and a
+// minus are read as part of their number, whatever the group says (low
+// confidence), and an emoji sequence by its name.
+func voiceOverSymbols(lang preset.Language, text string, level preset.VoiceOverPunctuation, groups []preset.VoiceOverPunctuationGroup) string {
+	level, entries := voPunctuationGroup(level, groups)
 	rs := []rune(text)
 	var out strings.Builder
 	space := false    // a name or a dropped symbol wants a space before what follows
@@ -241,13 +278,18 @@ func voiceOverSymbols(lang preset.Language, text string, level preset.VoiceOverP
 		return i
 	}
 	for i := 0; i < len(rs); {
-		r := rs[i]
-		if name, n := voEmoji(rs, i); n > 0 {
+		start, r := i, rs[i]
+		name, n := voEmoji(rs, i)
+		e, entry := entries[r]
+		if n > 1 && !(n == 2 && (rs[i+1] == '️' || rs[i+1] == '︎')) {
+			entry = false // a sequence (a flag, a keycap) keeps its name
+		}
+		if n > 0 && !entry {
 			say(name)
 			i += n
 			continue
 		}
-		i++
+		i += max(n, 1)
 		switch s, ok := voSymbols[r]; {
 		case r == '.' && i-1 > 0 && i < len(rs) && unicode.IsDigit(rs[i-2]) && unicode.IsDigit(rs[i]):
 			// a decimal point: as written
@@ -256,6 +298,16 @@ func voiceOverSymbols(lang preset.Language, text string, level preset.VoiceOverP
 				say(voMinus)
 				continue
 			}
+		case entry:
+			switch e.Action {
+			case preset.VoiceOverPunctuationReplace:
+				say(strings.TrimSpace(e.Replacement))
+				continue
+			case preset.VoiceOverPunctuationRemove:
+				i = drop(i)
+				continue
+			}
+			// Ignore: unnamed, as written
 		case !ok:
 		case s.sentence:
 			if level == preset.VoiceOverPunctuationAll {
@@ -275,7 +327,7 @@ func voiceOverSymbols(lang preset.Language, text string, level preset.VoiceOverP
 			out.WriteByte(' ')
 		}
 		space, lastSpace = false, unicode.IsSpace(r)
-		out.WriteRune(r)
+		out.WriteString(string(rs[start:i]))
 	}
 	return out.String()
 }

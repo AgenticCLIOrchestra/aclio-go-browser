@@ -423,6 +423,68 @@ func TestDescribeAnnouncementSpeechMode(t *testing.T) {
 	if err := Validate(punct); err == nil {
 		t.Error("Validate should refuse an unknown VoiceOverPunctuation")
 	}
+	// Custom punctuation groups: VoiceOverPunctuation may name one; each
+	// action, on each base.
+	punct.VoiceOverPunctuationGroups = []VoiceOverPunctuationGroup{
+		{Name: "Code", Base: VoiceOverPunctuationAll, Entries: []VoiceOverPunctuationEntry{
+			{Symbol: "?", Action: VoiceOverPunctuationIgnore},
+			{Symbol: "*", Action: VoiceOverPunctuationReplace, Replacement: "star"},
+			{Symbol: "!", Action: VoiceOverPunctuationRemove},
+		}},
+		{Name: "Email", Entries: []VoiceOverPunctuationEntry{{Symbol: "?", Action: VoiceOverPunctuationRemove}}},
+		{Name: "Quiet", Base: VoiceOverPunctuationNone},
+	}
+	for _, level := range []VoiceOverPunctuation{"Code", "Email", "Quiet", VoiceOverPunctuationAll} {
+		punct.VoiceOverPunctuation = level
+		if err := Validate(punct); err != nil {
+			t.Errorf("Validate VoiceOverPunctuation %q with groups: %v", level, err)
+		}
+	}
+	punct.VoiceOverPunctuation = "code"
+	if err := Validate(punct); err == nil || !strings.Contains(err.Error(), `VoiceOverPunctuation: unknown setting "code"`) {
+		t.Errorf("Validate should refuse a group name not given: %v", err)
+	}
+	punct.VoiceOverPunctuation = ""
+	punct.VoiceOverPunctuationGroups = []VoiceOverPunctuationGroup{
+		{Name: "Code", Base: "most", Entries: []VoiceOverPunctuationEntry{
+			{Symbol: "", Action: VoiceOverPunctuationIgnore},
+			{Symbol: "*", Action: VoiceOverPunctuationReplace},
+			{Symbol: "!", Action: "skip"},
+			{Symbol: "ab", Action: VoiceOverPunctuationRemove},
+			{Symbol: "*", Action: VoiceOverPunctuationRemove},
+			{Symbol: "a", Action: VoiceOverPunctuationRemove},
+			{Symbol: " ", Action: VoiceOverPunctuationRemove},
+			{Symbol: "\u2764\ufe0f", Action: VoiceOverPunctuationIgnore},
+			{Symbol: "\u2764", Action: VoiceOverPunctuationRemove},
+		}},
+		{Name: "Code"},
+		{Name: " "},
+		{Name: "All"},
+		{Name: " Pad "},
+	}
+	err := Validate(punct)
+	if err == nil {
+		t.Fatal("Validate should refuse bad punctuation groups")
+	}
+	for _, want := range []string{
+		`VoiceOverPunctuationGroups[0]: unknown base "most"`,
+		`VoiceOverPunctuationGroups[0].Entries[0]: empty symbol`,
+		`VoiceOverPunctuationGroups[0].Entries[1]: replace without replacement text`,
+		`VoiceOverPunctuationGroups[0].Entries[2]: unknown action "skip"`,
+		`VoiceOverPunctuationGroups[0].Entries[3]: symbol "ab" is not one character`,
+		`VoiceOverPunctuationGroups[0].Entries[4]: duplicate symbol "*"`,
+		`Entries[5]: symbol "a" is not punctuation or a symbol`,
+		`Entries[6]: symbol " " is not punctuation or a symbol`,
+		`Entries[8]: duplicate symbol`,
+		`VoiceOverPunctuationGroups[4]: name " Pad " has leading or trailing white space`,
+		`VoiceOverPunctuationGroups[1]: duplicate name "Code"`,
+		`VoiceOverPunctuationGroups[2]: empty name`,
+		`VoiceOverPunctuationGroups[3]: name "All" is a built-in punctuation level`,
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q lacks %q", err, want)
+		}
+	}
 }
 
 func TestSaidFeeds(t *testing.T) {

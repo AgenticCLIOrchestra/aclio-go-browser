@@ -404,7 +404,7 @@ type voItem struct {
 type voMenu struct {
 	chooser bool
 	// verbosity is set for the Verbosity rotor (VO+V, voverbosity.go): its
-	// list is voVerbosityLists[list], sel the setting said last.
+	// list is voVerbosityListsOf(voText)[list], sel the setting said last.
 	verbosity bool
 	// kind is one of VoiceOver's help menus (vohelp.go), "" for the rotor,
 	// Item Chooser and Actions menu.

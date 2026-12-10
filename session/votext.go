@@ -246,7 +246,7 @@ func voiceOverSpeech(lang preset.Language, text string, s voTextSettings) []stri
 				out = append(out, p)
 				continue
 			}
-			if p = voiceOverSymbols(lang, p, s.punctuation); len(pieces) > 1 {
+			if p = voiceOverSymbols(lang, p, s.punctuation, s.punctGroups); len(pieces) > 1 {
 				p = strings.TrimSpace(p)
 			}
 			out = append(out, p)

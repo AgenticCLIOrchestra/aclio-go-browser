@@ -1157,7 +1157,7 @@ func TestVoiceOverKeys(t *testing.T) {
 	want := voTextSettings{speech: preset.VoiceOverSpeechVerbosityLow, typing: preset.VoiceOverTypingWords, links: preset.VoiceOverLinksDoNothing, capitals: preset.VoiceOverCapitalsSpeakCap, attributes: preset.VoiceOverTextAttributesPlayTone,
 		numbers: preset.VoiceOverNumbersDigits, misspelled: preset.VoiceOverMisspelledSpeak, cursor: preset.VoiceOverMovingCursorRight,
 		indentation: preset.VoiceOverIndentationLevel, repeatedSpaces: preset.VoiceOverRepeatedSpacesCount, repeatedPunct: preset.VoiceOverRepeatedPunctuationCount}
-	if a.voText != want {
+	if !reflect.DeepEqual(a.voText, want) {
 		t.Errorf("settings %+v, want %+v", a.voText, want)
 	}
 	if press("Escape"); a.vo.menu != nil || a.vo.verbosity != "Typing Echo" {
@@ -1167,6 +1167,39 @@ func TestVoiceOverKeys(t *testing.T) {
 	if press("Fn+Tab"); a.vo.menu != nil {
 		t.Error("Fn+Tab didn't close the Verbosity rotor")
 	}
+	// Custom punctuation groups follow None in the Punctuation list; one
+	// selected is the setting, and one set by the preset is said as current.
+	a.voText = voTextSettings{punctGroups: voTestGroups}
+	m = &voMenu{verbosity: true, list: 1} // Punctuation
+	a.vo.menu = m
+	voShowVerbosity(a, m)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"ArrowDown", []string{"None"}},
+		{"ArrowDown", []string{"Code"}},
+		{"ArrowDown", []string{"Email"}},
+		{"ArrowDown", []string{"Quiet"}},
+		{"ArrowDown", nil}, // the last setting
+		{"ArrowUp", []string{"Email"}},
+		{"Space", []string{"Email"}},
+	} {
+		if got := press(c.key); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("groups: %s said %q, want %q", c.key, got, c.want)
+		}
+	}
+	if a.voText.punctuation != "Email" {
+		t.Errorf("groups: punctuation %q, want Email", a.voText.punctuation)
+	}
+	press("Escape")
+	from := len(a.said)
+	a.vo.menu = m
+	voShowVerbosity(a, m)
+	if got := a.said[from:]; len(got) != 2 || got[0].Text != "Punctuation" || got[1].Text != "Email" {
+		t.Errorf("groups: reopening said %+v, want Punctuation, Email", got)
+	}
+	press("Escape")
 
 	// Keyboard help (VO+K): each key's name, and a VO key's command, in
 	// any of the ways a caller may write the key.
