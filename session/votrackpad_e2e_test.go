@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -114,8 +115,95 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	if _, vo, _ := browseStep(t, gest, voGesture(action.VOGestureTwoFingerFlickUp)); len(vo) < 4 || !reflect.DeepEqual(vo[:4], []string{"Top", "heading level 1", "Intro", "strong"}) || !reflect.DeepEqual(vo[len(vo)-2:], []string{"End", "heading level 2"}) {
 		t.Errorf("twoFingerFlickUp: VoiceOver %q, want the page read from the top", vo)
 	}
+
+	// Scrolling, on a page made tall: a three-finger flick down scrolls a
+	// page (the viewport's height), a three-finger tap says the scroll page,
+	// a flick up past the top plays the boundary sound. NVDA hears none of it.
+	num := func(expr string) int {
+		t.Helper()
+		v, err := gest.active.Evaluate(`() => Math.round(` + expr + `)`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch n := v.(type) {
+		case int:
+			return n
+		case float64:
+			return int(n)
+		}
+		t.Fatalf("%s: %v", expr, v)
+		return 0
+	}
+	browseStep(t, gest, js(`const tall = document.createElement('div'); tall.style.height = '4000px'; document.body.append(tall); window.scrollTo(0, 0)`))
+	viewport := num(`document.documentElement.clientHeight`)
+	pages := num(`Math.ceil(document.documentElement.scrollHeight / document.documentElement.clientHeight)`)
+	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureThreeFingerFlickDown)); len(vo) != 0 || len(nvda) != 0 || num(`scrollY`) != viewport || len(results) != 1 || strings.Contains(results[0], "isn't simulated") {
+		t.Errorf("threeFingerFlickDown: VoiceOver %q, NVDA %q, results %q, scrollY %d; want it scrolled by the viewport (%d)", vo, nvda, results, num(`scrollY`), viewport)
+	}
+	if nvda, vo, _ := browseStep(t, gest, voGesture(action.VOGestureThreeFingerTap)); !reflect.DeepEqual(vo, []string{fmt.Sprintf("Page 2 of %d", pages)}) || len(nvda) != 0 {
+		t.Errorf("threeFingerTap: VoiceOver %q, NVDA %q; want Page 2 of %d", vo, nvda, pages)
+	}
+	if _, vo, _ := browseStep(t, gest, voGesture(action.VOGestureThreeFingerFlickUp)); len(vo) != 0 || num(`scrollY`) != 0 {
+		t.Errorf("threeFingerFlickUp: VoiceOver %q, scrollY %d; want it back at the top", vo, num(`scrollY`))
+	}
+	if nvda, vo, _ := browseStep(t, gest, voGesture(action.VOGestureThreeFingerFlickUp)); !reflect.DeepEqual(vo, []string{voSoundBoundary}) || len(nvda) != 0 {
+		t.Errorf("threeFingerFlickUp at the top: VoiceOver %q, NVDA %q; want the boundary sound", vo, nvda)
+	}
+	if _, vo, _ := browseStep(t, gest, voGesture(action.VOGestureThreeFingerTap)); !reflect.DeepEqual(vo, []string{fmt.Sprintf("Page 1 of %d", pages)}) {
+		t.Errorf("threeFingerTap at the top: VoiceOver %q", vo)
+	}
+	// Flicked down to the end, the tap says the last page: scrollTop stops
+	// at scrollHeight - clientHeight, short of page N for N = M.
+	for i := 0; i <= pages; i++ {
+		browseStep(t, gest, voGesture(action.VOGestureThreeFingerFlickDown))
+	}
+	if _, vo, _ := browseStep(t, gest, voGesture(action.VOGestureThreeFingerTap)); !reflect.DeepEqual(vo, []string{fmt.Sprintf("Page %d of %d", pages, pages)}) {
+		t.Errorf("threeFingerTap at the bottom: VoiceOver %q; want Page %d of %d", vo, pages, pages)
+	}
+	browseStep(t, gest, js(`window.scrollTo(0, 0)`))
+	// VO+Shift+S: scroll mode. PageDown scrolls a page until it can't, then
+	// the boundary sound; other keys do nothing; Escape stops. No key reaches
+	// NVDA or the page.
+	if nvda, vo, _ := browseStep(t, gest, press("VO+Shift+S")); !reflect.DeepEqual(vo, []string{voWords["scrollOn"]}) || len(nvda) != 0 {
+		t.Errorf("VO+Shift+S: VoiceOver %q, NVDA %q", vo, nvda)
+	}
+	bounded := false
+	for i := range pages + 1 {
+		before := num(`scrollY`)
+		nvda, vo, _ := browseStep(t, gest, press("PageDown"))
+		if len(nvda) != 0 {
+			t.Errorf("PageDown scrolling: NVDA %q", nvda)
+		}
+		if reflect.DeepEqual(vo, []string{voSoundBoundary}) {
+			if num(`scrollY`) != before || num(`scrollY + innerHeight`) < num(`document.documentElement.scrollHeight`) {
+				t.Errorf("PageDown %d: the boundary sound before the bottom (scrollY %d)", i, num(`scrollY`))
+			}
+			bounded = true
+			break
+		}
+		if len(vo) != 0 || num(`scrollY`) <= before {
+			t.Errorf("PageDown %d: VoiceOver %q, scrollY %d from %d; want it scrolled down silently", i, vo, num(`scrollY`), before)
+		}
+	}
+	if !bounded {
+		t.Error("PageDown never reached the boundary sound")
+	}
+	if _, vo, _ := browseStep(t, gest, press("ArrowUp")); len(vo) != 0 || num(`scrollY + innerHeight`) >= num(`document.documentElement.scrollHeight`) {
+		t.Errorf("ArrowUp scrolling: VoiceOver %q, want it scrolled up a little", vo)
+	}
+	if _, vo, results := browseStep(t, gest, press("VO+ArrowRight")); len(vo) != 0 || !strings.Contains(results[0], "unavailable") {
+		t.Errorf("VO+ArrowRight scrolling: VoiceOver %q, results %q; want it unavailable", vo, results)
+	}
+	if nvda, vo, results := browseStep(t, gest, press("Escape")); len(vo) != 0 || len(nvda) != 0 || !strings.Contains(results[0], "stopped scrolling") {
+		t.Errorf("Escape scrolling: VoiceOver %q, NVDA %q, results %q", vo, nvda, results)
+	}
 	if got := takePageKeys(t, gest); len(got) != 0 {
-		t.Errorf("the page got %q from the gestures, want nothing", got)
+		t.Errorf("the page got %q from the gestures and the scrolling keys, want nothing", got)
+	}
+	// Scrolling stopped, a key reaches the page again.
+	browseStep(t, gest, press("ArrowDown"))
+	if got := takePageKeys(t, gest); len(got) != 1 {
+		t.Errorf("after scrolling: the page got %q, want ArrowDown", got)
 	}
 
 	// VoiceOver off (NVDA in browse mode): nobody hears the gesture.

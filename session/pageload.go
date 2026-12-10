@@ -314,7 +314,7 @@ func voPageLoad(a *announcer, js string) {
 	cur.item, cur.backend, cur.area, cur.url = "", 0, "", a.page.URL()
 	voStopControl(cur)
 	voStopMultiSelect(cur) // its list went with the old document
-	a.vo.menu, a.vo.findOpen, a.vo.labelOpen = nil, false, false
+	a.vo.menu, a.vo.findOpen, a.vo.labelOpen, a.vo.scrolling = nil, false, false, false
 	if e.Focused {
 		return
 	}

@@ -207,6 +207,8 @@ VO+Shift+L describes an image (its name). VO+Command+Space opens the item's
 Actions menu (Press, Increment / Decrement, Show menu, as the item has them):
 ArrowUp / ArrowDown move through it, Return performs, Escape closes, and keys
 go to it while it is open. VO+Shift+Escape goes to the top of the page.
+VO+Shift+S starts scroll mode (arrows scroll, PageUp / PageDown a page,
+Shift+PageUp / Shift+PageDown horizontally; Escape or Fn+Tab stops).
 VO+A reads from the
 VoiceOver cursor to the end, VO+B from the top of the page to the cursor
 (which stays). VO+L / VO+P / VO+S / VO+W / VO+C read the line,
@@ -1030,12 +1032,14 @@ VO+Command+ArrowRight / ArrowLeft (turn the rotor), "flickDown" / "flickUp"
 the rotor's next / previous item (VO+Command+ArrowDown / ArrowUp, silent past the last;
 on a slider or stepper VoiceOver interacts with, VO+ArrowDown / VO+ArrowUp),
 "twoFingerFlickDown" VO+A, "twoFingerFlickUp" reads the page from the top,
-"threeFingerTap" VO+Shift+W, "tripleTap" VO+Fn+F3, "touch", "tap" or "drag" say
+"threeFingerTap" says the scroll page ("Page N of M", and the horizontal page when the page scrolls sideways), "tripleTap" VO+Fn+F3, "touch", "tap" or "drag" say
 the item in the VoiceOver cursor (a blank-area sound when none), "twoFingerScrub" Escape in
-VoiceOver's menus, Find field, label field and keyboard help. Muting
-("threeFingerDoubleTap"), the screen curtain ("threeFingerTripleTap"),
-scrolling (the three-finger flicks) and pausing speech ("twoFingerTap") have
-no simulated effect beyond cutting VoiceOver's speech off.`
+VoiceOver's menus, Find field, label field, keyboard help and scroll mode (VO+Shift+S). Muting
+("threeFingerDoubleTap"), the screen curtain ("threeFingerTripleTap")
+and pausing speech ("twoFingerTap") have no simulated effect beyond cutting
+VoiceOver's speech off. The three-finger flicks ("threeFingerFlickDown" /
+"threeFingerFlickUp" / "threeFingerFlickRight" / "threeFingerFlickLeft")
+scroll the page one viewport (silent; (sound: boundary) at the limit).`
 
 // nvdaModeGuide explains the nvdaChangeMode action and the modes p allows,
 // for a preset that allows it.

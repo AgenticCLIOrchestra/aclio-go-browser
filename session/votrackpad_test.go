@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -27,7 +28,7 @@ func TestVOTrackpadCommands(t *testing.T) {
 			t.Errorf("%s: kind %d, reason given %v", g, cmd.kind, why)
 		}
 		switch cmd.kind {
-		case voTrackpadOn, voTrackpadOff, voTrackpadNone, voTrackpadSpeakItem:
+		case voTrackpadOn, voTrackpadOff, voTrackpadNone, voTrackpadSpeakItem, voTrackpadScroll, voTrackpadScrollPage:
 			if cmd.key != "" {
 				t.Errorf("%s: key %q, want none", g, cmd.key)
 			}
@@ -53,7 +54,7 @@ func TestVOTrackpadCommands(t *testing.T) {
 		action.VOGestureTwoFingerFlickLeft:     "VO+Shift+ArrowUp",
 		action.VOGestureTwoFingerFlickDown:     "VO+A",
 		action.VOGestureTwoFingerFlickUp:       "VO+A",
-		action.VOGestureThreeFingerTap:         "VO+Shift+W",
+		action.VOGestureThreeFingerTap:         "",
 		action.VOGestureTripleTap:              "VO+Fn+F3",
 		action.VOGestureRotateClockwise:        "VO+Command+ArrowRight",
 		action.VOGestureRotateCounterclockwise: "VO+Command+ArrowLeft",
@@ -76,7 +77,11 @@ func TestVOTrackpadCommands(t *testing.T) {
 		action.VOGestureThreeFingerDoubleTap:     voTrackpadNone, // mute
 		action.VOGestureThreeFingerTripleTap:     voTrackpadNone, // screen curtain
 		action.VOGestureTwoFingerTap:             voTrackpadNone, // pause / resume
-		action.VOGestureThreeFingerFlickDown:     voTrackpadNone, // scroll
+		action.VOGestureThreeFingerFlickDown:     voTrackpadScroll,
+		action.VOGestureThreeFingerFlickUp:       voTrackpadScroll,
+		action.VOGestureThreeFingerFlickLeft:     voTrackpadScroll,
+		action.VOGestureThreeFingerFlickRight:    voTrackpadScroll,
+		action.VOGestureThreeFingerTap:           voTrackpadScrollPage,
 	} {
 		if got := voTrackpadCommands[g].kind; got != want {
 			t.Errorf("%s: kind %d, want %d", g, got, want)
@@ -84,6 +89,17 @@ func TestVOTrackpadCommands(t *testing.T) {
 	}
 	if voWords["trackpadOn"] != "Trackpad Commander on" || voWords["trackpadOff"] != "Trackpad Commander off" {
 		t.Errorf("Trackpad Commander's words: %q / %q", voWords["trackpadOn"], voWords["trackpadOff"])
+	}
+	// The three-finger tap's scroll page, in Apple's example's words.
+	if got := fmt.Sprintf(voWords["scrollPageAcross"], fmt.Sprintf(voWords["scrollPage"], 4, 15), 1, 2); got != "Page 4 of 15 and Horizontal page 1 of 2" {
+		t.Errorf("the scroll page: %q", got)
+	}
+	if voWords["scrollOn"] == "" {
+		t.Error("VO+Shift+S says nothing on entering scroll mode")
+	}
+	// VO+Shift+S is in the Commands menu and keyboard help.
+	if got := voCommandDoc(parseKey("VO+Shift+S")); got != "Interact with scroll bars" {
+		t.Errorf("VO+Shift+S: %q, want Interact with scroll bars", got)
 	}
 }
 
