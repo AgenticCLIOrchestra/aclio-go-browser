@@ -403,7 +403,9 @@ func chromeFocus(t *testing.T, b *Browser, host string) axFocus {
 // no state change NVDA hears (only UI Automation events), so NVDA says
 // nothing, while VoiceOver speaks it. NVDA's speech cache keeps the states
 // it last spoke: the field's next state change it does hear of (becoming
-// required) says the invalid state too, in NVDA's order.
+// required) says the invalid state too, in NVDA's order. VoiceOver says
+// nothing for that one: Chromium posts it no notification for
+// REQUIRED_STATE_CHANGED.
 func TestE2EFieldLiveValidation(t *testing.T) {
 	e2e(t)
 	srv := fieldsServer(t)
@@ -418,7 +420,7 @@ func TestE2EFieldLiveValidation(t *testing.T) {
 		nvda, vo     []string
 	}{
 		{"invalid", `() => document.getElementById('e').setAttribute('aria-invalid', 'true')`, nil, []string{"invalid data"}},
-		{"required", `() => document.getElementById('e').setAttribute('aria-required', 'true')`, []string{"required", "invalid entry"}, []string{"required"}},
+		{"required", `() => document.getElementById('e').setAttribute('aria-required', 'true')`, []string{"required", "invalid entry"}, nil},
 	} {
 		if _, err := b.active.Evaluate(c.script); err != nil {
 			t.Fatal(err)

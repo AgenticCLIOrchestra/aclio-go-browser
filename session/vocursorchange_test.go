@@ -8,7 +8,8 @@ import (
 )
 
 // What VoiceOver says as the item under its cursor changes: what focus
-// speech says for the same change, a progress bar its new value (a
+// speech says for the same change (nothing for a state Chromium posts no
+// notification for), a progress bar its new value (a
 // percentage of its range) per its setting; nothing without a known item
 // before, or for another element.
 func TestVoCursorStateSpeech(t *testing.T) {
@@ -26,6 +27,14 @@ func TestVoCursorStateSpeech(t *testing.T) {
 		b.ValueMin, b.ValueMax = new(float64), new(float64)
 		*b.ValueMax = 200
 		return b
+	}
+	withState := func(fe *preset.FocusedElement, set func(*preset.AXState)) *preset.FocusedElement {
+		set(&fe.AXState)
+		return fe
+	}
+	// An option under the cursor, as voAlone gives it (no context).
+	option := func(selected bool) *preset.FocusedElement {
+		return &preset.FocusedElement{NodeID: 8, Role: ptr("option"), Name: ptr("Pears"), AXState: preset.AXState{Selected: &selected}}
 	}
 	stepBar := &preset.FocusedElement{NodeID: 7, Role: ptr("progressbar"), Name: ptr("Upload"), Value: ptr("2"), AXState: preset.AXState{ValueText: ptr("Step 2")}}
 	def := voAnnounceSettings{}
@@ -49,6 +58,13 @@ func TestVoCursorStateSpeech(t *testing.T) {
 		{"progress unchanged", def, bar("40"), bar("40"), nil},
 		{"progress tone", tone, bar("40"), bar("10"), []string{voProgressTone}},
 		{"progress off", off, bar("40"), bar("10"), nil},
+		// States Chromium posts VoiceOver no notification for: nothing.
+		{"disabled", def, withState(disclosure(false), func(s *preset.AXState) { s.Disabled = true }), disclosure(false), []string{}},
+		{"aria-current", def, withState(disclosure(false), func(s *preset.AXState) { s.Current = ptr("page") }), disclosure(false), []string{}},
+		{"aria-haspopup", def, withState(disclosure(false), func(s *preset.AXState) { s.HasPopup = ptr("menu") }), disclosure(false), []string{}},
+		{"required", def, withState(box("false"), func(s *preset.AXState) { s.Required = true }), box("false"), []string{}},
+		{"aria-selected", def, option(true), option(false), []string{}},
+		{"checked, disabled too", def, withState(box("true"), func(s *preset.AXState) { s.Disabled = true }), box("false"), []string{"checked"}},
 		// The progress settings are for progress bars alone.
 		{"checkbox, progress off", off, box("true"), box("false"), []string{"checked"}},
 	} {
