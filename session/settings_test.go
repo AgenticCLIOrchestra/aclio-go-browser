@@ -169,6 +169,17 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		{"cycleParagraphStyle", "Single line break", func(s preset.NVDASettings) bool { return s.ParagraphStyle == preset.NVDAParagraphSingleLineBreak }},
 		{"cycleParagraphStyle", "Multi line break", func(s preset.NVDASettings) bool { return s.ParagraphStyle == preset.NVDAParagraphMultiLineBreak }},
 		{"cycleParagraphStyle", "Handled by application", func(s preset.NVDASettings) bool { return s.ParagraphStyle == preset.NVDAParagraphApplication }},
+		// speech.unicodeNormalization: Default (the default), Disabled,
+		// Enabled, and back to Default.
+		{"speech_cycleUnicodeNormalization", "Speech Unicode normalization Disabled", func(s preset.NVDASettings) bool {
+			return !s.UnicodeNormalization && preset.NVDAUnicodeNormalization(s) == preset.NVDABoolFlagDisabled
+		}},
+		{"speech_cycleUnicodeNormalization", "Speech Unicode normalization Enabled", func(s preset.NVDASettings) bool {
+			return s.UnicodeNormalization && preset.NVDAUnicodeNormalization(s) == preset.NVDABoolFlagEnabled
+		}},
+		{"speech_cycleUnicodeNormalization", "Speech Unicode normalization default (Enabled)", func(s preset.NVDASettings) bool {
+			return s.UnicodeNormalization && preset.NVDAUnicodeNormalization(s) == preset.NVDABoolFlagDefault
+		}},
 		// reviewCursor.simpleReviewMode, on by default.
 		{"toggleSimpleReviewMode", "Simple review mode off", func(s preset.NVDASettings) bool { return !s.SimpleReviewMode }},
 		{"toggleSimpleReviewMode", "Simple review mode on", func(s preset.NVDASettings) bool { return s.SimpleReviewMode }},
@@ -372,17 +383,20 @@ func TestSetNVDASettings(t *testing.T) {
 		t.Errorf("settings after nil = %+v, want NVDA's defaults", got)
 	}
 	// A key bound to a globalCommands script changes the settings,
-	// fontAttributeReporting's braille bit included, which SetNVDASettings
-	// puts back.
+	// fontAttributeReporting's braille bit and unicodeNormalization's Enabled
+	// included, which SetNVDASettings puts back.
 	b.announcer = &announcer{nvda: nvdaOf(b)}
 	s = preset.NVDADefaults()
-	s.Gestures = map[string]string{"kb:nvda+alt+a": "toggleReportFontAttributes", "kb:nvda+alt+l": "toggleReportLinks"}
+	s.Gestures = map[string]string{"kb:nvda+alt+a": "toggleReportFontAttributes", "kb:nvda+alt+l": "toggleReportLinks",
+		"kb:nvda+alt+u": "speech_cycleUnicodeNormalization"}
 	SetNVDASettings(b, &s)
-	for _, k := range []string{"NVDA+Alt+a", "NVDA+Alt+a", "NVDA+Alt+l"} {
+	for _, k := range []string{"NVDA+Alt+a", "NVDA+Alt+a", "NVDA+Alt+l", "NVDA+Alt+u", "NVDA+Alt+u"} {
 		nvdaKey(b, k)
 	}
-	if got := NVDASettings(b); got.ReportLinks || got.ReportFontAttributes || preset.NVDAFontAttributeReporting(got) != 2 {
-		t.Errorf("after the bound keys: links %v, font attributes %d", got.ReportLinks, preset.NVDAFontAttributeReporting(got))
+	if got := NVDASettings(b); got.ReportLinks || got.ReportFontAttributes || preset.NVDAFontAttributeReporting(got) != 2 ||
+		preset.NVDAUnicodeNormalization(got) != preset.NVDABoolFlagEnabled {
+		t.Errorf("after the bound keys: links %v, font attributes %d, normalization %q", got.ReportLinks,
+			preset.NVDAFontAttributeReporting(got), preset.NVDAUnicodeNormalization(got))
 	}
 	SetNVDASettings(b, &s)
 	if got := NVDASettings(b); !reflect.DeepEqual(got, s) || preset.NVDAFontAttributeReporting(got) != 0 {

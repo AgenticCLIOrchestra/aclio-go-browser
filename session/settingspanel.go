@@ -332,17 +332,16 @@ var speechCtls = []panelCtl{
 		{ctx: "symbolLevel", id: "none"}, {ctx: "symbolLevel", id: "some"}, {ctx: "symbolLevel", id: "most"}, {ctx: "symbolLevel", id: "all"},
 	}, symbolLevelValues, preset.NVDASymbolSome, func(s *preset.NVDASettings) *preset.NVDASymbolLevel { return &s.SymbolLevel }),
 	inertCheck("", "Trust voice's language when processing characters and symbols", preset.NVDATrustVoiceLanguage),
-	// A FeatureFlagCombo whose default behaviour is enabled: on is the
-	// default, off Disabled.
+	// A FeatureFlagCombo whose default behaviour is enabled: BoolFlag's
+	// Default, Disabled and Enabled.
 	{kind: ctlCombo, label: "Unicode normali&zation",
 		choices: []panelChoice{featureDefault("", "Enabled"), {id: "Disabled"}, {id: "Enabled"}},
 		get: func(s panelSettings) int {
-			if s.UnicodeNormalization {
-				return 0
-			}
-			return 1
+			return max(0, slices.Index(nvdaBoolFlagCycle, preset.NVDAUnicodeNormalization(s.NVDASettings)))
 		},
-		set: func(s *panelSettings, v int) { s.UnicodeNormalization = v != 1 }},
+		set: func(s *panelSettings, v int) {
+			preset.SetNVDAUnicodeNormalization(&s.NVDASettings, nvdaBoolFlagCycle[v])
+		}},
 	// SayAllReadingUnitFlag: "" is the default, a sentence.
 	{kind: ctlCombo, label: "Say all reads by",
 		choices: []panelChoice{featureDefault("sayAll", "Sentence where possible"), {ctx: "sayAll", id: "Sentence where possible"},

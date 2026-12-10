@@ -1997,7 +1997,11 @@ the defaults. `session.NVDASettings` reads them as they are now.
 - **Unicode normalization:** `UnicodeNormalization` (NVDA's `unicodeNormalization`, on by default) normalises all of
   NVDA's speech after its symbols, as `textUtils.unicodeNormalize` does (NFKC, and the decorative letters NFKC keeps):
   "𝐁𝐨𝐥𝐝" is read "Bold", "ﬁ" "fi", "①" "1". Moving onto such a character spells what it normalises to, then
-  "normalized" (`ReportNormalizedForCharacterNavigation`, on): "f i", "normalized".
+  "normalized" (`ReportNormalizedForCharacterNavigation`, on): "f i", "normalized". NVDA's is a three-way feature flag
+  (`preset.NVDAUnicodeNormalization` / `SetNVDAUnicodeNormalization`: `NVDABoolFlagDefault`, `NVDABoolFlagDisabled`,
+  `NVDABoolFlagEnabled`): `UnicodeNormalization` on is Default (Enabled) unless Enabled was chosen, off is Disabled.
+  Default and Enabled both normalise; the Speech panel's "Unicode normalization" combo box and a bound
+  speech_cycleUnicodeNormalization keep them apart.
 - **Delayed character descriptions:** `DelayedCharacterDescriptions` (NVDA's `delayedCharacterDescriptions`, off; it
   has no default key) follows a character moved onto by character (browse mode, a field, review) with its
   description, after NVDA's second's pause, which the transcript doesn't show: "b", "Bravo". It gets no "cap", and a
@@ -2259,7 +2263,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     cycleSpeechAutomaticLanguageSwitching ("Automatic language switching on", "Automatic language and dialect
     switching on", "Automatic language switching off"); toggleMouseTextResolution ("Mouse text unit resolution
     character", then word, line, paragraph); cycleParagraphStyle ("Handled by application", "Single line break",
-    "Multi line break", never back to the default); toggleReportCellBorders, inert ("Report cell borders Off" /
+    "Multi line break", never back to the default); speech_cycleUnicodeNormalization ("Speech Unicode normalization
+    Disabled", "Speech Unicode normalization Enabled", "Speech Unicode normalization default (Enabled)", in that
+    order, `BoolFlag`'s display strings; Default and Enabled both normalise); toggleReportCellBorders, inert ("Report cell borders Off" /
     "Styles" / "Both Colors and Styles", `ReportCellBorders`' display strings).
   - **toggleKeyboardLayout:** switches the keyboard layout between desktop and laptop, saying "laptop layout" /
     "desktop layout" (`keyboardHandler.KeyboardInputGesture.LAYOUTS`'s names). The laptop keys work from the next key
@@ -2309,8 +2315,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   script's description ("Toggles on and off the reporting of links"), and the agent's prompt lists the bindings.
   Validation rejects unbound scripts whose setting isn't simulated, each saying why: toggleSpeakingOnNavigatingByUnit, toggleMouseAudioCoordinates, toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the magnifier's other toggles, the
   Windows OCR settings (its language, automatic refresh), Remote Access, braille (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing and Unicode normalization scripts), Speech Viewer and
-  configuration profile toggles, speech_cycleUnicodeNormalization (NVDA's is a three-way feature flag, here only on or
-  off), and the Privacy and Security, Vision, Remote Access, Add-on Store and Windows OCR panels' commands (their settings
+  configuration profile toggles, and the Privacy and Security, Vision, Remote Access, Add-on Store and Windows OCR panels' commands (their settings
   aren't simulated). VoiceOver doesn't read `NVDASettings`, so it is unchanged.
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them

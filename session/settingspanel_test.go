@@ -223,6 +223,26 @@ func TestSettingsPanel(t *testing.T) {
 	if want := []preset.NVDASpeechMode{preset.NVDASpeechTalk, preset.NVDASpeechOnDemand}; !reflect.DeepEqual(a.nvda.speechCycle, want) {
 		t.Errorf("speech modes after OK: %q, want %q", a.nvda.speechCycle, want)
 	}
+	// Unicode normalization's Enabled is saved, and shown again, as itself,
+	// not as Default (Enabled).
+	open(a, panelSpeech)
+	if got, want := step(a, "Alt+Z"), []string{"Unicode normalization", "combo box", "Disabled", "collapsed", "Alt plus Z"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("speech normalization after OK: %q, want %q", got, want)
+	}
+	step(a, "ArrowDown")
+	saveAndClose(a)
+	if s := a.nvda.settings; !s.UnicodeNormalization || preset.NVDAUnicodeNormalization(s) != preset.NVDABoolFlagEnabled {
+		t.Errorf("normalization after choosing Enabled: %v, %q", s.UnicodeNormalization, preset.NVDAUnicodeNormalization(s))
+	}
+	open(a, panelSpeech)
+	if got, want := step(a, "Alt+Z"), []string{"Unicode normalization", "combo box", "Enabled", "collapsed", "Alt plus Z"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("speech normalization reopened: %q, want %q", got, want)
+	}
+	step(a, "Home")
+	saveAndClose(a)
+	if s := a.nvda.settings; !s.UnicodeNormalization || preset.NVDAUnicodeNormalization(s) != preset.NVDABoolFlagDefault {
+		t.Errorf("normalization after choosing Default: %v, %q", s.UnicodeNormalization, preset.NVDAUnicodeNormalization(s))
+	}
 
 	// Keyboard (NVDA+Control+K): the layout, a check list of modifier keys
 	// (the Insert keys stay NVDA keys), typing echo. The symbol level just
