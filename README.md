@@ -1316,6 +1316,56 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
 - **NVDA+B** (`speakForeground`) isn't simulated: it reads every object in the browser window, Chrome's own toolbars
   and tabs included, which the simulation doesn't have.
 
+**NVDA+F1** (`navigatorObject_devInfo`, Tools; `session/devinfo.go`) logs developer info for the navigator object and
+opens NVDA's **Log Viewer** on it, in any mode with a page. VoiceOver hears none of it.
+- **The log entry:** at INFO, NVDA's default log level, so it is logged. Its header is
+  `INFO - globalCommands.GlobalCommands.script_navigatorObject_devInfo (15:04:59.123) - MainThread (7316):` (the
+  time as `%H:%M:%S.%03d`). Then comes "Developer info for navigator object:" and one line per devInfo item, in
+  NVDA's field names and order:
+  - `NVDAObject._get_devInfo`: name, role (`controlTypes.Role`'s name: BUTTON, LINK, EDITABLETEXT, …, from the
+    table NVDA's speech uses), processID, roleText (`aria-roledescription`), states (comma-joined), isFocusable,
+    hasFocus, Python object, Python class mro, description, location (`RectLTWH(…)` in screen pixels, as NVDA+Shift+
+    Numpad Delete measures them), value (cut at 250 characters, " (truncated)") and TextInfo.
+  - The app module's lines. NVDA has no app module for Chrome, so the base one:
+    `AppModule(appModuleHandler, appName='chrome', …)`, productName 'Google Chrome', the browser's real version,
+    appArchitecture 'AMD64'.
+  - `Window`'s lines: Chrome's 'Chrome_RenderWidgetHostHWND', windowText 'Chrome Legacy Window', displayText ''.
+  - `IAccessible`'s lines: accName, accRole (`ROLE_SYSTEM_…`), accState (`STATE_SYSTEM_…` names, then the number;
+    `STATE_SYSTEM_VALID` with any state set, as NVDA's loop over oleacc gives it), accDescription, accValue (a link's
+    URL, the document's URL), and IAccessible2's uniqueID, role (`IA2_ROLE_…`, or the MSAA role when Chromium gives
+    none), states (`IA2_STATE_…`), attributes and relations (`labelledBy * 1`, …).
+- **What Chrome exposes:** Chromium's `MSAARole`, `ComputeIA2Role`, `MSAAState`, `ComputeIA2State`,
+  `ComputeAttributes` and relations (`ax_platform_node_win.cc`), built from the snapshot's node and the element's DOM.
+  The attributes, in Chromium's order: display, tag, xml-roles (the `role` attribute, or a landmark's role),
+  placeholder, autocomplete, roledescription, description and description-from, keyshortcuts, level, setsize,
+  posinset, checkable, live, relevant, atomic, busy, the container-live ones, name-from, explicit-name, haspopup,
+  current, sort, valuetext, class, id, html-input-name, src, text-model, text-input-type, details-from, details-roles,
+  link-target, maxlength. NVDA's states are mapped from Chrome's MSAA and IA2 states as `IAccessibleHandler`,
+  `IAccessible`, `ia2Web` and `chromium.py` do it: an indeterminate check box is HALFCHECKED, a toggle button loses
+  CHECKABLE, a link into its own page is INTERNAL_LINK, an `aria-haspopup="listbox"` is HASPOPUP_LIST.
+- **Left out:** text-align, text-indent, table-cell-index and the table attributes, memberOf and popup-for relations.
+  Overlay classes beyond Ia2Web, chromium's Document, Editor and ToggleButton, and ia2Web's EditorChunk are left out
+  too: the object gets Ia2Web's. name-from for a document's `<title>` is "related-element", at low confidence.
+- **Stand-ins:** values only a running Windows, Chrome and NVDA know are fixed and shaped as NVDA logs them. That's
+  processID 7412, windowHandle 1312346, windowControlID 1159264, windowStyle 1445986304, extendedWindowStyle 32,
+  windowThreadID 11592, NVDA's MainThread 7316, the Python object's address `0x000001F2C3D4E5F0`, IAccessibleObject
+  `<POINTER(IAccessible2) ptr=0x1f2c3d4e600 at 1f2c3e0a1c0>`, IAccessibleChildID 0, helperLocalBindingHandle
+  `c_long(1923456)`. The IA2 uniqueID (and the event parameters' childID) is the node's DOM node id, negated.
+  Python prints a set's states in its hash order; here they come in `controlTypes.State`'s order.
+- **The Log Viewer** (`gui.logViewer`): a window of NVDA's titled "NVDA Log Viewer", holding a read-only multi-line
+  edit, which takes focus. It isn't a browseable message: no "dialog", no say all. NVDA says the title, then
+  "edit", "read only", "multi line" (states in value order), then the line at the caret. That's the entry's header:
+  logHandler moves the caret to the end of the log before writing. The log's earlier entries (NVDA's start-up) are
+  left out: the text is the new entry only, ending in an empty line.
+  - **Keys** go to it, not the page. Up and Down arrow move the caret a line and NVDA reads it ("blank" for the empty
+    one); at the first or last line the caret stays and NVDA reads it again. Control+Home and Control+End go to the
+    start and end. NVDA+Up arrow reads the line, NVDA+Down arrow reads on to the end, NVDA+T says the title. Escape
+    closes it (`onOutputKeyDown`), and focus comes back as from NVDA's other windows: the focused element in focus
+    mode, "<title> document" and the cursor's line in browse mode. Other keys aren't simulated there. The global
+    commands that work in a message window work there too.
+  - In on-demand speech mode the window opens silently (NVDA+F1 isn't `speakOnDemand`).
+- Input help describes the key without opening anything. NVDA+Control+Shift+F1 isn't simulated (see below).
+
 **NVDA's last speech** (its `_lastSpeech`):
 - **What's kept:** the text of NVDA's last utterance (speak call), its sounds and beeps left out. It's kept before the
   speech mode applies, as NVDA does, so even in "off" or "beeps". A focus change's last utterance is the element (or
@@ -2465,7 +2515,9 @@ NVDA's bindings (the descriptions input help has, the laptop layout's keys, and 
 description, NVDA+Control+F2):
 - **Bound, but not simulated:** nothing happens, and the key doesn't reach the page ("NVDA command not simulated").
   Of the global information keys, that's NVDA+B (see above); NVDA+Shift+B, NVDA+Control+F1, NVDA+Shift+D and
-  NVDA+Alt+S speak NVDA's message. NVDA+Control+Escape (`toggleScreenCurtain`) isn't simulated either: NVDA first
+  NVDA+Alt+S speak NVDA's message, and NVDA+F1 opens the Log Viewer. Of the Tools keys, NVDA+Control+Shift+F1
+  (`log_markStartThenCopy`, marking the end of NVDA's log as the start of a fragment to copy) isn't simulated: the
+  simulation keeps no log but NVDA+F1's entry. NVDA+Control+Escape (`toggleScreenCurtain`) isn't simulated either: NVDA first
   opens a warning dialog about the screen curtain, and the simulation shows no screen to black out.
 - **Not bound** (NVDA+H; in focus mode, browse mode's own keys, whose scripts NVDA doesn't run while it passes keys
   through: NVDA+V, NVDA+Control+F, NVDA+F3, NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space, the

@@ -222,6 +222,9 @@ func TestInputHelp(t *testing.T) {
 		// NVDA's commands the simulation doesn't perform are described too.
 		{"NVDA+F7", []string{"NVDA plus f 7", "Lists various types of elements in this document"}},
 		{"NVDA+Control+f", []string{"NVDA plus ctrl plus f", "find a text string from the current cursor position"}},
+		// NVDA+F1 is described, its Log Viewer not opened.
+		{"NVDA+F1", []string{"NVDA plus f 1", nvdaGlobalCommandDocs["NVDA+f1"]}},
+		{"NVDA+Control+Shift+F1", []string{"NVDA plus ctrl plus shift plus f 1", nvdaGlobalCommandDocs["NVDA+control+shift+f1"]}},
 		// The settings panel keys are described as before, not opened.
 		{"NVDA+Control+V", []string{"NVDA plus ctrl plus v", "Shows NVDA's speech settings"}},
 		{"NVDA+Control+K", []string{"NVDA plus ctrl plus k", "Shows NVDA's keyboard settings"}},

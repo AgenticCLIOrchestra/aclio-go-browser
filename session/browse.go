@@ -1835,6 +1835,16 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled(msg)
 	}
 	switch gestureID(k) {
+	case gestureID(parseKey("NVDA+f1")):
+		// Developer info for the navigator object, in the Log Viewer (see
+		// devinfo.go).
+		msg, err := navigatorDevInfo(a, st)
+		if err != nil {
+			return true, nil, err
+		}
+		return handled(msg)
+	case gestureID(parseKey("NVDA+control+shift+f1")):
+		return handled("NVDA command not simulated: NVDA+Control+Shift+F1 marks the end of NVDA's log as the start of a fragment to copy, and the simulation keeps no log but NVDA+F1's entry. Nothing happened, and the key didn't reach the page.")
 	case gestureID(parseKey("shift+numpad2")):
 		onDemand(st, func() { sayShortcutKey(a) })
 		return handled("NVDA reported the focused element's shortcut key; the key didn't reach the page.")

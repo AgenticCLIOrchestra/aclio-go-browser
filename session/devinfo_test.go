@@ -1,0 +1,140 @@
+package session
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// Python's repr of a string, as NVDA's devInfo prints names and values.
+func TestPyRepr(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{"Save", "'Save'"},
+		{"it's", `"it's"`},
+		{`say "it's"`, `'say "it\'s"'`},
+		{"a\\b\nc\td", `'a\\b\nc\td'`},
+		{"no break", `'no\xa0break'`},
+		{"café", "'café'"},
+	} {
+		if got := pyRepr(c.in); got != c.want {
+			t.Errorf("pyRepr(%q) = %s, want %s", c.in, got, c.want)
+		}
+	}
+	long := strings.Repeat("x", 260)
+	if got := formatLongDevInfo(&long); got != "'"+strings.Repeat("x", 250)+"' (truncated)" {
+		t.Errorf("formatLongDevInfo(260 x) = %s", got)
+	}
+	if got := formatLongDevInfo(nil); got != "None" {
+		t.Errorf("formatLongDevInfo(nil) = %s", got)
+	}
+	if got := sanitizeIA2(`a:b,c=d;e\f`); got != `a\:b\,c\=d\;e\\f` {
+		t.Errorf("sanitizeIA2 = %s", got)
+	}
+}
+
+// devInfo's lines for a focused toggle button, in NVDA's field names and
+// order: NVDAObject's, the app module's, Window's, IAccessible's; the
+// states mapped as NVDA maps Chrome's (a toggle button's checkable state
+// dropped, as chromium.ToggleButton does), accState listing
+// STATE_SYSTEM_VALID with any state set.
+func TestDevInfoLines(t *testing.T) {
+	name := "Bold"
+	value := ""
+	o := &devInfoObject{
+		name: &name, role: "TOGGLEBUTTON", value: &value, location: &[4]int{120, 340, 80, 24},
+		pyClass: classToggleButton, appVersion: "139.0.7258.5",
+		accRole: "ROLE_SYSTEM_PUSHBUTTON", accState: msaaFocused | msaaPressed | msaaFocusable,
+		ia2Role: "IA2_ROLE_TOGGLE_BUTTON", ia2State: ia2Opaque | ia2Checkable,
+		attributes: "display:inline-block;tag:button;name-from:contents;",
+		relations:  []devInfoRelation{{"controllerFor", 1}, {"labelFor", 2}},
+		uniqueID:   -42,
+	}
+	want := []string{
+		"name: 'Bold'",
+		"role: TOGGLEBUTTON",
+		"processID: 7412",
+		"roleText: None",
+		"states: FOCUSED, PRESSED, FOCUSABLE",
+		"isFocusable: True",
+		"hasFocus: True",
+		"Python object: <NVDAObjects.IAccessible.chromium.ToggleButton object at 0x000001F2C3D4E5F0>",
+		"Python class mro: (<class 'NVDAObjects.IAccessible.chromium.ToggleButton'>, <class 'NVDAObjects.IAccessible.ia2Web.Ia2Web'>, <class 'NVDAObjects.IAccessible.IAccessible'>, <class 'NVDAObjects.window.Window'>, <class 'NVDAObjects.NVDAObject'>, <class 'documentBase.TextContainerObject'>, <class 'baseObject.ScriptableObject'>, <class 'baseObject.AutoPropertyObject'>, <class 'garbageHandler.TrackedObject'>, <class 'object'>)",
+		"description: None",
+		"location: RectLTWH(left=120, top=340, width=80, height=24)",
+		"value: ''",
+		"TextInfo: <class 'NVDAObjects.IAccessible.IA2TextTextInfo'>",
+		"appModule: AppModule(appModuleHandler, appName='chrome', processID=7412)",
+		"appModule.productName: 'Google Chrome'",
+		"appModule.productVersion: '139.0.7258.5'",
+		"appModule.helperLocalBindingHandle: c_long(1923456)",
+		"appModule.appArchitecture: 'AMD64'",
+		"windowHandle: 1312346",
+		"windowClassName: 'Chrome_RenderWidgetHostHWND'",
+		"windowControlID: 1159264",
+		"windowStyle: 1445986304",
+		"extendedWindowStyle: 32",
+		"windowThreadID: 11592",
+		"windowText: 'Chrome Legacy Window'",
+		"displayText: ''",
+		"IAccessibleObject: <POINTER(IAccessible2) ptr=0x1f2c3d4e600 at 1f2c3e0a1c0>",
+		"IAccessibleChildID: 0",
+		"IAccessible event parameters: windowHandle=1312346, objectID=-4, childID=-42",
+		"IAccessible accName: 'Bold'",
+		"IAccessible accRole: ROLE_SYSTEM_PUSHBUTTON",
+		"IAccessible accState: STATE_SYSTEM_FOCUSED, STATE_SYSTEM_PRESSED, STATE_SYSTEM_FOCUSABLE, STATE_SYSTEM_VALID (1048588)",
+		"IAccessible accDescription: None",
+		"IAccessible accValue: ''",
+		"IAccessible2 windowHandle: 1312346",
+		"IAccessible2 uniqueID: -42",
+		"IAccessible2 role: IA2_ROLE_TOGGLE_BUTTON",
+		"IAccessible2 states: IA2_STATE_OPAQUE, IA2_STATE_CHECKABLE (263168)",
+		"IAccessible2 attributes: 'display:inline-block;tag:button;name-from:contents;'",
+		"IAccessible2 relations: controllerFor * 1, labelFor * 2",
+	}
+	got := devInfoLines(o)
+	if !reflect.DeepEqual(got, want) {
+		for i := range max(len(got), len(want)) {
+			var g, w string
+			if i < len(got) {
+				g = got[i]
+			}
+			if i < len(want) {
+				w = want[i]
+			}
+			if g != w {
+				t.Errorf("line %d: got %q, want %q", i, g, w)
+			}
+		}
+	}
+	entry := devInfoLogEntry("12:34:56.789", got[:2])
+	if want := "INFO - globalCommands.GlobalCommands.script_navigatorObject_devInfo (12:34:56.789) - MainThread (7316):\nDeveloper info for navigator object:\nname: 'Bold'\nrole: TOGGLEBUTTON\n"; entry != want {
+		t.Errorf("devInfoLogEntry = %q, want %q", entry, want)
+	}
+}
+
+// NVDA's states from Chrome's: MIXED is HALFCHECKED (CHECKED dropped), a
+// progress bar's INDETERMINATE; READONLY drops EDITABLE but in a list;
+// HASPOPUP becomes its kind, and goes with AUTOCOMPLETE; a link into its
+// own page is an INTERNAL_LINK; the IA2 attribute sort sorts.
+func TestDevInfoStates(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		o    devInfoObject
+		want []string
+	}{
+		{"mixed check box", devInfoObject{role: "CHECKBOX", accState: msaaMixed | msaaChecked | msaaFocusable, ia2State: ia2Checkable}, []string{"HALFCHECKED", "FOCUSABLE", "CHECKABLE"}},
+		{"indeterminate progress bar", devInfoObject{role: "PROGRESSBAR", accState: msaaMixed | msaaReadOnly}, []string{"READONLY", "INDETERMINATE"}},
+		{"read-only field", devInfoObject{role: "EDITABLETEXT", accState: msaaReadOnly | msaaFocusable, ia2State: ia2Editable}, []string{"READONLY", "FOCUSABLE"}},
+		{"list", devInfoObject{role: "LIST", accState: msaaReadOnly, ia2State: ia2Editable}, []string{"READONLY", "EDITABLE"}},
+		{"listbox popup", devInfoObject{role: "COMBOBOX", accState: msaaHasPopup | msaaCollapsed, haspopup: "listbox"}, []string{"COLLAPSED", "HASPOPUP_LIST"}},
+		{"menu popup", devInfoObject{role: "MENUBUTTON", accState: msaaHasPopup, haspopup: "menu"}, []string{"HASPOPUP"}},
+		{"autocomplete", devInfoObject{role: "COMBOBOX", accState: msaaHasPopup, ia2State: ia2Autocompletion, haspopup: "listbox"}, []string{"AUTOCOMPLETE"}},
+		{"same-page link", devInfoObject{role: "LINK", accState: msaaLinked | msaaTraversed, linkInPage: true}, []string{"VISITED", "LINKED", "INTERNAL_LINK"}},
+		{"sorted header", devInfoObject{role: "TABLECOLUMNHEADER", sort: "descending"}, []string{"SORTED_DESCENDING"}},
+		{"grid cell", devInfoObject{role: "TABLECELL", gridcell: true}, []string{"FOCUSABLE"}},
+	} {
+		if got := c.o.nvdaStates(); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: states %q, want %q", c.name, got, c.want)
+		}
+	}
+}
