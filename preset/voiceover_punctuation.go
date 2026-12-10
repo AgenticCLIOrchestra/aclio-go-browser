@@ -67,8 +67,10 @@ func VoiceOverPunctuationGroupOf(groups []VoiceOverPunctuationGroup, name VoiceO
 
 // validateVoiceOverPunctuationGroups reports each problem of p's custom
 // punctuation groups: an empty or duplicate name (or one of the built-in
-// levels'), an unknown base, an entry whose symbol isn't one character or
-// repeats one, an unknown action, Replace without a replacement.
+// levels', or with leading or trailing white space), an unknown base, an
+// entry whose symbol isn't one character (an emoji's variation selector
+// aside), is a letter, digit or white space, or repeats one, an unknown
+// action, Replace without a replacement.
 func validateVoiceOverPunctuationGroups(p Preset) []error {
 	var errs []error
 	seen := map[string]bool{}

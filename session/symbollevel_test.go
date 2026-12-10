@@ -155,6 +155,7 @@ func TestVoiceOverSymbols(t *testing.T) {
 		{"Code", "Why? a*b! ok.", "Why? a star b ok dot"},                                       // All: ? ignored, * replaced, ! removed, . replaced
 		{"Code", "Pi is 3.5, x = -5 or 3 - 2", "Pi is 3.5 comma x equals minus 5 or 3 minus 2"}, // numbers stay numbers
 		{"Code", "Party 🎉 time 🇬🇧", "Party time flag United Kingdom"},                           // a single emoji removed, a sequence named
+		{"Code", "I ❤️ you", "I ❤️ you"},                                                        // Ignore matches an emoji written with its variation selector
 		{"Email", "Hi, a+b@x.com?", "Hi pause a+b at sign x.com"},                               // Some: , replaced, + ignored, @ replaced, ? removed
 		{"Email", "Q&A: 50% off!", "Q ampersand A: 50 percent off!"},                            // the rest as at Some
 		{"Quiet", "Q & A + 50%", "Q A + 50 per cent"},                                           // None: + ignored, % replaced
@@ -416,6 +417,7 @@ var voTestGroups = []preset.VoiceOverPunctuationGroup{
 		{Symbol: "-", Action: preset.VoiceOverPunctuationRemove},
 		{Symbol: "🎉", Action: preset.VoiceOverPunctuationRemove},
 		{Symbol: "🇬", Action: preset.VoiceOverPunctuationRemove},
+		{Symbol: "❤️", Action: preset.VoiceOverPunctuationIgnore}, // an emoji with its variation selector
 	}},
 	{Name: "Email", Entries: []preset.VoiceOverPunctuationEntry{
 		{Symbol: ",", Action: preset.VoiceOverPunctuationReplace, Replacement: "pause"},

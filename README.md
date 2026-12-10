@@ -2755,8 +2755,9 @@ VO+Shift+C copies the raw text. Apple's Customize is simulated as custom punctua
   VoiceOver cursor's moves. A decimal point and a minus are read as part of their number, and an emoji sequence (a
   flag, a keycap) by its name, whatever the group says (low confidence). VoiceOver's own wording stays as written, and a
   single character named alone (VO+C, a character typed) keeps its name, as at every level. `preset.Validate` refuses
-  an empty or duplicate group name (or a built-in level's), an unknown base or action, an empty symbol, one of more than
-  one character or repeated in a group, and Replace without a replacement. The agent's prompt describes the group in
+  an empty or duplicate group name (or a built-in level's), an unknown base or action, an empty symbol, a letter, digit or
+  white space, one of more than one character (an emoji's variation selector aside) or one repeated in a group, a
+  name with surrounding white space, and Replace without a replacement. The agent's prompt describes the group in
   use and names the rotor's groups. NVDA's symbol level and `symbols.dic` processing don't change.
 - **At every level** an emoji is spoken by its CLDR name, from the `cldr.dic` NVDA's emoji names come from ("🎉" "party
   popper"; Apple's names follow CLDR, medium confidence). A symbol in the emoji ranges that `cldr.dic` leaves out takes
