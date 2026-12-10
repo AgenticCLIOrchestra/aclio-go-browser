@@ -159,6 +159,15 @@ type nvdaState struct {
 	// settingsPanel is NVDA's settings dialog while it is open on one of
 	// its panels (see settingspanel.go).
 	settingsPanel *settingsPanel
+	// nvdaMenu is NVDA's menu while it is open (NVDA+N), exitDialog its
+	// Exit dialog (NVDA+Q) and factoryUndo its "Factory Defaults Restored"
+	// message box (see nvdamenu.go).
+	nvdaMenu    *nvdaMenu
+	exitDialog  *exitDialog
+	factoryUndo *factoryUndoBox
+	// logText is NVDA's log as the simulation keeps it: NVDA+F1's entries
+	// (see devinfo.go), which the menu's View log shows.
+	logText string
 	// mathcat is NVDA's MathCAT, started the first time math is spoken
 	// (see mathcat.go), and math the math NVDA+Alt+M is interacting with,
 	// while it is (see math.go).
@@ -1619,6 +1628,16 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			}()
 		}
 	}
+	// NVDA's menu (NVDA+N), its Exit dialog (NVDA+Q) and its "Factory
+	// Defaults Restored" message box have the keys while one is open, over
+	// NVDA's other windows, but for the global commands that don't look at
+	// the page; NVDA+N and NVDA+Q work from those windows too (see
+	// nvdamenu.go).
+	if msg, ok, err := nvdaGuiKey(a, k); err != nil {
+		return true, nil, err
+	} else if ok {
+		return handled(msg)
+	}
 	// NVDA's Elements List has the keys while it is open, but for NVDA's
 	// global commands that don't look at the page, which work there as
 	// anywhere: it is an ordinary window of NVDA's, where its report
@@ -2292,8 +2311,8 @@ func nvdaTakesKeys(b *Browser) bool {
 	if b.announcer == nil {
 		return false
 	}
-	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.notFound != "" || b.nvda.message != nil || b.nvda.jsDialog != nil) {
-		return true // NVDA's Elements List, settings dialog, Find dialog or message box, or a JavaScript dialog, has the keys
+	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.notFound != "" || b.nvda.message != nil || b.nvda.jsDialog != nil || nvdaGuiOpen(b.nvda)) {
+		return true // NVDA's Elements List, settings dialog, Find dialog or message box, menu or Exit dialog, or a JavaScript dialog, has the keys
 	}
 	switch NVDAMode(b) {
 	case action.NVDAModeBrowse, action.NVDAModeNativeSelection, action.NVDAModeOneKeyPass, action.NVDAModeInputHelp:
@@ -2321,7 +2340,7 @@ func typeThroughNVDA(b *Browser, text string) (*string, error) {
 			ch = "Enter"
 		}
 		cutOffForKey(b, ch)
-		if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.message != nil) {
+		if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.message != nil || nvdaGuiOpen(b.nvda)) {
 			// NVDA's own dialog takes the typing: what it made of it is
 			// spoken, and none of it is the page's.
 			setTypingBurst(b, i > 0)

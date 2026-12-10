@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.251.0] - 2026-12-10
+
+### Added
+- NVDA's menu (NVDA+N, globalCommands' `script_showGui`; `session/nvdamenu.go`), before only described for input help and otherwise "NVDA command not simulated". It is NVDA's own window, built as `SysTrayIcon.__init__` builds it for an installed copy (Preferences: Settings..., Speech dictionaries with its three dictionaries, Punctuation/symbol pronunciation..., Input gestures...; Tools: View log, Speech viewer, Braille viewer, Add-on store..., Python console, Create portable copy..., Run System Accessibility Repair Tool..., Reload plugins; Help; Configuration profiles..., Revert to saved configuration, Reset configuration to factory defaults, Save configuration; Donate; Exit), its labels and access keys through `nvdalocale`:
+  - NVDA says "NVDA menu" as it opens, then each item as a focused menu item: its name, "subMenu" for a submenu, "not checked" for the Speech viewer and Braille viewer, its access key ("Preferences subMenu P")
+  - ArrowUp / ArrowDown (wrapping), Home / End move; ArrowRight / Enter open a submenu on its first item; ArrowLeft / Escape close one; Escape closes the menu, back in the page or the NVDA window it was over; access letters choose an item
+  - Settings... opens the settings dialog on General, View log the Log Viewer (NVDA+F1's entries), Revert to saved configuration and Save configuration run NVDA+Control+R's and NVDA+Control+C's logic, and Reset configuration to factory defaults resets and opens NVDA's "Factory Defaults Restored" message box (`FactoryResetUndoDialog`: OK keeps the defaults, Undo or Escape says "Factory reset undone. Previous configuration restored."). The other items close the menu, and the result says they aren't simulated
+- NVDA's Exit dialog (NVDA+Q, `script_quit`, and the menu's Exit; `gui/exit.py`'s `ExitDialog`, "Exit NVDA"): its "What would you like to do?" combo box (Exit, Restart, Restart with add-ons disabled and debug logging enabled, Restart with debug logging enabled), OK and Cancel. Cancel (Escape) goes back where focus was; OK doesn't end the session or restart, the result saying what NVDA would have done. With the General panel's "Show exit options when exiting NVDA" off, NVDA+Q says nothing and the result says NVDA would have exited
+- NVDA+N and NVDA+Q work from NVDA's own windows (the Elements List, Find dialog, settings dialog, Log Viewer and message windows, which stay open under them), and while a modal message box waits for an answer (the Find dialog's "0 matches", a settings dialog's message box, "Factory Defaults Restored") they only say "Action unavailable while a dialog requires a response" (`blockAction.when(MODAL_DIALOG_OPEN)`). NVDA's global commands that don't look at the page and its report commands work in the menu, the Exit dialog and the message box as in NVDA's other windows. VoiceOver hears none of it; input help still only describes both keys
+- `TestE2ENVDAMenu` and `TestE2ENVDAMenuOverWindows` cover them; the README's Keys section (NVDA menu, Exit dialog, "Bound, but not simulated"), saved configuration and General panel, and `agent/SCREEN_READER.md` are updated
+
 ## [0.250.0] - 2026-12-10
 
 ### Added

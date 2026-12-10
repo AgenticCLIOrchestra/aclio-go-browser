@@ -18,9 +18,10 @@ import (
 // nothing there.
 
 // nvdaWindowOpen reports whether one of NVDA's own dialogs (its Elements
-// List, Find dialog, "0 matches" message box or settings dialog) is open.
+// List, Find dialog, "0 matches" message box, settings dialog, menu, Exit
+// dialog or "Factory Defaults Restored" message box) is open.
 func nvdaWindowOpen(st *nvdaState) bool {
-	return st.dialog != nil || st.settingsPanel != nil || st.find != nil || st.notFound != ""
+	return st.dialog != nil || st.settingsPanel != nil || st.find != nil || st.notFound != "" || nvdaGuiOpen(st)
 }
 
 // nvdaWindow is the focused control of one of NVDA's own dialogs, as NVDA's

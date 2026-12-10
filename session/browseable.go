@@ -129,6 +129,39 @@ func browseableResult(what string) string {
 	return "NVDA showed " + what + " in a window of its own (a browseable message) and read it: keys go to it (arrows read its lines, Tab reaches its Copy and Close buttons, Alt+C copies, Escape closes it)."
 }
 
+// sayMessageFocus says message window m's focus as focus moves to it: its
+// Copy or Close button, or its document (its name and role, then its line).
+// withDialog: focus comes from outside the window (NVDA's menu closing),
+// whose title and role come first.
+func sayMessageFocus(a *announcer, m *browseableMsg, withDialog bool) {
+	loc := localeOf(a)
+	str := func(s string) *string { return &s }
+	dialog := []preset.ContextItem{{Role: "dialog", Name: m.title}}
+	prev := &preset.FocusedElement{Context: dialog}
+	if withDialog {
+		prev = nil
+	}
+	switch m.focus {
+	case msgCopy:
+		label := nvdalocale.T(loc, "", "&Copy")
+		name, _ := stripAccel(label)
+		fe := &preset.FocusedElement{Role: str("button"), Name: str(name), NodeID: 501, Context: dialog}
+		fe.KeyShortcuts = accelOf(label)
+		sayNVDA(a, preset.AnnounceNVDA(loc, settingsOf(a), fe, prev)...)
+	case msgClose:
+		fe := &preset.FocusedElement{Role: str("button"), Name: str(nvdalocale.T(loc, "", "Close")), NodeID: 502, Context: dialog}
+		sayNVDA(a, preset.AnnounceNVDA(loc, settingsOf(a), fe, prev)...)
+	default:
+		if withDialog {
+			sayNVDA(a, m.title, tr(a, "dialog"))
+		}
+		sayNVDA(a, m.title, tr(a, "document"))
+		if len(m.lines) > 0 {
+			sayNVDA(a, m.lines[m.line])
+		}
+	}
+}
+
 // browseableKey handles key k while a message window is open, and returns
 // what to report back.
 func browseableKey(a *announcer, buf *vbuf, k key) string {
@@ -137,7 +170,6 @@ func browseableKey(a *announcer, buf *vbuf, k key) string {
 	if m.logViewer {
 		return logViewerKey(a, buf, k)
 	}
-	loc := localeOf(a)
 	closeIt := func() string {
 		st.message = nil
 		if st.recog != nil {
@@ -168,25 +200,7 @@ func browseableKey(a *announcer, buf *vbuf, k key) string {
 			step = 2
 		}
 		m.focus = (m.focus + messageControl(step)) % 3
-		str := func(s string) *string { return &s }
-		dialog := []preset.ContextItem{{Role: "dialog", Name: m.title}}
-		switch m.focus {
-		case msgCopy:
-			label := nvdalocale.T(loc, "", "&Copy")
-			name, _ := stripAccel(label)
-			fe := &preset.FocusedElement{Role: str("button"), Name: str(name), NodeID: 501, Context: dialog}
-			fe.KeyShortcuts = accelOf(label)
-			sayNVDA(a, preset.AnnounceNVDA(loc, settingsOf(a), fe, &preset.FocusedElement{Context: dialog})...)
-		case msgClose:
-			fe := &preset.FocusedElement{Role: str("button"), Name: str(nvdalocale.T(loc, "", "Close")), NodeID: 502, Context: dialog}
-			sayNVDA(a, preset.AnnounceNVDA(loc, settingsOf(a), fe, &preset.FocusedElement{Context: dialog})...)
-		default:
-			// Back in the document: its name and role, then its line.
-			sayNVDA(a, m.title, tr(a, "document"))
-			if len(m.lines) > 0 {
-				sayNVDA(a, m.lines[m.line])
-			}
-		}
+		sayMessageFocus(a, m, false)
 		return "NVDA's message window: focus moved."
 	case (k.base == "Enter" || k.base == "Space") && k.plain() && m.focus != msgDocument:
 		if m.focus == msgCopy {

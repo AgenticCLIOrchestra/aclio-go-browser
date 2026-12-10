@@ -1122,6 +1122,7 @@ func navigatorDevInfo(a *announcer, st *nvdaState) (string, error) {
 	} else {
 		text = fmt.Sprintf("INFO - %s (%s) - MainThread (%d):\nNo developer info for navigator object\n", devInfoCodePath, hms, devInfoNVDAThread)
 	}
+	st.logText += text
 	openLogViewer(a, text)
 	return "NVDA logged developer info for its navigator object (its role, states, IAccessible2 role, states, attributes and relations, as Chrome exposes them) and opened its Log Viewer on it, a window of its own: keys go to its read-only text (Up and Down arrow read its lines), Escape closes it.", nil
 }
@@ -1142,6 +1143,13 @@ func openLogViewer(a *announcer, text string) {
 	was := st.onDemand
 	st.onDemand = false
 	defer func() { st.onDemand = was }()
+	sayLogViewer(a, m)
+}
+
+// sayLogViewer says the Log Viewer m as focus lands in it: the foreground
+// window's title, then the focused edit (its role and states) and its line
+// at the caret.
+func sayLogViewer(a *announcer, m *browseableMsg) {
 	sayNVDA(a, logViewerTitle)
 	// controlTypes' states are spoken in value order: READONLY before
 	// MULTILINE; FOCUSABLE and FOCUSED aren't spoken on focus.
