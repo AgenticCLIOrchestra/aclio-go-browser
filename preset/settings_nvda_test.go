@@ -196,6 +196,9 @@ func TestValidateNVDASettings(t *testing.T) {
 		"toggleignoreBlankLinesForReportLineIndentation", "toggleReportParagraphIndentation", "toggleReportLinkType",
 		"cycleSpeechAutomaticLanguageSwitching", "toggleDelayedCharacterDescriptions", "toggleReportCLDR",
 		"toggleMouseTextResolution", "cycleParagraphStyle",
+		// Settings that change nothing said in a page (NVDAInertSettings).
+		"toggleReportEmphasis", "toggleReportStyle", "toggleReportPage", "toggleReportLineNumber",
+		"toggleReportLineSpacing", "toggleReportCellBorders", "toggleReportComments",
 		// The keyboard layout, the session's (not one of NVDASettings).
 		"toggleKeyboardLayout",
 		// Its setting is NVDASettings.SimpleReviewMode.
@@ -221,8 +224,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 50 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 50", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 57 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 57", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -233,6 +236,13 @@ func TestValidateNVDASettings(t *testing.T) {
 		{"toggleReportLinks", "Toggles on and off the reporting of links", "", true, false},
 		{"toggleSimpleReviewMode", "Toggles simple review mode on and off", "", true, false},
 		{"toggleKeyboardLayout", "Toggles between desktop and laptop keyboard layout", "", true, false},
+		{"toggleReportEmphasis", "Toggles on and off the reporting of emphasis", "", true, false},
+		{"toggleReportStyle", "Toggles on and off the reporting of style changes", "", true, false},
+		{"toggleReportPage", "Toggles on and off the reporting of pages", "", true, false},
+		{"toggleReportLineNumber", "Toggles on and off the reporting of line numbers", "", true, false},
+		{"toggleReportLineSpacing", "Toggles on and off the reporting of line spacing", "", true, false},
+		{"toggleReportCellBorders", "Cycles through the cell border reporting settings", "", true, false},
+		{"toggleReportComments", "Toggles on and off the reporting of comments", "", true, false},
 		{"reportReviewCursorLocation", "Reports information about the location of the text at the review cursor, or location of the navigator object if there is no text under review cursor.", "", false, true},
 		{"reportCurrentNavigatorObjectLocation", "Reports information about the location of the current navigator object.", "", false, true},
 		{"reportCaretLocation", "Reports information about the location of the text at the caret, or location of the currently focused object if there is no caret.", "", false, true},
@@ -299,19 +309,15 @@ func TestValidateNVDASettings(t *testing.T) {
 		"lower case toggle":      {map[string]string{"kb:j": "togglereportlinks"}, "unknown script"},
 		"script_ prefix":         {map[string]string{"kb:j": "script_toggleReportLinks"}, "unknown script"},
 		"bound global":           {map[string]string{"kb:j": "toggleReportDynamicContentChanges"}, "unknown script"},
-		"emphasis":               {map[string]string{"kb:j": "toggleReportEmphasis"}, "isn't simulated"},
-		"style":                  {map[string]string{"kb:j": "toggleReportStyle"}, "isn't simulated"},
-		"page":                   {map[string]string{"kb:j": "toggleReportPage"}, "isn't simulated"},
-		"line number":            {map[string]string{"kb:j": "toggleReportLineNumber"}, "isn't simulated"},
-		"line spacing":           {map[string]string{"kb:j": "toggleReportLineSpacing"}, "isn't simulated"},
-		"cell borders":           {map[string]string{"kb:j": "toggleReportCellBorders"}, "isn't simulated"},
-		"comments":               {map[string]string{"kb:j": "toggleReportComments"}, "isn't simulated"},
 		"speaking by unit":       {map[string]string{"kb:j": "toggleSpeakingOnNavigatingByUnit"}, "isn't simulated"},
 		"mouse audio":            {map[string]string{"kb:j": "toggleMouseAudioCoordinates"}, "isn't simulated"},
 		"magnifier follow mouse": {map[string]string{"kb:j": "toggleFollowMouse"}, "magnifier"},
 		"braille spelling":       {map[string]string{"kb:j": "toggleReportSpellingErrorsInBraille"}, "braille"},
 		"ocr":                    {map[string]string{"kb:j": "cycleOcrLanguage"}, "OCR"},
 		"remote":                 {map[string]string{"kb:j": "toggleRemoteMute"}, "Remote Access"},
+		"speech viewer":          {map[string]string{"kb:j": "toggleSpeechViewer"}, "Speech Viewer"},
+		"braille viewer":         {map[string]string{"kb:j": "toggleBrailleViewer"}, "braille"},
+		"magnifier tracking":     {map[string]string{"kb:j": "cycleTrackingModes"}, "magnifier"},
 		// Settings panels whose settings aren't simulated.
 		"vision panel":       {map[string]string{"kb:j": "activateVisionSettingsDialog"}, "settings panel"},
 		"ocr panel":          {map[string]string{"kb:j": "activateWindowsOCRSettings"}, "settings panel"},
@@ -409,6 +415,38 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	// is NVDAMaxLineLengthUnbounded here.
 	if n := NVDAMaxLineLengthOf(NVDASettings{MaxLineLength: NVDAMaxLineLengthUnbounded}); n != 0 {
 		t.Errorf("unbounded line length = %d, want NVDA's 0", n)
+	}
+	// The settings that change nothing said (NVDAInertSettings), configSpec's
+	// defaults: capPitchChange 30, multiPressTimeout 500, indentToneDuration
+	// 40, reportCellBorders 0, reportPage, reportComments, reportBookmarks,
+	// reportHelpBalloons on, reportEmphasis, reportStyle, reportLineNumber,
+	// reportLineSpacing, reportTooltips off, both speech dictionaries on.
+	for k, want := range map[NVDAInertSetting]int{
+		NVDACapPitchChange: 30, NVDAMultiPressTimeout: 500, NVDAIndentToneDuration: 40, NVDAReportCellBorders: 0,
+		NVDAReportPage: 1, NVDAReportComments: 1, NVDAReportBookmarks: 1, NVDAReportHelpBalloons: 1,
+		NVDAReportEmphasis: 0, NVDAReportStyle: 0, NVDAReportLineNumber: 0, NVDAReportLineSpacing: 0, NVDAReportTooltips: 0,
+		NVDAReportSmallCaps: 0, NVDADetectFormatAfterCursor: 0, NVDATrustVoiceLanguage: 1, NVDAUseSpellingFunctionality: 1,
+		NVDAHandleInjectedKeys: 1, NVDAReportMouseShapeChanges: 0, NVDAAudioCoordinatesOnMouseMove: 0,
+		NVDAAudioCoordinatesBrightness: 0, NVDAIgnoreInjectedMouseInput: 0, NVDAGuessPositionInfo: 0,
+		NVDAReportBackgroundProgressBars: 0, NVDAReportAutoSuggestionsWithSound: 1, NVDASpeechDictionaries: 0b11,
+		NVDAWordSegmentationStandard: 0, NVDALanguage: 0, NVDASaveConfigurationOnExit: 1, NVDAAskToExit: 1,
+		NVDAPlayStartAndExitSounds: 1, NVDAAutoCheckForUpdates: 1, NVDAUpdateStartupNotify: 1, NVDAPreventDisplayTurningOff: 1,
+	} {
+		if got := NVDAInertOf(d, k); got != want || NVDAInertDefault(k) != want {
+			t.Errorf("NVDAInertOf(NVDADefaults(), %s) = %d (default %d), want %d", k, got, NVDAInertDefault(k), want)
+		}
+	}
+	// Set, a value holds; set back to the default, the settings equal
+	// NVDADefaults again; a copy keeps its own.
+	s := NVDADefaults()
+	SetNVDAInert(&s, NVDAReportEmphasis, 1)
+	c := s
+	SetNVDAInert(&c, NVDAReportEmphasis, 0)
+	if NVDAInertOf(s, NVDAReportEmphasis) != 1 || NVDAInertOf(c, NVDAReportEmphasis) != 0 {
+		t.Errorf("emphasis %d, its copy %d; want 1, 0", NVDAInertOf(s, NVDAReportEmphasis), NVDAInertOf(c, NVDAReportEmphasis))
+	}
+	if !reflect.DeepEqual(c, NVDADefaults()) {
+		t.Error("set back to its default, the settings differ from NVDADefaults")
 	}
 }
 

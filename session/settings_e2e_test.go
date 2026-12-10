@@ -171,6 +171,45 @@ func TestE2EDocumentFormattingSettings(t *testing.T) {
 	if !reflect.DeepEqual(voOn, voOff) {
 		t.Errorf("VoiceOver %q with revisions on, %q off", voOn, voOff)
 	}
+
+	// The settings NVDA reads nothing of in a Chrome page
+	// (preset.NVDAInertSettings: emphasis, style, pages, line numbers, line
+	// spacing, cell borders, comments, …): each away from its default, NVDA
+	// and VoiceOver say the same as with NVDA's defaults, line by line.
+	do(t, b, js(`document.body.innerHTML = '<h1 style="line-height: 2">Title</h1>'
+		+ '<p>Some <em>stressed</em> and <strong>strong</strong> <small style="font-variant: small-caps">caps</small> text</p>'
+		+ '<table style="border: 2px solid red"><tr><th>Head</th></tr><tr><td style="border: 1px dashed blue">Cell</td></tr></table>'
+		+ '<p title="tip"><a href="/x" title="A tooltip">Link</a> <span aria-label="note" role="comment">noted</span></p>'`))
+	TakeAnnouncements(b)
+	readAll := func() ([][]string, [][]string) {
+		t.Helper()
+		var nvdaLines, voLines [][]string
+		browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+		for _, k := range []string{"Control+Home", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown"} {
+			nvda, vo, _ := browseStep(t, b, press(k))
+			nvdaLines, voLines = append(nvdaLines, nvda), append(voLines, vo)
+		}
+		browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+		return nvdaLines, voLines
+	}
+	SetNVDASettings(b, nil)
+	nvdaDefault, voDefault := readAll()
+	s = preset.NVDADefaults()
+	for k, v := range map[preset.NVDAInertSetting]int{
+		preset.NVDAReportEmphasis: 1, preset.NVDAReportStyle: 1, preset.NVDAReportPage: 0, preset.NVDAReportLineNumber: 1,
+		preset.NVDAReportLineSpacing: 1, preset.NVDAReportCellBorders: 2, preset.NVDAReportComments: 0, preset.NVDAReportBookmarks: 0,
+		preset.NVDAReportSmallCaps: 1, preset.NVDADetectFormatAfterCursor: 1, preset.NVDAReportTooltips: 1,
+		preset.NVDAReportHelpBalloons: 0, preset.NVDAGuessPositionInfo: 1, preset.NVDAIndentToneDuration: 500,
+		preset.NVDACapPitchChange: -50, preset.NVDAUseSpellingFunctionality: 0, preset.NVDATrustVoiceLanguage: 0,
+		preset.NVDASpeechDictionaries: 0, preset.NVDAWordSegmentationStandard: 3, preset.NVDAMultiPressTimeout: 100,
+	} {
+		preset.SetNVDAInert(&s, k, v)
+	}
+	SetNVDASettings(b, &s)
+	nvdaInert, voInert := readAll()
+	if !reflect.DeepEqual(nvdaInert, nvdaDefault) || !reflect.DeepEqual(voInert, voDefault) {
+		t.Errorf("inert settings changed what is said: NVDA %q (VoiceOver %q), with the defaults %q (%q)", nvdaInert, voInert, nvdaDefault, voDefault)
+	}
 }
 
 // Browse mode settings: with the audio indication off NVDA says the mode;
@@ -205,6 +244,29 @@ func TestE2EBrowseModeSettings(t *testing.T) {
 	if typed, err := b.active.Evaluate(`() => document.getElementById('k').textContent`); err != nil || !strings.HasSuffix(typed.(string), "z") {
 		t.Errorf("page saw %q (%v), want z", typed, err)
 	}
+
+	// The panel (NVDA+Control+B): Touch navigation elements is disabled on
+	// a Windows without touch, so neither Tab nor its access key, Alt+O,
+	// reaches it; Native selection mode is the last control before OK.
+	browseStep(t, b, press("NVDA+Control+B"))
+	if nvda, vo, results := browseStep(t, b, press("Alt+o")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "no control has that access key") {
+		t.Errorf("Alt+O: NVDA %q (VoiceOver %q), results %q; want nothing said", nvda, vo, results)
+	}
+	var last []string
+	for range 30 {
+		nvda, _, _ := browseStep(t, b, press("Tab"))
+		if slices.Contains(nvda, "Touch navigation elements:") {
+			t.Errorf("Tab reached Touch navigation elements: %q", nvda)
+		}
+		if reflect.DeepEqual(nvda, []string{"OK", "button"}) {
+			break
+		}
+		last = nvda
+	}
+	if len(last) == 0 || last[0] != "Native selection mode on page load" {
+		t.Errorf("before OK: NVDA %q, want Native selection mode on page load", last)
+	}
+	browseStep(t, b, press("Escape"))
 
 	// virtualBuffers.linesPerPage: Page Down / Page Up move 25 lines by
 	// default, 5 set; maxLineLength: a line holds 100 characters by
@@ -298,7 +360,7 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 	// tabTo tabs through the dialog to the control labelled label.
 	tabTo := func(label string) {
 		t.Helper()
-		for range 40 {
+		for range 80 {
 			nvda, vo, _ := browseStep(t, b, press("Tab"))
 			if len(vo) != 0 {
 				t.Errorf("VoiceOver heard the dialog: %q", vo)
@@ -331,6 +393,19 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 	if got, want := articles("Enter"), []string{"article", "Hello"}; !reflect.DeepEqual(got, want) || !NVDASettings(b).ReportArticles {
 		t.Errorf("Enter: the top line %q, want %q (articles %v)", got, want, NVDASettings(b).ReportArticles)
 	}
+	// Emphasis (Alt+M, shared with Frames: focus moves to it), ticked and
+	// saved, changes nothing said in the page: back into the article from
+	// below, NVDA says it as before.
+	browseStep(t, b, press("ArrowDown"))
+	browseStep(t, b, press("NVDA+Control+D"))
+	if nvda, vo, _ := browseStep(t, b, press("Alt+m")); !reflect.DeepEqual(nvda, []string{"Emphasis", "check box", "not checked", "Alt plus M"}) || len(vo) != 0 {
+		t.Errorf("Alt+M: NVDA %q (VoiceOver %q)", nvda, vo)
+	}
+	browseStep(t, b, press("Space"), press("Enter"))
+	if nvda, _, _ := browseStep(t, b, press("Control+Home")); !reflect.DeepEqual(nvda, []string{"article", "Hello"}) ||
+		preset.NVDAInertOf(NVDASettings(b), preset.NVDAReportEmphasis) != 1 {
+		t.Errorf("emphasis on: the top line %q, want article, Hello (emphasis %d)", nvda, preset.NVDAInertOf(NVDASettings(b), preset.NVDAReportEmphasis))
+	}
 
 	nvda, vo, _ := browseStep(t, b, press("NVDA+Control+B"))
 	if len(nvda) < 2 || nvda[0] != "NVDA Settings: Browse Mode (normal configuration)" || len(vo) != 0 {
@@ -349,10 +424,10 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 		t.Errorf("Tab onto the field: mode %q, want browse", got)
 	}
 
-	// NVDA+Control+V, K and M open the Speech, Keyboard and Mouse panels,
-	// none of them "not simulated"; VoiceOver hears none of it.
+	// NVDA+Control+G, V, K and M open the General, Speech, Keyboard and
+	// Mouse panels, none of them "not simulated"; VoiceOver hears none of it.
 	for _, c := range []struct{ key, title string }{
-		{"NVDA+Control+V", "Speech"}, {"NVDA+Control+K", "Keyboard"}, {"NVDA+Control+M", "Mouse"},
+		{"NVDA+Control+G", "General"}, {"NVDA+Control+V", "Speech"}, {"NVDA+Control+K", "Keyboard"}, {"NVDA+Control+M", "Mouse"},
 	} {
 		nvda, vo, results := browseStep(t, b, press(c.key))
 		want := []string{"NVDA Settings: " + c.title + " (normal configuration)", "dialog", c.title, "property page"}

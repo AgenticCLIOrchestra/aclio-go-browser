@@ -278,6 +278,11 @@ type nvdaState struct {
 	speech      preset.NVDASpeechMode
 	speechCycle []preset.NVDASpeechMode
 	onDemand    bool
+	// logon is whether NVDA starts after sign-in and during sign-in, as the
+	// General panel's check boxes set them (config.setStartAfterLogon and
+	// setStartOnLogonScreen: Windows' registry, not NVDA's configuration,
+	// so NVDA+Control+R leaves them).
+	logon logonSettings
 	// modes are the modes the preset allows (nil: all, see SetNVDAModes):
 	// a key doesn't enter one it leaves out, as nvdaChangeMode can't.
 	modes []action.NVDAMode
@@ -1845,9 +1850,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		openElementsList(a, buf)
 		return handled("NVDA opened its Elements List: keys go to it (Tab between its controls, arrows in the tree, type to search or, in the filter field, to filter; Enter activates or moves to the element, Escape closes it).")
 	}
-	// NVDA+Control+V, K, M, O, B and D open NVDA's settings dialog on its
-	// Speech, Keyboard, Mouse, Object Presentation, Browse Mode and Document
-	// Formatting panels, in every mode.
+	// NVDA+Control+G, V, K, M, O, B and D open NVDA's settings dialog on its
+	// General, Speech, Keyboard, Mouse, Object Presentation, Browse Mode and
+	// Document Formatting panels, in every mode.
 	if kind, ok := settingsPanelKey(k); ok {
 		openSettingsPanel(a, kind)
 		return handled(settingsPanelOpened(kind))

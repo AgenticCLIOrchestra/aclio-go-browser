@@ -108,6 +108,18 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		{"toggleDelayedCharacterDescriptions", "delayed character descriptions on", func(s preset.NVDASettings) bool { return s.DelayedCharacterDescriptions }},
 		{"toggleReportCLDR", "report CLDR characters off", func(s preset.NVDASettings) bool { return !s.CLDRSymbols }},
 		{"toggleReportCLDR", "report CLDR characters on", func(s preset.NVDASettings) bool { return s.CLDRSymbols }},
+		// Settings that change nothing said in a page: only the message.
+		{"toggleReportEmphasis", "report emphasis on", func(s preset.NVDASettings) bool { return preset.NVDAInertOf(s, preset.NVDAReportEmphasis) == 1 }},
+		{"toggleReportEmphasis", "report emphasis off", func(s preset.NVDASettings) bool { return preset.NVDAInertOf(s, preset.NVDAReportEmphasis) == 0 }},
+		{"toggleReportStyle", "report style on", func(s preset.NVDASettings) bool { return preset.NVDAInertOf(s, preset.NVDAReportStyle) == 1 }},
+		{"toggleReportPage", "report pages off", func(s preset.NVDASettings) bool { return preset.NVDAInertOf(s, preset.NVDAReportPage) == 0 }},
+		{"toggleReportLineNumber", "report line numbers on", func(s preset.NVDASettings) bool { return preset.NVDAInertOf(s, preset.NVDAReportLineNumber) == 1 }},
+		{"toggleReportLineSpacing", "report line spacing on", func(s preset.NVDASettings) bool { return preset.NVDAInertOf(s, preset.NVDAReportLineSpacing) == 1 }},
+		{"toggleReportComments", "report comments off", func(s preset.NVDASettings) bool { return preset.NVDAInertOf(s, preset.NVDAReportComments) == 0 }},
+		// reportCellBorders: off (the default), styles, both, and back.
+		{"toggleReportCellBorders", "Report cell borders Styles", func(s preset.NVDASettings) bool { return preset.NVDAInertOf(s, preset.NVDAReportCellBorders) == 1 }},
+		{"toggleReportCellBorders", "Report cell borders Both Colors and Styles", func(s preset.NVDASettings) bool { return preset.NVDAInertOf(s, preset.NVDAReportCellBorders) == 2 }},
+		{"toggleReportCellBorders", "Report cell borders Off", func(s preset.NVDASettings) bool { return preset.NVDAInertOf(s, preset.NVDAReportCellBorders) == 0 }},
 		// fontAttributeReporting: off, speech, braille, speech and braille.
 		{"toggleReportFontAttributes", "Speak font attributes", func(s preset.NVDASettings) bool { return s.ReportFontAttributes }},
 		{"toggleReportFontAttributes", "Braille font attributes", func(s preset.NVDASettings) bool { return !s.ReportFontAttributes }},

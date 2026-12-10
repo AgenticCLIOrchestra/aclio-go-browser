@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.240.0] - 2026-12-10
+
+### Added
+- NVDA's settings dialog has the controls it left out, at NVDA's places, with NVDA's labels, access keys and `configSpec` defaults (`gui/settingsDialogs.py`, through NVDA's catalogue in its language), so Tab and Alt plus an access key go through a panel as in NVDA. Most change nothing said in a page: with Chrome's IA2, NVDA reads none of them (`reportEmphasis`, say, is fed only by `virtualBuffers/MSHTML.py`). They are `preset.NVDAInertSettings` (`preset.NVDAInertOf`, `preset.SetNVDAInert`, `preset.NVDAInertDefault`; not in the preset's JSON): they hold their value while the dialog is open, OK applies them, NVDA+Control+C saves and NVDA+Control+R reverts them
+  - Speech: Trust voice's language when processing characters and symbols, Speech dictionaries (a check list: Default Dictionary and the voice's, "Voice dictionary (oneCore-Microsoft David - English (United States).dic)" for the synth settings ring's voice), Capital pitch change percentage (-100 to 100, 30), Use spelling functionality if supported
+  - Keyboard: Handle keys from other applications, Multiple key press timeout (ms) (100 to 20000, 500). Mouse: Report mouse shape changes, Play audio coordinates when mouse moves, Brightness controls audio coordinates volume, Ignore mouse input from other applications
+  - Object Presentation: Report tooltips, Report notifications, Guess object position information when unavailable, Report background progress bars, Play a sound when auto-suggestions appear
+  - Document Formatting: Small Caps, Emphasis, Style, Comments, Bookmarks, Spelling or grammar errors, Pages, Line numbers, Indent tone duration (ms) (10 to 2000, 40; enabled with tones for line indentation), Line spacing, Cell borders (Off / Styles / Both Colors and Styles), Report formatting changes after the cursor (can cause a lag). Spelling or grammar errors is a check list (Speech, Sound, Braille) of `ReportSpellingErrors` and `SpellingErrorReport`, which are simulated, so it does change what is said
+  - Document Navigation: Word Segmentation Standard (Default (Automatic) / Automatic / Chinese / Unicode (ICU) / Legacy (Uniscribe))
+  - General, which NVDA+Control+G (`activateGeneralSettingsDialog`) now opens, focus on its first control: NVDA Language (requires restart) (User default, then NVDA's locales that have an `nvda.mo` as "{desc}, {lc}", Windows' English names, low confidence), Save configuration when exiting NVDA, Show exit options when exiting NVDA, Play sounds when starting or exiting NVDA, Start NVDA after I sign in and Use NVDA during sign-in (Windows' registry, so NVDA+Control+R leaves them), the Use currently saved settings during sign-in and on secure screens button, Automatically check for updates to NVDA, Notify for pending update on startup, the Update mirror group's read-only text box ("No mirror") and Change... button, Prevent display from turning off during say all or reading with braille. The two buttons open windows that aren't simulated: pressing one does nothing
+  - Browse Mode: Touch navigation elements, disabled as NVDA has it on a Windows without touch, so Tab and Alt+O pass it
+  - Still left out: the Synthesizer group and the voice's own settings, Keep search history, the Advanced panel's other controls and the other categories' controls
+- `NVDASettings.Gestures` accepts toggleReportEmphasis, toggleReportStyle, toggleReportPage, toggleReportLineNumber, toggleReportLineSpacing, toggleReportComments and toggleReportCellBorders, no longer refused as "its setting isn't simulated". Each changes its inert setting and says `globalCommands.py`'s message ("report emphasis on" / "report emphasis off", "report style", "report pages", "report line numbers", "report line spacing", "report comments"; "Report cell borders Off" / "Styles" / "Both Colors and Styles", cycling), input help saying its description. Braille, the magnifier, OCR, Remote Access, the Speech Viewer and the rest stay refused
+- `TestSettingsPanelTabOrder` and `TestSettingsPanelInert` cover the dialog; `TestSettingsPanel`, `TestSettingKeysGlobalGestures`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestE2ENVDASettingsPanels`, `TestE2EDocumentFormattingSettings`, `TestE2EBrowseModeSettings`, `TestE2ENVDACustomGlobalGestures` and `TestE2ENVDACustomGlobalGesturesReports` are extended. VoiceOver reads neither `NVDASettings` nor NVDA's dialog: its feed is unchanged. The README (NVDA's settings, the bound global scripts) and the agent guide (`agent/SCREEN_READER.md`) are updated
+
 ## [0.239.1] - 2026-12-10
 
 ### Fixed
@@ -3052,6 +3067,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.240.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.239.1...v0.240.0
 [0.239.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.239.0...v0.239.1
 [0.239.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.238.1...v0.239.0
 [0.238.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.238.0...v0.238.1

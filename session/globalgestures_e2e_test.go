@@ -22,7 +22,7 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
 	do(t, b, js(`document.body.innerHTML = '<h1>Top</h1>'
-		+ '<p>Intro</p>'
+		+ '<p>Intro <em>stressed</em></p>'
 		+ '<p>See <a href="/docs">the docs</a> now</p>'
 		+ '<p>Go <a href="/home">home</a> please</p>'
 		+ '<p><input aria-label="Name"></p>'`))
@@ -30,6 +30,7 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	s.Gestures = map[string]string{
 		"kb:nvda+alt+l": "toggleReportLinks", "kb:j": "toggleReportLinks", "kb:h": "toggleReportHeadings",
 		"kb:NVDA+shift+j": "toggleKeyboardLayout",
+		"kb:nvda+alt+e":   "toggleReportEmphasis", "kb:nvda+alt+b": "toggleReportCellBorders", "kb:nvda+alt+g": "toggleReportPage",
 	}
 	SetNVDASettings(b, &s)
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"), press("ArrowDown"))
@@ -89,6 +90,8 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	}{
 		{"NVDA+Alt+l", []string{"NVDA plus alt plus l", "Toggles on and off the reporting of links"}},
 		{"NVDA+Shift+j", []string{"NVDA plus shift plus j", "Toggles between desktop and laptop keyboard layout"}},
+		{"NVDA+Alt+e", []string{"NVDA plus alt plus e", "Toggles on and off the reporting of emphasis"}},
+		{"NVDA+Alt+b", []string{"NVDA plus alt plus b", "Cycles through the cell border reporting settings"}},
 		{"h", []string{"h", "moves to the next heading"}},
 		{"j", []string{"j"}},
 		// Trapped (script_trapNonCommandGesture), J has a script: no "J"
@@ -107,6 +110,37 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	if NVDAKeyboardLayout(b) != preset.NVDAKeyboardDesktop {
 		t.Error("input help toggled the keyboard layout")
 	}
+
+	// The scripts whose settings change nothing said in a page: each says
+	// its message (globalCommands.py's), and the line with emphasis reads as
+	// it did, for NVDA and VoiceOver alike.
+	if preset.NVDAInertOf(NVDASettings(b), preset.NVDAReportEmphasis) != 0 {
+		t.Error("input help toggled report emphasis")
+	}
+	readIntro := func() ([]string, []string) {
+		t.Helper()
+		browseStep(t, b, press("Control+Home"))
+		nvda, vo, _ := browseStep(t, b, press("ArrowDown"))
+		return nvda, vo
+	}
+	nvdaBefore, voBefore := readIntro()
+	for i, c := range []struct{ key, want string }{
+		{"NVDA+Alt+e", "report emphasis on"}, {"NVDA+Alt+g", "report pages off"},
+		{"NVDA+Alt+b", "Report cell borders Styles"}, {"NVDA+Alt+b", "Report cell borders Both Colors and Styles"},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, []string{c.want}) || len(vo) != 0 {
+			t.Errorf("%d: %s: NVDA %q (VoiceOver %q), want %q", i, c.key, nvda, vo, c.want)
+		}
+	}
+	if s := NVDASettings(b); preset.NVDAInertOf(s, preset.NVDAReportEmphasis) != 1 || preset.NVDAInertOf(s, preset.NVDAReportPage) != 0 ||
+		preset.NVDAInertOf(s, preset.NVDAReportCellBorders) != 2 {
+		t.Errorf("after the toggles: emphasis %d, pages %d, cell borders %d; want 1, 0, 2", preset.NVDAInertOf(s, preset.NVDAReportEmphasis),
+			preset.NVDAInertOf(s, preset.NVDAReportPage), preset.NVDAInertOf(s, preset.NVDAReportCellBorders))
+	}
+	if nvdaAfter, voAfter := readIntro(); len(nvdaBefore) == 0 || !reflect.DeepEqual(nvdaAfter, nvdaBefore) || !reflect.DeepEqual(voAfter, voBefore) {
+		t.Errorf("the line with emphasis: NVDA %q (VoiceOver %q) after the toggles, %q (%q) before", nvdaAfter, voAfter, nvdaBefore, voBefore)
+	}
+	browseStep(t, b, press("NVDA+Alt+e"))
 
 	// In focus mode, in a text field, J toggles too and types nothing.
 	browseStep(t, b, press("e"), press("Enter"))
@@ -148,6 +182,7 @@ func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 		"kb:nvda+alt+o": "reportFocusObjectLocation", "kb:nvda+alt+v": "reportCaretLocation",
 		"kb:nvda+alt+b": "reportCurrentNavigatorObjectLocation", "kb:nvda+alt+w": "reportReviewCursorLocation",
 		"kb:nvda+alt+a": "activateAdvancedSettings",
+		"kb:nvda+alt+x": "toggleReportComments",
 	}
 	SetNVDASettings(b, &s)
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
@@ -214,8 +249,15 @@ func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+s")); len(nvda) != 0 || NVDASettings(b).SimpleReviewMode {
 		t.Errorf("on-demand, toggleSimpleReviewMode: NVDA %q, simple review mode %v", nvda, NVDASettings(b).SimpleReviewMode)
 	}
+	// toggleReportComments isn't speakOnDemand either: it toggles silently.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+x")); len(nvda) != 0 || preset.NVDAInertOf(NVDASettings(b), preset.NVDAReportComments) != 0 {
+		t.Errorf("on-demand, toggleReportComments: NVDA %q, comments %d", nvda, preset.NVDAInertOf(NVDASettings(b), preset.NVDAReportComments))
+	}
 	b.nvda.speech = preset.NVDASpeechTalk
 	browseStep(t, b, press("NVDA+Alt+s"))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+x")); !reflect.DeepEqual(nvda, []string{"report comments on"}) {
+		t.Errorf("toggleReportComments: NVDA %q, want report comments on", nvda)
+	}
 	// The Review Cursor panel opens; Escape cancels it.
 	browseStep(t, b, press("NVDA+Alt+r"))
 	if d := b.nvda.settingsPanel; d == nil || d.kind != panelReviewCursor {

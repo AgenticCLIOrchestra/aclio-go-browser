@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -72,9 +73,9 @@ func TestSettingsPanel(t *testing.T) {
 		t.Errorf("OK changed more than the controls changed: %+v", s)
 	}
 
-	// Escape drops the changes.
+	// Escape drops the changes. Report tooltips comes first, off.
 	open(a, panelObjectPresentation)
-	if got, want := step(a, "Space"), []string{"not checked"}; !reflect.DeepEqual(got, want) {
+	if got, want := step(a, "Space"), []string{"checked"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("object presentation Space: %q, want %q", got, want)
 	}
 	// Focus mode with an announced element, so closing needs no page.
@@ -83,7 +84,7 @@ func TestSettingsPanel(t *testing.T) {
 	if a.nvda.settingsPanel != nil {
 		t.Error("still open after Escape")
 	}
-	if !a.nvda.settings.ReportKeyboardShortcuts {
+	if preset.NVDAInertOf(a.nvda.settings, preset.NVDAReportTooltips) != 0 {
 		t.Error("Escape saved the change")
 	}
 
@@ -171,6 +172,9 @@ func TestSettingsPanel(t *testing.T) {
 		t.Errorf("speech Alt+L: %q, want %q", got, want)
 	}
 	step(a, "ArrowDown")
+	if got, want := step(a, "Tab"), []string{"Trust voice's language when processing characters and symbols", "check box", "checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("speech trust voice's language: %q, want %q", got, want)
+	}
 	// Unicode normalization disabled: Report 'Normalized' is too.
 	if got, want := step(a, "Tab"), []string{"Unicode normalization", "combo box", "Default (Enabled)", "collapsed", "Alt plus Z"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("speech normalization: %q, want %q", got, want)
@@ -268,14 +272,18 @@ func TestSettingsPanel(t *testing.T) {
 	// without saying it again.
 	if got, want := open(a, panelMouse), []string{
 		"NVDA Settings: Mouse (normal configuration)", "dialog", "Mouse", "property page",
-		"Enable mouse tracking", "check box", "checked", "Alt plus T",
+		"Report mouse shape changes", "check box", "not checked", "Alt plus S",
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf("mouse open: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Tab"), []string{"Enable mouse tracking", "check box", "checked", "Alt plus T"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("mouse Tab: %q, want %q", got, want)
 	}
 	step(a, "Tab")
 	if got, want := step(a, "ArrowLeft"), []string{"line"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("text unit ArrowLeft: %q, want %q", got, want)
 	}
+	step(a, "Shift+Tab")
 	step(a, "Shift+Tab")
 	if got, want := step(a, "Shift+Tab"), []string{"Categories:", "list", "Alt plus C", "Mouse", "9 of 20"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Shift+Tab to the categories: %q, want %q", got, want)
@@ -327,8 +335,8 @@ func TestSettingsPanel(t *testing.T) {
 	step(a, "Space")
 	a.last = &preset.FocusedElement{}
 	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
-	if s := a.nvda.settings; !s.MouseTracking || s.FollowFocus {
-		t.Errorf("Escape saved: mouse tracking %v, follow focus %v", s.MouseTracking, s.FollowFocus)
+	if s := a.nvda.settings; preset.NVDAInertOf(s, preset.NVDAReportMouseShapeChanges) != 0 || s.FollowFocus {
+		t.Errorf("Escape saved: mouse shape changes %d, follow focus %v", preset.NVDAInertOf(s, preset.NVDAReportMouseShapeChanges), s.FollowFocus)
 	}
 
 	// Advanced, the last category: its warning check box (unchecked), the
@@ -427,6 +435,213 @@ func TestSettingsPanel(t *testing.T) {
 	saveAndClose(a)
 	if !reflect.DeepEqual(a.nvda.settings, preset.NVDADefaults()) {
 		t.Errorf("Advanced with the warning box unchecked saved: %+v", a.nvda.settings)
+	}
+}
+
+// Each panel's controls Tab reaches with NVDA's defaults, in
+// gui/settingsDialogs.py's order, with its labels and access keys ("&").
+func TestSettingsPanelTabOrder(t *testing.T) {
+	for kind, want := range map[settingsPanelKind][]string{
+		panelGeneral: {"NVDA &Language (requires restart):", "&Save configuration when exiting NVDA",
+			"Sho&w exit options when exiting NVDA", "&Play sounds when starting or exiting NVDA", "St&art NVDA after I sign in",
+			"Use NVDA during sign-in (requires administrator privileges)",
+			"Use currently saved settings during sign-in and on secure screens (requires administrator privileges)",
+			"Automatically check for &updates to NVDA", "Notify for &pending update on startup", "", "Change...",
+			"Prevent &display from turning off during say all or reading with braille"},
+		panelSpeech: {"Automatic language switching (when supported)", "Automatic dialect switching (when supported)",
+			"Report lan&guage changes while reading", "Report when switching to language is not s&upported by synthesizer",
+			"Punctuation/symbol &level:", "Trust voice's language when processing characters and symbols", "Unicode normali&zation",
+			"Say all reads by", "Report '&Normalized' when navigating by character", "E&xtra dictionaries for character and symbol processing:",
+			"&Delayed descriptions for characters on cursor movement", "Sp&eech dictionaries:", "Capital pitch change percentage",
+			"Say &cap before capitals", "&Beep for capitals", "Use &spelling functionality if supported",
+			"Speak selected &text if it has fewer characters than", speechModesLabel},
+		panelKeyboard: {"&Keyboard layout:", "&Select NVDA Modifier Keys", "Speak typed &characters:", "Speak typed &words:",
+			"Speech &interrupt for typed characters", "Speech i&nterrupt for Enter key", "Allow skim &reading in Say All",
+			"&Beep if typing lowercase letters when caps lock is on", "Speak c&ommand keys", "Play sound for &spelling errors while typing",
+			"Handle keys from other &applications", "&Multiple key press timeout (ms):"},
+		panelMouse: {"Report mouse &shape changes", "Enable mouse &tracking", "Text &unit resolution:", "Report &object when mouse enters it",
+			"&Play audio coordinates when mouse moves", "&Brightness controls audio coordinates volume", "Ignore mouse input from other &applications"},
+		panelObjectPresentation: {"Report &tooltips", "Report &notifications", "Report object shortcut &keys",
+			"Report object &position information", "&Guess object position information when unavailable",
+			"Report when objects support &multiple selection", "Report object &descriptions", "Progress &bar output:",
+			"Report backg&round progress bars", "Report dynamic &content changes", "Play a sound when &auto-suggestions appear"},
+		// Touch navigation elements is disabled on a Windows without touch.
+		panelBrowseMode: {"&Maximum number of characters on one line", "&Number of lines per page", "Use &screen layout (when supported)",
+			"&Enable browse mode on page load", "Automatic &Say All on page load", "Include l&ayout tables",
+			"Automatic focus mode for focus changes", "Automatic focus mode for caret movement", "Audio indication of focus and browse modes",
+			"&Trap all non-command gestures from reaching the document", "Nati&ve selection mode on page load"},
+		// Line indentation off: Ignore blank lines and Indent tone duration
+		// are disabled.
+		panelDocumentFormatting: {"&Font name", "Font &size", "Font attrib&utes", "Su&perscripts and subscripts", "Small Caps", "E&mphasis",
+			"Highlighted (mar&ked) text", "St&yle", "&Colors", "Commen&ts", "&Bookmarks", "&Editor revisions", "Spelling or grammar e&rrors",
+			"&Pages", "Line &numbers", "Line &indentation reporting:", "&Paragraph indentation", "&Line spacing", "&Alignment", "&Tables",
+			"H&eaders", "Cell c&oordinates", "Cell &borders:", "&Headings", "Lin&ks", "Link type", "&Graphics", "&Lists", "Block &quotes",
+			"&Groupings", "Lan&dmarks and regions", "Arti&cles", "Fra&mes", "&Figures and captions", "&Clickable",
+			"Report formatting chan&ges after the cursor (can cause a lag)"},
+		panelDocumentNavigation: {"&Paragraph style:", "&Word Segmentation Standard:"},
+	} {
+		a := &announcer{nvda: nvdaOf(&Browser{})}
+		openSettingsPanel(a, kind)
+		d := a.nvda.settingsPanel
+		var got []string
+		for d.focus != panelOK {
+			got = append(got, d.ctls[d.focus].label)
+			settingsPanelKeyPressed(a, &vbuf{}, parseKey("Tab"))
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: Tab reaches %q, want %q", settingsPanels[kind].title, got, want)
+		}
+	}
+}
+
+// The controls whose settings change nothing said (preset.NVDAInertSettings)
+// hold their value while the dialog is open, OK applies them, NVDA+Control+C
+// saves and NVDA+Control+R reverts them; the sign-in check boxes are
+// Windows', which NVDA+Control+R leaves. NVDA+Control+G opens the General
+// panel.
+func TestSettingsPanelInert(t *testing.T) {
+	step := func(a *announcer, k string) []string {
+		t.Helper()
+		from := len(a.said)
+		settingsPanelKeyPressed(a, &vbuf{}, parseKey(k))
+		return preset.NVDASaid(a.said[from:])
+	}
+	a := &announcer{nvda: nvdaOf(&Browser{}), last: &preset.FocusedElement{}}
+	kind, ok := settingsPanelKey(parseKey("NVDA+Control+G"))
+	if !ok || kind != panelGeneral {
+		t.Fatalf("NVDA+Control+G opens %v (%v), want the General panel", kind, ok)
+	}
+	openSettingsPanel(a, kind)
+	if got, want := preset.NVDASaid(a.said), []string{"NVDA Settings: General (normal configuration)", "dialog", "General", "property page",
+		"NVDA Language (requires restart):", "combo box", "User default", "collapsed", "Alt plus L"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA+Control+G: %q, want %q", got, want)
+	}
+	for _, want := range [][]string{{"Afrikaans (South Africa), af ZA"}, {"Albanian, sq"}, {"Amharic, am"}, {"Arabic, ar"}, {"Aragonese, an"}} {
+		if got := step(a, "ArrowDown"); !reflect.DeepEqual(got, want) {
+			t.Errorf("language ArrowDown: %q, want %q", got, want)
+		}
+	}
+	if got, want := step(a, "End"), []string{"Vietnamese, vi"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("language End: %q, want %q", got, want)
+	}
+	// The sign-in check box, Space; the buttons do nothing; the mirror's
+	// read-only text box.
+	step(a, "Alt+A")
+	for d := a.nvda.settingsPanel; d.ctls[d.focus].kind != ctlText; {
+		step(a, "Tab")
+	}
+	if got, want := step(a, "Shift+Tab"), []string{"Notify for pending update on startup", "check box", "checked", "Alt plus P"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Shift+Tab: %q, want %q", got, want)
+	}
+	if got := step(a, "Tab"); len(got) < 4 || got[0] != "Update mirror" || got[1] != "grouping" || !slices.Contains(got, "read only") || got[len(got)-1] != "No mirror" {
+		t.Errorf("the mirror's text box: %q", got)
+	}
+	if got, want := step(a, "Tab"), []string{"Change...", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Change...: %q, want %q", got, want)
+	}
+	if got := step(a, "Space"); len(got) != 0 || a.nvda.settingsPanel == nil {
+		t.Errorf("Space on Change...: %q, want nothing, the dialog still open", got)
+	}
+	saveAndClose(a)
+	st := a.nvda
+	if preset.NVDAInertOf(st.settings, preset.NVDALanguage) != len(nvdaLanguages) || !st.logon.afterLogon {
+		t.Errorf("after OK: language %d, start after sign-in %v", preset.NVDAInertOf(st.settings, preset.NVDALanguage), st.logon.afterLogon)
+	}
+	// The languages are in order, by name.
+	for i := 1; i < len(nvdaLanguages); i++ {
+		if nvdaLanguages[i-1].id >= nvdaLanguages[i].id {
+			t.Errorf("languages out of order: %q before %q", nvdaLanguages[i-1].id, nvdaLanguages[i].id)
+		}
+	}
+
+	// Document Formatting: Alt+M is shared (Emphasis, Frames), and Alt+T
+	// (Comments, Tables), so they move focus. Tones for line
+	// indentation enable Indent tone duration. Escape drops it, OK applies.
+	openSettingsPanel(a, panelDocumentFormatting)
+	if got, want := step(a, "Alt+M"), []string{"Emphasis", "check box", "not checked", "Alt plus M"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Alt+M: %q, want %q", got, want)
+	}
+	step(a, "Space")
+	if got, want := step(a, "Alt+T"), []string{"Document information", "grouping", "Comments", "check box", "checked", "Alt plus T"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Alt+T: %q, want %q", got, want)
+	}
+	if preset.NVDAInertOf(st.settings, preset.NVDAReportEmphasis) != 0 {
+		t.Error("emphasis on before OK")
+	}
+	step(a, "Alt+I")
+	step(a, "ArrowDown")
+	step(a, "ArrowDown")
+	step(a, "Tab")
+	if got, want := step(a, "Tab"), []string{"Indent tone duration (ms):", "spin button", "40", "Alt plus D"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Indent tone duration: %q, want %q", got, want)
+	}
+	step(a, "ArrowUp")
+	if got, want := step(a, "Alt+B"), []string{"Table information", "grouping", "Cell borders:", "combo box", "Off", "collapsed", "Alt plus B"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Alt+B: %q, want %q", got, want)
+	}
+	step(a, "ArrowDown")
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
+	if !reflect.DeepEqual(st.settings.ReportLineIndentation, preset.NVDALineIndentation("")) || preset.NVDAInertOf(st.settings, preset.NVDAReportEmphasis) != 0 {
+		t.Error("Escape applied the Document Formatting panel")
+	}
+	openSettingsPanel(a, panelDocumentFormatting)
+	for _, k := range []string{"Alt+M", "Space", "Alt+T", "Space", "Alt+I", "ArrowDown", "ArrowDown", "Tab", "Tab", "ArrowUp", "Alt+B", "ArrowDown"} {
+		step(a, k)
+	}
+	saveAndClose(a)
+	for k, want := range map[preset.NVDAInertSetting]int{preset.NVDAReportEmphasis: 1, preset.NVDAReportComments: 0,
+		preset.NVDAIndentToneDuration: 41, preset.NVDAReportCellBorders: 1} {
+		if got := preset.NVDAInertOf(st.settings, k); got != want {
+			t.Errorf("after OK: %s %d, want %d", k, got, want)
+		}
+	}
+	// Reopened, the dialog shows them.
+	openSettingsPanel(a, panelDocumentFormatting)
+	if d := a.nvda.settingsPanel; valueOf(d, "E&mphasis") != 1 || valueOf(d, "Cell &borders:") != 1 {
+		t.Errorf("reopened: emphasis %d, cell borders %d", valueOf(d, "E&mphasis"), valueOf(d, "Cell &borders:"))
+	}
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
+
+	// The Speech panel's voice dictionary is named by the ring's voice.
+	openSettingsPanel(a, panelSpeech)
+	step(a, "Alt+E")
+	if got, want := step(a, "ArrowDown"), []string{"Voice dictionary (one Core-Microsoft David - English (United States) dot dic)", "check box", "checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("speech dictionaries ArrowDown: %q, want %q", got, want)
+	}
+	if got, want := *settingsControlElement(nil, a.nvda.settingsPanel).Name, "Voice dictionary (oneCore-Microsoft David - English (United States).dic)"; got != want {
+		t.Errorf("voice dictionary named %q, want %q", got, want)
+	}
+	step(a, "Space")
+	if got, want := step(a, "Tab"), []string{"Capital pitch change percentage", "spin button", "30"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to capital pitch: %q, want %q", got, want)
+	}
+	saveAndClose(a)
+	if preset.NVDAInertOf(st.settings, preset.NVDASpeechDictionaries) != 0b01 {
+		t.Errorf("speech dictionaries %b, want the default one alone", preset.NVDAInertOf(st.settings, preset.NVDASpeechDictionaries))
+	}
+
+	// Object Presentation: Alt+T is Report tooltips' alone, so it toggles it.
+	openSettingsPanel(a, panelObjectPresentation)
+	step(a, "Tab")
+	if got, want := step(a, "Alt+T"), []string{"Report tooltips", "check box", "checked", "Alt plus T"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Alt+T: %q, want %q", got, want)
+	}
+	saveAndClose(a)
+	if preset.NVDAInertOf(st.settings, preset.NVDAReportTooltips) != 1 {
+		t.Error("Report tooltips off after Alt+T and OK")
+	}
+
+	// NVDA+Control+R goes back to the saved configuration (factory
+	// defaults here), the sign-in check box staying; after NVDA+Control+C
+	// it keeps them.
+	saveConfig(st)
+	resetConfig(st, true)
+	if !reflect.DeepEqual(st.settings, preset.NVDADefaults()) || !st.logon.afterLogon {
+		t.Errorf("factory reset: inert settings kept (%v), or start after sign-in reset (%v)", !reflect.DeepEqual(st.settings, preset.NVDADefaults()), st.logon.afterLogon)
+	}
+	resetConfig(st, false)
+	if preset.NVDAInertOf(st.settings, preset.NVDAReportEmphasis) != 1 || preset.NVDAInertOf(st.settings, preset.NVDALanguage) == 0 {
+		t.Error("NVDA+Control+R lost the saved inert settings")
 	}
 }
 
