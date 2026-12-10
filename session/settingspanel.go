@@ -30,9 +30,10 @@ import (
 // SpeechSettingsPanel with the VoiceSettingsPanel it embeds,
 // KeyboardSettingsPanel, MouseSettingsPanel, ReviewCursorPanel,
 // ObjectPresentationPanel, BrowseModePanel, DocumentFormattingPanel,
-// DocumentNavigationPanel, AdvancedPanel with the AdvancedPanelControls it
-// holds), in their order, with their labels: those for settings
-// preset.NVDASettings, the keyboard layout or the speech modes have, and
+// DocumentNavigationPanel, MathSettingsPanel (see mathpanel.go),
+// AdvancedPanel with the AdvancedPanelControls it holds), in their order,
+// with their labels: those for settings preset.NVDASettings, the keyboard
+// layout or the speech modes have, and
 // those for preset.NVDAInertSettings (Report tooltips, Small Caps, Cell
 // borders, the General panel's, …), which hold their value and are saved but
 // change nothing said in a page. Left out are the Speech panel's Synthesizer
@@ -53,7 +54,8 @@ import (
 // into the panel when it wasn't on the list. A panel keeps its values while
 // the dialog is open (catIdToInstanceMap). Space toggles a check box, the
 // arrows choose a combo box's option and change a spin control's number
-// (digits type one, replacing it as focus selects it: SelectOnFocusSpinCtrl);
+// (digits type one, replacing it as focus selects it: SelectOnFocusSpinCtrl)
+// and a slider's (also PageUp, PageDown, Home and End: see sliderKey);
 // in a check list box (CustomCheckListBox, its items check boxes) the arrows
 // move between its items and Space toggles one. Alt with an access key goes
 // to its control, toggling a check box only when no other control has that
@@ -103,6 +105,7 @@ const (
 	ctlCheckList                     // CustomCheckListBox, its items check boxes
 	ctlButton                        // wx.Button, which press presses
 	ctlText                          // a read-only ExpandoTextCtrl, showing text
+	ctlSlider                        // nvdaControls.EnhancedInputSlider (a wx.Slider)
 )
 
 // panelChoice is a combo box option or a check list box item: its message
@@ -111,13 +114,19 @@ const (
 // language has its code lc, said after its name ("{desc}, {lc}"), the name
 // Windows' (raw, not NVDA's message) unless NVDA names it itself
 // (localesData). voiceDict is the voice's speech dictionary, named by its
-// file ("Voice dictionary (%s)").
+// file ("Voice dictionary (%s)"). An option that is raw and has no lc is
+// its id as it is ("."). A math language's region (Math panel) is its
+// code, said after its name ("{lang} ({code})"); brailleAuto is the Math
+// panel's "Automatic ({name})", named by the braille code NVDA's language
+// stands for.
 type panelChoice struct {
-	ctx, id   string
-	dflt      *panelChoice
-	lc        string
-	raw       bool
-	voiceDict bool
+	ctx, id     string
+	dflt        *panelChoice
+	lc          string
+	raw         bool
+	voiceDict   bool
+	region      string
+	brailleAuto bool
 }
 
 // featureDefault is a FeatureFlagCombo's default option, behaving as the
@@ -156,21 +165,29 @@ type logonSettings struct {
 // that isn't simulated), and no setting; a read-only text box has the text
 // it shows (text, a message id), no label and no setting; advanced is one
 // of the Advanced panel's AdvancedPanelControls, which Restore defaults
-// resets.
+// resets. A slider has a range (min, max) and the step PageUp and PageDown
+// take (page). The Math panel's labels and group names are in context
+// "math" (labelCtx, groupCtx); its Speech style combo box's options depend
+// on the language chosen (choicesOf), and choosing another language
+// changes them (changed, run as a combo box's option changes).
 type panelCtl struct {
-	kind     panelCtlKind
-	label    string
-	labelCtx string
-	group    string
-	choices  []panelChoice
-	locked   int
-	min, max int
-	get      func(s panelSettings) int
-	set      func(s *panelSettings, v int)
-	enabled  func(d *settingsPanel) bool
-	press    func(d *settingsPanel)
-	text     string
-	advanced bool
+	kind      panelCtlKind
+	label     string
+	labelCtx  string
+	group     string
+	groupCtx  string
+	choices   []panelChoice
+	choicesOf func(d *settingsPanel) []panelChoice
+	changed   func(d *settingsPanel)
+	page      int
+	locked    int
+	min, max  int
+	get       func(s panelSettings) int
+	set       func(s *panelSettings, v int)
+	enabled   func(d *settingsPanel) bool
+	press     func(d *settingsPanel)
+	text      string
+	advanced  bool
 }
 
 // inert is a control of kind for k, one of preset.NVDAInertSettings, which
@@ -757,12 +774,17 @@ func advancedSaves(p *settingsPage) bool {
 // description (panelDescription; most have none), a header before it on its
 // own line (descriptionHeader: AdvancedPanel's warningHeader, its own
 // message), the controls simulated (none for most) and when onSave writes
-// them (nil: always).
+// them (nil: always). A panel whose onSave writes every control, changed or
+// not, has saveAll (the Math panel: one control writing two settings, an
+// option it can't show written as the one it shows); the others write those
+// changed. Its description is in context descriptionCtx.
 type settingsPanelInfo struct {
 	title, titleCtx, description string
+	descriptionCtx               string
 	descriptionHeader            string
 	ctls                         []panelCtl
 	saves                        func(p *settingsPage) bool
+	saveAll                      bool
 }
 
 // settingsPanels are the categories, in the categories list's order.
@@ -787,9 +809,10 @@ var settingsPanels = [panelCount]settingsPanelInfo{
 		description: "The following options control the types of document formatting reported by NVDA.", ctls: documentFormattingCtls},
 	panelDocumentNavigation: {title: "Document Navigation", ctls: documentNavigationCtls},
 	panelRemote:             {title: "Remote Access", titleCtx: "remote"},
-	panelMath:               {title: "Math", titleCtx: "math"},
-	panelAddonStore:         {title: "Add-on Store"},
-	panelWindowsOCR:         {title: "Windows OCR"},
+	panelMath: {title: "Math", titleCtx: "math", descriptionCtx: "math",
+		description: "The following options control the presentation of mathematical content.", ctls: mathCtls, saveAll: true},
+	panelAddonStore: {title: "Add-on Store"},
+	panelWindowsOCR: {title: "Windows OCR"},
 	panelAdvanced: {title: "Advanced", descriptionHeader: "Warning!",
 		description: "The following settings are for advanced users. " +
 			"Changing them may cause NVDA to function incorrectly. " +
@@ -959,14 +982,28 @@ func choiceLabel(loc *nvdalocale.Locale, d *settingsPanel, ch panelChoice) strin
 		return nvdalocale.TNamed(loc, "", ch.id, map[string]string{"default": nvdalocale.T(loc, ch.dflt.ctx, ch.dflt.id)})
 	case ch.voiceDict:
 		return nvdalocale.TF(loc, ch.ctx, ch.id, d.voiceDict)
+	case ch.region != "":
+		return nvdalocale.TNamed(loc, "math", "{lang} ({code})", map[string]string{"lang": ch.id, "code": ch.region})
+	case ch.brailleAuto:
+		return nvdalocale.TNamed(loc, ch.ctx, ch.id, map[string]string{"name": preset.NVDAMathAutoBrailleCode(nvdalocale.Code(loc))})
 	case ch.lc != "":
 		desc := ch.id
 		if !ch.raw {
 			desc = nvdalocale.T(loc, ch.ctx, ch.id)
 		}
 		return nvdalocale.TNamed(loc, "", "{desc}, {lc}", map[string]string{"desc": desc, "lc": ch.lc})
+	case ch.raw:
+		return ch.id
 	}
 	return nvdalocale.T(loc, ch.ctx, ch.id)
+}
+
+// ctlChoices are combo box c's options in dialog d, as they are now.
+func ctlChoices(d *settingsPanel, c panelCtl) []panelChoice {
+	if c.choicesOf != nil {
+		return c.choicesOf(d)
+	}
+	return c.choices
 }
 
 // panelTitle is category kind's title in loc.
@@ -1035,7 +1072,7 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	}
 	ctx = append(ctx, preset.ContextItem{Role: "tabpanel", Name: title})
 	if p.description != "" {
-		desc := nvdalocale.T(loc, "", p.description)
+		desc := nvdalocale.T(loc, p.descriptionCtx, p.description)
 		if p.descriptionHeader != "" {
 			desc = nvdalocale.T(loc, "", p.descriptionHeader) + "\n" + desc
 		}
@@ -1043,7 +1080,7 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	}
 	c := d.ctls[d.focus]
 	if c.group != "" {
-		ctx = append(ctx, preset.ContextItem{Role: "group", Name: nvdalocale.T(loc, "", c.group)})
+		ctx = append(ctx, preset.ContextItem{Role: "group", Name: nvdalocale.T(loc, c.groupCtx, c.group)})
 	}
 	label := ctlLabel(loc, c)
 	name, _ := stripAccel(label)
@@ -1067,7 +1104,7 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 		fe.Role, fe.Checked = str("checkbox"), str(strconv.FormatBool(v == 1))
 	case ctlCombo:
 		collapsed := false
-		fe.Role, fe.Value, fe.Expanded = str("combobox"), str(choiceLabel(loc, d, c.choices[v])), &collapsed
+		fe.Role, fe.Value, fe.Expanded = str("combobox"), str(choiceLabel(loc, d, ctlChoices(d, c)[v])), &collapsed
 	case ctlButton:
 		fe.Role = str("button")
 	case ctlText:
@@ -1075,6 +1112,9 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 		// text.
 		fe.Role, fe.Value = str("textbox"), str(nvdalocale.T(loc, "", c.text))
 		fe.ReadOnly, fe.Multiline = true, true
+	case ctlSlider:
+		// A trackbar: its value the position (MSAA's).
+		fe.Role, fe.Value = str("slider"), str(strconv.Itoa(v))
 	case ctlSpin:
 		text := strconv.Itoa(v)
 		if d.spinText != nil {
@@ -1266,25 +1306,31 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 			return name + ": toggled the check box (applied by OK, not saved: NVDA+Control+C saves)."
 		}
 	case ctlCombo:
+		choices := ctlChoices(d, c)
 		step := map[string]int{"ArrowDown": 1, "ArrowRight": 1, "ArrowUp": -1, "ArrowLeft": -1}
 		if s, ok := step[k.base]; ok && k.plain() {
 			v := d.vals[d.focus] + s
-			if v < 0 || v >= len(c.choices) {
+			if v < 0 || v >= len(choices) {
 				return name + ": no more options that way in the combo box."
 			}
 			d.vals[d.focus] = v
 		} else if (k.base == "Home" || k.base == "End") && k.plain() {
 			d.vals[d.focus] = 0
 			if k.base == "End" {
-				d.vals[d.focus] = len(c.choices) - 1
+				d.vals[d.focus] = len(choices) - 1
 			}
 		} else {
 			break
+		}
+		if c.changed != nil {
+			c.changed(d)
 		}
 		saySettingsControl(a, d)
 		return name + ": chose another option in the combo box (applied by OK, not saved: NVDA+Control+C saves)."
 	case ctlSpin:
 		return spinKey(a, d, c, k, name)
+	case ctlSlider:
+		return sliderKey(a, d, c, k, name)
 	case ctlCheckList:
 		return checkListKey(a, d, c, k, name)
 	case ctlButton:
@@ -1463,8 +1509,9 @@ func invalidPanel(loc *nvdalocale.Locale, d *settingsPanel) *panelMessage {
 }
 
 // savedSettings are s with d's panels saved (onSave): each control whose
-// value differs from what s gives it writes its setting, on a panel whose
-// onSave writes (the Advanced panel's only as advancedSaves says).
+// value differs from what s gives it writes its setting (every control, on
+// a panel with saveAll), on a panel whose onSave writes (the Advanced
+// panel's only as advancedSaves says).
 func savedSettings(s panelSettings, d *settingsPanel) panelSettings {
 	for kind := range panelCount {
 		p, ok := d.pages[kind]
@@ -1475,7 +1522,7 @@ func savedSettings(s panelSettings, d *settingsPanel) panelSettings {
 			continue
 		}
 		for i, c := range p.ctls {
-			if c.get(s) != p.vals[i] {
+			if settingsPanels[kind].saveAll || c.get(s) != p.vals[i] {
 				c.set(&s, p.vals[i])
 			}
 		}
@@ -1484,10 +1531,14 @@ func savedSettings(s panelSettings, d *settingsPanel) panelSettings {
 }
 
 // saveSettingsPanel saves d's panels to NVDA's settings, keyboard layout and
-// speech modes.
+// speech modes. The Math panel, when shown, then gives MathCAT the math
+// settings anew (its onSave's MathCATUserPreferences.fromNVDAConfig().apply()).
 func saveSettingsPanel(st *nvdaState, d *settingsPanel) {
 	s := savedSettings(panelSettingsOf(st), d)
 	st.settings, st.layout, st.speechCycle, st.logon = s.NVDASettings, s.layout, s.speechModes, s.logon
+	if _, ok := d.pages[panelMath]; ok {
+		applyMathSettings(st)
+	}
 }
 
 // closeSettingsPanel closes d: with ok (OK, onOk) the panels shown are
@@ -1510,4 +1561,38 @@ func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) stri
 		return "NVDA applied " + name + " (OK; NVDA+Control+C saves it) and closed its settings dialog, back in the document."
 	}
 	return "NVDA closed its settings dialog without applying " + name + " (Cancel), back in the document."
+}
+
+// sliderKey handles k in slider c (EnhancedInputSlider.onSliderChar, the
+// trackbar's own Left and Right): Up and Right add one, Down and Left take
+// one away, PageUp and PageDown a page, Home goes to the most and End to
+// the least, each kept in its range. NVDA says the new value.
+func sliderKey(a *announcer, d *settingsPanel, c panelCtl, k key, name string) string {
+	v := d.vals[d.focus]
+	if !k.plain() {
+		return name + ": that key does nothing on the slider."
+	}
+	switch k.base {
+	case "ArrowUp", "ArrowRight":
+		v++
+	case "ArrowDown", "ArrowLeft":
+		v--
+	case "PageUp":
+		v += c.page
+	case "PageDown":
+		v -= c.page
+	case "Home":
+		v = c.max
+	case "End":
+		v = c.min
+	default:
+		return name + ": that key does nothing on the slider."
+	}
+	v = max(c.min, min(v, c.max))
+	if v == d.vals[d.focus] {
+		return name + ": the slider is at its limit."
+	}
+	d.vals[d.focus] = v
+	saySettingsControl(a, d)
+	return name + ": moved the slider (applied by OK, not saved: NVDA+Control+C saves)."
 }

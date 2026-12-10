@@ -26,8 +26,8 @@ import (
 //     the destination always in a browseable message ("Not a link." and
 //     "Link has no apparent destination" still spoken).
 //   - activateReviewCursorDialog, activateDocumentNavigationDialog,
-//     activateAdvancedSettings: NVDA's settings dialog on that panel
-//     (settingspanel.go).
+//     activateMathSettings, activateAdvancedSettings: NVDA's settings
+//     dialog on that panel (settingspanel.go).
 //   - reportActiveConfigurationProfile: configuration profiles aren't
 //     simulated, so the normal configuration is always the active one.
 //   - reportCaretLanguage: the language of the character at the caret
@@ -98,6 +98,9 @@ func runGlobalReport(a *announcer, st *nvdaState, script string, mode action.NVD
 	case "activateDocumentNavigationDialog":
 		openSettingsPanel(a, panelDocumentNavigation)
 		return settingsPanelOpened(panelDocumentNavigation), nil
+	case "activateMathSettings":
+		openSettingsPanel(a, panelMath)
+		return settingsPanelOpened(panelMath), nil
 	case "activateAdvancedSettings":
 		openSettingsPanel(a, panelAdvanced)
 		return settingsPanelOpened(panelAdvanced), nil

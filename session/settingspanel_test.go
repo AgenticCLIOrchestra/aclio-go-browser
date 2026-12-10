@@ -479,6 +479,12 @@ func TestSettingsPanelTabOrder(t *testing.T) {
 			"&Groupings", "Lan&dmarks and regions", "Arti&cles", "Fra&mes", "&Figures and captions", "&Clickable",
 			"Report formatting chan&ges after the cursor (can cause a lag)"},
 		panelDocumentNavigation: {"&Paragraph style:", "&Word Segmentation Standard:"},
+		// MathSettingsPanel: no access keys.
+		panelMath: {"Impairment:", "Language:", "Decimal separator for numbers:", "Speech style:", "Speech verbosity:",
+			"Relative speech rate", "Pause factor", "Beep at the beginning and end of math", "Chemical formulae:",
+			"When entering an equation:", "Default navigation mode:", "Reset to the default navigation mode for each new equation",
+			"Automatically zoom out of two-dimensional notation", "Navigation verbosity:", "Copy math as:", "Output code:",
+			"Highlight navigation focus with dots 7 and 8", "Use native math support in Word and Outlook"},
 	} {
 		a := &announcer{nvda: nvdaOf(&Browser{})}
 		openSettingsPanel(a, kind)
@@ -652,4 +658,160 @@ func saveAndClose(a *announcer) {
 	commitSpin(d)
 	saveSettingsPanel(a.nvda, d)
 	a.nvda.settingsPanel = nil
+}
+
+// NVDA's Math panel (MathSettingsPanel): its controls read with their
+// groups; the Speech style's options follow the language chosen
+// (onLanguageChange); the sliders; OK saves every control as onSave does
+// (resetNavMode with resetOverview, an option it can't show as the one it
+// shows) and gives MathCAT the settings, so math is spoken anew under them.
+func TestSettingsPanelMath(t *testing.T) {
+	step := func(a *announcer, k string) []string {
+		t.Helper()
+		from := len(a.said)
+		settingsPanelKeyPressed(a, &vbuf{}, parseKey(k))
+		return preset.NVDASaid(a.said[from:])
+	}
+	to := func(a *announcer, label string) {
+		t.Helper()
+		for d := a.nvda.settingsPanel; d.focus < 0 || d.ctls[d.focus].label != label; {
+			step(a, "Tab")
+		}
+	}
+	a := &announcer{nvda: nvdaOf(&Browser{}), last: &preset.FocusedElement{}}
+	const ml = "<math><mfrac><mn>1</mn><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow></mfrac></math>"
+	spoken := func() []string {
+		t.Helper()
+		from := len(a.said)
+		said := withoutLangItems(mathSpeech(a, ml))
+		if len(a.said) != from {
+			t.Fatalf("math speech said %q first", preset.NVDASaid(a.said[from:]))
+		}
+		return said
+	}
+	clear := []string{"the fraction with numerator 1", "and denominator", "x", "plus 1"}
+	if got := spoken(); !reflect.DeepEqual(got, clear) {
+		t.Fatalf("default math speech %q, want %q", got, clear)
+	}
+
+	from := len(a.said)
+	openSettingsPanel(a, panelMath)
+	if got, want := preset.NVDASaid(a.said[from:]), []string{"NVDA Settings: Math (normal configuration)", "dialog", "Math", "property page",
+		"The following options control the presentation of mathematical content.", "Speech", "grouping", "Impairment:", "combo box",
+		"Blindness", "collapsed"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("open: %q, want %q", got, want)
+	}
+	// The languages, then their styles.
+	if got, want := step(a, "Tab"), []string{"Language:", "combo box", "English", "collapsed"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Language: %q, want %q", got, want)
+	}
+	if got, want := step(a, "ArrowUp"), []string{"English (United Kingdom) (en-GB)"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("language ArrowUp: %q, want %q", got, want)
+	}
+	if got, want := step(a, "End"), []string{"Chinese (Traditional, Taiwan) (zh-TW)"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("language End: %q, want %q", got, want)
+	}
+	to(a, mathStyleLabel)
+	d := a.nvda.settingsPanel
+	if got := len(ctlChoices(d, d.ctls[d.focus])); got != 2 {
+		t.Errorf("zh-TW: %d styles, want SimpleSpeak and LiteralSpeak", got)
+	}
+	if got, want := *settingsControlElement(nil, d).Value, "SimpleSpeak"; got != want {
+		t.Errorf("zh-TW's style %q, want %q", got, want)
+	}
+	step(a, "Shift+Tab")
+	step(a, "Shift+Tab")
+	for range 7 {
+		step(a, "ArrowUp")
+	}
+	if got := mathLanguageAt(valueOf(d, mathLanguageLabel)); got != "en" {
+		t.Fatalf("language %q, want en", got)
+	}
+	to(a, mathStyleLabel)
+	if got, want := step(a, "ArrowDown"), []string{"Simple Speak"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("style ArrowDown: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Tab"), []string{"Speech verbosity:", "combo box", "Medium", "collapsed"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to Speech verbosity: %q, want %q", got, want)
+	}
+	step(a, "ArrowDown")
+	if got, want := step(a, "Tab"), []string{"Relative speech rate", "slider", "100"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to the rate: %q, want %q", got, want)
+	}
+	for _, c := range [][2]string{{"ArrowUp", ""}, {"PageDown", "91"}, {"ArrowLeft", "90"}, {"ArrowRight", "91"}, {"End", "10"}, {"Home", "100"}} {
+		k, want := c[0], c[1]
+		if got := step(a, k); want == "" && len(got) != 0 || want != "" && !reflect.DeepEqual(got, []string{want}) {
+			t.Errorf("rate %s: %q, want %q", k, got, want)
+		}
+	}
+	if got, want := step(a, "Tab"), []string{"Pause factor", "slider", "7"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to the pause factor: %q, want %q", got, want)
+	}
+	step(a, "Home")
+	if got, want := step(a, "Tab"), []string{"Beep at the beginning and end of math", "check box", "not checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to the beep: %q, want %q", got, want)
+	}
+	step(a, "Space")
+	saveAndClose(a)
+	m := a.nvda.settings.Math
+	if m.Verbosity != preset.NVDAMathVerbose || m.SpeechSound != preset.NVDAMathBeep || preset.NVDAMathSpeechStyleOf(a.nvda.settings, "en") != "SimpleSpeak" ||
+		preset.NVDAMathPauseFactorOf(a.nvda.settings) != 1056 || preset.NVDAMathRateOf(a.nvda.settings) != 100 || m.Language != "en" {
+		t.Errorf("after OK: %+v", m)
+	}
+	// onSave writes resetNavMode as the box shows resetOverview, on.
+	if !m.ResetNavMode || !m.ResetOverview {
+		t.Errorf("after OK: resetNavMode %v, resetOverview %v; want both on", m.ResetNavMode, m.ResetOverview)
+	}
+	// MathCAT has them now: SimpleSpeak, Verbose, the beeps.
+	want := []string{"(sound: math start beep)", "fraction", "1 over", "x", "plus 1", "end fraction", "(sound: math end beep)"}
+	if got := spoken(); !reflect.DeepEqual(got, want) {
+		t.Errorf("math speech after OK %q, want %q", got, want)
+	}
+	if v, err := a.nvda.mathcat.GetPreference("Verbosity"); err != nil || v != "Verbose" {
+		t.Errorf("MathCAT's verbosity after OK %q (%v), want Verbose", v, err)
+	}
+
+	// A chemistry option the panel doesn't offer shows as, and is saved as,
+	// Spell it out; the pause slider at 0 is NVDA's pauseFactor 0.
+	set := preset.NVDADefaults()
+	set.Math.Chemistry = preset.NVDAMathAsCompound
+	a.nvda.settings = set
+	openSettingsPanel(a, panelMath)
+	to(a, "Pause factor")
+	step(a, "End")
+	saveAndClose(a)
+	if got := a.nvda.settings.Math; got.Chemistry != preset.NVDAMathSpellOut || got.PauseFactor != preset.NVDAMathPauseFactorNone {
+		t.Errorf("after OK: chemistry %q, pause factor %d; want SpellOut, %d", got.Chemistry, got.PauseFactor, preset.NVDAMathPauseFactorNone)
+	}
+	// Escape drops the panel: MathCAT keeps what it has, ClearSpeak with no
+	// pauses (no break between its runs of text).
+	openSettingsPanel(a, panelMath)
+	to(a, "Speech style:")
+	step(a, "ArrowUp")
+	settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
+	if got, want := spoken(), []string{"the fraction with numerator 1 and denominator", "x", "plus 1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("math speech after OK then Escape %q, want %q", got, want)
+	}
+	// A preset's settings (SetNVDASettings) reach the running MathCAT too:
+	// SimpleSpeak with the beep.
+	b := &Browser{}
+	a = &announcer{nvda: nvdaOf(b), last: &preset.FocusedElement{}}
+	b.nvda = a.nvda
+	if got := spoken(); !reflect.DeepEqual(got, clear) {
+		t.Errorf("math speech with defaults %q, want %q", got, clear)
+	}
+	set = preset.NVDADefaults()
+	set.Math.SpeechSound, set.Math.SpeechStyles = preset.NVDAMathBeep, map[string]string{"en": "SimpleSpeak"}
+	SetNVDASettings(b, &set)
+	if got, want := spoken(), []string{"(sound: math start beep)", "fraction", "1 over", "x", "plus 1", "end fraction", "(sound: math end beep)"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("math speech after SetNVDASettings %q, want %q", got, want)
+	}
+	for p, want := range map[int]int{100: 7, 50: 5, 1056: 14, 1: 0, 0: 0} {
+		if got := mathPauseSlider(p); got != want {
+			t.Errorf("pause factor %d on the slider: %d, want %d", p, got, want)
+		}
+	}
+	if mathPauseFactor(7) != 100 || mathPauseFactor(5) != 51 || mathPauseFactor(0) != 0 {
+		t.Errorf("slider 7, 5, 0: pause factor %d, %d, %d; want 100, 51, 0", mathPauseFactor(7), mathPauseFactor(5), mathPauseFactor(0))
+	}
 }

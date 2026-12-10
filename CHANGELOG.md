@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.246.0] - 2026-12-10
+
+### Added
+- NVDA's math settings: `NVDASettings.Math` (`preset.NVDAMathSettings`, `config.conf["math"]`'s speech and navigation keys with `configSpec`'s defaults and ranges, `preset.NVDAMathDefaults`) change how MathCAT speaks and navigates math, as NVDA's `applyUserPreferences` gives them to it (`preset.NVDAMathPrefs`): as MathCAT starts, as the Math panel is saved and as `session.SetNVDASettings` sets them. Math NVDA's buffers already read is spoken anew under them. VoiceOver's math (`session/vomath.go`) is unchanged
+  - Impairment, Language (MathCAT 0.7.2's rules' languages, NVDA's order: de, en-GB, en, es, fi, id, nb, sv, vi, zh-TW), speech style per language (`SpeechStyles`; ClearSpeak where the language has it, else its first, `getConfigForSpeechStyle`), Verbosity, MathRate, PauseFactor (`preset.NVDAMathPauseFactorNone` for NVDA's 0), SpeechSound (Beep: "(sound: math start beep)" / "(sound: math end beep)"), Chemistry, Overview, NavMode, ResetNavMode, ResetOverview, NavVerbosity, AutoZoomOut, CopyAs; "" and 0 are the defaults, and `preset.Validate` checks them
+  - With the defaults, what NVDA says is unchanged
+- The settings dialog's Math panel has `MathSettingsPanel`'s controls, in its order and with its labels and options (pgettext's "math" context): the Speech group's Impairment, Language (choosing one reloads Speech style's options), Decimal separator for numbers (inert, as in NVDA), Speech style, Speech verbosity, Relative speech rate and Pause factor (sliders, the pause factor on NVDA's 0–14 log scale), Beep at the beginning and end of math, Chemical formulae, When entering an equation; the Navigation group's Default navigation mode, Reset to the default navigation mode for each new equation, Automatically zoom out of two-dimensional notation, Navigation verbosity, Copy math as; the Braille group's Output code and Highlight navigation focus with dots 7 and 8 and the Application support group's Use native math support in Word and Outlook (inert: `preset.NVDAMathDecimalSeparator`, `NVDAMathBrailleCode`, `NVDAMathBrailleNavHighlight`, `NVDAMathUseWordNativeMath`). OK saves every control as `onSave` does (the reset box writes `resetNavMode` and `resetOverview`; AsCompound chemistry, which it can't show, is saved as Spell it out) and gives MathCAT the settings. A slider (`EnhancedInputSlider`) moves with the arrows, PageUp / PageDown, Home and End
+- `activateMathSettings` (unbound by default, "Shows NVDA's math settings") opens that panel; `preset.Validate` no longer refuses it
+- Control+C in NVDA+Alt+M's math follows Copy math as: MathML as before, Speech (MathCAT's words, "copy as speech"); LaTeX and ASCIIMath say "copy as latex" / "copy as ASCIIMath" but leave the clipboard as it is (NVDA copies MathCAT's braille in that code, which the embedded MathCAT doesn't give)
+- The agent's prompt (`agent/render.go`) says which math settings differ from NVDA's defaults. `TestSettingsPanelMath`, `TestE2EMathSettings`, `TestNVDAMathSettingsInPrompt` and new cases in `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestSettingsPanelTabOrder` and `TestSettingKeysGlobalGestures` cover it; the README's settings, global gestures and math sections are updated
+
 ## [0.245.1] - 2026-12-10
 
 ### Fixed
@@ -3132,6 +3143,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.246.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.245.1...v0.246.0
 [0.245.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.245.0...v0.245.1
 [0.245.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.244.0...v0.245.0
 [0.244.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.243.0...v0.244.0

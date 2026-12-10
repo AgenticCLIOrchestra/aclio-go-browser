@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // Math as NVDA speaks it, through MathCAT (ClearSpeak, NVDA's default): in
@@ -173,3 +174,66 @@ func TestE2EMath(t *testing.T) {
 
 // gif1x1 is a 1×1 GIF image, as a data URL.
 const gif1x1 = "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="
+
+// NVDA's math settings change what NVDA says for math, as MathCAT gets
+// them: a preset's SimpleSpeak, Verbose and beep in browse mode, on focus
+// and in NVDA+Alt+M's navigation, which starts in the Character mode; the
+// Math settings panel (activateMathSettings, bound in Input Gestures) back
+// to ClearSpeak, applied by OK, the math read anew under it. VoiceOver says
+// what it says with NVDA's defaults.
+func TestE2EMathSettings(t *testing.T) {
+	e2e(t)
+	const frac = `<math><mfrac><mn>1</mn><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow></mfrac></math>`
+	open := func(s *preset.NVDASettings) *Browser {
+		t.Helper()
+		b := openAnnouncing(t, liveServer(t), "/math")
+		SetNVDASettings(b, s)
+		do(t, b, js(`document.body.insertAdjacentHTML('afterbegin', '<p>`+frac+`</p>')`),
+			js(`document.body.insertAdjacentHTML('beforeend', '<div role="math" tabindex="0" id="g" data-mathml="`+frac+`"></div>')`))
+		return b
+	}
+	focusVO := func(b *Browser) []string {
+		t.Helper()
+		browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+		_, vo, _ := browseStep(t, b, js(`document.getElementById('g').focus()`))
+		return vo
+	}
+	defaultVO := focusVO(open(nil))
+
+	s := preset.NVDADefaults()
+	s.Math.SpeechStyles = map[string]string{"en": "SimpleSpeak"}
+	s.Math.Verbosity, s.Math.SpeechSound, s.Math.NavMode = preset.NVDAMathVerbose, preset.NVDAMathBeep, preset.NVDAMathCharacter
+	s.Gestures = map[string]string{"kb:nvda+alt+j": "activateMathSettings"}
+	b := open(&s)
+	step := func(what string, want []string, as ...action.Action) {
+		t.Helper()
+		if nvda, vo, results := browseStep(t, b, as...); !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+			t.Errorf("%s: NVDA %q (VoiceOver %q, results %q), want %q", what, nvda, vo, results, want)
+		}
+	}
+	simple := []string{"(sound: math start beep)", "fraction", "1 over", "x", "plus 1", "end fraction", "(sound: math end beep)"}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	step("Control+Home to the math", simple, press("Control+Home"))
+	step("NVDA+Alt+M", []string{"math", "in numerator", "1"}, press("NVDA+Alt+M"))
+	step("ArrowRight", []string{"in denominator", "x"}, press("ArrowRight"))
+	browseStep(t, b, press("Escape"))
+	if vo := focusVO(b); !reflect.DeepEqual(vo, defaultVO) {
+		t.Errorf("VoiceOver on focused math %q with the settings, %q without", vo, defaultVO)
+	}
+	if got := b.announcer.last; got == nil || !reflect.DeepEqual(got.MathSpeech, simple) {
+		t.Errorf("focused math's speech %q, want %q", got.MathSpeech, simple)
+	}
+
+	// The Math panel: Speech style back to ClearSpeak, OK.
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Alt+J")); len(nvda) < 4 || nvda[0] != "NVDA Settings: Math (normal configuration)" {
+		t.Fatalf("activateMathSettings: NVDA %q", nvda)
+	}
+	for range 3 {
+		browseStep(t, b, press("Tab"))
+	}
+	step("Speech style ArrowUp", []string{"Clear Speak"}, press("ArrowUp"))
+	browseStep(t, b, press("Enter"))
+	step("Control+Home after OK", []string{"(sound: math start beep)", "the fraction with numerator 1", "and denominator", "x", "plus 1",
+		"end fraction", "(sound: math end beep)"}, press("Control+Home"))
+}

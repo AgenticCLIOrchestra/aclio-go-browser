@@ -23,10 +23,11 @@ import (
 // While it has focus its keys are MathCAT's navigation commands
 // (navCommands.py: arrows, Home, End, Enter, Space, Backspace and digits,
 // with their modifiers), each spoken as MathCAT says it; Control+C copies
-// the math at the navigation position as MathML (script_rawdataToClip,
-// "copy as mathml"); Escape leaves (script_exit, "Exit math interaction"),
-// giving focus back to the object that had it, which the browse mode
-// document announces as it does focus coming back to it from outside
+// the math at the navigation position, as MathML by default (NVDA's Copy
+// math as setting; script_rawdataToClip, "copy as mathml"; see copyMath);
+// Escape leaves (script_exit, "Exit math interaction"), giving focus back
+// to the object that had it, which the browse mode document announces as
+// it does focus coming back to it from outside
 // (event_treeInterceptor_gainFocus: "<title> document" when the document
 // itself has focus, then the line at the cursor). With no browse mode
 // document around the math object, other keys reach the page as in focus
@@ -165,7 +166,7 @@ func interactWithMath(a *announcer, st *nvdaState) (string, error) {
 	} else {
 		sayNVDA(a, mathSSMLSpeech(said, mathLanguageOf(e))...)
 	}
-	return "NVDA started interacting with the math (MathCAT's navigation): arrows move through it (Left / Right to the previous / next item, Down zooms in, Up out), Home / End to its start / end, Enter says where you are, Space reads the current item, Control+C copies it as MathML, and Escape leaves. The key didn't reach the page.", nil
+	return "NVDA started interacting with the math (MathCAT's navigation): arrows move through it (Left / Right to the previous / next item, Down zooms in, Up out), Home / End to its start / end, Enter says where you are, Space reads the current item, Control+C copies it (as NVDA's Copy math as setting says, MathML by default), and Escape leaves. The key didn't reach the page.", nil
 }
 
 // mathInteraction is NVDA's math interaction (MathCATInteraction) while it
@@ -271,8 +272,7 @@ func mathKey(a *announcer, st *nvdaState, k key) (bool, string, error) {
 		exitMath(a, st)
 		return true, "NVDA left its math interaction (the key didn't reach the page): focus is back where it was, and keys work as before.", nil
 	case "ctrl+c":
-		copyMath(a, st)
-		return true, "NVDA copied the math at its navigation position to the clipboard, as MathML; the key didn't reach the page.", nil
+		return true, copyMath(a, st), nil
 	case "nvda+alt+m":
 		result, err := interactWithMath(a, st)
 		return true, result, err
@@ -320,31 +320,84 @@ var (
 	mathDataAttr = regexp.MustCompile(` data-[^=]+=(?:"[^"]*"|'[^']*')`)
 )
 
-// copyMath is Control+C in math interaction (script_rawdataToClip, with
-// NVDA's CopyAs preference, MathML): the MathML at the navigation position
-// (the math NVDA started with when that is all of it) goes on the clipboard,
-// its data- attributes dropped and MathML's namespace added, and NVDA says
-// "copy as mathml".
-func copyMath(a *announcer, st *nvdaState) {
+// copyMath is Control+C in math interaction (script_rawdataToClip, by
+// NVDA's CopyAs preference), and returns what it did for the agent. MathML,
+// the default: the MathML at the navigation position (the math NVDA
+// started with when that is all of it) goes on the clipboard, its data-
+// attributes dropped and MathML's namespace added. Speech: MathCAT's speech
+// for that MathML, without SSML (TTS None), its spaces collapsed, the
+// navigation's MathML set back after. LaTeX and ASCIIMath: NVDA copies
+// MathCAT's braille in that code (GetNavigationBraille), which the
+// simulation's MathCAT doesn't give: the clipboard is left as it is. NVDA
+// says "copy as mathml" ("copy as speech", "copy as latex", "copy as
+// ASCIIMath").
+func copyMath(a *announcer, st *nvdaState) string {
 	e, err := mathEngine(st)
 	if err != nil {
-		return
+		return "NVDA couldn't copy the math (MathCAT isn't running); the key didn't reach the page."
 	}
-	copyAs := "mathml"
+	copyAs := "mathml" // used even if the CopyAs preference is invalid
 	if p, err := e.GetPreference("CopyAs"); err == nil {
 		copyAs = strings.ToLower(p)
 	}
+	// NVDA's message for a failure, pgettext("unable to copy math"), lacks
+	// its message id and fails in turn: nothing is said.
+	unable := func() string {
+		return "NVDA couldn't copy the math (and said nothing); the key didn't reach the page."
+	}
+	var text, what string
+	switch copyAs {
+	case "asciimath", "latex":
+		if copyAs == "asciimath" {
+			copyAs = "ASCIIMath" // speaks better in at least some voices
+		}
+		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "copy as ")+copyAs)
+		return "NVDA copies the math at its navigation position as " + copyAs + " (MathCAT's braille in that code), which the simulation doesn't produce: the clipboard is unchanged. NVDA said so as it does; the key didn't reach the page."
+	}
 	ml, err := e.GetNavigationMathML()
 	if err != nil {
-		return // logged by NVDA, with nothing said
+		return unable()
 	}
 	if !startsWithMath.MatchString(ml) {
 		ml = "<math>\n" + ml + "</math>"
 	} else if st.math != nil && st.math.mathml != "" {
 		ml = st.math.mathml
 	}
-	// removeSyntheticIdsFromMathMl: the id of each element MathCAT marked
-	// data-id-added="true" goes, before the data- attributes.
+	if copyAs == "speech" {
+		saved := ""
+		if st.math != nil {
+			saved = st.math.mathml
+		}
+		if saved == "" {
+			return unable()
+		}
+		tts, _ := e.GetPreference("TTS")
+		_ = e.SetPreference("TTS", "None")
+		_, err := e.SetMathML(ml)
+		var said string
+		if err == nil {
+			said, err = e.GetSpokenText()
+		}
+		_ = e.SetPreference("TTS", tts)
+		_, _ = e.SetMathML(saved)
+		if err != nil {
+			return unable()
+		}
+		text, what = strings.Join(strings.Fields(said), " "), "MathCAT's speech for it"
+	} else {
+		text, what = wrapMathMLForClipboard(ml), "MathML"
+	}
+	if text != "" {
+		writeClipboard(a, text) // silently (_copyToClipAsMathML's notify is off)
+	}
+	sayNVDA(a, nvdalocale.T(localeOf(a), "math", "copy as ")+copyAs)
+	return "NVDA copied the math at its navigation position to the clipboard, as " + what + "; the key didn't reach the page."
+}
+
+// wrapMathMLForClipboard is _wrapMathMLForClipBoard: the id of each element
+// MathCAT marked data-id-added="true" goes (removeSyntheticIdsFromMathMl),
+// then the data- attributes, and MathML's namespace is added.
+func wrapMathMLForClipboard(ml string) string {
 	ml = mathSyntheticTag.ReplaceAllStringFunc(ml, func(tag string) string {
 		return mathIDAttr.ReplaceAllString(tag, "")
 	})
@@ -352,8 +405,7 @@ func copyMath(a *announcer, st *nvdaState) {
 	if !mathTagHasNameSpace.MatchString(ml) {
 		ml = strings.Replace(ml, "math", "math xmlns='http://www.w3.org/1998/Math/MathML'", 1)
 	}
-	writeClipboard(a, ml) // silently (_copyToClipAsMathML's notify is off)
-	sayNVDA(a, nvdalocale.T(localeOf(a), "math", "copy as ")+copyAs)
+	return ml
 }
 
 // exitMath is Escape in math interaction (MathInteractionNVDAObject's
