@@ -15,8 +15,15 @@ import (
 // and an expanded changed notification for its expanded state
 // (browser_accessibility_manager_mac.mm), for every element; VoiceOver speaks
 // those of the item under its cursor. Each value is Apple's menu wording in
-// lower case; the empty string is the default, which Apple doesn't print:
-// Speak Text / Speak Update is taken as it (low confidence).
+// lower case; the empty string is the default. Apple's "Hear changes in
+// progress or status" (https://support.apple.com/guide/voiceover/vo14110/mac)
+// says "By default, VoiceOver announces when the progress bar or status text
+// in the VoiceOver cursor changes" (so not Do Nothing; it gives both a spoken
+// example and a ticking sound): Speak Text / Speak Update is taken over Play
+// Tone for status and progress (medium-low confidence; TetraLogical's
+// contrary progress note is weighed in session/vocursorchange.go). Apple
+// doesn't print the rows default: Speak Update is taken as it (low
+// confidence).
 
 // VoiceOverStatusChanges is VoiceOver's "When status text changes under
 // VoiceOver cursor" setting.
@@ -24,7 +31,7 @@ type VoiceOverStatusChanges string
 
 const (
 	VoiceOverStatusPlayTone  VoiceOverStatusChanges = "play tone"
-	VoiceOverStatusSpeakText VoiceOverStatusChanges = "speak text" // the default (low confidence)
+	VoiceOverStatusSpeakText VoiceOverStatusChanges = "speak text" // the default (medium-low confidence)
 	VoiceOverStatusDoNothing VoiceOverStatusChanges = "do nothing"
 )
 
@@ -40,7 +47,7 @@ type VoiceOverProgressChanges string
 
 const (
 	VoiceOverProgressPlayTone    VoiceOverProgressChanges = "play tone"
-	VoiceOverProgressSpeakUpdate VoiceOverProgressChanges = "speak update" // the default (low confidence)
+	VoiceOverProgressSpeakUpdate VoiceOverProgressChanges = "speak update" // the default (medium-low confidence)
 	VoiceOverProgressDoNothing   VoiceOverProgressChanges = "do nothing"
 )
 
