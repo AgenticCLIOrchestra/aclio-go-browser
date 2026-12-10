@@ -335,8 +335,8 @@ func TestAnnounceNVDAContext(t *testing.T) {
 	if got, want := Announce(day, month, ""), []string{"Day", "0", "stepper"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("date input, to the next field: VoiceOver %q, want %q", got, want)
 	}
-	if NVDAEditable(month) || !VoiceOverEditable(month) {
-		t.Error("date input: NVDA's focus, a spin button, isn't editable; VoiceOver's, the input, is")
+	if NVDAEditable(month) || VoiceOverEditable(VoiceOverFocus(month)) {
+		t.Error("date input: the focus of NVDA and of VoiceOver, a spin button, isn't editable")
 	}
 	// From the media element focused itself into its play button: the
 	// grouping was NVDA's focus, so it isn't entered again.

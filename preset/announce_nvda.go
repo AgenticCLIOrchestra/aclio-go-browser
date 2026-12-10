@@ -1044,8 +1044,9 @@ func NVDAEditable(fe *FocusedElement) bool {
 
 // VoiceOverEditable reports whether fe is a field VoiceOver treats as
 // editable text (echoing typing, not speaking its value as it changes):
-// an edit field or anything editable, and a date or time input, which
-// VoiceOver has as its focus and takes typed text, not read only.
+// an edit field or anything editable, and a date or time input without
+// Chrome's inner focus read (no NVDAFocus), which takes typed text, not read
+// only. With inner focus VoiceOver's focus is the spin button, which isn't.
 func VoiceOverEditable(fe *FocusedElement) bool {
 	if fe == nil || fe.Ignored {
 		return false
