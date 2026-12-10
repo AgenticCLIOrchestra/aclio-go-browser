@@ -304,9 +304,15 @@ In browse mode each field is its own item ("Month Month", "spin button",
 button"). A `<video controls>` or `<audio controls>` is "grouping"; Tab on
 into it and NVDA says each control as you reach it ("play", "button"; the
 time scrubber's name, "slider", its value), and a control's new name when it
-changes ("pause" after Space). VoiceOver says the input or player itself
-("Born", "date picker") and nothing as you move inside it. The focused
-element given is the input or player, not the field inside it.
+changes ("pause" after Space). VoiceOver says the input or player itself as
+Tab reaches it ("Born", "date picker"; a named video's name, "group"), then
+follows Chrome's focus inside it: each field it moves to is its name, its
+value, "stepper" ("Day Day", "0", "stepper"), each control its name and role
+("play", "button"; the time scrubber's name, its value, "slider"), then its
+hint; a new value or name alone ("1", "pause"); a digit that completes a
+field, only the next field. The focused element given is the input or
+player, not the field inside it; VoiceOver's focus, its cursor and VO+Fn+F4
+are on the field or control.
 
 VoiceOver speaks keyboard and math symbols by name too, at its punctuation
 level ("Some" by default): "+" is "plus", "@" "at", "#" "number sign", "%"

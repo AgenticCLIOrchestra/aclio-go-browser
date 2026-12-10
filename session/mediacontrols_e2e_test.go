@@ -46,7 +46,8 @@ func silenceWAV() []byte {
 // as a name change, the space not echoed (a button isn't an edit
 // control); Tab goes on to the time scrubber, a slider with its
 // description. The names, values and description are Chrome's. VoiceOver
-// keeps the video, hearing none of it.
+// follows Chrome's focus too: each control in its words, with its hint,
+// the new name as a change of its focus.
 func TestE2ENVDAMediaControls(t *testing.T) {
 	e2e(t)
 	wav := silenceWAV()
@@ -68,13 +69,13 @@ func TestE2ENVDAMediaControls(t *testing.T) {
 		t.Fatal(err)
 	}
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
-	voKeepsVideo := func(when string) {
+	voOn := func(when, role, name string) {
 		t.Helper()
 		b.announcer.mu.Lock()
 		f := voFocused(b.announcer)
 		b.announcer.mu.Unlock()
-		if f == nil || f.ChromeRole != "Video" {
-			t.Errorf("%s: VoiceOver's focus %+v, want the video", when, f)
+		if f == nil || derefString(f.Role) != role || derefString(f.Name) != name {
+			t.Errorf("%s: VoiceOver's focus %+v, want the video's %s %q", when, f, role, name)
 		}
 	}
 	nvda, vo, _ := browseStep(t, b, press("Tab"))
@@ -88,28 +89,34 @@ func TestE2ENVDAMediaControls(t *testing.T) {
 	}
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	play := chromeFocus(t, b, "Video")
-	if want := []string{play.name, "button"}; play.role != "button" || play.name != "play" || !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
-		t.Errorf("Tab to the play button (Chrome's %+v): NVDA %q VoiceOver %q, want NVDA %q, VoiceOver nothing", play, nvda, vo, want)
+	if want, wantVO := []string{play.name, "button"}, []string{play.name, "button", onIn("button", "group"), buttonHint}; play.role != "button" || play.name != "play" || !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
+		t.Errorf("Tab to the play button (Chrome's %+v): NVDA %q VoiceOver %q, want NVDA %q, VoiceOver %q", play, nvda, vo, want, wantVO)
 	}
-	voKeepsVideo("on the play button")
+	voOn("on the play button", "button", "play")
 	nvda, vo, _ = browseStep(t, b, press("Space"))
 	pause := chromeFocus(t, b, "Video")
-	if want := []string{pause.name}; pause.name != "pause" || !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
-		t.Errorf("Space (Chrome's %+v): NVDA %q VoiceOver %q, want NVDA %q, VoiceOver nothing", pause, nvda, vo, want)
+	if want := []string{pause.name}; pause.name != "pause" || !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, want) {
+		t.Errorf("Space (Chrome's %+v): NVDA %q VoiceOver %q, want both %q", pause, nvda, vo, want)
 	}
 	if paused, err := b.active.Evaluate(`() => document.querySelector('video').paused`); err != nil || paused != false {
 		t.Errorf("Space: the video's paused %v (err %v), want playing", paused, err)
 	}
 	nvda, vo, _ = browseStep(t, b, press("Space"))
-	if want := []string{"play"}; !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
-		t.Errorf("Space again: NVDA %q VoiceOver %q, want NVDA %q, VoiceOver nothing", nvda, vo, want)
+	if want := []string{"play"}; !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, want) {
+		t.Errorf("Space again: NVDA %q VoiceOver %q, want both %q", nvda, vo, want)
 	}
 	nvda, vo, _ = browseStep(t, b, press("Tab"))
 	scrubber := chromeFocus(t, b, "Video")
-	if want := []string{scrubber.name, "slider", scrubber.value, scrubber.description}; scrubber.role != "slider" || scrubber.description == "" || !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
-		t.Errorf("Tab to the time scrubber (Chrome's %+v): NVDA %q VoiceOver %q, want NVDA %q, VoiceOver nothing", scrubber, nvda, vo, want)
+	want := []string{scrubber.name, "slider", scrubber.value, scrubber.description}
+	wantVO := []string{scrubber.name, scrubber.value, "slider", scrubber.description, onIn("slider", "group"),
+		"To begin interacting with this slider, press Control-Option-Shift-Down Arrow."}
+	if scrubber.role != "slider" || scrubber.description == "" || !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
+		t.Errorf("Tab to the time scrubber (Chrome's %+v): NVDA %q VoiceOver %q, want NVDA %q, VoiceOver %q", scrubber, nvda, vo, want, wantVO)
 	}
-	voKeepsVideo("on the time scrubber")
+	voOn("on the time scrubber", "slider", scrubber.name)
+	if fe, err := Focused(b); err != nil || fe == nil || fe.ChromeRole != "Video" {
+		t.Errorf("on the time scrubber: Focused %+v, err %v, want the video", fe, err)
+	}
 	if err := b.active.Focus("#after"); err != nil {
 		t.Fatal(err)
 	}

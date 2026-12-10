@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.244.0] - 2026-12-10
+
+### Changed
+- VoiceOver follows Chrome's focus into a date or time input's spin buttons and a media element's controls, as NVDA already did (`session/shadowfocus.go`, `preset.VoiceOverFocus`). On macOS Chromium fires `NSAccessibilityFocusedUIElementChangedNotification` for its manager's focus, the inner object, and value changes for it (`BrowserAccessibilityManagerMac`, `browser_accessibility_manager_mac.mm`); TetraLogical (VoiceOver with Chrome 139, macOS 15.5) has a date input's fields moved between with Left / Right and adjusted with Up / Down, a time input's Up / Down adjusting a stepper, and a named video's controls read one by one. Medium confidence for the behaviour, low for the per-field wording
+  - The first Tab still says the input or video ("Born", "date picker"; "Intro", "group") with its hint. ArrowLeft / ArrowRight (or a digit completing a field) then say the next field as VoiceOver's focus: its name, its value, "stepper" (`IDS_AX_ROLE_SPIN_BUTTON` on Mac), and the stepper hint; a digit completing a field says only the next field. ArrowUp / ArrowDown and a digit say only the new value ("1"), as any stepper's
+  - Tab from a video into its controls says each control ("play", "button"; the time scrubber's name, its value, "slider", its description) with its hint; a control's new name after Space ("pause") is spoken as a change of the focused element
+  - `voFocused`, VO+Fn+F4, the VoiceOver cursor's tracking of focus and hints follow the inner object (`preset.AnnounceWith` and `preset.VoiceOverHint` speak it when focus stays on the element); a spin button isn't editable text to VoiceOver, so typed digits aren't echoed. The focused element (`Focused`) stays the input or player, and NVDA's speech is unchanged
+  - `TestE2ENVDAWindowsRoles`, `TestE2ENVDAMediaControls` and `TestAnnounceNVDAContext` expect VoiceOver's speech where they expected silence
+
 ## [0.243.0] - 2026-12-10
 
 ### Added
@@ -3103,6 +3112,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.244.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.243.0...v0.244.0
 [0.243.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.242.0...v0.243.0
 [0.242.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.240.0...v0.241.0

@@ -220,8 +220,8 @@ const windowsRolesPage = `<!doctype html><title>Windows roles</title>
 // input's focus is Chrome's, on one of its spin buttons: NVDA enters the
 // input, then speaks the spin button; moving between the fields is a focus
 // change, a field's new value a value change. In browse mode the spin
-// buttons are fields of their own. VoiceOver keeps the input, in its own
-// words.
+// buttons are fields of their own. VoiceOver says the input, in its own
+// words, then follows Chrome's focus through its fields, steppers.
 func TestE2ENVDAWindowsRoles(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, pageServer(t, windowsRolesPage), "/")
@@ -233,7 +233,8 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 	// user agent shadow tree); the page's focus is the input, the spin
 	// button's date editor ancestor. NVDA enters the date editor and speaks
 	// the spin button, its name and value Chrome's (an empty field has no
-	// valuetext: its value, 0); VoiceOver the input.
+	// valuetext: its value, 0); VoiceOver the input, its focus the spin
+	// button.
 	nvda, vo, _ := browseStep(t, b, press("Tab"))
 	month := chromeFocus(t, b, "Date")
 	if !strings.HasPrefix(month.name, "Month") || month.value != "0" {
@@ -245,28 +246,31 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 	if want := []string{"Born", "date picker", onPage("date picker"), fieldHint}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("Tab to the date input: VoiceOver %q, want %q", vo, want)
 	}
-	voKeepsInput := func(when string) {
+	voOnField := func(when, field string) {
 		t.Helper()
 		b.announcer.mu.Lock()
 		f := voFocused(b.announcer)
 		b.announcer.mu.Unlock()
-		if f == nil || f.ChromeRole != "Date" || derefString(f.Name) != "Born" {
-			t.Errorf("%s: VoiceOver's focus %+v, want the date input", when, f)
+		if f == nil || derefString(f.Role) != "spinbutton" || !strings.HasPrefix(derefString(f.Name), field) {
+			t.Errorf("%s: VoiceOver's focus %+v, want the %s spin button", when, f, field)
 		}
 	}
-	voKeepsInput("Tab")
+	voOnField("Tab", "Month")
 	if fe, err := Focused(b); err != nil || fe == nil || fe.ChromeRole != "Date" || fe.NVDAFocus == nil || derefString(fe.NVDAFocus.Role) != "spinbutton" {
 		t.Errorf("Focused: %+v, err %v, want the Date input, NVDA's focus its spin button", fe, err)
 	}
 	// ArrowRight moves Chrome's focus to the Day field: a focus change to
-	// NVDA, which VoiceOver doesn't hear. ArrowUp gives it a value, a typed
-	// digit another (not echoed: a spin button isn't an edit control), and a
-	// second digit completing it moves on to the Year field, after its value.
+	// NVDA, and to VoiceOver, which says the stepper and its hint. ArrowUp
+	// gives it a value, a typed digit another (not echoed: a spin button
+	// isn't an edit control), each said alone, and a second digit completing
+	// it moves on to the Year field, after its value for NVDA, alone for
+	// VoiceOver.
 	nvda, vo, _ = browseStep(t, b, press("ArrowRight"))
 	day := chromeFocus(t, b, "Date")
-	if want := []string{day.name, "spin button", "0"}; !strings.HasPrefix(day.name, "Day") || !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
-		t.Errorf("ArrowRight: NVDA %q VoiceOver %q, want NVDA %q, VoiceOver nothing", nvda, vo, want)
+	if want, wantVO := []string{day.name, "spin button", "0"}, []string{day.name, "0", "stepper", onPage("stepper"), stepperHint}; !strings.HasPrefix(day.name, "Day") || !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
+		t.Errorf("ArrowRight: NVDA %q VoiceOver %q, want NVDA %q, VoiceOver %q", nvda, vo, want, wantVO)
 	}
+	voOnField("ArrowRight", "Day")
 	for _, c := range []struct {
 		key  string
 		want []string
@@ -275,16 +279,19 @@ func TestE2ENVDAWindowsRoles(t *testing.T) {
 		{"2", []string{"2"}},
 	} {
 		nvda, vo, _ = browseStep(t, b, press(c.key))
-		if now := chromeFocus(t, b, "Date"); !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 || now.value != c.want[0] {
-			t.Errorf("%s: NVDA %q VoiceOver %q, Chrome's value %q, want NVDA %q, VoiceOver nothing", c.key, nvda, vo, now.value, c.want)
+		if now := chromeFocus(t, b, "Date"); !reflect.DeepEqual(nvda, c.want) || !reflect.DeepEqual(vo, c.want) || now.value != c.want[0] {
+			t.Errorf("%s: NVDA %q VoiceOver %q, Chrome's value %q, want both %q", c.key, nvda, vo, now.value, c.want)
 		}
 	}
 	nvda, vo, _ = browseStep(t, b, press("5"))
 	year := chromeFocus(t, b, "Date")
-	if want := []string{"25", year.name, "spin button", "0"}; !strings.HasPrefix(year.name, "Year") || !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
-		t.Errorf("a digit completing the day: NVDA %q VoiceOver %q, want NVDA %q, VoiceOver nothing", nvda, vo, want)
+	if want, wantVO := []string{"25", year.name, "spin button", "0"}, []string{year.name, "0", "stepper", onPage("stepper"), stepperHint}; !strings.HasPrefix(year.name, "Year") || !reflect.DeepEqual(nvda, want) || !reflect.DeepEqual(vo, wantVO) {
+		t.Errorf("a digit completing the day: NVDA %q VoiceOver %q, want NVDA %q, VoiceOver %q", nvda, vo, want, wantVO)
 	}
-	voKeepsInput("in the date input's fields")
+	voOnField("a digit completing the day", "Year")
+	if fe, err := Focused(b); err != nil || fe == nil || fe.ChromeRole != "Date" || derefString(fe.Name) != "Born" {
+		t.Errorf("in the date input's fields: Focused %+v, err %v, want the date input", fe, err)
+	}
 	for _, c := range []struct {
 		sel      string
 		nvda, vo []string

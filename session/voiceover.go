@@ -3649,9 +3649,23 @@ func voFocusBackend(a *announcer, id int) (bool, error) {
 	}, &out); err != nil {
 		return false, err
 	}
+	host := 0 // the element the page's focus was on, as VoiceOver heard of it
+	if was := voHeard(a); was != nil {
+		host = was.NodeID
+	}
 	processLocked(a) // its focus event speaks it
 	f := voFocused(a)
-	return f != nil && f.NodeID == id, nil
+	if f == nil || f.NodeID != id {
+		return false, nil
+	}
+	// Focus reaching a date, time or media element speaks the element, not
+	// the field or control inside it Chrome focused (preset.AnnounceWith):
+	// only a move inside the element it was on already spoke id.
+	page := a.last
+	if menuHeld(a) || docHeld(a) {
+		page = a.voLast
+	}
+	return page == nil || page.NVDAFocus == nil || page.NodeID == host, nil
 }
 
 // voGroupName is the CDP object group of the VoiceOver cursor's element
@@ -5550,7 +5564,7 @@ func voDescribeFocus(a *announcer) ([]string, error) {
 	if fe != nil {
 		if id, err := focusObject(a); err == nil && id != "" {
 			if now, err := focusedOf(a.cdp, id); err == nil && now != nil {
-				fe = now
+				fe = preset.VoiceOverFocus(now) // inside a date, time or media element, Chrome's focus there
 			}
 		}
 	}

@@ -445,7 +445,54 @@ func Announce(cur, prev *FocusedElement, lang Language) []string {
 // a control set to Custom in "Additional options" (o.Controls) says its
 // parts in its order ("checked", "Agree", "checkbox" for Status first).
 func AnnounceWith(cur, prev *FocusedElement, lang Language, o VoiceOverOptions) []string {
+	cur, prev = voFocusPair(cur, prev)
 	return announce(cur, prev, voWording(lang, o))
+}
+
+// VoiceOverFocus is the object VoiceOver has as its focus with fe focused:
+// the object Chromium's accessibility focus is on inside fe's user agent
+// shadow tree (FocusedElement.NVDAFocus: a date or time input's spin
+// button, a media element's control), fe itself when there is none. On
+// macOS Chromium fires NSAccessibilityFocusedUIElementChangedNotification
+// for its manager's focus, that inner object, and value changes for it
+// (browser_accessibility_manager_mac.mm), so VoiceOver follows it as NVDA
+// does. Medium confidence: TetraLogical (VoiceOver with Chrome 139 on macOS
+// 15.5) has a date input's fields moved between with Left/Right and
+// adjusted with Up/Down, a time input's as steppers, and a named video's
+// controls read one by one.
+func VoiceOverFocus(fe *FocusedElement) *FocusedElement {
+	if fe == nil || fe.Ignored || fe.NVDAFocus == nil {
+		return fe
+	}
+	in := *fe.NVDAFocus
+	in.Unfocused = fe.Unfocused
+	return &in
+}
+
+// voFocusPair is cur and prev as VoiceOver speaks them: focus staying on a
+// date, time or media element (cur and prev the same node) while
+// Chromium's focus is inside its shadow tree is VoiceOver's focus moving
+// there or changing (VoiceOverFocus). A field after another is its name
+// (Chrome's), its value, "stepper"; the same field with a new value says
+// only that value, as any stepper's; a control after the media element
+// itself (focused before its controls) is the control, the element not
+// entered again. Focus first reaching the element (from another, or none)
+// speaks the element: "Born", "date picker"; a named video's name, "group".
+// The per-field wording is low confidence: nobody recorded it.
+func voFocusPair(cur, prev *FocusedElement) (*FocusedElement, *FocusedElement) {
+	if cur == nil || cur.Ignored || cur.NVDAFocus == nil || prev == nil || prev.Ignored || cur.NodeID == 0 || prev.NodeID != cur.NodeID {
+		return cur, prev
+	}
+	in := VoiceOverFocus(cur)
+	if prev.NVDAFocus != nil {
+		return in, VoiceOverFocus(prev)
+	}
+	was := *prev
+	was.ActiveDescendant = nil
+	if len(in.Context) > len(prev.Context) {
+		was.Context = in.Context[:len(prev.Context)+1]
+	}
+	return in, &was
 }
 
 // voWording is the wording for lang with VoiceOver's settings o.

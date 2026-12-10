@@ -371,6 +371,7 @@ func VoiceOverHint(cur, prev *FocusedElement, tags VoiceOverHelpTags) []string {
 	if cur == nil || cur.Ignored {
 		return nil
 	}
+	cur, prev = voFocusPair(cur, prev) // VoiceOver's focus inside a date, time or media element
 	if prev == nil || cur.NodeID == 0 || cur.NodeID != prev.NodeID {
 		return hintOf(itemOf(cur), itemContextOf(cur), tags)
 	}

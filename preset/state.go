@@ -262,7 +262,9 @@ type FocusedElement struct {
 	// has it as its focus in the element's place (every NVDA function here
 	// speaks and judges it instead); its Context is the element's, the
 	// element itself (with its ChromeRole), then its ancestors inside the
-	// element. VoiceOver keeps the element. Not part of the JSON.
+	// element. VoiceOver speaks the element as focus first reaches it, then
+	// follows this object as it moves or changes inside (VoiceOverFocus).
+	// Not part of the JSON.
 	NVDAFocus *FocusedElement `json:"-"`
 }
 

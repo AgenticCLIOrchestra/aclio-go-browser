@@ -305,7 +305,8 @@ func TestAnnounceNVDAContext(t *testing.T) {
 	// Chrome's focus in a date input's shadow tree (NVDAFocus): tabbing in
 	// enters the date editor, then the Month spin button; moving to the Day
 	// field is a focus change inside it; a new value in the field is a value
-	// change of the focus. VoiceOver keeps the input.
+	// change of the focus. VoiceOver says the input as Tab reaches it, then
+	// follows Chrome's focus to the next field, a stepper.
 	main := []ContextItem{{Role: "main"}}
 	born := func(name, value string, id int) *FocusedElement {
 		return &FocusedElement{Role: ptr("textbox"), ChromeRole: "Date", Name: ptr("Born"), NodeID: 50, Context: main,
@@ -331,8 +332,8 @@ func TestAnnounceNVDAContext(t *testing.T) {
 	if got, want := Announce(month, start, ""), []string{"Born", "date picker"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("date input: VoiceOver %q, want %q", got, want)
 	}
-	if got := Announce(day, month, ""); len(got) != 0 {
-		t.Errorf("date input, to the next field: VoiceOver %q, want nothing", got)
+	if got, want := Announce(day, month, ""), []string{"Day", "0", "stepper"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("date input, to the next field: VoiceOver %q, want %q", got, want)
 	}
 	if NVDAEditable(month) || !VoiceOverEditable(month) {
 		t.Error("date input: NVDA's focus, a spin button, isn't editable; VoiceOver's, the input, is")
