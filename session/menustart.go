@@ -63,7 +63,16 @@ func menuHeld(a *announcer) bool {
 // NVDA's focus is on a menu menuStart gave it, the element the page's focus
 // is on, as VoiceOver last heard of it; likewise while NVDA's focus is the
 // editable top document NVDA alone was given (docHeld, editabledoc.go).
+// With a date, time or media element focused, it is the object Chromium's
+// focus is on inside it (preset.VoiceOverFocus: a spin button, a media
+// control), which VoiceOver follows (shadowfocus.go).
 func voFocused(a *announcer) *preset.FocusedElement {
+	return preset.VoiceOverFocus(voPageFocus(a))
+}
+
+// voPageFocus is the element the page's focus is on as VoiceOver last heard of
+// it: a.last, or a.voLast while a menu or the editable document is held.
+func voPageFocus(a *announcer) *preset.FocusedElement {
 	if menuHeld(a) || docHeld(a) {
 		return a.voLast
 	}

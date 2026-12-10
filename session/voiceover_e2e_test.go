@@ -1101,6 +1101,18 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	if between < 0 || between+1 >= len(heard) || len(heard[between+1]) < 2 || !slices.Equal(heard[between+1][:2], []string{"play", "button"}) {
 		t.Errorf("past the named video: VoiceOver %q, want \"Between\", then the unnamed video's play button", heard)
 	}
+	// A date input is said once: focus speech says it, the cursor doesn't
+	// say it again though VoiceOver's focus is its month spin button.
+	dates := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Date</title><p>Before</p><input type="date" aria-label="Born"><p>After</p>`)
+	}))
+	t.Cleanup(dates.Close)
+	dp := openAnnouncing(t, dates, "/")
+	browseStep(t, dp, press("VO+ArrowRight")) // Before
+	if _, vo, _ := browseStep(t, dp, press("VO+ArrowRight")); len(vo) < 2 || !reflect.DeepEqual(vo[:2], []string{"Born", "date picker"}) || slices.Index(vo[2:], "Born") >= 0 {
+		t.Errorf("onto the date input: VoiceOver %q, want \"Born\", \"date picker\" once, then hints", vo)
+	}
 	// VO-L and VO-P say the same word before the run's text.
 	browseStep(t, runs, press("VO+Home"), press("VO+ArrowRight"))
 	for _, c := range []struct {

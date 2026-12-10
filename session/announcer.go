@@ -1128,7 +1128,7 @@ func processLocked(a *announcer) {
 			// Back in a tab's browse mode document, the element NVDA last
 			// saw focused there: ignored (see tabdoc.go).
 			if moved {
-				voFollowFocus(a, fe.NodeID)
+				voFollowFocus(a, voNodeID(fe))
 			}
 			a.last = fe
 			if moved {
@@ -1138,11 +1138,20 @@ func processLocked(a *announcer) {
 		}
 		if nvdaOnly && !moved && nvdaNodeID(fe) != nvdaNodeID(a.last) {
 			// Chromium's focus moved inside the shadow tree of the element the
-			// page's focus stays on: NVDA's focus moves (shadowfocus.go).
+			// page's focus stays on: NVDA's focus moves, and VoiceOver's
+			// (shadowfocus.go).
 			shadowFocusNVDA(a, fe)
 			continue
 		}
 		from := len(a.said)
+		// A change inside a date, time or media element's shadow tree
+		// (a field's value, a control's name) is VoiceOver's too, its focus
+		// being there (shadowfocus.go).
+		shadow := nvdaOnly && !moved && fe.NVDAFocus != nil
+		var voPrev *preset.FocusedElement
+		if shadow {
+			voPrev = voHeard(a)
+		}
 		if nvdaOnly && !moved {
 			changeNVDA(a, fe)
 		} else {
@@ -1150,9 +1159,12 @@ func processLocked(a *announcer) {
 		}
 		noteFocusSpeech(a, fe.NodeID, from, moved)
 		if moved {
-			voFollowFocus(a, fe.NodeID) // the VoiceOver cursor follows keyboard focus
+			voFollowFocus(a, voNodeID(fe)) // the VoiceOver cursor follows keyboard focus (Chrome's, inside a date, time or media element)
 		}
 		a.last = fe
+		if shadow {
+			shadowVO(a, fe, voPrev)
+		}
 		if moved {
 			initAutoSelect(a) // NVDA's auto select detection starts on the new focus
 		}

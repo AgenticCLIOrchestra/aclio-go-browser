@@ -8,14 +8,14 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
-// NVDA's focus inside a user agent shadow tree. Tab into a date or time
-// input and Chromium focuses its Month (Hours) spin button; Tab past a
-// <video controls> and it focuses the play button. The page's focus
-// (document.activeElement), which the session follows, stays the input or
-// the media element, but Chromium's accessibility focus, the object it
-// fires its focus events for, is the inner one, so NVDA has that as its
-// focus: it speaks the date editor as a focus ancestor entered, then the
-// spin button, and switches to focus mode for it (browseMode's
+// The screen readers' focus inside a user agent shadow tree. Tab into a
+// date or time input and Chromium focuses its Month (Hours) spin button;
+// Tab past a <video controls> and it focuses the play button. The page's
+// focus (document.activeElement), which the session follows, stays the
+// input or the media element, but Chromium's accessibility focus, the
+// object it fires its focus events for, is the inner one, so NVDA has that
+// as its focus: it speaks the date editor as a focus ancestor entered,
+// then the spin button, and switches to focus mode for it (browseMode's
 // ALWAYS_SWITCH_TO_PASS_THROUGH_ROLES). Moving between the fields (Tab,
 // ArrowLeft / ArrowRight, a typed digit completing one) is a focus change
 // to NVDA, a field's new value (ArrowUp / ArrowDown) a value change of its
@@ -24,8 +24,23 @@ import (
 // page): the session reads Chromium's accessibility focus again after each
 // key it passes to the page (shadowKeyNVDA), and the page queues the
 // element for NVDA alone on each keyup and media event (announcerJS: a
-// value or name changed by a script, the mouse). VoiceOver keeps the input
-// or media element as its focus.
+// value or name changed by a script, the mouse).
+//
+// VoiceOver follows the same object (preset.VoiceOverFocus): on macOS
+// Chromium fires NSAccessibilityFocusedUIElementChangedNotification for
+// its manager's focus, that inner object, and value changes for it
+// (BrowserAccessibilityManagerMac, browser_accessibility_manager_mac.mm).
+// Focus first reaching the element speaks it as before ("Born", "date
+// picker"; a named video's name, "group"); after that, a move inside is
+// VoiceOver's focus moving (a field's name, its value, "stepper"; a
+// control's name and role, "play", "button"), its cursor and hint going
+// with it, and a new value or name a change of its focus ("1", "pause")
+// (shadowVO). A digit completing a field says only the next field.
+// Medium confidence: TetraLogical (VoiceOver with Chrome 139, macOS 15.5)
+// has a date input's fields moved between with Left/Right and adjusted
+// with Up/Down, a time input's Up/Down adjusting a stepper, and a named
+// video's controls read one by one; the per-field wording is low
+// confidence (nobody recorded it).
 
 // shadowHostRoles are the internal roles of the elements whose user agent
 // shadow tree Chromium's focus goes into: date and time inputs, and media
@@ -103,13 +118,51 @@ func nvdaNodeID(fe *preset.FocusedElement) int {
 	return fe.NodeID
 }
 
+// voNodeID is the node VoiceOver's focus is on for fe
+// (preset.VoiceOverFocus): its NVDAFocus's, else its own; 0 for none.
+func voNodeID(fe *preset.FocusedElement) int {
+	if fe = preset.VoiceOverFocus(fe); fe != nil {
+		return fe.NodeID
+	}
+	return 0
+}
+
+// voHeard is the focused element as VoiceOver last heard of it: a.last,
+// or a.voLast when NVDA alone has heard of changes since (changeNVDA).
+func voHeard(a *announcer) *preset.FocusedElement {
+	if a.voFor != nil && a.voFor == a.last {
+		return a.voLast
+	}
+	return a.last
+}
+
+// shadowVO is what VoiceOver says once Chromium's focus inside fe's shadow
+// tree (fe, a.last now) has moved or changed, VoiceOver having last heard
+// of prev: Chromium's focus and value notifications are for that inner
+// object, VoiceOver's focus (preset.VoiceOverFocus), so it speaks it as
+// any focus moving or changing (preset.AnnounceWith: a field's name, its
+// value, "stepper"; a new value alone), its hint waits for its pause, and
+// its cursor follows a move. VoiceOver has then heard of fe. A field left
+// with a value a digit completed isn't its focus any more: VoiceOver says
+// only the next field.
+func shadowVO(a *announcer, fe, prev *preset.FocusedElement) {
+	sayVO(a, voAnnounce(a, voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, prev)))...)
+	noteHint(a, fe, prev)
+	if id := voNodeID(fe); id != voNodeID(prev) {
+		voFollowFocus(a, id)
+	}
+	a.voLast, a.voFor = nil, nil
+}
+
 // shadowFocusNVDA is NVDA's focus moving inside the shadow tree of the
 // element the page's focus stays on (fe, a.last before): the field it left
 // first says the value it got on its way out, a digit typed completing it
 // (Chromium's value change, queued before its focus change), then NVDA's
-// focus moves to the new object (focusNVDA, with its mode switching), for
-// NVDA alone.
+// focus moves to the new object (focusNVDA, with its mode switching).
+// VoiceOver's focus moves there too (shadowVO), after NVDA's speech.
 func shadowFocusNVDA(a *announcer, fe *preset.FocusedElement) {
+	voPrev := voHeard(a)
+	defer shadowVO(a, fe, voPrev)
 	if was := a.last; was != nil && was.NVDAFocus != nil && was.NVDAFocus.NodeID != 0 {
 		if obj, err := resolveBackend(a.cdp, was.NVDAFocus.NodeID, announcerGroup); err == nil && obj != "" {
 			if left, err := focusedOf(a.cdp, obj); err == nil && left != nil && !left.Ignored {
@@ -128,8 +181,8 @@ func shadowFocusNVDA(a *announcer, fe *preset.FocusedElement) {
 // date, time or media element focused (a.last): Chromium's focus inside it
 // read again, a move there spoken as NVDA's focus moving
 // (shadowFocusNVDA), a new value or name of the same object as its change
-// (changeNVDA), for NVDA alone. What the page queued meanwhile is handled
-// first.
+// (changeNVDA), then as VoiceOver's (shadowVO). What the page queued
+// meanwhile is handled first.
 func shadowKeyNVDA(a *announcer) {
 	processAnnouncements(a)
 	a.mu.Lock()
@@ -155,8 +208,10 @@ func shadowKeyNVDA(a *announcer) {
 		shadowFocusNVDA(a, now)
 		return
 	}
+	voPrev := voHeard(a)
 	changeNVDA(a, now)
 	a.last = now
+	shadowVO(a, now, voPrev)
 }
 
 // derefString is *s, "" for nil.

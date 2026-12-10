@@ -411,10 +411,7 @@ func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcemen
 func appendFocus(a *announcer, fe *preset.FocusedElement) {
 	// VoiceOver goes on from the element as it last heard of it, NVDA alone
 	// having heard of changes since (changeNVDA).
-	voPrev := a.last
-	if a.voFor != nil && a.voFor == a.last {
-		voPrev = a.voLast
-	}
+	voPrev := voHeard(a)
 	if a.voCellPrev != nil {
 		voPrev = voCellContext(a.voCellPrev, fe)
 	}
