@@ -388,7 +388,8 @@ field types "h", and NVDA+Control+F reaches the page as Control+F. In focus
 mode browse mode's own NVDA+ keys (NVDA+V, NVDA+Control+F, NVDA+F3,
 NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space and
 NVDA+Control+Alt+arrows) are such keys. NVDA's own windows (its
-Elements List, Find dialog, settings dialog and message windows) keep every
+Elements List, Find dialog, settings dialog, message windows, NVDA menu and
+Exit dialog) keep every
 key from the page, but NVDA's global commands run there as in any window:
 NVDA+Tab says the focused control, NVDA+T the window's title ("Elements
 List", "Find", "NVDA Settings: Browse Mode (normal configuration)"), NVDA+Up
@@ -435,6 +436,27 @@ goes into it; Control+Tab moves to the next panel from anywhere. Enter (OK)
 saves the settings of every panel you changed, at once; Escape (Cancel)
 drops them; either way NVDA reads where you are in the page again.
 VoiceOver hears none of it.
+
+NVDA+N opens the NVDA menu, as an NVDA user reaches preferences and tools,
+also from NVDA's own windows: "NVDA", "menu", no item selected yet. Down and
+Up arrow move between its items (Preferences, Tools, Help, Configuration
+profiles..., Revert to saved configuration, Reset configuration to factory
+defaults, Save configuration, Donate, Exit), read as NVDA reads a menu item:
+its name, "subMenu" for a submenu, its access letter ("Preferences",
+"subMenu", "P"). Right arrow or Enter opens a submenu, Left arrow or Escape
+closes one, an item's access letter chooses it, Enter runs it; Escape in
+the menu closes it, back where you were. Settings... (under Preferences)
+opens the settings dialog on its General panel, View log (under Tools)
+NVDA's Log Viewer, Save and Revert do as NVDA+Control+C and NVDA+Control+R,
+and Reset configuration to factory defaults resets, then offers OK (keep)
+or Undo ("Factory Defaults Restored"). The other items aren't simulated:
+the menu closes and the action's result says so. NVDA+Q, or Exit, opens the
+"Exit NVDA" dialog: a combo box of what to do (Exit, Restart, …), then OK
+and Cancel; Escape cancels. OK doesn't end anything: the dialog closes and
+the result says NVDA would have exited (or restarted). While one of NVDA's
+message boxes waits for an answer, NVDA+N only says "Action unavailable
+while a dialog requires a response"; NVDA+Q would open the Exit dialog over
+it, which isn't simulated, so it says nothing. VoiceOver hears none of it.
 
 When the page calls `alert()`, `confirm()` or `prompt()`, or asks before you
 leave it (`beforeunload`), the browser shows its own dialog: titled "<site>

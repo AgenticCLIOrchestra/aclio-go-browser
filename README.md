@@ -1669,6 +1669,8 @@ as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNV
   The saved copy stays as it was. The second press, and the fourth and later ones, do nothing.
 - Either reset restarts speech, as NVDA's `core.resetConfiguration` does, so the speech mode goes back to talk and the
   ring back to Rate before the message is spoken.
+- The NVDA menu's (NVDA+N) Save configuration and Revert to saved configuration do as NVDA+Control+C and NVDA+Control+R;
+  its Reset configuration to factory defaults resets and then offers to undo it (see the NVDA menu, under Keys).
 - NVDA's settings dialog applies its changes without saving them, as NVDA's does, so NVDA+Control+R undoes them too.
 - NVDA's language stays as it was: its factory default, "Windows", is the machine's language.
 
@@ -1812,8 +1814,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
     update check, so all are enabled): NVDA Language (requires restart) (inert; User default, then NVDA's locales that have an nvda.mo as
     "{desc}, {lc}", "Afrikaans (South Africa), af_ZA", named as an English Windows names them, or by NVDA for Aragonese,
     Burmese, Central Kurdish, Northern Kurdish and Somali, sorted by name; low confidence for Windows' names and so the
-    order), Save configuration when exiting NVDA, Show exit options when exiting NVDA, Play sounds when starting or
-    exiting NVDA (inert, on), Start NVDA after I sign in and Use NVDA during sign-in (requires administrator
+    order), Save configuration when exiting NVDA, Show exit options when exiting NVDA (inert in the page; off, NVDA+Q
+    and the NVDA menu's Exit exit at once instead of opening the Exit dialog, see Keys below), Play sounds when
+    starting or exiting NVDA (inert, on), Start NVDA after I sign in and Use NVDA during sign-in (requires administrator
     privileges) (off, as NVDA's installer leaves them; Windows' registry, not NVDA's configuration, so OK applies them
     but NVDA+Control+R leaves them), the Use currently saved settings during sign-in and on secure screens button,
     Automatically check for updates to NVDA, Notify for pending update on startup (inert, on), the Update mirror
@@ -2633,6 +2636,54 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     NVDA+Tab its OK button.
   - **Again:** NVDA+F3 searches forwards for the last text, with its case sensitivity, and NVDA+Shift+F3 backwards. With
     nothing searched for yet, either opens the dialog (Shift: searching backwards on OK).
+- **NVDA menu** (NVDA+N; globalCommands' `script_showGui`, `SysTrayIcon`), in every mode, and from NVDA's own windows
+  (the Elements List, the Find dialog, the settings dialog, the Log Viewer and message windows, which stay open under
+  it). NVDA's own window: keys go to it, not the page, and VoiceOver hears none of it.
+  - **Items,** as `SysTrayIcon.__init__` builds them for an installed copy, not in secure mode, with no pending update
+    (separators passed over): Preferences (Settings..., Speech dictionaries (Default dictionary..., Voice
+    dictionary..., Temporary dictionary...), Punctuation/symbol pronunciation..., Input gestures...), Tools (View log,
+    Speech viewer, Braille viewer, Add-on store..., Python console, Create portable copy..., Run System Accessibility
+    Repair Tool..., Reload plugins), Help (User Guide, Commands Quick Reference, What's new, NV Access web site, Help,
+    training and support, NV Access shop, License, Welcome dialog..., Check for update..., About...), Configuration
+    profiles..., Revert to saved configuration, Reset configuration to factory defaults, Save configuration, Donate,
+    Exit; labels and access keys from NVDA's catalogue in its language.
+  - **Speech:** "NVDA menu" as it opens (the popup gains focus, named "NVDA" by NVDA's app module), no item selected.
+    An item is read as NVDA reads a focused menu item: its name, "subMenu" for a submenu, "not checked" for the
+    Speech viewer and Braille viewer (check menu items), and its access key ("Preferences subMenu P", "View log l");
+    its role is silent on focus, and no position is guessed. A submenu opening says only its first item.
+  - **Keys:** ArrowDown / ArrowUp move (wrapping; the first press selects the first or last item), Home / End go to
+    the first / last; ArrowRight or Enter opens a submenu on its first item, ArrowLeft or Escape closes one, back on
+    its item; Escape in the menu itself closes it, back where focus was (the page, as the Elements List's Escape
+    goes back, or the NVDA window it was over). An access letter chooses its item. NVDA's global commands that don't
+    look at the page run there as in the Elements List; NVDA+T says the foreground window's title ("NVDA", NVDA's
+    main frame, or the window the menu is over) and NVDA+Tab the selected item.
+  - **What the items do:** Settings... opens the settings dialog on its General panel (over it already open, goes back
+    to it); View log opens the Log Viewer on the simulation's log, NVDA+F1's entries (over it already open, goes back
+    to it); Revert to saved configuration and Save configuration are NVDA+Control+R's and NVDA+Control+C's
+    ("Configuration applied", "Configuration saved", after the focus it goes back to). Reset configuration to factory
+    defaults isn't NVDA+Control+R pressed three times: it resets and opens the modal "Factory Defaults Restored"
+    message box (`FactoryResetUndoDialog`: "Your configuration has been reset to factory defaults. Choose OK to keep
+    factory defaults, or Undo to restore your previous configuration.", OK focused, then Undo): OK keeps the
+    defaults, Undo (Alt+U, or Escape, its fallback action) goes back to the saved configuration, "Factory reset
+    undone. Previous configuration restored." Exit is NVDA+Q's. Every other item closes the menu, back where focus
+    was, and the result says it isn't simulated (and what NVDA would do). Settings... and View log over another of
+    NVDA's windows would open a second window beside it, which isn't simulated: they say so and go back to it.
+- **Exit dialog** (NVDA+Q, the menu's Exit; globalCommands' `script_quit`, `gui.MainFrame.onExitCommand`,
+  `gui/exit.py`'s `ExitDialog`), in every mode, from NVDA's own windows too, with "Show exit options when exiting
+  NVDA" (`askToExit`, on) on: "Exit NVDA dialog What would you like to do? combo box Exit collapsed Alt plus D". Its
+  choices (outside secure mode, with no pending update): Exit, Restart, Restart with add-ons disabled and debug
+  logging enabled, Restart with debug logging enabled; ArrowDown / ArrowUp, Home / End choose, Tab moves to OK and
+  Cancel. Enter is OK, Escape (or Cancel) closes it, back where focus was. OK doesn't end the session or restart:
+  the dialog closes, NVDA says nothing, and the result says what NVDA would have done. With `askToExit` off, NVDA
+  would exit at once: nothing is said, and the result says so. The dialog is a singleton: NVDA+Q with it open leaves
+  it as it is. NVDA+N opens the menu over it.
+- **Blocked by a message box:** NVDA+N (`blockAction.when(MODAL_DIALOG_OPEN)` on `script_showGui`) says "Action
+  unavailable while a dialog requires a response" while a modal message box waits for an answer (the Find dialog's
+  "0 matches", a settings dialog's message box, "Factory Defaults Restored"), which keeps the focus. NVDA+Q has no
+  such block (`script_quit`): NVDA would open the modeless Exit dialog over the box, which isn't simulated, so
+  nothing is said and the result says so (with `askToExit` off NVDA exits at once, as anywhere). In sleep mode both
+  keys reach the page, and input help only describes them.
+- **Exit dialog choice:** a letter chooses the next choice starting with it (a drop-down list's type-ahead).
 
 Letters with no simulated command are kept from the page, as unbound keys are.
 
@@ -2644,7 +2695,10 @@ description, NVDA+Control+F2):
   NVDA+Alt+S speak NVDA's message, and NVDA+F1 opens the Log Viewer. Of the Tools keys, NVDA+Control+Shift+F1
   (`log_markStartThenCopy`, marking the end of NVDA's log as the start of a fragment to copy) isn't simulated: the
   simulation keeps no log but NVDA+F1's entry. NVDA+Control+Escape (`toggleScreenCurtain`) isn't simulated either: NVDA first
-  opens a warning dialog about the screen curtain, and the simulation shows no screen to black out.
+  opens a warning dialog about the screen curtain, and the simulation shows no screen to black out. NVDA+N and NVDA+Q
+  open the NVDA menu and the Exit dialog (see above); of the menu's items only Settings..., View log, Revert to saved
+  configuration, Reset configuration to factory defaults, Save configuration and Exit are simulated, and the Exit
+  dialog's OK doesn't exit or restart: the result says so.
 - **Not bound** (NVDA+H; in focus mode, browse mode's own keys, whose scripts NVDA doesn't run while it passes keys
   through: NVDA+V, NVDA+Control+F, NVDA+F3, NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space, the
   NVDA+Control+Alt+arrows table reading keys): NVDA keeps only the NVDA key, which it never passes on, and the rest
@@ -2652,8 +2706,8 @@ description, NVDA+Control+F2):
   name, "NVDA+h"), and NVDA+Control+F reaches the page as Control+F. It cuts NVDA's speech off as any key does, and in
   browse mode it isn't kept from the page: with the NVDA key it isn't a character. VoiceOver hears the key reaching the
   page as any page key (its echo of the "h"). In sleep mode, NVDA+ keys reach the page the same way.
-- NVDA's own windows (the Elements List, the Find dialog and its message box, the settings dialog, browseable messages)
-  keep their keys, as above, NVDA's global commands running there, and so does an open JavaScript dialog.
+- NVDA's own windows (the Elements List, the Find dialog and its message box, the settings dialog, browseable messages,
+  the NVDA menu, the Exit dialog and the "Factory Defaults Restored" message box) keep their keys, as above, NVDA's global commands running there, and so does an open JavaScript dialog.
 
 Math is spoken as NVDA speaks it, by MathCAT, the rule engine NVDA bundles (`mathPres`). The simulation runs MathCAT
 itself, the version NVDA ships (0.7.2) with its own rules: the `mathcat` package embeds it built for WebAssembly
