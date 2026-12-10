@@ -576,10 +576,9 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     are in one table, `voWords`.
   - **VO+Shift+Escape** ("Jump to the top level") moves the cursor to the top of the page, as VO+Shift+Home does.
   - **VO+Shift+S** ("Interact with scroll bars"; Apple's
-    [scrolling procedure](https://support.apple.com/guide/voiceover/vo2702/mac)) starts scrolling: in a web page the
-    scroll bars Chromium exposes for the web area (`accessibilityVerticalScrollBar` /
-    `accessibilityHorizontalScrollBar` in `ax_platform_node_cocoa.mm`), so it scrolls the document, or the nearest
-    scrollable ancestor of the cursor's item when it is in one (medium confidence). VoiceOver says "Scrolling" (Apple
+    [scrolling procedure](https://support.apple.com/guide/voiceover/vo2702/mac)) starts scrolling. Chromium gives VoiceOver no
+    scroll bars for a web page's native scrolling, so what it scrolls is this project's mapping: the document, or the
+    nearest scrollable ancestor of the cursor's item when it is in one (low confidence). VoiceOver says "Scrolling" (Apple
     prints no words: low confidence, in `voWords`). Then ArrowUp / ArrowDown / ArrowLeft / ArrowRight scroll (40 pixels,
     Chrome's own arrow step), PageUp / PageDown a page vertically, Shift+PageUp / Shift+PageDown a page horizontally,
     silently; at the limit `(sound: boundary)` ("a sound effect means you can't scroll any farther"). Escape or Fn+Tab

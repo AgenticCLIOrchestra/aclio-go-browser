@@ -16,11 +16,12 @@ import (
 // scroll." The arrow keys then scroll up, down or sideways, Page Up / Page
 // Down a page vertically, Shift-Page Up / Shift-Page Down a page
 // horizontally; "a sound effect means you can't scroll any farther"
-// (voSoundBoundary); Escape or Fn-Tab stops. Chromium exposes the web area's
-// scroll bars to VoiceOver (ax_platform_node_cocoa.mm's
-// accessibilityVerticalScrollBar / accessibilityHorizontalScrollBar), so in
-// a web page VO-Shift-S scrolls the document, or the nearest scrollable
-// ancestor of the cursor's item when it is in one (medium confidence).
+// (voSoundBoundary); Escape or Fn-Tab stops. Chromium gives VoiceOver no scroll bars for
+// a web page's native scrolling (accessibilityScrollBar: finds only a
+// scroll bar node that controls this one, which Blink doesn't create), so
+// what VO-Shift-S scrolls there is this project's mapping, not something
+// Chromium exposes: the document, or the nearest scrollable ancestor of the
+// cursor's item when it is in one (low confidence).
 // While scroll mode is on, every key goes to VoiceOver and reaches neither
 // NVDA nor the page, as the rotor's keys. Apple prints no words for it: the
 // phrase said on entering (voWords["scrollOn"]) is low confidence, and an
@@ -68,15 +69,18 @@ const voScrollJS = `(el, dx, dy, page, line) => {
 
 // voScrollPageJS is the document's scroll page: Apple's "Page N of M", N =
 // floor(scrollTop / clientHeight) + 1 and M = ceil(scrollHeight /
-// clientHeight), and the same horizontally when the document scrolls
+// clientHeight), with N = M once scrolled to the end (scrollTop stops at
+// scrollHeight - clientHeight), and the same horizontally when the document scrolls
 // sideways.
 const voScrollPageJS = `(() => {
 	const d = document.scrollingElement || document.documentElement;
 	const h = d.clientHeight || innerHeight, w = d.clientWidth || innerWidth;
+	const m = Math.max(1, Math.ceil(d.scrollHeight / h)), y = Math.max(1, Math.ceil(d.scrollWidth / w));
+	const endV = d.scrollTop + h >= d.scrollHeight - 1, endH = d.scrollLeft + w >= d.scrollWidth - 1;
 	return {
-		n: Math.floor(d.scrollTop / h) + 1, m: Math.max(1, Math.ceil(d.scrollHeight / h)),
+		n: endV ? m : Math.min(m, Math.floor(d.scrollTop / h) + 1), m,
 		across: d.scrollWidth > w,
-		x: Math.floor(d.scrollLeft / w) + 1, y: Math.max(1, Math.ceil(d.scrollWidth / w)),
+		x: endH ? y : Math.min(y, Math.floor(d.scrollLeft / w) + 1), y,
 	};
 })()`
 

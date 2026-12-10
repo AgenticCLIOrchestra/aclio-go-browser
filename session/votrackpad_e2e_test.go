@@ -152,6 +152,15 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	if _, vo, _ := browseStep(t, gest, voGesture(action.VOGestureThreeFingerTap)); !reflect.DeepEqual(vo, []string{fmt.Sprintf("Page 1 of %d", pages)}) {
 		t.Errorf("threeFingerTap at the top: VoiceOver %q", vo)
 	}
+	// Flicked down to the end, the tap says the last page: scrollTop stops
+	// at scrollHeight - clientHeight, short of page N for N = M.
+	for i := 0; i <= pages; i++ {
+		browseStep(t, gest, voGesture(action.VOGestureThreeFingerFlickDown))
+	}
+	if _, vo, _ := browseStep(t, gest, voGesture(action.VOGestureThreeFingerTap)); !reflect.DeepEqual(vo, []string{fmt.Sprintf("Page %d of %d", pages, pages)}) {
+		t.Errorf("threeFingerTap at the bottom: VoiceOver %q; want Page %d of %d", vo, pages, pages)
+	}
+	browseStep(t, gest, js(`window.scrollTo(0, 0)`))
 	// VO+Shift+S: scroll mode. PageDown scrolls a page until it can't, then
 	// the boundary sound; other keys do nothing; Escape stops. No key reaches
 	// NVDA or the page.
