@@ -536,6 +536,16 @@ func TestAnnounceUnnotifiedChanges(t *testing.T) {
 	if got := Announce(item("gridcell", "grid", true), item("gridcell", "grid", false), ""); len(got) != 0 {
 		t.Errorf("multi-select grid = %q, want nothing", got)
 	}
+
+	// A disabled focus has no selection container: nothing is re-read.
+	dis := func(selected bool) *FocusedElement {
+		f := pears(selected, true)
+		f.Disabled = true
+		return f
+	}
+	if got := Announce(dis(true), dis(false), ""); len(got) != 0 {
+		t.Errorf("disabled multi-select = %q, want nothing", got)
+	}
 }
 
 // A visited link, aria-current and aria-pressed, as Chromium gives them to

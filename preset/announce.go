@@ -1194,8 +1194,9 @@ var voSelectionContainers = map[string]bool{
 
 // voTableLike are the selection containers Chromium treats as tables
 // (ui::IsTableLike): their selection changing posts
-// NSAccessibilitySelectedRowsChangedNotification, with no re-read.
-var voTableLike = map[string]bool{"grid": true, "treegrid": true, "table": true}
+// NSAccessibilitySelectedRowsChangedNotification, with no re-read. Only roles
+// of voSelectionContainers matter ("table" isn't a selection container).
+var voTableLike = map[string]bool{"grid": true, "treegrid": true}
 
 // voSelectionReread is the item VoiceOver says again in full as focus stays
 // on it while its selected state toggles in a multi-selectable container:
@@ -1207,7 +1208,11 @@ var voTableLike = map[string]bool{"grid": true, "treegrid": true, "table": true}
 // focused object, and the focus did not move"; "Force announcement of
 // current focus / activedescendant"), so VoiceOver announces it as a new
 // focus, without the context it already entered ("Pears, selected, 2 of
-// 3"). The focus is the active descendant when there is one. Medium
+// 3"). The focus is the active descendant when there is one. Only the
+// focus's own selected toggle is modelled: Chromium also re-reads when a
+// sibling's selection changes (range selection, Ctrl+A) while the focus stays
+// selected, which the page doesn't report. A disabled focus is never re-read.
+// Medium
 // confidence on the wording. ok is false otherwise: a single-select
 // container's selection change is a "currently unused" SELECTED_CHANGED, or
 // a SelectedChildrenChanged on the container VoiceOver says nothing of for
@@ -1235,7 +1240,9 @@ func voSelectionReread(cur, prev *FocusedElement) (item element, ok bool) {
 		return element{}, false
 	}
 	selected := func(e element) bool { return e.state.Selected != nil && *e.state.Selected }
-	if item.ignored || selected(item) == selected(was) {
+	// A disabled item has no selection container (AXNode::
+	// GetSelectionContainer), so nothing is re-read.
+	if item.ignored || item.state.Disabled || selected(item) == selected(was) {
 		return element{}, false
 	}
 	for i := len(chain) - 1; i >= 0; i-- {
