@@ -19,7 +19,8 @@ import (
 // captures the navigator object's rectangle on screen and recognises its
 // text, then puts its focus on a fake document of its own, "Result"
 // (RecogResultNVDAObject, a cursorManager.CursorManager): a document of
-// NVDA's own window, so keys go to it, not the page. It is read and
+// NVDA's own, the operating system focus staying in the page, so only its
+// own keys go to it. It is read and
 // selected with the cursor keys as any cursor manager; Enter and Space
 // click the page at the word under the cursor; NVDA+F5 recognises again;
 // Escape gives focus back to the page; the focus moving anywhere else
@@ -737,7 +738,8 @@ func recogLineCount(res *recogResult) string {
 }
 
 // recogKey handles key k while NVDA's Result document has its focus, and
-// returns what to report back. Every key stays with NVDA's window.
+// returns what to report back, and whether the key is one of the Result's
+// own (the others go the normal way).
 func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, bool, error) {
 	d := st.recog
 	id := gestureID(k)

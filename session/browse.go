@@ -1866,7 +1866,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled("NVDA reported where its review cursor is on screen; the key didn't reach the page.")
 	}
 	// NVDA+F7 opens the Elements List, in any mode with a document.
-	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta && k.base == "F7" {
+	if st.recog == nil && k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta && k.base == "F7" {
 		if st.noDoc && mode != action.NVDAModeBrowse {
 			// No browse mode document (editabledoc.go): browse mode's script
 			// isn't there, so the key is unbound.
@@ -1947,12 +1947,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return true, nil, err
 		}
 		return handled(msg)
-	case k.nvda && !k.shift && !k.ctrl && k.base == "Space" && st.noDoc && mode != action.NVDAModeBrowse:
+	case st.recog == nil && k.nvda && !k.shift && !k.ctrl && k.base == "Space" && st.noDoc && mode != action.NVDAModeBrowse:
 		// An editable top document (designMode): no object from the focus up
 		// offers a tree interceptor class, so toggleVirtualBufferPassThrough
 		// returns, saying nothing (see editabledoc.go).
 		return handled("NVDA found no browse mode document to create: the page's document is editable (designMode), which NVDA gives no browse mode. Nothing happened, and the key didn't reach the page.")
-	case k.nvda && !k.shift && !k.ctrl && k.base == "Space" && st.inApp && !st.appBrowse:
+	case st.recog == nil && k.nvda && !k.shift && !k.ctrl && k.base == "Space" && st.inApp && !st.appBrowse:
 		// In an application, NVDA+Space makes it a browse mode document of
 		// its own (toggleVirtualBufferPassThrough forcing a tree
 		// interceptor), in browse mode.
@@ -1960,7 +1960,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		switchMode(a, st, action.NVDAModeBrowse, false)
 		cursorToFocus(a)
 		return handled("NVDA made the application a browse mode document of its own, in browse mode: NVDA keeps the reading keys there.")
-	case k.nvda && !k.shift && !k.ctrl && k.base == "Space":
+	case st.recog == nil && k.nvda && !k.shift && !k.ctrl && k.base == "Space":
 		if mode == action.NVDAModeBrowse {
 			if st.native && a.cdp != nil {
 				// Focus mode turned on by hand in native selection mode puts

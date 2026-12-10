@@ -64,6 +64,15 @@ func TestE2ENVDAOcr(t *testing.T) {
 	if got := step("a letter goes to the page", nil, "h"); slices.Contains(got, "heading") {
 		t.Errorf("a letter ran quick navigation in the Result: NVDA %q", got)
 	}
+	// NVDA+F7 and NVDA+Space do nothing in the Result: no tree interceptor.
+	step("NVDA+F7 in the Result", []string{}, "NVDA+F7")
+	step("NVDA+Space in the Result", []string{}, "NVDA+Space")
+	if b.nvda.recog == nil {
+		t.Fatal("NVDA+F7 or NVDA+Space closed the Result document")
+	}
+	if modeOf(b.nvda) != action.NVDAModeBrowse {
+		t.Errorf("NVDA+Space in the Result changed the mode to %v", modeOf(b.nvda))
+	}
 	if b.nvda.recog == nil {
 		t.Fatal("the Result document closed before Escape")
 	}
