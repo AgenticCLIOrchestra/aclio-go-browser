@@ -1619,12 +1619,15 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			}()
 		}
 	}
-	// NVDA's Elements List has the keys while it is open.
-	if st.dialog != nil {
-		if a.cdp == nil {
-			st.dialog = nil
-			return handled("NVDA's Elements List closed: there is no page.")
-		}
+	// NVDA's Elements List has the keys while it is open, but for NVDA's
+	// global commands that don't look at the page, which work there as
+	// anywhere: it is an ordinary window of NVDA's, where its report
+	// commands answer at the focused control (see nvdawindow.go).
+	if st.dialog != nil && a.cdp == nil {
+		st.dialog = nil
+		return handled("NVDA's Elements List closed: there is no page.")
+	}
+	if st.dialog != nil && !windowGlobal(k) {
 		buf, err := vbufFor(a)
 		if err != nil {
 			return true, nil, err
@@ -1632,11 +1635,11 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled(elementsListKey(a, buf, k))
 	}
 	// So does its settings dialog (see settingspanel.go).
-	if st.settingsPanel != nil {
-		if a.cdp == nil {
-			st.settingsPanel = nil
-			return handled("NVDA's settings dialog closed without applying: there is no page.")
-		}
+	if st.settingsPanel != nil && a.cdp == nil {
+		st.settingsPanel = nil
+		return handled("NVDA's settings dialog closed without applying: there is no page.")
+	}
+	if st.settingsPanel != nil && !windowGlobal(k) {
 		buf, err := vbufFor(a)
 		if err != nil {
 			return true, nil, err
@@ -1644,11 +1647,11 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		return handled(settingsPanelKeyPressed(a, buf, k))
 	}
 	// So do its Find dialog and "0 matches" message box (see find.go).
-	if st.find != nil || st.notFound != "" {
-		if a.cdp == nil {
-			st.find, st.notFound = nil, ""
-			return handled("NVDA's Find dialog closed: there is no page.")
-		}
+	if (st.find != nil || st.notFound != "") && a.cdp == nil {
+		st.find, st.notFound = nil, ""
+		return handled("NVDA's Find dialog closed: there is no page.")
+	}
+	if (st.find != nil || st.notFound != "") && !windowGlobal(k) {
 		buf, err := vbufFor(a)
 		if err != nil {
 			return true, nil, err
@@ -1687,8 +1690,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// gesturenav.go): browse mode's binding comes before NVDA's global
 	// commands (scriptHandler asks the tree interceptor first) and the
 	// key's own. A character key with single letter navigation off goes
-	// to the page (getAlternativeScript).
-	if item, forward, ok := boundGesture(st, pressed); ok && st.recog == nil && (mode == action.NVDAModeBrowse || mode == action.NVDAModeReview && st.before == action.NVDAModeBrowse) && a.cdp != nil && !st.noDoc &&
+	// to the page (getAlternativeScript). In NVDA's own dialogs and message
+	// windows there is no browse mode document to ask.
+	if item, forward, ok := boundGesture(st, pressed); ok && st.recog == nil && !nvdaWindowOpen(st) && st.message == nil && (mode == action.NVDAModeBrowse || mode == action.NVDAModeReview && st.before == action.NVDAModeBrowse) && a.cdp != nil && !st.noDoc &&
 		!(st.letterNavOff && !pressed.ctrl && !pressed.alt && !pressed.meta && !pressed.nvda && (singleChar(pressed) || pressed.base == "Space")) {
 		buf, err := vbufFor(a)
 		if err != nil {
@@ -1783,6 +1787,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		switch {
 		case st.lastSpeech == nil:
 			return handled("NVDA has said nothing yet, so there was nothing to repeat.")
+		case repeats == 1 && nvdaWindowOpen(st):
+			// The window would have to take the keys over the dialog and
+			// give them back on closing: not simulated.
+			return handled("NVDA would show its last speech in a message window over this dialog; that isn't simulated, so nothing changed.")
 		case repeats == 1:
 			// Its strings, joined as speech's CHUNK_SEPARATOR does.
 			openBrowseable(a, tr(a, "Last spoken information"), strings.Join(st.lastSpeech, "  "))
@@ -1814,7 +1822,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		onDemand(st, func() { sayNVDA(a, tr(a, "No system battery")) })
 		return handled("NVDA reported the battery status: the machine is a desktop, with no battery. The key didn't reach the page.")
 	case gestureID(parseKey("NVDA+control+f1")):
-		onDemand(st, func() { sayNVDA(a, appModuleInfo(localeOf(a), st.message != nil)) })
+		onDemand(st, func() { sayNVDA(a, appModuleInfo(localeOf(a), st.message != nil || nvdaWindowOpen(st))) })
 		return handled("NVDA said which program has the focus (and its app module, when NVDA has one for it); the key didn't reach the page.")
 	case gestureID(parseKey("NVDA+shift+d")):
 		sayNVDA(a, cycleDucking(localeOf(a), st))

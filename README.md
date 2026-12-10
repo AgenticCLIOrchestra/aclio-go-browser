@@ -1661,7 +1661,7 @@ change no wording and aren't simulated; its mandatory `builtin` dictionary, alwa
 its configuration: its settings (`NVDASettings`), keyboard layout, the speech modes NVDA+S cycles through, the synth
 settings ring's values, and the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S cycle. It starts
 as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNVDAKeyboardLayout`,
-`SetNVDASpeechModes`). In every mode, and in NVDA's message windows and a JavaScript dialog:
+`SetNVDASpeechModes`). In every mode, and in NVDA's message windows, its own dialogs and a JavaScript dialog:
 - **NVDA+Control+C** saves the current configuration into it: "Configuration saved".
 - **NVDA+Control+R** puts the saved configuration back: "Configuration applied". Pressed three times
   (`getLastScriptRepeatCount() == 2`), it puts back NVDA's factory defaults (`preset.NVDADefaults()`, the desktop
@@ -1796,7 +1796,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
   with a page: NVDA's settings dialog opens on its General, Speech, Keyboard, Mouse, Object Presentation, Browse Mode
   or Document Formatting panel, so a tester changes these settings mid-session as an NVDA user does. Its categories
   list reaches the others, the Review Cursor, Document Navigation, Math and Advanced panels included, which have no key.
-  NVDA's own window, as the Elements List is: keys go to it, not the page, and VoiceOver hears none of it (its
+  NVDA's own window, as the Elements List is: keys go to it, not the page (NVDA's global commands run there, see
+  Keys below), and VoiceOver hears none of it (its
   settings and feed are unchanged).
   - **Controls:** each panel's from `gui/settingsDialogs.py` (`GeneralSettingsPanel`, `SpeechSettingsPanel` with the
     `VoiceSettingsPanel` it embeds, `KeyboardSettingsPanel`, `MouseSettingsPanel`, `ReviewCursorPanel`,
@@ -1922,8 +1923,12 @@ the defaults. `session.NVDASettings` reads them as they are now.
     their settings applied as each `onSave` writes them (not saved: NVDA+Control+C saves, and NVDA+Control+R undoes
     them), as `session.SetNVDASettings` (and `session.SetNVDAKeyboardLayout`, `session.SetNVDASpeechModes`) would
     set them, and take effect at once. Escape (or
-    Cancel) drops them. Either way NVDA speaks the document's focus again, as the Elements List's Escape does. Other
-    NVDA commands do nothing while it is open.
+    Cancel) drops them. Either way NVDA speaks the document's focus again, as the Elements List's Escape does. NVDA's
+    global commands work there, as in any of NVDA's windows (see the Elements List): NVDA+T says the dialog's title as
+    `_getDialogTitle` makes it ("NVDA Settings: Browse Mode (normal configuration)"; a message box's own, "Warning"),
+    NVDA+Tab the focused control, NVDA+Up arrow a spin control's number (another control's text: "Punctuation/symbol
+    level: some") and NVDA+Shift+Up arrow the number selected as focus selects it ("100 selected"; else "No
+    selection").
   - **Message boxes:** unchecking talk in the speech modes asks first (`_onSpeechModesListChange`: "Warning", "You did
     not choose Talk as one of your speech mode options. …", Yes / No; No, or N, checks it again; Tab and the arrows
     move between the buttons). OK with fewer than two speech modes saves nothing and says why ("Invalid
@@ -2568,7 +2573,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   forward don't scroll to a fragment, so they don't count. VoiceOver follows the fragment its own way (see the
   VoiceOver cursor's page load).
 - **Elements List** (NVDA+F7; browseMode's `ElementsListDialog`), in any mode with a document, as NVDA's script
-  ignores pass-through. NVDA's own dialog, so keys go to it and not the page, and VoiceOver hears none of it:
+  ignores pass-through. NVDA's own dialog, so keys go to it and not the page (NVDA's global commands run there, see
+  below), and VoiceOver hears none of it:
   - **Controls,** in tab order: the "Type:" radio buttons (Links, Headings, Form fields, Buttons, Landmarks), the tree
     of elements, the "Filter by:" field, and Activate, Move to and Cancel. A disabled button (Activate, for anything
     but links and buttons; both, with nothing listed) is skipped. Alt plus a label's access key, from NVDA's catalogue
@@ -2589,13 +2595,28 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     focusable element instead, or reads it and switches to browse mode. Escape or Cancel goes back to the document:
     "<title> document" and the cursor's line in browse mode, the focused element in focus mode.
   - **Speech:** NVDA speaks the controls as it speaks any object ("Elements List dialog tree view level 1 terms;
-    same page 1 of 1", "Type: grouping Links radio button checked Alt plus K 1 of 5"). Other NVDA commands do
-    nothing while it's open. F2 in the tree does nothing, silently, as NVDA vetoes the rename: only Excel's
-    elements can be renamed, never a web page's.
+    same page 1 of 1", "Type: grouping Links radio button checked Alt plus K 1 of 5"). F2 in the tree does
+    nothing, silently, as NVDA vetoes the rename: only Excel's elements can be renamed, never a web page's.
+  - **NVDA's global commands** run there, as in any wx window of NVDA's (`globalCommands`; the same in its Find
+    dialog, "0 matches" message box and settings dialog). Those that don't look at the page work as anywhere
+    (NVDA+X (pressed twice, which would open a message window over the dialog, isn't simulated there),
+    NVDA+Control+X, NVDA+C, NVDA+End, NVDA+F12, NVDA+S, NVDA+Shift+B, NVDA+Control+F1 (NVDA's own app module,
+    "nvda.exe"), NVDA+Shift+D, NVDA+Alt+S, the setting keys NVDA+2 … 7, P, U, M, NVDA+Control+C and
+    NVDA+Control+R); a quick navigation script the user bound one of them to (Gestures) doesn't run there, with no
+    browse mode document to ask. The report commands answer at the
+    focused control: NVDA+Tab says it (`getObjectSpeech`, a query: "Filter by: edit focused Alt plus Y se"; pressed
+    again it spells its name, a third time with character descriptions), NVDA+T the window's title ("Elements
+    List"; pressed twice spelled, three times copied), NVDA+Up arrow an edit's text (the filter field's), another
+    control's first line of text, its name and value (`script_reportCurrentLine`'s `POSITION_FIRST`), and
+    NVDA+Shift+Up arrow an edit's selection, else "No selection". They speak in on-demand speech mode too. NVDA+Space
+    and the browse mode keys do nothing (the window has no browse mode document), and NVDA's other commands aren't
+    simulated there; none of these keys reaches the page.
 - **Find** (NVDA+Control+F, NVDA+F3, NVDA+Shift+F3; cursorManager's `FindDialog` and `doFindText`), in browse mode
   only, as the scripts are browse mode's (in focus mode NVDA has no command for them, so they reach the page without
   the NVDA key: NVDA+Control+F is Control+F there; see below):
-  - **The dialog:** NVDA's own, so keys go to it, not the page. Its controls, in tab order: the "Type the text you
+  - **The dialog:** NVDA's own, so keys go to it, not the page, but for NVDA's global commands, which run there as in the
+    Elements List (NVDA+T says "Find"; NVDA+Up arrow the field's text, NVDA+Shift+Up arrow its selection, "terms
+    selected" as it opens). Its controls, in tab order: the "Type the text you
     wish to find" combo box (editable, NVDA's search history being on by default), the "Case sensitive" check box
     (Alt+S toggles it), OK and Cancel. It opens on the text searched for last, all selected so typing replaces it,
     and NVDA says so ("Find dialog … edit selected terms"). Typing is echoed as NVDA echoes it, and ArrowDown /
@@ -2608,7 +2629,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     link reads "link" and the link's text from the match on.
   - **Not found:** NVDA's "0 matches" message box opens ('text "…" not found', its OK button focused), after "<title>
     document" and the cursor's line when coming from the dialog. Enter, Space or Escape closes it, back in the
-    document.
+    document. NVDA's global commands run there as in the dialog, NVDA+T saying its own title, "0 matches", and
+    NVDA+Tab its OK button.
   - **Again:** NVDA+F3 searches forwards for the last text, with its case sensitivity, and NVDA+Shift+F3 backwards. With
     nothing searched for yet, either opens the dialog (Shift: searching backwards on OK).
 
@@ -2630,8 +2652,8 @@ description, NVDA+Control+F2):
   name, "NVDA+h"), and NVDA+Control+F reaches the page as Control+F. It cuts NVDA's speech off as any key does, and in
   browse mode it isn't kept from the page: with the NVDA key it isn't a character. VoiceOver hears the key reaching the
   page as any page key (its echo of the "h"). In sleep mode, NVDA+ keys reach the page the same way.
-- NVDA's own windows (the Elements List, the Find dialog and its message box, browseable messages) keep their keys, as
-  above, and so does an open JavaScript dialog.
+- NVDA's own windows (the Elements List, the Find dialog and its message box, the settings dialog, browseable messages)
+  keep their keys, as above, NVDA's global commands running there, and so does an open JavaScript dialog.
 
 Math is spoken as NVDA speaks it, by MathCAT, the rule engine NVDA bundles (`mathPres`). The simulation runs MathCAT
 itself, the version NVDA ships (0.7.2) with its own rules: the `mathcat` package embeds it built for WebAssembly

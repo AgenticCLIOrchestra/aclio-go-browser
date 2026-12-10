@@ -100,11 +100,12 @@ func windowReport(a *announcer, m *browseableMsg, k key) string {
 }
 
 // windowGlobalKeys are NVDA's global commands that don't look at the page
-// or the cursor, which work in a message window as anywhere: repeating and
-// copying the last speech, the clipboard, the status line, the time, the
-// battery status, the program's name, the audio ducking and sound split
-// modes, the speech mode, the setting keys, and saving and reverting the
-// configuration (see nvdaconfig.go).
+// or the cursor, which work in a message window and in NVDA's own dialogs
+// (see nvdawindow.go) as anywhere: repeating and copying the last speech,
+// the clipboard, the status line, the time, the battery status, the
+// program's name, the audio ducking and sound split modes, the speech mode,
+// the setting keys, and saving and reverting the configuration (see
+// nvdaconfig.go).
 var windowGlobalKeys = []string{
 	"NVDA+x", "NVDA+control+x", "NVDA+c", "NVDA+end", "NVDA+f12", "NVDA+s",
 	"NVDA+shift+b", "NVDA+control+f1", "NVDA+shift+d", "NVDA+alt+s",

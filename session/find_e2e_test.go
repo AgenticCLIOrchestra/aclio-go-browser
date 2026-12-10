@@ -42,6 +42,12 @@ func TestE2EFind(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+F3")); !reflect.DeepEqual(nvda, []string{"0 matches", "dialog", "text the not found", "OK", "button"}) {
 		t.Errorf("NVDA+F3: NVDA %q", nvda)
 	}
+	// NVDA's global commands run in the message box (see nvdawindow.go): its
+	// title is "0 matches", its OK button has focus.
+	checkNVDAWindowGlobals(t, b, "0 matches", []string{"OK", "button", "focused"})
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+ArrowUp")); !reflect.DeepEqual(nvda, []string{"OK"}) || len(vo) != 0 {
+		t.Errorf("NVDA+ArrowUp in the message box: NVDA %q (VoiceOver %q)", nvda, vo)
+	}
 	if nvda, _, _ := browseStep(t, b, press("Tab")); len(nvda) != 0 {
 		t.Errorf("Tab in the message box: NVDA %q", nvda)
 	}
@@ -53,6 +59,20 @@ func TestE2EFind(t *testing.T) {
 	// inside a link reads the link from there.
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F")); !reflect.DeepEqual(nvda, append(dialog, "selected the")) {
 		t.Errorf("NVDA+Control+F again: NVDA %q", nvda)
+	}
+	// NVDA's global commands run in the dialog (see nvdawindow.go), the
+	// report commands at its field, its text selected; they change nothing.
+	checkNVDAWindowGlobals(t, b, "Find", []string{"Type the text you wish to find", "edit", "focused", "selected the"})
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+ArrowUp", []string{"the"}},
+		{"NVDA+Shift+ArrowUp", []string{"the selected"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
+			t.Errorf("%s in the Find dialog: NVDA %q (VoiceOver %q), want %q", s.key, nvda, vo, s.want)
+		}
 	}
 	if nvda, _, _ := browseStep(t, b, typeKeys("s"), press("Enter")); !reflect.DeepEqual(nvda, []string{"s", "same page", "link", "s", "first."}) {
 		t.Errorf("s: NVDA %q", nvda)
