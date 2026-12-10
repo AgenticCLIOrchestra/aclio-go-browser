@@ -3,6 +3,7 @@ package session
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -143,6 +144,134 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 	}
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+B")); !reflect.DeepEqual(nvda, []string{"No system battery"}) {
 		t.Errorf("NVDA+Shift+B in a message window: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("Escape")) // the message window closes
+	checkScreenCurtain(t, b)
+}
+
+// checkScreenCurtain runs NVDA+Control+Escape (toggleScreenCurtain) and the
+// reportScreenCurtainState script, bound to NVDA+Alt+F9, in b's page: the
+// warning dialog, its Yes and No, the temporary and the persisted curtain,
+// a third press, warnOnLoad off, a configuration revert and on-demand speech
+// mode. VoiceOver hears none of it, and no key reaches the page.
+func checkScreenCurtain(t *testing.T, b *Browser) {
+	t.Helper()
+	s := NVDASettings(b)
+	s.Gestures = map[string]string{"kb:nvda+alt+f9": "reportScreenCurtainState"}
+	SetNVDASettings(b, &s)
+	b.active.Evaluate(`() => window.keys.splice(0)`)
+	// step presses key and returns what NVDA said, and the result last.
+	step := func(key string) []string {
+		t.Helper()
+		nvda, vo, results := browseStep(t, b, press(key))
+		if len(vo) != 0 {
+			t.Errorf("%s: VoiceOver heard %q", key, vo)
+		}
+		if len(results) != 1 || strings.Contains(results[0], "not simulated") {
+			t.Fatalf("%s: results %q", key, results)
+		}
+		return append(nvda, results[0])
+	}
+	said := func(got []string) []string { return got[:len(got)-1] }
+	tail := func(got []string, n int) []string { return said(got)[max(len(said(got))-n, 0):] }
+	expect := func(key string, want ...string) []string {
+		t.Helper()
+		got := step(key)
+		if !reflect.DeepEqual(said(got), want) && !(len(want) == 0 && len(said(got)) == 0) {
+			t.Errorf("%s: NVDA %q, want %q", key, said(got), want)
+		}
+		return got
+	}
+	const (
+		warning   = "Enabling Screen Curtain will make the screen of your computer completely black. Ensure you will be able to navigate without any use of your screen before continuing."
+		temporary = "Temporary Screen curtain, enabled until next restart"
+	)
+	opened := func(key string, sound bool) {
+		t.Helper()
+		got := said(step(key))
+		if sound {
+			if len(got) == 0 || got[0] != "(sound: asterisk)" {
+				t.Errorf("%s: NVDA %q, want the warning dialog's sound first", key, got)
+				return
+			}
+			got = got[1:]
+		}
+		if len(got) < 4 || got[0] != "Warning" || got[1] != "dialog" || !strings.HasPrefix(got[2], warning) || !strings.HasSuffix(got[2], "Do you wish to continue?") ||
+			!reflect.DeepEqual(got[3:], []string{"No", "button", "Alt plus N"}) {
+			t.Errorf("%s: NVDA %q, want the warning dialog on No", key, got)
+		}
+	}
+
+	// Pressed once, Yes: a temporary curtain.
+	expect("NVDA+Alt+F9", "Screen curtain disabled")
+	opened("NVDA+Control+Escape", true)
+	if got := step("Alt+y"); !reflect.DeepEqual(tail(got, 2), []string{"(sound: screen curtain on)", temporary}) {
+		t.Errorf("Yes: NVDA %q", said(got))
+	}
+	expect("NVDA+Alt+F9", temporary)
+	// Pressed with the curtain on: disabled.
+	expect("NVDA+Control+Escape", "(sound: screen curtain off)", "Screen curtain disabled")
+
+	// Pressed twice: the second press opens the dialog, a third reads it
+	// again, and Yes enables the curtain until it is disabled.
+	opened("NVDA+Control+Escape", true)
+	opened("NVDA+Control+Escape", false)
+	expect("NVDA+t", "Warning")
+	expect("NVDA+n", "Action unavailable while a dialog requires a response")
+	expect("Escape") // no fallback action: the dialog stays
+	expect("Shift+Tab", "Yes", "button", "Alt plus Y")
+	expect("Shift+Tab", "Always show a warning when enabling Screen Curtain", "check box", "checked", "Alt plus S")
+	expect("Space", "not checked")
+	expect("Tab", "Yes", "button", "Alt plus Y")
+	if got := step("Enter"); !reflect.DeepEqual(tail(got, 2), []string{"(sound: screen curtain on)", "Screen curtain enabled"}) {
+		t.Errorf("Yes pressed twice: NVDA %q", said(got))
+	}
+	expect("NVDA+Alt+F9", "Screen curtain enabled")
+	// The configuration isn't saved: reverting to it turns the curtain off,
+	// and the warning back on.
+	expect("NVDA+Control+r", "(sound: screen curtain off)", "Configuration applied")
+	expect("NVDA+Alt+F9", "Screen curtain disabled")
+
+	// No says nothing more.
+	opened("NVDA+Control+Escape", true)
+	if got := step("Alt+n"); slices.ContainsFunc(said(got), func(s string) bool { return strings.Contains(s, "curtain") }) {
+		t.Errorf("No: NVDA %q", said(got))
+	}
+	expect("NVDA+Alt+F9", "Screen curtain disabled")
+
+	// Untick the warning, Yes: then no dialog. A quick second press makes
+	// the temporary curtain persist, saying so without a sound; a third
+	// repeats it.
+	opened("NVDA+Control+Escape", true)
+	expect("Alt+s", "Always show a warning when enabling Screen Curtain", "check box", "not checked", "Alt plus S")
+	if got := step("Alt+y"); !reflect.DeepEqual(tail(got, 2), []string{"(sound: screen curtain on)", temporary}) {
+		t.Errorf("Yes, unticked: NVDA %q", said(got))
+	}
+	expect("NVDA+Control+Escape", "(sound: screen curtain off)", "Screen curtain disabled")
+	expect("NVDA+Control+Escape", "(sound: screen curtain on)", "Screen curtain enabled")
+	expect("NVDA+Alt+F9", "Screen curtain enabled")
+	expect("NVDA+Control+Escape", "(sound: screen curtain off)", "Screen curtain disabled")
+	expect("NVDA+Alt+F9", "Screen curtain disabled")
+	expect("NVDA+Control+Escape", "(sound: screen curtain on)", temporary)
+	expect("NVDA+Control+Escape", "Screen curtain enabled")
+	expect("NVDA+Control+Escape", "Screen curtain enabled")
+	expect("NVDA+Control+Escape", "Screen curtain enabled")
+	// Saved, the persisted curtain survives a revert.
+	expect("NVDA+Control+c", "Configuration saved")
+	expect("NVDA+Control+r", "Configuration applied")
+	expect("NVDA+Alt+F9", "Screen curtain enabled")
+
+	// In on-demand speech mode, only the sounds; the state is spoken.
+	step("NVDA+s")
+	expect("NVDA+Control+Escape", "(sound: screen curtain off)")
+	expect("NVDA+Alt+F9", "Screen curtain disabled")
+	expect("NVDA+Control+Escape", "(sound: screen curtain on)")
+	step("NVDA+s")
+	step("NVDA+s")
+	step("NVDA+s") // off, beeps, talk
+	expect("NVDA+Alt+F9", temporary)
+	if v, err := b.active.Evaluate(`() => window.keys.join(",")`); err != nil || v != "" {
+		t.Errorf("the page got %v (%v), want no key", v, err)
 	}
 }
 

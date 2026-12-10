@@ -165,6 +165,11 @@ type nvdaState struct {
 	nvdaMenu    *nvdaMenu
 	exitDialog  *exitDialog
 	factoryUndo *factoryUndoBox
+	// curtain is NVDA's screen curtain, with its warning dialog while it is
+	// open (NVDA+Control+Escape), and curtainConf its section of NVDA's
+	// configuration (see screencurtain.go).
+	curtain     screenCurtain
+	curtainConf curtainConfig
 	// logText is NVDA's log as the simulation keeps it: NVDA+F1's entries
 	// (see devinfo.go), which the menu's View log shows.
 	logText string
@@ -1750,6 +1755,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return true, nil, err
 		}
 		return handled(msg)
+	}
+	// The screen curtain (NVDA+Control+Escape, toggleScreenCurtain), a
+	// global command: in browse, focus and review mode and in NVDA+R's
+	// Result alike (see screencurtain.go).
+	if gestureID(k) == gestureID(parseKey("NVDA+control+escape")) && a.cdp != nil {
+		return handled(toggleScreenCurtain(a, repeats))
 	}
 	// Typing echo and command keys (NVDA+2, NVDA+3, NVDA+4), and the symbol
 	// level (NVDA+P).

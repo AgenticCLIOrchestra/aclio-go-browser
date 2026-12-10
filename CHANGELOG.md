@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.252.0] - 2026-12-10
+
+### Added
+- NVDA's screen curtain (NVDA+Control+Escape, globalCommands' `script_toggleScreenCurtain`; `session/screencurtain.go`), before "NVDA command not simulated". Nothing visible changes; NVDA says and plays what it would:
+  - With the curtain off and `screenCurtain.warnOnLoad` on (its default), NVDA opens its modal warning dialog (`WarnOnLoadDialog`), one of its own windows: Windows' asterisk sound ("(sound: asterisk)", a WARNING dialog's `MessageBeep(MB_ICONASTERISK)`), then "Warning dialog Enabling Screen Curtain will make the screen of your computer completely black. Ensure you will be able to navigate without any use of your screen before continuing. Do you wish to continue? No button Alt plus N". Its "Always show a warning when enabling Screen Curtain" check box, Yes and No (focus on No, the default) take Tab, Space, Enter, Alt+S, Alt+Y and Alt+N; Escape does nothing (no fallback action). Yes stores the check box in `warnOnLoad`, gives the focus back and says "Temporary Screen curtain, enabled until next restart" (pressed once) or "Screen curtain enabled" (pressed twice); No says nothing more. The key pressed again with the dialog open reads it again
+  - With the curtain on the key says "Screen curtain disabled"; a third or later press repeats the last outcome; with `warnOnLoad` off NVDA enables at once, and a quick second press over a temporary curtain makes it persist ("Screen curtain enabled", no sound)
+  - The key works in NVDA's other windows (the Elements List, menus, message boxes) as a global command, the dialog taking the arrows like Tab and Shift+Tab; the sounds are never cut off by speech; the configuration results list the screen curtain.
+  - The toggle sounds ("(sound: screen curtain on)" / "(sound: screen curtain off)", `playToggleSounds`) play in every speech mode; the messages are silent in on-demand speech mode. NVDA+R's Result doesn't refuse it: NVDA refuses only for a self-refreshing result (`recogUi._shouldBlockScreenCurtainEnable`), and Windows OCR's automatic refresh is off
+  - The curtain is in NVDA's configuration as NVDA keeps it (a persisted curtain and `warnOnLoad`, not a temporary curtain): NVDA+Control+C saves it, and a configuration reset turns off a curtain the configuration doesn't have enabled, with its sound. NVDA+N is blocked while the dialog waits for an answer
+- The unbound `reportScreenCurtainState` script (speakOnDemand, "Reports the state of the screen curtain.") is one of the global scripts `NVDASettings.Gestures` can bind (`preset.NVDAGlobalScripts`), no longer refused by `preset.Validate`
+- VoiceOver hears none of it. `TestE2EGlobalInfoCommands`, `TestE2ENVDAOcr`, `TestSettingKeysGlobalGestures`, `TestValidateNVDASettings` and `TestInputHelp` cover it; the README's Keys section ("Bound, but not simulated", the NVDA windows), saved configuration and Gestures sections, and `agent/SCREEN_READER.md` are updated
+
 ## [0.251.0] - 2026-12-10
 
 ### Added
@@ -3201,6 +3213,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.252.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.251.0...v0.252.0
 [0.251.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.250.0...v0.251.0
 [0.250.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.249.0...v0.250.0
 [0.249.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.248.0...v0.249.0

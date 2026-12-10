@@ -105,12 +105,12 @@ func windowReport(a *announcer, m *browseableMsg, k key) string {
 // the clipboard, the status line, the time, the battery status, the
 // program's name, the audio ducking and sound split modes, the speech mode,
 // the setting keys, and saving and reverting the configuration (see
-// nvdaconfig.go).
+// nvdaconfig.go), and the screen curtain (see screencurtain.go).
 var windowGlobalKeys = []string{
 	"NVDA+x", "NVDA+control+x", "NVDA+c", "NVDA+end", "NVDA+f12", "NVDA+s",
 	"NVDA+shift+b", "NVDA+control+f1", "NVDA+shift+d", "NVDA+alt+s",
 	"NVDA+2", "NVDA+3", "NVDA+4", "NVDA+5", "NVDA+6", "NVDA+7", "NVDA+p", "NVDA+u", "NVDA+m",
-	"NVDA+control+c", "NVDA+control+r",
+	"NVDA+control+c", "NVDA+control+r", "NVDA+control+escape",
 }
 
 // windowGlobal reports whether k is one of windowGlobalKeys.

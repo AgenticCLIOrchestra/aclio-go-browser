@@ -26,7 +26,9 @@ import (
 // NVDA+S cycles through (excludedSpeechModes), the synth settings ring's
 // values (the synthesizer's rate, pitch, volume, voice and rate boost) and
 // the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S
-// cycle (audioDuckingMode, soundSplitState). The saved copy starts as the
+// cycle (audioDuckingMode, soundSplitState), and the screen curtain's section
+// (screenCurtain's enabled and warnOnLoad; see screencurtain.go), which a reset
+// applies again: a curtain the configuration doesn't have enabled goes off. The saved copy starts as the
 // preset's, as Run and Loop set them. NVDA's settings dialog applies its
 // settings without saving them (only NVDA+Control+C, or
 // saveConfigurationOnExit at exit, saves), so NVDA+Control+R undoes its
@@ -44,6 +46,7 @@ type nvdaConfig struct {
 	speechCycle []preset.NVDASpeechMode
 	ring        synthRing
 	audio       audioState
+	curtain     curtainConfig
 }
 
 // factoryConfig is NVDA's factory default configuration (its configSpec):
@@ -71,6 +74,7 @@ func saveConfig(st *nvdaState) {
 		speechCycle: slices.Clone(st.speechCycle),
 		ring:        st.ring,
 		audio:       st.audio,
+		curtain:     st.curtainConf,
 	}
 }
 
@@ -84,7 +88,7 @@ func resetConfig(st *nvdaState, factoryDefaults bool) {
 		c = factoryConfig()
 	}
 	st.settings, st.layout, st.speechCycle = c.settings, c.layout, slices.Clone(c.speechCycle)
-	st.ring, st.audio = c.ring, c.audio
+	st.ring, st.audio, st.curtainConf = c.ring, c.audio, c.curtain
 	if st.ring.set {
 		st.ring.current = ringInitial
 	}
@@ -99,17 +103,19 @@ func configKey(a *announcer, st *nvdaState, id string, repeats int) (string, boo
 	case gestureID(parseKey("NVDA+control+c")):
 		saveConfig(st)
 		sayNVDA(a, tr(a, "Configuration saved"))
-		return "NVDA saved its configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking and sound split): NVDA+Control+R now goes back to it. The key didn't reach the page.", true
+		return "NVDA saved its configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain): NVDA+Control+R now goes back to it. The key didn't reach the page.", true
 	case gestureID(parseKey("NVDA+control+r")):
 		switch repeats {
 		case 0:
 			resetConfig(st, false)
+			applyCurtainConfig(a, st)
 			sayNVDA(a, tr(a, "Configuration applied"))
-			return "NVDA went back to its saved configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking and sound split), and its speech mode to talk; the key didn't reach the page.", true
+			return "NVDA went back to its saved configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain), and its speech mode to talk; the key didn't reach the page.", true
 		case 2:
 			resetConfig(st, true)
+			applyCurtainConfig(a, st)
 			sayNVDA(a, tr(a, "Configuration restored to factory defaults"))
-			return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synth settings, audio ducking and sound split), and its speech mode to talk; the saved configuration is unchanged. The key didn't reach the page.", true
+			return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain), and its speech mode to talk; the saved configuration is unchanged. The key didn't reach the page.", true
 		}
 		return "NVDA did nothing more (NVDA+Control+R pressed three times resets to factory defaults); the key didn't reach the page.", true
 	}

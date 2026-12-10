@@ -174,4 +174,32 @@ func TestE2ENVDAMenuOverWindows(t *testing.T) {
 		t.Errorf("View log: NVDA %q, want the Log Viewer", nvda)
 	}
 	browseStep(t, b, press("Escape"))
+
+	// NVDA+Control+Escape works in NVDA's other windows; No (and Yes) give
+	// focus back to the window beneath it, the menu when it opened over one.
+	curtain := func(what string, wantBack []string) {
+		t.Helper()
+		nvda, vo, _ := browseStep(t, b, press("NVDA+Control+Escape"))
+		if !slices.Contains(nvda, "Warning") || len(vo) != 0 {
+			t.Fatalf("%s: curtain key: NVDA %q (VoiceOver %q), want the Warning dialog", what, nvda, vo)
+		}
+		nvda, _, _ = browseStep(t, b, press("Alt+n"))
+		if len(nvda) < len(wantBack) || !reflect.DeepEqual(nvda[:len(wantBack)], wantBack) {
+			t.Errorf("%s: Alt+N: NVDA %q, want %q first", what, nvda, wantBack)
+		}
+	}
+	// Over the Elements List's NVDA menu: back in the menu, then the list.
+	browseStep(t, b, press("NVDA+F7"))
+	browseStep(t, b, press("NVDA+n"))
+	curtain("menu over the Elements List", []string{"NVDA", "menu"})
+	if nvda, _, _ := browseStep(t, b, press("Escape")); len(nvda) < 2 || !reflect.DeepEqual(nvda[:2], list[:2]) {
+		t.Errorf("Escape after the curtain dialog: NVDA %q, want the Elements List again (%q)", nvda, list)
+	}
+	// Directly over the Elements List: back in the list.
+	curtain("Elements List", list[:2])
+	browseStep(t, b, press("Escape"))
+	// Over the Factory Defaults Restored box: back in the box.
+	browseStep(t, b, press("NVDA+n"), press("f"))
+	curtain("Factory Defaults box", []string{"OK", "button"})
+	browseStep(t, b, press("Escape")) // Undo
 }

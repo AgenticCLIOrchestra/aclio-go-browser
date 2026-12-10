@@ -80,6 +80,20 @@ func TestE2ENVDAOcr(t *testing.T) {
 	if b.nvda.recog == nil {
 		t.Fatal("the Result document closed before Escape")
 	}
+	// The screen curtain isn't refused from the Result: Windows OCR doesn't
+	// refresh it (recogUi._shouldBlockScreenCurtainEnable). Yes gives the
+	// focus back to the Result.
+	if got := step("NVDA+Control+Escape in the Result", nil, "NVDA+Control+Escape"); len(got) < 2 || !reflect.DeepEqual(got[:2], []string{"(sound: asterisk)", "Warning"}) {
+		t.Errorf("NVDA+Control+Escape in the Result: NVDA %q, want the warning dialog", got)
+	}
+	if got := step("Yes", nil, "Alt+y"); len(got) < 4 || !reflect.DeepEqual(got[:2], []string{"Result", "document"}) ||
+		!reflect.DeepEqual(got[len(got)-2:], []string{"(sound: screen curtain on)", "Temporary Screen curtain, enabled until next restart"}) {
+		t.Errorf("Yes over the Result: NVDA %q", got)
+	}
+	step("NVDA+Control+Escape again", []string{"(sound: screen curtain off)", "Screen curtain disabled"}, "NVDA+Control+Escape")
+	if b.nvda.recog == nil {
+		t.Fatal("the screen curtain closed the Result document")
+	}
 	if got := step("Escape", nil, "Escape"); len(got) < 3 || !reflect.DeepEqual(got[:3], []string{"Shop", "document", "heading"}) {
 		t.Errorf("Escape: NVDA %q, want the page's document, then its line, the heading", got)
 	}

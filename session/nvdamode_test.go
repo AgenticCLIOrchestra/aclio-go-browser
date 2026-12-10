@@ -225,6 +225,8 @@ func TestInputHelp(t *testing.T) {
 		// NVDA+F1 is described, its Log Viewer not opened.
 		{"NVDA+F1", []string{"NVDA plus f 1", nvdaGlobalCommandDocs["NVDA+f1"]}},
 		{"NVDA+Control+Shift+F1", []string{"NVDA plus ctrl plus shift plus f 1", nvdaGlobalCommandDocs["NVDA+control+shift+f1"]}},
+		// NVDA+Control+Escape is described, the screen curtain not toggled.
+		{"NVDA+Control+Escape", []string{"NVDA plus ctrl plus escape", nvdaGlobalCommandDocs["NVDA+control+escape"]}},
 		// The settings panel keys are described as before, not opened.
 		{"NVDA+Control+V", []string{"NVDA plus ctrl plus v", "Shows NVDA's speech settings"}},
 		{"NVDA+Control+K", []string{"NVDA plus ctrl plus k", "Shows NVDA's keyboard settings"}},

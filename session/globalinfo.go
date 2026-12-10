@@ -56,8 +56,8 @@ import (
 //
 // NVDA+B (speakForeground) reads every object in the foreground window,
 // Chrome's own toolbars and tabs included, which the simulation doesn't
-// have: it isn't simulated. Nor is NVDA+Control+Escape (toggleScreenCurtain),
-// which opens a warning dialog first.
+// have: it isn't simulated. NVDA+Control+Escape (toggleScreenCurtain)
+// is in screencurtain.go.
 
 // clock is the time NVDA+F12 reports (time.Now; tests replace it).
 var clock = time.Now

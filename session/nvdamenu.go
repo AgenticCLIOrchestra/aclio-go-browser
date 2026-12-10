@@ -168,16 +168,19 @@ const (
 )
 
 // nvdaGuiOpen reports whether NVDA's menu, its Exit dialog or its "Factory
-// Defaults Restored" message box is open.
+// Defaults Restored" message box, or its screen curtain warning dialog,
+// is open.
 func nvdaGuiOpen(st *nvdaState) bool {
-	return st != nil && (st.nvdaMenu != nil || st.exitDialog != nil || st.factoryUndo != nil)
+	return st != nil && (st.nvdaMenu != nil || st.exitDialog != nil || st.factoryUndo != nil || st.curtain.dialog != nil)
 }
 
 // modalBoxOpen reports whether one of NVDA's modal message boxes waits for
 // an answer (gui.message.isModalMessageBoxActive): the Find dialog's "0
-// matches", one the settings dialog opened, or "Factory Defaults Restored".
+// matches", one the settings dialog opened, "Factory Defaults Restored" or the
+// screen curtain's warning dialog (a WarnOnLoadDialog with no fallback action
+// is blocking).
 func modalBoxOpen(st *nvdaState) bool {
-	return st.notFound != "" || st.settingsPanel != nil && st.settingsPanel.msg != nil || st.factoryUndo != nil
+	return st.notFound != "" || st.settingsPanel != nil && st.settingsPanel.msg != nil || st.factoryUndo != nil || st.curtain.dialog != nil
 }
 
 // menuItems are the items of the menu open at level (0 is the NVDA menu).
@@ -314,6 +317,14 @@ func returnFocus(a *announcer, buf *vbuf) string {
 	st := a.nvda
 	where := nvdaWindowName(st)
 	switch {
+	// The topmost windows first: the menu and the message box are only still
+	// set when the screen curtain's dialog closes over them.
+	case st.factoryUndo != nil:
+		sayFactoryUndo(a, st.factoryUndo, false)
+		return "its \"Factory Defaults Restored\" message box"
+	case st.nvdaMenu != nil:
+		sayMenu(a, st.nvdaMenu)
+		return "its menu"
 	case st.exitDialog != nil:
 		st.exitDialog.last = nil
 		sayExitControl(a, st.exitDialog)
@@ -348,7 +359,7 @@ func nvdaGuiKey(a *announcer, k key) (msg string, ok bool, err error) {
 	st := a.nvda
 	if a.cdp == nil {
 		if nvdaGuiOpen(st) {
-			st.nvdaMenu, st.exitDialog, st.factoryUndo = nil, nil, nil
+			st.nvdaMenu, st.exitDialog, st.factoryUndo, st.curtain.dialog = nil, nil, nil, nil
 			return "NVDA's menu and Exit dialog closed: there is no page.", true, nil
 		}
 		return "", false, nil
@@ -378,6 +389,9 @@ func nvdaGuiKey(a *announcer, k key) (msg string, ok bool, err error) {
 	case quit && modalBoxOpen(st):
 		// askToExit is off (the case above took the other): NVDA exits at once.
 		return exitCommand(a, buf, false), true, nil
+	case st.curtain.dialog != nil:
+		// The topmost: it opens over any other window.
+		return curtainDialogKey(a, buf, k), true, nil
 	case st.factoryUndo != nil:
 		return factoryUndoKey(a, buf, k), true, nil
 	case st.nvdaMenu != nil:
@@ -517,18 +531,20 @@ func chooseMenuItem(a *announcer, buf *vbuf, it menuItem) string {
 	case menuRevert:
 		where := returnFocus(a, buf)
 		resetConfig(st, false)
+		applyCurtainConfig(a, st)
 		sayNVDA(a, tr(a, "Configuration applied"))
-		return "NVDA closed its menu (back in " + where + ") and went back to its saved configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking and sound split), and its speech mode to talk."
+		return "NVDA closed its menu (back in " + where + ") and went back to its saved configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain), and its speech mode to talk."
 	case menuSave:
 		where := returnFocus(a, buf)
 		saveConfig(st)
 		sayNVDA(a, tr(a, "Configuration saved"))
-		return "NVDA closed its menu (back in " + where + ") and saved its configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking and sound split): NVDA+Control+R now goes back to it."
+		return "NVDA closed its menu (back in " + where + ") and saved its configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain): NVDA+Control+R now goes back to it."
 	case menuFactoryDefaults:
 		resetConfig(st, true)
+		applyCurtainConfig(a, st)
 		st.factoryUndo = &factoryUndoBox{}
 		sayFactoryUndo(a, st.factoryUndo, true)
-		return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synth settings, audio ducking and sound split; the saved configuration is unchanged) and opened its \"Factory Defaults Restored\" message box: OK (Enter) keeps them, Undo (Alt+U, or Escape) goes back to the saved configuration."
+		return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain; the saved configuration is unchanged) and opened its \"Factory Defaults Restored\" message box: OK (Enter) keeps them, Undo (Alt+U, or Escape) goes back to the saved configuration."
 	case menuExit:
 		return exitCommand(a, buf, true)
 	}
@@ -738,6 +754,7 @@ func factoryUndoKey(a *announcer, buf *vbuf, k key) string {
 		}
 		// _handleUndo: core.resetConfiguration, then the message.
 		resetConfig(st, false)
+		applyCurtainConfig(a, st)
 		sayNVDA(a, tr(a, "Factory reset undone. Previous configuration restored."))
 		return "NVDA closed its \"Factory Defaults Restored\" message box (Undo), back in " + where + ", and went back to its saved configuration."
 	}
