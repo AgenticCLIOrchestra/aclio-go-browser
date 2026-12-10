@@ -396,8 +396,8 @@ arrow the focused field's text and NVDA+Shift+Up arrow its selection, and
 NVDA+X, NVDA+S, NVDA+F12, the setting keys (NVDA+2 to 7, P, U, M),
 NVDA+Control+C and NVDA+Control+R work as anywhere (NVDA+X pressed twice,
 which would open a message window over the dialog, isn't simulated
-there). NVDA+Space and the browse mode keys do nothing there. The Result document of NVDA+R (below) is
-not one.
+there). NVDA+Space and the browse mode keys do nothing there. The Result
+document of NVDA+R (below) is not one.
 
 NVDA+R recognises the text of NVDA's navigator object, as NVDA's Windows OCR
 does, the blind user's fallback for unlabelled icons and text in pictures:
