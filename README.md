@@ -1343,8 +1343,9 @@ opens NVDA's **Log Viewer** on it, in any mode with a page. VoiceOver hears none
   link-target, maxlength. NVDA's states are mapped from Chrome's MSAA and IA2 states as `IAccessibleHandler`,
   `IAccessible`, `ia2Web` and `chromium.py` do it: an indeterminate check box is HALFCHECKED, a toggle button loses
   CHECKABLE, a link into its own page is INTERNAL_LINK, an `aria-haspopup="listbox"` is HASPOPUP_LIST.
-- **Left out:** text-align, text-indent, table-cell-index and the table attributes, memberOf and popup-for relations.
-  Overlay classes beyond Ia2Web, chromium's Document, Editor and ToggleButton, and ia2Web's EditorChunk are left out
+- **Left out:** text-align, text-indent, table-cell-index and the table attributes, text-input-type for date and time
+  inputs, memberOf and popup-for relations.
+  Overlay classes beyond Ia2Web, chromium's Document, Editor and ToggleButton, ia2Web's EditorChunk and Switch are left out
   too: the object gets Ia2Web's. name-from for a document's `<title>` is "related-element", at low confidence.
 - **Stand-ins:** values only a running Windows, Chrome and NVDA know are fixed and shaped as NVDA logs them. That's
   processID 7412, windowHandle 1312346, windowControlID 1159264, windowStyle 1445986304, extendedWindowStyle 32,
