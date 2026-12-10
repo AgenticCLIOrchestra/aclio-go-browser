@@ -317,6 +317,14 @@ func returnFocus(a *announcer, buf *vbuf) string {
 	st := a.nvda
 	where := nvdaWindowName(st)
 	switch {
+	// The topmost windows first: the menu and the message box are only still
+	// set when the screen curtain's dialog closes over them.
+	case st.factoryUndo != nil:
+		sayFactoryUndo(a, st.factoryUndo, false)
+		return "its \"Factory Defaults Restored\" message box"
+	case st.nvdaMenu != nil:
+		sayMenu(a, st.nvdaMenu)
+		return "its menu"
 	case st.exitDialog != nil:
 		st.exitDialog.last = nil
 		sayExitControl(a, st.exitDialog)
@@ -335,12 +343,6 @@ func returnFocus(a *announcer, buf *vbuf) string {
 		sayMessageFocus(a, st.message, true)
 	case st.recog != nil:
 		sayRecogFocus(a, st.recog)
-	case st.factoryUndo != nil:
-		sayFactoryUndo(a, st.factoryUndo, false)
-		return "its \"Factory Defaults Restored\" message box"
-	case st.nvdaMenu != nil:
-		sayMenu(a, st.nvdaMenu)
-		return "its menu"
 	default:
 		returnToDocument(a, buf)
 		return "the page"
