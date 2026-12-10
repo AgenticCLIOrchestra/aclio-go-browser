@@ -1212,8 +1212,7 @@ var voTableLike = map[string]bool{"grid": true, "treegrid": true}
 // focus's own selected toggle is modelled: Chromium also re-reads when a
 // sibling's selection changes (range selection, Ctrl+A) while the focus stays
 // selected, which the page doesn't report. A disabled focus is never re-read.
-// Medium
-// confidence on the wording. ok is false otherwise: a single-select
+// Medium confidence on the wording. ok is false otherwise: a single-select
 // container's selection change is a "currently unused" SELECTED_CHANGED, or
 // a SelectedChildrenChanged on the container VoiceOver says nothing of for
 // the focus.
