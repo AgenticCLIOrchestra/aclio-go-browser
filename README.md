@@ -2599,8 +2599,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     nothing, silently, as NVDA vetoes the rename: only Excel's elements can be renamed, never a web page's.
   - **NVDA's global commands** run there, as in any wx window of NVDA's (`globalCommands`; the same in its Find
     dialog, "0 matches" message box and settings dialog). Those that don't look at the page work as anywhere
-    (NVDA+X (pressed twice, which would open a message window over the dialog, it isn't simulated there), NVDA+Control+X, NVDA+C, NVDA+End, NVDA+F12, NVDA+S, NVDA+Shift+B, NVDA+Control+F1 (NVDA's own app
-    module, "nvda.exe"), NVDA+Shift+D, NVDA+Alt+S, the setting keys NVDA+2 … 7, P, U, M, NVDA+Control+C and
+    (NVDA+X (pressed twice, which would open a message window over the dialog, isn't simulated there),
+    NVDA+Control+X, NVDA+C, NVDA+End, NVDA+F12, NVDA+S, NVDA+Shift+B, NVDA+Control+F1 (NVDA's own app module,
+    "nvda.exe"), NVDA+Shift+D, NVDA+Alt+S, the setting keys NVDA+2 … 7, P, U, M, NVDA+Control+C and
     NVDA+Control+R); a quick navigation script the user bound one of them to (Gestures) doesn't run there, with no
     browse mode document to ask. The report commands answer at the
     focused control: NVDA+Tab says it (`getObjectSpeech`, a query: "Filter by: edit focused Alt plus Y se"; pressed
