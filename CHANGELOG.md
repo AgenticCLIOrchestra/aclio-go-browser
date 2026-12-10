@@ -7,8 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.263.0] - 2026-12-11
 
-### Added
-- README: a Math item in the VoiceOver cursor section (`session/vomath.go`): how a `<math>` is read (expression, then "math"), its parts walked with VO+Shift+ArrowDown / VO+Shift+ArrowUp, the words in `voMathWords` (low confidence), `role="math"` with `data-mathml` spoken but not enterable. NVDA is unchanged
+### Changed
+- Restored the README's VoiceOver cursor section and `session/vomath.go` to their state on master: the Math item and the `voMathWords` changes are dropped. NVDA and VoiceOver behaviour are unchanged
 
 ## [0.262.0] - 2026-12-11
 
