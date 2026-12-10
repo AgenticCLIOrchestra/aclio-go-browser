@@ -122,8 +122,8 @@ func TestE2EFind(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F")); !reflect.DeepEqual(nvda, append(slices.Clone(plain), "selected WELCOME")) {
 		t.Errorf("NVDA+Control+F, history off: NVDA %q", nvda)
 	}
-	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); len(nvda) != 0 {
-		t.Errorf("ArrowDown, history off: NVDA %q, want nothing", nvda)
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"WELCOME"}) {
+		t.Errorf("ArrowDown, history off: NVDA %q, want the field's text", nvda)
 	}
 	// No "terms" after the cursor: the message box, closed by Escape.
 	if nvda, _, _ := browseStep(t, b, typeKeys("terms"), press("Enter")); !slices.Contains(nvda, "text terms not found") {

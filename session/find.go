@@ -199,12 +199,13 @@ func findKey(a *announcer, buf *vbuf, k key) string {
 // (replacing the text while it is all selected; echoed as NVDA echoes
 // typing), Backspace takes the last off (or all of a selected text), and
 // ArrowDown / ArrowUp go through the search history, NVDA reading each (in
-// the combo box: a plain edit has no history, and its caret keys aren't
-// simulated, as in the Elements List's filter field).
+// the combo box; a plain edit has no history, and there NVDA's line movement
+// speaks the field's line, its text, whether or not the caret moved).
 func findFieldKey(a *announcer, d *findDialog, k key) string {
 	st := a.nvda
 	switch {
 	case (k.base == "ArrowDown" || k.base == "ArrowUp") && k.plain() && !d.combo:
+		sayNVDA(a, string(d.text))
 		return "NVDA's Find dialog: the field is a plain edit (Keep search history is off), with no search history to go through."
 	case (k.base == "ArrowDown" || k.base == "ArrowUp") && k.plain():
 		next := d.history + 1
