@@ -236,7 +236,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		"toggleReportColor", "toggleReportAlignment", "toggleReportSpellingErrors", "toggleReportLineIndentation",
 		"toggleignoreBlankLinesForReportLineIndentation", "toggleReportParagraphIndentation", "toggleReportLinkType",
 		"cycleSpeechAutomaticLanguageSwitching", "toggleDelayedCharacterDescriptions", "toggleReportCLDR",
-		"toggleMouseTextResolution", "cycleParagraphStyle",
+		"toggleMouseTextResolution", "cycleParagraphStyle", "speech_cycleUnicodeNormalization",
 		// Settings that change nothing said in a page (NVDAInertSettings).
 		"toggleReportEmphasis", "toggleReportStyle", "toggleReportPage", "toggleReportLineNumber",
 		"toggleReportLineSpacing", "toggleReportCellBorders", "toggleReportComments",
@@ -265,8 +265,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 58 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 58", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 59 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 59", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -284,6 +284,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		{"toggleReportLineSpacing", "Toggles on and off the reporting of line spacing", "", true, false},
 		{"toggleReportCellBorders", "Cycles through the cell border reporting settings", "", true, false},
 		{"toggleReportComments", "Toggles on and off the reporting of comments", "", true, false},
+		{"speech_cycleUnicodeNormalization", "Cycle through the speech Unicode normalization states", "", true, false},
 		{"reportReviewCursorLocation", "Reports information about the location of the text at the review cursor, or location of the navigator object if there is no text under review cursor.", "", false, true},
 		{"reportCurrentNavigatorObjectLocation", "Reports information about the location of the current navigator object.", "", false, true},
 		{"reportCaretLocation", "Reports information about the location of the text at the caret, or location of the currently focused object if there is no caret.", "", false, true},
@@ -435,6 +436,24 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	if d.SymbolLevel != NVDASymbolSome || d.SpeakTypedCharacters != NVDAEchoEditControls || d.SpeakTypedWords != NVDAEchoOff {
 		t.Errorf("NVDADefaults() symbol level %q, typed characters %q, typed words %q; want some, editControls, off",
 			d.SymbolLevel, d.SpeakTypedCharacters, d.SpeakTypedWords)
+	}
+	// speech.unicodeNormalization: featureFlag(BoolFlag), DEFAULT. The bool
+	// on is Default, off Disabled; Enabled is told apart from Default.
+	if got := NVDAUnicodeNormalization(d); got != NVDABoolFlagDefault || !d.UnicodeNormalization {
+		t.Errorf("NVDADefaults() unicodeNormalization %q (%v), want DEFAULT", got, d.UnicodeNormalization)
+	}
+	for _, v := range []NVDABoolFlag{NVDABoolFlagDisabled, NVDABoolFlagEnabled, NVDABoolFlagDefault} {
+		u := d
+		SetNVDAUnicodeNormalization(&u, v)
+		if got := NVDAUnicodeNormalization(u); got != v || u.UnicodeNormalization != (v != NVDABoolFlagDisabled) {
+			t.Errorf("unicodeNormalization set to %q: %q (%v)", v, got, u.UnicodeNormalization)
+		}
+		if v == NVDABoolFlagDefault && !reflect.DeepEqual(u, d) {
+			t.Error("unicodeNormalization set back to DEFAULT, the settings differ from NVDADefaults")
+		}
+	}
+	if got := NVDAUnicodeNormalization(NVDASettings{}); got != NVDABoolFlagDisabled {
+		t.Errorf("UnicodeNormalization false: %q, want DISABLED", got)
 	}
 	// "" stands for the default.
 	var zero NVDASettings

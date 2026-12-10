@@ -200,6 +200,10 @@ var (
 	nvdaParagraphStyleLabels = []string{"Handled by application", "Single line break", "Multi line break"}
 	// ReportCellBorders' display strings, by value (off, styles, both).
 	nvdaCellBordersLabels = []string{"Off", "Styles", "Both Colors and Styles"}
+	// BoolFlag's values (DEFAULT, DISABLED, ENABLED), and the display
+	// strings of the last two (BoolFlag's _displayStringLabels).
+	nvdaBoolFlagCycle  = []preset.NVDABoolFlag{preset.NVDABoolFlagDefault, preset.NVDABoolFlagDisabled, preset.NVDABoolFlagEnabled}
+	nvdaBoolFlagLabels = []string{"", "Disabled", "Enabled"}
 )
 
 // cycleIndex is the index of v in values, or of dflt when v isn't there
@@ -323,6 +327,19 @@ func runGlobalSetting(a *announcer, st *nvdaState, script string) string {
 		i := (cycleIndex(nvdaMouseUnitCycle, s.MouseTextUnit, preset.NVDAMouseParagraph) + 1) % len(nvdaMouseUnitCycle)
 		s.MouseTextUnit = nvdaMouseUnitCycle[i]
 		say(nvdalocale.TF(loc, "", "Mouse text unit resolution %s", tr(a, string(nvdaMouseUnitCycle[i]))))
+	case "speech_cycleUnicodeNormalization":
+		// Default, Disabled, Enabled and back ((value % 3) + 1). Default
+		// and Enabled both normalise.
+		i := (cycleIndex(nvdaBoolFlagCycle, preset.NVDAUnicodeNormalization(*s), preset.NVDABoolFlagDefault) + 1) % len(nvdaBoolFlagCycle)
+		preset.SetNVDAUnicodeNormalization(s, nvdaBoolFlagCycle[i])
+		if i == 0 {
+			// behaviorOfDefault's display string.
+			say(nvdalocale.TNamed(loc, "", "Speech Unicode normalization default ({default})",
+				map[string]string{"default": tr(a, nvdaBoolFlagLabels[2])}))
+		} else {
+			say(nvdalocale.TNamed(loc, "", "Speech Unicode normalization {state}",
+				map[string]string{"state": tr(a, nvdaBoolFlagLabels[i])}))
+		}
 	case "cycleParagraphStyle":
 		i := (cycleIndex(nvdaParagraphStyleCycle, s.ParagraphStyle, preset.NVDAParagraphApplication) + 1) % len(nvdaParagraphStyleCycle)
 		s.ParagraphStyle = nvdaParagraphStyleCycle[i]

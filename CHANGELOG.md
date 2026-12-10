@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.247.0] - 2026-12-10
+
+### Added
+- NVDA's speech Unicode normalization is its three-way feature flag (`featureFlag(BoolFlag)`, default behaviour enabled): `preset.NVDAUnicodeNormalization` / `SetNVDAUnicodeNormalization` give and set it as `NVDABoolFlagDefault`, `NVDABoolFlagDisabled` or `NVDABoolFlagEnabled`. `NVDASettings.UnicodeNormalization` stays a bool: true is Default (Enabled), or Enabled when that was chosen, false Disabled. Default and Enabled both normalise, so what NVDA says is unchanged
+- The Speech panel's "Unicode normalization" combo box saves Enabled as itself and shows it again; before, it reopened as "Default (Enabled)"
+- `speech_cycleUnicodeNormalization` (unbound by default, "Cycle through the speech Unicode normalization states") cycles Default → Disabled → Enabled, saying NVDA's "Speech Unicode normalization Disabled" / "Speech Unicode normalization Enabled" / "Speech Unicode normalization default (Enabled)" (`BoolFlag`'s display strings, through NVDA's locale); `preset.Validate` no longer refuses it. VoiceOver is unchanged
+- `TestSettingsPanel`, `TestSettingKeysGlobalGestures`, `TestSetNVDASettings`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec` and `TestE2EUnicodeNormalization` cover it; the README's settings and global gestures sections are updated
+
 ## [0.246.0] - 2026-12-10
 
 ### Added
@@ -3143,6 +3151,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.247.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.246.0...v0.247.0
 [0.246.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.245.1...v0.246.0
 [0.245.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.245.0...v0.245.1
 [0.245.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.244.0...v0.245.0

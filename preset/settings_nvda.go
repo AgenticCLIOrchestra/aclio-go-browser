@@ -184,7 +184,9 @@ type NVDASettings struct {
 	// (speech.unicodeNormalization, on by default). Moving onto such a
 	// character spells what it normalises to, and with
 	// ReportNormalizedForCharacterNavigation (on by default) says
-	// "normalized" after it.
+	// "normalized" after it. NVDA's is a three-way feature flag: true is
+	// its Default (Enabled) or Enabled, false Disabled (see
+	// NVDAUnicodeNormalization).
 	UnicodeNormalization                   bool
 	ReportNormalizedForCharacterNavigation bool
 	// AllowSkimReadingInSayAll: a browse mode move during say all (by line,
@@ -331,6 +333,12 @@ type NVDASettings struct {
 	// NVDAFontAttributeReporting and NVDASpellingErrorFlags): braille isn't
 	// simulated, but the scripts cycle through it.
 	fontAttributesBraille, spellingErrorsBraille bool
+
+	// unicodeNormalizationEnabled: speech.unicodeNormalization is Enabled,
+	// not Default (Enabled), while UnicodeNormalization is on (see
+	// NVDAUnicodeNormalization). Both normalise; the settings dialog and a
+	// bound speech_cycleUnicodeNormalization tell them apart.
+	unicodeNormalizationEnabled bool
 
 	// inert are the NVDAInertSettings' values, by their place in
 	// nvdaInertSettings, each NVDA's default until set (see NVDAInertOf).
@@ -487,6 +495,38 @@ func SetNVDAFontAttributeReporting(s *NVDASettings, v int) {
 	s.ReportFontAttributes, s.fontAttributesBraille = v&1 != 0, v&2 != 0
 }
 
+// NVDABoolFlag is a value of one of NVDA's BoolFlag feature flags
+// (featureFlagEnums.BoolFlag), named as its config stores it.
+type NVDABoolFlag string
+
+// BoolFlag's values, in NVDA's order (1, 2, 3).
+const (
+	NVDABoolFlagDefault  NVDABoolFlag = "DEFAULT"  // the flag's default behaviour
+	NVDABoolFlagDisabled NVDABoolFlag = "DISABLED" // off
+	NVDABoolFlagEnabled  NVDABoolFlag = "ENABLED"  // on
+)
+
+// NVDAUnicodeNormalization is s's speech.unicodeNormalization, a BoolFlag
+// whose default behaviour is enabled: Disabled when UnicodeNormalization is
+// off, else Default or Enabled (Default unless SetNVDAUnicodeNormalization
+// set Enabled).
+func NVDAUnicodeNormalization(s NVDASettings) NVDABoolFlag {
+	switch {
+	case !s.UnicodeNormalization:
+		return NVDABoolFlagDisabled
+	case s.unicodeNormalizationEnabled:
+		return NVDABoolFlagEnabled
+	}
+	return NVDABoolFlagDefault
+}
+
+// SetNVDAUnicodeNormalization sets s's speech.unicodeNormalization to v (see
+// NVDAUnicodeNormalization): UnicodeNormalization is off for Disabled, on
+// for the others. A v that isn't one of BoolFlag's values is its Default.
+func SetNVDAUnicodeNormalization(s *NVDASettings, v NVDABoolFlag) {
+	s.UnicodeNormalization, s.unicodeNormalizationEnabled = v != NVDABoolFlagDisabled, v == NVDABoolFlagEnabled
+}
+
 // NVDASpellingErrorFlags is s's documentFormatting.reportSpellingErrors2
 // (ReportSpellingErrors' flags): 0 off, 1 speech, 2 sound, 3 speech and
 // sound, with 4 for braille; NVDASpellingBraille is 4 alone.
@@ -563,7 +603,7 @@ var NVDAGlobalScripts = []string{
 	"reportFormattingAtCaret", "showFormattingAtCaret",
 	"toggleMouseTextResolution", "activateReviewCursorDialog", "activateDocumentNavigationDialog",
 	"activateMathSettings", "activateAdvancedSettings", "reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
-	"toggleReportCLDR", "cycleParagraphStyle", "reportCaretLanguage",
+	"toggleReportCLDR", "speech_cycleUnicodeNormalization", "cycleParagraphStyle", "reportCaretLanguage",
 }
 
 // nvdaGlobalReportScripts are the NVDAGlobalScripts that change no setting:
@@ -644,6 +684,7 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"toggleDelayedCharacterDescriptions":             "Toggles on and off delayed descriptions for characters on cursor movement",
 	"toggleMouseTextResolution":                      "Toggles how much text will be spoken when the mouse moves",
 	"toggleReportCLDR":                               "Toggles on and off the reporting of CLDR characters, such as emojis",
+	"speech_cycleUnicodeNormalization":               "Cycle through the speech Unicode normalization states",
 	"cycleParagraphStyle":                            "Cycles through paragraph navigation styles",
 	"toggleSimpleReviewMode":                         "Toggles simple review mode on and off",
 	"reportReviewCursorLocation": "Reports information about the location of the text at the review cursor, " +
@@ -709,13 +750,10 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 			"braille_cycleShowMessages", "braille_toggleFocusContextPresentation", "braille_toggleSpeakOnRouting",
 			"braille_cycleReviewRoutingMovesSystemCaret", "braille_cycleUnicodeNormalization",
 		},
-		// NVDA's is a three-way feature flag (Default (Enabled), Enabled,
-		// Disabled), the simulation's only on or off.
-		"a three-way feature flag is here only on or off": {"speech_cycleUnicodeNormalization"},
-		"Windows OCR's settings aren't simulated":         {"cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult"},
-		"Remote Access isn't simulated":                   {"toggleRemoteMute"},
-		"the Speech Viewer isn't simulated":               {"toggleSpeechViewer"},
-		"configuration profiles aren't simulated":         {"toggleConfigProfileTriggers"},
+		"Windows OCR's settings aren't simulated": {"cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult"},
+		"Remote Access isn't simulated":           {"toggleRemoteMute"},
+		"the Speech Viewer isn't simulated":       {"toggleSpeechViewer"},
+		"configuration profiles aren't simulated": {"toggleConfigProfileTriggers"},
 		// The settings dialog lists these categories, with no controls.
 		"its settings panel's settings aren't simulated": {
 			"activatePrivacyAndSecuritySettings", "activateVisionSettingsDialog", "activateRemoteAccessSettings",
