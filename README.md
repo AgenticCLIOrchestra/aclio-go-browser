@@ -2613,7 +2613,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **Find** (NVDA+Control+F, NVDA+F3, NVDA+Shift+F3; cursorManager's `FindDialog` and `doFindText`), in browse mode
   only, as the scripts are browse mode's (in focus mode NVDA has no command for them, so they reach the page without
   the NVDA key: NVDA+Control+F is Control+F there; see below):
-  - **The dialog:** NVDA's own, so keys go to it, not the page, but NVDA's global commands, which run there as in the
+  - **The dialog:** NVDA's own, so keys go to it, not the page, but for NVDA's global commands, which run there as in the
     Elements List (NVDA+T says "Find"; NVDA+Up arrow the field's text, NVDA+Shift+Up arrow its selection, "terms
     selected" as it opens). Its controls, in tab order: the "Type the text you
     wish to find" combo box (editable, NVDA's search history being on by default), the "Case sensitive" check box

@@ -29,7 +29,8 @@ import (
 // the OK and Cancel buttons. Keys go to the dialog while it is open, but
 // for NVDA's global commands that don't look at the page (windowGlobalKeys),
 // which work there as anywhere; its report commands answer at the focused
-// control (see nvdawindow.go). NVDA speaks its controls as it speaks any object (preset.AnnounceNVDA).
+// control (see nvdawindow.go). NVDA speaks its controls as it speaks any
+// object (preset.AnnounceNVDA).
 
 // findHistoryMax is how many search terms NVDA keeps
 // (_MAX_SEARCH_HISTORY_ENTRIES).

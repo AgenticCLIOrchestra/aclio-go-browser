@@ -53,6 +53,15 @@ func TestE2EElementsList(t *testing.T) {
 	// with no selection.
 	browseStep(t, b, press("NVDA+F7"), press("Tab"), typeKeys("se"))
 	checkNVDAWindowGlobals(t, b, "Elements List", []string{"Filter by:", "edit", "focused", "Alt plus Y", "se"})
+	// NVDA+X pressed twice would open a message window over the dialog:
+	// not simulated, so the dialog keeps the keys and no window opens.
+	browseStep(t, b, press("NVDA+x"))
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+x")); len(nvda) != 0 || len(vo) != 0 {
+		t.Errorf("second NVDA+X in the Elements List: NVDA %q (VoiceOver %q), want none", nvda, vo)
+	}
+	if st := b.nvda; st == nil || st.message != nil || st.dialog == nil {
+		t.Errorf("second NVDA+X: message window opened over the dialog")
+	}
 	for _, s := range []struct {
 		key  string
 		want []string

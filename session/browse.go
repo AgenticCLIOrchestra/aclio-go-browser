@@ -1690,9 +1690,9 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// gesturenav.go): browse mode's binding comes before NVDA's global
 	// commands (scriptHandler asks the tree interceptor first) and the
 	// key's own. A character key with single letter navigation off goes
-	// to the page (getAlternativeScript). In NVDA's own dialogs there is no
-	// browse mode document to ask.
-	if item, forward, ok := boundGesture(st, pressed); ok && st.recog == nil && !nvdaWindowOpen(st) && (mode == action.NVDAModeBrowse || mode == action.NVDAModeReview && st.before == action.NVDAModeBrowse) && a.cdp != nil && !st.noDoc &&
+	// to the page (getAlternativeScript). In NVDA's own dialogs and message
+	// windows there is no browse mode document to ask.
+	if item, forward, ok := boundGesture(st, pressed); ok && st.recog == nil && !nvdaWindowOpen(st) && st.message == nil && (mode == action.NVDAModeBrowse || mode == action.NVDAModeReview && st.before == action.NVDAModeBrowse) && a.cdp != nil && !st.noDoc &&
 		!(st.letterNavOff && !pressed.ctrl && !pressed.alt && !pressed.meta && !pressed.nvda && (singleChar(pressed) || pressed.base == "Space")) {
 		buf, err := vbufFor(a)
 		if err != nil {
@@ -1787,6 +1787,10 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		switch {
 		case st.lastSpeech == nil:
 			return handled("NVDA has said nothing yet, so there was nothing to repeat.")
+		case repeats == 1 && nvdaWindowOpen(st):
+			// The window would have to take the keys over the dialog and
+			// give them back on closing: not simulated.
+			return handled("NVDA would show its last speech in a message window over this dialog; that isn't simulated, so nothing changed.")
 		case repeats == 1:
 			// Its strings, joined as speech's CHUNK_SEPARATOR does.
 			openBrowseable(a, tr(a, "Last spoken information"), strings.Join(st.lastSpeech, "  "))
