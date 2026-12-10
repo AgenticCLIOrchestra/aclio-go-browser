@@ -164,6 +164,9 @@ type nvdaState struct {
 	// while it is (see math.go).
 	mathcat *mathcat.Engine
 	math    *mathInteraction
+	// recog is NVDA's content recognition Result document while it has
+	// NVDA's focus (NVDA+R, see recog.go).
+	recog *recogDoc
 	// keys is the keyboard's Caps Lock, Num Lock and Scroll Lock state
 	// (see togglekeys.go), all off to start with.
 	keys toggles
@@ -810,6 +813,11 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say func(*announ
 	if st != nil && st.math != nil && (a.last == nil || nvdaNodeID(fe) != nvdaNodeID(a.last)) {
 		st.math = nil
 	}
+	// So does NVDA's content recognition Result document (see recog.go):
+	// focus moving elsewhere dismisses it.
+	if st != nil && st.recog != nil && (a.last == nil || nvdaNodeID(fe) != nvdaNodeID(a.last)) {
+		st.recog = nil
+	}
 	// Math focused is spoken with MathCAT's speech (see mathcat.go).
 	mathFocus(a, fe)
 	if modeOf(st) == action.NVDAModeReview {
@@ -1060,7 +1068,8 @@ func vbufFor(a *announcer) (*vbuf, error) {
 	} else if url != st.url {
 		rememberCaret(st)
 		resetCursor(st)
-		st.math = nil // its math interaction ended with the document
+		st.math = nil  // its math interaction ended with the document
+		st.recog = nil // and a Result document: the new one has the focus
 		st.url = url
 		st.letterNavOff = false // another document: single letter navigation is on again
 		st.docRoot, st.docCursors = doc, nil
@@ -1661,6 +1670,19 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return handled(browseableKey(a, buf, k))
 	}
+	// And its content recognition Result document (see recog.go), with the
+	// same global commands working there.
+	if st.recog != nil && !windowGlobal(k) {
+		if a.cdp == nil {
+			st.recog = nil
+			return handled("NVDA's Result document closed: there is no page.")
+		}
+		msg, err := recogKey(a, st, k, repeats)
+		if err != nil {
+			return true, nil, err
+		}
+		return handled(msg)
+	}
 	// A quick navigation script the user bound a key to (Gestures; see
 	// gesturenav.go): browse mode's binding comes before NVDA's global
 	// commands (scriptHandler asks the tree interceptor first) and the
@@ -1696,6 +1718,15 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return true, nil, err
 		}
 		return handled(result)
+	}
+	// Content recognition (NVDA+R, recognizeWithUwpOcr), a global command:
+	// in browse, focus and review mode alike (see recog.go).
+	if gestureID(k) == gestureID(parseKey("NVDA+r")) && a.cdp != nil {
+		msg, err := recognizeNavigator(a, st)
+		if err != nil {
+			return true, nil, err
+		}
+		return handled(msg)
 	}
 	// Typing echo and command keys (NVDA+2, NVDA+3, NVDA+4), and the symbol
 	// level (NVDA+P).
@@ -2238,8 +2269,8 @@ func nvdaTakesKeys(b *Browser) bool {
 	if b.announcer == nil {
 		return false
 	}
-	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.notFound != "" || b.nvda.message != nil || b.nvda.jsDialog != nil) {
-		return true // NVDA's Elements List, settings dialog, Find dialog or message box, or a JavaScript dialog, has the keys
+	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.notFound != "" || b.nvda.message != nil || b.nvda.recog != nil || b.nvda.jsDialog != nil) {
+		return true // NVDA's Elements List, settings dialog, Find dialog, message box or Result document, or a JavaScript dialog, has the keys
 	}
 	switch NVDAMode(b) {
 	case action.NVDAModeBrowse, action.NVDAModeNativeSelection, action.NVDAModeOneKeyPass, action.NVDAModeInputHelp:
@@ -2267,7 +2298,7 @@ func typeThroughNVDA(b *Browser, text string) (*string, error) {
 			ch = "Enter"
 		}
 		cutOffForKey(b, ch)
-		if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.message != nil) {
+		if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.message != nil || b.nvda.recog != nil) {
 			// NVDA's own dialog takes the typing: what it made of it is
 			// spoken, and none of it is the page's.
 			setTypingBurst(b, i > 0)
