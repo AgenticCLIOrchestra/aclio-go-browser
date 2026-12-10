@@ -424,11 +424,11 @@ resolution", "Articles", "Landmarks and regions", "Include layout tables",
 "Report object descriptions", "Automatic focus mode for focus changes" and
 the like. Each panel has NVDA's controls in NVDA's order, with its access
 keys. Some ("Report tooltips", "Emphasis", "Cell borders", "Capital pitch
-change percentage", the General panel's) keep the value you give them, but
+change percentage", the General panel's, the Audio panel's output device, volume and awake time) keep the value you give them, but
 NVDA reads none of them in a Chrome page, so they change nothing you hear
 there. The Audio panel's "Audio ducking mode" and "Sound split mode" are
 what NVDA+Shift+D and NVDA+Alt+S cycle, and its "Modes available in the
-'Cycle sound split mode' command" list the modes NVDA+Alt+S goes through.
+'Cycle sound split mode' command" lists the modes NVDA+Alt+S goes through.
 NVDA+Control+S (Select Synthesizer) isn't simulated. Focus
 starts on the panel's first control; Tab and Shift+Tab move between them,
 Space toggles a check box (or the selected item of a check list, whose items
