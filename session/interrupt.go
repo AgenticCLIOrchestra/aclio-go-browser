@@ -407,11 +407,21 @@ func isCharacterKey(k key) bool {
 // marked cut off.
 const nvdaDefaultBeep = "(sound: default beep)"
 
+// uncuttableSounds are the sounds NVDA's speech cancel or pause can't stop:
+// the beeps and the screen curtain's wave files (nvwave.playWaveFile, which
+// only another wave file stops).
+var uncuttableSounds = map[string]bool{
+	nvdaDefaultBeep: true,
+	curtainWarnBeep: true,
+	curtainOnSound:  true,
+	curtainOffSound: true,
+}
+
 // cancellable reports whether NVDA's speech cancel or pause can cut off it:
 // NVDA's speech, not the sound of the default beep or of a warning
 // dialog's MessageBeep (curtainWarnBeep).
 func cancellable(it preset.Announcement) bool {
-	return it.NVDA && it.Text != nvdaDefaultBeep && it.Text != curtainWarnBeep
+	return it.NVDA && !uncuttableSounds[it.Text]
 }
 
 // cutOffNVDA marks NVDA's items in a.said[from:to] as cut off, in a batch.

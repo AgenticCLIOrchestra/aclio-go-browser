@@ -293,9 +293,10 @@ func curtainDialogKey(a *announcer, buf *vbuf, k key) string {
 	case alt && strings.EqualFold(k.base, string(checkKey)):
 		d.focus = curtainCheck
 		return toggle()
-	case k.base == "Tab" && !k.ctrl && !k.alt && !k.meta:
+	case (k.base == "Tab" || k.base == "ArrowDown" || k.base == "ArrowRight" || k.base == "ArrowUp" || k.base == "ArrowLeft") && !k.ctrl && !k.alt && !k.meta:
+		// wxWidgets turns the arrows into navigation on buttons and check boxes.
 		step := 1
-		if k.shift {
+		if k.shift || k.base == "ArrowUp" || k.base == "ArrowLeft" {
 			step = 2
 		}
 		d.focus = (d.focus + curtainControl(step)) % 3

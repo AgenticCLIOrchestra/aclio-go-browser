@@ -335,6 +335,12 @@ func returnFocus(a *announcer, buf *vbuf) string {
 		sayMessageFocus(a, st.message, true)
 	case st.recog != nil:
 		sayRecogFocus(a, st.recog)
+	case st.factoryUndo != nil:
+		sayFactoryUndo(a, st.factoryUndo, false)
+		return "its \"Factory Defaults Restored\" message box"
+	case st.nvdaMenu != nil:
+		sayMenu(a, st.nvdaMenu)
+		return "its menu"
 	default:
 		returnToDocument(a, buf)
 		return "the page"
@@ -381,10 +387,11 @@ func nvdaGuiKey(a *announcer, k key) (msg string, ok bool, err error) {
 	case quit && modalBoxOpen(st):
 		// askToExit is off (the case above took the other): NVDA exits at once.
 		return exitCommand(a, buf, false), true, nil
+	case st.curtain.dialog != nil:
+		// The topmost: it opens over any other window.
+		return curtainDialogKey(a, buf, k), true, nil
 	case st.factoryUndo != nil:
 		return factoryUndoKey(a, buf, k), true, nil
-	case st.curtain.dialog != nil:
-		return curtainDialogKey(a, buf, k), true, nil
 	case st.nvdaMenu != nil:
 		return nvdaMenuKey(a, buf, k), true, nil
 	case showGui:
@@ -524,18 +531,18 @@ func chooseMenuItem(a *announcer, buf *vbuf, it menuItem) string {
 		resetConfig(st, false)
 		applyCurtainConfig(a, st)
 		sayNVDA(a, tr(a, "Configuration applied"))
-		return "NVDA closed its menu (back in " + where + ") and went back to its saved configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking and sound split), and its speech mode to talk."
+		return "NVDA closed its menu (back in " + where + ") and went back to its saved configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain), and its speech mode to talk."
 	case menuSave:
 		where := returnFocus(a, buf)
 		saveConfig(st)
 		sayNVDA(a, tr(a, "Configuration saved"))
-		return "NVDA closed its menu (back in " + where + ") and saved its configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking and sound split): NVDA+Control+R now goes back to it."
+		return "NVDA closed its menu (back in " + where + ") and saved its configuration (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain): NVDA+Control+R now goes back to it."
 	case menuFactoryDefaults:
 		resetConfig(st, true)
 		applyCurtainConfig(a, st)
 		st.factoryUndo = &factoryUndoBox{}
 		sayFactoryUndo(a, st.factoryUndo, true)
-		return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synth settings, audio ducking and sound split; the saved configuration is unchanged) and opened its \"Factory Defaults Restored\" message box: OK (Enter) keeps them, Undo (Alt+U, or Escape) goes back to the saved configuration."
+		return "NVDA reset its configuration to its factory defaults (its settings, keyboard layout, speech modes, synth settings, audio ducking, sound split and screen curtain; the saved configuration is unchanged) and opened its \"Factory Defaults Restored\" message box: OK (Enter) keeps them, Undo (Alt+U, or Escape) goes back to the saved configuration."
 	case menuExit:
 		return exitCommand(a, buf, true)
 	}

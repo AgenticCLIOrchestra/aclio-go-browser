@@ -2682,14 +2682,14 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   would exit at once: nothing is said, and the result says so. The dialog is a singleton: NVDA+Q with it open leaves
   it as it is. NVDA+N opens the menu over it.
 - **Screen curtain** (NVDA+Control+Escape; globalCommands' `script_toggleScreenCurtain`, `screenCurtain`'s
-  `WarnOnLoadDialog`), in browse, focus and review mode and in NVDA+R's Result. Nothing visible changes (the
+  `WarnOnLoadDialog`), in browse, focus and review mode, in NVDA+R's Result and in NVDA's other windows (the Elements List, menus, message boxes; Yes and No give the focus back to the window). Nothing visible changes (the
   simulation shows no screen): NVDA says and plays what it would.
   - **Enabling,** with the curtain off, on the first or second press: with `screenCurtain.warnOnLoad` on (its default)
     NVDA opens its modal warning dialog, a window of its own: Windows' asterisk sound (a WARNING dialog's
     `MessageBeep(MB_ICONASTERISK)`, "(sound: asterisk)"), then "Warning dialog Enabling Screen Curtain will make the
     screen of your computer completely black. Ensure you will be able to navigate without any use of your screen
     before continuing. Do you wish to continue? No button Alt plus N". Its controls: the "Always show a warning when
-    enabling Screen Curtain" check box (ticked from `warnOnLoad`; Space or Alt+S toggles it), Yes and No (Tab, Shift+Tab;
+    enabling Screen Curtain" check box (ticked from `warnOnLoad`; Space or Alt+S toggles it), Yes and No (Tab, Shift+Tab or the arrows;
     Enter presses the focused button, No on the check box; Alt+Y, Alt+N). Escape does nothing: the dialog has no Cancel
     button and no fallback action. Yes stores the check box in `warnOnLoad`, gives the focus back (the page, or the
     Result) and enables the curtain: "(sound: screen curtain on)", then "Temporary Screen curtain, enabled until next
