@@ -250,7 +250,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		"reportFormatting", "reportFormattingAtCaret", "showFormattingAtCaret", "activateReviewCursorDialog",
 		"activateDocumentNavigationDialog", "activateMathSettings", "activateAdvancedSettings",
 		"reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
-		"reportCaretLanguage",
+		"reportCaretLanguage", "reportScreenCurtainState",
 	} {
 		p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = map[string]string{"kb:nvda+alt+j": script, "kb:j": "nextArticle"} })
 		if err := Validate(p); err != nil {
@@ -265,8 +265,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 59 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 59", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 60 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 60", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -302,6 +302,7 @@ func TestValidateNVDASettings(t *testing.T) {
 		{"reportActiveConfigurationProfile", "Reports the name of the current NVDA configuration profile", "", false, true},
 		{"reportLinkDestinationInWindow", "Displays the destination URL of the link at the position of caret or focus in a window, instead of just speaking it. May be preferred by braille users.", "", false, false},
 		{"reportCaretLanguage", "Reports the language for the text under the caret. If pressed twice, presents the information in browse mode", "reportLanguage", false, true},
+		{"reportScreenCurtainState", "Reports the state of the screen curtain.", "", false, true},
 	} {
 		if got := NVDAGlobalScriptDoc(c.script); got != c.doc {
 			t.Errorf("NVDAGlobalScriptDoc(%s) = %q, want %q", c.script, got, c.doc)

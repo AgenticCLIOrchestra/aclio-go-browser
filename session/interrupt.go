@@ -408,9 +408,10 @@ func isCharacterKey(k key) bool {
 const nvdaDefaultBeep = "(sound: default beep)"
 
 // cancellable reports whether NVDA's speech cancel or pause can cut off it:
-// NVDA's speech, not the sound of the default beep.
+// NVDA's speech, not the sound of the default beep or of a warning
+// dialog's MessageBeep (curtainWarnBeep).
 func cancellable(it preset.Announcement) bool {
-	return it.NVDA && it.Text != nvdaDefaultBeep
+	return it.NVDA && it.Text != nvdaDefaultBeep && it.Text != curtainWarnBeep
 }
 
 // cutOffNVDA marks NVDA's items in a.said[from:to] as cut off, in a batch.

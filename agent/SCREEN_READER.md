@@ -458,6 +458,19 @@ message boxes waits for an answer, NVDA+N only says "Action unavailable
 while a dialog requires a response"; NVDA+Q would open the Exit dialog over
 it, which isn't simulated, so it says nothing. VoiceOver hears none of it.
 
+NVDA+Control+Escape toggles NVDA's screen curtain, as many blind NVDA users
+keep it on (nothing on the page changes). With the curtain off, NVDA first
+plays a warning sound and opens its "Warning" dialog: "Enabling Screen
+Curtain will make the screen of your computer completely black. ... Do you
+wish to continue?", focus on its No button; Tab reaches its "Always show a
+warning when enabling Screen Curtain" check box and Yes. Yes (Alt+Y) turns
+the curtain on, "(sound: screen curtain on)", then "Temporary Screen
+curtain, enabled until next restart"; press the key twice (the second press
+reads the dialog again) and Yes says "Screen curtain enabled", kept in
+NVDA's configuration. No (Alt+N, or Enter on No) says nothing; Escape does
+nothing there. With the curtain on the key says "Screen curtain disabled".
+The sounds play in every speech mode.
+
 When the page calls `alert()`, `confirm()` or `prompt()`, or asks before you
 leave it (`beforeunload`), the browser shows its own dialog: titled "<site>
 says" ("Leave site?" before leaving), with the message and OK, or OK and

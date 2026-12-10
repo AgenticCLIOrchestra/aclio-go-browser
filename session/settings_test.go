@@ -185,6 +185,9 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		{"toggleSimpleReviewMode", "Simple review mode on", func(s preset.NVDASettings) bool { return s.SimpleReviewMode }},
 		// Configuration profiles aren't simulated: the normal one is active.
 		{"reportActiveConfigurationProfile", "normal configuration profile active", func(s preset.NVDASettings) bool { return true }},
+		// The screen curtain is off to start with (NVDA+Control+Escape turns
+		// it on; TestE2EGlobalInfoCommands).
+		{"reportScreenCurtainState", "Screen curtain disabled", func(s preset.NVDASettings) bool { return true }},
 	}
 	// The other reporting scripts need a page (TestE2ENVDACustomGlobalGestures):
 	// with none, they say nothing.

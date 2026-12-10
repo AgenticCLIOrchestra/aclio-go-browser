@@ -585,7 +585,9 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 // changing one of the NVDAInertSettings (toggleReportEmphasis,
 // toggleReportStyle, toggleReportPage, toggleReportLineNumber,
 // toggleReportLineSpacing, toggleReportCellBorders, toggleReportComments),
-// which say their message and change nothing else.
+// which say their message and change nothing else. So is
+// reportScreenCurtainState, which says the screen curtain's state
+// (NVDA+Control+Escape toggles it).
 var NVDAGlobalScripts = []string{
 	"toggleKeyboardLayout", "toggleReportFontName", "toggleReportFontSize", "toggleReportFontAttributes",
 	"toggleReportSuperscriptsAndSubscripts", "toggleReportRevisions", "toggleReportEmphasis", "toggleReportHighlightedText",
@@ -603,7 +605,7 @@ var NVDAGlobalScripts = []string{
 	"reportFormattingAtCaret", "showFormattingAtCaret",
 	"toggleMouseTextResolution", "activateReviewCursorDialog", "activateDocumentNavigationDialog",
 	"activateMathSettings", "activateAdvancedSettings", "reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
-	"toggleReportCLDR", "speech_cycleUnicodeNormalization", "cycleParagraphStyle", "reportCaretLanguage",
+	"toggleReportCLDR", "speech_cycleUnicodeNormalization", "reportScreenCurtainState", "cycleParagraphStyle", "reportCaretLanguage",
 }
 
 // nvdaGlobalReportScripts are the NVDAGlobalScripts that change no setting:
@@ -615,7 +617,7 @@ var nvdaGlobalReportScripts = map[string]bool{
 	"reportFormattingAtCaret": true, "showFormattingAtCaret": true,
 	"activateReviewCursorDialog": true, "activateDocumentNavigationDialog": true,
 	"activateMathSettings": true, "activateAdvancedSettings": true, "reportActiveConfigurationProfile": true,
-	"reportLinkDestinationInWindow": true, "reportCaretLanguage": true,
+	"reportLinkDestinationInWindow": true, "reportCaretLanguage": true, "reportScreenCurtainState": true,
 }
 
 // IsNVDAGlobalSettingScript reports whether script is one of
@@ -634,7 +636,7 @@ var nvdaGlobalSpeakOnDemand = map[string]bool{
 	"reportReviewCursorLocation": true, "reportCurrentNavigatorObjectLocation": true,
 	"reportCaretLocation": true, "reportFocusObjectLocation": true, "review_currentSymbol": true,
 	"reportFormattingAtReview": true, "reportFormatting": true, "reportFormattingAtCaret": true,
-	"reportActiveConfigurationProfile": true, "reportCaretLanguage": true,
+	"reportActiveConfigurationProfile": true, "reportCaretLanguage": true, "reportScreenCurtainState": true,
 }
 
 // NVDAGlobalScriptSpeaksOnDemand reports whether script, one of
@@ -706,6 +708,7 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"activateMathSettings":             "Shows NVDA's math settings",
 	"activateAdvancedSettings":         "Shows NVDA's Advanced settings",
 	"reportActiveConfigurationProfile": "Reports the name of the current NVDA configuration profile",
+	"reportScreenCurtainState":         "Reports the state of the screen curtain.",
 	"reportLinkDestinationInWindow": "Displays the destination URL of the link at the position of caret or focus in a window, " +
 		"instead of just speaking it. May be preferred by braille users.",
 	// pgettext("reportLanguage", …): see NVDAGlobalScriptDocContext.

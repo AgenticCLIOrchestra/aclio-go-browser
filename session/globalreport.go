@@ -30,6 +30,9 @@ import (
 //     dialog on that panel (settingspanel.go).
 //   - reportActiveConfigurationProfile: configuration profiles aren't
 //     simulated, so the normal configuration is always the active one.
+//   - reportScreenCurtainState: "Temporary Screen curtain, enabled until
+//     next restart", "Screen curtain enabled" or "Screen curtain disabled"
+//     (see screencurtain.go).
 //   - reportCaretLanguage: the language of the character at the caret
 //     (_getTIAtCaret's formatChange language, as Chromium gives it, see
 //     doclang.go), described by languageHandler.getLanguageDescription
@@ -46,6 +49,10 @@ func runGlobalReport(a *announcer, st *nvdaState, script string, mode action.NVD
 	const reported = "NVDA reported this; nothing changed, and the key didn't reach the page."
 	if script == "reportActiveConfigurationProfile" {
 		sayNVDA(a, tr(a, "normal configuration profile active"))
+		return reported, nil
+	}
+	if script == "reportScreenCurtainState" {
+		reportScreenCurtainState(a) // see screencurtain.go
 		return reported, nil
 	}
 	if a.cdp == nil {

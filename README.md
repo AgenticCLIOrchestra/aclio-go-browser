@@ -1659,7 +1659,9 @@ change no wording and aren't simulated; its mandatory `builtin` dictionary, alwa
 
 **NVDA's saved configuration** (`script_saveConfiguration`, `script_revertConfiguration`): NVDA keeps a saved copy of
 its configuration: its settings (`NVDASettings`), keyboard layout, the speech modes NVDA+S cycles through, the synth
-settings ring's values, and the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S cycle. It starts
+settings ring's values, the audio ducking mode and sound split state NVDA+Shift+D and NVDA+Alt+S cycle, and the screen
+curtain's `enabled` and `warnOnLoad` (see the screen curtain, under Keys; a reset turns off a curtain it doesn't have
+enabled). It starts
 as the preset's, as `Run` and `Loop` set them (`session.SetNVDASettings`, `SetNVDAKeyboardLayout`,
 `SetNVDASpeechModes`). In every mode, and in NVDA's message windows, its own dialogs and a JavaScript dialog:
 - **NVDA+Control+C** saves the current configuration into it: "Configuration saved".
@@ -2343,11 +2345,13 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     refused: their settings aren't simulated.
   - **reportActiveConfigurationProfile:** "normal configuration profile active" (configuration profiles aren't
     simulated).
+  - **reportScreenCurtainState:** "Temporary Screen curtain, enabled until next restart", "Screen curtain enabled" or
+    "Screen curtain disabled" (see the screen curtain, under Keys).
 
   With no page, those that need one say nothing. In on-demand speech mode the scripts `globalCommands.py` marks
   `speakOnDemand` speak (the locations, review_currentSymbol, reportCaretLanguage, reportFormattingAtCaret,
-  reportFormattingAtReview, reportFormatting and reportActiveConfigurationProfile); the settings' scripts,
-  showFormattingAtCaret, showFormattingAtReview, reportLinkDestinationInWindow and the settings panels' don't (a
+  reportFormattingAtReview, reportFormatting, reportActiveConfigurationProfile and reportScreenCurtainState);
+  the settings' scripts, showFormattingAtCaret, showFormattingAtReview, reportLinkDestinationInWindow and the settings panels' don't (a
   browseable message's window opens either way).
 
   Such a key works in every mode NVDA takes keys in (the sleep mode key, input help, MathCAT's interaction and NVDA's
@@ -2677,9 +2681,40 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   the dialog closes, NVDA says nothing, and the result says what NVDA would have done. With `askToExit` off, NVDA
   would exit at once: nothing is said, and the result says so. The dialog is a singleton: NVDA+Q with it open leaves
   it as it is. NVDA+N opens the menu over it.
+- **Screen curtain** (NVDA+Control+Escape; globalCommands' `script_toggleScreenCurtain`, `screenCurtain`'s
+  `WarnOnLoadDialog`), in browse, focus and review mode and in NVDA+R's Result. Nothing visible changes (the
+  simulation shows no screen): NVDA says and plays what it would.
+  - **Enabling,** with the curtain off, on the first or second press: with `screenCurtain.warnOnLoad` on (its default)
+    NVDA opens its modal warning dialog, a window of its own: Windows' asterisk sound (a WARNING dialog's
+    `MessageBeep(MB_ICONASTERISK)`, "(sound: asterisk)"), then "Warning dialog Enabling Screen Curtain will make the
+    screen of your computer completely black. Ensure you will be able to navigate without any use of your screen
+    before continuing. Do you wish to continue? No button Alt plus N". Its controls: the "Always show a warning when
+    enabling Screen Curtain" check box (ticked from `warnOnLoad`; Space or Alt+S toggles it), Yes and No (Tab, Shift+Tab;
+    Enter presses the focused button, No on the check box; Alt+Y, Alt+N). Escape does nothing: the dialog has no Cancel
+    button and no fallback action. Yes stores the check box in `warnOnLoad`, gives the focus back (the page, or the
+    Result) and enables the curtain: "(sound: screen curtain on)", then "Temporary Screen curtain, enabled until next
+    restart" (pressed once) or "Screen curtain enabled" (pressed twice, the second press reading the open dialog again
+    and leaving it to enable the curtain for good). No says nothing more. With `warnOnLoad` off NVDA enables at once; a
+    quick second press over a temporary curtain only makes it persist: "Screen curtain enabled", no sound.
+  - **Pressed again with the dialog open,** NVDA reads it again (its title, message and focused control).
+  - **With the curtain on,** a first press disables it: "(sound: screen curtain off)", "Screen curtain disabled".
+  - **A third or later press** says the last outcome again.
+  - **Content recognition:** NVDA refuses to enable it ("Cannot enable screen curtain while performing content
+    recognition") only for a result that refreshes itself without Windows' graphics capture
+    (`recogUi._shouldBlockScreenCurtainEnable`); Windows OCR's automatic refresh is off by default and isn't
+    simulated, so it is never refused here.
+  - **Speech modes:** the sounds play in every speech mode; the messages aren't `speakOnDemand`, so on-demand speech
+    mode drops them. The unbound `reportScreenCurtainState` script (`NVDASettings.Gestures`, see Gestures) says the
+    state, in on-demand mode too.
+  - **Configuration:** the curtain is kept in NVDA's configuration as NVDA keeps it: a temporary curtain isn't in it,
+    a persisted one is (`screenCurtain.enabled`), with `warnOnLoad`. NVDA+Control+C saves both; a configuration reset
+    (NVDA+Control+R, the NVDA menu's revert and factory reset) applies them again, so a curtain the configuration
+    doesn't have enabled goes off, with its sound, before "Configuration applied". The NVDA menu, NVDA+N, is blocked
+    while the dialog waits for an answer. VoiceOver hears none of it.
 - **Blocked by a message box:** NVDA+N (`blockAction.when(MODAL_DIALOG_OPEN)` on `script_showGui`) says "Action
   unavailable while a dialog requires a response" while a modal message box waits for an answer (the Find dialog's
-  "0 matches", a settings dialog's message box, "Factory Defaults Restored"), which keeps the focus. NVDA+Q has no
+  "0 matches", a settings dialog's message box, "Factory Defaults Restored", the screen curtain's warning dialog),
+  which keeps the focus. NVDA+Q has no
   such block (`script_quit`): NVDA would open the modeless Exit dialog over the box, which isn't simulated, so
   nothing is said and the result says so (with `askToExit` off NVDA exits at once, as anywhere). In sleep mode both
   keys reach the page, and input help only describes them.
@@ -2694,8 +2729,8 @@ description, NVDA+Control+F2):
   Of the global information keys, that's NVDA+B (see above); NVDA+Shift+B, NVDA+Control+F1, NVDA+Shift+D and
   NVDA+Alt+S speak NVDA's message, and NVDA+F1 opens the Log Viewer. Of the Tools keys, NVDA+Control+Shift+F1
   (`log_markStartThenCopy`, marking the end of NVDA's log as the start of a fragment to copy) isn't simulated: the
-  simulation keeps no log but NVDA+F1's entry. NVDA+Control+Escape (`toggleScreenCurtain`) isn't simulated either: NVDA first
-  opens a warning dialog about the screen curtain, and the simulation shows no screen to black out. NVDA+N and NVDA+Q
+  simulation keeps no log but NVDA+F1's entry. NVDA+Control+Escape toggles the screen curtain, with its warning dialog
+  (see above). NVDA+N and NVDA+Q
   open the NVDA menu and the Exit dialog (see above); of the menu's items only Settings..., View log, Revert to saved
   configuration, Reset configuration to factory defaults, Save configuration and Exit are simulated, and the Exit
   dialog's OK doesn't exit or restart: the result says so.
@@ -2707,7 +2742,8 @@ description, NVDA+Control+F2):
   browse mode it isn't kept from the page: with the NVDA key it isn't a character. VoiceOver hears the key reaching the
   page as any page key (its echo of the "h"). In sleep mode, NVDA+ keys reach the page the same way.
 - NVDA's own windows (the Elements List, the Find dialog and its message box, the settings dialog, browseable messages,
-  the NVDA menu, the Exit dialog and the "Factory Defaults Restored" message box) keep their keys, as above, NVDA's global commands running there, and so does an open JavaScript dialog.
+  the NVDA menu, the Exit dialog, the "Factory Defaults Restored" message box and the screen curtain's warning dialog)
+  keep their keys, as above, NVDA's global commands running there, and so does an open JavaScript dialog.
 
 Math is spoken as NVDA speaks it, by MathCAT, the rule engine NVDA bundles (`mathPres`). The simulation runs MathCAT
 itself, the version NVDA ships (0.7.2) with its own rules: the `mathcat` package embeds it built for WebAssembly
