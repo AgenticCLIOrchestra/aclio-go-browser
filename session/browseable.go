@@ -34,8 +34,11 @@ type browseableMsg struct {
 	title string
 	text  string
 	lines []string
-	line  int // the browse mode cursor's line in the message
+	line  int // the browse mode cursor's line in the message (the Log Viewer's caret line)
 	focus messageControl
+	// logViewer is set for NVDA's Log Viewer (see devinfo.go), a read-only
+	// edit, not a browse mode message: lines keeps its empty lines.
+	logViewer bool
 }
 
 // openBrowseable shows text in a message window titled title and reads it
@@ -130,6 +133,9 @@ func browseableResult(what string) string {
 func browseableKey(a *announcer, buf *vbuf, k key) string {
 	st := a.nvda
 	m := st.message
+	if m.logViewer {
+		return logViewerKey(a, buf, k)
+	}
 	loc := localeOf(a)
 	closeIt := func() string {
 		st.message = nil

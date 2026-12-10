@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.243.0] - 2026-12-10
+
+### Added
+- NVDA+F1 (`globalCommands.script_navigatorObject_devInfo`), before bound but not simulated, now logs developer info for the navigator object and opens NVDA's Log Viewer on it (`session/devinfo.go`)
+  - The log entry is NVDA's: the header `INFO - globalCommands.GlobalCommands.script_navigatorObject_devInfo (<%H:%M:%S.%03d>) - MainThread (…):`, then "Developer info for navigator object:" and devInfo, one item per line, in NVDA's field names and order. That's `NVDAObject._get_devInfo` (name, role, processID, roleText, states, isFocusable, hasFocus, Python object and class mro, description, location, value, TextInfo, the base app module's lines), `Window._get_devInfo` (Chrome_RenderWidgetHostHWND) and `IAccessible._get_devInfo` (accName, accRole, accState, accDescription, accValue, and IAccessible2's uniqueID, role, states, attributes and relations)
+  - What Chrome exposes comes from Chromium's `ax_platform_node_win.cc` (`MSAARole`, `ComputeIA2Role`, `MSAAState`, `ComputeIA2State`, `ComputeAttributes`, `GetValueAttributeAsBstr`, `EnumerateRelationships`), built from the snapshot's node and the element's DOM. NVDA's states are mapped from Chrome's as `IAccessibleHandler`, `IAccessible`, `ia2Web` and `chromium.py` map them. NVDA's role names come from the preset's table, through the new `preset.NVDARoleName`
+  - Values only a running Windows, Chrome and NVDA know (process, window and thread ids, window styles, Python and COM addresses, the RPC binding handle) are fixed stand-ins shaped as NVDA logs them; the IA2 unique id is the DOM node id, negated. The README lists each, and what is left out
+  - The Log Viewer is NVDA's window titled "NVDA Log Viewer", focus on its read-only multi-line edit, not a browseable message. NVDA says the title, "edit", "read only", "multi line", then the line at the caret (the entry's header). Up and Down arrow read its lines, Control+Home / Control+End go to its ends, NVDA+Up arrow, NVDA+Down arrow and NVDA+T report, and Escape closes it, focus coming back as from NVDA's other windows. The log's earlier entries are left out. It reuses the message window's plumbing (`browseableMsg`), so NVDA owns the keys while it's open and the global commands that work in a message window work there
+  - Input help still only describes the key. NVDA+Control+Shift+F1 (`log_markStartThenCopy`) stays unsimulated and now says why in its result. VoiceOver is unchanged
+- `TestPyRepr`, `TestDevInfoLines`, `TestDevInfoStates`, `TestE2ENVDADevInfo` and `TestE2ENVDADevInfoDocument` cover it, and `TestInputHelp` and `TestE2EInputHelp` have NVDA+F1. The README (NVDA's global information keys, the "Bound, but not simulated" paragraph) is updated
+
 ## [0.242.0] - 2026-12-10
 
 ### Added
@@ -3092,6 +3103,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.243.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.242.0...v0.243.0
 [0.242.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.240.0...v0.241.0
 [0.240.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.239.1...v0.240.0

@@ -480,6 +480,7 @@ func TestE2EInputHelp(t *testing.T) {
 		{"NVDA+Alt+y", []string{"NVDA plus alt plus y", "Reports the symbol where the review cursor is positioned. Pressed twice, shows the symbol and the text used to speak it in browse mode"}},
 		{"NVDA+Alt+s", []string{"NVDA plus alt plus s", "Toggles simple review mode on and off"}},
 		{"NVDA+Alt+n", []string{"NVDA plus alt plus n", "Displays the destination URL of the link at the position of caret or focus in a window, instead of just speaking it. May be preferred by braille users."}},
+		{"NVDA+F1", []string{"NVDA plus f 1", "Logs information about the current navigator object which is useful to developers and activates the log viewer so the information can be examined."}},
 	} {
 		if nvda, _, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) || len(results) != 1 || !strings.Contains(results[0], "described this key") {
 			t.Errorf("%s: NVDA %q, results %q, want NVDA %q", c.key, nvda, results, c.want)
