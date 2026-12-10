@@ -330,6 +330,8 @@ func TestE2EBrowseableGlobals(t *testing.T) {
 	if v, err := b.active.Evaluate(`() => window.keys.length`); err != nil || v != 0 {
 		t.Errorf("keys in the window reached the page: %v (%v)", v, err)
 	}
+	// The global commands as in NVDA's other windows (see nvdawindow.go).
+	checkNVDAWindowGlobals(t, b, "Formatting", []string{"Formatting", "document"})
 	browseStep(t, b, press("Escape"))
 
 	// On-demand speech: the window opens silently; its reports speak.

@@ -316,6 +316,9 @@ func elementsListKey(a *announcer, buf *vbuf, k key) string {
 	switch {
 	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda:
 		return closeElementsList(a, buf, d, ctlCancel)
+	case windowReportCommand(k) != reportNone:
+		// NVDA's report commands, at the focused control (see nvdawindow.go).
+		return nvdaWindowReport(a, elementsListWindow(localeOf(a), d), windowReportCommand(k), st.repeats)
 	case k.nvda || k.meta:
 		return "NVDA's Elements List is open: that command isn't simulated there, and the key didn't reach the page."
 	case k.alt && !k.ctrl && singleChar(k):

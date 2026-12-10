@@ -47,6 +47,26 @@ func TestE2EElementsList(t *testing.T) {
 	if got := NVDAMode(b); got != action.NVDAModeBrowse {
 		t.Errorf("mode = %q", got)
 	}
+
+	// NVDA's global commands run in the Elements List (see nvdawindow.go),
+	// the report commands at its focused control: the filter field's text,
+	// with no selection.
+	browseStep(t, b, press("NVDA+F7"), press("Tab"), typeKeys("se"))
+	checkNVDAWindowGlobals(t, b, "Elements List", []string{"Filter by:", "edit", "focused", "Alt plus Y", "se"})
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+ArrowUp", []string{"se"}},
+		{"NVDA+Shift+ArrowUp", []string{"No selection"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
+			t.Errorf("%s in the filter field: NVDA %q (VoiceOver %q), want %q", s.key, nvda, vo, s.want)
+		}
+	}
+	if nvda, _, _ := browseStep(t, b, press("Escape")); len(nvda) == 0 || nvda[0] != "Doc" {
+		t.Errorf("Escape after the global commands: NVDA %q, want the document", nvda)
+	}
 }
 
 // typeKeys types text into whatever has the keys (no target).
@@ -67,6 +87,21 @@ func TestE2EElementsListSearch(t *testing.T) {
 	}
 	if nvda, _, _ := browseStep(t, b, typeKeys("qu")); !reflect.DeepEqual(nvda, []string{"Query; edit", "1 of 2", "level 1"}) {
 		t.Errorf("qu: NVDA %q", nvda)
+	}
+	// NVDA's global commands run in the tree (see nvdawindow.go): NVDA+Up
+	// arrow the tree item's text (its name), NVDA+Shift+Up arrow no
+	// selection; the search goes on after them.
+	checkNVDAWindowGlobals(t, b, "Elements List", []string{"Query; edit", "tree view item", "focused", "1 of 2", "level 1"})
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+ArrowUp", []string{"Query; edit"}},
+		{"NVDA+Shift+ArrowUp", []string{"No selection"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
+			t.Errorf("%s in the tree: NVDA %q (VoiceOver %q), want %q", s.key, nvda, vo, s.want)
+		}
 	}
 	// F2: NVDA vetoes renaming a web page's element, silently.
 	if nvda, _, results := browseStep(t, b, press("F2")); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "renamed") {

@@ -270,9 +270,9 @@ func cycleSoundSplit(loc *nvdalocale.Locale, st *nvdaState) string {
 }
 
 // appModuleInfo is what NVDA+Control+F1 says, in loc: in NVDA's own window
-// (inNVDA: a browseable message, in NVDA's process) that its nvda app
-// module is loaded and nvda.exe running, else that chrome.exe, which NVDA
-// has no app module for, is running.
+// (inNVDA: a browseable message or one of its dialogs, in NVDA's process)
+// that its nvda app module is loaded and nvda.exe running, else that
+// chrome.exe, which NVDA has no app module for, is running.
 func appModuleInfo(loc *nvdalocale.Locale, inNVDA bool) string {
 	running := func(exe string) string { return nvdalocale.TF(loc, "", " %s is currently running.", exe) }
 	if inNVDA {

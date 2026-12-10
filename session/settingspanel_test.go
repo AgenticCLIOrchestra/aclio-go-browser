@@ -3,6 +3,7 @@ package session
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -116,6 +117,41 @@ func TestSettingsPanel(t *testing.T) {
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf("browse mode open: %q, want %q", got, want)
 	}
+	// NVDA's report commands, at the focused control (globalCommands run
+	// in NVDA's own wx dialog): NVDA+T the dialog's title (_getDialogTitle),
+	// NVDA+Tab the control (a query: its role and "focused"), NVDA+Up arrow
+	// and NVDA+Shift+Up arrow the spin control's edit, its number selected
+	// as focus selects it. They change nothing.
+	reports := []struct{ key, what string }{
+		{"NVDA+t", "NVDA Settings: Browse Mode (normal configuration)"},
+		{"NVDA+Tab", "Maximum number of characters on one line|spin button|100|focused|Alt plus M"},
+		{"NVDA+ArrowUp", "100"},
+		{"NVDA+Shift+ArrowUp", "100 selected"},
+	}
+	for _, r := range reports {
+		if got, want := step(a, r.key), strings.Split(r.what, "|"); !reflect.DeepEqual(got, want) {
+			t.Errorf("browse mode %s: %q, want %q", r.key, got, want)
+		}
+	}
+	// Pressed twice, NVDA+T spells the title.
+	a.nvda.repeats = 1
+	if got := step(a, "NVDA+t"); len(got) < 3 || got[0] != "N" || got[1] != "V" {
+		t.Errorf("browse mode NVDA+T twice: %q, want the title spelled", got)
+	}
+	a.nvda.repeats = 0
+	// In on-demand speech mode too (speakOnDemand).
+	a.nvda.speech = preset.NVDASpeechOnDemand
+	if got, want := step(a, "NVDA+t"), []string{"NVDA Settings: Browse Mode (normal configuration)"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("on-demand NVDA+T: %q, want %q", got, want)
+	}
+	a.nvda.speech = preset.NVDASpeechTalk
+	// Other NVDA keys (NVDA+Space: no tree interceptor) do nothing.
+	if got := step(a, "NVDA+Space"); len(got) != 0 {
+		t.Errorf("NVDA+Space: %q, want nothing", got)
+	}
+	if d := a.nvda.settingsPanel; d == nil || d.vals[d.focus] != 100 {
+		t.Fatal("a report command changed the dialog")
+	}
 	if got, want := step(a, "ArrowUp"), []string{"101"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("spin ArrowUp: %q, want %q", got, want)
 	}
@@ -196,6 +232,14 @@ func TestSettingsPanel(t *testing.T) {
 		"You did not choose Talk as one of your speech mode options. Please note that this may result in no speech output at all. Are you sure you want to continue?",
 		"Yes", "button"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("unchecking talk: %q, want %q", got, want)
+	}
+	// In the message box, NVDA's report commands answer at its button,
+	// NVDA+T with the box's title.
+	if got, want := step(a, "NVDA+t"), []string{"Warning"}; !reflect.DeepEqual(got, want) || a.nvda.settingsPanel.msg == nil {
+		t.Errorf("message box NVDA+T: %q, want %q, the box still open", got, want)
+	}
+	if got, want := step(a, "NVDA+Tab"), []string{"Yes", "button", "focused"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("message box NVDA+Tab: %q, want %q", got, want)
 	}
 	step(a, "Tab")
 	if got, want := step(a, "Enter"), []string{"NVDA Settings: Speech (normal configuration)", "dialog", "Speech", "property page",

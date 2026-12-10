@@ -411,6 +411,22 @@ func TestE2ENVDASettingsPanels(t *testing.T) {
 	if len(nvda) < 2 || nvda[0] != "NVDA Settings: Browse Mode (normal configuration)" || len(vo) != 0 {
 		t.Errorf("NVDA+Control+B: NVDA %q (VoiceOver %q)", nvda, vo)
 	}
+	// NVDA's global commands run in the dialog (see nvdawindow.go): NVDA+T
+	// says its title (_getDialogTitle), the report commands answer at the
+	// spin control, its number selected.
+	checkNVDAWindowGlobals(t, b, "NVDA Settings: Browse Mode (normal configuration)",
+		[]string{"Maximum number of characters on one line", "spin button", "100", "focused", "Alt plus M"})
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+ArrowUp", []string{"100"}},
+		{"NVDA+Shift+ArrowUp", []string{"100 selected"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
+			t.Errorf("%s in the settings dialog: NVDA %q (VoiceOver %q), want %q", s.key, nvda, vo, s.want)
+		}
+	}
 	tabTo("Automatic focus mode for focus changes")
 	if nvda, _, _ := browseStep(t, b, press("Space")); !reflect.DeepEqual(nvda, []string{"not checked"}) {
 		t.Errorf("Space on automatic focus mode: NVDA %q, want not checked", nvda)

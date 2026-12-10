@@ -1034,6 +1034,13 @@ const (
 	nodeControlStep = 10
 )
 
+// settingsDialogTitle is d's title in loc, as NVDASettingsDialog's
+// _getDialogTitle makes it: "NVDA Settings: <category> (normal
+// configuration)".
+func settingsDialogTitle(loc *nvdalocale.Locale, d *settingsPanel) string {
+	return nvdalocale.T(loc, "", "NVDA Settings") + ": " + panelTitle(loc, d.kind) + " (" + nvdalocale.T(loc, "", "normal configuration") + ")"
+}
+
 // settingsControlElement is d's focused control as NVDA sees it, in loc.
 func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.FocusedElement {
 	str := func(s string) *string { return &s }
@@ -1050,8 +1057,7 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	}
 	p := settingsPanels[d.kind]
 	title := panelTitle(loc, d.kind)
-	dialogTitle := nvdalocale.T(loc, "", "NVDA Settings") + ": " + title + " (" + nvdalocale.T(loc, "", "normal configuration") + ")"
-	ctx := []preset.ContextItem{{Role: "dialog", Name: dialogTitle}}
+	ctx := []preset.ContextItem{{Role: "dialog", Name: settingsDialogTitle(loc, d)}}
 	switch d.focus {
 	case panelOK:
 		return &preset.FocusedElement{Role: str("button"), Name: str(nvdalocale.T(loc, "", "OK")), NodeID: nodeOK, Context: ctx}
@@ -1194,6 +1200,10 @@ func panelControlsNote(d *settingsPanel) string {
 // to report back.
 func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 	d := a.nvda.settingsPanel
+	// NVDA's report commands, at the focused control (see nvdawindow.go).
+	if cmd := windowReportCommand(k); cmd != reportNone {
+		return nvdaWindowReport(a, settingsWindow(localeOf(a), d), cmd, a.nvda.repeats)
+	}
 	if d.msg != nil {
 		return panelMessageKey(a, d, k)
 	}

@@ -26,8 +26,10 @@ import (
 // The dialog's controls, in tab order: the "Type the text you wish to find"
 // combo box (an editable one, findHistory being on by default; focus starts
 // in it with its text selected), the "Case sensitive" check box (Alt+S), and
-// the OK and Cancel buttons. Keys go to the dialog while it is open, and
-// NVDA speaks its controls as it speaks any object (preset.AnnounceNVDA).
+// the OK and Cancel buttons. Keys go to the dialog while it is open, but
+// for NVDA's global commands that don't look at the page (windowGlobalKeys),
+// which work there as anywhere; its report commands answer at the focused
+// control (see nvdawindow.go). NVDA speaks its controls as it speaks any object (preset.AnnounceNVDA).
 
 // findHistoryMax is how many search terms NVDA keeps
 // (_MAX_SEARCH_HISTORY_ENTRIES).
@@ -130,6 +132,9 @@ func findKey(a *announcer, buf *vbuf, k key) string {
 		st.find = nil
 		returnToDocument(a, buf)
 		return "NVDA closed its Find dialog without searching, back in the document."
+	case windowReportCommand(k) != reportNone:
+		// NVDA's report commands, at the focused control (see nvdawindow.go).
+		return nvdaWindowReport(a, findWindow(localeOf(a), d), windowReportCommand(k), st.repeats)
 	case k.nvda || k.meta:
 		return "NVDA's Find dialog is open: that command isn't simulated there, and the key didn't reach the page."
 	case k.alt && !k.ctrl && singleChar(k):
@@ -402,20 +407,29 @@ func sayFrom(a *announcer, buf *vbuf, l, off int) {
 // sayNotFound says NVDA's "0 matches" message box as it opens: the dialog,
 // its text, and its OK button, which has focus.
 func sayNotFound(a *announcer) {
+	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), notFoundElement(a), nil)...)
+}
+
+// notFoundElement is the "0 matches" message box's OK button, its focused
+// control, as NVDA sees it.
+func notFoundElement(a *announcer) *preset.FocusedElement {
 	str := func(s string) *string { return &s }
 	loc := localeOf(a)
-	fe := &preset.FocusedElement{Role: str("button"), Name: str(nvdalocale.T(loc, "", "OK")), NodeID: 410,
+	return &preset.FocusedElement{Role: str("button"), Name: str(nvdalocale.T(loc, "", "OK")), NodeID: 410,
 		Context: []preset.ContextItem{{Role: "dialog", Name: nvdalocale.T(loc, "", "0 matches"), Description: a.nvda.notFound}}}
-	sayNVDA(a, preset.AnnounceNVDA(loc, settingsOf(a), fe, nil)...)
 }
 
 // notFoundKey handles key k while NVDA's "0 matches" message box is open:
-// Enter, Space or Escape closes it, back in the document.
+// Enter, Space or Escape closes it, back in the document; NVDA's report
+// commands answer at its OK button.
 func notFoundKey(a *announcer, buf *vbuf, k key) string {
+	if cmd := windowReportCommand(k); cmd != reportNone {
+		return nvdaWindowReport(a, notFoundWindow(a), cmd, a.nvda.repeats)
+	}
 	if (k.base == "Enter" || k.base == "Escape" || k.base == "Space") && !k.ctrl && !k.alt && !k.nvda && !k.meta {
 		a.nvda.notFound = ""
 		returnToDocument(a, buf)
 		return "NVDA closed its \"0 matches\" message box, back in the document."
 	}
-	return "NVDA's \"0 matches\" message box is open: only Enter, Space or Escape (closing it) do anything, and the key didn't reach the page."
+	return "NVDA's \"0 matches\" message box is open: only Enter, Space or Escape (closing it) and NVDA's global commands do anything, and the key didn't reach the page."
 }
