@@ -777,7 +777,9 @@ func TestE2ENotSelected(t *testing.T) {
 	}
 	do(t, b, press("ArrowUp"), press("Space"))
 	vo, nvda = heardBoth(t, b, "", time.Second)
-	if want := []string{"Apple", "selected", "1 of 3"}; !reflect.DeepEqual(vo, want) {
+	// Deselected in place in a multi-selectable list box: VoiceOver says
+	// Apple again in full (Chromium's ReplaceNativeObject on the focus).
+	if want := []string{"Apple", "selected", "1 of 3", "Apple", "1 of 3"}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("deselect Apple: VoiceOver %q, want %q", vo, want)
 	}
 	if want := []string{"Apple", "1 of 3", "not selected"}; !reflect.DeepEqual(nvda, want) {

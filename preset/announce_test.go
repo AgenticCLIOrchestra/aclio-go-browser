@@ -454,10 +454,105 @@ func TestAnnounceSameElement(t *testing.T) {
 	}
 }
 
+// Focus staying on the same element: VoiceOver says only the changes
+// Chromium on macOS posts it a notification for (checked, pressed, expanded,
+// invalid, value, name), nothing for disabled, aria-current, aria-haspopup,
+// required, visited or aria-selected. A selection toggling in place in a
+// multi-selectable container (not a grid) re-reads the item in full.
+func TestAnnounceUnnotifiedChanges(t *testing.T) {
+	for _, c := range []struct {
+		name         string
+		before, cur  AXState
+		role, chrome string
+		want         []string
+	}{
+		{"disabled", AXState{}, AXState{Disabled: true}, "button", "", nil},
+		{"enabled", AXState{Disabled: true}, AXState{}, "button", "", nil},
+		{"aria-current", AXState{}, AXState{Current: ptr("page")}, "link", "", nil},
+		{"aria-haspopup", AXState{}, AXState{HasPopup: ptr("menu")}, "button", "", nil},
+		{"aria-haspopup on a combo box", AXState{}, AXState{HasPopup: ptr("dialog")}, "combobox", "", nil},
+		{"required", AXState{}, AXState{Required: true}, "textbox", "", nil},
+		{"visited", AXState{}, AXState{Visited: true}, "link", "", nil},
+		{"tab selected", AXState{Selected: ptr(false)}, AXState{Selected: ptr(true)}, "tab", "", nil},
+		{"checked and disabled", AXState{Checked: ptr("false")}, AXState{Checked: ptr("true"), Disabled: true}, "checkbox", "", []string{"checked"}},
+		{"expanded and current", AXState{Expanded: ptr(false)}, AXState{Expanded: ptr(true), Current: ptr("true")}, "button", "", []string{"expanded"}},
+		{"invalid and required", AXState{}, AXState{Invalid: ptr("true"), Required: true}, "textbox", "", []string{"invalid data"}},
+		{"pressed", AXState{Pressed: ptr("false")}, AXState{Pressed: ptr("true")}, "button", "", []string{"selected"}},
+	} {
+		fe := func(st AXState) *FocusedElement {
+			return &FocusedElement{Role: ptr(c.role), ChromeRole: c.chrome, Name: ptr("Thing"), NodeID: 4, AXState: st}
+		}
+		if got := Announce(fe(c.cur), fe(c.before), ""); !reflect.DeepEqual(got, c.want) && (len(got) != 0 || len(c.want) != 0) {
+			t.Errorf("%s = %q, want %q", c.name, got, c.want)
+		}
+	}
+
+	// A focused option (roving tabindex) of a list box.
+	pears := func(selected, multi bool) *FocusedElement {
+		return &FocusedElement{Role: ptr("option"), Name: ptr("Pears"), NodeID: 12, PosInSet: ptr(2), SetSize: ptr(3),
+			Context: []ContextItem{{Role: "main"}, {Role: "listbox", Name: "Fruit", State: AXState{Multiselectable: multi}}},
+			AXState: AXState{Selected: ptr(selected)}}
+	}
+	if got, want := Announce(pears(true, true), pears(false, true), ""), []string{"Pears", "selected", "2 of 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("multi-select, selected = %q, want %q", got, want)
+	}
+	if got, want := Announce(pears(false, true), pears(true, true), ""), []string{"Pears", "2 of 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("multi-select, deselected = %q, want %q", got, want)
+	}
+	if got := Announce(pears(true, false), pears(false, false), ""); len(got) != 0 {
+		t.Errorf("single-select, selected = %q, want nothing", got)
+	}
+	if got := Announce(pears(true, true), pears(true, true), ""); len(got) != 0 {
+		t.Errorf("multi-select, unchanged = %q, want nothing", got)
+	}
+
+	// An active descendant: the same, unless it moved too.
+	lb := func(multi bool, ad *ActiveDescendant) *FocusedElement {
+		return &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 10, AXState: AXState{Multiselectable: multi}, ActiveDescendant: ad}
+	}
+	opt := func(id int, name string, selected bool) *ActiveDescendant {
+		return &ActiveDescendant{Role: ptr("option"), Name: ptr(name), NodeID: id, AXState: AXState{Selected: ptr(selected)}, PosInSet: ptr(id - 10), SetSize: ptr(3)}
+	}
+	if got, want := Announce(lb(true, opt(12, "Pears", true)), lb(true, opt(12, "Pears", false)), ""), []string{"Pears", "selected", "2 of 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("active descendant, multi-select = %q, want %q", got, want)
+	}
+	if got := Announce(lb(false, opt(12, "Pears", true)), lb(false, opt(12, "Pears", false)), ""); len(got) != 0 {
+		t.Errorf("active descendant, single-select = %q, want nothing", got)
+	}
+	if got, want := Announce(lb(true, opt(12, "Pears", true)), lb(true, opt(11, "Apples", false)), ""), []string{"Pears", "selected", "2 of 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("active descendant moved = %q, want %q", got, want)
+	}
+
+	// A tree item of a multi-selectable tree is re-read; a grid cell of a
+	// multi-selectable grid isn't (Chromium posts SelectedRowsChanged).
+	item := func(role, container string, selected bool) *FocusedElement {
+		return &FocusedElement{Role: ptr(role), Name: ptr("Docs"), NodeID: 30,
+			Context: []ContextItem{{Role: container, State: AXState{Multiselectable: true}}},
+			AXState: AXState{Selected: ptr(selected)}}
+	}
+	if got, want := Announce(item("treeitem", "tree", true), item("treeitem", "tree", false), ""), []string{"Docs", "selected", "outline row"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("multi-select tree = %q, want %q", got, want)
+	}
+	if got := Announce(item("gridcell", "grid", true), item("gridcell", "grid", false), ""); len(got) != 0 {
+		t.Errorf("multi-select grid = %q, want nothing", got)
+	}
+
+	// A disabled focus has no selection container: nothing is re-read.
+	dis := func(selected bool) *FocusedElement {
+		f := pears(selected, true)
+		f.Disabled = true
+		return f
+	}
+	if got := Announce(dis(true), dis(false), ""); len(got) != 0 {
+		t.Errorf("disabled multi-select = %q, want nothing", got)
+	}
+}
+
 // A visited link, aria-current and aria-pressed, as Chromium gives them to
 // VoiceOver (AXVisited, AXARIACurrent, the "toggle button" role
-// description): states before the role, and a change spoken on the focused
-// element.
+// description): states before the role. On the focused element a pressed
+// change is spoken (CHECKED_STATE_CHANGED), an aria-current one isn't:
+// Chromium posts VoiceOver no notification for ARIA_CURRENT_CHANGED.
 func TestAnnounceVisitedCurrentToggle(t *testing.T) {
 	for _, c := range []struct {
 		fe   *FocusedElement
@@ -482,11 +577,11 @@ func TestAnnounceVisitedCurrentToggle(t *testing.T) {
 	tab := func(cur *string) *FocusedElement {
 		return &FocusedElement{Role: ptr("link"), Name: ptr("Two"), NodeID: 5, AXState: AXState{Current: cur}}
 	}
-	if got, want := Announce(tab(ptr("step")), tab(nil), ""), []string{"current step"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("becoming current = %q, want %q", got, want)
+	if got := Announce(tab(ptr("step")), tab(nil), ""); len(got) != 0 {
+		t.Errorf("becoming current = %q, want nothing", got)
 	}
-	if got, want := Announce(tab(ptr("page")), tab(ptr("step")), ""), []string{"current page"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("current changing = %q, want %q", got, want)
+	if got := Announce(tab(ptr("page")), tab(ptr("step")), ""); len(got) != 0 {
+		t.Errorf("current changing = %q, want nothing", got)
 	}
 	if got := Announce(tab(nil), tab(ptr("step")), ""); len(got) != 0 {
 		t.Errorf("no longer current = %q, want nothing", got)
@@ -548,11 +643,13 @@ func TestAnnounceAllNotSelected(t *testing.T) {
 	if got, want := AnnounceAll(lb(apple), lb(banana), "", nil, nil), []Announcement{both("Apple"), vo("selected"), both("1 of 3")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("arrive on a selected option = %v, want %v", got, want)
 	}
+	// In place, in a multi-selectable list box, VoiceOver says the option
+	// again in full (Chromium's ReplaceNativeObject on the focus).
 	deselected := opt(11, "Apple", ptr(false))
-	if got, want := AnnounceAll(lb(deselected), lb(apple), "", nil, nil), []Announcement{nvda("not selected")}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceAll(lb(deselected), lb(apple), "", nil, nil), []Announcement{vo("Apple"), vo("1 of 3"), nvda("not selected")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("deselect in place = %v, want %v", got, want)
 	}
-	if got, want := AnnounceAll(lb(apple), lb(deselected), "", nil, nil), []Announcement{both("selected")}; !reflect.DeepEqual(got, want) {
+	if got, want := AnnounceAll(lb(apple), lb(deselected), "", nil, nil), []Announcement{vo("Apple"), both("selected"), vo("1 of 3")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("select in place = %v, want %v", got, want)
 	}
 	// Single-select lists too: NVDA's rule doesn't depend on multiselectable.

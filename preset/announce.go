@@ -427,7 +427,12 @@ var setRoles = map[string]bool{
 //   - Focus stayed on the same element: only what changed (its name, value
 //     or states, e.g. "checked" after Space on a checkbox), and its active
 //     descendant if that moved (in full, a cell's headers only for the row
-//     or column it moved to) or changed (only the change).
+//     or column it moved to) or changed (only the change). Only the states
+//     Chromium posts VoiceOver a notification for are said (checked,
+//     pressed, expanded, invalid; not selected, visited, current, the popup,
+//     required or dimmed, see voNotifiedStates); an item whose selection
+//     toggles in a multi-selectable container is said again in full
+//     (voSelectionReread).
 //   - Nothing changed, nothing is focused, or the element is ignored:
 //     nothing (an empty slice).
 //
@@ -622,6 +627,9 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 		return out
 	}
 
+	if item, ok := voSelectionReread(cur, prev); ok {
+		return append(out, announceElement(item, w, spokenCellVoiceOver(prev))...)
+	}
 	now, before := elementOf(cur), elementOf(prev)
 	if now.name != before.name {
 		out = appendNonEmpty(out, now.name)
@@ -1127,8 +1135,9 @@ func popupWord(e element) string {
 	return ""
 }
 
-// changedItems is what a screen reader says when e is still focused but has
-// changed since before: its new value, then the state words it didn't have.
+// changedItems is what VoiceOver says when e is still focused but has
+// changed since before: its new value, then the state words it didn't have
+// among those Chromium notifies it of (voNotifiedStates).
 // The value of an editable field (one VoiceOverEditable accepts) isn't spoken:
 // Chromium tells VoiceOver only the text inserted or deleted
 // (AXTextChangeValues), which VoiceOver echoes as its typing settings say
@@ -1141,13 +1150,106 @@ func changedItems(e, before element, w wording, editable bool) []string {
 	if v := voiceOverValue(e); v != voiceOverValue(before) && !editable {
 		out = appendNonEmpty(out, v)
 	}
-	was := stateWords(before, w)
-	for _, s := range stateWords(e, w) {
+	was := stateWords(voNotifiedStates(before), w)
+	for _, s := range stateWords(voNotifiedStates(e), w) {
 		if !slices.Contains(was, s) {
 			out = append(out, s)
 		}
 	}
 	return out
+}
+
+// voNotifiedStates is e without the states whose change Chromium on macOS
+// never posts VoiceOver a notification for, so VoiceOver says nothing of
+// them when the focused element (or its active descendant) changes
+// (BrowserAccessibilityManagerMac::FireGeneratedEvent,
+// ui/accessibility/platform/browser_accessibility_manager_mac.mm):
+// ARIA_CURRENT_CHANGED returns with no notification ("Ask Apple for a
+// notification. There currently is none"), and SELECTED_CHANGED,
+// ENABLED_CHANGED, REQUIRED_STATE_CHANGED and HASPOPUP_CHANGED are among its
+// "Currently unused events on this platform"; nor is a link's visited state
+// notified. So the words for aria-selected ("selected"), visited,
+// aria-current ("current page"), the popup ("menu pop-up"), required and
+// disabled ("dimmed") are left out. Checked, pressed (CHECKED_STATE_CHANGED,
+// a value change), expanded (kAXExpandedChangedNotification) and invalid
+// (kAXInvalidStatusChangedNotification) stay. A selection toggling in a
+// multi-selectable container re-reads the item instead (voSelectionReread).
+func voNotifiedStates(e element) element {
+	e.state.Selected = nil
+	e.state.Visited = false
+	e.state.Current = nil
+	e.state.HasPopup = nil
+	e.state.Required = false
+	e.state.Disabled = false
+	return e
+}
+
+// voSelectionContainers are the roles Chromium takes as a container with
+// selectable children (ui::IsContainerWithSelectableChildren), the
+// selection container PlatformGetSelectionContainer finds for an item.
+var voSelectionContainers = map[string]bool{
+	"combobox": true, "grid": true, "listbox": true, "menu": true, "menubar": true,
+	"radiogroup": true, "tablist": true, "toolbar": true, "tree": true, "treegrid": true,
+}
+
+// voTableLike are the selection containers Chromium treats as tables
+// (ui::IsTableLike): their selection changing posts
+// NSAccessibilitySelectedRowsChangedNotification, with no re-read. Only roles
+// of voSelectionContainers matter ("table" isn't a selection container).
+var voTableLike = map[string]bool{"grid": true, "treegrid": true}
+
+// voSelectionReread is the item VoiceOver says again in full as focus stays
+// on it while its selected state toggles in a multi-selectable container:
+// Chromium's SELECTED_CHILDREN_CHANGED on the focus's selection container
+// (its innermost ancestor in voSelectionContainers), when that is
+// multi-selectable, isn't table-like (voTableLike) and neither the focus nor
+// the active descendant moved, calls ReplaceNativeObject() on the focus
+// ("VoiceOver does not read anything if selection changes on the currently
+// focused object, and the focus did not move"; "Force announcement of
+// current focus / activedescendant"), so VoiceOver announces it as a new
+// focus, without the context it already entered ("Pears, selected, 2 of
+// 3"). The focus is the active descendant when there is one. Only the
+// focus's own selected toggle is modelled: Chromium also re-reads when a
+// sibling's selection changes (range selection, Ctrl+A) while the focus stays
+// selected, which the page doesn't report. A disabled focus is never re-read.
+// Medium confidence on the wording. ok is false otherwise: a single-select
+// container's selection change is a "currently unused" SELECTED_CHANGED, or
+// a SelectedChildrenChanged on the container VoiceOver says nothing of for
+// the focus.
+func voSelectionReread(cur, prev *FocusedElement) (item element, ok bool) {
+	type anc struct {
+		role  string
+		state AXState
+	}
+	var chain []anc
+	for _, c := range cur.Context {
+		chain = append(chain, anc{c.Role, c.State})
+	}
+	var was element
+	switch ad, pad := cur.ActiveDescendant, prev.ActiveDescendant; {
+	case ad == nil && pad == nil:
+		item, was = elementOf(cur), elementOf(prev)
+	case ad != nil && pad != nil && ad.NodeID != 0 && ad.NodeID == pad.NodeID:
+		item, was = descendantIn(cur, ad), descendantIn(prev, pad)
+		chain = append(chain, anc{deref(cur.Role), cur.AXState})
+		for _, c := range ad.Context {
+			chain = append(chain, anc{c.Role, c.State})
+		}
+	default:
+		return element{}, false
+	}
+	selected := func(e element) bool { return e.state.Selected != nil && *e.state.Selected }
+	// A disabled item has no selection container (AXNode::
+	// GetSelectionContainer), so nothing is re-read.
+	if item.ignored || item.state.Disabled || selected(item) == selected(was) {
+		return element{}, false
+	}
+	for i := len(chain) - 1; i >= 0; i-- {
+		if c := chain[i]; voSelectionContainers[c.role] {
+			return item, c.state.Multiselectable && !voTableLike[c.role]
+		}
+	}
+	return element{}, false
 }
 
 // stateWords are e's states as spoken, in a fixed order; a popup's

@@ -20,7 +20,14 @@ import (
 //
 //   - A value or state change of the item: what focus speech says for the
 //     same change of the focused element (preset.Announce: the new value, or
-//     the states gained, "checked", "expanded"; medium confidence). A
+//     the states gained, "checked", "expanded"; medium confidence), so
+//     nothing for a state Chromium posts no notification for (disabled,
+//     required, aria-current, aria-haspopup, aria-selected, visited:
+//     ENABLED_CHANGED, REQUIRED_STATE_CHANGED, ARIA_CURRENT_CHANGED,
+//     HASPOPUP_CHANGED and SELECTED_CHANGED post nothing). The re-read
+//     of an item whose selection toggles in a multi-selectable container
+//     is the focus's alone (Chromium replaces the focus's native object),
+//     so an item under the cursor that isn't focused gets none. A
 //     progress bar instead says its new value as Chromium gives it
 //     (aria-valuetext, else its value), or "(sound: progress tone)", or
 //     nothing, per "When progress indicator changes under VoiceOver cursor".

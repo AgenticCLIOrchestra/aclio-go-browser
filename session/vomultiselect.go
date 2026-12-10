@@ -52,8 +52,10 @@ import (
 //
 // Speech: VoiceOver says nothing of its own for any of it (Apple prints no
 // words; low confidence): the selection change of the item is heard as any
-// change is (focus speech, or the changes under the cursor), and the
-// tracking change is silent, unlike VO-Shift-Fn-F3's "Cursor tracking off".
+// change is (focus speech, which says a focused item of a multi-selectable
+// list box or tree again in full; the changes under the cursor, which say
+// nothing for it, as Chromium posts no notification for aria-selected), and
+// the tracking change is silent, unlike VO-Shift-Fn-F3's "Cursor tracking off".
 // NVDA never hears the VO keys, only the page's resulting change through its
 // own rules, as after VO-Return.
 

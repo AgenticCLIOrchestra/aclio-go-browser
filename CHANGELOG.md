@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.247.1] - 2026-12-10
+
+### Fixed
+- VoiceOver no longer speaks state changes Chromium on macOS never posts it a notification for. When focus stays on the same element (or its active descendant), it says nothing for a new `aria-selected` ("selected" on a tab or option), visited, `aria-current` ("current page"), `aria-haspopup` ("menu pop-up"), required or disabled ("dimmed"): in `BrowserAccessibilityManagerMac::FireGeneratedEvent` (`browser_accessibility_manager_mac.mm`) `ARIA_CURRENT_CHANGED` returns with no notification ("There currently is none"), and `SELECTED_CHANGED`, `ENABLED_CHANGED`, `REQUIRED_STATE_CHANGED` and `HASPOPUP_CHANGED` are among its "Currently unused events on this platform". Checked / unchecked / mixed, on / off, pressed, expanded / collapsed, "invalid data", the value and the name are still said (`voNotifiedStates` in `preset/announce.go`). Changes under the VoiceOver cursor, which use the same wording, follow the same rule
+- When the selection of the focused option or tree item (or of the active descendant) toggles in a multi-selectable list box or tree, with neither focus nor active descendant moving, VoiceOver says the item again in full, without the context it already entered ("Pears, selected, 2 of 3"; deselected "Pears, 2 of 3"), as Chromium replaces the focus's native object (`ReplaceNativeObject`, "VoiceOver does not read anything if selection changes on the currently focused object") (`voSelectionReread`). A single-select container, a grid or tree grid (selected rows changed) and a disabled item (it has no selection container) say nothing for it. Only the focus's own toggle is modelled, not a sibling's selection change (range selection, Ctrl+A) while the focus stays selected
+- NVDA is unchanged. `TestAnnounceUnnotifiedChanges` and new cases in `TestVoCursorStateSpeech` cover it; `TestAnnounceVisitedCurrentToggle`, `TestAnnounceAllNotSelected`, `TestE2EFieldLiveValidation` and `TestE2ENotSelected` are updated, as are the README's focus speech, VoiceOver wording and changes under the VoiceOver cursor sections
+
 ## [0.247.0] - 2026-12-10
 
 ### Added
@@ -3151,6 +3158,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.247.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.247.0...v0.247.1
 [0.247.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.246.0...v0.247.0
 [0.246.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.245.1...v0.246.0
 [0.245.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.245.0...v0.245.1
