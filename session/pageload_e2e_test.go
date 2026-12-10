@@ -421,4 +421,45 @@ func TestE2EBrowserKeys(t *testing.T) {
 	if nvda, _, _ = browseStep(t, b, press("NVDA+Shift+S")); len(nvda) < 2 || nvda[0] != "Sleep mode off" || !slices.Contains(nvda, "Doc") {
 		t.Errorf("waking after the reload: NVDA %q, want Sleep mode off and the page load", nvda)
 	}
+
+	// Chrome's Mac keys, for the VoiceOver user (NVDA kept in focus mode):
+	// Command+[ goes back, heard as VoiceOver's page load, the title then
+	// "HTML content"; Command+R reloads; Command+Option+ArrowRight switches
+	// tab and Command+W closes one, heard as VoiceOver's tab switch.
+	SetNVDAModes(b, []action.NVDAMode{action.NVDAModeFocus})
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), goTo(srv.URL+"/spaces"))
+	nvda, vo, results = browseStep(t, b, press("Meta+BracketLeft"))
+	if want := []string{"Doc", "HTML content"}; !reflect.DeepEqual(vo, want) || len(nvda) != 0 {
+		t.Errorf("Meta+BracketLeft: NVDA %q, VoiceOver %q, want NVDA nothing, VoiceOver %q", nvda, vo, want)
+	}
+	if !strings.HasSuffix(b.active.URL(), "/doc") || len(results) != 1 || !strings.Contains(results[0], `Chrome went back to "Doc"`) {
+		t.Errorf("Meta+BracketLeft: at %s, results %q", b.active.URL(), results)
+	}
+	// Command+ArrowLeft in a text field is the field's (Chrome's delayed
+	// shortcut): the page stays.
+	browseStep(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<input id="macfield" value="text">'); document.getElementById('macfield').focus()`))
+	if _, _, results = browseStep(t, b, press("Meta+ArrowLeft")); !strings.HasSuffix(b.active.URL(), "/doc") || slices.ContainsFunc(results, func(r string) bool { return strings.Contains(r, "Chrome went") }) {
+		t.Errorf("Meta+ArrowLeft in a text field: at %s, results %q, want the page kept", b.active.URL(), results)
+	}
+	// Command is accepted as a spelling of Meta (an unknown key fails the
+	// step); whether Meta+A selects all depends on the host.
+	browseStep(t, b, press("Command+a"))
+	_, _ = b.active.Evaluate(`() => document.activeElement.blur()`)
+	browseStep(t, b, js(`window.marker = 1`))
+	_, vo, results = browseStep(t, b, press("Meta+r"))
+	if v, _ := b.active.Evaluate(`() => window.marker === undefined`); v != true || len(results) != 1 || !strings.Contains(results[0], `Chrome reloaded "Doc"`) {
+		t.Errorf("Meta+r: reloaded %v, results %q", v, results)
+	}
+	if want := []string{"Doc", "HTML content"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("Meta+r: VoiceOver %q, want %q", vo, want)
+	}
+	browseStep(t, b, action.Action{Type: action.TypeTabOpen, Data: action.TabOpen{}}, goTo(srv.URL+"/paras"))
+	_, vo, results = browseStep(t, b, press("Meta+Alt+ArrowRight"))
+	if want := []string{"Doc", "HTML content"}; !reflect.DeepEqual(vo, want) || len(results) != 1 || !strings.Contains(results[0], `Chrome switched to tab 1 of 2, "Doc"`) {
+		t.Errorf("Meta+Alt+ArrowRight: VoiceOver %q, results %q, want VoiceOver %q", vo, results, want)
+	}
+	_, vo, results = browseStep(t, b, press("Meta+w"))
+	if want := []string{"Paras", "HTML content"}; !reflect.DeepEqual(vo, want) || len(results) != 1 || !strings.Contains(results[0], "Chrome closed tab 1; now on tab 1 of 1") || len(b.context.Pages()) != 1 {
+		t.Errorf("Meta+w: VoiceOver %q, results %q, %d tabs, want VoiceOver %q", vo, results, len(b.context.Pages()), want)
+	}
 }

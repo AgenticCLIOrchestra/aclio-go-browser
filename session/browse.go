@@ -2511,10 +2511,10 @@ func parseKey(s string) key {
 	}
 	// A capital letter on its own ("H") is typed with Shift. After another
 	// modifier it is just the key's name, as NVDA and Playwright write them
-	// ("NVDA+S", "Control+C", "VO+Command+H"): Shift is only there when it
-	// is written.
+	// ("NVDA+S", "Control+C", "VO+Command+H", "Command+R"): Shift is only
+	// there when it is written.
 	if r, _ := utf8.DecodeRuneInString(k.base); utf8.RuneCountInString(k.base) == 1 && unicode.IsUpper(r) {
-		if !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo {
+		if !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo && !k.cmd {
 			k.shift = true
 		}
 		k.base = strings.ToLower(k.base)
