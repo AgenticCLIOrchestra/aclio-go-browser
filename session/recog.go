@@ -568,7 +568,7 @@ func sayRecogUnit(a *announcer, res *recogResult, u recogUnit, o int) {
 	s, e := res.unitAt(u, o)
 	t := res.textOf(s, e)
 	loc := localeOf(a)
-	blank := strings.TrimFunc(string(t), func(r rune) bool { return r == ' ' || r == '\n' || r == '\r' || r == 0 || r == ' ' }) == ""
+	blank := docBlank(string(t))
 	switch {
 	case u == recogCharacter && len(t) == 1 && t[0] == '\n':
 		sayNVDA(a, spellName(loc, settingsOf(a), "\n"))
@@ -738,7 +738,7 @@ func recogLineCount(res *recogResult) string {
 
 // recogKey handles key k while NVDA's Result document has its focus, and
 // returns what to report back. Every key stays with NVDA's window.
-func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, error) {
+func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, bool, error) {
 	d := st.recog
 	id := gestureID(k)
 	is := func(gs ...string) bool {
@@ -750,22 +750,24 @@ func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, error) {
 	line := recogLine
 	switch {
 	case is("NVDA+r"):
-		return recognizeNavigator(a, st)
+		msg, err := recognizeNavigator(a, st)
+		return msg, true, err
 	case is("enter", "space"):
-		return recogActivate(a, d)
+		msg, err := recogActivate(a, d)
+		return msg, true, err
 	case is("escape"):
 		st.recog = nil
 		buf, err := vbufFor(a)
 		if err != nil {
-			return "", err
+			return "", true, err
 		}
 		returnToDocument(a, buf)
-		return "NVDA dismissed its Result document: focus is back in the page.", nil
+		return "NVDA dismissed its Result document: focus is back in the page.", true, nil
 	case is("NVDA+control+f", "NVDA+f3", "NVDA+shift+f3"):
 		sayNVDA(a, tr(a, "Not supported in this document"))
-		return "NVDA's Find doesn't work in its Result document; nothing changed, and the key didn't reach the page.", nil
+		return "NVDA's Find doesn't work in its Result document; nothing changed, and the key didn't reach the page.", true, nil
 	case is("NVDA+f5"):
-		return recogRefresh(a, d), nil
+		return recogRefresh(a, d), true, nil
 	case is("NVDA+upArrow"):
 		onDemand(st, func() {
 			s, e := d.res.unitAt(recogLine, d.start)
@@ -776,7 +778,7 @@ func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, error) {
 			}
 			sayRecogUnit(a, d.res, recogLine, d.start)
 		})
-		return reported, nil
+		return reported, true, nil
 	case is("NVDA+shift+upArrow"):
 		onDemand(st, func() {
 			t := d.res.textOf(d.start, d.end)
@@ -789,12 +791,13 @@ func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, error) {
 				sayNVDA(a, selectedMessage(localeOf(a), settingsOf(a), t))
 			}
 		})
-		return reported, nil
+		return reported, true, nil
 	case is("NVDA+tab"):
 		onDemand(st, func() { sayRecogFocus(a, d) })
-		return reported, nil
+		return reported, true, nil
 	case is("NVDA+t"):
-		return report(a, reportTitle, false, repeats)
+		msg, err := report(a, reportTitle, false, repeats)
+		return msg, true, err
 	case is("NVDA+downArrow"):
 		// Say all from the caret's line, the caret moving along.
 		s, _ := d.res.unitAt(recogLine, d.start)
@@ -813,92 +816,92 @@ func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, error) {
 			d.start, d.end = start, start
 			n++
 		}
-		return fmt.Sprintf("NVDA read %d lines of its Result document with say all, to its end.", n), nil
+		return fmt.Sprintf("NVDA read %d lines of its Result document with say all, to its end.", n), true, nil
 	case is("control+a"):
 		recogSelect(a, d, recogCharacter, 0, "all")
-		return selected, nil
+		return selected, true, nil
 	case is("control+c"):
 		t := d.res.textOf(d.start, d.end)
 		if len(t) == 0 {
 			sayNVDA(a, tr(a, "No selection"))
-			return reported, nil
+			return reported, true, nil
 		}
-		return "NVDA copied the selected text of its Result document; the key didn't reach the page.", copyText(a, string(t))
+		return "NVDA copied the selected text of its Result document; the key didn't reach the page.", true, copyText(a, string(t))
 	case is("pageUp", "pageDown"):
 		n := linesPerPage(a)
 		if is("pageUp") {
 			n = -n
 		}
 		recogCaretMove(a, d, recogLine, n, "", nil, false)
-		return read, nil
+		return read, true, nil
 	case is("upArrow", "downArrow", "control+upArrow", "control+downArrow"):
 		n := 1
 		if is("upArrow", "control+upArrow") {
 			n = -1
 		}
 		recogCaretMove(a, d, recogLine, n, "", nil, false)
-		return read, nil
+		return read, true, nil
 	case is("leftArrow", "rightArrow"):
 		n := 1
 		if is("leftArrow") {
 			n = -1
 		}
 		recogCaretMove(a, d, recogCharacter, n, "", nil, false)
-		return read, nil
+		return read, true, nil
 	case is("control+leftArrow", "control+rightArrow"):
 		n := 1
 		if is("control+leftArrow") {
 			n = -1
 		}
 		recogCaretMove(a, d, recogWordUnit, n, "", nil, false)
-		return read, nil
+		return read, true, nil
 	case is("alt+upArrow", "alt+downArrow"):
 		n := 1
 		if is("alt+upArrow") {
 			n = -1
 		}
 		recogCaretMove(a, d, recogSentenceUnit, n, "", nil, false)
-		return read, nil
+		return read, true, nil
 	case is("home", "end"):
 		recogCaretMove(a, d, recogCharacter, 0, "", &line, is("end"))
-		return read, nil
+		return read, true, nil
 	case is("control+home"):
 		recogCaretMove(a, d, recogLine, 0, "first", nil, false)
-		return read, nil
+		return read, true, nil
 	case is("control+end"):
 		recogCaretMove(a, d, recogLine, 0, "last", nil, false)
-		return read, nil
+		return read, true, nil
 	case is("shift+rightArrow", "shift+leftArrow"):
 		n := 1
 		if is("shift+leftArrow") {
 			n = -1
 		}
 		recogSelect(a, d, recogCharacter, n, "")
-		return selected, nil
+		return selected, true, nil
 	case is("shift+control+rightArrow", "shift+control+leftArrow"):
 		n := 1
 		if is("shift+control+leftArrow") {
 			n = -1
 		}
 		recogSelect(a, d, recogWordUnit, n, "")
-		return selected, nil
+		return selected, true, nil
 	case is("shift+downArrow", "shift+upArrow", "shift+control+downArrow", "shift+control+upArrow"):
 		n := 1
 		if is("shift+upArrow", "shift+control+upArrow") {
 			n = -1
 		}
 		recogSelect(a, d, recogLine, n, "")
-		return selected, nil
+		return selected, true, nil
 	case is("shift+pageDown", "shift+pageUp"):
 		n := linesPerPage(a)
 		if is("shift+pageUp") {
 			n = -n
 		}
 		recogSelect(a, d, recogLine, n, "")
-		return selected, nil
+		return selected, true, nil
 	case is("shift+end"):
 		recogSelect(a, d, recogLine, 1, "")
-		return selected, nil
+		return selected, true, nil
 	case is("shift+home"):
 		// Only when the active end is after the start of the line the
 		// selection starts on (selectToBeginningOfLine).
@@ -909,13 +912,13 @@ func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, error) {
 		if ls, _ := d.res.unitAt(recogLine, d.start); active > ls {
 			recogSelect(a, d, recogLine, -1, "")
 		}
-		return selected, nil
+		return selected, true, nil
 	case is("shift+control+home"):
 		recogSelect(a, d, recogCharacter, 0, "first")
-		return selected, nil
+		return selected, true, nil
 	case is("shift+control+end"):
 		recogSelect(a, d, recogCharacter, 1, "last")
-		return selected, nil
+		return selected, true, nil
 	}
-	return "NVDA's Result document has the focus: that key isn't simulated there, and it didn't reach the page.", nil
+	return "", false, nil
 }

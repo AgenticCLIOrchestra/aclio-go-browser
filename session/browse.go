@@ -1670,25 +1670,23 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return handled(browseableKey(a, buf, k))
 	}
-	// And its content recognition Result document (see recog.go), with the
-	// same global commands working there.
-	if st.recog != nil && !windowGlobal(k) {
+	// And its content recognition Result document (see recog.go): a fake focus
+	// object, so only its own keys go to it; the others go the normal way.
+	if st.recog != nil {
 		if a.cdp == nil {
 			st.recog = nil
-			return handled("NVDA's Result document closed: there is no page.")
-		}
-		msg, err := recogKey(a, st, k, repeats)
-		if err != nil {
+		} else if msg, own, err := recogKey(a, st, k, repeats); err != nil {
 			return true, nil, err
+		} else if own {
+			return handled(msg)
 		}
-		return handled(msg)
 	}
 	// A quick navigation script the user bound a key to (Gestures; see
 	// gesturenav.go): browse mode's binding comes before NVDA's global
 	// commands (scriptHandler asks the tree interceptor first) and the
 	// key's own. A character key with single letter navigation off goes
 	// to the page (getAlternativeScript).
-	if item, forward, ok := boundGesture(st, pressed); ok && (mode == action.NVDAModeBrowse || mode == action.NVDAModeReview && st.before == action.NVDAModeBrowse) && a.cdp != nil && !st.noDoc &&
+	if item, forward, ok := boundGesture(st, pressed); ok && st.recog == nil && (mode == action.NVDAModeBrowse || mode == action.NVDAModeReview && st.before == action.NVDAModeBrowse) && a.cdp != nil && !st.noDoc &&
 		!(st.letterNavOff && !pressed.ctrl && !pressed.alt && !pressed.meta && !pressed.nvda && (singleChar(pressed) || pressed.base == "Space")) {
 		buf, err := vbufFor(a)
 		if err != nil {
@@ -2013,7 +2011,8 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return handled("NVDA's say all had nothing to read: in focus mode it reads the focused field from its caret, and the caret is at the field's end or the focus has no text caret.")
 		}
 		return handled(fmt.Sprintf("NVDA read %d chunks of the focused field with say all, from its caret to its end, and left its caret at the last.", n))
-	case mode != action.NVDAModeBrowse:
+	case mode != action.NVDAModeBrowse || st.recog != nil:
+		// (The Result document has no tree interceptor either.)
 		// Browse mode's commands aren't run here (scriptHandler drops a tree
 		// interceptor's script while it passes keys through), so a key is
 		// only bound if globalCommands binds it.
@@ -2269,8 +2268,8 @@ func nvdaTakesKeys(b *Browser) bool {
 	if b.announcer == nil {
 		return false
 	}
-	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.notFound != "" || b.nvda.message != nil || b.nvda.recog != nil || b.nvda.jsDialog != nil) {
-		return true // NVDA's Elements List, settings dialog, Find dialog, message box or Result document, or a JavaScript dialog, has the keys
+	if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.notFound != "" || b.nvda.message != nil || b.nvda.jsDialog != nil) {
+		return true // NVDA's Elements List, settings dialog, Find dialog or message box, or a JavaScript dialog, has the keys
 	}
 	switch NVDAMode(b) {
 	case action.NVDAModeBrowse, action.NVDAModeNativeSelection, action.NVDAModeOneKeyPass, action.NVDAModeInputHelp:
@@ -2298,7 +2297,7 @@ func typeThroughNVDA(b *Browser, text string) (*string, error) {
 			ch = "Enter"
 		}
 		cutOffForKey(b, ch)
-		if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.message != nil || b.nvda.recog != nil) {
+		if b.nvda != nil && (b.nvda.dialog != nil || b.nvda.settingsPanel != nil || b.nvda.find != nil || b.nvda.message != nil) {
 			// NVDA's own dialog takes the typing: what it made of it is
 			// spoken, and none of it is the page's.
 			setTypingBurst(b, i > 0)

@@ -920,7 +920,7 @@ does nothing, and the action's result says VoiceOver is off.
   modes but `Focus`), so its Quick Nav waits, on or off, and every letter and arrow does what it did for NVDA. In
   focus mode NVDA hands letters and arrows to the page, so a Quick Nav that is on takes them first (an arrow then
   doesn't move a text field's caret, and NVDA says nothing for it). NVDA's own windows (its Elements List, Find dialog,
-  message windows and content recognition Result document) have the keys before VoiceOver.
+  message windows) have the keys before VoiceOver; the content recognition Result document isn't one, its own keys aside.
 
 **NVDA's review cursor and navigator object** (NVDA's `review.py` and globalCommands' `script_review_*` /
 `script_navigatorObject_*`) work in every mode NVDA takes keys in, as in NVDA. Their numpad keys are NVDA's with Num Lock
@@ -978,36 +978,39 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
   review cursor to the first / last character of the selection and say it ("No selection" with none). In browse mode
   that is browse mode's selection, the review cursor then in document review; in focus mode the focused field's, the
   review cursor then reviewing the field, as NVDA makes it the navigator object.
-- **Content recognition (NVDA+R, `recognizeWithUwpOcr`; `contentRecog/recogUi.py`):** in browse, focus and review mode
-  (asleep the key reaches the page; input help still only describes it). It recognises the navigator object: "Content
-  is not visible" when it has no box or an empty one (a width or height of 0; an object scrolled out of view still has
-  a box, as in NVDA, and gives an empty result); "Already in a content recognition result" in a result; otherwise
-  "Recognizing", then NVDA's focus goes to a fake document of its own, spoken as a document gaining focus: "Result",
-  "document", its first line (or "blank"). It is NVDA's own window: keys go to it, not the page (and not VoiceOver's
-  Quick Nav), but for the global commands that work in NVDA's message windows. As NVDA's `cursorManager`: the arrows,
-  Control+Left / Right (words; a word runs to the next word's start), Control+Up / Down (paragraphs: each line is one),
-  Alt+Up / Down (sentences), Home / End (End reads the line's "line feed"), Control+Home / End and Page Up / Down read
-  and move; past the last line is an empty one ("blank"). Shift with them selects ("… selected" / "… unselected"),
-  Control+A selects all, Control+C copies. NVDA+Up arrow reads the line, NVDA+Shift+Up arrow the selection, NVDA+Tab
-  the document, NVDA+Down arrow reads to the end. Enter or Space ("Activates the text at the cursor if possible") click
-  the page at the word at the cursor, at its top left (NVDA's `TextInfo.activate` clicks `pointAtStart`, the word
-  rectangle's top left, not its centre), 1 px inside it, the pointer put back
-  after; what the page does is heard as any change, and focus moving with the click dismisses the result. NVDA+Control+F,
-  NVDA+F3 and NVDA+Shift+F3 say "Not supported in this document". NVDA+F5 ("Refresh the recognition result") recognises
-  the same rectangle again, the cursor kept, silently. Escape ("Dismiss the recognition result") gives focus back to
-  the page, spoken as focus coming back from NVDA's Elements List ("<title> document" and the cursor's line in browse
-  mode); focus moving anywhere else, or another page loading, dismisses it too. A failure says "Recognition failed"
-  (or, on NVDA+F5, "Refresh of recognition result failed"). `autoRefresh` and `autoSayAllOnResult` are off, as NVDA's
-  defaults, and not settable.
-  **Source of the text (an approximation, medium-low confidence).** There is no Windows OCR, and no OCR engine runs:
-  the lines are built from the text Chromium rendered inside the navigator object's rectangle, cut to the viewport
-  (a `DOMSnapshot.captureSnapshot`'s layout text boxes, frames' included), grouped into lines by vertical overlap,
-  left to right, words cut at spaces (their rectangles estimated in proportion to their characters) and joined where
-  two boxes touch mid-word. The rectangle is captured as NVDA captures it (`Page.captureScreenshot` with a clip; its failure is "Recognition failed"), but no OCR reads the image. **Text drawn in
-  images, canvas or SVG shapes isn't recognised** (an `<img>` of text gives "blank", where Windows OCR would read it),
-  and text Windows OCR couldn't see still is (covered by another element, transparent, scrolled out of its own scroll
-  box); OCR's misreadings, merged columns and odd word breaks aren't simulated. The words are those of the page's text,
-  where real OCR would have mistakes. VoiceOver is unchanged: NVDA+R is NVDA's key only.
+- **Content recognition (NVDA+R, `recognizeWithUwpOcr`; `contentRecog/recogUi.py`):** in browse, focus and review
+  mode (asleep the key reaches the page; input help still only describes it). It recognises the navigator object:
+  "Content is not visible" when it has no box or an empty one (a width or height of 0; an object scrolled out of view
+  still has a box, as in NVDA, and gives an empty result); "Already in a content recognition result" in a result;
+  otherwise "Recognizing", then NVDA's focus goes to a fake document of its own, spoken as a document gaining focus:
+  "Result", "document", its first line (or "blank"). It is a fake focus object, as in NVDA: the operating system
+  focus stays in the page, so only its own keys (below) go to it. Any other key goes the normal way: a global command
+  (the review cursor and object navigation keys included) runs, and the rest reaches the page (Tab moves the page
+  focus, which dismisses the Result; a letter is typed into a focused field in focus mode). VoiceOver's Quick Nav is
+  not involved. As NVDA's `cursorManager`: the arrows, Control+Left / Right (words; a word runs to the next word's
+  start), Control+Up / Down (paragraphs: each line is one), Alt+Up / Down (sentences), Home / End (End reads the
+  line's "line feed"), Control+Home / End and Page Up / Down read and move; past the last line is an empty one
+  ("blank"). Shift with them selects ("… selected" / "… unselected"), Control+A selects all, Control+C copies.
+  NVDA+Up arrow reads the line, NVDA+Shift+Up arrow the selection, NVDA+Tab the document, NVDA+Down arrow reads to
+  the end. Enter or Space ("Activates the text at the cursor if possible") click the page at the word at the cursor,
+  at its top left (NVDA's `TextInfo.activate` clicks `pointAtStart`, the word rectangle's top left, not its centre),
+  1 px inside it, the pointer put back after; what the page does is heard as any change, and focus moving with the
+  click dismisses the result. NVDA+Control+F, NVDA+F3 and NVDA+Shift+F3 say "Not supported in this document". NVDA+F5
+  ("Refresh the recognition result") recognises the same rectangle again, the cursor kept, silently. Escape ("Dismiss
+  the recognition result") gives focus back to the page, spoken as focus coming back from NVDA's Elements List
+  ("<title> document" and the cursor's line in browse mode); focus moving anywhere else, or another page loading,
+  dismisses it too. A failure says "Recognition failed" (or, on NVDA+F5, "Refresh of recognition result failed").
+  `autoRefresh` and `autoSayAllOnResult` are off, as NVDA's defaults, and not settable. **Source of the text (an
+  approximation, medium-low confidence).** There is no Windows OCR, and no OCR engine runs: the lines are built from
+  the text Chromium rendered inside the navigator object's rectangle, cut to the viewport (a
+  `DOMSnapshot.captureSnapshot`'s layout text boxes, frames' included), grouped into lines by vertical overlap, left
+  to right, words cut at spaces (their rectangles estimated in proportion to their characters) and joined where two
+  boxes touch mid-word. The rectangle is captured as NVDA captures it (`Page.captureScreenshot` with a clip; its
+  failure is "Recognition failed"), but no OCR reads the image. **Text drawn in images, canvas or SVG shapes isn't
+  recognised** (an `<img>` of text gives "blank", where Windows OCR would read it), and text Windows OCR couldn't see
+  still is (covered by another element, transparent, scrolled out of its own scroll box); OCR's misreadings, merged
+  columns and odd word breaks aren't simulated. The words are those of the page's text, where real OCR would have
+  mistakes. VoiceOver is unchanged: NVDA+R is NVDA's key only.
 
 **NVDA's keyboard layout.** `Preset.NVDAKeyboardLayout` (`session.SetNVDAKeyboardLayout`, which `Run` calls) is
 `desktop` (the default) or `laptop`, as NVDA's keyboard layout setting. In the laptop layout, each laptop key from

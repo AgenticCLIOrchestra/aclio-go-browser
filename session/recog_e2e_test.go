@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -58,7 +59,11 @@ func TestE2ENVDAOcr(t *testing.T) {
 	step("NVDA+Shift+F3", []string{"Not supported in this document"}, "NVDA+Shift+F3")
 	step("NVDA+F5", []string{}, "NVDA+F5")
 	step("NVDA+R again", []string{"Already in a content recognition result"}, "NVDA+r")
-	step("a letter stays with NVDA", []string{}, "h")
+	// A key with no script in the Result goes to the page, not to browse mode's
+	// quick navigation: no heading is announced, the Result stays open.
+	if got := step("a letter goes to the page", nil, "h"); slices.Contains(got, "heading") {
+		t.Errorf("a letter ran quick navigation in the Result: NVDA %q", got)
+	}
 	if b.nvda.recog == nil {
 		t.Fatal("the Result document closed before Escape")
 	}

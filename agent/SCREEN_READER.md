@@ -367,8 +367,8 @@ field types "h", and NVDA+Control+F reaches the page as Control+F. In focus
 mode browse mode's own NVDA+ keys (NVDA+V, NVDA+Control+F, NVDA+F3,
 NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space and
 NVDA+Control+Alt+arrows) are such keys. NVDA's own windows (its
-Elements List, Find dialog, settings dialog, message windows and Result
-document) keep every key.
+Elements List, Find dialog, settings dialog and message windows) keep every
+key. The Result document of NVDA+R (below) is not one.
 
 NVDA+R recognises the text of NVDA's navigator object, as NVDA's Windows OCR
 does, the blind user's fallback for unlabelled icons and text in pictures:
@@ -376,7 +376,7 @@ does, the blind user's fallback for unlabelled icons and text in pictures:
 "document", its first line). Read it with the arrows, Control+arrows,
 Home/End and Page Up/Down; Shift selects, NVDA+ArrowUp reads the line. Enter
 or Space clicks the page at the word under the cursor; Escape goes back to the
-page. "Content is not visible" means the object has no box on screen. Here
+page; other keys go the normal way, to the page or a global command. "Content is not visible" means the object has no box on screen. Here
 the text is approximated from what the browser drew as text in that box, not
 read from pixels: text inside images, canvas or SVG drawings isn't
 recognised (a Result reading "blank" over an image doesn't prove a real OCR
