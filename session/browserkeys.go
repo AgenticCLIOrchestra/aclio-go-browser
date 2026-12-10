@@ -75,6 +75,9 @@ type browserKeyCmd struct {
 	// / ArrowRight, GetDelayedShortcutsNotPresentInMainMenu), so in an
 	// editable element it stays the page's caret move.
 	delayed bool
+	// wordMove: Alt+ArrowLeft / ArrowRight, which a Mac host's editing key
+	// bindings take as word moves in an editable element.
+	wordMove bool
 }
 
 // reserved reports whether Chrome keeps the key from the page, so its
@@ -111,9 +114,9 @@ func browserKey(s string) (browserKeyCmd, bool) {
 	case k.alt && !k.ctrl && !k.shift:
 		switch base {
 		case "arrowleft":
-			return browserKeyCmd{cmd: cmdBack}, true
+			return browserKeyCmd{cmd: cmdBack, wordMove: true}, true
 		case "arrowright":
-			return browserKeyCmd{cmd: cmdForward}, true
+			return browserKeyCmd{cmd: cmdForward, wordMove: true}, true
 		}
 	case k.alt:
 	case !k.ctrl && !k.shift:
@@ -254,7 +257,7 @@ func pressBrowserKey(b *Browser, c browserKeyCmd, key, echoKey string, result *s
 		// ArrowRight in an editable element as a word move (its editing
 		// key bindings), which handles the key before Chrome could: it
 		// stays the word move it was, as the host's keyboard has it.
-		if kd.Editable && runtime.GOOS == "darwin" && (c.cmd == cmdBack || c.cmd == cmdForward) {
+		if kd.Editable && runtime.GOOS == "darwin" && c.wordMove {
 			return result, nil
 		}
 		// Chrome's delayed Mac shortcuts (Command+ArrowLeft / ArrowRight)

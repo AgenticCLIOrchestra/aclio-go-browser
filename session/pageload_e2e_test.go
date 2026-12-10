@@ -441,6 +441,10 @@ func TestE2EBrowserKeys(t *testing.T) {
 	if _, _, results = browseStep(t, b, press("Meta+ArrowLeft")); !strings.HasSuffix(b.active.URL(), "/doc") || slices.ContainsFunc(results, func(r string) bool { return strings.Contains(r, "Chrome went") }) {
 		t.Errorf("Meta+ArrowLeft in a text field: at %s, results %q, want the page kept", b.active.URL(), results)
 	}
+	// Command+A (spelled Command) is select-all on the page, not an unknown key.
+	if _, _, results = browseStep(t, b, press("Command+a")); slices.ContainsFunc(results, func(r string) bool { return strings.Contains(r, "Unknown key") }) {
+		t.Errorf("Command+a in a text field: results %q", results)
+	}
 	_, _ = b.active.Evaluate(`() => document.activeElement.blur()`)
 	browseStep(t, b, js(`window.marker = 1`))
 	_, vo, results = browseStep(t, b, press("Meta+r"))

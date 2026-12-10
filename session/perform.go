@@ -209,7 +209,7 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		// A VO key VoiceOver lets through (after VO-Tab, or with no screen
 		// reader listening) reaches the page as the keys it is.
 		if pass, result, ok := voPassKey(b, d.Key); ok {
-			return result, keyboard.Press(pass)
+			return result, keyboard.Press(commandAsMeta(pass))
 		}
 		// VoiceOver's keys first (VO+…, every key while its menus, Find
 		// or label field are open, and its Quick Nav while on): what it takes reaches
@@ -254,8 +254,9 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		// Chrome's own keys (back, forward, reload, the tab keys), which
 		// NVDA lets through to Chrome (see browserkeys.go), the Mac's
 		// Command keys too, pressed on the page as Meta.
+		pressed, echoKey = commandAsMeta(pressed), commandAsMeta(echoKey)
 		if c, ok := browserKey(pressed); ok {
-			return pressBrowserKey(b, c, commandAsMeta(pressed), commandAsMeta(echoKey), result)
+			return pressBrowserKey(b, c, pressed, echoKey, result)
 		}
 		return result, pressInField(b, echoKey, func() error { return keyboard.Press(pressed) })
 	case action.Wait:

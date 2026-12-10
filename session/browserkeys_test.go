@@ -14,8 +14,8 @@ func TestBrowserKey(t *testing.T) {
 		want     browserKeyCmd
 		reserved bool
 	}{
-		{"Alt+ArrowLeft", browserKeyCmd{cmd: cmdBack}, false},
-		{"Alt+ArrowRight", browserKeyCmd{cmd: cmdForward}, false},
+		{"Alt+ArrowLeft", browserKeyCmd{cmd: cmdBack, wordMove: true}, false},
+		{"Alt+ArrowRight", browserKeyCmd{cmd: cmdForward, wordMove: true}, false},
 		{"F5", browserKeyCmd{cmd: cmdReload}, false},
 		{"Control+r", browserKeyCmd{cmd: cmdReload}, false},
 		{"Control+R", browserKeyCmd{cmd: cmdReload}, false},
