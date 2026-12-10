@@ -1929,12 +1929,20 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		openElementsList(a, buf)
 		return handled("NVDA opened its Elements List: keys go to it (Tab between its controls, arrows in the tree, type to search or, in the filter field, to filter; Enter activates or moves to the element, Escape closes it).")
 	}
-	// NVDA+Control+G, V, K, M, O, B and D open NVDA's settings dialog on its
-	// General, Speech, Keyboard, Mouse, Object Presentation, Browse Mode and
-	// Document Formatting panels, in every mode.
+	// NVDA+Control+G, V, U, W, K, M, O, B and D open NVDA's settings dialog
+	// on its General, Speech, Audio, Magnifier, Keyboard, Mouse, Object
+	// Presentation, Browse Mode and Document Formatting panels, in every
+	// mode.
 	if kind, ok := settingsPanelKey(k); ok {
 		openSettingsPanel(a, kind)
 		return handled(settingsPanelOpened(kind))
+	}
+	// NVDA+Control+S (activateSynthesizerDialog) opens the Select
+	// Synthesizer dialog, whose list is the synth drivers installed
+	// (getSynthList) and whose OK switches NVDA's synthesizer: neither is
+	// simulated (NVDA speaks as OneCore), so it isn't.
+	if gestureID(k) == gestureID(parseKey("NVDA+control+s")) {
+		return handled("NVDA command not simulated: NVDA+Control+S opens NVDA's Select Synthesizer dialog, which lists the synthesizer drivers installed on the machine and switches NVDA to the one chosen; the simulation knows no drivers but the OneCore voices it speaks with, and doesn't switch synthesizers. Nothing happened, and the key didn't reach the page.")
 	}
 	// NVDA+Alt+M, math interaction, in every mode (see math.go).
 	if k.nvda && k.alt && !k.shift && !k.ctrl && !k.meta && strings.EqualFold(k.base, "m") {

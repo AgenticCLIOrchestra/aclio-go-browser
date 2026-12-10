@@ -413,10 +413,11 @@ read from pixels: text inside images, canvas or SVG drawings isn't
 recognised (a Result reading "blank" over an image doesn't prove a real OCR
 would find nothing). VoiceOver has no such key.
 
-NVDA+Control+G, NVDA+Control+V, NVDA+Control+K, NVDA+Control+M,
-NVDA+Control+O, NVDA+Control+B and NVDA+Control+D open NVDA's settings dialog
-on its General, Speech, Keyboard, Mouse, Object Presentation, Browse Mode and
-Document Formatting panels, as an NVDA user changes what NVDA reports and
+NVDA+Control+G, NVDA+Control+V, NVDA+Control+U, NVDA+Control+W,
+NVDA+Control+K, NVDA+Control+M, NVDA+Control+O, NVDA+Control+B and
+NVDA+Control+D open NVDA's settings dialog on its General, Speech, Audio,
+Magnifier (none of its controls there), Keyboard, Mouse, Object Presentation,
+Browse Mode and Document Formatting panels, as an NVDA user changes what NVDA reports and
 how: "Punctuation/symbol level", "Say cap before capitals", "Speak typed
 characters", "Speech interrupt for typed characters", "Text unit
 resolution", "Articles", "Landmarks and regions", "Include layout tables",
@@ -425,7 +426,10 @@ the like. Each panel has NVDA's controls in NVDA's order, with its access
 keys. Some ("Report tooltips", "Emphasis", "Cell borders", "Capital pitch
 change percentage", the General panel's) keep the value you give them, but
 NVDA reads none of them in a Chrome page, so they change nothing you hear
-there. Focus
+there. The Audio panel's "Audio ducking mode" and "Sound split mode" are
+what NVDA+Shift+D and NVDA+Alt+S cycle, and its "Modes available in the
+'Cycle sound split mode' command" list the modes NVDA+Alt+S goes through.
+NVDA+Control+S (Select Synthesizer) isn't simulated. Focus
 starts on the panel's first control; Tab and Shift+Tab move between them,
 Space toggles a check box (or the selected item of a check list, whose items
 the arrows move between), the arrows change a combo box or a number.

@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.254.0] - 2026-12-10
+
+### Added
+- NVDA+Control+U (`activateAudioSettingsDialog`) and NVDA+Control+W (`activateMagnifierSettingsDialog`) open NVDA's settings dialog on its Audio and Magnifier panels ("NVDA Settings: Audio (normal configuration)"), no longer "NVDA command not simulated". The Magnifier panel has none of its controls (the magnifier isn't simulated), so focus starts on the categories list, as for the other panels without controls
+- The Audio panel has `AudioPanel`'s controls, in NVDA's order and with its labels: "Audio output &device:" (inert, "Default output device" alone), "Audio d&ucking mode:" (the mode NVDA+Shift+D cycles), "Volume of NVDA sounds follows voice volume" (inert, off), "Volume of NVDA sounds" (inert slider, 0 to 100, disabled while it follows the voice's), "&Sound split mode:" (all eight states: the state NVDA+Alt+S cycles), "&Modes available in the 'Cycle sound split mode' command:" (a check list: the modes NVDA+Alt+S cycles through, `includedSoundSplitModes`, until now fixed at NVDA's default 0, 2, 3) and "Time to &keep audio device awake after speech (seconds)" (inert spin control, 0 to 3600, 30). OK writes them all, as `AudioPanel.onSave` does; with no sound split mode checked it refuses with NVDA's "Invalid configuration" message box ("At least one sound split mode has to be checked."), the dialog checking the panels shown in the order they were shown (`_validateAllPanels`). NVDA+Control+C saves and NVDA+Control+R reverts the modes with the ducking mode and sound split state
+- New `preset.NVDAInertSettings`: `NVDAAudioOutputDevice`, `NVDASoundVolumeFollowsVoice`, `NVDASoundVolume`, `NVDAAudioAwakeTime`, with configSpec's defaults
+- NVDA+Control+S (`activateSynthesizerDialog`, Select Synthesizer) stays not simulated, its result now saying why: the dialog lists the synthesizer drivers installed and switches NVDA's synthesizer, and the simulation knows only the OneCore voices it speaks with
+- VoiceOver hears none of it. `TestSettingsPanel`, `TestSettingsPanelTabOrder`, `TestSettingsPanelInert`, `TestE2ENVDASettingsPanels`, `TestE2EGlobalInfoCommands` and `TestNVDADefaultsConfigSpec` cover it; the README's NVDA settings and Keys sections and `agent/SCREEN_READER.md` are updated
+
 ## [0.253.0] - 2026-12-10
 
 ### Added

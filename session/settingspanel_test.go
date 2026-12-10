@@ -296,6 +296,97 @@ func TestSettingsPanel(t *testing.T) {
 	if want := []preset.NVDASpeechMode{preset.NVDASpeechTalk, preset.NVDASpeechOnDemand}; !reflect.DeepEqual(a.nvda.speechCycle, want) {
 		t.Errorf("speech modes after OK: %q, want %q", a.nvda.speechCycle, want)
 	}
+	// Audio (NVDA+Control+U): its ducking mode and sound split state are
+	// those NVDA+Shift+D and NVDA+Alt+S cycle; an empty sound split modes
+	// list can't be saved (AudioPanel.isValid); the modes saved are those
+	// NVDA+Alt+S cycles through. A fresh NVDA, at the default symbol level.
+	{
+		a := &announcer{nvda: nvdaOf(&Browser{}), last: &preset.FocusedElement{}}
+		cycleDucking(nil, a.nvda)
+		cycleSoundSplit(nil, a.nvda) // NVDA on the left and applications on the right
+		kind, ok := settingsPanelKey(parseKey("NVDA+Control+U"))
+		if !ok || kind != panelAudio {
+			t.Fatalf("NVDA+Control+U opens %v (%v), want the Audio panel", kind, ok)
+		}
+		if got, want := open(a, kind), []string{"NVDA Settings: Audio (normal configuration)", "dialog", "Audio", "property page",
+			"Audio output device:", "combo box", "Default output device", "collapsed", "Alt plus D"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("NVDA+Control+U: %q, want %q", got, want)
+		}
+		if got := step(a, "ArrowDown"); len(got) != 0 {
+			t.Errorf("output device ArrowDown: %q, want nothing (one device)", got)
+		}
+		if got, want := step(a, "Tab"), []string{"Audio ducking mode:", "combo box", "Duck when outputting speech and sounds", "collapsed", "Alt plus U"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("Tab to ducking: %q, want %q", got, want)
+		}
+		if got, want := step(a, "ArrowDown"), []string{"Always duck"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("ducking ArrowDown: %q, want %q", got, want)
+		}
+		if got, want := step(a, "Alt+S"), []string{"Sound split mode:", "combo box", "NVDA on the left and applications on the right", "collapsed", "Alt plus S"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("Alt+S: %q, want %q", got, want)
+		}
+		if got, want := step(a, "End"), []string{"NVDA in both channels and applications on the right"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("sound split End: %q, want %q", got, want)
+		}
+		if got, want := step(a, "Tab"), []string{"Modes available in the Cycle sound split mode' command:", "list", "Alt plus M",
+			"Sound split disabled", "check box", "checked"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("Tab to the sound split modes: %q, want %q", got, want)
+		}
+		// Unchecked all: OK refuses.
+		for _, k := range []string{"Space", "ArrowDown", "ArrowDown", "Space", "ArrowDown", "Space"} {
+			step(a, k)
+		}
+		if got, want := step(a, "Enter"), []string{"Invalid configuration", "dialog",
+			"At least one sound split mode has to be checked. Category: Audio Option: Modes available in the Cycle sound split mode' command",
+			"OK", "button"}; !reflect.DeepEqual(got, want) || a.nvda.settingsPanel == nil {
+			t.Errorf("OK with no sound split mode: %q, want %q", got, want)
+		}
+		step(a, "Enter")
+		step(a, "End")
+		step(a, "Space") // NVDA in both channels and applications on the right
+		step(a, "ArrowUp")
+		step(a, "Space") // NVDA in both channels and applications on the left
+		if m, _ := invalidPanel(nil, a.nvda.settingsPanel); m != nil {
+			t.Errorf("two sound split modes checked: %q", m.text)
+		}
+		saveAndClose(a)
+		if au := a.nvda.audio; au.ducking != 2 || au.soundSplit != 7 || soundSplitModesOf(au) != 1<<6|1<<7 {
+			t.Errorf("audio after OK: %+v, want Always duck, the last state, modes 6 and 7", au)
+		}
+		for _, want := range []string{"NVDA in both channels and applications on the left", "NVDA in both channels and applications on the right"} {
+			if got := cycleSoundSplit(nil, a.nvda); got != want {
+				t.Errorf("NVDA+Alt+S after OK: %q, want %q", got, want)
+			}
+		}
+		// Reopened, the panel shows the state the keys left.
+		cycleDucking(nil, a.nvda) // No ducking
+		open(a, panelAudio)
+		if d := a.nvda.settingsPanel; valueOf(d, "Audio d&ucking mode:") != 0 || valueOf(d, "&Sound split mode:") != 7 ||
+			valueOf(d, soundSplitModesLabel) != 1<<6|1<<7 {
+			t.Errorf("reopened: ducking %d, sound split %d, modes %b", valueOf(d, "Audio d&ucking mode:"), valueOf(d, "&Sound split mode:"), valueOf(d, soundSplitModesLabel))
+		}
+		settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
+		// The default modes, checked again, are kept as NVDA's default, so the
+		// state equals the factory one.
+		au := a.nvda.audio
+		setSoundSplitModes(&au, defaultSoundSplitModes)
+		if au.splitModes != 0 {
+			t.Errorf("default sound split modes kept as %b, want 0", au.splitModes)
+		}
+		// NVDA+Control+W: the Magnifier panel, none of its controls simulated.
+		kind, ok = settingsPanelKey(parseKey("NVDA+Control+W"))
+		if !ok || kind != panelMagnifier {
+			t.Fatalf("NVDA+Control+W opens %v (%v), want the Magnifier panel", kind, ok)
+		}
+		if got, want := open(a, kind), []string{"NVDA Settings: Magnifier (normal configuration)", "dialog",
+			"Categories:", "list", "Alt plus C", "Magnifier", "7 of 20"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("NVDA+Control+W: %q, want %q", got, want)
+		}
+		settingsPanelKeyPressed(a, &vbuf{}, parseKey("Escape"))
+		if _, ok := settingsPanelKey(parseKey("NVDA+Control+S")); ok {
+			t.Error("NVDA+Control+S opens the settings dialog, want the Select Synthesizer dialog's key")
+		}
+	}
+
 	// Unicode normalization's Enabled is saved, and shown again, as itself,
 	// not as Default (Enabled).
 	open(a, panelSpeech)
@@ -548,6 +639,9 @@ func TestSettingsPanelTabOrder(t *testing.T) {
 			"&Delayed descriptions for characters on cursor movement", "Sp&eech dictionaries:", "Capital pitch change percentage",
 			"Say &cap before capitals", "&Beep for capitals", "Use &spelling functionality if supported",
 			"Speak selected &text if it has fewer characters than", speechModesLabel},
+		panelAudio: {"Audio output &device:", "Audio d&ucking mode:", "Volume of NVDA sounds follows voice volume",
+			"Volume of NVDA sounds", "&Sound split mode:", soundSplitModesLabel,
+			"Time to &keep audio device awake after speech (seconds)"},
 		panelKeyboard: {"&Keyboard layout:", "&Select NVDA Modifier Keys", "Speak typed &characters:", "Speak typed &words:",
 			"Speech &interrupt for typed characters", "Speech i&nterrupt for Enter key", "Allow skim &reading in Say All",
 			"&Beep if typing lowercase letters when caps lock is on", "Speak c&ommand keys", "Play sound for &spelling errors while typing",
@@ -728,6 +822,36 @@ func TestSettingsPanelInert(t *testing.T) {
 	saveAndClose(a)
 	if preset.NVDAInertOf(st.settings, preset.NVDAReportTooltips) != 1 {
 		t.Error("Report tooltips off after Alt+T and OK")
+	}
+
+	// Audio: the sound volume slider is disabled while it follows the
+	// voice's (_onSoundVolChange); the awake time is a spin control.
+	openSettingsPanel(a, panelAudio)
+	step(a, "Tab")
+	if got, want := step(a, "Tab"), []string{"Volume of NVDA sounds follows voice volume", "check box", "not checked"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to follows voice volume: %q, want %q", got, want)
+	}
+	if got, want := step(a, "Tab"), []string{"Volume of NVDA sounds", "slider", "100"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to the volume: %q, want %q", got, want)
+	}
+	if got, want := step(a, "PageDown"), []string{"90"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("volume PageDown: %q, want %q", got, want)
+	}
+	step(a, "Shift+Tab")
+	step(a, "Space")
+	if got := step(a, "Tab"); len(got) < 1 || got[0] != "Sound split mode:" {
+		t.Errorf("Tab with the volume following the voice's: %q, want the slider skipped", got)
+	}
+	if got, want := step(a, "Alt+K"), []string{"Time to keep audio device awake after speech (seconds)", "spin button", "30", "Alt plus K"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Alt+K: %q, want %q", got, want)
+	}
+	step(a, "ArrowDown")
+	saveAndClose(a)
+	for k, want := range map[preset.NVDAInertSetting]int{preset.NVDASoundVolumeFollowsVoice: 1, preset.NVDASoundVolume: 90,
+		preset.NVDAAudioAwakeTime: 29, preset.NVDAAudioOutputDevice: 0} {
+		if got := preset.NVDAInertOf(st.settings, k); got != want {
+			t.Errorf("after OK: %s %d, want %d", k, got, want)
+		}
 	}
 
 	// NVDA+Control+R goes back to the saved configuration (factory
