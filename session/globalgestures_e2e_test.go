@@ -31,6 +31,7 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 		"kb:nvda+alt+l": "toggleReportLinks", "kb:j": "toggleReportLinks", "kb:h": "toggleReportHeadings",
 		"kb:NVDA+shift+j": "toggleKeyboardLayout",
 		"kb:nvda+alt+e":   "toggleReportEmphasis", "kb:nvda+alt+b": "toggleReportCellBorders", "kb:nvda+alt+g": "toggleReportPage",
+		"kb:nvda+alt+o": "cycleOcrLanguage", "kb:nvda+alt+u": "toggleAutomaticRefreshOfRecogResult",
 	}
 	SetNVDASettings(b, &s)
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"), press("ArrowDown"))
@@ -92,6 +93,8 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 		{"NVDA+Shift+j", []string{"NVDA plus shift plus j", "Toggles between desktop and laptop keyboard layout"}},
 		{"NVDA+Alt+e", []string{"NVDA plus alt plus e", "Toggles on and off the reporting of emphasis"}},
 		{"NVDA+Alt+b", []string{"NVDA plus alt plus b", "Cycles through the cell border reporting settings"}},
+		{"NVDA+Alt+o", []string{"NVDA plus alt plus o", "Cycles through the available languages for Windows OCR"}},
+		{"NVDA+Alt+u", []string{"NVDA plus alt plus u", "Toggle periodical refresh of a Windows OCR result"}},
 		{"h", []string{"h", "moves to the next heading"}},
 		{"j", []string{"j"}},
 		// Trapped (script_trapNonCommandGesture), J has a script: no "J"
@@ -109,6 +112,20 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	}
 	if NVDAKeyboardLayout(b) != preset.NVDAKeyboardDesktop {
 		t.Error("input help toggled the keyboard layout")
+	}
+
+	// Windows OCR's scripts: the language, from none to Windows OCR's only
+	// one (getLanguageDescription's name), and automatic refresh.
+	for i, c := range []struct{ key, want string }{
+		{"NVDA+Alt+o", "English (United States)"}, {"NVDA+Alt+o", "English (United States)"},
+		{"NVDA+Alt+u", "Automatic refresh enabled"}, {"NVDA+Alt+u", "Automatic refresh disabled"},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, []string{c.want}) || len(vo) != 0 {
+			t.Errorf("OCR %d: %s: NVDA %q (VoiceOver %q), want %q", i, c.key, nvda, vo, c.want)
+		}
+	}
+	if s := NVDASettings(b); s.OCRLanguage != "en-US" || s.OCRAutoRefresh {
+		t.Errorf("after the OCR scripts: language %q, auto refresh %v; want en-US, off", s.OCRLanguage, s.OCRAutoRefresh)
 	}
 
 	// The scripts whose settings change nothing said in a page: each says

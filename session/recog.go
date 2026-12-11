@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -24,7 +25,11 @@ import (
 // selected with the cursor keys as any cursor manager; Enter and Space
 // click the page at the word under the cursor; NVDA+F5 recognises again;
 // Escape gives focus back to the page; the focus moving anywhere else
-// dismisses it.
+// dismisses it. Windows OCR's settings (NVDASettings' OCRLanguage,
+// OCRAutoRefresh, OCRAutoSayAllOnResult; uwpOcr's language, autoRefresh,
+// autoSayAllOnResult) have it read through with say all as it first gets
+// focus, and recognised again while it has focus, its new lines spoken
+// (recogAutoRefresh), as RefreshableRecogResultNVDAObject does.
 //
 // The simulation has no Windows OCR. It captures the rectangle as NVDA does
 // (Page.captureScreenshot with a clip), but nothing reads the image: the
@@ -293,11 +298,22 @@ func (r *recogResult) wordAt(o int) (recogWord, bool) {
 // result, the rectangle recognised (NVDA+F5 recognises it again, as NVDA
 // captures the same screen rectangle), its selection (start to end; the
 // caret is at its start) and which end of it is anchored.
+//
+// Windows OCR's automatic refresh (RefreshableRecogResultNVDAObject with
+// uwpOcr.autoRefresh): scheduled is a recognition waiting
+// (_scheduleRecognize's core.callLater), due once an action has gone by
+// since it was scheduled (see recogAutoRefresh); monitoring is LiveText
+// watching the text for new lines (startMonitoring, from event_gainFocus;
+// stopMonitoring as it loses focus or a refresh fails); sayAllOnFocus is
+// _shouldSayAllOnFirstFocus (uwpOcr.autoSayAllOnResult).
 type recogDoc struct {
 	res             *recogResult
 	clip            recogRect
 	start, end      int
 	anchoredAtStart bool
+	scheduled, due  bool
+	monitoring      bool
+	sayAllOnFocus   bool
 }
 
 // recogNavRectJS is the navigator object's rectangle in the top page's
@@ -493,6 +509,11 @@ func recognize(a *announcer, clip recogRect) (*recogResult, error) {
 // "Content is not visible"; otherwise "Recognizing", then the Result
 // document, which gets NVDA's focus, or "Recognition failed".
 func recognizeNavigator(a *announcer, st *nvdaState) (string, error) {
+	// UwpOcr(), made before anything else, takes the configured language,
+	// setting the initial one when none is (getConfigLanguage).
+	if st.settings.OCRLanguage == "" {
+		st.settings.OCRLanguage = preset.NVDAOCRLanguages[0]
+	}
 	if st.recog != nil {
 		sayNVDA(a, tr(a, "Already in a content recognition result"))
 		return "NVDA is already in its Result document: it recognised nothing again. Escape goes back to the page.", nil
@@ -533,20 +554,176 @@ func recognizeNavigator(a *announcer, st *nvdaState) (string, error) {
 		return "NVDA's content recognition failed: " + err.Error(), nil
 	}
 	st.math = nil // NVDA's focus leaves the math it was interacting with
-	d := &recogDoc{res: res, clip: clip, anchoredAtStart: true}
+	// _onFirstResult: the focus, say all on it, the next recognition.
+	d := &recogDoc{res: res, clip: clip, anchoredAtStart: true,
+		sayAllOnFocus: st.settings.OCRAutoSayAllOnResult, scheduled: st.settings.OCRAutoRefresh}
 	st.recog = d
-	sayRecogFocus(a, d)
-	return recogResultMsg(res), nil
+	read := recogGainFocus(a, d)
+	return recogResultMsg(res, d, read), nil
 }
 
-// recogResultMsg is what NVDA+R reports back.
-func recogResultMsg(res *recogResult) string {
+// recogResultMsg is what NVDA+R reports back, sayAll being the lines say
+// all read (-1 for none).
+func recogResultMsg(res *recogResult, d *recogDoc, sayAll int) string {
 	what := fmt.Sprintf("%d lines of text", len(res.lines))
 	if len(res.lines) == 1 {
 		what = "1 line of text"
 	}
-	return "NVDA recognised its navigator object (Windows OCR, simulated from the text Chromium rendered there: text in images and canvas isn't recognised) and put its focus on its Result document, " + what +
+	msg := "NVDA recognised its navigator object (Windows OCR, simulated from the text Chromium rendered there: text in images and canvas isn't recognised) and put its focus on its Result document, " + what +
 		": keys go to it (arrows, Control+arrows, Home/End, Page Up/Down read it; Shift selects; Enter or Space clicks the word at the cursor; NVDA+F5 recognises again; Escape goes back to the page)."
+	if sayAll >= 0 {
+		msg += fmt.Sprintf(" Automatic say all on result is on: NVDA read %d lines of it with say all.", sayAll)
+	}
+	if d.scheduled {
+		msg += " Automatic refresh is on: NVDA recognises the same rectangle again after each later action while the Result has its focus, and speaks the new lines."
+	}
+	return msg
+}
+
+// recogGainFocus is the Result document gaining NVDA's focus
+// (RefreshableRecogResultNVDAObject.event_gainFocus): spoken as a document
+// gaining focus, then, the first time with automatic say all on result,
+// read through with say all; with automatic refresh on, LiveText watches
+// its text. It returns the lines say all read, -1 for none.
+func recogGainFocus(a *announcer, d *recogDoc) int {
+	sayRecogFocus(a, d)
+	n := -1
+	if d.sayAllOnFocus {
+		d.sayAllOnFocus = false
+		n = recogSayAll(a, d)
+	}
+	if a.nvda.settings.OCRAutoRefresh {
+		d.monitoring = true
+	}
+	return n
+}
+
+// recogSayAll reads the Result document with say all from the caret's line
+// to its end (sayAll.SayAllHandler.readText(CURSOR.CARET)), the caret
+// moving along, and returns how many lines it read.
+func recogSayAll(a *announcer, d *recogDoc) int {
+	s, _ := d.res.unitAt(recogLine, d.start)
+	n := 0
+	for i, e := range d.res.lines {
+		start := 0
+		if i > 0 {
+			start = d.res.lines[i-1]
+		}
+		if e <= s {
+			continue
+		}
+		if t := strings.TrimSpace(string(d.res.textOf(start, e))); t != "" {
+			sayNVDA(a, t)
+		}
+		d.start, d.end = start, start
+		n++
+	}
+	return n
+}
+
+// recogHasFocus reports whether st's Result document has NVDA's focus: it
+// is open, and none of NVDA's windows (a message window opened from it, the
+// Elements List, the settings dialog, Find) nor a JavaScript dialog has it.
+func recogHasFocus(a *announcer, st *nvdaState) bool {
+	return st.recog != nil && st.message == nil && st.dialog == nil && st.settingsPanel == nil &&
+		st.find == nil && st.notFound == "" && st.jsDialog == nil && !dialogOpen(a.gate)
+}
+
+// recogOnResult is RefreshableRecogResultNVDAObject._onResult: a new
+// recognition of d's rectangle (or its failure, err), d having NVDA's
+// focus. A failure says "Refresh of recognition result failed" and stops
+// LiveText, scheduling nothing more. Otherwise the result is replaced, the
+// caret kept at its offsets (makeTextInfo(bookmark)), LiveText speaks the
+// new lines (recogLiveText) while it watches, and with automatic refresh
+// on the next recognition is scheduled. It reports whether it succeeded.
+func recogOnResult(a *announcer, d *recogDoc, res *recogResult, err error) bool {
+	if err != nil {
+		sayNVDA(a, tr(a, "Refresh of recognition result failed"))
+		d.monitoring = false
+		return false
+	}
+	old := d.res
+	d.res = res
+	d.start, d.end = min(d.start, len(res.text)), min(d.end, len(res.text))
+	if d.monitoring {
+		recogLiveText(a, old, res)
+	}
+	if a.nvda.settings.OCRAutoRefresh {
+		d.scheduled = true
+	}
+	return true
+}
+
+// recogNewLines are the lines of the new text that aren't in the old one
+// (each old line matching one new line at most), blank ones left out: what
+// LiveText's diff gives as new text, a line at a time.
+func recogNewLines(old, cur []rune) []string {
+	count := map[string]int{}
+	for _, l := range strings.Split(string(old), "\n") {
+		count[l]++
+	}
+	var out []string
+	for _, l := range strings.Split(string(cur), "\n") {
+		if count[l] > 0 {
+			count[l]--
+			continue
+		}
+		if strings.TrimSpace(l) != "" {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// recogLiveText speaks the Result document's new text as LiveText._monitor
+// does, with presentation.reportDynamicContentChanges on: each new line
+// (speech.speakText), except a single new line of one character (stripped),
+// taken for a typed character.
+func recogLiveText(a *announcer, old, res *recogResult) {
+	if !a.nvda.settings.ReportDynamicContentChanges {
+		return
+	}
+	lines := recogNewLines(old.text, res.text)
+	if len(lines) == 1 && utf8.RuneCountInString(strings.TrimSpace(lines[0])) == 1 {
+		return
+	}
+	for _, l := range lines {
+		sayNVDA(a, l)
+	}
+}
+
+// recogAutoRefresh is the time an action took going by for the Result
+// document's automatic refresh, run after each action Perform does (a wait
+// included). The simulation has no timer: a recognition scheduled
+// (_scheduleRecognize, every autoRefreshInterval, 1500 ms) runs once an
+// action has gone by since, then is scheduled again, so the same rectangle
+// is recognised after each later action while the Result has NVDA's focus.
+// A Result that has lost it (a message window opened from it, say) stops
+// LiveText (event_loseFocus), and a recognition due then does nothing and
+// schedules no other (_recognize, the user having left the result).
+func recogAutoRefresh(a *announcer) {
+	if a == nil {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	st := a.nvda
+	if st == nil || st.recog == nil {
+		return
+	}
+	d := st.recog
+	focused := a.cdp != nil && recogHasFocus(a, st)
+	if !focused {
+		d.monitoring = false
+	}
+	if d.scheduled && d.due {
+		d.scheduled = false
+		if focused {
+			res, err := recognize(a, d.clip)
+			recogOnResult(a, d, res, err)
+		}
+	}
+	d.due = d.scheduled
 }
 
 // sayRecogFocus says the Result document gaining focus, as NVDA speaks a
@@ -717,17 +894,26 @@ func recogActivate(a *announcer, d *recogDoc) (string, error) {
 }
 
 // recogRefresh is NVDA+F5 (RefreshableRecogResultNVDAObject.
-// script_refreshBuffer): the same rectangle recognised again, the caret
-// kept at its offsets; nothing is said, unless it fails.
+// script_refreshBuffer): with automatic refresh on, "The result of content
+// recognition is already automatically updated", and nothing recognised;
+// otherwise the same rectangle recognised again, the caret kept at its
+// offsets (recogOnResult); nothing is said, unless it fails or LiveText
+// still watches the text (automatic refresh turned off since the Result got
+// focus), which speaks the new lines.
 func recogRefresh(a *announcer, d *recogDoc) string {
+	if a.nvda.settings.OCRAutoRefresh {
+		sayNVDA(a, tr(a, "The result of content recognition is already automatically updated"))
+		return "NVDA recognised nothing: automatic refresh (NVDASettings.OCRAutoRefresh) already recognises its Result document's rectangle again after each action. The key didn't reach the page."
+	}
 	res, err := recognize(a, d.clip)
-	if err != nil {
-		sayNVDA(a, tr(a, "Refresh of recognition result failed"))
+	if !recogOnResult(a, d, res, err) {
 		return "NVDA couldn't recognise its Result document's rectangle again: " + err.Error()
 	}
-	d.res = res
-	d.start, d.end = min(d.start, len(res.text)), min(d.end, len(res.text))
-	return "NVDA recognised the same rectangle again: its Result document has the new text (" + recogLineCount(res) + "), its cursor kept where it was. NVDA said nothing."
+	msg := "NVDA recognised the same rectangle again: its Result document has the new text (" + recogLineCount(res) + "), its cursor kept where it was."
+	if d.monitoring {
+		return msg + " NVDA spoke the lines that are new, if any."
+	}
+	return msg + " NVDA said nothing."
 }
 
 func recogLineCount(res *recogResult) string {
@@ -802,22 +988,7 @@ func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, bool, er
 		return msg, true, err
 	case is("NVDA+downArrow"):
 		// Say all from the caret's line, the caret moving along.
-		s, _ := d.res.unitAt(recogLine, d.start)
-		n := 0
-		for i, e := range d.res.lines {
-			start := 0
-			if i > 0 {
-				start = d.res.lines[i-1]
-			}
-			if e <= s {
-				continue
-			}
-			if t := strings.TrimSpace(string(d.res.textOf(start, e))); t != "" {
-				sayNVDA(a, t)
-			}
-			d.start, d.end = start, start
-			n++
-		}
+		n := recogSayAll(a, d)
 		return fmt.Sprintf("NVDA read %d lines of its Result document with say all, to its end.", n), true, nil
 	case is("control+a"):
 		recogSelect(a, d, recogCharacter, 0, "all")

@@ -1,6 +1,7 @@
 package session
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -339,6 +340,30 @@ func runGlobalSetting(a *announcer, st *nvdaState, script string) string {
 		} else {
 			say(nvdalocale.TNamed(loc, "", "Speech Unicode normalization {state}",
 				map[string]string{"state": tr(a, nvdaBoolFlagLabels[i])}))
+		}
+	case "cycleOcrLanguage":
+		// The next of Windows OCR's languages, or its first when the one
+		// set isn't one of them (none yet), named by
+		// languageHandler.getLanguageDescription.
+		langs := preset.NVDAOCRLanguages
+		i := 0
+		if j := slices.Index(langs, s.OCRLanguage); j >= 0 {
+			i = (j + 1) % len(langs)
+		}
+		s.OCRLanguage = langs[i]
+		say(languageName(loc, normalizeLang(langs[i])))
+	case "toggleAutomaticRefreshOfRecogResult":
+		// uwpOcr.autoRefresh; a Result document with the focus gets a
+		// recognition scheduled, either way (focus._scheduleRecognize()).
+		// LiveText only starts watching as the Result gains focus.
+		s.OCRAutoRefresh = !s.OCRAutoRefresh
+		if s.OCRAutoRefresh {
+			say(tr(a, "Automatic refresh enabled"))
+		} else {
+			say(tr(a, "Automatic refresh disabled"))
+		}
+		if recogHasFocus(a, st) {
+			st.recog.scheduled = true
 		}
 	case "cycleParagraphStyle":
 		i := (cycleIndex(nvdaParagraphStyleCycle, s.ParagraphStyle, preset.NVDAParagraphApplication) + 1) % len(nvdaParagraphStyleCycle)

@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.257.0] - 2026-12-11
+
+### Added
+- NVDA's Windows OCR settings (`[uwpOcr]`): `NVDASettings.OCRLanguage` (`language`, one of `preset.NVDAOCRLanguages`, `en-US` alone; "" by default, set to `en-US` by NVDA+R as `getConfigLanguage` does), `OCRAutoRefresh` (`autoRefresh`, off) and `OCRAutoSayAllOnResult` (`autoSayAllOnResult`, off), which `preset.Validate` checks. With the defaults, NVDA+R's Result document is as before
+  - Automatic say all on result: as the Result first gets focus, after "Result", "document" and its first line, say all reads it from the caret to its end (`event_gainFocus`'s `readText(CURSOR.CARET)`)
+  - Automatic refresh (`RefreshableRecogResultNVDAObject`): the same rectangle is recognised again once after each later action, a `wait` included (`session.Perform` calls `recogAutoRefresh`; the simulation has no 1500 ms timer), while the Result has NVDA's focus, the cursor kept. LiveText speaks the lines not in the old text, with report dynamic content changes on, dropping a single new line of one character. NVDA+F5 says "The result of content recognition is already automatically updated"; a failed refresh says "Refresh of recognition result failed" and stops. A Result whose focus went to one of NVDA's windows drops the recognition due and those after it, as `_recognize` does; a message window closing gives it the focus back, LiveText watching again, but the automatic refresh has stopped (nothing is recognised or spoken until it is toggled off and on, or NVDA+R is used again). NVDA's LiveText diffs by character (`diff_match_patch`), so for a line changed in part it speaks only the inserted text, where the simulation speaks the whole line
+- `cycleOcrLanguage` ("English (United States)", `getLanguageDescription`'s name) and `toggleAutomaticRefreshOfRecogResult` ("Automatic refresh enabled" / "Automatic refresh disabled"; in a Result with the focus it schedules a recognition either way, LiveText only starting at the Result's next focus), both unbound, bind through `NVDASettings.Gestures`, and `activateWindowsOCRSettings` ("Shows NVDA's Windows OCR settings") opens the Windows OCR panel; `preset.Validate` no longer refuses them
+- The settings dialog's Windows OCR panel has `UwpOcrPanel`'s controls: Recognition language (English (United States)), Periodically refresh recognized content and Automatically say all on result. OK writes all three, as its `onSave` does
+- `TestE2ENVDAOcrSettings`, `TestRecogLiveText`, `TestRecogAutoRefreshFocus` and new cases in `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestSettingKeysGlobalGestures`, `TestSettingsPanel`, `TestSettingsPanelTabOrder`, `TestE2ENVDAOcr`, `TestE2ENVDACustomGlobalGestures` and `TestE2ENVDASettingsPanels` cover it. The README's content recognition, settings dialog, settings and global gestures sections and the agent guide (`agent/SCREEN_READER.md`) are updated. VoiceOver is unchanged
+
 ## [0.256.0] - 2026-12-10
 
 ### Added
@@ -3250,6 +3260,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.257.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.256.0...v0.257.0
 [0.256.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.255.0...v0.256.0
 [0.255.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.254.0...v0.255.0
 [0.254.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.253.0...v0.254.0

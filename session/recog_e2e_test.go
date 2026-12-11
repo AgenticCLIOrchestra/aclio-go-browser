@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // NVDA+R (content recognition, recogUi.recognizeNavigatorObject): on a
@@ -143,5 +144,71 @@ func TestE2ENVDAOcr(t *testing.T) {
 	browseStep(t, b, js(`document.getElementById('hit').tabIndex = 0; document.getElementById('hit').focus()`))
 	if b.nvda.recog != nil {
 		t.Error("focus moving into the page left the Result document open")
+	}
+	if s := NVDASettings(b); s.OCRLanguage != "en-US" || s.OCRAutoRefresh || s.OCRAutoSayAllOnResult {
+		t.Errorf("after NVDA+R: OCR language %q (want getConfigLanguage's en-US), auto refresh %v, say all %v (want the defaults, off)",
+			s.OCRLanguage, s.OCRAutoRefresh, s.OCRAutoSayAllOnResult)
+	}
+}
+
+// Windows OCR's settings: with automatic say all on result, NVDA+R reads the
+// Result through after its focus; with automatic refresh, the same rectangle
+// is recognised again after each later action (a wait included) while the
+// Result has focus, LiveText speaking the lines that are new, and NVDA+F5
+// says it is already automatically updated. Turning automatic refresh off
+// lets the recognition scheduled run once; LiveText still watches, so
+// NVDA+F5 then speaks the new lines.
+func TestE2ENVDAOcrSettings(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Chat</title>
+<h1>Chat</h1>
+<div id="chat" role="group" aria-label="Messages" style="width:300px;height:160px"><span>Alice: hi</span><br><span id="bob">Bob: hello</span></div>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	s := settingsWith(func(s *preset.NVDASettings) {
+		s.OCRAutoRefresh, s.OCRAutoSayAllOnResult = true, true
+		s.Gestures = map[string]string{"kb:nvda+alt+u": "toggleAutomaticRefreshOfRecogResult"}
+	})
+	SetNVDASettings(b, s)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"), press("ArrowDown"), press("NVDA+Numpad8"))
+	step := func(name string, want []string, as ...action.Action) {
+		t.Helper()
+		if nvda, _, results := browseStep(t, b, as...); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("%s: NVDA %q, want %q (results %q)", name, nvda, want, results)
+		}
+	}
+	add := func(line string) action.Action {
+		return js(`document.getElementById('chat').insertAdjacentHTML('beforeend', '<br><span>` + line + `</span>')`)
+	}
+	step("NVDA+R", []string{"Recognizing", "Result", "document", "Alice: hi", "Alice: hi", "Bob: hello"}, press("NVDA+r"))
+	step("a line comes", []string{"Carol: bye"}, add("Carol: bye"))
+	step("NVDA+F5", []string{"The result of content recognition is already automatically updated"}, press("NVDA+F5"))
+	step("a line changes", []string{"Bob: see you"}, js(`document.getElementById('bob').textContent = 'Bob: see you'`))
+	step("one character comes", []string{}, add("x"))
+	step("during a wait", []string{"Dan: later"},
+		js(`setTimeout(() => document.getElementById('chat').insertAdjacentHTML('beforeend', '<br><span>Dan: later</span>'), 400)`),
+		action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 1000}})
+	step("Control+End reads the new text", []string{"Dan: later"}, press("Control+End"))
+	if d := b.nvda.recog; d == nil || len(d.res.lines) != 5 {
+		t.Fatalf("the Result after the refreshes: %+v", d)
+	}
+	// Turned off: the recognition scheduled runs once more (here, as the
+	// key's action ends), and none after it.
+	step("toggle off", []string{"Automatic refresh disabled"}, press("NVDA+Alt+u"))
+	step("no refresh", []string{}, add("Eve: hey"))
+	step("NVDA+F5, LiveText still watching", []string{"Eve: hey"}, press("NVDA+F5"))
+	// Turned on again in the Result: refreshes are scheduled.
+	step("toggle on", []string{"Automatic refresh enabled"}, press("NVDA+Alt+u"))
+	step("refreshed again", []string{"Fay: yo"}, add("Fay: yo"))
+	browseStep(t, b, press("Escape"))
+	if b.nvda.recog != nil {
+		t.Error("Escape left the Result open")
+	}
+	// Gone, nothing more is recognised.
+	if nvda, _, _ := browseStep(t, b, add("Gus: bye")); slices.Contains(nvda, "Gus: bye") {
+		t.Errorf("after Escape: NVDA %q", nvda)
 	}
 }

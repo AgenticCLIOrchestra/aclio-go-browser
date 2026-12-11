@@ -1063,8 +1063,35 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
   the recognition result") gives focus back to the page, spoken as focus coming back from NVDA's Elements List
   ("<title> document" and the cursor's line in browse mode); focus moving anywhere else, or another page loading,
   dismisses it too. A failure says "Recognition failed" (or, on NVDA+F5, "Refresh of recognition result failed").
-  `autoRefresh` and `autoSayAllOnResult` are off, as NVDA's defaults, and not settable. **Source of the text (an
-  approximation, medium-low confidence).** There is no Windows OCR, and no OCR engine runs: the lines are built from
+  NVDA+R sets `OCRLanguage` to `en-US` when none is set (`getConfigLanguage`). **Windows OCR's settings**
+  (`[uwpOcr]`, the Windows OCR panel; both off by default, so nothing above changes):
+  - `OCRAutoSayAllOnResult` (`autoSayAllOnResult`): as the Result first gets focus, after "Result", "document" and its
+    first line, say all reads it from the caret to its end, the first line again included, the caret following
+    (`event_gainFocus`'s `sayAll.SayAllHandler.readText(CURSOR.CARET)`).
+  - `OCRAutoRefresh` (`autoRefresh`, every `autoRefreshInterval`, 1500 ms): the same rectangle is recognised again
+    while the Result has NVDA's focus (`RefreshableRecogResultNVDAObject._scheduleRecognize`), the cursor kept, and
+    LiveText (`NVDAObjects/behaviors.py`, started by `event_gainFocus`) speaks each new line (`speech.speakText`), with
+    `ReportDynamicContentChanges` on; a single new line of one character is dropped (taken for a typed one). NVDA+F5
+    then says "The result of content recognition is already automatically updated" and recognises nothing; a failed
+    refresh says "Refresh of recognition result failed", stops LiveText and schedules no other. The simulation has no
+    timer: the recognition runs once after each later action (a `wait` included, once whatever its length) while the
+    Result has focus, not every 1.5 s. A Result whose focus went to one of NVDA's windows (a message window opened from
+    it, the settings dialog, …) stops LiveText, and the recognition due then is dropped with the ones after it, as
+    NVDA's `_recognize` drops it; a message window closing gives it focus back and LiveText watches again, but the automatic refresh has stopped:
+    nothing is recognised or spoken until it is toggled off and on (or NVDA+R is used again).
+    toggleAutomaticRefreshOfRecogResult in the Result schedules a recognition, on or off: turned on, it is recognised
+    again from then on, but LiveText only watches from its next focus, so nothing new is spoken until then; turned
+    off, the one scheduled still runs, and LiveText, still watching, speaks what NVDA+F5 then brings.
+  - New lines are lines of the new result that weren't in the old one, each old line matching one new line at most.
+    NVDA's LiveText diffs the texts character by character (`diff_match_patch`) and speaks the inserted text line by
+    line, so where a line only changed in part NVDA speaks the inserted part ("busy" for "Status: idle" becoming
+    "Status: busy"), the simulation the whole line. As the text comes from Chromium's text boxes (below), automatic
+    refresh follows the page's text changing inside the rectangle (a chat's new message, a status), not text drawn
+    in a canvas or an image. The rectangle stays the one NVDA+R captured: a box that grows has its new lines past it
+    left out, as on screen.
+
+  **Source of the text (an approximation, medium-low confidence).** There is no Windows OCR, and no OCR engine runs:
+  the lines are built from
   the text Chromium rendered inside the navigator object's rectangle, cut to the viewport (a
   `DOMSnapshot.captureSnapshot`'s layout text boxes, frames' included), grouped into lines by vertical overlap, left
   to right, words cut at spaces (their rectangles estimated in proportion to their characters) and joined where two
@@ -1944,7 +1971,11 @@ the defaults. `session.NVDASettings` reads them as they are now.
     Presentation: Report tooltips (inert, off), Report notifications (inert, on), Report object shortcut keys, Report
     object position information, Guess object position information when unavailable (inert, off), Report when
     objects support multiple selection, Report object descriptions, Progress bar output, Report background progress
-    bars (inert, off), Report dynamic content changes, Play a sound when auto-suggestions appear (inert, on). Advanced
+    bars (inert, off), Report dynamic content changes, Play a sound when auto-suggestions appear (inert, on). Windows
+    OCR (`UwpOcrPanel`): Recognition language (Windows OCR's languages named by `getLanguageDescription`, here
+    English (United States) alone, `OCRLanguage`; the first is chosen when none is set), Periodically refresh
+    recognized content (`OCRAutoRefresh`) and Automatically say all on result (`OCRAutoSayAllOnResult`); as its
+    `onSave` does, OK writes all three, the language too (`en-US` from then on). Advanced
     (its property page described by its warning, "Warning!" then "The following settings are for advanced users. …"):
     the check box "I understand that changing these settings may cause NVDA to function incorrectly." (not a setting:
     unchecked whenever the panel is made), the Restore defaults button (Space or Enter; it sets the two annotation
@@ -1956,8 +1987,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
     warning box unchecked. Left out: the Speech panel's Synthesizer group (its name and Change... button) and the
     voice's own settings (voice, rate, pitch, …), the Advanced panel's other
     controls (UI Automation, terminals, Chromium virtual buffer, logging, …), and every control of the other
-    categories (Braille, Privacy and Security, Vision, Magnifier, Input Composition, Remote Access, Add-on Store,
-    Windows OCR), which the categories list still names. The Apply button is left out too: Tab goes from Cancel
+    categories (Braille, Privacy and Security, Vision, Magnifier, Input Composition, Remote Access, Add-on Store),
+    which the categories list still names. The Apply button is left out too: Tab goes from Cancel
     to the categories list.
   - **Categories list** ("Categories:", `MultiCategorySettingsDialog`'s list view): NVDA's categories, in its order
     (`NVDASettingsDialog.categoryClasses` on a Windows without touch: General, Speech, Braille, Audio, Privacy and
@@ -2140,6 +2171,9 @@ the defaults. `session.NVDASettings` reads them as they are now.
 - **CLDR symbols:** `CLDRSymbols` (NVDA's `cldr` entry of `speech.symbolDictionaries`, on) off leaves emoji and the
   other characters only `cldr.dic` names as they are ("✅ Saved"), in English and a locale's `cldr.dic` alike
   (`nvdalocale.WithoutCLDR`); `symbols.dic`'s symbols are still named.
+- **Windows OCR:** `OCRLanguage` (`uwpOcr.language`: "" by default, `en-US` once NVDA+R has run, the only language
+  here), `OCRAutoRefresh` (`autoRefresh`, off) and `OCRAutoSayAllOnResult` (`autoSayAllOnResult`, off) change NVDA+R's
+  Result document (see content recognition).
 - **Input gestures:** `Gestures` (NVDA's `gestures.ini`, empty by default) binds keys to browse mode's unbound quick
   navigation scripts (see bindable quick navigation in the browse mode section).
 
@@ -2370,6 +2404,13 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     "desktop layout" (`keyboardHandler.KeyboardInputGesture.LAYOUTS`'s names). The laptop keys work from the next key
     on. Like NVDA's script it changes only the running configuration: NVDA+Control+C saves it, NVDA+Control+R goes
     back to the saved layout (`SetNVDAKeyboardLayout`'s, unless saved since).
+  - **Windows OCR:** cycleOcrLanguage ("Cycles through the available languages for Windows OCR") moves
+    `OCRLanguage` to the next of Windows OCR's languages (`uwpOcr.getLanguages()`; here English (United States),
+    `en-US`, alone), or to the first when none is set, and says its name as `languageHandler.getLanguageDescription`
+    gives it ("English (United States)"). toggleAutomaticRefreshOfRecogResult ("Toggle periodical refresh of a
+    Windows OCR result") toggles `OCRAutoRefresh`, saying "Automatic refresh enabled" / "Automatic refresh
+    disabled", and in a content recognition result with the focus schedules a recognition either way (see content
+    recognition). Windows OCR is taken as available (`isUwpOcrAvailable`): "Windows OCR not available" is never said.
 
   The others report something or open the settings dialog, changing nothing:
   - **Locations:** reportCaretLocation (NVDA+Numpad Delete's) and reportReviewCursorLocation (NVDA+Shift+Numpad
@@ -2391,10 +2432,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     NVDA+Shift+F's own script (spoken, shown when pressed twice), on another key.
   - **reportLinkDestinationInWindow:** NVDA+K's link destination, in a browseable message at the first press ("Not a
     link." and "Link has no apparent destination" are still spoken).
-  - **activateReviewCursorDialog, activateDocumentNavigationDialog, activateMathSettings, activateAdvancedSettings:**
-    NVDA's settings dialog on its Review Cursor, Document Navigation, Math or Advanced panel, spoken as NVDA+Control+V's
-    panels are. The other panels' commands (Privacy and Security, Vision, Remote Access, Add-on Store, Windows OCR) are
-    refused: their settings aren't simulated.
+  - **activateReviewCursorDialog, activateDocumentNavigationDialog, activateMathSettings, activateWindowsOCRSettings,
+    activateAdvancedSettings:** NVDA's settings dialog on its Review Cursor, Document Navigation, Math, Windows OCR or
+    Advanced panel, spoken as NVDA+Control+V's panels are. The other panels' commands (Privacy and Security, Vision,
+    Remote Access, Add-on Store) are refused: their settings aren't simulated.
   - **reportActiveConfigurationProfile:** "normal configuration profile active" (configuration profiles aren't
     simulated).
   - **reportScreenCurtainState:** "Temporary Screen curtain, enabled until next restart", "Screen curtain enabled" or
@@ -2416,10 +2457,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   script's description ("Toggles on and off the reporting of links"), and the agent's prompt lists the bindings.
   Validation rejects unbound scripts whose setting isn't simulated, each saying why: toggleSpeakingOnNavigatingByUnit,
   toggleMouseAudioCoordinates, toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the
-  magnifier's other toggles, the Windows OCR settings (its language, automatic refresh), Remote Access, braille
+  magnifier's other toggles, Remote Access, braille
   (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing
   and Unicode normalization scripts), Speech Viewer and configuration profile toggles, and the Privacy and Security,
-  Vision, Remote Access, Add-on Store and Windows OCR panels' commands (their settings aren't simulated). VoiceOver
+  Vision, Remote Access and Add-on Store panels' commands (their settings aren't simulated). VoiceOver
   doesn't read `NVDASettings`, so it is unchanged.
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them
@@ -2758,9 +2799,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **With the curtain on,** a first press disables it: "(sound: screen curtain off)", "Screen curtain disabled".
   - **A third or later press** says the last outcome again.
   - **Content recognition:** NVDA refuses to enable it ("Cannot enable screen curtain while performing content
-    recognition") only for a result that refreshes itself without Windows' graphics capture
-    (`recogUi._shouldBlockScreenCurtainEnable`); Windows OCR's automatic refresh is off by default and isn't
-    simulated, so it is never refused here.
+    recognition") only for a result that refreshes itself (`uwpOcr.autoRefresh` on) where Windows
+    Graphics Capture is unsupported (`recogUi._shouldBlockScreenCurtainEnable`); the simulated Windows supports it,
+    so it is never refused here, with automatic refresh on or off.
   - **Speech modes:** the sounds play in every speech mode; the messages aren't `speakOnDemand`, so on-demand speech
     mode drops them. The unbound `reportScreenCurtainState` script (`NVDASettings.Gestures`, see Gestures) says the
     state, in on-demand mode too.

@@ -3,6 +3,8 @@ package session
 import (
 	"reflect"
 	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // recogLines groups text boxes into an OCR result's lines: by vertical
@@ -121,5 +123,68 @@ func TestRecogResultUnits(t *testing.T) {
 	}
 	if _, ok := newRecogResult(nil).wordAt(0); ok {
 		t.Error("an empty result has a word")
+	}
+}
+
+// LiveText speaks a refreshed result's new lines: those not in the old text
+// (an old line matching one new line at most), blank ones left out, and
+// nothing for a single new line of one character.
+func TestRecogLiveText(t *testing.T) {
+	for _, c := range []struct {
+		old, cur string
+		want     []string
+	}{
+		{"Alice: hi\n", "Alice: hi\nBob: hello\n", []string{"Bob: hello"}},
+		{"Status: idle\n", "Status: busy\n", []string{"Status: busy"}},
+		{"a b\nc d\n", "c d\na b\n", nil},
+		{"ok\n", "ok\nok\n", []string{"ok"}},
+		{"one\n", "one\n\n", nil},
+		{"Count: 9\n", "Count: 9\n7\n", nil}, // one character: taken for a typed one
+		{"x\n", "", nil},
+	} {
+		st := &nvdaState{settings: preset.NVDADefaults()}
+		a := &announcer{nvda: st}
+		recogLiveText(a, &recogResult{text: []rune(c.old)}, &recogResult{text: []rune(c.cur)})
+		if got := preset.NVDASaid(a.said); len(got) != len(c.want) || len(got) > 0 && !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%q to %q: said %q, want %q", c.old, c.cur, got, c.want)
+		}
+		// Off with reportDynamicContentChanges off.
+		st.settings.ReportDynamicContentChanges = false
+		a.said = nil
+		recogLiveText(a, &recogResult{text: []rune(c.old)}, &recogResult{text: []rune(c.cur)})
+		if got := preset.NVDASaid(a.said); len(got) != 0 {
+			t.Errorf("%q to %q with dynamic content changes off: said %q", c.old, c.cur, got)
+		}
+	}
+}
+
+// The Result's automatic refresh: a recognition scheduled runs after the
+// next action, not the one that scheduled it; one due while a window of
+// NVDA's has the focus is dropped with those after it, LiveText stopping;
+// the Result's focus coming back starts LiveText again, with automatic
+// refresh on.
+func TestRecogAutoRefreshFocus(t *testing.T) {
+	st := &nvdaState{settings: preset.NVDADefaults()}
+	st.settings.OCRAutoRefresh = true
+	a := &announcer{nvda: st}
+	d := &recogDoc{res: &recogResult{text: []rune("Alice: hi\n"), lines: []int{10}}, scheduled: true}
+	st.recog = d
+	recogGainFocus(a, d)
+	if !d.monitoring || preset.NVDASaid(a.said)[0] != "Result" {
+		t.Fatalf("gaining focus: monitoring %v, said %q", d.monitoring, preset.NVDASaid(a.said))
+	}
+	recogAutoRefresh(a) // the action that scheduled it ends
+	if !d.scheduled || !d.due {
+		t.Fatalf("after its own action: scheduled %v, due %v; want both", d.scheduled, d.due)
+	}
+	st.message = &browseableMsg{}
+	recogAutoRefresh(a)
+	if d.scheduled || d.due || d.monitoring {
+		t.Errorf("due behind a message window: scheduled %v, due %v, monitoring %v; want none", d.scheduled, d.due, d.monitoring)
+	}
+	st.message = nil
+	recogGainFocus(a, d)
+	if !d.monitoring || d.scheduled {
+		t.Errorf("focus back: monitoring %v, scheduled %v; want LiveText on, nothing scheduled", d.monitoring, d.scheduled)
 	}
 }

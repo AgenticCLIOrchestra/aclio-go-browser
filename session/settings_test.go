@@ -183,6 +183,13 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		// reviewCursor.simpleReviewMode, on by default.
 		{"toggleSimpleReviewMode", "Simple review mode off", func(s preset.NVDASettings) bool { return !s.SimpleReviewMode }},
 		{"toggleSimpleReviewMode", "Simple review mode on", func(s preset.NVDASettings) bool { return s.SimpleReviewMode }},
+		// Windows OCR's language: from none to its first (and only) one,
+		// named by getLanguageDescription; automatic refresh, off by
+		// default.
+		{"cycleOcrLanguage", "English (United States)", func(s preset.NVDASettings) bool { return s.OCRLanguage == "en-US" }},
+		{"cycleOcrLanguage", "English (United States)", func(s preset.NVDASettings) bool { return s.OCRLanguage == "en-US" }},
+		{"toggleAutomaticRefreshOfRecogResult", "Automatic refresh enabled", func(s preset.NVDASettings) bool { return s.OCRAutoRefresh }},
+		{"toggleAutomaticRefreshOfRecogResult", "Automatic refresh disabled", func(s preset.NVDASettings) bool { return !s.OCRAutoRefresh }},
 		// Configuration profiles aren't simulated: the normal one is active.
 		{"reportActiveConfigurationProfile", "normal configuration profile active", func(s preset.NVDASettings) bool { return true }},
 		// The screen curtain is off to start with (NVDA+Control+Escape turns
@@ -196,7 +203,7 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		"reportReviewCursorLocation", "reportCurrentNavigatorObjectLocation", "reportCaretLocation",
 		"reportFocusObjectLocation", "review_currentSymbol", "reportFormattingAtReview", "showFormattingAtReview",
 		"reportFormatting", "reportFormattingAtCaret", "showFormattingAtCaret", "activateReviewCursorDialog",
-		"activateDocumentNavigationDialog", "activateMathSettings", "activateAdvancedSettings",
+		"activateDocumentNavigationDialog", "activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
 		"reportLinkDestinationInWindow", "reportCaretLanguage",
 	} {
 		if got := press(script); len(got) != 0 {
