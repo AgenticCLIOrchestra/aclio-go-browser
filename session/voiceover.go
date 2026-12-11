@@ -3373,9 +3373,10 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if item >= 0 {
 			from = max(slices.Index(all, item), 0)
 		}
+		scroll := voScrollReader(a, t)
 		voReadAttrsAll(a, t, voReadOnce(t, all[from:]), func(n int) {
 			sayVO(a, voSpeak(a, t, n)...)
-			voScrollReading(a, t, n) // the cursor moves onto each item as it reads it
+			scroll(n) // the cursor moves onto each item as it reads it
 		})
 		if len(all) > from {
 			voSetItem(cur, t, all[len(all)-1])
@@ -6321,4 +6322,71 @@ func voScrollReading(a *announcer, t *voTree, n int) {
 }`,
 		"awaitPromise": true,
 	}, &map[string]any{})
+}
+
+// voScrollReader returns the scroll for items VoiceOver reads on its way
+// through the page (VO-A, a page's auto-speak), to be called for each item in
+// turn. An item already inside the viewport costs no CDP call: one snapshot
+// of the page's boxes and its viewport answer for every item until a scroll
+// moves the page, and only then are they fetched again, so the cost follows
+// the number of viewports read, not the number of items. An item outside the
+// viewport (or with no box in the page's own document, as in a frame) is
+// scrolled by voScrollReading. Best effort.
+func voScrollReader(a *announcer, t *voTree) func(n int) {
+	var boxes map[int][4]float64 // backend node -> x, y, width, height in the page
+	var view [4]float64          // the viewport in the page: x, y, width, height
+	fresh := false
+	refresh := func() {
+		fresh = false
+		boxes = nil
+		var m struct {
+			CSSVisualViewport struct {
+				PageX, PageY, ClientWidth, ClientHeight float64
+			} `json:"cssVisualViewport"`
+		}
+		if cdpSend(a.cdp, "Page.getLayoutMetrics", map[string]any{}, &m) != nil {
+			return
+		}
+		v := m.CSSVisualViewport
+		view = [4]float64{v.PageX, v.PageY, v.ClientWidth, v.ClientHeight}
+		var snap struct {
+			Documents []struct {
+				Nodes struct {
+					BackendNodeID []int `json:"backendNodeId"`
+				} `json:"nodes"`
+				Layout struct {
+					NodeIndex []int        `json:"nodeIndex"`
+					Bounds    [][4]float64 `json:"bounds"`
+				} `json:"layout"`
+			} `json:"documents"`
+		}
+		if cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{}}, &snap) != nil || len(snap.Documents) == 0 {
+			return
+		}
+		d := snap.Documents[0] // the page's own document; a frame's boxes are its own
+		boxes = map[int][4]float64{}
+		for i, ni := range d.Layout.NodeIndex {
+			if ni >= 0 && ni < len(d.Nodes.BackendNodeID) && i < len(d.Layout.Bounds) {
+				boxes[d.Nodes.BackendNodeID[ni]] = d.Layout.Bounds[i]
+			}
+		}
+		fresh = true
+	}
+	return func(n int) {
+		for n >= 0 && t.nodes[n].backend == 0 {
+			n = t.nodes[n].parent
+		}
+		if n < 0 || a.cdp == nil {
+			return
+		}
+		if !fresh {
+			refresh()
+		}
+		if b, ok := boxes[t.nodes[n].backend]; ok && fresh &&
+			b[0] >= view[0] && b[1] >= view[1] && b[0]+b[2] <= view[0]+view[2] && b[1]+b[3] <= view[1]+view[3] {
+			return // already in view
+		}
+		voScrollReading(a, t, n)
+		fresh = false // the page may have moved or changed
+	}
 }
