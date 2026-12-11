@@ -6330,8 +6330,10 @@ func voScrollReading(a *announcer, t *voTree, n int) {
 // turn. An item already inside the viewport costs no CDP call: one snapshot
 // of the page's boxes answers for every item. Boxes are in page coordinates,
 // so a scroll only changes the scroll offset, which one small evaluate
-// re-reads; the snapshot is retaken only when a page-side MutationObserver
-// saw the document change. The cost follows the number of viewports read, not
+// re-reads. When a page-side MutationObserver saw the document change (child
+// list or text, not attributes), boxes may be stale: each item is then checked
+// alone (DOM.getContentQuads) and the snapshot is retaken only after many such
+// checks. The cost follows the number of viewports read, not
 // the number of items. An item outside the viewport (or with no box in the
 // page's own document, as in a frame) is scrolled by voScrollReading. Best
 // effort.
@@ -6339,6 +6341,7 @@ func voScrollReader(a *announcer, t *voTree) func(n int) {
 	var boxes map[int][4]float64 // backend node -> x, y, width, height in the page
 	var view [4]float64          // the viewport in the page: x, y, width, height
 	fresh := false
+	stale, staleN := false, 0 // the document changed since the snapshot
 	// probe reads the scroll offset and viewport size, and whether the
 	// document changed since the last probe (installing the observer first).
 	probe := func() (changed, ok bool) {
@@ -6355,7 +6358,7 @@ func voScrollReader(a *announcer, t *voTree) func(n int) {
 			"expression": `(() => {
   if (!window.__aclioVoMut) {
     const s = { dirty: true };
-    new MutationObserver(() => { s.dirty = true; }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+    new MutationObserver(() => { s.dirty = true; }).observe(document, { subtree: true, childList: true, characterData: true });
     Object.defineProperty(window, '__aclioVoMut', { value: s });
   }
   const s = window.__aclioVoMut, m = s.dirty;
@@ -6392,9 +6395,34 @@ func voScrollReader(a *announcer, t *voTree) func(n int) {
 			fresh = false
 			return
 		}
-		if changed || boxes == nil {
+		if boxes == nil {
 			refresh()
+			stale, staleN = false, 0
+		} else if changed {
+			stale = true
 		}
+	}
+	// quadsInView checks one item against the viewport with a single
+	// DOM.getContentQuads (viewport coordinates), for when the page-wide boxes
+	// are stale.
+	quadsInView := func(backend int) bool {
+		var q struct {
+			Quads [][]float64 `json:"quads"`
+		}
+		if cdpSend(a.cdp, "DOM.getContentQuads", map[string]any{"backendNodeId": backend}, &q) != nil || len(q.Quads) == 0 {
+			return false
+		}
+		for _, qd := range q.Quads {
+			if len(qd) != 8 {
+				return false
+			}
+			for i := 0; i < 8; i += 2 {
+				if qd[i] < 0 || qd[i+1] < 0 || qd[i] > view[2] || qd[i+1] > view[3] {
+					return false
+				}
+			}
+		}
+		return true
 	}
 	started := false
 	return func(n int) {
@@ -6408,7 +6436,18 @@ func voScrollReader(a *announcer, t *voTree) func(n int) {
 			started = true
 			update()
 		}
-		if b, ok := boxes[t.nodes[n].backend]; ok && fresh &&
+		if stale && fresh {
+			// The document changed (lazy loading): boxes may have moved. Check
+			// the item alone; retake the snapshot only after many such checks.
+			staleN++
+			if staleN > 16 {
+				refresh()
+				stale, staleN = false, 0
+			} else if quadsInView(t.nodes[n].backend) {
+				return
+			}
+		}
+		if b, ok := boxes[t.nodes[n].backend]; ok && fresh && !stale &&
 			b[0] >= view[0] && b[1] >= view[1] && b[0]+b[2] <= view[0]+view[2] && b[1]+b[3] <= view[1]+view[3] {
 			return // already in view
 		}
