@@ -176,8 +176,14 @@ func noteSetAttrs(d setDOM, id int, tag string, attrs map[string]string) {
 // looseInt is s as Blink's StringToIntLoose reads it: leading white space,
 // an optional sign and digits, whatever follows ignored; 0 for no number or
 // one out of the int range.
+// isBlinkSpace is Blink's IsSpaceOrNewline: unicode.IsSpace minus the
+// characters whose bidi class is not WS (U+0085, U+00A0, U+2029, U+202F).
+func isBlinkSpace(r rune) bool {
+	return unicode.IsSpace(r) && r != 0x85 && r != 0xA0 && r != 0x2029 && r != 0x202F
+}
+
 func looseInt(s string) int {
-	s = strings.TrimLeftFunc(s, unicode.IsSpace)
+	s = strings.TrimLeftFunc(s, isBlinkSpace)
 	neg := false
 	if s != "" && (s[0] == '+' || s[0] == '-') {
 		neg = s[0] == '-'
