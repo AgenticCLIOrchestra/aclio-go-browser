@@ -284,11 +284,11 @@ func findAgain(a *announcer, buf *vbuf, reverse bool) string {
 // line. Not found, from the Find dialog's OK (fromDialog) NVDA shows its
 // "0 matches" message box; from NVDA+F3 / NVDA+Shift+F3 NVDA says "No next
 // occurrence" or "No previous occurrence" (ui.message, whether or not say all
-// will resume), opening no window and leaving the cursor and the mode alone.
-// fromDialog thus also picks the message box over ui.message
-// (shouldUseNotFoundDialog: only the dialog's OK uses it). The text is
-// remembered either way (rememberFind), and focus comes back to the document
-// from the Find dialog first; NVDA's speech of that is cut off by the match's.
+// will resume), opening no window and leaving the cursor and the mode alone
+// (shouldUseNotFoundDialog: only the dialog's OK uses the box). The text is
+// remembered either way (rememberFind). fromDialog: focus comes back to the
+// document from the Find dialog first; NVDA's speech of that is cut off by the
+// match's.
 func doFind(a *announcer, buf *vbuf, text string, reverse, matchCase, fromDialog bool) string {
 	st := a.nvda
 	rememberFind(st, text, matchCase)

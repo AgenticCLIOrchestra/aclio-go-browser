@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.263.0] - 2026-12-11
+## [0.262.1] - 2026-12-11
 
 ### Fixed
 - NVDA+F3 and NVDA+Shift+F3 finding nothing no longer open NVDA's "0 matches" message box: NVDA says "No next occurrence" or "No previous occurrence", as NVDA 2027.2 does (changes.md, #7422: `script_findNext` / `script_findPrevious` call `doFindText(..., shouldUseNotFoundDialog=False)`, whose not-found branch is a `ui.message`). Before, a blind user heard "0 matches dialog text … not found OK button", had to dismiss a box real NVDA never opens, and the keys that followed went to it
@@ -3316,9 +3316,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
-[0.263.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.262.0...v0.263.0
+[0.262.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.262.0...v0.262.1
 [0.262.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.261.0...v0.262.0
-[0.261.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.261.0...v0.261.1
 [0.261.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.260.0...v0.261.0
 [0.260.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.259.0...v0.260.0
 [0.259.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.258.0...v0.259.0
