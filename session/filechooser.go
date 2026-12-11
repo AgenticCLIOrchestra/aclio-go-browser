@@ -89,6 +89,11 @@ func registerFileChooser(a *announcer, p playwright.Page) {
 	if a.choosers == nil {
 		a.choosers = map[playwright.Page]bool{}
 	}
+	for q := range a.choosers {
+		if q.IsClosed() {
+			delete(a.choosers, q) // a closed tab's page isn't kept alive
+		}
+	}
 	if a.choosers[p] {
 		return
 	}
@@ -104,6 +109,9 @@ func registerFileChooser(a *announcer, p playwright.Page) {
 // as before.
 func holdFileChooser(a *announcer, fc playwright.FileChooser) {
 	g := a.gate
+	if isDirectoryInput(fc) {
+		return // a folder picker isn't simulated: nothing opens, as before
+	}
 	g.mu.Lock()
 	if g.page == nil || fc.Page() != g.page || g.dialog != nil || g.chooser != nil {
 		g.mu.Unlock()
@@ -122,6 +130,19 @@ func holdFileChooser(a *announcer, fc playwright.FileChooser) {
 		defer a.mu.Unlock()
 		openFileChooser(a, fc)
 	}()
+}
+
+// isDirectoryInput reports whether fc's input is a <input webkitdirectory>:
+// Chromium opens a folder picker ("Select Folder to Upload") for it, not
+// the Open dialog, and Playwright takes only a directory's path for it.
+func isDirectoryInput(fc playwright.FileChooser) bool {
+	el := fc.Element()
+	if el == nil {
+		return false
+	}
+	v, err := el.Evaluate("e => !!e.webkitdirectory", nil)
+	b, _ := v.(bool)
+	return err == nil && b
 }
 
 // openFileChooser makes fc NVDA's to handle, as the Open dialog with focus
@@ -269,81 +290,19 @@ func closeFileNotFound(a *announcer, jd *jsDialog) {
 	sayJSDialogControl(a, jd)
 }
 
-// fileChooserKeyLocked handles k in the file chooser jd with a.mu held, as
-// jsDialogKeyLocked does in a JavaScript dialog: what to report back, and
-// when it closes the dialog, whether it picks the files (accept).
-func fileChooserKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg string, accept, closes bool) {
-	if cmd := reportCommandOf(k); cmd != reportNone {
-		return jsDialogReport(a, jd, cmd, repeats), false, false
-	}
+// fileChooserKeyLocked handles k in the file chooser jd while its "File not
+// found" message box is open, with a.mu held: the box has only its OK
+// button. The rest of the keys are jsDialogKeyLocked's.
+func fileChooserKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
 	bare := !k.ctrl && !k.alt && !k.nvda && !k.meta
-	if jd.focus == jsMessageOK {
-		switch {
-		case bare && (k.base == "Enter" || k.base == "Escape" || (k.base == "Space" && k.plain())):
-			closeFileNotFound(a, jd)
-			return "The \"File not found\" message box closed: focus is back in the Open dialog's File name field, its text selected.", false, false
-		case bare && k.base == "Tab":
-			return "The \"File not found\" message box has only its OK button: focus stayed.", false, false
-		}
-		return "The \"File not found\" message box is open over the Open dialog: that key does nothing there (Enter closes it), and it didn't reach the page.", false, false
-	}
-	// In File name, the character a key types reaches NVDA's typing echo,
-	// as in a prompt()'s field.
-	if st := a.nvda; jd.focus == jsField && modeOf(st) != action.NVDAModeSleep {
-		if movesCaret(editKindOf(k)) {
-			st.typedWord = nil
-		}
-		if r, ok := typedRune(k); ok {
-			if k.isChar() && st.keys.capsLock {
-				r = capsLockRune(r)
-			}
-			typedCharacterIn(a, r, true, false)
-		}
-	}
-	const cancelled = "the Open dialog closed, and no file was chosen."
 	switch {
-	case bare && k.base == "Escape":
-		return "Escape: " + cancelled, false, true
+	case bare && (k.base == "Enter" || k.base == "Escape" || (k.base == "Space" && k.plain())):
+		closeFileNotFound(a, jd)
+		return "The \"File not found\" message box closed: focus is back in the Open dialog's File name field, its text selected.", false, false
 	case bare && k.base == "Tab":
-		ctrls := []jsControl{jsField, jsOK, jsCancel}
-		i := 0
-		for j, c := range ctrls {
-			if c == jd.focus {
-				i = j
-			}
-		}
-		if k.shift {
-			i = (i + len(ctrls) - 1) % len(ctrls)
-		} else {
-			i = (i + 1) % len(ctrls)
-		}
-		jd.focus = ctrls[i]
-		if jd.focus == jsField {
-			jsSelectAll(jd, false) // tabbing into an edit selects its text
-		}
-		sayJSDialogControl(a, jd)
-		return "The Open dialog: focus moved.", false, false
-	case (bare && k.base == "Enter") || (k.base == "Space" && k.plain() && jd.focus != jsField):
-		if jd.focus == jsCancel {
-			return "Pressed Cancel: " + cancelled, false, true
-		}
-		return fileChooserOpen(a, jd)
-	case jd.focus == jsField && strings.EqualFold(k.base, "a") && k.ctrl && !k.shift && !k.alt && !k.nvda && !k.meta:
-		if len(jd.text) == 0 {
-			return "The Open dialog's File name field is empty.", false, false
-		}
-		old := jsSel(jd)
-		jsSelectAll(jd, false)
-		if s0, e0 := selectionBounds(old); (s0 != 0 || e0 != len(jd.text)) && modeOf(a.nvda) != action.NVDAModeSleep {
-			speakSelectionChange(a, jd.text, old, jsSel(jd), false)
-		}
-		return "The Open dialog: the File name field's text is selected.", false, false
-	case jd.focus == jsField && !k.nvda && !k.meta:
-		return jsFieldKey(a, jd, k), false, false
-	case k.nvda || k.meta || k.ctrl || k.alt:
-		return "The Open dialog is open: that key isn't simulated there, and it didn't reach the page.", false, false
+		return "The \"File not found\" message box has only its OK button: focus stayed.", false, false
 	}
-	return "The Open dialog: that key does nothing here, and it didn't reach the page.", false, false
+	return "The \"File not found\" message box is open over the Open dialog: that key does nothing there (Enter closes it), and it didn't reach the page.", false, false
 }
 
 // closeFileChooser closes the file chooser jd, picking its files with accept

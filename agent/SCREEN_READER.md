@@ -548,7 +548,8 @@ press Enter to upload it; Tab and Shift+Tab move between File name, Open and
 Cancel; Escape cancels. A name that isn't an artifact gives Windows' "File
 not found" message: Enter closes it, back in File name. When the dialog
 closes NVDA speaks where focus is in the page again, then you hear what the
-page did with the file. VoiceOver says nothing of this dialog.
+page did with the file. VoiceOver says nothing of this dialog. A folder input
+(`webkitdirectory`) opens a folder picker that is not simulated: nothing opens.
 
 A focused element, when given, is a screen-reader view of where keyboard focus is: `role`
 and `name` are what a screen reader announces it as (`name` is "" when it has

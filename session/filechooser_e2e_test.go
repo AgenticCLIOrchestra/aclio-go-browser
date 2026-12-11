@@ -26,6 +26,7 @@ func TestE2EFileChooser(t *testing.T) {
 <label for="f">Photo</label> <input type="file" id="f">
 <label for="m">Docs</label> <input type="file" id="m" multiple>
 <p id="out" aria-live="polite"></p>
+<label for="d">Folder</label> <input type="file" id="d" webkitdirectory>
 <script>
 for (const id of ['f', 'm']) {
   const el = document.getElementById(id);
@@ -189,6 +190,17 @@ for (const id of ['f', 'm']) {
 	}
 	if v := eval(`() => document.getElementById('f').files[0].name`); v != "cv.txt" {
 		t.Errorf("Cancel changed the input's file: %v", v)
+	}
+
+	// A folder input (webkitdirectory) would open Chromium's folder picker,
+	// not the Open dialog, which isn't simulated: nothing opens, and no
+	// action fails for a dialog that is gone.
+	nvda, _, results = browseStep(t, b, click("#d"))
+	if dialogOpen(gateOf(b)) || slices.Contains(nvda, "Open") || slices.Contains(nvda, "File name:") {
+		t.Errorf("click on the folder input: NVDA %q opened the Open dialog", nvda)
+	}
+	if len(results) > 0 && strings.Contains(strings.Join(results, " "), "Open dialog") {
+		t.Errorf("click on the folder input: results %q", results)
 	}
 }
 

@@ -361,7 +361,7 @@ func jsDialogControls(jd *jsDialog) []jsControl {
 	switch jd.kind {
 	case "alert":
 		return []jsControl{jsOK}
-	case "prompt":
+	case "prompt", fileChooserKind:
 		return []jsControl{jsField, jsOK, jsCancel}
 	}
 	return []jsControl{jsOK, jsCancel}
@@ -899,12 +899,12 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 // when it closes the dialog, whether it accepts it. repeats counts the
 // presses of the same key just before (for the report commands).
 func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg string, accept, closes bool) {
-	if jd.kind == fileChooserKind {
-		return fileChooserKeyLocked(a, jd, k, repeats)
-	}
-	const what = "the JavaScript dialog"
+	what := dialogWhat(jd)
 	if cmd := reportCommandOf(k); cmd != reportNone {
 		return jsDialogReport(a, jd, cmd, repeats), false, false
+	}
+	if jd.kind == fileChooserKind && jd.focus == jsMessageOK {
+		return fileChooserKeyLocked(a, jd, k)
 	}
 	// In the field, the character a key types reaches NVDA's typing echo
 	// (event_typedCharacter: the word being typed, then the character),
@@ -922,7 +922,13 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 	}
 	press := func(c jsControl) (string, bool, bool) {
 		if c == jsCancel {
+			if jd.kind == fileChooserKind {
+				return "Pressed Cancel: the Open dialog closed, and no file was chosen.", false, true
+			}
 			return fmt.Sprintf("Pressed Cancel: %s closed, dismissed.", what), false, true
+		}
+		if jd.kind == fileChooserKind {
+			return fileChooserOpen(a, jd)
 		}
 		name := jsDialogElement(&jsDialog{kind: jd.kind, focus: jsOK}).Name
 		return fmt.Sprintf("Pressed %s: %s closed, accepted.", *name, what), true, true
@@ -930,6 +936,9 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 	ctrls := jsDialogControls(jd)
 	switch {
 	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda && !k.meta:
+		if jd.kind == fileChooserKind {
+			return "Escape: the Open dialog closed, and no file was chosen.", false, true
+		}
 		return fmt.Sprintf("Escape: %s closed, dismissed.", what), false, true
 	case k.base == "Tab" && !k.ctrl && !k.alt && !k.nvda && !k.meta:
 		i := 0
@@ -964,7 +973,7 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 	case jd.focus == jsField && strings.EqualFold(k.base, "a") && (k.ctrl || k.meta) && !k.shift && !k.alt && !k.nvda:
 		// Select all (Control+A, or Command+A as a Mac sends it).
 		if len(jd.text) == 0 {
-			return "The JavaScript dialog's field is empty.", false, false
+			return fmt.Sprintf("The %s's field is empty.", strings.TrimPrefix(what, "the ")), false, false
 		}
 		// NVDA speaks the selection's change (speakSelectionChange) only
 		// when it changed.

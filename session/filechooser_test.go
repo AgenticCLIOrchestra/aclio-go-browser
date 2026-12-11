@@ -116,7 +116,7 @@ func TestFileChooser(t *testing.T) {
 		}
 		key := func(a *announcer, jd *jsDialog, k string) (string, bool, bool, []string) {
 			a.said = nil
-			msg, accept, closes := fileChooserKeyLocked(a, jd, parseKey(k), 0)
+			msg, accept, closes := jsDialogKeyLocked(a, jd, parseKey(k), 0)
 			return msg, accept, closes, preset.NVDASaid(a.said)
 		}
 
