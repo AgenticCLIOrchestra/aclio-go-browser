@@ -51,20 +51,20 @@ func TestFileChooser(t *testing.T) {
 		if err := os.Symlink(filepath.Join(dir, "secret.txt"), filepath.Join(art, "link.txt")); err != nil {
 			t.Fatal(err)
 		}
-		f, err := readUpload(art, "cv.txt")
+		f, err := readUpload(art, "cv.txt", newBudget())
 		if err != nil || f.Name != "cv.txt" || string(f.Buffer) != "hello" {
 			t.Errorf("cv.txt: %+v, %v", f, err)
 		}
 		for _, name := range []string{"missing.txt", "../secret.txt", "sub/cv.txt", "/etc/passwd", "sub", ".", "..", `C:\x.txt`, ""} {
-			if _, err := readUpload(art, name); err != errFileNotFound {
+			if _, err := readUpload(art, name, newBudget()); err != errFileNotFound {
 				t.Errorf("%q: %v, want not found", name, err)
 			}
 		}
 		// A link out of the artifacts directory is refused by the root.
-		if _, err := readUpload(art, "link.txt"); err == nil {
+		if _, err := readUpload(art, "link.txt", newBudget()); err == nil {
 			t.Error("link.txt: read through a symlink out of the artifacts dir")
 		}
-		if _, err := readUpload(filepath.Join(dir, "none"), "cv.txt"); err != errFileNotFound {
+		if _, err := readUpload(filepath.Join(dir, "none"), "cv.txt", newBudget()); err != errFileNotFound {
 			t.Errorf("no artifacts dir: %v", err)
 		}
 	})
@@ -198,4 +198,27 @@ func TestFileChooser(t *testing.T) {
 			t.Errorf("VoiceOver: %q", vo)
 		}
 	})
+}
+
+func newBudget() *int64 { b := int64(maxUpload); return &b }
+
+func TestReadUploadTotalBudget(t *testing.T) {
+	art := t.TempDir()
+	for _, n := range []string{"a.bin", "b.bin"} {
+		f, err := os.Create(filepath.Join(art, n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Truncate(30 << 20); err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+	}
+	b := newBudget()
+	if _, err := readUpload(art, "a.bin", b); err != nil {
+		t.Fatalf("first 30 MB file: %v", err)
+	}
+	if _, err := readUpload(art, "b.bin", b); err == nil || err == errFileNotFound {
+		t.Errorf("second 30 MB file should exceed the total, got %v", err)
+	}
 }

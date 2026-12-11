@@ -75,8 +75,8 @@ const (
 // the file chooser.
 const jsMessageOK jsControl = 100
 
-// maxUpload caps the size of one file picked in the file chooser: what
-// Playwright takes as a buffer (50 MB).
+// maxUpload caps the total size of the files picked in the file chooser:
+// Playwright refuses buffers once their sizes add up to 50 MB or more.
 const maxUpload = 50 << 20
 
 // registerFileChooser has a's file chooser handler hold p's choosers, once
@@ -128,6 +128,7 @@ func holdFileChooser(a *announcer, fc playwright.FileChooser) {
 		defer close(shown)
 		if !lockWithin(&a.mu, dialogWait) {
 			releaseDialog(g)
+			fireCancel(fc)
 			return
 		}
 		defer a.mu.Unlock()
@@ -221,8 +222,9 @@ var errFileNotFound = errors.New("file not found")
 
 // readUpload reads the artifact name for the file chooser, only through an
 // os.Root on dir. A name that isn't a plain name, isn't there or isn't a
-// regular file is errFileNotFound.
-func readUpload(dir, name string) (playwright.InputFile, error) {
+// regular file is errFileNotFound. Its size comes off budget, what is left of
+// the total allowed; a file that does not fit is refused before it is read.
+func readUpload(dir, name string, budget *int64) (playwright.InputFile, error) {
 	if action.ValidateFileName(name) != nil || dir == "" {
 		return playwright.InputFile{}, errFileNotFound
 	}
@@ -241,9 +243,10 @@ func readUpload(dir, name string) (playwright.InputFile, error) {
 	if err != nil {
 		return playwright.InputFile{}, fmt.Errorf("reading artifact %q: %w", name, err)
 	}
-	if info.Size() > maxUpload {
-		return playwright.InputFile{}, fmt.Errorf("artifact %q is %d bytes, more than the %d that can be uploaded", name, info.Size(), maxUpload)
+	if info.Size() >= *budget {
+		return playwright.InputFile{}, fmt.Errorf("artifact %q is %d bytes, the files picked together must be under %d bytes", name, info.Size(), int64(maxUpload))
 	}
+	*budget -= info.Size()
 	data, err := root.ReadFile(name)
 	if err != nil {
 		return playwright.InputFile{}, fmt.Errorf("reading artifact %q: %w", name, err)
@@ -260,8 +263,9 @@ func fileChooserOpen(a *announcer, jd *jsDialog) (msg string, accept, closes boo
 		return "The Open dialog's File name field is empty: Open did nothing (type an artifact's name first).", false, false
 	}
 	var files []playwright.InputFile
+	budget := int64(maxUpload)
 	for _, name := range names {
-		f, err := readUpload(jd.dir, name)
+		f, err := readUpload(jd.dir, name, &budget)
 		if errors.Is(err, errFileNotFound) {
 			showFileNotFound(a, jd, name)
 			how := "a plain artifact name (no folders), one of listArtifacts'"

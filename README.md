@@ -1599,7 +1599,7 @@ combo box ("File name:", "combo box", "blank"). Typing is echoed with NVDA's edi
 field (caret keys, Backspace, Delete, selection); Tab and Shift+Tab go round File name, the Open button and Cancel
 (its folder view, file type list and panes aren't simulated). Enter in File name, or Open, picks the file named there,
 handed to `FileChooser.SetFiles`: it must be a plain artifact name (no path separators, as for the artifact actions),
-read only through the `os.Root` on the artifacts directory (a symlink out of it is refused), at most 50 MB; with a
+read only through the `os.Root` on the artifacts directory (a symlink out of it is refused), under 50 MB in total; with a
 `multiple` input, several names each in double quotes (`"a.txt" "b.txt"`). A folder input (`webkitdirectory`) opens a
 folder picker in Chromium, which isn't simulated: nothing opens for it, and its `cancel` event fires, as when the browser's own picker is dismissed. The same goes for a chooser from another tab, or one while a dialog is open. A name that isn't there opens Windows'
 "File not found" message box over the dialog ("Open", "dialog", "a.txt File not found. Check the file name and try
