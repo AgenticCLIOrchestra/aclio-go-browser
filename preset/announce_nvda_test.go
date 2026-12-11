@@ -673,6 +673,71 @@ func TestNVDAReportFocus(t *testing.T) {
 	}
 }
 
+// NVDA+B's say all over objects speaks each with OutputReason.SAYALL:
+// focus's allowed properties (no table size, an edit's line instead of its
+// value) without the query-only states ("focused", "read only" on any
+// role) and without "not selected", which only focus says; a math
+// object's role is left out.
+func TestNVDASayAllObject(t *testing.T) {
+	cases := []struct {
+		label string
+		cur   *FocusedElement
+		want  []string
+	}{
+		{"button", &FocusedElement{Role: ptr("button"), Name: ptr("Save")}, []string{"Save", "button"}},
+		{"unselected option", &FocusedElement{Role: ptr("option"), Name: ptr("Pear"), AXState: AXState{Selected: ptr(false)}},
+			[]string{"Pear"}},
+		{"unchecked check box", &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), AXState: AXState{Checked: ptr("false")}},
+			[]string{"Agree", "check box", "not checked"}},
+		{"table", &FocusedElement{Role: ptr("table"), Name: ptr("People"), TableRows: 3, TableColumns: 2}, []string{"People", "table"}},
+		{"document", &FocusedElement{Role: ptr("document"), Name: ptr("Shop"), AXState: AXState{ReadOnly: true}}, []string{"Shop", "document"}},
+		{"edit", &FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), Value: ptr("one\ntwo")}, []string{"Notes", "edit", "one"}},
+		{"math", &FocusedElement{Role: ptr("math"), Name: ptr(""), MathSpeech: []string{"x squared"}}, []string{"x squared"}},
+	}
+	for _, c := range cases {
+		if got := NVDASayAllObject(nil, nil, c.cur, nil); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s = %q, want %q", c.label, got, c.want)
+		}
+	}
+	if got := NVDASayAllObject(nil, nil, nil, nil); got != nil {
+		t.Errorf("nil = %q", got)
+	}
+
+	// A list item's level goes first only when it differs from the last
+	// one said, and a table cell says its row and column as they changed
+	// (getPropertiesSpeech's oldTreeLevel and oldRowNumber / oldColumnNumber),
+	// both carried from one object to the next.
+	var level *int
+	var cell NVDATableCellState
+	say := func(fe *FocusedElement) []string {
+		c := *fe
+		c.TrackTreeLevel, c.LastTreeLevel = true, level
+		got := NVDASayAllObject(nil, nil, &c, &cell)
+		level = NVDATreeLevelAfter(nil, &c, level)
+		return got
+	}
+	one, two := 1, 1
+	item := func(name string, l *int) *FocusedElement {
+		return &FocusedElement{Role: ptr("listitem"), Name: ptr(name), AXState: AXState{Level: l}}
+	}
+	if got, want := say(item("One", &one)), []string{"level 1", "One"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("first list item = %q, want %q", got, want)
+	}
+	if got, want := say(item("Two", &two)), []string{"Two", "level 1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("second list item = %q, want %q", got, want)
+	}
+	td := func(name string, row int) *FocusedElement {
+		return &FocusedElement{Role: ptr("cell"), Name: ptr(name),
+			TableCell: &BrowseTableCell{Table: 7, Row: row, Column: 1, GridRow: row, GridColumn: 1, RowSpan: 1, ColumnSpan: 1}}
+	}
+	if got := say(td("a", 1)); !slices.Contains(got, "row 1") || !slices.Contains(got, "column 1") {
+		t.Errorf("first cell = %q, want its row and column", got)
+	}
+	if got := say(td("b", 2)); !slices.Contains(got, "row 2") || slices.Contains(got, "column 1") {
+		t.Errorf("next row's cell = %q, want its row only", got)
+	}
+}
+
 // NVDA+Tab and NVDA+Numpad5 speak with OutputReason.QUERY: the states focus
 // drops are kept, in NVDA's State order, "not selected" is never said, and a
 // table says its size.

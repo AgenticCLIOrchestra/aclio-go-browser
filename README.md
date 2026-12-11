@@ -1499,8 +1499,41 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
 - NVDA+Shift+B and NVDA+Control+F1 speak in on-demand speech mode; NVDA+Shift+D and NVDA+Alt+S change their setting
   silently there (their scripts aren't `speakOnDemand`). All four work in every mode, and in NVDA's message windows and
   a JavaScript dialog, and keep the key from the page.
-- **NVDA+B** (`speakForeground`) isn't simulated: it reads every object in the browser window, Chrome's own toolbars
-  and tabs included, which the simulation doesn't have.
+- **NVDA+B** (`speakForeground`, "Reads all controls in the active window"; `session/foreground.go`) reads the
+  foreground window's objects with say all over objects (`SayAllHandler.readObjects`, `startedFromScript`): the window,
+  then its descendants depth first through `simpleFirstChild` / `simpleNext` (the simple walk, layout objects skipped,
+  whatever simple review mode is), each spoken as NVDA speaks an object for `OutputReason.SAYALL`
+  (`preset.NVDASayAllObject`: name, role, value, states, description, … as focus speaks them, an edit's line instead
+  of its value, but no "focused", "not selected" or table size, and a math object's role left out), through symbol
+  processing and the speech mode. As each object's speech starts the navigator object moves to it, so the next key
+  cuts it off, as any say all, the navigator object on the last object reached; a key in the same batch, before any of
+  it was heard, leaves it where it was. In off and beeps speech mode the first object's speech is dropped (beeps: one
+  beep) and the walk stalls, nothing moved; NVDA+X still repeats that speech. It speaks in on-demand mode
+  (`speakOnDemand`), in every mode NVDA takes keys in. The foreground window is:
+  - **Chrome's**, on a page: the simulation has no objects for Chrome's own frame (toolbars, tabs), which object
+    navigation leaves out too, so it reads from the page's document root on (browse mode gives the root no text content;
+    in focus mode NVDA would read its line at the caret, which isn't simulated), as
+    NVDA+Numpad2 walks into it (text leaves are objects too); the result says so.
+  - **NVDA's own windows** (its settings dialog and the message boxes it opens, its message windows and Log Viewer,
+    Elements List, Find dialog and "0 matches" box, Exit dialog, "Factory Defaults Restored" box, screen curtain
+    warning) and Windows' **Open** dialog: the window itself, then its
+    controls in tab order, each after the containers it is in (a property page, a grouping, a list with its items,
+    the Elements List's tree with its shown items) and, in a message box, the message as a text object of its own
+    ("0 matches dialog text … not found", "text … not found", "OK button"); disabled buttons say "unavailable". The
+    Open dialog has only its simulated controls (File name, Open, Cancel). The navigator object isn't simulated in
+    these windows: it doesn't move.
+  - **NVDA's menu**, while it is open: NVDA shows it as a popup (`#32768`) after `prePopup` raises its hidden main frame,
+    and a popup never becomes the foreground window, so NVDA reads that frame, not the menu. The simulation has no
+    objects for the frame: nothing is read, and the result says so.
+  - **A JavaScript dialog**: its own objects (the dialog, its message but in a prompt, its field, its buttons). In
+    Chrome the dialog is tab-modal inside the browser window, which stays the foreground object; the simulation has
+    none of that window's other objects, and the result says so.
+
+  A list or tree item's level goes first only when it differs from the last one said, and a table cell says its row
+  and column as they changed, carried from object to object and on to the focus speech after it (`oldTreeLevel`,
+  `oldRowNumber`, `oldColumnNumber`). An object with nothing to speak would stop the walk (NVDA prefixes its callback
+  only to non-empty speech).
+  VoiceOver hears none of it: NVDA+B is NVDA's own key and never reaches the page.
 
 **NVDA+F1** (`navigatorObject_devInfo`, Tools; `session/devinfo.go`) logs developer info for the navigator object and
 opens NVDA's **Log Viewer** on it, in any mode with a page. VoiceOver hears none of it.
@@ -2980,8 +3013,7 @@ An NVDA+ key, in any mode, does what NVDA does with it (`inputCore.executeGestur
 NVDA's bindings (the descriptions input help has, the laptop layout's keys, and the one key NVDA binds with no
 description, NVDA+Control+F2):
 - **Bound, but not simulated:** nothing happens, and the key doesn't reach the page ("NVDA command not simulated").
-  Of the global information keys, that's NVDA+B (see above); NVDA+Shift+B, NVDA+Control+F1, NVDA+Shift+D and
-  NVDA+Alt+S speak NVDA's message, and NVDA+F1 opens the Log Viewer. Of the Tools keys, NVDA+Control+Shift+F1
+  All the global information keys are simulated (see above). Of the Tools keys, NVDA+Control+Shift+F1
   (`log_markStartThenCopy`, marking the end of NVDA's log as the start of a fragment to copy) isn't simulated: the
   simulation keeps no log but NVDA+F1's entry. NVDA+Control+Escape toggles the screen curtain, with its warning dialog
   (see above). Of the configuration keys, NVDA+Control+S (Select Synthesizer) isn't simulated, its result saying why

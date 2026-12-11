@@ -309,6 +309,26 @@ func NVDAReportFocus(loc *nvdalocale.Locale, s *NVDASettings, cur *FocusedElemen
 	return announceElementNVDAAs(loc, settingsOrDefaults(s), e, nil, true)
 }
 
+// NVDASayAllObject is what NVDA says for obj as its say all over objects
+// reads it (NVDA+B, speakForeground: sayAll's _ObjectsReader speaks each
+// object with OutputReason.SAYALL), in locale loc under settings s: obj
+// alone, without the ancestors focus enters, with what focus speech allows
+// (getObjectSpeech: no table size, which only a query allows; an edit's
+// line instead of its value), and the states processAndLabelStates keeps
+// for a reason that is neither FOCUS nor QUERY: no "focused", no "not
+// selected". A math object's role is left out (getPropertiesSpeech), its
+// MathCAT speech kept. A list or tree item's level goes first when it
+// differs from obj.LastTreeLevel (with obj.TrackTreeLevel), and a table
+// cell (obj.TableCell) says its row and column as they changed from *cell,
+// which is updated, when cell isn't nil. It is nil for nil or an ignored
+// element.
+func NVDASayAllObject(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElement, cell *NVDATableCellState) []string {
+	if obj == nil || obj.Ignored {
+		return nil
+	}
+	return announceElementNVDAWith(loc, settingsOrDefaults(s), elementOf(obj), nil, nvdaSayAll, cell)
+}
+
 // NVDAReportFocusCell is the table cell NVDA last spoke, st before, once it
 // has said NVDAReportFocus(cur): with a table size said, NVDA forgets the
 // table (getPropertiesSpeech sets _speechState.oldTableID to None), so the
@@ -869,7 +889,7 @@ func NVDATreeLevelAfter(s *NVDASettings, cur *FocusedElement, last *int) *int {
 // cell, when not nil, is the table cell NVDA last spoke, which a table
 // cell's place is said after, and is updated.
 func announceElementNVDA(loc *nvdalocale.Locale, s NVDASettings, e element, before *element, cell *NVDATableCellState) []string {
-	return announceElementNVDAWith(loc, s, e, before, false, cell)
+	return announceElementNVDAWith(loc, s, e, before, nvdaFocus, cell)
 }
 
 // announceElementNVDAAs is announceElementNVDA, for a query (NVDA's
@@ -879,17 +899,23 @@ func announceElementNVDA(loc *nvdalocale.Locale, s NVDASettings, e element, befo
 // table says its size (rowAndColumnCountNVDA). The description, keyboard shortcut and position (index and level) are left
 // out when s turns them off (getObjectPropertiesSpeech's allowProperties).
 func announceElementNVDAAs(loc *nvdalocale.Locale, s NVDASettings, e element, before *element, query bool) []string {
-	return announceElementNVDAWith(loc, s, e, before, query, nil)
+	reason := nvdaFocus
+	if query {
+		reason = nvdaQuery
+	}
+	return announceElementNVDAWith(loc, s, e, before, reason, nil)
 }
 
-// announceElementNVDAWith is announceElementNVDAAs, saying where a table
-// cell is when cell is set (the table cell NVDA last spoke, then updated):
-// its row's and column's headers and numbers, as they changed, after the
-// description and keyboard shortcut (getPropertiesSpeech).
-func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, before *element, query bool, cell *NVDATableCellState) []string {
+// announceElementNVDAWith is announceElementNVDAAs for reason (nvdaFocus,
+// nvdaQuery or nvdaSayAll), saying where a table cell is when cell is set
+// (the table cell NVDA last spoke, then updated): its row's and column's
+// headers and numbers, as they changed, after the description and keyboard
+// shortcut (getPropertiesSpeech).
+func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, before *element, reason nvdaReason, cell *NVDATableCellState) []string {
 	if e.ignored {
 		return nil
 	}
+	query := reason == nvdaQuery
 	r := roleOfNVDA(e)
 	var place []string
 	numbered := false
@@ -916,14 +942,13 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 	if slices.Contains(nvdaSilentValueRoles, r.kind) || value == e.name || navigable {
 		value = ""
 	}
-	if query || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (e.name == "" && value == "" && !numbered) {
+	// Say all leaves math's role out (getPropertiesSpeech, for CARET and
+	// SAYALL): its MathCAT speech follows.
+	if (query || !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (e.name == "" && value == "" && !numbered)) &&
+		(reason != nvdaSayAll || r.kind != "MATH") {
 		out = appendNonEmpty(out, roleWordNVDA(loc, e, r))
 	}
 	out = appendNonEmpty(out, value)
-	reason := nvdaFocus
-	if query {
-		reason = nvdaQuery
-	}
 	out = append(out, stateWordsNVDA(loc, s, e, r, reason)...)
 	// An aria-description is read as an annotation even with descriptions
 	// off (getObjectPropertiesSpeech's descriptionFrom, with
@@ -1192,6 +1217,10 @@ const (
 	// nvdaQuery: the user asked for it, NVDA+Tab or NVDA+Numpad5
 	// (OutputReason.QUERY).
 	nvdaQuery
+	// nvdaSayAll: say all over objects reads it (OutputReason.SAYALL,
+	// NVDA+B): focus's rules, but no "not selected", which only focus (or
+	// a change on the focus) says.
+	nvdaSayAll
 )
 
 // stateWordsNVDA are e's states as NVDA speaks them for reason, ordered by
@@ -1238,7 +1267,7 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 		switch {
 		case selected && (change || query || !slices.Contains(silentWhenSelected, r.kind)):
 			add(2, "selected")
-		case !selected && !query && slices.Contains(negativeWhenNot, r.kind):
+		case !selected && (reason == nvdaFocus || change) && slices.Contains(negativeWhenNot, r.kind):
 			add(2, "not selected")
 		}
 	}

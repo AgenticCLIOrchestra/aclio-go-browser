@@ -15,7 +15,7 @@ import (
 // the time and date, the focused element's shortcut key, and the location
 // of the text at the caret and review cursor, the battery status, the
 // program's name and the audio ducking and sound split cycles; NVDA+B
-// isn't simulated.
+// reading the page's objects.
 func TestE2EGlobalInfoCommands(t *testing.T) {
 	e2e(t)
 	saved := clock
@@ -92,8 +92,11 @@ func TestE2EGlobalInfoCommands(t *testing.T) {
 	if want := []string{edgesOf(t, b, "h1")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA+Shift+NumpadDecimal pressed again: NVDA %q, want the navigator object's edges, %q", got, want)
 	}
-	if nvda, _, results := browseStep(t, b, press("NVDA+b")); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "not simulated") {
-		t.Errorf("NVDA+B: NVDA %q, results %q", nvda, results)
+	// NVDA+B reads the page's objects (say all over objects, see
+	// TestE2ESpeakForeground); VoiceOver hears nothing of it.
+	if nvda, vo, results := browseStep(t, b, press("NVDA+b")); len(nvda) < 2 || nvda[0] != "Doc" || nvda[1] != "document" || len(vo) != 0 ||
+		len(results) != 1 || !strings.Contains(results[0], "say all over objects") {
+		t.Errorf("NVDA+B: NVDA %q (VoiceOver %q), results %q", nvda, vo, results)
 	}
 	// A key NVDA has no command for reaches the page without the NVDA key,
 	// in browse mode too: with it, H is no character browse mode traps.
