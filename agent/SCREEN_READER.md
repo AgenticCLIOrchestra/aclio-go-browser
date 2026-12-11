@@ -218,6 +218,35 @@ empty New Tab page, focus in the address bar). Control+N and Control+Shift+N
 (a new window) aren't simulated: the result says so. VoiceOver says nothing
 for the address bar; it hears the page that loads after Enter.
 
+Chrome's find bar works as on Windows: Control+F opens it (in browse mode as
+in focus mode, where NVDA+Control+F reaches Chrome as Control+F), and NVDA
+says "Find", "edit", then your last search, "selected", or "blank". Type to
+search the page as you type: NVDA hears the match count each time it changes
+("1 of 3", or "No results"). Enter, F3 or Control+G go to the next match,
+Shift+Enter, Shift+F3 or Control+Shift+G to the previous one. Escape closes
+it: the match is left selected in the page (a link holding it gets focus),
+and NVDA reads focus coming back to the document. Up, Down, PageUp, PageDown
+and Control+Home or End scroll the page while you stay in the bar, and
+Control+Enter closes it and clicks a link holding the match (the last
+search is kept). The page gets none of your other
+keys while you are in the find bar, and NVDA's browse mode keys don't work
+there.
+
+Chrome's context menu opens when you press the Applications key (ContextMenu)
+or Shift+F10 and the page doesn't cancel its contextmenu event (in browse
+mode NVDA first focuses what its cursor is on). It is the menu for what is
+focused: a link (Open link in new tab, …), a text field (Cut, Copy, Paste, …)
+or the page (Back, Forward, Reload, …). NVDA stops speaking and says the
+first item, its name, shortcut and underlined letter ("Back Alt plus Left
+Arrow", "b"). Up and Down arrow (Home, End) move between items, a letter
+picks an item, Enter chooses one, and Escape closes the menu, NVDA reading
+focus coming back to the document (it stays in browse mode). Back, Forward,
+Reload, Copy, Paste and Open link in new tab (a background tab) work; the
+others say they aren't simulated. A page with its own menu (it cancels
+contextmenu) gets no Chrome menu: the result says which happened. VoiceOver
+says nothing of the find bar or this menu, and Meta+f / Meta+g aren't Chrome's
+find keys here.
+
 Chrome's Mac keys work too, as for a VoiceOver user on a Mac (write Command
 as Meta): Meta+BracketLeft / Meta+BracketRight (Command+[ / Command+]) go
 back / forward, Meta+r reloads and Meta+Shift+r reloads ignoring the cache,
@@ -423,7 +452,8 @@ key, punctuation spoken in full ("<" is "shift plus comma", "!" "shift plus
 1"), and says the character a key types only when the key has no command:
 in browse mode every character key has one. An NVDA+ key NVDA has no command for
 reaches the page without the NVDA key, which NVDA keeps: NVDA+H in a text
-field types "h", and NVDA+Control+F reaches the page as Control+F. In focus
+field types "h", and NVDA+Control+F reaches the page as Control+F (which
+opens Chrome's find bar). In focus
 mode browse mode's own NVDA+ keys (NVDA+V, NVDA+Control+F, NVDA+F3,
 NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space and
 NVDA+Control+Alt+arrows) are such keys. NVDA's own windows (its

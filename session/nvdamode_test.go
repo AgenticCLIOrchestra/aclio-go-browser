@@ -86,10 +86,12 @@ func TestOneKeyPassThrough(t *testing.T) {
 	if handled, _, _ := nvdaKey(b, "Tab"); handled || NVDAMode(b) != action.NVDAModeFocus {
 		t.Errorf("after the key: handled %v, mode %q, want Focus", handled, NVDAMode(b))
 	}
-	// Chrome's address bar, new tab, home and new window keys are passed on
-	// to Chrome as its other keys (perform presses them, browserkeys.go),
-	// and so is a key typed in the address bar (omnibox.go).
-	for _, k := range []string{"Control+l", "Alt+d", "F6", "Shift+F6", "Control+t", "Control+Shift+t", "Alt+Home", "Control+n", "Control+Shift+n"} {
+	// Chrome's address bar, new tab, home, new window, find bar and context
+	// menu keys are passed on to Chrome as its other keys (perform presses
+	// them, browserkeys.go), and so is a key typed in the address bar
+	// (omnibox.go).
+	for _, k := range []string{"Control+l", "Alt+d", "F6", "Shift+F6", "Control+t", "Control+Shift+t", "Alt+Home", "Control+n", "Control+Shift+n",
+		"Control+f", "F3", "Shift+F3", "Control+g", "Control+Shift+g", "Shift+F10", "ContextMenu"} {
 		if err := setNVDAMode(b, action.NVDAModeOneKeyPass); err != nil {
 			t.Fatal(err)
 		}
@@ -280,6 +282,12 @@ func TestInputHelp(t *testing.T) {
 		{"Alt+Home", []string{"alt plus home"}},
 		{"Control+n", []string{"ctrl plus n"}},
 		{"Control+Shift+n", []string{"ctrl plus shift plus n"}},
+		// And the find bar keys (chromeui.go).
+		{"Control+f", []string{"ctrl plus f"}},
+		{"F3", []string{"f 3"}},
+		{"Shift+F3", []string{"shift plus f 3"}},
+		{"Control+g", []string{"ctrl plus g"}},
+		{"Control+Shift+g", []string{"ctrl plus shift plus g"}},
 		// The NVDA key alone is "NVDA" too (mainKeyName).
 		{"Insert", []string{"NVDA"}},
 		{"NVDA", []string{"NVDA"}},

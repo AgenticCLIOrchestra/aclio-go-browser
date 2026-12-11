@@ -381,6 +381,9 @@ func jsDialogElement(jd *jsDialog) *preset.FocusedElement {
 	if jd.kind == fileChooserKind {
 		return fileChooserElement(jd)
 	}
+	if jd.kind == findBarKind {
+		return findBarElement(jd) // Chrome's find bar (see chromeui.go)
+	}
 	dialog := []preset.ContextItem{{Role: "dialog", Name: jd.title, Description: jd.message}}
 	if jd.kind == "prompt" {
 		// Chrome's MessageBoxView hides the message from assistive technology
@@ -1038,6 +1041,12 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 	if jd.kind == fileChooserKind {
 		what, field = "The Open dialog", "its File name field"
 		typed, empty = what+": typed into its File name field; Enter presses Open with that name.", what+"'s File name field is empty."
+		silentVO = true
+	}
+	// Nor of Chrome's find bar (see chromeui.go).
+	if jd.kind == findBarKind {
+		what, field = "Chrome's find bar", "it"
+		typed, empty = what+": typed into it.", what+" is empty."
 		silentVO = true
 	}
 	kind := editKindOf(k)

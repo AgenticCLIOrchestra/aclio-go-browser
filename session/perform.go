@@ -212,8 +212,10 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		if voTakesTyping(b) {
 			return typeThroughVoiceOverKeys(b, text) // VoiceOver's Find or label field, or single-key Quick Nav
 		}
-		if omniboxFocused(b) {
-			return typeIntoOmnibox(b, a.Type, text) // Chrome's address bar has the keys (omnibox.go)
+		if chromeTakesKeys(b) {
+			// Chrome's address bar, find bar or context menu has the keys
+			// (omnibox.go, chromeui.go).
+			return typeIntoOmnibox(b, a.Type, text)
 		}
 		if !nvdaTakesKeys(b) {
 			return nil, typeInField(b, text)
@@ -278,10 +280,19 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		// NVDA lets through to Chrome (see browserkeys.go), the Mac's
 		// Command keys too, pressed on the page as Meta.
 		pressed, echoKey = commandAsMeta(pressed), commandAsMeta(echoKey)
+		// Chrome's open context menu has every key, its accelerators
+		// included (see chromeui.go).
+		if chromeMenuOpen(b) {
+			return chromeMenuKey(b, echoKey, result)
+		}
 		if c, ok := browserKey(pressed); ok {
 			return pressBrowserKey(b, c, pressed, echoKey, result)
 		}
-		// Chrome's address bar, focused, has the other keys (see omnibox.go).
+		// Chrome's address bar or find bar, focused, has the other keys (see
+		// omnibox.go, chromeui.go).
+		if findBarFocused(b) {
+			return findBarKey(b, echoKey, result)
+		}
 		if omniboxFocused(b) {
 			return omniboxKey(b, echoKey, result)
 		}

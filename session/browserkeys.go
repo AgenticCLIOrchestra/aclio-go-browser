@@ -14,7 +14,10 @@ import (
 // the keys that move focus out of the page or open a tab: Control+L, Alt+D
 // and F6 / Shift+F6 (its address bar, see omnibox.go), Control+T (a new
 // tab), Control+Shift+T (the last closed tab again) and Alt+Home (the home
-// page); Control+N and Control+Shift+N (a new window) aren't simulated.
+// page); Control+N and Control+Shift+N (a new window) aren't simulated; and
+// the keys that open Chrome's find bar (Control+F, F3, Control+G and their
+// Shift forms) and its context menu (the Applications key, Shift+F10), see
+// chromeui.go.
 // NVDA binds none of them, in any mode (nvdaGlobalCommandDocs,
 // nvdaBrowseCommandDocs), so they go through it to Chrome, which performs
 // them itself (chrome/browser/ui/accelerator_table.cc's kAcceleratorMap).
@@ -35,10 +38,13 @@ import (
 // IDC_NEW_WINDOW and IDC_NEW_INCOGNITO_WINDOW among them; not IDC_BACK,
 // IDC_FORWARD, IDC_RELOAD, IDC_RELOAD_BYPASSING_CACHE, IDC_SELECT_TAB_0 …
 // 7, IDC_SELECT_LAST_TAB, IDC_FOCUS_LOCATION, IDC_FOCUS_NEXT_PANE,
-// IDC_FOCUS_PREVIOUS_PANE or IDC_HOME). The chromium reference doesn't hold
-// accelerator_table.cc, so the address bar, new tab and home keys are
-// Chrome's documented Windows shortcuts (medium confidence). With focus in
-// the address bar the page sees no key at all.
+// IDC_FOCUS_PREVIOUS_PANE, IDC_HOME, IDC_FIND, IDC_FIND_NEXT or
+// IDC_FIND_PREVIOUS). The chromium reference doesn't hold
+// accelerator_table.cc, so the address bar, new tab, home and find keys are
+// Chrome's documented Windows shortcuts (medium confidence). The context
+// menu keys are no accelerators: the page gets them, and Chromium's renderer
+// fires its contextmenu event, which Chrome's menu waits on. With focus in
+// the address bar or the find bar the page sees no key at all.
 //
 // Chrome's Mac keys are here too, for the VoiceOver user (VoiceOver runs on
 // macOS, with Chrome's Mac keys): Command+[ / Command+] (back / forward),
@@ -81,6 +87,10 @@ const (
 	cmdHome                                        // IDC_HOME
 	cmdNewWindow                                   // IDC_NEW_WINDOW
 	cmdNewIncognito                                // IDC_NEW_INCOGNITO_WINDOW
+	cmdFind                                        // IDC_FIND
+	cmdFindNext                                    // IDC_FIND_NEXT
+	cmdFindPrev                                    // IDC_FIND_PREVIOUS
+	cmdContextMenu                                 // the context menu key: the page's contextmenu event, then Chrome's menu
 )
 
 // browserKeyCmd is what a browser key does: its command, and for
@@ -117,11 +127,14 @@ func (c browserKeyCmd) reserved() bool {
 // Shift+F6 (the next / previous pane: the address bar or the page),
 // Control+T (a new tab), Control+Shift+T (reopen the last closed tab),
 // Alt+Home (the home page), Control+N and Control+Shift+N (a new window, an
-// Incognito one). Control+Numpad1 … 9 aren't here: with Num Lock off
-// (as the session starts) the numpad sends End, arrow keys and so on, which
-// Chrome doesn't bind, and with it on numLockPress already turns them into
-// Control+1 … 9. The Mac's Command keys (Meta, or Command / Cmd) are
-// macBrowserKey's.
+// Incognito one); Control+F (the find bar), F3 and Control+G (its next
+// match), Shift+F3 and Control+Shift+G (its previous match), the
+// Applications key (Shift too) and Shift+F10 (the context menu).
+// Control+Numpad1 … 9 aren't here: with Num Lock off (as the session
+// starts) the numpad sends End, arrow keys and so on, which Chrome doesn't
+// bind, and with it on numLockPress already turns them into Control+1 … 9.
+// The Mac's Command keys (Meta, or Command / Cmd) are macBrowserKey's:
+// Command+F and Command+G aren't among them.
 func browserKey(s string) (browserKeyCmd, bool) {
 	k := parseKey(s)
 	if k.nvda || k.vo || k.fn || k.numLock {
@@ -150,6 +163,10 @@ func browserKey(s string) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdReload}, true
 		case "f6":
 			return browserKeyCmd{cmd: cmdNextPane}, true
+		case "f3":
+			return browserKeyCmd{cmd: cmdFindNext}, true
+		case "contextmenu":
+			return browserKeyCmd{cmd: cmdContextMenu}, true
 		}
 	case !k.ctrl && k.shift:
 		switch base {
@@ -157,6 +174,10 @@ func browserKey(s string) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdReloadIgnoreCache}, true
 		case "f6":
 			return browserKeyCmd{cmd: cmdPrevPane}, true
+		case "f3":
+			return browserKeyCmd{cmd: cmdFindPrev}, true
+		case "f10", "contextmenu":
+			return browserKeyCmd{cmd: cmdContextMenu}, true
 		}
 	case k.ctrl && k.shift:
 		switch base {
@@ -168,6 +189,8 @@ func browserKey(s string) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdRestoreTab}, true
 		case "n", "keyn":
 			return browserKeyCmd{cmd: cmdNewIncognito}, true
+		case "g", "keyg":
+			return browserKeyCmd{cmd: cmdFindPrev}, true
 		}
 	case k.ctrl:
 		switch base {
@@ -179,6 +202,10 @@ func browserKey(s string) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdNewTab}, true
 		case "n", "keyn":
 			return browserKeyCmd{cmd: cmdNewWindow}, true
+		case "f", "keyf":
+			return browserKeyCmd{cmd: cmdFind}, true
+		case "g", "keyg":
+			return browserKeyCmd{cmd: cmdFindNext}, true
 		case "f5":
 			return browserKeyCmd{cmd: cmdReloadIgnoreCache}, true
 		case "tab", "pagedown":
@@ -271,15 +298,19 @@ func commandAsMeta(s string) string {
 // echoes it in a field), after NVDA let it through with result (nil for
 // nothing to say). A key the page can cancel goes to the page first, and
 // Chrome acts only when its keydown wasn't cancelled; with focus in Chrome's
-// address bar the page doesn't see it.
+// address bar or find bar the page doesn't see it. The context menu keys are
+// pressContextMenuKey's (chromeui.go).
 func pressBrowserKey(b *Browser, c browserKeyCmd, key, echoKey string, result *string) (*string, error) {
+	if c.cmd == cmdContextMenu {
+		return pressContextMenuKey(b, key, echoKey, result)
+	}
 	report := func(msg string) (*string, error) {
 		if result != nil {
 			msg = *result + " " + msg
 		}
 		return &msg, nil
 	}
-	if !c.reserved() && !omniboxFocused(b) {
+	if !c.reserved() && !nativeUIOpen(b.nvda) {
 		page := b.active
 		var kd keydownSeen
 		if err := pressInField(b, echoKey, func() error {
@@ -335,6 +366,8 @@ func (c browserKeyCmd) verb() string {
 		return "focus its address bar"
 	case cmdHome:
 		return "go to its home page"
+	case cmdFind, cmdFindNext, cmdFindPrev:
+		return "open its find bar"
 	}
 	return "act"
 }
@@ -405,6 +438,8 @@ func runBrowserCommand(b *Browser, c browserKeyCmd) (string, error) {
 		return "Chrome would open a new window (Control+N), which isn't simulated: nothing happened.", nil
 	case cmdNewIncognito:
 		return "Chrome would open a new Incognito window (Control+Shift+N), which isn't simulated: nothing happened.", nil
+	case cmdFind, cmdFindNext, cmdFindPrev:
+		return findCommand(b, c) // its find bar (chromeui.go)
 	// The others, when they do something, take focus to the page or to
 	// another tab: out of the address bar, what follows heard as usual (see
 	// omnibox.go).

@@ -1,0 +1,278 @@
+package session
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// Chrome's find bar and context menu (chromeui.go): the menus' table, which
+// items are enabled, NVDA's speech for a menu item (focus entering the menu
+// cancelling its speech) and for the find bar's field and match count, the
+// menu's keys, and NVDA's own keys there.
+func TestChromeUI(t *testing.T) {
+	t.Run("menus", func(t *testing.T) {
+		acts := map[chromeMenuKind][]chromeMenuAction{}
+		for kind, items := range chromeMenus {
+			if len(items) == 0 || chromeMenuWhat[kind] == "" {
+				t.Errorf("%s: no items or no name", kind)
+			}
+			for _, it := range items {
+				name, mnemonic := chromeMenuItemName(it)
+				if name == "" || strings.Contains(name, "&") || mnemonic == "" && strings.Contains(it.label, "&") {
+					t.Errorf("%s: %q: name %q, mnemonic %q", kind, it.label, name, mnemonic)
+				}
+				if it.act == ctxNotSimulated && it.what == "" {
+					t.Errorf("%s: %q isn't simulated, and doesn't say what Chrome would do", kind, it.label)
+				}
+				if it.act != ctxNotSimulated {
+					acts[kind] = append(acts[kind], it.act)
+				}
+			}
+		}
+		// The items the simulation runs: Back, Forward, Reload, Copy, Paste
+		// and Open link in new tab.
+		want := map[chromeMenuKind][]chromeMenuAction{
+			ctxPage:      {ctxBack, ctxForward, ctxReload},
+			ctxLink:      {ctxOpenLinkNewTab},
+			ctxEditable:  {ctxCopy, ctxPaste},
+			ctxSelection: {ctxCopy},
+		}
+		if !reflect.DeepEqual(acts, want) {
+			t.Errorf("simulated items %v, want %v", acts, want)
+		}
+		if got, _ := chromeMenuItemName(chromeMenus[ctxPage][0]); got != "Back Alt+Left Arrow" {
+			t.Errorf("Back's name: %q", got)
+		}
+	})
+
+	t.Run("enabled", func(t *testing.T) {
+		// No history: Back and Forward are disabled, the menu opens on Reload.
+		m := newChromeMenu(contextMenuTarget{Kind: "page"}, false, false, false)
+		if name, _ := chromeMenuItemName(m.items[m.sel]); name != "Reload Ctrl+R" {
+			t.Errorf("page menu opens on %q", name)
+		}
+		// Up arrow wraps to the last item, Down arrow from it skips Back and
+		// Forward.
+		m.sel = chromeMenuStep(m, -1)
+		if name, _ := chromeMenuItemName(m.items[m.sel]); name != "Inspect" {
+			t.Errorf("Up arrow from the first: %q", name)
+		}
+		m.sel = chromeMenuStep(m, 1)
+		if name, _ := chromeMenuItemName(m.items[m.sel]); name != "Reload Ctrl+R" {
+			t.Errorf("Down arrow from the last: %q", name)
+		}
+		if chromeMenuEdge(m, false) != 2 || chromeMenuEdge(m, true) != len(m.items)-1 {
+			t.Errorf("Home %d, End %d", chromeMenuEdge(m, false), chromeMenuEdge(m, true))
+		}
+		// With a previous page, Back is first.
+		if m := newChromeMenu(contextMenuTarget{Kind: "page"}, true, false, false); m.sel != 0 || m.enabled[1] {
+			t.Errorf("with history: selected %d, Forward enabled %v", m.sel, m.enabled[1])
+		}
+		// A field: Cut and Copy want a selection, Paste the clipboard.
+		m = newChromeMenu(contextMenuTarget{Kind: "editable"}, true, true, false)
+		for i, it := range m.items {
+			wantOn := it.needs == needsNothing
+			if m.enabled[i] != wantOn {
+				t.Errorf("field menu, nothing selected, empty clipboard: %q enabled %v", it.label, m.enabled[i])
+			}
+		}
+		m = newChromeMenu(contextMenuTarget{Kind: "editable", Selected: true}, false, false, true)
+		for i, it := range m.items {
+			if !m.enabled[i] {
+				t.Errorf("field menu, text selected and on the clipboard: %q disabled", it.label)
+			}
+		}
+		// A link's menu, and an unknown kind the page's.
+		if m := newChromeMenu(contextMenuTarget{Kind: "link", Href: "http://x/"}, false, false, false); m.kind != ctxLink || m.href != "http://x/" || m.sel != 0 {
+			t.Errorf("link menu: %+v", m)
+		}
+		if m := newChromeMenu(contextMenuTarget{Kind: "other"}, false, false, false); m.kind != ctxPage {
+			t.Errorf("unknown kind: %s", m.kind)
+		}
+	})
+
+	t.Run("menu speech", func(t *testing.T) {
+		m := newChromeMenu(contextMenuTarget{Kind: "link"}, false, false, false)
+		fe := chromeMenuElement(m)
+		s := preset.NVDADefaults()
+		if got, want := preset.AnnounceNVDA(nil, &s, fe, nil), []string{"Open link in new tab", "t"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("entering the menu: NVDA said %q, want %q", got, want)
+		}
+		if _, cancelled := preset.NVDAFocusCancel(&s, fe, nil); !cancelled {
+			t.Error("focus entering the menu doesn't cancel NVDA's speech")
+		}
+		prev := fe
+		m.sel = chromeMenuStep(m, 1)
+		fe = chromeMenuElement(m)
+		if got, want := preset.AnnounceNVDA(nil, &s, fe, prev), []string{"Open link in new window", "w"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("the next item: NVDA said %q, want %q", got, want)
+		}
+		if _, cancelled := preset.NVDAFocusCancel(&s, fe, prev); cancelled {
+			t.Error("moving inside the menu cancels NVDA's speech")
+		}
+	})
+
+	t.Run("menu keys", func(t *testing.T) {
+		b := &Browser{}
+		b.announcer = &announcer{nvda: nvdaOf(b)}
+		st := b.nvda
+		open := func() {
+			st.chromeMenu = newChromeMenu(contextMenuTarget{Kind: "link", Href: "http://x/"}, false, false, false)
+			b.announcer.said = nil
+		}
+		key := func(k string) (string, []string) {
+			b.announcer.said = nil
+			msg, err := chromeMenuKey(b, k, nil)
+			if err != nil {
+				t.Fatalf("%s: %v", k, err)
+			}
+			return *msg, preset.NVDASaid(b.announcer.said)
+		}
+		open()
+		for _, c := range []struct {
+			key  string
+			want []string
+		}{
+			{"ArrowDown", []string{"Open link in new window", "w"}},
+			{"End", []string{"Inspect", "n"}},
+			{"ArrowDown", []string{"Open link in new tab", "t"}},
+			{"ArrowUp", []string{"Inspect", "n"}},
+			{"Home", []string{"Open link in new tab", "t"}},
+		} {
+			if msg, said := key(c.key); !reflect.DeepEqual(said, c.want) || st.chromeMenu == nil || !strings.Contains(msg, "moved to") {
+				t.Errorf("%s: NVDA said %q, want %q (%q)", c.key, said, c.want, msg)
+			}
+		}
+		if msg, said := key("ArrowRight"); len(said) != 0 || st.chromeMenu == nil || !strings.Contains(msg, "no submenu") {
+			t.Errorf("ArrowRight: %q, said %q", msg, said)
+		}
+		if msg, said := key("q"); len(said) != 0 || st.chromeMenu == nil || !strings.Contains(msg, "no enabled item") {
+			t.Errorf("q: %q, said %q", msg, said)
+		}
+		// An item not simulated, chosen by its mnemonic, closes the menu.
+		if msg, _ := key("n"); st.chromeMenu != nil || !strings.Contains(msg, "Inspect, which isn't simulated") {
+			t.Errorf("n (Inspect): %q, menu %v", msg, st.chromeMenu)
+		}
+		// Escape closes it; nothing is said without a page.
+		open()
+		if msg, said := key("Escape"); st.chromeMenu != nil || len(said) != 0 || !strings.Contains(msg, "closed its context menu") {
+			t.Errorf("Escape: %q, said %q", msg, said)
+		}
+		if msg, _ := key("ArrowDown"); !strings.Contains(msg, "no longer open") {
+			t.Errorf("a key after Escape: %q", msg)
+		}
+		// Shift+F10 with a menu open goes to the menu (perform asks
+		// chromeMenuOpen before browserKey): it does nothing there.
+		open()
+		if !chromeMenuOpen(b) || !chromeTakesKeys(b) {
+			t.Error("the open menu doesn't take the keys")
+		}
+		if msg, _ := key("Shift+F10"); st.chromeMenu == nil || !strings.Contains(msg, "does nothing") {
+			t.Errorf("Shift+F10 in the menu: %q", msg)
+		}
+		// NVDA in the menu: no browse mode, its report commands report the
+		// item, and other keys go on to the menu.
+		if handled, _, _ := nvdaKey(b, "ArrowDown"); handled {
+			t.Error("ArrowDown in the menu: NVDA kept it")
+		}
+		b.announcer.said = nil
+		handled, result, err := nvdaKey(b, "NVDA+Tab")
+		if err != nil || !handled || result == nil || !strings.Contains(*result, "Chrome's context menu") {
+			t.Errorf("NVDA+Tab in the menu: handled %v, result %v, err %v", handled, result, err)
+		}
+		if got, want := preset.NVDASaid(b.announcer.said), []string{"Open link in new tab", "menu item", "focused", "t"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("NVDA+Tab in the menu: NVDA said %q, want %q", got, want)
+		}
+		if handled, result, _ := nvdaKey(b, "NVDA+Space"); !handled || result == nil || !strings.Contains(*result, "no browse mode document") {
+			t.Errorf("NVDA+Space in the menu: handled %v, result %v", handled, result)
+		}
+		closeChromeUI(b)
+		if chromeMenuOpen(b) {
+			t.Error("closeChromeUI left the menu open")
+		}
+	})
+
+	t.Run("find bar", func(t *testing.T) {
+		for _, c := range []struct {
+			text            string
+			matches, active int
+			want, shown     string
+		}{
+			{"", 0, 0, "", "no count (the field is empty)"},
+			{"zz", 0, 0, "No results", "0/0"},
+			{"a", 3, 1, "1 of 3", "1/3"},
+			{"a", 3, 3, "3 of 3", "3/3"},
+		} {
+			if got := findCountName(c.text, c.matches, c.active); got != c.want {
+				t.Errorf("%q %d/%d: name %q, want %q", c.text, c.active, c.matches, got, c.want)
+			}
+			if got := findCountShown(c.text, c.matches, c.active); got != c.shown {
+				t.Errorf("%q %d/%d: shown %q, want %q", c.text, c.active, c.matches, got, c.shown)
+			}
+		}
+		a := &announcer{nvda: nvdaOf(&Browser{})}
+		jd := &jsDialog{kind: findBarKind, text: []rune("apples"), focus: jsField}
+		jsSelectAll(jd, false)
+		fb := &findBar{field: jd}
+		a.nvda.findBar = fb
+		sayJSDialogControl(a, jd)
+		if got, want := preset.NVDASaid(a.said), []string{"Find", "edit", "selected apples"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("focusing the find bar: NVDA said %q, want %q", got, want)
+		}
+		if dialogWhat(jd) != "Chrome's find bar" {
+			t.Errorf("dialogWhat: %q", dialogWhat(jd))
+		}
+		// The match count: said as it changes, once.
+		a.said = nil
+		fb.matches, fb.active = 2, 1
+		findCountChanged(a, fb)
+		findCountChanged(a, fb)
+		fb.active = 2
+		findCountChanged(a, fb)
+		if got, want := preset.NVDASaid(a.said), []string{"1 of 2", "2 of 2"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("the match count: NVDA said %q, want %q", got, want)
+		}
+		// Typing over the selection is spoken as in any field (the typed
+		// character's echo is findBarKey's), for NVDA alone.
+		a.said = nil
+		msg := jsFieldKey(a, jd, parseKey("x"))
+		if string(jd.text) != "x" || !strings.Contains(msg, "Chrome's find bar: typed into it") {
+			t.Errorf("typing: text %q, %q", string(jd.text), msg)
+		}
+		for _, s := range a.said {
+			if s.VoiceOver {
+				t.Errorf("VoiceOver heard %q in the find bar", s.Text)
+			}
+		}
+		if got := preset.NVDASaid(a.said); !reflect.DeepEqual(got, []string{"selection removed"}) {
+			t.Errorf("typing: NVDA said %q", got)
+		}
+		// NVDA's keys there: focus mode's; NVDA+T and input help as anywhere.
+		for _, c := range []struct {
+			key              string
+			decided, handled bool
+		}{
+			{"h", true, false},
+			{"NVDA+Space", true, true},
+			{"NVDA+t", false, false},
+			{"NVDA+1", false, false},
+			{"NVDA+ArrowUp", true, true},
+		} {
+			decided, handled, msg := chromeUIKeyNVDA(a, a.nvda, parseKey(c.key), 0)
+			if decided != c.decided || handled != c.handled {
+				t.Errorf("%s in the find bar: decided %v, handled %v (%v), want %v, %v", c.key, decided, handled, msg, c.decided, c.handled)
+			}
+		}
+		if !nativeUIOpen(a.nvda) || nativeUIName(a.nvda) != "Chrome's find bar" {
+			t.Errorf("find bar open: %v, %q", nativeUIOpen(a.nvda), nativeUIName(a.nvda))
+		}
+		closeChromeUILocked(a.nvda)
+		if nativeUIOpen(a.nvda) || modeOf(a.nvda) == action.NVDAModeSleep {
+			t.Error("the find bar is still open")
+		}
+	})
+}
