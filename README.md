@@ -297,11 +297,12 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   items come from the page's accessibility tree (iframes included) in DOM order, VoiceOver Utility's default
   ([Web › Navigation](https://support.apple.com/guide/voiceover/navigation-tab-cpvouwebnavigation/mac)): static text,
   and each element read as one item (heading, link, button, image, form control, list item, cell, anything
-  focusable); generic containers and paragraphs give their contents in their place. An image with no name (an `<img>` without alt text, an unlabelled `<svg>`)
-  is no item: "Navigate Images" is "With Descriptions" by default, "VoiceOver navigates only to
-  images with alt text". `Preset.VoiceOverNavigateImages` (`session.SetVoiceOverNavigateImages`) changes it: "never"
-  makes no image an item (an image that takes focus stays one, as any focusable element), "always" makes an image
-  without alt text one too, said as "image" (an `<img alt="">` is presentational to Chromium, never an item). The
+  focusable); generic containers and paragraphs give their contents in their place. An image with no name (an
+  `<img>` without alt text, an unlabelled `<svg>`) is no item: "Navigate Images" is "With Descriptions" by default,
+  "VoiceOver navigates only to images with alt text". `Preset.VoiceOverNavigateImages`
+  (`session.SetVoiceOverNavigateImages`) changes it: "never" makes no image an item (an image that takes focus stays
+  one, as any focusable element), "always" makes an image without alt text one too, said as "image" ("graphic" for an
+  `<svg>` Chromium keeps as `SvgRoot`) (an `<img alt="">` is presentational to Chromium, never an item). The
   rotor's Images list and Quick Nav's G are unchanged by it (Apple doesn't say they change; low confidence).
   "Navigate webpages by" is "DOM order" by default; `Preset.VoiceOverNavigateBy` (`session.SetVoiceOverNavigateBy`)
   set to "grouping items" moves by paragraph-level groups instead (see **Grouping items** below). A list, table, row,
