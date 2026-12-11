@@ -1077,7 +1077,8 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
     timer: the recognition runs once after each later action (a `wait` included, once whatever its length) while the
     Result has focus, not every 1.5 s. A Result whose focus went to one of NVDA's windows (a message window opened from
     it, the settings dialog, …) stops LiveText, and the recognition due then is dropped with the ones after it, as
-    NVDA's `_recognize` drops it; a message window closing gives it focus back and LiveText watches again.
+    NVDA's `_recognize` drops it; a message window closing gives it focus back and LiveText watches again, but the automatic refresh has stopped:
+    nothing is recognised or spoken until it is toggled off and on (or NVDA+R is used again).
     toggleAutomaticRefreshOfRecogResult in the Result schedules a recognition, on or off: turned on, it is recognised
     again from then on, but LiveText only watches from its next focus, so nothing new is spoken until then; turned
     off, the one scheduled still runs, and LiveText, still watching, speaks what NVDA+F5 then brings.

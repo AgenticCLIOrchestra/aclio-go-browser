@@ -131,6 +131,7 @@ type panelChoice struct {
 	voiceDict   bool
 	region      string
 	brailleAuto bool
+	langName    bool // id is a language code, named in loc (languageName)
 }
 
 // featureDefault is a FeatureFlagCombo's default option, behaving as the
@@ -774,7 +775,7 @@ var windowsOCRCtls = []panelCtl{
 		choices: func() []panelChoice {
 			var out []panelChoice
 			for _, lc := range preset.NVDAOCRLanguages {
-				out = append(out, panelChoice{id: languageName(nil, normalizeLang(lc)), raw: true})
+				out = append(out, panelChoice{id: lc, langName: true})
 			}
 			return out
 		}(),
@@ -1117,6 +1118,8 @@ func choiceLabel(loc *nvdalocale.Locale, d *settingsPanel, ch panelChoice) strin
 		return nvdalocale.TF(loc, ch.ctx, ch.id, d.voiceDict)
 	case ch.region != "":
 		return nvdalocale.TNamed(loc, "math", "{lang} ({code})", map[string]string{"lang": ch.id, "code": ch.region})
+	case ch.langName:
+		return languageName(loc, normalizeLang(ch.id))
 	case ch.brailleAuto:
 		return nvdalocale.TNamed(loc, ch.ctx, ch.id, map[string]string{"name": preset.NVDAMathAutoBrailleCode(nvdalocale.Code(loc))})
 	case ch.lc != "":
