@@ -789,6 +789,36 @@ func TestVoiceOverPageLoadInPrompt(t *testing.T) {
 	}
 }
 
+// The prompt says VoiceOver speaks a slow page's progress, and when a preset
+// sets "While a webpage loads" to Play Tone or Do Nothing.
+func TestVoiceOverPageLoadingInPrompt(t *testing.T) {
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, `"40 percent loaded"`) {
+		t.Error("prompt doesn't say VoiceOver speaks a slow page's progress")
+	}
+	if strings.Contains(got, "page loading tone") || strings.Contains(got, "VoiceOver says nothing here") {
+		t.Error("prompt names a non-default page loading setting at the default")
+	}
+	p.VoiceOverPageLoading = preset.VoiceOverPageLoadingPlayTone
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, `VoiceOver plays a tone here, "(sound: page loading tone)"`) {
+		t.Error("prompt doesn't say VoiceOver plays a tone while a page loads")
+	}
+	p.VoiceOverPageLoading = preset.VoiceOverPageLoadingDoNothing
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "While a page loads, VoiceOver says nothing here") {
+		t.Error("prompt doesn't say VoiceOver says nothing while a page loads")
+	}
+}
+
 // The prompt says when a preset sets VoiceOver's punctuation level to All
 // or None, and nothing extra at Some, the default.
 func TestVoiceOverPunctuationInPrompt(t *testing.T) {

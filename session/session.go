@@ -126,7 +126,8 @@ type Browser struct {
 	// (SetVoiceOverHelpTags).
 	voiceOverHelpTags preset.VoiceOverHelpTags
 	// voiceOverLoad is what VoiceOver speaks when a page loads
-	// (SetVoiceOverSpeakSummary, SetVoiceOverAutoSpeak).
+	// and while it loads (SetVoiceOverSpeakSummary, SetVoiceOverAutoSpeak,
+	// SetVoiceOverPageLoading).
 	voiceOverLoad voLoadSettings
 	// voiceOverText are VoiceOver's Verbosity > Text settings (SetVoiceOverPunctuation
 	// and the others; see voverbosity.go).

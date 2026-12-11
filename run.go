@@ -189,6 +189,7 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 		session.SetVoiceOverPhoneticCharacters(b, p.VoiceOverPhoneticCharacters)
 		session.SetVoiceOverSpeakSummary(b, p.VoiceOverSpeakSummary)
 		session.SetVoiceOverAutoSpeak(b, p.VoiceOverAutoSpeak)
+		session.SetVoiceOverPageLoading(b, p.VoiceOverPageLoading)
 		session.SetVoiceOverPunctuationGroups(b, p.VoiceOverPunctuationGroups)
 		session.SetVoiceOverPunctuation(b, p.VoiceOverPunctuation)
 		session.SetVoiceOverTypingEcho(b, p.VoiceOverTypingEcho)

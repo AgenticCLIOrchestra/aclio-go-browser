@@ -169,6 +169,7 @@ type Preset struct {
     VoiceOverPhoneticCharacters bool // Hints > "Append phonetic pronunciation to single characters": "a alpha" (off by default)
     VoiceOverSpeakSummary bool   // a page that loads: VoiceOver counts its headings and links (off by default)
     VoiceOverAutoSpeak bool      // a page that loads: VoiceOver reads it from the top (off by default)
+    VoiceOverPageLoading preset.VoiceOverPageLoading // Web > General > "While a webpage loads": "speak progress" (default), "play tone", "do nothing"
     VoiceOverPunctuation preset.VoiceOverPunctuation // Verbosity > Text > Punctuation: "some" (default), "all", "none", or a custom group's name
     VoiceOverPunctuationGroups []preset.VoiceOverPunctuationGroup // Punctuation > Customize: named groups on a base level, entries "ignore" / "replace" / "remove"
     VoiceOverTypingEcho  preset.VoiceOverTypingEcho  // "While typing speak": "characters and words" (default), "characters", "words", "nothing"
@@ -732,8 +733,27 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     from the top as VO+A reads it, the cursor ending on the last item read.
 
   Apple doesn't state their defaults; both are taken to be off (low confidence), and the agent's prompt says when a
-  preset turns one on. The load percentage VoiceOver speaks while a page loads isn't simulated: the page has loaded
-  when the action ends. VoiceOver speaks only while it is on, after NVDA's own page load (whose browse mode turns it
+  preset turns one on.
+
+  While the page loads, before that, `Preset.VoiceOverPageLoading` (`session.SetVoiceOverPageLoading`), "While a
+  webpage loads", has VoiceOver speak the load's progress, Apple's stated default ("By default, VoiceOver speaks the
+  percentage of the webpage that is loaded"), play a tone (`"play tone"`), or do nothing (`"do nothing"`, the
+  behaviour before this setting). Chromium hands it the progress on the root web area as `AXLoadingProgress` (0 to 1,
+  the tree data's `loading_progress`) and `AXLoaded`
+  ([`ax_platform_node_cocoa.mm`](https://source.chromium.org/chromium/chromium/src/+/main:ui/accessibility/platform/ax_platform_node_cocoa.mm)).
+  VoiceOver says "<N>% loaded" ([users report "90% loaded"](https://applevis.com/forum/macos-mac-apps/fix-safari-issue-90-loaded-90-loaded)),
+  "90 percent loaded" in its feed (medium-low confidence); Play Tone plays "(sound: page loading tone)" (low confidence
+  on the name; WebKit bug 268772's percentage spoken despite Play Tone isn't simulated). How often VoiceOver samples
+  the progress isn't published: taken as once a second from the navigation's start, so a load of a second or less
+  says nothing extra. Each utterance is VoiceOver's alone and cut off by the next and by the load's own speech. The
+  action ends only once the page has loaded, so the progress is rebuilt from the page's Navigation, Paint and Resource
+  Timing (CDP gives no progress number): an approximation of Blink's `ProgressTracker`, 10% at the start, 10% more
+  once the response commits, 20% at DOMContentLoaded, 10% at the first contentful paint, and up to 50% for the
+  requests done of those started (Blink counts their bytes). Only a load that started in the active tab, while
+  VoiceOver was on, without the page putting focus on an element, speaks it; a back or forward from the back/forward
+  cache loads nothing.
+
+  VoiceOver speaks only while it is on, after NVDA's own page load (whose browse mode turns it
   off), so it is heard with a preset whose modes are `Focus` alone, or with NVDA's `EnableOnPageLoad` off. Only a new
   document starts the cursor over: a same-page link moves it to the element the fragment names, a `pushState` route
   keeps it, and another tab has its own. (NVDA follows a same-page link too, reading the target's line: see browse

@@ -1,10 +1,14 @@
 package session
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -290,6 +294,83 @@ func TestE2EVoiceOverPageLoad(t *testing.T) {
 		"bullet", "Apples", "1 of 2", "bullet", "Pears", "2 of 2", "Top", "link", "Go", "button"})
 	if _, vo, results := browseStep(t, b, press("VO+ArrowRight")); !reflect.DeepEqual(vo, []string{voSoundBoundary}) || len(results) != 1 || !strings.Contains(results[0], "last item") {
 		t.Errorf("VO+ArrowRight after reading the page: VoiceOver %q, result %q, want the cursor on the last item", vo, results)
+	}
+}
+
+// A page whose image takes 2.5 s has VoiceOver, at its default "While a
+// webpage loads" (Speak Progress), say "<N> percent loaded" about once a
+// second before the title and "HTML content", each cut off by what comes
+// next; Play Tone plays "(sound: page loading tone)" instead (a sound, not
+// cut off); Do Nothing says neither. A fast page says nothing extra, and
+// NVDA's feed gets none of it.
+func TestE2EVoiceOverPageLoadProgress(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/img":
+			time.Sleep(2500 * time.Millisecond)
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Content-Type", "image/svg+xml")
+			_, _ = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>`))
+		case "/slow":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(`<!doctype html><title>Slow</title><p>Slow page</p><img src="/img" alt="Pic">`))
+		default:
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(`<!doctype html><title>Fast</title><p>Fast page</p>`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/fast")
+	SetNVDAModes(b, []action.NVDAMode{action.NVDAModeFocus})
+	load := func(path string) []preset.Announcement {
+		t.Helper()
+		do(t, b, goTo(srv.URL+path))
+		time.Sleep(200 * time.Millisecond)
+		said := TakeAnnouncements(b)
+		if nvda := preset.NVDASaid(said); len(nvda) != 0 {
+			t.Errorf("loading %s: NVDA %q, want nothing", path, nvda)
+		}
+		var vo []preset.Announcement
+		for _, a := range said {
+			if a.VoiceOver {
+				vo = append(vo, a)
+			}
+		}
+		return vo
+	}
+	// checkLoad checks VoiceOver said what progress accepts, at least
+	// twice, then the title and "HTML content", the progress cut off
+	// (unless it is a sound) and the rest not.
+	checkLoad := func(what string, vo []preset.Announcement, progress func(string) bool, cut bool) {
+		t.Helper()
+		n := len(vo) - 2
+		if n < 2 || vo[n].Text != "Slow" || vo[n+1].Text != "HTML content" || vo[n].VoiceOverCutOff || vo[n+1].VoiceOverCutOff {
+			t.Errorf("%s: VoiceOver %+v, want progress, then the title and \"HTML content\"", what, vo)
+			return
+		}
+		for _, a := range vo[:n] {
+			if !progress(a.Text) || a.VoiceOverCutOff != cut {
+				t.Errorf("%s: progress %q (cut off %v), want cut off %v", what, a.Text, a.VoiceOverCutOff, cut)
+			}
+		}
+	}
+	percent := regexp.MustCompile(`^[0-9]{1,3} percent loaded$`)
+
+	if vo := load("/fast"); len(vo) != 2 || vo[0].Text != "Fast" || vo[1].Text != "HTML content" {
+		t.Errorf("fast load: VoiceOver %+v, want the title and \"HTML content\" alone", vo)
+	}
+	checkLoad("slow load", load("/slow"), percent.MatchString, true)
+
+	SetVoiceOverPageLoading(b, preset.VoiceOverPageLoadingPlayTone)
+	checkLoad("slow load, Play Tone", load("/slow"), func(s string) bool { return s == "(sound: page loading tone)" }, false)
+	if vo := load("/fast"); len(vo) != 2 {
+		t.Errorf("fast load, Play Tone: VoiceOver %+v, want the title and \"HTML content\" alone", vo)
+	}
+
+	SetVoiceOverPageLoading(b, preset.VoiceOverPageLoadingDoNothing)
+	if vo := load("/slow"); len(vo) != 2 || vo[0].Text != "Slow" || vo[1].Text != "HTML content" {
+		t.Errorf("slow load, Do Nothing: VoiceOver %+v, want the title and \"HTML content\" alone", vo)
 	}
 }
 
