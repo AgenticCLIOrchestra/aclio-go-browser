@@ -63,6 +63,19 @@ func TestSpeakForegroundWindows(t *testing.T) {
 	}
 	st.dialog = nil
 
+	// NVDA's menu: the foreground window is the hidden main frame, which the
+	// simulation has no objects for.
+	st.nvdaMenu = &nvdaMenu{path: []int{0}}
+	from = len(a.said)
+	msg, err := speakForegroundKey(a, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := preset.NVDASaid(a.said[from:]); len(got) != 0 || !strings.Contains(msg, "hidden main frame") {
+		t.Errorf("NVDA's menu: NVDA %q, result %q", got, msg)
+	}
+	st.nvdaMenu = nil
+
 	// The JavaScript dialogs and the Open dialog: their own objects.
 	for _, c := range []struct {
 		jd   *jsDialog

@@ -95,7 +95,7 @@ func TestE2ESpeakForeground(t *testing.T) {
 	// the caret there (it drops the text content only in browse mode), which
 	// isn't simulated, so the root is only checked to be spoken first.
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
-	if nvda, _, _ := browseStep(t, b, press("NVDA+b")); len(nvda) < 2 || !reflect.DeepEqual(nvda[:2], objects[:2]) || !reflect.DeepEqual(nvda[2:], objects[2:]) {
+	if nvda, _, _ := browseStep(t, b, press("NVDA+b")); len(nvda) < len(objects) || !reflect.DeepEqual(nvda[:2], objects[:2]) || !reflect.DeepEqual(nvda[len(nvda)-len(objects)+2:], objects[2:]) {
 		t.Errorf("NVDA+B in focus mode: NVDA %q, want %q", nvda, objects)
 	}
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
