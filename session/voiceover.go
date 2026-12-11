@@ -556,10 +556,13 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	// scrolling) and the Quick Nav toggle keeping theirs.
 	if vo := a.vo; !open && chromeFieldFocused(a.nvda) && chord == "" &&
 		(vo == nil || !vo.findOpen && !vo.labelOpen && !vo.keyHelp && !vo.scrolling) {
-		if k.vo || vo != nil && vo.locked && !k.nvda {
+		isVO := k.vo || vo != nil && vo.locked && !k.nvda
+		if isVO && !voGlobalKey(k) {
 			return handled(voChromeFieldKey(a.nvda))
 		}
-		return false, nil, nil
+		if !isVO {
+			return false, nil, nil
+		}
 	}
 	if stopMulti {
 		// VoiceOver doesn't take Escape or Fn-Tab: it stops multiple
@@ -623,6 +626,21 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 		return voKeyAgain(a, k, voPresses(key)) // VO-Fn-F2-F2, VO-M-M, … written as one key
 	}
 	return voKey(a, k)
+}
+
+// voGlobalKey reports whether VO key k is a command that works wherever
+// focus is, in Chrome's address bar and find bar too: the VO lock toggle
+// (VO+Semicolon, or Semicolon alone), the Notifications menu (VO+N),
+// keyboard help (VO+K) and the help menu (VO+H).
+func voGlobalKey(k key) bool {
+	if k.shift || k.ctrl || k.alt || k.meta || k.cmd || k.nvda {
+		return false
+	}
+	switch strings.ToLower(k.base) {
+	case ";", "semicolon", "n", "k", "h":
+		return true
+	}
+	return false
 }
 
 // voKeyAgain does VO key k as pressed a second time right after the first:

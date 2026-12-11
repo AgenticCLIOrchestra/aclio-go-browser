@@ -113,6 +113,9 @@ type browserKeyCmd struct {
 	// wordMove: Alt+ArrowLeft / ArrowRight, which a Mac host's editing key
 	// bindings take as word moves in an editable element.
 	wordMove bool
+	// mac: pressed with Command (set by pressBrowserKey), so results name
+	// the Mac keys.
+	mac bool
 }
 
 // reserved reports whether Chrome keeps the key from the page, so its
@@ -357,6 +360,7 @@ func pressBrowserKey(b *Browser, c browserKeyCmd, key, echoKey string, result *s
 			return result, nil
 		}
 	}
+	c.mac = parseKey(key).meta
 	msg, err := runBrowserCommand(b, c)
 	if err != nil {
 		return nil, err

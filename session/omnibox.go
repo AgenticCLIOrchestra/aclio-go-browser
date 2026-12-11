@@ -286,7 +286,7 @@ func omniboxKey(b *Browser, key string, result *string) (*string, error) {
 	case k.base == "Enter" || k.base == "Tab":
 		unlock()
 		return report(fmt.Sprintf("Chrome's address bar has focus: %s isn't simulated there (no suggestions, toolbar buttons or new windows), so nothing happened.", key))
-	case strings.EqualFold(k.base, "a") && k.ctrl && !k.shift && !k.alt && !k.nvda && !k.meta:
+	case strings.EqualFold(k.base, "a") && k.ctrl != k.meta && !k.shift && !k.alt && !k.nvda:
 		reselectChromeField(a, jd, false)
 		unlock()
 		return report("Chrome's address bar: its text is selected.")

@@ -164,6 +164,17 @@ func TestE2EChromeFindBar(t *testing.T) {
 	if nvda, vo, results := browseStep(t, b, press("VO+ArrowRight")); len(nvda)+len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "the VO key did nothing") || !findBarFocused(b) {
 		t.Errorf("VO+ArrowRight in the find bar: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
+	// Command+A selects all in the field, echoed by VoiceOver.
+	if _, vo, results := browseStep(t, b, press("Meta+a")); len(results) != 1 || !strings.Contains(results[0], "its text is selected") || len(vo) == 0 {
+		t.Errorf("Meta+a in the find bar: VoiceOver %q, results %q", vo, results)
+	}
+	// The VO lock still toggles with the find bar focused: no trap.
+	if _, vo, _ := browseStep(t, b, press("VO+Semicolon")); !reflect.DeepEqual(vo, []string{"VO lock on"}) {
+		t.Errorf("VO+Semicolon in the find bar: VoiceOver %q", vo)
+	}
+	if _, vo, _ := browseStep(t, b, press("Semicolon")); !reflect.DeepEqual(vo, []string{"VO lock off"}) {
+		t.Errorf("Semicolon with the VO lock on in the find bar: VoiceOver %q", vo)
+	}
 	// With VoiceOver's web announcements off, NVDA alone hears the count.
 	SetVoiceOverWebAnnouncements(b, false)
 	if nvda, vo, _ := browseStep(t, b, press("Meta+g")); !reflect.DeepEqual(nvda, []string{"3 of 7"}) || len(vo) != 0 {

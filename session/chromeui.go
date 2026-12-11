@@ -524,7 +524,11 @@ func findCommand(b *Browser, c browserKeyCmd) (string, error) {
 	} else {
 		how += " (empty)"
 	}
-	return how + ". Type to search the page as you type; Enter, F3 or Control+G go to the next match, Shift+Enter, Shift+F3 or Control+Shift+G to the previous; Escape closes it, the match left selected.", nil
+	next, prev := "F3 or Control+G", "Shift+F3 or Control+Shift+G"
+	if c.mac {
+		next, prev = "Command+G or F3", "Command+Shift+G or Shift+F3"
+	}
+	return how + ". Type to search the page as you type; Enter, " + next + " go to the next match, Shift+Enter, " + prev + " to the previous; Escape closes it, the match left selected.", nil
 }
 
 // refocusFindBar is Control+F with the find bar focused: Chrome selects all
@@ -698,7 +702,7 @@ func findBarKey(b *Browser, key string, result *string) (*string, error) {
 	case k.base == "Tab" || k.base == "Enter":
 		unlock()
 		return report(fmt.Sprintf("Chrome's find bar has focus: %s isn't simulated there (its Previous, Next and Close buttons aren't), so nothing happened.", key))
-	case strings.EqualFold(k.base, "a") && k.ctrl && !k.shift && !k.alt && !k.nvda && !k.meta:
+	case strings.EqualFold(k.base, "a") && k.ctrl != k.meta && !k.shift && !k.alt && !k.nvda:
 		reselectChromeField(a, jd, false)
 		unlock()
 		return report("Chrome's find bar: its text is selected.")
