@@ -317,12 +317,16 @@ func NVDAReportFocus(loc *nvdalocale.Locale, s *NVDASettings, cur *FocusedElemen
 // line instead of its value), and the states processAndLabelStates keeps
 // for a reason that is neither FOCUS nor QUERY: no "focused", no "not
 // selected". A math object's role is left out (getPropertiesSpeech), its
-// MathCAT speech kept. It is nil for nil or an ignored element.
-func NVDASayAllObject(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElement) []string {
+// MathCAT speech kept. A list or tree item's level goes first when it
+// differs from obj.LastTreeLevel (with obj.TrackTreeLevel), and a table
+// cell (obj.TableCell) says its row and column as they changed from *cell,
+// which is updated, when cell isn't nil. It is nil for nil or an ignored
+// element.
+func NVDASayAllObject(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElement, cell *NVDATableCellState) []string {
 	if obj == nil || obj.Ignored {
 		return nil
 	}
-	return announceElementNVDAWith(loc, settingsOrDefaults(s), elementOf(obj), nil, nvdaSayAll, nil)
+	return announceElementNVDAWith(loc, settingsOrDefaults(s), elementOf(obj), nil, nvdaSayAll, cell)
 }
 
 // NVDAReportFocusCell is the table cell NVDA last spoke, st before, once it

@@ -1511,21 +1511,28 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
   beep) and the walk stalls, nothing moved; NVDA+X still repeats that speech. It speaks in on-demand mode
   (`speakOnDemand`), in every mode NVDA takes keys in. The foreground window is:
   - **Chrome's**, on a page: the simulation has no objects for Chrome's own frame (toolbars, tabs), which object
-    navigation leaves out too, so it reads from the page's document root (no text content for it) on, as
+    navigation leaves out too, so it reads from the page's document root on (browse mode gives the root no text content;
+    in focus mode NVDA would read its line at the caret, which isn't simulated), as
     NVDA+Numpad2 walks into it (text leaves are objects too); the result says so.
   - **NVDA's own windows** (its settings dialog and the message boxes it opens, its message windows and Log Viewer,
     Elements List, Find dialog and "0 matches" box, Exit dialog, "Factory Defaults Restored" box, screen curtain
-    warning, and its menu, the innermost open one) and Windows' **Open** dialog: the window itself, then its
+    warning) and Windows' **Open** dialog: the window itself, then its
     controls in tab order, each after the containers it is in (a property page, a grouping, a list with its items,
     the Elements List's tree with its shown items) and, in a message box, the message as a text object of its own
     ("0 matches dialog text … not found", "text … not found", "OK button"); disabled buttons say "unavailable". The
     Open dialog has only its simulated controls (File name, Open, Cancel). The navigator object isn't simulated in
     these windows: it doesn't move.
+  - **NVDA's menu**, while it is open: NVDA shows it as a popup (`#32768`) after `prePopup` raises its hidden main frame,
+    and a popup never becomes the foreground window, so NVDA reads that frame, not the menu. The simulation has no
+    objects for the frame: nothing is read, and the result says so.
   - **A JavaScript dialog**: its own objects (the dialog, its message but in a prompt, its field, its buttons). In
     Chrome the dialog is tab-modal inside the browser window, which stays the foreground object; the simulation has
     none of that window's other objects, and the result says so.
 
-  An object with nothing to speak would stop the walk (NVDA prefixes its callback only to non-empty speech).
+  A list or tree item's level goes first only when it differs from the last one said, and a table cell says its row
+  and column as they changed, carried from object to object and on to the focus speech after it (`oldTreeLevel`,
+  `oldRowNumber`, `oldColumnNumber`). An object with nothing to speak would stop the walk (NVDA prefixes its callback
+  only to non-empty speech).
   VoiceOver hears none of it: NVDA+B is NVDA's own key and never reaches the page.
 
 **NVDA+F1** (`navigatorObject_devInfo`, Tools; `session/devinfo.go`) logs developer info for the navigator object and
@@ -3006,8 +3013,7 @@ An NVDA+ key, in any mode, does what NVDA does with it (`inputCore.executeGestur
 NVDA's bindings (the descriptions input help has, the laptop layout's keys, and the one key NVDA binds with no
 description, NVDA+Control+F2):
 - **Bound, but not simulated:** nothing happens, and the key doesn't reach the page ("NVDA command not simulated").
-  None of the global information keys is left: NVDA+B reads the foreground window's objects (see above),
-  NVDA+Shift+B, NVDA+Control+F1, NVDA+Shift+D and NVDA+Alt+S speak NVDA's message, and NVDA+F1 opens the Log Viewer. Of the Tools keys, NVDA+Control+Shift+F1
+  All the global information keys are simulated (see above). Of the Tools keys, NVDA+Control+Shift+F1
   (`log_markStartThenCopy`, marking the end of NVDA's log as the start of a fragment to copy) isn't simulated: the
   simulation keeps no log but NVDA+F1's entry. NVDA+Control+Escape toggles the screen curtain, with its warning dialog
   (see above). Of the configuration keys, NVDA+Control+S (Select Synthesizer) isn't simulated, its result saying why

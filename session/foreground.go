@@ -29,11 +29,15 @@ import (
 //   - in NVDA's own windows (its settings dialog and the message boxes it
 //     opens, its message windows, Elements List, Find dialog and "0
 //     matches" box, Exit dialog, "Factory Defaults Restored" box, screen
-//     curtain warning, and its menu), the window: the dialog, then its
+//     curtain warning), the window: the dialog, then its
 //     controls in tab order, each after the containers it is in (a property
 //     page, a grouping, a list) and, in a message box, the message's text;
 //     a list's or tree's items are read with it. The navigator object isn't
 //     simulated there: it doesn't move.
+//   - while NVDA's menu is open, NVDA's hidden main frame: the menu is a
+//     popup (#32768) that never becomes the foreground window (prePopup
+//     raises the frame, GetForegroundWindow gives it). The simulation has no
+//     objects for it: nothing is read.
 //   - in Windows' Open dialog (filechooser.go), likewise its simulated
 //     controls (File name, Open, Cancel), or its "File not found" box.
 //   - in a JavaScript dialog, the dialog's own objects: the dialog, its
@@ -45,7 +49,10 @@ import (
 //     frame (toolbars, tabs), which object navigation leaves out too: the
 //     walk starts at the page's document root (review.go's simple walk over
 //     the buffer), whose speech, the root of a browse mode document, has no
-//     text content; the navigator object moves to each object read.
+//     text content; the navigator object moves to each object read. Known
+//     gap: in focus mode NVDA reads the root's line at the caret there
+//     (getObjectSpeech drops the text content only while browse mode is
+//     on); the simulation reads the root without it in every mode.
 
 // objSayAllMark is where a say all over objects started: where its speech
 // starts in the feed (a.said), and the navigator object and review cursor
@@ -106,7 +113,10 @@ func foregroundObjects(a *announcer, st *nvdaState) (foreground, bool, error) {
 	case st.factoryUndo != nil:
 		return foreground{what: "NVDA's \"Factory Defaults Restored\" message box", objs: factoryUndoObjects(loc)}, true, nil
 	case st.nvdaMenu != nil:
-		return foreground{what: "NVDA's menu", objs: menuObjects(loc, st.nvdaMenu)}, true, nil
+		// NVDA's menu is a popup (#32768) that never becomes the foreground
+		// window: prePopup raises NVDA's hidden main frame, which
+		// GetForegroundWindow gives, and the simulation has no objects for it.
+		return foreground{what: "NVDA's hidden main frame (the foreground window while NVDA's menu is open; the menu is a popup, never the foreground window)"}, true, nil
 	case st.exitDialog != nil:
 		return foreground{what: "NVDA's Exit dialog", objs: exitObjects(loc, st.exitDialog)}, true, nil
 	case st.dialog != nil:
@@ -143,20 +153,20 @@ func readObjects(a *announcer, st *nvdaState, fg foreground) string {
 		nav = "focus didn't move, and the navigator object isn't simulated in that window, so it didn't move either"
 	}
 	if len(fg.objs) == 0 {
-		return "NVDA found no objects in " + fg.what + " to read."
+		return "NVDA+B reads " + fg.what + ", which the simulation has no objects for, so NVDA read nothing."
 	}
 	if sayAllDropped(st, true) {
 		// speech.speak still gets the first object's speech, which NVDA+X
 		// then repeats (pre_speech), and drops it (off) or beeps once
 		// (beeps): its callback never runs, so nothing follows it.
-		sayNVDA(a, preset.NVDASayAllObject(loc, set, fg.objs[0].fe)...)
+		sayNVDA(a, sayAllObjectSpeech(st, loc, set, fg.objs[0].fe)...)
 		return "NVDA+B started say all over the objects of " + fg.what + ". " + stalledResult(st, "the navigator object")
 	}
 	st.objSayAllMark = &objSayAllMark{said: len(a.said), nav: st.nav, review: st.review, reviewMode: st.reviewMode, reviewStale: st.reviewStale}
 	read, last := 0, -1
 	onDemand(st, func() {
 		for i, o := range fg.objs {
-			items := preset.NVDASayAllObject(loc, set, o.fe)
+			items := sayAllObjectSpeech(st, loc, set, o.fe)
 			if len(items) == 0 {
 				break // no speech, so no callback: the walk stops
 			}
@@ -219,7 +229,9 @@ func pageObjects(buf *vbuf) []fgObject {
 	var out []fgObject
 	var walk func(n int)
 	walk = func(n int) {
-		out = append(out, fgObject{fe: objectElement(buf, n), node: n})
+		fe := objectElement(buf, n)
+		fe.TableCell = buf.nodes[n].field.Cell
+		out = append(out, fgObject{fe: fe, node: n})
 		for c := simpleEdgeChild(buf, n, false); c >= 0; c = findSimpleNext(buf, c, false, true, false) {
 			walk(c)
 		}
@@ -452,23 +464,6 @@ func curtainObjects(loc *nvdalocale.Locale) []fgObject {
 	return windowObjects(windowRoot(ctls[0]), append([]*preset.FocusedElement{textObject(nvdalocale.T(loc, "", curtainWarnText))}, ctls...)...)
 }
 
-// menuObjects are NVDA's menu's objects: its innermost open menu ("NVDA",
-// or a submenu, named by its item), then that menu's items.
-func menuObjects(loc *nvdalocale.Locale, m *nvdaMenu) []fgObject {
-	level := len(m.path) - 1
-	role, name := "menu", "NVDA"
-	if level > 0 {
-		name, _ = stripAccel(nvdalocale.T(loc, "", menuItems(m, level-1)[m.path[level-1]].label))
-	}
-	var items []*preset.FocusedElement
-	for j := range menuItems(m, level) {
-		mm := &nvdaMenu{path: slices.Clone(m.path), title: m.title}
-		mm.path[level] = j
-		items = append(items, menuElement(loc, mm))
-	}
-	return windowObjects(&preset.FocusedElement{Role: &role, Name: &name}, items...)
-}
-
 // messageObjects are a message window's objects: the dialog, its document
 // (whose root speaks no text content in browse mode), the document's
 // lines, then Copy and Close.
@@ -544,4 +539,20 @@ func jsDialogForeground(a *announcer, jd *jsDialog) string {
 		msg += " Only the Open dialog's simulated controls (File name, Open, Cancel) are read; its other Windows controls aren't simulated."
 	}
 	return msg + fmt.Sprintf(" %s is still open, and the key didn't reach the page.", strings.ToUpper(what[:1])+what[1:])
+}
+
+// sayAllObjectSpeech is what NVDA says for obj in say all over objects, and
+// updates what getPropertiesSpeech keeps in _speechState: the tree or list
+// item level (oldTreeLevel), which goes first when it changed, and the
+// table cell (oldTableID, oldRowNumber, oldColumnNumber), whose row and
+// column are said as they changed. Focus speech after say all starts from
+// the last object read.
+func sayAllObjectSpeech(st *nvdaState, loc *nvdalocale.Locale, set *preset.NVDASettings, obj *preset.FocusedElement) []string {
+	fe := *obj
+	fe.TrackTreeLevel, fe.LastTreeLevel = true, st.treeLevel
+	items := preset.NVDASayAllObject(loc, set, &fe, &st.cell)
+	if len(items) > 0 {
+		st.treeLevel = preset.NVDATreeLevelAfter(set, &fe, st.treeLevel)
+	}
+	return items
 }

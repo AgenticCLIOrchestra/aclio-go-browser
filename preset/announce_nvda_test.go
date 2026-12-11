@@ -695,12 +695,46 @@ func TestNVDASayAllObject(t *testing.T) {
 		{"math", &FocusedElement{Role: ptr("math"), Name: ptr(""), MathSpeech: []string{"x squared"}}, []string{"x squared"}},
 	}
 	for _, c := range cases {
-		if got := NVDASayAllObject(nil, nil, c.cur); !reflect.DeepEqual(got, c.want) {
+		if got := NVDASayAllObject(nil, nil, c.cur, nil); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s = %q, want %q", c.label, got, c.want)
 		}
 	}
-	if got := NVDASayAllObject(nil, nil, nil); got != nil {
+	if got := NVDASayAllObject(nil, nil, nil, nil); got != nil {
 		t.Errorf("nil = %q", got)
+	}
+
+	// A list item's level goes first only when it differs from the last
+	// one said, and a table cell says its row and column as they changed
+	// (getPropertiesSpeech's oldTreeLevel and oldRowNumber / oldColumnNumber),
+	// both carried from one object to the next.
+	var level *int
+	var cell NVDATableCellState
+	say := func(fe *FocusedElement) []string {
+		c := *fe
+		c.TrackTreeLevel, c.LastTreeLevel = true, level
+		got := NVDASayAllObject(nil, nil, &c, &cell)
+		level = NVDATreeLevelAfter(nil, &c, level)
+		return got
+	}
+	one, two := 1, 1
+	item := func(name string, l *int) *FocusedElement {
+		return &FocusedElement{Role: ptr("listitem"), Name: ptr(name), AXState: AXState{Level: l}}
+	}
+	if got, want := say(item("One", &one)), []string{"level 1", "One"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("first list item = %q, want %q", got, want)
+	}
+	if got, want := say(item("Two", &two)), []string{"Two", "level 1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("second list item = %q, want %q", got, want)
+	}
+	td := func(name string, row int) *FocusedElement {
+		return &FocusedElement{Role: ptr("cell"), Name: ptr(name),
+			TableCell: &BrowseTableCell{Table: 7, Row: row, Column: 1, GridRow: row, GridColumn: 1, RowSpan: 1, ColumnSpan: 1}}
+	}
+	if got := say(td("a", 1)); !slices.Contains(got, "row 1") || !slices.Contains(got, "column 1") {
+		t.Errorf("first cell = %q, want its row and column", got)
+	}
+	if got := say(td("b", 2)); !slices.Contains(got, "row 2") || slices.Contains(got, "column 1") {
+		t.Errorf("next row's cell = %q, want its row only", got)
 	}
 }
 

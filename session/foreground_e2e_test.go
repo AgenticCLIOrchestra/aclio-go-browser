@@ -27,6 +27,8 @@ func TestE2ESpeakForeground(t *testing.T) {
 		fmt.Fprint(w, `<!doctype html><title>Shop</title>
 <h1>Basket</h1>
 <div><p>Two <a href="#pay">items</a></p></div>
+<ul><li>One</li><li>Two</li></ul>
+<table><tr><th>H</th></tr><tr><td>c</td></tr></table>
 <button id="del" onclick="window.r = confirm('Empty it?')">Empty</button>
 <label for="f">Receipt</label> <input type="file" id="f">`)
 	}))
@@ -36,12 +38,21 @@ func TestE2ESpeakForeground(t *testing.T) {
 	// Each object as NVDA speaks it for say all; text leaves are objects
 	// too, a button's included (Chromium exposes its children).
 	lastObject := []string{"Receipt", "button", "No file chosen"}
-	objects := append([]string{"Shop", "document", "Basket", "heading", "level 1", "Basket", "Two", "items", "link", "items",
-		"Empty", "button", "Empty", "Receipt"}, lastObject...)
+	// The tree level and table cell NVDA last spoke carry on from object to
+	// object and from one say all to the next (getPropertiesSpeech's
+	// oldTreeLevel, oldRowNumber, ...): the first read says the list items'
+	// level first and the cells' row and column; the next reads, starting
+	// from the last object read, put the level last and say no row or column.
+	head := []string{"Shop", "document", "Basket", "heading", "level 1", "Basket", "Two", "items", "link", "items"}
+	tail := []string{"Empty", "button", "Empty", "Receipt"}
+	first := slices.Concat(head, []string{"list", "level 1", "list item", "1 of 2", "bullet", "One", "list item", "2 of 2", "level 1", "bullet", "Two",
+		"table", "row", "H", "column header", "row 1", "column 1", "H", "row", "c", "row 2", "c"}, tail, lastObject)
+	objects := slices.Concat(head, []string{"list", "list item", "1 of 2", "level 1", "bullet", "One", "list item", "2 of 2", "level 1", "bullet", "Two",
+		"table", "row", "H", "column header", "row 1", "H", "row", "c", "row 2", "c"}, tail, lastObject)
 
 	nvda, vo, results := browseStep(t, b, press("NVDA+b"))
-	if !reflect.DeepEqual(nvda, objects) || len(vo) != 0 {
-		t.Errorf("NVDA+B on the page: NVDA %q (VoiceOver %q), want %q", nvda, vo, objects)
+	if !reflect.DeepEqual(nvda, first) || len(vo) != 0 {
+		t.Errorf("NVDA+B on the page: NVDA %q (VoiceOver %q), want %q", nvda, vo, first)
 	}
 	if len(results) != 1 || !strings.Contains(results[0], "say all over objects") || !strings.Contains(results[0], "toolbars and tabs") {
 		t.Errorf("NVDA+B on the page: results %q", results)
@@ -80,9 +91,11 @@ func TestE2ESpeakForeground(t *testing.T) {
 	}
 	navigatorOnDocument("NVDA+B cut off")
 
-	// Focus mode: the same.
+	// Focus mode: the same, but for the document root: NVDA reads its line at
+	// the caret there (it drops the text content only in browse mode), which
+	// isn't simulated, so the root is only checked to be spoken first.
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
-	if nvda, _, _ := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, objects) {
+	if nvda, _, _ := browseStep(t, b, press("NVDA+b")); len(nvda) < 2 || !reflect.DeepEqual(nvda[:2], objects[:2]) || !reflect.DeepEqual(nvda[2:], objects[2:]) {
 		t.Errorf("NVDA+B in focus mode: NVDA %q, want %q", nvda, objects)
 	}
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))

@@ -46,11 +46,6 @@ func TestSpeakForegroundWindows(t *testing.T) {
 		"OK", "button", "Cancel", "button"})
 	st.exitDialog = nil
 
-	st.nvdaMenu = &nvdaMenu{path: []int{0, 1}}
-	read("NVDA's Preferences menu", []string{"Preferences", "menu", "Settings...", "S", "Speech dictionaries", "sub Menu", "d",
-		"Punctuation slash symbol pronunciation...", "P", "Input gestures...", "n"})
-	st.nvdaMenu = nil
-
 	openBrowseable(a, "Last spoken information", "hello\nworld")
 	read("a message window", []string{"Last spoken information", "dialog", "Last spoken information", "document", "hello", "world",
 		"Copy", "button", "Alt plus C", "Close", "button"})
