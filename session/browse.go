@@ -587,9 +587,12 @@ func speakUtterances(a *announcer, n int, items ...preset.Announcement) []preset
 		}
 	}
 	off := modeOf(a.nvda) != action.NVDAModeFocus || (a.nvda != nil && a.nvda.inReview)
+	// VoiceOver muted (a three-finger double-tap, votrackpad.go) says
+	// nothing; its sounds still play (low confidence).
+	muted := a.vo != nil && a.vo.muted
 	kept := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
-		if off {
+		if off || muted && voCuttable(it) {
 			if !it.NVDA {
 				continue
 			}
