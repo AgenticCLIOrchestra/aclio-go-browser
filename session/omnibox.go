@@ -56,7 +56,8 @@ import (
 // voiceOverEcho, with VoiceOver's typing echo, Deleting Text, capitals and
 // punctuation settings). Focus back in the page (Escape, F6) is spoken as
 // when a JavaScript dialog closes (voFocusBack), the load Enter sets off as
-// any load. Its VO keys do nothing there (voChromeFieldKey): its cursor's
+// any load. Its VoiceOver cursor commands do nothing there (voChromeFieldKey; the lock
+// toggle, VO+N, VO+K and VO+H still work): its cursor's
 // moves through Chrome's toolbar aren't simulated. VoiceOver stays on or off
 // with NVDA's mode for the page, as everywhere (voiceOverOn).
 

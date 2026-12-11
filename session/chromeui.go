@@ -79,8 +79,9 @@ import (
 // selected text; echoes typing, deleting and the caret keys there as in the
 // prompt's field (jsFieldKey); speaks the match count as a polite
 // announcement (findCountChanged); and speaks focus back in the page as
-// when a JavaScript dialog closes (voFocusBack). Its VO keys do nothing
-// there (voChromeFieldKey). The context menu is Windows' alone: VoiceOver
+// when a JavaScript dialog closes (voFocusBack). Its VoiceOver cursor
+// commands do nothing there (voChromeFieldKey); the lock toggle, VO+N, VO+K
+// and VO+H still work (voGlobalKey). The context menu is Windows' alone: VoiceOver
 // hears nothing of it, and VO+Shift+M still only sends the page's
 // contextmenu event (voContextMenuJS).
 

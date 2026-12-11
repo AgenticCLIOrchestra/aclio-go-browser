@@ -550,8 +550,8 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	if st := a.nvda; !k.vo && !open && st != nil && (st.dialog != nil || st.settingsPanel != nil || st.find != nil || st.notFound != "" || st.message != nil || st.jsDialog != nil || nvdaGuiOpen(st)) {
 		return false, nil, nil // NVDA's own window, or a JavaScript dialog, has the keys
 	}
-	// Chrome's address bar or find bar (omnibox.go, chromeui.go): a VO key
-	// (the VO lock's too) does nothing there; other keys go to the field,
+	// Chrome's address bar or find bar (omnibox.go, chromeui.go): VoiceOver's cursor
+	// commands do nothing there (the lock toggle, VO+N, VO+K and VO+H work); other keys go to the field,
 	// VoiceOver's own windows (its Find and label fields, keyboard help,
 	// scrolling) and the Quick Nav toggle keeping theirs.
 	if vo := a.vo; !open && chromeFieldFocused(a.nvda) && chord == "" &&

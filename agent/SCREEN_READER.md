@@ -230,8 +230,9 @@ empty New Tab page, focus in the address bar). Control+N and Control+Shift+N
 as Control+L and Control+T do. VoiceOver (on in focus mode) says the address
 bar: "Address and search bar", the address, "edit text", then the address
 and "selected"; it echoes your typing and editing there as in any field, and
-reads the page again when focus goes back to it. VoiceOver's VO keys do
-nothing while you are in the address bar or the find bar.
+reads the page again when focus goes back to it. VoiceOver's cursor commands
+do nothing while you are in the address bar or the find bar; the VO lock
+toggle, VO+N, VO+K and VO+H still work there.
 
 Chrome's find bar works as on Windows: Control+F opens it (in browse mode as
 in focus mode, where NVDA+Control+F reaches Chrome as Control+F), and NVDA

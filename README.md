@@ -872,7 +872,7 @@ and its role, then its echo of the selection, "Address and search bar", the addr
 "selected" (`sayChromeFieldVO`; medium-low confidence in the order, which follows the `prompt()` field's); typing,
 Backspace, Delete and the caret keys are echoed with its typing echo, Deleting Text, capitals and punctuation settings,
 as in `prompt()`; focus back in the page (Escape, F6) is spoken as when a JavaScript dialog closes, the load Enter sets
-off as any load. Its VO keys do nothing there (the result says so): its cursor's moves through Chrome's toolbar aren't
+off as any load. VoiceOver's cursor commands do nothing there (the result says so; the VO lock toggle, VO+N, VO+K and VO+H still work, and Command+A selects all): its cursor's moves through Chrome's toolbar aren't
 simulated. NVDA hears Command+L and Command+T as it hears Control+L and Control+T. The result says what happened (`Chrome focused its
 address bar (…)`, `Chrome went to "Spaces" (…) from its address bar.`). `Blind()` can so open an address as an NVDA user
 does: Control+L, type it, Enter.
@@ -922,7 +922,7 @@ The match count label is a `kStatus` view whose `SetResult` calls `AnnouncePolit
 speaks the same words NVDA hears ("1 of 3", "No results") as a polite announcement, queued after its typing echo,
 cutting nothing off, and kept for VO-N. It is silenced with `VoiceOverWebAnnouncementsOff` (a choice of low confidence:
 the label is browser UI, not web content; it keeps one setting for all of VoiceOver's announcements). Escape's focus
-back in the page is spoken as for the address bar, and VO keys do nothing in the find bar. VoiceOver hears none of the
+back in the page is spoken as for the address bar, and VoiceOver's cursor commands do nothing in the find bar (the VO lock toggle, VO+N, VO+K and VO+H still work, and Command+A selects all). VoiceOver hears none of the
 context menu, and VO+Shift+M still only sends the page's `contextmenu` event.
 
 **VoiceOver's keys** (`session/voiceover.go`). VoiceOver's modifier is written `VO+` (Control+Option on a Mac), parsed
