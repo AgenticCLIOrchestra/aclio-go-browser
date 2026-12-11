@@ -1410,9 +1410,6 @@ func sayAll(a *announcer, buf *vbuf, fromScript bool) int {
 	for _, c := range readingChunks(buf, st.line, max(st.offset, 0), len(buf.lines)-1) {
 		st.sayAllChunks = append(st.sayAllChunks, len(a.said))
 		sayRange(a, buf, c.l0, c.o0, c.l1, c.o1, true)
-		// Its speech starts: the caret moves there (sayAll's index
-		// callback, updateCaret), and the page scrolls to it.
-		nvdaScrollToCaret(a, buf)
 		n++
 	}
 	return n

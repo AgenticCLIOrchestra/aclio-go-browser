@@ -286,14 +286,15 @@ nothing more when its cursor is already on that line, or when the target takes
 focus, which is spoken as any focus move. Otherwise, if NVDA says nothing
 after such a link, its target is missing or has no content.
 
-In browse mode the page scrolls to NVDA's reading cursor wherever you move it
-(the arrows and other movement keys, H, K and the other quick navigation
-keys, NVDA+F3, the Elements List's Move to), as it does
-for an NVDA user, though NVDA says nothing of the scroll. So a page that loads
-more as you scroll (more items, a live region) does it as you read, and you
-hear that as any page change; read on to reach what it loaded. Selecting with
-Shift doesn't scroll, neither does Tab (the browser scrolls focus itself), nor does say all (the page stays where it was while it reads).
-VoiceOver hears none of this.
+In browse mode the page scrolls to NVDA's reading cursor wherever you move
+it (the arrows and other movement keys, H, K and the other quick navigation
+keys, NVDA+F3, the Elements List's Move to), as it does for an NVDA user,
+though NVDA says nothing of the scroll. So a page that loads more as you
+scroll (more items, a live region) does it as you read, and you hear that
+as any page change; read on to reach what it loaded. Selecting with Shift
+doesn't scroll, neither does Tab (the browser scrolls focus itself), nor does
+say all (the page stays where it was while it reads). VoiceOver hears none
+of this.
 
 NVDA saying "<title> document" after an action (the page's title, then
 "document") means focus was lost: the focused element was removed, hidden or
