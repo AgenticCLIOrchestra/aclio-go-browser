@@ -149,9 +149,11 @@ type Tab struct {
 // them all, every turn.
 //
 // PosInSet and SetSize are the element's position in its set and the set's
-// size, as VoiceOver announces them ("2 of 5"): aria-posinset /
-// aria-setsize when the page sets them, otherwise counted from the DOM, as
-// the accessibility tree CDP gives doesn't report them: radios with the
+// size, as VoiceOver announces them ("2 of 5"): for an item with
+// aria-posinset or aria-setsize, Chromium's numbers (NVDAPosInSet /
+// NVDASetSize), which it then gives VoiceOver (AXARIAPosInSet /
+// AXARIASetSize); otherwise VoiceOver's own count, counted from the DOM, as
+// the accessibility tree CDP gives doesn't report it: radios with the
 // same name in the same form, or visible siblings with the same role
 // (options, tabs, menu items, tree items, list items, …). They are set only
 // for elements in such a set.

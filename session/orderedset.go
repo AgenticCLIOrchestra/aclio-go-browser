@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/mxschmitt/playwright-go"
 )
@@ -15,16 +16,18 @@ import (
 // ComputeSetSizePosInSetAndCacheHelper; ax_node.cc GetOrderedSet,
 // SetRoleMatchesItemRole, IsIgnoredContainerForOrderedSet). The tree CDP
 // gives has no position, so it is worked out here the same way, over the
-// tree CDP gives and the DOM's aria-posinset / aria-setsize. VoiceOver's
-// numbers (FocusedElement.PosInSet / SetSize) are counted from the DOM
-// instead (focusedElementJS's addPos) and stay as they are.
+// tree CDP gives and the DOM's aria-posinset / aria-setsize. VoiceOver
+// (FocusedElement.PosInSet / SetSize) gets the same numbers from Chromium
+// (AXARIAPosInSet / AXARIASetSize) only for an item with aria-posinset or
+// aria-setsize (ariaPosition in snapshot.go); for any other it counts the
+// items itself, which is counted from the DOM (focusedElementJS's addPos).
 
 // setDOM is what the ordered set computation takes from the DOM, which the
 // accessibility tree CDP gives leaves out, by backendDOMNodeId.
 type setDOM struct {
-	// posInSet and setSize are aria-posinset and aria-setsize, when they
-	// are integers Blink gives Chromium (kPosInSet / kSetSize): a position
-	// above 0, a size other than 0 (-1 is unknown).
+	// posInSet and setSize are aria-posinset and aria-setsize as Blink
+	// gives Chromium (kPosInSet / kSetSize) for any non-empty value: read
+	// loosely, a position below 1 as 1, a size below 1 as -1 (unknown).
 	posInSet, setSize map[int]int
 	// details is set for a <details>, which CDP calls a group but Chromium
 	// treats as a container to look through (kDetails).
@@ -153,15 +156,50 @@ func newSetDOM() setDOM {
 // tag tag (lower case) and attributes attrs (by lower-case name) in d: its
 // aria-posinset and aria-setsize, and whether it is a <details>.
 func noteSetAttrs(d setDOM, id int, tag string, attrs map[string]string) {
-	if v, err := strconv.Atoi(strings.TrimSpace(attrs["aria-posinset"])); err == nil && v > 0 {
-		d.posInSet[id] = v
+	// Blink's AriaIntAttribute: any non-empty value counts, parsed loosely
+	// (StringToIntLoose: trailing garbage ignored, a non-number 0), an
+	// aria-posinset below 1 becoming 1 and an aria-setsize below 1 -1.
+	if raw := attrs["aria-posinset"]; raw != "" {
+		d.posInSet[id] = max(looseInt(raw), 1)
 	}
-	if v, err := strconv.Atoi(strings.TrimSpace(attrs["aria-setsize"])); err == nil && v != 0 {
-		d.setSize[id] = v
+	if raw := attrs["aria-setsize"]; raw != "" {
+		d.setSize[id] = looseInt(raw)
+		if d.setSize[id] < 1 {
+			d.setSize[id] = -1
+		}
 	}
 	if tag == "details" {
 		d.details[id] = true
 	}
+}
+
+// isBlinkSpace is Blink's IsSpaceOrNewline: unicode.IsSpace minus the
+// characters whose bidi class is not WS (U+0085, U+00A0, U+2029, U+202F).
+func isBlinkSpace(r rune) bool {
+	return unicode.IsSpace(r) && r != 0x85 && r != 0xA0 && r != 0x2029 && r != 0x202F
+}
+
+// looseInt is s as Blink's StringToIntLoose reads it: leading white space,
+// an optional sign and digits, whatever follows ignored; 0 for no number or
+// one out of the int range.
+func looseInt(s string) int {
+	s = strings.TrimLeftFunc(s, isBlinkSpace)
+	neg := false
+	if s != "" && (s[0] == '+' || s[0] == '-') {
+		neg = s[0] == '-'
+		s = s[1:]
+	}
+	n := 0
+	for i := 0; i < len(s) && s[i] >= '0' && s[i] <= '9'; i++ {
+		n = n*10 + int(s[i]-'0')
+		if n > 1<<31 || (!neg && n > 1<<31-1) {
+			return 0
+		}
+	}
+	if neg {
+		return -n
+	}
+	return n
 }
 
 // osNode is a node of Chromium's accessibility tree as the ordered set

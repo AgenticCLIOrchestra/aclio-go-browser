@@ -192,6 +192,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 	}
 	fe.Fieldset = caret.Fieldset && !fe.Ignored
 	if !fe.Ignored {
+		fe.PosInSet, fe.SetSize = ariaPosition(fe.PosInSet, fe.SetSize, fe.Role, fe.ChromeRole, caret.describedFrom, fe.NVDAPosInSet, fe.NVDASetSize)
 		fe.InputType, fe.DetailsElement, fe.SelectElement = caret.InputType, caret.DetailsElement, caret.SelectElement
 		fe.AccessKey = caret.AccessKey
 	}
@@ -203,6 +204,7 @@ func focusedOf(s playwright.CDPSession, id string) (*preset.FocusedElement, erro
 		ad.Fieldset = caret.Descendant.Fieldset
 		ad.InputType, ad.DetailsElement, ad.SelectElement = caret.Descendant.InputType, caret.Descendant.DetailsElement, caret.Descendant.SelectElement
 		ad.AccessKey = caret.Descendant.AccessKey
+		ad.PosInSet, ad.SetSize = ariaPosition(ad.PosInSet, ad.SetSize, ad.Role, ad.ChromeRole, *caret.Descendant, ad.NVDAPosInSet, ad.NVDASetSize)
 	}
 	if err := selectMenuView(s, id, &fe); err != nil {
 		return nil, fmt.Errorf("select menu: %w", err)
@@ -241,6 +243,37 @@ type describedFrom struct {
 	// AccessKey is preset.AXState's: the accesskey attribute, trimmed
 	// (domRole in focusedElementJS).
 	AccessKey string `json:"accessKey"`
+	// AriaPosInSet and AriaSetSize are its aria-posinset and aria-setsize
+	// attributes as they are, nil when absent (addPos in focusedElementJS),
+	// to tell whether Chromium gives VoiceOver its position (ariaPosition).
+	AriaPosInSet *string `json:"ariaPosInSet"`
+	AriaSetSize  *string `json:"ariaSetSize"`
+}
+
+// ariaPosition is the position VoiceOver reads ("2 of 5") for an element
+// with roles role and chromeRole and attributes d, whose DOM count
+// (focusedElementJS's addPos) gave pos of size, and whose position in
+// Chromium's ordered set computation (nvdaPositionOf) is chromePos of
+// chromeSize. Chromium on macOS lists AXARIAPosInSet / AXARIASetSize only
+// for an item-like role with the matching kPosInSet / kSetSize (any
+// non-empty aria-posinset or aria-setsize: Blink clamps a bad value, never
+// drops it), so as not to put
+// VoiceOver on its ARIA code path for plain HTML items
+// (ax_platform_node_cocoa.mm, internalAccessibilityAttributeNames); listed,
+// they return GetPosInSet / GetSetSize, Chromium's numbers, which VoiceOver
+// then reads, both of them even when only one is listed (inferred, medium
+// confidence). Otherwise VoiceOver counts the items itself, which pos and
+// size stand in for; they are kept too when Chromium has no position.
+func ariaPosition(pos, size *int, role *string, chromeRole string, d describedFrom, chromePos, chromeSize int) (*int, *int) {
+	if role == nil || !(itemLike(*role) || itemLike(chromeRole)) || chromePos <= 0 || chromeSize <= 0 {
+		return pos, size
+	}
+	// Blink stores a value for any non-empty attribute (AriaIntAttribute
+	// parses loosely and clamps), so "0", "-2" and "x" count.
+	if (d.AriaPosInSet == nil || *d.AriaPosInSet == "") && (d.AriaSetSize == nil || *d.AriaSetSize == "") {
+		return pos, size
+	}
+	return &chromePos, &chromeSize
 }
 
 // descriptionFrom is where an element's accessible description desc came
@@ -1231,12 +1264,16 @@ const focusedElementJS = `function () {
     return ['page', 'step', 'location', 'date', 'time'].includes(v) ? v : 'true';
   };
   // VoiceOver's position in a set ("2 of 5"), which the accessibility tree
-  // CDP gives doesn't have: the page's aria-posinset / aria-setsize,
-  // otherwise counted from the DOM: radios sharing a name in the same form,
-  // or visible siblings with the same role (a <dl>'s terms among its
-  // definitions, through the <div>s that may group them; only a <dt> of a <dl>, with or
-  // without a role, has one, not an inline role="term"). NVDA's is
-  // Chromium's ordered set computation instead (orderedset.go).
+  // CDP gives doesn't have. Chromium gives VoiceOver its own numbers
+  // (AXARIAPosInSet / AXARIASetSize) only for an item with aria-posinset or
+  // aria-setsize, whose raw values are noted here for focusedOf to put
+  // Chromium's ordered set computation (orderedset.go, NVDA's numbers) in
+  // place of the count (ariaPosition). Otherwise VoiceOver counts the
+  // children itself, which is counted here from the DOM: radios sharing a
+  // name in the same form, or visible siblings with the same role (a <dl>'s
+  // terms among its definitions, through the <div>s that may group them;
+  // only a <dt> of a <dl>, with or without a role, has one, not an inline
+  // role="term").
   const SET_ROLES = new Set(['radio', 'option', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'treeitem', 'listitem']);
   const roleOf = (n) => {
     const r = (n.getAttribute('role') || '').trim().split(/\s+/)[0];
@@ -1261,6 +1298,8 @@ const focusedElementJS = `function () {
     } else if (SET_ROLES.has(role) && n.parentElement) {
       set = Array.from(n.parentElement.children).filter((c) => roleOf(c) === role && !isHidden(c));
     }
+    if (n.hasAttribute('aria-posinset')) o.ariaPosInSet = n.getAttribute('aria-posinset');
+    if (n.hasAttribute('aria-setsize')) o.ariaSetSize = n.getAttribute('aria-setsize');
     const ap = parseInt(n.getAttribute('aria-posinset'), 10);
     const as = parseInt(n.getAttribute('aria-setsize'), 10);
     const i = set ? set.indexOf(n) : -1;
