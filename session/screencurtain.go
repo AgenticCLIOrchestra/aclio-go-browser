@@ -47,8 +47,9 @@ import (
 //
 // NVDA refuses to enable the curtain from a recognition result only when
 // that result refreshes itself and Windows' graphics capture is unsupported
-// (recogUi._shouldBlockScreenCurtainEnable): Windows OCR's automatic refresh
-// is off by default and its toggle isn't simulated, so NVDA+R's Result never
+// (recogUi._shouldBlockScreenCurtainEnable): with automatic refresh on
+// (uwpOcr.autoRefresh) NVDA refuses only where Windows Graphics Capture is
+// unsupported; the simulated Windows supports it, so NVDA+R's Result never
 // refuses here.
 //
 // The curtain's state is kept in NVDA's configuration only as NVDA keeps it

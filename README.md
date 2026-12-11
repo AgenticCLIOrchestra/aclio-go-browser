@@ -2799,9 +2799,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **With the curtain on,** a first press disables it: "(sound: screen curtain off)", "Screen curtain disabled".
   - **A third or later press** says the last outcome again.
   - **Content recognition:** NVDA refuses to enable it ("Cannot enable screen curtain while performing content
-    recognition") only for a result that refreshes itself without Windows' graphics capture
-    (`recogUi._shouldBlockScreenCurtainEnable`); Windows OCR's automatic refresh is off by default, and is
-    simulated (its refresh is not a graphics capture), so it is never refused here.
+    recognition") only for a result that refreshes itself (`uwpOcr.autoRefresh` on) where Windows
+    Graphics Capture is unsupported (`recogUi._shouldBlockScreenCurtainEnable`); the simulated Windows supports it,
+    so it is never refused here, with automatic refresh on or off.
   - **Speech modes:** the sounds play in every speech mode; the messages aren't `speakOnDemand`, so on-demand speech
     mode drops them. The unbound `reportScreenCurtainState` script (`NVDASettings.Gestures`, see Gestures) says the
     state, in on-demand mode too.
