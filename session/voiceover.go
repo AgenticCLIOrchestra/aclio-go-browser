@@ -6289,8 +6289,9 @@ func voIsList(f preset.BrowseField) bool {
 // before the cursor moves on, as it does while VoiceOver speaks, so what the
 // scroll brought into view (IntersectionObserver, scroll-driven loading)
 // fires for every item, not only the last. The frames are awaited only when
-// the scroll moved the item (or the page), so an item already in view costs
-// two round trips and no wait. Best effort.
+// the scroll moved the item (or the page). Called for an item outside the
+// viewport: three round trips (resolve, call, release), and the two frames
+// only when the scroll moved something. Best effort.
 func voScrollReading(a *announcer, t *voTree, n int) {
 	for n >= 0 && t.nodes[n].backend == 0 {
 		n = t.nodes[n].parent
@@ -6327,51 +6328,75 @@ func voScrollReading(a *announcer, t *voTree, n int) {
 // voScrollReader returns the scroll for items VoiceOver reads on its way
 // through the page (VO-A, a page's auto-speak), to be called for each item in
 // turn. An item already inside the viewport costs no CDP call: one snapshot
-// of the page's boxes and its viewport answer for every item until a scroll
-// moves the page, and only then are they fetched again, so the cost follows
-// the number of viewports read, not the number of items. An item outside the
-// viewport (or with no box in the page's own document, as in a frame) is
-// scrolled by voScrollReading. Best effort.
+// of the page's boxes answers for every item. Boxes are in page coordinates,
+// so a scroll only changes the scroll offset, which one small evaluate
+// re-reads; the snapshot is retaken only when a page-side MutationObserver
+// saw the document change. The cost follows the number of viewports read, not
+// the number of items. An item outside the viewport (or with no box in the
+// page's own document, as in a frame) is scrolled by voScrollReading. Best
+// effort.
 func voScrollReader(a *announcer, t *voTree) func(n int) {
 	var boxes map[int][4]float64 // backend node -> x, y, width, height in the page
 	var view [4]float64          // the viewport in the page: x, y, width, height
 	fresh := false
+	// probe reads the scroll offset and viewport size, and whether the
+	// document changed since the last probe (installing the observer first).
+	probe := func() (changed, ok bool) {
+		var res struct {
+			Result struct {
+				Value struct {
+					X, Y, W, H float64
+					Mut        bool
+				} `json:"value"`
+			} `json:"result"`
+		}
+		if cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+			"returnByValue": true,
+			"expression": `(() => {
+  if (!window.__aclioVoMut) {
+    const s = { dirty: true };
+    new MutationObserver(() => { s.dirty = true; }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+    Object.defineProperty(window, '__aclioVoMut', { value: s });
+  }
+  const s = window.__aclioVoMut, m = s.dirty;
+  s.dirty = false;
+  return { x: window.scrollX, y: window.scrollY, w: window.innerWidth, h: window.innerHeight, mut: m };
+})()`,
+		}, &res) != nil {
+			return false, false
+		}
+		v := res.Result.Value
+		view = [4]float64{v.X, v.Y, v.W, v.H}
+		return v.Mut, true
+	}
 	refresh := func() {
 		fresh = false
 		boxes = nil
-		var m struct {
-			CSSVisualViewport struct {
-				PageX, PageY, ClientWidth, ClientHeight float64
-			} `json:"cssVisualViewport"`
-		}
-		if cdpSend(a.cdp, "Page.getLayoutMetrics", map[string]any{}, &m) != nil {
-			return
-		}
-		v := m.CSSVisualViewport
-		view = [4]float64{v.PageX, v.PageY, v.ClientWidth, v.ClientHeight}
-		var snap struct {
-			Documents []struct {
-				Nodes struct {
-					BackendNodeID []int `json:"backendNodeId"`
-				} `json:"nodes"`
-				Layout struct {
-					NodeIndex []int        `json:"nodeIndex"`
-					Bounds    [][4]float64 `json:"bounds"`
-				} `json:"layout"`
-			} `json:"documents"`
-		}
-		if cdpSend(a.cdp, "DOMSnapshot.captureSnapshot", map[string]any{"computedStyles": []string{}}, &snap) != nil || len(snap.Documents) == 0 {
+		snap := voCapture(a, nil)
+		if snap == nil {
 			return
 		}
 		d := snap.Documents[0] // the page's own document; a frame's boxes are its own
 		boxes = map[int][4]float64{}
 		for i, ni := range d.Layout.NodeIndex {
-			if ni >= 0 && ni < len(d.Nodes.BackendNodeID) && i < len(d.Layout.Bounds) {
-				boxes[d.Nodes.BackendNodeID[ni]] = d.Layout.Bounds[i]
+			if ni >= 0 && ni < len(d.Nodes.BackendNodeID) && i < len(d.Layout.Bounds) && len(d.Layout.Bounds[i]) == 4 {
+				b := d.Layout.Bounds[i]
+				boxes[d.Nodes.BackendNodeID[ni]] = [4]float64{b[0], b[1], b[2], b[3]}
 			}
 		}
 		fresh = true
 	}
+	update := func() {
+		changed, ok := probe()
+		if !ok {
+			fresh = false
+			return
+		}
+		if changed || boxes == nil {
+			refresh()
+		}
+	}
+	started := false
 	return func(n int) {
 		for n >= 0 && t.nodes[n].backend == 0 {
 			n = t.nodes[n].parent
@@ -6379,14 +6404,15 @@ func voScrollReader(a *announcer, t *voTree) func(n int) {
 		if n < 0 || a.cdp == nil {
 			return
 		}
-		if !fresh {
-			refresh()
+		if !started || !fresh {
+			started = true
+			update()
 		}
 		if b, ok := boxes[t.nodes[n].backend]; ok && fresh &&
 			b[0] >= view[0] && b[1] >= view[1] && b[0]+b[2] <= view[0]+view[2] && b[1]+b[3] <= view[1]+view[3] {
 			return // already in view
 		}
 		voScrollReading(a, t, n)
-		fresh = false // the page may have moved or changed
+		update() // the page may have moved or changed
 	}
 }
