@@ -227,6 +227,7 @@ func TestValidateCustom(t *testing.T) {
 	for _, v := range VoiceOverNavigateImagesSettings() {
 		web.VoiceOverNavigateImages = v
 		web.VoiceOverWebAnnouncementsOff, web.VoiceOverRowColumnNumbersOff = true, true
+		web.VoiceOverAlwaysAllowKeyboardNav = true
 		if err := Validate(web); err != nil {
 			t.Fatalf("valid VoiceOver Web settings (%q): %v", v, err)
 		}
