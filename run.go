@@ -215,6 +215,7 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 		session.SetVoiceOverWebAnnouncements(b, !p.VoiceOverWebAnnouncementsOff)
 		session.SetVoiceOverRowColumnNumbers(b, !p.VoiceOverRowColumnNumbersOff)
 		session.SetVoiceOverGroupTableItems(b, p.VoiceOverGroupTableItems)
+		session.SetVoiceOverAlwaysAllowKeyboardNav(b, p.VoiceOverAlwaysAllowKeyboardNav)
 		session.SetVoiceOverWebRotor(b, p.VoiceOverWebRotor)
 		session.SetVoiceOverInitialPosition(b, p.VoiceOverInitialPosition)
 		session.SetVoiceOverGrouping(b, p.VoiceOverGrouping)

@@ -82,7 +82,17 @@ default an image with no alt text is not a VoiceOver cursor item: VoiceOver
 only goes to images with alt text (its "Navigate Images" setting; when this
 preset changes it, or turns off VoiceOver's web announcements or its
 speaking of a table cell's row and column numbers, or turns on its table
-item grouping, you are told below). VoiceOver's rotor has its default lists
+item grouping, you are told below). With VoiceOver's Quick Nav on, a key the
+focused widget handles itself still reaches the page, as with Quick Nav off:
+the arrows in a list box, grid, tree grid, tree, menu, menu bar, tab list,
+radio group, slider, spin button or combo box (also when it holds the active
+descendant), and every key, letters too, in a role="application"; NVDA and
+VoiceOver then hear the page's reaction (ArrowDown in a list box: the new
+option). Elsewhere (ArrowRight on a paragraph) Quick Nav takes the key as
+usual; two arrows together and VO keys are always VoiceOver's. When this
+preset turns on VoiceOver's "Always allow keyboard commands to navigate
+websites" you are told below: Quick Nav then takes its keys in such widgets
+too. VoiceOver's rotor has its default lists
 (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots,
 and Articles, each even when the page has none of its items; no Images, Visited Links or Frames) unless this
 preset changes them, when you are told below which lists it has, in order;

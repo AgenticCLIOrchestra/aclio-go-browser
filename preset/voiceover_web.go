@@ -9,10 +9,10 @@ import (
 // (https://support.apple.com/guide/voiceover/cpvouwebnavigation/mac), as
 // Preset's VoiceOverNavigateBy, VoiceOverNavigateImages,
 // VoiceOverWebAnnouncementsOff, VoiceOverRowColumnNumbersOff and
-// VoiceOverGroupTableItems set them, and its Web > Web Rotor lists, as
-// VoiceOverWebRotor sets them. The zero value of each is VoiceOver's
-// default. "Always allow keyboard commands to navigate websites" isn't
-// simulated.
+// VoiceOverGroupTableItems and VoiceOverAlwaysAllowKeyboardNav set them, and
+// its Web > Web Rotor lists, as VoiceOverWebRotor sets them. The zero value
+// of each is VoiceOver's default (taken as off for "Always allow keyboard
+// commands to navigate websites", which Apple gives none for).
 
 // VoiceOverNavigateBy is VoiceOver's "Navigate webpages by" setting: how the
 // VoiceOver cursor moves through a webpage. Apple: DOM order, the default,

@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.262.0] - 2026-12-11
+
+### Added
+- VoiceOver's Web › Navigation "Always allow keyboard commands to navigate websites" (Apple: "Some websites use keyboard commands for specific purposes, such as using an arrow key to jump to another item, which causes the commands to be unavailable for navigating text on the website"). Until now Quick Nav always took its keys: with arrow-key Quick Nav on, ArrowDown in a list box, grid, menu, tree or `role="application"` never reached the page
+  - With the setting off (taken as the default: Apple states none, and its wording makes it an opt-in; low confidence), Quick Nav leaves a key to the page while focus (or the widget holding the active descendant) is in a widget that handles it itself: every Quick Nav key, letters too, in a `role="application"` (Chromium's `AXWebApplication` subrole), and the single arrows (Shift+Left / Shift+Right too) in a list box, grid, tree grid, tree, menu, menu bar, tab list, radio group, slider, spin button or combo box. Apple doesn't say how VoiceOver tells such a site, so the roles are an inference, low confidence, kept in one table (`voKeyWidgetRoles`, `session/voweb.go`). The key reaches NVDA and the page as with Quick Nav off, VoiceOver's speech not cut off: ArrowDown in a list box moves its selection and both readers say the new option, while ArrowRight on a paragraph still moves the VoiceOver cursor. Two arrows together and VO keys stay VoiceOver's
+  - With it on, Quick Nav takes its keys everywhere, as before ("websites that use keyboard commands may not function as expected")
+  - preset field `VoiceOverAlwaysAllowKeyboardNav` and `session.SetVoiceOverAlwaysAllowKeyboardNav`, which `Run` passes on; the agent's prompt names it when on (`voiceOverWebDiffGuide`), and its Quick Nav guide and the Quick Nav results say what reaches the page
+  - NVDA doesn't change: in focus mode it already hands these keys to the page, and hears the page's reaction as with Quick Nav off
+- `TestVoiceOverQuickNavLeavesKey`, `TestValidateCustom` (the setting on), `TestVoiceOverWebNavigationInPrompt`, `TestE2EVoiceOverArrowQuickNav` (ArrowDown in an ARIA list box heard by both readers, the setting on moving by the rotor instead) and `TestE2EVoiceOverSingleKeyQuickNav` (a letter in a `role="application"` reaching the page, kept with the setting on) cover it; the README and `agent/SCREEN_READER.md` are updated
+
 ## [0.261.0] - 2026-12-11
 
 ### Added

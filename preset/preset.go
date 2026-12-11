@@ -307,6 +307,20 @@ type Preset struct {
 	// only VO+Shift+ArrowDown enters it. VO+Command+= turns it on or off for
 	// the table the cursor is in, during the session. NVDA is unaffected.
 	VoiceOverGroupTableItems bool
+	// VoiceOverAlwaysAllowKeyboardNav turns on VoiceOver Utility's Web >
+	// Navigation > "Always allow keyboard commands to navigate websites",
+	// for a preset that perceives the focused element. Apple states no
+	// default; its wording makes it an opt-in, so the zero value is off
+	// (low confidence): Quick Nav then leaves a key to the page while focus
+	// is in a widget that handles it itself, every Quick Nav key in a
+	// role="application" and the arrows in a composite widget that moves
+	// with them (list box, grid, tree grid, tree, menu, menu bar, tab list,
+	// radio group, slider, spin button, combo box; low confidence). On,
+	// Quick Nav takes them there too ("websites that use keyboard commands
+	// may not function as expected"). VO keys are VoiceOver's either way.
+	// NVDA is unaffected: a key Quick Nav leaves reaches it as with Quick
+	// Nav off.
+	VoiceOverAlwaysAllowKeyboardNav bool
 	// VoiceOverWebRotor is VoiceOver Utility's Web > Web Rotor, for a preset
 	// that perceives the focused element: which lists the rotor (VO+U,
 	// VO+Command+ArrowLeft / ArrowRight) shows, in that order. nil is

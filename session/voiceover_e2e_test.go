@@ -728,6 +728,24 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 	if got := takePageKeys(t, b); !reflect.DeepEqual(got, []string{"b"}) {
 		t.Errorf("b in a text field: the page got %q", got)
 	}
+	// In a role="application" the page handles its own keys: with "Always
+	// allow keyboard commands to navigate websites" off (the default) Quick
+	// Nav leaves letters to it; with it on, Quick Nav takes them.
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<div role="application" aria-label="Editor"><button id="tool">Tool</button></div>');
+		document.getElementById('tool').focus()`))
+	TakeAnnouncements(b)
+	if _, vo, _ := browseStep(t, b, press("b")); len(vo) != 0 {
+		t.Errorf("b in an application: VoiceOver %q, want nothing", vo)
+	}
+	if got := takePageKeys(t, b); !reflect.DeepEqual(got, []string{"b"}) {
+		t.Errorf("b in an application: the page got %q", got)
+	}
+	SetVoiceOverAlwaysAllowKeyboardNav(b, true)
+	browseStep(t, b, press("b"))
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("b in an application with the setting on: the page got %q, want nothing", got)
+	}
+	SetVoiceOverAlwaysAllowKeyboardNav(b, false)
 	do(t, b, js(`document.activeElement.blur()`))
 	TakeAnnouncements(b)
 
@@ -782,6 +800,42 @@ func TestE2EVoiceOverArrowQuickNav(t *testing.T) {
 	}
 	if got := activeText(t, b); got != "Cancel" {
 		t.Errorf("focus on %q, want the Cancel button", got)
+	}
+	// A list box handles its own arrows: with "Always allow keyboard
+	// commands to navigate websites" off (the default) Quick Nav leaves
+	// ArrowDown to it, and both readers hear the new option as with Quick
+	// Nav off.
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<div role="listbox" id="lb" tabindex="0" aria-label="Fruit" aria-activedescendant="o1">'
+		+ '<div role="option" id="o1" aria-selected="true">Apple</div><div role="option" id="o2" aria-selected="false">Banana</div></div>');
+		const lb = document.getElementById('lb');
+		lb.addEventListener('keydown', (e) => {
+			const opts = Array.from(lb.children);
+			const i = opts.findIndex((o) => o.id === lb.getAttribute('aria-activedescendant'));
+			const j = e.key === 'ArrowDown' ? Math.min(i + 1, opts.length - 1) : e.key === 'ArrowUp' ? Math.max(i - 1, 0) : -1;
+			if (j < 0) return;
+			opts.forEach((o, k) => o.setAttribute('aria-selected', String(k === j)));
+			lb.setAttribute('aria-activedescendant', opts[j].id);
+			e.preventDefault();
+		});
+		lb.focus();`))
+	TakeAnnouncements(b)
+	takePageKeys(t, b)
+	nvda, vo, _ := browseStep(t, b, press("ArrowDown"))
+	if !slices.Contains(nvda, "Banana") || !slices.Contains(vo, "Banana") {
+		t.Errorf("ArrowDown in the list box: NVDA %q, VoiceOver %q; want both to say Banana", nvda, vo)
+	}
+	if got := takePageKeys(t, b); !reflect.DeepEqual(got, []string{"ArrowDown"}) {
+		t.Errorf("ArrowDown in the list box: the page got %q", got)
+	}
+	// With the setting on, Quick Nav takes it: Up moves by the rotor, here
+	// back on Headings.
+	SetVoiceOverAlwaysAllowKeyboardNav(b, true)
+	voSteps(t, b, []voKeyStep{
+		{"ArrowRight+ArrowUp", []string{"Headings"}},
+		{"ArrowUp", []string{"End heading level 2", onPage("heading level 2")}},
+	})
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("ArrowUp with the setting on: the page got %q, want nothing", got)
 	}
 	voSteps(t, b, []voKeyStep{{"ArrowLeft+ArrowRight", []string{"Quick Nav off"}}})
 	browseStep(t, b, press("ArrowRight"))

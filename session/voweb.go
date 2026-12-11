@@ -13,7 +13,8 @@ import (
 // (https://support.apple.com/guide/voiceover/cpvouwebnavigation/mac), which
 // the preset sets (preset.Preset's VoiceOverNavigateImages,
 // VoiceOverWebAnnouncementsOff, VoiceOverRowColumnNumbersOff,
-// VoiceOverGroupTableItems, VoiceOverWebRotor):
+// VoiceOverGroupTableItems, VoiceOverAlwaysAllowKeyboardNav,
+// VoiceOverWebRotor):
 //
 //   - Navigate Images: With Descriptions (the default) is an image item for
 //     the VoiceOver cursor only when it has a name (alt text); Never makes
@@ -54,8 +55,22 @@ import (
 //     above or below on the screen (voGroupingVertical); VO-Shift-Down
 //     enters a group with links or controls, item by item. Apple prints no
 //     words for it: low confidence.
+//   - Always allow keyboard commands to navigate websites (Apple, vo27974:
+//     "Some websites use keyboard commands for specific purposes, such as
+//     using an arrow key to jump to another item, which causes the commands
+//     to be unavailable for navigating text on the website"; with it on,
+//     "websites that use keyboard commands may not function as expected").
+//     Apple states no default; its wording makes it an opt-in, taken to be
+//     off (low confidence). Off, Quick Nav leaves a key to the page while
+//     focus is in a widget that handles it itself (voQuickNavLeavesKey,
+//     voKeyWidgetRoles): every Quick Nav key in a role="application", the
+//     arrows in a composite widget that moves with them (a list box, grid,
+//     tree, menu, tab list, radio group, slider, spin button, combo box).
+//     The key then reaches NVDA and the page as with Quick Nav off. On,
+//     Quick Nav takes them as anywhere else. VO keys, and two arrows
+//     together, are VoiceOver's either way.
 //
-// NVDA hears none of it.
+// NVDA hears none of it: a key Quick Nav leaves reaches it as any other.
 //
 // Web > Web Rotor (https://support.apple.com/guide/voiceover/cpvouwebrotor/mac,
 // preset.Preset's VoiceOverWebRotor) chooses the rotor's lists and their
@@ -73,6 +88,7 @@ type voWebSettings struct {
 	announcementsOff bool
 	numbersOff       bool
 	groupTables      bool
+	alwaysAllowKeys  bool
 	// rotor is Web > Web Rotor's lists, in order; nil for VoiceOver's
 	// default (preset.VoiceOverRotorDefault).
 	rotor []preset.VoiceOverRotorList
@@ -152,6 +168,74 @@ func SetVoiceOverRowColumnNumbers(b *Browser, on bool) {
 // turns it the other way for the table the cursor is in.
 func SetVoiceOverGroupTableItems(b *Browser, on bool) {
 	setVoiceOverWeb(b, func(s *voWebSettings) { s.groupTables = on })
+}
+
+// SetVoiceOverAlwaysAllowKeyboardNav turns VoiceOver's Web > Navigation >
+// "Always allow keyboard commands to navigate websites" on or off for b
+// (preset.Preset's VoiceOverAlwaysAllowKeyboardNav; taken to be off by
+// default). Off, Quick Nav leaves a focused widget's own keys to the page
+// (voQuickNavLeavesKey); on, Quick Nav takes them everywhere.
+func SetVoiceOverAlwaysAllowKeyboardNav(b *Browser, on bool) {
+	setVoiceOverWeb(b, func(s *voWebSettings) { s.alwaysAllowKeys = on })
+}
+
+// voKeyWidgetRoles are the roles of a widget that handles keys itself, so
+// that with "Always allow keyboard commands to navigate websites" off Quick
+// Nav leaves them to the page: true for every Quick Nav key (role
+// "application", Chromium's AXGroup with the AXWebApplication subrole,
+// BuildSubroleMap in ax_platform_node_cocoa.mm), false for the arrows only
+// (a composite widget that moves with them). Apple doesn't say how
+// VoiceOver tells that a site "uses keyboard commands": low confidence, the
+// one place to correct it.
+var voKeyWidgetRoles = map[string]bool{
+	"application": true,
+	"listbox":     false, "grid": false, "treegrid": false, "tree": false,
+	"menu": false, "menubar": false, "tablist": false, "radiogroup": false,
+	"slider": false, "spinbutton": false, "combobox": false,
+}
+
+// voInKeyWidget reports whether a's focus is on or in a widget of
+// voKeyWidgetRoles; allKeys keeps only those that take every key (role
+// "application"). With aria-activedescendant, focus is on the widget itself.
+func voInKeyWidget(a *announcer, allKeys bool) bool {
+	fe := voFocused(a)
+	if fe == nil || fe.Ignored {
+		return false
+	}
+	match := func(role string) bool {
+		all, ok := voKeyWidgetRoles[role]
+		return ok && (all || !allKeys)
+	}
+	if fe.Role != nil && match(*fe.Role) {
+		return true
+	}
+	return slices.ContainsFunc(fe.Context, func(c preset.ContextItem) bool { return match(c.Role) })
+}
+
+// voQuickNavLeavesKey reports whether Quick Nav, on, leaves key k (chord:
+// two arrows together) to the page rather than taking it: "Always allow
+// keyboard commands to navigate websites" is off and focus is in a widget
+// that handles the key itself, an arrow (voQuickNavArrow) in any of
+// voKeyWidgetRoles or a character in a role="application". Two arrows
+// together, and VO keys, stay VoiceOver's.
+func voQuickNavLeavesKey(a *announcer, k key, chord string) bool {
+	if a.vo == nil || voWebOf(a).alwaysAllowKeys || k.vo || chord != "" {
+		return false
+	}
+	if a.vo.arrows && voQuickNavArrow(k) {
+		return voInKeyWidget(a, false)
+	}
+	if a.vo.single && k.isChar() && !inTextField(a) {
+		return voInKeyWidget(a, true)
+	}
+	return false
+}
+
+// voPageTakesChars reports whether single-key Quick Nav leaves typed
+// characters to the page (voQuickNavLeavesKey): in a role="application",
+// with "Always allow keyboard commands to navigate websites" off.
+func voPageTakesChars(a *announcer) bool {
+	return !voWebOf(a).alwaysAllowKeys && voInKeyWidget(a, true)
 }
 
 // SetVoiceOverWebRotor sets VoiceOver's Web > Web Rotor for b

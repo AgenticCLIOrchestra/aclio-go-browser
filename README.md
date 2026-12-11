@@ -195,6 +195,7 @@ type Preset struct {
     VoiceOverWebAnnouncementsOff bool // "Enable Web Announcements" off: VoiceOver ignores live regions and ariaNotify (on by default, taken as VoiceOver's)
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
     VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it for the table the cursor is in)
+    VoiceOverAlwaysAllowKeyboardNav bool // "Always allow keyboard commands to navigate websites" on: Quick Nav takes its keys in a widget that handles them too (off by default, low confidence: Quick Nav then leaves the arrows in a list box, grid, tree, menu, … and every key in a role="application" to the page)
     VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text
     VoiceOverInitialPosition preset.VoiceOverInitialPosition // Navigation > "Initial position of VoiceOver cursor": "keyboard focused item" (default, low confidence), "first item in window"
     VoiceOverGrouping preset.VoiceOverGrouping // Navigation > "Grouping behavior": "standard" (default, low confidence), "bookend groups", "announce groups", "ignore groups" (no stop on a group; tables still need VO+Shift+ArrowDown)
@@ -1061,7 +1062,18 @@ does nothing, and the action's result says VoiceOver is off.
 - **When both readers would take a key:** NVDA's browse mode wins. VoiceOver is off in browse mode (and NVDA's other
   modes but `Focus`), so its Quick Nav waits, on or off, and every letter and arrow does what it did for NVDA. In
   focus mode NVDA hands letters and arrows to the page, so a Quick Nav that is on takes them first (an arrow then
-  doesn't move a text field's caret, and NVDA says nothing for it). NVDA's own windows (its Elements List, Find dialog,
+  doesn't move a text field's caret, and NVDA says nothing for it), except where the page's widget handles them
+  itself: with VoiceOver's Web › Navigation "Always allow keyboard commands to navigate websites" off (taken as the
+  default: Apple states none, low confidence), Quick Nav leaves the arrows to the page while focus (or the widget
+  holding the active descendant) is in a list box, grid, tree grid, tree, menu, menu bar, tab list, radio group,
+  slider, spin button or combo box, and every key, letters too, in a `role="application"` (Chromium's
+  `AXWebApplication` subrole). Apple doesn't say how VoiceOver tells such a site, so the roles are an inference, low
+  confidence, kept in one table (`voKeyWidgetRoles`). The key then reaches NVDA and the page exactly as with Quick
+  Nav off: ArrowDown in a list box moves its selection and both readers say the new option, while ArrowRight on a
+  paragraph still moves the VoiceOver cursor. Two arrows together and VO keys stay VoiceOver's.
+  `Preset.VoiceOverAlwaysAllowKeyboardNav` (`session.SetVoiceOverAlwaysAllowKeyboardNav`) turns the setting on:
+  Quick Nav then takes its keys everywhere, as Apple warns ("websites that use keyboard commands may not function as
+  expected"). NVDA's own windows (its Elements List, Find dialog,
   message windows) have the keys before VoiceOver; the content recognition Result document isn't one, its own keys aside.
 
 **NVDA's review cursor and navigator object** (NVDA's `review.py` and globalCommands' `script_review_*` /
