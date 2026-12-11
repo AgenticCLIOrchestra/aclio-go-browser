@@ -244,7 +244,7 @@ address bar ("Address and search bar", "edit", "blank"), Control+Shift+T
 reopens the tab you closed last, and Alt+Home goes to the home page (an
 empty New Tab page, focus in the address bar). Control+N and Control+Shift+N
 (a new window) aren't simulated: the result says so. On a Mac, Meta+l
-(Command+L) focuses the address bar and Meta+t (Command+T) opens a new tab,
+(Command+L) focuses the address bar, Meta+t (Command+T) opens a new tab and Meta+Shift+t reopens the tab closed last,
 as Control+L and Control+T do. VoiceOver (on in focus mode) says the address
 bar: "Address and search bar", the address, "edit text", then the address
 and "selected"; it echoes your typing and editing there as in any field, and
@@ -311,7 +311,7 @@ selects, Option+ArrowUp / Option+ArrowDown move to the paragraph's start / end, 
 the text to the line's start, and Meta+a selects all. A page's keydown can
 cancel them. NVDA says nothing for these keys. A page can
 cancel back, forward, reload, Meta+1-9, Meta+l, Meta+f and Meta+g, not Meta+w,
-Meta+t or the other tab keys.
+Meta+t, Meta+Shift+t or the other tab keys.
 VoiceOver's own keys come first: a VO key, Command+letter while fast searching
 is on, and any key while its rotor or Find field is open. VoiceOver says the
 new page's title, then "HTML content", or what it says on a tab switch.

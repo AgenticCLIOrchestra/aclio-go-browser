@@ -55,11 +55,12 @@ import (
 // 8 and the keypad's (that tab) and Command+9 (the last tab), from
 // global_keyboard_shortcuts_mac.mm's GetShortcutsNotPresentInMainMenu;
 // Command+L (the address bar, as Control+L: omnibox.go), Command+T (a new
-// tab, reserved as Control+T is), Command+F (the find bar, as Control+F)
+// tab, reserved as Control+T is), Command+Shift+T (the tab closed last again,
+// reserved as Control+Shift+T is), Command+F (the find bar, as Control+F)
 // and Command+G / Command+Shift+G (its next / previous match, as F3 /
 // Shift+F3: chromeui.go), Chrome's documented Mac shortcuts
 // (support.google.com/chrome/answer/157179), which the page may cancel as
-// it may their Windows keys (not Command+T); and
+// it may their Windows keys (not Command+T or Command+Shift+T); and
 // Command+ArrowLeft / ArrowRight (back / forward), its delayed shortcuts,
 // which web content handles first: in a text field they stay the page's
 // caret move, made as macOS makes it on every host (maceditkeys.go).
@@ -272,6 +273,8 @@ func macBrowserKey(k key) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdReloadIgnoreCache}, true
 		case "g", "keyg":
 			return browserKeyCmd{cmd: cmdFindPrev}, true
+		case "t", "keyt":
+			return browserKeyCmd{cmd: cmdRestoreTab}, true
 		}
 	default:
 		switch base {
