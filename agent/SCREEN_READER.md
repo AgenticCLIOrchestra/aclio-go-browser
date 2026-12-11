@@ -137,7 +137,12 @@ stops interacting, a two-finger rotate turns the rotor and a flick down / up
 moves by it. A three-finger flick down / up scrolls the page one viewport
 down / up (right / left, sideways), silently, "(sound: boundary)" when it
 can't go further; a three-finger tap says the scroll page ("Page 2 of 5", and
-"and Horizontal page 1 of 2" when the page scrolls sideways). Like a VO key,
+"and Horizontal page 1 of 2" when the page scrolls sideways). A two-finger
+tap pauses VoiceOver's speech so far in the actions (marked cut off); a second
+two-finger tap before VoiceOver says anything new resumes it (heard whole),
+and new speech or the end of the actions drops it. A three-finger double-tap
+mutes VoiceOver's speech (its sounds still play) until a second one. Neither
+says anything: the action's result says what changed. Like a VO key,
 a gesture cuts VoiceOver off, and NVDA's feed is empty for it.
 VO+Shift+S ("Interact with scroll bars") starts scrolling the page, or the
 scroll area the VoiceOver cursor's item is in ("Scrolling"): the arrow keys

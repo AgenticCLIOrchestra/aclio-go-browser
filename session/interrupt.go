@@ -54,6 +54,10 @@ import (
 //     so does Control alone (VoiceOver's "stop speaking") and a typed key
 //     (a character, the space, Enter, Backspace or Delete with Shift at
 //     most, voCutsSpeech), whose echo cuts off the one before.
+//   - Trackpad Commander's two-finger tap pauses VoiceOver's speech
+//     (pauseVO), as Shift pauses NVDA's: what it said so far is cut off,
+//     unless a second two-finger tap resumes it before VoiceOver says
+//     anything new or is cut off otherwise.
 //   - Focus landing on another element cuts off all it was still saying.
 //   - An assertive live region (an alert's too) cuts off all it was saying;
 //     a polite one is queued, and cuts nothing off. This is VoiceOver's own
@@ -103,6 +107,7 @@ func startBatch(a *announcer) {
 	defer a.mu.Unlock()
 	speakHint(a) // VoiceOver's pause passed (hints.go)
 	endPause(a)  // a wait: the paused speech stayed unheard
+	endPauseVO(a)
 	a.batching, a.batchFrom, a.focusSpans = true, len(a.said), nil
 	if a.nvda != nil {
 		a.nvda.sayAllMark = nil // say all before the batch was heard
@@ -120,6 +125,7 @@ func endBatch(a *announcer) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	endPause(a) // never resumed: never heard
+	endPauseVO(a)
 	a.batching, a.focusSpans = false, nil
 	speakHint(a) // the element stayed focused to the end: VoiceOver's pause passed (hints.go)
 }
@@ -210,9 +216,11 @@ func stopSayAll(a *announcer) {
 	}
 }
 
-// speechPause is NVDA's speech Shift paused in a batch (speech.pauseSpeech):
-// where the feed ended then (said), the items the pause cut off (marked)
-// and whether NVDA cancelled its speech since (cancelled).
+// speechPause is a screen reader's speech paused in a batch: NVDA's Shift
+// (pauseNVDA, speech.pauseSpeech) or VoiceOver's two-finger tap (pauseVO).
+// It holds where the feed ended then (said), the items the pause cut off
+// (marked) and whether the reader cancelled its speech since (cancelled),
+// which cutOffNVDA or cutOffVO sets.
 type speechPause struct {
 	said      int
 	marked    []int
@@ -258,6 +266,78 @@ func endPause(a *announcer) {
 		st.paused = nil
 		stopSayAll(a)
 	}
+}
+
+// voPauseTap is the state of VoiceOver's speech as a two-finger tap comes,
+// before the tap cuts it off (voTakeKey): whether the tap resumes a pause,
+// and the items it newly cuts off, VoiceOver's speech so far in the batch
+// not cut off yet.
+type voPauseTap struct {
+	resume bool
+	uncut  []int
+}
+
+// voBeforePauseTap is the state pauseVO needs, taken before the two-finger
+// tap cuts VoiceOver's speech off, so that the tap's own cut neither cancels
+// the pause it resumes nor hides what it pauses. Call it with a.mu held.
+func voBeforePauseTap(a *announcer) voPauseTap {
+	var t voPauseTap
+	if a.vo != nil && a.vo.paused != nil {
+		p := a.vo.paused
+		t.resume = !p.cancelled && !voSaidSince(a, p.said)
+	}
+	if a.batching {
+		for i := a.batchFrom; i < len(a.said); i++ {
+			if voCuttable(a.said[i]) && !a.said[i].VoiceOverCutOff {
+				t.uncut = append(t.uncut, i)
+			}
+		}
+	}
+	return t
+}
+
+// pauseVO is VoiceOver's two-finger tap ("pause or resume speaking"), the
+// counterpart of NVDA's Shift (pauseNVDA) on VoiceOver's own state: what
+// VoiceOver said so far in the batch, cut off by the tap (voTakeKey), stays
+// cut off unless a second two-finger tap comes, resuming it, before
+// VoiceOver says anything new. New VoiceOver speech, the batch's end or a
+// wait, or anything else cutting VoiceOver off while it is paused
+// (cutOffVO) drops the paused speech. t is voBeforePauseTap's, taken
+// before the tap's cut. It reports whether the tap resumed the speech.
+// Call it with a.mu held.
+func pauseVO(a *announcer, t voPauseTap) bool {
+	if a.vo == nil {
+		a.vo = &voState{}
+	}
+	if p := a.vo.paused; p != nil && t.resume {
+		for _, i := range p.marked {
+			if i < len(a.said) {
+				a.said[i].VoiceOverCutOff = false
+			}
+		}
+		a.vo.paused = nil
+		return true
+	}
+	a.vo.paused = &speechPause{said: len(a.said), marked: t.uncut}
+	return false
+}
+
+// endPauseVO ends VoiceOver's pause for good, its speech never resumed.
+// Call it with a.mu held.
+func endPauseVO(a *announcer) {
+	if a.vo != nil {
+		a.vo.paused = nil
+	}
+}
+
+// voSaidSince reports whether VoiceOver said anything in a.said[from:].
+func voSaidSince(a *announcer, from int) bool {
+	for _, s := range a.said[min(from, len(a.said)):] {
+		if s.VoiceOver {
+			return true
+		}
+	}
+	return false
 }
 
 // nvdaSaidSince reports whether NVDA said anything in a.said[from:].
@@ -454,11 +534,20 @@ func cutOffVO(a *announcer, from, to int) {
 	if !a.batching {
 		return
 	}
+	if a.vo != nil && a.vo.paused != nil {
+		a.vo.paused.cancelled = true // a two-finger tap can't resume it any more
+	}
 	for i := max(from, a.batchFrom); i < min(to, len(a.said)); i++ {
-		if a.said[i].VoiceOver && !strings.HasPrefix(a.said[i].Text, "(sound: ") {
+		if voCuttable(a.said[i]) {
 			a.said[i].VoiceOverCutOff = true
 		}
 	}
+}
+
+// voCuttable reports whether it is VoiceOver's speech, which cutting
+// VoiceOver off cuts off: not its sounds ("(sound: …)").
+func voCuttable(it preset.Announcement) bool {
+	return it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ")
 }
 
 // voCutsSpeech reports whether key k, reaching the page past VoiceOver,

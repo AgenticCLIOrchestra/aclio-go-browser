@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
@@ -66,6 +67,73 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	if vo := step(action.VOGestureTouch, "VO+Fn+F3"); !reflect.DeepEqual(vo, []string{"Top", "heading level 1"}) {
 		t.Errorf("touch on the first heading: VoiceOver %q, want it described", vo)
 	}
+	// The two-finger tap pauses VoiceOver's speech in the batch, a second
+	// resumes it unless VoiceOver said anything new; the three-finger
+	// double-tap mutes it until a second. Neither says anything or reaches
+	// NVDA. The cursor ends back on the first heading.
+	// cuts is, for each of VoiceOver's spoken items in a batch (its sounds
+	// left out), whether it is cut off; and the batch's results.
+	cuts := func(as ...action.Action) (cut []bool, results []string) {
+		t.Helper()
+		for _, d := range Perform(gest, as) {
+			if !d.Succeeded {
+				t.Fatalf("%v failed: %s", d.Action.Type, *d.Reason)
+			}
+			if d.Result != nil {
+				results = append(results, *d.Result)
+			}
+		}
+		time.Sleep(200 * time.Millisecond)
+		for _, s := range TakeAnnouncements(gest) {
+			if s.NVDA {
+				t.Errorf("NVDA heard %q from the gestures", s.Text)
+			}
+			if s.VoiceOver && !strings.HasPrefix(s.Text, "(sound: ") {
+				cut = append(cut, s.VoiceOverCutOff)
+			}
+		}
+		return cut, results
+	}
+	// cutThenWhole reports whether cut is some items cut off (cut > 0) or
+	// none (cut == 0), then the rest heard whole (whole > 0) or none.
+	cutThenWhole := func(cut []bool, nCut, nWhole bool) bool {
+		i := 0
+		for i < len(cut) && cut[i] {
+			i++
+		}
+		return (i > 0) == nCut && (len(cut)-i > 0) == nWhole && !slices.Contains(cut[i:], true)
+	}
+	tap, right, left := voGesture(action.VOGestureTwoFingerTap), voGesture(action.VOGestureFlickRight), voGesture(action.VOGestureFlickLeft)
+	if cut, results := cuts(right, tap, tap); !cutThenWhole(cut, false, true) || len(results) != 3 || !strings.Contains(results[1], "speech is paused") || !strings.Contains(results[2], "speech is resumed") {
+		t.Errorf("flickRight, twoFingerTap, twoFingerTap: cut off %v, results %q; want the speech resumed, heard whole", cut, results)
+	}
+	if cut, results := cuts(left, tap, right, tap, tap); !cutThenWhole(cut, true, true) || len(results) != 5 || !strings.Contains(results[3], "speech is paused") || !strings.Contains(results[4], "speech is resumed") {
+		t.Errorf("flickLeft, twoFingerTap, flickRight, twoFingerTap, twoFingerTap: cut off %v, results %q; want the first flick's speech dropped, the second's resumed", cut, results)
+	}
+	if cut, _ := cuts(left, tap, right); !cutThenWhole(cut, true, true) {
+		t.Errorf("flickLeft, twoFingerTap, flickRight: cut off %v; want the paused speech dropped by the new", cut)
+	}
+	if cut, results := cuts(left, tap); !cutThenWhole(cut, true, false) || len(results) != 2 || !strings.Contains(results[1], "speech is paused") {
+		t.Errorf("flickLeft, twoFingerTap: cut off %v, results %q; want it all unheard", cut, results)
+	}
+	mute := voGesture(action.VOGestureThreeFingerDoubleTap)
+	if cut, results := cuts(mute); len(cut) != 0 || len(results) != 1 || !strings.Contains(results[0], "speech is muted") {
+		t.Errorf("threeFingerDoubleTap: VoiceOver %v, results %q; want its speech muted, nothing said", cut, results)
+	}
+	for _, g := range []action.Action{right, left} {
+		if cut, _ := cuts(g); len(cut) != 0 {
+			t.Errorf("a flick while muted: VoiceOver spoke %d items, want none", len(cut))
+		}
+	}
+	if cut, results := cuts(mute); len(cut) != 0 || len(results) != 1 || !strings.Contains(results[0], "speech is unmuted") {
+		t.Errorf("threeFingerDoubleTap again: VoiceOver %v, results %q; want its speech unmuted, nothing said", cut, results)
+	}
+	for _, g := range []action.Action{right, left} {
+		if cut, _ := cuts(g); !cutThenWhole(cut, false, true) {
+			t.Errorf("a flick after unmuting: VoiceOver %v, want it speaking", cut)
+		}
+	}
+
 	step(action.VOGestureFlickRight, "VO+ArrowRight")
 	if vo := step(action.VOGestureFlickLeft, "VO+ArrowLeft"); !reflect.DeepEqual(vo, []string{"Top", "heading level 1", onPage("heading level 1")}) {
 		t.Errorf("flickLeft: VoiceOver %q, want the first heading again", vo)

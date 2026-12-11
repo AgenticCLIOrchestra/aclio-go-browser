@@ -185,6 +185,12 @@ type voState struct {
 	// "When text attributes change" compares them (voattributes.go); nil
 	// before the first.
 	attrs *voAttrs
+	// paused is VoiceOver's speech a two-finger tap paused in this batch,
+	// until a second one resumes it or it is cancelled (pauseVO).
+	paused *speechPause
+	// muted is on while a three-finger double-tap has muted VoiceOver's
+	// speech, until a second one unmutes it (votrackpad.go).
+	muted bool
 }
 
 // voCursor is the VoiceOver cursor in one tab.

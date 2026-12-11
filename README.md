@@ -1046,9 +1046,18 @@ does nothing, and the action's result says VoiceOver is off.
   - `twoFingerScrub`: Escape, to VoiceOver's open rotor menus, Item Chooser, Actions or help menus, Find field, custom
     label field, keyboard help or scrolling (VO+Shift+S) (closing it), or stopping multiple selection; Escape sent on
     to the page isn't simulated, as the gesture reaches neither NVDA nor the page.
-  - No simulated effect beyond cutting speech off, said so in the action's result: `threeFingerDoubleTap` (mute),
-    `threeFingerTripleTap` (the screen curtain, with no audible effect) and `twoFingerTap` (pause or resume speaking:
-    the speech is cut off, a second tap doesn't resume it). With a menu, Find, the label field, keyboard help or
+  - `twoFingerTap` ("Pause or resume speaking"): pauses what VoiceOver said so far in the batch, marked cut off
+    (`VoiceOverCutOff`), as NVDA's Shift pauses its speech; a second `twoFingerTap` before VoiceOver says anything new
+    resumes it, heard whole. New VoiceOver speech, anything else cutting VoiceOver off, a wait or the end of the
+    actions drops the paused speech.
+  - `threeFingerDoubleTap` ("Mute or unmute VoiceOver"): VoiceOver's speech is muted until a second one: its spoken
+    items are left out of its feed (an item both readers speak keeps NVDA's share). Its sound effects still play:
+    Apple doesn't say whether the mute silences them too (VoiceOver Utility mutes them with a separate setting), so
+    this is low confidence.
+  - Apple prints no words for the pause or the mute: VoiceOver says nothing, and the action's result says what
+    changed ("VoiceOver's speech is paused" / "resumed", "muted" / "unmuted").
+  - No simulated effect beyond cutting speech off, said so in the action's result: `threeFingerTripleTap` (the screen
+    curtain, with no audible effect). With a menu, Find, the label field, keyboard help or
     scrolling open, gestures other than the scrub do nothing. Two-finger double-taps near the
     trackpad's edges (menu bar, Dock, choosers) and Command-drag (granularity) are outside the browser and left out.
 - **The Verbosity rotor** (VO+V; Apple's [Hear punctuation](https://support.apple.com/guide/voiceover/mchlp2703/mac)

@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.269.0] - 2026-12-11
+
+### Added
+- VoiceOver's Trackpad Commander pauses and mutes its speech, as Apple's [VoiceOver gestures on Mac](https://support.apple.com/guide/voiceover/vo27992/mac) gives them, where both gestures only cut VoiceOver off before
+  - `twoFingerTap` ("Pause or resume speaking") pauses what VoiceOver said so far in the batch, marked cut off (`VoiceOverCutOff`); a second `twoFingerTap` before VoiceOver says anything new resumes it, unmarked. New VoiceOver speech, anything else cutting VoiceOver off (a VO key, Control, a typed key, focus moving, an assertive live region, a high-priority ariaNotify), a wait or the end of the actions drops the paused speech. It is the counterpart of NVDA's Shift pause on VoiceOver's own state (`pauseVO`, `endPauseVO`, `session/interrupt.go`, reusing `speechPause`); the pause is taken before the tap's own cut, which neither cancels the pause it resumes nor hides what it pauses
+  - `threeFingerDoubleTap` ("Mute or unmute VoiceOver") mutes VoiceOver's speech until a second one: its spoken items are left out of its feed (`speakUtterances`), an item both readers speak keeping NVDA's share, and muted speech isn't VO-Z's last phrase. Its sound effects still play: Apple doesn't say whether the mute silences them too (VoiceOver Utility mutes them with a separate setting), so this is low confidence
+  - Apple prints no words for either: VoiceOver says nothing, and the action's result says what changed ("VoiceOver's speech is paused" / "resumed", "muted" / "unmuted"). Neither gesture reaches NVDA or the page. NVDA's Shift pause and resume and its cut-off marking are unchanged
+- `TestE2EVoiceOverTrackpadCommander` now pauses and resumes, pauses and drops, and mutes and unmutes VoiceOver's speech; `TestVOTrackpadCommands` expects the new kinds. The README's Trackpad Commander bullet and `agent/SCREEN_READER.md` are updated
+
 ## [0.268.0] - 2026-12-11
 
 ### Added
@@ -3404,6 +3413,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.269.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.268.0...v0.269.0
 [0.268.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.267.2...v0.268.0
 [0.267.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.267.1...v0.267.2
 [0.267.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.267.0...v0.267.1

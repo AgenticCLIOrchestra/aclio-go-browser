@@ -25,6 +25,17 @@ import (
 // Apple prints no words for either: "Trackpad Commander on" / "off" are an
 // approximation (low confidence), kept in voWords as "Quick Nav on" is
 // spoken for arrow-key Quick Nav.
+//
+// A two-finger tap, "pause or resume speaking", pauses what VoiceOver said
+// so far in the batch, unheard unless a second two-finger tap resumes it
+// before VoiceOver says anything new (pauseVO, as NVDA's Shift pauses its
+// speech). A three-finger double-tap, "mute or unmute VoiceOver", mutes
+// VoiceOver's speech until a second one: its spoken items are left out of
+// its feed (speakUtterances). Apple doesn't say whether the mute silences
+// VoiceOver's sound effects too (VoiceOver Utility mutes them with a
+// separate setting); here they still play (low confidence). Apple prints no
+// words for either: VoiceOver says nothing, and the action's result says
+// what changed.
 
 // voTrackpadKind is what a gesture does.
 type voTrackpadKind int
@@ -40,6 +51,8 @@ const (
 	voTrackpadSpeakItem                        // the item in the VoiceOver cursor, or the blank-area sound
 	voTrackpadScroll                           // the page scrolled a page (voscroll.go)
 	voTrackpadScrollPage                       // the page's scroll page said (voscroll.go)
+	voTrackpadPause                            // VoiceOver's speech paused or resumed (pauseVO)
+	voTrackpadMute                             // VoiceOver's speech muted or unmuted
 )
 
 // voTrackpadCommand is the command a gesture is: its kind, the VO key it
@@ -57,7 +70,7 @@ var voTrackpadCommands = map[action.VOGestureName]voTrackpadCommand{
 	// General.
 	action.VOGestureVORotateClockwise:        {voTrackpadOn, "", "turn on the option to control VoiceOver with trackpad gestures"},
 	action.VOGestureVORotateCounterclockwise: {voTrackpadOff, "", "turn off the option to control VoiceOver with trackpad gestures"},
-	action.VOGestureThreeFingerDoubleTap:     {voTrackpadNone, "", "mute or unmute VoiceOver"},
+	action.VOGestureThreeFingerDoubleTap:     {voTrackpadMute, "", "mute or unmute VoiceOver"},
 	action.VOGestureThreeFingerTripleTap:     {voTrackpadNone, "", "turn the screen curtain on or off"},
 	// Navigation.
 	action.VOGestureFlickRight:            {voTrackpadKey, "VO+ArrowRight", "move to the next item"},
@@ -81,7 +94,7 @@ var voTrackpadCommands = map[action.VOGestureName]voTrackpadCommand{
 	action.VOGestureTwoFingerFlickUp:   {voTrackpadReadTop, "VO+A", "read the current page, starting at the top"},
 	action.VOGestureTwoFingerFlickDown: {voTrackpadKey, "VO+A", "read from the VoiceOver cursor to the end of the current page"},
 	action.VOGestureThreeFingerTap:     {voTrackpadScrollPage, "", "read the current scroll page"},
-	action.VOGestureTwoFingerTap:       {voTrackpadNone, "", "pause or resume speaking"},
+	action.VOGestureTwoFingerTap:       {voTrackpadPause, "", "pause or resume speaking"},
 	action.VOGestureTripleTap:          {voTrackpadKey, "VO+Fn+F3", "describe what's in the VoiceOver cursor"},
 	// Rotor.
 	action.VOGestureRotateClockwise:        {voTrackpadKey, "VO+Command+ArrowRight", "change the rotor settings"},
@@ -91,9 +104,7 @@ var voTrackpadCommands = map[action.VOGestureName]voTrackpadCommand{
 // voTrackpadNotSimulated is why a voTrackpadNone gesture does nothing
 // more than cut VoiceOver's speech off.
 var voTrackpadNotSimulated = map[action.VOGestureName]string{
-	action.VOGestureThreeFingerDoubleTap: "VoiceOver's mute isn't simulated: it keeps speaking after this",
 	action.VOGestureThreeFingerTripleTap: "the screen curtain has no audible effect",
-	action.VOGestureTwoFingerTap:         "pausing and resuming VoiceOver's speech isn't simulated: what it was saying is cut off, as any gesture cuts it off, and a second two-finger tap doesn't resume it",
 }
 
 // voiceOverGesture makes gesture g, as VoiceOver's Trackpad Commander, and
@@ -127,10 +138,15 @@ func voiceOverGesture(b *Browser, g action.VOGestureName) (*string, error) {
 		return msg(fmt.Sprintf("VoiceOver's Trackpad Commander is off: the gesture did nothing (the %s gesture, VO with a two-finger rotate clockwise, turns it on), and it reached neither NVDA nor the page.", action.VOGestureVORotateClockwise))
 	}
 	// VoiceOver takes the gesture, as a VO key: its pause is cut short (see
-	// hints.go), and what it was still saying in the batch is cut off.
+	// hints.go), and what it was still saying in the batch is cut off. A
+	// two-finger tap's pause is taken before that cut (voBeforePauseTap).
+	var pt voPauseTap
+	if cmd.kind == voTrackpadPause {
+		pt = voBeforePauseTap(a)
+	}
 	a.hint = nil
 	voTakeKey(a)
-	res, err := voTrackpadDo(a, g, cmd, open)
+	res, err := voTrackpadDo(a, g, cmd, open, pt)
 	if err != nil || res == nil {
 		return res, err
 	}
@@ -140,8 +156,8 @@ func voiceOverGesture(b *Browser, g action.VOGestureName) (*string, error) {
 
 // voTrackpadDo does gesture g's command cmd for voiceOverGesture, with
 // VoiceOver on and taking it; open is whether its rotor menus, Item Chooser
-// or Actions menu were open.
-func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, open bool) (*string, error) {
+// or Actions menu were open; pt is a two-finger tap's voBeforePauseTap.
+func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, open bool, pt voPauseTap) (*string, error) {
 	msg := func(s string) (*string, error) { return &s, nil }
 	switch cmd.kind {
 	case voTrackpadOn:
@@ -183,6 +199,19 @@ func voTrackpadDo(a *announcer, g action.VOGestureName, cmd voTrackpadCommand, o
 		return voFlickScroll(a, g)
 	case voTrackpadScrollPage:
 		return voSayScrollPage(a)
+	case voTrackpadPause:
+		// Apple prints no words for it: VoiceOver says nothing.
+		if pauseVO(a, pt) {
+			return msg("VoiceOver's speech is resumed: what it was saying in this batch before the first two-finger tap is heard after all. Nothing was said, and the gesture reached neither NVDA nor the page.")
+		}
+		return msg("VoiceOver's speech is paused: what it said so far in this batch is unheard unless a second two-finger tap resumes it before VoiceOver says anything new (new speech, a wait or the end of the actions drops it). Nothing was said, and the gesture reached neither NVDA nor the page.")
+	case voTrackpadMute:
+		// Apple prints no words for it: VoiceOver says nothing.
+		a.vo.muted = !a.vo.muted
+		if a.vo.muted {
+			return msg("VoiceOver's speech is muted: VoiceOver says nothing (its sound effects still play) until a second three-finger double-tap unmutes it. Nothing was said, and the gesture reached neither NVDA nor the page.")
+		}
+		return msg("VoiceOver's speech is unmuted: VoiceOver speaks again. Nothing was said, and the gesture reached neither NVDA nor the page.")
 	case voTrackpadNone:
 		return msg(voTrackpadNotSimulated[g] + ". Nothing else happened, and the gesture reached neither NVDA nor the page.")
 	case voTrackpadEscape:
