@@ -16,8 +16,9 @@ import (
 // focus returning to the document; Escape restores the address, and again
 // goes back; Control+T opens a new tab, its empty address bar focused, and
 // Control+W closes it; Control+Shift+T reopens it, Alt+Home goes to the New
-// Tab page, its address bar focused. VoiceOver, on in focus mode, hears none of the
-// address bar.
+// Tab page, its address bar focused. VoiceOver, on in focus mode, hears the
+// address bar Command+L focuses (its name, address, role and selection),
+// the typing echoed, VO keys doing nothing there; Command+T opens a tab.
 func TestE2EAddressBar(t *testing.T) {
 	e2e(t)
 	srv := liveServer(t)
@@ -102,11 +103,60 @@ func TestE2EAddressBar(t *testing.T) {
 		t.Errorf("Escape again: NVDA %q, want %q", nvda, want)
 	}
 
-	// VoiceOver on (NVDA in focus mode) hears nothing of the address bar.
+	// VoiceOver on (NVDA in focus mode) hears the address bar the Mac's
+	// Command+L focuses, as macOS hands it Chrome's views Textfield: its
+	// name, the address and its role, then the address selected. NVDA hears
+	// it as Control+L's. Typing and Backspace are echoed; a VO key does
+	// nothing there; Shift+F6 takes focus back to the page, which both
+	// readers speak.
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
-	if _, vo, _ = browseStep(t, b, press("Control+l"), typeKeys("a"), press("Shift+F6")); len(vo) != 0 {
-		t.Errorf("VoiceOver heard the address bar: %q", vo)
+	nvda, vo, results = browseStep(t, b, press("Meta+l"))
+	if want := []string{"Address and search bar", "edit", "selected " + spoken("/spaces")}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("Meta+l: NVDA %q, want %q", nvda, want)
 	}
+	if want := []string{"Address and search bar", spoken("/spaces"), "edit text", spoken("/spaces"), "selected"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("Meta+l: VoiceOver %q, want %q", vo, want)
+	}
+	if len(results) != 1 || !strings.Contains(results[0], "Chrome focused its address bar") || !omniboxFocused(b) {
+		t.Errorf("Meta+l: results %q", results)
+	}
+	if nvda, vo, _ = browseStep(t, b, typeKeys("ab")); !reflect.DeepEqual(nvda, []string{"a", "selection removed", "b"}) || !reflect.DeepEqual(vo, []string{"a", "b"}) {
+		t.Errorf("typing in the address bar: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if nvda, vo, _ = browseStep(t, b, press("Backspace")); !reflect.DeepEqual(nvda, []string{"b"}) || !reflect.DeepEqual(vo, []string{"b"}) {
+		t.Errorf("Backspace in the address bar: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if nvda, vo, _ = browseStep(t, b, press("ArrowLeft")); !reflect.DeepEqual(nvda, []string{"a"}) || !reflect.DeepEqual(vo, []string{"a"}) {
+		t.Errorf("ArrowLeft in the address bar: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	if nvda, vo, results = browseStep(t, b, press("VO+ArrowRight")); len(nvda)+len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "the VO key did nothing") || !omniboxFocused(b) {
+		t.Errorf("VO+ArrowRight in the address bar: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	// Command+L again selects all of it, a selection change.
+	if nvda, vo, _ = browseStep(t, b, press("Command+L")); !reflect.DeepEqual(nvda, []string{"a selected"}) || !reflect.DeepEqual(vo, []string{"a", "selected"}) {
+		t.Errorf("Command+L in the address bar: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	nvda, vo, _ = browseStep(t, b, press("Shift+F6"))
+	if !reflect.DeepEqual(nvda, []string{"Spaces", "document"}) || !reflect.DeepEqual(vo, []string{"Spaces", "HTML content"}) || omniboxFocused(b) {
+		t.Errorf("Shift+F6 back to the page: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	// The page may cancel Command+L, as it may Control+L.
+	if _, err := b.active.Evaluate(`() => { window.__cancelL = e => { if (e.metaKey && e.key === 'l') e.preventDefault(); }; addEventListener('keydown', window.__cancelL); }`); err != nil {
+		t.Fatal(err)
+	}
+	if nvda, vo, results = browseStep(t, b, press("Meta+l")); len(nvda)+len(vo) != 0 || omniboxFocused(b) || len(results) != 1 || !strings.Contains(results[0], "The page cancelled Meta+l") {
+		t.Errorf("Meta+l cancelled: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	if _, err := b.active.Evaluate(`() => removeEventListener('keydown', window.__cancelL)`); err != nil {
+		t.Fatal(err)
+	}
+	// Command+T: a new tab, its empty address bar focused, as Control+T.
+	_, vo, results = browseStep(t, b, press("Meta+t"))
+	if len(b.context.Pages()) != 2 || len(results) != 1 || !strings.Contains(results[0], "opened a new tab, tab 2 of 2") || !omniboxFocused(b) || !reflect.DeepEqual(vo, []string{"Address and search bar", "edit text"}) {
+		t.Errorf("Meta+t: %d tabs, results %q, VoiceOver %q", len(b.context.Pages()), results, vo)
+	}
+	browseStep(t, b, press("Meta+w"))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 
 	// Control+T: a new tab, its empty address bar focused; Control+W
 	// closes it, back on the first tab.

@@ -828,10 +828,12 @@ waking. The Mac's keys work too, for the VoiceOver user (VoiceOver runs on macOS
 `Cmd+`, pressed on the page as Meta): Command+[ / Command+] go back / forward, Command+R reloads, Command+Shift+R
 reloads ignoring the cache, Command+Shift+] / Command+Shift+[ and Command+Option+ArrowRight / ArrowLeft
 (`Meta+Alt+ArrowRight`) go to the next / previous tab, Command+1 … 8 (and the keypad's digits) to that tab, Command+9
-to the last one, and Command+W closes the tab; Control+Tab, Control+Shift+Tab and Control+PageDown / PageUp are the same
-keys on both. Command+ArrowLeft / ArrowRight go back / forward too, but as Chrome's delayed shortcuts, which web
+to the last one, and Command+W closes the tab; Command+L, Command+T, Command+F and Command+G / Command+Shift+G
+focus the address bar, open a new tab, open the find bar and go to its next / previous match (see below); Control+Tab,
+Control+Shift+Tab and Control+PageDown / PageUp are the same keys on both. Command+ArrowLeft / ArrowRight go back / forward too, but as Chrome's delayed shortcuts, which web
 content handles first: in a text field they stay the field's move to the line's start or end. Command+W and the tab
-keys are reserved; back, forward, the reloads and Command+1 … 9 can be cancelled by the page, as on Windows. Chrome's
+keys (and Command+T) are reserved; back, forward, the reloads, Command+1 … 9, Command+L, Command+F and Command+G can be
+cancelled by the page, as on Windows. Chrome's
 interface is English, so back and forward aren't swapped as in a right-to-left locale. What VoiceOver keeps comes
 first: every VO key (VO+Command+[ and so on), Command+letter while fast searching is on and the cursor is out of a text
 field, and every key while its rotor, Find field (Command+Backspace there), label field, keyboard help, VO lock or
@@ -860,8 +862,18 @@ mode NVDA reports for the page is kept for focus coming back; its report command
 NVDA+Shift+Up arrow) report the field, and its global commands that don't look at the page work as anywhere. In input
 help these keys are only named; passed through (NVDA+F2) and asleep they reach Chrome as its other keys. A click,
 `goTo`, the tab actions and Chrome's history and tab keys leave the address bar silently, what they do being heard as
-usual. VoiceOver hears nothing of the address bar, only the page load that follows Enter; the Mac's Command+L,
-Command+T and so on are not performed (they still go to the page). The result says what happened (`Chrome focused its
+usual. On the Mac, Chrome's Command+L (`Meta+l`) focuses the address bar as Control+L does (the page can cancel it),
+and Command+T (`Meta+t`) opens a new tab as Control+T does (reserved), Chrome's documented Mac shortcuts
+([support.google.com/chrome/answer/157179](https://support.google.com/chrome/answer/157179)); VoiceOver's own keys
+still come first (fast searching's Command+letter outside a text field, the rotor, its Find field, keyboard help, the
+VO lock). VoiceOver, on in focus mode, hears the address bar as macOS hands it Chrome's views Textfield
+(`ax_platform_node_cocoa.mm`), as it does the JavaScript `prompt()` field: focus landing there says its name, its text
+and its role, then its echo of the selection, "Address and search bar", the address, "edit text", the address,
+"selected" (`sayChromeFieldVO`; medium-low confidence in the order, which follows the `prompt()` field's); typing,
+Backspace, Delete and the caret keys are echoed with its typing echo, Deleting Text, capitals and punctuation settings,
+as in `prompt()`; focus back in the page (Escape, F6) is spoken as when a JavaScript dialog closes, the load Enter sets
+off as any load. VoiceOver's cursor commands do nothing there (the result says so; the VO lock toggle, VO+N, VO+K and VO+H still work, and Command+A selects all): its cursor's moves through Chrome's toolbar aren't
+simulated. NVDA hears Command+L and Command+T as it hears Control+L and Control+T. The result says what happened (`Chrome focused its
 address bar (…)`, `Chrome went to "Spaces" (…) from its address bar.`). `Blind()` can so open an address as an NVDA user
 does: Control+L, type it, Enter.
 
@@ -900,8 +912,18 @@ NVDA+C then reads it); Paste fires the page's `paste` event and, unless it is ca
 Open link in new tab opens the link in a background tab, the page keeping focus. The other items close the menu, and
 the result says they aren't simulated and what Chrome would do. A page that cancels `contextmenu` gets no Chrome menu,
 only its own, heard as any change; the result says which happened. While the menu is open every key goes to it; NVDA's
-report commands report the item. VoiceOver hears none of the find bar or the menu, the Mac's Command+F and Command+G
-aren't performed (they still go to the page), and VO+Shift+M still only sends the page's `contextmenu` event.
+report commands report the item. On the Mac, Command+F (`Meta+f`) opens the find bar as Control+F does, and Command+G /
+Command+Shift+G (`Meta+g` / `Meta+Shift+g`) go to the next / previous match as F3 / Shift+F3 do (the page can cancel
+them; VoiceOver's own keys come first, as for the address bar); NVDA hears them as those keys. VoiceOver, on in focus
+mode, hears the find bar's field as the address bar's: "Find" (`IDS_ACCNAME_FIND`, as `find_bar_view.cc` names it),
+its text, "edit text", then the text and "selected"; typing, deleting and the caret keys are echoed as in `prompt()`.
+The match count label is a `kStatus` view whose `SetResult` calls `AnnouncePolitely`, which on macOS posts
+`NSAccessibilityAnnouncementRequestedNotification` at `NSAccessibilityPriorityMedium` (`ax_platform_node_mac.mm`): VoiceOver
+speaks the same words NVDA hears ("1 of 3", "No results") as a polite announcement, queued after its typing echo,
+cutting nothing off, and kept for VO-N. It is silenced with `VoiceOverWebAnnouncementsOff` (a choice of low confidence:
+the label is browser UI, not web content; it keeps one setting for all of VoiceOver's announcements). Escape's focus
+back in the page is spoken as for the address bar, and VoiceOver's cursor commands do nothing in the find bar (the VO lock toggle, VO+N, VO+K and VO+H still work, and Command+A selects all). VoiceOver hears none of the
+context menu, and VO+Shift+M still only sends the page's `contextmenu` event.
 
 **VoiceOver's keys** (`session/voiceover.go`). VoiceOver's modifier is written `VO+` (Control+Option on a Mac), parsed
 apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`; `Command+` (or `Cmd+`) is the Mac's Command key (`VO+Command+H`). A `VO+` key

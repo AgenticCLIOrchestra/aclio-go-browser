@@ -53,7 +53,13 @@ import (
 // accelerators_cocoa.mm; Command+Shift+] / Command+Shift+[ and
 // Command+Option+ArrowRight / ArrowLeft (next / previous tab), Command+1 …
 // 8 and the keypad's (that tab) and Command+9 (the last tab), from
-// global_keyboard_shortcuts_mac.mm's GetShortcutsNotPresentInMainMenu; and
+// global_keyboard_shortcuts_mac.mm's GetShortcutsNotPresentInMainMenu;
+// Command+L (the address bar, as Control+L: omnibox.go), Command+T (a new
+// tab, reserved as Control+T is), Command+F (the find bar, as Control+F)
+// and Command+G / Command+Shift+G (its next / previous match, as F3 /
+// Shift+F3: chromeui.go), Chrome's documented Mac shortcuts
+// (support.google.com/chrome/answer/157179), which the page may cancel as
+// it may their Windows keys (not Command+T); and
 // Command+ArrowLeft / ArrowRight (back / forward), its delayed shortcuts,
 // which web content handles first: in a text field they stay the page's
 // caret move. Control+Tab, Control+Shift+Tab and Control+PageDown / PageUp
@@ -63,8 +69,10 @@ import (
 // reach Chrome; what VoiceOver keeps comes first (voiceOverKey): every VO
 // key, Command+letter while fast searching is on, and all keys while its
 // Find field, rotor or other windows have them. NVDA binds none either, and
-// with either screen reader what is heard is the load or the tab switch
-// that follows.
+// with either screen reader what is heard is the load, the tab switch or
+// the focus in Chrome's address bar or find bar that follows (VoiceOver
+// hears those two fields as macOS hands it Chrome's views Textfields: see
+// omnibox.go and chromeui.go).
 
 // browserCommand is one of Chrome's commands a browser key runs.
 type browserCommand int
@@ -105,6 +113,9 @@ type browserKeyCmd struct {
 	// wordMove: Alt+ArrowLeft / ArrowRight, which a Mac host's editing key
 	// bindings take as word moves in an editable element.
 	wordMove bool
+	// mac: pressed with Command (set by pressBrowserKey), so results name
+	// the Mac keys.
+	mac bool
 }
 
 // reserved reports whether Chrome keeps the key from the page, so its
@@ -133,8 +144,7 @@ func (c browserKeyCmd) reserved() bool {
 // Control+Numpad1 … 9 aren't here: with Num Lock off (as the session
 // starts) the numpad sends End, arrow keys and so on, which Chrome doesn't
 // bind, and with it on numLockPress already turns them into Control+1 … 9.
-// The Mac's Command keys (Meta, or Command / Cmd) are macBrowserKey's:
-// Command+F and Command+G aren't among them.
+// The Mac's Command keys (Meta, or Command / Cmd) are macBrowserKey's.
 func browserKey(s string) (browserKeyCmd, bool) {
 	k := parseKey(s)
 	if k.nvda || k.vo || k.fn || k.numLock {
@@ -251,6 +261,8 @@ func macBrowserKey(k key) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdPrevTab}, true
 		case "r", "keyr":
 			return browserKeyCmd{cmd: cmdReloadIgnoreCache}, true
+		case "g", "keyg":
+			return browserKeyCmd{cmd: cmdFindPrev}, true
 		}
 	default:
 		switch base {
@@ -270,6 +282,14 @@ func macBrowserKey(k key) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdReload}, true
 		case "w", "keyw":
 			return browserKeyCmd{cmd: cmdCloseTab}, true
+		case "l", "keyl":
+			return browserKeyCmd{cmd: cmdFocusLocation}, true
+		case "t", "keyt":
+			return browserKeyCmd{cmd: cmdNewTab}, true
+		case "f", "keyf":
+			return browserKeyCmd{cmd: cmdFind}, true
+		case "g", "keyg":
+			return browserKeyCmd{cmd: cmdFindNext}, true
 		}
 		digit := strings.TrimPrefix(strings.TrimPrefix(base, "digit"), "numpad")
 		if len(digit) == 1 && digit[0] >= '1' && digit[0] <= '9' {
@@ -340,6 +360,7 @@ func pressBrowserKey(b *Browser, c browserKeyCmd, key, echoKey string, result *s
 			return result, nil
 		}
 	}
+	c.mac = parseKey(key).meta
 	msg, err := runBrowserCommand(b, c)
 	if err != nil {
 		return nil, err

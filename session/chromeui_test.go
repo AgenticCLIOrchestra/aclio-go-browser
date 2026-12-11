@@ -220,13 +220,19 @@ func TestChromeUI(t *testing.T) {
 		fb := &findBar{field: jd}
 		a.nvda.findBar = fb
 		sayJSDialogControl(a, jd)
+		sayChromeFieldVO(a, jd)
 		if got, want := preset.NVDASaid(a.said), []string{"Find", "edit", "selected apples"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("focusing the find bar: NVDA said %q, want %q", got, want)
+		}
+		// VoiceOver: the field's name, text and role, then the selection.
+		if got, want := preset.VoiceOverSaid(a.said), []string{"Find", "apples", "edit text", "apples", "selected"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("focusing the find bar: VoiceOver said %q, want %q", got, want)
 		}
 		if dialogWhat(jd) != "Chrome's find bar" {
 			t.Errorf("dialogWhat: %q", dialogWhat(jd))
 		}
-		// The match count: said as it changes, once.
+		// The match count: said as it changes, once, by both readers
+		// (VoiceOver's polite announcement, kept for VO-N).
 		a.said = nil
 		fb.matches, fb.active = 2, 1
 		findCountChanged(a, fb)
@@ -236,17 +242,30 @@ func TestChromeUI(t *testing.T) {
 		if got, want := preset.NVDASaid(a.said), []string{"1 of 2", "2 of 2"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("the match count: NVDA said %q, want %q", got, want)
 		}
+		if got, want := preset.VoiceOverSaid(a.said), []string{"1 of 2", "2 of 2"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("the match count: VoiceOver said %q, want %q", got, want)
+		}
+		if a.vo == nil || !reflect.DeepEqual(a.vo.notifications, []string{"1 of 2", "2 of 2"}) {
+			t.Errorf("the match count isn't in VoiceOver's notifications")
+		}
+		// With VoiceOver's web announcements off, NVDA alone says it.
+		a.said = nil
+		a.voWeb.announcementsOff = true
+		fb.active = 1
+		findCountChanged(a, fb)
+		if got := preset.VoiceOverSaid(a.said); len(got) != 0 || !reflect.DeepEqual(preset.NVDASaid(a.said), []string{"1 of 2"}) {
+			t.Errorf("the match count, web announcements off: VoiceOver said %q, NVDA %q", got, preset.NVDASaid(a.said))
+		}
+		a.voWeb.announcementsOff = false
 		// Typing over the selection is spoken as in any field (the typed
-		// character's echo is findBarKey's), for NVDA alone.
+		// character's echo is findBarKey's), VoiceOver echoing it too.
 		a.said = nil
 		msg := jsFieldKey(a, jd, parseKey("x"))
 		if string(jd.text) != "x" || !strings.Contains(msg, "Chrome's find bar: typed into it") {
 			t.Errorf("typing: text %q, %q", string(jd.text), msg)
 		}
-		for _, s := range a.said {
-			if s.VoiceOver {
-				t.Errorf("VoiceOver heard %q in the find bar", s.Text)
-			}
+		if got := preset.VoiceOverSaid(a.said); !reflect.DeepEqual(got, []string{"x"}) {
+			t.Errorf("typing: VoiceOver said %q", got)
 		}
 		if got := preset.NVDASaid(a.said); !reflect.DeepEqual(got, []string{"selection removed"}) {
 			t.Errorf("typing: NVDA said %q", got)

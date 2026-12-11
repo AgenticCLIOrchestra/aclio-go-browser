@@ -127,8 +127,9 @@ func TestE2EVoiceOverNavigationSettings(t *testing.T) {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverFastSearching(b, true)
 		browseStep(t, b, press("Tab"))
-		if _, vo, results := browseStep(t, b, press("Meta+t")); len(vo) != 0 || len(results) != 0 {
-			t.Errorf("Meta+t in a text field: VoiceOver %q, results %q, want the key the field's", vo, results)
+		// Command+E: a letter Chrome doesn't bind here (Command+T opens a tab).
+		if _, vo, results := browseStep(t, b, press("Meta+e")); len(vo) != 0 || len(results) != 0 {
+			t.Errorf("Meta+e in a text field: VoiceOver %q, results %q, want the key the field's", vo, results)
 		}
 	})
 	run("tab auto-interact", func(b *Browser) { SetVoiceOverTabInteract(b, true) }, []step{

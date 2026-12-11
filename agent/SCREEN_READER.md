@@ -225,8 +225,14 @@ gets none of your keys. Control+T opens a new tab with focus in its empty
 address bar ("Address and search bar", "edit", "blank"), Control+Shift+T
 reopens the tab you closed last, and Alt+Home goes to the home page (an
 empty New Tab page, focus in the address bar). Control+N and Control+Shift+N
-(a new window) aren't simulated: the result says so. VoiceOver says nothing
-for the address bar; it hears the page that loads after Enter.
+(a new window) aren't simulated: the result says so. On a Mac, Meta+l
+(Command+L) focuses the address bar and Meta+t (Command+T) opens a new tab,
+as Control+L and Control+T do. VoiceOver (on in focus mode) says the address
+bar: "Address and search bar", the address, "edit text", then the address
+and "selected"; it echoes your typing and editing there as in any field, and
+reads the page again when focus goes back to it. VoiceOver's cursor commands
+do nothing while you are in the address bar or the find bar; the VO lock
+toggle, VO+N, VO+K and VO+H still work there.
 
 Chrome's find bar works as on Windows: Control+F opens it (in browse mode as
 in focus mode, where NVDA+Control+F reaches Chrome as Control+F), and NVDA
@@ -240,7 +246,12 @@ and Control+Home or End scroll the page while you stay in the bar, and
 Control+Enter closes it and clicks a link holding the match (the last
 search is kept). The page gets none of your other
 keys while you are in the find bar, and NVDA's browse mode keys don't work
-there.
+there. On a Mac, Meta+f (Command+F) opens it, and Meta+g / Meta+Shift+g
+(Command+G / Command+Shift+G) go to the next / previous match, as Control+F,
+F3 and Shift+F3 do. VoiceOver (on in focus mode) says "Find", your last
+search, "edit text", then the search and "selected"; it echoes your typing
+and speaks the match count as it changes ("1 of 3", "No results"), unless
+VoiceOver's web announcements are off.
 
 NVDA's own find is separate: in browse mode NVDA+Control+F opens its Find
 dialog, NVDA+F3 finds the next match and NVDA+Shift+F3 the previous one.
@@ -261,8 +272,7 @@ focus coming back to the document (it stays in browse mode). Back, Forward,
 Reload, Copy, Paste and Open link in new tab (a background tab) work; the
 others say they aren't simulated. A page with its own menu (it cancels
 contextmenu) gets no Chrome menu: the result says which happened. VoiceOver
-says nothing of the find bar or this menu, and Meta+f / Meta+g aren't Chrome's
-find keys here.
+says nothing of this menu.
 
 Chrome's Mac keys work too, as for a VoiceOver user on a Mac (write Command
 as Meta): Meta+BracketLeft / Meta+BracketRight (Command+[ / Command+]) go
@@ -270,9 +280,11 @@ back / forward, Meta+r reloads and Meta+Shift+r reloads ignoring the cache,
 Meta+Shift+BracketRight / Meta+Shift+BracketLeft and Meta+Alt+ArrowRight /
 Meta+Alt+ArrowLeft (Command+Option+arrows) go to the next / previous tab,
 Meta+1 to Meta+8 go to that tab and Meta+9 to the last one, and Meta+w closes
-the tab. Meta+ArrowLeft / Meta+ArrowRight go back / forward too, but not in a
+the tab (Meta+l, Meta+t, Meta+f and Meta+g: see the address bar and find bar
+above). Meta+ArrowLeft / Meta+ArrowRight go back / forward too, but not in a
 text field, where they move to the start or end of the line. A page can
-cancel back, forward, reload and Meta+1-9, not Meta+w or the other tab keys.
+cancel back, forward, reload, Meta+1-9, Meta+l, Meta+f and Meta+g, not Meta+w,
+Meta+t or the other tab keys.
 VoiceOver's own keys come first: a VO key, Command+letter while fast searching
 is on, and any key while its rotor or Find field is open. VoiceOver says the
 new page's title, then "HTML content", or what it says on a tab switch.

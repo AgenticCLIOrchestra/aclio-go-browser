@@ -70,10 +70,20 @@ import (
 // says they aren't simulated. With focus in Chrome's address bar or find bar
 // the textfield's own menu would open: that isn't simulated.
 //
-// Both are Windows' UI: VoiceOver's speech doesn't change, Chrome's Mac keys
-// (Command+F, Command+G) aren't bound, and VO+Shift+M still only sends the
-// page's contextmenu event (voContextMenuJS). Everything NVDA says here is
-// NVDA's alone (sayNVDA), and the field echoes nothing for VoiceOver.
+// The find bar is VoiceOver's too: on macOS Command+F, Command+G and
+// Command+Shift+G (browserkeys.go) run the same commands, and its field
+// reaches VoiceOver through ax_platform_node_cocoa.mm as the prompt()'s
+// views Textfield does. VoiceOver speaks focus landing on it as on the
+// address bar (sayChromeFieldVO): "Find" (IDS_ACCNAME_FIND, as
+// find_bar_view.cc names it), its text, "edit text", then its echo of the
+// selected text; echoes typing, deleting and the caret keys there as in the
+// prompt's field (jsFieldKey); speaks the match count as a polite
+// announcement (findCountChanged); and speaks focus back in the page as
+// when a JavaScript dialog closes (voFocusBack). Its VoiceOver cursor
+// commands do nothing there (voChromeFieldKey); the lock toggle, VO+N, VO+K
+// and VO+H still work (voGlobalKey). The context menu is Windows' alone: VoiceOver
+// hears nothing of it, and VO+Shift+M still only sends the page's
+// contextmenu event (voContextMenuJS).
 
 // chromeUIWords is what Chrome's find bar and context menu expose that the
 // simulation can't take from the chromium reference (which holds no
@@ -443,7 +453,18 @@ func findSearch(b *Browser, a *announcer, fb *findBar, back bool) error {
 }
 
 // findCountChanged says the match count label's name if it changed since
-// NVDA heard it last (asleep, it says nothing).
+// NVDA heard it last (asleep, it says nothing). VoiceOver, on, speaks it
+// too: the label is a kStatus view whose SetResult calls AnnouncePolitely,
+// which on macOS posts NSAccessibilityAnnouncementRequestedNotification at
+// NSAccessibilityPriorityMedium (ax_platform_node_mac.mm's
+// PostAnnouncementNotification), so it is queued after what VoiceOver is
+// saying (its typing echo), cutting nothing off, and kept for its
+// Notifications menu (voRecordNotification), as ariaNotify's polite
+// announcement is (arianotify.go). With VoiceOver's "Enable Web
+// Announcements" off (VoiceOverWebAnnouncementsOff) it isn't spoken: the
+// label is browser UI, not web content, so that the setting silences it is
+// a choice of low confidence, made so that one setting silences all of
+// VoiceOver's announcements.
 func findCountChanged(a *announcer, fb *findBar) {
 	name := findCountName(string(fb.field.text), fb.matches, fb.active)
 	if name == fb.count {
@@ -452,6 +473,10 @@ func findCountChanged(a *announcer, fb *findBar) {
 	fb.count = name
 	if name != "" && modeOf(a.nvda) != action.NVDAModeSleep {
 		sayNVDA(a, name)
+	}
+	if name != "" && voiceOverOn(a) && voWebAnnouncements(a) {
+		voRecordNotification(a, name)
+		sayVO(a, name)
 	}
 }
 
@@ -487,6 +512,7 @@ func findCommand(b *Browser, c browserKeyCmd) (string, error) {
 	st.math = nil // focus left the math NVDA was interacting with
 	st.typedWord = nil
 	sayJSDialogControl(a, jd)
+	sayChromeFieldVO(a, jd)
 	how := "Chrome opened its find bar"
 	if c.cmd != cmdFind {
 		how += " (as Control+F does: it was closed)"
@@ -499,7 +525,11 @@ func findCommand(b *Browser, c browserKeyCmd) (string, error) {
 	} else {
 		how += " (empty)"
 	}
-	return how + ". Type to search the page as you type; Enter, F3 or Control+G go to the next match, Shift+Enter, Shift+F3 or Control+Shift+G to the previous; Escape closes it, the match left selected.", nil
+	next, prev := "F3 or Control+G", "Shift+F3 or Control+Shift+G"
+	if c.mac {
+		next, prev = "Command+G or F3", "Command+Shift+G or Shift+F3"
+	}
+	return how + ". Type to search the page as you type; Enter, " + next + " go to the next match, Shift+Enter, " + prev + " to the previous; Escape closes it, the match left selected.", nil
 }
 
 // refocusFindBar is Control+F with the find bar focused: Chrome selects all
@@ -508,11 +538,7 @@ func refocusFindBar(b *Browser) string {
 	a, unlock := omniboxLock(b)
 	defer unlock()
 	jd := a.nvda.findBar.field
-	old := jsSel(jd)
-	jsSelectAll(jd, false)
-	if os, oe := selectionBounds(old); (os != 0 || oe != len(jd.text)) && modeOf(a.nvda) != action.NVDAModeSleep {
-		speakSelectionChange(a, jd.text, old, jsSel(jd), false)
-	}
+	reselectChromeField(a, jd, false)
 	return fmt.Sprintf("Chrome's find bar already had focus: Chrome selected all of it (%q).", string(jd.text))
 }
 
@@ -547,7 +573,8 @@ func findStep(b *Browser, back bool) (string, error) {
 
 // closeFindBar ends the find session (Escape), with a.mu held: the active
 // match's focusable element focused, which the announcer hears, or the match
-// selected and focus back in the document, which NVDA speaks.
+// selected and focus back in the document, which NVDA speaks, and VoiceOver
+// (voFocusBack).
 func closeFindBar(b *Browser, a *announcer) (string, bool, error) {
 	st := a.nvda
 	fb := st.findBar
@@ -565,6 +592,7 @@ func closeFindBar(b *Browser, a *announcer) (string, bool, error) {
 			if buf, err := vbufFor(a); err == nil {
 				returnToDocument(a, buf)
 			}
+			voFocusBack(a)
 		}
 	}
 	switch {
@@ -675,12 +703,8 @@ func findBarKey(b *Browser, key string, result *string) (*string, error) {
 	case k.base == "Tab" || k.base == "Enter":
 		unlock()
 		return report(fmt.Sprintf("Chrome's find bar has focus: %s isn't simulated there (its Previous, Next and Close buttons aren't), so nothing happened.", key))
-	case strings.EqualFold(k.base, "a") && k.ctrl && !k.shift && !k.alt && !k.nvda && !k.meta:
-		old := jsSel(jd)
-		jsSelectAll(jd, false)
-		if os, oe := selectionBounds(old); (os != 0 || oe != len(jd.text)) && modeOf(st) != action.NVDAModeSleep {
-			speakSelectionChange(a, jd.text, old, jsSel(jd), false)
-		}
+	case strings.EqualFold(k.base, "a") && k.ctrl != k.meta && !k.shift && !k.alt && !k.nvda:
+		reselectChromeField(a, jd, false)
 		unlock()
 		return report("Chrome's find bar: its text is selected.")
 	case !k.nvda && !k.meta:
