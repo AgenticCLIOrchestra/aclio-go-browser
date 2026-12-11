@@ -316,3 +316,69 @@ func barText(b *Browser) string {
 	}
 	return ""
 }
+
+// VO+Shift+M (chromeui.go): on a link, with the page not cancelling its
+// contextmenu event, Chrome's Mac menu for the link opens and VoiceOver says
+// "menu" and its first item, each item as its Mac title and "menu item"; the
+// arrows move, wrapping; a letter selects the next item starting with it;
+// Escape closes it, saying nothing; Return on Open Link in New Tab opens the
+// link in a background tab. NVDA hears none of the menu, and its own menu
+// stays shut. A page that cancels contextmenu gets no Chrome menu, and the
+// result says so.
+func TestE2EChromeContextMenuVoiceOver(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, chromeUIServer(t), "/menu")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab")) // the link
+	step := func(what string, want []string, as ...action.Action) []string {
+		t.Helper()
+		nvda, vo, results := browseStep(t, b, as...)
+		if want != nil && strings.Join(vo, "|") != strings.Join(want, "|") {
+			t.Errorf("%s: VoiceOver %q, want %q (results %q)", what, vo, want, results)
+		}
+		if len(nvda) != 0 {
+			t.Errorf("%s: NVDA heard %q", what, nvda)
+		}
+		if chromeMenuOpen(b) {
+			t.Errorf("%s: NVDA's menu opened", what)
+		}
+		return results
+	}
+
+	results := step("VO+Shift+M on the link", []string{"menu", "Open Link in New Tab", "menu item"}, press("VO+Shift+M"))
+	if !voChromeMenuOpen(b) || len(results) != 1 || !strings.Contains(results[0], "Chrome opened its context menu for the item (the link's menu)") {
+		t.Fatalf("VO+Shift+M: menu %v, results %q", voChromeMenuOpen(b), results)
+	}
+	step("ArrowDown", []string{"Open Link in New Window", "menu item"}, press("ArrowDown"))
+	step("ArrowUp", []string{"Open Link in New Tab", "menu item"}, press("ArrowUp"))
+	step("ArrowUp, wrapping", []string{"Inspect", "menu item"}, press("ArrowUp"))
+	step("typing c", []string{"Copy Link Address", "menu item"}, typeKeys("c"))
+	step("Shift+F10 in the menu", []string{}, press("Shift+F10"))
+	results = step("Escape", []string{}, press("Escape"))
+	if voChromeMenuOpen(b) || len(results) != 1 || !strings.Contains(results[0], "closed its context menu") {
+		t.Errorf("Escape: menu %v, results %q", voChromeMenuOpen(b), results)
+	}
+	if v, _ := b.active.Evaluate(`() => document.activeElement.textContent`); v != "Go there" {
+		t.Errorf("after Escape: focus on %v, want the link", v)
+	}
+
+	// Open the menu again, ArrowDown and back to Open Link in New Tab,
+	// Return: a background tab, the page keeping the front.
+	step("VO+Shift+M again", []string{"menu", "Open Link in New Tab", "menu item"}, press("VO+Shift+M"))
+	step("ArrowDown", []string{"Open Link in New Window", "menu item"}, press("ArrowDown"))
+	step("ArrowUp", []string{"Open Link in New Tab", "menu item"}, press("ArrowUp"))
+	pages := len(b.context.Pages())
+	results = step("Return", nil, press("Enter"))
+	if n := len(b.context.Pages()); n != pages+1 || voChromeMenuOpen(b) || !strings.HasSuffix(b.active.URL(), "/menu") {
+		t.Errorf("Open Link in New Tab: %d tabs (was %d), menu %v, active %s, results %q", n, pages, voChromeMenuOpen(b), b.active.URL(), results)
+	}
+	if len(results) != 1 || !strings.Contains(results[0], "Open Link in New Tab, which opened") || !strings.Contains(results[0], "/target") {
+		t.Errorf("Open Link in New Tab: results %q", results)
+	}
+
+	// The button cancels contextmenu: no Chrome menu, and the result says so.
+	browseStep(t, b, press("Tab"))
+	_, _, results = browseStep(t, b, press("VO+Shift+M"))
+	if voChromeMenuOpen(b) || chromeMenuOpen(b) || len(results) != 1 || !strings.Contains(results[0], "cancelled the contextmenu event") || !strings.Contains(results[0], "Chrome opened no menu") {
+		t.Errorf("VO+Shift+M on the button: menu %v, results %q", voChromeMenuOpen(b), results)
+	}
+}

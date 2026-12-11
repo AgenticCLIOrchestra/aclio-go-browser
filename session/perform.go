@@ -200,6 +200,15 @@ func perform(b *Browser, a action.Action) (*string, error) {
 			processAnnouncements(b.announcer)
 		}
 		text := d.Text
+		if voChromeMenuOpen(b) {
+			// Chrome's menu VO+Shift+M opened takes the typing (type-select,
+			// chromeui.go), until it closes; the rest goes on as usual.
+			rest, result, err := typeIntoVOChromeMenu(b, text)
+			if err != nil || rest == "" {
+				return result, err
+			}
+			text = rest
+		}
 		if voMenuOpen(b) {
 			// VoiceOver's rotor or Item Chooser takes the typing, until
 			// it closes; the rest goes on as usual.
@@ -231,6 +240,12 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		}
 		return nil, el.Fill(d.Value)
 	case action.Press:
+		// Chrome's context menu VO+Shift+M opened (the Mac's) has every key:
+		// it reaches neither VoiceOver's other commands, NVDA nor the page
+		// (see chromeui.go).
+		if handled, result, err := voChromeMenuKey(b, d.Key); handled {
+			return result, err
+		}
 		// A VO key VoiceOver lets through (after VO-Tab, or with no screen
 		// reader listening) reaches the page as the keys it is.
 		if pass, result, ok := voPassKey(b, d.Key); ok {

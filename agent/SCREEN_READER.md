@@ -290,7 +290,12 @@ focus coming back to the document (it stays in browse mode). Back, Forward,
 Reload, Copy, Paste and Open link in new tab (a background tab) work; the
 others say they aren't simulated. A page with its own menu (it cancels
 contextmenu) gets no Chrome menu: the result says which happened. VoiceOver
-says nothing of this menu.
+says nothing of this menu from the Applications key or Shift+F10. With VoiceOver, VO+Shift+M on an item sends its contextmenu
+event and, when the page doesn't cancel it, opens Chrome's Mac menu for that
+item: VoiceOver says "menu", then the item ("Open Link in New Tab", "menu
+item"; Mac titles, no shortcuts). ArrowUp / ArrowDown move (wrapping), a
+letter selects the next item starting with it, Return or Space chooses,
+Escape closes; NVDA hears only what the chosen item does.
 
 Chrome's Mac keys work too, as for a VoiceOver user on a Mac (write Command
 as Meta): Meta+BracketLeft / Meta+BracketRight (Command+[ / Command+]) go

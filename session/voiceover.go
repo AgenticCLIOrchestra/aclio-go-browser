@@ -191,6 +191,9 @@ type voState struct {
 	// muted is on while a three-finger double-tap has muted VoiceOver's
 	// speech, until a second one unmutes it (votrackpad.go).
 	muted bool
+	// chromeMenu is Chrome's context menu VO+Shift+M opened (the Mac's,
+	// chromeui.go), nil while none is: it has every key (voChromeMenuKey).
+	chromeMenu *chromeMenu
 }
 
 // voCursor is the VoiceOver cursor in one tab.
@@ -3697,15 +3700,18 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		return msg(s)
 	case shiftOnly && k.base == "m":
-		// "Open a shortcut menu": a contextmenu event at the item, as a
-		// right-click gives.
+		// "Open a shortcut menu" (AXShowMenu, Chromium's kShowContextMenu):
+		// a contextmenu event at the item, as a right-click gives, then
+		// Chrome's own menu for the item unless the page cancelled it
+		// (chromeui.go).
 		if el < 0 || t.nodes[el].backend == 0 {
 			return msg("The VoiceOver cursor isn't on an item: there was no shortcut menu to open. " + voHandled)
 		}
-		if err := voCallBackend(a, t.nodes[el].backend, voContextMenuJS); err != nil {
+		s, err := voShowMenu(a, t.nodes[el].backend)
+		if err != nil {
 			return nil, err
 		}
-		return msg("VoiceOver opened the shortcut menu of the item under the VoiceOver cursor (a contextmenu event at its centre, as a right-click fires; the browser's own menu isn't simulated). It says nothing itself: the page's menu is heard as any change. " + voHandled)
+		return msg(s + " " + voHandled)
 	case shiftOnly && k.base == "w":
 		// "Read the visible contents of the window": the items with a box
 		// in the viewport, as VO-A reads them; the cursor stays.
@@ -4159,12 +4165,22 @@ func voElementOf(t *voTree, n int) int {
 // voCallBackend calls fn on the element with backendDOMNodeId id, with
 // args as its arguments.
 func voCallBackend(a *announcer, id int, fn string, args ...any) error {
+	return voCallBackendInto(a, id, fn, nil, args...)
+}
+
+// voCallBackendInto is voCallBackend with fn's result, returned by value,
+// decoded into into (nil to drop it); into is left alone when the element
+// is gone.
+func voCallBackendInto(a *announcer, id int, fn string, into any, args ...any) error {
 	obj, err := resolveBackend(a.cdp, id, voGroupName)
 	if err != nil || obj == "" {
 		return err
 	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": voGroupName}) //nolint:errcheck // best-effort cleanup
 	params := map[string]any{"objectId": obj, "functionDeclaration": fn}
+	if into != nil {
+		params["returnByValue"] = true
+	}
 	if len(args) > 0 {
 		var list []map[string]any
 		for _, v := range args {
@@ -4172,8 +4188,18 @@ func voCallBackend(a *announcer, id int, fn string, args ...any) error {
 		}
 		params["arguments"] = list
 	}
-	var out map[string]any
-	return cdpSend(a.cdp, "Runtime.callFunctionOn", params, &out)
+	var out struct {
+		Result struct {
+			Value json.RawMessage `json:"value"`
+		} `json:"result"`
+	}
+	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", params, &out); err != nil {
+		return err
+	}
+	if into == nil || len(out.Result.Value) == 0 {
+		return nil
+	}
+	return json.Unmarshal(out.Result.Value, into)
 }
 
 // voItemElement is what Chromium says of element n for VoiceOver: the
@@ -4627,15 +4653,16 @@ func voUnder(t *voTree, n, anc int) bool {
 }
 
 // voContextMenuJS is a right-click's contextmenu event at the centre of
-// this (a static text's element), for VO-Shift-M ("Open a shortcut menu").
+// this (a static text's element), for VO-Shift-M ("Open a shortcut menu"):
+// whether it fired, and whether a handler cancelled it (contextMenuSeen).
 const voContextMenuJS = `function () {
   const el = this.nodeType === 1 ? this : this.parentElement;
-  if (!el) return;
+  if (!el) return { seen: false, prevented: false };
   const r = el.getBoundingClientRect();
   const x = r.left + r.width / 2, y = r.top + r.height / 2;
   const init = { bubbles: true, cancelable: true, composed: true, view: el.ownerDocument.defaultView, button: 2, buttons: 2, clientX: x, clientY: y, screenX: x, screenY: y };
   const ev = typeof PointerEvent === 'function' ? new PointerEvent('contextmenu', { ...init, pointerType: 'mouse', isPrimary: true }) : new MouseEvent('contextmenu', init);
-  el.dispatchEvent(ev);
+  return { seen: true, prevented: !el.dispatchEvent(ev) };
 }`
 
 // voAction is an action VoiceOver's Actions menu lists, by Chromium's
