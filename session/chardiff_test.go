@@ -37,6 +37,8 @@ func TestDMPDiff(t *testing.T) {
 		{"1ayb2", "abxab", dmpDiffs(-1, "1", 0, "a", -1, "y", 0, "b", -1, "2", 1, "xab")},
 		{"abcy", "xaxcxabc", dmpDiffs(1, "xaxcx", 0, "abc", -1, "y")},
 		{"ABCDa=bcd=efghijklmnopqrsEFGHIJKLMNOefg", "a-bcd-efghijklmnopqrs", dmpDiffs(-1, "ABCD", 0, "a", -1, "=", 1, "-", 0, "bcd", -1, "=", 1, "-", 0, "efghijklmnopqrs", -1, "EFGHIJKLMNOefg")},
+		{"Привет мир", "Привет большой мир", dmpDiffs(0, "Привет ", 1, "большой ", 0, "мир")},
+		{"café crème", "café au lait crème", dmpDiffs(0, "café ", 1, "au lait ", 0, "crème")},
 		{"a [[Pennsylvania]] and [[New", " and [[Pennsylvania]]", dmpDiffs(1, " ", 0, "a", 1, "nd", 0, " [[Pennsylvania]]", -1, " and [[New")},
 	} {
 		if got := dmpDiffMain([]rune(c.a), []rune(c.b), false); dmpString(got) != dmpString(c.want) {

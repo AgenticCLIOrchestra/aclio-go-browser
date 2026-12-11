@@ -494,11 +494,11 @@ func dmpCleanupSemanticLossless(diffs []dmpDiff) []dmpDiff {
 }
 
 func dmpAlnum(r rune) bool {
-	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'
+	return unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
 func dmpSpace(r rune) bool {
-	return strings.ContainsRune(" \t\n\v\f\r", r)
+	return unicode.IsSpace(r)
 }
 
 func dmpBlankLineEnd(t []rune) bool {
