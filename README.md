@@ -2549,8 +2549,20 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     link." and "Link has no apparent destination" are still spoken).
   - **activateReviewCursorDialog, activateDocumentNavigationDialog, activateMathSettings, activateWindowsOCRSettings,
     activateAdvancedSettings:** NVDA's settings dialog on its Review Cursor, Document Navigation, Math, Windows OCR or
-    Advanced panel, spoken as NVDA+Control+V's panels are. The other panels' commands (Privacy and Security, Vision,
-    Remote Access, Add-on Store) are refused: their settings aren't simulated.
+    Advanced panel, spoken as NVDA+Control+V's panels are. activateBrailleSettingsDialog ("Shows NVDA's braille
+    settings") and activateInputCompositionDialog ("Shows NVDA's input composition settings") open it on the Braille
+    or Input Composition panel, none of whose controls is simulated: focus starts on the categories list, as
+    NVDA+Control+W's Magnifier panel. The other panels' commands (Privacy and Security, Vision, Remote Access, Add-on
+    Store) are refused: their settings aren't simulated.
+  - **mouseScrollUp, mouseScrollDown, mouseScrollLeft, mouseScrollRight** ("Scroll up at the mouse position", …,
+    `SCRCAT_MOUSE`): one notch of the mouse wheel where the pointer is (`mouseHandler.scrollMouseWheel`, ±`WHEEL_DELTA`),
+    the pointer the hover action and NVDA+Numpad Slash leave: a CDP `Input.dispatchMouseEvent` of type `mouseWheel`
+    there, `deltaY` 120 down and −120 up, `deltaX` 120 right and −120 left (Chromium turns Windows' vertical wheel
+    round). NVDA says nothing itself (it ignores its own injected wheel event, and the pointer doesn't move, so mouse
+    tracking hears nothing); what the page does with it (a scroll listener loading more, a live region) is heard as
+    any page change. The result says whether the page scrolled there, or that nothing did (nothing to scroll that
+    way, or the page cancelled the wheel event). An agent can trigger scroll-driven loading this way, as an NVDA user
+    with such a binding would.
   - **reportActiveConfigurationProfile:** "normal configuration profile active" (configuration profiles aren't
     simulated).
   - **reportScreenCurtainState:** "Temporary Screen curtain, enabled until next restart", "Screen curtain enabled" or
@@ -2559,7 +2571,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   With no page, those that need one say nothing. In on-demand speech mode the scripts `globalCommands.py` marks
   `speakOnDemand` speak (the locations, review_currentSymbol, reportCaretLanguage, reportFormattingAtCaret,
   reportFormattingAtReview, reportFormatting, reportActiveConfigurationProfile and reportScreenCurtainState);
-  the settings' scripts, showFormattingAtCaret, showFormattingAtReview, reportLinkDestinationInWindow and the settings panels' don't (a
+  the settings' scripts, showFormattingAtCaret, showFormattingAtReview, reportLinkDestinationInWindow, the mouse wheel's and the settings panels' don't (a
   browseable message's window opens either way).
 
   Such a key works in every mode NVDA takes keys in (the sleep mode key, input help, MathCAT's interaction and NVDA's
@@ -2574,9 +2586,12 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   toggleMouseAudioCoordinates, toggleFollowMouse (the magnifier's mouse tracking, not `FollowMouse`) and the
   magnifier's other toggles, Remote Access, braille
   (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing
-  and Unicode normalization scripts), Speech Viewer and configuration profile toggles, and the Privacy and Security,
-  Vision, Remote Access and Add-on Store panels' commands (their settings aren't simulated). VoiceOver
-  doesn't read `NVDASettings`, so it is unchanged.
+  and Unicode normalization scripts), Speech Viewer and configuration profile toggles, the Privacy and Security,
+  Vision, Remote Access and Add-on Store panels' commands (their settings aren't simulated), the default, voice and
+  temporary dictionary dialogs (speech dictionaries aren't simulated), the symbol pronunciation dialog, the Input
+  Gestures dialog, the Add-on Store (activateAddonsManager) and NVDA's developer tools (startWxInspectionTool,
+  openUserConfigurationDirectory). VoiceOver doesn't read `NVDASettings`, so it is unchanged: the bindings are
+  NVDA's only, and VoiceOver hears a wheel's effect on the page only as any page change.
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them
   ("list", "with 2 items", "main landmark", "Prefs", "form", tables "with 3 rows and 4 columns") and, except landmarks,

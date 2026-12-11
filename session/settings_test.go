@@ -205,6 +205,8 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		"reportFormatting", "reportFormattingAtCaret", "showFormattingAtCaret", "activateReviewCursorDialog",
 		"activateDocumentNavigationDialog", "activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
 		"reportLinkDestinationInWindow", "reportCaretLanguage",
+		"activateBrailleSettingsDialog", "activateInputCompositionDialog",
+		"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
 	} {
 		if got := press(script); len(got) != 0 {
 			t.Errorf("%s with no page said %q", script, got)

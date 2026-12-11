@@ -530,6 +530,18 @@ Document Navigation, with Paragraph style, have no key of their own) and Tab
 goes into it; Control+Tab moves to the next panel from anywhere. Enter (OK)
 saves the settings of every panel you changed, at once; Escape (Cancel)
 drops them; either way NVDA reads where you are in the page again.
+
+A key your setup binds to one of NVDA's commands that have no key of their
+own (NVDA's Input Gestures) runs it. Shows NVDA's braille settings and Shows
+NVDA's input composition settings open the settings dialog on the Braille or
+Input Composition panel, none of whose controls is there, so focus is on the
+categories list, as with the Magnifier panel. Scroll up / down / left / right
+at the mouse position turn the mouse wheel one notch where the mouse pointer
+is (where a hover or NVDA+Numpad Slash left it): NVDA says nothing itself, you
+hear what the page does with it (more items loaded into a live region, say),
+and the result tells you whether the page scrolled there. That is how an NVDA
+user with such a key reaches what a page loads only as it scrolls. VoiceOver
+has no such keys, and hears a page's change after a wheel like any other.
 VoiceOver hears none of it.
 
 NVDA+N opens the NVDA menu, as an NVDA user reaches preferences and tools,

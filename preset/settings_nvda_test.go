@@ -274,6 +274,10 @@ func TestValidateNVDASettings(t *testing.T) {
 		"activateDocumentNavigationDialog", "activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
 		"reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
 		"reportCaretLanguage", "reportScreenCurtainState",
+		// The Braille and Input Composition panels, with no simulated
+		// controls, and the mouse wheel.
+		"activateBrailleSettingsDialog", "activateInputCompositionDialog",
+		"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
 	} {
 		p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = map[string]string{"kb:nvda+alt+j": script, "kb:j": "nextArticle"} })
 		if err := Validate(p); err != nil {
@@ -288,8 +292,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 63 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 63", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 69 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 69", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -329,6 +333,12 @@ func TestValidateNVDASettings(t *testing.T) {
 		{"reportLinkDestinationInWindow", "Displays the destination URL of the link at the position of caret or focus in a window, instead of just speaking it. May be preferred by braille users.", "", false, false},
 		{"reportCaretLanguage", "Reports the language for the text under the caret. If pressed twice, presents the information in browse mode", "reportLanguage", false, true},
 		{"reportScreenCurtainState", "Reports the state of the screen curtain.", "", false, true},
+		{"mouseScrollUp", "Scroll up at the mouse position", "", false, false},
+		{"mouseScrollDown", "Scroll down at the mouse position", "", false, false},
+		{"mouseScrollLeft", "Scroll left at the mouse position", "", false, false},
+		{"mouseScrollRight", "Scroll right at the mouse position", "", false, false},
+		{"activateBrailleSettingsDialog", "Shows NVDA's braille settings", "", false, false},
+		{"activateInputCompositionDialog", "Shows NVDA's input composition settings", "", false, false},
 	} {
 		if got := NVDAGlobalScriptDoc(c.script); got != c.doc {
 			t.Errorf("NVDAGlobalScriptDoc(%s) = %q, want %q", c.script, got, c.doc)
@@ -392,6 +402,15 @@ func TestValidateNVDASettings(t *testing.T) {
 		"add-on store panel": {map[string]string{"kb:j": "activateAddonStoreSettings"}, "settings panel"},
 		"remote panel":       {map[string]string{"kb:j": "activateRemoteAccessSettings"}, "settings panel"},
 		"privacy panel":      {map[string]string{"kb:j": "activatePrivacyAndSecuritySettings"}, "settings panel"},
+		// NVDA's other dialogs and tools.
+		"default dictionary":   {map[string]string{"kb:j": "activateDefaultDictionaryDialog"}, "isn't simulated (speech dictionaries aren't simulated)"},
+		"voice dictionary":     {map[string]string{"kb:j": "activateVoiceDictionaryDialog"}, "speech dictionaries"},
+		"temporary dictionary": {map[string]string{"kb:j": "activateTemporaryDictionaryDialog"}, "speech dictionaries"},
+		"symbols dialog":       {map[string]string{"kb:j": "activateSpeechSymbolsDialog"}, "isn't simulated (the symbol pronunciation dialog isn't simulated)"},
+		"input gestures":       {map[string]string{"kb:j": "activateInputGesturesDialog"}, "the Input Gestures dialog isn't simulated"},
+		"add-on store":         {map[string]string{"kb:j": "activateAddonsManager"}, "the Add-on Store isn't simulated"},
+		"wx inspection":        {map[string]string{"kb:j": "startWxInspectionTool"}, "developer tools"},
+		"config directory":     {map[string]string{"kb:j": "openUserConfigurationDirectory"}, "developer tools"},
 	} {
 		p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = c.gestures })
 		if err := Validate(p); err == nil || !strings.Contains(err.Error(), "Gestures") || !strings.Contains(err.Error(), c.want) {

@@ -25,10 +25,15 @@ import (
 //   - reportLinkDestinationInWindow: NVDA+K's script with forceBrowseable,
 //     the destination always in a browseable message ("Not a link." and
 //     "Link has no apparent destination" still spoken).
-//   - activateReviewCursorDialog, activateDocumentNavigationDialog,
+//   - mouseScrollUp / Down / Left / Right: the mouse wheel turned one notch
+//     where the pointer is, NVDA saying nothing (see mouseWheel).
+//   - activateBrailleSettingsDialog, activateReviewCursorDialog,
+//     activateInputCompositionDialog, activateDocumentNavigationDialog,
 //     activateMathSettings, activateWindowsOCRSettings,
 //     activateAdvancedSettings: NVDA's settings dialog on that panel
-//     (settingspanel.go).
+//     (settingspanel.go); the Braille and Input Composition panels have
+//     no simulated controls, so focus starts on the categories list, as
+//     NVDA+Control+W's Magnifier panel.
 //   - reportActiveConfigurationProfile: configuration profiles aren't
 //     simulated, so the normal configuration is always the active one.
 //   - reportScreenCurtainState: "Temporary Screen curtain, enabled until
@@ -100,6 +105,14 @@ func runGlobalReport(a *announcer, st *nvdaState, script string, mode action.NVD
 		if shown {
 			return browseableResult("the link's destination"), nil
 		}
+	case "mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight":
+		return mouseWheel(a, st, script)
+	case "activateBrailleSettingsDialog":
+		openSettingsPanel(a, panelBraille)
+		return settingsPanelOpened(panelBraille), nil
+	case "activateInputCompositionDialog":
+		openSettingsPanel(a, panelInputComposition)
+		return settingsPanelOpened(panelInputComposition), nil
 	case "activateReviewCursorDialog":
 		openSettingsPanel(a, panelReviewCursor)
 		return settingsPanelOpened(panelReviewCursor), nil

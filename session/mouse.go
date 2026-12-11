@@ -404,6 +404,93 @@ func navigatorToMouse(a *announcer) (string, error) {
 	return "NVDA's navigator object is now the object under the mouse pointer.", nil
 }
 
+// wheelDeltas are the mouseScroll scripts' wheel turns as the browser's
+// wheel event has them (deltaX, deltaY): one notch, WHEEL_DELTA (120).
+// mouseHandler.scrollMouseWheel's WHEEL_DELTA is up (MOUSEEVENTF_WHEEL) or
+// right (MOUSEEVENTF_HWHEEL), -WHEEL_DELTA down or left; Chromium turns
+// Windows' vertical wheel round (a positive deltaY scrolls down), not its
+// horizontal one.
+var wheelDeltas = map[string][2]float64{
+	"mouseScrollUp":    {0, -120},
+	"mouseScrollDown":  {0, 120},
+	"mouseScrollLeft":  {-120, 0},
+	"mouseScrollRight": {120, 0},
+}
+
+// wheelScrollersJS keeps the scroll positions of the element at (x, y), its
+// ancestors and the document's scrolling element, for wheelScrolledJS.
+const wheelScrollersJS = `(([x, y]) => {
+  const els = [];
+  for (let el = document.elementFromPoint(x, y); el; el = el.parentElement) els.push(el);
+  const s = document.scrollingElement;
+  if (s && !els.includes(s)) els.push(s);
+  Object.defineProperty(window, '__aclioWheel', { value: els.map((el) => [el, el.scrollLeft, el.scrollTop]), configurable: true });
+})`
+
+// wheelScrolledJS waits for what wheelScrollersJS kept to scroll and settle
+// (Chromium animates a wheel's scroll), or for 600 ms without any scroll,
+// and says whether anything scrolled.
+const wheelScrolledJS = `new Promise((resolve) => {
+  const saved = window.__aclioWheel || [];
+  delete window.__aclioWheel;
+  const at = () => saved.map(([el]) => el.scrollLeft + ',' + el.scrollTop).join(';');
+  const from = saved.map(([, l, t]) => l + ',' + t).join(';');
+  const start = performance.now();
+  let last = from, still = 0;
+  const tick = () => {
+    const now = at();
+    if (now !== from) {
+      still = now === last ? still + 1 : 0;
+      last = now;
+      if (still >= 3) return resolve(true);
+    }
+    if (performance.now() - start > (now === from ? 600 : 2000)) return resolve(now !== from);
+    setTimeout(tick, 16);
+  };
+  setTimeout(tick, 16);
+})`
+
+// mouseWheel runs a mouseScroll script (mouseScrollUp, …): it turns the
+// mouse wheel one notch where the pointer is (mouseHandler.scrollMouseWheel,
+// an injected wheel event NVDA ignores), and says nothing; the pointer
+// doesn't move, so mouse tracking hears nothing of it either. What the page
+// does with it (scrolls, loads more, updates a live region) is heard as any
+// page change is. The result says whether the page scrolled there.
+func mouseWheel(a *announcer, st *nvdaState, script string) (string, error) {
+	d, ok := wheelDeltas[script]
+	if !ok {
+		return "NVDA has no script " + script + "; nothing happened.", nil
+	}
+	x, y := st.mouseX, st.mouseY
+	arg, _ := json.Marshal([]float64{x, y})
+	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+		"expression": wheelScrollersJS + "(" + string(arg) + ")",
+	}, &map[string]any{}); err != nil {
+		return "", err
+	}
+	if err := cdpSend(a.cdp, "Input.dispatchMouseEvent", map[string]any{
+		"type": "mouseWheel", "x": x, "y": y, "deltaX": d[0], "deltaY": d[1], "pointerType": "mouse",
+	}, &map[string]any{}); err != nil {
+		return "", err
+	}
+	var res struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
+	if err := cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+		"expression": wheelScrolledJS, "awaitPromise": true, "returnByValue": true,
+	}, &res); err != nil {
+		return "", err
+	}
+	ran := fmt.Sprintf("NVDA ran %s, the script NVDASettings.Gestures binds this key to: it turned the mouse wheel one notch %s where the mouse pointer is (%g, %g)",
+		script, strings.ToLower(strings.TrimPrefix(script, "mouseScroll")), x, y)
+	if res.Result.Value {
+		return ran + " and the page scrolled there; NVDA said nothing itself, and the key didn't reach the page.", nil
+	}
+	return ran + ", but nothing scrolled there (nothing to scroll that way, or the page cancelled the wheel event); NVDA said nothing itself, and the key didn't reach the page.", nil
+}
+
 // mouseButtonKey handles the numpad mouse keys (Numpad Slash and Numpad
 // Star, with Shift locking), and reports whether k was one.
 func mouseButtonKey(a *announcer, k key) (bool, string, error) {
