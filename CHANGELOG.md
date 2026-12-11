@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.269.2] - 2026-12-11
+
+### Fixed
+- NVDA says its own role words where Chromium's Windows mapping differs from the ARIA role, as its source does, where the simulation said another word or one NVDA doesn't
+  - A progress bar with no value (a `<progress>` without `value`, `role="progressbar"` without `aria-valuenow` or `aria-valuetext`) is a "busy indicator": Chromium gives it STATE_SYSTEM_MIXED (`MSAAState`'s kProgressIndicator case) and `controlTypes.transformRoleStates` makes it `Role.BUSY_INDICATOR`, its INDETERMINATE state unspoken. Focusing `<div role="progressbar" aria-label="Loading" tabindex="0">` says "Loading", "busy indicator", where the simulation said "progress bar"; so do NVDA+Tab, object navigation, browse mode by line and say all (single-line, a blank in its value's place: gecko_ia2's EMPTY_TEXT_NODE) and NVDA+B. NVDA+F1 reports BUSY_INDICATOR (`preset.NVDARoleName`), INDETERMINATE. Its value changes stay NVDA's progress bar updates (the ProgressBar overlay is keyed on ROLE_SYSTEM_PROGRESSBAR; `preset.NVDAProgressValue`), and BUSY_INDICATOR and APPLICATION are among the roles whose value NVDA never speaks (`silentValuesForRoles`). With a value it is a progress bar as before; a `<meter>` always is (`busyIndicatorNVDA`, `progressBarNVDA` in `preset/announce_nvda.go`)
+  - A `<dd>` (`role="definition"`) is a grouping, Chromium's ROLE_SYSTEM_GROUPING with no IA2 role: unnamed, it is layout, so Tab to a link inside one no longer says "definition" first
+  - An `<img usemap>` with its `<map>` is an "image map", Chromium's IA2_ROLE_IMAGE_MAP for an image with children (`IsImageWithMap`), NVDA's `Role.IMAGEMAP`: focus entering one of its area links says "Floor plan", "image map", "Kitchen", "link"; NVDA+F1 reports IMAGEMAP and IA2_ROLE_IMAGE_MAP. In browse mode it is layout (gecko_ia2 renders neither a graphic nor its name: its role attribute is the IA2 role), only its area links read, and G no longer finds it (gecko_ia2's graphic search takes ROLE_SYSTEM_GRAPHIC). The session marks it with `AXState.ImageMap` (not in the JSON), in NVDA's buffer and on focus
+  - A focused `<dt>` or `<time>` (IA2_ROLE_TEXT_FRAME) is a "text frame", as an `<abbr>` was; unfocused it stays layout
+  - VoiceOver is unchanged: "progress indicator", "definition", "image", "term", its buffer and its quick navigation
+- `TestAnnounceNVDARoles`, `TestAnnounceNVDAContext`, `TestNVDABrowseEnter`, `TestNVDAProgressValue`, `TestDevInfoStates` and `TestDevInfoLines` have cases for each role; `TestE2ENVDADevInfo` has a busy indicator and an image map; the new `TestE2ENVDAChromiumRoles` and `TestE2EQuickNavGraphicImageMap` cover focus and browse mode. The README's NVDA Roles and Quick navigation bullets are updated
+
 ## [0.269.1] - 2026-12-11
 
 ### Fixed
@@ -3423,6 +3434,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.269.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.269.1...v0.269.2
 [0.269.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.269.0...v0.269.1
 [0.269.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.268.0...v0.269.0
 [0.268.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.267.2...v0.268.0

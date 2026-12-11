@@ -130,6 +130,25 @@ func TestDevInfoLines(t *testing.T) {
 	if got := preset.NVDARoleName(&preset.FocusedElement{Role: &row, Context: []preset.ContextItem{{Role: "table"}}}); got != "TABLEROW" {
 		t.Errorf("table row: %q, want TABLEROW", got)
 	}
+
+	// A progress bar with no value is a BUSY_INDICATOR (transformRoleStates),
+	// with one a PROGRESSBAR; an image with a map an IMAGEMAP; a <dd> a
+	// GROUPING.
+	bar, forty, image, dd := "progressbar", "40", "image", "definition"
+	for _, c := range []struct {
+		fe   *preset.FocusedElement
+		want string
+	}{
+		{&preset.FocusedElement{Role: &bar}, "BUSY_INDICATOR"},
+		{&preset.FocusedElement{Role: &bar, Value: &forty}, "PROGRESSBAR"},
+		{&preset.FocusedElement{Role: &image, AXState: preset.AXState{ImageMap: true}}, "IMAGEMAP"},
+		{&preset.FocusedElement{Role: &image}, "GRAPHIC"},
+		{&preset.FocusedElement{Role: &dd}, "GROUPING"},
+	} {
+		if got := preset.NVDARoleName(c.fe); got != c.want {
+			t.Errorf("NVDARoleName(%s) = %q, want %q", *c.fe.Role, got, c.want)
+		}
+	}
 }
 
 // NVDA's states from Chrome's: MIXED is HALFCHECKED (CHECKED dropped), a
@@ -144,6 +163,7 @@ func TestDevInfoStates(t *testing.T) {
 	}{
 		{"mixed check box", devInfoObject{role: "CHECKBOX", accState: msaaMixed | msaaChecked | msaaFocusable, ia2State: ia2Checkable}, []string{"HALFCHECKED", "FOCUSABLE", "CHECKABLE"}},
 		{"indeterminate progress bar", devInfoObject{role: "PROGRESSBAR", accState: msaaMixed | msaaReadOnly}, []string{"READONLY", "INDETERMINATE"}},
+		{"busy indicator", devInfoObject{role: "BUSY_INDICATOR", accState: msaaMixed | msaaReadOnly}, []string{"READONLY", "INDETERMINATE"}},
 		{"read-only field", devInfoObject{role: "EDITABLETEXT", accState: msaaReadOnly | msaaFocusable, ia2State: ia2Editable}, []string{"READONLY", "FOCUSABLE"}},
 		{"list", devInfoObject{role: "LIST", accState: msaaReadOnly, ia2State: ia2Editable}, []string{"READONLY", "EDITABLE"}},
 		{"listbox popup", devInfoObject{role: "COMBOBOX", accState: msaaHasPopup | msaaCollapsed, haspopup: "listbox"}, []string{"COLLAPSED", "HASPOPUP_LIST"}},

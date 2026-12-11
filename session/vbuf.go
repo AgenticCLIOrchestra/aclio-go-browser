@@ -750,6 +750,18 @@ func axEditable(n cdpAXNode) bool {
 	return false
 }
 
+// hasPlatformChild reports whether node i has a child on Windows: a node
+// that isn't ignored among its children, or among an ignored child's
+// (Chromium's GetChildCount, which IsImageWithMap reads).
+func hasPlatformChild(b *vbuf, i int) bool {
+	for _, c := range b.nodes[i].children {
+		if !b.nodes[c].ax.Ignored || hasPlatformChild(b, c) {
+			return true
+		}
+	}
+	return false
+}
+
 // inMenu reports whether node i's nearest ancestor that the tree names (not
 // ignored, not a plain generic wrapper) has role "menu".
 func inMenu(b *vbuf, i int) bool {
@@ -785,6 +797,14 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	}
 	if b.nodes[i].internal == "Iframe" {
 		f.Role = "iframe" // NVDA's frame (an internal frame), a container
+	}
+	// An <img> with a <map> in NVDA's buffer: Chromium's IA2_ROLE_IMAGE_MAP,
+	// which is the buffer's IAccessible::role (gecko_ia2.cpp), not
+	// ROLE_SYSTEM_GRAPHIC, so neither a graphic nor its name is rendered:
+	// layout around its area links, which G skips. VoiceOver's buffer keeps
+	// it an image.
+	if !b.voiceOver && !f.MathGraphic && (f.Role == "image" || f.Role == "img") && tagOf(b, i) == "img" && !ariaImg(b, i) && hasPlatformChild(b, i) {
+		f.ImageMap = true
 	}
 	if ax.Name != nil {
 		f.Name = strings.TrimSpace(*ax.Name)
@@ -1437,4 +1457,11 @@ func axDisabled(n cdpAXNode) bool {
 		}
 	}
 	return false
+}
+
+// ariaImg reports whether node i has an ARIA role of img or image, which
+// makes it a leaf on Windows (AXNode::IsLeaf), never an image map.
+func ariaImg(b *vbuf, i int) bool {
+	r := strings.Fields(b.dom.xmlRoles[b.nodes[i].ax.BackendNodeID])
+	return len(r) > 0 && (r[0] == "img" || r[0] == "image")
 }

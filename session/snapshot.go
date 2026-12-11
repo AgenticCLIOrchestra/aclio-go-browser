@@ -410,6 +410,9 @@ func contextAttributes(s playwright.CDPSession, ctx []preset.ContextItem, ids []
 			continue
 		}
 		ctx[i].State.DetailsElement = strings.EqualFold(desc.Node.NodeName, "details")
+		if ctx[i].Role == "image" || ctx[i].Role == "img" {
+			ctx[i].State.ImageMap = isNativeImageMap(desc.Node.NodeName, desc.Node.Attributes)
+		}
 		if ctx[i].Role == "figure" {
 			ctx[i].HasFigcaption = hasFigcaption(s, ids[i])
 		}
@@ -1106,6 +1109,53 @@ func axContextNodes(nodes []cdpAXNode, id string) ([]preset.ContextItem, []int, 
 	return ctx, ids, details
 }
 
+// isNativeImageMap reports whether an element with this node name and
+// attributes is a native <img> without an ARIA role of img or image. Only
+// that keeps its children on Windows (AXNode::IsLeaf makes an ARIA img a
+// leaf), so only it is Chromium's IA2_ROLE_IMAGE_MAP (IsImageWithMap).
+func isNativeImageMap(nodeName string, attrs []string) bool {
+	if !strings.EqualFold(nodeName, "img") {
+		return false
+	}
+	for i := 0; i+1 < len(attrs); i += 2 {
+		if strings.EqualFold(attrs[i], "role") {
+			if r := strings.Fields(strings.ToLower(attrs[i+1])); len(r) > 0 && (r[0] == "img" || r[0] == "image") {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// nativeImageMap is isNativeImageMap for the element with backendDOMNodeId id.
+func nativeImageMap(s playwright.CDPSession, id int) bool {
+	var desc struct {
+		Node struct {
+			NodeName   string   `json:"nodeName"`
+			Attributes []string `json:"attributes"`
+		} `json:"node"`
+	}
+	if id == 0 || cdpSend(s, "DOM.describeNode", map[string]any{"backendNodeId": id}, &desc) != nil {
+		return false
+	}
+	return isNativeImageMap(desc.Node.NodeName, desc.Node.Attributes)
+}
+
+// axHasChild reports whether the node with id has a child in nodes that
+// isn't ignored.
+func axHasChild(nodes []cdpAXNode, id string) bool {
+	byID := make(map[string]cdpAXNode, len(nodes))
+	for _, n := range nodes {
+		byID[n.NodeID] = n
+	}
+	for _, c := range byID[id].ChildIDs {
+		if n, ok := byID[c]; ok && !n.Ignored {
+			return true
+		}
+	}
+	return false
+}
+
 // axNode returns what the node in Chromium's accessibility tree of the
 // element with object id id says. With withContext, it also fetches the
 // node's ancestors for axInfo.Context.
@@ -1138,6 +1188,11 @@ func axNode(s playwright.CDPSession, id string, withContext bool) (axInfo, error
 		return axInfo{}, err
 	}
 	ax.Context, ax.ContextIDs, ax.ContextDetails = axContextNodes(rel.Nodes, tree.Nodes[0].NodeID)
+	// A focused <img> with a <map>, which has its area links as children:
+	// Chromium's IA2_ROLE_IMAGE_MAP (IsImageWithMap).
+	if ax.Role != nil && (*ax.Role == "image" || *ax.Role == "img") {
+		ax.State.ImageMap = axHasChild(rel.Nodes, tree.Nodes[0].NodeID) && nativeImageMap(s, tree.Nodes[0].BackendNodeID)
+	}
 	return ax, nil
 }
 

@@ -405,8 +405,9 @@ func devInfoStates(o *devInfoObject) []string {
 			set[m.state] = true
 		}
 	}
-	// controlTypes.transformRoleStates: an indeterminate progress bar.
-	if o.role == "PROGRESSBAR" && set["HALFCHECKED"] {
+	// controlTypes.transformRoleStates: an indeterminate progress bar, a
+	// busy indicator (preset.NVDARoleName).
+	if (o.role == "PROGRESSBAR" || o.role == "BUSY_INDICATOR") && set["HALFCHECKED"] {
 		delete(set, "HALFCHECKED")
 		set["INDETERMINATE"] = true
 	}
@@ -716,6 +717,10 @@ func collectDevInfo(a *announcer, buf *vbuf, n int) (*devInfoObject, error) {
 	case "row":
 		if rowInTreeGrid(buf, n) { // NVDA's TREEVIEWITEM (NVDARoleName)
 			r.msaa = "ROLE_SYSTEM_OUTLINEITEM"
+		}
+	case "image", "img":
+		if f.ImageMap { // ComputeIA2Role's IsImageWithMap: NVDA's IMAGEMAP
+			r.ia2 = "IA2_ROLE_IMAGE_MAP"
 		}
 	}
 	o.accRole, o.ia2Role = r.msaa, r.ia2

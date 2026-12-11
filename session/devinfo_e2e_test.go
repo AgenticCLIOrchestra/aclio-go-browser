@@ -25,6 +25,8 @@ func TestE2ENVDADevInfo(t *testing.T) {
 <p><label for="who">Name</label> <input id="who" name="who" required></p>
 <p><input type="checkbox" id="cb"></p>
 <table role="treegrid" aria-label="Files" id="tg" tabindex="-1"><tr role="row" id="src" tabindex="-1" aria-level="1" aria-expanded="true"><td role="gridcell">src</td></tr></table>
+<div role="progressbar" aria-label="Loading" id="busy" tabindex="-1"></div>
+<img id="plan" tabindex="-1" alt="Floor plan" usemap="#m" width="100" height="100" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><map name="m"><area shape="rect" coords="0,0,50,50" href="#end" alt="Kitchen"></map>
 <p id="end">End</p>`), "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	type check struct {
@@ -58,6 +60,15 @@ func TestE2ENVDADevInfo(t *testing.T) {
 		}},
 		{"#src", []string{
 			"name: 'src'", "role: TREEVIEWITEM", "IAccessible accRole: ROLE_SYSTEM_OUTLINEITEM",
+		}},
+		// A progress bar with no value: Chromium's STATE_SYSTEM_MIXED, a
+		// BUSY_INDICATOR (transformRoleStates), INDETERMINATE.
+		{"#busy", []string{
+			"name: 'Loading'", "role: BUSY_INDICATOR", "IAccessible accRole: ROLE_SYSTEM_PROGRESSBAR",
+		}},
+		// An <img> with a <map>: IA2_ROLE_IMAGE_MAP, NVDA's IMAGEMAP.
+		{"#plan", []string{
+			"name: 'Floor plan'", "role: IMAGEMAP", "IAccessible accRole: ROLE_SYSTEM_GRAPHIC", "IAccessible2 role: IA2_ROLE_IMAGE_MAP",
 		}},
 		{"#who", []string{
 			"name: 'Name'", "role: EDITABLETEXT", "states: FOCUSED, REQUIRED, FOCUSABLE, EDITABLE",
