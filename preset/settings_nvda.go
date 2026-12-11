@@ -1358,14 +1358,15 @@ func layoutNVDA(s NVDASettings, kind, name string, readOnlyList bool) bool {
 
 // NVDAProgressValue is fe's value as NVDA reads it for a progress bar
 // update (its IAccessible value: Chromium's aria-valuetext, else the
-// number), and whether fe is a progress bar to NVDA (a progressbar or a
-// meter) that isn't hidden.
+// number), and whether fe is a progress bar to NVDA's ProgressBar overlay
+// (a progressbar, a meter or a busy indicator: progressBarNVDA) that isn't
+// hidden.
 func NVDAProgressValue(fe *FocusedElement) (string, bool) {
 	if fe == nil || fe.Ignored {
 		return "", false
 	}
 	e := elementOf(fe)
-	if roleOfNVDA(e).kind != "PROGRESSBAR" {
+	if !progressBarNVDA(roleOfNVDA(e).kind) {
 		return "", false
 	}
 	return spokenValue(fe.Value, fe.ValueText, fe.Aria), true

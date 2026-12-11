@@ -2912,7 +2912,9 @@ var quickNavKeys = map[string]quickNavKey{
 	"r": {"radio button", roleIn("radio")},
 	"c": {"combo box", roleIn("combobox")},
 	"x": {"check box", roleIn("checkbox", "switch")},
-	"g": {"graphic", roleIn("img", "image")},
+	// An image map (IA2_ROLE_IMAGE_MAP) isn't ROLE_SYSTEM_GRAPHIC, which
+	// gecko_ia2's graphic search takes.
+	"g": {"graphic", func(f preset.BrowseField) bool { return roleIn("img", "image")(f) && !f.ImageMap }},
 	"d": {"landmark", func(f preset.BrowseField) bool {
 		switch f.Role {
 		case "banner", "complementary", "contentinfo", "main", "navigation", "search":

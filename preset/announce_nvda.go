@@ -35,7 +35,10 @@ var nvdaRoles = map[string]nvdaRole{
 	"columnheader": {"TABLECOLUMNHEADER", "column header"}, "combobox": {"COMBOBOX", "combo box"},
 	"complementary": {"LANDMARK", "complementary landmark"},
 	"contentinfo":   {"LANDMARK", "content info landmark"},
-	"definition":    {"DEFINITION", "definition"}, "dialog": {"DIALOG", "dialog"},
+	// A <dd> (role="definition"): Chromium's ROLE_SYSTEM_GROUPING with no
+	// IA2 role (MSAARole's kDefinition), a grouping to NVDA, an unnamed one
+	// layout (Chrome exposes no DEFINITION: IAccessible/chromium.py).
+	"definition": {"GROUPING", "grouping"}, "dialog": {"DIALOG", "dialog"},
 	"document": {"DOCUMENT", "document"}, "feed": {"GROUPING", "grouping"},
 	"figure": {"FIGURE", "figure"}, "form": {"FORM", "form"}, "grid": {"TABLE", "table"},
 	"gridcell": {"TABLECELL", "cell"}, "group": {"GROUPING", "grouping"},
@@ -150,11 +153,40 @@ func valueNVDA(e element) string {
 
 // nvdaSilentRolesOnFocus are the roles NVDA doesn't speak on focus when the
 // element has a name or a value; nvdaSilentValueRoles, those whose value it
-// never speaks.
+// never speaks (controlTypes' silentValuesForRoles: a busy indicator's "0",
+// Chromium's get_accValue for it, among them).
 var (
 	nvdaSilentRolesOnFocus = []string{"APPLICATION", "TABLECELL", "LISTITEM", "MENUITEM", "CHECKMENUITEM", "TREEVIEWITEM"}
-	nvdaSilentValueRoles   = []string{"CHECKBOX", "RADIOBUTTON", "LINK", "MENUITEM"}
+	nvdaSilentValueRoles   = []string{"CHECKBOX", "RADIOBUTTON", "LINK", "MENUITEM", "APPLICATION", "BUSY_INDICATOR"}
 )
+
+// NVDA's roles for what Chromium exposes on Windows with a role of its own:
+// an indeterminate progress bar (busyIndicatorNVDA), an image with a map
+// (Chromium's IA2_ROLE_IMAGE_MAP, NVDA's Role.IMAGEMAP) and Chromium's
+// IA2_ROLE_TEXT_FRAME (NVDA's TEXTFRAME).
+var (
+	nvdaBusyIndicator = nvdaRole{"BUSY_INDICATOR", "busy indicator"}
+	nvdaImageMap      = nvdaRole{"IMAGEMAP", "image map"}
+	nvdaTextFrame     = nvdaRole{"TEXTFRAME", "text frame"}
+)
+
+// busyIndicatorNVDA reports whether e is a busy indicator to NVDA: a
+// progress bar (role="progressbar" or a <progress>; not a meter, another
+// Chromium role) with no value text and no value, which Chromium gives
+// STATE_SYSTEM_MIXED (MSAAState's kProgressIndicator case) and
+// controlTypes.transformRoleStates makes Role.BUSY_INDICATOR, its state
+// INDETERMINATE, which NVDA never speaks.
+func busyIndicatorNVDA(e element) bool {
+	return e.role == "progressbar" && e.value == "" && !e.valueText && deref(e.state.ValueText) == ""
+}
+
+// progressBarNVDA reports whether an element of NVDA role kind is a
+// progress bar to NVDA's ProgressBar overlay, which is keyed on Chromium's
+// ROLE_SYSTEM_PROGRESSBAR (IAccessible's findOverlayClasses): a progress
+// bar or meter, or a busy indicator.
+func progressBarNVDA(kind string) bool {
+	return kind == "PROGRESSBAR" || kind == "BUSY_INDICATOR"
+}
 
 // roleOfNVDA is e's role as NVDA sees it in Chrome: a button with
 // aria-pressed is a toggle button, one with a popup a menu button; a date,
@@ -187,7 +219,7 @@ func roleOfNVDA(e element) nvdaRole {
 		case "Canvas":
 			return nvdaRole{"CANVAS", "canvas"}
 		case "Abbr":
-			return nvdaRole{"TEXTFRAME", "text frame"}
+			return nvdaTextFrame
 		case "LabelText":
 			return nvdaRole{"LABEL", "label"}
 		case "EmbeddedObject", "PluginObject":
@@ -195,6 +227,21 @@ func roleOfNVDA(e element) nvdaRole {
 		case "Iframe":
 			return nvdaRoles["iframe"]
 		}
+	}
+	if busyIndicatorNVDA(e) {
+		return nvdaBusyIndicator
+	}
+	// An <img> with a <map>: Chromium's IA2_ROLE_IMAGE_MAP (ComputeIA2Role's
+	// kImage with children, IsImageWithMap), IAccessibleHandler's
+	// Role.IMAGEMAP.
+	if (e.role == "image" || e.role == "img") && e.state.ImageMap {
+		return nvdaImageMap
+	}
+	// A <dt> (role="term") or a <time>: Chromium's IA2_ROLE_TEXT_FRAME
+	// (ComputeIA2Role's kTerm, kTime), said where NVDA speaks it as an
+	// object (focused); unfocused, NVDA has it as layout.
+	if e.role == "term" || e.role == "time" {
+		return nvdaTextFrame
 	}
 	// A row of a treegrid: Chromium's ROLE_SYSTEM_OUTLINEITEM, with no IA2
 	// role (ax_platform_node_win.cc's MSAARole, IsInTreeGrid), which NVDA's
@@ -702,7 +749,7 @@ func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []Cont
 		if c.Role != p.Role {
 			break
 		}
-		e, b := element{role: c.Role, state: c.State}, element{role: p.Role, state: p.State}
+		e, b := element{role: c.Role, state: contextStateNVDA(c)}, element{role: p.Role, state: contextStateNVDA(p)}
 		e.inTreeGrid, b.inTreeGrid = treeGridRowNVDA(c.Role, cur[:len(cur)-i]), treeGridRowNVDA(p.Role, prev[:len(prev)-i])
 		b, heard, after := stateChangeNVDA(loc, s, e, b, cachedAt(cached, i))
 		cached = setCachedAt(cached, i, after)
@@ -754,7 +801,18 @@ func descendantNVDA(fe *FocusedElement, ad *ActiveDescendant) element {
 
 // contextElement is ancestor c as an element.
 func contextElement(c ContextItem) element {
-	return element{role: c.Role, name: c.Name, description: c.Description, state: c.State, cell: c.TableCell}
+	return element{role: c.Role, name: c.Name, description: c.Description, state: contextStateNVDA(c), cell: c.TableCell}
+}
+
+// contextStateNVDA is ancestor c's states as NVDA's roles take them: an
+// image focus is inside has children (the <area> links of its map), which
+// makes it an image map to Chromium (IsImageWithMap).
+func contextStateNVDA(c ContextItem) AXState {
+	st := c.State
+	if c.Role == "image" || c.Role == "img" {
+		st.ImageMap = true
+	}
+	return st
 }
 
 // focusEnteredNVDA is what NVDA does as focus enters ancestor c under s
@@ -849,6 +907,9 @@ func presentableNVDA(s NVDASettings, c ContextItem) bool {
 func contextRoleNVDA(c ContextItem) nvdaRole {
 	if c.ChromeRole != "" {
 		return roleOfNVDA(element{role: c.Role, chromeRole: c.ChromeRole, state: c.State})
+	}
+	if st := contextStateNVDA(c); st.ImageMap {
+		return roleOfNVDA(element{role: c.Role, state: st})
 	}
 	return nvdaRoles[c.Role]
 }
@@ -1181,7 +1242,7 @@ func changedItemsNVDA(loc *nvdalocale.Locale, s NVDASettings, e, before element,
 	// ProgressBar.event_valueChange's, which beeps or speaks a percentage,
 	// or leaves it to the generic one that speaks the value (the session's
 	// progress bar updates).
-	if valueNVDA(e) != valueNVDA(before) && !slices.Contains(nvdaSilentValueRoles, r.kind) && !editableNVDA(e, r) && r.kind != "PROGRESSBAR" {
+	if valueNVDA(e) != valueNVDA(before) && !slices.Contains(nvdaSilentValueRoles, r.kind) && !editableNVDA(e, r) && !progressBarNVDA(r.kind) {
 		out = appendNonEmpty(out, valueNVDA(e))
 	}
 	spoken, heard, after := stateChangeNVDA(loc, s, e, before, cached)

@@ -133,7 +133,7 @@ func NVDABrowseCategory(s *NVDASettings, f BrowseField) BrowseCategory {
 		return BrowseLayout
 	case "DELETED_CONTENT", "INSERTED_CONTENT", // layout with reportRevisions off (layoutNVDA)
 		"LINK", "HEADING", "BUTTON", "RADIOBUTTON", "CHECKBOX", "SWITCH", "GRAPHIC", "MENUITEM", "TAB",
-		"COMBOBOX", "SLIDER", "SPINBUTTON", "PROGRESSBAR", "TOGGLEBUTTON", "MENUBUTTON", "TREEVIEW",
+		"COMBOBOX", "SLIDER", "SPINBUTTON", "PROGRESSBAR", "BUSY_INDICATOR", "TOGGLEBUTTON", "MENUBUTTON", "TREEVIEW",
 		"CHECKMENUITEM", "RADIOMENUITEM":
 		return BrowseSingleLine
 	case "EDITABLETEXT":

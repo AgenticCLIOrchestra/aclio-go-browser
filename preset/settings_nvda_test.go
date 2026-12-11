@@ -112,6 +112,9 @@ func TestNVDAProgressValue(t *testing.T) {
 		{&FocusedElement{Role: ptr("progressbar"), Value: ptr("40")}, "40", true},
 		{&FocusedElement{Role: ptr("progressbar"), Value: ptr("40"), AXState: AXState{ValueText: ptr("Step 2")}}, "Step 2", true},
 		{&FocusedElement{Role: ptr("meter"), Value: ptr("0.4")}, "0.4", true},
+		// A busy indicator is still Chromium's ROLE_SYSTEM_PROGRESSBAR, which
+		// NVDA's ProgressBar overlay is keyed on.
+		{&FocusedElement{Role: ptr("progressbar")}, "", true},
 		{&FocusedElement{Role: ptr("slider"), Value: ptr("40")}, "", false},
 		{&FocusedElement{Role: ptr("progressbar"), AXState: AXState{Ignored: true}}, "", false},
 		{nil, "", false},

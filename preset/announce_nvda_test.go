@@ -111,6 +111,20 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("row"), Name: ptr("Ann"), NodeID: 33, Context: []ContextItem{{Role: "grid", Name: "People"}}}, []string{"People", "table", "Ann", "row"}},
 		{&FocusedElement{Role: ptr("row"), Name: ptr("x"), NodeID: 34, Context: []ContextItem{{Role: "treegrid", Name: "Files"}, {Role: "row"}, {Role: "gridcell"}, {Role: "table", Name: "Inner"}}},
 			[]string{"Files", "table", "cell", "Inner", "table", "x", "row"}},
+		// A progress bar with no value nor value text is Chromium's
+		// STATE_SYSTEM_MIXED, a busy indicator to NVDA (transformRoleStates),
+		// its INDETERMINATE state unspoken; with a value, or a value text, a
+		// progress bar. A meter is never one.
+		{&FocusedElement{Role: ptr("progressbar"), Name: ptr("Loading"), AXState: AXState{ValueMin: ptr(0.0), ValueMax: ptr(100.0)}}, []string{"Loading", "busy indicator"}},
+		{&FocusedElement{Role: ptr("progressbar"), Name: ptr("Upload"), Value: ptr("40")}, []string{"Upload", "progress bar", "40"}},
+		{&FocusedElement{Role: ptr("progressbar"), Name: ptr("Step"), Aria: map[string]string{"aria-valuetext": "Waiting"}}, []string{"Step", "progress bar", "Waiting"}},
+		{&FocusedElement{Role: ptr("meter"), Name: ptr("Fuel")}, []string{"Fuel", "progress bar"}},
+		// An <img> with a <map> is Chromium's IA2_ROLE_IMAGE_MAP; a focused
+		// <dt> or <time> its IA2_ROLE_TEXT_FRAME.
+		{&FocusedElement{Role: ptr("image"), Name: ptr("Floor plan"), AXState: AXState{ImageMap: true}}, []string{"Floor plan", "image map"}},
+		{&FocusedElement{Role: ptr("image"), Name: ptr("Logo")}, []string{"Logo", "graphic"}},
+		{&FocusedElement{Role: ptr("term"), Name: ptr("Cat")}, []string{"Cat", "text frame"}},
+		{&FocusedElement{Role: ptr("time"), Name: ptr("Noon")}, []string{"Noon", "text frame"}},
 	} {
 		if got := AnnounceNVDA(nil, nil, c.fe, nil); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("AnnounceNVDA(%s) = %q, want %q", deref(c.fe.Name), got, c.want)
@@ -312,6 +326,13 @@ func TestAnnounceNVDAContext(t *testing.T) {
 		{ContextItem{Role: "textbox", ChromeRole: "InputTime", Name: "At"}, []string{"At", "grouping"}},
 		{ContextItem{Role: "generic", ChromeRole: "Video", Name: "Intro"}, []string{"Intro", "grouping"}},
 		{ContextItem{Role: "generic", ChromeRole: "Video"}, nil},
+		// A <dd> is Chromium's ROLE_SYSTEM_GROUPING: unnamed, layout.
+		{ContextItem{Role: "definition"}, nil},
+		{ContextItem{Role: "definition", Name: "Meaning"}, []string{"Meaning", "grouping"}},
+		// An image focus is inside (an <area>'s) has children: an image map.
+		{ContextItem{Role: "image", Name: "Floor plan"}, []string{"Floor plan", "image map"}},
+		// A <dt> or <time> NVDA passes through is layout (TEXTFRAME).
+		{ContextItem{Role: "term", Name: "Cat"}, nil},
 	} {
 		fe := &FocusedElement{Role: ptr("button"), Name: ptr("Go"), NodeID: 40, Context: []ContextItem{c.ctx}}
 		if got, want := AnnounceNVDA(nil, nil, fe, nil), append(c.want, "Go", "button"); !reflect.DeepEqual(got, want) {

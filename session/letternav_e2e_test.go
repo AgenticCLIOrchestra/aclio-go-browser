@@ -141,3 +141,30 @@ func TestE2EQuickNavFormFieldRoles(t *testing.T) {
 		}
 	}
 }
+
+// G finds a graphic (gecko_ia2's ROLE_SYSTEM_GRAPHIC), not an image with a
+// map, whose role in Chrome's buffer is IA2_ROLE_IMAGE_MAP: layout to NVDA,
+// its area links read alone, by line. A progress bar with no value reads as
+// a busy indicator, its value a blank.
+func TestE2EQuickNavGraphicImageMap(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<p>Start</p>'
+		+ '<img alt="Floor plan" usemap="#m" width="100" height="100" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">'
+		+ '<map name="m"><area shape="rect" coords="0,0,50,50" href="#k" alt="Kitchen"></map>'
+		+ '<p><img alt="Logo" width="10" height="10" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></p>'
+		+ '<div role="progressbar" aria-label="Loading"></div>'
+		+ '<p>End</p>'`))
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for _, want := range [][]string{{"Logo", "graphic"}, {"no next graphic"}} {
+		if nvda, _, _ := browseStep(t, b, press("g")); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("g: NVDA %q, want %q", nvda, want)
+		}
+	}
+	browseStep(t, b, press("Control+Home"))
+	for _, want := range [][]string{{"same page", "link", "Kitchen"}, {"graphic", "Logo"}, {"Loading", "busy indicator"}, {"End"}} {
+		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, want) {
+			t.Errorf("ArrowDown: NVDA %q, want %q", nvda, want)
+		}
+	}
+}

@@ -194,3 +194,41 @@ func TestE2EFocusEnteredStates(t *testing.T) {
 		t.Errorf("Save: VoiceOver %q, want %q", vo, want)
 	}
 }
+
+// NVDA's roles where Chromium's Windows mapping differs from the ARIA role:
+// a progress bar with no value is a busy indicator (STATE_SYSTEM_MIXED,
+// transformRoleStates), with one a progress bar; a <dd> an unnamed
+// grouping, unspoken as focus enters it; an <img> with a <map> an image map
+// (IA2_ROLE_IMAGE_MAP). VoiceOver keeps its words.
+func TestE2ENVDAChromiumRoles(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<button id="start">Start</button>'
+		+ '<div role="progressbar" aria-label="Loading" tabindex="0"></div>'
+		+ '<div role="progressbar" aria-label="Upload" aria-valuenow="40" tabindex="0"></div>'
+		+ '<dl><dt>Cat</dt><dd>A pet <a href="#x">More</a></dd></dl>'
+		+ '<img alt="Floor plan" usemap="#m" width="100" height="100" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">'
+		+ '<map name="m"><area shape="rect" coords="0,0,50,50" href="#k" alt="Kitchen"></map>'`))
+	do(t, b, js(`document.getElementById('start').focus()`))
+	TakeAnnouncements(b)
+	for _, c := range []struct {
+		step       func()
+		last       string
+		nvda       []string
+		voIncludes string
+	}{
+		{func() { do(t, b, press("Tab")) }, "busy indicator", []string{"Loading", "busy indicator"}, "progress indicator"},
+		{func() { do(t, b, press("Tab")) }, "40", []string{"Upload", "progress bar", "40"}, "40 percent"},
+		{func() { do(t, b, press("Tab")) }, "link", []string{"More", "link"}, "definition"},
+		{func() { do(t, b, js(`document.querySelector('area').focus()`)) }, "link", []string{"Floor plan", "image map", "Kitchen", "link"}, "image"},
+	} {
+		c.step()
+		vo, nvda := heardBoth(t, b, c.last, 2*time.Second)
+		if !reflect.DeepEqual(nvda, c.nvda) {
+			t.Errorf("NVDA %q, want %q", nvda, c.nvda)
+		}
+		if !slices.Contains(vo, c.voIncludes) {
+			t.Errorf("VoiceOver %q, want %q in it", vo, c.voIncludes)
+		}
+	}
+}

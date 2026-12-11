@@ -1106,6 +1106,21 @@ func axContextNodes(nodes []cdpAXNode, id string) ([]preset.ContextItem, []int, 
 	return ctx, ids, details
 }
 
+// axHasChild reports whether the node with id has a child in nodes that
+// isn't ignored.
+func axHasChild(nodes []cdpAXNode, id string) bool {
+	byID := make(map[string]cdpAXNode, len(nodes))
+	for _, n := range nodes {
+		byID[n.NodeID] = n
+	}
+	for _, c := range byID[id].ChildIDs {
+		if n, ok := byID[c]; ok && !n.Ignored {
+			return true
+		}
+	}
+	return false
+}
+
 // axNode returns what the node in Chromium's accessibility tree of the
 // element with object id id says. With withContext, it also fetches the
 // node's ancestors for axInfo.Context.
@@ -1138,6 +1153,11 @@ func axNode(s playwright.CDPSession, id string, withContext bool) (axInfo, error
 		return axInfo{}, err
 	}
 	ax.Context, ax.ContextIDs, ax.ContextDetails = axContextNodes(rel.Nodes, tree.Nodes[0].NodeID)
+	// A focused <img> with a <map>, which has its area links as children:
+	// Chromium's IA2_ROLE_IMAGE_MAP (IsImageWithMap).
+	if ax.Role != nil && (*ax.Role == "image" || *ax.Role == "img") {
+		ax.State.ImageMap = axHasChild(rel.Nodes, tree.Nodes[0].NodeID)
+	}
 	return ax, nil
 }
 

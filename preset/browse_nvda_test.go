@@ -106,6 +106,14 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{"colour input by line", BrowseField{Role: "button", ChromeRole: "ColorWell", Name: "Ink", NameExplicit: true, Value: "#000000"}, BrowseCaret, []string{"color chooser", "0% red 0% green 0% blue", "Ink"}},
 		{"timer", BrowseField{Role: "timer", Content: "5"}, BrowseCaret, nil},
 		{"comment", BrowseField{Role: "comment", Content: "Check"}, BrowseCaret, nil},
+		// A progress bar with no value is a busy indicator, single-line, its
+		// value a blank (gecko_ia2's EMPTY_TEXT_NODE); with one a progress
+		// bar. A <dd> is an unnamed grouping, layout; an image map layout too
+		// (its area links alone).
+		{"busy indicator by line", BrowseField{Role: "progressbar", Name: "Loading", NameExplicit: true}, BrowseCaret, []string{"Loading", "busy indicator"}},
+		{"progress bar by line", BrowseField{Role: "progressbar", Name: "Upload", NameExplicit: true, Value: "40"}, BrowseCaret, []string{"Upload", "progress bar", "40"}},
+		{"definition", BrowseField{Role: "definition", Content: "A cat"}, BrowseCaret, nil},
+		{"image map", BrowseField{Role: "image", Name: "Floor plan", NameExplicit: true, AXState: AXState{ImageMap: true}}, BrowseCaret, nil},
 		// A treegrid is a table to NVDA's buffer (gecko_ia2), its rows tree
 		// view items: a row's start says expanded or collapsed and its level,
 		// not its role, for every reason; a row of a table says nothing.
