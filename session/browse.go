@@ -2189,10 +2189,11 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		// the page scrolls to the cursor (_set_selection). Not a selection
 		// (Shift with a movement key), a move by focus (Tab; reason FOCUS),
 		// or activation (Enter / Space: a same-page link's scroll is
-		// Blink's own, see scrollanchor.go). NVDA+F3 (doFind) and say all
-		// (sayAll, as each chunk starts) scroll themselves.
-		activation := k.base == "Enter" || k.base == "Space" || k.base == "Tab"
-		if modeOf(st) == action.NVDAModeBrowse && !activation && !k.nvda && st.focusMoves == focusMoves &&
+		// Blink's own, see scrollanchor.go). NVDA+F3 (doFind) scrolls itself.
+		// Say all doesn't: it moves the caret with updateCaret, which only
+		// stores the offsets and never calls _set_selection.
+		noScroll := k.base == "Enter" || k.base == "Space" || k.base == "Tab"
+		if modeOf(st) == action.NVDAModeBrowse && !noScroll && !k.nvda && st.focusMoves == focusMoves &&
 			(st.line != from.line || st.offset != from.offset || caretKey && !k.shift) {
 			nvdaScrollToCaret(a, buf)
 		}

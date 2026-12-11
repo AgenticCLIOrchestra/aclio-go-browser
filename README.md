@@ -2343,13 +2343,13 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   failure): after the movement keys (by character, word, line, sentence, paragraph, page, Home / End, Control+Home /
   End, even at the document's edge), quick navigation (with the keys you bind to NVDA's other quick navigation
   scripts), the container keys, table navigation, NVDA+F3 / NVDA+Shift+F3 and the Find dialog's match, the Elements
-  List's "Move to", and say all as each reading chunk's speech starts (the caret moves there). NVDA says nothing of it
+  List's "Move to". NVDA says nothing of it
   (`programmaticScrollMayFireEvent` is False for Chrome); what the page does in response (an `IntersectionObserver`
   loading items, infinite scroll, a live region) is heard as any page change, and the next key reads the buffer as it
   then is. A selection (Shift with a movement key) doesn't scroll, nor does a move by focus (Tab, focus entering the
   document: Chrome scrolls focus itself), activation (Enter / Space; a same-page link's target is Blink's own scroll,
-  see **Same-page links**), sleep mode, a mode with no browse mode document, or a say all that stalls in the off or
-  beeps speech mode (the cursor doesn't move). NVDA+R and the mouse-position commands then work on the viewport the
+  see **Same-page links**), sleep mode, a mode with no browse mode document, or say all (it moves the caret with `updateCaret`, which only stores the offsets, not `_set_selection`).
+  NVDA+R and the mouse-position commands then work on the viewport the
   cursor brought into view. VoiceOver is off outside focus mode and says nothing of it; back in focus mode, a page
   change made then is heard as any other, its own cursor and its scrolling unchanged.
 - **Text markers** (speech's `getFormatFieldSpeech`, with `reportSpellingErrors2` and `reportHighlight` on by default):
