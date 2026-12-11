@@ -225,7 +225,10 @@ search the page as you type: NVDA hears the match count each time it changes
 ("1 of 3", or "No results"). Enter, F3 or Control+G go to the next match,
 Shift+Enter, Shift+F3 or Control+Shift+G to the previous one. Escape closes
 it: the match is left selected in the page (a link holding it gets focus),
-and NVDA reads focus coming back to the document. The page gets none of your
+and NVDA reads focus coming back to the document. Up, Down, PageUp, PageDown
+and Control+Home or End scroll the page while you stay in the bar, and
+Control+Enter closes it, clicks a link holding the match and clears the last
+search. The page gets none of your other
 keys while you are in the find bar, and NVDA's browse mode keys don't work
 there.
 
@@ -235,7 +238,7 @@ mode NVDA first focuses what its cursor is on). It is the menu for what is
 focused: a link (Open link in new tab, …), a text field (Cut, Copy, Paste, …)
 or the page (Back, Forward, Reload, …). NVDA stops speaking and says the
 first item, its name, shortcut and underlined letter ("Back Alt plus Left
-Arrow", "B"). Up and Down arrow (Home, End) move between items, a letter
+Arrow", "b"). Up and Down arrow (Home, End) move between items, a letter
 picks an item, Enter chooses one, and Escape closes the menu, NVDA reading
 focus coming back to the document (it stays in browse mode). Back, Forward,
 Reload, Copy, Paste and Open link in new tab (a background tab) work; the

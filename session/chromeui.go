@@ -26,8 +26,9 @@ import (
 // text changes, from the top of the page, case-insensitively, the active match
 // scrolled into view; a reopened bar searches its text again. Its match count
 // label (FindBarMatchCountLabel) is a status whose accessible name changes as
-// the count does, with a live region changed event: NVDA speaks the new name
-// (NVDAObject.event_liveRegionChange's ui.message), after its typing echo.
+// the count does, which Chrome announces politely (AnnouncePolitely of the
+// label's name, once the result is final): NVDA speaks the new name, after its
+// typing echo.
 // Enter, F3 or Control+G go to the next match, Shift+Enter, Shift+F3 or
 // Control+Shift+G to the previous one, wrapping; with the bar closed, those
 // keys open it as Control+F does and search its text again (the previous key
@@ -430,7 +431,7 @@ const findJS = `(arg) => {
 
 // findSearch searches the page for the find bar's text (from the last match
 // with back), and has NVDA say the match count label's new name, as Chrome's
-// live region changed event makes it.
+// polite announcement of it makes it.
 func findSearch(b *Browser, a *announcer, fb *findBar, back bool) error {
 	r, err := runFind(b, map[string]any{"op": "search", "text": string(fb.field.text), "back": back})
 	if err != nil {
@@ -621,6 +622,30 @@ func findBarKey(b *Browser, key string, result *string) (*string, error) {
 			return nil, err
 		}
 		return report(msg)
+	case k.ctrl && !k.alt && !k.shift && !k.nvda && !k.meta && (k.base == "Enter" || k.base == "NumpadEnter"):
+		// FindBarHost's Control+Enter: EndFindSession(kActivate, kClear).
+		msg, err := closeFindBar(b, a)
+		a.nvda.chromeFindText = ""
+		unlock()
+		if err != nil {
+			return nil, err
+		}
+		if _, err := b.active.Evaluate(`() => { const e = document.activeElement; const l = e && e.closest ? e.closest('a[href], area[href]') : null; if (l) l.click(); }`); err != nil {
+			return nil, err
+		}
+		return report("Control+Enter: " + strings.TrimPrefix(msg, "Escape: ") + " A link holding the match was clicked, and the last search was cleared.")
+	case !k.nvda && !k.meta && (k.base == "ArrowUp" || k.base == "ArrowDown" || k.base == "PageUp" || k.base == "PageDown" ||
+		(k.ctrl && (k.base == "Home" || k.base == "End"))):
+		// FindBarHost::MaybeForwardKeyEventToWebpage: the page gets these
+		// with its focus cleared, while the bar keeps focus.
+		unlock()
+		if _, err := b.active.Evaluate(`() => { let e = document.activeElement; while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement; if (e && e.blur) e.blur(); }`); err != nil {
+			return nil, err
+		}
+		if err := b.active.Keyboard().Press(key); err != nil {
+			return nil, err
+		}
+		return report(fmt.Sprintf("Chrome's find bar has focus: %s went to the page (its focus cleared first), and the bar kept focus.", key))
 	case k.base == "Tab" || k.base == "Enter":
 		unlock()
 		return report(fmt.Sprintf("Chrome's find bar has focus: %s isn't simulated there (its Previous, Next and Close buttons aren't), so nothing happened.", key))
@@ -709,9 +734,9 @@ func newChromeMenu(t contextMenuTarget, back, forward, clipboard bool) *chromeMe
 	return m
 }
 
-// step is the enabled item from m's selected one, by dir (+1, -1),
+// chromeMenuStep is the enabled item from m's selected one, by dir (+1, -1),
 // wrapping, as views' MenuController skips disabled items.
-func (m *chromeMenu) step(dir int) int {
+func chromeMenuStep(m *chromeMenu, dir int) int {
 	n := len(m.items)
 	for i, j := 1, m.sel; i <= n; i++ {
 		j = (j + dir + n) % n
@@ -722,8 +747,8 @@ func (m *chromeMenu) step(dir int) int {
 	return m.sel
 }
 
-// edge is m's first (or with last, its last) enabled item.
-func (m *chromeMenu) edge(last bool) int {
+// chromeMenuEdge is m's first (or with last, its last) enabled item.
+func chromeMenuEdge(m *chromeMenu, last bool) int {
 	for i := range m.items {
 		j := i
 		if last {
@@ -743,7 +768,7 @@ func chromeMenuItemName(it chromeMenuItem) (string, string) {
 	if it.accel != "" {
 		name += " " + it.accel
 	}
-	return name, menuAccessKey(it.label)
+	return name, strings.ToLower(menuAccessKey(it.label))
 }
 
 // chromeMenuElement is m's selected item as NVDA sees it: a menu item in the
@@ -938,13 +963,13 @@ func chromeMenuKey(b *Browser, key string, result *string) (*string, error) {
 	}
 	switch {
 	case k.plain() && k.base == "ArrowDown":
-		return move(m.step(1))
+		return move(chromeMenuStep(m, 1))
 	case k.plain() && k.base == "ArrowUp":
-		return move(m.step(-1))
+		return move(chromeMenuStep(m, -1))
 	case k.plain() && k.base == "Home":
-		return move(m.edge(false))
+		return move(chromeMenuEdge(m, false))
 	case k.plain() && k.base == "End":
-		return move(m.edge(true))
+		return move(chromeMenuEdge(m, true))
 	case k.plain() && k.base == "Escape":
 		closeChromeMenuLocked(a, true)
 		unlock()

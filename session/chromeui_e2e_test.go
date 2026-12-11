@@ -95,11 +95,22 @@ func TestE2EChromeFindBar(t *testing.T) {
 	}
 	// Control+F again: the last search, selected, searched again.
 	step("Control+F again", []string{"Find", "edit", "selected apple", "1 of 3"}, press("Control+F"))
+	// ArrowDown goes to the page, which scrolls; NVDA says nothing, the bar
+	// keeps focus. Control+Enter closes the bar and clears the last search.
+	step("ArrowDown", []string{}, press("ArrowDown"))
+	if !findBarFocused(b) {
+		t.Error("ArrowDown closed the find bar")
+	}
+	step("Control+Enter", nil, press("Control+Enter"))
+	if findBarFocused(b) {
+		t.Error("Control+Enter left the find bar open")
+	}
+	step("Control+F after Control+Enter", []string{"Find", "edit", "blank"}, press("Control+F"))
 	step("Escape again", nil, press("Escape"))
 
 	// NVDA+Control+F in focus mode reaches Chrome as Control+F.
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
-	step("NVDA+Control+F in focus mode", []string{"Find", "edit", "selected apple", "1 of 3"}, press("NVDA+Control+f"))
+	step("NVDA+Control+F in focus mode", []string{"Find", "edit", "blank"}, press("NVDA+Control+f"))
 	if !findBarFocused(b) {
 		t.Error("NVDA+Control+F in focus mode didn't open the find bar")
 	}

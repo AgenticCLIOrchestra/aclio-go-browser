@@ -870,13 +870,13 @@ in browse mode, which doesn't bind it, and as NVDA+Control+F in focus mode, whic
 a native text field, simulated as the address bar is, holding the last search all selected; NVDA says "Find", "edit",
 then "selected <text>" (or "blank"). Typing is echoed and searches the page as it goes (the top document's rendered text,
 case-insensitive, whitespace runs as one space, from the top; the active match scrolled into view), and NVDA hears the
-match count label's accessible name as it changes, "1 of 3" (shown "1/3") or "No results", as Chrome's live region
-changed event makes it say it (`event_liveRegionChange`); a count that doesn't change isn't said again. Enter, F3 and
+match count label's accessible name as it changes, "1 of 3" (shown "1/3") or "No results", as Chrome's polite announcement
+of it makes it say it; a count that doesn't change isn't said again. Enter, F3 and
 Control+G go to the next match, Shift+Enter, Shift+F3 and Control+Shift+G to the previous one, wrapping; with the bar
 closed those keys open it and search its text again. Escape closes it as Chrome ends the find session: an element
 holding the match that can take focus (a link) is focused, heard as any focus change; otherwise the match is left as the
 page's selection and NVDA speaks focus returning to the document ("<title> document" and the cursor's line in browse
-mode). The page gets no keys while the bar has focus; NVDA's keys there are focus mode's, its report commands report
+mode). Up, Down, PageUp, PageDown and Control+Home / End go to the page, its focus cleared first, while the bar keeps focus and NVDA says nothing; Control+Enter closes the bar, clicks a link holding the match and clears the last search. The page gets no other keys while the bar has focus; NVDA's keys there are focus mode's, its report commands report
 the field, as in the address bar. Tab (its Previous, Next and Close buttons), frames, text in fields and highlighting
 aren't simulated; a click, `goTo`, the tab actions and Chrome's other focus keys close the bar silently. The page can
 cancel Control+F, F3 and Control+G with `preventDefault`, as Chrome lets it. **The context menu:** the Applications key
@@ -888,7 +888,7 @@ Cut, Copy, Paste, Paste as plain text, Select all, Inspect), a selection's (Copy
 it on its first enabled item (Back and Forward need history, Cut and Copy a selection in the field, the Pastes text on
 the clipboard), and NVDA cancels its speech (`event_focusEntered`, as for any menu: what it said before in the action
 is cut off), then says the item as a focused menu item: its name, with the accelerator Chrome shows ("Back Alt plus Left
-Arrow"), and its access key ("B"). Up and Down arrow move between the enabled items, wrapping, Home and End go to the
+Arrow"), and its access key ("b"). Up and Down arrow move between the enabled items, wrapping, Home and End go to the
 first and last, an item's underlined letter chooses it (or moves among those sharing it), Enter chooses the selected
 item, and Escape closes the menu: focus goes back where it was, NVDA saying it as focus returning to the document, the
 mode kept. The renderer's late focus event for the element browse mode just focused, which before NVDA 2027.2 took

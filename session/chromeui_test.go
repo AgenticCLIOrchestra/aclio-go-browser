@@ -57,16 +57,16 @@ func TestChromeUI(t *testing.T) {
 		}
 		// Up arrow wraps to the last item, Down arrow from it skips Back and
 		// Forward.
-		m.sel = m.step(-1)
+		m.sel = chromeMenuStep(m, -1)
 		if name, _ := chromeMenuItemName(m.items[m.sel]); name != "Inspect" {
 			t.Errorf("Up arrow from the first: %q", name)
 		}
-		m.sel = m.step(1)
+		m.sel = chromeMenuStep(m, 1)
 		if name, _ := chromeMenuItemName(m.items[m.sel]); name != "Reload Ctrl+R" {
 			t.Errorf("Down arrow from the last: %q", name)
 		}
-		if m.edge(false) != 2 || m.edge(true) != len(m.items)-1 {
-			t.Errorf("Home %d, End %d", m.edge(false), m.edge(true))
+		if chromeMenuEdge(m, false) != 2 || chromeMenuEdge(m, true) != len(m.items)-1 {
+			t.Errorf("Home %d, End %d", chromeMenuEdge(m, false), chromeMenuEdge(m, true))
 		}
 		// With a previous page, Back is first.
 		if m := newChromeMenu(contextMenuTarget{Kind: "page"}, true, false, false); m.sel != 0 || m.enabled[1] {
@@ -106,7 +106,7 @@ func TestChromeUI(t *testing.T) {
 			t.Error("focus entering the menu doesn't cancel NVDA's speech")
 		}
 		prev := fe
-		m.sel = m.step(1)
+		m.sel = chromeMenuStep(m, 1)
 		fe = chromeMenuElement(m)
 		if got, want := preset.AnnounceNVDA(nil, &s, fe, prev), []string{"Open link in new window", "w"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("the next item: NVDA said %q, want %q", got, want)
