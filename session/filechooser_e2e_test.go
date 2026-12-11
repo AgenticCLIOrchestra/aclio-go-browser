@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
@@ -197,7 +198,15 @@ for (const id of ['f', 'm']) {
 	// action fails for a dialog that is gone.
 	eval(`() => { window.dirEvents = []; document.getElementById('d').addEventListener('cancel', () => window.dirEvents.push('cancel')); }`)
 	nvda, _, results = browseStep(t, b, click("#d"))
-	if v := eval(`() => window.dirEvents.join()`); v != "cancel" {
+	// The cancel event is dispatched off the handler's goroutine: wait for it.
+	var v any
+	for i := 0; i < 50; i++ {
+		if v = eval(`() => window.dirEvents.join()`); v == "cancel" {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if v != "cancel" {
 		t.Errorf("click on the folder input: events %v, want cancel", v)
 	}
 	if dialogOpen(gateOf(b)) || slices.Contains(nvda, "Open") || slices.Contains(nvda, "File name:") {

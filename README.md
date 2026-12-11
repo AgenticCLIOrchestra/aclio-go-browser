@@ -1601,7 +1601,7 @@ field (caret keys, Backspace, Delete, selection); Tab and Shift+Tab go round Fil
 handed to `FileChooser.SetFiles`: it must be a plain artifact name (no path separators, as for the artifact actions),
 read only through the `os.Root` on the artifacts directory (a symlink out of it is refused), at most 50 MB; with a
 `multiple` input, several names each in double quotes (`"a.txt" "b.txt"`). A folder input (`webkitdirectory`) opens a
-folder picker in Chromium, which isn't simulated: nothing opens for it. A name that isn't there opens Windows'
+folder picker in Chromium, which isn't simulated: nothing opens for it, and its `cancel` event fires, as when the browser's own picker is dismissed. The same goes for a chooser from another tab, or one while a dialog is open. A name that isn't there opens Windows'
 "File not found" message box over the dialog ("Open", "dialog", "a.txt File not found. Check the file name and try
 again.", "OK", "button"); Enter, Space or Escape closes it, back in File name with its text selected. Escape or Cancel
 closes the dialog choosing nothing (the input's `cancel` event fires). As it closes NVDA speaks the page's focus again,

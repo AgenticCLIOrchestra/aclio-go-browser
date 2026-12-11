@@ -110,17 +110,14 @@ func registerFileChooser(a *announcer, p playwright.Page) {
 func holdFileChooser(a *announcer, fc playwright.FileChooser) {
 	g := a.gate
 	if isDirectoryInput(fc) {
-		// A folder picker isn't simulated: nothing opens. Listening for the
-		// chooser took it from the browser, which would have been dismissed
-		// with a cancel event; fire it, so the page sees what it did before.
-		if el := fc.Element(); el != nil {
-			_ = el.DispatchEvent("cancel", map[string]any{"bubbles": true, "cancelable": false, "composed": false})
-		}
+		// A folder picker isn't simulated: nothing opens.
+		dismissFileChooser(fc)
 		return
 	}
 	g.mu.Lock()
 	if g.page == nil || fc.Page() != g.page || g.dialog != nil || g.chooser != nil {
 		g.mu.Unlock()
+		dismissFileChooser(fc)
 		return
 	}
 	shown := make(chan struct{})
@@ -136,6 +133,21 @@ func holdFileChooser(a *announcer, fc playwright.FileChooser) {
 		defer a.mu.Unlock()
 		openFileChooser(a, fc)
 	}()
+}
+
+// dismissFileChooser answers a chooser that opens nothing as the browser
+// would have, with a cancel event on its input: listening for the chooser took
+// it from the browser, which would have dismissed it so. It runs off the
+// handler's goroutine.
+func dismissFileChooser(fc playwright.FileChooser) {
+	go fireCancel(fc)
+}
+
+// fireCancel dispatches the input's cancel event, as Chrome does.
+func fireCancel(fc playwright.FileChooser) {
+	if el := fc.Element(); el != nil {
+		_ = el.DispatchEvent("cancel", map[string]any{"bubbles": true, "cancelable": false, "composed": false})
+	}
 }
 
 // isDirectoryInput reports whether fc's input is a <input webkitdirectory>:
@@ -342,9 +354,7 @@ func closeFileChooser(b *Browser, jd *jsDialog, accept bool) error {
 		}
 		return nil
 	}
-	if el := jd.fc.Element(); el != nil {
-		_ = el.DispatchEvent("cancel", map[string]any{"bubbles": true, "cancelable": false, "composed": false})
-	}
+	fireCancel(jd.fc)
 	return nil
 }
 
