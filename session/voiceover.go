@@ -6287,13 +6287,38 @@ func voIsList(f preset.BrowseField) bool {
 // through the page (VO-A, a page's auto-speak): the page then draws a frame
 // before the cursor moves on, as it does while VoiceOver speaks, so what the
 // scroll brought into view (IntersectionObserver, scroll-driven loading)
-// fires for every item, not only the last. Best effort.
+// fires for every item, not only the last. The frames are awaited only when
+// the scroll moved the item (or the page), so an item already in view costs
+// two round trips and no wait. Best effort.
 func voScrollReading(a *announcer, t *voTree, n int) {
-	if voScrollToItem(a, t, n) == 0 {
+	for n >= 0 && t.nodes[n].backend == 0 {
+		n = t.nodes[n].parent
+	}
+	if n < 0 || a.cdp == nil {
 		return
 	}
-	_ = cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
-		"expression":   "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))",
+	var node struct {
+		Object struct {
+			ObjectID string `json:"objectId"`
+		} `json:"object"`
+	}
+	if err := cdpSend(a.cdp, "DOM.resolveNode", map[string]any{"backendNodeId": t.nodes[n].backend}, &node); err != nil || node.Object.ObjectID == "" {
+		return
+	}
+	defer func() {
+		_ = cdpSend(a.cdp, "Runtime.releaseObject", map[string]any{"objectId": node.Object.ObjectID}, &map[string]any{})
+	}()
+	_ = cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId": node.Object.ObjectID,
+		"functionDeclaration": `async function () {
+  const e = this.nodeType === 1 ? this : this.parentElement;
+  if (!e || !e.scrollIntoViewIfNeeded) return;
+  const pos = () => { const b = e.getBoundingClientRect(); return [b.top, b.left, window.scrollX, window.scrollY].join(); };
+  const before = pos();
+  try { e.scrollIntoViewIfNeeded(); } catch (err) { return; }
+  if (pos() === before) return;
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+}`,
 		"awaitPromise": true,
 	}, &map[string]any{})
 }
