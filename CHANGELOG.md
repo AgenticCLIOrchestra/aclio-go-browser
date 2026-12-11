@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.266.0] - 2026-12-11
+
+### Fixed
+- VoiceOver says an inline `<svg>` that keeps Chromium's own role (CDP's internal role `SvgRoot`: one with accessible children, a `<text>` or an `<a>`; Blink already exposes a childless one as an image) as a graphic, "Map", "graphic", where it said the name with no role word, and counts it as an image: Chromium gives `kSvgRoot` `NSAccessibilityImageRole` (`+nativeRoleFromAXRole:` in `ax_platform_node_cocoa.mm`), but `accessibilityRoleDescription` leaves only `kImage` to AppKit's "image", so its role word is `IDS_AX_ROLE_GRAPHIC` (`GetLocalizedStringForRoleDescription`; medium confidence, from the source, not a recording; TetraLogical's "image" for an `<svg>` is of one Blink makes an image, not an `SvgRoot`)
+  - `"SvgRoot": "graphic"` in `voChromeRoleWords` (`preset/announce.go`), so focus speech, the cursor, the rotor, the Item Chooser and the hint ("You are currently on a graphic, inside of HTML content.") say "graphic"
+  - VoiceOver's image checks take it in (`voIsImage` in `session/voiceover.go`): Navigate Images (an unlabelled one is skipped by default, "graphic" under "always", none under "never"), the rotor's Images list, Quick Nav's G and i, VO+Command+G and VO+Shift+L. One with links or controls in it is a graphic with them as its items (low confidence); an `aria-hidden` one stays silent
+  - NVDA is unchanged: its speech, browse mode buffer and quick navigation don't use the role
+- `TestE2EVoiceOverSvgImage` (labelled, titled, unlabelled, `<text>`, `aria-hidden` and link-holding `<svg>`s under each Navigate Images setting, the Images list, VO+Command+G, Quick Nav, VO+Shift+L, NVDA's feed unchanged) and new cases in `TestAnnounceRoles`, `TestVoiceOverItem` and `TestVoiceOverRoleWords` cover it; the README's VoiceOver cursor and wording paragraphs are updated
+
 ## [0.265.0] - 2026-12-11
 
 ### Fixed
@@ -3365,6 +3374,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.266.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.265.0...v0.266.0
 [0.265.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.264.1...v0.265.0
 [0.264.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.264.0...v0.264.1
 [0.264.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.263.1...v0.264.0
