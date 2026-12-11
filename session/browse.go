@@ -1144,6 +1144,42 @@ func setCursor(st *nvdaState, buf *vbuf, line, offset int) {
 	}
 }
 
+// nvdaScrollToCaret scrolls the page to NVDA's browse mode cursor, as
+// BrowseModeDocumentTreeInterceptor._set_selection does on a collapsed
+// caret move for any reason but focus: the object at the cursor's start
+// (info.NVDAObjectAtStart; here the nearest node at the cursor's line and
+// offset with a DOM node), not the document's root, scrolled into view
+// (scrollIntoView: IA2 scrollTo(IA2_SCROLL_TYPE_ANYWHERE), which Chromium
+// runs as ScrollToNode(ScrollType::Anywhere), scrolling only when it isn't
+// in view). Best effort, as NVDA only logs a failure; nothing is said
+// (programmaticScrollMayFireEvent is False for Chrome), and what the page
+// does in response is heard as any page change. It does nothing asleep,
+// outside browse mode's document, or with a selection.
+func nvdaScrollToCaret(a *announcer, buf *vbuf) {
+	st := a.nvda
+	if st == nil || a.cdp == nil || st.sel != nil || modeOf(st) == action.NVDAModeSleep || st.recog != nil {
+		return
+	}
+	if st.line < 0 || st.line >= len(buf.lines) {
+		return
+	}
+	s, ok := segAt(buf, st.line, max(st.offset, 0))
+	if !ok {
+		return
+	}
+	for n := s.node; n >= 0 && n != buf.root; n = buf.nodes[n].parent {
+		id := buf.nodes[n].ax.BackendNodeID
+		if id == 0 {
+			continue
+		}
+		// A node with no box of its own (a text node Chromium can't scroll
+		// to) leaves it to its parent.
+		if cdpSend(a.cdp, "DOM.scrollIntoViewIfNeeded", map[string]any{"backendNodeId": id}, &map[string]any{}) == nil {
+			return
+		}
+	}
+}
+
 func backendIDs(buf *vbuf, nodes []int) []int {
 	out := make([]int, 0, len(nodes))
 	for _, n := range nodes {
@@ -1374,6 +1410,9 @@ func sayAll(a *announcer, buf *vbuf, fromScript bool) int {
 	for _, c := range readingChunks(buf, st.line, max(st.offset, 0), len(buf.lines)-1) {
 		st.sayAllChunks = append(st.sayAllChunks, len(a.said))
 		sayRange(a, buf, c.l0, c.o0, c.l1, c.o1, true)
+		// Its speech starts: the caret moves there (sayAll's index
+		// callback, updateCaret), and the page scrolls to it.
+		nvdaScrollToCaret(a, buf)
 		n++
 	}
 	return n
@@ -1748,6 +1787,7 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		if moved := st.line != from.line || st.offset != from.offset; moved {
 			st.caretByFocus = false
 			reviewFollow(st)
+			nvdaScrollToCaret(a, buf) // _set_selection(reason=QUICKNAV)
 			// Skim reading: say all goes on from the item, not read itself
 			// (the script's resumeSayAllMode).
 			if skim && nvdaSettingsOf(st).AllowSkimReadingInSayAll && st.focusMoves == focusMoves && len(a.said) >= saidFrom {
@@ -2143,6 +2183,18 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		caretKey := browseKeys[k.base] && k.base != "Enter" && k.base != "Space" && !k.nvda
 		if modeOf(st) == action.NVDAModeBrowse && (st.line != from.line || st.offset != from.offset || caretKey) {
 			reviewFollow(st)
+		}
+		// A collapsed caret move by the key (a movement key, even at the
+		// document's edge, quick navigation, a container or table key):
+		// the page scrolls to the cursor (_set_selection). Not a selection
+		// (Shift with a movement key), a move by focus (Tab; reason FOCUS),
+		// or activation (Enter / Space: a same-page link's scroll is
+		// Blink's own, see scrollanchor.go). NVDA+F3 (doFind) and say all
+		// (sayAll, as each chunk starts) scroll themselves.
+		activation := k.base == "Enter" || k.base == "Space" || k.base == "Tab"
+		if modeOf(st) == action.NVDAModeBrowse && !activation && !k.nvda && st.focusMoves == focusMoves &&
+			(st.line != from.line || st.offset != from.offset || caretKey && !k.shift) {
+			nvdaScrollToCaret(a, buf)
 		}
 		// A caret move onto a field, with autoPassThroughOnCaretMove: focus
 		// mode (_set_selection's shouldPassThrough for the caret), its sound

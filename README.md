@@ -1135,7 +1135,8 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
 - **Content recognition (NVDA+R, `recognizeWithUwpOcr`; `contentRecog/recogUi.py`):** in browse, focus and review
   mode (asleep the key reaches the page; input help still only describes it). It recognises the navigator object:
   "Content is not visible" when it has no box or an empty one (a width or height of 0; an object scrolled out of view
-  still has a box, as in NVDA, and gives an empty result); "Already in a content recognition result" in a result;
+  still has a box, as in NVDA, and gives an empty result: one browse mode's cursor moved to is scrolled into view, see
+  **The page scrolls to the cursor**); "Already in a content recognition result" in a result;
   otherwise "Recognizing", then NVDA's focus goes to a fake document of its own, spoken as a document gaining focus:
   "Result", "document", its first line (or "blank"). It is a fake focus object, as in NVDA: the operating system
   focus stays in the page, so only its own keys (below) go to it. Any other key goes the normal way: a global command
@@ -2334,6 +2335,23 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   activation and the report commands all reach into them. Highlighted text (`<mark>`, Chrome's IA2_ROLE_MARK, NVDA's
   marked content, with `reportHighlight` on by default) is a container read within its line: "Read the highlighted
   noted out of highlighted text".
+- **The page scrolls to the cursor** (`BrowseModeDocumentTreeInterceptor._set_selection`): on every collapsed caret
+  move but a focus move, NVDA scrolls the object at the cursor's start into view (`scrollIntoView`, IA2
+  `scrollTo(IA2_SCROLL_TYPE_ANYWHERE)`, which Chromium runs as `ScrollToNode(ScrollType::Anywhere)`, scrolling only
+  when it isn't in view), unless that object is the document itself. Here that is the nearest buffer node with a DOM
+  node at the cursor's line and offset, scrolled with `DOM.scrollIntoViewIfNeeded`, best effort (NVDA only logs a
+  failure): after the movement keys (by character, word, line, sentence, paragraph, page, Home / End, Control+Home /
+  End, even at the document's edge), quick navigation (with the keys you bind to NVDA's other quick navigation
+  scripts), the container keys, table navigation, NVDA+F3 / NVDA+Shift+F3 and the Find dialog's match, the Elements
+  List's "Move to", and say all as each reading chunk's speech starts (the caret moves there). NVDA says nothing of it
+  (`programmaticScrollMayFireEvent` is False for Chrome); what the page does in response (an `IntersectionObserver`
+  loading items, infinite scroll, a live region) is heard as any page change, and the next key reads the buffer as it
+  then is. A selection (Shift with a movement key) doesn't scroll, nor does a move by focus (Tab, focus entering the
+  document: Chrome scrolls focus itself), activation (Enter / Space; a same-page link's target is Blink's own scroll,
+  see **Same-page links**), sleep mode, a mode with no browse mode document, or a say all that stalls in the off or
+  beeps speech mode (the cursor doesn't move). NVDA+R and the mouse-position commands then work on the viewport the
+  cursor brought into view. VoiceOver is off outside focus mode and says nothing of it; back in focus mode, a page
+  change made then is heard as any other, its own cursor and its scrolling unchanged.
 - **Text markers** (speech's `getFormatFieldSpeech`, with `reportSpellingErrors2` and `reportHighlight` on by default):
   text under the page's CSS highlights (see NVDA+F) is read as NVDA reads Chromium's markers, compared with where its
   speech last ended (its format field cache, kept with the document): entering a spelling or grammar error it says

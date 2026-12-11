@@ -314,7 +314,8 @@ func doFind(a *announcer, buf *vbuf, text string, reverse, matchCase, fromDialog
 	}
 	l, off := storyPos(buf, starts, at)
 	sayFrom(a, buf, l, off)
-	reviewFollow(st) // the review cursor follows the caret (_set_selection)
+	reviewFollow(st)          // the review cursor follows the caret (_set_selection)
+	nvdaScrollToCaret(a, buf) // and the page scrolls to it (_set_selection)
 	return "NVDA found the text: its reading cursor is at the match, and it read from there to the end of the line."
 }
 
