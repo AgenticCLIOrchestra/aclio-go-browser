@@ -276,7 +276,7 @@ func TestSetDOMFrom(t *testing.T) {
 	if d.posInSet[107] != 1 || d.setSize[107] != -1 {
 		t.Errorf("aria-posinset / aria-setsize 0 = %d / %d, want 1 / -1", d.posInSet[107], d.setSize[107])
 	}
-	for in, want := range map[string]int{"7a": 7, " +4": 4, "x": 0, "-2": -2, "": 0} {
+	for in, want := range map[string]int{"7a": 7, " +4": 4, "x": 0, "-2": -2, "": 0, "99999999999": 0, "-99999999999": 0, "2147483647": 2147483647, "\v5": 5} {
 		if got := looseInt(in); got != want {
 			t.Errorf("looseInt(%q) = %d, want %d", in, got, want)
 		}
@@ -390,7 +390,7 @@ func TestOrderedSetFromSetAlone(t *testing.T) {
 }
 
 // VoiceOver reads Chromium's position only for an item-like role with a
-// valid aria-posinset or aria-setsize (AXARIAPosInSet / AXARIASetSize);
+// non-empty aria-posinset or aria-setsize (AXARIAPosInSet / AXARIASetSize);
 // otherwise, or when Chromium has none, its own count stands.
 func TestOrderedSetVoiceOverAria(t *testing.T) {
 	str := func(s string) *string { return &s }

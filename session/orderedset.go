@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/mxschmitt/playwright-go"
 )
@@ -173,9 +174,10 @@ func noteSetAttrs(d setDOM, id int, tag string, attrs map[string]string) {
 }
 
 // looseInt is s as Blink's StringToIntLoose reads it: leading white space,
-// an optional sign and digits, whatever follows ignored; 0 for no number.
+// an optional sign and digits, whatever follows ignored; 0 for no number or
+// one out of the int range.
 func looseInt(s string) int {
-	s = strings.TrimLeft(s, " \t\n\f\r")
+	s = strings.TrimLeftFunc(s, unicode.IsSpace)
 	neg := false
 	if s != "" && (s[0] == '+' || s[0] == '-') {
 		neg = s[0] == '-'
@@ -184,9 +186,8 @@ func looseInt(s string) int {
 	n := 0
 	for i := 0; i < len(s) && s[i] >= '0' && s[i] <= '9'; i++ {
 		n = n*10 + int(s[i]-'0')
-		if n > 1<<31-1 {
-			n = 1<<31 - 1
-			break
+		if n > 1<<31 || (!neg && n > 1<<31-1) {
+			return 0
 		}
 	}
 	if neg {
