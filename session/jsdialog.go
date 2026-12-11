@@ -983,7 +983,7 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 	omnibox := jd.kind == omniboxKind
 	if omnibox {
 		what, field = "Chrome's address bar", "it"
-		typed, empty = what+": typed into it; Enter goes to that address.", what+" is empty."
+		typed, empty = what+": typed into it.", what+" is empty."
 	}
 	kind := editKindOf(k)
 	before, old, text := jsFieldCaret(jd), jsSel(jd), jd.text
