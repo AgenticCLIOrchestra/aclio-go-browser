@@ -853,15 +853,30 @@ reloads ignoring the cache, Command+Shift+] / Command+Shift+[ and Command+Option
 to the last one, and Command+W closes the tab; Command+L, Command+T, Command+F and Command+G / Command+Shift+G
 focus the address bar, open a new tab, open the find bar and go to its next / previous match (see below); Control+Tab,
 Control+Shift+Tab and Control+PageDown / PageUp are the same keys on both. Command+ArrowLeft / ArrowRight go back / forward too, but as Chrome's delayed shortcuts, which web
-content handles first: in a text field they stay the field's move to the line's start or end. Command+W and the tab
+content handles first: in a text field they stay the field's move to the line's start or end, on any host (see
+below). Command+W and the tab
 keys (and Command+T) are reserved; back, forward, the reloads, Command+1 … 9, Command+L, Command+F and Command+G can be
 cancelled by the page, as on Windows. Chrome's
 interface is English, so back and forward aren't swapped as in a right-to-left locale. What VoiceOver keeps comes
 first: every VO key (VO+Command+[ and so on), Command+letter while fast searching is on and the cursor is out of a text
 field, and every key while its rotor, Find field (Command+Backspace there), label field, keyboard help, VO lock or
-scroll mode has them; Command+A is not taken by press (on a Mac host it stays the page's select-all). What is heard is
+scroll mode has them; Command+A is not taken by press (it stays the page's select-all). What is heard is
 the same as for the Windows keys: VoiceOver's page load ("<title>", "HTML content") or tab switch, and NVDA's page load
 or tab switch, NVDA binding none of them. `Blind()`, which has no `goTo`, can so go back, forward and reload.
+
+The Mac's text editing keys edit as on a Mac, on any host (`session/maceditkeys.go`). Write Option as `Option+` or
+`Opt+` (the same physical key as Alt, but a Mac key: `Alt+ArrowLeft` / `Alt+ArrowRight` stay Chrome's Windows back /
+forward). In a focused input, textarea or `contenteditable`, as Apple's
+[Mac keyboard shortcuts](https://support.apple.com/en-us/102650) give them: Option+ArrowLeft / ArrowRight move to the
+beginning of the previous word / the end of the next, Command+ArrowLeft / ArrowRight to the beginning / end of the
+line, Command+ArrowUp / ArrowDown to the beginning / end of the document, with Shift each selects to there;
+Option+Backspace deletes the word left of the caret, Command+Backspace the text to the line's start, and Command+A
+selects all. The key is sent with macOS's editing command (CDP `Input.dispatchKeyEvent`'s `commands`, as Playwright
+sends them on a Mac host: `MoveWordLeft`, `MoveToLeftEndOfLineAndModifySelection`, `DeleteWordBackward`, …), which
+Chromium runs as the keydown's default action, so a page's keydown calling `preventDefault` cancels the edit. Outside
+an editable element they are pressed as before (Command+ArrowLeft goes back). VoiceOver echoes them (see VoiceOver in
+an editable field); NVDA, which runs on Windows and has no Option or Command key, says nothing for them, neither a
+caret echo nor a selection report, as before.
 
 Chrome's Windows keys that take focus out of the page or open a tab are performed as well (`session/omnibox.go`; the
 chromium reference lacks `accelerator_table.cc`, so they are Chrome's documented shortcuts): Control+L and Alt+D focus
@@ -1395,13 +1410,20 @@ only in NVDA's focus mode.
   the one after it, a word deletion the word.
 - **Moving the caret** ("When moving the cursor: Speak text the cursor passes"): the arrows speak the character the
   caret passed, a word move the word passed ("there"), Home / End the text passed, and ArrowUp / ArrowDown and Page
-  Up / Page Down the line arrived on ("blank" when it's empty). A caret that didn't move says nothing. In a rich text
+  Up / Page Down the line arrived on ("blank" when it's empty). A caret that didn't move says nothing. The Mac's
+  editing keys, which edit as on a Mac on any host (see Chrome's Mac keys above), echo the same way: Option+ArrowLeft
+  / ArrowRight the word passed, Command+ArrowLeft / ArrowRight the text passed, Command+ArrowUp / ArrowDown the line
+  arrived on when the caret went to another line (else the text passed), Option+Backspace and Command+Backspace the
+  text deleted, and with Shift (or Command+A) the selection's change below. Apple prints no words for these echoes:
+  they follow VoiceOver's rules for the other keys, at the same confidence. NVDA says nothing for any Option or Command
+  key, and reports no selection they change. In a rich text
   editor (a `contenteditable`) the lines are its blocks, as NVDA's browse mode lays them out, so the line arrived on
   and the text passed are read from those (a move onto another line passes "new line"), not from the editor's
   `innerText` with its blank lines between blocks.
 - **Selecting**: Chromium posts `NSAccessibilitySelectedTextChangedNotification` with the new selected range
   (`kAXSelectedTextMarkerRangeAttribute`), and VoiceOver says how the selection changed. Extending it (Shift with the
-  arrows, by word, to Home / End or by line, or select-all: Control+A, Command+A on macOS) says the text newly
+  arrows, by word, to Home / End or by line, Shift with the Mac's Option and Command arrows, or select-all: Control+A
+  but on a Mac host, Command+A on any) says the text newly
   selected, then "selected" ("h", "selected"; "hello", "selected"); shrinking it says the text that left it, then
   "unselected"; a plain arrow collapsing it says the text deselected, then "unselected". A single character is named
   as when typed ("space", "comma"); a password field says nothing. In a rich text editor the text is read from its

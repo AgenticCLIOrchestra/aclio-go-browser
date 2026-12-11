@@ -294,7 +294,16 @@ Meta+Alt+ArrowLeft (Command+Option+arrows) go to the next / previous tab,
 Meta+1 to Meta+8 go to that tab and Meta+9 to the last one, and Meta+w closes
 the tab (Meta+l, Meta+t, Meta+f and Meta+g: see the address bar and find bar
 above). Meta+ArrowLeft / Meta+ArrowRight go back / forward too, but not in a
-text field, where they move to the start or end of the line. A page can
+text field, where they move to the start or end of the line. In a text field
+the Mac's editing keys edit as on a Mac, and VoiceOver echoes them as it does
+the other caret keys (the word or text passed, the line arrived on, the text
+deleted, the text then "selected" or "unselected"): Option+ArrowLeft /
+Option+ArrowRight (write Option as Option or Opt; Alt+ArrowLeft stays Chrome's
+back) move by word, Meta+ArrowLeft / Meta+ArrowRight to the line's start or
+end, Meta+ArrowUp / Meta+ArrowDown to the document's, Shift with any of them
+selects, Option+Backspace deletes the word before the caret, Meta+Backspace
+the text to the line's start, and Meta+a selects all. A page's keydown can
+cancel them. NVDA says nothing for these keys. A page can
 cancel back, forward, reload, Meta+1-9, Meta+l, Meta+f and Meta+g, not Meta+w,
 Meta+t or the other tab keys.
 VoiceOver's own keys come first: a VO key, Command+letter while fast searching

@@ -234,7 +234,7 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		// A VO key VoiceOver lets through (after VO-Tab, or with no screen
 		// reader listening) reaches the page as the keys it is.
 		if pass, result, ok := voPassKey(b, d.Key); ok {
-			return result, keyboard.Press(commandAsMeta(pass))
+			return result, keyboard.Press(optionAsAlt(commandAsMeta(pass)))
 		}
 		// VoiceOver's keys first (VO+…, every key while its menus, Find
 		// or label field are open, and its Quick Nav while on): what it takes reaches
@@ -296,7 +296,7 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		if omniboxFocused(b) {
 			return omniboxKey(b, echoKey, result)
 		}
-		return result, pressInField(b, echoKey, func() error { return keyboard.Press(pressed) })
+		return result, pressInField(b, echoKey, func() error { return pressOnPage(page, pressed) })
 	case action.Wait:
 		page.WaitForTimeout(float64(d.Milliseconds))
 		return nil, nil

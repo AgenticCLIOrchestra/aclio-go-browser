@@ -126,6 +126,10 @@ func TestBrowserKey(t *testing.T) {
 		"r", "Alt+r", "Control+Alt+r", "Tab", "Shift+Tab", "Control+Shift+PageDown", "Control+0", "1",
 		"Alt+1", "Control+Shift+1", "w", "Control+Shift+W",
 		"VO+ArrowLeft",
+		// The Mac's Option key, Alt's physical key, is none of Chrome's Windows
+		// Alt keys: Option+ArrowLeft / ArrowRight move by word in a field
+		// (maceditkeys.go).
+		"Option+ArrowLeft", "Option+ArrowRight", "Opt+ArrowLeft", "Option+d", "Option+Home",
 		// Command keys Chrome doesn't bind here, or VoiceOver and text fields keep.
 		"Meta+a", "Command+A", "Meta+Backspace", "Meta+ArrowUp", "Meta+ArrowDown", "Meta+0",
 		"Meta+Shift+w", "Meta+Shift+ArrowLeft", "Meta+Alt+ArrowUp", "Meta+Alt+Shift+ArrowRight",
@@ -152,5 +156,48 @@ func TestBrowserKey(t *testing.T) {
 		if got, ok := browserKey(k); ok {
 			t.Errorf("browserKey(%q) = %+v, want no browser key", k, got)
 		}
+	}
+}
+
+// The Mac's editing keys in an editable element: macOS's editing commands
+// (Playwright's macEditingCommands), on every host; Alt, Control and the
+// other keys have none.
+func TestMacEditingCommand(t *testing.T) {
+	for k, want := range map[string]string{
+		"Option+ArrowLeft":        "MoveWordLeft",
+		"Opt+ArrowRight":          "MoveWordRight",
+		"Option+Shift+ArrowLeft":  "MoveWordLeftAndModifySelection",
+		"Shift+Option+ArrowRight": "MoveWordRightAndModifySelection",
+		"Option+Backspace":        "DeleteWordBackward",
+		"Meta+ArrowLeft":          "MoveToLeftEndOfLine",
+		"Command+ArrowRight":      "MoveToRightEndOfLine",
+		"Meta+ArrowUp":            "MoveToBeginningOfDocument",
+		"Meta+ArrowDown":          "MoveToEndOfDocument",
+		"Shift+Meta+ArrowLeft":    "MoveToLeftEndOfLineAndModifySelection",
+		"Shift+Meta+ArrowRight":   "MoveToRightEndOfLineAndModifySelection",
+		"Shift+Meta+ArrowUp":      "MoveToBeginningOfDocumentAndModifySelection",
+		"Shift+Meta+ArrowDown":    "MoveToEndOfDocumentAndModifySelection",
+		"Meta+Backspace":          "DeleteToBeginningOfLine",
+		"Meta+a":                  "SelectAll",
+		"Alt+ArrowLeft":           "",
+		"Alt+Backspace":           "",
+		"Control+ArrowLeft":       "",
+		"Meta+Alt+ArrowLeft":      "",
+		"Meta+Option+ArrowLeft":   "",
+		"Meta+Control+ArrowLeft":  "",
+		"Option+ArrowUp":          "",
+		"Meta+r":                  "",
+		"VO+Meta+ArrowLeft":       "",
+		"ArrowLeft":               "",
+	} {
+		if got := macEditingCommand(parseKey(k)); got != want {
+			t.Errorf("macEditingCommand(%q) = %q, want %q", k, got, want)
+		}
+	}
+	if got := optionAsAlt("Option+Shift+ArrowLeft"); got != "Alt+Shift+ArrowLeft" {
+		t.Errorf("optionAsAlt: %q", got)
+	}
+	if got := optionAsAlt("Shift+Opt++"); got != "Shift+Alt++" {
+		t.Errorf("optionAsAlt of a plus: %q", got)
 	}
 }

@@ -2508,6 +2508,11 @@ type key struct {
 	// key, written Fn+. Only VoiceOver's keys look at them (voiceover.go):
 	// a VO key never reaches NVDA or the page.
 	vo, cmd, fn bool
+	// option is the Mac's Option key, written Option+ or Opt+: the same
+	// physical key as Alt, so alt is set with it, but a Mac key, which
+	// edits text as macOS does in an editable element (maceditkeys.go) and
+	// is none of Chrome's Windows Alt keys (browserKey).
+	option bool
 }
 
 func (k key) plain() bool { return !k.shift && !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.vo }
@@ -2588,6 +2593,8 @@ func parseKey(s string) key {
 			k.ctrl = true
 		case "alt":
 			k.alt = true
+		case "option", "opt":
+			k.alt, k.option = true, true
 		case "meta":
 			k.meta = true
 		case "nvda", "insert", "capslock":

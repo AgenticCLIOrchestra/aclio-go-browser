@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
-	"runtime"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -153,10 +152,13 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 		if len(vo)+len(wantVO) > 0 && !reflect.DeepEqual(vo, wantVO) {
 			t.Errorf("%s: VoiceOver %q, want %q", label, vo, wantVO)
 		}
-		if wantNVDA != nil && !reflect.DeepEqual(nvda, wantNVDA) {
+		if wantNVDA != nil && len(nvda)+len(wantNVDA) > 0 && !reflect.DeepEqual(nvda, wantNVDA) {
 			t.Errorf("%s: NVDA %q, want %q", label, nvda, wantNVDA)
 		}
 	}
+	// NVDA has no Option or Command key: it says nothing for the Mac's
+	// editing keys.
+	silent := []string{}
 	if err := b.active.Focus("#t"); err != nil {
 		t.Fatal(err)
 	}
@@ -167,13 +169,9 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	expect("backspace", []string{"period"}, []string{"dot"}, press("Backspace"))
 	expect("arrow left", []string{"e"}, nil, press("ArrowLeft"))
 	expect("end", []string{"e"}, nil, press("End"))
-	// The word move is Alt+ArrowLeft in Chromium on macOS, where
-	// Control+ArrowLeft goes to the start of the line.
-	wordLeft, wordRight := "Control+ArrowLeft", "Control+ArrowRight"
-	if runtime.GOOS == "darwin" {
-		wordLeft, wordRight = "Alt+ArrowLeft", "Alt+ArrowRight"
-	}
-	expect("word left", []string{"there"}, nil, press(wordLeft))
+	// The Mac's word move, Option+ArrowLeft, on every host (macOS's
+	// moveWordLeft:, maceditkeys.go).
+	expect("word left", []string{"there"}, silent, press("Option+ArrowLeft"))
 	expect("arrow right", []string{"t"}, nil, press("ArrowRight"))
 	// Selecting: the text added, then "selected"; the text taken out (or
 	// deselected by a plain arrow), then "unselected". NVDA says its own
@@ -183,7 +181,9 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	expect("select to the end", []string{"ere", "selected"}, []string{"ere selected"}, press("Shift+End"))
 	expect("shrink", []string{"e", "unselected"}, []string{"e unselected"}, press("Shift+ArrowLeft"))
 	expect("collapse", []string{"her", "unselected"}, []string{"h", "her unselected"}, press("ArrowLeft"))
-	expect("select all", []string{"hi there", "selected"}, []string{"hi there selected"}, press(selectAllKey()))
+	// Command+A, the Mac's select-all (selectAll:): VoiceOver's echo alone,
+	// though NVDA then knows the selection, as its collapse shows.
+	expect("select all", []string{"hi there", "selected"}, silent, press("Meta+a"))
 	expect("collapse all", []string{"hi there", "unselected"}, []string{"blank", "hi there unselected"}, press("ArrowRight"))
 	if _, err := b.active.Evaluate(`() => document.getElementById('t').setSelectionRange(2, 2)`); err != nil {
 		t.Fatal(err)
@@ -191,6 +191,27 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	browseStep(t, b)
 	expect("select a space", []string{"space", "selected"}, []string{"space selected"}, press("Shift+ArrowRight"))
 	expect("collapse a space", []string{"space", "unselected"}, []string{"t", "space unselected"}, press("ArrowRight"))
+	// The Mac's editing keys, on every host (maceditkeys.go): VoiceOver
+	// echoes the text the caret passed, the selection's change and the text
+	// deleted; NVDA says nothing.
+	expect("Command+ArrowLeft", []string{"hi"}, silent, press("Meta+ArrowLeft"))
+	expect("Option+ArrowRight", []string{"hi"}, silent, press("Option+ArrowRight"))
+	expect("Command+ArrowRight", []string{"there"}, silent, press("Command+ArrowRight"))
+	expect("Option+Shift+ArrowLeft", []string{"there", "selected"}, silent, press("Option+Shift+ArrowLeft"))
+	expect("collapse a word", []string{"there", "unselected"}, []string{"blank", "there unselected"}, press("ArrowRight"))
+	expect("Shift+Command+ArrowLeft", []string{"hi there", "selected"}, silent, press("Shift+Meta+ArrowLeft"))
+	expect("Command+ArrowRight collapsing", []string{"hi there", "unselected"}, silent, press("Meta+ArrowRight"))
+	if _, err := b.active.Evaluate(`() => document.getElementById('t').setSelectionRange(2, 2)`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	expect("Shift+Command+ArrowRight", []string{"there", "selected"}, silent, press("Shift+Meta+ArrowRight"))
+	expect("Option+ArrowRight collapsing", []string{"there", "unselected"}, silent, press("Opt+ArrowRight"))
+	expect("Option+Backspace", []string{"there"}, silent, press("Option+Backspace"))
+	expect("Command+Backspace", []string{"hi"}, silent, press("Meta+Backspace"))
+	if v, _ := b.active.Evaluate(`() => document.getElementById('t').value`); v != "" {
+		t.Errorf("after Option+Backspace and Command+Backspace: value %q, want it empty", v)
+	}
 
 	if err := b.active.Focus("#pw"); err != nil {
 		t.Fatal(err)
@@ -227,6 +248,10 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	expect("group line up", []string{"onea"}, nil, press("ArrowUp"))
 	expect("group line down", []string{"a+b pause x at sign y"}, nil, press("ArrowDown"))
 	SetVoiceOverPunctuation(b, "")
+	// Command+ArrowDown / ArrowUp go to the document's end and start: the
+	// line arrived on, when it is another.
+	expect("Command+ArrowDown", []string{"two"}, silent, press("Meta+ArrowDown"))
+	expect("Command+ArrowUp", []string{"onea"}, silent, press("Meta+ArrowUp"))
 
 	// A rich text editor's lines are its blocks, as NVDA reads them: the
 	// caret's moves are worked out from those, not from its innerText.
@@ -248,6 +273,6 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	expect("rich select a line", []string{"x", "selected"}, nil, press("Shift+End"))
 	expect("rich shrink", []string{"x", "unselected"}, nil, press("Shift+ArrowLeft"))
 	expect("rich line down again", []string{"Two words"}, nil, press("ArrowDown"))
-	expect("rich select a word", []string{"Two", "selected"}, nil, press("Shift+"+wordRight))
+	expect("rich select a word", []string{"Two", "selected"}, silent, press("Shift+Option+ArrowRight"))
 	expect("rich collapse", []string{"Two", "unselected"}, []string{"T", "Two unselected"}, press("ArrowLeft"))
 }

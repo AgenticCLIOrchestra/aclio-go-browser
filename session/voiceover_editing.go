@@ -69,6 +69,11 @@ type voiceOverCaret struct {
 	line, off int
 	richOK    bool
 	rich      fieldCaret
+	// docMove is set for Command+ArrowUp / ArrowDown, the move to the
+	// document's start or end (macDocumentMove): VoiceOver reads the line
+	// arrived on when it is another line, else the text passed, as for
+	// Command+ArrowLeft / ArrowRight.
+	docMove bool
 }
 
 // voiceOverCaretJS is fieldCaretJS with the focused element's mark (a random
@@ -110,13 +115,20 @@ func voiceOverCaretOf(a *announcer) voiceOverCaret {
 
 // voiceOverKeyEchoes reports whether VoiceOver may echo what k does in a
 // field (typing, deleting, moving the caret, selecting), and whether it
-// moves by line.
+// moves by line. Of the Command keys, only the Mac's editing keys echo
+// (macEditingCommand): Command+ArrowLeft / ArrowRight the text passed,
+// Command+ArrowUp / ArrowDown the line arrived on when the caret went to
+// another line (voiceOverCaret.docMove), Command+Delete the text deleted,
+// with Shift the selection's change.
 func voiceOverKeyEchoes(k key) (echoes, line bool) {
 	if voiceOverSelectAll(k) {
 		return true, false
 	}
-	if k.nvda || k.meta {
+	if k.nvda {
 		return false, false
+	}
+	if k.meta || k.cmd {
+		return macEditingCommand(k) != "", false
 	}
 	switch k.base {
 	case "ArrowUp", "ArrowDown", "PageUp", "PageDown":
@@ -130,14 +142,18 @@ func voiceOverKeyEchoes(k key) (echoes, line bool) {
 }
 
 // voiceOverKeyByWord reports whether k moves, selects or deletes by word
-// (Alt on macOS, Control elsewhere, with an arrow or Backspace / Delete):
-// VoiceOver then reads text by word, so says no phonetic word.
+// (Option on every host, Alt on macOS, Control elsewhere, with an arrow or
+// Backspace / Delete): VoiceOver then reads text by word, so says no
+// phonetic word.
 func voiceOverKeyByWord(k key) bool {
-	if k.nvda || k.meta {
+	if k.nvda || k.meta || k.cmd {
 		return false
 	}
 	mod := k.ctrl
-	if runtime.GOOS == "darwin" {
+	switch {
+	case k.option:
+		mod = !k.ctrl
+	case runtime.GOOS == "darwin":
 		mod = k.alt
 	}
 	switch k.base {
@@ -147,25 +163,30 @@ func voiceOverKeyByWord(k key) bool {
 	return false
 }
 
-// voiceOverSelectAll reports whether k is the page's select-all: Control+A,
-// Command+A (Meta+A) in Chromium on macOS, where Control+A goes to the start
-// of the line.
+// voiceOverSelectAll reports whether k is the page's select-all: Command+A
+// (Meta+A) on every host (macOS's selectAll:, maceditkeys.go), and
+// Control+A but in Chromium on macOS, where it goes to the start of the
+// line.
 func voiceOverSelectAll(k key) bool {
 	if k.base != "a" || k.shift || k.alt || k.nvda || k.vo {
 		return false
 	}
-	if runtime.GOOS == "darwin" {
-		return k.meta && !k.ctrl
+	if (k.meta || k.cmd) && !k.ctrl {
+		return true
 	}
-	return k.ctrl && !k.meta
+	return runtime.GOOS != "darwin" && k.ctrl && !k.meta && !k.cmd
 }
 
 // voiceOverKeyMoves reports whether k can move the caret without typing (an
-// arrow, Home / End, Page Up / Down, with any modifiers VoiceOver echoes):
-// only then does a rich text editor's caret need placing in NVDA's buffer.
+// arrow, Home / End, Page Up / Down, with any modifiers VoiceOver echoes,
+// Option's and Command's macOS editing moves among them): only then does a
+// rich text editor's caret need placing in NVDA's buffer.
 func voiceOverKeyMoves(k key) bool {
-	if k.nvda || k.meta {
+	if k.nvda {
 		return false
+	}
+	if k.meta || k.cmd {
+		return strings.HasPrefix(macEditingCommand(k), "Move")
 	}
 	switch k.base {
 	case "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown":
@@ -218,6 +239,14 @@ func voiceOverEnd(a *announcer, before *voiceOverCaret, line, word bool) {
 	if before.Rich && before.Text == after.Text {
 		echo = voiceOverRichMove(a, v, line, before, after.fieldCaret)
 	} else {
+		if before.docMove && before.Text == after.Text {
+			// To the document's start or end: by line when it went to
+			// another line.
+			text := []rune(after.Text)
+			lines := fieldLines(text, after.Wraps)
+			at := func(off int) int { return fieldLineAt(lines, min(max(off, 0), len(text))) }
+			line = at(before.Start) != at(after.Start)
+		}
 		echo = voiceOverEcho(v, line, before.fieldCaret, after.fieldCaret)
 	}
 	if len(echo) > 0 && before.Text == after.Text {
@@ -263,6 +292,9 @@ func voiceOverRichMove(a *announcer, v voSpeech, line bool, before *voiceOverCar
 	l, off, ok := richCaret(a, buf)
 	if !ok || l == before.line && off == before.off {
 		return nil
+	}
+	if before.docMove {
+		line = l != before.line // to the document's start or end: by line onto another
 	}
 	text := []rune(lineText(buf.lines[l]))
 	var misspelled []markRun
