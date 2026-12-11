@@ -93,7 +93,9 @@ func inputHelpDoc(a *announcer, st *nvdaState, pressed, k key, unbound bool) (st
 		}
 		return "", false
 	}
-	browse := st.before == action.NVDAModeBrowse && !st.noDoc
+	// In Chrome's address bar there is no browse mode document: focus
+	// mode's commands (see omnibox.go).
+	browse := st.before == action.NVDAModeBrowse && !st.noDoc && st.omnibox == nil
 	character := !pressed.ctrl && !pressed.alt && !pressed.meta && !pressed.nvda && (singleChar(pressed) || pressed.base == "Space") // gesture.isCharacter
 	if item, forward, ok := boundGesture(st, pressed); ok && browse && !(st.letterNavOff && character) {
 		// A quick navigation script bound in Gestures: its nextDoc / prevDoc.
@@ -106,6 +108,9 @@ func inputHelpDoc(a *announcer, st *nvdaState, pressed, k key, unbound bool) (st
 		return globalScriptDoc(loc, script), true
 	}
 	mode := st.before
+	if st.omnibox != nil && mode == action.NVDAModeBrowse {
+		mode = action.NVDAModeFocus
+	}
 	if browse && character && st.letterNavOff {
 		mode = action.NVDAModeFocus // the browse mode document gives it no script
 	}

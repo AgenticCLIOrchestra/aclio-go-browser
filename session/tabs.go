@@ -60,6 +60,8 @@ func closeTab(b *Browser, index int) error {
 		return fmt.Errorf("index %d out of range (1..%d)", index, len(pages))
 	}
 	target := pages[index-1]
+	// Chrome remembers it for Control+Shift+T (IDC_RESTORE_TAB).
+	b.closedTabs = append(b.closedTabs, target.URL())
 	wasActive := target == b.active
 	if err := target.Close(); err != nil {
 		return err

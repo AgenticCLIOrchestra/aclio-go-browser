@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.259.0] - 2026-12-11
+
+### Added
+- `press` now performs Chrome's Windows keys that take focus out of the page or open a tab, which until now reached the renderer, where no browser shortcut fires, so nothing happened and nothing was said. A blind NVDA user opens an address with Control+L / Alt+D, typing and Enter, and `Blind()` has no `goTo`
+  - Control+L and Alt+D focus the address bar; F6 / Shift+F6 go between the address bar and the page (the only panes simulated); Control+T opens a new tab on the New Tab page (about:blank here) with focus in its address bar; Control+Shift+T reopens the tab closed last (its address, as a new last tab); Alt+Home goes to the home page, taken as the New Tab page, focus in the address bar. Control+N and Control+Shift+N say in the result that a new window isn't simulated. Control+T, Control+Shift+T and the new window keys are reserved; the page can cancel Control+L, Alt+D, F6 and Alt+Home, as back and reload
+  - The address bar (`session/omnibox.go`) is one native text field holding the page's address, simulated with the JavaScript `prompt()` field's machinery (`jsFieldKey`, `jsFieldCaret`). Focusing it selects all, and NVDA says "Address and search bar" (Chromium's name), "edit", "selected <url>" (`speech.getPreselectedTextSpeech`). Typing, Backspace, Delete and the caret keys are echoed with NVDA's editing speech; Enter goes to the address if it is an absolute http(s) address or about:blank (never relative to the page, as in Chrome's omnibox; anything else would be a search, not simulated, and focus stays), heard as `goTo`'s page load; Escape restores the address, and with nothing to restore (or F6) focus goes back to the page, spoken as focus returning to the document (`returnToDocument`, which NVDA's own windows closing over the address bar now bring back to it)
+  - NVDA has no browse mode document there: focus mode's keys, no quick navigation, input help describing keys as in focus mode; its report commands report the field. Input help (NVDA+1) names the new keys without acting; one-key pass-through (NVDA+F2) and sleep mode send them on to Chrome as its other keys. The action's result says what happened (`Chrome focused its address bar (…)`)
+  - VoiceOver doesn't change: it hears nothing of the address bar, only the page load after Enter, and the Mac's Command+L, Command+T … are not added
+- `TestBrowserKey` (each new key, near misses, and the Mac keys staying unmatched), `TestInputHelp`, `TestOneKeyPassThrough` and the new `TestE2EAddressBar` (Control+L's speech, typing an address and Enter loading it, F6 and Escape back to the page, VoiceOver silent, Control+T then Control+W, Control+Shift+T reopening the closed tab, Alt+Home focusing the empty address bar, Control+N) cover it; the README's "Chrome's own keys" and `agent/SCREEN_READER.md` are updated
+
 ## [0.258.0] - 2026-12-11
 
 ### Added
@@ -3266,6 +3276,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.259.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.258.0...v0.259.0
 [0.258.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.257.0...v0.258.0
 [0.257.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.256.0...v0.257.0
 [0.256.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.255.0...v0.256.0

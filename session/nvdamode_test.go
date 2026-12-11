@@ -86,6 +86,31 @@ func TestOneKeyPassThrough(t *testing.T) {
 	if handled, _, _ := nvdaKey(b, "Tab"); handled || NVDAMode(b) != action.NVDAModeFocus {
 		t.Errorf("after the key: handled %v, mode %q, want Focus", handled, NVDAMode(b))
 	}
+	// Chrome's address bar, new tab, home and new window keys are passed on
+	// to Chrome as its other keys (perform presses them, browserkeys.go),
+	// and so is a key typed in the address bar (omnibox.go).
+	for _, k := range []string{"Control+l", "Alt+d", "F6", "Shift+F6", "Control+t", "Control+Shift+t", "Alt+Home", "Control+n", "Control+Shift+n"} {
+		if err := setNVDAMode(b, action.NVDAModeOneKeyPass); err != nil {
+			t.Fatal(err)
+		}
+		handled, result, err := nvdaKey(b, k)
+		if err != nil || handled || result == nil || !strings.Contains(*result, "passed this key") || NVDAMode(b) != action.NVDAModeFocus {
+			t.Errorf("%s passed through: handled %v, result %v, err %v, mode %q", k, handled, result, err, NVDAMode(b))
+		}
+		if _, ok := browserKey(k); !ok {
+			t.Errorf("%s passed through isn't one of Chrome's keys", k)
+		}
+	}
+	b.nvda.omnibox = &omnibox{field: &jsDialog{kind: omniboxKind}}
+	for _, k := range []string{"NVDA+F2", "h"} {
+		if handled, _, _ := nvdaKey(b, k); handled != (k == "NVDA+F2") {
+			t.Errorf("%s in the address bar: handled %v", k, handled)
+		}
+	}
+	if NVDAMode(b) != action.NVDAModeFocus {
+		t.Errorf("after the key typed in the address bar: mode %q, want Focus", NVDAMode(b))
+	}
+	b.nvda.omnibox = nil
 	// Without the screen readers, it still lasts one key.
 	quiet := &Browser{}
 	if err := setNVDAMode(quiet, action.NVDAModeOneKeyPass); err != nil {
@@ -245,6 +270,16 @@ func TestInputHelp(t *testing.T) {
 		{"F5", []string{"f 5"}},
 		{"Control+Tab", []string{"ctrl plus tab"}},
 		{"Control+w", []string{"ctrl plus w"}},
+		// So are the address bar, new tab, home and new window keys.
+		{"Control+l", []string{"ctrl plus l"}},
+		{"Alt+d", []string{"alt plus d"}},
+		{"F6", []string{"f 6"}},
+		{"Shift+F6", []string{"shift plus f 6"}},
+		{"Control+t", []string{"ctrl plus t"}},
+		{"Control+Shift+t", []string{"ctrl plus shift plus t"}},
+		{"Alt+Home", []string{"alt plus home"}},
+		{"Control+n", []string{"ctrl plus n"}},
+		{"Control+Shift+n", []string{"ctrl plus shift plus n"}},
 		// The NVDA key alone is "NVDA" too (mainKeyName).
 		{"Insert", []string{"NVDA"}},
 		{"NVDA", []string{"NVDA"}},
@@ -278,6 +313,30 @@ func TestInputHelp(t *testing.T) {
 	if got, want := preset.NVDASaid(b.announcer.said), []string{"shift plus NVDA"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Shift+CapsLock as an NVDA key: NVDA said %q, want %q", got, want)
 	}
+	// In Chrome's address bar (omnibox.go), outside the browse mode
+	// document, a quick navigation key has no command to describe, and the
+	// address bar's keys are named, focus staying there.
+	b.nvda.omnibox = &omnibox{field: &jsDialog{kind: omniboxKind, text: []rune("http://example.com/")}, url: "http://example.com/"}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"h", []string{"h"}},
+		{"Enter", []string{"enter"}},
+		{"Escape", []string{"escape"}},
+		{"F6", []string{"f 6"}},
+		{"Control+l", []string{"ctrl plus l"}},
+	} {
+		b.announcer.said = nil
+		handled, result, err := nvdaKey(b, c.key)
+		if err != nil || !handled || result == nil || !strings.Contains(*result, "described this key") || b.nvda.omnibox == nil {
+			t.Errorf("%s in the address bar: handled %v, result %v, err %v, address bar %v", c.key, handled, result, err, b.nvda.omnibox)
+		}
+		if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s in the address bar: NVDA said %q, want %q", c.key, got, c.want)
+		}
+	}
+	b.nvda.omnibox = nil
 	b.nvda.settings.CapsLockNVDAKey = false
 	b.announcer.said = nil
 	if handled, _, _ := nvdaKey(b, "NVDA+1"); !handled || NVDAMode(b) != action.NVDAModeBrowse {

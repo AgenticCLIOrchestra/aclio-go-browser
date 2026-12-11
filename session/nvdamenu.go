@@ -345,6 +345,9 @@ func returnFocus(a *announcer, buf *vbuf) string {
 		sayRecogFocus(a, st.recog)
 	default:
 		returnToDocument(a, buf)
+		if st.omnibox != nil {
+			return "Chrome's address bar"
+		}
 		return "the page"
 	}
 	return where

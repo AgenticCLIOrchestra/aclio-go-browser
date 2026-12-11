@@ -263,6 +263,8 @@ type nvdaState struct {
 	// jsDialog is the page's JavaScript dialog while it is open (see
 	// jsdialog.go).
 	jsDialog *jsDialog
+	// omnibox is Chrome's address bar while it has focus (see omnibox.go).
+	omnibox *omnibox
 	// typingBurst is set while the type action types its second character
 	// on: keys come within NVDA's timers then (the Elements List's
 	// type-ahead search), as an agent's separate presses never do.
@@ -1708,6 +1710,13 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 			return true, nil, err
 		} else if own {
 			return handled(msg)
+		}
+	}
+	// Chrome's address bar, outside the page's browse mode document (see
+	// omnibox.go): focus mode's keys, NVDA's report commands reporting it.
+	if st.omnibox != nil {
+		if decided, ok, msg := omniboxNVDAKey(a, st, k, repeats); decided {
+			return ok, msg, nil
 		}
 	}
 	// A quick navigation script the user bound a key to (Gestures; see

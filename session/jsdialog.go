@@ -358,6 +358,13 @@ func jsDialogControls(jd *jsDialog) []jsControl {
 // dialog, its text the dialog's description.
 func jsDialogElement(jd *jsDialog) *preset.FocusedElement {
 	str := func(s string) *string { return &s }
+	if jd.kind == omniboxKind {
+		// Chrome's address bar (see omnibox.go): a text field of its own,
+		// outside the page, in no dialog.
+		fe := &preset.FocusedElement{Role: str("textbox"), Name: str(omniboxName), Value: str(string(jd.text)), NodeID: 430}
+		fe.Editable = true
+		return fe
+	}
 	dialog := []preset.ContextItem{{Role: "dialog", Name: jd.title, Description: jd.message}}
 	if jd.kind == "prompt" {
 		// Chrome's MessageBoxView hides the message from assistive technology
@@ -713,7 +720,10 @@ func jsDialogGlobal(k key) bool {
 // simulated: they change nothing and say so in the result. Later presses
 // of NVDA+Shift+Up arrow spell the selection again.
 func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) string {
-	const what = "the JavaScript dialog"
+	what := "the JavaScript dialog"
+	if jd.kind == omniboxKind {
+		what = "Chrome's address bar" // see omnibox.go
+	}
 	if modeOf(a.nvda) == action.NVDAModeSleep {
 		return fmt.Sprintf("NVDA is asleep: it reported nothing, and %s is still open.", what)
 	}
@@ -963,8 +973,18 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 // End passed, as its "When moving the cursor" setting has it; with Shift the
 // text newly selected, then "selected", or the text that left the selection,
 // then "unselected", as a plain arrow collapsing a selection has it too.
+//
+// Chrome's address bar is such a field too (kind omniboxKind, see
+// omnibox.go): the same NVDA speech, its own wording in the result, and no
+// VoiceOver echo.
 func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
-	const what = "The JavaScript dialog"
+	what, field := "The JavaScript dialog", "its field"
+	typed, empty := what+": typed into its field; Enter presses OK with that text.", what+"'s field is empty."
+	omnibox := jd.kind == omniboxKind
+	if omnibox {
+		what, field = "Chrome's address bar", "it"
+		typed, empty = what+": typed into it.", what+" is empty."
+	}
 	kind := editKindOf(k)
 	before, old, text := jsFieldCaret(jd), jsSel(jd), jd.text
 	s, e := selectionBounds(old)
@@ -981,21 +1001,21 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 			jd.anchor = jd.caret
 		}
 	}
-	msg := what + ": the caret moved in its field."
+	msg := what + ": the caret moved in " + field + "."
 	switch kind {
 	case editChar:
 		r, ok := typedRune(k)
 		if !ok {
-			return what + ": that key isn't simulated in its field, and it didn't reach the page."
+			return what + ": that key isn't simulated in " + field + ", and it didn't reach the page."
 		}
 		if k.isChar() && a.nvda.keys.capsLock {
 			r = capsLockRune(r)
 		}
 		replace(s, e, r)
-		msg = what + ": typed into its field; Enter presses OK with that text."
+		msg = typed
 	case editBackspace, editBackspaceWord, editDelete, editDeleteWord:
 		if len(text) == 0 {
-			return what + "'s field is empty."
+			return empty
 		}
 		back := kind == editBackspace || kind == editBackspaceWord
 		switch {
@@ -1010,9 +1030,9 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		default:
 			replace(jd.caret, min(jd.caret+1, len(text)))
 		}
-		msg = what + ": deleted from its field."
+		msg = what + ": deleted from " + field + "."
 		if string(jd.text) == before.Text {
-			msg = what + ": nothing to delete there, at the edge of its field."
+			msg = what + ": nothing to delete there, at the edge of " + field + "."
 		}
 	case editMoveChar:
 		switch k.base {
@@ -1043,7 +1063,7 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		case "PageUp", "PageDown":
 			if k.ctrl {
 				// NVDA binds only the plain keys; Chromium scrolls.
-				return what + ": that key does nothing in its field, and it didn't reach the page."
+				return what + ": that key does nothing in " + field + ", and it didn't reach the page."
 			}
 		}
 	case editMoveWord:
@@ -1067,11 +1087,11 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		case k.base == "End" || k.base == "ArrowDown":
 			moveTo(len(text), true)
 		default:
-			return what + ": that key isn't simulated in its field, and it didn't reach the page."
+			return what + ": that key isn't simulated in " + field + ", and it didn't reach the page."
 		}
-		msg = what + ": the selection in its field changed."
+		msg = what + ": the selection in " + field + " changed."
 	default:
-		return what + ": that key isn't simulated in its field, and it didn't reach the page."
+		return what + ": that key isn't simulated in " + field + ", and it didn't reach the page."
 	}
 	changed := string(jd.text) != before.Text
 	if modeOf(a.nvda) != action.NVDAModeSleep {
@@ -1082,10 +1102,13 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		// generalize once the text changed.
 		speakSelectionChange(a, jd.text, old, jsSel(jd), changed)
 	}
+	// VoiceOver hears nothing of Chrome's address bar (see omnibox.go).
 	if changed {
-		jsFieldEchoVO(a, before, jd)
+		if !omnibox {
+			jsFieldEchoVO(a, before, jd)
+		}
 		jd.last = jsDialogElement(jd)
-	} else if voiceOverOn(a) && (kind == editMoveChar || kind == editMoveWord || kind == editMoveLine || kind == editSelect) {
+	} else if !omnibox && voiceOverOn(a) && (kind == editMoveChar || kind == editMoveWord || kind == editMoveLine || kind == editSelect) {
 		// The caret or the selection moved: VoiceOver echoes it as in a
 		// page's field (voiceOverEnd): the text passed, the line arrived on
 		// for a move by line (none here: the field is one line, and Control+
