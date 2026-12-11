@@ -216,9 +216,11 @@ func stopSayAll(a *announcer) {
 	}
 }
 
-// speechPause is NVDA's speech Shift paused in a batch (speech.pauseSpeech):
-// where the feed ended then (said), the items the pause cut off (marked)
-// and whether NVDA cancelled its speech since (cancelled).
+// speechPause is a screen reader's speech paused in a batch: NVDA's Shift
+// (pauseNVDA, speech.pauseSpeech) or VoiceOver's two-finger tap (pauseVO).
+// It holds where the feed ended then (said), the items the pause cut off
+// (marked) and whether the reader cancelled its speech since (cancelled),
+// which cutOffNVDA or cutOffVO sets.
 type speechPause struct {
 	said      int
 	marked    []int
@@ -542,8 +544,8 @@ func cutOffVO(a *announcer, from, to int) {
 	}
 }
 
-// voCuttable reports whether cutting VoiceOver off can cut off it:
-// VoiceOver's speech, not its sounds ("(sound: …)").
+// voCuttable reports whether it is VoiceOver's speech, which cutting
+// VoiceOver off cuts off: not its sounds ("(sound: …)").
 func voCuttable(it preset.Announcement) bool {
 	return it.VoiceOver && !strings.HasPrefix(it.Text, "(sound: ")
 }

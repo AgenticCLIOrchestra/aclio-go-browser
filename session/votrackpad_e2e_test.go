@@ -107,13 +107,13 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 	if cut, results := cuts(right, tap, tap); !cutThenWhole(cut, false, true) || len(results) != 3 || !strings.Contains(results[1], "speech is paused") || !strings.Contains(results[2], "speech is resumed") {
 		t.Errorf("flickRight, twoFingerTap, twoFingerTap: cut off %v, results %q; want the speech resumed, heard whole", cut, results)
 	}
-	if cut, results := cuts(left, tap, right, tap, tap); !cutThenWhole(cut, true, true) || !strings.Contains(results[3], "speech is paused") || !strings.Contains(results[4], "speech is resumed") {
+	if cut, results := cuts(left, tap, right, tap, tap); !cutThenWhole(cut, true, true) || len(results) != 5 || !strings.Contains(results[3], "speech is paused") || !strings.Contains(results[4], "speech is resumed") {
 		t.Errorf("flickLeft, twoFingerTap, flickRight, twoFingerTap, twoFingerTap: cut off %v, results %q; want the first flick's speech dropped, the second's resumed", cut, results)
 	}
 	if cut, _ := cuts(left, tap, right); !cutThenWhole(cut, true, true) {
 		t.Errorf("flickLeft, twoFingerTap, flickRight: cut off %v; want the paused speech dropped by the new", cut)
 	}
-	if cut, results := cuts(left, tap); !cutThenWhole(cut, true, false) || !strings.Contains(results[1], "speech is paused") {
+	if cut, results := cuts(left, tap); !cutThenWhole(cut, true, false) || len(results) != 2 || !strings.Contains(results[1], "speech is paused") {
 		t.Errorf("flickLeft, twoFingerTap: cut off %v, results %q; want it all unheard", cut, results)
 	}
 	mute := voGesture(action.VOGestureThreeFingerDoubleTap)
