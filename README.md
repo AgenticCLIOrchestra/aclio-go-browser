@@ -849,7 +849,7 @@ can cancel Control+L, Alt+D, F6 and Alt+Home. The address bar is one native text
 `jsFieldCaret`). Focusing it selects all of it, and NVDA says "Address and search bar" (Chromium's name,
 `ax_node_position_unittest.cc`), "edit", then "selected <url>" (`speech.getPreselectedTextSpeech`). Typing, Backspace,
 Delete and the caret keys are echoed with NVDA's usual editing speech, and the page gets none of the keys. Enter goes
-to the address with `goTo`'s rules (`action.ValidateURL`: http(s), `about:blank`, or relative to the page; anything else
+to the address if absolute (http(s) or `about:blank`, never relative to the page, as in Chrome's omnibox; anything else
 would be a search, not simulated, and focus stays), heard as `goTo`'s page load. Escape restores the page's address,
 selected; with nothing to restore, Escape (like F6) gives focus back to the page, which NVDA speaks as focus returning to
 its document ("<title> document" and the cursor's line in browse mode), as after its own windows. There is no browse mode

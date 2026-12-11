@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -261,10 +262,17 @@ func omniboxKey(b *Browser, key string, result *string) (*string, error) {
 			unlock()
 			return report("Chrome's address bar is empty: Enter did nothing.")
 		}
-		target, err := resolveGoTo(b.active.URL(), text)
+		// Chrome's omnibox never resolves text against the page's address:
+		// it is an address (scheme or host) or a search.
+		target, err := "", error(nil)
+		if u, perr := url.Parse(text); perr != nil || !u.IsAbs() {
+			err = fmt.Errorf("not an absolute address")
+		} else {
+			target, err = resolveGoTo(b.active.URL(), text)
+		}
 		if err != nil {
 			unlock()
-			return report(fmt.Sprintf("Chrome would search for %q or go to it as an address, which the simulation doesn't: Enter only goes to what goTo accepts (%v). Nothing happened, and focus is still in the address bar.", text, err))
+			return report(fmt.Sprintf("Chrome would search for %q or go to it as an address, which the simulation doesn't: Enter only goes to an absolute http(s) address or about:blank (%v). Nothing happened, and focus is still in the address bar.", text, err))
 		}
 		leaveOmniboxLocked(a, false)
 		unlock()
@@ -296,10 +304,27 @@ func omniboxKey(b *Browser, key string, result *string) (*string, error) {
 // presses (NVDA's input help and the like still have them first); what
 // comes after an Enter that left it goes on as usual.
 func typeIntoOmnibox(b *Browser, t action.Type, text string) (*string, error) {
-	var msg *string
+	var msgs []string
+	add := func(m *string) {
+		if m != nil && *m != "" {
+			msgs = append(msgs, *m)
+		}
+	}
+	join := func() *string {
+		if len(msgs) == 0 {
+			return nil
+		}
+		j := strings.Join(msgs, " ")
+		return &j
+	}
 	for i, r := range text {
 		if !omniboxFocused(b) {
-			return perform(b, action.Action{Type: t, Data: action.Typing{Text: text[i:]}})
+			m, err := perform(b, action.Action{Type: t, Data: action.Typing{Text: text[i:]}})
+			if err != nil {
+				return nil, err
+			}
+			add(m)
+			return join(), nil
 		}
 		ch := string(r)
 		switch r {
@@ -315,11 +340,9 @@ func typeIntoOmnibox(b *Browser, t action.Type, text string) (*string, error) {
 			return nil, err
 		}
 		processAnnouncements(b.announcer)
-		if m != nil {
-			msg = m
-		}
+		add(m)
 	}
-	return msg, nil
+	return join(), nil
 }
 
 // leavesOmnibox reports whether action data d moves focus into the page or

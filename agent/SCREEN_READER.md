@@ -205,9 +205,9 @@ Chrome's address bar works as on Windows: Control+L or Alt+D (or F6) puts
 focus in it, its address all selected, and NVDA says "Address and search
 bar", "edit", "selected" and the address. Type an address (typing replaces
 the selection; Backspace and the arrows edit it, echoed as in any field) and
-press Enter to go there, as with goTo: a full http(s) address, about:blank,
-or one relative to the page (anything else would be a search, which isn't
-simulated). Escape puts the page's address back; Escape again, or F6 (or
+press Enter to go there: a full http(s) address or about:blank (never one
+relative to the page, as in Chrome; anything else would be a search, which
+isn't simulated). Escape puts the page's address back; Escape again, or F6 (or
 Shift+F6), returns to the page, which NVDA reads as focus coming back to the
 document. While you are in the address bar, NVDA's browse mode keys and
 quick navigation keys don't work (it is not part of the page), and the page

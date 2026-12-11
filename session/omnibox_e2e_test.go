@@ -52,8 +52,7 @@ func TestE2EAddressBar(t *testing.T) {
 	if want := []string{"h"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("Backspace: NVDA %q, want %q", nvda, want)
 	}
-	nvda, vo, results = browseStep(t, b, typeKeys(srv.URL+"/spaces\n"))
-	// The echo, a character at a time, then /spaces read from the top as
+	nvda, vo, results = browseStep(t, b, typeKeys(srv.URL+"/spaces\n"))	// The echo, a character at a time, then /spaces read from the top as
 	// goTo has it.
 	load := []string{"Spaces", "Hello big world", "Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau", "upsilon phi chi psi omega.", "End."}
 	if i := slices.Index(nvda, "Spaces"); i < 1 || nvda[0] != "h" || !reflect.DeepEqual(nvda[i:], load) || len(vo) != 0 {
