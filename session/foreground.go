@@ -171,12 +171,12 @@ func passingThrough(st *nvdaState) bool {
 	return false
 }
 
-// objectSpeech is what say all over objects speaks for fg's i-th object:
+// fgObjectSpeech is what say all over objects speaks for fg's i-th object:
 // its speech, the page's document root's followed by the root's text
 // content when it has some (rootText), in the same utterance.
-func (fg foreground) objectSpeech(st *nvdaState, loc *nvdalocale.Locale, set *preset.NVDASettings, i int) []string {
+func fgObjectSpeech(st *nvdaState, loc *nvdalocale.Locale, set *preset.NVDASettings, fg foreground, i int) []string {
 	items := sayAllObjectSpeech(st, loc, set, fg.objs[i].fe)
-	if i == 0 && fg.buf != nil && fg.rootText != "" && len(items) > 0 {
+	if i == 0 && fg.rootText != "" && len(items) > 0 {
 		items = append(items, fg.rootText)
 	}
 	return items
@@ -200,14 +200,14 @@ func readObjects(a *announcer, st *nvdaState, fg foreground) string {
 		// speech.speak still gets the first object's speech, which NVDA+X
 		// then repeats (pre_speech), and drops it (off) or beeps once
 		// (beeps): its callback never runs, so nothing follows it.
-		sayNVDA(a, fg.objectSpeech(st, loc, set, 0)...)
+		sayNVDA(a, fgObjectSpeech(st, loc, set, fg, 0)...)
 		return "NVDA+B started say all over the objects of " + fg.what + ". " + stalledResult(st, "the navigator object")
 	}
 	st.objSayAllMark = &objSayAllMark{said: len(a.said), nav: st.nav, review: st.review, reviewMode: st.reviewMode, reviewStale: st.reviewStale}
 	read, last := 0, -1
 	onDemand(st, func() {
 		for i := range fg.objs {
-			items := fg.objectSpeech(st, loc, set, i)
+			items := fgObjectSpeech(st, loc, set, fg, i)
 			if len(items) == 0 {
 				break // no speech, so no callback: the walk stops
 			}
