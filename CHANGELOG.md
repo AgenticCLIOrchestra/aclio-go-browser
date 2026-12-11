@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The files picked together must be under 50 MB (Playwright refuses buffers that add up to 50 MB or more): Open refuses a larger pick while the dialog is still open, rather than closing it and failing afterwards; a symlink out of the artifacts directory is refused
   - An `<input webkitdirectory>` would open Chromium's folder picker, not the Open dialog; it is not simulated, so nothing opens for it (Playwright takes only a directory path there), and its `cancel` event fires, as when the browser's own picker is dismissed
   - VoiceOver's speech doesn't change: it says nothing of the dialog and hears only the page's reaction afterwards. Without an announcing preset nothing opens, as before
-- `TestFileChooser` (names, reading through the artifacts root, NVDA's wording, keys) and `TestE2EFileChooser` (Space, Enter in browse mode and a click opening it, typing and Enter uploading an artifact with the page's reaction heard, a missing name's message box, Escape and Cancel, two files for a `multiple` input, VoiceOver silent) cover it; the README and `agent/SCREEN_READER.md` are updated
+- `TestFileChooser` (names, reading through the artifacts root, NVDA's wording, keys), `TestReadUploadTotalBudget` (the 50 MB total) and `TestE2EFileChooser` (Space, Enter in browse mode and a click opening it, typing and Enter uploading an artifact with the page's reaction heard, a missing name's message box, Escape and Cancel, two files for a `multiple` input, a folder input opening nothing and firing `cancel`, VoiceOver silent) cover it; the README and `agent/SCREEN_READER.md` are updated
 
 ## [0.259.0] - 2026-12-11
 

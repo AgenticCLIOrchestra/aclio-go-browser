@@ -202,6 +202,8 @@ func TestFileChooser(t *testing.T) {
 
 func newBudget() *int64 { b := int64(maxUpload); return &b }
 
+// TestReadUploadTotalBudget checks that a pick stays under maxUpload in total:
+// two 30 MB files exceed it, and so does a single file of exactly maxUpload.
 func TestReadUploadTotalBudget(t *testing.T) {
 	art := t.TempDir()
 	for _, n := range []string{"a.bin", "b.bin"} {
@@ -220,5 +222,16 @@ func TestReadUploadTotalBudget(t *testing.T) {
 	}
 	if _, err := readUpload(art, "b.bin", b); err == nil || err == errFileNotFound {
 		t.Errorf("second 30 MB file should exceed the total, got %v", err)
+	}
+	f, err := os.Create(filepath.Join(art, "exact.bin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Truncate(maxUpload); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	if _, err := readUpload(art, "exact.bin", newBudget()); err == nil || err == errFileNotFound {
+		t.Errorf("a single file of exactly maxUpload should be refused, got %v", err)
 	}
 }
