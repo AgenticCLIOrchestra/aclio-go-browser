@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.269.1] - 2026-12-11
+
+### Fixed
+- NVDA presents an ARIA treegrid as a table, as its own source does, where the simulation had it as a tree view showing its selected item
+  - Focus, NVDA+Tab and object navigation: a treegrid is "table" (ia2Web's `Treegrid` overlay, `Role.TABLE`, for Chromium's ROLE_SYSTEM_OUTLINE with xml-roles treegrid), its size said only on NVDA+Tab (rowCount and columnCount are for a query). A row whose table is a treegrid, directly or through a row group, is a tree view item (Chromium's ROLE_SYSTEM_OUTLINEITEM, `IsInTreeGrid`): its role isn't said when it is named, its level comes first when it changed (`oldTreeLevel`), and it is no focus ancestor NVDA presents. Tab onto an APG treegrid row says "Files", "table", "level 1", "src 4 KB", "expanded", "1 of 2"; a cell in it says its place. Active descendant rows and ancestor rows' state changes follow the same role (`roleOfNVDA`, `treeGridRowNVDA`, `descendantNVDA` in `preset/`)
+  - Browse mode: the treegrid is no longer rendered as its selected item (gecko_ia2 makes it ROLE_SYSTEM_TABLE before `renderSelectedItemOnly`): it is a table container with its size ("table", "with 4 rows and 2 columns"), its cells with their places, "out of table", T and Control+Alt+arrows; F still skips it. A row's field (`BrowseField.InTreeGrid`) says "expanded" or "collapsed" and "level N" as the cursor enters it, without its role (`speech.getControlFieldSpeech`'s TREEVIEWITEM case)
+  - NVDA+F1 reports TABLE with the class `NVDAObjects.IAccessible.ia2Web.Treegrid` for a treegrid and TREEVIEWITEM for its rows (`preset.NVDARoleName`, `FocusedElement.InTreeGrid` for buffer objects)
+  - VoiceOver is unchanged: its "tree grid" and "outline row", and its buffer keeping a treegrid as one item
+- `TestAnnounceNVDARoles`, `TestAnnounceNVDAContext`, `TestAnnounceNVDATreeLevel`, `TestAnnounceNVDAGridCell`, `TestNVDABrowseEnter`, `TestNVDABrowseCell` and `TestDevInfoLines` have treegrid cases; `TestE2EFocusGridCells`, `TestE2EBrowseTableCells` and `TestE2ENVDADevInfo` have a treegrid page. The README's browse mode and NVDA Roles sections and `agent/SCREEN_READER.md` are updated
+
 ## [0.269.0] - 2026-12-11
 
 ### Added
@@ -3413,6 +3423,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.269.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.269.0...v0.269.1
 [0.269.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.268.0...v0.269.0
 [0.268.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.267.2...v0.268.0
 [0.267.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.267.1...v0.267.2

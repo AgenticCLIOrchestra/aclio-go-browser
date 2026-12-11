@@ -661,7 +661,10 @@ type element struct {
 	ignored bool
 	// inMenu is set when its parent is a menu (role "menu"): a menuitem there
 	// that opens a popup is a "submenu" (voSubmenuWord).
-	inMenu     bool
+	inMenu bool
+	// inTreeGrid is set for a row whose table is a treegrid
+	// (treeGridRowNVDA): a tree view item to NVDA.
+	inTreeGrid bool
 	role       string
 	chromeRole string // Chromium's internal role, when role stands in for one
 	name       string
@@ -737,9 +740,25 @@ func parentIsMenu(ctx []ContextItem) bool {
 	return len(ctx) > 0 && ctx[len(ctx)-1].Role == "menu"
 }
 
+// treeGridRowNVDA reports whether an element with role, whose ancestors
+// are ctx (outermost first), is a row of a treegrid: its parent, or its row
+// group's parent, is the treegrid. Chromium exposes it on Windows as
+// ROLE_SYSTEM_OUTLINEITEM only then (IsInTreeGrid); any other row stays a
+// table row.
+func treeGridRowNVDA(role string, ctx []ContextItem) bool {
+	if role != "row" {
+		return false
+	}
+	i := len(ctx) - 1
+	if i >= 0 && ctx[i].Role == "rowgroup" {
+		i--
+	}
+	return i >= 0 && ctx[i].Role == "treegrid"
+}
+
 func elementOf(fe *FocusedElement) element {
 	return element{
-		ignored: fe.Ignored, inMenu: parentIsMenu(fe.Context), role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name), text: deref(fe.Text),
+		ignored: fe.Ignored, inMenu: parentIsMenu(fe.Context), inTreeGrid: fe.InTreeGrid || treeGridRowNVDA(deref(fe.Role), fe.Context), role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name), text: deref(fe.Text),
 		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
 		valueText: hasValueText(fe.ValueText, fe.Aria), nameFrom: nameFrom(fe.NameSources), nameFromLabelledBy: nameFrom(fe.NameSources) == "aria-labelledby",
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),

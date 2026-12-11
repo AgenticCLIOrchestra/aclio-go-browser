@@ -43,6 +43,25 @@ func TestNVDABrowseCell(t *testing.T) {
 	if got, _ := NVDABrowseCell(nil, nil, cell(2, 2, 1, 1), NVDAEnterTable(st)); !reflect.DeepEqual(got, []string{"Ann", "row 2", "Score", "column 2"}) {
 		t.Errorf("after entering the table: %q", got)
 	}
+	// A treegrid's cell is a table cell, its treegrid a table container
+	// (gecko_ia2's ROLE_SYSTEM_TABLE), its row layout (a tree view item).
+	tg := cell(2, 2, 1, 1)
+	tg.Role = "gridcell"
+	if got, _ := NVDABrowseCell(nil, nil, tg, NVDATableCellState{}); !reflect.DeepEqual(got, []string{"Ann", "row 2", "Score", "column 2"}) {
+		t.Errorf("treegrid cell: %q", got)
+	}
+	for _, c := range []struct {
+		f    BrowseField
+		want BrowseCategory
+	}{
+		{tg, BrowseCell},
+		{BrowseField{Role: "treegrid", Rows: 2, Columns: 2}, BrowseContainer},
+		{BrowseField{Role: "row", InTreeGrid: true}, BrowseLayout},
+	} {
+		if got := NVDABrowseCategory(nil, c.f); got != c.want {
+			t.Errorf("%s category = %v, want %v", c.f.Role, got, c.want)
+		}
+	}
 	// A cell with no place in a table is layout.
 	if got := NVDABrowseCategory(nil, BrowseField{Role: "cell"}); got != BrowseLayout {
 		t.Errorf("cell outside a table = %v, want layout", got)

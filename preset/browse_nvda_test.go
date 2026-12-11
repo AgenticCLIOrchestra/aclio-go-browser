@@ -106,6 +106,16 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{"colour input by line", BrowseField{Role: "button", ChromeRole: "ColorWell", Name: "Ink", NameExplicit: true, Value: "#000000"}, BrowseCaret, []string{"color chooser", "0% red 0% green 0% blue", "Ink"}},
 		{"timer", BrowseField{Role: "timer", Content: "5"}, BrowseCaret, nil},
 		{"comment", BrowseField{Role: "comment", Content: "Check"}, BrowseCaret, nil},
+		// A treegrid is a table to NVDA's buffer (gecko_ia2), its rows tree
+		// view items: a row's start says expanded or collapsed and its level,
+		// not its role, for every reason; a row of a table says nothing.
+		{"treegrid by line", BrowseField{Role: "treegrid", Name: "Files", NameExplicit: true, Rows: 3, Columns: 2}, BrowseCaret, []string{"table", "with 3 rows and 2 columns", "Files"}},
+		{"treegrid by T", BrowseField{Role: "treegrid", Name: "Files", NameExplicit: true, Rows: 3, Columns: 2}, BrowseQuickNav, []string{"Files", "table", "with 3 rows and 2 columns"}},
+		{"treegrid row", BrowseField{Role: "row", Name: "src", InTreeGrid: true, AXState: AXState{Expanded: ptr(true), Level: ptr(1)}}, BrowseCaret, []string{"expanded", "level 1"}},
+		{"collapsed treegrid row by T", BrowseField{Role: "row", Name: "lib", InTreeGrid: true, AXState: AXState{Expanded: ptr(false), Level: ptr(2)}}, BrowseQuickNav, []string{"collapsed", "level 2"}},
+		{"treegrid leaf row by character", BrowseField{Role: "row", InTreeGrid: true, AXState: AXState{Level: ptr(3)}}, BrowseDetail, []string{"level 3"}},
+		{"treegrid row, nothing to say", BrowseField{Role: "row", InTreeGrid: true}, BrowseCaret, nil},
+		{"table row", BrowseField{Role: "row", AXState: AXState{Expanded: ptr(true), Level: ptr(1)}}, BrowseCaret, nil},
 	} {
 		if got := NVDABrowseEnter(nil, nil, c.f, c.reason); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
@@ -117,6 +127,8 @@ func TestNVDABrowseEnter(t *testing.T) {
 	}{
 		{BrowseField{Role: "list", Items: 2}, []string{"out of list"}},
 		{BrowseField{Role: "table"}, []string{"out of table"}},
+		{BrowseField{Role: "treegrid"}, []string{"out of table"}},
+		{BrowseField{Role: "row", InTreeGrid: true, AXState: AXState{Expanded: ptr(true)}}, nil},
 		{BrowseField{Role: "main"}, nil},
 		{BrowseField{Role: "link"}, nil},
 	} {

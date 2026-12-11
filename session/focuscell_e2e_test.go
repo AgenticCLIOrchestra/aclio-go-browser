@@ -93,6 +93,44 @@ func TestE2EFocusGridCells(t *testing.T) {
 	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); len(vo) != 0 || len(nvda) != 0 {
 		t.Errorf("Play to Pause: VoiceOver %q, NVDA %q, want nothing", vo, nvda)
 	}
+
+	// A treegrid with focusable rows (APG's pattern): NVDA enters it as a
+	// table (ia2Web's Treegrid), its size only on NVDA+Tab; a row is a tree
+	// view item, its role unspoken, its level first when it changed; a
+	// cell says its place, its row (no focus ancestor NVDA presents) not
+	// at all. VoiceOver's "tree grid" is unchanged.
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<table role="treegrid" aria-label="Files">'
+		+ '<thead><tr><th>Name</th><th>Size</th></tr></thead><tbody>'
+		+ '<tr role="row" tabindex="0" id="src" aria-level="1" aria-posinset="1" aria-setsize="2" aria-expanded="true"><td role="gridcell">src</td><td role="gridcell" tabindex="-1" id="srcsize">4 KB</td></tr>'
+		+ '<tr role="row" tabindex="-1" id="docs" aria-level="1" aria-posinset="2" aria-setsize="2" aria-expanded="false"><td role="gridcell">docs</td><td role="gridcell">1 KB</td></tr>'
+		+ '</tbody></table>')`))
+	focus("save")
+	TakeAnnouncements(b)
+	for _, c := range []struct {
+		id       string
+		vo, nvda []string
+	}{
+		{"src", []string{"Files", "tree grid", "3 rows, 2 columns", "src 4 KB", "expanded"}, []string{"Files", "table", "level 1", "src 4 KB", "expanded", "1 of 2"}},
+		{"docs", []string{"docs 1 KB", "collapsed"}, []string{"docs 1 KB", "collapsed", "2 of 2", "level 1"}},
+		{"srcsize", []string{"4 KB", "Size", "row 2 of 3, column 2 of 2"}, []string{"4 KB", "row 2", "Size", "column 2"}},
+	} {
+		focus(c.id)
+		vo, nvda := heardBoth(t, b, "", 500*time.Millisecond)
+		if !reflect.DeepEqual(vo, c.vo) {
+			t.Errorf("treegrid %s: VoiceOver %q, want %q", c.id, vo, c.vo)
+		}
+		if !reflect.DeepEqual(nvda, c.nvda) {
+			t.Errorf("treegrid %s: NVDA %q, want %q", c.id, nvda, c.nvda)
+		}
+	}
+	focus("src")
+	TakeAnnouncements(b)
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Tab")); !reflect.DeepEqual(nvda, []string{"src 4 KB", "tree view item", "focused", "expanded", "1 of 2", "level 1"}) {
+		t.Errorf("treegrid row, NVDA+Tab: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Numpad8")); !reflect.DeepEqual(nvda, []string{"Files", "table"}) {
+		t.Errorf("treegrid, NVDA+Numpad8: NVDA %q", nvda)
+	}
 }
 
 // An unnamed row is layout to NVDA: its first state change, focus staying

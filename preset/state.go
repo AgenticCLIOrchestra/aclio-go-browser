@@ -214,6 +214,11 @@ type FocusedElement struct {
 	// VoiceOver (aria-rowcount / aria-colcount when positive, else its
 	// grid's): VoiceOver says them as focus lands on it. 0 otherwise.
 	TableRows, TableColumns int `json:"-"`
+	// InTreeGrid is set by the session on a row of a treegrid when Context
+	// doesn't hold its ancestors (an object of NVDA's browse mode buffer,
+	// BrowseField.InTreeGrid): a tree view item to NVDA. A row whose
+	// Context has the treegrid is one without it.
+	InTreeGrid bool `json:"-"`
 	// Unfocused and Offscreen are set by the session for NVDAReportFocus,
 	// which speaks Chromium's focused and off screen states: Unfocused when
 	// the object isn't Chromium's focus (a navigator object NVDA+Numpad5
