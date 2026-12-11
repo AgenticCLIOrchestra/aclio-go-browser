@@ -297,6 +297,7 @@ const (
 	classEditorChunk
 	classToggleButton
 	classSwitch
+	classTreegrid
 )
 
 // devInfoMRO is each class's __mro__, by module and class name.
@@ -312,6 +313,7 @@ var devInfoMRO = func() map[devInfoClass][]string {
 		classEditorChunk:  join([]string{"NVDAObjects.IAccessible.ia2Web.EditorChunk"}, tail, base),
 		classToggleButton: join([]string{"NVDAObjects.IAccessible.chromium.ToggleButton"}, tail, base),
 		classSwitch:       join([]string{"NVDAObjects.IAccessible.ia2Web.Switch"}, tail, base),
+		classTreegrid:     join([]string{"NVDAObjects.IAccessible.ia2Web.Treegrid"}, tail, base),
 		// ia2Web.Editor(Ia2Web, documentBase.DocumentWithTableNavigation):
 		// C3 puts DocumentWithTableNavigation after NVDAObject.
 		classEditor: join([]string{"NVDAObjects.IAccessible.chromium.Editor", "NVDAObjects.IAccessible.ia2Web.Editor"},
@@ -712,13 +714,8 @@ func collectDevInfo(a *announcer, buf *vbuf, n int) (*devInfoObject, error) {
 			r = chromiumRole{"ROLE_SYSTEM_GROUPING", "IA2_ROLE_SECTION"} // kSectionWithoutName
 		}
 	case "row":
-		for p := node.parent; p >= 0; p = buf.nodes[p].parent {
-			if role := buf.nodes[p].field.Role; role == "treegrid" {
-				r.msaa = "ROLE_SYSTEM_OUTLINEITEM"
-				break
-			} else if role == "table" || role == "grid" {
-				break
-			}
+		if rowInTreeGrid(buf, n) { // NVDA's TREEVIEWITEM (NVDARoleName)
+			r.msaa = "ROLE_SYSTEM_OUTLINEITEM"
 		}
 	}
 	o.accRole, o.ia2Role = r.msaa, r.ia2
@@ -892,6 +889,8 @@ func collectDevInfo(a *announcer, buf *vbuf, n int) (*devInfoObject, error) {
 		o.pyClass = classEditorChunk
 	case toggle:
 		o.pyClass = classToggleButton
+	case key == "treegrid": // ia2Web's Treegrid overlay (ROLE_SYSTEM_OUTLINE, xml-roles treegrid): Role.TABLE
+		o.pyClass = classTreegrid
 	case r.msaa == "ROLE_SYSTEM_DOCUMENT" && key != "article", r.msaa == "ROLE_SYSTEM_APPLICATION", r.msaa == "ROLE_SYSTEM_DIALOG":
 		o.pyClass = classDocument
 	}

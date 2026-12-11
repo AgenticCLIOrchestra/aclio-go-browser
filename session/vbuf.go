@@ -675,8 +675,8 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 	for i := range b.nodes {
 		b.nodes[i].field.Nested = b.hasFieldAncestor(i) || (i != root && embeddedApp(b, i))
 		b.nodes[i].cat = preset.NVDABrowseCategory(set, b.nodes[i].field)
-		if voiceOver && voDateField(b.nodes[i].field) {
-			b.nodes[i].cat = preset.BrowseSingleLine
+		if voiceOver && (voDateField(b.nodes[i].field) || b.nodes[i].field.Role == "treegrid") {
+			b.nodes[i].cat = preset.BrowseSingleLine // a treegrid: one item, its selected item, to VoiceOver
 		}
 		// A <math> is NVDA's math marker (MathMLMath, ROLE_SYSTEM_EQUATION);
 		// to VoiceOver it is one item, read as "math" and its expression in
@@ -853,9 +853,15 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 		f.Content = f.Name // an embedded app's contents aren't its text; its name is (see embeddedApp)
 	}
 	// An interactive list box and a tree show only their selected item
-	// (gecko_ia2's renderSelectedItemOnly, getSelectedItem).
-	if (f.Role == "listbox" && !f.ReadOnly) || f.Role == "tree" || f.Role == "treegrid" {
+	// (gecko_ia2's renderSelectedItemOnly, getSelectedItem). A treegrid is
+	// a table to NVDA's buffer (gecko_ia2 makes it ROLE_SYSTEM_TABLE before
+	// that rule), its rows tree view items; VoiceOver's buffer keeps it as
+	// it was, one item showing its selected item.
+	if (f.Role == "listbox" && !f.ReadOnly) || f.Role == "tree" || (f.Role == "treegrid" && b.voiceOver) {
 		f.Content = selectedItemText(b, i)
+	}
+	if !b.voiceOver && f.Role == "row" {
+		f.InTreeGrid = rowInTreeGrid(b, i)
 	}
 	// A link with no name and no text, and an unlabelled graphic NVDA
 	// counts as interactive (in a link, or focusable), are named from a
@@ -871,6 +877,18 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 		}
 	}
 	return f
+}
+
+// rowInTreeGrid reports whether row i is a row of a treegrid: its nearest
+// table, grid or treegrid ancestor is a treegrid (Chromium's IsInTreeGrid,
+// ROLE_SYSTEM_OUTLINEITEM: a tree view item to NVDA).
+func rowInTreeGrid(b *vbuf, i int) bool {
+	for p := b.nodes[i].parent; p >= 0; p = b.nodes[p].parent {
+		if r := roleOfNode(b, p); slices.Contains(tableRoles, r) {
+			return r == "treegrid"
+		}
+	}
+	return false
 }
 
 // selectedItemText is the text of the item NVDA's buffer renders for list
@@ -1087,12 +1105,14 @@ func ariaDescribed(dom pageDOM, id int, description string) bool {
 // stackOf is node i's ancestors that NVDA announces as context when the
 // cursor enters them (containers, markers and table cells, clickable
 // elements: see clickableSpeech, and layout elements with an
-// aria-description, which NVDA says entering them), outermost first.
+// aria-description, which NVDA says entering them, and a treegrid's rows,
+// tree view items whose start says their expanded state and level),
+// outermost first.
 func (b *vbuf) stackOf(i int) []int {
 	var out []int
 	for p := b.nodes[i].parent; p >= 0; p = b.nodes[p].parent {
 		if c := b.nodes[p].cat; c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell || b.nodes[p].field.Clickable ||
-			(c == preset.BrowseLayout && b.nodes[p].field.DescriptionFromAria) {
+			(c == preset.BrowseLayout && (b.nodes[p].field.DescriptionFromAria || b.nodes[p].field.InTreeGrid)) {
 			out = append(out, p)
 		}
 		if p == b.root {

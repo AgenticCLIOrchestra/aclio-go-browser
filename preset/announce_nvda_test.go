@@ -94,6 +94,19 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("generic"), ChromeRole: "MathMLMath", Name: ptr("y")}, []string{"y", "math"}},
 		{&FocusedElement{Role: ptr("math"), Name: ptr("E equals m c squared"), AXState: AXState{MathGraphic: true}}, []string{"E equals m c squared", "graphic"}},
 		{&FocusedElement{Role: ptr("math"), Name: ptr("a plus b"), MathSpeech: []string{"a plus b"}}, []string{"a plus b", "math", "a plus b"}},
+		// A treegrid is a table to NVDA (ia2Web's Treegrid overlay); its
+		// row a tree view item (Chromium's ROLE_SYSTEM_OUTLINEITEM), its
+		// role unspoken when named, through a row group too. A row of a
+		// table or grid stays a row, even inside a treegrid's cell.
+		{&FocusedElement{Role: ptr("treegrid"), Name: ptr("Files")}, []string{"Files", "table"}},
+		{&FocusedElement{Role: ptr("row"), Name: ptr("src"), NodeID: 30, AXState: AXState{Level: ptr(1), Expanded: ptr(true)}, NVDAPosInSet: 1, NVDASetSize: 2,
+			Context: []ContextItem{{Role: "treegrid", Name: "Files"}}}, []string{"Files", "table", "level 1", "src", "expanded", "1 of 2"}},
+		{&FocusedElement{Role: ptr("row"), Name: ptr("lib"), NodeID: 31, AXState: AXState{Expanded: ptr(false)},
+			Context: []ContextItem{{Role: "treegrid", Name: "Files"}, {Role: "rowgroup"}}}, []string{"Files", "table", "lib", "collapsed"}},
+		{&FocusedElement{Role: ptr("row"), Name: ptr(""), NodeID: 32, Context: []ContextItem{{Role: "treegrid"}}}, []string{"table", "tree view item"}},
+		{&FocusedElement{Role: ptr("row"), Name: ptr("Ann"), NodeID: 33, Context: []ContextItem{{Role: "grid", Name: "People"}}}, []string{"People", "table", "Ann", "row"}},
+		{&FocusedElement{Role: ptr("row"), Name: ptr("x"), NodeID: 34, Context: []ContextItem{{Role: "treegrid", Name: "Files"}, {Role: "row"}, {Role: "gridcell"}, {Role: "table", Name: "Inner"}}},
+			[]string{"Files", "table", "cell", "Inner", "table", "x", "row"}},
 	} {
 		if got := AnnounceNVDA(nil, nil, c.fe, nil); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("AnnounceNVDA(%s) = %q, want %q", deref(c.fe.Name), got, c.want)
@@ -351,6 +364,31 @@ func TestAnnounceNVDAContext(t *testing.T) {
 	pause.NVDAFocus = &FocusedElement{Role: ptr("button"), Name: ptr("pause"), NodeID: 61, Context: play.NVDAFocus.Context}
 	if got, want := AnnounceNVDA(nil, nil, &pause, &play), []string{"pause"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("play pressed = %q, want %q", got, want)
+	}
+
+	// A treegrid entered is a table (ia2Web's Treegrid), named, with no
+	// size (rowCount and columnCount are for a query only); its rows are
+	// tree view items, never presented as focus ancestors. Its active
+	// descendant row is one too, the treegrid being the focus.
+	tg := []ContextItem{{Role: "main"}, {Role: "treegrid", Name: "Files"}}
+	src := &FocusedElement{Role: ptr("row"), Name: ptr("src"), NodeID: 70, Context: tg, NVDAPosInSet: 1, NVDASetSize: 2,
+		AXState: AXState{Expanded: ptr(true), Level: ptr(1)}}
+	if got, want := AnnounceNVDA(nil, nil, src, nil), []string{"main landmark", "Files", "table", "level 1", "src", "expanded", "1 of 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into a treegrid = %q, want %q", got, want)
+	}
+	cellIn := &FocusedElement{Role: ptr("gridcell"), Name: ptr("2 KB"), NodeID: 71,
+		Context: append(slices.Clone(tg), ContextItem{Role: "row", Name: "src", State: AXState{Expanded: ptr(true)}})}
+	if got, want := AnnounceNVDA(nil, nil, cellIn, src), []string{"2 KB"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("row to its cell = %q, want %q", got, want)
+	}
+	owner := &FocusedElement{Role: ptr("treegrid"), Name: ptr("Files"), NodeID: 72, Context: []ContextItem{{Role: "main"}},
+		ActiveDescendant: &ActiveDescendant{Role: ptr("row"), Name: ptr("lib"), NodeID: 73, AXState: AXState{Expanded: ptr(false)}}}
+	if got, want := AnnounceNVDA(nil, nil, owner, nil), []string{"main landmark", "Files", "table", "lib", "collapsed"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("treegrid with an active descendant row = %q, want %q", got, want)
+	}
+	if got, want := NVDAReportFocus(nil, nil, &FocusedElement{Role: ptr("treegrid"), Name: ptr("Files"), TableRows: 3, TableColumns: 2}),
+		[]string{"Files", "table", "focused", "with 3 rows and 2 columns"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA+Tab on a treegrid = %q, want %q", got, want)
 	}
 }
 
@@ -636,6 +674,29 @@ func TestAnnounceNVDATreeLevel(t *testing.T) {
 		if got, want := AnnounceNVDA(nil, &off, item(3, 2, "a.go"), item(2, 1, "lib")), []string{"a.go"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("%s, position info off = %q, want %q", role, got, want)
 		}
+	}
+	// A treegrid's row is a tree view item to NVDA: its level first when it
+	// changed (oldTreeLevel), last when it didn't, NVDATreeLevelAfter
+	// keeping it. A table's row has its level last always.
+	files := []ContextItem{{Role: "treegrid", Name: "Files"}}
+	row := func(id, level int, name string, ctx []ContextItem) *FocusedElement {
+		return &FocusedElement{Role: ptr("row"), Name: ptr(name), NodeID: id, AXState: AXState{Level: ptr(level)}, Context: ctx}
+	}
+	if got, want := AnnounceNVDA(nil, nil, row(2, 1, "lib", files), row(1, 1, "src", files)), []string{"lib", "level 1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("treegrid row, same level = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, nil, row(3, 2, "a.go", files), row(2, 1, "lib", files)), []string{"level 2", "a.go"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("treegrid row, deeper = %q, want %q", got, want)
+	}
+	if got := NVDATreeLevelAfter(nil, row(3, 2, "a.go", files), ptr(1)); got == nil || *got != 2 {
+		t.Errorf("treegrid row: tree level after = %v, want 2", got)
+	}
+	grid := []ContextItem{{Role: "grid", Name: "People"}}
+	if got, want := AnnounceNVDA(nil, nil, row(5, 2, "Ann", grid), row(4, 1, "Bob", grid)), []string{"Ann", "row", "level 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("grid row = %q, want %q", got, want)
+	}
+	if got := NVDATreeLevelAfter(nil, row(5, 2, "Ann", grid), ptr(1)); got == nil || *got != 1 {
+		t.Errorf("grid row: tree level after = %v, want 1", got)
 	}
 }
 

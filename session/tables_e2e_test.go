@@ -75,4 +75,39 @@ func TestE2EBrowseTableCells(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("ArrowUp")); !reflect.DeepEqual(nvda, []string{"3"}) {
 		t.Errorf("headers and coordinates off: NVDA %q, want 3", nvda)
 	}
+
+	// A treegrid is a table in NVDA's buffer (gecko_ia2 makes it
+	// ROLE_SYSTEM_TABLE before rendering only its selected item): its size,
+	// its cells' places, "out of table", table navigation and T. Its rows
+	// are tree view items, whose start says expanded or collapsed and the
+	// level. F skips it.
+	d := preset.NVDADefaults()
+	SetNVDASettings(b, &d)
+	do(t, b, js(`document.body.innerHTML = '<p>Before</p><table role="treegrid" aria-label="Files">'
+		+ '<thead><tr><th>Name</th><th>Size</th></tr></thead><tbody>'
+		+ '<tr role="row" tabindex="0" aria-level="1" aria-posinset="1" aria-setsize="2" aria-expanded="true"><td role="gridcell">src</td><td role="gridcell">4 KB</td></tr>'
+		+ '<tr role="row" tabindex="-1" aria-level="2" aria-posinset="1" aria-setsize="1"><td role="gridcell">lib</td><td role="gridcell">2 KB</td></tr>'
+		+ '<tr role="row" tabindex="-1" aria-level="1" aria-posinset="2" aria-setsize="2" aria-expanded="false"><td role="gridcell">docs</td><td role="gridcell">1 KB</td></tr>'
+		+ '</tbody></table><p>After</p>'`))
+	browseStep(t, b, press("Control+Home"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"ArrowDown", []string{"table", "with 4 rows and 2 columns", "Files", "row 1", "column 1", "Name"}},
+		{"ArrowDown", []string{"column 2", "Size"}},
+		{"ArrowDown", []string{"expanded", "level 1", "row 2", "Name", "column 1", "src"}},
+		{"ArrowDown", []string{"Size", "column 2", "4 KB"}},
+		{"ArrowDown", []string{"level 2", "row 3", "Name", "column 1", "lib"}},
+		{"Control+Alt+ArrowRight", []string{"Size", "column 2", "2 KB"}},
+		{"Control+Alt+ArrowDown", []string{"collapsed", "level 1", "row 4", "1 KB"}},
+		{"Control+Alt+ArrowUp", []string{"level 2", "row 3", "2 KB"}},
+		{"Control+End", []string{"out of table", "After"}},
+		{"Shift+t", []string{"Files", "table", "with 4 rows and 2 columns", "row 1", "column 1", "Name"}},
+		{"f", []string{"no next form field"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("treegrid, %s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
 }

@@ -24,6 +24,7 @@ func TestE2ENVDADevInfo(t *testing.T) {
 <p><a href="#end" target="_self">Jump</a></p>
 <p><label for="who">Name</label> <input id="who" name="who" required></p>
 <p><input type="checkbox" id="cb"></p>
+<table role="treegrid" aria-label="Files" id="tg" tabindex="-1"><tr role="row" id="src" tabindex="-1" aria-level="1" aria-expanded="true"><td role="gridcell">src</td></tr></table>
 <p id="end">End</p>`), "/")
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	type check struct {
@@ -48,6 +49,15 @@ func TestE2ENVDADevInfo(t *testing.T) {
 		}},
 		{"#cb", []string{
 			"role: CHECKBOX", "IAccessible2 attributes: 'display:inline-block;tag:input;checkable:true;id:cb;'",
+		}},
+		// A treegrid is ia2Web's Treegrid, a TABLE; its row a TREEVIEWITEM
+		// (Chromium's ROLE_SYSTEM_OUTLINE, ROLE_SYSTEM_OUTLINEITEM).
+		{"#tg", []string{
+			"name: 'Files'", "role: TABLE", "Python object: <NVDAObjects.IAccessible.ia2Web.Treegrid object at 0x000001F2C3D4E5F0>",
+			"IAccessible accRole: ROLE_SYSTEM_OUTLINE",
+		}},
+		{"#src", []string{
+			"name: 'src'", "role: TREEVIEWITEM", "IAccessible accRole: ROLE_SYSTEM_OUTLINEITEM",
 		}},
 		{"#who", []string{
 			"name: 'Name'", "role: EDITABLETEXT", "states: FOCUSED, REQUIRED, FOCUSABLE, EDITABLE",

@@ -70,6 +70,13 @@ func TestAnnounceNVDAGridCell(t *testing.T) {
 	if got, want := AnnounceNVDA(nil, nil, head, nil), []string{"Age", "column header", "row 1", "column 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("column header: %q, want %q", got, want)
 	}
+	// A treegrid's cell: the treegrid entered as a table, its row (a tree
+	// view item) not presented, the cell's place said.
+	tgCell := gridCell(8, 300, 2, 1, "a.go", "Name")
+	tgCell.Context = []ContextItem{{Role: "treegrid", Name: "Files"}, {Role: "row", Name: "a.go 2 KB", State: AXState{Level: ptr(2)}}}
+	if got, want := AnnounceNVDA(nil, nil, tgCell, nil), []string{"Files", "table", "a.go", "row 2", "Name", "column 1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("treegrid cell: %q, want %q", got, want)
+	}
 	// VoiceOver words it its own way (see TestAnnounceVoiceOverTableCell).
 	if got, want := Announce(age, ann, ""), []string{"30", "Age", "row 2, column 2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("VoiceOver: %q, want %q", got, want)

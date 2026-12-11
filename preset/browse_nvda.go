@@ -58,6 +58,10 @@ type BrowseField struct {
 	// InMenu is set when its nearest named ancestor is a menu: a menuitem
 	// there that opens a popup is VoiceOver's "submenu".
 	InMenu bool
+	// InTreeGrid is set for a row whose table is a treegrid: a tree view
+	// item to NVDA (Chromium's ROLE_SYSTEM_OUTLINEITEM), whose start says
+	// whether it is expanded or collapsed and its level (NVDABrowseEnter).
+	InTreeGrid bool
 }
 
 // BrowseCategory is how NVDA presents a field in browse mode.
@@ -102,7 +106,7 @@ const (
 // date, time or colour input with its Chromium role (nvdaInputRoles), so
 // it is worded as on focus, and a <math> with its own (MathMLMath).
 func browseElement(f BrowseField) element {
-	e := element{role: f.Role, name: f.Name, value: f.Value, description: f.Description, state: f.AXState}
+	e := element{role: f.Role, name: f.Name, value: f.Value, description: f.Description, state: f.AXState, inTreeGrid: f.InTreeGrid}
 	if _, ok := nvdaInputRoles[f.ChromeRole]; ok || f.ChromeRole == "MathMLMath" {
 		e.chromeRole = f.ChromeRole
 	}
@@ -385,10 +389,22 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	// A field NVDA doesn't announce still says its aria-description as the
 	// cursor enters it, with reportAriaDescription (speech's
 	// _reportDescriptionAsAnnotation).
+	var out []string
 	if set.ReportAriaDescription && f.DescriptionFromAria {
-		return appendNonEmpty(nil, description)
+		out = appendNonEmpty(out, description)
 	}
-	return nil
+	// A tree view item (a treegrid's row) then says whether it is expanded
+	// or collapsed, and its level, without its role (getControlFieldSpeech's
+	// special case for TREEVIEWITEM, its level not gated by any setting).
+	if r.kind == "TREEVIEWITEM" {
+		if f.Expanded != nil {
+			out = append(out, nvdalocale.T(loc, "", map[bool]string{true: "expanded", false: "collapsed"}[*f.Expanded]))
+		}
+		if f.Level != nil {
+			out = append(out, levelNVDA(loc, *f.Level))
+		}
+	}
+	return out
 }
 
 // NVDABrowseExit is what NVDA says when the reading cursor leaves f in browse
@@ -461,7 +477,7 @@ func NVDAMenuFocus(fe *FocusedElement) bool {
 	}
 	e := elementOf(fe)
 	if ad := fe.ActiveDescendant; ad != nil && !ad.Missing {
-		e = descendantOf(ad)
+		e = descendantNVDA(fe, ad)
 	}
 	if e.ignored {
 		return false

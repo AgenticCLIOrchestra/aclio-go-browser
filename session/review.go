@@ -973,7 +973,7 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	}
 	state := f.AXState
 	state.SamePage = false // a browse mode buffer's, which objects don't have
-	fe := &preset.FocusedElement{Name: &name, AXState: state, NodeID: buf.nodes[n].ax.BackendNodeID}
+	fe := &preset.FocusedElement{Name: &name, AXState: state, NodeID: buf.nodes[n].ax.BackendNodeID, InTreeGrid: f.InTreeGrid}
 	// Its position: Chromium's, which NVDA reads (not with the mouse).
 	fe.NVDAPosInSet, fe.NVDASetSize = bufNVDAPosition(buf, n)
 	if role != "" {

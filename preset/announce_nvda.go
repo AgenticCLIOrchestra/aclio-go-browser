@@ -62,7 +62,11 @@ var nvdaRoles = map[string]nvdaRole{
 	"tablist": {"TABCONTROL", "tab control"}, "tabpanel": {"PROPERTYPAGE", "property page"},
 	"textbox": {"EDITABLETEXT", "edit"}, "toolbar": {"TOOLBAR", "tool bar"},
 	"tooltip": {"TOOLTIP", "tool tip"}, "tree": {"TREEVIEW", "tree view"},
-	"treegrid": {"TREEVIEW", "tree view"}, "treeitem": {"TREEVIEWITEM", "tree view item"},
+	// A treegrid is a table to NVDA: Chromium's ROLE_SYSTEM_OUTLINE with
+	// xml-roles treegrid, which ia2Web's Treegrid overlay makes Role.TABLE
+	// (and gecko_ia2's buffer ROLE_SYSTEM_TABLE, before anything else). Its
+	// rows are tree view items (roleOfNVDA, treeGridRowNVDA).
+	"treegrid": {"TABLE", "table"}, "treeitem": {"TREEVIEWITEM", "tree view item"},
 	// Not ARIA roles: an <iframe> (Chrome's IA2_ROLE_INTERNAL_FRAME) and the
 	// document inside it, as the session names them in browse fields and
 	// focus context.
@@ -191,6 +195,12 @@ func roleOfNVDA(e element) nvdaRole {
 		case "Iframe":
 			return nvdaRoles["iframe"]
 		}
+	}
+	// A row of a treegrid: Chromium's ROLE_SYSTEM_OUTLINEITEM, with no IA2
+	// role (ax_platform_node_win.cc's MSAARole, IsInTreeGrid), which NVDA's
+	// IAccessibleHandler makes Role.TREEVIEWITEM.
+	if e.role == "row" && e.inTreeGrid {
+		return nvdaRoles["treeitem"]
 	}
 	if e.role == "button" {
 		switch {
@@ -349,7 +359,7 @@ func reportFocusElement(cur *FocusedElement) (element, bool) {
 	}
 	e := elementOf(cur)
 	if ad := cur.ActiveDescendant; ad != nil {
-		if d := descendantOf(ad); !d.ignored {
+		if d := descendantNVDA(cur, ad); !d.ignored {
 			e = d
 		}
 	}
@@ -522,7 +532,7 @@ func cellStateBefore(s NVDASettings, cur, prev *FocusedElement) NVDATableCellSta
 	}
 	_, _, st = focusCellNVDA(nil, s, elementOf(prev), st)
 	if ad := prev.ActiveDescendant; ad != nil {
-		_, _, st = focusCellNVDA(nil, s, descendantOf(ad), st)
+		_, _, st = focusCellNVDA(nil, s, descendantNVDA(prev, ad), st)
 	}
 	return st
 }
@@ -586,7 +596,7 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 		add(announceElementNVDA(loc, s, now, before, &sp.cell))
 		if ad := cur.ActiveDescendant; ad != nil {
 			enter(ad.Context)
-			add(announceElementNVDA(loc, s, descendantOf(ad), &now, &sp.cell))
+			add(announceElementNVDA(loc, s, descendantNVDA(cur, ad), &now, &sp.cell))
 		}
 		sp.ancestors = NVDAAncestorStates{}
 		return sp
@@ -614,17 +624,17 @@ func speechNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev *FocusedElemen
 		var was *element
 		var wasCtx []ContextItem
 		if pad != nil {
-			b := descendantOf(pad)
+			b := descendantNVDA(prev, pad)
 			was, wasCtx = &b, pad.Context
 		}
 		enter(enteredContextNVDA(ad.Context, wasCtx))
-		add(announceElementNVDA(loc, s, descendantOf(ad), was, &sp.cell))
+		add(announceElementNVDA(loc, s, descendantNVDA(cur, ad), was, &sp.cell))
 	default:
 		said, anc.Descendant, cached = ancestorStatesNVDA(loc, s, ad.Context, pad.Context, anc.Descendant, anc.DescendantCached)
 		for _, items := range said {
 			add(items)
 		}
-		a, b := descendantOf(ad), descendantOf(pad)
+		a, b := descendantNVDA(cur, ad), descendantNVDA(prev, pad)
 		items, c := changedItemsNVDA(loc, s, a, b, cachedAt(cached, 0))
 		anc.DescendantCached = setCachedAt(cached, 0, c)
 		add(append(nameChangeNVDA(a, b), items...))
@@ -693,6 +703,7 @@ func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []Cont
 			break
 		}
 		e, b := element{role: c.Role, state: c.State}, element{role: p.Role, state: p.State}
+		e.inTreeGrid, b.inTreeGrid = treeGridRowNVDA(c.Role, cur[:len(cur)-i]), treeGridRowNVDA(p.Role, prev[:len(prev)-i])
 		b, heard, after := stateChangeNVDA(loc, s, e, b, cachedAt(cached, i))
 		cached = setCachedAt(cached, i, after)
 		if !heard {
@@ -727,6 +738,18 @@ func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []Cont
 	}
 	slices.Reverse(out)
 	return out, had, cached
+}
+
+// descendantNVDA is fe's active descendant ad as NVDA sees it
+// (descendantOf): a row of a treegrid, fe or one of its ancestors or ad's,
+// is a tree view item.
+func descendantNVDA(fe *FocusedElement, ad *ActiveDescendant) element {
+	e := descendantOf(ad)
+	if fe != nil {
+		ctx := append(slices.Clone(fe.Context), ContextItem{Role: deref(fe.Role)})
+		e.inTreeGrid = treeGridRowNVDA(e.role, append(ctx, ad.Context...))
+	}
+	return e
 }
 
 // contextElement is ancestor c as an element.
@@ -881,7 +904,7 @@ func NVDATreeLevelAfter(s *NVDASettings, cur *FocusedElement, last *int) *int {
 	}
 	update(elementOf(cur))
 	if ad := cur.ActiveDescendant; ad != nil && !ad.Missing && !ad.Ignored {
-		update(descendantOf(ad))
+		update(descendantNVDA(cur, ad))
 	}
 	return last
 }

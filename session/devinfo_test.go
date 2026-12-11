@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // Python's repr of a string, as NVDA's devInfo prints names and values.
@@ -109,6 +111,24 @@ func TestDevInfoLines(t *testing.T) {
 	entry := devInfoLogEntry("12:34:56.789", got[:2])
 	if want := "INFO - globalCommands.GlobalCommands.script_navigatorObject_devInfo (12:34:56.789) - MainThread (7316):\nDeveloper info for navigator object:\nname: 'Bold'\nrole: TOGGLEBUTTON\n"; entry != want {
 		t.Errorf("devInfoLogEntry = %q, want %q", entry, want)
+	}
+
+	// A treegrid: ia2Web's Treegrid overlay, role TABLE (Chromium's
+	// ROLE_SYSTEM_OUTLINE); its row a TREEVIEWITEM (ROLE_SYSTEM_OUTLINEITEM).
+	files, src := "Files", "src"
+	treegrid, row := "treegrid", "row"
+	tg := devInfoLines(&devInfoObject{name: &files, role: preset.NVDARoleName(&preset.FocusedElement{Role: &treegrid}),
+		pyClass: classTreegrid, accRole: "ROLE_SYSTEM_OUTLINE"})
+	if tg[1] != "role: TABLE" || !strings.HasPrefix(tg[8], "Python class mro: (<class 'NVDAObjects.IAccessible.ia2Web.Treegrid'>, <class 'NVDAObjects.IAccessible.ia2Web.Ia2Web'>,") {
+		t.Errorf("treegrid: %q, %q", tg[1], tg[8])
+	}
+	r := devInfoLines(&devInfoObject{name: &src, role: preset.NVDARoleName(&preset.FocusedElement{Role: &row, InTreeGrid: true}),
+		accRole: "ROLE_SYSTEM_OUTLINEITEM"})
+	if r[1] != "role: TREEVIEWITEM" {
+		t.Errorf("treegrid row: %q", r[1])
+	}
+	if got := preset.NVDARoleName(&preset.FocusedElement{Role: &row, Context: []preset.ContextItem{{Role: "table"}}}); got != "TABLEROW" {
+		t.Errorf("table row: %q, want TABLEROW", got)
 	}
 }
 
