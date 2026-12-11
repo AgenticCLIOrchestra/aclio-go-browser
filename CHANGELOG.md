@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.267.1] - 2026-12-11
+
+### Fixed
+- Windows OCR's automatic refresh of NVDA+R's Result speaks only the text inserted, as NVDA's LiveText does with its default diff, where it spoke every whole line not in the old result: "busy" when "Status: idle" becomes "Status: busy", nothing when "Items: 4" becomes "Items: 5" (a one-character insert, dropped as a typed character), a new line whole
+  - `recogNewLines` (`session/recog.go`) is `diffHandler.DiffMatchPatch.diff`: a character diff of the old and new text, as `fast_diff_match_patch.diff` runs it with its defaults (Google diff-match-patch's `diff_main` with no time limit and line mode, then `diff_cleanupSemantic`; ported to Go in `session/chardiff.go`, no new dependency), of which only the inserted pieces are kept, a newline added to each lacking one, split as `str.splitlines` splits, lines empty or only spaces left out. `recogLiveText` still drops a single line of one character (stripped), as `LiveText._monitor` does
+  - NVDA's `terminals.diffAlgo` setting isn't simulated; its default, auto, is the character diff. VoiceOver is unchanged: NVDA+R is NVDA's own
+- New cases in `TestRecogLiveText` (a line changed in part, a one-character change, a new line, a reordering) and the new `TestDMPDiff` (diff-match-patch's own test vectors) and `TestPySplitLines` cover it; `TestE2ENVDAOcrSettings` now expects "see you" when "Bob: hello" becomes "Bob: see you". The README's OCR paragraph and `agent/SCREEN_READER.md` are updated
+
 ## [0.267.0] - 2026-12-11
 
 ### Added

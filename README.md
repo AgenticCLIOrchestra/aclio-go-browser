@@ -1197,10 +1197,14 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
     toggleAutomaticRefreshOfRecogResult in the Result schedules a recognition, on or off: turned on, it is recognised
     again from then on, but LiveText only watches from its next focus, so nothing new is spoken until then; turned
     off, the one scheduled still runs, and LiveText, still watching, speaks what NVDA+F5 then brings.
-  - New lines are lines of the new result that weren't in the old one, each old line matching one new line at most.
-    NVDA's LiveText diffs the texts character by character (`diff_match_patch`) and speaks the inserted text line by
-    line, so where a line only changed in part NVDA speaks the inserted part ("busy" for "Status: idle" becoming
-    "Status: busy"), the simulation the whole line. As the text comes from Chromium's text boxes (below), automatic
+  - The new text is found as NVDA's LiveText finds it with its default diff (`diffHandler.DiffMatchPatch`): the old
+    and new results are diffed character by character (Google diff-match-patch's `diff_main` with no time limit and
+    line mode, then `diff_cleanupSemantic`, as `fast_diff_match_patch.diff` runs them; a Go port in
+    `session/chardiff.go`), and only the inserted text is spoken, line by line, lines empty or only spaces left out.
+    A line changed in part speaks the inserted part ("busy" for "Status: idle" becoming "Status: busy"), a new line
+    the whole line, and a single inserted line of one character nothing ("Items: 4" becoming "Items: 5"). NVDA's
+    `terminals.diffAlgo` setting (Advanced panel) isn't simulated: its default, auto, is the character diff. As the
+    text comes from Chromium's text boxes (below), automatic
     refresh follows the page's text changing inside the rectangle (a chat's new message, a status), not text drawn
     in a canvas or an image. The rectangle stays the one NVDA+R captured: a box that grows has its new lines past it
     left out, as on screen.

@@ -126,17 +126,20 @@ func TestRecogResultUnits(t *testing.T) {
 	}
 }
 
-// LiveText speaks a refreshed result's new lines: those not in the old text
-// (an old line matching one new line at most), blank ones left out, and
-// nothing for a single new line of one character.
+// LiveText speaks a refreshed result's new text as NVDA's DiffMatchPatch
+// gives it: the text a character diff finds inserted, line by line, blank
+// lines left out, and nothing for a single line of one character.
 func TestRecogLiveText(t *testing.T) {
 	for _, c := range []struct {
 		old, cur string
 		want     []string
 	}{
 		{"Alice: hi\n", "Alice: hi\nBob: hello\n", []string{"Bob: hello"}},
-		{"Status: idle\n", "Status: busy\n", []string{"Status: busy"}},
-		{"a b\nc d\n", "c d\na b\n", nil},
+		{"Status: idle\n", "Status: busy\n", []string{"busy"}},             // only the inserted text
+		{"Items: 4\n", "Items: 5\n", nil},                                  // a one-character insert
+		{"Bob: hello\n", "Bob: see you\n", []string{"see you"}},            // semantic cleanup: one insert
+		{"Alice: hi\n", "Carol: bye\nAlice: hi\n", []string{"Carol: bye"}}, // a new line, whole
+		{"a b\nc d\n", "c d\na b\n", []string{"c d", "a b"}},               // semantic cleanup: all replaced
 		{"ok\n", "ok\nok\n", []string{"ok"}},
 		{"one\n", "one\n\n", nil},
 		{"Count: 9\n", "Count: 9\n7\n", nil}, // one character: taken for a typed one

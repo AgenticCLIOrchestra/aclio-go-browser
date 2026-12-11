@@ -533,7 +533,8 @@ read from pixels: text inside images, canvas or SVG drawings isn't
 recognised (a Result reading "blank" over an image doesn't prove a real OCR
 would find nothing). With Windows OCR's automatic refresh on, the Result is
 recognised again after each of your later actions (a wait included) while it
-has the focus, its new lines spoken, which is how a user follows text that
+has the focus, the text inserted spoken (only "busy" when "Status: idle"
+becomes "Status: busy"), which is how a user follows text that
 changes in the box; NVDA+F5 then only says it is already automatically
 updated. With automatic say all on result on, NVDA+R reads the whole Result
 after its first line. VoiceOver has no such key.

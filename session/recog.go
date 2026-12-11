@@ -654,31 +654,36 @@ func recogOnResult(a *announcer, d *recogDoc, res *recogResult, err error) bool 
 	return true
 }
 
-// recogNewLines are the lines of the new text that aren't in the old one
-// (each old line matching one new line at most), blank ones left out: what
-// LiveText's diff gives as new text, a line at a time.
+// recogNewLines is LiveText's new text, as diffHandler.DiffMatchPatch.diff
+// gives it (LiveText.diffAlgo, prefer_dmp, with terminals.diffAlgo's default):
+// a character diff of the old text and the new one (chardiff.go), of which
+// only the inserted pieces are kept, each ending in a newline (one added if
+// it ends in neither "\n" nor "\r"), split into lines (str.splitlines), lines
+// empty or only spaces left out. A line changed in part gives the text
+// inserted into it ("busy" for "Status: idle" becoming "Status: busy").
 func recogNewLines(old, cur []rune) []string {
-	count := map[string]int{}
-	for _, l := range strings.Split(string(old), "\n") {
-		count[l]++
-	}
 	var out []string
-	for _, l := range strings.Split(string(cur), "\n") {
-		if count[l] > 0 {
-			count[l]--
+	for _, d := range dmpCleanupSemantic(dmpDiffMain(old, cur, true)) {
+		if d.op != dmpInsert {
 			continue
 		}
-		if strings.TrimSpace(l) != "" {
-			out = append(out, l)
+		text := string(d.text)
+		if !strings.HasSuffix(text, "\n") && !strings.HasSuffix(text, "\r") {
+			text += "\n"
+		}
+		for _, l := range pySplitLines(text) {
+			if l != "" && !pyIsSpace(l) {
+				out = append(out, l)
+			}
 		}
 	}
 	return out
 }
 
 // recogLiveText speaks the Result document's new text as LiveText._monitor
-// does, with presentation.reportDynamicContentChanges on: each new line
-// (speech.speakText), except a single new line of one character (stripped),
-// taken for a typed character.
+// does, with presentation.reportDynamicContentChanges on: each line of the
+// text inserted (recogNewLines, speech.speakText), except a single line of
+// one character (stripped), taken for a typed character.
 func recogLiveText(a *announcer, old, res *recogResult) {
 	if !a.nvda.settings.ReportDynamicContentChanges {
 		return
