@@ -496,6 +496,16 @@ which would open a message window over the dialog, isn't simulated
 there). NVDA+Space and the browse mode keys do nothing there. The Result
 document of NVDA+R (below) is not one.
 
+NVDA+B reads every object of the active window, as a say all: in NVDA's own
+windows, a JavaScript dialog or the Open dialog, the window and then its
+controls in order (a message box's text, then its buttons), as a blind user
+reads a whole dialog; on a page, the page's document and its objects in
+order (Chrome's own toolbars and tabs aren't simulated). It speaks in
+on-demand speech mode too. On a page NVDA's navigator object moves along, so
+NVDA+Numpad5 afterwards says the last object read. Like any say all, the next
+key in the same batch cuts it off, and in off or beeps speech mode it stalls
+after the first object (silent, or one beep). VoiceOver hears none of it.
+
 NVDA+R recognises the text of NVDA's navigator object, as NVDA's Windows OCR
 does, the blind user's fallback for unlabelled icons and text in pictures:
 "Recognizing", then NVDA's own "Result" document gets the focus ("Result",

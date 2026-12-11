@@ -54,10 +54,9 @@ import (
 //     left and applications in both channels) and its name is said; every
 //     audio session is stereo, so no warning follows.
 //
-// NVDA+B (speakForeground) reads every object in the foreground window,
-// Chrome's own toolbars and tabs included, which the simulation doesn't
-// have: it isn't simulated. NVDA+Control+Escape (toggleScreenCurtain)
-// is in screencurtain.go.
+// NVDA+B (speakForeground), say all over the foreground window's objects,
+// is in foreground.go. NVDA+Control+Escape (toggleScreenCurtain) is in
+// screencurtain.go.
 
 // clock is the time NVDA+F12 reports (time.Now; tests replace it).
 var clock = time.Now

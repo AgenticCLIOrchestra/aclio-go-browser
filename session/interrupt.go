@@ -107,6 +107,7 @@ func startBatch(a *announcer) {
 	if a.nvda != nil {
 		a.nvda.sayAllMark = nil // say all before the batch was heard
 		a.nvda.fieldSayAllMark, a.nvda.fieldSayAllCut = nil, false
+		a.nvda.objSayAllMark = nil
 		a.nvda.sayAllChunks = nil
 	}
 }
@@ -199,6 +200,13 @@ func stopSayAll(a *announcer) {
 			st.fieldSayAllCut = true // the key came during say all (see pressInField)
 		}
 		st.fieldSayAllMark = nil
+	}
+	// And a say all over objects (NVDA+B): the navigator object goes back.
+	if st := a.nvda; st != nil && st.objSayAllMark != nil {
+		if m := st.objSayAllMark; a.batching && m.said >= a.batchFrom {
+			restoreObjSayAll(st, m)
+		}
+		st.objSayAllMark = nil
 	}
 }
 
@@ -312,7 +320,8 @@ func sayAllLiveAt(a *announcer, assertive bool) (int, bool) {
 func sayAllPending(a *announcer) bool {
 	st := a.nvda
 	return st != nil && (st.sayAllMark != nil && st.sayAllMark.said >= a.batchFrom ||
-		st.fieldSayAllMark != nil && st.fieldSayAllMark.said >= a.batchFrom)
+		st.fieldSayAllMark != nil && st.fieldSayAllMark.said >= a.batchFrom ||
+		st.objSayAllMark != nil && st.objSayAllMark.said >= a.batchFrom)
 }
 
 // sayAllBuffered is how many reading chunks say all queues ahead of the one

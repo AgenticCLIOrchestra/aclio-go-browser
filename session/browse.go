@@ -198,6 +198,9 @@ type nvdaState struct {
 	// fieldSayAllMark is where the last say all in a focused field started
 	// (see sayallfocus.go), likewise.
 	fieldSayAllMark *fieldSayAllMark
+	// objSayAllMark is where the last say all over objects (NVDA+B)
+	// started (see foreground.go), likewise.
+	objSayAllMark *objSayAllMark
 	// fieldSayAllCut is set when the key the field gets now came during a
 	// say all in it (cutOffForKey), for skim reading (see pressInField).
 	fieldSayAllCut bool
@@ -1649,6 +1652,17 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		return false, nil, nil // a desktop-only key, unbound in the laptop layout
 	}
+	// NVDA+B (speakForeground), a global command: say all over the
+	// foreground window's objects, in every mode and in NVDA's own windows,
+	// which read their own (see foreground.go). A user binding of the key
+	// goes the normal way.
+	if _, bound := boundScript(st, pressed); !bound && gestureID(k) == gestureID(parseKey("NVDA+b")) && a.cdp != nil {
+		msg, err := speakForegroundKey(a, st)
+		if err != nil {
+			return true, nil, err
+		}
+		return handled(msg)
+	}
 	// NVDA's math interaction has its keys while it is on (see math.go);
 	// its other keys find no browse mode document around NVDA's focus, its
 	// math object, so they go on as in focus mode.
@@ -1919,7 +1933,13 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		sayNVDA(a, cycleSoundSplit(localeOf(a), st))
 		return handled("NVDA moved on to its next sound split mode (which stereo channels NVDA and other programs play in); nothing on the page changes. The key didn't reach the page.")
 	case gestureID(parseKey("NVDA+b")):
-		return handled("NVDA command not simulated: NVDA+B reads every object in the browser window, Chrome's own toolbars and tabs included, which the simulation doesn't have. Nothing happened, and the key didn't reach the page.")
+		// Here with no page, or with a user binding of the key that ran
+		// nothing (see foreground.go).
+		msg, err := speakForegroundKey(a, st)
+		if err != nil {
+			return true, nil, err
+		}
+		return handled(msg)
 	}
 	if a.cdp == nil {
 		return false, nil, nil

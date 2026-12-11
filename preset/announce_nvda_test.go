@@ -673,6 +673,37 @@ func TestNVDAReportFocus(t *testing.T) {
 	}
 }
 
+// NVDA+B's say all over objects speaks each with OutputReason.SAYALL:
+// focus's allowed properties (no table size, an edit's line instead of its
+// value) without the query-only states ("focused", "read only" on any
+// role) and without "not selected", which only focus says; a math
+// object's role is left out.
+func TestNVDASayAllObject(t *testing.T) {
+	cases := []struct {
+		label string
+		cur   *FocusedElement
+		want  []string
+	}{
+		{"button", &FocusedElement{Role: ptr("button"), Name: ptr("Save")}, []string{"Save", "button"}},
+		{"unselected option", &FocusedElement{Role: ptr("option"), Name: ptr("Pear"), AXState: AXState{Selected: ptr(false)}},
+			[]string{"Pear"}},
+		{"unchecked check box", &FocusedElement{Role: ptr("checkbox"), Name: ptr("Agree"), AXState: AXState{Checked: ptr("false")}},
+			[]string{"Agree", "check box", "not checked"}},
+		{"table", &FocusedElement{Role: ptr("table"), Name: ptr("People"), TableRows: 3, TableColumns: 2}, []string{"People", "table"}},
+		{"document", &FocusedElement{Role: ptr("document"), Name: ptr("Shop"), AXState: AXState{ReadOnly: true}}, []string{"Shop", "document"}},
+		{"edit", &FocusedElement{Role: ptr("textbox"), Name: ptr("Notes"), Value: ptr("one\ntwo")}, []string{"Notes", "edit", "one"}},
+		{"math", &FocusedElement{Role: ptr("math"), Name: ptr(""), MathSpeech: []string{"x squared"}}, []string{"x squared"}},
+	}
+	for _, c := range cases {
+		if got := NVDASayAllObject(nil, nil, c.cur); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s = %q, want %q", c.label, got, c.want)
+		}
+	}
+	if got := NVDASayAllObject(nil, nil, nil); got != nil {
+		t.Errorf("nil = %q", got)
+	}
+}
+
 // NVDA+Tab and NVDA+Numpad5 speak with OutputReason.QUERY: the states focus
 // drops are kept, in NVDA's State order, "not selected" is never said, and a
 // table says its size.

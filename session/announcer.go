@@ -883,6 +883,7 @@ func TakeAnnouncements(b *Browser) []preset.Announcement {
 	a.batchFrom, a.focusSpans = 0, nil // what was taken can't be cut off any more
 	if a.nvda != nil {
 		a.nvda.sayAllMark, a.nvda.fieldSayAllMark, a.nvda.sayAllChunks = nil, nil, nil
+		a.nvda.objSayAllMark = nil
 	}
 	return said
 }

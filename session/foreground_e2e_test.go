@@ -1,0 +1,152 @@
+package session
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+)
+
+// NVDA+B (speakForeground) reads the foreground window's objects with say
+// all over objects: on a page, the document's objects from its root on
+// (the simple walk), the navigator object left on the last one; a key in
+// the same batch cuts it off, leaving the navigator where it was; off
+// speech mode says nothing and beeps mode beeps once, the walk stalled;
+// on-demand mode speaks it. In NVDA's own windows, a message box and the
+// Open dialog, their own objects. VoiceOver hears none of it.
+func TestE2ESpeakForeground(t *testing.T) {
+	e2e(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Shop</title>
+<h1>Basket</h1>
+<div><p>Two <a href="#pay">items</a></p></div>
+<button id="del" onclick="window.r = confirm('Empty it?')">Empty</button>
+<label for="f">Receipt</label> <input type="file" id="f">`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	// Each object as NVDA speaks it for say all; text leaves are objects
+	// too, a button's included (Chromium exposes its children).
+	lastObject := []string{"Receipt", "button", "No file chosen"}
+	objects := append([]string{"Shop", "document", "Basket", "heading", "level 1", "Basket", "Two", "items", "link", "items",
+		"Empty", "button", "Empty", "Receipt"}, lastObject...)
+
+	nvda, vo, results := browseStep(t, b, press("NVDA+b"))
+	if !reflect.DeepEqual(nvda, objects) || len(vo) != 0 {
+		t.Errorf("NVDA+B on the page: NVDA %q (VoiceOver %q), want %q", nvda, vo, objects)
+	}
+	if len(results) != 1 || !strings.Contains(results[0], "say all over objects") || !strings.Contains(results[0], "toolbars and tabs") {
+		t.Errorf("NVDA+B on the page: results %q", results)
+	}
+	// NVDA+X repeats the last object's speech; the navigator object is on
+	// it (NVDA+Numpad5 reports it).
+	if got, _, _ := browseStep(t, b, press("NVDA+x")); !reflect.DeepEqual(got, lastObject) {
+		t.Errorf("NVDA+X after NVDA+B: NVDA %q, want %q", got, lastObject)
+	}
+	if got, _, _ := browseStep(t, b, press("NVDA+Numpad5")); !reflect.DeepEqual(got, lastObject) {
+		t.Errorf("NVDA+Numpad5 after NVDA+B: NVDA %q, want %q", got, lastObject)
+	}
+	// navigatorOnDocument checks whether the navigator object is the document
+	// (NVDA+NumpadMinus put it there).
+	navigatorOnDocument := func(what string) {
+		t.Helper()
+		if got, _, _ := browseStep(t, b, press("NVDA+Numpad5")); len(got) < 2 || got[0] != "Shop" || got[1] != "document" {
+			t.Errorf("%s: NVDA+Numpad5 says %q, want the document", what, got)
+		}
+	}
+
+	// A key in the same batch cuts it off before any of it was heard: the
+	// navigator object stays where it was.
+	browseStep(t, b, press("NVDA+NumpadMinus"))
+	do(t, b, press("NVDA+b"), press("Control"))
+	cut, whole := 0, 0
+	for _, s := range TakeAnnouncements(b) {
+		if s.NVDA && s.NVDACutOff {
+			cut++
+		} else if s.NVDA {
+			whole++
+		}
+	}
+	if cut != len(objects) || whole != 0 {
+		t.Errorf("NVDA+B, Control: %d items cut off, %d heard whole; want all %d cut off", cut, whole, len(objects))
+	}
+	navigatorOnDocument("NVDA+B cut off")
+
+	// Focus mode: the same.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, objects) {
+		t.Errorf("NVDA+B in focus mode: NVDA %q, want %q", nvda, objects)
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+
+	// Speech modes: on-demand speaks it (speakOnDemand); off says nothing
+	// and beeps mode beeps once, the walk stalled, the navigator object
+	// unmoved, the first object's speech kept as the last speech.
+	browseStep(t, b, press("NVDA+NumpadMinus"), press("NVDA+s")) // on-demand
+	if nvda, _, _ := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, objects) {
+		t.Errorf("NVDA+B in on-demand mode: NVDA %q, want %q", nvda, objects)
+	}
+	browseStep(t, b, press("NVDA+NumpadMinus"))
+	browseStep(t, b, press("NVDA+s")) // off
+	if nvda, _, results := browseStep(t, b, press("NVDA+b")); len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "said nothing") {
+		t.Errorf("NVDA+B in off mode: NVDA %q, results %q", nvda, results)
+	}
+	browseStep(t, b, press("NVDA+s")) // beeps
+	if nvda, _, results := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, []string{"(beep)"}) || len(results) != 1 || !strings.Contains(results[0], "beeped once") {
+		t.Errorf("NVDA+B in beeps mode: NVDA %q, results %q", nvda, results)
+	}
+	if got := b.nvda.lastSpeech; !reflect.DeepEqual(got, objects[:2]) {
+		t.Errorf("NVDA+B in beeps mode: last speech %q, want %q", got, objects[:2])
+	}
+	browseStep(t, b, press("NVDA+s")) // talk
+	if NVDASpeechMode(b) != preset.NVDASpeechTalk {
+		t.Fatalf("speech mode %q, want talk", NVDASpeechMode(b))
+	}
+	navigatorOnDocument("NVDA+B stalled")
+
+	// NVDA's settings dialog: the dialog, then its controls in order.
+	browseStep(t, b, press("NVDA+Control+k"))
+	nvda, vo, _ = browseStep(t, b, press("NVDA+b"))
+	if len(nvda) < 4 || !reflect.DeepEqual(nvda[:4], []string{"NVDA Settings: Keyboard (normal configuration)", "dialog", "Categories:", "list"}) ||
+		!slices.Contains(nvda, "Keyboard") || !reflect.DeepEqual(nvda[len(nvda)-4:], []string{"OK", "button", "Cancel", "button"}) || len(vo) != 0 {
+		t.Errorf("NVDA+B in the settings dialog: NVDA %q (VoiceOver %q)", nvda, vo)
+	}
+	browseStep(t, b, press("Escape"))
+
+	// NVDA's "0 matches" message box: the dialog, its message, OK.
+	browseStep(t, b, press("NVDA+Control+f"), action.Action{Type: action.TypeType, Data: action.Typing{Text: "zzz"}}, press("Enter"))
+	nvda, _, _ = browseStep(t, b, press("NVDA+b"))
+	if want := []string{"0 matches", "dialog", "text zzz not found", "text zzz not found", "OK", "button"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("NVDA+B in the 0 matches box: NVDA %q, want %q", nvda, want)
+	}
+	browseStep(t, b, press("Enter"))
+
+	// A JavaScript dialog: its own objects.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	do(t, b, js(`document.getElementById('del').focus()`))
+	TakeAnnouncements(b)
+	browseStep(t, b, press("Enter"))
+	nvda, vo, results = browseStep(t, b, press("NVDA+b"))
+	if len(nvda) < 2 || nvda[1] != "dialog" || !slices.Contains(nvda, "Empty it?") || !reflect.DeepEqual(nvda[len(nvda)-4:], []string{"OK", "button", "Cancel", "button"}) || len(vo) != 0 {
+		t.Errorf("NVDA+B in the confirm dialog: NVDA %q (VoiceOver %q)", nvda, vo)
+	}
+	browseStep(t, b, press("Escape"))
+
+	// Windows' Open dialog: its simulated controls.
+	do(t, b, js(`document.getElementById('f').focus()`))
+	TakeAnnouncements(b)
+	browseStep(t, b, press("Space"))
+	nvda, vo, _ = browseStep(t, b, press("NVDA+b"))
+	if want := []string{"Open", "dialog", "File name:", "combo box", "blank", "Open", "button", "Cancel", "button"}; !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+		t.Errorf("NVDA+B in the Open dialog: NVDA %q (VoiceOver %q), want %q", nvda, vo, want)
+	}
+	browseStep(t, b, press("Escape"))
+}

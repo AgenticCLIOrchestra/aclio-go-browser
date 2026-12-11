@@ -644,6 +644,14 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 	a := b.announcer
 	handled := func(msg string) (*string, error) { return &msg, nil }
 	k := parseKey(key)
+	// A key during a say all over the dialog's objects (NVDA+B) in this
+	// batch cancels its speech, as on the page (see foreground.go).
+	a.mu.Lock()
+	objSayAll := a.nvda != nil && a.nvda.objSayAllMark != nil && a.nvda.objSayAllMark.said >= a.batchFrom
+	a.mu.Unlock()
+	if objSayAll {
+		cutOffForKey(b, key)
+	}
 	a.mu.Lock()
 	st := a.nvda
 	jd := st.jsDialog
@@ -722,6 +730,13 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 	// does for a page.
 	if modeOf(st) != action.NVDAModeSleep {
 		speakCommandKey(a, pressed)
+	}
+	// NVDA+B (speakForeground) reads the dialog's objects (see
+	// foreground.go).
+	if _, bound := boundScript(st, pressed); !bound && gestureID(pressed) == gestureID(parseKey("NVDA+b")) {
+		msg := jsDialogForeground(a, jd)
+		a.mu.Unlock()
+		return handled(msg)
 	}
 	msg, answer, closes := jsDialogKeyLocked(a, jd, pressed, st.repeats)
 	a.mu.Unlock()
