@@ -6332,8 +6332,8 @@ func voScrollReading(a *announcer, t *voTree, n int) {
 // so a scroll only changes the scroll offset, which one small evaluate
 // re-reads. When a page-side MutationObserver saw the document change (child
 // list or text, not attributes), boxes may be stale: each item is then checked
-// alone (DOM.getContentQuads) and the snapshot is retaken only after many such
-// checks. The cost follows the number of viewports read, not
+// alone (DOM.getContentQuads), one call per item, and the snapshot is not
+// retaken. The cost follows the number of viewports read, not
 // the number of items. An item outside the viewport (or with no box in the
 // page's own document, as in a frame) is scrolled by voScrollReading. Best
 // effort.
@@ -6341,7 +6341,7 @@ func voScrollReader(a *announcer, t *voTree) func(n int) {
 	var boxes map[int][4]float64 // backend node -> x, y, width, height in the page
 	var view [4]float64          // the viewport in the page: x, y, width, height
 	fresh := false
-	stale, staleN := false, 0 // the document changed since the snapshot
+	stale := false // the document changed since the snapshot
 	// probe reads the scroll offset and viewport size, and whether the
 	// document changed since the last probe (installing the observer first).
 	probe := func() (changed, ok bool) {
@@ -6397,7 +6397,7 @@ func voScrollReader(a *announcer, t *voTree) func(n int) {
 		}
 		if boxes == nil {
 			refresh()
-			stale, staleN = false, 0
+			stale = false
 		} else if changed {
 			stale = true
 		}
@@ -6439,11 +6439,9 @@ func voScrollReader(a *announcer, t *voTree) func(n int) {
 		if stale && fresh {
 			// The document changed (lazy loading): boxes may have moved. Check
 			// the item alone; retake the snapshot only after many such checks.
-			staleN++
-			if staleN > 16 {
-				refresh()
-				stale, staleN = false, 0
-			} else if quadsInView(t.nodes[n].backend) {
+			// One call per item; the snapshot is not retaken (it costs the
+			// page size each time).
+			if quadsInView(t.nodes[n].backend) {
 				return
 			}
 		}
