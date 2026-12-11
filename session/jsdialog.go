@@ -356,8 +356,12 @@ func jsFieldCaret(jd *jsDialog) fieldCaret {
 	return fieldCaret{Text: string(jd.text), Start: s, End: e, Backward: jd.caret < jd.anchor, OK: true}
 }
 
-// jsDialogControls are jd's controls in tab order.
+// jsDialogControls are jd's controls in tab order: in the file chooser with
+// its "File not found" message box open, the box's OK button alone.
 func jsDialogControls(jd *jsDialog) []jsControl {
+	if jd.kind == fileChooserKind && jd.errorBox != "" {
+		return []jsControl{jsMessageOK}
+	}
 	switch jd.kind {
 	case "alert":
 		return []jsControl{jsOK}
@@ -446,16 +450,31 @@ type jsVOItem struct {
 
 // jsVOItems are the items of jd the VoiceOver cursor goes over, in order:
 // the title, the message (not in a prompt, whose message Chrome hides: it is
-// the field's name), then the controls in tab order.
+// the field's name; in the file chooser, the "File not found" message box's
+// text while it is open), then the controls in tab order.
 func jsVOItems(jd *jsDialog) []jsVOItem {
 	items := []jsVOItem{{text: jd.title, isText: true}}
-	if jd.kind != "prompt" && strings.TrimSpace(jd.message) != "" {
-		items = append(items, jsVOItem{text: jd.message, isText: true})
+	if msg := jsVOMessage(jd); strings.TrimSpace(msg) != "" {
+		items = append(items, jsVOItem{text: msg, isText: true})
 	}
 	for _, c := range jsDialogControls(jd) {
 		items = append(items, jsVOItem{control: c})
 	}
 	return items
+}
+
+// jsVOMessage is the text VoiceOver reads in jd after its title: its message
+// (none in a prompt, whose message is the field's name), or in the file
+// chooser the "File not found" message box's text while it is open, its
+// lines read as one.
+func jsVOMessage(jd *jsDialog) string {
+	switch jd.kind {
+	case "prompt":
+		return ""
+	case fileChooserKind:
+		return strings.Join(strings.Fields(jd.errorBox), " ")
+	}
+	return jd.message
 }
 
 // jsVOFocusItem is the index of jd's focused control among jsVOItems.
@@ -478,11 +497,9 @@ func voiceOverTracks(a *announcer) bool {
 // since the control it spoke last, all it was still saying cut off: as
 // focus enters the dialog, its title, role word and message first
 // (Automatically speak text in dialog boxes). The VoiceOver cursor follows
-// focus. It says nothing while VoiceOver is off.
+// focus. It says nothing while VoiceOver is off. The file chooser (see
+// filechooser.go) is said so too, its message box's text as its message.
 func sayJSDialogVO(a *announcer, jd *jsDialog) {
-	if jd.kind == fileChooserKind {
-		return // VoiceOver says nothing of the file chooser (see filechooser.go)
-	}
 	cur := jsDialogElement(jd)
 	if jd.voLast == nil || voiceOverTracks(a) {
 		jd.voCursor = jsVOFocusItem(jd)
@@ -494,10 +511,7 @@ func sayJSDialogVO(a *announcer, jd *jsDialog) {
 	cutOffVO(a, a.batchFrom, len(a.said))
 	prev := jd.voLast
 	if prev == nil {
-		sayVO(a, jd.title, voWords["jsDialog"])
-		if jd.kind != "prompt" {
-			sayVO(a, jd.message)
-		}
+		sayVO(a, jd.title, voWords["jsDialog"], jsVOMessage(jd))
 		prev = &preset.FocusedElement{Context: cur.Context} // the dialog is said
 	}
 	sayVO(a, voAnnounce(a, cur, prev)...)
@@ -659,11 +673,6 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		a.mu.Unlock()
 		return handled("The JavaScript dialog is still opening: the key did nothing.")
 	}
-	chooser := jd.kind == fileChooserKind
-	if k.vo && chooser {
-		a.mu.Unlock()
-		return handled("VoiceOver isn't simulated in Windows' Open dialog: the VO key did nothing, and the dialog is still open.")
-	}
 	if k.vo {
 		msg, answer, closes := jsDialogVOKey(a, jd, k)
 		a.mu.Unlock()
@@ -675,19 +684,14 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		return handled(msg)
 	}
 	pressed := numLockKey(st, k)
-	// VoiceOver says nothing in the file chooser (see filechooser.go).
-	if !chooser && voiceOverOn(a) && voCutsSpeech(pressed) {
+	if voiceOverOn(a) && voCutsSpeech(pressed) {
 		cutOffVO(a, a.batchFrom, len(a.said)) // its echo, or what it does, starts
 	}
-	if !chooser {
-		voModifierKey(a, pressed) // VoiceOver names a lone modifier (vokeyannounce.go)
-	}
+	voModifierKey(a, pressed) // VoiceOver names a lone modifier (vokeyannounce.go)
 	if toggleKeys[pressed.base] {
 		on := flipToggle(&st.keys, pressed.base)
 		reportToggleKey(a, pressed.base, on)
-		if !chooser {
-			voToggleKey(a, pressed.base, on)
-		}
+		voToggleKey(a, pressed.base, on)
 		a.mu.Unlock()
 		return handled(fmt.Sprintf("The key toggled; %s is still open.", dialogWhat(jd)))
 	}
@@ -846,9 +850,16 @@ func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) 
 // the message and the controls (keyboard focus following it onto a
 // control), playing its boundary sound at either end; VO+Space presses the
 // button the cursor is on (on the field, focuses it). It reports what to
-// say back, and when the key closes the dialog, whether it accepts it.
+// say back, and when the key closes the dialog, whether it accepts it. In
+// the file chooser, VO+Space on Open picks the files named in File name
+// (fileChooserOpen), and on the "File not found" message box's OK closes
+// the box.
 func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
-	const what = "the JavaScript dialog"
+	what := "the JavaScript dialog"
+	chooser := jd.kind == fileChooserKind
+	if chooser {
+		what = dialogWhat(jd)
+	}
 	if !voiceOverOn(a) {
 		return fmt.Sprintf("VoiceOver is off because NVDA's mode is %q, not \"Focus\": the VO key did nothing, and %s is still open.", modeOf(a.nvda), what), false, false
 	}
@@ -886,7 +897,7 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 			sayJSDialogControl(a, jd)
 			sayJSDialogVO(a, jd)
 		default:
-			fe := jsDialogElement(&jsDialog{kind: jd.kind, title: jd.title, message: jd.message, text: jd.text, focus: it.control})
+			fe := jsDialogElement(&jsDialog{kind: jd.kind, title: jd.title, message: jd.message, text: jd.text, errorBox: jd.errorBox, focus: it.control})
 			sayVO(a, voAnnounce(a, fe, &preset.FocusedElement{Context: fe.Context})...)
 			noteItemHint(a, fe)
 		}
@@ -903,9 +914,21 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 				sayJSDialogControl(a, jd)
 				sayJSDialogVO(a, jd)
 			}
+			if chooser {
+				return "VoiceOver focused the Open dialog's File name field: type an artifact's name.", false, false
+			}
 			return fmt.Sprintf("VoiceOver focused the field of %s: type the answer.", what), false, false
+		case it.control == jsMessageOK:
+			closeFileNotFound(a, jd)
+			return "VoiceOver pressed OK: the \"File not found\" message box closed, and focus is back in the Open dialog's File name field, its text selected.", false, false
+		case chooser && it.control == jsCancel:
+			return "VoiceOver pressed Cancel: the Open dialog closed, and no file was chosen.", false, true
 		case it.control == jsCancel:
 			return fmt.Sprintf("VoiceOver pressed Cancel: %s closed, dismissed.", what), false, true
+		case chooser:
+			// Open: Windows reads the name; a missing one opens its message box.
+			msg, accept, closes := fileChooserOpen(a, jd)
+			return "VoiceOver pressed Open. " + msg, accept, closes
 		}
 		name := jsDialogElement(&jsDialog{kind: jd.kind, focus: jsOK}).Name
 		return fmt.Sprintf("VoiceOver pressed %s: %s closed, accepted.", *name, what), true, true
@@ -1042,7 +1065,9 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 // Chrome's address bar and find bar are such fields too (kinds omniboxKind
 // and findBarKind, see omnibox.go and chromeui.go): the same NVDA speech,
 // their own wording in the result, and the same VoiceOver echo (macOS gets
-// them through ax_platform_node_cocoa.mm as it does the prompt's field).
+// them through ax_platform_node_cocoa.mm as it does the prompt's field). So
+// is the file chooser's File name field (filechooser.go), which VoiceOver
+// echoes as a prompt's.
 func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 	what, field := "The JavaScript dialog", "its field"
 	typed, empty := what+": typed into its field; Enter presses OK with that text.", what+"'s field is empty."
@@ -1050,12 +1075,10 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		what, field = "Chrome's address bar", "it"
 		typed, empty = what+": typed into it.", what+" is empty."
 	}
-	// VoiceOver hears nothing of Windows' Open dialog (see filechooser.go).
 	silentVO := false
 	if jd.kind == fileChooserKind {
 		what, field = "The Open dialog", "its File name field"
 		typed, empty = what+": typed into its File name field; Enter presses Open with that name.", what+"'s File name field is empty."
-		silentVO = true
 	}
 	if jd.kind == findBarKind {
 		what, field = "Chrome's find bar", "it"
@@ -1178,7 +1201,8 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		// generalize once the text changed.
 		speakSelectionChange(a, jd.text, old, jsSel(jd), changed)
 	}
-	// VoiceOver hears nothing of Windows' Open dialog (filechooser.go).
+	// Every field here is echoed by VoiceOver: the prompt's, the address bar's,
+	// the find bar's and the file chooser's File name.
 	if changed {
 		if !silentVO {
 			jsFieldEchoVO(a, before, jd)
