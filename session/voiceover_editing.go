@@ -69,8 +69,8 @@ type voiceOverCaret struct {
 	line, off int
 	richOK    bool
 	rich      fieldCaret
-	// docMove is set for Command+ArrowUp / ArrowDown, the move to the
-	// document or paragraph start or end (macLineArrival): VoiceOver reads the line
+	// docMove is set for Command or Option+ArrowUp / ArrowDown, the move
+	// to the document's or paragraph's start or end (macLineArrival): VoiceOver reads the line
 	// arrived on when it is another line, else the text passed, as for
 	// Command+ArrowLeft / ArrowRight.
 	docMove bool

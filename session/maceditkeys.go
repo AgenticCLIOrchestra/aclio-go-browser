@@ -21,8 +21,13 @@ import (
 //   - Command+ArrowUp / ArrowDown: to the beginning / end of the document
 //     (moveToBeginningOfDocument:, moveToEndOfDocument:); Shift+Command
 //     with an arrow selects to there;
-//   - Option+Delete (Backspace): the word left of the caret deleted
-//     (deleteWordBackward:); Command+Delete: the text to the line's start
+//   - Option+ArrowUp / ArrowDown: to the beginning / end of the paragraph
+//     (moveBackward: + moveToBeginningOfParagraph:, moveForward: +
+//     moveToEndOfParagraph:); with Shift, the selection extended so
+//     (moveParagraph…AndModifySelection:);
+//   - Option+Backspace: the word left of the caret deleted
+//     (deleteWordBackward:); Option+Delete: the word right of it
+//     (deleteWordForward:); Command+Backspace: the text to the line's start
 //     (deleteToBeginningOfLine:);
 //   - Command+A: all of it selected (selectAll:).
 //
