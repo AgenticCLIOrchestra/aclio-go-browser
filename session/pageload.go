@@ -275,8 +275,9 @@ func rememberCaret(st *nvdaState) {
 // URL extension; CSS-loaded images are low priority) and render-blocking
 // ones; requests are counted here), 90% at most until the page has parsed
 // and painted with them done, then 100%. Only a load that started in the
-// active tab (not one that went on in the background) and that VoiceOver was on for (NVDA in focus mode,
-// before NVDA's page load handling) does this, and only when the page
+// active tab (not one that went on in the background) and that VoiceOver
+// was on for (NVDA in focus mode, before NVDA's page load handling) does
+// this, and only when the page
 // didn't put focus on an element (whose focus speech came before the load
 // entry: its progress isn't simulated). A back or forward from the
 // back/forward cache doesn't load, so it says none.

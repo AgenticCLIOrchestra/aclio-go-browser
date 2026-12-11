@@ -515,13 +515,42 @@ const announcerJS = `(() => {
   // none), the load event, and each request's start and end, the document's
   // own first (VoiceOver's load progress, pageload.go). null without
   // Navigation Timing.
+  const ajaxStarts = [];
+  if (window.top === window && document.readyState !== 'complete') {
+    const of = window.fetch;
+    if (typeof of === 'function') {
+      window.fetch = function () {
+        ajaxStarts.push(performance.now());
+        return of.apply(this, arguments);
+      };
+    }
+    const os = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function () {
+      ajaxStarts.push(performance.now());
+      return os.apply(this, arguments);
+    };
+  }
   const loadTiming = () => {
     try {
       const nav = performance.getEntriesByType('navigation')[0];
       if (!nav) return null;
       const fcp = performance.getEntriesByType('paint').find((e) => e.name === 'first-contentful-paint');
       const reqs = [[nav.startTime, nav.responseEnd, 1]];
-      for (const r of performance.getEntriesByType('resource')) reqs.push([r.startTime, r.responseEnd, (['navigation', 'script', 'link', 'fetch', 'xmlhttprequest'].includes(r.initiatorType) || (r.initiatorType === 'css' && /\.(css|woff2?|ttf|otf)([?#]|$)/i.test(r.name)) || r.renderBlockingStatus === 'blocking') ? 1 : 0]);
+      // fetch and XHR still pending at the load event have no Resource Timing
+      // entry yet: they come from the starts noted above (ajaxStarts), a start
+      // taking the entry that began at it, if any, else counting as pending.
+      const spare = ajaxStarts.slice();
+      for (const r of performance.getEntriesByType('resource')) {
+        if (r.initiatorType === 'fetch' || r.initiatorType === 'xmlhttprequest') {
+          let at = -1;
+          spare.forEach((s, i) => { if (Math.abs(s - r.startTime) < 50 && (at < 0 || Math.abs(s - r.startTime) < Math.abs(spare[at] - r.startTime))) at = i; });
+          if (at >= 0) spare.splice(at, 1);
+          reqs.push([r.startTime, r.responseEnd, 1]);
+          continue;
+        }
+        reqs.push([r.startTime, r.responseEnd, (['navigation', 'script', 'link'].includes(r.initiatorType) || (r.initiatorType === 'css' && /\.(css|woff2?|ttf|otf)([?#]|$)/i.test(r.name)) || r.renderBlockingStatus === 'blocking') ? 1 : 0]);
+      }
+      for (const s of spare) reqs.push([s, 0, 1]);
       return {
         origin: performance.timeOrigin, commit: nav.responseStart, dcl: nav.domContentLoadedEventStart,
         fcp: fcp ? fcp.startTime : 0, end: nav.loadEventStart, reqs,
