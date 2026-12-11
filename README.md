@@ -318,6 +318,20 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   its hint "You are currently on a frame, …" and the group's "To start interacting with the items in this frame,
   …" (NVDA's frame wording is unchanged); a static text is its text; a list item or cell with no name of its
   own is named by its text ("Apples", "1 of 2"). It starts before the first item of each document.
+- **The VoiceOver cursor scrolls the item it lands on into view**, as VoiceOver asks Chrome to (`AXScrollToVisible`;
+  Apple's commands say "scrolling if necessary",
+  [Navigation commands](https://support.apple.com/guide/voiceover/navigation-commands-cpvokys04/mac); Chromium added it
+  because "VoiceOver navigation didn't scroll off-screen elements into view unless they were focusable",
+  [codereview 2365263003](https://codereview.chromium.org/2365263003)): best effort, `DOM.scrollIntoViewIfNeeded` on
+  the item's DOM node (a text run's nearest element). It does for every item keyboard focus doesn't follow onto
+  (those `focus()` scrolls already): VO+ArrowRight / VO+ArrowLeft and their Shift forms, VO+Home / VO+End,
+  VO+ArrowUp / VO+ArrowDown (the rotor's list or grouping items), rotor and Item Chooser jumps, Quick Nav, the
+  VO+Command find commands, VO+F / VO+G, VO+J, web spots, hot spots, frames and auto web spots, table cell moves,
+  VO+Shift+PageDown / PageUp, VO+Command+PageDown / PageUp, VO+Shift+Fn+F4, VO+Shift+Fn+F5, and each item VO+A or a
+  page's auto-speak reads. It moves no focus, clicks nothing and says nothing: what the move says is unchanged,
+  and both readers hear only what the page does on the scroll (an `IntersectionObserver` or scroll handler loading
+  more content, a live region it fills), as for any page change. NVDA's keys, speech and browse mode cursor are
+  unchanged.
 - **Deletions, insertions, highlights, suggestions, comments and blockquotes** are given to VoiceOver as Chromium's
   macOS accessibility gives them (`ax_platform_node_cocoa.mm`: an `AXGroup` each, a `<del>` with the
   `AXDeleteStyleGroup` subrole, an `<ins>` with `AXInsertStyleGroup`, the text in a `<mark>` and a suggestion
@@ -668,7 +682,8 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   `radiogroup`, itself included). A target that isn't an item of its own (a panel) gives its first item. It is said,
   or focused when it can take focus, as a rotor jump; with none VoiceOver plays its not-found sound, `(sound: not found)`.
 - **VO+Shift+W** ("Read the visible contents of the window") reads the items with a box in the viewport, in reading
-  order, as VO+A reads them; the cursor stays.
+  order, as VO+A reads them; the cursor stays. The viewport is where the cursor's last move scrolled the page (see
+  **The VoiceOver cursor scrolls the item it lands on into view**), not the top of the page.
 - **Focus and the VoiceOver cursor:** VoiceOver's defaults "keyboard focus follows VoiceOver cursor" and "VoiceOver
   cursor follows keyboard focus" are on
   ([VoiceOver Utility › Navigation](https://support.apple.com/guide/voiceover/navigation-category-cpvounavigation/mac)).

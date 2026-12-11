@@ -1234,6 +1234,94 @@ for (const el of document.querySelectorAll('[aria-valuenow]')) {
 	}
 }
 
+// The VoiceOver cursor scrolls each item it lands on into view, focusable or
+// not, as VoiceOver asks Chrome to (AXScrollToVisible): a paragraph far below
+// the fold comes into view, its IntersectionObserver loads more text, which
+// is a VoiceOver cursor item, and VO-Shift-W reads what is in view there,
+// not the top of the page. The speech for the move doesn't change, and NVDA
+// hears nothing.
+func TestE2EVoiceOverCursorScrollsIntoView(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Feed</title>
+<h1>Top</h1>
+<div style="height:3000px"></div>
+<p id="far">Far below the fold.</p>
+<div style="height:3000px"></div>
+<script>
+new IntersectionObserver((entries, obs) => {
+  if (!entries.some((e) => e.isIntersecting)) return;
+  obs.disconnect();
+  const p = document.createElement('p');
+  p.textContent = 'Loaded more.';
+  document.getElementById('far').after(p);
+}).observe(document.getElementById('far'));
+</script>`), "/")
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(vo) == 0 || vo[0] != "Top" {
+		t.Fatalf("VO+ArrowRight: VoiceOver %q, want the heading", vo)
+	}
+	scrollY := func() float64 {
+		t.Helper()
+		v, err := b.active.Evaluate(`() => window.scrollY`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, _ := v.(float64)
+		if i, ok := v.(int); ok {
+			f = float64(i)
+		}
+		return f
+	}
+	if y := scrollY(); y != 0 {
+		t.Fatalf("scrollY %v before the move, want 0", y)
+	}
+	nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight"))
+	if len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Far below the fold."}) {
+		t.Errorf("VO+ArrowRight onto the paragraph: NVDA %q, VoiceOver %q, want the paragraph", nvda, vo)
+	}
+	if y := scrollY(); y <= 0 {
+		t.Errorf("scrollY %v after VO+ArrowRight onto the paragraph, want it scrolled into view", y)
+	}
+	if v, _ := b.active.Evaluate(`() => document.activeElement === document.body`); v != true {
+		t.Errorf("focus moved off the body: the scroll must not focus")
+	}
+	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Loaded more."}) {
+		t.Errorf("VO+ArrowRight after the paragraph: NVDA %q, VoiceOver %q, want the text its observer loaded", nvda, vo)
+	}
+	nvda, vo, _ = browseStep(t, b, press("VO+Shift+W"))
+	if len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Far below the fold.", "Loaded more."}) {
+		t.Errorf("VO+Shift+W: NVDA %q, VoiceOver %q, want what is in view around the paragraph, not the top", nvda, vo)
+	}
+}
+
+// VO+A moves the cursor onto each item as it reads it, so each is scrolled
+// into view on its way, not only the last one.
+func TestE2EVoiceOverReadAllScrollsEachItem(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Feed</title>
+<p id="a">First.</p>
+<div style="height:3000px"></div>
+<p id="b">Second.</p>
+<div style="height:3000px"></div>
+<p id="c">Third.</p>
+<div style="height:3000px"></div>
+<p>End.</p>
+<script>
+window.seen = [];
+const o = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) window.seen.push(e.target.id); }));
+for (const id of ['a', 'b', 'c']) o.observe(document.getElementById(id));
+</script>`), "/")
+	if _, vo, _ := browseStep(t, b, press("VO+A")); len(vo) != 4 || vo[3] != "End." {
+		t.Fatalf("VO+A: VoiceOver %q, want the four paragraphs", vo)
+	}
+	v, err := b.active.Evaluate(`() => window.seen.join(',')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v != "a,b,c" {
+		t.Errorf("paragraphs scrolled into view while VO+A read them: %v, want a,b,c", v)
+	}
+}
+
 // An iframe is an item of its own for the VoiceOver cursor, a group: its
 // title then "frame" (an untitled one "frame" and its number among the
 // frames the cursor stops at), said before VO-Right goes in to its first item.

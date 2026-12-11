@@ -1540,7 +1540,8 @@ func voWebSpotKey(a *announcer, which string) (bool, *string, error) {
 
 // voJump moves VoiceOver's cursor to it, and focus too when it can take
 // focus: focus moving speaks it, as any focus change; otherwise VoiceOver
-// says its text. The cursor is on the item from the next key.
+// says its text and scrolls it into view (voScrollToBufNode). The cursor is
+// on the item from the next key.
 func voJump(a *announcer, buf *vbuf, it voItem) error {
 	id := buf.nodes[it.node].ax.BackendNodeID
 	if id != 0 && isFocusable(buf, it.node) && voFocusID(a) != id && voTracking(a) {
@@ -1559,6 +1560,7 @@ func voJump(a *announcer, buf *vbuf, it voItem) error {
 			}
 			noteItemHint(a, voLandedGroup(a, id, voInBuffer(buf, it.node, fe)))
 		}
+		voScrollToBufNode(a, buf, it.node) // focus scrolls the item it moves to
 	}
 	if id != 0 {
 		voCursorOf(a).focus = id
@@ -2147,7 +2149,7 @@ func voJumpWith(a *announcer, buf *vbuf, cur int, forward bool, match func(int) 
 // voMoveTo puts the VoiceOver cursor on n, focusing it when it is focusable
 // (keyboard focus follows the VoiceOver cursor, the focus change saying it
 // for both readers), else saying it as VoiceOver words an item
-// (preset.Announce).
+// (preset.Announce) and scrolling it into view (voScrollToBufNode).
 func voMoveTo(a *announcer, buf *vbuf, n int) {
 	id := buf.nodes[n].ax.BackendNodeID
 	moved := false
@@ -2170,6 +2172,9 @@ func voMoveTo(a *announcer, buf *vbuf, n int) {
 		}
 		sayVO(a, spoken...)
 		noteItemHint(a, voLandedGroup(a, id, voInBuffer(buf, n, fe)))
+	}
+	if !moved {
+		voScrollToBufNode(a, buf, n) // focus scrolled a focused item already
 	}
 	if id != 0 {
 		voCursorOf(a).focus = id
@@ -2976,6 +2981,20 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	if item < 0 && cur.item != "" {
 		cur.item, cur.backend, cur.area = "", 0, ""
 	}
+	// Whatever item the key leaves the cursor on, VoiceOver asks Chrome to
+	// scroll it into view (AXScrollToVisible): VO-arrows, VO-Home / End,
+	// VO-Up / Down, table moves, paragraphs, sentences, the item VO-A ends
+	// on, VO-Shift-Fn-F4 / F5. Not the item it found by following focus:
+	// focus scrolled that already.
+	from := cur.item
+	defer func() {
+		if cur.item == "" || cur.item == from {
+			return
+		}
+		if n, ok := t.byID[cur.item]; ok {
+			voScrollToItem(a, t, n)
+		}
+	}()
 	_, stack := voLocate(t, item)
 	if t.flatGroups {
 		// Grouping behavior Bookend, Announce or Ignore groups: VoiceOver
@@ -3354,7 +3373,11 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if item >= 0 {
 			from = max(slices.Index(all, item), 0)
 		}
-		voReadAttrsAll(a, t, voReadOnce(t, all[from:]), func(n int) { sayVO(a, voSpeak(a, t, n)...) })
+		scroll := voScrollReader(a, t)
+		voReadAttrsAll(a, t, voReadOnce(t, all[from:]), func(n int) {
+			sayVO(a, voSpeak(a, t, n)...)
+			scroll(n) // the cursor moves onto each item as it reads it
+		})
 		if len(all) > from {
 			voSetItem(cur, t, all[len(all)-1])
 		}
@@ -4134,18 +4157,51 @@ func voMouseClick(a *announcer, t *voTree, n, count int, mods ...string) (clicke
 	return true, mouse.Up(playwright.MouseUpOptions{ClickCount: playwright.Int(count)})
 }
 
-// voItemCentre is where VoiceOver puts the mouse pointer on item n (the
-// nearest with a DOM node): scrolled into view, the centre of its first
-// box with an area, in the viewport's CSS pixels; false when it has none.
-func voItemCentre(a *announcer, t *voTree, n int) (x, y float64, ok bool) {
+// voScrollToItem scrolls item n of t (the nearest with a DOM node, for a
+// text run) into view if it isn't, as VoiceOver asks Chrome to scroll each
+// item its cursor lands on (AXScrollToVisible, "scrolling if necessary"):
+// best effort, without moving focus, clicking or saying anything. It
+// returns the backendDOMNodeId it scrolled, 0 for none.
+func voScrollToItem(a *announcer, t *voTree, n int) int {
 	for n >= 0 && t.nodes[n].backend == 0 {
 		n = t.nodes[n].parent
 	}
 	if n < 0 {
-		return 0, 0, false
+		return 0
 	}
 	id := t.nodes[n].backend
+	voScrollBackend(a, id)
+	return id
+}
+
+// voScrollToBufNode is voScrollToItem for node n of a browse buffer (the
+// rotor, Item Chooser, Quick Nav, find, web spot and hot spot moves).
+func voScrollToBufNode(a *announcer, buf *vbuf, n int) {
+	for n >= 0 && buf.nodes[n].ax.BackendNodeID == 0 {
+		n = buf.nodes[n].parent
+	}
+	if n >= 0 {
+		voScrollBackend(a, buf.nodes[n].ax.BackendNodeID)
+	}
+}
+
+// voScrollBackend scrolls the DOM node with backendDOMNodeId id into view
+// if it isn't (DOM.scrollIntoViewIfNeeded), best effort.
+func voScrollBackend(a *announcer, id int) {
+	if id == 0 || a.cdp == nil {
+		return
+	}
 	_ = cdpSend(a.cdp, "DOM.scrollIntoViewIfNeeded", map[string]any{"backendNodeId": id}, &map[string]any{}) // best effort: a text node may not scroll
+}
+
+// voItemCentre is where VoiceOver puts the mouse pointer on item n (the
+// nearest with a DOM node): scrolled into view, the centre of its first
+// box with an area, in the viewport's CSS pixels; false when it has none.
+func voItemCentre(a *announcer, t *voTree, n int) (x, y float64, ok bool) {
+	id := voScrollToItem(a, t, n)
+	if id == 0 {
+		return 0, 0, false
+	}
 	var res struct {
 		Quads [][]float64 `json:"quads"`
 	}
@@ -6226,4 +6282,173 @@ func voGroupItemMarker(t *voTree, n int) string {
 // role is the field's ChromeRole.
 func voIsList(f preset.BrowseField) bool {
 	return f.ChromeRole == "DescriptionList" || roleIn("list", "listbox", "listgrid", "doc-bibliography")(f)
+}
+
+// voScrollReading is voScrollToItem for an item VoiceOver reads on its way
+// through the page (VO-A, a page's auto-speak): the page then draws a frame
+// before the cursor moves on, as it does while VoiceOver speaks, so what the
+// scroll brought into view (IntersectionObserver, scroll-driven loading)
+// fires for every item, not only the last. The frames are awaited only when
+// the scroll moved the item (or the page). Called for an item outside the
+// viewport: three round trips (resolve, call, release), and the two frames
+// only when the scroll moved something. Best effort.
+func voScrollReading(a *announcer, t *voTree, n int) {
+	for n >= 0 && t.nodes[n].backend == 0 {
+		n = t.nodes[n].parent
+	}
+	if n < 0 || a.cdp == nil {
+		return
+	}
+	var node struct {
+		Object struct {
+			ObjectID string `json:"objectId"`
+		} `json:"object"`
+	}
+	if err := cdpSend(a.cdp, "DOM.resolveNode", map[string]any{"backendNodeId": t.nodes[n].backend}, &node); err != nil || node.Object.ObjectID == "" {
+		return
+	}
+	defer func() {
+		_ = cdpSend(a.cdp, "Runtime.releaseObject", map[string]any{"objectId": node.Object.ObjectID}, &map[string]any{})
+	}()
+	_ = cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId": node.Object.ObjectID,
+		"functionDeclaration": `async function () {
+  const e = this.nodeType === 1 ? this : this.parentElement;
+  if (!e || !e.scrollIntoViewIfNeeded) return;
+  const pos = () => { const b = e.getBoundingClientRect(); return [b.top, b.left, window.scrollX, window.scrollY].join(); };
+  const before = pos();
+  try { e.scrollIntoViewIfNeeded(); } catch (err) { return; }
+  if (pos() === before) return;
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+}`,
+		"awaitPromise": true,
+	}, &map[string]any{})
+}
+
+// voScrollReader returns the scroll for items VoiceOver reads on its way
+// through the page (VO-A, a page's auto-speak), to be called for each item in
+// turn. An item already inside the viewport costs no CDP call: one snapshot
+// of the page's boxes answers for every item. Boxes are in page coordinates,
+// so a scroll only changes the scroll offset, which one small evaluate
+// re-reads. When a page-side MutationObserver saw the document change (child
+// list or text, not attributes), boxes may be stale: each item is then checked
+// alone (DOM.getContentQuads), one call per item, and the snapshot is not
+// retaken. The cost follows the number of viewports read, not
+// the number of items. An item outside the viewport (or with no box in the
+// page's own document, as in a frame) is scrolled by voScrollReading. Best
+// effort.
+func voScrollReader(a *announcer, t *voTree) func(n int) {
+	var boxes map[int][4]float64 // backend node -> x, y, width, height in the page
+	var view [4]float64          // the viewport in the page: x, y, width, height
+	fresh := false
+	stale := false // the document changed since the snapshot
+	// probe reads the scroll offset and viewport size, and whether the
+	// document changed since the last probe (installing the observer first).
+	probe := func() (changed, ok bool) {
+		var res struct {
+			Result struct {
+				Value struct {
+					X, Y, W, H float64
+					Mut        bool
+				} `json:"value"`
+			} `json:"result"`
+		}
+		if cdpSend(a.cdp, "Runtime.evaluate", map[string]any{
+			"returnByValue": true,
+			"expression": `(() => {
+  if (!window.__aclioVoMut) {
+    const s = { dirty: true };
+    new MutationObserver(() => { s.dirty = true; }).observe(document, { subtree: true, childList: true, characterData: true });
+    Object.defineProperty(window, '__aclioVoMut', { value: s });
+  }
+  const s = window.__aclioVoMut, m = s.dirty;
+  s.dirty = false;
+  return { x: window.scrollX, y: window.scrollY, w: window.innerWidth, h: window.innerHeight, mut: m };
+})()`,
+		}, &res) != nil {
+			return false, false
+		}
+		v := res.Result.Value
+		view = [4]float64{v.X, v.Y, v.W, v.H}
+		return v.Mut, true
+	}
+	refresh := func() {
+		fresh = false
+		boxes = nil
+		snap := voCapture(a, nil)
+		if snap == nil {
+			return
+		}
+		d := snap.Documents[0] // the page's own document; a frame's boxes are its own
+		boxes = map[int][4]float64{}
+		for i, ni := range d.Layout.NodeIndex {
+			if ni >= 0 && ni < len(d.Nodes.BackendNodeID) && i < len(d.Layout.Bounds) && len(d.Layout.Bounds[i]) == 4 {
+				b := d.Layout.Bounds[i]
+				boxes[d.Nodes.BackendNodeID[ni]] = [4]float64{b[0], b[1], b[2], b[3]}
+			}
+		}
+		fresh = true
+	}
+	update := func() {
+		changed, ok := probe()
+		if !ok {
+			fresh = false
+			return
+		}
+		if boxes == nil {
+			refresh()
+			stale = false
+		} else if changed {
+			stale = true
+		}
+	}
+	// quadsInView checks one item against the viewport with a single
+	// DOM.getContentQuads (viewport coordinates), for when the page-wide boxes
+	// are stale.
+	quadsInView := func(backend int) bool {
+		var q struct {
+			Quads [][]float64 `json:"quads"`
+		}
+		if cdpSend(a.cdp, "DOM.getContentQuads", map[string]any{"backendNodeId": backend}, &q) != nil || len(q.Quads) == 0 {
+			return false
+		}
+		for _, qd := range q.Quads {
+			if len(qd) != 8 {
+				return false
+			}
+			for i := 0; i < 8; i += 2 {
+				if qd[i] < 0 || qd[i+1] < 0 || qd[i] > view[2] || qd[i+1] > view[3] {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	started := false
+	return func(n int) {
+		for n >= 0 && t.nodes[n].backend == 0 {
+			n = t.nodes[n].parent
+		}
+		if n < 0 || a.cdp == nil {
+			return
+		}
+		if !started || !fresh {
+			started = true
+			update()
+		}
+		if stale && fresh {
+			// The document changed (lazy loading): boxes may have moved. Check
+			// the item alone, one call per item; the snapshot is not retaken
+			// (it costs the page size each time).
+			if quadsInView(t.nodes[n].backend) {
+				return
+			}
+		}
+		if b, ok := boxes[t.nodes[n].backend]; ok && fresh && !stale &&
+			b[0] >= view[0] && b[1] >= view[1] && b[0]+b[2] <= view[0]+view[2] && b[1]+b[3] <= view[1]+view[3] {
+			return // already in view
+		}
+		voScrollReading(a, t, n)
+		update() // the page may have moved or changed
+	}
 }
