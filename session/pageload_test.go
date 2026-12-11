@@ -6,9 +6,10 @@ import (
 )
 
 // VoiceOver's load progress, rebuilt from the page's timing: 10% at the
-// start, 10% once committed, 20% at DOMContentLoaded, 10% at the first
-// contentful paint, up to 50% for the requests done of those started,
-// sampled once a second until the load event.
+// start, 10% once committed, 10% at DOMContentLoaded, 10% at the first
+// contentful paint, up to 50% for the tracked requests done of those
+// started (90% at most), 100% once parsed, painted and those done, sampled
+// once a second until the load event.
 func TestVoLoadProgress(t *testing.T) {
 	tm := voLoadTiming{
 		Commit: 200, DCL: 400, FCP: 500, End: 3500,

@@ -521,7 +521,7 @@ const announcerJS = `(() => {
       if (!nav) return null;
       const fcp = performance.getEntriesByType('paint').find((e) => e.name === 'first-contentful-paint');
       const reqs = [[nav.startTime, nav.responseEnd, 1]];
-      for (const r of performance.getEntriesByType('resource')) reqs.push([r.startTime, r.responseEnd, (['navigation', 'script', 'link', 'css'].includes(r.initiatorType) || r.renderBlockingStatus === 'blocking') ? 1 : 0]);
+      for (const r of performance.getEntriesByType('resource')) reqs.push([r.startTime, r.responseEnd, (['navigation', 'script', 'link', 'fetch', 'xmlhttprequest'].includes(r.initiatorType) || (r.initiatorType === 'css' && /\.(css|woff2?|ttf|otf)([?#]|$)/i.test(r.name)) || r.renderBlockingStatus === 'blocking') ? 1 : 0]);
       return {
         origin: performance.timeOrigin, commit: nav.responseStart, dcl: nav.domContentLoadedEventStart,
         fcp: fcp ? fcp.startTime : 0, end: nav.loadEventStart, reqs,
