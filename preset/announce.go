@@ -741,23 +741,19 @@ func parentIsMenu(ctx []ContextItem) bool {
 }
 
 // treeGridRowNVDA reports whether an element with role, whose ancestors
-// are ctx (outermost first), is a row of a treegrid: its nearest table,
-// grid or treegrid ancestor is a treegrid. Chromium exposes it on Windows
-// as ROLE_SYSTEM_OUTLINEITEM (IsInTreeGrid: its parent, or its row group's,
-// is the treegrid).
+// are ctx (outermost first), is a row of a treegrid: its parent, or its row
+// group's parent, is the treegrid. Chromium exposes it on Windows as
+// ROLE_SYSTEM_OUTLINEITEM only then (IsInTreeGrid); any other row stays a
+// table row.
 func treeGridRowNVDA(role string, ctx []ContextItem) bool {
 	if role != "row" {
 		return false
 	}
-	for i := len(ctx) - 1; i >= 0; i-- {
-		switch ctx[i].Role {
-		case "treegrid":
-			return true
-		case "table", "grid":
-			return false
-		}
+	i := len(ctx) - 1
+	if i >= 0 && ctx[i].Role == "rowgroup" {
+		i--
 	}
-	return false
+	return i >= 0 && ctx[i].Role == "treegrid"
 }
 
 func elementOf(fe *FocusedElement) element {

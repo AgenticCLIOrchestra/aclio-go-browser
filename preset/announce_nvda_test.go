@@ -104,6 +104,10 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("row"), Name: ptr("lib"), NodeID: 31, AXState: AXState{Expanded: ptr(false)},
 			Context: []ContextItem{{Role: "treegrid", Name: "Files"}, {Role: "rowgroup"}}}, []string{"Files", "table", "lib", "collapsed"}},
 		{&FocusedElement{Role: ptr("row"), Name: ptr(""), NodeID: 32, Context: []ContextItem{{Role: "treegrid"}}}, []string{"table", "tree view item"}},
+		// Chromium's IsInTreeGrid looks at the parent (or a row group's
+		// parent) only: a row in a plain group stays a row.
+		{&FocusedElement{Role: ptr("row"), Name: ptr("a.go"), NodeID: 35, Context: []ContextItem{{Role: "treegrid", Name: "Files"}, {Role: "group"}}},
+			[]string{"Files", "table", "a.go", "row"}},
 		{&FocusedElement{Role: ptr("row"), Name: ptr("Ann"), NodeID: 33, Context: []ContextItem{{Role: "grid", Name: "People"}}}, []string{"People", "table", "Ann", "row"}},
 		{&FocusedElement{Role: ptr("row"), Name: ptr("x"), NodeID: 34, Context: []ContextItem{{Role: "treegrid", Name: "Files"}, {Role: "row"}, {Role: "gridcell"}, {Role: "table", Name: "Inner"}}},
 			[]string{"Files", "table", "cell", "Inner", "table", "x", "row"}},

@@ -880,15 +880,22 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 }
 
 // rowInTreeGrid reports whether row i is a row of a treegrid: its nearest
-// table, grid or treegrid ancestor is a treegrid (Chromium's IsInTreeGrid,
-// ROLE_SYSTEM_OUTLINEITEM: a tree view item to NVDA).
+// unignored ancestor, or that row group's, is the treegrid (Chromium's
+// IsInTreeGrid, ROLE_SYSTEM_OUTLINEITEM: a tree view item to NVDA). Any
+// other row stays a table row.
 func rowInTreeGrid(b *vbuf, i int) bool {
-	for p := b.nodes[i].parent; p >= 0; p = b.nodes[p].parent {
-		if r := roleOfNode(b, p); slices.Contains(tableRoles, r) {
-			return r == "treegrid"
+	up := func(n int) int {
+		p := b.nodes[n].parent
+		for p >= 0 && b.nodes[p].ax.Ignored {
+			p = b.nodes[p].parent
 		}
+		return p
 	}
-	return false
+	p := up(i)
+	if p >= 0 && roleOfNode(b, p) == "rowgroup" {
+		p = up(p)
+	}
+	return p >= 0 && roleOfNode(b, p) == "treegrid"
 }
 
 // selectedItemText is the text of the item NVDA's buffer renders for list
