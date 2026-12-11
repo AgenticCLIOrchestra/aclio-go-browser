@@ -65,7 +65,8 @@ import (
 //     focus is in a widget that handles it itself (voQuickNavLeavesKey,
 //     voKeyWidgetRoles): every Quick Nav key in a role="application", the
 //     arrows in a composite widget that moves with them (a list box, grid,
-//     tree, menu, tab list, radio group, slider, spin button, combo box).
+//     tree grid, tree, menu, menu bar, tab list, radio group, slider, spin
+//     button, combo box).
 //     The key then reaches NVDA and the page as with Quick Nav off. On,
 //     Quick Nav takes them as anywhere else. VO keys, and two arrows
 //     together, are VoiceOver's either way.
