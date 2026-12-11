@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.263.1] - 2026-12-11
+
+### Fixed
+- VoiceOver's position ("N of M", `posInSet` / `setSize`) for an item with `aria-posinset` or `aria-setsize` is now Chromium's, as NVDA's is: Chromium on macOS lists `AXARIAPosInSet` / `AXARIASetSize` for an item-like role only when it has the matching attribute (an `aria-posinset` above 0, an `aria-setsize` other than 0), and both return its ordered set computation (`GetPosInSet` / `GetSetSize` in `ax_platform_node_cocoa.mm`, `internalAccessibilityAttributeNames`). Until now the raw attribute stood, with the DOM count for the other number: `aria-posinset="6" aria-setsize="5"` was "6 of 5" (now "6 of 6"), `aria-setsize="10"` alone on the third of options each wrapped in a `<div>` "1 of 10" (now "3 of 10"), and `aria-posinset="4"` alone on a lone option "4 of 1" (now "4 of 4"). That VoiceOver reads both numbers even when only one attribute is listed is inferred from Chromium's comment ("its ARIA code path"), medium confidence (`ariaPosition` in `session/snapshot.go`). Focus, the active descendant, and the VoiceOver cursor, rotor and Item Chooser (which read elements the same way) get it, reusing the numbers already worked out for NVDA, so nothing more is fetched
+  - Without these attributes VoiceOver keeps its own count of the items, taken from the DOM as before (options each wrapped in a `<div>` "1 of 1", a menu's items per kind, a flattened tree's siblings, a `<dl>`'s `<dt>`s): Chromium leaves the attributes out for plain items on purpose ("Exposing computed values for plain HTML items (e.g. <li>) causes VoiceOver to use its ARIA code path instead of its native children-counting logic"), so giving VoiceOver Chromium's numbers everywhere would be wrong
+  - NVDA is unchanged. `TestOrderedSetVoiceOverAria` and new cases in `TestE2ENVDAPosition` cover it; the README's VoiceOver wording section and the comments in `preset/state.go` and `session/orderedset.go` are updated
+
 ## [0.263.0] - 2026-12-11
 
 ### Added
@@ -3329,6 +3336,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.263.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.263.0...v0.263.1
 [0.263.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.262.1...v0.263.0
 [0.262.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.262.0...v0.262.1
 [0.262.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.261.0...v0.262.0

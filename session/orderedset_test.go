@@ -2,6 +2,7 @@ package session
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"testing"
 )
@@ -383,5 +384,48 @@ func TestOrderedSetFromSetAlone(t *testing.T) {
 		if p, s := osPositionOfBackend(tr, id); p != wp || s != ws {
 			t.Errorf("node %d: %d of %d from its set, %d of %d from the whole tree", id, p, s, wp, ws)
 		}
+	}
+}
+
+// VoiceOver reads Chromium's position only for an item-like role with a
+// valid aria-posinset or aria-setsize (AXARIAPosInSet / AXARIASetSize);
+// otherwise, or when Chromium has none, its own count stands.
+func TestOrderedSetVoiceOverAria(t *testing.T) {
+	str := func(s string) *string { return &s }
+	num := func(n int) *int { return &n }
+	dom := func(p, s *int) string {
+		if p == nil || s == nil {
+			return "none"
+		}
+		return fmt.Sprintf("%d of %d", *p, *s)
+	}
+	for _, c := range []struct {
+		name       string
+		role       string
+		chromeRole string
+		pos, size  *string
+		chrome     [2]int
+		want       string
+	}{
+		{"no attributes", "option", "ListBoxOption", nil, nil, [2]int{3, 5}, "1 of 1"},
+		{"posinset", "option", "ListBoxOption", str("6"), str("5"), [2]int{6, 6}, "6 of 6"},
+		{"setsize alone", "option", "ListBoxOption", nil, str(" 10 "), [2]int{3, 10}, "3 of 10"},
+		{"posinset alone", "listitem", "ListItem", str("4"), nil, [2]int{4, 4}, "4 of 4"},
+		{"setsize -1", "treeitem", "TreeItem", nil, str("-1"), [2]int{2, 3}, "2 of 3"},
+		{"posinset 0", "option", "ListBoxOption", str("0"), nil, [2]int{3, 5}, "1 of 1"},
+		{"setsize 0", "option", "ListBoxOption", nil, str("0"), [2]int{3, 5}, "1 of 1"},
+		{"not a number", "option", "ListBoxOption", str("x"), str("2a"), [2]int{3, 5}, "1 of 1"},
+		{"term", "term", "Term", str("2"), nil, [2]int{2, 3}, "2 of 3"},
+		{"not item-like", "button", "Button", str("2"), str("3"), [2]int{0, 0}, "1 of 1"},
+		{"no Chromium position", "option", "ListBoxOption", str("2"), nil, [2]int{0, 0}, "1 of 1"},
+	} {
+		role := c.role
+		p, s := ariaPosition(num(1), num(1), &role, c.chromeRole, describedFrom{AriaPosInSet: c.pos, AriaSetSize: c.size}, c.chrome[0], c.chrome[1])
+		if got := dom(p, s); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+	if p, s := ariaPosition(nil, nil, nil, "", describedFrom{AriaPosInSet: str("2")}, 2, 3); p != nil || s != nil {
+		t.Errorf("no role: %v %v, want none", p, s)
 	}
 }

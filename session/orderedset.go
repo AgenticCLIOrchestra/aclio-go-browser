@@ -15,9 +15,11 @@ import (
 // ComputeSetSizePosInSetAndCacheHelper; ax_node.cc GetOrderedSet,
 // SetRoleMatchesItemRole, IsIgnoredContainerForOrderedSet). The tree CDP
 // gives has no position, so it is worked out here the same way, over the
-// tree CDP gives and the DOM's aria-posinset / aria-setsize. VoiceOver's
-// numbers (FocusedElement.PosInSet / SetSize) are counted from the DOM
-// instead (focusedElementJS's addPos) and stay as they are.
+// tree CDP gives and the DOM's aria-posinset / aria-setsize. VoiceOver
+// (FocusedElement.PosInSet / SetSize) gets the same numbers from Chromium
+// (AXARIAPosInSet / AXARIASetSize) only for an item with aria-posinset or
+// aria-setsize (ariaPosition in snapshot.go); for any other it counts the
+// items itself, which is counted from the DOM (focusedElementJS's addPos).
 
 // setDOM is what the ordered set computation takes from the DOM, which the
 // accessibility tree CDP gives leaves out, by backendDOMNodeId.

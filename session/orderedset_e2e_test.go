@@ -39,14 +39,25 @@ const orderedSetPage = `<!doctype html><title>Sets</title>
 </div>
 <div role="listbox" aria-label="Sizes">
   <div role="option" tabindex="-1" aria-posinset="6" aria-setsize="5" id="big">Big</div>
+</div>
+<div role="listbox" aria-label="Counts" tabindex="-1" id="counts" aria-activedescendant="three">
+  <div><div role="option" aria-setsize="10">One</div></div>
+  <div><div role="option" aria-setsize="10">Two</div></div>
+  <div><div role="option" aria-setsize="10" id="three">Three</div></div>
+</div>
+<div role="listbox" aria-label="Ranks">
+  <div role="option" tabindex="-1" aria-posinset="4" id="fourth">Fourth</div>
 </div>`
 
 // NVDA reads Chromium's position in a set (its ordered set computation),
-// VoiceOver the DOM count it always had: options each wrapped in a <div>
-// are "3 of 5" to NVDA (Chromium looks through the wrappers), "1 of 1" to
+// VoiceOver its own count of the items (the DOM count) unless the item has
+// aria-posinset or aria-setsize, when Chromium gives VoiceOver its numbers
+// too (AXARIAPosInSet / AXARIASetSize): options each wrapped in a <div> are
+// "3 of 5" to NVDA (Chromium looks through the wrappers), "1 of 1" to
 // VoiceOver; a menu's items of every kind are one set; a flattened tree is
 // split by aria-level; aria-posinset and aria-setsize combine with the
-// count. NVDA+Tab and object navigation read the same position.
+// count, for both readers. NVDA+Tab and object navigation read the same
+// position.
 func TestE2ENVDAPosition(t *testing.T) {
 	e2e(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -88,6 +99,12 @@ func TestE2ENVDAPosition(t *testing.T) {
 	focus("#bgo", []string{"Files", "tree view", "level 2", "b dot go", "2 of 2"}, []string{"Files", "outline", "b.go", "selected", "outline row", "3 of 5", onIn("outline row", "outline")})
 	focus("#readme", []string{"readme", "1 of 1", "level 2"}, []string{"readme", "selected", "outline row", "5 of 5", onIn("outline row", "outline")})
 	key("NVDA+Numpad5", []string{"level 2", "readme", "tree view item", "focused", "selected", "1 of 1"})
-	// aria-posinset past aria-setsize: Chromium makes the size the larger.
-	focus("#big", []string{"Sizes", "list", "Big", "6 of 6"}, []string{"Sizes", "list box", "Big", "selected", "6 of 5"})
+	// aria-posinset past aria-setsize: Chromium makes the size the larger, for
+	// VoiceOver too.
+	focus("#big", []string{"Sizes", "list", "Big", "6 of 6"}, []string{"Sizes", "list box", "Big", "selected", "6 of 6"})
+	// aria-setsize alone, on wrapped options (an active descendant's): the
+	// place is Chromium's, through the wrappers, for VoiceOver too.
+	focus("#counts", []string{"Counts", "list", "Three", "3 of 10"}, []string{"Counts", "list box", "Three", "selected", "3 of 10"})
+	// aria-posinset alone: the size is at least the position.
+	focus("#fourth", []string{"Ranks", "list", "Fourth", "4 of 4"}, []string{"Ranks", "list box", "Fourth", "selected", "4 of 4"})
 }
