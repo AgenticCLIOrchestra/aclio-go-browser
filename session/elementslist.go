@@ -562,9 +562,11 @@ func closeElementsList(a *announcer, buf *vbuf, d *elementsList, button listCont
 		}
 		speakNode(a, buf, n)
 		switchMode(a, st, action.NVDAModeBrowse, false)
+		nvdaScrollToCaret(a, buf) // _set_selection(reason=QUICKNAV): the page scrolls to it
 		return "NVDA closed its Elements List, moved its reading cursor to the element and switched to browse mode."
 	}
 	speakNode(a, buf, n)
+	nvdaScrollToCaret(a, buf) // _set_selection(reason=QUICKNAV): the page scrolls to it
 	return "NVDA closed its Elements List and moved its reading cursor to the element."
 }
 

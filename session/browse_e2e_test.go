@@ -1166,3 +1166,102 @@ func TestE2EBrowseModeEscapeMenuGrid(t *testing.T) {
 		t.Errorf("the menu's Escape handler didn't run: aria-expanded %v", v)
 	}
 }
+
+// NVDA's browse mode cursor scrolls the page to where it lands on every
+// collapsed caret move but a focus move (_set_selection: the object at the
+// caret's start, scrollIntoView, IA2 scrollTo(IA2_SCROLL_TYPE_ANYWHERE)):
+// moving by line or with quick navigation to a section below the fold
+// brings it into view, so its IntersectionObserver fills a live region,
+// heard, or loads an item, then in the buffer. Extending the selection
+// doesn't scroll. VoiceOver hears nothing.
+func TestE2EBrowseCursorScrollsIntoView(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Feed</title>
+<h1>Top</h1>
+<div style="height:3000px"></div>
+<h2 id="far">Far</h2>
+<div id="live" aria-live="polite"></div>
+<div style="height:3000px"></div>
+<h2 id="feedhead">Feed</h2>
+<ul id="feed"><li>Item 1</li></ul>
+<div style="height:3000px"></div>
+<script>
+const once = (el, fn) => new IntersectionObserver((entries, obs) => {
+  if (!entries.some((e) => e.isIntersecting)) return;
+  obs.disconnect();
+  fn();
+}).observe(el);
+once(document.getElementById('far'), () => { document.getElementById('live').textContent = 'Loaded more.'; });
+once(document.getElementById('feed'), () => {
+  const li = document.createElement('li');
+  li.textContent = 'Item 2';
+  document.getElementById('feed').append(li);
+});
+</script>`), "/")
+	scrollY := func() float64 {
+		t.Helper()
+		v, err := b.active.Evaluate(`() => window.scrollY`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, _ := v.(float64)
+		if i, ok := v.(int); ok {
+			f = float64(i)
+		}
+		return f
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	if nvda, _, _ := browseStep(t, b, press("Control+Home")); !reflect.DeepEqual(nvda, []string{"heading", "level 1", "Top"}) {
+		t.Fatalf("Control+Home: NVDA %q", nvda)
+	}
+	// A selection: the caret (its end) goes below the fold, the page stays.
+	if nvda, _, _ := browseStep(t, b, press("Shift+ArrowDown")); len(nvda) == 0 || !strings.Contains(strings.Join(nvda, " "), "selected") {
+		t.Errorf("Shift+ArrowDown: NVDA %q, want the selection", nvda)
+	}
+	if y := scrollY(); y != 0 {
+		t.Errorf("scrollY %v after Shift+ArrowDown, want 0: a selection doesn't scroll", y)
+	}
+	if v, _ := b.active.Evaluate(`() => document.getElementById('live').textContent`); v != "" {
+		t.Errorf("live region %q after Shift+ArrowDown, want it empty", v)
+	}
+	browseStep(t, b, press("Control+Home"))
+	if y := scrollY(); y != 0 {
+		t.Fatalf("scrollY %v at the top, want 0", y)
+	}
+	// By line: the heading below the fold comes into view, and its
+	// observer's live region is heard.
+	nvda, vo, _ := browseStep(t, b, press("ArrowDown"))
+	if !reflect.DeepEqual(nvda, []string{"heading", "level 2", "Far"}) && !reflect.DeepEqual(nvda, []string{"heading", "level 2", "Far", "Loaded more."}) || len(vo) != 0 {
+		t.Errorf("ArrowDown: NVDA %q, VoiceOver %q, want the heading", nvda, vo)
+	}
+	if y := scrollY(); y <= 0 {
+		t.Errorf("scrollY %v after ArrowDown onto the heading, want it scrolled into view", y)
+	}
+	if v, _ := b.active.Evaluate(`() => document.activeElement === document.body`); v != true {
+		t.Errorf("focus moved off the body: the scroll must not focus")
+	}
+	heard := nvda
+	for i := 0; i < 20 && !slices.Contains(heard, "Loaded more."); i++ {
+		more, _, _ := browseStep(t, b)
+		heard = append(heard, more...)
+	}
+	if !slices.Contains(heard, "Loaded more.") {
+		t.Errorf("after ArrowDown: NVDA %q, want the live region its observer filled", heard)
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"Loaded more."}) {
+		t.Errorf("ArrowDown after the heading: NVDA %q, want the live region's text in the buffer", nvda)
+	}
+	// Quick navigation: H to the list's heading below the fold, which
+	// loads another item.
+	before := scrollY()
+	if nvda, _, _ := browseStep(t, b, press("h")); !reflect.DeepEqual(nvda, []string{"Feed", "heading", "level 2"}) {
+		t.Errorf("H: NVDA %q, want the heading", nvda)
+	}
+	if y := scrollY(); y <= before {
+		t.Errorf("scrollY %v after H, want it past %v: the heading scrolled into view", y, before)
+	}
+	browseStep(t, b, press("ArrowDown")) // Item 1
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"bullet", "Item 2"}) {
+		t.Errorf("ArrowDown to the loaded item: NVDA %q, want it in the buffer", nvda)
+	}
+}
