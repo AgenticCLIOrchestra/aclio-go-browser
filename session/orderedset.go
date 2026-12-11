@@ -24,9 +24,9 @@ import (
 // setDOM is what the ordered set computation takes from the DOM, which the
 // accessibility tree CDP gives leaves out, by backendDOMNodeId.
 type setDOM struct {
-	// posInSet and setSize are aria-posinset and aria-setsize, when they
-	// are integers Blink gives Chromium (kPosInSet / kSetSize): a position
-	// above 0, a size other than 0 (-1 is unknown).
+	// posInSet and setSize are aria-posinset and aria-setsize as Blink
+	// gives Chromium (kPosInSet / kSetSize) for any non-empty value: read
+	// loosely, a position below 1 as 1, a size below 1 as -1 (unknown).
 	posInSet, setSize map[int]int
 	// details is set for a <details>, which CDP calls a group but Chromium
 	// treats as a container to look through (kDetails).
@@ -155,15 +155,44 @@ func newSetDOM() setDOM {
 // tag tag (lower case) and attributes attrs (by lower-case name) in d: its
 // aria-posinset and aria-setsize, and whether it is a <details>.
 func noteSetAttrs(d setDOM, id int, tag string, attrs map[string]string) {
-	if v, err := strconv.Atoi(strings.TrimSpace(attrs["aria-posinset"])); err == nil && v > 0 {
-		d.posInSet[id] = v
+	// Blink's AriaIntAttribute: any non-empty value counts, parsed loosely
+	// (StringToIntLoose: trailing garbage ignored, a non-number 0), an
+	// aria-posinset below 1 becoming 1 and an aria-setsize below 1 -1.
+	if raw := attrs["aria-posinset"]; raw != "" {
+		d.posInSet[id] = max(looseInt(raw), 1)
 	}
-	if v, err := strconv.Atoi(strings.TrimSpace(attrs["aria-setsize"])); err == nil && v != 0 {
-		d.setSize[id] = v
+	if raw := attrs["aria-setsize"]; raw != "" {
+		d.setSize[id] = looseInt(raw)
+		if d.setSize[id] < 1 {
+			d.setSize[id] = -1
+		}
 	}
 	if tag == "details" {
 		d.details[id] = true
 	}
+}
+
+// looseInt is s as Blink's StringToIntLoose reads it: leading white space,
+// an optional sign and digits, whatever follows ignored; 0 for no number.
+func looseInt(s string) int {
+	s = strings.TrimLeft(s, " \t\n\f\r")
+	neg := false
+	if s != "" && (s[0] == '+' || s[0] == '-') {
+		neg = s[0] == '-'
+		s = s[1:]
+	}
+	n := 0
+	for i := 0; i < len(s) && s[i] >= '0' && s[i] <= '9'; i++ {
+		n = n*10 + int(s[i]-'0')
+		if n > 1<<31-1 {
+			n = 1<<31 - 1
+			break
+		}
+	}
+	if neg {
+		return -n
+	}
+	return n
 }
 
 // osNode is a node of Chromium's accessibility tree as the ordered set

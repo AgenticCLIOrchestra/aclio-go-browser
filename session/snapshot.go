@@ -255,8 +255,9 @@ type describedFrom struct {
 // (focusedElementJS's addPos) gave pos of size, and whose position in
 // Chromium's ordered set computation (nvdaPositionOf) is chromePos of
 // chromeSize. Chromium on macOS lists AXARIAPosInSet / AXARIASetSize only
-// for an item-like role with the matching kPosInSet / kSetSize (an
-// aria-posinset above 0, an aria-setsize other than 0), so as not to put
+// for an item-like role with the matching kPosInSet / kSetSize (any
+// non-empty aria-posinset or aria-setsize: Blink clamps a bad value, never
+// drops it), so as not to put
 // VoiceOver on its ARIA code path for plain HTML items
 // (ax_platform_node_cocoa.mm, internalAccessibilityAttributeNames); listed,
 // they return GetPosInSet / GetSetSize, Chromium's numbers, which VoiceOver
@@ -267,14 +268,9 @@ func ariaPosition(pos, size *int, role *string, chromeRole string, d describedFr
 	if role == nil || !(itemLike(*role) || itemLike(chromeRole)) || chromePos <= 0 || chromeSize <= 0 {
 		return pos, size
 	}
-	attr := func(v *string, ok func(int) bool) bool {
-		if v == nil {
-			return false
-		}
-		n, err := strconv.Atoi(strings.TrimSpace(*v))
-		return err == nil && ok(n)
-	}
-	if !attr(d.AriaPosInSet, func(n int) bool { return n > 0 }) && !attr(d.AriaSetSize, func(n int) bool { return n != 0 }) {
+	// Blink stores a value for any non-empty attribute (AriaIntAttribute
+	// parses loosely and clamps), so "0", "-2" and "x" count.
+	if (d.AriaPosInSet == nil || *d.AriaPosInSet == "") && (d.AriaSetSize == nil || *d.AriaSetSize == "") {
 		return pos, size
 	}
 	return &chromePos, &chromeSize

@@ -273,11 +273,13 @@ func TestSetDOMFrom(t *testing.T) {
 	if d.posInSet[106] != 3 || d.setSize[106] != -1 {
 		t.Errorf("aria-posinset / aria-setsize = %d / %d, want 3 / -1", d.posInSet[106], d.setSize[106])
 	}
-	if _, ok := d.posInSet[107]; ok {
-		t.Errorf("aria-posinset 0 kept")
+	if d.posInSet[107] != 1 || d.setSize[107] != -1 {
+		t.Errorf("aria-posinset / aria-setsize 0 = %d / %d, want 1 / -1", d.posInSet[107], d.setSize[107])
 	}
-	if _, ok := d.setSize[107]; ok {
-		t.Errorf("aria-setsize 0 kept")
+	for in, want := range map[string]int{"7a": 7, " +4": 4, "x": 0, "-2": -2, "": 0} {
+		if got := looseInt(in); got != want {
+			t.Errorf("looseInt(%q) = %d, want %d", in, got, want)
+		}
 	}
 	if !d.details[108] {
 		t.Errorf("details not found")
@@ -412,9 +414,10 @@ func TestOrderedSetVoiceOverAria(t *testing.T) {
 		{"setsize alone", "option", "ListBoxOption", nil, str(" 10 "), [2]int{3, 10}, "3 of 10"},
 		{"posinset alone", "listitem", "ListItem", str("4"), nil, [2]int{4, 4}, "4 of 4"},
 		{"setsize -1", "treeitem", "TreeItem", nil, str("-1"), [2]int{2, 3}, "2 of 3"},
-		{"posinset 0", "option", "ListBoxOption", str("0"), nil, [2]int{3, 5}, "1 of 1"},
-		{"setsize 0", "option", "ListBoxOption", nil, str("0"), [2]int{3, 5}, "1 of 1"},
-		{"not a number", "option", "ListBoxOption", str("x"), str("2a"), [2]int{3, 5}, "1 of 1"},
+		{"posinset 0", "option", "ListBoxOption", str("0"), nil, [2]int{1, 3}, "1 of 3"},
+		{"setsize 0", "option", "ListBoxOption", nil, str("0"), [2]int{3, 3}, "3 of 3"},
+		{"not a number", "option", "ListBoxOption", str("x"), str("2a"), [2]int{1, 2}, "1 of 2"},
+		{"empty", "option", "ListBoxOption", str(""), str(""), [2]int{3, 5}, "1 of 1"},
 		{"term", "term", "Term", str("2"), nil, [2]int{2, 3}, "2 of 3"},
 		{"not item-like", "button", "Button", str("2"), str("3"), [2]int{0, 0}, "1 of 1"},
 		{"no Chromium position", "option", "ListBoxOption", str("2"), nil, [2]int{0, 0}, "1 of 1"},
