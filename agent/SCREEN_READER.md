@@ -242,6 +242,13 @@ search is kept). The page gets none of your other
 keys while you are in the find bar, and NVDA's browse mode keys don't work
 there.
 
+NVDA's own find is separate: in browse mode NVDA+Control+F opens its Find
+dialog, NVDA+F3 finds the next match and NVDA+Shift+F3 the previous one.
+When NVDA+F3 or NVDA+Shift+F3 finds nothing, NVDA just says "No next
+occurrence" or "No previous occurrence": no window opens and its cursor
+stays. Only the dialog's Enter, finding nothing, opens NVDA's "0 matches"
+message box, which Enter closes.
+
 Chrome's context menu opens when you press the Applications key (ContextMenu)
 or Shift+F10 and the page doesn't cancel its contextmenu event (in browse
 mode NVDA first focuses what its cursor is on). It is the menu for what is

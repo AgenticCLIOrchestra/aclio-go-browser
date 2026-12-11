@@ -17,8 +17,12 @@ import (
 // search (OffsetsTextInfo.find) is over the buffer's text: forwards from
 // one past the cursor, backwards up to it, ignoring case unless asked;
 // found, the cursor moves to the match's start and NVDA reads from there to
-// the end of its line. Not found, NVDA shows a message box ("0 matches",
-// 'text "…" not found'). The text searched for, its case sensitivity and
+// the end of its line. Not found from the dialog's OK, NVDA shows a message
+// box ("0 matches", 'text "…" not found'); not found by NVDA+F3 or
+// NVDA+Shift+F3, it opens no window and says "No next occurrence" or "No
+// previous occurrence" (doFindText's shouldUseNotFoundDialog, False for
+// script_findNext and script_findPrevious; NVDA 2027.2, #7422), the cursor
+// and the mode left alone. The text searched for, its case sensitivity and
 // the search history (the dialog's drop down, most recent first, at most
 // 20) are NVDA's, kept across documents. A search is added to the history
 // while virtualBuffers.findHistory ("Keep search history", on by default;
@@ -261,7 +265,7 @@ func findOKPressed(a *announcer, buf *vbuf, d *findDialog) string {
 		returnToDocument(a, buf)
 		return "NVDA closed its Find dialog: with no text, it searched for nothing."
 	}
-	return doFind(a, buf, string(d.text), d.reverse, d.matchCase, true)
+	return doFind(a, buf, string(d.text), d.reverse, d.matchCase, true, true)
 }
 
 // findAgain is NVDA+F3 (reverse: NVDA+Shift+F3): the text searched for last
@@ -272,16 +276,19 @@ func findAgain(a *announcer, buf *vbuf, reverse bool) string {
 		openFind(a, reverse)
 		return "Nothing was searched for yet, so NVDA opened its Find dialog: type the text and press Enter."
 	}
-	return doFind(a, buf, st.findText, reverse, st.findCase, false)
+	return doFind(a, buf, st.findText, reverse, st.findCase, false, false)
 }
 
 // doFind searches buf for text from the cursor (doFindText): found, the
 // cursor moves to the match's start and NVDA reads from it to the end of its
-// line; else NVDA shows its "0 matches" message box. The text is remembered
-// either way (rememberFind). fromDialog: focus comes back to the document
-// from the Find dialog first; NVDA's speech of that is cut off by the
-// match's.
-func doFind(a *announcer, buf *vbuf, text string, reverse, matchCase, fromDialog bool) string {
+// line. Not found, with notFoundDialog (shouldUseNotFoundDialog: the Find
+// dialog's OK) NVDA shows its "0 matches" message box; without it (NVDA+F3,
+// NVDA+Shift+F3) NVDA says "No next occurrence" or "No previous occurrence"
+// (ui.message, whether or not say all will resume), opening no window and
+// leaving the cursor and the mode alone. The text is remembered either way
+// (rememberFind). fromDialog: focus comes back to the document from the Find
+// dialog first; NVDA's speech of that is cut off by the match's.
+func doFind(a *announcer, buf *vbuf, text string, reverse, matchCase, fromDialog, notFoundDialog bool) string {
 	st := a.nvda
 	rememberFind(st, text, matchCase)
 	story, starts := storyText(buf)
@@ -293,6 +300,14 @@ func doFind(a *announcer, buf *vbuf, text string, reverse, matchCase, fromDialog
 	if at < 0 {
 		if fromDialog {
 			returnToDocument(a, buf)
+		}
+		if !notFoundDialog {
+			msg := "No next occurrence"
+			if reverse {
+				msg = "No previous occurrence"
+			}
+			sayNVDA(a, tr(a, msg))
+			return "NVDA didn't find the text and said \"" + msg + "\" (no message box): its reading cursor stayed where it was."
 		}
 		st.notFound = nvdalocale.TF(localeOf(a), "", `text "%s" not found`, text)
 		sayNotFound(a)

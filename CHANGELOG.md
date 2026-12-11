@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.263.0] - 2026-12-11
+
+### Fixed
+- NVDA+F3 and NVDA+Shift+F3 finding nothing no longer open NVDA's "0 matches" message box: NVDA says "No next occurrence" or "No previous occurrence", as NVDA 2027.2 does (changes.md, #7422: `script_findNext` / `script_findPrevious` call `doFindText(..., shouldUseNotFoundDialog=False)`, whose not-found branch is a `ui.message`). Before, a blind user heard "0 matches dialog text … not found OK button", had to dismiss a box real NVDA never opens, and the keys that followed went to it
+  - `doFind` (`session/find.go`) takes a `notFoundDialog` flag: NVDA+F3 / NVDA+Shift+F3 leave the cursor and the mode alone, open no window, speak the message through `nvdalocale` (English when a locale lacks it), and the result says NVDA found nothing and the cursor stayed. The text and its case sensitivity are still remembered, and the history updated while Keep search history is on. The Find dialog's OK (Enter) keeps the "0 matches" box as before
+  - The scripts aren't `speakOnDemand`: in on-demand speech mode the message is silent, in beeps mode one beep. With skim reading in say all it is still spoken, as `doFindText`'s not-found branch doesn't look at `willSayAllResume`
+  - VoiceOver is unaffected: these keys are NVDA browse mode scripts, and VoiceOver hears none of NVDA's speech. Chrome's find bar is unchanged
+- `TestE2EFind` now expects the messages (NVDA+T then reporting the page's title, the next key reaching the document), reaches the "0 matches" box through the dialog's Enter, and covers on-demand and beeps modes. The `session/find.go` doc comment, the README's Find section, the agent's guide (`agent/render.go`) and `agent/SCREEN_READER.md` are updated
+
 ## [0.262.0] - 2026-12-11
 
 ### Added
@@ -3307,6 +3316,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.263.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.262.0...v0.263.0
 [0.262.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.261.0...v0.262.0
 [0.261.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.260.0...v0.261.0
 [0.260.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.259.0...v0.260.0

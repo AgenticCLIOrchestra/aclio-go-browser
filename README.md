@@ -2849,12 +2849,17 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     block's text runs straight on into the next one's, as in NVDA's buffer. Found, the cursor moves to the match's
     start and NVDA reads from there to the end of its line, announcing the containers it enters; a match inside a
     link reads "link" and the link's text from the match on.
-  - **Not found:** NVDA's "0 matches" message box opens ('text "…" not found', its OK button focused), after "<title>
-    document" and the cursor's line when coming from the dialog. Enter, Space or Escape closes it, back in the
+  - **Not found:** from the dialog's OK (Enter), NVDA's "0 matches" message box opens ('text "…" not found', its OK
+    button focused), after "<title> document" and the cursor's line. Enter, Space or Escape closes it, back in the
     document. NVDA's global commands run there as in the dialog, NVDA+T saying its own title, "0 matches", and
-    NVDA+Tab its OK button.
+    NVDA+Tab its OK button. NVDA+F3 and NVDA+Shift+F3 open no box (`doFindText`'s `shouldUseNotFoundDialog=False`;
+    NVDA 2027.2, #7422): see **Again**.
   - **Again:** NVDA+F3 searches forwards for the last text, with its case sensitivity, and NVDA+Shift+F3 backwards. With
-    nothing searched for yet, either opens the dialog (Shift: searching backwards on OK).
+    nothing searched for yet, either opens the dialog (Shift: searching backwards on OK). Not found, NVDA says "No
+    next occurrence" (NVDA+F3) or "No previous occurrence" (NVDA+Shift+F3) as a `ui.message`, opens no window and
+    leaves the cursor and the mode as they were; keys go on reaching the document. The text is remembered (and added
+    to the history while Keep search history is on) as for a match. The scripts aren't `speakOnDemand`: in on-demand
+    speech mode the message is silent, in beeps mode one beep; with skim reading in say all it is still spoken.
 - **NVDA menu** (NVDA+N; globalCommands' `script_showGui`, `SysTrayIcon`), in every mode, and from NVDA's own windows
   (the Elements List, the Find dialog, the settings dialog, the Log Viewer and message windows, which stay open under
   it). NVDA's own window: keys go to it, not the page, and VoiceOver hears none of it.
