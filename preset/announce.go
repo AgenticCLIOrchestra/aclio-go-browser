@@ -356,13 +356,14 @@ func VoiceOverOptGroupWords(name string) []string {
 // title, then "frame") and as the rotor's Frames list has it (VoiceOverItem).
 // A <math> (MathMLMath) is "math", as Apple has VoiceOver announce it
 // before an equation (VoiceOverMath). An <svg> that keeps Chromium's SvgRoot
-// (one with accessible children; Blink makes a childless one an image) is
-// an "image": Chromium's macOS mapping (ax_platform_node_cocoa.mm,
-// nativeRoleFromAXRole:) gives kSvgRoot NSAccessibilityImageRole, as kImage,
-// and TetraLogical heard VoiceOver with Chrome 139 and macOS 15.5 say an
-// <svg> as its title, then "image".
+// (one with accessible children; Blink makes a childless one a kImage, said
+// "image") is a "graphic": its AXRole is NSAccessibilityImageRole
+// (ax_platform_node_cocoa.mm, nativeRoleFromAXRole:), but
+// accessibilityRoleDescription leaves only kImage to AppKit's "image", and
+// GetLocalizedStringForRoleDescription gives kSvgRoot IDS_AX_ROLE_GRAPHIC
+// ("graphic"); medium confidence, from the source, not a recording.
 var voChromeRoleWords = map[string]string{
-	"SvgRoot":         "image",
+	"SvgRoot":         "graphic",
 	"Date":            "date picker",
 	"ColorWell":       voColorWellWord,
 	"InputTime":       voInputTimeWord,

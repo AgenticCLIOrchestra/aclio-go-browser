@@ -46,12 +46,12 @@ func TestE2EVoiceOverNavigateImages(t *testing.T) {
 // An inline <svg> is an image to VoiceOver: Blink exposes one with no
 // accessible children as an image (role "image" from CDP), and one with
 // them (a <text>, an <a>) keeps Chromium's SvgRoot, which
-// ax_platform_node_cocoa.mm hands to VoiceOver as NSAccessibilityImageRole
-// too; TetraLogical heard its title, then "image". A labelled one is said
-// "<name>", "image", with an image's hint, and is found by the rotor's
+// ax_platform_node_cocoa.mm gives NSAccessibilityImageRole, with the role word
+// IDS_AX_ROLE_GRAPHIC, "graphic"; a labelled one is said
+// "<name>", "graphic", and is found by the rotor's
 // Images list, VO+Command+G and Quick Nav's G and i, and described by
 // VO+Shift+L; an unlabelled one is skipped by the VoiceOver cursor under
-// Navigate Images' default, With Descriptions, and said "image" under Always
+// Navigate Images' default, With Descriptions, and said "graphic" under Always
 // (the rotor and find commands list it, as an <img> without alt); an
 // aria-hidden one stays silent; a link in one stays an item. NVDA's speech
 // is as before.
@@ -67,7 +67,7 @@ func TestE2EVoiceOverSvgImage(t *testing.T) {
 <svg aria-hidden="true" width="10" height="10"><title>Hidden</title><path d="M0 0h10v10z"/></svg>
 <svg width="100" height="20"><a href="#go"><text x="0" y="15">Go</text></a></svg>
 <p>End</p>`)
-	logo, chart, mapImg := []string{"Logo", "image", onPage("image")}, []string{"Chart", "image", onPage("image")}, []string{"Map", "image", onPage("image")}
+	logo, chart, mapImg := []string{"Logo", "image", onPage("image")}, []string{"Chart", "image", onPage("image")}, []string{"Map", "graphic", onPage("graphic")}
 	heading, link, end := []string{"Shop", "heading level 1", onPage("heading level 1")}, []string{"Go", "link", onPage("link"), linkHint}, []string{"End"}
 	for _, c := range []struct {
 		images preset.VoiceOverNavigateImages
@@ -75,7 +75,7 @@ func TestE2EVoiceOverSvgImage(t *testing.T) {
 	}{
 		{"", [][]string{heading, logo, chart, mapImg, link, end}},
 		{preset.VoiceOverImagesNever, [][]string{heading, link, end}},
-		{preset.VoiceOverImagesAlways, [][]string{heading, logo, chart, {"image", onPage("image")}, mapImg, {"image", onPage("image")}, {"image", onPage("image"), "To start interacting with the items in this image, press Control-Option-Shift-Down Arrow."}, link, end}},
+		{preset.VoiceOverImagesAlways, [][]string{heading, logo, chart, {"image", onPage("image")}, mapImg, {"graphic", onPage("graphic")}, {"graphic", onPage("graphic"), "To start interacting with the items in this graphic, press Control-Option-Shift-Down Arrow."}, link, end}},
 	} {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverNavigateImages(b, c.images)
@@ -97,7 +97,7 @@ func TestE2EVoiceOverSvgImage(t *testing.T) {
 		{"VO+U", []string{"Images menu", "Logo image"}},
 		{"ArrowDown", []string{"Chart image"}},
 		{"ArrowDown", []string{"image"}},
-		{"ArrowDown", []string{"Map image"}},
+		{"ArrowDown", []string{"Map graphic"}},
 	} {
 		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
 			t.Errorf("Images list, %s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)

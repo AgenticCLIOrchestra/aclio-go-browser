@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.265.0] - 2026-12-11
+
+### Fixed
+- VoiceOver says an inline `<svg>` that keeps Chromium's own role (CDP's internal role `SvgRoot`: one with accessible children, a `<text>` or an `<a>`) as a graphic, "Map", "graphic", not "image": Chromium gives `kSvgRoot` `NSAccessibilityImageRole` (`+nativeRoleFromAXRole:` in `ax_platform_node_cocoa.mm`) but `accessibilityRoleDescription` leaves only `kImage` to AppKit's "image", so its role word is `IDS_AX_ROLE_GRAPHIC` (medium confidence, from the source; TetraLogical's "image" for an `<svg>` is of one Blink makes an image, not an `SvgRoot`)
+  - `"SvgRoot": "graphic"` in `voChromeRoleWords` (`preset/announce.go`), so focus speech, the cursor, the rotor, the Item Chooser and the hint ("You are currently on a graphic, inside of HTML content.") say "graphic"
+  - VoiceOver still counts it as an image (`voIsImage`): Navigate Images, the rotor's Images list, Quick Nav's G and i, VO+Command+G and VO+Shift+L; an `aria-hidden` one stays silent
+  - NVDA is unchanged: its speech, browse mode buffer and quick navigation don't use the role
+- `TestE2EVoiceOverSvgImage` and the cases in `TestAnnounceRoles`, `TestVoiceOverItem` and `TestVoiceOverRoleWords` expect "graphic"; the README's VoiceOver cursor paragraph is updated
+
 ## [0.264.1] - 2026-12-11
 
 ### Fixed
@@ -3356,6 +3365,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.265.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.264.1...v0.265.0
 [0.264.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.264.0...v0.264.1
 [0.264.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.263.1...v0.264.0
 [0.263.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.263.0...v0.263.1
