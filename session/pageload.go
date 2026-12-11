@@ -266,11 +266,13 @@ func rememberCaret(st *nvdaState) {
 // loaded, so the progress is rebuilt afterwards from the page's timing
 // (loadTiming in announcerJS, voLoadProgressAt): an approximation of
 // Blink's ProgressTracker, which loading_progress follows: 10% at the
-// start, 10% more once the response commits, 20% once parsing is done
+// start, 10% more once the response commits, 10% once parsing is done
 // (taken at DOMContentLoaded), 10% at the first contentful paint, and up to
-// 50% for the requests done of those started (Blink counts their bytes; the
-// requests are counted here, as Resource Timing gives no sizes for every
-// request). Only a load that started in the active tab (not one that went
+// 50% for the tracked requests done of those started (Blink counts their
+// bytes and tracks only high-priority requests that start before the page
+// has parsed and painted, taken from Resource Timing as scripts, styles and
+// render-blocking ones; requests are counted here), 90% at most until the
+// page has parsed and painted with them done, then 100%. Only a load that started in the active tab (not one that went
 // on in the background) and that VoiceOver was on for (NVDA in focus mode,
 // before NVDA's page load handling) does this, and only when the page
 // didn't put focus on an element (whose focus speech came before the load
@@ -358,7 +360,7 @@ type voLoadTiming struct {
 	DCL    float64      `json:"dcl"`    // DOMContentLoaded
 	FCP    float64      `json:"fcp"`    // the first contentful paint, 0 for none
 	End    float64      `json:"end"`    // the load event
-	Reqs   [][2]float64 `json:"reqs"`   // each request's start and end, the document's first
+	Reqs   [][3]float64 `json:"reqs"`   // each request's start, end and 1 if high priority, the document's first
 }
 
 // voProgressInterval is how often VoiceOver is taken to sample a loading
@@ -367,33 +369,46 @@ const voProgressInterval = 1000.0
 
 // voLoadProgressAt is the load's progress at t ms, in percent, as Blink's
 // ProgressTracker would have it, approximated (see pageload.go): 10 at the
-// start, 10 more once committed, 20 once parsed (DOMContentLoaded), 10 at
-// the first contentful paint, and up to 50 for the requests done among
-// those started.
+// start, 10 more once committed, 10 once parsed (DOMContentLoaded), 10 at
+// the first contentful paint, and up to 50 for the tracked requests done
+// among those started, never past 90 until the page has parsed and painted
+// and the tracked requests are done: then 100. Tracked requests are the
+// high-priority ones (a request's third value) that started before the page
+// had both parsed and painted.
 func voLoadProgressAt(tm voLoadTiming, t float64) int {
+	parsed := tm.DCL > 0 && tm.DCL <= t
+	painted := tm.FCP > 0 && tm.FCP <= t
+	gate := 0.0 // when the page had both parsed and painted; 0 if it didn't
+	if tm.DCL > 0 && tm.FCP > 0 {
+		gate = max(tm.DCL, tm.FCP)
+	}
 	p := 0.1
 	if tm.Commit > 0 && tm.Commit <= t {
 		p += 0.1
 	}
-	if tm.DCL > 0 && tm.DCL <= t {
-		p += 0.2
+	if parsed {
+		p += 0.1
 	}
-	if tm.FCP > 0 && tm.FCP <= t {
+	if painted {
 		p += 0.1
 	}
 	started, done := 0, 0
 	for _, r := range tm.Reqs {
-		if r[0] <= t {
-			started++
-			if r[1] > 0 && r[1] <= t {
-				done++
-			}
+		if r[2] == 0 || r[0] > t || (gate > 0 && r[0] >= gate) {
+			continue
+		}
+		started++
+		if r[1] > 0 && r[1] <= t {
+			done++
 		}
 	}
 	if started > 0 {
 		p += 0.5 * float64(done) / float64(started)
 	}
-	return min(int(p*100+1e-9), 100)
+	if parsed && painted && done == started {
+		return 100
+	}
+	return min(int(p*100+1e-9), 90)
 }
 
 // voLoadProgressSamples are the percentages VoiceOver hears as the page
@@ -410,21 +425,21 @@ func voLoadProgressSamples(tm voLoadTiming) []int {
 // voLoadProgress handles a load entry for VoiceOver's "While a webpage
 // loads" (see pageload.go), before NVDA's page load handling: its progress
 // as it loaded, each utterance cutting off the one before. It returns where
-// the last utterance starts in the feed, for the load's own speech to cut
-// it off, or -1 when nothing was spoken.
-func voLoadProgress(a *announcer, js string) int {
+// the last utterance starts and ends in the feed, for the load's end to cut
+// it off, or -1, -1 when nothing was spoken.
+func voLoadProgress(a *announcer, js string) (from, to int) {
 	var e struct {
 		Focused bool          `json:"focused"`
 		Timing  *voLoadTiming `json:"timing"`
 	}
 	if json.Unmarshal([]byte(js), &e) != nil || e.Focused || e.Timing == nil || a.page == nil {
-		return -1
+		return -1, -1
 	}
 	if a.voLoad.loading == preset.VoiceOverPageLoadingDoNothing || !voiceOverOn(a) {
-		return -1
+		return -1, -1
 	}
 	if time.UnixMilli(int64(e.Timing.Origin)).Before(a.pageSince) {
-		return -1 // it started loading in the background
+		return -1, -1 // it started loading in the background
 	}
 	last := -1
 	for _, pct := range voLoadProgressSamples(*e.Timing) {
@@ -438,14 +453,12 @@ func voLoadProgress(a *announcer, js string) int {
 			sayVOOwn(a, strconv.Itoa(pct)+" "+voWords["percentLoaded"])
 		}
 	}
-	return last
+	return last, len(a.said)
 }
 
 // voPageLoad handles a load entry (its JSON: whether an element had focus)
-// for VoiceOver, after pageLoad handled it for NVDA. progress is where
-// voLoadProgress's last utterance starts in the feed (-1 for none), which
-// the load's speech cuts off.
-func voPageLoad(a *announcer, js string, progress int) {
+// for VoiceOver, after pageLoad handled it for NVDA.
+func voPageLoad(a *announcer, js string) {
 	var e struct {
 		Focused bool `json:"focused"`
 	}
@@ -470,9 +483,6 @@ func voPageLoad(a *announcer, js string, progress int) {
 	var title string
 	if err := evalValue(a, `document.title`, &title); err != nil {
 		return
-	}
-	if progress >= 0 {
-		cutOffVO(a, progress, len(a.said)) // load-complete cuts off the progress VoiceOver was saying
 	}
 	sayVO(a, strings.Join(strings.Fields(title), " "), preset.VoiceOverWebArea)
 	if a.voLoad.summary {

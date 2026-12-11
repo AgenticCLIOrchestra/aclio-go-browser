@@ -520,8 +520,8 @@ const announcerJS = `(() => {
       const nav = performance.getEntriesByType('navigation')[0];
       if (!nav) return null;
       const fcp = performance.getEntriesByType('paint').find((e) => e.name === 'first-contentful-paint');
-      const reqs = [[nav.startTime, nav.responseEnd]];
-      for (const r of performance.getEntriesByType('resource')) reqs.push([r.startTime, r.responseEnd]);
+      const reqs = [[nav.startTime, nav.responseEnd, 1]];
+      for (const r of performance.getEntriesByType('resource')) reqs.push([r.startTime, r.responseEnd, (['navigation', 'script', 'link', 'css'].includes(r.initiatorType) || r.renderBlockingStatus === 'blocking') ? 1 : 0]);
       return {
         origin: performance.timeOrigin, commit: nav.responseStart, dcl: nav.domContentLoadedEventStart,
         fcp: fcp ? fcp.startTime : 0, end: nav.loadEventStart, reqs,
@@ -981,9 +981,12 @@ func processLocked(a *announcer) {
 				continue
 			}
 			if v != "" && v[0] == 'l' && src.frame == nil { // the page loaded: NVDA's browse mode starts on it, VoiceOver's cursor moves to it
-				progress := voLoadProgress(a, v[1:]) // heard while it loaded, before NVDA's browse mode may turn VoiceOver off
+				pFrom, pTo := voLoadProgress(a, v[1:]) // heard while it loaded, before NVDA's browse mode may turn VoiceOver off
 				pageLoad(a, v[1:])
-				voPageLoad(a, v[1:], progress) // after NVDA's, whose browse mode turns VoiceOver off
+				voPageLoad(a, v[1:]) // after NVDA's, whose browse mode turns VoiceOver off
+				if pFrom >= 0 {
+					cutOffVO(a, pFrom, pTo) // the load ends what VoiceOver was saying, whatever voPageLoad did
+				}
 				continue
 			}
 			if v != "" && v[0] == 'a' { // the top document scrolled to a fragment's target: NVDA's cursor follows

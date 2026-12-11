@@ -748,8 +748,10 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   says nothing extra. Each utterance is VoiceOver's alone and cut off by the next and by the load's own speech. The
   action ends only once the page has loaded, so the progress is rebuilt from the page's Navigation, Paint and Resource
   Timing (CDP gives no progress number): an approximation of Blink's `ProgressTracker`, 10% at the start, 10% more
-  once the response commits, 20% at DOMContentLoaded, 10% at the first contentful paint, and up to 50% for the
-  requests done of those started (Blink counts their bytes). Only a load that started in the active tab, while
+  once the response commits, 10% at DOMContentLoaded, 10% at the first contentful paint, and up to 50% for the tracked
+  requests done of those started (Blink counts their bytes, and tracks only high-priority requests that start before the
+  page has parsed and painted: scripts, styles and render-blocking ones here; 90% at most until it has parsed and painted
+  with them done, then 100%). Only a load that started in the active tab, while
   VoiceOver was on, without the page putting focus on an element, speaks it; a back or forward from the back/forward
   cache loads nothing.
 

@@ -372,6 +372,30 @@ func TestE2EVoiceOverPageLoadProgress(t *testing.T) {
 	if vo := load("/slow"); len(vo) != 2 || vo[0].Text != "Slow" || vo[1].Text != "HTML content" {
 		t.Errorf("slow load, Do Nothing: VoiceOver %+v, want the title and \"HTML content\" alone", vo)
 	}
+
+	// With NVDA free to enter browse mode on the page load (default modes),
+	// its browse mode turns VoiceOver off at the load: the progress is still
+	// cut off, though VoiceOver says no title.
+	SetVoiceOverPageLoading(b, "")
+	SetNVDAModes(b, nil)
+	do(t, b, nvdaMode(action.NVDAModeFocus))
+	TakeAnnouncements(b)
+	do(t, b, goTo(srv.URL+"/slow"))
+	time.Sleep(200 * time.Millisecond)
+	var vo []preset.Announcement
+	for _, a := range TakeAnnouncements(b) {
+		if a.VoiceOver {
+			vo = append(vo, a)
+		}
+	}
+	if len(vo) < 2 {
+		t.Fatalf("browse mode at the load: VoiceOver %+v, want at least two progress utterances", vo)
+	}
+	for _, a := range vo {
+		if !percent.MatchString(a.Text) || !a.VoiceOverCutOff {
+			t.Errorf("browse mode at the load: VoiceOver %q (cut off %v), want progress, cut off", a.Text, a.VoiceOverCutOff)
+		}
+	}
 }
 
 // Chrome's own keys, which NVDA binds nowhere and lets through to Chrome
