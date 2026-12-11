@@ -870,9 +870,9 @@ forward). In a focused input, textarea or `contenteditable`, as Apple's
 [Mac keyboard shortcuts](https://support.apple.com/en-us/102650) give them: Option+ArrowLeft / ArrowRight move to the
 beginning of the previous word / the end of the next, Command+ArrowLeft / ArrowRight to the beginning / end of the
 line, Command+ArrowUp / ArrowDown to the beginning / end of the document, with Shift each selects to there;
-Option+Backspace deletes the word left of the caret, Command+Backspace the text to the line's start, and Command+A
+Option+ArrowUp / ArrowDown move to the beginning / end of the paragraph (with Shift, selecting to there), Option+Backspace deletes the word left of the caret, Option+Delete the word right of it, Command+Backspace the text to the line's start, and Command+A
 selects all. The key is sent with macOS's editing command (CDP `Input.dispatchKeyEvent`'s `commands`, as Playwright
-sends them on a Mac host: `MoveWordLeft`, `MoveToLeftEndOfLineAndModifySelection`, `DeleteWordBackward`, …), which
+sends them on a Mac host: `MoveWordLeft`, `MoveToLeftEndOfLineAndModifySelection`, `MoveToEndOfParagraph`, `DeleteWordBackward`, `DeleteWordForward`, …), which
 Chromium runs as the keydown's default action, so a page's keydown calling `preventDefault` cancels the edit. Outside
 an editable element they are pressed as before (Command+ArrowLeft goes back). VoiceOver echoes them (see VoiceOver in
 an editable field); NVDA, which runs on Windows and has no Option or Command key, says nothing for them, neither a
@@ -1413,7 +1413,7 @@ only in NVDA's focus mode.
   Up / Page Down the line arrived on ("blank" when it's empty). A caret that didn't move says nothing. The Mac's
   editing keys, which edit as on a Mac on any host (see Chrome's Mac keys above), echo the same way: Option+ArrowLeft
   / ArrowRight the word passed, Command+ArrowLeft / ArrowRight the text passed, Command+ArrowUp / ArrowDown the line
-  arrived on when the caret went to another line (else the text passed), Option+Backspace and Command+Backspace the
+  arrived on when the caret went to another line (else the text passed; so for Option+ArrowUp / ArrowDown, the paragraph), Option+Backspace, Option+Delete and Command+Backspace the
   text deleted, and with Shift (or Command+A) the selection's change below. Apple prints no words for these echoes:
   they follow VoiceOver's rules for the other keys, at the same confidence. NVDA says nothing for any Option or Command
   key, and reports no selection they change. In a rich text

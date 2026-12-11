@@ -183,7 +183,7 @@ func TestVoiceOverKeyEchoes(t *testing.T) {
 		{"Option+ArrowLeft", true, false}, {"Opt+ArrowRight", true, false}, {"Option+Shift+ArrowLeft", true, false}, {"Option+Backspace", true, false},
 		{"Meta+ArrowLeft", true, false}, {"Command+ArrowRight", true, false}, {"Meta+ArrowUp", true, false}, {"Meta+ArrowDown", true, false},
 		{"Shift+Meta+ArrowLeft", true, false}, {"Shift+Meta+ArrowDown", true, false}, {"Meta+Backspace", true, false},
-		{"Meta+c", false, false}, {"Meta+Alt+ArrowRight", false, false}, {"Meta+Control+ArrowLeft", false, false}, {"Meta+Delete", false, false},
+		{"Option+ArrowUp", true, true}, {"Option+Delete", true, false}, {"Meta+c", false, false}, {"Meta+Alt+ArrowRight", false, false}, {"Meta+Control+ArrowLeft", false, false}, {"Meta+Delete", false, false},
 	} {
 		if echoes, line := voiceOverKeyEchoes(parseKey(c.key)); echoes != c.echoes || line != c.line {
 			t.Errorf("%s: echoes %v line %v, want %v %v", c.key, echoes, line, c.echoes, c.line)
@@ -203,6 +203,7 @@ func TestVoiceOverKeyMoves(t *testing.T) {
 		// The Mac's editing moves (maceditkeys.go).
 		"Option+ArrowLeft": true, "Option+Shift+ArrowRight": true, "Meta+ArrowLeft": true, "Command+ArrowRight": true,
 		"Meta+ArrowUp": true, "Shift+Meta+ArrowDown": true,
+		"Option+ArrowUp": true, "Option+Delete": false,
 		"Option+Backspace": false, "Meta+Backspace": false, "Meta+a": false, "Meta+Alt+ArrowLeft": false, "Meta+c": false,
 	} {
 		if got := voiceOverKeyMoves(parseKey(key)); got != want {
@@ -240,6 +241,7 @@ func TestVoiceOverKeyByWord(t *testing.T) {
 		// The Mac's Option on every host (maceditkeys.go); Command's moves
 		// are by line or document.
 		{"Option+ArrowLeft", true}, {"Opt+ArrowRight", true}, {"Option+Shift+ArrowLeft", true}, {"Option+Backspace", true},
+		{"Option+Delete", true},
 		{"Meta+ArrowLeft", false}, {"Meta+Backspace", false}, {"Command+ArrowRight", false},
 	} {
 		if got := voiceOverKeyByWord(parseKey(c.key)); got != c.want {

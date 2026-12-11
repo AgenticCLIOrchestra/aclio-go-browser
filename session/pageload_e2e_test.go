@@ -589,6 +589,30 @@ func TestE2EBrowserKeys(t *testing.T) {
 	if v, _ := b.active.Evaluate(`() => { const f = document.getElementById('macfield'); return f.selectionStart === 0 && f.selectionEnd === 9 }`); v != true {
 		t.Errorf("Command+a in a text field: not all selected")
 	}
+	// Option+ArrowDown / ArrowUp move by paragraph (moveForward: +
+	// moveToEndOfParagraph:), Option+Delete deletes the next word, and
+	// Shift+Option+Backspace the previous one, as on a Mac.
+	browseStep(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<textarea id="macarea">one two\nthree four</textarea>'); const f = document.getElementById('macarea'); f.focus(); f.setSelectionRange(4, 4)`))
+	area := func() string {
+		v, _ := b.active.Evaluate(`() => { const f = document.getElementById('macarea'); return f.selectionStart + ':' + f.value }`)
+		return fmt.Sprint(v)
+	}
+	browseStep(t, b, press("Option+ArrowDown"))
+	if got := area(); got != "7:one two\nthree four" {
+		t.Errorf("Option+ArrowDown: %q, want the caret at the paragraph's end (7)", got)
+	}
+	browseStep(t, b, press("Option+ArrowUp"))
+	if got := area(); got != "0:one two\nthree four" {
+		t.Errorf("Option+ArrowUp: %q, want the caret at the paragraph's start (0)", got)
+	}
+	browseStep(t, b, press("Option+Delete"))
+	if got := area(); got != "0: two\nthree four" {
+		t.Errorf("Option+Delete: %q, want the next word deleted", got)
+	}
+	browseStep(t, b, js(`document.getElementById('macarea').setSelectionRange(4, 4)`), press("Shift+Option+Backspace"))
+	if got := area(); got != "1: \nthree four" {
+		t.Errorf("Shift+Option+Backspace: %q, want the word before the caret deleted", got)
+	}
 	_, _ = b.active.Evaluate(`() => document.activeElement.blur()`)
 	browseStep(t, b, js(`window.marker = 1`))
 	_, vo, results = browseStep(t, b, press("Meta+r"))

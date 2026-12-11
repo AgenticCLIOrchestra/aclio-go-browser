@@ -39,13 +39,13 @@ import (
 // key (it runs on Windows): it neither echoes them nor reports the
 // selection they change (pressInField).
 
-// macEditingCommand is the Chromium editing command macOS's key bindings
-// give k in an editable element, "" for none: Option (not Alt: that stays
-// Chrome's Windows keys) or Command (Meta) with an arrow or Backspace, and
-// Command+A.
-func macEditingCommand(k key) string {
+// macEditingCommands are the Chromium editing commands macOS's key bindings
+// give k in an editable element, none for no binding (Playwright's
+// macEditingCommands): Option (not Alt: that stays Chrome's Windows keys) or
+// Command (Meta) with an arrow, Backspace or Delete, and Command+A.
+func macEditingCommands(k key) []string {
 	if k.ctrl || k.nvda || k.vo || k.fn || k.numLock {
-		return ""
+		return nil
 	}
 	command := k.meta || k.cmd
 	sel := ""
@@ -56,42 +56,63 @@ func macEditingCommand(k key) string {
 	case command && !k.alt:
 		switch k.base {
 		case "ArrowLeft":
-			return "MoveToLeftEndOfLine" + sel
+			return []string{"MoveToLeftEndOfLine" + sel}
 		case "ArrowRight":
-			return "MoveToRightEndOfLine" + sel
+			return []string{"MoveToRightEndOfLine" + sel}
 		case "ArrowUp":
-			return "MoveToBeginningOfDocument" + sel
+			return []string{"MoveToBeginningOfDocument" + sel}
 		case "ArrowDown":
-			return "MoveToEndOfDocument" + sel
+			return []string{"MoveToEndOfDocument" + sel}
 		case "Backspace":
-			if !k.shift {
-				return "DeleteToBeginningOfLine"
-			}
+			return []string{"DeleteToBeginningOfLine"}
 		case "a", "KeyA":
 			if !k.shift {
-				return "SelectAll"
+				return []string{"SelectAll"}
 			}
 		}
 	case k.option && !command:
 		switch k.base {
 		case "ArrowLeft":
-			return "MoveWordLeft" + sel
+			return []string{"MoveWordLeft" + sel}
 		case "ArrowRight":
-			return "MoveWordRight" + sel
-		case "Backspace":
-			if !k.shift {
-				return "DeleteWordBackward"
+			return []string{"MoveWordRight" + sel}
+		case "ArrowUp":
+			if k.shift {
+				return []string{"MoveParagraphBackwardAndModifySelection"}
 			}
+			return []string{"MoveBackward", "MoveToBeginningOfParagraph"}
+		case "ArrowDown":
+			if k.shift {
+				return []string{"MoveParagraphForwardAndModifySelection"}
+			}
+			return []string{"MoveForward", "MoveToEndOfParagraph"}
+		case "Backspace":
+			return []string{"DeleteWordBackward"}
+		case "Delete":
+			return []string{"DeleteWordForward"}
 		}
+	}
+	return nil
+}
+
+// macEditingCommand is the first of k's macEditingCommands, "" for none.
+func macEditingCommand(k key) string {
+	if c := macEditingCommands(k); len(c) > 0 {
+		return c[0]
 	}
 	return ""
 }
 
-// macDocumentMove reports whether k is Command+ArrowUp / ArrowDown, the
-// move to the document's start or end.
-func macDocumentMove(k key) bool {
-	return strings.HasPrefix(macEditingCommand(k), "MoveToBeginningOfDocument") ||
-		strings.HasPrefix(macEditingCommand(k), "MoveToEndOfDocument")
+// macLineArrival reports whether k is a Mac move to a document's or a
+// paragraph's start or end (Command or Option with ArrowUp / ArrowDown):
+// VoiceOver reads the line arrived on when it is another line.
+func macLineArrival(k key) bool {
+	for _, c := range macEditingCommands(k) {
+		if strings.Contains(c, "Document") || strings.Contains(c, "Paragraph") {
+			return true
+		}
+	}
+	return false
 }
 
 // optionAsAlt is key s with the Mac's Option modifier (Option, Opt) named
@@ -110,19 +131,31 @@ func optionAsAlt(s string) string {
 // with its macOS editing command (see the file comment), anything else
 // through Playwright's keyboard.
 func pressOnPage(page playwright.Page, key string) error {
-	if cmd := macEditingCommand(parseKey(key)); cmd != "" && focusedEditable(page) {
-		return pressWithCommand(page, key, cmd)
+	if cmds := macEditingCommands(parseKey(key)); len(cmds) > 0 && focusedEditable(page) {
+		return pressWithCommand(page, key, cmds)
 	}
 	return page.Keyboard().Press(optionAsAlt(key))
 }
 
-// focusedEditable reports whether the element focus is in, in any of page's
-// frames, is editable: an input, a textarea or a contenteditable, as
-// armKeydownScript tells them.
+// focusedEditable reports whether the element focus is in is editable: an
+// input, a textarea or a contenteditable, as armKeydownScript tells them. It
+// is found once, from the main frame, walking into same-origin frames; only
+// when focus is in a frame the script can't enter (cross-origin) are the
+// other frames asked.
 func focusedEditable(page playwright.Page) bool {
-	for _, f := range page.Frames() {
-		if v, err := f.Evaluate(focusedEditableScript); err == nil {
-			if ok, _ := v.(bool); ok {
+	v, err := page.MainFrame().Evaluate(focusedEditableScript)
+	if err != nil {
+		return false
+	}
+	switch s, _ := v.(string); s {
+	case "yes":
+		return true
+	case "cross":
+		for _, f := range page.Frames() {
+			if f == page.MainFrame() {
+				continue
+			}
+			if r, err := f.Evaluate(focusedEditableScript); err == nil && r == "yes" {
 				return true
 			}
 		}
@@ -131,10 +164,18 @@ func focusedEditable(page playwright.Page) bool {
 }
 
 const focusedEditableScript = `() => {
-	  if (!document.hasFocus()) return false;
-	  let t = document.activeElement;
-	  while (t && t.shadowRoot && t.shadowRoot.activeElement) t = t.shadowRoot.activeElement;
-	  return !!t && (!!t.isContentEditable || !!(t.matches && t.matches('input, textarea')));
+	  if (!document.hasFocus()) return 'no';
+	  let doc = document;
+	  for (;;) {
+	    let t = doc.activeElement;
+	    while (t && t.shadowRoot && t.shadowRoot.activeElement) t = t.shadowRoot.activeElement;
+	    if (t && (t.tagName === 'IFRAME' || t.tagName === 'FRAME')) {
+	      if (!t.contentDocument) return 'cross';
+	      doc = t.contentDocument;
+	      continue;
+	    }
+	    return !!t && (!!t.isContentEditable || !!(t.matches && t.matches('input, textarea'))) ? 'yes' : 'no';
+	  }
 	}`
 
 // keyEventInfo is a key's CDP Input.dispatchKeyEvent description: its key,
@@ -157,6 +198,7 @@ var macEditingKeys = map[string]keyEventInfo{
 	"ArrowRight": {"ArrowRight", "ArrowRight", 39, 0},
 	"ArrowDown":  {"ArrowDown", "ArrowDown", 40, 0},
 	"Backspace":  {"Backspace", "Backspace", 8, 0},
+	"Delete":     {"Delete", "Delete", 46, 0},
 	"a":          {"a", "KeyA", 65, 0},
 	"A":          {"a", "KeyA", 65, 0},
 	"KeyA":       {"a", "KeyA", 65, 0},
@@ -164,10 +206,10 @@ var macEditingKeys = map[string]keyEventInfo{
 
 // pressWithCommand presses key on page as Playwright's keyboard does (its
 // modifiers down in the order written, the key down and up, the modifiers
-// up), the key's keydown carrying editing command cmd, which Chromium runs
+// up), the key's keydown carrying editing commands cmds, which Chromium runs
 // unless the page cancels the keydown. No text is typed: with Command or
 // Option the key types nothing.
-func pressWithCommand(page playwright.Page, key, cmd string) error {
+func pressWithCommand(page playwright.Page, key string, cmds []string) error {
 	parts := splitKeyParts(key)
 	base, ok := macEditingKeys[parts[len(parts)-1]]
 	if !ok {
@@ -215,7 +257,7 @@ func pressWithCommand(page playwright.Page, key, cmd string) error {
 			return err
 		}
 	}
-	if err := send("rawKeyDown", base, []string{cmd}); err != nil {
+	if err := send("rawKeyDown", base, cmds); err != nil {
 		return err
 	}
 	if err := send("keyUp", base, nil); err != nil {

@@ -301,7 +301,7 @@ deleted, the text then "selected" or "unselected"): Option+ArrowLeft /
 Option+ArrowRight (write Option as Option or Opt; Alt+ArrowLeft stays Chrome's
 back) move by word, Meta+ArrowLeft / Meta+ArrowRight to the line's start or
 end, Meta+ArrowUp / Meta+ArrowDown to the document's, Shift with any of them
-selects, Option+Backspace deletes the word before the caret, Meta+Backspace
+selects, Option+ArrowUp / Option+ArrowDown move to the paragraph's start / end, Option+Backspace / Option+Delete delete the word before / after the caret, Meta+Backspace
 the text to the line's start, and Meta+a selects all. A page's keydown can
 cancel them. NVDA says nothing for these keys. A page can
 cancel back, forward, reload, Meta+1-9, Meta+l, Meta+f and Meta+g, not Meta+w,

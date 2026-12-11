@@ -70,7 +70,7 @@ type voiceOverCaret struct {
 	richOK    bool
 	rich      fieldCaret
 	// docMove is set for Command+ArrowUp / ArrowDown, the move to the
-	// document's start or end (macDocumentMove): VoiceOver reads the line
+	// document or paragraph start or end (macLineArrival): VoiceOver reads the line
 	// arrived on when it is another line, else the text passed, as for
 	// Command+ArrowLeft / ArrowRight.
 	docMove bool
@@ -128,7 +128,7 @@ func voiceOverKeyEchoes(k key) (echoes, line bool) {
 		return false, false
 	}
 	if k.meta || k.cmd {
-		return macEditingCommand(k) != "", false
+		return len(macEditingCommands(k)) > 0, false
 	}
 	switch k.base {
 	case "ArrowUp", "ArrowDown", "PageUp", "PageDown":

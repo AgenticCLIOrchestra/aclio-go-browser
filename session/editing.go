@@ -448,7 +448,7 @@ func pressInField(b *Browser, key string, press func() error) error {
 		a.mu.Lock()
 		vo = voiceOverStart(a, voiceOverKeyMoves(k) || voiceOverSelectAll(k))
 		if vo != nil {
-			vo.docMove = macDocumentMove(k)
+			vo.docMove = macLineArrival(k)
 		}
 		a.mu.Unlock()
 	}
@@ -456,7 +456,7 @@ func pressInField(b *Browser, key string, press func() error) error {
 	if vo != nil {
 		echo = func() { voiceOverEnd(a, vo, line, voiceOverKeyByWord(k)) }
 	}
-	if macEditingCommand(k) != "" {
+	if len(macEditingCommands(k)) > 0 {
 		// A Mac editing key (maceditkeys.go): NVDA has no Option or Command
 		// key, so it reports no selection change the key made either.
 		quietNVDASelection(a, true)
