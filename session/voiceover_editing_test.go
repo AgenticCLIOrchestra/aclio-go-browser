@@ -175,29 +175,20 @@ func TestVoiceOverKeyEchoes(t *testing.T) {
 		{"ArrowUp", true, true}, {"PageDown", true, true},
 		{"Shift+ArrowLeft", true, false}, {"Shift+Control+ArrowRight", true, false}, {"Shift+Alt+ArrowLeft", true, false},
 		{"Shift+Home", true, false}, {"Shift+End", true, false}, {"Shift+ArrowDown", true, true}, {"Shift+PageUp", true, true},
-		{selectAllKey(), true, false}, {otherSelectAllKey(), false, false}, {"Shift+Control+a", false, false},
+		{"Meta+a", true, false}, {"Command+a", true, false}, {"Control+a", runtime.GOOS != "darwin", false}, {"Shift+Control+a", false, false},
 		{"Tab", false, false}, {"Escape", false, false}, {"Control+c", false, false}, {"Insert+t", false, false},
+		// The Mac's editing keys (maceditkeys.go), on every host: Command+
+		// ArrowUp / ArrowDown are by line only onto another line
+		// (voiceOverCaret.docMove).
+		{"Option+ArrowLeft", true, false}, {"Opt+ArrowRight", true, false}, {"Option+Shift+ArrowLeft", true, false}, {"Option+Backspace", true, false},
+		{"Meta+ArrowLeft", true, false}, {"Command+ArrowRight", true, false}, {"Meta+ArrowUp", true, false}, {"Meta+ArrowDown", true, false},
+		{"Shift+Meta+ArrowLeft", true, false}, {"Shift+Meta+ArrowDown", true, false}, {"Meta+Backspace", true, false},
+		{"Option+ArrowUp", true, true}, {"Option+Delete", true, false}, {"Meta+c", false, false}, {"Meta+Alt+ArrowRight", false, false}, {"Meta+Control+ArrowLeft", false, false}, {"Meta+Delete", false, false},
 	} {
 		if echoes, line := voiceOverKeyEchoes(parseKey(c.key)); echoes != c.echoes || line != c.line {
 			t.Errorf("%s: echoes %v line %v, want %v %v", c.key, echoes, line, c.echoes, c.line)
 		}
 	}
-}
-
-// selectAllKey is the page's select-all: Control+A, Meta+A (Command+A) in
-// Chromium on macOS; otherSelectAllKey the other platform's, which isn't.
-func selectAllKey() string {
-	if runtime.GOOS == "darwin" {
-		return "Meta+a"
-	}
-	return "Control+a"
-}
-
-func otherSelectAllKey() string {
-	if runtime.GOOS == "darwin" {
-		return "Control+a"
-	}
-	return "Meta+a"
 }
 
 // Only a key that moves the caret without typing places a rich text
@@ -209,6 +200,11 @@ func TestVoiceOverKeyMoves(t *testing.T) {
 		"Home": true, "End": true, "PageUp": true, "PageDown": true,
 		"Shift+ArrowLeft": true, "Shift+Control+ArrowRight": true, "Shift+End": true, "Shift+ArrowDown": true,
 		"Control+a": false, "a": false, "Space": false, "Enter": false, "Backspace": false, "Delete": false, "Insert+ArrowDown": false,
+		// The Mac's editing moves (maceditkeys.go).
+		"Option+ArrowLeft": true, "Option+Shift+ArrowRight": true, "Meta+ArrowLeft": true, "Command+ArrowRight": true,
+		"Meta+ArrowUp": true, "Shift+Meta+ArrowDown": true,
+		"Option+ArrowUp": true, "Option+Delete": false,
+		"Option+Backspace": false, "Meta+Backspace": false, "Meta+a": false, "Meta+Alt+ArrowLeft": false, "Meta+c": false,
 	} {
 		if got := voiceOverKeyMoves(parseKey(key)); got != want {
 			t.Errorf("voiceOverKeyMoves(%q) = %v, want %v", key, got, want)
@@ -242,6 +238,11 @@ func TestVoiceOverKeyByWord(t *testing.T) {
 		{word + "+ArrowRight", true}, {word + "+Backspace", true}, {word + "+Delete", true},
 		{other + "+ArrowLeft", false}, {"ArrowLeft", false}, {"Backspace", false}, {"a", false},
 		{word + "+Home", false},
+		// The Mac's Option on every host (maceditkeys.go); Command's moves
+		// are by line or document.
+		{"Option+ArrowLeft", true}, {"Opt+ArrowRight", true}, {"Option+Shift+ArrowLeft", true}, {"Option+Backspace", true},
+		{"Option+Delete", true},
+		{"Meta+ArrowLeft", false}, {"Meta+Backspace", false}, {"Command+ArrowRight", false},
 	} {
 		if got := voiceOverKeyByWord(parseKey(c.key)); got != c.want {
 			t.Errorf("%s: %v, want %v", c.key, got, c.want)

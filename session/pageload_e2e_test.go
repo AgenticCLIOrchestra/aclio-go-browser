@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -555,14 +556,63 @@ func TestE2EBrowserKeys(t *testing.T) {
 		t.Errorf("Meta+BracketLeft: at %s, results %q", b.active.URL(), results)
 	}
 	// Command+ArrowLeft in a text field is the field's (Chrome's delayed
-	// shortcut): the page stays.
-	browseStep(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<input id="macfield" value="text">'); document.getElementById('macfield').focus()`))
+	// shortcut): the page stays, and the caret goes to the line's start, as
+	// macOS's moveToLeftEndOfLine: does it on every host.
+	browseStep(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<input id="macfield" value="some text">'); const f = document.getElementById('macfield'); f.focus(); f.setSelectionRange(9, 9)`))
+	caret := func() string {
+		v, _ := b.active.Evaluate(`() => document.getElementById('macfield').selectionStart`)
+		return fmt.Sprint(v)
+	}
 	if _, _, results = browseStep(t, b, press("Meta+ArrowLeft")); !strings.HasSuffix(b.active.URL(), "/doc") || slices.ContainsFunc(results, func(r string) bool { return strings.Contains(r, "Chrome went") }) {
 		t.Errorf("Meta+ArrowLeft in a text field: at %s, results %q, want the page kept", b.active.URL(), results)
 	}
+	if c := caret(); c != "0" {
+		t.Errorf("Meta+ArrowLeft in a text field: caret at %v, want 0", c)
+	}
+	// Option+ArrowRight moves by word there (moveWordRight:), where
+	// Alt+ArrowRight would be Chrome's forward; a keydown calling
+	// preventDefault cancels the move.
+	if _, _, results = browseStep(t, b, press("Option+ArrowRight")); !strings.HasSuffix(b.active.URL(), "/doc") || len(results) != 0 {
+		t.Errorf("Option+ArrowRight in a text field: at %s, results %q, want the page kept", b.active.URL(), results)
+	}
+	if c := caret(); c != "4" {
+		t.Errorf("Option+ArrowRight in a text field: caret at %v, want 4", c)
+	}
+	browseStep(t, b, js(`document.getElementById('macfield').addEventListener('keydown', (e) => { if (e.altKey) e.preventDefault() })`))
+	browseStep(t, b, press("Option+ArrowRight"))
+	if c := caret(); c != "4" {
+		t.Errorf("Option+ArrowRight cancelled by the page: caret at %v, want 4", c)
+	}
 	// Command is accepted as a spelling of Meta (an unknown key fails the
-	// step); whether Meta+A selects all depends on the host.
+	// step); Command+A selects all in a field, as selectAll: does.
 	browseStep(t, b, press("Command+a"))
+	if v, _ := b.active.Evaluate(`() => { const f = document.getElementById('macfield'); return f.selectionStart === 0 && f.selectionEnd === 9 }`); v != true {
+		t.Errorf("Command+a in a text field: not all selected")
+	}
+	// Option+ArrowDown / ArrowUp move by paragraph (moveForward: +
+	// moveToEndOfParagraph:), Option+Delete deletes the next word, and
+	// Shift+Option+Backspace the previous one, as on a Mac.
+	browseStep(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<textarea id="macarea">one two\nthree four</textarea>'); const f = document.getElementById('macarea'); f.focus(); f.setSelectionRange(4, 4)`))
+	area := func() string {
+		v, _ := b.active.Evaluate(`() => { const f = document.getElementById('macarea'); return f.selectionStart + ':' + f.value }`)
+		return fmt.Sprint(v)
+	}
+	browseStep(t, b, press("Option+ArrowDown"))
+	if got := area(); got != "7:one two\nthree four" {
+		t.Errorf("Option+ArrowDown: %q, want the caret at the paragraph's end (7)", got)
+	}
+	browseStep(t, b, press("Option+ArrowUp"))
+	if got := area(); got != "0:one two\nthree four" {
+		t.Errorf("Option+ArrowUp: %q, want the caret at the paragraph's start (0)", got)
+	}
+	browseStep(t, b, press("Option+Delete"))
+	if got := area(); got != "0: two\nthree four" {
+		t.Errorf("Option+Delete: %q, want the next word deleted", got)
+	}
+	browseStep(t, b, js(`document.getElementById('macarea').setSelectionRange(4, 4)`), press("Shift+Option+Backspace"))
+	if got := area(); got != "1: \nthree four" {
+		t.Errorf("Shift+Option+Backspace: %q, want the word before the caret deleted", got)
+	}
 	_, _ = b.active.Evaluate(`() => document.activeElement.blur()`)
 	browseStep(t, b, js(`window.marker = 1`))
 	_, vo, results = browseStep(t, b, press("Meta+r"))

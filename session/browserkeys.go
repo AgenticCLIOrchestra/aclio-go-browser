@@ -62,7 +62,10 @@ import (
 // it may their Windows keys (not Command+T); and
 // Command+ArrowLeft / ArrowRight (back / forward), its delayed shortcuts,
 // which web content handles first: in a text field they stay the page's
-// caret move. Control+Tab, Control+Shift+Tab and Control+PageDown / PageUp
+// caret move, made as macOS makes it on every host (maceditkeys.go).
+// Option+ArrowLeft / ArrowRight (written Option+ or Opt+) are no
+// browser keys: in a text field they move by word (maceditkeys.go), while
+// Alt+ArrowLeft / ArrowRight stay Chrome's Windows back / forward. Control+Tab, Control+Shift+Tab and Control+PageDown / PageUp
 // are the same keys on both. Chrome's interface is English here, never
 // right to left, so back and forward aren't swapped (as base::i18n::IsRTL
 // would). VoiceOver binds none of these keys (its own need VO), so they
@@ -152,6 +155,12 @@ func browserKey(s string) (browserKeyCmd, bool) {
 	}
 	if k.meta || k.cmd {
 		return macBrowserKey(k)
+	}
+	if k.option {
+		// The Mac's Option key, Alt's physical key: Chrome's Mac keys don't
+		// use it without Command, and Option+ArrowLeft / ArrowRight move by
+		// word in an editable element (maceditkeys.go), never back or forward.
+		return browserKeyCmd{}, false
 	}
 	base := strings.ToLower(k.base)
 	switch {
@@ -335,7 +344,7 @@ func pressBrowserKey(b *Browser, c browserKeyCmd, key, echoKey string, result *s
 		var kd keydownSeen
 		if err := pressInField(b, echoKey, func() error {
 			armKeydownWatch(page)
-			if err := page.Keyboard().Press(key); err != nil {
+			if err := pressOnPage(page, key); err != nil {
 				return err
 			}
 			kd = keydownResult(page)
@@ -355,7 +364,9 @@ func pressBrowserKey(b *Browser, c browserKeyCmd, key, echoKey string, result *s
 		}
 		// Chrome's delayed Mac shortcuts (Command+ArrowLeft / ArrowRight)
 		// go to web content first, and an editable element takes them as
-		// its caret move to the line's start or end: Chrome never sees them.
+		// its caret move to the line's start or end (macOS's editing
+		// command, sent with the key on every host: maceditkeys.go):
+		// Chrome never sees them.
 		if kd.Editable && c.delayed {
 			return result, nil
 		}

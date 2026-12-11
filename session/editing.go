@@ -66,6 +66,12 @@ func editKindOf(k key) editKind {
 		}
 		return editNone
 	}
+	if k.option {
+		// The Mac's Option key: NVDA runs on Windows and has none, so it
+		// echoes nothing for it, Option+ArrowUp / ArrowDown included
+		// (maceditkeys.go).
+		return editNone
+	}
 	if k.alt && !k.ctrl && !k.shift && !k.meta && !k.nvda && (k.base == "ArrowUp" || k.base == "ArrowDown") {
 		return editMoveSentence // caret_previousSentence, caret_nextSentence
 	}
@@ -441,13 +447,44 @@ func pressInField(b *Browser, key string, press func() error) error {
 		processAnnouncements(a)
 		a.mu.Lock()
 		vo = voiceOverStart(a, voiceOverKeyMoves(k) || voiceOverSelectAll(k))
+		if vo != nil {
+			vo.docMove = macLineArrival(k)
+		}
 		a.mu.Unlock()
 	}
 	var echo func()
 	if vo != nil {
 		echo = func() { voiceOverEnd(a, vo, line, voiceOverKeyByWord(k)) }
 	}
+	if len(macEditingCommands(k)) > 0 {
+		// A Mac editing key (maceditkeys.go): NVDA has no Option or Command
+		// key, so it reports no selection change the key made either.
+		quietNVDASelection(a, true)
+		defer quietNVDASelection(a, false)
+	}
 	return pressInFieldNVDA(b, key, press, echo)
+}
+
+// quietNVDASelection keeps NVDA's auto select detection (autoselect.go)
+// from the selection change a Mac editing key makes: on, the page's
+// selection events wait (fieldKey); off, once they are read, the selection
+// NVDA saw last is the field's now, so nothing is spoken for it.
+func quietNVDASelection(a *announcer, on bool) {
+	if !on {
+		processAnnouncements(a)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	st := a.nvda
+	if st == nil {
+		return
+	}
+	st.fieldKey = on
+	if !on && st.autoSel != nil && a.last != nil && a.last.NodeID == st.autoSel.node {
+		if now := readAutoSelect(a, st.autoSel); now != nil {
+			st.autoSel = now
+		}
+	}
 }
 
 // pressInFieldNVDA is pressInField with NVDA's speech, and echo (nil for

@@ -693,7 +693,7 @@ func findBarKey(b *Browser, key string, result *string) (*string, error) {
 			unlock()
 			return nil, err
 		}
-		err := b.active.Keyboard().Press(key)
+		err := b.active.Keyboard().Press(optionAsAlt(key))
 		quietSettle(a)
 		unlock()
 		if err != nil {
