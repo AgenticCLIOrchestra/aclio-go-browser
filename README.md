@@ -2557,7 +2557,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **mouseScrollUp, mouseScrollDown, mouseScrollLeft, mouseScrollRight** ("Scroll up at the mouse position", …,
     `SCRCAT_MOUSE`): one notch of the mouse wheel where the pointer is (`mouseHandler.scrollMouseWheel`, ±`WHEEL_DELTA`),
     the pointer the hover action and NVDA+Numpad Slash leave: a CDP `Input.dispatchMouseEvent` of type `mouseWheel`
-    there, `deltaY` 120 down and −120 up, `deltaX` 120 right and −120 left (Chromium turns Windows' vertical wheel
+    there, `deltaY` 100 down and −100 up, `deltaX` 100 right and −100 left (NVDA injects ±120, Chromium on Windows makes a notch 100 px with its default 3 lines; it turns Windows' vertical wheel
     round). NVDA says nothing itself (it ignores its own injected wheel event, and the pointer doesn't move, so mouse
     tracking hears nothing); what the page does with it (a scroll listener loading more, a live region) is heard as
     any page change. The result says whether the page scrolled there, or that nothing did (nothing to scroll that

@@ -404,26 +404,47 @@ func navigatorToMouse(a *announcer) (string, error) {
 	return "NVDA's navigator object is now the object under the mouse pointer.", nil
 }
 
-// wheelDeltas are the mouseScroll scripts' wheel turns as the browser's
-// wheel event has them (deltaX, deltaY): one notch, WHEEL_DELTA (120).
-// mouseHandler.scrollMouseWheel's WHEEL_DELTA is up (MOUSEEVENTF_WHEEL) or
-// right (MOUSEEVENTF_HWHEEL), -WHEEL_DELTA down or left; Chromium turns
-// Windows' vertical wheel round (a positive deltaY scrolls down), not its
-// horizontal one.
+// wheelDeltas are the mouseScroll scripts' wheel turns as the page's wheel
+// event has them (deltaX, deltaY). NVDA injects one notch, WHEEL_DELTA (120),
+// but Chromium on Windows turns a notch into ticks (wheel_delta / WHEEL_DELTA)
+// times SPI_GETWHEELSCROLLLINES (SPI_GETWHEELSCROLLCHARS horizontally),
+// default 3, times kScrollbarPixelsPerLine (100/3): the page sees 100
+// (deltaMode 0) and scrolls 100 px. mouseHandler.scrollMouseWheel's
+// WHEEL_DELTA is up (MOUSEEVENTF_WHEEL) or right (MOUSEEVENTF_HWHEEL),
+// -WHEEL_DELTA down or left; Chromium turns Windows' vertical wheel round (a
+// positive deltaY scrolls down), not its horizontal one.
 var wheelDeltas = map[string][2]float64{
-	"mouseScrollUp":    {0, -120},
-	"mouseScrollDown":  {0, 120},
-	"mouseScrollLeft":  {-120, 0},
-	"mouseScrollRight": {120, 0},
+	"mouseScrollUp":    {0, -100},
+	"mouseScrollDown":  {0, 100},
+	"mouseScrollLeft":  {-100, 0},
+	"mouseScrollRight": {100, 0},
 }
 
 // wheelScrollersJS keeps the scroll positions of the element at (x, y), its
-// ancestors and the document's scrolling element, for wheelScrolledJS.
+// ancestors and the document's scrolling element, going on into a same-origin
+// frame under the point (a cross-origin one can't be read), for wheelScrolledJS.
 const wheelScrollersJS = `(([x, y]) => {
   const els = [];
-  for (let el = document.elementFromPoint(x, y); el; el = el.parentElement) els.push(el);
-  const s = document.scrollingElement;
-  if (s && !els.includes(s)) els.push(s);
+  let doc = document, px = x, py = y;
+  for (let depth = 0; doc && depth < 10; depth++) {
+    let frame = null;
+    for (let el = doc.elementFromPoint(px, py); el; el = el.parentElement) {
+      if (!frame && (el.tagName === 'IFRAME' || el.tagName === 'FRAME')) frame = el;
+      els.push(el);
+    }
+    const s = doc.scrollingElement;
+    if (s && !els.includes(s)) els.push(s);
+    let next = null;
+    if (frame) {
+      try {
+        next = frame.contentDocument;
+        const r = frame.getBoundingClientRect();
+        px -= r.left + frame.clientLeft;
+        py -= r.top + frame.clientTop;
+      } catch (e) { next = null; }
+    }
+    doc = next;
+  }
   Object.defineProperty(window, '__aclioWheel', { value: els.map((el) => [el, el.scrollLeft, el.scrollTop]), configurable: true });
 })`
 

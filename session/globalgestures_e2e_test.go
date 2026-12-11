@@ -178,7 +178,7 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	}
 
 	// mouseScrollDown on J: the wheel turns one notch down where the
-	// pointer is (deltaY 120), NVDA saying nothing itself; the page's scroll
+	// pointer is (deltaY 100), NVDA saying nothing itself; the page's scroll
 	// listener fills a live region, which NVDA hears. mouseScrollUp goes
 	// back; mouseScrollLeft finds nothing to scroll. Input help says the
 	// script's description.
@@ -215,8 +215,8 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	if r := strings.Join(results, " "); !strings.Contains(r, "mouseScrollDown") || !strings.Contains(r, "the page scrolled there") {
 		t.Errorf("mouseScrollDown: result %q", r)
 	}
-	if v, _ := b.active.Evaluate(`() => JSON.stringify(__wheel)`); v != "[[0,120]]" {
-		t.Errorf("mouseScrollDown: the page's wheel events %v, want one with deltaY 120", v)
+	if v, _ := b.active.Evaluate(`() => JSON.stringify(__wheel)`); v != "[[0,100]]" {
+		t.Errorf("mouseScrollDown: the page's wheel events %v, want one with deltaY 100", v)
 	}
 	if v, _ := b.active.Evaluate(`() => document.activeElement === document.body`); v != true {
 		t.Error("mouseScrollDown: the key reached the page or moved focus")
@@ -231,7 +231,7 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	if r := strings.Join(results, " "); !strings.Contains(r, "nothing scrolled there") {
 		t.Errorf("mouseScrollLeft with nothing to scroll: result %q", r)
 	}
-	if v, _ := b.active.Evaluate(`() => JSON.stringify(__wheel)`); v != "[[0,120],[0,-120],[-120,0]]" {
+	if v, _ := b.active.Evaluate(`() => JSON.stringify(__wheel)`); v != "[[0,100],[0,-100],[-100,0]]" {
 		t.Errorf("the page's wheel events %v, want down, up, left", v)
 	}
 	browseStep(t, b, press("NVDA+1"))
