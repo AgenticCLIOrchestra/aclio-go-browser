@@ -6438,9 +6438,8 @@ func voScrollReader(a *announcer, t *voTree) func(n int) {
 		}
 		if stale && fresh {
 			// The document changed (lazy loading): boxes may have moved. Check
-			// the item alone; retake the snapshot only after many such checks.
-			// One call per item; the snapshot is not retaken (it costs the
-			// page size each time).
+			// the item alone, one call per item; the snapshot is not retaken
+			// (it costs the page size each time).
 			if quadsInView(t.nodes[n].backend) {
 				return
 			}
