@@ -876,7 +876,7 @@ Control+G go to the next match, Shift+Enter, Shift+F3 and Control+Shift+G to the
 closed those keys open it and search its text again. Escape closes it as Chrome ends the find session: an element
 holding the match that can take focus (a link) is focused, heard as any focus change; otherwise the match is left as the
 page's selection and NVDA speaks focus returning to the document ("<title> document" and the cursor's line in browse
-mode). Up, Down, PageUp, PageDown and Control+Home / End go to the page, its focus cleared first, while the bar keeps focus and NVDA says nothing; Control+Enter closes the bar, clicks a link holding the match and clears the last search. The page gets no other keys while the bar has focus; NVDA's keys there are focus mode's, its report commands report
+mode). Up, Down, PageUp, PageDown and Control+Home / End go to the page, its focus cleared first, while the bar keeps focus and NVDA says nothing; Control+Enter closes the bar and clicks a link holding the match (the last search is kept). The page gets no other keys while the bar has focus; NVDA's keys there are focus mode's, its report commands report
 the field, as in the address bar. Tab (its Previous, Next and Close buttons), frames, text in fields and highlighting
 aren't simulated; a click, `goTo`, the tab actions and Chrome's other focus keys close the bar silently. The page can
 cancel Control+F, F3 and Control+G with `preventDefault`, as Chrome lets it. **The context menu:** the Applications key

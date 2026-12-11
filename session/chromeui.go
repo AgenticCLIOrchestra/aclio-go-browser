@@ -548,7 +548,7 @@ func findStep(b *Browser, back bool) (string, error) {
 // closeFindBar ends the find session (Escape), with a.mu held: the active
 // match's focusable element focused, which the announcer hears, or the match
 // selected and focus back in the document, which NVDA speaks.
-func closeFindBar(b *Browser, a *announcer) (string, error) {
+func closeFindBar(b *Browser, a *announcer) (string, bool, error) {
 	st := a.nvda
 	fb := st.findBar
 	closeChromeUILocked(st)
@@ -556,7 +556,7 @@ func closeFindBar(b *Browser, a *announcer) (string, error) {
 	if fb.matches > 0 {
 		var err error
 		if r, err = runFind(b, map[string]any{"op": "end"}); err != nil {
-			return "", err
+			return "", false, err
 		}
 	}
 	if a.cdp != nil && modeOf(st) != action.NVDAModeSleep {
@@ -569,11 +569,25 @@ func closeFindBar(b *Browser, a *announcer) (string, error) {
 	}
 	switch {
 	case r.Focused:
-		return fmt.Sprintf("Escape: Chrome closed its find bar and focused the element holding the match (%q), back in the page.", r.Text), nil
+		return fmt.Sprintf("Escape: Chrome closed its find bar and focused the element holding the match (%q), back in the page.", r.Text), true, nil
 	case r.Text != "":
-		return fmt.Sprintf("Escape: Chrome closed its find bar, the match (%q) left selected in the page, and focus went back to the page.", r.Text), nil
+		return fmt.Sprintf("Escape: Chrome closed its find bar, the match (%q) left selected in the page, and focus went back to the page.", r.Text), false, nil
 	}
-	return "Escape: Chrome closed its find bar (no match to select), and focus went back to the page.", nil
+	return "Escape: Chrome closed its find bar (no match to select), and focus went back to the page.", false, nil
+}
+
+// quietSettle reads what the page queued (a.mu held) and forgets the speech
+// and focus it caused: the find bar keeps focus, so NVDA hears none of it.
+func quietSettle(a *announcer) {
+	if a.cdp == nil {
+		return
+	}
+	n, last, hint := len(a.said), a.last, a.hint
+	processLocked(a)
+	if len(a.said) > n {
+		a.said = a.said[:n]
+	}
+	a.last, a.hint = last, hint
 }
 
 // findBarKey handles key, which NVDA let through (result, nil for nothing to
@@ -609,7 +623,7 @@ func findBarKey(b *Browser, key string, result *string) (*string, error) {
 	bare := !k.ctrl && !k.alt && !k.nvda && !k.meta
 	switch {
 	case bare && !k.shift && k.base == "Escape":
-		msg, err := closeFindBar(b, a)
+		msg, _, err := closeFindBar(b, a)
 		unlock()
 		if err != nil {
 			return nil, err
@@ -623,26 +637,38 @@ func findBarKey(b *Browser, key string, result *string) (*string, error) {
 		}
 		return report(msg)
 	case k.ctrl && !k.alt && !k.shift && !k.nvda && !k.meta && (k.base == "Enter" || k.base == "NumpadEnter"):
-		// FindBarHost's Control+Enter: EndFindSession(kActivate, kClear).
-		msg, err := closeFindBar(b, a)
-		a.nvda.chromeFindText = ""
+		// FindBarHost's Control+Enter: EndFindSession(kActivate, kClear). The
+		// last search stays (StopFinding keeps previous_find_text_).
+		msg, focused, err := closeFindBar(b, a)
 		unlock()
 		if err != nil {
 			return nil, err
 		}
-		if _, err := b.active.Evaluate(`() => { const e = document.activeElement; const l = e && e.closest ? e.closest('a[href], area[href]') : null; if (l) l.click(); }`); err != nil {
-			return nil, err
+		msg = "Control+Enter: " + strings.TrimPrefix(msg, "Escape: ")
+		if focused {
+			v, err := b.active.Evaluate(`() => { const e = document.activeElement; const l = e && e.closest ? e.closest('a[href], area[href]') : null; if (l) { l.click(); return true; } return false; }`)
+			if err != nil {
+				return nil, err
+			}
+			if clicked, _ := v.(bool); clicked {
+				msg += " The link holding the match was clicked."
+			}
 		}
-		return report("Control+Enter: " + strings.TrimPrefix(msg, "Escape: ") + " A link holding the match was clicked, and the last search was cleared.")
+		return report(msg)
 	case !k.nvda && !k.meta && (k.base == "ArrowUp" || k.base == "ArrowDown" || k.base == "PageUp" || k.base == "PageDown" ||
 		(k.ctrl && (k.base == "Home" || k.base == "End"))):
 		// FindBarHost::MaybeForwardKeyEventToWebpage: the page gets these
 		// with its focus cleared, while the bar keeps focus.
-		unlock()
+		// Held, so the announcer hears nothing of the blur: the web contents
+		// has no focus while the bar does, so NVDA gets no focus event.
 		if _, err := b.active.Evaluate(`() => { let e = document.activeElement; while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement; if (e && e.blur) e.blur(); }`); err != nil {
+			unlock()
 			return nil, err
 		}
-		if err := b.active.Keyboard().Press(key); err != nil {
+		err := b.active.Keyboard().Press(key)
+		quietSettle(a)
+		unlock()
+		if err != nil {
 			return nil, err
 		}
 		return report(fmt.Sprintf("Chrome's find bar has focus: %s went to the page (its focus cleared first), and the bar kept focus.", key))

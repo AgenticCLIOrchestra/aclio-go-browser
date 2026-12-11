@@ -227,8 +227,8 @@ Shift+Enter, Shift+F3 or Control+Shift+G to the previous one. Escape closes
 it: the match is left selected in the page (a link holding it gets focus),
 and NVDA reads focus coming back to the document. Up, Down, PageUp, PageDown
 and Control+Home or End scroll the page while you stay in the bar, and
-Control+Enter closes it, clicks a link holding the match and clears the last
-search. The page gets none of your other
+Control+Enter closes it and clicks a link holding the match (the last
+search is kept). The page gets none of your other
 keys while you are in the find bar, and NVDA's browse mode keys don't work
 there.
 
