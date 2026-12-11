@@ -91,12 +91,13 @@ func TestE2ESpeakForeground(t *testing.T) {
 	}
 	navigatorOnDocument("NVDA+B cut off")
 
-	// Focus mode: the same, but for the document root: NVDA reads its line at
-	// the caret there (it drops the text content only in browse mode), which
-	// isn't simulated, so the root is only checked to be spoken first.
+	// Focus mode: the document root is read with its text content too (it
+	// is dropped only in browse mode): its line at the caret, here the
+	// heading's embedded object character alone, which speaks as nothing
+	// (a line with text is below).
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
-	if nvda, _, _ := browseStep(t, b, press("NVDA+b")); len(nvda) < len(objects) || !reflect.DeepEqual(nvda[:2], objects[:2]) || !reflect.DeepEqual(nvda[len(nvda)-len(objects)+2:], objects[2:]) {
-		t.Errorf("NVDA+B in focus mode: NVDA %q, want %q", nvda, objects)
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, objects) || len(vo) != 0 {
+		t.Errorf("NVDA+B in focus mode: NVDA %q (VoiceOver %q), want %q", nvda, vo, objects)
 	}
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 
@@ -162,4 +163,65 @@ func TestE2ESpeakForeground(t *testing.T) {
 		t.Errorf("NVDA+B in the Open dialog: NVDA %q (VoiceOver %q), want %q", nvda, vo, want)
 	}
 	browseStep(t, b, press("Escape"))
+
+	// The document root's text content (getObjectSpeech): none in browse
+	// mode; in focus mode, and review mode entered from it, its line at the
+	// caret after "<title> document", or "selected …" with a selection, in
+	// the root's own utterance (cut off with it, NVDA+X's last speech in
+	// beeps mode).
+	b = openAnnouncing(t, pageServer(t, `<!doctype html><title>Greet</title>Hello there <h1>Hi</h1><p>Bye</p>`), "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	browse, vo, _ := browseStep(t, b, press("NVDA+b"))
+	if want := []string{"Greet", "document", "Hello there", "Hi", "heading", "level 1", "Hi", "Bye"}; !reflect.DeepEqual(browse, want) || len(vo) != 0 {
+		t.Fatalf("NVDA+B in browse mode: NVDA %q (VoiceOver %q), want the root without its text", browse, vo)
+	}
+	withText := func(text string) []string { return slices.Concat(browse[:2], []string{text}, browse[2:]) }
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, withText("Hello there")) || len(vo) != 0 {
+		t.Errorf("NVDA+B in focus mode: NVDA %q (VoiceOver %q), want %q", nvda, vo, withText("Hello there"))
+	}
+	do(t, b, js(`const r = document.createRange(); r.setStart(document.body.firstChild, 6); r.setEnd(document.body.firstChild, 11); getSelection().removeAllRanges(); getSelection().addRange(r)`))
+	TakeAnnouncements(b)
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, withText("selected there")) || len(vo) != 0 {
+		t.Errorf("NVDA+B in focus mode with a selection: NVDA %q (VoiceOver %q), want %q", nvda, vo, withText("selected there"))
+	}
+	do(t, b, js(`getSelection().removeAllRanges()`))
+	TakeAnnouncements(b)
+	// Review mode keeps the document's: with the text from focus mode,
+	// without it from browse mode.
+	browseStep(t, b, nvdaMode(action.NVDAModeReview))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, withText("Hello there")) {
+		t.Errorf("NVDA+B in review mode from focus mode: NVDA %q, want %q", nvda, withText("Hello there"))
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	browseStep(t, b, nvdaMode(action.NVDAModeReview))
+	if nvda, _, _ := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, browse) {
+		t.Errorf("NVDA+B in review mode from browse mode: NVDA %q, want %q", nvda, browse)
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	// Cut off by a key in the same batch: the text with the rest.
+	do(t, b, press("NVDA+b"), press("Control"))
+	cut, whole = 0, 0
+	for _, s := range TakeAnnouncements(b) {
+		if s.NVDA && s.NVDACutOff {
+			cut++
+		} else if s.NVDA {
+			whole++
+		}
+	}
+	if want := len(withText("Hello there")); cut != want || whole != 0 {
+		t.Errorf("NVDA+B, Control in focus mode: %d items cut off, %d heard whole; want all %d cut off", cut, whole, want)
+	}
+	// Beeps mode: one beep, the root's speech with its text the last speech.
+	browseStep(t, b, press("NVDA+s"), press("NVDA+s"), press("NVDA+s")) // on-demand, off, beeps
+	if nvda, _, _ := browseStep(t, b, press("NVDA+b")); !reflect.DeepEqual(nvda, []string{"(beep)"}) {
+		t.Errorf("NVDA+B in focus mode, beeps mode: NVDA %q", nvda)
+	}
+	if got, want := b.nvda.lastSpeech, withText("Hello there")[:3]; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA+B in focus mode, beeps mode: last speech %q, want %q", got, want)
+	}
+	browseStep(t, b, press("NVDA+s")) // talk
+	if NVDASpeechMode(b) != preset.NVDASpeechTalk {
+		t.Fatalf("speech mode %q, want talk", NVDASpeechMode(b))
+	}
 }

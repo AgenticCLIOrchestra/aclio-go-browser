@@ -48,11 +48,17 @@ import (
 //   - otherwise Chrome's window. The simulation has no objects for Chrome's
 //     frame (toolbars, tabs), which object navigation leaves out too: the
 //     walk starts at the page's document root (review.go's simple walk over
-//     the buffer), whose speech, the root of a browse mode document, has no
-//     text content; the navigator object moves to each object read. Known
-//     gap: in focus mode NVDA reads the root's line at the caret there
-//     (getObjectSpeech drops the text content only while browse mode is
-//     on); the simulation reads the root without it in every mode.
+//     the buffer); the navigator object moves to each object read. In
+//     browse mode the root's speech, the root of a browse mode document not
+//     passing keys through, has no text content. While keys pass through
+//     (focus mode, or review mode entered from it), getObjectSpeech reads
+//     the root's text content after "<title> document", in the same speech
+//     sequence as its callback: the selection, "selected …"
+//     (getPreselectedTextSpeech), when it isn't collapsed, else the line at
+//     the caret (getTextInfoSpeech by line, reason CARET), as doctext.go's
+//     docTextSpeech builds it. The editable top document (designMode,
+//     editabledoc.go), which has no browse mode document here, is read
+//     without it.
 
 // objSayAllMark is where a say all over objects started: where its speech
 // starts in the feed (a.said), and the navigator object and review cursor
@@ -83,11 +89,14 @@ type fgObject struct {
 
 // foreground is the foreground window's objects, in say all order: what
 // the window is, for the result, the objects, and the page's buffer when
-// they are its objects (the navigator object then moves with the walk).
+// they are its objects (the navigator object then moves with the walk);
+// rootText is the page's document root's text content (docTextSpeech),
+// which its speech ends with while keys pass through ("" otherwise).
 type foreground struct {
-	what string
-	objs []fgObject
-	buf  *vbuf
+	what     string
+	objs     []fgObject
+	buf      *vbuf
+	rootText string
 }
 
 // speakForegroundKey is NVDA+B: say all over the foreground window's
@@ -138,7 +147,39 @@ func foregroundObjects(a *announcer, st *nvdaState) (foreground, bool, error) {
 	if err != nil {
 		return foreground{}, false, err
 	}
-	return foreground{what: "the page's document", objs: pageObjects(buf), buf: buf}, true, nil
+	fg := foreground{what: "the page's document", objs: pageObjects(buf), buf: buf}
+	if passingThrough(st) && !st.noDoc && len(fg.objs) > 0 && buf.nodes[fg.objs[0].node].internal == "RootWebArea" {
+		// getObjectSpeech drops the root's text content only while browse
+		// mode is on.
+		if text, ok := docTextSpeech(a, buf); ok {
+			fg.rootText = text
+		}
+	}
+	return fg, true, nil
+}
+
+// passingThrough reports whether NVDA's browse mode document passes keys
+// through (treeInterceptor.passThrough): focus mode, or review mode entered
+// from it.
+func passingThrough(st *nvdaState) bool {
+	switch modeOf(st) {
+	case action.NVDAModeFocus:
+		return true
+	case action.NVDAModeReview:
+		return st.before == action.NVDAModeFocus
+	}
+	return false
+}
+
+// fgObjectSpeech is what say all over objects speaks for fg's i-th object:
+// its speech, the page's document root's followed by the root's text
+// content when it has some (rootText), in the same utterance.
+func fgObjectSpeech(st *nvdaState, loc *nvdalocale.Locale, set *preset.NVDASettings, fg foreground, i int) []string {
+	items := sayAllObjectSpeech(st, loc, set, fg.objs[i].fe)
+	if i == 0 && fg.rootText != "" && len(items) > 0 {
+		items = append(items, fg.rootText)
+	}
+	return items
 }
 
 // readObjects reads fg's objects as say all over objects does (see above),
@@ -159,14 +200,14 @@ func readObjects(a *announcer, st *nvdaState, fg foreground) string {
 		// speech.speak still gets the first object's speech, which NVDA+X
 		// then repeats (pre_speech), and drops it (off) or beeps once
 		// (beeps): its callback never runs, so nothing follows it.
-		sayNVDA(a, sayAllObjectSpeech(st, loc, set, fg.objs[0].fe)...)
+		sayNVDA(a, fgObjectSpeech(st, loc, set, fg, 0)...)
 		return "NVDA+B started say all over the objects of " + fg.what + ". " + stalledResult(st, "the navigator object")
 	}
 	st.objSayAllMark = &objSayAllMark{said: len(a.said), nav: st.nav, review: st.review, reviewMode: st.reviewMode, reviewStale: st.reviewStale}
 	read, last := 0, -1
 	onDemand(st, func() {
-		for i, o := range fg.objs {
-			items := sayAllObjectSpeech(st, loc, set, o.fe)
+		for i := range fg.objs {
+			items := fgObjectSpeech(st, loc, set, fg, i)
 			if len(items) == 0 {
 				break // no speech, so no callback: the walk stops
 			}

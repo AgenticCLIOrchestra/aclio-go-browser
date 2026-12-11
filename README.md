@@ -1538,7 +1538,9 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
   (`speakOnDemand`), in every mode NVDA takes keys in. The foreground window is:
   - **Chrome's**, on a page: the simulation has no objects for Chrome's own frame (toolbars, tabs), which object
     navigation leaves out too, so it reads from the page's document root on (browse mode gives the root no text content;
-    in focus mode NVDA would read its line at the caret, which isn't simulated), as
+    in focus mode, and review mode entered from it, "<title> document" is followed by the root's text, as
+    `getObjectSpeech` reads it: "selected …" for a selection, else the line at the caret, the page's first line,
+    "blank" when blank, its child objects' embedded object characters unspoken), as
     NVDA+Numpad2 walks into it (text leaves are objects too); the result says so.
   - **NVDA's own windows** (its settings dialog and the message boxes it opens, its message windows and Log Viewer,
     Elements List, Find dialog and "0 matches" box, Exit dialog, "Factory Defaults Restored" box, screen curtain

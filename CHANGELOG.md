@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.267.2] - 2026-12-11
+
+### Fixed
+- NVDA+B in focus mode reads the page's document root with its text content, as NVDA's `speech.getObjectSpeech` does for say all over objects (reason SAYALL): it drops an object's text only for a browse mode document's root while browse mode is on (`not obj.treeInterceptor.passThrough`). "<title> document" is now followed by the root's selection, "selected …" (`getPreselectedTextSpeech`), or else its line at the caret (`getTextInfoSpeech` by line, reason CARET: Chromium's root hypertext, the first line, "blank" when blank, an embedded object character alone speaking as nothing), where the simulation read the root without it in every mode (a known gap)
+  - `session/foreground.go` adds the text, built by `docTextSpeech` (split out of `sayDocText` in `session/doctext.go`, which focus lost, page load, tab return and NVDA+Tab use), to the root's own speech in focus mode and review mode entered from it, so it is cut off with the root, kept as NVDA+X's last speech in beeps mode (one beep) and dropped in off mode. Browse mode, the editable (designMode) top document, NVDA's own windows and JavaScript dialogs are unchanged. VoiceOver is unchanged: NVDA+B never reaches the page
+- `TestE2ESpeakForeground` now expects the root's line after "Greet document" in focus mode and review mode from it, "selected there" with a selection, a focus-mode cut-off and beeps mode's last speech, and none in browse mode or review mode from it; the Shop page's focus-mode read is checked exactly. The README's NVDA+B paragraph and `agent/SCREEN_READER.md` are updated
+
 ## [0.267.1] - 2026-12-11
 
 ### Fixed
@@ -3388,6 +3395,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.267.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.267.1...v0.267.2
 [0.267.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.267.0...v0.267.1
 [0.267.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.266.0...v0.267.0
 [0.266.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.265.0...v0.266.0
