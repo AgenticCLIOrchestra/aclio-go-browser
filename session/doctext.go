@@ -12,8 +12,9 @@ import (
 // document as an object with its text: on focus in focus mode (the page's
 // focus lost, a page loading with browse mode off on load, a tab come back
 // to in focus mode, focus coming back to the document from NVDA's dialogs
-// and messages or an application left: returnToDocument) and on NVDA+Tab
-// there. speech.getObjectSpeech reports
+// and messages or an application left: returnToDocument), on NVDA+Tab
+// there, and for the root in NVDA+B's say all over objects (foreground.go,
+// reason SAYALL) while keys pass through. speech.getObjectSpeech reports
 // an object's text content when its _hasNavigableText is true, which
 // NVDAObject gives Role.DOCUMENT, unless it is the root of a browse mode
 // document not passing keys through (browse mode) or the reason is
@@ -330,22 +331,33 @@ func docSelection(a *announcer, buf *vbuf, pieces []docPiece) (string, bool) {
 }
 
 // sayDocText says what NVDA reads after "<title> document" for the active
-// tab's (non-editable) top document spoken as an object with its text:
-// "selected …" for its selection, else its first line, "blank" when blank.
-// buf is the page's buffer when the caller has one (nil: built here).
+// tab's (non-editable) top document spoken as an object with its text
+// (docTextSpeech). buf is the page's buffer when the caller has one (nil:
+// built here).
 func sayDocText(a *announcer, buf *vbuf) {
+	if item, ok := docTextSpeech(a, buf); ok {
+		sayNVDA(a, item)
+	}
+}
+
+// docTextSpeech is what NVDA reads after "<title> document" for the active
+// tab's (non-editable) top document spoken as an object with its text:
+// "selected …" for its selection, else its first line, "blank" when blank;
+// false when there is nothing to read (no page, no root web area). buf is
+// the page's buffer when the caller has one (nil: built here).
+func docTextSpeech(a *announcer, buf *vbuf) (string, bool) {
 	if a.cdp == nil {
-		return
+		return "", false
 	}
 	if buf == nil {
 		var err error
 		if buf, err = buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a)); err != nil {
-			return
+			return "", false
 		}
 	}
 	pieces, root := docPieces(buf)
 	if root < 0 {
-		return
+		return "", false
 	}
 	loc := localeOf(a)
 	if text, ok := docSelection(a, buf, pieces); ok {
@@ -353,16 +365,13 @@ func sayDocText(a *announcer, buf *vbuf) {
 		// MaxSelectionReportingLength characters on, how many.
 		n := len([]rune(text))
 		if n >= maxSelectionLength(settingsOf(a)) {
-			sayNVDA(a, nvdalocale.TF(loc, "", "selected %s", nvdalocale.TN(loc, "", "%d character", "%d characters", n, n)))
-			return
+			return nvdalocale.TF(loc, "", "selected %s", nvdalocale.TN(loc, "", "%d character", "%d characters", n, n)), true
 		}
-		sayNVDA(a, strings.TrimSpace(nvdalocale.TF(loc, "", "selected %s", docSpoken(text))))
-		return
+		return strings.TrimSpace(nvdalocale.TF(loc, "", "selected %s", docSpoken(text))), true
 	}
 	line := docFirstLine(pieces)
 	if docBlank(line) {
-		sayNVDA(a, nvdalocale.T(loc, "", "blank"))
-		return
+		return nvdalocale.T(loc, "", "blank"), true
 	}
-	sayNVDA(a, docSpoken(line))
+	return docSpoken(line), true
 }

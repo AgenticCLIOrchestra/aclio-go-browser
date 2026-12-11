@@ -512,7 +512,9 @@ NVDA+B reads every object of the active window, as a say all: in NVDA's own
 windows, a JavaScript dialog or the Open dialog, the window and then its
 controls in order (a message box's text, then its buttons), as a blind user
 reads a whole dialog; on a page, the page's document and its objects in
-order (Chrome's own toolbars and tabs aren't simulated). It speaks in
+order (Chrome's own toolbars and tabs aren't simulated); in focus mode the
+document is read with its text, its first line or "selected …" for a
+selection, as when focus comes back to it. It speaks in
 on-demand speech mode too. On a page NVDA's navigator object moves along, so
 NVDA+Numpad5 afterwards says the last object read. Like any say all, the next
 key in the same batch cuts it off, and in off or beeps speech mode it stalls
