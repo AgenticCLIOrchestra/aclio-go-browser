@@ -519,16 +519,21 @@ const announcerJS = `(() => {
   if (window.top === window && document.readyState !== 'complete') {
     const of = window.fetch;
     if (typeof of === 'function') {
-      window.fetch = function () {
-        ajaxStarts.push(performance.now());
-        return of.apply(this, arguments);
-      };
+      // A Proxy keeps name, length and a native-looking toString.
+      window.fetch = new Proxy(of, {
+        apply(target, thisArg, args) {
+          ajaxStarts.push(performance.now());
+          return Reflect.apply(target, thisArg, args);
+        },
+      });
     }
     const os = XMLHttpRequest.prototype.send;
-    XMLHttpRequest.prototype.send = function () {
-      ajaxStarts.push(performance.now());
-      return os.apply(this, arguments);
-    };
+    XMLHttpRequest.prototype.send = new Proxy(os, {
+      apply(target, thisArg, args) {
+        ajaxStarts.push(performance.now());
+        return Reflect.apply(target, thisArg, args);
+      },
+    });
   }
   const loadTiming = () => {
     try {

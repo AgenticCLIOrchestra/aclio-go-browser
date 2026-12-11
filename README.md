@@ -747,7 +747,7 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   the progress isn't published: taken as once a second from the navigation's start, so a load of a second or less
   says nothing extra. Each utterance is VoiceOver's alone and cut off by the next and by the load's own speech. The
   action ends only once the page has loaded, so the progress is rebuilt from the page's Navigation, Paint and Resource
-  Timing (CDP gives no progress number): an approximation of Blink's `ProgressTracker`, 10% at the start, 10% more
+  Timing, plus the starts of fetch and XHR noted by wrappers announcerJS puts on `fetch` and `XMLHttpRequest.prototype.send` (a request still pending at the load counts as unfinished) (CDP gives no progress number): an approximation of Blink's `ProgressTracker`, 10% at the start, 10% more
   once the response commits, 10% at DOMContentLoaded, 10% at the first contentful paint, and up to 50% for the tracked
   requests done of those started (Blink counts their bytes, and tracks only high-priority requests that start before the
   page has parsed and painted: navigation, script, link, fetch and XHR requests, CSS-loaded style sheets and fonts, and render-blocking ones here; 90% at most until it has parsed and painted

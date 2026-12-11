@@ -271,16 +271,18 @@ func rememberCaret(st *nvdaState) {
 // 50% for the tracked requests done of those started (Blink counts their
 // bytes and tracks only high-priority requests that start before the page
 // has parsed and painted, taken from Resource Timing as navigation, script,
-// link, fetch and XHR requests, CSS-initiated style sheets and fonts (by
-// URL extension; CSS-loaded images are low priority) and render-blocking
+// link, fetch and XHR requests (a fetch or XHR still pending at the load
+// event is known from the start noted by wrappers in announcerJS, and
+// counts as unfinished), CSS-initiated style sheets and fonts (by URL
+// extension; CSS-loaded images are low priority) and render-blocking
 // ones; requests are counted here), 90% at most until the page has parsed
 // and painted with them done, then 100%. Only a load that started in the
 // active tab (not one that went on in the background) and that VoiceOver
 // was on for (NVDA in focus mode, before NVDA's page load handling) does
-// this, and only when the page
-// didn't put focus on an element (whose focus speech came before the load
-// entry: its progress isn't simulated). A back or forward from the
-// back/forward cache doesn't load, so it says none.
+// this, and only when the page didn't put focus on an element (whose
+// focus speech came before the load entry: its progress isn't simulated).
+// A back or forward from the back/forward cache doesn't load, so it says
+// none.
 //
 // Only a top document that loads while the screen readers are announcing
 // does this, in the active tab, when the page didn't put focus on an element

@@ -312,6 +312,12 @@ func TestE2EVoiceOverPageLoadProgress(t *testing.T) {
 			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("Content-Type", "image/svg+xml")
 			_, _ = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>`))
+		case "/data":
+			time.Sleep(2500 * time.Millisecond)
+			_, _ = w.Write([]byte("ok"))
+		case "/fetch":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(`<!doctype html><title>Slow</title><p>Slow page</p><img src="/img" alt="Pic"><script>fetch("/data")</script>`))
 		case "/slow":
 			w.Header().Set("Content-Type", "text/html")
 			_, _ = w.Write([]byte(`<!doctype html><title>Slow</title><p>Slow page</p><img src="/img" alt="Pic">`))
@@ -362,6 +368,14 @@ func TestE2EVoiceOverPageLoadProgress(t *testing.T) {
 	}
 	checkLoad("slow load", load("/slow"), percent.MatchString, true)
 
+	// A fetch still pending at the load event keeps the progress below 100%.
+	fetched := load("/fetch")
+	checkLoad("pending fetch", fetched, percent.MatchString, true)
+	for _, a := range fetched {
+		if a.Text == "100 percent loaded" {
+			t.Errorf("pending fetch: VoiceOver %q, want under 100 percent while the fetch is pending", a.Text)
+		}
+	}
 	SetVoiceOverPageLoading(b, preset.VoiceOverPageLoadingPlayTone)
 	checkLoad("slow load, Play Tone", load("/slow"), func(s string) bool { return s == "(sound: page loading tone)" }, false)
 	if vo := load("/fast"); len(vo) != 2 {
