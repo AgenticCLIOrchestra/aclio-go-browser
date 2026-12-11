@@ -197,6 +197,9 @@ func TestAnnounceRoles(t *testing.T) {
 		want []string
 	}{
 		{&FocusedElement{Role: ptr("heading"), Name: ptr("Settings"), AXState: AXState{Level: ptr(2)}}, []string{"Settings", "heading level 2"}},
+		// An <svg> CDP gives as Chromium's SvgRoot (no ARIA role) is an
+		// image to VoiceOver (NSAccessibilityImageRole).
+		{&FocusedElement{ChromeRole: "SvgRoot", Name: ptr("Map")}, []string{"Map", "image"}},
 		{&FocusedElement{Role: ptr("combobox"), Name: ptr("Size"), Value: ptr("Large"), AXState: AXState{Expanded: ptr(false), SelectElement: true}}, []string{"Large", "Size", "menu pop-up", "collapsed", "button"}},
 		// An ARIA combo box isn't a native <select>: Chromium gives it to
 		// VoiceOver as a combo box, with its popup (Blink's implicit listbox
@@ -783,6 +786,7 @@ func TestVoiceOverItem(t *testing.T) {
 		{BrowseField{Role: "textbox", ChromeRole: "Date", Name: "Born"}, "", "Born date picker"},
 		{BrowseField{Role: "textbox", ChromeRole: "DateTime", Name: "Wk", AXState: AXState{InputType: "week"}}, "", "Wk week picker"},
 		{BrowseField{Role: "button", ChromeRole: "ColorWell", Name: "Ink"}, "", "Ink color well"},
+		{BrowseField{ChromeRole: "SvgRoot", Name: "Map"}, "", "Map image"},
 		{BrowseField{ChromeRole: "DescriptionList", Content: "a b"}, "", "a b definition list"},
 		{BrowseField{Role: "group", Content: "More", AXState: AXState{DetailsElement: true}}, "", "More group"},
 		{BrowseField{Role: "button", ChromeRole: "DisclosureTriangle", Name: "More"}, "", "More summary"},
@@ -837,6 +841,15 @@ func TestVoiceOverRoleWords(t *testing.T) {
 	}
 	if got, want := VoiceOverRoleWords(&FocusedElement{Role: ptr("group"), AXState: AXState{RoleDescription: ptr("blank")}}, "", VoiceOverOptions{}), []string{"blank"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("roledescription blank = %q, want %q", got, want)
+	}
+	// An <svg> root (Chromium's SvgRoot) is an "image" to VoiceOver; NVDA's
+	// speech of it is as without the internal role.
+	svg := &FocusedElement{ChromeRole: "SvgRoot", Name: ptr("Map")}
+	if got, want := VoiceOverRoleWords(&FocusedElement{ChromeRole: "SvgRoot"}, "", VoiceOverOptions{}), []string{"image"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("svg root = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, nil, svg, nil), AnnounceNVDA(nil, nil, &FocusedElement{Name: ptr("Map")}, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA, svg root = %q, want %q as with no internal role", got, want)
 	}
 }
 

@@ -995,6 +995,11 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	if buf.voiceOver && f.ChromeRole == voMathRole {
 		fe.ChromeRole, fe.VoiceOverMath = f.ChromeRole, f.Content
 	}
+	// An <svg> root in VoiceOver's buffer: an image to VoiceOver ("Map",
+	// "image"), its hint an image's (voIsImage).
+	if buf.voiceOver && f.ChromeRole == voSvgRole {
+		fe.ChromeRole = f.ChromeRole
+	}
 	// Math on an <img>, a graphic field in NVDA's buffer, is math as an
 	// object when it has MathML (ia2Web.Math._get_role), a graphic only
 	// without.
