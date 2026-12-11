@@ -354,12 +354,13 @@ var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
 }
 
 // voGraphic matches Chromium's graphic search key (IsImageOrVideo): images and
-// svgs, and the video and canvas, which carry the generic role here and their
-// own ChromeRole. Doc covers are left out (no role here). A canvas without
+// svgs (an <svg> with accessible children keeps Chromium's SvgRoot, which
+// VoiceOver gets as an image: voIsImage), and the video and canvas, which
+// carry the generic role here and their own ChromeRole. Doc covers are left out (no role here). A canvas without
 // fallback content has no line in the buffer, so voReaches skips it and the
 // list does not show it; only a canvas with fallback content is listed.
 func voGraphic(f preset.BrowseField) bool {
-	return f.Role == "img" || f.Role == "image" || f.ChromeRole == "Canvas" || f.ChromeRole == "Video"
+	return voIsImage(f.Role) || f.ChromeRole == voSvgRole || f.ChromeRole == "Canvas" || f.ChromeRole == "Video"
 }
 
 // voFormControl matches Chromium's form control search key: the controls a
@@ -2058,7 +2059,7 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 			return voStop(buf, n) && (slices.Contains(voFindControlRoles, f(n).Role) || f(n).Editable)
 		}
 	case "g":
-		match = role("img", "image")
+		match = func(n int) bool { return role("img", "image")(n) || voStop(buf, n) && f(n).ChromeRole == voSvgRole }
 	case "h":
 		match = role("heading")
 	case "l":
@@ -2212,6 +2213,10 @@ func voStop(buf *vbuf, n int) bool {
 	}
 	if vn.internal == "StaticText" {
 		return voNodeText(buf, n) != ""
+	}
+	if vn.field.ChromeRole == voSvgRole {
+		// An <svg> root, layout to NVDA, is an image to VoiceOver (voIsImage).
+		return true
 	}
 	switch vn.cat {
 	case preset.BrowseSingleLine, preset.BrowseContainer, preset.BrowseMarker:
@@ -2439,7 +2444,7 @@ var voGroupRoles = preset.VoiceOverGroupRoles
 
 // voLeafRoles are the roles VoiceOver reads as one item.
 var voLeafRoles = map[string]bool{
-	"heading": true, "link": true, "button": true, "image": true, "img": true, "textbox": true,
+	"heading": true, "link": true, "button": true, "image": true, "img": true, voSvgRole: true, "textbox": true,
 	"searchbox": true, "combobox": true, "checkbox": true, "radio": true, "switch": true,
 	"slider": true, "spinbutton": true, "listitem": true, "cell": true, "gridcell": true,
 	"columnheader": true, "rowheader": true, "option": true, "menuitem": true,
@@ -2453,7 +2458,23 @@ var voLeafRoles = map[string]bool{
 // a name of another role is named by its text (a list item, a cell).
 var voControlRoles = map[string]bool{
 	"textbox": true, "searchbox": true, "combobox": true, "slider": true, "spinbutton": true,
-	"progressbar": true, "meter": true, "image": true, "img": true, "separator": true,
+	"progressbar": true, "meter": true, "image": true, "img": true, voSvgRole: true, "separator": true,
+}
+
+// voSvgRole is Chromium's internal role for an <svg> root, which CDP gives
+// as it is for one with accessible children (a <text>, an <a>): Blink
+// exposes a childless one as an image ("An SVG with no accessible children
+// should be exposed as an image", ax_object.cc). Chromium's macOS mapping
+// (ax_platform_node_cocoa.mm, nativeRoleFromAXRole:) hands kSvgRoot to
+// VoiceOver as NSAccessibilityImageRole, as it does kImage, so VoiceOver
+// takes it for an image (voIsImage). NVDA's code doesn't use it.
+const voSvgRole = "SvgRoot"
+
+// voIsImage reports whether role is one VoiceOver gets as an image
+// (NSAccessibilityImageRole): an <img> or role="img", or an <svg> root
+// (voSvgRole).
+func voIsImage(role string) bool {
+	return role == "image" || role == "img" || role == voSvgRole
 }
 
 // buildVoTree reads the accessibility tree of a's tab.
@@ -2606,6 +2627,16 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		}
 		return voTransparent
 	}
+	if n.role == voSvgRole && voHasInner(t, i) {
+		// An <svg> with links or controls in it: one item, said as a graphic
+		// ("Map", "graphic"), they its items, as a named group of information
+		// (low confidence: there is no recording of VoiceOver in such an
+		// <svg>). One Navigate Images skips leaves them items of the page.
+		if voImageSkipped(t, n) {
+			return voTransparent
+		}
+		return voGroup
+	}
 	if voImageSkipped(t, n) {
 		// VoiceOver Utility > Web > Navigate Images: "With Descriptions" by
 		// default, VoiceOver navigates only to images with alt text.
@@ -2727,7 +2758,7 @@ func voHasInner(t *voTree, i int) bool {
 // text), Never every image, Always none. A focusable image is never skipped:
 // it takes focus, as any control.
 func voImageSkipped(t *voTree, n voNode) bool {
-	if (n.role != "image" && n.role != "img") || n.focusable {
+	if !voIsImage(n.role) || n.focusable {
 		return false
 	}
 	switch t.images {
@@ -3354,7 +3385,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		return msg("VoiceOver read the item's additional content (its custom content, labelled as Chromium labels it). " + voHandled)
 	case shiftOnly && strings.EqualFold(k.base, "l"):
 		// "Describe an image or photo": its name here.
-		if el < 0 || (t.nodes[el].role != "image" && t.nodes[el].role != "img") {
+		if el < 0 || !voIsImage(t.nodes[el].role) {
 			return msg("The item under the VoiceOver cursor isn't an image: there was nothing to describe, and nothing was said. " + voHandled)
 		}
 		d := collapseSpace(t.nodes[el].name)
@@ -3828,7 +3859,7 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 	}
 	var src string // an unnamed image's source, read with its element
 	var withSrc func(string, *preset.FocusedElement)
-	if node.role == "image" || node.role == "img" {
+	if voIsImage(node.role) {
 		withSrc = func(obj string, fe *preset.FocusedElement) {
 			if fe.Name == nil || strings.TrimSpace(*fe.Name) == "" {
 				src = voImageSrc(a, obj)
@@ -3855,7 +3886,7 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 			if s := voTreeText(t, n); s != "" {
 				fe.Name = &s
 			}
-		case node.role == "image" || node.role == "img":
+		case voIsImage(node.role):
 			if s := imageFileName(src); s != "" {
 				fe.Name = &s
 			}
@@ -5001,7 +5032,7 @@ func voParagraphIn(t *voTree, block, n int) (string, int) {
 	walk = func(i int, in bool) {
 		in = in || i == n
 		nd := t.nodes[i]
-		if (nd.role == "StaticText" || nd.role == "image" || nd.role == "img") && !nd.ignored {
+		if (nd.role == "StaticText" || voIsImage(nd.role)) && !nd.ignored {
 			if s := collapseSpace(nd.name); s != "" {
 				if nd.role == "StaticText" {
 					s = voStaticText(t, i)

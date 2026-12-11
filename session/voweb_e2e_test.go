@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -39,6 +40,120 @@ func TestE2EVoiceOverNavigateImages(t *testing.T) {
 				t.Errorf("%q, step %d: VoiceOver %q, want %q (%q)", c.images, i+1, vo, want, results)
 			}
 		}
+	}
+}
+
+// An inline <svg> is an image to VoiceOver: Blink exposes one with no
+// accessible children as an image (role "image" from CDP), and one with
+// them (a <text>, an <a>) keeps Chromium's SvgRoot, which
+// ax_platform_node_cocoa.mm gives NSAccessibilityImageRole, with the role word
+// IDS_AX_ROLE_GRAPHIC, "graphic"; a labelled one is said
+// "<name>", "graphic", and is found by the rotor's
+// Images list, VO+Command+G and Quick Nav's G and i, and described by
+// VO+Shift+L; an unlabelled one is skipped by the VoiceOver cursor under
+// Navigate Images' default, With Descriptions, and said "graphic" under Always
+// (the rotor and find commands list it, as an <img> without alt); an
+// aria-hidden one stays silent; a link in one stays an item. NVDA's speech
+// is as before.
+func TestE2EVoiceOverSvgImage(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Svgs</title>
+<h1>Shop</h1>
+<svg aria-label="Logo" width="10" height="10"><path d="M0 0h10v10z"/></svg>
+<svg width="10" height="10"><title>Chart</title><path d="M0 0h10v10z"/></svg>
+<svg width="10" height="10"><path d="M0 0h10v10z"/></svg>
+<svg aria-label="Map" width="100" height="20"><text x="0" y="15">Hi</text></svg>
+<svg width="100" height="20"><text x="0" y="15">Plot</text></svg>
+<svg aria-hidden="true" width="10" height="10"><title>Hidden</title><path d="M0 0h10v10z"/></svg>
+<svg width="100" height="20"><a href="#go"><text x="0" y="15">Go</text></a></svg>
+<p>End</p>`)
+	logo, chart, mapImg := []string{"Logo", "image", onPage("image")}, []string{"Chart", "image", onPage("image")}, []string{"Map", "graphic", onPage("graphic")}
+	heading, link, end := []string{"Shop", "heading level 1", onPage("heading level 1")}, []string{"Go", "link", onPage("link"), linkHint}, []string{"End"}
+	for _, c := range []struct {
+		images preset.VoiceOverNavigateImages
+		want   [][]string
+	}{
+		{"", [][]string{heading, logo, chart, mapImg, link, end}},
+		{preset.VoiceOverImagesNever, [][]string{heading, link, end}},
+		{preset.VoiceOverImagesAlways, [][]string{heading, logo, chart, {"image", onPage("image")}, mapImg, {"graphic", onPage("graphic")}, {"graphic", onPage("graphic"), "To start interacting with the items in this graphic, press Control-Option-Shift-Down Arrow."}, link, end}},
+	} {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverNavigateImages(b, c.images)
+		for i, want := range c.want {
+			_, vo, results := browseStep(t, b, press("VO+ArrowRight"))
+			if !reflect.DeepEqual(vo, want) {
+				t.Errorf("%q, step %d: VoiceOver %q, want %q (%q)", c.images, i+1, vo, want, results)
+			}
+		}
+	}
+
+	// The rotor's Images list.
+	b := openAnnouncing(t, srv, "/")
+	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorImages})
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+U", []string{"Images menu", "Logo image"}},
+		{"ArrowDown", []string{"Chart image"}},
+		{"ArrowDown", []string{"image"}},
+		{"ArrowDown", []string{"Map graphic"}},
+	} {
+		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("Images list, %s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
+		}
+	}
+	browseStep(t, b, press("Escape"))
+	// VO+Command+G and VO+Shift+L.
+	b = openAnnouncing(t, srv, "/")
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+Command+G", logo},
+		{"VO+Command+G", chart},
+		{"VO+Shift+L", []string{"Chart"}},
+		{"VO+Command+G", []string{"image", onPage("image")}},
+		{"VO+Command+G", mapImg},
+		{"VO+Shift+L", []string{"Map"}},
+		{"VO+Command+Shift+G", []string{"image", onPage("image")}},
+		{"VO+Command+Shift+G", chart},
+	} {
+		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("%s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
+		}
+	}
+	// Single-key Quick Nav's G and i.
+	b = openAnnouncing(t, srv, "/")
+	browseStep(t, b, press("VO+q"))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"g", logo},
+		{"i", chart},
+		{"g", []string{"image", onPage("image")}},
+		{"i", mapImg},
+	} {
+		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
+			t.Errorf("Quick Nav %s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
+		}
+	}
+
+	// NVDA's feed for the page in browse mode, as before.
+	b = openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	var nvda [][]string
+	for _, key := range []string{"Control+Home", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Control+Home", "g", "g", "g", "g"} {
+		got, _, _ := browseStep(t, b, press(key))
+		nvda = append(nvda, got)
+	}
+	want := [][]string{
+		{"heading", "level 1", "Shop"}, {"graphic", "Logo", "graphic", "Chart", "graphic"}, {"Hi"}, {"Plot"}, {"same page", "link", "Go"}, {"End"},
+		{"heading", "level 1", "Shop"}, {"Logo", "graphic"}, {"Chart", "graphic"}, {"graphic"}, {"graphic"},
+	}
+	if !reflect.DeepEqual(nvda, want) {
+		t.Errorf("NVDA: %q, want %q", nvda, want)
 	}
 }
 
