@@ -195,7 +195,11 @@ for (const id of ['f', 'm']) {
 	// A folder input (webkitdirectory) would open Chromium's folder picker,
 	// not the Open dialog, which isn't simulated: nothing opens, and no
 	// action fails for a dialog that is gone.
+	eval(`() => { window.dirEvents = []; document.getElementById('d').addEventListener('cancel', () => window.dirEvents.push('cancel')); }`)
 	nvda, _, results = browseStep(t, b, click("#d"))
+	if v := eval(`() => window.dirEvents.join()`); v != "cancel" {
+		t.Errorf("click on the folder input: events %v, want cancel", v)
+	}
 	if dialogOpen(gateOf(b)) || slices.Contains(nvda, "Open") || slices.Contains(nvda, "File name:") {
 		t.Errorf("click on the folder input: NVDA %q opened the Open dialog", nvda)
 	}
