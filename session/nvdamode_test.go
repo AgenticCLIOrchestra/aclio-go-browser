@@ -429,6 +429,7 @@ func TestInputHelp(t *testing.T) {
 		"kb:j": "toggleReportLinks", "kb:nvda+t": "cycleParagraphStyle", "kb:nvda+alt+h": "toggleReportTableHeaders",
 		"kb:nvda+alt+s": "toggleSimpleReviewMode", "kb:nvda+alt+c": "reportCaretLanguage", "kb:nvda+alt+y": "review_currentSymbol",
 		"kb:nvda+alt+p": "reportActiveConfigurationProfile", "kb:nvda+alt+r": "activateReviewCursorDialog", "kb:nvda+alt+o": "reportFocusObjectLocation",
+		"kb:nvda+alt+w": "mouseScrollDown", "kb:nvda+alt+b": "activateBrailleSettingsDialog", "kb:nvda+alt+i": "activateInputCompositionDialog",
 	}
 	for _, c := range []struct {
 		key  string
@@ -443,6 +444,9 @@ func TestInputHelp(t *testing.T) {
 		{"NVDA+Alt+p", []string{"NVDA plus alt plus p", "Reports the name of the current NVDA configuration profile"}},
 		{"NVDA+Alt+r", []string{"NVDA plus alt plus r", "Shows NVDA's review cursor settings"}},
 		{"NVDA+Alt+o", []string{"NVDA plus alt plus o", "Reports information about the location of the currently focused object."}},
+		{"NVDA+Alt+w", []string{"NVDA plus alt plus w", "Scroll down at the mouse position"}},
+		{"NVDA+Alt+b", []string{"NVDA plus alt plus b", "Shows NVDA's braille settings"}},
+		{"NVDA+Alt+i", []string{"NVDA plus alt plus i", "Shows NVDA's input composition settings"}},
 	} {
 		b.announcer.said = nil
 		nvdaKey(b, c.key)

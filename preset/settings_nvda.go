@@ -635,7 +635,9 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 // (IsNVDAGlobalSettingScript), and those that report something or open a
 // settings panel (reportCaretLocation, review_currentSymbol,
 // reportCaretLanguage, activateReviewCursorDialog, activateMathSettings,
-// activateWindowsOCRSettings, …). cycleOcrLanguage and
+// activateWindowsOCRSettings, activateBrailleSettingsDialog, …). The
+// mouseScroll scripts turn the mouse wheel where the pointer is
+// (mouseHandler.scrollMouseWheel), saying nothing themselves. cycleOcrLanguage and
 // toggleAutomaticRefreshOfRecogResult change Windows OCR's settings
 // (OCRLanguage, OCRAutoRefresh). reportFormatting, NVDA+Shift+F's, is here too: NVDA lets it have another key. So is
 // toggleKeyboardLayout, which switches the keyboard layout NVDA runs with
@@ -647,6 +649,7 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 // reportScreenCurtainState, which says the screen curtain's state
 // (NVDA+Control+Escape toggles it).
 var NVDAGlobalScripts = []string{
+	"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
 	"toggleKeyboardLayout", "toggleReportFontName", "toggleReportFontSize", "toggleReportFontAttributes",
 	"toggleReportSuperscriptsAndSubscripts", "toggleReportRevisions", "toggleReportEmphasis", "toggleReportHighlightedText",
 	"toggleReportColor", "toggleReportAlignment", "toggleReportStyle", "toggleReportSpellingErrors",
@@ -661,7 +664,8 @@ var NVDAGlobalScripts = []string{
 	"reportCaretLocation", "reportFocusObjectLocation", "review_currentSymbol",
 	"reportFormattingAtReview", "showFormattingAtReview", "reportFormatting",
 	"reportFormattingAtCaret", "showFormattingAtCaret",
-	"toggleMouseTextResolution", "activateReviewCursorDialog", "activateDocumentNavigationDialog",
+	"toggleMouseTextResolution", "activateBrailleSettingsDialog", "activateReviewCursorDialog",
+	"activateInputCompositionDialog", "activateDocumentNavigationDialog",
 	"activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings", "reportActiveConfigurationProfile",
 	"reportLinkDestinationInWindow", "cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult",
 	"toggleReportCLDR", "speech_cycleUnicodeNormalization", "reportScreenCurtainState", "cycleParagraphStyle",
@@ -669,13 +673,15 @@ var NVDAGlobalScripts = []string{
 }
 
 // nvdaGlobalReportScripts are the NVDAGlobalScripts that change no setting:
-// they report something, or open a settings panel.
+// they report something, open a settings panel or turn the mouse wheel.
 var nvdaGlobalReportScripts = map[string]bool{
+	"mouseScrollUp": true, "mouseScrollDown": true, "mouseScrollLeft": true, "mouseScrollRight": true,
 	"reportReviewCursorLocation": true, "reportCurrentNavigatorObjectLocation": true,
 	"reportCaretLocation": true, "reportFocusObjectLocation": true, "review_currentSymbol": true,
 	"reportFormattingAtReview": true, "showFormattingAtReview": true, "reportFormatting": true,
 	"reportFormattingAtCaret": true, "showFormattingAtCaret": true,
-	"activateReviewCursorDialog": true, "activateDocumentNavigationDialog": true,
+	"activateBrailleSettingsDialog": true, "activateReviewCursorDialog": true,
+	"activateInputCompositionDialog": true, "activateDocumentNavigationDialog": true,
 	"activateMathSettings": true, "activateWindowsOCRSettings": true, "activateAdvancedSettings": true,
 	"reportActiveConfigurationProfile": true, "reportLinkDestinationInWindow": true, "reportCaretLanguage": true,
 	"reportScreenCurtainState": true,
@@ -683,16 +689,16 @@ var nvdaGlobalReportScripts = map[string]bool{
 
 // IsNVDAGlobalSettingScript reports whether script is one of
 // NVDAGlobalScripts that changes a setting and says its new state
-// ("toggleReportLinks"), not one that reports something or opens a
-// settings panel.
+// ("toggleReportLinks"), not one that reports something, opens a
+// settings panel or turns the mouse wheel.
 func IsNVDAGlobalSettingScript(script string) bool {
 	return IsNVDAGlobalScript(script) && !nvdaGlobalReportScripts[script]
 }
 
 // nvdaGlobalSpeakOnDemand are the NVDAGlobalScripts whose @script has
 // speakOnDemand=True. toggleSimpleReviewMode, showFormattingAtReview,
-// showFormattingAtCaret, reportLinkDestinationInWindow and the settings
-// panels' have none, nor have the setting toggles.
+// showFormattingAtCaret, reportLinkDestinationInWindow, the mouseScroll
+// scripts and the settings panels' have none, nor have the setting toggles.
 var nvdaGlobalSpeakOnDemand = map[string]bool{
 	"reportReviewCursorLocation": true, "reportCurrentNavigatorObjectLocation": true,
 	"reportCaretLocation": true, "reportFocusObjectLocation": true, "review_currentSymbol": true,
@@ -708,6 +714,10 @@ func NVDAGlobalScriptSpeaksOnDemand(script string) bool { return nvdaGlobalSpeak
 // nvdaGlobalScriptDocs are NVDAGlobalScripts' descriptions (their @script
 // description), in English, word for word, as input help says them.
 var nvdaGlobalScriptDocs = map[string]string{
+	"mouseScrollUp":                                  "Scroll up at the mouse position",
+	"mouseScrollDown":                                "Scroll down at the mouse position",
+	"mouseScrollLeft":                                "Scroll left at the mouse position",
+	"mouseScrollRight":                               "Scroll right at the mouse position",
 	"toggleKeyboardLayout":                           "Toggles between desktop and laptop keyboard layout",
 	"toggleReportFontName":                           "Toggles on and off the reporting of font changes",
 	"toggleReportFontSize":                           "Toggles on and off the reporting of font size changes",
@@ -764,7 +774,9 @@ var nvdaGlobalScriptDocs = map[string]string{
 		" If pressed twice, presents the information in browse mode",
 	"reportFormattingAtCaret":          "Reports formatting info for the text under the caret.",
 	"showFormattingAtCaret":            "Presents, in browse mode, formatting info for the text under the caret.",
+	"activateBrailleSettingsDialog":    "Shows NVDA's braille settings",
 	"activateReviewCursorDialog":       "Shows NVDA's review cursor settings",
+	"activateInputCompositionDialog":   "Shows NVDA's input composition settings",
 	"activateDocumentNavigationDialog": "Shows NVDA's document navigation settings",
 	"activateMathSettings":             "Shows NVDA's math settings",
 	"activateWindowsOCRSettings":       "Shows NVDA's Windows OCR settings",
@@ -820,6 +832,13 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 		"Remote Access isn't simulated":           {"toggleRemoteMute"},
 		"the Speech Viewer isn't simulated":       {"toggleSpeechViewer"},
 		"configuration profiles aren't simulated": {"toggleConfigProfileTriggers"},
+		"speech dictionaries aren't simulated": {
+			"activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog",
+		},
+		"the symbol pronunciation dialog isn't simulated": {"activateSpeechSymbolsDialog"},
+		"the Input Gestures dialog isn't simulated":       {"activateInputGesturesDialog"},
+		"the Add-on Store isn't simulated":                {"activateAddonsManager"},
+		"NVDA's developer tools aren't simulated":         {"startWxInspectionTool", "openUserConfigurationDirectory"},
 		// The settings dialog lists these categories, with no controls.
 		"its settings panel's settings aren't simulated": {
 			"activatePrivacyAndSecuritySettings", "activateVisionSettingsDialog", "activateRemoteAccessSettings",

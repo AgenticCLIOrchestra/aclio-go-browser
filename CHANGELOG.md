@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.263.0] - 2026-12-11
+
+### Added
+- `NVDASettings.Gestures` binds NVDA's mouse wheel scripts, mouseScrollUp, mouseScrollDown, mouseScrollLeft and mouseScrollRight (`globalCommands.py`, `SCRCAT_MOUSE`, no key by default), so an agent can trigger scroll-driven loading as an NVDA user with such a binding would. Until now validation rejected them as an "unknown script"
+  - Each turns the mouse wheel one notch where the pointer is, the point the hover action and NVDA+Numpad Slash leave (`mouseHandler.scrollMouseWheel` with ±`WHEEL_DELTA`): a CDP `Input.dispatchMouseEvent` of type `mouseWheel` there, `deltaY` 100 down and −100 up, `deltaX` 100 right and −100 left (NVDA injects ±120, Chromium on Windows makes a notch 100 px with its default 3 lines; it turns Windows' vertical wheel round). NVDA says nothing itself, as its injected wheel event is ignored and the pointer doesn't move; what the page does (a scroll listener filling a live region) is heard as any page change. The action's result says whether the page scrolled there, or that nothing did
+  - Input help says their descriptions word for word ("Scroll down at the mouse position"); none is `speakOnDemand`
+- activateBrailleSettingsDialog ("Shows NVDA's braille settings") and activateInputCompositionDialog ("Shows NVDA's input composition settings") are bindable too: they open NVDA's settings dialog on the Braille or Input Composition panel, none of whose controls is simulated, focus on the categories list, as NVDA+Control+W's Magnifier panel
+
+### Changed
+- Binding NVDA's other unassigned global scripts fails with why they aren't simulated instead of "unknown script": activateDefaultDictionaryDialog, activateVoiceDictionaryDialog and activateTemporaryDictionaryDialog ("speech dictionaries aren't simulated"), activateSpeechSymbolsDialog ("the symbol pronunciation dialog isn't simulated"), activateInputGesturesDialog ("the Input Gestures dialog isn't simulated"), activateAddonsManager ("the Add-on Store isn't simulated"), startWxInspectionTool and openUserConfigurationDirectory ("NVDA's developer tools aren't simulated")
+- VoiceOver doesn't change: the bindings are NVDA's only, and VoiceOver hears a wheel's effect on the page only as any page change
+- `TestValidateNVDASettings`, `TestSettingKeysGlobalGestures`, `TestInputHelp`, `TestE2ENVDACustomGlobalGestures` (J bound to mouseScrollDown on a tall page with a scroll listener: the page scrolls, its live region is heard, NVDA says nothing of its own, input help says the description) and `TestE2ENVDACustomGlobalGesturesReports` (the Braille and Input Composition panels) cover it; the README and `agent/SCREEN_READER.md` are updated
+
 ## [0.262.1] - 2026-12-11
 
 ### Fixed
@@ -3316,6 +3329,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.263.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.262.1...v0.263.0
 [0.262.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.262.0...v0.262.1
 [0.262.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.261.0...v0.262.0
 [0.261.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.260.0...v0.261.0

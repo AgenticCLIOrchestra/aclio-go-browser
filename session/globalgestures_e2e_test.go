@@ -17,7 +17,9 @@ import (
 // focus mode; H keeps browse mode's quick navigation. NVDA+Shift+J,
 // toggleKeyboardLayout, says "laptop layout", after which NVDA+L reads the
 // current line, and "desktop layout" again. Input help describes
-// the key with the script's description.
+// the key with the script's description. J bound to mouseScrollDown turns
+// the wheel where the pointer is, a tall page's scroll listener heard
+// through its live region.
 func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
@@ -174,6 +176,90 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("h")); !slices.Contains(nvda, "report headings off") || NVDASettings(b).ReportHeadings {
 		t.Errorf("focus mode, h: NVDA %q, report headings %v", nvda, NVDASettings(b).ReportHeadings)
 	}
+
+	// mouseScrollDown on J: the wheel turns one notch down where the
+	// pointer is (deltaY 100), NVDA saying nothing itself; the page's scroll
+	// listener fills a live region, which NVDA hears. mouseScrollUp goes
+	// back; mouseScrollLeft finds nothing to scroll. Input help says the
+	// script's description.
+	do(t, b, js(`document.body.innerHTML = '<div id="status" aria-live="polite"></div>'
+		+ '<p id="top">Feed</p><div style="height: 4000px">Items</div>';
+		window.__wheel = [];
+		addEventListener('wheel', (e) => __wheel.push([e.deltaX, e.deltaY]));
+		addEventListener('scroll', () => { document.getElementById('status').textContent = 'Loaded more'; }, { once: true });
+		scrollTo(0, 0);`))
+	s.Gestures = map[string]string{"kb:j": "mouseScrollDown", "kb:k": "mouseScrollUp", "kb:l": "mouseScrollLeft"}
+	p := preset.Blind()
+	p.NVDASettings = &s
+	if err := preset.Validate(p); err != nil {
+		t.Fatalf("Validate(kb:j = mouseScrollDown): %v", err)
+	}
+	SetNVDASettings(b, &s)
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), hover("#top"))
+	scrollY := func() float64 {
+		t.Helper()
+		v, err := b.active.Evaluate(`() => scrollY`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return toFloat(v)
+	}
+	nvda, _, results := browseStep(t, b, press("j"))
+	down := scrollY()
+	if down <= 0 {
+		t.Errorf("mouseScrollDown: scrollY %v, want the page scrolled down", down)
+	}
+	if !slices.Contains(nvda, "Loaded more") || slices.Contains(nvda, "Scroll down at the mouse position") {
+		t.Errorf("mouseScrollDown: NVDA %q, want the live region and nothing of its own", nvda)
+	}
+	if r := strings.Join(results, " "); !strings.Contains(r, "mouseScrollDown") || !strings.Contains(r, "the page scrolled there") {
+		t.Errorf("mouseScrollDown: result %q", r)
+	}
+	if v, _ := b.active.Evaluate(`() => JSON.stringify(__wheel)`); v != "[[0,100]]" {
+		t.Errorf("mouseScrollDown: the page's wheel events %v, want one with deltaY 100", v)
+	}
+	if v, _ := b.active.Evaluate(`() => document.activeElement === document.body`); v != true {
+		t.Error("mouseScrollDown: the key reached the page or moved focus")
+	}
+	_, _, results = browseStep(t, b, press("k"))
+	// One notch back up (the live region's new line above kept the page's
+	// content where it was: Chromium's scroll anchoring).
+	if y := scrollY(); y >= down || !strings.Contains(strings.Join(results, " "), "the page scrolled there") {
+		t.Errorf("mouseScrollUp: scrollY %v (%v before), result %q; want the page scrolled up", y, down, results)
+	}
+	_, _, results = browseStep(t, b, press("l"))
+	if r := strings.Join(results, " "); !strings.Contains(r, "nothing scrolled there") {
+		t.Errorf("mouseScrollLeft with nothing to scroll: result %q", r)
+	}
+	if v, _ := b.active.Evaluate(`() => JSON.stringify(__wheel)`); v != "[[0,100],[0,-100],[-100,0]]" {
+		t.Errorf("the page's wheel events %v, want down, up, left", v)
+	}
+	browseStep(t, b, press("NVDA+1"))
+	if nvda, _, _ := browseStep(t, b, press("j")); !reflect.DeepEqual(nvda, []string{"j", "Scroll down at the mouse position"}) {
+		t.Errorf("input help, j: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("NVDA+1"))
+
+	// With the pointer over a same-origin iframe, the wheel scrolls the
+	// frame's own content.
+	do(t, b, js(`document.body.innerHTML = '<iframe id="frame" style="width: 300px; height: 200px; border: 0" '
+		+ 'srcdoc="<body style=\'margin:0\'><div style=\'height: 3000px\'>Inner</div></body>"></iframe>';
+		window.__wheel = [];`))
+	if _, err := b.active.Evaluate(`() => new Promise((r) => {
+		const f = document.getElementById('frame');
+		if (f.contentDocument && f.contentDocument.readyState === 'complete' && f.contentDocument.body.firstChild) r(true);
+		else f.addEventListener('load', () => r(true));
+	})`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b, hover("#frame"))
+	_, _, results = browseStep(t, b, press("j"))
+	if v, _ := b.active.Evaluate(`() => document.getElementById('frame').contentWindow.scrollY`); toFloat(v) != 100 {
+		t.Errorf("mouseScrollDown over an iframe: the frame's scrollY %v, want 100", v)
+	}
+	if r := strings.Join(results, " "); !strings.Contains(r, "the page scrolled there") {
+		t.Errorf("mouseScrollDown over an iframe: result %q", r)
+	}
 }
 
 // Keys a preset binds to globalCommands' unbound scripts that report
@@ -182,7 +268,8 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 // at the review cursor ("and"; pressed twice, in a window), the link's
 // destination in a window, the caret's, focus's and navigator object's
 // locations, the configuration profile, simple review mode's toggle and the
-// Review Cursor and Advanced panels, in browse and focus mode; in
+// Review Cursor, Advanced, Braille and Input Composition panels, in
+// browse and focus mode; in
 // on-demand speech mode only those marked speakOnDemand speak.
 func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 	e2e(t)
@@ -200,6 +287,7 @@ func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 		"kb:nvda+alt+b": "reportCurrentNavigatorObjectLocation", "kb:nvda+alt+w": "reportReviewCursorLocation",
 		"kb:nvda+alt+a": "activateAdvancedSettings",
 		"kb:nvda+alt+x": "toggleReportComments",
+		"kb:nvda+alt+l": "activateBrailleSettingsDialog", "kb:nvda+alt+i": "activateInputCompositionDialog",
 	}
 	SetNVDASettings(b, &s)
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
@@ -303,6 +391,30 @@ func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
 		}
 		if len(results) != 1 || !strings.Contains(results[0], settingsPanels[c.kind].title+" panel") {
+			t.Errorf("%s: results %q", c.key, results)
+		}
+		browseStep(t, b, press("Escape"))
+		if b.nvda.settingsPanel != nil {
+			t.Errorf("%s: the panel stayed open", c.key)
+		}
+	}
+	// The Braille and Input Composition panels, none of whose controls is
+	// simulated, open with focus on the categories list, as
+	// NVDA+Control+W's Magnifier panel; VoiceOver hears none of it.
+	for _, c := range []struct {
+		key  string
+		kind settingsPanelKind
+	}{{"NVDA+Alt+l", panelBraille}, {"NVDA+Alt+i", panelInputComposition}} {
+		title := settingsPanels[c.kind].title
+		want := []string{"NVDA Settings: " + title + " (normal configuration)", "dialog", "Categories:", "list"}
+		nvda, vo, results := browseStep(t, b, press(c.key))
+		if d := b.nvda.settingsPanel; d == nil || d.kind != c.kind {
+			t.Errorf("%s: panel %+v, want %s", c.key, d, title)
+		}
+		if len(nvda) < 4 || !reflect.DeepEqual(nvda[:4], want) || len(vo) != 0 {
+			t.Errorf("%s: NVDA %q (VoiceOver %q), want %q first", c.key, nvda, vo, want)
+		}
+		if len(results) != 1 || !strings.Contains(results[0], title+" panel (none of that panel's controls is simulated") {
 			t.Errorf("%s: results %q", c.key, results)
 		}
 		browseStep(t, b, press("Escape"))
