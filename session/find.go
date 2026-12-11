@@ -265,7 +265,7 @@ func findOKPressed(a *announcer, buf *vbuf, d *findDialog) string {
 		returnToDocument(a, buf)
 		return "NVDA closed its Find dialog: with no text, it searched for nothing."
 	}
-	return doFind(a, buf, string(d.text), d.reverse, d.matchCase, true, true)
+	return doFind(a, buf, string(d.text), d.reverse, d.matchCase, true)
 }
 
 // findAgain is NVDA+F3 (reverse: NVDA+Shift+F3): the text searched for last
@@ -276,19 +276,20 @@ func findAgain(a *announcer, buf *vbuf, reverse bool) string {
 		openFind(a, reverse)
 		return "Nothing was searched for yet, so NVDA opened its Find dialog: type the text and press Enter."
 	}
-	return doFind(a, buf, st.findText, reverse, st.findCase, false, false)
+	return doFind(a, buf, st.findText, reverse, st.findCase, false)
 }
 
 // doFind searches buf for text from the cursor (doFindText): found, the
 // cursor moves to the match's start and NVDA reads from it to the end of its
-// line. Not found, with notFoundDialog (shouldUseNotFoundDialog: the Find
-// dialog's OK) NVDA shows its "0 matches" message box; without it (NVDA+F3,
-// NVDA+Shift+F3) NVDA says "No next occurrence" or "No previous occurrence"
+// line. Not found, from the Find dialog's OK NVDA shows its "0 matches" message
+// box; from NVDA+F3 / NVDA+Shift+F3 (not fromDialog) NVDA says "No next occurrence" or "No previous occurrence"
 // (ui.message, whether or not say all will resume), opening no window and
 // leaving the cursor and the mode alone. The text is remembered either way
-// (rememberFind). fromDialog: focus comes back to the document from the Find
+// (rememberFind). fromDialog also picks the message box over ui.message
+// (shouldUseNotFoundDialog: only the dialog's OK uses it), and focus comes back
+// to the document from the Find
 // dialog first; NVDA's speech of that is cut off by the match's.
-func doFind(a *announcer, buf *vbuf, text string, reverse, matchCase, fromDialog, notFoundDialog bool) string {
+func doFind(a *announcer, buf *vbuf, text string, reverse, matchCase, fromDialog bool) string {
 	st := a.nvda
 	rememberFind(st, text, matchCase)
 	story, starts := storyText(buf)
@@ -301,7 +302,7 @@ func doFind(a *announcer, buf *vbuf, text string, reverse, matchCase, fromDialog
 		if fromDialog {
 			returnToDocument(a, buf)
 		}
-		if !notFoundDialog {
+		if !fromDialog {
 			msg := "No next occurrence"
 			if reverse {
 				msg = "No previous occurrence"

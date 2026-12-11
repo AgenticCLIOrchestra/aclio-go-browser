@@ -58,7 +58,7 @@ func TestE2EFind(t *testing.T) {
 	browseStep(t, b, press("ArrowRight"))
 	// The Find dialog's Enter still opens the message box (its quotes are
 	// below the symbol level), closed by Enter.
-	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F"), press("Enter")); !reflect.DeepEqual(nvda[len(nvda)-5:], []string{"0 matches", "dialog", "text the not found", "OK", "button"}) {
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F"), press("Enter")); !reflect.DeepEqual(last(nvda, 5), []string{"0 matches", "dialog", "text the not found", "OK", "button"}) {
 		t.Errorf("the dialog's Enter: NVDA %q", nvda)
 	}
 	// NVDA's global commands run in the message box (see nvdawindow.go): its
@@ -130,7 +130,7 @@ func TestE2EFind(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("Alt+S")); !reflect.DeepEqual(nvda, []string{"Case sensitive", "check box", "checked", "Alt plus S"}) {
 		t.Errorf("Alt+S: NVDA %q", nvda)
 	}
-	if nvda, _, _ := browseStep(t, b, press("Shift+Tab"), typeKeys("WELCOME"), press("Enter")); !reflect.DeepEqual(nvda[len(nvda)-5:], []string{"0 matches", "dialog", "text WELCOME not found", "OK", "button"}) {
+	if nvda, _, _ := browseStep(t, b, press("Shift+Tab"), typeKeys("WELCOME"), press("Enter")); !reflect.DeepEqual(last(nvda, 5), []string{"0 matches", "dialog", "text WELCOME not found", "OK", "button"}) {
 		t.Errorf("WELCOME, case sensitive: NVDA %q", nvda)
 	}
 	browseStep(t, b, press("Escape"))
