@@ -766,7 +766,8 @@ var generalCtls = []panelCtl{
 
 // windowsOCRCtls are UwpOcrPanel's controls: Recognition language, its
 // options Windows OCR's languages (preset.NVDAOCRLanguages) named by
-// languageHandler.getLanguageDescription (Windows' name, raw), the one set
+// languageHandler.getLanguageDescription (named in NVDA's locale by
+// languageName, as cycleOcrLanguage names them), the one set
 // chosen, or the first when none is; Periodically refresh recognized content
 // (OCRAutoRefresh) and Automatically say all on result
 // (OCRAutoSayAllOnResult). Its onSave writes all three.
