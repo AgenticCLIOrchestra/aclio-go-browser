@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // Chrome's address bar (its omnibox) on Windows, which Control+L, Alt+D and
@@ -27,8 +28,8 @@ import (
 // The field isn't in the page's browse mode document: NVDA has no tree
 // interceptor there, so its keys are focus mode's (no browse mode commands,
 // no quick navigation), though the mode NVDA reports for the page stays
-// what it was, as the document keeps it for focus coming back (and VoiceOver,
-// which hears nothing of the field, stays on or off with it). Typing,
+// what it was, as the document keeps it for focus coming back (and VoiceOver
+// stays on or off with it). Typing,
 // Backspace, Delete and the caret keys are echoed as NVDA echoes them in any
 // field; NVDA's report commands report the field; its global commands that
 // don't look at the page work as anywhere; others it doesn't simulate there.
@@ -44,8 +45,20 @@ import (
 // Chrome's tab and history keys) leaves the field silently, its own speech
 // following. NVDA's own windows open over the field give focus back to it.
 //
-// VoiceOver runs on macOS, with Chrome's Mac keys, which don't focus the
-// field here: it hears nothing of it, only the page load Enter sets off.
+// VoiceOver runs on macOS, where Chrome's Mac keys Command+L and Command+T
+// (browserkeys.go) focus the field as Control+L and Control+T do. The field
+// reaches VoiceOver through ax_platform_node_cocoa.mm as the prompt()'s
+// views Textfield does, so it speaks it as it does that field
+// (sayChromeFieldVO): "Address and search bar", the address, "edit text",
+// then its echo of the selection, the address and "selected" (medium-low
+// confidence in the order). Typing, Backspace, Delete and the caret keys
+// are echoed as in the prompt's field (jsFieldKey: voiceOverEdit,
+// voiceOverEcho, with VoiceOver's typing echo, Deleting Text, capitals and
+// punctuation settings). Focus back in the page (Escape, F6) is spoken as
+// when a JavaScript dialog closes (voFocusBack), the load Enter sets off as
+// any load. Its VO keys do nothing there (voChromeFieldKey): its cursor's
+// moves through Chrome's toolbar aren't simulated. VoiceOver stays on or off
+// with NVDA's mode for the page, as everywhere (voiceOverOn).
 
 // omniboxKind is the address bar's jsDialog kind.
 const omniboxKind = "omnibox"
@@ -100,11 +113,7 @@ func focusOmnibox(b *Browser, verb string) string {
 	text := omniboxText(b.active.URL())
 	if ob := st.omnibox; ob != nil {
 		jd := ob.field
-		old := jsSel(jd)
-		jsSelectAll(jd, true)
-		if os, oe := selectionBounds(old); (os != 0 || oe != len(jd.text)) && modeOf(st) != action.NVDAModeSleep {
-			speakSelectionChange(a, jd.text, old, jsSel(jd), false)
-		}
+		reselectChromeField(a, jd, true)
 		return fmt.Sprintf("Chrome's address bar already had focus: Chrome selected all of it (%q).", string(jd.text))
 	}
 	jd := &jsDialog{kind: omniboxKind, text: []rune(text), focus: jsField}
@@ -112,6 +121,7 @@ func focusOmnibox(b *Browser, verb string) string {
 	st.omnibox = &omnibox{field: jd, url: text}
 	st.math = nil // focus left the math NVDA was interacting with
 	sayJSDialogControl(a, jd)
+	sayChromeFieldVO(a, jd)
 	shows := "empty (the New Tab page)"
 	if text != "" {
 		shows = fmt.Sprintf("holding %s, all selected", text)
@@ -133,7 +143,9 @@ func leaveOmnibox(b *Browser, speak bool) {
 	leaveOmniboxLocked(a, speak)
 }
 
-// leaveOmniboxLocked is leaveOmnibox with a.mu held.
+// leaveOmniboxLocked is leaveOmnibox with a.mu held. With speak, VoiceOver
+// too speaks the page's focus again as focus comes back to it, as when a
+// JavaScript dialog closes (voDescribeFocus).
 func leaveOmniboxLocked(a *announcer, speak bool) {
 	st := a.nvda
 	st.omnibox = nil
@@ -144,6 +156,21 @@ func leaveOmniboxLocked(a *announcer, speak bool) {
 	processLocked(a)
 	if buf, err := vbufFor(a); err == nil {
 		returnToDocument(a, buf)
+	}
+	voFocusBack(a)
+}
+
+// voFocusBack has VoiceOver, while on, speak the page's focus as focus comes
+// back to the page from Chrome's address bar or find bar (voDescribeFocus:
+// the focused element, or the web area with nothing focused), as when a
+// JavaScript dialog closes. Call it with a.mu held.
+func voFocusBack(a *announcer) {
+	if !voiceOverOn(a) || chromeFieldFocused(a.nvda) {
+		return
+	}
+	if items, err := voDescribeFocus(a); err == nil {
+		cutOffVO(a, a.batchFrom, len(a.said))
+		sayVO(a, items...)
 	}
 }
 
@@ -260,11 +287,7 @@ func omniboxKey(b *Browser, key string, result *string) (*string, error) {
 		unlock()
 		return report(fmt.Sprintf("Chrome's address bar has focus: %s isn't simulated there (no suggestions, toolbar buttons or new windows), so nothing happened.", key))
 	case strings.EqualFold(k.base, "a") && k.ctrl && !k.shift && !k.alt && !k.nvda && !k.meta:
-		old := jsSel(jd)
-		jsSelectAll(jd, false)
-		if os, oe := selectionBounds(old); (os != 0 || oe != len(jd.text)) && modeOf(st) != action.NVDAModeSleep {
-			speakSelectionChange(a, jd.text, old, jsSel(jd), false)
-		}
+		reselectChromeField(a, jd, false)
 		unlock()
 		return report("Chrome's address bar: its text is selected.")
 	case !k.nvda && !k.meta:
@@ -333,4 +356,65 @@ func leavesOmnibox(d any) bool {
 		return d.Target != nil
 	}
 	return false
+}
+
+// chromeFieldFocused reports whether one of Chrome's own text fields, its
+// address bar or its find bar's field, has focus: views Textfields that
+// VoiceOver reads too (not the context menu).
+func chromeFieldFocused(st *nvdaState) bool {
+	return st != nil && (st.omnibox != nil || st.findBar != nil)
+}
+
+// sayChromeFieldVO says Chrome's address bar or find bar field jd as
+// VoiceOver speaks focus landing on it, all it was still saying cut off, as
+// it speaks the JavaScript prompt()'s views Textfield (sayJSDialogVO): its
+// name, its text and its role ("Address and search bar", the address, "edit
+// text"; "Find", the last search, "edit text"), then, its text all
+// selected as Chrome selects it on focus, VoiceOver's echo of that
+// selection ("<text>", "selected", voiceOverSelection). The order is of
+// medium-low confidence: Apple prints no words, and it follows the
+// prompt's field. Its pending hint for the page is dropped (focus left the
+// page), and none is set: the field isn't in the web area. Off, VoiceOver
+// says nothing.
+func sayChromeFieldVO(a *announcer, jd *jsDialog) {
+	cur := jsDialogElement(jd)
+	defer func() { jd.voLast = cur }()
+	a.hint = nil
+	if !voiceOverOn(a) {
+		return
+	}
+	cutOffVO(a, a.batchFrom, len(a.said))
+	sayVO(a, voAnnounce(a, cur, &preset.FocusedElement{})...)
+	if s, e := selectionBounds(jsSel(jd)); s < e {
+		none := fieldCaret{Text: string(jd.text), OK: true}
+		sayVO(a, voiceOverSelection(voSpeechOf(a), none, jsFieldCaret(jd))...)
+	}
+}
+
+// reselectChromeField selects all of Chrome's address bar or find bar field
+// jd again (Command+L or Command+F, Control+L or Control+F, with it
+// focused; reversed for the address bar), which NVDA speaks as a selection
+// change (speakSelectionChange) and VoiceOver echoes as one
+// (voiceOverSelection), when it changed.
+func reselectChromeField(a *announcer, jd *jsDialog, reversed bool) {
+	old, before := jsSel(jd), jsFieldCaret(jd)
+	jsSelectAll(jd, reversed)
+	if os, oe := selectionBounds(old); os == 0 && oe == len(jd.text) {
+		return
+	}
+	if modeOf(a.nvda) != action.NVDAModeSleep {
+		speakSelectionChange(a, jd.text, old, jsSel(jd), false)
+	}
+	if voiceOverOn(a) {
+		sayVO(a, voiceOverSelection(voSpeechOf(a), before, jsFieldCaret(jd))...)
+	}
+}
+
+// voChromeFieldKey is VoiceOver's answer to a VO key while Chrome's address
+// bar or find bar has focus (chromeFieldFocused): its commands that move
+// its cursor through Chrome's toolbar and find bar aren't simulated, so the
+// key does nothing, reaching neither NVDA nor the field, as in Windows'
+// Open dialog.
+func voChromeFieldKey(st *nvdaState) string {
+	return nativeUIName(st) + " has focus: VoiceOver's commands aren't simulated in Chrome's own interface, so the VO key did nothing, and it reached neither NVDA nor the field."
 }

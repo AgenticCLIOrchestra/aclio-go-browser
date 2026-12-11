@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -52,7 +53,10 @@ document.getElementById('own').addEventListener('contextmenu', (e) => {
 // matches; Escape closes it, the match selected in the page, focus heard
 // returning to the document; Control+F again shows the last search,
 // selected, and its count. NVDA+Control+F in focus mode reaches Chrome as
-// Control+F. VoiceOver hears none of it.
+// Control+F. VoiceOver, on in focus mode, hears the find bar the Mac's
+// Command+F opens ("Find", its text, "edit text", the text selected), the
+// typing echoed and the match count as a polite announcement (not with web
+// announcements off); Command+G and Command+Shift+G go between the matches.
 func TestE2EChromeFindBar(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, chromeUIServer(t), "/find")
@@ -111,9 +115,16 @@ func TestE2EChromeFindBar(t *testing.T) {
 	step("PageDown", []string{}, press("PageDown"))
 	step("Escape again", nil, press("Escape"))
 
-	// NVDA+Control+F in focus mode reaches Chrome as Control+F.
+	// NVDA+Control+F in focus mode reaches Chrome as Control+F. VoiceOver,
+	// on in focus mode, hears the find bar too (below).
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
-	step("NVDA+Control+F in focus mode", []string{"Find", "edit", "selected apple", "1 of 3"}, press("NVDA+Control+f"))
+	nvda, vo, _ := browseStep(t, b, press("NVDA+Control+f"))
+	if want := []string{"Find", "edit", "selected apple", "1 of 3"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("NVDA+Control+F in focus mode: NVDA %q, want %q", nvda, want)
+	}
+	if want := []string{"Find", "apple", "edit text", "apple", "selected", "1 of 3"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("NVDA+Control+F in focus mode: VoiceOver %q, want %q", vo, want)
+	}
 	if !findBarFocused(b) {
 		t.Error("NVDA+Control+F in focus mode didn't open the find bar")
 	}
@@ -121,6 +132,47 @@ func TestE2EChromeFindBar(t *testing.T) {
 	browseStep(t, b, goTo(b.active.URL()))
 	if findBarFocused(b) {
 		t.Error("goTo left the find bar open")
+	}
+
+	// The Mac's keys, VoiceOver on: Command+F opens the find bar, which
+	// VoiceOver speaks as macOS hands it the views Textfield ("Find", its
+	// text, "edit text", the text selected), the match count its polite
+	// announcement, the same words NVDA hears; typing is echoed;
+	// Command+G and Command+Shift+G go to the next and previous match; a VO
+	// key does nothing there; Escape takes focus back to the page, spoken
+	// by both.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	nvda, vo, results = browseStep(t, b, press("Meta+f"))
+	if want := []string{"Find", "edit", "selected apple", "1 of 3"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("Meta+f: NVDA %q, want %q", nvda, want)
+	}
+	if want := []string{"Find", "apple", "edit text", "apple", "selected", "1 of 3"}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("Meta+f: VoiceOver %q, want %q", vo, want)
+	}
+	if !findBarFocused(b) || len(results) != 1 || !strings.Contains(results[0], "Chrome opened its find bar") {
+		t.Errorf("Meta+f: find bar %v, results %q", findBarFocused(b), results)
+	}
+	nvda, vo, _ = browseStep(t, b, typeKeys("p"))
+	if !reflect.DeepEqual(nvda, []string{"p", "selection removed", "1 of 7"}) || !reflect.DeepEqual(vo, []string{"p", "1 of 7"}) {
+		t.Errorf("typing p in the find bar: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	for _, c := range []struct{ key, want string }{{"Meta+g", "2 of 7"}, {"Command+G", "3 of 7"}, {"Meta+Shift+g", "2 of 7"}} {
+		if nvda, vo, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, []string{c.want}) || !reflect.DeepEqual(vo, []string{c.want}) {
+			t.Errorf("%s in the find bar: NVDA %q, VoiceOver %q, want %q", c.key, nvda, vo, c.want)
+		}
+	}
+	if nvda, vo, results := browseStep(t, b, press("VO+ArrowRight")); len(nvda)+len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "the VO key did nothing") || !findBarFocused(b) {
+		t.Errorf("VO+ArrowRight in the find bar: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	// With VoiceOver's web announcements off, NVDA alone hears the count.
+	SetVoiceOverWebAnnouncements(b, false)
+	if nvda, vo, _ := browseStep(t, b, press("Meta+g")); !reflect.DeepEqual(nvda, []string{"3 of 7"}) || len(vo) != 0 {
+		t.Errorf("Meta+g, web announcements off: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	SetVoiceOverWebAnnouncements(b, true)
+	nvda, vo, _ = browseStep(t, b, press("Escape"))
+	if !reflect.DeepEqual(nvda, []string{"Fruit", "document", "selected"}) || !reflect.DeepEqual(vo, []string{"Fruit", "HTML content"}) || findBarFocused(b) {
+		t.Errorf("Escape from the find bar: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 }
 

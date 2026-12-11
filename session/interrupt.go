@@ -146,7 +146,7 @@ func cutOffForKey(b *Browser, k string) {
 		a.nvda.fieldSayAllCut = false // a modifier leaves it to the next key
 	}
 	// A caret key in a field cuts off too, as VoiceOver echoes it (#182).
-	if voiceOverOn(a) && (voCutsSpeech(pk) || voiceOverEditing(a) && voiceOverKeyMoves(pk)) {
+	if voiceOverOn(a) && (voCutsSpeech(pk) || (voiceOverEditing(a) || chromeFieldFocused(a.nvda)) && voiceOverKeyMoves(pk)) {
 		cutOffVO(a, a.batchFrom, len(a.said))
 	}
 	if modeOf(a.nvda) == action.NVDAModeSleep || passed {

@@ -1039,30 +1039,27 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 // text newly selected, then "selected", or the text that left the selection,
 // then "unselected", as a plain arrow collapsing a selection has it too.
 //
-// Chrome's address bar is such a field too (kind omniboxKind, see
-// omnibox.go): the same NVDA speech, its own wording in the result, and no
-// VoiceOver echo.
+// Chrome's address bar and find bar are such fields too (kinds omniboxKind
+// and findBarKind, see omnibox.go and chromeui.go): the same NVDA speech,
+// their own wording in the result, and the same VoiceOver echo (macOS gets
+// them through ax_platform_node_cocoa.mm as it does the prompt's field).
 func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 	what, field := "The JavaScript dialog", "its field"
 	typed, empty := what+": typed into its field; Enter presses OK with that text.", what+"'s field is empty."
-	omnibox := jd.kind == omniboxKind
-	if omnibox {
+	if jd.kind == omniboxKind {
 		what, field = "Chrome's address bar", "it"
 		typed, empty = what+": typed into it.", what+" is empty."
 	}
-	// VoiceOver hears nothing of Windows' Open dialog (see filechooser.go),
-	// as of the address bar.
-	silentVO := omnibox
+	// VoiceOver hears nothing of Windows' Open dialog (see filechooser.go).
+	silentVO := false
 	if jd.kind == fileChooserKind {
 		what, field = "The Open dialog", "its File name field"
 		typed, empty = what+": typed into its File name field; Enter presses Open with that name.", what+"'s File name field is empty."
 		silentVO = true
 	}
-	// Nor of Chrome's find bar (see chromeui.go).
 	if jd.kind == findBarKind {
 		what, field = "Chrome's find bar", "it"
 		typed, empty = what+": typed into it.", what+" is empty."
-		silentVO = true
 	}
 	kind := editKindOf(k)
 	before, old, text := jsFieldCaret(jd), jsSel(jd), jd.text
@@ -1181,8 +1178,7 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		// generalize once the text changed.
 		speakSelectionChange(a, jd.text, old, jsSel(jd), changed)
 	}
-	// VoiceOver hears nothing of Chrome's address bar (see omnibox.go) or
-	// of Windows' Open dialog (filechooser.go).
+	// VoiceOver hears nothing of Windows' Open dialog (filechooser.go).
 	if changed {
 		if !silentVO {
 			jsFieldEchoVO(a, before, jd)

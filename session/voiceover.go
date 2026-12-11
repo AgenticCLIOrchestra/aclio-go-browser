@@ -550,6 +550,17 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	if st := a.nvda; !k.vo && !open && st != nil && (st.dialog != nil || st.settingsPanel != nil || st.find != nil || st.notFound != "" || st.message != nil || st.jsDialog != nil || nvdaGuiOpen(st)) {
 		return false, nil, nil // NVDA's own window, or a JavaScript dialog, has the keys
 	}
+	// Chrome's address bar or find bar (omnibox.go, chromeui.go): a VO key
+	// (the VO lock's too) does nothing there; other keys go to the field,
+	// VoiceOver's own windows (its Find and label fields, keyboard help,
+	// scrolling) and the Quick Nav toggle keeping theirs.
+	if vo := a.vo; !open && chromeFieldFocused(a.nvda) && chord == "" &&
+		(vo == nil || !vo.findOpen && !vo.labelOpen && !vo.keyHelp && !vo.scrolling) {
+		if k.vo || vo != nil && vo.locked && !k.nvda {
+			return handled(voChromeFieldKey(a.nvda))
+		}
+		return false, nil, nil
+	}
 	if stopMulti {
 		// VoiceOver doesn't take Escape or Fn-Tab: it stops multiple
 		// selection, cursor tracking back as it was (saying nothing), and
@@ -1647,6 +1658,9 @@ func voTakesTyping(b *Browser) bool {
 
 // inTextField reports whether focus is in a field that takes typed text.
 func inTextField(a *announcer) bool {
+	if chromeFieldFocused(a.nvda) {
+		return true // Chrome's address bar or find bar (omnibox.go)
+	}
 	fe := voFocused(a)
 	return fe != nil && fe.Editable
 }

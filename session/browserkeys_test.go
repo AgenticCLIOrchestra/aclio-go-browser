@@ -7,9 +7,10 @@ import "testing"
 // from the page (kReservedCommandIds) and back, forward, reload, the
 // numbered tabs, the address bar keys and Alt+Home not; so are Chrome's Mac
 // keys (Command+[, Command+R, Command+W, Command+1 … 9, Command+Option+
-// arrows …), but not the Mac's address bar, new tab and home keys
-// (Command+L, Command+T …) or its find keys (Command+F, Command+G), which the
-// simulation leaves to the page. Chrome's find keys and the context menu
+// arrows …), its address bar, new tab and find keys (Command+L, Command+T,
+// Command+F, Command+G, Command+Shift+G), Command+T reserved as Control+T
+// is, but not its new window and home keys, which the simulation leaves to
+// the page. Chrome's find keys and the context menu
 // keys (chromeui.go) aren't reserved. Other keys, NVDA's, VoiceOver's and
 // other Command keys are not browser keys.
 func TestBrowserKey(t *testing.T) {
@@ -96,6 +97,21 @@ func TestBrowserKey(t *testing.T) {
 		{"Meta+Numpad3", browserKeyCmd{cmd: cmdSelectTab, tab: 3}, false},
 		{"Command+9", browserKeyCmd{cmd: cmdLastTab}, false},
 		{"Meta+Numpad9", browserKeyCmd{cmd: cmdLastTab}, false},
+		// Its address bar, new tab and find keys (support.google.com/chrome/answer/157179):
+		// the page may cancel all but Command+T, reserved as Control+T is.
+		{"Meta+l", browserKeyCmd{cmd: cmdFocusLocation}, false},
+		{"Command+L", browserKeyCmd{cmd: cmdFocusLocation}, false},
+		{"Cmd+l", browserKeyCmd{cmd: cmdFocusLocation}, false},
+		{"Meta+KeyL", browserKeyCmd{cmd: cmdFocusLocation}, false},
+		{"Meta+t", browserKeyCmd{cmd: cmdNewTab}, true},
+		{"Command+T", browserKeyCmd{cmd: cmdNewTab}, true},
+		{"Meta+f", browserKeyCmd{cmd: cmdFind}, false},
+		{"Command+F", browserKeyCmd{cmd: cmdFind}, false},
+		{"Cmd+f", browserKeyCmd{cmd: cmdFind}, false},
+		{"Meta+g", browserKeyCmd{cmd: cmdFindNext}, false},
+		{"Command+G", browserKeyCmd{cmd: cmdFindNext}, false},
+		{"Meta+Shift+g", browserKeyCmd{cmd: cmdFindPrev}, false},
+		{"Command+Shift+G", browserKeyCmd{cmd: cmdFindPrev}, false},
 	} {
 		got, ok := browserKey(c.key)
 		if !ok || got != c.want {
@@ -111,7 +127,7 @@ func TestBrowserKey(t *testing.T) {
 		"Alt+1", "Control+Shift+1", "w", "Control+Shift+W",
 		"VO+ArrowLeft",
 		// Command keys Chrome doesn't bind here, or VoiceOver and text fields keep.
-		"Meta+a", "Command+A", "Meta+Backspace", "Meta+ArrowUp", "Meta+ArrowDown", "Meta+0", "Meta+t",
+		"Meta+a", "Command+A", "Meta+Backspace", "Meta+ArrowUp", "Meta+ArrowDown", "Meta+0",
 		"Meta+Shift+w", "Meta+Shift+ArrowLeft", "Meta+Alt+ArrowUp", "Meta+Alt+Shift+ArrowRight",
 		"Meta+Control+ArrowLeft", "Meta+Control+r", "Control+Meta+1", "Meta+Alt+[", "Meta+Alt+r",
 		"VO+Command+[", "VO+Command+]", "VO+Meta+r", "Fn+Meta+ArrowLeft", "Meta+Shift+1", "Meta+Numpad0",
@@ -120,18 +136,17 @@ func TestBrowserKey(t *testing.T) {
 		// Near misses of the address bar, new tab and home keys.
 		"l", "d", "Shift+d", "Alt+Shift+d", "Control+Alt+l", "Control+d", "Control+F6", "Alt+F6", "NVDA+F6",
 		"Home", "Control+Home", "Alt+Shift+Home", "Control+Alt+t", "NVDA+Control+t", "Insert+Control+l",
-		// The Mac's address bar, new tab, new window and home keys stay
-		// unmatched: VoiceOver's user keeps what Command+L … do now.
-		"Meta+l", "Command+L", "Cmd+l", "Command+T", "Meta+Shift+t", "Command+Shift+T", "Meta+n",
+		// The Mac's other new tab, new window and home keys and near misses
+		// stay unmatched.
+		"Meta+Alt+l", "Meta+Control+l", "Meta+Shift+l", "Meta+Shift+t", "Command+Shift+T", "Meta+n",
 		"Command+Shift+N", "Meta+Alt+d", "Meta+F6", "Meta+Shift+F6", "Command+Shift+H", "Meta+Alt+Home",
 		// Near misses of the find and context menu keys (NVDA+Control+F is
 		// Control+F only once NVDA drops its NVDA key, withoutNVDAKey).
 		"f", "g", "F10", "Alt+f", "Control+Alt+f", "Control+Shift+f", "NVDA+Control+f", "Insert+Control+f",
 		"NVDA+F3", "NVDA+Shift+F3", "Control+F3", "Alt+F3", "Alt+g", "Control+Alt+g", "Control+F10", "Alt+F10",
 		"Control+Shift+F10", "Control+ContextMenu", "Alt+ContextMenu", "NVDA+ContextMenu",
-		// The Mac's find keys stay unmatched: VoiceOver's user keeps what
-		// Command+F and Command+G do now.
-		"Meta+f", "Command+F", "Cmd+f", "Meta+g", "Command+G", "Command+Shift+G", "Meta+Shift+g", "Meta+F3",
+		// Near misses of the Mac's find keys.
+		"Meta+Alt+f", "Meta+Shift+f", "Meta+Control+g", "Meta+Alt+g", "Meta+F3",
 		"Meta+Shift+F10", "Meta+ContextMenu",
 	} {
 		if got, ok := browserKey(k); ok {
