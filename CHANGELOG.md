@@ -5,11 +5,6 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.263.0] - 2026-12-11
-
-### Changed
-- Restored the README's VoiceOver cursor section and `session/vomath.go` to their state on master: the Math item and the `voMathWords` changes are dropped. NVDA and VoiceOver behaviour are unchanged
-
 ## [0.262.0] - 2026-12-11
 
 ### Added
@@ -3312,7 +3307,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
-[0.263.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.262.0...v0.263.0
 [0.262.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.261.0...v0.262.0
 [0.261.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.260.0...v0.261.0
 [0.260.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.259.0...v0.260.0
