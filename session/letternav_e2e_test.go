@@ -153,16 +153,17 @@ func TestE2EQuickNavGraphicImageMap(t *testing.T) {
 		+ '<img alt="Floor plan" usemap="#m" width="100" height="100" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">'
 		+ '<map name="m"><area shape="rect" coords="0,0,50,50" href="#k" alt="Kitchen"></map>'
 		+ '<p><img alt="Logo" width="10" height="10" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></p>'
+		+ '<div role="img" aria-label="Chart"><span>bar</span></div>'
 		+ '<div role="progressbar" aria-label="Loading"></div>'
 		+ '<p>End</p>'`))
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
-	for _, want := range [][]string{{"Logo", "graphic"}, {"no next graphic"}} {
+	for _, want := range [][]string{{"Logo", "graphic"}, {"bar", "Chart", "graphic"}, {"no next graphic"}} {
 		if nvda, _, _ := browseStep(t, b, press("g")); !reflect.DeepEqual(nvda, want) {
 			t.Errorf("g: NVDA %q, want %q", nvda, want)
 		}
 	}
 	browseStep(t, b, press("Control+Home"))
-	for _, want := range [][]string{{"same page", "link", "Kitchen"}, {"graphic", "Logo"}, {"Loading", "busy indicator"}, {"End"}} {
+	for _, want := range [][]string{{"same page", "link", "Kitchen"}, {"graphic", "Logo"}, {"graphic", "bar"}, {"Loading", "busy indicator"}, {"End"}} {
 		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, want) {
 			t.Errorf("ArrowDown: NVDA %q, want %q", nvda, want)
 		}

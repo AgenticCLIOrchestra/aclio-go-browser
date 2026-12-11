@@ -803,7 +803,7 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	// ROLE_SYSTEM_GRAPHIC, so neither a graphic nor its name is rendered:
 	// layout around its area links, which G skips. VoiceOver's buffer keeps
 	// it an image.
-	if !b.voiceOver && !f.MathGraphic && (f.Role == "image" || f.Role == "img") && hasPlatformChild(b, i) {
+	if !b.voiceOver && !f.MathGraphic && (f.Role == "image" || f.Role == "img") && tagOf(b, i) == "img" && !ariaImg(b, i) && hasPlatformChild(b, i) {
 		f.ImageMap = true
 	}
 	if ax.Name != nil {
@@ -1457,4 +1457,11 @@ func axDisabled(n cdpAXNode) bool {
 		}
 	}
 	return false
+}
+
+// ariaImg reports whether node i has an ARIA role of img or image, which
+// makes it a leaf on Windows (AXNode::IsLeaf), never an image map.
+func ariaImg(b *vbuf, i int) bool {
+	r := strings.Fields(b.dom.xmlRoles[b.nodes[i].ax.BackendNodeID])
+	return len(r) > 0 && (r[0] == "img" || r[0] == "image")
 }

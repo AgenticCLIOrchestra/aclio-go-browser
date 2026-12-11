@@ -804,15 +804,12 @@ func contextElement(c ContextItem) element {
 	return element{role: c.Role, name: c.Name, description: c.Description, state: contextStateNVDA(c), cell: c.TableCell}
 }
 
-// contextStateNVDA is ancestor c's states as NVDA's roles take them: an
-// image focus is inside has children (the <area> links of its map), which
-// makes it an image map to Chromium (IsImageWithMap).
+// contextStateNVDA is ancestor c's states as NVDA's roles take them. An
+// image focus is inside is an image map to Chromium (IsImageWithMap) when
+// it is a native <img>, which the session flags in State.ImageMap: an ARIA
+// img is a leaf, so it stays a graphic.
 func contextStateNVDA(c ContextItem) AXState {
-	st := c.State
-	if c.Role == "image" || c.Role == "img" {
-		st.ImageMap = true
-	}
-	return st
+	return c.State
 }
 
 // focusEnteredNVDA is what NVDA does as focus enters ancestor c under s

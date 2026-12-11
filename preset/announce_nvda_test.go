@@ -330,7 +330,8 @@ func TestAnnounceNVDAContext(t *testing.T) {
 		{ContextItem{Role: "definition"}, nil},
 		{ContextItem{Role: "definition", Name: "Meaning"}, []string{"Meaning", "grouping"}},
 		// An image focus is inside (an <area>'s) has children: an image map.
-		{ContextItem{Role: "image", Name: "Floor plan"}, []string{"Floor plan", "image map"}},
+		{ContextItem{Role: "image", Name: "Floor plan", State: AXState{ImageMap: true}}, []string{"Floor plan", "image map"}},
+		{ContextItem{Role: "image", Name: "Chart"}, []string{"Chart", "graphic"}},
 		// A <dt> or <time> NVDA passes through is layout (TEXTFRAME).
 		{ContextItem{Role: "term", Name: "Cat"}, nil},
 	} {
