@@ -8,8 +8,10 @@ import "testing"
 // numbered tabs, the address bar keys and Alt+Home not; so are Chrome's Mac
 // keys (Command+[, Command+R, Command+W, Command+1 … 9, Command+Option+
 // arrows …), but not the Mac's address bar, new tab and home keys
-// (Command+L, Command+T …), which the simulation leaves to the page. Other
-// keys, NVDA's, VoiceOver's and other Command keys are not browser keys.
+// (Command+L, Command+T …) or its find keys (Command+F, Command+G), which the
+// simulation leaves to the page. Chrome's find keys and the context menu
+// keys (chromeui.go) aren't reserved. Other keys, NVDA's, VoiceOver's and
+// other Command keys are not browser keys.
 func TestBrowserKey(t *testing.T) {
 	for _, c := range []struct {
 		key      string
@@ -52,6 +54,20 @@ func TestBrowserKey(t *testing.T) {
 		{"Alt+Home", browserKeyCmd{cmd: cmdHome}, false},
 		{"Control+n", browserKeyCmd{cmd: cmdNewWindow}, true},
 		{"Control+Shift+N", browserKeyCmd{cmd: cmdNewIncognito}, true},
+		// Chrome's find bar and its context menu (chromeui.go): none reserved
+		// (the page can cancel the find keys, and gets the context menu keys).
+		{"Control+f", browserKeyCmd{cmd: cmdFind}, false},
+		{"Control+F", browserKeyCmd{cmd: cmdFind}, false},
+		{"Control+KeyF", browserKeyCmd{cmd: cmdFind}, false},
+		{"F3", browserKeyCmd{cmd: cmdFindNext}, false},
+		{"Control+g", browserKeyCmd{cmd: cmdFindNext}, false},
+		{"Control+KeyG", browserKeyCmd{cmd: cmdFindNext}, false},
+		{"Shift+F3", browserKeyCmd{cmd: cmdFindPrev}, false},
+		{"Control+Shift+G", browserKeyCmd{cmd: cmdFindPrev}, false},
+		{"Shift+Control+g", browserKeyCmd{cmd: cmdFindPrev}, false},
+		{"ContextMenu", browserKeyCmd{cmd: cmdContextMenu}, false},
+		{"Shift+ContextMenu", browserKeyCmd{cmd: cmdContextMenu}, false},
+		{"Shift+F10", browserKeyCmd{cmd: cmdContextMenu}, false},
 		// Chrome's Mac keys (accelerators_cocoa.mm, global_keyboard_shortcuts_mac.mm).
 		{"Meta+[", browserKeyCmd{cmd: cmdBack}, false},
 		{"Meta+BracketLeft", browserKeyCmd{cmd: cmdBack}, false},
@@ -108,6 +124,15 @@ func TestBrowserKey(t *testing.T) {
 		// unmatched: VoiceOver's user keeps what Command+L … do now.
 		"Meta+l", "Command+L", "Cmd+l", "Command+T", "Meta+Shift+t", "Command+Shift+T", "Meta+n",
 		"Command+Shift+N", "Meta+Alt+d", "Meta+F6", "Meta+Shift+F6", "Command+Shift+H", "Meta+Alt+Home",
+		// Near misses of the find and context menu keys (NVDA+Control+F is
+		// Control+F only once NVDA drops its NVDA key, withoutNVDAKey).
+		"f", "g", "F10", "Alt+f", "Control+Alt+f", "Control+Shift+f", "NVDA+Control+f", "Insert+Control+f",
+		"NVDA+F3", "NVDA+Shift+F3", "Control+F3", "Alt+F3", "Alt+g", "Control+Alt+g", "Control+F10", "Alt+F10",
+		"Control+Shift+F10", "Control+ContextMenu", "Alt+ContextMenu", "NVDA+ContextMenu",
+		// The Mac's find keys stay unmatched: VoiceOver's user keeps what
+		// Command+F and Command+G do now.
+		"Meta+f", "Command+F", "Cmd+f", "Meta+g", "Command+G", "Command+Shift+G", "Meta+Shift+g", "Meta+F3",
+		"Meta+Shift+F10", "Meta+ContextMenu",
 	} {
 		if got, ok := browserKey(k); ok {
 			t.Errorf("browserKey(%q) = %+v, want no browser key", k, got)

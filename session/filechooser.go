@@ -408,6 +408,8 @@ func dialogWhat(jd *jsDialog) string {
 	switch jd.kind {
 	case omniboxKind:
 		return "Chrome's address bar" // see omnibox.go
+	case findBarKind:
+		return "Chrome's find bar" // see chromeui.go
 	case fileChooserKind:
 		return "the Open dialog"
 	}

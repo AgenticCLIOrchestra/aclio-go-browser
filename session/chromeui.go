@@ -1,0 +1,1198 @@
+package session
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
+)
+
+// Chrome's find bar and its native context menu on Windows, as NVDA meets
+// them: two pieces of Chrome's own UI, outside the page, that browserKey's
+// keys open (see browserkeys.go).
+//
+// The find bar (Control+F, IDC_FIND; F3 or Control+G, IDC_FIND_NEXT; Shift+F3
+// or Control+Shift+G, IDC_FIND_PREVIOUS) is a views Textfield that reaches
+// NVDA as the address bar's does (see omnibox.go), so it is simulated with the
+// JavaScript prompt()'s field machinery (jsFieldKey, sayJSDialogControl).
+// Chrome puts the last search in it, all selected (the find bar's prepopulate
+// text), and NVDA, focus landing there, says its name, "edit" and "selected
+// <text>" (speech.getPreselectedTextSpeech). Chrome searches the page as the
+// text changes, from the top of the page, case-insensitively, the active match
+// scrolled into view; a reopened bar searches its text again. Its match count
+// label (FindBarMatchCountLabel) is a status whose accessible name changes as
+// the count does, with a live region changed event: NVDA speaks the new name
+// (NVDAObject.event_liveRegionChange's ui.message), after its typing echo.
+// Enter, F3 or Control+G go to the next match, Shift+Enter, Shift+F3 or
+// Control+Shift+G to the previous one, wrapping; with the bar closed, those
+// keys open it as Control+F does and search its text again (the previous key
+// from the last match). Escape ends the find session as FindBarController's
+// EndFindSession keeps the selection (Blink's TextFinder::
+// SetFindEndstateFocusAndSelection): a focusable element holding the active
+// match (a link) is focused, which NVDA hears as any focus change; otherwise
+// the match becomes the page's selection and NVDA speaks focus returning to
+// its document (returnToDocument). Searching is a script on the page's top
+// document: its frames, text fields' values and text split by block
+// boundaries Chrome wouldn't join aren't searched as Chrome does, and the
+// matches aren't highlighted. Clicking the page, goTo, the tab actions and
+// Chrome's other keys that take focus away close the bar silently (Chrome
+// would leave it open, unfocused, until navigation).
+//
+// The context menu: the Applications key (Shift too) and Shift+F10 reach the
+// page (in browse mode after NVDA focused the element at its cursor, its
+// passThrough script), and Chromium's renderer fires a contextmenu event at
+// the focused element. When the page doesn't cancel it (nor the key's
+// keydown, which stops the event), Chrome opens its own menu for what is
+// focused: a link's, an editable field's, a selection's, or the page's
+// (RenderViewContextMenu). The menu is a views MenuItemView popup NVDA reads
+// through UIA: focus enters the menu on its first enabled item, so NVDA
+// cancels its speech (event_focusEntered on the menu, as for any menu: see
+// preset.focusEnteredNVDA) and says the item as a focused menu item: its
+// name, then its keyboard shortcut (the mnemonic). Up and Down arrow move
+// between the enabled items, wrapping, Home and End go to the first and
+// last, an item's mnemonic chooses it (or moves to the next of those sharing
+// it), Enter chooses the item and Escape closes the menu. Focus goes back
+// where it was, which NVDA speaks as focus coming back to the document
+// (returnToDocument: in browse mode the document and the line at its cursor,
+// event_treeInterceptor_gainFocus, the element's own focus event ignored as
+// entering from outside; in focus mode the element). The renderer's late
+// focus event for the element browse mode focused, which before NVDA 2027.2
+// took focus back from the menu (#18670, IAccessibleHandler's
+// _hasActiveUIAFocusInSameProcess), is ignored here as in 2027.2: focus
+// stays in the menu. Back, Forward, Reload, Copy, Paste and Open link in new
+// tab do what Chrome does; the other items close the menu, and the result
+// says they aren't simulated. With focus in Chrome's address bar or find bar
+// the textfield's own menu would open: that isn't simulated.
+//
+// Both are Windows' UI: VoiceOver's speech doesn't change, Chrome's Mac keys
+// (Command+F, Command+G) aren't bound, and VO+Shift+M still only sends the
+// page's contextmenu event (voContextMenuJS). Everything NVDA says here is
+// NVDA's alone (sayNVDA), and the field echoes nothing for VoiceOver.
+
+// chromeUIWords is what Chrome's find bar and context menu expose that the
+// simulation can't take from the chromium reference (which holds no
+// chrome/browser/ui sources and no IDS_ strings): kept here alone so it can
+// be corrected. Low to medium confidence.
+var chromeUIWords = struct {
+	// findName is the find bar's text field's accessible name
+	// (IDS_ACCNAME_FIND).
+	findName string
+	// findCount is the match count label's accessible name, the active
+	// match's number and the count (IDS_ACCESSIBLE_FIND_IN_PAGE_COUNT);
+	// findCountShown is the label's visible text (IDS_FIND_IN_PAGE_COUNT),
+	// for the result; findNoResults its name with no match
+	// (IDS_ACCESSIBLE_FIND_IN_PAGE_NO_RESULTS). With the field empty the
+	// label has no name, and NVDA hears nothing.
+	findCount, findCountShown, findNoResults string
+	// menuName is the context menu's name (none).
+	menuName string
+}{
+	findName:       "Find",
+	findCount:      "%d of %d",
+	findCountShown: "%d/%d",
+	findNoResults:  "No results",
+	menuName:       "",
+}
+
+// chromeMenuAction is what choosing one of Chrome's context menu items does.
+type chromeMenuAction int
+
+const (
+	ctxNotSimulated   chromeMenuAction = iota // closes the menu: not simulated
+	ctxBack                                   // IDC_BACK
+	ctxForward                                // IDC_FORWARD
+	ctxReload                                 // IDC_RELOAD
+	ctxCopy                                   // IDC_CONTENT_CONTEXT_COPY
+	ctxPaste                                  // IDC_CONTENT_CONTEXT_PASTE
+	ctxOpenLinkNewTab                         // IDC_CONTENT_CONTEXT_OPENLINKNEWTAB
+)
+
+// chromeMenuNeeds is what a context menu item needs to be enabled.
+type chromeMenuNeeds int
+
+const (
+	needsNothing   chromeMenuNeeds = iota
+	needsBack                      // a previous page in the tab's history
+	needsForward                   // a next page there
+	needsSelection                 // text selected in the field
+	needsClipboard                 // text on the clipboard
+)
+
+// chromeMenuItem is one of the context menu's items: its label (Chrome's
+// string, "&" before its mnemonic), the accelerator Chrome shows beside it
+// ("" for none), what it does, what it needs to be enabled, and for an item
+// not simulated what Chrome would do.
+type chromeMenuItem struct {
+	label string
+	accel string
+	act   chromeMenuAction
+	needs chromeMenuNeeds
+	what  string
+}
+
+// chromeMenuKind is which of Chrome's context menus opens: for the page, a
+// link, an editable field or a selection.
+type chromeMenuKind string
+
+const (
+	ctxPage      chromeMenuKind = "page"
+	ctxLink      chromeMenuKind = "link"
+	ctxEditable  chromeMenuKind = "editable"
+	ctxSelection chromeMenuKind = "selection"
+)
+
+func ctxItem(label, accel, what string) chromeMenuItem {
+	return chromeMenuItem{label: label, accel: accel, what: what}
+}
+
+// chromeMenus are Chrome's context menus on Windows (RenderViewContextMenu's
+// AppendPageItems, AppendLinkItems, AppendEditableItems, AppendCopyItem;
+// IDS_CONTENT_CONTEXT_* strings; accelerators from
+// GetAcceleratorForCommandId and the browser's accelerator table), their
+// separators left out (the arrows pass them), and the items Chrome adds only
+// with a signed-in profile, a cast device, a spelling suggestion or a
+// translatable page left out too. The names, mnemonics and accelerators are
+// low confidence: the chromium reference holds none of them. A views
+// MenuItemView's accessible name is its title without "&", then its minor
+// text (the accelerator shown); its keyboard shortcut the mnemonic, which
+// NVDA's UIA objects read as the access key.
+var chromeMenus = map[chromeMenuKind][]chromeMenuItem{
+	ctxPage: {
+		{label: "&Back", accel: "Alt+Left Arrow", act: ctxBack, needs: needsBack},
+		{label: "&Forward", accel: "Alt+Right Arrow", act: ctxForward, needs: needsForward},
+		{label: "&Reload", accel: "Ctrl+R", act: ctxReload},
+		ctxItem("Save &as...", "Ctrl+S", "open its Save As dialog for the page"),
+		ctxItem("&Print...", "Ctrl+P", "open its print preview"),
+		ctxItem("&Cast...", "", "look for devices to cast the tab to"),
+		ctxItem("Search with Google &Lens", "", "search the page's images with Google Lens in its side panel"),
+		ctxItem("&View page source", "Ctrl+U", "open the page's source in a new tab"),
+		ctxItem("I&nspect", "", "open its developer tools"),
+	},
+	ctxLink: {
+		{label: "Open link in new &tab", act: ctxOpenLinkNewTab},
+		ctxItem("Open link in new &window", "", "open the link in a new window"),
+		ctxItem("Open link in &incognito window", "", "open the link in an Incognito window"),
+		ctxItem("Save lin&k as...", "", "open its Save As dialog for the link's target"),
+		ctxItem("Copy link &address", "", "put the link's address on the clipboard"),
+		ctxItem("I&nspect", "", "open its developer tools"),
+	},
+	ctxEditable: {
+		ctxItem("&Emoji", "", "open Windows' emoji panel"),
+		ctxItem("&Undo", "Ctrl+Z", "undo the field's last edit"),
+		ctxItem("&Redo", "Ctrl+Shift+Z", "redo the field's last undone edit"),
+		{label: "Cu&t", accel: "Ctrl+X", needs: needsSelection, what: "cut the field's selection to the clipboard"},
+		{label: "&Copy", accel: "Ctrl+C", act: ctxCopy, needs: needsSelection},
+		{label: "&Paste", accel: "Ctrl+V", act: ctxPaste, needs: needsClipboard},
+		{label: "Paste as plain te&xt", accel: "Ctrl+Shift+V", needs: needsClipboard, what: "paste the clipboard's text without its formatting"},
+		ctxItem("Select &all", "Ctrl+A", "select all of the field's text"),
+		ctxItem("I&nspect", "", "open its developer tools"),
+	},
+	ctxSelection: {
+		{label: "&Copy", accel: "Ctrl+C", act: ctxCopy},
+		ctxItem("&Print...", "Ctrl+P", "open its print preview"),
+		ctxItem("I&nspect", "", "open its developer tools"),
+	},
+}
+
+// chromeMenuWhat names each menu kind for a result.
+var chromeMenuWhat = map[chromeMenuKind]string{
+	ctxPage:      "the page's",
+	ctxLink:      "the link's",
+	ctxEditable:  "the text field's",
+	ctxSelection: "the selection's",
+}
+
+// findBar is Chrome's find bar while it has focus.
+type findBar struct {
+	field *jsDialog // its text and selection, kind findBarKind
+	// count is the match count label's accessible name NVDA heard last (""
+	// for none); matches and active the count and the active match (1-based,
+	// 0 for none).
+	count           string
+	matches, active int
+}
+
+// chromeMenu is Chrome's open context menu.
+type chromeMenu struct {
+	kind    chromeMenuKind
+	items   []chromeMenuItem
+	enabled []bool
+	sel     int    // the selected item
+	href    string // the link's address, for a link's menu
+}
+
+// findBarKind is the find bar's jsDialog kind.
+const findBarKind = "findbar"
+
+// The NodeIDs of Chrome's find bar field and of its context menu's items
+// (chromeMenuNodeAt plus the item's index).
+const (
+	findBarNode      = 440
+	chromeMenuNodeAt = 450
+)
+
+// nativeUIOpen reports whether focus is in Chrome's own UI, outside the page:
+// its address bar, find bar or context menu.
+func nativeUIOpen(st *nvdaState) bool {
+	return st != nil && (st.omnibox != nil || st.findBar != nil || st.chromeMenu != nil)
+}
+
+// findBarFocused reports whether Chrome's find bar has focus.
+func findBarFocused(b *Browser) bool {
+	return b.nvda != nil && b.nvda.findBar != nil
+}
+
+// chromeMenuOpen reports whether Chrome's context menu is open.
+func chromeMenuOpen(b *Browser) bool {
+	return b.nvda != nil && b.nvda.chromeMenu != nil
+}
+
+// chromeTakesKeys reports whether keys and typing go to Chrome's own UI: its
+// address bar, find bar or context menu.
+func chromeTakesKeys(b *Browser) bool {
+	return nativeUIOpen(b.nvda)
+}
+
+// nativeUIName names the piece of Chrome's UI with focus, for a result.
+func nativeUIName(st *nvdaState) string {
+	switch {
+	case st.chromeMenu != nil:
+		return "Chrome's context menu"
+	case st.findBar != nil:
+		return "Chrome's find bar"
+	}
+	return "Chrome's address bar"
+}
+
+// closeChromeUI closes Chrome's find bar and context menu silently, if one
+// is open: focus moved on by other means, heard on its own.
+func closeChromeUI(b *Browser) {
+	if b.nvda == nil || (b.nvda.findBar == nil && b.nvda.chromeMenu == nil) {
+		return
+	}
+	a, unlock := omniboxLock(b)
+	defer unlock()
+	closeChromeUILocked(a.nvda)
+}
+
+// closeChromeUILocked is closeChromeUI with the announcer's lock held. The
+// find bar's text is kept for the next time it opens.
+func closeChromeUILocked(st *nvdaState) {
+	if st.findBar != nil {
+		st.chromeFindText = string(st.findBar.field.text)
+	}
+	if st.findBar != nil || st.chromeMenu != nil {
+		st.typedWord = nil // focus moved: the word being typed is forgotten
+	}
+	st.findBar, st.chromeMenu = nil, nil
+}
+
+// --- The find bar ---
+
+// findCountName is the match count label's accessible name for text with
+// matches matches, active the active one: none for no text.
+func findCountName(text string, matches, active int) string {
+	switch {
+	case text == "":
+		return ""
+	case matches == 0:
+		return chromeUIWords.findNoResults
+	}
+	return fmt.Sprintf(chromeUIWords.findCount, active, matches)
+}
+
+// findCountShown is the label's visible text, for a result.
+func findCountShown(text string, matches, active int) string {
+	if text == "" {
+		return "no count (the field is empty)"
+	}
+	return fmt.Sprintf(chromeUIWords.findCountShown, active, matches)
+}
+
+// findBarElement is the find bar's field as NVDA sees it: a text field of
+// its own, outside the page, in no dialog.
+func findBarElement(jd *jsDialog) *preset.FocusedElement {
+	str := func(s string) *string { return &s }
+	fe := &preset.FocusedElement{Role: str("textbox"), Name: str(chromeUIWords.findName), Value: str(string(jd.text)), NodeID: findBarNode}
+	fe.Editable = true
+	return fe
+}
+
+// findResult is what the page's find script reports.
+type findResult struct {
+	Count   int    `json:"count"`
+	Active  int    `json:"active"`
+	Focused bool   `json:"focused"`
+	Text    string `json:"text"`
+}
+
+// runFind runs findJS's operation op on the active page.
+func runFind(b *Browser, arg map[string]any) (findResult, error) {
+	var r findResult
+	v, err := b.active.Evaluate(findJS, arg)
+	if err != nil {
+		return r, err
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return r, err
+	}
+	err = json.Unmarshal(raw, &r)
+	return r, err
+}
+
+// findJS is Chrome's find in page, on the top document: op "search" finds
+// text (whitespace runs as one space, case-insensitively, in the rendered
+// text nodes) and makes the first match active (the last with back), "step"
+// goes to the next or (back) previous match, wrapping, the active match
+// scrolled into view; "end" ends the session as Blink's
+// SetFindEndstateFocusAndSelection: the active match's focusable ancestor
+// focused, else the match selected.
+const findJS = `(arg) => {
+  const K = Symbol.for('aclio.findInPage');
+  const st = window[K] || (window[K] = { ranges: [], active: -1 });
+  const show = () => {
+    const r = st.ranges[st.active];
+    const el = r && (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement);
+    if (el) el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    return { count: st.ranges.length, active: st.active + 1 };
+  };
+  if (arg.op === 'step') {
+    const n = st.ranges.length;
+    if (n) st.active = (st.active + (arg.back ? n - 1 : 1)) % n;
+    return show();
+  }
+  if (arg.op === 'end') {
+    const r = st.ranges[st.active];
+    st.ranges = []; st.active = -1;
+    if (!r) return { focused: false, text: '' };
+    for (let el = r.startContainer.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      if ((el.tabIndex >= 0 || el.hasAttribute('tabindex')) && !el.disabled) {
+        el.focus();
+        if (document.activeElement === el) return { focused: true, text: r.toString() };
+        break;
+      }
+    }
+    const sel = getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    return { focused: false, text: sel.toString() };
+  }
+  st.ranges = []; st.active = -1;
+  const fold = (c) => { const l = c.toLowerCase(); return l.length === 1 ? l : c; };
+  let q = '';
+  let gap = false;
+  for (const c of String(arg.text)) {
+    if (/\s/.test(c)) { if (!gap) q += ' '; gap = true; continue; }
+    gap = false;
+    q += fold(c);
+  }
+  if (q === '') return show();
+  const root = document.body || document.documentElement;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => {
+    const p = n.parentElement;
+    if (!p || p.closest('script, style, noscript, template, title')) return NodeFilter.FILTER_REJECT;
+    if (!p.getClientRects().length || getComputedStyle(p).visibility !== 'visible') return NodeFilter.FILTER_REJECT;
+    return NodeFilter.FILTER_ACCEPT;
+  } });
+  let hay = '';
+  const at = [];
+  gap = false;
+  for (let n; (n = walker.nextNode()); ) {
+    const d = n.data;
+    for (let i = 0; i < d.length; i++) {
+      const c = d[i];
+      if (/\s/.test(c)) {
+        if (gap) continue;
+        gap = true; hay += ' '; at.push([n, i]);
+        continue;
+      }
+      gap = false;
+      hay += fold(c); at.push([n, i]);
+    }
+  }
+  for (let i = hay.indexOf(q); i >= 0 && st.ranges.length < 10000; i = hay.indexOf(q, i + q.length)) {
+    const [sn, so] = at[i];
+    const [en, eo] = at[i + q.length - 1];
+    const r = document.createRange();
+    r.setStart(sn, so);
+    r.setEnd(en, eo + 1);
+    st.ranges.push(r);
+  }
+  if (st.ranges.length) st.active = arg.back ? st.ranges.length - 1 : 0;
+  return show();
+}`
+
+// findSearch searches the page for the find bar's text (from the last match
+// with back), and has NVDA say the match count label's new name, as Chrome's
+// live region changed event makes it.
+func findSearch(b *Browser, a *announcer, fb *findBar, back bool) error {
+	r, err := runFind(b, map[string]any{"op": "search", "text": string(fb.field.text), "back": back})
+	if err != nil {
+		return err
+	}
+	fb.matches, fb.active = r.Count, r.Active
+	findCountChanged(a, fb)
+	return nil
+}
+
+// findCountChanged says the match count label's name if it changed since
+// NVDA heard it last (asleep, it says nothing).
+func findCountChanged(a *announcer, fb *findBar) {
+	name := findCountName(string(fb.field.text), fb.matches, fb.active)
+	if name == fb.count {
+		return
+	}
+	fb.count = name
+	if name != "" && modeOf(a.nvda) != action.NVDAModeSleep {
+		sayNVDA(a, name)
+	}
+}
+
+// findBarStatus describes the find bar's search, for a result.
+func findBarStatus(fb *findBar) string {
+	text := string(fb.field.text)
+	if text == "" {
+		return "its field is empty"
+	}
+	if fb.matches == 0 {
+		return fmt.Sprintf("%q has no match on the page (%s)", text, findCountShown(text, 0, 0))
+	}
+	return fmt.Sprintf("%q: match %s on the page", text, findCountShown(text, fb.matches, fb.active))
+}
+
+// findCommand runs Control+F (IDC_FIND), F3 / Control+G (IDC_FIND_NEXT) or
+// Shift+F3 / Control+Shift+G (IDC_FIND_PREVIOUS), and says what happened.
+func findCommand(b *Browser, c browserKeyCmd) (string, error) {
+	if findBarFocused(b) {
+		if c.cmd == cmdFind {
+			return refocusFindBar(b), nil
+		}
+		return findStep(b, c.cmd == cmdFindPrev)
+	}
+	leaveOmnibox(b, false) // Chrome's address bar, the context menu: focus moves to the find bar
+	a, unlock := omniboxLock(b)
+	defer unlock()
+	st := a.nvda
+	jd := &jsDialog{kind: findBarKind, text: []rune(st.chromeFindText), focus: jsField}
+	jsSelectAll(jd, false)
+	fb := &findBar{field: jd}
+	st.findBar = fb
+	st.math = nil // focus left the math NVDA was interacting with
+	st.typedWord = nil
+	sayJSDialogControl(a, jd)
+	how := "Chrome opened its find bar"
+	if c.cmd != cmdFind {
+		how += " (as Control+F does: it was closed)"
+	}
+	if st.chromeFindText != "" {
+		if err := findSearch(b, a, fb, c.cmd == cmdFindPrev); err != nil {
+			return "", err
+		}
+		how += fmt.Sprintf(", holding the last search, all selected, which it searched again: %s", findBarStatus(fb))
+	} else {
+		how += " (empty)"
+	}
+	return how + ". Type to search the page as you type; Enter, F3 or Control+G go to the next match, Shift+Enter, Shift+F3 or Control+Shift+G to the previous; Escape closes it, the match left selected.", nil
+}
+
+// refocusFindBar is Control+F with the find bar focused: Chrome selects all
+// of its text again, which NVDA speaks as a selection change.
+func refocusFindBar(b *Browser) string {
+	a, unlock := omniboxLock(b)
+	defer unlock()
+	jd := a.nvda.findBar.field
+	old := jsSel(jd)
+	jsSelectAll(jd, false)
+	if os, oe := selectionBounds(old); (os != 0 || oe != len(jd.text)) && modeOf(a.nvda) != action.NVDAModeSleep {
+		speakSelectionChange(a, jd.text, old, jsSel(jd), false)
+	}
+	return fmt.Sprintf("Chrome's find bar already had focus: Chrome selected all of it (%q).", string(jd.text))
+}
+
+// findStep goes to the next (or with back the previous) match, as the find
+// bar's Enter / Shift+Enter, F3 / Shift+F3 and Control+G / Control+Shift+G
+// do.
+func findStep(b *Browser, back bool) (string, error) {
+	a, unlock := omniboxLock(b)
+	defer unlock()
+	fb := a.nvda.findBar
+	if fb == nil {
+		return "Chrome's find bar is no longer open: nothing happened.", nil
+	}
+	word := "next"
+	if back {
+		word = "previous"
+	}
+	if len(fb.field.text) == 0 {
+		return fmt.Sprintf("Chrome's find bar is empty: there is no %s match to go to, so nothing happened.", word), nil
+	}
+	if fb.matches == 0 {
+		return fmt.Sprintf("Chrome's find bar: %s, so there is no %s match: nothing happened.", findBarStatus(fb), word), nil
+	}
+	r, err := runFind(b, map[string]any{"op": "step", "back": back})
+	if err != nil {
+		return "", err
+	}
+	fb.matches, fb.active = r.Count, r.Active
+	findCountChanged(a, fb)
+	return fmt.Sprintf("Chrome went to the %s match: %s.", word, findBarStatus(fb)), nil
+}
+
+// closeFindBar ends the find session (Escape), with a.mu held: the active
+// match's focusable element focused, which the announcer hears, or the match
+// selected and focus back in the document, which NVDA speaks.
+func closeFindBar(b *Browser, a *announcer) (string, error) {
+	st := a.nvda
+	fb := st.findBar
+	closeChromeUILocked(st)
+	var r findResult
+	if fb.matches > 0 {
+		var err error
+		if r, err = runFind(b, map[string]any{"op": "end"}); err != nil {
+			return "", err
+		}
+	}
+	if a.cdp != nil && modeOf(st) != action.NVDAModeSleep {
+		processLocked(a)
+		if !r.Focused {
+			if buf, err := vbufFor(a); err == nil {
+				returnToDocument(a, buf)
+			}
+		}
+	}
+	switch {
+	case r.Focused:
+		return fmt.Sprintf("Escape: Chrome closed its find bar and focused the element holding the match (%q), back in the page.", r.Text), nil
+	case r.Text != "":
+		return fmt.Sprintf("Escape: Chrome closed its find bar, the match (%q) left selected in the page, and focus went back to the page.", r.Text), nil
+	}
+	return "Escape: Chrome closed its find bar (no match to select), and focus went back to the page.", nil
+}
+
+// findBarKey handles key, which NVDA let through (result, nil for nothing to
+// say), in Chrome's find bar, and says what happened.
+func findBarKey(b *Browser, key string, result *string) (*string, error) {
+	report := func(msg string) (*string, error) {
+		if result != nil {
+			msg = *result + " " + msg
+		}
+		return &msg, nil
+	}
+	a, unlock := omniboxLock(b)
+	st := a.nvda
+	fb := st.findBar
+	if fb == nil {
+		unlock()
+		return report("Chrome's find bar no longer has focus: the key did nothing.")
+	}
+	jd := fb.field
+	k := numLockKey(st, parseKey(key))
+	// NVDA's typing echo (event_typedCharacter), as in the prompt's field.
+	if modeOf(st) != action.NVDAModeSleep {
+		if movesCaret(editKindOf(k)) {
+			st.typedWord = nil
+		}
+		if r, ok := typedRune(k); ok {
+			if k.isChar() && st.keys.capsLock {
+				r = capsLockRune(r)
+			}
+			typedCharacterIn(a, r, true, false)
+		}
+	}
+	bare := !k.ctrl && !k.alt && !k.nvda && !k.meta
+	switch {
+	case bare && !k.shift && k.base == "Escape":
+		msg, err := closeFindBar(b, a)
+		unlock()
+		if err != nil {
+			return nil, err
+		}
+		return report(msg)
+	case bare && (k.base == "Enter" || k.base == "NumpadEnter"):
+		unlock()
+		msg, err := findStep(b, k.shift)
+		if err != nil {
+			return nil, err
+		}
+		return report(msg)
+	case k.base == "Tab" || k.base == "Enter":
+		unlock()
+		return report(fmt.Sprintf("Chrome's find bar has focus: %s isn't simulated there (its Previous, Next and Close buttons aren't), so nothing happened.", key))
+	case strings.EqualFold(k.base, "a") && k.ctrl && !k.shift && !k.alt && !k.nvda && !k.meta:
+		old := jsSel(jd)
+		jsSelectAll(jd, false)
+		if os, oe := selectionBounds(old); (os != 0 || oe != len(jd.text)) && modeOf(st) != action.NVDAModeSleep {
+			speakSelectionChange(a, jd.text, old, jsSel(jd), false)
+		}
+		unlock()
+		return report("Chrome's find bar: its text is selected.")
+	case !k.nvda && !k.meta:
+		before := string(jd.text)
+		msg := jsFieldKey(a, jd, k)
+		if string(jd.text) != before {
+			// Chrome searches as the text changes.
+			if err := findSearch(b, a, fb, false); err != nil {
+				unlock()
+				return nil, err
+			}
+			msg += " Chrome searched the page: " + findBarStatus(fb) + "."
+		}
+		unlock()
+		return report(msg)
+	}
+	unlock()
+	return report("Chrome's find bar has focus: that key isn't simulated there, so nothing happened.")
+}
+
+// --- The context menu ---
+
+// contextMenuTarget is what Chrome's context menu opens for: the focused
+// element (through shadow roots), a link's address, and whether a field or
+// the page has text selected.
+type contextMenuTarget struct {
+	Kind     string `json:"kind"`
+	Href     string `json:"href"`
+	Selected bool   `json:"selected"`
+}
+
+const contextMenuTargetJS = `() => {
+  let el = document.activeElement;
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  const plain = ['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit'];
+  if (el && (el.isContentEditable || el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !plain.includes(el.type)))) {
+    let selected = false;
+    try {
+      selected = el.isContentEditable ? !getSelection().isCollapsed : el.selectionEnd > el.selectionStart;
+    } catch (e) {}
+    return { kind: 'editable', href: '', selected };
+  }
+  const link = el && el.closest ? el.closest('a[href], area[href]') : null;
+  if (link) return { kind: 'link', href: link.href, selected: false };
+  const sel = getSelection();
+  if (sel && !sel.isCollapsed && sel.toString().trim()) return { kind: 'selection', href: '', selected: true };
+  return { kind: 'page', href: '', selected: false };
+}`
+
+// newChromeMenu is the context menu of kind for target, its items enabled as
+// history (a previous page, a next one) and the clipboard (text on it) have
+// them, on its first enabled item.
+func newChromeMenu(t contextMenuTarget, back, forward, clipboard bool) *chromeMenu {
+	kind := chromeMenuKind(t.Kind)
+	items, ok := chromeMenus[kind]
+	if !ok {
+		kind, items = ctxPage, chromeMenus[ctxPage]
+	}
+	m := &chromeMenu{kind: kind, items: items, enabled: make([]bool, len(items)), href: t.Href, sel: -1}
+	for i, it := range items {
+		switch it.needs {
+		case needsBack:
+			m.enabled[i] = back
+		case needsForward:
+			m.enabled[i] = forward
+		case needsSelection:
+			m.enabled[i] = t.Selected
+		case needsClipboard:
+			m.enabled[i] = clipboard
+		default:
+			m.enabled[i] = true
+		}
+		if m.enabled[i] && m.sel < 0 {
+			m.sel = i
+		}
+	}
+	return m
+}
+
+// step is the enabled item from m's selected one, by dir (+1, -1),
+// wrapping, as views' MenuController skips disabled items.
+func (m *chromeMenu) step(dir int) int {
+	n := len(m.items)
+	for i, j := 1, m.sel; i <= n; i++ {
+		j = (j + dir + n) % n
+		if m.enabled[j] {
+			return j
+		}
+	}
+	return m.sel
+}
+
+// edge is m's first (or with last, its last) enabled item.
+func (m *chromeMenu) edge(last bool) int {
+	for i := range m.items {
+		j := i
+		if last {
+			j = len(m.items) - 1 - i
+		}
+		if m.enabled[j] {
+			return j
+		}
+	}
+	return m.sel
+}
+
+// chromeMenuItemName is item's accessible name (MenuItemView's: its title
+// without "&", then the accelerator shown), and its mnemonic.
+func chromeMenuItemName(it chromeMenuItem) (string, string) {
+	name, _ := stripAccel(it.label)
+	if it.accel != "" {
+		name += " " + it.accel
+	}
+	return name, menuAccessKey(it.label)
+}
+
+// chromeMenuElement is m's selected item as NVDA sees it: a menu item in the
+// menu, its mnemonic its keyboard shortcut.
+func chromeMenuElement(m *chromeMenu) *preset.FocusedElement {
+	str := func(s string) *string { return &s }
+	name, mnemonic := chromeMenuItemName(m.items[m.sel])
+	fe := &preset.FocusedElement{Role: str("menuitem"), Name: str(name), NodeID: chromeMenuNodeAt + m.sel,
+		Context: []preset.ContextItem{{Role: "menu", Name: chromeUIWords.menuName}}}
+	if mnemonic != "" {
+		fe.KeyShortcuts = str(mnemonic)
+	}
+	return fe
+}
+
+// sayChromeMenuItem says m's selected item as NVDA speaks a focus change
+// from prev: nil as focus enters the menu, which cancels NVDA's speech
+// (event_focusEntered: what it said before in the batch is cut off).
+func sayChromeMenuItem(a *announcer, m *chromeMenu, prev *preset.FocusedElement) {
+	if modeOf(a.nvda) == action.NVDAModeSleep {
+		return
+	}
+	fe := chromeMenuElement(m)
+	from := len(a.said)
+	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), fe, prev)...)
+	if prev == nil {
+		cancelForFocus(a, fe, nil, from)
+	}
+}
+
+// contextMenuSeen is what the page's frames saw of a contextmenu event:
+// whether one fired, and whether a handler cancelled it.
+type contextMenuSeen struct {
+	Seen      bool `json:"seen"`
+	Prevented bool `json:"prevented"`
+}
+
+const armContextMenuScript = `() => {
+	  if (window.__aclioMenuWatch) removeEventListener('contextmenu', window.__aclioMenuWatch, true);
+	  window.__aclioMenuEvent = null;
+	  window.__aclioMenuWatch = (e) => { window.__aclioMenuEvent = e; };
+	  addEventListener('contextmenu', window.__aclioMenuWatch, true);
+	}`
+
+const contextMenuResultScript = `() => {
+	  const e = window.__aclioMenuEvent;
+	  if (window.__aclioMenuWatch) removeEventListener('contextmenu', window.__aclioMenuWatch, true);
+	  delete window.__aclioMenuWatch;
+	  delete window.__aclioMenuEvent;
+	  return { seen: !!e, prevented: !!(e && e.defaultPrevented) };
+	}`
+
+// armContextMenuWatch notes the next contextmenu event each of the page's
+// frames sees, for contextMenuResult.
+func armContextMenuWatch(page playwright.Page) {
+	for _, f := range page.Frames() {
+		_, _ = f.Evaluate(armContextMenuScript)
+	}
+}
+
+// contextMenuResult is what the page's frames saw of the contextmenu event
+// armContextMenuWatch watched for, and stops watching.
+func contextMenuResult(page playwright.Page) contextMenuSeen {
+	var cm contextMenuSeen
+	for _, f := range page.Frames() {
+		v, err := f.Evaluate(contextMenuResultScript)
+		if err != nil {
+			continue
+		}
+		var one contextMenuSeen
+		if raw, err := json.Marshal(v); err == nil {
+			_ = json.Unmarshal(raw, &one)
+		}
+		cm.Seen = cm.Seen || one.Seen
+		cm.Prevented = cm.Prevented || one.Prevented
+	}
+	return cm
+}
+
+// pressContextMenuKey presses the Applications key or Shift+F10 (key; echoKey
+// as NVDA echoes it in a field) on the page, after NVDA let it through with
+// result, and opens Chrome's context menu when the page didn't cancel the
+// contextmenu event it fired.
+func pressContextMenuKey(b *Browser, key, echoKey string, result *string) (*string, error) {
+	report := func(msg string) (*string, error) {
+		if result != nil {
+			msg = *result + " " + msg
+		}
+		return &msg, nil
+	}
+	if b.nvda != nil && nativeUIOpen(b.nvda) {
+		return report(fmt.Sprintf("%s has focus: its own context menu (%s) isn't simulated, so nothing happened, and the page didn't get the key.", nativeUIName(b.nvda), key))
+	}
+	page := b.active
+	var kd keydownSeen
+	var cm contextMenuSeen
+	if err := pressInField(b, echoKey, func() error {
+		armKeydownWatch(page)
+		armContextMenuWatch(page)
+		if err := page.Keyboard().Press(key); err != nil {
+			return err
+		}
+		kd = keydownResult(page)
+		cm = contextMenuResult(page)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	switch {
+	case kd.Prevented:
+		return report(fmt.Sprintf("The page cancelled %s (its keydown handler called preventDefault), so no contextmenu event fired and Chrome opened no menu.", key))
+	case !cm.Seen:
+		return report(fmt.Sprintf("The page got %s, but no contextmenu event fired, so Chrome opened no menu.", key))
+	case cm.Prevented:
+		return report(fmt.Sprintf("The page cancelled the contextmenu event %s fired (a handler called preventDefault), so Chrome opened no menu of its own; the page's own menu, if it shows one, is heard as any change.", key))
+	}
+	// The page's reaction to the key and the event is heard before the menu
+	// takes focus (which cuts it off).
+	processAnnouncements(b.announcer)
+	msg, err := openChromeMenu(b)
+	if err != nil {
+		return nil, err
+	}
+	return report(msg)
+}
+
+// openChromeMenu opens Chrome's context menu for the page's focus, and says
+// what happened.
+func openChromeMenu(b *Browser) (string, error) {
+	var t contextMenuTarget
+	v, err := b.active.Evaluate(contextMenuTargetJS)
+	if err != nil {
+		return "", err
+	}
+	if raw, err := json.Marshal(v); err == nil {
+		_ = json.Unmarshal(raw, &t)
+	}
+	back, forward := false, false
+	if index, count, err := historyPosition(b.active); err == nil {
+		back, forward = index > 0, index < count-1
+	}
+	a, unlock := omniboxLock(b)
+	defer unlock()
+	st := a.nvda
+	m := newChromeMenu(t, back, forward, st.clipboard != "")
+	st.chromeMenu = m
+	st.typedWord = nil
+	sayChromeMenuItem(a, m, nil)
+	name, _ := chromeMenuItemName(m.items[m.sel])
+	return fmt.Sprintf("The page didn't cancel the contextmenu event: Chrome opened its context menu (%s), on %q. Keys go to it: Up and Down arrow move between its items, Home and End to the first and last, an item's underlined letter or Enter chooses it, Escape closes it.", chromeMenuWhat[m.kind]+" menu", name), nil
+}
+
+// closeChromeMenuLocked closes the context menu, with a.mu held; with speak,
+// focus goes back where it was, which NVDA speaks as focus returning to the
+// document (see the file comment).
+func closeChromeMenuLocked(a *announcer, speak bool) {
+	st := a.nvda
+	st.chromeMenu = nil
+	if !speak || a.cdp == nil || modeOf(st) == action.NVDAModeSleep {
+		return
+	}
+	processLocked(a)
+	if buf, err := vbufFor(a); err == nil {
+		returnToDocument(a, buf)
+	}
+}
+
+// chromeMenuKey handles key, which NVDA let through (result, nil for nothing
+// to say), in Chrome's open context menu, and says what happened.
+func chromeMenuKey(b *Browser, key string, result *string) (*string, error) {
+	report := func(msg string) (*string, error) {
+		if result != nil {
+			msg = *result + " " + msg
+		}
+		return &msg, nil
+	}
+	a, unlock := omniboxLock(b)
+	st := a.nvda
+	m := st.chromeMenu
+	if m == nil {
+		unlock()
+		return report("Chrome's context menu is no longer open: the key did nothing.")
+	}
+	k := numLockKey(st, parseKey(key))
+	move := func(i int) (*string, error) {
+		prev := chromeMenuElement(m)
+		m.sel = i
+		sayChromeMenuItem(a, m, prev)
+		name, _ := chromeMenuItemName(m.items[i])
+		unlock()
+		return report(fmt.Sprintf("Chrome's context menu: moved to %q.", name))
+	}
+	switch {
+	case k.plain() && k.base == "ArrowDown":
+		return move(m.step(1))
+	case k.plain() && k.base == "ArrowUp":
+		return move(m.step(-1))
+	case k.plain() && k.base == "Home":
+		return move(m.edge(false))
+	case k.plain() && k.base == "End":
+		return move(m.edge(true))
+	case k.plain() && k.base == "Escape":
+		closeChromeMenuLocked(a, true)
+		unlock()
+		return report("Escape: Chrome closed its context menu, and focus went back where it was in the page.")
+	case k.plain() && (k.base == "Enter" || k.base == "NumpadEnter"):
+		return chooseChromeMenuItem(b, a, unlock, m, m.sel, report)
+	case k.plain() && (k.base == "ArrowLeft" || k.base == "ArrowRight"):
+		unlock()
+		return report("Chrome's context menu: that item has no submenu, so nothing happened.")
+	case !k.ctrl && !k.alt && !k.meta && !k.nvda && singleChar(k):
+		r, _ := utf8.DecodeRuneInString(k.base)
+		r = unicode.ToLower(r)
+		var hits []int
+		for i, it := range m.items {
+			if _, acc := stripAccel(it.label); acc != 0 && acc == r && m.enabled[i] {
+				hits = append(hits, i)
+			}
+		}
+		switch len(hits) {
+		case 0:
+			unlock()
+			return report("Chrome's context menu: no enabled item has that underlined letter, so nothing happened.")
+		case 1:
+			return chooseChromeMenuItem(b, a, unlock, m, hits[0], report)
+		}
+		next := hits[0]
+		for _, h := range hits {
+			if h > m.sel {
+				next = h
+				break
+			}
+		}
+		return move(next)
+	}
+	unlock()
+	return report("Chrome's context menu is open: that key does nothing there, and it didn't reach the page.")
+}
+
+// chooseChromeMenuItem chooses m's item i, with a.mu held (unlock releasing
+// it): Chrome closes the menu and runs the item's command.
+func chooseChromeMenuItem(b *Browser, a *announcer, unlock func(), m *chromeMenu, i int, report func(string) (*string, error)) (*string, error) {
+	it := m.items[i]
+	name, _ := stripAccel(it.label)
+	switch it.act {
+	case ctxBack, ctxForward, ctxReload:
+		// Focus goes to the page as it loads anew: the load is heard.
+		closeChromeMenuLocked(a, false)
+		unlock()
+		cmd := map[chromeMenuAction]browserCommand{ctxBack: cmdBack, ctxForward: cmdForward, ctxReload: cmdReload}[it.act]
+		msg, err := runBrowserCommand(b, browserKeyCmd{cmd: cmd})
+		if err != nil {
+			return nil, err
+		}
+		return report(fmt.Sprintf("Chrome's context menu: chose %s. %s", name, msg))
+	}
+	closeChromeMenuLocked(a, true)
+	clip := a.nvda.clipboard
+	unlock()
+	switch it.act {
+	case ctxCopy:
+		text, err := contextMenuCopy(b)
+		if err != nil {
+			return nil, err
+		}
+		return report(fmt.Sprintf("Chrome's context menu: chose Copy, which copied %q to the clipboard; focus went back where it was in the page.", text))
+	case ctxPaste:
+		pasted, err := contextMenuPaste(b, clip)
+		if err != nil {
+			return nil, err
+		}
+		if !pasted {
+			return report("Chrome's context menu: chose Paste; the page cancelled the paste event, so nothing was inserted. Focus went back where it was in the page.")
+		}
+		return report(fmt.Sprintf("Chrome's context menu: chose Paste, which inserted %q from the clipboard into the field; focus went back to it.", clip))
+	case ctxOpenLinkNewTab:
+		p, err := b.context.NewPage()
+		if err != nil {
+			return nil, err
+		}
+		if _, err := p.Goto(m.href); err != nil {
+			return nil, err
+		}
+		// Chrome opens it in the background: the page keeps the front.
+		if err := b.active.BringToFront(); err != nil {
+			return nil, err
+		}
+		n := len(b.context.Pages())
+		return report(fmt.Sprintf("Chrome's context menu: chose Open link in new tab, which opened %s in a new background tab, tab %d of %d; focus went back where it was in the page (tabSwitch goes to the new tab).", pageName(p), n, n))
+	}
+	return report(fmt.Sprintf("Chrome's context menu: chose %s, which isn't simulated (Chrome would %s): Chrome closed the menu, and focus went back where it was in the page.", name, it.what))
+}
+
+// contextMenuCopy is the menu's Copy: the page's copy command run as Chrome's
+// WebContents::Copy does (a trusted copy event, the field's or page's
+// selection on the clipboard, which the announcer records), and the text
+// copied.
+func contextMenuCopy(b *Browser) (string, error) {
+	page := b.active
+	cdp, err := page.Context().NewCDPSession(page)
+	if err != nil {
+		return "", err
+	}
+	defer cdp.Detach() //nolint:errcheck
+	v, err := cdp.Send("Runtime.evaluate", map[string]any{
+		"expression":    copySelectionJS,
+		"userGesture":   true,
+		"returnByValue": true,
+	})
+	if err != nil {
+		return "", err
+	}
+	var out struct {
+		Result struct {
+			Value struct {
+				OK   bool   `json:"ok"`
+				Text string `json:"text"`
+			} `json:"value"`
+		} `json:"result"`
+	}
+	if raw, err := json.Marshal(v); err == nil {
+		_ = json.Unmarshal(raw, &out)
+	}
+	processAnnouncements(b.announcer) // the clipboard entry the copy event queued
+	if !out.Result.Value.OK {
+		// The copy command didn't run: the selection goes on the clipboard
+		// as Chrome's copy would put it.
+		a, unlock := omniboxLock(b)
+		a.nvda.clipboard = out.Result.Value.Text
+		unlock()
+	}
+	return out.Result.Value.Text, nil
+}
+
+const copySelectionJS = `(() => {
+  let el = document.activeElement;
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  let text = '';
+  try {
+    if ((el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && el.selectionEnd > el.selectionStart) text = el.value.slice(el.selectionStart, el.selectionEnd);
+  } catch (e) {}
+  if (!text) text = String(getSelection() || '');
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  return { ok, text };
+})()`
+
+// contextMenuPaste is the menu's Paste: a paste event with the clipboard's
+// text at the focused element, then, unless the page cancelled it, the text
+// inserted as Chrome's paste inserts it (beforeinput and input fire).
+// It reports whether the text went in.
+func contextMenuPaste(b *Browser, text string) (bool, error) {
+	v, err := b.active.Evaluate(pasteEventJS, text)
+	if err != nil {
+		return false, err
+	}
+	if ok, _ := v.(bool); !ok {
+		return false, nil
+	}
+	return true, b.active.Keyboard().InsertText(text)
+}
+
+const pasteEventJS = `(text) => {
+  let el = document.activeElement;
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  if (!el) return false;
+  const dt = new DataTransfer();
+  dt.setData('text/plain', text);
+  return el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true, composed: true }));
+}`
+
+// --- NVDA's keys in Chrome's UI ---
+
+// chromeUINVDAKey is NVDA's handling of key k while focus is in Chrome's own
+// UI (where: "Chrome's address bar" …; target: "the field", "the menu"),
+// with a.mu held: decided is false for a key NVDA handles there as anywhere
+// (its global commands that don't look at the page, input help, one-key
+// pass-through, its settings dialogs, NVDA+T); otherwise handled and msg are
+// nvdaKey's answer: NVDA's report commands report through report,
+// NVDA+Space finds no browse mode document, NVDA's other commands aren't
+// simulated there, an NVDA key with no command loses its NVDA key, and any
+// other key goes on to Chrome's UI (focus mode: no browse mode command, no
+// quick navigation).
+func chromeUINVDAKey(k key, where, target string, report func(reportCommand) string) (decided, handled bool, msg *string) {
+	say := func(s string) (bool, bool, *string) { return true, true, &s }
+	if _, settings := settingsPanelKey(k); settings || jsDialogGlobal(k) {
+		return false, false, nil
+	}
+	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta {
+		switch k.base {
+		case "1", "F2":
+			return false, false, nil
+		case "Space":
+			return say(fmt.Sprintf("NVDA found no browse mode document: focus is in %s, outside the page, so NVDA+Space did nothing, and the key didn't reach %s.", where, target))
+		}
+	}
+	if gestureID(k) == gestureID(parseKey("NVDA+control+s")) {
+		return false, false, nil
+	}
+	notSimulated := fmt.Sprintf("%s has focus: that NVDA command isn't simulated there. Nothing happened, and the key didn't reach %s.", where, target)
+	switch cmd := reportCommandOf(k); cmd {
+	case reportNone:
+	case reportTitle:
+		return false, false, nil // the window's title, the page's as in the document
+	case reportLine, reportSelection, reportFocus, reportClipboard:
+		return say(report(cmd))
+	default:
+		return say(notSimulated)
+	}
+	numpad := strings.HasPrefix(strings.ToLower(k.base), "numpad") && !k.numLock
+	if (k.nvda || numpad) && nvdaBinds(k, false) {
+		return say(notSimulated)
+	}
+	if k.nvda {
+		s := nvdaUnbound
+		return true, false, &s
+	}
+	return true, false, nil
+}
+
+// chromeUIKeyNVDA is chromeUINVDAKey for Chrome's find bar or context menu,
+// whichever is open, with a.mu held.
+func chromeUIKeyNVDA(a *announcer, st *nvdaState, k key, repeats int) (decided, handled bool, msg *string) {
+	if fb := st.findBar; fb != nil {
+		return chromeUINVDAKey(k, "Chrome's find bar", "the field", func(cmd reportCommand) string {
+			return jsDialogReport(a, fb.field, cmd, repeats)
+		})
+	}
+	m := st.chromeMenu
+	return chromeUINVDAKey(k, "Chrome's context menu", "the menu", func(cmd reportCommand) string {
+		const what = "Chrome's context menu"
+		if modeOf(st) == action.NVDAModeSleep {
+			return "NVDA is asleep: it reported nothing, and " + what + " is still open."
+		}
+		if cmd == reportClipboard {
+			onDemand(st, func() { reportClipboardText(a, repeats) })
+			return "NVDA reported this in " + what + "; nothing changed, and the key didn't reach the page."
+		}
+		return nvdaWindowReport(a, nvdaWindow{what: what, fe: chromeMenuElement(m)}, cmd, repeats)
+	})
+}
+
+// sayChromeUIAgain says the find bar or the context menu's item as focus
+// comes back to it from one of NVDA's own windows (returnToDocument).
+func sayChromeUIAgain(a *announcer, st *nvdaState) {
+	if st.findBar != nil {
+		st.findBar.field.last = nil
+		sayJSDialogControl(a, st.findBar.field)
+		return
+	}
+	sayChromeMenuItem(a, st.chromeMenu, nil)
+}

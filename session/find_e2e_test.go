@@ -140,15 +140,18 @@ func TestE2EFind(t *testing.T) {
 
 // The find keys are browse mode's: in focus mode NVDA has no command for
 // them, so the page gets them without the NVDA key (NVDA+Control+F is
-// Control+F), and the dialog takes no keys of the page's while it is open.
+// Control+F), which then opens Chrome's find bar (chromeui.go), as NVDA says;
+// Escape closes it. The dialog takes no keys of the page's while it is open.
 func TestE2EFindFocusMode(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/doc")
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	b.active.Evaluate(`() => window.keys.splice(0)`)
-	if nvda, _, results := browseStep(t, b, press("NVDA+Control+F")); len(nvda) != 0 || len(results) != 1 || results[0] != nvdaUnbound {
+	if nvda, _, results := browseStep(t, b, press("NVDA+Control+F")); strings.Join(nvda, "|") != "Find|edit|blank" || len(results) != 1 ||
+		!strings.HasPrefix(results[0], nvdaUnbound+" Chrome opened its find bar") || !findBarFocused(b) {
 		t.Errorf("NVDA+Control+F in focus mode: NVDA %q, results %q", nvda, results)
 	}
+	browseStep(t, b, press("Escape"))
 	if v, err := b.active.Evaluate(`() => window.keys.join(",")`); err != nil || !strings.EqualFold(fmt.Sprint(v), "Control,f") {
 		t.Errorf("NVDA+Control+F in focus mode: the page got %v (%v), want Control+F", v, err)
 	}

@@ -863,6 +863,44 @@ Command+T and so on are not performed (they still go to the page). The result sa
 address bar (…)`, `Chrome went to "Spaces" (…) from its address bar.`). `Blind()` can so open an address as an NVDA user
 does: Control+L, type it, Enter.
 
+Chrome's find bar and its native context menu are simulated too, on Windows, as NVDA reads them (`session/chromeui.go`).
+What they expose that the chromium reference doesn't hold (no `chrome/browser/ui` sources, no `IDS_` strings) is kept in
+one table there (`chromeUIWords`, `chromeMenus`), low to medium confidence. **The find bar:** Control+F (in focus mode,
+in browse mode, which doesn't bind it, and as NVDA+Control+F in focus mode, which reaches Chrome as Control+F) opens it:
+a native text field, simulated as the address bar is, holding the last search all selected; NVDA says "Find", "edit",
+then "selected <text>" (or "blank"). Typing is echoed and searches the page as it goes (the top document's rendered text,
+case-insensitive, whitespace runs as one space, from the top; the active match scrolled into view), and NVDA hears the
+match count label's accessible name as it changes, "1 of 3" (shown "1/3") or "No results", as Chrome's live region
+changed event makes it say it (`event_liveRegionChange`); a count that doesn't change isn't said again. Enter, F3 and
+Control+G go to the next match, Shift+Enter, Shift+F3 and Control+Shift+G to the previous one, wrapping; with the bar
+closed those keys open it and search its text again. Escape closes it as Chrome ends the find session: an element
+holding the match that can take focus (a link) is focused, heard as any focus change; otherwise the match is left as the
+page's selection and NVDA speaks focus returning to the document ("<title> document" and the cursor's line in browse
+mode). The page gets no keys while the bar has focus; NVDA's keys there are focus mode's, its report commands report
+the field, as in the address bar. Tab (its Previous, Next and Close buttons), frames, text in fields and highlighting
+aren't simulated; a click, `goTo`, the tab actions and Chrome's other focus keys close the bar silently. The page can
+cancel Control+F, F3 and Control+G with `preventDefault`, as Chrome lets it. **The context menu:** the Applications key
+(Shift too) and Shift+F10 reach the page (in browse mode after NVDA focuses the element at its cursor; see Keys passed
+through), and Chromium fires its `contextmenu` event. When neither that event nor the key's keydown is cancelled,
+Chrome's menu opens for what is focused: a link's (Open link in new tab, … Inspect), a text field's (Emoji, Undo, Redo,
+Cut, Copy, Paste, Paste as plain text, Select all, Inspect), a selection's (Copy, Print..., Inspect) or the page's
+(Back, Forward, Reload, Save as..., Print..., Cast..., Search with Google Lens, View page source, Inspect). Focus enters
+it on its first enabled item (Back and Forward need history, Cut and Copy a selection in the field, the Pastes text on
+the clipboard), and NVDA cancels its speech (`event_focusEntered`, as for any menu: what it said before in the action
+is cut off), then says the item as a focused menu item: its name, with the accelerator Chrome shows ("Back Alt plus Left
+Arrow"), and its access key ("B"). Up and Down arrow move between the enabled items, wrapping, Home and End go to the
+first and last, an item's underlined letter chooses it (or moves among those sharing it), Enter chooses the selected
+item, and Escape closes the menu: focus goes back where it was, NVDA saying it as focus returning to the document, the
+mode kept. The renderer's late focus event for the element browse mode just focused, which before NVDA 2027.2 took
+focus back from the menu, bouncing back to browse mode (#18670), doesn't: focus stays in the menu, as with 2027.2.
+Back, Forward and Reload do what the keys do; Copy copies the field's or the page's selection (a trusted copy event,
+NVDA+C then reads it); Paste fires the page's `paste` event and, unless it is cancelled, inserts the clipboard's text;
+Open link in new tab opens the link in a background tab, the page keeping focus. The other items close the menu, and
+the result says they aren't simulated and what Chrome would do. A page that cancels `contextmenu` gets no Chrome menu,
+only its own, heard as any change; the result says which happened. While the menu is open every key goes to it; NVDA's
+report commands report the item. VoiceOver hears none of the find bar or the menu, the Mac's Command+F and Command+G
+aren't performed (they still go to the page), and VO+Shift+M still only sends the page's `contextmenu` event.
+
 **VoiceOver's keys** (`session/voiceover.go`). VoiceOver's modifier is written `VO+` (Control+Option on a Mac), parsed
 apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`; `Command+` (or `Cmd+`) is the Mac's Command key (`VO+Command+H`). A `VO+` key
 never reaches NVDA or the page. VoiceOver is on only while NVDA is in `Focus` (see above): in any other mode a `VO+` key
@@ -2626,7 +2664,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **Keys passed through** (browseMode's `passThrough`): Control+Enter, Shift+Enter, Control+Shift+Enter, Alt+Enter,
   the Applications key (Shift too) and Shift+F10 reach the page after NVDA focuses the focusable element at its cursor
   (not an application, dialog or embedded object), silently as the focus is at its cursor, so a shortcut or context
-  menu acts on what the cursor is on. NVDA stays in browse mode.
+  menu acts on what the cursor is on. NVDA stays in browse mode. When the page doesn't cancel the `contextmenu` event
+  the Applications key or Shift+F10 fires, Chrome's own context menu then opens (see Chrome's own keys).
 - **Single letter navigation** (NVDA+Shift+Space, in browse mode; browseMode's `toggleSingleLetterNav`): turned off
   ("Single letter navigation off"), character keys reach the page, as NVDA's `getAlternativeScript` passes them on:
   a single-character key or Space, with no modifier but Shift (NVDA's `isCharacter`). That covers the quick navigation
@@ -2778,7 +2817,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     simulated there; none of these keys reaches the page.
 - **Find** (NVDA+Control+F, NVDA+F3, NVDA+Shift+F3; cursorManager's `FindDialog` and `doFindText`), in browse mode
   only, as the scripts are browse mode's (in focus mode NVDA has no command for them, so they reach the page without
-  the NVDA key: NVDA+Control+F is Control+F there; see below):
+  the NVDA key: NVDA+Control+F is Control+F there, which opens Chrome's find bar; see below and Chrome's own keys):
   - **The dialog:** NVDA's own, so keys go to it, not the page, but for NVDA's global commands, which run there as in the
     Elements List (NVDA+T says "Find"; NVDA+Up arrow the field's text, NVDA+Shift+Up arrow its selection, "terms
     selected" as it opens). Its controls, in tab order: the "Type the text you
@@ -2903,7 +2942,7 @@ description, NVDA+Control+F2):
   through: NVDA+V, NVDA+Control+F, NVDA+F3, NVDA+Shift+F3, NVDA+F5, NVDA+Shift+F10, NVDA+Shift+Space, the
   NVDA+Control+Alt+arrows table reading keys): NVDA keeps only the NVDA key, which it never passes on, and the rest
   reaches the page. NVDA+H in a focused text field types "h", echoed as any typed character (NVDA+4 on, after the key's
-  name, "NVDA+h"), and NVDA+Control+F reaches the page as Control+F. It cuts NVDA's speech off as any key does, and in
+  name, "NVDA+h"), and NVDA+Control+F reaches the page as Control+F, which opens Chrome's find bar. It cuts NVDA's speech off as any key does, and in
   browse mode it isn't kept from the page: with the NVDA key it isn't a character. VoiceOver hears the key reaching the
   page as any page key (its echo of the "h"). In sleep mode, NVDA+ keys reach the page the same way.
 - NVDA's own windows (the Elements List, the Find dialog and its message box, the settings dialog, browseable messages,

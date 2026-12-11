@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.261.0] - 2026-12-11
+
+### Added
+- Chrome's find bar and its native context menu, as NVDA reads them on Windows (`session/chromeui.go`). Until now Control+F reached the page as a plain key and nothing happened, and the Applications key and Shift+F10 only reached the page: a blind NVDA user heard silence where they expect Chrome's UI, and an agent couldn't tell whether a page's own context menu suppresses Chrome's or coexists with it
+  - `press` performs Control+F (IDC_FIND), F3 / Control+G (next match) and Shift+F3 / Control+Shift+G (previous), none reserved: the page can cancel them, as in Chrome. NVDA+Control+F in focus mode, which reaches the page as Control+F, opens the find bar too. The bar is a native text field simulated with the JavaScript prompt's field machinery (`jsFieldKey`): NVDA says "Find", "edit" and the last search, "selected …" (or "blank"); typing is echoed and searches the page as it goes, and NVDA hears the match count label's accessible name as it changes ("1 of 3", shown "1/3", or "No results"), as Chrome's live region changed event has it (`event_liveRegionChange`). Enter / F3 / Control+G go to the next match, Shift+Enter / Shift+F3 / Control+Shift+G to the previous, wrapping. Escape closes it as Chrome ends the find session: the match left as the page's selection (or a focusable element holding it, a link, focused), NVDA speaking focus back in the document. The page gets no keys meanwhile, NVDA's keys are focus mode's and its report commands report the field. Searching covers the top document's rendered text only, without highlighting
+  - The Applications key (Shift too) and Shift+F10 (browse mode still focusing the element at its cursor first) open Chrome's context menu when the page cancels neither the key's keydown nor the `contextmenu` event Chromium fires: a link's, a text field's, a selection's or the page's menu, its first enabled item focused. Focus entering the menu cancels NVDA's speech (`event_focusEntered`), and NVDA says the item as a focused menu item: its name with the accelerator Chrome shows, then its access key ("Back Alt plus Left Arrow", "B"). Arrows, Home, End, access letters, Enter and Escape work; Escape gives focus back where it was, NVDA speaking it as focus returning to the document, without bouncing back to browse mode from the menu (NVDA 2027.2, #18670). Back, Forward, Reload, Copy, Paste and Open link in new tab (a background tab) do what Chrome does; the other items close the menu and say they aren't simulated. A page that cancels `contextmenu` gets no Chrome menu, and the result says so
+  - Chrome's strings (the find bar's name, the match count's wording, the menu items, mnemonics and accelerators) aren't in the chromium reference: they are low to medium confidence, kept in one table (`chromeUIWords`, `chromeMenus`)
+  - VoiceOver doesn't change: it hears nothing of the find bar or the menu, the Mac's Command+F and Command+G aren't bound, and VO+Shift+M still only sends the page's `contextmenu` event
+- `TestBrowserKey` (the new keys, near misses, the Mac's find keys unmatched), `TestChromeUI` (the menus' table, enabled items, NVDA's menu item and find bar speech, the menu's keys, NVDA's keys there), `TestOneKeyPassThrough`, `TestInputHelp`, and the new `TestE2EChromeFindBar` (Control+F, typing, the match count, F3, Enter, Shift+F3, Control+Shift+G, Escape leaving the match selected, the last search shown again, NVDA+Control+F in focus mode) and `TestE2EChromeContextMenu` (Shift+F10 on a link, the arrows, Escape back in browse mode, the Applications key and Open link in new tab, a page cancelling `contextmenu` getting no menu) cover it; `TestE2EPassThroughKeys` and `TestE2EFindFocusMode` now expect Chrome's menu and find bar. The README and `agent/SCREEN_READER.md` are updated
+
 ## [0.260.0] - 2026-12-11
 
 ### Added
@@ -3287,6 +3297,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.261.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.260.0...v0.261.0
 [0.260.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.259.0...v0.260.0
 [0.259.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.258.0...v0.259.0
 [0.258.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.257.0...v0.258.0

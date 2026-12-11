@@ -93,6 +93,7 @@ func omniboxLock(b *Browser) (*announcer, func()) {
 // Already there, the field is selected all again, which NVDA speaks as a
 // selection change.
 func focusOmnibox(b *Browser, verb string) string {
+	closeChromeUI(b) // the find bar or the context menu: focus moves on (see chromeui.go)
 	a, unlock := omniboxLock(b)
 	defer unlock()
 	st := a.nvda
@@ -120,8 +121,10 @@ func focusOmnibox(b *Browser, verb string) string {
 
 // leaveOmnibox takes focus out of Chrome's address bar, if it has it. With
 // speak, focus goes back to the page, which NVDA speaks as focus returning
-// to its document; otherwise what moved focus is heard on its own.
+// to its document; otherwise what moved focus is heard on its own. Chrome's
+// find bar and context menu close silently too (see chromeui.go).
 func leaveOmnibox(b *Browser, speak bool) {
+	closeChromeUI(b)
 	if !omniboxFocused(b) {
 		return
 	}
@@ -174,41 +177,12 @@ func paneCommand(b *Browser, c browserKeyCmd) string {
 // report the field, NVDA+Space finds no browse mode document, NVDA's other
 // commands aren't simulated there, an NVDA key with no command loses its
 // NVDA key, and any other key goes on to the field (focus mode: no browse
-// mode command, no quick navigation).
+// mode command, no quick navigation). It is chromeUINVDAKey (chromeui.go),
+// which the find bar and the context menu share.
 func omniboxNVDAKey(a *announcer, st *nvdaState, k key, repeats int) (decided, handled bool, msg *string) {
-	say := func(s string) (bool, bool, *string) { return true, true, &s }
-	if _, settings := settingsPanelKey(k); settings || jsDialogGlobal(k) {
-		return false, false, nil
-	}
-	if k.nvda && !k.shift && !k.ctrl && !k.alt && !k.meta {
-		switch k.base {
-		case "1", "F2":
-			return false, false, nil
-		case "Space":
-			return say("NVDA found no browse mode document: focus is in Chrome's address bar, outside the page, so NVDA+Space did nothing, and the key didn't reach the field.")
-		}
-	}
-	if gestureID(k) == gestureID(parseKey("NVDA+control+s")) {
-		return false, false, nil
-	}
-	switch cmd := reportCommandOf(k); cmd {
-	case reportNone:
-	case reportTitle:
-		return false, false, nil // the window's title, the page's as in the document
-	case reportLine, reportSelection, reportFocus, reportClipboard:
-		return say(jsDialogReport(a, st.omnibox.field, cmd, repeats))
-	default:
-		return say("Chrome's address bar has focus: that NVDA command isn't simulated there. Nothing happened, and the key didn't reach the field.")
-	}
-	numpad := strings.HasPrefix(strings.ToLower(k.base), "numpad") && !k.numLock
-	if (k.nvda || numpad) && nvdaBinds(k, false) {
-		return say("Chrome's address bar has focus: that NVDA command isn't simulated there. Nothing happened, and the key didn't reach the field.")
-	}
-	if k.nvda {
-		s := nvdaUnbound
-		return true, false, &s
-	}
-	return true, false, nil
+	return chromeUINVDAKey(k, "Chrome's address bar", "the field", func(cmd reportCommand) string {
+		return jsDialogReport(a, st.omnibox.field, cmd, repeats)
+	})
 }
 
 // omniboxKey handles key, which NVDA let through (result, nil for nothing
@@ -302,9 +276,10 @@ func omniboxKey(b *Browser, key string, result *string) (*string, error) {
 	return report("Chrome's address bar has focus: that key isn't simulated there, so nothing happened.")
 }
 
-// typeIntoOmnibox types text into Chrome's address bar, key by key as
-// presses (NVDA's input help and the like still have them first); what
-// comes after an Enter that left it goes on as usual.
+// typeIntoOmnibox types text into Chrome's address bar, or its find bar or
+// context menu (see chromeui.go), key by key as presses (NVDA's input help
+// and the like still have them first); what comes after an Enter or Escape
+// that left it goes on as usual.
 func typeIntoOmnibox(b *Browser, t action.Type, text string) (*string, error) {
 	var msgs []string
 	add := func(m *string) {
@@ -320,7 +295,7 @@ func typeIntoOmnibox(b *Browser, t action.Type, text string) (*string, error) {
 		return &j
 	}
 	for i, r := range text {
-		if !omniboxFocused(b) {
+		if !chromeTakesKeys(b) {
 			m, err := perform(b, action.Action{Type: t, Data: action.Typing{Text: text[i:]}})
 			if err != nil {
 				return nil, err

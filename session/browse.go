@@ -265,6 +265,12 @@ type nvdaState struct {
 	jsDialog *jsDialog
 	// omnibox is Chrome's address bar while it has focus (see omnibox.go).
 	omnibox *omnibox
+	// findBar is Chrome's find bar while it has focus, chromeMenu its open
+	// context menu, and chromeFindText the find bar's last search, which it shows
+	// again as it opens (see chromeui.go).
+	findBar        *findBar
+	chromeMenu     *chromeMenu
+	chromeFindText string
 	// typingBurst is set while the type action types its second character
 	// on: keys come within NVDA's timers then (the Elements List's
 	// type-ahead search), as an agent's separate presses never do.
@@ -1716,6 +1722,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// omnibox.go): focus mode's keys, NVDA's report commands reporting it.
 	if st.omnibox != nil {
 		if decided, ok, msg := omniboxNVDAKey(a, st, k, repeats); decided {
+			return ok, msg, nil
+		}
+	}
+	// So are Chrome's find bar and context menu (see chromeui.go).
+	if st.findBar != nil || st.chromeMenu != nil {
+		if decided, ok, msg := chromeUIKeyNVDA(a, st, k, repeats); decided {
 			return ok, msg, nil
 		}
 	}
