@@ -143,6 +143,11 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		resetVORepeats(b) // likewise VoiceOver's (VO-W-W)
 	}
 	noteTabKey(b, isPress && parseKey(press.Key).base == "Tab") // VoiceOver's Tab auto-interact (vonav.go)
+	// Focus moving into the page or to another tab leaves Chrome's address bar
+	// (see omnibox.go).
+	if leavesOmnibox(a.Data) {
+		leaveOmnibox(b, false)
+	}
 
 	switch d := a.Data.(type) {
 	case action.Click:
@@ -194,6 +199,9 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		}
 		if voTakesTyping(b) {
 			return typeThroughVoiceOverKeys(b, text) // VoiceOver's Find or label field, or single-key Quick Nav
+		}
+		if omniboxFocused(b) {
+			return typeIntoOmnibox(b, a.Type, text) // Chrome's address bar has the keys (omnibox.go)
 		}
 		if !nvdaTakesKeys(b) {
 			return nil, typeInField(b, text)
@@ -260,6 +268,10 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		pressed, echoKey = commandAsMeta(pressed), commandAsMeta(echoKey)
 		if c, ok := browserKey(pressed); ok {
 			return pressBrowserKey(b, c, pressed, echoKey, result)
+		}
+		// Chrome's address bar, focused, has the other keys (see omnibox.go).
+		if omniboxFocused(b) {
+			return omniboxKey(b, echoKey, result)
 		}
 		return result, pressInField(b, echoKey, func() error { return keyboard.Press(pressed) })
 	case action.Wait:

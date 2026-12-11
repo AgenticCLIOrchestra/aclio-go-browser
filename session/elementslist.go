@@ -572,8 +572,16 @@ func closeElementsList(a *announcer, buf *vbuf, d *elementsList, button listCont
 // from its dialog: in browse mode the document ("<title> document") and the
 // cursor's line (event_treeInterceptor_gainFocus), else the focused element,
 // or the document when nothing in it has focus, with its text (doctext.go).
+// With Chrome's address bar focused, focus goes back to it instead, which
+// NVDA says as a focus change (see omnibox.go).
 func returnToDocument(a *announcer, buf *vbuf) {
 	st := a.nvda
+	if st.omnibox != nil {
+		// Focus goes back to Chrome's address bar, outside the document
+		// (see omnibox.go).
+		sayOmniboxAgain(a, st.omnibox)
+		return
+	}
 	if modeOf(st) == action.NVDAModeFocus && a.last != nil {
 		sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), a.last, nil)...)
 		return

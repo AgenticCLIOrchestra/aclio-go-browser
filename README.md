@@ -837,6 +837,32 @@ scroll mode has them; Command+A is not taken by press (on a Mac host it stays th
 the same as for the Windows keys: VoiceOver's page load ("<title>", "HTML content") or tab switch, and NVDA's page load
 or tab switch, NVDA binding none of them. `Blind()`, which has no `goTo`, can so go back, forward and reload.
 
+Chrome's Windows keys that take focus out of the page or open a tab are performed as well (`session/omnibox.go`; the
+chromium reference lacks `accelerator_table.cc`, so they are Chrome's documented shortcuts): Control+L and Alt+D focus
+the address bar, F6 / Shift+F6 go between the address bar and the page (the only panes simulated: no bookmarks bar or
+toolbar), Control+T opens a new tab on the New Tab page (about:blank here) with focus in its address bar,
+Control+Shift+T reopens the tab closed last (its address, at the end, without its history), and Alt+Home goes to the
+home page, taken as the New Tab page, focus in the address bar. Control+N and Control+Shift+N would open a window, which
+isn't simulated: the result says so. Control+T, Control+Shift+T, Control+N and Control+Shift+N are reserved; the page
+can cancel Control+L, Alt+D, F6 and Alt+Home. The address bar is one native text field holding the page's address
+(empty on the New Tab page), simulated with the JavaScript `prompt()` field's machinery (`jsFieldKey`,
+`jsFieldCaret`). Focusing it selects all of it, and NVDA says "Address and search bar" (Chromium's name,
+`ax_node_position_unittest.cc`), "edit", then "selected <url>" (`speech.getPreselectedTextSpeech`). Typing, Backspace,
+Delete and the caret keys are echoed with NVDA's usual editing speech, and the page gets none of the keys. Enter goes
+to the address with `goTo`'s rules (`action.ValidateURL`: http(s), `about:blank`, or relative to the page; anything else
+would be a search, not simulated, and focus stays), heard as `goTo`'s page load. Escape restores the page's address,
+selected; with nothing to restore, Escape (like F6) gives focus back to the page, which NVDA speaks as focus returning to
+its document ("<title> document" and the cursor's line in browse mode), as after its own windows. There is no browse mode
+document in the address bar, so NVDA's keys are focus mode's (no browse mode commands, no quick navigation), though the
+mode NVDA reports for the page is kept for focus coming back; its report commands (NVDA+Tab, NVDA+Up arrow,
+NVDA+Shift+Up arrow) report the field, and its global commands that don't look at the page work as anywhere. In input
+help these keys are only named; passed through (NVDA+F2) and asleep they reach Chrome as its other keys. A click,
+`goTo`, the tab actions and Chrome's history and tab keys leave the address bar silently, what they do being heard as
+usual. VoiceOver hears nothing of the address bar, only the page load that follows Enter; the Mac's Command+L,
+Command+T and so on are not performed (they still go to the page). The result says what happened (`Chrome focused its
+address bar (…)`, `Chrome went to "Spaces" (…) from its address bar.`). `Blind()` can so open an address as an NVDA user
+does: Control+L, type it, Enter.
+
 **VoiceOver's keys** (`session/voiceover.go`). VoiceOver's modifier is written `VO+` (Control+Option on a Mac), parsed
 apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`; `Command+` (or `Cmd+`) is the Mac's Command key (`VO+Command+H`). A `VO+` key
 never reaches NVDA or the page. VoiceOver is on only while NVDA is in `Focus` (see above): in any other mode a `VO+` key

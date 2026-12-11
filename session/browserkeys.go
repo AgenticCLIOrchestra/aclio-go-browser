@@ -10,7 +10,11 @@ import (
 	"github.com/mxschmitt/playwright-go"
 )
 
-// Chrome's own keys on Windows: back and forward, reload, and the tab keys.
+// Chrome's own keys on Windows: back and forward, reload, the tab keys, and
+// the keys that move focus out of the page or open a tab: Control+L, Alt+D
+// and F6 / Shift+F6 (its address bar, see omnibox.go), Control+T (a new
+// tab), Control+Shift+T (the last closed tab again) and Alt+Home (the home
+// page); Control+N and Control+Shift+N (a new window) aren't simulated.
 // NVDA binds none of them, in any mode (nvdaGlobalCommandDocs,
 // nvdaBrowseCommandDocs), so they go through it to Chrome, which performs
 // them itself (chrome/browser/ui/accelerator_table.cc's kAcceleratorMap).
@@ -27,9 +31,14 @@ import (
 // reserved keys never reach the page (BrowserCommandController::
 // IsReservedCommandOrKey, accelerator_table.cc's kReservedCommandIds:
 // IDC_CLOSE_TAB (Control+W, Control+F4), IDC_SELECT_NEXT_TAB, IDC_SELECT_PREVIOUS_TAB,
-// IDC_CYCLE_TO_NEXT_TAB and IDC_CYCLE_TO_PREV_TAB among them; not
-// IDC_BACK, IDC_FORWARD, IDC_RELOAD, IDC_RELOAD_BYPASSING_CACHE,
-// IDC_SELECT_TAB_0 … 7 or IDC_SELECT_LAST_TAB).
+// IDC_CYCLE_TO_NEXT_TAB, IDC_CYCLE_TO_PREV_TAB, IDC_NEW_TAB, IDC_RESTORE_TAB,
+// IDC_NEW_WINDOW and IDC_NEW_INCOGNITO_WINDOW among them; not IDC_BACK,
+// IDC_FORWARD, IDC_RELOAD, IDC_RELOAD_BYPASSING_CACHE, IDC_SELECT_TAB_0 …
+// 7, IDC_SELECT_LAST_TAB, IDC_FOCUS_LOCATION, IDC_FOCUS_NEXT_PANE,
+// IDC_FOCUS_PREVIOUS_PANE or IDC_HOME). The chromium reference doesn't hold
+// accelerator_table.cc, so the address bar, new tab and home keys are
+// Chrome's documented Windows shortcuts (medium confidence). With focus in
+// the address bar the page sees no key at all.
 //
 // Chrome's Mac keys are here too, for the VoiceOver user (VoiceOver runs on
 // macOS, with Chrome's Mac keys): Command+[ / Command+] (back / forward),
@@ -64,6 +73,14 @@ const (
 	cmdSelectTab                                   // IDC_SELECT_TAB_0 … 7
 	cmdLastTab                                     // IDC_SELECT_LAST_TAB
 	cmdCloseTab                                    // IDC_CLOSE_TAB
+	cmdFocusLocation                               // IDC_FOCUS_LOCATION
+	cmdNextPane                                    // IDC_FOCUS_NEXT_PANE
+	cmdPrevPane                                    // IDC_FOCUS_PREVIOUS_PANE
+	cmdNewTab                                      // IDC_NEW_TAB
+	cmdRestoreTab                                  // IDC_RESTORE_TAB
+	cmdHome                                        // IDC_HOME
+	cmdNewWindow                                   // IDC_NEW_WINDOW
+	cmdNewIncognito                                // IDC_NEW_INCOGNITO_WINDOW
 )
 
 // browserKeyCmd is what a browser key does: its command, and for
@@ -84,7 +101,7 @@ type browserKeyCmd struct {
 // keydown can't cancel it (kReservedCommandIds).
 func (c browserKeyCmd) reserved() bool {
 	switch c.cmd {
-	case cmdNextTab, cmdPrevTab, cmdCloseTab:
+	case cmdNextTab, cmdPrevTab, cmdCloseTab, cmdNewTab, cmdRestoreTab, cmdNewWindow, cmdNewIncognito:
 		return true
 	}
 	return false
@@ -96,7 +113,11 @@ func (c browserKeyCmd) reserved() bool {
 // Control+Tab / Control+PageDown and Control+Shift+Tab / Control+PageUp
 // (next / previous tab), Control+1 … 8 (that tab), Control+9 (the last
 // tab) and Control+W or Control+F4 (close the tab); also Shift+F5 (reload
-// ignoring the cache). Control+Numpad1 … 9 aren't here: with Num Lock off
+// ignoring the cache); Control+L and Alt+D (focus the address bar), F6 and
+// Shift+F6 (the next / previous pane: the address bar or the page),
+// Control+T (a new tab), Control+Shift+T (reopen the last closed tab),
+// Alt+Home (the home page), Control+N and Control+Shift+N (a new window, an
+// Incognito one). Control+Numpad1 … 9 aren't here: with Num Lock off
 // (as the session starts) the numpad sends End, arrow keys and so on, which
 // Chrome doesn't bind, and with it on numLockPress already turns them into
 // Control+1 … 9. The Mac's Command keys (Meta, or Command / Cmd) are
@@ -117,15 +138,25 @@ func browserKey(s string) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdBack, wordMove: true}, true
 		case "arrowright":
 			return browserKeyCmd{cmd: cmdForward, wordMove: true}, true
+		case "d", "keyd":
+			return browserKeyCmd{cmd: cmdFocusLocation}, true
+		case "home":
+			return browserKeyCmd{cmd: cmdHome}, true
 		}
 	case k.alt:
 	case !k.ctrl && !k.shift:
-		if base == "f5" {
+		switch base {
+		case "f5":
 			return browserKeyCmd{cmd: cmdReload}, true
+		case "f6":
+			return browserKeyCmd{cmd: cmdNextPane}, true
 		}
 	case !k.ctrl && k.shift:
-		if base == "f5" { // Shift+F5
+		switch base {
+		case "f5": // Shift+F5
 			return browserKeyCmd{cmd: cmdReloadIgnoreCache}, true
+		case "f6":
+			return browserKeyCmd{cmd: cmdPrevPane}, true
 		}
 	case k.ctrl && k.shift:
 		switch base {
@@ -133,11 +164,21 @@ func browserKey(s string) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdReloadIgnoreCache}, true
 		case "tab":
 			return browserKeyCmd{cmd: cmdPrevTab}, true
+		case "t", "keyt":
+			return browserKeyCmd{cmd: cmdRestoreTab}, true
+		case "n", "keyn":
+			return browserKeyCmd{cmd: cmdNewIncognito}, true
 		}
 	case k.ctrl:
 		switch base {
 		case "r", "keyr":
 			return browserKeyCmd{cmd: cmdReload}, true
+		case "l", "keyl":
+			return browserKeyCmd{cmd: cmdFocusLocation}, true
+		case "t", "keyt":
+			return browserKeyCmd{cmd: cmdNewTab}, true
+		case "n", "keyn":
+			return browserKeyCmd{cmd: cmdNewWindow}, true
 		case "f5":
 			return browserKeyCmd{cmd: cmdReloadIgnoreCache}, true
 		case "tab", "pagedown":
@@ -229,7 +270,8 @@ func commandAsMeta(s string) string {
 // pressBrowserKey performs browser key c, pressed as key (echoKey: as NVDA
 // echoes it in a field), after NVDA let it through with result (nil for
 // nothing to say). A key the page can cancel goes to the page first, and
-// Chrome acts only when its keydown wasn't cancelled.
+// Chrome acts only when its keydown wasn't cancelled; with focus in Chrome's
+// address bar the page doesn't see it.
 func pressBrowserKey(b *Browser, c browserKeyCmd, key, echoKey string, result *string) (*string, error) {
 	report := func(msg string) (*string, error) {
 		if result != nil {
@@ -237,7 +279,7 @@ func pressBrowserKey(b *Browser, c browserKeyCmd, key, echoKey string, result *s
 		}
 		return &msg, nil
 	}
-	if !c.reserved() {
+	if !c.reserved() && !omniboxFocused(b) {
 		page := b.active
 		var kd keydownSeen
 		if err := pressInField(b, echoKey, func() error {
@@ -289,6 +331,10 @@ func (c browserKeyCmd) verb() string {
 		return fmt.Sprintf("switch to tab %d", c.tab)
 	case cmdLastTab:
 		return "switch to the last tab"
+	case cmdFocusLocation, cmdNextPane, cmdPrevPane:
+		return "focus its address bar"
+	case cmdHome:
+		return "go to its home page"
 	}
 	return "act"
 }
@@ -351,14 +397,29 @@ const keydownResultScript = `() => {
 // runBrowserCommand runs Chrome's command c on b and says what happened.
 func runBrowserCommand(b *Browser, c browserKeyCmd) (string, error) {
 	switch c.cmd {
+	case cmdFocusLocation:
+		return focusOmnibox(b, "focused its address bar"), nil
+	case cmdNextPane, cmdPrevPane:
+		return paneCommand(b, c), nil
+	case cmdNewWindow:
+		return "Chrome would open a new window (Control+N), which isn't simulated: nothing happened.", nil
+	case cmdNewIncognito:
+		return "Chrome would open a new Incognito window (Control+Shift+N), which isn't simulated: nothing happened.", nil
+	// The others, when they do something, take focus to the page or to
+	// another tab: out of the address bar, what follows heard as usual (see
+	// omnibox.go).
+	case cmdHome:
+		return goHome(b)
 	case cmdBack, cmdForward:
 		return goThroughHistory(b, c.cmd == cmdBack)
 	case cmdReload:
+		leaveOmnibox(b, false)
 		if _, err := b.active.Reload(); err != nil {
 			return "", err
 		}
 		return "Chrome reloaded " + pageName(b.active) + ".", nil
 	case cmdReloadIgnoreCache:
+		leaveOmnibox(b, false)
 		if err := reloadIgnoringCache(b.active); err != nil {
 			return "", err
 		}
@@ -383,6 +444,7 @@ func goThroughHistory(b *Browser, back bool) (string, error) {
 	if (back && index <= 0) || (!back && index >= count-1) {
 		return fmt.Sprintf("This tab's history has %s, so Chrome didn't go %s: nothing happened.", none, word), nil
 	}
+	leaveOmnibox(b, false)
 	if back {
 		_, err = page.GoBack()
 	} else {
@@ -442,15 +504,28 @@ func pageName(page playwright.Page) string {
 	return fmt.Sprintf("%q (%s)", strings.TrimSpace(title), page.URL())
 }
 
-// browserTabCommand runs one of Chrome's tab commands through switchTab and
-// closeTab, so the screen readers hear what tabSwitch and tabClose make
-// them say.
+// browserTabCommand runs one of Chrome's tab commands through switchTab,
+// closeTab and openTab, so the screen readers hear what tabSwitch, tabClose
+// and tabOpen make them say (Control+T then NVDA's speech for the new tab's
+// address bar).
 func browserTabCommand(b *Browser, c browserKeyCmd) (string, error) {
 	pages := b.context.Pages()
 	n := len(pages)
 	current := slices.Index(pages, b.active) + 1 // 1-based; 0 if not found
 	target := 0
 	switch c.cmd {
+	case cmdNewTab:
+		// A new tab at the end, on the New Tab page (about:blank here), with
+		// focus in its address bar (Browser::ShouldFocusLocationBarByDefault),
+		// which NVDA says.
+		leaveOmnibox(b, false)
+		if err := openTab(b); err != nil {
+			return "", err
+		}
+		processAnnouncements(b.announcer)
+		return focusOmnibox(b, fmt.Sprintf("opened a new tab, tab %d of %d, on its New Tab page (about:blank here), and focused its address bar", tabNumber(b), n+1)), nil
+	case cmdRestoreTab:
+		return restoreTab(b)
 	case cmdNextTab:
 		target = current%n + 1 // wrapping round to the first
 	case cmdPrevTab:
@@ -466,6 +541,7 @@ func browserTabCommand(b *Browser, c browserKeyCmd) (string, error) {
 		if n <= 1 {
 			return "This is the only tab: Chrome would close its window with it, which isn't simulated, so the tab stayed open and nothing happened.", nil
 		}
+		leaveOmnibox(b, false)
 		if err := closeTab(b, current); err != nil {
 			return "", err
 		}
@@ -474,10 +550,47 @@ func browserTabCommand(b *Browser, c browserKeyCmd) (string, error) {
 	if target == current {
 		return fmt.Sprintf("Tab %d of %d is already the active tab, so Chrome stayed on it: nothing happened.", current, n), nil
 	}
+	leaveOmnibox(b, false)
 	if err := switchTab(b, target); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("Chrome switched to tab %d of %d, %s.", target, n, pageName(b.active)), nil
+}
+
+// restoreTab reopens the tab closed last (IDC_RESTORE_TAB), as a new last
+// tab on its address, which NVDA hears load as goTo's page. Chrome would
+// put it back where it was, with its history; the simulation opens the
+// address alone.
+func restoreTab(b *Browser) (string, error) {
+	if len(b.closedTabs) == 0 {
+		return "No tab was closed in this session, so Chrome had none to reopen: nothing happened.", nil
+	}
+	url := b.closedTabs[len(b.closedTabs)-1]
+	b.closedTabs = b.closedTabs[:len(b.closedTabs)-1]
+	leaveOmnibox(b, false)
+	if err := openTab(b); err != nil {
+		return "", err
+	}
+	if url != "about:blank" {
+		if _, err := b.active.Goto(url); err != nil {
+			return "", err
+		}
+	}
+	n := len(b.context.Pages())
+	return fmt.Sprintf("Chrome reopened the tab closed last as tab %d of %d, %s.", tabNumber(b), n, pageName(b.active)), nil
+}
+
+// goHome goes to the home page (IDC_HOME) in the active tab: Chrome's
+// default, the New Tab page (about:blank here), where Chrome puts focus in
+// its address bar (Browser::ShouldFocusLocationBarByDefault), which NVDA
+// says after the page's load.
+func goHome(b *Browser) (string, error) {
+	leaveOmnibox(b, false)
+	if _, err := b.active.Goto("about:blank"); err != nil {
+		return "", err
+	}
+	processAnnouncements(b.announcer)
+	return focusOmnibox(b, "went to its home page, the New Tab page (about:blank here), and focused its address bar"), nil
 }
 
 // tabNumber is the active tab's 1-based position.

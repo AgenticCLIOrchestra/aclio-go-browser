@@ -144,6 +144,9 @@ type Browser struct {
 	// voiceOverNav are VoiceOver's Navigation settings (SetVoiceOverGrouping
 	// and the others; see vonav.go).
 	voiceOverNav voNavSettings
+	// closedTabs are the addresses of the tabs closed (closeTab), the last
+	// closed last, which Control+Shift+T reopens (see browserkeys.go).
+	closedTabs []string
 }
 
 // Engine reports which browser b is.

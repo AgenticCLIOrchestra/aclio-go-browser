@@ -1,0 +1,138 @@
+package session
+
+import (
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+)
+
+// Chrome's address bar (omnibox.go), as NVDA reads it: Control+L says
+// "Address and search bar", "edit", "selected <url>"; what is typed there is
+// echoed (no quick navigation, though the page is in browse mode), and Enter
+// goes to it, heard as goTo's page load; F6 goes back to the page, spoken as
+// focus returning to the document; Escape restores the address, and again
+// goes back; Control+T opens a new tab, its empty address bar focused, and
+// Control+W closes it; Control+Shift+T reopens it, Alt+Home goes to the New
+// Tab page, its address bar focused. VoiceOver, on in focus mode, hears none of the
+// address bar.
+func TestE2EAddressBar(t *testing.T) {
+	e2e(t)
+	srv := liveServer(t)
+	b := openAnnouncing(t, srv, "/blank")
+	browseStep(t, b, goTo(srv.URL+"/doc"))
+	if NVDAMode(b) != action.NVDAModeBrowse {
+		t.Fatalf("mode on /doc = %q, want browse", NVDAMode(b))
+	}
+
+	// NVDA speaks the address at its symbol level (some): "/" is "slash".
+	spoken := func(path string) string {
+		return "http: slash slash " + strings.TrimPrefix(srv.URL, "http://") + " slash " + strings.TrimPrefix(path, "/")
+	}
+	nvda, vo, results := browseStep(t, b, press("Control+L"))
+	if want := []string{"Address and search bar", "edit", "selected " + spoken("/doc")}; !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+		t.Errorf("Control+L: NVDA %q, VoiceOver %q, want NVDA %q", nvda, vo, want)
+	}
+	if len(results) != 1 || !strings.Contains(results[0], "Chrome focused its address bar") {
+		t.Errorf("Control+L: results %q", results)
+	}
+	if NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("in the address bar: mode %q, want the document's (browse) kept", NVDAMode(b))
+	}
+
+	// Typing replaces the selection, each character echoed; "h" is no
+	// quick navigation key here. The page doesn't get the keys.
+	nvda, _, _ = browseStep(t, b, typeKeys("h"))
+	if want := []string{"h", "selection removed"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("typing h: NVDA %q, want %q", nvda, want)
+	}
+	nvda, _, _ = browseStep(t, b, press("Backspace"))
+	if want := []string{"h"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("Backspace: NVDA %q, want %q", nvda, want)
+	}
+	nvda, vo, results = browseStep(t, b, typeKeys(srv.URL+"/spaces\n"))
+	// The echo, a character at a time, then /spaces read from the top as
+	// goTo has it.
+	load := []string{"Spaces", "Hello big world", "Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau", "upsilon phi chi psi omega.", "End."}
+	if i := slices.Index(nvda, "Spaces"); i < 1 || nvda[0] != "h" || !reflect.DeepEqual(nvda[i:], load) || len(vo) != 0 {
+		t.Errorf("typing the address and Enter: NVDA %q, VoiceOver %q, want the echo, then %q", nvda, vo, load)
+	}
+	if !strings.HasSuffix(b.active.URL(), "/spaces") || len(results) == 0 || !strings.Contains(results[len(results)-1], `Chrome went to "Spaces"`) {
+		t.Errorf("Enter: at %s, results %q", b.active.URL(), results)
+	}
+	if omniboxFocused(b) {
+		t.Errorf("after Enter, focus is still in the address bar")
+	}
+
+	// F6 there, F6 back: focus returning to the document, its title and
+	// the cursor's line (the last, where say all left it).
+	nvda, _, results = browseStep(t, b, press("F6"))
+	if want := []string{"Address and search bar", "edit", "selected " + spoken("/spaces")}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("F6: NVDA %q, want %q", nvda, want)
+	}
+	if len(results) != 1 || !strings.Contains(results[0], "Chrome focused its address bar (F6)") {
+		t.Errorf("F6: results %q", results)
+	}
+	nvda, _, results = browseStep(t, b, press("F6"))
+	if want := []string{"Spaces", "document", "End."}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("F6 back: NVDA %q, want %q", nvda, want)
+	}
+	if len(results) != 1 || !strings.Contains(results[0], "back to the page") || omniboxFocused(b) {
+		t.Errorf("F6 back: results %q", results)
+	}
+
+	// Alt+D, a character typed, Escape restores the address, Escape again
+	// goes back to the page.
+	browseStep(t, b, press("Alt+D"), typeKeys("x"))
+	nvda, _, results = browseStep(t, b, press("Escape"))
+	if want := []string{spoken("/spaces") + " selected"}; !reflect.DeepEqual(nvda, want) || !strings.Contains(results[0], "shows the page's address again") {
+		t.Errorf("Escape: NVDA %q, results %q, want %q", nvda, results, want)
+	}
+	nvda, _, _ = browseStep(t, b, press("Escape"))
+	if want := []string{"Spaces", "document", "End."}; !reflect.DeepEqual(nvda, want) || omniboxFocused(b) {
+		t.Errorf("Escape again: NVDA %q, want %q", nvda, want)
+	}
+
+	// VoiceOver on (NVDA in focus mode) hears nothing of the address bar.
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if _, vo, _ = browseStep(t, b, press("Control+l"), typeKeys("a"), press("Shift+F6")); len(vo) != 0 {
+		t.Errorf("VoiceOver heard the address bar: %q", vo)
+	}
+
+	// Control+T: a new tab, its empty address bar focused; Control+W
+	// closes it, back on the first tab.
+	nvda, vo, results = browseStep(t, b, press("Control+T"))
+	if want := []string{"Address and search bar", "edit", "blank"}; !reflect.DeepEqual(nvda, want) || len(vo) != 0 {
+		t.Errorf("Control+T: NVDA %q, VoiceOver %q, want NVDA %q", nvda, vo, want)
+	}
+	if len(b.context.Pages()) != 2 || tabNumber(b) != 2 || len(results) != 1 || !strings.Contains(results[0], "opened a new tab, tab 2 of 2") || !omniboxFocused(b) {
+		t.Errorf("Control+T: %d tabs, on tab %d, results %q", len(b.context.Pages()), tabNumber(b), results)
+	}
+	_, _, results = browseStep(t, b, press("Control+W"))
+	if len(b.context.Pages()) != 1 || len(results) != 1 || !strings.Contains(results[0], "Chrome closed tab 2; now on tab 1 of 1") || omniboxFocused(b) {
+		t.Errorf("Control+W: %d tabs, results %q", len(b.context.Pages()), results)
+	}
+
+	// Control+Shift+T reopens the tab closed last; Alt+Home goes to the New
+	// Tab page, focus in its empty address bar.
+	_, _, results = browseStep(t, b, press("Control+Shift+T"))
+	if len(b.context.Pages()) != 2 || tabNumber(b) != 2 || len(results) != 1 || !strings.Contains(results[0], "Chrome reopened the tab closed last as tab 2 of 2") {
+		t.Errorf("Control+Shift+T: %d tabs, on tab %d, results %q", len(b.context.Pages()), tabNumber(b), results)
+	}
+	browseStep(t, b, press("Control+W"))
+	nvda, _, results = browseStep(t, b, press("Alt+Home"))
+	if want := []string{"Address and search bar", "edit", "blank"}; len(nvda) < 3 || !reflect.DeepEqual(nvda[len(nvda)-3:], want) {
+		t.Errorf("Alt+Home: NVDA %q, want it to end with %q", nvda, want)
+	}
+	if b.active.URL() != "about:blank" || len(results) != 1 || !strings.Contains(results[0], "went to its home page") || !omniboxFocused(b) {
+		t.Errorf("Alt+Home: at %s, results %q", b.active.URL(), results)
+	}
+	browseStep(t, b, press("Escape"))
+
+	// Control+N isn't simulated, and says so.
+	if _, _, results = browseStep(t, b, press("Control+N")); len(results) != 1 || !strings.Contains(results[0], "isn't simulated") || len(b.context.Pages()) != 1 {
+		t.Errorf("Control+N: results %q", results)
+	}
+}

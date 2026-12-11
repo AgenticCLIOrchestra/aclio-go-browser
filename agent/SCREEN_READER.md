@@ -201,6 +201,23 @@ or the page's own key handler cancelled it: a page can cancel back,
 forward, reload and Control+1-9, not the other tab keys). You then hear
 the new page load, or the tab you are in, as after goTo or tabSwitch.
 
+Chrome's address bar works as on Windows: Control+L or Alt+D (or F6) puts
+focus in it, its address all selected, and NVDA says "Address and search
+bar", "edit", "selected" and the address. Type an address (typing replaces
+the selection; Backspace and the arrows edit it, echoed as in any field) and
+press Enter to go there, as with goTo: a full http(s) address, about:blank,
+or one relative to the page (anything else would be a search, which isn't
+simulated). Escape puts the page's address back; Escape again, or F6 (or
+Shift+F6), returns to the page, which NVDA reads as focus coming back to the
+document. While you are in the address bar, NVDA's browse mode keys and
+quick navigation keys don't work (it is not part of the page), and the page
+gets none of your keys. Control+T opens a new tab with focus in its empty
+address bar ("Address and search bar", "edit", "blank"), Control+Shift+T
+reopens the tab you closed last, and Alt+Home goes to the home page (an
+empty New Tab page, focus in the address bar). Control+N and Control+Shift+N
+(a new window) aren't simulated: the result says so. VoiceOver says nothing
+for the address bar; it hears the page that loads after Enter.
+
 Chrome's Mac keys work too, as for a VoiceOver user on a Mac (write Command
 as Meta): Meta+BracketLeft / Meta+BracketRight (Command+[ / Command+]) go
 back / forward, Meta+r reloads and Meta+Shift+r reloads ignoring the cache,
