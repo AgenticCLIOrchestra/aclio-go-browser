@@ -137,6 +137,12 @@ func screenReaderText(p preset.Preset) string {
 	if p.VoiceOverAutoSpeak {
 		text += "\n\n" + voiceOverAutoSpeakGuide
 	}
+	switch p.VoiceOverPageLoading {
+	case preset.VoiceOverPageLoadingPlayTone:
+		text += "\n\n" + voiceOverPageLoadingToneGuide
+	case preset.VoiceOverPageLoadingDoNothing:
+		text += "\n\n" + voiceOverPageLoadingOffGuide
+	}
 	if g := voiceOverPunctuationGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -279,6 +285,17 @@ headings, 12 links").`
 const voiceOverAutoSpeakGuide = `VoiceOver automatically speaks the webpage here: when a page loads, after its
 title, VoiceOver reads the page from the top as VO+A does, and its VoiceOver
 cursor ends on the last item read.`
+
+// voiceOverPageLoadingToneGuide and voiceOverPageLoadingOffGuide tell an
+// agent whose preset sets VoiceOver's "While a webpage loads" to Play Tone
+// or Do Nothing what it hears while a page loads, in place of the progress
+// the screen reader guide describes.
+const (
+	voiceOverPageLoadingToneGuide = `While a page loads, VoiceOver plays a tone here, "(sound: page loading tone)",
+about once a second, instead of saying how much has loaded.`
+	voiceOverPageLoadingOffGuide = `While a page loads, VoiceOver says nothing here: it doesn't say how much has
+loaded.`
+)
 
 // voiceOverPunctuationGuide tells an agent whose preset sets VoiceOver's
 // punctuation level to All or None, or to one of its custom punctuation

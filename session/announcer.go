@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/engine"
@@ -33,6 +34,9 @@ type announcer struct {
 	cdp  playwright.CDPSession  // on page
 	last *preset.FocusedElement // the element announced last, nil after focus was lost
 	said []preset.Announcement  // announced since the last TakeAnnouncements
+	// pageSince is when page became the active tab: a load that started
+	// before it went on in the background (voLoadProgress).
+	pageSince time.Time
 	// nvda is the simulated NVDA's state (mode, reading cursor), shared with
 	// the Browser; guarded by mu while a exists.
 	nvda *nvdaState
@@ -502,10 +506,66 @@ const announcerJS = `(() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', observeLive, { once: true });
   else observeLive();
   // The top document finishing loading (its load event), with whether an
-  // element has focus then, for Go (page load). A document the page side is
-  // installed in after it loaded didn't load now, so it queues nothing.
+  // element has focus then and how the load went (loadTiming), for Go (page
+  // load). A document the page side is installed in after it loaded didn't
+  // load now, so it queues nothing.
+  // The load's timing, from Navigation, Paint and Resource Timing, in ms
+  // since the navigation started (timeOrigin, epoch ms): when the response
+  // came (commit), DOMContentLoaded, the first contentful paint (0 for
+  // none), the load event, and each request's start and end, the document's
+  // own first (VoiceOver's load progress, pageload.go). null without
+  // Navigation Timing.
+  const ajaxStarts = [];
   if (window.top === window && document.readyState !== 'complete') {
-    window.addEventListener('load', () => push({ kind: 'load', json: JSON.stringify({ focused: !!focused() }) }), { once: true });
+    const of = window.fetch;
+    if (typeof of === 'function') {
+      // A Proxy keeps name, length and a native-looking toString.
+      window.fetch = new Proxy(of, {
+        apply(target, thisArg, args) {
+          ajaxStarts.push(performance.now());
+          return Reflect.apply(target, thisArg, args);
+        },
+      });
+    }
+    const os = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = new Proxy(os, {
+      apply(target, thisArg, args) {
+        ajaxStarts.push(performance.now());
+        return Reflect.apply(target, thisArg, args);
+      },
+    });
+  }
+  const loadTiming = () => {
+    try {
+      const nav = performance.getEntriesByType('navigation')[0];
+      if (!nav) return null;
+      const fcp = performance.getEntriesByType('paint').find((e) => e.name === 'first-contentful-paint');
+      const reqs = [[nav.startTime, nav.responseEnd, 1]];
+      // fetch and XHR still pending at the load event have no Resource Timing
+      // entry yet: they come from the starts noted above (ajaxStarts), a start
+      // taking the entry that began at it, if any, else counting as pending.
+      const spare = ajaxStarts.slice();
+      for (const r of performance.getEntriesByType('resource')) {
+        if (r.initiatorType === 'fetch' || r.initiatorType === 'xmlhttprequest') {
+          let at = -1;
+          spare.forEach((s, i) => { if (Math.abs(s - r.startTime) < 50 && (at < 0 || Math.abs(s - r.startTime) < Math.abs(spare[at] - r.startTime))) at = i; });
+          if (at >= 0) spare.splice(at, 1);
+          reqs.push([r.startTime, r.responseEnd, 1]);
+          continue;
+        }
+        reqs.push([r.startTime, r.responseEnd, (['navigation', 'script', 'link'].includes(r.initiatorType) || (r.initiatorType === 'css' && /\.(css|woff2?|ttf|otf)([?#]|$)/i.test(r.name)) || r.renderBlockingStatus === 'blocking') ? 1 : 0]);
+      }
+      for (const s of spare) reqs.push([s, 0, 1]);
+      return {
+        origin: performance.timeOrigin, commit: nav.responseStart, dcl: nav.domContentLoadedEventStart,
+        fcp: fcp ? fcp.startTime : 0, end: nav.loadEventStart, reqs,
+      };
+    } catch (e) {
+      return null;
+    }
+  };
+  if (window.top === window && document.readyState !== 'complete') {
+    window.addEventListener('load', () => push({ kind: 'load', json: JSON.stringify({ focused: !!focused(), timing: loadTiming() }) }), { once: true });
   }
   // The top document scrolling to a fragment's target (Blink's
   // scrolled-to-anchor), for Go (scrollanchor.go): a fragment navigation
@@ -955,8 +1015,12 @@ func processLocked(a *announcer) {
 				continue
 			}
 			if v != "" && v[0] == 'l' && src.frame == nil { // the page loaded: NVDA's browse mode starts on it, VoiceOver's cursor moves to it
+				pFrom, pTo := voLoadProgress(a, v[1:]) // heard while it loaded, before NVDA's browse mode may turn VoiceOver off
 				pageLoad(a, v[1:])
 				voPageLoad(a, v[1:]) // after NVDA's, whose browse mode turns VoiceOver off
+				if pFrom >= 0 {
+					cutOffVO(a, pFrom, pTo) // the load ends what VoiceOver was saying, whatever voPageLoad did
+				}
 				continue
 			}
 			if v != "" && v[0] == 'a' { // the top document scrolled to a fragment's target: NVDA's cursor follows
@@ -1399,6 +1463,9 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 		}
 		doc, back = takeTabDoc(st, p)
 		entered = true
+	}
+	if a.page != p {
+		a.pageSince = time.Now()
 	}
 	a.page, a.cdp, a.last, a.hint = p, cdp, nil, nil
 	if a.gate != nil {

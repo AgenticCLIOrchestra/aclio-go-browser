@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/nvdalocale"
@@ -247,8 +249,40 @@ func rememberCaret(st *nvdaState) {
 //     the wording: Apple's guide only gives "… has 14 headers 52 links…");
 //   - with "Automatically speak the webpage" on, the page read from the top
 //     as VO-A reads it, the cursor ending on the last item read.
-// The load percentage VoiceOver speaks while a page loads isn't simulated:
-// the page has loaded by the time an action ends.
+//
+// While the page loads, before all that, VoiceOver Utility › Web › General,
+// "While a webpage loads" (voLoadSettings' loading), has VoiceOver speak
+// the load's progress, its default ("By default, VoiceOver speaks the
+// percentage of the webpage that is loaded"), play a tone, or do nothing.
+// Chromium hands it the progress on the root web area as AXLoadingProgress
+// (0 to 1, the tree data's loading_progress) and AXLoaded
+// (ax_platform_node_cocoa.mm). VoiceOver says "<N>% loaded" (users report
+// "90% loaded"), "<N> percent loaded" in its feed (voWords; medium-low
+// confidence); Play Tone plays "(sound: page loading tone)" (low confidence
+// on the name). How often VoiceOver samples the progress isn't published:
+// taken as once a second from the navigation's start (low confidence), so a
+// load of a second or less says nothing. Each utterance is cut off by the
+// next and by the load's own speech. Actions end only once the page has
+// loaded, so the progress is rebuilt afterwards from the page's timing
+// (loadTiming in announcerJS, voLoadProgressAt): an approximation of
+// Blink's ProgressTracker, which loading_progress follows: 10% at the
+// start, 10% more once the response commits, 10% once parsing is done
+// (taken at DOMContentLoaded), 10% at the first contentful paint, and up to
+// 50% for the tracked requests done of those started (Blink counts their
+// bytes and tracks only high-priority requests that start before the page
+// has parsed and painted, taken from Resource Timing as navigation, script,
+// link, fetch and XHR requests (a fetch or XHR still pending at the load
+// event is known from the start noted by wrappers in announcerJS, and
+// counts as unfinished), CSS-initiated style sheets and fonts (by URL
+// extension; CSS-loaded images are low priority) and render-blocking
+// ones; requests are counted here), 90% at most until the page has parsed
+// and painted with them done, then 100%. Only a load that started in the
+// active tab (not one that went on in the background) and that VoiceOver
+// was on for (NVDA in focus mode, before NVDA's page load handling) does
+// this, and only when the page didn't put focus on an element (whose
+// focus speech came before the load entry: its progress isn't simulated).
+// A back or forward from the back/forward cache doesn't load, so it says
+// none.
 //
 // Only a top document that loads while the screen readers are announcing
 // does this, in the active tab, when the page didn't put focus on an element
@@ -259,9 +293,34 @@ func rememberCaret(st *nvdaState) {
 
 // voLoadSettings are VoiceOver's "When loading a new webpage" options
 // (preset.Preset's VoiceOverSpeakSummary and VoiceOverAutoSpeak), both off
-// by default.
+// by default, and its "While a webpage loads" (VoiceOverPageLoading),
+// Speak Progress by default (the zero value).
 type voLoadSettings struct {
 	summary, autoSpeak bool
+	loading            preset.VoiceOverPageLoading
+}
+
+// SetVoiceOverPageLoading sets VoiceOver's "While a webpage loads" for b
+// (preset.Preset's VoiceOverPageLoading; see pageload.go): "" or
+// preset.VoiceOverPageLoadingSpeakProgress speaks the load's progress,
+// preset.VoiceOverPageLoadingPlayTone plays a tone,
+// preset.VoiceOverPageLoadingDoNothing does neither.
+func SetVoiceOverPageLoading(b *Browser, s preset.VoiceOverPageLoading) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.voLoad.loading = s
+	}
+	b.voiceOverLoad.loading = s
+}
+
+// VoiceOverPageLoading reports b's VoiceOver "While a webpage loads"
+// setting, "" for the default (Speak Progress).
+func VoiceOverPageLoading(b *Browser) preset.VoiceOverPageLoading {
+	if b == nil {
+		return ""
+	}
+	return b.voiceOverLoad.loading
 }
 
 // SetVoiceOverSpeakSummary turns VoiceOver's "Speak webpage summary" on or
@@ -296,6 +355,110 @@ func SetVoiceOverAutoSpeak(b *Browser, on bool) {
 // from the top.
 func VoiceOverAutoSpeak(b *Browser) bool {
 	return b != nil && b.voiceOverLoad.autoSpeak
+}
+
+// voLoadTiming is a load's timing as the page side gives it (loadTiming in
+// announcerJS): ms since the navigation started, at origin (epoch ms).
+type voLoadTiming struct {
+	Origin float64      `json:"origin"`
+	Commit float64      `json:"commit"` // the response started
+	DCL    float64      `json:"dcl"`    // DOMContentLoaded
+	FCP    float64      `json:"fcp"`    // the first contentful paint, 0 for none
+	End    float64      `json:"end"`    // the load event
+	Reqs   [][3]float64 `json:"reqs"`   // each request's start, end and 1 if high priority, the document's first
+}
+
+// voProgressInterval is how often VoiceOver is taken to sample a loading
+// page's progress (unpublished: low confidence).
+const voProgressInterval = 1000.0
+
+// voLoadProgressAt is the load's progress at t ms, in percent, as Blink's
+// ProgressTracker would have it, approximated (see pageload.go): 10 at the
+// start, 10 more once committed, 10 once parsed (DOMContentLoaded), 10 at
+// the first contentful paint, and up to 50 for the tracked requests done
+// among those started, never past 90 until the page has parsed and painted
+// and the tracked requests are done: then 100. Tracked requests are the
+// high-priority ones (a request's third value) that started before the page
+// had both parsed and painted.
+func voLoadProgressAt(tm voLoadTiming, t float64) int {
+	parsed := tm.DCL > 0 && tm.DCL <= t
+	painted := tm.FCP > 0 && tm.FCP <= t
+	gate := 0.0 // when the page had both parsed and painted; 0 if it didn't
+	if tm.DCL > 0 && tm.FCP > 0 {
+		gate = max(tm.DCL, tm.FCP)
+	}
+	p := 0.1
+	if tm.Commit > 0 && tm.Commit <= t {
+		p += 0.1
+	}
+	if parsed {
+		p += 0.1
+	}
+	if painted {
+		p += 0.1
+	}
+	started, done := 0, 0
+	for _, r := range tm.Reqs {
+		if r[2] == 0 || r[0] > t || (gate > 0 && r[0] >= gate) {
+			continue
+		}
+		started++
+		if r[1] > 0 && r[1] <= t {
+			done++
+		}
+	}
+	if started > 0 {
+		p += 0.5 * float64(done) / float64(started)
+	}
+	if parsed && painted && done == started {
+		return 100
+	}
+	return min(int(p*100+1e-9), 90)
+}
+
+// voLoadProgressSamples are the percentages VoiceOver hears as the page
+// loads, one a voProgressInterval from the navigation's start until the
+// load event: none for a load of a second or less.
+func voLoadProgressSamples(tm voLoadTiming) []int {
+	var out []int
+	for t := voProgressInterval; t < tm.End; t += voProgressInterval {
+		out = append(out, voLoadProgressAt(tm, t))
+	}
+	return out
+}
+
+// voLoadProgress handles a load entry for VoiceOver's "While a webpage
+// loads" (see pageload.go), before NVDA's page load handling: its progress
+// as it loaded, each utterance cutting off the one before. It returns where
+// the last utterance starts and ends in the feed, for the load's end to cut
+// it off, or -1, -1 when nothing was spoken.
+func voLoadProgress(a *announcer, js string) (from, to int) {
+	var e struct {
+		Focused bool          `json:"focused"`
+		Timing  *voLoadTiming `json:"timing"`
+	}
+	if json.Unmarshal([]byte(js), &e) != nil || e.Focused || e.Timing == nil || a.page == nil {
+		return -1, -1
+	}
+	if a.voLoad.loading == preset.VoiceOverPageLoadingDoNothing || !voiceOverOn(a) {
+		return -1, -1
+	}
+	if time.UnixMilli(int64(e.Timing.Origin)).Before(a.pageSince) {
+		return -1, -1 // it started loading in the background
+	}
+	last := -1
+	for _, pct := range voLoadProgressSamples(*e.Timing) {
+		if last >= 0 {
+			cutOffVO(a, last, len(a.said))
+		}
+		last = len(a.said)
+		if a.voLoad.loading == preset.VoiceOverPageLoadingPlayTone {
+			sayVO(a, voWords["pageLoadingTone"])
+		} else {
+			sayVOOwn(a, strconv.Itoa(pct)+" "+voWords["percentLoaded"])
+		}
+	}
+	return last, len(a.said)
 }
 
 // voPageLoad handles a load entry (its JSON: whether an element had focus)

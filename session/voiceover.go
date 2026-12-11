@@ -4761,6 +4761,12 @@ var voWords = map[string]string{
 	// Mac mapping of the window isn't quoted, and Apple prints no words.
 	"jsDialog": "dialog",
 
+	// VoiceOver's "While a webpage loads" (pageload.go): Speak Progress's
+	// "<N> percent loaded" (users report hearing "90% loaded"; medium-low
+	// confidence) and Play Tone's sound (Apple names none: low confidence).
+	"percentLoaded":   "percent loaded",
+	"pageLoadingTone": "(sound: page loading tone)",
+
 	// VO-Return starting and stopping a text selection in a text field
 	// VoiceOver interacts with (vocontrol.go; low confidence: Apple
 	// publishes no words for it). Stopping with text selected says the

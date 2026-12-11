@@ -253,6 +253,23 @@ func TestValidateCustom(t *testing.T) {
 	if err := Validate(by); err == nil || !strings.Contains(err.Error(), `VoiceOverNavigateBy: unknown setting "Grouping"`) {
 		t.Errorf("unknown Navigate webpages by: %v", err)
 	}
+	// While a webpage loads is "" (Speak Progress, the default) or one of
+	// VoiceOver Utility's, in its order.
+	if got := VoiceOverPageLoadingSettings(); !slices.Equal(got, []VoiceOverPageLoading{VoiceOverPageLoadingSpeakProgress, VoiceOverPageLoadingPlayTone, VoiceOverPageLoadingDoNothing}) {
+		t.Errorf("page loading settings %q, want VoiceOver Utility's order", got)
+	}
+	for _, v := range VoiceOverPageLoadingSettings() {
+		loading := ok
+		loading.VoiceOverPageLoading = v
+		if err := Validate(loading); err != nil {
+			t.Fatalf("valid VoiceOver While a webpage loads (%q): %v", v, err)
+		}
+	}
+	loading := ok
+	loading.VoiceOverPageLoading = "Speak Progress"
+	if err := Validate(loading); err == nil || !strings.Contains(err.Error(), `VoiceOverPageLoading: unknown setting "Speak Progress"`) {
+		t.Errorf("unknown While a webpage loads: %v", err)
+	}
 	web.VoiceOverNavigateImages = "Always"
 	if err := Validate(web); err == nil || !strings.Contains(err.Error(), `VoiceOverNavigateImages: unknown setting "Always"`) {
 		t.Errorf("unknown Navigate Images: %v", err)

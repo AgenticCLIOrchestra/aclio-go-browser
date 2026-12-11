@@ -50,6 +50,27 @@ func VoiceOverNavigateImagesSettings() []VoiceOverNavigateImages {
 	return []VoiceOverNavigateImages{VoiceOverImagesNever, VoiceOverImagesWithDescriptions, VoiceOverImagesAlways}
 }
 
+// VoiceOverPageLoading is VoiceOver Utility's Web > General > "While a
+// webpage loads" setting
+// (https://support.apple.com/guide/voiceover/cpvouwebpageloading/mac):
+// "Choose what you want to hear while a webpage is being displayed: Speak
+// Progress, Play Tone, or Do Nothing"; "By default, VoiceOver speaks the
+// percentage of the webpage that is loaded" (Chromium's AXLoadingProgress
+// on the root web area).
+type VoiceOverPageLoading string
+
+const (
+	VoiceOverPageLoadingSpeakProgress VoiceOverPageLoading = "speak progress" // the default
+	VoiceOverPageLoadingPlayTone      VoiceOverPageLoading = "play tone"
+	VoiceOverPageLoadingDoNothing     VoiceOverPageLoading = "do nothing"
+)
+
+// VoiceOverPageLoadingSettings returns every VoiceOverPageLoading, in
+// VoiceOver Utility's order.
+func VoiceOverPageLoadingSettings() []VoiceOverPageLoading {
+	return []VoiceOverPageLoading{VoiceOverPageLoadingSpeakProgress, VoiceOverPageLoadingPlayTone, VoiceOverPageLoadingDoNothing}
+}
+
 // VoiceOver Utility's Navigation category
 // (https://support.apple.com/guide/voiceover/cpvounav/mac), as Preset's
 // VoiceOverInitialPosition, VoiceOverGrouping, VoiceOverCursorTrackingOff,
@@ -210,6 +231,9 @@ func validateVoiceOverWeb(p Preset) []error {
 	}
 	if v := p.VoiceOverMousePointer; v != "" && !slices.Contains(VoiceOverMousePointerSettings(), v) {
 		errs = append(errs, fmt.Errorf("VoiceOverMousePointer: unknown setting %q", v))
+	}
+	if v := p.VoiceOverPageLoading; v != "" && !slices.Contains(VoiceOverPageLoadingSettings(), v) {
+		errs = append(errs, fmt.Errorf("VoiceOverPageLoading: unknown setting %q", v))
 	}
 	if p.VoiceOverWebRotor != nil {
 		if len(p.VoiceOverWebRotor) == 0 {

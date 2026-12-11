@@ -87,6 +87,19 @@ type Preset struct {
 	// the top as VO+A does, its cursor ending on the last item read. Apple
 	// doesn't state the default; it is taken to be off (low confidence).
 	VoiceOverAutoSpeak bool
+	// VoiceOverPageLoading is VoiceOver Utility's Web > General > "While a
+	// webpage loads", for a preset that perceives the focused element: the
+	// zero value is Speak Progress, Apple's stated default ("VoiceOver
+	// speaks the percentage of the webpage that is loaded"). The active
+	// tab's top document taking over about a second to load has VoiceOver
+	// (on) say "<N> percent loaded" about every second until it has loaded,
+	// each cut off by the next and by the load's own speech ("<title>",
+	// "HTML content"); medium-low confidence on the wording, and the
+	// percentage approximates Chromium's load progress from the page's
+	// timing. "play tone" plays "(sound: page loading tone)" instead (low
+	// confidence on the name); "do nothing" says nothing. A faster load
+	// says nothing extra. NVDA is unaffected.
+	VoiceOverPageLoading VoiceOverPageLoading
 	// VoiceOverPunctuation is VoiceOver Utility's Verbosity > Text >
 	// Punctuation, for a preset that perceives the focused element: the zero
 	// value is VoiceOver's default, Some (the text as it is). All names each
