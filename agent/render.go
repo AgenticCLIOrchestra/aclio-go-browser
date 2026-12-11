@@ -582,7 +582,7 @@ func voiceOverWebDiffGuide(p preset.Preset) string {
 		lines = append(lines, `VoiceOver's table item grouping is on: VO+ArrowRight / VO+ArrowLeft take a table as one item, said by its name and size ("3 rows, 2 columns"), and step over it; VO+Shift+ArrowDown interacts with its cells (VO+Command+= turns it off for the table the cursor is on or in).`)
 	}
 	if p.VoiceOverAlwaysAllowKeyboardNav {
-		lines = append(lines, `VoiceOver always allows keyboard commands to navigate websites: Quick Nav takes its keys even where focus is in a widget that handles them itself (the arrows in a list box, grid, tree, menu, tab list, radio group, slider or combo box, every key in a role=application), so they don't reach the page while Quick Nav is on.`)
+		lines = append(lines, `VoiceOver always allows keyboard commands to navigate websites: Quick Nav takes its keys even where focus is in a widget that handles them itself (the arrows in a list box, grid, tree grid, tree, menu, menu bar, tab list, radio group, slider, spin button or combo box, every key in a role=application), so they don't reach the page while Quick Nav is on.`)
 	}
 	if p.VoiceOverWebRotor != nil && !slices.Equal(p.VoiceOverWebRotor, preset.VoiceOverRotorDefault()) {
 		names := make([]string, len(p.VoiceOverWebRotor))
@@ -926,7 +926,7 @@ ArrowRight+ArrowUp turn the rotor (as VO+Command+ArrowLeft / ArrowRight do)
 and ArrowUp / ArrowDown move by it (as VO+Command+ArrowUp / ArrowDown do).
 Unless told below that VoiceOver always allows keyboard commands to navigate
 websites, Quick Nav leaves a key the focused widget handles itself to the page:
-the single arrows in a list box, grid, tree, menu, tab list, radio group,
+the single arrows in a list box, grid, tree grid, tree, menu, menu bar, tab list, radio group,
 slider, spin button or combo box, and every key in a role=application. In
 NVDA's other modes VoiceOver is off and letters and arrows are NVDA's as
 before.`

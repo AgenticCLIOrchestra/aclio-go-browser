@@ -794,7 +794,7 @@ func voKeyCommand(a *announcer, k key) (bool, *string, error) {
 		a.vo.single = !a.vo.single
 		if a.vo.single {
 			sayVOOwn(a, "Single-Key Quick Nav on")
-			return handled("VoiceOver turned single-key Quick Nav on: while NVDA is in focus mode, letters outside text fields are VoiceOver's (b next button, h heading, 1-6 heading level, l link, w landmark, r text field, c form control, i image, s static text, …; with Shift, the previous one) and don't reach the page, except in a role=\"application\" unless VoiceOver always allows keyboard commands to navigate websites.")
+			return handled("VoiceOver turned single-key Quick Nav on: while NVDA is in focus mode, letters outside text fields are VoiceOver's (b next button, h heading, 1-6 heading level, l link, w landmark, r text field, c form control, i image, s static text, …; with Shift, the previous one) and don't reach the page; in a role=\"application\" they still do, unless VoiceOver always allows keyboard commands to navigate websites.")
 		}
 		sayVOOwn(a, "Single-Key Quick Nav off")
 		return handled("VoiceOver turned single-key Quick Nav off: letters reach the page again.")
@@ -1727,7 +1727,7 @@ func voToggleArrows(a *announcer) string {
 	a.vo.arrows = !a.vo.arrows
 	if a.vo.arrows {
 		sayVOOwn(a, "Quick Nav on")
-		return "VoiceOver turned arrow-key Quick Nav on: while NVDA is in focus mode, the arrow keys are VoiceOver's and don't reach the page (Left / Right move the VoiceOver cursor, into groups as it comes to them, Shift+Left / Shift+Right over them, Left+Up / Right+Up turn the rotor, Up / Down move by it, Up+Down presses the item, Right+Down / Left+Down start / stop interacting). Unless VoiceOver always allows keyboard commands to navigate websites, a single arrow still reaches the page in a widget that handles it (a list box, grid, tree, menu, tab list, radio group, slider, spin button, combo box or role=\"application\")."
+		return "VoiceOver turned arrow-key Quick Nav on: while NVDA is in focus mode, the arrow keys are VoiceOver's and don't reach the page (Left / Right move the VoiceOver cursor, into groups as it comes to them, Shift+Left / Shift+Right over them, Left+Up / Right+Up turn the rotor, Up / Down move by it, Up+Down presses the item, Right+Down / Left+Down start / stop interacting). Unless VoiceOver always allows keyboard commands to navigate websites, a single arrow still reaches the page in a widget that handles it (a list box, grid, tree grid, tree, menu, menu bar, tab list, radio group, slider, spin button, combo box or role=\"application\")."
 	}
 	sayVOOwn(a, "Quick Nav off")
 	return "VoiceOver turned arrow-key Quick Nav off: the arrow keys reach the page again."

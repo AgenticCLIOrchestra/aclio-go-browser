@@ -745,6 +745,22 @@ func TestE2EVoiceOverSingleKeyQuickNav(t *testing.T) {
 	if got := takePageKeys(t, b); len(got) != 0 {
 		t.Errorf("b in an application with the setting on: the page got %q, want nothing", got)
 	}
+	// Typed characters follow the same rule.
+	SetVoiceOverAlwaysAllowKeyboardNav(b, false)
+	takePageKeys(t, b)
+	if _, vo, res := browseStep(t, b, typeKeys("hb")); len(vo) != 0 || len(res) != 0 {
+		t.Errorf("typing hb in an application: VoiceOver %q, results %q, want nothing", vo, res)
+	}
+	if got := takePageKeys(t, b); !reflect.DeepEqual(got, []string{"h", "b"}) {
+		t.Errorf("typing hb in an application: the page got %q", got)
+	}
+	SetVoiceOverAlwaysAllowKeyboardNav(b, true)
+	if _, _, res := browseStep(t, b, typeKeys("hb")); len(res) != 1 || !strings.HasPrefix(res[0], "VoiceOver took 2 of the typed characters") {
+		t.Errorf("typing hb in an application with the setting on: results %q", res)
+	}
+	if got := takePageKeys(t, b); len(got) != 0 {
+		t.Errorf("typing hb in an application with the setting on: the page got %q, want nothing", got)
+	}
 	SetVoiceOverAlwaysAllowKeyboardNav(b, false)
 	do(t, b, js(`document.activeElement.blur()`))
 	TakeAnnouncements(b)
