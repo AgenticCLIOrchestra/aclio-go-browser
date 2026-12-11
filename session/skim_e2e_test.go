@@ -43,6 +43,13 @@ func TestE2ESkimReading(t *testing.T) {
 	if got, want := last(nvda, 2), []string{"no next heading", "Four"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("on: say all then H with none after: NVDA ends %q, want %q", got, want)
 	}
+	// NVDA+F3 finding nothing: the message stays too (doFindText doesn't
+	// look at willSayAllResume), and say all goes on from the cursor.
+	browseStep(t, b, press("Control+Home"), press("NVDA+Control+F"), typeKeys("Four"), press("Enter"))
+	nvda, _, _ = browseStep(t, b, press("NVDA+ArrowDown"), press("NVDA+F3"))
+	if got, want := last(nvda, 2), []string{"No next occurrence", "Four"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("on: say all then NVDA+F3 with none after: NVDA ends %q, want %q", got, want)
+	}
 }
 
 // last is the last n items of said (all of it when shorter): what follows

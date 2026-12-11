@@ -384,7 +384,8 @@ press Enter. NVDA searches from its cursor, ignoring case unless you check
 "Case sensitive" (Alt+S), moves its cursor to the match and reads from there
 to the end of the line; when nothing matches, its "0 matches" message box
 opens, and Enter closes it. NVDA+F3 finds the next match, NVDA+Shift+F3 the
-previous one.`
+previous one; when there is none, NVDA says "No next occurrence" or "No
+previous occurrence", opens no window and leaves its cursor where it was.`
 
 // voiceOverRotorGuide explains VoiceOver's rotor and Item Chooser, for a
 // preset that allows pressing keys.

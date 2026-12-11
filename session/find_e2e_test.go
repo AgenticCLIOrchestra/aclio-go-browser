@@ -13,9 +13,10 @@ import (
 
 // NVDA+Control+F opens NVDA's Find dialog; typing and Enter search from the
 // cursor, reading from the match to the end of its line; NVDA+F3 and
-// NVDA+Shift+F3 search again; not found, NVDA's "0 matches" message box
-// opens. The dialog opens again on the last text, selected, with the search
-// history in its drop down.
+// NVDA+Shift+F3 search again, saying "No next occurrence" / "No previous
+// occurrence" when nothing is found; not found from the dialog, NVDA's "0
+// matches" message box opens. The dialog opens again on the last text,
+// selected, with the search history in its drop down.
 func TestE2EFind(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/doc")
@@ -38,10 +39,27 @@ func TestE2EFind(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("ArrowRight")); !reflect.DeepEqual(nvda, []string{"h"}) {
 		t.Errorf("ArrowRight after the match: NVDA %q", nvda)
 	}
-	// No "the" further on: the message box (its quotes are below the symbol
-	// level), closed by Enter.
-	if nvda, _, _ := browseStep(t, b, press("NVDA+F3")); !reflect.DeepEqual(nvda, []string{"0 matches", "dialog", "text the not found", "OK", "button"}) {
-		t.Errorf("NVDA+F3: NVDA %q", nvda)
+	// No "the" further on: NVDA+F3 says so and opens no window (NVDA 2027.2,
+	// #7422); the cursor and the mode stay, NVDA+T reports the page's title
+	// and the next key reaches the document.
+	if nvda, _, results := browseStep(t, b, press("NVDA+F3")); !reflect.DeepEqual(nvda, []string{"No next occurrence"}) ||
+		len(results) != 1 || !strings.Contains(results[0], "stayed") {
+		t.Errorf("NVDA+F3: NVDA %q, results %q", nvda, results)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode after NVDA+F3 = %q", got)
+	}
+	if nvda, _, _ := browseStep(t, b, press("NVDA+t")); !reflect.DeepEqual(nvda, []string{"Doc - Google Chrome"}) {
+		t.Errorf("NVDA+T after NVDA+F3: NVDA %q, want the page's title", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("ArrowLeft")); !reflect.DeepEqual(nvda, []string{"t"}) {
+		t.Errorf("ArrowLeft after NVDA+F3: NVDA %q", nvda)
+	}
+	browseStep(t, b, press("ArrowRight"))
+	// The Find dialog's Enter still opens the message box (its quotes are
+	// below the symbol level), closed by Enter.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F"), press("Enter")); !reflect.DeepEqual(last(nvda, 5), []string{"0 matches", "dialog", "text the not found", "OK", "button"}) {
+		t.Errorf("the dialog's Enter: NVDA %q", nvda)
 	}
 	// NVDA's global commands run in the message box (see nvdawindow.go): its
 	// title is "0 matches", its OK button has focus.
@@ -79,10 +97,19 @@ func TestE2EFind(t *testing.T) {
 		t.Errorf("s: NVDA %q", nvda)
 	}
 	// Backwards, a match must end before the cursor: none.
-	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+F3")); !reflect.DeepEqual(nvda, []string{"0 matches", "dialog", "text s not found", "OK", "button"}) {
-		t.Errorf("NVDA+Shift+F3: NVDA %q", nvda)
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+Shift+F3")); !reflect.DeepEqual(nvda, []string{"No previous occurrence"}) || len(vo) != 0 {
+		t.Errorf("NVDA+Shift+F3: NVDA %q (VoiceOver %q)", nvda, vo)
 	}
-	browseStep(t, b, press("Escape"))
+	// Not speakOnDemand: silent in on-demand mode; one beep in beeps mode.
+	browseStep(t, b, press("NVDA+s")) // on-demand
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+F3")); len(nvda) != 0 {
+		t.Errorf("NVDA+Shift+F3, on-demand: NVDA %q, want silence", nvda)
+	}
+	browseStep(t, b, press("NVDA+s"), press("NVDA+s")) // off, beeps
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Shift+F3")); !reflect.DeepEqual(nvda, []string{"(beep)"}) {
+		t.Errorf("NVDA+Shift+F3, beeps: NVDA %q, want one beep", nvda)
+	}
+	browseStep(t, b, press("NVDA+s")) // talk
 	// Case ignored, "E" finds the "e" of "Apples", read from there.
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Control+F"), typeKeys("E"), press("Enter")); !reflect.DeepEqual(nvda, append(append(dialog, "selected s"), "E", "list", "with 2 items", "es")) {
 		t.Errorf("E: NVDA %q", nvda)
@@ -103,7 +130,7 @@ func TestE2EFind(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("Alt+S")); !reflect.DeepEqual(nvda, []string{"Case sensitive", "check box", "checked", "Alt plus S"}) {
 		t.Errorf("Alt+S: NVDA %q", nvda)
 	}
-	if nvda, _, _ := browseStep(t, b, press("Shift+Tab"), typeKeys("WELCOME"), press("Enter")); !reflect.DeepEqual(nvda[len(nvda)-5:], []string{"0 matches", "dialog", "text WELCOME not found", "OK", "button"}) {
+	if nvda, _, _ := browseStep(t, b, press("Shift+Tab"), typeKeys("WELCOME"), press("Enter")); !reflect.DeepEqual(last(nvda, 5), []string{"0 matches", "dialog", "text WELCOME not found", "OK", "button"}) {
 		t.Errorf("WELCOME, case sensitive: NVDA %q", nvda)
 	}
 	browseStep(t, b, press("Escape"))
