@@ -239,6 +239,27 @@ func TestE2ENVDACustomGlobalGestures(t *testing.T) {
 		t.Errorf("input help, j: NVDA %q", nvda)
 	}
 	browseStep(t, b, press("NVDA+1"))
+
+	// With the pointer over a same-origin iframe, the wheel scrolls the
+	// frame's own content.
+	do(t, b, js(`document.body.innerHTML = '<iframe id="frame" style="width: 300px; height: 200px; border: 0" '
+		+ 'srcdoc="<body style=\'margin:0\'><div style=\'height: 3000px\'>Inner</div></body>"></iframe>';
+		window.__wheel = [];`))
+	if _, err := b.active.Evaluate(`() => new Promise((r) => {
+		const f = document.getElementById('frame');
+		if (f.contentDocument && f.contentDocument.readyState === 'complete' && f.contentDocument.body.firstChild) r(true);
+		else f.addEventListener('load', () => r(true));
+	})`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b, hover("#frame"))
+	_, _, results = browseStep(t, b, press("j"))
+	if v, _ := b.active.Evaluate(`() => document.getElementById('frame').contentWindow.scrollY`); toFloat(v) != 100 {
+		t.Errorf("mouseScrollDown over an iframe: the frame's scrollY %v, want 100", v)
+	}
+	if r := strings.Join(results, " "); !strings.Contains(r, "the page scrolled there") {
+		t.Errorf("mouseScrollDown over an iframe: result %q", r)
+	}
 }
 
 // Keys a preset binds to globalCommands' unbound scripts that report
