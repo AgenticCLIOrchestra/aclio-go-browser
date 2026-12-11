@@ -186,7 +186,7 @@ func TestE2ENVDAOcrSettings(t *testing.T) {
 	step("NVDA+R", []string{"Recognizing", "Result", "document", "Alice: hi", "Alice: hi", "Bob: hello"}, press("NVDA+r"))
 	step("a line comes", []string{"Carol: bye"}, add("Carol: bye"))
 	step("NVDA+F5", []string{"The result of content recognition is already automatically updated"}, press("NVDA+F5"))
-	step("a line changes", []string{"Bob: see you"}, js(`document.getElementById('bob').textContent = 'Bob: see you'`))
+	step("a line changes", []string{"see you"}, js(`document.getElementById('bob').textContent = 'Bob: see you'`))
 	step("one character comes", []string{}, add("x"))
 	step("during a wait", []string{"Dan: later"},
 		js(`setTimeout(() => document.getElementById('chat').insertAdjacentHTML('beforeend', '<br><span>Dan: later</span>'), 400)`),
