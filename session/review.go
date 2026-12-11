@@ -995,8 +995,8 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	if buf.voiceOver && f.ChromeRole == voMathRole {
 		fe.ChromeRole, fe.VoiceOverMath = f.ChromeRole, f.Content
 	}
-	// An <svg> root in VoiceOver's buffer: an image to VoiceOver ("Map",
-	// "image"), its hint an image's (voIsImage).
+	// An <svg> root in VoiceOver's buffer: an image by its AXRole, said as
+	// ("Map", "graphic"), its hint an image's (voIsImage).
 	if buf.voiceOver && f.ChromeRole == voSvgRole {
 		fe.ChromeRole = f.ChromeRole
 	}

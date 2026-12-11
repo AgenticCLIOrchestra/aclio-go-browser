@@ -2628,8 +2628,8 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 		return voTransparent
 	}
 	if n.role == voSvgRole && voHasInner(t, i) {
-		// An <svg> with links or controls in it: one item, said as an image
-		// ("Map", "image"), they its items, as a named group of information
+		// An <svg> with links or controls in it: one item, said as a graphic
+		// ("Map", "graphic"), they its items, as a named group of information
 		// (low confidence: there is no recording of VoiceOver in such an
 		// <svg>). One Navigate Images skips leaves them items of the page.
 		if voImageSkipped(t, n) {

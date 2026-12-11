@@ -842,7 +842,7 @@ func TestVoiceOverRoleWords(t *testing.T) {
 	if got, want := VoiceOverRoleWords(&FocusedElement{Role: ptr("group"), AXState: AXState{RoleDescription: ptr("blank")}}, "", VoiceOverOptions{}), []string{"blank"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("roledescription blank = %q, want %q", got, want)
 	}
-	// An <svg> root (Chromium's SvgRoot) is an "graphic" to VoiceOver; NVDA's
+	// An <svg> root (Chromium's SvgRoot) is a "graphic" to VoiceOver; NVDA's
 	// speech of it is as without the internal role.
 	svg := &FocusedElement{ChromeRole: "SvgRoot", Name: ptr("Map")}
 	if got, want := VoiceOverRoleWords(&FocusedElement{ChromeRole: "SvgRoot"}, "", VoiceOverOptions{}), []string{"graphic"}; !reflect.DeepEqual(got, want) {
