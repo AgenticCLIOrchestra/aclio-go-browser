@@ -2557,12 +2557,12 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **mouseScrollUp, mouseScrollDown, mouseScrollLeft, mouseScrollRight** ("Scroll up at the mouse position", …,
     `SCRCAT_MOUSE`): one notch of the mouse wheel where the pointer is (`mouseHandler.scrollMouseWheel`, ±`WHEEL_DELTA`),
     the pointer the hover action and NVDA+Numpad Slash leave: a CDP `Input.dispatchMouseEvent` of type `mouseWheel`
-    there, `deltaY` 100 down and −100 up, `deltaX` 100 right and −100 left (NVDA injects ±120, Chromium on Windows makes a notch 100 px with its default 3 lines; it turns Windows' vertical wheel
-    round). NVDA says nothing itself (it ignores its own injected wheel event, and the pointer doesn't move, so mouse
-    tracking hears nothing); what the page does with it (a scroll listener loading more, a live region) is heard as
-    any page change. The result says whether the page scrolled there, or that nothing did (nothing to scroll that
-    way, or the page cancelled the wheel event). An agent can trigger scroll-driven loading this way, as an NVDA user
-    with such a binding would.
+    there, `deltaY` 100 down and −100 up, `deltaX` 100 right and −100 left (NVDA injects ±120, Chromium on Windows
+    makes a notch 100 px with its default 3 lines; it turns Windows' vertical wheel round). NVDA says nothing itself
+    (it ignores its own injected wheel event, and the pointer doesn't move, so mouse tracking hears nothing); what the
+    page does with it (a scroll listener loading more, a live region) is heard as any page change. The result says
+    whether the page scrolled there, or that nothing did (nothing to scroll that way, or the page cancelled the wheel
+    event). An agent can trigger scroll-driven loading this way, as an NVDA user with such a binding would.
   - **reportActiveConfigurationProfile:** "normal configuration profile active" (configuration profiles aren't
     simulated).
   - **reportScreenCurtainState:** "Temporary Screen curtain, enabled until next restart", "Screen curtain enabled" or
@@ -2571,8 +2571,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   With no page, those that need one say nothing. In on-demand speech mode the scripts `globalCommands.py` marks
   `speakOnDemand` speak (the locations, review_currentSymbol, reportCaretLanguage, reportFormattingAtCaret,
   reportFormattingAtReview, reportFormatting, reportActiveConfigurationProfile and reportScreenCurtainState);
-  the settings' scripts, showFormattingAtCaret, showFormattingAtReview, reportLinkDestinationInWindow, the mouse wheel's and the settings panels' don't (a
-  browseable message's window opens either way).
+  the settings' scripts, showFormattingAtCaret, showFormattingAtReview, reportLinkDestinationInWindow, the mouse wheel's
+  and the settings panels' don't (a browseable message's window opens either way).
 
   Such a key works in every mode NVDA takes keys in (the sleep mode key, input help, MathCAT's interaction and NVDA's
   own dialogs come first), its binding before NVDA's own command for the key (`getGlobalMapScripts`), after the browse
