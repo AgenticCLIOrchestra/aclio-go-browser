@@ -52,7 +52,15 @@ func TestE2EAddressBar(t *testing.T) {
 	if want := []string{"h"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("Backspace: NVDA %q, want %q", nvda, want)
 	}
-	nvda, vo, results = browseStep(t, b, typeKeys(srv.URL+"/spaces\n"))	// The echo, a character at a time, then /spaces read from the top as
+	// Text that isn't an absolute address is a search, never relative to the page.
+	before := b.active.URL()
+	_, _, results = browseStep(t, b, typeKeys("spaces\n"))
+	if joined := strings.Join(results, " "); b.active.URL() != before || !omniboxFocused(b) || !strings.Contains(joined, "would search") || strings.Count(joined, "typed into it") > 1 {
+		t.Errorf("relative text and Enter: at %s (was %s), focused %v, results %q", b.active.URL(), before, omniboxFocused(b), results)
+	}
+	browseStep(t, b, press("Control+A"))
+	nvda, vo, results = browseStep(t, b, typeKeys(srv.URL+"/spaces\n"))
+	// The echo, a character at a time, then /spaces read from the top as
 	// goTo has it.
 	load := []string{"Spaces", "Hello big world", "Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau", "upsilon phi chi psi omega.", "End."}
 	if i := slices.Index(nvda, "Spaces"); i < 1 || nvda[0] != "h" || !reflect.DeepEqual(nvda[i:], load) || len(vo) != 0 {

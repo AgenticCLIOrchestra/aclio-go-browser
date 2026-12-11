@@ -3,6 +3,7 @@ package session
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -31,9 +32,10 @@ import (
 // Backspace, Delete and the caret keys are echoed as NVDA echoes them in any
 // field; NVDA's report commands report the field; its global commands that
 // don't look at the page work as anywhere; others it doesn't simulate there.
-// Enter goes to the address typed, with goTo's rules (action.ValidateURL:
-// http(s), about:blank, or relative to the page): the new page's load is
-// heard as goTo's. Escape restores the page's address, selected
+// Enter goes to the address typed if it is an absolute http(s) address or
+// about:blank (never relative to the page, as Chrome's omnibox has it; other
+// text would be a search, not simulated, and focus stays): the new page's
+// load is heard as goTo's. Escape restores the page's address, selected
 // (OmniboxEditModel's revert); with nothing to restore, Escape, like F6 or
 // Shift+F6 (the address bar and the page are the only panes simulated: no
 // bookmarks bar), gives focus back to the page, which NVDA speaks as focus
@@ -306,7 +308,7 @@ func omniboxKey(b *Browser, key string, result *string) (*string, error) {
 func typeIntoOmnibox(b *Browser, t action.Type, text string) (*string, error) {
 	var msgs []string
 	add := func(m *string) {
-		if m != nil && *m != "" {
+		if m != nil && *m != "" && !slices.Contains(msgs, *m) {
 			msgs = append(msgs, *m)
 		}
 	}
