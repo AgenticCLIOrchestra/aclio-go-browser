@@ -24,6 +24,8 @@ func chromeUIServer(t *testing.T) *httptest.Server {
 <p>An apple a day.</p>
 <p>Apple pie.</p>
 <p>Crab apples.</p>`)
+		case "/field":
+			fmt.Fprint(w, `<!doctype html><title>Field</title><input value="x" aria-label="Name"><p>banana</p><p>banana split</p>`)
 		case "/menu":
 			fmt.Fprint(w, `<!doctype html><title>Menus</title>
 <p>Intro</p>
@@ -181,5 +183,26 @@ func TestE2EChromeContextMenu(t *testing.T) {
 	}
 	if strings.Join(nvda, "|") != "Own menu" {
 		t.Errorf("Shift+F10 on the button: NVDA %q, want the page's own status", nvda)
+	}
+}
+
+// A field focused in the page loses focus when the find bar forwards a key:
+// NVDA says nothing then, and Escape brings focus back to the document, not
+// the field.
+func TestE2EChromeFindBarForwardedKeyBlurs(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, chromeUIServer(t), "/field")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	browseStep(t, b, press("Control+F"))
+	nvda, _, results := browseStep(t, b, press("ArrowDown"))
+	if len(nvda) != 0 {
+		t.Errorf("ArrowDown: NVDA %q (results %q)", nvda, results)
+	}
+	if v, _ := b.active.Evaluate(`() => document.activeElement === document.body`); v != true {
+		t.Error("the field kept focus in the page")
+	}
+	nvda, _, results = browseStep(t, b, press("Escape"))
+	if strings.Join(nvda, "|") != "Field|document" {
+		t.Errorf("Escape: NVDA %q, want the document, not the blurred field (results %q)", nvda, results)
 	}
 }

@@ -576,18 +576,18 @@ func closeFindBar(b *Browser, a *announcer) (string, bool, error) {
 	return "Escape: Chrome closed its find bar (no match to select), and focus went back to the page.", false, nil
 }
 
-// quietSettle reads what the page queued (a.mu held) and forgets the speech
-// and focus it caused: the find bar keeps focus, so NVDA hears none of it.
+// quietSettle reads what the page queued (a.mu held) and forgets the speech it
+// caused, keeping the focus it recorded: the find bar keeps focus, so NVDA
+// hears none of it, but the page's focus really did move.
 func quietSettle(a *announcer) {
 	if a.cdp == nil {
 		return
 	}
-	n, last, hint := len(a.said), a.last, a.hint
+	n := len(a.said)
 	processLocked(a)
 	if len(a.said) > n {
 		a.said = a.said[:n]
 	}
-	a.last, a.hint = last, hint
 }
 
 // findBarKey handles key, which NVDA let through (result, nil for nothing to
