@@ -108,8 +108,12 @@ type dialogGate struct {
 	mu     sync.Mutex
 	page   playwright.Page   // the active tab, whose dialogs are held
 	dialog playwright.Dialog // the open dialog, nil for none
-	opened chan struct{}     // closed when a dialog opens; a new one after it closes
-	shown  chan struct{}     // closed once NVDA has spoken the open dialog (or it was let go)
+	// chooser is the open file chooser, nil for none (see filechooser.go);
+	// unreported is set until an action has reported it.
+	chooser    playwright.FileChooser
+	unreported bool
+	opened     chan struct{} // closed when a dialog opens; a new one after it closes
+	shown      chan struct{} // closed once NVDA has spoken the open dialog (or it was let go)
 	// pending is closed once the action that opened the dialog has returned
 	// (it waits for the dialog's answer); nil for none.
 	pending chan struct{}
@@ -126,7 +130,7 @@ func dialogOpen(g *dialogGate) bool {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.dialog != nil
+	return g.dialog != nil || g.chooser != nil
 }
 
 // setDialogPage makes p the tab whose dialogs are held.
@@ -145,7 +149,7 @@ func releaseDialog(g *dialogGate) chan struct{} {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	pending := g.pending
-	g.dialog, g.pending, g.shown = nil, nil, nil
+	g.dialog, g.chooser, g.unreported, g.pending, g.shown = nil, nil, false, nil, nil
 	g.opened = make(chan struct{})
 	return pending
 }
@@ -159,7 +163,7 @@ func gateCall[T any](g *dialogGate, f func() (T, error)) (T, error) {
 		return f()
 	}
 	g.mu.Lock()
-	open, opened := g.dialog != nil, g.opened
+	open, opened := g.dialog != nil || g.chooser != nil, g.opened
 	g.mu.Unlock()
 	if open {
 		return zero, errDialogOpen
@@ -234,7 +238,7 @@ func lockWithin(mu *sync.Mutex, d time.Duration) bool {
 func holdDialog(a *announcer, d playwright.Dialog) {
 	g := a.gate
 	g.mu.Lock()
-	if g.page == nil || d.Page() != g.page || g.dialog != nil {
+	if g.page == nil || d.Page() != g.page || g.dialog != nil || g.chooser != nil {
 		g.mu.Unlock()
 		letGo(d)
 		return
@@ -279,6 +283,15 @@ type jsDialog struct {
 	// voCursor is the VoiceOver cursor's item (an index into jsVOItems).
 	voLast   *preset.FocusedElement
 	voCursor int
+	// The file chooser's (kind fileChooserKind, see filechooser.go): the
+	// chooser, whether its input is multiple, the artifacts directory its
+	// files are read from, the files Open picked, and the "File not found"
+	// message box's text while it is open over it ("" for none).
+	fc       playwright.FileChooser
+	multiple bool
+	dir      string
+	files    []playwright.InputFile
+	errorBox string
 }
 
 // jsDialogTitleFor is Chrome's title for a dialog from the page at pageURL:
@@ -348,7 +361,7 @@ func jsDialogControls(jd *jsDialog) []jsControl {
 	switch jd.kind {
 	case "alert":
 		return []jsControl{jsOK}
-	case "prompt":
+	case "prompt", fileChooserKind:
 		return []jsControl{jsField, jsOK, jsCancel}
 	}
 	return []jsControl{jsOK, jsCancel}
@@ -364,6 +377,9 @@ func jsDialogElement(jd *jsDialog) *preset.FocusedElement {
 		fe := &preset.FocusedElement{Role: str("textbox"), Name: str(omniboxName), Value: str(string(jd.text)), NodeID: 430}
 		fe.Editable = true
 		return fe
+	}
+	if jd.kind == fileChooserKind {
+		return fileChooserElement(jd)
 	}
 	dialog := []preset.ContextItem{{Role: "dialog", Name: jd.title, Description: jd.message}}
 	if jd.kind == "prompt" {
@@ -461,6 +477,9 @@ func voiceOverTracks(a *announcer) bool {
 // (Automatically speak text in dialog boxes). The VoiceOver cursor follows
 // focus. It says nothing while VoiceOver is off.
 func sayJSDialogVO(a *announcer, jd *jsDialog) {
+	if jd.kind == fileChooserKind {
+		return // VoiceOver says nothing of the file chooser (see filechooser.go)
+	}
 	cur := jsDialogElement(jd)
 	if jd.voLast == nil || voiceOverTracks(a) {
 		jd.voCursor = jsVOFocusItem(jd)
@@ -498,6 +517,9 @@ func openJSDialog(a *announcer, d playwright.Dialog) {
 
 // jsDialogResult is what an action that opened a JavaScript dialog reports.
 func jsDialogResult(jd *jsDialog) string {
+	if jd.kind == fileChooserKind {
+		return fileChooserResult(jd)
+	}
 	keys := "Enter or Space presses OK, Escape dismisses it"
 	switch jd.kind {
 	case "confirm":
@@ -563,6 +585,9 @@ func performHeld(b *Browser, act action.Action) (*string, error) {
 		}
 		return result, err
 	}
+	g.mu.Lock()
+	g.unreported = false // reported here (a file chooser, see filechooser.go)
+	g.mu.Unlock()
 	msg := jsDialogResult(jd)
 	return &msg, nil
 }
@@ -604,6 +629,9 @@ func performInDialog(b *Browser, act action.Action) (*string, error) {
 	case action.CreateArtifact, action.ReadArtifact, action.ListArtifacts:
 		return perform(b, act)
 	}
+	if fileChooserShown(b) {
+		return nil, fmt.Errorf("the page's file input opened Windows' Open dialog, and keys go to it, so %s can't act on the page: close the dialog first (type an artifact's name and press Enter to upload it, or Escape to cancel)", act.Type)
+	}
 	return nil, fmt.Errorf("a JavaScript dialog is open and the page waits for it, so %s can't act on the page: close the dialog first (Enter presses its focused button, Escape cancels it)", act.Type)
 }
 
@@ -620,6 +648,11 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		a.mu.Unlock()
 		return handled("The JavaScript dialog is still opening: the key did nothing.")
 	}
+	chooser := jd.kind == fileChooserKind
+	if k.vo && chooser {
+		a.mu.Unlock()
+		return handled("VoiceOver isn't simulated in Windows' Open dialog: the VO key did nothing, and the dialog is still open.")
+	}
 	if k.vo {
 		msg, answer, closes := jsDialogVOKey(a, jd, k)
 		a.mu.Unlock()
@@ -631,16 +664,21 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		return handled(msg)
 	}
 	pressed := numLockKey(st, k)
-	if voiceOverOn(a) && voCutsSpeech(pressed) {
+	// VoiceOver says nothing in the file chooser (see filechooser.go).
+	if !chooser && voiceOverOn(a) && voCutsSpeech(pressed) {
 		cutOffVO(a, a.batchFrom, len(a.said)) // its echo, or what it does, starts
 	}
-	voModifierKey(a, pressed) // VoiceOver names a lone modifier (vokeyannounce.go)
+	if !chooser {
+		voModifierKey(a, pressed) // VoiceOver names a lone modifier (vokeyannounce.go)
+	}
 	if toggleKeys[pressed.base] {
 		on := flipToggle(&st.keys, pressed.base)
 		reportToggleKey(a, pressed.base, on)
-		voToggleKey(a, pressed.base, on)
+		if !chooser {
+			voToggleKey(a, pressed.base, on)
+		}
 		a.mu.Unlock()
-		return handled("The key toggled; the JavaScript dialog is still open.")
+		return handled(fmt.Sprintf("The key toggled; %s is still open.", dialogWhat(jd)))
 	}
 	// In the laptop layout a laptop key is read as its desktop key (see
 	// laptop.go).
@@ -657,7 +695,7 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 			// NVDA+X pressed twice shows the last speech in a window.
 			st.repeats++
 			a.mu.Unlock()
-			return handled("NVDA+X pressed twice shows NVDA's last speech in a window of its own, which isn't simulated while the JavaScript dialog is open: nothing happened.")
+			return handled(fmt.Sprintf("NVDA+X pressed twice shows NVDA's last speech in a window of its own, which isn't simulated while %s is open: nothing happened.", dialogWhat(jd)))
 		}
 		a.mu.Unlock()
 		ok, msg, err := nvdaKey(b, key)
@@ -665,7 +703,7 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		case err != nil:
 			return nil, err
 		case !ok || msg == nil:
-			return handled("NVDA did nothing with the key; the JavaScript dialog is still open, and the key didn't reach the page.")
+			return handled(fmt.Sprintf("NVDA did nothing with the key; %s is still open, and the key didn't reach the page.", dialogWhat(jd)))
 		}
 		return msg, nil
 	}
@@ -720,10 +758,7 @@ func jsDialogGlobal(k key) bool {
 // simulated: they change nothing and say so in the result. Later presses
 // of NVDA+Shift+Up arrow spell the selection again.
 func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) string {
-	what := "the JavaScript dialog"
-	if jd.kind == omniboxKind {
-		what = "Chrome's address bar" // see omnibox.go
-	}
+	what := dialogWhat(jd)
 	if modeOf(a.nvda) == action.NVDAModeSleep {
 		return fmt.Sprintf("NVDA is asleep: it reported nothing, and %s is still open.", what)
 	}
@@ -864,9 +899,12 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 // when it closes the dialog, whether it accepts it. repeats counts the
 // presses of the same key just before (for the report commands).
 func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg string, accept, closes bool) {
-	const what = "the JavaScript dialog"
+	what := dialogWhat(jd)
 	if cmd := reportCommandOf(k); cmd != reportNone {
 		return jsDialogReport(a, jd, cmd, repeats), false, false
+	}
+	if jd.kind == fileChooserKind && jd.focus == jsMessageOK {
+		return fileChooserKeyLocked(a, jd, k)
 	}
 	// In the field, the character a key types reaches NVDA's typing echo
 	// (event_typedCharacter: the word being typed, then the character),
@@ -884,7 +922,13 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 	}
 	press := func(c jsControl) (string, bool, bool) {
 		if c == jsCancel {
+			if jd.kind == fileChooserKind {
+				return "Pressed Cancel: the Open dialog closed, and no file was chosen.", false, true
+			}
 			return fmt.Sprintf("Pressed Cancel: %s closed, dismissed.", what), false, true
+		}
+		if jd.kind == fileChooserKind {
+			return fileChooserOpen(a, jd)
 		}
 		name := jsDialogElement(&jsDialog{kind: jd.kind, focus: jsOK}).Name
 		return fmt.Sprintf("Pressed %s: %s closed, accepted.", *name, what), true, true
@@ -892,6 +936,9 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 	ctrls := jsDialogControls(jd)
 	switch {
 	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda && !k.meta:
+		if jd.kind == fileChooserKind {
+			return "Escape: the Open dialog closed, and no file was chosen.", false, true
+		}
 		return fmt.Sprintf("Escape: %s closed, dismissed.", what), false, true
 	case k.base == "Tab" && !k.ctrl && !k.alt && !k.nvda && !k.meta:
 		i := 0
@@ -926,7 +973,7 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 	case jd.focus == jsField && strings.EqualFold(k.base, "a") && (k.ctrl || k.meta) && !k.shift && !k.alt && !k.nvda:
 		// Select all (Control+A, or Command+A as a Mac sends it).
 		if len(jd.text) == 0 {
-			return "The JavaScript dialog's field is empty.", false, false
+			return fmt.Sprintf("The %s's field is empty.", strings.TrimPrefix(what, "the ")), false, false
 		}
 		// NVDA speaks the selection's change (speakSelectionChange) only
 		// when it changed.
@@ -984,6 +1031,14 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 	if omnibox {
 		what, field = "Chrome's address bar", "it"
 		typed, empty = what+": typed into it.", what+" is empty."
+	}
+	// VoiceOver hears nothing of Windows' Open dialog (see filechooser.go),
+	// as of the address bar.
+	silentVO := omnibox
+	if jd.kind == fileChooserKind {
+		what, field = "The Open dialog", "its File name field"
+		typed, empty = what+": typed into its File name field; Enter presses Open with that name.", what+"'s File name field is empty."
+		silentVO = true
 	}
 	kind := editKindOf(k)
 	before, old, text := jsFieldCaret(jd), jsSel(jd), jd.text
@@ -1102,13 +1157,14 @@ func jsFieldKey(a *announcer, jd *jsDialog, k key) string {
 		// generalize once the text changed.
 		speakSelectionChange(a, jd.text, old, jsSel(jd), changed)
 	}
-	// VoiceOver hears nothing of Chrome's address bar (see omnibox.go).
+	// VoiceOver hears nothing of Chrome's address bar (see omnibox.go) or
+	// of Windows' Open dialog (filechooser.go).
 	if changed {
-		if !omnibox {
+		if !silentVO {
 			jsFieldEchoVO(a, before, jd)
 		}
 		jd.last = jsDialogElement(jd)
-	} else if !omnibox && voiceOverOn(a) && (kind == editMoveChar || kind == editMoveWord || kind == editMoveLine || kind == editSelect) {
+	} else if !silentVO && voiceOverOn(a) && (kind == editMoveChar || kind == editMoveWord || kind == editMoveLine || kind == editSelect) {
 		// The caret or the selection moved: VoiceOver echoes it as in a
 		// page's field (voiceOverEnd): the text passed, the line arrived on
 		// for a move by line (none here: the field is one line, and Control+
@@ -1144,6 +1200,9 @@ func jsFieldEchoVO(a *announcer, before fieldCaret, jd *jsDialog) {
 // the web area with nothing focused). A beforeunload accepted leaves the
 // page instead: the new one's load is heard as any.
 func closeJSDialog(b *Browser, jd *jsDialog, accept bool) error {
+	if jd.kind == fileChooserKind {
+		return closeFileChooser(b, jd, accept) // see filechooser.go
+	}
 	a := b.announcer
 	g := a.gate
 	var err error

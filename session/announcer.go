@@ -99,6 +99,10 @@ type announcer struct {
 	// gate holds the active tab's JavaScript dialog while it is open (see
 	// jsdialog.go): cdp goes through it, so nothing reads the frozen page.
 	gate *dialogGate
+	// choosers are the pages whose file choosers are held as Windows' Open
+	// dialog (filechooser.go), whose files are read from artifactsDir.
+	choosers     map[playwright.Page]bool
+	artifactsDir string
 
 	signal chan struct{} // the page has queued something
 	done   chan struct{} // closed by Close
@@ -827,7 +831,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
 		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, helpTags: b.voiceOverHelpTags, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
-		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voNav: b.voiceOverNav, gate: newDialogGate()}
+		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voNav: b.voiceOverNav, gate: newDialogGate(), artifactsDir: b.artifactsDir}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {
 		return fmt.Errorf("session: installing the announcer: %w", err)
@@ -1399,6 +1403,7 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 	if a.gate != nil {
 		a.cdp = gatedCDP{CDPSession: cdp, gate: a.gate}
 		setDialogPage(a.gate, p)
+		registerFileChooser(a, p) // its file choosers are Windows' Open dialog (filechooser.go)
 	}
 	if st := a.nvda; st != nil {
 		st.enterFocus = 0

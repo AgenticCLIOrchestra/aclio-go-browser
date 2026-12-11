@@ -538,6 +538,19 @@ VO+ArrowLeft move its cursor over the title, message and buttons, VO+Space
 presses the button it is on, and it speaks the page's focus again when the
 dialog closes.
 
+Activating a file upload button (`<input type="file">`: Enter or Space, or
+a click) opens Windows' "Open" dialog. NVDA reads it ("Open", "dialog",
+"File name:", "combo box", "blank"), and the action that opened it says it
+is open. Until it closes it keeps every key: type the name of one of your
+artifacts (a plain name, as `listArtifacts` lists them; for an input that
+takes several files, each name in double quotes: `"a.txt" "b.txt"`) and
+press Enter to upload it; Tab and Shift+Tab move between File name, Open and
+Cancel; Escape cancels. A name that isn't an artifact gives Windows' "File
+not found" message: Enter closes it, back in File name. When the dialog
+closes NVDA speaks where focus is in the page again, then you hear what the
+page did with the file. VoiceOver says nothing of this dialog. A folder input
+(`webkitdirectory`) opens a folder picker that is not simulated: nothing opens.
+
 A focused element, when given, is a screen-reader view of where keyboard focus is: `role`
 and `name` are what a screen reader announces it as (`name` is "" when it has
 none), `nameSources` lists where its name could come from and which one won

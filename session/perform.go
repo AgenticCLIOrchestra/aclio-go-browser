@@ -58,6 +58,18 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 				settle(b, ActionDelay)
 			}
 		}
+		// A file chooser the action opened (Playwright's event comes a little
+		// after the action's answer) is reported once NVDA spoke it (see
+		// filechooser.go).
+		if err == nil {
+			if msg := fileChooserOpened(b); msg != nil {
+				if result != nil && *result != "" {
+					joined := *result + " " + *msg
+					msg = &joined
+				}
+				result = msg
+			}
+		}
 		processAnnouncements(b.announcer)
 		// NVDA's content recognition result, automatically refreshed,
 		// recognised again as the action's time goes by (see recog.go).

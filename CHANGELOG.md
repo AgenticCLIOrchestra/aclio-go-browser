@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.260.0] - 2026-12-11
+
+### Added
+- Activating an `<input type="file">` (Enter or Space in focus mode, Enter or Space in browse mode, a click) opens a simulated Windows "Open" dialog that NVDA reads, so an upload flow can be tested at last. Until now no `filechooser` listener existed: headless Chromium opens no picker, so "Choose File" said nothing and no file could be uploaded
+  - Playwright's `filechooser` event, registered on each page the announcer attaches to, is held in the JavaScript dialogs' gate (`session/filechooser.go`): keys and `type` go to the dialog, other page actions fail, and the action that opened it says it is open and how to use it
+  - NVDA says "Open", "dialog", then the focused File name field as an editable combo box ("File name:", "combo box", "blank"); typing is echoed with its edit field rules; Tab / Shift+Tab go round File name, Open and Cancel; Enter or Open picks the file named there with `FileChooser.SetFiles`: a plain artifact name read only through the artifacts directory's `os.Root`, several in double quotes for a `multiple` input. A missing name speaks Windows' "File not found" message box and stays in the dialog; Escape or Cancel closes it (the input's `cancel` event fires). Closing it NVDA speaks the page's focus again, then the page's `change` / `input` reaction is heard. NVDA+T says "Open"; input help, sleep mode and NVDA+F2 behave as in a JavaScript dialog. The Windows strings are low confidence, kept in one table
+  - The files picked together must be under 50 MB (Playwright refuses buffers that add up to 50 MB or more): Open refuses a larger pick while the dialog is still open, rather than closing it and failing afterwards; a symlink out of the artifacts directory is refused
+  - An `<input webkitdirectory>` would open Chromium's folder picker, not the Open dialog; it is not simulated, so nothing opens for it (Playwright takes only a directory path there), and its `cancel` event fires, as when the browser's own picker is dismissed
+  - VoiceOver's speech doesn't change: it says nothing of the dialog and hears only the page's reaction afterwards. Without an announcing preset nothing opens, as before
+- `TestFileChooser` (names, reading through the artifacts root, NVDA's wording, keys), `TestReadUploadTotalBudget` (the 50 MB total) and `TestE2EFileChooser` (Space, Enter in browse mode and a click opening it, typing and Enter uploading an artifact with the page's reaction heard, a missing name's message box, Escape and Cancel, two files for a `multiple` input, a folder input opening nothing and firing `cancel`, VoiceOver silent) cover it; the README and `agent/SCREEN_READER.md` are updated
+
 ## [0.259.0] - 2026-12-11
 
 ### Added
@@ -3276,6 +3287,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.260.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.259.0...v0.260.0
 [0.259.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.258.0...v0.259.0
 [0.258.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.257.0...v0.258.0
 [0.257.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.256.0...v0.257.0

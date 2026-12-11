@@ -1589,6 +1589,30 @@ seconds) isn't simulated: the dialog is the tab's, not the system's. The page's 
 is heard by both, as any page change is. Without a preset that announces, Playwright dismisses every dialog as before (`confirm()` is false,
 `prompt()` null, `beforeunload` accepted); a dialog of a tab that isn't active is answered the same way.
 
+**The file chooser** (`session/filechooser.go`). Activating an `<input type="file">` (Enter or Space on it in focus
+mode, Enter or Space in browse mode, a click) opens Windows' common "Open" dialog while a preset announces: Playwright's
+`filechooser` event, registered on each page the announcer attaches to, is held in the JavaScript dialogs' gate, so the
+page is left alone, keys and `type` go to the dialog, any other page action fails, and the action that opened it says
+it is open and how to use it. Chromium's part ends once the page asks for a chooser; the dialog is Windows UI, which
+NVDA reads through its foreground and focus events: "Open", "dialog", then its focused File name field, an editable
+combo box ("File name:", "combo box", "blank"). Typing is echoed with NVDA's edit field rules, as in `prompt()`'s
+field (caret keys, Backspace, Delete, selection); Tab and Shift+Tab go round File name, the Open button and Cancel
+(its folder view, file type list and panes aren't simulated). Enter in File name, or Open, picks the file named there,
+handed to `FileChooser.SetFiles`: it must be a plain artifact name (no path separators, as for the artifact actions),
+read only through the `os.Root` on the artifacts directory (a symlink out of it is refused), under 50 MB in total; with a
+`multiple` input, several names each in double quotes (`"a.txt" "b.txt"`). A folder input (`webkitdirectory`) opens a
+folder picker in Chromium, which isn't simulated: nothing opens for it, and its `cancel` event fires, as when the browser's own picker is dismissed. The same goes for a chooser from another tab, or one while a dialog is open. A name that isn't there opens Windows'
+"File not found" message box over the dialog ("Open", "dialog", "a.txt File not found. Check the file name and try
+again.", "OK", "button"); Enter, Space or Escape closes it, back in File name with its text selected. Escape or Cancel
+closes the dialog choosing nothing (the input's `cancel` event fires). As it closes NVDA speaks the page's focus again,
+as after a JavaScript dialog, then the page's `change` / `input` reaction is heard like any page change. NVDA+T says
+the dialog's title ("Open"); its report commands report the focused control; input help, sleep mode, NVDA+F2 and
+NVDA's global commands behave as in a JavaScript dialog. The Windows strings ("Open", "File name:", "Cancel", the
+message box's text) are Windows UI text that neither NVDA's nor Chromium's source holds: low confidence, kept in one
+table. VoiceOver's speech doesn't change: its feed says nothing of the dialog (its VO keys do nothing there) and hears
+only the page's reaction afterwards, as for any page change. Without a preset that announces, no listener is
+registered and nothing opens, as before.
+
 In beeps speech mode a report beeps once, a spelling too; in on-demand mode it speaks.
 
 **VoiceOver's report commands.** VoiceOver's keys are written with its own modifier, `VO+` (Control+Option on a Mac),
