@@ -749,7 +749,7 @@ func ancestorStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, cur, prev []Cont
 		if c.Role != p.Role {
 			break
 		}
-		e, b := element{role: c.Role, state: contextStateNVDA(c)}, element{role: p.Role, state: contextStateNVDA(p)}
+		e, b := element{role: c.Role, state: c.State}, element{role: p.Role, state: p.State}
 		e.inTreeGrid, b.inTreeGrid = treeGridRowNVDA(c.Role, cur[:len(cur)-i]), treeGridRowNVDA(p.Role, prev[:len(prev)-i])
 		b, heard, after := stateChangeNVDA(loc, s, e, b, cachedAt(cached, i))
 		cached = setCachedAt(cached, i, after)
@@ -801,15 +801,7 @@ func descendantNVDA(fe *FocusedElement, ad *ActiveDescendant) element {
 
 // contextElement is ancestor c as an element.
 func contextElement(c ContextItem) element {
-	return element{role: c.Role, name: c.Name, description: c.Description, state: contextStateNVDA(c), cell: c.TableCell}
-}
-
-// contextStateNVDA is ancestor c's states as NVDA's roles take them. An
-// image focus is inside is an image map to Chromium (IsImageWithMap) when
-// it is a native <img>, which the session flags in State.ImageMap: an ARIA
-// img is a leaf, so it stays a graphic.
-func contextStateNVDA(c ContextItem) AXState {
-	return c.State
+	return element{role: c.Role, name: c.Name, description: c.Description, state: c.State, cell: c.TableCell}
 }
 
 // focusEnteredNVDA is what NVDA does as focus enters ancestor c under s
@@ -905,8 +897,8 @@ func contextRoleNVDA(c ContextItem) nvdaRole {
 	if c.ChromeRole != "" {
 		return roleOfNVDA(element{role: c.Role, chromeRole: c.ChromeRole, state: c.State})
 	}
-	if st := contextStateNVDA(c); st.ImageMap {
-		return roleOfNVDA(element{role: c.Role, state: st})
+	if c.State.ImageMap {
+		return roleOfNVDA(element{role: c.Role, state: c.State})
 	}
 	return nvdaRoles[c.Role]
 }

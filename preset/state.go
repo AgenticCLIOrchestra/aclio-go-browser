@@ -385,8 +385,10 @@ type AXState struct {
 	// the <area> links of its <map>: Chromium's IA2_ROLE_IMAGE_MAP
 	// (IsImageWithMap), NVDA's Role.IMAGEMAP, "image map", which its browse
 	// mode presents as layout (its area links alone) and its graphic quick
-	// navigation skips. Set in NVDA's buffers and on focus; VoiceOver's
-	// speech doesn't use it. Not part of the JSON.
+	// navigation skips. Set in NVDA's buffers and on focus, and on each
+	// ancestor of the focus that is a native <img> (an ARIA img is a leaf, so
+	// it stays a graphic). VoiceOver's speech doesn't use it. Not part of
+	// the JSON.
 	ImageMap bool `json:"-"`
 }
 
