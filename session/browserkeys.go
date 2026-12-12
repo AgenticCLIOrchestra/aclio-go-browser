@@ -342,6 +342,21 @@ func pressBrowserKey(b *Browser, c browserKeyCmd, key, echoKey string, result *s
 		}
 		return &msg, nil
 	}
+	// Command+ArrowLeft / ArrowRight in Chrome's find bar or address bar: the
+	// focused text field takes them first, as its caret move to the line's
+	// start or end (Home / End), and Chrome doesn't go back or forward.
+	if c.delayed && nativeUIOpen(b.nvda) {
+		move := "Home"
+		if c.cmd == cmdForward {
+			move = "End"
+		}
+		if findBarFocused(b) {
+			return findBarKey(b, move, result)
+		}
+		if omniboxFocused(b) {
+			return omniboxKey(b, move, result)
+		}
+	}
 	if !c.reserved() && !nativeUIOpen(b.nvda) {
 		page := b.active
 		var kd keydownSeen

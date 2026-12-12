@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.273.0] - 2026-12-12
+
+### Fixed
+- Command+ArrowLeft / ArrowRight in Chrome's find bar or address bar move the caret to the line's start or end, as the focused text field takes Chrome's delayed shortcuts first, where `press` went back or forward and closed the bar (`pressBrowserKey` in `session/browserkeys.go`); `TestE2EChromeBarsCommandArrows` covers it
+
 ## [0.272.0] - 2026-12-12
 
 ### Added
@@ -3479,6 +3484,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.273.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.272.0...v0.273.0
 [0.272.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.271.0...v0.272.0
 [0.271.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.270.2...v0.271.0
 [0.270.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.270.1...v0.270.2

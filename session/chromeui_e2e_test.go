@@ -269,3 +269,35 @@ func TestE2EChromeFindBarForwardedKeyBlurs(t *testing.T) {
 		t.Errorf("Escape: NVDA %q, want the document, not the blurred field (results %q)", nvda, results)
 	}
 }
+
+// Command+ArrowLeft / ArrowRight in Chrome's find bar and address bar are the
+// field's caret move to the line's start or end, not Chrome's back / forward.
+func TestE2EChromeBarsCommandArrows(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, chromeUIServer(t), "/find")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	url := b.active.URL()
+	for _, open := range []string{"Meta+f", "Meta+l"} {
+		browseStep(t, b, press(open))
+		if !findBarFocused(b) && !omniboxFocused(b) {
+			t.Fatalf("%s: no bar focused", open)
+		}
+		for _, k := range []string{"Meta+ArrowLeft", "Meta+ArrowRight"} {
+			_, _, results := browseStep(t, b, press(k))
+			if !findBarFocused(b) && !omniboxFocused(b) {
+				t.Fatalf("%s then %s closed the bar (results %q)", open, k, results)
+			}
+			if b.active.URL() != url {
+				t.Fatalf("%s then %s navigated to %s", open, k, b.active.URL())
+			}
+		}
+		_, _, sel := browseStep(t, b, press("Meta+a"))
+		if len(sel) != 1 || strings.Contains(sel[0], "isn't simulated") {
+			t.Errorf("%s then Meta+a: results %q, want the text selected", open, sel)
+		}
+		browseStep(t, b, press("Escape"))
+		if omniboxFocused(b) {
+			browseStep(t, b, press("Escape"))
+		}
+	}
+}
