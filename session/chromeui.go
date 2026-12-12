@@ -1439,7 +1439,8 @@ func voChromeMenuKey(b *Browser, key string, typing vkTyping) (bool, *string, er
 // (a newline is Return, a space Space), and returns the text left when it
 // closed ("" for none) and what to report back.
 func typeIntoVOChromeMenu(b *Browser, text string) (string, *string, error) {
-	var last *string
+	var last, moved *string
+	sel := voChromeMenuSel(b)
 	for i, r := range text {
 		if !voChromeMenuOpen(b) {
 			return text[i:], last, nil
@@ -1459,9 +1460,31 @@ func typeIntoVOChromeMenu(b *Browser, text string) (string, *string, error) {
 			return text[i:], last, nil // the menu closed with VoiceOver, or its page
 		}
 		last = result
+		if now := voChromeMenuSel(b); now != sel {
+			sel, moved = now, result
+		}
 		processAnnouncements(b.announcer)
 	}
+	// A later key that left the selection where it was (typing "op" selects
+	// on the "o") doesn't hide the step that moved it, while the menu is open.
+	if moved != nil && voChromeMenuOpen(b) {
+		last = moved
+	}
 	return "", last, nil
+}
+
+// voChromeMenuSel is the selected item of the Mac's context menu (-1 for none).
+func voChromeMenuSel(b *Browser) int {
+	a := b.announcer
+	if a == nil {
+		return -1
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.vo == nil || a.vo.chromeMenu == nil {
+		return -1
+	}
+	return a.vo.chromeMenu.sel
 }
 
 // --- NVDA's keys in Chrome's UI ---
