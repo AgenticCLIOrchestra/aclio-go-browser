@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -216,9 +215,8 @@ func TestFileChooser(t *testing.T) {
 			f()
 			return preset.VoiceOverSaid(a.said)
 		}
-		opened := []string{"Open", "dialog"}
-		opened = append(opened, voAnnounce(a, fileChooserElement(jd), &preset.FocusedElement{Context: fileChooserElement(jd).Context})...)
-		if got := preset.VoiceOverSaid(a.said); !reflect.DeepEqual(got, opened) || !slices.Contains(got, "File name:") {
+		opened := []string{"Open", "dialog", "File name:", "list box pop-up", "combo box"}
+		if got := preset.VoiceOverSaid(a.said); !reflect.DeepEqual(got, opened) {
 			t.Errorf("opening: VoiceOver %q, want %q", got, opened)
 		}
 		k := func(s string) func() {

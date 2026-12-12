@@ -928,6 +928,9 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 		case chooser:
 			// Open: Windows reads the name; a missing one opens its message box.
 			msg, accept, closes := fileChooserOpen(a, jd)
+			if rest, ok := strings.CutPrefix(msg, "Pressed Open: "); ok {
+				return "VoiceOver pressed Open: " + rest, accept, closes
+			}
 			return "VoiceOver pressed Open. " + msg, accept, closes
 		}
 		name := jsDialogElement(&jsDialog{kind: jd.kind, focus: jsOK}).Name
@@ -1027,6 +1030,10 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 			if voiceOverOn(a) {
 				sayVO(a, voiceOverSelection(voSpeechOf(a), before, jsFieldCaret(jd))...)
 			}
+		}
+		if jd.kind == fileChooserKind || jd.kind == omniboxKind || jd.kind == findBarKind {
+			w := dialogWhat(jd)
+			return strings.ToUpper(w[:1]) + w[1:] + ": the field's text is selected.", false, false
 		}
 		return "The JavaScript dialog: the field's text is selected.", false, false
 	case jd.focus == jsField && !k.nvda && !k.meta:
