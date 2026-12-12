@@ -320,7 +320,7 @@ func barText(b *Browser) string {
 // VO+Shift+M (chromeui.go): on a link, with the page not cancelling its
 // contextmenu event, Chrome's Mac menu for the link opens and VoiceOver says
 // "menu" and its first item, each item as its Mac title and "menu item"; the
-// arrows move, wrapping; a letter selects the next item starting with it;
+// arrows move, wrapping; letters typed close together select the first enabled item starting with them;
 // Escape closes it, saying nothing; Return on Open Link in New Tab opens the
 // link in a background tab. NVDA hears none of the menu, and its own menu
 // stays shut. A page that cancels contextmenu gets no Chrome menu, and the
