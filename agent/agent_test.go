@@ -293,6 +293,22 @@ func TestLockDown(t *testing.T) {
 		t.Error("the caller's ClaudeOpts were modified")
 	}
 
+	// No MCP server reaches the agent: the caller's are dropped, and strict
+	// keeps the user's and the project's out.
+	loose := false
+	servers := map[string]aclio.MCPServer{"files": {Command: "files-mcp"}}
+	got, err = lockDown(aclio.Request{Provider: aclio.Claude, Dir: "/abs", MCPServers: servers, StrictMCPConfig: &loose,
+		ClaudeOpts: &claude.RunOpts{MCPServers: servers, StrictMCPConfig: &loose}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.MCPServers != nil || got.StrictMCPConfig == nil || !*got.StrictMCPConfig || got.ClaudeOpts.MCPServers != nil || got.ClaudeOpts.StrictMCPConfig != nil {
+		t.Errorf("MCP: request %v %v, claude opts %v %v", got.MCPServers, got.StrictMCPConfig, got.ClaudeOpts.MCPServers, got.ClaudeOpts.StrictMCPConfig)
+	}
+	if loose {
+		t.Error("the caller's StrictMCPConfig was modified")
+	}
+
 	got, err = lockDown(aclio.Request{Provider: aclio.Claude, Dir: "/abs"})
 	if err != nil || !slices.Equal(got.ClaudeOpts.AllowedTools, []string{"Read(./**)", "Grep(./**)"}) {
 		t.Errorf("nil ClaudeOpts: %+v, %v", got.ClaudeOpts, err)
@@ -308,6 +324,10 @@ func TestLockDown(t *testing.T) {
 	}
 	if callerCodex.Sandbox != codex.SandboxDangerFull {
 		t.Error("the caller's CodexOpts were modified")
+	}
+	got, err = lockDown(aclio.Request{Provider: aclio.Codex, Dir: "/abs", MCPServers: servers, StrictMCPConfig: &loose})
+	if err != nil || got.MCPServers != nil || got.StrictMCPConfig != nil {
+		t.Errorf("codex MCP: %v %v, %v", got.MCPServers, got.StrictMCPConfig, err)
 	}
 
 	if _, err := lockDown(aclio.Request{Provider: "gemini", Dir: "/abs"}); err == nil {

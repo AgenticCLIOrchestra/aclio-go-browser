@@ -264,9 +264,11 @@ func send(s *aclio.Session, text string) (Turn, error) {
 }
 
 // lockDown returns base with the agent's tools fixed, whatever base asked
-// for: Claude may only Read and Grep inside its working directory, Codex runs in a
-// read-only sandbox. Every other provider extra is kept. The caller's
-// ClaudeOpts / CodexOpts are copied, never modified.
+// for: Claude may only Read and Grep inside its working directory, with no MCP
+// server (none of the caller's, and strict, so none of the user's or the
+// project's either); Codex runs in a read-only sandbox. Every other provider
+// extra is kept. The caller's ClaudeOpts / CodexOpts are copied, never
+// modified.
 func lockDown(base aclio.Request) (aclio.Request, error) {
 	if err := checkDir(base.Dir); err != nil {
 		return aclio.Request{}, err
@@ -278,7 +280,12 @@ func lockDown(base aclio.Request) (aclio.Request, error) {
 			c = *base.ClaudeOpts
 		}
 		c.AllowedTools = slices.Clone(claudeTools)
+		// No MCP server, the caller's, the user's or the project's: none is
+		// started, and the agent gets no tool beyond Read and Grep.
+		c.MCPServers, c.StrictMCPConfig = nil, nil
 		base.ClaudeOpts = &c
+		strict := true
+		base.MCPServers, base.StrictMCPConfig = nil, &strict
 	case aclio.Codex:
 		c := codex.RunOpts{}
 		if base.CodexOpts != nil {
@@ -288,6 +295,8 @@ func lockDown(base aclio.Request) (aclio.Request, error) {
 		// The working dir is usually a fresh directory, not a git checkout.
 		c.SkipGitRepoCheck = true
 		base.CodexOpts = &c
+		// MCP servers are Claude only: a Codex request with them would fail.
+		base.MCPServers, base.StrictMCPConfig = nil, nil
 	default:
 		return aclio.Request{}, fmt.Errorf("agent: unknown provider %q", base.Provider)
 	}
