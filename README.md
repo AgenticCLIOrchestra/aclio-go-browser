@@ -850,7 +850,7 @@ waking. The Mac's keys work too, for the VoiceOver user (VoiceOver runs on macOS
 `Cmd+`, pressed on the page as Meta): Command+[ / Command+] go back / forward, Command+R reloads, Command+Shift+R
 reloads ignoring the cache, Command+Shift+] / Command+Shift+[ and Command+Option+ArrowRight / ArrowLeft
 (`Meta+Alt+ArrowRight`) go to the next / previous tab, Command+1 … 8 (and the keypad's digits) to that tab, Command+9
-to the last one, and Command+W closes the tab; Command+L, Command+T, Command+F and Command+G / Command+Shift+G
+to the last one, and Command+W closes the tab; Command+L, Command+T, Command+Shift+T, Command+F and Command+G / Command+Shift+G
 focus the address bar, open a new tab, reopen the tab closed last, open the find bar and go to its next / previous match (see below); Control+Tab,
 Control+Shift+Tab and Control+PageDown / PageUp are the same keys on both. Command+ArrowLeft / ArrowRight go back / forward too, but as Chrome's delayed shortcuts, which web
 content handles first: in a text field they stay the field's move to the line's start or end, on any host (see
@@ -910,7 +910,7 @@ and its role, then its echo of the selection, "Address and search bar", the addr
 Backspace, Delete and the caret keys are echoed with its typing echo, Deleting Text, capitals and punctuation settings,
 as in `prompt()`; focus back in the page (Escape, F6) is spoken as when a JavaScript dialog closes, the load Enter sets
 off as any load. VoiceOver's cursor commands do nothing there (the result says so; the VO lock toggle, VO+N, VO+K and VO+H still work, and Command+A selects all): its cursor's moves through Chrome's toolbar aren't
-simulated. NVDA hears Command+L and Command+T as it hears Control+L and Control+T. The result says what happened (`Chrome focused its
+simulated. NVDA hears Command+L, Command+T and Command+Shift+T as it hears Control+L, Control+T and Control+Shift+T. The result says what happened (`Chrome focused its
 address bar (…)`, `Chrome went to "Spaces" (…) from its address bar.`). `Blind()` can so open an address as an NVDA user
 does: Control+L, type it, Enter.
 
