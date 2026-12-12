@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.276.1] - 2026-12-12
+
+### Changed
+- Requires aclio-go v0.17.0
+
+### Fixed
+- The agent's tools stay fixed with aclio-go's new MCP servers: a request's `MCPServers` (on the request or its `ClaudeOpts`) are dropped and `StrictMCPConfig` is set, so no MCP server is started for the agent, neither the caller's nor the user's or the project's own, and Claude still gets only Read and Grep in its working directory. A Codex request's are dropped too, as aclio-go refuses them for Codex. `TestLockDown` covers it, and the README says so
+
 ## [0.276.0] - 2026-12-12
 
 ### Added
@@ -3514,6 +3522,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.276.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.276.0...v0.276.1
 [0.276.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.275.1...v0.276.0
 [0.275.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.275.0...v0.275.1
 [0.275.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.274.0...v0.275.0
