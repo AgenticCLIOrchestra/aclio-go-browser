@@ -1337,7 +1337,15 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 		selected := st.Selected != nil && *st.Selected
 		silentWhenSelected := []string{"LISTITEM", "TREEVIEWITEM", "MENUITEM", "TABLEROW", "CHECKBOX"}
 		negativeWhenNot := []string{"LISTITEM", "TREEVIEWITEM", "TABLEROW", "TABLECELL", "TABLECOLUMNHEADER", "TABLEROWHEADER", "CHECKBOX"}
+		// getObjectPropertiesSpeech, for focus only: a selectable, focusable,
+		// selected object whose selectionContainer (a cell's table) has
+		// exactly one item selected drops SELECTED, the one selected item
+		// being the focus. Of the roles not already silent, it decides for
+		// a cell or header (a tab has no selectionContainer).
+		onlySelected := reason == nvdaFocus && e.nvdaSelectedCells == 1 &&
+			slices.Contains([]string{"TABLECELL", "TABLECOLUMNHEADER", "TABLEROWHEADER"}, r.kind)
 		switch {
+		case selected && onlySelected:
 		case selected && (change || query || !slices.Contains(silentWhenSelected, r.kind)):
 			add(2, "selected")
 		case !selected && (reason == nvdaFocus || change) && slices.Contains(negativeWhenNot, r.kind):

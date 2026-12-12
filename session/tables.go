@@ -296,10 +296,15 @@ func tableInfoOf(s playwright.CDPSession, table int) *tableInfo {
 }
 
 // tableInfo is a table's cell places by cell backendDOMNodeId, and its row
-// and column counts (tableCounts).
+// and column counts (tableCounts). children are the backendDOMNodeIds of
+// its unignored direct children (normally its rows), and slots the number
+// of its grid's row × column slots each cell (by backendDOMNodeId) takes:
+// selectedCellCount counts its selection over them.
 type tableInfo struct {
 	places        map[int]*preset.BrowseTableCell
 	rows, columns int
+	children      []int
+	slots         map[int]int
 }
 
 // gridKey names a table (its backendDOMNodeId) in a CDP session.
@@ -473,8 +478,15 @@ func tableGridPlaces(s playwright.CDPSession, table int) *tableInfo {
 		return ""
 	}
 	cells, rows, columns := tableGrid(b, t)
-	out := &tableInfo{places: map[int]*preset.BrowseTableCell{}}
+	out := &tableInfo{places: map[int]*preset.BrowseTableCell{}, slots: map[int]int{}}
 	out.rows, out.columns = tableCounts(b, t, rows, columns)
+	for _, c := range unignoredChildren(b, t) {
+		out.children = append(out.children, b.nodes[c].ax.BackendNodeID)
+	}
+	for _, c := range cells {
+		id := b.nodes[c.node].ax.BackendNodeID
+		out.slots[id] += min(c.rowSpan, rows-c.row) * min(c.columnSpan, columns-c.column)
+	}
 	for node, place := range tableCellPlaces(b, t, cells, rows, columns, name) {
 		// The table's counts, which VoiceOver gives the cell's coordinates
 		// against (browse mode's cells, NVDA's alone, leave them out).
@@ -482,6 +494,72 @@ func tableGridPlaces(s playwright.CDPSession, table int) *tableInfo {
 		out.places[b.nodes[node].ax.BackendNodeID] = place
 	}
 	return out
+}
+
+// unignoredChildren is node i's children as Chromium's platform tree has
+// them: its unignored children, an ignored child's own unignored children
+// in its place.
+func unignoredChildren(b *vbuf, i int) []int {
+	var out []int
+	for _, c := range b.nodes[i].children {
+		if b.nodes[c].ax.Ignored {
+			out = append(out, unignoredChildren(b, c)...)
+		} else {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// selectedCellCount is how many items NVDA finds selected in table (a
+// backendDOMNodeId), the selectionContainer of a cell in it (IAccessible's
+// getSelectedItemsCount; preset.FocusedElement's NVDASelectedCells), as
+// Chromium answers it: accSelection's selected unignored direct children
+// of the table, normally rows (get_accSelection), else, with none of them
+// selected, IAccessibleTable2's nSelectedCells, the slots of the table's
+// row × column grid whose cell is selected (get_nSelectedChildren). The
+// grid is tableInfoOf's, which isn't read again when only the selection
+// moved; the selection is read now, from the table's accessibility subtree
+// (Chromium's selected state). 0 when it can't be read.
+func selectedCellCount(s playwright.CDPSession, table int) int {
+	grid := tableInfoOf(s, table)
+	if grid == nil {
+		return 0
+	}
+	var tree struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(s, "Accessibility.queryAXTree", map[string]any{"backendNodeId": table}, &tree) != nil {
+		return 0
+	}
+	selected := map[int]bool{}
+	for _, n := range tree.Nodes {
+		if !n.Ignored && n.BackendNodeID != 0 && axBool(n, "selected") {
+			selected[n.BackendNodeID] = true
+		}
+	}
+	return selectionCount(grid, selected)
+}
+
+// selectionCount is selectedCellCount's count over grid, the nodes in
+// selected (by backendDOMNodeId) being selected.
+func selectionCount(grid *tableInfo, selected map[int]bool) int {
+	children := 0
+	for _, c := range grid.children {
+		if selected[c] {
+			children++
+		}
+	}
+	if children > 0 {
+		return children
+	}
+	cells := 0
+	for id, n := range grid.slots {
+		if selected[id] {
+			cells += n
+		}
+	}
+	return cells
 }
 
 // domNode is a DOM node as DOM.describeNode gives it.

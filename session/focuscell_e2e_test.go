@@ -131,6 +131,29 @@ func TestE2EFocusGridCells(t *testing.T) {
 	if nvda, _, _ := browseStep(t, b, press("NVDA+Numpad8")); !reflect.DeepEqual(nvda, []string{"Files", "table"}) {
 		t.Errorf("treegrid, NVDA+Numpad8: NVDA %q", nvda)
 	}
+
+	// A selected cell: NVDA's focus drops "selected" while it is the only
+	// selected cell of its grid (getObjectPropertiesSpeech, the grid's
+	// getSelectedItemsCount being Chromium's nSelectedCells), says it once
+	// a second cell is selected too. VoiceOver says "selected" both times.
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<div role="grid" aria-label="Picks"><div role="row">'
+		+ '<span role="gridcell" tabindex="-1" id="p1" aria-selected="true">Ann</span>'
+		+ '<span role="gridcell" tabindex="-1" id="p2" aria-selected="false">Bob</span></div></div>')`))
+	focus("save")
+	TakeAnnouncements(b)
+	focus("p1")
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Picks", "table", "1 row, 2 columns", "Ann", "selected", "row 1 of 1, column 1 of 2"}) ||
+		!reflect.DeepEqual(nvda, []string{"Picks", "table", "Ann", "row 1", "column 1"}) {
+		t.Errorf("only selected cell: VoiceOver %q, NVDA %q", vo, nvda)
+	}
+	do(t, b, js(`document.getElementById('p2').setAttribute('aria-selected', 'true')`))
+	time.Sleep(300 * time.Millisecond)
+	TakeAnnouncements(b)
+	focus("p2")
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Bob", "selected", "row 1 of 1, column 2 of 2"}) ||
+		!reflect.DeepEqual(nvda, []string{"Bob", "selected", "column 2"}) {
+		t.Errorf("two selected cells: VoiceOver %q, NVDA %q", vo, nvda)
+	}
 }
 
 // An unnamed row is layout to NVDA: its first state change, focus staying

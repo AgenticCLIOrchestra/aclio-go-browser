@@ -352,6 +352,11 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	}
 	if t := cellTable(ax.Role, ax.Context, ax.ContextIDs); t != 0 {
 		fe.TableCell = focusedCell(s, t, ax.NodeID)
+		// The count NVDA's focus speech of a selected cell asks its table
+		// for (preset.FocusedElement.NVDASelectedCells).
+		if selectedState(ax.State) {
+			fe.NVDASelectedCells = selectedCellCount(s, t)
+		}
 	}
 	// The position NVDA reads: Chromium's (see orderedset.go).
 	positions := &nvdaPositions{s: s}
@@ -381,10 +386,21 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		axExtras(s, ax, &ad.AXState)
 		if t := cellTable(ax.Role, ax.Context, ax.ContextIDs); t != 0 {
 			ad.TableCell = focusedCell(s, t, ax.NodeID)
+			// ia2Web makes every gridcell focusable; a header is only when
+			// Chromium's is.
+			if selectedState(ax.State) && ((ax.Role != nil && *ax.Role == "gridcell") || ax.Focusable) {
+				ad.NVDASelectedCells = selectedCellCount(s, t)
+			}
 		}
 		ad.NVDAPosInSet, ad.NVDASetSize = nvdaPositionOf(positions, ad.NodeID, ad.Role, ad.ChromeRole)
 	}
 	return nil
+}
+
+// selectedState reports whether st is selected (Chromium's selected state,
+// which only a selectable node has).
+func selectedState(st preset.AXState) bool {
+	return st.Selected != nil && *st.Selected
 }
 
 // contextAttributes gives each item of ctx (with backendDOMNodeIds ids)
@@ -839,6 +855,9 @@ type axInfo struct {
 	// ChromeRole is Chromium's internal role when Role stands in for one
 	// (see internalRoleARIA).
 	ChromeRole string
+	// Focusable is Chromium's focusable state (STATE_SYSTEM_FOCUSABLE on
+	// Windows).
+	Focusable bool
 }
 
 // axFromNode picks the role, name, name sources, value, description and states
@@ -868,6 +887,7 @@ func axFromNode(n cdpAXNode) axInfo {
 		ax.Description = &n.Description.Value
 	}
 	ax.State = axState(n)
+	ax.Focusable = axBool(n, "focusable")
 	axRelations(n, &ax)
 	if n.Role != nil && n.Role.Type == "internalRole" {
 		ax.ChromeRole = n.Role.Value
