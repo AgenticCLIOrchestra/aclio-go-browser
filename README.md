@@ -609,10 +609,10 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     NSMenu: the Mac's titles ("Open Link in New Tab", "Copy Link Address", "Back", "Reload", "View Page Source",
     "Inspect"), no key equivalents (a Mac context menu shows none) and no access letters. VoiceOver says "menu" and the
     first enabled item, each item as its title then "menu item". ArrowUp / ArrowDown move between the enabled items,
-    wrapping; a letter (a type action's characters too) selects the next item starting with it (type-select); Return or
+    wrapping; letters typed close together, or in one `type` action, select the first enabled item starting with them (type-select); Return or
     Space chooses, and the items do what NVDA's do (Open Link in New Tab opens a background tab); Escape closes, focus
     back where it was, VoiceOver saying nothing more. Every key goes to the menu, reaching neither NVDA nor the page;
-    NVDA hears only what a chosen item does to the page. The Mac's titles and VoiceOver's "menu" / "menu item" are low
+    NVDA hears only what a chosen item does to the page. Only "Search with Google Lens" and VoiceOver's "menu" / "menu item" are low
     confidence (`chromeMenus`, `chromeUIWords` in `session/chromeui.go`); the Mac's own items (Look Up, the text services)
     and a popup button's or select's AXShowMenu (which opens it instead) aren't simulated.
 - **VO+A** reads from the cursor to the end of the document, groups' items included; the cursor ends on the last item.

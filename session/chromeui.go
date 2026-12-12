@@ -93,7 +93,7 @@ import (
 // with the Mac's titles and no key equivalents (chromeMenus). VoiceOver says
 // "menu" and the selected item, each item as its title and "menu item"
 // (chromeUIWords). ArrowUp / ArrowDown move between the enabled items,
-// wrapping; a letter selects the next item starting with it (type-select:
+// wrapping; letters typed close together, or in one type action, select the first enabled item starting with them (type-select:
 // the Mac's menus have no mnemonics); Return or Space chooses, Escape closes,
 // focus back where it was, VoiceOver saying nothing more (low confidence).
 // Every key goes to the menu (voChromeMenuKey), reaching neither NVDA nor the
@@ -1347,7 +1347,7 @@ func voShowMenu(a *announcer, backend int) (string, error) {
 	a.vo.chromeMenu = m
 	sayVO(a, chromeUIWords.voMenu)
 	sayVO(a, voChromeMenuItemSpeech(m)...)
-	return fmt.Sprintf("%s, and the page didn't cancel it: Chrome opened its context menu for the item (%s menu), on %q. Keys go to it: ArrowUp / ArrowDown move between its items, a letter selects the next item starting with it, Return or Space chooses it, Escape closes it.", fired, chromeMenuWhat[m.kind], m.items[m.sel].mac), nil
+	return fmt.Sprintf("%s, and the page didn't cancel it: Chrome opened its context menu for the item (%s menu), on %q. Keys go to it: ArrowUp / ArrowDown move between its items, letters typed close together, or in one `type` action, select the first enabled item starting with them, Return or Space chooses it, Escape closes it.", fired, chromeMenuWhat[m.kind], m.items[m.sel].mac), nil
 }
 
 // voChromeMenuOpen reports whether the Mac's context menu VO+Shift+M opened
