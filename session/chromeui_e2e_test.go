@@ -351,7 +351,8 @@ func TestE2EChromeContextMenuVoiceOver(t *testing.T) {
 	step("ArrowDown", []string{"Open Link in New Window", "menu item"}, press("ArrowDown"))
 	step("ArrowUp", []string{"Open Link in New Tab", "menu item"}, press("ArrowUp"))
 	step("ArrowUp, wrapping", []string{"Inspect", "menu item"}, press("ArrowUp"))
-	step("typing c", []string{"Copy Link Address", "menu item"}, typeKeys("c"))
+	step("typing co", []string{"Copy Link Address", "menu item"}, typeKeys("co"))
+	step("typing op", []string{"Open Link in New Tab", "menu item"}, typeKeys("op"))
 	step("Shift+F10 in the menu", []string{}, press("Shift+F10"))
 	results = step("Escape", []string{}, press("Escape"))
 	if voChromeMenuOpen(b) || len(results) != 1 || !strings.Contains(results[0], "closed its context menu") {
@@ -380,5 +381,33 @@ func TestE2EChromeContextMenuVoiceOver(t *testing.T) {
 	_, _, results = browseStep(t, b, press("VO+Shift+M"))
 	if voChromeMenuOpen(b) || chromeMenuOpen(b) || len(results) != 1 || !strings.Contains(results[0], "cancelled the contextmenu event") || !strings.Contains(results[0], "Chrome opened no menu") {
 		t.Errorf("VO+Shift+M on the button: menu %v, results %q", voChromeMenuOpen(b), results)
+	}
+}
+
+// AXShowMenu puts the menu at the element's centre, so a selection elsewhere
+// doesn't make the selection's menu (Chromium's IsSelected(location)); the
+// Applications key, with no element, still does.
+func TestE2EVoiceOverMenuTargetSelection(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Sel</title><p id=a>First paragraph</p><p id=b>Second paragraph</p>`), "/")
+	kind := func(js string) string {
+		t.Helper()
+		v, err := b.active.Evaluate(js)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, _ := v.(map[string]interface{})
+		k, _ := m["kind"].(string)
+		return k
+	}
+	b.active.Evaluate(`() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('a')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }`)
+	if k := kind(`() => (` + contextMenuKindJS + `)(document.getElementById('b'), true)`); k != "page" {
+		t.Errorf("selection elsewhere, located: kind %q, want page", k)
+	}
+	if k := kind(`() => (` + contextMenuKindJS + `)(document.getElementById('a'), true)`); k != "selection" {
+		t.Errorf("selected element, located: kind %q, want selection", k)
+	}
+	if k := kind(`() => (` + contextMenuKindJS + `)(document.getElementById('b'), false)`); k != "selection" {
+		t.Errorf("selection elsewhere, not located: kind %q, want selection", k)
 	}
 }

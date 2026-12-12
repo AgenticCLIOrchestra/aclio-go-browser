@@ -243,7 +243,7 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		// Chrome's context menu VO+Shift+M opened (the Mac's) has every key:
 		// it reaches neither VoiceOver's other commands, NVDA nor the page
 		// (see chromeui.go).
-		if handled, result, err := voChromeMenuKey(b, d.Key); handled {
+		if handled, result, err := voChromeMenuKey(b, d.Key, typingTimed); handled {
 			return result, err
 		}
 		// A VO key VoiceOver lets through (after VO-Tab, or with no screen

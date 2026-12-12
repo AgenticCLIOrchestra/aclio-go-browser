@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -201,8 +202,14 @@ func ctxItem(label, mac, accel, what string) chromeMenuItem {
 // and no key equivalent is shown (a context menu's items get one only with
 // GetForceShowAcceleratorForItemAt), so VoiceOver reads none. The Mac's own
 // additions (Look Up, Writing Direction, the text services) are left out.
-// The Mac titles are low confidence too: "Save As…", "View Page Source" and
-// the link items' title case are guesses from the Mac's other strings.
+// The titles are Chromium's: chrome/app/generated_resources.grd's
+// use_titlecase block ("Open Link in New &Tab", "Open Link in Inco&gnito
+// Window", "Save Lin&k As...", "Copy Link Addr&ess", "Save &As...", "&View
+// Page Source", "Select &All", and the Mac-only "Paste and Match Style") and
+// ui/strings/ui_strings.grd (IDS_CONTENT_CONTEXT_EMOJI, "Emoji && Symbols" on
+// the Mac). Low confidence stays for "Search with Google Lens" (the title-case
+// Lens string there is "Search Images with ...") and VoiceOver's "menu" and
+// "menu item".
 var chromeMenus = map[chromeMenuKind][]chromeMenuItem{
 	ctxPage: {
 		{label: "&Back", mac: "Back", accel: "Alt+Left Arrow", act: ctxBack, needs: needsBack},
@@ -270,6 +277,10 @@ type chromeMenu struct {
 	// (voState.chromeMenu), url the page's address as it opened.
 	mac bool
 	url string
+	// typed and typedAt are the type-select prefix and when its last letter
+	// came (the Mac's NSMenu type-select is incremental).
+	typed   string
+	typedAt time.Time
 }
 
 // findBarKind is the find bar's jsDialog kind.
@@ -781,18 +792,22 @@ type contextMenuTarget struct {
 const contextMenuTargetJS = `() => {
   let el = document.activeElement;
   while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
-  return (` + contextMenuKindJS + `)(el);
+  return (` + contextMenuKindJS + `)(el, false);
 }`
 
 // voContextMenuTargetJS is contextMenuTargetJS for this, the element (or a
 // static text's) under the VoiceOver cursor that VO+Shift+M opened the menu
 // for.
 const voContextMenuTargetJS = `function () {
-  return (` + contextMenuKindJS + `)(this.nodeType === 1 ? this : this.parentElement);
+  return (` + contextMenuKindJS + `)(this.nodeType === 1 ? this : this.parentElement, true);
 }`
 
-// contextMenuKindJS is which menu Chrome opens for element el.
-const contextMenuKindJS = `(el) => {
+// contextMenuKindJS is which menu Chrome opens for element el. With located
+// (AXShowMenu: the menu is at the element's centre) the selection's menu
+// opens only when the selection covers that point (IsSelected(location));
+// without it (the Applications key: the menu is at the selection) any
+// selection counts.
+const contextMenuKindJS = `(el, located) => {
   const plain = ['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit'];
   if (el && (el.isContentEditable || el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !plain.includes(el.type)))) {
     let selected = false;
@@ -804,7 +819,30 @@ const contextMenuKindJS = `(el) => {
   const link = el && el.closest ? el.closest('a[href], area[href]') : null;
   if (link) return { kind: 'link', href: link.href, selected: false };
   const sel = getSelection();
-  if (sel && !sel.isCollapsed && sel.toString().trim()) return { kind: 'selection', href: '', selected: true };
+  if (sel && !sel.isCollapsed && sel.toString().trim()) {
+    let covers = true;
+    if (located && el) {
+      covers = false;
+      try {
+        const r = el.getBoundingClientRect();
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        let node = null, off = 0;
+        if (document.caretPositionFromPoint) {
+          const p = document.caretPositionFromPoint(x, y);
+          if (p) { node = p.offsetNode; off = p.offset; }
+        } else if (document.caretRangeFromPoint) {
+          const p = document.caretRangeFromPoint(x, y);
+          if (p) { node = p.startContainer; off = p.startOffset; }
+        }
+        if (node && sel.containsNode(el, true)) {
+          for (let i = 0; i < sel.rangeCount; i++) {
+            if (sel.getRangeAt(i).isPointInRange(node, off)) { covers = true; break; }
+          }
+        }
+      } catch (e) {}
+    }
+    if (covers) return { kind: 'selection', href: '', selected: true };
+  }
   return { kind: 'page', href: '', selected: false };
 }`
 
@@ -1326,9 +1364,10 @@ func voChromeMenuOpen(b *Browser) bool {
 
 // voChromeMenuKey handles key in the Mac's context menu VO+Shift+M opened,
 // if it is open (with VoiceOver on, on its page; otherwise it closes), and
-// reports whether it did: every key goes to the menu, reaching neither NVDA
+// reports whether it did (typing: how a letter goes on the type-select
+// prefix): every key goes to the menu, reaching neither NVDA
 // nor the page.
-func voChromeMenuKey(b *Browser, key string) (bool, *string, error) {
+func voChromeMenuKey(b *Browser, key string, typing vkTyping) (bool, *string, error) {
 	if !voChromeMenuOpen(b) {
 		return false, nil, nil
 	}
@@ -1368,25 +1407,31 @@ func voChromeMenuKey(b *Browser, key string) (bool, *string, error) {
 		res, err := chooseChromeMenuItem(b, a, unlock, m, m.sel, report)
 		return true, res, err
 	case !mods && singleChar(k):
-		// Type-select: the next enabled item whose title starts with the
-		// letter, after the selected one, wrapping.
-		r, _ := utf8.DecodeRuneInString(k.base)
-		r = unicode.ToLower(r)
+		// Type-select, as an NSMenu's is: letters typed close together
+		// (within a second, or in one type action) build a prefix, and
+		// the first enabled item starting with it is selected, searching
+		// from the selected item. Low confidence: AppKit's exact timing
+		// and search start.
+		now := time.Now()
+		if typing == typingFresh || typing == typingTimed && now.Sub(m.typedAt) > time.Second {
+			m.typed = ""
+		}
+		m.typedAt = now
+		m.typed += strings.ToLower(k.base)
 		n := len(m.items)
-		for d := 1; d <= n; d++ {
+		for d := 0; d < n; d++ {
 			j := (m.sel + d) % n
-			first, _ := utf8.DecodeRuneInString(m.items[j].mac)
-			if !m.enabled[j] || unicode.ToLower(first) != r {
+			if !m.enabled[j] || !strings.HasPrefix(strings.ToLower(m.items[j].mac), m.typed) {
 				continue
 			}
 			if j == m.sel {
-				return handled(fmt.Sprintf("Chrome's context menu: %q is the only enabled item starting with %q, and it is already selected: VoiceOver said nothing.", m.items[j].mac, k.base))
+				return handled(fmt.Sprintf("Chrome's context menu: %q is the selected item and starts with %q: VoiceOver said nothing.", m.items[j].mac, m.typed))
 			}
 			m.sel = j
 			sayVO(a, voChromeMenuItemSpeech(m)...)
-			return handled(fmt.Sprintf("Chrome's context menu: selected %q, the next item starting with %q.", m.items[j].mac, k.base))
+			return handled(fmt.Sprintf("Chrome's context menu: selected %q, the first item starting with %q.", m.items[j].mac, m.typed))
 		}
-		return handled(fmt.Sprintf("Chrome's context menu: no enabled item starts with %q, so the selection stayed and VoiceOver said nothing.", k.base))
+		return handled(fmt.Sprintf("Chrome's context menu: no enabled item starts with %q, so the selection stayed and VoiceOver said nothing.", m.typed))
 	}
 	return handled("Chrome's context menu is open: that key does nothing there, and it reached neither NVDA nor the page (Escape closes the menu).")
 }
@@ -1407,7 +1452,7 @@ func typeIntoVOChromeMenu(b *Browser, text string) (string, *string, error) {
 		case ' ':
 			ch = "Space"
 		}
-		ok, result, err := voChromeMenuKey(b, ch)
+		ok, result, err := voChromeMenuKey(b, ch, typingOf(i))
 		if err != nil {
 			return "", nil, err
 		}
@@ -1500,4 +1545,22 @@ func sayChromeUIAgain(a *announcer, st *nvdaState) {
 		return
 	}
 	sayChromeMenuItem(a, st.chromeMenu, nil)
+}
+
+// vkTyping is how a letter in the Mac's context menu relates to the
+// type-select prefix: by timing (a key pressed alone), the first of a type
+// action (a new prefix), or following another of it (the prefix goes on).
+type vkTyping int
+
+const (
+	typingTimed vkTyping = iota
+	typingFresh
+	typingCont
+)
+
+func typingOf(i int) vkTyping {
+	if i == 0 {
+		return typingFresh
+	}
+	return typingCont
 }
