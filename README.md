@@ -48,7 +48,9 @@ type Request struct {
     Agent            aclio.Request  // Provider (required), Model, Name, Stream, LogWriter, Stderr, …
     InitialPrompt    *string        // nil: agent.DefaultInitialPrompt
     SubsequentPrompt *string        // nil: agent.DefaultSubsequentPrompt
-    MaxTurns         int            // 0: DefaultMaxTurns (50)
+    MaxTurns         int            // 0: DefaultMaxTurns (50); in ModeMCP, its acts
+    Mode             Mode           // ModeTurns (the zero value) or ModeMCP, see MCP mode
+    MCPPrompt        *string        // ModeMCP's prompt; nil: agent.DefaultMCPPrompt
     Options          Options
 }
 ```
@@ -58,6 +60,35 @@ type Request struct {
 - **Each turn**, every action the agent returns goes through `preset.Check`. The first one the preset doesn't allow is refused (reported back as `refused: <reason>`) and the batch stops there, just as it stops at the first action that fails while running.
 - **One session per task.** `Run` and `Loop` open one aclio-go session for the whole task (`agent.StartSession`) and run every turn on it. With Claude, one `claude` process serves every turn, instead of a new process resuming the conversation each turn; if it dies, aclio-go resumes the conversation in a new one. With Codex, each turn is still a run resuming the previous thread.
 - **`Result`** is filled in as far as the run got, even when an error comes back: `Completed`, `Answer`, `Turns`, `SessionID`, `Dirs`, and the cost and tokens summed over every turn. Reaching `MaxTurns` without finishing returns an error wrapping `browser.ErrTurnLimit`.
+
+### MCP mode
+
+`Mode: browser.ModeMCP` (opt-in; Claude only) runs the task as **one** agent run with browser tools instead of turns. The tools are an MCP server that owns the browser: it opens the browser, the start URLs and the screen reader exactly as the turn loop does, and closes them when the run ends.
+
+| Tool                   | What it does                                                                                                                                                                                        |
+|------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `mcp__browser__observe` | The page state, as a turn shows it for the preset.                                                                                                                                                  |
+| `mcp__browser__act`     | A batch of actions, in order (the preset's action schema, each through `preset.Check`), answered with each action's outcome and the page state after them. A failed action stops the batch. |
+| `mcp__browser__finish`  | Ends the task, with `answer` when it asked for information.                                                                                                                                         |
+
+- **The same presets, checks and page state as turns**; only the agent's way of asking changes. Besides the browser tools it may only Read and Grep its working directory, and the CLI loads no other MCP server (strict MCP config).
+- **The server is your own executable**, started again by the CLI (`os.Executable()`), with the task's configuration in its environment. Call `browser.ServeMCPIfAsked(resolve)` first thing in `main`, and return when it reports `true`. `resolve` turns the preset's name back into the preset (nil: `browser.BuiltinPreset`), so a preset of your own must have a name `resolve` knows.
+- **`Result`** is as for turns: `Turns` counts the acts, and the cost and tokens are the run's.
+
+```go
+func main() {
+    if browser.ServeMCPIfAsked(nil) { // started as the MCP server: serve the browser tools, nothing else
+        return
+    }
+    res, err := browser.Run(browser.Request{
+        Mode:      browser.ModeMCP,
+        Task:      "Find the price of the cheapest plan",
+        StartURLs: []string{"https://example.com/pricing"},
+        Agent:     aclio.Request{Provider: aclio.Claude},
+    })
+    …
+}
+```
 
 ### Running it yourself
 
