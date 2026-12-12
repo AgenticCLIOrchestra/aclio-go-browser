@@ -179,6 +179,12 @@ func TestE2EAddressBar(t *testing.T) {
 		t.Errorf("Control+Shift+T: %d tabs, on tab %d, results %q", len(b.context.Pages()), tabNumber(b), results)
 	}
 	browseStep(t, b, press("Control+W"))
+	// Command+Shift+T must not reach NVDA's quick navigation ("shift+t").
+	nvda, _, results = browseStep(t, b, press("Command+Shift+T"))
+	if len(nvda) != 0 || len(b.context.Pages()) != 2 || len(results) != 1 || !strings.Contains(results[0], "Chrome reopened the tab closed last") {
+		t.Errorf("Command+Shift+T: %d tabs, NVDA %q, results %q", len(b.context.Pages()), nvda, results)
+	}
+	browseStep(t, b, press("Control+W"))
 	nvda, _, results = browseStep(t, b, press("Alt+Home"))
 	if want := []string{"Address and search bar", "edit", "blank"}; len(nvda) < 3 || !reflect.DeepEqual(nvda[len(nvda)-3:], want) {
 		t.Errorf("Alt+Home: NVDA %q, want it to end with %q", nvda, want)

@@ -269,3 +269,50 @@ func TestE2EChromeFindBarForwardedKeyBlurs(t *testing.T) {
 		t.Errorf("Escape: NVDA %q, want the document, not the blurred field (results %q)", nvda, results)
 	}
 }
+
+// Command+ArrowLeft / ArrowRight in Chrome's find bar and address bar are the
+// field's caret move to the line's start or end, not Chrome's back / forward.
+func TestE2EChromeBarsCommandArrows(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, chromeUIServer(t), "/find")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	url := b.active.URL()
+	for _, open := range []string{"Meta+f", "Meta+l"} {
+		browseStep(t, b, press(open))
+		if !findBarFocused(b) && !omniboxFocused(b) {
+			t.Fatalf("%s: no bar focused", open)
+		}
+		// "ap", Home, "x", End, "y": the bar holds "xapy", so both keys moved
+		// the caret and neither navigated nor closed the bar.
+		browseStep(t, b, typeKeys("ap"), press("Meta+ArrowLeft"), typeKeys("x"), press("Meta+ArrowRight"), typeKeys("y"))
+		if !findBarFocused(b) && !omniboxFocused(b) {
+			t.Fatalf("%s: the bar closed", open)
+		}
+		if got := barText(b); got != "xapy" {
+			t.Errorf("%s then ap, Meta+ArrowLeft, x, Meta+ArrowRight, y: the bar holds %q, want xapy", open, got)
+		}
+		if b.active.URL() != url {
+			t.Fatalf("%s: navigated to %s", open, b.active.URL())
+		}
+		nvda, _, _ := browseStep(t, b, press("Meta+a"))
+		if want := []string{"xapy selected"}; !reflect.DeepEqual(nvda, want) {
+			t.Errorf("%s then Meta+a: NVDA %q, want %q", open, nvda, want)
+		}
+		browseStep(t, b, press("Escape"))
+		if omniboxFocused(b) {
+			browseStep(t, b, press("Escape"))
+		}
+	}
+}
+
+// barText is the text of Chrome's find bar or address bar, whichever has focus.
+func barText(b *Browser) string {
+	switch {
+	case b.nvda == nil:
+	case b.nvda.findBar != nil:
+		return string(b.nvda.findBar.field.text)
+	case b.nvda.omnibox != nil:
+		return string(b.nvda.omnibox.field.text)
+	}
+	return ""
+}

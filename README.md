@@ -850,19 +850,19 @@ waking. The Mac's keys work too, for the VoiceOver user (VoiceOver runs on macOS
 `Cmd+`, pressed on the page as Meta): Command+[ / Command+] go back / forward, Command+R reloads, Command+Shift+R
 reloads ignoring the cache, Command+Shift+] / Command+Shift+[ and Command+Option+ArrowRight / ArrowLeft
 (`Meta+Alt+ArrowRight`) go to the next / previous tab, Command+1 … 8 (and the keypad's digits) to that tab, Command+9
-to the last one, and Command+W closes the tab; Command+L, Command+T, Command+F and Command+G / Command+Shift+G
-focus the address bar, open a new tab, open the find bar and go to its next / previous match (see below); Control+Tab,
+to the last one, and Command+W closes the tab; Command+L, Command+T, Command+Shift+T, Command+F and Command+G / Command+Shift+G
+focus the address bar, open a new tab, reopen the tab closed last, open the find bar and go to its next / previous match (see below); Control+Tab,
 Control+Shift+Tab and Control+PageDown / PageUp are the same keys on both. Command+ArrowLeft / ArrowRight go back / forward too, but as Chrome's delayed shortcuts, which web
 content handles first: in a text field they stay the field's move to the line's start or end, on any host (see
 below). Command+W and the tab
-keys (and Command+T) are reserved; back, forward, the reloads, Command+1 … 9, Command+L, Command+F and Command+G can be
+keys (and Command+T, Command+Shift+T) are reserved; back, forward, the reloads, Command+1 … 9, Command+L, Command+F and Command+G can be
 cancelled by the page, as on Windows. Chrome's
 interface is English, so back and forward aren't swapped as in a right-to-left locale. What VoiceOver keeps comes
 first: every VO key (VO+Command+[ and so on), Command+letter while fast searching is on and the cursor is out of a text
 field, and every key while its rotor, Find field (Command+Backspace there), label field, keyboard help, VO lock or
 scroll mode has them; Command+A is not taken by press (it stays the page's select-all). What is heard is
 the same as for the Windows keys: VoiceOver's page load ("<title>", "HTML content") or tab switch, and NVDA's page load
-or tab switch, NVDA binding none of them. `Blind()`, which has no `goTo`, can so go back, forward and reload.
+or tab switch, NVDA binding none of them; the find bar and address bar are the same for both readers (below). `Blind()`, which has no `goTo`, can so go back, forward and reload.
 
 The Mac's text editing keys edit as on a Mac, on any host (`session/maceditkeys.go`). Write Option as `Option+` or
 `Opt+` (the same physical key as Alt, but a Mac key: `Alt+ArrowLeft` / `Alt+ArrowRight` stay Chrome's Windows back /
@@ -900,7 +900,7 @@ NVDA+Shift+Up arrow) report the field, and its global commands that don't look a
 help these keys are only named; passed through (NVDA+F2) and asleep they reach Chrome as its other keys. A click,
 `goTo`, the tab actions and Chrome's history and tab keys leave the address bar silently, what they do being heard as
 usual. On the Mac, Chrome's Command+L (`Meta+l`) focuses the address bar as Control+L does (the page can cancel it),
-and Command+T (`Meta+t`) opens a new tab as Control+T does (reserved), Chrome's documented Mac shortcuts
+Command+T (`Meta+t`) opens a new tab as Control+T does and Command+Shift+T (`Meta+Shift+t`) reopens the tab closed last as Control+Shift+T does (both reserved), Chrome's documented Mac shortcuts
 ([support.google.com/chrome/answer/157179](https://support.google.com/chrome/answer/157179)); VoiceOver's own keys
 still come first (fast searching's Command+letter outside a text field, the rotor, its Find field, keyboard help, the
 VO lock). VoiceOver, on in focus mode, hears the address bar as macOS hands it Chrome's views Textfield
@@ -910,11 +910,11 @@ and its role, then its echo of the selection, "Address and search bar", the addr
 Backspace, Delete and the caret keys are echoed with its typing echo, Deleting Text, capitals and punctuation settings,
 as in `prompt()`; focus back in the page (Escape, F6) is spoken as when a JavaScript dialog closes, the load Enter sets
 off as any load. VoiceOver's cursor commands do nothing there (the result says so; the VO lock toggle, VO+N, VO+K and VO+H still work, and Command+A selects all): its cursor's moves through Chrome's toolbar aren't
-simulated. NVDA hears Command+L and Command+T as it hears Control+L and Control+T. The result says what happened (`Chrome focused its
+simulated. NVDA hears Command+L, Command+T and Command+Shift+T as it hears Control+L, Control+T and Control+Shift+T. The result says what happened (`Chrome focused its
 address bar (…)`, `Chrome went to "Spaces" (…) from its address bar.`). `Blind()` can so open an address as an NVDA user
 does: Control+L, type it, Enter.
 
-Chrome's find bar and its native context menu are simulated too, on Windows, as NVDA reads them (`session/chromeui.go`).
+Chrome's find bar and its native context menu are simulated too, as NVDA reads them on Windows (the find bar as VoiceOver reads it too) (`session/chromeui.go`).
 What they expose that the chromium reference doesn't hold (no `chrome/browser/ui` sources, no `IDS_` strings) is kept in
 one table there (`chromeUIWords`, `chromeMenus`), low to medium confidence. **The find bar:** Control+F (in focus mode,
 in browse mode, which doesn't bind it, and as NVDA+Control+F in focus mode, which reaches Chrome as Control+F) opens it:
@@ -923,14 +923,14 @@ then "selected <text>" (or "blank"). Typing is echoed and searches the page as i
 case-insensitive, whitespace runs as one space, from the top; the active match scrolled into view), and NVDA hears the
 match count label's accessible name as it changes, "1 of 3" (shown "1/3") or "No results", as Chrome's polite announcement
 of it makes it say it; a count that doesn't change isn't said again. Enter, F3 and
-Control+G go to the next match, Shift+Enter, Shift+F3 and Control+Shift+G to the previous one, wrapping; with the bar
+Control+G (Command+G) go to the next match, Shift+Enter, Shift+F3 and Control+Shift+G (Command+Shift+G) to the previous one, wrapping; with the bar
 closed those keys open it and search its text again. Escape closes it as Chrome ends the find session: an element
 holding the match that can take focus (a link) is focused, heard as any focus change; otherwise the match is left as the
 page's selection and NVDA speaks focus returning to the document ("<title> document" and the cursor's line in browse
 mode). Up, Down, PageUp, PageDown and Control+Home / End go to the page, its focus cleared first, while the bar keeps focus and NVDA says nothing; Control+Enter closes the bar and clicks a link holding the match (the last search is kept). The page gets no other keys while the bar has focus; NVDA's keys there are focus mode's, its report commands report
 the field, as in the address bar. Tab (its Previous, Next and Close buttons), frames, text in fields and highlighting
 aren't simulated; a click, `goTo`, the tab actions and Chrome's other focus keys close the bar silently. The page can
-cancel Control+F, F3 and Control+G with `preventDefault`, as Chrome lets it. **The context menu:** the Applications key
+cancel Control+F, F3 and Control+G (Command+F and Command+G) with `preventDefault`, as Chrome lets it. **The context menu:** the Applications key
 (Shift too) and Shift+F10 reach the page (in browse mode after NVDA focuses the element at its cursor; see Keys passed
 through), and Chromium fires its `contextmenu` event. When neither that event nor the key's keydown is cancelled,
 Chrome's menu opens for what is focused: a link's (Open link in new tab, … Inspect), a text field's (Emoji, Undo, Redo,

@@ -105,6 +105,8 @@ func TestBrowserKey(t *testing.T) {
 		{"Meta+KeyL", browserKeyCmd{cmd: cmdFocusLocation}, false},
 		{"Meta+t", browserKeyCmd{cmd: cmdNewTab}, true},
 		{"Command+T", browserKeyCmd{cmd: cmdNewTab}, true},
+		{"Meta+Shift+t", browserKeyCmd{cmd: cmdRestoreTab}, true},
+		{"Command+Shift+T", browserKeyCmd{cmd: cmdRestoreTab}, true},
 		{"Meta+f", browserKeyCmd{cmd: cmdFind}, false},
 		{"Command+F", browserKeyCmd{cmd: cmdFind}, false},
 		{"Cmd+f", browserKeyCmd{cmd: cmdFind}, false},
@@ -142,7 +144,7 @@ func TestBrowserKey(t *testing.T) {
 		"Home", "Control+Home", "Alt+Shift+Home", "Control+Alt+t", "NVDA+Control+t", "Insert+Control+l",
 		// The Mac's other new tab, new window and home keys and near misses
 		// stay unmatched.
-		"Meta+Alt+l", "Meta+Control+l", "Meta+Shift+l", "Meta+Shift+t", "Command+Shift+T", "Meta+n",
+		"Meta+Alt+l", "Meta+Control+l", "Meta+Shift+l", "Meta+n",
 		"Command+Shift+N", "Meta+Alt+d", "Meta+F6", "Meta+Shift+F6", "Command+Shift+H", "Meta+Alt+Home",
 		// Near misses of the find and context menu keys (NVDA+Control+F is
 		// Control+F only once NVDA drops its NVDA key, withoutNVDAKey).
