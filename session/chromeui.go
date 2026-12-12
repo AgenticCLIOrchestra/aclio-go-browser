@@ -93,9 +93,10 @@ import (
 // with the Mac's titles and no key equivalents (chromeMenus). VoiceOver says
 // "menu" and the selected item, each item as its title and "menu item"
 // (chromeUIWords). ArrowUp / ArrowDown move between the enabled items,
-// wrapping; letters typed close together, or in one type action, select the first enabled item starting with them (type-select:
-// the Mac's menus have no mnemonics); Return or Space chooses, Escape closes,
-// focus back where it was, VoiceOver saying nothing more (low confidence).
+// wrapping; letters typed close together, or in one type action, select the
+// first enabled item starting with them (type-select: the Mac's menus have
+// no mnemonics); Return or Space chooses, Escape closes, focus back where it
+// was, VoiceOver saying nothing more (low confidence).
 // Every key goes to the menu (voChromeMenuKey), reaching neither NVDA nor the
 // page; NVDA hears only what a chosen item does to the page.
 

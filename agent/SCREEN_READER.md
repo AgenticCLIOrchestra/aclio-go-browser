@@ -294,8 +294,9 @@ says nothing of this menu from the Applications key or Shift+F10. With VoiceOver
 event and, when the page doesn't cancel it, opens Chrome's Mac menu for that
 item: VoiceOver says "menu", then the item ("Open Link in New Tab", "menu
 item"; Mac titles, no shortcuts). ArrowUp / ArrowDown move (wrapping),
-letters typed close together, or in one `type` action, select the first enabled item starting with them, Return or Space chooses,
-Escape closes; NVDA hears only what the chosen item does.
+letters typed close together, or in one `type` action, select the first
+enabled item starting with them, Return or Space chooses, Escape closes;
+NVDA hears only what the chosen item does.
 
 Chrome's Mac keys work too, as for a VoiceOver user on a Mac (write Command
 as Meta): Meta+BracketLeft / Meta+BracketRight (Command+[ / Command+]) go
