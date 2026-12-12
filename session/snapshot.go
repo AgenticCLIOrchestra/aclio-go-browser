@@ -855,9 +855,6 @@ type axInfo struct {
 	// ChromeRole is Chromium's internal role when Role stands in for one
 	// (see internalRoleARIA).
 	ChromeRole string
-	// Focusable is Chromium's focusable state (STATE_SYSTEM_FOCUSABLE on
-	// Windows).
-	Focusable bool
 }
 
 // axFromNode picks the role, name, name sources, value, description and states
@@ -887,7 +884,6 @@ func axFromNode(n cdpAXNode) axInfo {
 		ax.Description = &n.Description.Value
 	}
 	ax.State = axState(n)
-	ax.Focusable = axBool(n, "focusable")
 	axRelations(n, &ax)
 	if n.Role != nil && n.Role.Type == "internalRole" {
 		ax.ChromeRole = n.Role.Value

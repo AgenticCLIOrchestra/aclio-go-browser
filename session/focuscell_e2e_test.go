@@ -154,6 +154,26 @@ func TestE2EFocusGridCells(t *testing.T) {
 		!reflect.DeepEqual(nvda, []string{"Bob", "selected", "column 2"}) {
 		t.Errorf("two selected cells: VoiceOver %q, NVDA %q", vo, nvda)
 	}
+
+	// Blink takes any aria-selected but "", "false" and "undefined" as true,
+	// ignoring case: "TRUE" on the only selected cell drops "selected"; a
+	// second cell with "True" makes two.
+	do(t, b, js(`document.getElementById('p2').setAttribute('aria-selected', 'false');
+		document.getElementById('p1').setAttribute('aria-selected', 'TRUE')`))
+	time.Sleep(300 * time.Millisecond)
+	focus("save")
+	TakeAnnouncements(b)
+	focus("p1")
+	if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(nvda, []string{"Picks", "table", "Ann", "column 1"}) {
+		t.Errorf("only selected cell, aria-selected=TRUE: NVDA %q", nvda)
+	}
+	do(t, b, js(`document.getElementById('p2').setAttribute('aria-selected', 'True')`))
+	time.Sleep(300 * time.Millisecond)
+	TakeAnnouncements(b)
+	focus("p2")
+	if _, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(nvda, []string{"Bob", "selected", "column 2"}) {
+		t.Errorf("two selected cells, aria-selected=True: NVDA %q", nvda)
+	}
 }
 
 // An unnamed row is layout to NVDA: its first state change, focus staying
