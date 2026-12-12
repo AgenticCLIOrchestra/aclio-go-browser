@@ -1031,11 +1031,8 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 				sayVO(a, voiceOverSelection(voSpeechOf(a), before, jsFieldCaret(jd))...)
 			}
 		}
-		if jd.kind == fileChooserKind || jd.kind == omniboxKind || jd.kind == findBarKind {
-			w := dialogWhat(jd)
-			return strings.ToUpper(w[:1]) + w[1:] + ": the field's text is selected.", false, false
-		}
-		return "The JavaScript dialog: the field's text is selected.", false, false
+		w := dialogWhat(jd)
+		return strings.ToUpper(w[:1]) + w[1:] + ": the field's text is selected.", false, false
 	case jd.focus == jsField && !k.nvda && !k.meta:
 		return jsFieldKey(a, jd, k), false, false
 	case k.nvda || k.meta || k.ctrl || k.alt:

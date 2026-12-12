@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - NVDA's speech, keys and the dialog's behaviour don't change
 - `TestFileChooser` (VoiceOver's opening, Tab, cursor, typing echo, message box and VO+Space) and `TestE2EFileChooser` (VoiceOver's speech opening the dialog, typing a name, Tab and Shift+Tab, a missing file, the upload, Escape, VO+ArrowRight; off in browse mode) cover it; the "VoiceOver silent" expectations are gone, NVDA's unchanged. The README's "The file chooser" and `agent/SCREEN_READER.md` are updated
 
+### Fixed
+- Select all (Control+A / Meta+A) in a one-line field of the dialog family names the right window: "The Open dialog: the field's text is selected." in the file chooser, and "Chrome's address bar: the field's text is selected." / "Chrome's find bar: …" in Chrome's address bar and find bar, where the address bar and find bar said "The JavaScript dialog: …" (`session/jsdialog.go`)
+
 ## [0.270.2] - 2026-12-12
 
 ### Fixed
