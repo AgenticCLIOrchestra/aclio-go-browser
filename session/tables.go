@@ -526,8 +526,8 @@ func selectedCellCount(s playwright.CDPSession, table int) int {
 	if grid == nil {
 		return 0
 	}
-	// Only the selected nodes are fetched (aria-selected="true", what makes
-	// a cell or row selected), so the cost doesn't grow with the table.
+	// Only the selected nodes are fetched (selectedSelector, Blink's
+	// aria-selected rule, what makes a cell or row selected), so the cost doesn't grow with the table.
 	var doc struct{}
 	_ = cdpSend(s, "DOM.getDocument", map[string]any{"depth": 0}, &doc)
 	var pushed struct {
