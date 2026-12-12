@@ -681,6 +681,9 @@ type element struct {
 	// (FocusedElement.NVDAPosInSet / NVDASetSize).
 	nvdaPosInSet int
 	nvdaSetSize  int
+	// nvdaSelectedCells is how many items NVDA finds selected in its table
+	// (FocusedElement.NVDASelectedCells).
+	nvdaSelectedCells int
 	// lastTreeLevel is the tree or list item level NVDA said first last
 	// (FocusedElement.LastTreeLevel), when the session tracks it.
 	lastTreeLevel *int
@@ -762,7 +765,7 @@ func elementOf(fe *FocusedElement) element {
 		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description),
 		valueText: hasValueText(fe.ValueText, fe.Aria), nameFrom: nameFrom(fe.NameSources), nameFromLabelledBy: nameFrom(fe.NameSources) == "aria-labelledby",
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
-		nvdaPosInSet: fe.NVDAPosInSet, nvdaSetSize: fe.NVDASetSize,
+		nvdaPosInSet: fe.NVDAPosInSet, nvdaSetSize: fe.NVDASetSize, nvdaSelectedCells: fe.NVDASelectedCells,
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
 		nameFromContents: nameFromContents(fe.NameSources), cell: fe.TableCell,
 		tableRows: fe.TableRows, tableColumns: fe.TableColumns, group: fe.VoiceOverGroup, math: fe.MathSpeech, voMath: fe.VoiceOverMath,
@@ -786,7 +789,7 @@ func descendantOf(ad *ActiveDescendant) element {
 		value: spokenValue(ad.Value, ad.ValueText, ad.Aria), description: deref(ad.Description),
 		valueText: hasValueText(ad.ValueText, ad.Aria), nameFrom: nameFrom(ad.NameSources), nameFromLabelledBy: nameFrom(ad.NameSources) == "aria-labelledby",
 		state: ad.AXState, posInSet: derefInt(ad.PosInSet), setSize: derefInt(ad.SetSize),
-		nvdaPosInSet: ad.NVDAPosInSet, nvdaSetSize: ad.NVDASetSize,
+		nvdaPosInSet: ad.NVDAPosInSet, nvdaSetSize: ad.NVDASetSize, nvdaSelectedCells: ad.NVDASelectedCells,
 		lastTreeLevel: ad.LastTreeLevel, trackLevel: ad.TrackTreeLevel,
 		nameFromContents: nameFromContents(ad.NameSources), cell: ad.TableCell,
 	}

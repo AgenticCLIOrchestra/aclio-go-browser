@@ -2,6 +2,7 @@ package preset
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -76,6 +77,57 @@ func TestAnnounceNVDAGridCell(t *testing.T) {
 	tgCell.Context = []ContextItem{{Role: "treegrid", Name: "Files"}, {Role: "row", Name: "a.go 2 KB", State: AXState{Level: ptr(2)}}}
 	if got, want := AnnounceNVDA(nil, nil, tgCell, nil), []string{"Files", "table", "a.go", "row 2", "Name", "column 1"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("treegrid cell: %q, want %q", got, want)
+	}
+	// A selected cell: focus says no "selected" when its grid has it alone
+	// selected (getObjectPropertiesSpeech's getSelectedItemsCount(2) == 1),
+	// "selected" with two or more, or when the count is unknown. A header
+	// follows the same rule. VoiceOver says "selected" either way.
+	selectedCell := func(count int) *FocusedElement {
+		fe := gridCell(9, 100, 2, 1, "Ann", "Name")
+		fe.Selected, fe.NVDASelectedCells = ptr(true), count
+		return fe
+	}
+	for _, c := range []struct {
+		name string
+		cell *FocusedElement
+		want []string
+	}{
+		{"only selected cell", selectedCell(1), []string{"People", "table", "Ann", "row 2", "Name", "column 1"}},
+		{"two selected cells", selectedCell(2), []string{"People", "table", "Ann", "selected", "row 2", "Name", "column 1"}},
+		{"count unknown", selectedCell(0), []string{"People", "table", "Ann", "selected", "row 2", "Name", "column 1"}},
+	} {
+		if got := AnnounceNVDA(nil, nil, c.cell, nil); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	disabled := selectedCell(1)
+	disabled.Disabled = true
+	if got, want := AnnounceNVDA(nil, nil, disabled, nil), []string{"People", "table", "Ann", "unavailable", "selected", "row 2", "Name", "column 1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("only selected, disabled cell: %q, want %q", got, want)
+	}
+	selHead := &FocusedElement{Role: ptr("columnheader"), Name: ptr("Age"), NodeID: 10, NVDASelectedCells: 1, AXState: AXState{Selected: ptr(true)},
+		TableCell: &BrowseTableCell{Table: 100, Row: 1, Column: 2, RowSpan: 1, ColumnSpan: 1}}
+	if got, want := AnnounceNVDA(nil, nil, selHead, nil), []string{"Age", "column header", "row 1", "column 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("only selected column header: %q, want %q", got, want)
+	}
+	// The active descendant cell of a focused grid, alone selected, then
+	// with another selected.
+	adCell := func(count int) *FocusedElement {
+		return &FocusedElement{Role: ptr("grid"), Name: ptr("People"), NodeID: 100,
+			ActiveDescendant: &ActiveDescendant{Role: ptr("gridcell"), Name: ptr("Ann"), NodeID: 11, NVDASelectedCells: count,
+				Context: []ContextItem{{Role: "row"}}, AXState: AXState{Selected: ptr(true)},
+				TableCell: &BrowseTableCell{Table: 100, Row: 2, Column: 1, GridRow: 2, GridColumn: 1, RowSpan: 1, ColumnSpan: 1, ColumnHeaders: "Name"}}}
+	}
+	if got := AnnounceNVDA(nil, nil, adCell(1), nil); slices.Contains(got, "selected") || !slices.Contains(got, "Ann") {
+		t.Errorf("only selected active descendant: %q, want no \"selected\"", got)
+	}
+	if got := AnnounceNVDA(nil, nil, adCell(2), nil); !slices.Contains(got, "selected") {
+		t.Errorf("two selected, active descendant: %q, want \"selected\"", got)
+	}
+	// "selected" is VoiceOver's alone.
+	all := AnnounceAll(selectedCell(1), nil, "", nil, nil)
+	if i := slices.IndexFunc(all, func(a Announcement) bool { return a.Text == "selected" }); i < 0 || !all[i].VoiceOver || all[i].NVDA {
+		t.Errorf("AnnounceAll, only selected cell: %+v, want \"selected\" for VoiceOver only", all)
 	}
 	// VoiceOver words it its own way (see TestAnnounceVoiceOverTableCell).
 	if got, want := Announce(age, ann, ""), []string{"30", "Age", "row 2, column 2"}; !reflect.DeepEqual(got, want) {

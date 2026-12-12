@@ -352,6 +352,11 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 	}
 	if t := cellTable(ax.Role, ax.Context, ax.ContextIDs); t != 0 {
 		fe.TableCell = focusedCell(s, t, ax.NodeID)
+		// The count NVDA's focus speech of a selected cell asks its table
+		// for (preset.FocusedElement.NVDASelectedCells).
+		if selectedState(ax.State) {
+			fe.NVDASelectedCells = selectedCellCount(s, t)
+		}
 	}
 	// The position NVDA reads: Chromium's (see orderedset.go).
 	positions := &nvdaPositions{s: s}
@@ -381,10 +386,21 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		axExtras(s, ax, &ad.AXState)
 		if t := cellTable(ax.Role, ax.Context, ax.ContextIDs); t != 0 {
 			ad.TableCell = focusedCell(s, t, ax.NodeID)
+			// A gridcell is focusable to NVDA (ia2Web), and so is an
+			// active-descendant header (Chromium's IsLikelyARIAActiveDescendant).
+			if selectedState(ax.State) {
+				ad.NVDASelectedCells = selectedCellCount(s, t)
+			}
 		}
 		ad.NVDAPosInSet, ad.NVDASetSize = nvdaPositionOf(positions, ad.NodeID, ad.Role, ad.ChromeRole)
 	}
 	return nil
+}
+
+// selectedState reports whether st is selected (Chromium's selected state,
+// which only a selectable node has).
+func selectedState(st preset.AXState) bool {
+	return st.Selected != nil && *st.Selected
 }
 
 // contextAttributes gives each item of ctx (with backendDOMNodeIds ids)

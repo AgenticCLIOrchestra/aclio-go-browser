@@ -186,7 +186,15 @@ type FocusedElement struct {
 	SetSize      *int          `json:"setSize,omitempty"`      // the size of that set
 	NVDAPosInSet int           `json:"-"`                      // the position NVDA reads, see above
 	NVDASetSize  int           `json:"-"`                      // the set size NVDA reads
-	NodeID       int           `json:"-"`                      // Chromium's DOM node id, to tell whether focus moved
+	// NVDASelectedCells is, for a selected table cell or header, how many
+	// items NVDA finds selected in its table, the cell's selectionContainer
+	// (getSelectedItemsCount), as Chromium answers it: the table's selected
+	// direct children (rows, accSelection), else its selected cells
+	// (IAccessibleTable2's nSelectedCells); 0 when unknown or not asked.
+	// NVDA's focus speech says no "selected" for the cell when it is 1.
+	// Not part of the JSON.
+	NVDASelectedCells int `json:"-"`
+	NodeID            int `json:"-"` // Chromium's DOM node id, to tell whether focus moved
 	// Focused is set by the session when the element has focus
 	// (the active element of its root, document or shadow root)
 	// before NVDA acts on it, for the focused state NVDA's #13221
@@ -466,10 +474,13 @@ type ActiveDescendant struct {
 	PosInSet    *int         `json:"posInSet,omitempty"`
 	SetSize     *int         `json:"setSize,omitempty"`
 	// NVDAPosInSet and NVDASetSize are as FocusedElement's.
-	NVDAPosInSet int    `json:"-"`
-	NVDASetSize  int    `json:"-"`
-	NodeID       int    `json:"-"`
-	ChromeRole   string `json:"-"`
+	NVDAPosInSet int `json:"-"`
+	NVDASetSize  int `json:"-"`
+	// NVDASelectedCells is as FocusedElement's, set when the cell or header is
+	// selected (an active descendant is focusable to NVDA).
+	NVDASelectedCells int    `json:"-"`
+	NodeID            int    `json:"-"`
+	ChromeRole        string `json:"-"`
 	// LastTreeLevel and TrackTreeLevel are as FocusedElement's.
 	LastTreeLevel  *int `json:"-"`
 	TrackTreeLevel bool `json:"-"`

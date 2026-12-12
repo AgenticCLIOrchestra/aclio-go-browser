@@ -296,10 +296,15 @@ func tableInfoOf(s playwright.CDPSession, table int) *tableInfo {
 }
 
 // tableInfo is a table's cell places by cell backendDOMNodeId, and its row
-// and column counts (tableCounts).
+// and column counts (tableCounts). children are the backendDOMNodeIds of
+// its unignored direct children (normally its rows), and slots the number
+// of its grid's row × column slots each cell (by backendDOMNodeId) takes:
+// selectedCellCount counts its selection over them.
 type tableInfo struct {
 	places        map[int]*preset.BrowseTableCell
 	rows, columns int
+	children      []int
+	slots         map[int]int
 }
 
 // gridKey names a table (its backendDOMNodeId) in a CDP session.
@@ -473,8 +478,15 @@ func tableGridPlaces(s playwright.CDPSession, table int) *tableInfo {
 		return ""
 	}
 	cells, rows, columns := tableGrid(b, t)
-	out := &tableInfo{places: map[int]*preset.BrowseTableCell{}}
+	out := &tableInfo{places: map[int]*preset.BrowseTableCell{}, slots: map[int]int{}}
 	out.rows, out.columns = tableCounts(b, t, rows, columns)
+	for _, c := range unignoredChildren(b, t) {
+		out.children = append(out.children, b.nodes[c].ax.BackendNodeID)
+	}
+	for _, c := range cells {
+		id := b.nodes[c.node].ax.BackendNodeID
+		out.slots[id] += min(c.rowSpan, rows-c.row) * min(c.columnSpan, columns-c.column)
+	}
 	for node, place := range tableCellPlaces(b, t, cells, rows, columns, name) {
 		// The table's counts, which VoiceOver gives the cell's coordinates
 		// against (browse mode's cells, NVDA's alone, leave them out).
@@ -483,6 +495,101 @@ func tableGridPlaces(s playwright.CDPSession, table int) *tableInfo {
 	}
 	return out
 }
+
+// unignoredChildren is node i's children as Chromium's platform tree has
+// them: its unignored children, an ignored child's own unignored children
+// in its place.
+func unignoredChildren(b *vbuf, i int) []int {
+	var out []int
+	for _, c := range b.nodes[i].children {
+		if b.nodes[c].ax.Ignored {
+			out = append(out, unignoredChildren(b, c)...)
+		} else {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// selectedCellCount is how many items NVDA finds selected in table (a
+// backendDOMNodeId), the selectionContainer of a cell in it (IAccessible's
+// getSelectedItemsCount; preset.FocusedElement's NVDASelectedCells), as
+// Chromium answers it: accSelection's selected unignored direct children
+// of the table, normally rows (get_accSelection), else, with none of them
+// selected, IAccessibleTable2's nSelectedCells, the slots of the table's
+// row × column grid whose cell is selected (get_nSelectedChildren). The
+// grid is tableInfoOf's, which isn't read again when only the selection
+// moved; the selection is read now, from the table's aria-selected nodes
+// (Blink's selected state for a cell or row). 0 when it can't be read.
+func selectedCellCount(s playwright.CDPSession, table int) int {
+	grid := tableInfoOf(s, table)
+	if grid == nil {
+		return 0
+	}
+	// Only the selected nodes are fetched (selectedSelector, Blink's
+	// aria-selected rule, what makes a cell or row selected), so the cost doesn't grow with the table.
+	var doc struct{}
+	_ = cdpSend(s, "DOM.getDocument", map[string]any{"depth": 0}, &doc)
+	var pushed struct {
+		NodeIDs []int `json:"nodeIds"`
+	}
+	if cdpSend(s, "DOM.pushNodesByBackendIdsToFrontend", map[string]any{"backendNodeIds": []int{table}}, &pushed) != nil || len(pushed.NodeIDs) != 1 {
+		return 0
+	}
+	var found struct {
+		NodeIDs []int `json:"nodeIds"`
+	}
+	if cdpSend(s, "DOM.querySelectorAll", map[string]any{"nodeId": pushed.NodeIDs[0], "selector": selectedSelector}, &found) != nil {
+		return 0
+	}
+	if len(found.NodeIDs) == 0 {
+		return 0
+	}
+	foundSet := map[int]bool{}
+	for _, id := range found.NodeIDs {
+		foundSet[id] = true
+	}
+	// Selected direct children: the cached children's node ids, intersected
+	// with the selected nodes, with no node described.
+	if len(grid.children) > 0 {
+		var kids struct {
+			NodeIDs []int `json:"nodeIds"`
+		}
+		if cdpSend(s, "DOM.pushNodesByBackendIdsToFrontend", map[string]any{"backendNodeIds": grid.children}, &kids) != nil {
+			return 0
+		}
+		n := 0
+		for _, id := range kids.NodeIDs {
+			if foundSet[id] {
+				n++
+			}
+		}
+		if n > 0 {
+			return n
+		}
+	}
+	// No child selected: count the selected cells' slots, stopping once the
+	// count passes 1 (all NVDA needs to know).
+	cells := 0
+	for _, id := range found.NodeIDs {
+		var d struct {
+			Node domNode `json:"node"`
+		}
+		if cdpSend(s, "DOM.describeNode", map[string]any{"nodeId": id}, &d) != nil {
+			return 0
+		}
+		cells += grid.slots[d.Node.BackendNodeID]
+		if cells > 1 {
+			break
+		}
+	}
+	return cells
+}
+
+// selectedSelector matches what Blink takes as aria-selected true
+// (AXObject::AriaBooleanAttribute): any value but "", "false" and
+// "undefined", ignoring case.
+const selectedSelector = `[aria-selected]:not([aria-selected=""]):not([aria-selected="false" i]):not([aria-selected="undefined" i])`
 
 // domNode is a DOM node as DOM.describeNode gives it.
 type domNode struct {

@@ -858,6 +858,10 @@ func TestNVDAReportFocusQueryStates(t *testing.T) {
 		{"menu bar (NVDA+Numpad5)", &FocusedElement{Role: ptr("menubar"), Name: ptr("App"), Unfocused: true}, []string{"App", "menu bar", "focused"}},
 		{"grid", &FocusedElement{Role: ptr("grid"), Name: ptr("Scores"), TableRows: 3, TableColumns: 2},
 			[]string{"Scores", "table", "focused", "with 3 rows and 2 columns"}},
+		// The only selected cell of its grid: focus drops "selected"
+		// (getObjectPropertiesSpeech), a query keeps it.
+		{"only selected cell", &FocusedElement{Role: ptr("gridcell"), Name: ptr("Ann"), NVDASelectedCells: 1, AXState: AXState{Selected: ptr(true)}},
+			[]string{"Ann", "cell", "focused", "selected"}},
 		{"table, rows only", &FocusedElement{Role: ptr("table"), Name: ptr("Log"), Unfocused: true, TableRows: 1},
 			[]string{"Log", "table", "with 1 row"}},
 		// An image is read-only by default to Chromium; role="math" on an
