@@ -282,22 +282,37 @@ func TestE2EChromeBarsCommandArrows(t *testing.T) {
 		if !findBarFocused(b) && !omniboxFocused(b) {
 			t.Fatalf("%s: no bar focused", open)
 		}
-		for _, k := range []string{"Meta+ArrowLeft", "Meta+ArrowRight"} {
-			_, _, results := browseStep(t, b, press(k))
-			if !findBarFocused(b) && !omniboxFocused(b) {
-				t.Fatalf("%s then %s closed the bar (results %q)", open, k, results)
-			}
-			if b.active.URL() != url {
-				t.Fatalf("%s then %s navigated to %s", open, k, b.active.URL())
-			}
+		// "ap", Home, "x", End, "y": the bar holds "xapy", so both keys moved
+		// the caret and neither navigated nor closed the bar.
+		browseStep(t, b, typeKeys("ap"), press("Meta+ArrowLeft"), typeKeys("x"), press("Meta+ArrowRight"), typeKeys("y"))
+		if !findBarFocused(b) && !omniboxFocused(b) {
+			t.Fatalf("%s: the bar closed", open)
 		}
-		_, _, sel := browseStep(t, b, press("Meta+a"))
-		if len(sel) != 1 || strings.Contains(sel[0], "isn't simulated") {
-			t.Errorf("%s then Meta+a: results %q, want the text selected", open, sel)
+		if got := barText(b); got != "xapy" {
+			t.Errorf("%s then ap, Meta+ArrowLeft, x, Meta+ArrowRight, y: the bar holds %q, want xapy", open, got)
+		}
+		if b.active.URL() != url {
+			t.Fatalf("%s: navigated to %s", open, b.active.URL())
+		}
+		nvda, _, _ := browseStep(t, b, press("Meta+a"))
+		if want := []string{"xapy selected"}; !reflect.DeepEqual(nvda, want) {
+			t.Errorf("%s then Meta+a: NVDA %q, want %q", open, nvda, want)
 		}
 		browseStep(t, b, press("Escape"))
 		if omniboxFocused(b) {
 			browseStep(t, b, press("Escape"))
 		}
 	}
+}
+
+// barText is the text of Chrome's find bar or address bar, whichever has focus.
+func barText(b *Browser) string {
+	switch {
+	case b.nvda == nil:
+	case b.nvda.findBar != nil:
+		return string(b.nvda.findBar.field.text)
+	case b.nvda.omnibox != nil:
+		return string(b.nvda.omnibox.field.text)
+	}
+	return ""
 }
