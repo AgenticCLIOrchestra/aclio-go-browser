@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.277.0] - 2026-12-12
+
+### Added
+- MCP mode (opt-in): `Request.Mode = browser.ModeMCP` runs a task as one agent run with browser tools instead of turn by turn. The tools are an MCP server that owns the browser, opening it, the start URLs and the screen reader as the turn loop does and closing them when the run ends: `observe` (the page state, as a turn shows it), `act` (a batch of actions in the preset's schema, each through `preset.Check`, answered with each action's outcome and the page state after) and `finish` (ends the task, with `answer`). The agent may otherwise only Read and Grep its working directory, and the CLI loads no other MCP server (strict MCP config). Claude only. The server is the caller's own executable started again by the CLI: `browser.ServeMCPIfAsked(resolve)` serves the tools when called first thing in `main`, `resolve` finding the task's preset by name (`browser.BuiltinPreset` by default). `Request.MCPPrompt` overrides its prompt, `agent.DefaultMCPPrompt` (rendered by `agent.RenderMCP`); `agent.MCPPageState` and `agent.MCPActResult` render the tools' answers. `Result.Turns` counts the acts. In ten runs of a pricing lookup on a live site (blind, motor and default presets, Sonnet), MCP mode and turns both answered correctly every time, at about the same cost
+- `TestMCPProtocol`, `TestMCPToolWithoutBrowser`, `TestRenderMCP` and `TestModeChecked`
+
+### Changed
+- The turn loop's screen-reader setup is `startScreenReader`, shared with MCP mode; it does the same as before, in the same order
+
 ## [0.276.2] - 2026-12-12
 
 ### Fixed
@@ -3529,6 +3538,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.277.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.276.2...v0.277.0
 [0.276.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.276.1...v0.276.2
 [0.276.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.276.0...v0.276.1
 [0.276.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.275.1...v0.276.0

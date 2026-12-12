@@ -52,8 +52,15 @@ type Request struct {
 	// nil means agent.DefaultInitialPrompt / agent.DefaultSubsequentPrompt.
 	InitialPrompt    *string
 	SubsequentPrompt *string
-	// MaxTurns caps the agent turns. 0 means DefaultMaxTurns.
+	// MaxTurns caps the agent turns (in ModeMCP, its acts). 0 means
+	// DefaultMaxTurns.
 	MaxTurns int
+	// Mode is how the agent drives the browser: ModeTurns (the zero value)
+	// or ModeMCP.
+	Mode Mode
+	// MCPPrompt is the agent's prompt template in ModeMCP. nil means
+	// agent.DefaultMCPPrompt.
+	MCPPrompt *string
 	// Options configures the browser and where files go.
 	Options Options
 }
@@ -101,6 +108,10 @@ func Run(req Request) (Result, error) {
 	dirs, err := ResolveDirs(req.Options)
 	if err != nil {
 		return Result{}, err
+	}
+	if req.Mode == ModeMCP {
+		// The MCP server opens and closes the browser itself.
+		return runMCP(req, p, dirs)
 	}
 	res := Result{Dirs: dirs}
 
@@ -166,66 +177,8 @@ func loop(b *session.Browser, req Request, p preset.Preset, dirs Dirs) (Result, 
 		maxTurns = DefaultMaxTurns
 	}
 
-	if p.Perceive.Focused {
-		// From here on, everything a screen reader says is recorded as it
-		// happens, and each snapshot takes what was said since the last.
-		if err := session.StartAnnouncing(b, p.Language); err != nil {
-			return res, err
-		}
-		session.SetNVDASpeechModes(b, preset.AllowedNVDASpeechModes(p))
-		modes := preset.AllowedNVDAModes(p)
-		if !preset.Allows(p, action.TypeNVDAChangeMode) && !preset.Allows(p, action.TypePress) {
-			// No way out of browse mode (no nvdaChangeMode, no NVDA+Space):
-			// NVDA stays in focus mode, even as a page loads.
-			modes = []action.NVDAMode{action.NVDAModeFocus}
-		}
-		session.SetNVDAModes(b, modes)
-		session.SetNVDAKeyboardLayout(b, p.NVDAKeyboardLayout)
-		session.SetNVDALocale(b, p.NVDALocale)
-		session.SetNVDATextLocales(b, p.NVDATextLocales)
-		session.SetNVDASettings(b, p.NVDASettings)
-		session.SetVoiceOverHints(b, !p.VoiceOverHintsOff)
-		session.SetVoiceOverHelpTags(b, p.VoiceOverHelpTags)
-		session.SetVoiceOverPhoneticCharacters(b, p.VoiceOverPhoneticCharacters)
-		session.SetVoiceOverSpeakSummary(b, p.VoiceOverSpeakSummary)
-		session.SetVoiceOverAutoSpeak(b, p.VoiceOverAutoSpeak)
-		session.SetVoiceOverPageLoading(b, p.VoiceOverPageLoading)
-		session.SetVoiceOverPunctuationGroups(b, p.VoiceOverPunctuationGroups)
-		session.SetVoiceOverPunctuation(b, p.VoiceOverPunctuation)
-		session.SetVoiceOverTypingEcho(b, p.VoiceOverTypingEcho)
-		session.SetVoiceOverCapitals(b, p.VoiceOverCapitals)
-		session.SetVoiceOverDeleting(b, p.VoiceOverDeleting)
-		session.SetVoiceOverLinks(b, p.VoiceOverLinks)
-		session.SetVoiceOverTextAttributes(b, p.VoiceOverTextAttributes)
-		session.SetVoiceOverRepeatedPunctuation(b, p.VoiceOverRepeatedPunctuation)
-		session.SetVoiceOverRepeatedSpaces(b, p.VoiceOverRepeatedSpaces)
-		session.SetVoiceOverIndentation(b, p.VoiceOverIndentation)
-		session.SetVoiceOverMovingCursor(b, p.VoiceOverMovingCursor)
-		session.SetVoiceOverMisspelled(b, p.VoiceOverMisspelled)
-		session.SetVoiceOverNumbers(b, p.VoiceOverNumbers)
-		session.SetVoiceOverSpeechVerbosity(b, p.VoiceOverSpeechVerbosity)
-		session.SetVoiceOverControlVerbosity(b, p.VoiceOverControlVerbosity)
-		session.SetVoiceOverStatusChanges(b, p.VoiceOverStatusChanges)
-		session.SetVoiceOverProgressChanges(b, p.VoiceOverProgressChanges)
-		session.SetVoiceOverRowChanges(b, p.VoiceOverRowChanges)
-		session.SetVoiceOverCapsLock(b, !p.VoiceOverCapsLockOff)
-		session.SetVoiceOverModifierKeys(b, p.VoiceOverModifierKeys)
-		session.SetVoiceOverTableRowHeader(b, !p.VoiceOverTableRowHeaderOff)
-		session.SetVoiceOverNavigateBy(b, p.VoiceOverNavigateBy)
-		session.SetVoiceOverNavigateImages(b, p.VoiceOverNavigateImages)
-		session.SetVoiceOverWebAnnouncements(b, !p.VoiceOverWebAnnouncementsOff)
-		session.SetVoiceOverRowColumnNumbers(b, !p.VoiceOverRowColumnNumbersOff)
-		session.SetVoiceOverGroupTableItems(b, p.VoiceOverGroupTableItems)
-		session.SetVoiceOverAlwaysAllowKeyboardNav(b, p.VoiceOverAlwaysAllowKeyboardNav)
-		session.SetVoiceOverWebRotor(b, p.VoiceOverWebRotor)
-		session.SetVoiceOverInitialPosition(b, p.VoiceOverInitialPosition)
-		session.SetVoiceOverGrouping(b, p.VoiceOverGrouping)
-		session.SetVoiceOverCursorTracking(b, !p.VoiceOverCursorTrackingOff)
-		session.SetVoiceOverMousePointer(b, p.VoiceOverMousePointer)
-		session.SetVoiceOverCursorWrapping(b, p.VoiceOverCursorWrapping)
-		session.SetVoiceOverSkipRedundantLabels(b, p.VoiceOverSkipRedundantLabels)
-		session.SetVoiceOverTabInteract(b, p.VoiceOverTabInteract)
-		session.SetVoiceOverFastSearching(b, p.VoiceOverFastSearching)
+	if err := startScreenReader(b, p); err != nil {
+		return res, err
 	}
 	// One session for the whole task: with Claude, one CLI process serves
 	// every turn rather than a resumed process per turn.
@@ -339,6 +292,9 @@ func checkRequest(req Request) (preset.Preset, error) {
 	case aclio.Claude, aclio.Codex:
 	default:
 		errs = append(errs, fmt.Errorf("Agent.Provider %q is not a known provider", req.Agent.Provider))
+	}
+	if req.Mode != ModeTurns && req.Mode != ModeMCP {
+		errs = append(errs, fmt.Errorf("Mode %q is not a known mode", req.Mode))
 	}
 	if req.MaxTurns < 0 {
 		errs = append(errs, fmt.Errorf("MaxTurns %d must not be negative", req.MaxTurns))
@@ -546,4 +502,74 @@ func valueOr(p *string, def string) string {
 		return def
 	}
 	return *p
+}
+
+// startScreenReader sets b up for p as a task's first snapshot needs it: when
+// p perceives the focused element, everything a screen reader says is
+// recorded from here on, with p's languages, modes and settings. Nothing
+// otherwise. The turn loop and the MCP server both start this way.
+func startScreenReader(b *session.Browser, p preset.Preset) error {
+	if !p.Perceive.Focused {
+		return nil
+	}
+	// From here on, everything a screen reader says is recorded as it
+	// happens, and each snapshot takes what was said since the last.
+	if err := session.StartAnnouncing(b, p.Language); err != nil {
+		return err
+	}
+	session.SetNVDASpeechModes(b, preset.AllowedNVDASpeechModes(p))
+	modes := preset.AllowedNVDAModes(p)
+	if !preset.Allows(p, action.TypeNVDAChangeMode) && !preset.Allows(p, action.TypePress) {
+		// No way out of browse mode (no nvdaChangeMode, no NVDA+Space):
+		// NVDA stays in focus mode, even as a page loads.
+		modes = []action.NVDAMode{action.NVDAModeFocus}
+	}
+	session.SetNVDAModes(b, modes)
+	session.SetNVDAKeyboardLayout(b, p.NVDAKeyboardLayout)
+	session.SetNVDALocale(b, p.NVDALocale)
+	session.SetNVDATextLocales(b, p.NVDATextLocales)
+	session.SetNVDASettings(b, p.NVDASettings)
+	session.SetVoiceOverHints(b, !p.VoiceOverHintsOff)
+	session.SetVoiceOverHelpTags(b, p.VoiceOverHelpTags)
+	session.SetVoiceOverPhoneticCharacters(b, p.VoiceOverPhoneticCharacters)
+	session.SetVoiceOverSpeakSummary(b, p.VoiceOverSpeakSummary)
+	session.SetVoiceOverAutoSpeak(b, p.VoiceOverAutoSpeak)
+	session.SetVoiceOverPageLoading(b, p.VoiceOverPageLoading)
+	session.SetVoiceOverPunctuationGroups(b, p.VoiceOverPunctuationGroups)
+	session.SetVoiceOverPunctuation(b, p.VoiceOverPunctuation)
+	session.SetVoiceOverTypingEcho(b, p.VoiceOverTypingEcho)
+	session.SetVoiceOverCapitals(b, p.VoiceOverCapitals)
+	session.SetVoiceOverDeleting(b, p.VoiceOverDeleting)
+	session.SetVoiceOverLinks(b, p.VoiceOverLinks)
+	session.SetVoiceOverTextAttributes(b, p.VoiceOverTextAttributes)
+	session.SetVoiceOverRepeatedPunctuation(b, p.VoiceOverRepeatedPunctuation)
+	session.SetVoiceOverRepeatedSpaces(b, p.VoiceOverRepeatedSpaces)
+	session.SetVoiceOverIndentation(b, p.VoiceOverIndentation)
+	session.SetVoiceOverMovingCursor(b, p.VoiceOverMovingCursor)
+	session.SetVoiceOverMisspelled(b, p.VoiceOverMisspelled)
+	session.SetVoiceOverNumbers(b, p.VoiceOverNumbers)
+	session.SetVoiceOverSpeechVerbosity(b, p.VoiceOverSpeechVerbosity)
+	session.SetVoiceOverControlVerbosity(b, p.VoiceOverControlVerbosity)
+	session.SetVoiceOverStatusChanges(b, p.VoiceOverStatusChanges)
+	session.SetVoiceOverProgressChanges(b, p.VoiceOverProgressChanges)
+	session.SetVoiceOverRowChanges(b, p.VoiceOverRowChanges)
+	session.SetVoiceOverCapsLock(b, !p.VoiceOverCapsLockOff)
+	session.SetVoiceOverModifierKeys(b, p.VoiceOverModifierKeys)
+	session.SetVoiceOverTableRowHeader(b, !p.VoiceOverTableRowHeaderOff)
+	session.SetVoiceOverNavigateBy(b, p.VoiceOverNavigateBy)
+	session.SetVoiceOverNavigateImages(b, p.VoiceOverNavigateImages)
+	session.SetVoiceOverWebAnnouncements(b, !p.VoiceOverWebAnnouncementsOff)
+	session.SetVoiceOverRowColumnNumbers(b, !p.VoiceOverRowColumnNumbersOff)
+	session.SetVoiceOverGroupTableItems(b, p.VoiceOverGroupTableItems)
+	session.SetVoiceOverAlwaysAllowKeyboardNav(b, p.VoiceOverAlwaysAllowKeyboardNav)
+	session.SetVoiceOverWebRotor(b, p.VoiceOverWebRotor)
+	session.SetVoiceOverInitialPosition(b, p.VoiceOverInitialPosition)
+	session.SetVoiceOverGrouping(b, p.VoiceOverGrouping)
+	session.SetVoiceOverCursorTracking(b, !p.VoiceOverCursorTrackingOff)
+	session.SetVoiceOverMousePointer(b, p.VoiceOverMousePointer)
+	session.SetVoiceOverCursorWrapping(b, p.VoiceOverCursorWrapping)
+	session.SetVoiceOverSkipRedundantLabels(b, p.VoiceOverSkipRedundantLabels)
+	session.SetVoiceOverTabInteract(b, p.VoiceOverTabInteract)
+	session.SetVoiceOverFastSearching(b, p.VoiceOverFastSearching)
+	return nil
 }
