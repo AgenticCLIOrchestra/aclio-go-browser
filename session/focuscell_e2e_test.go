@@ -73,6 +73,29 @@ func TestE2EFocusGridCells(t *testing.T) {
 		t.Errorf("description: VoiceOver %q, NVDA %q, want only NVDA's \"All saved\"", vo, nvda)
 	}
 
+	// An icon button whose aria-describedby tooltip repeats its label:
+	// Chromium gives it that description (AXNodeObject::Description doesn't
+	// compare aria-describedby with the name), NVDA's focus drops it
+	// (getObjectPropertiesSpeech, "prevent duplicate speech due to
+	// description matching name"), VoiceOver says it as before.
+	do(t, b, js(`document.body.insertAdjacentHTML('beforeend', '<button id="close" aria-label="Close" aria-describedby="tip">×</button><span id="tip">Close</span>')`))
+	TakeAnnouncements(b)
+	focus("close")
+	wantVO := []string{"Close", "button", "Close", "You are currently on a button, inside of HTML content.", "To click this button, press Control-Option-Space."}
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, wantVO) || !reflect.DeepEqual(nvda, []string{"Close", "button"}) {
+		t.Errorf("description equal to the name: VoiceOver %q, NVDA %q, want %q and \"Close\", \"button\"", vo, nvda, wantVO)
+	}
+	// Its tooltip changed to other text and back: a change NVDA speaks
+	// either way (OutputReason.CHANGE keeps one equal to the name).
+	do(t, b, js(`document.getElementById('tip').textContent = 'Close the panel'`))
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); len(vo) != 0 || !reflect.DeepEqual(nvda, []string{"Close the panel"}) {
+		t.Errorf("description changed: VoiceOver %q, NVDA %q, want only NVDA's \"Close the panel\"", vo, nvda)
+	}
+	do(t, b, js(`document.getElementById('tip').textContent = 'Close'`))
+	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); len(vo) != 0 || !reflect.DeepEqual(nvda, []string{"Close"}) {
+		t.Errorf("description changed to the name: VoiceOver %q, NVDA %q, want only NVDA's \"Close\"", vo, nvda)
+	}
+
 	// A grid's active descendant cell, as it moves along the row.
 	focus("scores")
 	if vo, nvda := heardBoth(t, b, "", 500*time.Millisecond); !reflect.DeepEqual(vo, []string{"Scores", "table", "1 row, 2 columns", "1", "row 1 of 1, column 1 of 2"}) ||

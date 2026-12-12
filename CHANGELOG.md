@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.270.2] - 2026-12-12
+
+### Fixed
+- NVDA leaves out a description equal to the element's name on focus and object speech, as its source does, where the simulation repeated it: `<button aria-label="Close" aria-describedby="tip">` whose tooltip reads "Close" is "Close", "button", where the simulation said "Close", "button", "Close"
+  - `speech.getObjectPropertiesSpeech` drops the description when it equals the name (Python's `==`) for every reason but `OutputReason.CHANGE` ("prevent duplicate speech due to description matching name"): focus, focus entering an ancestor, NVDA+Tab, NVDA+Numpad5, object navigation and NVDA+B's say all (`announceElementNVDAWith`, `focusEnteredNVDA` in `preset/announce_nvda.go`). It applies to `aria-describedby`, `title` and an `aria-description` read with `reportAriaDescription` alike, which the `descriptionFrom` branch sets before the check. Chromium doesn't drop it: Blink's `AXNodeObject::Description` takes `aria-describedby` and `aria-description` without comparing them with the name
+  - A description changing to the name's text is still spoken (`event_descriptionChange`, CHANGE). The mouse's object speech still says an `aria-description` equal to the name: `_objectSpeech_calculateAllowedProps` leaves the name out for `OutputReason.MOUSE`, so the check never matches. Browse mode is unchanged (`getControlFieldSpeech` has no such check). VoiceOver is unchanged: it says the description, or gives a title as its help tag
+- `TestAnnounceNVDADescriptionChange` has focus on, and a change to, a description equal to the name; `TestNVDAReportFocus` NVDA+Tab, focus and an entered ancestor; `TestNVDAReportAriaDescription` an `aria-description` equal to the name on focus, NVDA+Tab, an ancestor and the mouse; `TestE2EFocusGridCells` a button whose `aria-describedby` text equals its label, then changes and changes back. The README's NVDA Order, Properties and Changes bullets and `agent/SCREEN_READER.md` are updated
+
 ## [0.270.1] - 2026-12-12
 
 ### Fixed
@@ -3453,6 +3461,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.270.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.270.1...v0.270.2
 [0.270.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.270.0...v0.270.1
 [0.270.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.269.2...v0.270.0
 [0.269.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.269.1...v0.269.2

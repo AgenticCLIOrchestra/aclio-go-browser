@@ -758,6 +758,34 @@ func TestNVDAReportFocus(t *testing.T) {
 	if got, want := NVDAReportFocus(nil, nil, link), []string{"Ann", "link", "focused", "linked"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("link in a cell = %q, want %q", got, want)
 	}
+	// A description equal to the name isn't spoken (getObjectPropertiesSpeech
+	// drops it but for CHANGE): an icon button whose title repeats its
+	// aria-label, on NVDA+Tab, on focus, and for an ancestor focus enters.
+	// VoiceOver keeps it, a title being its help tag.
+	closeBtn := &FocusedElement{Role: ptr("button"), Name: ptr("Close"), NodeID: 5, Description: ptr("Close"), AXState: AXState{DescriptionFrom: "title"},
+		Context: []ContextItem{{Role: "group", Name: "Toolbar", Description: "Toolbar"}}}
+	if got, want := NVDAReportFocus(nil, nil, closeBtn), []string{"Close", "button", "focused"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("description equal to the name = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, nil, closeBtn, nil), []string{"Toolbar", "grouping", "Close", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus, description equal to the name = %q, want %q", got, want)
+	}
+	// One that differs is still said, the ancestor's too.
+	other := *closeBtn
+	other.Description = ptr("Close the panel")
+	other.Context = []ContextItem{{Role: "group", Name: "Toolbar", Description: "Panel tools"}}
+	if got, want := NVDAReportFocus(nil, nil, &other), []string{"Close", "button", "focused", "Close the panel"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("description = %q, want %q", got, want)
+	}
+	if got, want := AnnounceNVDA(nil, nil, &other, nil), []string{"Toolbar", "grouping", "Panel tools", "Close", "button", "Close the panel"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus, description = %q, want %q", got, want)
+	}
+	if got, want := Announce(closeBtn, nil, ""), []string{"Toolbar", "group", "Close", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("VoiceOver = %q, want %q", got, want)
+	}
+	if got := VoiceOverItemHint(closeBtn); len(got) == 0 || got[len(got)-1] != "Close" {
+		t.Errorf("VoiceOver hint = %q, want its help tag \"Close\" last", got)
+	}
 }
 
 // NVDA+B's say all over objects speaks each with OutputReason.SAYALL:
