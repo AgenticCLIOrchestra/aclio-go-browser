@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.275.0] - 2026-12-12
+
+### Added
+- `agent.SubsequentRequest.ResumeTotals`: for a turn that resumes the conversation by `SessionID` in a fresh CLI call (not on a session), the previous turn's `Result.SessionTotals`. A Claude call that resumes a session reports the session's running totals, its earlier turns included, so adding up those turns' `Result` cost and tokens counted each earlier turn again; with `ResumeTotals`, the turn's `Result` reports its own cost and tokens, and its `Result.SessionTotals` the session's, for the next turn. nil leaves the `Result` as Claude reports it. Ignored with `Session` (whose turns report their own already) and by Codex
+- `TestSubsequentResumeTotals`
+
+### Changed
+- Requires aclio-go v0.15.0
+
 ## [0.274.0] - 2026-12-12
 
 ### Fixed
@@ -3489,6 +3498,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.275.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.274.0...v0.275.0
 [0.274.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.273.0...v0.274.0
 [0.273.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.272.0...v0.273.0
 [0.272.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.271.0...v0.272.0
