@@ -671,7 +671,14 @@ press Enter to upload it; Tab and Shift+Tab move between File name, Open and
 Cancel; Escape cancels. A name that isn't an artifact gives Windows' "File
 not found" message: Enter closes it, back in File name. When the dialog
 closes NVDA speaks where focus is in the page again, then you hear what the
-page did with the file. VoiceOver says nothing of this dialog. A folder input
+page did with the file. VoiceOver reads this dialog as it reads a
+JavaScript dialog: "Open", "dialog", then the File name field in its words
+("File name:", "list box pop-up", "combo box"); it speaks Tab and
+Shift+Tab, echoes typing, says the "File not found" message with its text,
+VO+ArrowRight / VO+ArrowLeft move its cursor over the title and the
+controls, VO+Space presses the button it is on, and it speaks the page's
+focus again when the dialog closes (a Mac's own open panel is not
+simulated, so this wording is approximate). A folder input
 (`webkitdirectory`) opens a folder picker that is not simulated: nothing opens.
 
 A focused element, when given, is a screen-reader view of where keyboard focus is: `role`

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.271.0] - 2026-12-12
+
+### Added
+- VoiceOver reads the file chooser's simulated "Open" dialog (`session/filechooser.go`), as it reads the JavaScript dialogs, VoiceOver Utility's "Automatically speak text in dialog boxes" ("Hear labels and other text in dialogs") taken as on. Until now its feed said nothing of it while NVDA read it, and a VoiceOver user on a Mac hears Chrome's open panel during an upload
+  - As it opens (VoiceOver on, NVDA in focus mode) VoiceOver says "Open", "dialog" (`voWords["jsDialog"]`), then File name in its focus wording ("File name:", "list box pop-up", "combo box", its hint after the pause). Tab and Shift+Tab speak each control ("Open", "button"; "Cancel", "button"); typing, Backspace, Delete, the caret and selection keys are echoed as in `prompt()`'s field (`voiceOverEdit`, `voiceOverEcho`); the "File not found" message box is said as a dialog with its text, then its OK button, and closing it the Open dialog and File name again. VO+ArrowRight / VO+ArrowLeft go over the title (the box's text while it is open) and the controls, keyboard focus following onto a control, and VO+Space presses the button it is on (`jsVOItems`, `jsDialogVOKey`: Open picks the file, a missing one opening the box; OK closes the box; Cancel closes the dialog). Closing it, VoiceOver speaks the page's focus again (`voDescribeFocus`), then hears the page's `change` / `input` reaction as any change. VoiceOver's lone modifier and Caps Lock announcements work there too
+  - Chrome's NSOpenPanel on a Mac (its sidebar and column browser are macOS UI, outside Chromium's accessibility tree) isn't simulated: the dialog stays the Windows-style one, so VoiceOver's wording for it is low confidence, with the dialog's own strings table
+  - NVDA's speech, keys and the dialog's behaviour don't change
+- `TestFileChooser` (VoiceOver's opening, Tab, cursor, typing echo, message box and VO+Space) and `TestE2EFileChooser` (VoiceOver's speech opening the dialog, typing a name, Tab and Shift+Tab, a missing file, the upload, Escape, VO+ArrowRight; off in browse mode) cover it; the "VoiceOver silent" expectations are gone, NVDA's unchanged. The README's "The file chooser" and `agent/SCREEN_READER.md` are updated
+
+### Fixed
+- Select all (Control+A / Meta+A) in a one-line field of the dialog family names the right window: "The Open dialog: the field's text is selected." in the file chooser, and "Chrome's address bar: the field's text is selected." / "Chrome's find bar: …" in Chrome's address bar and find bar, where the address bar and find bar said "The JavaScript dialog: …" (`session/jsdialog.go`)
+
 ## [0.270.2] - 2026-12-12
 
 ### Fixed
@@ -3461,6 +3473,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.271.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.270.2...v0.271.0
 [0.270.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.270.1...v0.270.2
 [0.270.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.270.0...v0.270.1
 [0.270.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.269.2...v0.270.0

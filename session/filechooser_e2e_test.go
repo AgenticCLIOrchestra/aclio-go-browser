@@ -17,8 +17,11 @@ import (
 // "Open", "dialog", then its File name field. Typing is echoed; Enter picks
 // the artifact named there, and the page's reaction to the change is heard
 // once NVDA is back on the page's focus. A name that isn't there opens
-// Windows' "File not found" message box; Escape cancels. VoiceOver says
-// nothing of the dialog.
+// Windows' "File not found" message box; Escape cancels. VoiceOver, on in
+// focus mode, reads the same dialog as it reads a JavaScript dialog: its
+// title, "dialog", the focused control in its words, its typing echo, the
+// message box with its text, the page's focus again as it closes; its
+// cursor goes over the dialog and VO+Space presses a button.
 func TestE2EFileChooser(t *testing.T) {
 	e2e(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -55,13 +58,19 @@ for (const id of ['f', 'm']) {
 	ends := func(said, want []string) bool {
 		return len(said) >= len(want) && reflect.DeepEqual(said[len(said)-len(want):], want)
 	}
-	silentVO := func(what string, vo []string) {
+	opened := []string{"Open", "dialog", "File name:", "combo box", "blank"}
+	// VoiceOver: the title, "dialog", then File name in its focus wording.
+	voField := []string{"File name:", "list box pop-up", "combo box", onIn("combo box", "dialog"), "To enter text in this field, type."}
+	voOpened := append([]string{"Open", "dialog"}, voField...)
+	voButton := func(name string) []string {
+		return []string{name, "button", onIn("button", "dialog"), "To click this button, press Control-Option-Space."}
+	}
+	voOpen := func(what string, vo []string) {
 		t.Helper()
-		if slices.ContainsFunc(vo, func(s string) bool { return s == "Open" || s == "File name:" || strings.Contains(s, "File not found") }) {
-			t.Errorf("%s: VoiceOver %q heard the Open dialog", what, vo)
+		if !ends(vo, voOpened) {
+			t.Errorf("%s: VoiceOver %q, want it to end %q", what, vo, voOpened)
 		}
 	}
-	opened := []string{"Open", "dialog", "File name:", "combo box", "blank"}
 
 	// Space on the file input, in focus mode, opens the dialog.
 	browseStep(t, b, press("Tab"))
@@ -69,7 +78,7 @@ for (const id of ['f', 'm']) {
 	if !ends(nvda, opened) {
 		t.Errorf("Space on the file input: NVDA %q, want it to end %q", nvda, opened)
 	}
-	silentVO("Space", vo)
+	voOpen("Space", vo)
 	if len(results) != 1 || !strings.Contains(results[0], "Open") || !strings.Contains(results[0], "File name") {
 		t.Errorf("Space on the file input: results %q", results)
 	}
@@ -83,39 +92,47 @@ for (const id of ['f', 'm']) {
 	if d := Perform(b, []action.Action{click("#m")}); d[0].Succeeded {
 		t.Error("a click with the Open dialog open succeeded")
 	}
-	// NVDA+T says its title; Tab and Shift+Tab go round its controls.
+	// NVDA+T says its title; Tab and Shift+Tab go round its controls, which
+	// VoiceOver speaks in its words.
 	for _, step := range []struct {
-		key  string
-		nvda []string
+		key      string
+		nvda, vo []string
 	}{
-		{"NVDA+t", []string{"Open"}},
-		{"Tab", []string{"Open", "button"}},
-		{"Tab", []string{"Cancel", "button"}},
-		{"Tab", []string{"File name:", "combo box", "blank"}},
-		{"Shift+Tab", []string{"Cancel", "button"}},
-		{"Shift+Tab", []string{"Open", "button"}},
-		{"Shift+Tab", []string{"File name:", "combo box", "blank"}},
+		{"NVDA+t", []string{"Open"}, nil},
+		{"Tab", []string{"Open", "button"}, voButton("Open")},
+		{"Tab", []string{"Cancel", "button"}, voButton("Cancel")},
+		{"Tab", []string{"File name:", "combo box", "blank"}, voField},
+		{"Shift+Tab", []string{"Cancel", "button"}, voButton("Cancel")},
+		{"Shift+Tab", []string{"Open", "button"}, voButton("Open")},
+		{"Shift+Tab", []string{"File name:", "combo box", "blank"}, voField},
 	} {
-		if nvda, vo, _ := browseStep(t, b, press(step.key)); !reflect.DeepEqual(nvda, step.nvda) || len(vo) != 0 {
-			t.Errorf("%s in the Open dialog: NVDA %q, VoiceOver %q, want %q", step.key, nvda, vo, step.nvda)
+		if nvda, vo, _ := browseStep(t, b, press(step.key)); !slices.Equal(nvda, step.nvda) || !slices.Equal(vo, step.vo) {
+			t.Errorf("%s in the Open dialog: NVDA %q, VoiceOver %q, want %q, %q", step.key, nvda, vo, step.nvda, step.vo)
 		}
 	}
 
 	// A name that isn't there: Windows' message box, then back in File name,
-	// its text selected.
-	if nvda, vo, _ := browseStep(t, b, typeKeys("no.txt")); !reflect.DeepEqual(nvda, []string{"n", "o", "dot", "t", "x", "t"}) || len(vo) != 0 {
+	// its text selected. VoiceOver echoes the typing, and says the box as a
+	// dialog with its text.
+	if nvda, vo, _ := browseStep(t, b, typeKeys("no.txt")); !reflect.DeepEqual(nvda, []string{"n", "o", "dot", "t", "x", "t"}) || !reflect.DeepEqual(vo, []string{"n", "o", "no", "period", "t", "x", "t"}) {
 		t.Errorf("typing in File name: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	nvda, vo, results = browseStep(t, b, press("Enter"))
 	if want := []string{"Open", "dialog", "no dot txt File not found. Check the file name and try again.", "OK", "button"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("Enter on a missing name: NVDA %q, want %q", nvda, want)
 	}
-	silentVO("the missing name", vo)
+	if want := append([]string{"Open", "dialog", "no.txt File not found. Check the file name and try again."}, voButton("OK")...); !reflect.DeepEqual(vo, want) {
+		t.Errorf("Enter on a missing name: VoiceOver %q, want %q", vo, want)
+	}
 	if len(results) != 1 || !strings.Contains(results[0], "File not found") {
 		t.Errorf("Enter on a missing name: results %q", results)
 	}
-	if want := []string{"Open", "dialog", "File name:", "combo box", "selected no dot txt"}; !reflectEqual(t, b, press("Enter"), want) {
-		t.Error("closing the message box")
+	nvda, vo, _ = browseStep(t, b, press("Enter"))
+	if want := []string{"Open", "dialog", "File name:", "combo box", "selected no dot txt"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("closing the message box: NVDA %q, want %q", nvda, want)
+	}
+	if want := []string{"Open", "dialog", "File name:", "no.txt", "list box pop-up", "combo box", onIn("combo box", "dialog"), "To enter text in this field, type."}; !reflect.DeepEqual(vo, want) {
+		t.Errorf("closing the message box: VoiceOver %q, want %q", vo, want)
 	}
 	if !dialogOpen(gateOf(b)) {
 		t.Fatal("the Open dialog closed with the message box")
@@ -131,10 +148,10 @@ for (const id of ['f', 'm']) {
 	if !slices.Contains(nvda, "Photo") || !ends(nvda, []string{"Chosen: cv dot txt (5)"}) {
 		t.Errorf("Enter on cv.txt: NVDA %q", nvda)
 	}
-	if !ends(vo, []string{"Chosen: cv.txt (5)"}) {
+	// VoiceOver speaks the page's focus again, then hears the reaction.
+	if !slices.Contains(vo, "Photo") || !ends(vo, []string{"Chosen: cv.txt (5)"}) {
 		t.Errorf("Enter on cv.txt: VoiceOver %q", vo)
 	}
-	silentVO("Enter on cv.txt", vo)
 	if len(results) != 1 || !strings.Contains(results[0], `"cv.txt"`) {
 		t.Errorf("Enter on cv.txt: results %q", results)
 	}
@@ -144,12 +161,13 @@ for (const id of ['f', 'm']) {
 
 	// Escape cancels: nothing chosen, the input's cancel event fired.
 	browseStep(t, b, press("Tab"))
-	nvda, _, _ = browseStep(t, b, press("Space"))
+	nvda, vo, _ = browseStep(t, b, press("Space"))
 	if !ends(nvda, opened) {
 		t.Errorf("Space on the multiple input: NVDA %q", nvda)
 	}
-	if nvda, _, results := browseStep(t, b, press("Escape")); !slices.Contains(nvda, "Docs") || len(results) != 1 || !strings.Contains(results[0], "no file was chosen") {
-		t.Errorf("Escape: NVDA %q, results %q", nvda, results)
+	voOpen("Space on the multiple input", vo)
+	if nvda, vo, results := browseStep(t, b, press("Escape")); !slices.Contains(nvda, "Docs") || !slices.Contains(vo, "Docs") || slices.Contains(vo, "File name:") || len(results) != 1 || !strings.Contains(results[0], "no file was chosen") {
+		t.Errorf("Escape: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
 	if dialogOpen(gateOf(b)) {
 		t.Fatal("the Open dialog is still open after Escape")
@@ -158,33 +176,45 @@ for (const id of ['f', 'm']) {
 		t.Errorf("after Escape: files, cancel events %v", v)
 	}
 
-	// In browse mode, Enter on the multiple input opens it; two names in
-	// quotes pick both.
+	// In browse mode, Enter on the multiple input opens it (VoiceOver, off
+	// in browse mode, hears nothing); two names in quotes pick both.
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
 	nvda, vo, _ = browseStep(t, b, press("Enter"))
 	if !ends(nvda, opened) {
 		t.Errorf("Enter in browse mode: NVDA %q", nvda)
 	}
-	silentVO("Enter in browse mode", vo)
+	if len(vo) != 0 {
+		t.Errorf("Enter in browse mode: VoiceOver, off, said %q", vo)
+	}
 	browseStep(t, b, typeKeys(`"cv.txt" "b.txt"`))
 	nvda, _, _ = browseStep(t, b, press("Enter"))
 	if !ends(nvda, []string{"Chosen: cv dot txt (5), b dot txt (2)"}) {
 		t.Errorf("two files: NVDA %q", nvda)
 	}
 
-	// A click opens it too; VO keys do nothing there; Cancel closes it.
+	// A click opens it too. VoiceOver's cursor goes over it, keyboard focus
+	// following onto a control (both readers hearing it), its boundary sound
+	// past Cancel; Enter on Cancel closes it, VoiceOver back on the input.
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	nvda, vo, _ = browseStep(t, b, click("#f"))
 	if !ends(nvda, opened) {
 		t.Errorf("click: NVDA %q", nvda)
 	}
-	silentVO("click", vo)
-	if nvda, vo, results := browseStep(t, b, press("VO+ArrowRight")); len(nvda)+len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "VoiceOver") {
-		t.Errorf("VO key in the Open dialog: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	voOpen("click", vo)
+	for _, step := range []struct {
+		key      string
+		nvda, vo []string
+	}{
+		{"VO+ArrowRight", []string{"Open", "button"}, voButton("Open")},
+		{"VO+ArrowRight", []string{"Cancel", "button"}, voButton("Cancel")},
+		{"VO+ArrowRight", nil, []string{voSoundBoundary}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(step.key)); !slices.Equal(nvda, step.nvda) || !slices.Equal(vo, step.vo) {
+			t.Errorf("%s in the Open dialog: NVDA %q, VoiceOver %q, want %q, %q", step.key, nvda, vo, step.nvda, step.vo)
+		}
 	}
-	browseStep(t, b, press("Shift+Tab"))
-	if _, _, results := browseStep(t, b, press("Enter")); len(results) != 1 || !strings.Contains(results[0], "Cancel") {
-		t.Errorf("Cancel: results %q", results)
+	if _, vo, results := browseStep(t, b, press("Enter")); len(results) != 1 || !strings.Contains(results[0], "Cancel") || !slices.Contains(vo, "Photo") {
+		t.Errorf("Cancel: VoiceOver %q, results %q", vo, results)
 	}
 	if dialogOpen(gateOf(b)) {
 		t.Fatal("the Open dialog is still open after Cancel")
@@ -215,15 +245,4 @@ for (const id of ['f', 'm']) {
 	if len(results) > 0 && strings.Contains(strings.Join(results, " "), "Open dialog") {
 		t.Errorf("click on the folder input: results %q", results)
 	}
-}
-
-// reflectEqual runs a, a key press, and reports whether NVDA said want.
-func reflectEqual(t *testing.T, b *Browser, a action.Action, want []string) bool {
-	t.Helper()
-	nvda, _, _ := browseStep(t, b, a)
-	if !reflect.DeepEqual(nvda, want) {
-		t.Errorf("NVDA %q, want %q", nvda, want)
-		return false
-	}
-	return true
 }

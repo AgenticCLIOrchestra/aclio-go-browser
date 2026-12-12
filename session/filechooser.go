@@ -49,9 +49,26 @@ import (
 // control, its global commands work as anywhere, and input help, sleep mode
 // and NVDA+F2 are as in a JavaScript dialog.
 //
-// VoiceOver says nothing of the dialog (it runs on macOS, whose sheet isn't
-// simulated): its feed hears only the page's reaction once the dialog
-// closes, as for any page change, and its VO keys do nothing there.
+// VoiceOver, on while NVDA is in focus mode (voiceOverOn), reads the dialog
+// as it reads a JavaScript dialog (see jsdialog.go). On a Mac, Chrome shows
+// AppKit's NSOpenPanel (select_file_dialog_bridge.mm), whose sidebar and
+// column browser are macOS UI outside Chromium's accessibility tree; it
+// isn't simulated: VoiceOver gets the same simulated Open dialog, so its
+// wording is of low confidence (Apple prints none). VoiceOver Utility ›
+// Verbosity › Announcements' "Automatically speak text in dialog boxes"
+// ("Hear labels and other text in dialogs") taken as on, as for JavaScript
+// dialogs, it says as the dialog opens its title, its role word
+// (voWords["jsDialog"]), then the focused File name field in its focus
+// wording (sayJSDialogVO, voAnnounce: name, value or "blank", role). Tab and
+// Shift+Tab are spoken as any focus change ("Open", "button"); typing, the
+// deleting keys, the caret and selection keys are echoed as in a prompt's
+// field (voiceOverEdit, voiceOverEcho). The "File not found" message box is
+// said as a dialog with its text, then its OK button; closing it, the Open
+// dialog and File name again. VO+ArrowRight / VO+ArrowLeft go over the
+// title (the box's text while it is open) and the controls, and VO+Space
+// presses the button the cursor is on (jsDialogVOKey, jsVOItems). Closing
+// the dialog, VoiceOver speaks the page's focus again (voDescribeFocus); the
+// page's reaction is heard after it, as any page change.
 //
 // Without a screen reader (no StartAnnouncing) no listener is registered:
 // Playwright doesn't intercept the chooser, and nothing opens, as before.
@@ -62,6 +79,8 @@ const fileChooserKind = "filechooser"
 // Windows' strings for its Open dialog and its "File not found" message box,
 // all in one place. They are Windows UI text (comdlg32's resources), which
 // neither the NVDA nor the Chromium reference holds: low confidence.
+// VoiceOver reads the same strings (macOS's own open panel isn't simulated),
+// with its role words: low confidence too.
 const (
 	fileChooserTitle        = "Open"
 	fileChooserNameLabel    = "File name:"
@@ -165,11 +184,14 @@ func isDirectoryInput(fc playwright.FileChooser) bool {
 }
 
 // openFileChooser makes fc NVDA's to handle, as the Open dialog with focus
-// in its empty File name field, and says it.
+// in its empty File name field, and says it: NVDA's speech, then
+// VoiceOver's.
 func openFileChooser(a *announcer, fc playwright.FileChooser) {
 	jd := &jsDialog{kind: fileChooserKind, title: fileChooserTitle, focus: jsField, fc: fc, multiple: fc.IsMultiple(), dir: a.artifactsDir}
 	a.nvda.jsDialog = jd
+	a.hint = nil // VoiceOver's pending hint is for the page, left now
 	sayJSDialogControl(a, jd)
+	sayJSDialogVO(a, jd)
 }
 
 // fileChooserElement is the file chooser's focused control as NVDA sees it,
@@ -293,23 +315,26 @@ func quoteAll(names []string) []string {
 
 // showFileNotFound opens Windows' "File not found" message box for name over
 // jd, which NVDA speaks as a new foreground window: its title, "dialog", its
-// text, then its OK button.
+// text, then its OK button; VoiceOver too, as a dialog opening, its text
+// read with it (sayJSDialogVO).
 func showFileNotFound(a *announcer, jd *jsDialog, name string) {
 	jd.errorBox = fmt.Sprintf(fileNotFoundText, name)
 	jd.focus = jsMessageOK
-	jd.last = nil
+	jd.last, jd.voLast = nil, nil
 	sayJSDialogControl(a, jd)
+	sayJSDialogVO(a, jd)
 }
 
 // closeFileNotFound closes the message box: focus goes back to File name,
 // its text selected, which NVDA speaks with the Open dialog, the foreground
-// window again.
+// window again, and VoiceOver as focus landing in the Open dialog.
 func closeFileNotFound(a *announcer, jd *jsDialog) {
 	jd.errorBox = ""
 	jd.focus = jsField
 	jsSelectAll(jd, false)
-	jd.last = nil
+	jd.last, jd.voLast = nil, nil
 	sayJSDialogControl(a, jd)
+	sayJSDialogVO(a, jd)
 }
 
 // fileChooserKeyLocked handles k in the file chooser jd while its "File not
@@ -330,9 +355,9 @@ func fileChooserKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept
 // closeFileChooser closes the file chooser jd, picking its files with accept
 // (FileChooser.SetFiles), else cancelling it (Chrome fires the input's
 // cancel event). Focus back in the page, NVDA speaks the page's focus again
-// (returnToDocument), as after a JavaScript dialog; VoiceOver says nothing.
-// The files are set after that, so the page's reaction is heard after it,
-// as any page change.
+// (returnToDocument), as after a JavaScript dialog, and VoiceOver too while
+// it is on (voDescribeFocus). The files are set after that, so the page's
+// reaction is heard after it, as any page change.
 func closeFileChooser(b *Browser, jd *jsDialog, accept bool) error {
 	a := b.announcer
 	if pending := releaseDialog(a.gate); pending != nil {
@@ -346,9 +371,16 @@ func closeFileChooser(b *Browser, jd *jsDialog, accept bool) error {
 	a.nvda.typedWord = nil // focus left the dialog: the word being typed is forgotten
 	last := a.last
 	processLocked(a)
-	if a.cdp != nil && a.last == last && modeOf(a.nvda) != action.NVDAModeSleep {
-		if buf, err := vbufFor(a); err == nil {
-			returnToDocument(a, buf)
+	if a.cdp != nil && a.last == last {
+		if modeOf(a.nvda) != action.NVDAModeSleep {
+			if buf, err := vbufFor(a); err == nil {
+				returnToDocument(a, buf)
+			}
+		}
+		if voiceOverOn(a) {
+			if items, err := voDescribeFocus(a); err == nil {
+				sayVO(a, items...)
+			}
 		}
 	}
 	a.mu.Unlock()

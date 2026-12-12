@@ -1775,9 +1775,20 @@ as after a JavaScript dialog, then the page's `change` / `input` reaction is hea
 the dialog's title ("Open"); its report commands report the focused control; input help, sleep mode, NVDA+F2 and
 NVDA's global commands behave as in a JavaScript dialog. The Windows strings ("Open", "File name:", "Cancel", the
 message box's text) are Windows UI text that neither NVDA's nor Chromium's source holds: low confidence, kept in one
-table. VoiceOver's speech doesn't change: its feed says nothing of the dialog (its VO keys do nothing there) and hears
-only the page's reaction afterwards, as for any page change. Without a preset that announces, no listener is
-registered and nothing opens, as before.
+table. VoiceOver (on while NVDA is in focus mode) reads the same dialog as it reads a JavaScript dialog, VoiceOver
+Utility's "Automatically speak text in dialog boxes" ("Hear labels and other text in dialogs") taken as on: as it opens
+it says the title, "dialog", then File name in its focus wording ("Open", "dialog", "File name:", "list box pop-up",
+"combo box", then its hint after the pause); Tab and Shift+Tab speak each control in its words ("Open", "button";
+"Cancel", "button"); typing, Backspace, Delete, the caret and selection keys are echoed as in `prompt()`'s field; the
+"File not found" message box is said as a dialog with its text ("Open", "dialog", "no.txt File not found. Check the
+file name and try again.", "OK", "button"), closing it the Open dialog and File name again; VO+ArrowRight /
+VO+ArrowLeft go over the title (the message box's text while it is open) and the controls, keyboard focus following
+onto a control, and VO+Space presses the button it is on (Open picks the file, as Enter does). Closing it, VoiceOver
+speaks the page's focus again, then hears the page's reaction like any change. On a Mac Chrome shows AppKit's open
+panel (its sidebar and column browser are macOS UI, outside Chromium's accessibility tree), which isn't simulated: the
+dialog stays this one, and VoiceOver's wording for it is low confidence (Apple prints none), with the same strings
+table. NVDA's speech and keys don't change. Without a preset that announces, no listener is registered and nothing
+opens, as before.
 
 In beeps speech mode a report beeps once, a spelling too; in on-demand mode it speaks.
 

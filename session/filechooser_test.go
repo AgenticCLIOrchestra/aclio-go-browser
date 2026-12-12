@@ -187,15 +187,90 @@ func TestFileChooser(t *testing.T) {
 		if _, accept, closes, _ := key(a, jd, "Space"); !accept || !closes {
 			t.Errorf("Space on Open: accept %v, closes %v", accept, closes)
 		}
-		// NVDA+T says the title; VoiceOver hears nothing of any of it.
+		// NVDA+T says the title.
 		a, jd = newDialog()
 		if _, _, _, said := key(a, jd, "NVDA+t"); !reflect.DeepEqual(said, []string{"Open"}) {
 			t.Errorf("NVDA+T: said %q", said)
 		}
-		key(a, jd, "x")
-		key(a, jd, "Tab")
-		if vo := preset.VoiceOverSaid(a.said); len(vo) != 0 {
-			t.Errorf("VoiceOver: %q", vo)
+	})
+
+	t.Run("VoiceOver", func(t *testing.T) {
+		art := t.TempDir()
+		if err := os.WriteFile(filepath.Join(art, "cv.txt"), []byte("hello"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		// Opening, as openFileChooser does: the title, "dialog", then File
+		// name in VoiceOver's focus wording.
+		a := &announcer{nvda: nvdaOf(&Browser{}), hintsOff: true}
+		jd := &jsDialog{kind: fileChooserKind, title: fileChooserTitle, focus: jsField, dir: art}
+		a.nvda.jsDialog = jd
+		sayJSDialogControl(a, jd)
+		nvdaOpened := preset.NVDASaid(a.said)
+		sayJSDialogVO(a, jd)
+		if got := preset.NVDASaid(a.said); !reflect.DeepEqual(got, nvdaOpened) {
+			t.Errorf("VoiceOver changed NVDA's speech: %q, want %q", got, nvdaOpened)
+		}
+		vo := func(f func()) []string {
+			a.said = nil
+			f()
+			return preset.VoiceOverSaid(a.said)
+		}
+		opened := []string{"Open", "dialog", "File name:", "list box pop-up", "combo box"}
+		if got := preset.VoiceOverSaid(a.said); !reflect.DeepEqual(got, opened) {
+			t.Errorf("opening: VoiceOver %q, want %q", got, opened)
+		}
+		k := func(s string) func() {
+			return func() { jsDialogKeyLocked(a, jd, parseKey(s), 0) }
+		}
+		voKey := func(s string) func() {
+			return func() { jsDialogVOKey(a, jd, parseKey(s)) }
+		}
+		// Tab and Shift+Tab: each control in VoiceOver's words.
+		if got := vo(k("Tab")); len(got) < 2 || !reflect.DeepEqual(got[:2], []string{"Open", "button"}) {
+			t.Errorf("Tab: VoiceOver %q", got)
+		}
+		if got := vo(k("Tab")); len(got) < 2 || !reflect.DeepEqual(got[:2], []string{"Cancel", "button"}) {
+			t.Errorf("Tab to Cancel: VoiceOver %q", got)
+		}
+		if got := vo(k("Shift+Tab")); len(got) < 2 || !reflect.DeepEqual(got[:2], []string{"Open", "button"}) {
+			t.Errorf("Shift+Tab: VoiceOver %q", got)
+		}
+		// VO+ArrowLeft goes to File name, focus following; VO+ArrowLeft again
+		// to the title.
+		if got := vo(voKey("VO+ArrowLeft")); len(got) == 0 || got[0] != "File name:" || jd.focus != jsField {
+			t.Errorf("VO+ArrowLeft: VoiceOver %q, focus %v", got, jd.focus)
+		}
+		if got := vo(voKey("VO+ArrowLeft")); !reflect.DeepEqual(got, []string{"Open"}) {
+			t.Errorf("VO+ArrowLeft onto the title: VoiceOver %q", got)
+		}
+		// Typing is echoed.
+		var typed []string
+		for _, c := range []string{"n", "o"} {
+			typed = append(typed, vo(k(c))...)
+		}
+		if !reflect.DeepEqual(typed, []string{"n", "o"}) {
+			t.Errorf("typing: VoiceOver %q", typed)
+		}
+		// A missing name: the message box as a dialog with its text; VO+Space
+		// on its OK closes it, back in File name.
+		if got, want := vo(k("Enter")), []string{"Open", "dialog", "no File not found. Check the file name and try again.", "OK", "button"}; len(got) < len(want) || !reflect.DeepEqual(got[:len(want)], want) {
+			t.Errorf("missing name: VoiceOver %q, want it to start %q", got, want)
+		}
+		if items := jsVOItems(jd); len(items) != 3 || items[2].control != jsMessageOK {
+			t.Errorf("the message box's items: %+v", items)
+		}
+		if got := vo(voKey("VO+Space")); len(got) < 3 || !reflect.DeepEqual(got[:3], []string{"Open", "dialog", "File name:"}) || jd.focus != jsField || jd.errorBox != "" {
+			t.Errorf("VO+Space on OK: VoiceOver %q, focus %v", got, jd.focus)
+		}
+		// VO+Space on Open picks the file; on Cancel closes it.
+		jd.text = []rune("cv.txt")
+		jd.voCursor = 2 // Open
+		if msg, accept, closes := jsDialogVOKey(a, jd, parseKey("VO+Space")); !accept || !closes || len(jd.files) != 1 || !strings.Contains(msg, `"cv.txt"`) {
+			t.Errorf("VO+Space on Open: %q, accept %v, closes %v", msg, accept, closes)
+		}
+		jd.voCursor = 3 // Cancel
+		if msg, accept, closes := jsDialogVOKey(a, jd, parseKey("VO+Space")); accept || !closes || !strings.Contains(msg, "no file was chosen") {
+			t.Errorf("VO+Space on Cancel: %q, accept %v, closes %v", msg, accept, closes)
 		}
 	})
 }
