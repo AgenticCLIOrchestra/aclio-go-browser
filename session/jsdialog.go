@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -552,11 +553,12 @@ func jsDialogResult(jd *jsDialog) string {
 // performHeld runs action act as perform does, while a JavaScript dialog
 // may open: when one does, it returns at once reporting it, the action
 // waiting for the dialog's answer (see dialogGate). While one is open,
-// the action goes to it (performInDialog).
+// the action goes to it (performInDialog). A panic in the action is its
+// error (see performRecovered).
 func performHeld(b *Browser, act action.Action) (*string, error) {
 	g := gateOf(b)
 	if g == nil {
-		return perform(b, act)
+		return performRecovered(b, act)
 	}
 	if dialogOpen(g) {
 		return performInDialog(b, act)
@@ -569,7 +571,7 @@ func performHeld(b *Browser, act action.Action) (*string, error) {
 	var err error
 	go func() {
 		defer close(done)
-		result, err = perform(b, act)
+		result, err = performRecovered(b, act)
 	}()
 	select {
 	case <-done:
@@ -607,6 +609,22 @@ func performHeld(b *Browser, act action.Action) (*string, error) {
 	g.mu.Unlock()
 	msg := jsDialogResult(jd)
 	return &msg, nil
+}
+
+// performFunc is perform, replaced in tests.
+var performFunc = perform
+
+// performRecovered runs act as perform does, a panic in it becoming its
+// error, with the panic's value and stack: the action fails (Perform
+// reports it to the agent) instead of the process crashing, as it would
+// from performHeld's goroutine.
+func performRecovered(b *Browser, act action.Action) (result *string, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			result, err = nil, fmt.Errorf("internal error in %s: %v\n%s", act.Type, r, debug.Stack())
+		}
+	}()
+	return performFunc(b, act)
 }
 
 // performInDialog runs act while a JavaScript dialog is open: keys and
