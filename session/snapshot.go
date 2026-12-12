@@ -386,9 +386,9 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement) error 
 		axExtras(s, ax, &ad.AXState)
 		if t := cellTable(ax.Role, ax.Context, ax.ContextIDs); t != 0 {
 			ad.TableCell = focusedCell(s, t, ax.NodeID)
-			// ia2Web makes every gridcell focusable; a header is only when
-			// Chromium's is.
-			if selectedState(ax.State) && ((ax.Role != nil && *ax.Role == "gridcell") || ax.Focusable) {
+			// A gridcell is focusable to NVDA (ia2Web), and so is an
+			// active-descendant header (Chromium's IsLikelyARIAActiveDescendant).
+			if selectedState(ax.State) {
 				ad.NVDASelectedCells = selectedCellCount(s, t)
 			}
 		}

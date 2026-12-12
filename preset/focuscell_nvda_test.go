@@ -100,6 +100,11 @@ func TestAnnounceNVDAGridCell(t *testing.T) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
+	disabled := selectedCell(1)
+	disabled.Disabled = true
+	if got, want := AnnounceNVDA(nil, nil, disabled, nil), []string{"People", "table", "Ann", "unavailable", "selected", "row 2", "Name", "column 1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("only selected, disabled cell: %q, want %q", got, want)
+	}
 	selHead := &FocusedElement{Role: ptr("columnheader"), Name: ptr("Age"), NodeID: 10, NVDASelectedCells: 1, AXState: AXState{Selected: ptr(true)},
 		TableCell: &BrowseTableCell{Table: 100, Row: 1, Column: 2, RowSpan: 1, ColumnSpan: 1}}
 	if got, want := AnnounceNVDA(nil, nil, selHead, nil), []string{"Age", "column header", "row 1", "column 2"}; !reflect.DeepEqual(got, want) {

@@ -1341,8 +1341,9 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 		// selected object whose selectionContainer (a cell's table) has
 		// exactly one item selected drops SELECTED, the one selected item
 		// being the focus. Of the roles not already silent, it decides for
-		// a cell or header (a tab has no selectionContainer).
-		onlySelected := reason == nvdaFocus && e.nvdaSelectedCells == 1 &&
+		// a cell or header (a tab has no selectionContainer). A disabled one
+		// isn't selectable in Chromium, so it keeps SELECTED.
+		onlySelected := reason == nvdaFocus && e.nvdaSelectedCells == 1 && !st.Disabled &&
 			slices.Contains([]string{"TABLECELL", "TABLECOLUMNHEADER", "TABLEROWHEADER"}, r.kind)
 		switch {
 		case selected && onlySelected:

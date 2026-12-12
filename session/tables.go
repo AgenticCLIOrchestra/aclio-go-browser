@@ -519,24 +519,37 @@ func unignoredChildren(b *vbuf, i int) []int {
 // selected, IAccessibleTable2's nSelectedCells, the slots of the table's
 // row × column grid whose cell is selected (get_nSelectedChildren). The
 // grid is tableInfoOf's, which isn't read again when only the selection
-// moved; the selection is read now, from the table's accessibility subtree
-// (Chromium's selected state). 0 when it can't be read.
+// moved; the selection is read now, from the table's aria-selected nodes. 0 when it can't be read.
 func selectedCellCount(s playwright.CDPSession, table int) int {
 	grid := tableInfoOf(s, table)
 	if grid == nil {
 		return 0
 	}
-	var tree struct {
-		Nodes []cdpAXNode `json:"nodes"`
+	// Only the selected nodes are fetched (aria-selected="true", what makes
+	// a cell or row selected), so the cost doesn't grow with the table.
+	var doc struct{}
+	_ = cdpSend(s, "DOM.getDocument", map[string]any{"depth": 0}, &doc)
+	var pushed struct {
+		NodeIDs []int `json:"nodeIds"`
 	}
-	if cdpSend(s, "Accessibility.queryAXTree", map[string]any{"backendNodeId": table}, &tree) != nil {
+	if cdpSend(s, "DOM.pushNodesByBackendIdsToFrontend", map[string]any{"backendNodeIds": []int{table}}, &pushed) != nil || len(pushed.NodeIDs) != 1 {
+		return 0
+	}
+	var found struct {
+		NodeIDs []int `json:"nodeIds"`
+	}
+	if cdpSend(s, "DOM.querySelectorAll", map[string]any{"nodeId": pushed.NodeIDs[0], "selector": `[aria-selected="true"]`}, &found) != nil {
 		return 0
 	}
 	selected := map[int]bool{}
-	for _, n := range tree.Nodes {
-		if !n.Ignored && n.BackendNodeID != 0 && axBool(n, "selected") {
-			selected[n.BackendNodeID] = true
+	for _, id := range found.NodeIDs {
+		var d struct {
+			Node domNode `json:"node"`
 		}
+		if cdpSend(s, "DOM.describeNode", map[string]any{"nodeId": id}, &d) != nil {
+			return 0
+		}
+		selected[d.Node.BackendNodeID] = true
 	}
 	return selectionCount(grid, selected)
 }

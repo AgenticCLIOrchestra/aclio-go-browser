@@ -476,9 +476,8 @@ type ActiveDescendant struct {
 	// NVDAPosInSet and NVDASetSize are as FocusedElement's.
 	NVDAPosInSet int `json:"-"`
 	NVDASetSize  int `json:"-"`
-	// NVDASelectedCells is as FocusedElement's, set only when the cell is
-	// focusable too (a gridcell, which ia2Web makes focusable, or a header
-	// Chromium makes so).
+	// NVDASelectedCells is as FocusedElement's, set when the cell or header is
+	// selected (an active descendant is focusable to NVDA).
 	NVDASelectedCells int    `json:"-"`
 	NodeID            int    `json:"-"`
 	ChromeRole        string `json:"-"`
