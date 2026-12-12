@@ -2372,8 +2372,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		}
 		sayNVDA(a, spellCharAt(a, buf, st.line, text, st.offset)...)
 	case k.base == "Enter" || k.base == "Space":
-		if err := activate(a, buf); err != nil {
+		did, err := activate(a, buf)
+		if err != nil {
 			return true, nil, err
+		}
+		if !did {
+			return handled("NVDA had nothing to activate under its reading cursor.")
 		}
 		if modeOf(st) == action.NVDAModeFocus {
 			return handled("NVDA focused the element under its reading cursor and switched to focus mode: keys reach the page.")
@@ -3033,17 +3037,17 @@ const activateJS = `function () {
 // mode, even when it already had focus; anything else is clicked, except
 // the document itself (text right in <body> or <html>), to which nothing
 // happens.
-func activate(a *announcer, buf *vbuf) error {
+func activate(a *announcer, buf *vbuf) (bool, error) {
 	s, ok := segAt(buf, a.nvda.line, a.nvda.offset)
 	if !ok {
-		return nil
+		return false, nil
 	}
 	n := s.node
 	for n >= 0 && (buf.nodes[n].ax.BackendNodeID == 0 || buf.nodes[n].internal == "StaticText") {
 		n = buf.nodes[n].parent
 	}
 	if n < 0 {
-		return nil
+		return false, nil
 	}
 	var res struct {
 		Object struct {
@@ -3051,7 +3055,7 @@ func activate(a *announcer, buf *vbuf) error {
 		} `json:"object"`
 	}
 	if err := cdpSend(a.cdp, "DOM.resolveNode", map[string]any{"backendNodeId": buf.nodes[n].ax.BackendNodeID}, &res); err != nil {
-		return err
+		return false, err
 	}
 	// A field or widget NVDA can't operate in browse mode is focused, and
 	// NVDA switches to focus mode (with its sound) instead of clicking it.
@@ -3059,16 +3063,16 @@ func activate(a *announcer, buf *vbuf) error {
 	// does, when focus moves on.
 	fe, err := focusedOf(a.cdp, res.Object.ObjectID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if fe == nil {
 		// Text right in <body> or <html>: its object is the document root,
 		// which NVDA neither passes through on nor activates
 		// (_activateNVDAObject stops at rootNVDAObject).
-		return nil
+		return false, nil
 	}
 	if err := markFocused(a.cdp, res.Object.ObjectID, fe); err != nil {
-		return err
+		return false, err
 	}
 	if preset.NVDAShouldPassThroughOnActivate(fe) {
 		var focused struct {
@@ -3081,18 +3085,21 @@ func activate(a *announcer, buf *vbuf) error {
 			"functionDeclaration": focusJS,
 			"returnByValue":       true,
 		}, &focused); err != nil {
-			return err
+			return false, err
 		}
 		if focused.Result.Value {
 			switchMode(a, a.nvda, action.NVDAModeFocus, true)
-			return nil
+			return true, nil
 		}
 	}
 	var out map[string]any
-	return cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+	if err := cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
 		"objectId":            res.Object.ObjectID,
 		"functionDeclaration": activateJS,
-	}, &out)
+	}, &out); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // collapseOrExpand is browseMode's collapseOrExpandControl, for

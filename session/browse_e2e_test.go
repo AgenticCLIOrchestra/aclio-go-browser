@@ -1303,7 +1303,10 @@ document.addEventListener('click', () => window.clicks++, true);
 			if c.key == "" {
 				continue
 			}
-			nvda, _, _ := browseStep(t, b, press(c.key))
+			nvda, _, results := browseStep(t, b, press(c.key))
+			if len(results) != 1 || !strings.Contains(results[0], "nothing to activate") {
+				t.Errorf("%s %s on %q: result %q, want nothing to activate", body, c.key, c.line, results)
+			}
 			if mode := NVDAMode(b); mode != action.NVDAModeBrowse || slices.Contains(nvda, "(sound: focus mode)") {
 				t.Errorf("%s %s on %q: mode %q, NVDA %q", body, c.key, c.line, mode, nvda)
 			}
