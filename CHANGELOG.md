@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.274.0] - 2026-12-12
+
+### Fixed
+- `Command+` / `Cmd+` keys reach NVDA as the Windows key (`commandAsMeta` before `nvdaKey` in `session/perform.go`), so in browse mode Command+T, Command+L, Command+Shift+T and Command+Shift+G reach Chrome instead of quick navigation (Command+Shift+T was "previous table"); before, `gestureID` dropped Command. NVDA input help names `Command+h` "windows plus h", as it names `Meta+h`. VoiceOver is unchanged
+
 ## [0.273.0] - 2026-12-12
 
 ### Fixed
@@ -13,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.272.0] - 2026-12-12
 
 ### Added
-- Command+Shift+T (`Meta+Shift+t`, `Command+Shift+T`, `Cmd+Shift+t`) reopens the tab closed last, as Chrome for Mac does (IDC_RESTORE_TAB in `accelerators_cocoa.mm`), where `press` handed it to the page as a plain key; it does what Control+Shift+T does and is reserved as it is, so the page can't cancel it (`macBrowserKey` in `session/browserkeys.go`). The Mac's other keys for the address bar and find bar (Command+L, Command+T, Command+F, Command+G / Command+Shift+G), and VoiceOver reading both bars, were already in place; NVDA and VoiceOver are otherwise unchanged
+- Command+Shift+T (`Meta+Shift+t`, `Command+Shift+T`, `Cmd+Shift+t`) reopens the tab closed last, as Chrome for Mac does (IDC_RESTORE_TAB in `accelerators_cocoa.mm`), where `press` handed it to the page as a plain key; it does what Control+Shift+T does and is reserved as it is, so the page can't cancel it (`macBrowserKey` in `session/browserkeys.go`). The Mac's other keys for the address bar and find bar (Command+L, Command+T, Command+F, Command+G / Command+Shift+G), and VoiceOver reading both bars, were already in place
 - `TestBrowserKey` matches Command+Shift+T as a reserved restore-tab key. The README's Chrome's Mac keys section and `agent/SCREEN_READER.md` are updated
 
 ## [0.271.0] - 2026-12-12
@@ -3484,6 +3489,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.274.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.273.0...v0.274.0
 [0.273.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.272.0...v0.273.0
 [0.272.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.271.0...v0.272.0
 [0.271.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.270.2...v0.271.0
