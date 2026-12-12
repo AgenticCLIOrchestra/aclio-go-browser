@@ -824,6 +824,28 @@ func TestNVDAReportAriaDescription(t *testing.T) {
 		t.Errorf("context, both off = %q, want %q", got, want)
 	}
 	voiceOverUnchanged(t, "aria-description", fe, nil, neither)
+	// An aria-description equal to the name: the descriptionFrom branch sets
+	// it before getObjectPropertiesSpeech drops one equal to the name, so
+	// focus, NVDA+Tab and an ancestor focus enters don't say it. The mouse,
+	// which leaves the name out, still does. VoiceOver keeps it.
+	same := &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 1, Description: ptr("Save"), AXState: AXState{DescriptionFromAria: true}}
+	if got, want := AnnounceNVDA(nil, noDesc, same, nil), []string{"Save", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus, aria-description equal to the name = %q, want %q", got, want)
+	}
+	if got, want := NVDAReportFocus(nil, nil, same), []string{"Save", "button", "focused"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA+Tab, aria-description equal to the name = %q, want %q", got, want)
+	}
+	if got, want := NVDAMouseObject(nil, nil, same), []string{"button", "Save"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("mouse, aria-description equal to the name = %q, want %q", got, want)
+	}
+	sameGroup := &FocusedElement{Role: ptr("button"), Name: ptr("Go"), NodeID: 2,
+		Context: []ContextItem{{Role: "group", Name: "Shipping", Description: "Shipping", DescriptionFromAria: true}}}
+	if got, want := AnnounceNVDA(nil, noDesc, sameGroup, nil), []string{"Shipping", "grouping", "Go", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("context, aria-description equal to the name = %q, want %q", got, want)
+	}
+	if got, want := Announce(same, nil, ""), []string{"Save", "button", "Save"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("VoiceOver, aria-description equal to the name = %q, want %q", got, want)
+	}
 }
 
 // reportSpellingErrors2: entering an error, NVDA's error sound with the

@@ -308,7 +308,9 @@ func NVDAUtterances(s *NVDASettings, cur, prev *FocusedElement) int {
 // its role and states, an aria-description (with ReportAriaDescription),
 // current and details (with ReportDetails), but not its name, value, other
 // description, keyboard shortcut or position, which that reason leaves out
-// (its text under the pointer follows), in loc under settings s.
+// (its text under the pointer follows), in loc under settings s. An
+// aria-description equal to the name is still read: with the name left
+// out, getObjectPropertiesSpeech's check against it never matches.
 func NVDAMouseObject(loc *nvdalocale.Locale, s *NVDASettings, obj *FocusedElement) []string {
 	if obj == nil || obj.Ignored {
 		return nil
@@ -811,7 +813,8 @@ func contextElement(c ContextItem) element {
 // OutputReason.FOCUSENTERED, as on focus but without its value, its level
 // and its keyboard shortcut (but a list's): its name, its role (its
 // aria-roledescription, if any; a named cell's left unspoken, as on focus),
-// its states, its description, and for a table cell its place (its row's
+// its states, its description (not one equal to its name, which
+// getObjectPropertiesSpeech drops), and for a table cell its place (its row's
 // header text and number, its column's, as they changed since the cell
 // NVDA spoke last, cell, which is updated), then aria-current and details.
 func focusEnteredNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem, cell *NVDATableCellState) (items []string, cancel bool) {
@@ -834,7 +837,7 @@ func focusEnteredNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem, cel
 		out = appendNonEmpty(out, roleWordNVDA(loc, e, r))
 	}
 	out = append(out, stateWordsNVDA(loc, s, e, r, nvdaFocus)...)
-	if s.ReportObjectDescriptions || (s.ReportAriaDescription && c.DescriptionFromAria) {
+	if (s.ReportObjectDescriptions || (s.ReportAriaDescription && c.DescriptionFromAria)) && c.Description != c.Name {
 		out = appendNonEmpty(out, c.Description)
 	}
 	if r.kind == "LIST" && s.ReportKeyboardShortcuts {
@@ -1025,8 +1028,10 @@ func announceElementNVDAWith(loc *nvdalocale.Locale, s NVDASettings, e element, 
 	out = append(out, stateWordsNVDA(loc, s, e, r, reason)...)
 	// An aria-description is read as an annotation even with descriptions
 	// off (getObjectPropertiesSpeech's descriptionFrom, with
-	// reportAriaDescription).
-	if s.ReportObjectDescriptions || (s.ReportAriaDescription && e.state.DescriptionFromAria) {
+	// reportAriaDescription). One equal to the name, whatever its source,
+	// isn't spoken: getObjectPropertiesSpeech drops it "to prevent duplicate
+	// speech" for every reason but CHANGE.
+	if (s.ReportObjectDescriptions || (s.ReportAriaDescription && e.state.DescriptionFromAria)) && e.description != e.name {
 		out = appendNonEmpty(out, e.description)
 	}
 	if s.ReportKeyboardShortcuts {
@@ -1245,7 +1250,9 @@ func changedItemsNVDA(loc *nvdalocale.Locale, s NVDASettings, e, before element,
 	}
 	// A changed description is spoken (event_descriptionChange, with
 	// OutputReason.CHANGE, whatever reportObjectDescriptions says): Chromium
-	// fires EVENT_OBJECT_DESCRIPTIONCHANGE. None at all says nothing.
+	// fires EVENT_OBJECT_DESCRIPTIONCHANGE. None at all says nothing. One
+	// changed to the name's text is still spoken: getObjectPropertiesSpeech
+	// keeps it for CHANGE.
 	if e.description != before.description {
 		out = appendNonEmpty(out, e.description)
 	}

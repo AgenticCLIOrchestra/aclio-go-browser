@@ -23,7 +23,11 @@ checked" where VoiceOver says "unchecked"). NVDA also reads content a live
 region re-inserts with the same text as before, and says "not selected" for an
 item in a list, tree or grid that isn't selected. NVDA says no "selected"
 as focus lands on a selected grid cell or header that is the only one selected
-in its grid (VoiceOver does), and says it when two or more are. Content repeated in the NVDA
+in its grid (VoiceOver does), and says it when two or more are. As focus
+lands on an element, and on NVDA+Tab, NVDA leaves out a description that is
+exactly the element's name (a "Close" button whose tooltip says "Close" is
+"Close", "button"); VoiceOver still says it, and so does NVDA where browse
+mode reads a description and when the description changes. Content repeated in the NVDA
 feed when nothing new happened is what NVDA users hear, so it is a real
 finding. VoiceOver says nothing for an unselected item, so its silence there
 is not a defect, and a difference in wording alone is not a finding.

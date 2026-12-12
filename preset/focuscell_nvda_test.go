@@ -267,6 +267,18 @@ func TestAnnounceNVDADescriptionChange(t *testing.T) {
 	if got := Announce(button("Saved"), button("Unsaved changes"), ""); len(got) != 0 {
 		t.Errorf("VoiceOver: %q, want nothing", got)
 	}
+	// One changed to the name's text is still spoken: getObjectPropertiesSpeech
+	// drops a description equal to the name for every reason but CHANGE.
+	if got, want := AnnounceNVDA(nil, nil, button("Save"), button("Unsaved changes")), []string{"Save"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("description changed to the name: %q, want %q", got, want)
+	}
+	// Focus landing on it doesn't say it; VoiceOver does.
+	if got, want := AnnounceNVDA(nil, nil, button("Save"), nil), []string{"Save", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus, description equal to the name: %q, want %q", got, want)
+	}
+	if got, want := Announce(button("Save"), nil, ""), []string{"Save", "button", "Save"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("VoiceOver, description equal to the name: %q, want %q", got, want)
+	}
 }
 
 // A focus ancestor's state changing is spoken (event_stateChange): a
