@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.276.2] - 2026-12-12
+
+### Fixed
+- NVDA's Enter or Space in browse mode on text right in `<body>` or `<html>` no longer crashes the process with a nil pointer dereference in `markFocused`. That text's object is the document root, which NVDA neither passes through on nor activates (`_activateNVDAObject` stops at `rootNVDAObject`), so nothing happens, as in NVDA: no focus mode and no click on the body. `markFocused` does nothing without an element, so a caret move with automatic pass-through over such text can't crash either
+- A panic in an action no longer takes the whole process down (it couldn't be recovered in the goroutine `performHeld` runs the action in while a JavaScript dialog may open): the action fails, its reason the panic's value and stack, and the actions after it aren't attempted, as for any failed action
+- `TestE2EBrowseBodyText` (Enter and Space on body and `<html>` text, and caret moves over it with automatic pass-through, the body focusable or not), `TestPerformPanicFails` (a panicking action with and without a dialog gate) and `TestMarkFocusedNil` cover it
+
 ## [0.276.1] - 2026-12-12
 
 ### Changed
@@ -3522,6 +3529,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.276.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.276.1...v0.276.2
 [0.276.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.276.0...v0.276.1
 [0.276.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.275.1...v0.276.0
 [0.275.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.275.0...v0.275.1

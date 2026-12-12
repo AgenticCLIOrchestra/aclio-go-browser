@@ -3030,7 +3030,9 @@ const activateJS = `function () {
 // activate activates the element under the reading cursor (Enter or Space in
 // browse mode), as browseMode's _activatePosition does: a field or widget
 // NVDA can't operate in browse mode is focused and NVDA switches to focus
-// mode, even when it already had focus; anything else is clicked.
+// mode, even when it already had focus; anything else is clicked, except
+// the document itself (text right in <body> or <html>), to which nothing
+// happens.
 func activate(a *announcer, buf *vbuf) error {
 	s, ok := segAt(buf, a.nvda.line, a.nvda.offset)
 	if !ok {
@@ -3058,6 +3060,12 @@ func activate(a *announcer, buf *vbuf) error {
 	fe, err := focusedOf(a.cdp, res.Object.ObjectID)
 	if err != nil {
 		return err
+	}
+	if fe == nil {
+		// Text right in <body> or <html>: its object is the document root,
+		// which NVDA neither passes through on nor activates
+		// (_activateNVDAObject stops at rootNVDAObject).
+		return nil
 	}
 	if err := markFocused(a.cdp, res.Object.ObjectID, fe); err != nil {
 		return err
@@ -3144,8 +3152,13 @@ func focusableAtCursor(a *announcer, buf *vbuf) (int, string, *preset.FocusedEle
 }
 
 // markFocused sets fe.Focused from whether the element (CDP object id) is
-// the active element of its root (document or shadow root).
+// the active element of its root (document or shadow root). With no
+// element (fe nil, as focusedOf gives for <body> and <html>) it does
+// nothing.
 func markFocused(s playwright.CDPSession, id string, fe *preset.FocusedElement) error {
+	if fe == nil {
+		return nil
+	}
 	var res struct {
 		Result struct {
 			Value bool `json:"value"`

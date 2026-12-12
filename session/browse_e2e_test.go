@@ -1,6 +1,9 @@
 package session
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
@@ -1263,5 +1266,61 @@ once(document.getElementById('feed'), () => {
 	browseStep(t, b, press("ArrowDown")) // Item 1
 	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"bullet", "Item 2"}) {
 		t.Errorf("ArrowDown to the loaded item: NVDA %q, want it in the buffer", nvda)
+	}
+}
+
+// Enter and Space on text right in <body> or <html> (whose object is the
+// document root) do nothing, as in NVDA: no pass-through, no click, and no
+// crash (focusedOf has no element there). A caret move over such text with
+// autoPassThroughOnCaretMove on stays in browse mode, the body focusable
+// or not.
+func TestE2EBrowseBodyText(t *testing.T) {
+	e2e(t)
+	for _, body := range []string{`<body>`, `<body tabindex="0">`} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, `<!doctype html><title>Body</title>`+body+`
+<p>First</p>
+Body text
+<p>Last</p>
+<script>
+document.documentElement.appendChild(document.createTextNode('Root text'));
+window.clicks = 0;
+document.addEventListener('click', () => window.clicks++, true);
+</script>`)
+		}))
+		t.Cleanup(srv.Close)
+		b := openAnnouncing(t, srv, "/")
+		browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+		for _, c := range []struct{ move, line, key string }{
+			{"ArrowDown", "Body text", "Enter"},
+			{"ArrowDown", "Last", ""},
+			{"ArrowDown", "Root text", "Space"},
+		} {
+			if nvda, _, _ := browseStep(t, b, press(c.move)); !slices.Contains(nvda, c.line) {
+				t.Fatalf("%s %s: NVDA %q, want %q", body, c.move, nvda, c.line)
+			}
+			if c.key == "" {
+				continue
+			}
+			nvda, _, _ := browseStep(t, b, press(c.key))
+			if mode := NVDAMode(b); mode != action.NVDAModeBrowse || slices.Contains(nvda, "(sound: focus mode)") {
+				t.Errorf("%s %s on %q: mode %q, NVDA %q", body, c.key, c.line, mode, nvda)
+			}
+			if clicks, err := b.active.Evaluate(`window.clicks`); err != nil || clicks != 0 {
+				t.Errorf("%s %s on %q: %v clicks (%v), want none", body, c.key, c.line, clicks, err)
+			}
+		}
+
+		set := preset.NVDADefaults()
+		set.AutoPassThroughOnCaretMove = true
+		SetNVDASettings(b, &set)
+		browseStep(t, b, press("Control+Home"))
+		for _, line := range []string{"Body text", "Last", "Root text"} {
+			nvda, _, _ := browseStep(t, b, press("ArrowDown"))
+			if !slices.Contains(nvda, line) || NVDAMode(b) != action.NVDAModeBrowse {
+				t.Errorf("%s ArrowDown with auto pass-through onto %q: mode %q, NVDA %q", body, line, NVDAMode(b), nvda)
+			}
+		}
 	}
 }
