@@ -1411,8 +1411,7 @@ func voChromeMenuKey(b *Browser, key string, typing vkTyping) (bool, *string, er
 		// Type-select, as an NSMenu's is: letters typed close together
 		// (within a second, or in one type action) build a prefix, and
 		// the first enabled item starting with it is selected, searching
-		// from the selected item. Low confidence: AppKit's exact timing
-		// and search start.
+		// from the top of the menu. Low confidence: AppKit's exact timing.
 		now := time.Now()
 		if typing == typingFresh || typing == typingTimed && now.Sub(m.typedAt) > time.Second {
 			m.typed = ""
@@ -1420,8 +1419,7 @@ func voChromeMenuKey(b *Browser, key string, typing vkTyping) (bool, *string, er
 		m.typedAt = now
 		m.typed += strings.ToLower(k.base)
 		n := len(m.items)
-		for d := 0; d < n; d++ {
-			j := (m.sel + d) % n
+		for j := 0; j < n; j++ {
 			if !m.enabled[j] || !strings.HasPrefix(strings.ToLower(m.items[j].mac), m.typed) {
 				continue
 			}
