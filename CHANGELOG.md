@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.275.1] - 2026-12-12
+
+### Changed
+- Requires aclio-go v0.16.0. No API changes here. In the agent's log, a turn's `[cache]` line now gives that turn's own 1-hour and 5-minute cache writes (`1h=`, `5m=`, adding up to its `cache_write=`), with the session's split beside them (`session_1h=`, `session_5m=`) when a conversation is resumed
+
 ## [0.275.0] - 2026-12-12
 
 ### Added
@@ -3498,6 +3503,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.275.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.275.0...v0.275.1
 [0.275.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.274.0...v0.275.0
 [0.274.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.273.0...v0.274.0
 [0.273.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.272.0...v0.273.0

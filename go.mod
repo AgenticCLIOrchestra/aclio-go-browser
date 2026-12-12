@@ -3,7 +3,7 @@ module github.com/agenticcliorchestra/aclio-go-browser
 go 1.26.0
 
 require (
-	github.com/agenticcliorchestra/aclio-go v0.15.0
+	github.com/agenticcliorchestra/aclio-go v0.16.0
 	github.com/dlclark/regexp2 v1.12.0
 	github.com/mxschmitt/playwright-go v0.6401.0
 	github.com/rivo/uniseg v0.4.7
