@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -81,9 +82,23 @@ import (
 // announcement (findCountChanged); and speaks focus back in the page as
 // when a JavaScript dialog closes (voFocusBack). Its VoiceOver cursor
 // commands do nothing there (voChromeFieldKey); the lock toggle, VO+N, VO+K
-// and VO+H still work (voGlobalKey). The context menu is Windows' alone: VoiceOver
-// hears nothing of it, and VO+Shift+M still only sends the page's
-// contextmenu event (voContextMenuJS).
+// and VO+H still work (voGlobalKey). The Applications key and Shift+F10
+// menu is Windows' alone: VoiceOver hears nothing of it.
+//
+// VoiceOver gets the context menu its own way: VO+Shift+M performs
+// AXShowMenu on the item under the VoiceOver cursor, which Chromium
+// (ax_platform_node_cocoa.mm) runs as kShowContextMenu: a contextmenu event
+// at the item (voContextMenuJS), and, unless the page cancels it, Chrome's
+// menu for that item (not the keyboard focus): its NSMenu, the same items
+// with the Mac's titles and no key equivalents (chromeMenus). VoiceOver says
+// "menu" and the selected item, each item as its title and "menu item"
+// (chromeUIWords). ArrowUp / ArrowDown move between the enabled items,
+// wrapping; letters typed close together, or in one type action, select the
+// first enabled item starting with them (type-select: the Mac's menus have
+// no mnemonics); Return or Space chooses, Escape closes, focus back where it
+// was, VoiceOver saying nothing more (low confidence).
+// Every key goes to the menu (voChromeMenuKey), reaching neither NVDA nor the
+// page; NVDA hears only what a chosen item does to the page.
 
 // chromeUIWords is what Chrome's find bar and context menu expose that the
 // simulation can't take from the chromium reference (which holds no
@@ -102,12 +117,18 @@ var chromeUIWords = struct {
 	findCount, findCountShown, findNoResults string
 	// menuName is the context menu's name (none).
 	menuName string
+	// voMenu is what VoiceOver says as Chrome's NSMenu opens, before its
+	// selected item; voMenuItem what it says after each item's title (the
+	// AXMenuItem role). Low confidence: Apple documents neither.
+	voMenu, voMenuItem string
 }{
 	findName:       "Find",
 	findCount:      "%d of %d",
 	findCountShown: "%d/%d",
 	findNoResults:  "No results",
 	menuName:       "",
+	voMenu:         "menu",
+	voMenuItem:     "menu item",
 }
 
 // chromeMenuAction is what choosing one of Chrome's context menu items does.
@@ -134,16 +155,19 @@ const (
 	needsClipboard                 // text on the clipboard
 )
 
-// chromeMenuItem is one of the context menu's items: its label (Chrome's
-// string, "&" before its mnemonic), the accelerator Chrome shows beside it
-// ("" for none), what it does, what it needs to be enabled, and for an item
-// not simulated what Chrome would do.
+// chromeMenuItem is one of the context menu's items: its label on Windows
+// (Chrome's string, "&" before its mnemonic), its title on the Mac (mac), the
+// accelerator Chrome shows beside it on Windows ("" for none), what it does,
+// what it needs to be enabled, and for an item not simulated what Chrome
+// would do (macWhat on the Mac, when that differs).
 type chromeMenuItem struct {
-	label string
-	accel string
-	act   chromeMenuAction
-	needs chromeMenuNeeds
-	what  string
+	label   string
+	mac     string
+	accel   string
+	act     chromeMenuAction
+	needs   chromeMenuNeeds
+	what    string
+	macWhat string
 }
 
 // chromeMenuKind is which of Chrome's context menus opens: for the page, a
@@ -157,8 +181,8 @@ const (
 	ctxSelection chromeMenuKind = "selection"
 )
 
-func ctxItem(label, accel, what string) chromeMenuItem {
-	return chromeMenuItem{label: label, accel: accel, what: what}
+func ctxItem(label, mac, accel, what string) chromeMenuItem {
+	return chromeMenuItem{label: label, mac: mac, accel: accel, what: what}
 }
 
 // chromeMenus are Chrome's context menus on Windows (RenderViewContextMenu's
@@ -172,41 +196,56 @@ func ctxItem(label, accel, what string) chromeMenuItem {
 // MenuItemView's accessible name is its title without "&", then its minor
 // text (the accelerator shown); its keyboard shortcut the mnemonic, which
 // NVDA's UIA objects read as the access key.
+//
+// On the Mac the same menus are an NSMenu (MenuControllerCocoa): each title
+// is the Mac's string (IDS_* in title case where the Mac has one,
+// use_titlecase), FixUpWindowsStyleLabel'd ("&" dropped, "..." made "…"),
+// and no key equivalent is shown (a context menu's items get one only with
+// GetForceShowAcceleratorForItemAt), so VoiceOver reads none. The Mac's own
+// additions (Look Up, Writing Direction, the text services) are left out.
+// The titles are Chromium's: chrome/app/generated_resources.grd's
+// use_titlecase block ("Open Link in New &Tab", "Open Link in Inco&gnito
+// Window", "Save Lin&k As...", "Copy Link Addr&ess", "Save &As...", "&View
+// Page Source", "Select &All", and the Mac-only "Paste and Match Style") and
+// ui/strings/ui_strings.grd (IDS_CONTENT_CONTEXT_EMOJI, "Emoji && Symbols" on
+// the Mac). Low confidence stays for "Search with Google Lens" (the title-case
+// Lens string there is "Search Images with ...") and VoiceOver's "menu" and
+// "menu item".
 var chromeMenus = map[chromeMenuKind][]chromeMenuItem{
 	ctxPage: {
-		{label: "&Back", accel: "Alt+Left Arrow", act: ctxBack, needs: needsBack},
-		{label: "&Forward", accel: "Alt+Right Arrow", act: ctxForward, needs: needsForward},
-		{label: "&Reload", accel: "Ctrl+R", act: ctxReload},
-		ctxItem("Save &as...", "Ctrl+S", "open its Save As dialog for the page"),
-		ctxItem("&Print...", "Ctrl+P", "open its print preview"),
-		ctxItem("&Cast...", "", "look for devices to cast the tab to"),
-		ctxItem("Search with Google &Lens", "", "search the page's images with Google Lens in its side panel"),
-		ctxItem("&View page source", "Ctrl+U", "open the page's source in a new tab"),
-		ctxItem("I&nspect", "", "open its developer tools"),
+		{label: "&Back", mac: "Back", accel: "Alt+Left Arrow", act: ctxBack, needs: needsBack},
+		{label: "&Forward", mac: "Forward", accel: "Alt+Right Arrow", act: ctxForward, needs: needsForward},
+		{label: "&Reload", mac: "Reload", accel: "Ctrl+R", act: ctxReload},
+		ctxItem("Save &as...", "Save As…", "Ctrl+S", "open its Save As dialog for the page"),
+		ctxItem("&Print...", "Print…", "Ctrl+P", "open its print preview"),
+		ctxItem("&Cast...", "Cast…", "", "look for devices to cast the tab to"),
+		ctxItem("Search with Google &Lens", "Search with Google Lens", "", "search the page's images with Google Lens in its side panel"),
+		ctxItem("&View page source", "View Page Source", "Ctrl+U", "open the page's source in a new tab"),
+		ctxItem("I&nspect", "Inspect", "", "open its developer tools"),
 	},
 	ctxLink: {
-		{label: "Open link in new &tab", act: ctxOpenLinkNewTab},
-		ctxItem("Open link in new &window", "", "open the link in a new window"),
-		ctxItem("Open link in &incognito window", "", "open the link in an Incognito window"),
-		ctxItem("Save lin&k as...", "", "open its Save As dialog for the link's target"),
-		ctxItem("Copy link &address", "", "put the link's address on the clipboard"),
-		ctxItem("I&nspect", "", "open its developer tools"),
+		{label: "Open link in new &tab", mac: "Open Link in New Tab", act: ctxOpenLinkNewTab},
+		ctxItem("Open link in new &window", "Open Link in New Window", "", "open the link in a new window"),
+		ctxItem("Open link in &incognito window", "Open Link in Incognito Window", "", "open the link in an Incognito window"),
+		ctxItem("Save lin&k as...", "Save Link As…", "", "open its Save As dialog for the link's target"),
+		ctxItem("Copy link &address", "Copy Link Address", "", "put the link's address on the clipboard"),
+		ctxItem("I&nspect", "Inspect", "", "open its developer tools"),
 	},
 	ctxEditable: {
-		ctxItem("&Emoji", "", "open Windows' emoji panel"),
-		ctxItem("&Undo", "Ctrl+Z", "undo the field's last edit"),
-		ctxItem("&Redo", "Ctrl+Shift+Z", "redo the field's last undone edit"),
-		{label: "Cu&t", accel: "Ctrl+X", needs: needsSelection, what: "cut the field's selection to the clipboard"},
-		{label: "&Copy", accel: "Ctrl+C", act: ctxCopy, needs: needsSelection},
-		{label: "&Paste", accel: "Ctrl+V", act: ctxPaste, needs: needsClipboard},
-		{label: "Paste as plain te&xt", accel: "Ctrl+Shift+V", needs: needsClipboard, what: "paste the clipboard's text without its formatting"},
-		ctxItem("Select &all", "Ctrl+A", "select all of the field's text"),
-		ctxItem("I&nspect", "", "open its developer tools"),
+		{label: "&Emoji", mac: "Emoji & Symbols", what: "open Windows' emoji panel", macWhat: "open the Mac's Character Viewer"},
+		ctxItem("&Undo", "Undo", "Ctrl+Z", "undo the field's last edit"),
+		ctxItem("&Redo", "Redo", "Ctrl+Shift+Z", "redo the field's last undone edit"),
+		{label: "Cu&t", mac: "Cut", accel: "Ctrl+X", needs: needsSelection, what: "cut the field's selection to the clipboard"},
+		{label: "&Copy", mac: "Copy", accel: "Ctrl+C", act: ctxCopy, needs: needsSelection},
+		{label: "&Paste", mac: "Paste", accel: "Ctrl+V", act: ctxPaste, needs: needsClipboard},
+		{label: "Paste as plain te&xt", mac: "Paste and Match Style", accel: "Ctrl+Shift+V", needs: needsClipboard, what: "paste the clipboard's text without its formatting"},
+		ctxItem("Select &all", "Select All", "Ctrl+A", "select all of the field's text"),
+		ctxItem("I&nspect", "Inspect", "", "open its developer tools"),
 	},
 	ctxSelection: {
-		{label: "&Copy", accel: "Ctrl+C", act: ctxCopy},
-		ctxItem("&Print...", "Ctrl+P", "open its print preview"),
-		ctxItem("I&nspect", "", "open its developer tools"),
+		{label: "&Copy", mac: "Copy", accel: "Ctrl+C", act: ctxCopy},
+		ctxItem("&Print...", "Print…", "Ctrl+P", "open its print preview"),
+		ctxItem("I&nspect", "Inspect", "", "open its developer tools"),
 	},
 }
 
@@ -235,6 +274,14 @@ type chromeMenu struct {
 	enabled []bool
 	sel     int    // the selected item
 	href    string // the link's address, for a link's menu
+	// mac is set for the Mac's menu, which VO+Shift+M opens for VoiceOver
+	// (voState.chromeMenu), url the page's address as it opened.
+	mac bool
+	url string
+	// typed and typedAt are the type-select prefix and when its last letter
+	// came (the Mac's NSMenu type-select is incremental).
+	typed   string
+	typedAt time.Time
 }
 
 // findBarKind is the find bar's jsDialog kind.
@@ -283,6 +330,13 @@ func nativeUIName(st *nvdaState) string {
 // closeChromeUI closes Chrome's find bar and context menu silently, if one
 // is open: focus moved on by other means, heard on its own.
 func closeChromeUI(b *Browser) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		if a.vo != nil {
+			a.vo.chromeMenu = nil // the Mac's menu VO+Shift+M opened
+		}
+		a.mu.Unlock()
+	}
 	if b.nvda == nil || (b.nvda.findBar == nil && b.nvda.chromeMenu == nil) {
 		return
 	}
@@ -739,6 +793,22 @@ type contextMenuTarget struct {
 const contextMenuTargetJS = `() => {
   let el = document.activeElement;
   while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  return (` + contextMenuKindJS + `)(el, false);
+}`
+
+// voContextMenuTargetJS is contextMenuTargetJS for this, the element (or a
+// static text's) under the VoiceOver cursor that VO+Shift+M opened the menu
+// for.
+const voContextMenuTargetJS = `function () {
+  return (` + contextMenuKindJS + `)(this.nodeType === 1 ? this : this.parentElement, true);
+}`
+
+// contextMenuKindJS is which menu Chrome opens for element el. With located
+// (AXShowMenu: the menu is at the element's centre) the selection's menu
+// opens only when the selection covers that point (IsSelected(location));
+// without it (the Applications key: the menu is at the selection) any
+// selection counts.
+const contextMenuKindJS = `(el, located) => {
   const plain = ['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit'];
   if (el && (el.isContentEditable || el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !plain.includes(el.type)))) {
     let selected = false;
@@ -750,7 +820,30 @@ const contextMenuTargetJS = `() => {
   const link = el && el.closest ? el.closest('a[href], area[href]') : null;
   if (link) return { kind: 'link', href: link.href, selected: false };
   const sel = getSelection();
-  if (sel && !sel.isCollapsed && sel.toString().trim()) return { kind: 'selection', href: '', selected: true };
+  if (sel && !sel.isCollapsed && sel.toString().trim()) {
+    let covers = true;
+    if (located && el) {
+      covers = false;
+      try {
+        const r = el.getBoundingClientRect();
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        let node = null, off = 0;
+        if (document.caretPositionFromPoint) {
+          const p = document.caretPositionFromPoint(x, y);
+          if (p) { node = p.offsetNode; off = p.offset; }
+        } else if (document.caretRangeFromPoint) {
+          const p = document.caretRangeFromPoint(x, y);
+          if (p) { node = p.startContainer; off = p.startOffset; }
+        }
+        if (node && sel.containsNode(el, true)) {
+          for (let i = 0; i < sel.rangeCount; i++) {
+            if (sel.getRangeAt(i).isPointInRange(node, off)) { covers = true; break; }
+          }
+        }
+      } catch (e) {}
+    }
+    if (covers) return { kind: 'selection', href: '', selected: true };
+  }
   return { kind: 'page', href: '', selected: false };
 }`
 
@@ -1062,11 +1155,20 @@ func chromeMenuKey(b *Browser, key string, result *string) (*string, error) {
 // it): Chrome closes the menu and runs the item's command.
 func chooseChromeMenuItem(b *Browser, a *announcer, unlock func(), m *chromeMenu, i int, report func(string) (*string, error)) (*string, error) {
 	it := m.items[i]
-	name, _ := stripAccel(it.label)
+	name := chromeMenuTitle(m, it)
+	// The Mac's menu closes for VoiceOver alone, saying nothing; Windows' has
+	// NVDA hear focus come back (closeChromeMenuLocked).
+	closeMenu := func(speak bool) {
+		if m.mac {
+			a.vo.chromeMenu = nil
+			return
+		}
+		closeChromeMenuLocked(a, speak)
+	}
 	switch it.act {
 	case ctxBack, ctxForward, ctxReload:
 		// Focus goes to the page as it loads anew: the load is heard.
-		closeChromeMenuLocked(a, false)
+		closeMenu(false)
 		unlock()
 		cmd := map[chromeMenuAction]browserCommand{ctxBack: cmdBack, ctxForward: cmdForward, ctxReload: cmdReload}[it.act]
 		msg, err := runBrowserCommand(b, browserKeyCmd{cmd: cmd})
@@ -1075,7 +1177,7 @@ func chooseChromeMenuItem(b *Browser, a *announcer, unlock func(), m *chromeMenu
 		}
 		return report(fmt.Sprintf("Chrome's context menu: chose %s. %s", name, msg))
 	}
-	closeChromeMenuLocked(a, true)
+	closeMenu(true)
 	clip := a.nvda.clipboard
 	unlock()
 	switch it.act {
@@ -1107,9 +1209,13 @@ func chooseChromeMenuItem(b *Browser, a *announcer, unlock func(), m *chromeMenu
 			return nil, err
 		}
 		n := len(b.context.Pages())
-		return report(fmt.Sprintf("Chrome's context menu: chose Open link in new tab, which opened %s in a new background tab, tab %d of %d; focus went back where it was in the page (tabSwitch goes to the new tab).", pageName(p), n, n))
+		return report(fmt.Sprintf("Chrome's context menu: chose %s, which opened %s in a new background tab, tab %d of %d; focus went back where it was in the page (tabSwitch goes to the new tab).", name, pageName(p), n, n))
 	}
-	return report(fmt.Sprintf("Chrome's context menu: chose %s, which isn't simulated (Chrome would %s): Chrome closed the menu, and focus went back where it was in the page.", name, it.what))
+	what := it.what
+	if m.mac && it.macWhat != "" {
+		what = it.macWhat
+	}
+	return report(fmt.Sprintf("Chrome's context menu: chose %s, which isn't simulated (Chrome would %s): Chrome closed the menu, and focus went back where it was in the page.", name, what))
 }
 
 // contextMenuCopy is the menu's Copy: the page's copy command run as Chrome's
@@ -1189,6 +1295,197 @@ const pasteEventJS = `(text) => {
   dt.setData('text/plain', text);
   return el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true, composed: true }));
 }`
+
+// --- The Mac's menu, for VoiceOver ---
+
+// chromeMenuTitle is item it's title in menu m: the Mac's for the Mac's
+// menu, else Windows' label without "&".
+func chromeMenuTitle(m *chromeMenu, it chromeMenuItem) string {
+	if m.mac {
+		return it.mac
+	}
+	name, _ := stripAccel(it.label)
+	return name
+}
+
+// voChromeMenuItemSpeech is what VoiceOver says of the Mac menu m's selected
+// item: its title (no key equivalent: see chromeMenus), then its role.
+func voChromeMenuItemSpeech(m *chromeMenu) []string {
+	return []string{m.items[m.sel].mac, chromeUIWords.voMenuItem}
+}
+
+// voShowMenu is VO+Shift+M on the element with backendDOMNodeId backend,
+// with a.mu held: a contextmenu event at it, and unless the page cancels it,
+// Chrome's (Mac) context menu for it, which VoiceOver says. It says what
+// happened.
+func voShowMenu(a *announcer, backend int) (string, error) {
+	var cm contextMenuSeen
+	if err := voCallBackendInto(a, backend, voContextMenuJS, &cm); err != nil {
+		return "", err
+	}
+	const fired = "VoiceOver opened the shortcut menu of the item under the VoiceOver cursor (AXShowMenu: a contextmenu event at its centre, as a right-click fires)"
+	switch {
+	case !cm.Seen:
+		return "The item under the VoiceOver cursor is no longer in the page: no contextmenu event fired, and there was no shortcut menu to open.", nil
+	case cm.Prevented:
+		return fired + ", but the page cancelled the contextmenu event (a handler called preventDefault), so Chrome opened no menu of its own. VoiceOver says nothing itself: the page's own menu, if it shows one, is heard as any change.", nil
+	}
+	if st := a.nvda; nativeUIOpen(st) {
+		return fired + fmt.Sprintf("; %s has focus, so Chrome's own menu for the item isn't simulated: nothing more happened.", nativeUIName(st)), nil
+	}
+	var t contextMenuTarget
+	if err := voCallBackendInto(a, backend, voContextMenuTargetJS, &t); err != nil {
+		return "", err
+	}
+	back, forward := false, false
+	if index, count, err := historyPosition(a.page); err == nil {
+		back, forward = index > 0, index < count-1
+	}
+	// The page's reaction to the event is heard before the menu opens.
+	processLocked(a)
+	m := newChromeMenu(t, back, forward, a.nvda != nil && a.nvda.clipboard != "")
+	m.mac, m.url = true, a.page.URL()
+	a.vo.chromeMenu = m
+	sayVO(a, chromeUIWords.voMenu)
+	sayVO(a, voChromeMenuItemSpeech(m)...)
+	return fmt.Sprintf("%s, and the page didn't cancel it: Chrome opened its context menu for the item (%s menu), on %q. Keys go to it: ArrowUp / ArrowDown move between its items, letters typed close together, or in one `type` action, select the first enabled item starting with them, Return or Space chooses it, Escape closes it.", fired, chromeMenuWhat[m.kind], m.items[m.sel].mac), nil
+}
+
+// voChromeMenuOpen reports whether the Mac's context menu VO+Shift+M opened
+// is open.
+func voChromeMenuOpen(b *Browser) bool {
+	a := b.announcer
+	if a == nil {
+		return false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.vo != nil && a.vo.chromeMenu != nil
+}
+
+// voChromeMenuKey handles key in the Mac's context menu VO+Shift+M opened,
+// if it is open (with VoiceOver on, on its page; otherwise it closes), and
+// reports whether it did (typing: how a letter goes on the type-select
+// prefix): every key goes to the menu, reaching neither NVDA
+// nor the page.
+func voChromeMenuKey(b *Browser, key string, typing vkTyping) (bool, *string, error) {
+	if !voChromeMenuOpen(b) {
+		return false, nil, nil
+	}
+	a, unlock := omniboxLock(b)
+	m := a.vo.chromeMenu
+	if m == nil || !voiceOverOn(a) || a.cdp == nil || a.page.URL() != m.url {
+		a.vo.chromeMenu = nil // it closed with VoiceOver, or with its page
+		unlock()
+		return false, nil, nil
+	}
+	voTakeKey(a)
+	a.hint = nil
+	handled := func(msg string) (bool, *string, error) {
+		unlock()
+		return true, &msg, nil
+	}
+	k := parseKey(key)
+	mods := k.ctrl || k.alt || k.meta || k.cmd || k.nvda || k.vo || k.fn
+	switch {
+	case !mods && !k.shift && (k.base == "ArrowDown" || k.base == "ArrowUp"):
+		dir := 1
+		if k.base == "ArrowUp" {
+			dir = -1
+		}
+		i := chromeMenuStep(m, dir)
+		if i == m.sel {
+			return handled("Chrome's context menu has no other enabled item: the selection stayed, and VoiceOver said nothing.")
+		}
+		m.sel = i
+		sayVO(a, voChromeMenuItemSpeech(m)...)
+		return handled(fmt.Sprintf("Chrome's context menu: moved to %q.", m.items[i].mac))
+	case !mods && !k.shift && k.base == "Escape":
+		a.vo.chromeMenu = nil
+		return handled("Escape: Chrome closed its context menu, and focus went back where it was in the page; VoiceOver said nothing more.")
+	case !mods && !k.shift && (k.base == "Enter" || k.base == "NumpadEnter" || k.base == "Space"):
+		report := func(msg string) (*string, error) { return &msg, nil }
+		res, err := chooseChromeMenuItem(b, a, unlock, m, m.sel, report)
+		return true, res, err
+	case !mods && singleChar(k):
+		// Type-select, as an NSMenu's is: letters typed close together
+		// (within a second, or in one type action) build a prefix, and
+		// the first enabled item starting with it is selected, searching
+		// from the top of the menu. Low confidence: AppKit's exact timing.
+		now := time.Now()
+		if typing == typingFresh || typing == typingTimed && now.Sub(m.typedAt) > time.Second {
+			m.typed = ""
+		}
+		m.typedAt = now
+		m.typed += strings.ToLower(k.base)
+		n := len(m.items)
+		for j := 0; j < n; j++ {
+			if !m.enabled[j] || !strings.HasPrefix(strings.ToLower(m.items[j].mac), m.typed) {
+				continue
+			}
+			if j == m.sel {
+				return handled(fmt.Sprintf("Chrome's context menu: %q is the selected item and starts with %q: VoiceOver said nothing.", m.items[j].mac, m.typed))
+			}
+			m.sel = j
+			sayVO(a, voChromeMenuItemSpeech(m)...)
+			return handled(fmt.Sprintf("Chrome's context menu: selected %q, the first item starting with %q.", m.items[j].mac, m.typed))
+		}
+		return handled(fmt.Sprintf("Chrome's context menu: no enabled item starts with %q, so the selection stayed and VoiceOver said nothing.", m.typed))
+	}
+	return handled("Chrome's context menu is open: that key does nothing there, and it reached neither NVDA nor the page (Escape closes the menu).")
+}
+
+// typeIntoVOChromeMenu types text into the Mac's context menu key by key
+// (a newline is Return, a space Space), and returns the text left when it
+// closed ("" for none) and what to report back.
+func typeIntoVOChromeMenu(b *Browser, text string) (string, *string, error) {
+	var last, moved *string
+	sel := voChromeMenuSel(b)
+	for i, r := range text {
+		if !voChromeMenuOpen(b) {
+			return text[i:], last, nil
+		}
+		ch := string(r)
+		switch r {
+		case '\n':
+			ch = "Enter"
+		case ' ':
+			ch = "Space"
+		}
+		ok, result, err := voChromeMenuKey(b, ch, typingOf(i))
+		if err != nil {
+			return "", nil, err
+		}
+		if !ok {
+			return text[i:], last, nil // the menu closed with VoiceOver, or its page
+		}
+		last = result
+		if now := voChromeMenuSel(b); now != sel {
+			sel, moved = now, result
+		}
+		processAnnouncements(b.announcer)
+	}
+	// A later key that left the selection where it was (typing "op" selects
+	// on the "o") doesn't hide the step that moved it, while the menu is open.
+	if moved != nil && voChromeMenuOpen(b) {
+		last = moved
+	}
+	return "", last, nil
+}
+
+// voChromeMenuSel is the selected item of the Mac's context menu (-1 for none).
+func voChromeMenuSel(b *Browser) int {
+	a := b.announcer
+	if a == nil {
+		return -1
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.vo == nil || a.vo.chromeMenu == nil {
+		return -1
+	}
+	return a.vo.chromeMenu.sel
+}
 
 // --- NVDA's keys in Chrome's UI ---
 
@@ -1270,4 +1567,22 @@ func sayChromeUIAgain(a *announcer, st *nvdaState) {
 		return
 	}
 	sayChromeMenuItem(a, st.chromeMenu, nil)
+}
+
+// vkTyping is how a letter in the Mac's context menu relates to the
+// type-select prefix: by timing (a key pressed alone), the first of a type
+// action (a new prefix), or following another of it (the prefix goes on).
+type vkTyping int
+
+const (
+	typingTimed vkTyping = iota
+	typingFresh
+	typingCont
+)
+
+func typingOf(i int) vkTyping {
+	if i == 0 {
+		return typingFresh
+	}
+	return typingCont
 }

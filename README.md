@@ -602,8 +602,20 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     stops. "Other VoiceOver commands are unavailable while you scroll": every key (a type action's characters too) goes
     to VoiceOver and reaches neither NVDA nor the page, as the rotor's keys; the scrub gesture is Escape. NVDA hears only
     what the page does when it scrolls (`session/voscroll.go`).
-  - **VO+Shift+M** ("Open a shortcut menu") dispatches a `contextmenu` event (right button) at the centre of the item,
-    as a right-click fires it; the browser's own menu isn't simulated. What the page's menu does is heard as any change.
+  - **VO+Shift+M** ("Open a shortcut menu", AXShowMenu: Chromium's `kShowContextMenu`) dispatches a `contextmenu` event
+    (right button) at the centre of the item, as a right-click fires it. If the page cancels it, Chrome opens no menu
+    (the result says so) and the page's own menu is heard as any change. Otherwise Chrome opens its context menu for
+    that item, not for keyboard focus: a link's, a text field's, a selection's or the page's, as for NVDA, but the Mac's
+    NSMenu: the Mac's titles ("Open Link in New Tab", "Copy Link Address", "Back", "Reload", "View Page Source",
+    "Inspect"), no key equivalents (a Mac context menu shows none) and no access letters. VoiceOver says "menu" and the
+    first enabled item, each item as its title then "menu item". ArrowUp / ArrowDown move between the enabled items,
+    wrapping; letters typed close together, or in one `type` action, select the first enabled item starting with them
+    (type-select); Return or Space chooses, and the items do what NVDA's do (Open Link in New Tab opens a background
+    tab); Escape closes, focus back where it was, VoiceOver saying nothing more. Every key goes to the menu, reaching
+    neither NVDA nor the page; NVDA hears only what a chosen item does to the page. Only "Search with Google Lens" and
+    VoiceOver's "menu" / "menu item" are low confidence (`chromeMenus`, `chromeUIWords` in `session/chromeui.go`); the
+    Mac's own items (Look Up, the text services) and a popup button's or select's AXShowMenu (which opens it instead)
+    aren't simulated.
 - **VO+A** reads from the cursor to the end of the document, groups' items included; the cursor ends on the last item.
   **VO+B** reads from the top of the document to the cursor's item, the cursor staying (see the rotor's web commands
   below, with the sentence keys VO+Command+PageDown / PageUp).
@@ -960,7 +972,8 @@ speaks the same words NVDA hears ("1 of 3", "No results") as a polite announceme
 cutting nothing off, and kept for VO-N. It is silenced with `VoiceOverWebAnnouncementsOff` (a choice of low confidence:
 the label is browser UI, not web content; it keeps one setting for all of VoiceOver's announcements). Escape's focus
 back in the page is spoken as for the address bar, and VoiceOver's cursor commands do nothing in the find bar (the VO lock toggle, VO+N, VO+K and VO+H still work, and Command+A selects all). VoiceOver hears none of the
-context menu, and VO+Shift+M still only sends the page's `contextmenu` event.
+context menu when it opens from the Applications key or Shift+F10; it opens Chrome's menu its own way, with VO+Shift+M
+(see VoiceOver's keys above): the Mac's menu for the item under the VoiceOver cursor.
 
 **VoiceOver's keys** (`session/voiceover.go`). VoiceOver's modifier is written `VO+` (Control+Option on a Mac), parsed
 apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`; `Command+` (or `Cmd+`) is the Mac's Command key (`VO+Command+H`). A `VO+` key

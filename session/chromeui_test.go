@@ -196,6 +196,59 @@ func TestChromeUI(t *testing.T) {
 		}
 	})
 
+	t.Run("mac menu", func(t *testing.T) {
+		// Every item has the Mac's title: no "&", "…" for "...", and no key
+		// equivalent (a Mac context menu shows none).
+		for kind, items := range chromeMenus {
+			for _, it := range items {
+				if it.mac == "" || strings.ContainsAny(it.mac, "+&") && it.mac != "Emoji & Symbols" || strings.Contains(it.mac, "...") ||
+					strings.HasSuffix(it.label, "...") != strings.HasSuffix(it.mac, "…") || strings.Contains(it.mac, "Ctrl") {
+					t.Errorf("%s: %q has the Mac title %q", kind, it.label, it.mac)
+				}
+			}
+		}
+		m := newChromeMenu(contextMenuTarget{Kind: "link", Href: "http://x/"}, false, false, false)
+		m.mac = true
+		if got, want := voChromeMenuItemSpeech(m), []string{"Open Link in New Tab", "menu item"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("the link menu's first item: VoiceOver %q, want %q", got, want)
+		}
+		m.sel = chromeMenuStep(m, -1) // wrapping, as Mac menus do
+		if got := chromeMenuTitle(m, m.items[m.sel]); got != "Inspect" {
+			t.Errorf("ArrowUp from the first: %q", got)
+		}
+		m.sel = chromeMenuStep(m, 1)
+		if got := chromeMenuTitle(m, m.items[m.sel]); got != "Open Link in New Tab" {
+			t.Errorf("ArrowDown from the last: %q", got)
+		}
+		if got := chromeMenuTitle(m, m.items[4]); got != "Copy Link Address" {
+			t.Errorf("Copy Link Address's title: %q", got)
+		}
+		// The page's menu: Back and Reload without Command-[ / Command-R.
+		page := newChromeMenu(contextMenuTarget{Kind: "page"}, true, false, false)
+		page.mac = true
+		if got := voChromeMenuItemSpeech(page); !reflect.DeepEqual(got, []string{"Back", "menu item"}) {
+			t.Errorf("the page menu's first item: VoiceOver %q", got)
+		}
+		if got := chromeMenuTitle(page, page.items[2]); got != "Reload" {
+			t.Errorf("Reload's title: %q", got)
+		}
+		// Windows' menu keeps its titles.
+		page.mac = false
+		if got := chromeMenuTitle(page, page.items[7]); got != "View page source" {
+			t.Errorf("Windows' View page source: %q", got)
+		}
+		// closeChromeUI closes VoiceOver's menu too.
+		b := &Browser{}
+		b.announcer = &announcer{nvda: nvdaOf(b), vo: &voState{chromeMenu: m}}
+		if !voChromeMenuOpen(b) || chromeMenuOpen(b) || chromeTakesKeys(b) {
+			t.Errorf("VoiceOver's menu: open %v, NVDA's %v, NVDA's UI taking keys %v", voChromeMenuOpen(b), chromeMenuOpen(b), chromeTakesKeys(b))
+		}
+		closeChromeUI(b)
+		if voChromeMenuOpen(b) {
+			t.Error("closeChromeUI left VoiceOver's menu open")
+		}
+	})
+
 	t.Run("find bar", func(t *testing.T) {
 		for _, c := range []struct {
 			text            string

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.276.0] - 2026-12-12
+
+### Added
+- VO+Shift+M ("Open a shortcut menu") now opens Chrome's own context menu for VoiceOver, as AXShowMenu does on the Mac (Chromium's `kShowContextMenu`). Until now it only sent the page's `contextmenu` event, so a VoiceOver user reaching for Copy Link Address heard nothing when the page didn't cancel it
+  - After the `contextmenu` event at the item under the VoiceOver cursor, when the page doesn't cancel it, Chrome opens the menu `chromeui.go` builds for that item (not for keyboard focus): a link's, a text field's, a selection's or the page's. It is the Mac's NSMenu: Mac titles in title case ("Open Link in New Tab", "Copy Link Address", "Back", "Reload", "View Page Source", "Inspect", "Paste and Match Style", "…" for "..."), no access letters, and no key equivalents. Chrome's Mac context menus show none (`menu_controller.mm` sets one only with `GetForceShowAcceleratorForItemAt`), so VoiceOver reads no "Command-[" or "Command-R"
+  - VoiceOver says "menu" and the first enabled item, each item as its title then "menu item". ArrowUp / ArrowDown move between the enabled items, wrapping. Letters typed close together (within a second, or in one `type` action) build a prefix and select the first enabled item starting with it (incremental type-select, low confidence on AppKit's exact timing). Return or Space chooses, and the items do what NVDA's do (Open Link in New Tab opens a background tab). Escape closes the menu, focus back where it was, VoiceOver saying nothing more. Every key goes to the menu, reaching neither NVDA nor the page; clicks, `goTo` and the tab actions close it silently
+  - A selection elsewhere does not make the selection's menu: AXShowMenu puts the menu at the item's centre, so the selection's menu opens only when the selection covers that point (the Applications key still opens it for any selection)
+  - A page that cancels `contextmenu` still gets no Chrome menu, and the result now says so
+  - The Mac titles are Chromium's (`generated_resources.grd`'s `use_titlecase` block, `IDS_CONTENT_CONTEXT_EMOJI` in `ui_strings.grd`); only "Search with Google Lens" and VoiceOver's "menu" / "menu item" are low confidence. They are kept in `chromeMenus` (a `mac` title per item) and `chromeUIWords`. The Mac's own items (Look Up, Writing Direction, the text services) and a popup button's or select's AXShowMenu (which opens it instead) aren't simulated
+  - NVDA doesn't change: its menu for the Applications key and Shift+F10 speaks as before ("Back Alt plus Left Arrow", "b"), VO+Shift+M stays a VO key it never hears, and it hears only what a chosen item does to the page
+- `TestChromeUI` (the Mac titles, VoiceOver's item speech, wrapping, `closeChromeUI` closing VoiceOver's menu) and the new `TestE2EChromeContextMenuVoiceOver` (VO+Shift+M on a link, the arrows, type-select, Escape, Return on Open Link in New Tab, a page cancelling `contextmenu`) cover it. The README and `agent/SCREEN_READER.md` are updated
+
 ## [0.275.1] - 2026-12-12
 
 ### Changed
@@ -1822,7 +1834,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `VO+Shift+I` (and `VO+Shift+|`, Apple's current key) reads the page's statistics from the rotor's lists, "3 headings, 12 links, 2 form controls, 1 table, 4 landmarks" (low confidence on the wording, kept in `voPageStatistics`)
 - `TestVoPageStatistics`; `TestParseKeyVoiceOver`, `TestVoiceOverKeys`, `TestE2EVoiceOverRotor`, `TestE2EVoiceOverFindCommands`, `TestE2EVoiceOverTextCommands`, `TestE2EVoiceOverCursor` and `TestE2ELiveRegionTabsAndFrames` cover the new keys
 
-
 ### Changed
 - The README and the agent's prompt (`render.go`, `SCREEN_READER.md`) list the web commands; NVDA is unchanged
 
@@ -3503,6 +3514,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.276.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.275.1...v0.276.0
 [0.275.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.275.0...v0.275.1
 [0.275.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.274.0...v0.275.0
 [0.274.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.273.0...v0.274.0
