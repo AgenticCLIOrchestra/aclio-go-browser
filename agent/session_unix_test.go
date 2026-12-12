@@ -87,3 +87,60 @@ func TestStartSessionChecks(t *testing.T) {
 		t.Error("invalid preset should fail")
 	}
 }
+
+// fakeOneShotClaude puts a `claude` first on PATH that answers one-shot
+// calls as the real CLI does: a call resuming the session (--resume) reports
+// the session's running totals, the earlier call included. The first call
+// costs 0.01 with 10 input and 2 output tokens; the second 0.02 more, 5 and 1.
+func fakeOneShotClaude(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	script := `#!/bin/sh
+cat > /dev/null
+case " $* " in
+  *" --resume "*) printf '%s\n' '{"type":"result","subtype":"success","session_id":"conv","total_cost_usd":0.03,"usage":{"input_tokens":15,"output_tokens":3},"structured_output":{"taskComplete":true}}' ;;
+  *) printf '%s\n' '{"type":"result","subtype":"success","session_id":"conv","total_cost_usd":0.01,"usage":{"input_tokens":10,"output_tokens":2},"structured_output":{"taskComplete":false}}' ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(dir, "claude"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// A later turn that resumes the conversation in a fresh call reports its own
+// cost and tokens when given the previous turn's session totals, not the
+// session's running totals.
+func TestSubsequentResumeTotals(t *testing.T) {
+	fakeOneShotClaude(t)
+	req := initial(t, preset.Default())
+	req.Request.LogWriter = io.Discard
+
+	first, err := Initial(req)
+	if err != nil || first.Response.TaskComplete {
+		t.Fatalf("initial: %+v, %v", first, err)
+	}
+	sub := SubsequentRequest{
+		Prompt:    DefaultSubsequentPrompt,
+		SessionID: first.SessionID,
+		Preset:    req.Preset,
+		State:     req.State,
+		Request:   req.Request,
+	}
+	// Without the totals: as Claude reports it, the session's running totals.
+	turn, err := Subsequent(sub)
+	if err != nil || turn.Result.CostUSD != 0.03 || turn.Result.InputTokens != 15 {
+		t.Fatalf("without totals: %+v, %v", turn.Result, err)
+	}
+	sub.ResumeTotals = &first.Result.SessionTotals
+	turn, err = Subsequent(sub)
+	if err != nil || !turn.Response.TaskComplete {
+		t.Fatalf("with totals: %+v, %v", turn, err)
+	}
+	if r := turn.Result; r.CostUSD < 0.0199 || r.CostUSD > 0.0201 || r.InputTokens != 5 || r.OutputTokens != 1 {
+		t.Fatalf("this turn's own: %+v", r)
+	}
+	if s := turn.Result.SessionTotals; s.CostUSD != 0.03 || s.InputTokens != 15 || s.OutputTokens != 3 {
+		t.Fatalf("session totals: %+v", s)
+	}
+}

@@ -119,6 +119,14 @@ type SubsequentRequest struct {
 	// SessionID continues the conversation. Required without Session:
 	// Turn.SessionID from the previous turn.
 	SessionID string
+	// ResumeTotals, with SessionID (not Session), is the conversation's
+	// running cost and token totals: Turn.Result.SessionTotals from the
+	// previous turn. A Claude call that resumes a session reports the
+	// session's running totals, the earlier turns included; with
+	// ResumeTotals, this turn's Result reports its own. nil: the Result is
+	// as Claude reports it. Ignored with Session (it reports each turn's own
+	// already) and by Codex.
+	ResumeTotals *aclio.Totals
 	// Performed is the outcome of the last batch of actions.
 	Performed []action.Performed
 	// Preset must be the same preset as the first turn's.
@@ -152,7 +160,7 @@ func Initial(req InitialRequest) (Turn, error) {
 	if req.Session != nil {
 		return send(req.Session, text)
 	}
-	return run(req.Request, text, schema, "")
+	return run(req.Request, text, schema, "", nil)
 }
 
 // Subsequent runs a later turn of a task.
@@ -167,7 +175,7 @@ func Subsequent(req SubsequentRequest) (Turn, error) {
 	if req.Session != nil {
 		return send(req.Session, text)
 	}
-	return run(req.Request, text, schema, req.SessionID)
+	return run(req.Request, text, schema, req.SessionID, req.ResumeTotals)
 }
 
 // RenderInitial returns the prompt Initial would send, without running
@@ -203,7 +211,7 @@ func ResponseSchema(p preset.Preset) (map[string]any, error) {
 	}, nil
 }
 
-func run(base aclio.Request, text, schema, sessionID string) (Turn, error) {
+func run(base aclio.Request, text, schema, sessionID string, resumeTotals *aclio.Totals) (Turn, error) {
 	req, err := lockDown(base)
 	if err != nil {
 		return Turn{}, err
@@ -211,6 +219,7 @@ func run(base aclio.Request, text, schema, sessionID string) (Turn, error) {
 	req.Prompt = text
 	req.JSONSchema = schema
 	req.ResumeID = sessionID
+	req.ResumeTotals = resumeTotals
 
 	resp, result, err := aclio.RunStructured[Response](req)
 	if err != nil {
