@@ -429,7 +429,10 @@ const spellFieldJS = `(el) => {
     const focused = doc.activeElement === el;
     res.on = focused || (el instanceof HTMLTextAreaElement && !!spell && spell.seen.has(el));
     const ed = spell && spell.edit.get(el);
-    if (focused && ed && el.selectionStart === el.selectionEnd && el.selectionEnd === ed.at) res.typing = { at: ed.at };
+    if (focused && ed) {
+      if (el.selectionStart === el.selectionEnd && el.selectionEnd === ed.at) res.typing = { at: ed.at };
+      else spell.edit.delete(el);
+    }
     return res;
   }
   if (!el.isContentEditable) return res;
@@ -438,7 +441,10 @@ const spellFieldJS = `(el) => {
   res.on = doc.activeElement === host || (!!spell && spell.seen.has(host));
   const ed = spell && spell.edit.get(host);
   const sel = doc.getSelection();
-  if (doc.activeElement === host && ed && sel && sel.isCollapsed && sel.focusNode === ed.node && sel.focusOffset === ed.at) res.typing = { node: ed.node, at: ed.at };
+  if (doc.activeElement === host && ed) {
+    if (sel && sel.isCollapsed && sel.focusNode === ed.node && sel.focusOffset === ed.at) res.typing = { node: ed.node, at: ed.at };
+    else spell.edit.delete(host);
+  }
   return res;
 }`
 
