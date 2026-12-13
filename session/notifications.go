@@ -14,6 +14,7 @@ import (
 	"github.com/mxschmitt/playwright-go"
 	"golang.org/x/net/idna"
 	"golang.org/x/net/publicsuffix"
+	"golang.org/x/text/unicode/bidi"
 )
 
 // The page's web notifications and Chrome's permission prompts on Windows,
@@ -235,9 +236,10 @@ func bannerSubtitle(origin string) string {
 		host = u.Hostname()
 	}
 	// Chrome shows the host decoded to Unicode (HostForDisplay) and measures
-	// that; its eTLD+1 stays in the canonical (punycode) form.
+	// that; its eTLD+1 stays in the canonical (punycode) form. A host with
+	// strong RTL characters stays punycode too (HostForDisplay).
 	shown := host
-	if uh, err := idna.Display.ToUnicode(u.Hostname()); err == nil {
+	if uh, err := idna.Display.ToUnicode(u.Hostname()); err == nil && !hasStrongRTL(uh) {
 		shown = strings.Replace(host, u.Hostname(), uh, 1)
 	}
 	if len([]rune(shown)) <= bannerWords.subtitleMax || net.ParseIP(u.Hostname()) != nil {
@@ -247,6 +249,17 @@ func bannerSubtitle(origin string) string {
 		return d
 	}
 	return shown
+}
+
+// hasStrongRTL reports whether s has a rune of bidi class R or AL.
+func hasStrongRTL(s string) bool {
+	for _, r := range s {
+		switch p, _ := bidi.LookupRune(r); p.Class() {
+		case bidi.R, bidi.AL:
+			return true
+		}
+	}
+	return false
 }
 
 // bannerSpeech is what VoiceOver says of the banner for a notification

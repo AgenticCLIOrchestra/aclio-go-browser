@@ -118,6 +118,7 @@ func TestBannerSpeech(t *testing.T) {
 		"file://":                            "file://",
 		"https://xn--bcher-kva.example":      "bücher.example",
 		"https://xn--bcher-kva.example:8443": "bücher.example:8443",
+		"https://xn--9dbne9b.example":        "xn--9dbne9b.example",
 	} {
 		if got := bannerSubtitle(origin); got != want {
 			t.Errorf("bannerSubtitle(%q) = %q, want %q", origin, got, want)
