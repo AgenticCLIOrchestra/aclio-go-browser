@@ -470,6 +470,19 @@ type Preset struct {
 	// them; nil is NVDA's defaults (NVDADefaults). To change a few, start
 	// from NVDADefaults().
 	NVDASettings *NVDASettings
+	// BrowserSpellcheckOff turns off the emulation of Chrome's own spell
+	// checker, for a preset that perceives the focused element, as turning
+	// off Chrome's Settings > Languages > Spell check does. On (the zero
+	// value) is Chrome's default: Chrome checks the words of editable fields
+	// (a <textarea>, a contenteditable, a text <input>) without
+	// spellcheck="false", once focus has been in them and a word is
+	// finished, and gives its markers to NVDA as spelling errors, which
+	// NVDA reports as its NVDASettings say (ReportSpellingErrors,
+	// SpellingErrorReport, AlertForSpellingErrors): "(sound: text error)"
+	// typing a space after "teh", "spelling error" reading it. The page's
+	// CSS spelling-error highlights are reported either way. It is separate
+	// from NVDASettings, being Chrome's; VoiceOver hears neither.
+	BrowserSpellcheckOff bool
 }
 
 // NVDAKeyboardLayout is which of NVDA's keyboard layouts its keys follow:

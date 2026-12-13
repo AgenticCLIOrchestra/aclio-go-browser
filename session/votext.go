@@ -48,8 +48,10 @@ import (
 //     add nothing (a pitch can't be written down). A misspelled word is
 //     text under a spelling marker, as VO+T's "misspelled" has it
 //     (textmarks.go): Chromium hands VoiceOver the marker in its attributed
-//     string (ax_platform_node_cocoa.mm), and the page sees only its own
-//     spelling-error highlights, not the browser's spell checker's.
+//     string (ax_platform_node_cocoa.mm): here only the page's own
+//     spelling-error highlights. Chrome's own spell checker's markers,
+//     emulated for NVDA (spellcheck.go), aren't given to VoiceOver, to keep
+//     its behaviour as it was.
 //
 // NVDA's echo, symbol level and settings don't change.
 

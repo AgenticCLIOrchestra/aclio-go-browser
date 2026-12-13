@@ -480,6 +480,16 @@ instead"; and the page's own script selecting text in the field ("Paris
 selected"). That is NVDA telling you what the page did with the selection.
 VoiceOver words selection its own way.
 
+Chrome spell-checks editable fields (a textarea, a contenteditable editor, a
+text input) unless the page sets `spellcheck="false"`, and NVDA hears its
+markers: once a word Chrome doesn't know (English, whatever the page's
+language) is finished, typing a space or punctuation after it plays "(sound:
+text error)", and reading it (by character, word or line, in browse mode, or
+NVDA+F) says "spelling error" before it. On a username, e-mail, code or
+search field, or text in another language, that noise is what NVDA users
+hear, and `spellcheck="false"` is what silences it; on prose it is the help
+they expect. VoiceOver says nothing of these markers here.
+
 A date or time input (`type="date"`, `datetime-local`, `month`, `week`,
 `time`) is no text field to NVDA. Tab into one and Chrome's focus goes to its
 first field, a spin button: NVDA says the input ("Born", "date edit"; a time

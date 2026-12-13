@@ -186,8 +186,16 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 	var indent []string
 	items := []string{line}
 	if c.OK && !c.Rich {
-		indent = lineIndentation(a, []rune(c.Text), c.Wraps, c.Start)
+		text := []rune(c.Text)
+		indent = lineIndentation(a, text, c.Wraps, c.Start)
 		items = inFieldLang(c, line)
+		// Under Chrome's spell checker's markers, each run read as moving
+		// by line reads it (see fieldformat.go).
+		lines := fieldLines(text, c.Wraps)
+		l := lines[fieldLineAt(lines, min(max(c.Start, 0), len(text)))]
+		if spell := fieldSpellRuns(a, c); runsIn(spell, l.start, l.end) {
+			items = fieldMarkedText(a, c, text, spell, l.start, l.end)
+		}
 	}
 	sayNVDA(a, append(indent, items...)...)
 	return nil
@@ -443,23 +451,26 @@ func reportFormattingAtCaret(a *announcer, browse bool, repeats int) (shown bool
 	if repeats > 1 {
 		return false, nil
 	}
+	// Chrome's spell checker's marker there, read first: it releases the
+	// report group the caret's object is held in.
+	spelling := caretSpelling(a, browse)
 	id, err := caretObject(a, browse)
 	if err != nil {
 		return false, err
 	}
 	// Paragraph indentation only from focused text, not the virtual buffer.
-	return reportOrShowFormatting(a, id, repeats, !browse)
+	return reportOrShowFormatting(a, id, repeats, !browse, spelling)
 }
 
 // reportOrShowFormatting is NVDA's _reportFormattingHelper for the text
 // node or element with object id: the first press speaks the formatting,
 // the second shows it in a browseable message ("Formatting") and reports
 // shown. "No formatting information" is spoken either way.
-func reportOrShowFormatting(a *announcer, id string, repeats int, paraIndent bool) (shown bool, err error) {
+func reportOrShowFormatting(a *announcer, id string, repeats int, paraIndent, spelling bool) (shown bool, err error) {
 	if repeats == 0 {
-		return false, sayFormatting(a, id, paraIndent)
+		return false, sayFormatting(a, id, paraIndent, spelling)
 	}
-	f, err := formatAt(a, id, paraIndent)
+	f, err := formatAt(a, id, paraIndent, spelling)
 	if err != nil || f == nil {
 		if err == nil {
 			sayNVDA(a, tr(a, "No formatting information"))
@@ -484,8 +495,8 @@ func formattingResult(shown bool, repeats int) string {
 
 // sayFormatting says the formatting of the text node or element with object
 // id (preset.NVDAFormatting), or "No formatting information".
-func sayFormatting(a *announcer, id string, paraIndent bool) error {
-	f, err := formatAt(a, id, paraIndent)
+func sayFormatting(a *announcer, id string, paraIndent, spelling bool) error {
+	f, err := formatAt(a, id, paraIndent, spelling)
 	if err != nil {
 		return err
 	}
@@ -500,14 +511,20 @@ func sayFormatting(a *announcer, id string, paraIndent bool) error {
 // formatAt is the formatting of the text node or element with object id
 // (formatJS), with the font Chrome rendered its text in (platformFont),
 // which is what Chromium gives NVDA: Blink's primary font, the first family
-// of the font list the machine has.
-func formatAt(a *announcer, id string, paraIndent bool) (*preset.TextFormat, error) {
+// of the font list the machine has. spelling is set when Chrome's own spell
+// checker has a marker there (caretSpelling), which formatJS can't see.
+func formatAt(a *announcer, id string, paraIndent, spelling bool) (*preset.TextFormat, error) {
 	var f *preset.TextFormat
 	if err := callOn(a, id, formatJS, &f); err != nil || f == nil {
 		return nil, err
 	}
 	if !paraIndent { // the virtual buffer has no paragraph indentation
 		f.FirstLineIndentMM = 0
+	}
+	if spelling {
+		// With a grammar error there too, Chromium's "spelling,grammar",
+		// which NVDA reads as neither.
+		f.SpellingError, f.Marked = true, false
 	}
 	if family := platformFont(a, id); family != "" {
 		f.FontFamily = family
@@ -986,8 +1003,8 @@ const (
     'match-parent': bs.direction === 'rtl' ? 'right' : 'left' }[bs.textAlign] || '';
   // Text markers, as Chromium gives them to NVDA: the page's highlights
   // (the CSS Custom Highlight API) over this text, of type spelling-error,
-  // grammar-error or another ("mark"). The browser's own spell checker's
-  // markers aren't visible to the page.
+  // grammar-error or another ("mark"). Chrome's own spell checker's
+  // markers aren't visible to the page: formatAt adds them (spellcheck.go).
   let marked = false, spelling = false, grammar = false;
   try {
     const node = this.nodeType === 3 ? this : el;

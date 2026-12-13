@@ -107,27 +107,29 @@ func lineText(l vbufLine) string {
 
 // buildVbuf builds the virtual buffer of the page s is attached to, under
 // NVDA's settings set (nil: its defaults); contentLang gives a document's
-// Content-Language header by URL (see pageDOMOf).
-func buildVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang func(url string) string) (*vbuf, error) {
-	return buildVbufAt(s, set, false, contentLang)
+// Content-Language header by URL (see pageDOMOf). spell adds Chrome's own
+// spell checker's markers (spellcheck.go).
+func buildVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang func(url string) string, spell bool) (*vbuf, error) {
+	return buildVbufAt(s, set, false, contentLang, spell)
 }
 
 // buildVbufAt is buildVbuf for the browse mode document focus is in
 // (docRoot; forceApp: an application NVDA+Space made one for).
-func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string) (*vbuf, error) {
-	return buildVbufFor(s, set, forceApp, contentLang, false)
+func buildVbufAt(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string, spell bool) (*vbuf, error) {
+	return buildVbufFor(s, set, forceApp, contentLang, false, spell)
 }
 
 // buildVoVbuf is buildVbuf for VoiceOver, which walks the page by NVDA's
 // buffer: a date or time input is one field there, its spin buttons inside
 // it (VoiceOver has the input as its focus), where NVDA's buffer has the
-// spin buttons as fields of their own (shadowfocus.go).
+// spin buttons as fields of their own (shadowfocus.go). Chrome's spell
+// checker's markers are NVDA's alone: VoiceOver's buffer hasn't them.
 func buildVoVbuf(s playwright.CDPSession, set *preset.NVDASettings, contentLang func(url string) string) (*vbuf, error) {
-	return buildVbufFor(s, set, false, contentLang, true)
+	return buildVbufFor(s, set, false, contentLang, true, false)
 }
 
 // buildVbufFor is buildVbufAt, for VoiceOver when voiceOver is set.
-func buildVbufFor(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string, voiceOver bool) (*vbuf, error) {
+func buildVbufFor(s playwright.CDPSession, set *preset.NVDASettings, forceApp bool, contentLang func(url string) string, voiceOver, spell bool) (*vbuf, error) {
 	var tree struct {
 		Nodes []cdpAXNode `json:"nodes"`
 	}
@@ -151,7 +153,11 @@ func buildVbufFor(s playwright.CDPSession, set *preset.NVDASettings, forceApp bo
 	if err != nil {
 		return nil, err
 	}
-	dom.marks = textMarksOf(s)
+	if spell {
+		dom.marks, dom.spellFields = browserSpellMarks(s)
+	} else {
+		dom.marks = textMarksOf(s)
+	}
 	if readingFormatOn(set) {
 		dom.formats = textFormatsOf(s)
 	}
@@ -215,6 +221,10 @@ type pageDOM struct {
 	// marks are the text nodes with text markers over them (see
 	// textmarks.go), by backendDOMNodeId.
 	marks map[int]markedText
+	// spellFields are Chrome's spell checker's markers over the value of
+	// each <textarea> or <input> it has checked, by its backendDOMNodeId
+	// (NVDA's buffer only; see spellcheck.go).
+	spellFields map[int]markedText
 	// lang is each element's lang attribute (NVDA's language code root:
 	// "de"), by backendDOMNodeId.
 	lang map[int]string
@@ -661,6 +671,9 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 				b.nodes[i].children = append(b.nodes[i].children, ci)
 			}
 		}
+	}
+	if !voiceOver {
+		fieldSpelling(b, dom.spellFields)
 	}
 	for i := range b.nodes {
 		b.nodes[i].field = browseField(b, i)

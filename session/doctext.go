@@ -351,7 +351,7 @@ func docTextSpeech(a *announcer, buf *vbuf) (string, bool) {
 	}
 	if buf == nil {
 		var err error
-		if buf, err = buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a)); err != nil {
+		if buf, err = buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a)); err != nil {
 			return "", false
 		}
 	}

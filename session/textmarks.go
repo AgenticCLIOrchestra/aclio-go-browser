@@ -1,6 +1,7 @@
 package session
 
 import (
+	"encoding/json"
 	"reflect"
 	"strconv"
 	"strings"
@@ -17,8 +18,10 @@ import (
 // attribute ("spelling", "grammar") or "mark" from its document markers,
 // which NVDA reads as invalid-spelling, invalid-grammar and marked format
 // fields. Here they come from the page's CSS Custom Highlight API ranges, of
-// type spelling-error, grammar-error, or another (a mark); the browser's own
-// spell checker's markers aren't visible to the page. NVDA compares each
+// type spelling-error, grammar-error, or another (a mark), and, for NVDA
+// alone, from Chrome's own spell checker, which the page can't see and is
+// emulated (spellcheck.go): its spelling markers in the editable fields it
+// has checked, a <textarea>'s and an <input>'s included. NVDA compares each
 // run's markers with those where its speech last ended (its
 // formatFieldAttributesCache, kept with the document like the containers):
 // entering a spelling or grammar error it says "spelling error" / "grammar
@@ -47,13 +50,24 @@ type markRun struct {
 // under a spelling-error highlight is a spelling error, under a
 // grammar-error one a grammar error (under both, neither: Chromium's
 // "spelling,grammar", which NVDA doesn't read), under another marked when
-// it is neither. It keeps the text nodes in globalThis.__aclioMarkNodes, in
-// the order of its result, for their backend ids.
-const textMarksJS = `function () {
+// it is neither. spell are Chrome's spelling markers (spellcheck.go), as
+// [index in globalThis.__aclioSpellNodes, start, end] in UTF-16 units, taken
+// as spelling-error highlights. It keeps the text nodes in
+// globalThis.__aclioMarkNodes, in the order of its result, for their
+// backend ids.
+const textMarksJS = `function (spell) {
   const out = [], nodes = [];
-  let hs;
-  try { hs = [...CSS.highlights.values()]; } catch (e) { return out; }
+  let hs = [];
+  try { hs = [...CSS.highlights.values()]; } catch (e) { if (!spell || !spell.length) return out; }
   const flags = new Map();
+  const spellNodes = globalThis.__aclioSpellNodes || [];
+  for (const [i, s, e] of spell || []) {
+    const n = spellNodes[i];
+    if (!n) continue;
+    if (!flags.has(n)) flags.set(n, new Uint8Array(n.data.length));
+    const f = flags.get(n);
+    for (let k = s; k < e && k < f.length; k++) f[k] |= 1;
+  }
   for (const h of hs) {
     const bit = h.type === 'spelling-error' ? 1 : h.type === 'grammar-error' ? 2 : 4;
     for (const r of h) {
@@ -131,6 +145,12 @@ type marksCached struct {
 // nodes are walked in one call; their backend ids are looked up only when
 // they or their markers changed since the last call.
 func textMarksOf(s playwright.CDPSession) map[int]markedText {
+	return textMarksWith(s, nil)
+}
+
+// textMarksWith is textMarksOf with Chrome's spelling markers spell (see
+// textMarksJS) over the text nodes spellCandidatesJS kept.
+func textMarksWith(s playwright.CDPSession, spell [][3]int) map[int]markedText {
 	var res struct {
 		Result struct {
 			Value []struct {
@@ -139,8 +159,13 @@ func textMarksOf(s playwright.CDPSession) map[int]markedText {
 			} `json:"value"`
 		} `json:"result"`
 	}
+	arg := "null"
+	if len(spell) > 0 {
+		b, _ := json.Marshal(spell)
+		arg = string(b)
+	}
 	if err := cdpSend(s, "Runtime.evaluate", map[string]any{
-		"expression":    "(" + textMarksJS + ")()",
+		"expression":    "(" + textMarksJS + ")(" + arg + ")",
 		"returnByValue": true,
 	}, &res); err != nil || len(res.Result.Value) == 0 {
 		marksCache.Lock()
@@ -168,45 +193,12 @@ func textMarksOf(s playwright.CDPSession) map[int]markedText {
 	if ok && same.Result.Value && reflect.DeepEqual(cached.value, res.Result.Value) {
 		return cached.out
 	}
-	defer s.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": group})                     //nolint:errcheck // best-effort cleanup
 	defer s.Send("Runtime.evaluate", map[string]any{"expression": "delete globalThis.__aclioMarkNodes"}) //nolint:errcheck // best-effort cleanup
-	var props struct {
-		Result []struct {
-			Name  string `json:"name"`
-			Value struct {
-				ObjectID string `json:"objectId"`
-			} `json:"value"`
-		} `json:"result"`
-	}
-	var arr struct {
-		Result struct {
-			ObjectID string `json:"objectId"`
-		} `json:"result"`
-	}
-	ids := map[int]string{}
-	if cdpSend(s, "Runtime.evaluate", map[string]any{
-		"expression":  "globalThis.__aclioMarkNodes",
-		"objectGroup": group,
-	}, &arr) == nil && arr.Result.ObjectID != "" &&
-		cdpSend(s, "Runtime.getProperties", map[string]any{"objectId": arr.Result.ObjectID, "ownProperties": true}, &props) == nil {
-		for _, p := range props.Result {
-			if i, err := strconv.Atoi(p.Name); err == nil && p.Value.ObjectID != "" {
-				ids[i] = p.Value.ObjectID
-			}
-		}
-	}
+	ids := backendIDsOf(s, "globalThis.__aclioMarkNodes", group)
 	out := map[int]markedText{}
 	for i, v := range res.Result.Value {
-		objectID, found := ids[i]
+		backendID, found := ids[i]
 		if !found {
-			continue
-		}
-		var node struct {
-			Node struct {
-				BackendNodeID int `json:"backendNodeId"`
-			} `json:"node"`
-		}
-		if cdpSend(s, "DOM.describeNode", map[string]any{"objectId": objectID}, &node) != nil {
 			continue
 		}
 		mt := markedText{text: v.Text}
@@ -224,7 +216,7 @@ func textMarksOf(s playwright.CDPSession) map[int]markedText {
 				mt.runs = append(mt.runs, markRun{start: r[0], end: r[1], marks: m})
 			}
 		}
-		out[node.Node.BackendNodeID] = mt
+		out[backendID] = mt
 	}
 	if len(out) == len(res.Result.Value) {
 		marksCache.Lock()
@@ -233,6 +225,46 @@ func textMarksOf(s playwright.CDPSession) map[int]markedText {
 		}
 		marksCache.by[s] = marksCached{value: res.Result.Value, out: out}
 		marksCache.Unlock()
+	}
+	return out
+}
+
+// backendIDsOf is the backendDOMNodeId of each node of the page's array
+// expr, by index, its references held in object group group (released
+// here).
+func backendIDsOf(s playwright.CDPSession, expr, group string) map[int]int {
+	defer s.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": group}) //nolint:errcheck // best-effort cleanup
+	var props struct {
+		Result []struct {
+			Name  string `json:"name"`
+			Value struct {
+				ObjectID string `json:"objectId"`
+			} `json:"value"`
+		} `json:"result"`
+	}
+	var arr struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	out := map[int]int{}
+	if cdpSend(s, "Runtime.evaluate", map[string]any{"expression": expr, "objectGroup": group}, &arr) != nil || arr.Result.ObjectID == "" ||
+		cdpSend(s, "Runtime.getProperties", map[string]any{"objectId": arr.Result.ObjectID, "ownProperties": true}, &props) != nil {
+		return out
+	}
+	for _, p := range props.Result {
+		i, err := strconv.Atoi(p.Name)
+		if err != nil || p.Value.ObjectID == "" {
+			continue
+		}
+		var node struct {
+			Node struct {
+				BackendNodeID int `json:"backendNodeId"`
+			} `json:"node"`
+		}
+		if cdpSend(s, "DOM.describeNode", map[string]any{"objectId": p.Value.ObjectID}, &node) == nil && node.Node.BackendNodeID != 0 {
+			out[i] = node.Node.BackendNodeID
+		}
 	}
 	return out
 }

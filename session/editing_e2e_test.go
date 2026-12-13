@@ -243,8 +243,10 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	// the characters the caret passes. NVDA's echo doesn't change.
 	SetVoiceOverPunctuationGroups(b, voTestGroups)
 	SetVoiceOverPunctuation(b, "Email")
+	// NVDA, not VoiceOver, hears Chrome's spell checker (spellcheck.go): the
+	// line break ends "onea", which it marks, so NVDA plays its error sound.
 	expect("group typing", []string{"new line", "a", "a", "plus", "b", "b", "comma", "x", "x", "at", "y", "y", "question mark"},
-		[]string{"a", "plus", "b", "comma", "x", "at", "y", "question"}, typeText("#ta", "\na+b,x@y?"))
+		[]string{textErrorSound, "a", "plus", "b", "comma", "x", "at", "y", "question"}, typeText("#ta", "\na+b,x@y?"))
 	expect("group line up", []string{"onea"}, nil, press("ArrowUp"))
 	expect("group line down", []string{"a+b pause x at sign y"}, nil, press("ArrowDown"))
 	SetVoiceOverPunctuation(b, "")

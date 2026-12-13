@@ -156,6 +156,8 @@ func TestE2ERichEditorSelectDelete(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
+	// What is left after deleting ("Thre") isn't a word: Chrome's spell checker would mark it (spellcheck.go).
+	SetBrowserSpellcheck(b, false)
 	browseStep(t, b, press("Tab"))
 	for _, s := range []struct {
 		key  string

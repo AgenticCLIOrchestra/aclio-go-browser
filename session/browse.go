@@ -52,6 +52,9 @@ type nvdaState struct {
 	// fieldFormat is the focused text field's format NVDA last read in it
 	// (its format field cache, see fieldFormatSpeech).
 	fieldFormat formatCache
+	// spellcheckOff turns the emulation of Chrome's own spell checker off
+	// (SetBrowserSpellcheck, see spellcheck.go).
+	spellcheckOff bool
 	// caretByFocus is set when NVDA's browse mode cursor last moved because
 	// focus did (browseMode's _lastCaretMoveWasFocus), focusMoves counts
 	// those moves (see tabOverride).
@@ -1092,7 +1095,7 @@ func vbufFor(a *announcer) (*vbuf, error) {
 		return nil, fmt.Errorf("session: no page to read")
 	}
 	st := a.nvda
-	buf, err := buildVbufAt(a.cdp, settingsOf(a), st.appBrowse, contentLangsOf(a))
+	buf, err := buildVbufAt(a.cdp, settingsOf(a), st.appBrowse, contentLangsOf(a), browserSpellOn(a))
 	if err != nil {
 		return nil, err
 	}

@@ -238,6 +238,7 @@ type Preset struct {
     VoiceOverSkipRedundantLabels bool // "Skip redundant labels" on: a control's name VoiceOver just said is left out (off by default)
     VoiceOverTabInteract bool // "Automatically interact when using tab key" on: Tab to a slider, stepper, splitter or text field starts interacting (off by default)
     VoiceOverFastSearching bool // "Enable fast searching" on: Command+letter jumps to the next item starting with the letter, with Shift the previous (off by default)
+    BrowserSpellcheckOff bool // Chrome's own spell checker off: NVDA hears no spelling errors in editable fields but the page's own (on by default, as in Chrome)
 }
 ```
 
@@ -1624,8 +1625,9 @@ only in NVDA's focus mode.
     misspelled teh"); Play Tone "(sound: misspelled tone)" there; Change Pitch and Do Nothing (taken as the default)
     add nothing, a pitch can't be written down. A misspelled word is text under a spelling marker, which Chromium hands
     VoiceOver in its attributed string (`ax_platform_node_cocoa.mm`; VO+T's "misspelled"): the page's own
-    `spelling-error` highlights, as NVDA's spelling errors are; the browser's spell checker's markers, in a plain
-    input too, aren't visible to the page.
+    `spelling-error` highlights, as NVDA's spelling errors are. Chrome's own spell checker's markers, which the
+    simulation emulates for NVDA (see NVDA+F's text markers), aren't given to VoiceOver: on a Mac Chromium would pass
+    them too, and this setting and VO+T would report them, but VoiceOver's behaviour is kept as it was.
 
   NVDA's echo, its symbol level and its own settings (indentation and spelling error reporting) are separate and don't
   change.
@@ -1667,10 +1669,36 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
   - **Alignment:** as Blink computes it: `start` is left and `end` right whatever the direction.
   - **Text markers:** Chromium gives NVDA a spelling error, a grammar error or a highlight from the text's markers. Here
     they come from the page's CSS Custom Highlight API ranges: type `spelling-error`, `grammar-error`, or any other
-    ("marked"). Both errors at once is Chromium's `spelling,grammar`, which NVDA reads as neither. The browser's own
-    spell checker's underlines aren't visible to the page, so they aren't reported. `aria-invalid="spelling"` or
+    ("marked"). Both errors at once is Chromium's `spelling,grammar`, which NVDA reads as neither. Chrome's own spell
+    checker's markers are reported too (see Chrome's spell checker below). `aria-invalid="spelling"` or
     `"grammar"` on text isn't a marker either: Chromium gives no text attribute for it, only a field's "invalid entry".
     Reading reports them too (see browse mode's text markers).
+  - **Chrome's spell checker** (`session/spellcheck.go`): on Windows Chrome spell-checks editable text by default, and
+    Chromium hands its markers to NVDA as the IA2 text attribute `invalid:spelling` (`spelling,grammar` with a grammar
+    error there too; `browser_accessibility.cc`'s `GetSpellingAndGrammarAttributes`, which gathers a native text
+    field's markers onto the field), which NVDA reads as a spelling error (`invalid-spelling`). The page and CDP can't
+    see those markers, and a headless or Linux Chrome may have no dictionary, so they are emulated as Chrome would set
+    them:
+    - **Words:** Hunspell's en_US dictionary (`session/spelldict/`, SCOWL's, which Chrome's en-US dictionary is built
+      from, under SCOWL's licence; see its README), checked by Hunspell's affix and case rules. Chrome checks in the
+      browser's language whatever the page's `lang`, so German text is marked. A run of letters with apostrophes inside
+      is a word; one with a digit or a letter of another script isn't checked.
+    - **Fields:** a `<textarea>`, a contenteditable (each text node by its parent's setting) and a text, search, URL,
+      telephone or e-mail `<input>`, with spell checking on: the nearest `spellcheck` attribute, inherited
+      (`HTMLElement.spellcheck`), on when there is none. Never a password, read-only or disabled field.
+    - **Timing:** a field is checked once focus has been in it, all its text (Chrome's idle check), but the word the
+      last edit left the caret at the end of, which is checked once the caret leaves it (a space, punctuation, an
+      arrow), as Chrome waits for a word to be finished. A `<textarea>`'s or contenteditable's markers stay after focus
+      leaves; an `<input>`'s go (Chrome checks an input only while it is focused).
+
+    The markers go through the same pipeline as the `spelling-error` highlights, so `ReportSpellingErrors`,
+    `SpellingErrorReport` and `AlertForSpellingErrors` apply: typing "teh " plays "(sound: text error)", moving onto the
+    word by character or word, reading its line (by line, NVDA+ArrowUp, in browse mode) says "spelling error", and
+    NVDA+F reports it, in a plain `<input>` or `<textarea>` as in a rich text editor. Moving by paragraph reports none,
+    as NVDA leaves spelling errors out there. A word split between elements is checked piece by piece, and a
+    single-line field read in browse mode is read as its value, without markers. The preset's `BrowserSpellcheckOff`
+    (`session.SetBrowserSpellcheck`) turns the emulation off, as turning off Chrome's spell check does; it is separate
+    from `NVDASettings`, being Chrome's. VoiceOver hears none of these markers (see its misspelled word setting).
   - **Paragraph indentation:** none in browse mode. Chromium gives a paragraph's CSS `text-indent` as an object
     attribute, which NVDA's virtual buffer doesn't take (it copies only `text-align`), so NVDA+F, which reports
     paragraph indentation, says nothing of it. Focused text has it (IAccessible's `FORMAT_OBJECT_ATTRIBS`): NVDA+F in
@@ -2550,7 +2578,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
 - **Typing alerts:** `AlertForSpellingErrors` (NVDA's `alertForSpellingErrors`, on): in an editable field, a space or
   punctuation typed after a word whose last character has a spelling error marker plays NVDA's error sound,
   "(sound: text error)" (`EditableTextBase._reportErrorInPreviousWord`). The marker is a CSS `spelling-error` highlight
-  (see NVDA+F), which only a rich text editor's text can have; not with `ReportSpellingErrors` off (whatever its
+  (see NVDA+F), which only a rich text editor's text can have, or Chrome's spell checker's, set as the caret leaves the
+  word, in a plain `<input>` or `<textarea>` too (a typed digit belongs to Chrome's word, which then isn't checked); not with `ReportSpellingErrors` off (whatever its
   `SpellingErrorReport`, braille alone included), nor in the off and on-demand speech modes. `BeepForLowercaseWithCapsLock` (NVDA's `beepForLowercaseWithCapslock`, on): a lowercase
   letter typed while Caps Lock is on beeps, "(sound: lowercase with caps lock beep)". Caps Lock is a `press` of
   `CapsLock` on its own (NVDA's modifier is Insert): NVDA says "caps lock on" / "caps lock off" (not in sleep mode), VoiceOver too while it is on (unless `VoiceOverCapsLockOff`),
@@ -2633,7 +2662,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   and says nothing of it; back in focus mode, a page change made then is heard as any other, its own cursor and its
   scrolling unchanged.
 - **Text markers** (speech's `getFormatFieldSpeech`, with `reportSpellingErrors2` and `reportHighlight` on by default):
-  text under the page's CSS highlights (see NVDA+F) is read as NVDA reads Chromium's markers, compared with where its
+  text under the page's CSS highlights and Chrome's spell checker's markers (see NVDA+F) is read as NVDA reads Chromium's markers, compared with where its
   speech last ended (its format field cache, kept with the document): entering a spelling or grammar error it says
   "spelling error" / "grammar error" before the text ("I saw spelling error teh cat"), and leaving one "out of spelling
   error" only moving by character or word; entering another highlight "marked", leaving it "not marked", the next line
