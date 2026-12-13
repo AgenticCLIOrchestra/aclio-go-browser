@@ -214,17 +214,31 @@ func (h *hunspell) known(word string) bool {
 // capitalised or in capitals, or capitalised when in capitals. A typographic
 // apostrophe is the straight one (the affix file's ICONV).
 func spelledRight(word string) bool {
-	if v, ok := spelledMemo.Load(word); ok {
-		return v.(bool)
+	spelledMu.Lock()
+	v, ok := spelledMemo[word]
+	spelledMu.Unlock()
+	if ok {
+		return v
 	}
-	ok := spelledRightUncached(word)
-	spelledMemo.Store(word, ok)
-	return ok
+	v = spelledRightUncached(word)
+	spelledMu.Lock()
+	if len(spelledMemo) >= spelledMemoMax {
+		clear(spelledMemo)
+	}
+	spelledMemo[word] = v
+	spelledMu.Unlock()
+	return v
 }
 
 // spelledMemo remembers spelledRight per word: a page has few distinct
 // words, and known walks every affix rule for each.
-var spelledMemo sync.Map
+// It is capped (emptied when full) so it can't grow without bound.
+var (
+	spelledMu   sync.Mutex
+	spelledMemo = map[string]bool{}
+)
+
+const spelledMemoMax = 20000
 
 func spelledRightUncached(word string) bool {
 	h := englishDict()
@@ -462,11 +476,36 @@ type spellText struct {
 
 // spellTextRuns are Chrome's markers over t, in runes.
 func spellTextRuns(t spellText) []markRun {
-	typing := -1
-	if t.Typing >= 0 {
-		typing = runeOffset(t.Text, t.Typing)
+	if t.Typing < 0 {
+		return cachedSpellRuns(t.Text)
 	}
-	return spellRuns([]rune(t.Text), typing)
+	return spellRuns([]rune(t.Text), runeOffset(t.Text, t.Typing))
+}
+
+// spellRunsCache keeps the runs of texts with no word being typed, by text
+// (as marksCache does for highlights), emptied when full.
+var (
+	spellRunsMu    sync.Mutex
+	spellRunsCache = map[string][]markRun{}
+)
+
+const spellRunsMax = 5000
+
+func cachedSpellRuns(text string) []markRun {
+	spellRunsMu.Lock()
+	runs, ok := spellRunsCache[text]
+	spellRunsMu.Unlock()
+	if ok {
+		return runs
+	}
+	runs = spellRuns([]rune(text), -1)
+	spellRunsMu.Lock()
+	if len(spellRunsCache) >= spellRunsMax {
+		clear(spellRunsCache)
+	}
+	spellRunsCache[text] = runs
+	spellRunsMu.Unlock()
+	return runs
 }
 
 // browserSpellMarks are the page's text markers (textMarksOf) with Chrome's
