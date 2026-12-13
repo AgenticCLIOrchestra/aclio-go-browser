@@ -230,7 +230,14 @@ func readObjects(a *announcer, st *nvdaState, fg foreground) string {
 	if fg.buf != nil && last >= 0 {
 		reviewAt(a, st, fg.buf, fg.objs[last].node) // api.setNavigatorObject
 	} else if fg.tree != nil && last >= 0 {
-		if i := fg.tree.find(fg.objs[last].fe); i >= 0 {
+		// The n-th look-alike of the object read, by position.
+		lf, n := fg.objs[last].fe, 0
+		for _, o := range fg.objs[:last] {
+			if o.fe != nil && lf != nil && o.fe.NodeID == lf.NodeID && roleOf(o.fe) == roleOf(lf) && derefString(o.fe.Name) == derefString(lf.Name) {
+				n++
+			}
+		}
+		if i := fg.tree.findNth(lf, n); i >= 0 {
 			winSync(a, st, fg.tree)
 			winReviewAt(st, fg.tree, i) // api.setNavigatorObject
 		}

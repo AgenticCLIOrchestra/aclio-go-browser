@@ -715,9 +715,9 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 	}
 	// In the laptop layout a laptop key is read as its desktop key (see
 	// laptop.go).
-	_, unbound := layoutKey(st.layout, pressed)
+	lk, unbound := layoutKey(st.layout, pressed)
 	if pressed.nvda && !unbound {
-		pressed, _ = layoutKey(st.layout, pressed)
+		pressed = lk
 	}
 	// NVDA's global commands that don't look at the page or the cursor work
 	// in the dialog as anywhere (as in its message windows, see

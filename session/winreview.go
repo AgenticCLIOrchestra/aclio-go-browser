@@ -79,6 +79,7 @@ type winObj struct {
 	selStart        int
 	selEnd          int
 	setCaret        func(pos int)
+	setSel          func(anchor, caret int) // selects from anchor to caret (nil as setCaret)
 	focus           func() // moves focus to it, NVDA saying it; nil: it can't take focus
 	press           string // the key pressing it once focused ("Space", "Enter"), "" for none
 	doc             bool   // the page's document, in Chrome's client pane
@@ -188,14 +189,21 @@ func (t *winTree) addControls(ctls ...*preset.FocusedElement) []int {
 }
 
 // find is the object matching fe (its node, role and name), -1 for none.
-func (t *winTree) find(fe *preset.FocusedElement) int {
+func (t *winTree) find(fe *preset.FocusedElement) int { return t.findNth(fe, 0) }
+
+// findNth is the n-th (from 0) object matching fe, for look-alikes (two
+// identical lines of text), -1 for none.
+func (t *winTree) findNth(fe *preset.FocusedElement, n int) int {
 	if fe == nil {
 		return -1
 	}
 	nodeID, rk := strconv.Itoa(fe.NodeID), roleOf(fe)+":"+derefString(fe.Name)
 	for i, o := range t.objs {
 		if o.nodeID == nodeID && o.roleKey == rk {
-			return i
+			if n == 0 {
+				return i
+			}
+			n--
 		}
 	}
 	return -1
@@ -224,10 +232,14 @@ func pressKeyOf(role string) string {
 
 // setField makes object i an edit with text, its selection from anchor to
 // caret.
-func (t *winTree) setField(i int, text []rune, anchor, caret int, setCaret func(int)) {
+func (t *winTree) setField(i int, text []rune, anchor, caret int, setSel func(anchor, caret int)) {
 	o := &t.objs[i]
 	s, e := selectionBounds(selection{anchor, caret})
-	o.field, o.text, o.caret, o.selStart, o.selEnd, o.setCaret = true, string(text), caret, s, e, setCaret
+	o.field, o.text, o.caret, o.selStart, o.selEnd, o.setCaret = true, string(text), caret, s, e, nil
+	if setSel != nil {
+		o.setSel = setSel
+		o.setCaret = func(pos int) { setSel(pos, pos) }
+	}
 	// Its text as NVDA speaks it with the object: its selection, else the
 	// line at its caret (getObjectSpeech's text content).
 	l, _ := runeLinePos(text, caret)
@@ -443,13 +455,13 @@ func jsDialogTree(a *announcer, jd *jsDialog) *winTree {
 		if jd.focus == jsField {
 			anchor, caret = jd.anchor, jd.caret
 		}
-		t.setField(i, jd.text, anchor, caret, func(pos int) {
+		t.setField(i, jd.text, anchor, caret, func(anc, pos int) {
 			if jd.focus == jsField {
-				jd.anchor, jd.caret = pos, pos
+				jd.anchor, jd.caret = anc, pos
 			}
 		})
 		if jd.focus != jsField {
-			t.objs[i].setCaret = nil
+			t.objs[i].setCaret, t.objs[i].setSel = nil, nil
 		}
 	}
 	return t
@@ -533,7 +545,7 @@ func chromeWindowTree(a *announcer, st *nvdaState) *winTree {
 	toolbar := t.add(0, &preset.FocusedElement{Role: strPtr("toolbar"), Name: strPtr("")}, false)
 	if ob := st.omnibox; ob != nil {
 		i := t.add(toolbar, jsDialogElement(ob.field), false)
-		t.setField(i, ob.field.text, ob.field.anchor, ob.field.caret, func(pos int) { ob.field.anchor, ob.field.caret = pos, pos })
+		t.setField(i, ob.field.text, ob.field.anchor, ob.field.caret, func(anc, pos int) { ob.field.anchor, ob.field.caret = anc, pos })
 		t.focus, t.focusTag = i, fmt.Sprintf("%p", ob)
 	} else {
 		url := ""
@@ -546,7 +558,7 @@ func chromeWindowTree(a *announcer, st *nvdaState) *winTree {
 	}
 	if fb := st.findBar; fb != nil {
 		i := t.add(0, findBarElement(fb.field), false)
-		t.setField(i, fb.field.text, fb.field.anchor, fb.field.caret, func(pos int) { fb.field.anchor, fb.field.caret = pos, pos })
+		t.setField(i, fb.field.text, fb.field.anchor, fb.field.caret, func(anc, pos int) { fb.field.anchor, fb.field.caret = anc, pos })
 		t.focus, t.focusTag = i, fmt.Sprintf("%p", fb)
 	}
 	pane := t.add(0, &preset.FocusedElement{Role: strPtr("pane"), Name: strPtr("")}, true)
@@ -1203,6 +1215,14 @@ func winCopyCommand(a *announcer, st *nvdaState, t *winTree, cur int, cmd review
 		return done
 	}
 	m.pressed = true
+	if o := t.objs[cur]; o.field && o.setSel != nil {
+		// An edit's own TextInfo can select: this press selects the marked
+		// range, the next copies it.
+		old := selection{anchor: o.selStart, active: o.selEnd}
+		speakSelectionChange(a, text, old, selection{anchor: s, active: e}, false)
+		o.setSel(s, e)
+		return done
+	}
 	sayNVDA(a, tr(a, "Can't select text, press twice to copy"))
 	return done
 }

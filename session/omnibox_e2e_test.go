@@ -109,7 +109,7 @@ func TestE2EAddressBar(t *testing.T) {
 		{"NVDA+Numpad2", []string{"tool bar"}},
 		{"NVDA+Numpad2", []string{"Address and search bar", "edit", spoken("/spaces")}},
 		{"Numpad8", []string{spoken("/spaces")}},
-		{"NVDA+Numpad6", []string{"No next"}}, // the last in the tool bar
+		{"NVDA+Numpad6", []string{"No next"}}, // the last in the simulated tool bar (Chrome's other buttons aren't simulated)
 		{"NVDA+Numpad8", []string{"tool bar"}},
 		{"NVDA+Numpad6", []string{"Spaces", "document"}}, // in the client pane, layout
 		{"NVDA+Numpad2", []string{"Hello big world"}},

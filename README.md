@@ -1291,10 +1291,12 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
     Find dialog and "0 matches" box, menu, Exit dialog, "Factory Defaults Restored" box, screen curtain warning): the
     window, its property pages and groupings, its controls (a list's or tree's items, a message window's lines in its
     document). NVDA's menu is its innermost open menu and that menu's items.
-  - **Chrome's own UI:** Chrome's window ("<title> - Google Chrome"), its tool bar with the address bar (its text
+  - **Chrome's own UI:** Chrome's window ("<title> - Google Chrome"), its tool bar with only the address bar (its text
     the address), the find bar's field while it is open, and its client pane with the page's document, which
     NVDA+Numpad2 walks into as above; Chrome's context menu and permission prompt are popups of their own (the menu
     and its items, the prompt and its buttons). With the address bar or find bar focused the navigator starts on it.
+    Chrome's other tool bar buttons (Back, Forward, Reload, extensions, profile, menu) and the find bar's match count,
+    Previous, Next and Close are not simulated, so the address bar is the tool bar's last object here.
   - Object review reads the navigator object's text as `NVDAObjectTextInfo` has it (`basicText`: its name, value and
     description), a field's own text from its caret. There is no document there to review
     (`review.getDocumentPosition` needs a tree interceptor): document review reads the object as object review does,
@@ -1306,7 +1308,7 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
     NVDA+Shift+NumpadSubtract focuses a control focus reaches (not the address bar from the page: the simulation
     moves focus there by its keys only); pressed twice, it puts a dialog field's, the address bar's or the find bar's
     caret at the review cursor ("No caret" elsewhere). NVDA+Shift+F says "No formatting information"
-    (`NVDAObjectTextInfo` has no format fields); NVDA+F10 says "Can't select text, press twice to copy" and copies on
+    (`NVDAObjectTextInfo` has no format fields); NVDA+F10 selects the marked range in a field (the prompt() field, address bar, find bar), as its own TextInfo can, and says "Can't select text, press twice to copy" for other objects; it copies on
     its second press; NVDA+Alt+Home / End go to the focused field's selection.
 - **Copying:**
   - NVDA+F9 marks the start ("Start marked"). NVDA+Shift+F9 goes back to it ("No start marker set" when there's none,
