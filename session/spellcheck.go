@@ -452,16 +452,23 @@ const spellCandidatesJS = `function (known) {
   const check = ` + spellFieldJS + `;
   const nodes = [], texts = [], fields = [], values = [];
   // same: nothing the contenteditables' markers depend on changed since the
-  // last call (the document's mutations, focus, edits, the selection and the
+  // last call (the document's mutations, focus, edits, the typing point of each checked editor and the
   // highlights), so the caller's result of it (known) still holds.
   let same = false;
   const spell = ` + spellKey + `;
+  const hosts = [], typed = [];
+  for (const host of document.querySelectorAll('[contenteditable]')) {
+    if (!host.isContentEditable || (host.parentElement && host.parentElement.isContentEditable)) continue;
+    const st = check(host);
+    if (!st.on) continue;
+    hosts.push([host, st]);
+    typed.push(host, st.typing && st.typing.node, st.typing && st.typing.at);
+  }
   if (spell && spell.obs) {
     if (spell.obs.takeRecords().length) spell.rev++;
-    const sel = document.getSelection();
     const hs = [];
     try { for (const [k, h] of CSS.highlights) { hs.push(k, h.type); for (const r of h) hs.push(r); } } catch (e) {}
-    const cur = [spell.rev, document.activeElement, sel && sel.anchorNode, sel && sel.anchorOffset, sel && sel.focusNode, sel && sel.focusOffset, ...hs];
+    const cur = [spell.rev, document.activeElement, ...typed, ...hs];
     const last = spell.last;
     same = !!known && !!last && last.length === cur.length && cur.every((x, i) => x === last[i]);
     spell.last = cur;
@@ -472,10 +479,7 @@ const spellCandidatesJS = `function (known) {
     fields.push(el);
     values.push({ text: el.value, typing: st.typing ? st.typing.at : -1 });
   }
-  if (!same) for (const host of document.querySelectorAll('[contenteditable]')) {
-    if (!host.isContentEditable || (host.parentElement && host.parentElement.isContentEditable)) continue;
-    const st = check(host);
-    if (!st.on) continue;
+  if (!same) for (const [host, st] of hosts) {
     const w = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       const p = n.parentElement;
