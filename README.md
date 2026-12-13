@@ -939,7 +939,9 @@ selected; with nothing to restore, Escape (like F6) gives focus back to the page
 its document ("<title> document" and the cursor's line in browse mode), as after its own windows. There is no browse mode
 document in the address bar, so NVDA's keys are focus mode's (no browse mode commands, no quick navigation), though the
 mode NVDA reports for the page is kept for focus coming back; its report commands (NVDA+Tab, NVDA+Up arrow,
-NVDA+Shift+Up arrow) report the field, and its global commands that don't look at the page work as anywhere. In input
+NVDA+Shift+Up arrow) report the field, and its global commands that don't look at the page work as anywhere. The
+review cursor reads the address there, and object navigation goes up to Chrome's tool bar and window (see **Outside the
+page** under the review cursor). In input
 help these keys are only named; passed through (NVDA+F2) and asleep they reach Chrome as its other keys. A click,
 `goTo`, the tab actions and Chrome's history and tab keys leave the address bar silently, what they do being heard as
 usual. On the Mac, Chrome's Command+L (`Meta+l`) focuses the address bar as Control+L does (the page can cancel it),
@@ -1256,8 +1258,10 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
 - **Object navigation** (simple review mode, `NVDASettings.SimpleReviewMode`, on by default: layout objects such as
   unnamed sections, paragraphs and groupings, and empty text, are passed through, as their content isn't):
   - NVDA+Numpad8 / NVDA+Numpad2 / NVDA+Numpad4 / NVDA+Numpad6 move to the parent / first child / previous / next object.
-    At the end NVDA says "No containing object", "No objects inside", "No previous" or "No next". The document is the
-    top: Chrome's window objects above it aren't simulated. With simple review mode off (`reviewCursor.simpleReviewMode`,
+    At the end NVDA says "No containing object", "No objects inside", "No previous" or "No next". Above the
+    document is Chrome's window (see **Outside the page** below): NVDA+Numpad8 from the document goes on to its client
+    pane (with simple review mode off; an unnamed pane is layout) and the window ("<title> - Google Chrome", "window"),
+    the top here ("No containing object": the desktop above it isn't simulated). With simple review mode off (`reviewCursor.simpleReviewMode`,
     the Review Cursor panel's "Simple review mode" check box) they walk the plain tree (`parent`, `firstChild`,
     `previous`, `next`), on the laptop keys too: each layout object is an object of its own, spoken as NVDA speaks any
     object (an unnamed `<p>`, Chrome's IA2_ROLE_PARAGRAPH, says "paragraph"; a `<div>` "section"), and previous / next
@@ -1276,6 +1280,36 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
     focused field the review cursor reviews; "No caret" when there is no text there, and in screen review.
   - NVDA+NumpadEnter activates what is at the review cursor ("Activate").
   - Each object is spoken as NVDA speaks an object (name, role, value, states, …), and the review cursor moves to it.
+- **Outside the page:** these are global commands, tied to no browse mode document, so they work in every window NVDA
+  is in (`session/winreview.go`), over an object tree of its own, each object spoken as on the page (moving to one as
+  `speakObject` with `OutputReason.FOCUS` does, NVDA+Numpad5 as a query):
+  - **A JavaScript dialog or the Open dialog:** the dialog, then its static text (the message, not in a prompt, where
+    Chrome hides it; the "File not found" box's) and its controls, as NVDA+B reads them. From OK in a `confirm()`:
+    NVDA+Numpad8 says "<site> says", "dialog", "Delete?"; NVDA+Numpad2 "Delete?", which Numpad7 / 8 / 9 read;
+    NVDA+Numpad6 the buttons. The dialog is a top-level window: "No containing object" above it.
+  - **NVDA's own windows** (its message windows and Log Viewer, Elements List, settings dialog and its message boxes,
+    Find dialog and "0 matches" box, menu, Exit dialog, "Factory Defaults Restored" box, screen curtain warning): the
+    window, its property pages and groupings, its controls (a list's or tree's items, a message window's lines in its
+    document). NVDA's menu is its innermost open menu and that menu's items.
+  - **Chrome's own UI:** Chrome's window ("<title> - Google Chrome"), its tool bar with only the address bar (its text
+    the address), the find bar's field while it is open, and its client pane with the page's document, which
+    NVDA+Numpad2 walks into as above; Chrome's context menu and permission prompt are popups of their own (the menu
+    and its items, the prompt and its buttons). With the address bar or find bar focused the navigator starts on it.
+    Chrome's other tool bar buttons (Back, Forward, Reload, extensions, profile, menu) and the find bar's match count,
+    Previous, Next and Close are not simulated, so the address bar is the tool bar's last object here.
+  - Object review reads the navigator object's text as `NVDAObjectTextInfo` has it (`basicText`: its name, value and
+    description), a field's own text from its caret. There is no document there to review
+    (`review.getDocumentPosition` needs a tree interceptor): document review reads the object as object review does,
+    and NVDA+Numpad7 / NVDA+Numpad1 skip it, between "Object review" and "Screen review" (blank, as on the page). The
+    navigator follows focus as it moves between the window's controls (`followFocus`), and goes back to the page's
+    focus when the window closes. NVDA+NumpadEnter clicks the object (`TextInfo.activate`'s click at its start;
+    `NVDAObjectTextInfo`'s is the object's location): "Activate", then the click focuses a control and presses a
+    button, check box, radio button or menu item as its own key does (OK closes the dialog, a menu item is chosen).
+    NVDA+Shift+NumpadSubtract focuses a control focus reaches (not the address bar from the page: the simulation
+    moves focus there by its keys only); pressed twice, it puts a dialog field's, the address bar's or the find bar's
+    caret at the review cursor ("No caret" elsewhere). NVDA+Shift+F says "No formatting information"
+    (`NVDAObjectTextInfo` has no format fields); NVDA+F10 selects the marked range in a field (the prompt() field, address bar, find bar), as its own TextInfo can, and says "Can't select text, press twice to copy" for other objects; it copies on
+    its second press; NVDA+Alt+Home / End go to the focused field's selection.
 - **Copying:**
   - NVDA+F9 marks the start ("Start marked"). NVDA+Shift+F9 goes back to it ("No start marker set" when there's none,
     or it was marked in another review mode or object).
@@ -1675,8 +1709,8 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
   it was heard, leaves it where it was. In off and beeps speech mode the first object's speech is dropped (beeps: one
   beep) and the walk stalls, nothing moved; NVDA+X still repeats that speech. It speaks in on-demand mode
   (`speakOnDemand`), in every mode NVDA takes keys in. The foreground window is:
-  - **Chrome's**, on a page: the simulation has no objects for Chrome's own frame (toolbars, tabs), which object
-    navigation leaves out too, so it reads from the page's document root on (browse mode gives the root no text content;
+  - **Chrome's**, on a page: the simulation has none of Chrome's own frame (toolbars, tabs) for it but the few object
+    navigation has above the document (Chrome's window, see above), so it reads from the page's document root on (browse mode gives the root no text content;
     in focus mode, and review mode entered from it, "<title> document" is followed by the root's text, as
     `getObjectSpeech` reads it: "selected …" for a selection, else the line at the caret, the page's first line,
     "blank" when blank, its child objects' embedded object characters unspoken), as
@@ -1687,8 +1721,8 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
     controls in tab order, each after the containers it is in (a property page, a grouping, a list with its items,
     the Elements List's tree with its shown items) and, in a message box, the message as a text object of its own
     ("0 matches dialog text … not found", "text … not found", "OK button"); disabled buttons say "unavailable". The
-    Open dialog has only its simulated controls (File name, Open, Cancel). The navigator object isn't simulated in
-    these windows: it doesn't move.
+    Open dialog has only its simulated controls (File name, Open, Cancel). The navigator object moves to each object
+    read, as on the page (see **Outside the page** above).
   - **NVDA's menu**, while it is open: NVDA shows it as a popup (`#32768`) after `prePopup` raises its hidden main frame,
     and a popup never becomes the foreground window, so NVDA reads that frame, not the menu. The simulation has no
     objects for the frame: nothing is read, and the result says so.
@@ -1788,7 +1822,9 @@ Copy copies the message ("Copied to clipboard"), and Escape or Close closes it, 
 and the cursor's line). NVDA's global commands work there: those that don't look at the page as anywhere (NVDA+X,
 NVDA+Control+X, NVDA+C, NVDA+End, NVDA+F12, NVDA+S, the setting keys, NVDA+Control+C and NVDA+Control+R), the report commands at the window's own
 cursor (NVDA+Up arrow its line, NVDA+Down arrow its lines on, NVDA+Shift+Up arrow "No selection", NVDA+Tab "<title>
-document", NVDA+T its title); other NVDA commands aren't simulated there. In on-demand speech mode the window opens
+document", NVDA+T its title); the review cursor and object navigation over its objects (the dialog,
+its document with the message's lines as text objects, Copy, Close; see **Outside the page** under the review cursor:
+document review isn't simulated over the message's web view, which reads as object review does); other NVDA commands aren't simulated there. In on-demand speech mode the window opens
 silently, as its speech isn't a command's report, while its reports speak.
 
 **JavaScript dialogs** (`alert()`, `confirm()`, `prompt()` and a `beforeunload` prompt) stay open while a preset
@@ -1818,7 +1854,7 @@ name), NVDA+Shift+Up arrow its selection ("x selected", "No selection"), NVDA+Ta
 dialog's title as the window's ("127.0.0.1:8080 says"), NVDA+C the clipboard, each spelled pressed again (NVDA+T's
 third press, copying the title, and NVDA+Shift+Up arrow's fourth, the selection in a window, aren't simulated: the result says so); NVDA+X
 repeats the last speech (pressed twice, its window isn't simulated), and NVDA+End, NVDA+F12, NVDA+S and the setting
-keys (NVDA+2 … 7, P, U, M), NVDA+Control+C and NVDA+Control+R work as anywhere. As it closes NVDA speaks the page's focus again, as when its own dialogs close ("<title> document" and the
+keys (NVDA+2 … 7, P, U, M), NVDA+Control+C and NVDA+Control+R work as anywhere. So do the review cursor and object navigation (the numpad keys, NVDA+NumpadEnter, NVDA+NumpadSubtract, NVDA+F9 / F10, NVDA+Shift+F), over the dialog's objects: the dialog, its message as a static text, its controls (see **Outside the page** under the review cursor); NVDA+NumpadEnter on a button presses it. As it closes NVDA speaks the page's focus again, as when its own dialogs close ("<title> document" and the
 cursor's line in browse mode, the focused element in focus mode); a focus move the dialog froze before it was heard (a
 clicked button) is heard then. VoiceOver, while it is on (NVDA in focus mode), reads the same dialog as Chrome on macOS
 hands it over (views through `ax_platform_node_cocoa.mm`), with VoiceOver Utility's "Automatically speak text in dialog
@@ -3077,9 +3113,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     again it spells its name, a third time with character descriptions), NVDA+T the window's title ("Elements
     List"; pressed twice spelled, three times copied), NVDA+Up arrow an edit's text (the filter field's), another
     control's first line of text, its name and value (`script_reportCurrentLine`'s `POSITION_FIRST`), and
-    NVDA+Shift+Up arrow an edit's selection, else "No selection". They speak in on-demand speech mode too. NVDA+Space
-    and the browse mode keys do nothing (the window has no browse mode document), and NVDA's other commands aren't
-    simulated there; none of these keys reaches the page.
+    NVDA+Shift+Up arrow an edit's selection, else "No selection". They speak in on-demand speech mode too. The review
+    cursor and object navigation work over the window's objects (the numpad keys; see **Outside the page** under the
+    review cursor): the dialog, the Type grouping and its radio buttons, the tree, the filter field, the buttons.
+    NVDA+Space and the browse mode keys do nothing (the window has no browse mode document), and NVDA's other
+    commands aren't simulated there; none of these keys reaches the page.
 - **Find** (NVDA+Control+F, NVDA+F3, NVDA+Shift+F3; cursorManager's `FindDialog` and `doFindText`), in browse mode
   only, as the scripts are browse mode's (in focus mode NVDA has no command for them, so they reach the page without
   the NVDA key: NVDA+Control+F is Control+F there, which opens Chrome's find bar; see below and Chrome's own keys):

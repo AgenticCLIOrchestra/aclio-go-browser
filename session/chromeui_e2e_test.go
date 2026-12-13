@@ -107,6 +107,18 @@ func TestE2EChromeFindBar(t *testing.T) {
 	if !findBarFocused(b) {
 		t.Error("ArrowDown closed the find bar")
 	}
+	// The review cursor and object navigation (see winreview.go): the
+	// field's text, Chrome's window above it, the tool bar inside;
+	// NVDA+NumpadMinus back to the field. The bar keeps focus.
+	step("Numpad8", []string{"apple"}, press("Numpad8"))
+	step("Numpad1", []string{"l"}, press("Numpad1")) // from the caret, at the end
+	step("NVDA+Numpad8", []string{"Fruit - Google Chrome", "window"}, press("NVDA+Numpad8"))
+	step("NVDA+Numpad2", []string{"tool bar"}, press("NVDA+Numpad2"))
+	step("NVDA+Numpad6", []string{"Find", "edit", "selected apple"}, press("NVDA+Numpad6"))
+	step("NVDA+NumpadSubtract", []string{"Move to focus", "Find", "edit", "selected apple"}, press("NVDA+NumpadSubtract"))
+	if !findBarFocused(b) {
+		t.Error("the review keys closed the find bar")
+	}
 	step("Control+Enter", nil, press("Control+Enter"))
 	if findBarFocused(b) {
 		t.Error("Control+Enter left the find bar open")

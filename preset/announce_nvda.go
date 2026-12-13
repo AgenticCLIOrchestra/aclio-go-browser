@@ -79,6 +79,10 @@ var nvdaRoles = map[string]nvdaRole{
 	// Chrome's ROLE_SYSTEM_CLOCK for a timer, its IA2_ROLE_COMMENT and
 	// IA2_ROLE_SUGGESTION.
 	"timer": {"CLOCK", "clock"}, "comment": {"COMMENT", "comment"}, "suggestion": {"SUGGESTION", "suggestion"},
+	// Not ARIA roles: Chrome's own window objects above the page's document
+	// (the session's object navigation), its top-level window and its
+	// client view, Role.WINDOW and Role.PANE.
+	"window": {"WINDOW", "window"}, "pane": {"PANE", "pane"},
 }
 
 // nvdaInputRoles are NVDA's roles for the inputs Chromium gives an internal
@@ -156,7 +160,7 @@ func valueNVDA(e element) string {
 // never speaks (controlTypes' silentValuesForRoles: a busy indicator's "0",
 // Chromium's get_accValue for it, among them).
 var (
-	nvdaSilentRolesOnFocus = []string{"APPLICATION", "TABLECELL", "LISTITEM", "MENUITEM", "CHECKMENUITEM", "TREEVIEWITEM"}
+	nvdaSilentRolesOnFocus = []string{"PANE", "APPLICATION", "TABLECELL", "LISTITEM", "MENUITEM", "CHECKMENUITEM", "TREEVIEWITEM"}
 	nvdaSilentValueRoles   = []string{"CHECKBOX", "RADIOBUTTON", "LINK", "MENUITEM", "APPLICATION", "BUSY_INDICATOR"}
 )
 

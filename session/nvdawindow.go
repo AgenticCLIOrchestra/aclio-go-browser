@@ -15,7 +15,8 @@ import (
 // the page (windowGlobalKeys) go the normal way while one is open; the
 // report commands answer at the window's focused control (nvdaWindowReport).
 // The window has no tree interceptor: NVDA+Space and the browse mode keys do
-// nothing there.
+// nothing there. The review cursor and object navigation work over the
+// window's objects (winreview.go).
 
 // nvdaWindowOpen reports whether one of NVDA's own dialogs (its Elements
 // List, Find dialog, "0 matches" message box, settings dialog, menu, Exit

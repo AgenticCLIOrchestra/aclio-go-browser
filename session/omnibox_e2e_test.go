@@ -91,6 +91,41 @@ func TestE2EAddressBar(t *testing.T) {
 		t.Errorf("F6 back: results %q", results)
 	}
 
+	// Object navigation above the page's document (see winreview.go):
+	// NVDA+Numpad8 from the document goes on to Chrome's window (its client
+	// pane, layout, skipped in simple review mode), the top; inside it, its
+	// tool bar with the address bar, then the document again. With the
+	// address bar focused, the navigator follows it there, and goes up the
+	// same way.
+	window := "Spaces - Google Chrome"
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+NumpadSubtract", []string{"Move to focus", "Spaces", "document"}},
+		{"NVDA+Numpad8", []string{window, "window"}},
+		{"Numpad8", []string{window}},
+		{"NVDA+Numpad8", []string{"No containing object"}},
+		{"NVDA+Numpad2", []string{"tool bar"}},
+		{"NVDA+Numpad2", []string{"Address and search bar", "edit", spoken("/spaces")}},
+		{"Numpad8", []string{spoken("/spaces")}},
+		{"NVDA+Numpad6", []string{"No next"}}, // the last in the simulated tool bar (Chrome's other buttons aren't simulated)
+		{"NVDA+Numpad8", []string{"tool bar"}},
+		{"NVDA+Numpad6", []string{"Spaces", "document"}}, // in the client pane, layout
+		{"NVDA+Numpad2", []string{"Hello big world"}},
+		{"NVDA+Numpad8", []string{"Spaces", "document"}},
+		{"F6", []string{"Address and search bar", "edit", "selected " + spoken("/spaces")}},
+		{"Numpad8", []string{spoken("/spaces")}},
+		{"NVDA+Numpad8", []string{"tool bar"}},
+		{"NVDA+Numpad8", []string{window, "window"}},
+		{"NVDA+NumpadSubtract", []string{"Move to focus", "Address and search bar", "edit", "selected " + spoken("/spaces")}},
+		{"F6", []string{"Spaces", "document", "End."}},
+	} {
+		if nvda, vo, results := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
+			t.Errorf("%s: NVDA %q (VoiceOver %q), want %q (results %q)", s.key, nvda, vo, s.want, results)
+		}
+	}
+
 	// Alt+D, a character typed, Escape restores the address, Escape again
 	// goes back to the page.
 	browseStep(t, b, press("Alt+D"), typeKeys("x"))

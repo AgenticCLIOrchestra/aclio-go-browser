@@ -32,8 +32,8 @@ import (
 //     curtain warning), the window: the dialog, then its
 //     controls in tab order, each after the containers it is in (a property
 //     page, a grouping, a list) and, in a message box, the message's text;
-//     a list's or tree's items are read with it. The navigator object isn't
-//     simulated there: it doesn't move.
+//     a list's or tree's items are read with it. The navigator object moves
+//     to each object read, in the window's object tree (winreview.go).
 //   - while NVDA's menu is open, NVDA's hidden main frame: the menu is a
 //     popup (#32768) that never becomes the foreground window (prePopup
 //     raises the frame, GetForegroundWindow gives it). The simulation has no
@@ -45,8 +45,9 @@ import (
 //     buttons. In Chrome the dialog is tab-modal, inside the browser window,
 //     which stays the foreground object: the simulation has none of the
 //     window's other objects.
-//   - otherwise Chrome's window. The simulation has no objects for Chrome's
-//     frame (toolbars, tabs), which object navigation leaves out too: the
+//   - otherwise Chrome's window. The simulation has none of Chrome's frame
+//     (toolbars, tabs) for it but the few object navigation has above the
+//     document (winreview.go's chromeWindowTree), which it leaves out: the
 //     walk starts at the page's document root (review.go's simple walk over
 //     the buffer); the navigator object moves to each object read. In
 //     browse mode the root's speech, the root of a browse mode document not
@@ -71,12 +72,13 @@ type objSayAllMark struct {
 	review      cursorState
 	reviewMode  string
 	reviewStale bool
+	winNav      winNavState
 }
 
 // restoreObjSayAll puts the navigator object and review cursor back where m
 // has them.
 func restoreObjSayAll(st *nvdaState, m *objSayAllMark) {
-	st.nav, st.review, st.reviewMode, st.reviewStale = m.nav, m.review, m.reviewMode, m.reviewStale
+	st.nav, st.review, st.reviewMode, st.reviewStale, st.winNav = m.nav, m.review, m.reviewMode, m.reviewStale, m.winNav
 }
 
 // fgObject is an object of the foreground window as say all over objects
@@ -97,6 +99,9 @@ type foreground struct {
 	objs     []fgObject
 	buf      *vbuf
 	rootText string
+	// tree is the window's objects outside the page, whose navigator
+	// object moves with the walk (see winreview.go), nil for none.
+	tree *winTree
 }
 
 // speakForegroundKey is NVDA+B: say all over the foreground window's
@@ -105,6 +110,9 @@ func speakForegroundKey(a *announcer, st *nvdaState) (string, error) {
 	fg, ok, err := foregroundObjects(a, st)
 	if err != nil {
 		return "", err
+	}
+	if ok && fg.buf == nil && a.cdp != nil {
+		fg.tree = focusedWindowTree(a, st)
 	}
 	if !ok {
 		return "NVDA+B reads every object in the foreground window, Chrome's: there is no page, and the simulation has no objects for Chrome's own window (its toolbars and tabs), so NVDA read nothing. The key didn't reach the page.", nil
@@ -190,8 +198,11 @@ func readObjects(a *announcer, st *nvdaState, fg foreground) string {
 	st.sayAllScript, st.sayAllWaiting = true, sayAllNotWaiting
 	st.sayAllChunks = nil
 	nav := "the navigator object moving to each as its speech started"
-	if fg.buf == nil {
-		nav = "focus didn't move, and the navigator object isn't simulated in that window, so it didn't move either"
+	switch {
+	case fg.buf == nil && fg.tree != nil:
+		nav = "focus didn't move, the navigator object moving to each as its speech started"
+	case fg.buf == nil:
+		nav = "focus didn't move, and the simulation has no navigator object for that window, so it didn't move either"
 	}
 	if len(fg.objs) == 0 {
 		return "NVDA+B reads " + fg.what + ", which the simulation has no objects for, so NVDA read nothing."
@@ -203,7 +214,7 @@ func readObjects(a *announcer, st *nvdaState, fg foreground) string {
 		sayNVDA(a, fgObjectSpeech(st, loc, set, fg, 0)...)
 		return "NVDA+B started say all over the objects of " + fg.what + ". " + stalledResult(st, "the navigator object")
 	}
-	st.objSayAllMark = &objSayAllMark{said: len(a.said), nav: st.nav, review: st.review, reviewMode: st.reviewMode, reviewStale: st.reviewStale}
+	st.objSayAllMark = &objSayAllMark{said: len(a.said), nav: st.nav, review: st.review, reviewMode: st.reviewMode, reviewStale: st.reviewStale, winNav: st.winNav}
 	read, last := 0, -1
 	onDemand(st, func() {
 		for i := range fg.objs {
@@ -218,6 +229,18 @@ func readObjects(a *announcer, st *nvdaState, fg foreground) string {
 	})
 	if fg.buf != nil && last >= 0 {
 		reviewAt(a, st, fg.buf, fg.objs[last].node) // api.setNavigatorObject
+	} else if fg.tree != nil && last >= 0 {
+		// The n-th look-alike of the object read, by position.
+		lf, n := fg.objs[last].fe, 0
+		for _, o := range fg.objs[:last] {
+			if o.fe != nil && lf != nil && o.fe.NodeID == lf.NodeID && roleOf(o.fe) == roleOf(lf) && derefString(o.fe.Name) == derefString(lf.Name) {
+				n++
+			}
+		}
+		if i := fg.tree.findNth(lf, n); i >= 0 {
+			winSync(a, st, fg.tree)
+			winReviewAt(st, fg.tree, i) // api.setNavigatorObject
+		}
 	}
 	msg := fmt.Sprintf("NVDA read %d %s of %s with say all over objects (NVDA+B): %s", read, plural(read, "object", "objects"), fg.what, nav)
 	if read < len(fg.objs) {
@@ -356,6 +379,12 @@ func textObject(text string) *preset.FocusedElement {
 // panel (a property page) with its controls, each in its grouping, a check
 // list with its items, a disabled control unavailable, then OK and Cancel.
 func settingsObjects(loc *nvdalocale.Locale, d *settingsPanel) []fgObject {
+	root, ctls := settingsControls(loc, d)
+	return windowObjects(root, ctls...)
+}
+
+// settingsControls are settingsObjects' window and controls.
+func settingsControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.FocusedElement, []*preset.FocusedElement) {
 	at := func(focus int) *settingsPanel {
 		c := *d
 		c.focus, c.msg = focus, nil
@@ -376,7 +405,7 @@ func settingsObjects(loc *nvdalocale.Locale, d *settingsPanel) []fgObject {
 			c.msg = &mm
 			buttons = append(buttons, settingsControlElement(loc, &c))
 		}
-		return windowObjects(windowRoot(buttons[0]), append([]*preset.FocusedElement{textObject(m.text)}, buttons...)...)
+		return windowRoot(buttons[0]), append([]*preset.FocusedElement{textObject(m.text)}, buttons...)
 	}
 	var ctls []*preset.FocusedElement
 	for kind := range int(panelCount) {
@@ -403,7 +432,7 @@ func settingsObjects(loc *nvdalocale.Locale, d *settingsPanel) []fgObject {
 	}
 	ok := settingsControlElement(loc, at(panelOK))
 	ctls = append(ctls, ok, settingsControlElement(loc, at(panelCancel)))
-	return windowObjects(windowRoot(ok), ctls...)
+	return windowRoot(ok), ctls
 }
 
 // elementsListObjects are the Elements List's objects: the dialog, the
@@ -411,6 +440,12 @@ func settingsObjects(loc *nvdalocale.Locale, d *settingsPanel) []fgObject {
 // expanded items show), the Filter by edit, and its buttons, Activate and
 // Move to unavailable when disabled.
 func elementsListObjects(loc *nvdalocale.Locale, d *elementsList) []fgObject {
+	root, ctls := elementsListControls(loc, d)
+	return windowObjects(root, ctls...)
+}
+
+// elementsListControls are elementsListObjects' window and controls.
+func elementsListControls(loc *nvdalocale.Locale, d *elementsList) (*preset.FocusedElement, []*preset.FocusedElement) {
 	at := func(focus listControl) *elementsList {
 		c := *d
 		c.focus = focus
@@ -451,7 +486,7 @@ func elementsListObjects(loc *nvdalocale.Locale, d *elementsList) []fgObject {
 	activate.Disabled, move.Disabled = !canActivate(d), !canMove(d)
 	cancel := controlElement(loc, at(ctlCancel))
 	ctls = append(ctls, activate, move, cancel)
-	return windowObjects(windowRoot(cancel), ctls...)
+	return windowRoot(cancel), ctls
 }
 
 // findObjects are the Find dialog's objects: the dialog, its text field (in
@@ -495,6 +530,12 @@ func factoryUndoObjects(loc *nvdalocale.Locale) []fgObject {
 // curtainObjects are the screen curtain warning dialog's: the dialog, its
 // message, its check box, Yes and No.
 func curtainObjects(loc *nvdalocale.Locale) []fgObject {
+	root, ctls := curtainControls(loc)
+	return windowObjects(root, ctls...)
+}
+
+// curtainControls are curtainObjects' window and controls.
+func curtainControls(loc *nvdalocale.Locale) (*preset.FocusedElement, []*preset.FocusedElement) {
 	d := &curtainDialog{warn: true}
 	var ctls []*preset.FocusedElement
 	for _, f := range []curtainControl{curtainCheck, curtainYes, curtainNo} {
@@ -502,7 +543,7 @@ func curtainObjects(loc *nvdalocale.Locale) []fgObject {
 		c.focus = f
 		ctls = append(ctls, curtainElement(loc, &c))
 	}
-	return windowObjects(windowRoot(ctls[0]), append([]*preset.FocusedElement{textObject(nvdalocale.T(loc, "", curtainWarnText))}, ctls...)...)
+	return windowRoot(ctls[0]), append([]*preset.FocusedElement{textObject(nvdalocale.T(loc, "", curtainWarnText))}, ctls...)
 }
 
 // messageObjects are a message window's objects: the dialog, its document
@@ -573,7 +614,7 @@ func jsDialogForeground(a *announcer, jd *jsDialog) string {
 		return fmt.Sprintf("NVDA is asleep: it read nothing, and %s is still open.", dialogWhat(jd))
 	}
 	what := dialogWhat(jd)
-	msg := readObjects(a, st, foreground{what: what, objs: jsDialogObjects(jd)})
+	msg := readObjects(a, st, foreground{what: what, objs: jsDialogObjects(jd), tree: jsDialogTree(a, jd)})
 	if jd.kind != fileChooserKind {
 		msg += " In Chrome the dialog is inside the browser window, which stays the foreground window NVDA reads; the simulation has none of that window's other objects, so NVDA read the dialog's own."
 	} else {

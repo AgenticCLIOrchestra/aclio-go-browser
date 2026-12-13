@@ -47,6 +47,11 @@ import (
 //     pressed again right after, copies it.
 //   - NVDA+Shift+F reports the formatting at the review cursor.
 //
+//
+// Outside the page (NVDA's own windows, a JavaScript dialog, Chrome's UI)
+// and above the page's document (Chrome's window) the same commands work
+// over a window's object tree: see winreview.go.
+//
 // The "Review" NVDA mode is document review with VoiceOver off; its other
 // keys do what they did in the mode NVDA was in.
 
@@ -240,6 +245,11 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 	full, err := vbufFor(a)
 	if err != nil {
 		return "", err
+	}
+	// The navigator object up in Chrome's window, above the page's document
+	// (see winreview.go).
+	if ok, msg, err := pageWindowReview(a, st, cmd, repeats); ok || err != nil {
+		return msg, err
 	}
 	if st.reviewStale {
 		// Focus moved since: the review cursor goes to it (followFocus).
@@ -569,6 +579,9 @@ func navNode(a *announcer, st *nvdaState, buf *vbuf) int {
 // (review.getObjectPosition's POSITION_CARET): the focused text field's,
 // else its text's start.
 func reviewAt(a *announcer, st *nvdaState, buf *vbuf, n int) {
+	if st.winNav.focusID == pageFocusID {
+		st.winNav = winNavState{} // back on the page's objects, focus there
+	}
 	if n >= 0 && n < len(buf.nodes) {
 		st.nav = buf.nodes[n].ax.BackendNodeID
 	}
@@ -604,6 +617,9 @@ func reviewAt(a *announcer, st *nvdaState, buf *vbuf, n int) {
 func reviewFollow(st *nvdaState) {
 	if reviewModeOf(st) == reviewScreen || !nvdaSettingsOf(st).FollowCaret {
 		return
+	}
+	if st.winNav.focusID == pageFocusID {
+		st.winNav = winNavState{} // the navigator back in the page, at the caret
 	}
 	st.reviewMode, st.review, st.nav, st.reviewStale = reviewDocument, saveCursor(st), 0, false
 }
@@ -876,7 +892,11 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 			}
 		}
 	case navParent:
-		if to = navParentOf(buf, cur, simple); to < 0 {
+		if to = navParentOf(buf, cur, simple); to < 0 && buf.nodes[cur].parent < 0 && a.cdp != nil {
+			// The document's parents are Chrome's (see winreview.go).
+			navUpToChrome(a, st, simple)
+			return
+		} else if to < 0 {
 			sayNVDA(a, tr(a, "No containing object"))
 			return
 		}
