@@ -307,7 +307,7 @@ your microphones"), "dialog", the lines, then the first button ("Allow", "button
 Tab and Shift+Tab move between Allow and Block, Enter or Space presses the
 focused one, and Escape closes the prompt without answering (the page may ask
 again). The location, camera and microphone prompts have three buttons instead:
-"Allow while visiting the site", "Allow this time" (not remembered) and "Never
+"Allow while visiting the site", "Allow this time" (remembered only until the last tab of the site navigates to another site or closes) and "Never
 allow". The result of the action that opened the prompt says it has focus.
 Navigating the tab or closing it closes the prompt. The page gets none of your
 keys while you are in the prompt, and NVDA's browse mode keys don't work

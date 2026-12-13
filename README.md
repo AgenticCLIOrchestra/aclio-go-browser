@@ -1018,7 +1018,7 @@ Dialog behaviour): "http: slash slash 127.0.0.1:8080 wants to: Show notification
 the others, microphone before camera when both are asked). Tab and Shift+Tab go between Allow and Block, Enter or
 Space press the focused one, Escape closes it unanswered (the promise settles "default", the page may ask again). The
 location, camera and microphone prompts are Chrome's one-time permission prompts, with three buttons: "Allow while
-visiting the site", "Allow this time" (granted, not remembered: it asks again) and "Never allow". The action during
+visiting the site", "Allow this time" (granted like Allow, until the last tab of the site navigates to another site or closes, then it asks again) and "Never allow". The action during
 which a prompt opened reports that it has focus, so a VoiceOver agent knows where its keys go. It is Chrome's UI, outside the page, as the address bar: NVDA's
 keys are focus mode's there, its report commands report the button, the page gets no key. F6 and Shift+F6 go round
 the panes with it while it is open: forward the page, the prompt, the address bar (low confidence in the order), so

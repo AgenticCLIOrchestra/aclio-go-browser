@@ -49,7 +49,9 @@ import (
 // at a time). A request from a cross-origin frame, or from an insecure
 // context, is denied with no prompt, as Chrome denies it. A document that
 // goes away (navigation, its tab closed) takes its request with it: the
-// prompt closes silently (watchPermPrompts, from Go). The action during which
+// prompt closes silently (watchPermPrompts, from Go). "Allow this time" is
+// remembered like Allow until the origin's last top-level tab navigates away
+// or closes (expirePermOnce). The action during which
 // a prompt opened reports that it has focus (permPromptOpened). Asleep (NVDA+Shift+S in Chrome), NVDA says nothing
 // of the prompt, which is Chrome's.
 //
@@ -184,8 +186,9 @@ const (
 	permGranted   = "granted"
 	permDenied    = "denied"
 	permDismissed = "default"
-	// permOnce is "Allow this time": the request is granted, but not
-	// remembered (it is asked again next time).
+	// permOnce is "Allow this time": the request is granted and remembered
+	// for the origin like Allow, until the last top-level tab of the origin
+	// navigates to another origin or closes (expirePermOnce).
 	permOnce = "granted-once"
 )
 
@@ -439,7 +442,7 @@ func permissionRequested(b *Browser, a *announcer, src *playwright.BindingSource
 		case permDenied:
 			a.mu.Unlock()
 			return permDenied
-		case permGranted:
+		case permGranted, permOnce:
 		default:
 			undecided = append(undecided, k)
 		}
@@ -478,7 +481,7 @@ func openPermPrompt(a *announcer, p *permPrompt) {
 // and no other prompt took it).
 func closePermPrompt(a *announcer, p *permPrompt, ans string) bool {
 	st := a.nvda
-	if ans != permDismissed && ans != permOnce {
+	if ans != permDismissed {
 		if st.perm.answers == nil {
 			st.perm.answers = map[string]string{}
 		}
@@ -510,7 +513,7 @@ func permSettled(ps *permState, p *permPrompt) (string, bool) {
 		switch ps.answers[permKey(p.origin, k)] {
 		case permDenied:
 			return permDenied, true
-		case permGranted:
+		case permGranted, permOnce:
 		default:
 			all = false
 		}
@@ -557,18 +560,75 @@ func dropPermPrompts(a *announcer, drop func(*permPrompt) bool) {
 func watchPermPrompts(b *Browser, a *announcer) {
 	b.context.OnPageClose(func(pg playwright.Page) {
 		go dropPermPrompts(a, func(p *permPrompt) bool { return p.page == pg })
+		go expirePermOnce(b, a, pg)
 	})
 	b.context.OnFrameNavigated(func(f playwright.Frame) {
 		if f.ParentFrame() != nil || f.Page() == nil {
 			return
 		}
 		pg := f.Page()
+		go expirePermOnce(b, a, nil)
 		go func() {
 			v, _ := f.Evaluate(`() => { try { return window[Symbol.for('aclio.doc')] || '' } catch (e) { return '' } }`)
 			doc, _ := v.(string)
 			dropPermPrompts(a, func(p *permPrompt) bool { return p.page == pg && p.doc != doc })
 		}()
 	})
+}
+
+// expirePermOnce forgets the "Allow this time" answers of the origins no tab
+// (other than closed, the tab that just closed) has as its top-level document
+// any more: Chrome's one-time grants end when the last tab of the origin
+// navigates away or closes. The page store and the browser's grants follow.
+func expirePermOnce(b *Browser, a *announcer, closed playwright.Page) {
+	open := map[string]bool{}
+	for _, pg := range b.context.Pages() {
+		if pg == closed {
+			continue
+		}
+		if u, err := url.Parse(pg.URL()); err == nil && u.Host != "" {
+			open[u.Scheme+"://"+u.Host] = true
+		}
+	}
+	a.mu.Lock()
+	var expired []string
+	var keep []string
+	if a.nvda != nil && a.nvda.perm != nil {
+		for k, v := range a.nvda.perm.answers {
+			origin, _, _ := strings.Cut(k, " ")
+			switch {
+			case v == permOnce && !open[origin]:
+				expired = append(expired, k)
+				delete(a.nvda.perm.answers, k)
+			case v == permGranted || v == permOnce:
+				keep = append(keep, k)
+			}
+		}
+	}
+	a.mu.Unlock()
+	if len(expired) == 0 {
+		return
+	}
+	for _, k := range expired {
+		raw, _ := json.Marshal([]string{k, "default"})
+		script := fmt.Sprintf(`(() => { const [k, v] = %s; const f = window[Symbol.for('aclio.setPermission')]; if (f) f(k, v); else (window[Symbol.for('aclio.permissions')] ||= {})[k] = v; })()`, raw)
+		_ = b.context.AddInitScript(playwright.Script{Content: &script})
+		for _, pg := range b.context.Pages() {
+			for _, f := range pg.Frames() {
+				_, _ = f.Evaluate(script)
+			}
+		}
+	}
+	// The browser's grants: clear them all, and grant the remembered ones again.
+	_ = b.context.ClearPermissions()
+	for _, k := range keep {
+		origin, kind, _ := strings.Cut(k, " ")
+		if kind == permNotifications {
+			continue
+		}
+		o := origin
+		_ = b.context.GrantPermissions([]string{kind}, playwright.BrowserContextGrantPermissionsOptions{Origin: &o})
+	}
 }
 
 // rememberPermission tells the browser of origin's answer for kinds: every
@@ -582,13 +642,11 @@ func rememberPermission(b *Browser, origin string, kinds []string, ans string) {
 	}
 	var grant []string
 	for _, k := range kinds {
-		if ans == permOnce { // not remembered: the page keeps asking
-			if k != permNotifications {
-				grant = append(grant, k)
-			}
-			continue
+		pageAns := ans
+		if ans == permOnce { // the page reads it as granted
+			pageAns = permGranted
 		}
-		arg := []string{permKey(origin, k), ans}
+		arg := []string{permKey(origin, k), pageAns}
 		raw, _ := json.Marshal(arg)
 		script := fmt.Sprintf(`(() => { const [k, v] = %s; const f = window[Symbol.for('aclio.setPermission')]; if (f) f(k, v); else (window[Symbol.for('aclio.permissions')] ||= {})[k] = v; })()`, raw)
 		_ = b.context.AddInitScript(playwright.Script{Content: &script})
@@ -597,7 +655,7 @@ func rememberPermission(b *Browser, origin string, kinds []string, ans string) {
 				_, _ = f.Evaluate(script)
 			}
 		}
-		if ans == permGranted && k != permNotifications {
+		if (ans == permGranted || ans == permOnce) && k != permNotifications {
 			grant = append(grant, k)
 		}
 	}
@@ -741,7 +799,7 @@ func answerPermPrompt(b *Browser, a *announcer, unlock func(), p *permPrompt, an
 	case permGranted:
 		msg = fmt.Sprintf("Pressed %s: Chrome closed its permission prompt and allowed %s for %s, for the rest of the session.", label, lines, permissionSite(p.origin))
 	case permOnce:
-		msg = fmt.Sprintf("Pressed %s: Chrome closed its permission prompt and allowed %s for %s this time only (it asks again next time).", label, lines, permissionSite(p.origin))
+		msg = fmt.Sprintf("Pressed %s: Chrome closed its permission prompt and allowed %s for %s this time only, until its last tab on the site navigates away or closes.", label, lines, permissionSite(p.origin))
 	case permDenied:
 		msg = fmt.Sprintf("Pressed %s: Chrome closed its permission prompt and blocked %s for %s, for the rest of the session.", label, lines, permissionSite(p.origin))
 	default:
