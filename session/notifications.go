@@ -12,6 +12,7 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
+	"golang.org/x/net/idna"
 	"golang.org/x/net/publicsuffix"
 )
 
@@ -201,8 +202,9 @@ var toastWords = struct {
 // banner away after about five seconds (shown; low confidence).
 // subtitleMax is the longest subtitle Chrome shows as the origin before
 // falling back to its eTLD+1 (kMaxDomainLengthBanner in Chromium's
-// chrome/browser/notifications/mac/notification_utils.cc; medium-low
-// confidence: the file isn't in the chromium reference).
+// chrome/browser/notifications/mac/notification_utils.cc, line 118,
+// https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/notifications/mac/notification_utils.cc;
+// alerts, which aren't simulated, use kMaxDomainLengthAlert, 19).
 var bannerWords = struct {
 	app         string
 	items       []string
@@ -232,13 +234,19 @@ func bannerSubtitle(origin string) string {
 	if (u.Scheme == "http" && u.Port() == "80") || (u.Scheme == "https" && u.Port() == "443") {
 		host = u.Hostname()
 	}
-	if len([]rune(host)) <= bannerWords.subtitleMax || net.ParseIP(u.Hostname()) != nil {
-		return host
+	// Chrome shows the host decoded to Unicode (HostForDisplay) and measures
+	// that; its eTLD+1 stays in the canonical (punycode) form.
+	shown := host
+	if uh, err := idna.Display.ToUnicode(u.Hostname()); err == nil {
+		shown = strings.Replace(host, u.Hostname(), uh, 1)
+	}
+	if len([]rune(shown)) <= bannerWords.subtitleMax || net.ParseIP(u.Hostname()) != nil {
+		return shown
 	}
 	if d, err := publicsuffix.EffectiveTLDPlusOne(u.Hostname()); err == nil && d != "" {
 		return d
 	}
-	return host
+	return shown
 }
 
 // bannerSpeech is what VoiceOver says of the banner for a notification

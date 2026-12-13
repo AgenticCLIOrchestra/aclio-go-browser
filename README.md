@@ -1062,7 +1062,7 @@ body ("Google Chrome", "New message", "127.0.0.1:8080", "Ann: lunch?"). It cuts 
 `VoiceOverWebAnnouncementsOff` or NVDA's `ReportHelpBalloons` (it is a system notification), and VO+N's Notifications
 menu lists it while it is shown (about five seconds). The order and joining are low confidence, in one table
 (`bannerWords`). Alert-style notifications (VoiceOver says "Notification Alert" and moves its cursor to them) aren't
-simulated: Chrome's banners are its default style. Without a screen reader nothing is replaced, as before.
+simulated: Chrome's banners are its default style. Notifications with `requireInteraction: true` (and progress ones), which macOS shows as alerts with a 19-character subtitle limit (`IsAlertNotificationMac`), are spoken and listed under VO+N as banners all the same. Without a screen reader nothing is replaced, as before.
 
 **VoiceOver's keys** (`session/voiceover.go`). VoiceOver's modifier is written `VO+` (Control+Option on a Mac), parsed
 apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`; `Command+` (or `Cmd+`) is the Mac's Command key (`VO+Command+H`). A `VO+` key

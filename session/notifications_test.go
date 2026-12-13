@@ -115,7 +115,9 @@ func TestBannerSpeech(t *testing.T) {
 		"https://chat.example.com:8443":                            "chat.example.com:8443",
 		"https://a-very-long-subdomain.of.mail.example.co.uk":      "example.co.uk",
 		"https://a-very-long-subdomain-name-for-testing.localhost": "a-very-long-subdomain-name-for-testing.localhost",
-		"file://": "file://",
+		"file://":                            "file://",
+		"https://xn--bcher-kva.example":      "bücher.example",
+		"https://xn--bcher-kva.example:8443": "bücher.example:8443",
 	} {
 		if got := bannerSubtitle(origin); got != want {
 			t.Errorf("bannerSubtitle(%q) = %q, want %q", origin, got, want)
