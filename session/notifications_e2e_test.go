@@ -69,6 +69,16 @@ func TestE2ENotifications(t *testing.T) {
 	ends := func(said, want []string) bool {
 		return len(said) >= len(want) && reflect.DeepEqual(said[len(said)-len(want):], want)
 	}
+	// In browse mode the click's own reading and the toast race, so either
+	// may come first.
+	contains := func(said, want []string) bool {
+		for i := 0; i+len(want) <= len(said); i++ {
+			if reflect.DeepEqual(said[i:i+len(want)], want) {
+				return true
+			}
+		}
+		return false
+	}
 	toast := []string{"New message", "window", "Ann: lunch?"}
 	silentVO := func(what string, vo []string) {
 		t.Helper()
@@ -140,7 +150,7 @@ func TestE2ENotifications(t *testing.T) {
 
 	// In browse mode.
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
-	if nvda, vo, _ := browseStep(t, b, click("#notify")); !ends(nvda, toast) || len(vo) != 0 {
+	if nvda, vo, _ := browseStep(t, b, click("#notify")); !contains(nvda, toast) || len(vo) != 0 {
 		t.Errorf("the toast in browse mode: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 
