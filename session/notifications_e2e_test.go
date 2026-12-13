@@ -106,6 +106,36 @@ func TestE2ENotifications(t *testing.T) {
 		t.Errorf("Notification.permission before asking = %v, want default", got)
 	}
 
+	// "Automatically speak text in dialog boxes" off: VoiceOver says only the
+	// focused button as the prompt opens; its cursor still reaches the title
+	// and the text. NVDA is unchanged. Escape dismisses it, so the page can
+	// ask again below.
+	SetVoiceOverDialogText(b, false)
+	nvda, vo, _ := browseStep(t, b, click("#ask"))
+	offPrompt := []string{site + " wants to: Show notifications", "dialog", "Show notifications", "Allow", "button"}
+	if !has(nvda, offPrompt) {
+		t.Errorf("the prompt, dialog text off: NVDA %q, want it to contain %q", nvda, offPrompt)
+	}
+	if !ends(vo, voButton("Allow")) || slices.Contains(vo, "dialog") || slices.Contains(vo, "Show notifications") || slices.Contains(vo, site+" wants to: Show notifications") {
+		t.Errorf("the prompt, dialog text off: VoiceOver %q", vo)
+	}
+	for _, step := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowLeft", []string{"Show notifications"}},
+		{"VO+ArrowLeft", []string{site + " wants to: Show notifications"}},
+		{"VO+ArrowRight", []string{"Show notifications"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(step.key)); len(nvda) != 0 || !reflect.DeepEqual(vo, step.want) {
+			t.Errorf("%s in the prompt, dialog text off: NVDA %q, VoiceOver %q, want %q", step.key, nvda, vo, step.want)
+		}
+	}
+	if _, _, results := browseStep(t, b, press("Escape")); len(results) != 1 || !strings.Contains(results[0], "dismissed") {
+		t.Errorf("Escape, dialog text off: results %q", results)
+	}
+	SetVoiceOverDialogText(b, true)
+
 	// The page asks: the prompt takes focus, NVDA reads it as a dialog.
 	nvda, vo, askResults := browseStep(t, b, click("#ask"))
 	if len(askResults) != 1 || !strings.Contains(askResults[0], "permission prompt has focus") {
