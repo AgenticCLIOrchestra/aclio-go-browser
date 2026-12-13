@@ -905,7 +905,7 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 			if i >= len(items) {
 				edge = "end"
 			}
-			return fmt.Sprintf("VoiceOver's cursor is at the %s of %s: it stayed, and VoiceOver played its boundary sound.", edge, what), false, false
+			return fmt.Sprintf("VoiceOver's cursor is at the %s of %s: it stayed, and %s.", edge, what, voSoundPhrase(a, "VoiceOver played its boundary sound", "VoiceOver played nothing")), false, false
 		}
 		jd.voCursor = i
 		it := items[i]

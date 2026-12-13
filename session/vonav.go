@@ -426,7 +426,7 @@ func voFastSearch(a *announcer, t *voTree, all []int, item int, letter string, f
 		}
 	}
 	sayVO(a, voSoundNotFound)
-	return fmt.Sprintf("VoiceOver's fast searching found no %s item starting with %q: it plays a sound and says nothing, its cursor stayed. %s", dir, letter, voHandled), nil
+	return fmt.Sprintf("VoiceOver's fast searching found no %s item starting with %q: %s, its cursor stayed. %s", dir, letter, voSoundPhrase(a, "it plays a sound and says nothing", "it says nothing"), voHandled), nil
 }
 
 // voFastSearchFound moves the cursor to n, fast searching's find.

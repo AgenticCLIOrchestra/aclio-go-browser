@@ -1529,7 +1529,7 @@ func voWebJump(a *announcer, list preset.VoiceOverRotorList, what string, forwar
 	it, ok := voNext(a, buf, items, forward)
 	if !ok {
 		sayVO(a, voSoundNotFound)
-		return handled(fmt.Sprintf("VoiceOver found no %s %s from its cursor (it plays a sound and says nothing): its cursor stayed, and the key reached neither NVDA nor the page.", dir, what))
+		return handled(fmt.Sprintf("VoiceOver found no %s %s from its cursor (%s): its cursor stayed, and the key reached neither NVDA nor the page.", dir, what, voSoundPhrase(a, "it plays a sound and says nothing", "it says nothing")))
 	}
 	if err := voJump(a, buf, it); err != nil {
 		return true, nil, err
@@ -1634,7 +1634,7 @@ func voWebSpotKey(a *announcer, which string) (bool, *string, error) {
 		if len(items) == 0 {
 			return handled("This page has no web spots (VO+Command+Shift+} sets one on the item in VoiceOver's cursor): " + voSoundPhrase(a, "VoiceOver plays a sound and says nothing", "VoiceOver says nothing") + ", its cursor stayed.")
 		}
-		return handled(fmt.Sprintf("VoiceOver found no %s web spot from its cursor (it plays a sound and says nothing): its cursor stayed, and the key reached neither NVDA nor the page.", dir))
+		return handled(fmt.Sprintf("VoiceOver found no %s web spot from its cursor (%s): its cursor stayed, and the key reached neither NVDA nor the page.", dir, voSoundPhrase(a, "it plays a sound and says nothing", "it says nothing")))
 	}
 	if err := voJump(a, buf, it); err != nil {
 		return true, nil, err
@@ -1970,7 +1970,7 @@ func voSingleKey(a *announcer, k key) (bool, *string, error) {
 			}
 		}
 		ok, msg, err := voJumpWith(a, buf, voCursorNode(a, buf), forward, match)
-		voNotFoundMsg(msg, forward, def.what)
+		voNotFoundMsg(a, msg, forward, def.what)
 		return ok, msg, err
 	}
 	if _, ok := voFindKeys[name]; ok {
@@ -2106,7 +2106,7 @@ func voFindText(a *announcer, forward bool) (bool, *string, error) {
 		}
 		return strings.Contains(strings.ToLower(voNodeText(buf, n)), want)
 	})
-	if msg != nil && *msg == voNotFound {
+	if msg != nil && voIsNotFound(*msg) {
 		*msg = fmt.Sprintf("VoiceOver found no more %q from its cursor.", a.vo.find)
 	}
 	return ok, msg, err
@@ -2202,24 +2202,28 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		return true, &msg, nil
 	}
 	ok, msg, err := voJumpWith(a, buf, cur, forward, match)
-	voNotFoundMsg(msg, forward, voFindKeys[name].what)
+	voNotFoundMsg(a, msg, forward, voFindKeys[name].what)
 	return ok, msg, err
 }
 
 // voNotFoundMsg words a jump's not-found result for what, in place.
-func voNotFoundMsg(msg *string, forward bool, what string) {
-	if msg == nil || *msg != voNotFound {
+func voNotFoundMsg(a *announcer, msg *string, forward bool, what string) {
+	if msg == nil || !voIsNotFound(*msg) {
 		return
 	}
 	dir := "next"
 	if !forward {
 		dir = "previous"
 	}
-	*msg = fmt.Sprintf("VoiceOver found no %s %s (it plays a sound and says nothing).", dir, what)
+	*msg = fmt.Sprintf("VoiceOver found no %s %s (%s).", dir, what, voSoundPhrase(a, "it plays a sound and says nothing", "it says nothing"))
 }
 
 // voNotFound is voJumpWith's result when nothing matched.
 const voNotFound = "VoiceOver found nothing more (it plays a sound and says nothing)."
+// voNotFoundMuted is the same result with "Mute sound effects" on.
+const voNotFoundMuted = "VoiceOver found nothing more (it says nothing)."
+
+func voIsNotFound(s string) bool { return s == voNotFound || s == voNotFoundMuted }
 
 // voJumpWith moves the VoiceOver cursor from cur to the next (previous) node
 // match takes and says it, or records voSoundNotFound.
@@ -2251,7 +2255,7 @@ func voJumpWith(a *announcer, buf *vbuf, cur int, forward bool, match func(int) 
 	}
 	if found < 0 {
 		sayVO(a, voSoundNotFound)
-		msg := voNotFound
+		msg := voSoundPhrase(a, voNotFound, voNotFoundMuted)
 		return true, &msg, nil
 	}
 	voMoveTo(a, buf, found)

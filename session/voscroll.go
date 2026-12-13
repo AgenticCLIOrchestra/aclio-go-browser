@@ -174,7 +174,7 @@ func voScrolled(a *announcer, r voScrollResult, dx, dy int, page bool) string {
 	}
 	if !r.Moved {
 		sayVO(a, voSoundBoundary)
-		return fmt.Sprintf("VoiceOver can't scroll %s any farther %s: it played the boundary sound. Nothing reached NVDA or the page.", what, dir)
+		return fmt.Sprintf("VoiceOver can't scroll %s any farther %s: %s. Nothing reached NVDA or the page.", what, dir, voSoundPhrase(a, "it played the boundary sound", "it made no sound"))
 	}
 	return fmt.Sprintf("VoiceOver scrolled %s %s %s, saying nothing. Nothing reached NVDA or the page (it hears only what the page does when it scrolls).", what, dir, unit)
 }

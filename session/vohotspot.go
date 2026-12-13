@@ -387,7 +387,7 @@ func voSpotKey(a *announcer, which string) (bool, *string, error) {
 		if len(items) == 0 {
 			return handled(none + ": " + voSoundPhrase(a, "VoiceOver plays a sound and says nothing", "VoiceOver says nothing") + ", its cursor stayed. The key reached neither NVDA nor the page.")
 		}
-		return handled(fmt.Sprintf("VoiceOver found no %s %s from its cursor (it plays a sound and says nothing): its cursor stayed, and the key reached neither NVDA nor the page.", dir, what))
+		return handled(fmt.Sprintf("VoiceOver found no %s %s from its cursor (%s): its cursor stayed, and the key reached neither NVDA nor the page.", dir, what, voSoundPhrase(a, "it plays a sound and says nothing", "it says nothing")))
 	}
 	if err := voJump(a, buf, it); err != nil {
 		return true, nil, err
