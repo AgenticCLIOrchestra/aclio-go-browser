@@ -1682,9 +1682,8 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
     - **Words:** Hunspell's en_US dictionary (`session/spelldict/`, SCOWL's, under SCOWL's licence; see its README),
       checked by Hunspell's affix and case rules. It stands in for the Windows spell checker Chrome uses there by
       default, which accepts and rejects some words differently (Hunspell's en-US dictionary is only Chrome's
-      fallback). Chrome checks in the
-      browser's language whatever the page's `lang`, so German text is marked. A run of letters with apostrophes inside
-      is a word; one with a digit or a letter of another script isn't checked.
+      fallback). Chrome checks in the browser's language whatever the page's `lang`, so German text is marked. A run
+      of letters with apostrophes inside is a word; one with a digit or a letter of another script isn't checked.
     - **Fields:** a `<textarea>`, a contenteditable (each text node by its parent's setting) and a text, search, URL,
       telephone or e-mail `<input>`, with spell checking on: the nearest `spellcheck` attribute, inherited
       (`HTMLElement.spellcheck`), on when there is none. Never a password, read-only or disabled field.

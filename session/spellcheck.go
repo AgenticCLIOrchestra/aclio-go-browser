@@ -540,7 +540,7 @@ func browserSpellMarks(s playwright.CDPSession) (map[int]markedText, map[int]mar
 	marks := textMarksWith(s, ranges)
 	var fields map[int]markedText
 	if values := res.Result.Value.Values; len(values) > 0 {
-		ids := backendIDsOf(s, "globalThis.__aclioSpellFields", "aclio-spellfields")
+		ids := spellFieldIDs(s)
 		for i, v := range values {
 			id, ok := ids[i]
 			runs := spellTextRuns(v)
@@ -554,6 +554,43 @@ func browserSpellMarks(s playwright.CDPSession) (map[int]markedText, map[int]mar
 		}
 	}
 	return marks, fields
+}
+
+// spellFieldIDsCache is the last backend ids per CDP session of the fields
+// __aclioSpellFields held, reused while it holds the same connected elements.
+var spellFieldIDsCache struct {
+	sync.Mutex
+	by map[playwright.CDPSession]map[int]int
+}
+
+func spellFieldIDs(s playwright.CDPSession) map[int]int {
+	var same struct {
+		Result struct {
+			Value bool `json:"value"`
+		} `json:"result"`
+	}
+	_ = cdpSend(s, "Runtime.evaluate", map[string]any{
+		"expression": `(function () {
+  const p = globalThis.__aclioSpellFieldsPrev, n = globalThis.__aclioSpellFields;
+  globalThis.__aclioSpellFieldsPrev = n;
+  return !!p && p.length === n.length && n.every((x, i) => x === p[i] && x.isConnected);
+})()`,
+		"returnByValue": true,
+	}, &same)
+	spellFieldIDsCache.Lock()
+	ids, ok := spellFieldIDsCache.by[s]
+	spellFieldIDsCache.Unlock()
+	if ok && same.Result.Value {
+		return ids
+	}
+	ids = backendIDsOf(s, "globalThis.__aclioSpellFields", "aclio-spellfields")
+	spellFieldIDsCache.Lock()
+	if spellFieldIDsCache.by == nil {
+		spellFieldIDsCache.by = map[playwright.CDPSession]map[int]int{}
+	}
+	spellFieldIDsCache.by[s] = ids
+	spellFieldIDsCache.Unlock()
+	return ids
 }
 
 // fieldSpelling puts Chrome's markers over the text of the checked fields
