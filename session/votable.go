@@ -400,7 +400,7 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 	move := func(j int, edge string) (*string, bool, error) {
 		if j < 0 {
 			sayVO(a, voSoundBoundary)
-			return handled("The VoiceOver cursor is at " + edge + ": it didn't move (VoiceOver plays its boundary sound). " + voHandled)
+			return handled("The VoiceOver cursor is at " + edge + ": it didn't move (" + voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing") + "). " + voHandled)
 		}
 		if err := moveTo(g.cells[j].node); err != nil {
 			return nil, true, err

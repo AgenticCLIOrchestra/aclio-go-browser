@@ -418,7 +418,7 @@ type Preset struct {
 	// text starts with that letter, with Shift the previous one; the key
 	// reaches neither NVDA nor the page. Low confidence.
 	VoiceOverFastSearching bool
-	// VoiceOverMuteSounds turns on VoiceOver Utility's Audio > "Mute sound
+	// VoiceOverMuteSounds turns on VoiceOver Utility's Sound > "Mute sound
 	// effects" ("Turn off VoiceOver sound effects. This option doesn't
 	// affect VoiceOver speech or the audio of other apps"; off by default),
 	// for a preset that perceives the focused element: VoiceOver's

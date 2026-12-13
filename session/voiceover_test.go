@@ -1867,3 +1867,12 @@ func TestVoFindFieldKeys(t *testing.T) {
 		t.Errorf("Escape: open %v, last search %q", a.vo.findOpen, a.vo.find)
 	}
 }
+
+func TestVoSoundPhrase(t *testing.T) {
+	if got := voSoundPhrase(&announcer{}, "plays", "says nothing"); got != "plays" {
+		t.Errorf("unmuted: %q", got)
+	}
+	if got := voSoundPhrase(&announcer{voMuteSounds: true}, "plays", "says nothing"); got != "says nothing" {
+		t.Errorf("muted: %q", got)
+	}
+}
