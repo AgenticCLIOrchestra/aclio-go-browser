@@ -668,13 +668,15 @@ func TestVoiceOverAnnounceSettingsInPrompt(t *testing.T) {
 	if strings.Contains(got, intro) {
 		t.Error("prompt names the default announcement settings as a difference")
 	}
-	// The keys pressed and a table row's header are announcement settings too.
+	// The keys pressed, a table row's header and text in dialog boxes are
+	// announcement settings too.
 	for _, c := range []struct {
 		set  func(*preset.Preset)
 		want string
 	}{
 		{func(p *preset.Preset) { p.VoiceOverTableRowHeaderOff = true }, "column header as it moves across a table row"},
 		{func(p *preset.Preset) { p.VoiceOverCapsLockOff = true }, `doesn't say "caps lock on"`},
+		{func(p *preset.Preset) { p.VoiceOverDialogTextOff = true }, `doesn't automatically speak text in dialog boxes`},
 		{func(p *preset.Preset) { p.VoiceOverModifierKeys = true }, `"shift", "control", "option" (Alt), "command" (Meta)`},
 	} {
 		p := preset.Blind()

@@ -59,7 +59,10 @@ import (
 // ("Hear labels and other text in dialogs") taken as on, as for JavaScript
 // dialogs, it says as the dialog opens its title, its role word
 // (voWords["jsDialog"]), then the focused File name field in its focus
-// wording (sayJSDialogVO, voAnnounce: name, value or "blank", role). Tab and
+// wording (sayJSDialogVO, voAnnounce: name, value or "blank", role); with
+// it off (VoiceOverDialogTextOff), File name alone, and for the "File not
+// found" box its OK button alone, the text still reached with VO+ArrowRight
+// (medium-low confidence, as for JavaScript dialogs). Tab and
 // Shift+Tab are spoken as any focus change ("Open", "button"); typing, the
 // deleting keys, the caret and selection keys are echoed as in a prompt's
 // field (voiceOverEdit, voiceOverEcho). The "File not found" message box is

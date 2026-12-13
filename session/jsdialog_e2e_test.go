@@ -105,6 +105,44 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 		t.Fatal("the alert is still open after VO+Space")
 	}
 
+	// "Automatically speak text in dialog boxes" off: VoiceOver says only
+	// the focused control as the dialog opens, not its title, role word or
+	// message, which its cursor still reaches. NVDA is unchanged. A
+	// prompt's field is said as before: it is named with the message.
+	SetVoiceOverDialogText(b, false)
+	nvda, vo, _ = browseStep(t, b, click("#p"))
+	if !ends(nvda, []string{title, "dialog", "Name?", "edit", "selected Ann"}) {
+		t.Errorf("prompt, dialog text off: NVDA %q", nvda)
+	}
+	if !ends(vo, []string{"Name?", "Ann", "edit text", onIn("edit text", "dialog"), "To enter text in this field, type."}) || slices.Contains(vo, title) || slices.Contains(vo, "dialog") {
+		t.Errorf("prompt, dialog text off: VoiceOver %q", vo)
+	}
+	browseStep(t, b, press("Escape"))
+	nvda, vo, _ = browseStep(t, b, click("#a"))
+	if !ends(nvda, []string{title, "dialog", "Saved", "OK", "button"}) {
+		t.Errorf("alert, dialog text off: NVDA %q", nvda)
+	}
+	if !ends(vo, []string{"OK", "button", onIn("button", "dialog"), "To click this button, press Control-Option-Space."}) || slices.Contains(vo, title) || slices.Contains(vo, "dialog") || slices.Contains(vo, "Saved") {
+		t.Errorf("alert, dialog text off: VoiceOver %q", vo)
+	}
+	for _, step := range []struct {
+		key  string
+		want []string
+	}{
+		{"VO+ArrowLeft", []string{"Saved"}},
+		{"VO+ArrowLeft", []string{title}},
+		{"VO+ArrowRight", []string{"Saved"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(step.key)); len(nvda) != 0 || !reflect.DeepEqual(vo, step.want) {
+			t.Errorf("%s in the alert, dialog text off: NVDA %q, VoiceOver %q, want %q", step.key, nvda, vo, step.want)
+		}
+	}
+	browseStep(t, b, press("Escape"))
+	SetVoiceOverDialogText(b, true)
+	if dialogOpen(gateOf(b)) {
+		t.Fatal("a dialog is still open after Escape")
+	}
+
 	// confirm(), from the keyboard in browse mode: Tab to the button, Enter
 	// opens it; Enter presses OK (true), NVDA back in the document, reading
 	// its line. Tab to

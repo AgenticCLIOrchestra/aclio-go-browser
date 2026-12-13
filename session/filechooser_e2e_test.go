@@ -245,6 +245,46 @@ for (const id of ['f', 'm']) {
 		t.Errorf("Cancel changed the input's file: %v", v)
 	}
 
+	// "Automatically speak text in dialog boxes" off: VoiceOver says only
+	// the focused control as the dialog (or its message box) opens, not its
+	// title, "dialog" or the box's text, which its cursor still reaches.
+	// NVDA is unchanged.
+	SetVoiceOverDialogText(b, false)
+	nvda, vo, _ = browseStep(t, b, click("#f"))
+	if !ends(nvda, opened) {
+		t.Errorf("click, dialog text off: NVDA %q", nvda)
+	}
+	if !ends(vo, voField) || slices.Contains(vo, "Open") || slices.Contains(vo, "dialog") {
+		t.Errorf("click, dialog text off: VoiceOver %q, want it to end %q alone", vo, voField)
+	}
+	browseStep(t, b, typeKeys("no.txt"))
+	const notFound = "no.txt File not found. Check the file name and try again."
+	nvda, vo, _ = browseStep(t, b, press("Enter"))
+	if want := []string{"Open", "dialog", "no dot txt File not found. Check the file name and try again.", "OK", "button"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("missing name, dialog text off: NVDA %q, want %q", nvda, want)
+	}
+	if want := voButton("OK"); !reflect.DeepEqual(vo, want) {
+		t.Errorf("missing name, dialog text off: VoiceOver %q, want %q", vo, want)
+	}
+	for _, step := range []struct {
+		key string
+		vo  []string
+	}{
+		{"VO+ArrowLeft", []string{notFound}},
+		{"VO+ArrowLeft", []string{"Open"}},
+		{"VO+ArrowRight", []string{notFound}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(step.key)); len(nvda) != 0 || !slices.Equal(vo, step.vo) {
+			t.Errorf("%s in the message box, dialog text off: NVDA %q, VoiceOver %q, want %q", step.key, nvda, vo, step.vo)
+		}
+	}
+	browseStep(t, b, press("Enter"))
+	browseStep(t, b, press("Escape"))
+	SetVoiceOverDialogText(b, true)
+	if dialogOpen(gateOf(b)) {
+		t.Fatal("the Open dialog is still open after Escape, dialog text off")
+	}
+
 	// A folder input (webkitdirectory) would open Chromium's folder picker,
 	// not the Open dialog, which isn't simulated: nothing opens, and no
 	// action fails for a dialog that is gone.

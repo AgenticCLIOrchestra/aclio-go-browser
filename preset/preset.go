@@ -273,6 +273,17 @@ type Preset struct {
 	// says its column's header text. VO+C still says it. NVDA's table
 	// speech is unaffected.
 	VoiceOverTableRowHeaderOff bool
+	// VoiceOverDialogTextOff turns off Verbosity > Announcements >
+	// "Automatically speak text in dialog boxes" ("Hear labels and other
+	// text in dialogs"; taken to be on by default), for a preset that
+	// perceives the focused element: a JavaScript dialog, the file chooser's
+	// Open dialog (and its "File not found" box) and Chrome's permission
+	// bubble no longer say, as they open, their title, "dialog" and their
+	// text; VoiceOver says only the focused control, as any focus change
+	// ("OK", "button"). VO+ArrowRight / VO+ArrowLeft still reach the text.
+	// Apple prints no words for off: medium-low confidence. NVDA's dialog
+	// speech is unaffected.
+	VoiceOverDialogTextOff bool
 	// VoiceOverNavigateBy is VoiceOver Utility's Web > Navigation >
 	// "Navigate webpages by", for a preset that perceives the focused
 	// element: the zero value is VoiceOver's default, DOM order. Grouping

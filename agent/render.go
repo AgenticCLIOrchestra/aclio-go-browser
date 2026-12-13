@@ -551,7 +551,7 @@ func voiceOverControlDiffLines(p preset.Preset) []string {
 
 // voiceOverAnnounceDiffGuide says which of VoiceOver's Verbosity >
 // Announcements settings (changes under its cursor, Caps Lock, modifier
-// keys, a table row's header) p sets to something other than
+// keys, a table row's header, text in dialog boxes) p sets to something other than
 // VoiceOver's default, "" when none.
 func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 	var lines []string
@@ -575,6 +575,9 @@ func voiceOverAnnounceDiffGuide(p preset.Preset) string {
 	}
 	if p.VoiceOverTableRowHeaderOff {
 		lines = append(lines, `VoiceOver doesn't speak a cell's column header as it moves across a table row (to another cell of the same row); VO+C still says it.`)
+	}
+	if p.VoiceOverDialogTextOff {
+		lines = append(lines, `VoiceOver doesn't automatically speak text in dialog boxes: as a JavaScript dialog, the file chooser's Open dialog or a permission prompt opens, it says only the focused control ("OK", "button"), not the dialog's title, "dialog" or its message; VO+ArrowRight / VO+ArrowLeft still read them (NVDA's dialog speech is unchanged).`)
 	}
 	if p.VoiceOverCapsLockOff {
 		lines = append(lines, `VoiceOver doesn't say "caps lock on" / "caps lock off" when Caps Lock is pressed (NVDA still does).`)
