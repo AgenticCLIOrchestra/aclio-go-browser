@@ -152,6 +152,9 @@ func screenReaderText(p preset.Preset) string {
 	if g := voiceOverAnnounceDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
+	if p.VoiceOverMuteSounds {
+		text += "\n\n" + voiceOverMuteSoundsGuide
+	}
 	if g := voiceOverWebDiffGuide(p); g != "" {
 		text += "\n\n" + g
 	}
@@ -296,6 +299,14 @@ about once a second, instead of saying how much has loaded.`
 	voiceOverPageLoadingOffGuide = `While a page loads, VoiceOver says nothing here: it doesn't say how much has
 loaded.`
 )
+
+// voiceOverMuteSoundsGuide is the screen reader guide's note for a preset
+// with VoiceOver Utility's Audio > "Mute sound effects" on.
+const voiceOverMuteSoundsGuide = `VoiceOver's sound effects are muted here (VoiceOver Utility's "Mute sound
+effects"): VoiceOver plays none of its "(sound: …)" items, neither its sounds (boundary, not found, interact, secure
+character, …) nor the tones its "Play Tone" settings play (link, attribute, status, page loading, indentation, help
+tag, …), so VO+ArrowRight past the last item says nothing. Its speech is unchanged, and NVDA's sounds and beeps still
+play. An action's result may still name the sound VoiceOver would play unmuted.`
 
 // voiceOverPunctuationGuide tells an agent whose preset sets VoiceOver's
 // punctuation level to All or None, or to one of its custom punctuation

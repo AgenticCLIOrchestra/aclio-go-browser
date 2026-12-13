@@ -80,6 +80,9 @@ type announcer struct {
 	hint     []string
 	hintsOff bool
 	helpTags preset.VoiceOverHelpTags
+	// voMuteSounds is the preset's VoiceOverMuteSounds, VoiceOver Utility's
+	// "Mute sound effects" (SetVoiceOverMuteSounds, muteVoiceOverSounds).
+	voMuteSounds bool
 	// voLoad is what VoiceOver speaks when a page loads, after its title
 	// (pageload.go).
 	voLoad voLoadSettings
@@ -890,7 +893,7 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 		return nil
 	}
 	a := &announcer{lang: lang, signal: make(chan struct{}, 1), done: make(chan struct{}),
-		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, helpTags: b.voiceOverHelpTags, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
+		nvda: nvdaOf(b), hintsOff: b.voiceOverHintsOff, helpTags: b.voiceOverHelpTags, voMuteSounds: b.voiceOverMuteSounds, voLoad: b.voiceOverLoad, voText: b.voiceOverText, voControls: b.voiceOverControls,
 		voAnnounce: b.voiceOverAnnounce, voWeb: b.voiceOverWeb, voNav: b.voiceOverNav, gate: newDialogGate(), artifactsDir: b.artifactsDir}
 	script := announcerJS
 	if err := b.context.AddInitScript(playwright.Script{Content: &script}); err != nil {

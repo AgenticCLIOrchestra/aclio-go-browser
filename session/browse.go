@@ -615,6 +615,11 @@ func speakUtterances(a *announcer, n int, items ...preset.Announcement) []preset
 	rememberVoiceOverSpeech(a.vo, kept) // for VO-Z and VO-Shift-C
 	kept = speakSymbols(func(code string) *nvdalocale.Locale { return localeFor(a, code) }, kept, symbolLevelOf(a.nvda), a.nvda != nil && nvdaSettingsOf(a.nvda).UnicodeNormalization, a.nvda == nil || nvdaSettingsOf(a.nvda).CLDRSymbols)
 	kept = speakVoiceOverSymbols(a.lang, kept, a.voText) // VoiceOver's punctuation level and text settings (voiceover_punctuation.go, votext.go)
+	if a.voMuteSounds {
+		// After speakVoiceOverSymbols, which splits the Play Tone tones
+		// standing in a text item into items of their own.
+		kept = muteVoiceOverSounds(kept)
+	}
 	if a.nvda != nil {
 		kept = speechFilter(a.nvda, kept, n)
 	}

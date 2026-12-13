@@ -304,6 +304,50 @@ const (
 	voSoundSecureCharacter = "(sound: secure character)"
 )
 
+// SetVoiceOverMuteSounds turns VoiceOver Utility's Audio > "Mute sound
+// effects" on or off for b (preset.Preset's VoiceOverMuteSounds; off by
+// default): "Turn off VoiceOver sound effects. This option doesn't affect
+// VoiceOver speech or the audio of other apps."
+func SetVoiceOverMuteSounds(b *Browser, on bool) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.voMuteSounds = on
+	}
+	b.voiceOverMuteSounds = on
+}
+
+// voSoundEffect reports whether it is one of VoiceOver's sound effects,
+// which "Mute sound effects" silences: every "(sound: …)" item VoiceOver
+// plays. That takes in the voSound… earcons above and the page loading
+// tone, and also the tones the Verbosity "Play Tone" options play
+// (voLinkTone, voAttributeTone, voDeleteTone, voCapitalTone,
+// voMisspelledTone, voSpacesTone, voIndentTone, voProgressTone,
+// voStatusTone, voRowsTone) and the help tag sound
+// (preset.VoiceOverHelpTagSound): low confidence, as Apple doesn't say
+// whether those are sound effects the setting mutes. NVDA's sounds and
+// beeps are NVDA's items, never VoiceOver's.
+func voSoundEffect(it preset.Announcement) bool {
+	return it.VoiceOver && strings.HasPrefix(it.Text, "(sound: ")
+}
+
+// muteVoiceOverSounds leaves VoiceOver's sound effects (voSoundEffect) out of
+// items, for "Mute sound effects": an item NVDA also says stays NVDA's
+// alone. VoiceOver's speech and NVDA's items don't change.
+func muteVoiceOverSounds(items []preset.Announcement) []preset.Announcement {
+	out := make([]preset.Announcement, 0, len(items))
+	for _, it := range items {
+		if voSoundEffect(it) {
+			if !it.NVDA {
+				continue
+			}
+			it.VoiceOver, it.VoiceOverCutOff = false, false
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
 // voRotorList is one of the rotor's lists, shown whenever the Web Rotor
 // setting includes it, even with no item on the page (VoiceOver's "No items
 // in, Articles menu."). match is given a buffer node's field; text

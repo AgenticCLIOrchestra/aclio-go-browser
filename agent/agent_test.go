@@ -689,6 +689,29 @@ func TestVoiceOverAnnounceSettingsInPrompt(t *testing.T) {
 	}
 }
 
+// The prompt says VoiceOver's sound effects are muted only when a preset
+// turns on "Mute sound effects".
+func TestVoiceOverMuteSoundsInPrompt(t *testing.T) {
+	const want = `VoiceOver's sound effects are muted here`
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, want) {
+		t.Error("prompt says sound effects are muted at the default")
+	}
+	p.VoiceOverMuteSounds = true
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{want, "VO+ArrowRight past the last item says nothing", "Its speech is unchanged", "NVDA's sounds and beeps still"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("prompt lacks %q", w)
+		}
+	}
+}
+
 // The prompt names VoiceOver's Web > Navigation settings a preset sets to
 // something other than VoiceOver's defaults, and only those.
 func TestVoiceOverWebNavigationInPrompt(t *testing.T) {

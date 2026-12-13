@@ -418,6 +418,15 @@ type Preset struct {
 	// text starts with that letter, with Shift the previous one; the key
 	// reaches neither NVDA nor the page. Low confidence.
 	VoiceOverFastSearching bool
+	// VoiceOverMuteSounds turns on VoiceOver Utility's Audio > "Mute sound
+	// effects" ("Turn off VoiceOver sound effects. This option doesn't
+	// affect VoiceOver speech or the audio of other apps"; off by default),
+	// for a preset that perceives the focused element: VoiceOver's
+	// "(sound: …)" items (boundary, not found, interact, secure character,
+	// …, and, low confidence as Apple doesn't say, the tones its Play Tone
+	// settings and "speak notification" help tags play) are left out of
+	// its feed. Its speech and NVDA's sounds and beeps are unaffected.
+	VoiceOverMuteSounds bool
 	// NVDAModes are the modes an nvdaChangeMode action may set, for a preset
 	// that allows it; nil means every mode (action.NVDAModes). When set, it
 	// must include action.NVDAModeFocus, the default, so VoiceOver can always
