@@ -25,7 +25,10 @@ func TestPermissionWords(t *testing.T) {
 			t.Errorf("permissionSite(%q) = %q, want %q", origin, got, want)
 		}
 	}
-	if got := permTitle("https://chat.example"); got != "chat.example wants to" {
+	if got := permTitle("https://chat.example", []string{permCamera, permMicrophone}); got != "chat.example wants to: Use your microphones and Use your cameras" {
+		t.Errorf("permTitle for two = %q", got)
+	}
+	if got := permTitle("https://chat.example", []string{permNotifications}); got != "chat.example wants to: Show notifications" {
 		t.Errorf("permTitle = %q", got)
 	}
 	for _, c := range []struct {
@@ -34,9 +37,9 @@ func TestPermissionWords(t *testing.T) {
 	}{
 		{[]string{permNotifications}, []string{"Show notifications"}},
 		{[]string{permGeolocation}, []string{"Know your location"}},
-		{[]string{permCamera}, []string{"Use your camera"}},
-		{[]string{permMicrophone}, []string{"Use your microphone"}},
-		{[]string{permCamera, permMicrophone}, []string{"Use your microphone", "Use your camera"}},
+		{[]string{permCamera}, []string{"Use your cameras"}},
+		{[]string{permMicrophone}, []string{"Use your microphones"}},
+		{[]string{permCamera, permMicrophone}, []string{"Use your microphones", "Use your cameras"}},
 	} {
 		if got := permLines(c.kinds); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("permLines(%q) = %q, want %q", c.kinds, got, c.want)
@@ -44,6 +47,14 @@ func TestPermissionWords(t *testing.T) {
 	}
 	if permissionWords.allow != "Allow" || permissionWords.block != "Block" {
 		t.Errorf("buttons %q, %q, want Allow, Block", permissionWords.allow, permissionWords.block)
+	}
+	one := &permPrompt{kinds: []string{permGeolocation}}
+	if got, want := permButtons(one), []string{"Allow while visiting the site", "Allow this time", "Never allow"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("one-time buttons %q, want %q", got, want)
+	}
+	one.focus = 1
+	if permButtonAnswer(one) != permOnce {
+		t.Errorf("Allow this time answers %q", permButtonAnswer(one))
 	}
 	for _, k := range permOrder {
 		if permissionWords.fragments[k] == "" {
@@ -53,13 +64,13 @@ func TestPermissionWords(t *testing.T) {
 
 	p := &permPrompt{origin: "https://chat.example", kinds: []string{permMicrophone, permCamera}}
 	fe := permPromptElement(p)
-	if got, want := preset.AnnounceNVDA(nil, nil, fe, nil), []string{"chat.example wants to", "dialog", "Use your microphone Use your camera", "Allow", "button"}; !reflect.DeepEqual(got, want) {
+	if got, want := preset.AnnounceNVDA(nil, nil, fe, nil), []string{"chat.example wants to: Use your microphones and Use your cameras", "dialog", "Use your microphones Use your cameras", "Allow while visiting the site", "button"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("focus landing in the prompt: %q, want %q", got, want)
 	}
 	prev := fe
 	p.focus = 1
-	if got, want := preset.AnnounceNVDA(nil, nil, permPromptElement(p), prev), []string{"Block", "button"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("Tab to Block: %q, want %q", got, want)
+	if got, want := preset.AnnounceNVDA(nil, nil, permPromptElement(p), prev), []string{"Allow this time", "button"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Tab to the next button: %q, want %q", got, want)
 	}
 }
 

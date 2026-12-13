@@ -1012,24 +1012,28 @@ a preset announces, a script in every document replaces the page's `Notification
 `ServiceWorkerRegistration.prototype.showNotification`, `navigator.geolocation`'s `getCurrentPosition` /
 `watchPosition` / `clearWatch` and `navigator.mediaDevices.getUserMedia`. **The prompt:** a request opens Chrome's
 permission bubble, which takes focus: a views dialog NVDA reads as the JavaScript dialogs (`AXPlatformNodeWin`, NVDA's
-Dialog behaviour): "http: slash slash 127.0.0.1:8080 wants to", "dialog", "Show notifications", "Allow", "button" (the
-site as Chrome's `FormatUrlForSecurityDisplay` shows it with `OMIT_CRYPTOGRAPHIC`, "example.com" for https; "Know your
-location", "Use your microphone", "Use your camera" for the others, microphone before camera when both are asked).
-Tab and Shift+Tab go between Allow and Block, Enter or Space press the focused one, Escape closes it unanswered (the
-promise settles "default", the page may ask again). It is Chrome's UI, outside the page, as the address bar: NVDA's
+Dialog behaviour): "http: slash slash 127.0.0.1:8080 wants to: Show notifications" (the dialog's accessible name, `SetAccessibleTitle`),
+"dialog", "Show notifications", "Allow", "button" (the site as Chrome's `FormatUrlForSecurityDisplay` shows it with
+`OMIT_CRYPTOGRAPHIC`, "example.com" for https; "Know your location", "Use your microphones", "Use your cameras" for
+the others, microphone before camera when both are asked). Tab and Shift+Tab go between Allow and Block, Enter or
+Space press the focused one, Escape closes it unanswered (the promise settles "default", the page may ask again). The
+location, camera and microphone prompts are Chrome's one-time permission prompts, with three buttons: "Allow while
+visiting the site", "Allow this time" (granted, not remembered: it asks again) and "Never allow". The action during
+which a prompt opened reports that it has focus, so a VoiceOver agent knows where its keys go. It is Chrome's UI, outside the page, as the address bar: NVDA's
 keys are focus mode's there, its report commands report the button, the page gets no key. F6 and Shift+F6 go round
 the panes with it while it is open: forward the page, the prompt, the address bar (low confidence in the order), so
 focus that left it comes back with F6. Closing, NVDA speaks focus returning to the page. Allow or Block is remembered
 per origin for the session (every document of the origin reads it, synchronously, from `Notification.permission` and
 `navigator.permissions.query`; their `change` event fires); requests made while one is open wait for it; a
-cross-origin frame's or an insecure context's request is denied with no prompt; a document going away closes its
-prompt silently. Allowed geolocation, camera or microphone is granted to the origin in the context
+cross-origin frame's or an insecure context's request is denied with no prompt; the tab navigating to another
+document, or closing, closes its prompt silently (done from Go, not from the page's `pagehide`). Allowed geolocation, camera or microphone is granted to the origin in the context
 (`GrantPermissions`), and the browser's own API runs (the position and devices are the browser's). The strings
-(`IDS_PERMISSIONS_BUBBLE_PROMPT`, the permissions' message fragments, `IDS_PERMISSION_ALLOW` / `IDS_PERMISSION_DENY`)
-come from Chromium's `components/permissions` resources, which the chromium reference doesn't hold
-([permissions_strings.grdp](https://source.chromium.org/chromium/chromium/src/+/main:components/permissions/permissions_strings.grdp)):
-medium confidence, in one table (`permissionWords`). Chrome's one-time permission buttons ("Allow while visiting the
-site", "Allow this time", "Never allow") aren't simulated. **The toast:** with notifications allowed, `new
+(`IDS_PERMISSIONS_BUBBLE_PROMPT_ACCESSIBLE_TITLE_ONE_PERM` in
+[generated_resources.grd](https://source.chromium.org/chromium/chromium/src/+/main:chrome/app/generated_resources.grd),
+the permissions' message fragments in
+[permissions_strings.grdp](https://source.chromium.org/chromium/chromium/src/+/main:components/permissions_strings.grdp),
+the buttons) come from Chromium's resources, which the chromium reference doesn't hold: medium confidence, in one table
+(`permissionWords`). The media prompts' "Use available microphones (N)" count labels aren't simulated. **The toast:** with notifications allowed, `new
 Notification(title, {body})` or `showNotification` has Chrome hand the notification to Windows, which shows a toast;
 NVDA's `Toast_win10` (a `CoreWindow` whose automation id holds "ToastView") speaks it on its window-opened event as
 `Notification.event_alert` does: with Report notifications (`presentation.reportHelpBalloons`, `ReportHelpBalloons`,

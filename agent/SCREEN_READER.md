@@ -301,11 +301,15 @@ chosen item does.
 
 When a page asks for a permission (to show notifications, to know your
 location, to use your camera or microphone), Chrome opens its permission
-prompt, which takes focus: NVDA says the site and "wants to", "dialog", what
-it asks ("Show notifications", "Know your location", "Use your camera", "Use
-your microphone"), then "Allow", "button". Tab and Shift+Tab move between
-Allow and Block, Enter or Space presses the focused one, and Escape closes the
-prompt without answering (the page may ask again). The page gets none of your
+prompt, which takes focus: NVDA says the site and "wants to:" with what
+it asks ("Show notifications", "Know your location", "Use your cameras", "Use
+your microphones"), "dialog", the lines, then the first button ("Allow", "button").
+Tab and Shift+Tab move between Allow and Block, Enter or Space presses the
+focused one, and Escape closes the prompt without answering (the page may ask
+again). The location, camera and microphone prompts have three buttons instead:
+"Allow while visiting the site", "Allow this time" (not remembered) and "Never
+allow". The result of the action that opened the prompt says it has focus.
+Navigating the tab or closing it closes the prompt. The page gets none of your
 keys while you are in the prompt, and NVDA's browse mode keys don't work
 there. F6 goes from the prompt to the address bar, Shift+F6 back to the page;
 while the prompt is open, F6 from the page (or Shift+F6 from the address bar)

@@ -83,8 +83,11 @@ func TestE2ENotifications(t *testing.T) {
 	}
 
 	// The page asks: the prompt takes focus, NVDA reads it as a dialog.
-	nvda, vo, _ := browseStep(t, b, click("#ask"))
-	prompt := []string{site + " wants to", "dialog", "Show notifications", "Allow", "button"}
+	nvda, vo, askResults := browseStep(t, b, click("#ask"))
+	if len(askResults) != 1 || !strings.Contains(askResults[0], "permission prompt has focus") {
+		t.Errorf("the click that opened the prompt reported %q", askResults)
+	}
+	prompt := []string{site + " wants to: Show notifications", "dialog", "Show notifications", "Allow", "button"}
 	if !ends(nvda, prompt) {
 		t.Errorf("the prompt: NVDA %q, want it to end %q", nvda, prompt)
 	}
@@ -186,7 +189,7 @@ func TestE2ENotifications(t *testing.T) {
 		t.Fatal(err)
 	}
 	TakeAnnouncements(b)
-	if nvda, _, _ := browseStep(t, b, click("#ask")); !ends(nvda, []string{spoken(other.URL) + " wants to", "dialog", "Show notifications", "Allow", "button"}) {
+	if nvda, _, _ := browseStep(t, b, click("#ask")); !ends(nvda, []string{spoken(other.URL) + " wants to: Show notifications", "dialog", "Show notifications", "Allow", "button"}) {
 		t.Errorf("the other origin's prompt: NVDA %q", nvda)
 	}
 	if _, _, results := browseStep(t, b, press("Escape")); len(results) != 1 || !strings.Contains(results[0], "dismissed") {
@@ -205,9 +208,39 @@ func TestE2ENotifications(t *testing.T) {
 	}
 	waitFor(`() => window.ev`, "error")
 	// The location: its own prompt line.
-	if nvda, _, _ := browseStep(t, b, click("#geo")); !ends(nvda, []string{spoken(other.URL) + " wants to", "dialog", "Know your location", "Allow", "button"}) {
+	if nvda, _, _ := browseStep(t, b, click("#geo")); !ends(nvda, []string{spoken(other.URL) + " wants to: Know your location", "dialog", "Know your location", "Allow while visiting the site", "button"}) {
 		t.Errorf("the location prompt: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Allow this time", "button"}) {
+		t.Errorf("Tab in the location prompt: NVDA %q", nvda)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Shift+Tab"), press("Shift+Tab")); !reflect.DeepEqual(nvda, []string{"Allow while visiting the site", "button", "Never allow", "button"}) {
+		t.Errorf("Shift+Tab round the location prompt: NVDA %q", nvda)
 	}
 	browseStep(t, b, press("Escape"))
 	waitFor(`() => window.geo`, 1)
+
+	// The tab navigating closes the prompt, from Go (the page's pagehide
+	// can't call out as the document unloads); the new document asks again.
+	browseStep(t, b, click("#geo"))
+	if permPromptOf(b.nvda) == nil {
+		t.Fatal("the location prompt didn't open")
+	}
+	if err := Navigate(b, other.URL+"/?x"); err != nil {
+		t.Fatal(err)
+	}
+	for range 50 {
+		if permPromptOf(b.nvda) == nil {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if permPromptOf(b.nvda) != nil {
+		t.Error("the prompt stayed open after its tab navigated")
+	}
+	TakeAnnouncements(b)
+	if nvda, _, _ := browseStep(t, b, click("#geo")); !slices.Contains(nvda, "dialog") {
+		t.Errorf("asking from the new document: NVDA %q, want its prompt", nvda)
+	}
+	browseStep(t, b, press("Escape"))
 }

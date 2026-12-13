@@ -70,6 +70,17 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 				result = msg
 			}
 		}
+		// A permission prompt the action opened has Chrome's keys now: say so
+		// (see notifications.go).
+		if err == nil {
+			if msg := permPromptOpened(b); msg != nil {
+				if result != nil && *result != "" {
+					joined := *result + " " + *msg
+					msg = &joined
+				}
+				result = msg
+			}
+		}
 		processAnnouncements(b.announcer)
 		// NVDA's content recognition result, automatically refreshed,
 		// recognised again as the action's time goes by (see recog.go).

@@ -20,18 +20,20 @@ import (
 // getCurrentPosition and watchPosition, navigator.mediaDevices.getUserMedia
 // for the camera or microphone) has Chrome show its permission bubble,
 // anchored in the toolbar: "<site> wants to", a line per permission asked
-// ("Show notifications", "Know your location", "Use your microphone", "Use
-// your camera") and the Allow and Block buttons (permissionWords). It is a
+// ("Show notifications", "Know your location", "Use your microphones", "Use
+// your cameras") and the Allow and Block buttons, or, for the location,
+// camera and microphone (one-time permissions), "Allow while visiting the
+// site", "Allow this time" and "Never allow" (permissionWords). It is a
 // views bubble dialog, which reaches NVDA through AXPlatformNodeWin as
 // IAccessible as the JavaScript dialogs do (see jsdialog.go): the dialog is
 // ROLE_SYSTEM_DIALOG, so NVDA gives it its Dialog behaviour and says, as
 // focus lands in it, the dialog as a focus ancestor (its name, "dialog", its
 // static text as its description, behaviors.Dialog.getDialogText), then the
-// focused button: "<site> wants to  dialog  Show notifications", "Allow
-// button". The bubble takes focus as it opens, on Allow (medium-low
+// focused button: "<site> wants to: Show notifications  dialog  Show
+// notifications", "Allow button" (the dialog's name is its accessible title). The bubble takes focus as it opens, on Allow (medium-low
 // confidence: Chrome's PermissionPromptBubbleBaseView isn't in the chromium
 // reference). It is Chrome's own UI, outside the page (nativeUIOpen): Tab and
-// Shift+Tab go between Allow and Block, Enter or Space press the focused
+// Shift+Tab go between its buttons, Enter or Space press the focused
 // button, Escape closes it unanswered (dismissed: the page's promise settles
 // as "default" and the page may ask again), and NVDA's keys are focus
 // mode's, its report commands reporting the button, as in Chrome's address
@@ -47,7 +49,8 @@ import (
 // at a time). A request from a cross-origin frame, or from an insecure
 // context, is denied with no prompt, as Chrome denies it. A document that
 // goes away (navigation, its tab closed) takes its request with it: the
-// prompt closes silently. Asleep (NVDA+Shift+S in Chrome), NVDA says nothing
+// prompt closes silently (watchPermPrompts, from Go). The action during which
+// a prompt opened reports that it has focus (permPromptOpened). Asleep (NVDA+Shift+S in Chrome), NVDA says nothing
 // of the prompt, which is Chrome's.
 //
 // The toast: with notifications allowed for its origin, the page's new
@@ -95,40 +98,55 @@ import (
 // as before.
 
 // permissionWords are Chrome's strings for its permission prompt, all in one
-// place. They come from Chromium's components/permissions resources
-// (components/permissions/permissions_strings.grdp,
-// https://source.chromium.org/chromium/chromium/src/+/main:components/permissions/permissions_strings.grdp),
-// which the chromium reference doesn't hold (it has only ui/), so the
-// confidence in them is medium: IDS_PERMISSIONS_BUBBLE_PROMPT ("$1 wants
-// to", the bubble's title, the site as url_formatter's
-// FormatUrlForSecurityDisplay shows it with SchemeDisplay::OMIT_CRYPTOGRAPHIC:
-// "example.com" for https, "http://example.com" for http, default ports left
-// out), the permissions' message fragments
-// (IDS_NOTIFICATION_PERMISSIONS_FRAGMENT, IDS_GEOLOCATION_INFOBAR_PERMISSION_FRAGMENT,
-// IDS_MEDIA_CAPTURE_AUDIO_ONLY_PERMISSION_FRAGMENT,
-// IDS_MEDIA_CAPTURE_VIDEO_ONLY_PERMISSION_FRAGMENT), and its buttons
-// (IDS_PERMISSION_ALLOW, IDS_PERMISSION_DENY). The dialog's accessible name
-// is taken as its title, and its text as the fragments' lines, microphone
-// before camera (medium-low confidence: the bubble's view code,
+// place. They come from Chromium's resources, which the chromium reference
+// doesn't hold (it has only ui/), so the confidence in them is medium: the
+// dialog's accessible name, which NVDA reads as its name, is
+// IDS_PERMISSIONS_BUBBLE_PROMPT_ACCESSIBLE_TITLE_ONE_PERM ("$1 wants to: $2")
+// or ..._TWO_PERMS ("$1 wants to: $2 and $3"), set by
+// PermissionPromptBubbleOneOriginView (SetAccessibleTitle) and defined in
+// chrome/app/generated_resources.grd
+// (https://source.chromium.org/chromium/chromium/src/+/main:chrome/app/generated_resources.grd),
+// as is the visible title IDS_PERMISSIONS_BUBBLE_PROMPT ("$1 wants to"). $1
+// is the site as url_formatter's FormatUrlForSecurityDisplay shows it with
+// SchemeDisplay::OMIT_CRYPTOGRAPHIC: "example.com" for https,
+// "http://example.com" for http, default ports left out. The permissions'
+// fragments are in components/permissions_strings.grdp
+// (https://source.chromium.org/chromium/chromium/src/+/main:components/permissions_strings.grdp):
+// IDS_NOTIFICATION_PERMISSIONS_FRAGMENT, IDS_GEOLOCATION_INFOBAR_PERMISSION_FRAGMENT,
+// IDS_MEDIA_CAPTURE_AUDIO_ONLY_PERMISSION_FRAGMENT ("Use your microphones")
+// and IDS_MEDIA_CAPTURE_VIDEO_ONLY_PERMISSION_FRAGMENT ("Use your cameras").
+// On Windows Chrome resets the media labels to the ..._WITH_COUNT forms
+// ("Use available microphones (N)", "Use available cameras (N)") once it has
+// listed the devices; that isn't simulated. The notifications prompt has the
+// buttons IDS_PERMISSION_ALLOW and IDS_PERMISSION_DENY (Allow, Block); the
+// location, camera and microphone prompts are one-time permission prompts
+// (PermissionPromptBubbleBaseView, is_one_time_permission_) with three
+// buttons, top to bottom: IDS_PERMISSION_ALLOW_WHILE_VISITING,
+// IDS_PERMISSION_ALLOW_THIS_TIME and IDS_PERMISSION_NEVER_ALLOW. The dialog's
+// text is taken as the fragments' lines, microphone before camera
+// (medium-low confidence: the bubble's view code,
 // chrome/browser/ui/views/permissions, isn't in the reference either).
-// Newer Chrome versions offer "Allow while visiting the site", "Allow this
-// time" and "Never allow" for the location, camera and microphone (one-time
-// permissions); that isn't simulated: every prompt has Allow and Block.
 var permissionWords = struct {
-	title     string
-	fragments map[string]string
-	allow     string
-	block     string
+	titleOne, titleTwo string // accessible names, by the number of permissions
+	fragments          map[string]string
+	allow, block       string // the notifications prompt's buttons
+	whileVisiting      string // the one-time prompts' buttons
+	thisTime           string
+	neverAllow         string
 }{
-	title: "%s wants to",
+	titleOne: "%s wants to: %s",
+	titleTwo: "%s wants to: %s and %s",
 	fragments: map[string]string{
 		permNotifications: "Show notifications",
 		permGeolocation:   "Know your location",
-		permMicrophone:    "Use your microphone",
-		permCamera:        "Use your camera",
+		permMicrophone:    "Use your microphones",
+		permCamera:        "Use your cameras",
 	},
-	allow: "Allow",
-	block: "Block",
+	allow:         "Allow",
+	block:         "Block",
+	whileVisiting: "Allow while visiting the site",
+	thisTime:      "Allow this time",
+	neverAllow:    "Never allow",
 }
 
 // toastWords are how the Windows toast for a web notification reaches NVDA,
@@ -166,6 +184,9 @@ const (
 	permGranted   = "granted"
 	permDenied    = "denied"
 	permDismissed = "default"
+	// permOnce is "Allow this time": the request is granted, but not
+	// remembered (it is asked again next time).
+	permOnce = "granted-once"
 )
 
 // The bindings the page side calls.
@@ -210,7 +231,9 @@ type permPrompt struct {
 	page   playwright.Page // the tab that asked
 	origin string
 	kinds  []string // in permOrder
-	focus  int      // the focused button: 0 Allow, 1 Block
+	focus  int      // the focused button, an index of permButtons
+	doc    string   // the id of the top document that asked
+	told   bool     // an action's result has said the prompt has focus
 	// focused is set while the prompt has keyboard focus; last is the
 	// control NVDA spoke last (nil before any, or since focus left).
 	focused bool
@@ -230,9 +253,32 @@ type permState struct {
 // permKey is the key of origin's answer for kind.
 func permKey(origin, kind string) string { return origin + " " + kind }
 
-// permTitle is the prompt's title for origin: "<site> wants to".
-func permTitle(origin string) string {
-	return fmt.Sprintf(permissionWords.title, permissionSite(origin))
+// permTitle is the prompt's accessible name for origin and kinds: "<site>
+// wants to: <what it asks>".
+func permTitle(origin string, kinds []string) string {
+	lines := permLines(kinds)
+	site := permissionSite(origin)
+	if len(lines) == 2 {
+		return fmt.Sprintf(permissionWords.titleTwo, site, lines[0], lines[1])
+	}
+	return fmt.Sprintf(permissionWords.titleOne, site, strings.Join(lines, ", "))
+}
+
+// permButtons are p's buttons, in Tab order: Allow and Block for
+// notifications; the one-time prompts' three for the rest.
+func permButtons(p *permPrompt) []string {
+	if slices.Contains(p.kinds, permNotifications) {
+		return []string{permissionWords.allow, permissionWords.block}
+	}
+	return []string{permissionWords.whileVisiting, permissionWords.thisTime, permissionWords.neverAllow}
+}
+
+// permButtonAnswer is the answer pressing p's focused button gives.
+func permButtonAnswer(p *permPrompt) string {
+	if len(permButtons(p)) == 2 {
+		return []string{permGranted, permDenied}[p.focus]
+	}
+	return []string{permGranted, permOnce, permDenied}[p.focus]
 }
 
 // permLines are the prompt's lines for kinds, one per permission, in
@@ -251,11 +297,8 @@ func permLines(kinds []string) []string {
 // dialog, its lines the dialog's text.
 func permPromptElement(p *permPrompt) *preset.FocusedElement {
 	str := func(s string) *string { return &s }
-	dialog := []preset.ContextItem{{Role: "dialog", Name: permTitle(p.origin), Description: strings.Join(permLines(p.kinds), " ")}}
-	name := permissionWords.allow
-	if p.focus == 1 {
-		name = permissionWords.block
-	}
+	dialog := []preset.ContextItem{{Role: "dialog", Name: permTitle(p.origin, p.kinds), Description: strings.Join(permLines(p.kinds), " ")}}
+	name := permButtons(p)[p.focus]
 	return &preset.FocusedElement{Role: str("button"), Name: str(name), NodeID: permPromptNode + p.focus, Context: dialog}
 }
 
@@ -344,6 +387,7 @@ func installNotifications(b *Browser, a *announcer) error {
 	}); err != nil {
 		return err
 	}
+	watchPermPrompts(b, a)
 	script := notificationsJS
 	return b.context.AddInitScript(playwright.Script{Content: &script})
 }
@@ -361,9 +405,9 @@ func firstString(args []any) (string, bool) {
 // permissions; or the ids of requests its document dropped as it went away.
 type permRequest struct {
 	ID     string   `json:"id"`
+	Doc    string   `json:"doc"`
 	Origin string   `json:"origin"`
 	Kinds  []string `json:"kinds"`
-	Cancel []string `json:"cancel"`
 }
 
 // permissionRequested is the permission binding, on its own goroutine: a
@@ -374,10 +418,6 @@ func permissionRequested(b *Browser, a *announcer, src *playwright.BindingSource
 	var r permRequest
 	if json.Unmarshal([]byte(raw), &r) != nil {
 		return permDismissed
-	}
-	if len(r.Cancel) > 0 {
-		cancelPermRequests(a, r.Cancel)
-		return ""
 	}
 	var kinds []string
 	for _, k := range permOrder {
@@ -408,7 +448,7 @@ func permissionRequested(b *Browser, a *announcer, src *playwright.BindingSource
 		a.mu.Unlock()
 		return permGranted
 	}
-	p := &permPrompt{id: r.ID, page: src.Page, origin: r.Origin, kinds: undecided, answer: make(chan string, 1)}
+	p := &permPrompt{id: r.ID, doc: r.Doc, page: src.Page, origin: r.Origin, kinds: undecided, answer: make(chan string, 1)}
 	if st.perm.open == nil {
 		openPermPrompt(a, p)
 	} else {
@@ -438,7 +478,7 @@ func openPermPrompt(a *announcer, p *permPrompt) {
 // and no other prompt took it).
 func closePermPrompt(a *announcer, p *permPrompt, ans string) bool {
 	st := a.nvda
-	if ans != permDismissed {
+	if ans != permDismissed && ans != permOnce {
 		if st.perm.answers == nil {
 			st.perm.answers = map[string]string{}
 		}
@@ -481,30 +521,54 @@ func permSettled(ps *permState, p *permPrompt) (string, bool) {
 	return "", false
 }
 
-// cancelPermRequests drops the requests with ids, whose document went away:
-// the open prompt closes silently (what moved focus is heard on its own).
-func cancelPermRequests(a *announcer, ids []string) {
+// dropPermPrompts drops the requests drop matches, whose document or tab
+// went away: the open prompt closes silently (what moved focus is heard on
+// its own), and their requests settle dismissed. Chrome's
+// PermissionRequestManager does the same as its tab navigates or closes.
+func dropPermPrompts(a *announcer, drop func(*permPrompt) bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	st := a.nvda
 	if st == nil || st.perm == nil {
 		return
 	}
-	var drop []*permPrompt
+	var dropped []*permPrompt
 	st.perm.waiting = slices.DeleteFunc(st.perm.waiting, func(p *permPrompt) bool {
-		if slices.Contains(ids, p.id) {
-			drop = append(drop, p)
+		if drop(p) {
+			dropped = append(dropped, p)
 			return true
 		}
 		return false
 	})
-	for _, p := range drop {
-		p.answer <- permDismissed
-	}
-	if p := st.perm.open; p != nil && slices.Contains(ids, p.id) {
+	if p := st.perm.open; p != nil && drop(p) {
 		closePermPrompt(a, p, permDismissed)
+		dropped = append(dropped, p)
+	}
+	for _, p := range dropped {
 		p.answer <- permDismissed
 	}
+}
+
+// watchPermPrompts drops a's permission prompts as their tab closes or its
+// top document goes away (the main frame navigated to another document: the
+// id the document's script keeps differs from the one the request came
+// from; a same-document navigation keeps it). It is done from Go: a page's
+// pagehide can't call a binding as the document unloads.
+func watchPermPrompts(b *Browser, a *announcer) {
+	b.context.OnPageClose(func(pg playwright.Page) {
+		go dropPermPrompts(a, func(p *permPrompt) bool { return p.page == pg })
+	})
+	b.context.OnFrameNavigated(func(f playwright.Frame) {
+		if f.ParentFrame() != nil || f.Page() == nil {
+			return
+		}
+		pg := f.Page()
+		go func() {
+			v, _ := f.Evaluate(`() => { try { return window[Symbol.for('aclio.doc')] || '' } catch (e) { return '' } }`)
+			doc, _ := v.(string)
+			dropPermPrompts(a, func(p *permPrompt) bool { return p.page == pg && p.doc != doc })
+		}()
+	})
 }
 
 // rememberPermission tells the browser of origin's answer for kinds: every
@@ -518,6 +582,12 @@ func rememberPermission(b *Browser, origin string, kinds []string, ans string) {
 	}
 	var grant []string
 	for _, k := range kinds {
+		if ans == permOnce { // not remembered: the page keeps asking
+			if k != permNotifications {
+				grant = append(grant, k)
+			}
+			continue
+		}
 		arg := []string{permKey(origin, k), ans}
 		raw, _ := json.Marshal(arg)
 		script := fmt.Sprintf(`(() => { const [k, v] = %s; const f = window[Symbol.for('aclio.setPermission')]; if (f) f(k, v); else (window[Symbol.for('aclio.permissions')] ||= {})[k] = v; })()`, raw)
@@ -539,7 +609,25 @@ func rememberPermission(b *Browser, origin string, kinds []string, ans string) {
 // permPromptResult is what an action reports of the prompt as it opens, or
 // as F6 reaches it.
 func permPromptResult(p *permPrompt) string {
-	return fmt.Sprintf("Chrome's permission prompt has focus (%q: %s): Tab and Shift+Tab move between Allow and Block, Enter or Space presses the focused button, Escape closes it unanswered.", permTitle(p.origin), strings.Join(permLines(p.kinds), ", "))
+	p.told = true
+	return fmt.Sprintf("Chrome's permission prompt has focus (%q): Tab and Shift+Tab move between its buttons (%s), Enter or Space presses the focused button, Escape closes it unanswered.", permTitle(p.origin, p.kinds), strings.Join(permButtons(p), ", "))
+}
+
+// permPromptOpened is what the action reports of a prompt that opened during
+// it and took focus, once (nil for none): the agent needs to know its keys
+// go to Chrome's prompt, which VoiceOver doesn't say.
+func permPromptOpened(b *Browser) *string {
+	if b.nvda == nil {
+		return nil
+	}
+	a, unlock := omniboxLock(b)
+	defer unlock()
+	p := permPromptOf(a.nvda)
+	if p == nil || !p.focused || p.told {
+		return nil
+	}
+	msg := permPromptResult(p)
+	return &msg
 }
 
 // focusPermPromptPane gives focus to the prompt open in b's active tab, from
@@ -601,7 +689,12 @@ func permPromptKey(b *Browser, key string, result *string) (*string, error) {
 	bare := !k.ctrl && !k.alt && !k.nvda && !k.meta
 	switch {
 	case bare && k.base == "Tab":
-		p.focus = 1 - p.focus
+		n := len(permButtons(p))
+		if k.shift {
+			p.focus = (p.focus + n - 1) % n
+		} else {
+			p.focus = (p.focus + 1) % n
+		}
 		sayPermPrompt(a, p)
 		name := *permPromptElement(p).Name
 		unlock()
@@ -616,11 +709,7 @@ func permPromptKey(b *Browser, key string, result *string) (*string, error) {
 	case bare && !k.shift && k.base == "Escape":
 		return answerPermPrompt(b, a, unlock, p, permDismissed, report)
 	case bare && !k.shift && (k.base == "Enter" || k.base == "NumpadEnter" || k.base == "Space"):
-		ans := permGranted
-		if p.focus == 1 {
-			ans = permDenied
-		}
-		return answerPermPrompt(b, a, unlock, p, ans, report)
+		return answerPermPrompt(b, a, unlock, p, permButtonAnswer(p), report)
 	}
 	unlock()
 	return report("Chrome's permission prompt has focus: that key does nothing there, and it didn't reach the page.")
@@ -632,6 +721,7 @@ func permPromptKey(b *Browser, key string, result *string) (*string, error) {
 // request's prompt opens, the answer is remembered, and the page's request
 // settles.
 func answerPermPrompt(b *Browser, a *announcer, unlock func(), p *permPrompt, ans string, report func(string) (*string, error)) (*string, error) {
+	label := permButtons(p)[p.focus]
 	back := closePermPrompt(a, p, ans)
 	st := a.nvda
 	st.typedWord = nil
@@ -649,9 +739,11 @@ func answerPermPrompt(b *Browser, a *announcer, unlock func(), p *permPrompt, an
 	lines := strings.Join(permLines(p.kinds), ", ")
 	switch ans {
 	case permGranted:
-		msg = fmt.Sprintf("Pressed Allow: Chrome closed its permission prompt and allowed %s for %s, for the rest of the session.", lines, permissionSite(p.origin))
+		msg = fmt.Sprintf("Pressed %s: Chrome closed its permission prompt and allowed %s for %s, for the rest of the session.", label, lines, permissionSite(p.origin))
+	case permOnce:
+		msg = fmt.Sprintf("Pressed %s: Chrome closed its permission prompt and allowed %s for %s this time only (it asks again next time).", label, lines, permissionSite(p.origin))
 	case permDenied:
-		msg = fmt.Sprintf("Pressed Block: Chrome closed its permission prompt and blocked %s for %s, for the rest of the session.", lines, permissionSite(p.origin))
+		msg = fmt.Sprintf("Pressed %s: Chrome closed its permission prompt and blocked %s for %s, for the rest of the session.", label, lines, permissionSite(p.origin))
 	default:
 		msg = fmt.Sprintf("Escape: Chrome closed its permission prompt unanswered (%s dismissed: the page may ask again).", lines)
 	}
@@ -676,7 +768,7 @@ func permPromptNVDAKey(a *announcer, st *nvdaState, k key, repeats int) (decided
 			return "NVDA reported this in " + what + "; nothing changed, and the key didn't reach the page."
 		}
 		p := permPromptOf(st)
-		return nvdaWindowReport(a, nvdaWindow{what: what, title: permTitle(p.origin), fe: permPromptElement(p)}, cmd, repeats)
+		return nvdaWindowReport(a, nvdaWindow{what: what, title: permTitle(p.origin, p.kinds), fe: permPromptElement(p)}, cmd, repeats)
 	})
 }
 
@@ -728,6 +820,12 @@ const notificationsJS = `(() => {
   const STORE = Symbol.for('aclio.permissions');
   const store = () => (window[STORE] ||= {});
   const origin = location.origin;
+  // The top document's id, which Go compares to tell that the document a
+  // request came from went away (a navigation).
+  const DOC = Symbol.for('aclio.doc');
+  if (window === window.top) window[DOC] = Math.random().toString(36).slice(2);
+  let doc = '';
+  try { doc = window.top[DOC] || ''; } catch (e) {}
   // Chrome denies a cross-origin frame's request, and an insecure context's.
   let crossOrigin = false;
   try { crossOrigin = window.top !== window && window.top.location.origin !== origin; } catch (e) { crossOrigin = true; }
@@ -760,20 +858,15 @@ const notificationsJS = `(() => {
     const key = open.join(' ');
     if (pending.has(key)) return pending.get(key).p;
     const id = Math.random().toString(36).slice(2) + (++seq);
-    const p = call('` + permissionBinding + `', { id, origin, kinds: open }).then((ans) => {
+    const p = call('` + permissionBinding + `', { id, doc, origin, kinds: open }).then((ans) => {
       pending.delete(key);
       if (ans === 'granted' || ans === 'denied') for (const k of open) store()[origin + ' ' + k] = ans;
+      if (ans === 'granted-once') return 'granted';
       return ans === 'granted' || ans === 'denied' ? ans : 'default';
     });
     pending.set(key, { id, p });
     return p;
   };
-  // A document going away drops its requests: the prompt closes.
-  addEventListener('pagehide', () => {
-    if (!pending.size) return;
-    const cancel = [...pending.values()].map((x) => x.id);
-    call('` + permissionBinding + `', { cancel });
-  });
   const toast = (title, body) => { call('` + toastBinding + `', { title: String(title), body: body == null ? '' : String(body), origin }); };
 
   // Notification.
