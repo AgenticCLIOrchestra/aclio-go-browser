@@ -145,6 +145,12 @@ type fieldCaret struct {
 	Lang   string `json:"lang"`
 	DocURL string `json:"docURL"`
 	Accept string `json:"accept"`
+	// Spell is set when Chrome's own spell checker checks the field's text
+	// (spellFieldJS), and Typing is where the last edit in it left the
+	// caret, if it is still there (UTF-16), -1 otherwise: see spellcheck.go.
+	// Only an <input>'s or <textarea>'s.
+	Spell  bool `json:"spell"`
+	Typing int  `json:"typing"`
 }
 
 // fieldLangJS is element el's language as the page tells it, as Blink
@@ -208,8 +214,10 @@ const fieldCaretJS = `function () {
     let start = el.value.length, end = start;
     try { if (typeof el.selectionStart === 'number') { start = el.selectionStart; end = el.selectionEnd; } } catch (e) {}
     const text = protectedField ? '•'.repeat(el.value.length) : el.value;
+    const spell = (` + spellFieldJS + `)(el);
     return { ok: true, text, Start: start, End: end, protected: protectedField, backward: el.selectionDirection === 'backward', wraps: (` + wrapsJS + `)(el), lang: (` + fieldLangJS + `)(el),
-      docURL: location.href, accept: (navigator.languages && navigator.languages[0]) || '' };
+      docURL: location.href, accept: (navigator.languages && navigator.languages[0]) || '',
+      spell: spell.on, typing: spell.typing ? spell.typing.at : -1 };
   }
   if (el.isContentEditable) {
     const text = el.innerText;
@@ -863,11 +871,26 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 	text := []rune(after.Text)
 	loc := localeOf(a)
 	// A move reads the text with its format first, as it changed since NVDA
-	// last read in the field (see fieldformat.go).
+	// last read in the field (see fieldformat.go), with Chrome's spell
+	// checker's markers over the text (spellcheck.go): the character or
+	// word moved to says whether it is in a spelling error (extraDetail), a
+	// line each run under them.
+	spell := fieldSpellRuns(a, after)
 	var format []string
 	switch kind {
-	case editMoveChar, editMoveWord, editMoveLine, editMoveParagraph:
-		format = fieldFormatSpeech(a)
+	case editMoveChar, editMoveWord:
+		format = fieldMarkSpeech(a, spellingAt(spell, after.Start), true)
+	}
+	// marked reads the line the caret is on with its format and markers,
+	// false when no marker is over it: then its format is format.
+	marked := func() ([]string, bool) {
+		lines := fieldLines(text, after.Wraps)
+		l := lines[fieldLineAt(lines, min(max(after.Start, 0), len(text)))]
+		if strings.TrimSpace(string(text[l.start:l.end])) == "" || !runsIn(spell, l.start, l.end) {
+			format = fieldMarkSpeech(a, false, false)
+			return nil, false
+		}
+		return fieldMarkedText(a, after, text, spell, l.start, l.end), true
 	}
 	switch kind {
 	case editMoveChar, editDelete:
@@ -876,13 +899,19 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 	case editMoveWord, editDeleteWord:
 		sayNVDA(a, append(format, inFieldLang(after, wordAtCaret(loc, text, after.Start))...)...)
 	case editMoveLine:
-		items := append(lineIndentation(a, text, after.Wraps, after.Start), format...)
+		items := lineIndentation(a, text, after.Wraps, after.Start)
+		if line, ok := marked(); ok {
+			sayNVDA(a, append(items, line...)...)
+			return
+		}
+		items = append(items, format...)
 		sayNVDA(a, append(items, inFieldLang(after, lineAtCaret(loc, text, after.Wraps, after.Start))...)...)
 	case editMoveParagraph:
 		// The paragraph (the text between line breaks, however it wraps),
 		// with no indentation: NVDA reports that only by line
-		// (getTextInfoSpeech's reportIndentation).
-		sayNVDA(a, append(format, inFieldLang(after, lineAtCaret(loc, text, nil, after.Start))...)...)
+		// (getTextInfoSpeech's reportIndentation), and no spelling errors
+		// (reportSpellingErrors2 off by paragraph).
+		sayNVDA(a, append(fieldFormatSpeech(a), inFieldLang(after, lineAtCaret(loc, text, nil, after.Start))...)...)
 	case editBackspace, editBackspaceWord:
 		// The text before the caret that went, as NVDA reads it before
 		// sending the key: the character (or its word) before the caret,

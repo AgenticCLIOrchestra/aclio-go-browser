@@ -101,6 +101,8 @@ func TestE2ERichEditorParagraphStyle(t *testing.T) {
 func TestE2ERichEditorSentencesAndLanguage(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, richEditorServer(t, `<p>One. Two <a href="#x">docs</a> here.</p><p lang="de">Vier &amp; fünf. Sechs.</p>`), "/")
+	// German text: Chrome's (English) spell checker would mark it for NVDA (spellcheck.go).
+	SetBrowserSpellcheck(b, false)
 	SetNVDATextLocales(b, map[string]*nvdalocale.Locale{"de": testLocale(t)})
 	browseStep(t, b, press("Tab"))
 	for _, s := range []struct {

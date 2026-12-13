@@ -192,6 +192,8 @@ const announcerJS = `(() => {
   // moves or closes, which no DOM event shows.
   window[Symbol.for('aclio.announceFocus')] = record;
   document.addEventListener('focusin', () => { had = true; record(true); }, true);
+  // What Chrome's spell checker needs to know (spellcheck.go).
+  ` + spellStateJS + `
   // Focus is lost when nothing in the page has it any more: Chromium makes
   // the document the focus then. In an iframe, focus that moved out of the
   // frame (to the page around it) isn't lost.

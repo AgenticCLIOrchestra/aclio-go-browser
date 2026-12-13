@@ -25,6 +25,8 @@ Zwei</textarea></div></html>`)
 	}))
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
+	// German text: Chrome's (English) spell checker would mark it for NVDA (spellcheck.go).
+	SetBrowserSpellcheck(b, false)
 	SetNVDATextLocales(b, map[string]*nvdalocale.Locale{"de": testLocale(t)})
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
 	b.active.Evaluate(`() => document.activeElement.setSelectionRange(0, 0)`)

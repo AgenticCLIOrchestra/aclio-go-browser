@@ -180,6 +180,8 @@ func TestE2EFieldCaretPastEmoji(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	b := openAnnouncing(t, srv, "/")
+	// "xy" isn't a word: Chrome's spell checker would mark it for NVDA (spellcheck.go).
+	SetBrowserSpellcheck(b, false)
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus), press("Tab"))
 	b.active.Evaluate(`() => document.querySelector('textarea').setSelectionRange(0, 0)`)
 	for _, s := range []struct {

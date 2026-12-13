@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.283.0] - 2026-12-13
+
+### Added
+- Chrome's own spell checker, emulated for NVDA (`session/spellcheck.go`). On Windows Chrome spell-checks editable text by default, and Chromium hands its markers to NVDA as the IA2 text attribute `invalid:spelling` (`browser_accessibility.cc`'s `GetSpellingAndGrammarAttributes`, a native text field's gathered onto the field), which NVDA reads as `invalid-spelling` (`IAccessible/__init__.py`). Until now only the page's CSS `spelling-error` highlights were reported, so a plain `<input>` or `<textarea>` never had a spelling error. The markers can't be read from the page or CDP, so the simulation sets them as Chrome would:
+  - the words: Hunspell's en_US dictionary (SCOWL's), standing in for the Windows spell checker Chrome uses there by default (whose words differ a little; Hunspell's en-US dictionary is only Chrome's fallback), embedded in `session/spelldict/` with its licence (SCOWL's copyright notice and Ispell's BSD licence), checked by its affix and case rules; English whatever the page's `lang`; a word with a digit or another script's letter isn't checked
+  - the fields: `<textarea>`, contenteditable, and text, search, URL, telephone and e-mail `<input>`s whose inherited `spellcheck` is on (Chrome's default; `spellcheck="false"` turns it off); never a password, read-only or disabled field
+  - the timing: a field is checked once focus has been in it; the word the last edit left the caret at the end of waits until the caret leaves it (once it has left, the edit is forgotten, so coming back to the word keeps its marker). An input's markers go when it loses focus, a textarea's and contenteditable's stay
+  - The markers go through the same marker pipeline as the highlights, so `ReportSpellingErrors`, `SpellingErrorReport` and `AlertForSpellingErrors` apply unchanged: typing "teh " in a `<textarea>` plays "(sound: text error)" (`_reportErrorInPreviousWord`); moving onto it by character or word, reading its line (arrows, NVDA+ArrowUp, browse mode) says "spelling error" ("out of spelling error" leaving it by character or word), and NVDA+F reports it. Moving by paragraph reports none, as NVDA's `getTextInfoSpeech` leaves spelling errors out there
+- `preset.Preset.BrowserSpellcheckOff` (`session.SetBrowserSpellcheck`): turns the emulation off, as turning off Chrome's spell check does. On by default, as in Chrome, and separate from `NVDASettings`; the agent is told when a preset turns it off
+- `TestE2EBrowserSpellcheck`, `TestSpelledRight`, `TestSpellWords`, `TestSpellRuns` and `TestWithSpelling`
+- VoiceOver is unchanged: the markers are fed to NVDA alone. On a Mac Chromium would pass them to VoiceOver as misspelled text too, but its "When encountering a misspelled word" setting and VO+T still report only the page's `spelling-error` highlights. The README and `agent/SCREEN_READER.md` say so
+
+### Changed
+- Tests whose fields hold text Chrome would mark (German, "ab", "xy", "Thre") turn the emulation off; `TestE2EVoiceOverEditingEcho` keeps it on, and NVDA there now plays the error sound as Enter ends "onea", while VoiceOver's expectations are unchanged
+
 ## [0.282.0] - 2026-12-13
 
 ### Added
@@ -3594,6 +3609,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.283.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.282.0...v0.283.0
 [0.282.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.281.0...v0.282.0
 [0.281.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.280.0...v0.281.0
 [0.280.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.279.0...v0.280.0

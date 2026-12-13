@@ -15,6 +15,9 @@ import (
 func TestE2ETypingEchoSettings(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, editingServer(t), "/edit")
+	// The letters typed here ("ab") aren't English words: Chrome's spell
+	// checker (spellcheck.go) would mark them, and NVDA play its error sound.
+	SetBrowserSpellcheck(b, false)
 	expect := func(label string, want []string, as ...action.Action) {
 		t.Helper()
 		if nvda, _, _ := browseStep(t, b, as...); !reflect.DeepEqual(nvda, want) {

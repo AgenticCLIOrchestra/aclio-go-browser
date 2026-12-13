@@ -295,7 +295,7 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 		if err != nil {
 			return "", err
 		}
-		shown, err := reportOrShowFormatting(a, id, repeats, false) // the review text: no paragraph indentation
+		shown, err := reportOrShowFormatting(a, id, repeats, false, false) // the review text: no paragraph indentation
 		if err != nil {
 			return "", err
 		}
