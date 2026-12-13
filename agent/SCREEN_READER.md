@@ -299,6 +299,24 @@ together, or in one `type` action, select the first enabled item starting
 with them, Return or Space chooses, Escape closes; NVDA hears only what the
 chosen item does.
 
+When a page asks for a permission (to show notifications, to know your
+location, to use your camera or microphone), Chrome opens its permission
+prompt, which takes focus: NVDA says the site and "wants to", "dialog", what
+it asks ("Show notifications", "Know your location", "Use your camera", "Use
+your microphone"), then "Allow", "button". Tab and Shift+Tab move between
+Allow and Block, Enter or Space presses the focused one, and Escape closes the
+prompt without answering (the page may ask again). The page gets none of your
+keys while you are in the prompt, and NVDA's browse mode keys don't work
+there. F6 goes from the prompt to the address bar, Shift+F6 back to the page;
+while the prompt is open, F6 from the page (or Shift+F6 from the address bar)
+comes back to it. Chrome remembers Allow or Block for the site for the rest
+of the session: it doesn't ask again. Once you allow notifications, each
+notification the page shows is a Windows notification, which NVDA speaks as
+it appears: its title, "window", then its text ("New message", "window",
+"Ann: lunch?"). NVDA speaks it in browse mode, in focus mode and even in
+sleep mode (it isn't Chrome's), unless its Report notifications setting is
+off. VoiceOver hears neither the prompt nor the notifications.
+
 Chrome's Mac keys work too, as for a VoiceOver user on a Mac (write Command
 as Meta): Meta+BracketLeft / Meta+BracketRight (Command+[ / Command+]) go
 back / forward, Meta+r reloads and Meta+Shift+r reloads ignoring the cache,

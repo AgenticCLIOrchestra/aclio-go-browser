@@ -1,0 +1,895 @@
+package session
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"slices"
+	"strings"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
+	"github.com/mxschmitt/playwright-go"
+)
+
+// The page's web notifications and Chrome's permission prompts on Windows,
+// as NVDA meets them.
+//
+// The permission prompt: a page asking for a permission
+// (Notification.requestPermission, navigator.geolocation's
+// getCurrentPosition and watchPosition, navigator.mediaDevices.getUserMedia
+// for the camera or microphone) has Chrome show its permission bubble,
+// anchored in the toolbar: "<site> wants to", a line per permission asked
+// ("Show notifications", "Know your location", "Use your microphone", "Use
+// your camera") and the Allow and Block buttons (permissionWords). It is a
+// views bubble dialog, which reaches NVDA through AXPlatformNodeWin as
+// IAccessible as the JavaScript dialogs do (see jsdialog.go): the dialog is
+// ROLE_SYSTEM_DIALOG, so NVDA gives it its Dialog behaviour and says, as
+// focus lands in it, the dialog as a focus ancestor (its name, "dialog", its
+// static text as its description, behaviors.Dialog.getDialogText), then the
+// focused button: "<site> wants to  dialog  Show notifications", "Allow
+// button". The bubble takes focus as it opens, on Allow (medium-low
+// confidence: Chrome's PermissionPromptBubbleBaseView isn't in the chromium
+// reference). It is Chrome's own UI, outside the page (nativeUIOpen): Tab and
+// Shift+Tab go between Allow and Block, Enter or Space press the focused
+// button, Escape closes it unanswered (dismissed: the page's promise settles
+// as "default" and the page may ask again), and NVDA's keys are focus
+// mode's, its report commands reporting the button, as in Chrome's address
+// bar (omnibox.go). F6 and Shift+F6 go round the panes with it while it is
+// open (paneCommand): forward the page, the prompt, the address bar; so focus
+// that left it (a click in the page, the address bar) comes back with F6. As
+// it closes, NVDA speaks focus returning to the page (returnToDocument).
+// Allow or Block is remembered for the page's origin for the session: the
+// page's later requests settle at once, with no prompt, as do those of its
+// other documents and tabs, and Notification.permission and
+// navigator.permissions.query say so. Requests made while a prompt is open
+// wait for it, and open in turn (Chrome's PermissionRequestManager shows one
+// at a time). A request from a cross-origin frame, or from an insecure
+// context, is denied with no prompt, as Chrome denies it. A document that
+// goes away (navigation, its tab closed) takes its request with it: the
+// prompt closes silently. Asleep (NVDA+Shift+S in Chrome), NVDA says nothing
+// of the prompt, which is Chrome's.
+//
+// The toast: with notifications allowed for its origin, the page's new
+// Notification(title, {body}) or ServiceWorkerRegistration's showNotification
+// has Chrome hand the notification to Windows, which shows it as a toast (a
+// Windows.UI.Core.CoreWindow, UIA Window control type, automation id
+// "ToastView…"): NVDA makes it a Toast_win10 (NVDAObjects/UIA/__init__.py),
+// whose window-opened event is Notification.event_alert
+// (NVDAObjects/behaviors.py): with Report notifications
+// (presentation.reportHelpBalloons, ReportHelpBalloons) on, NVDA speaks it
+// as an object on focus (speech.speakObject, OutputReason.FOCUS): its name,
+// its role (Role.WINDOW, "window", which isn't among silentRolesOnFocus),
+// then its description (with Report object descriptions on, when it differs
+// from the name). What Windows puts in the toast's name and description is
+// toastWords' (low confidence). The toast belongs to Windows' shell, not to
+// Chrome, so Chrome's sleep mode doesn't silence it: it is spoken asleep too,
+// in browse and focus mode alike, under NVDA's speech mode, and doesn't cut
+// off what NVDA was saying. NVDA's guard against a toast repeated within a
+// second (#7128, the same runtime id) never applies here: each notification
+// is a toast of its own. Without permission, Chrome shows nothing: new
+// Notification fires its error event, showNotification rejects. The
+// notification's show event fires once it is shown; its click and close
+// aren't simulated. A service worker's own showNotification (from its push
+// handler) isn't simulated: the page script runs in the page's documents.
+//
+// VoiceOver hears neither the prompt nor the toast. That is a choice made to
+// keep VoiceOver's behaviour as it was, not how macOS behaves: on a Mac,
+// Chrome's permission bubble is a views dialog VoiceOver reads as it reads
+// the JavaScript dialogs, and a web notification is a macOS notification
+// VoiceOver announces. VoiceOver's keys work on the page as before while the
+// prompt has focus; the other keys go to the prompt, which is Chrome's.
+//
+// The page side (notificationsJS) replaces the page's Notification,
+// Notification.requestPermission, Notification.permission,
+// navigator.permissions.query (its state for the four permissions),
+// ServiceWorkerRegistration.prototype.showNotification, navigator.
+// geolocation's getCurrentPosition, watchPosition and clearWatch and
+// navigator.mediaDevices.getUserMedia. A request goes to Go through the
+// permissionBinding binding, which answers once the prompt is answered; a
+// notification shown goes through toastBinding. Allowed geolocation, camera
+// or microphone is granted to the origin in the browser context
+// (GrantPermissions), and the browser's own API then runs: the position and
+// the devices are the browser's (Playwright sets none unless the caller
+// does). Without a screen reader (no StartAnnouncing) nothing is replaced,
+// as before.
+
+// permissionWords are Chrome's strings for its permission prompt, all in one
+// place. They come from Chromium's components/permissions resources
+// (components/permissions/permissions_strings.grdp,
+// https://source.chromium.org/chromium/chromium/src/+/main:components/permissions/permissions_strings.grdp),
+// which the chromium reference doesn't hold (it has only ui/), so the
+// confidence in them is medium: IDS_PERMISSIONS_BUBBLE_PROMPT ("$1 wants
+// to", the bubble's title, the site as url_formatter's
+// FormatUrlForSecurityDisplay shows it with SchemeDisplay::OMIT_CRYPTOGRAPHIC:
+// "example.com" for https, "http://example.com" for http, default ports left
+// out), the permissions' message fragments
+// (IDS_NOTIFICATION_PERMISSIONS_FRAGMENT, IDS_GEOLOCATION_INFOBAR_PERMISSION_FRAGMENT,
+// IDS_MEDIA_CAPTURE_AUDIO_ONLY_PERMISSION_FRAGMENT,
+// IDS_MEDIA_CAPTURE_VIDEO_ONLY_PERMISSION_FRAGMENT), and its buttons
+// (IDS_PERMISSION_ALLOW, IDS_PERMISSION_DENY). The dialog's accessible name
+// is taken as its title, and its text as the fragments' lines, microphone
+// before camera (medium-low confidence: the bubble's view code,
+// chrome/browser/ui/views/permissions, isn't in the reference either).
+// Newer Chrome versions offer "Allow while visiting the site", "Allow this
+// time" and "Never allow" for the location, camera and microphone (one-time
+// permissions); that isn't simulated: every prompt has Allow and Block.
+var permissionWords = struct {
+	title     string
+	fragments map[string]string
+	allow     string
+	block     string
+}{
+	title: "%s wants to",
+	fragments: map[string]string{
+		permNotifications: "Show notifications",
+		permGeolocation:   "Know your location",
+		permMicrophone:    "Use your microphone",
+		permCamera:        "Use your camera",
+	},
+	allow: "Allow",
+	block: "Block",
+}
+
+// toastWords are how the Windows toast for a web notification reaches NVDA,
+// all in one place: the toast window's UIA name and description, made of the
+// notification's title (%[1]s), its body (%[2]s) and its site (%[3]s, as
+// Chrome's attribution shows it). NVDA's source holds none of it, and the
+// chromium reference doesn't hold chrome/browser/notifications (Chrome's
+// NotificationPlatformBridgeWin, which builds the toast's XML), so the
+// confidence is low: the name taken as the title, the description as the
+// body, the site not read. NVDA says the name, "window", then the
+// description (toastSpeech).
+var toastWords = struct {
+	name        string
+	description string
+}{
+	name:        "%[1]s",
+	description: "%[2]s",
+}
+
+// The permissions the prompt asks for, named as navigator.permissions.query
+// names them.
+const (
+	permNotifications = "notifications"
+	permGeolocation   = "geolocation"
+	permMicrophone    = "microphone"
+	permCamera        = "camera"
+)
+
+// permOrder is the order the prompt lists the permissions in.
+var permOrder = []string{permNotifications, permGeolocation, permMicrophone, permCamera}
+
+// The answers a permission request settles with (Notification's
+// permission values).
+const (
+	permGranted   = "granted"
+	permDenied    = "denied"
+	permDismissed = "default"
+)
+
+// The bindings the page side calls.
+const (
+	permissionBinding = "__aclioPermission"
+	toastBinding      = "__aclioToast"
+)
+
+// The NodeIDs of the permission prompt's buttons (permPromptNode plus the
+// button's index: Allow, Block).
+const permPromptNode = 470
+
+// permissionSite is the site Chrome's permission prompt names for origin
+// (FormatUrlForSecurityDisplay, OMIT_CRYPTOGRAPHIC): the host for https
+// (with a port other than 443), the scheme too for http (a port other than
+// 80), the origin as it is otherwise.
+func permissionSite(origin string) string {
+	u, err := url.Parse(origin)
+	if err != nil || u.Hostname() == "" {
+		return origin
+	}
+	host := u.Host
+	switch u.Scheme {
+	case "https":
+		if u.Port() == "443" {
+			host = u.Hostname()
+		}
+		return host
+	case "http":
+		if u.Port() == "80" {
+			host = u.Hostname()
+		}
+		return "http://" + host
+	}
+	return origin
+}
+
+// permPrompt is a permission request: the prompt while it is open, or
+// waiting for the one open to close.
+type permPrompt struct {
+	id     string          // the page's id for the request
+	page   playwright.Page // the tab that asked
+	origin string
+	kinds  []string // in permOrder
+	focus  int      // the focused button: 0 Allow, 1 Block
+	// focused is set while the prompt has keyboard focus; last is the
+	// control NVDA spoke last (nil before any, or since focus left).
+	focused bool
+	last    *preset.FocusedElement
+	answer  chan string // gets the answer once
+}
+
+// permState is the permission prompts' state, in nvdaState: the open
+// prompt (nil for none), the requests waiting for it, and the answers
+// remembered for the session, by origin and permission.
+type permState struct {
+	open    *permPrompt
+	waiting []*permPrompt
+	answers map[string]string
+}
+
+// permKey is the key of origin's answer for kind.
+func permKey(origin, kind string) string { return origin + " " + kind }
+
+// permTitle is the prompt's title for origin: "<site> wants to".
+func permTitle(origin string) string {
+	return fmt.Sprintf(permissionWords.title, permissionSite(origin))
+}
+
+// permLines are the prompt's lines for kinds, one per permission, in
+// permOrder.
+func permLines(kinds []string) []string {
+	var lines []string
+	for _, k := range permOrder {
+		if slices.Contains(kinds, k) {
+			lines = append(lines, permissionWords.fragments[k])
+		}
+	}
+	return lines
+}
+
+// permPromptElement is p's focused button as NVDA sees it: in the prompt's
+// dialog, its lines the dialog's text.
+func permPromptElement(p *permPrompt) *preset.FocusedElement {
+	str := func(s string) *string { return &s }
+	dialog := []preset.ContextItem{{Role: "dialog", Name: permTitle(p.origin), Description: strings.Join(permLines(p.kinds), " ")}}
+	name := permissionWords.allow
+	if p.focus == 1 {
+		name = permissionWords.block
+	}
+	return &preset.FocusedElement{Role: str("button"), Name: str(name), NodeID: permPromptNode + p.focus, Context: dialog}
+}
+
+// toastSpeech is what NVDA says of the toast for a notification titled
+// title with body body from origin, with settings s (nil for NVDA's
+// defaults): speakObject's name, role and description, the description only
+// with Report object descriptions on and when it differs from the name
+// (getObjectPropertiesSpeech drops a description equal to the name). role
+// is NVDA's word for Role.WINDOW in its language.
+func toastSpeech(s *preset.NVDASettings, role, title, body, origin string) []string {
+	site := permissionSite(origin)
+	norm := func(t string) string { return strings.Join(strings.Fields(t), " ") }
+	name := norm(fmt.Sprintf(toastWords.name, title, body, site))
+	desc := norm(fmt.Sprintf(toastWords.description, title, body, site))
+	describe := s == nil || s.ReportObjectDescriptions
+	items := []string{}
+	if name != "" {
+		items = append(items, name)
+	}
+	items = append(items, role)
+	if describe && desc != "" && desc != name {
+		items = append(items, desc)
+	}
+	return items
+}
+
+// permPromptOf is NVDA's state's permission prompts, nil before any.
+func permPromptOf(st *nvdaState) *permPrompt {
+	if st == nil || st.perm == nil {
+		return nil
+	}
+	return st.perm.open
+}
+
+// permPromptFocused reports whether Chrome's permission prompt has focus.
+func permPromptFocused(st *nvdaState) bool {
+	p := permPromptOf(st)
+	return p != nil && p.focused
+}
+
+// permPromptShown reports whether Chrome's permission prompt is open in b's
+// active tab (focused or not).
+func permPromptShown(b *Browser) bool {
+	p := permPromptOf(b.nvda)
+	return p != nil && p.page == b.active
+}
+
+// sayPermPrompt says p's focused button as NVDA speaks a focus change since
+// the control it spoke last (the dialog first, as focus enters it). Asleep,
+// NVDA says nothing.
+func sayPermPrompt(a *announcer, p *permPrompt) {
+	cur := permPromptElement(p)
+	defer func() { p.last = cur }()
+	if modeOf(a.nvda) == action.NVDAModeSleep {
+		return
+	}
+	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), cur, p.last)...)
+}
+
+// focusPermPrompt puts focus in p, with a.mu held, out of Chrome's other UI
+// (silently), and has NVDA say it.
+func focusPermPrompt(a *announcer, p *permPrompt) {
+	st := a.nvda
+	closeChromeUILocked(st)
+	st.omnibox = nil
+	st.typedWord = nil // focus moved: the word being typed is forgotten
+	st.math = nil
+	p.focused, p.last = true, nil
+	sayPermPrompt(a, p)
+}
+
+// installNotifications installs the page side of web notifications and
+// permission prompts for a, on b's context: the bindings and the script, for
+// every new document (StartAnnouncing).
+func installNotifications(b *Browser, a *announcer) error {
+	if err := b.context.ExposeBinding(permissionBinding, func(src *playwright.BindingSource, args ...any) any {
+		raw, _ := firstString(args)
+		return permissionRequested(b, a, src, raw)
+	}); err != nil {
+		return err
+	}
+	if err := b.context.ExposeBinding(toastBinding, func(_ *playwright.BindingSource, args ...any) any {
+		raw, _ := firstString(args)
+		toastShown(a, raw)
+		return nil
+	}); err != nil {
+		return err
+	}
+	script := notificationsJS
+	return b.context.AddInitScript(playwright.Script{Content: &script})
+}
+
+// firstString is args' first argument, when it is a string.
+func firstString(args []any) (string, bool) {
+	if len(args) == 0 {
+		return "", false
+	}
+	s, ok := args[0].(string)
+	return s, ok
+}
+
+// permRequest is what the page sends for a request: its id, origin and
+// permissions; or the ids of requests its document dropped as it went away.
+type permRequest struct {
+	ID     string   `json:"id"`
+	Origin string   `json:"origin"`
+	Kinds  []string `json:"kinds"`
+	Cancel []string `json:"cancel"`
+}
+
+// permissionRequested is the permission binding, on its own goroutine: a
+// request answered already for the origin settles at once; otherwise
+// Chrome's prompt opens (or waits for the open one to close), and the
+// answer comes once it is answered.
+func permissionRequested(b *Browser, a *announcer, src *playwright.BindingSource, raw string) string {
+	var r permRequest
+	if json.Unmarshal([]byte(raw), &r) != nil {
+		return permDismissed
+	}
+	if len(r.Cancel) > 0 {
+		cancelPermRequests(a, r.Cancel)
+		return ""
+	}
+	var kinds []string
+	for _, k := range permOrder {
+		if slices.Contains(r.Kinds, k) {
+			kinds = append(kinds, k)
+		}
+	}
+	if len(kinds) == 0 || r.Origin == "" || r.Origin == "null" {
+		return permDenied
+	}
+	a.mu.Lock()
+	st := a.nvda
+	if st.perm == nil {
+		st.perm = &permState{}
+	}
+	var undecided []string
+	for _, k := range kinds {
+		switch st.perm.answers[permKey(r.Origin, k)] {
+		case permDenied:
+			a.mu.Unlock()
+			return permDenied
+		case permGranted:
+		default:
+			undecided = append(undecided, k)
+		}
+	}
+	if len(undecided) == 0 {
+		a.mu.Unlock()
+		return permGranted
+	}
+	p := &permPrompt{id: r.ID, page: src.Page, origin: r.Origin, kinds: undecided, answer: make(chan string, 1)}
+	if st.perm.open == nil {
+		openPermPrompt(a, p)
+	} else {
+		st.perm.waiting = append(st.perm.waiting, p)
+	}
+	a.mu.Unlock()
+	select {
+	case ans := <-p.answer:
+		return ans
+	case <-a.done:
+		return permDismissed
+	}
+}
+
+// openPermPrompt makes p the open prompt, with a.mu held: in the active tab
+// it takes focus, and NVDA says it; in another tab it waits there, unfocused.
+func openPermPrompt(a *announcer, p *permPrompt) {
+	a.nvda.perm.open = p
+	if p.page == a.page {
+		focusPermPrompt(a, p)
+	}
+}
+
+// closePermPrompt closes the open prompt p, with a.mu held, answering it
+// with ans (remembered for its origin unless dismissed); the next request
+// waiting opens. It returns whether focus goes back to the page (p had it
+// and no other prompt took it).
+func closePermPrompt(a *announcer, p *permPrompt, ans string) bool {
+	st := a.nvda
+	if ans != permDismissed {
+		if st.perm.answers == nil {
+			st.perm.answers = map[string]string{}
+		}
+		for _, k := range p.kinds {
+			st.perm.answers[permKey(p.origin, k)] = ans
+		}
+	}
+	st.perm.open = nil
+	focused := p.focused
+	p.focused = false
+	// The requests waiting: those answered now settle, the next opens.
+	for len(st.perm.waiting) > 0 && st.perm.open == nil {
+		next := st.perm.waiting[0]
+		st.perm.waiting = st.perm.waiting[1:]
+		if settled, ok := permSettled(st.perm, next); ok {
+			next.answer <- settled
+			continue
+		}
+		openPermPrompt(a, next)
+	}
+	return focused && !permPromptFocused(st)
+}
+
+// permSettled is the answer remembered for all of p's permissions, if
+// they all have one (any denied is denied).
+func permSettled(ps *permState, p *permPrompt) (string, bool) {
+	all := true
+	for _, k := range p.kinds {
+		switch ps.answers[permKey(p.origin, k)] {
+		case permDenied:
+			return permDenied, true
+		case permGranted:
+		default:
+			all = false
+		}
+	}
+	if all {
+		return permGranted, true
+	}
+	return "", false
+}
+
+// cancelPermRequests drops the requests with ids, whose document went away:
+// the open prompt closes silently (what moved focus is heard on its own).
+func cancelPermRequests(a *announcer, ids []string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	st := a.nvda
+	if st == nil || st.perm == nil {
+		return
+	}
+	var drop []*permPrompt
+	st.perm.waiting = slices.DeleteFunc(st.perm.waiting, func(p *permPrompt) bool {
+		if slices.Contains(ids, p.id) {
+			drop = append(drop, p)
+			return true
+		}
+		return false
+	})
+	for _, p := range drop {
+		p.answer <- permDismissed
+	}
+	if p := st.perm.open; p != nil && slices.Contains(ids, p.id) {
+		closePermPrompt(a, p, permDismissed)
+		p.answer <- permDismissed
+	}
+}
+
+// rememberPermission tells the browser of origin's answer for kinds: every
+// document of the origin, open now (each frame of each tab) or loaded later,
+// reads it (Notification.permission, navigator.permissions.query); allowed
+// location, camera or microphone is granted to the origin in the context,
+// so the browser's own API runs.
+func rememberPermission(b *Browser, origin string, kinds []string, ans string) {
+	if ans == permDismissed {
+		return
+	}
+	var grant []string
+	for _, k := range kinds {
+		arg := []string{permKey(origin, k), ans}
+		raw, _ := json.Marshal(arg)
+		script := fmt.Sprintf(`(() => { const [k, v] = %s; const f = window[Symbol.for('aclio.setPermission')]; if (f) f(k, v); else (window[Symbol.for('aclio.permissions')] ||= {})[k] = v; })()`, raw)
+		_ = b.context.AddInitScript(playwright.Script{Content: &script})
+		for _, pg := range b.context.Pages() {
+			for _, f := range pg.Frames() {
+				_, _ = f.Evaluate(script)
+			}
+		}
+		if ans == permGranted && k != permNotifications {
+			grant = append(grant, k)
+		}
+	}
+	if len(grant) > 0 {
+		_ = b.context.GrantPermissions(grant, playwright.BrowserContextGrantPermissionsOptions{Origin: &origin})
+	}
+}
+
+// permPromptResult is what an action reports of the prompt as it opens, or
+// as F6 reaches it.
+func permPromptResult(p *permPrompt) string {
+	return fmt.Sprintf("Chrome's permission prompt has focus (%q: %s): Tab and Shift+Tab move between Allow and Block, Enter or Space presses the focused button, Escape closes it unanswered.", permTitle(p.origin), strings.Join(permLines(p.kinds), ", "))
+}
+
+// focusPermPromptPane gives focus to the prompt open in b's active tab, from
+// the page or the address bar (F6), and says what happened.
+func focusPermPromptPane(b *Browser, key string) string {
+	a, unlock := omniboxLock(b)
+	defer unlock()
+	p := permPromptOf(a.nvda)
+	if p == nil {
+		return "Chrome's permission prompt is no longer open: nothing happened."
+	}
+	focusPermPrompt(a, p)
+	return fmt.Sprintf("Chrome moved focus to its permission prompt (%s). %s", key, permPromptResult(p))
+}
+
+// leavePermPrompt takes focus out of the prompt, with a.mu held, leaving it
+// open.
+func leavePermPrompt(st *nvdaState) {
+	if p := permPromptOf(st); p != nil && p.focused {
+		p.focused, p.last = false, nil
+		st.typedWord = nil
+	}
+}
+
+// leavePermPromptToPage takes focus from the prompt back to the page
+// (Shift+F6), leaving the prompt open: NVDA speaks focus returning to the
+// page's document (returnToDocument).
+func leavePermPromptToPage(b *Browser) {
+	a, unlock := omniboxLock(b)
+	defer unlock()
+	st := a.nvda
+	leavePermPrompt(st)
+	if a.cdp == nil || modeOf(st) == action.NVDAModeSleep {
+		return
+	}
+	processLocked(a)
+	if buf, err := vbufFor(a); err == nil {
+		returnToDocument(a, buf)
+	}
+}
+
+// permPromptKey handles key,which NVDA let through (result, nil for
+// nothing to say), in Chrome's permission prompt, and says what happened.
+func permPromptKey(b *Browser, key string, result *string) (*string, error) {
+	report := func(msg string) (*string, error) {
+		if result != nil {
+			msg = *result + " " + msg
+		}
+		return &msg, nil
+	}
+	a, unlock := omniboxLock(b)
+	st := a.nvda
+	p := permPromptOf(st)
+	if p == nil || !p.focused {
+		unlock()
+		return report("Chrome's permission prompt no longer has focus: the key did nothing.")
+	}
+	k := numLockKey(st, parseKey(key))
+	bare := !k.ctrl && !k.alt && !k.nvda && !k.meta
+	switch {
+	case bare && k.base == "Tab":
+		p.focus = 1 - p.focus
+		sayPermPrompt(a, p)
+		name := *permPromptElement(p).Name
+		unlock()
+		return report(fmt.Sprintf("Chrome's permission prompt: focus moved to %s.", name))
+	case bare && k.base == "F6":
+		unlock()
+		c := browserKeyCmd{cmd: cmdNextPane}
+		if k.shift {
+			c.cmd = cmdPrevPane
+		}
+		return report(paneCommand(b, c))
+	case bare && !k.shift && k.base == "Escape":
+		return answerPermPrompt(b, a, unlock, p, permDismissed, report)
+	case bare && !k.shift && (k.base == "Enter" || k.base == "NumpadEnter" || k.base == "Space"):
+		ans := permGranted
+		if p.focus == 1 {
+			ans = permDenied
+		}
+		return answerPermPrompt(b, a, unlock, p, ans, report)
+	}
+	unlock()
+	return report("Chrome's permission prompt has focus: that key does nothing there, and it didn't reach the page.")
+}
+
+// answerPermPrompt answers the open prompt p with ans, with a.mu held
+// (unlock releasing it): Chrome closes it, focus goes back to the page
+// (which NVDA speaks as focus returning to its document) unless another
+// request's prompt opens, the answer is remembered, and the page's request
+// settles.
+func answerPermPrompt(b *Browser, a *announcer, unlock func(), p *permPrompt, ans string, report func(string) (*string, error)) (*string, error) {
+	back := closePermPrompt(a, p, ans)
+	st := a.nvda
+	st.typedWord = nil
+	if back && a.cdp != nil && modeOf(st) != action.NVDAModeSleep {
+		processLocked(a)
+		if buf, err := vbufFor(a); err == nil {
+			returnToDocument(a, buf)
+		}
+	}
+	next := permPromptOf(st)
+	unlock()
+	rememberPermission(b, p.origin, p.kinds, ans)
+	p.answer <- ans
+	var msg string
+	lines := strings.Join(permLines(p.kinds), ", ")
+	switch ans {
+	case permGranted:
+		msg = fmt.Sprintf("Pressed Allow: Chrome closed its permission prompt and allowed %s for %s, for the rest of the session.", lines, permissionSite(p.origin))
+	case permDenied:
+		msg = fmt.Sprintf("Pressed Block: Chrome closed its permission prompt and blocked %s for %s, for the rest of the session.", lines, permissionSite(p.origin))
+	default:
+		msg = fmt.Sprintf("Escape: Chrome closed its permission prompt unanswered (%s dismissed: the page may ask again).", lines)
+	}
+	if next != nil && next.focused {
+		msg += " Another request's prompt opened. " + permPromptResult(next)
+	} else if back {
+		msg += " Focus went back to the page."
+	}
+	return report(msg)
+}
+
+// permPromptNVDAKey is chromeUINVDAKey for the permission prompt, with a.mu
+// held: NVDA's report commands report the focused button.
+func permPromptNVDAKey(a *announcer, st *nvdaState, k key, repeats int) (decided, handled bool, msg *string) {
+	const what = "Chrome's permission prompt"
+	return chromeUINVDAKey(k, what, "the prompt", func(cmd reportCommand) string {
+		if modeOf(st) == action.NVDAModeSleep {
+			return "NVDA is asleep: it reported nothing, and " + what + " is still open."
+		}
+		if cmd == reportClipboard {
+			onDemand(st, func() { reportClipboardText(a, repeats) })
+			return "NVDA reported this in " + what + "; nothing changed, and the key didn't reach the page."
+		}
+		p := permPromptOf(st)
+		return nvdaWindowReport(a, nvdaWindow{what: what, title: permTitle(p.origin), fe: permPromptElement(p)}, cmd, repeats)
+	})
+}
+
+// sayPermPromptAgain says the prompt's focused button as focus comes back
+// to it from one of NVDA's own windows (returnToDocument).
+func sayPermPromptAgain(a *announcer, p *permPrompt) {
+	p.last = nil
+	sayPermPrompt(a, p)
+}
+
+// toastNote is what the page sends for a notification shown.
+type toastNote struct {
+	Title  string `json:"title"`
+	Body   string `json:"body"`
+	Origin string `json:"origin"`
+}
+
+// toastShown is the toast binding: Windows shows the notification raw (its
+// JSON) as a toast, which NVDA speaks as Notification.event_alert does:
+// with Report notifications on, as an object on focus, in any of its modes
+// (sleep too: the toast isn't Chrome's), under its speech mode. VoiceOver
+// hears nothing (see the file comment).
+func toastShown(a *announcer, raw string) {
+	var n toastNote
+	if json.Unmarshal([]byte(raw), &n) != nil {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.nvda == nil || !a.nvda.settings.ReportHelpBalloons {
+		return
+	}
+	var said []preset.Announcement
+	for _, t := range toastSpeech(settingsOf(a), tr(a, "window"), n.Title, n.Body, n.Origin) {
+		said = append(said, preset.Announcement{Text: t, NVDA: true})
+	}
+	a.said = speakUtterances(a, 1, said...)
+}
+
+// notificationsJS installs the page side (see the file comment). The
+// answers remembered are in window[Symbol.for('aclio.permissions')], by
+// "<origin> <permission>", which rememberPermission sets (through
+// aclio.setPermission once the script runs, which also fires the change
+// event of the PermissionStatus objects it handed out).
+const notificationsJS = `(() => {
+  const MARK = Symbol.for('aclio.notifications');
+  if (window[MARK]) return;
+  window[MARK] = true;
+  const STORE = Symbol.for('aclio.permissions');
+  const store = () => (window[STORE] ||= {});
+  const origin = location.origin;
+  // Chrome denies a cross-origin frame's request, and an insecure context's.
+  let crossOrigin = false;
+  try { crossOrigin = window.top !== window && window.top.location.origin !== origin; } catch (e) { crossOrigin = true; }
+  const blocked = crossOrigin || !window.isSecureContext || origin === 'null';
+  const state = (kind) => blocked ? 'denied' : (store()[origin + ' ' + kind] || 'default');
+  const statuses = { notifications: [], geolocation: [], camera: [], microphone: [] };
+  window[Symbol.for('aclio.setPermission')] = (k, v) => {
+    store()[k] = v;
+    const [o, kind] = k.split(' ');
+    if (o !== origin || !statuses[kind]) return;
+    for (const ref of statuses[kind]) {
+      const st = ref.deref();
+      if (st) try { st.dispatchEvent(new Event('change')); if (typeof st.onchange === 'function') st.onchange(new Event('change')); } catch (e) {}
+    }
+  };
+  // Requests go to Go one prompt at a time per set of permissions; the same
+  // set asked again while one is pending shares its answer.
+  const pending = new Map();
+  let seq = 0;
+  const call = (name, arg) => {
+    const f = window[name];
+    if (typeof f !== 'function') return Promise.resolve(undefined);
+    try { return Promise.resolve(f(JSON.stringify(arg))); } catch (e) { return Promise.resolve(undefined); }
+  };
+  const ask = (kinds) => {
+    if (blocked) return Promise.resolve('denied');
+    if (kinds.some((k) => state(k) === 'denied')) return Promise.resolve('denied');
+    const open = kinds.filter((k) => state(k) !== 'granted');
+    if (!open.length) return Promise.resolve('granted');
+    const key = open.join(' ');
+    if (pending.has(key)) return pending.get(key).p;
+    const id = Math.random().toString(36).slice(2) + (++seq);
+    const p = call('` + permissionBinding + `', { id, origin, kinds: open }).then((ans) => {
+      pending.delete(key);
+      if (ans === 'granted' || ans === 'denied') for (const k of open) store()[origin + ' ' + k] = ans;
+      return ans === 'granted' || ans === 'denied' ? ans : 'default';
+    });
+    pending.set(key, { id, p });
+    return p;
+  };
+  // A document going away drops its requests: the prompt closes.
+  addEventListener('pagehide', () => {
+    if (!pending.size) return;
+    const cancel = [...pending.values()].map((x) => x.id);
+    call('` + permissionBinding + `', { cancel });
+  });
+  const toast = (title, body) => { call('` + toastBinding + `', { title: String(title), body: body == null ? '' : String(body), origin }); };
+
+  // Notification.
+  const Real = window.Notification;
+  const fire = (target, type) => {
+    const ev = new Event(type);
+    target.dispatchEvent(ev);
+    const h = target['on' + type];
+    if (typeof h === 'function') { try { h.call(target, ev); } catch (e) { setTimeout(() => { throw e; }, 0); } }
+  };
+  class Notification extends EventTarget {
+    constructor(title, options) {
+      super();
+      if (arguments.length < 1) throw new TypeError("Failed to construct 'Notification': 1 argument required, but only 0 present.");
+      const o = options || {};
+      this.title = String(title);
+      this.body = o.body == null ? '' : String(o.body);
+      this.tag = o.tag == null ? '' : String(o.tag);
+      this.icon = o.icon == null ? '' : String(o.icon);
+      this.badge = o.badge == null ? '' : String(o.badge);
+      this.image = o.image == null ? '' : String(o.image);
+      this.dir = o.dir || 'auto';
+      this.lang = o.lang || '';
+      this.data = o.data === undefined ? null : o.data;
+      this.silent = o.silent === undefined ? null : o.silent;
+      this.requireInteraction = !!o.requireInteraction;
+      this.renotify = !!o.renotify;
+      this.timestamp = o.timestamp == null ? Date.now() : o.timestamp;
+      this.actions = [];
+      this.onclick = this.onshow = this.onerror = this.onclose = null;
+      const granted = state('notifications') === 'granted';
+      if (granted) toast(this.title, this.body);
+      setTimeout(() => fire(this, granted ? 'show' : 'error'), 0);
+    }
+    close() { setTimeout(() => fire(this, 'close'), 0); }
+    static get permission() { return state('notifications'); }
+    static get maxActions() { return Real && typeof Real.maxActions === 'number' ? Real.maxActions : 2; }
+    static requestPermission(callback) {
+      return ask(['notifications']).then((ans) => {
+        if (typeof callback === 'function') { try { callback(ans); } catch (e) { setTimeout(() => { throw e; }, 0); } }
+        return ans;
+      });
+    }
+  }
+  Object.defineProperty(window, 'Notification', { value: Notification, writable: true, configurable: true, enumerable: false });
+
+  // ServiceWorkerRegistration.prototype.showNotification.
+  if (window.ServiceWorkerRegistration && ServiceWorkerRegistration.prototype.showNotification) {
+    ServiceWorkerRegistration.prototype.showNotification = function (title, options) {
+      if (arguments.length < 1) return Promise.reject(new TypeError("Failed to execute 'showNotification' on 'ServiceWorkerRegistration': 1 argument required, but only 0 present."));
+      if (state('notifications') !== 'granted') return Promise.reject(new TypeError('No notification permission has been granted for this origin.'));
+      const o = options || {};
+      toast(title, o.body);
+      return Promise.resolve(undefined);
+    };
+    ServiceWorkerRegistration.prototype.getNotifications = function () { return Promise.resolve([]); };
+  }
+
+  // navigator.permissions.query: the state for the four permissions.
+  const NAMES = { notifications: 'notifications', push: 'notifications', geolocation: 'geolocation', camera: 'camera', microphone: 'microphone' };
+  if (window.Permissions && Permissions.prototype.query) {
+    const query = Permissions.prototype.query;
+    Permissions.prototype.query = function (desc) {
+      const kind = desc && NAMES[desc.name];
+      return query.apply(this, arguments).then((st) => {
+        if (!kind) return st;
+        try {
+          Object.defineProperty(st, 'state', { get: () => { const s = state(kind); return s === 'default' ? 'prompt' : s; }, configurable: true });
+          statuses[kind].push(new WeakRef(st));
+        } catch (e) {}
+        return st;
+      });
+    };
+  }
+
+  if (!window.isSecureContext) return; // the browser's own APIs refuse there
+
+  // Geolocation.
+  if (window.Geolocation && navigator.geolocation) {
+    const G = Geolocation.prototype;
+    const get = G.getCurrentPosition, watch = G.watchPosition, clear = G.clearWatch;
+    const denied = (error) => {
+      if (typeof error !== 'function') return;
+      setTimeout(() => error({ code: 1, message: 'User denied Geolocation', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }), 0);
+    };
+    G.getCurrentPosition = function (success, error, options) {
+      ask(['geolocation']).then((ans) => { if (ans === 'granted') get.call(this, success, error, options); else denied(error); });
+    };
+    let ids = 0;
+    const watches = new Map();
+    G.watchPosition = function (success, error, options) {
+      const id = ++ids;
+      watches.set(id, null);
+      ask(['geolocation']).then((ans) => {
+        if (!watches.has(id)) return;
+        if (ans === 'granted') watches.set(id, watch.call(this, success, error, options)); else denied(error);
+      });
+      return id;
+    };
+    G.clearWatch = function (id) {
+      const real = watches.get(id);
+      watches.delete(id);
+      if (real != null) clear.call(this, real);
+    };
+  }
+
+  // getUserMedia: the microphone for audio, the camera for video.
+  if (window.MediaDevices && MediaDevices.prototype.getUserMedia) {
+    const gum = MediaDevices.prototype.getUserMedia;
+    MediaDevices.prototype.getUserMedia = function (constraints) {
+      const kinds = [];
+      if (constraints && constraints.audio) kinds.push('microphone');
+      if (constraints && constraints.video) kinds.push('camera');
+      if (!kinds.length) return gum.apply(this, arguments);
+      return ask(kinds).then((ans) => ans === 'granted' ? gum.call(this, constraints)
+        : Promise.reject(new DOMException(ans === 'denied' ? 'Permission denied' : 'Permission dismissed', 'NotAllowedError')));
+    };
+  }
+})()`

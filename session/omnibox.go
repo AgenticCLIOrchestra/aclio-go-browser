@@ -184,15 +184,32 @@ func sayOmniboxAgain(a *announcer, ob *omnibox) {
 
 // paneCommand runs F6 or Shift+F6 (IDC_FOCUS_NEXT_PANE / PREVIOUS_PANE):
 // with the address bar and the page the only panes, either goes from one
-// to the other.
+// to the other. With Chrome's permission prompt open in the tab (see
+// notifications.go) it is a pane too: F6 goes from the page to the prompt,
+// from the prompt to the address bar, from the address bar to the page,
+// and Shift+F6 the other way round (low confidence in the order).
 func paneCommand(b *Browser, c browserKeyCmd) string {
 	key := "F6"
-	if c.cmd == cmdPrevPane {
+	back := c.cmd == cmdPrevPane
+	if back {
 		key = "Shift+F6"
 	}
-	if omniboxFocused(b) {
+	prompt := permPromptShown(b)
+	switch {
+	case permPromptFocused(b.nvda) && back:
+		leavePermPromptToPage(b)
+		return fmt.Sprintf("Chrome moved focus from its permission prompt back to the page (%s), %s; the prompt is still open (F6 goes back to it).", key, pageName(b.active))
+	case permPromptFocused(b.nvda):
+		return focusOmnibox(b, fmt.Sprintf("moved focus from its permission prompt, still open, to its address bar (%s)", key))
+	case omniboxFocused(b) && back && prompt:
+		leaveOmnibox(b, false)
+		return focusPermPromptPane(b, key)
+	case omniboxFocused(b):
 		leaveOmnibox(b, true)
 		return fmt.Sprintf("Chrome moved focus from its address bar back to the page (%s), %s.", key, pageName(b.active))
+	case !back && prompt:
+		closeChromeUI(b)
+		return focusPermPromptPane(b, key)
 	}
 	return focusOmnibox(b, fmt.Sprintf("focused its address bar (%s)", key))
 }

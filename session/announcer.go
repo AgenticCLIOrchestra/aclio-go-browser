@@ -905,6 +905,11 @@ func StartAnnouncing(b *Browser, lang preset.Language) error {
 	}); err != nil {
 		return fmt.Errorf("session: installing the announcer: %w", err)
 	}
+	// The page's web notifications and Chrome's permission prompts (see
+	// notifications.go).
+	if err := installNotifications(b, a); err != nil {
+		return fmt.Errorf("session: installing the announcer: %w", err)
+	}
 	a.contentLangs = b.contentLangs
 	// The page's JavaScript dialogs are held open for NVDA (see jsdialog.go).
 	b.context.OnDialog(func(d playwright.Dialog) { holdDialog(a, d) })
@@ -1424,6 +1429,7 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 		if f != p.MainFrame() {
 			_, _ = f.Evaluate(announcerJS)
 		}
+		_, _ = f.Evaluate(notificationsJS) // see notifications.go
 	}
 	if _, err := p.Evaluate(`() => window.__aclioAnnouncer.now()`); err != nil {
 		cdp.Detach() //nolint:errcheck

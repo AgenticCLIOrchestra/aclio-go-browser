@@ -301,6 +301,11 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		if chromeMenuOpen(b) {
 			return chromeMenuKey(b, echoKey, result)
 		}
+		// So has Chrome's permission prompt, with focus: F6 and Shift+F6
+		// go round the panes from it (see notifications.go).
+		if permPromptFocused(b.nvda) {
+			return permPromptKey(b, echoKey, result)
+		}
 		if c, ok := browserKey(pressed); ok {
 			return pressBrowserKey(b, c, pressed, echoKey, result)
 		}

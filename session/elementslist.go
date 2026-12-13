@@ -594,6 +594,11 @@ func returnToDocument(a *announcer, buf *vbuf) {
 		sayChromeUIAgain(a, st)
 		return
 	}
+	if permPromptFocused(st) {
+		// Or to Chrome's permission prompt (see notifications.go).
+		sayPermPromptAgain(a, permPromptOf(st))
+		return
+	}
 	if modeOf(st) == action.NVDAModeFocus && a.last != nil {
 		sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), a.last, nil)...)
 		return

@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.278.0] - 2026-12-13
+
+### Added
+- Web notifications and Chrome's permission prompts, as NVDA hears them on Windows (`session/notifications.go`). While a preset announces, a script in every document replaces the page's `Notification` (constructor, `permission`, `requestPermission`), `navigator.permissions.query` (its state for notifications, geolocation, camera and microphone), `ServiceWorkerRegistration.prototype.showNotification`, `navigator.geolocation`'s `getCurrentPosition` / `watchPosition` / `clearWatch` and `navigator.mediaDevices.getUserMedia`. Until now nothing handled them: a page's request settled however Playwright's context did, and the agent heard nothing
+  - The permission prompt: a request opens Chrome's permission bubble, which takes focus, and NVDA reads it as a views dialog ("http: slash slash 127.0.0.1:8080 wants to", "dialog", "Show notifications", "Allow", "button"). Tab and Shift+Tab go between Allow and Block, Enter or Space press the focused one, Escape closes it unanswered (the page's promise settles "default"). F6 and Shift+F6 go round the panes with it while it is open (forward: the page, the prompt, the address bar), so F6 reaches it again. Allow or Block is remembered per origin for the session; requests made while one is open wait for it; cross-origin frames and insecure contexts are denied with no prompt. Allowed geolocation, camera or microphone is granted to the origin (`GrantPermissions`). The strings come from Chromium's `components/permissions` resources (cited from source.chromium.org: the chromium reference holds only `ui/`), medium confidence, in `permissionWords`
+  - The toast: with notifications allowed, each notification is spoken as NVDA speaks a Windows toast (`Toast_win10`, `Notification.event_alert`: `speakObject` with reason FOCUS): its title, "window", then its body ("New message", "window", "Ann: lunch?"), the body only with Report object descriptions on. It is spoken in focus and browse mode and asleep (the toast isn't Chrome's), under the speech mode. The wording is low confidence, in `toastWords`
+  - VoiceOver hears neither the prompt nor the toast, and its keys work on the page as before: a choice made to keep VoiceOver's behaviour unchanged (on a Mac it would read Chrome's bubble and announce the notification). The README and `agent/SCREEN_READER.md` say so
+- `preset.NVDASettings.ReportHelpBalloons` (NVDA's `presentation.reportHelpBalloons`, on by default): off, NVDA says nothing of a notification. The Object Presentation panel's "Report notifications" check box, inert until now, sets it, and the agent is told when a preset turns it off
+- `TestE2ENotifications`, `TestPermissionWords` and `TestToastSpeech`; `TestSettingsPanel` covers the check box
+
+### Removed
+- `preset.NVDAReportHelpBalloons`, the inert setting: it is `NVDASettings.ReportHelpBalloons` now
+
 ## [0.277.1] - 2026-12-13
 
 ### Fixed
