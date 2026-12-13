@@ -1086,7 +1086,13 @@ does nothing, and the action's result says VoiceOver is off.
   "instead a noise indicates this is secure information"; none with typing echo "nothing", nor for deleting or moving
   the caret there, low confidence). Apple names none of them, so which play, and their names, are low confidence. A
   sound is not speech: VO+Z doesn't repeat it, VO+Shift+C doesn't copy it, the punctuation level leaves it alone, and
-  it is never marked cut off nor cuts off speech.
+  it is never marked cut off nor cuts off speech. A preset's `VoiceOverMuteSounds` turns "Mute sound effects" on (off
+  by default): every one of VoiceOver's `(sound: …)` items is left out of its feed, these and the tones the Verbosity
+  "Play Tone" options play (`(sound: link tone)`, `(sound: attribute tone)`, `(sound: status tone)`,
+  `(sound: page loading tone)`, the indentation tones, `(sound: help tag)`, …; Apple doesn't say whether those count as
+  sound effects, low confidence), so VO+ArrowRight past the last item says nothing. VoiceOver's speech and NVDA's
+  sounds and beeps don't change; the three-finger double-tap still mutes VoiceOver's speech alone. An action's result
+  words it the same way: where VoiceOver would play a sound, it says VoiceOver says nothing.
 - **Find commands** (Apple's [VoiceOver commands for finding items](https://support.apple.com/guide/voiceover/cpvokys08/mac)):
   VO+Command and a letter jumps to the next item of a type, with Shift the previous one. X list, T table, J control, G
   graphic, H heading, M heading of the same level as the cursor's, L link, V visited link, P plain text, E misspelled

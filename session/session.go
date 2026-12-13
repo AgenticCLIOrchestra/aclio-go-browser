@@ -125,6 +125,9 @@ type Browser struct {
 	// voiceOverHelpTags is VoiceOver's "When an item has a help tag"
 	// (SetVoiceOverHelpTags).
 	voiceOverHelpTags preset.VoiceOverHelpTags
+	// voiceOverMuteSounds is VoiceOver's "Mute sound effects"
+	// (SetVoiceOverMuteSounds).
+	voiceOverMuteSounds bool
 	// voiceOverLoad is what VoiceOver speaks when a page loads
 	// and while it loads (SetVoiceOverSpeakSummary, SetVoiceOverAutoSpeak,
 	// SetVoiceOverPageLoading).

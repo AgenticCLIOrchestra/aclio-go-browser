@@ -304,6 +304,60 @@ const (
 	voSoundSecureCharacter = "(sound: secure character)"
 )
 
+// SetVoiceOverMuteSounds turns VoiceOver Utility's Sound > "Mute sound
+// effects" on or off for b (preset.Preset's VoiceOverMuteSounds; off by
+// default): "Turn off VoiceOver sound effects. This option doesn't affect
+// VoiceOver speech or the audio of other apps."
+func SetVoiceOverMuteSounds(b *Browser, on bool) {
+	if a := b.announcer; a != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.voMuteSounds = on
+	}
+	b.voiceOverMuteSounds = on
+}
+
+// voSoundPhrase returns unmuted, or muted when the preset mutes VoiceOver's
+// sound effects (VoiceOverMuteSounds): an action's result words what
+// VoiceOver does, and with the sounds muted it plays none.
+func voSoundPhrase(a *announcer, unmuted, muted string) string {
+	if a != nil && a.voMuteSounds {
+		return muted
+	}
+	return unmuted
+}
+
+// voSoundEffect reports whether it is one of VoiceOver's sound effects,
+// which "Mute sound effects" silences: every "(sound: …)" item VoiceOver
+// plays. That takes in the voSound… earcons above and the page loading
+// tone, and also the tones the Verbosity "Play Tone" options play
+// (voLinkTone, voAttributeTone, voDeleteTone, voCapitalTone,
+// voMisspelledTone, voSpacesTone, voIndentTone, voProgressTone,
+// voStatusTone, voRowsTone) and the help tag sound
+// (preset.VoiceOverHelpTagSound): low confidence, as Apple doesn't say
+// whether those are sound effects the setting mutes. NVDA's sounds and
+// beeps are NVDA's items, never VoiceOver's.
+func voSoundEffect(it preset.Announcement) bool {
+	return it.VoiceOver && strings.HasPrefix(it.Text, "(sound: ")
+}
+
+// muteVoiceOverSounds leaves VoiceOver's sound effects (voSoundEffect) out of
+// items, for "Mute sound effects": an item NVDA also says stays NVDA's
+// alone. VoiceOver's speech and NVDA's items don't change.
+func muteVoiceOverSounds(items []preset.Announcement) []preset.Announcement {
+	out := make([]preset.Announcement, 0, len(items))
+	for _, it := range items {
+		if voSoundEffect(it) {
+			if !it.NVDA {
+				continue
+			}
+			it.VoiceOver, it.VoiceOverCutOff = false, false
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
 // voRotorList is one of the rotor's lists, shown whenever the Web Rotor
 // setting includes it, even with no item on the page (VoiceOver's "No items
 // in, Articles menu."). match is given a buffer node's field; text
@@ -1475,7 +1529,7 @@ func voWebJump(a *announcer, list preset.VoiceOverRotorList, what string, forwar
 	it, ok := voNext(a, buf, items, forward)
 	if !ok {
 		sayVO(a, voSoundNotFound)
-		return handled(fmt.Sprintf("VoiceOver found no %s %s from its cursor (it plays a sound and says nothing): its cursor stayed, and the key reached neither NVDA nor the page.", dir, what))
+		return handled(fmt.Sprintf("VoiceOver found no %s %s from its cursor (%s): its cursor stayed, and the key reached neither NVDA nor the page.", dir, what, voSoundPhrase(a, "it plays a sound and says nothing", "it says nothing")))
 	}
 	if err := voJump(a, buf, it); err != nil {
 		return true, nil, err
@@ -1578,9 +1632,9 @@ func voWebSpotKey(a *announcer, which string) (bool, *string, error) {
 	if !ok {
 		sayVO(a, voSoundNotFound)
 		if len(items) == 0 {
-			return handled("This page has no web spots (VO+Command+Shift+} sets one on the item in VoiceOver's cursor): VoiceOver plays a sound and says nothing, its cursor stayed.")
+			return handled("This page has no web spots (VO+Command+Shift+} sets one on the item in VoiceOver's cursor): " + voSoundPhrase(a, "VoiceOver plays a sound and says nothing", "VoiceOver says nothing") + ", its cursor stayed.")
 		}
-		return handled(fmt.Sprintf("VoiceOver found no %s web spot from its cursor (it plays a sound and says nothing): its cursor stayed, and the key reached neither NVDA nor the page.", dir))
+		return handled(fmt.Sprintf("VoiceOver found no %s web spot from its cursor (%s): its cursor stayed, and the key reached neither NVDA nor the page.", dir, voSoundPhrase(a, "it plays a sound and says nothing", "it says nothing")))
 	}
 	if err := voJump(a, buf, it); err != nil {
 		return true, nil, err
@@ -1916,7 +1970,7 @@ func voSingleKey(a *announcer, k key) (bool, *string, error) {
 			}
 		}
 		ok, msg, err := voJumpWith(a, buf, voCursorNode(a, buf), forward, match)
-		voNotFoundMsg(msg, forward, def.what)
+		voNotFoundMsg(a, msg, forward, def.what)
 		return ok, msg, err
 	}
 	if _, ok := voFindKeys[name]; ok {
@@ -2052,7 +2106,7 @@ func voFindText(a *announcer, forward bool) (bool, *string, error) {
 		}
 		return strings.Contains(strings.ToLower(voNodeText(buf, n)), want)
 	})
-	if msg != nil && *msg == voNotFound {
+	if msg != nil && voIsNotFound(*msg) {
 		*msg = fmt.Sprintf("VoiceOver found no more %q from its cursor.", a.vo.find)
 	}
 	return ok, msg, err
@@ -2148,24 +2202,31 @@ func voFind(a *announcer, name string, forward bool) (bool, *string, error) {
 		return true, &msg, nil
 	}
 	ok, msg, err := voJumpWith(a, buf, cur, forward, match)
-	voNotFoundMsg(msg, forward, voFindKeys[name].what)
+	voNotFoundMsg(a, msg, forward, voFindKeys[name].what)
 	return ok, msg, err
 }
 
 // voNotFoundMsg words a jump's not-found result for what, in place.
-func voNotFoundMsg(msg *string, forward bool, what string) {
-	if msg == nil || *msg != voNotFound {
+func voNotFoundMsg(a *announcer, msg *string, forward bool, what string) {
+	if msg == nil || !voIsNotFound(*msg) {
 		return
 	}
 	dir := "next"
 	if !forward {
 		dir = "previous"
 	}
-	*msg = fmt.Sprintf("VoiceOver found no %s %s (it plays a sound and says nothing).", dir, what)
+	*msg = fmt.Sprintf("VoiceOver found no %s %s (%s).", dir, what, voSoundPhrase(a, "it plays a sound and says nothing", "it says nothing"))
 }
 
-// voNotFound is voJumpWith's result when nothing matched.
-const voNotFound = "VoiceOver found nothing more (it plays a sound and says nothing)."
+const (
+	// voNotFound is voJumpWith's result when nothing matched.
+	voNotFound = "VoiceOver found nothing more (it plays a sound and says nothing)."
+	// voNotFoundMuted is the same result with "Mute sound effects" on.
+	voNotFoundMuted = "VoiceOver found nothing more (it says nothing)."
+)
+
+// voIsNotFound reports whether s is voJumpWith's not-found result, muted or not.
+func voIsNotFound(s string) bool { return s == voNotFound || s == voNotFoundMuted }
 
 // voJumpWith moves the VoiceOver cursor from cur to the next (previous) node
 // match takes and says it, or records voSoundNotFound.
@@ -2197,7 +2258,7 @@ func voJumpWith(a *announcer, buf *vbuf, cur int, forward bool, match func(int) 
 	}
 	if found < 0 {
 		sayVO(a, voSoundNotFound)
-		msg := voNotFound
+		msg := voSoundPhrase(a, voNotFound, voNotFoundMuted)
 		return true, &msg, nil
 	}
 	voMoveTo(a, buf, found)
@@ -3209,7 +3270,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		if pos < 0 || next < 0 || next >= len(level) {
 			sayVO(a, voSoundBoundary)
-			return msg("The VoiceOver cursor is at the edge of the math it is interacting with: it didn't move (VoiceOver plays its boundary sound; VO+Shift+ArrowUp stops interacting). " + voHandled)
+			return msg("The VoiceOver cursor is at the edge of the math it is interacting with: it didn't move (" + voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing") + "; VO+Shift+ArrowUp stops interacting). " + voHandled)
 		}
 		if err := moveTo(level[next]); err != nil {
 			return nil, err
@@ -3267,7 +3328,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			// Allow cursor wrapping (vonav.go): on to the first / last item.
 			if next = voWrapTo(a, len(all), k.base == "ArrowRight"); next < 0 {
 				sayVO(a, voSoundBoundary)
-				return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item of the web page: it didn't move (VoiceOver plays its boundary sound). %s", edge, voHandled))
+				return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item of the web page: it didn't move (%s). %s", edge, voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing"), voHandled))
 			}
 			wrapped = fmt.Sprintf("The VoiceOver cursor was at the %s item of the web page: it wrapped around (cursor wrapping is on). ", edge)
 		}
@@ -3312,7 +3373,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			// Allow cursor wrapping (vonav.go): on to the first / last item here.
 			if next = voWrapTo(a, len(level), k.base == "ArrowRight"); next < 0 {
 				sayVO(a, voSoundBoundary)
-				return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item here: it didn't move (VoiceOver plays its boundary sound). %s", edge, voHandled))
+				return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item here: it didn't move (%s). %s", edge, voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing"), voHandled))
 			}
 			wrapped = fmt.Sprintf("The VoiceOver cursor was at the %s item here: it wrapped around (cursor wrapping is on). ", edge)
 		}
@@ -3488,7 +3549,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		dir := map[bool]string{true: "next", false: "previous"}[forward]
 		if !ok {
 			sayVO(a, voSoundNotFound)
-			return msg(fmt.Sprintf("There is no %s sentence in the web page: VoiceOver plays a sound and says nothing, its cursor stayed. %s", dir, voHandled))
+			return msg(fmt.Sprintf("There is no %s sentence in the web page: %s, its cursor stayed. %s", dir, voSoundPhrase(a, "VoiceOver plays a sound and says nothing", "VoiceOver says nothing"), voHandled))
 		}
 		sayVO(a, said)
 		return msg(fmt.Sprintf("VoiceOver read the %s sentence (past the paragraph's last, its cursor moves on to the next item outside it). %s", dir, voHandled))
@@ -3500,7 +3561,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		dir := map[bool]string{true: "next", false: "previous"}[forward]
 		if !ok {
 			sayVO(a, voSoundBoundary)
-			return msg(fmt.Sprintf("There is no %s paragraph in the web page: the VoiceOver cursor didn't move (VoiceOver plays its boundary sound). %s", dir, voHandled))
+			return msg(fmt.Sprintf("There is no %s paragraph in the web page: the VoiceOver cursor didn't move (%s). %s", dir, voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing"), voHandled))
 		}
 		voSetItem(cur, t, n)
 		cur.cell = voCellPlace(a, t, n)
@@ -3567,7 +3628,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		n, ok, wrapped := voGroupingVertical(a, t, voDropFlatGroups(t, voFlatGrouped(t, t.root, nil, tableGrouped)), item, down)
 		if !ok {
 			sayVO(a, voSoundBoundary)
-			return msg(fmt.Sprintf("There is no group %s the VoiceOver cursor on the screen: it didn't move (VoiceOver plays its boundary sound). %s", dir, voHandled))
+			return msg(fmt.Sprintf("There is no group %s the VoiceOver cursor on the screen: it didn't move (%s). %s", dir, voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing"), voHandled))
 		}
 		if err := moveTo(n); err != nil {
 			return nil, err
@@ -3601,7 +3662,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		// AXLinkedUIElements.
 		if el < 0 {
 			sayVO(a, voSoundNotFound)
-			return msg("The VoiceOver cursor isn't on an item: there is no linked item to jump to (VoiceOver plays a sound and says nothing). " + voHandled)
+			return msg("The VoiceOver cursor isn't on an item: there is no linked item to jump to (" + voSoundPhrase(a, "VoiceOver plays a sound and says nothing", "VoiceOver says nothing") + "). " + voHandled)
 		}
 		target, err := voLinkedItem(a, t, el, all)
 		if err != nil {
@@ -3609,7 +3670,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		}
 		if target < 0 {
 			sayVO(a, voSoundNotFound)
-			return msg("The item under the VoiceOver cursor has no linked item (no aria-controls or aria-flowto target, in-page link target or radio group): VoiceOver plays a sound and says nothing, its cursor stayed. " + voHandled)
+			return msg("The item under the VoiceOver cursor has no linked item (no aria-controls or aria-flowto target, in-page link target or radio group): " + voSoundPhrase(a, "VoiceOver plays a sound and says nothing", "VoiceOver says nothing") + ", its cursor stayed. " + voHandled)
 		}
 		if err := moveTo(target); err != nil {
 			return nil, err
@@ -5632,7 +5693,7 @@ func voReportKey(a *announcer, k key) (*string, bool, error) {
 		}
 		if strings.TrimSpace(s) == "" {
 			sayVO(a, voSoundNotFound)
-			return handled("Nothing is selected: VoiceOver plays a sound and says nothing" + unchanged)
+			return handled("Nothing is selected: " + voSoundPhrase(a, "VoiceOver plays a sound and says nothing", "VoiceOver says nothing") + unchanged)
 		}
 		sayVO(a, s)
 		return handled("VoiceOver read the selected text" + unchanged)

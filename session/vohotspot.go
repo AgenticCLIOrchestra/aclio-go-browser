@@ -217,9 +217,9 @@ func voHotSpotKey(a *announcer, d int, shift, cmd bool) (bool, *string, error) {
 	if !ok {
 		sayVO(a, voSoundNotFound)
 		if spot.backend == 0 {
-			return handled(fmt.Sprintf("This page has no hot spot %d (VO+Shift+%d sets it on the item in VoiceOver's cursor): VoiceOver plays a sound and says nothing, its cursor stayed.", d, d) + reached)
+			return handled(fmt.Sprintf("This page has no hot spot %d (VO+Shift+%d sets it on the item in VoiceOver's cursor): %s, its cursor stayed.", d, d, voSoundPhrase(a, "VoiceOver plays a sound and says nothing", "VoiceOver says nothing")) + reached)
 		}
-		return handled(fmt.Sprintf("Hot spot %d's item is no longer on the page (or outside the open dialog): VoiceOver plays a sound and says nothing, its cursor stayed.", d) + reached)
+		return handled(fmt.Sprintf("Hot spot %d's item is no longer on the page (or outside the open dialog): %s, its cursor stayed.", d, voSoundPhrase(a, "VoiceOver plays a sound and says nothing", "VoiceOver says nothing")) + reached)
 	}
 	switch {
 	case cmd && shift: // toggle watching
@@ -348,7 +348,7 @@ func voOpenHotSpotChooser(a *announcer) (bool, *string, error) {
 	items, _ := voHotSpotsInOrder(a, buf)
 	if len(items) == 0 {
 		sayVO(a, voSoundNotFound)
-		return handled("This page has no hot spots (VO+Shift+1 … 0 sets one on the item in VoiceOver's cursor): VoiceOver plays a sound and says nothing, and its Hot Spot Chooser didn't open. The key reached neither NVDA nor the page.")
+		return handled("This page has no hot spots (VO+Shift+1 … 0 sets one on the item in VoiceOver's cursor): " + voSoundPhrase(a, "VoiceOver plays a sound and says nothing", "VoiceOver says nothing") + ", and its Hot Spot Chooser didn't open. The key reached neither NVDA nor the page.")
 	}
 	name := voWords["hotSpotChooser"]
 	m := &voMenu{chooser: true, buf: buf, url: a.page.URL(), lists: []voList{{name: name, items: items}}}
@@ -385,9 +385,9 @@ func voSpotKey(a *announcer, which string) (bool, *string, error) {
 	if !ok {
 		sayVO(a, voSoundNotFound)
 		if len(items) == 0 {
-			return handled(none + ": VoiceOver plays a sound and says nothing, its cursor stayed. The key reached neither NVDA nor the page.")
+			return handled(none + ": " + voSoundPhrase(a, "VoiceOver plays a sound and says nothing", "VoiceOver says nothing") + ", its cursor stayed. The key reached neither NVDA nor the page.")
 		}
-		return handled(fmt.Sprintf("VoiceOver found no %s %s from its cursor (it plays a sound and says nothing): its cursor stayed, and the key reached neither NVDA nor the page.", dir, what))
+		return handled(fmt.Sprintf("VoiceOver found no %s %s from its cursor (%s): its cursor stayed, and the key reached neither NVDA nor the page.", dir, what, voSoundPhrase(a, "it plays a sound and says nothing", "it says nothing")))
 	}
 	if err := voJump(a, buf, it); err != nil {
 		return true, nil, err

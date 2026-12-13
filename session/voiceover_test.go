@@ -1614,6 +1614,72 @@ func TestCutOffVOSkipsSounds(t *testing.T) {
 	}
 }
 
+// "Mute sound effects" leaves VoiceOver's sounds (a boundary or not found
+// sound, a Play Tone tone, alone or standing in its text) out of the feed;
+// off, they stay. VoiceOver's speech and NVDA's sounds and beeps stay
+// either way.
+func TestMuteVOSounds(t *testing.T) {
+	items := func() []preset.Announcement {
+		return []preset.Announcement{
+			{Text: voSoundBoundary, VoiceOver: true},
+			{Text: "Apples", VoiceOver: true},
+			{Text: voSoundNotFound, VoiceOver: true},
+			{Text: voStatusTone, VoiceOver: true},
+			{Text: voLinkTone + " Home", VoiceOver: true},
+			{Text: "(sound: progress beep 40%)", NVDA: true},
+			{Text: "(beep)", NVDA: true},
+		}
+	}
+	vo := func(said []preset.Announcement) []string {
+		var out []string
+		for _, it := range said {
+			if it.VoiceOver {
+				out = append(out, it.Text)
+			}
+		}
+		return out
+	}
+	nvda := func(said []preset.Announcement) []string {
+		var out []string
+		for _, it := range said {
+			if it.NVDA {
+				out = append(out, it.Text)
+			}
+		}
+		return out
+	}
+	wantNVDA := []string{"(sound: progress beep 40%)", "(beep)"}
+
+	a := &announcer{}
+	off := appendSaid(a, items()...)
+	if got := vo(off); !slices.Contains(got, voSoundBoundary) || !slices.Contains(got, voSoundNotFound) ||
+		!slices.Contains(got, voStatusTone) || !slices.Contains(got, voLinkTone) || !slices.Contains(got, "Apples") {
+		t.Errorf("unmuted VoiceOver said %q, want its sounds and tones", got)
+	}
+	if got := nvda(off); !slices.Equal(got, wantNVDA) {
+		t.Errorf("unmuted NVDA said %q, want %q", got, wantNVDA)
+	}
+
+	a = &announcer{voMuteSounds: true}
+	on := appendSaid(a, items()...)
+	got := vo(on)
+	for _, s := range got {
+		if strings.HasPrefix(s, "(sound: ") {
+			t.Errorf("muted VoiceOver said %q, want no sounds: %q", s, got)
+		}
+	}
+	if !slices.Contains(got, "Apples") || !slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, "Home") }) {
+		t.Errorf("muted VoiceOver said %q, want its speech", got)
+	}
+	if got := nvda(on); !slices.Equal(got, wantNVDA) {
+		t.Errorf("muted NVDA said %q, want %q", got, wantNVDA)
+	}
+	// A sound both readers have stays NVDA's alone.
+	if got := muteVoiceOverSounds([]preset.Announcement{{Text: "(sound: x)", VoiceOver: true, NVDA: true}}); len(got) != 1 || got[0].VoiceOver || !got[0].NVDA {
+		t.Errorf("shared sound muted to %+v", got)
+	}
+}
+
 // voTreeIDs are the ids of tr's nodes ns.
 func voTreeIDs(tr *voTree, ns []int) []string {
 	var out []string
@@ -1799,5 +1865,14 @@ func TestVoFindFieldKeys(t *testing.T) {
 	press("Escape")
 	if a.vo.findOpen || a.vo.find != "two" {
 		t.Errorf("Escape: open %v, last search %q", a.vo.findOpen, a.vo.find)
+	}
+}
+
+func TestVoSoundPhrase(t *testing.T) {
+	if got := voSoundPhrase(&announcer{}, "plays", "says nothing"); got != "plays" {
+		t.Errorf("unmuted: %q", got)
+	}
+	if got := voSoundPhrase(&announcer{voMuteSounds: true}, "plays", "says nothing"); got != "says nothing" {
+		t.Errorf("muted: %q", got)
 	}
 }

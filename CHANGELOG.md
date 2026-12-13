@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.281.0] - 2026-12-13
+
+### Added
+- VoiceOver Utility's Sound > "Mute sound effects" ("Turn off VoiceOver sound effects. This option doesn't affect VoiceOver speech or the audio of other apps", Apple's VoiceOver User Guide; off by default), as `preset.Preset.VoiceOverMuteSounds` and `session.SetVoiceOverMuteSounds`, applied by `run.go` with the other VoiceOver settings. On, every one of VoiceOver's `(sound: …)` items is left out of its feed (`muteVoiceOverSounds`, in `speakUtterances` after `speakVoiceOverSymbols` splits the tones standing in a text item): the boundary, not found, blank area, interact, stop interacting and secure character sounds, the page loading tone, and the tones the Verbosity "Play Tone" options play (link, attribute, delete, capital, misspelled, spaces, indentation, status, progress, rows) and the "speak notification" help tag sound. Apple doesn't say whether the tones count as sound effects: low confidence, kept in one place (`voSoundEffect`). VoiceOver's speech, NVDA's sounds and beeps, and the three-finger double-tap mute (speech only) don't change; action results say "VoiceOver says nothing" where they would name a sound (`voSoundPhrase`)
+- The agent's prompt says when a preset mutes VoiceOver's sound effects; the README's "Sounds" bullet describes the setting
+- `TestMuteVOSounds`, `TestVoiceOverMuteSoundsInPrompt`; a "sound effects muted" case in `TestE2EVoiceOverNavigationSettings` (VO+ArrowRight past the last item says nothing); `TestValidateCustom` sets the switch
+
 ## [0.280.0] - 2026-12-13
 
 ### Added
@@ -3580,6 +3587,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.281.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.280.0...v0.281.0
 [0.280.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.279.0...v0.280.0
 [0.279.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.278.0...v0.279.0
 [0.278.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.277.1...v0.278.0

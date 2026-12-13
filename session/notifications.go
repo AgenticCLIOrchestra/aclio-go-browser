@@ -1048,7 +1048,7 @@ func permPromptVOKey(b *Browser, key string) (*string, error) {
 			if i >= len(items) {
 				edge = "end"
 			}
-			return say(fmt.Sprintf("VoiceOver's cursor is at the %s of %s: it stayed, and VoiceOver played its boundary sound.", edge, what))
+			return say(fmt.Sprintf("VoiceOver's cursor is at the %s of %s: it stayed, and %s.", edge, what, voSoundPhrase(a, "VoiceOver played its boundary sound", "VoiceOver played nothing")))
 		}
 		p.voCursor = i
 		it := items[i]

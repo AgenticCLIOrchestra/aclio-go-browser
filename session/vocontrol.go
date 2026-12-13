@@ -361,7 +361,7 @@ func voTextStep(a *announcer, t *voTree, el int, cur *voCursor, base string) (*s
 	boundary := func() (*string, bool, error) {
 		sayVO(a, voSoundBoundary)
 		edge := map[bool]string{true: "end", false: "start"}[forward]
-		return handled("There is no " + dir + " " + unit + " in the text field (VoiceOver is at the " + edge + " of its text): VoiceOver plays its boundary sound, and its position stayed. " + voHandled)
+		return handled("There is no " + dir + " " + unit + " in the text field (VoiceOver is at the " + edge + " of its text): " + voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing") + ", and its position stayed. " + voHandled)
 	}
 	if unit == "word" {
 		words := voWordSpans(ft.text)

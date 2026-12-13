@@ -94,6 +94,11 @@ func TestE2EVoiceOverNavigationSettings(t *testing.T) {
 		{"VO+Shift+End", []string{"End"}},
 		{"VO+ArrowRight", []string{voSoundBoundary}},
 	})
+	// Sound > "Mute sound effects": the boundary sound isn't played.
+	run("no cursor wrapping, sound effects muted", func(b *Browser) { SetVoiceOverMuteSounds(b, true) }, []step{
+		{"VO+Shift+End", []string{"End"}},
+		{"VO+ArrowRight", []string{}},
+	})
 	run("skip redundant labels", func(b *Browser) { SetVoiceOverSkipRedundantLabels(b, true) }, []step{
 		{"VO+Shift+End", []string{"End"}},
 		{"VO+ArrowLeft", []string{"Email", "edit text"}}, // "End" said last: the name stays

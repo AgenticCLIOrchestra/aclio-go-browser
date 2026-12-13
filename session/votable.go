@@ -377,7 +377,7 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 		}
 		if target < 0 {
 			sayVO(a, voSoundNotFound)
-			return handled("VoiceOver found no sort button in a column header of the VoiceOver cursor's column (it plays a sound and says nothing): its cursor stayed. " + voHandled)
+			return handled("VoiceOver found no sort button in a column header of the VoiceOver cursor's column (" + voSoundPhrase(a, "it plays a sound and says nothing", "it says nothing") + "): its cursor stayed. " + voHandled)
 		}
 		voInTableBeforeFocus(a, t, target)
 		err := moveTo(target)
@@ -400,7 +400,7 @@ func voTableKey(a *announcer, t *voTree, k key, item int, stack []int, cur *voCu
 	move := func(j int, edge string) (*string, bool, error) {
 		if j < 0 {
 			sayVO(a, voSoundBoundary)
-			return handled("The VoiceOver cursor is at " + edge + ": it didn't move (VoiceOver plays its boundary sound). " + voHandled)
+			return handled("The VoiceOver cursor is at " + edge + ": it didn't move (" + voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing") + "). " + voHandled)
 		}
 		if err := moveTo(g.cells[j].node); err != nil {
 			return nil, true, err
