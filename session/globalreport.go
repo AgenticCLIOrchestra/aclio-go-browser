@@ -226,6 +226,13 @@ func reviewCurrentSymbol(a *announcer, buf *vbuf, l, off, repeats int) (shown bo
 			}
 		}
 	}
+	return symbolReplacement(a, char, code, repeats)
+}
+
+// symbolReplacement says char's symbol replacement in language code (""
+// for the synthesizer's), or shows it in a browseable message when pressed
+// again (repeats); it reports whether it did.
+func symbolReplacement(a *announcer, char, code string, repeats int) (shown bool) {
 	if code == "" {
 		code = synthLanguage // speech.getCurrentLanguage(): the synthesizer's
 	}

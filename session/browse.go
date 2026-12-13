@@ -82,6 +82,9 @@ type nvdaState struct {
 	nav         int
 	reviewStale bool
 	mark        *reviewMark
+	// winNav is the navigator object and review cursor in a window outside
+	// the page (see winreview.go).
+	winNav winNavState
 	// lastKey is the gestureID of the key NVDA was given last: the same key
 	// again is a repeated press, and repeats counts them
 	// (getLastScriptRepeatCount: 0 for the first press, 1 for the second, …).
@@ -1696,6 +1699,16 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 				}
 			}()
 		}
+	}
+	// The review cursor and object navigation, global commands, in NVDA's
+	// own windows and Chrome's UI as on the page (see winreview.go). A click
+	// that pressed a control (NVDA+NumpadEnter) leaves the window its key.
+	if msg, press, ok, err := windowNVDAKey(a, st, k, repeats); err != nil {
+		return true, nil, err
+	} else if ok && press == "" {
+		return handled(msg)
+	} else if ok {
+		k, pressed = parseKey(press), parseKey(press)
 	}
 	// NVDA's menu (NVDA+N), its Exit dialog (NVDA+Q) and its "Factory
 	// Defaults Restored" message box have the keys while one is open, over

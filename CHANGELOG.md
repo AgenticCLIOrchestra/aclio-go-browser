@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.279.0] - 2026-12-13
+
+### Added
+- NVDA's review cursor and object navigation outside the page (`session/winreview.go`). NVDA's `script_review_*`, `script_navigatorObject_*`, `script_review_activate` and `script_navigatorObject_moveFocus` are global commands tied to no browse mode document, so they work in any foreground window; until now the simulation answered them "not simulated" everywhere but the page (`jsDialogKeyLocked`, `jsDialogReport`, `chromeUINVDAKey`, `elementsListKey`, and NVDA's windows, which kept only `windowGlobalKeys`). Each window now has an object tree for the navigator, its objects spoken as the page's are (`preset.AnnounceNVDA` moving to one, `preset.NVDAReportFocus` for NVDA+Numpad5):
+  - a JavaScript dialog or the Open dialog: the dialog, its static text (the message, not in a prompt; the "File not found" box's) and its controls, as NVDA+B reads them. From OK in a `confirm()`, NVDA+Numpad8 says "<site> says", "dialog", "Delete?", NVDA+Numpad2 goes to the message, which Numpad7 / 8 / 9 read
+  - NVDA's own windows (message windows, Log Viewer, Elements List, settings dialog and its message boxes, Find dialog and "0 matches" box, menu, Exit dialog, "Factory Defaults Restored" box, screen curtain warning), as `foreground.go` reads them
+  - Chrome's UI: Chrome's window ("<title> - Google Chrome", "window") with its tool bar and address bar, the find bar's field while open, and its client pane with the page's document; Chrome's context menu and permission prompt as popups of their own
+  - Object review reads the navigator object's text (`NVDAObjectTextInfo`'s `basicText`, a field's own text from its caret); document review falls back to it and NVDA+Numpad7 / 1 skip it, as `review.getPositionForCurrentMode` and `nextMode` do without a tree interceptor; screen review is blank. The navigator follows focus between the window's controls (`followFocus`), and goes back to the page's focus when the window closes. NVDA+NumpadEnter says "Activate" and clicks the object, which focuses a control and presses a button, check box, radio button or menu item; NVDA+Shift+NumpadMinus focuses it; NVDA+Shift+F says "No formatting information"; NVDA+F9 / F10 mark and copy ("Can't select text, press twice to copy"); NVDA+Alt+Home / End go to the focused field's selection. NVDA+B in these windows now moves the navigator object to each object read
+- Object navigation above the page's document: NVDA+Numpad8 from the document goes on to Chrome's client pane (simple review mode off) and its window, whose children are the tool bar (with the address bar) and the client pane; "No containing object" at the window (the desktop isn't simulated). The README no longer says Chrome's window objects aren't simulated
+- NVDA's roles `window` and `pane` in the preset (Role.WINDOW, Role.PANE; PANE among `silentRolesOnFocus`)
+- New cases in `TestE2EJavaScriptDialogs`, `TestE2EFileChooser`, `TestE2EElementsList`, `TestE2EAddressBar` and `TestE2EChromeFindBar`
+- VoiceOver is unchanged: these are NVDA keys VoiceOver never hears, and its cursor in JavaScript dialogs (`jsDialogVOKey`) is as it was
+
 ## [0.278.0] - 2026-12-13
 
 ### Added

@@ -228,6 +228,55 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 		t.Errorf("prompt, Escape: %v, want null", r)
 	}
 
+	// The review cursor and object navigation over the confirm's objects
+	// (NVDA's global commands): object review reads OK's text, NVDA+Numpad8
+	// goes up to the dialog, whose text is its name and message, NVDA+Numpad2
+	// down to its static text, the message, which the review cursor reads;
+	// NVDA+Numpad6 on to its buttons. NVDA+NumpadEnter on Cancel clicks it:
+	// "Activate", focus lands on it, and it cancels the dialog.
+	browseStep(t, b, click("#c"))
+	for _, step := range []struct {
+		key  string
+		nvda []string
+	}{
+		{"Numpad8", []string{"OK"}},
+		{"NVDA+Numpad8", []string{title, "dialog", "Delete?"}},
+		{"NVDA+Numpad8", []string{"No containing object"}},
+		{"Numpad8", []string{title + " Delete?"}},
+		{"NVDA+Numpad2", []string{"Delete?"}},
+		{"Numpad7", []string{"Top", "Delete?"}},
+		{"Numpad8", []string{"Delete?"}},
+		{"Numpad9", []string{"Bottom", "Delete?"}},
+		{"Numpad6", []string{"Bottom", "Delete?"}},
+		{"Numpad1", []string{"Left", "D"}},
+		{"Numpad3", []string{"e"}},
+		{"NVDA+Numpad5", []string{"Delete?"}},
+		{"NVDA+Numpad4", []string{"No previous"}},
+		{"NVDA+Numpad6", []string{"OK", "button"}},
+		{"NVDA+Numpad6", []string{"Cancel", "button"}},
+		{"NVDA+Numpad6", []string{"No next"}},
+		{"NVDA+Numpad2", []string{"No objects inside"}},
+		{"NVDA+NumpadSubtract", []string{"Move to focus", "OK", "button"}},
+		{"NVDA+Numpad7", []string{"Screen review", "blank"}},
+		{"NVDA+Numpad7", []string{"No next review mode"}},
+		{"NVDA+Numpad1", []string{"Object review", "OK"}},
+		{"NVDA+Numpad6", []string{"Cancel", "button"}},
+	} {
+		if nvda, _, results := browseStep(t, b, press(step.key)); !reflect.DeepEqual(nvda, step.nvda) || !dialogOpen(gateOf(b)) {
+			t.Errorf("%s in the confirm: NVDA %q, want %q (results %q)", step.key, nvda, step.nvda, results)
+		}
+	}
+	if nvda, _, results := browseStep(t, b, press("NVDA+NumpadEnter")); len(nvda) < 3 || !reflect.DeepEqual(nvda[:3], []string{"Activate", "Cancel", "button"}) || len(results) != 1 || !strings.Contains(results[0], "dismissed") {
+		t.Errorf("NVDA+NumpadEnter on the confirm's Cancel: NVDA %q, results %q", nvda, results)
+	}
+	if r := result(); r != false || dialogOpen(gateOf(b)) {
+		t.Errorf("confirm, activated Cancel: %v, open %v", r, dialogOpen(gateOf(b)))
+	}
+	// Back on the page, the navigator object follows focus there.
+	if nvda, _, _ := browseStep(t, b, press("NVDA+Numpad5")); len(nvda) == 0 || nvda[0] != "Delete" {
+		t.Errorf("NVDA+Numpad5 after the confirm: NVDA %q", nvda)
+	}
+
 	// While it is open, an action on the page fails rather than hang.
 	browseStep(t, b, click("#a"))
 	if d := Perform(b, []action.Action{click("#c")}); d[0].Succeeded {

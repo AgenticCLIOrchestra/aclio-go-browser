@@ -237,7 +237,10 @@ press Enter to go there: a full http(s) address or about:blank (never one
 relative to the page, as in Chrome; anything else would be a search, which
 isn't simulated). Escape puts the page's address back; Escape again, or F6 (or
 Shift+F6), returns to the page, which NVDA reads as focus coming back to the
-document. While you are in the address bar, NVDA's browse mode keys and
+document. In the address bar the review keys read it (Numpad8 the
+address), and NVDA+Numpad8 goes up to Chrome's tool bar and window
+("<title> - Google Chrome", "window"); from the page's document too, NVDA+Numpad8
+reaches Chrome's window, the top ("No containing object" above it). While you are in the address bar, NVDA's browse mode keys and
 quick navigation keys don't work (it is not part of the page), and the page
 gets none of your keys. Control+T opens a new tab with focus in its empty
 address bar ("Address and search bar", "edit", "blank"), Control+Shift+T
@@ -561,17 +564,20 @@ arrow the focused field's text and NVDA+Shift+Up arrow its selection, and
 NVDA+X, NVDA+S, NVDA+F12, the setting keys (NVDA+2 to 7, P, U, M),
 NVDA+Control+C and NVDA+Control+R work as anywhere (NVDA+X pressed twice,
 which would open a message window over the dialog, isn't simulated
-there). NVDA+Space and the browse mode keys do nothing there. The Result
+there). NVDA+Space and the browse mode keys do nothing there. The review
+cursor and object navigation (the numpad keys) work there over the window's
+objects, as in a JavaScript dialog: NVDA+Numpad8 the window, NVDA+Numpad2 and
+NVDA+Numpad6 its groupings and controls, NVDA+NumpadMinus back to focus. The Result
 document of NVDA+R (below) is not one.
 
 NVDA+B reads every object of the active window, as a say all: in NVDA's own
 windows, a JavaScript dialog or the Open dialog, the window and then its
 controls in order (a message box's text, then its buttons), as a blind user
 reads a whole dialog; on a page, the page's document and its objects in
-order (Chrome's own toolbars and tabs aren't simulated); in focus mode the
+order (Chrome's own toolbars and tabs aren't read); in focus mode the
 document is read with its text, its first line or "selected …" for a
 selection, as when focus comes back to it. It speaks in
-on-demand speech mode too. On a page NVDA's navigator object moves along, so
+on-demand speech mode too. NVDA's navigator object moves along, so
 NVDA+Numpad5 afterwards says the last object read. Like any say all, the next
 key in the same batch cuts it off, and in off or beeps speech mode it stalls
 after the first object (silent, or one beep). VoiceOver hears none of it.
@@ -680,7 +686,12 @@ says", "dialog", "Delete?", "OK", "button"), and the action that opened it
 says a dialog is open. Until it closes the page is frozen and the dialog
 keeps every key: Tab and Shift+Tab move between its controls, Enter or Space
 presses the focused button, Escape cancels, and in `prompt()` you type the
-answer (Enter is OK). Any other action on the page fails meanwhile. When it
+answer (Enter is OK). Any other action on the page fails meanwhile. NVDA's review
+cursor and object navigation work in it as anywhere: if focus skipped the
+message, NVDA+Numpad8 goes up to the dialog ("example.com says", "dialog",
+"Delete?"), NVDA+Numpad2 down to its message, which Numpad7 / 8 / 9 read,
+and NVDA+Numpad6 on to its buttons; NVDA+NumpadEnter presses the button the
+navigator is on. The same works in the Open dialog below. When it
 closes NVDA speaks where focus is in the page again, then you hear what the
 page did with the answer. VoiceOver, while it is on (NVDA in focus mode),
 reads the dialog too: its title, "dialog", its message, then the focused

@@ -73,6 +73,31 @@ func TestE2EElementsList(t *testing.T) {
 			t.Errorf("%s in the filter field: NVDA %q (VoiceOver %q), want %q", s.key, nvda, vo, s.want)
 		}
 	}
+	// The review cursor and object navigation (see winreview.go): the
+	// filter field's text, the dialog above it, its Type grouping first
+	// inside, the radio buttons in it; NVDA+NumpadMinus back to the field.
+	for _, s := range []struct {
+		key  string
+		want []string
+	}{
+		{"Numpad8", []string{"se"}},
+		{"Numpad1", []string{"s"}}, // Numpad8 left it at the caret's character, the last
+		{"NVDA+Numpad8", []string{"Elements List", "dialog"}},
+		{"NVDA+Numpad2", []string{"Type:", "grouping"}},
+		{"NVDA+Numpad2", []string{"Links", "radio button", "not checked", "Alt plus K", "1 of 5"}},
+		{"Numpad8", []string{"Links"}},
+		{"NVDA+Numpad6", []string{"Headings", "radio button", "checked", "Alt plus H", "2 of 5"}},
+		{"NVDA+Numpad8", []string{"Type:", "grouping"}},
+		{"NVDA+Numpad5", []string{"Type:", "grouping"}},
+		{"NVDA+NumpadSubtract", []string{"Move to focus", "Filter by:", "edit", "Alt plus Y", "se"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, s.want) || len(vo) != 0 {
+			t.Errorf("%s in the Elements List: NVDA %q (VoiceOver %q), want %q", s.key, nvda, vo, s.want)
+		}
+	}
+	if st := b.nvda; st == nil || st.dialog == nil {
+		t.Fatal("the review keys closed the Elements List")
+	}
 	if nvda, _, _ := browseStep(t, b, press("Escape")); len(nvda) == 0 || nvda[0] != "Doc" {
 		t.Errorf("Escape after the global commands: NVDA %q, want the document", nvda)
 	}

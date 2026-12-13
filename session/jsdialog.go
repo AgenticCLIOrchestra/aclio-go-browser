@@ -715,10 +715,9 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 	}
 	// In the laptop layout a laptop key is read as its desktop key (see
 	// laptop.go).
-	if pressed.nvda {
-		if lk, unbound := layoutKey(st.layout, pressed); !unbound {
-			pressed = lk
-		}
+	_, unbound := layoutKey(st.layout, pressed)
+	if pressed.nvda && !unbound {
+		pressed, _ = layoutKey(st.layout, pressed)
 	}
 	// NVDA's global commands that don't look at the page or the cursor work
 	// in the dialog as anywhere (as in its message windows, see
@@ -760,7 +759,15 @@ func jsDialogKey(b *Browser, key string) (*string, error) {
 		a.mu.Unlock()
 		return handled(msg)
 	}
-	msg, answer, closes := jsDialogKeyLocked(a, jd, pressed, st.repeats)
+	var msg string
+	var answer, closes bool
+	if cmd := reviewCommandOf(pressed); cmd != reviewNone && !unbound && modeOf(st) != action.NVDAModeSleep {
+		// The review cursor and object navigation, over the dialog's objects
+		// (see winreview.go).
+		msg, answer, closes = jsDialogReview(a, jd, cmd, st.repeats)
+	} else {
+		msg, answer, closes = jsDialogKeyLocked(a, jd, pressed, st.repeats)
+	}
 	a.mu.Unlock()
 	if !closes {
 		return handled(msg)

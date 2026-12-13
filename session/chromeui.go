@@ -1498,8 +1498,9 @@ func voChromeMenuSel(b *Browser) int {
 // UI (where: "Chrome's address bar" …; target: "the field", "the menu"),
 // with a.mu held: decided is false for a key NVDA handles there as anywhere
 // (its global commands that don't look at the page, input help, one-key
-// pass-through, its settings dialogs, NVDA+T); otherwise handled and msg are
-// nvdaKey's answer: NVDA's report commands report through report,
+// pass-through, its settings dialogs, NVDA+T; the review cursor and object
+// navigation, which nvdaKey runs before, see winreview.go); otherwise handled
+// and msg are nvdaKey's answer: NVDA's report commands report through report,
 // NVDA+Space finds no browse mode document, NVDA's other commands aren't
 // simulated there, an NVDA key with no command loses its NVDA key, and any
 // other key goes on to Chrome's UI (focus mode: no browse mode command, no

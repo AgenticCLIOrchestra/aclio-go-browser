@@ -137,6 +137,28 @@ for (const id of ['f', 'm']) {
 	if !dialogOpen(gateOf(b)) {
 		t.Fatal("the Open dialog closed with the message box")
 	}
+	// The review cursor and object navigation over its objects (see
+	// winreview.go): File name's text, the dialog above it, its controls;
+	// NVDA+NumpadEnter on Cancel would close it, so focus goes back first.
+	for _, step := range []struct {
+		key  string
+		nvda []string
+	}{
+		{"Numpad8", []string{"no dot txt"}},
+		{"Numpad7", []string{"Top", "no dot txt"}},
+		{"NVDA+Numpad8", []string{"Open", "dialog"}},
+		{"Numpad8", []string{"Open"}},
+		{"NVDA+Numpad2", []string{"File name:", "combo box", "selected no dot txt"}},
+		{"NVDA+Numpad6", []string{"Open", "button"}},
+		{"Numpad9", []string{"Bottom", "Open"}},
+		{"NVDA+Numpad6", []string{"Cancel", "button"}},
+		{"NVDA+Numpad6", []string{"No next"}},
+		{"NVDA+NumpadSubtract", []string{"Move to focus", "File name:", "combo box", "selected no dot txt"}},
+	} {
+		if nvda, vo, results := browseStep(t, b, press(step.key)); !slices.Equal(nvda, step.nvda) || len(vo) != 0 || !dialogOpen(gateOf(b)) {
+			t.Errorf("%s in the Open dialog: NVDA %q, VoiceOver %q, want %q (results %q)", step.key, nvda, vo, step.nvda, results)
+		}
+	}
 
 	// Typing an artifact's name over the selection and Enter: the file is
 	// set, NVDA is back on the input, and the page's reaction is heard.
