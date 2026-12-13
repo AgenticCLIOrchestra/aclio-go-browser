@@ -51,11 +51,17 @@ type NVDASettings struct {
 	// (reportDynamicContentChanges; NVDA+5 toggles it). Off, an alert the
 	// page inserts or reveals still is.
 	ReportDynamicContentChanges bool
-	ReportLinks                 bool // links
-	ReportGraphics              bool // graphics
-	ReportHeadings              bool // headings
-	ReportLists                 bool // read-only lists (a list box isn't one)
-	ReportTables                bool // tables; off, a focused unnamed table isn't announced either
+	// ReportHelpBalloons: notifications are spoken
+	// (presentation.reportHelpBalloons, Object Presentation's "Report
+	// notifications"): the Windows toast Chrome shows for a page's web
+	// notification, which NVDA speaks as a Notification's event_alert (see
+	// the session's notifications.go). Off, NVDA says nothing of it.
+	ReportHelpBalloons bool
+	ReportLinks        bool // links
+	ReportGraphics     bool // graphics
+	ReportHeadings     bool // headings
+	ReportLists        bool // read-only lists (a list box isn't one)
+	ReportTables       bool // tables; off, a focused unnamed table isn't announced either
 	// IncludeLayoutTables: tables Chromium guesses are for layout (no
 	// headers, a single row, …) are read, navigated and found with T as
 	// tables (includeLayoutTables); off, by default, they are layout.
@@ -419,7 +425,6 @@ const (
 	NVDAIgnoreInjectedMouseInput    NVDAInertSetting = "ignoreInjectedMouseInput"
 	// Object Presentation.
 	NVDAReportTooltips                 NVDAInertSetting = "reportTooltips"
-	NVDAReportHelpBalloons             NVDAInertSetting = "reportHelpBalloons"
 	NVDAGuessPositionInfo              NVDAInertSetting = "guessObjectPositionInformationWhenUnavailable"
 	NVDAReportBackgroundProgressBars   NVDAInertSetting = "reportBackgroundProgressBars"
 	NVDAReportAutoSuggestionsWithSound NVDAInertSetting = "reportAutoSuggestionsWithSound"
@@ -459,7 +464,7 @@ var nvdaInertSettings = [...]struct {
 	{NVDAHandleInjectedKeys, 1}, {NVDAMultiPressTimeout, 500},
 	{NVDAReportMouseShapeChanges, 0}, {NVDAAudioCoordinatesOnMouseMove, 0}, {NVDAAudioCoordinatesBrightness, 0},
 	{NVDAIgnoreInjectedMouseInput, 0},
-	{NVDAReportTooltips, 0}, {NVDAReportHelpBalloons, 1}, {NVDAGuessPositionInfo, 0}, {NVDAReportBackgroundProgressBars, 0},
+	{NVDAReportTooltips, 0}, {NVDAGuessPositionInfo, 0}, {NVDAReportBackgroundProgressBars, 0},
 	{NVDAReportAutoSuggestionsWithSound, 1},
 	{NVDAReportSmallCaps, 0}, {NVDAReportEmphasis, 0}, {NVDAReportStyle, 0}, {NVDAReportComments, 1}, {NVDAReportBookmarks, 1},
 	{NVDAReportPage, 1}, {NVDAReportLineNumber, 0}, {NVDAIndentToneDuration, 40}, {NVDAReportLineSpacing, 0},
@@ -1224,6 +1229,7 @@ func NVDADefaults() NVDASettings {
 		ReportPositionInfo:                     true,
 		ReportKeyboardShortcuts:                true,
 		ReportDynamicContentChanges:            true,
+		ReportHelpBalloons:                     true,
 		ProgressBarOutput:                      NVDAProgressBeep,
 		ReportLinks:                            true,
 		ReportGraphics:                         true,

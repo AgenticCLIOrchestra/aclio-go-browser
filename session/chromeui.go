@@ -295,9 +295,10 @@ const (
 )
 
 // nativeUIOpen reports whether focus is in Chrome's own UI, outside the page:
-// its address bar, find bar or context menu.
+// its address bar, find bar, context menu or permission prompt (see
+// notifications.go).
 func nativeUIOpen(st *nvdaState) bool {
-	return st != nil && (st.omnibox != nil || st.findBar != nil || st.chromeMenu != nil)
+	return st != nil && (st.omnibox != nil || st.findBar != nil || st.chromeMenu != nil || permPromptFocused(st))
 }
 
 // findBarFocused reports whether Chrome's find bar has focus.
@@ -311,7 +312,7 @@ func chromeMenuOpen(b *Browser) bool {
 }
 
 // chromeTakesKeys reports whether keys and typing go to Chrome's own UI: its
-// address bar, find bar or context menu.
+// address bar, find bar, context menu or permission prompt.
 func chromeTakesKeys(b *Browser) bool {
 	return nativeUIOpen(b.nvda)
 }
@@ -323,12 +324,15 @@ func nativeUIName(st *nvdaState) string {
 		return "Chrome's context menu"
 	case st.findBar != nil:
 		return "Chrome's find bar"
+	case permPromptFocused(st):
+		return "Chrome's permission prompt"
 	}
 	return "Chrome's address bar"
 }
 
 // closeChromeUI closes Chrome's find bar and context menu silently, if one
-// is open: focus moved on by other means, heard on its own.
+// is open: focus moved on by other means, heard on its own. Focus leaves
+// Chrome's permission prompt too, which stays open (see notifications.go).
 func closeChromeUI(b *Browser) {
 	if a := b.announcer; a != nil {
 		a.mu.Lock()
@@ -337,7 +341,7 @@ func closeChromeUI(b *Browser) {
 		}
 		a.mu.Unlock()
 	}
-	if b.nvda == nil || (b.nvda.findBar == nil && b.nvda.chromeMenu == nil) {
+	if b.nvda == nil || (b.nvda.findBar == nil && b.nvda.chromeMenu == nil && !permPromptFocused(b.nvda)) {
 		return
 	}
 	a, unlock := omniboxLock(b)
@@ -348,6 +352,7 @@ func closeChromeUI(b *Browser) {
 // closeChromeUILocked is closeChromeUI with the announcer's lock held. The
 // find bar's text is kept for the next time it opens.
 func closeChromeUILocked(st *nvdaState) {
+	leavePermPrompt(st)
 	if st.findBar != nil {
 		st.chromeFindText = string(st.findBar.field.text)
 	}

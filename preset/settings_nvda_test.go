@@ -551,14 +551,19 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	}
 	// The settings that change nothing said (NVDAInertSettings), configSpec's
 	// defaults: capPitchChange 30, multiPressTimeout 500, indentToneDuration
-	// 40, reportCellBorders 0, reportPage, reportComments, reportBookmarks,
-	// reportHelpBalloons on, reportEmphasis, reportStyle, reportLineNumber,
-	// reportLineSpacing, reportTooltips off, both speech dictionaries on;
-	// [audio]'s outputDevice the default, soundVolumeFollowsVoice off,
-	// soundVolume 100, audioAwakeTime 30.
+	// 40, reportCellBorders 0, reportPage, reportComments, reportBookmarks
+	// on, reportEmphasis, reportStyle, reportLineNumber, reportLineSpacing,
+	// reportTooltips off, both speech dictionaries on; [audio]'s outputDevice
+	// the default, soundVolumeFollowsVoice off, soundVolume 100,
+	// audioAwakeTime 30. reportHelpBalloons isn't one of them: it is
+	// ReportHelpBalloons, on by default (configSpec's
+	// reportHelpBalloons = boolean(default=true)).
+	if !d.ReportHelpBalloons {
+		t.Error("NVDADefaults().ReportHelpBalloons is off, want on")
+	}
 	for k, want := range map[NVDAInertSetting]int{
 		NVDACapPitchChange: 30, NVDAMultiPressTimeout: 500, NVDAIndentToneDuration: 40, NVDAReportCellBorders: 0,
-		NVDAReportPage: 1, NVDAReportComments: 1, NVDAReportBookmarks: 1, NVDAReportHelpBalloons: 1,
+		NVDAReportPage: 1, NVDAReportComments: 1, NVDAReportBookmarks: 1,
 		NVDAReportEmphasis: 0, NVDAReportStyle: 0, NVDAReportLineNumber: 0, NVDAReportLineSpacing: 0, NVDAReportTooltips: 0,
 		NVDAReportSmallCaps: 0, NVDADetectFormatAfterCursor: 0, NVDATrustVoiceLanguage: 1, NVDAUseSpellingFunctionality: 1,
 		NVDAHandleInjectedKeys: 1, NVDAReportMouseShapeChanges: 0, NVDAAudioCoordinatesOnMouseMove: 0,

@@ -686,7 +686,7 @@ var browseModeCtls = []panelCtl{
 // objectPresentationCtls are ObjectPresentationPanel's controls.
 var objectPresentationCtls = []panelCtl{
 	inertCheck("", "Report &tooltips", preset.NVDAReportTooltips),
-	inertCheck("", "Report &notifications", preset.NVDAReportHelpBalloons),
+	check("", "Report &notifications", func(s *preset.NVDASettings) *bool { return &s.ReportHelpBalloons }),
 	check("", "Report object shortcut &keys", func(s *preset.NVDASettings) *bool { return &s.ReportKeyboardShortcuts }),
 	check("", "Report object &position information", func(s *preset.NVDASettings) *bool { return &s.ReportPositionInfo }),
 	inertCheck("", "&Guess object position information when unavailable", preset.NVDAGuessPositionInfo),

@@ -1006,6 +1006,48 @@ back in the page is spoken as for the address bar, and VoiceOver's cursor comman
 context menu when it opens from the Applications key or Shift+F10; it opens Chrome's menu its own way, with VO+Shift+M
 (see VoiceOver's keys above): the Mac's menu for the item under the VoiceOver cursor.
 
+**Web notifications and Chrome's permission prompts** (`session/notifications.go`), as NVDA hears them on Windows. While
+a preset announces, a script in every document replaces the page's `Notification` (its constructor, `permission` and
+`requestPermission`), `navigator.permissions.query` (its state for notifications, geolocation, camera and microphone),
+`ServiceWorkerRegistration.prototype.showNotification`, `navigator.geolocation`'s `getCurrentPosition` /
+`watchPosition` / `clearWatch` and `navigator.mediaDevices.getUserMedia`. **The prompt:** a request opens Chrome's
+permission bubble, which takes focus: a views dialog NVDA reads as the JavaScript dialogs (`AXPlatformNodeWin`, NVDA's
+Dialog behaviour): "http: slash slash 127.0.0.1:8080 wants to: Show notifications" (the dialog's accessible name, `SetAccessibleTitle`),
+"dialog", "Show notifications", "Allow", "button" (the site as Chrome's `FormatUrlForSecurityDisplay` shows it with
+`OMIT_CRYPTOGRAPHIC`, "example.com" for https; "Know your location", "Use your microphones", "Use your cameras" for
+the others, microphone before camera when both are asked). Tab and Shift+Tab go between Allow and Block, Enter or
+Space press the focused one, Escape closes it unanswered (the promise settles "default", the page may ask again). The
+location, camera and microphone prompts are Chrome's one-time permission prompts, with three buttons: "Allow while
+visiting the site", "Allow this time" (granted like Allow, until the last tab of the site navigates to another site or closes, then it asks again) and "Never allow". The action during
+which a prompt opened reports that it has focus, so a VoiceOver agent knows where its keys go. It is Chrome's UI, outside the page, as the address bar: NVDA's
+keys are focus mode's there, its report commands report the button, the page gets no key. F6 and Shift+F6 go round
+the panes with it while it is open: forward the page, the prompt, the address bar (low confidence in the order), so
+focus that left it comes back with F6. Closing, NVDA speaks focus returning to the page. Allow or Block is remembered
+per origin for the session (every document of the origin reads it, synchronously, from `Notification.permission` and
+`navigator.permissions.query`; their `change` event fires); requests made while one is open wait for it; a
+cross-origin frame's or an insecure context's request is denied with no prompt; the tab navigating to another
+document, or closing, closes its prompt silently (done from Go, not from the page's `pagehide`). Allowed geolocation, camera or microphone is granted to the origin in the context
+(`GrantPermissions`), and the browser's own API runs (the position and devices are the browser's). The strings
+(`IDS_PERMISSIONS_BUBBLE_PROMPT_ACCESSIBLE_TITLE_ONE_PERM` in
+[generated_resources.grd](https://source.chromium.org/chromium/chromium/src/+/main:chrome/app/generated_resources.grd),
+the permissions' message fragments in
+[permissions_strings.grdp](https://source.chromium.org/chromium/chromium/src/+/main:components/permissions_strings.grdp),
+the buttons) come from Chromium's resources, which the chromium reference doesn't hold: medium confidence, in one table
+(`permissionWords`). The media prompts' "Use available microphones (N)" count labels aren't simulated. **The toast:** with notifications allowed, `new
+Notification(title, {body})` or `showNotification` has Chrome hand the notification to Windows, which shows a toast;
+NVDA's `Toast_win10` (a `CoreWindow` whose automation id holds "ToastView") speaks it on its window-opened event as
+`Notification.event_alert` does: with Report notifications (`presentation.reportHelpBalloons`, `ReportHelpBalloons`,
+on by default) on, `speakObject` with reason FOCUS: its name, "window" (`Role.WINDOW` isn't silent on focus), then its
+description ("New message", "window", "Ann: lunch?"), the description only with Report object descriptions on. The
+toast is Windows' shell's, not Chrome's, so it is spoken asleep too (NVDA+Shift+S is per application), in browse and
+focus mode, under the speech mode, cutting nothing off. What Windows puts in the toast's name and description (the
+title and the body) is low confidence, in one table (`toastWords`). Without permission nothing is shown (`new
+Notification` fires `error`, `showNotification` rejects); a notification's click and close, and a service worker's
+own `showNotification`, aren't simulated. **VoiceOver** hears neither the prompt nor the toast, and its keys work on
+the page as before: a choice made to keep VoiceOver's behaviour unchanged, not how macOS behaves (on a Mac, Chrome's
+permission bubble is a views dialog VoiceOver reads, as it reads the JavaScript dialogs, and a web notification is a
+macOS notification VoiceOver announces). Without a screen reader nothing is replaced, as before.
+
 **VoiceOver's keys** (`session/voiceover.go`). VoiceOver's modifier is written `VO+` (Control+Option on a Mac), parsed
 apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`; `Command+` (or `Cmd+`) is the Mac's Command key (`VO+Command+H`). A `VO+` key
 never reaches NVDA or the page. VoiceOver is on only while NVDA is in `Focus` (see above): in any other mode a `VO+` key
@@ -2254,7 +2296,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     gestures, Keep search history (`FindHistory`: Default (Enabled) / Disabled / Enabled), Native selection mode on page
     load (Default (Disabled) / Disabled / Enabled), and Touch navigation
     elements, disabled (Tab and Alt+O pass it) as NVDA has it on a Windows without touch (`touchSupported`). Object
-    Presentation: Report tooltips (inert, off), Report notifications (inert, on), Report object shortcut keys, Report
+    Presentation: Report tooltips (inert, off), Report notifications (`ReportHelpBalloons`: web notifications, see "Web notifications" above), Report object shortcut keys, Report
     object position information, Guess object position information when unavailable (inert, off), Report when
     objects support multiple selection, Report object descriptions, Progress bar output, Report background progress
     bars (inert, off), Report dynamic content changes, Play a sound when auto-suggestions appear (inert, on). Windows

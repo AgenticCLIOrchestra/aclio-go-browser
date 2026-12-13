@@ -89,6 +89,18 @@ func TestSettingsPanel(t *testing.T) {
 		t.Error("Escape saved the change")
 	}
 
+	// Report notifications is ReportHelpBalloons (notifications.go), on by
+	// default: Alt+N unchecks it, OK saves it.
+	open(a, panelObjectPresentation)
+	if got, want := step(a, "Alt+N"), []string{"Report notifications", "check box", "not checked", "Alt plus N"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Alt+N: %q, want %q", got, want)
+	}
+	saveAndClose(a)
+	if a.nvda.settings.ReportHelpBalloons {
+		t.Error("Report notifications still on after Alt+N and OK")
+	}
+	a.nvda.settings.ReportHelpBalloons = true
+
 	// A shared access key moves focus from control to control, the
 	// categories list ("&Categories:") included.
 	open(a, panelDocumentFormatting)

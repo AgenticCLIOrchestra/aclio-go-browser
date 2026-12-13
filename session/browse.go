@@ -274,6 +274,9 @@ type nvdaState struct {
 	findBar        *findBar
 	chromeMenu     *chromeMenu
 	chromeFindText string
+	// perm is Chrome's permission prompts: the open one, the requests
+	// waiting, the answers remembered (see notifications.go); nil before any.
+	perm *permState
 	// typingBurst is set while the type action types its second character
 	// on: keys come within NVDA's timers then (the Elements List's
 	// type-ahead search), as an agent's separate presses never do.
@@ -1775,6 +1778,12 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 	// omnibox.go): focus mode's keys, NVDA's report commands reporting it.
 	if st.omnibox != nil {
 		if decided, ok, msg := omniboxNVDAKey(a, st, k, repeats); decided {
+			return ok, msg, nil
+		}
+	}
+	// So is Chrome's permission prompt (see notifications.go).
+	if permPromptFocused(st) {
+		if decided, ok, msg := permPromptNVDAKey(a, st, k, repeats); decided {
 			return ok, msg, nil
 		}
 	}

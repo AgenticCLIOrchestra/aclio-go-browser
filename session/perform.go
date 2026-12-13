@@ -70,6 +70,17 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 				result = msg
 			}
 		}
+		// A permission prompt the action opened has Chrome's keys now: say so
+		// (see notifications.go).
+		if err == nil {
+			if msg := permPromptOpened(b); msg != nil {
+				if result != nil && *result != "" {
+					joined := *result + " " + *msg
+					msg = &joined
+				}
+				result = msg
+			}
+		}
 		processAnnouncements(b.announcer)
 		// NVDA's content recognition result, automatically refreshed,
 		// recognised again as the action's time goes by (see recog.go).
@@ -300,6 +311,11 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		// included (see chromeui.go).
 		if chromeMenuOpen(b) {
 			return chromeMenuKey(b, echoKey, result)
+		}
+		// So has Chrome's permission prompt, with focus: F6 and Shift+F6
+		// go round the panes from it (see notifications.go).
+		if permPromptFocused(b.nvda) {
+			return permPromptKey(b, echoKey, result)
 		}
 		if c, ok := browserKey(pressed); ok {
 			return pressBrowserKey(b, c, pressed, echoKey, result)

@@ -757,6 +757,9 @@ func nvdaSettingsDiffGuide(p preset.Preset) string {
 	if !s.MouseTracking {
 		lines = append(lines, "NVDA doesn't speak what is under the mouse pointer as it moves (mouse tracking off).")
 	}
+	if !s.ReportHelpBalloons {
+		lines = append(lines, "NVDA doesn't speak the page's web notifications (Report notifications off): a notification the page shows is silent.")
+	}
 	if s.ParagraphStyle == preset.NVDAParagraphMultiLineBreak {
 		lines = append(lines, `Control+ArrowDown / ArrowUp move between runs of lines separated by a blank line, read as plain text ("No next paragraph" when there's none), as NVDA's "multiple line breaks" paragraph style does.`)
 	}
