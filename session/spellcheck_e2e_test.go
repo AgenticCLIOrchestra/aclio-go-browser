@@ -22,7 +22,8 @@ func TestE2EBrowserSpellcheck(t *testing.T) {
 <input id="u" aria-label="User">
 <div id="ed" contenteditable="true" aria-label="Rich"></div>
 <div spellcheck="false"><textarea id="off" aria-label="Code"></textarea></div>
-<textarea id="later" aria-label="Later"></textarea>`), "/")
+<textarea id="later" aria-label="Later"></textarea>
+<textarea id="back" aria-label="Back"></textarea>`), "/")
 	var vo []string
 	step := func(as ...action.Action) []string {
 		t.Helper()
@@ -86,6 +87,18 @@ func TestE2EBrowserSpellcheck(t *testing.T) {
 	}
 	if nvda, want := step(press("Home")), []string{"spelling error", "t"}; !reflect.DeepEqual(nvda, want) {
 		t.Errorf("contenteditable, Home: NVDA %q, want %q", nvda, want)
+	}
+
+	// The caret back at the end of the word being typed: a mere move does not
+	// unmark it (only an edit there does).
+	focus("#back")
+	step(typeText("#back", "the teh"))
+	if nvda, want := step(press("Control+ArrowLeft")), []string{"spelling error", "teh"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("word left onto the word being typed: NVDA %q, want %q", nvda, want)
+	}
+	step(press("End"))
+	if nvda, want := step(press("NVDA+ArrowUp")), []string{"the", "spelling error", "teh"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("line, caret back at the word's end: NVDA %q, want %q", nvda, want)
 	}
 
 	// The textarea keeps its markers once focus has left: browse mode reads
