@@ -1045,10 +1045,24 @@ toast is Windows' shell's, not Chrome's, so it is spoken asleep too (NVDA+Shift+
 focus mode, under the speech mode, cutting nothing off. What Windows puts in the toast's name and description (the
 title and the body) is low confidence, in one table (`toastWords`). Without permission nothing is shown (`new
 Notification` fires `error`, `showNotification` rejects); a notification's click and close, and a service worker's
-own `showNotification`, aren't simulated. **VoiceOver** hears neither the prompt nor the toast, and its keys work on
-the page as before: a choice made to keep VoiceOver's behaviour unchanged, not how macOS behaves (on a Mac, Chrome's
-permission bubble is a views dialog VoiceOver reads, as it reads the JavaScript dialogs, and a web notification is a
-macOS notification VoiceOver announces). Without a screen reader nothing is replaced, as before.
+own `showNotification`, aren't simulated. **VoiceOver**, on while NVDA is in focus mode, meets both as on macOS. The
+permission bubble is a views dialog there too, which `ax_platform_node_cocoa.mm` hands to VoiceOver as it does the
+JavaScript dialogs: with "Automatically speak text in dialog boxes" on, VoiceOver says, as it opens, its accessible
+title (the same `permissionWords` string, the site as Chrome prints it through VoiceOver's punctuation level, not
+NVDA's symbols), "dialog", its text, then the focused button in its focus wording ("Allow", "button"; "Allow while
+visiting the site", "button" for the one-time prompts). Tab and Shift+Tab are spoken as its focus changes;
+VO+ArrowRight / VO+ArrowLeft move its cursor over the title, the text and the buttons (focus following onto a button,
+both readers hearing the focus change; the boundary sound at either end); VO+Space presses the button under the
+cursor; its other keys do nothing while the bubble has focus, and none reaches the page. Closing it, VoiceOver speaks
+the page's focus again, as NVDA does. NVDA's speech, keys and F6 order in the prompt don't change. The notification is
+a banner Chrome hands to Notification Center: VoiceOver says "the name of the app (such as Mail) and a brief
+description" (Apple, "Use notifications with VoiceOver"), its cursor staying where it was: "Google Chrome", the title,
+the site (Chrome's Mac subtitle: the origin without the scheme, its eTLD+1 when longer than 28 characters) and the
+body ("Google Chrome", "New message", "127.0.0.1:8080", "Ann: lunch?"). It cuts nothing off, isn't silenced by
+`VoiceOverWebAnnouncementsOff` or NVDA's `ReportHelpBalloons` (it is a system notification), and VO+N's Notifications
+menu lists it while it is shown (about five seconds). The order and joining are low confidence, in one table
+(`bannerWords`). Alert-style notifications (VoiceOver says "Notification Alert" and moves its cursor to them) aren't
+simulated: Chrome's banners are its default style. Notifications with `requireInteraction: true` (and progress ones), which macOS shows as alerts with a 19-character subtitle limit (`IsAlertNotificationMac`), are spoken and listed under VO+N as banners all the same. Without a screen reader nothing is replaced, as before.
 
 **VoiceOver's keys** (`session/voiceover.go`). VoiceOver's modifier is written `VO+` (Control+Option on a Mac), parsed
 apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`; `Command+` (or `Cmd+`) is the Mac's Command key (`VO+Command+H`). A `VO+` key
@@ -2030,9 +2044,10 @@ kept in one table (`voCommandTable`), medium to low confidence.
   The keys that leave the browser are listed with Apple's descriptions too, under General and Navigation.
 - **VO+Shift+F** opens the **Find Commands menu** ("Find Commands"): the VO+Command+letter find commands, next and
   previous ("Find the next heading, Control-Option-Command-H").
-- **VO+N** opens the **Notifications menu** ("Notifications"): VoiceOver's recent live region and ariaNotify
-  announcements (the last 20 spoken while VoiceOver was on), newest first; Return reads one again (low confidence on
-  its contents).
+- **VO+N** opens the **Notifications menu** ("Notifications"): the banners of web notifications still on the screen
+  (Apple: it "lists notifications that are currently displayed on the screen"), then VoiceOver's recent live region
+  and ariaNotify announcements (the last 20 spoken while VoiceOver was on), each newest first; Return reads one again
+  (low confidence on its contents).
 - The menus work as the rotor's do: ArrowUp / ArrowDown move, typing filters, Backspace shows all again, Return (or
   Space) runs the selected item as its key would (Return on "Find the next heading" jumps as VO+Command+H does), Escape
   or Fn+Tab closes.
