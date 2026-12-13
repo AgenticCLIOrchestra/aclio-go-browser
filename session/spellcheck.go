@@ -394,10 +394,16 @@ const spellKey = `window[Symbol.for('aclio.spell')]`
 
 // spellStateJS records, in every document, what spellKey keeps.
 const spellStateJS = `(() => {
-  const spell = { seen: new WeakSet(), edit: new WeakMap() };
+  const spell = { seen: new WeakSet(), edit: new WeakMap(), rev: 0, last: null, obs: null };
   Object.defineProperty(window, Symbol.for('aclio.spell'), { value: spell });
-  document.addEventListener('focusin', (e) => { if (e.target instanceof Element) spell.seen.add(e.target); }, true);
+  try {
+    spell.obs = new MutationObserver(() => { spell.rev++; });
+    spell.obs.observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  } catch (err) {}
+  document.addEventListener('focusin', (e) => { spell.rev++; if (e.target instanceof Element) spell.seen.add(e.target); }, true);
+  document.addEventListener('focusout', () => { spell.rev++; }, true);
   document.addEventListener('input', (e) => {
+    spell.rev++;
     const el = e.target;
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
       try { spell.edit.set(el, { at: el.selectionEnd }); } catch (err) {}
@@ -442,16 +448,31 @@ const spellFieldJS = `(el) => {
 // and each checked <textarea> or <input> (in globalThis.__aclioSpellFields,
 // for their backend ids), with their text and where the last edit left the
 // caret in it (a UTF-16 offset, -1 for none).
-const spellCandidatesJS = `function () {
+const spellCandidatesJS = `function (known) {
   const check = ` + spellFieldJS + `;
   const nodes = [], texts = [], fields = [], values = [];
+  // same: nothing the contenteditables' markers depend on changed since the
+  // last call (the document's mutations, focus, edits, the selection and the
+  // highlights), so the caller's result of it (known) still holds.
+  let same = false;
+  const spell = ` + spellKey + `;
+  if (spell && spell.obs) {
+    if (spell.obs.takeRecords().length) spell.rev++;
+    const sel = document.getSelection();
+    const hs = [];
+    try { for (const [k, h] of CSS.highlights) { hs.push(k, h.type); for (const r of h) hs.push(r); } } catch (e) {}
+    const cur = [spell.rev, document.activeElement, sel && sel.anchorNode, sel && sel.anchorOffset, sel && sel.focusNode, sel && sel.focusOffset, ...hs];
+    const last = spell.last;
+    same = !!known && !!last && last.length === cur.length && cur.every((x, i) => x === last[i]);
+    spell.last = cur;
+  }
   for (const el of document.querySelectorAll('textarea, input')) {
     const st = check(el);
     if (!st.on) continue;
     fields.push(el);
     values.push({ text: el.value, typing: st.typing ? st.typing.at : -1 });
   }
-  for (const host of document.querySelectorAll('[contenteditable]')) {
+  if (!same) for (const host of document.querySelectorAll('[contenteditable]')) {
     if (!host.isContentEditable || (host.parentElement && host.parentElement.isContentEditable)) continue;
     const st = check(host);
     if (!st.on) continue;
@@ -465,7 +486,7 @@ const spellCandidatesJS = `function () {
   }
   globalThis.__aclioSpellNodes = nodes;
   globalThis.__aclioSpellFields = fields;
-  return { texts, values };
+  return { texts, values, same };
 }`
 
 // spellText is a text spellCandidatesJS found, typing its UTF-16 offset.
@@ -508,6 +529,13 @@ func cachedSpellRuns(text string) []markRun {
 	return runs
 }
 
+// spellMarksCache is the last marks browserSpellMarks made per CDP session,
+// reused while the page reports that nothing they depend on changed.
+var spellMarksCache struct {
+	sync.Mutex
+	by map[playwright.CDPSession]map[int]markedText
+}
+
 // browserSpellMarks are the page's text markers (textMarksOf) with Chrome's
 // spelling markers over the text of the contenteditables it has checked,
 // and Chrome's markers over each checked <textarea>'s or <input>'s value
@@ -515,29 +543,47 @@ func cachedSpellRuns(text string) []markRun {
 // tree, out of the page's reach: vbufFromNodesFor puts them on the field's
 // StaticText).
 func browserSpellMarks(s playwright.CDPSession) (map[int]markedText, map[int]markedText) {
+	spellMarksCache.Lock()
+	prev, known := spellMarksCache.by[s]
+	spellMarksCache.Unlock()
 	var res struct {
 		Result struct {
 			Value struct {
 				Texts  []spellText `json:"texts"`
 				Values []spellText `json:"values"`
+				Same   bool        `json:"same"`
 			} `json:"value"`
 		} `json:"result"`
 	}
 	if cdpSend(s, "Runtime.evaluate", map[string]any{
-		"expression":    "(" + spellCandidatesJS + ")()",
+		"expression":    "(" + spellCandidatesJS + ")(" + strconv.FormatBool(known) + ")",
 		"returnByValue": true,
 	}, &res) != nil {
+		spellMarksCache.Lock()
+		delete(spellMarksCache.by, s)
+		spellMarksCache.Unlock()
 		return textMarksOf(s), nil
 	}
 	defer s.Send("Runtime.evaluate", map[string]any{"expression": "delete globalThis.__aclioSpellNodes; delete globalThis.__aclioSpellFields"}) //nolint:errcheck // best-effort cleanup
-	var ranges [][3]int
-	for i, t := range res.Result.Value.Texts {
-		text := []rune(t.Text)
-		for _, r := range spellTextRuns(t) {
-			ranges = append(ranges, [3]int{i, utf16Offset(text, r.start), utf16Offset(text, r.end)})
+	var marks map[int]markedText
+	if res.Result.Value.Same && known {
+		marks = prev
+	} else {
+		var ranges [][3]int
+		for i, t := range res.Result.Value.Texts {
+			text := []rune(t.Text)
+			for _, r := range spellTextRuns(t) {
+				ranges = append(ranges, [3]int{i, utf16Offset(text, r.start), utf16Offset(text, r.end)})
+			}
 		}
+		marks = textMarksWith(s, ranges)
+		spellMarksCache.Lock()
+		if spellMarksCache.by == nil {
+			spellMarksCache.by = map[playwright.CDPSession]map[int]markedText{}
+		}
+		spellMarksCache.by[s] = marks
+		spellMarksCache.Unlock()
 	}
-	marks := textMarksWith(s, ranges)
 	var fields map[int]markedText
 	if values := res.Result.Value.Values; len(values) > 0 {
 		ids := spellFieldIDs(s)
