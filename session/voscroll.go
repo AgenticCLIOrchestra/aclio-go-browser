@@ -112,7 +112,7 @@ func voScrollBy(a *announcer, dx, dy int, page, fromItem bool) (voScrollResult, 
 func voStartScroll(a *announcer) (bool, *string, error) {
 	a.vo.scrolling = true
 	sayVOOwn(a, voWords["scrollOn"])
-	msg := "VoiceOver started interacting with the scroll bars (of the scroll area the VoiceOver cursor is in, else the page): ArrowUp / ArrowDown / ArrowLeft / ArrowRight scroll, PageUp / PageDown a page vertically, Shift+PageUp / Shift+PageDown a page horizontally, the boundary sound meaning it can't scroll any farther; Escape or Fn+Tab stops. Other VoiceOver commands are unavailable while it scrolls, and keys reach neither NVDA nor the page."
+	msg := "VoiceOver started interacting with the scroll bars (of the scroll area the VoiceOver cursor is in, else the page): ArrowUp / ArrowDown / ArrowLeft / ArrowRight scroll, PageUp / PageDown a page vertically, Shift+PageUp / Shift+PageDown a page horizontally, " + voSoundPhrase(a, "the boundary sound meaning it can't scroll any farther", "a result saying it can't scroll any farther") + "; Escape or Fn+Tab stops. Other VoiceOver commands are unavailable while it scrolls, and keys reach neither NVDA nor the page."
 	return true, &msg, nil
 }
 

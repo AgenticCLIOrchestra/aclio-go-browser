@@ -2218,11 +2218,14 @@ func voNotFoundMsg(a *announcer, msg *string, forward bool, what string) {
 	*msg = fmt.Sprintf("VoiceOver found no %s %s (%s).", dir, what, voSoundPhrase(a, "it plays a sound and says nothing", "it says nothing"))
 }
 
-// voNotFound is voJumpWith's result when nothing matched.
-const voNotFound = "VoiceOver found nothing more (it plays a sound and says nothing)."
-// voNotFoundMuted is the same result with "Mute sound effects" on.
-const voNotFoundMuted = "VoiceOver found nothing more (it says nothing)."
+const (
+	// voNotFound is voJumpWith's result when nothing matched.
+	voNotFound = "VoiceOver found nothing more (it plays a sound and says nothing)."
+	// voNotFoundMuted is the same result with "Mute sound effects" on.
+	voNotFoundMuted = "VoiceOver found nothing more (it says nothing)."
+)
 
+// voIsNotFound reports whether s is voJumpWith's not-found result, muted or not.
 func voIsNotFound(s string) bool { return s == voNotFound || s == voNotFoundMuted }
 
 // voJumpWith moves the VoiceOver cursor from cur to the next (previous) node
