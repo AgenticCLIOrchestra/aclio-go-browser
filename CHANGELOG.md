@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.277.1] - 2026-12-13
+
+### Fixed
+- Requires aclio-go v0.17.1: an agent run resuming a session is charged its own cost, not the session's running total. Claude Code reports a resumed run's cost as the session's running total but its tokens as the run's own, and aclio-go took both as the run's own, so a resumed run (a browser agent going on with its session) cost the whole session so far
+
 ## [0.277.0] - 2026-12-12
 
 ### Added
@@ -3538,6 +3543,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.277.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.277.0...v0.277.1
 [0.277.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.276.2...v0.277.0
 [0.276.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.276.1...v0.276.2
 [0.276.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.276.0...v0.276.1
