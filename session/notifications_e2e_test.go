@@ -243,4 +243,34 @@ func TestE2ENotifications(t *testing.T) {
 		t.Errorf("asking from the new document: NVDA %q, want its prompt", nvda)
 	}
 	browseStep(t, b, press("Escape"))
+
+	// "Allow this time" holds like Allow until the origin's last tab leaves
+	// it: still granted after a same-origin navigation, asked again after
+	// visiting another origin and coming back.
+	geoState := `async () => (await navigator.permissions.query({ name: 'geolocation' })).state`
+	browseStep(t, b, click("#geo"), press("Tab"))
+	if nvda, _, results := browseStep(t, b, press("Enter")); len(results) != 1 || !strings.Contains(results[0], "Pressed Allow this time") {
+		t.Errorf("Allow this time: NVDA %q, results %q", nvda, results)
+	}
+	waitFor(geoState, "granted")
+	if nvda, _, _ := browseStep(t, b, click("#geo")); slices.Contains(nvda, "dialog") || permPromptOf(b.nvda) != nil {
+		t.Errorf("asking again after Allow this time opened a prompt: NVDA %q", nvda)
+	}
+	if err := Navigate(b, other.URL+"/?y"); err != nil {
+		t.Fatal(err)
+	}
+	TakeAnnouncements(b)
+	waitFor(geoState, "granted")
+	if err := Navigate(b, srv.URL+"/"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Navigate(b, other.URL+"/"); err != nil {
+		t.Fatal(err)
+	}
+	TakeAnnouncements(b)
+	waitFor(geoState, "prompt")
+	if nvda, _, _ := browseStep(t, b, click("#geo")); !slices.Contains(nvda, "dialog") {
+		t.Errorf("asking after leaving the origin: NVDA %q, want its prompt", nvda)
+	}
+	browseStep(t, b, press("Escape"))
 }
