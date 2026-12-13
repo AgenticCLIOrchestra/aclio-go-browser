@@ -727,7 +727,7 @@ func leavePermPromptToPage(b *Browser) {
 	}
 }
 
-// permPromptKey handles key,which NVDA let through (result, nil for
+// permPromptKey handles key, which NVDA let through (result, nil for
 // nothing to say), in Chrome's permission prompt, and says what happened.
 func permPromptKey(b *Browser, key string, result *string) (*string, error) {
 	report := func(msg string) (*string, error) {
