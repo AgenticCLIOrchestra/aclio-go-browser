@@ -91,7 +91,10 @@ import (
 // permissionWords string, the site as Chrome prints it: VoiceOver's
 // punctuation level applies to it, not NVDA's symbols), its role word
 // (voWords["jsDialog"]) and its text, then the focused button in its focus
-// wording ("Allow", "button") (sayPermPromptVO). Tab and Shift+Tab are
+// wording ("Allow", "button") (sayPermPromptVO); with it off
+// (VoiceOverDialogTextOff), the focused button alone, its title and text
+// still under VO+ArrowRight / VO+ArrowLeft (medium-low confidence, as for
+// the JavaScript dialogs). Tab and Shift+Tab are
 // spoken as its focus changes; VO+ArrowRight / VO+ArrowLeft move its cursor
 // over the title, the text and the buttons (focus following onto a button,
 // both readers hearing the focus change; the boundary sound at either end),
@@ -510,7 +513,8 @@ func permVOFocusItem(p *permPrompt) int {
 // sayPermPromptVO says p's focused button as VoiceOver speaks a focus change
 // since the control it spoke last, all it was still saying cut off: as focus
 // enters the prompt, its title, role word and text first (Automatically
-// speak text in dialog boxes), as for a JavaScript dialog (sayJSDialogVO).
+// speak text in dialog boxes; with it off, the focused button alone), as for
+// a JavaScript dialog (sayJSDialogVO).
 // The VoiceOver cursor follows focus. It says nothing while VoiceOver is off.
 func sayPermPromptVO(a *announcer, p *permPrompt) {
 	cur := permPromptElement(p)
@@ -525,8 +529,10 @@ func sayPermPromptVO(a *announcer, p *permPrompt) {
 	prev := p.voLast
 	if prev == nil {
 		a.hint = nil // VoiceOver's pending hint is for the page
-		sayVO(a, permTitle(p.origin, p.kinds), voWords["jsDialog"], strings.Join(permLines(p.kinds), " "))
-		prev = &preset.FocusedElement{Context: cur.Context} // the dialog is said
+		if !a.voAnnounce.dialogTextOff {
+			sayVO(a, permTitle(p.origin, p.kinds), voWords["jsDialog"], strings.Join(permLines(p.kinds), " "))
+		}
+		prev = &preset.FocusedElement{Context: cur.Context} // the dialog is said, or left out
 	}
 	sayVO(a, voAnnounce(a, cur, prev)...)
 	noteHint(a, cur, prev)

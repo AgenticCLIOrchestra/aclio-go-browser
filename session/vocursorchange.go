@@ -73,6 +73,9 @@ type voAnnounceSettings struct {
 	capsLockOff  bool
 	modifierKeys bool
 	rowHeaderOff bool
+	// dialogTextOff is "Automatically speak text in dialog boxes" off (see
+	// jsdialog.go).
+	dialogTextOff bool
 }
 
 // Sounds VoiceOver plays for the Play Tone settings (the names are low

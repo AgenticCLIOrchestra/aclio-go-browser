@@ -60,11 +60,18 @@ import (
 // ax_platform_node_cocoa.mm hands it to VoiceOver. VoiceOver Utility ›
 // Verbosity › Announcements' "Automatically speak text in dialog boxes"
 // ("Hear labels and other text in dialogs"; taken as on by default: low
-// confidence) has it say, as the dialog opens, its title, its role word
+// confidence; VoiceOverDialogTextOff turns it off) has it say, as the dialog opens, its title, its role word
 // (voWords["jsDialog"]) and its message, then the focused control as its
 // focus speech words it (name, then role: "OK", "button"; for prompt() the
 // field, named with the message, "Name?", "Ann", "edit text"). Apple prints
-// no words, so the order is of medium confidence. Tab and Shift+Tab are
+// no words, so the order is of medium confidence. With the setting off
+// (Preset's VoiceOverDialogTextOff, SetVoiceOverDialogText), VoiceOver
+// still follows keyboard focus into the dialog and says the focused control
+// as any focus change ("OK", "button"; a prompt()'s field as above), leaving
+// out the title, the role word and the message; they stay in the
+// accessibility tree, so VO+ArrowRight / VO+ArrowLeft still reach them.
+// Apple prints no words for off either: medium-low confidence. NVDA's
+// dialog speech (sayJSDialogControl) doesn't read it. Tab and Shift+Tab are
 // spoken as any focus change; typing in a prompt is echoed as VoiceOver's
 // typing echo has it (voiceover_editing.go). The VoiceOver cursor goes over
 // the title, the message and the controls with VO+ArrowRight / VO+ArrowLeft
@@ -497,7 +504,8 @@ func voiceOverTracks(a *announcer) bool {
 // sayJSDialogVO says jd's focused control as VoiceOver speaks a focus change
 // since the control it spoke last, all it was still saying cut off: as
 // focus enters the dialog, its title, role word and message first
-// (Automatically speak text in dialog boxes). The VoiceOver cursor follows
+// (Automatically speak text in dialog boxes; with it off, the focused
+// control alone, voAnnounceSettings.dialogTextOff). The VoiceOver cursor follows
 // focus. It says nothing while VoiceOver is off. The file chooser (see
 // filechooser.go) is said so too, its message box's text as its message.
 func sayJSDialogVO(a *announcer, jd *jsDialog) {
@@ -512,8 +520,12 @@ func sayJSDialogVO(a *announcer, jd *jsDialog) {
 	cutOffVO(a, a.batchFrom, len(a.said))
 	prev := jd.voLast
 	if prev == nil {
-		sayVO(a, jd.title, voWords["jsDialog"], jsVOMessage(jd))
-		prev = &preset.FocusedElement{Context: cur.Context} // the dialog is said
+		if !a.voAnnounce.dialogTextOff {
+			sayVO(a, jd.title, voWords["jsDialog"], jsVOMessage(jd))
+		}
+		// The dialog is said, or left out with Automatically speak text in
+		// dialog boxes off: only the focused control is spoken.
+		prev = &preset.FocusedElement{Context: cur.Context}
 	}
 	sayVO(a, voAnnounce(a, cur, prev)...)
 	noteHint(a, cur, prev)

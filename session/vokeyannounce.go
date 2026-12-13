@@ -23,7 +23,10 @@ package session
 //
 // The tab's "Speak header when navigating across a table row" (Preset's
 // VoiceOverTableRowHeaderOff) is set here too, but is a focus speech option
-// (preset.VoiceOverOptions' TableRowHeaderOff, voOptions).
+// (preset.VoiceOverOptions' TableRowHeaderOff, voOptions). So is
+// "Automatically speak text in dialog boxes" (Preset's
+// VoiceOverDialogTextOff), read as a dialog opens (sayJSDialogVO,
+// sayPermPromptVO; see jsdialog.go).
 
 // voModifierWords are the voWords keys of the modifier keys VoiceOver
 // announces, by Playwright's name.
@@ -79,4 +82,12 @@ func SetVoiceOverModifierKeys(b *Browser, on bool) {
 // (preset.Preset's VoiceOverTableRowHeaderOff; on by default).
 func SetVoiceOverTableRowHeader(b *Browser, on bool) {
 	setVoiceOverAnnounce(b, func(s *voAnnounceSettings) { s.rowHeaderOff = !on })
+}
+
+// SetVoiceOverDialogText turns VoiceOver's Verbosity > Announcements >
+// "Automatically speak text in dialog boxes" on or off for b
+// (preset.Preset's VoiceOverDialogTextOff; on by default). Off, a dialog
+// opening says only its focused control (see jsdialog.go).
+func SetVoiceOverDialogText(b *Browser, on bool) {
+	setVoiceOverAnnounce(b, func(s *voAnnounceSettings) { s.dialogTextOff = !on })
 }

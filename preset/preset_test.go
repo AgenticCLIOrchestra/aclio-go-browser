@@ -234,9 +234,10 @@ func TestValidateCustom(t *testing.T) {
 		}
 	}
 	// VoiceOver's Verbosity > Announcements switches for the keys and a
-	// table row's header.
+	// table row's header, and text in dialog boxes.
 	keys := ok
 	keys.VoiceOverCapsLockOff, keys.VoiceOverModifierKeys, keys.VoiceOverTableRowHeaderOff = true, true, true
+	keys.VoiceOverDialogTextOff = true
 	if err := Validate(keys); err != nil {
 		t.Fatalf("valid VoiceOver announcement switches: %v", err)
 	}

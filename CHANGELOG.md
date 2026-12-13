@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.282.0] - 2026-12-13
+
+### Added
+- VoiceOver Utility's Verbosity > Announcements > "Automatically speak text in dialog boxes" ("Hear labels and other text in dialogs"; taken as on by default, as before) can be turned off, as `preset.Preset.VoiceOverDialogTextOff` and `session.SetVoiceOverDialogText`, applied by `run.go` with the other Announcements settings. Off, a JavaScript dialog, the file chooser's Open dialog (and its "File not found" box) and Chrome's permission prompt say, as they open, only the focused control in its focus wording ("OK", "button"; `prompt()`'s field "Name?", "Ann", "edit text"; File name), leaving out the dialog's title, "dialog" and its message (`sayJSDialogVO`, `sayPermPromptVO`); VO+ArrowRight / VO+ArrowLeft still reach them. Apple prints no words for off: medium-low confidence, said in the code and the README. NVDA's dialog speech doesn't change
+- The agent's prompt says when a preset turns the setting off
+- "Dialog text off" cases in `TestE2EJavaScriptDialogs` and `TestE2EFileChooser`; `TestVoiceOverAnnounceSettingsInPrompt` and `TestValidateCustom` cover the setting
+
 ## [0.281.0] - 2026-12-13
 
 ### Added

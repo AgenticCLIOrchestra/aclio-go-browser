@@ -222,6 +222,7 @@ type Preset struct {
     VoiceOverCapsLockOff bool // "Announce when the Caps Lock key is pressed" off: VoiceOver no longer says "caps lock on" / "caps lock off" (on by default, taken as VoiceOver's)
     VoiceOverModifierKeys bool // "Announce when a modifier key is pressed" on: a lone Shift / Control / Alt / Meta says "shift" / "control" / "option" / "command" (off by default)
     VoiceOverTableRowHeaderOff bool // "Speak header when navigating across a table row" off: a cell reached across its row leaves out its column header (on by default)
+    VoiceOverDialogTextOff bool // "Automatically speak text in dialog boxes" off: a dialog opening says only its focused control, not its title, "dialog" or message (on by default; medium-low confidence)
     VoiceOverNavigateBy preset.VoiceOverNavigateBy // Web > Navigation > "Navigate webpages by": "dom order" (default), "grouping items" (VO+ArrowRight / VO+ArrowLeft by paragraph-level groups read whole; low confidence)
     VoiceOverNavigateImages preset.VoiceOverNavigateImages // Web > Navigation > "Navigate Images": "with descriptions" (default), "never", "always"
     VoiceOverWebAnnouncementsOff bool // "Enable Web Announcements" off: VoiceOver ignores live regions and ariaNotify (on by default, taken as VoiceOver's)
@@ -576,8 +577,14 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
     `preset.VoiceOverOptions.TableRowHeaderOff`), a cell reached across its row (focus, the active descendant or the
     VoiceOver cursor coming from another cell of the same row) leaves out its column's header text: "Oslo row 2 of 3,
     column 3 of 3". A cell reached from another row, or from outside the table, still says it, and VO+C reads it.
+  - "Automatically speak text in dialog boxes" ("Hear labels and other text in dialogs"; taken as on by default):
+    with `Preset.VoiceOverDialogTextOff` (`session.SetVoiceOverDialogText(b, false)`), a JavaScript dialog, the file
+    chooser's Open dialog (and its "File not found" box) and Chrome's permission prompt say, as they open, only the
+    focused control as any focus change says it ("OK", "button"; `prompt()`'s field "Name?", "Ann", "edit text"),
+    leaving out the dialog's title, "dialog" and its message. VO+ArrowRight / VO+ArrowLeft still reach them. Apple
+    prints no words for off: this reading is of medium-low confidence. NVDA's dialog speech doesn't change.
 
-  All three are VoiceOver's alone: NVDA's toggle key report ("caps lock on", in every mode it had it), its lowercase
+  All four are VoiceOver's alone: NVDA's toggle key report ("caps lock on", in every mode it had it), its lowercase
   beep and its table speech are unchanged.
 - Apple's [interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac) on the item under the cursor
   (a static text's element). None says anything itself but as noted; what the page does is heard as any change:
@@ -1047,7 +1054,8 @@ title and the body) is low confidence, in one table (`toastWords`). Without perm
 Notification` fires `error`, `showNotification` rejects); a notification's click and close, and a service worker's
 own `showNotification`, aren't simulated. **VoiceOver**, on while NVDA is in focus mode, meets both as on macOS. The
 permission bubble is a views dialog there too, which `ax_platform_node_cocoa.mm` hands to VoiceOver as it does the
-JavaScript dialogs: with "Automatically speak text in dialog boxes" on, VoiceOver says, as it opens, its accessible
+JavaScript dialogs: with "Automatically speak text in dialog boxes" on (`VoiceOverDialogTextOff` leaves out the title,
+"dialog" and the text, medium-low confidence), VoiceOver says, as it opens, its accessible
 title (the same `permissionWords` string, the site as Chrome prints it through VoiceOver's punctuation level, not
 NVDA's symbols), "dialog", its text, then the focused button in its focus wording ("Allow", "button"; "Allow while
 visiting the site", "button" for the one-time prompts). Tab and Shift+Tab are spoken as its focus changes;
@@ -1878,9 +1886,11 @@ keys (NVDA+2 … 7, P, U, M), NVDA+Control+C and NVDA+Control+R work as anywhere
 cursor's line in browse mode, the focused element in focus mode); a focus move the dialog froze before it was heard (a
 clicked button) is heard then. VoiceOver, while it is on (NVDA in focus mode), reads the same dialog as Chrome on macOS
 hands it over (views through `ax_platform_node_cocoa.mm`), with VoiceOver Utility's "Automatically speak text in dialog
-boxes" taken as on (its default; low confidence): its title, its role word, its message, then the focused control as its
+boxes" taken as on (its default; low confidence; `VoiceOverDialogTextOff` turns it off): its title, its role word, its message, then the focused control as its
 focus speech words it, name then role ("127.0.0.1:8080 says", "dialog", "Saved", "OK", "button"; for `prompt()` "Name?",
-"Ann", "edit text"). Apple prints no words: the order is of medium confidence, the role word ("dialog", Chrome's dialog
+"Ann", "edit text"). With it off, VoiceOver says only the focused control ("OK", "button"; the prompt's field as
+above), the title, role word and message still under its cursor (Apple prints no words for off: medium-low
+confidence). Apple prints no words: the order is of medium confidence, the role word ("dialog", Chrome's dialog
 role description, kept in `voWords`) of medium to low. Tab and Shift+Tab are spoken in its words too ("Cancel",
 "button"), and typing in `prompt()` is echoed as its typing echo has it; so are Backspace and Delete, as its Deleting
 Text setting has the deleted text, through its field echo of a text change (`voiceOverEdit`). A move of the caret or the
@@ -1918,7 +1928,8 @@ the dialog's title ("Open"); its report commands report the focused control; inp
 NVDA's global commands behave as in a JavaScript dialog. The Windows strings ("Open", "File name:", "Cancel", the
 message box's text) are Windows UI text that neither NVDA's nor Chromium's source holds: low confidence, kept in one
 table. VoiceOver (on while NVDA is in focus mode) reads the same dialog as it reads a JavaScript dialog, VoiceOver
-Utility's "Automatically speak text in dialog boxes" ("Hear labels and other text in dialogs") taken as on: as it opens
+Utility's "Automatically speak text in dialog boxes" ("Hear labels and other text in dialogs") taken as on (with
+`VoiceOverDialogTextOff`, File name alone, and for the message box its OK button alone; medium-low confidence): as it opens
 it says the title, "dialog", then File name in its focus wording ("Open", "dialog", "File name:", "list box pop-up",
 "combo box", then its hint after the pause); Tab and Shift+Tab speak each control in its words ("Open", "button";
 "Cancel", "button"); typing, Backspace, Delete, the caret and selection keys are echoed as in `prompt()`'s field; the
