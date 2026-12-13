@@ -1679,8 +1679,9 @@ focused element, as NVDA does. They change nothing on the page (NVDA+Shift+D and
     field's markers onto the field), which NVDA reads as a spelling error (`invalid-spelling`). The page and CDP can't
     see those markers, and a headless or Linux Chrome may have no dictionary, so they are emulated as Chrome would set
     them:
-    - **Words:** Hunspell's en_US dictionary (`session/spelldict/`, SCOWL's, which Chrome's en-US dictionary is built
-      from, under SCOWL's licence; see its README), checked by Hunspell's affix and case rules. Chrome checks in the
+    - **Words:** Hunspell's en_US dictionary (`session/spelldict/`, SCOWL's, under SCOWL's licence; see its README). It
+      stands in for the Windows spell checker Chrome uses there by default, which accepts and rejects some words
+      differently (Hunspell's en-US dictionary is only Chrome's fallback), checked by Hunspell's affix and case rules. Chrome checks in the
       browser's language whatever the page's `lang`, so German text is marked. A run of letters with apostrophes inside
       is a word; one with a digit or a letter of another script isn't checked.
     - **Fields:** a `<textarea>`, a contenteditable (each text node by its parent's setting) and a text, search, URL,

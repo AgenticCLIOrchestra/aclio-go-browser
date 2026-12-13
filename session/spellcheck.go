@@ -31,8 +31,10 @@ import (
 // Linux Chrome may have no dictionary, so they are worked out here as Chrome
 // would set them:
 //
-//   - the words: Hunspell's en_US dictionary (spelldict/, SCOWL's, which
-//     Chrome's en-US dictionary is built from; Chrome checks in the
+//   - the words: Hunspell's en_US dictionary (spelldict/, SCOWL's, a stand-in
+//     for the Windows spell checker Chrome uses there by default, whose
+//     words differ a little (Hunspell's en-US dictionary is only Chrome's
+//     fallback for languages Windows has none for); Chrome checks in the
 //     browser's languages, not the page's, so English whatever the page's
 //     lang), checked as Hunspell does (a lower case word in any case, a
 //     capitalised one capitalised or in capitals, the affix rules);
@@ -212,6 +214,19 @@ func (h *hunspell) known(word string) bool {
 // capitalised or in capitals, or capitalised when in capitals. A typographic
 // apostrophe is the straight one (the affix file's ICONV).
 func spelledRight(word string) bool {
+	if v, ok := spelledMemo.Load(word); ok {
+		return v.(bool)
+	}
+	ok := spelledRightUncached(word)
+	spelledMemo.Store(word, ok)
+	return ok
+}
+
+// spelledMemo remembers spelledRight per word: a page has few distinct
+// words, and known walks every affix rule for each.
+var spelledMemo sync.Map
+
+func spelledRightUncached(word string) bool {
 	h := englishDict()
 	w := strings.ReplaceAll(word, "’", "'")
 	if h.known(w) {
@@ -445,8 +460,8 @@ type spellText struct {
 	Typing int    `json:"typing"`
 }
 
-// runs are Chrome's markers over t, in runes.
-func (t spellText) runs() []markRun {
+// spellTextRuns are Chrome's markers over t, in runes.
+func spellTextRuns(t spellText) []markRun {
 	typing := -1
 	if t.Typing >= 0 {
 		typing = runeOffset(t.Text, t.Typing)
@@ -479,7 +494,7 @@ func browserSpellMarks(s playwright.CDPSession) (map[int]markedText, map[int]mar
 	var ranges [][3]int
 	for i, t := range res.Result.Value.Texts {
 		text := []rune(t.Text)
-		for _, r := range t.runs() {
+		for _, r := range spellTextRuns(t) {
 			ranges = append(ranges, [3]int{i, utf16Offset(text, r.start), utf16Offset(text, r.end)})
 		}
 	}
@@ -489,7 +504,7 @@ func browserSpellMarks(s playwright.CDPSession) (map[int]markedText, map[int]mar
 		ids := backendIDsOf(s, "globalThis.__aclioSpellFields", "aclio-spellfields")
 		for i, v := range values {
 			id, ok := ids[i]
-			runs := v.runs()
+			runs := spellTextRuns(v)
 			if !ok || len(runs) == 0 {
 				continue
 			}

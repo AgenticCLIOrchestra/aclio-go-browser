@@ -58,8 +58,8 @@ func fieldMarkSpeech(a *announcer, spelling, extraDetail bool) []string {
 }
 
 // fieldMarkedText is text[start:end] of the focused field (a line) as NVDA
-// reads it with Chrome's spelling markers runs over the
-// field's text: each run of text under the same markers a format field of
+// reads it, with runs, Chrome's spelling markers over the field's text: each
+// run of text under the same markers a format field of
 // its own, its format speech before it and its text (trimmed) an item of
 // its own, in the field's language (c's).
 func fieldMarkedText(a *announcer, c fieldCaret, text []rune, runs []markRun, start, end int) []string {
