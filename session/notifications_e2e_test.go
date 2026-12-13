@@ -69,6 +69,15 @@ func TestE2ENotifications(t *testing.T) {
 	ends := func(said, want []string) bool {
 		return len(said) >= len(want) && reflect.DeepEqual(said[len(said)-len(want):], want)
 	}
+	// A click's own reading can come before or after the prompt's speech.
+	has := func(said, want []string) bool {
+		for i := 0; i+len(want) <= len(said); i++ {
+			if reflect.DeepEqual(said[i:i+len(want)], want) {
+				return true
+			}
+		}
+		return false
+	}
 	// In browse mode the click's own reading and the toast race, so either
 	// may come first.
 	contains := func(said, want []string) bool {
@@ -98,7 +107,7 @@ func TestE2ENotifications(t *testing.T) {
 		t.Errorf("the click that opened the prompt reported %q", askResults)
 	}
 	prompt := []string{site + " wants to: Show notifications", "dialog", "Show notifications", "Allow", "button"}
-	if !ends(nvda, prompt) {
+	if !has(nvda, prompt) {
 		t.Errorf("the prompt: NVDA %q, want it to end %q", nvda, prompt)
 	}
 	silentVO("the prompt", vo)
@@ -199,7 +208,7 @@ func TestE2ENotifications(t *testing.T) {
 		t.Fatal(err)
 	}
 	TakeAnnouncements(b)
-	if nvda, _, _ := browseStep(t, b, click("#ask")); !ends(nvda, []string{spoken(other.URL) + " wants to: Show notifications", "dialog", "Show notifications", "Allow", "button"}) {
+	if nvda, _, _ := browseStep(t, b, click("#ask")); !has(nvda, []string{spoken(other.URL) + " wants to: Show notifications", "dialog", "Show notifications", "Allow", "button"}) {
 		t.Errorf("the other origin's prompt: NVDA %q", nvda)
 	}
 	if _, _, results := browseStep(t, b, press("Escape")); len(results) != 1 || !strings.Contains(results[0], "dismissed") {
@@ -218,7 +227,7 @@ func TestE2ENotifications(t *testing.T) {
 	}
 	waitFor(`() => window.ev`, "error")
 	// The location: its own prompt line.
-	if nvda, _, _ := browseStep(t, b, click("#geo")); !ends(nvda, []string{spoken(other.URL) + " wants to: Know your location", "dialog", "Know your location", "Allow while visiting the site", "button"}) {
+	if nvda, _, _ := browseStep(t, b, click("#geo")); !has(nvda, []string{spoken(other.URL) + " wants to: Know your location", "dialog", "Know your location", "Allow while visiting the site", "button"}) {
 		t.Errorf("the location prompt: NVDA %q", nvda)
 	}
 	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Allow this time", "button"}) {
