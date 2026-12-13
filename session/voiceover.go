@@ -163,6 +163,10 @@ type voState struct {
 	// notifications are VoiceOver's recent announcements (live regions,
 	// ariaNotify), oldest first, for its Notifications menu (VO-N).
 	notifications []string
+	// banners are the macOS banners of the page's web notifications
+	// (notifications.go), oldest first, each with when it goes away: the
+	// Notifications menu lists those still shown.
+	banners []voBanner
 	// passNext is set by VO-Tab: VoiceOver ignores the next key, which
 	// reaches the page as the keys it is (voPassKey).
 	passNext bool

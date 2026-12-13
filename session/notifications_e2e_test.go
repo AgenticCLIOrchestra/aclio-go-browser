@@ -38,8 +38,11 @@ func notifyServer(t *testing.T) *httptest.Server {
 
 // Chrome's permission prompt, as NVDA reads it, and a web notification
 // spoken as NVDA speaks a Windows toast: in focus mode, in browse mode and
-// asleep; not with Report notifications off; Block remembered; VoiceOver
-// hearing none of it.
+// asleep; not with Report notifications off; Block remembered. VoiceOver,
+// on in focus mode, reads the prompt as a dialog (title, role word, text,
+// then the focused button), its cursor keys go over it and VO+Space presses
+// a button; it speaks the notification's banner ("Google Chrome", title,
+// site, body) and lists it in its Notifications menu (VO+N).
 func TestE2ENotifications(t *testing.T) {
 	e2e(t)
 	srv := notifyServer(t)
@@ -79,6 +82,8 @@ func TestE2ENotifications(t *testing.T) {
 		return false
 	}
 	toast := []string{"New message", "window", "Ann: lunch?"}
+	// VoiceOver off (browse mode, a new page leaving NVDA in browse mode)
+	// hears neither the prompt nor the banner.
 	silentVO := func(what string, vo []string) {
 		t.Helper()
 		if slices.ContainsFunc(vo, func(s string) bool {
@@ -86,6 +91,16 @@ func TestE2ENotifications(t *testing.T) {
 		}) {
 			t.Errorf("%s: VoiceOver %q heard the prompt or the toast", what, vo)
 		}
+	}
+	// VoiceOver's banner: the app, the title, the site without its scheme,
+	// the body.
+	banner := func(u string) []string {
+		return []string{"Google Chrome", "New message", strings.TrimPrefix(u, "http://"), "Ann: lunch?"}
+	}
+	// VoiceOver's wording of a button in the prompt, with its hint after its
+	// pause.
+	voButton := func(name string) []string {
+		return []string{name, "button", onIn("button", "dialog"), buttonHint}
 	}
 	if got := value(`() => Notification.permission`); got != "default" {
 		t.Errorf("Notification.permission before asking = %v, want default", got)
@@ -100,16 +115,53 @@ func TestE2ENotifications(t *testing.T) {
 	if !has(nvda, prompt) {
 		t.Errorf("the prompt: NVDA %q, want it to contain %q", nvda, prompt)
 	}
-	silentVO("the prompt", vo)
+	// VoiceOver (Automatically speak text in dialog boxes): the title as
+	// Chrome prints it, through VoiceOver's punctuation level (which reads
+	// "//" as "slash slash" too), "dialog", the text, then Allow.
+	if voPrompt := append([]string{site + " wants to: Show notifications", "dialog", "Show notifications"}, voButton("Allow")...); !ends(vo, voPrompt) {
+		t.Errorf("the prompt: VoiceOver %q, want it to end %q", vo, voPrompt)
+	}
 	if !permPromptFocused(b.nvda) {
 		t.Fatal("the prompt doesn't have focus")
 	}
-	// Tab and Shift+Tab go between Allow and Block.
-	if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Block", "button"}) || len(vo) != 0 {
+	// Tab and Shift+Tab go between Allow and Block, VoiceOver speaking each
+	// focus change.
+	if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Block", "button"}) || !reflect.DeepEqual(vo, voButton("Block")) {
 		t.Errorf("Tab: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	if nvda, _, _ := browseStep(t, b, press("Shift+Tab")); !reflect.DeepEqual(nvda, []string{"Allow", "button"}) {
 		t.Errorf("Shift+Tab: NVDA %q", nvda)
+	}
+	// VoiceOver's cursor goes over the title, the text and the buttons, the
+	// boundary sound at either end, focus following it onto Block (both
+	// readers hear it) and back; its other keys do nothing there, and none
+	// reaches the page.
+	value(`() => { window.keys = []; addEventListener('keydown', (e) => window.keys.push(e.key), true); }`)
+	for _, step := range []struct {
+		key       string
+		nvda, vo  []string
+		focusedOn string
+	}{
+		{"VO+ArrowLeft", []string{}, []string{"Show notifications"}, "Allow"},
+		{"VO+ArrowLeft", []string{}, []string{site + " wants to: Show notifications"}, "Allow"},
+		{"VO+ArrowLeft", []string{}, []string{"(sound: boundary)"}, "Allow"},
+		{"VO+ArrowRight", []string{}, []string{"Show notifications"}, "Allow"},
+		{"VO+ArrowRight", []string{}, voButton("Allow"), "Allow"},
+		{"VO+ArrowRight", []string{"Block", "button"}, voButton("Block"), "Block"},
+		{"VO+ArrowRight", []string{}, []string{"(sound: boundary)"}, "Block"},
+		{"VO+ArrowLeft", []string{"Allow", "button"}, voButton("Allow"), "Allow"},
+		{"VO+Shift+ArrowDown", []string{}, []string{}, "Allow"},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(step.key))
+		if !reflect.DeepEqual(nvda, step.nvda) || !reflect.DeepEqual(vo, step.vo) {
+			t.Errorf("%s in the prompt: NVDA %q, VoiceOver %q, want %q, %q", step.key, nvda, vo, step.nvda, step.vo)
+		}
+		if p := permPromptOf(b.nvda); p == nil || !p.focused || permButtons(p)[p.focus] != step.focusedOn {
+			t.Fatalf("%s in the prompt: focus isn't on %s", step.key, step.focusedOn)
+		}
+	}
+	if keys := pageKeys(t, b); len(keys) != 0 {
+		t.Errorf("VO keys in the prompt reached the page: %q", keys)
 	}
 	// F6 leaves it for the address bar, Shift+F6 comes back to it.
 	if nvda, _, _ := browseStep(t, b, press("F6")); len(nvda) == 0 || nvda[0] != omniboxName || permPromptFocused(b.nvda) {
@@ -123,7 +175,10 @@ func TestE2ENotifications(t *testing.T) {
 	if len(results) != 1 || !strings.Contains(results[0], "Pressed Allow") || !ends(nvda, []string{"Enable notifications", "button"}) {
 		t.Errorf("Allow: NVDA %q, results %q", nvda, results)
 	}
-	silentVO("Allow", vo)
+	// VoiceOver too speaks the page's focus again.
+	if !ends(vo, []string{"Enable notifications", "button"}) || slices.Contains(vo, "Allow") {
+		t.Errorf("Allow: VoiceOver %q", vo)
+	}
 	waitFor(`() => window.st`, "granted")
 	if got := value(`() => Notification.permission`); got != "granted" {
 		t.Errorf("Notification.permission after Allow = %v", got)
@@ -137,8 +192,16 @@ func TestE2ENotifications(t *testing.T) {
 	if !ends(nvda, toast) {
 		t.Errorf("the toast in focus mode: NVDA %q, want it to end %q", nvda, toast)
 	}
-	silentVO("the toast in focus mode", vo)
+	// VoiceOver: the banner, after the button's focus, cutting nothing off.
+	if !ends(vo, banner(srv.URL)) || !reflect.DeepEqual(vo[:2], []string{"Notify", "button"}) {
+		t.Errorf("the banner in focus mode: VoiceOver %q, want it to end %q", vo, banner(srv.URL))
+	}
 	waitFor(`() => window.ev`, "show")
+	// VO+N lists the banner while it is shown.
+	if _, vo, results := browseStep(t, b, press("VO+N")); !reflect.DeepEqual(vo, []string{"Notifications", strings.Join(banner(srv.URL), ", ")}) || len(results) != 1 || !strings.Contains(results[0], "1 item") {
+		t.Errorf("VO+N after the banner: VoiceOver %q, results %q", vo, results)
+	}
+	browseStep(t, b, press("Escape"))
 	// Through the service worker's registration.
 	nvda, _, _ = browseStep(t, b, click("#sw"))
 	waitFor(`() => window.sw`, "shown")
@@ -188,7 +251,7 @@ func TestE2ENotifications(t *testing.T) {
 	if !reflect.DeepEqual(voOn, voOff) {
 		t.Errorf("VoiceOver's feed changed with Report notifications: on %q, off %q", voOn, voOff)
 	}
-	silentVO("the toast", voOn)
+	silentVO("the toast after the reload (browse mode)", voOn)
 	SetNVDASettings(b, nil)
 
 	// Another origin: Escape dismisses (asked again, it prompts again), Block
@@ -282,4 +345,48 @@ func TestE2ENotifications(t *testing.T) {
 		t.Errorf("asking after leaving the origin: NVDA %q, want its prompt", nvda)
 	}
 	browseStep(t, b, press("Escape"))
+
+	// VoiceOver in a third origin's prompts, NVDA in focus mode: Escape
+	// closes it, both readers back on the page's focus; VO+Space presses
+	// the button VoiceOver's cursor is on (Allow, which has focus).
+	third := notifyServer(t)
+	if err := Navigate(b, third.URL+"/"); err != nil {
+		t.Fatal(err)
+	}
+	TakeAnnouncements(b)
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if _, vo, _ := browseStep(t, b, click("#geo")); !ends(vo, append([]string{spoken(third.URL) + " wants to: Know your location", "dialog", "Know your location"}, voButton("Allow while visiting the site")...)) {
+		t.Errorf("the location prompt: VoiceOver %q", vo)
+	}
+	if nvda, vo, results := browseStep(t, b, press("Escape")); !ends(nvda, []string{"Where", "button"}) || !reflect.DeepEqual(vo, []string{"Where", "button"}) || len(results) != 1 || !strings.Contains(results[0], "dismissed") {
+		t.Errorf("Escape with VoiceOver: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	waitFor(`() => window.geo`, 1)
+	browseStep(t, b, click("#ask"))
+	if nvda, vo, results := browseStep(t, b, press("VO+Space")); !ends(nvda, []string{"Enable notifications", "button"}) || !reflect.DeepEqual(vo, []string{"Enable notifications", "button"}) || len(results) != 1 || !strings.Contains(results[0], "VoiceOver pressed Allow") {
+		t.Errorf("VO+Space on Allow: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
+	waitFor(`() => window.st`, "granted")
+	if permPromptOf(b.nvda) != nil {
+		t.Error("the prompt stayed open after VO+Space")
+	}
+	if _, vo, _ := browseStep(t, b, click("#notify")); !ends(vo, banner(third.URL)) {
+		t.Errorf("the third origin's banner: VoiceOver %q, want it to end %q", vo, banner(third.URL))
+	}
+	if _, vo, _ := browseStep(t, b, press("VO+N")); len(vo) < 2 || vo[1] != strings.Join(banner(third.URL), ", ") {
+		t.Errorf("VO+N: VoiceOver %q, want the newest banner first", vo)
+	}
+	browseStep(t, b, press("Escape"))
+	// The banner is a system notification: neither Enable Web Announcements
+	// nor NVDA's Report notifications off silences it.
+	SetVoiceOverWebAnnouncements(b, false)
+	s = preset.NVDADefaults()
+	s.ReportHelpBalloons = false
+	SetNVDASettings(b, &s)
+	browseStep(t, b, click("#other"))
+	if nvda, vo, _ := browseStep(t, b, click("#notify")); !reflect.DeepEqual(vo, append([]string{"Notify", "button"}, banner(third.URL)...)) || slices.Contains(nvda, "window") {
+		t.Errorf("the banner with web announcements and Report notifications off: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+	SetVoiceOverWebAnnouncements(b, true)
+	SetNVDASettings(b, nil)
 }

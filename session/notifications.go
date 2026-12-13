@@ -3,13 +3,16 @@ package session
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
+	"golang.org/x/net/publicsuffix"
 )
 
 // The page's web notifications and Chrome's permission prompts on Windows,
@@ -78,12 +81,30 @@ import (
 // aren't simulated. A service worker's own showNotification (from its push
 // handler) isn't simulated: the page script runs in the page's documents.
 //
-// VoiceOver hears neither the prompt nor the toast. That is a choice made to
-// keep VoiceOver's behaviour as it was, not how macOS behaves: on a Mac,
-// Chrome's permission bubble is a views dialog VoiceOver reads as it reads
-// the JavaScript dialogs, and a web notification is a macOS notification
-// VoiceOver announces. VoiceOver's keys work on the page as before while the
-// prompt has focus; the other keys go to the prompt, which is Chrome's.
+// VoiceOver, on while NVDA is in focus mode (voiceOverOn), meets both as on
+// macOS. Chrome's permission bubble is a views dialog there too, which
+// ax_platform_node_cocoa.mm hands to VoiceOver as it does the JavaScript
+// dialogs (see jsdialog.go): with "Automatically speak text in dialog boxes"
+// on, VoiceOver says, as the bubble opens, its accessible title (the same
+// permissionWords string, the site as Chrome prints it: VoiceOver's
+// punctuation level applies to it, not NVDA's symbols), its role word
+// (voWords["jsDialog"]) and its text, then the focused button in its focus
+// wording ("Allow", "button") (sayPermPromptVO). Tab and Shift+Tab are
+// spoken as its focus changes; VO+ArrowRight / VO+ArrowLeft move its cursor
+// over the title, the text and the buttons (focus following onto a button,
+// both readers hearing the focus change; the boundary sound at either end),
+// VO+Space presses the button under the cursor, and its other keys do
+// nothing while the bubble has focus: none reaches the page
+// (permPromptVOKey). Closing the bubble, VoiceOver speaks the page's focus
+// again, as NVDA does. A web notification is a macOS notification, which
+// Chrome hands to Notification Center as a banner: VoiceOver says the app's
+// name and a brief description, its cursor staying where it was (Apple,
+// "Use notifications with VoiceOver"), in bannerWords' wording
+// (bannerSpeech); it cuts nothing off, isn't a web announcement (Enable Web
+// Announcements doesn't silence it), and is listed in VoiceOver's
+// Notifications menu (VO-N) while it is shown (bannerWords.shown). Alert
+// style notifications (VoiceOver says "Notification Alert" and moves its
+// cursor to them) aren't simulated: Chrome's default style is the banner.
 //
 // The page side (notificationsJS) replaces the page's Notification,
 // Notification.requestPermission, Notification.permission,
@@ -168,6 +189,72 @@ var toastWords = struct {
 	description: "%[2]s",
 }
 
+// bannerWords are what VoiceOver says of the macOS banner for a web
+// notification, all in one place: Apple says VoiceOver speaks "the name of
+// the app (such as Mail) and a brief description" of a banner
+// (https://support.apple.com/guide/voiceover/vo082d92ca69/mac). The app is
+// Chrome, the description taken as the banner's title (the notification's,
+// %[1]s), subtitle (%[3]s, bannerSubtitle) and body (%[2]s), one item each
+// in that order (low confidence: Apple prints neither the app's name as
+// spoken nor the order). menu joins them into the banner's item in the
+// Notifications menu (VO-N), which lists it while it is shown: macOS takes a
+// banner away after about five seconds (shown; low confidence).
+// subtitleMax is the longest subtitle Chrome shows as the origin before
+// falling back to its eTLD+1 (kMaxDomainLengthBanner in Chromium's
+// chrome/browser/notifications/mac/notification_utils.cc; medium-low
+// confidence: the file isn't in the chromium reference).
+var bannerWords = struct {
+	app         string
+	items       []string
+	menu        string
+	shown       time.Duration
+	subtitleMax int
+}{
+	app:         "Google Chrome",
+	items:       []string{"%[1]s", "%[3]s", "%[2]s"},
+	menu:        ", ",
+	shown:       5 * time.Second,
+	subtitleMax: 28,
+}
+
+// bannerSubtitle is the subtitle Chrome gives a notification from origin on
+// macOS (CreateMacNotificationContext): the origin as
+// FormatOriginForSecurityDisplay shows it with OMIT_HTTP_AND_HTTPS (no
+// scheme for http and https, default ports left out), or its eTLD+1 when
+// that is longer than bannerWords.subtitleMax and the host has one (not an
+// IP address or localhost).
+func bannerSubtitle(origin string) string {
+	u, err := url.Parse(origin)
+	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return origin
+	}
+	host := u.Host
+	if (u.Scheme == "http" && u.Port() == "80") || (u.Scheme == "https" && u.Port() == "443") {
+		host = u.Hostname()
+	}
+	if len([]rune(host)) <= bannerWords.subtitleMax || net.ParseIP(u.Hostname()) != nil {
+		return host
+	}
+	if d, err := publicsuffix.EffectiveTLDPlusOne(u.Hostname()); err == nil && d != "" {
+		return d
+	}
+	return host
+}
+
+// bannerSpeech is what VoiceOver says of the banner for a notification
+// titled title with body body from origin (bannerWords), empty items left
+// out.
+func bannerSpeech(title, body, origin string) []string {
+	norm := func(t string) string { return strings.Join(strings.Fields(t), " ") }
+	items := []string{bannerWords.app}
+	for _, f := range bannerWords.items {
+		if t := norm(fmt.Sprintf(f, title, body, bannerSubtitle(origin))); t != "" {
+			items = append(items, t)
+		}
+	}
+	return items
+}
+
 // The permissions the prompt asks for, named as navigator.permissions.query
 // names them.
 const (
@@ -241,7 +328,12 @@ type permPrompt struct {
 	// control NVDA spoke last (nil before any, or since focus left).
 	focused bool
 	last    *preset.FocusedElement
-	answer  chan string // gets the answer once
+	// voLast is the control VoiceOver spoke last as focus (nil before any,
+	// or since focus left); voCursor is the VoiceOver cursor's item (an
+	// index into permVOItems).
+	voLast   *preset.FocusedElement
+	voCursor int
+	answer   chan string // gets the answer once
 }
 
 // permState is the permission prompts' state, in nvdaState: the open
@@ -361,16 +453,75 @@ func sayPermPrompt(a *announcer, p *permPrompt) {
 	sayNVDA(a, preset.AnnounceNVDA(localeOf(a), settingsOf(a), cur, p.last)...)
 }
 
+// permVOItem is one of the items the VoiceOver cursor stops on in the
+// prompt: a text (its title or its lines) or a button (an index of
+// permButtons).
+type permVOItem struct {
+	text   string
+	button int
+	isText bool
+}
+
+// permVOItems are the items of p the VoiceOver cursor goes over, in order:
+// the title, the text (its lines, read as the dialog's text is), then the
+// buttons in Tab order.
+func permVOItems(p *permPrompt) []permVOItem {
+	items := []permVOItem{{text: permTitle(p.origin, p.kinds), isText: true}}
+	if text := strings.Join(permLines(p.kinds), " "); text != "" {
+		items = append(items, permVOItem{text: text, isText: true})
+	}
+	for i := range permButtons(p) {
+		items = append(items, permVOItem{button: i})
+	}
+	return items
+}
+
+// permVOFocusItem is the index of p's focused button among permVOItems.
+func permVOFocusItem(p *permPrompt) int {
+	for i, it := range permVOItems(p) {
+		if !it.isText && it.button == p.focus {
+			return i
+		}
+	}
+	return 0
+}
+
+// sayPermPromptVO says p's focused button as VoiceOver speaks a focus change
+// since the control it spoke last, all it was still saying cut off: as focus
+// enters the prompt, its title, role word and text first (Automatically
+// speak text in dialog boxes), as for a JavaScript dialog (sayJSDialogVO).
+// The VoiceOver cursor follows focus. It says nothing while VoiceOver is off.
+func sayPermPromptVO(a *announcer, p *permPrompt) {
+	cur := permPromptElement(p)
+	if p.voLast == nil || voiceOverTracks(a) {
+		p.voCursor = permVOFocusItem(p)
+	}
+	if !voiceOverOn(a) {
+		return
+	}
+	defer func() { p.voLast = cur }()
+	cutOffVO(a, a.batchFrom, len(a.said))
+	prev := p.voLast
+	if prev == nil {
+		a.hint = nil // VoiceOver's pending hint is for the page
+		sayVO(a, permTitle(p.origin, p.kinds), voWords["jsDialog"], strings.Join(permLines(p.kinds), " "))
+		prev = &preset.FocusedElement{Context: cur.Context} // the dialog is said
+	}
+	sayVO(a, voAnnounce(a, cur, prev)...)
+	noteHint(a, cur, prev)
+}
+
 // focusPermPrompt puts focus in p, with a.mu held, out of Chrome's other UI
-// (silently), and has NVDA say it.
+// (silently), and has NVDA say it, then VoiceOver.
 func focusPermPrompt(a *announcer, p *permPrompt) {
 	st := a.nvda
 	closeChromeUILocked(st)
 	st.omnibox = nil
 	st.typedWord = nil // focus moved: the word being typed is forgotten
 	st.math = nil
-	p.focused, p.last = true, nil
+	p.focused, p.last, p.voLast = true, nil, nil
 	sayPermPrompt(a, p)
+	sayPermPromptVO(a, p)
 }
 
 // installNotifications installs the page side of web notifications and
@@ -673,7 +824,7 @@ func permPromptResult(p *permPrompt) string {
 
 // permPromptOpened is what the action reports of a prompt that opened during
 // it and took focus, once (nil for none): the agent needs to know its keys
-// go to Chrome's prompt, which VoiceOver doesn't say.
+// go to Chrome's prompt.
 func permPromptOpened(b *Browser) *string {
 	if b.nvda == nil {
 		return nil
@@ -705,7 +856,7 @@ func focusPermPromptPane(b *Browser, key string) string {
 // open.
 func leavePermPrompt(st *nvdaState) {
 	if p := permPromptOf(st); p != nil && p.focused {
-		p.focused, p.last = false, nil
+		p.focused, p.last, p.voLast = false, nil, nil
 		st.typedWord = nil
 	}
 }
@@ -754,6 +905,7 @@ func permPromptKey(b *Browser, key string, result *string) (*string, error) {
 			p.focus = (p.focus + 1) % n
 		}
 		sayPermPrompt(a, p)
+		sayPermPromptVO(a, p)
 		name := *permPromptElement(p).Name
 		unlock()
 		return report(fmt.Sprintf("Chrome's permission prompt: focus moved to %s.", name))
@@ -775,9 +927,10 @@ func permPromptKey(b *Browser, key string, result *string) (*string, error) {
 
 // answerPermPrompt answers the open prompt p with ans, with a.mu held
 // (unlock releasing it): Chrome closes it, focus goes back to the page
-// (which NVDA speaks as focus returning to its document) unless another
-// request's prompt opens, the answer is remembered, and the page's request
-// settles.
+// (which NVDA speaks as focus returning to its document, and VoiceOver
+// while it is on as the page's focus, as after a JavaScript dialog) unless
+// another request's prompt opens, the answer is remembered, and the page's
+// request settles.
 func answerPermPrompt(b *Browser, a *announcer, unlock func(), p *permPrompt, ans string, report func(string) (*string, error)) (*string, error) {
 	label := permButtons(p)[p.focus]
 	back := closePermPrompt(a, p, ans)
@@ -787,6 +940,11 @@ func answerPermPrompt(b *Browser, a *announcer, unlock func(), p *permPrompt, an
 		processLocked(a)
 		if buf, err := vbufFor(a); err == nil {
 			returnToDocument(a, buf)
+		}
+		if voiceOverOn(a) {
+			if items, err := voDescribeFocus(a); err == nil {
+				sayVO(a, items...)
+			}
 		}
 	}
 	next := permPromptOf(st)
@@ -830,6 +988,98 @@ func permPromptNVDAKey(a *announcer, st *nvdaState, k key, repeats int) (decided
 	})
 }
 
+// permPromptVOKey handles VO key key while Chrome's permission prompt has
+// focus, as VoiceOver does in the bubble (see jsDialogVOKey): VO+ArrowRight /
+// VO+ArrowLeft move its cursor over the title, the text and the buttons
+// (keyboard focus following it onto a button, both readers hearing the focus
+// change), playing its boundary sound at either end; VO+Space presses the
+// button the cursor is on. Its other commands do nothing there: no VO key
+// reaches NVDA or the page while the prompt has focus.
+func permPromptVOKey(b *Browser, key string) (*string, error) {
+	const what = "Chrome's permission prompt"
+	say := func(msg string) (*string, error) { return &msg, nil }
+	a, unlock := omniboxLock(b)
+	p := permPromptOf(a.nvda)
+	if p == nil || !p.focused {
+		unlock()
+		return say(what + " no longer has focus: the VO key did nothing.")
+	}
+	if !voiceOverOn(a) {
+		unlock()
+		return say(fmt.Sprintf("VoiceOver is off because NVDA's mode is %q, not \"Focus\": the VO key did nothing, and %s is still open.", modeOf(a.nvda), what))
+	}
+	k := parseKey(key)
+	a.hint = nil
+	cutOffVO(a, a.batchFrom, len(a.said)) // a key VoiceOver takes starts a new utterance
+	plain := !k.shift && !k.ctrl && !k.alt && !k.meta && !k.cmd && !k.nvda && !k.fn
+	items := permVOItems(p)
+	p.voCursor = min(max(p.voCursor, 0), len(items)-1)
+	switch {
+	case plain && (k.base == "ArrowRight" || k.base == "ArrowLeft"):
+		i := p.voCursor + 1
+		if k.base == "ArrowLeft" {
+			i = p.voCursor - 1
+		}
+		if i < 0 || i >= len(items) {
+			sayVO(a, voSoundBoundary)
+			unlock()
+			edge := "start"
+			if i >= len(items) {
+				edge = "end"
+			}
+			return say(fmt.Sprintf("VoiceOver's cursor is at the %s of %s: it stayed, and VoiceOver played its boundary sound.", edge, what))
+		}
+		p.voCursor = i
+		it := items[i]
+		switch {
+		case it.isText:
+			sayVO(a, it.text)
+		case voiceOverTracks(a) && it.button != p.focus:
+			// Keyboard focus follows the VoiceOver cursor: both readers hear
+			// the focus change.
+			p.focus = it.button
+			sayPermPrompt(a, p)
+			sayPermPromptVO(a, p)
+		default:
+			fe := permPromptElement(&permPrompt{origin: p.origin, kinds: p.kinds, focus: it.button})
+			sayVO(a, voAnnounce(a, fe, &preset.FocusedElement{Context: fe.Context})...)
+			noteItemHint(a, fe)
+		}
+		unlock()
+		return say(fmt.Sprintf("VoiceOver moved its cursor in %s; the key reached neither NVDA nor the page.", what))
+	case plain && k.base == "Space":
+		it := items[p.voCursor]
+		if it.isText {
+			unlock()
+			return say(fmt.Sprintf("VoiceOver's cursor is on the text of %s, which has no action: nothing happened.", what))
+		}
+		p.focus = it.button
+		return answerPermPrompt(b, a, unlock, p, permButtonAnswer(p), func(msg string) (*string, error) {
+			return say("VoiceOver pressed " + strings.TrimPrefix(msg, "Pressed "))
+		})
+	}
+	unlock()
+	return say(fmt.Sprintf("In %s, VO+ArrowRight / VO+ArrowLeft move VoiceOver's cursor and VO+Space presses the button it is on; its other commands aren't simulated there: the VO key did nothing, didn't reach the page, and the prompt is still open.", what))
+}
+
+// permPromptVOFirst handles key when it is a VO key and Chrome's
+// permission prompt has focus (permPromptVOKey), before VoiceOver's other
+// handling, so none reaches the page; it reports whether it did.
+func permPromptVOFirst(b *Browser, key string) (bool, *string, error) {
+	if b.announcer == nil || !parseKey(key).vo {
+		return false, nil, nil
+	}
+	a := b.announcer
+	a.mu.Lock()
+	focused := permPromptFocused(a.nvda)
+	a.mu.Unlock()
+	if !focused {
+		return false, nil, nil
+	}
+	msg, err := permPromptVOKey(b, key)
+	return true, msg, err
+}
+
 // sayPermPromptAgain says the prompt's focused button as focus comes back
 // to it from one of NVDA's own windows (returnToDocument).
 func sayPermPromptAgain(a *announcer, p *permPrompt) {
@@ -847,8 +1097,10 @@ type toastNote struct {
 // toastShown is the toast binding: Windows shows the notification raw (its
 // JSON) as a toast, which NVDA speaks as Notification.event_alert does:
 // with Report notifications on, as an object on focus, in any of its modes
-// (sleep too: the toast isn't Chrome's), under its speech mode. VoiceOver
-// hears nothing (see the file comment).
+// (sleep too: the toast isn't Chrome's), under its speech mode. On a Mac it
+// is a banner, which VoiceOver, while on, speaks after NVDA (bannerSpeech),
+// whatever Report notifications and Enable Web Announcements say, cutting
+// nothing off; its Notifications menu lists the banner while it is shown.
 func toastShown(a *announcer, raw string) {
 	var n toastNote
 	if json.Unmarshal([]byte(raw), &n) != nil {
@@ -856,12 +1108,19 @@ func toastShown(a *announcer, raw string) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.nvda == nil || !a.nvda.settings.ReportHelpBalloons {
+	if a.nvda == nil {
 		return
 	}
 	var said []preset.Announcement
-	for _, t := range toastSpeech(settingsOf(a), tr(a, "window"), n.Title, n.Body, n.Origin) {
-		said = append(said, preset.Announcement{Text: t, NVDA: true})
+	if a.nvda.settings.ReportHelpBalloons {
+		for _, t := range toastSpeech(settingsOf(a), tr(a, "window"), n.Title, n.Body, n.Origin) {
+			said = append(said, preset.Announcement{Text: t, NVDA: true})
+		}
+	}
+	banner := bannerSpeech(n.Title, n.Body, n.Origin)
+	voRecordBanner(a, strings.Join(banner, bannerWords.menu))
+	for _, t := range banner {
+		said = append(said, preset.Announcement{Text: t, VoiceOver: true})
 	}
 	a.said = speakUtterances(a, 1, said...)
 }

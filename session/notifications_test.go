@@ -101,3 +101,39 @@ func TestToastSpeech(t *testing.T) {
 		t.Errorf("toastWords = %+v, want the title as the name, the body as the description", toastWords)
 	}
 }
+
+// The banner's wording (bannerWords): VoiceOver says the app, then the
+// notification's title, its subtitle (the origin without the scheme, its
+// eTLD+1 when too long, as Chrome's CreateMacNotificationContext has it) and
+// its body, empty items left out.
+func TestBannerSpeech(t *testing.T) {
+	for origin, want := range map[string]string{
+		"https://chat.example.com":                                 "chat.example.com",
+		"https://chat.example.com:443":                             "chat.example.com",
+		"http://chat.example.com:80":                               "chat.example.com",
+		"http://127.0.0.1:8080":                                    "127.0.0.1:8080",
+		"https://chat.example.com:8443":                            "chat.example.com:8443",
+		"https://a-very-long-subdomain.of.mail.example.co.uk":      "example.co.uk",
+		"https://a-very-long-subdomain-name-for-testing.localhost": "a-very-long-subdomain-name-for-testing.localhost",
+		"file://": "file://",
+	} {
+		if got := bannerSubtitle(origin); got != want {
+			t.Errorf("bannerSubtitle(%q) = %q, want %q", origin, got, want)
+		}
+	}
+	for _, c := range []struct {
+		title, body string
+		want        []string
+	}{
+		{"New message", "Ann: lunch?", []string{"Google Chrome", "New message", "chat.example", "Ann: lunch?"}},
+		{"New  message", " Ann:\nlunch? ", []string{"Google Chrome", "New message", "chat.example", "Ann: lunch?"}},
+		{"Reminder", "", []string{"Google Chrome", "Reminder", "chat.example"}},
+	} {
+		if got := bannerSpeech(c.title, c.body, "https://chat.example"); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("bannerSpeech(%q, %q) = %q, want %q", c.title, c.body, got, c.want)
+		}
+	}
+	if bannerWords.app != "Google Chrome" || !reflect.DeepEqual(bannerWords.items, []string{"%[1]s", "%[3]s", "%[2]s"}) || bannerWords.subtitleMax != 28 {
+		t.Errorf("bannerWords = %+v, want Google Chrome, then title, subtitle, body; subtitles up to 28 characters", bannerWords)
+	}
+}

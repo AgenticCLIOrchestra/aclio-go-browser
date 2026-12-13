@@ -257,6 +257,12 @@ func perform(b *Browser, a action.Action) (*string, error) {
 		if handled, result, err := voChromeMenuKey(b, d.Key, typingTimed); handled {
 			return result, err
 		}
+		// Chrome's permission prompt, with focus, has every VO key: VoiceOver
+		// reads it as a dialog, and none reaches the page (see
+		// notifications.go).
+		if handled, result, err := permPromptVOFirst(b, d.Key); handled {
+			return result, err
+		}
 		// A VO key VoiceOver lets through (after VO-Tab, or with no screen
 		// reader listening) reaches the page as the keys it is.
 		if pass, result, ok := voPassKey(b, d.Key); ok {

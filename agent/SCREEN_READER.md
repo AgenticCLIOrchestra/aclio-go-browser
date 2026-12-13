@@ -322,7 +322,20 @@ notification the page shows is a Windows notification, which NVDA speaks as
 it appears: its title, "window", then its text ("New message", "window",
 "Ann: lunch?"). NVDA speaks it in browse mode, in focus mode and even in
 sleep mode (it isn't Chrome's), unless its Report notifications setting is
-off. VoiceOver hears neither the prompt nor the notifications.
+off.
+
+VoiceOver (on while NVDA is in focus mode) reads the prompt as a dialog too:
+the site and "wants to:" with what it asks, "dialog", the lines, then the
+focused button ("Allow", "button"), and each button Tab or Shift+Tab moves
+to. VO+ArrowRight / VO+ArrowLeft move its cursor over the title, the lines
+and the buttons (focus follows onto a button; a boundary sound at either
+end), VO+Space presses the button its cursor is on, and its other keys do
+nothing in the prompt. When the prompt closes it says what has focus on the
+page again. Each notification is a Mac banner, which VoiceOver announces
+without moving its cursor: "Google Chrome", the title, the site, then the
+text ("Google Chrome", "New message", "example.com", "Ann: lunch?"), whatever
+its web announcements setting. While the banner is shown (a few seconds),
+VO+N's Notifications menu lists it.
 
 Chrome's Mac keys work too, as for a VoiceOver user on a Mac (write Command
 as Meta): Meta+BracketLeft / Meta+BracketRight (Command+[ / Command+]) go
@@ -436,7 +449,8 @@ VO+K starts VoiceOver's keyboard help: each key then says its name and, for a
 VO key, what its command does ("Move to next item"), without doing it, until
 Escape. VO+H opens VoiceOver's Help menu, VO+H twice (or VO+H+H) its Commands
 menu, VO+Shift+F its Find Commands menu (the VO+Command+letter find commands)
-and VO+N its Notifications menu (recent live announcements, newest first).
+and VO+N its Notifications menu (the notification banners still shown, then
+recent live announcements, newest first).
 In these menus ArrowUp / ArrowDown move, typing filters, Return runs the
 command or reads the notification again and Escape closes. VO+Semicolon locks
 the VO key ("VO lock on"): every key is then a VO key until VO+Semicolon
