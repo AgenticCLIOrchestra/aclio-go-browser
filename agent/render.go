@@ -1014,7 +1014,7 @@ the single arrows in a list box, grid, tree grid, tree, menu, menu bar, tab list
 slider, spin button or combo box, and every key in a role=application. Where
 a key is both NVDA's and Quick Nav's, NVDA wins: while NVDA is in "Browse"
 mode (or another mode that takes the keys: native selection, input help,
-one-key pass-through), Quick Nav waits, and letters and arrows are NVDA's as
+one-key pass-through, review from browse mode), Quick Nav waits, and letters and arrows are NVDA's as
 before; VO+ keys, and VoiceOver's open menus, Find field, label field,
 keyboard help and VO lock, still take theirs.`
 

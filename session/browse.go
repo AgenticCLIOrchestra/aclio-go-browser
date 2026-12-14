@@ -463,27 +463,13 @@ func appendSaid(a *announcer, items ...preset.Announcement) []preset.Announcemen
 // NVDA's separate utterances (one per ancestor focus enters, the element,
 // its active descendant).
 func appendFocus(a *announcer, fe *preset.FocusedElement) {
-	// VoiceOver goes on from the element as it last heard of it, NVDA alone
-	// having heard of changes since (changeNVDA).
-	voPrev := voHeard(a)
-	if a.voCellPrev != nil {
-		voPrev = voCellContext(a.voCellPrev, fe)
-	}
-	a.voLast, a.voFor, a.voCellPrev = nil, nil, nil
+	voPrev := voFocusPrev(a, fe)
 	moved := trackTreeLevel(a, fe)
 	trackTableCell(a, fe)
 	trackAncestorStates(a, fe)
 	rememberFocusSpeech(a, fe)
 	from := len(a.said)
-	// VoiceOver reads a copy of fe and voPrev named by their custom labels
-	// (volabel.go); NVDA reads fe as it is.
-	said := preset.AnnounceEachSinceWith(voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, voPrev)), fe, a.last, a.lang, voOptions(a), localeOf(a), settingsOf(a))
-	voFocusLangs(a, fe, said) // VoiceOver's Detect Languages: the name's and value's language (volanguage.go)
-	if fe != nil && fe.Name != nil {
-		// VoiceOver's Skip redundant labels: its share of a name it has just
-		// said is dropped, NVDA's kept (vonav.go).
-		said = voSkipRedundantSaid(a, *fe.Name, said)
-	}
+	said := voFocusItems(a, fe, voPrev)
 	appendUtterances(a, preset.NVDAUtterances(settingsOf(a), fe, a.last), said...)
 	cancelForFocus(a, fe, a.last, from)
 	noteHint(a, fe, voPrev) // VoiceOver's hint, after its pause (hints.go)
@@ -510,27 +496,49 @@ func sayFocusVO(a *announcer, fe *preset.FocusedElement) {
 	if fe == nil {
 		return
 	}
+	voPrev := voFocusPrev(a, fe)
+	if vo := voOnly(voFocusItems(a, fe, voPrev)); len(vo) > 0 {
+		speakUtterances(a, 1, vo...)
+	}
+	noteHint(a, fe, voPrev)
+}
+
+// voFocusPrev is the element VoiceOver goes on from for the focus on fe, as
+// it last heard of it (NVDA alone having heard of changes since, changeNVDA);
+// VoiceOver's state is reset as it hears fe.
+func voFocusPrev(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement {
 	voPrev := voHeard(a)
 	if a.voCellPrev != nil {
 		voPrev = voCellContext(a.voCellPrev, fe)
 	}
 	a.voLast, a.voFor, a.voCellPrev = nil, nil, nil
+	return voPrev
+}
+
+// voFocusItems words the focus on fe for both readers after voPrev, shared
+// by appendFocus and sayFocusVO. VoiceOver reads a copy of fe and voPrev named
+// by their custom labels (volabel.go); NVDA reads fe as it is.
+func voFocusItems(a *announcer, fe, voPrev *preset.FocusedElement) []preset.Announcement {
 	said := preset.AnnounceEachSinceWith(voIgnoreGroups(a, voLabelled(a, fe)), voIgnoreGroups(a, voLabelled(a, voPrev)), fe, a.last, a.lang, voOptions(a), localeOf(a), settingsOf(a))
-	voFocusLangs(a, fe, said)
-	if fe.Name != nil {
+	voFocusLangs(a, fe, said) // VoiceOver's Detect Languages: the name's and value's language (volanguage.go)
+	if fe != nil && fe.Name != nil {
+		// VoiceOver's Skip redundant labels: its share of a name it has just
+		// said is dropped, NVDA's kept (vonav.go).
 		said = voSkipRedundantSaid(a, *fe.Name, said)
 	}
-	vo := make([]preset.Announcement, 0, len(said))
-	for _, it := range said {
+	return said
+}
+
+// voOnly is the items VoiceOver says, as VoiceOver's alone.
+func voOnly(items []preset.Announcement) []preset.Announcement {
+	vo := make([]preset.Announcement, 0, len(items))
+	for _, it := range items {
 		if it.VoiceOver {
 			it.NVDA = false
 			vo = append(vo, it)
 		}
 	}
-	if len(vo) > 0 {
-		speakUtterances(a, 1, vo...)
-	}
-	noteHint(a, fe, voPrev)
+	return vo
 }
 
 // trackTreeLevel gives fe (and its active descendant) the tree or list item
@@ -614,13 +622,7 @@ func appendUtterances(a *announcer, n int, items ...preset.Announcement) []prese
 	if modeOf(a.nvda) == action.NVDAModeSleep {
 		// Asleep, NVDA says nothing (no last speech, no beep); VoiceOver,
 		// which NVDA's sleep mode doesn't touch, says its share.
-		vo := make([]preset.Announcement, 0, len(items))
-		for _, it := range items {
-			if it.VoiceOver {
-				it.NVDA = false
-				vo = append(vo, it)
-			}
-		}
+		vo := voOnly(items)
 		if len(vo) == 0 {
 			return a.said
 		}

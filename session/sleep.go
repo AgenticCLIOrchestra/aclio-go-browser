@@ -57,11 +57,12 @@ func leaveSleep(a *announcer, st *nvdaState) {
 }
 
 // wakeFocus announces the focused element again, in full, as NVDA's
-// gainFocus on waking does.
+// gainFocus on waking does: NVDA's speech alone, VoiceOver (not told when
+// NVDA wakes) having heard the focus while NVDA slept.
 func wakeFocus(a *announcer) {
 	if fe := a.last; fe != nil {
 		a.last = nil // a full announcement, as on gaining focus
-		announceFocus(a, fe)
+		announceFocusWith(a, fe, sayFocusNVDA, nil)
 		a.last = fe
 	}
 }

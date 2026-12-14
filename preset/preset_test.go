@@ -388,7 +388,7 @@ func TestDescribeAnnouncement(t *testing.T) {
 
 // VoiceOver is a separate program: whatever NVDA's mode, the agent reads
 // both feeds as in focus mode, and is never told VoiceOver is off.
-func TestDescribeAnnouncementVoiceOverOff(t *testing.T) {
+func TestDescribeAnnouncementEveryNVDAMode(t *testing.T) {
 	both := func(text string) Announcement { return Announcement{Text: text, VoiceOver: true, NVDA: true} }
 	nvda := func(text string) Announcement { return Announcement{Text: text, NVDA: true} }
 	vo := func(text string) Announcement { return Announcement{Text: text, VoiceOver: true} }

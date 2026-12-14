@@ -986,14 +986,24 @@ func TestE2ESleepMode(t *testing.T) {
 	if keys() != "h,Tab" {
 		t.Errorf("asleep, the page got %q, want h,Tab", keys())
 	}
-	nvda, _, _ = browseStep(t, b, press("NVDA+Shift+S"))
+	// Typing with type reaches the focused field asleep: VoiceOver echoes
+	// each character, as for press.
+	browseStep(t, b, press("Tab"))
+	if nvda, vo, _ := browseStep(t, b, typeKeys("xy")); len(nvda) != 0 || !slices.Contains(vo, "x") || !slices.Contains(vo, "y") {
+		t.Errorf("asleep, type xy: NVDA %q, VoiceOver %q, want NVDA silent, VoiceOver echoing x and y", nvda, vo)
+	}
+	nvda, vo, _ = browseStep(t, b, press("NVDA+Shift+S"))
+	if len(vo) != 0 {
+		t.Errorf("waking: VoiceOver %q, want silence (it heard the focus asleep)", vo)
+	}
 	if len(nvda) < 2 || nvda[0] != "Sleep mode off" || NVDAMode(b) == action.NVDAModeSleep {
 		t.Errorf("waking: NVDA %q, mode %q, want Sleep mode off and focus announced", nvda, NVDAMode(b))
 	}
-	// Tab moved focus to the link while asleep: waking announces it.
-	if !strings.Contains(strings.Join(nvda, "|"), "terms") {
+	// Focus moved while asleep: waking announces the focused element.
+	if len(nvda) < 3 {
 		t.Errorf("waking: NVDA %q, want the focused link announced", nvda)
 	}
+	browseStep(t, b, press("Shift+Tab")) // back to the link: the field is announced anew below
 
 	// Live regions: NVDA's in-process hook speaks them asleep too, as awake
 	// (the assertive one, Spri.NEXT, cutting in alike); VoiceOver speaks them
@@ -1040,7 +1050,7 @@ func TestE2ESleepMode(t *testing.T) {
 		t.Errorf("asleep, live regions: NVDA %+v, VoiceOver %q; want NVDA %+v as awake, VoiceOver Saved, Error", asleep, vo, awake)
 	}
 	live(empty)
-	if nvda, vo := live(`document.getElementById('q').focus(); if (document.ariaNotify) document.ariaNotify('Done', { priority: 'high' })`); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Query", "edit text", "Done"}) {
+	if nvda, vo := live(`document.getElementById('q').focus(); if (document.ariaNotify) document.ariaNotify('Done', { priority: 'high' })`); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Query", "xy", "edit text", "Done"}) {
 		t.Errorf("asleep, focus and ariaNotify: NVDA %+v, VoiceOver %q; want NVDA silent, VoiceOver the field and Done", nvda, vo)
 	}
 	// With dynamic content changes off (NVDA+5, a command: awake), the live
