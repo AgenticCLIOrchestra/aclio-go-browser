@@ -41,7 +41,16 @@ type vbuf struct {
 	// where the math is read (see mathcat.go); nil when not given (math
 	// then says nothing more than its field).
 	mathSpeech func(n int) []string
+	// fill is when NVDA's buffer adds each node (pre) and when it has
+	// filled its children (post), by node index, made the first time
+	// bufferDetails asks.
+	fill []vbufFill
 }
+
+// vbufFill is a node's place in NVDA's filling of its buffer
+// (GeckoVBufBackend_t::fillVBuf, depth first): pre when the node is added,
+// post when its children are done.
+type vbufFill struct{ pre, post int }
 
 type vbufNode struct {
 	ax       cdpAXNode
@@ -214,6 +223,9 @@ type pageDOM struct {
 	// space collapsed, by backendDOMNodeId: the tree doesn't say where a
 	// description came from (see ariaDescribed).
 	ariaDescription map[int]string
+	// popover is set for an element with a popover attribute, which Blink
+	// gives kIsPopup (Chrome's details-roles "popover"; chromeDetailsRole).
+	popover map[int]bool
 	// readonly is set for an element with aria-readonly="true", which the
 	// tree CDP gives leaves out for some roles (a list box), though
 	// Chromium gives NVDA the read-only state.
@@ -305,7 +317,7 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 		return pageDOM{}, err
 	}
 	dom := pageDOM{display: map[int]string{}, current: map[int]string{}, password: map[int]bool{}, inputType: map[int]string{}, selectEl: map[int]bool{},
-		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, xmlRoles: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{}, ariaDescription: map[int]string{},
+		table: map[int]map[string]string{}, cellTag: map[int]bool{}, tag: map[int]string{}, xmlRoles: map[int]string{}, clickable: map[int]bool{}, sort: map[int]string{}, readonly: map[int]bool{}, popover: map[int]bool{}, ariaDescription: map[int]string{},
 		lang: map[int]string{}, keepSpace: map[int]bool{}, docLang: map[int]string{}, imgMathML: map[int]bool{}}
 	str := func(i int) string {
 		if i >= 0 && i < len(snap.Strings) {
@@ -405,6 +417,8 @@ func pageDOMOf(s playwright.CDPSession, contentLang func(url string) string) (pa
 					if d := strings.Join(strings.Fields(value), " "); d != "" {
 						dom.ariaDescription[id] = d
 					}
+				case name == "popover":
+					dom.popover[id] = true
 				case name == "aria-readonly":
 					dom.readonly[id] = strings.EqualFold(strings.TrimSpace(value), "true")
 				case name == "aria-sort":
@@ -863,9 +877,8 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 		f.Visited = b.dom.visited[ax.URL]
 		f.SamePage = isSamePage(ax.URL, b.dom.url)
 	}
-	for _, id := range ax.DetailsIDs {
-		f.Details = append(f.Details, b.detailsKind(id))
-	}
+	f.Details = b.chromeDetails(ax.DetailsIDs)
+	f.BufferDetails = b.bufferDetails(i, ax.DetailsIDs)
 	if f.Invalid != nil && len(ax.ErrorIDs) > 0 {
 		if t, ok := b.byBackend[ax.ErrorIDs[0]]; ok {
 			if msg := strings.Join(strings.Fields(b.textOf(t)), " "); msg != "" {
@@ -1040,39 +1053,101 @@ func nameFrom(b *vbuf, n cdpAXNode) (explicit, labelVisible bool) {
 	return false, false
 }
 
-// detailsKind is the kind of the aria-details target with backendDOMNodeId
-// id, as Chrome's details-roles has it: "comment" for a comment (or a group
-// or region with one within 4 levels), "doc-footnote" for a footnote, ""
-// for any other.
-func (b *vbuf) detailsKind(id int) string {
-	t, ok := b.byBackend[id]
-	if !ok {
-		return ""
-	}
-	roleOf := func(i int) string {
-		if r := ariaRole(b.nodes[i].ax); r != nil {
-			return *r
+// chromeDetails is Chrome's details-roles for the aria-details targets
+// with backendDOMNodeIds ids, as the session's focus speech has them
+// (detailsKinds), read from the buffer's tree: AXState.Details.
+func (b *vbuf) chromeDetails(ids []int) []string {
+	var out []string
+	for _, id := range ids {
+		t, ok := b.byBackend[id]
+		if !ok {
+			continue
 		}
-		return ""
+		out = append(out, chromeDetailsRole(b.nodes[t].ax,
+			func() bool { return descendantHasComment(b, t) },
+			func() bool { return b.dom.popover[id] }))
 	}
-	switch r := roleOf(t); r {
-	case "comment", "doc-footnote":
-		return r
-	case "group", "region":
-		var has func(i, depth int) bool
-		has = func(i, depth int) bool {
-			for _, c := range b.nodes[i].children {
-				if roleOf(c) == "comment" || (depth < 4 && has(c, depth+1)) {
-					return true
-				}
+	return chromeDetailsRoles(out)
+}
+
+// bufferDetails are the kinds NVDA's page buffer records for node i's
+// aria-details targets (backendDOMNodeIds ids), BrowseField.BufferDetails:
+// gecko_ia2's fillVBufAriaDetails, run once a node's children are filled
+// (post), looks each relation up from both ends, the other end found only
+// once the buffer has added it (pre).
+//   - Filling i, the origin (IA2_RELATION_DETAILS), a target already added
+//     (before i in the page, or around or inside it) adds the buffer's
+//     "role" attribute of it, which the backend never sets (it sets
+//     IAccessible::role), so always "unknown": "" here, "has details".
+//   - Filling the target (IA2_RELATION_DETAILS_FOR), with i already added
+//     (the target after i in the page, or around or inside it), adds the
+//     target's own IA2 role: Chrome's IA2_ROLE_COMMENT (kComment) or
+//     IA2_ROLE_FOOTNOTE (kDocFootnote), which _normalizeDetailsRole keeps
+//     as COMMENT ("comment") or FOOTNOTE ("doc-footnote"), and any other
+//     as None (""). A group or region with a comment in it is not looked
+//     into, unlike Chrome's details-roles: "has details".
+//
+// A target not in the buffer (not in the tree, or ignored) adds nothing;
+// with nothing added, hasDetails alone is "has details" (""). NVDA keeps
+// them as a set, so each once (see preset's detailsNVDA for the order).
+// Medium-high confidence: this is read from NVDA's C++ and Python, not
+// heard from it.
+func (b *vbuf) bufferDetails(i int, ids []int) []string {
+	if len(ids) == 0 {
+		return nil
+	}
+	b.fillOrder()
+	var out []string
+	add := func(k string) {
+		if !slices.Contains(out, k) {
+			out = append(out, k)
+		}
+	}
+	for _, id := range ids {
+		t, ok := b.byBackend[id]
+		if !ok || b.nodes[t].ax.Ignored {
+			continue
+		}
+		if b.fill[t].pre < b.fill[i].post { // the target was there as i was filled
+			add("")
+		}
+		if b.fill[i].pre < b.fill[t].post { // i was there as the target was filled
+			k := ""
+			if r := ariaRole(b.nodes[t].ax); r != nil && (*r == "comment" || *r == "doc-footnote") {
+				k = *r
 			}
-			return false
-		}
-		if has(t, 1) {
-			return "comment"
+			add(k)
 		}
 	}
-	return ""
+	if len(out) == 0 {
+		out = []string{""} // hasDetails, no detailsRoles
+	}
+	return out
+}
+
+// fillOrder works out b.fill, once: each node's pre and post in a depth
+// first walk of the tree, as NVDA fills its buffer.
+func (b *vbuf) fillOrder() {
+	if b.fill != nil {
+		return
+	}
+	b.fill = make([]vbufFill, len(b.nodes))
+	step := 0
+	var walk func(n int)
+	walk = func(n int) {
+		b.fill[n].pre = step
+		step++
+		for _, c := range b.nodes[n].children {
+			walk(c)
+		}
+		b.fill[n].post = step
+		step++
+	}
+	for n := range b.nodes {
+		if b.nodes[n].parent == -1 {
+			walk(n)
+		}
+	}
 }
 
 // countDescendants counts i's descendants with role, not looking inside

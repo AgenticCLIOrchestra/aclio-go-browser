@@ -62,6 +62,14 @@ type BrowseField struct {
 	// item to NVDA (Chromium's ROLE_SYSTEM_OUTLINEITEM), whose start says
 	// whether it is expanded or collapsed and its level (NVDABrowseEnter).
 	InTreeGrid bool
+	// BufferDetails are its aria-details targets' kinds as NVDA's page
+	// buffer records them (gecko_ia2's fillVBufAriaDetails, the
+	// detailsRoles attribute), which browse mode speaks instead of
+	// AXState.Details (Chrome's details-roles, NVDA's object speech):
+	// "comment" for a comment, "doc-footnote" for a footnote, "" for any
+	// other target or one whose role the buffer doesn't learn; empty when
+	// it has no aria-details (see the session's vbuf.bufferDetails).
+	BufferDetails []string
 }
 
 // BrowseCategory is how NVDA presents a field in browse mode.
@@ -330,7 +338,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 			out = append(out, states...)
 		}
 		out = appendNonEmpty(out, currentNVDA(loc, f.Current))
-		out = append(out, detailsNVDA(loc, f.Details)...)
+		out = append(out, detailsNVDA(loc, f.BufferDetails)...)
 		value := valueNVDA(browseElement(f))
 		// The buffer has no value of a field: gecko_ia2 renders a node's value
 		// as its text only when it has no text of its own (a slider), so a
@@ -362,7 +370,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 			out = append(out, nvdalocale.TN(loc, "", "with %s item", "with %s items", f.Items, strconv.Itoa(f.Items)))
 		}
 		out = appendNonEmpty(out, currentNVDA(loc, f.Current))
-		out = append(out, detailsNVDA(loc, f.Details)...)
+		out = append(out, detailsNVDA(loc, f.BufferDetails)...)
 		return appendNonEmpty(out, description, level, summary)
 	case BrowseMarker:
 		// Math's role only by quick navigation and focus: by line, in say

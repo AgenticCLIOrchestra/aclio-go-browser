@@ -79,7 +79,7 @@ func NVDABrowseCell(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, st N
 	e := browseElement(f)
 	out = append(out, stateWordsNVDA(loc, set, e, roleOfNVDA(e), nvdaFocus)...)
 	out = appendNonEmpty(out, currentNVDA(loc, f.Current))
-	return append(out, detailsNVDA(loc, f.Details)...), st
+	return append(out, detailsNVDA(loc, f.BufferDetails)...), st
 }
 
 // cellPlaceNVDA is what NVDA says of where cell c is, under s, after st

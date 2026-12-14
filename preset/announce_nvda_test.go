@@ -312,7 +312,7 @@ func TestAnnounceNVDAContext(t *testing.T) {
 		want []string
 	}{
 		{ContextItem{Role: "radiogroup", Name: "Size", State: AXState{Required: true, Invalid: ptr("true"), KeyShortcuts: ptr("Alt+S")}}, []string{"Size", "grouping", "required", "invalid entry"}},
-		{ContextItem{Role: "region", Name: "News", State: AXState{Current: ptr("page"), Details: []string{"comment"}}}, []string{"News", "region", "current page", "has comment"}},
+		{ContextItem{Role: "region", Name: "News", State: AXState{Current: ptr("page"), Details: []string{"*", "comment"}}}, []string{"News", "region", "current page", "has details", "has comment"}},
 		{ContextItem{Role: "list", State: AXState{Level: ptr(2), KeyShortcuts: ptr("Alt+L")}}, []string{"list", "Alt+L"}},
 		{ContextItem{Role: "group", State: AXState{RoleDescription: ptr("carousel")}}, []string{"carousel"}},
 		{ContextItem{Role: "group", Description: "Pick one"}, []string{"grouping", "Pick one"}},

@@ -1180,31 +1180,53 @@ func currentNVDA(loc *nvdalocale.Locale, c *string) string {
 	return ""
 }
 
-// detailsOfNVDA is detailsNVDA as NVDA speaks an object, under s: nothing
-// with reportDetails off (_objectSpeech_calculateAllowedProps' hasDetails
-// and detailsRoles). Its browse mode text speech (getControlFieldSpeech)
-// doesn't check the setting, so it calls detailsNVDA.
-func detailsOfNVDA(loc *nvdalocale.Locale, s NVDASettings, kinds []string) []string {
+// detailsOfNVDA is what NVDA says of an object's aria-details, under s,
+// from roles, Chrome's details-roles (AXState.Details): nothing with
+// reportDetails off (_objectSpeech_calculateAllowedProps' hasDetails and
+// detailsRoles); otherwise one "has …" per entry, in Chrome's order, none
+// dropped (IA2WebAnnotation._rolesGenerator maps each through chromium's
+// supportedAriaDetailsRoles and getPropertiesSpeech says each): "has
+// comment" for comment, "has foot note" for doc-footnote, "has details"
+// for any other ("*", definition, doc-endnote, popover: None), in loc. So
+// a plain div, a comment and a footnote are "has details", "has comment",
+// "has foot note", and a definition and a plain div "has details" twice.
+// Browse mode's text speech (getControlFieldSpeech) reads the buffer's
+// detailsRoles instead and doesn't check the setting (detailsNVDA).
+func detailsOfNVDA(loc *nvdalocale.Locale, s NVDASettings, roles []string) []string {
 	if !s.ReportDetails {
 		return nil
 	}
-	return detailsNVDA(loc, kinds)
+	var out []string
+	for _, r := range roles {
+		out = append(out, detailNVDA(loc, r))
+	}
+	return out
 }
 
-// detailsNVDA is NVDA's "has …" for each kind of aria-details target
-// (speech's hasDetails with Chrome's details-roles): "has comment", "has
-// foot note" ("has %s" with the role's label), and "has details" for any
-// other, once each, in loc.
+// detailNVDA is NVDA's "has …" for an aria-details target of kind k, in
+// loc: "has comment", "has foot note" ("has %s" with the role's label), and
+// "has details" for any other kind.
+func detailNVDA(loc *nvdalocale.Locale, k string) string {
+	switch k {
+	case "comment":
+		return nvdalocale.TF(loc, "", "has %s", nvdalocale.T(loc, "", "comment"))
+	case "doc-footnote":
+		return nvdalocale.TF(loc, "", "has %s", nvdalocale.T(loc, "", "foot note"))
+	}
+	return nvdalocale.T(loc, "", "has details")
+}
+
+// detailsNVDA is what NVDA's browse mode says of a field's aria-details,
+// from kinds, the buffer's (BrowseField.BufferDetails): NVDA makes a set
+// of them (gecko_ia2's _normalizeControlField), so each once. A Python
+// set's order is not one to rely on; this takes comment, foot note,
+// details, in loc.
 func detailsNVDA(loc *nvdalocale.Locale, kinds []string) []string {
 	var out []string
-	for _, k := range []struct{ kind, role string }{{"comment", "comment"}, {"doc-footnote", "foot note"}, {"", ""}} {
+	for _, k := range []string{"comment", "doc-footnote", ""} {
 		for _, d := range kinds {
-			if d == k.kind || (k.kind == "" && d != "comment" && d != "doc-footnote") {
-				if k.role == "" {
-					out = append(out, nvdalocale.T(loc, "", "has details"))
-				} else {
-					out = append(out, nvdalocale.TF(loc, "", "has %s", nvdalocale.T(loc, "", k.role)))
-				}
+			if d == k || (k == "" && d != "comment" && d != "doc-footnote") {
+				out = append(out, detailNVDA(loc, k))
 				break
 			}
 		}

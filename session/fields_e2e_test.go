@@ -111,6 +111,43 @@ func TestE2EFieldProperties(t *testing.T) {
 			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
 		}
 	}
+
+	// A comment before its button: NVDA's page buffer never learns its
+	// role (fillVBufAriaDetails reads a "role" attribute it never set), so
+	// browse mode says "has details"; focus reads Chrome's details-roles,
+	// "has comment". VoiceOver says nothing of either.
+	before := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Before</title>
+<p><button>Back</button></p><div role="comment" id="early">Looks good</div><p><button aria-details="early">Send</button></p>`)
+	}))
+	t.Cleanup(before.Close)
+	if err := Navigate(b, before.URL+"/"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Control+Home", []string{"button", "Back"}},
+		{"b", []string{"Send", "button", "has details"}},
+		{"Shift+b", []string{"Back", "button"}},
+		{"ArrowDown", []string{"Looks good"}},
+		{"ArrowDown", []string{"button", "has details", "Send"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("before, browse mode %s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if err := b.active.Focus("button"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Send", "button", "has comment"}) || !reflect.DeepEqual(vo, []string{"Send", "button", "You are currently on a button, inside of HTML content.", buttonHint}) {
+		t.Errorf("before, focus: NVDA %q VoiceOver %q", nvda, vo)
+	}
 }
 
 // Focus on an editable field reads its text at the caret, after the rest

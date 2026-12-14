@@ -732,8 +732,8 @@ func TestNVDAReportMultiSelect(t *testing.T) {
 // speech (getControlFieldSpeech) doesn't check it.
 func TestNVDAReportDetails(t *testing.T) {
 	off := with(func(s *NVDASettings) { s.ReportDetails = false })
-	btn := &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 1, AXState: AXState{Details: []string{"comment", ""}}}
-	if got, want := AnnounceNVDA(nil, nil, btn, nil), []string{"Save", "button", "has comment", "has details"}; !reflect.DeepEqual(got, want) {
+	btn := &FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 1, AXState: AXState{Details: []string{"*", "comment"}}}
+	if got, want := AnnounceNVDA(nil, nil, btn, nil), []string{"Save", "button", "has details", "has comment"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("focus, default = %q, want %q", got, want)
 	}
 	if got, want := AnnounceNVDA(nil, off, btn, nil), []string{"Save", "button"}; !reflect.DeepEqual(got, want) {
@@ -742,13 +742,13 @@ func TestNVDAReportDetails(t *testing.T) {
 	if got, want := NVDAReportFocus(nil, off, btn), []string{"Save", "button", "focused"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("NVDA+Tab, off = %q, want %q", got, want)
 	}
-	if got, want := NVDAMouseObject(nil, nil, btn), []string{"button", "has comment", "has details"}; !reflect.DeepEqual(got, want) {
+	if got, want := NVDAMouseObject(nil, nil, btn), []string{"button", "has details", "has comment"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("mouse, default = %q, want %q", got, want)
 	}
 	if got, want := NVDAMouseObject(nil, off, btn), []string{"button"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("mouse, off = %q, want %q", got, want)
 	}
-	f := BrowseField{Role: "button", Name: "Save", Content: "Save", AXState: AXState{Details: []string{"doc-footnote"}}}
+	f := BrowseField{Role: "button", Name: "Save", Content: "Save", BufferDetails: []string{"doc-footnote"}, AXState: AXState{Details: []string{"doc-footnote"}}}
 	for _, s := range []*NVDASettings{nil, off} {
 		if got, want := NVDABrowseEnter(nil, s, f, BrowseCaret), []string{"button", "has foot note", "Save"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("browse mode (off %v) = %q, want %q", s != nil, got, want)

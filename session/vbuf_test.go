@@ -2,6 +2,7 @@ package session
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -125,5 +126,80 @@ func TestDocOf(t *testing.T) {
 		if root != c.wantRoot || in != c.wantIn {
 			t.Errorf("docOf(%v, %v) = %d, %v, want %d, %v", c.chain, c.force, root, in, c.wantRoot, c.wantIn)
 		}
+	}
+}
+
+// An aria-details target's kinds: Chrome's details-roles (NVDA's object
+// speech) and NVDA's page buffer (browse mode). The buffer learns a
+// target's role only when it comes after the element; a group or region
+// holding a comment is "comment" to Chrome alone.
+func TestVbufDetails(t *testing.T) {
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "", "2", "3", "4", "5", "7", "8", "9", "10", "14", "16"),
+		axn("2", "1", "comment", false, "Earlier"),
+		axn("3", "1", "button", false, "Save"),
+		axn("4", "1", "comment", false, "Later"),
+		axn("5", "1", "group", false, "", "6"),
+		axn("6", "5", "comment", false, "Inside"),
+		axn("7", "1", "doc-footnote", false, "Note"),
+		axn("8", "1", "definition", false, "Term"),
+		axn("9", "1", "generic", false, "Plain"),
+		axn("10", "1", "region", false, "Deep", "11"),
+		axn("11", "10", "group", false, "", "12"),
+		axn("12", "11", "group", false, "", "13"),
+		axn("13", "12", "group", false, "", "131"),
+		axn("131", "13", "comment", false, "Too deep"),
+		axn("14", "1", "group", false, "Thread", "15"),
+		axn("15", "14", "comment", false, "Reply"),
+		axn("16", "1", "generic", false, "Menu"),
+	}
+	id := map[string]int{}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+		id[nodes[i].NodeID] = i + 1
+	}
+	ids := func(n ...string) []int {
+		var out []int
+		for _, s := range n {
+			out = append(out, id[s])
+		}
+		return out
+	}
+	buf := vbufFromNodes(nodes, pageDOM{popover: map[int]bool{id["16"]: true}}, nil)
+	save := buf.byBackend[id["3"]]
+	for _, c := range []struct {
+		label         string
+		origin        int
+		targets       []int
+		chrome, nvBuf []string
+	}{
+		{"comment after", save, ids("4"), []string{"comment"}, []string{"comment"}},
+		{"comment before", save, ids("2"), []string{"comment"}, []string{""}},
+		{"group holding a comment", save, ids("5"), []string{"comment"}, []string{""}},
+		{"comment 4 levels down", save, ids("10"), []string{"*"}, []string{""}},
+		{"footnote, comment, plain div", save, ids("7", "4", "9"), []string{"*", "comment", "doc-footnote"}, []string{"doc-footnote", "comment", ""}},
+		{"definition and plain div", save, ids("8", "9"), []string{"*", "definition"}, []string{""}},
+		{"popover", save, ids("16"), []string{"popover"}, []string{""}},
+		{"before and after", save, ids("2", "4"), []string{"comment"}, []string{"", "comment"}},
+		{"not in the tree", save, []int{999}, nil, []string{""}},
+		// A target inside its origin is there both as the origin is filled
+		// and as it is: "unknown" and its role.
+		{"inside", buf.byBackend[id["14"]], ids("15"), []string{"comment"}, []string{"", "comment"}},
+	} {
+		if got := buf.chromeDetails(c.targets); !reflect.DeepEqual(got, c.chrome) {
+			t.Errorf("%s: details-roles %q, want %q", c.label, got, c.chrome)
+		}
+		if got := buf.bufferDetails(c.origin, c.targets); !reflect.DeepEqual(got, c.nvBuf) {
+			t.Errorf("%s: buffer %q, want %q", c.label, got, c.nvBuf)
+		}
+	}
+	// As NVDA speaks them: Chrome's on focus, the buffer's in browse mode.
+	f := preset.BrowseField{Role: "button", Content: "Save", AXState: preset.AXState{Details: buf.chromeDetails(ids("2"))}, BufferDetails: buf.bufferDetails(save, ids("2"))}
+	if got, want := preset.NVDABrowseEnter(nil, nil, f, preset.BrowseCaret), []string{"button", "has details", "Save"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("browse mode, comment before = %q, want %q", got, want)
+	}
+	fe := &preset.FocusedElement{Role: &f.Role, Name: &f.Content, AXState: f.AXState}
+	if got, want := preset.AnnounceNVDA(nil, nil, fe, nil), []string{"Save", "button", "has comment"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focus, comment before = %q, want %q", got, want)
 	}
 }
