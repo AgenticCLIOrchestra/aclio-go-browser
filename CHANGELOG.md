@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `doc-abstract`, `doc-colophon`, `doc-credit`, `doc-dedication`, `doc-epigraph`, `doc-example`, `doc-pullquote`, `doc-qna`: IA2_ROLE_SECTION, still silent
   - `<figcaption>` and a table's `<caption>`: "caption" (IA2_ROLE_CAPTION), a container in browse mode with `ReportFigures` ("caption", "out of caption"), layout without it
 - NVDA's quick navigation (H, 1–9, K, V, U, I, G, S, D) matches by NVDA's role for the element, not its ARIA role (`preset.NVDABrowseRole`), as gecko_ia2 searches the role Chromium gives the buffer
-- NVDA+F1 reports Chromium's roles for the DPUB roles (ROLE_SYSTEM_LINK, IA2_ROLE_LANDMARK, IA2_ROLE_FOOTNOTE, …), a DPUB link's URL as its accValue, LINKED and its link-target, and CAPTION for a `<figcaption>`
+- NVDA+F1 reports Chromium's roles for the DPUB roles (ROLE_SYSTEM_LINK, IA2_ROLE_LANDMARK, IA2_ROLE_FOOTNOTE, …), a DPUB link's URL as its accValue and link-target (and LINKED only with an href), and CAPTION for a `<figcaption>`
 - VoiceOver is unchanged: its `doc-*` words, its figure handling and its buffer's reading of these elements (`preset.VoiceOverBufferCategory`)
 - `TestAnnounceNVDARoles`, `TestAnnounceNVDAContext`, `TestNVDABrowseEnter`, `TestNVDAElementsListLabel`, `TestDevInfoLines` and `TestE2ENVDAChromiumRoles` cover them; `TestE2ERareQuickNav` expects "caption" in its figure
 
