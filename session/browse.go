@@ -2722,7 +2722,7 @@ func detailFields(a *announcer, buf *vbuf, fromLine, fromOffset, line, offset in
 	inClickable := false
 	for _, n := range to[k:] {
 		f := buf.nodes[n].field
-		if f.Role != "listitem" { // a marker here, not layout: it says "list item" instead
+		if preset.NVDABrowseRole(f) != "LISTITEM" { // a marker here, not layout: it says "list item" instead
 			out = append(out, clickableSpeech(loc, buf, n, &inClickable)...)
 		} else if f.Clickable {
 			inClickable = true
@@ -2760,7 +2760,7 @@ func detailStack(buf *vbuf, l, off int) []int {
 		case p == s.node && (s.field || c == preset.BrowseCell):
 			out = append(out, p)
 		case p != s.node && (c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell ||
-			buf.nodes[p].field.Role == "listitem" || buf.nodes[p].field.Clickable):
+			preset.NVDABrowseRole(buf.nodes[p].field) == "LISTITEM" || buf.nodes[p].field.Clickable):
 			out = append(out, p)
 		}
 	}
@@ -2877,9 +2877,20 @@ func roleIn(roles ...string) func(preset.BrowseField) bool {
 	}
 }
 
+// nvdaRoleIs matches a field whose role to NVDA's buffer
+// (preset.NVDABrowseRole) is one of kinds: gecko_ia2's searches match the
+// role Chromium gives it on Windows (ROLE_SYSTEM_LINK, IA2_ROLE_HEADING,
+// IA2_ROLE_LANDMARK, …), so a doc-noteref is a link, a doc-subtitle a
+// heading, a doc-chapter a landmark.
+func nvdaRoleIs(kinds ...string) func(preset.BrowseField) bool {
+	return func(f preset.BrowseField) bool {
+		return slices.Contains(kinds, preset.NVDABrowseRole(f))
+	}
+}
+
 func headingAt(level int) func(preset.BrowseField) bool {
 	return func(f preset.BrowseField) bool {
-		return f.Role == "heading" && f.Level != nil && *f.Level == level
+		return nvdaRoleIs("HEADING")(f) && f.Level != nil && *f.Level == level
 	}
 }
 
@@ -2911,7 +2922,7 @@ func formFieldNVDA(f preset.BrowseField) bool {
 // quickNavKeys are NVDA's single-letter quick navigation keys in browse
 // mode (browseMode.py's qn table), with Shift moving backwards.
 var quickNavKeys = map[string]quickNavKey{
-	"h": {"heading", roleIn("heading")},
+	"h": {"heading", nvdaRoleIs("HEADING")},
 	"1": {"heading", headingAt(1)},
 	"2": {"heading", headingAt(2)},
 	"3": {"heading", headingAt(3)},
@@ -2921,10 +2932,14 @@ var quickNavKeys = map[string]quickNavKey{
 	"7": {"heading", headingAt(7)},
 	"8": {"heading", headingAt(8)},
 	"9": {"heading", headingAt(9)},
-	"k": {"link", roleIn("link")},
+	// ROLE_SYSTEM_LINK: link, doc-noteref, doc-backlink, doc-biblioref,
+	// doc-glossref.
+	"k": {"link", nvdaRoleIs("LINK")},
 	"f": {"form field", formFieldNVDA},
 	"l": {"list", roleIn("list", "listbox")},
-	"i": {"list item", roleIn("listitem", "option")},
+	// ROLE_SYSTEM_LISTITEM: listitem, option, doc-biblioentry, doc-endnote;
+	// not doc-footnote, which the buffer stores as IA2_ROLE_FOOTNOTE.
+	"i": {"list item", nvdaRoleIs("LISTITEM")},
 	// Chrome's switch is an IA2_ROLE_TOGGLE_BUTTON, which gecko_ia2's button
 	// search takes; its checkBox search takes the ARIA role switch.
 	"b": {"button", roleIn("button", "switch")},
@@ -2934,25 +2949,26 @@ var quickNavKeys = map[string]quickNavKey{
 	"r": {"radio button", roleIn("radio")},
 	"c": {"combo box", roleIn("combobox")},
 	"x": {"check box", roleIn("checkbox", "switch")},
-	// An image map (IA2_ROLE_IMAGE_MAP) isn't ROLE_SYSTEM_GRAPHIC, which
-	// gecko_ia2's graphic search takes.
-	"g": {"graphic", func(f preset.BrowseField) bool { return roleIn("img", "image")(f) && !f.ImageMap }},
+	// ROLE_SYSTEM_GRAPHIC, a doc-cover's too. An image map
+	// (IA2_ROLE_IMAGE_MAP) isn't, which gecko_ia2's graphic search takes.
+	"g": {"graphic", nvdaRoleIs("GRAPHIC")},
+	// IA2_ROLE_LANDMARK (gecko_ia2's first landmark alternative): the ARIA
+	// landmarks and the DPUB ones (doc-chapter, doc-toc, …); a named form
+	// or region by its landmark attribute.
 	"d": {"landmark", func(f preset.BrowseField) bool {
 		switch f.Role {
-		case "banner", "complementary", "contentinfo", "main", "navigation", "search":
-			return true
 		case "form", "region":
 			return f.Name != ""
 		}
-		return false
+		return nvdaRoleIs("LANDMARK")(f)
 	}},
 	"t": {"table", roleIn("table", "grid", "treegrid")},
-	"s": {"separator", roleIn("separator")},
+	"s": {"separator", nvdaRoleIs("SEPARATOR")}, // a doc-pagebreak too
 	"q": {"block quote", roleIn("blockquote")},
 	"m": {"frame", roleIn("iframe")},
 	"a": {"annotation", roleIn("deletion", "insertion")}, // Chrome's buffer: inserted and deleted content
-	"v": {"visited link", func(f preset.BrowseField) bool { return f.Role == "link" && f.Visited }},
-	"u": {"unvisited link", func(f preset.BrowseField) bool { return f.Role == "link" && !f.Visited }},
+	"v": {"visited link", func(f preset.BrowseField) bool { return nvdaRoleIs("LINK")(f) && f.Visited }},
+	"u": {"unvisited link", func(f preset.BrowseField) bool { return nvdaRoleIs("LINK")(f) && !f.Visited }},
 	// Embedded objects match by tag too (see embeddedObject); text paragraphs
 	// and blocks past links aren't elements (see rarequicknav.go), and
 	// errors aren't searchable in Chrome's buffer.

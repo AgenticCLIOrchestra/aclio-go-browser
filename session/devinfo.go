@@ -235,6 +235,25 @@ var chromiumRoles = map[string]chromiumRole{
 	"textbox": {"ROLE_SYSTEM_TEXT", ""}, "time": {"ROLE_SYSTEM_GROUPING", "IA2_ROLE_TEXT_FRAME"},
 	"timer": {"ROLE_SYSTEM_CLOCK", ""}, "toolbar": {"ROLE_SYSTEM_TOOLBAR", ""}, "tooltip": {"ROLE_SYSTEM_TOOLTIP", ""},
 	"tree": {"ROLE_SYSTEM_OUTLINE", ""}, "treegrid": {"ROLE_SYSTEM_OUTLINE", ""}, "treeitem": {"ROLE_SYSTEM_OUTLINEITEM", ""},
+	// ARIA DPUB roles (MSAARole's and ComputeIA2Role's kDoc… cases).
+	"doc-cover":    {"ROLE_SYSTEM_GRAPHIC", ""},
+	"doc-backlink": {"ROLE_SYSTEM_LINK", ""}, "doc-biblioref": {"ROLE_SYSTEM_LINK", ""},
+	"doc-glossref": {"ROLE_SYSTEM_LINK", ""}, "doc-noteref": {"ROLE_SYSTEM_LINK", ""},
+	"doc-biblioentry": {"ROLE_SYSTEM_LISTITEM", ""}, "doc-endnote": {"ROLE_SYSTEM_LISTITEM", ""},
+	"doc-footnote":   {"ROLE_SYSTEM_LISTITEM", "IA2_ROLE_FOOTNOTE"},
+	"doc-pagebreak":  {"ROLE_SYSTEM_SEPARATOR", ""},
+	"doc-pagefooter": {"ROLE_SYSTEM_GROUPING", "IA2_ROLE_FOOTER"}, "doc-pageheader": {"ROLE_SYSTEM_GROUPING", "IA2_ROLE_HEADER"},
+	"doc-subtitle": {"ROLE_SYSTEM_GROUPING", "IA2_ROLE_HEADING"},
+	"doc-tip":      {"ROLE_SYSTEM_GROUPING", "IA2_ROLE_NOTE"}, "doc-notice": {"ROLE_SYSTEM_GROUPING", "IA2_ROLE_NOTE"},
+	"doc-acknowledgments": dpubLandmark, "doc-afterword": dpubLandmark, "doc-appendix": dpubLandmark,
+	"doc-bibliography": dpubLandmark, "doc-chapter": dpubLandmark, "doc-conclusion": dpubLandmark,
+	"doc-credits": dpubLandmark, "doc-endnotes": dpubLandmark, "doc-epilogue": dpubLandmark,
+	"doc-errata": dpubLandmark, "doc-foreword": dpubLandmark, "doc-glossary": dpubLandmark,
+	"doc-index": dpubLandmark, "doc-introduction": dpubLandmark, "doc-pagelist": dpubLandmark,
+	"doc-part": dpubLandmark, "doc-preface": dpubLandmark, "doc-prologue": dpubLandmark, "doc-toc": dpubLandmark,
+	"doc-abstract": dpubSection, "doc-colophon": dpubSection, "doc-credit": dpubSection,
+	"doc-dedication": dpubSection, "doc-epigraph": dpubSection, "doc-example": dpubSection,
+	"doc-pullquote": dpubSection, "doc-qna": dpubSection,
 	// Chromium's internal roles.
 	"RootWebArea": {"ROLE_SYSTEM_DOCUMENT", ""}, "StaticText": {"ROLE_SYSTEM_STATICTEXT", ""},
 	"InlineTextBox": {"ROLE_SYSTEM_STATICTEXT", ""}, "LineBreak": {"ROLE_SYSTEM_WHITESPACE", ""},
@@ -247,6 +266,25 @@ var chromiumRoles = map[string]chromiumRole{
 	"DescriptionList": {"ROLE_SYSTEM_LIST", ""}, "Figcaption": {"ROLE_SYSTEM_GROUPING", "IA2_ROLE_CAPTION"},
 	"Details": {"ROLE_SYSTEM_GROUPING", ""}, "Ruby": {"ROLE_SYSTEM_GROUPING", "IA2_ROLE_SECTION"},
 	"EmbeddedObject": {"ROLE_SYSTEM_CLIENT", "IA2_ROLE_EMBEDDED_OBJECT"}, "PluginObject": {"ROLE_SYSTEM_CLIENT", "IA2_ROLE_EMBEDDED_OBJECT"},
+}
+
+// dpubLandmark and dpubSection are Chromium's roles for the DPUB landmark
+// roles (doc-chapter, …) and its section ones (doc-abstract, …).
+var (
+	dpubLandmark = chromiumRole{"ROLE_SYSTEM_GROUPING", "IA2_ROLE_LANDMARK"}
+	dpubSection  = chromiumRole{"ROLE_SYSTEM_GROUPING", "IA2_ROLE_SECTION"}
+)
+
+// chromiumLink reports whether key is one of Chromium's link roles
+// (ui::IsLink: link, doc-backlink, doc-biblioref, doc-glossref,
+// doc-noteref), which get STATE_SYSTEM_LINKED, their URL as their accValue
+// and a link-target attribute.
+func chromiumLink(key string) bool {
+	switch key {
+	case "link", "doc-backlink", "doc-biblioref", "doc-glossref", "doc-noteref":
+		return true
+	}
+	return false
 }
 
 // readOnlyByDefault are the roles Chromium gives STATE_SYSTEM_READONLY
@@ -754,10 +792,10 @@ func collectDevInfo(a *announcer, buf *vbuf, n int) (*devInfoObject, error) {
 		o.description = &d
 	}
 	// accValue (GetValueAttributeAsBstr): the document's URL, a link's.
-	switch key {
-	case "RootWebArea":
+	switch {
+	case key == "RootWebArea":
 		o.accValue = a.page.URL()
-	case "link":
+	case chromiumLink(key):
 		o.accValue = dom.Href
 	default:
 		o.accValue = f.Value
@@ -787,7 +825,7 @@ func collectDevInfo(a *announcer, buf *vbuf, n int) (*devInfoObject, error) {
 		st |= msaaHasPopup
 		o.haspopup = *f.HasPopup
 	}
-	if key == "link" {
+	if chromiumLink(key) {
 		st |= msaaLinked
 	}
 	if f.Multiselectable {
@@ -1040,7 +1078,7 @@ func collectDevInfo(a *announcer, buf *vbuf, n int) (*devInfoObject, error) {
 		add("details-from", "aria-details")
 		add("details-roles", strings.Join(f.Details, " ")) // already Chrome's, sorted and each once
 	}
-	if key == "link" && dom.Target != "" {
+	if chromiumLink(key) && dom.Target != "" {
 		add("link-target", dom.Target)
 	}
 	if dom.MaxLength > 0 {

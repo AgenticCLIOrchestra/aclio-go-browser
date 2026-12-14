@@ -702,6 +702,9 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 	for i := range b.nodes {
 		b.nodes[i].field.Nested = b.hasFieldAncestor(i) || (i != root && embeddedApp(b, i))
 		b.nodes[i].cat = preset.NVDABrowseCategory(set, b.nodes[i].field)
+		if voiceOver {
+			b.nodes[i].cat = preset.VoiceOverBufferCategory(set, b.nodes[i].field)
+		}
 		if voiceOver && (voDateField(b.nodes[i].field) || b.nodes[i].field.Role == "treegrid") {
 			b.nodes[i].cat = preset.BrowseSingleLine // a treegrid: one item, its selected item, to VoiceOver
 		}
@@ -913,9 +916,9 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	// counts as interactive (in a link, or focusable), are named from a
 	// URL (gecko_ia2's getNameForURL): the link's, else the graphic's src.
 	switch {
-	case f.Role == "link" && f.Name == "" && !preset.NVDAUsefulContent(f.Content):
+	case (f.Role == "link" || !b.voiceOver && preset.NVDABrowseRole(f) == "LINK") && f.Name == "" && !preset.NVDAUsefulContent(f.Content):
 		f.Content = nameForURL(ax.URL)
-	case (f.Role == "image" || f.Role == "img") && f.Name == "" && f.Content == "":
+	case (f.Role == "image" || f.Role == "img" || !b.voiceOver && preset.NVDABrowseRole(f) == "GRAPHIC") && f.Name == "" && f.Content == "":
 		if l := linkAncestor(b, i); l >= 0 {
 			f.Content = nameForURL(axFromNode(b.nodes[l].ax).URL)
 		} else if isFocusable(b, i) {

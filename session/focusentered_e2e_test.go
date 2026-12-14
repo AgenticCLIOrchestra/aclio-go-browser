@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
 )
 
 // Tabbing into a menu bar's item: NVDA says nothing for the menu bar
@@ -229,6 +231,60 @@ func TestE2ENVDAChromiumRoles(t *testing.T) {
 		}
 		if !slices.Contains(vo, c.voIncludes) {
 			t.Errorf("VoiceOver %q, want %q in it", vo, c.voIncludes)
+		}
+	}
+
+	// ARIA DPUB roles and captions, by Chromium's Windows roles: a
+	// doc-noteref is a link (ROLE_SYSTEM_LINK), a doc-chapter a landmark
+	// with no landmark attribute (IA2_ROLE_LANDMARK: "landmark", found by
+	// D), a <figcaption> a caption (IA2_ROLE_CAPTION, a container with
+	// reportFigures), a doc-footnote a foot note marker, a doc-pagebreak a
+	// separator (S), a doc-biblioentry a list item (I), a doc-subtitle a
+	// heading (H).
+	gif := "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+	do(t, b, js(`document.body.innerHTML = '<p>Read<a role="doc-noteref" href="#fn1" id="ref">1</a></p>'
+		+ '<section role="doc-chapter" aria-label="One"><p>Chapter text</p></section>'
+		+ '<figure><img alt="Cat" src="`+gif+`"><figcaption>A cat</figcaption></figure>'
+		+ '<p role="doc-subtitle">A tale</p>'
+		+ '<div role="doc-pagebreak" aria-label="Page 2"></div>'
+		+ '<div role="list"><div role="doc-biblioentry">Smith 2020</div></div>'
+		+ '<aside role="doc-footnote" id="fn1"><p>The note.</p></aside>'
+		+ '<section role="doc-abstract" aria-label="Summary"><p>Abstract text</p></section>'`))
+	do(t, b, js(`document.getElementById('ref').focus()`))
+	// (The document is entered first: focus was on its body.)
+	if vo, nvda := heardBoth(t, b, "link", 2*time.Second); len(nvda) < 2 || !reflect.DeepEqual(nvda[len(nvda)-2:], []string{"1", "link"}) {
+		t.Errorf("doc-noteref focused: NVDA %q (VoiceOver %q), want %q", nvda, vo, []string{"1", "link"})
+	}
+	do(t, b, js(`document.activeElement.blur()`))
+	TakeAnnouncements(b)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Control+Home", []string{"Read", "same page", "link", "1"}},
+		{"ArrowDown", []string{"One", "landmark", "Chapter text"}},
+		{"ArrowDown", []string{"figure", "graphic", "Cat"}},
+		{"ArrowDown", []string{"caption", "A cat"}},
+		{"ArrowDown", []string{"out of caption", "out of figure", "heading", "A tale"}},
+		{"ArrowDown", []string{"Page 2", "separator"}},
+		{"ArrowDown", []string{"list", "Smith 2020"}},
+		{"ArrowDown", []string{"out of list", "foot note", "The note."}},
+		{"ArrowDown", []string{"Abstract text"}},
+		{"Control+Home", []string{"Read", "same page", "link", "1"}},
+		{"d", []string{"One", "landmark", "Chapter text"}},
+		{"d", []string{"no next landmark"}},
+		{"Shift+K", []string{"1", "same page", "link"}},
+		{"g", []string{"figure", "Cat", "graphic"}},
+		// Chromium gives a doc-subtitle no level: "heading" alone.
+		{"h", []string{"out of figure", "A tale", "heading"}},
+		{"s", []string{"Page 2", "separator"}},
+		{"i", []string{"list", "Smith 2020"}},
+		{"i", []string{"no next list item"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
+			t.Errorf("%s: NVDA %q (VoiceOver %q), want NVDA %q", c.key, nvda, vo, c.want)
 		}
 	}
 }

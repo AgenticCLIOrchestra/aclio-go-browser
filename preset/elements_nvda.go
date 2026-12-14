@@ -13,7 +13,9 @@ import (
 // (TextInfoQuickNavItem._getLabelForProperties) under settings s (nil for
 // NVDA's defaults), its parts joined by "; ":
 //   - heading: its text;
-//   - landmark: its name and landmark word ("Primary; navigation");
+//   - landmark: its name and landmark word ("Primary; navigation"); a
+//     DPUB landmark (doc-chapter, …), which has no landmark word, its name
+//     alone ("One");
 //   - link and button: its text, else its name, else "Unlabeled", and its
 //     states ("terms; visited");
 //   - formField: a button's text (else name, else "Unlabeled"), role and
@@ -30,9 +32,14 @@ func NVDAElementsListLabel(loc *nvdalocale.Locale, s *NVDASettings, kind string,
 	switch kind {
 	case "landmark":
 		word := strings.TrimSuffix(r.label, " landmark")
-		if r.kind == "LANDMARK" {
+		switch {
+		case r == nvdaBareLandmark:
+			// A DPUB landmark (doc-chapter, …) has no landmark attribute,
+			// so aria.landmarkRoles.get(None) adds nothing: its name alone.
+			word = ""
+		case r.kind == "LANDMARK":
 			word = nvdalocale.T(loc, "aria", word)
-		} else {
+		default:
 			word = nvdalocale.T(loc, "aria", f.Role) // a named form or region
 		}
 		parts = []string{f.Name, word}
