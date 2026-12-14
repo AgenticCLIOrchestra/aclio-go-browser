@@ -417,7 +417,7 @@ func TestE2ENotifications(t *testing.T) {
 	s.ReportHelpBalloons = false
 	SetNVDASettings(b, &s)
 	browseStep(t, b, click("#other"))
-	if nvda, vo, _ := browseStep(t, b, click("#notify")); !has(vo, banner(third.URL)) || slices.Contains(nvda, "window") {
+	if nvda, vo, _ := browseStep(t, b, click("#notify")); !reflect.DeepEqual(vo, append([]string{"Notify", "button"}, banner(third.URL)...)) || slices.Contains(nvda, "window") {
 		t.Errorf("the banner with web announcements and Report notifications off: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 	SetVoiceOverWebAnnouncements(b, true)
