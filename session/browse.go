@@ -2888,6 +2888,13 @@ func nvdaRoleIs(kinds ...string) func(preset.BrowseField) bool {
 	}
 }
 
+// linkNVDA is gecko_ia2's link search: ROLE_SYSTEM_LINK and
+// STATE_SYSTEM_LINKED. Chromium gives kLink the state always, a DPUB link
+// role only with a URL.
+func linkNVDA(f preset.BrowseField) bool {
+	return nvdaRoleIs("LINK")(f) && (f.Role == "link" || f.HasURL)
+}
+
 func headingAt(level int) func(preset.BrowseField) bool {
 	return func(f preset.BrowseField) bool {
 		return nvdaRoleIs("HEADING")(f) && f.Level != nil && *f.Level == level
@@ -2934,7 +2941,9 @@ var quickNavKeys = map[string]quickNavKey{
 	"9": {"heading", headingAt(9)},
 	// ROLE_SYSTEM_LINK: link, doc-noteref, doc-backlink, doc-biblioref,
 	// doc-glossref.
-	"k": {"link", nvdaRoleIs("LINK")},
+	// gecko_ia2 also needs STATE_SYSTEM_LINKED, which a DPUB link role gets
+	// only from an anchor with an href (State::kLinked).
+	"k": {"link", linkNVDA},
 	"f": {"form field", formFieldNVDA},
 	"l": {"list", roleIn("list", "listbox")},
 	// ROLE_SYSTEM_LISTITEM: listitem, option, doc-biblioentry, doc-endnote;
@@ -2967,8 +2976,8 @@ var quickNavKeys = map[string]quickNavKey{
 	"q": {"block quote", roleIn("blockquote")},
 	"m": {"frame", roleIn("iframe")},
 	"a": {"annotation", roleIn("deletion", "insertion")}, // Chrome's buffer: inserted and deleted content
-	"v": {"visited link", func(f preset.BrowseField) bool { return nvdaRoleIs("LINK")(f) && f.Visited }},
-	"u": {"unvisited link", func(f preset.BrowseField) bool { return nvdaRoleIs("LINK")(f) && !f.Visited }},
+	"v": {"visited link", func(f preset.BrowseField) bool { return linkNVDA(f) && f.Visited }},
+	"u": {"unvisited link", func(f preset.BrowseField) bool { return linkNVDA(f) && !f.Visited }},
 	// Embedded objects match by tag too (see embeddedObject); text paragraphs
 	// and blocks past links aren't elements (see rarequicknav.go), and
 	// errors aren't searchable in Chrome's buffer.

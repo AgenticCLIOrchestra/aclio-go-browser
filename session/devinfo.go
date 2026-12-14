@@ -277,8 +277,9 @@ var (
 
 // chromiumLink reports whether key is one of Chromium's link roles
 // (ui::IsLink: link, doc-backlink, doc-biblioref, doc-glossref,
-// doc-noteref), which get STATE_SYSTEM_LINKED, their URL as their accValue
-// and a link-target attribute.
+// doc-noteref), which get their URL as their accValue and a link-target
+// attribute. STATE_SYSTEM_LINKED is kLink's always, the others' only for an
+// anchor with an href (State::kLinked).
 func chromiumLink(key string) bool {
 	switch key {
 	case "link", "doc-backlink", "doc-biblioref", "doc-glossref", "doc-noteref":
@@ -825,7 +826,7 @@ func collectDevInfo(a *announcer, buf *vbuf, n int) (*devInfoObject, error) {
 		st |= msaaHasPopup
 		o.haspopup = *f.HasPopup
 	}
-	if chromiumLink(key) {
+	if key == "link" || chromiumLink(key) && dom.Href != "" {
 		st |= msaaLinked
 	}
 	if f.Multiselectable {

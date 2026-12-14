@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - NVDA has roles for the ARIA DPUB `doc-*` roles and for captions, as Chromium gives them on Windows (`MSAARole`, `ComputeIA2Role` in `ax_platform_node_win.cc`) and `IAccessibleHandler` maps them; they were silent on focus and layout in browse mode:
-  - `doc-noteref`, `doc-backlink`, `doc-biblioref`, `doc-glossref`: links (ROLE_SYSTEM_LINK, linked): "1", "link" on focus, states first in browse mode, found by K, V, U and block-of-links, listed under the Elements List's Links
+  - `doc-noteref`, `doc-backlink`, `doc-biblioref`, `doc-glossref`: links (ROLE_SYSTEM_LINK; linked only with an href): "1", "link" on focus, states first in browse mode, found by K, V, U and block-of-links, listed under the Elements List's Links
   - `doc-biblioentry`, `doc-endnote`: list items (ROLE_SYSTEM_LISTITEM), found by I
   - `doc-footnote`: "foot note" (IA2_ROLE_FOOTNOTE), a marker in browse mode, not found by I
   - `doc-pagebreak`: separator (S); `doc-cover`: graphic (G); `doc-subtitle`: heading (IA2_ROLE_HEADING, H; Chromium gives it no level)

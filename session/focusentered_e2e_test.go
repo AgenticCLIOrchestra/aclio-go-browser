@@ -249,7 +249,8 @@ func TestE2ENVDAChromiumRoles(t *testing.T) {
 		+ '<div role="doc-pagebreak" aria-label="Page 2"></div>'
 		+ '<div role="list"><div role="doc-biblioentry">Smith 2020</div></div>'
 		+ '<aside role="doc-footnote" id="fn1"><p>The note.</p></aside>'
-		+ '<section role="doc-abstract" aria-label="Summary"><p>Abstract text</p></section>'`))
+		+ '<section role="doc-abstract" aria-label="Summary"><p>Abstract text</p></section>'
+		+ '<p>Plain <span role="doc-noteref" tabindex="0">2</span> end</p>'`))
 	do(t, b, js(`document.getElementById('ref').focus()`))
 	// (The document is entered first: focus was on its body.)
 	if vo, nvda := heardBoth(t, b, "link", 2*time.Second); len(nvda) < 2 || !reflect.DeepEqual(nvda[len(nvda)-2:], []string{"1", "link"}) {
@@ -281,6 +282,9 @@ func TestE2ENVDAChromiumRoles(t *testing.T) {
 		{"s", []string{"Page 2", "separator"}},
 		{"i", []string{"list", "Smith 2020"}},
 		{"i", []string{"no next list item"}},
+		// A doc-noteref with no href isn't linked (State::kLinked): K skips it.
+		{"k", []string{"no next link"}},
+		{"u", []string{"no next unvisited link"}},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
 		if !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
