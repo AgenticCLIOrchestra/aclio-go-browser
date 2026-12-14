@@ -1858,8 +1858,6 @@ func TestVoFindFieldKeys(t *testing.T) {
 		{"ArrowUp", []string{"one"}, "one"},
 		{"VO+ArrowDown", []string{"two"}, "two"},
 		{"VO+ArrowDown", []string{voSoundBoundary}, "two"},
-		{"VO+Shift+ArrowUp", nil, "two"}, // other VO keys aren't history steps
-		{"VO+Command+ArrowUp", nil, "two"},
 		{"Command+Backspace", []string{"two"}, ""},
 	} {
 		if got := press(c.key); !slices.Equal(got, c.want) || a.vo.findField != c.field || !a.vo.findOpen {

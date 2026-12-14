@@ -2041,7 +2041,8 @@ func voDeleteFindHistory(history []string, at int) []string {
 // macOS text field: typing and deleting are echoed as in any text field
 // (voiceOverEdit, at the session's typing and deleting settings), and
 // ArrowUp / ArrowDown (and VO-Up / Down Arrow), Return and Command-Delete
-// review, repeat and delete past searches, as Apple has them. Nothing reaches the page or NVDA.
+// review, repeat and delete past searches, as Apple has them. Nothing reaches
+// the page or NVDA.
 func voFindFieldKey(a *announcer, k key) (bool, *string, error) {
 	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
 	// edit sets the field's text, the caret at its end, echoing the change.

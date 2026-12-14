@@ -583,8 +583,8 @@ func withoutVOHint(vo []string) []string {
 // previous one) from the VoiceOver cursor, said as VoiceOver words an item;
 // nothing found is voSoundNotFound. VO-F finds typed text (echoed as typed),
 // VO-G again; in the Find field ArrowUp (or VO-ArrowUp) recalls a past
-// search. VO keys
-// reach neither NVDA nor the page, and in browse mode VoiceOver is off.
+// search. VO keys reach neither NVDA nor the page, and in browse mode
+// VoiceOver is off.
 func TestE2EVoiceOverFindCommands(t *testing.T) {
 	e2e(t)
 	b := openAnnouncing(t, liveServer(t), "/blank")
