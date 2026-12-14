@@ -182,17 +182,15 @@ func browseWordSpeech(a *announcer, buf *vbuf, l int, text []rune, s, e int) []s
 // chromeWordAt is the word at caret of an editable field's text as Chromium
 // gives NVDA it (IA2_TEXT_BOUNDARY_WORD, ax::mojom::TextBoundary::kWordStart
 // in ax_platform_node_win.cc's FindBoundary): from the last word start at or
-// before caret to the next one (or the line's end). Blink's word starts
-// (AbstractInlineTextBox::GetWordBoundaries) are the starts of its ICU word
-// segments that are words (letters, numbers; IsWordTextBreak), so
-// punctuation and spaces go with the word before them: "Hello, world." is
-// "Hello, " and "world."; "e-mail" is "e-" and "mail". A caret on a line
-// break is the line break alone (FindBoundary's own case). The real Chrome
-// the session drives was checked: Intl.Segmenter's word-like segments and
-// Control+ArrowRight's stops agree with these starts (high confidence for
-// the boundaries, medium for GetWordBoundaries' rule status filter, read
-// from Blink rather than observed through IA2). One known difference:
-// Chrome's ICU breaks "example.com" at the dot, UAX #29 (here) doesn't.
+// before caret to the next one (or the line's end). The starts are Blink's
+// (AXObject::GetWordBoundariesForText, case 1): the start of each ICU word
+// segment that is a word (letters, numbers, underscore) and of each run of
+// consecutive punctuation; spaces stay with the word before them:
+// "Hello, world." is "Hello", ", ", "world" and "."; "e-mail" is "e", "-" and
+// "mail". A caret on a line break is the line break alone (FindBoundary's own
+// case). Blink's ax_inline_text_box_test.cc has the same starts for
+// punctuation runs. One known difference: Chrome's ICU breaks "example.com"
+// at the dot, UAX #29 (here) doesn't.
 func chromeWordAt(text []rune, caret int) (int, int) {
 	if caret < 0 || caret >= len(text) {
 		return caret, caret
@@ -211,8 +209,18 @@ func chromeWordAt(text []rune, caret int) (int, int) {
 	bounds := uax29WordBounds(line)
 	start, end := 0, len(line)
 	rel := caret - lineStart
+	prev := 0 // the class of the segment before: 0 none, 1 word, 2 space, 3 punctuation
 	for i := 0; i+1 < len(bounds); i++ {
-		if !isWordLike(line[bounds[i]:bounds[i+1]]) {
+		seg := line[bounds[i]:bounds[i+1]]
+		class := 3
+		if isWordLike(seg) {
+			class = 1
+		} else if strings.TrimSpace(string(seg)) == "" {
+			class = 2
+		}
+		isStart := class == 1 || class == 3 && prev != 3
+		prev = class
+		if !isStart {
 			continue
 		}
 		if bounds[i] <= rel {
@@ -225,11 +233,11 @@ func chromeWordAt(text []rune, caret int) (int, int) {
 	return lineStart + start, lineStart + end
 }
 
-// isWordLike reports whether a word segment is a word to ICU (a rule status
-// other than UBRK_WORD_NONE): it has a letter, number or ideograph.
+// isWordLike reports whether a word segment is a word to Blink (ICU's rule
+// status other than UBRK_WORD_NONE): it has a letter, number or underscore.
 func isWordLike(seg []rune) bool {
 	for _, r := range seg {
-		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+		if unicode.IsLetter(r) || unicode.IsNumber(r) || r == '_' {
 			return true
 		}
 	}

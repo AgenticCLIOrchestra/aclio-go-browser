@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strconv"
 	"sync"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -1254,15 +1253,4 @@ func reviewWord(a *announcer, buf *vbuf, forward bool) {
 	text = []rune(lineText(buf.lines[st.line]))
 	s, e := browseWordAt(buf, st.line, text, st.offset)
 	sayNVDA(a, browseWordSpeech(a, buf, st.line, text, s, e)...)
-}
-
-// wordStartAt is where the word at off starts (off itself on a space).
-func wordStartAt(text []rune, off int) int {
-	if off >= len(text) || off < 0 {
-		return max(0, off)
-	}
-	for off > 0 && !unicode.IsSpace(text[off]) && !unicode.IsSpace(text[off-1]) {
-		off--
-	}
-	return off
 }

@@ -1502,11 +1502,11 @@ VoiceOver in an editable field below).
     keys.
 - **Moving the caret:** the arrows and Home / End speak the character at the caret ("blank" past the end or on a line
   break). Control+ArrowLeft / ArrowRight speak the word Chromium gives NVDA at the caret (`IA2_TEXT_BOUNDARY_WORD`:
-  from Blink's last word start to its next, a line break alone), so the spaces and punctuation after a word belong to
-  it: in "Hello, world." the words are "Hello," and "world."; "e-mail" is "e-" and "mail". A word of one character
-  alone is spelled ("comma"). Checked against the Chrome the session drives (its word segments and Control+ArrowRight's
-  stops; high confidence for the boundaries, medium for Blink taking only letter and number segments as word starts,
-  read from its source). Chrome's ICU breaks "example.com" at the dot; the simulation's UAX #29 doesn't. ArrowUp / ArrowDown,
+  from Blink's last word start to its next, a line break alone): a run of punctuation is a word of its own and the
+  spaces after a word belong to it. In "Hello, world." the words are "Hello", ", ", "world" and "."; "e-mail" is "e", "-"
+  and "mail". A word of one character alone is spelled ("comma", "dash"). Blink's own word starts
+  (`AXObject::GetWordBoundariesForText`, tested in `ax_inline_text_box_test.cc`). Control+Backspace reads the word
+  before the caret the same way ("mail" in "e-mail"). Chrome's ICU breaks "example.com" at the dot; the simulation's UAX #29 doesn't. ArrowUp / ArrowDown,
   Page Up / Page Down and Control+Home / End speak the line ("blank" when it's empty). A textarea's lines are the
   lines drawn, as Chromium gives them (its IA2 line boundary): a long line it wraps is read a drawn line at a time,
   by line, NVDA+ArrowUp, indentation and say all by line, the wraps found by laying its text out again with its
@@ -2729,7 +2729,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   is how NVDA tells it apart. A description that is the element's text isn't repeated (one equal to its name is).
 - **Reading keys** (the `press` action): ArrowDown / ArrowUp read the next / previous line (at either end, the same line
   again), ArrowRight / ArrowLeft a character, Control+ArrowRight / Control+ArrowLeft a word, Home / End the line's
-  first / last character, PageDown / PageUp move 25 lines (`NVDASettings.LinesPerPage`), Control+Home / Control+End go to the top / bottom, and
+  first / last character, PageDown / PageUp move 25 lines (`NVDASettings.LinesPerPage`), Control+Home / Control+End go to the top / bottom.
   A word is NVDA's (`OffsetsTextInfo._getWordOffsets` with the default Word Segmentation Standard, ICU's
   `calculateWordOffsets`): Unicode's word boundaries (UAX #29), the spaces after a word kept with it, NUL and no-break
   spaces taken as spaces, clipped to the field (text node, link, button) it is in (`VirtualBufferTextInfo._getWordOffsets`).

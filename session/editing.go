@@ -924,14 +924,9 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 		}
 		del := string(old[caret-1 : caret])
 		if kind == editBackspaceWord {
-			s := wordStartAt(old, caret-1)
-			e := caret - 1
-			for e < len(old) && old[e] != ' ' && old[e] != '\n' {
-				e++
-			}
-			for e < len(old) && old[e] == ' ' {
-				e++
-			}
+			// NVDA expands the character before the caret to a word: in
+			// Chrome, IA2's (chromeWordAt).
+			s, e := chromeWordAt(old, caret-1)
 			del = string(old[s:e])
 		}
 		if utf8.RuneCountInString(del) > 1 {
@@ -979,10 +974,9 @@ func charAtCaret(loc *nvdalocale.Locale, set *preset.NVDASettings, text []rune, 
 
 // wordAtCaret is the word at caret as NVDA reads it in a focused field
 // (getTextInfoSpeech by word), "blank" for none (in loc): Chromium's word
-// there (chromeWordAt: a word start to the next, so the spaces and
-// punctuation after a word belong to it, and on them the word before is
-// read), without the spaces it ends with; one character alone spelled, as
-// spellName has it under set.
+// there (chromeWordAt: a word start to the next, a punctuation run a word of
+// its own, the spaces after a word with it), without the spaces it ends
+// with; one character alone spelled, as spellName has it under set.
 func wordAtCaret(loc *nvdalocale.Locale, set *preset.NVDASettings, text []rune, caret int) string {
 	if caret < 0 || caret >= len(text) || text[caret] == '\n' {
 		return nvdalocale.T(loc, "", "blank")

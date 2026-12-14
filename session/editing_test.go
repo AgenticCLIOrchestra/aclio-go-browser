@@ -165,10 +165,10 @@ func TestCaretUnits(t *testing.T) {
 		line       string
 	}{
 		{0, "o", "one", "one two"},
-		{3, "space", "one", "one two"},         // a word's trailing space is part of it
-		{7, "blank", "blank", "one two"},       // on the line break
-		{8, "blank", "blank", "blank"},         // the empty line
-		{14, "comma", "three,", "three, four"}, // Chromium's word: punctuation goes with the word before
+		{3, "space", "one", "one two"},        // a word's trailing space is part of it
+		{7, "blank", "blank", "one two"},      // on the line break
+		{8, "blank", "blank", "blank"},        // the empty line
+		{14, "comma", "comma", "three, four"}, // Chromium's word: a punctuation run is its own word
 		{16, "f", "four", "three, four"},
 		{len(text), "blank", "blank", "three, four"},
 	} {
@@ -182,9 +182,9 @@ func TestCaretUnits(t *testing.T) {
 			t.Errorf("line at %d = %q, want %q", c.caret, got, c.line)
 		}
 	}
-	// Chromium's IA2 words: "e-" and "mail"; a word of one character
+	// Chromium's IA2 words: "e", "-" and "mail"; a word of one character
 	// spelled, as getTextInfoSpeech has it.
-	for caret, want := range map[int]string{0: "e-", 2: "mail (", 9: "a)", 12: "comma"} {
+	for caret, want := range map[int]string{0: "e", 1: "dash", 2: "mail", 8: "a", 12: "comma", 13: "b"} {
 		if got := wordAtCaret(nil, nil, []rune("e-mail (a)\n, b"), caret); got != want {
 			t.Errorf("word at %d = %q, want %q", caret, got, want)
 		}

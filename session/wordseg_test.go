@@ -70,16 +70,16 @@ func TestWordSpelledAt(t *testing.T) {
 	}
 }
 
-// Chromium's IA2 word in a field: a word start to the next, punctuation and
-// spaces with the word before.
+// Chromium's IA2 word in a field: a word start to the next, a punctuation
+// run a word of its own, spaces with the word before.
 func TestChromeWordAt(t *testing.T) {
 	text := []rune("Hello, world. e-mail (a)\nnext")
 	for _, c := range []struct {
 		caret int
 		want  string
 	}{
-		{0, "Hello, "}, {5, "Hello, "}, {6, "Hello, "}, {7, "world. "}, {12, "world. "},
-		{14, "e-"}, {15, "e-"}, {16, "mail ("}, {22, "a)"}, {24, "\n"}, {25, "next"},
+		{0, "Hello"}, {5, ", "}, {6, ", "}, {7, "world"}, {11, "world"}, {12, ". "}, {13, ". "},
+		{14, "e"}, {15, "-"}, {16, "mail "}, {21, "("}, {22, "a"}, {23, ")"}, {24, "\n"}, {25, "next"},
 	} {
 		s, e := chromeWordAt(text, c.caret)
 		if got := string(text[s:e]); got != c.want {
