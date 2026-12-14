@@ -150,7 +150,12 @@ func VoiceOverRepeatedPunctuationSettings() []VoiceOverRepeatedPunctuation {
 type VoiceOverRepeatedSpaces string
 
 const (
-	VoiceOverRepeatedSpacesCount    VoiceOverRepeatedSpaces = "speak count" // "4 spaces"
+	// VoiceOverRepeatedSpacesCount says "4 spaces" (low confidence: Apple
+	// prints no words). AppleVis's verbosity guide for macOS Sequoia 15.3
+	// heard "Two Space" for two spaces and notes that "it should say Two
+	// Spaces"; the plural is kept until that is confirmed: if VoiceOver says
+	// the singular, correct session's voWords "spaces" (votext.go).
+	VoiceOverRepeatedSpacesCount    VoiceOverRepeatedSpaces = "speak count"
 	VoiceOverRepeatedSpacesPlayTone VoiceOverRepeatedSpaces = "play tone"
 	// VoiceOverRepeatedSpacesDoNothing is taken as the default (Apple
 	// doesn't state it; low confidence).

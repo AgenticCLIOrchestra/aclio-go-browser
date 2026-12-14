@@ -32,9 +32,11 @@ import (
 //     passed) and read by VO+C; Play Tone puts "(sound: capital tone)"
 //     before the letter; Change Pitch (the default) and Do Nothing write
 //     nothing (a pitch can't be written down).
-//   - Deleting Text ("When deleting text"): Change Pitch (the default) and
-//     Speak say the deleted text; Play Tone says "(sound: delete tone)" in
-//     its place; Do Nothing says nothing.
+//   - Deleting Text ("When deleting text"): Change Pitch (the default) says
+//     the deleted text (a pitch can't be written down); Speak says "delete"
+//     before it ("delete", "c"; AppleVis's verbosity guide for macOS Sequoia
+//     15.3: "Delete f"; medium confidence, voWords); Play Tone says
+//     "(sound: delete tone)" in its place; Do Nothing says nothing.
 //   - Links ("When encountering a link/attachment"): Speak (the default)
 //     says "link" before a link's text in VO+L / P / S; Play Tone says
 //     "(sound: link tone)" in its place; the others say nothing.
@@ -197,7 +199,8 @@ func voControlVerbosityNote(s voTextSettings, controls map[string]preset.VoiceOv
 // voSpeakCap reports whether VoiceOver says "cap" before a capital letter.
 func voSpeakCap(s voTextSettings) bool { return s.capitals == preset.VoiceOverCapitalsSpeakCap }
 
-// voSpeakDeleted reports whether VoiceOver says the text deleted in a field.
+// voSpeakDeleted reports whether VoiceOver says the text deleted in a field
+// (at Speak with "delete" before it: voSayDeleteWord).
 func voSpeakDeleted(s voTextSettings) bool {
 	switch s.deleting {
 	case "", preset.VoiceOverDeletingChangePitch, preset.VoiceOverDeletingSpeak:
@@ -205,6 +208,13 @@ func voSpeakDeleted(s voTextSettings) bool {
 	}
 	return false
 }
+
+// voSayDeleteWord reports whether VoiceOver says "delete" before the text
+// deleted in a field: Deleting Text at Speak (AppleVis, macOS Sequoia 15.3:
+// "'Delete' followed by the character name, so deleting 'f' produces 'Delete
+// f'"; medium confidence: one user guide, not Apple). Change Pitch says the
+// text alone, as a pitch can't be written down.
+func voSayDeleteWord(s voTextSettings) bool { return s.deleting == preset.VoiceOverDeletingSpeak }
 
 // Sounds VoiceOver plays for Play Tone, in place of deleted text, of "cap"
 // and of "link" (the names are low confidence, like VoiceOver's other sounds).

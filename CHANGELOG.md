@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.293.3] - 2026-12-14
+
+### Fixed
+- VoiceOver's "When deleting text" at Speak says "delete" before the deleted text ("delete", "c" for Backspace over "c"), as AppleVis's verbosity guide for macOS Sequoia 15.3 gives it ("'Delete' followed by the character name, so deleting 'f' produces 'Delete f'"; medium confidence: one user guide, Apple prints no words). It said the deleted text alone, as Change Pitch does. The word is in `voWords`, VoiceOver's own, so the punctuation, number and phonetic settings leave it alone; the deleted text goes through them as before ("delete", "cap B"; "delete", "c charlie"). It applies wherever deletion is echoed: page fields, the VO+F Find field and a `prompt()` field. The agent's prompt names it when a preset sets Deleting to Speak
+- Unchanged: Change Pitch (the default) says the deleted text alone (a pitch can't be written down), Play Tone, Do Nothing, password fields (silent on deletion), and NVDA
+- `VoiceOverRepeatedSpacesCount`'s comment and the README note AppleVis's observation for Speak Count ("Two Space", which "should say Two Spaces"); low confidence, so "4 spaces" keeps its plural
+- `TestVoiceOverEcho`, `TestVoiceOverTextVerbosityInPrompt` and `TestE2EVoiceOverVerbosityRotor` cover it
+
 ## [0.293.2] - 2026-12-14
 
 ### Fixed

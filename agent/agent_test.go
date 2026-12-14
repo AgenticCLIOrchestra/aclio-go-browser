@@ -644,6 +644,14 @@ func TestVoiceOverTextVerbosityInPrompt(t *testing.T) {
 	if strings.Contains(got, "VoiceOver's verbosity settings here differ") {
 		t.Error("prompt names the default text verbosity settings as a difference")
 	}
+	// Deleting Text at Speak says "delete" before the deleted text.
+	p.VoiceOverDeleting = preset.VoiceOverDeletingSpeak
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	if want := `VoiceOver says "delete" before the text you delete in a field ("delete", "c").`; !strings.Contains(got, want) {
+		t.Errorf("prompt lacks %q", want)
+	}
 }
 
 // The prompt names VoiceOver's announcement settings for changes under its

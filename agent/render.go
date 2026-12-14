@@ -513,6 +513,8 @@ func voiceOverTextDiffGuide(p preset.Preset) string {
 		lines = append(lines, `VoiceOver plays a tone for the text you delete in a field: "(sound: delete tone)", not the text.`)
 	case preset.VoiceOverDeletingDoNothing:
 		lines = append(lines, "VoiceOver doesn't say the text you delete in a field.")
+	case preset.VoiceOverDeletingSpeak:
+		lines = append(lines, `VoiceOver says "delete" before the text you delete in a field ("delete", "c").`)
 	}
 	switch p.VoiceOverLinks {
 	case preset.VoiceOverLinksPlayTone:

@@ -1620,7 +1620,12 @@ only in NVDA's focus mode.
   `VoiceOverTypingEcho`, `VoiceOverDeleting`, `VoiceOverCapitals` and `VoiceOverPunctuation` (or the Verbosity rotor,
   VO+V, for the session) change the above. Typing echo "characters" names every typed character, a space after a
   word too ("h", "i", "space"), and no word; "words" says only the word a space or punctuation finishes ("hi" for
-  "hi "); "nothing" says nothing as keys type. Deleting "speak" says the deleted text as Change Pitch does; "play tone"
+  "hi "); "nothing" says nothing as keys type. Deleting "speak" says "delete" before the deleted text ("delete", "c";
+  in page fields, the VO+F Find field and a `prompt()` field alike), as AppleVis's
+  [verbosity guide](https://www.applevis.com/guides/guide-verbosity-options-macos-voiceover) for macOS Sequoia 15.3
+  gives it ("Delete f"; medium confidence, Apple prints no words); "delete" is VoiceOver's own word (`voWords`), so
+  the punctuation, number and phonetic settings leave it alone while the deleted text goes through them as before.
+  Change Pitch says the deleted text alone (a pitch can't be written down); "play tone"
   says "(sound: delete tone)" instead and "do nothing" nothing. Capitals "speak cap" says "cap" before a capital letter
   echoed alone (typed, deleted or passed: "cap H"), and before VO+C's; "play tone" puts "(sound: capital tone)" before
   the letter; the others add nothing (a pitch can't be written down). Punctuation "all" names each punctuation mark and symbol in the text echoed (passed,
@@ -1643,7 +1648,8 @@ only in NVDA's focus mode.
     Utility's chosen number isn't simulated).
   - **Repeated spaces** ("as a count or sound effect, or … not"): Speak Count says two or more spaces inside text as
     "4 spaces" (spaces alone passed by the caret too), Play Tone "(sound: spaces tone)"; Do Nothing (the default)
-    leaves them unspoken.
+    leaves them unspoken. AppleVis's verbosity guide (macOS Sequoia 15.3) heard "Two Space" and notes that "it
+    should say Two Spaces": low confidence, so the plural is kept.
   - **Read numbers as**: Words (the default) reads a number as written; Digits digit by digit ("123" is "1 2 3").
     These three act on everything VoiceOver reads but its own wording, as the punctuation level does: the echo, VO+L /
     P / S / W, VO+A and the cursor's moves. Digits also leaves whole any text that looks like VoiceOver's own counts
