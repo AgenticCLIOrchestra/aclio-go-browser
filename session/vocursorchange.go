@@ -222,18 +222,20 @@ func voFocusedNode(a *announcer, id int) bool {
 // changed its text ("hotspot", vohotspot.go). VoiceOver says it, when on.
 func voCursorChange(a *announcer, src queueSource, js string) {
 	var e struct {
-		Token int    `json:"token"`
-		What  string `json:"what"`
-		ID    int    `json:"id"`
-		Text  string `json:"text"`
-		Live  bool   `json:"live"`
-		Spot  int    `json:"spot"`
+		Token int      `json:"token"`
+		What  string   `json:"what"`
+		ID    int      `json:"id"`
+		Text  string   `json:"text"`
+		Live  bool     `json:"live"`
+		Spot  int      `json:"spot"`
+		URL   string   `json:"url"`
+		Keys  []string `json:"keys"`
 	}
 	if err := json.Unmarshal([]byte(js), &e); err != nil || a.vo == nil {
 		return
 	}
 	if e.What == "hotspot" { // a watched hot spot's item, wherever the cursor is (vohotspot.go)
-		voHotSpotChange(a, e.Spot, e.Text, e.Live)
+		voHotSpotChange(a, e.Spot, e.Text, e.Live && !voKeysSilenced(a, e.URL, e.Keys))
 		return
 	}
 	if a.vo.watch.page != a.page || e.Token != a.vo.watch.token {
@@ -242,7 +244,7 @@ func voCursorChange(a *announcer, src queueSource, js string) {
 	w := &a.vo.watch
 	if e.What == "status" {
 		if voiceOverOn(a) {
-			sayVO(a, voStatusSpeech(a.voAnnounce, collapseSpace(e.Text), e.Live && voWebAnnouncements(a))...)
+			sayVO(a, voStatusSpeech(a.voAnnounce, collapseSpace(e.Text), e.Live && voWebAnnouncements(a) && !voKeysSilenced(a, e.URL, e.Keys))...)
 		}
 		return
 	}

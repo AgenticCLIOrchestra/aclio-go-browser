@@ -49,8 +49,10 @@ import (
 //     alone and a region by its id, else its path of tags
 //     (announcerJS's regionKey), so a reload or another page of the site
 //     keeps it. Apple prints no words for the toggle: VoiceOver's here
-//     (voWords) are low confidence. The status under the VoiceOver cursor,
-//     hot spots and Chrome's find bar keep to the switch alone.
+//     (voWords) are low confidence. A silenced status under the VoiceOver
+//     cursor, or silenced hot spot, counts as not live (voKeysSilenced), so
+//     the cursor speaks it as with the switch off; Chrome's find bar count
+//     keeps to the switch alone.
 //   - Speak column and row numbers (on by default): with it off, a table
 //     cell's speech, on focus and from the VoiceOver cursor, leaves out "row
 //     R of N, column C of M" (preset.VoiceOverOptions); VO+Shift+T still
@@ -208,6 +210,28 @@ func voRegionSilenced(a *announcer, b liveBatch, root int) bool {
 	return false
 }
 
+// voKeysSilenced reports whether VoiceOver is silenced for a live region on the
+// site of url whose region keys (itself and those around it) are keys: the
+// page is silenced there, or one of them is. A silenced region counts as not
+// live for the status under the cursor and a watched hot spot, the same as
+// with "Enable Web Announcements" off.
+func voKeysSilenced(a *announcer, url string, keys []string) bool {
+	if a == nil || len(a.voQuiet) == 0 {
+		return false
+	}
+	if url == "" && a.page != nil {
+		url = a.page.URL()
+	}
+	s := a.voQuiet[webOrigin(url)]
+	if s == nil {
+		return false
+	}
+	if s.page {
+		return true
+	}
+	return slices.ContainsFunc(keys, func(k string) bool { return s.regions[k] })
+}
+
 // voVoiceOverNotifies reports whether a's VoiceOver speaks an ariaNotify
 // call: its web announcements are on, and the page isn't silenced.
 func voVoiceOverNotifies(a *announcer) bool {
@@ -235,10 +259,15 @@ func voToggleWebRegion(a *announcer) string {
 		Key  string `json:"key"`
 		Role string `json:"role"`
 		URL  string `json:"url"`
+		Gone bool   `json:"gone"`
 	}
 	if id := voCursorBackend(a); id != 0 {
-		if err := voCallBackendInto(a, id, voRegionAtJS, &r); err != nil {
-			r.Key = "" // the item is gone: the cursor is on the page
+		// An item that is gone (its text replaced, say) isn't the page: the
+		// page script says the region it was in, else nothing is toggled.
+		r.Gone = true
+		_ = voCallBackendInto(a, id, voRegionAtJS, &r)
+		if r.Gone {
+			return "VoiceOver's Toggle announcements for web region did nothing: the item under the VoiceOver cursor is gone from the page, so no region or page was toggled. Move the VoiceOver cursor and run it again."
 		}
 	}
 	if a.voQuiet == nil {

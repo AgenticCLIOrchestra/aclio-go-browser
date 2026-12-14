@@ -345,23 +345,56 @@ const announcerJS = `(() => {
     const live = (el.getAttribute('aria-live') || '').trim().toLowerCase();
     return live === 'polite' || live === 'assertive' || LIVE_ROLES.includes(roleOf(el));
   };
-  const regionKey = (el) => {
+  // cache (optional, one per batch while the document stays as it is) holds
+  // each element's place among its siblings of its tag, found once per
+  // parent, so that many id-less siblings cost a single pass.
+  const nthOf = (x, cache) => {
+    const p = x.parentElement;
+    if (!cache || !p) {
+      let i = 1;
+      for (let s = x.previousElementSibling; s; s = s.previousElementSibling) if (s.tagName === x.tagName) i++;
+      return i;
+    }
+    let m = cache.get(p);
+    if (!m) {
+      m = new Map();
+      const seen = {};
+      for (let c = p.firstElementChild; c; c = c.nextElementSibling) { seen[c.tagName] = (seen[c.tagName] || 0) + 1; m.set(c, seen[c.tagName]); }
+      cache.set(p, m);
+    }
+    return m.get(x);
+  };
+  const regionKey = (el, cache) => {
     if (el.id) return '#' + el.id;
     const parts = [];
     for (let x = el; x && x.nodeType === 1; x = x.parentElement) {
-      let i = 1;
-      for (let s = x.previousElementSibling; s; s = s.previousElementSibling) if (s.tagName === x.tagName) i++;
+      const i = nthOf(x, cache);
       parts.unshift(x.tagName.toLowerCase() + ':nth-of-type(' + i + ')');
     }
     return parts.join(' > ');
   };
   // regionAt is the live region n is on or in (liveArea): its key and role,
   // "" for none, with the document's URL.
+  // A cursor item that left the document (a live region's text is usually
+  // replaced) still reports the region it was marked in, if that lives on;
+  // else gone: true, so that Go doesn't take the cursor for the page.
+  const areaOfMarked = new WeakMap();
   const regionAt = (n) => {
-    for (let el = elOf(n); el; el = el.parentElement) {
-      if (liveArea(el)) return { key: regionKey(el), role: roleOf(el), url: document.URL };
+    if (n && !n.isConnected) {
+      const w = areaOfMarked.get(n), a = w && w.deref();
+      if (a && a.isConnected) return { key: regionKey(a), role: roleOf(a), url: document.URL, gone: false };
+      return { key: '', role: '', url: document.URL, gone: true };
     }
-    return { key: '', role: '', url: document.URL };
+    for (let el = elOf(n); el; el = el.parentElement) {
+      if (liveArea(el)) return { key: regionKey(el), role: roleOf(el), url: document.URL, gone: false };
+    }
+    return { key: '', role: '', url: document.URL, gone: false };
+  };
+  // areaKeys are the keys of the live regions el is in, innermost first.
+  const areaKeys = (el) => {
+    const keys = [];
+    for (let x = el; x; x = x.parentElement) if (liveArea(x)) keys.push(regionKey(x));
+    return keys;
   };
   // hidden: n isn't rendered, or is left out of the accessibility tree.
   const hidden = (n) => {
@@ -463,6 +496,7 @@ const announcerJS = `(() => {
   const nodeOf = (id) => { const r = byID.get(id); return r ? r.deref() : undefined; };
   const batchOf = (ms) => {
     const roots = new Set();
+    const keyCache = new Map(); // regionKey's sibling places, for this batch
     const paths = []; // [alert, the node it was inserted or revealed with]
     const regionAt = (n) => { const r = regionOf(n); if (r) roots.add(r.root); return !!r; };
     const alertsAt = (n) => {
@@ -504,7 +538,7 @@ const announcerJS = `(() => {
         for (const a of BATCH_ATTRS) if (n.hasAttribute(a)) x.attrs[a] = n.getAttribute(a);
         x.editable = n.isContentEditable;
         x.focusable = n.matches(FOCUSABLE) && !n.matches(':disabled');
-        if (n.isConnected && (n.hasAttribute('aria-live') || LIVE_ROLES.includes(roleOf(n)))) x.key = regionKey(n);
+        if (n.isConnected && (n.hasAttribute('aria-live') || LIVE_ROLES.includes(roleOf(n)))) x.key = regionKey(n, keyCache);
         if (n.isConnected) {
           const s = getComputedStyle(n);
           x.display = s.display;
@@ -754,7 +788,7 @@ const announcerJS = `(() => {
     const st = statusOf(el);
     if (st && ms.some((m) => (m.type === 'childList' || m.type === 'characterData') && st.contains(m.target))) {
       const r = regionOf(st);
-      pushCursor('status', st, { text: st.innerText || st.textContent || '', live: !!r && r.politeness !== 'off' });
+      pushCursor('status', st, { text: st.innerText || st.textContent || '', live: !!r && r.politeness !== 'off', url: document.URL, keys: areaKeys(st) });
     }
   }).observe(document, { attributes: true, childList: true, characterData: true, subtree: true, attributeFilter: WATCH.concat(CURSOR_ATTRS) });
   // Watched hot spots (Go marks each, hotspot(), by its backendDOMNodeId;
@@ -781,7 +815,7 @@ const announcerJS = `(() => {
       const cur = cursorEl(), st = cur && statusOf(cur);
       if ((el === cur && el.nodeType === 1 && hotValue(el) !== null) || (st && st.contains(el))) continue;
       const r = regionOf(el);
-      push({ kind: 'cursor', json: JSON.stringify({ what: 'hotspot', spot, text, live: !!r && r.politeness !== 'off' }) });
+      push({ kind: 'cursor', json: JSON.stringify({ what: 'hotspot', spot, text, live: !!r && r.politeness !== 'off', url: document.URL, keys: areaKeys(elOf(el)) }) });
     }
   };
   new MutationObserver(() => { if (hotSpots.size) checkHotSpots(); })
@@ -904,6 +938,7 @@ const announcerJS = `(() => {
       const el = n && (n.nodeType === 1 ? n : n.parentElement);
       cursorRef = el ? new WeakRef(el) : null;
       cursorToken = token;
+      if (n) for (let x = el; x; x = x.parentElement) if (liveArea(x)) { areaOfMarked.set(n, new WeakRef(x)); break; }
       // The table, when it has rows that expand: Go notes its row count.
       const t = el && tableOf(el);
       return t && t.querySelector('[aria-expanded]') ? t : undefined;

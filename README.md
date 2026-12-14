@@ -300,8 +300,9 @@ The two hear the same events, each in its own wording and order (see below), but
     busy state still tracked. "VoiceOver remembers your choice for that website": for the session, by origin, the page
     by origin alone and a region by its `id`, else its path of tags, so a reload or another page of the site keeps it.
     Apple prints no words for it: VoiceOver says "Announcements off for region" / "Announcements on for region" (or
-    "for page"), low confidence, and the action's result says what was toggled. A status under the VoiceOver cursor, a
-    watched hot spot and Chrome's find bar count keep to the switch alone. NVDA speaks every region and `ariaNotify` call
+    "for page"), low confidence, and the action's result says what was toggled. A silenced status under the VoiceOver cursor
+    or a silenced watched hot spot counts as not live, so the cursor speaks it, as with the switch off; Chrome's find bar
+    count keeps to the switch alone. NVDA speaks every region and `ariaNotify` call
     as ever.
   - **Tooltips:** a `role="tooltip"` that appears isn't announced. NVDA reports a tooltip as it shows only for Windows'
     own tooltips (its `ToolTip` behaviour is for the `tooltips_class32` window class), and only with `reportTooltips`

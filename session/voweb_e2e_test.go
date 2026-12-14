@@ -519,3 +519,42 @@ function update() {
 	}
 	update("page on", "Hi", "Up")
 }
+
+// TestE2EVoiceOverWebRegionCursorTextReplaced: with the VoiceOver cursor on a
+// status's text, replaced since (textContent), the command silences the
+// status, not the page, and the status under the cursor is then spoken by
+// the cursor itself, as with the global switch off.
+func TestE2EVoiceOverWebRegionCursorTextReplaced(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Status</title>
+<h1>Desk</h1>
+<div role="status" id="s">Ready</div>`)
+	b := openAnnouncing(t, srv, "/")
+	SetVoiceOverHints(b, false)
+	browseStep(t, b, press("VO+Command+Shift+H"))
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(vo) == 0 || vo[0] != "Ready" {
+		t.Fatalf("the cursor on the status: VoiceOver %q", vo)
+	}
+	browseStep(t, b, js(`document.getElementById('s').textContent = 'Saved 1'`))
+	heardBoth(t, b, "", 500*time.Millisecond)
+	browseStep(t, b, press("VO+H+H"))
+	browseStep(t, b, press("ArrowLeft"))
+	browseStep(t, b, typeKeys("toggle announcements"))
+	_, vo, results := browseStep(t, b, press("Enter"))
+	if !reflect.DeepEqual(vo, []string{"Announcements off for region"}) || !strings.Contains(strings.Join(results, " "), "#s") {
+		t.Errorf("the command: VoiceOver %q, result %q, want the status silenced", vo, results)
+	}
+	if b.announcer.voQuiet == nil || len(b.announcer.voQuiet) == 0 {
+		t.Fatal("nothing silenced")
+	}
+	for _, s := range b.announcer.voQuiet {
+		if s.page || !s.regions["#s"] {
+			t.Errorf("silenced %+v, want the status alone", s)
+		}
+	}
+	_, said, _ := browseStep(t, b, js(`document.getElementById('s').textContent = 'Saved 2'`))
+	v, _ := heardBoth(t, b, "", time.Second)
+	if said = append(said, v...); !slices.Contains(said, "Saved 2") {
+		t.Errorf("the silenced status under the cursor: VoiceOver %q, want Saved 2 from the cursor", said)
+	}
+}

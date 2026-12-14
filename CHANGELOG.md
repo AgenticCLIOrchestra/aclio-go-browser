@@ -13,11 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - a silenced region (and any region inside it) is as with "Enable Web Announcements" off, for it alone: VoiceOver says nothing for it, cuts nothing off and VO+N doesn't list it; busy regions are still tracked
   - "VoiceOver remembers your choice for that website": for the session, by origin; the page by origin alone, a region by its `id`, else its path of tags, so a reload or another page of the site keeps it
   - Apple prints no words for it: VoiceOver says "Announcements off for region" / "on" (or "for page"), low confidence, in `voWords`; the action's result says what was toggled
-  - a status under the VoiceOver cursor, a watched hot spot and Chrome's find bar count keep to the global switch alone
+  - a silenced status under the VoiceOver cursor or a silenced watched hot spot counts as not live, so the cursor speaks it, as with the global switch off; Chrome's find bar count keeps to the global switch alone
+  - with the cursor on a region's text that the page replaced since, the command still finds the region; if the item is gone and no region is known it does nothing rather than silencing the page
+  - the page script computes region keys once per parent per batch (no quadratic cost for many id-less siblings)
 - The Web Rotor's "Live Regions" list (`preset.VoiceOverRotorLiveRegions`, chosen with `Preset.VoiceOverWebRotor`): the page's live regions, each by its name, else its text, and its role word; Return jumps to one. Apple: "Live Regions are one specific type of web announcement that you can access through the rotor in VoiceOver Utility". Whether it is in the default list isn't documented, so the default is unchanged (low confidence)
 - The agent's guide tells it about the command and that its result says what was silenced
 - Unchanged: NVDA, which speaks every live region and `ariaNotify` call as before
-- `TestVoiceOverLiveSpoken`, `TestWebOrigin`, `TestVoiceOverKeys`, `TestVoRotorEnabled` and the new `TestE2EVoiceOverWebRegionAnnouncements` cover it
+- `TestVoiceOverLiveSpoken`, `TestWebOrigin`, `TestVoiceOverKeys`, `TestVoRotorEnabled` and the new `TestE2EVoiceOverWebRegionAnnouncements` and `TestE2EVoiceOverWebRegionCursorTextReplaced` cover it
 
 ### Changed
 - "Enable Web Announcements" is on by default as Apple states ("Web Announcements are turned on by default"); the docs (`session/voweb.go`, `preset.Preset`, README) said Apple gave no default
