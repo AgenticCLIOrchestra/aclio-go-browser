@@ -795,10 +795,15 @@ func voKey(a *announcer, k key) (bool, *string, error) {
 // voQuickNavChecked is voQuickNavKey with the multiple selection check of
 // voKey: Quick Nav moves the cursor through voCursorKey, not voKey.
 func voQuickNavChecked(a *announcer, k key, chord string) (bool, *string, error) {
+	return voQuickNavRun(a, func() (bool, *string, error) { return voQuickNavKey(a, k, chord) })
+}
+
+// voQuickNavRun runs Quick Nav command run with voQuickNavChecked's checks.
+func voQuickNavRun(a *announcer, run func() (bool, *string, error)) (bool, *string, error) {
 	if a.page != nil {
 		voCursorOf(a).keyTree = nil
 	}
-	ok, msg, err := voQuickNavKey(a, k, chord)
+	ok, msg, err := run()
 	if err == nil && ok {
 		if left := voMultiSelectLeft(a); left != "" && msg != nil {
 			s := *msg + left

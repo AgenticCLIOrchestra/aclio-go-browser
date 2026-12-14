@@ -280,6 +280,109 @@ func voFindCommands() []voCommand {
 	return out
 }
 
+// voQuickNavCategory is the Commands menu's category for Quick Nav's own
+// commands, there while Quick Nav is on (Apple's Use Quick Nav, vo27943:
+// "When Quick Nav is on, the Quick Nav arrow-key and single-key commands are
+// included in the Commands menu"). Apple prints neither the category's name
+// nor where it goes: low confidence.
+const voQuickNavCategory = "Quick Nav"
+
+// voQuickNavArrowCommands are arrow-key Quick Nav's commands (voArrowKey),
+// keys written as voiceOverKey takes them (two arrows together: arrowChord).
+// Apple's words (vo27943) where it gives them, medium confidence; Shift
+// with Left / Right, Up / Down and the Left+Right toggle in the words of the
+// VO commands they are, low confidence.
+var voQuickNavArrowCommands = []voCommand{
+	{"ArrowRight", voQuickNavCategory, "Move around the screen"},
+	{"ArrowLeft", voQuickNavCategory, "Move around the screen"},
+	{"Shift+ArrowRight", voQuickNavCategory, "Move to next item without interacting with groups"},
+	{"Shift+ArrowLeft", voQuickNavCategory, "Move to previous item without interacting with groups"},
+	{"ArrowDown+ArrowUp", voQuickNavCategory, "Perform the default action"},
+	{"ArrowRight+ArrowDown", voQuickNavCategory, "Start interacting with an item"},
+	{"ArrowLeft+ArrowDown", voQuickNavCategory, "Stop interacting with an item"},
+	{"ArrowLeft+ArrowUp", voQuickNavCategory, "Open the Quick Nav rotor"},
+	{"ArrowRight+ArrowUp", voQuickNavCategory, "Open the Quick Nav rotor"},
+	{"ArrowDown", voQuickNavCategory, "Move to the next item of the rotor setting"},
+	{"ArrowUp", voQuickNavCategory, "Move to the previous item of the rotor setting"},
+	{"ArrowLeft+ArrowRight", voQuickNavCategory, "Turn arrow-key Quick Nav on or off"},
+}
+
+// voSingleKeyCommands are single-key Quick Nav's commands (voSingleKey),
+// next then previous (Shift) for each letter, alphabetical, its own
+// (voSingleKeys) or the find command's (voFindKeys), then the heading levels
+// 1-6 (Shift: ! @ # $ % ^), worded as the find commands are ("Find the next
+// heading"); low confidence, Apple words none of them.
+func voSingleKeyCommands() []voCommand {
+	var out []voCommand
+	add := func(k, what string) {
+		out = append(out,
+			voCommand{k, voQuickNavCategory, "Find the next " + what},
+			voCommand{"Shift+" + k, voQuickNavCategory, "Find the previous " + what})
+	}
+	for r := 'a'; r <= 'z'; r++ {
+		name := string(r)
+		if def, ok := voSingleKeys[name]; ok {
+			add(name, def.what)
+		} else if f, ok := voFindKeys[name]; ok {
+			what := f.what
+			if what == "colour change" {
+				what = "color change" // Apple's wording
+			}
+			add(name, what)
+		}
+	}
+	for l := 1; l <= 6; l++ {
+		add(fmt.Sprint(l), fmt.Sprintf("heading level %d", l))
+	}
+	return out
+}
+
+// voQuickNavCommands are the Quick Nav commands the Commands menu lists:
+// arrow-key Quick Nav's while arrows is on, single-key Quick Nav's while
+// single is, none with both off.
+func voQuickNavCommands(arrows, single bool) []voCommand {
+	var out []voCommand
+	if arrows {
+		out = append(out, voQuickNavArrowCommands...)
+	}
+	if single {
+		out = append(out, voSingleKeyCommands()...)
+	}
+	return out
+}
+
+// voQuickNavID names Quick Nav key k for looking up its command: an arrow
+// or a character, lower case, with Shift ("!" being Shift-1).
+func voQuickNavID(k key) string {
+	base, shift := strings.ToLower(k.base), k.shift
+	if i := strings.Index("!@#$%^", base); i >= 0 {
+		base, shift = string(rune('1'+i)), true
+	}
+	return fmt.Sprintf("%s/%v", base, shift)
+}
+
+// voQuickNavDoc is the description of the Quick Nav command key k (chord its
+// two arrows, if any) does now, as keyboard help says it, or "" for none:
+// an arrow's while arrow-key Quick Nav is on, a character's while single-key
+// Quick Nav is, outside a text field.
+func voQuickNavDoc(a *announcer, k key, chord string) string {
+	if a.vo == nil || k.vo || k.nvda {
+		return ""
+	}
+	arrows := a.vo.arrows && (chord != "" || voQuickNavArrow(k))
+	single := a.vo.single && chord == "" && k.isChar() && !k.cmd && !k.fn && !inTextField(a)
+	for _, c := range voQuickNavCommands(arrows, single) {
+		if cc := arrowChord(c.key); chord != "" || cc != "" {
+			if cc == chord {
+				return c.desc
+			}
+		} else if voQuickNavID(parseKey(c.key)) == voQuickNavID(k) {
+			return c.desc
+		}
+	}
+	return ""
+}
+
 // voAllCommands is the Commands menu's list: voCommandTable with the find
 // commands after VO-Shift-G.
 func voAllCommands() []voCommand {
@@ -449,18 +552,23 @@ func voKeyHelpKey(a *announcer, k key, raw, chord string) (bool, *string, error)
 		k.vo = true // the VO lock
 	}
 	if chord != "" {
-		var names []string
-		for _, p := range strings.Split(raw, "+") {
-			names = append(names, voKeyName(key{base: p}))
+		sayVOOwn(a, voChordName(raw))
+		// Two arrows together while arrow-key Quick Nav is on: its command.
+		if doc := voQuickNavDoc(a, k, chord); doc != "" {
+			sayVOOwn(a, doc)
+			return handled(fmt.Sprintf("VoiceOver's keyboard help described these keys (%s) instead of doing it: nothing happened, and they reached neither the page nor NVDA (Escape leaves keyboard help).", doc))
 		}
-		sayVOOwn(a, strings.Join(names, "-"))
 		return handled("VoiceOver's keyboard help said the keys' names instead of doing anything: nothing happened, and they reached neither the page nor NVDA (Escape leaves keyboard help).")
 	}
 	// Fn with an arrow is named as written, as Apple writes it
 	// ("Control-Option-Fn-Left Arrow"), and described as the key it stands
-	// for (VO-Fn-Left Arrow as VO-Home: voCommandID).
+	// for (VO-Fn-Left Arrow as VO-Home: voCommandID). A Quick Nav key, while
+	// Quick Nav is on, is described as its command.
 	name := voKeyName(k)
 	doc := voCommandDoc(k)
+	if doc == "" {
+		doc = voQuickNavDoc(a, k, "")
+	}
 	if c, ok := voDoubleCommand(raw); ok {
 		// Written pressed twice (VO+H+H, VO+Fn+F2+F2): that command.
 		doc = c.desc
@@ -510,7 +618,21 @@ func voOpenMenu(a *announcer, kind voMenuKind, name string, lists []voList, abou
 func voCommandItem(c voCommand) voItem {
 	name := voKeyName(parseKey(c.key))
 	name = voPressedName(name, c.key) // pressed twice: "Control-Option-H-H"
+	if arrowChord(c.key) != "" {
+		name = voChordName(c.key) // two arrows together: "Down Arrow-Up Arrow"
+	}
 	return voItem{text: c.desc + ", " + name, name: c.desc, key: c.key}
+}
+
+// voChordName is keys pressed together, written "ArrowDown+ArrowUp", as
+// VoiceOver names them: each key's name, joined by hyphens, as Apple writes
+// Quick Nav's ("Left Arrow-Up Arrow").
+func voChordName(s string) string {
+	var names []string
+	for _, p := range strings.Split(s, "+") {
+		names = append(names, voKeyName(key{base: p}))
+	}
+	return strings.Join(names, "-")
 }
 
 // voOpenHelp opens the VoiceOver Help menu (VO-H): its Commands menu and
@@ -521,12 +643,25 @@ func voOpenHelp(a *announcer) (bool, *string, error) {
 		"Commands opens the Commands menu (as VO+H again does), Keyboard Help starts keyboard help.")
 }
 
+// voCommandsCategories are the Commands menu's categories as it opens:
+// voCommandCategories, with Quick Nav after General while arrow-key or
+// single-key Quick Nav is on.
+func voCommandsCategories(arrows, single bool) []string {
+	if !arrows && !single {
+		return voCommandCategories
+	}
+	return slices.Insert(slices.Clone(voCommandCategories), 1, voQuickNavCategory)
+}
+
 // voOpenCommands opens the Commands menu (VO-H-H): the simulated commands,
-// one list for each of Apple's categories.
+// one list for each of Apple's categories, and Quick Nav's commands while it
+// is on (voQuickNavCommands).
 func voOpenCommands(a *announcer) (bool, *string, error) {
 	var lists []voList
-	all := voAllCommands()
-	for _, cat := range voCommandCategories {
+	arrows, single := a.vo != nil && a.vo.arrows, a.vo != nil && a.vo.single
+	all := append(voAllCommands(), voQuickNavCommands(arrows, single)...)
+	cats := voCommandsCategories(arrows, single)
+	for _, cat := range cats {
 		l := voList{name: cat}
 		for _, c := range all {
 			if c.category == cat {
@@ -536,7 +671,7 @@ func voOpenCommands(a *announcer) (bool, *string, error) {
 		lists = append(lists, l)
 	}
 	return voOpenMenu(a, voCommandsMenu, voWords["commandsMenu"], lists,
-		"its categories are "+strings.Join(voCommandCategories, ", ")+" (ArrowLeft / ArrowRight change category, saying it);")
+		"its categories are "+strings.Join(cats, ", ")+" (ArrowLeft / ArrowRight change category, saying it);")
 }
 
 // voOpenFindCommands opens the Find Commands menu (VO-Shift-F): the
@@ -616,6 +751,8 @@ func voRunMenuItem(a *announcer, m *voMenu, what string) (string, error) {
 	var err error
 	if voDoubleH(it.key) {
 		_, msg, err = voOpenCommands(a)
+	} else if !parseKey(it.key).vo {
+		_, msg, err = voRunQuickNav(a, it.key) // a Quick Nav command
 	} else if _, ok := voDoubleOf(it.key); ok {
 		_, msg, err = voKeyAgain(a, parseKey(it.key), voPresses(it.key)) // its last press
 	} else {
@@ -625,6 +762,17 @@ func voRunMenuItem(a *announcer, m *voMenu, what string) (string, error) {
 		return "", err
 	}
 	return fmt.Sprintf("%s closed and VoiceOver ran %s (%s): %s", what, it.key, it.name, *msg), nil
+}
+
+// voRunQuickNav runs Quick Nav command s (a key of voQuickNavCommands) from
+// the Commands menu, as the key does with Quick Nav on; a letter runs in a
+// text field too, the menu having had the keys.
+func voRunQuickNav(a *announcer, s string) (bool, *string, error) {
+	k, chord := parseKey(s), arrowChord(s)
+	if chord == "" && k.isChar() {
+		return voQuickNavRun(a, func() (bool, *string, error) { return voSingleKey(a, k) })
+	}
+	return voQuickNavChecked(a, k, chord)
 }
 
 // voRecordNotification keeps text, an announcement VoiceOver speaks (a live

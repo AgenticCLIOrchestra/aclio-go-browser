@@ -1325,6 +1325,76 @@ func TestVoiceOverKeys(t *testing.T) {
 	}
 }
 
+// The Commands menu lists Quick Nav's arrow-key and single-key commands
+// under Quick Nav, after General, only while that Quick Nav is on (Apple's
+// vo27943); each is a key Quick Nav takes, never a VO key.
+func TestVoiceOverQuickNavCommands(t *testing.T) {
+	if got := voQuickNavCommands(false, false); len(got) != 0 {
+		t.Errorf("Quick Nav off: %+v", got)
+	}
+	if cats := voCommandsCategories(false, false); slices.Contains(cats, voQuickNavCategory) || !reflect.DeepEqual(cats, voCommandCategories) {
+		t.Errorf("Quick Nav off: categories %q", cats)
+	}
+	for _, on := range [][2]bool{{true, false}, {false, true}, {true, true}} {
+		if cats := voCommandsCategories(on[0], on[1]); len(cats) != len(voCommandCategories)+1 || cats[0] != "General" || cats[1] != voQuickNavCategory {
+			t.Errorf("Quick Nav %v: categories %q", on, cats)
+		}
+	}
+	if slices.Contains(voCommandCategories, voQuickNavCategory) {
+		t.Error("voCommandsCategories changed voCommandCategories")
+	}
+	texts := func(cs []voCommand) []string {
+		var out []string
+		for _, c := range cs {
+			if c.category != voQuickNavCategory {
+				t.Errorf("%s: category %q", c.key, c.category)
+			}
+			k := parseKey(c.key)
+			if k.vo || (arrowChord(c.key) == "" && !voQuickNavArrow(k) && !k.isChar()) {
+				t.Errorf("%s: not a Quick Nav key", c.key)
+			}
+			out = append(out, voCommandItem(c).text)
+		}
+		return out
+	}
+	arrows := texts(voQuickNavCommands(true, false))
+	for _, want := range []string{"Move around the screen, Right Arrow", "Move to next item without interacting with groups, Shift-Right Arrow",
+		"Perform the default action, Down Arrow-Up Arrow", "Start interacting with an item, Right Arrow-Down Arrow",
+		"Stop interacting with an item, Left Arrow-Down Arrow", "Open the Quick Nav rotor, Left Arrow-Up Arrow",
+		"Move to the next item of the rotor setting, Down Arrow", "Move to the previous item of the rotor setting, Up Arrow"} {
+		if !slices.Contains(arrows, want) {
+			t.Errorf("arrow-key Quick Nav lacks %q: %q", want, arrows)
+		}
+	}
+	if slices.ContainsFunc(arrows, func(s string) bool { return strings.HasPrefix(s, "Find ") }) {
+		t.Errorf("arrow-key Quick Nav alone lists single keys: %q", arrows)
+	}
+	single := texts(voQuickNavCommands(false, true))
+	for _, want := range []string{"Find the next heading, H", "Find the previous heading, Shift-H", "Find the next button, B",
+		"Find the previous button, Shift-B", "Find the next landmark, W", "Find the next link, L", "Find the next color change, K",
+		"Find the next heading level 1, 1", "Find the previous heading level 6, Shift-6"} {
+		if !slices.Contains(single, want) {
+			t.Errorf("single-key Quick Nav lacks %q: %q", want, single)
+		}
+	}
+	letters := map[string]bool{}
+	for l := range voFindKeys {
+		letters[l] = true
+	}
+	for l := range voSingleKeys {
+		letters[l] = true
+	}
+	if want := 2 * (len(letters) + 6); len(single) != want { // each letter and heading level, next and previous
+		t.Errorf("single-key Quick Nav has %d commands, want %d", len(single), want)
+	}
+	if slices.Contains(single, "Move around the screen, Right Arrow") {
+		t.Error("single-key Quick Nav alone lists the arrows")
+	}
+	if voQuickNavID(parseKey("!")) != voQuickNavID(parseKey("Shift+1")) || voQuickNavID(parseKey("H")) != voQuickNavID(parseKey("Shift+h")) {
+		t.Error("voQuickNavID")
+	}
+}
+
 // The window and app orientation commands and the keys that leave the
 // browser, with keyboard help (VO+K) describing each in Apple's words, in
 // any of the ways a caller may write the key.

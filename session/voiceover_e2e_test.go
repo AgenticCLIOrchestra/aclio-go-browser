@@ -3216,6 +3216,48 @@ func TestE2EVoiceOverHelpMenus(t *testing.T) {
 	}
 	step(press("VO+Command+H"), []string{"Products", "heading level 2", onIn("heading level 2", "main")}, "")
 
+	// Quick Nav on, the Commands menu lists its keys under Quick Nav, after
+	// General (Apple's vo27943); Return runs one as its key does, and
+	// keyboard help describes them. Off, the category is gone.
+	step(press("VO+Q"), []string{"Single-Key Quick Nav on"}, "")
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "General, Quick Nav, Orientation")
+	step(press("ArrowRight"), []string{"Quick Nav", "Find the next button, B"}, "Quick Nav list (54 items")
+	step(typeKeys("next heading"), []string{"Find the next heading, H"}, "8 items")
+	step(press("ArrowDown"), []string{"Find the next heading of the same level, M"}, "item 2 of 8")
+	step(press("ArrowDown"), []string{"Find the next heading level 1, 1"}, "item 3 of 8")
+	step(press("ArrowUp"), []string{"Find the next heading of the same level, M"}, "item 2 of 8")
+	step(press("ArrowUp"), []string{"Find the next heading, H"}, "item 1 of 8")
+	step(press("Enter"), []string{"Prices", "heading level 2", onIn("heading level 2", "main")}, "ran h (Find the next heading)")
+	if voMenuOpen(b) {
+		t.Error("the Commands menu is still open after Return")
+	}
+	step(press("VO+K"), []string{"keyboard help on"}, "started keyboard help")
+	step(press("h"), []string{"H", "Find the next heading"}, "described this key")
+	step(press("Shift+H"), []string{"Shift-H", "Find the previous heading"}, "described this key")
+	step(press("ArrowDown"), []string{"Down Arrow"}, "said the key's name")
+	step(press("Escape"), []string{"keyboard help off"}, "left keyboard help")
+	step(press("VO+Q"), []string{"Single-Key Quick Nav off"}, "")
+	step(press("VO+Shift+Q"), []string{"Quick Nav on"}, "")
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "General, Quick Nav, Orientation")
+	step(press("ArrowRight"), []string{"Quick Nav", "Move around the screen, Right Arrow"}, "Quick Nav list (12 items")
+	step(press("ArrowDown"), []string{"Move around the screen, Left Arrow"}, "item 2 of 12")
+	step(press("ArrowDown"), []string{"Move to next item without interacting with groups, Shift-Right Arrow"}, "item 3 of 12")
+	step(press("ArrowDown"), []string{"Move to previous item without interacting with groups, Shift-Left Arrow"}, "item 4 of 12")
+	step(press("ArrowDown"), []string{"Perform the default action, Down Arrow-Up Arrow"}, "item 5 of 12")
+	step(press("Escape"), nil, "closed without moving")
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
+	step(press("ArrowRight"), []string{"Quick Nav", "Move around the screen, Right Arrow"}, "Quick Nav list")
+	step(typeKeys("next item of"), []string{"Move to next item without interacting with groups, Shift-Right Arrow", "Move to the next item of the rotor setting, Down Arrow"}, "1 item")
+	step(press("Enter"), []string{"Details heading level 3", onIn("heading level 3", "main")}, "ran ArrowDown (Move to the next item of the rotor setting)")
+	step(press("VO+K"), []string{"keyboard help on"}, "started keyboard help")
+	step(press("ArrowDown+ArrowUp"), []string{"Down Arrow-Up Arrow", "Perform the default action"}, "described these keys")
+	step(press("ArrowLeft"), []string{"Left Arrow", "Move around the screen"}, "described this key")
+	step(press("h"), []string{"H"}, "said the key's name")
+	step(press("Escape"), []string{"keyboard help off"}, "left keyboard help")
+	step(press("VO+Shift+Q"), []string{"Quick Nav off"}, "")
+	step(press("VO+H+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "General, Orientation, Navigation")
+	step(press("Escape"), nil, "closed without moving")
+
 	// The Help menu, and VO+H again (VO-H-H) the Commands menu by category.
 	step(press("VO+H"), []string{"Help", "Commands"}, "Help menu (2 items)")
 	step(press("VO+H"), []string{"Commands", "Start keyboard help, Control-Option-K"}, "Commands menu")
