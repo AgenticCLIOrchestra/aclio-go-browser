@@ -1359,9 +1359,9 @@ func TestVoiceOverQuickNavCommands(t *testing.T) {
 	}
 	arrows := texts(voQuickNavCommands(true, false))
 	for _, want := range []string{"Move around the screen, Right Arrow", "Move to next item without interacting with groups, Shift-Right Arrow",
-		"Perform the default action, Down Arrow-Up Arrow", "Start interacting with an item, Right Arrow-Down Arrow",
-		"Stop interacting with an item, Left Arrow-Down Arrow", "Open the Quick Nav rotor, Left Arrow-Up Arrow",
-		"Move to the next item of the rotor setting, Down Arrow", "Move to the previous item of the rotor setting, Up Arrow"} {
+		"Perform the default action on the item in the VoiceOver cursor, Down Arrow-Up Arrow", "Start interacting with an item, Right Arrow-Down Arrow",
+		"Stop interacting with an item, Left Arrow-Down Arrow", "Go to the previous category, Left Arrow-Up Arrow",
+		"Go to the next category, Right Arrow-Up Arrow", "Navigate items in the current category, Down Arrow", "Navigate items in the current category, Up Arrow"} {
 		if !slices.Contains(arrows, want) {
 			t.Errorf("arrow-key Quick Nav lacks %q: %q", want, arrows)
 		}
