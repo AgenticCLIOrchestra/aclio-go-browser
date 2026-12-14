@@ -14,6 +14,12 @@ import (
 //     globalinfo.go. reportCurrentNavigatorObjectLocation and
 //     reportFocusObjectLocation: the object's locationText, its edges as
 //     parts of the screen, or "No location information".
+//   - readLineStartToCaret and readCaretToLineEnd (NVDA 2027.2): the line
+//     at the caret cut there, from its start up to the caret or from the
+//     caret to its end (report.go's reportLinePart); review_readFromLineStart
+//     and review_readToLineEnd: the review cursor's line cut at it
+//     (review.go). Pressed twice the cut is spelled, three times with
+//     character descriptions.
 //   - review_currentSymbol: the symbol replacement of the character at the
 //     review cursor (processSpeechSymbol, in the character's language, else
 //     the synthesizer's), or "No symbol replacement"; pressed twice, a
@@ -79,6 +85,12 @@ func runGlobalReport(a *announcer, st *nvdaState, script string, mode action.NVD
 		err = sayNavigatorLocation(a, st)
 	case "reportFocusObjectLocation":
 		err = sayFocusLocation(a)
+	case "readLineStartToCaret", "readCaretToLineEnd":
+		err = reportLinePart(a, browse, script == "readCaretToLineEnd", repeats)
+	case "review_readFromLineStart":
+		return reviewKey(a, st, reviewLineStart, repeats)
+	case "review_readToLineEnd":
+		return reviewKey(a, st, reviewLineEnd, repeats)
 	case "review_currentSymbol":
 		return reviewKey(a, st, reviewSymbol, repeats)
 	case "reportFormattingAtReview":

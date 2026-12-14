@@ -2940,6 +2940,15 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     recognition). Windows OCR is taken as available (`isUwpOcrAvailable`): "Windows OCR not available" is never said.
 
   The others report something or open the settings dialog, changing nothing:
+  - **readLineStartToCaret, readCaretToLineEnd** (NVDA 2027.2, `SCRCAT_SYSTEMCARET`): the line at the caret cut
+    there, as NVDA+Up arrow reads the line: from its start up to the caret (the character at the caret left out), or
+    from the caret to its end (that character included). In browse mode the browse mode cursor's line at its offset,
+    with the fields and containers on it; otherwise the focused text field's line, as laid out, at its caret, or a rich
+    text editor's with its fields. An empty part is "blank"; its leading white space is its indentation. Pressed twice
+    it is spelled, three times with character descriptions. The cursor doesn't move. **review_readFromLineStart,
+    review_readToLineEnd** (`SCRCAT_TEXTREVIEW`): the same from the review cursor, which stays (in Chrome's window
+    too). Their descriptions are NVDA's ("Reads text from the beginning of the line up to the caret position. Pressing
+    this key twice spells this text. …").
   - **Locations:** reportCaretLocation (NVDA+Numpad Delete's) and reportReviewCursorLocation (NVDA+Shift+Numpad
     Delete's): "Positioned at {x}, {y}"; reportCurrentNavigatorObjectLocation and reportFocusObjectLocation (the
     document's own box with nothing focused): the object's edges as parts of the screen ("Object edges positioned 2.0
@@ -2981,7 +2990,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     "Screen curtain disabled" (see the screen curtain, under Keys).
 
   With no page, those that need one say nothing. In on-demand speech mode the scripts `globalCommands.py` marks
-  `speakOnDemand` speak (the locations, review_currentSymbol, reportCaretLanguage, reportFormattingAtCaret,
+  `speakOnDemand` speak (the line parts, the locations, review_currentSymbol, reportCaretLanguage, reportFormattingAtCaret,
   reportFormattingAtReview, reportFormatting, reportActiveConfigurationProfile and reportScreenCurtainState);
   the settings' scripts, showFormattingAtCaret, showFormattingAtReview, reportLinkDestinationInWindow, the mouse wheel's
   and the settings panels' don't (a browseable message's window opens either way).

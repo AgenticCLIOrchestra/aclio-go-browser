@@ -660,8 +660,12 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 // toggleReportLineSpacing, toggleReportCellBorders, toggleReportComments),
 // which say their message and change nothing else. So is
 // reportScreenCurtainState, which says the screen curtain's state
-// (NVDA+Control+Escape toggles it).
+// (NVDA+Control+Escape toggles it). So are readLineStartToCaret and
+// readCaretToLineEnd (NVDA 2027.2), which read the caret's line cut at the
+// caret, and review_readFromLineStart and review_readToLineEnd, the review
+// cursor's.
 var NVDAGlobalScripts = []string{
+	"readLineStartToCaret", "readCaretToLineEnd",
 	"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
 	"toggleKeyboardLayout", "toggleReportFontName", "toggleReportFontSize", "toggleReportFontAttributes",
 	"toggleReportSuperscriptsAndSubscripts", "toggleReportRevisions", "toggleReportEmphasis", "toggleReportHighlightedText",
@@ -674,7 +678,8 @@ var NVDAGlobalScripts = []string{
 	"toggleReportLandmarks", "toggleReportArticles", "toggleReportFrames", "toggleReportClickable",
 	"toggleReportFigures", "cycleSpeechAutomaticLanguageSwitching", "toggleDelayedCharacterDescriptions",
 	"toggleSimpleReviewMode", "reportReviewCursorLocation", "reportCurrentNavigatorObjectLocation",
-	"reportCaretLocation", "reportFocusObjectLocation", "review_currentSymbol",
+	"reportCaretLocation", "reportFocusObjectLocation",
+	"review_readFromLineStart", "review_readToLineEnd", "review_currentSymbol",
 	"reportFormattingAtReview", "showFormattingAtReview", "reportFormatting",
 	"reportFormattingAtCaret", "showFormattingAtCaret",
 	"toggleMouseTextResolution", "activateBrailleSettingsDialog", "activateReviewCursorDialog",
@@ -688,6 +693,8 @@ var NVDAGlobalScripts = []string{
 // nvdaGlobalReportScripts are the NVDAGlobalScripts that change no setting:
 // they report something, open a settings panel or turn the mouse wheel.
 var nvdaGlobalReportScripts = map[string]bool{
+	"readLineStartToCaret": true, "readCaretToLineEnd": true,
+	"review_readFromLineStart": true, "review_readToLineEnd": true,
 	"mouseScrollUp": true, "mouseScrollDown": true, "mouseScrollLeft": true, "mouseScrollRight": true,
 	"reportReviewCursorLocation": true, "reportCurrentNavigatorObjectLocation": true,
 	"reportCaretLocation": true, "reportFocusObjectLocation": true, "review_currentSymbol": true,
@@ -713,6 +720,8 @@ func IsNVDAGlobalSettingScript(script string) bool {
 // showFormattingAtCaret, reportLinkDestinationInWindow, the mouseScroll
 // scripts and the settings panels' have none, nor have the setting toggles.
 var nvdaGlobalSpeakOnDemand = map[string]bool{
+	"readLineStartToCaret": true, "readCaretToLineEnd": true,
+	"review_readFromLineStart": true, "review_readToLineEnd": true,
 	"reportReviewCursorLocation": true, "reportCurrentNavigatorObjectLocation": true,
 	"reportCaretLocation": true, "reportFocusObjectLocation": true, "review_currentSymbol": true,
 	"reportFormattingAtReview": true, "reportFormatting": true, "reportFormattingAtCaret": true,
@@ -727,6 +736,18 @@ func NVDAGlobalScriptSpeaksOnDemand(script string) bool { return nvdaGlobalSpeak
 // nvdaGlobalScriptDocs are NVDAGlobalScripts' descriptions (their @script
 // description), in English, word for word, as input help says them.
 var nvdaGlobalScriptDocs = map[string]string{
+	"readLineStartToCaret": "Reads text from the beginning of the line up to the caret position. " +
+		"Pressing this key twice spells this text. " +
+		"Pressing three times spells this text using character descriptions.",
+	"readCaretToLineEnd": "Reads text from the caret position to the end of the line. " +
+		"Pressing this key twice spells this text. " +
+		"Pressing three times spells this text using character descriptions.",
+	"review_readFromLineStart": "Reads the text from the beginning of the line up to the review cursor. " +
+		"Pressing twice spells this text. " +
+		"Pressing three times spells this text using character descriptions.",
+	"review_readToLineEnd": "Reads the text from the review cursor to the end of the line. " +
+		"Pressing twice spells this text. " +
+		"Pressing three times spells this text using character descriptions.",
 	"mouseScrollUp":                                  "Scroll up at the mouse position",
 	"mouseScrollDown":                                "Scroll down at the mouse position",
 	"mouseScrollLeft":                                "Scroll left at the mouse position",

@@ -44,6 +44,16 @@ func lineIndentation(a *announcer, text []rune, wraps []int, caret int) []string
 	return indentationSpeech(a, indent, strings.TrimSpace(string(line)) == "", &st.indent)
 }
 
+// leadingIndent is line's leading white space as lineIndentation takes
+// it: line and page breaks left out, a non-breaking space as a space.
+func leadingIndent(line []rune) string {
+	n := 0
+	for n < len(line) && unicode.IsSpace(line[n]) && !strings.ContainsRune("\r\n\f\v", line[n]) {
+		n++
+	}
+	return strings.ReplaceAll(string(line[:n]), " ", " ")
+}
+
 // indentationSpeech is what NVDA says for a line indented with indent (its
 // leading white space, a non-breaking space as a space; blank: the line has
 // nothing else), as a's settings have it, compared with the indentation

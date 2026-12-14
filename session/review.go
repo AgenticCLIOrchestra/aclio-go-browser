@@ -186,6 +186,13 @@ const (
 	// reviewSymbol is review_currentSymbol, which NVDA binds no key to (see
 	// globalreport.go).
 	reviewSymbol
+	// reviewLineStart and reviewLineEnd are review_readFromLineStart and
+	// review_readToLineEnd (NVDA 2027.2's _reviewLineHelper with
+	// _LinePart.START and END), unbound too: the review cursor's line from
+	// its start up to the review cursor, or from the review cursor to its
+	// end (see lineCut).
+	reviewLineStart
+	reviewLineEnd
 )
 
 // reviewKeys are the commands' desktop keys, in NVDA's gesture notation.
@@ -229,7 +236,8 @@ func reviewKey(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 	var err error
 	run := func() { result, err = reviewRun(a, st, cmd, repeats) }
 	switch cmd {
-	case reviewCurrentLine, reviewCurrentWord, reviewCurrentCharacter, reviewSayAll, navCurrent, reviewFormatting, reviewSymbol:
+	case reviewCurrentLine, reviewCurrentWord, reviewCurrentCharacter, reviewSayAll, navCurrent, reviewFormatting, reviewSymbol,
+		reviewLineStart, reviewLineEnd:
 		// Commands that report something: spoken in on-demand speech mode too.
 		onDemand(st, run)
 	default:
@@ -329,6 +337,14 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 				spellRange(a, buf, st.line, 0, -1, repeats > 1)
 			} else {
 				speakLine(a, buf, st.line)
+			}
+		case reviewLineStart, reviewLineEnd:
+			// The review cursor stays (_reviewLineHelper reads a copy).
+			from, to := lineCut(cmd == reviewLineEnd, st.offset, len(text))
+			if repeats > 0 { // spelled in its languages, with character descriptions from the third press
+				spellRange(a, buf, st.line, from, to, repeats > 1)
+			} else {
+				sayLineCut(a, buf, st.line, from, to, &st.stack, &st.cell, &st.format, &st.browseIndent)
 			}
 		case reviewNextLine:
 			if st.line == last {
