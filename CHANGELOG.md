@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.298.0] - 2026-12-14
+
+### Added
+- NVDA's user speech dictionaries (`speechDictHandler`): NVDA runs every utterance through the temporary dictionary, the voice's, then the default one (`speechDictHandler.processText`), before its builtin dictionary and the symbols, in all its speech: browse and focus mode, say all, review, typing echo, input help, its messages and spelled characters. Their entries are new `preset.NVDASettings` fields, empty by default: `TemporaryDictionary`, `VoiceDictionaries` (by voice, one of the new `preset.NVDAOneCoreVoices`; the synth settings ring's voice picks the one applied, as NVDA loads `oneCore-<voice>.dic` for it) and `DefaultDictionary`
+  - an entry (`preset.NVDASpeechDictEntry`, `SpeechDictEntry`) has a pattern, a replacement, a comment, case sensitive (off by default, as NVDA's entry dialog) and one of NVDA's seven types (`EntryType`: anywhere, regular expression, whole word, part of word, start of word, end of word, Unix shell-style wildcards), matched as `SpeechDictEntry.__post_init__` builds it (`fnmatch.translate` for wildcards, its end anchor removed); a regular expression's replacement is `re.sub`'s template (`\1`, `\g<name>`), other replacements are literal. They run on `regexp2`, which reads Python's syntax for all but a few constructs Known differences from Python's `re`: `\Z`, a lazy pattern that could match empty or non-empty at the same spot, and `\w` taking combining marks (as the `regex` module's VERSION1 does for the word types, but not `re` for regular expressions and wildcards); numbered backreferences are renumbered to Python's
+  - `preset.Validate` refuses what NVDA's entry dialog does (an empty pattern, "A pattern is required.", a regular expression that doesn't compile, a replacement with a bad group reference), an unknown type and an unknown voice
+- The Speech panel's "Speech dictionaries" check list is a real setting, `NVDASettings.UseDefaultDictionary` and `UseVoiceDictionary` (`speech.speechDictionaries`, both on by default), no longer the inert `NVDASpeechDictionaries`: an unchecked dictionary isn't applied; the temporary one always is. NVDA+Control+C and NVDA+Control+R save and revert it; the entries, NVDA's `.dic` files rather than `nvda.ini`, are neither saved nor reverted, and factory defaults keep them (`core.resetConfiguration` doesn't reload them)
+- Unchanged: NVDA's dictionary dialogs, still not simulated: `Gestures` still refuses `activateDefaultDictionaryDialog`, `activateVoiceDictionaryDialog` and `activateTemporaryDictionaryDialog`, saying the preset's fields hold the entries. VoiceOver, whose pronunciations stay `Preset.VoiceOverPronunciations`
+- `TestNVDASpeechDicts`, `TestSpeakSymbolsBuiltinDict`, `TestSpeakSymbols`, `TestSettingsPanel`, `TestSettingsPanelInert`, `TestValidateNVDASettings`, `TestNVDADefaultsConfigSpec`, `TestE2ESymbolLevel`, `TestE2ENVDASettingsPanels` and `TestE2ENVDAConfigurationRevert` cover it; the README's speech dictionaries, symbol level, saved configuration, Speech panel and `Gestures` paragraphs are updated
+
+### Removed
+- `preset.NVDASpeechDictionaries`, the inert setting the check list was: use `NVDASettings.UseDefaultDictionary` and `UseVoiceDictionary`
+
 ## [0.297.0] - 2026-12-14
 
 ### Added
@@ -3804,6 +3817,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.298.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.297.0...v0.298.0
 [0.297.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.296.0...v0.297.0
 [0.296.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.295.1...v0.296.0
 [0.295.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.295.0...v0.295.1

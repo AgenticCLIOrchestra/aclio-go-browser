@@ -397,12 +397,21 @@ var speechCtls = []panelCtl{
 	// The speech dictionaries a user sees (listAvailableSpeechDictDefinitions
 	// for display, the temporary and builtin ones being mandatory, hidden),
 	// sorted by name: the default dictionary, then the voice's, named by its
-	// file (OneCore's, for the voice the synth settings ring has).
-	func() panelCtl {
-		c := inert(ctlCheckList, "", "Sp&eech dictionaries:", preset.NVDASpeechDictionaries)
-		c.choices = []panelChoice{{id: "Default Dictionary"}, {id: "Voice dictionary (%s)", voiceDict: true}}
-		return c
-	}(),
+	// file (OneCore's, for the voice the synth settings ring has). Those
+	// checked are speech.speechDictionaries (onSave), the ones NVDA applies.
+	{kind: ctlCheckList, label: "Sp&eech dictionaries:",
+		choices: []panelChoice{{id: "Default Dictionary"}, {id: "Voice dictionary (%s)", voiceDict: true}},
+		get: func(s panelSettings) int {
+			v := 0
+			if s.UseDefaultDictionary {
+				v |= 1
+			}
+			if s.UseVoiceDictionary {
+				v |= 2
+			}
+			return v
+		},
+		set: func(s *panelSettings, v int) { s.UseDefaultDictionary, s.UseVoiceDictionary = v&1 != 0, v&2 != 0 }},
 	// capPitchChange's range in configSpec (OneCore's section).
 	inertSpin("", "Capital pitch change percentage", -100, 100, preset.NVDACapPitchChange),
 	check("", "Say &cap before capitals", func(s *preset.NVDASettings) *bool { return &s.SayCapForCapitals }),

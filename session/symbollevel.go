@@ -292,8 +292,8 @@ next:
 	return out.String()
 }
 
-// speakSymbols puts NVDA's items through its builtin speech dictionary
-// (builtinDict) and its symbol processing at level, as
+// speakSymbols puts NVDA's items through its speech dictionaries (userDicts,
+// its user ones, nil for none; then builtinDict) and its symbol processing at level, as
 // it speaks them: an item that changes is NVDA's alone from then on (with
 // VoiceOver's own item kept, as it was, before it), its white space
 // collapsed; one left blank isn't spoken. Its sounds and beeps aren't
@@ -304,7 +304,7 @@ next:
 // cldr.dic's symbols are left out, a locale's too. threshold is NVDA's
 // symbolRepeatAnnounceThreshold (NVDASymbolRepeatAnnounceThresholdOf; see
 // processSymbols).
-func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announcement, level symbolLevel, normalize, cldr bool, threshold int) []preset.Announcement {
+func speakSymbols(locFor func(string) *nvdalocale.Locale, userDicts func(string) string, items []preset.Announcement, level symbolLevel, normalize, cldr bool, threshold int) []preset.Announcement {
 	out := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
 		// An item NVDA speaks at level all whatever its setting (speakText's
@@ -324,10 +324,15 @@ func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announc
 				loc = nvdalocale.WithoutCLDR(loc)
 			}
 		}
-		// NVDA's builtin speech dictionary first (builtinDict), as
-		// processText does before the symbols. A spelled item is one
-		// character or its name, which none of its rules changes.
-		text := builtinDict(it.Text)
+		// NVDA's speech dictionaries first, as processText does before the
+		// symbols: the user's (userDicts: temporary, voice, default), then
+		// the builtin one (builtinDict), on every item, a spelled one too
+		// (speak() processes each string, in character mode as well).
+		text := it.Text
+		if userDicts != nil {
+			text = userDicts(text)
+		}
+		text = builtinDict(text)
 		processed, ok := nvdalocale.ProcessSymbols(loc, text, int(level), threshold)
 		if !ok {
 			processed = processSymbols(text, level, cldr, threshold)

@@ -2,8 +2,12 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/agenticcliorchestra/aclio-go-browser/action"
+	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
 // NVDA speaks symbols at its symbol level, which NVDA+P cycles; VoiceOver
@@ -48,4 +52,50 @@ func TestE2ESymbolLevel(t *testing.T) {
 	do(t, b, js(`document.getElementById('s').textContent = 'Loading... ****'`))
 	vo, nvda = heardBoth(t, b, "", 700*time.Millisecond)
 	expect("runs at some", vo, nvda, []string{"Loading... asterisk asterisk asterisk asterisk"}, []string{"Loading dot dot dot 4 star"})
+
+	// NVDA's user speech dictionaries come before the symbols, in all its
+	// speech: browse mode, say all, review, focus mode and typing echo. The
+	// temporary one always applies, the voice's (the ring's voice, David)
+	// and the default one while used. VoiceOver's speech is its own.
+	do(t, b, js(`document.body.innerHTML = '<p>Hello lol world &amp; more</p><input aria-label="Note">'`))
+	TakeAnnouncements(b)
+	s := preset.NVDADefaults()
+	s.SpeakTypedWords = preset.NVDAEchoAlways
+	s.TemporaryDictionary = []preset.NVDASpeechDictEntry{{Pattern: "world", Replacement: "planet", Type: preset.NVDADictWord}}
+	s.VoiceDictionaries = map[string][]preset.NVDASpeechDictEntry{
+		preset.NVDAOneCoreVoices[0]: {{Pattern: "lol", Replacement: "laughing out loud", Type: preset.NVDADictWord}},
+	}
+	s.DefaultDictionary = []preset.NVDASpeechDictEntry{
+		{Pattern: "hello", Replacement: "greetings"},
+		{Pattern: `\bnote\b`, Replacement: "memo", Type: preset.NVDADictRegexp},
+	}
+	SetNVDASettings(b, &s)
+	line := "greetings laughing out loud planet and more"
+	has := func(label string, said []string, want string) {
+		t.Helper()
+		if !slices.Contains(said, want) {
+			t.Errorf("%s: NVDA %q, want %q in it", label, said, want)
+		}
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	nvda, vo, _ = browseStep(t, b, press("Control+Home"))
+	has("browse mode", nvda, line)
+	if slices.Contains(vo, line) {
+		t.Errorf("VoiceOver %q took NVDA's dictionaries", vo)
+	}
+	nvda, _, _ = browseStep(t, b, press("NVDA+ArrowDown"))
+	has("say all", nvda, line)
+	browseStep(t, b, press("Control+Home"))
+	nvda, _, _ = browseStep(t, b, press("Numpad8"))
+	has("review", nvda, line)
+	nvda, _, _ = browseStep(t, b, press("Tab"))
+	has("focus mode", nvda, "memo") // pattern matched without case: "Note"
+	nvda, _, _ = browseStep(t, b, typeText("input", "lol "))
+	has("typing echo", nvda, "laughing out loud")
+	// The default and the voice's off: the temporary one alone.
+	s.UseDefaultDictionary, s.UseVoiceDictionary = false, false
+	SetNVDASettings(b, &s)
+	browseStep(t, b, press("Escape"), nvdaMode(action.NVDAModeBrowse))
+	nvda, _, _ = browseStep(t, b, press("Control+Home"))
+	has("dictionaries off", nvda, "Hello lol planet and more")
 }

@@ -351,6 +351,26 @@ type NVDASettings struct {
 	// 0: no run is counted. A shorter run is spoken one symbol at a time,
 	// each symbol processed on its own.
 	SymbolRepeatAnnounceThreshold int
+	// UseDefaultDictionary and UseVoiceDictionary: NVDA applies the default
+	// speech dictionary (DefaultDictionary) and the voice's (VoiceDictionaries)
+	// to its speech: the Speech panel's "Speech dictionaries" check list
+	// (speech.speechDictionaries, both listed by default). The temporary
+	// dictionary is mandatory, so always applied. See NVDAProcessSpeechDicts.
+	UseDefaultDictionary, UseVoiceDictionary bool
+	// DefaultDictionary, VoiceDictionaries and TemporaryDictionary are the
+	// entries of NVDA's user speech dictionaries (empty, nil, by default):
+	// the default one (default.dic), each voice's by its name, one of
+	// NVDAOneCoreVoices (oneCore-<voice>.dic; the synth settings ring's voice
+	// picks the one applied), and the temporary one. NVDA runs every
+	// utterance through the temporary one, the voice's, then the default one,
+	// each entry in order, before its builtin dictionary (camel case and
+	// numbers apart) and the symbols. They are NVDA's .dic files, not
+	// nvda.ini: NVDA+Control+C and NVDA+Control+R save and revert
+	// UseDefaultDictionary and UseVoiceDictionary, not the entries, which stay
+	// as they are. NVDA's dictionary dialogs aren't simulated.
+	DefaultDictionary   []NVDASpeechDictEntry
+	VoiceDictionaries   map[string][]NVDASpeechDictEntry
+	TemporaryDictionary []NVDASpeechDictEntry
 	// Gestures are keys the user gave browse mode's unbound quick
 	// navigation scripts in NVDA's Input Gestures dialog (gestures.ini's
 	// [browseMode.BrowseModeTreeInterceptor] section): a key, as NVDA's
@@ -448,7 +468,6 @@ const (
 	NVDAPreventDisplayTurningOff NVDAInertSetting = "preventDisplayTurningOff"
 	// Speech.
 	NVDATrustVoiceLanguage       NVDAInertSetting = "trustVoiceLanguage"
-	NVDASpeechDictionaries       NVDAInertSetting = "speechDictionaries" // bits: the default dictionary, the voice's
 	NVDACapPitchChange           NVDAInertSetting = "capPitchChange"
 	NVDAUseSpellingFunctionality NVDAInertSetting = "useSpellingFunctionality"
 	// Audio.
@@ -509,8 +528,7 @@ var nvdaInertSettings = [...]struct {
 }{
 	{NVDALanguage, 0}, {NVDASaveConfigurationOnExit, 1}, {NVDAAskToExit, 1}, {NVDAPlayStartAndExitSounds, 1},
 	{NVDAAutoCheckForUpdates, 1}, {NVDAUpdateStartupNotify, 1}, {NVDAPreventDisplayTurningOff, 1},
-	// speechDictionaries = string_list(default=list("default", "voice")).
-	{NVDATrustVoiceLanguage, 1}, {NVDASpeechDictionaries, 0b11}, {NVDACapPitchChange, 30}, {NVDAUseSpellingFunctionality, 1},
+	{NVDATrustVoiceLanguage, 1}, {NVDACapPitchChange, 30}, {NVDAUseSpellingFunctionality, 1},
 	{NVDAAudioOutputDevice, 0}, {NVDASoundVolumeFollowsVoice, 0}, {NVDASoundVolume, 100}, {NVDAAudioAwakeTime, 30},
 	{NVDAHandleInjectedKeys, 1}, {NVDAMultiPressTimeout, 500},
 	{NVDAReportMouseShapeChanges, 0}, {NVDAAudioCoordinatesOnMouseMove, 0}, {NVDAAudioCoordinatesBrightness, 0},
@@ -998,7 +1016,7 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 		"Remote Access isn't simulated":           {"toggleRemoteMute"},
 		"the Speech Viewer isn't simulated":       {"toggleSpeechViewer"},
 		"configuration profiles aren't simulated": {"toggleConfigProfileTriggers"},
-		"speech dictionaries aren't simulated": {
+		"the speech dictionary dialogs aren't simulated; NVDASettings' DefaultDictionary, VoiceDictionaries and TemporaryDictionary hold the entries": {
 			"activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog",
 		},
 		"the symbol pronunciation dialog isn't simulated": {"activateSpeechSymbolsDialog"},
@@ -1464,6 +1482,8 @@ func NVDADefaults() NVDASettings {
 		MaxSelectionReportingLength:            nvdaMaxSelectionReportingLength,
 		CLDRSymbols:                            true,
 		SymbolRepeatAnnounceThreshold:          nvdaSymbolRepeatAnnounce,
+		UseDefaultDictionary:                   true,
+		UseVoiceDictionary:                     true,
 		Math:                                   NVDAMathDefaults(),
 	}
 }
@@ -1664,6 +1684,7 @@ func validateNVDASettings(s NVDASettings) error {
 		errs = append(errs, fmt.Errorf("NVDASettings.OCRLanguage: unknown language %q (Windows OCR here has %q, or \"\" for NVDA's default)",
 			s.OCRLanguage, NVDAOCRLanguages))
 	}
+	errs = append(errs, validateNVDASpeechDicts(s)...)
 	errs = append(errs, validateNVDAGestures(s.Gestures)...)
 	errs = append(errs, validateNVDAMath(s.Math)...)
 	return errors.Join(errs...)
