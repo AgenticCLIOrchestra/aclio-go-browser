@@ -287,13 +287,19 @@ func sayRange(a *announcer, buf *vbuf, l0, o0, l1, o1 int, errors bool) {
 // lineSegs are line l's segments from offset from to offset to (-1: the
 // line's end), text cut at both ends, a field whole.
 func lineSegs(buf *vbuf, l, from, to int) []vbufSeg {
+	return lineSegsCut(buf, l, from, to, false)
+}
+
+// lineSegsCut is lineSegs with a field's text cut too when cutFields is set
+// (NVDA's buffer holds a link's text as text), the field kept.
+func lineSegsCut(buf *vbuf, l, from, to int, cutFields bool) []vbufSeg {
 	var out []vbufSeg
 	pos := 0 // where s starts in the line's text (segOffset's count)
 	for _, s := range buf.lines[l].segs {
 		n := utf8.RuneCountInString(s.text)
 		end := pos + n
 		in := (to < 0 || pos < to) && (end > from || n == 0 && pos >= from)
-		if in && !s.field && n > 0 {
+		if in && (cutFields || !s.field) && n > 0 {
 			cutFrom, cutTo := max(from-pos, 0), n
 			if to >= 0 {
 				cutTo = min(n, to-pos)
@@ -301,6 +307,7 @@ func lineSegs(buf *vbuf, l, from, to int) []vbufSeg {
 			if cutFrom > 0 || cutTo < n { // a whole one stays as it is (an empty cell's space)
 				s.text = strings.TrimRight(string([]rune(s.text)[cutFrom:cutTo]), " ")
 				s.at += cutFrom
+				s.cut = s.field
 				in = s.text != ""
 			}
 		}

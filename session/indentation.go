@@ -34,13 +34,7 @@ func lineIndentation(a *announcer, text []rune, wraps []int, caret int) []string
 		return nil
 	}
 	line := []rune(fieldLineText(text, wraps, caret))
-	// The leading white space, but line and page breaks
-	// (RE_INDENTATION_SPLIT's [^\S\r\n\f\v]).
-	n := 0
-	for n < len(line) && unicode.IsSpace(line[n]) && !strings.ContainsRune("\r\n\f\v", line[n]) {
-		n++
-	}
-	indent := strings.ReplaceAll(string(line[:n]), " ", " ")
+	indent := leadingIndent(line)
 	return indentationSpeech(a, indent, strings.TrimSpace(string(line)) == "", &st.indent)
 }
 

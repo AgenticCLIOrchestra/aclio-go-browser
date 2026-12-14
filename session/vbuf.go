@@ -78,6 +78,9 @@ type vbufSeg struct {
 	text  string
 	field bool
 	at    int
+	// cut is set for a field whose text was cut (lineSegsCut): text is what
+	// is read of its content.
+	cut bool
 }
 
 type vbufLine struct {

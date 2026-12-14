@@ -3,7 +3,6 @@ package session
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -227,7 +226,7 @@ func sayLineCut(a *announcer, buf *vbuf, l, from, to int, stack *[]int, cs *pres
 	cut := text[min(from, len(text)):min(max(to, from), len(text))]
 	blank := strings.TrimSpace(string(cut)) == ""
 	items := []string{tr(a, "blank")}
-	if segs := lineSegs(buf, l, from, to); len(segs) > 0 {
+	if segs := lineSegsCut(buf, l, from, to, true); len(segs) > 0 {
 		said, s := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, *stack), preset.BrowseCaret, cs, fc)
 		if len(said) > 0 {
 			items = said
@@ -340,33 +339,17 @@ func richLinePart(a *announcer, toEnd bool, repeats int) error {
 		sayNVDA(a, tr(a, "blank"))
 		return nil
 	}
-	l, off, ok := richCaret(a, buf)
+	l, off, ok := richCaretLine(a, buf, a.last.NodeID, ed)
 	if !ok {
-		// No caret in it yet: its first line from its start.
-		l, off = -1, 0
-		for i, ln := range buf.lines {
-			if slices.ContainsFunc(ln.segs, func(s vbufSeg) bool { return buf.isInside(s.node, ed) }) {
-				l = i
-				break
-			}
-		}
-		if l < 0 {
-			sayNVDA(a, tr(a, "blank"))
-			return nil
-		}
+		sayNVDA(a, tr(a, "blank"))
+		return nil
 	}
 	from, to := lineCut(toEnd, off, utf8.RuneCountInString(lineText(buf.lines[l])))
 	if repeats > 0 {
 		spellRange(a, buf, l, from, to, repeats > 1)
 		return nil
 	}
-	if st.edit.editor != a.last.NodeID {
-		st.edit = newRichEdit(a.last.NodeID)
-	}
 	e := &st.edit
-	if e.stack == nil {
-		e.stack = backendIDs(buf, append(buf.stackOf(ed), ed))
-	}
 	sayLineCut(a, buf, l, from, to, &e.stack, &e.cell, &e.format, &e.indent)
 	return nil
 }

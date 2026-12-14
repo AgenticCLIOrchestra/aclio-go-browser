@@ -235,6 +235,31 @@ func richFocusLine(a *announcer, fe *preset.FocusedElement) {
 	richObjectLine(a, fe)
 }
 
+// richCaretLine is the line and offset of editor ed's caret in buf, its
+// speech state (st.edit) started anew for another editor and its stack
+// seeded; with no caret in it yet, its first line from its start
+// (getObjectSpeech's POSITION_FIRST). ok is unset for an editor with no line.
+func richCaretLine(a *announcer, buf *vbuf, id, ed int) (l, off int, ok bool) {
+	st := a.nvda
+	if st.edit.editor != id {
+		st.edit = newRichEdit(id)
+	}
+	e := &st.edit
+	if e.stack == nil {
+		e.stack = backendIDs(buf, append(buf.stackOf(ed), ed))
+	}
+	l, off, ok = richCaret(a, buf)
+	if ok {
+		return l, off, true
+	}
+	for i, ln := range buf.lines {
+		if slices.ContainsFunc(ln.segs, func(s vbufSeg) bool { return buf.isInside(s.node, ed) }) {
+			return i, 0, true
+		}
+	}
+	return -1, 0, false
+}
+
 // richObjectLine reads rich text editor fe's line at its caret with its
 // fields, as getObjectSpeech does (on focus, and NVDA+Tab), with the
 // editor's speech state (started anew for another editor).
@@ -248,28 +273,11 @@ func richObjectLine(a *announcer, fe *preset.FocusedElement) {
 	if !ok {
 		return
 	}
-	if st.edit.editor != fe.NodeID {
-		st.edit = newRichEdit(fe.NodeID)
+	l, off, ok := richCaretLine(a, buf, fe.NodeID, ed)
+	if !ok {
+		return
 	}
 	e := &st.edit
-	if e.stack == nil {
-		e.stack = backendIDs(buf, append(buf.stackOf(ed), ed))
-	}
-	l, off, ok := richCaret(a, buf)
-	if !ok {
-		// No caret in it yet: its first line (getObjectSpeech's
-		// POSITION_FIRST).
-		l, off = -1, 0
-		for i, ln := range buf.lines {
-			if slices.ContainsFunc(ln.segs, func(s vbufSeg) bool { return buf.isInside(s.node, ed) }) {
-				l = i
-				break
-			}
-		}
-		if l < 0 {
-			return
-		}
-	}
 	richLine(a, buf, l)
 	e.line, e.off, e.at = l, off, true
 }

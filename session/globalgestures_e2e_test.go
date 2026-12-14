@@ -548,3 +548,32 @@ func TestE2ENVDALinePartGestures(t *testing.T) {
 		t.Errorf("the field has %q: a bound key reached the page", v)
 	}
 }
+
+// A link's text is cut like any other text on the line (NVDA's buffer holds
+// it as text): from the start up to a caret inside it the line is read
+// "Visit", the link announced, "ex"; from it to the end "ample", the link
+// already entered, "now".
+func TestE2ENVDALinePartInLink(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<p>Visit <a href="#x">example</a> now</p>'`))
+	s := preset.NVDADefaults()
+	s.Gestures = map[string]string{"kb:nvda+alt+d": "readLineStartToCaret", "kb:nvda+alt+e": "readCaretToLineEnd"}
+	SetNVDASettings(b, &s)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for range 8 { // on the link's "a"
+		browseStep(t, b, press("ArrowRight"))
+	}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+Alt+d", []string{"Visit", "same page", "link", "ex"}},
+		{"NVDA+Alt+e", []string{"same page", "link", "ample", "now"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
+			t.Errorf("%s: NVDA %q (VoiceOver %q), want %q", c.key, nvda, vo, c.want)
+		}
+	}
+}
