@@ -225,9 +225,9 @@ func selectKey(a *announcer, buf *vbuf, k key) (bool, error) {
 	case !k.shift || k.alt || k.meta || k.nvda:
 		return false, nil
 	case k.ctrl && k.base == "ArrowRight":
-		new.active = nextWordStart(text, old.active)
+		new.active = nextWordPos(buf, text, starts, old.active)
 	case k.ctrl && k.base == "ArrowLeft":
-		new.active = prevWordStart(text, old.active)
+		new.active = prevWordPos(buf, text, starts, old.active)
 	case k.ctrl && k.base == "Home":
 		new.active = 0
 	case k.ctrl && k.base == "End":
@@ -287,6 +287,8 @@ func unselect(a *announcer, buf *vbuf, old selection) error {
 	return syncAppSelection(a, buf)
 }
 
+// nextWordStart and prevWordStart move by words between spaces (a
+// JavaScript dialog's field, see jsdialog.go).
 func nextWordStart(text []rune, pos int) int {
 	for pos < len(text) && !unicode.IsSpace(text[pos]) {
 		pos++
@@ -560,4 +562,48 @@ func setPageSelection(a *announcer, buf *vbuf, sel *selection) error {
 		"arguments": []map[string]any{{"objectId": focusObj}, {"value": anchorOff}, {"value": focusOff},
 			{"value": anchorText}, {"value": focusText}},
 	}, &out)
+}
+
+// nextWordPos is where Shift+Control+ArrowRight takes the selection's
+// active end at pos of buf's flat text (text, its lines at starts): the end
+// of NVDA's word there (browseWordAt), the next line's start at a line's
+// end (a line has no character after it in NVDA's buffer).
+func nextWordPos(buf *vbuf, text []rune, starts []int, pos int) int {
+	if pos >= len(text) {
+		return len(text)
+	}
+	l := lineAt(starts, pos)
+	nextLine := len(text)
+	if l+1 < len(starts) {
+		nextLine = starts[l+1]
+	}
+	line := []rune(lineText(buf.lines[l]))
+	off := pos - starts[l]
+	if off >= len(line) {
+		return nextLine
+	}
+	if _, e := browseWordAt(buf, l, line, off); e < len(line) {
+		return starts[l] + e
+	}
+	return nextLine
+}
+
+// prevWordPos is where Shift+Control+ArrowLeft takes it: the start of
+// NVDA's word before pos, on the line before from a line's start.
+func prevWordPos(buf *vbuf, text []rune, starts []int, pos int) int {
+	if pos <= 0 {
+		return 0
+	}
+	l := lineAt(starts, min(pos, len(text)))
+	if pos <= starts[l] && l > 0 {
+		l--
+		pos = starts[l] + utf8.RuneCountInString(lineText(buf.lines[l]))
+	}
+	line := []rune(lineText(buf.lines[l]))
+	off := min(pos-starts[l], len(line))
+	if off <= 0 {
+		return starts[l]
+	}
+	s, _ := browseWordAt(buf, l, line, off-1)
+	return starts[l] + s
 }

@@ -30,7 +30,8 @@ func TestE2EDetailMoves(t *testing.T) {
 	run("/doc", []action.Action{press("Control+Home"), press("ArrowDown")}, []step{ // "Read the terms first."
 		{"Control+ArrowRight", []string{"the"}},
 		{"Control+ArrowRight", []string{"same page", "link", "terms"}},
-		{"Control+ArrowRight", []string{"out of link", "first."}},
+		{"Control+ArrowRight", []string{"out of link", "first"}},
+		{"Control+ArrowRight", []string{"dot"}}, // NVDA's word: punctuation alone, spelled
 		{"Control+ArrowRight", []string{"list", "with 2 items", "list item", "level 1", "bullet"}},
 		{"ArrowRight", []string{"space"}},
 		{"ArrowRight", []string{"A"}},

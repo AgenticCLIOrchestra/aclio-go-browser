@@ -374,12 +374,11 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 			st.offset = max(0, len(text)-1)
 			sayNVDA(a, spellCharAt(a, buf, st.line, text, st.offset)...)
 		case reviewCurrentWord:
-			start := wordStartAt(text, st.offset)
-			word := wordAt(text, start)
+			start, end := browseWordAt(buf, st.line, text, st.offset)
 			if repeats > 0 {
-				spellRange(a, buf, st.line, start, start+utf8.RuneCountInString(word), repeats > 1) // in its language
+				spellRange(a, buf, st.line, start, start+utf8.RuneCountInString(wordText(text, start, end)), repeats > 1) // in its language
 			} else {
-				sayNVDA(a, word)
+				sayNVDA(a, browseWordSpeech(a, buf, st.line, text, start, end)...)
 			}
 		case reviewPreviousWord, reviewNextWord:
 			reviewWord(a, buf, cmd == reviewNextWord)
@@ -1228,40 +1227,33 @@ func writeClipboard(a *announcer, text string) bool {
 
 // reviewWord moves the review cursor to the next or previous word, across
 // lines, and says it; past the last / first word, NVDA says "Bottom" / "Top"
-// and the word again.
+// and the word again. Words are NVDA's (browseWordAt): from the start of the
+// word at the review cursor, on to the end of it or back to the start of the
+// word before it.
 func reviewWord(a *announcer, buf *vbuf, forward bool) {
 	st := a.nvda
 	text := []rune(lineText(buf.lines[st.line]))
-	cur := wordStartAt(text, st.offset)
-	next := -1
-	for _, s := range wordStarts(text) {
-		if forward && s > cur {
-			next = s
-			break
-		}
-		if !forward && s < cur {
-			next = s
-		}
-	}
+	cur, end := browseWordAt(buf, st.line, text, st.offset)
 	switch {
-	case next >= 0:
-		st.offset = next
+	case forward && end < len(text):
+		st.offset = end
+	case !forward && cur > 0 && len(text) > 0:
+		st.offset, _ = browseWordAt(buf, st.line, text, min(cur, len(text))-1)
 	case forward && st.line < len(buf.lines)-1:
 		setCursor(st, buf, st.line+1, 0)
-		if s := wordStarts([]rune(lineText(buf.lines[st.line]))); len(s) > 0 {
-			st.offset = s[0]
-		}
 	case !forward && st.line > 0:
 		setCursor(st, buf, st.line-1, 0)
-		if s := wordStarts([]rune(lineText(buf.lines[st.line]))); len(s) > 0 {
-			st.offset = s[len(s)-1]
+		if prev := []rune(lineText(buf.lines[st.line])); len(prev) > 0 {
+			st.offset, _ = browseWordAt(buf, st.line, prev, len(prev)-1)
 		}
 	case forward:
 		sayNVDA(a, tr(a, "Bottom"))
 	default:
 		sayNVDA(a, tr(a, "Top"))
 	}
-	sayNVDA(a, wordAt([]rune(lineText(buf.lines[st.line])), st.offset))
+	text = []rune(lineText(buf.lines[st.line]))
+	s, e := browseWordAt(buf, st.line, text, st.offset)
+	sayNVDA(a, browseWordSpeech(a, buf, st.line, text, s, e)...)
 }
 
 // wordStartAt is where the word at off starts (off itself on a space).

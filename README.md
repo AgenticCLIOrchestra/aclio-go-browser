@@ -1292,7 +1292,9 @@ off (as each session starts), so they don't reach the page; with Num Lock on the
   end of the line, NumpadAdd say all (by sentence from the review position, as the caret's, moving only the review
   cursor). NVDA+PageUp / NVDA+PageDown say "Movement by page not supported" (a virtual
   buffer has no page unit). At the edges NVDA says "Top" / "Bottom" (lines, words) or "Left" / "Right" (characters)
-  and reads what's there again; characters stay on the line, words cross lines.
+  and reads what's there again; characters stay on the line, words cross lines. Words are NVDA's, as by
+  Control+ArrowRight in browse mode (UAX #29, punctuation a word of its own, a one-character word spelled: "Hello, world."
+  is "Hello", "comma", "world", "dot"), in a window's text in screen review too.
 - **Review modes:** object review (the default) reads the navigator object's text: a field or link's own text
   ("cats"), by line (a field's line breaks and where a textarea wraps, so Numpad7 / Numpad9 move through its lines), a
   container's lines. Document review reads the whole virtual buffer. Screen review reads what NVDA's display model gets
@@ -1499,7 +1501,12 @@ VoiceOver in an editable field below).
     ("num Lock numpad 8", then "8"; "num lock plus numpad plus"). Off, the numpad is NVDA's review and object navigation
     keys.
 - **Moving the caret:** the arrows and Home / End speak the character at the caret ("blank" past the end or on a line
-  break). Control+ArrowLeft / ArrowRight speak the word, and a space after a word belongs to it. ArrowUp / ArrowDown,
+  break). Control+ArrowLeft / ArrowRight speak the word Chromium gives NVDA at the caret (`IA2_TEXT_BOUNDARY_WORD`:
+  from Blink's last word start to its next, a line break alone), so the spaces and punctuation after a word belong to
+  it: in "Hello, world." the words are "Hello," and "world."; "e-mail" is "e-" and "mail". A word of one character
+  alone is spelled ("comma"). Checked against the Chrome the session drives (its word segments and Control+ArrowRight's
+  stops; high confidence for the boundaries, medium for Blink taking only letter and number segments as word starts,
+  read from its source). Chrome's ICU breaks "example.com" at the dot; the simulation's UAX #29 doesn't. ArrowUp / ArrowDown,
   Page Up / Page Down and Control+Home / End speak the line ("blank" when it's empty). A textarea's lines are the
   lines drawn, as Chromium gives them (its IA2 line boundary): a long line it wraps is read a drawn line at a time,
   by line, NVDA+ArrowUp, indentation and say all by line, the wraps found by laying its text out again with its
@@ -2394,8 +2401,8 @@ the defaults. `session.NVDASettings` reads them as they are now.
     (enabled with links on), Graphics, Lists, Block quotes, Groupings, Landmarks and regions, Articles, Frames, Figures
     and captions, Clickable; then, outside the groups, Report formatting changes after the cursor (can cause a lag)
     (inert, off). Document Navigation: Paragraph style (Default (Handled by application) / Handled by application /
-    Single line break / Multi line break), Word Segmentation Standard (inert; Default (Automatic) / Automatic /
-    Chinese / Unicode (ICU) / Legacy (Uniscribe)). Math (`MathSettingsPanel`, its property page described by "The
+    Single line break / Multi line break), Word Segmentation Standard (inert: words are always Automatic's ICU
+    words, without its Chinese segmenter; Default (Automatic) / Automatic / Chinese / Unicode (ICU) / Legacy (Uniscribe)). Math (`MathSettingsPanel`, its property page described by "The
     following options control the presentation of mathematical content."; no access keys; labels and options in
     pgettext's "math" context; see the math section below): the Speech group's Impairment (Learning disabilities /
     Blindness / Low vision), Language (MathCAT 0.7.2's rules' languages in NVDA's order: German, English (United
@@ -2723,6 +2730,14 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **Reading keys** (the `press` action): ArrowDown / ArrowUp read the next / previous line (at either end, the same line
   again), ArrowRight / ArrowLeft a character, Control+ArrowRight / Control+ArrowLeft a word, Home / End the line's
   first / last character, PageDown / PageUp move 25 lines (`NVDASettings.LinesPerPage`), Control+Home / Control+End go to the top / bottom, and
+  A word is NVDA's (`OffsetsTextInfo._getWordOffsets` with the default Word Segmentation Standard, ICU's
+  `calculateWordOffsets`): Unicode's word boundaries (UAX #29), the spaces after a word kept with it, NUL and no-break
+  spaces taken as spaces, clipped to the field (text node, link, button) it is in (`VirtualBufferTextInfo._getWordOffsets`).
+  So punctuation is a word of its own: on "Hello, world." Control+ArrowRight from the start says "comma", "world", "dot";
+  "e-mail" is "e", "dash", "mail"; "don't" and "example.com" are one word each. A word whose text (stripped) is one
+  character is spelled, as `getTextInfoSpeech` does ("comma", not ","), in its language. ICU's dictionary segmentation
+  (Thai, Lao, Khmer, Burmese, ideographs) and NVDA's Chinese segmenter are left out: there words break between
+  characters as UAX #29 has it (`session/wordseg.go`).
   Moving by character or word says, before the character or word, the fields it leaves and enters (speech's
   `extraDetail`): "out of link" or "out of main landmark" for each one left, then what each one entered is, without
   its text ("same page link", "list with 2 items"). A list item counts here as it doesn't by line: "list item",
@@ -3036,7 +3051,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     - At the edge, if the remembered starting row or column isn't where the current cell starts, NVDA can't find the
       cell again and says only "Edge of table".
 - **Selecting and copying** (NVDA's cursorManager and `speech.speakSelectionChange`): Shift+ArrowRight / Shift+ArrowLeft
-  select by character, Shift+Control+ArrowRight / ArrowLeft by word, Shift+ArrowDown / Shift+ArrowUp by line,
+  select by character, Shift+Control+ArrowRight / ArrowLeft by word (NVDA's word, as Control+ArrowRight has it; at a
+  line's end on to the next line's start), Shift+ArrowDown / Shift+ArrowUp by line,
   Shift+Control+ArrowDown / Shift+Control+ArrowUp by paragraph (NVDA's browse mode paragraph: a line without the
   100-character wrapping, so a long paragraph is selected whole), Shift+PageDown / Shift+PageUp by 25 lines (`LinesPerPage`),
   Shift+Home / Shift+End to the line's start / end, Shift+Control+Home /

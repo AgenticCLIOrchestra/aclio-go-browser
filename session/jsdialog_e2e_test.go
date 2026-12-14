@@ -285,9 +285,10 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 		{"Numpad7", []string{"Top", "Delete?"}},
 		{"Numpad8", []string{"Delete?"}},
 		{"Numpad9", []string{"Bottom", "Delete?"}},
-		{"Numpad6", []string{"Bottom", "Delete?"}},
-		{"Numpad1", []string{"Left", "D"}},
-		{"Numpad3", []string{"e"}},
+		{"Numpad6", []string{"question"}}, // NVDA's words: "Delete", "?" (spelled)
+		{"Numpad6", []string{"Bottom", "question"}},
+		{"Numpad1", []string{"e"}},
+		{"Numpad3", []string{"question"}},
 		{"NVDA+Numpad5", []string{"Delete?"}},
 		{"NVDA+Numpad4", []string{"No previous"}},
 		{"NVDA+Numpad6", []string{"OK", "button"}},
