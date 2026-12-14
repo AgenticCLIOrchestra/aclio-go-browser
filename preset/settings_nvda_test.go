@@ -201,6 +201,44 @@ func TestValidateNVDASettings(t *testing.T) {
 			t.Errorf("Validate(OCRLanguage %q) = %v, want an OCRLanguage error", lang, err)
 		}
 	}
+	// The Advanced panel's: cancelExpiredFocusSpeech integer(0, 2),
+	// loadChromiumVBufOnBusyState's three values ("" the default) and a
+	// textParagraphRegex that compiles ("" the default).
+	for _, set := range []func(*NVDASettings){
+		func(s *NVDASettings) { s.CancelExpiredFocusSpeech = NVDAExpiredFocusDefault },
+		func(s *NVDASettings) { s.CancelExpiredFocusSpeech = NVDAExpiredFocusYes },
+		func(s *NVDASettings) { s.CancelExpiredFocusSpeech = NVDAExpiredFocusNo },
+		func(s *NVDASettings) { s.LoadChromiumVBufOnBusyState = "" },
+		func(s *NVDASettings) { s.LoadChromiumVBufOnBusyState = NVDABoolFlagEnabled },
+		func(s *NVDASettings) { s.LoadChromiumVBufOnBusyState = NVDABoolFlagDisabled },
+		func(s *NVDASettings) { s.TextParagraphRegex = "" },
+		func(s *NVDASettings) { s.TextParagraphRegex = `[;:]` },
+		func(s *NVDASettings) { s.TextParagraphRegex = `(?<=\w)\.(?=\s|$)` },
+	} {
+		p.NVDASettings = with(set)
+		if err := Validate(p); err != nil {
+			t.Errorf("Validate(Advanced %d %q %q): %v", p.NVDASettings.CancelExpiredFocusSpeech,
+				p.NVDASettings.LoadChromiumVBufOnBusyState, p.NVDASettings.TextParagraphRegex, err)
+		}
+	}
+	for field, set := range map[string]func(*NVDASettings){
+		"CancelExpiredFocusSpeech":      func(s *NVDASettings) { s.CancelExpiredFocusSpeech = 3 },
+		"CancelExpiredFocusSpeech (-1)": func(s *NVDASettings) { s.CancelExpiredFocusSpeech = -1 },
+		"LoadChromiumVBufOnBusyState":   func(s *NVDASettings) { s.LoadChromiumVBufOnBusyState = "yes" },
+		"TextParagraphRegex":            func(s *NVDASettings) { s.TextParagraphRegex = `([.!?]` },
+		"TextParagraphRegex (bracket)":  func(s *NVDASettings) { s.TextParagraphRegex = `[.` },
+	} {
+		p.NVDASettings = with(set)
+		if err := Validate(p); err == nil || !strings.Contains(err.Error(), strings.Fields(field)[0]) {
+			t.Errorf("Validate = %v, want a %s error", err, field)
+		}
+	}
+	// A regex that doesn't compile says so as NVDA's Advanced panel does.
+	p.NVDASettings = with(func(s *NVDASettings) { s.TextParagraphRegex = `(` })
+	if err := Validate(p); err == nil || !strings.Contains(err.Error(), "Failed to compile text paragraph regular expression: ") {
+		t.Errorf("Validate(regex %q) = %v, want NVDA's message", `(`, err)
+	}
+
 	// Math settings: configSpec's options and ranges ("" or 0 the default),
 	// the languages and styles NVDA's Math panel lists.
 	for _, set := range []func(*NVDASettings){
@@ -536,6 +574,49 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 	if got := NVDAFindHistory(NVDASettings{}); got != NVDABoolFlagDisabled {
 		t.Errorf("FindHistory false: %q, want DISABLED", got)
 	}
+	// featureFlag.cancelExpiredFocusSpeech = integer(0, 2, default=0):
+	// Default (Yes), cancelling; only 2 (No) doesn't
+	// (_shouldCancelExpiredFocusEvents).
+	if d.CancelExpiredFocusSpeech != NVDAExpiredFocusDefault || !NVDACancelsExpiredFocusSpeech(d) {
+		t.Errorf("NVDADefaults() cancelExpiredFocusSpeech %d, want 0 (Default (Yes))", d.CancelExpiredFocusSpeech)
+	}
+	for v, want := range map[NVDAExpiredFocusSpeech]bool{NVDAExpiredFocusDefault: true, NVDAExpiredFocusYes: true, NVDAExpiredFocusNo: false} {
+		if got := NVDACancelsExpiredFocusSpeech(NVDASettings{CancelExpiredFocusSpeech: v}); got != want {
+			t.Errorf("cancelExpiredFocusSpeech %d cancels %v, want %v", v, got, want)
+		}
+	}
+	// virtualBuffers.loadChromiumVBufOnBusyState = featureFlag(BoolFlag,
+	// behaviorOfDefault="enabled"), DEFAULT: loaded; only DISABLED keeps a
+	// busy document from a browse mode document.
+	if d.LoadChromiumVBufOnBusyState != NVDABoolFlagDefault || !NVDALoadChromiumVBufOnBusy(d) {
+		t.Errorf("NVDADefaults() loadChromiumVBufOnBusyState %q, want DEFAULT", d.LoadChromiumVBufOnBusyState)
+	}
+	for v, want := range map[NVDABoolFlag]bool{"": true, NVDABoolFlagDefault: true, NVDABoolFlagEnabled: true, NVDABoolFlagDisabled: false} {
+		if got := NVDALoadChromiumVBufOnBusy(NVDASettings{LoadChromiumVBufOnBusyState: v}); got != want {
+			t.Errorf("loadChromiumVBufOnBusyState %q loads %v, want %v", v, got, want)
+		}
+	}
+	// virtualBuffers.textParagraphRegex = string(default=
+	// DEFAULT_TEXT_PARAGRAPH_REGEX), configDefaults' parts put together
+	// (its lookahead's class a space and a no-break space), which "" stands
+	// for too. It finds a sentence's end, not a number's point.
+	wantRegex := `((?<=\w)(?<!\d)["”»)]?[.…]{1,3}["”»)]?(\[\d+\])*(?=[\r\n ` + "\u00a0" + `]|$)|[?!]|[．！？：；])`
+	if d.TextParagraphRegex != wantRegex || NVDATextParagraphRegexOf(NVDASettings{}) != wantRegex || NVDATextParagraphRegexOf(d) != wantRegex {
+		t.Errorf("NVDADefaults() textParagraphRegex %q, want %q", d.TextParagraphRegex, wantRegex)
+	}
+	re, err := CompileNVDATextParagraphRegex(wantRegex)
+	if err != nil {
+		t.Fatalf("the default textParagraphRegex doesn't compile: %v", err)
+	}
+	for text, want := range map[string]bool{
+		"It ends here.": true, "Done. Next": true, `He said "wonderful."`: true, "Born in 1874.[3]": false,
+		"Churchill.[3]": true, "Why": false, "Why?": true, "Version 1.5 out": false, "a.b": false, "完了。": false, "完了．": true,
+	} {
+		if got, _ := re.MatchString(text); got != want {
+			t.Errorf("default textParagraphRegex on %q: %v, want %v", text, got, want)
+		}
+	}
+
 	// [uwpOcr] language = string(default=""): none until NVDA first
 	// recognises.
 	if d.OCRLanguage != "" {
@@ -593,6 +674,7 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		NVDAWordSegmentationStandard: 0, NVDALanguage: 0, NVDASaveConfigurationOnExit: 1, NVDAAskToExit: 1,
 		NVDAPlayStartAndExitSounds: 1, NVDAAutoCheckForUpdates: 1, NVDAUpdateStartupNotify: 1, NVDAPreventDisplayTurningOff: 1,
 		NVDAAudioOutputDevice: 0, NVDASoundVolumeFollowsVoice: 0, NVDASoundVolume: 100, NVDAAudioAwakeTime: 30,
+		NVDATrimLeadingSilence: 1, NVDACaretMoveTimeout: 100, NVDAReportTransparentColor: 0,
 	} {
 		if got := NVDAInertOf(d, k); got != want || NVDAInertDefault(k) != want {
 			t.Errorf("NVDAInertOf(NVDADefaults(), %s) = %d (default %d), want %d", k, got, NVDAInertDefault(k), want)

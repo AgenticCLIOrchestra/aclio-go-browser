@@ -110,6 +110,24 @@ func TestE2ESpeechCutOff(t *testing.T) {
 	if lines := strings.Split(got, "\n"); !slices.Contains(lines, "- Second (cut off)") || !slices.Contains(lines, "- Save") {
 		t.Errorf("described:\n%s", got)
 	}
+
+	// "Attempt to cancel speech for expired focus events:" No: focus moving
+	// on no longer cuts off the focus speech it left; a key still does.
+	s := preset.NVDADefaults()
+	s.CancelExpiredFocusSpeech = preset.NVDAExpiredFocusNo
+	SetNVDASettings(b, &s)
+	reset()
+	expect("focus, focus, No", heard(js(`document.getElementById('a').focus(); document.getElementById('b').focus()`)),
+		nil, []string{"First", "Second"})
+	from()
+	expect("Tab, Tab, No", heard(press("Tab"), press("Tab")), []string{"Second"}, []string{"Save"})
+	from()
+	expect("Tab, Shift, No", heard(press("Tab"), press("Shift")), []string{"Second"}, nil)
+	s.CancelExpiredFocusSpeech = preset.NVDAExpiredFocusYes
+	SetNVDASettings(b, &s)
+	reset()
+	expect("focus, focus, Yes", heard(js(`document.getElementById('a').focus(); document.getElementById('b').focus()`)),
+		[]string{"First"}, []string{"Second"})
 }
 
 // Which keys cancel NVDA's speech: any but Shift (which pauses it) or a
@@ -170,6 +188,38 @@ func TestCancelsSpeechSettings(t *testing.T) {
 	} {
 		if got := pausesSpeech(c.s, parseKey(c.key), false); got != c.want {
 			t.Errorf("pausesSpeech(characters %v, %q) = %v, want %v", c.s.SpeechInterruptForCharacters, c.key, got, c.want)
+		}
+	}
+
+	// "Attempt to cancel speech for expired focus events:": Default (Yes)
+	// and Yes cut off the focus speech of an element focus left in the
+	// batch, as focus moves on (an element, NVDA's own focus, or the
+	// document); No (_shouldCancelExpiredFocusEvents false) leaves it whole.
+	// Keys and Shift are as before either way.
+	for _, c := range []struct {
+		v   preset.NVDAExpiredFocusSpeech
+		cut bool
+	}{{preset.NVDAExpiredFocusDefault, true}, {preset.NVDAExpiredFocusYes, true}, {preset.NVDAExpiredFocusNo, false}} {
+		for name, next := range map[string]func(a *announcer){
+			"element":      func(a *announcer) { noteFocusSpeech(a, 2, 1, true) },
+			"NVDA's focus": func(a *announcer) { noteFocusSpeechNVDA(a, 2, 1) },
+			"the document": func(a *announcer) { cutExpiredFocusNVDA(a, nil) },
+		} {
+			a := &announcer{nvda: nvdaOf(&Browser{}), batching: true}
+			a.nvda.settings.CancelExpiredFocusSpeech = c.v
+			a.said = []preset.Announcement{{Text: "First", NVDA: true}}
+			a.focusSpans = []focusSpan{{from: 0, to: 1, node: 1}}
+			a.said = append(a.said, preset.Announcement{Text: "Second", NVDA: true})
+			next(a)
+			if a.said[0].NVDACutOff != c.cut || a.said[1].NVDACutOff {
+				t.Errorf("cancelExpiredFocusSpeech %d, focus moving to %s: first cut off %v, second %v; want %v, false",
+					c.v, name, a.said[0].NVDACutOff, a.said[1].NVDACutOff, c.cut)
+			}
+		}
+		s := preset.NVDADefaults()
+		s.CancelExpiredFocusSpeech = c.v
+		if !cancelsSpeech(s, parseKey("Tab"), false) || !pausesSpeech(s, parseKey("Shift"), false) {
+			t.Errorf("cancelExpiredFocusSpeech %d changed what keys do", c.v)
 		}
 	}
 }

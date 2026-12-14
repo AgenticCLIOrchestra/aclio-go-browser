@@ -312,7 +312,7 @@ The two hear the same events, each in its own wording and order (see below), but
 - **Cut-off speech:** NVDA cuts its own speech off, and the feed marks it (`NVDACutOff`, shown to the agent as "(cut off)"). The item stays, as what the page tried to say. This happens within one batch of actions (one `Perform`), where events come milliseconds apart, so what NVDA started saying is still being said when the next one comes. Speech from before the batch, or before a `wait` in it, counts as heard in full. As NVDA's source has it:
   - **A key NVDA gets** cancels all its speech: every pressed key, every typed character (so typing echoes only the last character in full) and a mode change, as NVDA+Space would. A modifier alone cancels too: Control, Alt, Windows (`Meta`), the NVDA key (`Insert`) or Caps Lock as one (`executeGesture` cancels before it drops a modifier), so a lone Control stops NVDA's speech, say all included, leaving the cursor where say all started. A volume key, or any key in sleep mode, doesn't; nor does the key NVDA passes through after NVDA+F2 (one-key pass-through; NVDA's keyboard hook passes it on before `executeGesture`): it cuts nothing off, doesn't stop say all, and Shift passed doesn't pause speech; NVDA+F2 itself cancels, as any command does, so its "Pass next key through" is heard (when the mode is set by `nvdaChangeMode`, through `type` too, only the first character is passed). With `NVDASettings.SpeechInterruptForCharacters` off (NVDA's `speechInterruptForCharacters`, on), a typed character (a character key with Shift at most, the space) and Caps Lock, Num Lock or Scroll Lock (Caps Lock as the NVDA key too) don't either, only command keys, which a lone Control, Alt, Windows or NVDA key is; with `SpeechInterruptForEnter` off (`speechInterruptForEnter`, on), Enter doesn't (`speechEffectWhenExecuted`). In input help every key does.
   - **Shift alone pauses** NVDA's speech (`speech.pauseSpeech`), and pressed again resumes it. What it paused is marked cut off unless Shift comes again before NVDA says anything new: new speech cancels paused speech first (`speech.speak`), as does a key that cancels. A say all paused and never resumed is never heard, and leaves the cursor where it started. With `SpeechInterruptForCharacters` off, Shift does nothing.
-  - **Focus moving to another element** cancels the focus speech of the elements it left, as when the page moves focus twice. Live region speech isn't cut off by focus moving.
+  - **Focus moving to another element** cancels the focus speech of the elements it left, as when the page moves focus twice. Live region speech isn't cut off by focus moving. With `NVDASettings.CancelExpiredFocusSpeech` No (the Advanced panel's "Attempt to cancel speech for expired focus events:", `featureFlag.cancelExpiredFocusSpeech` 2; Default (Yes) and Yes cancel), NVDA attaches no `FocusLossCancellableSpeechCommand` (`speech.manager._shouldCancelExpiredFocusEvents`), so that speech is heard in full; keys, Shift, menus and `event_selection` cut off as before.
   - **Focus entering a menu bar, a menu or a menu item** cancels all of it (NVDA's `event_focusEntered`), live region speech and what it said for the ancestors entered before the menu included; so does an item becoming selected inside what the focused element controls (`event_selection`).
   - **Priorities don't cut anything off:** an assertive live region goes before speech waiting, after what is being said; an alert interrupts it, and what it interrupts resumes.
 - **VoiceOver's cut-off speech:** VoiceOver cuts its own speech off in the same batches (one `Perform`, speech before it or before a `wait` heard in full), and the feed marks it apart (`VoiceOverCutOff`, shown in VoiceOver's feed as "(cut off)"); NVDA's marking and order stay their own. Apple doesn't publish VoiceOver's interruption rules, so confidence is medium; the model follows VoiceOver's commands and what Chromium on macOS hands it:
@@ -2496,15 +2496,26 @@ the defaults. `session.NVDASettings` reads them as they are now.
     `onSave` does, OK writes all three, the language too (`en-US` from then on). Advanced
     (its property page described by its warning, "Warning!" then "The following settings are for advanced users. …"):
     the check box "I understand that changing these settings may cause NVDA to function incorrectly." (not a setting:
-    unchecked whenever the panel is made), the Restore defaults button (Space or Enter; it sets the two annotation
-    check boxes back to `preset.NVDADefaults()`, focus staying on it, nothing said), and the Annotations group's Report
-    'has details' for structured annotations (`ReportDetails`) and Report aria-description always
-    (`ReportAriaDescription`), disabled (Tab skips them) until the warning box is checked. As `AdvancedPanel.onSave` has
+    unchecked whenever the panel is made), the Restore defaults button (Space or Enter; it sets the panel's other
+    controls back to `preset.NVDADefaults()`, focus staying on it, nothing said), then, in NVDA's order: the
+    Annotations group's Report 'has details' for structured annotations (`ReportDetails`) and Report aria-description
+    always (`ReportAriaDescription`); the Speech group's "Attempt to cancel speech for expired focus events:" (Default
+    (Yes), Yes, No; `CancelExpiredFocusSpeech`) and Trim leading silence in speech audio (inert, on); the Virtual
+    Buffers group's "Load Chromium virtual buffer when document busy." (Default (Enabled), Disabled, Enabled;
+    `LoadChromiumVBufOnBusyState`); the Editable Text group's Caret movement timeout (in ms) (inert, 100, 0 to 2000);
+    the Document Formatting group's Report transparent color values (inert, off: `colors.RGB.fromString` drops the
+    alpha of Chromium's CSS `rgba()`, so no color in a page is transparent to NVDA); and last the "Regular expression
+    for text paragraph navigation" edit box (`TextParagraphRegex`, NVDA's default shown), its text selected as Tab
+    lands on it ("selected …"), typing replacing it, Backspace deleting, Up and Down arrow reading it. All are disabled
+    (Tab skips them) until the warning box is checked. OK with a pattern that doesn't compile shows `isValid`'s
+    "Invalid configuration" message box ("Failed to compile text paragraph regular expression: …", the engine's error,
+    `regexp2`'s here, not Python's; Option "Regular expression for text paragraph navigation") and keeps the dialog
+    open. As `AdvancedPanel.onSave` has
     it, OK applies them when the warning box is checked, or when defaults were restored and every control is still at
     its default (`haveConfigDefaultsBeenRestored`), so Restore defaults then OK applies the defaults even with the
     warning box unchecked. Left out: the Speech panel's Synthesizer group (its name and Change... button) and the
     voice's own settings (voice, rate, pitch, …), the Advanced panel's other
-    controls (UI Automation, terminals, Chromium virtual buffer, logging, …), and every control of the other
+    controls (UI Automation, braille, terminals, SAPI 4 WASAPI, speech dictionaries' regular expressions, logging, …), and every control of the other
     categories (Braille, Privacy and Security, Vision, Magnifier, Input Composition, Remote Access, Add-on Store),
     which the categories list still names. The Apply button is left out too: Tab goes from Cancel
     to the categories list.
@@ -2862,7 +2873,11 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   - **V / U:** a visited / unvisited link.
   - **P (text paragraph):** the next paragraph whose text ends a sentence, by NVDA's default `textParagraphRegex`: a
     full stop or ellipsis after a letter (not a digit), perhaps in quotes or brackets or before a "[3]", then a space,
-    line break or the end; a question or exclamation mark; or CJK full-width punctuation. It is read whole, as a caret
+    a no-break space, line break or the end; a question or exclamation mark; or CJK full-width punctuation. Another
+    pattern (`NVDASettings.TextParagraphRegex`, the Advanced panel's "Regular expression for text paragraph navigation";
+    "" for the default, `preset.NVDADefaultTextParagraphRegex`) finds the paragraphs it matches anywhere in (`re.search`).
+    It runs on `regexp2` (.NET syntax), which reads Python's lookarounds, classes and quantifiers alike; a few Python-only
+    constructs differ. It is read whole, as a caret
     move reads it, and tested against the page's own text runs, so "new." is a sentence's end.
   - **N (past a block of links):** the text after a link that runs at least 30 characters before the next link
     (`NOT_LINK_BLOCK_MIN_LEN`), read from there to the end of its line ("no more text after a block of links").
@@ -3238,6 +3253,15 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     contenteditable>` alone leaves the root web area read-only (the body is the editor): browse mode as on any page.
     An iframe's document stays part of the top document's browse mode, as before. VoiceOver is unchanged: it speaks the
     page load as with NVDA in focus mode, and its focus stays the page's.
+  - **A busy top document** with `NVDASettings.LoadChromiumVBufOnBusyState` Disabled (the Advanced panel's "Load
+    Chromium virtual buffer when document busy.", `virtualBuffers.loadChromiumVBufOnBusyState`; Default and Enabled
+    load it): `chromium.Document` then adds BUSY to the states that keep a document from `ChromeVBuf`, so a root web
+    area busy to NVDA as its first focus comes gets no browse mode document. NVDA stays in focus mode, silently, and
+    speaks the document as a focus ("Loading document busy"); its next focus once it isn't busy, or NVDA+Space, gives it
+    one. Chromium exposes `STATE_SYSTEM_BUSY` on a document only while it has no children (`ax_platform_node_win.cc`,
+    crbug 1292018), and Blink's root web area is busy only while it loads (`aria-busy` on `<html>` or `<body>` doesn't
+    reach it), so a page that has loaded, or has content, is never busy to NVDA: in practice a still-empty document
+    (`document.open()` not yet closed). VoiceOver is unchanged.
 
   Only loads after `StartAnnouncing` count, so `Run`'s start pages don't, and a tab that loaded in the background
   counts when it becomes active. A load in sleep mode is handled when NVDA wakes, after "Sleep mode off" (see `Sleep`

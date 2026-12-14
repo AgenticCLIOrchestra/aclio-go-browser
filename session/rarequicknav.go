@@ -4,8 +4,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/dlclark/regexp2"
-
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
@@ -13,15 +11,6 @@ import (
 // _quickNavScript): P, the next text paragraph (_iterSimilarParagraph with
 // the textParagraphRegex), and N, the text past the next block of links
 // (_iterNotLinkBlock).
-
-// textParagraphRegex is NVDA's default textParagraphRegex
-// (configDefaults.DEFAULT_TEXT_PARAGRAPH_REGEX): a sentence's end, after a
-// letter that isn't a digit (a full stop or ellipsis, perhaps in quotes or
-// a closing bracket, perhaps followed by Wikipedia's "[3]", then a space,
-// a line break or the end), or a question or exclamation mark, or CJK
-// full-width punctuation.
-var textParagraphRegex = regexp2.MustCompile(
-	`((?<=\w)(?<!\d)["”»)]?[.…]{1,3}["”»)]?(\[\d+\])*(?=[\r\n \x{00A0}]|$)|[?!]|[．！？：；])`, regexp2.Unicode)
 
 // paragraphOf is the first and last line of the paragraph line l is in:
 // lines the 100-character limit wrapped belong to one (see vbufLine.wraps).
@@ -74,11 +63,19 @@ func paragraphText(buf *vbuf, first, last int) string {
 	return b.String()
 }
 
-// textParagraphNav moves to the next (or previous) paragraph with a
-// sentence's punctuation in it and reads it, as NVDA reads the caret's
-// paragraph, or says "no next text paragraph".
+// textParagraphNav moves to the next (or previous) paragraph in which NVDA's
+// textParagraphRegex (preset.NVDATextParagraphRegexOf: by default a
+// sentence's punctuation, preset.NVDADefaultTextParagraphRegex) finds a
+// match (re.search) and reads it, as NVDA reads the caret's paragraph, or
+// says "no next text paragraph". A pattern that doesn't compile (the
+// settings dialog refuses one, as Validate does) makes re.compile raise in
+// _quickNavScript: the script fails, saying nothing.
 func textParagraphNav(a *announcer, buf *vbuf, forward bool) {
 	st := a.nvda
+	re, err := preset.CompileNVDATextParagraphRegex(preset.NVDATextParagraphRegexOf(st.settings))
+	if err != nil {
+		return
+	}
 	if len(buf.lines) == 0 {
 		sayNVDA(a, quickNavError(localeOf(a), "p", forward))
 		return
@@ -96,7 +93,7 @@ func textParagraphNav(a *announcer, buf *vbuf, forward bool) {
 			}
 			first, last = paragraphOf(buf, first-1)
 		}
-		if ok, _ := textParagraphRegex.MatchString(paragraphText(buf, first, last)); !ok {
+		if ok, _ := re.MatchString(paragraphText(buf, first, last)); !ok {
 			continue
 		}
 		speakParagraph(a, buf, first, last)

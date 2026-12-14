@@ -44,8 +44,17 @@ import (
 // editable to Chromium (CDP's "editable" property on it), with its
 // backendDOMNodeId.
 func editableRootWebArea(a *announcer) (int, bool) {
-	if a.cdp == nil {
+	n, ok := rootWebAreaNode(a)
+	if !ok {
 		return 0, false
+	}
+	return n.BackendNodeID, axEditable(n)
+}
+
+// rootWebAreaNode is the active tab's root web area as CDP gives it.
+func rootWebAreaNode(a *announcer) (cdpAXNode, bool) {
+	if a.cdp == nil {
+		return cdpAXNode{}, false
 	}
 	var doc struct {
 		Root struct {
@@ -53,20 +62,20 @@ func editableRootWebArea(a *announcer) (int, bool) {
 		} `json:"root"`
 	}
 	if cdpSend(a.cdp, "DOM.getDocument", map[string]any{"depth": 0}, &doc) != nil || doc.Root.BackendNodeID == 0 {
-		return 0, false
+		return cdpAXNode{}, false
 	}
 	var tree struct {
 		Nodes []cdpAXNode `json:"nodes"`
 	}
 	if cdpSend(a.cdp, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": doc.Root.BackendNodeID, "fetchRelatives": false}, &tree) != nil {
-		return 0, false
+		return cdpAXNode{}, false
 	}
 	for _, n := range tree.Nodes {
 		if n.ParentID == "" {
-			return n.BackendNodeID, axEditable(n)
+			return n, true
 		}
 	}
-	return 0, false
+	return cdpAXNode{}, false
 }
 
 // editableDocFocus is the editable root web area with backendDOMNodeId root

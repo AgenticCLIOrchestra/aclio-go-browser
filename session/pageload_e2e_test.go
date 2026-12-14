@@ -94,6 +94,22 @@ func TestE2EPageLoad(t *testing.T) {
 	if want := []string{"Blank", "HTML content"}; !reflect.DeepEqual(vo, want) {
 		t.Errorf("loading /blank in focus mode: VoiceOver %q, want %q", vo, want)
 	}
+
+	// "Load Chromium virtual buffer when document busy." Disabled: a page
+	// that has loaded isn't busy to NVDA (Chromium's root web area is busy
+	// only while loading, and never with content), so it gets its browse
+	// mode document as before (see TestE2EBusyState for a busy one).
+	s = preset.NVDADefaults()
+	s.LoadChromiumVBufOnBusyState = preset.NVDABoolFlagDisabled
+	SetNVDASettings(b, &s)
+	nvda, _, _ = browseStep(t, b, goTo(srv.URL+"/doc"))
+	// Read from where the cursor was left on /doc before.
+	if want := []string{"(sound: browse mode)", "Doc", "main landmark"}; len(nvda) < 3 || !reflect.DeepEqual(nvda[:3], want) {
+		t.Errorf("loading /doc with the busy document's buffer disabled: NVDA %q, want %q first", nvda, want)
+	}
+	if got := NVDAMode(b); got != action.NVDAModeBrowse {
+		t.Errorf("mode after loading = %q, want browse", got)
+	}
 }
 
 // With nativeSelectionMode on, a page that loads starts in native selection

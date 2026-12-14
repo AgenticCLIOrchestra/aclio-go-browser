@@ -1428,9 +1428,7 @@ func focusLostNVDA(a *announcer) bool {
 	if !a.batching || len(a.said) == from {
 		return doc != nil
 	}
-	for _, s := range a.focusSpans {
-		cutOffNVDA(a, s.from, s.to)
-	}
+	cutExpiredFocusNVDA(a, nil) // every element focus left, the document before too
 	a.focusSpans = append(a.focusSpans, focusSpan{from: from, to: len(a.said), node: -1})
 	return doc != nil
 }

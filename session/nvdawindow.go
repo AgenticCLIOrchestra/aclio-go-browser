@@ -189,6 +189,13 @@ func settingsWindow(loc *nvdalocale.Locale, d *settingsPanel) nvdaWindow {
 			if d.spinText == nil {
 				w.selected = w.text
 			}
+		case ctlEdit:
+			// An edit box: its text, all selected while tabbing into it
+			// left it so.
+			w.edit, w.text = true, d.texts[d.focus]
+			if d.editSel {
+				w.selected = w.text
+			}
 		}
 	}
 	return w
