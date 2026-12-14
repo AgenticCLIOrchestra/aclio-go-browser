@@ -877,8 +877,8 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 		f.Visited = b.dom.visited[ax.URL]
 		f.SamePage = isSamePage(ax.URL, b.dom.url)
 	}
-	f.Details = b.chromeDetails(ax.DetailsIDs)
-	f.BufferDetails = b.bufferDetails(i, ax.DetailsIDs)
+	f.Details = chromeDetails(b, ax.DetailsIDs)
+	f.BufferDetails = bufferDetails(b, i, ax.DetailsIDs)
 	if f.Invalid != nil && len(ax.ErrorIDs) > 0 {
 		if t, ok := b.byBackend[ax.ErrorIDs[0]]; ok {
 			if msg := strings.Join(strings.Fields(b.textOf(t)), " "); msg != "" {
@@ -1056,7 +1056,7 @@ func nameFrom(b *vbuf, n cdpAXNode) (explicit, labelVisible bool) {
 // chromeDetails is Chrome's details-roles for the aria-details targets
 // with backendDOMNodeIds ids, as the session's focus speech has them
 // (detailsKinds), read from the buffer's tree: AXState.Details.
-func (b *vbuf) chromeDetails(ids []int) []string {
+func chromeDetails(b *vbuf, ids []int) []string {
 	var out []string
 	for _, id := range ids {
 		t, ok := b.byBackend[id]
@@ -1092,11 +1092,11 @@ func (b *vbuf) chromeDetails(ids []int) []string {
 // them as a set, so each once (see preset's detailsNVDA for the order).
 // Medium-high confidence: this is read from NVDA's C++ and Python, not
 // heard from it.
-func (b *vbuf) bufferDetails(i int, ids []int) []string {
+func bufferDetails(b *vbuf, i int, ids []int) []string {
 	if len(ids) == 0 {
 		return nil
 	}
-	b.fillOrder()
+	fillOrder(b)
 	var out []string
 	add := func(k string) {
 		if !slices.Contains(out, k) {
@@ -1127,7 +1127,7 @@ func (b *vbuf) bufferDetails(i int, ids []int) []string {
 
 // fillOrder works out b.fill, once: each node's pre and post in a depth
 // first walk of the tree, as NVDA fills its buffer.
-func (b *vbuf) fillOrder() {
+func fillOrder(b *vbuf) {
 	if b.fill != nil {
 		return
 	}

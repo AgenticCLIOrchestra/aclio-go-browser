@@ -680,17 +680,7 @@ func detailsKinds(s playwright.CDPSession, ids []int) []string {
 		if cdpSend(s, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": id, "fetchRelatives": false}, &tree) != nil || len(tree.Nodes) == 0 {
 			continue
 		}
-		hasComment := func() bool {
-			var sub struct {
-				Nodes []cdpAXNode `json:"nodes"`
-			}
-			if cdpSend(s, "Accessibility.queryAXTree", map[string]any{"backendNodeId": id}, &sub) != nil {
-				return false
-			}
-			b := axSubtree(sub.Nodes)
-			t, ok := b.byBackend[id]
-			return ok && descendantHasComment(b, t)
-		}
+		hasComment := func() bool { return axHasComment(s, tree.Nodes[0]) }
 		popup := func() bool {
 			obj, err := resolveBackend(s, id, "")
 			if err != nil || obj == "" {
@@ -768,27 +758,29 @@ func descendantHasComment(b *vbuf, i int) bool {
 	return find(i, 4)
 }
 
-// axSubtree is the nodes of a queryAXTree answer as a buffer's tree:
-// nodes, parents and children, by backendDOMNodeId, and nothing more.
-func axSubtree(nodes []cdpAXNode) *vbuf {
-	b := &vbuf{byBackend: map[int]int{}}
-	index := make(map[string]int, len(nodes))
-	for i, n := range nodes {
-		index[n.NodeID] = i
-		b.nodes = append(b.nodes, vbufNode{ax: n, parent: -1})
-		if _, dup := b.byBackend[n.BackendNodeID]; n.BackendNodeID != 0 && !dup {
-			b.byBackend[n.BackendNodeID] = i
+// axHasComment is descendantHasComment for the node n, fetching only what
+// Chrome looks at (FindDescendantRoleWithMaxDepth): n and up to 8 children
+// of each node, 4 levels deep, stopping at the first comment (at most 73
+// fetches).
+func axHasComment(s playwright.CDPSession, n cdpAXNode) bool {
+	budget := 1 + 8 + 64
+	var find func(n cdpAXNode, depth int) bool
+	find = func(n cdpAXNode, depth int) bool {
+		if r := ariaRole(n); r != nil && *r == "comment" {
+			return true
 		}
-	}
-	for i, n := range nodes {
-		for _, c := range n.ChildIDs {
-			if ci, ok := index[c]; ok && b.nodes[ci].parent == -1 && ci != i {
-				b.nodes[ci].parent = i
-				b.nodes[i].children = append(b.nodes[i].children, ci)
+		if depth <= 1 {
+			return false
+		}
+		kids := axChildren(s, n.BackendNodeID, &budget)
+		for _, c := range kids[:min(len(kids), 8)] {
+			if find(c, depth-1) {
+				return true
 			}
 		}
+		return false
 	}
-	return b
+	return find(n, 4)
 }
 
 // visitedURLs are the addresses the tab has been to: its navigation

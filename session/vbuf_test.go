@@ -186,15 +186,15 @@ func TestVbufDetails(t *testing.T) {
 		// and as it is: "unknown" and its role.
 		{"inside", buf.byBackend[id["14"]], ids("15"), []string{"comment"}, []string{"", "comment"}},
 	} {
-		if got := buf.chromeDetails(c.targets); !reflect.DeepEqual(got, c.chrome) {
+		if got := chromeDetails(buf, c.targets); !reflect.DeepEqual(got, c.chrome) {
 			t.Errorf("%s: details-roles %q, want %q", c.label, got, c.chrome)
 		}
-		if got := buf.bufferDetails(c.origin, c.targets); !reflect.DeepEqual(got, c.nvBuf) {
+		if got := bufferDetails(buf, c.origin, c.targets); !reflect.DeepEqual(got, c.nvBuf) {
 			t.Errorf("%s: buffer %q, want %q", c.label, got, c.nvBuf)
 		}
 	}
 	// As NVDA speaks them: Chrome's on focus, the buffer's in browse mode.
-	f := preset.BrowseField{Role: "button", Content: "Save", AXState: preset.AXState{Details: buf.chromeDetails(ids("2"))}, BufferDetails: buf.bufferDetails(save, ids("2"))}
+	f := preset.BrowseField{Role: "button", Content: "Save", AXState: preset.AXState{Details: chromeDetails(buf, ids("2"))}, BufferDetails: bufferDetails(buf, save, ids("2"))}
 	if got, want := preset.NVDABrowseEnter(nil, nil, f, preset.BrowseCaret), []string{"button", "has details", "Save"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("browse mode, comment before = %q, want %q", got, want)
 	}
