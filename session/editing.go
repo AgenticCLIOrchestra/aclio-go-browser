@@ -897,7 +897,7 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 		floc := fieldLocale(a, after)
 		sayNVDA(a, append(format, inFieldLang(after, append(spellAtCaretIn(a, floc, text, after.Start), delayedDescriptionIn(a, floc, text, after.Start)...)...)...)...)
 	case editMoveWord, editDeleteWord:
-		sayNVDA(a, append(format, inFieldLang(after, wordAtCaret(loc, text, after.Start))...)...)
+		sayNVDA(a, append(format, inFieldLang(after, wordAtCaret(loc, settingsOf(a), text, after.Start))...)...)
 	case editMoveLine:
 		items := lineIndentation(a, text, after.Wraps, after.Start)
 		if line, ok := marked(); ok {
@@ -924,14 +924,9 @@ func speakEdit(a *announcer, kind editKind, before, after fieldCaret) {
 		}
 		del := string(old[caret-1 : caret])
 		if kind == editBackspaceWord {
-			s := wordStartAt(old, caret-1)
-			e := caret - 1
-			for e < len(old) && old[e] != ' ' && old[e] != '\n' {
-				e++
-			}
-			for e < len(old) && old[e] == ' ' {
-				e++
-			}
+			// NVDA expands the character before the caret to a word: in
+			// Chrome, IA2's (chromeWordAt).
+			s, e := chromeWordAt(old, caret-1)
 			del = string(old[s:e])
 		}
 		if utf8.RuneCountInString(del) > 1 {
@@ -977,21 +972,20 @@ func charAtCaret(loc *nvdalocale.Locale, set *preset.NVDASettings, text []rune, 
 	return charName(loc, set, text, caret)
 }
 
-// wordAtCaret is the word at caret, "blank" for none (in loc). Spaces after
-// a word belong to it (Chromium's word boundaries), so on one the word
-// before is read.
-func wordAtCaret(loc *nvdalocale.Locale, text []rune, caret int) string {
-	if caret >= len(text) || text[caret] == '\n' {
+// wordAtCaret is the word at caret as NVDA reads it in a focused field
+// (getTextInfoSpeech by word), "blank" for none (in loc): Chromium's word
+// there (chromeWordAt: a word start to the next, a punctuation run a word of
+// its own, the spaces after a word with it), without the spaces it ends
+// with; one character alone spelled, as spellName has it under set.
+func wordAtCaret(loc *nvdalocale.Locale, set *preset.NVDASettings, text []rune, caret int) string {
+	if caret < 0 || caret >= len(text) || text[caret] == '\n' {
 		return nvdalocale.T(loc, "", "blank")
 	}
-	i := caret
-	for i > 0 && text[i] == ' ' {
-		i--
+	s, e := chromeWordAt(text, caret)
+	if at, ok := wordSpelledAt(text, s, e); ok {
+		return charName(loc, set, text, at)
 	}
-	if text[i] == ' ' || text[i] == '\n' {
-		i = caret // leading spaces: no word before on the line
-	}
-	if w := strings.TrimSpace(wordAt(text, wordStartAt(text, i))); w != "" {
+	if w := strings.TrimSpace(string(text[s:e])); w != "" {
 		return w
 	}
 	return nvdalocale.T(loc, "", "blank")

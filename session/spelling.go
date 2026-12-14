@@ -114,12 +114,22 @@ func spellCharIn(a *announcer, loc *nvdalocale.Locale, text []rune, off int) []s
 // the switch to it is reported as reading's is (the language marked, see
 // sayNVDA).
 func spellCharAt(a *announcer, buf *vbuf, l int, text []rune, off int) []string {
+	return spellCharAtIn(a, buf, l, text, off, true)
+}
+
+// spellCharAtIn is spellCharAt, with the delayed description only when
+// delayed (getTextInfoSpeech gives it only moving by character; a word of
+// one character is spelled without it).
+func spellCharAtIn(a *announcer, buf *vbuf, l int, text []rune, off int, delayed bool) []string {
 	code := ""
 	if s, ok := segAt(buf, l, off); ok {
 		code = buf.nodes[s.node].lang
 	}
 	loc := localeFor(a, textLanguage(a, code))
-	items := append(spellCharIn(a, loc, text, off), delayedDescriptionIn(a, loc, text, off)...)
+	items := spellCharIn(a, loc, text, off)
+	if delayed {
+		items = append(items, delayedDescriptionIn(a, loc, text, off)...)
+	}
 	if code == "" {
 		return items
 	}

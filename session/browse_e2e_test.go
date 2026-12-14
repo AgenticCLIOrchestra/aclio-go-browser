@@ -1327,3 +1327,47 @@ document.addEventListener('click', () => window.clicks++, true);
 		}
 	}
 }
+
+// NVDA's words are ICU's (UAX #29, spaces kept with the word before):
+// punctuation is a word of its own, and a word of one character is spelled.
+// Control+ArrowRight, the review cursor's Numpad6 and Shift+Control+ArrowRight
+// stop at the same places.
+func TestE2EBrowseWordSegmentation(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Words</title><p>Hello, world.</p><p>e-mail</p>`), "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	steps := []struct {
+		key  string
+		want []string
+	}{
+		{"Control+Home", []string{"Hello, world."}},
+		{"Control+ArrowRight", []string{"comma"}},
+		{"Control+ArrowRight", []string{"world"}},
+		{"Control+ArrowRight", []string{"dot"}}, // symbols.dic's "." at level some, spelled
+		{"Control+ArrowRight", []string{"e"}},
+		{"Control+ArrowRight", []string{"dash"}},
+		{"Control+ArrowRight", []string{"mail"}},
+		{"Control+ArrowLeft", []string{"dash"}},
+		{"Control+ArrowLeft", []string{"e"}},
+		{"Control+ArrowLeft", []string{"dot"}},
+		{"Control+Home", []string{"Hello, world."}},
+		{"Numpad5", []string{"Hello"}},
+		{"Numpad6", []string{"comma"}},
+		{"Numpad6", []string{"world"}},
+		{"Numpad6", []string{"dot"}},
+		{"Numpad6", []string{"e"}},
+		{"Numpad6", []string{"dash"}},
+		{"Numpad4", []string{"e"}},
+	}
+	for _, c := range steps {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
+	browseStep(t, b, press("Control+Home"))
+	for _, want := range []string{"Hello selected", ", selected", "world selected", "dot selected", "e selected", "dash selected"} {
+		if nvda, _, _ := browseStep(t, b, press("Shift+Control+ArrowRight")); !reflect.DeepEqual(nvda, []string{want}) {
+			t.Errorf("Shift+Control+ArrowRight: NVDA %q, want %q", nvda, want)
+		}
+	}
+}

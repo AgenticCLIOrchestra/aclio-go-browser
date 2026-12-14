@@ -1058,45 +1058,35 @@ func winReviewText(a *announcer, st *nvdaState, t *winTree, cur int, cmd reviewC
 		w.offset = max(0, len(text)-1)
 		sayNVDA(a, spellChar(a, text, w.offset)...)
 	case reviewCurrentWord:
-		start := wordStartAt(text, w.offset)
-		word := wordAt(text, start)
+		start, end := nvdaWordOffsets(text, w.offset)
 		if repeats > 0 {
-			saySpelling(a, word, repeats > 1)
+			saySpelling(a, wordText(text, start, end), repeats > 1)
 		} else {
-			sayNVDA(a, word)
+			sayNVDA(a, lineWordSpeech(a, text, start, end)...)
 		}
 	case reviewPreviousWord, reviewNextWord:
+		// NVDA's words (nvdaWordOffsets), as reviewWord moves by them.
 		forward := cmd == reviewNextWord
-		cur := wordStartAt(text, w.offset)
-		next := -1
-		for _, s := range wordStarts(text) {
-			if forward && s > cur {
-				next = s
-				break
-			}
-			if !forward && s < cur {
-				next = s
-			}
-		}
+		cur, end := nvdaWordOffsets(text, w.offset)
 		switch {
-		case next >= 0:
-			w.offset = next
+		case forward && end < len(text):
+			w.offset = end
+		case !forward && cur > 0 && len(text) > 0:
+			w.offset, _ = nvdaWordOffsets(text, min(cur, len(text))-1)
 		case forward && w.line < last:
 			w.line, w.offset = w.line+1, 0
-			if s := wordStarts(lines[w.line]); len(s) > 0 {
-				w.offset = s[0]
-			}
 		case !forward && w.line > 0:
 			w.line, w.offset = w.line-1, 0
-			if s := wordStarts(lines[w.line]); len(s) > 0 {
-				w.offset = s[len(s)-1]
+			if prev := lines[w.line]; len(prev) > 0 {
+				w.offset, _ = nvdaWordOffsets(prev, len(prev)-1)
 			}
 		case forward:
 			sayNVDA(a, tr(a, "Bottom"))
 		default:
 			sayNVDA(a, tr(a, "Top"))
 		}
-		sayNVDA(a, wordAt(lines[w.line], w.offset))
+		s, e := nvdaWordOffsets(lines[w.line], w.offset)
+		sayNVDA(a, lineWordSpeech(a, lines[w.line], s, e)...)
 	case reviewPreviousPage, reviewNextPage:
 		sayNVDA(a, tr(a, "Movement by page not supported"))
 	case reviewSayAll:

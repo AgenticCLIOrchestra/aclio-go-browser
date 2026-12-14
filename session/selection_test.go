@@ -64,6 +64,40 @@ func TestSelectionWords(t *testing.T) {
 	if got := prevWordStart(text, 3); got != 0 {
 		t.Errorf("previous word from 3 = %d, want 0", got)
 	}
+	// Shift+Control+Arrow in browse mode: NVDA's words, clipped to the
+	// buffer's fields, a line's end going on to the next line's start.
+	nodes := []cdpAXNode{
+		axn("1", "", "RootWebArea", true, "", "2", "3"),
+		axn("2", "1", "paragraph", false, "", "21"),
+		axn("21", "2", "StaticText", true, "Hello, world."),
+		axn("3", "1", "paragraph", false, "", "31", "32"),
+		axn("31", "3", "StaticText", true, "Read the"),
+		axn("32", "3", "link", false, "e-mail", "33"),
+		axn("33", "32", "StaticText", true, "e-mail"),
+	}
+	for i := range nodes {
+		nodes[i].BackendNodeID = i + 1
+	}
+	buf := vbufFromNodes(nodes, pageDOM{display: map[int]string{2: "block", 4: "block", 6: "inline"}}, nil)
+	flat, starts := flatText(buf)
+	if string(flat) != "Hello, world.\nRead the e-mail" {
+		t.Fatalf("flat text %q", string(flat))
+	}
+	var forward, back []int
+	for p := 0; p < len(flat); {
+		p = nextWordPos(buf, flat, starts, p)
+		forward = append(forward, p)
+	}
+	for p := len(flat); p > 0; {
+		p = prevWordPos(buf, flat, starts, p)
+		back = append(back, p)
+	}
+	if want := []int{5, 7, 12, 14, 19, 23, 24, 25, 29}; !reflect.DeepEqual(forward, want) {
+		t.Errorf("forward by word: %v, want %v", forward, want)
+	}
+	if want := []int{25, 24, 23, 19, 14, 12, 7, 5, 0}; !reflect.DeepEqual(back, want) {
+		t.Errorf("back by word: %v, want %v", back, want)
+	}
 	if got := selectionText(nil, nil, []rune("  \n ")); got != "blank" {
 		t.Errorf("blank = %q", got)
 	}

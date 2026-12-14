@@ -2768,56 +2768,33 @@ func detailStack(buf *vbuf, l, off int) []int {
 	return out
 }
 
-// moveWord moves the cursor to the next or previous word and says it.
+// moveWord moves the cursor to the next or previous word and says it, by
+// NVDA's word unit (browseWordAt): forward to the end of the word at the
+// cursor, back to the start of the word before it (OffsetsTextInfo.move),
+// across lines.
 func moveWord(a *announcer, buf *vbuf, forward bool) {
 	st := a.nvda
 	fromLine, fromOffset := st.line, st.offset
 	text := []rune(lineText(buf.lines[st.line]))
-	starts := wordStarts(text)
-	next := -1
-	for _, s := range starts {
-		if forward && s > st.offset {
-			next = s
-			break
-		}
-		if !forward && s < st.offset {
-			next = s
-		}
-	}
 	switch {
-	case next >= 0:
-		st.offset = next
-	case forward && st.line < len(buf.lines)-1:
-		setCursor(st, buf, st.line+1, 0)
-	case !forward && st.line > 0:
+	case forward:
+		if _, e := browseWordAt(buf, st.line, text, st.offset); e < len(text) {
+			st.offset = e
+		} else if st.line < len(buf.lines)-1 {
+			setCursor(st, buf, st.line+1, 0)
+		}
+	case st.offset > 0:
+		st.offset, _ = browseWordAt(buf, st.line, text, min(st.offset, len(text))-1)
+	case st.line > 0:
 		setCursor(st, buf, st.line-1, 0)
-		if s := wordStarts([]rune(lineText(buf.lines[st.line]))); len(s) > 0 {
-			st.offset = s[len(s)-1]
+		if prev := []rune(lineText(buf.lines[st.line])); len(prev) > 0 {
+			st.offset, _ = browseWordAt(buf, st.line, prev, len(prev)-1)
 		}
 	}
 	items := detailTransition(a, buf, fromLine, fromOffset)
-	sayNVDA(a, append(items, wordAt([]rune(lineText(buf.lines[st.line])), st.offset))...)
-}
-
-func wordStarts(text []rune) []int {
-	var out []int
-	for i, r := range text {
-		if !unicode.IsSpace(r) && (i == 0 || unicode.IsSpace(text[i-1])) {
-			out = append(out, i)
-		}
-	}
-	return out
-}
-
-func wordAt(text []rune, off int) string {
-	if off >= len(text) {
-		return "blank"
-	}
-	end := off
-	for end < len(text) && !unicode.IsSpace(text[end]) {
-		end++
-	}
-	return string(text[off:end])
+	text = []rune(lineText(buf.lines[st.line]))
+	s, e := browseWordAt(buf, st.line, text, st.offset)
+	sayNVDA(a, append(items, browseWordSpeech(a, buf, st.line, text, s, e)...)...)
 }
 
 // charName is the character at off as NVDA says it, in loc, under set.
