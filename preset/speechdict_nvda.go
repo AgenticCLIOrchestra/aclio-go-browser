@@ -181,7 +181,10 @@ func compileSpeechDictEntry(e NVDASpeechDictEntry) (*compiledDictEntry, error) {
 	var groups []pyGroup
 	if e.Type == NVDADictRegexp {
 		groups = pyGroups(pattern)
-		pattern = pyBackrefs(pattern, groups)
+		var err error
+		if pattern, err = pyBackrefs(pattern, groups); err != nil {
+			return nil, err
+		}
 	}
 	re, err := regexp2.Compile(pythonNamedGroups(pattern), opts)
 	if err != nil {
@@ -615,9 +618,9 @@ func validateNVDASpeechDicts(s NVDASettings) []error {
 // pyBackrefs rewrites p's numbered backreferences (\1 to \99, outside a
 // character class) from Python's group numbers to .NET's, which numbers the
 // unnamed groups first: a named group's becomes \k<name>, an unnamed one's
-// \k<its .NET number>. Octal escapes (three octal digits) and references to
-// groups p hasn't are left as they are.
-func pyBackrefs(p string, groups []pyGroup) string {
+// \k<its .NET number>. Octal escapes (three octal digits) are left as they are; a reference to
+// a group p hasn't is an error, as Python's.
+func pyBackrefs(p string, groups []pyGroup) (string, error) {
 	var b strings.Builder
 	inClass := false
 	for i := 0; i < len(p); i++ {
@@ -636,19 +639,16 @@ func pyBackrefs(p string, groups []pyGroup) string {
 					continue
 				}
 				n, _ := strconv.Atoi(digits)
-				if n > len(groups) && len(digits) == 2 {
-					digits, j = digits[:1], i+2
-					n, _ = strconv.Atoi(digits)
+				if n > len(groups) {
+					return "", fmt.Errorf("invalid group reference %d", n)
 				}
-				if n >= 1 && n <= len(groups) {
-					if g := groups[n-1]; g.name != "" {
-						b.WriteString(`\k<` + g.name + `>`)
-					} else {
-						b.WriteString(`\k<` + strconv.Itoa(g.num) + `>`)
-					}
-					i = j - 1
-					continue
+				if g := groups[n-1]; g.name != "" {
+					b.WriteString(`\k<` + g.name + `>`)
+				} else {
+					b.WriteString(`\k<` + strconv.Itoa(g.num) + `>`)
 				}
+				i = j - 1
+				continue
 			}
 			b.WriteByte(c)
 			i++
@@ -665,5 +665,5 @@ func pyBackrefs(p string, groups []pyGroup) string {
 		}
 		b.WriteByte(c)
 	}
-	return b.String()
+	return b.String(), nil
 }

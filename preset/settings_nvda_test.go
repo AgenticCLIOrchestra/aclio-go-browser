@@ -164,6 +164,9 @@ func TestValidateNVDASettings(t *testing.T) {
 		"bad group": {func(s *NVDASettings) {
 			s.DefaultDictionary = []NVDASpeechDictEntry{{Pattern: "(a)", Replacement: `\2`, Type: NVDADictRegexp}}
 		}, "invalid group reference 2"},
+		"bad two-digit backref": {func(s *NVDASettings) {
+			s.DefaultDictionary = []NVDASpeechDictEntry{{Pattern: `(a)\12`, Type: NVDADictRegexp}}
+		}, "invalid group reference 12"},
 		"bad escape": {func(s *NVDASettings) {
 			s.DefaultDictionary = []NVDASpeechDictEntry{{Pattern: "a", Replacement: `\q`, Type: NVDADictRegexp}}
 		}, `bad escape \\q`},
