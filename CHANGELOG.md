@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - spoken as `speakTextInfo` with unit LINE and reason CARET: "blank" for an empty part, its leading white space as its indentation (an inference from unit LINE); pressed twice spelled in its language, three times with character descriptions; the cursor doesn't move
   - input help says NVDA's descriptions word for word ("Reads text from the beginning of the line up to the caret position. Pressing this key twice spells this text. Pressing three times spells this text using character descriptions.", and the other three)
 - Unchanged: VoiceOver, and NVDA+Up arrow and Numpad 8
-- `TestValidateNVDASettings`, `TestSettingKeysGlobalGestures`, `TestInputHelp` and `TestE2ENVDALinePartGestures` cover it
+  - a cut inside a link or button reads the cut part of its text with the field still announced (e.g. "Visit, same page, link, ex"); in a rich editor a caret inside a link counts the link's text before it
+- `TestValidateNVDASettings`, `TestSettingKeysGlobalGestures`, `TestInputHelp`, `TestE2ENVDALinePartGestures`, `TestE2ENVDALinePartInLink`, `TestE2ENVDALinePartRichLink` and `TestE2ENVDALinePartRichLinkNodes` cover it
 
 ## [0.294.0] - 2026-12-14
 
