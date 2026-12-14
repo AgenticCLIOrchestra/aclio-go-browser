@@ -226,11 +226,11 @@ type Preset struct {
     VoiceOverDialogTextOff bool // "Automatically speak text in dialog boxes" off: a dialog opening says only its focused control, not its title, "dialog" or message (on by default; medium-low confidence)
     VoiceOverNavigateBy preset.VoiceOverNavigateBy // Web > Navigation > "Navigate webpages by": "dom order" (default), "grouping items" (VO+ArrowRight / VO+ArrowLeft by paragraph-level groups read whole; low confidence)
     VoiceOverNavigateImages preset.VoiceOverNavigateImages // Web > Navigation > "Navigate Images": "with descriptions" (default), "never", "always"
-    VoiceOverWebAnnouncementsOff bool // "Enable Web Announcements" off: VoiceOver ignores live regions and ariaNotify (on by default, taken as VoiceOver's)
+    VoiceOverWebAnnouncementsOff bool // "Enable Web Announcements" off: VoiceOver ignores live regions and ariaNotify (on by default: Apple, "Web Announcements are turned on by default"; the Commands menu's "Toggle announcements for web region" silences one region or the page)
     VoiceOverRowColumnNumbersOff bool // "Speak column and row numbers" off: no "row R of N, column C of M" in a cell's speech (on by default)
     VoiceOverGroupTableItems bool // "When navigating web tables: Group items within" on: VO+ArrowRight / VO+ArrowLeft step over a table, said by its summary (off by default; VO+Command+= toggles it for the table the cursor is in)
     VoiceOverAlwaysAllowKeyboardNav bool // "Always allow keyboard commands to navigate websites" on: Quick Nav takes its keys in a widget that handles them too (off by default, low confidence: Quick Nav then leaves the arrows in a list box, grid, tree, menu, … and every key in a role="application" to the page)
-    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text
+    VoiceOverWebRotor []preset.VoiceOverRotorList // Web > Web Rotor: the rotor's lists, in order; nil is the default (Headings, Links, Form Controls, Tables, Landmarks, Window Spots, Web Spots, Articles); may add Visited Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text, Live Regions
     VoiceOverInitialPosition preset.VoiceOverInitialPosition // Navigation > "Initial position of VoiceOver cursor": "keyboard focused item" (default, low confidence), "first item in window"
     VoiceOverGrouping preset.VoiceOverGrouping // Navigation > "Grouping behavior": "standard" (default, low confidence), "bookend groups", "announce groups", "ignore groups" (no stop on a group; tables still need VO+Shift+ArrowDown)
     VoiceOverCursorTrackingOff bool // "Synchronize keyboard focus and VoiceOver cursor" off: each tab starts with cursor tracking off (on by default)
@@ -279,7 +279,7 @@ The two hear the same events, each in its own wording and order (see below), but
     chunk being read and a normal one after the chunks queued, as live regions. (With Chrome's UI Automation provider
     off, Chrome puts it in hidden live regions instead.)
   - **VoiceOver's "Enable Web Announcements"** (VoiceOver Utility's Web > Navigation, "Have VoiceOver speak automatic
-    updates on webpages, such as live scores or messages"): Apple doesn't state its default; it is taken as on. With
+    updates on webpages, such as live scores or messages"): on by default (Apple: "Web Announcements are turned on by default"). With
     `Preset.VoiceOverWebAnnouncementsOff` (`session.SetVoiceOverWebAnnouncements(b, false)`) VoiceOver says nothing
     for a live region's change or an `ariaNotify` call, cuts nothing off for them, and its Notifications menu (VO+N)
     doesn't list them. Chrome delivers the two differently, a live region as the native
@@ -287,6 +287,22 @@ The two hear the same events, each in its own wording and order (see below), but
     (see "VoiceOver's cut-off speech"), but Apple's wording covers both (medium confidence for `ariaNotify`). A
     busy region is still tracked meanwhile. The exception is a live `role="status"` under the VoiceOver cursor, which the
     cursor speaks (see "When status text changes under VoiceOver cursor"). NVDA speaks them as ever.
+  - **VoiceOver's "Toggle announcements for web region"** ([vo34654](https://support.apple.com/guide/voiceover/by-web-announcements-vo34654/mac),
+    [vo15627](https://support.apple.com/guide/voiceover/vo15627/mac)): "Turn off Enable Web Announcements to silence
+    announcements from a single area of a webpage or from the entire page." Apple binds no key to it (its web commands
+    table, vo27972); it is under Web in the Commands menu (VO+H+H, ArrowLeft to Web, type to filter, Return), as Apple's
+    "Commands Help > Web > Toggle announcements for web region". With the VoiceOver cursor on or in a live region
+    (`aria-live` polite or assertive, or role alert, status, log, marquee or timer) it silences that region for
+    VoiceOver; anywhere else ("leave the VoiceOver cursor on the web area") the whole page, `ariaNotify` included ("Some
+    web announcements are not associated with live regions, so you need to toggle announcements for the whole
+    webpage"). Running it again turns it back on ("Select the command again to re-enable it"). A silenced region (and
+    any region inside it) is as with the switch off, for it alone: nothing said, nothing cut off, nothing in VO+N, its
+    busy state still tracked. "VoiceOver remembers your choice for that website": for the session, by origin, the page
+    by origin alone and a region by its `id`, else its path of tags, so a reload or another page of the site keeps it.
+    Apple prints no words for it: VoiceOver says "Announcements off for region" / "Announcements on for region" (or
+    "for page"), low confidence, and the action's result says what was toggled. A status under the VoiceOver cursor, a
+    watched hot spot and Chrome's find bar count keep to the switch alone. NVDA speaks every region and `ariaNotify` call
+    as ever.
   - **Tooltips:** a `role="tooltip"` that appears isn't announced. NVDA reports a tooltip as it shows only for Windows'
     own tooltips (its `ToolTip` behaviour is for the `tooltips_class32` window class), and only with `reportTooltips`
     on, off by default. A tooltip that describes the focused element (`aria-describedby`) is read as its description.
@@ -2143,6 +2159,8 @@ kept in one table (`voCommandTable`), medium to low confidence.
   control VoiceOver interacts with takes), Find and Web (ArrowRight / ArrowLeft change category, saying it), each item
   its description and key ("Move to next item, Control-Option-Right Arrow"; a key pressed twice "Open the Window
   Chooser to access open windows and system dialogs, Control-Option-Fn-F2-F2", which Return runs as its second press).
+  A command Apple binds no key to, "Toggle announcements for web region" (Web), is listed by its description alone,
+  which Return runs.
   The keys that leave the browser are listed with Apple's descriptions too, under General and Navigation. While Quick
   Nav is on, a **Quick Nav** category follows General (Apple: "When Quick Nav is on, the Quick Nav arrow-key and
   single-key commands are included in the Commands menu"): with arrow-key Quick Nav the arrows, in Apple's words
@@ -3644,8 +3662,11 @@ does nothing. Everything below is spoken by VoiceOver alone.
   `Preset.VoiceOverWebRotor` (`session.SetVoiceOverWebRotor`) is the
   [Web Rotor pane](https://support.apple.com/guide/voiceover/cpvouwebrotor/mac) ("specify which items to include, and
   in what order"): the lists shown, in its order, of `preset.VoiceOverRotorListsAll`: the default ones and Visited
-  Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists and Static Text (each run of text; Apple
-  doesn't print the names: low to medium confidence). Every list included is shown, even with no item on the page; on an empty
+  Links, Images, Frames, Buttons, Text Fields, Checkboxes, Radio Groups, Lists, Static Text (each run of text; Apple
+  doesn't print the names: low to medium confidence) and Live Regions (the page's live regions, `aria-live` polite or
+  assertive or role alert, status, log, marquee or timer, each by its name, else its text, and its role word; Apple: "Live
+  Regions are one specific type of web announcement that you can access through the rotor in VoiceOver Utility".
+  Whether it is in the default list isn't documented, so it is left out: low confidence). Every list included is shown, even with no item on the page; on an empty
   one, VO+Command+ArrowDown / ArrowUp and Quick Nav find nothing there as on any list with no next item. It changes the rotor menus, VO+Command+arrows,
   arrow-key Quick Nav, VO+ArrowUp / ArrowDown, the webpage summary and VO+Shift+I; not single-key Quick Nav, the find commands, VO+Command+N
   / F or the window spots. NVDA's Elements List is separate and unchanged. An item is its name, then its role in VoiceOver's

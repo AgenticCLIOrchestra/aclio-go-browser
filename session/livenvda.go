@@ -54,11 +54,23 @@ type hyperChar struct {
 // region for an item VoiceOver says, "" for NVDA's alone. With VoiceOver's
 // "Enable Web Announcements" off (voAnnounces false) VoiceOver says none of
 // it, NVDA's entries alone, in the same order; the busy regions are kept
-// as with it on.
-func liveSaid(b liveBatch, busy []int, voAnnounces bool) (said []preset.Announcement, voPoliteness []string, _ []int) {
-	vo, busy := voiceOverLiveSpoken(b, busy)
+// as with it on. voSilenced, when not nil, reports whether VoiceOver's
+// "Toggle announcements for web region" silenced the region with that root
+// (voweb.go): VoiceOver leaves out that region's entries alone, NVDA's
+// staying as they are.
+func liveSaid(b liveBatch, busy []int, voAnnounces bool, voSilenced func(root int) bool) (said []preset.Announcement, voPoliteness []string, _ []int) {
+	vo, roots, busy := voiceOverLiveRegions(b, busy)
 	if !voAnnounces {
 		vo = nil
+	}
+	if voSilenced != nil && len(vo) > 0 {
+		kept := vo[:0:0]
+		for i, v := range vo {
+			if !voSilenced(roots[i]) {
+				kept = append(kept, v)
+			}
+		}
+		vo = kept
 	}
 	said, voPoliteness = liveMergeVO(vo, nvdaLiveSpoken(b))
 	return said, voPoliteness, busy

@@ -391,3 +391,131 @@ func TestE2EVoiceOverNavigateGroupingItems(t *testing.T) {
 		{"VO+ArrowRight", []string{"now."}},
 	})
 }
+
+// VoiceOver's "Toggle announcements for web region" (Commands menu, Web; no
+// key): with the VoiceOver cursor in one of two polite live regions it
+// silences that region alone for VoiceOver, remembered for the site across a
+// reload; run again it speaks it again. With the cursor elsewhere (a
+// heading) it silences the whole page, ariaNotify included. The rotor's Live
+// Regions list lists the regions and jumps to them. NVDA hears everything
+// all along.
+func TestE2EVoiceOverWebRegionAnnouncements(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Regions</title>
+<h1>Desk</h1>
+<div aria-live="polite" id="chat"><p>Welcome</p></div>
+<div aria-live="polite" class="ticker"><span>Start</span></div>
+<script>
+let n = 0;
+function update() {
+  n++;
+  document.getElementById('chat').insertAdjacentHTML('beforeend', '<p>Hi ' + n + '</p>');
+  setTimeout(() => { document.querySelector('.ticker span').textContent = 'Up ' + n; }, 50);
+}
+</script>`)
+	b := openAnnouncing(t, srv, "/")
+	SetVoiceOverHints(b, false)
+	SetVoiceOverWebRotor(b, []preset.VoiceOverRotorList{preset.VoiceOverRotorLiveRegions, preset.VoiceOverRotorHeadings})
+	// update runs the page's update(), n-th time, and checks what each
+	// reader said: NVDA both regions' updates always, VoiceOver those in vo.
+	update := func(what string, vo ...string) {
+		t.Helper()
+		nvda, said, _ := browseStep(t, b, js(`update()`))
+		v, nv := heardBoth(t, b, "", 1500*time.Millisecond)
+		said, nvda = append(said, v...), append(nvda, nv...)
+		var n string
+		if len(nvda) > 0 {
+			n = strings.TrimPrefix(nvda[len(nvda)-1], "Up ")
+		}
+		if want := []string{"Hi " + n, "Up " + n}; !reflect.DeepEqual(nvda, want) {
+			t.Errorf("%s: NVDA said %q, want %q", what, nvda, want)
+		}
+		var want []string
+		for _, x := range vo {
+			want = append(want, x+" "+n)
+		}
+		if !reflect.DeepEqual(said, want) && !(len(said) == 0 && len(want) == 0) {
+			t.Errorf("%s: VoiceOver said %q, want %q", what, said, want)
+		}
+	}
+	// toggle runs the command from the Commands menu (VO+H+H, the Web
+	// category, Return) and gives its result.
+	toggle := func(say string) string {
+		t.Helper()
+		browseStep(t, b, press("VO+H+H"))
+		if _, vo, _ := browseStep(t, b, press("ArrowLeft")); len(vo) == 0 || vo[0] != "Web" {
+			t.Fatalf("the Commands menu's last category: VoiceOver %q, want Web", vo)
+		}
+		if _, vo, _ := browseStep(t, b, typeKeys("toggle announcements")); !reflect.DeepEqual(vo, []string{"Toggle announcements for web region"}) {
+			t.Errorf("filtered to the command: VoiceOver %q", vo)
+		}
+		_, vo, results := browseStep(t, b, press("Enter"))
+		if !reflect.DeepEqual(vo, []string{say}) {
+			t.Errorf("the command: VoiceOver said %q, want %q", vo, say)
+		}
+		return strings.Join(results, " ")
+	}
+	// toChat moves the VoiceOver cursor to the chat region with the rotor's
+	// Live Regions list.
+	toChat := func() {
+		t.Helper()
+		if _, vo, _ := browseStep(t, b, press("VO+U")); len(vo) != 2 || vo[0] != "Live Regions menu" || !strings.HasPrefix(vo[1], "Welcome") {
+			t.Errorf("VO+U: VoiceOver %q, want the Live Regions list on the chat", vo)
+		}
+		browseStep(t, b, press("Enter"))
+	}
+
+	update("both on", "Hi", "Up")
+	// The Live Regions list has both regions, by their text; Return jumps.
+	if _, vo, _ := browseStep(t, b, press("VO+U")); len(vo) != 2 || vo[0] != "Live Regions menu" || vo[1] != "Welcome Hi 1" {
+		t.Errorf("VO+U: VoiceOver %q", vo)
+	}
+	if _, vo, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(vo, []string{"Up 1"}) {
+		t.Errorf("the Live Regions list's second item: VoiceOver %q", vo)
+	}
+	if _, vo, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(vo, []string{"Up 1"}) {
+		t.Errorf("jumping to the ticker: VoiceOver %q", vo)
+	}
+	toChat()
+	if res := toggle("Announcements off for region"); !strings.Contains(res, "turned announcements off for the live region") || !strings.Contains(res, "#chat") {
+		t.Errorf("the command's result %q, want the chat region silenced", res)
+	}
+	update("chat off", "Up")
+	b.announcer.mu.Lock()
+	notes := slices.Clone(b.announcer.vo.notifications)
+	b.announcer.mu.Unlock()
+	if slices.Contains(notes, "Hi 2") || !slices.Contains(notes, "Up 2") {
+		t.Errorf("VO-N lists %q, want the ticker's and not the silenced chat's", notes)
+	}
+
+	// Remembered for the site: the reloaded page's chat is still silent.
+	browseStep(t, b, goTo(srv.URL+"/"), nvdaMode(action.NVDAModeFocus))
+	TakeAnnouncements(b)
+	update("chat off, reloaded", "Up")
+
+	// Run again in the chat: it speaks again.
+	toChat()
+	if res := toggle("Announcements on for region"); !strings.Contains(res, "turned announcements back on for the live region") {
+		t.Errorf("the command again: %q", res)
+	}
+	update("chat on again", "Hi", "Up")
+
+	// On the heading, outside any region: the whole page, ariaNotify too.
+	browseStep(t, b, press("VO+Command+Shift+H"))
+	if res := toggle("Announcements off for page"); !strings.Contains(res, "turned announcements off for the whole page") {
+		t.Errorf("the command on the heading: %q", res)
+	}
+	update("page off")
+	if v, err := b.active.Evaluate(`() => typeof document.ariaNotify`); err == nil && v == "function" {
+		nvda, vo, _ := browseStep(t, b, js(`document.ariaNotify('Saved')`))
+		v, n := heardBoth(t, b, "", time.Second)
+		vo, nvda = append(vo, v...), append(nvda, n...)
+		if len(vo) != 0 || !reflect.DeepEqual(nvda, []string{"Saved"}) {
+			t.Errorf("ariaNotify with the page off: VoiceOver %q, NVDA %q, want NVDA's alone", vo, nvda)
+		}
+	}
+	if res := toggle("Announcements on for page"); !strings.Contains(res, "turned announcements back on for the whole page") {
+		t.Errorf("the command on the heading again: %q", res)
+	}
+	update("page on", "Hi", "Up")
+}

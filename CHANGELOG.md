@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.296.0] - 2026-12-14
+
+### Added
+- VoiceOver's "Toggle announcements for web region" (Apple, https://support.apple.com/guide/voiceover/by-web-announcements-vo34654/mac and https://support.apple.com/guide/voiceover/vo15627/mac: "Turn off Enable Web Announcements to silence announcements from a single area of a webpage or from the entire page"). Apple binds no key to it (https://support.apple.com/guide/voiceover/vo27972/mac), so it is in the Commands menu's Web category (VO+H+H), listed by its description alone, and Return runs it:
+  - with the VoiceOver cursor on or in a live region (`aria-live` polite or assertive, or role alert, status, log, marquee or timer) it silences that region for VoiceOver; anywhere else ("leave the VoiceOver cursor on the web area") the whole page, `ariaNotify` included ("Some web announcements are not associated with live regions"). Run again, it turns it back on ("Select the command again to re-enable it")
+  - a silenced region (and any region inside it) is as with "Enable Web Announcements" off, for it alone: VoiceOver says nothing for it, cuts nothing off and VO+N doesn't list it; busy regions are still tracked
+  - "VoiceOver remembers your choice for that website": for the session, by origin; the page by origin alone, a region by its `id`, else its path of tags, so a reload or another page of the site keeps it
+  - Apple prints no words for it: VoiceOver says "Announcements off for region" / "on" (or "for page"), low confidence, in `voWords`; the action's result says what was toggled
+  - a status under the VoiceOver cursor, a watched hot spot and Chrome's find bar count keep to the global switch alone
+- The Web Rotor's "Live Regions" list (`preset.VoiceOverRotorLiveRegions`, chosen with `Preset.VoiceOverWebRotor`): the page's live regions, each by its name, else its text, and its role word; Return jumps to one. Apple: "Live Regions are one specific type of web announcement that you can access through the rotor in VoiceOver Utility". Whether it is in the default list isn't documented, so the default is unchanged (low confidence)
+- The agent's guide tells it about the command and that its result says what was silenced
+- Unchanged: NVDA, which speaks every live region and `ariaNotify` call as before
+- `TestVoiceOverLiveSpoken`, `TestWebOrigin`, `TestVoiceOverKeys`, `TestVoRotorEnabled` and the new `TestE2EVoiceOverWebRegionAnnouncements` cover it
+
+### Changed
+- "Enable Web Announcements" is on by default as Apple states ("Web Announcements are turned on by default"); the docs (`session/voweb.go`, `preset.Preset`, README) said Apple gave no default
+
 ## [0.295.1] - 2026-12-14
 
 ### Fixed
@@ -3773,6 +3790,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.296.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.295.1...v0.296.0
 [0.295.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.295.0...v0.295.1
 [0.295.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.294.0...v0.295.0
 [0.294.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.3...v0.294.0

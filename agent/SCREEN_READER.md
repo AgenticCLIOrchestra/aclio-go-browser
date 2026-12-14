@@ -464,7 +464,16 @@ menu, VO+Shift+F its Find Commands menu (the VO+Command+letter find commands)
 and VO+N its Notifications menu (the notification banners still shown, then
 recent live announcements, newest first).
 In these menus ArrowUp / ArrowDown move, typing filters, Return runs the
-command or reads the notification again and Escape closes. VO+Semicolon locks
+command or reads the notification again and Escape closes. The Commands
+menu's Web category (ArrowLeft from its first category) has "Toggle
+announcements for web region", which has no key: with the VoiceOver cursor in
+a live region (aria-live, or role alert, status, log, marquee or timer; the
+rotor's Live Regions list, when your prompt says the rotor has it, jumps to
+one) it silences that region for VoiceOver alone, elsewhere the whole page,
+ariaNotify included; again, it turns it back on. VoiceOver remembers it for
+the site, across reloads, and the action's result says what it silenced. NVDA
+still speaks everything, so a live update NVDA says and VoiceOver doesn't may
+be a region you silenced. VO+Semicolon locks
 the VO key ("VO lock on"): every key is then a VO key until VO+Semicolon
 again. While any of these is on, keys reach neither the page nor NVDA.
 

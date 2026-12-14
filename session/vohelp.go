@@ -234,6 +234,9 @@ var voCommandTable = slices.Concat([]voCommand{
 	{"VO+Command+=", "Web", "Turn table item grouping on or off"},
 	{"VO+Command+PageDown", "Web", "Read the next sentence"},
 	{"VO+Command+PageUp", "Web", "Read the previous sentence"},
+	// No key: Apple binds none (vo27972); the Commands menu runs it
+	// (voweb.go's voToggleWebRegion).
+	{"", "Web", voToggleRegionDesc},
 })
 
 // voHotSpotCommands are the hot spot number keys' commands (cpvokys04,
@@ -614,8 +617,12 @@ func voOpenMenu(a *announcer, kind voMenuKind, name string, lists []voList, abou
 }
 
 // voCommandItem is command c as a menu item: its description, then its key
-// as VoiceOver names it.
+// as VoiceOver names it; a command with no key (Toggle announcements for web
+// region) by its description alone.
 func voCommandItem(c voCommand) voItem {
+	if c.key == "" {
+		return voItem{text: c.desc, name: c.desc}
+	}
 	name := voKeyName(parseKey(c.key))
 	name = voPressedName(name, c.key) // pressed twice: "Control-Option-H-H"
 	if arrowChord(c.key) != "" {
@@ -746,6 +753,9 @@ func voRunMenuItem(a *announcer, m *voMenu, what string) (string, error) {
 	if m.kind == voNotificationsMenu {
 		sayVO(a, it.text)
 		return what + " closed and VoiceOver read the notification again.", nil
+	}
+	if it.key == "" && it.name == voToggleRegionDesc {
+		return fmt.Sprintf("%s closed and VoiceOver ran %s (it has no key): %s", what, it.name, voToggleWebRegion(a)), nil
 	}
 	var msg *string
 	var err error

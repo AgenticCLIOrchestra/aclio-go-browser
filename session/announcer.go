@@ -102,6 +102,10 @@ type announcer struct {
 	// voWeb are VoiceOver's Web > Navigation and Web Rotor settings, as the
 	// preset set them (voweb.go).
 	voWeb voWebSettings
+	// voQuiet are the sites, by origin, where VoiceOver's "Toggle
+	// announcements for web region" silenced a region or the whole page,
+	// for the session (voweb.go).
+	voQuiet map[string]*voQuietSite
 	// voNav are VoiceOver's Navigation settings, as the preset set them
 	// (vonav.go); voTab is set while the action is a Tab key press, for
 	// "Automatically interact when using tab key" (voTabInteract).
@@ -331,6 +335,34 @@ const announcerJS = `(() => {
     }
     return null;
   };
+  // The live regions VoiceOver's "Toggle announcements for web region"
+  // silences (voweb.go): an element with aria-live polite or assertive, or
+  // a live role (alert, status, log, marquee, timer). regionKey names one so
+  // that the choice is remembered for the site: its id, else its path of
+  // tags from the root, each by its place among its siblings of that tag.
+  const LIVE_ROLES = ['alert', 'status', 'log', 'marquee', 'timer'];
+  const liveArea = (el) => {
+    const live = (el.getAttribute('aria-live') || '').trim().toLowerCase();
+    return live === 'polite' || live === 'assertive' || LIVE_ROLES.includes(roleOf(el));
+  };
+  const regionKey = (el) => {
+    if (el.id) return '#' + el.id;
+    const parts = [];
+    for (let x = el; x && x.nodeType === 1; x = x.parentElement) {
+      let i = 1;
+      for (let s = x.previousElementSibling; s; s = s.previousElementSibling) if (s.tagName === x.tagName) i++;
+      parts.unshift(x.tagName.toLowerCase() + ':nth-of-type(' + i + ')');
+    }
+    return parts.join(' > ');
+  };
+  // regionAt is the live region n is on or in (liveArea): its key and role,
+  // "" for none, with the document's URL.
+  const regionAt = (n) => {
+    for (let el = elOf(n); el; el = el.parentElement) {
+      if (liveArea(el)) return { key: regionKey(el), role: roleOf(el), url: document.URL };
+    }
+    return { key: '', role: '', url: document.URL };
+  };
   // hidden: n isn't rendered, or is left out of the accessibility tree.
   const hidden = (n) => {
     const el = elOf(n);
@@ -389,7 +421,8 @@ const announcerJS = `(() => {
   // records removed (detached, so with no styles); the ancestors of all
   // those, and of the focused element (attributes alone, "partial"); and the
   // records' other nodes. Each element has its attributes that matter to the
-  // rules (BATCH_ATTRS), its tag, editability, focusability, and, while
+  // rules (BATCH_ATTRS), its tag, editability, focusability, its key when it
+  // has aria-live or a live role (regionKey), and, while
   // attached, its computed display and visibility, whether it is rendered
   // (checkVisibility) and whether it is a modal dialog (:modal); each text
   // node its data. Old text and attribute values are in the records; beside
@@ -471,6 +504,7 @@ const announcerJS = `(() => {
         for (const a of BATCH_ATTRS) if (n.hasAttribute(a)) x.attrs[a] = n.getAttribute(a);
         x.editable = n.isContentEditable;
         x.focusable = n.matches(FOCUSABLE) && !n.matches(':disabled');
+        if (n.isConnected && (n.hasAttribute('aria-live') || LIVE_ROLES.includes(roleOf(n)))) x.key = regionKey(n);
         if (n.isConnected) {
           const s = getComputedStyle(n);
           x.display = s.display;
@@ -821,6 +855,9 @@ const announcerJS = `(() => {
   window.__aclioAnnouncer = {
     q,
     now: record,
+    // regionAt is the live region a node is on or in, for VoiceOver's
+    // "Toggle announcements for web region" (voweb.go).
+    regionAt,
     // peek is the time of the first entry, undefined when there is none.
     peek: () => (q.length ? q[0].t : undefined),
     // onlyNVDA reports whether the entry next() handed over last is a focus
@@ -1093,7 +1130,7 @@ func processLocked(a *announcer) {
 					for _, al := range nvdaLiveAlerts(lb) {
 						sayAlertNVDA(a, src, al)
 					}
-					said, voPoliteness, busy := liveSaid(lb, a.busyRegions[lb.Doc], voWebAnnouncements(a))
+					said, voPoliteness, busy := liveSaid(lb, a.busyRegions[lb.Doc], voWebAnnouncements(a), func(root int) bool { return voRegionSilenced(a, lb, root) })
 					voLiveLangs(a, lb, said) // the language VoiceOver reads each in (volanguage.go)
 					if a.busyRegions == nil {
 						a.busyRegions = map[string][]int{}

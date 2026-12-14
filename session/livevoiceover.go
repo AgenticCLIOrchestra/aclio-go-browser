@@ -39,6 +39,14 @@ type voUnit struct {
 // are those from the document's batches before, in the order first
 // remembered.
 func voiceOverLiveSpoken(b liveBatch, busy []int) ([]liveSpoken, []int) {
+	out, _, busy := voiceOverLiveRegions(b, busy)
+	return out, busy
+}
+
+// voiceOverLiveRegions is voiceOverLiveSpoken with, entry for entry, the
+// root of the region that speaks it (or of the alert inserted), for
+// VoiceOver's per-region silence (voweb.go).
+func voiceOverLiveRegions(b liveBatch, busy []int) ([]liveSpoken, []int, []int) {
 	busy = slices.Clone(busy)
 	remember := func(root int) {
 		if !slices.Contains(busy, root) {
@@ -46,9 +54,11 @@ func voiceOverLiveSpoken(b liveBatch, busy []int) ([]liveSpoken, []int) {
 		}
 	}
 	var out []liveSpoken
+	var roots []int
 	say := func(root int, politeness, raw string) {
 		if text := liveNorm(raw); text != "" && !voPruned(b, root) {
 			out = append(out, liveSpoken{Politeness: politeness, Text: liveCap(text), Lang: liveLangOf(b, root)})
+			roots = append(roots, root)
 		}
 	}
 	// sayInserted speaks the alerts inserted (or revealed) with n: n itself
@@ -231,7 +241,7 @@ func voiceOverLiveSpoken(b liveBatch, busy []int) ([]liveSpoken, []int) {
 			say(u.region.Root, u.region.Politeness, strings.Join(u.pieces, " "))
 		}
 	}
-	return out, busy
+	return out, roots, busy
 }
 
 // voAtomic is the element VoiceOver speaks whole for a change at node n in

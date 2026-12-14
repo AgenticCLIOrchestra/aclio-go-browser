@@ -366,12 +366,16 @@ func muteVoiceOverSounds(items []preset.Announcement) []preset.Announcement {
 // setting includes it, even with no item on the page (VoiceOver's "No items
 // in, Articles menu."). match is given a buffer node's field; text
 // lists the page's runs of text instead (Static Text). spots adds the web
-// spots the user created to the items match finds (voRotor).
+// spots the user created to the items match finds (voRotor). node, when
+// set, matches buffer nodes in match's place, each listed as item says it
+// (Live Regions).
 type voRotorList struct {
 	name  preset.VoiceOverRotorList
 	match func(preset.BrowseField) bool
 	text  bool
 	spots voRotorSpots
+	node  func(buf *vbuf, n int) bool
+	item  func(a *announcer, buf *vbuf, n int) voItem
 }
 
 // voRotorSpots is how a rotor list holds the web spots the user created
@@ -422,6 +426,57 @@ var voRotorLists = map[preset.VoiceOverRotorList]voRotorList{
 	preset.VoiceOverRotorRadioGroups:  {name: preset.VoiceOverRotorRadioGroups, match: roleIn("radiogroup")},
 	preset.VoiceOverRotorLists:        {name: preset.VoiceOverRotorLists, match: voIsList},
 	preset.VoiceOverRotorStaticText:   {name: preset.VoiceOverRotorStaticText, text: true},
+	preset.VoiceOverRotorLiveRegions:  {name: preset.VoiceOverRotorLiveRegions, node: voLiveRegionNode, item: voLiveRegionItem},
+}
+
+// voLiveRoles are the roles that make an element a live region for the
+// rotor's Live Regions list (and "Toggle announcements for web region",
+// announcerJS's liveArea), aria-live polite or assertive making any other
+// one.
+var voLiveRoles = map[string]bool{"alert": true, "status": true, "log": true, "marquee": true, "timer": true}
+
+// voLiveRegionNode reports whether buffer node n is a live region's root:
+// a live role (voLiveRoles), or Chromium's live status polite or assertive
+// on the node with no live region root above it (the "root" property only
+// a node inside a region has).
+func voLiveRegionNode(buf *vbuf, n int) bool {
+	vn := buf.nodes[n]
+	if voLiveRoles[vn.field.Role] {
+		return true
+	}
+	live, _ := axString(vn.ax, "live")
+	if live != "polite" && live != "assertive" {
+		return false
+	}
+	for _, p := range vn.ax.Properties {
+		if p.Name == "root" {
+			for _, r := range p.Value.RelatedNodes {
+				if r.BackendDOMNodeID != 0 && r.BackendDOMNodeID != vn.ax.BackendNodeID {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
+
+// voLiveRegionItem is live region n as the rotor's Live Regions list says
+// it: its name, else its text, and its role word, as VoiceOver says an item
+// (low confidence: Apple prints no words for the list).
+func voLiveRegionItem(a *announcer, buf *vbuf, n int) voItem {
+	f := buf.nodes[n].field
+	if f.Name == "" {
+		var words []string
+		for _, m := range buf.order {
+			if m != n && buf.nodes[m].internal == "StaticText" && buf.isInside(m, n) {
+				if t := voNodeText(buf, m); t != "" {
+					words = append(words, t)
+				}
+			}
+		}
+		f.Name = strings.Join(words, " ")
+	}
+	return voItem{node: n, text: preset.VoiceOverItemWith(a.lang, f, voOptions(a)), name: f.Name}
 }
 
 // voGraphic matches Chromium's graphic search key (IsImageOrVideo): images and
@@ -1365,6 +1420,12 @@ func voRotorGather(a *announcer, buf *vbuf, def voRotorList) voList {
 			if buf.nodes[n].internal == "StaticText" && voStop(buf, n) {
 				t := voNodeText(buf, n)
 				l.items = append(l.items, voItem{node: n, text: t, name: t})
+			}
+			continue
+		}
+		if def.node != nil {
+			if def.node(buf, n) {
+				l.items = append(l.items, def.item(a, buf, n))
 			}
 			continue
 		}
@@ -5009,6 +5070,13 @@ var voWords = map[string]string{
 	// words for it).
 	"groupTablesOn":  "Table item grouping on",
 	"groupTablesOff": "Table item grouping off",
+
+	// "Toggle announcements for web region" (voweb.go; low confidence: Apple
+	// prints no words for it, and VoiceOver may say nothing).
+	"regionAnnouncementsOff": "Announcements off for region",
+	"regionAnnouncementsOn":  "Announcements on for region",
+	"pageAnnouncementsOff":   "Announcements off for page",
+	"pageAnnouncementsOn":    "Announcements on for page",
 
 	// "When number of rows change under VoiceOver cursor" at Speak Update
 	// (vocursorchange.go): the change, "5 rows added", "2 rows removed"

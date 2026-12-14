@@ -81,6 +81,10 @@ type liveNode struct {
 	Focusable bool `json:"focusable"` // natively or by tabindex, and not disabled
 	Visible   bool `json:"visible"`
 	Modal     bool `json:"modal"`
+	// Key names an element with aria-live or a live role on its site, as
+	// VoiceOver remembers a region it silenced (announcerJS's regionKey: its
+	// id, else its path of tags); "" for any other.
+	Key string `json:"key"`
 }
 
 // decodeLiveBatch decodes a batch from the JSON the page queued.

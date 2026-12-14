@@ -28,8 +28,29 @@ import (
 //     them. The busy regions are still tracked, so turning it on mid-way
 //     can't speak a stale region. A live role="status" under the VoiceOver
 //     cursor ("When status text changes under VoiceOver cursor", a separate
-//     setting) is then spoken by the cursor, as nothing else says it. Apple
-//     doesn't state the default; it is taken to be on.
+//     setting) is then spoken by the cursor, as nothing else says it. On by
+//     default: Apple (vo34654) says "Web Announcements are turned on by
+//     default."
+//   - Toggle announcements for web region (Commands Help > Web; Apple,
+//     vo34654 and vo15627, binds no key to it: the Commands menu, VO-H-H,
+//     runs it): "Turn off Enable Web Announcements to silence announcements
+//     from a single area of a webpage or from the entire page". With the
+//     VoiceOver cursor on or in a live region (aria-live polite or
+//     assertive, or role alert, status, log, marquee or timer) it silences
+//     that region, else ("leave the VoiceOver cursor on the web area") the
+//     whole page, ariaNotify included ("Some web announcements are not
+//     associated with live regions, so you need to toggle announcements for
+//     the whole webpage"); run again, it turns them on ("Select the command
+//     again to re-enable it"). A silenced region (and any region inside it)
+//     is as with the switch off, for that region alone: VoiceOver says
+//     nothing for it, cuts nothing off, VO-N doesn't list it, and its busy
+//     state is still tracked. "VoiceOver remembers your choice for that
+//     website": for the session, by origin (voQuiet), the page by origin
+//     alone and a region by its id, else its path of tags
+//     (announcerJS's regionKey), so a reload or another page of the site
+//     keeps it. Apple prints no words for the toggle: VoiceOver's here
+//     (voWords) are low confidence. The status under the VoiceOver cursor,
+//     hot spots and Chrome's find bar keep to the switch alone.
 //   - Speak column and row numbers (on by default): with it off, a table
 //     cell's speech, on focus and from the VoiceOver cursor, leaves out "row
 //     R of N, column C of M" (preset.VoiceOverOptions); VO+Shift+T still
@@ -71,7 +92,9 @@ import (
 //     Quick Nav takes them as anywhere else. VO keys, and two arrows
 //     together, are VoiceOver's either way.
 //
-// NVDA hears none of it: a key Quick Nav leaves reaches it as any other.
+// NVDA hears none of it: a key Quick Nav leaves reaches it as any other, and
+// it speaks every live region and ariaNotify call whatever VoiceOver
+// silenced.
 //
 // Web > Web Rotor (https://support.apple.com/guide/voiceover/cpvouwebrotor/mac,
 // preset.Preset's VoiceOverWebRotor) chooses the rotor's lists and their
@@ -123,6 +146,145 @@ func voAnnounce(a *announcer, fe, prev *preset.FocusedElement) []string {
 // voWebAnnouncements reports whether a's VoiceOver speaks web announcements
 // (live regions, ariaNotify).
 func voWebAnnouncements(a *announcer) bool { return !voWebOf(a).announcementsOff }
+
+// voToggleRegionDesc is "Toggle announcements for web region", Apple's name
+// for the command (Commands Help > Web), which has no key.
+const voToggleRegionDesc = "Toggle announcements for web region"
+
+// voQuietSite is what "Toggle announcements for web region" silenced on a
+// site: the whole page, and regions by their key (announcerJS's regionKey).
+type voQuietSite struct {
+	page    bool
+	regions map[string]bool
+}
+
+// webOrigin is the site of URL u, as VoiceOver remembers a silenced region
+// or page for it: its scheme and host (with port) for a URL with a host,
+// "file://" for a file, else u without its fragment.
+func webOrigin(u string) string {
+	p, err := url.Parse(u)
+	if err != nil || p.Scheme == "" {
+		return u
+	}
+	if p.Host != "" {
+		return strings.ToLower(p.Scheme + "://" + p.Host)
+	}
+	if p.Scheme == "file" {
+		return "file://"
+	}
+	return voURLNoFragment(u)
+}
+
+// voPageSilenced reports whether "Toggle announcements for web region"
+// silenced the whole page for the site of a's page: VoiceOver then says no
+// live region and no ariaNotify call there.
+func voPageSilenced(a *announcer) bool {
+	if a == nil || a.page == nil || len(a.voQuiet) == 0 {
+		return false
+	}
+	s := a.voQuiet[webOrigin(a.page.URL())]
+	return s != nil && s.page
+}
+
+// voRegionSilenced reports whether VoiceOver leaves out what the live region
+// with root (a node of batch b) says: the page is silenced, or the region,
+// or one around it, is on b's document's site.
+func voRegionSilenced(a *announcer, b liveBatch, root int) bool {
+	if a == nil || len(a.voQuiet) == 0 {
+		return false
+	}
+	if voPageSilenced(a) {
+		return true
+	}
+	s := a.voQuiet[webOrigin(b.DocLang.URL)]
+	if s == nil || len(s.regions) == 0 {
+		return false
+	}
+	for el := root; el != 0; el = b.Nodes[el].Parent {
+		if k := b.Nodes[el].Key; k != "" && s.regions[k] {
+			return true
+		}
+	}
+	return false
+}
+
+// voVoiceOverNotifies reports whether a's VoiceOver speaks an ariaNotify
+// call: its web announcements are on, and the page isn't silenced.
+func voVoiceOverNotifies(a *announcer) bool {
+	return voWebAnnouncements(a) && !voPageSilenced(a)
+}
+
+// voRegionAtJS is the live region the node it is called on is on or in, its
+// key, role and document's URL (announcerJS's regionAt); null with no
+// announcer.
+const voRegionAtJS = `function () {
+  const an = window.__aclioAnnouncer;
+  return an && an.regionAt ? an.regionAt(this) : null;
+}`
+
+// voToggleWebRegion runs "Toggle announcements for web region", with a's
+// lock held: with the VoiceOver cursor on or in a live region it silences
+// that region on its site, or turns it on again; anywhere else the whole
+// page, ariaNotify included. It says VoiceOver's words (low confidence)
+// and gives back what to report.
+func voToggleWebRegion(a *announcer) string {
+	if a.page == nil {
+		return "There is no page: VoiceOver's Toggle announcements for web region did nothing."
+	}
+	var r struct {
+		Key  string `json:"key"`
+		Role string `json:"role"`
+		URL  string `json:"url"`
+	}
+	if id := voCursorBackend(a); id != 0 {
+		if err := voCallBackendInto(a, id, voRegionAtJS, &r); err != nil {
+			r.Key = "" // the item is gone: the cursor is on the page
+		}
+	}
+	if a.voQuiet == nil {
+		a.voQuiet = map[string]*voQuietSite{}
+	}
+	site := func(origin string) *voQuietSite {
+		s := a.voQuiet[origin]
+		if s == nil {
+			s = &voQuietSite{}
+			a.voQuiet[origin] = s
+		}
+		return s
+	}
+	note := " NVDA is unaffected: it still speaks every live region and ariaNotify call."
+	if !voWebAnnouncements(a) {
+		note += ` VoiceOver's "Enable Web Announcements" is off anyway, so it says none of them until that is on.`
+	}
+	if r.Key != "" {
+		origin := webOrigin(r.URL)
+		s := site(origin)
+		what := "live region"
+		if r.Role != "" {
+			what = fmt.Sprintf("live region (role %s)", r.Role)
+		}
+		if s.regions[r.Key] {
+			delete(s.regions, r.Key)
+			sayVOOwn(a, voWords["regionAnnouncementsOn"])
+			return fmt.Sprintf("VoiceOver turned announcements back on for the %s the VoiceOver cursor is in (%s, on %s): VoiceOver speaks its changes again.%s", what, r.Key, origin, note)
+		}
+		if s.regions == nil {
+			s.regions = map[string]bool{}
+		}
+		s.regions[r.Key] = true
+		sayVOOwn(a, voWords["regionAnnouncementsOff"])
+		return fmt.Sprintf("VoiceOver turned announcements off for the %s the VoiceOver cursor is in (%s, on %s): VoiceOver says nothing for its changes (or for a region inside it), cuts nothing off for them and VO+N doesn't list them; other regions and ariaNotify are spoken as before. VoiceOver remembers this for the site, across reloads and its other pages; run the command again with the cursor in the region to turn it back on.%s", what, r.Key, origin, note)
+	}
+	origin := webOrigin(a.page.URL())
+	s := site(origin)
+	s.page = !s.page
+	if !s.page {
+		sayVOOwn(a, voWords["pageAnnouncementsOn"])
+		return fmt.Sprintf("The VoiceOver cursor isn't in a live region, so VoiceOver turned announcements back on for the whole page (%s): it speaks its live regions and ariaNotify calls again (except regions silenced on their own).%s", origin, note)
+	}
+	sayVOOwn(a, voWords["pageAnnouncementsOff"])
+	return fmt.Sprintf("The VoiceOver cursor isn't in a live region, so VoiceOver turned announcements off for the whole page (%s): it says nothing for any live region or ariaNotify call there, cuts nothing off for them and VO+N doesn't list them. VoiceOver remembers this for the site, across reloads and its other pages; run the command again outside a live region to turn them back on.%s", origin, note)
+}
 
 // setVoiceOverWeb changes b's VoiceOver Web settings with set, on its
 // announcer too.
