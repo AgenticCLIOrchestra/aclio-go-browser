@@ -146,3 +146,44 @@ func voEchoInText(a *announcer, echo []string, texts ...string) []string {
 	}
 	return voInLang("", echo, isText)
 }
+
+// voMenuItemSaid is m's selected item as VoiceOver says it, its name (the
+// page's text) with the substitutions made in it, the role words after it
+// as they were. Menus of VoiceOver's own wording and its system choosers
+// are left as they are.
+func voMenuItemSaid(a *announcer, m *voMenu) string {
+	text := voSelected(m)
+	if text == "" || a == nil || m.kind == voHelpMenu || m.kind == voCommandsMenu || m.kind == voFindCommandsMenu || m.system || m.verbosity || m.actions != nil {
+		return text
+	}
+	if !voPronounces(a.voText) {
+		return text
+	}
+	name := m.lists[m.list].items[m.shown[m.sel]].name
+	rest, ok := strings.CutPrefix(text, name)
+	if name == "" || !ok {
+		return text
+	}
+	return voPronounce(name, a.voText.pronunciations) + rest
+}
+
+// voMenuSpeech is voRotorMenuSpeech with the selected item's name pronounced.
+func voMenuSpeech(a *announcer, m *voMenu) []string {
+	out := voRotorMenuSpeech(m)
+	if m.sel >= 0 {
+		out[1] = voMenuItemSaid(a, m)
+	}
+	return out
+}
+
+// voItemSaid is it's text with the substitutions made in its name.
+func voItemSaid(a *announcer, it voItem) string {
+	if a == nil || !voPronounces(a.voText) || it.name == "" {
+		return it.text
+	}
+	rest, ok := strings.CutPrefix(it.text, it.name)
+	if !ok {
+		return it.text
+	}
+	return voPronounce(it.name, a.voText.pronunciations) + rest
+}

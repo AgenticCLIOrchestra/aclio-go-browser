@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -75,5 +76,22 @@ func TestE2EVoiceOverPronunciation(t *testing.T) {
 	browseStep(t, b, press("VO+Shift+Home"))
 	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Read the FAQ ampersand heading tips. Heading out?"}) {
 		t.Errorf("none: NVDA %q, VoiceOver %q", nvda, vo)
+	}
+}
+
+// TestE2EVoiceOverPronunciationNavigation: the substitutions apply however the
+// VoiceOver cursor reaches an item, by a rotor jump or from the rotor's lists.
+func TestE2EVoiceOverPronunciationNavigation(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Help</title>
+<h1>FAQ</h1>
+<p>Text.</p>`), "/")
+	SetVoiceOverPronunciations(b, []preset.VoiceOverPronunciation{{Text: "FAQ", Substitution: "frequently asked questions"}})
+	for _, key := range []string{"VO+Command+Shift+H", "VO+U"} {
+		nvda, vo, _ := browseStep(t, b, press(key))
+		if len(nvda) != 0 || !strings.Contains(strings.Join(vo, " "), "frequently asked questions") || strings.Contains(strings.Join(vo, " "), "FAQ") {
+			t.Errorf("%s: NVDA %q, VoiceOver %q, want the heading as \"frequently asked questions\"", key, nvda, vo)
+		}
+		browseStep(t, b, press("Escape"))
 	}
 }

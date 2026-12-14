@@ -384,3 +384,30 @@ func voLiveLangs(a *announcer, b liveBatch, said []preset.Announcement) {
 		said[i].VoiceOverLang = doc
 	}
 }
+
+// voPageItems marks, in items (what VoiceOver says of buffer node n), the
+// ones that are n's name or text as the page's text, in n's language, as
+// voItemInLang does for the tree.
+func voPageItems(a *announcer, buf *vbuf, n int, items ...string) []string {
+	if !voMarksText(a) {
+		return items
+	}
+	texts := map[string]bool{}
+	add := func(s string) {
+		if s = strings.TrimSpace(s); s != "" {
+			texts[s] = true
+		}
+	}
+	add(voNodeText(buf, n))
+	add(buf.nodes[n].field.Name)
+	add(buf.nodes[n].field.Content)
+	isText := func(s string) bool { return texts[strings.TrimSpace(s)] }
+	if !slices.ContainsFunc(items, isText) {
+		return items
+	}
+	lang := ""
+	if voDetectsLanguages(a) {
+		lang = voBackendLang(a, buf.nodes[n].ax.BackendNodeID)
+	}
+	return voInLang(lang, items, isText)
+}

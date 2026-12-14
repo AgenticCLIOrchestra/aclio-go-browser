@@ -834,7 +834,7 @@ func voKeyCommand(a *announcer, k key) (bool, *string, error) {
 		m := &voMenu{buf: buf, url: a.page.URL(), lists: lists, list: voRotorIndex(a, lists)}
 		a.vo.menu = m
 		voFilter(m)
-		sayVO(a, voRotorMenuSpeech(m)...)
+		sayVO(a, voMenuSpeech(a, m)...)
 		return handled(fmt.Sprintf("VoiceOver opened its rotor menus, on its %s list (%s): ArrowLeft / ArrowRight change list, ArrowUp / ArrowDown move through it, typing filters it, Enter or Space jumps to the item, Escape closes. Keys go to the rotor, not the page.", m.lists[m.list].name, voCount(m)))
 	case plainVO && base == "i":
 		buf, err := voBuf(a)
@@ -844,7 +844,7 @@ func voKeyCommand(a *announcer, k key) (bool, *string, error) {
 		m := &voMenu{chooser: true, buf: buf, url: a.page.URL(), lists: []voList{{name: "Item Chooser", items: voChooserItems(a, buf)}}}
 		a.vo.menu = m
 		voFilter(m)
-		sayVO(a, "Item Chooser", voSelected(m))
+		sayVO(a, "Item Chooser", voMenuItemSaid(a, m))
 		return handled(fmt.Sprintf("VoiceOver opened its Item Chooser (%s, every item in the window, in order): ArrowUp / ArrowDown move through it, typing filters it, Enter or Space goes to the item, Escape closes. Keys go to it, not the page.", voCount(m)))
 	case plainVO && base == "v":
 		return handled(voOpenVerbosity(a))
@@ -1057,9 +1057,9 @@ func voMenuKey(a *announcer, k key) (string, error) {
 		m.text, m.level = nil, 0
 		voFilter(m)
 		if m.kind == "" {
-			sayVO(a, voRotorMenuSpeech(m)...)
+			sayVO(a, voMenuSpeech(a, m)...)
 		} else {
-			voSayMenu(a, m, m.lists[m.list].name, voSelected(m))
+			voSayMenu(a, m, m.lists[m.list].name, voMenuItemSaid(a, m))
 		}
 		return fmt.Sprintf("%s is on its %s list (%s).", what, m.lists[m.list].name, voCount(m)), nil
 	case (k.base == "ArrowDown" || k.base == "ArrowUp") && !mods && !k.shift:
@@ -1071,14 +1071,14 @@ func voMenuKey(a *announcer, k key) (string, error) {
 			return what + ": no item that way; the selection stayed and nothing was said.", nil
 		}
 		m.sel += step
-		voSayMenu(a, m, voSelected(m))
+		voSayMenu(a, m, voMenuItemSaid(a, m))
 		return fmt.Sprintf("%s selected item %d of %d.", what, m.sel+1, len(m.shown)), nil
 	case (k.base == "Backspace" || k.base == "Delete") && !mods:
 		was := voSelectedItem(m)
 		m.text, m.level = nil, 0
 		voFilter(m)
 		if voSelectedItem(m) != was {
-			voSayMenu(a, m, voSelected(m))
+			voSayMenu(a, m, voMenuItemSaid(a, m))
 		}
 		return fmt.Sprintf("%s shows all its items again (%s).", what, voCount(m)), nil
 	case k.isChar() && !k.vo && !k.cmd:
@@ -1122,7 +1122,7 @@ func voTypeRune(a *announcer, m *voMenu, what, ch string) string {
 		return what + ": no item matches what was typed (Backspace or Delete shows all items again); nothing was said."
 	}
 	if voSelectedItem(m) != was {
-		voSayMenu(a, m, voSelected(m)) // the selection moved
+		voSayMenu(a, m, voMenuItemSaid(a, m)) // the selection moved
 	}
 	return fmt.Sprintf("%s narrowed its list to %s matching what was typed.", what, voCount(m))
 }
@@ -1670,7 +1670,7 @@ func voJump(a *announcer, buf *vbuf, it voItem) error {
 		}
 		processLocked(a) // its focus event speaks it
 	} else {
-		sayVO(a, it.text)
+		sayVO(a, voItemSaid(a, it))
 		if internal := buf.nodes[it.node].internal; internal != "StaticText" {
 			fe := objectElement(buf, it.node)
 			if internal == "Iframe" {
@@ -2295,7 +2295,7 @@ func voMoveTo(a *announcer, buf *vbuf, n int) {
 	switch {
 	case moved:
 	case buf.nodes[n].internal == "StaticText":
-		sayVO(a, voNodeText(buf, n))
+		sayVO(a, voPageItems(a, buf, n, voNodeText(buf, n))...)
 	default:
 		fe := objectElement(buf, n)
 		spoken := voAnnounce(a, fe, nil)
@@ -2306,7 +2306,7 @@ func voMoveTo(a *announcer, buf *vbuf, n int) {
 				spoken = []string{t}
 			}
 		}
-		sayVO(a, spoken...)
+		sayVO(a, voPageItems(a, buf, n, spoken...)...)
 		noteItemHint(a, voLandedGroup(a, id, voInBuffer(buf, n, fe)))
 	}
 	if !moved {
