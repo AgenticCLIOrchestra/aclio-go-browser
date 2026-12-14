@@ -446,6 +446,12 @@ type ContextItem struct {
 	// table (as FocusedElement's): VoiceOver says them as focus enters it.
 	// Not part of the JSON.
 	TableRows, TableColumns int `json:"-"`
+	// ListItems is its count of list items when it is a list (the list items
+	// the VoiceOver cursor counts for a list group, its nested lists'
+	// apart): VoiceOver says it after "list" as focus enters it ("list", "3
+	// items"). 0 when it isn't known (or the list has none): "list" alone.
+	// Not part of the JSON.
+	ListItems int `json:"-"`
 	// ChromeRole is Chromium's internal role when Role stands in for one,
 	// as FocusedElement's: set on the date, time or media element an
 	// NVDAFocus is inside, which NVDA enters as a date editor or grouping.

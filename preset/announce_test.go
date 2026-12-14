@@ -396,9 +396,24 @@ func TestAnnounceContextDiff(t *testing.T) {
 	}
 
 	nav := &FocusedElement{Role: ptr("link"), Name: ptr("Home"), NodeID: 9,
-		Context: []ContextItem{{Role: "navigation", Name: "Primary"}, {Role: "list"}, {Role: "listitem"}}}
-	if got, want := Announce(nav, prev, ""), []string{"Primary", "navigation", "list", "Home", "link"}; !reflect.DeepEqual(got, want) {
+		Context: []ContextItem{{Role: "navigation", Name: "Primary"}, {Role: "list", ListItems: 3}, {Role: "listitem"}}}
+	if got, want := Announce(nav, prev, ""), []string{"Primary", "navigation", "list", "3 items", "Home", "link"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("into nav = %q, want %q", got, want)
+	}
+	// One item is "1 item"; an unknown count leaves "list" alone.
+	nav.Context[1].ListItems = 1
+	if got, want := Announce(nav, prev, ""), []string{"Primary", "navigation", "list", "1 item", "Home", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into one-item list = %q, want %q", got, want)
+	}
+	nav.Context[1].ListItems = 0
+	if got, want := Announce(nav, prev, ""), []string{"Primary", "navigation", "list", "Home", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into list of unknown size = %q, want %q", got, want)
+	}
+	// NVDA's focus speech has no list item counts.
+	nvdaBefore := AnnounceNVDA(nil, nil, nav, prev)
+	nav.Context[1].ListItems = 3
+	if got := AnnounceNVDA(nil, nil, nav, prev); !reflect.DeepEqual(got, nvdaBefore) {
+		t.Errorf("NVDA into nav = %q, want %q (no count)", got, nvdaBefore)
 	}
 }
 

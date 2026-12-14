@@ -623,7 +623,7 @@ func announce(cur, prev *FocusedElement, w wording) []string {
 			}
 			if word := contextRoleWord(c, w); word != "" {
 				out = appendNonEmpty(out, c.Name, word, tableSizeVoiceOver(c.Role, c.TableRows, c.TableColumns),
-					sortSpeechVoiceOver(element{role: c.Role, state: c.State}))
+					listSizeVoiceOver(c.Role, c.ListItems), sortSpeechVoiceOver(element{role: c.Role, state: c.State}))
 			}
 		}
 		before := spokenCellVoiceOver(prev)
@@ -1473,6 +1473,20 @@ func isSplitterControl(e element) bool {
 // (voHeardWords) its word: none for a blockquote or an unnamed status,
 // "group" for a named <video>. A labelled <optgroup> isn't worded here
 // (announce says VoiceOverOptGroupWords for it).
+// listSizeVoiceOver is what VoiceOver says after "list" as focus enters a
+// list: its count of list items ("3 items", "1 item"), as the VoiceOver
+// cursor says it of a list group; "" for another role or an unknown count.
+// TetraLogical's VoiceOver on macOS results record a list as "list, X
+// items" (https://tetralogical.github.io/screen-reader-HTML-support/VO-mac.html),
+// though not specifically as focus enters it, and Apple doesn't print it:
+// medium-low confidence.
+func listSizeVoiceOver(role string, items int) string {
+	if role != "list" || items < 1 {
+		return ""
+	}
+	return plural(items, "item", "items")
+}
+
 func contextRoleWord(c ContextItem, w wording) string {
 	if VoiceOverUnnamedFigure(c.Role, c.Name, c.HasFigcaption) {
 		return ""

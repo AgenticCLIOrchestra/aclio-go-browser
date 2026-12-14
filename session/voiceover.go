@@ -2915,6 +2915,38 @@ func voListItemCount(t *voTree, n int) int {
 	return count
 }
 
+// listSizes gives each list in ctx (with backendDOMNodeIds ids) its count of
+// list items (voListItemCount, as the VoiceOver cursor counts a list
+// group's), which VoiceOver says as focus enters it
+// (preset.ContextItem.ListItems); left 0 when it can't be read.
+func listSizes(s playwright.CDPSession, ctx []preset.ContextItem, ids []int) {
+	if len(ids) != len(ctx) {
+		return
+	}
+	for i := range ctx {
+		if ctx[i].Role == "list" && ids[i] != 0 {
+			ctx[i].ListItems = listItemCountOf(s, ids[i])
+		}
+	}
+}
+
+// listItemCountOf is list's (a backendDOMNodeId's) count of list items
+// (voListItemCount) from its accessibility subtree; 0 when it can't be read.
+func listItemCountOf(s playwright.CDPSession, list int) int {
+	var sub struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(s, "Accessibility.queryAXTree", map[string]any{"backendNodeId": list}, &sub) != nil || len(sub.Nodes) == 0 {
+		return 0
+	}
+	t := voTreeOf(sub.Nodes)
+	n, ok := t.byBackend[list]
+	if !ok {
+		return 0
+	}
+	return voListItemCount(t, n)
+}
+
 // voItemCount is how VoiceOver words a list's count after its role ("list",
 // "3 items"): commonly heard in Safari and Chrome, though Apple doesn't
 // print it (medium confidence).
