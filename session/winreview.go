@@ -739,7 +739,8 @@ func winSimpleEdgeChild(t *winTree, i int, last bool) int {
 func windowReviewKey(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, repeats int) (msg, press string, err error) {
 	run := func() { msg, press, err = windowReview(a, st, t, cmd, repeats) }
 	switch cmd {
-	case reviewCurrentLine, reviewCurrentWord, reviewCurrentCharacter, reviewSayAll, navCurrent, reviewFormatting, reviewSymbol:
+	case reviewCurrentLine, reviewCurrentWord, reviewCurrentCharacter, reviewSayAll, navCurrent, reviewFormatting, reviewSymbol,
+		reviewLineStart, reviewLineEnd:
 		onDemand(st, run)
 	default:
 		run()
@@ -1014,6 +1015,18 @@ func winReviewText(a *announcer, st *nvdaState, t *winTree, cur int, cmd reviewC
 			sayNVDA(a, tr(a, "blank"))
 		default:
 			sayNVDA(a, string(text))
+		}
+	case reviewLineStart, reviewLineEnd:
+		// The line cut at the review cursor, which stays (see lineCut).
+		from, to := lineCut(cmd == reviewLineEnd, w.offset, len(text))
+		cut := string(text[from:to])
+		switch {
+		case repeats > 0:
+			saySpelling(a, cut, repeats > 1)
+		case strings.TrimSpace(cut) == "":
+			sayNVDA(a, tr(a, "blank"))
+		default:
+			sayNVDA(a, cut)
 		}
 	case reviewNextLine:
 		if w.line == last {

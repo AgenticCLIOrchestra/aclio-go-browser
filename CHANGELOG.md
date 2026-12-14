@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.295.0] - 2026-12-14
+
+### Added
+- NVDA 2027.2's four line part scripts, which NVDA binds no key to, can be bound with `NVDASettings.Gestures` (`globalCommands.py`'s `_readLineHelper` and `_reviewLineHelper` with `_LinePart.START` and `END`; all `speakOnDemand`, so they speak in on-demand speech mode too):
+  - `readLineStartToCaret` and `readCaretToLineEnd` (`SCRCAT_SYSTEMCARET`): the line at the caret from its start up to the caret (the character at the caret left out, `info.end = caret.end`) or from the caret to its end (that character included, `info.start = caret.start`). In browse mode the browse mode cursor's line cut at its offset, with its fields and containers, as NVDA+Up arrow reads it; in a text field its line as laid out cut at its caret (its selection's active end, Chromium's caret offset); in a rich text editor its line with its fields. With no text caret Chromium gives caret offset 0 (`get_caretOffset`'s `S_FALSE`), so before it is "blank" and after it the focus's first line
+  - `review_readFromLineStart` and `review_readToLineEnd` (`SCRCAT_TEXTREVIEW`): the same from the review cursor, which stays, on the page and in Chrome's window
+  - spoken as `speakTextInfo` with unit LINE and reason CARET: "blank" for an empty part, its leading white space as its indentation (an inference from unit LINE); pressed twice spelled in its language, three times with character descriptions; the cursor doesn't move
+  - input help says NVDA's descriptions word for word ("Reads text from the beginning of the line up to the caret position. Pressing this key twice spells this text. Pressing three times spells this text using character descriptions.", and the other three)
+  - a cut inside a link or button reads the cut part of its text with the field still announced (e.g. "Visit, same page, link, ex"); in a rich editor a caret inside a link counts the link's text before it
+- Unchanged: VoiceOver, and NVDA+Up arrow and Numpad 8
+- `TestValidateNVDASettings`, `TestSettingKeysGlobalGestures`, `TestInputHelp`, `TestE2ENVDALinePartGestures`, `TestE2ENVDALinePartInLink`, `TestE2ENVDALinePartRichLink` and `TestE2ENVDALinePartRichLinkNodes` cover it
+
 ## [0.294.0] - 2026-12-14
 
 ### Changed
@@ -3753,6 +3765,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.295.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.294.0...v0.295.0
 [0.294.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.3...v0.294.0
 [0.293.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.2...v0.293.3
 [0.293.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.1...v0.293.2

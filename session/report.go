@@ -201,6 +201,159 @@ func reportCurrentLine(a *announcer, browse bool, repeats int) error {
 	return nil
 }
 
+// lineCut is the part of a line of n runes NVDA reads cut at rune offset
+// off, as globalCommands' _readLineHelper and _reviewLineHelper cut it
+// (_LinePart): from off to the line's end (END, toEnd), the character at
+// off included (info.start = caret.start), or from the line's start up to
+// off (START), that character left out (info.end = caret.end, the
+// collapsed caret's).
+func lineCut(toEnd bool, off, n int) (from, to int) {
+	off = min(max(off, 0), n)
+	if toEnd {
+		return off, n
+	}
+	return 0, off
+}
+
+// sayLineCut says rune offsets from to to of line l of buf as NVDA's
+// speakTextInfo does with unit LINE and reason CARET: the fields and
+// containers entered from stack (moved on), the cut's indentation first
+// when it differs from the last read (*indent: its leading white space,
+// the line's own when it starts the line; see indentation.go), "blank"
+// for no text.
+func sayLineCut(a *announcer, buf *vbuf, l, from, to int, stack *[]int, cs *preset.NVDATableCellState, fc *formatCache, indent *string) {
+	text := []rune(lineText(buf.lines[l]))
+	cut := text[min(from, len(text)):min(max(to, from), len(text))]
+	blank := strings.TrimSpace(string(cut)) == ""
+	items := []string{tr(a, "blank")}
+	if segs := lineSegsCut(buf, l, from, to, true); len(segs) > 0 {
+		said, s := speakSegsMarks(localeOf(a), buf, segs, nodesOf(buf, *stack), preset.BrowseCaret, cs, fc)
+		if len(said) > 0 {
+			items = said
+		}
+		*stack = backendIDs(buf, s)
+	}
+	ws := buf.lines[l].indent
+	if from > 0 {
+		ws = leadingIndent(cut)
+	}
+	sayNVDA(a, append(indentationSpeech(a, ws, blank, indent), items...)...)
+}
+
+// reportLinePart reads the line at the caret cut at the caret
+// (readLineStartToCaret, toEnd unset, and readCaretToLineEnd, set; NVDA
+// 2027.2's _readLineHelper with _LinePart.START and END): in browse mode
+// the browse mode cursor's line at its offset, as NVDA+Up arrow reads it;
+// otherwise the focused text field's line at its caret (its active end,
+// Chromium's caret offset), or a rich text editor's with its fields. The
+// cursor doesn't move. Pressed again it spells the cut, a third time with
+// character descriptions (spellTextInfo). An empty cut is "blank".
+//
+// Unlike NVDA+Up arrow, _getTIAtCaret has no fallback to POSITION_FIRST
+// here, but none is needed in Chromium: an object without a text caret
+// gives caret offset 0 (get_caretOffset's S_FALSE, IA2TextTextInfo's
+// caret then 0), so the cut is at the start of the focus's first line,
+// before it nothing ("blank"), after it the line.
+func reportLinePart(a *announcer, browse, toEnd bool, repeats int) error {
+	st := a.nvda
+	if browse {
+		buf, err := vbufFor(a)
+		if err != nil {
+			return err
+		}
+		if len(buf.lines) == 0 {
+			sayNVDA(a, tr(a, "blank"))
+			return nil
+		}
+		l := min(max(st.line, 0), len(buf.lines)-1)
+		from, to := lineCut(toEnd, st.offset, utf8.RuneCountInString(lineText(buf.lines[l])))
+		if repeats > 0 {
+			spellRange(a, buf, l, from, to, repeats > 1) // in its languages (see spellrange.go)
+			return nil
+		}
+		sayLineCut(a, buf, l, from, to, &st.stack, &st.cell, &st.format, &st.browseIndent)
+		return nil
+	}
+	c := caretOf(a)
+	if c.OK && c.Rich && a.last != nil {
+		return richLinePart(a, toEnd, repeats)
+	}
+	if !c.OK {
+		// Caret offset 0: the focus's first line from its start.
+		var line string
+		if toEnd {
+			if err := callOnFocus(a, focusLineJS, &line); err != nil {
+				return err
+			}
+		}
+		if repeats > 0 {
+			saySpelling(a, line, repeats > 1)
+			return nil
+		}
+		if strings.TrimSpace(line) == "" {
+			line = tr(a, "blank")
+		}
+		sayNVDA(a, line)
+		return nil
+	}
+	// A text field's line as laid out (see fieldLines), cut at its caret.
+	text := []rune(c.Text)
+	caret := min(max(caretEnd(c), 0), len(text))
+	lines := fieldLines(text, c.Wraps)
+	ln := lines[fieldLineAt(lines, caret)]
+	from, to := lineCut(toEnd, caret-ln.start, ln.end-ln.start)
+	from, to = ln.start+from, ln.start+to
+	cut := string(text[from:to])
+	if repeats > 0 {
+		// Spelled in the field's language (see spellrange.go).
+		sayNVDA(a, spellItems(fieldLocale(a, c), settingsOf(a), cut, repeats > 1)...)
+		return nil
+	}
+	blank := strings.TrimSpace(cut) == ""
+	items := []string{tr(a, "blank")}
+	if !blank {
+		// Its white space unspoken: the leading as its indentation.
+		items = inFieldLang(c, strings.TrimSpace(cut))
+		// Under Chrome's spell checker's markers, each run read as moving
+		// by line reads it (see fieldformat.go).
+		if spell := fieldSpellRuns(a, c); runsIn(spell, from, to) {
+			items = fieldMarkedText(a, c, text, spell, from, to)
+		}
+	}
+	indent := indentationSpeech(a, leadingIndent(text[from:to]), blank, &st.indent)
+	sayNVDA(a, append(indent, items...)...)
+	return nil
+}
+
+// richLinePart is reportLinePart in the focused rich text editor: its line
+// at its caret cut there, read with its fields in the editor's speech
+// state (see richLine), or spelled in its languages.
+func richLinePart(a *announcer, toEnd bool, repeats int) error {
+	st := a.nvda
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a))
+	if err != nil {
+		return err
+	}
+	ed, ok := buf.byBackend[a.last.NodeID]
+	if !ok {
+		sayNVDA(a, tr(a, "blank"))
+		return nil
+	}
+	l, off, ok := richCaretLine(a, buf, a.last.NodeID, ed)
+	if !ok {
+		sayNVDA(a, tr(a, "blank"))
+		return nil
+	}
+	from, to := lineCut(toEnd, off, utf8.RuneCountInString(lineText(buf.lines[l])))
+	if repeats > 0 {
+		spellRange(a, buf, l, from, to, repeats > 1)
+		return nil
+	}
+	e := &st.edit
+	sayLineCut(a, buf, l, from, to, &e.stack, &e.cell, &e.format, &e.indent)
+	return nil
+}
+
 // reportCurrentSelection speaks the selection (NVDA+Shift+Up arrow): browse
 // mode's, or otherwise the focused text field's or the page's, "… selected"
 // (the number of characters from MaxSelectionReportingLength, 512 by

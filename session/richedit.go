@@ -152,9 +152,16 @@ func richPoint(a *announcer, buf *vbuf, which string) (int, int, bool) {
 		pos := 0
 		for j, s := range ln.segs {
 			c := utf8.RuneCountInString(s.text)
-			if s.node == n && !s.field && off >= s.at && off <= s.at+c {
-				line, lineOff, found = l, pos+off-s.at, true
-				if off < s.at+c {
+			// A field segment (a link) holds the text nodes inside it: the
+			// caret there is at its offset within the field's text.
+			mine := s.node == n && !s.field || s.field && s.node != n && buf.isInside(n, s.node)
+			o := off
+			if mine && s.field {
+				o += fieldTextBefore(a, res.Result.ObjectID, buf.nodes[s.node].ax.BackendNodeID)
+			}
+			if mine && o >= s.at && o <= s.at+c {
+				line, lineOff, found = l, pos+o-s.at, true
+				if o < s.at+c {
 					return line, lineOff, true
 				}
 				if end && j+1 < len(ln.segs) {
@@ -167,6 +174,36 @@ func richPoint(a *announcer, buf *vbuf, which string) (int, int, bool) {
 		}
 	}
 	return line, lineOff, found
+}
+
+// fieldTextBefore is the length, in runes, of the text inside the field
+// (backend id) before the text node (object id): the offset of the node's
+// text within the field's, whitespace collapsed and trimmed as its name is.
+func fieldTextBefore(a *announcer, nodeObj string, field int) int {
+	var r struct {
+		Object struct {
+			ObjectID string `json:"objectId"`
+		} `json:"object"`
+	}
+	if field == 0 || cdpSend(a.cdp, "DOM.resolveNode", map[string]any{"backendNodeId": field, "objectGroup": reportGroup}, &r) != nil || r.Object.ObjectID == "" {
+		return 0
+	}
+	var res struct {
+		Result struct {
+			Value int `json:"value"`
+		} `json:"result"`
+	}
+	if cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId": nodeObj, "returnByValue": true,
+		"functionDeclaration": `function (f) {
+  const r = this.ownerDocument.createRange(); r.setStart(f, 0); r.setEndBefore(this);
+  return [...r.toString().replace(/\s+/g, ' ').replace(/^ /, '')].length;
+}`,
+		"arguments": []map[string]any{{"objectId": r.Object.ObjectID}},
+	}, &res) != nil {
+		return 0
+	}
+	return res.Result.Value
 }
 
 // richEditSpeech says what NVDA says after a caret move of kind in the
@@ -235,6 +272,31 @@ func richFocusLine(a *announcer, fe *preset.FocusedElement) {
 	richObjectLine(a, fe)
 }
 
+// richCaretLine is the line and offset of editor ed's caret in buf, its
+// speech state (st.edit) started anew for another editor and its stack
+// seeded; with no caret in it yet, its first line from its start
+// (getObjectSpeech's POSITION_FIRST). ok is unset for an editor with no line.
+func richCaretLine(a *announcer, buf *vbuf, id, ed int) (l, off int, ok bool) {
+	st := a.nvda
+	if st.edit.editor != id {
+		st.edit = newRichEdit(id)
+	}
+	e := &st.edit
+	if e.stack == nil {
+		e.stack = backendIDs(buf, append(buf.stackOf(ed), ed))
+	}
+	l, off, ok = richCaret(a, buf)
+	if ok {
+		return l, off, true
+	}
+	for i, ln := range buf.lines {
+		if slices.ContainsFunc(ln.segs, func(s vbufSeg) bool { return buf.isInside(s.node, ed) }) {
+			return i, 0, true
+		}
+	}
+	return -1, 0, false
+}
+
 // richObjectLine reads rich text editor fe's line at its caret with its
 // fields, as getObjectSpeech does (on focus, and NVDA+Tab), with the
 // editor's speech state (started anew for another editor).
@@ -248,28 +310,11 @@ func richObjectLine(a *announcer, fe *preset.FocusedElement) {
 	if !ok {
 		return
 	}
-	if st.edit.editor != fe.NodeID {
-		st.edit = newRichEdit(fe.NodeID)
+	l, off, ok := richCaretLine(a, buf, fe.NodeID, ed)
+	if !ok {
+		return
 	}
 	e := &st.edit
-	if e.stack == nil {
-		e.stack = backendIDs(buf, append(buf.stackOf(ed), ed))
-	}
-	l, off, ok := richCaret(a, buf)
-	if !ok {
-		// No caret in it yet: its first line (getObjectSpeech's
-		// POSITION_FIRST).
-		l, off = -1, 0
-		for i, ln := range buf.lines {
-			if slices.ContainsFunc(ln.segs, func(s vbufSeg) bool { return buf.isInside(s.node, ed) }) {
-				l = i
-				break
-			}
-		}
-		if l < 0 {
-			return
-		}
-	}
 	richLine(a, buf, l)
 	e.line, e.off, e.at = l, off, true
 }

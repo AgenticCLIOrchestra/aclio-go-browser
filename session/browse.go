@@ -1333,6 +1333,19 @@ func speakSegs(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []int, re
 	return speakSegsMarks(loc, buf, segs, from, reason, cs, nil)
 }
 
+// cutField is node i's field with its content cut to s's text (a link's
+// name too when it is the same text).
+func cutField(buf *vbuf, s vbufSeg) preset.BrowseField {
+	f := buf.nodes[s.node].field
+	if s.cut {
+		if f.Name == f.Content || f.Content == "" {
+			f.Name = s.text
+		}
+		f.Content = s.text
+	}
+	return f
+}
+
 // speakSegsMarks is speakSegs with the text's format compared with where
 // NVDA's speech last ended (fc, moved on to where this ends; see
 // textmarks.go): a run of text formatted otherwise says so first
@@ -1367,10 +1380,10 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 		stack = to
 		switch {
 		case s.field && fc != nil:
-			fields(fieldLang(buf, s.node, preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[s.node].field, reason)))
+			fields(fieldLang(buf, s.node, preset.NVDABrowseEnter(loc, buf.settings, cutField(buf, s), reason)))
 			out = append(out, buf.math(s.node)...)
 		case s.field:
-			fields(preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[s.node].field, reason))
+			fields(preset.NVDABrowseEnter(loc, buf.settings, cutField(buf, s), reason))
 			out = append(out, buf.math(s.node)...) // MathCAT's speech after the math field's own
 		case buf.nodes[s.node].internal == "ListMarker":
 			fields([]string{symbolName(loc, s.text)})

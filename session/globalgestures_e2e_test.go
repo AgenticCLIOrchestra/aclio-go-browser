@@ -437,3 +437,202 @@ func TestE2ENVDACustomGlobalGesturesReports(t *testing.T) {
 		t.Errorf("the field has %q: a bound key reached the page", v)
 	}
 }
+
+// Keys a preset binds to NVDA 2027.2's line part scripts: the line cut at
+// the caret, from its start up to it (readLineStartToCaret, the character
+// at the caret left out) or from it to its end (readCaretToLineEnd, that
+// character included), and the review cursor's (review_readFromLineStart,
+// review_readToLineEnd), in browse mode, in a text field and with the
+// review cursor; pressed twice spelled, three times with character
+// descriptions; spoken in on-demand speech mode too (speakOnDemand).
+// VoiceOver hears none of it, and nothing reaches the page.
+func TestE2ENVDALinePartGestures(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<p>hello world</p>'
+		+ '<p><textarea aria-label="Notes">the cat\nsecond</textarea></p>'`))
+	s := preset.NVDADefaults()
+	s.Gestures = map[string]string{
+		"kb:nvda+alt+d": "readLineStartToCaret", "kb:nvda+alt+e": "readCaretToLineEnd",
+		"kb:nvda+alt+f": "review_readFromLineStart", "kb:nvda+alt+g": "review_readToLineEnd",
+	}
+	SetNVDASettings(b, &s)
+	type step struct {
+		key  string
+		want []string
+	}
+	check := func(what string, steps []step) {
+		t.Helper()
+		for i, c := range steps {
+			nvda, vo, results := browseStep(t, b, press(c.key))
+			if !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
+				t.Errorf("%s %d: %s: NVDA %q (VoiceOver %q), want NVDA %q", what, i, c.key, nvda, vo, c.want)
+			}
+			if len(results) != 1 {
+				t.Errorf("%s %d: %s: results %q", what, i, c.key, results)
+			}
+		}
+	}
+	spelled := []string{"w", "o", "r", "l", "d"}
+	described := []string{"Whiskey", "Oscar", "Romeo", "Lima", "Delta"}
+
+	// Browse mode: the browse mode cursor on "w".
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for range 6 {
+		browseStep(t, b, press("ArrowRight"))
+	}
+	check("browse", []step{
+		{"NVDA+Alt+d", []string{"hello"}},
+		{"NVDA+Alt+e", []string{"world"}},
+		{"NVDA+Alt+e", spelled},
+		{"NVDA+Alt+e", described},
+		{"NVDA+Alt+d", []string{"hello"}},
+		{"NVDA+Alt+d", []string{"h", "e", "l", "l", "o"}},
+	})
+	// The browse mode cursor didn't move.
+	if st := b.nvda; st.line != 0 || st.offset != 6 {
+		t.Errorf("the browse mode cursor moved to line %d offset %d", st.line, st.offset)
+	}
+	// At the line's start, nothing before it: "blank".
+	browseStep(t, b, press("Home"))
+	check("browse, line start", []step{
+		{"NVDA+Alt+d", []string{"blank"}},
+		{"NVDA+Alt+e", []string{"hello world"}},
+	})
+
+	// The review cursor: moved to "w" on the same line, the browse mode
+	// cursor staying at its start.
+	browseStep(t, b, press("Numpad8"))
+	for range 6 {
+		browseStep(t, b, press("Numpad3"))
+	}
+	check("review", []step{
+		{"NVDA+Alt+f", []string{"hello"}},
+		{"NVDA+Alt+g", []string{"world"}},
+		{"NVDA+Alt+g", spelled},
+		{"NVDA+Alt+g", described},
+		{"NVDA+Alt+d", []string{"blank"}}, // the caret's, still at the line's start
+	})
+
+	// On-demand speech: they all speak.
+	b.nvda.speech = preset.NVDASpeechOnDemand
+	check("on-demand", []step{
+		{"NVDA+Alt+f", []string{"hello"}},
+		{"NVDA+Alt+e", []string{"hello world"}},
+	})
+	b.nvda.speech = preset.NVDASpeechTalk
+
+	// A text field, in focus mode: its line at its caret, on "c".
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if err := b.active.Focus("textarea"); err != nil {
+		t.Fatal(err)
+	}
+	b.active.Evaluate(`() => document.activeElement.setSelectionRange(4, 4)`)
+	browseStep(t, b)
+	resetRepeats(b)
+	check("field", []step{
+		{"NVDA+Alt+d", []string{"the"}},
+		{"NVDA+Alt+e", []string{"cat"}},
+		{"NVDA+Alt+e", []string{"c", "a", "t"}},
+		{"NVDA+Alt+e", []string{"Charlie", "Alfa", "Tango"}},
+	})
+	// At the line's end, nothing after it.
+	b.active.Evaluate(`() => document.activeElement.setSelectionRange(7, 7)`)
+	browseStep(t, b)
+	resetRepeats(b)
+	check("field, line end", []step{
+		{"NVDA+Alt+e", []string{"blank"}},
+		{"NVDA+Alt+d", []string{"the cat"}},
+	})
+	if v, _ := b.active.Evaluate(`() => document.activeElement.value`); v != "the cat\nsecond" {
+		t.Errorf("the field has %q: a bound key reached the page", v)
+	}
+}
+
+// A link's text is cut like any other text on the line (NVDA's buffer holds
+// it as text): from the start up to a caret inside it the line is read
+// "Visit", the link announced, "ex"; from it to the end "ample", the link
+// already entered, "now".
+func TestE2ENVDALinePartInLink(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<p>Visit <a href="#x">example</a> now</p>'`))
+	s := preset.NVDADefaults()
+	s.Gestures = map[string]string{"kb:nvda+alt+d": "readLineStartToCaret", "kb:nvda+alt+e": "readCaretToLineEnd"}
+	SetNVDASettings(b, &s)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	for range 8 { // on the link's "a"
+		browseStep(t, b, press("ArrowRight"))
+	}
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+Alt+d", []string{"Visit", "same page", "link", "ex"}},
+		{"NVDA+Alt+e", []string{"same page", "link", "ample", "now"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
+			t.Errorf("%s: NVDA %q (VoiceOver %q), want %q", c.key, nvda, vo, c.want)
+		}
+	}
+}
+
+// A caret in a link's later text nodes: the link's text before it is counted.
+func TestE2ENVDALinePartRichLinkNodes(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<div contenteditable role="textbox" aria-label="Ed"><p>alpha <a href="#y">one <b>two</b></a> gamma</p></div>'`))
+	s := preset.NVDADefaults()
+	s.Gestures = map[string]string{"kb:nvda+alt+d": "readLineStartToCaret", "kb:nvda+alt+e": "readCaretToLineEnd"}
+	SetNVDASettings(b, &s)
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if err := b.active.Focus("[contenteditable]"); err != nil {
+		t.Fatal(err)
+	}
+	b.active.Evaluate(`() => { const t = document.querySelector('a b').firstChild; getSelection().collapse(t, 1) }`)
+	browseStep(t, b)
+	resetRepeats(b)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+Alt+d", []string{"alpha", "same page", "link", "one t"}},
+		{"NVDA+Alt+e", []string{"same page", "link", "wo", "gamma"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
+			t.Errorf("%s: NVDA %q (VoiceOver %q), want %q", c.key, nvda, vo, c.want)
+		}
+	}
+}
+
+// In a rich editor a caret inside a link is found in the link's text: the
+// line is cut there, not read from the editor's first line.
+func TestE2ENVDALinePartRichLink(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<div contenteditable role="textbox" aria-label="Ed"><p>alpha <a href="#y">beta</a> gamma</p></div>'`))
+	s := preset.NVDADefaults()
+	s.Gestures = map[string]string{"kb:nvda+alt+d": "readLineStartToCaret", "kb:nvda+alt+e": "readCaretToLineEnd"}
+	SetNVDASettings(b, &s)
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if err := b.active.Focus("[contenteditable]"); err != nil {
+		t.Fatal(err)
+	}
+	b.active.Evaluate(`() => { const t = document.querySelector('a').firstChild; getSelection().collapse(t, 2) }`)
+	browseStep(t, b)
+	resetRepeats(b)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"NVDA+Alt+d", []string{"alpha", "same page", "link", "be"}},
+		{"NVDA+Alt+e", []string{"same page", "link", "ta", "gamma"}},
+	} {
+		nvda, vo, _ := browseStep(t, b, press(c.key))
+		if !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
+			t.Errorf("%s: NVDA %q (VoiceOver %q), want %q", c.key, nvda, vo, c.want)
+		}
+	}
+}

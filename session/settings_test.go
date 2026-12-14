@@ -59,7 +59,7 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 	s.Gestures = map[string]string{}
 	keys := map[string]string{}
 	for i, script := range preset.NVDAGlobalScripts {
-		id := fmt.Sprintf("kb:%sf%d", []string{"nvda+alt+", "nvda+ctrl+alt+", "nvda+shift+alt+"}[i/24], i%24+1)
+		id := fmt.Sprintf("kb:%sf%d", []string{"nvda+alt+", "nvda+ctrl+alt+", "nvda+shift+alt+", "nvda+ctrl+shift+alt+"}[i/24], i%24+1)
 		s.Gestures[id] = script
 		keys[script] = id
 	}
@@ -205,6 +205,7 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		"reportFormatting", "reportFormattingAtCaret", "showFormattingAtCaret", "activateReviewCursorDialog",
 		"activateDocumentNavigationDialog", "activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
 		"reportLinkDestinationInWindow", "reportCaretLanguage",
+		"readLineStartToCaret", "readCaretToLineEnd", "review_readFromLineStart", "review_readToLineEnd",
 		"activateBrailleSettingsDialog", "activateInputCompositionDialog",
 		"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
 	} {

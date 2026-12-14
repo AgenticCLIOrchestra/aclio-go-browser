@@ -34,14 +34,18 @@ func lineIndentation(a *announcer, text []rune, wraps []int, caret int) []string
 		return nil
 	}
 	line := []rune(fieldLineText(text, wraps, caret))
-	// The leading white space, but line and page breaks
-	// (RE_INDENTATION_SPLIT's [^\S\r\n\f\v]).
+	indent := leadingIndent(line)
+	return indentationSpeech(a, indent, strings.TrimSpace(string(line)) == "", &st.indent)
+}
+
+// leadingIndent is line's leading white space as lineIndentation takes
+// it: line and page breaks left out, a non-breaking space as a space.
+func leadingIndent(line []rune) string {
 	n := 0
 	for n < len(line) && unicode.IsSpace(line[n]) && !strings.ContainsRune("\r\n\f\v", line[n]) {
 		n++
 	}
-	indent := strings.ReplaceAll(string(line[:n]), " ", " ")
-	return indentationSpeech(a, indent, strings.TrimSpace(string(line)) == "", &st.indent)
+	return strings.ReplaceAll(string(line[:n]), " ", " ")
 }
 
 // indentationSpeech is what NVDA says for a line indented with indent (its

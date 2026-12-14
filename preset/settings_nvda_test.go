@@ -284,6 +284,8 @@ func TestValidateNVDASettings(t *testing.T) {
 		"activateDocumentNavigationDialog", "activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
 		"reportActiveConfigurationProfile", "reportLinkDestinationInWindow",
 		"reportCaretLanguage", "reportScreenCurtainState",
+		// The line cut at the caret or the review cursor (NVDA 2027.2).
+		"readLineStartToCaret", "readCaretToLineEnd", "review_readFromLineStart", "review_readToLineEnd",
 		// The Braille and Input Composition panels, with no simulated
 		// controls, and the mouse wheel.
 		"activateBrailleSettingsDialog", "activateInputCompositionDialog",
@@ -302,8 +304,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 69 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 69", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 73 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 73", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -343,6 +345,10 @@ func TestValidateNVDASettings(t *testing.T) {
 		{"reportLinkDestinationInWindow", "Displays the destination URL of the link at the position of caret or focus in a window, instead of just speaking it. May be preferred by braille users.", "", false, false},
 		{"reportCaretLanguage", "Reports the language for the text under the caret. If pressed twice, presents the information in browse mode", "reportLanguage", false, true},
 		{"reportScreenCurtainState", "Reports the state of the screen curtain.", "", false, true},
+		{"readLineStartToCaret", "Reads text from the beginning of the line up to the caret position. Pressing this key twice spells this text. Pressing three times spells this text using character descriptions.", "", false, true},
+		{"readCaretToLineEnd", "Reads text from the caret position to the end of the line. Pressing this key twice spells this text. Pressing three times spells this text using character descriptions.", "", false, true},
+		{"review_readFromLineStart", "Reads the text from the beginning of the line up to the review cursor. Pressing twice spells this text. Pressing three times spells this text using character descriptions.", "", false, true},
+		{"review_readToLineEnd", "Reads the text from the review cursor to the end of the line. Pressing twice spells this text. Pressing three times spells this text using character descriptions.", "", false, true},
 		{"mouseScrollUp", "Scroll up at the mouse position", "", false, false},
 		{"mouseScrollDown", "Scroll down at the mouse position", "", false, false},
 		{"mouseScrollLeft", "Scroll left at the mouse position", "", false, false},

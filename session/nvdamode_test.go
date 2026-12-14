@@ -430,6 +430,8 @@ func TestInputHelp(t *testing.T) {
 		"kb:nvda+alt+s": "toggleSimpleReviewMode", "kb:nvda+alt+c": "reportCaretLanguage", "kb:nvda+alt+y": "review_currentSymbol",
 		"kb:nvda+alt+p": "reportActiveConfigurationProfile", "kb:nvda+alt+r": "activateReviewCursorDialog", "kb:nvda+alt+o": "reportFocusObjectLocation",
 		"kb:nvda+alt+w": "mouseScrollDown", "kb:nvda+alt+b": "activateBrailleSettingsDialog", "kb:nvda+alt+i": "activateInputCompositionDialog",
+		"kb:nvda+alt+d": "readLineStartToCaret", "kb:nvda+alt+e": "readCaretToLineEnd",
+		"kb:nvda+alt+f": "review_readFromLineStart", "kb:nvda+alt+g": "review_readToLineEnd",
 	}
 	for _, c := range []struct {
 		key  string
@@ -447,6 +449,10 @@ func TestInputHelp(t *testing.T) {
 		{"NVDA+Alt+w", []string{"NVDA plus alt plus w", "Scroll down at the mouse position"}},
 		{"NVDA+Alt+b", []string{"NVDA plus alt plus b", "Shows NVDA's braille settings"}},
 		{"NVDA+Alt+i", []string{"NVDA plus alt plus i", "Shows NVDA's input composition settings"}},
+		{"NVDA+Alt+d", []string{"NVDA plus alt plus d", "Reads text from the beginning of the line up to the caret position. Pressing this key twice spells this text. Pressing three times spells this text using character descriptions."}},
+		{"NVDA+Alt+e", []string{"NVDA plus alt plus e", "Reads text from the caret position to the end of the line. Pressing this key twice spells this text. Pressing three times spells this text using character descriptions."}},
+		{"NVDA+Alt+f", []string{"NVDA plus alt plus f", "Reads the text from the beginning of the line up to the review cursor. Pressing twice spells this text. Pressing three times spells this text using character descriptions."}},
+		{"NVDA+Alt+g", []string{"NVDA plus alt plus g", "Reads the text from the review cursor to the end of the line. Pressing twice spells this text. Pressing three times spells this text using character descriptions."}},
 	} {
 		b.announcer.said = nil
 		nvdaKey(b, c.key)
