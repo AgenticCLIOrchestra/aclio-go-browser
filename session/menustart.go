@@ -54,9 +54,10 @@ type menuEntry struct {
 }
 
 // menuHeld reports whether NVDA's focus is on the menu a menuStart gave it,
-// the page's focus being elsewhere.
+// or on a row of Chrome's datalist popup (datalistHeld), the page's focus
+// being elsewhere.
 func menuHeld(a *announcer) bool {
-	return a.nvdaMenu != nil && a.last == a.nvdaMenu
+	return (a.nvdaMenu != nil && a.last == a.nvdaMenu) || datalistHeld(a)
 }
 
 // voFocused is the focused element as VoiceOver has it: a.last, but while
@@ -121,7 +122,7 @@ func menuStartNVDA(a *announcer, src queueSource, m menuEntry, inFrame func(*pre
 // the real focus (m.Focus) as NVDA's, if NVDA's focus is still on the menu
 // menuStart gave it.
 func menuEndNVDA(a *announcer, src queueSource, m menuEntry, inFrame func(*preset.FocusedElement)) {
-	if m.Moved || !menuHeld(a) {
+	if m.Moved || a.nvdaMenu == nil || a.last != a.nvdaMenu {
 		return
 	}
 	if m.Focus == 0 {

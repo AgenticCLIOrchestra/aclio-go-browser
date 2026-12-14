@@ -60,6 +60,10 @@ type announcer struct {
 	// nvdaMenu is the menu a menuStart moved NVDA's focus to (menustart.go),
 	// held while a.last is still it: the page's focus is then a.voLast's.
 	nvdaMenu *preset.FocusedElement
+	// nvdaDatalist is the row of Chrome's datalist popup NVDA's focus moved
+	// to (datalist.go), held while a.last is still it: the page's focus is
+	// then a.voLast's.
+	nvdaDatalist *preset.FocusedElement
 	// nvdaDoc is the editable top document as NVDA's focus
 	// (editabledoc.go), held while a.last is still it: the page has no
 	// focused element, so VoiceOver's focus is a.voLast's.
@@ -783,6 +787,11 @@ const announcerJS = `(() => {
       return orig.apply(this, arguments);
     };
   }
+  // Chrome's datalist popup (datalist.go): a suggestion selected (its name
+  // and position) or the popup closing, for field el, which NVDA hears.
+  window[Symbol.for('aclio.datalistNVDA')] = (op, el, s) => {
+    try { push({ kind: 'datalist', json: JSON.stringify(Object.assign({ op, id: idOf(el) }, s || {})) }); } catch (e) {}
+  };
   const selected = () => {
     const el = document.activeElement;
     try {
@@ -854,6 +863,7 @@ const announcerJS = `(() => {
       if (e.kind === 'anchor') return 'a' + e.json;
       if (e.kind === 'notify') return 'n' + e.json;
       if (e.kind === 'menu') return 'M' + e.json;
+      if (e.kind === 'datalist') return 'L' + e.json;
       // A selection entry comes out as 's', then '1' when focus has moved
       // on to another element since (its entry still queued), else '0'.
       if (e.kind === 'select') return 's' + (q.some((x) => x.kind === 'focus' && !x.nvda && x.el !== e.el) ? '1' : '0');
@@ -1074,6 +1084,14 @@ func processLocked(a *announcer) {
 			}
 			if v != "" && v[0] == 'M' { // a menu shown or hidden: NVDA's menuStart, menuEnd
 				menuChanged(a, src, v[1:], func(fe *preset.FocusedElement) {
+					if src.frame != nil {
+						prependContext(fe, frameContext(a.cdp, frames, src.frame, contexts))
+					}
+				})
+				continue
+			}
+			if v != "" && v[0] == 'L' { // Chrome's datalist popup: a suggestion selected, or closing (datalist.go)
+				datalistChanged(a, src, v[1:], func(fe *preset.FocusedElement) {
 					if src.frame != nil {
 						prependContext(fe, frameContext(a.cdp, frames, src.frame, contexts))
 					}

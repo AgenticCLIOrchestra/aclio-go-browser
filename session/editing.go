@@ -508,6 +508,7 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 	processAnnouncements(a)
 	a.mu.Lock()
 	k := numLockKey(a.nvda, parseKey(key))
+	focusBefore := a.last
 	kind := editNone
 	if nvdaEditing(a) && (a.nvda == nil || !a.nvda.keySent) {
 		kind = editKindOf(k)
@@ -660,6 +661,13 @@ func pressInFieldNVDA(b *Browser, key string, press func() error, echo func()) e
 	}
 	processAnnouncements(a)
 	a.mu.Lock()
+	if datalistHeld(a) && a.last != focusBefore {
+		// The key opened Chrome's datalist popup on a suggestion (datalist.go):
+		// NVDA's caret script returns, a focus event pending
+		// (_caretScriptPostMovedHelper's isPendingEvents("gainFocus")).
+		a.mu.Unlock()
+		return nil
+	}
 	if kind == editMoveSentence {
 		if before.Rich {
 			moveRichSentence(a, richBefore, k.base == "ArrowDown", skim)

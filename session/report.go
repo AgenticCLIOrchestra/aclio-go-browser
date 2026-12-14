@@ -419,10 +419,14 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 		focusID := ""
 		// NVDA's focus on a menu a menuStart gave it (menustart.go) is that
 		// menu, which hasn't Chromium's focus.
-		held := menuHeld(a)
+		// A row of Chrome's datalist popup (datalist.go) is outside the
+		// page: read as NVDA's focus found it.
+		held := menuHeld(a) && !datalistHeld(a)
 		read := focusObject
 		if held {
 			read = func(a *announcer) (string, error) { return resolveBackend(a.cdp, fe.NodeID, reportGroup) }
+		} else if datalistHeld(a) {
+			read = func(*announcer) (string, error) { return "", nil }
 		}
 		if id, err := read(a); err == nil && id != "" {
 			focusID = id

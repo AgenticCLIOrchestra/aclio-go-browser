@@ -311,6 +311,18 @@ together, or in one `type` action, select the first enabled item starting
 with them, Return or Space chooses, Escape closes; NVDA hears only what the
 chosen item does.
 
+A text field with a list of suggestions (`<input list>`, NVDA saying "has
+auto complete") shows Chrome's suggestion popup under it. Down arrow (or Up
+arrow) with the caret at the end of the text opens it on the first
+suggestion; typing opens it too, with nothing selected, showing only the
+suggestions that contain each word you typed. NVDA says "list", then each
+suggestion as you move to it, its text and position ("Apple", "1 of 4").
+Down and Up arrow move (wrapping), Page Up and Page Down go to the first and
+last, Enter puts the selected suggestion in the field (the page gets it, with
+input and change events) and NVDA reads the field again; Escape closes the
+popup. Tab also takes the selected suggestion and moves on. The page doesn't
+get the keys the popup uses. VoiceOver says nothing of this popup.
+
 When a page asks for a permission (to show notifications, to know your
 location, to use your camera or microphone), Chrome opens its permission
 prompt, which takes focus: NVDA says the site and "wants to:" with what

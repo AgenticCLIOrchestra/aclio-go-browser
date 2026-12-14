@@ -198,6 +198,10 @@ func Open(opts Opts) (*Browser, error) {
 		_ = Close(b)
 		return nil, fmt.Errorf("session: installing the <select> menus: %w", err)
 	}
+	if err := installDatalists(b); err != nil {
+		_ = Close(b)
+		return nil, fmt.Errorf("session: installing the datalist popup: %w", err)
+	}
 
 	// A persistent context opens with a page already; reuse it.
 	if pages := b.context.Pages(); len(pages) > 0 {

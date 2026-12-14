@@ -1023,6 +1023,33 @@ back in the page is spoken as for the address bar, and VoiceOver's cursor comman
 context menu when it opens from the Applications key or Shift+F10; it opens Chrome's menu its own way, with VO+Shift+M
 (see VoiceOver's keys above): the Mac's menu for the item under the VoiceOver cursor.
 
+**Chrome's datalist suggestion popup** (`session/datalist.go`), for Chromium: the autofill popup Chrome draws outside the
+page under an `<input list>` (a text, search, URL, telephone, email or number field whose `list` names a `<datalist>`).
+Its suggestions are the datalist's options with a value, not disabled, each word typed (case folded; an
+`<input type="email" multiple>`'s last address) found in the option's value or label, white space removed
+(`HTMLInputElement::FilteredDataListOptions`); a row is the value, then the label when it differs ("Banana Yellow").
+Arrow Down or Up with the caret at the end (nothing selected, the page not cancelling the key) opens it on its first
+suggestion, the key reaching the page first; typing or deleting with the caret at the end, or a click in the field,
+opens or updates it with nothing selected, and an empty field or no match closes it. While it is open, Arrow Down and
+Up move the selection (wrapping), Page Up and Page Down go to the first and last, Escape closes it and Enter chooses the
+selected suggestion: those keys never reach the page. Tab chooses the selected one and still moves on; every other key,
+and Enter with nothing selected, reaches the page. Choosing fills the field as Chrome's autofill agent does: the page
+gets a `keydown` Event, the value, `input`, `change`, then a `keyup` Event (no second `change` on leaving the field).
+Focus leaving the field or a click elsewhere closes it. NVDA's focus follows the selection, as Chromium makes the
+selected row the focus (`PopupBaseView::NotifyAXSelection`'s popup focus override, then the row's selection event,
+which `AXPlatformNodeWin` turns into a focus event for a list item in a single-selection list box): the first time,
+focus enters the unnamed list box ("list"), then each suggestion is read as a focused list item, its name and position
+("Apple", "1 of 4"; "selected" dropped); the Arrow Down that opened it reads no caret line. Closing it after a
+suggestion was selected (Escape, Enter, emptying the field) brings NVDA's focus back to the field
+(`FireFocusAfterMenuClose`), heard as focus returning to the document ("Fruit", "combo box", "has auto complete",
+"Apricot" in focus mode); Tab moves on, NVDA saying the next element alone (its focus events coalesce). While a
+suggestion has NVDA's focus, NVDA says nothing of the field's changes and its report commands report the suggestion.
+Confidence is medium-low: the roles, names, positions and events are read from Chromium's code
+(`chrome/browser/ui/views/autofill/popup/popup_view_views.cc` and `popup_row_view.cc` on source.chromium.org, not in the
+local reference) and NVDA's, not heard; a11ysupport.io rates NVDA with Chrome's datalist as partial, its testers
+sometimes hearing table wording (older Chrome). VoiceOver hears nothing of the popup, as before (Chrome's Mac popup isn't
+modelled); the page behaves as above whichever reader listens. Firefox is left alone.
+
 **Web notifications and Chrome's permission prompts** (`session/notifications.go`), as NVDA hears them on Windows. While
 a preset announces, a script in every document replaces the page's `Notification` (its constructor, `permission` and
 `requestPermission`), `navigator.permissions.query` (its state for notifications, geolocation, camera and microphone),

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.296.0] - 2026-12-14
+
+### Added
+- Chrome's datalist suggestion popup under an `<input list>`, for Chromium (`session/datalist.go`). Before, Arrow Down went to the page and NVDA heard none of the suggestions
+  - the suggestions are Blink's `HTMLInputElement::FilteredDataListOptions`: the datalist's options with a value, not disabled, each word typed (case folded; an email list's last address) found in the value or label, white space removed. A row is the value, then the label when it differs (`GetDataListOptions`, `GetVoiceOverStringFromSuggestion`)
+  - Arrow Down or Up with the caret at the end opens it on its first suggestion, the key reaching the page first (`TextFieldDidReceiveKeyDown`, `ShouldAutofillPopupAutoselectFirstSuggestion`); typing or deleting with the caret at the end, or a click in the field, opens or updates it with nothing selected; an empty field or no match closes it
+  - open, Arrow Down and Up move the selection (wrapping), Page Up and Page Down go to the first and last, Escape closes it, Enter chooses the selected suggestion: the page gets none of those keys (`PopupViewViews::HandleKeyPressEvent`, `PopupRowView::HandleKeyPressEvent`). Tab chooses it and still moves on; other keys reach the page
+  - choosing fills the field as `AutofillAgent::AcceptDataListSuggestion` and `SetAutofillValue` do: a `keydown` Event, the value, `input`, `change`, a `keyup` Event, and no second `change` on leaving
+  - NVDA: selecting a row makes it the focus (the popup focus override, then the row's selection event, which `AXPlatformNodeWin` turns into a focus event), so NVDA says "list" as focus enters the popup's list box, then each suggestion as a focused list item: its name and "N of M" ("Apple", "1 of 4"); the Arrow Down that opened it reads no caret line (`_caretScriptPostMovedHelper`, a focus event pending). Closing it after a selection (Escape, Enter, emptying the field) brings NVDA's focus back to the field (`FireFocusAfterMenuClose`), spoken as focus returning to the document. Tab says the next element alone (focus events coalesce). While a suggestion has NVDA's focus the field's changes aren't NVDA's focus, and NVDA+Tab reports the suggestion. Medium-low confidence: read from Chromium's popup code (source.chromium.org) and NVDA's, not heard; a11ysupport.io rates the support partial
+- Unchanged: VoiceOver hears nothing of the popup, as before; Chrome's Mac popup isn't modelled. The page behaves as above whichever reader listens (one browser), so in a VoiceOver session too the popup takes its keys and a chosen suggestion fills the field. Firefox is left alone
+- `TestE2EDatalistSuggestions` covers it; README and the agent guide describe it
+
 ## [0.295.1] - 2026-12-14
 
 ### Fixed
@@ -3773,6 +3785,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.296.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.295.1...v0.296.0
 [0.295.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.295.0...v0.295.1
 [0.295.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.294.0...v0.295.0
 [0.294.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.293.3...v0.294.0
