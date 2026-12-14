@@ -701,7 +701,11 @@ func vbufFromNodesFor(nodes []cdpAXNode, dom pageDOM, set *preset.NVDASettings, 
 	// whether they are nested.
 	for i := range b.nodes {
 		b.nodes[i].field.Nested = b.hasFieldAncestor(i) || (i != root && embeddedApp(b, i))
-		b.nodes[i].cat = preset.NVDABrowseCategory(set, b.nodes[i].field)
+		if voiceOver {
+			b.nodes[i].cat = preset.VoiceOverBufferCategory(set, b.nodes[i].field)
+		} else {
+			b.nodes[i].cat = preset.NVDABrowseCategory(set, b.nodes[i].field)
+		}
 		if voiceOver && (voDateField(b.nodes[i].field) || b.nodes[i].field.Role == "treegrid") {
 			b.nodes[i].cat = preset.BrowseSingleLine // a treegrid: one item, its selected item, to VoiceOver
 		}
@@ -873,6 +877,7 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	f.InputType = b.dom.inputType[n.BackendNodeID]
 	f.DetailsElement = b.dom.sets.details[n.BackendNodeID]
 	f.SelectElement = b.dom.selectEl[n.BackendNodeID]
+	f.HasURL = ax.URL != ""
 	if ax.URL != "" {
 		f.Visited = b.dom.visited[ax.URL]
 		f.SamePage = isSamePage(ax.URL, b.dom.url)
@@ -913,9 +918,9 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	// counts as interactive (in a link, or focusable), are named from a
 	// URL (gecko_ia2's getNameForURL): the link's, else the graphic's src.
 	switch {
-	case f.Role == "link" && f.Name == "" && !preset.NVDAUsefulContent(f.Content):
+	case (f.Role == "link" || !b.voiceOver && preset.NVDABrowseRole(f) == "LINK") && f.Name == "" && !preset.NVDAUsefulContent(f.Content):
 		f.Content = nameForURL(ax.URL)
-	case (f.Role == "image" || f.Role == "img") && f.Name == "" && f.Content == "":
+	case (f.Role == "image" || f.Role == "img" || !b.voiceOver && preset.NVDABrowseRole(f) == "GRAPHIC") && f.Name == "" && f.Content == "":
 		if l := linkAncestor(b, i); l >= 0 {
 			f.Content = nameForURL(axFromNode(b.nodes[l].ax).URL)
 		} else if isFocusable(b, i) {

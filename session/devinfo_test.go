@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -148,6 +149,61 @@ func TestDevInfoLines(t *testing.T) {
 		if got := preset.NVDARoleName(c.fe); got != c.want {
 			t.Errorf("NVDARoleName(%s) = %q, want %q", *c.fe.Role, got, c.want)
 		}
+	}
+
+	// ARIA DPUB roles and captions: Chromium's MSAA and IA2 roles
+	// (MSAARole, ComputeIA2Role), and NVDA's role from them
+	// (IAccessibleHandler); its "IAccessible2 role" line is the MSAA role
+	// when there is no IA2 role. A <figcaption>, with no ARIA role, by its
+	// Chromium role.
+	for _, c := range []struct {
+		key, chromeRole         string
+		msaa, ia2Line, nvdaRole string
+	}{
+		{"doc-noteref", "", "ROLE_SYSTEM_LINK", "ROLE_SYSTEM_LINK", "LINK"},
+		{"doc-backlink", "", "ROLE_SYSTEM_LINK", "ROLE_SYSTEM_LINK", "LINK"},
+		{"doc-biblioref", "", "ROLE_SYSTEM_LINK", "ROLE_SYSTEM_LINK", "LINK"},
+		{"doc-glossref", "", "ROLE_SYSTEM_LINK", "ROLE_SYSTEM_LINK", "LINK"},
+		{"doc-biblioentry", "", "ROLE_SYSTEM_LISTITEM", "ROLE_SYSTEM_LISTITEM", "LISTITEM"},
+		{"doc-endnote", "", "ROLE_SYSTEM_LISTITEM", "ROLE_SYSTEM_LISTITEM", "LISTITEM"},
+		{"doc-footnote", "", "ROLE_SYSTEM_LISTITEM", "IA2_ROLE_FOOTNOTE", "FOOTNOTE"},
+		{"doc-pagebreak", "", "ROLE_SYSTEM_SEPARATOR", "ROLE_SYSTEM_SEPARATOR", "SEPARATOR"},
+		{"doc-cover", "", "ROLE_SYSTEM_GRAPHIC", "ROLE_SYSTEM_GRAPHIC", "GRAPHIC"},
+		{"doc-subtitle", "", "ROLE_SYSTEM_GROUPING", "IA2_ROLE_HEADING", "HEADING"},
+		{"doc-tip", "", "ROLE_SYSTEM_GROUPING", "IA2_ROLE_NOTE", "NOTE"},
+		{"doc-notice", "", "ROLE_SYSTEM_GROUPING", "IA2_ROLE_NOTE", "NOTE"},
+		{"doc-pagefooter", "", "ROLE_SYSTEM_GROUPING", "IA2_ROLE_FOOTER", "FOOTER"},
+		{"doc-pageheader", "", "ROLE_SYSTEM_GROUPING", "IA2_ROLE_HEADER", "HEADER"},
+		{"doc-chapter", "", "ROLE_SYSTEM_GROUPING", "IA2_ROLE_LANDMARK", "LANDMARK"},
+		{"doc-toc", "", "ROLE_SYSTEM_GROUPING", "IA2_ROLE_LANDMARK", "LANDMARK"},
+		{"doc-abstract", "", "ROLE_SYSTEM_GROUPING", "IA2_ROLE_SECTION", ""},
+		{"caption", "", "ROLE_SYSTEM_GROUPING", "IA2_ROLE_CAPTION", "CAPTION"},
+		{"Figcaption", "Figcaption", "ROLE_SYSTEM_GROUPING", "IA2_ROLE_CAPTION", "CAPTION"},
+	} {
+		r, ok := chromiumRoles[c.key]
+		if !ok {
+			t.Errorf("chromiumRoles has no %s", c.key)
+			continue
+		}
+		lines := devInfoLines(&devInfoObject{accRole: r.msaa, ia2Role: r.ia2})
+		if !slices.Contains(lines, "IAccessible accRole: "+c.msaa) || !slices.Contains(lines, "IAccessible2 role: "+c.ia2Line) {
+			t.Errorf("%s: %q, want accRole %s, IAccessible2 role %s", c.key, lines, c.msaa, c.ia2Line)
+		}
+		fe := &preset.FocusedElement{ChromeRole: c.chromeRole}
+		if c.chromeRole == "" {
+			fe.Role = &c.key
+		}
+		if got := preset.NVDARoleName(fe); got != c.nvdaRole {
+			t.Errorf("NVDARoleName(%s) = %q, want %q", c.key, got, c.nvdaRole)
+		}
+	}
+	for _, key := range []string{"link", "doc-noteref", "doc-backlink", "doc-biblioref", "doc-glossref"} {
+		if !chromiumLink(key) {
+			t.Errorf("chromiumLink(%s) = false, want true (ui::IsLink)", key)
+		}
+	}
+	if chromiumLink("doc-biblioentry") {
+		t.Error("chromiumLink(doc-biblioentry) = true")
 	}
 }
 

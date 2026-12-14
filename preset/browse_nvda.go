@@ -3,6 +3,7 @@ package preset
 import (
 	"slices"
 	"strconv"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 
@@ -20,7 +21,10 @@ type BrowseField struct {
 	// ChromeRole is Chromium's internal role when Role stands in for one
 	// (Date, ColorWell, …) or there is no ARIA role (DescriptionList), as
 	// FocusedElement.ChromeRole: VoiceOver's role word (VoiceOverItem).
-	ChromeRole  string
+	ChromeRole string
+	// HasURL is set when the element has a URL (Chromium's kLinked for an
+	// anchor with an href): a DPUB link role is a link to K only then.
+	HasURL      bool
 	Name        string // accessible name
 	Value       string
 	Description string
@@ -112,13 +116,36 @@ const (
 
 // browseElement is f as Announce's element, for the shared NVDA wording: a
 // date, time or colour input with its Chromium role (nvdaInputRoles), so
-// it is worded as on focus, and a <math> with its own (MathMLMath).
+// it is worded as on focus, a <math> with its own (MathMLMath) and a
+// <figcaption> with its own (Figcaption, NVDA's caption).
 func browseElement(f BrowseField) element {
 	e := element{role: f.Role, name: f.Name, value: f.Value, description: f.Description, state: f.AXState, inTreeGrid: f.InTreeGrid}
-	if _, ok := nvdaInputRoles[f.ChromeRole]; ok || f.ChromeRole == "MathMLMath" {
+	if _, ok := nvdaInputRoles[f.ChromeRole]; ok || f.ChromeRole == "MathMLMath" || f.ChromeRole == "Figcaption" {
 		e.chromeRole = f.ChromeRole
 	}
 	return e
+}
+
+// NVDABrowseRole is the name of NVDA's role for f in its buffer (a
+// controlTypes.Role name: "LINK", "LISTITEM", "LANDMARK", …; "" for none),
+// from how Chromium exposes f's role on Windows: what gecko_ia2's quick
+// navigation searches match, as they search the role Chromium gives the
+// buffer, not the ARIA role (a doc-noteref is a link, a doc-chapter a
+// landmark).
+func NVDABrowseRole(f BrowseField) string {
+	return roleOfNVDA(browseElement(f)).kind
+}
+
+// VoiceOverBufferCategory is NVDABrowseCategory for the session's VoiceOver
+// buffer, which lays its lines out by it: the roles NVDA has only from
+// Chromium's Windows roles (a DPUB doc-* role, a table's <caption>, a
+// <figcaption>) are left without a role there, as they were before NVDA
+// had them, so VoiceOver's reading doesn't change with NVDA's.
+func VoiceOverBufferCategory(s *NVDASettings, f BrowseField) BrowseCategory {
+	if strings.HasPrefix(f.Role, "doc-") || f.Role == "caption" || f.ChromeRole == "Figcaption" {
+		f.Role, f.ChromeRole = "", ""
+	}
+	return NVDABrowseCategory(s, f)
 }
 
 // NVDABrowseCategory is how NVDA presents f in browse mode under settings s
@@ -154,7 +181,9 @@ func NVDABrowseCategory(s *NVDASettings, f BrowseField) BrowseCategory {
 			return BrowseSingleLine
 		}
 		return BrowseContainer
-	case "SEPARATOR", "MATH":
+	// A foot note (doc-footnote, Chromium's IA2_ROLE_FOOTNOTE) is a marker
+	// (getPresentationCategory), announced on entry only.
+	case "SEPARATOR", "MATH", "FOOTNOTE":
 		return BrowseMarker
 	case "DIALOG", "APPLICATION":
 		if f.Nested {
@@ -171,8 +200,10 @@ func NVDABrowseCategory(s *NVDASettings, f BrowseField) BrowseCategory {
 			return BrowseLayout
 		}
 		return BrowseContainer
+	// A caption (a <figcaption> or a table's <caption>): layout with
+	// reportFigures off (layoutNVDA).
 	case "BLOCKQUOTE", "FIGURE", "TOOLBAR", "MENUBAR", "POPUPMENU", "TABLE", "ARTICLE", "LANDMARK", "INTERNALFRAME",
-		"MARKED_CONTENT":
+		"MARKED_CONTENT", "CAPTION":
 		return BrowseContainer
 	}
 	if f.Editable {

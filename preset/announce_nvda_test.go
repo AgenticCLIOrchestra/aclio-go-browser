@@ -125,6 +125,35 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("image"), Name: ptr("Logo")}, []string{"Logo", "graphic"}},
 		{&FocusedElement{Role: ptr("term"), Name: ptr("Cat")}, []string{"Cat", "text frame"}},
 		{&FocusedElement{Role: ptr("time"), Name: ptr("Noon")}, []string{"Noon", "text frame"}},
+		// ARIA DPUB roles, as Chromium exposes them on Windows: its link
+		// roles are ROLE_SYSTEM_LINK, doc-biblioentry and doc-endnote
+		// ROLE_SYSTEM_LISTITEM (a named one's role unspoken), doc-footnote
+		// IA2_ROLE_FOOTNOTE, doc-pagebreak a separator, doc-cover a graphic,
+		// doc-subtitle IA2_ROLE_HEADING, doc-tip and doc-notice IA2_ROLE_NOTE,
+		// doc-pagefooter / doc-pageheader IA2_ROLE_FOOTER / HEADER, doc-chapter
+		// and the like IA2_ROLE_LANDMARK with no landmark attribute
+		// ("landmark" alone); doc-abstract and the like IA2_ROLE_SECTION.
+		{&FocusedElement{Role: ptr("doc-noteref"), Name: ptr("1")}, []string{"1", "link"}},
+		{&FocusedElement{Role: ptr("doc-backlink"), Name: ptr("Back")}, []string{"Back", "link"}},
+		{&FocusedElement{Role: ptr("doc-biblioref"), Name: ptr("[3]"), AXState: AXState{Visited: true}}, []string{"[3]", "link", "visited"}},
+		{&FocusedElement{Role: ptr("doc-glossref"), Name: ptr("lemma")}, []string{"lemma", "link"}},
+		{&FocusedElement{Role: ptr("doc-biblioentry"), Name: ptr("Smith 2020")}, []string{"Smith 2020"}},
+		{&FocusedElement{Role: ptr("doc-endnote"), Name: ptr("")}, []string{"list item"}},
+		{&FocusedElement{Role: ptr("doc-footnote"), Name: ptr("Note")}, []string{"Note", "foot note"}},
+		{&FocusedElement{Role: ptr("doc-pagebreak"), Name: ptr("Page 5")}, []string{"Page 5", "separator"}},
+		{&FocusedElement{Role: ptr("doc-cover"), Name: ptr("Cover")}, []string{"Cover", "graphic"}},
+		{&FocusedElement{Role: ptr("doc-subtitle"), Name: ptr("A tale")}, []string{"A tale", "heading"}},
+		{&FocusedElement{Role: ptr("doc-tip"), Name: ptr("Hint")}, []string{"Hint", "note"}},
+		{&FocusedElement{Role: ptr("doc-notice"), Name: ptr("Warning")}, []string{"Warning", "note"}},
+		{&FocusedElement{Role: ptr("doc-pagefooter"), Name: ptr("Foot")}, []string{"Foot", "footer"}},
+		{&FocusedElement{Role: ptr("doc-pageheader"), Name: ptr("Head")}, []string{"Head", "header"}},
+		{&FocusedElement{Role: ptr("doc-chapter"), Name: ptr("One")}, []string{"One", "landmark"}},
+		{&FocusedElement{Role: ptr("doc-toc"), Name: ptr("Contents")}, []string{"Contents", "landmark"}},
+		{&FocusedElement{Role: ptr("doc-abstract"), Name: ptr("Summary")}, []string{"Summary"}},
+		{&FocusedElement{Role: ptr("doc-pullquote"), Name: ptr("Quote")}, []string{"Quote"}},
+		// A table's <caption> and a <figcaption>: IA2_ROLE_CAPTION.
+		{&FocusedElement{Role: ptr("caption"), Name: ptr("Fruits")}, []string{"Fruits", "caption"}},
+		{&FocusedElement{ChromeRole: "Figcaption", Name: ptr("A cat")}, []string{"A cat", "caption"}},
 	} {
 		if got := AnnounceNVDA(nil, nil, c.fe, nil); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("AnnounceNVDA(%s) = %q, want %q", deref(c.fe.Name), got, c.want)
@@ -187,10 +216,33 @@ func TestAnnounceNVDAContext(t *testing.T) {
 		"complementary": "complementary landmark", "search": "search landmark", "dialog": "dialog", "toolbar": "tool bar",
 		// Chrome's ROLE_SYSTEM_CLOCK, IA2_ROLE_COMMENT and IA2_ROLE_SUGGESTION,
 		// content to NVDA even unnamed.
-		"timer": "clock", "comment": "comment", "suggestion": "suggestion"} {
+		"timer": "clock", "comment": "comment", "suggestion": "suggestion",
+		// DPUB roles: IA2_ROLE_LANDMARK with no landmark attribute,
+		// IA2_ROLE_NOTE, IA2_ROLE_FOOTNOTE; a table's caption IA2_ROLE_CAPTION.
+		"doc-chapter": "landmark", "doc-appendix": "landmark", "doc-tip": "note",
+		"doc-footnote": "foot note", "caption": "caption"} {
 		fe := &FocusedElement{Role: ptr("button"), Name: ptr("Go"), NodeID: 1, Context: []ContextItem{{Role: role}}}
 		if got := AnnounceNVDA(nil, nil, fe, nil); len(got) == 0 || got[0] != want {
 			t.Errorf("%s context = %q, want %q first", role, got, want)
+		}
+	}
+
+	// A DPUB landmark is said by its name and "landmark", but not with
+	// reportLandmarks off (isPresentableFocusAncestor: layout); a DPUB
+	// section (IA2_ROLE_SECTION) is layout, named or not.
+	chapter := &FocusedElement{Role: ptr("doc-noteref"), Name: ptr("1"), NodeID: 3, Context: []ContextItem{{Role: "doc-chapter", Name: "One"}}}
+	if got, want := AnnounceNVDA(nil, nil, chapter, nil), []string{"One", "landmark", "1", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into doc-chapter = %q, want %q", got, want)
+	}
+	noLandmarks := NVDADefaults()
+	noLandmarks.ReportLandmarks = false
+	if got, want := AnnounceNVDA(nil, &noLandmarks, chapter, nil), []string{"1", "link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into doc-chapter, reportLandmarks off = %q, want %q", got, want)
+	}
+	for _, role := range []string{"doc-abstract", "doc-colophon", "doc-credit", "doc-dedication", "doc-epigraph", "doc-example", "doc-pullquote", "doc-qna"} {
+		fe := &FocusedElement{Role: ptr("link"), Name: ptr("more"), NodeID: 4, Context: []ContextItem{{Role: role, Name: "Part"}}}
+		if got, want := AnnounceNVDA(nil, nil, fe, nil), []string{"more", "link"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("into %s = %q, want %q", role, got, want)
 		}
 	}
 

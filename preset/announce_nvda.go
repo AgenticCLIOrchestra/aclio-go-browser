@@ -83,7 +83,49 @@ var nvdaRoles = map[string]nvdaRole{
 	// (the session's object navigation), its top-level window and its
 	// client view, Role.WINDOW and Role.PANE.
 	"window": {"WINDOW", "window"}, "pane": {"PANE", "pane"},
+	// A table's <caption>: Chromium's IA2_ROLE_CAPTION (ComputeIA2Role's
+	// kCaption), NVDA's Role.CAPTION. A <figcaption> (Chromium's internal
+	// Figcaption, also IA2_ROLE_CAPTION) is roleOfNVDA's.
+	"caption": nvdaCaption,
+	// ARIA DPUB roles, as Chromium exposes them on Windows (MSAARole and
+	// ComputeIA2Role in ax_platform_node_win.cc) and IAccessibleHandler
+	// maps them. The link roles are ROLE_SYSTEM_LINK and linked (ui::IsLink).
+	"doc-noteref": {"LINK", "link"}, "doc-backlink": {"LINK", "link"},
+	"doc-biblioref": {"LINK", "link"}, "doc-glossref": {"LINK", "link"},
+	// ROLE_SYSTEM_LISTITEM with no IA2 role.
+	"doc-biblioentry": {"LISTITEM", "list item"}, "doc-endnote": {"LISTITEM", "list item"},
+	// IA2_ROLE_FOOTNOTE (its MSAA role ROLE_SYSTEM_LISTITEM, but NVDA's
+	// role, and its buffer's, are the IA2 role's).
+	"doc-footnote":  {"FOOTNOTE", "foot note"},
+	"doc-pagebreak": {"SEPARATOR", "separator"}, "doc-cover": {"GRAPHIC", "graphic"},
+	"doc-subtitle": {"HEADING", "heading"},                           // IA2_ROLE_HEADING
+	"doc-tip":      {"NOTE", "note"}, "doc-notice": {"NOTE", "note"}, // IA2_ROLE_NOTE
+	"doc-pagefooter": {"FOOTER", "footer"}, "doc-pageheader": {"HEADER", "header"},
+	// IA2_ROLE_LANDMARK, Role.LANDMARK with no landmark attribute: these
+	// xml-roles aren't in aria.landmarkRoles (gecko_ia2's
+	// _normalizeControlField, ia2Web's _get_landmark), so NVDA says
+	// "landmark" alone (nvdaBareLandmark). doc-abstract, doc-colophon,
+	// doc-credit, doc-dedication, doc-epigraph, doc-example, doc-pullquote
+	// and doc-qna are IA2_ROLE_SECTION: layout, left out here as generic.
+	"doc-acknowledgments": nvdaBareLandmark, "doc-afterword": nvdaBareLandmark,
+	"doc-appendix": nvdaBareLandmark, "doc-bibliography": nvdaBareLandmark,
+	"doc-chapter": nvdaBareLandmark, "doc-conclusion": nvdaBareLandmark,
+	"doc-credits": nvdaBareLandmark, "doc-endnotes": nvdaBareLandmark,
+	"doc-epilogue": nvdaBareLandmark, "doc-errata": nvdaBareLandmark,
+	"doc-foreword": nvdaBareLandmark, "doc-glossary": nvdaBareLandmark,
+	"doc-index": nvdaBareLandmark, "doc-introduction": nvdaBareLandmark,
+	"doc-pagelist": nvdaBareLandmark, "doc-part": nvdaBareLandmark,
+	"doc-preface": nvdaBareLandmark, "doc-prologue": nvdaBareLandmark,
+	"doc-toc": nvdaBareLandmark,
 }
+
+// nvdaBareLandmark is Role.LANDMARK without a landmark attribute (an
+// IA2_ROLE_LANDMARK whose xml-roles isn't one of aria.landmarkRoles), which
+// NVDA speaks as its role alone, "landmark"; nvdaCaption is Role.CAPTION.
+var (
+	nvdaBareLandmark = nvdaRole{"LANDMARK", "landmark"}
+	nvdaCaption      = nvdaRole{"CAPTION", "caption"}
+)
 
 // nvdaInputRoles are NVDA's roles for the inputs Chromium gives an internal
 // role, which the session reports as a textbox or a button in its place
@@ -204,6 +246,11 @@ func roleOfNVDA(e element) nvdaRole {
 	// ROLE_SYSTEM_EQUATION (ax_platform_node_win.cc), NVDA's Role.MATH.
 	if e.chromeRole == "MathMLMath" {
 		return nvdaRoles["math"]
+	}
+	// A <figcaption>, which has no ARIA role: Chromium's Figcaption is
+	// IA2_ROLE_CAPTION, NVDA's Role.CAPTION.
+	if e.chromeRole == "Figcaption" {
+		return nvdaCaption
 	}
 	// role="math" on an <img> with no MathML: NVDA's Math object is a
 	// graphic (ia2Web.Math._get_role, #16007: publishers setting role=math
@@ -917,6 +964,8 @@ func roleLabelNVDA(loc *nvdalocale.Locale, r nvdaRole) string {
 	switch {
 	case r.label == "":
 		return ""
+	case r == nvdaBareLandmark:
+		return nvdalocale.T(loc, "", "landmark")
 	case r.kind == "LANDMARK":
 		word := strings.TrimSuffix(r.label, " landmark")
 		return nvdalocale.T(loc, "aria", word) + " " + nvdalocale.T(loc, "", "landmark")

@@ -124,6 +124,30 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{"treegrid leaf row by character", BrowseField{Role: "row", InTreeGrid: true, AXState: AXState{Level: ptr(3)}}, BrowseDetail, []string{"level 3"}},
 		{"treegrid row, nothing to say", BrowseField{Role: "row", InTreeGrid: true}, BrowseCaret, nil},
 		{"table row", BrowseField{Role: "row", AXState: AXState{Expanded: ptr(true), Level: ptr(1)}}, BrowseCaret, nil},
+		// ARIA DPUB roles by Chromium's Windows roles: a doc-noteref is a link
+		// (its states before its role), a doc-chapter a landmark with no
+		// landmark attribute ("landmark", its name always reported), a
+		// doc-footnote a marker ("foot note"), a doc-pagebreak a separator, a
+		// doc-cover a graphic, a doc-subtitle a heading, a doc-biblioentry a
+		// list item (a marker only by character or word); a doc-tip (a note)
+		// and a doc-abstract (a section) are layout.
+		{"doc-noteref by line", BrowseField{Role: "doc-noteref", Name: "1", Content: "1", AXState: AXState{Visited: true}}, BrowseCaret, []string{"visited", "link", "1"}},
+		{"doc-noteref by K", BrowseField{Role: "doc-noteref", Name: "1", Content: "1"}, BrowseQuickNav, []string{"1", "link"}},
+		{"doc-chapter by line", BrowseField{Role: "doc-chapter", Name: "One", NameExplicit: true}, BrowseCaret, []string{"One", "landmark"}},
+		{"doc-chapter by D", BrowseField{Role: "doc-chapter", Name: "One", NameExplicit: true}, BrowseQuickNav, []string{"One", "landmark"}},
+		{"doc-chapter by character", BrowseField{Role: "doc-chapter", Name: "One", NameExplicit: true}, BrowseDetail, []string{"One", "landmark"}},
+		{"doc-footnote by line", BrowseField{Role: "doc-footnote", Content: "A note."}, BrowseCaret, []string{"foot note"}},
+		{"doc-pagebreak by line", BrowseField{Role: "doc-pagebreak"}, BrowseCaret, []string{"separator"}},
+		{"doc-cover by G", BrowseField{Role: "doc-cover", Name: "Cover", Content: "Cover"}, BrowseQuickNav, []string{"Cover", "graphic"}},
+		{"doc-subtitle by line", BrowseField{Role: "doc-subtitle", Name: "A tale", Content: "A tale"}, BrowseCaret, []string{"heading", "A tale"}},
+		{"doc-biblioentry by line", BrowseField{Role: "doc-biblioentry", Content: "Smith"}, BrowseCaret, nil},
+		{"doc-endnote by character", BrowseField{Role: "doc-endnote", Content: "Smith"}, BrowseDetail, []string{"list item"}},
+		{"doc-tip by line", BrowseField{Role: "doc-tip", Content: "Hint"}, BrowseCaret, nil},
+		{"doc-abstract by line", BrowseField{Role: "doc-abstract", Name: "Summary", NameExplicit: true, Content: "Text"}, BrowseCaret, nil},
+		// A <figcaption> or a table's <caption> (IA2_ROLE_CAPTION) is a
+		// container with reportFigures.
+		{"figcaption by line", BrowseField{ChromeRole: "Figcaption", Name: "A cat", Content: "A cat"}, BrowseCaret, []string{"caption"}},
+		{"table caption by line", BrowseField{Role: "caption", Content: "Fruits"}, BrowseCaret, []string{"caption"}},
 	} {
 		if got := NVDABrowseEnter(nil, nil, c.f, c.reason); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
@@ -139,9 +163,37 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{BrowseField{Role: "row", InTreeGrid: true, AXState: AXState{Expanded: ptr(true)}}, nil},
 		{BrowseField{Role: "main"}, nil},
 		{BrowseField{Role: "link"}, nil},
+		{BrowseField{Role: "doc-chapter", Name: "One"}, nil},
+		{BrowseField{Role: "doc-footnote"}, nil},
+		{BrowseField{ChromeRole: "Figcaption"}, []string{"out of caption"}},
+		{BrowseField{Role: "caption"}, []string{"out of caption"}},
 	} {
 		if got := NVDABrowseExit(nil, nil, c.f); !reflect.DeepEqual(got, c.want) {
-			t.Errorf("exit %s: %q, want %q", c.f.Role, got, c.want)
+			t.Errorf("exit %s %s: %q, want %q", c.f.Role, c.f.ChromeRole, got, c.want)
+		}
+	}
+	// By character or word a landmark is left with "out of landmark"
+	// (speakExitForOther), a link with "out of link".
+	if got, want := NVDABrowseExitDetail(nil, nil, BrowseField{Role: "doc-chapter", Name: "One"}), []string{"out of landmark"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("exit doc-chapter by character: %q, want %q", got, want)
+	}
+	if got, want := NVDABrowseExitDetail(nil, nil, BrowseField{Role: "doc-noteref", Content: "1"}), []string{"out of link"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("exit doc-noteref by character: %q, want %q", got, want)
+	}
+	// With reportLandmarks off a DPUB landmark is layout; with reportFigures
+	// off a caption is.
+	off := NVDADefaults()
+	off.ReportLandmarks, off.ReportFigures = false, false
+	for _, f := range []BrowseField{{Role: "doc-chapter", Name: "One"}, {ChromeRole: "Figcaption"}, {Role: "caption"}} {
+		if got := NVDABrowseCategory(&off, f); got != BrowseLayout {
+			t.Errorf("%s %s with its setting off: category %v, want layout", f.Role, f.ChromeRole, got)
+		}
+	}
+	// VoiceOver's buffer keeps these roles as it had them: layout.
+	for _, f := range []BrowseField{{Role: "doc-chapter", Name: "One"}, {Role: "doc-noteref", Content: "1"}, {Role: "doc-footnote"},
+		{ChromeRole: "Figcaption"}, {Role: "caption"}} {
+		if got := VoiceOverBufferCategory(nil, f); got != BrowseLayout {
+			t.Errorf("VoiceOver %s %s: category %v, want layout", f.Role, f.ChromeRole, got)
 		}
 	}
 }

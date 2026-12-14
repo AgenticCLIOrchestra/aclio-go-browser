@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.293.0] - 2026-12-14
+
+### Added
+- NVDA has roles for the ARIA DPUB `doc-*` roles and for captions, as Chromium gives them on Windows (`MSAARole`, `ComputeIA2Role` in `ax_platform_node_win.cc`) and `IAccessibleHandler` maps them; they were silent on focus and layout in browse mode:
+  - `doc-noteref`, `doc-backlink`, `doc-biblioref`, `doc-glossref`: links (ROLE_SYSTEM_LINK; linked only with an href): "1", "link" on focus, states first in browse mode, found by K, V, U and block-of-links, listed under the Elements List's Links
+  - `doc-biblioentry`, `doc-endnote`: list items (ROLE_SYSTEM_LISTITEM), found by I
+  - `doc-footnote`: "foot note" (IA2_ROLE_FOOTNOTE), a marker in browse mode, not found by I
+  - `doc-pagebreak`: separator (S); `doc-cover`: graphic (G); `doc-subtitle`: heading (IA2_ROLE_HEADING, H; Chromium gives it no level)
+  - `doc-tip`, `doc-notice`: "note"; `doc-pagefooter`, `doc-pageheader`: "footer", "header" (layout in browse mode)
+  - `doc-acknowledgments`, `doc-afterword`, `doc-appendix`, `doc-bibliography`, `doc-chapter`, `doc-conclusion`, `doc-credits`, `doc-endnotes`, `doc-epilogue`, `doc-errata`, `doc-foreword`, `doc-glossary`, `doc-index`, `doc-introduction`, `doc-pagelist`, `doc-part`, `doc-preface`, `doc-prologue`, `doc-toc`: IA2_ROLE_LANDMARK with no landmark attribute, said "landmark" alone: on focus, entering it (with `ReportLandmarks`), in browse mode a container (no exit by line, "out of landmark" by word or character; layout with `ReportLandmarks` off), found by D ("One", "landmark"), its name alone in the Elements List's Landmarks
+  - `doc-abstract`, `doc-colophon`, `doc-credit`, `doc-dedication`, `doc-epigraph`, `doc-example`, `doc-pullquote`, `doc-qna`: IA2_ROLE_SECTION, still silent
+  - `<figcaption>` and a table's `<caption>`: "caption" (IA2_ROLE_CAPTION), a container in browse mode with `ReportFigures` ("caption", "out of caption"), layout without it
+- NVDA's quick navigation (H, 1–9, K, V, U, I, G, S, D) matches by NVDA's role for the element, not its ARIA role (`preset.NVDABrowseRole`), as gecko_ia2 searches the role Chromium gives the buffer
+- NVDA+F1 reports Chromium's roles for the DPUB roles (ROLE_SYSTEM_LINK, IA2_ROLE_LANDMARK, IA2_ROLE_FOOTNOTE, …), a DPUB link's URL as its accValue and link-target (and LINKED only with an href), and CAPTION for a `<figcaption>`
+- VoiceOver is unchanged: its `doc-*` words, its figure handling and its buffer's reading of these elements (`preset.VoiceOverBufferCategory`)
+- `TestAnnounceNVDARoles`, `TestAnnounceNVDAContext`, `TestNVDABrowseEnter`, `TestNVDAElementsListLabel`, `TestDevInfoLines` and `TestE2ENVDAChromiumRoles` cover them; `TestE2ERareQuickNav` expects "caption" in its figure
+
 ## [0.292.0] - 2026-12-14
 
 ### Added
@@ -3694,6 +3711,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.293.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.292.0...v0.293.0
 [0.292.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.291.0...v0.292.0
 [0.291.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.290.0...v0.291.0
 [0.290.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.289.0...v0.290.0

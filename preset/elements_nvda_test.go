@@ -12,6 +12,9 @@ func TestNVDAElementsListLabel(t *testing.T) {
 		{"heading", " Welcome ", BrowseField{Role: "heading", Name: "Welcome"}, "Welcome"},
 		{"landmark", "", BrowseField{Role: "navigation", Name: "Primary"}, "Primary; navigation"},
 		{"landmark", "", BrowseField{Role: "main"}, "main"},
+		// A DPUB landmark has no landmark attribute: its name alone.
+		{"landmark", "", BrowseField{Role: "doc-chapter", Name: "One"}, "One"},
+		{"link", "1", BrowseField{Role: "doc-noteref", Name: "1", AXState: AXState{Visited: true}}, "1; visited"},
 		{"link", "terms", BrowseField{Role: "link", Name: "terms", AXState: AXState{Visited: true}}, "terms; visited"},
 		{"link", "", BrowseField{Role: "link", Name: "Home"}, "Home"},
 		{"link", "", BrowseField{Role: "link"}, "Unlabeled"},
