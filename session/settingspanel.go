@@ -1409,14 +1409,14 @@ func saySettingsControl(a *announcer, d *settingsPanel) {
 // editKey handles k in edit box c, its caret at the end of its text: a
 // typed character is added (replacing the text while it is all selected;
 // echoed as NVDA echoes typing), Backspace takes the last one off (or all of
-// a selected text, which NVDA says), and Up and Down arrow, which can't move
+// a selected text, spelling the last character as NVDA does), and Up and Down arrow, which can't move
 // in a single line, have NVDA say its line.
 func editKey(a *announcer, d *settingsPanel, k key, name string) string {
 	text := []rune(d.texts[d.focus])
 	switch {
 	case (k.base == "ArrowDown" || k.base == "ArrowUp") && k.plain():
 		d.editSel = false
-		if len(text) == 0 {
+		if strings.TrimSpace(string(text)) == "" {
 			sayNVDA(a, nvdalocale.T(localeOf(a), "", "blank"))
 		} else {
 			sayNVDA(a, string(text))
@@ -1427,7 +1427,9 @@ func editKey(a *announcer, d *settingsPanel, k key, name string) string {
 		case len(text) == 0:
 			return name + ": the edit box is empty."
 		case d.editSel:
-			sayNVDA(a, string(text))
+			// NVDA spells the one character before the caret, which
+			// Tab's select-all left at the end; the selection goes.
+			sayNVDA(a, spellChar(a, []rune{text[len(text)-1]}, 0)...)
 			text, d.editSel = nil, false
 		default:
 			r := text[len(text)-1]
@@ -1799,8 +1801,9 @@ func spinKey(a *announcer, d *settingsPanel, c panelCtl, k key, name string) str
 // invalidPanel is the message box NVDA shows when a panel shown can't be
 // saved (_validateAllPanels, the first panel in the order they were shown
 // whose isValid refuses: VoiceSettingsPanel's fewer than two speech modes,
-// AudioPanel's no sound split mode), with its message in English for the
-// agent; nil when all can.
+// AudioPanel's no sound split mode, AdvancedPanel's text paragraph regular
+// expression that doesn't compile, whose message formats detail in), with its
+// message in English for the agent; nil when all can.
 func invalidPanel(loc *nvdalocale.Locale, d *settingsPanel) (*panelMessage, string) {
 	for _, kind := range d.shown {
 		invalid := settingsPanels[kind].invalid

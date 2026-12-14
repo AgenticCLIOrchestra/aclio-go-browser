@@ -617,6 +617,19 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 		}
 	}
 
+	// Python's named groups compile (rewritten to .NET's), left alone in
+	// escapes and classes.
+	for pat, text := range map[string]string{`(?P<n>two)`: "two", `(?P<n>t)(?P=n)`: "tt", `\(?P<n>x`: "(?P<n>x", `[(?P<n>]`: "<"} {
+		r, err := CompileNVDATextParagraphRegex(pat)
+		if err != nil {
+			t.Errorf("%q doesn't compile: %v", pat, err)
+			continue
+		}
+		if ok, _ := r.MatchString(text); !ok {
+			t.Errorf("%q doesn't match %q", pat, text)
+		}
+	}
+
 	// [uwpOcr] language = string(default=""): none until NVDA first
 	// recognises.
 	if d.OCRLanguage != "" {

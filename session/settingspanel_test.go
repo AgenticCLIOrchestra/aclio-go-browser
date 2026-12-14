@@ -693,6 +693,14 @@ func TestSettingsPanel(t *testing.T) {
 		!strings.HasPrefix(got[len(got)-1], "selected ") || *fe.Value != preset.NVDADefaultTextParagraphRegex || !d.editSel {
 		t.Errorf("Tab to the regular expression: %q (value %q, selected %v), want its label, edit, its text selected", got, *fe.Value, d.editSel)
 	}
+	// Backspace over the selected text spells the last character (the caret
+	// is at the end), deleting it all; the box is then blank.
+	if got, want := step(a, "Backspace"), []string{"right paren"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Backspace over the selected text: %q, want %q", got, want)
+	}
+	if got, want := step(a, "ArrowDown"), []string{"blank"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ArrowDown in the emptied box: %q, want %q", got, want)
+	}
 	// Typing replaces the selected text. A pattern that doesn't compile:
 	// OK shows isValid's message box, naming the option, and the dialog
 	// stays open; Enter closes the box, back in the edit box.

@@ -2506,7 +2506,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
     the Document Formatting group's Report transparent color values (inert, off: `colors.RGB.fromString` drops the
     alpha of Chromium's CSS `rgba()`, so no color in a page is transparent to NVDA); and last the "Regular expression
     for text paragraph navigation" edit box (`TextParagraphRegex`, NVDA's default shown), its text selected as Tab
-    lands on it ("selected …"), typing replacing it, Backspace deleting, Up and Down arrow reading it. All are disabled
+    lands on it ("selected …"), typing replacing it, Backspace deleting it (spelling its last character, as NVDA's `_backspaceScriptHelper` does), Up and Down arrow reading it. All are disabled
     (Tab skips them) until the warning box is checked. OK with a pattern that doesn't compile shows `isValid`'s
     "Invalid configuration" message box ("Failed to compile text paragraph regular expression: …", the engine's error,
     `regexp2`'s here, not Python's; Option "Regular expression for text paragraph navigation") and keeps the dialog
@@ -2876,8 +2876,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     a no-break space, line break or the end; a question or exclamation mark; or CJK full-width punctuation. Another
     pattern (`NVDASettings.TextParagraphRegex`, the Advanced panel's "Regular expression for text paragraph navigation";
     "" for the default, `preset.NVDADefaultTextParagraphRegex`) finds the paragraphs it matches anywhere in (`re.search`).
-    It runs on `regexp2` (.NET syntax), which reads Python's lookarounds, classes and quantifiers alike; a few Python-only
-    constructs differ. It is read whole, as a caret
+    It runs on `regexp2` (.NET syntax), which reads Python's lookarounds, classes and quantifiers alike; Python's named groups
+    `(?P<name>…)` and `(?P=name)` are rewritten to .NET's before compiling; `\N{NAME}` (a Unicode name escape) is refused
+    here though Python reads it, `\x{00A0}` is read here though Python refuses it, and other Python-only constructs may differ. It is read whole, as a caret
     move reads it, and tested against the page's own text runs, so "new." is a sentence's end.
   - **N (past a block of links):** the text after a link that runs at least 30 characters before the next link
     (`NOT_LINK_BLOCK_MIN_LEN`), read from there to the end of its line ("no more text after a block of links").

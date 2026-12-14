@@ -690,7 +690,42 @@ func NVDATextParagraphRegexOf(s NVDASettings) string {
 // Advanced panel puts after "Failed to compile text paragraph regular
 // expression: " (str(e); regexp2's wording, not Python's).
 func CompileNVDATextParagraphRegex(pattern string) (*regexp2.Regexp, error) {
-	return regexp2.Compile(pattern, regexp2.None)
+	return regexp2.Compile(pythonNamedGroups(pattern), regexp2.None)
+}
+
+// pythonNamedGroups rewrites Python's named groups, (?P<name> and (?P=name),
+// to .NET's (?<name> and \k<name>, leaving escapes and character classes be.
+func pythonNamedGroups(p string) string {
+	var b strings.Builder
+	inClass := false
+	for i := 0; i < len(p); i++ {
+		c := p[i]
+		switch {
+		case c == '\\' && i+1 < len(p):
+			b.WriteByte(c)
+			i++
+			b.WriteByte(p[i])
+			continue
+		case inClass:
+			if c == ']' {
+				inClass = false
+			}
+		case c == '[':
+			inClass = true
+		case c == '(' && strings.HasPrefix(p[i:], "(?P<"):
+			b.WriteString("(?<")
+			i += 3
+			continue
+		case c == '(' && strings.HasPrefix(p[i:], "(?P="):
+			if j := strings.IndexByte(p[i:], ')'); j > 0 {
+				b.WriteString(`\k<` + p[i+4:i+j] + ">")
+				i += j
+				continue
+			}
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
 }
 
 // NVDASpellingErrorFlags is s's documentFormatting.reportSpellingErrors2
