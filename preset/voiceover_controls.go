@@ -210,7 +210,8 @@ func voControlOf(e element) string {
 }
 
 // customOrder is the Custom order controls set for e, nil when its control
-// has none, each part Canonical (an alias as the part it stands for).
+// has none, each part as CanonicalVoiceOverPart (an alias as the part it
+// stands for).
 func customOrder(controls map[string]VoiceOverControlSetting, e element) []VoiceOverSpeechPart {
 	if len(controls) == 0 {
 		return nil
