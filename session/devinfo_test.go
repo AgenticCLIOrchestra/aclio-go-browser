@@ -205,6 +205,16 @@ func TestDevInfoLines(t *testing.T) {
 	if chromiumLink("doc-biblioentry") {
 		t.Error("chromiumLink(doc-biblioentry) = true")
 	}
+	// xml-roles for a landmark with no role attribute: every form's, named
+	// or not; a named region's, not an unnamed one's.
+	for _, c := range []struct{ key, name, want string }{
+		{"form", "", "form"}, {"form", "Prefs", "form"}, {"main", "", "main"},
+		{"region", "", ""}, {"region", "News", "region"}, {"group", "", ""},
+	} {
+		if got := landmarkXMLRoles(c.key, c.name); got != c.want {
+			t.Errorf("landmarkXMLRoles(%q, %q) = %q, want %q", c.key, c.name, got, c.want)
+		}
+	}
 }
 
 // NVDA's states from Chrome's: MIXED is HALFCHECKED (CHECKED dropped), a

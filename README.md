@@ -2989,8 +2989,15 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
 - **What it says:** line reading puts a field's role and states before its content ("link", "terms"); quick navigation
   and focus changes put the content first ("terms", "link"). Containers are announced when the cursor enters them
   ("list", "with 2 items", "main landmark", "Prefs", "form", tables "with 3 rows and 4 columns") and, except landmarks,
-  when it leaves them ("out of list"). Unnamed groupings and regions are layout and say nothing. List bullets are read
-  as "bullet".
+  when it leaves them ("out of list"). Unnamed groupings and regions are layout and say nothing. An unnamed `<form>` is
+  a container: Chromium gives every form the IA2 attribute `xml-roles:form` but an unnamed one the role
+  `IA2_ROLE_SECTION` (the comment in `ax_platform_node_win.cc`'s `IA2Role`; Blink's `GetRoleStringForSerialization`,
+  `ui::IsLandmark`), and gecko_ia2 keeps "form" as its landmark attribute, so it says "section" entering and "out of
+  section" leaving it, D stops on it and the Elements List's Landmarks has it as "form"; with `ReportLandmarks` off it
+  is layout (D still finds it). `<` and `,` treat it as a container too, with the setting off as well. Focus speech says
+  "form landmark" before the field (also in focus mode; nothing with `ReportLandmarks` off). This is read from
+  Chromium's and NVDA's code, not heard: medium-high confidence. VoiceOver is unchanged. List bullets are read as
+  "bullet".
 - **List boxes and trees** (NVDA's `renderSelectedItemOnly`): an interactive list box (a `<select size>` or
   `role=listbox`) and a tree show only their selected item, the first one selected (or, with none, the first item):
   "Fruit", "list", "Banana". A read-only list box (`aria-readonly="true"`) is a list container instead, "list with 2

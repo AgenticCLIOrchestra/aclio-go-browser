@@ -2962,11 +2962,15 @@ var quickNavKeys = map[string]quickNavKey{
 	// (IA2_ROLE_IMAGE_MAP) isn't, which gecko_ia2's graphic search takes.
 	"g": {"graphic", nvdaRoleIs("GRAPHIC")},
 	// IA2_ROLE_LANDMARK (gecko_ia2's first landmark alternative): the ARIA
-	// landmarks and the DPUB ones (doc-chapter, doc-toc, …); a named form
-	// or region by its landmark attribute.
+	// landmarks and the DPUB ones (doc-chapter, doc-toc, …); a form, named
+	// or not, by its xml-roles "form" (Chromium gives every kForm node it);
+	// a named region (an unnamed one, kSectionWithoutName, has no
+	// xml-roles).
 	"d": {"landmark", func(f preset.BrowseField) bool {
 		switch f.Role {
-		case "form", "region":
+		case "form":
+			return true
+		case "region":
 			return f.Name != ""
 		}
 		return nvdaRoleIs("LANDMARK")(f)

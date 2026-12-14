@@ -140,10 +140,15 @@ func NVDABrowseRole(f BrowseField) string {
 // buffer, which lays its lines out by it: the roles NVDA has only from
 // Chromium's Windows roles (a DPUB doc-* role, a table's <caption>, a
 // <figcaption>) are left without a role there, as they were before NVDA
-// had them, so VoiceOver's reading doesn't change with NVDA's.
+// had them, so VoiceOver's reading doesn't change with NVDA's. An unnamed
+// form stays layout there, as it was before NVDA's buffer had it as a
+// section container.
 func VoiceOverBufferCategory(s *NVDASettings, f BrowseField) BrowseCategory {
 	if strings.HasPrefix(f.Role, "doc-") || f.Role == "caption" || f.ChromeRole == "Figcaption" {
 		f.Role, f.ChromeRole = "", ""
+	}
+	if f.Role == "form" && f.Name == "" && NVDABrowseRole(f) == "FORM" {
+		return BrowseLayout
 	}
 	return NVDABrowseCategory(s, f)
 }
@@ -195,10 +200,14 @@ func NVDABrowseCategory(s *NVDASettings, f BrowseField) BrowseCategory {
 			return BrowseLayout
 		}
 		return BrowseContainer
+	// A form, named or not: Chromium gives every kForm node the xml-roles
+	// "form" (ax_platform_node_win.cc's IA2Role comment; Blink's
+	// GetRoleStringForSerialization for a landmark, ui::IsLandmark), which
+	// gecko_ia2's _normalizeControlField keeps as the landmark attribute
+	// though an unnamed form is IA2_ROLE_SECTION: a container
+	// (getPresentationCategory), layout with reportLandmarks off
+	// (layoutNVDA).
 	case "FORM":
-		if f.Name == "" {
-			return BrowseLayout
-		}
 		return BrowseContainer
 	// A caption (a <figcaption> or a table's <caption>): layout with
 	// reportFigures off (layoutNVDA).
@@ -293,7 +302,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	set := settingsOrDefaults(s)
 	e := browseElement(f)
 	r := roleOfNVDA(e)
-	role := roleWordNVDA(loc, e, r)
+	role := browseRoleWordNVDA(loc, e, r, f)
 	kind := behaviourKindNVDA(e, r) // a colour input behaves as the session's button
 	states := stateWordsNVDA(loc, set, e, r, nvdaFocus)
 	level := ""
@@ -446,6 +455,17 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	return out
 }
 
+// browseRoleWordNVDA is the role NVDA's buffer speaks for f: an unnamed
+// form is Chromium's IA2_ROLE_SECTION (ax_platform_node_win.cc's IA2Role),
+// "section" (getControlFieldSpeech speaks its role, not "form landmark",
+// as it isn't Role.LANDMARK); a named one IA2_ROLE_FORM, "form".
+func browseRoleWordNVDA(loc *nvdalocale.Locale, e element, r nvdaRole, f BrowseField) string {
+	if r.kind == "FORM" && f.Name == "" && deref(e.state.RoleDescription) == "" {
+		return roleLabelNVDA(loc, nvdaRole{"SECTION", "section"})
+	}
+	return roleWordNVDA(loc, e, r)
+}
+
 // NVDABrowseExit is what NVDA says when the reading cursor leaves f in browse
 // mode: "out of list", "out of table", …, for a container that isn't a
 // landmark, and nothing otherwise, in loc under settings s.
@@ -455,7 +475,7 @@ func NVDABrowseExit(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField) []st
 	if NVDABrowseCategory(s, f) != BrowseContainer || r.kind == "LANDMARK" {
 		return nil
 	}
-	role := roleWordNVDA(loc, e, r)
+	role := browseRoleWordNVDA(loc, e, r, f)
 	if role == "" {
 		return nil
 	}
@@ -473,7 +493,7 @@ func NVDABrowseExitDetail(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField
 	if c := NVDABrowseCategory(s, f); c != BrowseContainer && c != BrowseSingleLine {
 		return nil
 	}
-	role := roleWordNVDA(loc, e, r)
+	role := browseRoleWordNVDA(loc, e, r, f)
 	if role == "" {
 		return nil
 	}

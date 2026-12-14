@@ -1371,3 +1371,95 @@ func TestE2EBrowseWordSegmentation(t *testing.T) {
 		}
 	}
 }
+
+// An unnamed <form> is a container to NVDA in Chrome: Chromium gives every
+// kForm node the xml-roles "form" (ax_platform_node_win.cc's IA2Role
+// comment), which gecko_ia2 keeps as its landmark attribute though its role
+// is IA2_ROLE_SECTION. By line it says "section" and "out of section", D
+// stops on it, and the Elements List's Landmarks has it as "form"; with
+// reportLandmarks off it is layout, D still finding it (quick navigation
+// doesn't depend on the setting).
+func TestE2EBrowseUnnamedForm(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<p>Top</p><form><label>Email <input></label></form><p>End</p>'`))
+	TakeAnnouncements(b)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	run := func(label string, steps []struct {
+		key  string
+		want []string
+	}) {
+		t.Helper()
+		for _, c := range steps {
+			if nvda, vo, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
+				t.Errorf("%s, %s: NVDA %q (VoiceOver %q), want %q", label, c.key, nvda, vo, c.want)
+			}
+		}
+	}
+	type step = struct {
+		key  string
+		want []string
+	}
+	run("defaults", []step{
+		{"Control+Home", []string{"Top"}},
+		{"ArrowDown", []string{"section", "Email", "edit"}},
+		{"ArrowDown", []string{"out of section", "End"}},
+		{"Control+Home", []string{"Top"}},
+		{"d", []string{"section", "Email", "Email", "edit"}},
+		{"NVDA+F7", []string{"Elements List", "dialog", "tree view"}},
+		{"Alt+d", []string{"Type:", "grouping", "Landmarks", "radio button", "checked", "Alt plus D", "5 of 5"}},
+		{"Tab", []string{"tree view", "level 1", "form", "1 of 1"}},
+	})
+	browseStep(t, b, press("Escape"))
+	s := preset.NVDADefaults()
+	s.ReportLandmarks = false
+	SetNVDASettings(b, &s)
+	run("landmarks off", []step{
+		{"Control+Home", []string{"Top"}},
+		{"ArrowDown", []string{"Email", "edit"}},
+		{"ArrowDown", []string{"End"}},
+		{"Control+Home", []string{"Top"}},
+		{"d", []string{"Email", "Email", "edit"}},
+	})
+}
+
+// <, and , treat an unnamed form as a container (getEnclosingContainerRange
+// takes any field with a landmark attribute), with ReportLandmarks on or off.
+func TestE2EBrowseUnnamedFormContainerKeys(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<p>Top</p><form><label>Email <input></label><p>Mid</p></form><p>End</p>'`))
+	TakeAnnouncements(b)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	type step = struct {
+		key  string
+		want []string
+	}
+	run := func(label string, steps []step) {
+		t.Helper()
+		for _, c := range steps {
+			if nvda, vo, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
+				t.Errorf("%s, %s: NVDA %q (VoiceOver %q), want %q", label, c.key, nvda, vo, c.want)
+			}
+		}
+	}
+	run("defaults", []step{
+		{"Control+Home", []string{"Top"}},
+		{"ArrowDown", []string{"section", "Email", "edit"}},
+		{"ArrowDown", []string{"Mid"}},
+		{"<", []string{"Email", "Email", "edit"}},
+		{"ArrowDown", []string{"Mid"}},
+		{",", []string{"out of section", "End"}},
+	})
+	s := preset.NVDADefaults()
+	s.ReportLandmarks = false
+	SetNVDASettings(b, &s)
+	run("landmarks off", []step{
+		{"Control+Home", []string{"Top"}},
+		{"ArrowDown", []string{"Email", "edit"}},
+		{"ArrowDown", []string{"Mid"}},
+		{"<", []string{"Email", "Email", "edit"}},
+		{"ArrowDown", []string{"Mid"}},
+		{",", []string{"End"}},
+	})
+}

@@ -40,7 +40,7 @@ func NVDAElementsListLabel(loc *nvdalocale.Locale, s *NVDASettings, kind string,
 		case r.kind == "LANDMARK":
 			word = nvdalocale.T(loc, "aria", word)
 		default:
-			word = nvdalocale.T(loc, "aria", f.Role) // a named form or region
+			word = nvdalocale.T(loc, "aria", f.Role) // a form (named or not) or a named region
 		}
 		parts = []string{f.Name, word}
 	default:

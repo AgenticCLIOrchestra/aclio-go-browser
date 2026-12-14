@@ -31,6 +31,7 @@ func TestNVDABrowseDetail(t *testing.T) {
 		{"list item", BrowseField{Role: "listitem", AXState: AXState{Level: ptr(2)}}, []string{"list item", "level 2"}},
 		{"list", BrowseField{Role: "list", Items: 2}, []string{"list", "with 2 items"}},
 		{"edit with a label", BrowseField{Role: "textbox", Name: "Query", NameExplicit: true, LabelVisible: true}, []string{"edit"}},
+		{"unnamed form", BrowseField{Role: "form"}, []string{"section"}},
 	} {
 		if got := NVDABrowseEnter(nil, nil, c.f, BrowseDetail); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("enter %s: %q, want %q", c.name, got, c.want)
@@ -49,6 +50,7 @@ func TestNVDABrowseDetail(t *testing.T) {
 		{BrowseField{Role: "main"}, []string{"out of main landmark"}},
 		{BrowseField{Role: "list", Items: 2}, []string{"out of list"}},
 		{BrowseField{Role: "listitem"}, nil},
+		{BrowseField{Role: "form"}, []string{"out of section"}},
 		{BrowseField{Role: "separator"}, nil},
 	} {
 		if got := NVDABrowseExitDetail(nil, nil, c.f); !reflect.DeepEqual(got, c.want) {
@@ -148,6 +150,12 @@ func TestNVDABrowseEnter(t *testing.T) {
 		// container with reportFigures.
 		{"figcaption by line", BrowseField{ChromeRole: "Figcaption", Name: "A cat", Content: "A cat"}, BrowseCaret, []string{"caption"}},
 		{"table caption by line", BrowseField{Role: "caption", Content: "Fruits"}, BrowseCaret, []string{"caption"}},
+		// An unnamed form is IA2_ROLE_SECTION with the landmark attribute
+		// "form" (xml-roles): a container said by its role, "section"; a named
+		// one IA2_ROLE_FORM, "form".
+		{"unnamed form by line", BrowseField{Role: "form"}, BrowseCaret, []string{"section"}},
+		{"unnamed form by D", BrowseField{Role: "form"}, BrowseQuickNav, []string{"section"}},
+		{"named form by D", BrowseField{Role: "form", Name: "Prefs", NameExplicit: true}, BrowseQuickNav, []string{"Prefs", "form"}},
 	} {
 		if got := NVDABrowseEnter(nil, nil, c.f, c.reason); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
@@ -166,6 +174,8 @@ func TestNVDABrowseEnter(t *testing.T) {
 		{BrowseField{Role: "doc-chapter", Name: "One"}, nil},
 		{BrowseField{Role: "doc-footnote"}, nil},
 		{BrowseField{ChromeRole: "Figcaption"}, []string{"out of caption"}},
+		{BrowseField{Role: "form"}, []string{"out of section"}},
+		{BrowseField{Role: "form", Name: "Prefs"}, []string{"out of form"}},
 		{BrowseField{Role: "caption"}, []string{"out of caption"}},
 	} {
 		if got := NVDABrowseExit(nil, nil, c.f); !reflect.DeepEqual(got, c.want) {
@@ -180,18 +190,18 @@ func TestNVDABrowseEnter(t *testing.T) {
 	if got, want := NVDABrowseExitDetail(nil, nil, BrowseField{Role: "doc-noteref", Content: "1"}), []string{"out of link"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("exit doc-noteref by character: %q, want %q", got, want)
 	}
-	// With reportLandmarks off a DPUB landmark is layout; with reportFigures
-	// off a caption is.
+	// With reportLandmarks off a DPUB landmark and a form, named or not, are
+	// layout; with reportFigures off a caption is.
 	off := NVDADefaults()
 	off.ReportLandmarks, off.ReportFigures = false, false
-	for _, f := range []BrowseField{{Role: "doc-chapter", Name: "One"}, {ChromeRole: "Figcaption"}, {Role: "caption"}} {
+	for _, f := range []BrowseField{{Role: "doc-chapter", Name: "One"}, {Role: "form"}, {Role: "form", Name: "Prefs"}, {ChromeRole: "Figcaption"}, {Role: "caption"}} {
 		if got := NVDABrowseCategory(&off, f); got != BrowseLayout {
 			t.Errorf("%s %s with its setting off: category %v, want layout", f.Role, f.ChromeRole, got)
 		}
 	}
 	// VoiceOver's buffer keeps these roles as it had them: layout.
 	for _, f := range []BrowseField{{Role: "doc-chapter", Name: "One"}, {Role: "doc-noteref", Content: "1"}, {Role: "doc-footnote"},
-		{ChromeRole: "Figcaption"}, {Role: "caption"}} {
+		{ChromeRole: "Figcaption"}, {Role: "caption"}, {Role: "form"}} {
 		if got := VoiceOverBufferCategory(nil, f); got != BrowseLayout {
 			t.Errorf("VoiceOver %s %s: category %v, want layout", f.Role, f.ChromeRole, got)
 		}

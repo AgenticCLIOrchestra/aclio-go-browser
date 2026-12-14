@@ -596,6 +596,20 @@ func sanitizeIA2(s string) string {
 	return strings.NewReplacer(`\`, `\\`, ":", `\:`, ",", `\,`, "=", `\=`, ";", `\;`, "\r", " ", "\n", " ").Replace(s)
 }
 
+// landmarkXMLRoles is the xml-roles Chromium gives an element with no role
+// attribute whose role key is a landmark (Blink's
+// GetRoleStringForSerialization, ui::IsLandmark): its ARIA role. Every form
+// has it, named or not (ax_platform_node_win.cc's IA2Role: "every kForm
+// node carries the "form" xml-roles attribute"); an unnamed region doesn't,
+// as Blink makes it kSectionWithoutName.
+func landmarkXMLRoles(key, name string) string {
+	if !slices.Contains([]string{"banner", "complementary", "contentinfo", "form", "main", "navigation", "region", "search"}, key) ||
+		key == "region" && name == "" {
+		return ""
+	}
+	return key
+}
+
 // devInfoDOM is what the simulation takes of the object's DOM node for its
 // IA2 attributes and location.
 type devInfoDOM struct {
@@ -953,8 +967,8 @@ func collectDevInfo(a *announcer, buf *vbuf, n int) (*devInfoObject, error) {
 		add("tag", dom.Tag)
 	}
 	xmlRoles := dom.Role
-	if xmlRoles == "" && slices.Contains([]string{"banner", "complementary", "contentinfo", "form", "main", "navigation", "region", "search"}, key) && !(key == "region" && f.Name == "") && !(key == "form" && f.Name == "") {
-		xmlRoles = key // a landmark's ARIA role
+	if xmlRoles == "" {
+		xmlRoles = landmarkXMLRoles(key, f.Name)
 	}
 	if xmlRoles != "" {
 		add("xml-roles", xmlRoles)

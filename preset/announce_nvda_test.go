@@ -1004,3 +1004,19 @@ func TestAnnounceNVDAEditableDocument(t *testing.T) {
 		t.Errorf("editable document element: %q, want no editable state", got)
 	}
 }
+
+// An unnamed form is a presentable focus ancestor, "form landmark" (Chromium
+// gives it xml-roles "form"; _get_roleText), and layout with ReportLandmarks off.
+func TestAnnounceNVDAUnnamedFormFocus(t *testing.T) {
+	fe := &FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 1, Context: []ContextItem{{Role: "form"}}}
+	want := []string{"form landmark", "Email", "edit", "blank"}
+	if got := AnnounceNVDA(nil, nil, fe, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("unnamed form = %q, want %q", got, want)
+	}
+	s := NVDADefaults()
+	s.ReportLandmarks = false
+	want = []string{"Email", "edit", "blank"}
+	if got := AnnounceNVDA(nil, &s, fe, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("unnamed form, landmarks off = %q, want %q", got, want)
+	}
+}
