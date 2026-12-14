@@ -469,3 +469,21 @@ func TestE2EFieldLiveValidation(t *testing.T) {
 		}
 	}
 }
+
+// Chrome finds a comment in the 8th child of a region, 3 levels down, past
+// seven children with eight inline children each and ignored wrappers.
+func TestE2EDetailsDeepComment(t *testing.T) {
+	e2e(t)
+	filler := strings.Repeat(`<div><span>a</span><b>b</b><i>c</i><a href="#">d</a><span>e</span><b>f</b><i>g</i><span>h</span></div>`, 7)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Deep</title><button aria-details="r">Go</button>
+<div role="region" aria-label="R" id="r">`+filler+`<div><div role="comment">Deep</div></div></div>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Go", "button", "has comment"}) {
+		t.Errorf("deep comment: NVDA %q", nvda)
+	}
+}
