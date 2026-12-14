@@ -388,8 +388,11 @@ func voLiveLangs(a *announcer, b liveBatch, said []preset.Announcement) {
 // voPageItems marks, in items (what VoiceOver says of buffer node n), the
 // ones that are n's name or text as the page's text, in n's language, as
 // voItemInLang does for the tree.
+//
+// Only substitutions mark them here: VoiceOver's jumps (voMoveTo) said no
+// language before, so Detect Languages alone leaves them as they were.
 func voPageItems(a *announcer, buf *vbuf, n int, items ...string) []string {
-	if !voMarksText(a) {
+	if a == nil || !voPronounces(a.voText) {
 		return items
 	}
 	texts := map[string]bool{}
