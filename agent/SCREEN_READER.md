@@ -415,12 +415,12 @@ description that isn't from aria-describedby or aria-description (a title),
 which VoiceOver doesn't speak with the element. An item with nothing to do
 (a heading, a landmark, an image) has where it is alone. A group its cursor
 is on without interacting (a list, a table, a landmark) has the hint to
-interact with it ("To start interacting with the items in this list, press
+interact with it ("To enter this list, press
 Control-Option-Shift-Down Arrow."), as a slider does. It skips the hint when
 something else is said, or a key pressed, in the same batch of actions.
 VO+Shift+N reads the hint again and VO+Shift+H the help tag; they are
 VoiceOver's keys, which NVDA and the page don't get. When this preset has the
-hint leave out the help tag, or play a sound for it, or has VoiceOver append
+hint leave out the help tag, or say a notification in its place, or has VoiceOver append
 the phonetic word to each single character it says ("a alpha"), you are told
 below.
 

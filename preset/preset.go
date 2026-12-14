@@ -71,8 +71,8 @@ type Preset struct {
 	// what VoiceOver's hint after a pause has for an item's help tag
 	// (VoiceOverHint). "speak help" (the zero value, taken as VoiceOver's
 	// default; low confidence) speaks it; "speak notification" has
-	// VoiceOverHelpTagSound, "(sound: help tag)", in its place (Apple doesn't
-	// print what VoiceOver says: low confidence); "do nothing" leaves it out.
+	// VoiceOverHelpTagNotification, "this item has a help tag", in its place
+	// (AppleVis's wording: medium confidence); "do nothing" leaves it out.
 	// VO+Shift+N and VO+Shift+H read it either way; VoiceOverHintsOff
 	// silences the whole hint, VoiceOverInstructionsOff leaves the help tag
 	// alone in it.

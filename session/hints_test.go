@@ -68,7 +68,7 @@ func TestVoiceOverInstructionsOff(t *testing.T) {
 	for tags, want := range map[preset.VoiceOverHelpTags][]string{
 		"":                                {"Saves the draft"},
 		preset.VoiceOverHelpTagsSpeakHelp: {"Saves the draft"},
-		preset.VoiceOverHelpTagsSpeakNotification: {preset.VoiceOverHelpTagSound},
+		preset.VoiceOverHelpTagsSpeakNotification: {preset.VoiceOverHelpTagNotification},
 		preset.VoiceOverHelpTagsDoNothing:         nil,
 	} {
 		SetVoiceOverHelpTags(b, tags)
@@ -108,7 +108,7 @@ func TestVoAsGroupHint(t *testing.T) {
 	})
 	list := &preset.FocusedElement{Role: ptrStr("list"), Name: ptrStr("Fruit")}
 	got := voAsGroup(tr, tr.byID["2"], list)
-	want := []string{"You are currently on a list, inside of HTML content.", "To start interacting with the items in this list, press Control-Option-Shift-Down Arrow."}
+	want := []string{"You are currently on a list, inside of HTML content.", "To enter this list, press Control-Option-Shift-Down Arrow."}
 	if h := preset.VoiceOverItemHint(got); !reflect.DeepEqual(h, want) {
 		t.Errorf("list group: hint %q, want %q", h, want)
 	}
@@ -148,7 +148,7 @@ func TestVoAsGroupHint(t *testing.T) {
 		{"4", &preset.FocusedElement{ChromeRole: "DescriptionList", Name: ptrStr("")}, "definition list"},
 		{"6", &preset.FocusedElement{Role: ptrStr("group"), Name: ptrStr(""), AXState: preset.AXState{DetailsElement: true}}, "group"},
 	} {
-		want := []string{"You are currently on a " + c.role + ", inside of HTML content.", "To start interacting with the items in this " + c.role + ", press Control-Option-Shift-Down Arrow."}
+		want := []string{"You are currently on a " + c.role + ", inside of HTML content.", "To enter this " + c.role + ", press Control-Option-Shift-Down Arrow."}
 		if h := preset.VoiceOverItemHint(voAsGroup(tr, tr.byID[c.id], c.fe)); !reflect.DeepEqual(h, want) {
 			t.Errorf("%s group: hint %q, want %q", c.role, h, want)
 		}

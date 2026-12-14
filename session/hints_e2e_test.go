@@ -30,7 +30,7 @@ const (
 	radioHint    = "To select this radio button, press Control-Option-Space."
 	stepperHint  = "To begin interacting with this stepper, press Control-Option-Shift-Down Arrow."
 	splitterHint = "To begin interacting with this splitter, press Control-Option-Shift-Down Arrow."
-	listHint     = "To start interacting with the items in this list, press Control-Option-Shift-Down Arrow."
+	listHint     = "To enter this list, press Control-Option-Shift-Down Arrow."
 )
 
 const hintsPage = `<!doctype html><title>Hints</title>
@@ -249,7 +249,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 		want []string
 	}{
 		{preset.VoiceOverHelpTagsDoNothing, []string{"Save", "button", onPage("button"), buttonHint}},
-		{preset.VoiceOverHelpTagsSpeakNotification, []string{"Save", "button", onPage("button"), buttonHint, preset.VoiceOverHelpTagSound}},
+		{preset.VoiceOverHelpTagsSpeakNotification, []string{"Save", "button", onPage("button"), buttonHint, preset.VoiceOverHelpTagNotification}},
 	} {
 		SetVoiceOverHelpTags(b, c.tags)
 		focusOn("start")
@@ -275,7 +275,7 @@ func TestE2EVoiceOverHints(t *testing.T) {
 	}{
 		{"", []string{"Save", "button", "Saves the draft"}},
 		{preset.VoiceOverHelpTagsSpeakHelp, []string{"Save", "button", "Saves the draft"}},
-		{preset.VoiceOverHelpTagsSpeakNotification, []string{"Save", "button", preset.VoiceOverHelpTagSound}},
+		{preset.VoiceOverHelpTagsSpeakNotification, []string{"Save", "button", preset.VoiceOverHelpTagNotification}},
 		{preset.VoiceOverHelpTagsDoNothing, []string{"Save", "button"}},
 	} {
 		what := "instructions off, help tags " + string(c.tags)
@@ -392,7 +392,7 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 		help []string // the help button's hint
 	}{
 		{preset.VoiceOverHelpTagsSpeakHelp, []string{"Opens help"}},
-		{preset.VoiceOverHelpTagsSpeakNotification, []string{preset.VoiceOverHelpTagSound}},
+		{preset.VoiceOverHelpTagsSpeakNotification, []string{preset.VoiceOverHelpTagNotification}},
 		{preset.VoiceOverHelpTagsDoNothing, nil},
 	} {
 		SetVoiceOverHelpTags(b, c.tags)

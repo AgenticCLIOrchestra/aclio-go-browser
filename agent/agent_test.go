@@ -561,7 +561,7 @@ func TestVoiceOverHintsInPrompt(t *testing.T) {
 	if !strings.Contains(got, "VO+Shift+N reads the hint again and VO+Shift+H the help tag") {
 		t.Error("prompt doesn't explain VoiceOver's hint keys")
 	}
-	if !strings.Contains(got, "To start interacting with the items in this list, press\nControl-Option-Shift-Down Arrow.") {
+	if !strings.Contains(got, "To enter this list, press\nControl-Option-Shift-Down Arrow.") {
 		t.Error("prompt doesn't give a group's hint")
 	}
 	if !strings.Contains(got, "are currently on a button, inside of HTML content.") {
@@ -583,12 +583,12 @@ func TestVoiceOverHintsInPrompt(t *testing.T) {
 	if got, err = RenderInitial(initial(t, p)); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(got, "leaves out the item's help tag") || strings.Contains(got, "(sound: help tag)") || strings.Contains(got, "single character it says here") {
+	if strings.Contains(got, "leaves out the item's help tag") || strings.Contains(got, "this item has a help tag") || strings.Contains(got, "single character it says here") {
 		t.Error("prompt names a hints setting left at its default")
 	}
 	for tags, want := range map[preset.VoiceOverHelpTags]string{
 		preset.VoiceOverHelpTagsDoNothing:         "leaves out the item's help tag",
-		preset.VoiceOverHelpTagsSpeakNotification: `"(sound: help tag)" in place of the item's help tag`,
+		preset.VoiceOverHelpTagsSpeakNotification: `"this item has a help tag" in place of the item's help tag`,
 	} {
 		p.VoiceOverHelpTags = tags
 		if got, err = RenderInitial(initial(t, p)); err != nil {
