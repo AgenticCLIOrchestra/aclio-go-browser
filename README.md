@@ -1504,7 +1504,7 @@ VoiceOver in an editable field below).
   break). Control+ArrowLeft / ArrowRight speak the word Chromium gives NVDA at the caret (`IA2_TEXT_BOUNDARY_WORD`:
   from Blink's last word start to its next, a line break alone): a run of punctuation is a word of its own and the
   spaces after a word belong to it. In "Hello, world." the words are "Hello", ", ", "world" and "."; "e-mail" is "e", "-"
-  and "mail". A word of one character alone is spelled ("comma", "dash"). Blink's own word starts
+  and "mail". A word of one character alone is spelled ("comma", "dash"). These are Blink's own word starts
   (`AXObject::GetWordBoundariesForText`, tested in `ax_inline_text_box_test.cc`). Control+Backspace reads the word
   before the caret the same way ("mail" in "e-mail"). Chrome's ICU breaks "example.com" at the dot; the simulation's UAX #29 doesn't. ArrowUp / ArrowDown,
   Page Up / Page Down and Control+Home / End speak the line ("blank" when it's empty). A textarea's lines are the
