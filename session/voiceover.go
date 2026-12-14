@@ -5127,30 +5127,21 @@ func voActionsOf(role string, isSelect bool, fe *preset.FocusedElement) []voActi
 // clickable to Blink (event_util::MouseButtonEventTypes).
 var voClickableListenerTypes = map[string]bool{"click": true, "mousedown": true, "mouseup": true, "DOMActivate": true}
 
-// voOwnActionRoles are the roles whose default action isn't "click" in
-// Blink's AXObject::Action (a button presses, a check box or radio button
-// checks, an option or menu item selects, a link jumps, a text field
-// activates, a select or pop-up opens), so a listener adds no Press.
-var voOwnActionRoles = map[string]bool{
-	"textbox": true, "searchbox": true, "combobox": true, "checkbox": true, "radio": true, "switch": true,
-	"menuitemcheckbox": true, "menuitemradio": true, "button": true, "option": true, "menuitem": true, "link": true,
-}
-
 // voClickable reports whether Chromium gives VoiceOver the Press action
 // for the element with CDP object id id (backendDOMNodeId backend; role,
 // chromeRole and st what Chromium's tree says of it) only because it is
 // clickable (preset.FocusedElement.VoiceOverClickable): it has a mouse
 // button listener of its own (Blink's AXNodeObject::IsClickable,
 // HasAnyEventListeners(MouseButtonEventTypes), not disabled), and
-// AXObject::Action gives it "click": any role but the document, a role
-// with an action of its own (voOwnActionRoles, DisclosureTriangle), or one
-// voClickableRoles already presses. Unlike NVDA's buffer (clickAction),
+// AXObject::Action gives it "click": any role but the document, and none
+// of voClickableRoles (which covers Blink's roles with an action of their
+// own, and those already pressed by role). Unlike NVDA's buffer (clickAction),
 // a <label>, a slider and a non-text-field element in editable content
 // count: Chromium gives them Press. A descendant of a clickable element
 // (Blink's kClickAncestor) has no listener of its own, so it isn't.
 func voClickable(s playwright.CDPSession, id string, backend int, role *string, chromeRole string, st preset.AXState) bool {
 	r := derefString(role)
-	if id == "" || st.Disabled || voOwnActionRoles[r] || chromeRole == "RootWebArea" || chromeRole == "DisclosureTriangle" ||
+	if id == "" || st.Disabled || chromeRole == "RootWebArea" ||
 		voClickableRoles[r] || voClickableRoles[chromeRole] {
 		return false
 	}

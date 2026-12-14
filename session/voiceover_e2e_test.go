@@ -3403,3 +3403,24 @@ func clickableCursor(t *testing.T) {
 		}
 	}
 }
+
+// Blink's rule, not NVDA's clickAction: a <label> and a slider with a mouse
+// listener are "clickable" to VoiceOver, a disabled slider isn't.
+func TestE2EVoiceOverClickableBlinkRule(t *testing.T) {
+	b := openAnnouncing(t, pageServer(t, `<!doctype html><title>Blink</title>
+<label tabindex="0" onclick="1">Label click</label>
+<div role="slider" tabindex="0" aria-label="Vol" aria-valuenow="5" aria-valuemin="0" aria-valuemax="10" onmousedown="1"></div>
+<div role="slider" tabindex="0" aria-disabled="true" aria-label="Off" aria-valuenow="5" aria-valuemin="0" aria-valuemax="10" onmousedown="1"></div>`), "/")
+	for _, c := range []struct {
+		key, word string
+		clickable bool
+	}{
+		{"Tab", "Label click", true}, {"Tab", "Vol", true}, {"Tab", "Off", false},
+	} {
+		_, vo, _ := browseStep(t, b, press(c.key))
+		t.Logf("%s: %q", c.word, vo)
+		if slices.Contains(vo, "clickable") != c.clickable || len(vo) == 0 || vo[0] != c.word {
+			t.Errorf("%s: VoiceOver %q, clickable want %v", c.word, vo, c.clickable)
+		}
+	}
+}

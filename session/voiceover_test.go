@@ -1540,6 +1540,7 @@ func TestVoActionsOf(t *testing.T) {
 		// A <div onclick>: Press from Chromium's IsClickable, not its role.
 		{"generic", false, &preset.FocusedElement{VoiceOverClickable: true}, []voAction{voPressAction}},
 		{"heading", false, &preset.FocusedElement{VoiceOverClickable: true}, []voAction{voPressAction}},
+		{"slider", false, &preset.FocusedElement{VoiceOverClickable: true}, []voAction{voPressAction, voDecrementAction, voIncrementAction}},
 		{"generic", false, &preset.FocusedElement{}, nil},
 		{"generic", false, &preset.FocusedElement{VoiceOverClickable: true, AXState: preset.AXState{Ignored: true}}, nil},
 	} {
