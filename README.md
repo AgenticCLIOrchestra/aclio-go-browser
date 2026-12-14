@@ -2122,7 +2122,14 @@ kept in one table (`voCommandTable`), medium to low confidence.
   control VoiceOver interacts with takes), Find and Web (ArrowRight / ArrowLeft change category, saying it), each item
   its description and key ("Move to next item, Control-Option-Right Arrow"; a key pressed twice "Open the Window
   Chooser to access open windows and system dialogs, Control-Option-Fn-F2-F2", which Return runs as its second press).
-  The keys that leave the browser are listed with Apple's descriptions too, under General and Navigation.
+  The keys that leave the browser are listed with Apple's descriptions too, under General and Navigation. While Quick
+  Nav is on, a **Quick Nav** category follows General (Apple: "When Quick Nav is on, the Quick Nav arrow-key and
+  single-key commands are included in the Commands menu"): with arrow-key Quick Nav the arrows, in Apple's words
+  where it gives them ("Perform the default action on the item in the VoiceOver cursor, Down Arrow-Up Arrow", "Go to
+  the previous category, Left Arrow-Up Arrow"), with single-key Quick Nav each letter and heading level, next and
+  previous, worded as the find commands ("Find the next heading, H", "Find the previous heading, Shift-H"); Return
+  runs one as its key does. Off, the category is absent; its name and items' words are low confidence. Keyboard help
+  describes the Quick Nav keys the same way while Quick Nav is on.
 - **VO+Shift+F** opens the **Find Commands menu** ("Find Commands"): the VO+Command+letter find commands, next and
   previous ("Find the next heading, Control-Option-Command-H").
 - **VO+N** opens the **Notifications menu** ("Notifications"): the banners of web notifications still on the screen
