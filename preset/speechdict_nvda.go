@@ -197,9 +197,47 @@ func compileSpeechDictEntry(e NVDASpeechDictEntry) (*compiledDictEntry, error) {
 	}
 	c.groups = groups
 	if c.template, err = parsePyTemplate(e.Replacement, c.groups); err != nil {
-		return nil, err
+		return nil, replacementError{err}
 	}
 	return c, nil
+}
+
+// replacementError is an error in an entry's replacement (its template),
+// not its pattern: what the entry dialog's sub("test") finds.
+type replacementError struct{ error }
+
+func (e replacementError) Unwrap() error { return e.error }
+
+// NVDASpeechDictEntryField is the entry dialog's field an error is in.
+type NVDASpeechDictEntryField int
+
+const (
+	NVDADictEntryOK          NVDASpeechDictEntryField = iota // nothing is wrong
+	NVDADictEntryPattern                                     // the Pattern field
+	NVDADictEntryReplacement                                 // the Replacement field
+)
+
+// NVDASpeechDictEntryError is what DictionaryEntryDialog.onOk finds wrong
+// with e, in its order, and the field at fault: no pattern ("A pattern is
+// required.", err nil), a pattern that doesn't compile (re.error building the
+// SpeechDictEntry), then a replacement with a bad group reference (re.error
+// from its sub("test")). The error's words are regexp2's or this package's,
+// not Python's. NVDA shows its message box only for a regular expression;
+// any other type's error (which escaping makes all but impossible) it
+// raises, logged, the dialog staying as it is.
+func NVDASpeechDictEntryError(e NVDASpeechDictEntry) (NVDASpeechDictEntryField, error) {
+	if e.Pattern == "" {
+		return NVDADictEntryPattern, nil
+	}
+	_, err := compileSpeechDictEntry(e)
+	if err == nil {
+		return NVDADictEntryOK, nil
+	}
+	var re replacementError
+	if errors.As(err, &re) {
+		return NVDADictEntryReplacement, re.error
+	}
+	return NVDADictEntryPattern, err
 }
 
 // sub is re.sub(template, text): each match, left to right, replaced by the

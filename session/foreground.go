@@ -408,13 +408,44 @@ func settingsControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.Focused
 		return windowRoot(buttons[0]), append([]*preset.FocusedElement{textObject(m.text)}, buttons...)
 	}
 	var ctls []*preset.FocusedElement
-	for kind := range int(panelCount) {
-		c := at(panelCategories)
-		c.kind = settingsPanelKind(kind)
-		ctls = append(ctls, settingsControlElement(loc, c))
+	if d.dict == nil {
+		for kind := range int(panelCount) {
+			c := at(panelCategories)
+			c.kind = settingsPanelKind(kind)
+			ctls = append(ctls, settingsControlElement(loc, c))
+		}
 	}
 	for i, ctl := range d.ctls {
 		disabled := ctl.enabled != nil && !ctl.enabled(d)
+		// A speech dictionary dialog's list, with its items (the list
+		// alone when it has none), and its entry dialog's radio buttons,
+		// the one chosen checked.
+		if ctl.kind == ctlReport && len(d.dict.entries) > 0 {
+			for j := range d.dict.entries {
+				c := at(i)
+				c.sel = slices.Clone(d.sel)
+				c.sel[i] = j
+				dd := *d.dict
+				dd.selected = d.dict.selected && j == d.sel[i]
+				c.dict = &dd
+				ctls = append(ctls, settingsControlElement(loc, c))
+			}
+			continue
+		}
+		if ctl.kind == ctlRadioBox {
+			for j := range ctl.choices {
+				c := at(i)
+				c.vals = slices.Clone(d.vals)
+				c.vals[i] = j
+				fe := settingsControlElement(loc, c)
+				if j != d.vals[i] {
+					checked := "false"
+					fe.Checked = &checked
+				}
+				ctls = append(ctls, fe)
+			}
+			continue
+		}
 		if ctl.kind == ctlCheckList {
 			for j := range ctl.choices {
 				c := at(i)

@@ -367,7 +367,8 @@ type NVDASettings struct {
 	// numbers apart) and the symbols. They are NVDA's .dic files, not
 	// nvda.ini: NVDA+Control+C and NVDA+Control+R save and revert
 	// UseDefaultDictionary and UseVoiceDictionary, not the entries, which stay
-	// as they are. NVDA's dictionary dialogs aren't simulated.
+	// as they are. NVDA's dictionary dialogs (its menu's Speech dictionaries
+	// items, the activate…DictionaryDialog scripts) edit them in a session.
 	DefaultDictionary   []NVDASpeechDictEntry
 	VoiceDictionaries   map[string][]NVDASpeechDictEntry
 	TemporaryDictionary []NVDASpeechDictEntry
@@ -834,8 +835,9 @@ var NVDAGlobalScripts = []string{
 	"reportFormattingAtCaret", "showFormattingAtCaret",
 	"toggleMouseTextResolution", "activateBrailleSettingsDialog", "activateReviewCursorDialog",
 	"activateInputCompositionDialog", "activateDocumentNavigationDialog",
-	"activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings", "reportActiveConfigurationProfile",
-	"reportLinkDestinationInWindow", "cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult",
+	"activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
+	"activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog",
+	"reportActiveConfigurationProfile", "reportLinkDestinationInWindow", "cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult",
 	"toggleReportCLDR", "speech_cycleUnicodeNormalization", "reportScreenCurtainState", "cycleParagraphStyle",
 	"reportCaretLanguage",
 }
@@ -853,6 +855,7 @@ var nvdaGlobalReportScripts = map[string]bool{
 	"activateBrailleSettingsDialog": true, "activateReviewCursorDialog": true,
 	"activateInputCompositionDialog": true, "activateDocumentNavigationDialog": true,
 	"activateMathSettings": true, "activateWindowsOCRSettings": true, "activateAdvancedSettings": true,
+	"activateDefaultDictionaryDialog": true, "activateVoiceDictionaryDialog": true, "activateTemporaryDictionaryDialog": true,
 	"reportActiveConfigurationProfile": true, "reportLinkDestinationInWindow": true, "reportCaretLanguage": true,
 	"reportScreenCurtainState": true,
 }
@@ -956,17 +959,20 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"showFormattingAtReview":   "Presents, in browse mode, formatting info for the current review cursor position.",
 	"reportFormatting": "Reports formatting info for the current review cursor position." +
 		" If pressed twice, presents the information in browse mode",
-	"reportFormattingAtCaret":          "Reports formatting info for the text under the caret.",
-	"showFormattingAtCaret":            "Presents, in browse mode, formatting info for the text under the caret.",
-	"activateBrailleSettingsDialog":    "Shows NVDA's braille settings",
-	"activateReviewCursorDialog":       "Shows NVDA's review cursor settings",
-	"activateInputCompositionDialog":   "Shows NVDA's input composition settings",
-	"activateDocumentNavigationDialog": "Shows NVDA's document navigation settings",
-	"activateMathSettings":             "Shows NVDA's math settings",
-	"activateWindowsOCRSettings":       "Shows NVDA's Windows OCR settings",
-	"activateAdvancedSettings":         "Shows NVDA's Advanced settings",
-	"reportActiveConfigurationProfile": "Reports the name of the current NVDA configuration profile",
-	"reportScreenCurtainState":         "Reports the state of the screen curtain.",
+	"reportFormattingAtCaret":           "Reports formatting info for the text under the caret.",
+	"showFormattingAtCaret":             "Presents, in browse mode, formatting info for the text under the caret.",
+	"activateBrailleSettingsDialog":     "Shows NVDA's braille settings",
+	"activateReviewCursorDialog":        "Shows NVDA's review cursor settings",
+	"activateInputCompositionDialog":    "Shows NVDA's input composition settings",
+	"activateDocumentNavigationDialog":  "Shows NVDA's document navigation settings",
+	"activateMathSettings":              "Shows NVDA's math settings",
+	"activateWindowsOCRSettings":        "Shows NVDA's Windows OCR settings",
+	"activateAdvancedSettings":          "Shows NVDA's Advanced settings",
+	"activateDefaultDictionaryDialog":   "Shows the NVDA default dictionary dialog",
+	"activateVoiceDictionaryDialog":     "Shows the NVDA voice-specific dictionary dialog",
+	"activateTemporaryDictionaryDialog": "Shows the NVDA temporary dictionary dialog",
+	"reportActiveConfigurationProfile":  "Reports the name of the current NVDA configuration profile",
+	"reportScreenCurtainState":          "Reports the state of the screen curtain.",
 	"reportLinkDestinationInWindow": "Displays the destination URL of the link at the position of caret or focus in a window, " +
 		"instead of just speaking it. May be preferred by braille users.",
 	"cycleOcrLanguage":                    "Cycles through the available languages for Windows OCR",
@@ -1013,12 +1019,9 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 			"braille_cycleShowMessages", "braille_toggleFocusContextPresentation", "braille_toggleSpeakOnRouting",
 			"braille_cycleReviewRoutingMovesSystemCaret", "braille_cycleUnicodeNormalization",
 		},
-		"Remote Access isn't simulated":           {"toggleRemoteMute"},
-		"the Speech Viewer isn't simulated":       {"toggleSpeechViewer"},
-		"configuration profiles aren't simulated": {"toggleConfigProfileTriggers"},
-		"the speech dictionary dialogs aren't simulated; NVDASettings' DefaultDictionary, VoiceDictionaries and TemporaryDictionary hold the entries": {
-			"activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog",
-		},
+		"Remote Access isn't simulated":                   {"toggleRemoteMute"},
+		"the Speech Viewer isn't simulated":               {"toggleSpeechViewer"},
+		"configuration profiles aren't simulated":         {"toggleConfigProfileTriggers"},
 		"the symbol pronunciation dialog isn't simulated": {"activateSpeechSymbolsDialog"},
 		"the Input Gestures dialog isn't simulated":       {"activateInputGesturesDialog"},
 		"the Add-on Store isn't simulated":                {"activateAddonsManager"},

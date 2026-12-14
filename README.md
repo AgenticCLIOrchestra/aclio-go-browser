@@ -2275,9 +2275,37 @@ picks the one applied, as NVDA loads `oneCore-<voice>.dic` for it) and `DefaultD
   does, but not as Python's `re` does for regular expressions (1) and wildcards (6).
 - **Validation** refuses what NVDA's entry dialog does: an empty pattern ("A pattern is required."), a regular expression
   that doesn't compile, a replacement whose group references the pattern hasn't; and an unknown type or voice.
-- **Not simulated:** NVDA's dictionary dialogs (Default dictionary, Voice dictionary, Temporary dictionary): the NVDA
-  menu's items say so, and `Gestures` can't bind their scripts. The entries come from the preset. NVDA+Control+C and
-  NVDA+Control+R don't touch them (see NVDA's saved configuration).
+- **The dictionary dialogs** (`gui/speechDict.py`): the NVDA menu's Preferences > Speech dictionaries > Default
+  dictionary..., Voice dictionary... and Temporary dictionary..., and the scripts `activateDefaultDictionaryDialog`,
+  `activateVoiceDictionaryDialog` and `activateTemporaryDictionaryDialog` ("Shows the NVDA default dictionary dialog",
+  …; `Gestures` binds them; "Action unavailable while a dialog requires a response" while a modal message box waits)
+  open NVDA's dictionary dialog, a window of its own (keys go to it, not the page; VoiceOver hears none of it), on
+  the preset's entries as they are now. Opening one already open goes back to it; one alongside another of NVDA's
+  windows isn't simulated, and says so.
+  - **The dialog** is titled by the dictionary ("Default Dictionary", "Temporary dictionary", "Voice dictionary
+    (oneCore-Microsoft David - English (United States).dic)" for the synth settings ring's voice). While it is open
+    NVDA's speech dictionary processing is off (`globalVars.speechDictionaryProcessing`): no dictionary applies, the
+    builtin one included, to anything NVDA says, until OK or Cancel. Focus starts on its "Dictionary entries" list
+    ("Default Dictionary dialog Dictionary entries list Alt plus D"), an item read as NVDA reads a report list view's:
+    its columns that aren't empty, "; " between them, headed while table headers are reported for columns ("Pattern:
+    lol; Replacement: laughing; case: off; Type: Whole word 1 of 2"). The arrows, Home and End move the selection,
+    Enter on an entry edits it, Delete removes it (focus going to the entry after it, not selected); the context
+    menu isn't simulated. Then the "Add", "Edit", "Remove" and "Remove all" buttons (Alt+A, Alt+E, Alt+R press them),
+    OK and Cancel. Edit does nothing without a selected entry; Remove all asks "Are you sure you want to remove all
+    the entries in this dictionary?" ("Remove all", Yes and No, No focused). OK (Enter) replaces the dictionary's
+    entries with the list when it changed, so the next utterance goes through them; Cancel (Escape) drops it.
+  - **The entry dialog** ("Add Dictionary Entry", "Edit Dictionary Entry"): the "Pattern", "Replacement" and
+    "Comment" edits (focus on Pattern, its text not selected; Tab into an edit selects its text), "Case sensitive"
+    (unchecked) and the "Type" radio box (Anywhere, Whole word, Part of word, Start of word, End of word, Regular
+    expression, Unix shell-style wildcards; the arrows or a radio button's access key choose one), OK and Cancel. OK
+    refuses what `preset.Validate` does, in a "Dictionary Entry Error" message box: "A pattern is required.",
+    `Regular Expression error in the pattern field: "…".` and `Regular Expression error in the replacement field:
+    "…".` (`regexp2`'s words for the error), focus going back to the field at fault. An added entry is the list's
+    last, selected and focused.
+  - NVDA's global commands that don't look at the page, NVDA+N, NVDA+Q, the report commands (NVDA+T says the
+    dialog's title), input help and sleep work there as in NVDA's settings dialog. NVDA+Control+C and NVDA+Control+R
+    don't touch the entries (see NVDA's saved configuration). VoiceOver's pronunciations stay
+    `Preset.VoiceOverPronunciations`.
 
 **NVDA's symbol level.** Everything NVDA says goes through its symbol processing, as NVDA's own
 (`characterProcessing`, over its English `symbols.dic`) does, at its symbol level: `NVDASettings.SymbolLevel`, `some` by default. NVDA+P cycles the
@@ -3049,6 +3077,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     or Input Composition panel, none of whose controls is simulated: focus starts on the categories list, as
     NVDA+Control+W's Magnifier panel. The other panels' commands (Privacy and Security, Vision, Remote Access, Add-on
     Store) are refused: their settings aren't simulated.
+  - **activateDefaultDictionaryDialog, activateVoiceDictionaryDialog, activateTemporaryDictionaryDialog:** NVDA's
+    speech dictionary dialog for that dictionary (see NVDA's speech dictionaries), blocked while a modal message box
+    waits for an answer.
   - **mouseScrollUp, mouseScrollDown, mouseScrollLeft, mouseScrollRight** ("Scroll up at the mouse position", …,
     `SCRCAT_MOUSE`): one notch of the mouse wheel where the pointer is (`mouseHandler.scrollMouseWheel`, ±`WHEEL_DELTA`),
     the pointer the hover action and NVDA+Numpad Slash leave: a CDP `Input.dispatchMouseEvent` of type `mouseWheel`
@@ -3082,9 +3113,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   magnifier's other toggles, Remote Access, braille
   (including the show cursor, cursor shape, show selection, messages, focus context, speak on routing, review routing
   and Unicode normalization scripts), Speech Viewer and configuration profile toggles, the Privacy and Security,
-  Vision, Remote Access and Add-on Store panels' commands (their settings aren't simulated), the default, voice and
-  temporary dictionary dialogs (the dialogs aren't simulated; `DefaultDictionary`, `VoiceDictionaries` and
-  `TemporaryDictionary` hold the entries), the symbol pronunciation dialog, the Input
+  Vision, Remote Access and Add-on Store panels' commands (their settings aren't simulated), the symbol pronunciation
+  dialog, the Input
   Gestures dialog, the Add-on Store (activateAddonsManager) and NVDA's developer tools (startWxInspectionTool,
   openUserConfigurationDirectory). VoiceOver doesn't read `NVDASettings`, so it is unchanged: the bindings are
   NVDA's only, and VoiceOver hears a wheel's effect on the page only as any page change.
@@ -3398,7 +3428,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     to the history while Keep search history is on) as for a match. The scripts aren't `speakOnDemand`: in on-demand
     speech mode the message is silent, in beeps mode one beep; with skim reading in say all it is still spoken.
 - **NVDA menu** (NVDA+N; globalCommands' `script_showGui`, `SysTrayIcon`), in every mode, and from NVDA's own windows
-  (the Elements List, the Find dialog, the settings dialog, the Log Viewer and message windows, which stay open under
+  (the Elements List, the Find dialog, the settings dialog, the speech dictionary dialogs, the Log Viewer and message windows, which stay open under
   it). NVDA's own window: keys go to it, not the page, and VoiceOver hears none of it.
   - **Items,** as `SysTrayIcon.__init__` builds them for an installed copy, not in secure mode, with no pending update
     (separators passed over): Preferences (Settings..., Speech dictionaries (Default dictionary..., Voice
@@ -3419,7 +3449,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     look at the page run there as in the Elements List; NVDA+T says the foreground window's title ("NVDA", NVDA's
     main frame, or the window the menu is over) and NVDA+Tab the selected item.
   - **What the items do:** Settings... opens the settings dialog on its General panel (over it already open, goes back
-    to it); View log opens the Log Viewer on the simulation's log, NVDA+F1's entries (over it already open, goes back
+    to it); Speech dictionaries' Default dictionary..., Voice dictionary... and Temporary dictionary... open that
+    dictionary's dialog (see NVDA's speech dictionaries; over it already open, they go back to it); View log opens the
+    Log Viewer on the simulation's log, NVDA+F1's entries (over it already open, goes back
     to it); Revert to saved configuration and Save configuration are NVDA+Control+R's and NVDA+Control+C's
     ("Configuration applied", "Configuration saved", after the focus it goes back to). Reset configuration to factory
     defaults isn't NVDA+Control+R pressed three times: it resets and opens the modal "Factory Defaults Restored"
@@ -3427,7 +3459,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
     factory defaults, or Undo to restore your previous configuration.", OK focused, then Undo): OK keeps the
     defaults, Undo (Alt+U, or Escape, its fallback action) goes back to the saved configuration, "Factory reset
     undone. Previous configuration restored." Exit is NVDA+Q's. Every other item closes the menu, back where focus
-    was, and the result says it isn't simulated (and what NVDA would do). Settings... and View log over another of
+    was, and the result says it isn't simulated (and what NVDA would do). Settings..., View log and the dictionaries over another of
     NVDA's windows would open a second window beside it, which isn't simulated: they say so and go back to it.
 - **Exit dialog** (NVDA+Q, the menu's Exit; globalCommands' `script_quit`, `gui.MainFrame.onExitCommand`,
   `gui/exit.py`'s `ExitDialog`), in every mode, from NVDA's own windows too, with "Show exit options when exiting
