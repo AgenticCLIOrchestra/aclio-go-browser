@@ -487,3 +487,28 @@ func TestE2EDetailsDeepComment(t *testing.T) {
 		t.Errorf("deep comment: NVDA %q", nvda)
 	}
 }
+
+// Chrome's walk follows platform children: a comment in an open shadow root
+// or owned through aria-owns is found, as a slotted one is.
+func TestE2EDetailsCommentTreeShapes(t *testing.T) {
+	e2e(t)
+	pages := map[string]string{
+		"shadow": `<button aria-details="h">Go</button><div role="group" id="h"></div>
+<script>document.getElementById('h').attachShadow({mode:'open'}).innerHTML='<div><div role="comment">C</div></div>'</script>`,
+		"owns": `<button aria-details="g">Go</button><div role="group" id="g" aria-owns="cm"></div><div id="elsewhere"><div role="comment" id="cm">C</div></div>`,
+		"slot": `<button aria-details="h">Go</button><div role="group" id="h"><div role="comment">C</div></div>
+<script>document.getElementById('h').attachShadow({mode:'open'}).innerHTML='<slot></slot>'</script>`,
+	}
+	for name, body := range pages {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, `<!doctype html><title>T</title>`+body)
+		}))
+		t.Cleanup(srv.Close)
+		b := openAnnouncing(t, srv, "/")
+		browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+		if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Go", "button", "has comment"}) {
+			t.Errorf("%s: NVDA %q", name, nvda)
+		}
+	}
+}
