@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.284.0] - 2026-12-14
+
+### Added
+- `preset.BrowseField.BufferDetails`: a field's aria-details kinds as NVDA's page buffer records them, which browse mode speaks; `AXState.Details` now holds Chrome's `details-roles` entries (`*`, comment, definition, doc-endnote, doc-footnote, popover), sorted and each once
+- `TestVbufDetails`; a "comment before its button" case in `TestE2EFieldProperties`
+
+### Fixed
+- NVDA's "has details" wording for aria-details follows how NVDA builds it, one way for object speech and another for browse mode:
+  - object speech (focus, focus mode, NVDA+Tab, the mouse, focus-entered ancestors) says one item per entry of Chrome's `details-roles` (`AXPlatformNodeBase::ComputeDetailsRoles`), in its order, none dropped (`chromium.py`'s `supportedAriaDetailsRoles`, `getPropertiesSpeech`): a plain div, a comment and a footnote are "has details", "has comment", "has foot note" (was "has comment", "has foot note", "has details"), a definition and a plain div "has details", "has details" (was one). A group or region counts as a comment only with one within 4 levels (8 children each), as Chrome's `DescendantHasComment`; an element with a `popover` attribute is Chrome's "popover"
+  - browse mode (reading, say all, quick navigation, NVDA+ArrowUp, table cells) follows NVDA's page buffer (`gecko_ia2.cpp`'s `fillVBufAriaDetails`, `gecko_ia2.py`'s `_normalizeDetailsRole`): a target after the element gives its own IA2 role, "has comment" or "has foot note" ("has details" for any other, a group or region holding a comment included); a target before it is "has details" alone, as the buffer reads a `role` attribute it never sets, and one around or inside it gives its role and "has details" ("has comment has details" for a comment); each once. Medium-high confidence, read from the C++, said in `vbuf.bufferDetails` and the README
+- `ReportDetails` still gates object speech only; VoiceOver, which says nothing of aria-details, is unchanged
+- `TestAnnounceNVDAFieldProperties`, `TestNVDABrowseEnterFieldProperties`, `TestNVDAReportDetails` and `TestAnnounceNVDAContext` expect the new order and the buffer's kinds
+
 ## [0.283.0] - 2026-12-13
 
 ### Added
@@ -3609,6 +3622,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.284.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.283.0...v0.284.0
 [0.283.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.282.0...v0.283.0
 [0.282.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.281.0...v0.282.0
 [0.281.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.280.0...v0.281.0

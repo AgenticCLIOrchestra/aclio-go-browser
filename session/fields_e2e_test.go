@@ -111,6 +111,43 @@ func TestE2EFieldProperties(t *testing.T) {
 			t.Errorf("%s: NVDA %q, want %q", c.key, nvda, c.want)
 		}
 	}
+
+	// A comment before its button: NVDA's page buffer never learns its
+	// role (fillVBufAriaDetails reads a "role" attribute it never set), so
+	// browse mode says "has details"; focus reads Chrome's details-roles,
+	// "has comment". VoiceOver says nothing of either.
+	before := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Before</title>
+<p><button>Back</button></p><div role="comment" id="early">Looks good</div><p><button aria-details="early">Send</button></p>`)
+	}))
+	t.Cleanup(before.Close)
+	if err := Navigate(b, before.URL+"/"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	for _, c := range []struct {
+		key  string
+		want []string
+	}{
+		{"Control+Home", []string{"button", "Back"}},
+		{"b", []string{"Send", "button", "has details"}},
+		{"Shift+b", []string{"Back", "button"}},
+		{"ArrowDown", []string{"Looks good"}},
+		{"ArrowDown", []string{"button", "has details", "Send"}},
+	} {
+		if nvda, _, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) {
+			t.Errorf("before, browse mode %s: NVDA %q, want %q", c.key, nvda, c.want)
+		}
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if err := b.active.Focus("button"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	if nvda, vo, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Send", "button", "has comment"}) || !reflect.DeepEqual(vo, []string{"Send", "button", "You are currently on a button, inside of HTML content.", buttonHint}) {
+		t.Errorf("before, focus: NVDA %q VoiceOver %q", nvda, vo)
+	}
 }
 
 // Focus on an editable field reads its text at the caret, after the rest
@@ -429,6 +466,49 @@ func TestE2EFieldLiveValidation(t *testing.T) {
 		}
 		if nvda, vo, _ := browseStep(t, b); !reflect.DeepEqual(nvda, c.nvda) && (len(nvda) != 0 || len(c.nvda) != 0) || !reflect.DeepEqual(vo, c.vo) && (len(vo) != 0 || len(c.vo) != 0) {
 			t.Errorf("%s: NVDA %q VoiceOver %q, want NVDA %q VoiceOver %q", c.name, nvda, vo, c.nvda, c.vo)
+		}
+	}
+}
+
+// Chrome finds a comment in the 8th child of a region, 3 levels down, past
+// seven children with eight inline children each and ignored wrappers.
+func TestE2EDetailsDeepComment(t *testing.T) {
+	e2e(t)
+	filler := strings.Repeat(`<div><span>a</span><b>b</b><i>c</i><a href="#">d</a><span>e</span><b>f</b><i>g</i><span>h</span></div>`, 7)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Deep</title><button aria-details="r">Go</button>
+<div role="region" aria-label="R" id="r">`+filler+`<div><div role="comment">Deep</div></div></div>`)
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+	if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Go", "button", "has comment"}) {
+		t.Errorf("deep comment: NVDA %q", nvda)
+	}
+}
+
+// Chrome's walk follows platform children: a comment in an open shadow root
+// or owned through aria-owns is found, as a slotted one is.
+func TestE2EDetailsCommentTreeShapes(t *testing.T) {
+	e2e(t)
+	pages := map[string]string{
+		"shadow": `<button aria-details="h">Go</button><div role="group" id="h"></div>
+<script>document.getElementById('h').attachShadow({mode:'open'}).innerHTML='<div><div role="comment">C</div></div>'</script>`,
+		"owns": `<button aria-details="g">Go</button><div role="group" id="g" aria-owns="cm"></div><div id="elsewhere"><div role="comment" id="cm">C</div></div>`,
+		"slot": `<button aria-details="h">Go</button><div role="group" id="h"><div role="comment">C</div></div>
+<script>document.getElementById('h').attachShadow({mode:'open'}).innerHTML='<slot></slot>'</script>`,
+	}
+	for name, body := range pages {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, `<!doctype html><title>T</title>`+body)
+		}))
+		t.Cleanup(srv.Close)
+		b := openAnnouncing(t, srv, "/")
+		browseStep(t, b, nvdaMode(action.NVDAModeFocus))
+		if nvda, _, _ := browseStep(t, b, press("Tab")); !reflect.DeepEqual(nvda, []string{"Go", "button", "has comment"}) {
+			t.Errorf("%s: NVDA %q", name, nvda)
 		}
 	}
 }

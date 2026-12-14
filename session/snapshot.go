@@ -641,9 +641,9 @@ func axChildren(s playwright.CDPSession, id int, budget *int) []cdpAXNode {
 }
 
 // axExtras fills in st's properties the session works out from ax's
-// relations: the kind of each aria-details target ("comment" for a comment,
-// or a group or region with one inside, "doc-footnote" for a footnote, ""
-// for any other, as Chrome's details-roles has them), the text of the
+// relations: Chrome's details-roles for the aria-details targets
+// (detailsKinds: "*", "comment", "definition", "doc-endnote",
+// "doc-footnote", "popover", each once, sorted), the text of the
 // aria-errormessage target while the element is invalid, and whether a link
 // goes to a page the tab has been to (its navigation history).
 func axExtras(s playwright.CDPSession, ax axInfo, st *preset.AXState) {
@@ -668,8 +668,9 @@ func axExtras(s playwright.CDPSession, ax axInfo, st *preset.AXState) {
 	}
 }
 
-// detailsKinds is the kind of each aria-details target (backendDOMNodeIds
-// ids), as axExtras says.
+// detailsKinds is Chrome's details-roles for the aria-details targets
+// (backendDOMNodeIds ids), as axExtras says: chromeDetailsRole of each,
+// sorted and each once (chromeDetailsRoles).
 func detailsKinds(s playwright.CDPSession, ids []int) []string {
 	var out []string
 	for _, id := range ids {
@@ -679,28 +680,153 @@ func detailsKinds(s playwright.CDPSession, ids []int) []string {
 		if cdpSend(s, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": id, "fetchRelatives": false}, &tree) != nil || len(tree.Nodes) == 0 {
 			continue
 		}
-		kind := ""
-		switch r := tree.Nodes[0].Role; {
-		case r == nil:
-		case r.Value == "comment" || r.Value == "doc-footnote":
-			kind = r.Value
-		case r.Value == "group" || r.Value == "region":
-			if obj, err := resolveBackend(s, id, ""); err == nil && obj != "" {
-				var res struct {
-					Result struct {
-						Value bool `json:"value"`
-					} `json:"result"`
-				}
-				if cdpSend(s, "Runtime.callFunctionOn", map[string]any{
-					"objectId": obj, "returnByValue": true,
-					"functionDeclaration": `function () { return !!this.querySelector('[role~="comment"]'); }`,
-				}, &res) == nil && res.Result.Value {
-					kind = "comment"
-				}
+		hasComment := func() bool { return axHasComment(s, tree.Nodes[0]) }
+		popup := func() bool {
+			obj, err := resolveBackend(s, id, "")
+			if err != nil || obj == "" {
+				return false
+			}
+			var res struct {
+				Result struct {
+					Value bool `json:"value"`
+				} `json:"result"`
+			}
+			return cdpSend(s, "Runtime.callFunctionOn", map[string]any{
+				"objectId": obj, "returnByValue": true,
+				"functionDeclaration": `function () { return !!(this.hasAttribute && this.hasAttribute('popover')); }`,
+			}, &res) == nil && res.Result.Value
+		}
+		out = append(out, chromeDetailsRole(tree.Nodes[0], hasComment, popup))
+	}
+	return chromeDetailsRoles(out)
+}
+
+// chromeDetailsRole is the details-roles entry Chrome gives an aria-details
+// target n (AXPlatformNodeBase::ComputeDetailsRoles): its role for a
+// comment, definition, doc-endnote or doc-footnote; "comment" for a group
+// or region with a comment within 4 levels (hasComment, see
+// descendantHasComment); otherwise "popover" for a popover (popup: Blink's
+// kIsPopup, set for an element with a popover attribute), else "*".
+func chromeDetailsRole(n cdpAXNode, hasComment, popup func() bool) string {
+	r := ""
+	if p := ariaRole(n); p != nil {
+		r = *p
+	}
+	switch r {
+	case "comment", "definition", "doc-endnote", "doc-footnote":
+		return r
+	case "group", "region":
+		if hasComment() {
+			return "comment"
+		}
+	}
+	if popup() {
+		return "popover"
+	}
+	return "*"
+}
+
+// chromeDetailsRoles is details-roles from its entries: Chrome puts them in
+// a std::set, so sorted, each once ("*" < comment < definition <
+// doc-endnote < doc-footnote < popover).
+func chromeDetailsRoles(entries []string) []string {
+	slices.Sort(entries)
+	return slices.Compact(entries)
+}
+
+// descendantHasComment is Chrome's DescendantHasComment for node i of b:
+// whether i or a node within 4 levels of it (i the first), in its platform
+// tree (unignoredChildren), looking at no more than each node's first 8
+// children, is a comment (FindDescendantRoleWithMaxDepth).
+func descendantHasComment(b *vbuf, i int) bool {
+	var find func(n, depth int) bool
+	find = func(n, depth int) bool {
+		if r := ariaRole(b.nodes[n].ax); r != nil && *r == "comment" {
+			return true
+		}
+		if depth <= 1 {
+			return false
+		}
+		kids := unignoredChildren(b, n)
+		for _, c := range kids[:min(len(kids), 8)] {
+			if find(c, depth-1) {
+				return true
 			}
 		}
-		out = append(out, kind)
+		return false
 	}
+	return find(i, 4)
+}
+
+// axHasComment is descendantHasComment for the node n, fetching only what
+// Chrome looks at (FindDescendantRoleWithMaxDepth): n and up to 8 unignored
+// children of each node, 4 levels deep, stopping at the first comment. It
+// walks the AX tree (flat tree, aria-owns, shadow roots), so it enables the
+// Accessibility domain, only for a group or region target, and never disables
+// it: disabling drops Blink's AX context, and the next enable rebuilds the
+// page's AX state. Detaching the session ends it.
+func axHasComment(s playwright.CDPSession, n cdpAXNode) bool {
+	// getChildAXNodes only works while the domain is enabled.
+	if cdpSend(s, "Accessibility.enable", map[string]any{}, &struct{}{}) != nil {
+		return false
+	}
+	// Node ids belong to the enabled domain: take the node's again.
+	var tree struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(s, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": n.BackendNodeID, "fetchRelatives": false}, &tree) != nil || len(tree.Nodes) == 0 {
+		return false
+	}
+	calls := 0
+	var find func(n cdpAXNode, depth int) bool
+	find = func(n cdpAXNode, depth int) bool {
+		if r := ariaRole(n); r != nil && *r == "comment" {
+			return true
+		}
+		if depth <= 1 {
+			return false
+		}
+		for _, c := range axPlatformChildren(s, n, 8, &calls) {
+			if find(c, depth-1) {
+				return true
+			}
+		}
+		return false
+	}
+	return find(tree.Nodes[0], 4)
+}
+
+// axPlatformChildren are the first max unignored children of n, ignored
+// nodes' children in their place (Chrome's platform children), fetched with
+// Accessibility.getChildAXNodes: the node's children alone, in AX order,
+// never its relatives. Ignored wrappers cost calls, not children; calls
+// (shared by the walk) bounds them.
+func axPlatformChildren(s playwright.CDPSession, n cdpAXNode, max int, calls *int) []cdpAXNode {
+	var out []cdpAXNode
+	var walk func(n cdpAXNode)
+	walk = func(n cdpAXNode) {
+		if len(out) >= max || *calls >= 500 {
+			return
+		}
+		*calls++
+		var res struct {
+			Nodes []cdpAXNode `json:"nodes"`
+		}
+		if cdpSend(s, "Accessibility.getChildAXNodes", map[string]any{"id": n.NodeID}, &res) != nil {
+			return
+		}
+		for _, c := range res.Nodes {
+			if len(out) >= max {
+				return
+			}
+			if c.Ignored {
+				walk(c)
+			} else {
+				out = append(out, c)
+			}
+		}
+	}
+	walk(n)
 	return out
 }
 

@@ -1038,19 +1038,7 @@ func collectDevInfo(a *announcer, buf *vbuf, n int) (*devInfoObject, error) {
 	}
 	if len(f.Details) > 0 {
 		add("details-from", "aria-details")
-		roles := map[string]bool{}
-		for _, d := range f.Details {
-			if d == "" {
-				d = "*"
-			}
-			roles[d] = true
-		}
-		var names []string
-		for r := range roles {
-			names = append(names, r)
-		}
-		slices.Sort(names)
-		add("details-roles", strings.Join(names, " "))
+		add("details-roles", strings.Join(f.Details, " ")) // already Chrome's, sorted and each once
 	}
 	if key == "link" && dom.Target != "" {
 		add("link-target", dom.Target)

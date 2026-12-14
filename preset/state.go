@@ -333,7 +333,7 @@ type AXState struct {
 	Sort            *string  `json:"sort,omitempty"`            // a row or column header's aria-sort: "ascending", "descending" or "other" (any other value but "none")
 	Placeholder     *string  `json:"placeholder,omitempty"`     // a field's placeholder, when its name came from elsewhere
 	ErrorMessage    *string  `json:"errorMessage,omitempty"`    // the text of the aria-errormessage target, while invalid
-	Details         []string `json:"details,omitempty"`         // each aria-details target's kind: "comment", "doc-footnote" or "" (other)
+	Details         []string `json:"details,omitempty"`         // Chrome's details-roles for the aria-details targets, NVDA's object speech: one entry per kind, sorted ("*", "comment", "definition", "doc-endnote", "doc-footnote", "popover"). Browse mode speaks BrowseField.BufferDetails instead
 	IgnoredReasons  []string `json:"ignoredReasons,omitempty"`  // why, e.g. "ariaHiddenElement", "notRendered"
 	Disabled        bool     `json:"disabled,omitempty"`        // native or aria-disabled, incl. via a disabled fieldset
 	ReadOnly        bool     `json:"readOnly,omitempty"`        // read-only field

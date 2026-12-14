@@ -23,8 +23,10 @@ func TestAnnounceNVDAFieldProperties(t *testing.T) {
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), Value: ptr("a"), AXState: AXState{Placeholder: ptr("name@example.com")}}, []string{"Email", "edit", "a"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Code"), AXState: AXState{Invalid: ptr("true"), ErrorMessage: ptr("Too short")}}, []string{"Code", "edit", "invalid entry", "Too short", "blank"}},
 		{&FocusedElement{Role: ptr("textbox"), Name: ptr("Code"), AXState: AXState{ErrorMessage: ptr("Too short")}}, []string{"Code", "edit", "blank"}}, // valid: no message
-		{&FocusedElement{Role: ptr("button"), Name: ptr("Save"), AXState: AXState{Details: []string{"", "comment", "doc-footnote", "comment"}}},
-			[]string{"Save", "button", "has comment", "has foot note", "has details"}},
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Save"), AXState: AXState{Details: []string{"*", "comment", "doc-footnote"}}}, // Chrome's order, one each
+			[]string{"Save", "button", "has details", "has comment", "has foot note"}},
+		// A definition and a plain div: "has details" for each of Chrome's entries.
+		{&FocusedElement{Role: ptr("button"), Name: ptr("Note"), AXState: AXState{Details: []string{"*", "definition"}}}, []string{"Note", "button", "has details", "has details"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Visit"), AXState: AXState{Visited: true}}, []string{"Visit", "button"}},       // links only
 		{&FocusedElement{Role: ptr("grid"), Name: ptr("Results"), AXState: AXState{Busy: true}}, []string{"Results", "table", "busy"}}, // aria-busy
 	} {
@@ -59,7 +61,11 @@ func TestNVDABrowseEnterFieldProperties(t *testing.T) {
 		{BrowseField{Role: "textbox", Name: "Email", NameExplicit: true, AXState: AXState{Placeholder: ptr("name@example.com")}}, []string{"Email", "edit", "name@example.com"}},
 		{BrowseField{Role: "textbox", Name: "Code", NameExplicit: true, Value: "12", AXState: AXState{Invalid: ptr("true"), ErrorMessage: ptr("Too short")}},
 			[]string{"Code", "edit", "invalid entry", "12", "Too short"}},
-		{BrowseField{Role: "button", Content: "Save", AXState: AXState{Details: []string{"comment"}, Current: ptr("step")}}, []string{"button", "current step", "has comment", "Save"}},
+		{BrowseField{Role: "button", Content: "Save", BufferDetails: []string{"comment"}, AXState: AXState{Details: []string{"comment"}, Current: ptr("step")}}, []string{"button", "current step", "has comment", "Save"}},
+		// The buffer's kinds, not Chrome's details-roles: a comment before
+		// the button is "has details" there; each kind once, comment first.
+		{BrowseField{Role: "button", Content: "Save", BufferDetails: []string{""}, AXState: AXState{Details: []string{"comment"}}}, []string{"button", "has details", "Save"}},
+		{BrowseField{Role: "button", Content: "Save", BufferDetails: []string{"", "doc-footnote", "comment"}, AXState: AXState{Details: []string{"*", "comment", "doc-footnote"}}}, []string{"button", "has comment", "has foot note", "has details", "Save"}},
 	} {
 		if got := NVDABrowseEnter(nil, nil, c.f, BrowseCaret); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("NVDABrowseEnter(%+v) = %q, want %q", c.f, got, c.want)
