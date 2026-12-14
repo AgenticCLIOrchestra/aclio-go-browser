@@ -394,8 +394,8 @@ func TestValidateNVDASettings(t *testing.T) {
 	if err := Validate(p); err != nil {
 		t.Errorf("Validate(kb:NVDA+shift+j = toggleKeyboardLayout): %v", err)
 	}
-	if len(NVDAGlobalScripts) != 73 {
-		t.Errorf("NVDAGlobalScripts has %d scripts, want 73", len(NVDAGlobalScripts))
+	if len(NVDAGlobalScripts) != 76 {
+		t.Errorf("NVDAGlobalScripts has %d scripts, want 76", len(NVDAGlobalScripts))
 	}
 	// Their descriptions word for word, in their translation context, and
 	// globalCommands' speakOnDemand flags.
@@ -509,14 +509,11 @@ func TestValidateNVDASettings(t *testing.T) {
 		"remote panel":       {map[string]string{"kb:j": "activateRemoteAccessSettings"}, "settings panel"},
 		"privacy panel":      {map[string]string{"kb:j": "activatePrivacyAndSecuritySettings"}, "settings panel"},
 		// NVDA's other dialogs and tools.
-		"default dictionary":   {map[string]string{"kb:j": "activateDefaultDictionaryDialog"}, "isn't simulated (the speech dictionary dialogs aren't simulated; NVDASettings' DefaultDictionary"},
-		"voice dictionary":     {map[string]string{"kb:j": "activateVoiceDictionaryDialog"}, "speech dictionary dialogs"},
-		"temporary dictionary": {map[string]string{"kb:j": "activateTemporaryDictionaryDialog"}, "TemporaryDictionary hold the entries"},
-		"symbols dialog":       {map[string]string{"kb:j": "activateSpeechSymbolsDialog"}, "isn't simulated (the symbol pronunciation dialog isn't simulated)"},
-		"input gestures":       {map[string]string{"kb:j": "activateInputGesturesDialog"}, "the Input Gestures dialog isn't simulated"},
-		"add-on store":         {map[string]string{"kb:j": "activateAddonsManager"}, "the Add-on Store isn't simulated"},
-		"wx inspection":        {map[string]string{"kb:j": "startWxInspectionTool"}, "developer tools"},
-		"config directory":     {map[string]string{"kb:j": "openUserConfigurationDirectory"}, "developer tools"},
+		"symbols dialog":   {map[string]string{"kb:j": "activateSpeechSymbolsDialog"}, "isn't simulated (the symbol pronunciation dialog isn't simulated)"},
+		"input gestures":   {map[string]string{"kb:j": "activateInputGesturesDialog"}, "the Input Gestures dialog isn't simulated"},
+		"add-on store":     {map[string]string{"kb:j": "activateAddonsManager"}, "the Add-on Store isn't simulated"},
+		"wx inspection":    {map[string]string{"kb:j": "startWxInspectionTool"}, "developer tools"},
+		"config directory": {map[string]string{"kb:j": "openUserConfigurationDirectory"}, "developer tools"},
 	} {
 		p.NVDASettings = with(func(s *NVDASettings) { s.Gestures = c.gestures })
 		if err := Validate(p); err == nil || !strings.Contains(err.Error(), "Gestures") || !strings.Contains(err.Error(), c.want) {

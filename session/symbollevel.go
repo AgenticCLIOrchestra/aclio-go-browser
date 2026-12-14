@@ -305,6 +305,15 @@ next:
 // symbolRepeatAnnounceThreshold (NVDASymbolRepeatAnnounceThresholdOf; see
 // processSymbols).
 func speakSymbols(locFor func(string) *nvdalocale.Locale, userDicts func(string) string, items []preset.Announcement, level symbolLevel, normalize, cldr bool, threshold int) []preset.Announcement {
+	return speakSymbolsDicts(locFor, userDicts, true, items, level, normalize, cldr, threshold)
+}
+
+// speakSymbolsDicts is speakSymbols, with NVDA's speech dictionaries
+// applied (the user's and the builtin one) only with dicts: processText
+// leaves the text as it is while speech dictionary processing is off
+// (globalVars.speechDictionaryProcessing, off while a speech dictionary
+// dialog is open: speechDictsOff).
+func speakSymbolsDicts(locFor func(string) *nvdalocale.Locale, userDicts func(string) string, dicts bool, items []preset.Announcement, level symbolLevel, normalize, cldr bool, threshold int) []preset.Announcement {
 	out := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
 		// An item NVDA speaks at level all whatever its setting (speakText's
@@ -329,10 +338,12 @@ func speakSymbols(locFor func(string) *nvdalocale.Locale, userDicts func(string)
 		// the builtin one (builtinDict), on every item, a spelled one too
 		// (speak() processes each string, in character mode as well).
 		text := it.Text
-		if userDicts != nil {
-			text = userDicts(text)
+		if dicts {
+			if userDicts != nil {
+				text = userDicts(text)
+			}
+			text = builtinDict(text)
 		}
-		text = builtinDict(text)
 		processed, ok := nvdalocale.ProcessSymbols(loc, text, int(level), threshold)
 		if !ok {
 			processed = processSymbols(text, level, cldr, threshold)

@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.299.0] - 2026-12-14
+
+### Added
+- NVDA's speech dictionary dialogs (`gui/speechDict.py`), no longer "not simulated": the NVDA menu's Preferences > Speech dictionaries > Default dictionary..., Voice dictionary... and Temporary dictionary..., and the scripts `activateDefaultDictionaryDialog`, `activateVoiceDictionaryDialog` and `activateTemporaryDictionaryDialog` (which `Gestures` now binds; "Shows the NVDA default dictionary dialog", …; blocked while a modal message box waits, "Action unavailable while a dialog requires a response") open the dictionary's dialog over its entries (`NVDASettings.DefaultDictionary`, `VoiceDictionaries[the ring's voice]`, `TemporaryDictionary`). They run on the settings dialog's controls, focus and message boxes, as NVDA's other windows: keys go to them, NVDA's global commands that don't look at the page, NVDA+N, NVDA+Q, the report commands, input help and sleep work there. Opening one already open goes back to it; one alongside another of NVDA's windows isn't simulated
+  - `DictionaryDialog`: titled by the definition's displayName ("Default Dictionary", "Temporary dictionary", "Voice dictionary (oneCore-<voice>.dic)"); focus on its "&Dictionary entries" report list, an item read as NVDA reads a list view item (its columns Comment, Pattern, Replacement, case ("on"/"off") and Type, the empty ones left out, "; " between them, headed while table headers are reported for columns); the arrows, Home and End move the selection, Enter edits, Delete removes; the "&Add", "&Edit", "&Remove" and "Remove all" buttons ("Are you sure you want to remove all the entries in this dictionary?", No the default); OK applies the list, so the next utterance goes through it, Cancel drops it. While it is open NVDA's speech dictionary processing is off (`globalVars.speechDictionaryProcessing`): no dictionary applies, the builtin one included
+  - `DictionaryEntryDialog`: "Add Dictionary Entry" / "Edit Dictionary Entry", with "&Pattern", "&Replacement" and "&Comment" edits, "Case &sensitive" and the "&Type" radio box (Anywhere, Whole word, Part of word, Start of word, End of word, Regular expression, Unix shell-style wildcards), focus on Pattern; OK's errors under "Dictionary Entry Error" ("A pattern is required.", `Regular Expression error in the pattern field: "{error}".`, `… in the replacement field: …`), focus going back to the field at fault; an added entry is the list's last, selected
+  - The settings dialog's machinery has a report list and a radio box; Alt with a radio button's access key chooses it, and a lone button's presses it
+  - `preset.NVDASpeechDictEntryError`: what the entry dialog's OK finds wrong, and in which field
+- Unchanged: VoiceOver, which doesn't read `NVDASettings`; its pronunciations stay `Preset.VoiceOverPronunciations`
+- `TestSpeechDictDialog` and `TestE2ENVDASpeechDictDialogs` cover it; `TestValidateNVDASettings` and `TestSettingKeysGlobalGestures` take the three scripts; the README's speech dictionaries, `Gestures` and NVDA menu paragraphs are updated
+
+### Removed
+- `preset.Validate`'s refusal of `activateDefaultDictionaryDialog`, `activateVoiceDictionaryDialog` and `activateTemporaryDictionaryDialog`
+
 ## [0.298.0] - 2026-12-14
 
 ### Added
@@ -3817,6 +3831,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.299.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.298.0...v0.299.0
 [0.298.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.297.0...v0.298.0
 [0.297.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.296.0...v0.297.0
 [0.296.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.295.1...v0.296.0

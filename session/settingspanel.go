@@ -70,6 +70,9 @@ import (
 // (and the keyboard layout and speech modes, as SetNVDAKeyboardLayout and
 // SetNVDASpeechModes); Escape is Cancel, which drops them. Either way NVDA
 // speaks the document's focus again, as the Elements List's Escape does.
+//
+// NVDA's speech dictionary dialogs run on the same machinery, a settingsPanel
+// whose dict is set (see speechdictdialog.go).
 
 // settingsPanelKind is a category of NVDA's settings dialog, its place in
 // the categories list (NVDASettingsDialog.categoryClasses, on a Windows
@@ -112,6 +115,8 @@ const (
 	ctlText                          // a read-only ExpandoTextCtrl, showing text
 	ctlSlider                        // nvdaControls.EnhancedInputSlider (a wx.Slider)
 	ctlEdit                          // a single-line wx.TextCtrl, which takes typing
+	ctlReport                        // a report wx.ListCtrl (a speech dictionary dialog's entries)
+	ctlRadioBox                      // a wx.RadioBox, focus on its chosen radio button
 )
 
 // panelChoice is a combo box option or a check list box item: its message
@@ -201,6 +206,9 @@ type panelCtl struct {
 	advanced  bool
 	getText   func(s panelSettings) string
 	setText   func(s *panelSettings, v string)
+	// act is what a speech dictionary dialog's button does, giving the
+	// result (see speechdictdialog.go).
+	act func(a *announcer, d *settingsPanel) string
 }
 
 // inert is a control of kind for k, one of preset.NVDAInertSettings, which
@@ -1064,11 +1072,13 @@ type settingsPage struct {
 
 // panelMessage is a message box over the dialog (gui.messageBox): its
 // title and text, and its buttons, Yes and No (focus on No when no) or OK;
-// onNo is what No does.
+// onNo is what No does, onYes what Yes does and onOK what OK does (each
+// before focus goes back to the dialog).
 type panelMessage struct {
 	title, text string
 	yesNo, no   bool
-	onNo        func()
+	onNo, onYes func()
+	onOK        func()
 }
 
 // settingsPanel is the open settings dialog.
@@ -1092,10 +1102,21 @@ type settingsPanel struct {
 	// into it selects it (typing replaces it).
 	editSel bool
 	last    *preset.FocusedElement // the control NVDA spoke last
-	msg     *panelMessage          // a message box, while one is open
+	// accessFrom is what was spoken last before an access key took focus
+	// to a button (nil otherwise), for a button that opens nothing to
+	// speak the focus move.
+	accessFrom *preset.FocusedElement
+	msg        *panelMessage // a message box, while one is open
 	// voiceDict is the voice's speech dictionary's file, as the Speech
 	// panel names it (see voiceDictFile).
 	voiceDict string
+	// dict: the dialog is a speech dictionary dialog (with its entry
+	// dialog, while open), not the settings dialog: its controls are
+	// ctls, with no categories list (see speechdictdialog.go).
+	dict *dictDialog
+	// setFocus: focus was put on the control by SetFocus, not by Tab, so an
+	// edit box's text isn't selected.
+	setFocus bool
 }
 
 // settingsPanelKey is the panel key k opens (NVDA+Control+G, V, U, W, K, M,
@@ -1137,11 +1158,7 @@ func panelSettingsOf(st *nvdaState) panelSettings {
 // panel names it: OneCore's, for the synth settings ring's voice
 // (createVoiceDictFileName's "{synth}-{voice}.dic").
 func voiceDictFile(st *nvdaState) string {
-	voice := 0
-	if st.ring.set {
-		voice = st.ring.voice
-	}
-	return "oneCore-" + ringVoices[voice] + ".dic"
+	return "oneCore-" + ringVoice(st) + ".dic"
 }
 
 // openSettingsPanel opens NVDA's settings dialog on panel kind, focus on its
@@ -1199,6 +1216,9 @@ func firstControl(d *settingsPanel) int {
 // list, the panel's enabled controls, then OK and Cancel.
 func panelTabOrder(d *settingsPanel) []int {
 	out := []int{panelCategories}
+	if d.dict != nil {
+		out = nil // a speech dictionary dialog has no categories list
+	}
 	for i, c := range d.ctls {
 		if c.enabled == nil || c.enabled(d) {
 			out = append(out, i)
@@ -1274,6 +1294,9 @@ const (
 // _getDialogTitle makes it: "NVDA Settings: <category> (normal
 // configuration)".
 func settingsDialogTitle(loc *nvdalocale.Locale, d *settingsPanel) string {
+	if d.dict != nil {
+		return dictWindowTitle(loc, d)
+	}
 	return nvdalocale.T(loc, "", "NVDA Settings") + ": " + panelTitle(loc, d.kind) + " (" + nvdalocale.T(loc, "", "normal configuration") + ")"
 }
 
@@ -1290,6 +1313,9 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 			return &preset.FocusedElement{Role: str("button"), Name: str(nvdalocale.T(loc, "", "No")), NodeID: nodeMsgNo, Context: ctx}
 		}
 		return &preset.FocusedElement{Role: str("button"), Name: str(nvdalocale.T(loc, "", "Yes")), NodeID: nodeMsgYes, Context: ctx}
+	}
+	if d.dict != nil {
+		return dictControlElement(loc, d)
 	}
 	p := settingsPanels[d.kind]
 	title := panelTitle(loc, d.kind)
@@ -1381,20 +1407,33 @@ func isMessageNode(fe *preset.FocusedElement) bool {
 func saySettingsControl(a *announcer, d *settingsPanel) {
 	cur := settingsControlElement(localeOf(a), d)
 	prev := d.last
-	if prev != nil && !isMessageNode(prev) && !isMessageNode(cur) && len(prev.Context) > 0 && len(cur.Context) > 0 {
+	// (A speech dictionary dialog's entry dialog is a window of its own,
+	// whose title is spoken.)
+	if d.dict == nil && prev != nil && !isMessageNode(prev) && !isMessageNode(cur) && len(prev.Context) > 0 && len(cur.Context) > 0 {
 		p := *prev
 		p.Context = slices.Clone(prev.Context)
 		p.Context[0] = cur.Context[0]
+		prev = &p
+	}
+	// From a speech dictionary dialog's list to one of its items, the list
+	// isn't new: NVDA's old focus line has the old focus too.
+	if d.dict != nil && prev != nil && prev.NodeID == nodeDictListEmpty && len(cur.Context) == 2 && cur.Context[1].Role == "list" {
+		p := *prev
+		p.Context = cur.Context
 		prev = &p
 	}
 	// Focus coming to an edit box from another of the dialog's controls
 	// selects its text (Windows' dialog manager, for an edit taking
 	// DLGC_HASSETSEL), which NVDA reads "selected <text>"
 	// (getPreselectedTextSpeech) instead of its line. Back from a message
-	// box, its selection is as it was.
+	// box, its selection is as it was; put there by SetFocus (setFocus),
+	// nothing is selected.
 	spoken := cur
 	if d.msg == nil && d.focus >= 0 && d.ctls[d.focus].kind == ctlEdit && (prev == nil || prev.NodeID != cur.NodeID) {
-		if prev == nil || !isMessageNode(prev) {
+		switch {
+		case d.setFocus:
+			d.editSel = false
+		case prev == nil || !isMessageNode(prev):
 			d.editSel = d.texts[d.focus] != ""
 		}
 		if d.editSel {
@@ -1413,6 +1452,18 @@ func saySettingsControl(a *announcer, d *settingsPanel) {
 	}
 	sayNVDA(a, items...)
 	d.last = cur
+	d.setFocus = false
+}
+
+// panelApplyNote is when a change in d takes effect, for the agent.
+func panelApplyNote(d *settingsPanel) string {
+	switch {
+	case d.dict != nil && d.dict.entry != nil:
+		return "taken by the entry dialog's OK"
+	case d.dict != nil:
+		return "applied by OK"
+	}
+	return "applied by OK, not saved: NVDA+Control+C saves"
 }
 
 // editKey handles k in edit box c, its caret at the end of its text: a
@@ -1459,7 +1510,7 @@ func editKey(a *announcer, d *settingsPanel, k key, name string) string {
 	}
 	d.texts[d.focus] = string(text)
 	d.last = settingsControlElement(localeOf(a), d)
-	return name + ": edited the text (applied by OK, not saved: NVDA+Control+C saves)."
+	return name + ": edited the text (" + panelApplyNote(d) + ")."
 }
 
 // commitSpin ends typing in the focused spin control: its number is what was
@@ -1479,6 +1530,9 @@ func commitSpin(d *settingsPanel) {
 // settingsPanelName is the shown panel's name for the agent ("NVDA's
 // Document Formatting settings").
 func settingsPanelName(d *settingsPanel) string {
+	if d.dict != nil {
+		return "NVDA's " + dictWindowTitle(nil, d)
+	}
 	return "NVDA's " + settingsPanels[d.kind].title + " settings"
 }
 
@@ -1518,6 +1572,12 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		return panelMessageKey(a, d, k)
 	}
 	name := settingsPanelName(d)
+	if d.dict != nil && d.dict.entry == nil && d.focus == dictList {
+		// The dictionary dialog's list (see speechdictdialog.go).
+		if msg, ok := dictListKey(a, d, k); ok {
+			return msg
+		}
+	}
 	switch {
 	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda:
 		return closeSettingsPanel(a, buf, d, false)
@@ -1525,42 +1585,9 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		return name + " dialog is open: that command isn't simulated there, and the key didn't reach the page."
 	case k.alt && !k.ctrl && singleChar(k):
 		r, _ := utf8.DecodeRuneInString(strings.ToLower(k.base))
-		// Controls sharing the key: each press goes to the next one after
-		// the focused control, wrapping; a lone check box is also toggled.
-		var hits []int
-		order := panelTabOrder(d)
-		for _, i := range order {
-			label := ""
-			switch {
-			case i == panelCategories:
-				label = nvdalocale.T(localeOf(a), "", categoriesLabel)
-			case i >= 0:
-				label = ctlLabel(localeOf(a), d.ctls[i])
-			}
-			if _, acc := stripAccel(label); label != "" && acc == r {
-				hits = append(hits, i)
-			}
-		}
-		if len(hits) > 0 {
-			commitSpin(d)
-			at := slices.Index(order, d.focus)
-			i := hits[0]
-			for _, h := range hits {
-				if slices.Index(order, h) > at {
-					i = h
-					break
-				}
-			}
-			d.focus = i
-			if len(hits) == 1 && i >= 0 && d.ctls[i].kind == ctlCheck {
-				d.vals[i] = 1 - d.vals[i]
-				saySettingsControl(a, d)
-				return name + ": toggled that check box (applied by OK, not saved: NVDA+Control+C saves)."
-			}
-			saySettingsControl(a, d)
-			return name + ": focus moved to that control."
-		}
-		return name + ": no control has that access key."
+		return accessKeyPressed(a, d, r, name)
+	case k.base == "Tab" && k.ctrl && !k.alt && d.dict != nil:
+		return name + ": Control+Tab does nothing in this dialog (it has no categories), and it didn't reach the page."
 	case k.base == "Tab" && k.ctrl && !k.alt:
 		// onCharHook: the next or previous category, wrapping.
 		next := (int(d.kind) + 1) % int(panelCount)
@@ -1582,7 +1609,7 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		return name + ": focus moved to the next control."
 	case k.base == "Enter" && !k.ctrl && !k.alt && d.focus >= 0 && d.ctls[d.focus].kind == ctlButton:
 		// A focused button takes Enter, not the dialog's default one.
-		return pressPanelButton(d, d.ctls[d.focus], name)
+		return pressPanelButton(a, d, d.ctls[d.focus], name)
 	case k.base == "Enter" && !k.ctrl && !k.alt:
 		commitSpin(d)
 		return closeSettingsPanel(a, buf, d, d.focus != panelCancel)
@@ -1622,7 +1649,7 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		if k.base == "Space" && k.plain() {
 			d.vals[d.focus] = 1 - d.vals[d.focus]
 			saySettingsControl(a, d)
-			return name + ": toggled the check box (applied by OK, not saved: NVDA+Control+C saves)."
+			return name + ": toggled the check box (" + panelApplyNote(d) + ")."
 		}
 	case ctlCombo:
 		choices := ctlChoices(d, c)
@@ -1657,16 +1684,91 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 		return editKey(a, d, k, name)
 	case ctlButton:
 		if k.base == "Space" && k.plain() {
-			return pressPanelButton(d, c, name)
+			return pressPanelButton(a, d, c, name)
+		}
+	case ctlRadioBox:
+		if msg, ok := radioKey(a, d, c, k, name); ok {
+			return msg
 		}
 	}
 	return name + ": that key does nothing here, and it didn't reach the page."
 }
 
+// accessKeyPressed is Alt with access key r in d. Controls sharing the key
+// (a radio box's radio buttons each have their own): each press goes to
+// the next one after the focused control, wrapping. A lone one is used as
+// well: a check box toggled, a radio button chosen, a speech dictionary
+// dialog's button pressed (a settings panel's buttons have no access key).
+// A radio box's own label goes to its chosen radio button.
+func accessKeyPressed(a *announcer, d *settingsPanel, r rune, name string) string {
+	loc := localeOf(a)
+	type hit struct{ ctl, item int } // item: a radio button's, -1 for the control
+	var hits []hit
+	order := panelTabOrder(d)
+	pos := func(h hit) int { return slices.Index(order, h.ctl)*1000 + h.item + 1 }
+	for _, i := range order {
+		label := ""
+		switch {
+		case i == panelCategories:
+			label = nvdalocale.T(loc, "", categoriesLabel)
+		case i >= 0:
+			label = ctlLabel(loc, d.ctls[i])
+		}
+		if _, acc := stripAccel(label); label != "" && acc == r {
+			hits = append(hits, hit{i, -1})
+		}
+		if i >= 0 && d.ctls[i].kind == ctlRadioBox {
+			for j, ch := range d.ctls[i].choices {
+				if _, acc := stripAccel(nvdalocale.T(loc, ch.ctx, ch.id)); acc == r {
+					hits = append(hits, hit{i, j})
+				}
+			}
+		}
+	}
+	if len(hits) == 0 {
+		return name + ": no control has that access key."
+	}
+	commitSpin(d)
+	at := slices.Index(order, d.focus) * 1000
+	if d.focus >= 0 && d.ctls[d.focus].kind == ctlRadioBox {
+		at += d.vals[d.focus] + 1
+	}
+	h := hits[0]
+	for _, x := range hits {
+		if pos(x) > at {
+			h = x
+			break
+		}
+	}
+	d.focus = h.ctl
+	switch {
+	case h.item >= 0:
+		// Focus on a radio button (an auto radio button) chooses it.
+		d.vals[h.ctl] = h.item
+		saySettingsControl(a, d)
+		return name + ": chose that radio button (" + panelApplyNote(d) + ")."
+	case len(hits) == 1 && h.ctl >= 0 && d.ctls[h.ctl].kind == ctlCheck:
+		d.vals[h.ctl] = 1 - d.vals[h.ctl]
+		saySettingsControl(a, d)
+		return name + ": toggled that check box (" + panelApplyNote(d) + ")."
+	case len(hits) == 1 && h.ctl >= 0 && d.ctls[h.ctl].act != nil:
+		// BM_CLICK: the button takes focus as it is pressed; what it
+		// opens or focuses is spoken.
+		d.accessFrom, d.last = d.last, settingsControlElement(loc, d)
+		defer func() { d.accessFrom = nil }()
+		return pressPanelButton(a, d, d.ctls[h.ctl], name)
+	}
+	saySettingsControl(a, d)
+	return name + ": focus moved to that control."
+}
+
 // pressPanelButton presses button c (Restore defaults), focus staying on it;
 // NVDA says nothing, as setting the controls' values fires no event. A
 // button opening a window of NVDA's that isn't simulated does nothing.
-func pressPanelButton(d *settingsPanel, c panelCtl, name string) string {
+func pressPanelButton(a *announcer, d *settingsPanel, c panelCtl, name string) string {
+	if c.act != nil {
+		return c.act(a, d)
+	}
 	if c.press == nil {
 		return name + ": " + c.label + " opens a window of NVDA's (or Windows') that isn't simulated: nothing happened, focus is still on the button."
 	}
@@ -1733,19 +1835,28 @@ func openPanelMessage(a *announcer, d *settingsPanel, m *panelMessage) {
 // the control it had.
 func panelMessageKey(a *announcer, d *settingsPanel, k key) string {
 	m := d.msg
+	where := "its settings dialog"
+	if d.dict != nil {
+		where = "its " + dictWindowTitle(nil, d) + " dialog"
+	}
 	press := func(no bool) string {
 		d.msg = nil
-		if m.yesNo && no && m.onNo != nil {
+		switch {
+		case m.yesNo && no && m.onNo != nil:
 			m.onNo()
+		case m.yesNo && !no && m.onYes != nil:
+			m.onYes()
+		case !m.yesNo && m.onOK != nil:
+			m.onOK()
 		}
 		saySettingsControl(a, d)
 		if !m.yesNo {
-			return "NVDA closed its \"" + m.title + "\" message box: back in its settings dialog, nothing applied."
+			return "NVDA closed its \"" + m.title + "\" message box: back in " + where + ", nothing applied."
 		}
 		if no {
-			return "NVDA's \"" + m.title + "\" message box: answered No, back in its settings dialog."
+			return "NVDA's \"" + m.title + "\" message box: answered No, back in " + where + "."
 		}
-		return "NVDA's \"" + m.title + "\" message box: answered Yes, back in its settings dialog."
+		return "NVDA's \"" + m.title + "\" message box: answered Yes, back in " + where + "."
 	}
 	plain := !k.ctrl && !k.nvda && !k.meta
 	switch {
@@ -1760,7 +1871,7 @@ func panelMessageKey(a *announcer, d *settingsPanel, k key) string {
 		saySettingsControl(a, d)
 		return "NVDA's \"" + m.title + "\" message box: focus moved to the other button."
 	}
-	return "NVDA's \"" + m.title + "\" message box is open over its settings dialog: that key does nothing there, and it didn't reach the page."
+	return "NVDA's \"" + m.title + "\" message box is open over " + where + ": that key does nothing there, and it didn't reach the page."
 }
 
 // spinKey handles k in spin control c: the arrows step its number, a digit
@@ -1879,6 +1990,9 @@ func saveSettingsPanel(st *nvdaState, d *settingsPanel) {
 // document's focus again either way. A panel that can't be saved keeps the
 // dialog open, with NVDA's message box saying why.
 func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) string {
+	if d.dict != nil {
+		return closeDictDialog(a, buf, d, ok)
+	}
 	st := a.nvda
 	name := settingsPanelName(d)
 	if ok {
