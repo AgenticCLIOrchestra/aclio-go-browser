@@ -2970,10 +2970,10 @@ var listCounts = struct {
 // also be shown or hidden by CSS from anywhere (a class on the body, a
 // stylesheet, a media query), so each call also compares whether each item
 // is rendered and visible (a visibility:hidden item keeps its client rects
-// but leaves the accessibility tree) with the last call; class and style aren't watched, so a
-// focus class moving between items doesn't count. The observer's callback
-// marks the list dirty; takeRecords still catches a mutation whose records
-// weren't delivered yet.
+// but leaves the accessibility tree) with the last call; class and style
+// aren't watched, so a focus class moving between items doesn't count. The
+// observer's callback marks the list dirty; takeRecords still catches a
+// mutation whose records weren't delivered yet.
 const listChangedJS = `function() {
   const t = this;
   const first = !t.__aclioListWatch;
