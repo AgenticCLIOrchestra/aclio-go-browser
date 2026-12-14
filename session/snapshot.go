@@ -762,19 +762,6 @@ func descendantHasComment(b *vbuf, i int) bool {
 // Chrome looks at (FindDescendantRoleWithMaxDepth): n and up to 8 unignored
 // children of each node, 4 levels deep, stopping at the first comment.
 func axHasComment(s playwright.CDPSession, n cdpAXNode) bool {
-	// getChildAXNodes only works while the domain is enabled.
-	if cdpSend(s, "Accessibility.enable", map[string]any{}, &struct{}{}) != nil {
-		return false
-	}
-	defer cdpSend(s, "Accessibility.disable", map[string]any{}, &struct{}{})
-	// Node ids belong to the enabled domain: take the node's again.
-	var tree struct {
-		Nodes []cdpAXNode `json:"nodes"`
-	}
-	if cdpSend(s, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": n.BackendNodeID, "fetchRelatives": false}, &tree) != nil || len(tree.Nodes) == 0 {
-		return false
-	}
-	n = tree.Nodes[0]
 	calls := 0
 	var find func(n cdpAXNode, depth int) bool
 	find = func(n cdpAXNode, depth int) bool {
@@ -784,7 +771,7 @@ func axHasComment(s playwright.CDPSession, n cdpAXNode) bool {
 		if depth <= 1 {
 			return false
 		}
-		for _, c := range axPlatformChildren(s, n, 8, &calls) {
+		for _, c := range axPlatformChildren(s, n.BackendNodeID, 8, &calls) {
 			if find(c, depth-1) {
 				return true
 			}
@@ -794,37 +781,54 @@ func axHasComment(s playwright.CDPSession, n cdpAXNode) bool {
 	return find(n, 4)
 }
 
-// axPlatformChildren are the first max unignored children of n, ignored
-// nodes' children in their place (Chrome's platform children), fetched with
-// Accessibility.getChildAXNodes: the node's children alone, never its
-// relatives. Ignored wrappers cost calls, not children; calls (shared by the
-// walk) bounds them.
-func axPlatformChildren(s playwright.CDPSession, n cdpAXNode, max int, calls *int) []cdpAXNode {
+// axPlatformChildren are the first max unignored children of the node with
+// DOM id id, ignored nodes' children in their place (Chrome's platform
+// children). The DOM children come from DOM.describeNode and each one's AX
+// node alone from getPartialAXTree without relatives, so the cost follows
+// what is walked, not the page, and no Accessibility.enable (which makes
+// Blink rebuild the page's AX state) is needed. Ignored wrappers cost calls,
+// not children; calls (shared by the walk) bounds them.
+func axPlatformChildren(s playwright.CDPSession, id int, max int, calls *int) []cdpAXNode {
 	var out []cdpAXNode
-	var walk func(n cdpAXNode)
-	walk = func(n cdpAXNode) {
-		if len(out) >= max || *calls >= 500 {
+	var walk func(id int)
+	walk = func(id int) {
+		if id == 0 || len(out) >= max || *calls >= 500 {
 			return
 		}
 		*calls++
-		var res struct {
-			Nodes []cdpAXNode `json:"nodes"`
+		var d struct {
+			Node struct {
+				Children []struct {
+					BackendNodeID int `json:"backendNodeId"`
+					NodeType      int `json:"nodeType"`
+				} `json:"children"`
+			} `json:"node"`
 		}
-		if cdpSend(s, "Accessibility.getChildAXNodes", map[string]any{"id": n.NodeID}, &res) != nil {
+		if cdpSend(s, "DOM.describeNode", map[string]any{"backendNodeId": id, "depth": 1}, &d) != nil {
 			return
 		}
-		for _, c := range res.Nodes {
-			if len(out) >= max {
+		for _, c := range d.Node.Children {
+			if len(out) >= max || *calls >= 500 {
 				return
 			}
-			if c.Ignored {
-				walk(c)
+			if c.NodeType != 1 && c.NodeType != 3 {
+				continue
+			}
+			*calls++
+			var t struct {
+				Nodes []cdpAXNode `json:"nodes"`
+			}
+			if cdpSend(s, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": c.BackendNodeID, "fetchRelatives": false}, &t) != nil || len(t.Nodes) == 0 {
+				continue
+			}
+			if t.Nodes[0].Ignored {
+				walk(c.BackendNodeID)
 			} else {
-				out = append(out, c)
+				out = append(out, t.Nodes[0])
 			}
 		}
 	}
-	walk(n)
+	walk(id)
 	return out
 }
 
