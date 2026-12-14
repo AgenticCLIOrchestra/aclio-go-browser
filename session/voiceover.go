@@ -5124,25 +5124,34 @@ func voActionsOf(role string, isSelect bool, fe *preset.FocusedElement) []voActi
 }
 
 // voClickableListenerTypes are the listener types that make an element
-// clickable to Blink (event_util::MouseButtonEventTypes), space-separated.
-const voClickableListenerTypes = "click mousedown mouseup DOMActivate"
+// clickable to Blink (event_util::MouseButtonEventTypes).
+var voClickableListenerTypes = map[string]bool{"click": true, "mousedown": true, "mouseup": true, "DOMActivate": true}
+
+// voOwnActionRoles are the roles whose default action isn't "click" in
+// Blink's AXObject::Action (a button presses, a check box or radio button
+// checks, an option or menu item selects, a link jumps, a text field
+// activates, a select or pop-up opens), so a listener adds no Press.
+var voOwnActionRoles = map[string]bool{
+	"textbox": true, "searchbox": true, "combobox": true, "checkbox": true, "radio": true, "switch": true,
+	"menuitemcheckbox": true, "menuitemradio": true, "button": true, "option": true, "menuitem": true, "link": true,
+}
 
 // voClickable reports whether Chromium gives VoiceOver the Press action
 // for the element with CDP object id id (backendDOMNodeId backend; role,
 // chromeRole and st what Chromium's tree says of it) only because it is
 // clickable (preset.FocusedElement.VoiceOverClickable): it has a mouse
-// button listener of its own (DOMSnapshot's isClickable, the fact NVDA's
-// buffer reads, comes from the same listeners: Blink's
-// HasAnyEventListeners(MouseButtonEventTypes)), and it has no action of
-// its own by its role, as NVDA's buffer's clickAction (Chromium's default
-// action "click", not a link's jump, a button's press, a form control's or
-// a <label>'s), nor any role voClickableRoles already presses (a form
-// control); a slider isn't counted either. A descendant of a clickable
-// element (Blink's kClickAncestor) has no listener of its own, so it isn't.
+// button listener of its own (Blink's AXNodeObject::IsClickable,
+// HasAnyEventListeners(MouseButtonEventTypes), not disabled), and
+// AXObject::Action gives it "click": any role but the document, a role
+// with an action of its own (voOwnActionRoles, DisclosureTriangle), or one
+// voClickableRoles already presses. Unlike NVDA's buffer (clickAction),
+// a <label>, a slider and a non-text-field element in editable content
+// count: Chromium gives them Press. A descendant of a clickable element
+// (Blink's kClickAncestor) has no listener of its own, so it isn't.
 func voClickable(s playwright.CDPSession, id string, backend int, role *string, chromeRole string, st preset.AXState) bool {
 	r := derefString(role)
-	f := preset.BrowseField{Role: r, Editable: st.Editable, AXState: preset.AXState{Disabled: st.Disabled}}
-	if id == "" || !clickAction(f, chromeRole) || voClickableRoles[r] || voClickableRoles[chromeRole] || r == "slider" {
+	if id == "" || st.Disabled || voOwnActionRoles[r] || chromeRole == "RootWebArea" || chromeRole == "DisclosureTriangle" ||
+		voClickableRoles[r] || voClickableRoles[chromeRole] {
 		return false
 	}
 	var res struct {
@@ -5154,9 +5163,8 @@ func voClickable(s playwright.CDPSession, id string, backend int, role *string, 
 	if cdpSend(s, "DOMDebugger.getEventListeners", map[string]any{"objectId": id, "depth": 0}, &res) != nil {
 		return false
 	}
-	types := strings.Fields(voClickableListenerTypes)
 	for _, l := range res.Listeners {
-		if (l.BackendNodeID == 0 || l.BackendNodeID == backend) && slices.Contains(types, l.Type) {
+		if (l.BackendNodeID == 0 || l.BackendNodeID == backend) && voClickableListenerTypes[l.Type] {
 			return true
 		}
 	}
