@@ -58,14 +58,14 @@ import (
 //
 // NVDA+N is blocked while a modal message box waits for an answer
 // (blockAction.Context.MODAL_DIALOG_OPEN on script_showGui: the Find
-// dialog's "0 matches", the settings, speech dictionary and symbol
-// pronunciation dialogs' message boxes, "Factory Defaults Restored"): NVDA says "Action unavailable while a
+// dialog's "0 matches", the settings, speech dictionary, symbol
+// pronunciation and Input Gestures dialogs' message boxes, "Factory Defaults Restored"): NVDA says "Action unavailable while a
 // dialog requires a response". script_quit has no such block, but stacking
 // the Exit dialog over a message box isn't simulated: NVDA+Q says nothing
 // there and the result says so (with askToExit off NVDA exits at once, as
 // anywhere). Both work from NVDA's other windows (the Elements List, the
 // Find dialog, the settings dialog, the speech dictionary dialogs, the
-// symbol pronunciation dialog, the Log Viewer and message windows), which keep their state under the menu or the
+// symbol pronunciation dialog, the Input Gestures dialog, the Log Viewer and message windows), which keep their state under the menu or the
 // Exit dialog. NVDA's global commands that
 // don't look at the page (windowGlobalKeys) work in them as in those, and
 // its report commands answer at their focused control (nvdawindow.go).
@@ -87,6 +87,7 @@ const (
 	menuDictVoice                         // the voice dictionary's
 	menuDictTemporary                     // the Temporary dictionary dialog
 	menuSymbols                           // the Punctuation/symbol pronunciation dialog
+	menuInputGestures                     // the Input Gestures dialog
 )
 
 // menuItem is one of the NVDA menu's items: its label (gettext's msgid,
@@ -116,7 +117,7 @@ var nvdaMenuItems = []menuItem{
 			{label: "&Temporary dictionary...", act: menuDictTemporary},
 		}},
 		{label: "&Punctuation/symbol pronunciation...", act: menuSymbols},
-		notSimulatedItem("I&nput gestures...", "open its Input Gestures dialog"),
+		{label: "I&nput gestures...", act: menuInputGestures},
 	}},
 	{label: "&Tools", sub: []menuItem{
 		{label: "View &log", act: menuViewLog},
@@ -526,6 +527,9 @@ func chooseMenuItem(a *announcer, buf *vbuf, it menuItem) string {
 	case menuSymbols:
 		// onSpeechSymbolsCommand: see symbolsdialog.go.
 		return symbolsCommand(a, buf)
+	case menuInputGestures:
+		// onInputGesturesCommand: see inputgesturesdialog.go.
+		return gesturesCommand(a, buf)
 	case menuSettings:
 		if st.settingsPanel != nil && !ownDialog(st.settingsPanel) {
 			// SettingsDialog.MultiInstanceErrorWithDialog: the open one

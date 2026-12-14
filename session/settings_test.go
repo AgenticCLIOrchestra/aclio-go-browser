@@ -208,7 +208,7 @@ func TestSettingKeysGlobalGestures(t *testing.T) {
 		"readLineStartToCaret", "readCaretToLineEnd", "review_readFromLineStart", "review_readToLineEnd",
 		"activateBrailleSettingsDialog", "activateInputCompositionDialog",
 		"activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog",
-		"activateSpeechSymbolsDialog",
+		"activateSpeechSymbolsDialog", "activateInputGesturesDialog",
 		"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
 	} {
 		if got := press(script); len(got) != 0 {

@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.301.0] - 2026-12-14
+
+### Added
+- NVDA's Input Gestures dialog (`gui/inputGestures.py`'s `InputGesturesDialog`), no longer "not simulated": the NVDA menu's Preferences > Input gestures... and the script `activateInputGesturesDialog` (which `Gestures` now binds; "Shows the NVDA input gestures dialog", category Configuration; blocked while a modal message box waits) open it over `NVDASettings.Gestures`, titled "Input Gestures", on the settings dialog's controls and NVDA's window handling. Opening it already open goes back to it
+  - its "Filter by:" edit (pgettext "inputGestures") keeps the scripts whose names hold every word, in any order, ignoring case; categories left read "{category} ({nbResults} result)", collapsed, expanded when 10 scripts or fewer are left
+  - its tree, focus on its first category: categories (NVDA's `SCRCAT_*` names, sorted), scripts (named by their descriptions, sorted), gestures ("{main} ({source})": "NVDA+alt+l (keyboard, all layouts)"), each read as a tree view item (name, expanded / collapsed, "2 of 28", level); arrows, Home, End; Delete removes a gesture
+  - "Add", "Change" and "Remove", enabled by the selected item (a script, a gesture) and disabled while a gesture is awaited, and "Reset to factory defaults". Add shows "Enter input gesture:" and takes the next key pressed that isn't a lone modifier, whatever it is, before anything else does; a popup menu offers "{main} (desktop keyboard)" and "{main} (keyboard, all layouts)" (Escape takes the first). A gesture the script has already gives "This gesture is already assigned to this script." under "Gesture already assigned", then the prompt again. Change removes the gesture and awaits another; Remove takes it off
+  - OK writes `Gestures` (new keys as `"kb:alt+nvda+l"`), and the bindings work at once, over browse mode's own keys as before; Cancel drops it. Reset asks under "Reset gestures" (No the default) and, on Yes, empties `Gestures` at once
+  - The scripts `Gestures` refuses (their feature isn't simulated) are listed, Add on them saying the same reason and doing nothing. NVDA's bound commands aren't listed (`Gestures` can't unbind them); a layout's identifier, or a key another script has in the dialog, isn't added, as `Gestures` takes only `kb:` keys, one script each
+- `preset.NVDAInputGestureScripts` (each script's category, description and refusal), `preset.NVDAGestureID` and `preset.NVDAGesturesError`
+- Unchanged: VoiceOver, which doesn't read `NVDASettings`
+- `TestNVDAInputGestureScripts`, `TestInputGesturesDialog`, `TestInputGesturesDisplay` and `TestE2ENVDAInputGesturesDialog` cover it; `TestValidateNVDASettings` and `TestSettingKeysGlobalGestures` take the script; the README's `Gestures`, bindable quick navigation and NVDA menu paragraphs are updated
+
+### Removed
+- `preset.Validate`'s refusal of `activateInputGesturesDialog`
+
 ## [0.300.0] - 2026-12-14
 
 ### Added

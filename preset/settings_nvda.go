@@ -408,6 +408,10 @@ type NVDASettings struct {
 	// field (its caret keys) has a script of its own for it, as NVDA asks
 	// them first; it says the script's own message ("report links off",
 	// "English (United States)"). Nil (NVDA's default): none are bound.
+	//
+	// NVDA's Input Gestures dialog (its menu's Preferences > Input gestures...,
+	// the activateInputGesturesDialog script) edits them in a session: its OK
+	// writes them, and they take effect at once (see NVDAInputGestureScripts).
 	Gestures map[string]string
 
 	// Math are NVDA's math settings (config.conf["math"], its Math
@@ -827,7 +831,8 @@ func SetNVDASpellingErrorFlags(s *NVDASettings, v int) {
 // (NVDA+Control+Escape toggles it). So are readLineStartToCaret and
 // readCaretToLineEnd (NVDA 2027.2), which read the caret's line cut at the
 // caret, and review_readFromLineStart and review_readToLineEnd, the review
-// cursor's.
+// cursor's. So is activateInputGesturesDialog, which opens NVDA's Input
+// Gestures dialog over Gestures.
 var NVDAGlobalScripts = []string{
 	"readLineStartToCaret", "readCaretToLineEnd",
 	"mouseScrollUp", "mouseScrollDown", "mouseScrollLeft", "mouseScrollRight",
@@ -850,7 +855,7 @@ var NVDAGlobalScripts = []string{
 	"activateInputCompositionDialog", "activateDocumentNavigationDialog",
 	"activateMathSettings", "activateWindowsOCRSettings", "activateAdvancedSettings",
 	"activateDefaultDictionaryDialog", "activateVoiceDictionaryDialog", "activateTemporaryDictionaryDialog",
-	"activateSpeechSymbolsDialog",
+	"activateSpeechSymbolsDialog", "activateInputGesturesDialog",
 	"reportActiveConfigurationProfile", "reportLinkDestinationInWindow", "cycleOcrLanguage", "toggleAutomaticRefreshOfRecogResult",
 	"toggleReportCLDR", "speech_cycleUnicodeNormalization", "reportScreenCurtainState", "cycleParagraphStyle",
 	"reportCaretLanguage",
@@ -870,7 +875,7 @@ var nvdaGlobalReportScripts = map[string]bool{
 	"activateInputCompositionDialog": true, "activateDocumentNavigationDialog": true,
 	"activateMathSettings": true, "activateWindowsOCRSettings": true, "activateAdvancedSettings": true,
 	"activateDefaultDictionaryDialog": true, "activateVoiceDictionaryDialog": true, "activateTemporaryDictionaryDialog": true,
-	"activateSpeechSymbolsDialog":      true,
+	"activateSpeechSymbolsDialog": true, "activateInputGesturesDialog": true,
 	"reportActiveConfigurationProfile": true, "reportLinkDestinationInWindow": true, "reportCaretLanguage": true,
 	"reportScreenCurtainState": true,
 }
@@ -987,6 +992,7 @@ var nvdaGlobalScriptDocs = map[string]string{
 	"activateVoiceDictionaryDialog":     "Shows the NVDA voice-specific dictionary dialog",
 	"activateTemporaryDictionaryDialog": "Shows the NVDA temporary dictionary dialog",
 	"activateSpeechSymbolsDialog":       "Shows the NVDA symbol pronunciation dialog",
+	"activateInputGesturesDialog":       "Shows the NVDA input gestures dialog",
 	"reportActiveConfigurationProfile":  "Reports the name of the current NVDA configuration profile",
 	"reportScreenCurtainState":          "Reports the state of the screen curtain.",
 	"reportLinkDestinationInWindow": "Displays the destination URL of the link at the position of caret or focus in a window, " +
@@ -1035,12 +1041,11 @@ var nvdaUnsimulatedGlobalScripts = func() map[string]string {
 			"braille_cycleShowMessages", "braille_toggleFocusContextPresentation", "braille_toggleSpeakOnRouting",
 			"braille_cycleReviewRoutingMovesSystemCaret", "braille_cycleUnicodeNormalization",
 		},
-		"Remote Access isn't simulated":             {"toggleRemoteMute"},
-		"the Speech Viewer isn't simulated":         {"toggleSpeechViewer"},
-		"configuration profiles aren't simulated":   {"toggleConfigProfileTriggers"},
-		"the Input Gestures dialog isn't simulated": {"activateInputGesturesDialog"},
-		"the Add-on Store isn't simulated":          {"activateAddonsManager"},
-		"NVDA's developer tools aren't simulated":   {"startWxInspectionTool", "openUserConfigurationDirectory"},
+		"Remote Access isn't simulated":           {"toggleRemoteMute"},
+		"the Speech Viewer isn't simulated":       {"toggleSpeechViewer"},
+		"configuration profiles aren't simulated": {"toggleConfigProfileTriggers"},
+		"the Add-on Store isn't simulated":        {"activateAddonsManager"},
+		"NVDA's developer tools aren't simulated": {"startWxInspectionTool", "openUserConfigurationDirectory"},
 		// The settings dialog lists these categories, with no controls.
 		"its settings panel's settings aren't simulated": {
 			"activatePrivacyAndSecuritySettings", "activateVisionSettingsDialog", "activateRemoteAccessSettings",

@@ -1627,6 +1627,14 @@ func nvdaKey(b *Browser, key string) (bool, *string, error) {
 		msg := fmt.Sprintf("NVDA passed this key straight through to the page; it is back in %q mode.", modeOf(st))
 		return false, &msg, nil
 	}
+	// NVDA's Input Gestures dialog awaiting a gesture: inputCore's
+	// captureFunc takes the next key that isn't a modifier on its own,
+	// before anything else does with it (see inputgesturesdialog.go).
+	if st.settingsPanel != nil {
+		if msg, ok := gesturesCapture(a, pressed); ok {
+			return handled(msg)
+		}
+	}
 	// Sleep mode: every key reaches the page, except NVDA+Shift+S
 	// (NVDA+Shift+Z in the laptop layout), which wakes NVDA (and puts it to
 	// sleep from any other mode).

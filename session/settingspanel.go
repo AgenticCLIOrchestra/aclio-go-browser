@@ -118,6 +118,7 @@ const (
 	ctlEdit                          // a single-line wx.TextCtrl, which takes typing
 	ctlReport                        // a report wx.ListCtrl (a speech dictionary dialog's entries)
 	ctlRadioBox                      // a wx.RadioBox, focus on its chosen radio button
+	ctlTreeView                      // a wx.TreeCtrl (the Input Gestures dialog's)
 )
 
 // panelChoice is a combo box option or a check list box item: its message
@@ -1119,6 +1120,9 @@ type settingsPanel struct {
 	// Symbol dialog, while open), not the settings dialog (see
 	// symbolsdialog.go).
 	symbols *symbolsDialog
+	// gestures: the dialog is the Input Gestures dialog, not the settings
+	// dialog (see inputgesturesdialog.go).
+	gestures *gesturesDialog
 	// setFocus: focus was put on the control by SetFocus, not by Tab, so an
 	// edit box's text isn't selected.
 	setFocus bool
@@ -1325,6 +1329,9 @@ func settingsControlElement(loc *nvdalocale.Locale, d *settingsPanel) *preset.Fo
 	if d.symbols != nil {
 		return symbolsControlElement(loc, d)
 	}
+	if d.gestures != nil {
+		return gesturesControlElement(loc, d)
+	}
 	p := settingsPanels[d.kind]
 	title := panelTitle(loc, d.kind)
 	ctx := []preset.ContextItem{{Role: "dialog", Name: settingsDialogTitle(loc, d)}}
@@ -1425,7 +1432,10 @@ func saySettingsControl(a *announcer, d *settingsPanel) {
 	}
 	// From a speech dictionary dialog's list to one of its items, the list
 	// isn't new: NVDA's old focus line has the old focus too.
-	if ownDialog(d) && prev != nil && (prev.NodeID == nodeDictListEmpty || prev.NodeID == nodeSymListEmpty) && len(cur.Context) == 2 && cur.Context[1].Role == "list" {
+	// So is the Input Gestures dialog's tree, to one of its items.
+	if ownDialog(d) && prev != nil && len(cur.Context) == 2 &&
+		((prev.NodeID == nodeDictListEmpty || prev.NodeID == nodeSymListEmpty) && cur.Context[1].Role == "list" ||
+			prev.NodeID == nodeGestTreeEmpty && cur.Context[1].Role == "tree") {
 		p := *prev
 		p.Context = cur.Context
 		prev = &p
@@ -1450,8 +1460,17 @@ func saySettingsControl(a *announcer, d *settingsPanel) {
 			spoken = &c
 		}
 	}
+	// NVDA's last tree level (oldTreeLevel) is kept across all its speech:
+	// the Input Gestures dialog's tree items say theirs as it changes.
+	tree := cur.Role != nil && *cur.Role == "treeitem"
+	if tree {
+		spoken.TrackTreeLevel, spoken.LastTreeLevel = true, a.nvda.treeLevel
+	}
 	loc := localeOf(a)
 	items := preset.AnnounceNVDA(loc, settingsOf(a), spoken, prev)
+	if tree && (prev == nil || prev.NodeID != cur.NodeID) {
+		a.nvda.treeLevel = preset.NVDATreeLevelAfter(settingsOf(a), cur, a.nvda.treeLevel)
+	}
 	if spoken != cur {
 		if i := len(items) - 1; i >= 0 && items[i] == nvdalocale.T(loc, "", "blank") {
 			items = items[:i] // there is text: it's said selected
@@ -1474,6 +1493,8 @@ func panelApplyNote(d *settingsPanel) string {
 		return "taken by the Add Symbol dialog's OK"
 	case d.symbols != nil:
 		return "applied by OK, which saves it at once"
+	case d.gestures != nil:
+		return "applied by OK"
 	}
 	return "applied by OK, not saved: NVDA+Control+C saves"
 }
@@ -1599,6 +1620,13 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 			return msg
 		}
 	}
+	if d.gestures != nil {
+		// The Input Gestures dialog's popup menu and tree (see
+		// inputgesturesdialog.go).
+		if msg, ok := gesturesKey(a, d, k); ok {
+			return msg
+		}
+	}
 	switch {
 	case k.base == "Escape" && !k.ctrl && !k.alt && !k.nvda:
 		return closeSettingsPanel(a, buf, d, false)
@@ -1626,6 +1654,9 @@ func settingsPanelKeyPressed(a *announcer, buf *vbuf, k key) string {
 			i = (i + 1) % len(order)
 		}
 		d.focus = order[i]
+		if d.gestures != nil && d.focus == gestTree {
+			gesturesTreeFocused(d)
+		}
 		saySettingsControl(a, d)
 		return name + ": focus moved to the next control."
 	case k.base == "Enter" && !k.ctrl && !k.alt && d.focus >= 0 && d.ctls[d.focus].kind == ctlButton:
@@ -2016,6 +2047,9 @@ func closeSettingsPanel(a *announcer, buf *vbuf, d *settingsPanel, ok bool) stri
 	}
 	if d.symbols != nil {
 		return closeSymbolsDialog(a, buf, d, ok)
+	}
+	if d.gestures != nil {
+		return closeGesturesDialog(a, buf, d, ok)
 	}
 	st := a.nvda
 	name := settingsPanelName(d)

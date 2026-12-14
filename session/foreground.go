@@ -391,6 +391,11 @@ func settingsControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.Focused
 		if focus != d.focus {
 			c.spinText = nil
 		}
+		if d.gestures != nil && d.gestures.choose != nil {
+			g := *d.gestures
+			g.choose = nil // the dialog's controls, not its popup menu
+			c.gestures = &g
+		}
 		return &c
 	}
 	if m := d.msg; m != nil {
@@ -426,6 +431,18 @@ func settingsControls(loc *nvdalocale.Locale, d *settingsPanel) (*preset.Focused
 				c := at(i)
 				c.sel = slices.Clone(d.sel)
 				c.sel[i] = j
+				ctls = append(ctls, settingsControlElement(loc, c))
+			}
+			continue
+		}
+		// The Input Gestures dialog's tree, with the items its expanded
+		// items show (the tree alone when it has none).
+		if gd := d.gestures; ctl.kind == ctlTreeView && gd != nil && len(gesturesVisible(gd)) > 0 {
+			for _, n := range gesturesVisible(gd) {
+				c := at(i)
+				g := *gd
+				g.sel, g.choose = n, nil
+				c.gestures = &g
 				ctls = append(ctls, settingsControlElement(loc, c))
 			}
 			continue
