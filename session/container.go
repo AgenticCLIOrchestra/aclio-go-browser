@@ -37,12 +37,13 @@ func enclosingContainer(buf *vbuf, st *nvdaState) (int, bool) {
 }
 
 // isLandmark reports whether f is a landmark to NVDA (its landmark
-// attribute): a landmark role, or a named form or region.
+// attribute): a landmark role, a form (named or not: Chromium gives every
+// kForm node the xml-roles "form"), or a named region.
 func isLandmark(f preset.BrowseField) bool {
 	switch f.Role {
-	case "banner", "complementary", "contentinfo", "main", "navigation", "search":
+	case "banner", "complementary", "contentinfo", "form", "main", "navigation", "search":
 		return true
-	case "form", "region":
+	case "region":
 		return f.Name != ""
 	}
 	return false

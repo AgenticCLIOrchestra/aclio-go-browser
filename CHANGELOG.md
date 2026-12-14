@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.293.1] - 2026-12-14
+
+### Fixed
+- NVDA's browse mode has an unnamed `<form>` as a container, as Chromium gives every kForm node the IA2 attribute `xml-roles:form` (the comment in `ax_platform_node_win.cc`'s `IA2Role`: "every kForm node carries the "form" xml-roles attribute"; Blink's `GetRoleStringForSerialization` for a landmark, `ui::IsLandmark` including kForm) while an unnamed one's role is `IA2_ROLE_SECTION`, and gecko_ia2's `_normalizeControlField` keeps "form" as its landmark attribute (it is `xmlRoles[0]`). It was layout. Read from the code, not heard: medium-high confidence
+  - by line and in say all: "section" entering it and "out of section" leaving it (by character or word too), as `getControlFieldSpeech` speaks the role of a container that isn't Role.LANDMARK
+  - D stops on it ("section"; gecko_ia2's landmark search matches the word "form" in xml-roles, no name needed), and the Elements List's Landmarks lists it as "form" (`_getLabelForProperties`)
+  - NVDA+F1 shows `xml-roles:form` for every form
+  - with `ReportLandmarks` off it is layout again (D and the Elements List still find it, as gecko_ia2's search doesn't read the setting)
+- Unchanged: a named form ("Prefs", "form"), an unnamed `role="region"` (kSectionWithoutName, no xml-roles), focus mode and focus speech (a section object is layout), and VoiceOver (its buffer keeps an unnamed form as layout; its "form" in focus speech and hints)
+- `TestNVDABrowseEnter`, `TestNVDABrowseDetail`, `TestNVDAElementsListLabel`, `TestDevInfoLines` and the new `TestE2EBrowseUnnamedForm` cover it
+
 ## [0.293.0] - 2026-12-14
 
 ### Added
