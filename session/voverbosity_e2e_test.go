@@ -81,11 +81,16 @@ func TestE2EVoiceOverVerbosityRotor(t *testing.T) {
 	rotor("ArrowRight", "Deleting Text", "Change Pitch")
 	rotor("ArrowDown", "Play Tone")
 	rotor("ArrowDown", "Speak")
+	rotor("Space", "Speak")
+	rotor("Fn+Tab")
+	expect("characters, speak cap", []string{"cap H", "space"}, nil, typeText("#t", "H "))
+	expect("deleting speak", []string{"delete", "space"}, []string{"space"}, press("Backspace"))
+	expect("typed again", []string{"space"}, nil, typeText("#t", " "))
+	rotor("VO+V", "Deleting Text", "Speak")
 	rotor("ArrowDown", "Do Nothing")
 	rotor("ArrowDown") // the last setting: nothing said
 	rotor("Space", "Do Nothing")
 	rotor("Fn+Tab")
-	expect("characters, speak cap", []string{"cap H", "space"}, nil, typeText("#t", "H "))
 	expect("deleting do nothing", nil, []string{"space"}, press("Backspace"))
 	if got := value(); got != "hi H" {
 		t.Errorf("the field has %q, want %q", got, "hi H")

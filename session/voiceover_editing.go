@@ -391,7 +391,8 @@ func voiceOverSecureEcho(v voSpeech, before, after fieldCaret) []string {
 // Chromium's computeTextEdit gives it (the text between the common start and
 // the common end): typing echoes the inserted text (as v's typing echo has
 // it, for one character), deleting the deleted (unless v's Deleting Text is
-// Play Tone or Do Nothing).
+// Play Tone or Do Nothing; at Speak after VoiceOver's own "delete", an item
+// of its wording that the text settings leave alone).
 func voiceOverEdit(v voSpeech, before, after fieldCaret) []string {
 	old, now := []rune(before.Text), []rune(after.Text)
 	p := 0
@@ -414,6 +415,11 @@ func voiceOverEdit(v voSpeech, before, after fieldCaret) []string {
 		}
 		return []string{voDeleteTone}
 	case !voSpeakDeleted(v.text):
+		return nil
+	case voSayDeleteWord(v.text):
+		if said := voiceOverText(v, deleted); len(said) > 0 {
+			return append([]string{voWords["delete"]}, said...)
+		}
 		return nil
 	}
 	return voiceOverText(v, deleted)

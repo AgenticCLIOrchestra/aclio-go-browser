@@ -4914,6 +4914,8 @@ const (
 // and the counts and words of the Verbosity > Text settings votext.go
 // simulates (low confidence); the row count changes under the cursor,
 // "5 rows added" (vocursorchange.go; medium confidence, its singular low);
+// Deleting Text at Speak's "delete" before the deleted text
+// (voiceover_editing.go; medium confidence);
 // the hot spots' confirmations, watching
 // toggle and chooser (vohotspot.go; low confidence); and the sweet spot's
 // confirmation (low confidence); and the custom label field's name
@@ -4985,6 +4987,14 @@ var voWords = map[string]string{
 	"tab":         "tab",
 	"tabs":        "tabs",
 	"indentLevel": "indent level",
+
+	// Verbosity > Text > "When deleting text" at Speak: "delete" before the
+	// deleted text ("delete", "c"; voiceover_editing.go). AppleVis's
+	// verbosity guide for macOS Sequoia 15.3: "'Delete' followed by the
+	// character name, so deleting 'f' produces 'Delete f'". Medium
+	// confidence: one user guide, Apple prints no words. Lower case, as
+	// VoiceOver's other words here.
+	"delete": "delete",
 
 	// VO-Command-Equals (voweb.go; low confidence: Apple publishes no
 	// words for it).
