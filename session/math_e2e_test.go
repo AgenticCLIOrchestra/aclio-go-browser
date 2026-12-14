@@ -41,7 +41,7 @@ func TestE2EMath(t *testing.T) {
 	browseStep(t, b, nvdaMode(action.NVDAModeFocus))
 	notMath("in focus mode")
 
-	// VoiceOver (on in focus mode) reads the <math> as one item, "math"
+	// VoiceOver reads the <math> as one item, "math"
 	// and its expression in words, with the group's hint; VO+Shift+ArrowDown
 	// interacts with its parts (x²'s base and exponent), VO+ArrowRight /
 	// VO+ArrowLeft step through them without leaving it, VO+Shift+ArrowUp

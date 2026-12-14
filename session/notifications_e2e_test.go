@@ -39,7 +39,7 @@ func notifyServer(t *testing.T) *httptest.Server {
 // Chrome's permission prompt, as NVDA reads it, and a web notification
 // spoken as NVDA speaks a Windows toast: in focus mode, in browse mode and
 // asleep; not with Report notifications off; Block remembered. VoiceOver,
-// on in focus mode, reads the prompt as a dialog (title, role word, text,
+// in any NVDA mode, reads the prompt as a dialog (title, role word, text,
 // then the focused button), its cursor keys go over it and VO+Space presses
 // a button; it speaks the notification's banner ("Google Chrome", title,
 // site, body) and lists it in its Notifications menu (VO+N).
@@ -82,8 +82,8 @@ func TestE2ENotifications(t *testing.T) {
 		return false
 	}
 	toast := []string{"New message", "window", "Ann: lunch?"}
-	// VoiceOver off (browse mode, a new page leaving NVDA in browse mode)
-	// hears neither the prompt nor the banner.
+	// silentVO checks that VoiceOver heard neither the prompt nor the
+	// banner.
 	silentVO := func(what string, vo []string) {
 		t.Helper()
 		if slices.ContainsFunc(vo, func(s string) bool {
@@ -240,15 +240,16 @@ func TestE2ENotifications(t *testing.T) {
 		t.Errorf("showNotification: NVDA %q", nvda)
 	}
 
-	// In browse mode.
+	// In browse mode, VoiceOver (a separate program) says the banner as ever.
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
-	if nvda, vo, _ := browseStep(t, b, click("#notify")); !has(nvda, toast) || len(vo) != 0 {
+	if nvda, vo, _ := browseStep(t, b, click("#notify")); !has(nvda, toast) || !ends(vo, banner(srv.URL)) {
 		t.Errorf("the toast in browse mode: NVDA %q, VoiceOver %q", nvda, vo)
 	}
 
-	// Asleep: the toast isn't Chrome's, so NVDA still speaks it, alone.
+	// Asleep: the toast isn't Chrome's, so NVDA still speaks it; VoiceOver,
+	// untouched by NVDA's sleep, its banner.
 	browseStep(t, b, press("NVDA+Shift+s"))
-	if nvda, vo, _ := browseStep(t, b, click("#notify")); !reflect.DeepEqual(nvda, toast) || len(vo) != 0 {
+	if nvda, vo, _ := browseStep(t, b, click("#notify")); !reflect.DeepEqual(nvda, toast) || !reflect.DeepEqual(vo, banner(srv.URL)) {
 		t.Errorf("the toast asleep: NVDA %q, VoiceOver %q, want %q", nvda, vo, toast)
 	}
 	browseStep(t, b, press("NVDA+Shift+s"), nvdaMode(action.NVDAModeFocus))
@@ -281,7 +282,9 @@ func TestE2ENotifications(t *testing.T) {
 	if !reflect.DeepEqual(voOn, voOff) {
 		t.Errorf("VoiceOver's feed changed with Report notifications: on %q, off %q", voOn, voOff)
 	}
-	silentVO("the toast after the reload (browse mode)", voOn)
+	if !ends(voOn, banner(srv.URL)) {
+		t.Errorf("the toast after the reload (browse mode): VoiceOver %q, want its banner", voOn)
+	}
 	SetNVDASettings(b, nil)
 
 	// Another origin: Escape dismisses (asked again, it prompts again), Block

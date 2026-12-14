@@ -165,7 +165,6 @@ func waitForLoad(b *Browser) error {
 // perform runs one validated action. A non-nil string is data returned to the
 // agent in Performed.Result.
 func perform(b *Browser, a action.Action) (*string, error) {
-	defer voCurtainOffAfter(b) // an NVDA mode change this action made turns VoiceOver, and its screen curtain, off
 	page := b.active
 	mouse := page.Mouse()
 	keyboard := page.Keyboard()

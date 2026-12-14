@@ -157,7 +157,7 @@ Every action has exactly one payload shape, and every JSON name is camelCase.
 | Page          | `wait`, `goTo`, `javascript`                                                                                                                                                                                                                                                                                                                                        |
 | Tabs          | `tabOpen`, `tabSwitch`, `tabClose`                                                                                                                                                                                                                                                                                                                                  |
 | Artifacts     | `screenshot`, `createArtifact`, `readArtifact`, `listArtifacts`: create-only files in the artifacts directory (never edited or overwritten)                                                                                                                                                                                                                         |
-| Screen reader | `nvdaChangeMode`: sets the simulated NVDA's mode (`mode`: `Focus`, the default, `Browse`, `One-key pass-through`, `Sleep`, `Input help`, `Review` or `Native selection`; NVDA's speech mode isn't one of them, see NVDA+S below). Any mode but `Focus` turns VoiceOver off. Only for a preset that perceives the focused element (`preset.Validate` refuses it otherwise); `action.IsScreenReader` tells it apart. `voGesture`: a VoiceOver trackpad gesture (`gesture`: one of `action.VOGestures`, e.g. `flickRight`), VoiceOver's alone, as a VO key; see Trackpad Commander below. The same rules apply to it |
+| Screen reader | `nvdaChangeMode`: sets the simulated NVDA's mode (`mode`: `Focus`, the default, `Browse`, `One-key pass-through`, `Sleep`, `Input help`, `Review` or `Native selection`; NVDA's speech mode isn't one of them, see NVDA+S below). VoiceOver, a separate program, stays on in every mode. Only for a preset that perceives the focused element (`preset.Validate` refuses it otherwise); `action.IsScreenReader` tells it apart. `voGesture`: a VoiceOver trackpad gesture (`gesture`: one of `action.VOGestures`, e.g. `flickRight`), VoiceOver's alone, as a VO key; see Trackpad Commander below. The same rules apply to it |
 
 Elements are picked with a `Target`: a CSS `selector` **or** a viewport `point`, never both.
 
@@ -343,8 +343,8 @@ When NVDA said the same, its part is one line, `NVDA said the same.`
 modifier, VO (Control-Option or Caps Lock on a Mac), is written `VO+` in a `press` key: `CapsLock+` and
 `Control+Alt+arrows` stay NVDA's. A `VO+` key goes to VoiceOver alone: it never reaches the page, and NVDA doesn't hear
 it (it cuts none of NVDA's speech off, counts no repeat, says nothing). What VoiceOver says for it is recorded as VoiceOver's alone,
-so NVDA's feed is empty for it. VoiceOver is off while NVDA's mode isn't `Focus` (see below): a `VO+` key then does
-nothing, and its result says so; in `Focus` (the default) the keys work.
+so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work whatever NVDA's mode (see below),
+`Browse` and `Sleep` included.
 - **The VoiceOver cursor** is VoiceOver's own, one per tab, apart from focus and from NVDA's browse mode cursor. Its
   items come from the page's accessibility tree (iframes included) in DOM order, VoiceOver Utility's default
   ([Web › Navigation](https://support.apple.com/guide/voiceover/navigation-tab-cpvouwebnavigation/mac)): static text,
@@ -551,7 +551,7 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   and VoiceOver speaks those of the item under its cursor, per VoiceOver Utility's Verbosity > Announcements
   ([Announcements verbosity](https://support.apple.com/en-au/guide/voiceover/cpvouverbann/10/mac/27)). So when the item
   under the cursor isn't focused (focus speech already says the focused element's changes, and its active
-  descendant's), VoiceOver alone, while on, says:
+  descendant's), VoiceOver alone, in any NVDA mode, says:
   - its value or state change as focus speech words the same change of the focused element: VO+Space on an
     unfocusable `<div role="checkbox">` "checked", VO+Backslash on an unfocusable `aria-expanded` element
     "expanded", a new value (medium confidence), and so nothing for the states Chromium posts no
@@ -586,7 +586,7 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
 - **Keys and a table row's header** (the rest of Verbosity > Announcements,
   [Announcements tab](https://support.apple.com/guide/voiceover/announcements-tab-cpvouverbann/mac); `session/vokeyannounce.go`):
   - "Announce when the Caps Lock key is pressed" ("Hear when you press the key that makes all letters uppercase"):
-    Caps Lock toggling while VoiceOver is on makes it say "caps lock on" / "caps lock off", beside NVDA's own report.
+    Caps Lock toggling makes it say "caps lock on" / "caps lock off", in any NVDA mode, beside NVDA's own report.
     Apple states neither the default nor the words: on, and these words, are what users commonly report
     (medium-low confidence). Num Lock and Scroll Lock, which a Mac keyboard lacks, say nothing in VoiceOver's feed.
     `Preset.VoiceOverCapsLockOff` (`session.SetVoiceOverCapsLock(b, false)`) turns it off.
@@ -826,23 +826,25 @@ nothing, and its result says so; in `Focus` (the default) the keys work.
   once the response commits, 10% at DOMContentLoaded, 10% at the first contentful paint, and up to 50% for the tracked
   requests done of those started (Blink counts their bytes, and tracks only high-priority requests that start before the
   page has parsed and painted: navigation, script, link, fetch and XHR requests, CSS-loaded style sheets and fonts, and render-blocking ones here; 90% at most until it has parsed and painted
-  with them done, then 100%). Only a load that started in the active tab, while
-  VoiceOver was on, without the page putting focus on an element, speaks it; a back or forward from the back/forward
+  with them done, then 100%). Only a load that started in the active tab,
+  without the page putting focus on an element, speaks it, whatever NVDA's mode; a back or forward from the back/forward
   cache loads nothing.
 
-  VoiceOver speaks only while it is on, after NVDA's own page load (whose browse mode turns it
-  off), so it is heard with a preset whose modes are `Focus` alone, or with NVDA's `EnableOnPageLoad` off. Only a new
+  VoiceOver speaks in every one of NVDA's modes, after NVDA's own page load, whose browse mode (the Blind preset's,
+  with `EnableOnPageLoad` on) doesn't touch it: VoiceOver is a separate program, and on a Mac Chromium posts
+  `kAXLoadCompleteNotification`, and VoiceOver "responds to this notification by changing focus"
+  ([`browser_accessibility_manager_mac.mm`](https://source.chromium.org/chromium/chromium/src/+/main:ui/accessibility/platform/browser_accessibility_manager_mac.mm)). Only a new
   document starts the cursor over: a same-page link moves it to the element the fragment names, a `pushState` route
   keeps it, and another tab has its own. (NVDA follows a same-page link too, reading the target's line: see browse
   mode's same-page links.)
 - Any other `VO+` key does nothing (its result lists the keys).
 
 **NVDA's mode.** The `nvdaChangeMode` action sets the simulated NVDA's mode (`session.NVDAMode` reads it, and
-`State.NVDAMode` carries it each turn). `Focus` is the default. Any other mode turns VoiceOver off: from the switch on,
-only what NVDA says is recorded, as NVDA's alone, until the mode is `Focus` again, since VoiceOver has no such modes.
-Every turn VoiceOver is off, `DescribeAnnouncement` says so first
-(`VoiceOver is off because NVDA's mode is set to "Browse", not "Focus". …`), then what VoiceOver said before it was
-turned off, then NVDA's feed in full. `Browse` is simulated in full (see below), and so is `One-key pass-through`
+`State.NVDAMode` carries it each turn). `Focus` is the default. NVDA's mode is NVDA's alone: VoiceOver, a separate
+program with no such modes, stays on in every one, `Browse`, `Review`, `Input help`, `One-key pass-through`, `Native
+selection` and `Sleep` included: its focus speech, live regions, `ariaNotify`, hints, page load, dialogs,
+notifications and editing echo (where keys reach the field) are recorded, and its keys work (where a key is both NVDA's and VoiceOver's, NVDA's
+browse mode wins, see below). `DescribeAnnouncement` is the same in every mode. `Browse` is simulated in full (see below), and so is `One-key pass-through`
 (also NVDA+F2, in any mode, as NVDA's `passNextKeyThrough`): NVDA says "Pass next key through", the next key goes
 straight to the page whatever NVDA would do with it (a `type` action's first character, the rest going to NVDA again),
 the action's result says so, and NVDA is then back in the mode it was in. `Input help` is simulated too (also NVDA+1,
@@ -865,7 +867,7 @@ ones in every mode and browse mode's in browse mode (the elements list, NVDA+F7,
 the simulation doesn't perform (NVDA's other settings dialogs, such as its braille display selection, NVDA+Control+A, ...). In the laptop layout it
 describes the laptop keys (see below). Numpad keys get NVDA's names: with Num Lock off ("numpad 8"), as at the start, or on ("num Lock numpad 8", its label "numLock numpad 8" through the builtin dictionary, then the "8" it types; see the toggle keys). Caps Lock and Scroll Lock are named without toggling; Num Lock bypasses input help, toggling. Nothing else happens and no key reaches the page until NVDA+1 again (or
 `nvdaChangeMode`) turns it off ("input help off"), back in the mode NVDA was in. `Review` puts the review cursor (see
-below) in document review, with VoiceOver off (NVDA says "Document review"); other keys do what they did in the mode
+below) in document review (NVDA says "Document review"; VoiceOver is unaffected); other keys do what they did in the mode
 NVDA was in (browse mode's quick navigation, say, or keys reaching the page). Setting another mode leaves it, the
 review cursor staying in document review. `Native selection` is browse mode with NVDA's
 native selection mode on (also NVDA+Shift+F10 in browse mode, as NVDA's `toggleNativeAppSelectionMode`, which its Chrome
@@ -882,7 +884,7 @@ own selection (unless `NVDASettings.NativeSelectionMode` is on), and each tab ke
 it restores.
 `Sleep` puts NVDA to sleep (also NVDA+Shift+S, NVDA+Shift+Z in the laptop layout, as NVDA's
 `toggleCurrentAppSleepMode`): NVDA says "Sleep mode on" and then ignores the page's events, saying nothing for focus
-moves, typing, alert events, `ariaNotify`, progress bars, page loads, same-page links or the mouse (and VoiceOver is off),
+moves, typing, alert events, `ariaNotify`, progress bars, page loads, same-page links or the mouse (VoiceOver, a separate program, still speaks all of them),
 except its live regions: in Chrome NVDA speaks those from its in-process hook (`ia2LiveRegions.cpp`, through
 `nvdaControllerInternal_reportLiveRegion`), which NVDA+Shift+S's sleep mode (`True`, not `"full"`) doesn't stop, so an
 `aria-live` polite or assertive region's change (or a status, log or alert's) is spoken as awake, by the same rules, in the
@@ -895,11 +897,11 @@ Page load below), from the mode it was in: the focus spoken, native selection mo
 (its sound if NVDA was in focus mode), the title and say all (or "<title> document" and the line), or focus mode on a
 focused field, or with `EnableOnPageLoad` off focus mode and the document's text. Woken by `nvdaChangeMode` into another mode than the one the load ends in, that mode change cuts the
 page load's speech off and stops its say all, as NVDA+Space after NVDA+Shift+S would. VoiceOver's page load already ran
-asleep and isn't repeated. `Preset.NVDAModes` limits the modes a preset may set (nil: all
+asleep (VoiceOver isn't asleep) and isn't repeated. `Preset.NVDAModes` limits the modes a preset may set (nil: all
 of them; it must include `Focus`); `preset.Check` refuses the others and the schema doesn't offer them. `Run` passes
 them to the session too (`session.SetNVDAModes`), so a key can't enter a mode the preset leaves out either: NVDA+Shift+S
-then does nothing. `Blind()` leaves out `Sleep`: it silences NVDA, which, with VoiceOver off, would leave a blind user
-with no speech at all. In key names, a capital letter after a modifier is just the key (`NVDA+S` is speech mode,
+then does nothing. `Blind()` leaves out `Sleep`: it silences NVDA for every page event, leaving the persona's NVDA feed
+empty until it wakes (VoiceOver, a separate program, would still speak; the persona relies on both readers, as its speech modes leave out NVDA's off and beeps). In key names, a capital letter after a modifier is just the key (`NVDA+S` is speech mode,
 `Control+C` is copy); Shift applies only when written, or to a capital letter on its own (`H`).
 
 **Chrome's own keys** (`session/browserkeys.go`). NVDA binds none of Chrome's history, reload and tab keys, in any mode
@@ -980,7 +982,7 @@ usual. On the Mac, Chrome's Command+L (`Meta+l`) focuses the address bar as Cont
 Command+T (`Meta+t`) opens a new tab as Control+T does and Command+Shift+T (`Meta+Shift+t`) reopens the tab closed last as Control+Shift+T does (both reserved), Chrome's documented Mac shortcuts
 ([support.google.com/chrome/answer/157179](https://support.google.com/chrome/answer/157179)); VoiceOver's own keys
 still come first (fast searching's Command+letter outside a text field, the rotor, its Find field, keyboard help, the
-VO lock). VoiceOver, on in focus mode, hears the address bar as macOS hands it Chrome's views Textfield
+VO lock). VoiceOver, in any NVDA mode, hears the address bar as macOS hands it Chrome's views Textfield
 (`ax_platform_node_cocoa.mm`), as it does the JavaScript `prompt()` field: focus landing there says its name, its text
 and its role, then its echo of the selection, "Address and search bar", the address, "edit text", the address,
 "selected" (`sayChromeFieldVO`; medium-low confidence in the order, which follows the `prompt()` field's); typing,
@@ -1077,7 +1079,7 @@ toast is Windows' shell's, not Chrome's, so it is spoken asleep too (NVDA+Shift+
 focus mode, under the speech mode, cutting nothing off. What Windows puts in the toast's name and description (the
 title and the body) is low confidence, in one table (`toastWords`). Without permission nothing is shown (`new
 Notification` fires `error`, `showNotification` rejects); a notification's click and close, and a service worker's
-own `showNotification`, aren't simulated. **VoiceOver**, on while NVDA is in focus mode, meets both as on macOS. The
+own `showNotification`, aren't simulated. **VoiceOver**, in any NVDA mode, meets both as on macOS. The
 permission bubble is a views dialog there too, which `ax_platform_node_cocoa.mm` hands to VoiceOver as it does the
 JavaScript dialogs: with "Automatically speak text in dialog boxes" on (`VoiceOverDialogTextOff` leaves out the title,
 "dialog" and the text, medium-low confidence), VoiceOver says, as it opens, its accessible
@@ -1099,8 +1101,8 @@ simulated: Chrome's banners are its default style. Notifications with `requireIn
 
 **VoiceOver's keys** (`session/voiceover.go`). VoiceOver's modifier is written `VO+` (Control+Option on a Mac), parsed
 apart from NVDA's `NVDA+` / `Insert+` / `CapsLock+`; `Command+` (or `Cmd+`) is the Mac's Command key (`VO+Command+H`). A `VO+` key
-never reaches NVDA or the page. VoiceOver is on only while NVDA is in `Focus` (see above): in any other mode a `VO+` key
-does nothing, and the action's result says VoiceOver is off.
+never reaches NVDA or the page. VoiceOver, a separate program, is on whatever NVDA's mode (see above): a `VO+` key works
+in `Browse`, `Sleep` and every other mode as in `Focus`.
 
 - **The VoiceOver cursor** is the one of "VoiceOver's keys and the VoiceOver cursor" (one per tab, focus following
   it onto an item that can take focus), the same one the rotor moves. The find commands and single-key Quick Nav
@@ -1309,8 +1311,11 @@ does nothing, and the action's result says VoiceOver is off.
   `VoiceOverLinks`, `VoiceOverTextAttributes`, `VoiceOverRepeatedPunctuation`, `VoiceOverRepeatedSpaces`,
   `VoiceOverIndentation`, `VoiceOverMovingCursor`, `VoiceOverMisspelled`, `VoiceOverNumbers`;
   `session.SetVoiceOverPunctuation` and the others). NVDA's own settings don't change.
-- **When both readers would take a key:** NVDA's browse mode wins. VoiceOver is off in browse mode (and NVDA's other
-  modes but `Focus`), so its Quick Nav waits, on or off, and every letter and arrow does what it did for NVDA. In
+- **When both readers would take a key:** NVDA's browse mode wins. VoiceOver stays on in browse mode, but there (and in
+  NVDA's other modes that look at the keys themselves: native selection, input help, one-key pass-through, review from
+  browse mode) its Quick Nav waits, on or off, and every letter, arrow and arrow chord does what it does for NVDA.
+  VO keys, and the keys VoiceOver's open menus, rotor, Find field, label field, keyboard help, scrolling or VO lock
+  take, stay VoiceOver's in every mode. In
   focus mode NVDA hands letters and arrows to the page, so a Quick Nav that is on takes them first (an arrow then
   doesn't move a text field's caret, and NVDA says nothing for it), except where the page's widget handles them
   itself: with VoiceOver's Web › Navigation "Always allow keyboard commands to navigate websites" off (taken as the
@@ -1514,7 +1519,8 @@ VoiceOver in an editable field below).
     decides: a still-focused text field echoes by default, while the page's document doesn't (Chromium makes it
     read-only, `ShouldHaveReadonlyStateByDefault`), so with "Always" only. Caps Lock's lowercase beep plays there
     too, whatever the echo setting. Keys NVDA keeps (quick navigation, trapped keys) aren't echoed. The field's own
-    speech (caret, selection, deleted text) stays focus mode's. VoiceOver is off outside focus mode and unchanged.
+    speech (caret, selection, deleted text) stays focus mode's. VoiceOver, on in any NVDA mode, echoes only keys that
+    reach the field, as before.
   - **NVDA+3** cycles typed words the same way ("Speak typed words Only in edit controls"). A word is letters, marks
     and digits, and Backspace takes one off. It's spoken as soon as anything else is typed: a space, punctuation,
     Enter or Tab ("h", "i", "hi", "space"). Moving the caret or focus forgets the word, and in a password field words
@@ -1525,7 +1531,7 @@ VoiceOver in an editable field below).
     instead, see below).
 - **Toggle keys** (keyboardHandler's `TOGGLE_KEYS` and `_reportToggleKey`): each session's keyboard starts with Caps
   Lock, Num Lock and Scroll Lock off. Pressing one toggles it and NVDA says its new state, "caps lock on", "num lock
-  off", "scroll lock on" (in NVDA's language), cutting its speech off as any key does. VoiceOver, while on, says Caps Lock's alone, "caps lock on" /
+  off", "scroll lock on" (in NVDA's language), cutting its speech off as any key does. VoiceOver, in any NVDA mode, says Caps Lock's alone, "caps lock on" /
   "caps lock off" (its "Announce when the Caps Lock key is pressed", see the VoiceOver cursor's announcements;
   `VoiceOverCapsLockOff` silences it), and nothing for Num Lock or Scroll Lock. Asleep or in one-key pass-through the
   key toggles without a word. In input help Caps Lock and Scroll Lock are named ("caps
@@ -1990,7 +1996,7 @@ third press, copying the title, and NVDA+Shift+Up arrow's fourth, the selection 
 repeats the last speech (pressed twice, its window isn't simulated), and NVDA+End, NVDA+F12, NVDA+S and the setting
 keys (NVDA+2 … 7, P, U, M), NVDA+Control+C and NVDA+Control+R work as anywhere. So do the review cursor and object navigation (the numpad keys, NVDA+NumpadEnter, NVDA+NumpadSubtract, NVDA+F9 / F10, NVDA+Shift+F), over the dialog's objects: the dialog, its message as a static text, its controls (see **Outside the page** under the review cursor); NVDA+NumpadEnter on a button presses it. As it closes NVDA speaks the page's focus again, as when its own dialogs close ("<title> document" and the
 cursor's line in browse mode, the focused element in focus mode); a focus move the dialog froze before it was heard (a
-clicked button) is heard then. VoiceOver, while it is on (NVDA in focus mode), reads the same dialog as Chrome on macOS
+clicked button) is heard then. VoiceOver, in any NVDA mode, reads the same dialog as Chrome on macOS
 hands it over (views through `ax_platform_node_cocoa.mm`), with VoiceOver Utility's "Automatically speak text in dialog
 boxes" taken as on (its default; low confidence; `VoiceOverDialogTextOff` turns it off): its title, its role word, its message, then the focused control as its
 focus speech words it, name then role ("127.0.0.1:8080 says", "dialog", "Saved", "OK", "button"; for `prompt()` "Name?",
@@ -2033,7 +2039,7 @@ as after a JavaScript dialog, then the page's `change` / `input` reaction is hea
 the dialog's title ("Open"); its report commands report the focused control; input help, sleep mode, NVDA+F2 and
 NVDA's global commands behave as in a JavaScript dialog. The Windows strings ("Open", "File name:", "Cancel", the
 message box's text) are Windows UI text that neither NVDA's nor Chromium's source holds: low confidence, kept in one
-table. VoiceOver (on while NVDA is in focus mode) reads the same dialog as it reads a JavaScript dialog, VoiceOver
+table. VoiceOver (in any NVDA mode) reads the same dialog as it reads a JavaScript dialog, VoiceOver
 Utility's "Automatically speak text in dialog boxes" ("Hear labels and other text in dialogs") taken as on (with
 `VoiceOverDialogTextOff`, File name alone, and for the message box its OK button alone; medium-low confidence): as it opens
 it says the title, "dialog", then File name in its focus wording ("Open", "dialog", "File name:", "list box pop-up",
@@ -2094,8 +2100,8 @@ In beeps speech mode a report beeps once, a spelling too; in on-demand mode it s
 **VoiceOver's report commands.** VoiceOver's keys are written with its own modifier, `VO+` (Control+Option on a Mac),
 parsed apart from NVDA's `NVDA+` / `Insert+`. A VO key is VoiceOver's alone: it reaches neither the page nor NVDA
 (it doesn't cut NVDA's speech off, and NVDA's last speech, clipboard reports and repeat counts are as they were), and
-what VoiceOver says goes in its feed only. VoiceOver is off whenever NVDA's mode isn't `Focus` (see NVDA's mode): a VO
-key then does nothing. Fn plus a number key stands in for the function key (`VO+Fn+3` for `VO+Fn+F3`); without Fn, F2 …
+what VoiceOver says goes in its feed only. VoiceOver is on whatever NVDA's mode (see NVDA's mode): a VO
+key works in browse mode and sleep mode too. Fn plus a number key stands in for the function key (`VO+Fn+3` for `VO+Fn+F3`); without Fn, F2 …
 F7 are the Mac's media keys and no VoiceOver command. Fn with ArrowLeft / ArrowRight / ArrowUp / ArrowDown is Home /
 End / PageUp / PageDown, as on every Mac keyboard, so Apple's spellings for keyboards without those keys ("VO-Fn-Left
 Arrow" for VO-Home, "VO-Shift-Fn-Right Arrow" for VO-Shift-End, "VO-Command-Fn-Left Arrow" for VO-Command-Home) do
@@ -2231,7 +2237,7 @@ kept in one table (`voCommandTable`), medium to low confidence.
   previous ("Find the next heading, Control-Option-Command-H").
 - **VO+N** opens the **Notifications menu** ("Notifications"): the banners of web notifications still on the screen
   (Apple: it "lists notifications that are currently displayed on the screen"), then VoiceOver's recent live region
-  and ariaNotify announcements (the last 20 spoken while VoiceOver was on), each newest first; Return reads one again
+  and ariaNotify announcements (the last 20 VoiceOver spoke), each newest first; Return reads one again
   (low confidence on its contents).
 - The menus work as the rotor's do: ArrowUp / ArrowDown move, typing filters, Backspace shows all again, Return (or
   Space) runs the selected item as its key would (Return on "Find the next heading" jumps as VO+Command+H does), Escape
@@ -2240,8 +2246,8 @@ kept in one table (`voCommandTable`), medium to low confidence.
   taken as VO and that key, so ArrowRight is VO+ArrowRight. VO+Semicolon (or Semicolon alone) unlocks it ("VO lock
   off").
 - While a menu is open, keyboard help or the VO lock is on, keys go to VoiceOver: they reach neither the page nor NVDA
-  (NVDA+ keys stay NVDA's), and they cut VoiceOver's speech off and drop a waiting hint as VO keys do. With VoiceOver off
-  (NVDA not in focus mode) keys go to NVDA and the page as before. NVDA's input help (NVDA+1) and feed are unchanged.
+  (NVDA+ keys stay NVDA's), and they cut VoiceOver's speech off and drop a waiting hint as VO keys do, in every NVDA
+  mode, browse mode included. NVDA's input help (NVDA+1) and feed are unchanged.
 
 Any other VO key isn't simulated: nothing happens, and the result says so. Without the screen readers (not announcing),
 a VO key reaches the page as Control+Alt with it.
@@ -2963,7 +2969,7 @@ the defaults. `session.NVDASettings` reads them as they are now.
   word, in a plain `<input>` or `<textarea>` too (a typed digit belongs to Chrome's word, which then isn't checked); not with `ReportSpellingErrors` off (whatever its
   `SpellingErrorReport`, braille alone included), nor in the off and on-demand speech modes. `BeepForLowercaseWithCapsLock` (NVDA's `beepForLowercaseWithCapslock`, on): a lowercase
   letter typed while Caps Lock is on beeps, "(sound: lowercase with caps lock beep)". Caps Lock is a `press` of
-  `CapsLock` on its own (NVDA's modifier is Insert): NVDA says "caps lock on" / "caps lock off" (not in sleep mode), VoiceOver too while it is on (unless `VoiceOverCapsLockOff`),
+  `CapsLock` on its own (NVDA's modifier is Insert): NVDA says "caps lock on" / "caps lock off" (not in sleep mode), VoiceOver too in any NVDA mode (unless `VoiceOverCapsLockOff`),
   and while it is on a letter key types the other case, as in Windows (`a` types "A", `Shift+a` "a"); `type` types
   its text as given.
 - **Speech interrupt, typing echo and symbol level:** `SpeechInterruptForCharacters` and `SpeechInterruptForEnter`
@@ -3111,8 +3117,8 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   move by focus (Tab, focus entering the document: Chrome scrolls focus itself), activation (Enter / Space; a same-page
   link's target is Blink's own scroll, see **Same-page links**), sleep mode, a mode with no browse mode document, or
   say all (it moves the caret with `updateCaret`, which only stores the offsets, not `_set_selection`). NVDA+R and the
-  mouse-position commands then work on the viewport the cursor brought into view. VoiceOver is off outside focus mode
-  and says nothing of it; back in focus mode, a page change made then is heard as any other, its own cursor and its
+  mouse-position commands then work on the viewport the cursor brought into view. VoiceOver, on in any NVDA mode, says
+  nothing of NVDA's cursor; a page change made then is heard as any other, its own cursor and its
   scrolling unchanged.
 - **Text markers** (speech's `getFormatFieldSpeech`, with `reportSpellingErrors2` and `reportHighlight` on by default):
   text under the page's CSS highlights and Chrome's spell checker's markers (see NVDA+F) is read as NVDA reads Chromium's markers, compared with where its
@@ -3514,7 +3520,7 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   (`script_trapNonCommandGesture`'s `winsound.MessageBeep()`), recorded in NVDA's feed as "(sound: default beep)": a
   sound, so it plays in every speech mode and isn't NVDA+X's last speech. So `type` in browse mode sends each character
   to NVDA: letters jump around instead of typing, each trapped one beeps, and the action's result says how many
-  characters NVDA took. VoiceOver is off in browse mode and doesn't beep. Tab, Escape, function keys and the other Control/Alt shortcuts still reach the page.
+  characters NVDA took. VoiceOver, on in browse mode too, doesn't beep and doesn't take them (its Quick Nav waits). Tab, Escape, function keys and the other Control/Alt shortcuts still reach the page.
 - **Tab** (browseMode's `_tabOverride`): when NVDA's cursor is away from the focus, moved there by a reading key, not
   by focus moving, Tab and Shift+Tab focus the next and previous focusable element from the cursor instead of from the
   focus; one already focused, NVDA moves its cursor there and reads it. With the cursor on the focused element, or
@@ -3551,9 +3557,9 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   "Focus mode" with `PassThroughAudioIndication` off), then that element spoken as a focus change in focus mode (any
   focus ancestors entered, then the element: "Go", "button"), and the keys that follow reach it. Focus doesn't move
   when there is no focusable element at the cursor (plain text: only the sound), when it already has focus, or when it
-  is an application, dialog or embedded object (`_shouldSetFocusToObj`). VoiceOver, back on in focus mode, hears the
+  is an application, dialog or embedded object (`_shouldSetFocusToObj`). VoiceOver hears the
   focus move as any. The `nvdaChangeMode` action to `Focus` only sets the mode and doesn't move focus: NVDA has no
-  such action, and it is also how VoiceOver is turned back on, which mustn't move the page's focus.
+  such action.
 - **Applications and dialogs** (NVDA's Chrome buffer's embedded apps, browseMode's `APPLICATION_ROLES`): a
   `role=application`, a `role=dialog` / `alertdialog` and an embedded object (`<embed>`, `<object>`) are outside the
   page's browse mode document:
@@ -3953,7 +3959,7 @@ to enter and leave an equation's parts (low confidence: Apple documents no Mac m
   root of", "sub", …) are low confidence, kept in one table (`voWords` in `session/voiceover.go`) to be corrected. A
   `role="math"` element is as before ("math" alone; VoiceOver doesn't read `data-mathml`).
 
-It is recorded as it happens, not worked out from where the page ends up: `Run` and `Loop` call `session.StartAnnouncing` for a preset that perceives the focused element. From then on the page queues the element focused at every `focusin`, and at every change to the focused element or its active descendant (`input`, `change`, and the attributes a screen reader announces). Some changes it queues for NVDA alone, which VoiceOver isn't told of and goes on from the element as it last heard of it: a change to the text inside the `aria-describedby` targets of the focused element or its active descendant (its description), an `aria-sort`, and those attributes on any of their ancestors (a focus ancestor's states). Go turns each into an announcement, in the background as the page signals, after each action `Perform` runs, and when a turn takes them with `session.TakeAnnouncements`, which also empties the store. So a batch of actions (Tab, Tab, Space, …) is heard step by step, and so are changes the page makes by itself, such as a dialog taking focus while the agent is thinking. Switching tabs announces where focus is in the new one; NVDA, which keeps a browse mode document per tab (its mode, reading cursor, selection and the element last focused there), says on coming back to a tab it has been in what its `event_treeInterceptor_gainFocus` does: the mode's sound when the tab's mode differs from the one NVDA was in (its name, "Browse mode" / "Focus mode", after the rest in browse mode and before "<title> document" in focus mode, with `PassThroughAudioIndication` off), then in browse mode "<title> document" and the selected text ("selected …") or the line at the cursor, which reading goes on from, without re-announcing the element it last saw focused there (focus that moved while the tab was hidden is spoken, moving the cursor); in focus mode the focus, "<title> document" when it is on the document, then the document's text (its first line, or "selected …": see focus lost). Asleep it says nothing. A tab entered for the first time, or whose document changed while hidden, is met as a page load. VoiceOver hears what Chrome on macOS posts when the tab's web contents gains window focus (`OnWindowFocused`, a focus event on the focused node every time): an element focused there is its focus change, spoken in full; with nothing focused, the root web area, which it speaks as on a page load, the page's title then "HTML content", its cursor starting over at the top. A document still loading, or that loaded while hidden, gets only VoiceOver's page load (see Page load); while VoiceOver is off (NVDA not in focus mode), nothing. Focus inside an iframe is heard too: each frame's document queues its own focus (its `<iframe>` element, the parent's active element then, isn't), and the frames' queues are read together in the order things happened. Its `context` includes the page's context of the `<iframe>`, then the frame (role `iframe`, named by its `title`) and its document (role `frameDocument`, named by its title): NVDA announces both as it enters them ("Pay frame", "Card document"), as presentable focus ancestors; VoiceOver has no word for either. Every iframe Chromium runs in the tab's process is reached, which in the browser Playwright drives is all of them, cross-origin ones included; one in another process would stay silent and empty.
+It is recorded as it happens, not worked out from where the page ends up: `Run` and `Loop` call `session.StartAnnouncing` for a preset that perceives the focused element. From then on the page queues the element focused at every `focusin`, and at every change to the focused element or its active descendant (`input`, `change`, and the attributes a screen reader announces). Some changes it queues for NVDA alone, which VoiceOver isn't told of and goes on from the element as it last heard of it: a change to the text inside the `aria-describedby` targets of the focused element or its active descendant (its description), an `aria-sort`, and those attributes on any of their ancestors (a focus ancestor's states). Go turns each into an announcement, in the background as the page signals, after each action `Perform` runs, and when a turn takes them with `session.TakeAnnouncements`, which also empties the store. So a batch of actions (Tab, Tab, Space, …) is heard step by step, and so are changes the page makes by itself, such as a dialog taking focus while the agent is thinking. Switching tabs announces where focus is in the new one; NVDA, which keeps a browse mode document per tab (its mode, reading cursor, selection and the element last focused there), says on coming back to a tab it has been in what its `event_treeInterceptor_gainFocus` does: the mode's sound when the tab's mode differs from the one NVDA was in (its name, "Browse mode" / "Focus mode", after the rest in browse mode and before "<title> document" in focus mode, with `PassThroughAudioIndication` off), then in browse mode "<title> document" and the selected text ("selected …") or the line at the cursor, which reading goes on from, without re-announcing the element it last saw focused there (focus that moved while the tab was hidden is spoken, moving the cursor); in focus mode the focus, "<title> document" when it is on the document, then the document's text (its first line, or "selected …": see focus lost). Asleep it says nothing. A tab entered for the first time, or whose document changed while hidden, is met as a page load. VoiceOver hears what Chrome on macOS posts when the tab's web contents gains window focus (`OnWindowFocused`, a focus event on the focused node every time): an element focused there is its focus change, spoken in full; with nothing focused, the root web area, which it speaks as on a page load, the page's title then "HTML content", its cursor starting over at the top. A document still loading, or that loaded while hidden, gets only VoiceOver's page load (see Page load), whatever NVDA's mode. Focus inside an iframe is heard too: each frame's document queues its own focus (its `<iframe>` element, the parent's active element then, isn't), and the frames' queues are read together in the order things happened. Its `context` includes the page's context of the `<iframe>`, then the frame (role `iframe`, named by its `title`) and its document (role `frameDocument`, named by its title): NVDA announces both as it enters them ("Pay frame", "Card document"), as presentable focus ancestors; VoiceOver has no word for either. Every iframe Chromium runs in the tab's process is reached, which in the browser Playwright drives is all of them, cross-origin ones included; one in another process would stay silent and empty.
 
 Live regions are heard too, in order with the focus announcements: what the page announces without moving focus, such as search result counts, "Saved" toasts and form errors. A live region is an element with `aria-live="polite"` or `"assertive"`, or the role `status` or `log` (polite) or `alert` (assertive), inherited from the nearest ancestor that sets one; an explicit `aria-live` wins over the role, and `aria-live="off"`, `timer` and `marquee` are silent. The page applies no screen reader's rules. It records each batch of DOM changes that touches a region, as data: the changes, and a copy of the region as it was then (its elements, attributes, styles and text). Go applies each reader's rules to it. They follow the screen-reader rules (VoiceOver's; NVDA's differ as above):
 
@@ -4060,8 +4066,8 @@ VO+Shift+C copies the raw text. Apple's Customize is simulated as custom punctua
 **VoiceOver's rotor and Item Chooser** (Apple's "Use the VoiceOver rotor on Mac" and "Use the Item Chooser"). VoiceOver's
 own keys are written with its `VO+` modifier (`VO+U`, `VO+Command+ArrowDown`, `VO+Shift+U`, `VO+I`); on a Mac VO is
 Control-Option or Caps Lock, but here Caps Lock stays NVDA's (`CapsLock+` is `NVDA+`). A VO key is VoiceOver's alone: it
-never reaches NVDA (no cut-off, command or state) or the page, and while VoiceOver is off (NVDA not in focus mode) it
-does nothing. Everything below is spoken by VoiceOver alone.
+never reaches NVDA (no cut-off, command or state) or the page, and it works whatever NVDA's mode (VoiceOver is a
+separate program). Everything below is spoken by VoiceOver alone.
 - **The rotor menus** (VO+U): ArrowRight / ArrowLeft go to the next / previous list (round), saying "<Name> menu" and its
   selected item ("Headings menu", "Welcome heading level 1"), or "No items in", "<Name> menu" for a list with no item
   on the page; VO+U opens them the same way. The "<Name> menu" and "No items in" wording is from a recorded VoiceOver session (the selected item after the name is kept from before; the recording does not show it, low confidence)

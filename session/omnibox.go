@@ -58,8 +58,8 @@ import (
 // when a JavaScript dialog closes (voFocusBack), the load Enter sets off as
 // any load. Its VoiceOver cursor commands do nothing there (voChromeFieldKey; the lock
 // toggle, VO+N, VO+K and VO+H still work): its cursor's
-// moves through Chrome's toolbar aren't simulated. VoiceOver stays on or off
-// with NVDA's mode for the page, as everywhere (voiceOverOn).
+// moves through Chrome's toolbar aren't simulated. VoiceOver is on whatever NVDA's
+// mode, as everywhere.
 
 // omniboxKind is the address bar's jsDialog kind.
 const omniboxKind = "omnibox"
@@ -161,12 +161,12 @@ func leaveOmniboxLocked(a *announcer, speak bool) {
 	voFocusBack(a)
 }
 
-// voFocusBack has VoiceOver, while on, speak the page's focus as focus comes
+// voFocusBack has VoiceOver, whatever NVDA's mode, speak the page's focus as focus comes
 // back to the page from Chrome's address bar or find bar (voDescribeFocus:
 // the focused element, or the web area with nothing focused), as when a
 // JavaScript dialog closes. Call it with a.mu held.
 func voFocusBack(a *announcer) {
-	if !voiceOverOn(a) || chromeFieldFocused(a.nvda) {
+	if chromeFieldFocused(a.nvda) {
 		return
 	}
 	if items, err := voDescribeFocus(a); err == nil {
@@ -392,15 +392,11 @@ func chromeFieldFocused(st *nvdaState) bool {
 // selection ("<text>", "selected", voiceOverSelection). The order is of
 // medium-low confidence: Apple prints no words, and it follows the
 // prompt's field. Its pending hint for the page is dropped (focus left the
-// page), and none is set: the field isn't in the web area. Off, VoiceOver
-// says nothing.
+// page), and none is set: the field isn't in the web area.
 func sayChromeFieldVO(a *announcer, jd *jsDialog) {
 	cur := jsDialogElement(jd)
 	defer func() { jd.voLast = cur }()
 	a.hint = nil
-	if !voiceOverOn(a) {
-		return
-	}
 	cutOffVO(a, a.batchFrom, len(a.said))
 	sayVO(a, voAnnounce(a, cur, &preset.FocusedElement{})...)
 	if s, e := selectionBounds(jsSel(jd)); s < e {
@@ -423,9 +419,7 @@ func reselectChromeField(a *announcer, jd *jsDialog, reversed bool) {
 	if modeOf(a.nvda) != action.NVDAModeSleep {
 		speakSelectionChange(a, jd.text, old, jsSel(jd), false)
 	}
-	if voiceOverOn(a) {
-		sayVO(a, voiceOverSelection(voSpeechOf(a), before, jsFieldCaret(jd))...)
-	}
+	sayVO(a, voiceOverSelection(voSpeechOf(a), before, jsFieldCaret(jd))...)
 }
 
 // voChromeFieldKey is VoiceOver's answer to a VO key while Chrome's address

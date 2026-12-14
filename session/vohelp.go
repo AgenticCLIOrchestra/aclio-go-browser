@@ -798,10 +798,10 @@ func voRunQuickNav(a *announcer, s string) (bool, *string, error) {
 }
 
 // voRecordNotification keeps text, an announcement VoiceOver speaks (a live
-// region's, an ariaNotify call's), for its Notifications menu, while
-// VoiceOver is on.
+// region's, an ariaNotify call's), for its Notifications menu, whatever
+// NVDA's mode.
 func voRecordNotification(a *announcer, text string) {
-	if text == "" || !voiceOverOn(a) {
+	if text == "" {
 		return
 	}
 	if a.vo == nil {

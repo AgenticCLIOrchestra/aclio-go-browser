@@ -61,7 +61,7 @@ import (
 // nothing of rows: Speak Update is taken as their default (low confidence),
 // and Apple prints none of the words. The focused element (and its
 // active descendant) is left out: focus speech already says its changes. It
-// is VoiceOver's alone, while VoiceOver is on; NVDA hears none of it (its
+// is VoiceOver's alone, whatever NVDA's mode; NVDA hears none of it (its
 // progress bar beeps are valueChange's, unchanged).
 
 // voAnnounceSettings are VoiceOver's Verbosity > Announcements settings, the
@@ -132,12 +132,12 @@ const voMarkJS = `function (token) {
 }`
 
 // voWatchCursor has the page watch the item under the VoiceOver cursor,
-// when it moved since, while VoiceOver is on: the item's document marks it,
+// when it moved since: the item's document marks it,
 // and what VoiceOver knows of it is noted.
 // A mark left in another document carries an old token, so its entries are
 // dropped.
 func voWatchCursor(a *announcer) {
-	if a.cdp == nil || a.page == nil || a.vo == nil || !voiceOverOn(a) {
+	if a.cdp == nil || a.page == nil || a.vo == nil {
 		return
 	}
 	id := voCursorBackend(a)
@@ -243,9 +243,7 @@ func voCursorChange(a *announcer, src queueSource, js string) {
 	}
 	w := &a.vo.watch
 	if e.What == "status" {
-		if voiceOverOn(a) {
-			sayVO(a, voStatusSpeech(a.voAnnounce, collapseSpace(e.Text), e.Live && voWebAnnouncements(a) && !voKeysSilenced(a, e.URL, e.Keys))...)
-		}
+		sayVO(a, voStatusSpeech(a.voAnnounce, collapseSpace(e.Text), e.Live && voWebAnnouncements(a) && !voKeysSilenced(a, e.URL, e.Keys))...)
 		return
 	}
 	obj := liveNodeObject(a, src, e.ID)
@@ -264,14 +262,12 @@ func voCursorChange(a *announcer, src queueSource, js string) {
 		} else if fe.TableRows != w.rows {
 			prev := w.rows
 			w.rows = fe.TableRows
-			if voiceOverOn(a) {
-				sayVOOwn(a, voRowsSpeech(a.voAnnounce, prev, fe.TableRows)...)
-			}
+			sayVOOwn(a, voRowsSpeech(a.voAnnounce, prev, fe.TableRows)...)
 		}
 	case "state":
 		prev := w.snap
 		w.snap = voAlone(fe)
-		if voFocusedNode(a, fe.NodeID) || !voiceOverOn(a) {
+		if voFocusedNode(a, fe.NodeID) {
 			return // focus speech says it
 		}
 		sayVO(a, voCursorStateSpeech(a.lang, a.voAnnounce, w.snap, prev)...)

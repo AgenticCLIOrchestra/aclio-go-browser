@@ -12,7 +12,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/mxschmitt/playwright-go"
 	"github.com/rivo/uniseg"
@@ -37,8 +36,8 @@ import (
 // and single-key Quick Nav, toggled with VO-Q. VO is VoiceOver's modifier,
 // written VO+ (on a Mac Control-Option, or Caps Lock, which here stays
 // NVDA's). A VO key is VoiceOver's alone: it never reaches NVDA (no
-// cut-off, no command, no state) or the page, and VoiceOver hears it only
-// while it is on, NVDA in focus mode. While the rotor menus, the Item
+// cut-off, no command, no state) or the page, and VoiceOver hears it
+// whatever NVDA's mode (VoiceOver is a separate program). While the rotor menus, the Item
 // Chooser, the Actions menu, the help menus (VO-H, VO-H-H, VO-Shift-F,
 // VO-N), the Find field or the custom label field are open, or keyboard help
 // (VO-K) or the VO lock (VO-Semicolon) is on, keys go to VoiceOver instead of
@@ -47,9 +46,12 @@ import (
 //
 // In focus mode NVDA passes letters and arrows to the page, so VoiceOver's
 // Quick Nav takes them before the page does; NVDA's own windows (its
-// Elements List, Find dialog and message windows) take keys first. In any
-// other NVDA mode VoiceOver is off, Quick Nav waits, and NVDA's browse mode
-// keeps every letter and arrow it had.
+// Elements List, Find dialog and message windows) take keys first. Where
+// NVDA looks at the keys itself (browse mode, native selection, input help,
+// one-key pass-through, review from browse mode: nvdaModeTakesKeys), its key
+// wins: Quick Nav waits, and NVDA's browse mode keeps every letter and arrow
+// it had. VO keys, and the keys VoiceOver's own
+// windows and the VO lock take, stay VoiceOver's in every mode.
 //
 // The rotor's lists are those of VoiceOver Utility's Web Rotor tab, filled
 // as Chromium's AXUIElementsForSearchPredicate search keys fill them, in
@@ -132,8 +134,7 @@ type voState struct {
 	trackpad bool
 	// curtain is on while VoiceOver's screen curtain is (VO-Shift-Fn-F11,
 	// the three-finger triple-tap; vovisual.go), for the session. NVDA's
-	// screen curtain (screencurtain.go) is apart. It goes off with VoiceOver,
-	// as Apple has it (voCurtainOff).
+	// screen curtain (screencurtain.go) is apart.
 	curtain bool
 	// find is the text VoiceOver searched last (VO-G finds it again);
 	// findField is the text of its Find field while it is open (findOpen).
@@ -569,10 +570,11 @@ type voMenu struct {
 	sel     int    // index into shown, -1 when it is empty
 }
 
-// voiceOverOn reports whether VoiceOver hears anything: NVDA in focus mode
-// and not reviewing (README, "NVDA's mode").
-func voiceOverOn(a *announcer) bool {
-	return modeOf(a.nvda) == action.NVDAModeFocus && (a.nvda == nil || !a.nvda.inReview)
+// voOwnKeys reports whether one of VoiceOver's own windows (its Find field,
+// custom label field, keyboard help, scrolling) or the VO lock has the keys:
+// they go to VoiceOver first, whatever NVDA's mode.
+func voOwnKeys(vo *voState) bool {
+	return vo != nil && (vo.findOpen || vo.labelOpen || vo.keyHelp || vo.locked || vo.scrolling)
 }
 
 // sayVO adds what VoiceOver alone says, one item per string. A language
@@ -653,7 +655,7 @@ func arrowChord(s string) string {
 // it, and reports whether it did (the key then reaches neither NVDA nor the
 // page) and what to report back: a VO key, any key while VoiceOver's menus,
 // Find field or custom label field are open, and the keys Quick Nav takes
-// while it is on.
+// while it is on and NVDA's mode doesn't take them (nvdaModeTakesKeys).
 func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	k := parseKey(key)
 	chord := arrowChord(key)
@@ -686,20 +688,28 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	// VoiceOver's key cuts its pause short (see hints.go), along with the
 	// hint of a focus change processing it just set off.
 	a.hint = nil
-	if !voiceOverOn(a) || a.cdp == nil || (open && a.page.URL() != a.vo.menu.url) {
-		if open {
-			a.vo.menu = nil // it closed with VoiceOver, or with its page
-		}
-		voCurtainOff(a)
+	if open && (a.cdp == nil || a.page.URL() != a.vo.menu.url) {
+		a.vo.menu, open = nil, false // it closed with its page
 		if !k.vo {
 			return false, nil, nil // NVDA's key, as it always was
 		}
-		if a.cdp == nil {
-			return handled("VoiceOver has no page: the VO key did nothing.")
-		}
-		return handled(fmt.Sprintf("VoiceOver is off because NVDA's mode is %q, not \"Focus\": the VO key did nothing, and it reached neither NVDA nor the page.", modeOf(a.nvda)))
 	}
-	if st := a.nvda; !k.vo && !open && st != nil && (st.dialog != nil || st.settingsPanel != nil || st.find != nil || st.notFound != "" || st.message != nil || st.jsDialog != nil || nvdaGuiOpen(st)) {
+	if a.cdp == nil {
+		if !k.vo {
+			return false, nil, nil
+		}
+		return handled("VoiceOver has no page: the VO key did nothing.")
+	}
+	// VoiceOver runs whatever NVDA's mode (it is a separate program), but
+	// where a key is both NVDA's and Quick Nav's, NVDA's browse mode (and
+	// its other modes that look at the keys) wins: Quick Nav's letters,
+	// arrows and arrow chords, Escape and fast searching wait, and the key
+	// does what it does for NVDA. VO keys, and the keys VoiceOver's own
+	// windows and the VO lock take, stay VoiceOver's.
+	if !k.vo && !open && !voOwnKeys(a.vo) && nvdaModeTakesKeys(a.nvda) {
+		return false, nil, nil
+	}
+	if !k.vo && !open && nvdaWindowHasKeys(a.nvda) {
 		return false, nil, nil // NVDA's own window, or a JavaScript dialog, has the keys
 	}
 	// Chrome's address bar or find bar (omnibox.go, chromeui.go): VoiceOver's cursor
@@ -981,7 +991,7 @@ func voKeyCommand(a *announcer, k key) (bool, *string, error) {
 		a.vo.single = !a.vo.single
 		if a.vo.single {
 			sayVOOwn(a, "Single-Key Quick Nav on")
-			return handled("VoiceOver turned single-key Quick Nav on: while NVDA is in focus mode, letters outside text fields are VoiceOver's (b next button, h heading, 1-6 heading level, l link, w landmark, r text field, c form control, i image, s static text, …; with Shift, the previous one) and don't reach the page; in a role=\"application\" they still do, unless VoiceOver always allows keyboard commands to navigate websites.")
+			return handled("VoiceOver turned single-key Quick Nav on: unless NVDA's browse mode takes them, letters outside text fields are VoiceOver's (b next button, h heading, 1-6 heading level, l link, w landmark, r text field, c form control, i image, s static text, …; with Shift, the previous one) and don't reach the page; in a role=\"application\" they still do, unless VoiceOver always allows keyboard commands to navigate websites.")
 		}
 		sayVOOwn(a, "Single-Key Quick Nav off")
 		return handled("VoiceOver turned single-key Quick Nav off: letters reach the page again.")
@@ -1818,23 +1828,28 @@ func voName(f preset.BrowseField) string {
 
 // voTakesTyping reports whether a type action's characters go to VoiceOver
 // key by key: its Find field or custom label field is open, or single-key
-// Quick Nav is on outside a text field (with VoiceOver on and NVDA not
-// taking the keys itself).
+// Quick Nav is on outside a text field (NVDA's mode not taking the keys
+// itself), whatever NVDA's mode for the others; NVDA's own windows have
+// the keys before them.
 func voTakesTyping(b *Browser) bool {
 	a := b.announcer
 	if a == nil {
 		return false
 	}
 	a.mu.Lock()
-	wants := a.vo != nil && (a.vo.findOpen || a.vo.labelOpen || a.vo.single || a.vo.keyHelp || a.vo.locked || a.vo.scrolling)
+	wants := voOwnKeys(a.vo) || a.vo != nil && a.vo.single && !nvdaModeTakesKeys(a.nvda)
+	busy := nvdaWindowHasKeys(a.nvda)
 	a.mu.Unlock()
-	if !wants || nvdaTakesKeys(b) {
+	if !wants || busy {
 		return false
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	processLocked(a)
-	return voiceOverOn(a) && (a.vo.findOpen || a.vo.labelOpen || a.vo.keyHelp || a.vo.locked || a.vo.scrolling || a.vo.single && !inTextField(a) && !voPageTakesChars(a))
+	if nvdaWindowHasKeys(a.nvda) {
+		return false
+	}
+	return voOwnKeys(a.vo) || a.vo.single && !nvdaModeTakesKeys(a.nvda) && !inTextField(a) && !voPageTakesChars(a)
 }
 
 // inTextField reports whether focus is in a field that takes typed text.
@@ -1923,7 +1938,7 @@ func voToggleArrows(a *announcer) string {
 	a.vo.arrows = !a.vo.arrows
 	if a.vo.arrows {
 		sayVOOwn(a, "Quick Nav on")
-		return "VoiceOver turned arrow-key Quick Nav on: while NVDA is in focus mode, the arrow keys are VoiceOver's and don't reach the page (Left / Right move the VoiceOver cursor, into groups as it comes to them, Shift+Left / Shift+Right over them, Left+Up / Right+Up turn the rotor, Up / Down move by it, Up+Down presses the item, Right+Down / Left+Down start / stop interacting). Unless VoiceOver always allows keyboard commands to navigate websites, a single arrow still reaches the page in a widget that handles it (a list box, grid, tree grid, tree, menu, menu bar, tab list, radio group, slider, spin button, combo box or role=\"application\")."
+		return "VoiceOver turned arrow-key Quick Nav on: unless NVDA's browse mode takes them, the arrow keys are VoiceOver's and don't reach the page (Left / Right move the VoiceOver cursor, into groups as it comes to them, Shift+Left / Shift+Right over them, Left+Up / Right+Up turn the rotor, Up / Down move by it, Up+Down presses the item, Right+Down / Left+Down start / stop interacting). Unless VoiceOver always allows keyboard commands to navigate websites, a single arrow still reaches the page in a widget that handles it (a list box, grid, tree grid, tree, menu, menu bar, tab list, radio group, slider, spin button, combo box or role=\"application\")."
 	}
 	sayVOOwn(a, "Quick Nav off")
 	return "VoiceOver turned arrow-key Quick Nav off: the arrow keys reach the page again."
@@ -6167,7 +6182,7 @@ func voAsGroup(t *voTree, n int, fe *preset.FocusedElement) *preset.FocusedEleme
 // (voAsGroup). It reads the cursor's tree only for a group role, and only
 // when the hint would be spoken.
 func voLandedGroup(a *announcer, id int, fe *preset.FocusedElement) *preset.FocusedElement {
-	if fe == nil || id == 0 || a.hintsOff || !voiceOverOn(a) {
+	if fe == nil || id == 0 || a.hintsOff {
 		return fe
 	}
 	if (fe.Role == nil || !voGroupRoles[*fe.Role]) && !voGroupRoles[fe.ChromeRole] {
@@ -6188,7 +6203,7 @@ func voLandedGroup(a *announcer, id int, fe *preset.FocusedElement) *preset.Focu
 // without moving focus, the one waiting for VoiceOver's pause. Call it after
 // saying the item.
 func noteItemHint(a *announcer, fe *preset.FocusedElement) {
-	if a.hintsOff || !voiceOverOn(a) {
+	if a.hintsOff {
 		return
 	}
 	if h := preset.VoiceOverHint(fe, nil, a.helpTags); h != nil {

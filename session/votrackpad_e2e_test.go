@@ -274,10 +274,13 @@ func TestE2EVoiceOverTrackpadCommander(t *testing.T) {
 		t.Errorf("after scrolling: the page got %q, want ArrowDown", got)
 	}
 
-	// VoiceOver off (NVDA in browse mode): nobody hears the gesture.
+	// NVDA in browse mode: VoiceOver, a separate program, takes the gesture
+	// as in focus mode; its cursor lands on the field, focusing it, and NVDA
+	// hears that focus change as any (its auto focus mode in a field).
 	browseStep(t, gest, nvdaMode(action.NVDAModeBrowse))
-	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureFlickLeft)); len(vo) != 0 || len(nvda) != 0 || len(results) != 1 || !strings.Contains(results[0], "VoiceOver is off") {
-		t.Errorf("flickLeft with VoiceOver off: VoiceOver %q, NVDA %q, results %q", vo, nvda, results)
+	if nvda, vo, results := browseStep(t, gest, voGesture(action.VOGestureFlickLeft)); !reflect.DeepEqual(vo, []string{"Note", "edit text", onPage("edit text"), fieldHint}) ||
+		!reflect.DeepEqual(nvda, []string{"(sound: focus mode)", "Note", "edit", "blank"}) || len(results) != 1 || strings.Contains(results[0], "VoiceOver is off") {
+		t.Errorf("flickLeft in browse mode: VoiceOver %q, NVDA %q, results %q", vo, nvda, results)
 	}
 	browseStep(t, gest, nvdaMode(action.NVDAModeFocus))
 	if nvda, vo, _ := browseStep(t, gest, voGesture(action.VOGestureVORotateCounterclockwise)); !reflect.DeepEqual(vo, []string{"Trackpad Commander off"}) || len(nvda) != 0 {

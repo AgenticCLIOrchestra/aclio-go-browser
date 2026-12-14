@@ -9,10 +9,10 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
-// Any NVDA mode but Focus turns VoiceOver off: from then on only what NVDA
-// says is kept, as NVDA's alone, until the mode is Focus again. Switching
-// between browse and focus mode plays NVDA's mode sound.
-func TestNVDAModeTurnsVoiceOverOff(t *testing.T) {
+// VoiceOver is a separate program: NVDA's mode doesn't turn it off, so in
+// browse mode both readers' items are kept as they are. Switching between
+// browse and focus mode plays NVDA's mode sound, NVDA's alone.
+func TestNVDAModeKeepsVoiceOverOn(t *testing.T) {
 	b := &Browser{}
 	b.announcer = &announcer{nvda: nvdaOf(b)}
 	if got := NVDAMode(b); got != action.NVDAModeFocus {
@@ -32,7 +32,7 @@ func TestNVDAModeTurnsVoiceOverOff(t *testing.T) {
 	}
 	appendSaid(b.announcer, voOnly)
 	want := []preset.Announcement{
-		both, {Text: "(sound: browse mode)", NVDA: true}, {Text: "Save", NVDA: true}, nvdaOnly,
+		both, {Text: "(sound: browse mode)", NVDA: true}, both, voOnly, nvdaOnly,
 		{Text: "(sound: focus mode)", NVDA: true}, voOnly,
 	}
 	if got := b.announcer.said; !reflect.DeepEqual(got, want) {
@@ -516,7 +516,7 @@ func TestReviewCommands(t *testing.T) {
 	}
 }
 
-// Review mode remembers the mode NVDA was in, keeps VoiceOver off (also while
+// Review mode remembers the mode NVDA was in, leaves VoiceOver on (also while
 // its other keys act as in that mode), and setting another mode leaves it.
 func TestReviewMode(t *testing.T) {
 	b := &Browser{}
@@ -534,8 +534,8 @@ func TestReviewMode(t *testing.T) {
 	st.mode = st.before // as while its other keys are handled
 	b.announcer.said = nil
 	appendSaid(b.announcer, preset.Announcement{Text: "Save", VoiceOver: true, NVDA: true})
-	if got := b.announcer.said; len(got) != 1 || got[0].VoiceOver {
-		t.Errorf("VoiceOver should stay off in review mode: %+v", got)
+	if got := b.announcer.said; len(got) != 1 || !got[0].VoiceOver || !got[0].NVDA {
+		t.Errorf("VoiceOver should stay on in review mode: %+v", got)
 	}
 	st.mode = action.NVDAModeReview
 	if err := setNVDAMode(b, action.NVDAModeBrowse); err != nil {
@@ -756,14 +756,18 @@ func TestSleepMode(t *testing.T) {
 			t.Errorf("asleep, %s was handled by NVDA", k)
 		}
 	}
-	appendSaid(b.announcer, preset.Announcement{Text: "Save", VoiceOver: true, NVDA: true})
-	if len(b.announcer.said) != 0 || NVDAMode(b) != action.NVDAModeSleep {
-		t.Errorf("asleep: said %+v, mode %q", b.announcer.said, NVDAMode(b))
+	// Asleep NVDA says nothing and keeps no last speech; VoiceOver, which
+	// sleep mode doesn't touch, says its share.
+	last := b.nvda.lastSpeech
+	appendSaid(b.announcer, preset.Announcement{Text: "Save", VoiceOver: true, NVDA: true}, preset.Announcement{Text: "not checked", NVDA: true})
+	if want := []preset.Announcement{{Text: "Save", VoiceOver: true}}; !reflect.DeepEqual(b.announcer.said, want) || NVDAMode(b) != action.NVDAModeSleep || !reflect.DeepEqual(b.nvda.lastSpeech, last) {
+		t.Errorf("asleep: said %+v, mode %q, last speech %q", b.announcer.said, NVDAMode(b), b.nvda.lastSpeech)
 	}
+	b.announcer.said = nil
 	// A live region is spoken asleep too (NVDA's in-process hook), VoiceOver
-	// off, and kept for NVDA+X (speakText); the speech mode still applies.
+	// on as always, and kept for NVDA+X (speakText); the speech mode still applies.
 	appendLiveSaid(b.announcer, preset.Announcement{Text: "Saved", VoiceOver: true, NVDA: true})
-	if want := []preset.Announcement{{Text: "Saved", NVDA: true}}; !reflect.DeepEqual(b.announcer.said, want) || !reflect.DeepEqual(b.nvda.lastSpeech, []string{"Saved"}) {
+	if want := []preset.Announcement{{Text: "Saved", VoiceOver: true, NVDA: true}}; !reflect.DeepEqual(b.announcer.said, want) || !reflect.DeepEqual(b.nvda.lastSpeech, []string{"Saved"}) {
 		t.Errorf("asleep, live region: said %+v, last speech %q", b.announcer.said, b.nvda.lastSpeech)
 	}
 	b.nvda.speech = preset.NVDASpeechOff

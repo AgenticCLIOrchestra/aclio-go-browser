@@ -48,17 +48,11 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	ends := func(said, want []string) bool {
 		return len(said) >= len(want) && reflect.DeepEqual(said[len(said)-len(want):], want)
 	}
-	noDialog := func(what string, vo []string) {
-		t.Helper()
-		if slices.ContainsFunc(vo, func(s string) bool { return strings.Contains(s, "says") || s == "OK" }) {
-			t.Errorf("%s: VoiceOver %q heard the dialog", what, vo)
-		}
-	}
 
 	// alert(): the dialog, its text and its OK button; Enter closes it, NVDA
 	// back on the page's focus (the button the click focused, which the
-	// dialog froze before the screen readers heard it). VoiceOver, on in
-	// focus mode, says the same: title, role word, message, then OK.
+	// dialog froze before the screen readers heard it). VoiceOver, in any of
+	// NVDA's modes, says the same: title, role word, message, then OK.
 	nvda, vo, results := browseStep(t, b, click("#a"))
 	if !ends(nvda, []string{title, "dialog", "Saved", "OK", "button"}) {
 		t.Errorf("alert: NVDA %q", nvda)
@@ -146,15 +140,17 @@ func TestE2EJavaScriptDialogs(t *testing.T) {
 	// confirm(), from the keyboard in browse mode: Tab to the button, Enter
 	// opens it; Enter presses OK (true), NVDA back in the document, reading
 	// its line. Tab to
-	// Cancel, then Space (false). VoiceOver is off in browse mode: it hears
-	// nothing, and its keys do nothing.
+	// Cancel, then Space (false). VoiceOver, a separate program, reads the
+	// dialog in browse mode as in focus mode, and its keys work there.
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Tab"))
 	nvda, vo, _ = browseStep(t, b, press("Enter"))
 	if !ends(nvda, []string{title, "dialog", "Delete?", "OK", "button"}) {
 		t.Errorf("confirm: NVDA %q", nvda)
 	}
-	noDialog("confirm in browse mode", vo)
-	if nvda, vo, results := browseStep(t, b, press("VO+ArrowLeft")); len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "VoiceOver is off") {
+	if !ends(vo, []string{title, "dialog", "Delete?", "OK", "button", onIn("button", "dialog"), "To click this button, press Control-Option-Space."}) {
+		t.Errorf("confirm in browse mode: VoiceOver %q, want it to read the dialog", vo)
+	}
+	if nvda, vo, results := browseStep(t, b, press("VO+ArrowLeft")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Delete?"}) || len(results) != 1 || strings.Contains(results[0], "VoiceOver is off") {
 		t.Errorf("VO key in the confirm in browse mode: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
 	if nvda, _, _ := browseStep(t, b, press("Enter")); !reflect.DeepEqual(nvda, []string{"Dialogs", "document", "button", "Save", "button", "Delete", "button", "Name"}) {

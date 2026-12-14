@@ -104,10 +104,10 @@ type TabClose struct {
 }
 
 // NVDAChangeMode sets the simulated NVDA screen reader's mode. An empty Mode
-// means NVDAModeFocus. Any mode but Focus turns VoiceOver off until the mode
-// is set back to Focus.
+// means NVDAModeFocus. VoiceOver, a separate program, stays on in every
+// mode.
 type NVDAChangeMode struct {
-	Mode NVDAMode `json:"mode,omitempty" enum:"Focus,Browse,One-key pass-through,Sleep,Input help,Review,Native selection" description:"nvdaChangeMode: NVDA's mode; Focus (the default) keeps VoiceOver on, any other mode turns VoiceOver off"`
+	Mode NVDAMode `json:"mode,omitempty" enum:"Focus,Browse,One-key pass-through,Sleep,Input help,Review,Native selection" description:"nvdaChangeMode: NVDA's mode; Focus is the default; VoiceOver, a separate program, stays on in every mode"`
 }
 
 // VOGesture makes one of VoiceOver's Trackpad Commander gestures. Like a VO

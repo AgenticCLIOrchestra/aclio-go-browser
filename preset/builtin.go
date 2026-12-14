@@ -45,11 +45,13 @@ func Blind() Preset {
 		Name:     "blind",
 		Actions:  append(keyboardOnly(), action.TypeNVDAChangeMode, action.TypeVOGesture),
 		Perceive: Perception{Focused: true, Tabs: true},
-		// Not Sleep: it silences NVDA, and with VoiceOver off in any mode
-		// but Focus, a blind user would be left with no speech at all. For
-		// the same reason, NVDA+S cycles only between talk and on-demand
-		// (as NVDA's excludedSpeechModes setting does): off and beeps leave
-		// nothing to hear.
+		// Not Sleep: it silences NVDA for every page event, leaving the
+		// persona's NVDA feed empty until it wakes (VoiceOver, a separate
+		// program, would still speak, but the persona hears both readers
+		// as a user relying on NVDA too). For the same reason, NVDA+S
+		// cycles only between talk and on-demand (as NVDA's
+		// excludedSpeechModes setting does): off and beeps leave NVDA
+		// nothing to say.
 		NVDAModes:       blindNVDAModes(),
 		NVDASpeechModes: []NVDASpeechMode{NVDASpeechTalk, NVDASpeechOnDemand},
 		Describe:        Combine(DescribeAnnouncement, DescribeTabs),
@@ -73,7 +75,8 @@ func Builtins() []Preset {
 }
 
 // blindNVDAModes are the NVDA modes a blind user can work in: every mode but
-// Sleep.
+// Sleep, which would leave NVDA silent (see Blind; VoiceOver speaks in
+// every mode, Sleep included).
 func blindNVDAModes() []action.NVDAMode {
 	return slices.DeleteFunc(action.NVDAModes(), func(m action.NVDAMode) bool {
 		return m == action.NVDAModeSleep

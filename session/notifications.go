@@ -83,7 +83,7 @@ import (
 // aren't simulated. A service worker's own showNotification (from its push
 // handler) isn't simulated: the page script runs in the page's documents.
 //
-// VoiceOver, on while NVDA is in focus mode (voiceOverOn), meets both as on
+// VoiceOver, on whatever NVDA's mode (it is a separate program), meets both as on
 // macOS. Chrome's permission bubble is a views dialog there too, which
 // ax_platform_node_cocoa.mm hands to VoiceOver as it does the JavaScript
 // dialogs (see jsdialog.go): with "Automatically speak text in dialog boxes"
@@ -515,14 +515,11 @@ func permVOFocusItem(p *permPrompt) int {
 // enters the prompt, its title, role word and text first (Automatically
 // speak text in dialog boxes; with it off, the focused button alone), as for
 // a JavaScript dialog (sayJSDialogVO).
-// The VoiceOver cursor follows focus. It says nothing while VoiceOver is off.
+// The VoiceOver cursor follows focus, whatever NVDA's mode.
 func sayPermPromptVO(a *announcer, p *permPrompt) {
 	cur := permPromptElement(p)
 	if p.voLast == nil || voiceOverTracks(a) {
 		p.voCursor = permVOFocusItem(p)
-	}
-	if !voiceOverOn(a) {
-		return
 	}
 	defer func() { p.voLast = cur }()
 	cutOffVO(a, a.batchFrom, len(a.said))
@@ -955,7 +952,7 @@ func permPromptKey(b *Browser, key string, result *string) (*string, error) {
 // answerPermPrompt answers the open prompt p with ans, with a.mu held
 // (unlock releasing it): Chrome closes it, focus goes back to the page
 // (which NVDA speaks as focus returning to its document, and VoiceOver
-// while it is on as the page's focus, as after a JavaScript dialog) unless
+// in any of NVDA's modes as the page's focus, as after a JavaScript dialog) unless
 // another request's prompt opens, the answer is remembered, and the page's
 // request settles.
 func answerPermPrompt(b *Browser, a *announcer, unlock func(), p *permPrompt, ans string, report func(string) (*string, error)) (*string, error) {
@@ -963,15 +960,17 @@ func answerPermPrompt(b *Browser, a *announcer, unlock func(), p *permPrompt, an
 	back := closePermPrompt(a, p, ans)
 	st := a.nvda
 	st.typedWord = nil
-	if back && a.cdp != nil && modeOf(st) != action.NVDAModeSleep {
-		processLocked(a)
-		if buf, err := vbufFor(a); err == nil {
-			returnToDocument(a, buf)
-		}
-		if voiceOverOn(a) {
-			if items, err := voDescribeFocus(a); err == nil {
-				sayVO(a, items...)
+	if back && a.cdp != nil {
+		if modeOf(st) != action.NVDAModeSleep {
+			processLocked(a)
+			if buf, err := vbufFor(a); err == nil {
+				returnToDocument(a, buf)
 			}
+		}
+		// VoiceOver, which NVDA's sleep mode doesn't touch, hears focus
+		// back in the page in any mode.
+		if items, err := voDescribeFocus(a); err == nil {
+			sayVO(a, items...)
 		}
 	}
 	next := permPromptOf(st)
@@ -1030,10 +1029,6 @@ func permPromptVOKey(b *Browser, key string) (*string, error) {
 	if p == nil || !p.focused {
 		unlock()
 		return say(what + " no longer has focus: the VO key did nothing.")
-	}
-	if !voiceOverOn(a) {
-		unlock()
-		return say(fmt.Sprintf("VoiceOver is off because NVDA's mode is %q, not \"Focus\": the VO key did nothing, and %s is still open.", modeOf(a.nvda), what))
 	}
 	k := parseKey(key)
 	a.hint = nil
@@ -1125,7 +1120,7 @@ type toastNote struct {
 // JSON) as a toast, which NVDA speaks as Notification.event_alert does:
 // with Report notifications on, as an object on focus, in any of its modes
 // (sleep too: the toast isn't Chrome's), under its speech mode. On a Mac it
-// is a banner, which VoiceOver, while on, speaks after NVDA (bannerSpeech),
+// is a banner, which VoiceOver speaks after NVDA (bannerSpeech),
 // whatever Report notifications and Enable Web Announcements say, cutting
 // nothing off; its Notifications menu lists the banner while it is shown.
 func toastShown(a *announcer, raw string) {
