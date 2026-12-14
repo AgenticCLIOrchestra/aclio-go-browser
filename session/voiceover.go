@@ -676,7 +676,7 @@ func voiceOverKey(b *Browser, key string) (bool, *string, error) {
 	if a.vo.scrolling {
 		return voScrollKey(a, raw, chord) // every key, as the rotor's (voscroll.go)
 	}
-	if a.vo.findOpen && !k.vo {
+	if a.vo.findOpen && (!k.vo || voFindHistoryArrow(k)) {
 		return voFindFieldKey(a, k)
 	}
 	if a.vo.labelOpen && !k.vo {
@@ -918,7 +918,7 @@ func voKeyCommand(a *announcer, k key) (bool, *string, error) {
 		a.vo.findOpen, a.vo.findField, a.vo.findAt = true, "", -1
 		a.vo.labelOpen = false // the label field is a modal sheet: one field at a time
 		sayVO(a, "Find")
-		return handled("VoiceOver opened its Find field: type the text and press Enter to find it from the VoiceOver cursor (Escape closes it); ArrowUp / ArrowDown step through past searches, Command+Backspace deletes the one shown; VO+G / VO+Shift+G then find it again, forwards / backwards.")
+		return handled("VoiceOver opened its Find field: type the text and press Enter to find it from the VoiceOver cursor (Escape closes it); ArrowUp / ArrowDown (or VO+ArrowUp / ArrowDown) step through past searches, Command+Backspace deletes the one shown; VO+G / VO+Shift+G then find it again, forwards / backwards.")
 	case (plainVO || shiftVO) && base == "g":
 		if a.vo.find == "" {
 			sayVO(a, voSoundNotFound)
@@ -2040,8 +2040,8 @@ func voDeleteFindHistory(history []string, at int) []string {
 // voFindFieldKey is a key typed into VoiceOver's open Find field, a native
 // macOS text field: typing and deleting are echoed as in any text field
 // (voiceOverEdit, at the session's typing and deleting settings), and
-// ArrowUp / ArrowDown, Return and Command-Delete review, repeat and delete
-// past searches, as Apple has them. Nothing reaches the page or NVDA.
+// ArrowUp / ArrowDown (and VO-Up / Down Arrow), Return and Command-Delete
+// review, repeat and delete past searches, as Apple has them. Nothing reaches the page or NVDA.
 func voFindFieldKey(a *announcer, k key) (bool, *string, error) {
 	handled := func(msg string) (bool, *string, error) { return true, &msg, nil }
 	// edit sets the field's text, the caret at its end, echoing the change.
@@ -2067,7 +2067,7 @@ func voFindFieldKey(a *announcer, k key) (bool, *string, error) {
 		a.vo.find = a.vo.findField
 		a.vo.findHistory = voAddFindHistory(a.vo.findHistory, a.vo.find)
 		return voFindText(a, true)
-	case plain && (k.base == "ArrowUp" || k.base == "ArrowDown"):
+	case (plain && (k.base == "ArrowUp" || k.base == "ArrowDown")) || voFindHistoryArrow(k):
 		at, ok := voFindHistoryStep(a.vo.findHistory, a.vo.findAt, k.base == "ArrowUp")
 		if !ok {
 			sayVO(a, voSoundBoundary)
@@ -2082,7 +2082,7 @@ func voFindFieldKey(a *announcer, k key) (bool, *string, error) {
 				// Typed text: Command-Delete deletes to the start of the line.
 				return edit("")
 			}
-			return handled("VoiceOver's Find field shows no past search to delete (ArrowUp / ArrowDown step through them): nothing happened.")
+			return handled("VoiceOver's Find field shows no past search to delete (ArrowUp / ArrowDown or VO+ArrowUp / ArrowDown step through them): nothing happened.")
 		}
 		gone := a.vo.findHistory[a.vo.findAt]
 		// The field is left empty, as when it opened: ArrowUp shows the most
@@ -2106,7 +2106,16 @@ func voFindFieldKey(a *announcer, k key) (bool, *string, error) {
 		}
 		return edit(a.vo.findField + r)
 	}
-	return handled("VoiceOver's Find field has the keys (Enter finds, Escape closes it, ArrowUp / ArrowDown step through past searches): nothing happened.")
+	return handled("VoiceOver's Find field has the keys (Enter finds, Escape closes it, ArrowUp / ArrowDown or VO+ArrowUp / ArrowDown step through past searches): nothing happened.")
+}
+
+// voFindHistoryArrow reports whether k is VO-Up Arrow or VO-Down Arrow, which
+// in the open Find field cycle through past searches as the plain arrows do
+// (Apple's navigation commands, cpvokys04: "While finding text, cycle
+// through search item history"). Other VO keys keep their own commands.
+func voFindHistoryArrow(k key) bool {
+	return k.vo && !k.shift && !k.ctrl && !k.alt && !k.meta && !k.nvda && !k.cmd && !k.fn &&
+		(k.base == "ArrowUp" || k.base == "ArrowDown")
 }
 
 // voFindText finds VoiceOver's searched text from its cursor, forwards or

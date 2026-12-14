@@ -582,7 +582,8 @@ func withoutVOHint(vo []string) []string {
 // VO+Command+letter finds the next item of a kind (with Shift, the
 // previous one) from the VoiceOver cursor, said as VoiceOver words an item;
 // nothing found is voSoundNotFound. VO-F finds typed text (echoed as typed),
-// VO-G again; in the Find field ArrowUp recalls a past search. VO keys
+// VO-G again; in the Find field ArrowUp (or VO-ArrowUp) recalls a past
+// search. VO keys
 // reach neither NVDA nor the page, and in browse mode VoiceOver is off.
 func TestE2EVoiceOverFindCommands(t *testing.T) {
 	e2e(t)
@@ -647,6 +648,18 @@ func TestE2EVoiceOverFindCommands(t *testing.T) {
 		{"ArrowUp", []string{"two"}},
 		{"ArrowUp", []string{voSoundBoundary}},
 		{"Return", []string{"Two"}},
+		// VO+ArrowUp / ArrowDown step through them too (Apple's "While
+		// finding text, cycle through search item history"), leaving the
+		// VoiceOver cursor where it was: still on Top, so VO+Command+Shift+H
+		// finds no heading before it.
+		{"VO+Command+Shift+H", []string{"Mid", "heading level 2", onPage("heading level 2")}},
+		{"VO+Command+Shift+H", []string{"Top", "heading level 1", onPage("heading level 1")}},
+		{"VO+F", []string{"Find"}},
+		{"VO+ArrowDown", []string{voSoundBoundary}},
+		{"VO+ArrowUp", []string{"two"}},
+		{"VO+ArrowUp", []string{voSoundBoundary}},
+		{"Escape", nil},
+		{"VO+Command+Shift+H", []string{voSoundNotFound}},
 	})
 	if got := takePageKeys(t, b); len(got) != 0 {
 		t.Errorf("the page got %q, want nothing", got)

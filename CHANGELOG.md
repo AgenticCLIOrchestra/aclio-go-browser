@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.291.0] - 2026-12-14
+
+### Added
+- VoiceOver's open Find field takes VO+ArrowUp / VO+ArrowDown as it takes plain ArrowUp / ArrowDown: they step through its past searches, each said by its text alone and put in the field, "(sound: boundary)" past either end, the field left open (Return finds it, Command+Backspace deletes it), and the VoiceOver cursor no longer moves. Apple's navigation commands (cpvokys04) bind "While finding text, cycle through search item history" to VO-Up Arrow or Down Arrow; the wording stays low confidence. Other VO keys keep their commands while the field is open; NVDA and its own Find history are unchanged
+
 ## [0.290.0] - 2026-12-14
 
 ### Added
@@ -3682,6 +3687,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.291.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.290.0...v0.291.0
 [0.290.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.289.0...v0.290.0
 [0.289.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.288.0...v0.289.0
 [0.288.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.287.0...v0.288.0
