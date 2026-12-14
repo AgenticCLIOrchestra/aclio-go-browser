@@ -999,9 +999,9 @@ func TestE2ESleepMode(t *testing.T) {
 	if len(nvda) < 2 || nvda[0] != "Sleep mode off" || NVDAMode(b) == action.NVDAModeSleep {
 		t.Errorf("waking: NVDA %q, mode %q, want Sleep mode off and focus announced", nvda, NVDAMode(b))
 	}
-	// Focus moved while asleep: waking announces the focused element.
-	if len(nvda) < 3 {
-		t.Errorf("waking: NVDA %q, want the focused link announced", nvda)
+	// Focus moved while asleep: waking announces the focused field.
+	if !slices.Contains(nvda, "Query") || !slices.Contains(nvda, "xy") {
+		t.Errorf("waking: NVDA %q, want the focused field announced", nvda)
 	}
 	browseStep(t, b, press("Shift+Tab")) // back to the link: the field is announced anew below
 
