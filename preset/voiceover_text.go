@@ -154,7 +154,8 @@ const (
 	// prints no words). AppleVis's verbosity guide for macOS Sequoia 15.3
 	// heard "Two Space" for two spaces and notes that "it should say Two
 	// Spaces"; the plural is kept until that is confirmed: if VoiceOver says
-	// the singular, correct session's voWords "spaces" (voiceover.go; votext.go's voCountOf says it).
+	// the singular, correct session's voWords "spaces" (voiceover.go;
+	// votext.go's voCountOf says it).
 	VoiceOverRepeatedSpacesCount    VoiceOverRepeatedSpaces = "speak count"
 	VoiceOverRepeatedSpacesPlayTone VoiceOverRepeatedSpaces = "play tone"
 	// VoiceOverRepeatedSpacesDoNothing is taken as the default (Apple
