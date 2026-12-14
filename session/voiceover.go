@@ -2969,7 +2969,8 @@ var listCounts = struct {
 // a change), and says whether there was one since the last call. Items can
 // also be shown or hidden by CSS from anywhere (a class on the body, a
 // stylesheet, a media query), so each call also compares whether each item
-// is rendered with the last call; class and style aren't watched, so a
+// is rendered and visible (a visibility:hidden item keeps its client rects
+// but leaves the accessibility tree) with the last call; class and style aren't watched, so a
 // focus class moving between items doesn't count. The observer's callback
 // marks the list dirty; takeRecords still catches a mutation whose records
 // weren't delivered yet.
@@ -2987,7 +2988,7 @@ const listChangedJS = `function() {
   // seen before counts), keeping each item's now.
   let toggled = false;
   for (const r of t.querySelectorAll('li, [role=listitem]')) {
-    const shown = r.getClientRects().length > 0;
+    const shown = r.getClientRects().length > 0 && getComputedStyle(r).visibility === 'visible';
     if (t.__aclioListRendered.get(r) !== shown) toggled = true;
     t.__aclioListRendered.set(r, shown);
   }
