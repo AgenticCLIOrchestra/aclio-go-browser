@@ -2126,10 +2126,10 @@ kept in one table (`voCommandTable`), medium to low confidence.
   Nav is on, a **Quick Nav** category follows General (Apple: "When Quick Nav is on, the Quick Nav arrow-key and
   single-key commands are included in the Commands menu"): with arrow-key Quick Nav the arrows, in Apple's words
   where it gives them ("Perform the default action on the item in the VoiceOver cursor, Down Arrow-Up Arrow", "Go to
-  the previous category, Left Arrow-Up Arrow"), with single-key Quick Nav each letter and heading level, next and previous, worded as the find commands
-  ("Find the next heading, H", "Find the previous heading, Shift-H"); Return runs one as its key does. Off, the
-  category is absent; its name and items' words are low confidence. Keyboard help describes the Quick Nav keys the
-  same way while Quick Nav is on.
+  the previous category, Left Arrow-Up Arrow"), with single-key Quick Nav each letter and heading level, next and
+  previous, worded as the find commands ("Find the next heading, H", "Find the previous heading, Shift-H"); Return
+  runs one as its key does. Off, the category is absent; its name and items' words are low confidence. Keyboard help
+  describes the Quick Nav keys the same way while Quick Nav is on.
 - **VO+Shift+F** opens the **Find Commands menu** ("Find Commands"): the VO+Command+letter find commands, next and
   previous ("Find the next heading, Control-Option-Command-H").
 - **VO+N** opens the **Notifications menu** ("Notifications"): the banners of web notifications still on the screen
