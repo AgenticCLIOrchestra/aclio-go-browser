@@ -2966,19 +2966,32 @@ var listCounts = struct {
 
 // listChangedJS watches the list it is called on for a mutation inside it
 // that can change its items (the first call starts the watch and counts as
-// a change), and says whether there was one since the last call. The
-// observer's callback marks the list dirty; takeRecords still catches a
-// mutation whose records weren't delivered yet.
+// a change), and says whether there was one since the last call. Items can
+// also be shown or hidden by CSS from anywhere (a class on the body, a
+// stylesheet, a media query), so each call also compares whether each item
+// is rendered with the last call; class and style aren't watched, so a
+// focus class moving between items doesn't count. The observer's callback
+// marks the list dirty; takeRecords still catches a mutation whose records
+// weren't delivered yet.
 const listChangedJS = `function() {
   const t = this;
   const first = !t.__aclioListWatch;
   if (first) {
     const o = new MutationObserver(() => { t.__aclioListDirty = true; });
     o.observe(t, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: [
-      'role', 'hidden', 'aria-hidden', 'aria-owns', 'class', 'style'] });
+      'role', 'hidden', 'aria-hidden', 'aria-owns'] });
     t.__aclioListWatch = o;
+    t.__aclioListRendered = new WeakMap();
   }
-  const changed = first || t.__aclioListWatch.takeRecords().length > 0 || t.__aclioListDirty;
+  // Whether any item's rendering changed since the last call (an item not
+  // seen before counts), keeping each item's now.
+  let toggled = false;
+  for (const r of t.querySelectorAll('li, [role=listitem]')) {
+    const shown = r.getClientRects().length > 0;
+    if (t.__aclioListRendered.get(r) !== shown) toggled = true;
+    t.__aclioListRendered.set(r, shown);
+  }
+  const changed = first || t.__aclioListWatch.takeRecords().length > 0 || t.__aclioListDirty || toggled;
   t.__aclioListDirty = false;
   return changed;
 }`
