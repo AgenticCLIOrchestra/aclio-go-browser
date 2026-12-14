@@ -1102,6 +1102,10 @@ type settingsPanel struct {
 	// into it selects it (typing replaces it).
 	editSel bool
 	last    *preset.FocusedElement // the control NVDA spoke last
+	// accessFrom is what was spoken last before an access key took focus
+	// to a button (nil otherwise), for a button that opens nothing to
+	// speak the focus move.
+	accessFrom *preset.FocusedElement
 	msg     *panelMessage          // a message box, while one is open
 	// voiceDict is the voice's speech dictionary's file, as the Speech
 	// panel names it (see voiceDictFile).
@@ -1154,11 +1158,7 @@ func panelSettingsOf(st *nvdaState) panelSettings {
 // panel names it: OneCore's, for the synth settings ring's voice
 // (createVoiceDictFileName's "{synth}-{voice}.dic").
 func voiceDictFile(st *nvdaState) string {
-	voice := 0
-	if st.ring.set {
-		voice = st.ring.voice
-	}
-	return "oneCore-" + ringVoices[voice] + ".dic"
+	return "oneCore-" + ringVoice(st) + ".dic"
 }
 
 // openSettingsPanel opens NVDA's settings dialog on panel kind, focus on its
@@ -1754,7 +1754,8 @@ func accessKeyPressed(a *announcer, d *settingsPanel, r rune, name string) strin
 	case len(hits) == 1 && h.ctl >= 0 && d.ctls[h.ctl].act != nil:
 		// BM_CLICK: the button takes focus as it is pressed; what it
 		// opens or focuses is spoken.
-		d.last = settingsControlElement(loc, d)
+		d.accessFrom, d.last = d.last, settingsControlElement(loc, d)
+		defer func() { d.accessFrom = nil }()
 		return pressPanelButton(a, d, d.ctls[h.ctl], name)
 	}
 	saySettingsControl(a, d)

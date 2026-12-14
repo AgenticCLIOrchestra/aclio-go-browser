@@ -483,6 +483,11 @@ func dictListKey(a *announcer, d *settingsPanel, k key) (string, bool) {
 func dictEdit(a *announcer, d *settingsPanel) string {
 	row := d.sel[dictList]
 	if row < 0 || !d.dict.selected {
+		// BM_CLICK moved focus to the button (Alt+E): NVDA says it.
+		if from := d.accessFrom; from != nil && (d.last == nil || from.NodeID != d.last.NodeID) {
+			d.last = from
+			saySettingsControl(a, d)
+		}
 		return dictDialogName(d) + ": Edit did nothing: no entry is selected."
 	}
 	return openDictEntry(a, d, row)
