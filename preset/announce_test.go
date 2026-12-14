@@ -889,3 +889,50 @@ func TestAnnounceVoiceOverMath(t *testing.T) {
 		t.Errorf("Item Chooser: %q, want \"math a over b\"", got)
 	}
 }
+
+// An element clickable by its click handler alone (VoiceOverClickable, set
+// by the session) is "clickable" to VoiceOver after its text and role,
+// before its position and description, as focus lands on it and as its
+// active descendant; not in its role words ("out of …") nor in the rotor or
+// Item Chooser. NVDA's focus speech doesn't change; in the merged feed the
+// word is VoiceOver's alone.
+func TestAnnounceVoiceOverClickable(t *testing.T) {
+	div := &FocusedElement{Role: ptr("generic"), Name: ptr("Open settings"), NodeID: 3, VoiceOverClickable: true}
+	if got, want := Announce(div, nil, DefaultLanguage), []string{"Open settings", "clickable"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("div onclick = %q, want %q", got, want)
+	}
+	li := &FocusedElement{Role: ptr("listitem"), Name: ptr("Item"), NodeID: 4, PosInSet: ptr(1), SetSize: ptr(2), Description: ptr("More"), VoiceOverClickable: true}
+	if got, want := Announce(li, nil, DefaultLanguage), []string{"Item", "clickable", "1 of 2", "More"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("li onclick = %q, want %q", got, want)
+	}
+	h := &FocusedElement{Role: ptr("heading"), Name: ptr("Title"), NodeID: 5, AXState: AXState{Level: ptr(2)}, VoiceOverClickable: true}
+	if got := Announce(h, nil, DefaultLanguage); !slices.Equal(got[len(got)-1:], []string{"clickable"}) || slices.Index(got, "clickable") < slices.Index(got, "heading level 2") {
+		t.Errorf("heading onclick = %q, want \"clickable\" after the role", got)
+	}
+	// The same element again, unchanged: nothing.
+	if got := Announce(div, div, DefaultLanguage); len(got) != 0 {
+		t.Errorf("same element = %q, want nothing", got)
+	}
+	plain := *div
+	plain.VoiceOverClickable = false
+	if got := Announce(&plain, nil, DefaultLanguage); slices.Contains(got, "clickable") {
+		t.Errorf("not clickable = %q", got)
+	}
+	ad := &FocusedElement{Role: ptr("listbox"), Name: ptr("Fruit"), NodeID: 10,
+		ActiveDescendant: &ActiveDescendant{Role: ptr("generic"), Name: ptr("Apple"), NodeID: 11, VoiceOverClickable: true}}
+	if got, want := Announce(ad, nil, DefaultLanguage), []string{"Fruit", "list box", "Apple", "clickable"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("active descendant = %q, want %q", got, want)
+	}
+	if got := VoiceOverRoleWords(div, DefaultLanguage, VoiceOverOptions{}); slices.Contains(got, "clickable") {
+		t.Errorf("role words = %q, want no clickable", got)
+	}
+	if got, want := AnnounceNVDA(nil, nil, div, nil), AnnounceNVDA(nil, nil, &plain, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("NVDA = %q, want %q as when not clickable", got, want)
+	}
+	if got := AnnounceAll(div, nil, DefaultLanguage, nil, nil); !slices.Contains(got, Announcement{Text: "clickable", VoiceOver: true}) || slices.Contains(NVDASaid(got), "clickable") {
+		t.Errorf("merged = %v, want clickable VoiceOver's alone", got)
+	}
+	if got := VoiceOverItem(DefaultLanguage, BrowseField{Role: "generic", Name: "Open settings", Clickable: true}); got != "Open settings" {
+		t.Errorf("Item Chooser = %q, want \"Open settings\"", got)
+	}
+}

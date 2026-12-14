@@ -1537,6 +1537,12 @@ func TestVoActionsOf(t *testing.T) {
 		{"heading", false, nil, nil},
 		{"StaticText", false, nil, nil},
 		{"button", false, &preset.FocusedElement{AXState: preset.AXState{Ignored: true}}, nil},
+		// A <div onclick>: Press from Chromium's IsClickable, not its role.
+		{"generic", false, &preset.FocusedElement{VoiceOverClickable: true}, []voAction{voPressAction}},
+		{"heading", false, &preset.FocusedElement{VoiceOverClickable: true}, []voAction{voPressAction}},
+		{"slider", false, &preset.FocusedElement{VoiceOverClickable: true}, []voAction{voPressAction, voDecrementAction, voIncrementAction}},
+		{"generic", false, &preset.FocusedElement{}, nil},
+		{"generic", false, &preset.FocusedElement{VoiceOverClickable: true, AXState: preset.AXState{Ignored: true}}, nil},
 	} {
 		if got := voActionsOf(c.role, c.isSelect, c.fe); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s (select %v): %q, want %q", c.role, c.isSelect, got, c.want)
