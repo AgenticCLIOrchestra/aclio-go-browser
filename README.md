@@ -2994,8 +2994,10 @@ The agent's prompt explains the keys and progress beeps, and says how a preset's
   `IA2_ROLE_SECTION` (the comment in `ax_platform_node_win.cc`'s `IA2Role`; Blink's `GetRoleStringForSerialization`,
   `ui::IsLandmark`), and gecko_ia2 keeps "form" as its landmark attribute, so it says "section" entering and "out of
   section" leaving it, D stops on it and the Elements List's Landmarks has it as "form"; with `ReportLandmarks` off it
-  is layout (D still finds it). This is read from Chromium's and NVDA's code, not heard: medium-high confidence. Focus
-  mode keeps it silent (a section object is layout), and VoiceOver is unchanged. List bullets are read as "bullet".
+  is layout (D still finds it). `<` and `,` treat it as a container too, with the setting off as well. Focus speech says
+  "form landmark" before the field (also in focus mode; nothing with `ReportLandmarks` off). This is read from
+  Chromium's and NVDA's code, not heard: medium-high confidence. VoiceOver is unchanged. List bullets are read as
+  "bullet".
 - **List boxes and trees** (NVDA's `renderSelectedItemOnly`): an interactive list box (a `<select size>` or
   `role=listbox`) and a tree show only their selected item, the first one selected (or, with none, the first item):
   "Fruit", "list", "Banana". A read-only list box (`aria-readonly="true"`) is a list container instead, "list with 2

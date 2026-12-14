@@ -1422,3 +1422,44 @@ func TestE2EBrowseUnnamedForm(t *testing.T) {
 		{"d", []string{"Email", "Email", "edit"}},
 	})
 }
+
+// <, and , treat an unnamed form as a container (getEnclosingContainerRange
+// takes any field with a landmark attribute), with ReportLandmarks on or off.
+func TestE2EBrowseUnnamedFormContainerKeys(t *testing.T) {
+	e2e(t)
+	b := openAnnouncing(t, liveServer(t), "/blank")
+	do(t, b, js(`document.body.innerHTML = '<p>Top</p><form><label>Email <input></label><p>Mid</p></form><p>End</p>'`))
+	TakeAnnouncements(b)
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse))
+	type step = struct {
+		key  string
+		want []string
+	}
+	run := func(label string, steps []step) {
+		t.Helper()
+		for _, c := range steps {
+			if nvda, vo, _ := browseStep(t, b, press(c.key)); !reflect.DeepEqual(nvda, c.want) || len(vo) != 0 {
+				t.Errorf("%s, %s: NVDA %q (VoiceOver %q), want %q", label, c.key, nvda, vo, c.want)
+			}
+		}
+	}
+	run("defaults", []step{
+		{"Control+Home", []string{"Top"}},
+		{"ArrowDown", []string{"section", "Email", "edit"}},
+		{"ArrowDown", []string{"Mid"}},
+		{"<", []string{"Email", "Email", "edit"}},
+		{"ArrowDown", []string{"Mid"}},
+		{",", []string{"out of section", "End"}},
+	})
+	s := preset.NVDADefaults()
+	s.ReportLandmarks = false
+	SetNVDASettings(b, &s)
+	run("landmarks off", []step{
+		{"Control+Home", []string{"Top"}},
+		{"ArrowDown", []string{"Email", "edit"}},
+		{"ArrowDown", []string{"Mid"}},
+		{"<", []string{"Email", "Email", "edit"}},
+		{"ArrowDown", []string{"Mid"}},
+		{",", []string{"End"}},
+	})
+}

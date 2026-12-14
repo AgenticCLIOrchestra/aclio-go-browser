@@ -885,7 +885,13 @@ func focusEnteredNVDA(loc *nvdalocale.Locale, s NVDASettings, c ContextItem, cel
 	}
 	out := appendNonEmpty(nil, c.Name)
 	if !slices.Contains(nvdaSilentRolesOnFocus, r.kind) || (c.Name == "" && !numbered) {
-		out = appendNonEmpty(out, roleWordNVDA(loc, e, r))
+		word := roleWordNVDA(loc, e, r)
+		if r.kind == "FORM" && c.Role == "form" && c.Name == "" && deref(c.State.RoleDescription) == "" {
+			// Chromium gives every form the xml-roles "form", so NVDA's
+			// roleText for an unnamed one is "form landmark" (_get_landmark).
+			word = nvdalocale.T(loc, "aria", "form") + " " + nvdalocale.T(loc, "", "landmark")
+		}
+		out = appendNonEmpty(out, word)
 	}
 	out = append(out, stateWordsNVDA(loc, s, e, r, nvdaFocus)...)
 	if (s.ReportObjectDescriptions || (s.ReportAriaDescription && c.DescriptionFromAria)) && c.Description != c.Name {
@@ -922,7 +928,7 @@ func presentableNVDA(s NVDASettings, c ContextItem) bool {
 		slices.Contains([]string{"TREEVIEWITEM", "LISTITEM", "PROGRESSBAR", "EDITABLETEXT", "TABLEROW"}, r.kind) {
 		return false
 	}
-	if !s.ReportLandmarks && (r.kind == "LANDMARK" || r.kind == "REGION" || (r.kind == "FORM" && c.Name != "")) {
+	if !s.ReportLandmarks && (r.kind == "LANDMARK" || r.kind == "REGION" || r.kind == "FORM") {
 		return false
 	}
 	if deref(c.State.RoleDescription) != "" {
@@ -933,7 +939,7 @@ func presentableNVDA(s NVDASettings, c ContextItem) bool {
 	}
 	if strings.TrimSpace(c.Name) == "" && strings.TrimSpace(c.Description) == "" {
 		switch r.kind {
-		case "GROUPING", "INTERNALFRAME", "PROPERTYPAGE", "FORM", "REGION":
+		case "GROUPING", "INTERNALFRAME", "PROPERTYPAGE", "REGION":
 			return false
 		case "TABLE":
 			return s.ReportTables

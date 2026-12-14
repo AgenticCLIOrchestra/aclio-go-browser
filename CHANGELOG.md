@@ -13,8 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - D stops on it ("section"; gecko_ia2's landmark search matches the word "form" in xml-roles, no name needed), and the Elements List's Landmarks lists it as "form" (`_getLabelForProperties`)
   - NVDA+F1 shows `xml-roles:form` for every form
   - with `ReportLandmarks` off it is layout again (D and the Elements List still find it, as gecko_ia2's search doesn't read the setting)
-- Unchanged: a named form ("Prefs", "form"), an unnamed `role="region"` (kSectionWithoutName, no xml-roles), focus mode and focus speech (a section object is layout), and VoiceOver (its buffer keeps an unnamed form as layout; its "form" in focus speech and hints)
-- `TestNVDABrowseEnter`, `TestNVDABrowseDetail`, `TestNVDAElementsListLabel`, `TestDevInfoLines` and the new `TestE2EBrowseUnnamedForm` cover it
+  - `<` goes to the form from inside it and `,` leaves it ("out of section"), as `getEnclosingContainerRange` takes any field with a landmark attribute, also with `ReportLandmarks` off
+  - focus entering it says "form landmark" before the field ("form landmark", "Email", "edit"; `_get_landmark` gives roleText "form landmark", so it is a presentable focus ancestor), also in focus mode; with `ReportLandmarks` off it says nothing
+- Unchanged: a named form ("Prefs", "form"), an unnamed `role="region"` (kSectionWithoutName, no xml-roles), and VoiceOver (its buffer keeps an unnamed form as layout; its "form" in focus speech and hints)
+- `TestNVDABrowseEnter`, `TestNVDABrowseDetail`, `TestNVDAElementsListLabel`, `TestDevInfoLines`, `TestAnnounceNVDAUnnamedFormFocus`, `TestE2EBrowseUnnamedForm` and `TestE2EBrowseUnnamedFormContainerKeys` cover it; `testdata/select.golden` has "form landmark" for its unnamed form
 
 ## [0.293.0] - 2026-12-14
 
