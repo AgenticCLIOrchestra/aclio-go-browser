@@ -211,10 +211,16 @@ func pyWord(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) || 
 
 // processSymbols is NVDA's processText for text at level: each symbol it
 // finds, scanning from the start (a complex symbol first, then two or more
-// spaces ending the text, then a symbol repeated four times or more, then a
-// symbol), replaced as SpeechSymbolProcessor._regexpRepl does. cldr.dic's
-// symbols are among them with cldr (NVDASettings.CLDRSymbols).
-func processSymbols(text string, level symbolLevel, cldr bool) string {
+// spaces ending the text, then a run of two or more of one symbol, then a
+// symbol, the multi-character ones first), replaced as
+// SpeechSymbolProcessor._regexpRepl does. A run of threshold symbols or more
+// (speech.symbolRepeatAnnounceThreshold, NVDASymbolRepeatAnnounceThresholdOf)
+// is said as a count ("4 star"); a shorter one, or any with threshold 0, is
+// each of its symbols processed on its own, without the text around it (as
+// _regexpRepl does it: "Loading..." at some is "Loading dot dot dot", the
+// lone dots no sentence ending, nor the "..." symbol). cldr.dic's symbols
+// are among them with cldr (NVDASettings.CLDRSymbols).
+func processSymbols(text string, level symbolLevel, cldr bool, threshold int) string {
 	rs := []rune(text)
 	var out strings.Builder
 	replace := func(s speechSymbol, matched string) {
@@ -252,8 +258,14 @@ next:
 			for i+n < len(rs) && rs[i+n] == rs[i] {
 				n++
 			}
-			if n >= 4 { // repeated
+			if n >= 2 { // repeated
 				switch {
+				case threshold == 0 || n < threshold:
+					// Each character on its own, without the run's
+					// context ("".join(self._regexp.sub(…, char))).
+					for _, r := range rs[i : i+n] {
+						out.WriteString(processSymbols(string(r), level, cldr, threshold))
+					}
 				case level >= s.level:
 					out.WriteString("  " + strconv.Itoa(n) + " " + s.replacement + " ")
 				case s.preserve == preserveAlways || s.preserve == preserveNorep:
@@ -289,8 +301,10 @@ next:
 // its language (locFor of its Lang, "" for NVDA's own; locFor nil: nil):
 // with its own symbols, over English's (nvdalocale.ProcessSymbols); nil
 // with NVDA's own English. Without cldr (NVDASettings.CLDRSymbols off),
-// cldr.dic's symbols are left out, a locale's too.
-func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announcement, level symbolLevel, normalize, cldr bool) []preset.Announcement {
+// cldr.dic's symbols are left out, a locale's too. threshold is NVDA's
+// symbolRepeatAnnounceThreshold (NVDASymbolRepeatAnnounceThresholdOf; see
+// processSymbols).
+func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announcement, level symbolLevel, normalize, cldr bool, threshold int) []preset.Announcement {
 	out := make([]preset.Announcement, 0, len(items))
 	for _, it := range items {
 		// An item NVDA speaks at level all whatever its setting (speakText's
@@ -314,9 +328,9 @@ func speakSymbols(locFor func(string) *nvdalocale.Locale, items []preset.Announc
 		// processText does before the symbols. A spelled item is one
 		// character or its name, which none of its rules changes.
 		text := builtinDict(it.Text)
-		processed, ok := nvdalocale.ProcessSymbols(loc, text, int(level))
+		processed, ok := nvdalocale.ProcessSymbols(loc, text, int(level), threshold)
 		if !ok {
-			processed = processSymbols(text, level, cldr)
+			processed = processSymbols(text, level, cldr, threshold)
 		}
 		// Then Unicode normalization (unicodeNormalization; see
 		// normalize.go), as processText does after the symbols.

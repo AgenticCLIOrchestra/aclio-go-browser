@@ -243,8 +243,9 @@ func filter(ids []string, keep func(string) bool) []string {
 }
 
 // compileSymbols builds p's expression as SpeechSymbolProcessor does: each
-// complex symbol, then two or more spaces ending the text, a symbol repeated
-// four times or more, and a symbol (the longer first). Python's syntax is
+// complex symbol, then two or more spaces ending the text, a run of two or
+// more of one symbol (whether it is counted left to ProcessSymbols, as
+// _regexpRepl does), and a symbol (the longer first). Python's syntax is
 // .NET's but for named groups, which aren't used: each part is a numbered
 // group, its number counted.
 func compileSymbols(p *symbolProcessor, chars, multi []string) error {
@@ -265,7 +266,7 @@ func compileSymbols(p *symbolProcessor, chars, multi []string) error {
 	parts = append(parts, "(  +$)")
 	group++
 	p.repeatedGroup = group
-	parts = append(parts, "(("+charClass+`)\k<`+strconv.Itoa(group+1)+">{3,})")
+	parts = append(parts, "(("+charClass+`)\k<`+strconv.Itoa(group+1)+">+)")
 	group += 2
 	p.simpleGr = group
 	// The multi-character symbols (cldr.dic's are thousands) behind a
@@ -354,14 +355,25 @@ func pythonToNET(pattern string) string {
 
 // ProcessSymbols is NVDA's processText for text at level in locale l
 // (characterProcessing.processSpeechSymbols): each symbol replaced as
-// SpeechSymbolProcessor._regexpRepl does. ok is false for nil (NVDA's own
+// SpeechSymbolProcessor._regexpRepl does. A run of threshold symbols or more
+// (speech.symbolRepeatAnnounceThreshold) is said as a count ("4 star"); a
+// shorter one, or any with threshold 0, is each of its characters processed
+// on its own, without the text around it. ok is false for nil (NVDA's own
 // English, which the caller processes).
-func ProcessSymbols(l *Locale, text string, level int) (string, bool) {
+func ProcessSymbols(l *Locale, text string, level, threshold int) (string, bool) {
 	if l == nil || l.symbols == nil {
 		return text, false
 	}
 	p := l.symbols
-	out, err := p.re.ReplaceFunc(text, func(m regexp2.Match) string {
+	var repl func(m regexp2.Match) string
+	sub := func(text string) string {
+		out, err := p.re.ReplaceFunc(text, repl, -1, -1)
+		if err != nil {
+			return text
+		}
+		return out
+	}
+	repl = func(m regexp2.Match) string {
 		matched := m.String()
 		g := func(n int) bool { return len(m.GroupByNumber(n).Captures) > 0 }
 		switch {
@@ -369,9 +381,16 @@ func ProcessSymbols(l *Locale, text string, level int) (string, bool) {
 			return ""
 		case g(p.repeatedGroup):
 			sym := p.symbols[string([]rune(matched)[:1])]
+			n := utf8.RuneCountInString(matched)
 			switch {
+			case threshold == 0 || n < threshold:
+				var out strings.Builder
+				for _, r := range matched {
+					out.WriteString(sub(string(r)))
+				}
+				return out.String()
 			case level >= sym.level:
-				return "  " + strconv.Itoa(utf8.RuneCountInString(matched)) + " " + sym.replacement + " "
+				return "  " + strconv.Itoa(n) + " " + sym.replacement + " "
 			case sym.preserve == preserveAlways || sym.preserve == preserveNorep:
 				return matched
 			default:
@@ -400,7 +419,8 @@ func ProcessSymbols(l *Locale, text string, level int) (string, bool) {
 			return " " + replacement + suffix
 		}
 		return suffix
-	}, -1, -1)
+	}
+	out, err := p.re.ReplaceFunc(text, repl, -1, -1)
 	if err != nil {
 		return text, true
 	}

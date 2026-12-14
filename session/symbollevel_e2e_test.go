@@ -42,4 +42,10 @@ func TestE2ESymbolLevel(t *testing.T) {
 		vo, nvda := update()
 		expect(c.level, vo, nvda, []string{"Q ampersand A (" + string(rune('0'+n)) + ") number sign 1"}, []string{c.nvda})
 	}
+	// Runs of one symbol (symbolRepeatAnnounceThreshold, 4): a shorter one
+	// is each symbol on its own, the lone dots no "..." symbol; VoiceOver's
+	// text is its own.
+	do(t, b, js(`document.getElementById('s').textContent = 'Loading... ****'`))
+	vo, nvda = heardBoth(t, b, "", 700*time.Millisecond)
+	expect("runs at some", vo, nvda, []string{"Loading... asterisk asterisk asterisk asterisk"}, []string{"Loading dot dot dot 4 star"})
 }

@@ -310,6 +310,14 @@ type NVDASettings struct {
 	// ("✅" "check mark button"; speech.symbolDictionaries, on by
 	// default). Off, they are left as they are.
 	CLDRSymbols bool
+	// SymbolRepeatAnnounceThreshold is how long a run of one symbol is
+	// from which NVDA speaks it as a count ("4 star"; the Speech panel's
+	// "Count repeated symbols from (0 = off)",
+	// speech.symbolRepeatAnnounceThreshold): 0 is NVDA's default, 4;
+	// configSpec takes 0 to 100. NVDASymbolRepeatAnnounceOff (-1) is NVDA's
+	// 0: no run is counted. A shorter run is spoken one symbol at a time,
+	// each symbol processed on its own.
+	SymbolRepeatAnnounceThreshold int
 	// Gestures are keys the user gave browse mode's unbound quick
 	// navigation scripts in NVDA's Input Gestures dialog (gestures.ini's
 	// [browseMode.BrowseModeTreeInterceptor] section): a key, as NVDA's
@@ -1074,6 +1082,7 @@ const (
 	nvdaMaxLineLength               = 100
 	nvdaLinesPerPage                = 25
 	nvdaMaxSelectionReportingLength = 512
+	nvdaSymbolRepeatAnnounce        = 4
 )
 
 // NVDASpellingErrorsOf is how s reports spelling and grammar errors as text
@@ -1126,6 +1135,23 @@ func NVDAMaxSelectionReportingLengthOf(s NVDASettings) int {
 		return nvdaMaxSelectionReportingLength
 	}
 	return s.MaxSelectionReportingLength
+}
+
+// NVDASymbolRepeatAnnounceOff is SymbolRepeatAnnounceThreshold's value for
+// NVDA's 0, counting off, 0 here being NVDA's default.
+const NVDASymbolRepeatAnnounceOff = -1
+
+// NVDASymbolRepeatAnnounceThresholdOf is s's SymbolRepeatAnnounceThreshold
+// as NVDA's speech.symbolRepeatAnnounceThreshold has it: 0 being 4, and
+// NVDASymbolRepeatAnnounceOff NVDA's 0, no run counted.
+func NVDASymbolRepeatAnnounceThresholdOf(s NVDASettings) int {
+	switch s.SymbolRepeatAnnounceThreshold {
+	case 0:
+		return nvdaSymbolRepeatAnnounce
+	case NVDASymbolRepeatAnnounceOff:
+		return 0
+	}
+	return s.SymbolRepeatAnnounceThreshold
 }
 
 // NVDASymbolLevel is the symbol level NVDA speaks at (its
@@ -1281,6 +1307,7 @@ func NVDADefaults() NVDASettings {
 		LinesPerPage:                           nvdaLinesPerPage,
 		MaxSelectionReportingLength:            nvdaMaxSelectionReportingLength,
 		CLDRSymbols:                            true,
+		SymbolRepeatAnnounceThreshold:          nvdaSymbolRepeatAnnounce,
 		Math:                                   NVDAMathDefaults(),
 	}
 }
@@ -1435,13 +1462,22 @@ func validateNVDASettings(s NVDASettings) error {
 		{"MaxLineLength", s.MaxLineLength, 1, 1000},
 		{"LinesPerPage", s.LinesPerPage, 5, 150},
 		{"MaxSelectionReportingLength", s.MaxSelectionReportingLength, 1, 10000},
+		// configSpec's 0 to 100, its 0 being NVDASymbolRepeatAnnounceOff.
+		{"SymbolRepeatAnnounceThreshold", s.SymbolRepeatAnnounceThreshold, 1, 100},
 	} {
 		if n.name == "MaxLineLength" && n.v == NVDAMaxLineLengthUnbounded {
 			continue // NVDA's 0: no limit
 		}
+		if n.name == "SymbolRepeatAnnounceThreshold" && n.v == NVDASymbolRepeatAnnounceOff {
+			continue // NVDA's 0: counting off
+		}
 		if n.v != 0 && (n.v < n.min || n.v > n.max) {
 			if n.name == "MaxLineLength" {
 				errs = append(errs, fmt.Errorf("NVDASettings.%s: %d is out of range (%d to %d, 0 for NVDA's default, or %d for no limit)", n.name, n.v, n.min, n.max, NVDAMaxLineLengthUnbounded))
+				continue
+			}
+			if n.name == "SymbolRepeatAnnounceThreshold" {
+				errs = append(errs, fmt.Errorf("NVDASettings.%s: %d is out of range (%d to %d, 0 for NVDA's default, or %d for off)", n.name, n.v, n.min, n.max, NVDASymbolRepeatAnnounceOff))
 				continue
 			}
 			errs = append(errs, fmt.Errorf("NVDASettings.%s: %d is out of range (%d to %d, or 0 for NVDA's default)", n.name, n.v, n.min, n.max))

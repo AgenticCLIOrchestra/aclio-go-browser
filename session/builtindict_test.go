@@ -51,7 +51,7 @@ func TestSpeakSymbolsBuiltinDict(t *testing.T) {
 		{Text: "Step2", VoiceOver: true},
 		{Text: "NVDA+F2", NVDA: true},
 		{Text: "(sound: focus mode)", NVDA: true},
-	}, symbolSome, true, true)
+	}, symbolSome, true, true, 4)
 	want := []preset.Announcement{
 		{Text: "GitHub", VoiceOver: true},
 		{Text: "Git Hub", NVDA: true},

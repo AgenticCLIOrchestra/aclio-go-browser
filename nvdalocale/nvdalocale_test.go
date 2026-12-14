@@ -53,6 +53,8 @@ msgstr ""
 		" \tspace\tchar\n" +
 		"&\tand\tsome\n" +
 		".\tdot\tsome\n" +
+		"...\tdot dot dot\tall\talways\n" +
+		"!\tbang\tall\n" +
 		"*\tstar\tsome\n" +
 		"$\tdollar\tall\tnorep\n"
 	testLocalSymbols = "symbols:\n" +
@@ -135,7 +137,7 @@ func TestPluralForms(t *testing.T) {
 func TestProcessSymbols(t *testing.T) {
 	l := testLocale(t)
 	spoken := func(text string, level int) string {
-		s, ok := ProcessSymbols(l, text, level)
+		s, ok := ProcessSymbols(l, text, level, 4)
 		if !ok {
 			t.Fatal("not processed")
 		}
@@ -154,15 +156,37 @@ func TestProcessSymbols(t *testing.T) {
 		{"$5", SymbolSome, "$5"},
 		{"$5", SymbolAll, "dollar 5"},
 		{"****", SymbolSome, "4 star"},
+		// A run shorter than the threshold: each symbol on its own, the
+		// lone dots neither the "..." symbol nor a sentence ending.
+		{"Loading...", SymbolSome, "Loading dot dot dot"},
+		{"Loading...", SymbolAll, "Loading dot dot dot"},
+		{"Wow!!", SymbolAll, "Wow bang bang"},
+		{"***", SymbolSome, "star star star"},
 	} {
 		if got := spoken(c.text, c.level); got != c.want {
 			t.Errorf("%q at %d: %q, want %q", c.text, c.level, got, c.want)
 		}
 	}
-	if s, _ := ProcessSymbols(l, "a  ", SymbolAll); s != "a" {
+	// symbolRepeatAnnounceThreshold: 0 never counts, 2 counts pairs.
+	for _, c := range []struct {
+		text             string
+		level, threshold int
+		want             string
+	}{
+		{"****", SymbolSome, 0, "star star star star"},
+		{"!!", SymbolAll, 2, "2 bang"},
+		{"!!", SymbolSome, 2, ""},
+		{"Loading...", SymbolSome, 3, "Loading 3 dot"},
+	} {
+		s, _ := ProcessSymbols(l, c.text, c.level, c.threshold)
+		if got := strings.Join(strings.Fields(s), " "); got != c.want {
+			t.Errorf("%q at %d, threshold %d: %q, want %q", c.text, c.level, c.threshold, got, c.want)
+		}
+	}
+	if s, _ := ProcessSymbols(l, "a  ", SymbolAll, 4); s != "a" {
 		t.Errorf("trailing spaces: %q", s)
 	}
-	if _, ok := ProcessSymbols(nil, "a", SymbolSome); ok {
+	if _, ok := ProcessSymbols(nil, "a", SymbolSome, 4); ok {
 		t.Error("nil processed")
 	}
 	if name, ok := SymbolName(l, "&"); !ok || name != "UND" {
@@ -238,7 +262,7 @@ func TestCLDRMergeOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	spoken := func(l *Locale, text string, level int) string {
-		s, _ := ProcessSymbols(l, text, level)
+		s, _ := ProcessSymbols(l, text, level, 4)
 		return strings.Join(strings.Fields(s), " ")
 	}
 	for _, c := range []struct {

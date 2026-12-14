@@ -155,6 +155,11 @@ func TestValidateNVDASettings(t *testing.T) {
 		},
 		// NVDA 2027.2's 0, no limit.
 		func(s *NVDASettings) { s.MaxLineLength = NVDAMaxLineLengthUnbounded },
+		// symbolRepeatAnnounceThreshold: configSpec's 1 to 100, and its 0
+		// (off).
+		func(s *NVDASettings) { s.SymbolRepeatAnnounceThreshold = 1 },
+		func(s *NVDASettings) { s.SymbolRepeatAnnounceThreshold = 100 },
+		func(s *NVDASettings) { s.SymbolRepeatAnnounceThreshold = NVDASymbolRepeatAnnounceOff },
 		// Keep search history's three values.
 		func(s *NVDASettings) { SetNVDAFindHistory(s, NVDABoolFlagDisabled) },
 		func(s *NVDASettings) { SetNVDAFindHistory(s, NVDABoolFlagEnabled) },
@@ -166,11 +171,13 @@ func TestValidateNVDASettings(t *testing.T) {
 		}
 	}
 	for field, set := range map[string]func(*NVDASettings){
-		"SpellingErrorReport":         func(s *NVDASettings) { s.SpellingErrorReport = "beep" },
-		"MaxLineLength":               func(s *NVDASettings) { s.MaxLineLength = 1001 },
-		"MaxLineLength (-2)":          func(s *NVDASettings) { s.MaxLineLength = -2 },
-		"LinesPerPage":                func(s *NVDASettings) { s.LinesPerPage = 4 },
-		"MaxSelectionReportingLength": func(s *NVDASettings) { s.MaxSelectionReportingLength = -1 },
+		"SpellingErrorReport":                func(s *NVDASettings) { s.SpellingErrorReport = "beep" },
+		"MaxLineLength":                      func(s *NVDASettings) { s.MaxLineLength = 1001 },
+		"MaxLineLength (-2)":                 func(s *NVDASettings) { s.MaxLineLength = -2 },
+		"LinesPerPage":                       func(s *NVDASettings) { s.LinesPerPage = 4 },
+		"MaxSelectionReportingLength":        func(s *NVDASettings) { s.MaxSelectionReportingLength = -1 },
+		"SymbolRepeatAnnounceThreshold":      func(s *NVDASettings) { s.SymbolRepeatAnnounceThreshold = 101 },
+		"SymbolRepeatAnnounceThreshold (-2)": func(s *NVDASettings) { s.SymbolRepeatAnnounceThreshold = -2 },
 	} {
 		p.NVDASettings = with(set)
 		if err := Validate(p); err == nil || !strings.Contains(err.Error(), strings.Fields(field)[0]) {
@@ -543,6 +550,14 @@ func TestNVDADefaultsConfigSpec(t *testing.T) {
 			t.Errorf("line length %d, lines per page %d, selection length %d; want 100, 25, 512",
 				NVDAMaxLineLengthOf(s), NVDALinesPerPageOf(s), NVDAMaxSelectionReportingLengthOf(s))
 		}
+	}
+	// symbolRepeatAnnounceThreshold = integer(default=4, min=0, max=100):
+	// 4, which 0 stands for; NVDA's 0 (off) is NVDASymbolRepeatAnnounceOff.
+	if d.SymbolRepeatAnnounceThreshold != 4 || NVDASymbolRepeatAnnounceThresholdOf(d) != 4 || NVDASymbolRepeatAnnounceThresholdOf(NVDASettings{}) != 4 {
+		t.Errorf("symbol repeat threshold %d (of %d), want 4", d.SymbolRepeatAnnounceThreshold, NVDASymbolRepeatAnnounceThresholdOf(d))
+	}
+	if n := NVDASymbolRepeatAnnounceThresholdOf(NVDASettings{SymbolRepeatAnnounceThreshold: NVDASymbolRepeatAnnounceOff}); n != 0 {
+		t.Errorf("symbol repeat threshold off = %d, want NVDA's 0", n)
 	}
 	// NVDA 2027.2's maxLineLength 0, "lines are no longer split by length",
 	// is NVDAMaxLineLengthUnbounded here.
